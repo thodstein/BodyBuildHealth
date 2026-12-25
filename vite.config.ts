@@ -58,6 +58,10 @@ export default defineConfig(({ command }) => ({
             },
           },
         ],
+        // MediaPipe WASM (биомеханика, on-device CV) весит до ~18.4 МБ на файл
+        // и не должен попадать в precache service worker (десятки МБ на установку
+        // PWA). Исключаем его из precache, сохраняя прежний лимит 12 МБ.
+        globIgnores: ['mediapipe/wasm/**'],
         maximumFileSizeToCacheInBytes: 12000000,
       },
       manifest: {

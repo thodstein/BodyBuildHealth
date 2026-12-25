@@ -1,0 +1,2620 @@
+/**
+ * BiomechanicsLabHub.tsx — новый инструмент в «Интеллектуальных тренировках»:
+ * «Биомеханика · пучки · CV». Объединяет (ТЗ Разделы 1–10):
+ *  - 3D-симулятор Dark Blueprint (Three.js PBR .glb, 32 упражнения, силы, траектория, Ghost, What-If,
+ *    мобильность/IK, кастомный конструктор, Safe Zone, Heatmap пучков, 3D Raycast);
+ *  - «Моё видео» (on-device CV, VBT, дефекты, оценка, вердикт, Split-Screen, экспорт);
+ *  - Дневник биомеханики + мультиреп утомление + Golden Reference + Closed-Loop + SyncManager;
+ *  - What-If оптимизатор и Safe Zone/Rehab;
+ *  - Biomechanical Matchmaker и 2-фото архетип атлета (Ape Index).
+ * Offline-First: все данные и вычисления локальны, сеть — строго опциональна.
+ */
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getProfile } from '../../../core/profile-manager';
+import { getPoseLandmarker, nextPoseTimestampMs } from '../../../engines/cv/pose-engine';
+import { defaultAnthropometry } from '../../../engines/biomechanics/anthropometry';
+import {
+  MUSCLE_CATALOG,
+  buildBundleCard,
+  getBundleDef,
+  heatmapColor,
+  type BundleCard,
+} from '../../../engines/biomechanics/muscles';
+import {
+  createCustomExercise,
+  deleteCustomExercise,
+  exportCatalogJson,
+  getExerciseBySlug,
+  getExerciseCatalog,
+  loadCustomExercises,
+  saveCustomExercise,
+} from '../../../engines/biomechanics/exercises';
+import {
+  barTrajectoryCm,
+  simulateExercise,
+  simulateExerciseCurve,
+  type SimulationFrame,
+} from '../../../engines/biomechanics/simulator';
+import { computeTechniqueScore, type TechniqueSample } from '../../../engines/biomechanics/scoring';
+import { optimizeWhatIf, type WhatIfGoal, type WhatIfResult } from '../../../engines/biomechanics/whatif';
+import { evaluateSafeZoneFrames, resolveSafeZoneLimits } from '../../../engines/biomechanics/safe-zone';
+import { rankExercisesForTarget } from '../../../engines/biomechanics/matchmaker';
+import { scanTwoPhotos, type ArchetypeCard } from '../../../engines/biomechanics/archetype';
+
+interface PhotoScanData {
+  landmarks: any[];
+  worldLandmarks?: any[];
+  imageWidth: number;
+  imageHeight: number;
+}
+import {
+  buildAutoregApplyPayload,
+  buildClosedLoopContract,
+  buildVolumeApplyPayload,
+  closedLoopSummaryLines,
+  saveClosedLoopContract,
+  type ClosedLoopContract,
+} from '../../../engines/biomechanics/closed-loop';
+import { applyToPlanner } from './planner-bridge';
+import { solveSquatGeometryForDepth } from '../../../engines/biomechanics/kinematics';
+import {
+  buildLoopSummary,
+  clearGoldenReference,
+  compareSessions,
+  computeVbtAutoregulation,
+  deleteSession,
+  exportBiomechBackup,
+  getAnthropometryRecord,
+  getGoldenReference,
+  loadDiaryEntries,
+  loadSessions,
+  migrateBiomechStore,
+  saveAnalysisSession,
+  saveAnthropometryRecord,
+  saveMobilityLimits,
+  saveRehabRestrictions,
+  setGoldenReference,
+  anthropometryFromRecord,
+  type BiomechDiaryEntry,
+} from '../../../engines/biomechanics/store';
+import {
+  createBiomechanicsSyncManager,
+  type BiomechanicsSyncManager,
+  type SyncState,
+} from '../../../engines/biomechanics/sync';
+import {
+  buildBiomechanicsPdf,
+  buildReportSvg,
+  buildSummaryFromAnalysis,
+  shareBiomechFile,
+  type ReportSummary,
+} from '../../../engines/biomechanics/export';
+import { Biomechanics3DView, type CameraPreset3D, type RenderMode3D } from './Biomechanics3DView';
+import { BiomechanicsVideoPanel } from './BiomechanicsVideoPanel';
+import { BiomechanicsMotionSim } from './BiomechanicsMotionSim';
+import { BiomechanicsPosesPanel } from './BiomechanicsPosesPanel';
+import { BiomechanicsAnatomyPanel } from './BiomechanicsAnatomyPanel';
+import type {
+  Anthropometry,
+  DisciplineProfile,
+  EquipmentConfig,
+  LoadSourceType,
+  MobilityLimits,
+  RehabRestrictions,
+} from '../../../engines/biomechanics/types';
+
+type SectionId = 'sim' | 'video' | 'poses' | 'anatomy' | 'diary' | 'optimize' | 'match';
+
+interface FullscreenDocument extends Document {
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void> | void;
+}
+interface FullscreenElement extends HTMLElement {
+  webkitRequestFullscreen?: () => Promise<void> | void;
+}
+function currentFullscreenElement(): Element | null {
+  const doc = document as FullscreenDocument;
+  return doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+}
+function requireFullscreenEnter(): void {
+  const el = document.documentElement as FullscreenElement;
+  if (el.requestFullscreen) void Promise.resolve(el.requestFullscreen()).catch(() => undefined);
+  else if (el.webkitRequestFullscreen) void Promise.resolve(el.webkitRequestFullscreen()).catch(() => undefined);
+}
+function requireFullscreenExit(): void {
+  if (!currentFullscreenElement()) return;
+  const doc = document as FullscreenDocument;
+  if (doc.exitFullscreen) void Promise.resolve(doc.exitFullscreen()).catch(() => undefined);
+  else if (doc.webkitExitFullscreen) void Promise.resolve(doc.webkitExitFullscreen()).catch(() => undefined);
+}
+
+const IMAGE_LOAD_TIMEOUT_MS = 10_000;
+
+/** Загрузка изображения из objectURL с таймаутом и отменой; обработчики/таймер всегда снимаются. */
+function loadImageWithTimeout(
+  src: string,
+  opts?: { timeoutMs?: number; signal?: AbortSignal },
+): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    if (typeof Image === 'undefined') {
+      reject(new Error('Image is unavailable'));
+      return;
+    }
+    const img = new Image();
+    const signal = opts?.signal;
+    const timeoutMs = opts?.timeoutMs ?? IMAGE_LOAD_TIMEOUT_MS;
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let abortHandler: (() => void) | null = null;
+    const cleanup = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      img.onload = null;
+      img.onerror = null;
+      if (signal && abortHandler) signal.removeEventListener('abort', abortHandler);
+    };
+    const finish = (ok: boolean, err?: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (ok) resolve(img);
+      else reject(err ?? new Error('image load failed'));
+    };
+    abortHandler = () => {
+      try {
+        img.src = '';
+      } catch {
+        /* ignore */
+      }
+      finish(false, new Error('image load aborted'));
+    };
+    if (signal?.aborted) {
+      abortHandler();
+      return;
+    }
+    signal?.addEventListener('abort', abortHandler, { once: true });
+    timer = setTimeout(() => finish(false, new Error('image load timeout')), timeoutMs);
+    img.onload = () => finish(true);
+    img.onerror = () => finish(false);
+    try {
+      img.src = src;
+    } catch {
+      finish(false);
+    }
+  });
+}
+
+const SECTIONS: Array<{ id: SectionId; label: string; icon: string }> = [
+  { id: 'sim', label: '3D-симулятор', icon: '🧊' },
+  { id: 'video', label: 'Моё видео', icon: '🎥' },
+  { id: 'poses', label: 'Позы · бодибилдинг', icon: '💪' },
+  { id: 'anatomy', label: 'Анатомия', icon: '🫀' },
+  { id: 'diary', label: 'Дневник', icon: '📓' },
+  { id: 'optimize', label: 'What-If · Safe Zone', icon: '🎯' },
+  { id: 'match', label: 'Матчмейкер · Архетип', icon: '🧬' },
+];
+
+const DISCIPLINES: Array<{ id: DisciplineProfile; label: string }> = [
+  { id: 'BODYBUILDING', label: 'ББ' },
+  { id: 'POWERLIFTING', label: 'ПЛ' },
+  { id: 'WEIGHTLIFTING', label: 'ТА' },
+];
+
+const BTN: React.CSSProperties = {
+  minHeight: 44,
+  padding: '8px 12px',
+  borderRadius: 10,
+  borderWidth: 1,
+  borderStyle: 'solid',
+  borderColor: 'var(--border-subtle, rgba(255,255,255,0.12))',
+  background: 'var(--surface-2, rgba(255,255,255,0.06))',
+  color: 'var(--text, #f8fafc)',
+  fontSize: 12,
+  fontWeight: 700,
+  cursor: 'pointer',
+};
+const BTN_ON: React.CSSProperties = { ...BTN, borderColor: 'var(--accent, #00e68a)', color: 'var(--accent, #00e68a)' };
+const CARD: React.CSSProperties = {
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.1))',
+  background: 'var(--surface-1, rgba(255,255,255,0.04))',
+  borderRadius: 14,
+  padding: 12,
+  marginBottom: 10,
+};
+const H: React.CSSProperties = { fontSize: 13, fontWeight: 800, color: 'var(--accent, #00e68a)', margin: '0 0 6px' };
+const SMALL: React.CSSProperties = { fontSize: 11, color: 'var(--text-muted, #94a3b8)', lineHeight: 1.45 };
+const ROW: React.CSSProperties = { display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' };
+const INPUT: React.CSSProperties = {
+  minHeight: 44,
+  minWidth: 72,
+  padding: '6px 10px',
+  borderRadius: 10,
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.14))',
+  background: 'var(--surface-2, rgba(255,255,255,0.05))',
+  color: 'var(--text, #f8fafc)',
+  fontSize: 12,
+};
+
+function initialAnthropometry(): Anthropometry {
+  try {
+    const rec = getAnthropometryRecord();
+    const fromRec = anthropometryFromRecord(rec).anthropometry;
+    if (fromRec) return defaultAnthropometry({ ...fromRec });
+  } catch {
+    /* ignore */
+  }
+  try {
+    const p: any = (getProfile as any)?.()?.settings || {};
+    const personal = p.personal || {};
+    const rawSex = String(personal.sex || '').toLowerCase();
+    return defaultAnthropometry({
+      sex: rawSex.includes('f') ? 'FEMALE' : 'MALE',
+      heightCm: Number(personal.height) || 178,
+      bodyWeightKg: Number(personal.weight) || 80,
+    });
+  } catch {
+    return defaultAnthropometry({});
+  }
+}
+
+function initialMobility(): MobilityLimits {
+  try {
+    const rec = getAnthropometryRecord();
+    const parsed = anthropometryFromRecord(rec).mobility;
+    if (parsed) return parsed;
+  } catch {
+    /* ignore */
+  }
+  return { ankleDorsiflexionDeg: 30, hipFlexionMaxDeg: 125, thoracicShoulderMobilityDeg: 150 };
+}
+
+function initialRehab(): RehabRestrictions {
+  try {
+    const rec = getAnthropometryRecord();
+    const parsed = anthropometryFromRecord(rec).rehab;
+    if (parsed)
+      return {
+        maxShearForceRehabN: 1200,
+        maxKneeFlexionRehabDeg: 95,
+        ...parsed,
+        zones: parsed.zones ?? [],
+        active: parsed.active ?? false,
+      };
+  } catch {
+    /* ignore */
+  }
+  return { zones: [], active: false, maxShearForceRehabN: 1200, maxKneeFlexionRehabDeg: 95 };
+}
+
+const SLIDER_LABEL: React.CSSProperties = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  fontSize: 11,
+  color: 'var(--text-muted, #94a3b8)',
+};
+
+export const BiomechanicsLabHub: React.FC = () => {
+  // ── Глобальные настройки инструмента ──
+  const [discipline, setDiscipline] = useState<DisciplineProfile>('BODYBUILDING');
+  const [section, setSection] = useState<SectionId>('sim');
+  const [anthropometry, setAnthropometry] = useState<Anthropometry>(() => initialAnthropometry());
+  const [mobility, setMobility] = useState<MobilityLimits>(() => initialMobility());
+  const [rehab, setRehab] = useState<RehabRestrictions>(() => initialRehab());
+
+  // ── Симулятор: состояние ──
+  const [exerciseSlug, setExerciseSlug] = useState('barbell_back_squat_high_bar');
+  const [simMode, setSimMode] = useState<'fullbody' | 'exercise'>('fullbody');
+  const [customVersion, setCustomVersion] = useState(0);
+  const [phase, setPhase] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(0.5);
+  const [loadKg, setLoadKg] = useState(100);
+  const [equipment, setEquipment] = useState<EquipmentConfig>({
+    heelElevationCm: 0,
+    stanceWidth: 'SHOULDER_WIDTH',
+    footFlareDeg: 15,
+    barPosition: 'HIGH_BAR',
+    forearmRotation: 'NEUTRAL',
+    gripWidthCm: 72,
+    benchInclineDeg: 0,
+  });
+  const [pulleyOrigin, setPulleyOrigin] = useState({ x: -25, y: 210 });
+  const [loadType, setLoadType] = useState<LoadSourceType | null>(null);
+  const [renderMode, setRenderMode] = useState<RenderMode3D>('MUSCLES_3D_PBR');
+  const [layerDepth, setLayerDepth] = useState<0 | 1 | 2 | 3>(2);
+  const [showForces, setShowForces] = useState(true);
+  const [showTrajectory, setShowTrajectory] = useState(true);
+  const [showGhost, setShowGhost] = useState(false);
+  const [ghostFrame, setGhostFrame] = useState<SimulationFrame | null>(null);
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset3D>('SAGITTAL_LEFT');
+  const [showSetup, setShowSetup] = useState(true);
+  const [selectedBundle, setSelectedBundle] = useState<string | null>(null);
+  const [immersive, setImmersive] = useState(false);
+  const [pdfMsg, setPdfMsg] = useState('');
+
+  // ── Кастомный конструктор ──
+  const [customName, setCustomName] = useState('');
+  const [customAngle, setCustomAngle] = useState(45);
+  const [customPivot, setCustomPivot] = useState({ x: -30, y: 20 });
+
+  // ── What-If / Safe Zone ──
+  const [whatIfGoal, setWhatIfGoal] = useState<WhatIfGoal>('quadriceps');
+  const [whatIfResult, setWhatIfResult] = useState<WhatIfResult | null>(null);
+  const [whatIfBusy, setWhatIfBusy] = useState(false);
+  const [whatIfMsg, setWhatIfMsg] = useState('');
+
+  // ── Дневник / Closed-Loop / Sync ──
+  const [diaryVersion, setDiaryVersion] = useState(0);
+  const [compareA, setCompareA] = useState<string>('');
+  const [compareB, setCompareB] = useState<string>('');
+  const [diaryMsg, setDiaryMsg] = useState('');
+  const syncRef = useRef<BiomechanicsSyncManager | null>(null);
+  if (!syncRef.current) syncRef.current = createBiomechanicsSyncManager();
+  const [syncStatus, setSyncState] = useState<SyncState | null>(null);
+  const [syncMsg, setSyncMsg] = useState('');
+  const [loopContract, setLoopContract] = useState<ClosedLoopContract | null>(null);
+  const [loopMsg, setLoopMsg] = useState('');
+
+  // ── Matchmaker / Архетип ──
+  const [targetBundle, setTargetBundle] = useState('vastus_lateralis');
+  const [archetype, setArchetype] = useState<ArchetypeCard | null>(null);
+  const [archetypeMsg, setArchetypeMsg] = useState('');
+  const [frontLandmarks, setFrontLandmarks] = useState<PhotoScanData | null>(null);
+  const [sideLandmarks, setSideLandmarks] = useState<PhotoScanData | null>(null);
+
+  // ── Отмена отложенных задач/сканов при размонтировании и смене запроса ──
+  const mountedRef = useRef(true);
+  const photoScanSeqRef = useRef(0);
+  const photoAbortRef = useRef<AbortController | null>(null);
+  const whatIfTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      photoScanSeqRef.current += 1;
+      photoAbortRef.current?.abort();
+      photoAbortRef.current = null;
+      if (whatIfTimerRef.current !== null) {
+        clearTimeout(whatIfTimerRef.current);
+        whatIfTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  // ── Инициализация / миграция БД ──
+  useEffect(() => {
+    try {
+      migrateBiomechStore();
+      const rec = getAnthropometryRecord();
+      if (!rec) {
+        saveAnthropometryRecord({ anthropometry, mobility, rehab });
+      } else {
+        const parsed = anthropometryFromRecord(rec);
+        if (parsed.anthropometry) setAnthropometry(defaultAnthropometry({ ...parsed.anthropometry }));
+        if (parsed.mobility) setMobility({ ...parsed.mobility });
+        if (parsed.rehab)
+          setRehab({ ...parsed.rehab, zones: parsed.rehab.zones ?? [], active: parsed.rehab.active ?? false });
+      }
+      setSyncState(syncRef.current?.status() ?? null);
+    } catch {
+      /* локальное хранилище может быть недоступно */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── Анимация фазы (только пока секция sim смонтирована) ──
+  useEffect(() => {
+    if (!playing || section !== 'sim') return;
+    const id = setInterval(() => {
+      setPhase((p) => {
+        const next = p + 0.9 * speed;
+        return next >= 100 ? 0 : next;
+      });
+    }, 50);
+    return () => clearInterval(id);
+  }, [playing, speed, section]);
+
+  // ── Каталог и текущее упражнение ──
+  const catalog = useMemo(() => {
+    void customVersion;
+    return getExerciseCatalog();
+  }, [customVersion]);
+  const exercise = useMemo(
+    () =>
+      catalog.find((e) => e.slug === exerciseSlug) ?? getExerciseBySlug('barbell_back_squat_high_bar') ?? catalog[0],
+    [catalog, exerciseSlug],
+  );
+  const customExercises = useMemo(() => {
+    void customVersion;
+    return loadCustomExercises();
+  }, [customVersion]);
+
+  // ── Симуляция ──
+  const simExercise = useMemo(() => {
+    const currentType = loadType ?? exercise.load_source.type;
+    if (currentType === exercise.load_source.type) return exercise;
+    return { ...exercise, load_source: { ...exercise.load_source, type: currentType } };
+  }, [exercise, loadType]);
+
+  const simFrame = useMemo(
+    () =>
+      simulateExercise({
+        exercise: simExercise,
+        anthropometry,
+        phasePct: phase,
+        loadKg,
+        discipline,
+        equipment,
+        mobility,
+        pulleyOriginCm: pulleyOrigin,
+      }),
+    [simExercise, anthropometry, phase, loadKg, discipline, equipment, mobility, pulleyOrigin],
+  );
+
+  const curve = useMemo(
+    () =>
+      simulateExerciseCurve({
+        exercise: simExercise,
+        anthropometry,
+        loadKg,
+        discipline,
+        equipment,
+        mobility,
+        pulleyOriginCm: pulleyOrigin,
+        stepPct: 5,
+        cycleDurationSec: 4,
+      }),
+    [simExercise, anthropometry, loadKg, discipline, equipment, mobility, pulleyOrigin],
+  );
+
+  const trajectory = useMemo(
+    () => barTrajectoryCm({ exercise: simExercise, anthropometry, equipment, loadKg, mobility, stepPct: 4 }),
+    [simExercise, anthropometry, equipment, loadKg, mobility],
+  );
+
+  const simScore = useMemo(() => {
+    const samples: TechniqueSample[] = curve.frames.map((f) => ({
+      phasePct: f.phasePct,
+      barDriftCm: f.bar.driftCm,
+      barVyMps: f.bar.vy,
+      barAyMps2: f.bar.ay,
+      kneeDeg: f.pose.angles.kneeDeg,
+      hipDeg: f.pose.angles.hipDeg,
+      ankleDeg: f.pose.angles.ankleDeg,
+      lumbarDeg: f.pose.angles.lumbarDeg,
+      lumbarDeltaDeg: 0,
+      kneeValgusDeg: 0,
+      heelLiftCm: 0,
+      shearN: f.dynamics.l4l5.shearN,
+      compressionN: f.dynamics.l4l5.compressionN,
+      hipMomentNm: f.dynamics.joints.HIP.momentNm,
+      kneeMomentNm: f.dynamics.joints.KNEE.momentNm,
+    }));
+    const kneeBottom = exercise.kinematic_model.jointCurves.find((c) => c.joint === 'KNEE')?.bottomDeg ?? 90;
+    const maxBarAccel = Math.max(0, ...curve.frames.map((f) => f.bar.ay));
+    return computeTechniqueScore(simExercise, samples, {
+      discipline,
+      planeView: 'SAGITTAL',
+      rehabActive: !!rehab.active,
+      rehabMaxShearN: rehab.maxShearForceRehabN,
+      rehabMaxKneeFlexDeg: rehab.maxKneeFlexionRehabDeg,
+      tempo: { eccentricSec: curve.eccentricDurationSec, bounceAccelMps2: maxBarAccel },
+    });
+  }, [curve, simExercise, discipline, rehab]);
+
+  const safeEval = useMemo(() => evaluateSafeZoneFrames(simExercise, curve.frames, rehab), [simExercise, curve, rehab]);
+  const safeLimits = useMemo(() => resolveSafeZoneLimits(simExercise, rehab), [simExercise, rehab]);
+
+  const targetKneeFlexDeg = useMemo(() => {
+    const k = exercise.kinematic_model.jointCurves.find((c) => c.joint === 'KNEE');
+    return k ? Math.max(0, 180 - k.bottomDeg) : 100;
+  }, [exercise]);
+  const ikSolution = useMemo(
+    () => solveSquatGeometryForDepth(anthropometry, targetKneeFlexDeg, mobility),
+    [anthropometry, targetKneeFlexDeg, mobility],
+  );
+
+  const topBundles = useMemo(
+    () =>
+      Object.values(curve.muscleSummaries)
+        .sort((a, b) => b.peakActivation - a.peakActivation)
+        .slice(0, 10),
+    [curve],
+  );
+
+  const selectedCard: BundleCard | null = useMemo(() => {
+    if (!selectedBundle) return null;
+    const live = simFrame.activations.bundles[selectedBundle];
+    const peak = curve.muscleSummaries[selectedBundle];
+    return buildBundleCard(selectedBundle, {
+      activation: live?.activation ?? 0,
+      peakActivation: peak?.peakActivation,
+      peakAngleDeg: peak?.peakAngleDeg,
+      mode: live?.mode,
+      contributionNm: live?.contributionNm,
+      normLength: live?.normLength,
+    });
+  }, [selectedBundle, simFrame, curve]);
+
+  const poseCompare = useMemo(() => {
+    if (!ghostFrame) return null;
+    return {
+      hipLeverDeltaCm:
+        Math.round((simFrame.dynamics.joints.HIP.leverArmCm - ghostFrame.dynamics.joints.HIP.leverArmCm) * 10) / 10,
+      kneeLeverDeltaCm:
+        Math.round((simFrame.dynamics.joints.KNEE.leverArmCm - ghostFrame.dynamics.joints.KNEE.leverArmCm) * 10) / 10,
+      momentDeltaNm:
+        Math.round((simFrame.dynamics.joints.KNEE.momentNm - ghostFrame.dynamics.joints.KNEE.momentNm) * 10) / 10,
+    };
+  }, [ghostFrame, simFrame]);
+
+  // ── Дневник / Loop ──
+  const diaryEntries: BiomechDiaryEntry[] = useMemo(() => {
+    void diaryVersion;
+    try {
+      return loadDiaryEntries();
+    } catch {
+      return [];
+    }
+  }, [diaryVersion]);
+  const loopSummary = useMemo(() => {
+    void diaryVersion;
+    try {
+      return buildLoopSummary();
+    } catch {
+      return null;
+    }
+  }, [diaryVersion]);
+  const golden = useMemo(() => {
+    void diaryVersion;
+    return getGoldenReference();
+  }, [diaryVersion]);
+  const comparison = useMemo(
+    () => (compareA && compareB ? compareSessions(compareA, compareB) : null),
+    [compareA, compareB, diaryVersion],
+  );
+
+  // ── Matchmaker (считаем только на вкладке) ──
+  const matchResults = useMemo(() => {
+    if (section !== 'match') return null;
+    try {
+      return rankExercisesForTarget({
+        targetBundleId: targetBundle,
+        anthropometry,
+        restrictions: rehab,
+        mobility,
+        discipline,
+        limit: 8,
+      });
+    } catch {
+      return null;
+    }
+  }, [section, targetBundle, anthropometry, rehab, mobility, discipline]);
+
+  // ── Действия ──
+  const updateEquipment = useCallback((patch: Partial<EquipmentConfig>) => {
+    setEquipment((eq) => ({ ...eq, ...patch }));
+    // Изменение геометрии/инвентаря делает прежний What-If неактуальным.
+    setWhatIfResult(null);
+  }, []);
+
+  const applyMobility = useCallback((patch: Partial<MobilityLimits>) => {
+    setMobility((m) => {
+      const next = { ...m, ...patch };
+      try {
+        saveMobilityLimits(next);
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
+
+  const saveRehab = useCallback((next: RehabRestrictions) => {
+    setRehab(next);
+    try {
+      saveRehabRestrictions(next);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const toggleRehabZone = useCallback(
+    (zone: NonNullable<RehabRestrictions['zones']>[number]) => {
+      const has = rehab.zones.includes(zone);
+      const zones = has ? rehab.zones.filter((z) => z !== zone) : [...rehab.zones, zone];
+      saveRehab({ ...rehab, zones, active: zones.length > 0 ? true : rehab.active });
+    },
+    [rehab, saveRehab],
+  );
+
+  const runWhatIf = useCallback(() => {
+    if (whatIfTimerRef.current !== null) {
+      clearTimeout(whatIfTimerRef.current);
+      whatIfTimerRef.current = null;
+    }
+    setWhatIfBusy(true);
+    setWhatIfMsg('');
+    whatIfTimerRef.current = setTimeout(() => {
+      whatIfTimerRef.current = null;
+      if (!mountedRef.current) return;
+      try {
+        const res = optimizeWhatIf({
+          exercise: simExercise,
+          anthropometry,
+          goal: whatIfGoal,
+          loadKg,
+          discipline,
+          equipment,
+          mobility,
+          pulleyOriginCm: pulleyOrigin,
+          rehabActive: !!rehab.active,
+          rehabMaxShearN: rehab.maxShearForceRehabN ?? 1200,
+          rehabMaxKneeFlexDeg: rehab.maxKneeFlexionRehabDeg ?? 95,
+          targetBundleId: targetBundle,
+        });
+        setWhatIfResult(res);
+        setWhatIfMsg(res.recommendation);
+      } catch (e) {
+        setWhatIfMsg(`Не удалось выполнить оптимизацию: ${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        setWhatIfBusy(false);
+      }
+    }, 10);
+  }, [
+    anthropometry,
+    discipline,
+    equipment,
+    simExercise,
+    loadKg,
+    mobility,
+    pulleyOrigin,
+    rehab,
+    targetBundle,
+    whatIfGoal,
+  ]);
+
+  const applyWhatIfBest = useCallback(() => {
+    if (!whatIfResult) return;
+    setEquipment((eq) => ({ ...eq, ...whatIfResult.ghost.bestEquipment }));
+    if (whatIfResult.ghost.baselineEquipment) {
+      // Ghost: фиксируем текущую позу как «базовую» для сравнения.
+      setGhostFrame(simFrame);
+      setShowGhost(true);
+    }
+    setWhatIfMsg('Лучшая конфигурация применена; в 3D включён Ghost Overlay (базовая поза → новая).');
+  }, [simFrame, whatIfResult]);
+
+  const captureGhost = useCallback(() => {
+    setGhostFrame(simFrame);
+    setShowGhost(true);
+  }, [simFrame]);
+
+  const createCustom = useCallback(() => {
+    if (!customName.trim()) return;
+    try {
+      const cfg = createCustomExercise({
+        nameRu: customName.trim(),
+        baseSlug: exercise.slug,
+        loadType: 'LEVER_MACHINE',
+        guideAngleDeg: customAngle,
+        leverPivotCm: customPivot,
+        barAttach: exercise.kinematic_model.barAttach,
+      });
+      saveCustomExercise(cfg);
+      setCustomVersion((v) => v + 1);
+      setExerciseSlug(cfg.slug);
+      setCustomName('');
+      setPdfMsg(`Пользовательский пресет сохранён локально: ${cfg.name_ru}`);
+    } catch (e) {
+      setPdfMsg(`Ошибка конструктора: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }, [customAngle, customName, customPivot, exercise.kinematic_model.barAttach, exercise.slug]);
+
+  const removeCustom = useCallback(
+    (id: string) => {
+      deleteCustomExercise(id);
+      setCustomVersion((v) => v + 1);
+      if (getExerciseBySlug(exerciseSlug) == null) setExerciseSlug('barbell_back_squat_high_bar');
+    },
+    [exerciseSlug],
+  );
+
+  const exportSimulatorReport = useCallback(
+    async (kind: 'pdf' | 'svg') => {
+      try {
+        const heat = topBundles.slice(0, 8).map((b) => ({
+          name: getBundleDef(b.bundleId)?.nameRu ?? b.bundleId,
+          activationPct: Math.round(b.peakActivation * 100),
+          color: heatmapColor(b.peakActivation),
+        }));
+        const summary: ReportSummary = {
+          title: `Биомеханический профиль · ${exercise.name_ru}`,
+          exerciseName: exercise.name_ru,
+          discipline,
+          totalScore: simScore.total,
+          grade: simScore.grade,
+          components: simScore.components,
+          verdict: simScore.verdict,
+          vbt: {
+            mcv: 0,
+            pcv: curve.peakBarVelocityMps,
+            velocityLossPct: 0,
+            rir: 0,
+            oneRmKg: loadKg,
+            reps: 1,
+          },
+          defects: simScore.defects.map((d) => ({ message: d.message, cue: d.cue, severity: d.severity })),
+          muscleHeat: heat,
+          generatedAt: Date.now(),
+        };
+        if (kind === 'svg')
+          await shareBiomechFile(`biomech_${exercise.slug}_profile.svg`, buildReportSvg(summary), 'image/svg+xml');
+        else
+          await shareBiomechFile(
+            `biomech_${exercise.slug}_profile.pdf`,
+            buildBiomechanicsPdf(summary),
+            'application/pdf',
+          );
+        setPdfMsg(`Отчёт ${kind.toUpperCase()} сформирован локально (офлайн).`);
+      } catch (e) {
+        setPdfMsg(`Ошибка экспорта: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    },
+    [discipline, exercise.name_ru, exercise.slug, loadKg, simScore, topBundles, curve.peakBarVelocityMps],
+  );
+
+  /** Выход из нативного fullscreen (если активен); безопасно для WebView без API. */
+  const exitNativeFullscreen = useCallback(() => {
+    try {
+      requireFullscreenExit();
+    } catch {
+      /* fullscreen недоступен в WebView */
+    }
+  }, []);
+
+  const toggleImmersive = useCallback(() => {
+    setImmersive((v) => {
+      const next = !v;
+      try {
+        if (next) requireFullscreenEnter();
+        else requireFullscreenExit();
+      } catch {
+        /* fullscreen недоступен в WebView */
+      }
+      return next;
+    });
+  }, []);
+
+  /** Переключение режима симулятора: immersive сбрасываем, чтобы fullbody не остался fixed-оболочкой без кнопки выхода. */
+  const changeSimMode = useCallback(
+    (mode: 'fullbody' | 'exercise') => {
+      setSimMode(mode);
+      setImmersive(false);
+      exitNativeFullscreen();
+    },
+    [exitNativeFullscreen],
+  );
+
+  // Синхронизация с нативным fullscreen (ESC/жест) и гарантированная очистка при размонтировании.
+  useEffect(() => {
+    const onChange = () => {
+      try {
+        if (!currentFullscreenElement()) setImmersive(false);
+      } catch {
+        /* ignore */
+      }
+    };
+    try {
+      document.addEventListener('fullscreenchange', onChange);
+      document.addEventListener('webkitfullscreenchange', onChange);
+    } catch {
+      /* ignore */
+    }
+    return () => {
+      try {
+        document.removeEventListener('fullscreenchange', onChange);
+        document.removeEventListener('webkitfullscreenchange', onChange);
+      } catch {
+        /* ignore */
+      }
+      exitNativeFullscreen();
+    };
+  }, [exitNativeFullscreen]);
+
+  // ── Дневник действия ──
+  const refreshDiary = useCallback(() => {
+    setDiaryVersion((v) => v + 1);
+    try {
+      setLoopContract(buildClosedLoopContract());
+    } catch {
+      setLoopContract(null);
+    }
+  }, []);
+
+  /** Передать VBT-авторегуляцию (объём/RIR) в планировщик через planner-bridge (ББ и ПЛ). */
+  const applyLoopAutoreg = useCallback(() => {
+    try {
+      const contract = buildClosedLoopContract();
+      saveClosedLoopContract(contract);
+      setLoopContract(contract);
+      const payload = buildAutoregApplyPayload(contract);
+      applyToPlanner({ kind: payload.kind, label: payload.label, data: payload.data, source: 'intellectual' });
+      setLoopMsg(
+        `Передано в планировщик: ${payload.label}. План пересчитан при следующем применении в редакторе (событие planner-apply).`,
+      );
+    } catch (e) {
+      setLoopMsg(`Не удалось передать корректировку: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }, []);
+
+  /** Передать фактическое распределение тоннажа по пучкам как сеты (BB volume apply). */
+  const applyLoopVolume = useCallback(() => {
+    try {
+      const contract = buildClosedLoopContract();
+      saveClosedLoopContract(contract);
+      setLoopContract(contract);
+      const payload = buildVolumeApplyPayload(contract);
+      if (!payload) {
+        setLoopMsg('Нет сессий/тоннажа по пучкам: объём передавать нечего.');
+        return;
+      }
+      applyToPlanner({
+        kind: 'volume',
+        label: payload.label,
+        data: payload.data,
+        source: 'intellectual',
+      });
+      setLoopMsg(`Передано распределение объёма по фактическим пучкам: ${payload.label}.`);
+    } catch (e) {
+      setLoopMsg(`Не удалось передать объём: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }, []);
+
+  const makeGolden = useCallback(
+    (sessionId: string) => {
+      if (setGoldenReference(sessionId)) {
+        setDiaryMsg('Подход закреплён как личный «Золотой эталон» — будущие подходы сравниваются с ним через DTW.');
+        refreshDiary();
+      }
+    },
+    [refreshDiary],
+  );
+
+  const removeSession = useCallback(
+    (sessionId: string) => {
+      if (deleteSession(sessionId)) {
+        setDiaryMsg('Сессия удалена из локального дневника биомеханики.');
+        refreshDiary();
+      }
+    },
+    [refreshDiary],
+  );
+
+  const runSync = useCallback(async () => {
+    const mgr = syncRef.current;
+    if (!mgr) return;
+    setSyncMsg('Проверка сети…');
+    try {
+      const res = await mgr.syncAll();
+      setSyncState(res.status);
+      if (!res.status.enabled) setSyncMsg('Синхронизация выключена — приложение полностью работает офлайн.');
+      else if (!res.status.online)
+        setSyncMsg('Нет сети — синхронизация пропущена (Graceful Offline Handling), данные остались локально.');
+      else
+        setSyncMsg(
+          `Синхронизация завершена: сессий отправлено ${res.reports?.synced ?? 0}, OTA обновлено ${res.ota?.applied.length ?? 0}.`,
+        );
+    } catch (e) {
+      setSyncMsg(`Синхронизация недоступна: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }, []);
+
+  const toggleSyncEnabled = useCallback(() => {
+    const mgr = syncRef.current;
+    if (!mgr) return;
+    const next = !mgr.getSettings().enabled;
+    mgr.setSettings({ enabled: next });
+    setSyncState(mgr.status());
+    setSyncMsg(next ? 'Онлайн-слой включён (опционально).' : 'Онлайн-слой выключен — 100% офлайн.');
+  }, []);
+
+  const toggleVideoBackup = useCallback(() => {
+    const mgr = syncRef.current;
+    if (!mgr) return;
+    const next = !mgr.getSettings().videoBackupEnabled;
+    mgr.setSettings({ videoBackupEnabled: next });
+    setSyncState(mgr.status());
+    setSyncMsg(
+      next
+        ? 'Резервное копирование видеоархива разрешено явно (по Wi-Fi).'
+        : 'Видео не выгружается в сеть (только JSON-метаданные).',
+    );
+  }, []);
+
+  // ── Архетип: 2 фото ──
+  const landmarkFromImageFile = useCallback(async (file: File, signal?: AbortSignal): Promise<PhotoScanData | null> => {
+    let url: string | null = null;
+    try {
+      url = URL.createObjectURL(file);
+      const img = await loadImageWithTimeout(url, { timeoutMs: IMAGE_LOAD_TIMEOUT_MS, signal });
+      if (signal?.aborted) return null;
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 720 / Math.max(img.width, img.height || 1));
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const lm = await getPoseLandmarker();
+      if (!lm || signal?.aborted) return null;
+      // Landmarker приложения — runningMode='VIDEO': для кадра изображения используем detectForVideo
+      // с монотонным PTS, detect() оставляем только как fallback.
+      let res: any;
+      if (typeof lm.detectForVideo === 'function') {
+        try {
+          res = await lm.detectForVideo(canvas, nextPoseTimestampMs());
+        } catch (videoErr) {
+          if (signal?.aborted) return null;
+          if (typeof lm.detect === 'function') res = await lm.detect(canvas);
+          else throw videoErr;
+        }
+      } else if (typeof lm.detect === 'function') {
+        res = await lm.detect(canvas);
+      } else {
+        return null;
+      }
+      if (signal?.aborted) return null;
+      const arr = res?.landmarks?.[0];
+      if (!Array.isArray(arr) || arr.length < 33) return null;
+      const world = res?.worldLandmarks?.[0];
+      const norm = (list: any[]) =>
+        list.map((l) => ({
+          x: Number(l.x) || 0,
+          y: Number(l.y) || 0,
+          z: Number(l.z) || 0,
+          visibility: Number.isFinite(l.visibility) ? Number(l.visibility) : 0.9,
+          presence: Number.isFinite(l.presence) ? Number(l.presence) : 0.9,
+        }));
+      return {
+        landmarks: norm(arr),
+        worldLandmarks: Array.isArray(world) && world.length >= 33 ? norm(world) : undefined,
+        imageWidth: canvas.width,
+        imageHeight: canvas.height,
+      };
+    } catch {
+      return null;
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+    }
+  }, []);
+
+  const onPhotoPicked = useCallback(
+    async (kind: 'front' | 'side', file: File | undefined) => {
+      if (!file) return;
+      // Новый выбор отменяет прежний незавершённый скан: старый ответ не должен перезаписать состояние.
+      photoAbortRef.current?.abort();
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      photoAbortRef.current = controller;
+      const scanSeq = ++photoScanSeqRef.current;
+      const isCurrent = () => mountedRef.current && scanSeq === photoScanSeqRef.current && !controller?.signal.aborted;
+      setArchetypeMsg('Распознавание пропорций (MediaPipe Pose, on-device)…');
+      const scanData = await landmarkFromImageFile(file, controller?.signal);
+      if (controller && photoAbortRef.current === controller) photoAbortRef.current = null;
+      if (!isCurrent()) return;
+      if (!scanData) {
+        setArchetypeMsg('Поза не распознана на фото: нужен рост в полный рост, фронтально/сбоку, ровный свет.');
+        return;
+      }
+      const nextFront = kind === 'front' ? scanData : frontLandmarks;
+      const nextSide = kind === 'side' ? scanData : sideLandmarks;
+      if (kind === 'front') setFrontLandmarks(scanData);
+      else setSideLandmarks(scanData);
+      if (nextFront) {
+        const scan = scanTwoPhotos({
+          frontalLandmarks: nextFront.landmarks,
+          frontalWorldLandmarks: nextFront.worldLandmarks,
+          frontalImageWidth: nextFront.imageWidth,
+          frontalImageHeight: nextFront.imageHeight,
+          sagittalLandmarks: nextSide?.landmarks,
+          sagittalWorldLandmarks: nextSide?.worldLandmarks,
+          sagittalImageWidth: nextSide?.imageWidth,
+          sagittalImageHeight: nextSide?.imageHeight,
+          heightCm: anthropometry.heightCm,
+          sex: anthropometry.sex,
+          bodyWeightKg: anthropometry.bodyWeightKg,
+        });
+        if (!scan) {
+          setArchetypeMsg('Недостаточно точек для расчёта пропорций — переснимите в полный рост.');
+          return;
+        }
+        setArchetype(scan.card);
+        // Сохраняем рост/вес/пол из профиля; длины звеньев — из нормализованного CV-скана.
+        const anthro = defaultAnthropometry({
+          sex: anthropometry.sex,
+          heightCm: anthropometry.heightCm,
+          bodyWeightKg: anthropometry.bodyWeightKg,
+          shankCm: scan.anthropometry.shankCm,
+          thighCm: scan.anthropometry.thighCm,
+          torsoCm: scan.anthropometry.torsoCm,
+          upperArmCm: scan.anthropometry.upperArmCm,
+          forearmCm: scan.anthropometry.forearmCm,
+          shoulderWidthCm: scan.anthropometry.shoulderWidthCm,
+        });
+        const finalAnthro = { ...anthro, apeIndex: scan.anthropometry.apeIndex, source: 'CV_CALIBRATED' as const };
+        setAnthropometry(finalAnthro);
+        try {
+          saveAnthropometryRecord({
+            anthropometry: finalAnthro,
+            mobility,
+            rehab,
+            archetype: {
+              archetypeId: scan.card.archetypeId,
+              titleRu: scan.card.titleRu,
+              summary: scan.card.summary,
+              ratios: scan.card.ratios as unknown as Record<string, number>,
+              recommendations: scan.card.recommendations as unknown as Record<string, unknown>,
+            },
+          });
+        } catch {
+          /* ignore */
+        }
+        setArchetypeMsg(
+          `Архетип: ${scan.card.titleRu} · Ape Index ${scan.measurements.apeIndexRatio} (${scan.measurements.apeIndexCm > 0 ? '+' : ''}${scan.measurements.apeIndexCm} см) · Femur/Torso ${scan.measurements.femurToTorso}`,
+        );
+      } else {
+        setArchetypeMsg('Фронтальное фото принято. Добавьте сагиттальное (сбоку) для уточнения бедра/торса.');
+      }
+    },
+    [anthropometry, frontLandmarks, landmarkFromImageFile, mobility, rehab, sideLandmarks],
+  );
+
+  const selectTab = useCallback(
+    (id: SectionId) => {
+      setSection(id);
+      if (id !== 'sim') {
+        setImmersive(false);
+        exitNativeFullscreen();
+      }
+      if (id === 'diary') {
+        refreshDiary();
+        setSyncState(syncRef.current?.status() ?? null);
+      }
+    },
+    [exitNativeFullscreen, refreshDiary],
+  );
+
+  const groupedCatalog = useMemo(() => {
+    const groups = new Map<string, typeof catalog>();
+    for (const e of catalog) {
+      const arr = groups.get(e.category) ?? [];
+      arr.push(e);
+      groups.set(e.category, arr);
+    }
+    return Array.from(groups.entries());
+  }, [catalog]);
+  const activeExerciseIndex = Math.max(
+    0,
+    catalog.findIndex((e) => e.slug === exercise.slug),
+  );
+
+  const loopPreview = useMemo(() => {
+    try {
+      return loopContract ?? (loopSummary ? buildClosedLoopContract(loopSummary) : null);
+    } catch {
+      return null;
+    }
+  }, [loopContract, loopSummary]);
+
+  const shellStyle: React.CSSProperties = immersive
+    ? {
+        position: 'fixed',
+        inset: 0,
+        zIndex: 9999,
+        background: '#0B0F19',
+        overflow: 'auto',
+        // Учитываем вырезы/жесты Android WebView (safe-area), чтобы контент не уходил под статус-бар/навигацию.
+        paddingTop: 'max(10px, env(safe-area-inset-top))',
+        paddingRight: 'max(10px, env(safe-area-inset-right))',
+        paddingBottom: 'max(96px, calc(env(safe-area-inset-bottom) + 88px))',
+        paddingLeft: 'max(10px, env(safe-area-inset-left))',
+      }
+    : { padding: '8px 10px 104px', color: 'var(--text, #f8fafc)' };
+
+  return (
+    <div data-testid="biomechanics-lab-hub" style={shellStyle}>
+      {/* Заголовок и профиль дисциплины */}
+      <div style={{ ...CARD, marginBottom: 8 }}>
+        <div
+          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+        >
+          <div>
+            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--text, #f8fafc)' }}>
+              🧬 Биомеханика · пучки мышц · видеоанализ
+            </div>
+            <div style={SMALL}>
+              Offline-First · 32 упражнения · Open Anatomy 3D (147 структур / 41 группа мышц) · CV на устройстве ·{' '}
+              {anthropometry.heightCm} см / {anthropometry.bodyWeightKg} кг /{' '}
+              {anthropometry.sex === 'FEMALE' ? 'Ж' : 'М'}
+            </div>
+          </div>
+          <div style={{ ...ROW, gap: 4 }} role="group" aria-label="Профиль дисциплины">
+            {DISCIPLINES.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                data-biomech-discipline={d.id}
+                aria-pressed={discipline === d.id}
+                style={discipline === d.id ? BTN_ON : BTN}
+                onClick={() => setDiscipline(d.id)}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Навигация секций */}
+      <div
+        style={{
+          display: 'flex',
+          gap: 6,
+          overflowX: 'auto',
+          paddingBottom: 6,
+          marginBottom: 8,
+          scrollbarWidth: 'none',
+        }}
+      >
+        {SECTIONS.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            data-biomech-section={s.id}
+            aria-pressed={section === s.id}
+            style={{ ...(section === s.id ? BTN_ON : BTN), whiteSpace: 'nowrap', flex: '0 0 auto' }}
+            onClick={() => selectTab(s.id)}
+          >
+            {s.icon} {s.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ══════════════════ СЕКЦИЯ: 3D-СИМУЛЯТОР ══════════════════ */}
+      {section === 'sim' && (
+        <>
+          {/* Режим симулятора: один WebGL-компонент активен одновременно (переключение → unmount → dispose) */}
+          <div style={CARD} data-testid="biomech-sim-mode-card">
+            <div style={{ ...ROW, justifyContent: 'space-between', marginBottom: 6 }}>
+              <div style={H}>Режим симулятора</div>
+              <div style={SMALL}>Один активный WebGL-контекст · переключение освобождает GPU-ресурсы</div>
+            </div>
+            <div style={ROW} role="group" aria-label="Режим симулятора">
+              <button
+                type="button"
+                data-testid="biomech-sim-mode-fullbody"
+                aria-pressed={simMode === 'fullbody'}
+                style={simMode === 'fullbody' ? BTN_ON : BTN}
+                onClick={() => changeSimMode('fullbody')}
+              >
+                Полное тело · Motion Studio
+              </button>
+              <button
+                type="button"
+                data-testid="biomech-sim-mode-exercise"
+                aria-pressed={simMode === 'exercise'}
+                style={simMode === 'exercise' ? BTN_ON : BTN}
+                onClick={() => changeSimMode('exercise')}
+              >
+                Упражнение · 3D-симулятор
+              </button>
+              <button
+                type="button"
+                style={showSetup ? BTN_ON : BTN}
+                aria-pressed={showSetup}
+                onClick={() => setShowSetup((v) => !v)}
+              >
+                ⚙ Точки настройки
+              </button>
+            </div>
+            <div style={{ ...SMALL, marginTop: 6 }}>
+              {simMode === 'fullbody'
+                ? 'HD Open Anatomy 3D: 147 структур / 41 группа мышц (open-anatomy-3d, CC BY 4.0), Heatmap по группам из FullBodyFrame; «Кинематика» — прежняя риггированная схема anatomy_athlete.glb. 3D-вьюер упражнения не смонтирован — один WebGL-контекст.'
+                : '3D-вьюер упражнения: anatomy_athlete.glb (35 костей / 107 пучков), Heatmap, силы/GRF, траектория, Ghost и слои. Motion Studio размонтирован — один WebGL-контекст.'}
+            </div>
+          </div>
+
+          {simMode === 'fullbody' ? (
+            <div data-biomech-motion-sim-block="true">
+              <BiomechanicsMotionSim />
+            </div>
+          ) : (
+            <>
+              <div style={CARD}>
+                <div style={{ ...ROW, justifyContent: 'space-between', marginBottom: 6 }}>
+                  <div style={H}>3D-сцена Dark Blueprint · {exercise.name_ru}</div>
+                  <div style={{ ...SMALL }}>
+                    {activeExerciseIndex + 1} из {catalog.length} ·{' '}
+                    {discipline === 'BODYBUILDING'
+                      ? 'Бодибилдинг'
+                      : discipline === 'POWERLIFTING'
+                        ? 'Пауэрлифтинг'
+                        : 'Тяжёлая атлетика'}
+                  </div>
+                </div>
+                <Biomechanics3DView
+                  simulation={simFrame}
+                  equipment={equipment}
+                  active={section === 'sim'}
+                  renderMode={renderMode}
+                  layerDepth={layerDepth}
+                  showForces={showForces}
+                  showTrajectory={showTrajectory}
+                  showGhost={showGhost}
+                  ghostSimulation={ghostFrame}
+                  cameraPreset={cameraPreset}
+                  trajectory={trajectory}
+                  onSelectBundle={(id) => setSelectedBundle(id)}
+                  selectedBundleId={selectedBundle}
+                  height={
+                    immersive
+                      ? Math.max(340, Math.round((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.62))
+                      : 360
+                  }
+                />
+                <div style={{ ...ROW, marginTop: 8 }}>
+                  <button
+                    type="button"
+                    style={immersive ? BTN_ON : BTN}
+                    onClick={toggleImmersive}
+                    data-testid="biomech-fullscreen"
+                  >
+                    ⛶ На всё окно
+                  </button>
+                  <button
+                    type="button"
+                    style={showForces || renderMode === 'COMBINED_3D_FORCES' ? BTN_ON : BTN}
+                    onClick={() => setShowForces((v) => !v)}
+                  >
+                    Силы
+                  </button>
+                  <button
+                    type="button"
+                    style={showTrajectory ? BTN_ON : BTN}
+                    onClick={() => setShowTrajectory((v) => !v)}
+                  >
+                    Траектория
+                  </button>
+                  <button
+                    type="button"
+                    style={showGhost ? BTN_ON : BTN}
+                    onClick={() => setShowGhost((v) => !v)}
+                    disabled={!ghostFrame}
+                  >
+                    Призрак
+                  </button>
+                </div>
+                <div style={{ ...ROW, marginTop: 6 }}>
+                  {(
+                    [
+                      ['MUSCLES_3D_PBR', 'Мышцы и пучки (PBR)'],
+                      ['COMBINED_3D_FORCES', 'Комбинированный + силы'],
+                      ['SKELETON_3D', '3D-скелет и суставы'],
+                      ['CAD_SCHEMATIC', 'CAD-схема'],
+                    ] as Array<[RenderMode3D, string]>
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      style={renderMode === mode ? BTN_ON : BTN}
+                      aria-pressed={renderMode === mode}
+                      onClick={() => setRenderMode(mode)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ ...ROW, marginTop: 6 }}>
+                  {(['SAGITTAL_LEFT', 'FRONTAL', 'THREE_QUARTER', 'POSTERIOR'] as CameraPreset3D[]).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      style={cameraPreset === preset ? BTN_ON : BTN}
+                      onClick={() => setCameraPreset(preset)}
+                    >
+                      {preset === 'SAGITTAL_LEFT'
+                        ? 'Сагиттальная'
+                        : preset === 'FRONTAL'
+                          ? 'Фронтальная'
+                          : preset === 'THREE_QUARTER'
+                            ? '3/4'
+                            : 'Сзади'}
+                    </button>
+                  ))}
+                  <span style={{ ...SMALL, marginLeft: 4 }}>Слои:</span>
+                  {([0, 1, 2, 3] as const).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      style={layerDepth === d ? BTN_ON : BTN}
+                      onClick={() => setLayerDepth(d)}
+                    >
+                      {d === 0 ? 'Кожа' : d === 1 ? 'Поверхностные' : d === 2 ? 'Глубокие' : 'Скелет'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Фаза и воспроизведение */}
+              <div style={CARD}>
+                <div style={SLIDER_LABEL}>
+                  <span>Фаза выполнения</span>
+                  <span>
+                    {Math.round(phase)}% · колено {Math.round(simFrame.pose.angles.kneeDeg)}° · ТБС{' '}
+                    {Math.round(simFrame.pose.angles.hipDeg)}°
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={phase}
+                  onChange={(e) => setPhase(Number(e.target.value))}
+                  style={{ width: '100%', minHeight: 44 }}
+                  aria-label="Фаза выполнения упражнения"
+                  data-testid="biomech-phase"
+                />
+                <div style={{ ...ROW }}>
+                  <button type="button" style={BTN} onClick={() => setPhase((p) => Math.max(0, p - 1))}>
+                    |&lt; −1%
+                  </button>
+                  <button
+                    type="button"
+                    style={playing ? BTN_ON : BTN}
+                    onClick={() => setPlaying((v) => !v)}
+                    data-testid="biomech-play"
+                  >
+                    {playing ? '⏸ Пауза' : '▶ Воспроизвести'}
+                  </button>
+                  <button type="button" style={BTN} onClick={() => setPhase((p) => Math.min(100, p + 1))}>
+                    +1% &gt;|
+                  </button>
+                  {([0.25, 0.5, 1] as const).map((s) => (
+                    <button key={s} type="button" style={speed === s ? BTN_ON : BTN} onClick={() => setSpeed(s)}>
+                      {s}x
+                    </button>
+                  ))}
+                  <button type="button" style={BTN} onClick={() => setPhase(50)}>
+                    Яма 50%
+                  </button>
+                </div>
+                <div style={{ ...ROW, marginTop: 6 }}>
+                  <button type="button" style={BTN} onClick={captureGhost}>
+                    👻 Зафиксировать Позу А
+                  </button>
+                  {ghostFrame && poseCompare && (
+                    <span style={SMALL}>
+                      Ghost: Δ плеча ТБС {poseCompare.hipLeverDeltaCm > 0 ? '+' : ''}
+                      {poseCompare.hipLeverDeltaCm} см · Δ плеча колена {poseCompare.kneeLeverDeltaCm > 0 ? '+' : ''}
+                      {poseCompare.kneeLeverDeltaCm} см · Δ момента {poseCompare.momentDeltaNm > 0 ? '+' : ''}
+                      {poseCompare.momentDeltaNm} Н·м
+                    </span>
+                  )}
+                  {ghostFrame && (
+                    <button
+                      type="button"
+                      style={BTN}
+                      onClick={() => {
+                        setGhostFrame(null);
+                        setShowGhost(false);
+                      }}
+                    >
+                      Очистить призрак
+                    </button>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Селектор упражнений */}
+          <div style={CARD}>
+            <div style={SLIDER_LABEL}>
+              <span style={{ fontWeight: 700 }}>Селектор упражнений (офлайн-каталог)</span>
+              <span>{catalog.length} конфигураций · 15 базовых + ББ-блоки + ПЛ-вариации + ТА</span>
+            </div>
+            <div style={{ maxHeight: 150, overflowY: 'auto', marginTop: 6 }}>
+              {groupedCatalog.map(([cat, list]) => (
+                <div key={cat} style={{ marginBottom: 4 }}>
+                  <div style={{ ...SMALL, textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 9 }}>{cat}</div>
+                  <div style={ROW}>
+                    {list.map((e) => (
+                      <button
+                        key={e.id}
+                        type="button"
+                        data-biomech-exercise={e.slug}
+                        aria-pressed={exercise.slug === e.slug}
+                        style={exercise.slug === e.slug ? BTN_ON : BTN}
+                        onClick={() => {
+                          setExerciseSlug(e.slug);
+                          setWhatIfResult(null);
+                          setSelectedBundle(null);
+                        }}
+                      >
+                        {e.name_ru}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {showSetup && (
+            <div style={CARD}>
+              <div style={H}>Точки настройки и антропометрия</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+                <div>
+                  <div style={SLIDER_LABEL}>
+                    <span>Вес снаряда</span>
+                    <span>{loadKg} кг</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={300}
+                    step={2.5}
+                    value={loadKg}
+                    onChange={(e) => {
+                      setLoadKg(Number(e.target.value));
+                      setWhatIfResult(null);
+                    }}
+                    style={{ width: '100%', minHeight: 44 }}
+                    aria-label="Вес снаряда"
+                  />
+                </div>
+                <div>
+                  <div style={SLIDER_LABEL}>
+                    <span>Высота каблука/подпятника</span>
+                    <span>{equipment.heelElevationCm ?? 0} см</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={3.5}
+                    step={0.5}
+                    value={equipment.heelElevationCm ?? 0}
+                    onChange={(e) => updateEquipment({ heelElevationCm: Number(e.target.value) })}
+                    style={{ width: '100%', minHeight: 44 }}
+                    aria-label="Высота каблука"
+                  />
+                </div>
+                <div>
+                  <div style={SLIDER_LABEL}>
+                    <span>Угол ротации носков</span>
+                    <span>{equipment.footFlareDeg ?? 0}°</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={45}
+                    step={5}
+                    value={equipment.footFlareDeg ?? 0}
+                    onChange={(e) => updateEquipment({ footFlareDeg: Number(e.target.value) })}
+                    style={{ width: '100%', minHeight: 44 }}
+                    aria-label="Угол носков"
+                  />
+                </div>
+                <div>
+                  <div style={SLIDER_LABEL}>
+                    <span>Наклон скамьи</span>
+                    <span>{equipment.benchInclineDeg ?? 0}°</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={75}
+                    step={5}
+                    value={equipment.benchInclineDeg ?? 0}
+                    onChange={(e) => updateEquipment({ benchInclineDeg: Number(e.target.value) })}
+                    style={{ width: '100%', minHeight: 44 }}
+                    aria-label="Наклон скамьи"
+                  />
+                </div>
+                <div>
+                  <div style={SLIDER_LABEL}>
+                    <span>Ширина хвата</span>
+                    <span>{equipment.gripWidthCm ?? 72} см</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={25}
+                    max={110}
+                    step={5}
+                    value={equipment.gripWidthCm ?? 72}
+                    onChange={(e) => updateEquipment({ gripWidthCm: Number(e.target.value) })}
+                    style={{ width: '100%', minHeight: 44 }}
+                    aria-label="Ширина хвата"
+                  />
+                </div>
+                <div>
+                  <div style={SLIDER_LABEL}>
+                    <span>Дорсифлексия голеностопа (лимит)</span>
+                    <span>{mobility.ankleDorsiflexionDeg}°</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={5}
+                    max={50}
+                    step={1}
+                    value={mobility.ankleDorsiflexionDeg}
+                    onChange={(e) => applyMobility({ ankleDorsiflexionDeg: Number(e.target.value) })}
+                    style={{ width: '100%', minHeight: 44 }}
+                    aria-label="Дорсифлексия"
+                  />
+                </div>
+                <div>
+                  <div style={SLIDER_LABEL}>
+                    <span>Сгибание ТБС (лимит)</span>
+                    <span>{mobility.hipFlexionMaxDeg}°</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={60}
+                    max={180}
+                    step={5}
+                    value={mobility.hipFlexionMaxDeg}
+                    onChange={(e) => applyMobility({ hipFlexionMaxDeg: Number(e.target.value) })}
+                    style={{ width: '100%', minHeight: 44 }}
+                    aria-label="Сгибание ТБС"
+                  />
+                </div>
+                <div>
+                  <div style={SLIDER_LABEL}>
+                    <span>Грудной отдел / плечевой пояс</span>
+                    <span>{mobility.thoracicShoulderMobilityDeg}°</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={60}
+                    max={180}
+                    step={5}
+                    value={mobility.thoracicShoulderMobilityDeg}
+                    onChange={(e) => applyMobility({ thoracicShoulderMobilityDeg: Number(e.target.value) })}
+                    style={{ width: '100%', minHeight: 44 }}
+                    aria-label="Мобильность грудного отдела"
+                  />
+                </div>
+              </div>
+              <div style={{ ...ROW, marginTop: 8 }}>
+                <span style={SMALL}>Постановка стоп:</span>
+                {(['NARROW', 'SHOULDER_WIDTH', 'WIDE'] as const).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    style={(equipment.stanceWidth ?? 'SHOULDER_WIDTH') === s ? BTN_ON : BTN}
+                    onClick={() => updateEquipment({ stanceWidth: s })}
+                  >
+                    {s === 'NARROW' ? 'Узкая' : s === 'WIDE' ? 'Широкая' : 'На ширине плеч'}
+                  </button>
+                ))}
+              </div>
+              <div style={{ ...ROW, marginTop: 6 }}>
+                <span style={SMALL}>Положение грифа:</span>
+                {['HIGH_BAR', 'LOW_BAR', 'FRONT'].map((bp) => (
+                  <button
+                    key={bp}
+                    type="button"
+                    style={(equipment.barPosition ?? 'HIGH_BAR') === bp ? BTN_ON : BTN}
+                    onClick={() => updateEquipment({ barPosition: bp })}
+                  >
+                    {bp === 'HIGH_BAR'
+                      ? 'Трапеция (High-Bar)'
+                      : bp === 'LOW_BAR'
+                        ? 'Задние дельты (Low-Bar)'
+                        : 'Ключицы (Front)'}
+                  </button>
+                ))}
+              </div>
+              <div style={{ ...ROW, marginTop: 6 }}>
+                <span style={SMALL}>Ротация предплечья:</span>
+                {(['SUPINATED', 'NEUTRAL', 'PRONATED'] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    style={(equipment.forearmRotation ?? 'NEUTRAL') === r ? BTN_ON : BTN}
+                    onClick={() => updateEquipment({ forearmRotation: r })}
+                  >
+                    {r === 'SUPINATED' ? 'Супинация' : r === 'PRONATED' ? 'Пронация' : 'Нейтраль'}
+                  </button>
+                ))}
+              </div>
+              <div style={{ ...ROW, marginTop: 6 }}>
+                <span style={SMALL}>Источник нагрузки:</span>
+                {(['FREE_WEIGHT', 'CABLE_PULLEY', 'LEVER_MACHINE'] as const).map((lt) => (
+                  <button
+                    key={lt}
+                    type="button"
+                    style={(loadType ?? exercise.load_source.type) === lt ? BTN_ON : BTN}
+                    onClick={() => {
+                      setLoadType(lt);
+                      setWhatIfResult(null);
+                    }}
+                  >
+                    {lt === 'FREE_WEIGHT'
+                      ? 'Свободный вес'
+                      : lt === 'CABLE_PULLEY'
+                        ? 'Трос / блок'
+                        : 'Рычажный тренажёр'}
+                  </button>
+                ))}
+              </div>
+              {(loadType ?? exercise.load_source.type) !== 'FREE_WEIGHT' && (
+                <>
+                  <div style={{ ...ROW, marginTop: 6 }}>
+                    <span style={SMALL}>
+                      Точка ролика/оси (см): X {pulleyOrigin.x}, Y {pulleyOrigin.y}
+                    </span>
+                  </div>
+                  <div style={ROW}>
+                    <input
+                      type="range"
+                      min={-150}
+                      max={150}
+                      step={5}
+                      value={pulleyOrigin.x}
+                      onChange={(e) => setPulleyOrigin((p) => ({ ...p, x: Number(e.target.value) }))}
+                      style={{ minHeight: 44 }}
+                      aria-label="Ролик X"
+                    />
+                    <input
+                      type="range"
+                      min={0}
+                      max={280}
+                      step={5}
+                      value={pulleyOrigin.y}
+                      onChange={(e) => setPulleyOrigin((p) => ({ ...p, y: Number(e.target.value) }))}
+                      style={{ minHeight: 44 }}
+                      aria-label="Ролик Y"
+                    />
+                  </div>
+                  <div style={SMALL}>
+                    Вектор силы направлен строго по линии троса к точке ролика; плечи и Heatmap пересчитаны.
+                  </div>
+                </>
+              )}
+              <div style={{ ...ROW, marginTop: 6 }}>
+                <span style={SMALL}>Экипировка:</span>
+                <button
+                  type="button"
+                  style={equipment.belt ? BTN_ON : BTN}
+                  onClick={() => updateEquipment({ belt: !equipment.belt })}
+                >
+                  Тяжелоатлетический пояс
+                </button>
+                <button
+                  type="button"
+                  style={equipment.kneeSleeves ? BTN_ON : BTN}
+                  onClick={() => updateEquipment({ kneeSleeves: !equipment.kneeSleeves })}
+                >
+                  Наколенники/бинты
+                </button>
+                <button
+                  type="button"
+                  style={equipment.wristStraps ? BTN_ON : BTN}
+                  onClick={() => updateEquipment({ wristStraps: !equipment.wristStraps })}
+                >
+                  Кистевые лямки
+                </button>
+              </div>
+              <div style={{ ...ROW, marginTop: 6 }}>
+                <span style={SMALL}>Бар:</span>
+                {(['STIFF_POWER_BAR', 'DEADLIFT_WHIP_BAR', 'WL_OLYMPIC_BAR'] as const).map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    style={equipment.barType === b ? BTN_ON : BTN}
+                    onClick={() => updateEquipment({ barType: b })}
+                  >
+                    {b === 'STIFF_POWER_BAR'
+                      ? 'Жёсткий пауэрлифтерский'
+                      : b === 'DEADLIFT_WHIP_BAR'
+                        ? 'Тяговый гриф (whip)'
+                        : 'Тяжелоатлетический'}
+                  </button>
+                ))}
+              </div>
+              <div style={{ ...ROW, marginTop: 8 }}>
+                <div style={H}>IK-солвер мобильности:</div>
+                <span style={SMALL}>
+                  требуемая дорсифлексия {ikSolution.requiredDorsiflexionDeg}° · доступно{' '}
+                  {ikSolution.availableDorsiflexionDeg}° · мин. каблук {ikSolution.minHeelElevationCm.toFixed(1)} см ·
+                  наклон таза/бедра {ikSolution.thighAngleFromVerticalDeg}°
+                </span>
+                <button
+                  type="button"
+                  style={BTN}
+                  onClick={() =>
+                    updateEquipment({
+                      heelElevationCm: Math.min(3.5, Math.max(0, ihSolutionHeel(ikSolution.minHeelElevationCm))),
+                    })
+                  }
+                >
+                  Применить каблук {ikSolution.minHeelElevationCm} см
+                </button>
+              </div>
+            </div>
+          )}
+
+          {simMode === 'exercise' && (
+            <>
+              {/* Метрики и оценка */}
+              <div style={CARD}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={H}>Биомеханика момента · оценка техники</div>
+                  <div
+                    style={{
+                      fontSize: 22,
+                      fontWeight: 900,
+                      color: simScore.total >= 80 ? '#22c55e' : simScore.total >= 65 ? '#eab308' : '#ef4444',
+                    }}
+                  >
+                    {Math.round(simScore.total)}{' '}
+                    <span style={{ fontSize: 12, color: 'var(--text-muted, #94a3b8)' }}>/100 · {simScore.grade}</span>
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 6 }}>
+                  <MetricBox label="L4–L5 момент" value={`${Math.round(simFrame.dynamics.l4l5.momentNm)} Н·м`} />
+                  <MetricBox label="L4–L5 сдвиг" value={`${Math.round(simFrame.dynamics.l4l5.shearN)} Н`} />
+                  <MetricBox label="L4–L5 компрессия" value={`${Math.round(simFrame.dynamics.l4l5.compressionN)} Н`} />
+                  <MetricBox
+                    label="Колено момент"
+                    value={`${Math.round(simFrame.dynamics.joints.KNEE.momentNm)} Н·м`}
+                  />
+                  <MetricBox label="ТБС момент" value={`${Math.round(simFrame.dynamics.joints.HIP.momentNm)} Н·м`} />
+                  <MetricBox
+                    label="Голеностоп момент"
+                    value={`${Math.round(simFrame.dynamics.joints.ANKLE.momentNm)} Н·м`}
+                  />
+                  <MetricBox label="PFJ (надколенник)" value={`${Math.round(simFrame.dynamics.knee.pfjN)} Н`} />
+                  <MetricBox
+                    label="Tibiofemoral shear"
+                    value={`${Math.round(simFrame.dynamics.knee.tibiofemoralShearN)} Н`}
+                  />
+                  <MetricBox label="ЦМ от середины стопы" value={`${simFrame.com.offsetFromFootMidCm.toFixed(1)} см`} />
+                  <MetricBox
+                    label="CoP пятка/носок"
+                    value={`${Math.round(simFrame.cop.heelLoadPct)}% / ${Math.round(simFrame.cop.toeLoadPct)}%`}
+                  />
+                  <MetricBox
+                    label="Гриф (высота/дрейф)"
+                    value={`${Math.round(simFrame.bar.heightCm)} см / ${Math.abs(simFrame.bar.driftCm).toFixed(1)} см`}
+                  />
+                  <MetricBox label="Пик скорости грифа" value={`${curve.peakBarVelocityMps.toFixed(2)} м/с`} />
+                  <MetricBox label="Bar Whip поправка" value={`${simFrame.dynamics.barWhipCorrectionCm} см`} />
+                  <MetricBox
+                    label="Safe Zone"
+                    value={
+                      safeEval.active ? (safeEval.passed ? 'В коридоре' : `${safeEval.flags.length} фаз-риск`) : 'Выкл'
+                    }
+                  />
+                </div>
+                <div style={{ marginTop: 8 }}>
+                  <div style={{ ...SMALL, color: '#22c55e' }}>+ {simScore.verdict.plus}</div>
+                  <div style={{ ...SMALL, color: '#f59e0b' }}>! {simScore.verdict.loss}</div>
+                  <div style={{ ...SMALL, color: '#38bdf8' }}>→ {simScore.verdict.cue}</div>
+                </div>
+                <div style={{ ...ROW, marginTop: 8 }}>
+                  <button type="button" style={BTN} onClick={() => exportSimulatorReport('pdf')}>
+                    PDF профиль
+                  </button>
+                  <button type="button" style={BTN} onClick={() => exportSimulatorReport('svg')}>
+                    SVG профиль
+                  </button>
+                  {pdfMsg && <span style={SMALL}>{pdfMsg}</span>}
+                </div>
+              </div>
+
+              {/* Heatmap пучков */}
+              <div style={CARD}>
+                <div style={H}>Мышцы и пучки · Heatmap активации (пик за амплитуду)</div>
+                {topBundles.map((b) => {
+                  const def = getBundleDef(b.bundleId);
+                  const live = simFrame.activations.bundles[b.bundleId];
+                  const color = heatmapColor(b.peakActivation);
+                  return (
+                    <button
+                      key={b.bundleId}
+                      type="button"
+                      data-biomech-bundle={b.bundleId}
+                      onClick={() => setSelectedBundle(b.bundleId)}
+                      style={{
+                        display: 'block',
+                        width: '100%',
+                        textAlign: 'left',
+                        minHeight: 44,
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'inherit',
+                        cursor: 'pointer',
+                        padding: '4px 0',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
+                        <span>
+                          <span
+                            style={{
+                              display: 'inline-block',
+                              width: 9,
+                              height: 9,
+                              borderRadius: 99,
+                              background: color,
+                              marginRight: 6,
+                            }}
+                          />
+                          {def?.nameRu ?? b.bundleId}{' '}
+                          <span style={{ color: 'var(--text-muted, #64748b)' }}>({def?.nameLatin})</span> ·{' '}
+                          {def?.layer === 'DEEP' ? 'глубокий' : 'поверхн.'}
+                        </span>
+                        <span>
+                          пик {Math.round(b.peakActivation * 100)}% · сейчас {Math.round((live?.activation ?? 0) * 100)}
+                          %
+                        </span>
+                      </div>
+                      <div
+                        style={{
+                          height: 6,
+                          borderRadius: 99,
+                          background: 'rgba(255,255,255,0.07)',
+                          marginTop: 3,
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <div
+                          style={{ width: `${Math.round(b.peakActivation * 100)}%`, height: '100%', background: color }}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+                <div style={{ ...SMALL, marginTop: 6 }}>
+                  Палитра: 0–20% графит #334155 · 21–45% бирюза #0EA5E9 · 46–70% янтарь #F59E0B · 71–85% оранжевый
+                  #F97316 · 86–100% красный #EF4444. Тап по пучку в 3D или списке открывает карточку.
+                </div>
+              </div>
+
+              {selectedCard && (
+                <div style={{ ...CARD, borderColor: selectedCard.color }} data-testid="biomech-bundle-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={H}>{selectedCard.nameRu}</div>
+                    <button type="button" style={BTN} onClick={() => setSelectedBundle(null)}>
+                      Закрыть
+                    </button>
+                  </div>
+                  <div style={SMALL}>
+                    {selectedCard.nameLatin} · группа {selectedCard.groupId} · слой{' '}
+                    {selectedCard.layer === 'DEEP' ? 'глубокий' : 'поверхностный'}
+                  </div>
+                  <div style={{ ...ROW, marginTop: 6 }}>
+                    <MetricBox label="Сейчас" value={`${selectedCard.activationPct}%`} />
+                    <MetricBox label="Пик" value={`${selectedCard.peakPct}% при ${selectedCard.peakAngleDeg}°`} />
+                    <MetricBox
+                      label="Режим"
+                      value={
+                        selectedCard.mode === 'ECCENTRIC'
+                          ? 'Эксцентрический'
+                          : selectedCard.mode === 'CONCENTRIC'
+                            ? 'Концентрический'
+                            : 'Изометрический'
+                      }
+                    />
+                    <MetricBox label="Вклад в момент" value={`${selectedCard.contributionNm} Н·м`} />
+                    <MetricBox label="Длина волокна" value={`${selectedCard.normLengthPct}%`} />
+                  </div>
+                  <div style={{ ...SMALL, marginTop: 6 }}>{selectedCard.infoRu}</div>
+                </div>
+              )}
+
+              {/* Конструктор пользовательских упражнений */}
+              <div style={CARD}>
+                <div style={H}>Конструктор пользовательских упражнений и тренажёров</div>
+                <div style={{ ...ROW }}>
+                  <input
+                    type="text"
+                    placeholder="Название пресета (например, Гакк-машина 45°)"
+                    value={customName}
+                    onChange={(e) => setCustomName(e.target.value)}
+                    style={{ ...INPUT, flex: 1, minWidth: 180 }}
+                    aria-label="Название пресета"
+                  />
+                  <label style={{ ...SMALL, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    Угол направляющих/рычага: {customAngle}°
+                    <input
+                      type="range"
+                      min={0}
+                      max={90}
+                      step={5}
+                      value={customAngle}
+                      onChange={(e) => setCustomAngle(Number(e.target.value))}
+                      style={{ minHeight: 44 }}
+                      aria-label="Угол направляющих"
+                    />
+                  </label>
+                  <label style={{ ...SMALL, display: 'flex', alignItems: 'center', gap: 4 }}>
+                    Ось X
+                    <input
+                      type="number"
+                      value={customPivot.x}
+                      onChange={(e) => setCustomPivot((p) => ({ ...p, x: Number(e.target.value) || 0 }))}
+                      style={{ ...INPUT, width: 72 }}
+                      aria-label="Ось рычага X"
+                    />
+                  </label>
+                  <label style={{ ...SMALL, display: 'flex', alignItems: 'center', gap: 4 }}>
+                    Y
+                    <input
+                      type="number"
+                      value={customPivot.y}
+                      onChange={(e) => setCustomPivot((p) => ({ ...p, y: Number(e.target.value) || 0 }))}
+                      style={{ ...INPUT, width: 72 }}
+                      aria-label="Ось рычага Y"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    style={{ ...BTN, borderColor: 'var(--accent, #00e68a)' }}
+                    onClick={createCustom}
+                    data-testid="biomech-custom-save"
+                  >
+                    💾 Сохранить пресет
+                  </button>
+                  <button
+                    type="button"
+                    style={BTN}
+                    onClick={() =>
+                      shareBiomechFile('biomech_exercises_catalog.json', exportCatalogJson(), 'application/json')
+                    }
+                    data-testid="biomech-catalog-export"
+                  >
+                    📤 Экспорт JSON каталога
+                  </button>
+                </div>
+                {customExercises.length > 0 && (
+                  <div style={{ marginTop: 8 }}>
+                    {customExercises.map((c) => (
+                      <div key={c.id} style={{ ...ROW, marginTop: 4 }}>
+                        <button type="button" style={BTN} onClick={() => setExerciseSlug(c.slug)}>
+                          {c.name_ru}
+                        </button>
+                        <button type="button" style={BTN} onClick={() => removeCustom(c.id)}>
+                          Удалить
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div style={{ ...SMALL, marginTop: 6 }}>
+                  Пресеты сохраняются в локальный JSON (таблица exercise_biomechanics_config + localStorage) и доступны
+                  офлайн.
+                </div>
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {/* ══════════════════ СЕКЦИЯ: МОЁ ВИДЕО ══════════════════ */}
+      <div style={{ display: section === 'video' ? 'block' : 'none' }}>
+        <BiomechanicsVideoPanel
+          anthropometry={anthropometry}
+          discipline={discipline}
+          exercise={exercise}
+          rehab={rehab}
+          active={section === 'video'}
+          onExerciseChange={(slug) => setExerciseSlug(slug)}
+          onSaved={() => refreshDiary()}
+        />
+      </div>
+
+      {/* ══════════════════ СЕКЦИЯ: ПОЗЫ · БОДИБИЛДИНГ ══════════════════ */}
+      {section === 'poses' && <BiomechanicsPosesPanel active={section === 'poses'} />}
+
+      {/* ══════════════════ СЕКЦИЯ: АНАТОМИЯ · 3D (Open Anatomy) ══════════════════ */}
+      {section === 'anatomy' && (
+        <BiomechanicsAnatomyPanel
+          active={section === 'anatomy'}
+          initialSex={anthropometry.sex === 'FEMALE' ? 'female' : 'male'}
+        />
+      )}
+
+      {/* ══════════════════ СЕКЦИЯ: ДНЕВНИК ══════════════════ */}
+      {section === 'diary' && (
+        <>
+          <div style={CARD}>
+            <div style={H}>Замкнутый контур с «Интеллектуальными тренировками»</div>
+            {loopSummary ? (
+              <>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 6 }}>
+                  <MetricBox label="Сессий в дневнике" value={String(loopSummary.sessionsCount)} />
+                  <MetricBox label="Средняя оценка" value={`${loopSummary.avgScore}/100`} />
+                  <MetricBox label="Золотой эталон" value={golden ? golden.sessionId.slice(0, 14) : 'не закреплён'} />
+                  {loopSummary.autoregulation && (
+                    <MetricBox
+                      label="VBT-авторегуляция"
+                      value={`${loopSummary.autoregulation.recommendedLoadKg} кг · RIR ${loopSummary.autoregulation.recommendedRir}`}
+                    />
+                  )}
+                </div>
+                {loopSummary.scoreTrend.length > 1 && (
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
+                    <TrendChart values={loopSummary.scoreTrend} color="#00e68a" label="Оценка техники по сессиям" />
+                    {loopSummary.velocityTrend.some((v) => v > 0) && (
+                      <TrendChart values={loopSummary.velocityTrend} color="#38bdf8" label="MCV по сессиям, м/с" />
+                    )}
+                  </div>
+                )}
+                {loopSummary.autoregulation && (
+                  <div style={{ ...SMALL, marginTop: 6 }}>{loopSummary.autoregulation.note}</div>
+                )}
+                <div style={{ ...SMALL, marginTop: 8, fontWeight: 700 }}>
+                  Фактический недельный тоннаж по пучкам (взвешенно по активации):
+                </div>
+                {Object.entries(loopSummary.weeklyBundleTonnageKg).length === 0 ? (
+                  <div style={SMALL}>Нет сохранённых сессий за 7 дней.</div>
+                ) : (
+                  Object.entries(loopSummary.weeklyBundleTonnageKg)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 8)
+                    .map(([id, kg]) => (
+                      <div key={id} style={{ ...ROW, justifyContent: 'space-between', fontSize: 11 }}>
+                        <span>{getBundleDef(id)?.nameRu ?? id}</span>
+                        <span>{kg} кг·повт</span>
+                      </div>
+                    ))
+                )}
+                {loopPreview && (
+                  <div style={{ marginTop: 8 }}>
+                    {closedLoopSummaryLines(loopPreview).map((line, i) => (
+                      <div key={i} style={SMALL}>
+                        {line}
+                      </div>
+                    ))}
+                    <div style={{ ...ROW, marginTop: 6 }}>
+                      <button
+                        type="button"
+                        style={{ ...BTN, borderColor: 'var(--accent, #00e68a)' }}
+                        onClick={applyLoopAutoreg}
+                        data-testid="biomech-loop-apply-autoreg"
+                      >
+                        🔗 Применить VBT-авторегуляцию (RIR/объём) в планировщик
+                      </button>
+                      <button
+                        type="button"
+                        style={BTN}
+                        onClick={applyLoopVolume}
+                        data-testid="biomech-loop-apply-volume"
+                      >
+                        📊 Передать объём по пучкам (ББ-план)
+                      </button>
+                    </div>
+                    {loopMsg && (
+                      <div style={{ ...SMALL, marginTop: 6 }} data-testid="biomech-loop-msg">
+                        {loopMsg}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {golden && (
+                  <button
+                    type="button"
+                    style={{ ...BTN, marginTop: 8 }}
+                    onClick={() => {
+                      clearGoldenReference();
+                      refreshDiary();
+                      setDiaryMsg('Золотой эталон снят.');
+                    }}
+                  >
+                    Снять золотой эталон
+                  </button>
+                )}
+              </>
+            ) : (
+              <div style={SMALL}>Дневник пуст.</div>
+            )}
+          </div>
+
+          <div style={CARD}>
+            <div style={H}>Сессии биомеханики ({diaryEntries.length})</div>
+            {diaryEntries.length === 0 && (
+              <div style={SMALL}>
+                Проанализируйте видео подхода во вкладке «Моё видео» и нажмите «В дневник биомеханики».
+              </div>
+            )}
+            {diaryEntries.map((e) => (
+              <div
+                key={e.id}
+                style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '8px 0' }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700 }}>
+                    {e.exerciseName} · {new Date(e.createdAt).toLocaleDateString('ru-RU')} · {e.loadKg} кг
+                    {e.golden ? ' · ⭐ эталон' : ''}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 800,
+                      color: e.totalScore >= 80 ? '#22c55e' : e.totalScore >= 65 ? '#eab308' : '#ef4444',
+                    }}
+                  >
+                    {e.totalScore} / 100 ({e.grade})
+                  </div>
+                </div>
+                <div style={SMALL}>
+                  MCV {e.meanMcv} м/с · Velocity Loss {e.velocityLossPct}% · дрейф {e.barDriftMaxCm} см ·{' '}
+                  {e.verdict.cue}
+                </div>
+                <div style={{ ...ROW, marginTop: 6 }}>
+                  <button
+                    type="button"
+                    style={BTN}
+                    onClick={() => makeGolden(e.sessionId)}
+                    data-testid={`biomech-golden-${e.sessionId}`}
+                  >
+                    ⭐ Золотой эталон
+                  </button>
+                  <button
+                    type="button"
+                    style={BTN}
+                    onClick={() => removeSession(e.sessionId)}
+                    data-testid={`biomech-delete-${e.sessionId}`}
+                  >
+                    Удалить
+                  </button>
+                </div>
+              </div>
+            ))}
+            {diaryMsg && <div style={{ ...SMALL, marginTop: 6 }}>{diaryMsg}</div>}
+          </div>
+
+          {diaryEntries.length >= 2 && (
+            <div style={CARD}>
+              <div style={H}>Сравнение «До / После» (DTW-совместимость)</div>
+              <div style={{ ...ROW }}>
+                <button
+                  type="button"
+                  style={compareA ? BTN_ON : BTN}
+                  onClick={() => setCompareA(diaryEntries[1]?.sessionId ?? '')}
+                >
+                  До: {diaryEntries[1]?.exerciseName}
+                </button>
+                <button
+                  type="button"
+                  style={compareB ? BTN_ON : BTN}
+                  onClick={() => setCompareB(diaryEntries[0]?.sessionId ?? '')}
+                >
+                  После: {diaryEntries[0]?.exerciseName}
+                </button>
+              </div>
+              {comparison && (
+                <div style={{ ...SMALL, marginTop: 6 }}>
+                  Δ оценки {comparison.scoreDelta > 0 ? '+' : ''}
+                  {comparison.scoreDelta} · Δ скорости {comparison.velocityDeltaPct > 0 ? '+' : ''}
+                  {comparison.velocityDeltaPct}% · Δ дрейфа {comparison.driftDeltaCm > 0 ? '+' : ''}
+                  {comparison.driftDeltaCm} см · Δ веса {comparison.loadDeltaKg > 0 ? '+' : ''}
+                  {comparison.loadDeltaKg} кг. {comparison.note}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div style={CARD}>
+            <div style={H}>Онлайн-слой (опционально) · BiomechanicsSyncManager</div>
+            <div style={SMALL}>
+              Статус:{' '}
+              {syncStatus
+                ? `${syncStatus.enabled ? 'вкл' : 'выкл'} · ${syncStatus.online ? 'сеть есть' : 'офлайн'} · ожидают ${syncStatus.pendingSessions}`
+                : '—'}
+              . Видео по умолчанию не выгружается; синхронизируются только JSON-метаданные (≤30 КБ/подход). OTA-конфиги
+              проверяются по SHA-256.
+            </div>
+            <div style={{ ...ROW, marginTop: 8 }}>
+              <button type="button" style={syncStatus?.enabled ? BTN_ON : BTN} onClick={toggleSyncEnabled}>
+                {syncStatus?.enabled ? 'Онлайн-слой: ВКЛ' : 'Онлайн-слой: ВЫКЛ'}
+              </button>
+              <button type="button" style={BTN} onClick={toggleVideoBackup}>
+                Видео-бэкап: {syncRef.current?.getSettings().videoBackupEnabled ? 'разрешён' : 'запрещён'}
+              </button>
+              <button type="button" style={BTN} onClick={runSync} data-testid="biomech-sync-run">
+                ⟳ Синхронизировать (если есть сеть)
+              </button>
+              <button
+                type="button"
+                style={BTN}
+                onClick={() => shareBiomechFile('biomech_backup.json', exportBiomechBackup(), 'application/json')}
+              >
+                Резервная копия JSON
+              </button>
+            </div>
+            {syncMsg && <div style={{ ...SMALL, marginTop: 6 }}>{syncMsg}</div>}
+          </div>
+        </>
+      )}
+
+      {/* ══════════════════ СЕКЦИЯ: WHAT-IF · SAFE ZONE ══════════════════ */}
+      {section === 'optimize' && (
+        <>
+          <div style={CARD}>
+            <div style={H}>«What-If» оптимизатор техники</div>
+            <div style={SMALL}>
+              Текущее: {exercise.name_ru} · вес {loadKg} кг · каблук {equipment.heelElevationCm ?? 0} см · постановка{' '}
+              {equipment.stanceWidth ?? 'SHOULDER_WIDTH'} · гриф {equipment.barPosition ?? 'HIGH_BAR'}
+            </div>
+            <div style={{ ...ROW, marginTop: 8 }}>
+              {(
+                [
+                  ['quadriceps', 'Максимум квадрицепса'],
+                  ['glutes', 'Максимум ягодичных'],
+                  ['minimize_shear', 'Минимум сдвига L4–L5'],
+                  ['offload_knee', 'Разгрузить колено'],
+                  ['power', 'Максимум мощности'],
+                ] as Array<[WhatIfGoal, string]>
+              ).map(([g, label]) => (
+                <button key={g} type="button" style={whatIfGoal === g ? BTN_ON : BTN} onClick={() => setWhatIfGoal(g)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div style={{ ...ROW, marginTop: 8 }}>
+              <button
+                type="button"
+                style={{ ...BTN, borderColor: 'var(--accent, #00e68a)' }}
+                onClick={runWhatIf}
+                disabled={whatIfBusy}
+                data-testid="biomech-whatif-run"
+              >
+                {whatIfBusy ? 'Поиск по сетке…' : '🎯 Подобрать под мою цель'}
+              </button>
+              {whatIfResult && (
+                <button type="button" style={BTN} onClick={applyWhatIfBest} data-testid="biomech-whatif-apply">
+                  Применить и показать Ghost
+                </button>
+              )}
+            </div>
+            {whatIfMsg && (
+              <div
+                style={{ ...SMALL, marginTop: 8, color: 'var(--text, #e2e8f0)' }}
+                data-testid="biomech-whatif-result"
+              >
+                {whatIfMsg}
+              </div>
+            )}
+            {whatIfResult && (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                  gap: 6,
+                  marginTop: 8,
+                }}
+              >
+                <MetricBox
+                  label="Δ плечо L4–L5"
+                  value={`${whatIfResult.deltas.l4l5LeverDeltaCm > 0 ? '+' : ''}${whatIfResult.deltas.l4l5LeverDeltaCm} см (${whatIfResult.deltas.l4l5LeverPct}%)`}
+                />
+                <MetricBox
+                  label="Δ момент L4–L5"
+                  value={`${whatIfResult.deltas.l4l5MomentDeltaNm > 0 ? '+' : ''}${whatIfResult.deltas.l4l5MomentDeltaNm} Н·м (${whatIfResult.deltas.l4l5MomentPct}%)`}
+                />
+                <MetricBox
+                  label="Δ плечо колена"
+                  value={`${whatIfResult.deltas.kneeLeverDeltaCm > 0 ? '+' : ''}${whatIfResult.deltas.kneeLeverDeltaCm} см (${whatIfResult.deltas.kneeLeverPct}%)`}
+                />
+                <MetricBox
+                  label="Δ активация квадрицепса"
+                  value={`${whatIfResult.deltas.quadActivationDeltaPct > 0 ? '+' : ''}${whatIfResult.deltas.quadActivationDeltaPct}%`}
+                />
+                <MetricBox
+                  label="Δ активация ягодичных"
+                  value={`${whatIfResult.deltas.gluteActivationDeltaPct > 0 ? '+' : ''}${whatIfResult.deltas.gluteActivationDeltaPct}%`}
+                />
+                <MetricBox
+                  label="Δ PFJ"
+                  value={`${whatIfResult.deltas.pfjDeltaN > 0 ? '+' : ''}${whatIfResult.deltas.pfjDeltaN} Н`}
+                />
+                <MetricBox
+                  label="Кандидатов/безопасных"
+                  value={`${whatIfResult.candidatesEvaluated} / ${whatIfResult.safeCandidates}`}
+                />
+              </div>
+            )}
+          </div>
+
+          <div style={CARD}>
+            <div style={H}>Safe Zone / Rehab · Травмы и суставные ограничения</div>
+            <div style={{ ...ROW }}>
+              <button
+                type="button"
+                style={rehab.active ? BTN_ON : BTN}
+                onClick={() => saveRehab({ ...rehab, active: !rehab.active })}
+              >
+                Режим Safe Zone: {rehab.active ? 'ВКЛ' : 'ВЫКЛ'}
+              </button>
+              {(
+                [
+                  ['L4_L5', 'Поясница L4–L5 / L5–S1'],
+                  ['PATELLOFEMORAL', 'Пателлофеморальный синдром'],
+                  ['KNEE', 'Колени'],
+                  ['SHOULDER_IMPINGEMENT', 'Плечевой импинджмент'],
+                  ['ELBOW_LIGAMENTS', 'Связки локтя'],
+                ] as Array<[NonNullable<RehabRestrictions['zones']>[number], string]>
+              ).map(([z, label]) => (
+                <button
+                  key={z}
+                  type="button"
+                  style={rehab.zones.includes(z) ? BTN_ON : BTN}
+                  onClick={() => toggleRehabZone(z)}
+                  data-testid={`biomech-rehab-${z}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                gap: 10,
+                marginTop: 8,
+              }}
+            >
+              <div>
+                <div style={SLIDER_LABEL}>
+                  <span>Предел сдвига L4–L5 (Safe Zone)</span>
+                  <span>{rehab.maxShearForceRehabN ?? 1200} Н</span>
+                </div>
+                <input
+                  type="range"
+                  min={400}
+                  max={1800}
+                  step={50}
+                  value={rehab.maxShearForceRehabN ?? 1200}
+                  onChange={(e) => saveRehab({ ...rehab, maxShearForceRehabN: Number(e.target.value) })}
+                  style={{ width: '100%', minHeight: 44 }}
+                  aria-label="Предел сдвига Safe Zone"
+                />
+              </div>
+              <div>
+                <div style={SLIDER_LABEL}>
+                  <span>Предел сгибания колена</span>
+                  <span>{rehab.maxKneeFlexionRehabDeg ?? 95}°</span>
+                </div>
+                <input
+                  type="range"
+                  min={40}
+                  max={120}
+                  step={5}
+                  value={rehab.maxKneeFlexionRehabDeg ?? 95}
+                  onChange={(e) => saveRehab({ ...rehab, maxKneeFlexionRehabDeg: Number(e.target.value) })}
+                  style={{ width: '100%', minHeight: 44 }}
+                  aria-label="Предел сгибания колена"
+                />
+              </div>
+            </div>
+            <div style={{ ...SMALL, marginTop: 6 }}>
+              Активные лимиты: сдвиг ≤ {safeLimits.maxShearForceRehabN} Н · компрессия ≤{' '}
+              {safeLimits.maxCompressionRehabN} Н · сгибание колена ≤ {safeLimits.maxKneeFlexionRehabDeg}° · PFJ ≤{' '}
+              {safeLimits.maxPfjRehabN} Н.
+            </div>
+            <div style={{ ...SMALL, marginTop: 6, color: safeEval.passed ? '#22c55e' : '#f59e0b' }}>
+              {safeEval.message}
+            </div>
+            {safeEval.flags.slice(0, 6).map((f, i) => (
+              <div key={i} style={{ ...SMALL, color: '#f59e0b' }}>
+                • {f.message}
+              </div>
+            ))}
+            {safeEval.advice.map((a, i) => (
+              <div key={i} style={SMALL}>
+                ✓ {a}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* ══════════════════ СЕКЦИЯ: МАТЧМЕЙКЕР · АРХЕТИП ══════════════════ */}
+      {section === 'match' && (
+        <>
+          <div style={CARD}>
+            <div style={H}>Biomechanical Matchmaker · подбор упражнений под анатомию и пучок</div>
+            <div style={{ ...SMALL, marginBottom: 6 }}>
+              Целевой пучок: <b>{getBundleDef(targetBundle)?.nameRu ?? targetBundle}</b> (
+              {getBundleDef(targetBundle)?.nameLatin})
+            </div>
+            <div style={{ maxHeight: 120, overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {MUSCLE_CATALOG.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  data-biomech-target={m.id}
+                  style={targetBundle === m.id ? BTN_ON : BTN}
+                  onClick={() => setTargetBundle(m.id)}
+                >
+                  {m.nameRu}
+                </button>
+              ))}
+            </div>
+            {matchResults && (
+              <>
+                <div style={{ ...SMALL, marginTop: 8 }}>{matchResults.note}</div>
+                {matchResults.results.map((r, i) => (
+                  <div
+                    key={r.exercise.id}
+                    style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '8px 0' }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                      <div style={{ fontSize: 12, fontWeight: 700 }}>
+                        {i + 1}. {r.exercise.name_ru} {r.safe ? '✓' : '⚠'}
+                      </div>
+                      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>{r.score}</div>
+                    </div>
+                    <div style={SMALL}>
+                      Пик активации {r.targetPeakActivationPct}% · SMH {r.smhIndex} · SFR {r.sfr} · сдвиг L4–L5{' '}
+                      {r.peakL4l5ShearN} Н · момент колена {r.peakKneeMomentNm} Н·м
+                    </div>
+                    <div style={SMALL}>
+                      Пресет:{' '}
+                      {[
+                        r.preset.heelElevationCm != null ? `каблук ${r.preset.heelElevationCm} см` : null,
+                        r.preset.benchInclineDeg != null ? `скамья ${r.preset.benchInclineDeg}°` : null,
+                        r.preset.stanceWidth ? `постановка ${r.preset.stanceWidth}` : null,
+                        r.preset.gripWidthCm != null ? `хват ${r.preset.gripWidthCm} см` : null,
+                        r.preset.machineSeatHint,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                      . {r.preset.note}
+                    </div>
+                    {r.safetyFlags.length > 0 && (
+                      <div style={{ ...SMALL, color: '#f59e0b' }}>Ограничения: {r.safetyFlags.join('; ')}</div>
+                    )}
+                    <button
+                      type="button"
+                      style={{ ...BTN, marginTop: 4 }}
+                      onClick={() => {
+                        setExerciseSlug(r.exercise.slug);
+                        selectTab('sim');
+                      }}
+                    >
+                      Открыть в симуляторе
+                    </button>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+
+          <div style={CARD}>
+            <div style={H}>2-фото антропометрический скан · «Архетип атлета»</div>
+            <div style={SMALL}>
+              Загрузите фронтальное и сагиттальное фото в полный рост. MediaPipe Pose измеряет звенья локально (офлайн),
+              рассчитываются Femur/Torso, Tibia/Femur и Ape Index.
+            </div>
+            <div style={{ ...ROW, marginTop: 8 }}>
+              <label style={{ ...BTN, display: 'inline-flex', alignItems: 'center' }}>
+                📷 Фронтальное фото
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    // Сброс value: иначе повторный выбор того же файла не вызовет change.
+                    e.target.value = '';
+                    void onPhotoPicked('front', file);
+                  }}
+                />
+              </label>
+              <label style={{ ...BTN, display: 'inline-flex', alignItems: 'center' }}>
+                📷 Фото сбоку
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    void onPhotoPicked('side', file);
+                  }}
+                />
+              </label>
+              <span style={SMALL}>
+                {frontLandmarks ? '✓ фронт' : '— фронт'} · {sideLandmarks ? '✓ сбоку' : '— сбоку'}
+              </span>
+            </div>
+            {archetypeMsg && <div style={{ ...SMALL, marginTop: 6 }}>{archetypeMsg}</div>}
+            {archetype && (
+              <div style={{ marginTop: 8 }} data-testid="biomech-archetype-card">
+                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>
+                  {archetype.titleRu}
+                </div>
+                <div style={SMALL}>{archetype.summary}</div>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+                    gap: 6,
+                    marginTop: 6,
+                  }}
+                >
+                  <MetricBox label="Femur / Torso" value={String(archetype.ratios.femurToTorso)} />
+                  <MetricBox label="Tibia / Femur" value={String(archetype.ratios.tibiaToFemur)} />
+                  <MetricBox label="Ape Index" value={String(archetype.ratios.apeIndex)} />
+                  <MetricBox label="Humerus / Torso" value={String(archetype.ratios.humerusToTorso)} />
+                </div>
+                <div style={{ ...SMALL, marginTop: 6 }}>
+                  Постановка: {archetype.recommendations.stanceWidth}. Хват: {archetype.recommendations.gripWidth}.
+                  Обувь: {archetype.recommendations.shoes}. Скамья: {archetype.recommendations.benchIncline}.
+                  ТА-упражнения: {archetype.recommendations.olympicVariations.join(', ')}.
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+function ihSolutionHeel(v: number): number {
+  // округление до шага ползунка 0.5 см
+  return Math.round(v * 2) / 2;
+}
+
+/** Мини-график адаптации (оценка/скорость по сессиям) — детерминированный SVG. */
+const TrendChart: React.FC<{ values: number[]; color: string; label: string }> = ({ values, color, label }) => {
+  const w = 220;
+  const h = 46;
+  if (values.length < 2) return null;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = Math.max(1e-6, max - min);
+  const pts = values.map((v, i) => {
+    const x = (i / (values.length - 1)) * (w - 8) + 4;
+    const y = h - 10 - ((v - min) / span) * (h - 18);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  return (
+    <div>
+      <div style={{ fontSize: 10, color: 'var(--text-muted, #94a3b8)', marginBottom: 2 }}>
+        {label}: {min.toFixed(1)} → {max.toFixed(1)}
+      </div>
+      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label} style={{ display: 'block' }}>
+        <polyline fill="none" stroke={color} strokeWidth={2} points={pts.join(' ')} />
+        {pts.map((p, i) => {
+          const [x, y] = p.split(',').map(Number);
+          return <circle key={i} cx={x} cy={y} r={2.4} fill={color} />;
+        })}
+      </svg>
+    </div>
+  );
+};
+
+const MetricBox: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+  <div style={{ background: 'var(--surface-2, rgba(255,255,255,0.04))', borderRadius: 8, padding: '6px 8px' }}>
+    <div style={{ fontSize: 10, color: 'var(--text-muted, #94a3b8)' }}>{label}</div>
+    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{value}</div>
+  </div>
+);
+
+void getExerciseCatalog;
+void loadSessions;
+void saveAnalysisSession;
+void computeVbtAutoregulation;
+
+export default BiomechanicsLabHub;

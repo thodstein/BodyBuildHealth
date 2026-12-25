@@ -1,0 +1,898 @@
+{
+  "schemaVersion": 1,
+  "generated": "2026-12-25",
+  "note": "Reference full-body muscle bundle coverage: 34 existing engine bundles + proposed additional bundles. IDs/grouping/joints only; origin/insertion/moment-arm/activation numbers require verified anatomical sources before engine use.",
+  "regions": ["head_neck", "trunk", "pelvis", "shoulder_girdle", "upper_limb", "hand", "lower_limb", "foot"],
+  "muscles": [
+    {
+      "bundleId": "rectus_femoris",
+      "groupId": "quadriceps",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["KNEE", "HIP"],
+      "engine": "existing",
+      "legacyRegion": "thigh_front"
+    },
+    {
+      "bundleId": "vastus_lateralis",
+      "groupId": "quadriceps",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["KNEE"],
+      "engine": "existing",
+      "legacyRegion": "thigh_outer"
+    },
+    {
+      "bundleId": "vastus_medialis",
+      "groupId": "quadriceps",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["KNEE"],
+      "engine": "existing",
+      "legacyRegion": "thigh_inner"
+    },
+    {
+      "bundleId": "vastus_intermedius",
+      "groupId": "quadriceps",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["KNEE"],
+      "engine": "existing",
+      "legacyRegion": "thigh_deep"
+    },
+    {
+      "bundleId": "gluteus_maximus_superior",
+      "groupId": "glutes",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["HIP"],
+      "engine": "existing",
+      "legacyRegion": "hip_upper"
+    },
+    {
+      "bundleId": "gluteus_maximus_inferior",
+      "groupId": "glutes",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["HIP"],
+      "engine": "existing",
+      "legacyRegion": "hip_lower"
+    },
+    {
+      "bundleId": "gluteus_medius",
+      "groupId": "glutes",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["HIP"],
+      "engine": "existing",
+      "legacyRegion": "hip_side"
+    },
+    {
+      "bundleId": "adductor_magnus",
+      "groupId": "adductors",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["HIP"],
+      "engine": "existing",
+      "legacyRegion": "thigh_inner"
+    },
+    {
+      "bundleId": "biceps_femoris_longum",
+      "groupId": "hamstrings",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["HIP", "KNEE"],
+      "engine": "existing",
+      "legacyRegion": "thigh_back_outer"
+    },
+    {
+      "bundleId": "biceps_femoris_breve",
+      "groupId": "hamstrings",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["KNEE"],
+      "engine": "existing",
+      "legacyRegion": "thigh_back_lower"
+    },
+    {
+      "bundleId": "semitendinosus_semimembranosus",
+      "groupId": "hamstrings",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["HIP", "KNEE"],
+      "engine": "existing",
+      "legacyRegion": "thigh_back_inner"
+    },
+    {
+      "bundleId": "erector_spinae_lumbar",
+      "groupId": "spinal_erectors",
+      "bodyRegion": "trunk",
+      "layer": "DEEP",
+      "joints": ["LUMBAR_L4_L5"],
+      "engine": "existing",
+      "legacyRegion": "back_lumbar"
+    },
+    {
+      "bundleId": "erector_spinae_thoracicus",
+      "groupId": "spinal_erectors",
+      "bodyRegion": "trunk",
+      "layer": "DEEP",
+      "joints": ["LUMBAR_L4_L5"],
+      "engine": "existing",
+      "legacyRegion": "back_thoracic"
+    },
+    {
+      "bundleId": "latissimus_dorsi_superior",
+      "groupId": "lats",
+      "bodyRegion": "trunk",
+      "layer": "SUPERFICIAL",
+      "joints": ["SHOULDER"],
+      "engine": "existing",
+      "legacyRegion": "back_upper"
+    },
+    {
+      "bundleId": "latissimus_dorsi_inferior",
+      "groupId": "lats",
+      "bodyRegion": "trunk",
+      "layer": "SUPERFICIAL",
+      "joints": ["SHOULDER"],
+      "engine": "existing",
+      "legacyRegion": "back_lower"
+    },
+    {
+      "bundleId": "trapezius_upper",
+      "groupId": "traps",
+      "bodyRegion": "trunk",
+      "layer": "SUPERFICIAL",
+      "joints": ["SHOULDER"],
+      "engine": "existing",
+      "legacyRegion": "neck_side"
+    },
+    {
+      "bundleId": "trapezius_middle",
+      "groupId": "traps",
+      "bodyRegion": "trunk",
+      "layer": "SUPERFICIAL",
+      "joints": ["SHOULDER"],
+      "engine": "existing",
+      "legacyRegion": "back_scapula"
+    },
+    {
+      "bundleId": "trapezius_lower",
+      "groupId": "traps",
+      "bodyRegion": "trunk",
+      "layer": "DEEP",
+      "joints": ["SHOULDER"],
+      "engine": "existing",
+      "legacyRegion": "back_mid"
+    },
+    {
+      "bundleId": "pectoralis_major_clavicularis",
+      "groupId": "chest",
+      "bodyRegion": "trunk",
+      "layer": "SUPERFICIAL",
+      "joints": ["SHOULDER"],
+      "engine": "existing",
+      "legacyRegion": "chest_upper"
+    },
+    {
+      "bundleId": "pectoralis_major_sternocostalis",
+      "groupId": "chest",
+      "bodyRegion": "trunk",
+      "layer": "SUPERFICIAL",
+      "joints": ["SHOULDER"],
+      "engine": "existing",
+      "legacyRegion": "chest_mid"
+    },
+    {
+      "bundleId": "pectoralis_major_abdominalis",
+      "groupId": "chest",
+      "bodyRegion": "trunk",
+      "layer": "DEEP",
+      "joints": ["SHOULDER"],
+      "engine": "existing",
+      "legacyRegion": "chest_lower"
+    },
+    {
+      "bundleId": "deltoideus_anterior",
+      "groupId": "deltoids",
+      "bodyRegion": "shoulder_girdle",
+      "layer": "SUPERFICIAL",
+      "joints": ["SHOULDER"],
+      "engine": "existing",
+      "legacyRegion": "shoulder_front"
+    },
+    {
+      "bundleId": "deltoideus_lateralis",
+      "groupId": "deltoids",
+      "bodyRegion": "shoulder_girdle",
+      "layer": "SUPERFICIAL",
+      "joints": ["SHOULDER"],
+      "engine": "existing",
+      "legacyRegion": "shoulder_side"
+    },
+    {
+      "bundleId": "deltoideus_posterior",
+      "groupId": "deltoids",
+      "bodyRegion": "shoulder_girdle",
+      "layer": "SUPERFICIAL",
+      "joints": ["SHOULDER"],
+      "engine": "existing",
+      "legacyRegion": "shoulder_back"
+    },
+    {
+      "bundleId": "biceps_brachii_longum",
+      "groupId": "biceps",
+      "bodyRegion": "upper_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["ELBOW", "SHOULDER"],
+      "engine": "existing",
+      "legacyRegion": "arm_front"
+    },
+    {
+      "bundleId": "biceps_brachii_breve",
+      "groupId": "biceps",
+      "bodyRegion": "upper_limb",
+      "layer": "DEEP",
+      "joints": ["ELBOW", "SHOULDER"],
+      "engine": "existing",
+      "legacyRegion": "arm_front_inner"
+    },
+    {
+      "bundleId": "brachialis",
+      "groupId": "biceps",
+      "bodyRegion": "upper_limb",
+      "layer": "DEEP",
+      "joints": ["ELBOW"],
+      "engine": "existing",
+      "legacyRegion": "arm_front_lower"
+    },
+    {
+      "bundleId": "triceps_brachii_lateralis",
+      "groupId": "triceps",
+      "bodyRegion": "upper_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["ELBOW"],
+      "engine": "existing",
+      "legacyRegion": "arm_back_outer"
+    },
+    {
+      "bundleId": "triceps_brachii_medialis",
+      "groupId": "triceps",
+      "bodyRegion": "upper_limb",
+      "layer": "DEEP",
+      "joints": ["ELBOW"],
+      "engine": "existing",
+      "legacyRegion": "arm_back_lower"
+    },
+    {
+      "bundleId": "triceps_brachii_longum",
+      "groupId": "triceps",
+      "bodyRegion": "upper_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["ELBOW", "SHOULDER"],
+      "engine": "existing",
+      "legacyRegion": "arm_back_inner"
+    },
+    {
+      "bundleId": "gastrocnemius_medialis",
+      "groupId": "calves",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["ANKLE", "KNEE"],
+      "engine": "existing",
+      "legacyRegion": "calf_inner"
+    },
+    {
+      "bundleId": "gastrocnemius_lateralis",
+      "groupId": "calves",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["ANKLE", "KNEE"],
+      "engine": "existing",
+      "legacyRegion": "calf_outer"
+    },
+    {
+      "bundleId": "soleus",
+      "groupId": "calves",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["ANKLE"],
+      "engine": "existing",
+      "legacyRegion": "calf_deep"
+    },
+    {
+      "bundleId": "tibialis_anterior",
+      "groupId": "calves",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["ANKLE"],
+      "engine": "existing",
+      "legacyRegion": "shin_front"
+    },
+    {
+      "bundleId": "sternocleidomastoid",
+      "groupId": "neck",
+      "bodyRegion": "head_neck",
+      "layer": "SUPERFICIAL",
+      "joints": ["CERVICAL_SPINE", "CRANIO_CERVICAL"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "scalenes",
+      "groupId": "neck",
+      "bodyRegion": "head_neck",
+      "layer": "DEEP",
+      "joints": ["CERVICAL_SPINE", "COSTOVERTEBRAL"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "splenius_capitis_cervicis",
+      "groupId": "neck",
+      "bodyRegion": "head_neck",
+      "layer": "SUPERFICIAL",
+      "joints": ["CERVICAL_SPINE", "CRANIO_CERVICAL"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "longus_colli",
+      "groupId": "neck",
+      "bodyRegion": "head_neck",
+      "layer": "DEEP",
+      "joints": ["CERVICAL_SPINE"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "masseter",
+      "groupId": "mastication",
+      "bodyRegion": "head_neck",
+      "layer": "SUPERFICIAL",
+      "joints": ["TEMPOROMANDIBULAR"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "temporalis",
+      "groupId": "mastication",
+      "bodyRegion": "head_neck",
+      "layer": "SUPERFICIAL",
+      "joints": ["TEMPOROMANDIBULAR"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "rectus_abdominis",
+      "groupId": "abdominals",
+      "bodyRegion": "trunk",
+      "layer": "SUPERFICIAL",
+      "joints": ["THORACIC_SPINE", "LUMBAR_SPINE", "LUMBAR_L4_L5"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "external_oblique",
+      "groupId": "abdominals",
+      "bodyRegion": "trunk",
+      "layer": "SUPERFICIAL",
+      "joints": ["THORACIC_SPINE", "LUMBAR_SPINE", "COSTOVERTEBRAL"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "internal_oblique",
+      "groupId": "abdominals",
+      "bodyRegion": "trunk",
+      "layer": "SUPERFICIAL",
+      "joints": ["THORACIC_SPINE", "LUMBAR_SPINE", "COSTOVERTEBRAL"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "transversus_abdominis",
+      "groupId": "abdominals",
+      "bodyRegion": "trunk",
+      "layer": "DEEP",
+      "joints": ["LUMBAR_L4_L5", "SACROILIAC"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "quadratus_lumborum",
+      "groupId": "abdominals",
+      "bodyRegion": "trunk",
+      "layer": "DEEP",
+      "joints": ["LUMBAR_SPINE", "LUMBAR_L4_L5", "SACROILIAC"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "multifidus",
+      "groupId": "deep_spine",
+      "bodyRegion": "trunk",
+      "layer": "DEEP",
+      "joints": ["LUMBAR_L4_L5", "LUMBAR_SPINE", "THORACIC_SPINE"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "rotatores",
+      "groupId": "deep_spine",
+      "bodyRegion": "trunk",
+      "layer": "DEEP",
+      "joints": ["THORACIC_SPINE", "LUMBAR_SPINE"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "intercostales",
+      "groupId": "thorax",
+      "bodyRegion": "trunk",
+      "layer": "DEEP",
+      "joints": ["COSTOVERTEBRAL"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "diaphragm",
+      "groupId": "thorax",
+      "bodyRegion": "trunk",
+      "layer": "DEEP",
+      "joints": ["COSTOVERTEBRAL", "LUMBAR_L4_L5"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "iliocostalis_lumborum",
+      "groupId": "spinal_erectors",
+      "bodyRegion": "trunk",
+      "layer": "DEEP",
+      "joints": ["LUMBAR_SPINE", "LUMBAR_L4_L5"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "longissimus_thoracis",
+      "groupId": "spinal_erectors",
+      "bodyRegion": "trunk",
+      "layer": "DEEP",
+      "joints": ["THORACIC_SPINE", "LUMBAR_SPINE"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "serratus_anterior",
+      "groupId": "shoulder_girdle",
+      "bodyRegion": "trunk",
+      "layer": "SUPERFICIAL",
+      "joints": ["SCAPULOTHORACIC", "COSTOVERTEBRAL"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "pectoralis_minor",
+      "groupId": "shoulder_girdle",
+      "bodyRegion": "shoulder_girdle",
+      "layer": "DEEP",
+      "joints": ["SCAPULOTHORACIC", "COSTOVERTEBRAL"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "rhomboid_major",
+      "groupId": "shoulder_girdle",
+      "bodyRegion": "shoulder_girdle",
+      "layer": "DEEP",
+      "joints": ["SCAPULOTHORACIC"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "rhomboid_minor",
+      "groupId": "shoulder_girdle",
+      "bodyRegion": "shoulder_girdle",
+      "layer": "DEEP",
+      "joints": ["SCAPULOTHORACIC"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "levator_scapulae",
+      "groupId": "shoulder_girdle",
+      "bodyRegion": "shoulder_girdle",
+      "layer": "DEEP",
+      "joints": ["SCAPULOTHORACIC", "CERVICAL_SPINE"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "subclavius",
+      "groupId": "shoulder_girdle",
+      "bodyRegion": "shoulder_girdle",
+      "layer": "DEEP",
+      "joints": ["STERNOCLAVICULAR"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "supraspinatus",
+      "groupId": "rotator_cuff",
+      "bodyRegion": "shoulder_girdle",
+      "layer": "DEEP",
+      "joints": ["SHOULDER"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "infraspinatus",
+      "groupId": "rotator_cuff",
+      "bodyRegion": "shoulder_girdle",
+      "layer": "DEEP",
+      "joints": ["SHOULDER"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "teres_minor",
+      "groupId": "rotator_cuff",
+      "bodyRegion": "shoulder_girdle",
+      "layer": "DEEP",
+      "joints": ["SHOULDER"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "subscapularis",
+      "groupId": "rotator_cuff",
+      "bodyRegion": "shoulder_girdle",
+      "layer": "DEEP",
+      "joints": ["SHOULDER"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "teres_major",
+      "groupId": "shoulder",
+      "bodyRegion": "shoulder_girdle",
+      "layer": "DEEP",
+      "joints": ["SHOULDER"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "coracobrachialis",
+      "groupId": "shoulder",
+      "bodyRegion": "upper_limb",
+      "layer": "DEEP",
+      "joints": ["SHOULDER"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "brachioradialis",
+      "groupId": "forearm",
+      "bodyRegion": "upper_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["ELBOW"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "pronator_teres",
+      "groupId": "forearm",
+      "bodyRegion": "upper_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["PROXIMAL_RADIOULNAR", "ELBOW"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "pronator_quadratus",
+      "groupId": "forearm",
+      "bodyRegion": "upper_limb",
+      "layer": "DEEP",
+      "joints": ["PROXIMAL_RADIOULNAR", "DISTAL_RADIOULNAR"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "supinator",
+      "groupId": "forearm",
+      "bodyRegion": "upper_limb",
+      "layer": "DEEP",
+      "joints": ["PROXIMAL_RADIOULNAR", "DISTAL_RADIOULNAR"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "flexor_carpi_radialis",
+      "groupId": "forearm",
+      "bodyRegion": "upper_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["WRIST"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "flexor_carpi_ulnaris",
+      "groupId": "forearm",
+      "bodyRegion": "upper_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["WRIST"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "palmaris_longus",
+      "groupId": "forearm",
+      "bodyRegion": "upper_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["WRIST"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "flexor_digitorum_superficialis",
+      "groupId": "forearm",
+      "bodyRegion": "upper_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["WRIST", "FINGER_MCP", "FINGER_PIP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "flexor_digitorum_profundus",
+      "groupId": "forearm",
+      "bodyRegion": "upper_limb",
+      "layer": "DEEP",
+      "joints": ["WRIST", "FINGER_PIP", "FINGER_DIP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "flexor_pollicis_longus",
+      "groupId": "forearm",
+      "bodyRegion": "upper_limb",
+      "layer": "DEEP",
+      "joints": ["WRIST", "THUMB_IP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "extensor_carpi_radialis_longus",
+      "groupId": "forearm",
+      "bodyRegion": "upper_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["WRIST"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "extensor_carpi_radialis_brevis",
+      "groupId": "forearm",
+      "bodyRegion": "upper_limb",
+      "layer": "DEEP",
+      "joints": ["WRIST"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "extensor_carpi_ulnaris",
+      "groupId": "forearm",
+      "bodyRegion": "upper_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["WRIST"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "extensor_digitorum",
+      "groupId": "forearm",
+      "bodyRegion": "upper_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["WRIST", "FINGER_MCP", "FINGER_PIP", "FINGER_DIP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "extensor_pollicis_longus",
+      "groupId": "forearm",
+      "bodyRegion": "upper_limb",
+      "layer": "DEEP",
+      "joints": ["WRIST", "THUMB_IP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "abductor_pollicis_longus",
+      "groupId": "forearm",
+      "bodyRegion": "upper_limb",
+      "layer": "DEEP",
+      "joints": ["WRIST", "THUMB_CMC"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "thenar_intrinsic",
+      "groupId": "hand_intrinsic",
+      "bodyRegion": "hand",
+      "layer": "DEEP",
+      "joints": ["THUMB_CMC", "THUMB_MCP", "THUMB_IP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "hypothenar_intrinsic",
+      "groupId": "hand_intrinsic",
+      "bodyRegion": "hand",
+      "layer": "DEEP",
+      "joints": ["FINGER_MCP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "lumbricals_interossei",
+      "groupId": "hand_intrinsic",
+      "bodyRegion": "hand",
+      "layer": "DEEP",
+      "joints": ["FINGER_MCP", "FINGER_PIP", "FINGER_DIP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "iliopsoas",
+      "groupId": "hip_flexors",
+      "bodyRegion": "pelvis",
+      "layer": "DEEP",
+      "joints": ["HIP", "LUMBAR_L4_L5"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "pelvic_floor",
+      "groupId": "pelvic_floor",
+      "bodyRegion": "pelvis",
+      "layer": "DEEP",
+      "joints": ["SACROILIAC", "PUBIC_SYMPHYSIS"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "piriformis",
+      "groupId": "deep_hip_rotators",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["HIP", "SACROILIAC"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "obturator_internus",
+      "groupId": "deep_hip_rotators",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["HIP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "obturator_externus",
+      "groupId": "deep_hip_rotators",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["HIP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "gemelli",
+      "groupId": "deep_hip_rotators",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["HIP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "quadratus_femoris",
+      "groupId": "deep_hip_rotators",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["HIP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "gluteus_minimus",
+      "groupId": "glutes",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["HIP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "tensor_fasciae_latae",
+      "groupId": "hip",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["HIP", "KNEE"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "sartorius",
+      "groupId": "hip",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["HIP", "KNEE"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "pectineus",
+      "groupId": "hip",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["HIP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "gracilis",
+      "groupId": "hip",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["HIP", "KNEE"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "adductor_longus",
+      "groupId": "hip",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["HIP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "adductor_brevis",
+      "groupId": "hip",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["HIP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "tibialis_posterior",
+      "groupId": "lower_leg",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["ANKLE", "SUBTALAR"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "fibularis_longus",
+      "groupId": "lower_leg",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["ANKLE", "SUBTALAR", "TARSOMETATARSAL"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "fibularis_brevis",
+      "groupId": "lower_leg",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["ANKLE", "SUBTALAR"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "fibularis_tertius",
+      "groupId": "lower_leg",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["ANKLE"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "extensor_digitorum_longus",
+      "groupId": "lower_leg",
+      "bodyRegion": "lower_limb",
+      "layer": "SUPERFICIAL",
+      "joints": ["ANKLE", "MTP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "extensor_hallucis_longus",
+      "groupId": "lower_leg",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["ANKLE", "MTP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "flexor_hallucis_longus",
+      "groupId": "lower_leg",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["ANKLE", "MTP", "TOE_IP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "flexor_digitorum_longus",
+      "groupId": "lower_leg",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["ANKLE", "MTP", "TOE_IP"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "popliteus",
+      "groupId": "lower_leg",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["KNEE"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "plantaris",
+      "groupId": "lower_leg",
+      "bodyRegion": "lower_limb",
+      "layer": "DEEP",
+      "joints": ["KNEE", "ANKLE"],
+      "engine": "proposed"
+    },
+    {
+      "bundleId": "intrinsic_foot",
+      "groupId": "foot_intrinsic",
+      "bodyRegion": "foot",
+      "layer": "DEEP",
+      "joints": ["MTP", "TOE_IP"],
+      "engine": "proposed"
+    }
+  ]
+}

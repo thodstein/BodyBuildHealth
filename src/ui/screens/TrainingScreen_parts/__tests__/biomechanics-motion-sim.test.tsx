@@ -1,0 +1,767 @@
+import React from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import * as THREE from 'three';
+import { BiomechanicsMotionSim } from '../BiomechanicsMotionSim';
+import { computeFullBodyPose, FULLBODY_RIG_BONES } from '../BiomechanicsFullBody3D';
+import { simulateFullBodyCurve } from '../../../../engines/biomechanics/full-body';
+import rawSpec from '../../../../data/biomechanics/motion-sim/straight-punch.spec.json';
+import rawManifest from '../../../../data/biomechanics/anatomy-rig-manifest.json';
+
+// В jsdom нет WebGL: интеграционный тест Hub не должен падать на 3D-сцене (она деградирует в fallback).
+// BiomechanicsLabHub импортируется динамически внутри Hub-теста, чтобы остальные тесты компонента
+// не зависели от промежуточного состояния соседних файлов 3D-вьюера.
+vi.mock('three', async () => {
+  const actual = await vi.importActual<any>('three');
+  return {
+    ...actual,
+    WebGLRenderer: class {
+      constructor() {
+        throw new Error('WebGL unavailable in jsdom');
+      }
+    },
+  };
+});
+
+function phaseButtons(container: HTMLElement): HTMLButtonElement[] {
+  return Array.from(container.querySelectorAll('[data-motion-phase-pct]')) as HTMLButtonElement[];
+}
+
+describe('BiomechanicsMotionSim — полное тело (35 суставов / 107 пучков, только тяга PULL)', () => {
+  it('renders counters 35/107/8, 6 phases, HUD, declared joints table, muscles with PULL and the 2D projection', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+
+    expect(screen.getByTestId('biomech-motion-sim')).toBeTruthy();
+
+    // Счётчики каталога и покрытие тела 8/8; поддержка движка и modelNote/дисклеймер.
+    const catalog = screen.getByTestId('motion-catalog').textContent ?? '';
+    expect(catalog).toMatch(/35\/107/);
+    expect(catalog).toMatch(/8\/8/);
+    expect(screen.getByTestId('motion-engine-support').textContent).toMatch(/Движок/);
+    const note = screen.getByTestId('motion-model-note').textContent ?? '';
+    expect(note).toMatch(/не диагноз/);
+    expect(note).toMatch(/не медицинская/);
+
+    // Шапка: хлебные крошки и чипы-метрики (35 суставов · 65 DOF, 107 пучков, FULL_BODY, PULL-only).
+    const root = screen.getByTestId('biomech-motion-sim');
+    expect(root.textContent).toMatch(/Каталог движений/);
+    expect(root.textContent).toMatch(/FULL_BODY/);
+    expect(root.textContent).toMatch(/PULL-only/);
+    expect(root.textContent).toMatch(/35 суставов · 65 DOF/);
+    expect(root.textContent).toMatch(/107 пучков/);
+    expect(root.textContent).toMatch(/8\/8 регионов/);
+
+    // 6 фаз из спецификации; выбор фазы кнопками.
+    const buttons = phaseButtons(container);
+    expect(buttons.length).toBe(6);
+    expect(buttons[0].textContent).toContain('Стойка/защита');
+
+    // HUD фазы: aria-live (на самом HUD или на вложенном live-регионе), текущая фаза и процент.
+    const hud = screen.getByTestId('motion-phase');
+    const liveRegion = hud.getAttribute('aria-live') === 'polite' ? hud : hud.querySelector('[aria-live="polite"]');
+    expect(liveRegion).not.toBeNull();
+    expect(hud.textContent).toContain('Стойка/защита');
+    expect(hud.textContent).toContain('0%');
+    expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+
+    // Таблица/HUD углов заявленных суставов/DOF с пометкой extension.
+    const ankle = screen.getByTestId('motion-angle-ANKLE-dorsiflexion_plantarflexion');
+    const elbow = screen.getByTestId('motion-angle-ELBOW-flexion_extension');
+    const thoracic = screen.getByTestId('motion-angle-THORACIC_SPINE-axial_rotation');
+    expect(ankle.textContent).toMatch(/ANKLE/);
+    expect(ankle.textContent).toMatch(/engine/);
+    expect(elbow.textContent).toMatch(/ELBOW/);
+    expect(thoracic.textContent).toMatch(/THORACIC_SPINE/);
+    expect(thoracic.textContent).toMatch(/extension/);
+    expect(container.querySelectorAll('[data-testid^="motion-angle-"]').length).toBe(20);
+
+    // Мышцы: заявленные пучки, tensionNorm/режим/source и направление тяги PULL.
+    const glute = screen.getByTestId('motion-muscle-gluteus_maximus_superior');
+    expect(glute.textContent).toMatch(/gluteus_maximus_superior/);
+    expect(glute.textContent).toMatch(/tensionNorm/);
+    expect(glute.textContent).toMatch(/режим:/);
+    expect(glute.textContent).toMatch(/source:/);
+    expect(glute.textContent).toMatch(/PULL/);
+    expect(glute.textContent).toMatch(/тянет origin ← insertion/);
+    const muscleRows = container.querySelectorAll('[data-testid^="motion-muscle-"]');
+    expect(muscleRows.length).toBeGreaterThanOrEqual(20);
+    expect(muscleRows.length).toBe(31);
+    expect(container.textContent).toMatch(/pullOnly = true/);
+    expect(container.textContent).toMatch(/толкающих мышц нет/);
+
+    // 2D-проекция: role="img" + aria-label, линии кинематической цепи и точки суставов; не 3D-рендер.
+    const svg = container.querySelector('svg[role="img"]') as SVGElement | null;
+    expect(svg).not.toBeNull();
+    expect(svg!.getAttribute('aria-label')).toMatch(/не медицинская диагностика/);
+    expect(svg!.querySelectorAll('line').length).toBeGreaterThan(0);
+    expect(svg!.querySelectorAll('circle').length).toBeGreaterThan(0);
+    // Бюджет узлов сцены (35 узлов-суставов × LEFT/RIGHT, сегменты-кости, линии тяги, плашки) и один aria-live.
+    expect(svg!.querySelectorAll('*').length).toBeLessThanOrEqual(380);
+    expect(svg!.querySelectorAll('*').length).toBeGreaterThan(200);
+    expect(container.querySelectorAll('[aria-live]').length).toBe(1);
+    expect(container.textContent).toMatch(/Проекция модели, не медицинская диагностика/);
+    expect(container.textContent).toMatch(/не 3D-рендер/);
+
+    // 3D-сцена по умолчанию: в jsdom WebGL недоступен → честный SVG-фолбэк Motion Studio (не 3D-канвас).
+    expect(screen.getByTestId('motion-stage').getAttribute('data-scene')).toBe('svg-fallback');
+    expect(screen.queryByTestId('motion-3d-stage')).toBeNull();
+    expect(screen.getByTestId('motion-scene-note').textContent).toMatch(/не 3D-рендер/);
+
+    // Никаких внешних URL/CDN — всё офлайн.
+    expect(container.innerHTML).not.toMatch(/https?:\/\//i);
+  });
+
+  it('slider and phase click change the current phase and joint angles', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    const slider = screen.getByTestId('motion-slider') as HTMLInputElement;
+    const hud = screen.getByTestId('motion-phase');
+    const elbow = screen.getByTestId('motion-angle-ELBOW-flexion_extension');
+    const thoracic = screen.getByTestId('motion-angle-THORACIC_SPINE-axial_rotation');
+
+    const elbowAtStart = elbow.textContent;
+    const thoracicAtStart = thoracic.textContent;
+    const hudAtStart = hud.textContent;
+
+    fireEvent.change(slider, { target: { value: '75' } });
+    expect(slider.value).toBe('75');
+    expect(hud.textContent).toContain('75%');
+    expect(hud.textContent).toContain('Разгибание локтя и контакт');
+    expect(hud.textContent).not.toBe(hudAtStart);
+    expect(elbow.textContent).not.toBe(elbowAtStart);
+
+    const buttons = phaseButtons(container);
+    const shoulderDrive = buttons.find((b) => b.getAttribute('data-motion-phase-pct') === '55');
+    expect(shoulderDrive).toBeTruthy();
+    fireEvent.click(shoulderDrive!);
+    expect(slider.value).toBe('55');
+    expect(hud.textContent).toContain('55%');
+    expect(hud.textContent).toContain('Лопатка/плечо/локоть вперёд');
+    expect(shoulderDrive!.getAttribute('aria-pressed')).toBe('true');
+    expect(buttons[0].getAttribute('aria-pressed')).toBe('false');
+    expect(thoracic.textContent).not.toBe(thoracicAtStart);
+  });
+
+  it('Play/Pause toggles aria-pressed, advances the phase while playing and stops on pause/unmount', () => {
+    vi.useFakeTimers();
+    try {
+      const { container, unmount } = render(<BiomechanicsMotionSim />);
+      const play = screen.getByTestId('motion-play') as HTMLButtonElement;
+      const slider = screen.getByTestId('motion-slider') as HTMLInputElement;
+
+      expect(play.getAttribute('aria-pressed')).toBe('false');
+      expect(play.textContent).toContain('Воспроизвести');
+      expect(Number(slider.value)).toBe(0);
+
+      fireEvent.click(play);
+      expect(play.getAttribute('aria-pressed')).toBe('true');
+      expect(play.textContent).toContain('Пауза');
+      expect(play.getAttribute('aria-label')).toContain('Пауза');
+
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(Number(slider.value)).toBeGreaterThan(0);
+
+      fireEvent.click(play);
+      expect(play.getAttribute('aria-pressed')).toBe('false');
+      expect(play.textContent).toContain('Воспроизвести');
+      const frozen = Number(slider.value);
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(Number(slider.value)).toBe(frozen);
+
+      // Скорость переключается и не ломает рендер.
+      const speed = container.querySelector('[data-testid="motion-speed-1"]') as HTMLButtonElement;
+      expect(speed).not.toBeNull();
+      fireEvent.click(speed);
+      expect(speed.getAttribute('aria-pressed')).toBe('true');
+
+      // Размонтирование во время воспроизведения не оставляет таймеров/ошибок.
+      fireEvent.click(play);
+      expect(play.getAttribute('aria-pressed')).toBe('true');
+      unmount();
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not auto-play under prefers-reduced-motion and keeps manual controls usable', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(<BiomechanicsMotionSim />);
+      const play = screen.getByTestId('motion-play');
+      expect(play.getAttribute('aria-pressed')).toBe('false');
+      expect(screen.getByText(/prefers-reduced-motion/)).toBeTruthy();
+      fireEvent.click(play);
+      expect(play.getAttribute('aria-pressed')).toBe('true');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('switches tabs with aria-selected/hidden panels and Arrow/Home/End keyboard navigation', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    const tablist = screen.getByRole('tablist');
+    const tabs = Array.from(container.querySelectorAll('[role="tab"]')) as HTMLButtonElement[];
+    expect(tabs.length).toBe(5);
+    expect(tabs.map((t) => t.textContent)).toEqual(['Сводка', 'Пучки (31)', 'Суставы (20)', 'Кривые', 'Методика']);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('motion-panel-summary').hidden).toBe(false);
+    expect(screen.getByTestId('motion-panel-muscles').hidden).toBe(true);
+    expect(screen.getByTestId('motion-panel-joints').hidden).toBe(true);
+    expect(screen.getByTestId('motion-panel-curves').hidden).toBe(true);
+    expect(screen.getByTestId('motion-panel-method').hidden).toBe(true);
+
+    // aria-controls / aria-labelledby связывают таб и панель.
+    const ctrl = tabs[1].getAttribute('aria-controls') as string;
+    const panel = document.getElementById(ctrl);
+    expect(panel?.getAttribute('role')).toBe('tabpanel');
+    expect(panel?.getAttribute('aria-labelledby')).toBe(tabs[1].id);
+    expect(panel?.getAttribute('data-testid')).toBe('motion-panel-muscles');
+
+    fireEvent.click(tabs[1]);
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    expect(tabs[0].getAttribute('aria-selected')).toBe('false');
+    expect(screen.getByTestId('motion-panel-muscles').hidden).toBe(false);
+    expect(screen.getByTestId('motion-panel-summary').hidden).toBe(true);
+
+    // Клавиатура: ArrowRight → Суставы, End → Методика, Home → Сводка, ArrowLeft → Методика (зациклено).
+    fireEvent.keyDown(tablist, { key: 'ArrowRight' });
+    expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(tabs[2]);
+    fireEvent.keyDown(tablist, { key: 'End' });
+    expect(tabs[4].getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('motion-panel-method').hidden).toBe(false);
+    fireEvent.keyDown(tablist, { key: 'Home' });
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('motion-panel-summary').hidden).toBe(false);
+    fireEvent.keyDown(tablist, { key: 'ArrowLeft' });
+    expect(tabs[4].getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(tabs[4]);
+  });
+
+  it('selects a muscle from the list and reflects it in the summary and highlighted scene pull', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    const glute = screen.getByTestId('motion-muscle-gluteus_maximus_superior');
+    const triceps = screen.getByTestId('motion-muscle-triceps_brachii_lateralis');
+    expect(glute.getAttribute('aria-pressed')).toBe('true');
+    expect(triceps.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByTestId('motion-selected-muscle').textContent).toContain('gluteus_maximus_superior');
+    expect(container.querySelector('[data-selected-pull="gluteus_maximus_superior"]')).not.toBeNull();
+
+    fireEvent.click(triceps);
+    expect(triceps.getAttribute('aria-pressed')).toBe('true');
+    expect(glute.getAttribute('aria-pressed')).toBe('false');
+    const card = screen.getByTestId('motion-selected-muscle').textContent ?? '';
+    expect(card).toContain('triceps_brachii_lateralis');
+    expect(card).toMatch(/activationNorm/);
+    expect(card).toMatch(/tensionNorm/);
+    expect(card).toMatch(/\d\.\d{2}/);
+    expect(card).toMatch(/PULL · тянет origin ← insertion/);
+    expect(container.querySelector('[data-selected-pull="triceps_brachii_lateralis"]')).not.toBeNull();
+    expect(container.querySelector('[data-selected-pull="gluteus_maximus_superior"]')).toBeNull();
+  });
+
+  it('selects a joint from the table, highlights it on the scene and syncs the curve select', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    fireEvent.click(screen.getByTestId('motion-tab-joints'));
+    const kneeRow = screen.getByTestId('motion-angle-KNEE-flexion_extension');
+    const kneeBtn = screen.getByTestId('motion-joint-btn-KNEE-flexion_extension') as HTMLButtonElement;
+    expect(kneeBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(kneeRow.textContent).toMatch(/170°/);
+    expect(container.querySelector('[data-selected-joint="KNEE"]')).toBeNull();
+
+    fireEvent.click(kneeBtn);
+    expect(kneeBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('motion-selected-joint').textContent).toMatch(/KNEE/);
+    expect(screen.getByTestId('motion-selected-joint').textContent).toMatch(/170°/);
+    expect(container.querySelector('[data-selected-joint="KNEE"]')).not.toBeNull();
+    expect(container.querySelector('[data-joint-ring="KNEE"]')).not.toBeNull();
+    expect(container.querySelector('[data-label-plate="KNEE"]')).not.toBeNull();
+    expect((screen.getByTestId('motion-curve-select') as HTMLButtonElement).getAttribute('data-value')).toBe(
+      'KNEE.flexion_extension',
+    );
+  });
+
+  it('curve chart renders real joint angles and updates when another joint.dof is selected', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    fireEvent.click(screen.getByTestId('motion-tab-curves'));
+    const trigger = screen.getByTestId('motion-curve-select') as HTMLButtonElement;
+    // Нативного <select> в Motion Studio нет (APK-правило): кастомный combobox на кнопке + role="listbox".
+    expect(container.querySelector('select')).toBeNull();
+    expect(trigger.tagName).toBe('BUTTON');
+    expect(trigger.getAttribute('role')).toBe('combobox');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.getAttribute('data-value')).toBe('ANKLE.dorsiflexion_plantarflexion');
+    const chartInitial = screen.getByTestId('motion-curve-chart');
+    expect(chartInitial.getAttribute('role')).toBe('img');
+    expect(chartInitial.getAttribute('aria-label')).toMatch(/ANKLE\.dorsiflexion_plantarflexion/);
+    expect(chartInitial.getAttribute('data-curve-key')).toBe('ANKLE.dorsiflexion_plantarflexion');
+    expect(chartInitial.getAttribute('data-curve-min')).toBe('95');
+    expect(chartInitial.getAttribute('data-curve-max')).toBe('110');
+    expect(screen.getByTestId('motion-curve-path').getAttribute('d')).toBeTruthy();
+    expect(screen.getByTestId('motion-curve-current').textContent).toContain('110°');
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const listbox = screen.getByTestId('motion-curve-listbox');
+    expect(listbox.getAttribute('role')).toBe('listbox');
+    const options = Array.from(listbox.querySelectorAll('[role="option"]')) as HTMLButtonElement[];
+    expect(options.length).toBe(20);
+    expect(options[0].getAttribute('aria-selected')).toBe('true');
+    const pickCurve = (key: string) => {
+      fireEvent.click(trigger);
+      fireEvent.click(screen.getByTestId(`motion-curve-option-${key}`));
+    };
+    fireEvent.click(screen.getByTestId('motion-curve-option-ELBOW.flexion_extension'));
+    expect(trigger.getAttribute('data-value')).toBe('ELBOW.flexion_extension');
+    expect(screen.queryByTestId('motion-curve-listbox')).toBeNull();
+    const chart = screen.getByTestId('motion-curve-chart');
+    expect(chart.getAttribute('data-curve-key')).toBe('ELBOW.flexion_extension');
+    expect(chart.getAttribute('data-curve-min')).toBe('15');
+    expect(chart.getAttribute('data-curve-max')).toBe('120');
+    expect(chart.getAttribute('aria-label')).toMatch(/ELBOW\.flexion_extension/);
+    expect(chart.getAttribute('aria-label')).toMatch(/диапазон 15°…120°/);
+    expect(screen.getByTestId('motion-curve-current').textContent).toContain('120°');
+
+    // Другая форма кривой (не симметричная V) даёт другую линию графика.
+    const pathElbow = screen.getByTestId('motion-curve-path').getAttribute('d');
+    pickCurve('HIP.internal_external_rotation');
+    const pathHip = screen.getByTestId('motion-curve-path').getAttribute('d');
+    expect(pathHip).not.toBe(pathElbow);
+    expect(screen.getByTestId('motion-curve-current').textContent).toContain('0°');
+
+    // График синхронизируется с фазой: на 75% угол локтя 67.5°.
+    pickCurve('ELBOW.flexion_extension');
+    fireEvent.change(screen.getByTestId('motion-slider'), { target: { value: '75' } });
+    expect(screen.getByTestId('motion-curve-current').textContent).toContain('67.5°');
+  });
+
+  it('curve combobox supports keyboard navigation (Arrow/Home/End/Escape) without a native select', () => {
+    render(<BiomechanicsMotionSim />);
+    fireEvent.click(screen.getByTestId('motion-tab-curves'));
+    const trigger = screen.getByTestId('motion-curve-select') as HTMLButtonElement;
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    const listbox = screen.getByTestId('motion-curve-listbox');
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    // Фокус автоматически на активной опции.
+    const active = document.activeElement as HTMLButtonElement;
+    expect(active.getAttribute('role')).toBe('option');
+    expect(active.getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' });
+    const next = document.activeElement as HTMLButtonElement;
+    expect(next).not.toBe(active);
+    expect(next.getAttribute('role')).toBe('option');
+    fireEvent.keyDown(listbox, { key: 'End' });
+    expect((document.activeElement as HTMLButtonElement).getAttribute('data-testid')).toContain('motion-curve-option-');
+    fireEvent.keyDown(listbox, { key: 'Escape' });
+    expect(screen.queryByTestId('motion-curve-listbox')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('scene tools toggle labels/pull/CoM/grid and zoom changes the SVG viewBox', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    const svg = screen.getByTestId('motion-svg');
+    expect(svg.getAttribute('viewBox')).toBe('0 0 600 460');
+    expect(container.querySelectorAll('[data-label-plate]').length).toBe(7);
+    expect(container.querySelectorAll('[data-pull-line]').length).toBe(31);
+    expect(container.querySelector('[data-com="true"]')).not.toBeNull();
+    expect(container.querySelector('[data-scene-grid="true"]')).not.toBeNull();
+
+    const labelsBtn = screen.getByTestId('motion-toggle-labels');
+    fireEvent.click(labelsBtn);
+    expect(labelsBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(container.querySelectorAll('[data-label-plate]').length).toBe(0);
+    fireEvent.click(labelsBtn);
+    expect(labelsBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelectorAll('[data-label-plate]').length).toBe(7);
+
+    const pullBtn = screen.getByTestId('motion-toggle-pull');
+    fireEvent.click(pullBtn);
+    expect(pullBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(container.querySelectorAll('[data-pull-line]').length).toBe(0);
+    expect(screen.getByTestId('motion-pull-counter').textContent).toContain('линий: 0');
+    fireEvent.click(pullBtn);
+    expect(container.querySelectorAll('[data-pull-line]').length).toBe(31);
+
+    const comBtn = screen.getByTestId('motion-toggle-com');
+    fireEvent.click(comBtn);
+    expect(comBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(container.querySelector('[data-com="true"]')).toBeNull();
+
+    const gridBtn = screen.getByTestId('motion-toggle-grid');
+    fireEvent.click(gridBtn);
+    expect(gridBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(container.querySelector('[data-scene-grid="true"]')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('motion-zoom-in'));
+    const vb1 = (screen.getByTestId('motion-svg').getAttribute('viewBox') ?? '').split(' ').map(Number);
+    expect(vb1[2]).toBeLessThan(600);
+    expect(vb1[2]).toBeGreaterThan(400);
+    fireEvent.click(screen.getByTestId('motion-zoom-out'));
+    expect(screen.getByTestId('motion-svg').getAttribute('viewBox')).toBe('0 0 600 460');
+    fireEvent.click(screen.getByTestId('motion-zoom-in'));
+    fireEvent.click(screen.getByTestId('motion-zoom-in'));
+    const vb2 = (screen.getByTestId('motion-svg').getAttribute('viewBox') ?? '').split(' ').map(Number);
+    expect(vb2[2]).toBeLessThan(vb1[2]);
+    fireEvent.click(screen.getByTestId('motion-zoom-fit'));
+    expect(screen.getByTestId('motion-svg').getAttribute('viewBox')).toBe('0 0 600 460');
+  });
+
+  it('pull threshold filters scene lines and the counter matches rendered pull lines', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    const counter = screen.getByTestId('motion-pull-counter');
+    const threshold = screen.getByTestId('motion-pull-threshold') as HTMLInputElement;
+    expect(threshold.value).toBe('0');
+    expect(counter.textContent).toContain('линий: 31');
+    expect(container.querySelectorAll('[data-pull-line]').length).toBe(31);
+
+    fireEvent.change(threshold, { target: { value: '0.5' } });
+    expect(threshold.value).toBe('0.5');
+    const lines = container.querySelectorAll('[data-pull-line]').length;
+    expect(lines).toBeGreaterThan(0);
+    expect(lines).toBeLessThan(31);
+    expect(counter.textContent).toContain(`линий: ${lines}`);
+    expect(threshold.getAttribute('aria-valuetext')).toContain('0.50');
+    // Выделенный пучок остаётся на сцене даже ниже порога.
+    expect(container.querySelector('[data-selected-pull="gluteus_maximus_superior"]')).not.toBeNull();
+
+    fireEvent.change(threshold, { target: { value: '0' } });
+    expect(container.querySelectorAll('[data-pull-line]').length).toBe(31);
+    expect(counter.textContent).toContain('линий: 31');
+  });
+
+  it('switches projection view (3/4 → Сбоку → Спереди), keeping bilateral geometry inside the viewBox', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    const stage = screen.getByTestId('motion-stage');
+    const obliqueBtn = screen.getByTestId('motion-view-oblique');
+    const sideBtn = screen.getByTestId('motion-view-side');
+    const frontBtn = screen.getByTestId('motion-view-front');
+    expect(obliqueBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(sideBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(frontBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(stage.getAttribute('data-view')).toBe('oblique');
+
+    const svg = () => screen.getByTestId('motion-svg');
+    const joint = (j: string, side: string) =>
+      container.querySelector(`[data-joint="${j}"][data-side="${side}"]`) as SVGCircleElement;
+    const cx = (j: string, side: string) => Number(joint(j, side).getAttribute('cx'));
+
+    // 3/4: LEFT/RIGHT разведены (z*0.86), плечи и таз читаются как двусторонние.
+    const oblShoulderL = cx('SHOULDER', 'LEFT');
+    expect(cx('SHOULDER', 'RIGHT') - oblShoulderL).toBeGreaterThan(10);
+    expect(cx('HIP', 'RIGHT') - cx('HIP', 'LEFT')).toBeGreaterThan(5);
+
+    fireEvent.click(frontBtn);
+    expect(frontBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(obliqueBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(stage.getAttribute('data-view')).toBe('front');
+    expect(svg().getAttribute('data-view')).toBe('front');
+    expect(cx('SHOULDER', 'RIGHT') - cx('SHOULDER', 'LEFT')).toBeGreaterThan(10);
+    expect(cx('SHOULDER', 'LEFT')).not.toBeCloseTo(oblShoulderL, 1);
+
+    // Сбоку: u = x → в стойке LEFT/RIGHT накладываются.
+    fireEvent.click(sideBtn);
+    expect(sideBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(frontBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(stage.getAttribute('data-view')).toBe('side');
+    expect(Math.abs(cx('SHOULDER', 'RIGHT') - cx('SHOULDER', 'LEFT'))).toBeLessThan(0.5);
+
+    // Удар (75%): рука выносится вперёд — в виде сбоку локоть RIGHT правее LEFT.
+    fireEvent.change(screen.getByTestId('motion-slider'), { target: { value: '75' } });
+    expect(cx('ELBOW', 'RIGHT') - cx('ELBOW', 'LEFT')).toBeGreaterThan(15);
+
+    // Все узлы-суставы остаются внутри viewBox во всех ракурсах.
+    for (const v of ['oblique', 'side', 'front']) {
+      fireEvent.click(screen.getByTestId(`motion-view-${v}`));
+      for (const c of Array.from(container.querySelectorAll('[data-joint]'))) {
+        const x = Number(c.getAttribute('cx'));
+        const y = Number(c.getAttribute('cy'));
+        expect(x).toBeGreaterThanOrEqual(20);
+        expect(x).toBeLessThanOrEqual(580);
+        expect(y).toBeGreaterThanOrEqual(20);
+        expect(y).toBeLessThanOrEqual(440);
+      }
+    }
+  });
+
+  it('draws schematic body segments, halos and selected muscle belly with a callout', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    // Двухслойные сегменты-«кости»: торс, шея, плечи, руки, кисти, бёдра, голени, стопы × LEFT/RIGHT.
+    const capsules = container.querySelectorAll('[data-capsule]');
+    expect(capsules.length).toBeGreaterThanOrEqual(18);
+    expect(container.querySelector('[data-capsule="thigh-LEFT"]')).not.toBeNull();
+    expect(container.querySelector('[data-capsule="thigh-RIGHT"]')).not.toBeNull();
+    expect(container.querySelector('[data-capsule="torso-thorax"]')).not.toBeNull();
+    const body = container.querySelector('.bm-body');
+    expect(body!.querySelectorAll('line').length).toBe(capsules.length * 2);
+    expect(container.querySelector('[data-body-head="true"]')).not.toBeNull();
+    expect(container.querySelector('[data-body-pelvis="true"]')).not.toBeNull();
+    expect(container.querySelectorAll('[data-halo]').length).toBe(3);
+
+    // Выделенный пучок: брюшко + осевая линия (data-pull-line) + стрелка + 2 точки + выноска bundleId.
+    expect(container.querySelector('[data-pull-belly="gluteus_maximus_superior"]')).not.toBeNull();
+    const selectedPull = container.querySelector('[data-selected-pull="gluteus_maximus_superior"]');
+    expect(selectedPull).not.toBeNull();
+    expect(selectedPull!.querySelector('path')).not.toBeNull();
+    expect(selectedPull!.querySelectorAll('circle').length).toBe(2);
+    const callout = container.querySelector('[data-muscle-callout="gluteus_maximus_superior"]');
+    expect(callout).not.toBeNull();
+    expect(callout!.textContent).toContain('gluteus_maximus_superior');
+    const calloutRect = callout!.querySelector('rect')!;
+    const calloutX = Number(calloutRect.getAttribute('x'));
+    const calloutW = Number(calloutRect.getAttribute('width'));
+    expect(calloutX).toBeGreaterThanOrEqual(60);
+    expect(calloutX + calloutW).toBeLessThanOrEqual(540);
+
+    // При почти нулевом натяжении (фаза 0) брюшко/линия всё равно присутствуют.
+    expect((screen.getByTestId('motion-slider') as HTMLInputElement).value).toBe('0');
+
+    // Выбор другого пучка обновляет брюшко и выноску.
+    fireEvent.click(screen.getByTestId('motion-muscle-triceps_brachii_lateralis'));
+    expect(container.querySelector('[data-pull-belly="triceps_brachii_lateralis"]')).not.toBeNull();
+    expect(container.querySelector('[data-muscle-callout="triceps_brachii_lateralis"]')?.textContent).toContain(
+      'triceps_brachii_lateralis',
+    );
+    expect(container.querySelector('[data-pull-belly="gluteus_maximus_superior"]')).toBeNull();
+
+    // Плашки подписей — в полях ≥10% viewBox и не выходят за границы.
+    for (const r of Array.from(container.querySelectorAll('[data-label-plate] rect'))) {
+      const x = Number(r.getAttribute('x'));
+      const y = Number(r.getAttribute('y'));
+      const w = Number(r.getAttribute('width'));
+      const h = Number(r.getAttribute('height'));
+      expect(x).toBeGreaterThanOrEqual(59);
+      expect(x + w).toBeLessThanOrEqual(541);
+      expect(y).toBeGreaterThanOrEqual(45);
+      expect(y + h).toBeLessThanOrEqual(415);
+    }
+  });
+
+  it('reduces angle plates on narrow screens (compact mode) and keeps the selected joint plate', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('max-width'),
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const { container } = render(<BiomechanicsMotionSim />);
+      expect(screen.getByTestId('motion-stage').getAttribute('data-compact')).toBe('true');
+      const plates = Array.from(container.querySelectorAll('[data-label-plate]'));
+      expect(plates.length).toBe(4);
+      expect(plates.map((p) => p.getAttribute('data-label-plate')).sort()).toEqual([
+        'ANKLE',
+        'HIP',
+        'KNEE',
+        'SHOULDER',
+      ]);
+      // Компактные плашки крупнее по viewBox (крупный SVG-текст через CSS-медиазапрос).
+      const compactRect = plates[0].querySelector('rect')!;
+      expect(Number(compactRect.getAttribute('width'))).toBe(160);
+      expect(Number(compactRect.getAttribute('height'))).toBe(30);
+
+      // Выбранный сустав добавляет плашку с углом (короткое имя только для длинных названий).
+      fireEvent.click(screen.getByTestId('motion-tab-joints'));
+      fireEvent.click(screen.getByTestId('motion-joint-btn-ELBOW-flexion_extension'));
+      expect(container.querySelectorAll('[data-label-plate]').length).toBe(5);
+      const elbowPlate = container.querySelector('[data-label-plate="ELBOW"]');
+      expect(elbowPlate).not.toBeNull();
+      expect(elbowPlate!.textContent).toContain('ELBOW');
+      expect(elbowPlate!.textContent).toContain('120°');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('defaults to the HD Open Anatomy scene with HQ / Kinematic switch (jsdom degrades to SVG fallback)', () => {
+    render(<BiomechanicsMotionSim />);
+    const stage = screen.getByTestId('motion-stage');
+    // Дефолт — HD Open Anatomy; в jsdom WebGL недоступен → честный SVG-фолбэк (не подменяем примитивами).
+    expect(stage.getAttribute('data-scene-mode')).toBe('hq');
+    expect(stage.getAttribute('data-scene')).toBe('svg-fallback');
+    expect(screen.queryByTestId('open-anatomy-3d')).toBeNull();
+    expect(screen.queryByTestId('open-anatomy-fallback')).toBeNull();
+    expect(screen.getByTestId('motion-svg')).toBeTruthy();
+
+    const hq = screen.getByTestId('motion-stage-hq');
+    const kin = screen.getByTestId('motion-stage-kinematic');
+    expect(hq.getAttribute('aria-pressed')).toBe('true');
+    expect(kin.getAttribute('aria-pressed')).toBe('false');
+    expect(hq.textContent).toContain('HD Анатомия');
+    expect(kin.textContent).toContain('Кинематика');
+
+    // «Кинематика» монтирует прежнюю риггированную схему (в jsdom она тоже деградирует в fallback).
+    fireEvent.click(kin);
+    expect(kin.getAttribute('aria-pressed')).toBe('true');
+    expect(hq.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByTestId('motion-stage').getAttribute('data-scene-mode')).toBe('kinematic');
+    expect(screen.getByTestId('motion-stage').getAttribute('data-scene')).toBe('svg-fallback');
+    expect(screen.getByTestId('motion-svg')).toBeTruthy();
+
+    // Обратно HD: переключатель взаимоисключающий (одна сцена за раз).
+    fireEvent.click(hq);
+    expect(hq.getAttribute('aria-pressed')).toBe('true');
+    expect(kin.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByTestId('motion-stage').getAttribute('data-scene-mode')).toBe('hq');
+  });
+
+  it('is embedded into the BiomechanicsLabHub sim section without changing the 7 sections', async () => {
+    const { BiomechanicsLabHub } = await import('../BiomechanicsLabHub');
+    const { container } = render(<BiomechanicsLabHub />);
+    expect(screen.getByTestId('biomechanics-lab-hub')).toBeTruthy();
+    expect(screen.getByTestId('biomech-motion-sim')).toBeTruthy();
+    for (const s of ['sim', 'video', 'poses', 'anatomy', 'diary', 'optimize', 'match']) {
+      expect(container.querySelector(`[data-biomech-section="${s}"]`)).not.toBeNull();
+    }
+    fireEvent.click(container.querySelector('[data-biomech-section="diary"]')!);
+    expect(screen.queryByTestId('biomech-motion-sim')).toBeNull();
+    fireEvent.click(container.querySelector('[data-biomech-section="sim"]')!);
+    expect(screen.getByTestId('biomech-motion-sim')).toBeTruthy();
+  });
+});
+
+describe('BiomechanicsFullBody3D — поза 35 костей из FullBodyFrame', () => {
+  const spec = rawSpec as unknown as Parameters<typeof simulateFullBodyCurve>[0];
+  const curve = simulateFullBodyCurve(spec, { stepPct: 1 });
+  const manifest = rawManifest as unknown as {
+    rig: { bones: Array<{ name: string; parent: string | null; pos: number[] }> };
+  };
+  const manifestByName = new Map(manifest.rig.bones.map((b) => [b.name, b]));
+  const modelVec = (p: { x: number; y: number; z: number }) => new THREE.Vector3(p.z, p.y, p.x);
+  const worldQuat = (
+    pose: Record<string, { quaternion: [number, number, number, number] }>,
+    name: string,
+  ): THREE.Quaternion => {
+    const chain: string[] = [];
+    let cur: string | null = name;
+    let guard = 0;
+    while (cur && guard < 64) {
+      chain.push(cur);
+      cur = FULLBODY_RIG_BONES[cur]?.parent ?? null;
+      guard += 1;
+    }
+    chain.reverse();
+    const out = new THREE.Quaternion();
+    for (const bone of chain) {
+      const q = pose[bone]?.quaternion;
+      if (q) out.multiply(new THREE.Quaternion(q[0], q[1], q[2], q[3]));
+    }
+    return out.normalize();
+  };
+
+  it('совпадает с манифестом рига (35 костей, parent/pos) и даёт конечные единичные кватернионы на 0/25/50/75/100%', () => {
+    expect(Object.keys(FULLBODY_RIG_BONES).length).toBe(35);
+    expect(manifest.rig.bones.length).toBe(35);
+    for (const bone of manifest.rig.bones) {
+      const rest = FULLBODY_RIG_BONES[bone.name];
+      expect(rest).toBeTruthy();
+      expect(rest.parent).toBe(bone.parent ?? null);
+      expect(rest.pos).toEqual(bone.pos);
+    }
+    for (const phasePct of [0, 25, 50, 75, 100]) {
+      const frame = curve.frames[phasePct];
+      const pose = computeFullBodyPose(frame);
+      expect(Object.keys(pose).sort()).toEqual(manifest.rig.bones.map((b) => b.name).sort());
+      for (const [name, bonePose] of Object.entries(pose)) {
+        expect(bonePose.quaternion.every((v) => Number.isFinite(v))).toBe(true);
+        expect(Math.hypot(...bonePose.quaternion)).toBeCloseTo(1, 5);
+        if (name === 'Hips') {
+          expect(bonePose.position).toBeTruthy();
+          expect(bonePose.position!.every((v) => Number.isFinite(v))).toBe(true);
+        } else {
+          expect(bonePose.position).toBeUndefined();
+        }
+      }
+      // Детерминизм: тот же кадр → та же поза.
+      expect(JSON.stringify(computeFullBodyPose(frame))).toBe(JSON.stringify(pose));
+    }
+  });
+
+  it('ставит Hips в таз, выравнивает конечности по направлениям суставов и скручивает Chest по линии плеч', () => {
+    const limbChecks: Array<{
+      bone: string;
+      restChild: string;
+      from: string;
+      fromSide: string;
+      to: string;
+      toSide: string;
+    }> = [
+      {
+        bone: 'RightUpperArm',
+        restChild: 'RightForearm',
+        from: 'SHOULDER',
+        fromSide: 'RIGHT',
+        to: 'ELBOW',
+        toSide: 'RIGHT',
+      },
+      { bone: 'RightForearm', restChild: 'RightHand', from: 'ELBOW', fromSide: 'RIGHT', to: 'WRIST', toSide: 'RIGHT' },
+      { bone: 'LeftUpperLeg', restChild: 'LeftLowerLeg', from: 'HIP', fromSide: 'LEFT', to: 'KNEE', toSide: 'LEFT' },
+      { bone: 'LeftLowerLeg', restChild: 'LeftFoot', from: 'KNEE', fromSide: 'LEFT', to: 'ANKLE', toSide: 'LEFT' },
+      { bone: 'LeftFoot', restChild: 'LeftToe', from: 'ANKLE', fromSide: 'LEFT', to: 'MTP', toSide: 'LEFT' },
+    ];
+    for (const phasePct of [0, 25, 50, 75, 100]) {
+      const frame = curve.frames[phasePct];
+      const pose = computeFullBodyPose(frame);
+      // Hips = середина HIP LEFT/RIGHT → модель (x = frame.z, y = frame.y, z = frame.x).
+      const hipL = frame.joints.find((j) => j.joint === 'HIP' && j.side === 'LEFT')!;
+      const hipR = frame.joints.find((j) => j.joint === 'HIP' && j.side === 'RIGHT')!;
+      const pelvis = modelVec(hipL.position).add(modelVec(hipR.position)).multiplyScalar(0.5);
+      const hipsPos = pose.Hips.position!;
+      expect(hipsPos[0]).toBeCloseTo(pelvis.x, 5);
+      expect(hipsPos[1]).toBeCloseTo(pelvis.y, 5);
+      expect(hipsPos[2]).toBeCloseTo(pelvis.z, 5);
+      for (const check of limbChecks) {
+        const own = manifestByName.get(check.bone)!;
+        const child = manifestByName.get(check.restChild)!;
+        const restDir = new THREE.Vector3(
+          child.pos[0] - own.pos[0],
+          child.pos[1] - own.pos[1],
+          child.pos[2] - own.pos[2],
+        ).normalize();
+        const from = frame.joints.find((j) => j.joint === check.from && j.side === check.fromSide)!;
+        const to = frame.joints.find((j) => j.joint === check.to && j.side === check.toSide)!;
+        const targetDir = modelVec(to.position).sub(modelVec(from.position)).normalize();
+        const aligned = restDir.clone().applyQuaternion(worldQuat(pose, check.bone));
+        expect(aligned.dot(targetDir)).toBeGreaterThan(0.999);
+      }
+    }
+    // На 75% (контакт) корпус скручен: ось X Chest смотрит вдоль линии плеч (right − left), а не строго вперёд.
+    const frame75 = curve.frames[75];
+    const pose75 = computeFullBodyPose(frame75);
+    const shoulderL = frame75.joints.find((j) => j.joint === 'SHOULDER' && j.side === 'LEFT')!;
+    const shoulderR = frame75.joints.find((j) => j.joint === 'SHOULDER' && j.side === 'RIGHT')!;
+    const chestX = new THREE.Vector3(1, 0, 0).applyQuaternion(worldQuat(pose75, 'Chest'));
+    const shoulderLine = modelVec(shoulderR.position).sub(modelVec(shoulderL.position)).normalize();
+    expect(chestX.dot(shoulderLine)).toBeGreaterThan(0.6);
+    expect(Math.abs(chestX.x - 1)).toBeGreaterThan(0.1);
+    // Нулевые/невалидные координаты не дают NaN и «взрывов».
+    const zeroFrame = {
+      ...curve.frames[0],
+      joints: curve.frames[0].joints.map((j) => ({ ...j, position: { x: 0, y: 0, z: 0 } })),
+    };
+    const zeroPose = computeFullBodyPose(zeroFrame);
+    for (const bonePose of Object.values(zeroPose)) {
+      expect(bonePose.quaternion.every((v) => Number.isFinite(v))).toBe(true);
+      expect(Math.hypot(...bonePose.quaternion)).toBeCloseTo(1, 5);
+    }
+  });
+});

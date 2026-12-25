@@ -27,7 +27,17 @@ Communicate with the user in Russian. Keep the final report factual.
 - Read `AGENTS.md`, call `project_route` (or use `/route`) for a broad first-pass map, then load the matching skill(s):
   `bb-engine`, `ui-design`, `app-design-quality`, `data-import`, `backend-api`, `testing-workflow`, `research`,
   `bb-audit`, `apk-release`, `supabase-migrations`, `asset-sync`, `aas-medicine`, `orchestration`, `self-learning`,
-  `nutrition-ocr`, `lab-ocr`, `strength-sports`, `professional-quality`.
+  `nutrition-ocr`, `lab-ocr`, `strength-sports`, `professional-quality`, `biomechanics-motion-sim`, `body-map`,
+  `biomechanics-engine`, `biomechanics-cv-video`, `biomechanics-anatomy-content`, `biomechanics-scoring-rehab`,
+  `biomechanics-testing-qa`, `biomechanics-data-export`, `biomechanics-3d-ui`, `biomechanics-safety-medical`,
+  `biomechanics-integrations`, `biomechanics-i18n`, `biomechanics-video-content`.
+- **Биомеханика/3D-анатомия/симуляция движения:** для любых задач с `src/engines/biomechanics/**`,
+  `BiomechanicsLabHub/3DView/VideoPanel`, `public/models/anatomy_athlete.glb`, `public/biomechanics/*`,
+  `full-body-*.json`, таймлайном/углами суставов/мышцами всегда загружай **оба** навыка вместе —
+  `biomechanics-motion-sim` + `body-map`. До правок кода провалидируй спецификацию движения
+  `node .opencode/skills/biomechanics-motion-sim/scripts/validate-motion-spec.mjs <spec.json>`; полное
+  тело — 8 регионов (`modelScope: FULL_BODY`/`bodyCoverage`), неподдержанные суставы/DOF/пучки явно
+  помечай `requiresEngineExtension` + `engineExtensions`, мышцы только `PULL` (натяжение ≥ 0).
 - Route by question, not by habit: код и данные — `read`/`grep` + `repo_pharma`/`repo_lab`/`repo_doc`; медицина, дозы, БАДы —
   `evidence_drug_label` / `evidence_literature` / `evidence_trials`; ссылка — `evidence_citation`; веб (цены,
   вендоры, новости) — `websearch` / `web_search`; документация библиотек — `context7`; дизайн/UI-аудит —

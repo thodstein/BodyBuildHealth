@@ -1,0 +1,1072 @@
+/**
+ * BiomechanicsVideoOverlay.ts — чистые функции чёткого оверлея для live-камеры (Live VBT),
+ * записи burn-in и сцены видеоразбора:
+ *  - скелет по 14 парам MediaPipe Pose (33 точки) в два слоя: тёмная подложка + яркая линия;
+ *  - точки суставов (ключевые — янтарные, остальные — светлые) с тёмным контуром;
+ *  - подписи углов (колено / ТБС / голеностоп / локоть / плечо) в тёмных капсулах со знаком °;
+ *  - вертикальная ось, линия грифа, траектория, линия пола;
+ *  - статусная плашка, чипы (повтор/скорость/дефекты/время) и метрики кадра;
+ *  - честная заглушка «Поза не распознана — встаньте в кадр полностью» без выдуманных линий.
+ *
+ * Только CanvasRenderingContext2D и чистые вычисления: без DOM, таймеров, случайных величин и системных часов.
+ */
+import { angleAt } from '../../../engines/biomechanics/kinematics';
+
+export interface OverlayPoint {
+  x: number;
+  y: number;
+}
+
+export interface OverlayLandmark {
+  x: number;
+  y: number;
+  visibility?: number;
+  presence?: number;
+  z?: number;
+}
+
+export type OverlayTone = 'info' | 'good' | 'warn' | 'danger';
+
+export interface OverlayStatus {
+  title: string;
+  detail?: string;
+  tone?: OverlayTone;
+}
+
+export interface OverlayChip {
+  text: string;
+  tone?: OverlayTone;
+}
+
+export interface OverlayMetric {
+  label: string;
+  value: string;
+}
+
+export interface OverlaySourceSize {
+  width: number;
+  height: number;
+}
+
+export interface PoseOverlayOptions {
+  landmarks?: ReadonlyArray<OverlayLandmark | null | undefined> | null;
+  width: number;
+  height: number;
+  /** Исходный кадр (px): координаты landmarks нормированы в его системе, на канвас вписываются contain-fit. */
+  sourceSize?: OverlaySourceSize | null;
+  /** Зеркалирование по X (фронтальная камера / зеркало). environment-камера не зеркалится. */
+  mirrorX?: boolean;
+  showSkeleton?: boolean;
+  showAngles?: boolean;
+  showJoints?: boolean;
+  /** Доп. множитель размера линий/текста (по умолчанию авто по размеру кадра). */
+  uiScale?: number;
+  /** Вертикальная ось (нормированный x исходного кадра). */
+  axisX?: number | null;
+  /** Линия пола (нормированный y исходного кадра). */
+  floorY?: number | null;
+  /** Гриф: нормированная точка + полуширина линии в px канваса. */
+  bar?: { x: number; y: number; halfWidthPx?: number } | null;
+  /** Траектория грифа/запястий (нормированные точки). */
+  trail?: ReadonlyArray<OverlayPoint> | null;
+  status?: OverlayStatus | null;
+  chips?: ReadonlyArray<OverlayChip> | null;
+  metrics?: ReadonlyArray<OverlayMetric> | null;
+  /** Заглушка, когда поза не распознана. */
+  waitingText?: string;
+  waitingHint?: string;
+  /** Рисовать уголки-рамку по краям кадра. */
+  showFrame?: boolean;
+}
+
+export interface OverlayAngleLabel {
+  key: 'knee' | 'hip' | 'ankle' | 'elbow' | 'shoulder';
+  side: 'LEFT' | 'RIGHT';
+  valueDeg: number;
+  label: string;
+  jointIndex: number;
+}
+
+export interface PoseOverlayResult {
+  hasPose: boolean;
+  segments: number;
+  joints: number;
+  angles: OverlayAngleLabel[];
+  lineWidth: number;
+  scale: number;
+}
+
+/** 14 пар MediaPipe Pose (33 точки): плечи–локти–запястья, торс, ТБС–колени–лодыжки, голова–шея. */
+export const POSE_OVERLAY_PAIRS: ReadonlyArray<readonly [number, number]> = [
+  [11, 12],
+  [11, 13],
+  [13, 15],
+  [12, 14],
+  [14, 16],
+  [11, 23],
+  [12, 24],
+  [23, 24],
+  [23, 25],
+  [25, 27],
+  [24, 26],
+  [26, 28],
+  [0, 11],
+  [0, 12],
+];
+
+export const OVERLAY_WAITING_TEXT = 'Поза не распознана — встаньте в кадр полностью';
+export const OVERLAY_WAITING_HINT = 'Виден весь силуэт, ровный свет, камера на 2.5–3 м';
+
+/** Палитра оверлея: тёмная подложка + яркие линии/текст (контраст на любом видео). */
+export const OVERLAY_COLORS = {
+  backdrop: 'rgba(2, 8, 20, 0.92)',
+  plate: 'rgba(5, 11, 22, 0.88)',
+  plateStrong: 'rgba(5, 11, 22, 0.92)',
+  text: '#f8fafc',
+  muted: '#cbd5e1',
+  dim: '#94a3b8',
+  skeleton: '#38bdf8',
+  skeletonSoft: 'rgba(56, 189, 248, 0.55)',
+  joint: '#f5b942',
+  jointMinor: '#e6f0ff',
+  cyan: '#38bdf8',
+  good: '#34d399',
+  warn: '#f5b942',
+  danger: '#ef4444',
+  trail: '#f5b942',
+} as const;
+
+const VIS_THRESHOLD = 0.5;
+
+/** Ключевые суставы для акцентных маркеров. */
+const KEY_JOINTS = new Set([11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]);
+
+/** Contain-fit прямоугольник исходного кадра в канвасе назначения. */
+export function containFitRect(
+  width: number,
+  height: number,
+  srcWidth: number,
+  srcHeight: number,
+): { x: number; y: number; w: number; h: number; scale: number } {
+  const w = Number.isFinite(width) && width > 0 ? width : 640;
+  const h = Number.isFinite(height) && height > 0 ? height : 360;
+  const sw = Number.isFinite(srcWidth) && srcWidth > 0 ? srcWidth : w;
+  const sh = Number.isFinite(srcHeight) && srcHeight > 0 ? srcHeight : h;
+  const scale = Math.min(w / sw, h / sh);
+  const dw = sw * scale;
+  const dh = sh * scale;
+  return { x: (w - dw) / 2, y: (h - dh) / 2, w: dw, h: dh, scale };
+}
+
+interface ValidLandmark {
+  x: number;
+  y: number;
+  vis: number;
+}
+
+function validLandmarkAt(
+  landmarks: ReadonlyArray<OverlayLandmark | null | undefined> | null | undefined,
+  index: number,
+): ValidLandmark | null {
+  if (!Array.isArray(landmarks)) return null;
+  const p = landmarks[index];
+  if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
+  const vis = typeof p.visibility === 'number' && Number.isFinite(p.visibility) ? p.visibility : 1;
+  if (vis < VIS_THRESHOLD) return null;
+  return { x: p.x, y: p.y, vis };
+}
+
+/**
+ * Углы для подписей на кадре. Формула та же, что в kinematics.angleAt /
+ * computeJointAngles: aspect-corrected пиксельные координаты кадра (x·w, y·h).
+ * Показываем одну (более видимую) сторону; прямые руки (локоть ≥150°) не подписываем.
+ */
+export function computeOverlayAngles(
+  landmarks: ReadonlyArray<OverlayLandmark | null | undefined> | null | undefined,
+  frameWidth: number,
+  frameHeight: number,
+): OverlayAngleLabel[] {
+  const fw = Number.isFinite(frameWidth) && frameWidth > 0 ? frameWidth : 640;
+  const fh = Number.isFinite(frameHeight) && frameHeight > 0 ? frameHeight : 360;
+  const lmks = Array.isArray(landmarks) ? landmarks : [];
+  const angleOf = (aIdx: number, bIdx: number, cIdx: number): number | null => {
+    const a = validLandmarkAt(lmks, aIdx);
+    const b = validLandmarkAt(lmks, bIdx);
+    const c = validLandmarkAt(lmks, cIdx);
+    if (!a || !b || !c) return null;
+    const v = angleAt({ x: a.x * fw, y: a.y * fh }, { x: b.x * fw, y: b.y * fh }, { x: c.x * fw, y: c.y * fh });
+    return Number.isFinite(v) && v > 0 ? v : null;
+  };
+  const sideScore = (side: 'LEFT' | 'RIGHT'): number => {
+    const idx = side === 'LEFT' ? [11, 13, 15, 23, 25, 27] : [12, 14, 16, 24, 26, 28];
+    let sum = 0;
+    for (const i of idx) {
+      const p = validLandmarkAt(lmks, i);
+      if (p) sum += p.vis;
+    }
+    return sum;
+  };
+  const sides: Array<'LEFT' | 'RIGHT'> =
+    sideScore('LEFT') >= sideScore('RIGHT') ? ['LEFT', 'RIGHT'] : ['RIGHT', 'LEFT'];
+  const out: OverlayAngleLabel[] = [];
+  const push = (
+    key: OverlayAngleLabel['key'],
+    prefix: string,
+    value: number,
+    side: 'LEFT' | 'RIGHT',
+    jointIndex: number,
+  ) => {
+    const rounded = Math.round(value);
+    out.push({ key, side, valueDeg: rounded, label: `${prefix} ${rounded}°`, jointIndex });
+  };
+  const trySide = (
+    key: OverlayAngleLabel['key'],
+    prefix: string,
+    jointIndexFor: (side: 'LEFT' | 'RIGHT') => number,
+    triples: (side: 'LEFT' | 'RIGHT') => Array<[number, number, number]>,
+    accept?: (deg: number) => boolean,
+  ): { side: 'LEFT' | 'RIGHT'; deg: number } | null => {
+    for (const side of sides) {
+      for (const [a, b, c] of triples(side)) {
+        const v = angleOf(a, b, c);
+        if (v == null) continue;
+        if (accept && !accept(v)) continue;
+        push(key, prefix, v, side, jointIndexFor(side));
+        return { side, deg: v };
+      }
+    }
+    return null;
+  };
+
+  trySide(
+    'knee',
+    'Колено',
+    (s) => (s === 'LEFT' ? 25 : 26),
+    (s) => (s === 'LEFT' ? [[23, 25, 27]] : [[24, 26, 28]]),
+  );
+  trySide(
+    'hip',
+    'ТБС',
+    (s) => (s === 'LEFT' ? 23 : 24),
+    (s) => (s === 'LEFT' ? [[11, 23, 25]] : [[12, 24, 26]]),
+  );
+  trySide(
+    'ankle',
+    'Голеностоп',
+    (s) => (s === 'LEFT' ? 27 : 28),
+    (s) =>
+      s === 'LEFT'
+        ? [
+            [25, 27, 31],
+            [25, 27, 29],
+          ]
+        : [
+            [26, 28, 32],
+            [26, 28, 30],
+          ],
+  );
+  // Локоть/плечо подписываем только для согнутой руки в рабочем диапазоне (жим/тяга):
+  // прямые руки (≥150°) и предельно острые углы (<40°, как правило, артефакт 2D-позы) не шумим в кадре.
+  const armRange = (deg: number) => deg >= 40 && deg < 150;
+  const elbow = trySide(
+    'elbow',
+    'Локоть',
+    (s) => (s === 'LEFT' ? 13 : 14),
+    (s) => (s === 'LEFT' ? [[11, 13, 15]] : [[12, 14, 16]]),
+    armRange,
+  );
+  if (elbow) {
+    trySide(
+      'shoulder',
+      'Плечо',
+      (s) => (s === 'LEFT' ? 11 : 12),
+      (s) => (s === 'LEFT' ? [[23, 11, 13]] : [[24, 12, 14]]),
+      armRange,
+    );
+  }
+  return out;
+}
+
+interface OverlayRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface OverlayCanvasState {
+  ctx: CanvasRenderingContext2D;
+  width: number;
+  height: number;
+  ui: number;
+  fontFamily: string;
+  margin: number;
+  placed: OverlayRect[];
+}
+
+function measureText(ctx: CanvasRenderingContext2D, text: string): number {
+  try {
+    const m = typeof ctx.measureText === 'function' ? ctx.measureText(text) : null;
+    const w = m && typeof m.width === 'number' && Number.isFinite(m.width) ? m.width : 0;
+    return w > 0 ? w : Math.max(0, text.length * 7);
+  } catch {
+    return Math.max(0, text.length * 7);
+  }
+}
+
+function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
+  const words = String(text ?? '')
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!words.length) return [];
+  const lines: string[] = [];
+  let cur = '';
+  for (const word of words) {
+    const next = cur ? `${cur} ${word}` : word;
+    if (cur && measureText(ctx, next) > maxWidth && lines.length < maxLines - 1) {
+      lines.push(cur);
+      cur = word;
+    } else {
+      cur = next;
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines.slice(0, maxLines);
+}
+
+function setDash(ctx: CanvasRenderingContext2D, dash: number[]): void {
+  const anyCtx = ctx as unknown as { setLineDash?: (segments: number[]) => void };
+  if (typeof anyCtx.setLineDash === 'function') anyCtx.setLineDash(dash);
+}
+
+function roundRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+): void {
+  const rr = Math.max(0, Math.min(radius, w / 2, h / 2));
+  const anyCtx = ctx as unknown as { arcTo?: CanvasRenderingContext2D['arcTo'] };
+  ctx.beginPath();
+  if (rr <= 0 || typeof anyCtx.arcTo !== 'function') {
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.closePath();
+    return;
+  }
+  ctx.moveTo(x + rr, y);
+  ctx.lineTo(x + w - rr, y);
+  ctx.arcTo(x + w, y, x + w, y + rr, rr);
+  ctx.lineTo(x + w, y + h - rr);
+  ctx.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+  ctx.lineTo(x + rr, y + h);
+  ctx.arcTo(x, y + h, x, y + h - rr, rr);
+  ctx.lineTo(x, y + rr);
+  ctx.arcTo(x, y, x + rr, y, rr);
+  ctx.closePath();
+}
+
+function fillPanel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+  fill: string,
+  border?: string,
+  borderWidth = 1,
+): void {
+  roundRectPath(ctx, x, y, w, h, radius);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (border) {
+    ctx.strokeStyle = border;
+    ctx.lineWidth = Math.max(1, borderWidth);
+    ctx.stroke();
+  }
+}
+
+function toneColor(tone?: OverlayTone): string {
+  if (tone === 'good') return OVERLAY_COLORS.good;
+  if (tone === 'warn') return OVERLAY_COLORS.warn;
+  if (tone === 'danger') return OVERLAY_COLORS.danger;
+  return OVERLAY_COLORS.cyan;
+}
+
+function rectsOverlap(a: OverlayRect, b: OverlayRect, pad = 2): boolean {
+  return !(a.x + a.w + pad <= b.x || b.x + b.w + pad <= a.x || a.y + a.h + pad <= b.y || b.y + b.h + pad <= a.y);
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  if (hi < lo) return lo;
+  return Math.min(hi, Math.max(lo, v));
+}
+
+/** Уголки-рамка по краям кадра (рисуются прямоугольниками, без path-линий). */
+function drawFrameCorners(g: OverlayCanvasState, color: string): void {
+  const { ctx, width, height, ui } = g;
+  const inset = Math.max(6, Math.round(8 * ui));
+  const len = Math.min(Math.round(42 * ui), width * 0.08, height * 0.12);
+  const thick = Math.max(3, Math.round(3 * ui));
+  ctx.save();
+  ctx.fillStyle = color;
+  // Левый верхний и правый верхний.
+  ctx.fillRect(inset, inset, len, thick);
+  ctx.fillRect(inset, inset, thick, len);
+  ctx.fillRect(width - inset - len, inset, len, thick);
+  ctx.fillRect(width - inset - thick, inset, thick, len);
+  // Левый нижний и правый нижний.
+  ctx.fillRect(inset, height - inset - thick, len, thick);
+  ctx.fillRect(inset, height - inset - len, thick, len);
+  ctx.fillRect(width - inset - len, height - inset - thick, len, thick);
+  ctx.fillRect(width - inset - thick, height - inset - len, thick, len);
+  ctx.restore();
+}
+
+function drawWaitingStub(
+  g: OverlayCanvasState,
+  text: string,
+  hint: string,
+  regionTop = 0,
+  regionBottom = g.height,
+): void {
+  const { ctx, width, height, ui, fontFamily, margin } = g;
+  const titlePx = Math.max(15, Math.round(16 * ui));
+  const hintPx = Math.max(12, Math.round(12.5 * ui));
+  const padX = Math.round(16 * ui);
+  const padY = Math.round(14 * ui);
+  const maxBoxW = Math.min(width - margin * 4, Math.round(640 * Math.min(1.4, ui)));
+  const textMaxW = Math.max(120, maxBoxW - padX * 2);
+  ctx.save();
+  ctx.font = `800 ${titlePx}px ${fontFamily}`;
+  const titleLines = wrapLines(ctx, text, textMaxW, 2);
+  const titleW = Math.max(...titleLines.map((l) => measureText(ctx, l)), 0);
+  ctx.font = `600 ${hintPx}px ${fontFamily}`;
+  const hintLines = wrapLines(ctx, hint, textMaxW, 2);
+  const hintW = Math.max(...hintLines.map((l) => measureText(ctx, l)), 0);
+  const boxW = Math.min(width - margin * 2, Math.max(Math.round(180 * ui), titleW, hintW) + padX * 2);
+  const titleLineH = Math.round(titlePx * 1.32);
+  const hintLineH = Math.round(hintPx * 1.36);
+  const gap = hintLines.length ? Math.round(6 * ui) : 0;
+  const boxH = padY * 2 + titleLineH * titleLines.length + gap + hintLineH * hintLines.length;
+  const bx = Math.round((width - boxW) / 2);
+  // Центрируем в свободной области ниже HUD, чтобы заглушка не перекрывала статус/чипы на 390px.
+  const top = Math.max(0, Math.min(regionTop, height));
+  const bottom = Math.max(top, Math.min(regionBottom, height));
+  const centered = Math.round(top + (bottom - top - boxH) / 2);
+  const by = Math.max(top, Math.min(Math.max(top, bottom - boxH), centered));
+  fillPanel(
+    ctx,
+    bx,
+    by,
+    boxW,
+    boxH,
+    Math.round(12 * ui),
+    OVERLAY_COLORS.plateStrong,
+    OVERLAY_COLORS.warn,
+    Math.max(2, Math.round(2 * ui)),
+  );
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = OVERLAY_COLORS.warn;
+  ctx.font = `800 ${titlePx}px ${fontFamily}`;
+  let y = by + padY + titleLineH / 2;
+  for (const line of titleLines) {
+    ctx.fillText(line, width / 2, y);
+    y += titleLineH;
+  }
+  if (hintLines.length) {
+    let hy = y + gap + hintLineH / 2;
+    ctx.fillStyle = OVERLAY_COLORS.text;
+    ctx.font = `600 ${hintPx}px ${fontFamily}`;
+    for (const line of hintLines) {
+      ctx.fillText(line, width / 2, hy);
+      hy += hintLineH;
+    }
+  }
+  ctx.restore();
+  g.placed.push({ x: bx, y: by, w: boxW, h: boxH });
+}
+
+function drawStatusPlate(
+  g: OverlayCanvasState,
+  status: OverlayStatus,
+  topPoint: OverlayPoint | null,
+  titlePx: number,
+  detailPx: number,
+  reserveW = 0,
+): OverlayRect | null {
+  const { ctx, width, height, ui, fontFamily, margin } = g;
+  const title = String(status.title ?? '').trim();
+  const detail = String(status.detail ?? '').trim();
+  if (!title && !detail) return null;
+  const tone = toneColor(status.tone);
+  const padX = Math.round(11 * ui);
+  const padY = Math.round(8 * ui);
+  // Оставляем место под чипы на противоположной стороне, чтобы плашки не перекрывались.
+  const availableW = Math.max(Math.round(160 * ui), width - margin * 2 - Math.max(0, reserveW));
+  const maxTextW = Math.max(100, Math.min(availableW - padX * 2, width * 0.82));
+  ctx.save();
+  ctx.font = `800 ${titlePx}px ${fontFamily}`;
+  const titleLines = title ? wrapLines(ctx, title, maxTextW, 2) : [];
+  const titleW = Math.max(...titleLines.map((l) => measureText(ctx, l)), 0);
+  ctx.font = `600 ${detailPx}px ${fontFamily}`;
+  const detailLines = detail ? wrapLines(ctx, detail, maxTextW, 3) : [];
+  const detailW = Math.max(...detailLines.map((l) => measureText(ctx, l)), 0);
+  const boxW = Math.min(availableW, Math.ceil(Math.max(titleW, detailW)) + padX * 2);
+  const titleLineH = Math.round(titlePx * 1.28);
+  const detailLineH = Math.round(detailPx * 1.34);
+  const gap = titleLines.length && detailLines.length ? Math.round(4 * ui) : 0;
+  // Высота по фактическим строкам (перенос зависит от шрифта и ширины).
+  const boxH = padY * 2 + titleLineH * titleLines.length + gap + detailLineH * detailLines.length;
+  // Не перекрываем голову/плечи: если верх тела слева — плашка справа, иначе слева.
+  const topOnLeft = !!topPoint && topPoint.x < width * 0.5 && topPoint.y < height * 0.5;
+  const bx = topOnLeft ? Math.max(margin, width - margin - boxW) : margin;
+  const by = margin;
+  fillPanel(ctx, bx, by, boxW, boxH, Math.round(10 * ui), OVERLAY_COLORS.plate, tone, Math.max(2, Math.round(2 * ui)));
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = `800 ${titlePx}px ${fontFamily}`;
+  ctx.fillStyle = tone;
+  let y = by + padY + titleLineH / 2;
+  for (const line of titleLines) {
+    ctx.fillText(line, bx + padX, y);
+    y += titleLineH;
+  }
+  if (detailLines.length) {
+    y += gap;
+    ctx.font = `600 ${detailPx}px ${fontFamily}`;
+    ctx.fillStyle = OVERLAY_COLORS.text;
+    for (const line of detailLines) {
+      ctx.fillText(line, bx + padX, y + detailLineH / 2);
+      y += detailLineH;
+    }
+  }
+  ctx.restore();
+  const rect = { x: bx, y: by, w: boxW, h: boxH };
+  g.placed.push(rect);
+  return rect;
+}
+
+function drawChips(
+  g: OverlayCanvasState,
+  chips: ReadonlyArray<OverlayChip>,
+  preferRight: boolean,
+  topY: number,
+  chipPx: number,
+): void {
+  const { ctx, width, height, ui, fontFamily, margin } = g;
+  if (!chips.length) return;
+  const padX = Math.round(9 * ui);
+  const padY = Math.round(5 * ui);
+  const dotR = Math.max(2.5, 3 * ui);
+  const dotGap = Math.round(9 * ui);
+  const gapY = Math.round(5 * ui);
+  ctx.save();
+  ctx.font = `700 ${chipPx}px ${fontFamily}`;
+  let y = topY;
+  for (const chip of chips) {
+    const text = String(chip.text ?? '').trim();
+    if (!text) continue;
+    const tw = measureText(ctx, text);
+    const boxW = Math.min(width - margin * 2, Math.ceil(tw) + padX * 2 + dotGap);
+    const boxH = Math.max(Math.round(chipPx + padY * 2), Math.round(24 * ui));
+    if (y + boxH > height - margin) break;
+    const bx = preferRight ? Math.max(margin, width - margin - boxW) : margin;
+    const rect = { x: bx, y, w: boxW, h: boxH };
+    const tone = toneColor(chip.tone);
+    fillPanel(
+      ctx,
+      bx,
+      y,
+      boxW,
+      boxH,
+      Math.round(8 * ui),
+      OVERLAY_COLORS.plate,
+      tone,
+      Math.max(1.5, Math.round(1.5 * ui)),
+    );
+    ctx.fillStyle = tone;
+    ctx.beginPath();
+    ctx.arc(bx + padX + dotR, y + boxH / 2, dotR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = OVERLAY_COLORS.text;
+    ctx.font = `700 ${chipPx}px ${fontFamily}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, bx + padX + dotGap + dotR * 0.4, y + boxH / 2);
+    g.placed.push(rect);
+    y += boxH + gapY;
+  }
+  ctx.restore();
+}
+
+function drawMetrics(
+  g: OverlayCanvasState,
+  metrics: ReadonlyArray<OverlayMetric>,
+  labelPx: number,
+  valuePx: number,
+): void {
+  const { ctx, width, height, ui, fontFamily, margin } = g;
+  if (!metrics.length) return;
+  const padX = Math.round(9 * ui);
+  const padY = Math.round(5 * ui);
+  const gapX = Math.round(6 * ui);
+  const gapY = Math.round(5 * ui);
+  const itemH = Math.max(Math.round(valuePx + padY * 2 + 2 * ui), Math.round(28 * ui));
+  ctx.save();
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  const rows: Array<Array<{ textW: number; label: string; value: string; labelW: number }>> = [];
+  let row: Array<{ textW: number; label: string; value: string; labelW: number }> = [];
+  let rowW = 0;
+  const maxW = width - margin * 2;
+  for (const m of metrics) {
+    const label = String(m.label ?? '').trim();
+    const value = String(m.value ?? '').trim();
+    if (!label && !value) continue;
+    ctx.font = `600 ${labelPx}px ${fontFamily}`;
+    const labelW = label ? measureText(ctx, label) : 0;
+    ctx.font = `800 ${valuePx}px ${fontFamily}`;
+    const valueW = value ? measureText(ctx, value) : 0;
+    const textW = labelW + (label && value ? Math.round(5 * ui) : 0) + valueW;
+    const boxW = Math.ceil(textW) + padX * 2;
+    if (row.length && rowW + gapX + boxW > maxW) {
+      rows.push(row);
+      row = [];
+      rowW = 0;
+    }
+    row.push({ textW: boxW, label, value, labelW });
+    rowW += (row.length > 1 ? gapX : 0) + boxW;
+  }
+  if (row.length) rows.push(row);
+  let yBase = height - margin - rows.length * itemH - (rows.length - 1) * gapY;
+  for (const r of rows) {
+    let x = margin;
+    for (const item of r) {
+      const boxW = item.textW;
+      fillPanel(
+        ctx,
+        x,
+        yBase,
+        boxW,
+        itemH,
+        Math.round(8 * ui),
+        OVERLAY_COLORS.plate,
+        OVERLAY_COLORS.skeletonSoft,
+        Math.max(1.5, Math.round(1.5 * ui)),
+      );
+      let tx = x + padX;
+      if (item.label) {
+        ctx.font = `600 ${labelPx}px ${fontFamily}`;
+        ctx.fillStyle = OVERLAY_COLORS.muted;
+        ctx.fillText(item.label, tx, yBase + itemH / 2);
+        tx += item.labelW + Math.round(5 * ui);
+      }
+      if (item.value) {
+        ctx.font = `800 ${valuePx}px ${fontFamily}`;
+        ctx.fillStyle = OVERLAY_COLORS.text;
+        ctx.fillText(item.value, tx, yBase + itemH / 2);
+      }
+      g.placed.push({ x, y: yBase, w: boxW, h: itemH });
+      x += boxW + gapX;
+    }
+    yBase += itemH + gapY;
+  }
+  ctx.restore();
+}
+
+function drawAngleLabels(
+  g: OverlayCanvasState,
+  angles: OverlayAngleLabel[],
+  jointPoint: (index: number) => OverlayPoint | null,
+  labelPx: number,
+  bodyCenterX: number,
+): void {
+  const { ctx, width, height, ui, fontFamily, margin } = g;
+  if (!angles.length) return;
+  const padX = Math.round(7 * ui);
+  const boxH = Math.max(Math.round(labelPx + 8 * ui), Math.round(22 * ui));
+  const gap = Math.round(10 * ui);
+  ctx.save();
+  ctx.font = `800 ${labelPx}px ${fontFamily}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  for (const a of angles) {
+    const anchor = jointPoint(a.jointIndex);
+    if (!anchor) continue;
+    const text = a.label;
+    const tw = measureText(ctx, text);
+    const boxW = Math.ceil(tw) + padX * 2;
+    const preferRight = anchor.x >= bodyCenterX;
+    const cand: Array<{ x: number; y: number }> = preferRight
+      ? [
+          { x: anchor.x + gap, y: anchor.y - boxH - gap * 0.35 },
+          { x: anchor.x - gap - boxW, y: anchor.y - boxH - gap * 0.35 },
+          { x: anchor.x + gap, y: anchor.y + gap * 0.35 },
+          { x: anchor.x - gap - boxW, y: anchor.y + gap * 0.35 },
+          { x: anchor.x + gap, y: anchor.y - boxH / 2 },
+          { x: anchor.x - gap - boxW, y: anchor.y - boxH / 2 },
+        ]
+      : [
+          { x: anchor.x - gap - boxW, y: anchor.y - boxH - gap * 0.35 },
+          { x: anchor.x + gap, y: anchor.y - boxH - gap * 0.35 },
+          { x: anchor.x - gap - boxW, y: anchor.y + gap * 0.35 },
+          { x: anchor.x + gap, y: anchor.y + gap * 0.35 },
+          { x: anchor.x - gap - boxW, y: anchor.y - boxH / 2 },
+          { x: anchor.x + gap, y: anchor.y - boxH / 2 },
+        ];
+    let chosen: OverlayRect | null = null;
+    for (const c of cand) {
+      const rect = {
+        x: clamp(Math.round(c.x), margin, Math.max(margin, width - margin - boxW)),
+        y: clamp(Math.round(c.y), margin, Math.max(margin, height - margin - boxH)),
+        w: boxW,
+        h: boxH,
+      };
+      if (!g.placed.some((p) => rectsOverlap(rect, p, 3))) {
+        chosen = rect;
+        break;
+      }
+    }
+    if (!chosen) {
+      const c = cand[0];
+      chosen = {
+        x: clamp(Math.round(c.x), margin, Math.max(margin, width - margin - boxW)),
+        y: clamp(Math.round(c.y), margin, Math.max(margin, height - margin - boxH)),
+        w: boxW,
+        h: boxH,
+      };
+    }
+    fillPanel(
+      ctx,
+      chosen.x,
+      chosen.y,
+      chosen.w,
+      chosen.h,
+      Math.round(7 * ui),
+      OVERLAY_COLORS.plateStrong,
+      OVERLAY_COLORS.cyan,
+      Math.max(1.5, Math.round(1.5 * ui)),
+    );
+    ctx.fillStyle = OVERLAY_COLORS.text;
+    ctx.font = `800 ${labelPx}px ${fontFamily}`;
+    ctx.fillText(text, chosen.x + padX, chosen.y + chosen.h / 2);
+    g.placed.push(chosen);
+  }
+  ctx.restore();
+}
+
+/**
+ * Единый рендер оверлея позы/метрик поверх уже нарисованного кадра (live-камера, burn-in, сцена).
+ * Возвращает сводку (есть ли поза, число сегментов/точек/подписей, толщина линий).
+ */
+export function drawPoseOverlay(ctx: CanvasRenderingContext2D, opts: PoseOverlayOptions): PoseOverlayResult {
+  const width = Number.isFinite(opts.width) && opts.width > 0 ? opts.width : 640;
+  const height = Number.isFinite(opts.height) && opts.height > 0 ? opts.height : 360;
+  const ui =
+    typeof opts.uiScale === 'number' && Number.isFinite(opts.uiScale) && opts.uiScale > 0
+      ? opts.uiScale
+      : Math.max(1, Math.min(1.6, Math.max(width, height) / 720));
+  const fontFamily = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+  const lineW = Math.max(3, Math.round(4 * ui));
+  const underW = lineW + Math.max(3, Math.round(3 * ui));
+  const jointKeyR = Math.max(4, 4.4 * ui);
+  const jointMinorR = Math.max(2.4, 2.7 * ui);
+  const labelPx = Math.max(12, Math.round(13 * ui));
+  const titlePx = Math.max(14, Math.round(15 * ui));
+  const detailPx = Math.max(12, Math.round(12.5 * ui));
+  const chipPx = Math.max(11, Math.round(12 * ui));
+  const metricLabelPx = Math.max(10, Math.round(10.5 * ui));
+  const metricValuePx = Math.max(12, Math.round(12.5 * ui));
+  const margin = Math.max(8, Math.round(10 * ui));
+
+  const sourceW = opts.sourceSize && opts.sourceSize.width > 0 ? opts.sourceSize.width : width;
+  const sourceH = opts.sourceSize && opts.sourceSize.height > 0 ? opts.sourceSize.height : height;
+  const fit = containFitRect(width, height, sourceW, sourceH);
+  const mirror = !!opts.mirrorX;
+  const mapX = (nx: number) => fit.x + (mirror ? 1 - nx : nx) * fit.w;
+  const mapY = (ny: number) => fit.y + ny * fit.h;
+
+  const lmks = Array.isArray(opts.landmarks) ? opts.landmarks : [];
+  const pointAt = (idx: number): OverlayPoint | null => {
+    const p = validLandmarkAt(lmks, idx);
+    return p ? { x: mapX(p.x), y: mapY(p.y) } : null;
+  };
+
+  const segments: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+  if (opts.showSkeleton !== false) {
+    for (const [a, b] of POSE_OVERLAY_PAIRS) {
+      const p1 = pointAt(a);
+      const p2 = pointAt(b);
+      if (p1 && p2) segments.push({ x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y });
+    }
+  }
+  const jointPoints: Array<{ index: number; x: number; y: number; key: boolean }> = [];
+  if (opts.showJoints !== false) {
+    const limit = Math.min(33, lmks.length);
+    for (let i = 0; i < limit; i += 1) {
+      const p = pointAt(i);
+      if (p) jointPoints.push({ index: i, x: p.x, y: p.y, key: KEY_JOINTS.has(i) });
+    }
+  }
+  const angles = opts.showAngles !== false ? computeOverlayAngles(lmks, sourceW, sourceH) : [];
+  const hasPose = segments.length > 0 || angles.length > 0;
+
+  const g: OverlayCanvasState = {
+    ctx,
+    width,
+    height,
+    ui,
+    fontFamily,
+    margin,
+    placed: [],
+  };
+  const chipList = opts.chips ?? [];
+  // Ширина самой длинной чипы + запас: резервируем под неё место, чтобы статусная плашка не наезжала.
+  let chipReserveW = 0;
+  if (chipList.length) {
+    ctx.save();
+    ctx.font = `700 ${chipPx}px ${fontFamily}`;
+    let maxChipText = 0;
+    for (const chip of chipList) {
+      const text = String(chip.text ?? '').trim();
+      if (text) maxChipText = Math.max(maxChipText, measureText(ctx, text));
+    }
+    ctx.restore();
+    const chipPadX = Math.round(9 * ui);
+    const dotGap = Math.round(9 * ui);
+    const widestChip = Math.ceil(maxChipText) + chipPadX * 2 + dotGap;
+    chipReserveW = Math.min(widestChip + Math.round(8 * ui), Math.round(width * 0.38));
+  }
+  const stats: PoseOverlayResult = {
+    hasPose,
+    segments: segments.length,
+    joints: jointPoints.length,
+    angles,
+    lineWidth: lineW,
+    scale: ui,
+  };
+
+  ctx.save();
+  try {
+    // Базовые настройки рисования.
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 1;
+
+    if (!hasPose) {
+      // Честная заглушка: только рамка-уголки, плашка-текст и HUD; никаких фейковых линий скелета.
+      drawFrameCorners(g, 'rgba(245, 185, 66, 0.9)');
+      const topLeftAnchor: OverlayPoint | null = null;
+      const statusRect = opts.status
+        ? drawStatusPlate(g, opts.status, topLeftAnchor, titlePx, detailPx, chipReserveW)
+        : null;
+      const preferRight = !statusRect || statusRect.x <= margin + 1;
+      drawChips(g, chipList, preferRight, margin, chipPx);
+      drawMetrics(g, opts.metrics ?? [], metricLabelPx, metricValuePx);
+      // Заглушку рисуем после HUD и центрируем в свободной области ниже плашек.
+      let hudBottom = 0;
+      for (const r of g.placed) hudBottom = Math.max(hudBottom, r.y + r.h);
+      const regionTop = hudBottom > 0 ? Math.min(height * 0.6, hudBottom + Math.round(8 * ui)) : 0;
+      const regionBottom = hudBottom > 0 ? height - margin : height;
+      drawWaitingStub(
+        g,
+        String(opts.waitingText ?? OVERLAY_WAITING_TEXT),
+        String(opts.waitingHint ?? OVERLAY_WAITING_HINT),
+        regionTop,
+        regionBottom,
+      );
+      return stats;
+    }
+
+    if (opts.showFrame) drawFrameCorners(g, 'rgba(56, 189, 248, 0.75)');
+
+    // Линия пола (нормированный y).
+    if (typeof opts.floorY === 'number' && Number.isFinite(opts.floorY)) {
+      const fy = clamp(mapY(opts.floorY), 0, height);
+      const x1 = margin;
+      const x2 = width - margin;
+      ctx.save();
+      setDash(ctx, [Math.round(10 * ui), Math.round(8 * ui)]);
+      ctx.strokeStyle = OVERLAY_COLORS.backdrop;
+      ctx.lineWidth = Math.max(4, Math.round(4 * ui));
+      ctx.beginPath();
+      ctx.moveTo(x1, fy);
+      ctx.lineTo(x2, fy);
+      ctx.stroke();
+      ctx.strokeStyle = OVERLAY_COLORS.skeletonSoft;
+      ctx.lineWidth = Math.max(1.5, Math.round(1.8 * ui));
+      ctx.beginPath();
+      ctx.moveTo(x1, fy);
+      ctx.lineTo(x2, fy);
+      ctx.stroke();
+      ctx.restore();
+      setDash(ctx, []);
+    }
+
+    // Вертикальная ось (нормированный x).
+    if (typeof opts.axisX === 'number' && Number.isFinite(opts.axisX)) {
+      const ax = clamp(mapX(opts.axisX), 0, width);
+      ctx.save();
+      setDash(ctx, [Math.round(9 * ui), Math.round(7 * ui)]);
+      ctx.strokeStyle = OVERLAY_COLORS.backdrop;
+      ctx.lineWidth = Math.max(4, Math.round(4 * ui));
+      ctx.beginPath();
+      ctx.moveTo(ax, margin);
+      ctx.lineTo(ax, height - margin);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(245, 185, 66, 0.95)';
+      ctx.lineWidth = Math.max(2, Math.round(2.2 * ui));
+      ctx.beginPath();
+      ctx.moveTo(ax, margin);
+      ctx.lineTo(ax, height - margin);
+      ctx.stroke();
+      ctx.restore();
+      setDash(ctx, []);
+    }
+
+    // Траектория грифа / запястий.
+    const trail = Array.isArray(opts.trail)
+      ? opts.trail.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
+      : [];
+    if (trail.length >= 2) {
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      for (const pass of [0, 1]) {
+        ctx.strokeStyle = pass === 0 ? OVERLAY_COLORS.backdrop : OVERLAY_COLORS.trail;
+        ctx.lineWidth = pass === 0 ? Math.max(5, Math.round(5 * ui)) : Math.max(2.5, Math.round(2.8 * ui));
+        ctx.beginPath();
+        trail.forEach((p, i) => {
+          const x = mapX(p.x);
+          const y = mapY(p.y);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Скелет: тёмная подложка + яркая линия (два слоя, одна path на слой).
+    if (segments.length > 0) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = OVERLAY_COLORS.backdrop;
+      ctx.lineWidth = underW;
+      ctx.beginPath();
+      for (const s of segments) {
+        ctx.moveTo(s.x1, s.y1);
+        ctx.lineTo(s.x2, s.y2);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = OVERLAY_COLORS.skeleton;
+      ctx.lineWidth = lineW;
+      ctx.beginPath();
+      for (const s of segments) {
+        ctx.moveTo(s.x1, s.y1);
+        ctx.lineTo(s.x2, s.y2);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Точки суставов: тёмный контур + яркая заливка.
+    if (jointPoints.length > 0) {
+      ctx.save();
+      for (const p of jointPoints) {
+        const r = p.key ? jointKeyR : jointMinorR;
+        ctx.fillStyle = OVERLAY_COLORS.backdrop;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r + Math.max(2, Math.round(2.2 * ui)), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = p.key ? OVERLAY_COLORS.joint : OVERLAY_COLORS.jointMinor;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Линия грифа + маркер (если передан bar).
+    if (opts.bar && Number.isFinite(opts.bar.x) && Number.isFinite(opts.bar.y)) {
+      const bx = mapX(opts.bar.x);
+      const by = mapY(opts.bar.y);
+      const halfW = Math.max(
+        Math.round(36 * ui),
+        typeof opts.bar.halfWidthPx === 'number' && Number.isFinite(opts.bar.halfWidthPx) && opts.bar.halfWidthPx > 0
+          ? opts.bar.halfWidthPx
+          : Math.round(width * 0.12),
+      );
+      const x1 = clamp(bx - halfW, margin, width - margin);
+      const x2 = clamp(bx + halfW, margin, width - margin);
+      const barStroke = Math.max(4, Math.round(5 * ui));
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = OVERLAY_COLORS.backdrop;
+      ctx.lineWidth = barStroke + Math.max(4, Math.round(4 * ui));
+      ctx.beginPath();
+      ctx.moveTo(x1, by);
+      ctx.lineTo(x2, by);
+      ctx.stroke();
+      ctx.strokeStyle = OVERLAY_COLORS.joint;
+      ctx.lineWidth = barStroke;
+      ctx.beginPath();
+      ctx.moveTo(x1, by);
+      ctx.lineTo(x2, by);
+      ctx.stroke();
+      // Концы и центр грифа.
+      const endR = Math.max(6, 6.5 * ui);
+      for (const ex of [x1, x2]) {
+        ctx.fillStyle = OVERLAY_COLORS.backdrop;
+        ctx.beginPath();
+        ctx.arc(ex, by, endR + Math.max(2, 2 * ui), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = OVERLAY_COLORS.joint;
+        ctx.beginPath();
+        ctx.arc(ex, by, endR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = OVERLAY_COLORS.backdrop;
+      ctx.beginPath();
+      ctx.arc(bx, by, Math.max(5, 5 * ui), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = OVERLAY_COLORS.skeleton;
+      ctx.beginPath();
+      ctx.arc(bx, by, Math.max(3, 3 * ui), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Верхняя точка тела — чтобы статусная плашка не перекрывала голову.
+    const head = pointAt(0) ?? pointAt(11) ?? pointAt(12);
+    const statusRect = opts.status ? drawStatusPlate(g, opts.status, head, titlePx, detailPx, chipReserveW) : null;
+    // Левая плашка (x = margin) → чипы справа; правая плашка → чипы слева.
+    const preferChipsRight = !statusRect || statusRect.x <= margin + 1;
+    drawChips(g, chipList, preferChipsRight, margin, chipPx);
+    drawMetrics(g, opts.metrics ?? [], metricLabelPx, metricValuePx);
+
+    // Подписи углов (после HUD, чтобы избегать пересечений с плашками).
+    if (angles.length > 0) {
+      let cx = width / 2;
+      const pts: number[] = [];
+      for (const idx of [11, 12, 23, 24]) {
+        const p = pointAt(idx);
+        if (p) pts.push(p.x);
+      }
+      if (pts.length) cx = pts.reduce((s, v) => s + v, 0) / pts.length;
+      drawAngleLabels(g, angles, pointAt, labelPx, cx);
+    }
+
+    return stats;
+  } finally {
+    ctx.restore();
+  }
+}

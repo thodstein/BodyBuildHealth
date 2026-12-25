@@ -10,6 +10,9 @@ import React, { useState, lazy, Suspense } from 'react';
 const UnifiedIntelligenceHub = lazy(() =>
   import('./UnifiedIntelligenceHub').then((m) => ({ default: m.UnifiedIntelligenceHub })),
 );
+const BiomechanicsLabHub = lazy(() =>
+  import('./BiomechanicsLabHub').then((m) => ({ default: m.BiomechanicsLabHub })),
+);
 const StrengthAnalysisHub = lazy(() =>
   import('./StrengthAnalysisHub').then((m) => ({ default: m.StrengthAnalysisHub })),
 );
@@ -69,6 +72,15 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       short: 'Единый пульт: нагрузка → восстановление → авторегуляция → прогноз',
       desc: 'ACWR/Banister/monotony · сон/HRV/готовность · PRI/RPE-вес · Хольт/what-if — один снапшот, без дублей',
       render: () => <UnifiedIntelligenceHub />,
+    },
+    {
+      id: 'biomechanics',
+      title: 'Биомеханика · пучки · CV',
+      icon: '🧬',
+      accent: 'var(--accent-cyan, #38bdf8)',
+      short: '3D-симулятор (PBR .glb) · пучки · видеоанализ техники · What-If · VBT',
+      desc: 'Офлайн-ядро: обратная динамика, 32 упражнения, Heatmap пучков, on-device CV, VBT, Safe Zone/Rehab, матчмейкер и архетип',
+      render: () => <BiomechanicsLabHub />,
     },
     {
       id: 'strength',
@@ -173,6 +185,15 @@ const TOOLS: Record<'pl' | 'bb', ToolDef[]> = {
       short: 'Единый пульт: нагрузка → восстановление → авторегуляция → прогноз',
       desc: 'ACWR/Banister/monotony · сон/HRV/готовность · PRI/RPE-вес · Хольт/what-if — один снапшот, без дублей',
       render: () => <UnifiedIntelligenceHub />,
+    },
+    {
+      id: 'biomechanics',
+      title: 'Биомеханика · пучки · CV',
+      icon: '🧬',
+      accent: 'var(--accent-cyan, #38bdf8)',
+      short: '3D-симулятор (PBR .glb) · пучки · видеоанализ техники · What-If · VBT',
+      desc: 'Офлайн-ядро: обратная динамика, 32 упражнения, Heatmap пучков, on-device CV, VBT, Safe Zone/Rehab, матчмейкер и архетип',
+      render: () => <BiomechanicsLabHub />,
     },
     {
       id: 'strength',

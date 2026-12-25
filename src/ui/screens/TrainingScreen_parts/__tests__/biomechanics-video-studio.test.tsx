@@ -1,0 +1,1368 @@
+import React from 'react';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { BiomechanicsVideoPanel, recordBurnInCanvas } from '../BiomechanicsVideoPanel';
+import { BiomechanicsVideoStage } from '../BiomechanicsVideoStage';
+import {
+  computeOverlayAngles,
+  containFitRect,
+  drawPoseOverlay,
+  OVERLAY_COLORS,
+  POSE_OVERLAY_PAIRS,
+} from '../BiomechanicsVideoOverlay';
+import { defaultAnthropometry } from '../../../../engines/biomechanics/anthropometry';
+import { getExerciseBySlug } from '../../../../engines/biomechanics/exercises';
+import { generateSquatTrack } from '../../../../engines/biomechanics/synthetic-tracks';
+import type { CvAnalysisResult, CvTelemetryFrame } from '../../../../engines/biomechanics/cv-pipeline';
+import type { DisciplineProfile } from '../../../../engines/biomechanics/types';
+
+// В jsdom нет WebGL — 3D-вьюпорт Split-Screen обязан деградировать в fallback (как в Hub-тесте).
+vi.mock('three', async () => {
+  const actual = await vi.importActual<any>('three');
+  return {
+    ...actual,
+    WebGLRenderer: class {
+      constructor() {
+        throw new Error('WebGL unavailable in jsdom');
+      }
+    },
+  };
+});
+
+// Pose Landmarker в jsdom не загружается (локальный WASM); управляемый мок для live-путей панели.
+const poseEngineMock = vi.hoisted(() => ({ landmarker: null as any }));
+vi.mock('../../../../engines/cv/pose-engine', async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return {
+    ...actual,
+    getPoseLandmarker: vi.fn(async () => poseEngineMock.landmarker),
+  };
+});
+
+// Семплер видео с world_landmarks: управляемый мок для отмены анализа/скрытия и PTS-сдвига кадров.
+const videoCaptureMock = vi.hoisted(() => ({
+  sample: null as null | ((video: HTMLVideoElement, opts?: any) => Promise<any>),
+}));
+vi.mock('../../../../engines/biomechanics/video-capture', () => ({
+  sampleVideoWithWorldLandmarks: (video: HTMLVideoElement, opts?: any) => {
+    if (!videoCaptureMock.sample) throw new Error('videoCaptureMock.sample is not configured');
+    return videoCaptureMock.sample(video, opts);
+  },
+}));
+
+// shareBiomechFile: по умолчанию реальная реализация; в тесте гонки burn-in — управляемая задержка.
+const exportMock = vi.hoisted(() => ({
+  share: null as null | ((...args: any[]) => Promise<boolean>),
+}));
+vi.mock('../../../../engines/biomechanics/export', async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return {
+    ...actual,
+    shareBiomechFile: (...args: any[]) =>
+      exportMock.share ? exportMock.share(...args) : actual.shareBiomechFile(...args),
+  };
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+/** Эмулирует выбор файла в input[type=file]: в браузере value = C:\fakepath\<name>, затем панель его сбрасывает. */
+function attachFile(input: HTMLInputElement, name: string): void {
+  Object.defineProperty(input, 'value', {
+    configurable: true,
+    writable: true,
+    value: `C:\\fakepath\\${name}`,
+  });
+  Object.defineProperty(input, 'files', {
+    configurable: true,
+    value: [new File(['video-bytes'], name, { type: 'video/mp4' })],
+  });
+  fireEvent.change(input);
+}
+
+interface MockCtxCalls {
+  moveTo: number;
+  lineTo: number;
+  arc: number;
+  fillRect: number;
+  stroke: number;
+  fill: number;
+  setLineDash: number;
+  fillText: Array<{ text: string; x: number; y: number; font: string }>;
+  strokeStyles: string[];
+  fillStyles: string[];
+  lineWidths: number[];
+  fonts: string[];
+  strokeEvents: Array<{ style: string; width: number }>;
+}
+
+function makeMockCtx(): { ctx: CanvasRenderingContext2D; calls: MockCtxCalls } {
+  const calls: MockCtxCalls = {
+    moveTo: 0,
+    lineTo: 0,
+    arc: 0,
+    fillRect: 0,
+    stroke: 0,
+    fill: 0,
+    setLineDash: 0,
+    fillText: [],
+    strokeStyles: [],
+    fillStyles: [],
+    lineWidths: [],
+    fonts: [],
+    strokeEvents: [],
+  };
+  let strokeStyle = '';
+  let fillStyle = '';
+  let lineWidth = 1;
+  let font = '';
+  const ctx: any = {
+    get strokeStyle() {
+      return strokeStyle;
+    },
+    set strokeStyle(v: string) {
+      strokeStyle = String(v);
+      calls.strokeStyles.push(String(v));
+    },
+    get fillStyle() {
+      return fillStyle;
+    },
+    set fillStyle(v: string) {
+      fillStyle = String(v);
+      calls.fillStyles.push(String(v));
+    },
+    get lineWidth() {
+      return lineWidth;
+    },
+    set lineWidth(v: number) {
+      lineWidth = Number(v);
+      calls.lineWidths.push(Number(v));
+    },
+    get font() {
+      return font;
+    },
+    set font(v: string) {
+      font = String(v);
+      calls.fonts.push(String(v));
+    },
+    lineCap: 'butt',
+    lineJoin: 'miter',
+    textAlign: 'left',
+    textBaseline: 'alphabetic',
+    globalAlpha: 1,
+    save: vi.fn(),
+    restore: vi.fn(),
+    beginPath: vi.fn(),
+    closePath: vi.fn(),
+    moveTo: vi.fn(() => {
+      calls.moveTo += 1;
+    }),
+    lineTo: vi.fn(() => {
+      calls.lineTo += 1;
+    }),
+    arcTo: vi.fn(),
+    arc: vi.fn(() => {
+      calls.arc += 1;
+    }),
+    stroke: vi.fn(() => {
+      calls.stroke += 1;
+      calls.strokeEvents.push({ style: strokeStyle, width: lineWidth });
+    }),
+    fill: vi.fn(() => {
+      calls.fill += 1;
+    }),
+    fillRect: vi.fn(() => {
+      calls.fillRect += 1;
+    }),
+    setLineDash: vi.fn(() => {
+      calls.setLineDash += 1;
+    }),
+    measureText: vi.fn((text: string) => ({ width: String(text).length * 7 })),
+    fillText: vi.fn((text: string, x: number, y: number) => {
+      calls.fillText.push({ text: String(text), x, y, font });
+    }),
+  };
+  return { ctx: ctx as CanvasRenderingContext2D, calls };
+}
+
+function makePoseLandmarks(): Array<{ x: number; y: number; visibility?: number }> {
+  const pts = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.95 }));
+  pts[0] = { x: 0.42, y: 0.16, visibility: 0.99 };
+  pts[11] = { x: 0.43, y: 0.26, visibility: 0.99 };
+  pts[12] = { x: 0.46, y: 0.26, visibility: 0.99 };
+  pts[13] = { x: 0.38, y: 0.36, visibility: 0.95 };
+  pts[14] = { x: 0.5, y: 0.36, visibility: 0.95 };
+  pts[15] = { x: 0.43, y: 0.3, visibility: 0.95 };
+  pts[16] = { x: 0.47, y: 0.3, visibility: 0.95 };
+  pts[23] = { x: 0.44, y: 0.48, visibility: 0.99 };
+  pts[24] = { x: 0.47, y: 0.48, visibility: 0.99 };
+  pts[25] = { x: 0.58, y: 0.62, visibility: 0.99 };
+  pts[26] = { x: 0.6, y: 0.62, visibility: 0.99 };
+  pts[27] = { x: 0.54, y: 0.82, visibility: 0.99 };
+  pts[28] = { x: 0.56, y: 0.82, visibility: 0.99 };
+  pts[29] = { x: 0.53, y: 0.85, visibility: 0.95 };
+  pts[30] = { x: 0.55, y: 0.85, visibility: 0.95 };
+  pts[31] = { x: 0.62, y: 0.84, visibility: 0.95 };
+  pts[32] = { x: 0.64, y: 0.84, visibility: 0.95 };
+  return pts;
+}
+
+function buildProps() {
+  const exercise = getExerciseBySlug('barbell_back_squat_high_bar');
+  if (!exercise) throw new Error('exercise barbell_back_squat_high_bar not found');
+  return {
+    anthropometry: defaultAnthropometry({ sex: 'MALE' as const, heightCm: 178, bodyWeightKg: 82 }),
+    discipline: 'BODYBUILDING' as DisciplineProfile,
+    exercise,
+    onExerciseChange: vi.fn(),
+  };
+}
+
+describe('BiomechanicsVideoPanel — «Моё видео · Биомеханический разбор» (dark-blueprint студия)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('renders the studio shell: crumbs/title/chips, stage empty state, disabled timeline, dual/live cards without native select or external URLs', () => {
+    const props = buildProps();
+    const { container } = render(<BiomechanicsVideoPanel {...props} />);
+
+    expect(screen.getByTestId('biomech-video-panel')).toBeTruthy();
+    const text = container.textContent ?? '';
+    expect(text).toMatch(/МОЁ ВИДЕО/);
+    expect(text).toMatch(/БИОМЕХАНИЧЕСКИЙ РАЗБОР/);
+    expect(text).toContain(props.exercise.name_ru);
+    for (const chip of ['On-device CV', 'MediaPipe Pose', '33 точки', 'PTS/VFR', 'Offline']) {
+      expect(text).toContain(chip);
+    }
+
+    // Пустая сцена без выдуманных цифр + крупные демо-кнопки.
+    const stageEmpty = screen.getByTestId('biomech-video-stage-empty');
+    expect(stageEmpty.textContent).toMatch(/Загрузите MP4\/MOV или запустите демо/);
+    expect(screen.queryByTestId('biomech-video-hud')).toBeNull();
+    expect(container.querySelectorAll('[data-testid^="biomech-video-empty-demo-"]').length).toBe(4);
+
+    // Тулбар: файл-инпут, анализ (disabled без файла), 4 демо-кнопки.
+    expect(screen.getByTestId('biomech-video-file')).toBeTruthy();
+    expect(screen.getByTestId('biomech-video-analyze')).toBeDisabled();
+    for (const id of [
+      'biomech-video-demo-ideal',
+      'biomech-video-demo-wink',
+      'biomech-video-demo-frontal',
+      'biomech-video-demo-bench',
+    ]) {
+      expect(screen.getByTestId(id)).toBeTruthy();
+    }
+
+    // Таймлайн без результата: слайдер/play disabled, метрики — прочерки (не выдуманные нули).
+    expect((screen.getByTestId('biomech-video-timeline-slider') as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByTestId('biomech-video-play')).toBeDisabled();
+    expect(screen.getByTestId('biomech-video-frame-info').textContent).toMatch(/Кадры не загружены/);
+
+    // Инспектор: табы есть всегда, панель «Оценка» показывает пустое состояние (результата ещё нет).
+    expect(screen.getByTestId('biomech-video-tabpanel-score').textContent).toMatch(/Результат появится после анализа/);
+    expect(screen.queryByTestId('biomech-video-result')).toBeNull();
+
+    // Вторичные карточки и live-деградация без камеры.
+    expect(screen.getByTestId('biomech-dual-card')).toBeTruthy();
+    expect(screen.getByTestId('biomech-live-card')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('biomech-live-toggle'));
+    expect(screen.getByTestId('biomech-live-msg').textContent).toMatch(/Камера недоступна/);
+    expect(screen.queryByTestId('biomech-live-hud')).toBeNull();
+
+    // APK-правила и офлайн: без нативных select/checkbox, без внешних URL/картинок.
+    expect(container.querySelector('select')).toBeNull();
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.innerHTML).not.toMatch(/https?:\/\//i);
+  });
+
+  it('supports tab roles, roving tabindex and ArrowLeft/ArrowRight/Home/End keyboard navigation', () => {
+    const props = buildProps();
+    const { container } = render(<BiomechanicsVideoPanel {...props} />);
+    const tablist = container.querySelector('[role="tablist"]') as HTMLElement | null;
+    expect(tablist).not.toBeNull();
+    const tabs = Array.from(container.querySelectorAll('[role="tab"]')) as HTMLButtonElement[];
+    expect(tabs.length).toBe(5);
+    expect(tabs.map((t) => t.textContent)).toEqual(['Оценка', 'Дефекты', 'Метрики', '3D Split-Screen', 'Данные']);
+
+    const scoreTab = screen.getByTestId('biomech-video-tab-score');
+    const defectsTab = screen.getByTestId('biomech-video-tab-defects');
+    const dataTab = screen.getByTestId('biomech-video-tab-data');
+    expect(scoreTab.getAttribute('aria-selected')).toBe('true');
+    expect(scoreTab.getAttribute('tabindex')).toBe('0');
+    expect(defectsTab.getAttribute('tabindex')).toBe('-1');
+    const panels = Array.from(container.querySelectorAll('[role="tabpanel"]')) as HTMLElement[];
+    expect(panels.length).toBe(5);
+    expect(screen.getByTestId('biomech-video-tabpanel-score').hidden).toBe(false);
+    expect(screen.getByTestId('biomech-video-tabpanel-defects').hidden).toBe(true);
+
+    fireEvent.keyDown(scoreTab, { key: 'ArrowRight' });
+    expect(defectsTab.getAttribute('aria-selected')).toBe('true');
+    expect(defectsTab.getAttribute('tabindex')).toBe('0');
+    expect(document.activeElement).toBe(defectsTab);
+    expect(screen.getByTestId('biomech-video-tabpanel-defects').hidden).toBe(false);
+    expect(screen.getByTestId('biomech-video-tabpanel-score').hidden).toBe(true);
+
+    fireEvent.keyDown(defectsTab, { key: 'End' });
+    expect(dataTab.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(dataTab);
+
+    fireEvent.keyDown(dataTab, { key: 'Home' });
+    expect(screen.getByTestId('biomech-video-tab-score').getAttribute('aria-selected')).toBe('true');
+
+    fireEvent.keyDown(screen.getByTestId('biomech-video-tab-score'), { key: 'ArrowLeft' });
+    expect(screen.getByTestId('biomech-video-tab-data').getAttribute('aria-selected')).toBe('true');
+
+    // Клик по табу тоже переключает панель.
+    fireEvent.click(screen.getByTestId('biomech-video-tab-metrics'));
+    expect(screen.getByTestId('biomech-video-tab-metrics').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('biomech-video-tabpanel-metrics').hidden).toBe(false);
+  });
+
+  it('runs the Butt Wink demo: animated synthetic scene, skeleton/bar SVG, HUD, timeline markers and result', async () => {
+    const props = buildProps();
+    const { container } = render(<BiomechanicsVideoPanel {...props} />);
+
+    fireEvent.click(screen.getByTestId('biomech-video-demo-wink'));
+    await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+
+    // Результат/вердикт/дефект — как в Hub-контракте.
+    expect(screen.getByText(/Вердикт тренера/)).toBeTruthy();
+    expect(screen.getByTestId('biomech-defect-BUTT_WINK')).toBeTruthy();
+    expect(screen.getByText(/кватернионным ретаргетингом world_landmarks/)).toBeTruthy();
+    expect(screen.getByTestId('biomech-video-status').textContent).toMatch(/Butt Wink|оценка|повторов/);
+
+    // Демо-сцена: SVG-скелет + гриф + честная подпись «синтетическое демо».
+    expect(screen.getByTestId('biomech-video-stage').getAttribute('data-synthetic')).toBe('true');
+    expect(screen.getByTestId('biomech-video-synthetic-note').textContent).toMatch(
+      /Синтетическое демо \(не реальное видео\)/,
+    );
+    const svg = screen.getByTestId('biomech-scene-svg');
+    expect(svg.getAttribute('role')).toBe('img');
+    expect(svg.getAttribute('aria-label')).toMatch(/не медицинская диагностика|Сцена видеоразбора/i);
+    expect(screen.getByTestId('biomech-scene-skeleton').querySelectorAll('line').length).toBeGreaterThan(5);
+    expect(screen.getByTestId('biomech-scene-skeleton').querySelectorAll('circle').length).toBeGreaterThan(10);
+    expect(screen.getByTestId('biomech-scene-bar')).toBeTruthy();
+
+    // HUD: кадр/PTS, плоскость, валидность, оценка.
+    const hud = screen.getByTestId('biomech-video-hud').textContent ?? '';
+    expect(hud).toMatch(/Кадр/);
+    expect(hud).toMatch(/PTS/);
+    expect(hud).toMatch(/Плоскость/);
+    expect(hud).toMatch(/валидность/);
+    expect(hud).toMatch(/Оценка/);
+    expect(hud).toMatch(/100/);
+
+    // Таймлайн: слайдер активен, маркеры дефектов/повторов/фаз присутствуют.
+    const slider = screen.getByTestId('biomech-video-timeline-slider') as HTMLInputElement;
+    expect(slider.disabled).toBe(false);
+    expect(Number(slider.max)).toBeGreaterThan(5);
+    const markers = screen.getByTestId('biomech-timeline-markers');
+    expect(markers.querySelectorAll('[data-marker="defect"]').length).toBeGreaterThan(0);
+    expect(markers.querySelector('[data-marker="defect"][data-code="BUTT_WINK"]')).not.toBeNull();
+    expect(markers.querySelectorAll('[data-marker="rep"]').length).toBeGreaterThan(0);
+    expect(markers.querySelectorAll('[data-marker="phase-ecc"], [data-marker="phase-con"]').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('biomech-timeline-cursor')).toBeTruthy();
+
+    // Демо запускает автоплей; пауза останавливает анимацию (aria-pressed + подпись).
+    const play = screen.getByTestId('biomech-video-play');
+    expect(play.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(play);
+    expect(play.getAttribute('aria-pressed')).toBe('false');
+    expect(play.textContent).toContain('Воспроизвести');
+    fireEvent.click(play);
+    expect(play.getAttribute('aria-pressed')).toBe('true');
+    expect(play.textContent).toContain('Пауза');
+    fireEvent.click(play);
+    expect(play.getAttribute('aria-pressed')).toBe('false');
+
+    // Офлайн/без внешних URL и без нативных select/checkbox в заполненной студии.
+    expect(container.querySelector('select')).toBeNull();
+    expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(container.innerHTML).not.toMatch(/https?:\/\//i);
+  });
+
+  it('scrubbing the frame changes scene skeleton/bar, HUD and frame metrics; step buttons and defect jump work', async () => {
+    const props = buildProps();
+    render(<BiomechanicsVideoPanel {...props} />);
+    fireEvent.click(screen.getByTestId('biomech-video-demo-wink'));
+    await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+    const play = screen.getByTestId('biomech-video-play');
+    if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+
+    const slider = screen.getByTestId('biomech-video-timeline-slider') as HTMLInputElement;
+    const max = Number(slider.max);
+    expect(max).toBeGreaterThan(5);
+
+    const svg0 = screen.getByTestId('biomech-scene-svg').innerHTML;
+    const hud0 = screen.getByTestId('biomech-video-hud').textContent ?? '';
+    const info0 = screen.getByTestId('biomech-video-frame-info').textContent ?? '';
+    const knee0 = screen.getByTestId('biomech-frame-knee').textContent ?? '';
+    const bar0 = screen.getByTestId('biomech-scene-bar').innerHTML;
+
+    const mid = Math.floor(max / 2);
+    fireEvent.change(slider, { target: { value: String(mid) } });
+    expect(slider.value).toBe(String(mid));
+
+    const svgMid = screen.getByTestId('biomech-scene-svg').innerHTML;
+    const hudMid = screen.getByTestId('biomech-video-hud').textContent ?? '';
+    const infoMid = screen.getByTestId('biomech-video-frame-info').textContent ?? '';
+    const kneeMid = screen.getByTestId('biomech-frame-knee').textContent ?? '';
+    const barMid = screen.getByTestId('biomech-scene-bar').innerHTML;
+
+    expect(svgMid).not.toBe(svg0);
+    expect(barMid).not.toBe(bar0);
+    expect(hudMid).not.toBe(hud0);
+    expect(infoMid).not.toBe(info0);
+    expect(infoMid).toContain(`Кадр ${mid + 1} / ${max + 1}`);
+    expect(kneeMid).not.toBe(knee0);
+    expect(kneeMid).toMatch(/°/);
+
+    // Шаг ±1 кадр.
+    fireEvent.click(screen.getByTestId('biomech-video-prev'));
+    expect(Number(slider.value)).toBe(mid - 1);
+    fireEvent.click(screen.getByTestId('biomech-video-next'));
+    expect(Number(slider.value)).toBe(mid);
+
+    // Дефект из инспектора: переход к кадру + статус с подсказкой.
+    fireEvent.click(screen.getByTestId('biomech-video-tab-defects'));
+    fireEvent.click(screen.getByTestId('biomech-defect-BUTT_WINK'));
+    expect(screen.getByTestId('biomech-video-status').textContent).toMatch(/Butt Wink|таз|поясниц|наклон/i);
+    expect(Number(slider.value)).toBeGreaterThanOrEqual(0);
+    expect(screen.getByTestId('biomech-video-tabpanel-defects').hidden).toBe(false);
+  });
+
+  it('manual correction: preview shift, apply status, ticker in timeline; save to diary and CSV/PDF exports work', async () => {
+    const props = buildProps();
+    render(<BiomechanicsVideoPanel {...props} />);
+    fireEvent.click(screen.getByTestId('biomech-video-demo-wink'));
+    await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+    const play = screen.getByTestId('biomech-video-play');
+    if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+
+    // Ручная правка живёт во вкладке «Данные».
+    fireEvent.click(screen.getByTestId('biomech-video-tab-data'));
+    expect(screen.getByTestId('biomech-video-tabpanel-data').hidden).toBe(false);
+    fireEvent.click(screen.getByLabelText('Сдвиг грифа вправо'));
+    expect(screen.getByTestId('biomech-apply-correction').textContent).toMatch(/\+5, \+0/);
+    expect(screen.getByText(/правка грифа: \+5, \+0 px/)).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('biomech-apply-correction'));
+    expect(screen.getByTestId('biomech-video-status').textContent).toMatch(/Ручная правка/);
+    expect(screen.getByTestId('biomech-apply-correction').textContent).toMatch(/\+0, \+0/);
+
+    // Сохранение в дневник.
+    fireEvent.click(screen.getByTestId('biomech-video-save'));
+    expect(screen.getByTestId('biomech-video-status').textContent).toMatch(/сохранена в дневник/);
+
+    // Кнопки экспорта существуют и CSV/PDF работают (сообщение — одно на инспектор).
+    for (const id of [
+      'biomech-export-csv',
+      'biomech-export-json',
+      'biomech-export-svg',
+      'biomech-export-pdf',
+      'biomech-export-png',
+      'biomech-export-video',
+    ]) {
+      expect(screen.getByTestId(id)).toBeTruthy();
+    }
+    fireEvent.click(screen.getByTestId('biomech-export-csv'));
+    fireEvent.click(screen.getByTestId('biomech-export-pdf'));
+    await waitFor(() =>
+      expect(screen.getByTestId('biomech-video-export-msg').textContent).toMatch(
+        /Экспорт (CSV|PDF) выполнен|Ошибка экспорта/,
+      ),
+    );
+  });
+
+  it('Split-Screen 3D mounts only on scene3d tab (no WebGL/GLB on other tabs), degrades to fallback in jsdom and keeps retarget caption + second-projection controls', async () => {
+    const props = buildProps();
+    render(<BiomechanicsVideoPanel {...props} />);
+    fireEvent.click(screen.getByTestId('biomech-video-demo-wink'));
+    await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+    const play = screen.getByTestId('biomech-video-play');
+    if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+
+    // Вкладка «Оценка» активна: 3D-вьюер (WebGL/GLB) не монтируется вовсе.
+    expect(screen.getByTestId('biomech-video-tabpanel-scene3d').hidden).toBe(true);
+    expect(screen.queryByTestId('biomech-3d-view')).toBeNull();
+    expect(screen.queryByTestId('biomech-3d-fallback')).toBeNull();
+    // Другая вкладка инспектора тоже не монтирует 3D Split-Screen.
+    fireEvent.click(screen.getByTestId('biomech-video-tab-metrics'));
+    expect(screen.queryByTestId('biomech-3d-view')).toBeNull();
+    expect(screen.queryByTestId('biomech-3d-fallback')).toBeNull();
+
+    // Открытие таба «3D Split-Screen» монтирует вьюер (в jsdom — честный fallback).
+    fireEvent.click(screen.getByTestId('biomech-video-tab-scene3d'));
+    expect(screen.getByTestId('biomech-video-tabpanel-scene3d').hidden).toBe(false);
+    expect(screen.getByText(/кватернионным ретаргетингом world_landmarks/)).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('biomech-3d-fallback')).toBeTruthy());
+
+    // Уход с таба размонтирует 3D-вьюер (не держим WebGL-контекст/GLB).
+    fireEvent.click(screen.getByTestId('biomech-video-tab-score'));
+    expect(screen.queryByTestId('biomech-3d-view')).toBeNull();
+    expect(screen.queryByTestId('biomech-3d-fallback')).toBeNull();
+
+    // Вторая проекция: file-input и disabled-анализ без второго файла; 360°-подпись на месте.
+    expect(screen.getByTestId('biomech-video-file-front')).toBeTruthy();
+    expect(screen.getByTestId('biomech-dual-analyze')).toBeDisabled();
+    expect(screen.getByTestId('biomech-dual-card').textContent).toMatch(/Side \+ Front \(360°\)/);
+    expect(screen.getByTestId('biomech-live-card').textContent).toMatch(/Live VBT/);
+  });
+
+  it('prefers-reduced-motion disables demo autoplay and shows the reduced-motion note', async () => {
+    const original = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: (query: string) => ({
+        matches: /prefers-reduced-motion/.test(query),
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }),
+    });
+    try {
+      const props = buildProps();
+      render(<BiomechanicsVideoPanel {...props} />);
+      expect(screen.getByTestId('biomech-video-reduced-note').textContent).toMatch(/prefers-reduced-motion/);
+      fireEvent.click(screen.getByTestId('biomech-video-demo-wink'));
+      await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+      expect(screen.getByTestId('biomech-video-play').getAttribute('aria-pressed')).toBe('false');
+      expect(screen.getByTestId('biomech-video-synthetic-note').textContent).toMatch(/Синтетическое демо/);
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { writable: true, configurable: true, value: original });
+    }
+  });
+
+  it('stage is honest when the frame has no landmark/bar data (no invented skeleton)', () => {
+    const videoRef = { current: null } as React.RefObject<HTMLVideoElement>;
+    const fakeResult = {
+      frames: [{ tMs: 1000 } as CvTelemetryFrame],
+      planeView: 'SAGITTAL',
+      score: { total: 70, grade: 'B' },
+    } as unknown as CvAnalysisResult;
+    const fakeFrame = {
+      tMs: 1000,
+      phasePct: 12,
+      angles: {},
+      barVyMps: 0,
+      occluded: false,
+      manualEdited: false,
+    } as unknown as CvTelemetryFrame;
+
+    render(
+      <BiomechanicsVideoStage
+        videoUrl={null}
+        fileName=""
+        videoRef={videoRef}
+        result={fakeResult}
+        rawFrames={[{ tMs: 1000, width: 640, height: 480 }]}
+        frameIdx={0}
+        frame={fakeFrame}
+        activeDefects={[]}
+        validity={{ valid: 0, low: 0, na: 15, total: 15 }}
+        synthetic={false}
+        busy={false}
+        progress={0}
+        nudgeX={0}
+        nudgeY={0}
+        onRunDemo={() => {}}
+      />,
+    );
+
+    expect(screen.getByTestId('biomech-scene-no-landmarks').textContent).toMatch(/нет landmark-данных/);
+    expect(screen.queryByTestId('biomech-scene-skeleton')).toBeNull();
+    expect(screen.queryByTestId('biomech-scene-bar')).toBeNull();
+    // Числовые метрики кадра при этом не выдумываются — прочерки.
+    expect(screen.getByTestId('biomech-video-hud').textContent).toMatch(/Кадр/);
+    expect(screen.getByTestId('biomech-video-stage').textContent).toMatch(/—/);
+  });
+
+  it('video stage draws two-layer clear skeleton and angle labels with ° on demo frames', async () => {
+    const props = buildProps();
+    render(<BiomechanicsVideoPanel {...props} />);
+    fireEvent.click(screen.getByTestId('biomech-video-demo-ideal'));
+    await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+    const play = screen.getByTestId('biomech-video-play');
+    if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+
+    const skeleton = screen.getByTestId('biomech-scene-skeleton');
+    expect(skeleton.querySelectorAll('line.bv-scene-bone-under').length).toBeGreaterThan(5);
+    expect(skeleton.querySelectorAll('line.bv-scene-bone').length).toBeGreaterThan(5);
+    expect(skeleton.querySelectorAll('circle.bv-scene-joint-halo').length).toBeGreaterThan(10);
+    expect(skeleton.querySelectorAll('circle.bv-scene-joint--key').length).toBeGreaterThan(5);
+
+    const angles = screen.getByTestId('biomech-scene-angles');
+    expect(angles.textContent).toMatch(/Колено \d+°/);
+    expect(angles.textContent).toMatch(/ТБС \d+°/);
+    expect(angles.querySelectorAll('rect.bv-scene-angle-box').length).toBeGreaterThan(0);
+  });
+});
+
+describe('BiomechanicsVideoOverlay — чистый чёткий оверлей (скелет/углы/подложка)', () => {
+  it('drawPoseOverlay рисует двухслойный скелет 14 пар, точки суставов, подписи углов ° и тёмные капсулы', () => {
+    const { ctx, calls } = makeMockCtx();
+    const res = drawPoseOverlay(ctx, {
+      landmarks: makePoseLandmarks(),
+      width: 960,
+      height: 540,
+      sourceSize: { width: 960, height: 540 },
+      axisX: 0.5,
+      bar: { x: 0.45, y: 0.3, halfWidthPx: 70 },
+      trail: [
+        { x: 0.45, y: 0.3 },
+        { x: 0.46, y: 0.42 },
+      ],
+      floorY: 0.86,
+      status: { title: 'LIVE VBT · 0.64 м/с', detail: 'Повтор 2 · MCV 0.64 м/с', tone: 'good' },
+      chips: [
+        { text: 'ROM 42 см', tone: 'info' },
+        { text: 'ОТСЕЧКА: порог Velocity Loss', tone: 'danger' },
+      ],
+      metrics: [{ label: 'Колено', value: '92°' }],
+    });
+
+    expect(res.hasPose).toBe(true);
+    expect(res.segments).toBe(POSE_OVERLAY_PAIRS.length);
+    expect(res.segments).toBeGreaterThanOrEqual(14);
+    expect(res.joints).toBeGreaterThanOrEqual(20);
+    expect(res.lineWidth).toBeGreaterThanOrEqual(4);
+    expect(res.lineWidth).toBeLessThanOrEqual(6);
+    expect(res.angles.some((a) => a.key === 'knee' && a.label.includes('°'))).toBe(true);
+
+    // Скелет: ≥14 сегментов и два слоя (тёмная подложка + яркая линия).
+    expect(calls.lineTo).toBeGreaterThanOrEqual(14);
+    expect(calls.stroke).toBeGreaterThanOrEqual(2);
+    expect(calls.strokeStyles).toContain(OVERLAY_COLORS.backdrop);
+    expect(calls.strokeStyles).toContain(OVERLAY_COLORS.skeleton);
+    // Яркий слой скелета рисуется толщиной lineWidth ≥ 4, подложка — заметно толще.
+    expect(calls.strokeEvents.some((e) => e.style === OVERLAY_COLORS.skeleton && e.width === res.lineWidth)).toBe(true);
+    expect(calls.strokeEvents.some((e) => e.style === OVERLAY_COLORS.backdrop && e.width > res.lineWidth + 2)).toBe(
+      true,
+    );
+    expect(Math.max(...calls.lineWidths)).toBeGreaterThanOrEqual(7);
+    expect(Math.max(...calls.lineWidths)).toBeGreaterThan(res.lineWidth);
+
+    // Точки суставов: тёмный контур + яркая заливка (ключевые — янтарные).
+    expect(calls.arc).toBeGreaterThanOrEqual(12);
+    expect(calls.fillStyles).toContain(OVERLAY_COLORS.joint);
+    expect(calls.fillStyles).toContain(OVERLAY_COLORS.backdrop);
+
+    // Подписи углов и HUD на русском, значения в градусах, тёмные капсулы и жирный шрифт.
+    const texts = calls.fillText.map((c) => c.text);
+    expect(texts.some((t) => /Колено \d+°/.test(t))).toBe(true);
+    expect(texts.some((t) => /ТБС \d+°/.test(t))).toBe(true);
+    expect(texts).toContain('LIVE VBT · 0.64 м/с');
+    expect(texts).toContain('Повтор 2 · MCV 0.64 м/с');
+    expect(texts).toContain('ROM 42 см');
+    expect(texts).toContain('ОТСЕЧКА: порог Velocity Loss');
+    expect(calls.fillStyles).toContain(OVERLAY_COLORS.plateStrong);
+    expect(calls.fillStyles).toContain(OVERLAY_COLORS.plate);
+    expect(calls.fonts.some((f) => /800 .*px/.test(f))).toBe(true);
+    // Ось/пол/траектория рисуются со сбросом пунктира.
+    expect(calls.setLineDash).toBeGreaterThanOrEqual(2);
+  });
+
+  it('масштабирует толщину линий/шрифт под 640×360 и 1280×720, вписывает 4:3 кадр в 16:9 (contain-fit)', () => {
+    const small = makeMockCtx();
+    const r640 = drawPoseOverlay(small.ctx, { landmarks: makePoseLandmarks(), width: 640, height: 360 });
+    expect(r640.lineWidth).toBeGreaterThanOrEqual(3);
+    expect(r640.lineWidth).toBe(4);
+
+    const big = makeMockCtx();
+    const r720 = drawPoseOverlay(big.ctx, { landmarks: makePoseLandmarks(), width: 1280, height: 720 });
+    expect(r720.lineWidth).toBeGreaterThanOrEqual(4);
+    expect(r720.lineWidth).toBeLessThanOrEqual(6);
+    expect(r720.lineWidth).toBeGreaterThan(r640.lineWidth);
+    expect(Math.max(...big.calls.lineWidths)).toBeGreaterThanOrEqual(9);
+    expect(big.calls.fonts.some((f) => /(1[89]|2[0-9])px/.test(f))).toBe(true);
+
+    // 640×480 (4:3) в канвасе 960×540 (16:9): 720×540 со сдвигом 120 px.
+    expect(containFitRect(960, 540, 640, 480)).toEqual({ x: 120, y: 0, w: 720, h: 540, scale: 1.125 });
+    expect(containFitRect(640, 360, 1280, 720)).toEqual({ x: 0, y: 0, w: 640, h: 360, scale: 0.5 });
+
+    // Зеркалирование по X (например, фронтальная камера) не ломает отрисовку.
+    const mirrored = makeMockCtx();
+    const rm = drawPoseOverlay(mirrored.ctx, {
+      landmarks: makePoseLandmarks(),
+      width: 640,
+      height: 360,
+      mirrorX: true,
+    });
+    expect(rm.hasPose).toBe(true);
+    expect(rm.segments).toBe(POSE_OVERLAY_PAIRS.length);
+  });
+
+  it('computeOverlayAngles считает aspect-corrected углы (90° в колене) и русские подписи', () => {
+    const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.99 }));
+    lm[11] = { x: 0.45, y: 0.1, visibility: 1 }; // плечо
+    lm[23] = { x: 0.45, y: 0.3, visibility: 1 }; // ТБС
+    lm[25] = { x: 0.45, y: 0.5, visibility: 1 }; // колено
+    lm[27] = { x: 0.65, y: 0.5, visibility: 1 }; // голеностоп
+    lm[31] = { x: 0.85, y: 0.6, visibility: 1 }; // носок
+    lm[12] = { x: 0.55, y: 0.3, visibility: 0.1 }; // правая сторона скрыта
+
+    const angles = computeOverlayAngles(lm, 640, 480);
+    const knee = angles.find((a) => a.key === 'knee');
+    expect(knee).toBeTruthy();
+    expect(knee!.side).toBe('LEFT');
+    expect(knee!.valueDeg).toBe(90);
+    expect(knee!.label).toBe('Колено 90°');
+    expect(knee!.jointIndex).toBe(25);
+    const hip = angles.find((a) => a.key === 'hip');
+    expect(hip).toBeTruthy();
+    expect(hip!.label).toMatch(/^ТБС \d+°$/);
+    expect(hip!.valueDeg).toBe(180);
+    const ankle = angles.find((a) => a.key === 'ankle');
+    expect(ankle).toBeTruthy();
+    expect(ankle!.label).toMatch(/^Голеностоп \d+°$/);
+    // Прямые руки (≈180°) не подписываются, чтобы не перегружать кадр.
+    expect(angles.some((a) => a.key === 'elbow')).toBe(false);
+  });
+
+  it('при null/пустых/частичных landmarks не бросает; без позы — честная заглушка без линий скелета', () => {
+    const emptyCases: Array<unknown> = [null, undefined, [], new Array(12).fill(null), [{ x: Number.NaN, y: 0.5 }]];
+    for (const landmarks of emptyCases) {
+      const { ctx, calls } = makeMockCtx();
+      const res = drawPoseOverlay(ctx, {
+        landmarks: landmarks as any,
+        width: 640,
+        height: 360,
+        status: { title: 'LIVE VBT · 0.00 м/с', detail: 'VL 0% · 30 FPS' },
+      });
+      expect(res.hasPose).toBe(false);
+      expect(res.segments).toBe(0);
+      expect(res.joints).toBe(0);
+      expect(res.angles).toEqual([]);
+      const texts = calls.fillText.map((c) => c.text);
+      expect(texts.join(' ')).toMatch(/Поза не распознана — встаньте в кадр полностью/);
+      expect(texts).toContain('LIVE VBT · 0.00 м/с');
+      // Нет линий скелета (толстый stroke цветом скелета) и нет точек суставов (arc).
+      expect(calls.strokeEvents.some((e) => e.style === OVERLAY_COLORS.skeleton && e.width >= 3)).toBe(false);
+      expect(calls.arc).toBe(0);
+      expect(calls.lineTo).toBeLessThan(40);
+    }
+
+    // Частичный массив (20 точек: голова/торс/руки) — только доступные сегменты, без исключений.
+    const partial = makePoseLandmarks().slice(0, 20);
+    const p = makeMockCtx();
+    let partialRes: ReturnType<typeof drawPoseOverlay> | null = null;
+    expect(() => {
+      partialRes = drawPoseOverlay(p.ctx, { landmarks: partial, width: 640, height: 360 });
+    }).not.toThrow();
+    expect(partialRes!.hasPose).toBe(true);
+    expect(partialRes!.segments).toBeGreaterThan(0);
+    expect(partialRes!.segments).toBeLessThan(POSE_OVERLAY_PAIRS.length);
+
+    // Все точки ниже порога видимости — снова заглушка.
+    const hidden = makePoseLandmarks().map((l) => ({ ...l, visibility: 0.1 }));
+    const h = makeMockCtx();
+    const hiddenRes = drawPoseOverlay(h.ctx, { landmarks: hidden, width: 640, height: 360 });
+    expect(hiddenRes.hasPose).toBe(false);
+    expect(hiddenRes.segments).toBe(0);
+  });
+});
+
+describe('BiomechanicsVideoPanel — live-камера, burn-in и отмена', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    poseEngineMock.landmarker = null;
+  });
+
+  function defineMediaDevices(value: unknown): () => void {
+    const desc = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value });
+    return () => {
+      if (desc) Object.defineProperty(navigator, 'mediaDevices', desc);
+      else delete (navigator as unknown as { mediaDevices?: unknown }).mediaDevices;
+    };
+  }
+
+  it('live-card показывает описание чёткого оверлея и честно деградирует при отказе getUserMedia', async () => {
+    const restoreMd = defineMediaDevices({
+      getUserMedia: vi.fn().mockRejectedValue(new Error('Permission denied')),
+    });
+    try {
+      const props = buildProps();
+      const { unmount } = render(<BiomechanicsVideoPanel {...props} />);
+      const canvas = screen.getByTestId('biomech-live-canvas');
+      expect(canvas.getAttribute('width')).toBe('960');
+      expect(canvas.getAttribute('height')).toBe('540');
+      expect(canvas.getAttribute('aria-label')).toMatch(/скелет/i);
+      expect(screen.getByTestId('biomech-live-card').textContent).toMatch(/чёткий оверлей/);
+      expect(screen.queryByTestId('biomech-live-hud')).toBeNull();
+
+      fireEvent.click(screen.getByTestId('biomech-live-toggle'));
+      await waitFor(() =>
+        expect(screen.getByTestId('biomech-live-msg').textContent).toMatch(/Не удалось запустить live-камеру/),
+      );
+      expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith(
+        expect.objectContaining({
+          video: expect.objectContaining({ facingMode: 'environment' }),
+          audio: false,
+        }),
+      );
+      expect(screen.queryByTestId('biomech-live-hud')).toBeNull();
+      expect(screen.getByTestId('biomech-live-toggle').textContent).toMatch(/Live VBT \(камера\)/);
+      unmount();
+    } finally {
+      restoreMd();
+    }
+  });
+
+  it('live: без Pose Landmarker останавливается без псевдо-данных, HUD скрыт, дорожки камеры закрыты', async () => {
+    poseEngineMock.landmarker = null;
+    const stop = vi.fn();
+    const restoreMd = defineMediaDevices({
+      getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop }] }),
+    });
+    try {
+      const { unmount } = render(<BiomechanicsVideoPanel {...buildProps()} />);
+      fireEvent.click(screen.getByTestId('biomech-live-toggle'));
+      await waitFor(() =>
+        expect(screen.getByTestId('biomech-live-msg').textContent).toMatch(/Pose Landmarker не загрузился/),
+      );
+      expect(stop).toHaveBeenCalled();
+      expect(screen.queryByTestId('biomech-live-hud')).toBeNull();
+      expect(screen.getByTestId('biomech-live-toggle').textContent).toMatch(/Live VBT \(камера\)/);
+      unmount();
+    } finally {
+      restoreMd();
+    }
+  });
+
+  it('burn-in без MediaRecorder показывает честное сообщение (файл не подменяется)', async () => {
+    const props = buildProps();
+    const { unmount } = render(<BiomechanicsVideoPanel {...props} />);
+    fireEvent.click(screen.getByTestId('biomech-video-demo-ideal'));
+    await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+    const play = screen.getByTestId('biomech-video-play');
+    if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+    fireEvent.click(screen.getByTestId('biomech-video-tab-data'));
+    const btn = screen.getByTestId('biomech-export-video');
+    expect(btn).toBeTruthy();
+    fireEvent.click(btn);
+    await waitFor(() =>
+      expect(screen.getByTestId('biomech-video-export-msg').textContent).toMatch(/Запись видео недоступна/),
+    );
+    unmount();
+  });
+
+  it('recordBurnInCanvas записывает canvas.captureStream и освобождает дорожки при финише и abort', async () => {
+    const origMR = (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder;
+    const origCapture = (HTMLCanvasElement.prototype as unknown as { captureStream?: unknown }).captureStream;
+    const origGetCtx = HTMLCanvasElement.prototype.getContext;
+    const tracks: Array<{ stop: Mock<[], void>; stopped: boolean }> = [];
+    const { ctx } = makeMockCtx();
+    class InstantRecorder {
+      static isTypeSupported = (type: string) => /webm/.test(type);
+      state = 'inactive';
+      mimeType = 'video/webm';
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(_stream: unknown, _opts?: unknown) {}
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({ data: new Blob([new Uint8Array(2048)], { type: 'video/webm' }) });
+        this.onstop?.();
+      }
+    }
+    try {
+      (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder = InstantRecorder;
+      (HTMLCanvasElement.prototype as unknown as { captureStream: unknown }).captureStream = vi.fn(() => {
+        const track = {
+          stopped: false,
+          stop: vi.fn(() => {
+            track.stopped = true;
+          }),
+        };
+        tracks.push(track);
+        return { getVideoTracks: () => [track] };
+      });
+      HTMLCanvasElement.prototype.getContext = (() => ctx) as any;
+
+      const canvas = document.createElement('canvas');
+      let draws = 0;
+      const res = await recordBurnInCanvas(
+        canvas,
+        () => {
+          draws += 1;
+        },
+        { durationMs: 25, fps: 30 },
+      );
+      expect(res).toBeTruthy();
+      expect(res!.blob.size).toBeGreaterThan(0);
+      expect(res!.mime).toContain('webm');
+      expect(draws).toBeGreaterThanOrEqual(1);
+      expect(tracks[0].stop).toHaveBeenCalled();
+      expect(tracks[0].stopped).toBe(true);
+
+      const ctrl = new AbortController();
+      const pending = recordBurnInCanvas(canvas, () => {}, { durationMs: 5000, fps: 30, signal: ctrl.signal });
+      ctrl.abort();
+      const aborted = await pending;
+      expect(aborted).toBeNull();
+      expect(tracks[1].stop).toHaveBeenCalled();
+      expect(tracks[1].stopped).toBe(true);
+
+      // Пустой WebM-заголовок (~110 байт) от первого кандидата → перебор следующего MIME-кандидата.
+      let spottyCount = 0;
+      class SpottyRecorder {
+        static isTypeSupported = (type: string) => /webm/.test(type);
+        state = 'inactive';
+        mimeType = 'video/webm';
+        ondataavailable: ((e: { data: Blob }) => void) | null = null;
+        onstop: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        attempt: number;
+        constructor(_stream: unknown, _opts?: unknown) {
+          spottyCount += 1;
+          this.attempt = spottyCount;
+        }
+        start() {
+          this.state = 'recording';
+        }
+        stop() {
+          this.state = 'inactive';
+          const bytes = this.attempt === 1 ? 110 : 2048;
+          this.ondataavailable?.({ data: new Blob([new Uint8Array(bytes)], { type: 'video/webm' }) });
+          this.onstop?.();
+        }
+      }
+      (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder = SpottyRecorder;
+      const retried = await recordBurnInCanvas(canvas, () => {}, { durationMs: 15, fps: 30 });
+      expect(retried).toBeTruthy();
+      expect(retried!.blob.size).toBeGreaterThanOrEqual(512);
+      expect(spottyCount).toBe(2);
+      expect(tracks[2].stopped).toBe(true);
+      expect(tracks[3].stopped).toBe(true);
+
+      delete (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder;
+      const unsupported = await recordBurnInCanvas(canvas, () => {}, { durationMs: 10 });
+      expect(unsupported).toBeNull();
+    } finally {
+      if (origMR === undefined) delete (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder;
+      else (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder = origMR;
+      if (origCapture === undefined)
+        delete (HTMLCanvasElement.prototype as unknown as { captureStream?: unknown }).captureStream;
+      else (HTMLCanvasElement.prototype as unknown as { captureStream: unknown }).captureStream = origCapture;
+      HTMLCanvasElement.prototype.getContext = origGetCtx;
+    }
+  });
+
+  it('скрытие вкладки (active=false) отменяет идущую burn-in запись, останавливает MediaRecorder и чистит дорожки', async () => {
+    const origMR = (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder;
+    const origCapture = (HTMLCanvasElement.prototype as unknown as { captureStream?: unknown }).captureStream;
+    const origGetCtx = HTMLCanvasElement.prototype.getContext;
+    const instances: Array<{ state: string; stopCalls: number; stop: () => void }> = [];
+    const tracks: Array<{ stop: Mock<[], void>; stopped: boolean }> = [];
+    const { ctx } = makeMockCtx();
+    class HangingRecorder {
+      static isTypeSupported = (type: string) => /webm/.test(type);
+      state = 'inactive';
+      mimeType = 'video/webm';
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      stopCalls = 0;
+      constructor(_stream: unknown, _opts?: unknown) {
+        instances.push(this);
+      }
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        this.stopCalls += 1;
+      }
+    }
+    try {
+      (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder = HangingRecorder;
+      (HTMLCanvasElement.prototype as unknown as { captureStream: unknown }).captureStream = vi.fn(() => {
+        const track = {
+          stopped: false,
+          stop: vi.fn(() => {
+            track.stopped = true;
+          }),
+        };
+        tracks.push(track);
+        return { getVideoTracks: () => [track] };
+      });
+      HTMLCanvasElement.prototype.getContext = (() => ctx) as any;
+
+      const props = buildProps();
+      const { rerender, unmount } = render(<BiomechanicsVideoPanel {...props} active />);
+      fireEvent.click(screen.getByTestId('biomech-video-demo-ideal'));
+      await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+      const play = screen.getByTestId('biomech-video-play');
+      if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+      fireEvent.click(screen.getByTestId('biomech-video-tab-data'));
+      fireEvent.click(screen.getByTestId('biomech-export-video'));
+      await waitFor(() =>
+        expect(screen.getByTestId('biomech-video-export-msg').textContent).toMatch(/Рендер burn-in видео/),
+      );
+      expect(instances.length).toBe(1);
+      expect(instances[0].state).toBe('recording');
+      expect(screen.getByTestId('biomech-export-video').textContent).toMatch(/Запись burn-in/);
+      expect(tracks.length).toBe(1);
+
+      rerender(<BiomechanicsVideoPanel {...props} active={false} />);
+      await waitFor(() =>
+        expect(screen.getByTestId('biomech-video-export-msg').textContent).toMatch(/Запись burn-in остановлена/),
+      );
+      expect(instances[0].stopCalls).toBeGreaterThanOrEqual(1);
+      expect(tracks[0].stopped).toBe(true);
+      expect(screen.getByTestId('biomech-export-video').textContent).toMatch(/Видео burn-in/);
+      unmount();
+    } finally {
+      if (origMR === undefined) delete (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder;
+      else (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder = origMR;
+      if (origCapture === undefined)
+        delete (HTMLCanvasElement.prototype as unknown as { captureStream?: unknown }).captureStream;
+      else (HTMLCanvasElement.prototype as unknown as { captureStream: unknown }).captureStream = origCapture;
+      HTMLCanvasElement.prototype.getContext = origGetCtx;
+    }
+  });
+
+  it('отказ Pose Landmarker закрывает AudioContext, очищает video.srcObject и оставляет честный статус', async () => {
+    poseEngineMock.landmarker = null;
+    const stop = vi.fn();
+    const stream = { getTracks: () => [{ stop }] } as unknown as MediaStream;
+    const restoreMd = defineMediaDevices({ getUserMedia: vi.fn().mockResolvedValue(stream) });
+    const close = vi.fn(() => Promise.resolve());
+    const resume = vi.fn(() => Promise.resolve());
+    class MockAudioContext {
+      close = close;
+      resume = resume;
+      destination = {};
+      currentTime = 0;
+    }
+    const descAC = Object.getOwnPropertyDescriptor(window, 'AudioContext');
+    Object.defineProperty(window, 'AudioContext', {
+      configurable: true,
+      writable: true,
+      value: MockAudioContext,
+    });
+    try {
+      const { container, unmount } = render(<BiomechanicsVideoPanel {...buildProps()} />);
+      const videoEl = container.querySelector('video') as HTMLVideoElement & { srcObject?: MediaStream | null };
+      expect(videoEl).toBeTruthy();
+
+      fireEvent.click(screen.getByTestId('biomech-live-toggle'));
+      await waitFor(() =>
+        expect(screen.getByTestId('biomech-live-msg').textContent).toMatch(/Pose Landmarker не загрузился/),
+      );
+      // AudioContext создан в жесте и закрыт при отказе landmarker; дорожки остановлены, srcObject сброшен.
+      await waitFor(() => expect(close).toHaveBeenCalled());
+      expect(resume).toHaveBeenCalled();
+      expect(stop).toHaveBeenCalled();
+      expect(videoEl.srcObject).toBeNull();
+      expect(screen.queryByTestId('biomech-live-hud')).toBeNull();
+      expect(screen.getByTestId('biomech-live-toggle').textContent).toMatch(/Live VBT \(камера\)/);
+
+      // Повторный запуск после отказа не заблокирован (liveStarting сброшен).
+      const getUserMedia = navigator.mediaDevices.getUserMedia as unknown as Mock;
+      const callsBefore = getUserMedia.mock.calls.length;
+      fireEvent.click(screen.getByTestId('biomech-live-toggle'));
+      await waitFor(() => expect(getUserMedia.mock.calls.length).toBeGreaterThan(callsBefore));
+      await waitFor(() =>
+        expect(screen.getByTestId('biomech-live-msg').textContent).toMatch(/Pose Landmarker не загрузился/),
+      );
+      expect(close.mock.calls.length).toBeGreaterThanOrEqual(2);
+      expect(videoEl.srcObject).toBeNull();
+      unmount();
+    } finally {
+      if (descAC) Object.defineProperty(window, 'AudioContext', descAC);
+      else delete (window as unknown as { AudioContext?: unknown }).AudioContext;
+      restoreMd();
+    }
+  });
+});
+
+describe('BiomechanicsVideoPanel — отмена анализа при скрытии, PTS дефектов, повторный выбор файла и гонка burn-in', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    videoCaptureMock.sample = null;
+    exportMock.share = null;
+  });
+
+  it('скрытие секции (active=false) отменяет незавершённый анализ файла, не применяет поздний результат, не трогает objectURL и позволяет перезапуск', async () => {
+    const d = deferred<any>();
+    let seenSignal: AbortSignal | undefined;
+    const track = generateSquatTrack({ variant: 'ideal', durationMs: 4200, fps: 15 });
+    videoCaptureMock.sample = vi.fn((_video: HTMLVideoElement, opts?: { signal?: AbortSignal }) => {
+      seenSignal = opts?.signal;
+      return d.promise;
+    });
+    const revokeSpy = vi.spyOn(URL, 'revokeObjectURL');
+    const props = buildProps();
+    const { rerender, unmount } = render(<BiomechanicsVideoPanel {...props} active />);
+    try {
+      attachFile(screen.getByTestId('biomech-video-file') as HTMLInputElement, 'squat.mp4');
+      expect(screen.getByTestId('biomech-video-element')).toBeTruthy();
+      const analyze = screen.getByTestId('biomech-video-analyze') as HTMLButtonElement;
+      expect(analyze.disabled).toBe(false);
+
+      fireEvent.click(analyze);
+      await waitFor(() => expect(videoCaptureMock.sample).toHaveBeenCalledTimes(1));
+      expect(analyze.disabled).toBe(true); // busy
+      expect(seenSignal?.aborted).toBe(false);
+
+      rerender(<BiomechanicsVideoPanel {...props} active={false} />);
+      // AbortController анализа отменён, busy/progress сброшены, статус честный, objectURL не отозван.
+      expect(seenSignal?.aborted).toBe(true);
+      expect(screen.getByTestId('biomech-video-status').textContent).toMatch(/Анализ отменён: секция скрыта/);
+      expect(analyze.disabled).toBe(false);
+      expect(revokeSpy).not.toHaveBeenCalled();
+      expect(screen.getByTestId('biomech-video-element')).toBeTruthy();
+
+      // Поздний ответ семплера (уже после abort) не применяется и не перетирает статус/busy.
+      await act(async () => {
+        d.resolve({
+          frames: track.frames,
+          width: 640,
+          height: 480,
+          sampled: track.frames.length,
+          total: track.frames.length,
+        });
+      });
+      expect(screen.queryByTestId('biomech-video-result')).toBeNull();
+      expect(screen.getByTestId('biomech-video-status').textContent).toMatch(/Анализ отменён: секция скрыта/);
+      expect(analyze.disabled).toBe(false);
+
+      // Возврат во вкладку: файл/objectURL живы, повторный запуск анализа работает.
+      const track2 = generateSquatTrack({ variant: 'ideal', durationMs: 4200, fps: 15 });
+      videoCaptureMock.sample = vi.fn(async () => ({
+        frames: track2.frames,
+        width: 640,
+        height: 480,
+        sampled: track2.frames.length,
+        total: track2.frames.length,
+      }));
+      rerender(<BiomechanicsVideoPanel {...props} active />);
+      expect(screen.getByTestId('biomech-video-element')).toBeTruthy();
+      fireEvent.click(screen.getByTestId('biomech-video-analyze'));
+      await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+      unmount();
+    } finally {
+      revokeSpy.mockRestore();
+    }
+  });
+
+  it('скрытие секции отменяет незавершённый анализ второй проекции (Side + Front)', async () => {
+    const props = buildProps();
+    const { rerender, unmount } = render(<BiomechanicsVideoPanel {...props} active />);
+    try {
+      fireEvent.click(screen.getByTestId('biomech-video-demo-ideal'));
+      await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+      const play = screen.getByTestId('biomech-video-play');
+      if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+
+      const d = deferred<any>();
+      let seenSignal: AbortSignal | undefined;
+      videoCaptureMock.sample = vi.fn((_video: HTMLVideoElement, opts?: { signal?: AbortSignal }) => {
+        seenSignal = opts?.signal;
+        return d.promise;
+      });
+      attachFile(screen.getByTestId('biomech-video-file-front') as HTMLInputElement, 'front.mp4');
+      const dualBtn = screen.getByTestId('biomech-dual-analyze') as HTMLButtonElement;
+      await waitFor(() => expect(dualBtn.disabled).toBe(false));
+      fireEvent.click(dualBtn);
+      await waitFor(() => expect(videoCaptureMock.sample).toHaveBeenCalledTimes(1));
+      expect(dualBtn.disabled).toBe(true); // busy
+
+      rerender(<BiomechanicsVideoPanel {...props} active={false} />);
+      expect(seenSignal?.aborted).toBe(true);
+      expect(screen.getByTestId('biomech-dual-msg').textContent).toMatch(/второй проекции отменён: секция скрыта/);
+      expect(dualBtn.disabled).toBe(false);
+      expect(screen.queryByTestId('biomech-dual-summary')).toBeNull();
+      expect(screen.getByTestId('biomech-video-result')).toBeTruthy();
+
+      const track = generateSquatTrack({ variant: 'ideal', durationMs: 3200, fps: 15 });
+      await act(async () => {
+        d.resolve({
+          frames: track.frames,
+          width: 640,
+          height: 480,
+          sampled: track.frames.length,
+          total: track.frames.length,
+        });
+      });
+      expect(screen.getByTestId('biomech-dual-msg').textContent).toMatch(/второй проекции отменён: секция скрыта/);
+      expect(screen.queryByTestId('biomech-dual-summary')).toBeNull();
+    } finally {
+      unmount();
+    }
+  });
+
+  it('jumpToDefect: currentTime = PTS первого кадра + относительный timestampMs; подпись «+мс от начала разбора»', async () => {
+    const shiftMs = 4000;
+    const track = generateSquatTrack({ variant: 'butt_wink', durationMs: 4200, fps: 15 });
+    const shifted = track.frames.map((f) => ({ ...f, tMs: f.tMs + shiftMs }));
+    videoCaptureMock.sample = vi.fn(async () => ({
+      frames: shifted,
+      width: 640,
+      height: 480,
+      sampled: shifted.length,
+      total: shifted.length,
+    }));
+    render(<BiomechanicsVideoPanel {...buildProps()} active />);
+    attachFile(screen.getByTestId('biomech-video-file') as HTMLInputElement, 'butt-wink.mp4');
+    fireEvent.click(screen.getByTestId('biomech-video-analyze'));
+    await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+    const play = screen.getByTestId('biomech-video-play');
+    if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+
+    const videoEl = screen.getByTestId('biomech-video-element') as HTMLVideoElement;
+    let currentTimeSet: number | null = null;
+    Object.defineProperty(videoEl, 'currentTime', {
+      configurable: true,
+      get: () => currentTimeSet ?? 0,
+      set: (v: number) => {
+        currentTimeSet = v;
+      },
+    });
+
+    fireEvent.click(screen.getByTestId('biomech-video-tab-defects'));
+    const defectBtn = screen.getByTestId('biomech-defect-BUTT_WINK');
+    const meta = defectBtn.textContent ?? '';
+    expect(meta).not.toMatch(/PTS/);
+    const m = meta.match(/\+(\d+) мс от начала разбора/);
+    expect(m).toBeTruthy();
+    const relativeMs = Number(m![1]);
+
+    fireEvent.click(defectBtn);
+    expect(currentTimeSet).not.toBeNull();
+    const absMs = currentTimeSet! * 1000;
+    // Абсолютный PTS = PTS первого кадра разбора (сдвиг 4000 мс) + относительный timestampMs дефекта.
+    expect(Math.abs(absMs - (shiftMs + relativeMs))).toBeLessThanOrEqual(1);
+    expect(absMs).toBeGreaterThanOrEqual(shiftMs);
+  });
+
+  it('повторный выбор того же файла сбрасывает input.value (основное видео и вторая проекция)', () => {
+    render(<BiomechanicsVideoPanel {...buildProps()} active />);
+    const main = screen.getByTestId('biomech-video-file') as HTMLInputElement;
+    const front = screen.getByTestId('biomech-video-file-front') as HTMLInputElement;
+
+    attachFile(main, 'squat.mp4');
+    expect(main.value).toBe('');
+    expect(screen.getByTestId('biomech-video-status').textContent).toMatch(/Загружено: squat\.mp4/);
+    expect(screen.getByTestId('biomech-video-element')).toBeTruthy();
+    // Повторный выбор того же имени снова обрабатывается (change срабатывает).
+    attachFile(main, 'squat.mp4');
+    expect(main.value).toBe('');
+    expect(screen.getByTestId('biomech-video-status').textContent).toMatch(/Загружено: squat\.mp4/);
+
+    attachFile(front, 'front.mp4');
+    expect(front.value).toBe('');
+    expect(screen.getByTestId('biomech-dual-msg').textContent).toMatch(/Второе видео: front\.mp4/);
+    expect(screen.getByLabelText(/Вторая проекция front\.mp4/)).toBeTruthy();
+  });
+
+  it('гонка двух burn-in записей: поздний share старого запуска не перетирает сообщение и состояние нового', async () => {
+    const origMR = (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder;
+    const origCapture = (HTMLCanvasElement.prototype as unknown as { captureStream?: unknown }).captureStream;
+    const origGetCtx = HTMLCanvasElement.prototype.getContext;
+    const origShare = exportMock.share;
+    const tracks: Array<{ stop: Mock<[], void>; stopped: boolean }> = [];
+    const { ctx } = makeMockCtx();
+    class AutoRecorder {
+      static isTypeSupported = (type: string) => /webm/.test(type);
+      state = 'inactive';
+      mimeType = 'video/webm';
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(_stream: unknown, _opts?: unknown) {}
+      start() {
+        this.state = 'recording';
+        setTimeout(() => this.stop(), 0);
+      }
+      stop() {
+        if (this.state === 'inactive') return;
+        this.state = 'inactive';
+        this.ondataavailable?.({ data: new Blob([new Uint8Array(2048)], { type: 'video/webm' }) });
+        this.onstop?.();
+      }
+    }
+    try {
+      (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder = AutoRecorder;
+      (HTMLCanvasElement.prototype as unknown as { captureStream: unknown }).captureStream = vi.fn(() => {
+        const track = {
+          stopped: false,
+          stop: vi.fn(() => {
+            track.stopped = true;
+          }),
+        };
+        tracks.push(track);
+        return { getVideoTracks: () => [track] };
+      });
+      HTMLCanvasElement.prototype.getContext = (() => ctx) as any;
+
+      const shareA = deferred<boolean>();
+      let shareCall = 0;
+      const shareFn = vi.fn(() => {
+        shareCall += 1;
+        return shareCall === 1 ? shareA.promise : Promise.resolve(true);
+      });
+      exportMock.share = shareFn;
+
+      const { unmount } = render(<BiomechanicsVideoPanel {...buildProps()} active />);
+      fireEvent.click(screen.getByTestId('biomech-video-demo-ideal'));
+      await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+      const play = screen.getByTestId('biomech-video-play');
+      if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+      fireEvent.click(screen.getByTestId('biomech-video-tab-data'));
+
+      // Запуск A: запись завершается быстро, но share «зависает» (deferred).
+      fireEvent.click(screen.getByTestId('biomech-export-video'));
+      await waitFor(() => expect(shareFn).toHaveBeenCalledTimes(1), { timeout: 10000 });
+      const exportBtn = screen.getByTestId('biomech-export-video') as HTMLButtonElement;
+      await waitFor(() => expect(exportBtn.disabled).toBe(false));
+
+      // Запуск B поверх незавершённого share у A: завершается успешно.
+      fireEvent.click(exportBtn);
+      await waitFor(() => expect(shareFn).toHaveBeenCalledTimes(2), { timeout: 10000 });
+      await waitFor(() =>
+        expect(screen.getByTestId('biomech-video-export-msg').textContent).toMatch(/Burn-in видео готово локально/),
+      );
+      expect(tracks.length).toBeGreaterThanOrEqual(2);
+
+      // Поздний ответ A (ошибка сохранения) не должен перетереть сообщение/состояние B.
+      await act(async () => {
+        shareA.resolve(false);
+      });
+      const msg = screen.getByTestId('biomech-video-export-msg').textContent ?? '';
+      expect(msg).toMatch(/Burn-in видео готово локально/);
+      expect(msg).not.toMatch(/не удалось/);
+      expect(exportBtn.textContent).toMatch(/Видео burn-in/);
+      expect(exportBtn.disabled).toBe(false);
+      unmount();
+    } finally {
+      exportMock.share = origShare;
+      if (origMR === undefined) delete (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder;
+      else (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder = origMR;
+      if (origCapture === undefined)
+        delete (HTMLCanvasElement.prototype as unknown as { captureStream?: unknown }).captureStream;
+      else (HTMLCanvasElement.prototype as unknown as { captureStream: unknown }).captureStream = origCapture;
+      HTMLCanvasElement.prototype.getContext = origGetCtx;
+    }
+  });
+});

@@ -22,7 +22,15 @@ Rules:
 
 1. Read `AGENTS.md` and the skill for your area (`bb-engine`, `ui-design`, `data-import`, `backend-api`,
    `testing-workflow`, `aas-medicine`, `research`, `nutrition-ocr`, `lab-ocr`, `strength-sports`,
-   `professional-quality`) before editing. If the task spans domains, load each relevant skill rather than guessing.
+   `professional-quality`, `biomechanics-motion-sim`, `body-map`, `biomechanics-engine`, `biomechanics-cv-video`,
+   `biomechanics-anatomy-content`, `biomechanics-scoring-rehab`, `biomechanics-testing-qa`, `biomechanics-data-export`,
+   `biomechanics-3d-ui`, `biomechanics-safety-medical`, `biomechanics-integrations`, `biomechanics-i18n`,
+   `biomechanics-video-content`) before editing. If the task spans domains,
+   load each relevant skill rather than guessing. Для любых правок в `src/engines/biomechanics/**`,
+   `BiomechanicsLabHub/3DView/VideoPanel`, `public/models/anatomy_athlete.glb`, `public/biomechanics/*`
+   или симуляции движения обязательно загрузи **оба**: `biomechanics-motion-sim` + `body-map`; спецификацию
+   движения провалидируй `node .opencode/skills/biomechanics-motion-sim/scripts/validate-motion-spec.mjs <spec>`
+   до кода, мышцы только `PULL`, неподдержанные суставы/DOF/пучки — `requiresEngineExtension`.
 2. Touch only the files named in your assignment. If the change needs a shared or unassigned file, stop and report
    why instead of editing it — the lead will re-partition the work.
 3. A number or fact in your change (dose, t½, lab threshold, supplement effect) must come from a source: `repo_pharma`

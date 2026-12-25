@@ -219,6 +219,13 @@ export default function TrainingIntelligenceDashboard(p: Props) {
             badge: badges.video_lab_hub,
           },
           {
+            icon: '🧬',
+            label: 'Биомеханика · пучки · CV',
+            desc: '3D-симулятор Dark Blueprint (PBR .glb), Heatmap пучков, обратная динамика, on-device видеоанализ, VBT, What-If, Safe Zone/Rehab, матчмейкер и архетип',
+            tab: 'biomechanics_lab' as any,
+            sports: ['all', 'bb', 'pl', 'wl', 'arm', 'sm'],
+          },
+          {
             icon: '⭐',
             label: 'Качество',
             desc: '0-100 + MEV/MAV/MRV, проверка программы и авто-лечение',

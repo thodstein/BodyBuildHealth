@@ -1,0 +1,2908 @@
+/**
+ * BiomechanicsMotionSim.tsx — «Motion Studio»: панель полного тела (35 суставов / 65 DOF / 107 пучков, 8/8 регионов)
+ * в «Интеллектуальных тренировках». Референс — тёмный blueprint-аналитический workspace:
+ *  - шапка-хлебные крошки + чипы метрик (FULL_BODY, PULL-only, 35 суставов · 65 DOF, 107 пучков, 8/8 регионов);
+ *  - табы-режимы (Сводка / Пучки / Суставы / Кривые / Методика) с клавиатурной навигацией;
+ *  - слева крупная сцена: по умолчанию **HQ Open Anatomy 3D** (`BiomechanicsOpenAnatomy3D`:
+ *    `open-anatomy-{male,female}.glb`, 147 структур / 41 группа мышц, слои, Heatmap групп из `FullBodyFrame`,
+ *    выбор пучка/мышцы, raycast, подписи); переключатель «Кинематика» — риггированный `anatomy_athlete.glb`
+ *    35 костей / 107 пучков (`BiomechanicsFullBody3D`, поза из `FullBodyFrame`, линии тяги PULL, ЦМ);
+ *    инструменты: Метки / Тяга / ЦМ / Сетка / зум 1..2.2 / Fit; при недоступности WebGL/GLB — честный
+ *    SVG-фолбэк 2D-проекции (одновременно активна одна WebGL-сцена);
+ *  - справа инспектор (карточка выбранного пучка, фаза/сустав, порог тяги, список 31 пучка, таблица 20 строк
+ *    суставов/DOF, аналитический график угла, методика и границы);
+ *  - снизу таймлайн-транспорт (слайдер 0–100%, Play/Pause, ±1%, скорости 0.25/0.5/1, 6 фаз, prefers-reduced-motion);
+ *  - постоянный футер-статус: каталог 35/107 и 8/8, поддержка движка 7/13, modelNote и дисклеймер.
+ *
+ * Детерминированно (без Math.random/Date.now), offline-first (без внешних URL и шрифтов).
+ * Это модельная оценка / скрининг, не диагноз и не медицинская рекомендация; 2D-проекция — только
+ * честный фолбэк, когда WebGL/GLB недоступны (не выдаётся за 3D-рендер).
+ */
+import React, { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  FULL_BODY_JOINTS,
+  getFullBodyCatalogStats,
+  simulateFullBodyCurve,
+  type FullBodyFrame,
+  type FullBodyMotionSpec,
+  type FullBodyMuscleFrame,
+} from '../../../engines/biomechanics/full-body';
+import { heatmapColor } from '../../../engines/biomechanics/muscles';
+import rawSpec from '../../../data/biomechanics/motion-sim/straight-punch.spec.json';
+import { representativeBundleIdForAnatomyKey, type AnatomySex } from '../../../data/biomechanics/open-anatomy-map';
+import { getProfile } from '../../../core/profile-manager';
+import { BiomechanicsFullBody3D, type FullBody3DLabel } from './BiomechanicsFullBody3D';
+import { BiomechanicsOpenAnatomy3D } from './BiomechanicsOpenAnatomy3D';
+import './BiomechanicsMotionSim.css';
+
+interface RawSimPhase {
+  id?: string;
+  labelRu?: string;
+  phasePct?: number;
+}
+
+interface RawSimJoint {
+  joint?: string;
+  dof?: string;
+  requiresEngineExtension?: boolean;
+}
+
+interface RawSimSpec {
+  id?: string;
+  slug?: string;
+  titleRu?: string;
+  titleEn?: string;
+  sourceText?: string;
+  modelScope?: string;
+  bodyCoverage?: string[];
+  durationSec?: number;
+  pullOnly?: boolean;
+  phases?: RawSimPhase[];
+  joints?: RawSimJoint[];
+  kineticChain?: string[];
+  contacts?: Array<{ segment?: string; type?: string; side?: string }>;
+  engineExtensions?: { joints?: string[]; dofs?: string[]; muscleBundles?: string[]; notes?: string };
+  assumptions?: string[];
+  limitations?: string[];
+}
+
+const RAW_SPEC = rawSpec as unknown as RawSimSpec;
+const MOTION_SPEC = rawSpec as unknown as FullBodyMotionSpec;
+
+const SPEC_PHASES: PhaseEntry[] = (RAW_SPEC.phases ?? [])
+  .filter((p) => p && typeof p.phasePct === 'number' && Number.isFinite(p.phasePct))
+  .map((p, i) => ({
+    id: String(p.id ?? `phase_${i}`),
+    label: String(p.labelRu ?? '').trim() || `Фаза ${i + 1}`,
+    phasePct: Math.max(0, Math.min(100, Number(p.phasePct))),
+  }));
+
+const SPEC_ASSUMPTIONS: string[] = Array.isArray(RAW_SPEC.assumptions) ? RAW_SPEC.assumptions.map(String) : [];
+const SPEC_LIMITATIONS: string[] = Array.isArray(RAW_SPEC.limitations) ? RAW_SPEC.limitations.map(String) : [];
+const SPEC_KINETIC_CHAIN: string[] = Array.isArray(RAW_SPEC.kineticChain) ? RAW_SPEC.kineticChain.map(String) : [];
+const SPEC_JOINTS: RawSimJoint[] = Array.isArray(RAW_SPEC.joints) ? RAW_SPEC.joints : [];
+const SPEC_SUPPORTED_JOINTS = SPEC_JOINTS.filter((j) => j && j.requiresEngineExtension !== true).length;
+const SPEC_EXTENSION_JOINTS = SPEC_JOINTS.filter((j) => j && j.requiresEngineExtension === true).length;
+
+const CATALOG_FALLBACK = getFullBodyCatalogStats();
+const CATALOG_DOF_TOTAL = FULL_BODY_JOINTS.reduce((sum, j) => sum + j.dof.length, 0);
+
+const DEFAULT_MUSCLE_ID = 'gluteus_maximus_superior';
+
+/** Иерархия 35 суставов каталога (full-body-joints.json, поле parent) для связей 2D-проекции. */
+const JOINT_PARENT: Record<string, string | null> = {
+  TEMPOROMANDIBULAR: null,
+  CRANIO_CERVICAL: 'CERVICAL_SPINE',
+  ATLANTO_AXIAL: 'CRANIO_CERVICAL',
+  CERVICAL_SPINE: 'THORACIC_SPINE',
+  THORACIC_SPINE: 'LUMBAR_SPINE',
+  LUMBAR_SPINE: 'LUMBAR_L4_L5',
+  LUMBAR_L4_L5: 'SACROILIAC',
+  COSTOVERTEBRAL: 'THORACIC_SPINE',
+  SACROILIAC: null,
+  PUBIC_SYMPHYSIS: 'SACROILIAC',
+  STERNOCLAVICULAR: 'THORACIC_SPINE',
+  ACROMIOCLAVICULAR: 'STERNOCLAVICULAR',
+  SCAPULOTHORACIC: 'ACROMIOCLAVICULAR',
+  SHOULDER: 'SCAPULOTHORACIC',
+  ELBOW: 'SHOULDER',
+  PROXIMAL_RADIOULNAR: 'ELBOW',
+  DISTAL_RADIOULNAR: 'PROXIMAL_RADIOULNAR',
+  WRIST: 'DISTAL_RADIOULNAR',
+  THUMB_CMC: 'WRIST',
+  THUMB_MCP: 'THUMB_CMC',
+  THUMB_IP: 'THUMB_MCP',
+  FINGER_MCP: 'WRIST',
+  FINGER_PIP: 'FINGER_MCP',
+  FINGER_DIP: 'FINGER_PIP',
+  HIP: 'SACROILIAC',
+  KNEE: 'HIP',
+  PATELLOFEMORAL: 'KNEE',
+  PROXIMAL_TIBIOFIBULAR: 'KNEE',
+  DISTAL_TIBIOFIBULAR: 'PROXIMAL_TIBIOFIBULAR',
+  ANKLE: 'DISTAL_TIBIOFIBULAR',
+  SUBTALAR: 'ANKLE',
+  MIDTARSAL: 'SUBTALAR',
+  TARSOMETATARSAL: 'MIDTARSAL',
+  MTP: 'TARSOMETATARSAL',
+  TOE_IP: 'MTP',
+};
+
+const REGION_RU: Record<string, string> = {
+  head_neck: 'голова/шея',
+  trunk: 'корпус',
+  pelvis: 'таз',
+  shoulder_girdle: 'плечевой пояс',
+  upper_limb: 'верхняя конечность',
+  hand: 'кисть',
+  lower_limb: 'нижняя конечность',
+  foot: 'стопа',
+};
+
+const ROLE_RU: Record<string, string> = {
+  agonist: 'агонист',
+  antagonist: 'антагонист',
+  synergist: 'синергист',
+  stabilizer: 'стабилизатор',
+  idle: 'покой',
+};
+
+const MODE_RU: Record<string, string> = {
+  CONCENTRIC: 'концентрический',
+  ECCENTRIC: 'эксцентрический',
+  ISOMETRIC: 'изометрический',
+  IDLE: 'покой',
+};
+
+const SPEEDS = [0.25, 0.5, 1] as const;
+
+/** Размеры сцены (viewBox SVG) и поля под оверлеи/плашки подписей (≥10% по краям). */
+const SCENE_W = 600;
+const SCENE_H = 460;
+const SCENE_PAD_TOP = 92;
+const SCENE_PAD_BOTTOM = 70;
+const SCENE_SIDE = 60;
+
+type ViewMode = 'oblique' | 'side' | 'front';
+
+const VIEW_MODES: Array<{ id: ViewMode; label: string; hint: string }> = [
+  {
+    id: 'oblique',
+    label: '3/4',
+    hint: 'Ракурс 3/4: камера спереди-справа (в 2D-фолбэке проекция u = 0.86·z + 0.5·x, v = y)',
+  },
+  { id: 'side', label: 'Сбоку', hint: 'Вид сбоку: камера слева (в 2D-фолбэке u = x, v = y)' },
+  { id: 'front', label: 'Спереди', hint: 'Вид спереди: камера перед моделью (в 2D-фолбэке u = z, v = y)' },
+];
+
+/** Коэффициенты проекции u = kx·x + kz·z; v = y (x — вперёд, y — вверх, z — вправо). */
+const VIEW_AXES: Record<ViewMode, { kx: number; kz: number }> = {
+  oblique: { kx: 0.5, kz: 0.86 },
+  side: { kx: 1, kz: 0 },
+  front: { kx: 0, kz: 1 },
+};
+
+interface LabelSpec {
+  w: number;
+  h: number;
+  gap: number;
+  minY: number;
+  maxY: number;
+  marginX: number;
+}
+
+const LABEL_DESKTOP: LabelSpec = { w: 132, h: 22, gap: 26, minY: 80, maxY: 364, marginX: SCENE_SIDE };
+const LABEL_COMPACT: LabelSpec = { w: 160, h: 30, gap: 34, minY: 52, maxY: 370, marginX: SCENE_SIDE };
+
+/** Сторона колонки подписи для 7 поддержанных движком суставов (4 слева / 3 справа + выбранный). */
+const LABEL_SIDE: Record<string, 'left' | 'right'> = {
+  ANKLE: 'left',
+  KNEE: 'left',
+  HIP: 'left',
+  LUMBAR_L4_L5: 'right',
+  ELBOW: 'right',
+  SHOULDER: 'right',
+  WRIST: 'right',
+};
+
+/** На узком экране — только 4 ключевых сустава + выбранный (2 слева / 2 справа). */
+const LABEL_SIDE_COMPACT: Record<string, 'left' | 'right'> = {
+  HIP: 'left',
+  ANKLE: 'left',
+  SHOULDER: 'right',
+  KNEE: 'right',
+};
+
+/** Короткие имена суставов для компактных плашек на узком экране (не лекарственные/не диагностические). */
+const JOINT_SHORT: Record<string, string> = {
+  TEMPOROMANDIBULAR: 'TMJ',
+  CRANIO_CERVICAL: 'C0-C1',
+  ATLANTO_AXIAL: 'C1-C2',
+  CERVICAL_SPINE: 'C-SP',
+  THORACIC_SPINE: 'T-SP',
+  LUMBAR_SPINE: 'L-SP',
+  LUMBAR_L4_L5: 'L4-L5',
+  COSTOVERTEBRAL: 'CV',
+  SACROILIAC: 'SI',
+  PUBIC_SYMPHYSIS: 'PS',
+  STERNOCLAVICULAR: 'SC',
+  ACROMIOCLAVICULAR: 'AC',
+  SCAPULOTHORACIC: 'ST',
+  SHOULDER: 'SH',
+  ELBOW: 'ELB',
+  PROXIMAL_RADIOULNAR: 'PRU',
+  DISTAL_RADIOULNAR: 'DRU',
+  WRIST: 'WRI',
+  THUMB_CMC: 'TC',
+  THUMB_MCP: 'TM',
+  THUMB_IP: 'TI',
+  FINGER_MCP: 'MCP',
+  FINGER_PIP: 'PIP',
+  FINGER_DIP: 'DIP',
+  HIP: 'HIP',
+  KNEE: 'KNE',
+  PATELLOFEMORAL: 'PF',
+  PROXIMAL_TIBIOFIBULAR: 'PTF',
+  DISTAL_TIBIOFIBULAR: 'DTF',
+  ANKLE: 'ANK',
+  SUBTALAR: 'SUB',
+  MIDTARSAL: 'MID',
+  TARSOMETATARSAL: 'TMT',
+  MTP: 'MTP',
+  TOE_IP: 'TOE',
+};
+
+type TabId = 'summary' | 'muscles' | 'joints' | 'curves' | 'method';
+
+interface PhaseEntry {
+  id: string;
+  label: string;
+  phasePct: number;
+}
+
+/** Приводит коллекцию (массив/Set/итерируемое) к массиву строк; иное → пустой массив. */
+function listOf(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map((v) => String(v));
+  if (value != null && typeof value === 'object' && Symbol.iterator in (value as object)) {
+    const out: string[] = [];
+    for (const v of value as Iterable<unknown>) out.push(String(v));
+    return out;
+  }
+  return [];
+}
+
+/** Число элементов/значение счётчика: number, length массива или размер итерируемого. */
+function sizeOf(value: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  return listOf(value).length;
+}
+
+function clamp01(value: unknown): number {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  return Math.max(0, Math.min(1, n));
+}
+
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function formatDeg(value: unknown): string {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
+  return `${Math.round(value * 10) / 10}°`;
+}
+
+function formatNorm(value: unknown): string {
+  return clamp01(value).toFixed(2);
+}
+
+interface XY {
+  x: number;
+  y: number;
+}
+
+function xyOf(value: unknown): XY | null {
+  if (!value || typeof value !== 'object') return null;
+  const o = value as Record<string, unknown>;
+  if (typeof o.x !== 'number' || typeof o.y !== 'number') return null;
+  if (!Number.isFinite(o.x) || !Number.isFinite(o.y)) return null;
+  return { x: o.x, y: o.y };
+}
+
+function modeLabel(mode: unknown): string {
+  const raw = String(mode ?? '').trim();
+  if (!raw) return '—';
+  return MODE_RU[raw.toUpperCase()] ?? raw;
+}
+
+function roleLabel(role: unknown): string {
+  const raw = String(role ?? '').trim();
+  if (!raw) return '—';
+  return ROLE_RU[raw] ?? raw;
+}
+
+function contactLabel(c: unknown): string {
+  if (!c || typeof c !== 'object') return String(c ?? '');
+  const o = c as Record<string, unknown>;
+  return [o.segment, o.type, o.side]
+    .filter((v) => typeof v === 'string' && v.trim())
+    .map(String)
+    .join(' · ');
+}
+
+interface AngleRow {
+  key: string;
+  joint: string;
+  dof: string;
+  side: string;
+  angleDeg: number;
+  extension: boolean;
+}
+
+/**
+ * Строки таблицы углов: одна строка на заявленный (joint, dof). Движок отдаёт парные суставы
+ * двумя записями LEFT/RIGHT с одинаковым углом — объединяем их в одну строку (side: LEFT + RIGHT),
+ * чтобы `data-testid="motion-angle-<joint>-<dof>"` был уникальным.
+ */
+function buildAngleRows(frame: FullBodyFrame): AngleRow[] {
+  const rows: AngleRow[] = [];
+  const byKey = new Map<string, { row: AngleRow; sides: Set<string> }>();
+  for (const j of frame.joints) {
+    if (!j.specified) continue;
+    const key = `${j.joint}|${j.dof}`;
+    const side = String(j.side ?? '');
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.sides.add(side);
+      if (Math.abs(j.angleDeg) > Math.abs(existing.row.angleDeg)) existing.row.angleDeg = j.angleDeg;
+      existing.row.extension = existing.row.extension || !!j.extension;
+    } else {
+      const row: AngleRow = {
+        key,
+        joint: String(j.joint),
+        dof: String(j.dof),
+        side,
+        angleDeg: typeof j.angleDeg === 'number' && Number.isFinite(j.angleDeg) ? j.angleDeg : 0,
+        extension: !!j.extension,
+      };
+      byKey.set(key, { row, sides: new Set([side]) });
+      rows.push(row);
+    }
+  }
+  for (const entry of byKey.values()) {
+    if (entry.sides.size > 1) {
+      const ordered = ['LEFT', 'RIGHT', 'MIDLINE'].filter((s) => entry.sides.has(s));
+      entry.row.side = ordered.length ? ordered.join(' + ') : Array.from(entry.sides).join(' + ');
+    }
+  }
+  return rows;
+}
+
+interface ProjectionJoint {
+  key: string;
+  joint: string;
+  side: string;
+  x: number;
+  y: number;
+  specified: boolean;
+}
+
+interface ProjectionPull {
+  bundleId: string;
+  ix: number;
+  iy: number;
+  ox: number;
+  oy: number;
+  color: string;
+  tensionNorm: number;
+}
+
+interface Capsule {
+  key: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  width: number;
+}
+
+interface BodyEllipse {
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+}
+
+interface SceneHalo extends BodyEllipse {
+  key: string;
+  tone: 'cyan' | 'amber';
+}
+
+interface Projection {
+  width: number;
+  height: number;
+  view: ViewMode;
+  scale: number;
+  joints: ProjectionJoint[];
+  links: Array<{ key: string; x1: number; y1: number; x2: number; y2: number }>;
+  pulls: ProjectionPull[];
+  com: XY | null;
+  byJoint: Record<string, XY>;
+  byJointSide: Record<string, XY>;
+  groundY: number | null;
+  capsules: Capsule[];
+  head: BodyEllipse | null;
+  pelvis: BodyEllipse | null;
+  halos: SceneHalo[];
+}
+
+interface V3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+function vecOf(value: unknown): V3 | null {
+  if (!value || typeof value !== 'object') return null;
+  const o = value as Record<string, unknown>;
+  if (typeof o.x !== 'number' || typeof o.y !== 'number') return null;
+  if (!Number.isFinite(o.x) || !Number.isFinite(o.y)) return null;
+  const z = typeof o.z === 'number' && Number.isFinite(o.z) ? o.z : 0;
+  return { x: o.x, y: o.y, z };
+}
+
+/** Сегменты-«кости» схематичной фигуры: пары суставов из кинематической цепи (JOINT_PARENT) и толщина в метрах. */
+const BODY_CAPSULES: Array<{
+  key: string;
+  from: string;
+  to: string;
+  side: 'MIDLINE' | 'LEFT_RIGHT';
+  meters: number;
+}> = [
+  { key: 'torso-sacrum', from: 'SACROILIAC', to: 'LUMBAR_L4_L5', side: 'MIDLINE', meters: 0.24 },
+  { key: 'torso-lumbar', from: 'LUMBAR_L4_L5', to: 'LUMBAR_SPINE', side: 'MIDLINE', meters: 0.27 },
+  { key: 'torso-thorax', from: 'LUMBAR_SPINE', to: 'THORACIC_SPINE', side: 'MIDLINE', meters: 0.3 },
+  { key: 'torso-neck', from: 'THORACIC_SPINE', to: 'CERVICAL_SPINE', side: 'MIDLINE', meters: 0.15 },
+  { key: 'neck-upper', from: 'CERVICAL_SPINE', to: 'CRANIO_CERVICAL', side: 'MIDLINE', meters: 0.11 },
+  { key: 'neck-atlas', from: 'CRANIO_CERVICAL', to: 'ATLANTO_AXIAL', side: 'MIDLINE', meters: 0.095 },
+  { key: 'yoke', from: 'STERNOCLAVICULAR', to: 'SHOULDER', side: 'LEFT_RIGHT', meters: 0.1 },
+  { key: 'upper-arm', from: 'SHOULDER', to: 'ELBOW', side: 'LEFT_RIGHT', meters: 0.095 },
+  { key: 'forearm', from: 'ELBOW', to: 'WRIST', side: 'LEFT_RIGHT', meters: 0.076 },
+  { key: 'hand', from: 'WRIST', to: 'FINGER_PIP', side: 'LEFT_RIGHT', meters: 0.052 },
+  { key: 'thigh', from: 'HIP', to: 'KNEE', side: 'LEFT_RIGHT', meters: 0.145 },
+  { key: 'shin', from: 'KNEE', to: 'ANKLE', side: 'LEFT_RIGHT', meters: 0.1 },
+  { key: 'foot', from: 'ANKLE', to: 'MTP', side: 'LEFT_RIGHT', meters: 0.075 },
+];
+
+/**
+ * Схематичная 2D-проекция полного тела: ракурсы 3/4 (u = 0.86·z + 0.5·x), «Спереди» (u = z) и «Сбоку» (u = x),
+ * v = y (метры, y вверх → SVG y вниз). Парные LEFT/RIGHT сохраняются раздельно; автомасштаб по всем суставам,
+ * линиям тяги и ЦМ; сегменты-«кости» и ореолы строятся по тем же узлам.
+ */
+function buildProjection(frame: FullBodyFrame, view: ViewMode): Projection | null {
+  const axes = VIEW_AXES[view];
+  const rawBySide = new Map<string, { joint: string; side: string; v3: V3; specified: boolean }>();
+  for (const j of frame.joints) {
+    const v3 = vecOf(j.position);
+    if (!v3) continue;
+    const side = String(j.side ?? 'MIDLINE');
+    const key = `${j.joint}|${side}`;
+    const existing = rawBySide.get(key);
+    if (!existing) {
+      rawBySide.set(key, { joint: String(j.joint), side, v3, specified: !!j.specified });
+    } else if (!existing.specified && j.specified) {
+      existing.specified = true;
+    }
+  }
+  if (rawBySide.size === 0) return null;
+
+  const rawPulls: Array<{
+    bundleId: string;
+    origin: V3;
+    insertion: V3;
+    color: string;
+    tensionNorm: number;
+  }> = [];
+  for (const m of frame.muscles) {
+    if (m.role === 'idle' || !m.pullLine) continue;
+    const origin = vecOf(m.pullLine.origin);
+    const insertion = vecOf(m.pullLine.insertion);
+    if (!origin || !insertion) continue;
+    rawPulls.push({
+      bundleId: String(m.bundleId),
+      origin,
+      insertion,
+      color: heatmapColor(clamp01(m.activationNorm)),
+      tensionNorm: clamp01(m.tensionNorm),
+    });
+  }
+  const com = vecOf(frame.centerOfMass);
+  const uOf = (p: { x: number; z: number }) => p.x * axes.kx + p.z * axes.kz;
+
+  let minU = Infinity;
+  let maxU = -Infinity;
+  let minV = Infinity;
+  let maxV = -Infinity;
+  const acc = (p: V3) => {
+    const u = uOf(p);
+    if (u < minU) minU = u;
+    if (u > maxU) maxU = u;
+    if (p.y < minV) minV = p.y;
+    if (p.y > maxV) maxV = p.y;
+  };
+  for (const rec of rawBySide.values()) acc(rec.v3);
+  for (const p of rawPulls) {
+    acc(p.origin);
+    acc(p.insertion);
+  }
+  if (com) acc(com);
+  if (!Number.isFinite(minU) || !Number.isFinite(minV)) return null;
+
+  // Запас под капсулы стопы и голову (модельные метры) + горизонтальные скругления.
+  minU -= 0.02;
+  maxU += 0.02;
+  minV -= 0.07;
+  maxV += 0.13;
+  const spanU = Math.max(0.15, maxU - minU);
+  const spanV = Math.max(0.15, maxV - minV);
+  const availW = SCENE_W - SCENE_SIDE * 2;
+  const availH = SCENE_H - SCENE_PAD_TOP - SCENE_PAD_BOTTOM;
+  const scale = Math.min(availW / spanU, availH / spanV);
+  const usedW = spanU * scale;
+  const usedH = spanV * scale;
+  const offX = (SCENE_W - usedW) / 2;
+  const offY = SCENE_PAD_TOP + (availH - usedH) / 2;
+  const mapUu = (u: number) => round1(offX + (u - minU) * scale);
+  const mapVy = (v: number) => round1(offY + usedH - (v - minV) * scale);
+  const mapU = (p: V3) => mapUu(uOf(p));
+  const mapV = (p: V3) => mapVy(p.y);
+
+  const joints: ProjectionJoint[] = [];
+  const byJointSide: Record<string, XY> = {};
+  let idx = 0;
+  for (const [key, rec] of rawBySide.entries()) {
+    const x = mapU(rec.v3);
+    const y = mapV(rec.v3);
+    joints.push({ key: `j-${idx++}-${key}`, joint: rec.joint, side: rec.side, x, y, specified: rec.specified });
+    byJointSide[key] = { x, y };
+  }
+
+  // Центр сустава (среднее LEFT/RIGHT) — для плашек и выноски выбранного сустава.
+  const sums: Record<string, { x: number; y: number; n: number }> = {};
+  for (const j of joints) {
+    const s = (sums[j.joint] ??= { x: 0, y: 0, n: 0 });
+    s.x += j.x;
+    s.y += j.y;
+    s.n += 1;
+  }
+  const byJoint: Record<string, XY> = {};
+  for (const [joint, s] of Object.entries(sums)) byJoint[joint] = { x: round1(s.x / s.n), y: round1(s.y / s.n) };
+  const pt = (joint: string, side: 'LEFT' | 'RIGHT' | 'MIDLINE'): XY | null =>
+    byJointSide[`${joint}|${side}`] ?? byJoint[joint] ?? null;
+
+  const links: Projection['links'] = [];
+  for (const j of joints) {
+    const parent = JOINT_PARENT[j.joint];
+    if (!parent) continue;
+    const p = byJointSide[`${parent}|${j.side}`] ?? byJointSide[`${parent}|MIDLINE`] ?? byJoint[parent];
+    if (!p) continue;
+    links.push({ key: `l-${parent}-${j.joint}-${j.side}`, x1: p.x, y1: p.y, x2: j.x, y2: j.y });
+  }
+
+  // Двухслойные «кости»: тёмная заполненная капсула + тонкий cyan-контур (две line-рисовки друг поверх друга).
+  const capsules: Capsule[] = [];
+  for (const def of BODY_CAPSULES) {
+    const sides: Array<'MIDLINE' | 'LEFT' | 'RIGHT'> = def.side === 'MIDLINE' ? ['MIDLINE'] : ['LEFT', 'RIGHT'];
+    for (const side of sides) {
+      const a = pt(def.from, side);
+      const b = pt(def.to, side);
+      if (!a || !b) continue;
+      capsules.push({
+        key: def.side === 'MIDLINE' ? def.key : `${def.key}-${side}`,
+        x1: a.x,
+        y1: a.y,
+        x2: b.x,
+        y2: b.y,
+        width: round1(Math.max(2.5, def.meters * scale)),
+      });
+    }
+  }
+
+  const cc = byJoint.CRANIO_CERVICAL;
+  const aa = byJoint.ATLANTO_AXIAL;
+  const head: BodyEllipse | null =
+    cc && aa
+      ? {
+          cx: round1((cc.x + aa.x) / 2),
+          cy: round1((cc.y + aa.y) / 2 - 0.075 * scale),
+          rx: round1((view === 'side' ? 0.105 : 0.085) * scale),
+          ry: round1(0.12 * scale),
+        }
+      : null;
+
+  const hipL = pt('HIP', 'LEFT');
+  const hipR = pt('HIP', 'RIGHT');
+  const sac = byJoint.SACROILIAC;
+  let pelvis: BodyEllipse | null = null;
+  if (hipL && hipR) {
+    const hipSpan = Math.hypot(hipR.x - hipL.x, hipR.y - hipL.y);
+    pelvis = {
+      cx: round1((hipL.x + hipR.x + (sac?.x ?? hipL.x)) / 3),
+      cy: round1((hipL.y + hipR.y + (sac?.y ?? hipL.y)) / 3 + 0.012 * scale),
+      rx: round1(Math.max(hipSpan / 2 + 0.05 * scale, 0.085 * scale)),
+      ry: round1(0.098 * scale),
+    };
+  }
+
+  // Лёгкие региональные ореолы (голова / грудная клетка / таз) — схема, не анатомическая картинка.
+  const halos: SceneHalo[] = [];
+  if (head) {
+    halos.push({
+      key: 'head',
+      cx: head.cx,
+      cy: head.cy,
+      rx: round1(head.rx * 1.8),
+      ry: round1(head.ry * 1.8),
+      tone: 'cyan',
+    });
+  }
+  if (byJoint.THORACIC_SPINE) {
+    halos.push({
+      key: 'chest',
+      cx: byJoint.THORACIC_SPINE.x,
+      cy: round1(byJoint.THORACIC_SPINE.y - 0.02 * scale),
+      rx: round1(0.24 * scale),
+      ry: round1(0.17 * scale),
+      tone: 'cyan',
+    });
+  }
+  if (pelvis) {
+    halos.push({
+      key: 'pelvis',
+      cx: pelvis.cx,
+      cy: pelvis.cy,
+      rx: round1(pelvis.rx * 1.55),
+      ry: round1(pelvis.ry * 1.7),
+      tone: 'amber',
+    });
+  }
+
+  const pulls: ProjectionPull[] = rawPulls.map((p) => ({
+    bundleId: p.bundleId,
+    ix: mapU(p.insertion),
+    iy: mapV(p.insertion),
+    ox: mapU(p.origin),
+    oy: mapV(p.origin),
+    color: p.color,
+    tensionNorm: p.tensionNorm,
+  }));
+
+  const groundRaw = mapVy(0);
+  const groundY = groundRaw > 40 && groundRaw < SCENE_H - 30 ? groundRaw : null;
+  return {
+    width: SCENE_W,
+    height: SCENE_H,
+    view,
+    scale,
+    joints,
+    links,
+    pulls,
+    com: com ? { x: mapU(com), y: mapV(com) } : null,
+    byJoint,
+    byJointSide,
+    groundY,
+    capsules,
+    head,
+    pelvis,
+    halos,
+  };
+}
+
+interface SceneLabel {
+  key: string;
+  joint: string;
+  text: string;
+  selected: boolean;
+  plateX: number;
+  plateY: number;
+  plateW: number;
+  plateH: number;
+  jointX: number;
+  jointY: number;
+  leaderX1: number;
+  leaderY1: number;
+}
+
+/**
+ * Плашки подписей ключевых суставов: на desktop 7 поддержанных движком + выбранный (4 слева / 4 справа),
+ * на узком экране — 4 ключевых (SHOULDER/HIP/KNEE/ANKLE) + выбранный; плашки прижаты к полям ≥10% viewBox,
+ * сортируются по y и не перекрываются.
+ */
+function buildSceneLabels(
+  proj: Projection,
+  angleRows: AngleRow[],
+  selectedJoint: { joint: string; dof: string | null } | null,
+  compact: boolean,
+): SceneLabel[] {
+  const spec = compact ? LABEL_COMPACT : LABEL_DESKTOP;
+  const sideMap = compact ? LABEL_SIDE_COMPACT : LABEL_SIDE;
+
+  interface Candidate {
+    key: string;
+    joint: string;
+    text: string;
+    selected: boolean;
+    x: number;
+    y: number;
+    side: 'left' | 'right';
+    order: number;
+  }
+  const cands: Candidate[] = [];
+  const labelName = (joint: string) => (compact && joint.length > 8 ? (JOINT_SHORT[joint] ?? joint) : joint);
+  const pushFromRow = (row: AngleRow, selected: boolean) => {
+    const pos = proj.byJoint[row.joint];
+    if (!pos) return;
+    cands.push({
+      key: `${row.joint}.${row.dof}`,
+      joint: row.joint,
+      text: `${labelName(row.joint)} ${formatDeg(row.angleDeg)}`,
+      selected,
+      x: pos.x,
+      y: pos.y,
+      side: sideMap[row.joint] ?? 'left',
+      order: cands.length,
+    });
+  };
+  for (const row of angleRows) {
+    if (row.extension) continue;
+    if (compact && !(row.joint in sideMap)) continue;
+    pushFromRow(row, false);
+  }
+  if (selectedJoint) {
+    const selRow = angleRows.find(
+      (r) => r.joint === selectedJoint.joint && (selectedJoint.dof ? r.dof === selectedJoint.dof : true),
+    );
+    if (selRow) {
+      const idx = cands.findIndex((c) => c.joint === selRow.joint);
+      if (idx >= 0) {
+        const prev = cands[idx];
+        const pos = proj.byJoint[selRow.joint];
+        cands[idx] = {
+          ...prev,
+          key: `${selRow.joint}.${selRow.dof}`,
+          text: `${labelName(selRow.joint)} ${formatDeg(selRow.angleDeg)}`,
+          selected: true,
+          x: pos ? pos.x : prev.x,
+          y: pos ? pos.y : prev.y,
+        };
+      } else {
+        pushFromRow(selRow, true);
+      }
+    } else {
+      const pos = proj.byJoint[selectedJoint.joint];
+      if (pos) {
+        cands.push({
+          key: `${selectedJoint.joint}.selected`,
+          joint: selectedJoint.joint,
+          text: `${labelName(selectedJoint.joint)} —`,
+          selected: true,
+          x: pos.x,
+          y: pos.y,
+          side: 'left',
+          order: cands.length,
+        });
+      }
+    }
+  }
+  const leftCount = cands.filter((c) => c.side === 'left').length;
+  const rightCount = cands.filter((c) => c.side === 'right').length;
+  for (const c of cands) {
+    if (!(c.joint in sideMap)) c.side = leftCount <= rightCount ? 'left' : 'right';
+  }
+
+  const out: SceneLabel[] = [];
+  for (const side of ['left', 'right'] as const) {
+    const list = cands.filter((c) => c.side === side).sort((a, b) => a.y - b.y || a.order - b.order);
+    if (list.length === 0) continue;
+    const ys = list.map((c) => Math.max(spec.minY, Math.min(spec.maxY, c.y - spec.h / 2)));
+    for (let i = 1; i < ys.length; i++) ys[i] = Math.max(ys[i], ys[i - 1] + spec.gap);
+    for (let i = ys.length - 2; i >= 0; i--) ys[i] = Math.min(ys[i], ys[i + 1] - spec.gap);
+    if (ys[0] < spec.minY) {
+      const shift = spec.minY - ys[0];
+      for (let i = 0; i < ys.length; i++) ys[i] += shift;
+    }
+    for (let i = 0; i < ys.length; i++) ys[i] = Math.min(ys[i], spec.maxY);
+    list.forEach((c, i) => {
+      const plateX = side === 'left' ? spec.marginX : SCENE_W - spec.marginX - spec.w;
+      const plateY = round1(ys[i]);
+      out.push({
+        key: c.key,
+        joint: c.joint,
+        text: c.text,
+        selected: c.selected,
+        plateX,
+        plateY,
+        plateW: spec.w,
+        plateH: spec.h,
+        jointX: c.x,
+        jointY: c.y,
+        leaderX1: side === 'left' ? plateX + spec.w : plateX,
+        leaderY1: round1(plateY + spec.h / 2),
+      });
+    });
+  }
+  return out;
+}
+
+interface CalloutLayout {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  midX: number;
+  midY: number;
+  leaderX: number;
+  leaderY: number;
+}
+
+/** Выноска bundleId у середины выделенной линии тяги: детерминированный выбор позиции без наложения на плашки. */
+function placeCallout(pull: ProjectionPull, bundleId: string, labels: SceneLabel[], compact: boolean): CalloutLayout {
+  const charW = compact ? 9.6 : 6.3;
+  const h = compact ? 30 : 22;
+  const w = Math.max(compact ? 104 : 84, Math.round(bundleId.length * charW + 18));
+  const midX = round1((pull.ix + pull.ox) / 2);
+  const midY = round1((pull.iy + pull.oy) / 2);
+  const clampX = (v: number) => Math.max(SCENE_SIDE, Math.min(SCENE_W - SCENE_SIDE - w, Math.round(v)));
+  const clampY = (v: number) => Math.max(compact ? 46 : 76, Math.min(SCENE_H - (compact ? 60 : 76) - h, Math.round(v)));
+  const candidates: Array<{ x: number; y: number }> = [
+    { x: clampX(midX + 28), y: clampY(midY + 20) },
+    { x: clampX(midX - 28 - w), y: clampY(midY + 20) },
+    { x: clampX(midX + 28), y: clampY(midY - 20 - h) },
+    { x: clampX(midX - 28 - w), y: clampY(midY - 20 - h) },
+    { x: clampX(midX - w / 2), y: clampY(midY + 34) },
+  ];
+  const overlapArea = (c: { x: number; y: number }) => {
+    let area = 0;
+    for (const l of labels) {
+      const ox = Math.max(0, Math.min(c.x + w, l.plateX + l.plateW) - Math.max(c.x, l.plateX));
+      const oy = Math.max(0, Math.min(c.y + h, l.plateY + l.plateH) - Math.max(c.y, l.plateY));
+      area += ox * oy;
+    }
+    return area;
+  };
+  let best = candidates[0];
+  let bestScore = overlapArea(best);
+  for (let i = 1; i < candidates.length && bestScore > 0; i++) {
+    const score = overlapArea(candidates[i]);
+    if (score < bestScore) {
+      best = candidates[i];
+      bestScore = score;
+    }
+  }
+  const leaderX = Math.max(best.x, Math.min(best.x + w, midX));
+  const leaderY = Math.max(best.y, Math.min(best.y + h, midY));
+  return { x: best.x, y: best.y, w, h, midX, midY, leaderX, leaderY };
+}
+
+/** Наконечник стрелки у конца линии (origin) в координатах SVG. */
+function buildArrowPath(x1: number, y1: number, x2: number, y2: number): string {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  if (!(len > 1e-6)) return '';
+  const size = 10;
+  const ux = dx / len;
+  const uy = dy / len;
+  const bx = x2 - ux * size;
+  const by = y2 - uy * size;
+  const px = -uy;
+  const py = ux;
+  const w = size * 0.45;
+  return `M ${round1(x2)} ${round1(y2)} L ${round1(bx + px * w)} ${round1(by + py * w)} L ${round1(
+    bx - px * w,
+  )} ${round1(by - py * w)} Z`;
+}
+
+function pullOpacity(tensionNorm: number): number {
+  return round1(Math.max(0.16, Math.min(0.78, 0.16 + 0.58 * clamp01(tensionNorm))) * 100) / 100;
+}
+
+interface PullLabelPos {
+  originX: number;
+  originY: number;
+  originAnchor: 'start' | 'end';
+  insertionX: number;
+  insertionY: number;
+  insertionAnchor: 'start' | 'end';
+}
+
+function pullEndpointLabels(p: ProjectionPull): PullLabelPos {
+  const originAnchor: 'start' | 'end' = p.ox >= p.ix ? 'start' : 'end';
+  const insertionAnchor: 'start' | 'end' = p.ix >= p.ox ? 'start' : 'end';
+  return {
+    originX: round1(p.ox + (originAnchor === 'start' ? 7 : -7)),
+    originY: round1(Math.max(12, p.oy - 7)),
+    originAnchor,
+    insertionX: round1(p.ix + (insertionAnchor === 'start' ? 7 : -7)),
+    insertionY: round1(Math.min(SCENE_H - 8, p.iy + 13)),
+    insertionAnchor,
+  };
+}
+
+interface CurveChartData {
+  W: number;
+  H: number;
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  path: string;
+  gridY: Array<{ y: number; label: string }>;
+  gridX: Array<{ x: number; label: string; show: boolean }>;
+  phaseX: number;
+  phaseY: number;
+  currentText: string;
+  currentTextX: number;
+  currentTextY: number;
+  anchor: 'start' | 'end';
+  min: number;
+  max: number;
+  current: number;
+}
+
+/** Аналитический график угла: значения — только реальные углы из кадров (градусы), без выдуманных величин. */
+function buildCurveChart(series: number[], frameIndex: number, phasePct: number): CurveChartData | null {
+  if (!series.length) return null;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const v of series) {
+    const n = Number.isFinite(v) ? v : 0;
+    if (n < min) min = n;
+    if (n > max) max = n;
+  }
+  if (!Number.isFinite(min) || !Number.isFinite(max)) {
+    min = 0;
+    max = 0;
+  }
+  if (Math.abs(max - min) < 1e-6) {
+    min -= 1;
+    max += 1;
+  }
+  const span = max - min;
+  const lo = min - span * 0.08;
+  const hi = max + span * 0.08;
+  const W = 320;
+  const H = 190;
+  const x0 = 48;
+  const x1 = 304;
+  const y0 = 16;
+  const y1 = 148;
+  const sx = (p: number) => round1(x0 + (Math.max(0, Math.min(100, p)) / 100) * (x1 - x0));
+  const sy = (v: number) => round1(y1 - ((v - lo) / (hi - lo)) * (y1 - y0));
+  const pts: string[] = [];
+  for (let i = 0; i < series.length; i++) {
+    const phase = (i / Math.max(1, series.length - 1)) * 100;
+    pts.push(`${sx(phase)} ${sy(series[i])}`);
+  }
+  const path = `M ${pts.join(' L ')}`;
+  const idx = Math.max(0, Math.min(series.length - 1, Math.round(frameIndex)));
+  const current = series[idx] ?? 0;
+  const phaseX = sx(phasePct);
+  const phaseY = sy(current);
+  const anchor: 'start' | 'end' = phaseX > x1 - 56 ? 'end' : 'start';
+  const currentTextX = round1(Math.max(x0 + 2, Math.min(x1 - 2, phaseX + (anchor === 'start' ? 6 : -6))));
+  const currentTextY = round1(Math.max(y0 + 10, Math.min(y1 - 4, phaseY - 7)));
+  const gridMin = Math.floor(min);
+  const gridMax = Math.ceil(max);
+  const gridY = [
+    { y: y0, label: `${gridMax}°` },
+    { y: round1((y0 + y1) / 2), label: `${Math.round((gridMax + gridMin) / 2)}°` },
+    { y: y1, label: `${gridMin}°` },
+  ];
+  const gridX = [0, 25, 50, 75, 100].map((p) => ({
+    x: sx(p),
+    label: `${p}%`,
+    show: p === 0 || p === 50 || p === 100,
+  }));
+  return {
+    W,
+    H,
+    x0,
+    x1,
+    y0,
+    y1,
+    path,
+    gridY,
+    gridX,
+    phaseX,
+    phaseY,
+    currentText: formatDeg(current),
+    currentTextX,
+    currentTextY,
+    anchor,
+    min: gridMin,
+    max: gridMax,
+    current,
+  };
+}
+
+export const BiomechanicsMotionSim: React.FC = () => {
+  const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const bgGradId = `bm-bg-${baseId}`;
+  const gridId = `bm-grid-${baseId}`;
+  const glowId = `bm-glow-${baseId}`;
+  const boneFillId = `bm-bone-${baseId}`;
+  const haloCyanId = `bm-halo-c-${baseId}`;
+  const haloAmberId = `bm-halo-a-${baseId}`;
+  const bellyGradId = `bm-belly-${baseId}`;
+  const sliderId = `bm-slider-${baseId}`;
+  const thresholdId = `bm-threshold-${baseId}`;
+  const curveSelectId = `bm-curve-${baseId}`;
+  const curveListId = `bm-curve-list-${baseId}`;
+  const curveLabelId = `bm-curve-label-${baseId}`;
+  const curveValueId = `bm-curve-value-${baseId}`;
+
+  const [phasePct, setPhasePct] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(0.5);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [view, setView] = useState<ViewMode>('oblique');
+  const [activeTab, setActiveTab] = useState<TabId>('summary');
+  const [selectedMuscleId, setSelectedMuscleId] = useState(DEFAULT_MUSCLE_ID);
+  const [selectedJoint, setSelectedJoint] = useState<{ joint: string; dof: string | null } | null>(null);
+  const [curveKey, setCurveKey] = useState<string | null>(null);
+  const [curveOpen, setCurveOpen] = useState(false);
+  const [threshold, setThreshold] = useState(0);
+  const [showLabels, setShowLabels] = useState(true);
+  const [showPull, setShowPull] = useState(true);
+  const [showCom, setShowCom] = useState(true);
+  const [showGrid, setShowGrid] = useState(true);
+  const [zoom, setZoom] = useState(1);
+  const [fitNonce, setFitNonce] = useState(0);
+  // 3D-сцена по умолчанию — HD Open Anatomy (open-anatomy-3d); «Кинематика» — прежняя риггированная
+  // схема anatomy_athlete.glb. При отказе WebGL/GLB/декодера — честный SVG-фолбэк (jsdom, старый WebView).
+  const [sceneMode, setSceneMode] = useState<'hq' | 'kinematic'>('hq');
+  const [scene3dFailed, setScene3dFailed] = useState(false);
+  const anatomySex = useMemo<AnatomySex>(() => {
+    try {
+      const p = (getProfile() ?? {}) as unknown as { settings?: { personal?: { sex?: unknown } } };
+      const raw = String(p.settings?.personal?.sex ?? '').toLowerCase();
+      return raw.includes('f') ? 'female' : 'male';
+    } catch {
+      return 'male';
+    }
+  }, []);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const curveComboRef = useRef<HTMLDivElement | null>(null);
+  const curveTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const curveListRef = useRef<HTMLDivElement | null>(null);
+
+  // prefers-reduced-motion: авто-воспроизведение не запускаем; при явном Play шагаем дискретно.
+  useEffect(() => {
+    try {
+      const mq =
+        typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+          ? window.matchMedia('(prefers-reduced-motion: reduce)')
+          : null;
+      if (!mq) return undefined;
+      setReducedMotion(!!mq.matches);
+      const onChange = (e: MediaQueryListEvent) => setReducedMotion(!!e.matches);
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', onChange);
+        return () => mq.removeEventListener('change', onChange);
+      }
+      return undefined;
+    } catch {
+      return undefined;
+    }
+  }, []);
+
+  // Узкий экран (≤719px, как и CSS-медиазапрос): компактные плашки 4 ключевых суставов + выбранный.
+  useEffect(() => {
+    try {
+      const mq =
+        typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+          ? window.matchMedia('(max-width: 719px)')
+          : null;
+      if (!mq) return undefined;
+      setCompact(!!mq.matches);
+      const onChange = (e: MediaQueryListEvent) => setCompact(!!e.matches);
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', onChange);
+        return () => mq.removeEventListener('change', onChange);
+      }
+      return undefined;
+    } catch {
+      return undefined;
+    }
+  }, []);
+
+  // Симуляция полного тела считается один раз в useMemo (детерминированно, без пересчётов в рендере).
+  const simulation = useMemo(() => {
+    try {
+      // Шаг 1% совпадает со слайдером 0..100 и точными границами фаз спецификации (15/35/55/75%).
+      const curve = simulateFullBodyCurve(MOTION_SPEC, { stepPct: 1 });
+      return { curve, error: '' };
+    } catch (e) {
+      return { curve: null, error: e instanceof Error ? e.message : String(e) };
+    }
+  }, []);
+
+  const curve = simulation.curve;
+  const frames: FullBodyFrame[] = useMemo(() => (curve && Array.isArray(curve.frames) ? curve.frames : []), [curve]);
+
+  // Анимация фазы: interval с очисткой при паузе/размонтировании; при reduced-motion — дискретный шаг 2%.
+  useEffect(() => {
+    if (!playing) return undefined;
+    const step = reducedMotion ? 2 : 1.2 * speed;
+    const tickMs = reducedMotion ? 200 : 50;
+    const id = setInterval(() => {
+      setPhasePct((p) => {
+        const next = p + step;
+        return next >= 100 ? 0 : next;
+      });
+    }, tickMs);
+    return () => clearInterval(id);
+  }, [playing, speed, reducedMotion]);
+
+  const phases: PhaseEntry[] = useMemo(() => {
+    if (SPEC_PHASES.length > 0) return SPEC_PHASES;
+    const out: PhaseEntry[] = [];
+    for (const f of frames) {
+      if (!out.length || out[out.length - 1].label !== f.phaseLabel) {
+        out.push({
+          id: `phase_${out.length}`,
+          label: String(f.phaseLabel || `Фаза ${out.length + 1}`),
+          phasePct: Math.round(f.phasePct),
+        });
+      }
+    }
+    return out;
+  }, [frames]);
+
+  // Кадр по nearest из кривой (шаг 1%): границы фаз 15/35/55/75% попадают точно.
+  const frameInfo = useMemo(() => {
+    if (frames.length === 0) return { frame: null as FullBodyFrame | null, index: -1 };
+    let best = 0;
+    let bestDiff = Math.abs(frames[0].phasePct - phasePct);
+    for (let i = 1; i < frames.length; i++) {
+      const d = Math.abs(frames[i].phasePct - phasePct);
+      if (d < bestDiff) {
+        best = i;
+        bestDiff = d;
+      }
+    }
+    return { frame: frames[best], index: best };
+  }, [frames, phasePct]);
+  const frame = frameInfo.frame;
+  const frameIndex = frameInfo.index;
+
+  const angleRows = useMemo(() => (frame ? buildAngleRows(frame) : []), [frame]);
+  const declaredRecordCount = useMemo(() => (frame ? frame.joints.filter((j) => j.specified).length : 0), [frame]);
+  const declaredMuscles: FullBodyMuscleFrame[] = useMemo(
+    () => (frame ? frame.muscles.filter((m) => m.role !== 'idle') : []),
+    [frame],
+  );
+  const idleMusclesCount = frame ? Math.max(0, frame.muscles.length - declaredMuscles.length) : 0;
+  const projection = useMemo(() => (frame ? buildProjection(frame, view) : null), [frame, view]);
+
+  // Все 20 кривых углов из кадров (для графика) — считается один раз на кривую, не на тик.
+  const seriesByKey = useMemo(() => {
+    const out: Record<string, number[]> = {};
+    for (let fi = 0; fi < frames.length; fi++) {
+      for (const j of frames[fi].joints) {
+        if (!j.specified) continue;
+        const key = `${j.joint}.${j.dof}`;
+        const arr = (out[key] ??= []);
+        arr[fi] = typeof j.angleDeg === 'number' && Number.isFinite(j.angleDeg) ? j.angleDeg : 0;
+      }
+    }
+    return out;
+  }, [frames]);
+
+  const curveOptions = useMemo(
+    () =>
+      angleRows.map((row) => ({
+        key: `${row.joint}.${row.dof}`,
+        extension: row.extension,
+      })),
+    [angleRows],
+  );
+  const activeCurveKey = useMemo(() => {
+    if (curveKey && curveOptions.some((o) => o.key === curveKey)) return curveKey;
+    return curveOptions[0]?.key ?? '';
+  }, [curveKey, curveOptions]);
+  const activeSeries = useMemo(() => seriesByKey[activeCurveKey] ?? [], [seriesByKey, activeCurveKey]);
+  const chart = useMemo(
+    () => (frame ? buildCurveChart(activeSeries, frameIndex, phasePct) : null),
+    [frame, activeSeries, frameIndex, phasePct],
+  );
+
+  // Выбранный пучок: ищем по всем 107 (клик по мышце в 3D может выбрать и idle-пучок), иначе — первый заявленный.
+  const selectedMuscle = useMemo(() => {
+    if (!frame) return null;
+    return (
+      frame.muscles.find((m) => String(m.bundleId) === selectedMuscleId) ??
+      declaredMuscles[0] ??
+      frame.muscles[0] ??
+      null
+    );
+  }, [frame, declaredMuscles, selectedMuscleId]);
+  const selectedMuscleKey = selectedMuscle ? String(selectedMuscle.bundleId) : '';
+
+  const shownPulls = useMemo(() => {
+    if (!projection || !showPull) return [];
+    const thr = Math.max(0, Math.min(0.5, threshold));
+    const base = projection.pulls.filter((p) => p.tensionNorm >= thr);
+    const sel = selectedMuscleKey ? projection.pulls.find((p) => p.bundleId === selectedMuscleKey) : undefined;
+    if (sel && !base.some((p) => p.bundleId === sel.bundleId)) base.push(sel);
+    return base;
+  }, [projection, showPull, threshold, selectedMuscleKey]);
+  const selectedPull = useMemo(
+    () => (selectedMuscleKey ? (shownPulls.find((p) => p.bundleId === selectedMuscleKey) ?? null) : null),
+    [shownPulls, selectedMuscleKey],
+  );
+  const otherPulls = useMemo(
+    () => (selectedPull ? shownPulls.filter((p) => p.bundleId !== selectedPull.bundleId) : shownPulls),
+    [shownPulls, selectedPull],
+  );
+
+  const labels = useMemo(
+    () => (projection ? buildSceneLabels(projection, angleRows, selectedJoint, compact) : []),
+    [projection, angleRows, selectedJoint, compact],
+  );
+  const callout = useMemo(
+    () => (selectedPull ? placeCallout(selectedPull, selectedPull.bundleId, labels, compact) : null),
+    [selectedPull, labels, compact],
+  );
+  const selectedJointRings = useMemo(() => {
+    if (!selectedJoint || !projection) return [];
+    return projection.joints.filter((j) => j.joint === selectedJoint.joint);
+  }, [projection, selectedJoint]);
+
+  // HTML-подписи 3D-сцены: ключевые суставы (как на 2D-схеме), выбранный сустав и выбранный пучок.
+  const scene3dLabels = useMemo<FullBody3DLabel[]>(() => {
+    if (!frame) return [];
+    const out: FullBody3DLabel[] = [];
+    const sideMap = compact ? LABEL_SIDE_COMPACT : LABEL_SIDE;
+    const shortName = (joint: string) => (compact && joint.length > 8 ? (JOINT_SHORT[joint] ?? joint) : joint);
+    const selectedJointName = selectedJoint?.joint ?? null;
+    for (const row of angleRows) {
+      if (row.extension || !(row.joint in sideMap)) continue;
+      if (selectedJointName && row.joint === selectedJointName) continue;
+      out.push({
+        id: `joint-${row.joint}`,
+        kind: 'joint',
+        joint: row.joint,
+        text: `${shortName(row.joint)} ${formatDeg(row.angleDeg)}`,
+        tone: 'key',
+        anchor: sideMap[row.joint] ?? 'center',
+      });
+    }
+    if (selectedJoint) {
+      const row = angleRows.find(
+        (r) => r.joint === selectedJoint.joint && (selectedJoint.dof ? r.dof === selectedJoint.dof : true),
+      );
+      out.push({
+        id: `joint-sel-${selectedJoint.joint}`,
+        kind: 'joint',
+        joint: selectedJoint.joint,
+        text: row ? `${shortName(row.joint)} ${formatDeg(row.angleDeg)}` : `${shortName(selectedJoint.joint)} —`,
+        tone: 'selected',
+        anchor: sideMap[selectedJoint.joint] ?? 'center',
+      });
+    }
+    if (selectedMuscle && selectedMuscle.pullLine && selectedMuscleKey) {
+      out.push({
+        id: `muscle-${selectedMuscleKey}`,
+        kind: 'muscle',
+        bundleId: selectedMuscleKey,
+        text: selectedMuscleKey,
+        tone: 'selected',
+        anchor: 'center',
+      });
+    }
+    return out;
+  }, [frame, angleRows, selectedJoint, selectedMuscle, selectedMuscleKey, compact]);
+
+  const activePhaseIndex = useMemo(() => {
+    if (phases.length === 0) return -1;
+    if (frame) {
+      const byLabel = phases.findIndex((p) => p.label === frame.phaseLabel);
+      if (byLabel >= 0) return byLabel;
+    }
+    let best = 0;
+    let bestDiff = Infinity;
+    for (let i = 0; i < phases.length; i++) {
+      const d = Math.abs(phases[i].phasePct - phasePct);
+      if (d < bestDiff) {
+        best = i;
+        bestDiff = d;
+      }
+    }
+    return best;
+  }, [phases, frame, phasePct]);
+
+  const coverage = useMemo(() => {
+    const list = listOf(frame?.bodyCoverage ?? RAW_SPEC.bodyCoverage);
+    const total = sizeOf(frame?.catalog?.regions) || CATALOG_FALLBACK.regions || 8;
+    return { list, total };
+  }, [frame]);
+
+  const catalogCounts = useMemo(() => {
+    const joints = sizeOf(frame?.catalog?.joints) || CATALOG_FALLBACK.joints;
+    const muscles = sizeOf(frame?.catalog?.muscles) || CATALOG_FALLBACK.muscles;
+    return { joints, muscles, regions: coverage.total };
+  }, [frame, coverage.total]);
+
+  // engineSupport в кадре — счётчики заявленных кривых (поддержано движком / расширение); списки — из joints[].
+  const engineSupport = useMemo(() => {
+    const supportedList: string[] = [];
+    const extensionList: string[] = [];
+    const seen = new Set<string>();
+    for (const j of frame?.joints ?? []) {
+      if (!j.specified) continue;
+      const key = `${j.joint}.${j.dof}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (j.extension) extensionList.push(key);
+      else supportedList.push(key);
+    }
+    return {
+      supportedCount: sizeOf(frame?.engineSupport?.supportedJoints) || supportedList.length || SPEC_SUPPORTED_JOINTS,
+      extensionCount: sizeOf(frame?.engineSupport?.extensionJoints) || extensionList.length || SPEC_EXTENSION_JOINTS,
+      supportedList,
+      extensionList,
+    };
+  }, [frame]);
+
+  const contacts = useMemo(() => {
+    const raw = Array.isArray(frame?.contacts) ? (frame?.contacts as unknown[]) : (RAW_SPEC.contacts ?? []);
+    return raw.map(contactLabel).filter(Boolean);
+  }, [frame]);
+
+  const tabs = useMemo(
+    () =>
+      [
+        { id: 'summary' as TabId, label: 'Сводка' },
+        { id: 'muscles' as TabId, label: `Пучки (${declaredMuscles.length})` },
+        { id: 'joints' as TabId, label: `Суставы (${angleRows.length})` },
+        { id: 'curves' as TabId, label: 'Кривые' },
+        { id: 'method' as TabId, label: 'Методика' },
+      ] as Array<{ id: TabId; label: string }>,
+    [declaredMuscles.length, angleRows.length],
+  );
+
+  const modelNote = frame?.modelNote ? String(frame.modelNote) : '';
+  const modelScope = String(frame?.modelScope ?? RAW_SPEC.modelScope ?? 'FULL_BODY');
+  const pullOnly = RAW_SPEC.pullOnly === true;
+  const titleRu = RAW_SPEC.titleRu || 'Движение полного тела';
+  const sourceText = RAW_SPEC.sourceText || '';
+  const phaseLabel = frame?.phaseLabel ? String(frame.phaseLabel) : (phases[activePhaseIndex]?.label ?? '—');
+  const tSec = frame && Number.isFinite(frame.tSec) ? Number(frame.tSec) : 0;
+  const durationSec =
+    frame && Number.isFinite(frame.durationSec) ? Number(frame.durationSec) : Number(RAW_SPEC.durationSec) || 0;
+
+  const selectedJointRow = useMemo(() => {
+    if (!selectedJoint) return null;
+    return (
+      angleRows.find(
+        (r) => r.joint === selectedJoint.joint && (selectedJoint.dof ? r.dof === selectedJoint.dof : true),
+      ) ?? null
+    );
+  }, [selectedJoint, angleRows]);
+  const selectedJointText = selectedJoint
+    ? selectedJointRow
+      ? `Сустав: ${selectedJointRow.joint} · ${selectedJointRow.dof} · ${formatDeg(selectedJointRow.angleDeg)}`
+      : projection?.byJoint[selectedJoint.joint]
+        ? `Сустав: ${selectedJoint.joint} · не заявлен в спеке (узел проекции)`
+        : 'Сустав не выбран'
+    : 'Сустав: не выбран';
+
+  const activeCount = useMemo(
+    () => declaredMuscles.filter((m) => clamp01(m.activationNorm) > 0).length,
+    [declaredMuscles],
+  );
+  const maxTension = useMemo(() => {
+    let max = 0;
+    for (const m of declaredMuscles) {
+      const v = clamp01(m.tensionNorm);
+      if (v > max) max = v;
+    }
+    return max;
+  }, [declaredMuscles]);
+  const comY = frame && frame.centerOfMass && Number.isFinite(frame.centerOfMass.y) ? frame.centerOfMass.y : null;
+
+  const selectJointRow = (row: AngleRow) => {
+    setSelectedJoint({ joint: row.joint, dof: row.dof });
+    setCurveKey(`${row.joint}.${row.dof}`);
+  };
+  const handleSceneJointClick = (joint: string) => {
+    const row = angleRows.find((r) => r.joint === joint);
+    setSelectedJoint({ joint, dof: row ? row.dof : null });
+    if (row) setCurveKey(`${row.joint}.${row.dof}`);
+  };
+  const onPhaseClick = (ph: PhaseEntry) => {
+    setPhasePct(ph.phasePct);
+  };
+  const onTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const currentIndex = tabs.findIndex((t) => t.id === activeTab);
+    if (currentIndex < 0) return;
+    let next = currentIndex;
+    if (e.key === 'ArrowRight') next = (currentIndex + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') next = (currentIndex - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabs.length - 1;
+    else return;
+    e.preventDefault();
+    setActiveTab(tabs[next].id);
+    const el = tabRefs.current[next];
+    if (el) el.focus();
+  };
+  const zoomIn = () => setZoom((z) => Math.min(2.2, Math.round((z + 0.2) * 100) / 100));
+  const zoomOut = () => setZoom((z) => Math.max(1, Math.round((z - 0.2) * 100) / 100));
+  const zoomFit = () => {
+    setZoom(1);
+    setFitNonce((n) => n + 1);
+  };
+  const handle3dSelectBundle = (bundleId: string) => {
+    if (bundleId) setSelectedMuscleId(bundleId);
+  };
+  // Клик по мышце open-anatomy: ключ → groupId → первый заявленный пучок группы (иначе первый из 107).
+  const handlePickAnatomyKey = (key: string) => {
+    const declared = frame ? frame.muscles.filter((m) => m.role !== 'idle').map((m) => String(m.bundleId)) : [];
+    const bundleId = representativeBundleIdForAnatomyKey(key, declared);
+    if (bundleId) setSelectedMuscleId(bundleId);
+  };
+  const changeSceneMode = (mode: 'hq' | 'kinematic') => {
+    if (mode === sceneMode) return;
+    setSceneMode(mode);
+    setScene3dFailed(false);
+  };
+  const handle3dUnavailable = () => setScene3dFailed(true);
+
+  const chooseCurve = (key: string) => {
+    setCurveKey(key);
+    setCurveOpen(false);
+    const trigger = curveTriggerRef.current;
+    if (trigger) trigger.focus();
+  };
+  const onCurveTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      setCurveOpen(true);
+    } else if (e.key === 'Escape') {
+      setCurveOpen(false);
+    }
+  };
+  const onCurveListKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const list = curveListRef.current;
+    if (!list) return;
+    const options = Array.from(list.querySelectorAll<HTMLButtonElement>('[role="option"]'));
+    if (options.length === 0) return;
+    const currentIndex = options.findIndex((o) => o === document.activeElement);
+    let next = currentIndex;
+    if (e.key === 'ArrowDown') next = currentIndex < 0 ? 0 : (currentIndex + 1) % options.length;
+    else if (e.key === 'ArrowUp')
+      next = currentIndex < 0 ? options.length - 1 : (currentIndex - 1 + options.length) % options.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = options.length - 1;
+    else if (e.key === 'Escape') {
+      e.preventDefault();
+      setCurveOpen(false);
+      const trigger = curveTriggerRef.current;
+      if (trigger) trigger.focus();
+      return;
+    } else {
+      return;
+    }
+    e.preventDefault();
+    const target = options[next];
+    if (target) target.focus();
+  };
+
+  // Кастомный combobox кривой: фокус на активную опцию при открытии, закрытие по клику вне списка.
+  useEffect(() => {
+    if (!curveOpen) return undefined;
+    const list = curveListRef.current;
+    if (list) {
+      const active =
+        list.querySelector<HTMLButtonElement>('[role="option"][aria-selected="true"]') ??
+        list.querySelector<HTMLButtonElement>('[role="option"]');
+      if (active) active.focus();
+    }
+    const onDocPointerDown = (e: PointerEvent) => {
+      const combo = curveComboRef.current;
+      if (combo && e.target instanceof Node && !combo.contains(e.target)) setCurveOpen(false);
+    };
+    document.addEventListener('pointerdown', onDocPointerDown);
+    return () => document.removeEventListener('pointerdown', onDocPointerDown);
+  }, [curveOpen]);
+
+  const panelProps = (id: TabId) =>
+    ({
+      role: 'tabpanel',
+      id: `${baseId}-panel-${id}`,
+      'aria-labelledby': `${baseId}-tab-${id}`,
+      hidden: activeTab !== id,
+      tabIndex: 0,
+      className: 'bm-panel',
+      'data-testid': `motion-panel-${id}`,
+    }) as const;
+
+  // viewBox сцены: zoom 1 → 0 0 600 460; зум 1..2.2 плавно центрируется на ЦМ.
+  const baseW = projection?.width ?? SCENE_W;
+  const baseH = projection?.height ?? SCENE_H;
+  let viewBox = `0 0 ${baseW} ${baseH}`;
+  if (zoom > 1.0001) {
+    const zx = projection?.com?.x ?? baseW / 2;
+    const zy = projection?.com?.y ?? baseH / 2;
+    const t = (zoom - 1) / (2.2 - 1);
+    const cx = baseW / 2 + (zx - baseW / 2) * t;
+    const cy = baseH / 2 + (zy - baseH / 2) * t;
+    const vbW = baseW / zoom;
+    const vbH = baseH / zoom;
+    viewBox = `${round1(cx - vbW / 2)} ${round1(cy - vbH / 2)} ${round1(vbW)} ${round1(vbH)}`;
+  }
+
+  const arrowPath = selectedPull
+    ? buildArrowPath(selectedPull.ix, selectedPull.iy, selectedPull.ox, selectedPull.oy)
+    : '';
+  const endpointLabels = selectedPull ? pullEndpointLabels(selectedPull) : null;
+  // При почти нулевой активации heatmap-цвет тёмный (#334155) — выделенный пучок всё равно читаемо amber.
+  const selectedPullColor = selectedPull
+    ? selectedPull.color.toUpperCase() === '#334155'
+      ? '#f5b942'
+      : selectedPull.color
+    : '#38bdf8';
+
+  // Сцена: HD Open Anatomy (webgl-hq) / кинематическая схема (webgl-3d) / честный SVG-фолбэк.
+  const sceneKind = scene3dFailed ? 'svg-fallback' : sceneMode === 'hq' ? 'webgl-hq' : 'webgl-3d';
+  const sceneKicker = scene3dFailed ? '2D FALLBACK' : sceneMode === 'hq' ? 'OPEN ANATOMY 3D · HD' : 'КИНЕМАТИКА 3D';
+  const sceneNote = scene3dFailed
+    ? 'Проекция модели, не медицинская диагностика · схематическая 2D-проекция; это не 3D-рендер; 3D-риг 35 костей/107 пучков — в Biomechanics3DView.'
+    : sceneMode === 'hq'
+      ? 'Open Anatomy 3D (BodyParts3D/DBCLS, HuBMAP, MakeHuman; CC BY 4.0): 147 структур / 41 группа мышц; Heatmap по группам из кадров FullBodyFrame; анатомическая поза статична · модельная оценка, не медицинская диагностика.'
+      : 'Кинематическая схема: риггированный anatomy_athlete.glb (35 костей / 107 пучков), поза из FullBodyFrame, линии тяги PULL; модельная оценка, не медицинская диагностика.';
+
+  return (
+    <section
+      data-testid="biomech-motion-sim"
+      aria-label="Полное тело · Motion Studio (модельная оценка, не диагноз)"
+      className="bm-studio"
+    >
+      {/* Шапка: хлебные крошки + чипы-метрики */}
+      <header className="bm-head">
+        <div className="bm-crumbs">
+          <span className="bm-crumb-icon" aria-hidden="true">
+            ◎
+          </span>
+          <span className="bm-crumb">Каталог движений</span>
+          <span className="bm-crumb-sep" aria-hidden="true">
+            /
+          </span>
+          <h2 className="bm-title">{titleRu}</h2>
+        </div>
+        <div className="bm-chips" aria-label="Параметры модели движения">
+          <span className="bm-chip bm-chip--cyan">{modelScope}</span>
+          <span className="bm-chip bm-chip--amber">{pullOnly ? 'PULL-only' : 'PULL'}</span>
+          <span className="bm-chip">
+            {catalogCounts.joints} суставов · {CATALOG_DOF_TOTAL} DOF
+          </span>
+          <span className="bm-chip">{catalogCounts.muscles} пучков</span>
+          <span className="bm-chip bm-chip--green">
+            {coverage.list.length || coverage.total}/{coverage.total} регионов
+          </span>
+        </div>
+      </header>
+
+      {simulation.error && (
+        <div data-testid="motion-error" role="alert" className="bm-error">
+          Не удалось построить симуляцию полного тела: {simulation.error}
+        </div>
+      )}
+
+      {!simulation.error && !frame && (
+        <div data-testid="motion-empty" className="bm-empty">
+          Нет кадров симуляции для выбранной спецификации движения.
+        </div>
+      )}
+
+      {frame && (
+        <>
+          {/* Табы-режимы */}
+          <div className="bm-tabs" role="tablist" aria-label="Режимы Motion Studio" onKeyDown={onTabKeyDown}>
+            {tabs.map((t, i) => {
+              const isActive = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  ref={(el) => {
+                    tabRefs.current[i] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`${baseId}-tab-${t.id}`}
+                  aria-selected={isActive}
+                  aria-controls={`${baseId}-panel-${t.id}`}
+                  tabIndex={isActive ? 0 : -1}
+                  data-testid={`motion-tab-${t.id}`}
+                  className={isActive ? 'bm-tab bm-tab--active' : 'bm-tab'}
+                  onClick={() => setActiveTab(t.id)}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Рабочая сетка: сцена + инспектор */}
+          <div className="bm-workspace">
+            <div
+              className={scene3dFailed ? 'bm-stage' : 'bm-stage bm-stage--3d'}
+              data-testid="motion-stage"
+              data-view={view}
+              data-compact={compact ? 'true' : undefined}
+              data-scene={sceneKind}
+              data-scene-mode={sceneMode}
+            >
+              <div className="bm-stage-head">
+                <div className="bm-stage-id">
+                  <div className="bm-kicker">ПОЛНОЕ ТЕЛО · MOTION STUDIO · {sceneKicker}</div>
+                  <div data-testid="motion-phase" className="bm-phase-hud">
+                    <span aria-live="polite" aria-atomic="true">
+                      Фаза: {phaseLabel}
+                    </span>
+                    <span className="bm-hud-meta">
+                      {' · '}
+                      {Math.round(phasePct)}% · t {tSec.toFixed(2)} с / {durationSec.toFixed(2)} с
+                    </span>
+                  </div>
+                  <div className="bm-stage-modes">
+                    <div className="bm-view-toggle" role="group" aria-label="Качество 3D-сцены">
+                      <button
+                        type="button"
+                        className={sceneMode === 'hq' ? 'bm-view-btn bm-view-btn--on' : 'bm-view-btn'}
+                        data-testid="motion-stage-hq"
+                        aria-pressed={sceneMode === 'hq'}
+                        title="HD Open Anatomy 3D: 147 структур · 41 группа мышц (open-anatomy-3d, CC BY 4.0)"
+                        onClick={() => changeSceneMode('hq')}
+                      >
+                        HD Анатомия
+                      </button>
+                      <button
+                        type="button"
+                        className={sceneMode === 'kinematic' ? 'bm-view-btn bm-view-btn--on' : 'bm-view-btn'}
+                        data-testid="motion-stage-kinematic"
+                        aria-pressed={sceneMode === 'kinematic'}
+                        title="Кинематическая схема: anatomy_athlete.glb (35 костей / 107 пучков), поза из FullBodyFrame"
+                        onClick={() => changeSceneMode('kinematic')}
+                      >
+                        Кинематика
+                      </button>
+                    </div>
+                    <div
+                      className="bm-view-toggle"
+                      role="group"
+                      aria-label={scene3dFailed ? 'Ракурс проекции' : 'Ракурс 3D-камеры'}
+                    >
+                      {VIEW_MODES.map((vm) => {
+                        const on = view === vm.id;
+                        return (
+                          <button
+                            key={vm.id}
+                            type="button"
+                            className={on ? 'bm-view-btn bm-view-btn--on' : 'bm-view-btn'}
+                            data-testid={`motion-view-${vm.id}`}
+                            aria-pressed={on}
+                            title={vm.hint}
+                            onClick={() => setView(vm.id)}
+                          >
+                            {vm.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+                <div className="bm-stage-tools" role="group" aria-label="Инструменты сцены">
+                  <button
+                    type="button"
+                    className="bm-tool-btn"
+                    data-testid="motion-toggle-labels"
+                    aria-pressed={showLabels}
+                    onClick={() => setShowLabels((v) => !v)}
+                  >
+                    Метки
+                  </button>
+                  <button
+                    type="button"
+                    className="bm-tool-btn"
+                    data-testid="motion-toggle-pull"
+                    aria-pressed={showPull}
+                    onClick={() => setShowPull((v) => !v)}
+                  >
+                    Тяга
+                  </button>
+                  <button
+                    type="button"
+                    className="bm-tool-btn"
+                    data-testid="motion-toggle-com"
+                    aria-pressed={showCom}
+                    onClick={() => setShowCom((v) => !v)}
+                  >
+                    ЦМ
+                  </button>
+                  <button
+                    type="button"
+                    className="bm-tool-btn"
+                    data-testid="motion-toggle-grid"
+                    aria-pressed={showGrid}
+                    onClick={() => setShowGrid((v) => !v)}
+                  >
+                    Сетка
+                  </button>
+                  <button
+                    type="button"
+                    className="bm-tool-btn bm-tool-btn--icon"
+                    data-testid="motion-zoom-in"
+                    aria-label="Приблизить сцену"
+                    onClick={zoomIn}
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    className="bm-tool-btn bm-tool-btn--icon"
+                    data-testid="motion-zoom-out"
+                    aria-label="Отдалить сцену"
+                    onClick={zoomOut}
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    className="bm-tool-btn"
+                    data-testid="motion-zoom-fit"
+                    aria-label={scene3dFailed ? 'Сбросить масштаб сцены' : 'Сбросить камеру 3D к общему плану'}
+                    onClick={zoomFit}
+                  >
+                    Fit
+                  </button>
+                </div>
+              </div>
+
+              <div className={scene3dFailed ? 'bm-stage-view' : 'bm-stage-view bm-stage-view--3d'}>
+                {scene3dFailed ? (
+                  projection ? (
+                    <svg
+                      data-testid="motion-svg"
+                      data-view={view}
+                      role="img"
+                      aria-label={`Схематическая проекция кинематической цепи полного тела (${
+                        view === 'oblique' ? '3/4' : view === 'side' ? 'сбоку' : 'спереди'
+                      }): суставы, сегменты тела, линии тяги PULL от insertion к origin и центр масс; проекция модели, не медицинская диагностика`}
+                      viewBox={viewBox}
+                      preserveAspectRatio="xMidYMid meet"
+                      className="bm-stage-svg"
+                    >
+                      <title>
+                        Проекция модели полного тела: сегменты-схема, связи кинематической цепи, линии тяги мышц
+                        (insertion → origin), центр масс
+                      </title>
+                      <defs>
+                        <linearGradient id={bgGradId} x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0" stopColor="#07111f" />
+                          <stop offset="0.55" stopColor="#081627" />
+                          <stop offset="1" stopColor="#050b16" />
+                        </linearGradient>
+                        <linearGradient
+                          id={boneFillId}
+                          gradientUnits="userSpaceOnUse"
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2={SCENE_H}
+                        >
+                          <stop offset="0" stopColor="#132c52" />
+                          <stop offset="0.55" stopColor="#0c1e39" />
+                          <stop offset="1" stopColor="#091729" />
+                        </linearGradient>
+                        <radialGradient id={haloCyanId} cx="50%" cy="50%" r="50%">
+                          <stop offset="0" stopColor="#38bdf8" stopOpacity="0.18" />
+                          <stop offset="0.55" stopColor="#38bdf8" stopOpacity="0.07" />
+                          <stop offset="1" stopColor="#38bdf8" stopOpacity="0" />
+                        </radialGradient>
+                        <radialGradient id={haloAmberId} cx="50%" cy="50%" r="50%">
+                          <stop offset="0" stopColor="#f5b942" stopOpacity="0.14" />
+                          <stop offset="0.55" stopColor="#f5b942" stopOpacity="0.05" />
+                          <stop offset="1" stopColor="#f5b942" stopOpacity="0" />
+                        </radialGradient>
+                        <linearGradient
+                          id={bellyGradId}
+                          gradientUnits="userSpaceOnUse"
+                          x1={selectedPull?.ix ?? 0}
+                          y1={selectedPull?.iy ?? 0}
+                          x2={selectedPull?.ox ?? 0}
+                          y2={selectedPull?.oy ?? 0}
+                        >
+                          <stop offset="0" stopColor={selectedPullColor} stopOpacity="0.36" />
+                          <stop offset="0.55" stopColor={selectedPullColor} stopOpacity="0.8" />
+                          <stop offset="1" stopColor={selectedPullColor} stopOpacity="0.48" />
+                        </linearGradient>
+                        <pattern id={gridId} width="24" height="24" patternUnits="userSpaceOnUse">
+                          <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(96,165,250,0.10)" strokeWidth="0.8" />
+                        </pattern>
+                        <filter id={glowId} x="-60%" y="-60%" width="220%" height="220%">
+                          <feGaussianBlur stdDeviation="2.4" result="blur" />
+                          <feMerge>
+                            <feMergeNode in="blur" />
+                            <feMergeNode in="SourceGraphic" />
+                          </feMerge>
+                        </filter>
+                      </defs>
+                      <rect
+                        x={0}
+                        y={0}
+                        width={projection.width}
+                        height={projection.height}
+                        fill={`url(#${bgGradId})`}
+                      />
+                      {showGrid && (
+                        <rect
+                          data-scene-grid="true"
+                          x={0}
+                          y={0}
+                          width={projection.width}
+                          height={projection.height}
+                          fill={`url(#${gridId})`}
+                        />
+                      )}
+                      {showGrid && projection.groundY != null && (
+                        <line
+                          data-scene-ground="true"
+                          x1={SCENE_SIDE}
+                          y1={projection.groundY}
+                          x2={SCENE_W - SCENE_SIDE}
+                          y2={projection.groundY}
+                          className="bm-ground"
+                        />
+                      )}
+
+                      <g className="bm-halos" aria-hidden="true">
+                        {projection.halos.map((h) => (
+                          <ellipse
+                            key={h.key}
+                            data-halo={h.key}
+                            cx={h.cx}
+                            cy={h.cy}
+                            rx={h.rx}
+                            ry={h.ry}
+                            fill={`url(#${h.tone === 'amber' ? haloAmberId : haloCyanId})`}
+                            className="bm-halo"
+                          />
+                        ))}
+                      </g>
+
+                      <g className="bm-links" aria-hidden="true">
+                        {projection.links.map((l) => (
+                          <line key={l.key} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} className="bm-link" />
+                        ))}
+                      </g>
+
+                      <g className="bm-body" aria-hidden="true">
+                        {projection.capsules.map((c) => (
+                          <Fragment key={c.key}>
+                            <line
+                              data-capsule={c.key}
+                              x1={c.x1}
+                              y1={c.y1}
+                              x2={c.x2}
+                              y2={c.y2}
+                              className="bm-bone-edge"
+                              strokeWidth={round1(c.width + 2.6)}
+                            />
+                            <line
+                              x1={c.x1}
+                              y1={c.y1}
+                              x2={c.x2}
+                              y2={c.y2}
+                              className="bm-bone-fill"
+                              strokeWidth={c.width}
+                              stroke={`url(#${boneFillId})`}
+                            />
+                          </Fragment>
+                        ))}
+                        {projection.pelvis && (
+                          <ellipse
+                            data-body-pelvis="true"
+                            cx={projection.pelvis.cx}
+                            cy={projection.pelvis.cy}
+                            rx={projection.pelvis.rx}
+                            ry={projection.pelvis.ry}
+                            fill={`url(#${boneFillId})`}
+                            className="bm-bone-ellipse"
+                          />
+                        )}
+                        {projection.head && (
+                          <ellipse
+                            data-body-head="true"
+                            cx={projection.head.cx}
+                            cy={projection.head.cy}
+                            rx={projection.head.rx}
+                            ry={projection.head.ry}
+                            fill={`url(#${boneFillId})`}
+                            className="bm-bone-ellipse"
+                          />
+                        )}
+                      </g>
+
+                      {showPull && (
+                        <g className="bm-pulls">
+                          {otherPulls.map((p) => (
+                            <line
+                              key={p.bundleId}
+                              data-pull-line={p.bundleId}
+                              x1={p.ix}
+                              y1={p.iy}
+                              x2={p.ox}
+                              y2={p.oy}
+                              stroke={p.color}
+                              strokeOpacity={pullOpacity(p.tensionNorm)}
+                              strokeWidth={round1(0.9 + 0.9 * p.tensionNorm)}
+                              strokeLinecap="round"
+                              className="bm-pull-line"
+                              onClick={() => setSelectedMuscleId(p.bundleId)}
+                            />
+                          ))}
+                          {selectedPull && (
+                            <g data-selected-pull={selectedPull.bundleId}>
+                              <line
+                                data-pull-belly={selectedPull.bundleId}
+                                x1={selectedPull.ix}
+                                y1={selectedPull.iy}
+                                x2={selectedPull.ox}
+                                y2={selectedPull.oy}
+                                stroke={`url(#${bellyGradId})`}
+                                strokeWidth={round1(Math.max(8, 7 + 8 * selectedPull.tensionNorm))}
+                                strokeOpacity={round1(0.68 + 0.3 * selectedPull.tensionNorm)}
+                                strokeLinecap="round"
+                                className="bm-muscle-belly"
+                                filter={`url(#${glowId})`}
+                                onClick={() => setSelectedMuscleId(selectedPull.bundleId)}
+                              />
+                              <line
+                                data-pull-line={selectedPull.bundleId}
+                                x1={selectedPull.ix}
+                                y1={selectedPull.iy}
+                                x2={selectedPull.ox}
+                                y2={selectedPull.oy}
+                                stroke={selectedPullColor}
+                                strokeOpacity={0.96}
+                                strokeWidth={2.2}
+                                strokeLinecap="round"
+                                className="bm-pull-line"
+                                onClick={() => setSelectedMuscleId(selectedPull.bundleId)}
+                              />
+                              {arrowPath && <path d={arrowPath} fill={selectedPullColor} aria-hidden="true" />}
+                              <circle
+                                cx={selectedPull.ix}
+                                cy={selectedPull.iy}
+                                r={3}
+                                fill="#e6f0ff"
+                                stroke={selectedPullColor}
+                                strokeWidth={1}
+                                aria-hidden="true"
+                              />
+                              <circle
+                                cx={selectedPull.ox}
+                                cy={selectedPull.oy}
+                                r={3}
+                                fill={selectedPullColor}
+                                aria-hidden="true"
+                              />
+                            </g>
+                          )}
+                        </g>
+                      )}
+
+                      <g className="bm-joints">
+                        {projection.joints.map((j) => {
+                          const isSelected = selectedJoint?.joint === j.joint;
+                          const cls = isSelected
+                            ? 'bm-joint bm-joint--selected'
+                            : j.specified
+                              ? 'bm-joint bm-joint--specified'
+                              : 'bm-joint bm-joint--idle';
+                          return (
+                            <circle
+                              key={j.key}
+                              data-joint={j.joint}
+                              data-side={j.side}
+                              data-selected-joint={isSelected ? j.joint : undefined}
+                              cx={j.x}
+                              cy={j.y}
+                              r={isSelected ? 6.5 : j.specified ? 3.4 : 1.9}
+                              className={cls}
+                              onClick={() => handleSceneJointClick(j.joint)}
+                            />
+                          );
+                        })}
+                      </g>
+
+                      {selectedJointRings.map((r) => (
+                        <circle
+                          key={`ring-${r.key}`}
+                          data-joint-ring={r.joint}
+                          data-side={r.side}
+                          cx={r.x}
+                          cy={r.y}
+                          r={11.5}
+                          className="bm-joint-ring"
+                          filter={`url(#${glowId})`}
+                        />
+                      ))}
+
+                      {showCom && projection.com && (
+                        <g data-com="true" className="bm-com">
+                          <line
+                            x1={round1(projection.com.x - 8)}
+                            y1={projection.com.y}
+                            x2={round1(projection.com.x + 8)}
+                            y2={projection.com.y}
+                            className="bm-com-line"
+                          />
+                          <line
+                            x1={projection.com.x}
+                            y1={round1(projection.com.y - 8)}
+                            x2={projection.com.x}
+                            y2={round1(projection.com.y + 8)}
+                            className="bm-com-line"
+                          />
+                          <circle cx={projection.com.x} cy={projection.com.y} r={2.4} className="bm-com-dot" />
+                          <text
+                            x={round1(projection.com.x + 10)}
+                            y={round1(projection.com.y + 16)}
+                            className="bm-com-text"
+                          >
+                            ЦМ
+                          </text>
+                        </g>
+                      )}
+
+                      {showLabels && (
+                        <g className="bm-labels">
+                          {labels.map((l) => (
+                            <g
+                              key={l.key}
+                              data-label-plate={l.joint}
+                              className={l.selected ? 'bm-label bm-label--selected' : 'bm-label'}
+                            >
+                              <line
+                                x1={l.leaderX1}
+                                y1={l.leaderY1}
+                                x2={l.jointX}
+                                y2={l.jointY}
+                                className="bm-label-line"
+                              />
+                              <rect
+                                x={l.plateX}
+                                y={l.plateY}
+                                width={l.plateW}
+                                height={l.plateH}
+                                rx={l.plateH >= 30 ? 8 : 6}
+                                className="bm-label-box"
+                              />
+                              <text
+                                x={l.plateX + (l.plateH >= 30 ? 9 : 8)}
+                                y={round1(l.plateY + l.plateH * 0.67)}
+                                className="bm-label-text"
+                              >
+                                {l.text}
+                              </text>
+                            </g>
+                          ))}
+                        </g>
+                      )}
+
+                      {showPull && selectedPull && (
+                        <g className="bm-pull-overlay">
+                          {endpointLabels && (
+                            <>
+                              <text
+                                x={endpointLabels.originX}
+                                y={endpointLabels.originY}
+                                textAnchor={endpointLabels.originAnchor}
+                                className="bm-pull-label"
+                              >
+                                origin
+                              </text>
+                              <text
+                                x={endpointLabels.insertionX}
+                                y={endpointLabels.insertionY}
+                                textAnchor={endpointLabels.insertionAnchor}
+                                className="bm-pull-label"
+                              >
+                                insertion
+                              </text>
+                            </>
+                          )}
+                          {callout && (
+                            <g data-muscle-callout={selectedPull.bundleId}>
+                              <line
+                                x1={callout.midX}
+                                y1={callout.midY}
+                                x2={callout.leaderX}
+                                y2={callout.leaderY}
+                                className="bm-callout-line"
+                              />
+                              <rect
+                                x={callout.x}
+                                y={callout.y}
+                                width={callout.w}
+                                height={callout.h}
+                                rx={7}
+                                className="bm-callout-box"
+                              />
+                              <text
+                                x={callout.x + 9}
+                                y={round1(callout.y + callout.h * 0.68)}
+                                className="bm-callout-text"
+                              >
+                                {selectedPull.bundleId}
+                              </text>
+                            </g>
+                          )}
+                        </g>
+                      )}
+                    </svg>
+                  ) : (
+                    <div className="bm-stage-empty">Нет координат суставов для проекции в этом кадре.</div>
+                  )
+                ) : sceneMode === 'hq' ? (
+                  <BiomechanicsOpenAnatomy3D
+                    className="bm-open-anatomy"
+                    sex={anatomySex}
+                    frame={frame}
+                    selectedBundleId={selectedMuscleKey || null}
+                    showLabels={showLabels}
+                    showHeatmap={showPull}
+                    showCom={showCom}
+                    showGrid={showGrid}
+                    view={view}
+                    zoom={zoom}
+                    fitNonce={fitNonce}
+                    active
+                    onPickAnatomyKey={handlePickAnatomyKey}
+                    onUnavailable={handle3dUnavailable}
+                  />
+                ) : (
+                  <BiomechanicsFullBody3D
+                    frame={frame}
+                    view={view}
+                    zoom={zoom}
+                    fitNonce={fitNonce}
+                    selectedBundleId={selectedMuscleKey || null}
+                    selectedJoint={selectedJoint}
+                    labels={scene3dLabels}
+                    showLabels={showLabels}
+                    showPull={showPull}
+                    showCom={showCom}
+                    showGrid={showGrid}
+                    threshold={threshold}
+                    onSelectBundle={handle3dSelectBundle}
+                    onUnavailable={handle3dUnavailable}
+                  />
+                )}
+              </div>
+
+              <div className="bm-stage-foot">
+                {!scene3dFailed && sceneMode === 'hq' ? (
+                  <ul className="bm-legend" aria-label="Легенда сцены">
+                    <li className="bm-legend-item">
+                      <span className="bm-swatch bm-swatch--flesh" aria-hidden="true" />
+                      мышцы: flesh → Heatmap по группам (Тяга)
+                    </li>
+                    <li className="bm-legend-item">
+                      <span className="bm-swatch bm-swatch--amber" aria-hidden="true" />
+                      выбранная мышца
+                    </li>
+                    <li className="bm-legend-item">
+                      <span className="bm-swatch bm-swatch--bone" aria-hidden="true" />
+                      скелет · кожа (полупрозрачная)
+                    </li>
+                    <li className="bm-legend-item">
+                      <span className="bm-swatch bm-swatch--com" aria-hidden="true" />
+                      ЦМ модели
+                    </li>
+                  </ul>
+                ) : (
+                  <ul className="bm-legend" aria-label="Легенда сцены">
+                    <li className="bm-legend-item">
+                      <span className="bm-swatch bm-swatch--spec" aria-hidden="true" />
+                      заявленный сустав
+                    </li>
+                    <li className="bm-legend-item">
+                      <span className="bm-swatch bm-swatch--idle" aria-hidden="true" />
+                      остальные суставы
+                    </li>
+                    <li className="bm-legend-item">
+                      <span className="bm-swatch bm-swatch--pull" aria-hidden="true" />
+                      тяга PULL · insertion → origin
+                    </li>
+                    <li className="bm-legend-item">
+                      <span className="bm-swatch bm-swatch--com" aria-hidden="true" />
+                      ЦМ
+                    </li>
+                  </ul>
+                )}
+                <div className="bm-stage-note" data-testid="motion-scene-note">
+                  {sceneNote}
+                </div>
+              </div>
+            </div>
+
+            {/* Инспектор: все панели в DOM, неактивные — hidden */}
+            <aside className="bm-inspector" aria-label="Инспектор движения">
+              <div {...panelProps('summary')}>
+                {selectedMuscle ? (
+                  <div className="bm-card" data-testid="motion-selected-muscle">
+                    <div className="bm-card-kicker">Выбранный пучок · клик по сцене или списку</div>
+                    <div className="bm-pick-name">{selectedMuscle.bundleId}</div>
+                    <div className="bm-pick-sub">
+                      {roleLabel(selectedMuscle.role)} ({String(selectedMuscle.role)}) ·{' '}
+                      {REGION_RU[String(selectedMuscle.bodyRegion)] ?? String(selectedMuscle.bodyRegion)} ·{' '}
+                      {String(selectedMuscle.groupId ?? '')}
+                    </div>
+                    <div className="bm-metrics">
+                      <div className="bm-metric">
+                        <div className="bm-metric-label">activationNorm</div>
+                        <div
+                          className="bm-metric-value"
+                          style={{ color: heatmapColor(clamp01(selectedMuscle.activationNorm)) }}
+                        >
+                          {formatNorm(selectedMuscle.activationNorm)}
+                        </div>
+                        <div className="bm-bar" aria-hidden="true">
+                          <span
+                            className="bm-bar-fill"
+                            style={{
+                              width: `${Math.round(clamp01(selectedMuscle.activationNorm) * 100)}%`,
+                              background: heatmapColor(clamp01(selectedMuscle.activationNorm)),
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <div className="bm-metric">
+                        <div className="bm-metric-label">tensionNorm</div>
+                        <div
+                          className="bm-metric-value"
+                          style={{ color: heatmapColor(clamp01(selectedMuscle.tensionNorm)) }}
+                        >
+                          {formatNorm(selectedMuscle.tensionNorm)}
+                        </div>
+                        <div className="bm-bar" aria-hidden="true">
+                          <span
+                            className="bm-bar-fill"
+                            style={{
+                              width: `${Math.round(clamp01(selectedMuscle.tensionNorm) * 100)}%`,
+                              background: heatmapColor(clamp01(selectedMuscle.tensionNorm)),
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <dl className="bm-kv">
+                      <div>
+                        <dt>режим</dt>
+                        <dd>
+                          {modeLabel(selectedMuscle.mode)} · {String(selectedMuscle.mode)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>role</dt>
+                        <dd>
+                          {roleLabel(selectedMuscle.role)} · {String(selectedMuscle.role)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>source</dt>
+                        <dd>{String(selectedMuscle.source ?? '—')}</dd>
+                      </div>
+                      <div>
+                        <dt>joints</dt>
+                        <dd>
+                          {Array.isArray(selectedMuscle.joints) && selectedMuscle.joints.length
+                            ? selectedMuscle.joints.join(', ')
+                            : '—'}
+                        </dd>
+                      </div>
+                    </dl>
+                    <div className="bm-pull-callout">PULL · тянет origin ← insertion · толкающих мышц нет</div>
+                    {selectedMuscle.note && <p className="bm-note">{selectedMuscle.note}</p>}
+                  </div>
+                ) : (
+                  <div className="bm-empty">Пучок не выбран.</div>
+                )}
+
+                <div className="bm-card" data-testid="motion-phase-card">
+                  <div className="bm-card-kicker">Фаза и сустав</div>
+                  <div className="bm-phase-title">
+                    {phaseLabel} · {Math.round(phasePct)}%
+                  </div>
+                  <div className="bm-mono bm-muted">
+                    t {tSec.toFixed(2)} с / {durationSec.toFixed(2)} с
+                  </div>
+                  <div className="bm-selected-joint" data-testid="motion-selected-joint">
+                    {selectedJointText}
+                  </div>
+                  <div className="bm-mini-stats" data-testid="motion-mini-stats">
+                    <div>
+                      <span>активных пучков</span>
+                      <strong>
+                        {activeCount}/{declaredMuscles.length}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>макс. tensionNorm</span>
+                      <strong>{formatNorm(maxTension)}</strong>
+                    </div>
+                    <div>
+                      <span>ЦМ y</span>
+                      <strong>{comY != null ? `${comY.toFixed(2)} м` : '—'}</strong>
+                    </div>
+                  </div>
+                  <div className="bm-hint">
+                    Подсказка: кликните пучок/сустав на сцене или в списках — «Сводка» и подсветка обновятся.
+                  </div>
+                </div>
+
+                <div className="bm-card">
+                  <label className="bm-field-label" htmlFor={thresholdId}>
+                    Порог тяги (норм. модельная оценка)
+                  </label>
+                  <input
+                    id={thresholdId}
+                    data-testid="motion-pull-threshold"
+                    type="range"
+                    min={0}
+                    max={0.5}
+                    step={0.01}
+                    value={threshold}
+                    onChange={(e) => {
+                      const n = Number(e.target.value);
+                      setThreshold(Number.isFinite(n) ? Math.max(0, Math.min(0.5, n)) : 0);
+                    }}
+                    className="bm-range"
+                    aria-label="Порог тяги PULL на сцене: нормированная модельная оценка от 0 до 0.5"
+                    aria-valuetext={`${threshold.toFixed(2)} — линий: ${shownPulls.length}`}
+                  />
+                  <div className="bm-threshold-row">
+                    <span className="bm-mono bm-muted">tensionNorm ≥ {threshold.toFixed(2)}</span>
+                    <span className="bm-mono bm-cyan" data-testid="motion-pull-counter">
+                      линий: {shownPulls.length}
+                    </span>
+                  </div>
+                  <div className="bm-hint">
+                    {!scene3dFailed && sceneMode === 'hq'
+                      ? 'В HD-режиме «Тяга» включает Heatmap по 41 группе мышц; порог tensionNorm применяется к линиям PULL в SVG-фолбэке и «Кинематике». Это модельная оценка 0..1, не Ньютоны.'
+                      : 'Фильтрует линии тяги на сцене (0..0.5); выделенный пучок остаётся видимым. Это модельная оценка 0..1, не Ньютоны.'}
+                  </div>
+                </div>
+              </div>
+
+              <div {...panelProps('muscles')}>
+                <div className="bm-panel-head">
+                  <div>
+                    <div className="bm-panel-title">Заявленные пучки</div>
+                    <div className="bm-panel-sub">
+                      {declaredMuscles.length} из {frame.muscles.length} · {idleMusclesCount} idle
+                    </div>
+                  </div>
+                  <span className="bm-chip bm-chip--amber">PULL-only</span>
+                </div>
+                <div className="bm-invariant">
+                  Инвариант pullOnly = {pullOnly ? 'true' : 'false'}: мышца только тянет (T ≥ 0) вдоль линии
+                  прикрепления «origin ← insertion»; толкающих мышц нет.
+                </div>
+                <div className="bm-muscle-list" role="group" aria-label="Заявленные мышечные пучки">
+                  {declaredMuscles.map((m) => {
+                    const id = String(m.bundleId);
+                    const act = clamp01(m.activationNorm);
+                    const actPct = Math.round(act * 100);
+                    const isSelected = selectedMuscleKey === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        data-testid={`motion-muscle-${id}`}
+                        aria-pressed={isSelected}
+                        className={isSelected ? 'bm-muscle-btn bm-muscle-btn--on' : 'bm-muscle-btn'}
+                        onClick={() => setSelectedMuscleId(id)}
+                      >
+                        <span className="bm-muscle-top">
+                          <span className="bm-muscle-name">{id}</span>
+                          <span className="bm-muscle-role">
+                            {roleLabel(m.role)} ({String(m.role)}) · {String(m.groupId ?? '')} ·{' '}
+                            {REGION_RU[String(m.bodyRegion)] ?? String(m.bodyRegion)}
+                          </span>
+                        </span>
+                        <span className="bm-muscle-act">
+                          <span className="bm-bar" aria-hidden="true">
+                            <span
+                              className="bm-bar-fill"
+                              style={{ width: `${actPct}%`, background: heatmapColor(act) }}
+                            />
+                          </span>
+                          <span className="bm-muscle-pct">активация {actPct}%</span>
+                        </span>
+                        <span className="bm-muscle-meta">
+                          <span>tensionNorm {formatNorm(m.tensionNorm)}</span>
+                          <span>режим: {modeLabel(m.mode)}</span>
+                          <span>source: {String(m.source ?? '—')}</span>
+                          <span className="bm-pull-text">
+                            PULL · тянет origin ← insertion{m.pullLine ? '' : ' (нет pullLine)'}
+                          </span>
+                          {Array.isArray(m.joints) && m.joints.length > 0 && (
+                            <span>суставы: {m.joints.join(', ')}</span>
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {declaredMuscles.length === 0 && <div className="bm-empty">В кадре нет заявленных пучков.</div>}
+                </div>
+              </div>
+
+              <div {...panelProps('joints')}>
+                <div className="bm-panel-head">
+                  <div>
+                    <div className="bm-panel-title">Углы заявленных суставов/DOF</div>
+                    <div className="bm-panel-sub">
+                      {angleRows.length} строк · {declaredRecordCount} записей кадра из {frame.joints.length} · парные
+                      LEFT/RIGHT объединены
+                    </div>
+                  </div>
+                  <span className="bm-chip">engine + extension</span>
+                </div>
+                <div className="bm-table-wrap" data-testid="motion-angles">
+                  <table className="bm-table" aria-label="Углы заявленных суставов и DOF в текущей фазе движения">
+                    <thead>
+                      <tr>
+                        <th>Сустав</th>
+                        <th>DOF</th>
+                        <th>Сторона</th>
+                        <th>Угол</th>
+                        <th>Движок</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {angleRows.map((row) => {
+                        const isSelected =
+                          !!selectedJoint && selectedJoint.joint === row.joint && selectedJoint.dof === row.dof;
+                        return (
+                          <tr
+                            key={row.key}
+                            data-testid={`motion-angle-${row.joint}-${row.dof}`}
+                            className={isSelected ? 'bm-row--selected' : undefined}
+                          >
+                            <td>
+                              <button
+                                type="button"
+                                className="bm-joint-btn"
+                                data-testid={`motion-joint-btn-${row.joint}-${row.dof}`}
+                                aria-pressed={isSelected}
+                                onClick={() => selectJointRow(row)}
+                              >
+                                {row.joint}
+                              </button>
+                            </td>
+                            <td>{row.dof}</td>
+                            <td>{row.side || '—'}</td>
+                            <td className="bm-num">{formatDeg(row.angleDeg)}</td>
+                            <td>
+                              {row.extension ? (
+                                <span className="bm-tag bm-tag--amber">extension</span>
+                              ) : (
+                                <span className="bm-tag">engine</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {angleRows.length === 0 && (
+                        <tr>
+                          <td colSpan={5}>В кадре нет заявленных суставов/DOF.</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="bm-hint">
+                  extension — сустав/DOF полного тела сверх 7 legacy-суставов физического ядра: кинематическая модельная
+                  оценка full-body.ts по кривой спецификации (не полная физика ОД); engine — основной DOF
+                  legacy-симулятора. Нажмите на имя сустава, чтобы подсветить его на сцене и открыть кривую.
+                </div>
+              </div>
+
+              <div {...panelProps('curves')}>
+                <div className="bm-panel-head">
+                  <div>
+                    <div className="bm-panel-title">Кривая угла</div>
+                    <div className="bm-panel-sub">
+                      {activeCurveKey || '—'} · {frames.length} кадров (шаг 1%)
+                    </div>
+                  </div>
+                </div>
+                <div className="bm-field-label" id={curveLabelId}>
+                  Сустав · DOF ({curveOptions.length} заявленных)
+                </div>
+                <div className="bm-combo" ref={curveComboRef}>
+                  <button
+                    ref={curveTriggerRef}
+                    id={curveSelectId}
+                    type="button"
+                    data-testid="motion-curve-select"
+                    data-value={activeCurveKey}
+                    className="bm-combo-trigger"
+                    role="combobox"
+                    aria-haspopup="listbox"
+                    aria-expanded={curveOpen}
+                    aria-controls={curveListId}
+                    aria-labelledby={`${curveLabelId} ${curveValueId}`}
+                    onClick={() => setCurveOpen((v) => !v)}
+                    onKeyDown={onCurveTriggerKeyDown}
+                  >
+                    <span className="bm-combo-value" id={curveValueId}>
+                      {activeCurveKey || '—'}
+                      {curveOptions.find((o) => o.key === activeCurveKey)?.extension ? ' · extension' : ' · engine'}
+                    </span>
+                    <span className="bm-combo-caret" aria-hidden="true">
+                      ▾
+                    </span>
+                  </button>
+                  {curveOpen && (
+                    <div
+                      ref={curveListRef}
+                      id={curveListId}
+                      role="listbox"
+                      aria-labelledby={curveLabelId}
+                      data-testid="motion-curve-listbox"
+                      className="bm-combo-pop"
+                      onKeyDown={onCurveListKeyDown}
+                    >
+                      {curveOptions.map((o) => {
+                        const on = o.key === activeCurveKey;
+                        return (
+                          <button
+                            key={o.key}
+                            type="button"
+                            role="option"
+                            aria-selected={on}
+                            data-testid={`motion-curve-option-${o.key}`}
+                            className={on ? 'bm-combo-option bm-combo-option--on' : 'bm-combo-option'}
+                            onClick={() => chooseCurve(o.key)}
+                          >
+                            {o.key}
+                            {o.extension ? ' · extension' : ' · engine'}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                {chart ? (
+                  <div className="bm-chart-wrap">
+                    <svg
+                      data-testid="motion-curve-chart"
+                      data-curve-key={activeCurveKey}
+                      data-curve-min={chart.min}
+                      data-curve-max={chart.max}
+                      role="img"
+                      aria-label={`График угла ${activeCurveKey}: ${chart.currentText} при ${Math.round(
+                        phasePct,
+                      )}% фазы; диапазон ${chart.min}°…${chart.max}°`}
+                      viewBox={`0 0 ${chart.W} ${chart.H}`}
+                      className="bm-chart"
+                    >
+                      <title>Угол {activeCurveKey} от фазы 0–100% (градусы)</title>
+                      {chart.gridY.map((g, i) => (
+                        <g key={`gy-${i}`}>
+                          <line className="bm-chart-grid" x1={chart.x0} y1={g.y} x2={chart.x1} y2={g.y} />
+                          <text className="bm-chart-axis" x={chart.x0 - 8} y={g.y + 3} textAnchor="end">
+                            {g.label}
+                          </text>
+                        </g>
+                      ))}
+                      {chart.gridX.map((g, i) => (
+                        <g key={`gx-${i}`}>
+                          <line className="bm-chart-grid" x1={g.x} y1={chart.y0} x2={g.x} y2={chart.y1} />
+                          {g.show && (
+                            <text className="bm-chart-axis" x={g.x} y={chart.y1 + 16} textAnchor="middle">
+                              {g.label}
+                            </text>
+                          )}
+                        </g>
+                      ))}
+                      <text className="bm-chart-axis" x={chart.x1} y={chart.H - 6} textAnchor="end">
+                        фаза, %
+                      </text>
+                      <line
+                        className="bm-chart-phase"
+                        x1={chart.phaseX}
+                        y1={chart.y0}
+                        x2={chart.phaseX}
+                        y2={chart.y1}
+                      />
+                      <path data-testid="motion-curve-path" className="bm-chart-path" d={chart.path} />
+                      <circle className="bm-chart-dot" cx={chart.phaseX} cy={chart.phaseY} r={4} />
+                      <text
+                        className="bm-chart-label"
+                        x={chart.currentTextX}
+                        y={chart.currentTextY}
+                        textAnchor={chart.anchor}
+                      >
+                        {chart.currentText}
+                      </text>
+                    </svg>
+                  </div>
+                ) : (
+                  <div className="bm-empty">Нет данных кривой для выбранного сустава/DOF.</div>
+                )}
+                <div className="bm-curve-stats">
+                  <div>
+                    <span>текущий угол</span>
+                    <strong data-testid="motion-curve-current">{chart ? chart.currentText : '—'}</strong>
+                  </div>
+                  <div>
+                    <span>мин</span>
+                    <strong>{chart ? `${chart.min}°` : '—'}</strong>
+                  </div>
+                  <div>
+                    <span>макс</span>
+                    <strong>{chart ? `${chart.max}°` : '—'}</strong>
+                  </div>
+                  <div>
+                    <span>фаза</span>
+                    <strong>{Math.round(phasePct)}%</strong>
+                  </div>
+                </div>
+                <div className="bm-hint">
+                  Только реальные углы из кадров спецификации (0..100%); не Н·м, не мм, не проценты силы.
+                </div>
+              </div>
+
+              <div {...panelProps('method')}>
+                <div className="bm-card">
+                  <div className="bm-card-kicker">Границы модели</div>
+                  <ul className="bm-list">
+                    <li>
+                      Модельная оценка 0..1: tensionNorm/activationNorm — безразмерная нормированная оценка, не Ньютоны,
+                      не физиологическая сила, не диагноз и не медицинская рекомендация.
+                    </li>
+                    <li>
+                      Только тяга (PULL): мышца тянет вдоль линии прикрепления origin ← insertion (T ≥ 0); толкающих
+                      мышц нет; обратное движение — вращение суставов, антагонист, инерция или внешняя сила.
+                    </li>
+                    <li>
+                      Основная сцена — HD-анатомия Open Anatomy 3D (open-anatomy-3d, CC BY 4.0: BodyParts3D/DBCLS,
+                      HuBMAP, MakeHuman): 147 структур каталога, 41 группа мышц, скелет/кожа/органы/сосуды/нервы;
+                      анатомическая поза статична (не анимируется). Heatmap — по группам мышц из
+                      activationNorm/tensionNorm кадров FullBodyFrame: 107 пучков агрегируются в 41 группу (L/R-группы
+                      получают одну активацию; группы без отдельного меша не подсвечиваются).
+                    </li>
+                    <li>
+                      Режим «Кинематика» — упрощённая риггированная схема anatomy_athlete.glb (35 костей / 107 пучков),
+                      поза из FullBodyFrame, линии тяги PULL и ЦМ. При недоступности WebGL/GLB — честный 2D-фолбэк:
+                      схематическая проекция (ракурсы 3/4, сбоку, спереди: u = z·0.86 + x·0.5 / x / z, v = y), не
+                      3D-рендер.
+                    </li>
+                    <li>
+                      Движок: поддержано {engineSupport.supportedCount} суставов/DOF · extension{' '}
+                      {engineSupport.extensionCount}. extension — кинематико-нормированный слой full-body.ts, не полная
+                      обратная динамика для 28 новых суставов / 73 proposed.
+                    </li>
+                  </ul>
+                  {modelNote && <p className="bm-note">{modelNote}</p>}
+                </div>
+                <div className="bm-card">
+                  <div className="bm-card-kicker">
+                    Покрытие тела {coverage.list.length}/{coverage.total}
+                  </div>
+                  <div className="bm-badges">
+                    {coverage.list.map((r) => (
+                      <span key={r} className="bm-badge">
+                        {REGION_RU[r] ?? r}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="bm-card">
+                  <div className="bm-card-kicker">
+                    Движок: поддержано {engineSupport.supportedCount} · расширение {engineSupport.extensionCount}
+                  </div>
+                  <div className="bm-mono bm-muted">
+                    поддержано: {engineSupport.supportedList.length ? engineSupport.supportedList.join(', ') : '—'}
+                  </div>
+                  <div className="bm-mono bm-muted">
+                    extension: {engineSupport.extensionList.length ? engineSupport.extensionList.join(', ') : '—'}
+                  </div>
+                </div>
+                {SPEC_ASSUMPTIONS.length > 0 && (
+                  <div className="bm-card">
+                    <div className="bm-card-kicker">Допущения спецификации</div>
+                    <ul className="bm-list">
+                      {SPEC_ASSUMPTIONS.map((a, i) => (
+                        <li key={i}>{a}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {SPEC_LIMITATIONS.length > 0 && (
+                  <div className="bm-card">
+                    <div className="bm-card-kicker">Ограничения спецификации</div>
+                    <ul className="bm-list">
+                      {SPEC_LIMITATIONS.map((lim, i) => (
+                        <li key={i}>{lim}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <div className="bm-card">
+                  <div className="bm-card-kicker">Кинематическая цепь и контакты</div>
+                  <div className="bm-chain">{SPEC_KINETIC_CHAIN.length ? SPEC_KINETIC_CHAIN.join(' → ') : '—'}</div>
+                  {contacts.length > 0 && <p className="bm-note">Опора/контакт: {contacts.join('; ')}</p>}
+                  {sourceText && <p className="bm-note">Описание: {sourceText}</p>}
+                </div>
+              </div>
+            </aside>
+          </div>
+
+          {/* Таймлайн-транспорт */}
+          <div className="bm-timeline" data-testid="motion-timeline">
+            <div className="bm-tl-top">
+              <div className="bm-tl-phase">
+                <span className="bm-kicker">Таймлайн</span>
+                <span className="bm-tl-current">{phaseLabel}</span>
+                <span className="bm-mono bm-cyan">{Math.round(phasePct)}%</span>
+              </div>
+              <div className="bm-tl-time bm-mono">
+                t {tSec.toFixed(2)} с / {durationSec.toFixed(2)} с
+              </div>
+            </div>
+            <div className="bm-tl-slider-wrap">
+              <label className="bm-field-label" htmlFor={sliderId}>
+                Таймлайн фазы движения, 0–100% (шаг 1)
+              </label>
+              <input
+                id={sliderId}
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={Math.round(phasePct)}
+                onChange={(e) => setPhasePct(Number(e.target.value))}
+                className="bm-range bm-range--big"
+                aria-label="Фаза движения полного тела, процент"
+                aria-valuetext={`${Math.round(phasePct)}%, ${phaseLabel}`}
+                data-testid="motion-slider"
+              />
+              <div className="bm-tl-ticks" aria-hidden="true">
+                {phases.map((p) => (
+                  <span key={p.id}>{p.phasePct}%</span>
+                ))}
+              </div>
+            </div>
+            <div className="bm-tl-controls">
+              <div className="bm-tl-row">
+                <button
+                  type="button"
+                  data-testid="motion-play"
+                  aria-pressed={playing}
+                  aria-label={playing ? 'Пауза симуляции движения' : 'Воспроизвести симуляцию движения'}
+                  className={playing ? 'bm-btn bm-btn--amber bm-btn--on' : 'bm-btn bm-btn--amber'}
+                  onClick={() => setPlaying((v) => !v)}
+                >
+                  {playing ? '⏸ Пауза' : '▶ Воспроизвести'}
+                </button>
+                <button
+                  type="button"
+                  className="bm-btn"
+                  aria-label="Назад на 1 процент"
+                  onClick={() => setPhasePct((p) => Math.max(0, Math.round(p) - 1))}
+                >
+                  −1%
+                </button>
+                <button
+                  type="button"
+                  className="bm-btn"
+                  aria-label="Вперёд на 1 процент"
+                  onClick={() => setPhasePct((p) => Math.min(100, Math.round(p) + 1))}
+                >
+                  +1%
+                </button>
+                <span className="bm-tl-label">Скорость:</span>
+                {SPEEDS.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    data-testid={`motion-speed-${s}`}
+                    aria-pressed={speed === s}
+                    className={speed === s ? 'bm-btn bm-btn--on' : 'bm-btn'}
+                    onClick={() => setSpeed(s)}
+                  >
+                    {s}x
+                  </button>
+                ))}
+              </div>
+              <div className="bm-tl-phases" role="group" aria-label="Фазы движения">
+                {phases.map((ph, idx) => {
+                  const active = idx === activePhaseIndex;
+                  return (
+                    <button
+                      key={ph.id}
+                      type="button"
+                      data-testid={`motion-phase-btn-${ph.id}`}
+                      data-motion-phase-pct={ph.phasePct}
+                      aria-pressed={active}
+                      className={active ? 'bm-phase-chip bm-phase-chip--on' : 'bm-phase-chip'}
+                      onClick={() => onPhaseClick(ph)}
+                    >
+                      <span className="bm-phase-chip-pct">{ph.phasePct}%</span>
+                      <span className="bm-phase-chip-label">{ph.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {reducedMotion && (
+              <div className="bm-reduced" role="note">
+                Режим уменьшенной анимации (prefers-reduced-motion): автозапуск отключён, шаг воспроизведения — 2%.
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Постоянный футер-статус: каталог, движок, границы модели, режим/время */}
+      <footer className="bm-status" aria-label="Статус модели и каталога">
+        <div className="bm-status-cell" data-testid="motion-catalog">
+          <div className="bm-status-k">Каталог</div>
+          <div className="bm-status-v bm-mono">
+            {catalogCounts.joints}/{catalogCounts.muscles}
+          </div>
+          <div className="bm-status-sub">
+            суставы/пучки · регионы {coverage.list.length || coverage.total}/{coverage.total} · заявлено суставов/DOF:{' '}
+            {angleRows.length} · записей кадра {frame ? `${frame.joints.length}/${frame.muscles.length}` : '—'}
+          </div>
+        </div>
+        <div className="bm-status-cell" data-testid="motion-engine-support">
+          <div className="bm-status-k">Движок</div>
+          <div className="bm-status-v">
+            Движок: поддержано {engineSupport.supportedCount} · расширение {engineSupport.extensionCount}
+          </div>
+          <div className="bm-status-sub bm-mono">
+            engine {engineSupport.supportedCount}/{engineSupport.supportedCount + engineSupport.extensionCount} ·
+            extension {engineSupport.extensionCount}
+          </div>
+        </div>
+        <div className="bm-status-cell">
+          <div className="bm-status-k">Режим</div>
+          <div className="bm-status-v bm-mono">{modelScope}</div>
+          <div className="bm-status-sub bm-mono">
+            {durationSec.toFixed(2)} с · t {tSec.toFixed(2)} с
+          </div>
+        </div>
+        <div className="bm-status-cell bm-status-cell--wide" data-testid="motion-model-note">
+          <div className="bm-status-k">Границы модели</div>
+          {modelNote && <div className="bm-status-note">modelNote: {modelNote}</div>}
+          <div className="bm-status-note">
+            Модельная оценка / скрининг, не диагноз и не медицинская рекомендация. Углы, натяжения и активации —
+            условные значения иллюстративной спецификации; решения по тренировкам принимает специалист. При боли или
+            травме остановитесь и обратитесь к врачу.
+          </div>
+        </div>
+      </footer>
+    </section>
+  );
+};

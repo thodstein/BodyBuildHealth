@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(DynamicColorPlugin.class);
         registerPlugin(HeSpeechPlugin.class);
+        registerPlugin(ThermalGuardPlugin.class);
         registerPlugin(BiometryPlugin.class);
         super.onCreate(savedInstanceState);
         ensureNotificationChannels();

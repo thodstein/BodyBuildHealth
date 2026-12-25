@@ -1,0 +1,403 @@
+---
+name: Biomechanics Motion Simulation (текст → анатомическая симуляция)
+description: 'Строит интерактивную анатомическую симуляцию движения по текстовому описанию для модуля биомеханики BodyBuildHealth: полное тело (все регионы, суставы/DOF, мышцы), фазы, кривые углов, мышцы только с тягой, пауза/перемотка, HUD углов, Motion Studio (HQ Open Anatomy 3D + «Кинематика» + SVG-фолбэк), анатомия/позы/видео-студия в лаборатории и проверки; работает совместно с 3D-навыком body-map и Биомеханика-лабораторией в «Интеллектуальных тренировках». Используй, когда просят «симулировать удар/движение/технику по описанию», «мышцы тянут, а не толкают», «углы суставов на таймлайне», «полное тело/все суставы» или расширить `src/engines/biomechanics` новым паттерном/анатомией.'
+---
+
+# Biomechanics Motion Simulation: текст → интерактивная анатомическая симуляция (полное тело)
+
+Навык превращает словесное описание движения (удар, бросок, присед, тяга, замах, походка, жим,
+разворот) в **детерминированную спецификацию движения** и доводит её до интерактивной симуляции в
+нашем модуле биомеханики (`src/engines/biomechanics/`, `BiomechanicsLabHub.tsx`,
+`Biomechanics3DView.tsx`) — вкладка «🧬 Биомеханика · пучки мышц · видеоанализ» в
+«Интеллектуальных тренировках».
+
+Ключевая идея, которую симуляция обязана показывать честно: **мышца умеет только тянуть** (создавать
+натяжение по линии прикрепления). Движение в противоположную сторону получается за счёт вращения
+сустава, антагониста, инерции или внешней силы. Нельзя рисовать «толкающую мышцу», подменять физику
+скриптовой анимацией или придумывать анатомические числа.
+
+## Когда применять
+
+- «По описанию движения построй интерактивную анатомическую симуляцию» (удар, бросок, присед, тяга,
+  жим, разворот корпуса, походка, упражнение и т.п.).
+- «Покажи фазы, углы каждого сустава, какие мышцы тянут и когда», «полное тело / все суставы», «мышцы
+  тянут, а не толкают», «таймлайн/пауза/перемотка».
+- «Добавь новый паттерн/упражнение в биомеханику», «расширь анатомию/3D-модель», «сделай
+  биомеханический инструмент качественнее».
+- Любая работа в `src/engines/biomechanics/**`, `BiomechanicsLabHub.tsx`, `BiomechanicsMotionSim.tsx`,
+  `BiomechanicsOpenAnatomy3D.tsx`, `BiomechanicsFullBody3D.tsx`, `BiomechanicsAnatomyPanel.tsx`,
+  `BiomechanicsPosesPanel.tsx`, `Biomechanics3DView.tsx`, `BiomechanicsVideoPanel.tsx`,
+  `public/models/anatomy_athlete.glb`, `public/models/open-anatomy-*.glb`, `public/biomechanics/*`,
+  `scripts/*biomechanics*`.
+
+## Когда не применять
+
+- Медицинская диагностика, назначение лечения, реабилитационные дозы. Симуляция — биомеханическая
+  модель/скрининг, не диагноз; при травме — safety gate и направление к специалисту.
+- Выдуманные анатомические числа (ROM, момент/плечо, сила, активация) без источника. Нет источника —
+  помечай «модельная/иллюстративная гипотеза» и проверяй через `research`/PubMed/DOI.
+- Копирование чужих ассетов/кода без лицензии и атрибуции (см. `body-map` для 3D-ассетов).
+
+## Работа в паре с 3D-навыком `body-map`
+
+Для любых задач с 3D-моделью, полным телом, `anatomy_athlete.glb`, слоями/Heatmap, картой мышц или
+GLB-ассетами **загружай оба навыка**: `biomechanics-motion-sim` + `body-map`.
+
+- `biomechanics-motion-sim` отвечает за **движение**: фазы, временные кривые, суставы/DOF, мышцы
+  (только тяга), валидатор спецификации, симуляцию и таймлайн.
+- `body-map` отвечает за **анатомию/3D-представление**: реальный риггированный `.glb`, 2D-карту
+  мышц, соответствие `MuscleKey`/пучков/костей, лицензии и правила ассетов, доступность, совместную
+  работу с `BiomechanicsLabHub`/`Biomechanics3DView`.
+- Полный контракт 3D-рига и пайплайна ассетов: `body-map/references/3d-anatomy-rig.md`.
+- Если задача меняет и модель движения, и 3D-ассет/риг — правь оба слоя согласованно, с тестами и
+  guard-скриптом; не создавай второй WebGL-рендер и не подменяй `.glb` примитивами.
+
+## Жёсткие правила проекта
+
+- **R1:** никакого Python в репозитории; генераторы/проверки — только Node.js/TypeScript.
+- **R2:** offline-first; симуляция не должна требовать сеть. Внешние ассеты — только локальные.
+- **R3:** без `Math.random()` и `Date.now()` в пути построения кадров; одинаковый `phasePct` даёт
+  одинаковый кадр. Нет `TODO/FIXME/NotImplementedError` и пустых `catch` в production-коде.
+- **R5:** только реальные `.glb`: риггированный `public/models/anatomy_athlete.glb` (2.44 МБ, 109
+  sub-mesh, 35 костей, 107 `muscle_*`, 0 primitive) и HQ-анатомия `public/models/open-anatomy-{male,female}.glb`
+  (7.61/8.13 МБ, Meshopt+quantization, ~1.03 млн треуг., 128 мешей, 147 структур/41 группа мышц, статическая
+  поза, CC BY 4.0 — атрибуция `OPEN_ANATOMY_ATTRIBUTION.md`); никаких процедурных Sphere/Cylinder/Capsule/
+  Box-заглушек вместо анатомии. Если 3D-ассет не поддерживает новую степень свободы — честно пометь
+  упрощение или расширь риг/модель с тестами.
+- **Существующие API:** переиспользуй `kinematics.ts` (кватернионы, Two-Bone IK, ROM clamp),
+  `inverse-dynamics.ts`, `muscles.ts` (`MUSCLE_CATALOG`, `computeMuscleActivations`),
+  `simulator.ts` (`simulateExercise`, `simulateExerciseCurve`), `full-body.ts` (`validateFullBodyMotionSpec`,
+  `simulateFullBodyMotion`, `simulateFullBodyCurve`, `FullBodyFrame`), `poses.ts` (позы бодибилдинга),
+  `open-anatomy-map.ts`, `Biomechanics3DView`/`BiomechanicsLabHub`/`BiomechanicsMotionSim`/
+  `BiomechanicsOpenAnatomy3D`/`BiomechanicsFullBody3D`/`BiomechanicsAnatomyPanel`/`BiomechanicsPosesPanel`.
+  В `poses.ts` углы считаются в пиксельном/аспект-пространстве: `PoseFrameSize` (`{width,height}` или
+  `{aspect}`) — 3-й опциональный аргумент `evaluateBodybuildingPose`/`angleDeg` (дефолт 1:1); панель
+  передаёт реальные размеры кадра (`videoWidth/Height`, `naturalWidth/Height`), при `valueDeg === null`
+  подсказка «Угол не рассчитан — проверьте кадр и видимость точек…». В `open-anatomy-map.ts` —
+  `comToOpenAnatomyPosition` (`{x:-z,y,z:x}` без зеркалирования, `z>0` справа → `x<0`), `shoulder: []`
+  (не дельты), `ANATOMY_CATEGORY_LABELS_RU`/`anatomyCategoryRu` (12 категорий).
+- **Не трогай** чужие WIP-файлы; коммит/push — только по явной просьбе пользователя.
+- Проверки после правок: `npm run type-check`, `npm run test:biomechanics`, `npm run verify:biomechanics`,
+  при UI — `npm run verify:apk-design` и визуальный QA; при изменении ассетов/каталога —
+  `npm run build:biomechanics-assets`; `npx prettier --check` и `git diff --check`.
+
+## Полное тело: модель и каталоги
+
+Навык покрывает **всё тело**, а не только 7 legacy-суставов физического ядра:
+
+- `references/full-body-joints.json` — **35 суставов/DOF-групп в 8 регионах**:
+  `head_neck` (4: ВНЧС, кранио-цервикальный, атланто-аксиальный, шейный отдел),
+  `trunk` (4: грудной/поясничный отделы, L4–L5, рёберно-позвоночные),
+  `pelvis` (2: крестцово-подвздошный, лонное сочленение),
+  `shoulder_girdle` (3: грудино-ключичный, акромиально-ключичный, лопаточно-грудной),
+  `upper_limb` (4: плечевой, локтевой, проксимальный и дистальный лучелоктевые),
+  `hand` (7: лучезапястный, ПКС/ПМС/МФС большого пальца, ПФС/СФС/ДФС пальцев),
+  `lower_limb` (6: тазобедренный, коленный, пателлофеморальный, проксимальный/дистальный
+  тибиофибулярные, голеностопный),
+  `foot` (5: подтаранный, поперечно-предплюсневый, предплюсне-плюсневые, плюснефаланговые, МФС
+  пальцев).
+- У каждого сустава есть `dof[]` (ось/плоскость/подпись) и `engine`:
+  `supported: true` только у 7 legacy `JointKey`/`LEGACY_JOINT_KEYS` (`ANKLE, KNEE, HIP, LUMBAR_L4_L5,
+SHOULDER, ELBOW, WRIST`) и только для их **primary DOF**; остальные 28 суставов и все не-основные DOF
+  помечены `requiresEngineExtension: true`. В `types.ts` `FullBodyJointKey` уже содержит 35 ID
+  (`JointKey = FullBodyJointKey` — совместимый алиас, 7 legacy — подмножество), а каталог упражнений
+  валидирует 7 legacy.
+- `references/full-body-muscles.json` — **107 пучков**: 34 существующих (`engine: "existing"`,
+  синхронно с `MUSCLE_CATALOG`) + 73 предложенных для полного тела (голова/шея, глубокие мышцы
+  корпуса и таза, ротаторная манжета, предплечье/кисть, глубокая ротация бедра, стопа). Это
+  таксономия ID/групп/суставов без выдуманных moment arms/ROM/активаций. Копии каталогов для движка —
+  `src/data/biomechanics/full-body-joints.json` и `full-body-muscles.json` (идентичны references).
+- Полнота тела в спеке: `modelScope: "FULL_BODY"` + `bodyCoverage` со всеми 8 регионами (и объявленным
+  суставом в каждом регионе); для локальных движений допустим `REGIONAL`/`JOINT`.
+- **Правило честности:** физическое ядро (обратная динамика) считает 7 legacy-суставов и 34 пучка.
+  Слой полного тела `full-body.ts` (итерация 3) даёт **кинематику 35 суставов и нормированную модельную
+  оценку 107 пучков** (0..1, PULL, не Ньютоны и не физиологическая сила), но **не** полную обратную
+  динамику Ньютона–Эйлера для 28 новых суставов/73 proposed. `requiresEngineExtension` в спеке остаётся
+  честной пометкой «сверх 7 legacy/34»; в кадре `FullBodyFrame.engineSupport` для `straight-punch` —
+  `{supportedJoints: 7, extensionJoints: 13}`.
+
+## Пайплайн (0–7)
+
+### 0. Pre-flight (только чтение)
+
+1. Прочитай `docs/biomechanics-execution-report.md`, `docs/biomechanics_integration_plan.md`,
+   `references/engine-and-ui-contract.md`, `body-map/references/3d-anatomy-rig.md` этого же репо.
+2. Посмотри `src/engines/biomechanics/{types,simulator,kinematics,muscles,exercises,full-body,poses,glb}.ts`,
+   `Biomechanics3DView.tsx`, `BiomechanicsMotionSim.tsx` (+ `.css`), `BiomechanicsOpenAnatomy3D.tsx`,
+   `BiomechanicsFullBody3D.tsx`, `BiomechanicsAnatomyPanel.tsx`, `BiomechanicsPosesPanel.tsx`,
+   `BiomechanicsLabHub.tsx`, `src/data/biomechanics/open-anatomy-map.ts`, `scripts/build-biomechanics-assets.mjs`,
+   `scripts/build-biomechanics-exercises.mjs`, `tools/he-verify/src/biomechanics.rs`.
+3. Проверь `git status` — не затирай чужие незакоммиченные правки (модуль биомеханики может быть
+   в параллельной сессии).
+
+### 1. Текст → `MovementSimSpec` (JSON, полное тело)
+
+Скопируй полную структуру из `examples/straight-punch.spec.json` (или создай по
+`references/spec-schema.md`) в `src/data/biomechanics/motion-sim/<slug>.json` — папка уже есть, в ней
+лежит копия примера `straight-punch.spec.json` (её использует UI/тесты).
+
+Заполни:
+
+- `sourceText` — дословное описание пользователя; не подменяй пересказом.
+- `modelScope` (`FULL_BODY`/`REGIONAL`/`JOINT`), `bodyCoverage` (8 регионов для FULL_BODY),
+  `plane`/`primaryPlane`, `durationSec`, `phases` (0…100%, подписи: стойка → загрузка → разгон →
+  контакт → возврат).
+- `kineticChain` (порядок звеньев от опоры/контакта к конечному эффектору), `contacts` (опора/цель,
+  сторона).
+- `joints[]`: `{ joint, dof, role, minDeg, maxDeg, requiresEngineExtension?, curve }`. Для
+  мульти-DOF сустава (`THORACIC_SPINE`, `HIP`, `SHOULDER`, `WRIST`, `FINGER_MCP`, …) **обязательно
+  указывай `dof`** из `full-body-joints.json`; кривые `startDeg/bottomDeg/endDeg` или `keys[]`
+  (`phasePct` по возрастанию, `deg`).
+  - Поддерживаемый текущим движком primary DOF: `ANKLE.dorsiflexion_plantarflexion`,
+    `KNEE.flexion_extension`, `HIP.flexion_extension`, `LUMBAR_L4_L5.flexion_extension`,
+    `SHOULDER.flexion_extension`, `ELBOW.flexion_extension`, `WRIST.flexion_extension`.
+  - Всё остальное: `requiresEngineExtension: true`; новые суставы — в `engineExtensions.joints`,
+    не-основные DOF существующих суставов — в `engineExtensions.dofs` (`"SHOULDER.horizontal_adduction"`).
+- `muscles[]`: только `bundleId` из `full-body-muscles.json`; роль (`agonist/antagonist/synergist/
+stabilizer`), суставы (должны быть объявлены в `joints`), `lineOfAction: "PULL"`,
+  `tensionSign: "NONNEGATIVE"`. Предложенные пучки — в `engineExtensions.muscleBundles` с
+  `requiresEngineExtension: true`.
+- `assumptions[]` и `limitations[]` — что упрощено (2D/плоскость, отсутствующие DOF, условные углы,
+  3D-перенос сил). Физиологическое число/ROM/угол — только с проверяемым источником (`research`,
+  PubMed/DOI) или пометкой «иллюстративно».
+- `timeline`/`viewer` — пауза/перемотка, HUD углов каждого сустава, подписи фаз, Heatmap/векторы
+  тяги, камеры/слои.
+
+### 2. Валидация спецификации
+
+```bash
+node .opencode/skills/biomechanics-motion-sim/scripts/validate-motion-spec.mjs <path-to-spec.json>
+```
+
+Скрипт проверяет схему, фазы, конечность углов, соответствие `full-body-joints.json`/`muscles.json`,
+`FULL_BODY`-покрытие 8/8 регионов, `lineOfAction: PULL`, неотрицательное натяжение,
+`requiresEngineExtension` + `engineExtensions.{joints,dofs,muscleBundles}`. `knownEngineJoints()`
+читает `LEGACY_JOINT_KEYS` из `types.ts` — 7 legacy primary DOF. `NOTE` об `engineExtensions` — не
+ошибка, а честная граница: расширение сверх 7 legacy `JointKey`/34 пучков; в движке это
+кинематико-нормированный слой `full-body.ts` (35 суставов/107 пучков, не полная физика ОД).
+
+Пример `straight-punch.spec.json` валиден (exit 0):
+
+```
+OK: straight_punch_right — FULL_BODY, тело 8/8, 6 фаз, 20 суставов/DOF (поддерживаемых 7), 31 мышц, 1.6s, pullOnly=true
+NOTE: расширение движка (engineExtensions, 31): ... — сверх 7 legacy JointKey/34 пучков; в движке это кинематико-нормированный слой full-body.ts (35 суставов/107 пучков, не полная физика ОД).
+```
+
+Ошибки исправь до кода; `NOTE` — сигнал, что без расширения физического ядра возможна только явно
+упрощённая/нормированная модель.
+
+### 3. Выбери путь интеграции
+
+**A. Движение укладывается в существующую модель упражнения** (legacy 7 суставов, штанга/гантели/блоки,
+сагиттальная/фронтальная плоскость):
+
+- Конфигурацию добавляй в генератор `scripts/build-biomechanics-exercises.mjs`, не редактируй
+  сгенерированные `src/data/biomechanics/exercises.json` и `public/biomechanics/exercises.json` руками;
+  затем `npm run build:biomechanics-assets`.
+- Симуляция: `simulateExercise({ exercise, anthropometry, phasePct, ... })` и
+  `simulateExerciseCurve(...)`; в `SimulationFrame` есть `pose.angles`, `pose.jointAngles`, `dynamics`,
+  `activations`, `heatmap`.
+- UI: `BiomechanicsLabHub.tsx` уже умеет выбирать упражнение, `phase`/`playing`/`speed`, передаёт
+  `SimulationFrame` в `Biomechanics3DView` (слои, Heatmap, силы, траектория, Ghost, камеры).
+
+**B. Движение/анатомия выходит за legacy-модель упражнения** (удар, бросок, ротация корпуса, полный
+body, лопатка/ключица, предплечье, кисть, стопа):
+
+- Слой полного тела уже реализован: `src/engines/biomechanics/full-body.ts` — `FULL_BODY_REGIONS/JOINTS/
+MUSCLES`, `evaluateFullBodyCurve(curve, phasePct)` (start/bottom/end + `keys[]`, clamp 0..100),
+  `validateFullBodyMotionSpec(spec)` (не бросает, возвращает `errors[]`), `simulateFullBodyMotion(spec,
+phasePct, opts)` (бросает понятную ошибку на невалидной спеке), `simulateFullBodyCurve(spec, {stepPct?,
+durationSec?, anthropometry?})` (по умолчанию шаг 5 → 21 кадр; UI — шаг 1 → 101 кадр). `FullBodyFrame`:
+  `phasePct`, `tSec`, `durationSec`, `phaseLabel`, `modelScope`, `bodyCoverage`, `joints[]` (35 уникальных:
+  `specified:true` + нулевые `specified:false`; парные LEFT/RIGHT, срединные MIDLINE), `muscles[]` (все 107;
+  незаявленные — `role:'idle'`, tension/activation 0), `centerOfMass`, `contacts[]`, `catalog 35/107/8`,
+  `engineSupport`, `modelNote`. Спека кладётся в `src/data/biomechanics/motion-sim/<slug>.json` (пример —
+  `straight-punch.spec.json`).
+- Это **кинематико-нормированный слой**: мышцы только PULL, `tensionNorm`/`activationNorm` 0..1 (не
+  Ньютоны и не физиологическая сила), `pullLine {origin, insertion}` (вектор в UI — insertion → origin).
+  Existing-пучки берут коэффициенты из `MUSCLE_CATALOG` (`getBundleDef`/`momentArmAt`/
+  `normalizedFiberLength`/`forceLengthFactor`), proposed — явно помеченная нормированная модельная оценка
+  (`note` содержит «нормированная модельная оценка… не физиологическая сила»). Полная обратная динамика
+  моментов/GRF остаётся для 7 legacy-суставов/32 упражнений; для физики новых суставов расширяй
+  `kinematics.ts`/`inverse-dynamics.ts`/`muscles.ts` (`MUSCLE_CATALOG`) с проверяемыми источниками и
+  тестами, обновляя `engine.supported` в `full-body-joints.json`/`full-body-muscles.json` (и копиях в
+  `src/data/biomechanics/`).
+- UI полного тела: `BiomechanicsMotionSim.tsx` + `BiomechanicsMotionSim.css` (`Motion Studio`, scoped `.bm-*`,
+  тёмный blueprint в любой теме) встроен в `BiomechanicsLabHub.tsx` в секции `sim` (`data-biomech-motion-sim-block`);
+  в `sim` два взаимоисключающих режима (один WebGL-контекст): `fullbody` (Motion Studio) и `exercise`
+  (3D-вьюер упражнения), переключатель `biomech-sim-mode-fullbody|exercise`. Шапка (хлебные крошки, чипы
+  `FULL_BODY`, `PULL-only`, `35 суставов · 65 DOF`, `107 пучков`, `8/8 регионов`), 5 табов
+  (`role=tablist/tab/tabpanel`, `aria-selected`, Arrow/Home/End; панели в DOM, неактивные `hidden`;
+  `motion-tab-*`/`motion-panel-*`): `Сводка`, `Пучки (31)`, `Суставы (20)`, `Кривые`, `Методика`.
+  Сцена `motion-stage`:
+  - **по умолчанию HQ Open Anatomy 3D** (`motion-stage-hq`, `data-scene="webgl-hq"`): `BiomechanicsOpenAnatomy3D`
+    (`motion-anatomy-3d`/`open-anatomy-canvas`) — open-anatomy-3d (147 структур, 128 мешей, 41 группа мышц,
+    ~1.03 млн треуг., Meshopt+quantization), статическая анатомическая поза; Heatmap по 41 группе из
+    `FullBodyFrame` (`activationByAnatomyKey`), выбранная группа amber `#fbbf24`, flesh `#9b4a3f`, слои
+    кожа/скелет/мышцы (органы/сосуды/нервы по умолчанию скрыты), пол M/F; 3 ракурса `3/4 | Сбоку | Спереди`
+    (`motion-view-oblique|side|front`), тумблеры Метки/Тяга/ЦМ/Сетка (`motion-toggle-labels|pull|com|grid`),
+    зум 1..2.2 `motion-zoom-in|out|fit` (цели ≥44px), raycast по мышцам → выбор; в jsdom/без WebGL — fallback
+    `open-anatomy-fallback` и прежний SVG (`data-scene="svg-fallback"`).
+  - **опционально «Кинематика»** (`motion-stage-kinematic`): `BiomechanicsFullBody3D` — синтетический риг
+    `anatomy_athlete.glb` (35 костей/107 пучков) с анимацией по фазам; SVG-сцена (`motion-svg` 600×460) с
+    3 ракурсами, силуэтом, линиями тяги (порог `motion-pull-threshold` 0..0.5 + `motion-pull-counter`),
+    «брюшком»/выноской выбранного пучка, compact-режимом ≤719px и бюджетом узлов ≤380 (факт ~280) остаётся
+    для режима «Кинематика» и fallback.
+  - Инспектор: `motion-selected-muscle` (активация/tension 0..1, mode, role, source, joints, PULL, note;
+    значение и бар `tensionNorm` окрашены по `tensionNorm`, не по `activationNorm`), `motion-phase-card`,
+    `motion-mini-stats`, 31 кнопка пучка `motion-muscle-<bundleId>`, таблица 20 строк
+    `motion-angle-<joint>-<dof>` + `motion-joint-btn-*`, график `motion-curve-select`/`motion-curve-chart`/
+    `motion-curve-path`/`motion-curve-current`, «Методика» (`modelNote`, assumptions/limitations,
+    `engineSupport 7/13`, 8 регионов, PULL, дисклеймер). Таймлайн `motion-timeline` (слайдер 0–100% шаг 1,
+    6 фаз-чипов, Play/Pause, ±1%, скорости 0.25/0.5/1, `prefers-reduced-motion`: автоплей не стартует, шаг 2%),
+    футер `motion-catalog` 35/107 и 8/8, `motion-engine-support`, `motion-model-note`. Всё в `useMemo`, без
+    `Math.random`/`Date.now`/внешних URL. **Честно:** HQ-модель статична (не анимируется по фазам — меняются
+    Heatmap/выбор), маппинг Heatmap групповой 41 vs 107 (часть proposed-групп без меша), SVG-фолбэк схематичен
+    (на 390px подписи ~9.4px, значения дублируются в инспекторе).
+- 3D-риг (совместно с `body-map`): `anatomy_athlete.glb` — 35 костей/107 `muscle_*`/109 sub-mesh (2.44 МБ);
+  `Biomechanics3DView` (режим `exercise`) получает `selectedBundleId={selectedBundle}` (HUD `biomech-3d-hud`,
+  `biomech-3d-selected`/`biomech-3d-hint`), `fullBodyFrame` пока не передаётся; поза/силы упражнения по-прежнему
+  из legacy `SimulationFrame`. 3D полного тела теперь в Motion Studio: HQ Open Anatomy (статика + Heatmap) или
+  «Кинематика» (анимация синтетического рига по фазам). Имена костей/мешей сохраняй для совместимости,
+  `validateAnatomyGlb`/bind-поза/стороны мышц — в тестах; 73 proposed-пучка — параметрические loft-приближения,
+  не анатомически точные формы; атрибуция Open Anatomy (BodyParts3D/HuBMAP/MakeHuman, CC BY 4.0) обязательна.
+- Если новый кадр совместим с `SimulationFrame` — отдай его в `Biomechanics3DView`; 2D/SVG-схему используй как
+  честный fallback (так Motion Studio работает без WebGL), а не как замену 3D.
+- Интерактивность панели: таймлайн `input[type=range]` 0–100%, Play/Pause, скорость, HUD углов
+  **каждого** объявленного сустава, подписи фаз, выбор пучка (Heatmap + сила/момент), векторы тяги.
+  Для Motion Studio — CSS-файл scoped `.bm-*`, цели ≥44px, aria (`role="img"`, один `aria-live` на подписи
+  фазы), `prefers-reduced-motion`, safe-area; при скрытии/размонтировании — пауза rAF и `dispose()` GPU.
+  Смежные состояния Hub: таймер фазы тикает только при `section === 'sim'`; `changeSimMode` при
+  `exercise → fullbody` сбрасывает `immersive` и вызывает `exitNativeFullscreen()`; 2-фото скан —
+  `loadImageWithTimeout` (10 с), `AbortSignal`, `mountedRef`/`photoScanSeqRef`, очистка objectURL;
+  `runWhatIf` чистит таймер; file-input сбрасывает `value`.
+
+### 4. Контракт «мышца только тянет»
+
+- Сила пучка — только натяжение `T ≥ 0` вдоль линии прикрепления; плечо `r` даёт момент `τ = r × T`.
+  Противоположный момент создаёт антагонист или внешняя нагрузка; пассивное растяжение — отдельно и
+  только если реально моделируется.
+- Активация — из `computeMuscleActivations` (0…1, PCSA / moment arm / force-length), не «на глаз»;
+  вектор тяги рисуй от точки прикрепления к началу, а не «толчок».
+- В спецификации каждый пучок: `lineOfAction: "PULL"`, `tensionSign: "NONNEGATIVE"`; валидатор
+  отвергает `push` и отрицательное натяжение.
+- Числа силы/момента/активации — выход модели/демо; помечай «модельная оценка», не медицинский факт.
+  Для полного тела `tensionNorm`/`activationNorm` — безразмерная нормированная оценка 0..1 (PULL, ≥0),
+  не Ньютоны; proposed-пучки в `note` помечены «нормированная модельная оценка… не физиологическая сила»,
+  existing используют коэффициенты `MUSCLE_CATALOG`.
+
+### 5. Интерактивность и доступность
+
+Обязательный минимум:
+
+- **Пауза/воспроизведение**, **перемотка** 0–100% (или по времени), скорость;
+- **Углы каждого сустава** в текущей фазе (HUD/таблица) + подпись фазы;
+- **Мышцы:** Heatmap/выбор пучка, направление тяги, agonist/antagonist;
+- **3D/2D:** камеры/пресеты (сагиттальная/фронтальная/3/4/сзади), слои (кожа/мышцы/скелет), при
+  наличии — Ghost Overlay/траектория;
+- **Доступность:** клавиатурное управление таймлайном, `aria-label`/`role="img"`, контраст AA, тапы
+  ≥44px, `prefers-reduced-motion`, safe-area, без горизонтального overflow на 390×844;
+- **Производительность/утечки:** один rAF, пауза при скрытой вкладке/секции, `dispose()` текстур,
+  материалов, геометрий, PMREM/рендерера; офлайн.
+
+В текущей реализации полного тела `BiomechanicsMotionSim` (Motion Studio) закрывает таймлайн/фазы/углы/пучки/
+график и 3D: HQ Open Anatomy 3D по умолчанию (статическая поза + Heatmap по 41 группе) и опциональную
+«Кинематику» (анимация синтетического рига 35/107 по фазам); SVG-схема — честный fallback без WebGL.
+
+### 6. Тесты и проверки
+
+- Юнит-тесты (`src/engines/biomechanics/__tests__/`): детерминизм (одинаковый phase → одинаковый
+  кадр), конечные углы/моменты, `T ≥ 0`, границы 0/100%, все объявленные суставы/DOF имеют угол,
+  `requiresEngineExtension` реально проверяется/помечается, ключевые фазы (контакт/пик), полное
+  покрытие 8 регионов. Для полного тела — `full-body.test.ts` (22: каталог 35/8/107, existing 34 /
+  proposed 73, `JointKey` 35 / `LegacyJointKey` 7, интерполяция `keys`/start-bottom-end, валидатор
+  включая timeline/assumptions/`FULL_BODY`-регионы суставами, все 35/107 в кадре, LEFT/RIGHT,
+  детерминизм, PULL/≥0, ЦМ/контакты, ошибка на невалидной спеке, `simulateFullBodyCurve`, пример
+  `straight-punch`), `full-body-rig.test.ts` (4: манифест 35/107, копии равны, `validateRigManifest`,
+  `validateAnatomyGlb`/`validateGlbBufferLayout`, skin 35, bind-поза, все `muscle_<id>` в GLB, equipment) и
+  `poses.test.ts` (21: аспект `PoseFrameSize` 1280×778, подсказка при `valueDeg === null`, критерии,
+  симметрия, `free`/`no_person`).
+- UI-тесты (Vitest + jsdom, 5 файлов / 87): `biomechanics-motion-sim.test.tsx` (18: счётчики 35/107/8 и
+  2D-проекция; slider/клик фазы; Play/Pause/cleanup; reduced-motion; 5 табов и Arrow/Home/End; выбор пучка/
+  сустава; значение и бар `tensionNorm` окрашены по `tensionNorm` (не `activationNorm`); график и combobox
+  без нативного select; тумблеры/зум; порог тяги; 3 ракурса; сегменты/ореолы/брюшко/выноска; compact ≤719px;
+  HQ Open Anatomy по умолчанию + переключатель HQ/«Кинематика» с SVG-фолбэком в jsdom; встраивание в Hub
+  без изменения 7 секций; `BiomechanicsFullBody3D` — манифест 35 костей и единичные кватернионы на
+  0/25/50/75/100%, поза Hips/конечностей/Chest), `biomechanics-lab-hub.test.tsx` (11: 7 секций, режимы sim,
+  32 упражнения, 3D fallback, демо/дневник/Custom Builder/таймлайн; таймер фазы только в `section === 'sim'`,
+  сброс `immersive` при `exercise → fullbody`, 2-фото скан с таймаутом 10 с/`AbortSignal`/очисткой objectURL),
+  `biomechanics-video-studio.test.tsx` (24: + отмена при `active=false`, Split-Screen только на `scene3d`,
+  `jumpToDefect` = PTS первого кадра + `timestampMs`, очистка live при раннем отказе, гонка burn-in),
+  `biomechanics-poses-panel.test.tsx` (26: + аспект реального кадра, подсказка при `valueDeg === null`,
+  гонка камеры `cameraStartingRef`/`cameraSessionRef`/`activeRef`), `biomechanics-open-anatomy.test.tsx` (8:
+  `comToOpenAnatomyPosition`, `shoulder: []`, русские категории, `chooseSex`/`key={sex}`, OrbitControls
+  `resetDir`/pan). Итого `test:biomechanics` — 13 файлов / 218 тестов (движок 8/131 + UI 5/87). Последний
+  прогон фиксирует lead в `docs/biomechanics-execution-report.md`.
+- Команды:
+
+```bash
+node .opencode/skills/biomechanics-motion-sim/scripts/validate-motion-spec.mjs src/data/biomechanics/motion-sim/<slug>.json
+npm run type-check                 # tsgo --noEmit (fallback: type-check:tsc)
+npm run test:biomechanics          # 13 файлов / 218 тестов (8 движок 131 + 5 UI 87)
+npm run verify:biomechanics        # Rust CLI tools/he-verify (41 prod-файл)
+npm run verify:apk-design          # при UI/APK-правках
+npm run build                      # при UI/движке; exit 0 (проверено verifier 26.12: sync-скрипты OK, PWA 353 entries); прямой vite build тоже OK
+npx prettier --check <изменённые файлы>
+git diff --check
+```
+
+Дополнительно при 3D/ассетах — `npm run build:biomechanics-assets` и проверка `GLTFLoader`+`MeshoptDecoder`
+(HQ Open Anatomy) / `GLTFLoader` (риг). Визуальный QA — 390×844 и 1440×900 (light/dark/amoled).
+`npm run build` → exit 0 (проверено verifier 26.12: sync-скрипты OK, PWA 353 entries); прямой
+`node --max-old-space-size=8192 ./node_modules/vite/bin/vite.js build` тоже OK. Ранее временно падал на
+чужом `sync:exercise-media` (manifest v2 vs v1), блокер снят внешней сессией. `type-check:tests` — 3
+чужие ошибки в arm-тестах (`arm-variants.test.ts` 1, `arm-top-tier-residuals-2026-12-26.test.tsx` 2),
+наши файлы 0; `type-check` (tsgo) — exit 0; `test:biomechanics` — `Test Files 13 passed (13)`,
+`Tests 218 passed (218)`; `verify:biomechanics` / `verify:apk-design` — OK; валидатор `straight-punch` —
+OK. Для крупных изменений — независимый reviewer/verifier.
+
+### 7. Отчёт
+
+Верни: (1) что построено — путь к спеке, файлы движка/UI/тестов; (2) как работает — фазы, суставы/DOF,
+мышцы, где показано «только тяга»; (3) чем подтверждено — команды и решающие строки вывода, включая
+вывод валидатора; (4) честные ограничения — какие DOF/числа условны, какие `engineExtensions` ещё не
+реализованы, нужен ли HD-ассет/физическое устройство; (5) следующий шаг. Не коммить и не пушь без
+явной просьбы.
+
+## Быстрые факты о модуле (для ориентира)
+
+- Каталог: 32 упражнения в `src/data/biomechanics/exercises.json` (генерируется
+  `scripts/build-biomechanics-exercises.mjs`), 34 пучка в `muscles.ts` (физическое ядро); каталоги
+  полного тела — 35 суставов/8 регионов и 107 пучков (34 existing + 73 proposed) в
+  `src/data/biomechanics/full-body-{joints,muscles}.json`; манифест — 35 костей / 107 пучков,
+  `anatomy_athlete.glb` 2.44 МБ (109 sub-mesh, 35 костей, 107 `muscle_*`), `equipment_atlas.glb` 0.04 МБ;
+  HQ Open Anatomy 3D — `open-anatomy-male.glb` 7 614 076 Б, `open-anatomy-female.glb` 8 134 732 Б
+  (Meshopt+quantization, ~1.03 млн треуг., 128 мешей, 147 структур/41 группа мышц, статическая поза).
+- `simulateExerciseCurve` отдаёт `frames[]`, `muscleSummaries`, пики моментов/активации;
+  `simulateFullBodyCurve` — `frames[]` (по умолчанию 21, UI 101), `peakJointAngleDeg`,
+  `peakMuscleTensionNorm`, `jointCount`/`muscleCount`; `straight-punch` в кадре: 35 суставов, 107 пучков,
+  `engineSupport 7/13`.
+- Замки: 13 тест-файлов / 218 тестов (движок 8/131 + UI 5/87: lab-hub 11, motion-sim 18, video-studio 24,
+  poses-panel 26, open-anatomy 8; история 6/89 → 9/129 → 13/189 → 13/218); guard — Rust CLI `tools/he-verify`
+  (`npm run verify:biomechanics`, 41 prod-файл: 29 TS движка включая `poses.ts`/`index.ts` + 9
+  `Biomechanics*.tsx` + `thermal-native.ts` + 2 build-скрипта; `open-anatomy-map.ts` и
+  `BiomechanicsVideoOverlay.ts` в фильтр не входят, проверены вручную — запрещённых паттернов нет;
+  ≥107 пучков, ≥35 костей, ≥107 `muscle_*`, ≥35 суставов скина, 109 PBR с `normalTexture`, 3 текстуры,
+  0 primitive).
+- Ограничения: полное тело — кинематико-нормированный слой (не полная физика ОД для 28 новых суставов/73
+  proposed); HQ Open Anatomy статична (Heatmap/выбор, без анимации по фазам; анимация фаз — только в
+  опциональной «Кинематике» на синтетическом риге), маппинг Heatmap групповой 41 vs 107; ~1.03M треуг. —
+  FPS/RAM на физическом GPU/Android не измерялись; `Biomechanics3DView` упражнения — legacy
+  `SimulationFrame`; вкладка «Позы» — скрининговая оценка (не судейская/не медицинская), `free` без вердикта.
+- Подробности: `references/spec-schema.md`, `references/engine-and-ui-contract.md`,
+  `references/full-body-joints.json`, `references/full-body-muscles.json`,
+  `examples/straight-punch.spec.json`; 3D-контракт — `body-map/references/3d-anatomy-rig.md`.
+
+## Профильные навыки (загружай по вопросу)
+
+- `biomechanics-engine` — правки самого движка/инвариантов; `biomechanics-testing-qa` — тесты/QA/эмулятор;
+  `biomechanics-anatomy-content` — наполнение анатомии/каталога с источниками; `biomechanics-cv-video` — видео/CV;
+  `biomechanics-scoring-rehab` — оценка/дефекты/What-If/Safe Zone; `biomechanics-data-export` — хранение/бэкап/экспорт;
+  `biomechanics-3d-ui` — 3D-вьюер/UX/производительность; `biomechanics-safety-medical` — медицинские границы;
+  `biomechanics-integrations` — внешние форматы/устройства; `biomechanics-i18n` — RU/EN; `biomechanics-video-content` — эталонные медиа.
+  Все они доступны в `.opencode/skills/`; при 3D-работе всё равно загружай `body-map` вместе с этим навыком.

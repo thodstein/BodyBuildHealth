@@ -1,0 +1,1802 @@
+{
+  "schemaVersion": "1.0",
+  "asset": {
+    "model": "models/anatomy_athlete.glb",
+    "equipmentModel": "models/equipment_atlas.glb",
+    "upAxis": "Y",
+    "units": "meters",
+    "generator": "scripts/build-biomechanics-assets.mjs (Node.js, no Python)",
+    "license": "Reference rig synthesized for BodyBuildHealth; anatomical nomenclature compatible with Z-Anatomy / BodyParts3D (CC-BY-SA 4.0 attribution preserved for any external HD replacement).",
+    "hdPack": "Optional HD pack: replace with Z-Anatomy/BodyParts3D mesh + Draco geometry compression + KTX2/Basis textures; keep bone names/sub-mesh names from this manifest."
+  },
+  "mediapipeMapping": {
+    "0": "nose",
+    "1": "left_eye_inner",
+    "2": "left_eye",
+    "3": "left_eye_outer",
+    "4": "right_eye_inner",
+    "5": "right_eye",
+    "6": "right_eye_outer",
+    "7": "left_ear",
+    "8": "right_ear",
+    "9": "mouth_left",
+    "10": "mouth_right",
+    "11": "left_shoulder",
+    "12": "right_shoulder",
+    "13": "left_elbow",
+    "14": "right_elbow",
+    "15": "left_wrist",
+    "16": "right_wrist",
+    "17": "left_pinky",
+    "18": "right_pinky",
+    "19": "left_index",
+    "20": "right_index",
+    "21": "left_thumb",
+    "22": "right_thumb",
+    "23": "left_hip",
+    "24": "right_hip",
+    "25": "left_knee",
+    "26": "right_knee",
+    "27": "left_ankle",
+    "28": "right_ankle",
+    "29": "left_heel",
+    "30": "right_heel",
+    "31": "left_foot_index",
+    "32": "right_foot_index"
+  },
+  "rig": {
+    "root": "Hips",
+    "bones": [
+      {
+        "name": "Hips",
+        "humanoid": "Hips",
+        "parent": null,
+        "pos": [
+          0,
+          0.98,
+          0
+        ],
+        "mpFrom": 23,
+        "mpTo": 24,
+        "restDir": [
+          0,
+          1,
+          0
+        ]
+      },
+      {
+        "name": "Spine",
+        "humanoid": "Spine",
+        "parent": "Hips",
+        "pos": [
+          0,
+          1.1,
+          0
+        ],
+        "mpFrom": 23,
+        "mpTo": 11,
+        "restDir": [
+          0,
+          1,
+          0
+        ]
+      },
+      {
+        "name": "Chest",
+        "humanoid": "Chest",
+        "parent": "Spine",
+        "pos": [
+          0,
+          1.32,
+          0
+        ],
+        "mpFrom": 11,
+        "mpTo": 12,
+        "restDir": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "Neck",
+        "humanoid": "Neck",
+        "parent": "Chest",
+        "pos": [
+          0,
+          1.5,
+          0
+        ],
+        "mpFrom": 0,
+        "mpTo": 11,
+        "restDir": [
+          0,
+          1,
+          0
+        ]
+      },
+      {
+        "name": "Head",
+        "humanoid": "Head",
+        "parent": "Neck",
+        "pos": [
+          0,
+          1.6,
+          0
+        ],
+        "mpFrom": 0,
+        "mpTo": 0,
+        "restDir": [
+          0,
+          1,
+          0
+        ]
+      },
+      {
+        "name": "LeftUpperArm",
+        "humanoid": "LeftArm",
+        "parent": "Chest",
+        "pos": [
+          -0.2,
+          1.43,
+          0
+        ],
+        "mpFrom": 11,
+        "mpTo": 13,
+        "restDir": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "LeftForearm",
+        "humanoid": "LeftForeArm",
+        "parent": "LeftUpperArm",
+        "pos": [
+          -0.22,
+          1.16,
+          0
+        ],
+        "mpFrom": 13,
+        "mpTo": 15,
+        "restDir": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "LeftHand",
+        "humanoid": "LeftHand",
+        "parent": "LeftForearm",
+        "pos": [
+          -0.24,
+          0.9,
+          0
+        ],
+        "mpFrom": 15,
+        "mpTo": 19,
+        "restDir": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "RightUpperArm",
+        "humanoid": "RightArm",
+        "parent": "Chest",
+        "pos": [
+          0.2,
+          1.43,
+          0
+        ],
+        "mpFrom": 12,
+        "mpTo": 14,
+        "restDir": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "RightForearm",
+        "humanoid": "RightForeArm",
+        "parent": "RightUpperArm",
+        "pos": [
+          0.22,
+          1.16,
+          0
+        ],
+        "mpFrom": 14,
+        "mpTo": 16,
+        "restDir": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "RightHand",
+        "humanoid": "RightHand",
+        "parent": "RightForearm",
+        "pos": [
+          0.24,
+          0.9,
+          0
+        ],
+        "mpFrom": 16,
+        "mpTo": 20,
+        "restDir": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "LeftUpperLeg",
+        "humanoid": "LeftUpLeg",
+        "parent": "Hips",
+        "pos": [
+          -0.1,
+          0.94,
+          0
+        ],
+        "mpFrom": 23,
+        "mpTo": 25,
+        "restDir": [
+          0,
+          -1,
+          0
+        ]
+      },
+      {
+        "name": "LeftLowerLeg",
+        "humanoid": "LeftLeg",
+        "parent": "LeftUpperLeg",
+        "pos": [
+          -0.1,
+          0.52,
+          0
+        ],
+        "mpFrom": 25,
+        "mpTo": 27,
+        "restDir": [
+          0,
+          -1,
+          0
+        ]
+      },
+      {
+        "name": "LeftFoot",
+        "humanoid": "LeftFoot",
+        "parent": "LeftLowerLeg",
+        "pos": [
+          -0.1,
+          0.09,
+          0
+        ],
+        "mpFrom": 27,
+        "mpTo": 31,
+        "restDir": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "RightUpperLeg",
+        "humanoid": "RightUpLeg",
+        "parent": "Hips",
+        "pos": [
+          0.1,
+          0.94,
+          0
+        ],
+        "mpFrom": 24,
+        "mpTo": 26,
+        "restDir": [
+          0,
+          -1,
+          0
+        ]
+      },
+      {
+        "name": "RightLowerLeg",
+        "humanoid": "RightLeg",
+        "parent": "RightUpperLeg",
+        "pos": [
+          0.1,
+          0.52,
+          0
+        ],
+        "mpFrom": 26,
+        "mpTo": 28,
+        "restDir": [
+          0,
+          -1,
+          0
+        ]
+      },
+      {
+        "name": "RightFoot",
+        "humanoid": "RightFoot",
+        "parent": "RightLowerLeg",
+        "pos": [
+          0.1,
+          0.09,
+          0
+        ],
+        "mpFrom": 28,
+        "mpTo": 32,
+        "restDir": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "Pelvis",
+        "humanoid": "Pelvis",
+        "parent": "Hips",
+        "pos": [
+          0,
+          0.93,
+          0
+        ],
+        "mpFrom": 23,
+        "mpTo": 24,
+        "restDir": [
+          0,
+          1,
+          0
+        ]
+      },
+      {
+        "name": "Jaw",
+        "humanoid": "Jaw",
+        "parent": "Head",
+        "pos": [
+          0,
+          1.57,
+          0.06
+        ],
+        "mpFrom": 9,
+        "mpTo": 10,
+        "restDir": [
+          0,
+          -1,
+          0
+        ]
+      },
+      {
+        "name": "LeftClavicle",
+        "humanoid": "LeftClavicle",
+        "parent": "Chest",
+        "pos": [
+          -0.06,
+          1.43,
+          0.03
+        ],
+        "mpFrom": 11,
+        "mpTo": 13,
+        "restDir": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "RightClavicle",
+        "humanoid": "RightClavicle",
+        "parent": "Chest",
+        "pos": [
+          0.06,
+          1.43,
+          0.03
+        ],
+        "mpFrom": 12,
+        "mpTo": 14,
+        "restDir": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "LeftScapula",
+        "humanoid": "LeftScapula",
+        "parent": "LeftClavicle",
+        "pos": [
+          -0.12,
+          1.39,
+          -0.07
+        ],
+        "mpFrom": 11,
+        "mpTo": 13,
+        "restDir": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "RightScapula",
+        "humanoid": "RightScapula",
+        "parent": "RightClavicle",
+        "pos": [
+          0.12,
+          1.39,
+          -0.07
+        ],
+        "mpFrom": 12,
+        "mpTo": 14,
+        "restDir": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "LeftFootArch",
+        "humanoid": "LeftFootArch",
+        "parent": "LeftFoot",
+        "pos": [
+          -0.1,
+          0.05,
+          0.03
+        ],
+        "mpFrom": 29,
+        "mpTo": 31,
+        "restDir": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "RightFootArch",
+        "humanoid": "RightFootArch",
+        "parent": "RightFoot",
+        "pos": [
+          0.1,
+          0.05,
+          0.03
+        ],
+        "mpFrom": 30,
+        "mpTo": 32,
+        "restDir": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "LeftToe",
+        "humanoid": "LeftToe",
+        "parent": "LeftFoot",
+        "pos": [
+          -0.1,
+          0.03,
+          0.17
+        ],
+        "mpFrom": 31,
+        "mpTo": 31,
+        "restDir": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "RightToe",
+        "humanoid": "RightToe",
+        "parent": "RightFoot",
+        "pos": [
+          0.1,
+          0.03,
+          0.17
+        ],
+        "mpFrom": 32,
+        "mpTo": 32,
+        "restDir": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "LeftThumb1",
+        "humanoid": "LeftThumb1",
+        "parent": "LeftHand",
+        "pos": [
+          -0.27,
+          0.86,
+          0.035
+        ],
+        "mpFrom": 21,
+        "mpTo": 21,
+        "restDir": [
+          -0.3,
+          -1,
+          0.2
+        ]
+      },
+      {
+        "name": "RightThumb1",
+        "humanoid": "RightThumb1",
+        "parent": "RightHand",
+        "pos": [
+          0.27,
+          0.86,
+          0.035
+        ],
+        "mpFrom": 22,
+        "mpTo": 22,
+        "restDir": [
+          0.3,
+          -1,
+          0.2
+        ]
+      },
+      {
+        "name": "LeftThumb2",
+        "humanoid": "LeftThumb2",
+        "parent": "LeftThumb1",
+        "pos": [
+          -0.292,
+          0.822,
+          0.05
+        ],
+        "mpFrom": 21,
+        "mpTo": 21,
+        "restDir": [
+          -0.3,
+          -1,
+          0.2
+        ]
+      },
+      {
+        "name": "RightThumb2",
+        "humanoid": "RightThumb2",
+        "parent": "RightThumb1",
+        "pos": [
+          0.292,
+          0.822,
+          0.05
+        ],
+        "mpFrom": 22,
+        "mpTo": 22,
+        "restDir": [
+          0.3,
+          -1,
+          0.2
+        ]
+      },
+      {
+        "name": "LeftFingers1",
+        "humanoid": "LeftFingers1",
+        "parent": "LeftHand",
+        "pos": [
+          -0.24,
+          0.84,
+          0.012
+        ],
+        "mpFrom": 19,
+        "mpTo": 17,
+        "restDir": [
+          0,
+          -1,
+          0
+        ]
+      },
+      {
+        "name": "RightFingers1",
+        "humanoid": "RightFingers1",
+        "parent": "RightHand",
+        "pos": [
+          0.24,
+          0.84,
+          0.012
+        ],
+        "mpFrom": 20,
+        "mpTo": 18,
+        "restDir": [
+          0,
+          -1,
+          0
+        ]
+      },
+      {
+        "name": "LeftFingers2",
+        "humanoid": "LeftFingers2",
+        "parent": "LeftFingers1",
+        "pos": [
+          -0.24,
+          0.795,
+          0.014
+        ],
+        "mpFrom": 19,
+        "mpTo": 17,
+        "restDir": [
+          0,
+          -1,
+          0
+        ]
+      },
+      {
+        "name": "RightFingers2",
+        "humanoid": "RightFingers2",
+        "parent": "RightFingers1",
+        "pos": [
+          0.24,
+          0.795,
+          0.014
+        ],
+        "mpFrom": 20,
+        "mpTo": 18,
+        "restDir": [
+          0,
+          -1,
+          0
+        ]
+      }
+    ]
+  },
+  "muscleBundles": [
+    {
+      "bundleId": "rectus_femoris",
+      "mesh": "muscle_rectus_femoris",
+      "layer": "SUPERFICIAL",
+      "groupId": "quadriceps",
+      "joints": [
+        "KNEE",
+        "HIP"
+      ],
+      "region": "thigh_front"
+    },
+    {
+      "bundleId": "vastus_lateralis",
+      "mesh": "muscle_vastus_lateralis",
+      "layer": "SUPERFICIAL",
+      "groupId": "quadriceps",
+      "joints": [
+        "KNEE"
+      ],
+      "region": "thigh_outer"
+    },
+    {
+      "bundleId": "vastus_medialis",
+      "mesh": "muscle_vastus_medialis",
+      "layer": "SUPERFICIAL",
+      "groupId": "quadriceps",
+      "joints": [
+        "KNEE"
+      ],
+      "region": "thigh_inner"
+    },
+    {
+      "bundleId": "vastus_intermedius",
+      "mesh": "muscle_vastus_intermedius",
+      "layer": "DEEP",
+      "groupId": "quadriceps",
+      "joints": [
+        "KNEE"
+      ],
+      "region": "thigh_deep"
+    },
+    {
+      "bundleId": "gluteus_maximus_superior",
+      "mesh": "muscle_gluteus_maximus_superior",
+      "layer": "SUPERFICIAL",
+      "groupId": "glutes",
+      "joints": [
+        "HIP"
+      ],
+      "region": "hip_upper"
+    },
+    {
+      "bundleId": "gluteus_maximus_inferior",
+      "mesh": "muscle_gluteus_maximus_inferior",
+      "layer": "SUPERFICIAL",
+      "groupId": "glutes",
+      "joints": [
+        "HIP"
+      ],
+      "region": "hip_lower"
+    },
+    {
+      "bundleId": "gluteus_medius",
+      "mesh": "muscle_gluteus_medius",
+      "layer": "SUPERFICIAL",
+      "groupId": "glutes",
+      "joints": [
+        "HIP"
+      ],
+      "region": "hip_side"
+    },
+    {
+      "bundleId": "adductor_magnus",
+      "mesh": "muscle_adductor_magnus",
+      "layer": "DEEP",
+      "groupId": "adductors",
+      "joints": [
+        "HIP"
+      ],
+      "region": "thigh_inner"
+    },
+    {
+      "bundleId": "biceps_femoris_longum",
+      "mesh": "muscle_biceps_femoris_longum",
+      "layer": "SUPERFICIAL",
+      "groupId": "hamstrings",
+      "joints": [
+        "HIP",
+        "KNEE"
+      ],
+      "region": "thigh_back_outer"
+    },
+    {
+      "bundleId": "biceps_femoris_breve",
+      "mesh": "muscle_biceps_femoris_breve",
+      "layer": "DEEP",
+      "groupId": "hamstrings",
+      "joints": [
+        "KNEE"
+      ],
+      "region": "thigh_back_lower"
+    },
+    {
+      "bundleId": "semitendinosus_semimembranosus",
+      "mesh": "muscle_semitendinosus_semimembranosus",
+      "layer": "SUPERFICIAL",
+      "groupId": "hamstrings",
+      "joints": [
+        "HIP",
+        "KNEE"
+      ],
+      "region": "thigh_back_inner"
+    },
+    {
+      "bundleId": "erector_spinae_lumbar",
+      "mesh": "muscle_erector_spinae_lumbar",
+      "layer": "DEEP",
+      "groupId": "spinal_erectors",
+      "joints": [
+        "LUMBAR_L4_L5"
+      ],
+      "region": "back_lumbar"
+    },
+    {
+      "bundleId": "erector_spinae_thoracicus",
+      "mesh": "muscle_erector_spinae_thoracicus",
+      "layer": "DEEP",
+      "groupId": "spinal_erectors",
+      "joints": [
+        "LUMBAR_L4_L5"
+      ],
+      "region": "back_thoracic"
+    },
+    {
+      "bundleId": "latissimus_dorsi_superior",
+      "mesh": "muscle_latissimus_dorsi_superior",
+      "layer": "SUPERFICIAL",
+      "groupId": "lats",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "back_upper"
+    },
+    {
+      "bundleId": "latissimus_dorsi_inferior",
+      "mesh": "muscle_latissimus_dorsi_inferior",
+      "layer": "SUPERFICIAL",
+      "groupId": "lats",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "back_lower"
+    },
+    {
+      "bundleId": "trapezius_upper",
+      "mesh": "muscle_trapezius_upper",
+      "layer": "SUPERFICIAL",
+      "groupId": "traps",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "neck_side"
+    },
+    {
+      "bundleId": "trapezius_middle",
+      "mesh": "muscle_trapezius_middle",
+      "layer": "SUPERFICIAL",
+      "groupId": "traps",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "back_scapula"
+    },
+    {
+      "bundleId": "trapezius_lower",
+      "mesh": "muscle_trapezius_lower",
+      "layer": "DEEP",
+      "groupId": "traps",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "back_mid"
+    },
+    {
+      "bundleId": "pectoralis_major_clavicularis",
+      "mesh": "muscle_pectoralis_major_clavicularis",
+      "layer": "SUPERFICIAL",
+      "groupId": "chest",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "chest_upper"
+    },
+    {
+      "bundleId": "pectoralis_major_sternocostalis",
+      "mesh": "muscle_pectoralis_major_sternocostalis",
+      "layer": "SUPERFICIAL",
+      "groupId": "chest",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "chest_mid"
+    },
+    {
+      "bundleId": "pectoralis_major_abdominalis",
+      "mesh": "muscle_pectoralis_major_abdominalis",
+      "layer": "DEEP",
+      "groupId": "chest",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "chest_lower"
+    },
+    {
+      "bundleId": "deltoideus_anterior",
+      "mesh": "muscle_deltoideus_anterior",
+      "layer": "SUPERFICIAL",
+      "groupId": "deltoids",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "shoulder_front"
+    },
+    {
+      "bundleId": "deltoideus_lateralis",
+      "mesh": "muscle_deltoideus_lateralis",
+      "layer": "SUPERFICIAL",
+      "groupId": "deltoids",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "shoulder_side"
+    },
+    {
+      "bundleId": "deltoideus_posterior",
+      "mesh": "muscle_deltoideus_posterior",
+      "layer": "SUPERFICIAL",
+      "groupId": "deltoids",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "shoulder_back"
+    },
+    {
+      "bundleId": "biceps_brachii_longum",
+      "mesh": "muscle_biceps_brachii_longum",
+      "layer": "SUPERFICIAL",
+      "groupId": "biceps",
+      "joints": [
+        "ELBOW",
+        "SHOULDER"
+      ],
+      "region": "arm_front"
+    },
+    {
+      "bundleId": "biceps_brachii_breve",
+      "mesh": "muscle_biceps_brachii_breve",
+      "layer": "DEEP",
+      "groupId": "biceps",
+      "joints": [
+        "ELBOW",
+        "SHOULDER"
+      ],
+      "region": "arm_front_inner"
+    },
+    {
+      "bundleId": "brachialis",
+      "mesh": "muscle_brachialis",
+      "layer": "DEEP",
+      "groupId": "biceps",
+      "joints": [
+        "ELBOW"
+      ],
+      "region": "arm_front_lower"
+    },
+    {
+      "bundleId": "triceps_brachii_lateralis",
+      "mesh": "muscle_triceps_brachii_lateralis",
+      "layer": "SUPERFICIAL",
+      "groupId": "triceps",
+      "joints": [
+        "ELBOW"
+      ],
+      "region": "arm_back_outer"
+    },
+    {
+      "bundleId": "triceps_brachii_medialis",
+      "mesh": "muscle_triceps_brachii_medialis",
+      "layer": "DEEP",
+      "groupId": "triceps",
+      "joints": [
+        "ELBOW"
+      ],
+      "region": "arm_back_lower"
+    },
+    {
+      "bundleId": "triceps_brachii_longum",
+      "mesh": "muscle_triceps_brachii_longum",
+      "layer": "SUPERFICIAL",
+      "groupId": "triceps",
+      "joints": [
+        "ELBOW",
+        "SHOULDER"
+      ],
+      "region": "arm_back_inner"
+    },
+    {
+      "bundleId": "gastrocnemius_medialis",
+      "mesh": "muscle_gastrocnemius_medialis",
+      "layer": "SUPERFICIAL",
+      "groupId": "calves",
+      "joints": [
+        "ANKLE",
+        "KNEE"
+      ],
+      "region": "calf_inner"
+    },
+    {
+      "bundleId": "gastrocnemius_lateralis",
+      "mesh": "muscle_gastrocnemius_lateralis",
+      "layer": "SUPERFICIAL",
+      "groupId": "calves",
+      "joints": [
+        "ANKLE",
+        "KNEE"
+      ],
+      "region": "calf_outer"
+    },
+    {
+      "bundleId": "soleus",
+      "mesh": "muscle_soleus",
+      "layer": "DEEP",
+      "groupId": "calves",
+      "joints": [
+        "ANKLE"
+      ],
+      "region": "calf_deep"
+    },
+    {
+      "bundleId": "tibialis_anterior",
+      "mesh": "muscle_tibialis_anterior",
+      "layer": "SUPERFICIAL",
+      "groupId": "calves",
+      "joints": [
+        "ANKLE"
+      ],
+      "region": "shin_front"
+    },
+    {
+      "bundleId": "sternocleidomastoid",
+      "mesh": "muscle_sternocleidomastoid",
+      "layer": "SUPERFICIAL",
+      "groupId": "neck",
+      "joints": [
+        "CERVICAL_SPINE",
+        "CRANIO_CERVICAL"
+      ],
+      "region": "head_neck_sternocleidomastoid"
+    },
+    {
+      "bundleId": "scalenes",
+      "mesh": "muscle_scalenes",
+      "layer": "DEEP",
+      "groupId": "neck",
+      "joints": [
+        "CERVICAL_SPINE",
+        "COSTOVERTEBRAL"
+      ],
+      "region": "head_neck_scalenes"
+    },
+    {
+      "bundleId": "splenius_capitis_cervicis",
+      "mesh": "muscle_splenius_capitis_cervicis",
+      "layer": "SUPERFICIAL",
+      "groupId": "neck",
+      "joints": [
+        "CERVICAL_SPINE",
+        "CRANIO_CERVICAL"
+      ],
+      "region": "head_neck_splenius_capitis_cervicis"
+    },
+    {
+      "bundleId": "longus_colli",
+      "mesh": "muscle_longus_colli",
+      "layer": "DEEP",
+      "groupId": "neck",
+      "joints": [
+        "CERVICAL_SPINE"
+      ],
+      "region": "head_neck_longus_colli"
+    },
+    {
+      "bundleId": "masseter",
+      "mesh": "muscle_masseter",
+      "layer": "SUPERFICIAL",
+      "groupId": "mastication",
+      "joints": [
+        "TEMPOROMANDIBULAR"
+      ],
+      "region": "head_neck_masseter"
+    },
+    {
+      "bundleId": "temporalis",
+      "mesh": "muscle_temporalis",
+      "layer": "SUPERFICIAL",
+      "groupId": "mastication",
+      "joints": [
+        "TEMPOROMANDIBULAR"
+      ],
+      "region": "head_neck_temporalis"
+    },
+    {
+      "bundleId": "rectus_abdominis",
+      "mesh": "muscle_rectus_abdominis",
+      "layer": "SUPERFICIAL",
+      "groupId": "abdominals",
+      "joints": [
+        "THORACIC_SPINE",
+        "LUMBAR_SPINE",
+        "LUMBAR_L4_L5"
+      ],
+      "region": "trunk_rectus_abdominis"
+    },
+    {
+      "bundleId": "external_oblique",
+      "mesh": "muscle_external_oblique",
+      "layer": "SUPERFICIAL",
+      "groupId": "abdominals",
+      "joints": [
+        "THORACIC_SPINE",
+        "LUMBAR_SPINE",
+        "COSTOVERTEBRAL"
+      ],
+      "region": "trunk_external_oblique"
+    },
+    {
+      "bundleId": "internal_oblique",
+      "mesh": "muscle_internal_oblique",
+      "layer": "SUPERFICIAL",
+      "groupId": "abdominals",
+      "joints": [
+        "THORACIC_SPINE",
+        "LUMBAR_SPINE",
+        "COSTOVERTEBRAL"
+      ],
+      "region": "trunk_internal_oblique"
+    },
+    {
+      "bundleId": "transversus_abdominis",
+      "mesh": "muscle_transversus_abdominis",
+      "layer": "DEEP",
+      "groupId": "abdominals",
+      "joints": [
+        "LUMBAR_L4_L5",
+        "SACROILIAC"
+      ],
+      "region": "trunk_transversus_abdominis"
+    },
+    {
+      "bundleId": "quadratus_lumborum",
+      "mesh": "muscle_quadratus_lumborum",
+      "layer": "DEEP",
+      "groupId": "abdominals",
+      "joints": [
+        "LUMBAR_SPINE",
+        "LUMBAR_L4_L5",
+        "SACROILIAC"
+      ],
+      "region": "trunk_quadratus_lumborum"
+    },
+    {
+      "bundleId": "multifidus",
+      "mesh": "muscle_multifidus",
+      "layer": "DEEP",
+      "groupId": "deep_spine",
+      "joints": [
+        "LUMBAR_L4_L5",
+        "LUMBAR_SPINE",
+        "THORACIC_SPINE"
+      ],
+      "region": "trunk_multifidus"
+    },
+    {
+      "bundleId": "rotatores",
+      "mesh": "muscle_rotatores",
+      "layer": "DEEP",
+      "groupId": "deep_spine",
+      "joints": [
+        "THORACIC_SPINE",
+        "LUMBAR_SPINE"
+      ],
+      "region": "trunk_rotatores"
+    },
+    {
+      "bundleId": "intercostales",
+      "mesh": "muscle_intercostales",
+      "layer": "DEEP",
+      "groupId": "thorax",
+      "joints": [
+        "COSTOVERTEBRAL"
+      ],
+      "region": "trunk_intercostales"
+    },
+    {
+      "bundleId": "diaphragm",
+      "mesh": "muscle_diaphragm",
+      "layer": "DEEP",
+      "groupId": "thorax",
+      "joints": [
+        "COSTOVERTEBRAL",
+        "LUMBAR_L4_L5"
+      ],
+      "region": "trunk_diaphragm"
+    },
+    {
+      "bundleId": "iliocostalis_lumborum",
+      "mesh": "muscle_iliocostalis_lumborum",
+      "layer": "DEEP",
+      "groupId": "spinal_erectors",
+      "joints": [
+        "LUMBAR_SPINE",
+        "LUMBAR_L4_L5"
+      ],
+      "region": "trunk_iliocostalis_lumborum"
+    },
+    {
+      "bundleId": "longissimus_thoracis",
+      "mesh": "muscle_longissimus_thoracis",
+      "layer": "DEEP",
+      "groupId": "spinal_erectors",
+      "joints": [
+        "THORACIC_SPINE",
+        "LUMBAR_SPINE"
+      ],
+      "region": "trunk_longissimus_thoracis"
+    },
+    {
+      "bundleId": "serratus_anterior",
+      "mesh": "muscle_serratus_anterior",
+      "layer": "SUPERFICIAL",
+      "groupId": "shoulder_girdle",
+      "joints": [
+        "SCAPULOTHORACIC",
+        "COSTOVERTEBRAL"
+      ],
+      "region": "trunk_serratus_anterior"
+    },
+    {
+      "bundleId": "pectoralis_minor",
+      "mesh": "muscle_pectoralis_minor",
+      "layer": "DEEP",
+      "groupId": "shoulder_girdle",
+      "joints": [
+        "SCAPULOTHORACIC",
+        "COSTOVERTEBRAL"
+      ],
+      "region": "shoulder_girdle_pectoralis_minor"
+    },
+    {
+      "bundleId": "rhomboid_major",
+      "mesh": "muscle_rhomboid_major",
+      "layer": "DEEP",
+      "groupId": "shoulder_girdle",
+      "joints": [
+        "SCAPULOTHORACIC"
+      ],
+      "region": "shoulder_girdle_rhomboid_major"
+    },
+    {
+      "bundleId": "rhomboid_minor",
+      "mesh": "muscle_rhomboid_minor",
+      "layer": "DEEP",
+      "groupId": "shoulder_girdle",
+      "joints": [
+        "SCAPULOTHORACIC"
+      ],
+      "region": "shoulder_girdle_rhomboid_minor"
+    },
+    {
+      "bundleId": "levator_scapulae",
+      "mesh": "muscle_levator_scapulae",
+      "layer": "DEEP",
+      "groupId": "shoulder_girdle",
+      "joints": [
+        "SCAPULOTHORACIC",
+        "CERVICAL_SPINE"
+      ],
+      "region": "shoulder_girdle_levator_scapulae"
+    },
+    {
+      "bundleId": "subclavius",
+      "mesh": "muscle_subclavius",
+      "layer": "DEEP",
+      "groupId": "shoulder_girdle",
+      "joints": [
+        "STERNOCLAVICULAR"
+      ],
+      "region": "shoulder_girdle_subclavius"
+    },
+    {
+      "bundleId": "supraspinatus",
+      "mesh": "muscle_supraspinatus",
+      "layer": "DEEP",
+      "groupId": "rotator_cuff",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "shoulder_girdle_supraspinatus"
+    },
+    {
+      "bundleId": "infraspinatus",
+      "mesh": "muscle_infraspinatus",
+      "layer": "DEEP",
+      "groupId": "rotator_cuff",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "shoulder_girdle_infraspinatus"
+    },
+    {
+      "bundleId": "teres_minor",
+      "mesh": "muscle_teres_minor",
+      "layer": "DEEP",
+      "groupId": "rotator_cuff",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "shoulder_girdle_teres_minor"
+    },
+    {
+      "bundleId": "subscapularis",
+      "mesh": "muscle_subscapularis",
+      "layer": "DEEP",
+      "groupId": "rotator_cuff",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "shoulder_girdle_subscapularis"
+    },
+    {
+      "bundleId": "teres_major",
+      "mesh": "muscle_teres_major",
+      "layer": "DEEP",
+      "groupId": "shoulder",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "shoulder_girdle_teres_major"
+    },
+    {
+      "bundleId": "coracobrachialis",
+      "mesh": "muscle_coracobrachialis",
+      "layer": "DEEP",
+      "groupId": "shoulder",
+      "joints": [
+        "SHOULDER"
+      ],
+      "region": "upper_limb_coracobrachialis"
+    },
+    {
+      "bundleId": "brachioradialis",
+      "mesh": "muscle_brachioradialis",
+      "layer": "SUPERFICIAL",
+      "groupId": "forearm",
+      "joints": [
+        "ELBOW"
+      ],
+      "region": "upper_limb_brachioradialis"
+    },
+    {
+      "bundleId": "pronator_teres",
+      "mesh": "muscle_pronator_teres",
+      "layer": "SUPERFICIAL",
+      "groupId": "forearm",
+      "joints": [
+        "PROXIMAL_RADIOULNAR",
+        "ELBOW"
+      ],
+      "region": "upper_limb_pronator_teres"
+    },
+    {
+      "bundleId": "pronator_quadratus",
+      "mesh": "muscle_pronator_quadratus",
+      "layer": "DEEP",
+      "groupId": "forearm",
+      "joints": [
+        "PROXIMAL_RADIOULNAR",
+        "DISTAL_RADIOULNAR"
+      ],
+      "region": "upper_limb_pronator_quadratus"
+    },
+    {
+      "bundleId": "supinator",
+      "mesh": "muscle_supinator",
+      "layer": "DEEP",
+      "groupId": "forearm",
+      "joints": [
+        "PROXIMAL_RADIOULNAR",
+        "DISTAL_RADIOULNAR"
+      ],
+      "region": "upper_limb_supinator"
+    },
+    {
+      "bundleId": "flexor_carpi_radialis",
+      "mesh": "muscle_flexor_carpi_radialis",
+      "layer": "SUPERFICIAL",
+      "groupId": "forearm",
+      "joints": [
+        "WRIST"
+      ],
+      "region": "upper_limb_flexor_carpi_radialis"
+    },
+    {
+      "bundleId": "flexor_carpi_ulnaris",
+      "mesh": "muscle_flexor_carpi_ulnaris",
+      "layer": "SUPERFICIAL",
+      "groupId": "forearm",
+      "joints": [
+        "WRIST"
+      ],
+      "region": "upper_limb_flexor_carpi_ulnaris"
+    },
+    {
+      "bundleId": "palmaris_longus",
+      "mesh": "muscle_palmaris_longus",
+      "layer": "SUPERFICIAL",
+      "groupId": "forearm",
+      "joints": [
+        "WRIST"
+      ],
+      "region": "upper_limb_palmaris_longus"
+    },
+    {
+      "bundleId": "flexor_digitorum_superficialis",
+      "mesh": "muscle_flexor_digitorum_superficialis",
+      "layer": "SUPERFICIAL",
+      "groupId": "forearm",
+      "joints": [
+        "WRIST",
+        "FINGER_MCP",
+        "FINGER_PIP"
+      ],
+      "region": "upper_limb_flexor_digitorum_superficialis"
+    },
+    {
+      "bundleId": "flexor_digitorum_profundus",
+      "mesh": "muscle_flexor_digitorum_profundus",
+      "layer": "DEEP",
+      "groupId": "forearm",
+      "joints": [
+        "WRIST",
+        "FINGER_PIP",
+        "FINGER_DIP"
+      ],
+      "region": "upper_limb_flexor_digitorum_profundus"
+    },
+    {
+      "bundleId": "flexor_pollicis_longus",
+      "mesh": "muscle_flexor_pollicis_longus",
+      "layer": "DEEP",
+      "groupId": "forearm",
+      "joints": [
+        "WRIST",
+        "THUMB_IP"
+      ],
+      "region": "upper_limb_flexor_pollicis_longus"
+    },
+    {
+      "bundleId": "extensor_carpi_radialis_longus",
+      "mesh": "muscle_extensor_carpi_radialis_longus",
+      "layer": "SUPERFICIAL",
+      "groupId": "forearm",
+      "joints": [
+        "WRIST"
+      ],
+      "region": "upper_limb_extensor_carpi_radialis_longus"
+    },
+    {
+      "bundleId": "extensor_carpi_radialis_brevis",
+      "mesh": "muscle_extensor_carpi_radialis_brevis",
+      "layer": "DEEP",
+      "groupId": "forearm",
+      "joints": [
+        "WRIST"
+      ],
+      "region": "upper_limb_extensor_carpi_radialis_brevis"
+    },
+    {
+      "bundleId": "extensor_carpi_ulnaris",
+      "mesh": "muscle_extensor_carpi_ulnaris",
+      "layer": "SUPERFICIAL",
+      "groupId": "forearm",
+      "joints": [
+        "WRIST"
+      ],
+      "region": "upper_limb_extensor_carpi_ulnaris"
+    },
+    {
+      "bundleId": "extensor_digitorum",
+      "mesh": "muscle_extensor_digitorum",
+      "layer": "SUPERFICIAL",
+      "groupId": "forearm",
+      "joints": [
+        "WRIST",
+        "FINGER_MCP",
+        "FINGER_PIP",
+        "FINGER_DIP"
+      ],
+      "region": "upper_limb_extensor_digitorum"
+    },
+    {
+      "bundleId": "extensor_pollicis_longus",
+      "mesh": "muscle_extensor_pollicis_longus",
+      "layer": "DEEP",
+      "groupId": "forearm",
+      "joints": [
+        "WRIST",
+        "THUMB_IP"
+      ],
+      "region": "upper_limb_extensor_pollicis_longus"
+    },
+    {
+      "bundleId": "abductor_pollicis_longus",
+      "mesh": "muscle_abductor_pollicis_longus",
+      "layer": "DEEP",
+      "groupId": "forearm",
+      "joints": [
+        "WRIST",
+        "THUMB_CMC"
+      ],
+      "region": "upper_limb_abductor_pollicis_longus"
+    },
+    {
+      "bundleId": "thenar_intrinsic",
+      "mesh": "muscle_thenar_intrinsic",
+      "layer": "DEEP",
+      "groupId": "hand_intrinsic",
+      "joints": [
+        "THUMB_CMC",
+        "THUMB_MCP",
+        "THUMB_IP"
+      ],
+      "region": "hand_thenar_intrinsic"
+    },
+    {
+      "bundleId": "hypothenar_intrinsic",
+      "mesh": "muscle_hypothenar_intrinsic",
+      "layer": "DEEP",
+      "groupId": "hand_intrinsic",
+      "joints": [
+        "FINGER_MCP"
+      ],
+      "region": "hand_hypothenar_intrinsic"
+    },
+    {
+      "bundleId": "lumbricals_interossei",
+      "mesh": "muscle_lumbricals_interossei",
+      "layer": "DEEP",
+      "groupId": "hand_intrinsic",
+      "joints": [
+        "FINGER_MCP",
+        "FINGER_PIP",
+        "FINGER_DIP"
+      ],
+      "region": "hand_lumbricals_interossei"
+    },
+    {
+      "bundleId": "iliopsoas",
+      "mesh": "muscle_iliopsoas",
+      "layer": "DEEP",
+      "groupId": "hip_flexors",
+      "joints": [
+        "HIP",
+        "LUMBAR_L4_L5"
+      ],
+      "region": "pelvis_iliopsoas"
+    },
+    {
+      "bundleId": "pelvic_floor",
+      "mesh": "muscle_pelvic_floor",
+      "layer": "DEEP",
+      "groupId": "pelvic_floor",
+      "joints": [
+        "SACROILIAC",
+        "PUBIC_SYMPHYSIS"
+      ],
+      "region": "pelvis_pelvic_floor"
+    },
+    {
+      "bundleId": "piriformis",
+      "mesh": "muscle_piriformis",
+      "layer": "DEEP",
+      "groupId": "deep_hip_rotators",
+      "joints": [
+        "HIP",
+        "SACROILIAC"
+      ],
+      "region": "lower_limb_piriformis"
+    },
+    {
+      "bundleId": "obturator_internus",
+      "mesh": "muscle_obturator_internus",
+      "layer": "DEEP",
+      "groupId": "deep_hip_rotators",
+      "joints": [
+        "HIP"
+      ],
+      "region": "lower_limb_obturator_internus"
+    },
+    {
+      "bundleId": "obturator_externus",
+      "mesh": "muscle_obturator_externus",
+      "layer": "DEEP",
+      "groupId": "deep_hip_rotators",
+      "joints": [
+        "HIP"
+      ],
+      "region": "lower_limb_obturator_externus"
+    },
+    {
+      "bundleId": "gemelli",
+      "mesh": "muscle_gemelli",
+      "layer": "DEEP",
+      "groupId": "deep_hip_rotators",
+      "joints": [
+        "HIP"
+      ],
+      "region": "lower_limb_gemelli"
+    },
+    {
+      "bundleId": "quadratus_femoris",
+      "mesh": "muscle_quadratus_femoris",
+      "layer": "DEEP",
+      "groupId": "deep_hip_rotators",
+      "joints": [
+        "HIP"
+      ],
+      "region": "lower_limb_quadratus_femoris"
+    },
+    {
+      "bundleId": "gluteus_minimus",
+      "mesh": "muscle_gluteus_minimus",
+      "layer": "DEEP",
+      "groupId": "glutes",
+      "joints": [
+        "HIP"
+      ],
+      "region": "lower_limb_gluteus_minimus"
+    },
+    {
+      "bundleId": "tensor_fasciae_latae",
+      "mesh": "muscle_tensor_fasciae_latae",
+      "layer": "SUPERFICIAL",
+      "groupId": "hip",
+      "joints": [
+        "HIP",
+        "KNEE"
+      ],
+      "region": "lower_limb_tensor_fasciae_latae"
+    },
+    {
+      "bundleId": "sartorius",
+      "mesh": "muscle_sartorius",
+      "layer": "SUPERFICIAL",
+      "groupId": "hip",
+      "joints": [
+        "HIP",
+        "KNEE"
+      ],
+      "region": "lower_limb_sartorius"
+    },
+    {
+      "bundleId": "pectineus",
+      "mesh": "muscle_pectineus",
+      "layer": "DEEP",
+      "groupId": "hip",
+      "joints": [
+        "HIP"
+      ],
+      "region": "lower_limb_pectineus"
+    },
+    {
+      "bundleId": "gracilis",
+      "mesh": "muscle_gracilis",
+      "layer": "SUPERFICIAL",
+      "groupId": "hip",
+      "joints": [
+        "HIP",
+        "KNEE"
+      ],
+      "region": "lower_limb_gracilis"
+    },
+    {
+      "bundleId": "adductor_longus",
+      "mesh": "muscle_adductor_longus",
+      "layer": "SUPERFICIAL",
+      "groupId": "hip",
+      "joints": [
+        "HIP"
+      ],
+      "region": "lower_limb_adductor_longus"
+    },
+    {
+      "bundleId": "adductor_brevis",
+      "mesh": "muscle_adductor_brevis",
+      "layer": "DEEP",
+      "groupId": "hip",
+      "joints": [
+        "HIP"
+      ],
+      "region": "lower_limb_adductor_brevis"
+    },
+    {
+      "bundleId": "tibialis_posterior",
+      "mesh": "muscle_tibialis_posterior",
+      "layer": "DEEP",
+      "groupId": "lower_leg",
+      "joints": [
+        "ANKLE",
+        "SUBTALAR"
+      ],
+      "region": "lower_limb_tibialis_posterior"
+    },
+    {
+      "bundleId": "fibularis_longus",
+      "mesh": "muscle_fibularis_longus",
+      "layer": "SUPERFICIAL",
+      "groupId": "lower_leg",
+      "joints": [
+        "ANKLE",
+        "SUBTALAR",
+        "TARSOMETATARSAL"
+      ],
+      "region": "lower_limb_fibularis_longus"
+    },
+    {
+      "bundleId": "fibularis_brevis",
+      "mesh": "muscle_fibularis_brevis",
+      "layer": "SUPERFICIAL",
+      "groupId": "lower_leg",
+      "joints": [
+        "ANKLE",
+        "SUBTALAR"
+      ],
+      "region": "lower_limb_fibularis_brevis"
+    },
+    {
+      "bundleId": "fibularis_tertius",
+      "mesh": "muscle_fibularis_tertius",
+      "layer": "DEEP",
+      "groupId": "lower_leg",
+      "joints": [
+        "ANKLE"
+      ],
+      "region": "lower_limb_fibularis_tertius"
+    },
+    {
+      "bundleId": "extensor_digitorum_longus",
+      "mesh": "muscle_extensor_digitorum_longus",
+      "layer": "SUPERFICIAL",
+      "groupId": "lower_leg",
+      "joints": [
+        "ANKLE",
+        "MTP"
+      ],
+      "region": "lower_limb_extensor_digitorum_longus"
+    },
+    {
+      "bundleId": "extensor_hallucis_longus",
+      "mesh": "muscle_extensor_hallucis_longus",
+      "layer": "DEEP",
+      "groupId": "lower_leg",
+      "joints": [
+        "ANKLE",
+        "MTP"
+      ],
+      "region": "lower_limb_extensor_hallucis_longus"
+    },
+    {
+      "bundleId": "flexor_hallucis_longus",
+      "mesh": "muscle_flexor_hallucis_longus",
+      "layer": "DEEP",
+      "groupId": "lower_leg",
+      "joints": [
+        "ANKLE",
+        "MTP",
+        "TOE_IP"
+      ],
+      "region": "lower_limb_flexor_hallucis_longus"
+    },
+    {
+      "bundleId": "flexor_digitorum_longus",
+      "mesh": "muscle_flexor_digitorum_longus",
+      "layer": "DEEP",
+      "groupId": "lower_leg",
+      "joints": [
+        "ANKLE",
+        "MTP",
+        "TOE_IP"
+      ],
+      "region": "lower_limb_flexor_digitorum_longus"
+    },
+    {
+      "bundleId": "popliteus",
+      "mesh": "muscle_popliteus",
+      "layer": "DEEP",
+      "groupId": "lower_leg",
+      "joints": [
+        "KNEE"
+      ],
+      "region": "lower_limb_popliteus"
+    },
+    {
+      "bundleId": "plantaris",
+      "mesh": "muscle_plantaris",
+      "layer": "DEEP",
+      "groupId": "lower_leg",
+      "joints": [
+        "KNEE",
+        "ANKLE"
+      ],
+      "region": "lower_limb_plantaris"
+    },
+    {
+      "bundleId": "intrinsic_foot",
+      "mesh": "muscle_intrinsic_foot",
+      "layer": "DEEP",
+      "groupId": "foot_intrinsic",
+      "joints": [
+        "MTP",
+        "TOE_IP"
+      ],
+      "region": "foot_intrinsic_foot"
+    }
+  ],
+  "equipment": {
+    "Barbell": [
+      "equip_barbell",
+      "equip_plate_450"
+    ],
+    "Dumbbell": [
+      "equip_dumbbell"
+    ],
+    "Bench": [
+      "equip_bench_pad"
+    ],
+    "CableStack": [
+      "equip_cable_stack"
+    ]
+  },
+  "budget": {
+    "maxModelBytes": 36700160,
+    "maxRuntimeMemMB": 400
+  }
+}

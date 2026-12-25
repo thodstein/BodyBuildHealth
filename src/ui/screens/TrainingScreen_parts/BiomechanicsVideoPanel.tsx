@@ -1,0 +1,2812 @@
+/**
+ * BiomechanicsVideoPanel.tsx — «Моё видео · Биомеханический разбор» (ТЗ 5) в стиле Motion Studio:
+ * on-device CV-студия: импорт MP4/MOV, демо-треки, сцена со скелетом/грифом и HUD, таймлайн-транспорт
+ * с маркерами дефектов/повторов/фаз, инспектор с табами (Оценка / Дефекты / Метрики / 3D Split-Screen / Данные),
+ * вторая проекция Side+Front (360°), Live VBT, ручная микрокоррекция, экспорт CSV/JSON/SVG/PDF/PNG и burn-in.
+ *
+ * Логика CV-пайплайна, пороги и движок не меняются — только раскладка/визуализация сцены и таймлайна.
+ */
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  analyzeVideoWithWorker,
+  getPoseLandmarker,
+  nextPoseTimestampMs,
+  type PoseMetrics,
+} from '../../../engines/cv/pose-engine';
+import type { Lift } from '../../../engines/lms/weakpoint-pl';
+import {
+  analyzeVideoSamples,
+  applyManualCorrectionWithFrames,
+  type CvAnalysisResult,
+  type CvAnalysisOptions,
+  type CvFrameInput,
+} from '../../../engines/biomechanics/cv-pipeline';
+import { getExerciseCatalog, getExerciseBySlug } from '../../../engines/biomechanics/exercises';
+import {
+  generateBenchTrack,
+  generateFrontalSquatTrack,
+  generateSquatTrack,
+} from '../../../engines/biomechanics/synthetic-tracks';
+import { simulateExercise } from '../../../engines/biomechanics/simulator';
+import { saveAnalysisSession } from '../../../engines/biomechanics/store';
+import {
+  buildAnalysisTelemetryJson,
+  buildBiomechanicsPdf,
+  buildReportSvg,
+  buildSummaryFromAnalysis,
+  buildTelemetryCsv,
+  preferredVideoMime,
+  shareBiomechFile,
+  svgToPngDataUrl,
+} from '../../../engines/biomechanics/export';
+import { getBundleDef } from '../../../engines/biomechanics/muscles';
+import { sampleVideoWithWorldLandmarks } from '../../../engines/biomechanics/video-capture';
+import {
+  analyzeDualProjection,
+  LiveVbtTracker,
+  liveGuardState,
+  mergeThermalStatus,
+  speakCueQueue,
+  thermalStatusFromLatency,
+  type LiveGuardState,
+  type LiveRepRecord,
+  type ThermalStatusLevel,
+} from '../../../engines/biomechanics/live';
+import { MP } from '../../../engines/biomechanics/kinematics';
+import { readThermalStatus } from '../../../core/thermal-native';
+import { planCompetitionAttempts } from '../../../engines/biomechanics/vbt';
+import { Biomechanics3DView } from './Biomechanics3DView';
+import { BiomechanicsVideoStage } from './BiomechanicsVideoStage';
+import { containFitRect, drawPoseOverlay, type OverlayChip, type OverlayPoint } from './BiomechanicsVideoOverlay';
+import type {
+  Anthropometry,
+  DisciplineProfile,
+  ExerciseBiomechanicsConfig,
+  RehabRestrictions,
+} from '../../../engines/biomechanics/types';
+import './BiomechanicsVideoStudio.css';
+
+export interface BiomechanicsVideoPanelProps {
+  anthropometry: Anthropometry;
+  discipline: DisciplineProfile;
+  exercise: ExerciseBiomechanicsConfig;
+  /** Ограничения реабилитации (Safe Zone) — передаются в CV-анализ для флагов/советов. */
+  rehab?: RehabRestrictions | null;
+  onExerciseChange: (slug: string) => void;
+  onSaved?: () => void;
+  /**
+   * Вкладка «Моё видео» активна. При active=false: видео ставится на паузу, live-камера и burn-in
+   * останавливаются, незавершённый анализ файла/второй проекции отменяется через AbortController;
+   * objectURL видео сохраняются для возврата во вкладку.
+   */
+  active?: boolean;
+}
+
+type InspectorTab = 'score' | 'defects' | 'metrics' | 'scene3d' | 'data';
+
+const VIDEO_TABS: Array<{ id: InspectorTab; label: string }> = [
+  { id: 'score', label: 'Оценка' },
+  { id: 'defects', label: 'Дефекты' },
+  { id: 'metrics', label: 'Метрики' },
+  { id: 'scene3d', label: '3D Split-Screen' },
+  { id: 'data', label: 'Данные' },
+];
+
+const COMP_LABEL: Record<string, string> = {
+  trajectory: 'Траектория',
+  safety: 'Безопасность',
+  rom: 'Амплитуда',
+  loadDistribution: 'Распределение нагрузки',
+  tempo: 'Темп',
+};
+
+function scoreClass(total: number): string {
+  if (total >= 80) return 'bv-score-pill--good';
+  if (total >= 65) return 'bv-score-pill--mid';
+  return 'bv-score-pill--low';
+}
+
+function compClass(v: number): string {
+  if (v >= 80) return 'bv-bar-fill--good';
+  if (v >= 60) return 'bv-bar-fill--mid';
+  return 'bv-bar-fill--low';
+}
+
+function activationColor(a: number): string {
+  if (a > 0.85) return '#ef4444';
+  if (a > 0.7) return '#f97316';
+  if (a > 0.45) return '#f59e0b';
+  if (a > 0.2) return '#0ea5e9';
+  return '#334155';
+}
+
+function validityClass(v: string): string {
+  if (v === 'VALID') return 'bv-val bv-val--valid';
+  if (v === 'LOW_PRECISION') return 'bv-val bv-val--low';
+  return 'bv-val bv-val--na';
+}
+
+function degText(v: unknown): string {
+  return typeof v === 'number' && Number.isFinite(v) ? `${Math.round(v)}°` : '—';
+}
+
+function fmtNum(v: unknown, digits = 0): string {
+  return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(digits) : '—';
+}
+
+function liftForSlug(slug: string): Lift {
+  if (slug.includes('bench') || slug.includes('board')) return 'bench' as Lift;
+  if (slug.includes('incline')) return 'incline_press' as Lift;
+  if (slug.includes('deadlift')) return (slug.includes('sumo') ? 'sumo' : 'deadlift') as Lift;
+  if (slug.includes('ohp') || slug.includes('overhead') || slug.includes('press')) return 'ohp' as Lift;
+  if (slug.includes('row')) return 'row' as Lift;
+  if (slug.includes('pulldown') || slug.includes('pull_up')) return 'pulldown' as Lift;
+  if (slug.includes('curl')) return 'biceps' as Lift;
+  if (slug.includes('pushdown') || slug.includes('triceps')) return 'triceps' as Lift;
+  return 'squat' as Lift;
+}
+
+function metricsToCvFrames(metrics: PoseMetrics): {
+  frames: CvFrameInput[];
+  calibration: CvAnalysisOptions['calibration'];
+} {
+  const vs = metrics.videoSize ?? { w: 640, h: 480 };
+  const frames: CvFrameInput[] = (metrics.frames ?? []).map((f) => ({
+    tMs: Math.round(f.t * 1000),
+    width: vs.w,
+    height: vs.h,
+    landmarks: (f.landmarks ?? []).map((l) => ({
+      x: l.x,
+      y: l.y,
+      z: l.z ?? 0,
+      visibility: l.visibility ?? 0.9,
+      presence: l.visibility ?? 0.9,
+    })),
+    barPx: f.barPx ?? undefined,
+  }));
+  const calibration: CvAnalysisOptions['calibration'] =
+    metrics.cmPerPx && metrics.cmPerPx > 0 ? { mode: 'segment', pixelLength: 1, knownCm: metrics.cmPerPx } : undefined;
+  return { frames, calibration };
+}
+
+export interface BurnInRecordResult {
+  blob: Blob;
+  mime: string;
+  durationMs: number;
+}
+
+/** Минимальный размер валидного burn-in файла: пустой WebM-заголовок — ~110 байт (без кадров). */
+const MIN_BURN_IN_BLOB_BYTES = 512;
+
+/**
+ * Локальная запись склеенного canvas (canvas.captureStream + MediaRecorder) с отменой:
+ * rAF/таймер/сторож/дорожки/MediaRecorder освобождаются при завершении, ошибке и signal.abort().
+ * Перебирает MIME-кандидаты (mp4 с авто-кодеком → webm → preferredVideoMime) и отбраковывает
+ * пустой blob (например, недоступный H.264-энкодер в headless/WebView). Возвращает null, если
+ * платформа не поддерживает запись, запись отменена или все кандидаты дали пустой файл.
+ */
+export async function recordBurnInCanvas(
+  canvas: HTMLCanvasElement,
+  drawFrame: (ctx: CanvasRenderingContext2D, timeMs: number) => void,
+  opts: { durationMs: number; fps?: number; signal?: AbortSignal },
+): Promise<BurnInRecordResult | null> {
+  if (typeof MediaRecorder === 'undefined' || typeof canvas.captureStream !== 'function') return null;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  if (opts.signal?.aborted) return null;
+  const fps = opts.fps ?? 30;
+  const durationMs = Math.max(1, opts.durationMs);
+
+  // canvas.captureStream отдаёт только видео (без аудио): сначала mp4 с авто-выбором кодека,
+  // затем webm (VP8 легче для software-энкодера) и предпочитаемый движком формат.
+  const rawCandidates: string[] = [];
+  const addCandidate = (m: string) => {
+    if (m && !rawCandidates.includes(m)) rawCandidates.push(m);
+  };
+  addCandidate('video/mp4');
+  addCandidate('video/webm;codecs=vp8,opus');
+  addCandidate('video/webm');
+  addCandidate(preferredVideoMime());
+  const supported = rawCandidates.filter((m) => {
+    try {
+      return typeof MediaRecorder.isTypeSupported !== 'function' || MediaRecorder.isTypeSupported(m);
+    } catch {
+      return false;
+    }
+  });
+  const candidates: Array<string | undefined> = supported.length ? supported : [undefined];
+
+  const recordOnce = (mime?: string): Promise<BurnInRecordResult | null> =>
+    new Promise<BurnInRecordResult | null>((resolve) => {
+      let stream: MediaStream;
+      try {
+        stream = canvas.captureStream(fps);
+      } catch {
+        resolve(null);
+        return;
+      }
+      const ownTracks = stream.getVideoTracks();
+      const stopTracks = () => {
+        for (const t of ownTracks) {
+          try {
+            t.stop();
+          } catch {
+            /* ignore */
+          }
+        }
+      };
+      let recorder: MediaRecorder;
+      try {
+        recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      } catch {
+        stopTracks();
+        resolve(null);
+        return;
+      }
+      let settled = false;
+      let stopRequested = false;
+      let rafId: number | null = null;
+      let intervalId: ReturnType<typeof setInterval> | null = null;
+      let watchdogId: ReturnType<typeof setTimeout> | null = null;
+      let lastDrawAt = -1;
+      const chunks: BlobPart[] = [];
+      function cleanup(): void {
+        if (rafId != null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+        if (intervalId != null) clearInterval(intervalId);
+        if (watchdogId != null) clearTimeout(watchdogId);
+        rafId = null;
+        intervalId = null;
+        watchdogId = null;
+        try {
+          opts.signal?.removeEventListener('abort', onAbort);
+        } catch {
+          /* ignore */
+        }
+        stopTracks();
+      }
+      function finish(value: BurnInRecordResult | null): void {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(value);
+      }
+      function stopRecorder(): void {
+        if (stopRequested) return;
+        stopRequested = true;
+        try {
+          if (recorder.state !== 'inactive') recorder.stop();
+        } catch {
+          finish(null);
+        }
+      }
+      function onAbort(): void {
+        finish(null);
+        stopRecorder();
+      }
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+      recorder.onstop = () => {
+        finish({
+          blob: new Blob(chunks, { type: recorder.mimeType || mime || 'video/webm' }),
+          mime: recorder.mimeType || mime || 'video/webm',
+          durationMs,
+        });
+      };
+      recorder.onerror = () => {
+        finish(null);
+        stopRecorder();
+      };
+      try {
+        opts.signal?.addEventListener('abort', onAbort, { once: true });
+      } catch {
+        /* ignore */
+      }
+      try {
+        recorder.start();
+      } catch {
+        finish(null);
+        return;
+      }
+      const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      // Кадры рисуем с шагом 1000/fps: ведущий rAF (плавно на 60 Гц) + страховочный setInterval,
+      // если rAF просел/задросселирован в фоне — запись сохраняет реальную длительность и 30 FPS.
+      const frameStepMs = Math.max(8, 1000 / fps);
+      const drawIfDue = () => {
+        if (settled || stopRequested) return;
+        if (opts.signal?.aborted) {
+          onAbort();
+          return;
+        }
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (lastDrawAt >= 0 && now - lastDrawAt < frameStepMs * 0.55) return;
+        lastDrawAt = now;
+        const elapsed = now - start;
+        try {
+          drawFrame(ctx, Math.min(elapsed, durationMs));
+        } catch {
+          /* кадр не отрисован — запись продолжается без падения */
+        }
+        if (elapsed >= durationMs) stopRecorder();
+      };
+      const rafLoop = () => {
+        if (settled || stopRequested) return;
+        drawIfDue();
+        if (!settled && !stopRequested && typeof requestAnimationFrame === 'function') {
+          rafId = requestAnimationFrame(rafLoop);
+        }
+      };
+      drawIfDue();
+      if (!settled && !stopRequested) {
+        if (typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(rafLoop);
+        intervalId = setInterval(drawIfDue, Math.max(8, Math.round(frameStepMs)));
+      }
+      // Страховка при троттлинге таймеров в фоне: запись не длится дольше durationMs + 400 мс.
+      watchdogId = setTimeout(() => {
+        if (!settled) stopRecorder();
+      }, durationMs + 400);
+    });
+
+  for (const mime of candidates) {
+    if (opts.signal?.aborted) return null;
+    const res = await recordOnce(mime);
+    if (opts.signal?.aborted) return null;
+    // Пустой blob или WebM-заголовок без кадров (~110 байт) — пробуем следующий MIME-кандидат.
+    if (res && res.blob.size >= MIN_BURN_IN_BLOB_BYTES) return res;
+  }
+  return null;
+}
+
+/** Подготовка отдельного скрытого <video> для burn-in реального ролика (покадрово по currentTime). */
+async function prepareBurnInVideo(url: string, startMs: number): Promise<HTMLVideoElement | null> {
+  if (typeof document === 'undefined' || !url) return null;
+  try {
+    const v = document.createElement('video');
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = 'auto';
+    v.setAttribute('playsinline', '');
+    v.src = url;
+    const ready = await new Promise<boolean>((resolve) => {
+      let done = false;
+      const finish = (ok: boolean) => {
+        if (done) return;
+        done = true;
+        v.onloadeddata = null;
+        v.onerror = null;
+        resolve(ok);
+      };
+      v.onloadeddata = () => finish(v.readyState >= 2 && v.videoWidth > 0);
+      v.onerror = () => finish(false);
+      setTimeout(() => finish(v.readyState >= 2 && v.videoWidth > 0), 2500);
+      try {
+        v.load();
+      } catch {
+        finish(false);
+      }
+    });
+    if (!ready || v.videoWidth <= 0) return null;
+    try {
+      v.currentTime = Math.max(0, startMs) / 1000;
+    } catch {
+      /* остаёмся на первом кадре */
+    }
+    await new Promise<void>((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        v.onseeked = null;
+        resolve();
+      };
+      v.onseeked = finish;
+      setTimeout(finish, 800);
+    });
+    try {
+      await v.play();
+    } catch {
+      /* кадр доступен для drawImage, пока readyState >= 2 */
+    }
+    return v;
+  } catch {
+    return null;
+  }
+}
+
+function releaseVideoElement(v: HTMLVideoElement): void {
+  try {
+    v.pause();
+  } catch {
+    /* ignore */
+  }
+  try {
+    v.removeAttribute('src');
+    v.load();
+  } catch {
+    /* ignore */
+  }
+}
+
+export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
+  anthropometry,
+  discipline,
+  exercise,
+  rehab = null,
+  onExerciseChange,
+  onSaved,
+  active = true,
+}) => {
+  const rehabActive = !!(rehab && (rehab.active ?? (rehab.zones?.length ?? 0) > 0));
+  const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [fileName, setFileName] = useState<string>('');
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [statusMsg, setStatusMsg] = useState<string>('');
+  const [result, setResult] = useState<CvAnalysisResult | null>(null);
+  /** Источник текущего результата: реальный файл или синтетический демо-трек (для честной подписи сцены). */
+  const [origin, setOrigin] = useState<'file' | 'demo'>('file');
+  const [rawFrames, setRawFrames] = useState<CvFrameInput[]>([]);
+  const [calibration, setCalibration] = useState<CvAnalysisOptions['calibration']>(undefined);
+  const [frameIdx, setFrameIdx] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [activeTab, setActiveTab] = useState<InspectorTab>('score');
+  const [nudgeX, setNudgeX] = useState(0);
+  const [nudgeY, setNudgeY] = useState(0);
+  const [loadKg, setLoadKg] = useState(100);
+  /** Вес, с которым реально посчитан показанный результат (для сохранения/ручных правок). */
+  const [analyzedLoadKg, setAnalyzedLoadKg] = useState(100);
+  const [selectedRep, setSelectedRep] = useState(0);
+  const [exportMsg, setExportMsg] = useState('');
+  const [burning, setBurning] = useState(false);
+  const [frontUrl, setFrontUrl] = useState<string | null>(null);
+  const [frontFileName, setFrontFileName] = useState('');
+  const [frontResult, setFrontResult] = useState<CvAnalysisResult | null>(null);
+  const [dualSummary, setDualSummary] = useState<ReturnType<typeof analyzeDualProjection> | null>(null);
+  const [dualMsg, setDualMsg] = useState('');
+  // ── Live VBT & Audio Biofeedback ──
+  const [liveActive, setLiveActive] = useState(false);
+  const [liveMsg, setLiveMsg] = useState('');
+  const [liveGuard, setLiveGuard] = useState<LiveGuardState | null>(null);
+  const [liveReps, setLiveReps] = useState<LiveRepRecord[]>([]);
+  const [liveInfo, setLiveInfo] = useState<{
+    vyMps: number;
+    cue: string;
+    stop: boolean;
+    thermal: ThermalStatusLevel;
+    latencyMs: number;
+    fps: number;
+  }>({
+    vyMps: 0,
+    cue: '',
+    stop: false,
+    thermal: 'NONE',
+    latencyMs: 0,
+    fps: 0,
+  });
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const frontVideoRef = useRef<HTMLVideoElement>(null);
+  const liveVideoRef = useRef<HTMLVideoElement>(null);
+  const liveCanvasRef = useRef<HTMLCanvasElement>(null);
+  const liveStreamRef = useRef<MediaStream | null>(null);
+  const liveRafRef = useRef<number | null>(null);
+  const liveStoppedRef = useRef<boolean>(true);
+  const liveStartingRef = useRef<boolean>(false);
+  const liveSessionRef = useRef<number>(0);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const videoUrlRef = useRef<string | null>(null);
+  const frontUrlRef = useRef<string | null>(null);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  videoUrlRef.current = videoUrl;
+  frontUrlRef.current = frontUrl;
+  const abortRef = useRef<AbortController | null>(null);
+  const frontAbortRef = useRef<AbortController | null>(null);
+  const burnCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const burnAbortRef = useRef<AbortController | null>(null);
+
+  /** Единый набор опций CV-анализа: одинаковый для запуска, ручных правок и второй проекции. */
+  const makeAnalysisOptions = useCallback(
+    (
+      ex: ExerciseBiomechanicsConfig,
+      calib: CvAnalysisOptions['calibration'],
+      kg: number,
+      plane?: CvAnalysisOptions['plane'],
+    ): CvAnalysisOptions => ({
+      exercise: ex,
+      anthropometry,
+      loadKg: kg,
+      discipline,
+      calibration: calib,
+      equipment: { barPosition: 'HIGH_BAR' },
+      ...(plane ? { plane } : {}),
+      ...(rehabActive ? { rehabActive: true, rehabRestrictions: rehab ?? { zones: [], active: true } } : {}),
+    }),
+    [anthropometry, discipline, rehab, rehabActive],
+  );
+
+  const catalog = useMemo(() => getExerciseCatalog(), []);
+  const visibleExercises = useMemo(() => {
+    const list = catalog.filter(
+      (e) =>
+        e.supported_disciplines.includes(discipline) || e.muscle_bundles.some((b) => b.bundle_id.includes('vastus')),
+    );
+    return list.length >= 8 ? list : catalog;
+  }, [catalog, discipline]);
+
+  // prefers-reduced-motion: автоплей демо не запускаем, декоративные анимации в CSS отключены.
+  useEffect(() => {
+    try {
+      const mq =
+        typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+          ? window.matchMedia('(prefers-reduced-motion: reduce)')
+          : null;
+      if (!mq) return undefined;
+      setReducedMotion(!!mq.matches);
+      const onChange = (e: MediaQueryListEvent) => setReducedMotion(!!e.matches);
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', onChange);
+        return () => mq.removeEventListener('change', onChange);
+      }
+      return undefined;
+    } catch {
+      return undefined;
+    }
+  }, []);
+
+  const runAnalysis = useCallback(
+    (
+      frames: CvFrameInput[],
+      calib: CvAnalysisOptions['calibration'],
+      ex: ExerciseBiomechanicsConfig,
+      sourceLabel: string,
+      kind: 'file' | 'demo' = 'file',
+    ) => {
+      try {
+        const res = analyzeVideoSamples(frames, makeAnalysisOptions(ex, calib, loadKg));
+        setResult(res);
+        setOrigin(kind);
+        setRawFrames(frames);
+        setCalibration(calib);
+        setAnalyzedLoadKg(loadKg);
+        setFrameIdx(0);
+        setPlaying(false);
+        setNudgeX(0);
+        setNudgeY(0);
+        setSelectedRep(0);
+        setFrontResult(null);
+        setDualSummary(null);
+        const worldCount = frames.filter((f) => f.worldLandmarks && f.worldLandmarks.length >= 33).length;
+        if (res.warnings.length) setStatusMsg(`${sourceLabel}: ${res.warnings[0]}`);
+        else if (res.occlusion.occludedFrames > 0) setStatusMsg(`${sourceLabel}: ${res.occlusion.message}`);
+        else
+          setStatusMsg(
+            `${sourceLabel}: оценка ${res.score.total}/100 (${res.score.grade}), повторов: ${res.vbt.reps.length}` +
+              (worldCount > 0 ? `, 3D world_landmarks: ${worldCount}/${frames.length} (ретаргетинг активен)` : ''),
+          );
+      } catch (e) {
+        setStatusMsg(`Ошибка CV-анализа: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    },
+    [loadKg, makeAnalysisOptions],
+  );
+
+  const runFileAnalysis = useCallback(async () => {
+    const video = videoRef.current;
+    if (!video || !videoUrl) {
+      setStatusMsg('Сначала выберите видеофайл MP4/MOV.');
+      return;
+    }
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setBusy(true);
+    setProgress(3);
+    setResult(null);
+    setOrigin('file');
+    setPlaying(false);
+    setFrontResult(null);
+    setDualSummary(null);
+    setStatusMsg('Загрузка Pose Landmarker и 3D world_landmarks (offline, on-device)…');
+    try {
+      // Приоритет: собственный семплер с world_landmarks (для кватернионного ретаргетинга 3D).
+      const sampled = await sampleVideoWithWorldLandmarks(video, {
+        onProgress: (p) => {
+          if (!ctrl.signal.aborted) setProgress(Math.max(3, Math.min(95, p)));
+        },
+        signal: ctrl.signal,
+        maxFrames: 180,
+        targetFps: 15,
+      });
+      if (ctrl.signal.aborted) return;
+      if (sampled.frames.length >= 3) {
+        runAnalysis(sampled.frames, undefined, exercise, `Видео «${fileName || 'ролик'}»`, 'file');
+        return;
+      }
+      // Fallback: воркер pose-engine (2D landmarks + barPx трек).
+      const metrics = await analyzeVideoWithWorker(
+        video,
+        liftForSlug(exercise.slug),
+        (p) => {
+          if (!ctrl.signal.aborted) setProgress(Math.max(3, Math.min(95, p)));
+        },
+        {
+          athleteHeightCm: anthropometry.heightCm,
+          maxFrames: 180,
+          targetFps: 15,
+          signal: ctrl.signal,
+        },
+      );
+      if (ctrl.signal.aborted) return;
+      if (!metrics || !metrics.frames?.length) {
+        setStatusMsg(
+          'Поза не распознана: весь атлет и гриф должны быть в кадре, хороший свет, съёмка сбоку/спереди на 2.5–3 м. Анализ без псевдо-данных остановлен.',
+        );
+        return;
+      }
+      const mapped = metricsToCvFrames(metrics);
+      runAnalysis(mapped.frames, mapped.calibration, exercise, `Видео «${fileName || 'ролик'}»`, 'file');
+    } catch (e) {
+      if (!ctrl.signal.aborted)
+        setStatusMsg(`Ошибка анализа видео: ${e instanceof Error ? e.message : String(e)}. Попробуйте ролик 3–15 с.`);
+    } finally {
+      // Обновляем busy/progress только если этот запуск всё ещё актуален (скрытие секции/новый запуск
+      // обнуляют abortRef и сами сбрасывают состояние).
+      if (abortRef.current === ctrl) {
+        abortRef.current = null;
+        setBusy(false);
+        setProgress(ctrl.signal.aborted ? 0 : 100);
+      }
+    }
+  }, [anthropometry.heightCm, exercise, fileName, runAnalysis, videoUrl]);
+
+  /** Вторая проекция (спереди): Side + Front → 360° объединённый отчёт. */
+  const runFrontAnalysis = useCallback(async () => {
+    const video = frontVideoRef.current;
+    if (!video || !frontUrl) {
+      setDualMsg('Сначала выберите второе видео (вид спереди/сзади).');
+      return;
+    }
+    if (!result) {
+      setDualMsg('Сначала проанализируйте основное видео (сбоку / сагиттальная проекция).');
+      return;
+    }
+    frontAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    frontAbortRef.current = ctrl;
+    setBusy(true);
+    setProgress(3);
+    setDualMsg('Разбор второй проекции (фронтальная плоскость)…');
+    try {
+      const sampled = await sampleVideoWithWorldLandmarks(video, {
+        onProgress: (p) => {
+          if (!ctrl.signal.aborted) setProgress(Math.max(3, Math.min(95, p)));
+        },
+        signal: ctrl.signal,
+        maxFrames: 180,
+        targetFps: 15,
+      });
+      if (ctrl.signal.aborted) return;
+      let frames = sampled.frames;
+      let front: CvAnalysisResult;
+      if (frames.length >= 3) {
+        front = analyzeVideoSamples(frames, makeAnalysisOptions(exercise, undefined, loadKg, 'FRONTAL'));
+      } else {
+        const metrics = await analyzeVideoWithWorker(
+          video,
+          liftForSlug(exercise.slug),
+          (p) => {
+            if (!ctrl.signal.aborted) setProgress(Math.max(3, Math.min(95, p)));
+          },
+          {
+            athleteHeightCm: anthropometry.heightCm,
+            maxFrames: 180,
+            targetFps: 15,
+            signal: ctrl.signal,
+          },
+        );
+        if (ctrl.signal.aborted) return;
+        if (!metrics?.frames?.length) {
+          setDualMsg('Вторая проекция не распознана: нужен полный силуэт спереди/сзади, 2.5–3 м, ровный свет.');
+          return;
+        }
+        const mapped = metricsToCvFrames(metrics);
+        frames = mapped.frames;
+        front = analyzeVideoSamples(frames, makeAnalysisOptions(exercise, mapped.calibration, loadKg, 'FRONTAL'));
+      }
+      setFrontResult(front);
+      const dual = analyzeDualProjection(result, front);
+      setDualSummary(dual);
+      setDualMsg(dual.summary);
+    } catch (e) {
+      if (!ctrl.signal.aborted)
+        setDualMsg(`Ошибка анализа второй проекции: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      if (frontAbortRef.current === ctrl) {
+        frontAbortRef.current = null;
+        setBusy(false);
+        setProgress(ctrl.signal.aborted ? 0 : 100);
+      }
+    }
+  }, [anthropometry.heightCm, exercise, frontUrl, loadKg, makeAnalysisOptions, result]);
+
+  const runDemo = useCallback(
+    (variant: 'ideal' | 'butt_wink' | 'frontal' | 'bench_pause' | 'bench_bounce') => {
+      try {
+        videoRef.current?.pause();
+      } catch {
+        /* ignore */
+      }
+      if (variant === 'frontal') {
+        const ex = getExerciseBySlug('barbell_back_squat_high_bar') ?? exercise;
+        onExerciseChange(ex.slug);
+        const tr = generateFrontalSquatTrack({ valgusCm: 9, durationMs: 3200, fps: 15 });
+        runAnalysis(
+          tr.frames,
+          { mode: 'height', pixelHeight: 400 },
+          ex,
+          'Синтетический фронтальный трек (Knee Valgus)',
+          'demo',
+        );
+      } else if (variant === 'bench_pause' || variant === 'bench_bounce') {
+        const ex = getExerciseBySlug('barbell_bench_press_flat') ?? exercise;
+        onExerciseChange(ex.slug);
+        const tr = generateBenchTrack({ variant: variant === 'bench_pause' ? 'pause_500' : 'bounce', fps: 30 });
+        runAnalysis(
+          tr.frames,
+          { mode: 'height', pixelHeight: 400 },
+          ex,
+          variant === 'bench_pause' ? 'Синтетика: жим лёжа с паузой' : 'Синтетика: жим лёжа с отбивом',
+          'demo',
+        );
+      } else {
+        const ex = getExerciseBySlug('barbell_back_squat_high_bar') ?? exercise;
+        onExerciseChange(ex.slug);
+        const tr = generateSquatTrack({
+          variant: variant === 'butt_wink' ? 'butt_wink' : 'ideal',
+          durationMs: 4200,
+          fps: 15,
+        });
+        runAnalysis(
+          tr.frames,
+          { mode: 'height', pixelHeight: 400 },
+          ex,
+          variant === 'butt_wink' ? 'Синтетика: Butt Wink' : 'Синтетика: эталонный присед',
+          'demo',
+        );
+      }
+      // Анимированное демо: автоплей, если пользователь не просил уменьшить движение.
+      setPlaying(!reducedMotion);
+    },
+    [exercise, onExerciseChange, reducedMotion, runAnalysis],
+  );
+
+  const stopLive = useCallback(() => {
+    liveSessionRef.current += 1;
+    liveStartingRef.current = false;
+    liveStoppedRef.current = true;
+    if (liveRafRef.current != null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(liveRafRef.current);
+    }
+    liveRafRef.current = null;
+    const stream = liveStreamRef.current;
+    liveStreamRef.current = null;
+    try {
+      stream?.getTracks().forEach((t) => t.stop());
+    } catch {
+      /* ignore */
+    }
+    try {
+      audioCtxRef.current?.close();
+    } catch {
+      /* ignore */
+    }
+    audioCtxRef.current = null;
+    const v = liveVideoRef.current;
+    if (v) {
+      try {
+        (v as HTMLVideoElement & { srcObject: MediaStream | null }).srcObject = null;
+      } catch {
+        /* ignore */
+      }
+    }
+    setLiveActive(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      const fileRun = abortRef.current;
+      abortRef.current = null;
+      fileRun?.abort();
+      const frontRun = frontAbortRef.current;
+      frontAbortRef.current = null;
+      frontRun?.abort();
+      const burnRun = burnAbortRef.current;
+      burnAbortRef.current = null;
+      burnRun?.abort();
+      stopLive();
+      try {
+        if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
+        if (frontUrlRef.current) URL.revokeObjectURL(frontUrlRef.current);
+      } catch {
+        /* ignore */
+      }
+    };
+  }, [stopLive]);
+
+  // Скрытая вкладка: видео на паузе, live-камера и burn-in остановлены, незавершённый анализ
+  // файла/второй проекции отменяется (AbortController). objectURL видео НЕ освобождаем — они нужны
+  // при возврате во вкладку; повторный запуск после возврата работает (refs очищены).
+  useEffect(() => {
+    if (active) return;
+    try {
+      videoRef.current?.pause();
+      frontVideoRef.current?.pause();
+    } catch {
+      /* ignore */
+    }
+    setPlaying(false);
+    const fileRun = abortRef.current;
+    const frontRun = frontAbortRef.current;
+    if (fileRun) {
+      abortRef.current = null;
+      fileRun.abort();
+    }
+    if (frontRun) {
+      frontAbortRef.current = null;
+      frontRun.abort();
+    }
+    if (fileRun || frontRun) {
+      setBusy(false);
+      setProgress(0);
+      if (fileRun)
+        setStatusMsg(
+          'Анализ отменён: секция скрыта. Видео и выбранный файл сохранены — вернитесь во вкладку и запустите анализ снова.',
+        );
+      if (frontRun) setDualMsg('Анализ второй проекции отменён: секция скрыта. Запустите повторно после возврата.');
+    }
+    if (!liveStoppedRef.current || liveStartingRef.current) stopLive();
+    const burnRun = burnAbortRef.current;
+    if (burnRun) {
+      burnAbortRef.current = null;
+      burnRun.abort();
+      setBurning(false);
+      setExportMsg('Запись burn-in остановлена: вкладка скрыта.');
+    }
+  }, [active, stopLive]);
+
+  // Проигрывание таймлайна (цикл по кадрам): interval с очисткой при паузе/скрытии/размонтировании.
+  useEffect(() => {
+    if (!playing || !active || !result || result.frames.length <= 1) return undefined;
+    const baseMs = result.medianFrameDtMs > 0 && Number.isFinite(result.medianFrameDtMs) ? result.medianFrameDtMs : 66;
+    // prefers-reduced-motion: шаг реже и без плавной анимации; автоплей демо не стартует.
+    const tickMs = reducedMotion ? 450 : Math.max(40, Math.min(200, Math.round(baseMs)));
+    const id = window.setInterval(() => {
+      setFrameIdx((i) => (i + 1) % result.frames.length);
+    }, tickMs);
+    return () => window.clearInterval(id);
+  }, [playing, active, result, reducedMotion]);
+
+  // Результат сброшен/не получен — проигрывание не должно «догонять» новый результат.
+  useEffect(() => {
+    if (!result) setPlaying(false);
+  }, [result]);
+
+  const startLive = useCallback(async () => {
+    if (liveStartingRef.current || !liveStoppedRef.current) return;
+    setLiveMsg('');
+    setLiveReps([]);
+    setLiveInfo({ vyMps: 0, cue: '', stop: false, thermal: 'NONE', latencyMs: 0, fps: 30 });
+    const md =
+      typeof navigator !== 'undefined'
+        ? (navigator as Navigator & { mediaDevices?: MediaDevices }).mediaDevices
+        : undefined;
+    if (!md?.getUserMedia) {
+      setLiveMsg(
+        'Камера недоступна в этом окружении (нужен WebView/браузер с getUserMedia). Файловый анализ и демо-треки работают офлайн.',
+      );
+      return;
+    }
+    // AudioContext создаём синхронно в жесте пользователя и сразу resume(), иначе после
+    // await getUserMedia/landmarker autoplay policy оставит beep-сигналы беззвучными.
+    let audioCtx: AudioContext | null = null;
+    try {
+      const AC: typeof AudioContext | undefined =
+        (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext })
+          .AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AC) {
+        audioCtx = new AC();
+        audioCtxRef.current = audioCtx;
+        void audioCtx.resume().catch(() => undefined);
+      }
+    } catch {
+      audioCtx = null;
+    }
+    const token = liveSessionRef.current + 1;
+    liveSessionRef.current = token;
+    liveStartingRef.current = true;
+    // Общий cleanup неудачной/устаревшей попытки запуска live: останавливаем дорожки, сбрасываем
+    // srcObject, закрываем AudioContext попытки. Токен сессии здесь НЕ меняем (его двигают только
+    // startLive/stopLive), чтобы не сломать актуальный запуск/логику отмены.
+    const cleanupAttempt = (stream: MediaStream | null, ownSession: boolean) => {
+      try {
+        stream?.getTracks().forEach((t) => t.stop());
+      } catch {
+        /* ignore */
+      }
+      const isCurrentStream = !!stream && liveStreamRef.current === stream;
+      if (isCurrentStream) liveStreamRef.current = null;
+      if (isCurrentStream || ownSession) {
+        try {
+          const v = liveVideoRef.current as (HTMLVideoElement & { srcObject: MediaStream | null }) | null;
+          if (v) v.srcObject = null;
+        } catch {
+          /* ignore */
+        }
+      }
+      if (ownSession) liveStartingRef.current = false;
+      if (audioCtx) {
+        if (audioCtxRef.current === audioCtx) audioCtxRef.current = null;
+        try {
+          const closed = audioCtx.close() as unknown;
+          const p = closed as { catch?: (onRejected: () => void) => void } | null | undefined;
+          if (p && typeof p.catch === 'function') p.catch(() => undefined);
+        } catch {
+          /* ignore */
+        }
+      }
+    };
+    try {
+      const stream = await md.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
+      if (liveSessionRef.current !== token) {
+        cleanupAttempt(stream, false);
+        return;
+      }
+      liveStreamRef.current = stream;
+      const video = liveVideoRef.current;
+      const canvas = liveCanvasRef.current;
+      if (!video || !canvas) {
+        cleanupAttempt(stream, true);
+        setLiveMsg('Не удалось инициализировать live-вьюпорт камеры.');
+        return;
+      }
+      try {
+        video.srcObject = stream;
+      } catch {
+        /* ignore */
+      }
+      try {
+        await video.play();
+      } catch {
+        /* автоплей может быть заблокирован — кадры всё равно появятся после касания */
+      }
+      if (liveSessionRef.current !== token) {
+        cleanupAttempt(stream, false);
+        return;
+      }
+      const lm = await getPoseLandmarker();
+      if (liveSessionRef.current !== token) {
+        cleanupAttempt(stream, false);
+        return;
+      }
+      if (!lm) {
+        cleanupAttempt(stream, true);
+        setLiveMsg('Pose Landmarker не загрузился — live-режим остановлен без псевдо-данных.');
+        return;
+      }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        cleanupAttempt(stream, true);
+        setLiveMsg('Canvas 2D недоступен для live-HUD.');
+        return;
+      }
+      liveStoppedRef.current = false;
+      liveStartingRef.current = false;
+      setLiveActive(true);
+      setLiveMsg(
+        'Live VBT: 3D-сцена приостановлена (Light HUD), on-device Pose 30 FPS (троттлинг 20 FPS при нагреве). Оверлей: чёткие линии скелета, углы и ось грифа поверх кадра.',
+      );
+
+      const tracker = new LiveVbtTracker({ targetVelocityLossPct: 20 });
+      const beep = (freq: number) => {
+        if (!audioCtx) return;
+        try {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.frequency.value = freq;
+          osc.type = 'sine';
+          gain.gain.value = 0.06;
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.12);
+        } catch {
+          /* ignore */
+        }
+      };
+      let baselineMs = 0;
+      let emaMs = 0;
+      let thermalHeuristic: ThermalStatusLevel = 'NONE';
+      let thermalNative: ThermalStatusLevel = 'NONE';
+      let lastThermalPoll = 0;
+      let thermalPollBusy = false;
+      let targetFps = 30;
+      let lastDetect = 0;
+      let lastUi = 0;
+      let stopAnnounced = false;
+      let cueText = '';
+      let liveStartMs = -1;
+      const trail: OverlayPoint[] = [];
+
+      const loop = (nowMs: number) => {
+        if (liveStoppedRef.current) return;
+        liveRafRef.current = requestAnimationFrame(loop);
+        if (liveStartMs < 0) liveStartMs = nowMs;
+        if (nowMs - lastDetect < 1000 / targetFps) return;
+        lastDetect = nowMs;
+        const vw = (video as HTMLVideoElement & { videoWidth?: number }).videoWidth || 640;
+        const vh = (video as HTMLVideoElement & { videoHeight?: number }).videoHeight || 360;
+        // Крупное превью до 960 px по ширине с сохранением пропорций кадра: чёткие линии и подписи.
+        const dw = vw > 960 ? 960 : Math.max(480, vw);
+        const dh = Math.max(2, Math.round((dw * vh) / Math.max(1, vw)));
+        if (canvas.width !== dw) canvas.width = dw;
+        if (canvas.height !== dh) canvas.height = dh;
+        try {
+          ctx.drawImage(video, 0, 0, dw, dh);
+        } catch {
+          return;
+        }
+        const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        let res: any = null;
+        try {
+          res = lm.detectForVideo(canvas, nextPoseTimestampMs());
+        } catch {
+          res = null;
+        }
+        const infMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+        baselineMs = baselineMs > 0 ? baselineMs * 0.98 + infMs * 0.02 : Math.max(1, infMs);
+        emaMs = emaMs > 0 ? emaMs * 0.8 + infMs * 0.2 : infMs;
+        const nextThermal = thermalStatusFromLatency(baselineMs, emaMs);
+        if (nextThermal !== 'NONE') thermalHeuristic = nextThermal;
+        else if (thermalHeuristic !== 'NONE' && emaMs < baselineMs * 1.25) thermalHeuristic = 'NONE';
+        // Нативный PowerManager.thermalStatus (APK, API 29+) опрашивается раз в секунду.
+        if (!thermalPollBusy && nowMs - lastThermalPoll > 1000) {
+          thermalPollBusy = true;
+          lastThermalPoll = nowMs;
+          readThermalStatus()
+            .then((s) => {
+              if (s) thermalNative = s;
+            })
+            .finally(() => {
+              thermalPollBusy = false;
+            });
+        }
+        const thermal = mergeThermalStatus(thermalNative, thermalHeuristic);
+        const guard = liveGuardState({ cameraActive: true, thermalStatus: thermal });
+        targetFps = guard.inferenceFps;
+
+        const lmks = res?.landmarks?.[0] as Array<{ x: number; y: number; visibility?: number }> | undefined;
+        let vy = 0;
+        let vl = 0;
+        let stop = false;
+        let barNorm: OverlayPoint | null = null;
+        let hipNormX: number | null = null;
+        if (lmks && lmks.length >= 33) {
+          // VBT по центру запястий (как и раньше); камера facingMode: environment не зеркалится.
+          const nose = lmks[0];
+          const aL = lmks[27];
+          const aR = lmks[28];
+          const lowAnk = (aL?.visibility ?? 0) >= (aR?.visibility ?? 0) ? aL : aR;
+          const pixelHeight = nose && lowAnk ? Math.abs(lowAnk.y - nose.y) * dh : 0;
+          const l = lmks[MP.LEFT_WRIST];
+          const r = lmks[MP.RIGHT_WRIST];
+          const wl = Math.max(0, l?.visibility ?? 0);
+          const wr = Math.max(0, r?.visibility ?? 0);
+          if (l && r && wl + wr > 0.4) {
+            const wx = (l.x * wl + r.x * wr) / (wl + wr);
+            const wy = (l.y * wl + r.y * wr) / (wl + wr);
+            barNorm = { x: wx, y: wy };
+            if (pixelHeight > dh * 0.25) {
+              const cmPerPx = anthropometry.heightCm / pixelHeight;
+              const xCm = (wx * dw - dw / 2) * cmPerPx;
+              const yCm = (dh - wy * dh) * cmPerPx;
+              const upd = tracker.push({ tMs: nowMs, xCm, yCm });
+              vy = upd.vyMps;
+              vl = upd.velocityLossPct;
+              stop = upd.stop;
+              if (upd.cue) cueText = upd.cue.spoken;
+              if (upd.rep) {
+                setLiveReps(tracker.getReps());
+                if (upd.cue) {
+                  speakCueQueue([upd.cue.spoken]);
+                  beep(upd.cue.stopSignal ? 440 : 880);
+                }
+                if (upd.stop && !stopAnnounced) {
+                  stopAnnounced = true;
+                  beep(330);
+                }
+              }
+            }
+          }
+          const hL = lmks[23];
+          const hR = lmks[24];
+          const hwl = Math.max(0, hL?.visibility ?? 0);
+          const hwr = Math.max(0, hR?.visibility ?? 0);
+          if (hL && hR && hwl + hwr > 0.4) {
+            hipNormX = (hL.x * hwl + hR.x * hwr) / (hwl + hwr);
+          }
+          if (barNorm) {
+            trail.push(barNorm);
+            while (trail.length > 28) trail.shift();
+          }
+        }
+
+        // Единый чёткий оверлей поверх кадра: скелет (14 пар), углы, ось/линия грифа, статус и HUD.
+        const repsNow = tracker.getReps();
+        const lastRepNow = repsNow.length ? repsNow[repsNow.length - 1] : null;
+        const liveChips: OverlayChip[] = [];
+        if (lastRepNow) {
+          liveChips.push({ text: `Повтор ${repsNow.length} · MCV ${lastRepNow.mcvMps.toFixed(2)} м/с`, tone: 'good' });
+          liveChips.push({ text: `ROM ${lastRepNow.romCm.toFixed(0)} см`, tone: 'info' });
+        } else {
+          liveChips.push({ text: 'Повтор —', tone: 'info' });
+        }
+        liveChips.push({ text: `t = ${Math.max(0, Math.round((nowMs - liveStartMs) / 1000))} с`, tone: 'info' });
+        // Масштаб оверлея: держим визуальный размер подписей ~12 CSS px и линий ~3.5 CSS px
+        // на любом экране (390px APK / 720px desktop), а не только в пикселях канваса 960×540.
+        const cssW =
+          canvas.clientWidth > 0 ? canvas.clientWidth : typeof window !== 'undefined' ? window.innerWidth : 0;
+        const displayScale = cssW > 0 ? dw / cssW : 1;
+        const autoUi = Math.max(1, Math.min(1.6, Math.max(dw, dh) / 720));
+        const liveUi = Math.max(autoUi, Math.min(2.8, (12 * displayScale) / 13));
+        drawPoseOverlay(ctx, {
+          landmarks: lmks ?? null,
+          width: dw,
+          height: dh,
+          sourceSize: { width: vw, height: vh },
+          uiScale: liveUi,
+          showFrame: true,
+          axisX: barNorm ? barNorm.x : hipNormX,
+          bar: barNorm ? { x: barNorm.x, y: barNorm.y, halfWidthPx: Math.round(dw * 0.07) } : null,
+          trail,
+          status: {
+            title: `LIVE VBT · ${vy.toFixed(2)} м/с`,
+            detail:
+              cueText ||
+              (stop
+                ? 'ОТСЕЧКА: порог Velocity Loss'
+                : `VL ${vl.toFixed(0)}% · ${thermal === 'NONE' ? '30 FPS' : `${targetFps} FPS (thermal)`}`),
+            tone: stop ? 'danger' : cueText ? 'good' : 'info',
+          },
+          chips: liveChips,
+          waitingText: 'Поза не распознана — встаньте в кадр полностью',
+        });
+
+        if (nowMs - lastUi > 250) {
+          lastUi = nowMs;
+          setLiveGuard(guard);
+          setLiveInfo({
+            vyMps: vy,
+            cue: cueText,
+            stop,
+            thermal,
+            latencyMs: Math.round(emaMs * 10) / 10,
+            fps: targetFps,
+          });
+        }
+      };
+      liveRafRef.current = requestAnimationFrame(loop);
+    } catch (e) {
+      stopLive();
+      setLiveMsg(
+        `Не удалось запустить live-камеру: ${e instanceof Error ? e.message : String(e)}. Разрешите доступ к камере или используйте импорт файла.`,
+      );
+    }
+  }, [anthropometry.heightCm, stopLive]);
+
+  const applyCorrection = useCallback(() => {
+    if (!result || !rawFrames.length) return;
+    const f = rawFrames[Math.max(0, Math.min(rawFrames.length - 1, frameIdx))];
+    try {
+      const applied = applyManualCorrectionWithFrames(
+        rawFrames,
+        makeAnalysisOptions(exercise, calibration, analyzedLoadKg),
+        { tMs: f.tMs, barDeltaPx: { dx: nudgeX, dy: nudgeY } },
+      );
+      setResult(applied.result);
+      setRawFrames(applied.frames);
+      setPlaying(false);
+      setNudgeX(0);
+      setNudgeY(0);
+      setStatusMsg(`Ручная правка кадра PTS ${f.tMs} мс применена: моменты, Heatmap и вердикт пересчитаны.`);
+    } catch (e) {
+      setStatusMsg(`Не удалось применить правку: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }, [analyzedLoadKg, calibration, exercise, frameIdx, makeAnalysisOptions, nudgeX, nudgeY, rawFrames, result]);
+
+  const saveToDiary = useCallback(() => {
+    if (!result) return;
+    try {
+      const saved = saveAnalysisSession({
+        result,
+        exercise,
+        videoLocalUri: videoUrl ? `local://${fileName || 'video'}` : `demo://${result.vbt.reps.length}_reps`,
+        secondaryVideoLocalUri: frontResult ? `local://${frontFileName || 'front'}` : undefined,
+        plane: result.planeView,
+        discipline,
+        loadWeightKg: analyzedLoadKg,
+        lengthenedPartials: false,
+        equipment: { barPosition: 'HIGH_BAR' },
+        manualOverrides: result.frames.some((x) => x.manualEdited)
+          ? { editedFrames: result.frames.filter((x) => x.manualEdited).map((x) => x.tMs) }
+          : undefined,
+      });
+      setStatusMsg(`Сессия сохранена в дневник биомеханики: ${saved.session.id} (локально, офлайн).`);
+      onSaved?.();
+    } catch (e) {
+      setStatusMsg(`Ошибка сохранения: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }, [analyzedLoadKg, discipline, exercise, fileName, frontFileName, frontResult, onSaved, result, videoUrl]);
+
+  const exportReport = useCallback(
+    async (kind: 'csv' | 'json' | 'svg' | 'pdf' | 'png') => {
+      if (!result) return;
+      setExportMsg('');
+      try {
+        const summary = buildSummaryFromAnalysis(
+          result,
+          exercise,
+          discipline === 'BODYBUILDING'
+            ? 'Бодибилдинг (ББ)'
+            : discipline === 'POWERLIFTING'
+              ? 'Пауэрлифтинг (ПЛ)'
+              : 'Тяжёлая атлетика (ТА)',
+        );
+        let ok = false;
+        if (kind === 'csv')
+          ok = await shareBiomechFile(`biomech_${exercise.slug}_telemetry.csv`, buildTelemetryCsv(result), 'text/csv');
+        if (kind === 'json')
+          ok = await shareBiomechFile(
+            `biomech_${exercise.slug}_telemetry.json`,
+            buildAnalysisTelemetryJson(result),
+            'application/json',
+          );
+        if (kind === 'svg')
+          ok = await shareBiomechFile(`biomech_${exercise.slug}_report.svg`, buildReportSvg(summary), 'image/svg+xml');
+        if (kind === 'pdf')
+          ok = await shareBiomechFile(
+            `biomech_${exercise.slug}_report.pdf`,
+            buildBiomechanicsPdf(summary),
+            'application/pdf',
+          );
+        if (kind === 'png') {
+          const dataUrl = await svgToPngDataUrl(buildReportSvg(summary));
+          if (!dataUrl) {
+            setExportMsg('PNG-рендер недоступен в этом окружении — используйте SVG/PDF.');
+            return;
+          }
+          const b64 = dataUrl.includes(',') ? dataUrl.slice(dataUrl.indexOf(',') + 1) : dataUrl;
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+          ok = await shareBiomechFile(`biomech_${exercise.slug}_report.png`, bytes, 'image/png');
+          setExportMsg(
+            ok
+              ? 'PNG-инфографика сохранена локально (офлайн).'
+              : 'PNG сформирован, но сохранить файл не удалось (нет доступа к хранилищу).',
+          );
+          return;
+        }
+        setExportMsg(
+          ok
+            ? `Экспорт ${kind.toUpperCase()} выполнен локально (офлайн).`
+            : `Не удалось сохранить ${kind.toUpperCase()} — проверьте доступ к файлам/Share.`,
+        );
+      } catch (e) {
+        setExportMsg(`Ошибка экспорта: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    },
+    [discipline, exercise, result],
+  );
+
+  const exportBurnInVideo = useCallback(async () => {
+    if (!result) return;
+    if (burnAbortRef.current) burnAbortRef.current.abort();
+    const ctrl = new AbortController();
+    burnAbortRef.current = ctrl;
+    // Гонка двух burn-in запусков: UI-состояния (exportMsg/burning) и refs обновляет только
+    // актуальный запуск (burnAbortRef.current === ctrl); старый не перетирает новый.
+    const isCurrent = () => burnAbortRef.current === ctrl;
+    const finishCurrent = () => {
+      if (!isCurrent()) return false;
+      burnAbortRef.current = null;
+      burnCanvasRef.current = null;
+      setBurning(false);
+      return true;
+    };
+    setExportMsg('');
+    setBurning(true);
+    const W = 960;
+    const H = 540;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    burnCanvasRef.current = canvas;
+    let srcVideo: HTMLVideoElement | null = null;
+    const frames = result.frames;
+    if (!frames.length) {
+      finishCurrent();
+      return;
+    }
+    const durMs = Math.max(1, result.durationMs || 3000);
+    const totalReps = result.vbt.reps.length;
+    const t0 = frames[0]?.tMs ?? 0;
+    // Нормализованная траектория грифа (по кадрам с barPx) — одна на весь ролик.
+    const trailNorm: OverlayPoint[] = [];
+    for (const f of rawFrames) {
+      const b = f.barPx;
+      if (b && Number.isFinite(b.x) && Number.isFinite(b.y) && f.width > 0 && f.height > 0) {
+        trailNorm.push({ x: b.x / f.width, y: b.y / f.height });
+      }
+    }
+    // Дефекты, привязанные к ближайшему кадру (для чипов на записи).
+    const defectBuckets: Array<Array<CvAnalysisResult['defects'][number]>> = frames.map(() => []);
+    for (const d of result.defects) {
+      let idx = -1;
+      let best = Infinity;
+      frames.forEach((f, i) => {
+        let diff: number;
+        if (d.timestampMs != null) diff = Math.abs(f.tMs - (t0 + d.timestampMs));
+        else if (d.phasePct != null) diff = Math.abs(f.phasePct - d.phasePct);
+        else return;
+        if (diff < best) {
+          best = diff;
+          idx = i;
+        }
+      });
+      if (idx >= 0) defectBuckets[idx].push(d);
+    }
+    const frameAtVideoTime = (tMs: number): number => {
+      let best = 0;
+      let bestDiff = Infinity;
+      for (let i = 0; i < frames.length; i += 1) {
+        const diff = Math.abs(frames[i].tMs - tMs);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          best = i;
+        }
+      }
+      return best;
+    };
+    setExportMsg('Рендер burn-in видео (локальный MediaRecorder, 960×540, 30 FPS)…');
+    // Реальное видео: кадр берём из отдельного <video> по текущему времени.
+    if (origin === 'file' && videoUrl) {
+      srcVideo = await prepareBurnInVideo(videoUrl, frames[0]?.tMs ?? 0);
+    }
+    if (!isCurrent()) {
+      // Секция скрыта или запущена новая запись: её состояние уже обновлено, не перетираем.
+      if (srcVideo) releaseVideoElement(srcVideo);
+      return;
+    }
+    if (ctrl.signal.aborted) {
+      if (srcVideo) releaseVideoElement(srcVideo);
+      finishCurrent();
+      setExportMsg('Запись burn-in остановлена: вкладка скрыта.');
+      return;
+    }
+    // Canvas captureStream надёжнее отдаёт кадры, когда canvas в DOM (даже скрытый offscreen):
+    // без этого Chrome/WebView может вернуть пустой blob (0 КБ).
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.cssText = 'position:fixed;left:-9999px;top:0;width:960px;height:540px;opacity:0;pointer-events:none;';
+    try {
+      document.body.appendChild(canvas);
+    } catch {
+      /* ignore */
+    }
+    const drawFrame = (ctx: CanvasRenderingContext2D, timeMs: number) => {
+      let idx = Math.min(frames.length - 1, Math.max(0, Math.floor((timeMs / durMs) * frames.length)));
+      let videoReady = false;
+      let videoW = 0;
+      let videoH = 0;
+      if (srcVideo && srcVideo.readyState >= 2 && srcVideo.videoWidth > 0) {
+        videoW = srcVideo.videoWidth;
+        videoH = srcVideo.videoHeight;
+        const fit = containFitRect(W, H, videoW, videoH);
+        ctx.fillStyle = '#050b16';
+        ctx.fillRect(0, 0, W, H);
+        try {
+          ctx.drawImage(srcVideo, fit.x, fit.y, fit.w, fit.h);
+          videoReady = true;
+          idx = frameAtVideoTime(srcVideo.currentTime * 1000);
+        } catch {
+          videoReady = false;
+        }
+      }
+      const fi = Math.max(0, Math.min(frames.length - 1, idx));
+      const ri = rawFrames.length ? Math.max(0, Math.min(rawFrames.length - 1, idx)) : -1;
+      const cur = frames[fi];
+      const raw = ri >= 0 ? rawFrames[ri] : undefined;
+      const srcSize = videoReady
+        ? { width: videoW, height: videoH }
+        : {
+            width: raw && raw.width > 0 ? raw.width : 640,
+            height: raw && raw.height > 0 ? raw.height : 360,
+          };
+      if (!videoReady) {
+        // Синтетическая сцена: тёмный blueprint-фон с сеткой и рамкой кадра.
+        const fit = containFitRect(W, H, srcSize.width, srcSize.height);
+        ctx.save();
+        ctx.fillStyle = '#050b16';
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = 'rgba(96, 165, 250, 0.14)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = 40; x < W; x += 40) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, H);
+        }
+        for (let y = 40; y < H; y += 40) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(W, y);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.3)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(fit.x + 2, fit.y + 2);
+        ctx.lineTo(fit.x + fit.w - 2, fit.y + 2);
+        ctx.lineTo(fit.x + fit.w - 2, fit.y + fit.h - 2);
+        ctx.lineTo(fit.x + 2, fit.y + fit.h - 2);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+      // Позиция грифа и линия пола — в нормированных координатах исходного кадра.
+      const barNorm =
+        raw?.barPx &&
+        Number.isFinite(raw.barPx.x) &&
+        Number.isFinite(raw.barPx.y) &&
+        srcSize.width > 0 &&
+        srcSize.height > 0
+          ? { x: raw.barPx.x / srcSize.width, y: raw.barPx.y / srcSize.height }
+          : null;
+      let floorNorm: number | null = null;
+      if (raw?.landmarks && raw.landmarks.length >= 33 && srcSize.height > 0) {
+        let maxY = -1;
+        for (const i of [27, 28, 29, 30, 31, 32]) {
+          const p = raw.landmarks[i];
+          if (p && Number.isFinite(p.y) && (p.visibility ?? 1) >= 0.5) maxY = Math.max(maxY, p.y);
+        }
+        if (maxY > 0) floorNorm = Math.min(0.985, maxY + 0.015);
+      }
+      let repNo = 0;
+      for (const r of result.vbt.reps) {
+        if (cur && cur.tMs >= r.startMs) repNo = Math.max(repNo, r.repIndex + 1);
+      }
+      const repText = totalReps > 0 ? `повтор ${repNo}/${totalReps}` : 'повторов: 0';
+      const chips: OverlayChip[] = [
+        { text: `t = ${(Math.min(timeMs, durMs) / 1000).toFixed(1)} / ${(durMs / 1000).toFixed(1)} с`, tone: 'info' },
+      ];
+      for (const d of (defectBuckets[fi] ?? []).slice(0, 4)) {
+        chips.push({
+          text: `${d.code}${d.phasePct != null ? ` ${Math.round(d.phasePct)}%` : ''}`,
+          tone: d.severity === 'danger' ? 'danger' : 'warn',
+        });
+      }
+      drawPoseOverlay(ctx, {
+        landmarks: raw?.landmarks ?? null,
+        width: W,
+        height: H,
+        sourceSize: srcSize,
+        bar: barNorm,
+        trail: barNorm ? trailNorm : null,
+        floorY: floorNorm,
+        status: {
+          title: `Биомеханика · ${exercise.name_ru}`,
+          detail: `${Math.round(result.score.total)}/100 (${result.score.grade}) · ${repText} · ${
+            cur ? fmtNum(cur.barVyMps, 2) : '0.00'
+          } м/с${cur && cur.occluded ? ' · окклюзия' : ''}`,
+          tone: 'info',
+        },
+        chips,
+        metrics: cur
+          ? [
+              { label: 'Колено', value: degText(cur.angles.KNEE) },
+              { label: 'ТБС', value: degText(cur.angles.HIP) },
+              { label: 'Голеностоп', value: degText(cur.angles.ANKLE) },
+              { label: 'Скорость', value: `${fmtNum(cur.barVyMps, 2)} м/с` },
+            ]
+          : null,
+        waitingText: 'Поза не распознана — для кадра нет landmark-данных',
+        waitingHint: 'Скелет и углы не рисуются, чтобы не подменять позу выдумкой',
+      });
+    };
+    let res: BurnInRecordResult | null = null;
+    try {
+      res = await recordBurnInCanvas(canvas, drawFrame, { durationMs: durMs, fps: 30, signal: ctrl.signal });
+    } finally {
+      if (srcVideo) {
+        releaseVideoElement(srcVideo);
+        srcVideo = null;
+      }
+      try {
+        if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      } catch {
+        /* ignore */
+      }
+      // Снимаем «идёт запись» только для актуального запуска; burnAbortRef остаётся его
+      // идентификатором до конца share-фазы (finishCurrent ниже).
+      if (isCurrent()) {
+        burnCanvasRef.current = null;
+        setBurning(false);
+      }
+    }
+    if (!isCurrent()) return;
+    if (ctrl.signal.aborted) {
+      finishCurrent();
+      setExportMsg('Запись burn-in остановлена: вкладка скрыта.');
+      return;
+    }
+    if (!res) {
+      finishCurrent();
+      setExportMsg(
+        'Запись видео недоступна в этом WebView (нужен MediaRecorder + canvas.captureStream). CSV/JSON/PDF экспорт доступен.',
+      );
+      return;
+    }
+    const ext = res.mime.includes('mp4') ? 'mp4' : 'webm';
+    const ok = await shareBiomechFile(`biomech_${exercise.slug}_burnin.${ext}`, res.blob, res.mime || 'video/webm');
+    if (!isCurrent()) return;
+    finishCurrent();
+    setExportMsg(
+      ok
+        ? `Burn-in видео готово локально (${res.mime}, ${(res.blob.size / 1024).toFixed(0)} КБ, ${(durMs / 1000).toFixed(1)} с, 960×540, 30 FPS).`
+        : 'Видео записано, но сохранить файл не удалось — проверьте доступ к хранилищу/Share.',
+    );
+  }, [exercise.name_ru, exercise.slug, origin, rawFrames, result, videoUrl]);
+
+  const frameCount = result ? result.frames.length : 0;
+  const safeIdx = frameCount ? Math.max(0, Math.min(frameCount - 1, frameIdx)) : 0;
+  const frame = result && frameCount ? result.frames[safeIdx] : null;
+  const topBundles = frame
+    ? Object.entries(frame.activations)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 8)
+    : [];
+  const attemptsPreview =
+    result && result.vbt.estimated1RMKg > 0 ? planCompetitionAttempts(result.vbt.estimated1RMKg) : null;
+  const simFrame = useMemo(() => {
+    if (!frame) return null;
+    try {
+      return simulateExercise({
+        exercise,
+        anthropometry,
+        phasePct: Math.max(0, Math.min(100, frame.phasePct)),
+        loadKg,
+        discipline,
+      });
+    } catch {
+      return null;
+    }
+  }, [anthropometry, discipline, exercise, frame, loadKg]);
+
+  const isSynthetic = origin === 'demo';
+  const worldFrameCount = useMemo(
+    () => rawFrames.filter((f) => f.worldLandmarks && f.worldLandmarks.length >= 33).length,
+    [rawFrames],
+  );
+
+  const validityStats = useMemo(() => {
+    if (!result) return { valid: 0, low: 0, na: 0, total: 0 };
+    let valid = 0;
+    let low = 0;
+    let na = 0;
+    for (const v of Object.values(result.validity)) {
+      if (v === 'VALID') valid += 1;
+      else if (v === 'LOW_PRECISION') low += 1;
+      else na += 1;
+    }
+    return { valid, low, na, total: valid + low + na };
+  }, [result]);
+
+  // Дефекты, привязанные к ближайшему кадру (для HUD сцены и подсветки таймлайна).
+  const defectsByFrame = useMemo(() => {
+    if (!result) return [] as Array<Array<CvAnalysisResult['defects'][number]>>;
+    const t0 = result.frames.length ? result.frames[0].tMs : 0;
+    const buckets: Array<Array<CvAnalysisResult['defects'][number]>> = result.frames.map(() => []);
+    for (const d of result.defects) {
+      let idx = -1;
+      let best = Infinity;
+      if (d.timestampMs != null) {
+        const target = t0 + d.timestampMs;
+        result.frames.forEach((f, i) => {
+          const diff = Math.abs(f.tMs - target);
+          if (diff < best) {
+            best = diff;
+            idx = i;
+          }
+        });
+      } else if (d.phasePct != null) {
+        result.frames.forEach((f, i) => {
+          const diff = Math.abs(f.phasePct - d.phasePct!);
+          if (diff < best) {
+            best = diff;
+            idx = i;
+          }
+        });
+      }
+      if (idx >= 0) buckets[idx].push(d);
+    }
+    return buckets;
+  }, [result]);
+  const activeDefects = defectsByFrame[safeIdx] ?? [];
+
+  // Маркеры таймлайна: дефекты, повторы (низ) и фазы повтора (эксцентрика/концентрика) из VBT.
+  const timelineModel = useMemo(() => {
+    if (!result || result.frames.length === 0) {
+      return {
+        durationMs: 1,
+        defects: [] as Array<{ pct: number; code: string; severity: 'warning' | 'danger' }>,
+        reps: [] as Array<{ pct: number; startPct: number; endPct: number }>,
+      };
+    }
+    const t0 = result.frames[0].tMs;
+    const lastT = result.frames[result.frames.length - 1].tMs;
+    const durationMs = result.durationMs > 0 ? result.durationMs : Math.max(1, lastT - t0);
+    const clampPct = (p: number) => Math.max(0, Math.min(100, Number.isFinite(p) ? p : 0));
+    const defects = result.defects.map((d) => ({
+      pct: clampPct(d.timestampMs != null ? (d.timestampMs / durationMs) * 100 : (d.phasePct ?? 0)),
+      code: d.code,
+      severity: d.severity,
+    }));
+    const reps = result.vbt.reps.map((r) => ({
+      pct: clampPct(((r.bottomMs - t0) / durationMs) * 100),
+      startPct: clampPct(((r.startMs - t0) / durationMs) * 100),
+      endPct: clampPct(((r.endMs - t0) / durationMs) * 100),
+    }));
+    return { durationMs, defects, reps };
+  }, [result]);
+
+  const seekToFrame = useCallback(
+    (idx: number) => {
+      if (!result || result.frames.length === 0) return;
+      const clamped = Math.max(0, Math.min(result.frames.length - 1, idx));
+      setFrameIdx(clamped);
+      const v = videoRef.current;
+      const raw = rawFrames[clamped];
+      if (v && raw && origin === 'file') {
+        try {
+          v.currentTime = raw.tMs / 1000;
+        } catch {
+          /* ignore */
+        }
+      }
+    },
+    [origin, rawFrames, result],
+  );
+
+  const jumpToDefect = useCallback(
+    (d: CvAnalysisResult['defects'][number]) => {
+      if (!result) return;
+      const idx = d.phasePct != null ? result.frames.findIndex((f) => f.phasePct >= (d.phasePct as number)) : -1;
+      setFrameIdx(idx >= 0 ? idx : 0);
+      setStatusMsg(`${d.message} → ${d.cue}`);
+      const v = videoRef.current;
+      if (v && d.timestampMs != null && result.frames.length > 0) {
+        try {
+          // d.timestampMs отсчитывается от первого кадра разбора (fr.tMs - t0 в cv-pipeline),
+          // а currentTime <video> — абсолютный PTS ролика, поэтому прибавляем PTS первого кадра.
+          const t0Ms = result.frames[0]?.tMs ?? 0;
+          v.currentTime = (t0Ms + d.timestampMs) / 1000;
+        } catch {
+          /* ignore */
+        }
+      }
+    },
+    [result],
+  );
+
+  const selectNextRep = useCallback(() => {
+    if (!result) return;
+    const idx = Math.min(result.vbt.reps.length - 1, Math.max(0, selectedRep + 1));
+    setSelectedRep(idx);
+    const rep = result.vbt.reps[idx];
+    if (rep) {
+      const fi = result.frames.findIndex((f) => f.tMs >= rep.bottomMs);
+      if (fi >= 0) setFrameIdx(fi);
+    }
+  }, [result, selectedRep]);
+
+  const onTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const currentIndex = VIDEO_TABS.findIndex((t) => t.id === activeTab);
+    if (currentIndex < 0) return;
+    let next = currentIndex;
+    if (e.key === 'ArrowRight') next = (currentIndex + 1) % VIDEO_TABS.length;
+    else if (e.key === 'ArrowLeft') next = (currentIndex - 1 + VIDEO_TABS.length) % VIDEO_TABS.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = VIDEO_TABS.length - 1;
+    else return;
+    e.preventDefault();
+    setActiveTab(VIDEO_TABS[next].id);
+    const el = tabRefs.current[next];
+    if (el) el.focus();
+  };
+
+  const panelProps = (id: InspectorTab) =>
+    ({
+      role: 'tabpanel' as const,
+      id: `${baseId}-panel-${id}`,
+      'aria-labelledby': `${baseId}-tab-${id}`,
+      hidden: activeTab !== id,
+      tabIndex: 0,
+      className: 'bv-panel',
+      'data-testid': `biomech-video-tabpanel-${id}`,
+    }) as const;
+
+  const cursorPct = frameCount > 1 ? (safeIdx / (frameCount - 1)) * 100 : 0;
+  const lastLiveRep = liveReps.length ? liveReps[liveReps.length - 1] : null;
+
+  return (
+    <section
+      className="bv-studio"
+      data-testid="biomech-video-panel"
+      aria-label="Моё видео · Биомеханический видеоразбор (скрининг, не диагноз)"
+    >
+      {/* ── Шапка: хлебные крошки, заголовок упражнения, чипы, тулбар ── */}
+      <header className="bv-head">
+        <div className="bv-head-main">
+          <div className="bv-crumbs">
+            <span className="bv-crumb-icon" aria-hidden="true">
+              ▶
+            </span>
+            <span className="bv-crumb">МОЁ ВИДЕО</span>
+            <span className="bv-crumb-sep" aria-hidden="true">
+              /
+            </span>
+            <span className="bv-crumb bv-crumb--alt">БИОМЕХАНИЧЕСКИЙ РАЗБОР</span>
+          </div>
+          <h2 className="bv-title">{exercise.name_ru}</h2>
+          <div className="bv-chips" aria-label="Параметры CV-анализа">
+            <span className="bv-chip bv-chip--cyan">On-device CV</span>
+            <span className="bv-chip">MediaPipe Pose</span>
+            <span className="bv-chip">33 точки</span>
+            <span className="bv-chip">PTS/VFR</span>
+            <span className="bv-chip bv-chip--green">Offline</span>
+            {worldFrameCount > 0 && (
+              <span className="bv-chip bv-chip--amber">
+                3D world_landmarks {worldFrameCount}/{rawFrames.length}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="bv-toolbar" role="group" aria-label="Источник видео и демо-треки">
+          <div className="bv-tool-row">
+            <label className="bv-btn bv-file-btn">
+              📹 Выбрать MP4/MOV
+              <input
+                type="file"
+                accept="video/mp4,video/quicktime,video/*"
+                data-testid="biomech-video-file"
+                className="bv-file-input"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  if (videoUrl) URL.revokeObjectURL(videoUrl);
+                  setVideoUrl(URL.createObjectURL(f));
+                  setFileName(f.name);
+                  setResult(null);
+                  setOrigin('file');
+                  setRawFrames([]);
+                  setPlaying(false);
+                  setStatusMsg(`Загружено: ${f.name}. Нажмите «Анализировать видео» (офлайн, на устройстве).`);
+                  try {
+                    // Сброс input.value: повторный выбор того же файла снова триггерит change.
+                    e.target.value = '';
+                  } catch {
+                    /* сброс input.value не критичен */
+                  }
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              className="bv-btn bv-btn--amber"
+              disabled={!videoUrl || busy}
+              onClick={runFileAnalysis}
+              data-testid="biomech-video-analyze"
+            >
+              ▶ Анализировать видео
+            </button>
+          </div>
+          <div className="bv-tool-row">
+            <span className="bv-tool-label">Демо</span>
+            <button
+              type="button"
+              className="bv-btn bv-btn--ghost"
+              aria-label="Демо: эталонный присед"
+              onClick={() => runDemo('ideal')}
+              data-testid="biomech-video-demo-ideal"
+            >
+              Эталон
+            </button>
+            <button
+              type="button"
+              className="bv-btn bv-btn--ghost"
+              aria-label="Демо: Butt Wink"
+              onClick={() => runDemo('butt_wink')}
+              data-testid="biomech-video-demo-wink"
+            >
+              Butt Wink
+            </button>
+            <button
+              type="button"
+              className="bv-btn bv-btn--ghost"
+              aria-label="Демо: фронтальный вальгус"
+              onClick={() => runDemo('frontal')}
+              data-testid="biomech-video-demo-frontal"
+            >
+              Вальгус
+            </button>
+            <button
+              type="button"
+              className="bv-btn bv-btn--ghost"
+              aria-label="Демо: жим лёжа с паузой"
+              onClick={() => runDemo('bench_pause')}
+              data-testid="biomech-video-demo-bench"
+            >
+              Жим · пауза
+            </button>
+          </div>
+          <div className="bv-tool-row">
+            <label className="bv-inline-field">
+              <span className="bv-field-label">Вес, кг</span>
+              <input
+                type="number"
+                className="bv-number"
+                value={loadKg}
+                min={0}
+                max={500}
+                onChange={(e) => setLoadKg(Math.max(0, Number(e.target.value) || 0))}
+                aria-label="Рабочий вес кг"
+              />
+            </label>
+            <button
+              type="button"
+              className="bv-btn bv-btn--ghost"
+              aria-label="Сменить упражнение"
+              onClick={() =>
+                onExerciseChange(
+                  visibleExercises[
+                    (visibleExercises.findIndex((e) => e.slug === exercise.slug) + 1) % visibleExercises.length
+                  ]?.slug ?? exercise.slug,
+                )
+              }
+            >
+              ⟳ Следующее упражнение
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="bv-statusbar">
+        <div className="bv-status" data-testid="biomech-video-status" role="status" aria-live="polite">
+          {statusMsg || 'Готово к разбору: выберите MP4/MOV или запустите демо-трек (on-device, офлайн).'}
+        </div>
+      </div>
+
+      {/* ── Рабочая сетка: сцена + инспектор ── */}
+      <div className="bv-workspace">
+        <BiomechanicsVideoStage
+          videoUrl={videoUrl}
+          fileName={fileName}
+          videoRef={videoRef}
+          result={result}
+          rawFrames={rawFrames}
+          frameIdx={safeIdx}
+          frame={frame}
+          activeDefects={activeDefects}
+          validity={validityStats}
+          synthetic={isSynthetic}
+          busy={busy}
+          progress={progress}
+          nudgeX={nudgeX}
+          nudgeY={nudgeY}
+          onRunDemo={runDemo}
+        />
+
+        <aside className="bv-inspector" aria-label="Инспектор видеоразбора">
+          <div className="bv-insp-head">
+            <div>
+              <div className="bv-kicker">Инспектор разбора</div>
+              <div className="bv-insp-title">
+                {result && frame
+                  ? `${result.planeView} · дефектов: ${result.defects.length} · повторов: ${result.vbt.reps.length}`
+                  : 'Ожидание анализа'}
+              </div>
+            </div>
+            {result && (
+              <div className={`bv-insp-score ${scoreClass(result.score.total)}`} data-testid="biomech-video-insp-score">
+                <span>{Math.round(result.score.total)}</span>
+                <em>{result.score.grade}</em>
+              </div>
+            )}
+          </div>
+
+          <div className="bv-tabs" role="tablist" aria-label="Разделы видеоразбора" onKeyDown={onTabKeyDown}>
+            {VIDEO_TABS.map((t, i) => {
+              const isActive = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  ref={(el) => {
+                    tabRefs.current[i] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`${baseId}-tab-${t.id}`}
+                  aria-selected={isActive}
+                  aria-controls={`${baseId}-panel-${t.id}`}
+                  tabIndex={isActive ? 0 : -1}
+                  data-testid={`biomech-video-tab-${t.id}`}
+                  className={isActive ? 'bv-tab bv-tab--active' : 'bv-tab'}
+                  onClick={() => setActiveTab(t.id)}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="bv-panels">
+            {/* ── Оценка ── */}
+            <div {...panelProps('score')}>
+              {result && frame ? (
+                <div data-testid="biomech-video-result" className="bv-panel-inner">
+                  <div className="bv-verdict-head">
+                    <div className="bv-verdict-main">
+                      <div className="bv-kicker">Вердикт тренера</div>
+                      <div className="bv-verdict-line bv-verdict-line--plus">✓ {result.verdict.plus}</div>
+                      <div className="bv-verdict-line bv-verdict-line--loss">! {result.verdict.loss}</div>
+                      <div className="bv-verdict-line bv-verdict-line--cue">→ {result.verdict.cue}</div>
+                    </div>
+                    <div className="bv-score-xl" data-testid="biomech-video-score">
+                      <div className={`bv-score-xl-num ${scoreClass(result.score.total)}`}>
+                        {Math.round(result.score.total)}
+                      </div>
+                      <div className="bv-score-xl-sub">оценка · {result.score.grade}</div>
+                    </div>
+                  </div>
+
+                  <div className="bv-components">
+                    {Object.entries(result.score.components).map(([k, v]) => (
+                      <ScoreBar key={k} label={COMP_LABEL[k] ?? k} value={v} />
+                    ))}
+                  </div>
+
+                  <div className="bv-meta-grid">
+                    <div className="bv-meta">
+                      <span>Ракурс</span>
+                      <b>
+                        {result.planeView} · азимут {result.cameraAzimuthDeg}°
+                      </b>
+                    </div>
+                    <div className="bv-meta">
+                      <span>Калибровка</span>
+                      <b>{result.calibration.note}</b>
+                    </div>
+                    <div className="bv-meta">
+                      <span>PTS/VFR</span>
+                      <b>
+                        {result.meanFps} fps · median dt {result.medianFrameDtMs} мс
+                      </b>
+                    </div>
+                    <div className="bv-meta">
+                      <span>Окклюзия</span>
+                      <b>
+                        {result.occlusion.occludedFrames}/{result.occlusion.totalFrames} кадров
+                      </b>
+                    </div>
+                    <div className="bv-meta">
+                      <span>Subject Lock</span>
+                      <b>
+                        {result.subjectLock.mode === 'roi'
+                          ? result.subjectLock.locked
+                            ? 'активен'
+                            : 'потерян'
+                          : 'один атлет'}
+                      </b>
+                    </div>
+                    <div className="bv-meta">
+                      <span>L/R · CoP</span>
+                      <b>
+                        асимметрия {result.bilateral.maxAsymmetryPct}% · «носок»{' '}
+                        {result.cop.toeDiveWarning ? 'риск' : 'норма'}
+                      </b>
+                    </div>
+                  </div>
+
+                  {result.warnings.length > 0 && (
+                    <div className="bv-warn-list">
+                      {result.warnings.map((w, i) => (
+                        <div key={i} className="bv-warn">
+                          ⚠ {w}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {result.safeZone && (
+                    <div
+                      data-testid="biomech-video-safezone"
+                      className={`bv-safezone ${result.safeZone.passed ? 'bv-safezone--ok' : 'bv-safezone--warn'}`}
+                    >
+                      <div>{result.safeZone.message}</div>
+                      {result.safeZone.flags.slice(0, 3).map((fl, i) => (
+                        <div key={`sf${i}`}>⚠ {fl.message}</div>
+                      ))}
+                      {result.safeZone.advice.slice(0, 2).map((a, i) => (
+                        <div key={`sa${i}`}>→ {a}</div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="bv-brief">
+                    <div className="bv-brief-title">VBT кратко</div>
+                    <div className="bv-brief-grid">
+                      <Metric label="MCV" value={`${result.vbt.meanConcentricVelocityMps} м/с`} />
+                      <Metric label="Velocity Loss" value={`${result.vbt.velocityLossPct}%`} />
+                      <Metric label="RIR" value={String(result.vbt.rirEstimate)} />
+                      <Metric label="1ПМ дня" value={`${result.vbt.estimated1RMKg} кг`} />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="bv-empty">
+                  Результат появится после анализа: выберите MP4/MOV и нажмите «Анализировать видео» или запустите
+                  демо-трек в шапке / на сцене.
+                </div>
+              )}
+            </div>
+
+            {/* ── Дефекты ── */}
+            <div {...panelProps('defects')}>
+              {result ? (
+                result.defects.length === 0 ? (
+                  <div className="bv-empty" data-testid="biomech-video-defects-empty">
+                    Явных дефектов не найдено — по текущим скрининговым эвристикам срабатываний нет.
+                  </div>
+                ) : (
+                  <div className="bv-defect-list">
+                    {result.defects.map((d, i) => (
+                      <button
+                        key={`${d.code}-${i}`}
+                        type="button"
+                        data-testid={`biomech-defect-${d.code}`}
+                        className={`bv-defect ${d.severity === 'danger' ? 'bv-defect--danger' : 'bv-defect--warning'}`}
+                        onClick={() => jumpToDefect(d)}
+                      >
+                        <span className="bv-defect-top">
+                          <span className="bv-defect-code">{d.code}</span>
+                          <span className="bv-defect-sev">{d.severity === 'danger' ? 'danger' : 'warning'}</span>
+                        </span>
+                        <span className="bv-defect-msg">{d.message}</span>
+                        <span className="bv-defect-cue">→ {d.cue}</span>
+                        <span className="bv-defect-meta">
+                          {d.phasePct != null ? `фаза ${Math.round(d.phasePct)}%` : 'фаза —'}
+                          {d.timestampMs != null ? ` · +${Math.round(d.timestampMs)} мс от начала разбора` : ''}
+                          {d.segment ? ` · слой ${d.segment}` : ''} · значение {d.value} при пороге {d.threshold}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )
+              ) : (
+                <div className="bv-empty">Дефекты появятся после анализа видео или демо-трека.</div>
+              )}
+            </div>
+
+            {/* ── Метрики ── */}
+            <div {...panelProps('metrics')}>
+              {result && frame ? (
+                <div className="bv-panel-inner">
+                  <div className="bv-card">
+                    <div className="bv-card-title">VBT и темп</div>
+                    <div className="bv-metrics-grid">
+                      <Metric label="MCV" value={`${result.vbt.meanConcentricVelocityMps} м/с`} />
+                      <Metric label="PCV" value={`${result.vbt.peakConcentricVelocityMps} м/с`} />
+                      <Metric label="Velocity Loss" value={`${result.vbt.velocityLossPct}%`} />
+                      <Metric label="RIR" value={String(result.vbt.rirEstimate)} />
+                      <Metric label="1ПМ дня" value={`${result.vbt.estimated1RMKg} кг`} />
+                      <Metric label="Повторы" value={String(result.vbt.reps.length)} />
+                      <Metric label="Темп" value={result.vbt.tempoLabel} />
+                      <Metric label="Дрейф макс" value={`${result.vbt.barDriftMaxCm} см`} />
+                      <Metric label="Мощность пик" value={`${result.vbt.peakPowerW} Вт`} />
+                    </div>
+                    {attemptsPreview && (
+                      <div className="bv-note" data-testid="biomech-attempts-preview">
+                        План соревновательных попыток (1ПМ дня ≈ {attemptsPreview.oneRmDayKg} кг, 90/96/101%):{' '}
+                        <b>{attemptsPreview.attemptsKg.join(' / ')} кг</b> · профиль{' '}
+                        {discipline === 'POWERLIFTING' ? 'ПЛ' : discipline === 'WEIGHTLIFTING' ? 'ТА' : 'ББ'}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      className="bv-btn bv-btn--ghost bv-mt"
+                      onClick={selectNextRep}
+                      data-testid="biomech-next-rep"
+                    >
+                      Следующий повтор ({selectedRep + 1}/{result.vbt.reps.length || 1})
+                    </button>
+                  </div>
+
+                  <div className="bv-card">
+                    <div className="bv-card-title">
+                      Кадр {safeIdx + 1}/{result.frames.length} · PTS {frame.tMs} мс
+                    </div>
+                    <div className="bv-metrics-grid">
+                      <Metric label="Колено" value={degText(frame.angles.KNEE)} />
+                      <Metric label="ТБС" value={degText(frame.angles.HIP)} />
+                      <Metric label="Голеностоп" value={degText(frame.angles.ANKLE)} />
+                      <Metric label="L4–L5 момент" value={`${fmtNum(frame.dynamics.l4l5.momentNm)} Н·м`} />
+                      <Metric label="L4–L5 сдвиг" value={`${fmtNum(frame.dynamics.l4l5.shearN)} Н`} />
+                      <Metric label="PFJ" value={`${fmtNum(frame.dynamics.knee.pfjN)} Н`} />
+                      <Metric label="Гриф" value={`${frame.barXCm.toFixed(1)} / ${frame.barYCm.toFixed(1)} см`} />
+                      <Metric label="Скорость" value={`${frame.barVyMps.toFixed(2)} м/с`} />
+                      <Metric label="Вальгус / пятка" value={`${frame.kneeValgusDeg}° / ${frame.heelLiftCm} см`} />
+                    </div>
+                    <div className="bv-sub">Активация пучков (кадр):</div>
+                    <div className="bv-act-list">
+                      {topBundles.map(([id, a]) => (
+                        <div key={id} className="bv-act-row">
+                          <span className="bv-act-name">{getBundleDef(id)?.nameRu ?? id}</span>
+                          <div className="bv-bar">
+                            <span
+                              className="bv-bar-fill"
+                              style={{ width: `${Math.round(a * 100)}%`, background: activationColor(a) }}
+                            />
+                          </div>
+                          <span className="bv-act-pct">{Math.round(a * 100)}%</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bv-card">
+                    <div className="bv-card-title">CoP, асимметрия и распределение нагрузки</div>
+                    <div className="bv-kv">
+                      <div>
+                        <dt>CoP вдоль стопы</dt>
+                        <dd>
+                          {result.cop.alongFootPct.toFixed(0)}% · пятка {result.cop.heelLoadPct.toFixed(0)}% / носок{' '}
+                          {result.cop.toeLoadPct.toFixed(0)}%
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Клевок на носки</dt>
+                        <dd>{result.cop.toeDiveWarning ? 'риск (скрининг)' : 'норма'}</dd>
+                      </div>
+                      <div>
+                        <dt>L/R асимметрия</dt>
+                        <dd>
+                          макс {result.bilateral.maxAsymmetryPct}% · средняя {result.bilateral.meanAsymmetryPct}%
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Сдвиг таза / наклон грифа</dt>
+                        <dd>
+                          {result.bilateral.lateralShiftMaxCm} см / {result.bilateral.barTiltMaxDeg}°
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Распределение нагрузки</dt>
+                        <dd>
+                          L {result.bilateral.loadSplit.leftPct}% · R {result.bilateral.loadSplit.rightPct}%
+                        </dd>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="bv-btn bv-btn--ghost"
+                    onClick={() => exportReport('csv')}
+                    data-testid="biomech-metrics-export-csv"
+                  >
+                    ⬇ CSV-телеметрия (кадры)
+                  </button>
+                </div>
+              ) : (
+                <div className="bv-empty">Метрики VBT, углы, моменты и CoP появятся после анализа.</div>
+              )}
+            </div>
+
+            {/* ── 3D Split-Screen ── */}
+            <div {...panelProps('scene3d')}>
+              {result && frame ? (
+                <div className="bv-panel-inner">
+                  <div className="bv-card">
+                    <div className="bv-card-title">Split-Screen · 3D модель синхронно с фазой кадра</div>
+                    <div className="bv-3d-box">
+                      {simFrame && !liveActive && active && activeTab === 'scene3d' ? (
+                        <Biomechanics3DView
+                          simulation={simFrame}
+                          equipment={{ barPosition: 'HIGH_BAR' }}
+                          renderMode="COMBINED_3D_FORCES"
+                          layerDepth={2}
+                          showForces
+                          showTrajectory={false}
+                          showGhost={false}
+                          cameraPreset={result.planeView === 'FRONTAL' ? 'FRONTAL' : 'SAGITTAL_LEFT'}
+                          retarget={frame.retarget ?? null}
+                          active={active && !liveActive && activeTab === 'scene3d'}
+                          height={320}
+                        />
+                      ) : liveActive ? (
+                        <div className="bv-note bv-note--amber">
+                          Live Power Guard: 3D-сцена приостановлена на время живой съёмки (активен лёгкий 2D-HUD).
+                        </div>
+                      ) : (
+                        <div className="bv-empty" data-testid="biomech-video-3d-note">
+                          3D-сцена недоступна для этого кадра: симуляция не построена или вкладка скрыта. Числовые
+                          метрики и сцена разбора остаются доступны.
+                        </div>
+                      )}
+                      <div className="bv-note">
+                        Фаза кадра {frame.phasePct.toFixed(0)}% ·{' '}
+                        {frame.retarget
+                          ? 'поза 3D-модели построена кватернионным ретаргетингом world_landmarks (ROM Clamping + SLERP, 17 костей)'
+                          : 'поза 3D-модели синхронизирована по фазе кадра (world_landmarks не переданы)'}
+                        ; вращение 360°, зум и тап по пучкам доступны.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="bv-empty">3D Split-Screen с ретаргетингом world_landmarks появится после анализа.</div>
+              )}
+            </div>
+
+            {/* ── Данные: ручная правка, дневник, экспорт ── */}
+            <div {...panelProps('data')}>
+              {result && frame ? (
+                <div className="bv-panel-inner">
+                  <div className="bv-card">
+                    <div className="bv-card-title">Ручная микрокоррекция (Kinovea-уровень)</div>
+                    <div className="bv-card-sub">
+                      Сдвиньте точку грифа на критическом кадре — моменты, Heatmap и вердикт пересчитаются.
+                    </div>
+                    <div className="bv-nudge-row">
+                      <button
+                        type="button"
+                        className="bv-btn bv-btn--ghost"
+                        onClick={() => setNudgeX((v) => v - 5)}
+                        aria-label="Сдвиг грифа влево"
+                      >
+                        ← 5px
+                      </button>
+                      <button
+                        type="button"
+                        className="bv-btn bv-btn--ghost"
+                        onClick={() => setNudgeX((v) => v + 5)}
+                        aria-label="Сдвиг грифа вправо"
+                      >
+                        5px →
+                      </button>
+                      <button
+                        type="button"
+                        className="bv-btn bv-btn--ghost"
+                        onClick={() => setNudgeY((v) => v - 5)}
+                        aria-label="Сдвиг грифа вверх"
+                      >
+                        ↑ 5px
+                      </button>
+                      <button
+                        type="button"
+                        className="bv-btn bv-btn--ghost"
+                        onClick={() => setNudgeY((v) => v + 5)}
+                        aria-label="Сдвиг грифа вниз"
+                      >
+                        ↓ 5px
+                      </button>
+                      <button
+                        type="button"
+                        className="bv-btn bv-btn--amber"
+                        onClick={applyCorrection}
+                        data-testid="biomech-apply-correction"
+                      >
+                        Применить правку ({nudgeX >= 0 ? '+' : ''}
+                        {nudgeX}, {nudgeY >= 0 ? '+' : ''}
+                        {nudgeY}) px
+                      </button>
+                    </div>
+                    <div className="bv-card-sub">
+                      Кадр правки: {safeIdx + 1}/{result.frames.length} · PTS {frame.tMs} мс
+                    </div>
+                    {result.frames.some((f) => f.manualEdited) && (
+                      <div className="bv-note">
+                        Правки применены к {result.frames.filter((f) => f.manualEdited).length} кадр(ам) ·
+                        frameTimestampsMode PTS_VFR.
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="bv-card">
+                    <div className="bv-card-title">Дневник и экспорт (локально, офлайн)</div>
+                    <div className="bv-btn-grid">
+                      <button
+                        type="button"
+                        className="bv-btn bv-btn--save"
+                        onClick={saveToDiary}
+                        data-testid="biomech-video-save"
+                      >
+                        💾 В дневник биомеханики
+                      </button>
+                      <button
+                        type="button"
+                        className="bv-btn bv-btn--ghost"
+                        onClick={() => exportReport('csv')}
+                        data-testid="biomech-export-csv"
+                      >
+                        CSV телеметрия
+                      </button>
+                      <button
+                        type="button"
+                        className="bv-btn bv-btn--ghost"
+                        onClick={() => exportReport('json')}
+                        data-testid="biomech-export-json"
+                      >
+                        JSON телеметрия
+                      </button>
+                      <button
+                        type="button"
+                        className="bv-btn bv-btn--ghost"
+                        onClick={() => exportReport('svg')}
+                        data-testid="biomech-export-svg"
+                      >
+                        SVG отчёт
+                      </button>
+                      <button
+                        type="button"
+                        className="bv-btn bv-btn--ghost"
+                        onClick={() => exportReport('pdf')}
+                        data-testid="biomech-export-pdf"
+                      >
+                        PDF отчёт
+                      </button>
+                      <button
+                        type="button"
+                        className="bv-btn bv-btn--ghost"
+                        onClick={() => exportReport('png')}
+                        data-testid="biomech-export-png"
+                      >
+                        PNG инфографика
+                      </button>
+                      <button
+                        type="button"
+                        className="bv-btn bv-btn--ghost"
+                        onClick={exportBurnInVideo}
+                        disabled={burning}
+                        data-testid="biomech-export-video"
+                      >
+                        {burning ? '⏳ Запись burn-in…' : 'Видео burn-in (локально)'}
+                      </button>
+                    </div>
+                    <div className="bv-card-sub">
+                      Экспорт формирует файлы на устройстве (Share / локальное хранилище); видео не выгружается в сеть.
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="bv-empty">
+                  Ручная правка, сохранение в дневник и экспорт станут доступны после анализа.
+                </div>
+              )}
+            </div>
+          </div>
+
+          {exportMsg && (
+            <div className="bv-export-msg" data-testid="biomech-video-export-msg" role="status">
+              {exportMsg}
+            </div>
+          )}
+        </aside>
+      </div>
+
+      {/* ── Таймлайн-транспорт ── */}
+      <div className="bv-timeline" data-testid="biomech-video-timeline" aria-label="Таймлайн разбора по кадрам">
+        <div className="bv-tl-top">
+          <div>
+            <div className="bv-kicker">Таймлайн разбора</div>
+            <div className="bv-tl-current" data-testid="biomech-video-frame-info">
+              {result && frame ? (
+                <>
+                  Кадр {safeIdx + 1} / {frameCount}
+                  <span className="bv-tl-time">
+                    {' '}
+                    · PTS {frame.tMs} мс · {frame.phasePct.toFixed(0)}% фазы
+                  </span>
+                </>
+              ) : (
+                'Кадры не загружены'
+              )}
+            </div>
+          </div>
+          {reducedMotion && (
+            <span className="bv-reduced-note" data-testid="biomech-video-reduced-note">
+              prefers-reduced-motion: автоплей отключён, шаг по кадру
+            </span>
+          )}
+        </div>
+
+        <div className="bv-tl-controls">
+          <button
+            type="button"
+            className="bv-btn bv-btn--play"
+            onClick={() => setPlaying((p) => !p)}
+            disabled={!result || frameCount <= 1}
+            aria-pressed={playing}
+            aria-label={playing ? 'Пауза' : 'Воспроизвести'}
+            data-testid="biomech-video-play"
+          >
+            {playing ? '⏸ Пауза' : '▶ Воспроизвести'}
+          </button>
+          <div className="bv-tl-steps" role="group" aria-label="Шаг по кадрам">
+            <button
+              type="button"
+              className="bv-btn bv-btn--ghost"
+              onClick={() => seekToFrame(safeIdx - 1)}
+              disabled={!result || safeIdx <= 0}
+              data-testid="biomech-video-prev"
+              aria-label="Предыдущий кадр"
+            >
+              −1 кадр
+            </button>
+            <button
+              type="button"
+              className="bv-btn bv-btn--ghost"
+              onClick={() => seekToFrame(safeIdx + 1)}
+              disabled={!result || safeIdx >= frameCount - 1}
+              data-testid="biomech-video-next"
+              aria-label="Следующий кадр"
+            >
+              +1 кадр
+            </button>
+          </div>
+          <div className="bv-tl-slider-wrap">
+            <input
+              type="range"
+              min={0}
+              max={Math.max(0, frameCount - 1)}
+              step={1}
+              value={safeIdx}
+              disabled={!result || frameCount <= 1}
+              onChange={(e) => seekToFrame(Number(e.target.value))}
+              className="bv-range"
+              aria-label="Кадр телеметрии"
+              data-testid="biomech-video-timeline-slider"
+            />
+          </div>
+        </div>
+
+        <div className="bv-tl-track" aria-hidden="true" data-testid="biomech-timeline-markers">
+          {timelineModel.reps.map((r, i) => (
+            <React.Fragment key={`rep-${i}`}>
+              <span
+                className="bv-tl-band bv-tl-band--ecc"
+                data-marker="phase-ecc"
+                style={{ left: `${r.startPct}%`, width: `${Math.max(0, r.pct - r.startPct)}%` }}
+              />
+              <span
+                className="bv-tl-band bv-tl-band--con"
+                data-marker="phase-con"
+                style={{ left: `${r.pct}%`, width: `${Math.max(0, r.endPct - r.pct)}%` }}
+              />
+              <span className="bv-tl-mark bv-tl-mark--rep" data-marker="rep" style={{ left: `${r.pct}%` }} />
+            </React.Fragment>
+          ))}
+          {timelineModel.defects.map((d, i) => (
+            <span
+              key={`d-${i}`}
+              className={`bv-tl-mark ${d.severity === 'danger' ? 'bv-tl-mark--danger' : 'bv-tl-mark--warning'}`}
+              data-marker="defect"
+              data-code={d.code}
+              style={{ left: `${d.pct}%` }}
+            />
+          ))}
+          {result && frame && frameCount > 1 && (
+            <span className="bv-tl-cursor" data-testid="biomech-timeline-cursor" style={{ left: `${cursorPct}%` }} />
+          )}
+        </div>
+
+        <div className="bv-tl-legend" aria-label="Обозначения таймлайна">
+          <span className="bv-legend-item">
+            <i className="bv-swatch bv-swatch--ecc" aria-hidden="true" />
+            эксцентрика
+          </span>
+          <span className="bv-legend-item">
+            <i className="bv-swatch bv-swatch--con" aria-hidden="true" />
+            концентрика
+          </span>
+          <span className="bv-legend-item">
+            <i className="bv-swatch bv-swatch--rep" aria-hidden="true" />
+            низ повтора
+          </span>
+          <span className="bv-legend-item">
+            <i className="bv-swatch bv-swatch--defect" aria-hidden="true" />
+            дефект
+          </span>
+          {result && (
+            <span className="bv-legend-item bv-legend-item--meta">
+              повторов: {result.vbt.reps.length} · дефектов: {result.defects.length}
+            </span>
+          )}
+          {result && (nudgeX !== 0 || nudgeY !== 0) && (
+            <span className="bv-legend-item bv-legend-item--amber">
+              правка грифа: {nudgeX >= 0 ? '+' : ''}
+              {nudgeX}, {nudgeY >= 0 ? '+' : ''}
+              {nudgeY} px (вкладка «Данные»)
+            </span>
+          )}
+        </div>
+
+        <div className="bv-tl-metrics">
+          {result && frame ? (
+            <>
+              <Metric label="Колено" value={degText(frame.angles.KNEE)} testId="biomech-frame-knee" />
+              <Metric label="ТБС" value={degText(frame.angles.HIP)} testId="biomech-frame-hip" />
+              <Metric label="Голеностоп" value={degText(frame.angles.ANKLE)} testId="biomech-frame-ankle" />
+              <Metric
+                label="L4–L5 момент"
+                value={`${fmtNum(frame.dynamics.l4l5.momentNm)} Н·м`}
+                testId="biomech-frame-moment"
+              />
+              <Metric
+                label="Скорость грифа"
+                value={`${fmtNum(frame.barVyMps, 2)} м/с`}
+                testId="biomech-frame-velocity"
+              />
+              <Metric
+                label="Вальгус / пятка"
+                value={`${fmtNum(frame.kneeValgusDeg, 1)}° / ${fmtNum(frame.heelLiftCm, 1)} см`}
+                testId="biomech-frame-valgus"
+              />
+            </>
+          ) : (
+            <>
+              <div className="bv-metric bv-metric--empty">
+                <div className="bv-metric-label">Колено</div>
+                <div className="bv-metric-value">—</div>
+              </div>
+              <div className="bv-metric bv-metric--empty">
+                <div className="bv-metric-label">ТБС</div>
+                <div className="bv-metric-value">—</div>
+              </div>
+              <div className="bv-metric bv-metric--empty">
+                <div className="bv-metric-label">Голеностоп</div>
+                <div className="bv-metric-value">—</div>
+              </div>
+              <div className="bv-metric bv-metric--empty">
+                <div className="bv-metric-label">L4–L5 момент</div>
+                <div className="bv-metric-value">—</div>
+              </div>
+              <div className="bv-metric bv-metric--empty">
+                <div className="bv-metric-label">Скорость грифа</div>
+                <div className="bv-metric-value">—</div>
+              </div>
+              <div className="bv-metric bv-metric--empty">
+                <div className="bv-metric-label">Вальгус / пятка</div>
+                <div className="bv-metric-value">—</div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* ── Вторичные панели: Side+Front (360°) и Live VBT ── */}
+      <div className="bv-secondary">
+        <div className="bv-card" data-testid="biomech-dual-card">
+          <div className="bv-card-head">
+            <div className="bv-kicker">Вторая проекция Side + Front (360°)</div>
+            <span className="bv-chip">analyzeDualProjection</span>
+          </div>
+          <div className="bv-card-sub">
+            Прикрепите второе видео (вид спереди/сзади) к тому же подходу: движок объединит дефекты, валидность метрик и
+            итоговый балл.
+          </div>
+          <div className="bv-row" style={{ marginTop: 8 }}>
+            <label className="bv-btn bv-file-btn">
+              🎥 Второе видео (спереди)
+              <input
+                type="file"
+                accept="video/mp4,video/quicktime,video/*"
+                data-testid="biomech-video-file-front"
+                className="bv-file-input"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  if (frontUrl) URL.revokeObjectURL(frontUrl);
+                  setFrontUrl(URL.createObjectURL(f));
+                  setFrontFileName(f.name);
+                  setFrontResult(null);
+                  setDualSummary(null);
+                  setDualMsg(`Второе видео: ${f.name}. Нажмите «Анализировать 2-ю проекцию».`);
+                  try {
+                    // Сброс input.value: повторный выбор того же файла снова триггерит change.
+                    e.target.value = '';
+                  } catch {
+                    /* сброс input.value не критичен */
+                  }
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              className="bv-btn bv-btn--ghost"
+              disabled={!frontUrl || busy || !result}
+              onClick={runFrontAnalysis}
+              data-testid="biomech-dual-analyze"
+            >
+              🧭 Анализировать 2-ю проекцию
+            </button>
+            {frontUrl && (
+              <video
+                ref={frontVideoRef}
+                src={frontUrl}
+                controls
+                playsInline
+                muted
+                className="bv-front-video"
+                aria-label={`Вторая проекция ${frontFileName || 'видео'}`}
+              />
+            )}
+          </div>
+          {dualMsg && (
+            <div className="bv-dual-msg" data-testid="biomech-dual-msg">
+              {dualMsg}
+            </div>
+          )}
+          {dualSummary && (
+            <div className="bv-dual-summary" data-testid="biomech-dual-summary">
+              <div className="bv-dual-summary-title">{dualSummary.summary}</div>
+              <div className="bv-dual-validity">
+                {[
+                  ['Butt Wink', dualSummary.validity.buttWink],
+                  ['Knee Valgus', dualSummary.validity.kneeValgus],
+                  ['L4–L5 моменты', dualSummary.validity.l4l5Moment],
+                  ['Bar Loop', dualSummary.validity.barLoop],
+                  ['Асимметрия', dualSummary.validity.bilateralAsymmetry],
+                  ['combined360', dualSummary.validity.combined360],
+                ].map(([label, value]) => (
+                  <span key={label} className={validityClass(String(value))}>
+                    {label}: {value}
+                  </span>
+                ))}
+              </div>
+              {dualSummary.defects.length > 0 && (
+                <div className="bv-dual-defects">
+                  Объединённые дефекты: {dualSummary.defects.map((d) => `${d.code} (${d.severity})`).join(' · ')}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="bv-card" data-testid="biomech-live-card">
+          <div className="bv-card-head">
+            <div className="bv-kicker">Live VBT · камера и аудио-биофидбек</div>
+            <span className="bv-chip">Thermal Guard · Light HUD</span>
+          </div>
+          <div className="bv-card-sub">
+            Живая съёмка: Pose Landmarker 30 FPS (троттлинг 20 FPS при нагреве/просадке), 3D-сцена приостановлена (Light
+            HUD), поверх кадра — чёткий оверлей: скелет 14 пар, углы суставов, ось и линия грифа по запястьям. Голосовые
+            подсказки концентрической скорости и отсечка Velocity Loss. Полностью на устройстве.
+          </div>
+          <div className="bv-row" style={{ marginTop: 8 }}>
+            <button
+              type="button"
+              className={liveActive ? 'bv-btn bv-btn--stop' : 'bv-btn bv-btn--save'}
+              onClick={liveActive ? stopLive : startLive}
+              data-testid="biomech-live-toggle"
+            >
+              {liveActive ? '⏹ Остановить Live' : '🎥 Live VBT (камера)'}
+            </button>
+            <span className="bv-live-guard">
+              {liveGuard
+                ? `Guard: ${liveGuard.inferenceFps} FPS · 3D ${liveGuard.render3dActive ? 'вкл' : 'пауза'} · ${liveGuard.reason}`
+                : 'Guard: ожидание сессии'}
+            </span>
+          </div>
+          {liveMsg && (
+            <div className="bv-live-msg" data-testid="biomech-live-msg">
+              {liveMsg}
+            </div>
+          )}
+          <video ref={liveVideoRef} playsInline muted style={{ display: 'none' }} />
+          <canvas
+            ref={liveCanvasRef}
+            width={960}
+            height={540}
+            className="bv-live-canvas"
+            data-testid="biomech-live-canvas"
+            role="img"
+            aria-label="Live VBT: кадр камеры с чётким оверлеем скелета, углов и оси грифа"
+            style={{ display: liveActive ? 'block' : 'none' }}
+          />
+          {liveActive && (
+            <div className="bv-live-hud" data-testid="biomech-live-hud" role="status" aria-live="polite">
+              <div className="bv-live-hud__grid">
+                <div className="bv-live-hud__cell">
+                  <span className="bv-live-hud__k">Скорость</span>
+                  <b className="bv-live-hud__v" data-testid="biomech-live-speed">
+                    {liveInfo.vyMps.toFixed(2)} м/с
+                  </b>
+                </div>
+                <div className="bv-live-hud__cell">
+                  <span className="bv-live-hud__k">Повтор</span>
+                  <b className="bv-live-hud__v">{liveReps.length === 0 ? '—' : liveReps.length}</b>
+                </div>
+                <div className="bv-live-hud__cell">
+                  <span className="bv-live-hud__k">MCV</span>
+                  <b className="bv-live-hud__v">{lastLiveRep ? `${lastLiveRep.mcvMps.toFixed(2)} м/с` : '—'}</b>
+                </div>
+                <div className="bv-live-hud__cell">
+                  <span className="bv-live-hud__k">ROM</span>
+                  <b className="bv-live-hud__v">{lastLiveRep ? `${lastLiveRep.romCm.toFixed(0)} см` : '—'}</b>
+                </div>
+              </div>
+              <div
+                className={liveInfo.stop ? 'bv-live-hud__cue bv-live-hud__cue--stop' : 'bv-live-hud__cue'}
+                data-testid="biomech-live-cue"
+              >
+                {liveInfo.cue ||
+                  (liveInfo.stop
+                    ? 'ОТСЕЧКА: достигнут порог Velocity Loss'
+                    : 'Концентрическая скорость озвучивается в наушники')}
+              </div>
+              <div className="bv-live-hud__meta">
+                {liveInfo.fps} FPS · thermal {liveInfo.thermal} · latency {liveInfo.latencyMs} мс · повторы:{' '}
+                {liveReps.length === 0 ? '—' : liveReps.map((r) => `${r.mcvMps.toFixed(2)} м/с`).join(' · ')}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <footer className="bv-footer">
+        <div className="bv-footer-note" data-testid="biomech-video-disclaimer">
+          Скрининг по позе и CV-эвристикам (вальгус, отрыв пятки, Butt Wink, CoP, асимметрия) — модельная оценка, не
+          диагноз и не медицинская рекомендация. При боли или травме остановитесь и обратитесь к врачу. Видео и расчёт
+          остаются на устройстве (офлайн, без выгрузки).
+        </div>
+      </footer>
+    </section>
+  );
+};
+
+const ScoreBar: React.FC<{ label: string; value: number }> = ({ label, value }) => {
+  const pct = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
+  return (
+    <div className="bv-comp">
+      <div className="bv-comp-head">
+        <span>{label}</span>
+        <b>{Math.round(pct)}</b>
+      </div>
+      <div className="bv-bar">
+        <span className={`bv-bar-fill ${compClass(pct)}`} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+};
+
+const Metric: React.FC<{ label: string; value: string; testId?: string }> = ({ label, value, testId }) => (
+  <div className="bv-metric" data-testid={testId}>
+    <div className="bv-metric-label">{label}</div>
+    <div className="bv-metric-value">{value}</div>
+  </div>
+);
+
+export default BiomechanicsVideoPanel;

@@ -1,0 +1,797 @@
+{
+  "schemaVersion": 1,
+  "generated": "2026-12-25",
+  "note": "Reference taxonomy for the biomechanics-motion-sim skill. Nomenclature/joint names only; moment arms, attachments and activation values must be sourced before adding to the engine.",
+  "engineJointKeys": ["ANKLE", "KNEE", "HIP", "LUMBAR_L4_L5", "SHOULDER", "ELBOW", "WRIST"],
+  "regions": ["head_neck", "trunk", "pelvis", "shoulder_girdle", "upper_limb", "hand", "lower_limb", "foot"],
+  "joints": [
+    {
+      "id": "TEMPOROMANDIBULAR",
+      "region": "head_neck",
+      "side": "midline",
+      "parent": null,
+      "dof": [
+        {
+          "id": "elevation_depression",
+          "plane": "SAGITTAL",
+          "labelRu": "Подъём/опускание нижней челюсти"
+        },
+        {
+          "id": "protraction_retraction",
+          "plane": "TRANSVERSE",
+          "labelRu": "Выдвижение/втягивание"
+        },
+        {
+          "id": "lateral_excursion",
+          "plane": "TRANSVERSE",
+          "labelRu": "Боковые движения"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "CRANIO_CERVICAL",
+      "region": "head_neck",
+      "side": "midline",
+      "parent": "CERVICAL_SPINE",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Кивок"
+        },
+        {
+          "id": "lateral_flexion",
+          "plane": "FRONTAL",
+          "labelRu": "Наклон головы вбок"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "ATLANTO_AXIAL",
+      "region": "head_neck",
+      "side": "midline",
+      "parent": "CRANIO_CERVICAL",
+      "dof": [
+        {
+          "id": "axial_rotation",
+          "plane": "TRANSVERSE",
+          "labelRu": "Поворот головы"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "CERVICAL_SPINE",
+      "region": "head_neck",
+      "side": "midline",
+      "parent": "THORACIC_SPINE",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание шеи"
+        },
+        {
+          "id": "lateral_flexion",
+          "plane": "FRONTAL",
+          "labelRu": "Боковой наклон шеи"
+        },
+        {
+          "id": "axial_rotation",
+          "plane": "TRANSVERSE",
+          "labelRu": "Ротация шеи"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "THORACIC_SPINE",
+      "region": "trunk",
+      "side": "midline",
+      "parent": "LUMBAR_SPINE",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание грудного отдела"
+        },
+        {
+          "id": "lateral_flexion",
+          "plane": "FRONTAL",
+          "labelRu": "Боковой наклон"
+        },
+        {
+          "id": "axial_rotation",
+          "plane": "TRANSVERSE",
+          "labelRu": "Ротация корпуса"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "LUMBAR_SPINE",
+      "region": "trunk",
+      "side": "midline",
+      "parent": "LUMBAR_L4_L5",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание поясницы"
+        },
+        {
+          "id": "lateral_flexion",
+          "plane": "FRONTAL",
+          "labelRu": "Боковой наклон"
+        },
+        {
+          "id": "axial_rotation",
+          "plane": "TRANSVERSE",
+          "labelRu": "Ротация поясницы"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "LUMBAR_L4_L5",
+      "region": "trunk",
+      "side": "midline",
+      "parent": "SACROILIAC",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сегмент L4–L5: сгибание/разгибание"
+        },
+        {
+          "id": "lateral_flexion",
+          "plane": "FRONTAL",
+          "labelRu": "Боковой наклон"
+        },
+        {
+          "id": "axial_rotation",
+          "plane": "TRANSVERSE",
+          "labelRu": "Ротация"
+        }
+      ],
+      "engine": {
+        "supported": true,
+        "jointKey": "LUMBAR_L4_L5",
+        "primaryDof": "flexion_extension",
+        "note": "Текущий симулятор поддерживает основную кривую этого сустава; остальные DOF требуют расширения."
+      }
+    },
+    {
+      "id": "COSTOVERTEBRAL",
+      "region": "trunk",
+      "side": "bilateral",
+      "parent": "THORACIC_SPINE",
+      "dof": [
+        {
+          "id": "pump_handle",
+          "plane": "MULTI",
+          "labelRu": "Движение «ручки насоса» (верхние рёбра)"
+        },
+        {
+          "id": "bucket_handle",
+          "plane": "MULTI",
+          "labelRu": "Движение «ручки ведра» (нижние рёбра)"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "SACROILIAC",
+      "region": "pelvis",
+      "side": "bilateral",
+      "parent": null,
+      "dof": [
+        {
+          "id": "nutation_counternutation",
+          "plane": "MULTI",
+          "labelRu": "Нутация/контрнутация крестца"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "PUBIC_SYMPHYSIS",
+      "region": "pelvis",
+      "side": "midline",
+      "parent": "SACROILIAC",
+      "dof": [
+        {
+          "id": "micro_motion",
+          "plane": "MULTI",
+          "labelRu": "Микроподвижность лонного сочленения"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "STERNOCLAVICULAR",
+      "region": "shoulder_girdle",
+      "side": "bilateral",
+      "parent": "THORACIC_SPINE",
+      "dof": [
+        {
+          "id": "elevation_depression",
+          "plane": "FRONTAL",
+          "labelRu": "Подъём/опускание ключицы"
+        },
+        {
+          "id": "protraction_retraction",
+          "plane": "TRANSVERSE",
+          "labelRu": "Выдвижение/втягивание ключицы"
+        },
+        {
+          "id": "axial_rotation",
+          "plane": "TRANSVERSE",
+          "labelRu": "Осевая ротация ключицы"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "ACROMIOCLAVICULAR",
+      "region": "shoulder_girdle",
+      "side": "bilateral",
+      "parent": "STERNOCLAVICULAR",
+      "dof": [
+        {
+          "id": "upward_downward_rotation",
+          "plane": "FRONTAL",
+          "labelRu": "Вращение лопатки вверх/вниз"
+        },
+        {
+          "id": "tilt",
+          "plane": "SAGITTAL",
+          "labelRu": "Наклон лопатки"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "SCAPULOTHORACIC",
+      "region": "shoulder_girdle",
+      "side": "bilateral",
+      "parent": "ACROMIOCLAVICULAR",
+      "dof": [
+        {
+          "id": "elevation_depression",
+          "plane": "FRONTAL",
+          "labelRu": "Подъём/опускание лопатки"
+        },
+        {
+          "id": "protraction_retraction",
+          "plane": "TRANSVERSE",
+          "labelRu": "Протракция/ретракция лопатки"
+        },
+        {
+          "id": "upward_downward_rotation",
+          "plane": "FRONTAL",
+          "labelRu": "Вращение лопатки вверх/вниз"
+        },
+        {
+          "id": "tilt",
+          "plane": "SAGITTAL",
+          "labelRu": "Передний/задний наклон лопатки"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "SHOULDER",
+      "region": "upper_limb",
+      "side": "bilateral",
+      "parent": "SCAPULOTHORACIC",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание плеча"
+        },
+        {
+          "id": "abduction_adduction",
+          "plane": "FRONTAL",
+          "labelRu": "Отведение/приведение"
+        },
+        {
+          "id": "internal_external_rotation",
+          "plane": "TRANSVERSE",
+          "labelRu": "Внутренняя/наружная ротация"
+        },
+        {
+          "id": "horizontal_adduction",
+          "plane": "TRANSVERSE",
+          "labelRu": "Горизонтальная аддукция/абдукция"
+        }
+      ],
+      "engine": {
+        "supported": true,
+        "jointKey": "SHOULDER",
+        "primaryDof": "flexion_extension",
+        "note": "Текущий симулятор поддерживает основную кривую этого сустава; остальные DOF требуют расширения."
+      }
+    },
+    {
+      "id": "ELBOW",
+      "region": "upper_limb",
+      "side": "bilateral",
+      "parent": "SHOULDER",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание локтя"
+        }
+      ],
+      "engine": {
+        "supported": true,
+        "jointKey": "ELBOW",
+        "primaryDof": "flexion_extension",
+        "note": "Текущий симулятор поддерживает основную кривую этого сустава; остальные DOF требуют расширения."
+      }
+    },
+    {
+      "id": "PROXIMAL_RADIOULNAR",
+      "region": "upper_limb",
+      "side": "bilateral",
+      "parent": "ELBOW",
+      "dof": [
+        {
+          "id": "pronation_supination",
+          "plane": "TRANSVERSE",
+          "labelRu": "Пронация/супинация предплечья"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "DISTAL_RADIOULNAR",
+      "region": "upper_limb",
+      "side": "bilateral",
+      "parent": "PROXIMAL_RADIOULNAR",
+      "dof": [
+        {
+          "id": "pronation_supination_synergy",
+          "plane": "TRANSVERSE",
+          "labelRu": "Синергия ротации предплечья"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "WRIST",
+      "region": "hand",
+      "side": "bilateral",
+      "parent": "DISTAL_RADIOULNAR",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание кисти"
+        },
+        {
+          "id": "radial_ulnar_deviation",
+          "plane": "FRONTAL",
+          "labelRu": "Лучевое/локтевое отклонение"
+        }
+      ],
+      "engine": {
+        "supported": true,
+        "jointKey": "WRIST",
+        "primaryDof": "flexion_extension",
+        "note": "Текущий симулятор поддерживает основную кривую этого сустава; остальные DOF требуют расширения."
+      }
+    },
+    {
+      "id": "THUMB_CMC",
+      "region": "hand",
+      "side": "bilateral",
+      "parent": "WRIST",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание ПКС"
+        },
+        {
+          "id": "abduction_adduction",
+          "plane": "FRONTAL",
+          "labelRu": "Отведение/приведение"
+        },
+        {
+          "id": "opposition",
+          "plane": "MULTI",
+          "labelRu": "Противопоставление"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "THUMB_MCP",
+      "region": "hand",
+      "side": "bilateral",
+      "parent": "THUMB_CMC",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание ПМС"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "THUMB_IP",
+      "region": "hand",
+      "side": "bilateral",
+      "parent": "THUMB_MCP",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание МФС"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "FINGER_MCP",
+      "region": "hand",
+      "side": "bilateral",
+      "parent": "WRIST",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание ПФС"
+        },
+        {
+          "id": "abduction_adduction",
+          "plane": "FRONTAL",
+          "labelRu": "Отведение/приведение пальцев"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "FINGER_PIP",
+      "region": "hand",
+      "side": "bilateral",
+      "parent": "FINGER_MCP",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание СФС"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "FINGER_DIP",
+      "region": "hand",
+      "side": "bilateral",
+      "parent": "FINGER_PIP",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание ДФС"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "HIP",
+      "region": "lower_limb",
+      "side": "bilateral",
+      "parent": "SACROILIAC",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание бедра"
+        },
+        {
+          "id": "abduction_adduction",
+          "plane": "FRONTAL",
+          "labelRu": "Отведение/приведение"
+        },
+        {
+          "id": "internal_external_rotation",
+          "plane": "TRANSVERSE",
+          "labelRu": "Внутренняя/наружная ротация"
+        }
+      ],
+      "engine": {
+        "supported": true,
+        "jointKey": "HIP",
+        "primaryDof": "flexion_extension",
+        "note": "Текущий симулятор поддерживает основную кривую этого сустава; остальные DOF требуют расширения."
+      }
+    },
+    {
+      "id": "KNEE",
+      "region": "lower_limb",
+      "side": "bilateral",
+      "parent": "HIP",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание колена"
+        },
+        {
+          "id": "internal_external_rotation_small",
+          "plane": "TRANSVERSE",
+          "labelRu": "Малая ротация при согнутом колене"
+        }
+      ],
+      "engine": {
+        "supported": true,
+        "jointKey": "KNEE",
+        "primaryDof": "flexion_extension",
+        "note": "Текущий симулятор поддерживает основную кривую этого сустава; остальные DOF требуют расширения."
+      }
+    },
+    {
+      "id": "PATELLOFEMORAL",
+      "region": "lower_limb",
+      "side": "bilateral",
+      "parent": "KNEE",
+      "dof": [
+        {
+          "id": "glide",
+          "plane": "SAGITTAL",
+          "labelRu": "Скольжение надколенника"
+        },
+        {
+          "id": "tilt",
+          "plane": "FRONTAL",
+          "labelRu": "Наклон надколенника"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "PROXIMAL_TIBIOFIBULAR",
+      "region": "lower_limb",
+      "side": "bilateral",
+      "parent": "KNEE",
+      "dof": [
+        {
+          "id": "micro_motion",
+          "plane": "MULTI",
+          "labelRu": "Микроподвижность проксимального тибиофибулярного сустава"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "DISTAL_TIBIOFIBULAR",
+      "region": "lower_limb",
+      "side": "bilateral",
+      "parent": "PROXIMAL_TIBIOFIBULAR",
+      "dof": [
+        {
+          "id": "micro_motion",
+          "plane": "MULTI",
+          "labelRu": "Микроподвижность дистального тибиофибулярного сустава"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "ANKLE",
+      "region": "lower_limb",
+      "side": "bilateral",
+      "parent": "DISTAL_TIBIOFIBULAR",
+      "dof": [
+        {
+          "id": "dorsiflexion_plantarflexion",
+          "plane": "SAGITTAL",
+          "labelRu": "Тыльное/подошвенное сгибание"
+        }
+      ],
+      "engine": {
+        "supported": true,
+        "jointKey": "ANKLE",
+        "primaryDof": "dorsiflexion_plantarflexion",
+        "note": "Текущий симулятор поддерживает основную кривую этого сустава; остальные DOF требуют расширения."
+      }
+    },
+    {
+      "id": "SUBTALAR",
+      "region": "foot",
+      "side": "bilateral",
+      "parent": "ANKLE",
+      "dof": [
+        {
+          "id": "inversion_eversion",
+          "plane": "FRONTAL",
+          "labelRu": "Инверсия/эверсия"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "MIDTARSAL",
+      "region": "foot",
+      "side": "bilateral",
+      "parent": "SUBTALAR",
+      "dof": [
+        {
+          "id": "pronation_supination",
+          "plane": "MULTI",
+          "labelRu": "Пронация/супинация стопы"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "TARSOMETATARSAL",
+      "region": "foot",
+      "side": "bilateral",
+      "parent": "MIDTARSAL",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание предплюсне-плюсневых суставов"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "MTP",
+      "region": "foot",
+      "side": "bilateral",
+      "parent": "TARSOMETATARSAL",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание плюснефаланговых суставов"
+        },
+        {
+          "id": "abduction_adduction",
+          "plane": "FRONTAL",
+          "labelRu": "Отведение/приведение пальцев стопы"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    },
+    {
+      "id": "TOE_IP",
+      "region": "foot",
+      "side": "bilateral",
+      "parent": "MTP",
+      "dof": [
+        {
+          "id": "flexion_extension",
+          "plane": "SAGITTAL",
+          "labelRu": "Сгибание/разгибание межфаланговых суставов пальцев стопы"
+        }
+      ],
+      "engine": {
+        "supported": false,
+        "requiresEngineExtension": true,
+        "note": "DOF отсутствует в текущем JointKey/симуляторе; требуется расширение движка (см. engineExtensions)."
+      }
+    }
+  ],
+  "parentNote": "parent — проксимальный сустав/звено к корню (таз → позвоночник → шея/голова, пояс → конечности); null — корень или сустав без суставного родителя."
+}

@@ -1,17 +1,44 @@
 ---
-name: Body Map (карта мышц и модель тела)
-description: Когда и как делать карту мышц/модель тела: js-rich-body-highlighter, маппинг MuscleKey, стиль, доступность, APK/офлайн, тесты
+name: Body Map (карта мышц и 3D-модель тела)
+description: Когда и как делать карту мышц/модель тела — 2D js-rich-body-highlighter, 3D-риг anatomy_athlete.glb (Three.js/Biomechanics3DView) и HQ Open Anatomy 3D (open-anatomy-3d, 147 структур/41 группа, CC BY 4.0; BiomechanicsOpenAnatomy3D/BiomechanicsAnatomyPanel), маппинг MuscleKey и пучков, полное тело, совместная работа с biomechanics-motion-sim, стиль/лицензии/доступность/APK-офлайн/тесты
 ---
 
-# Body Map (карта мышц / модель тела)
+# Body Map (карта мышц / 3D-модель тела)
 
-Используй этот навык для любых задач «карта тела», «карта мышц», heatmap мышц, силуэт front/back, визуализация подходов по мышцам, шаринг-карточка с телом, а также если просят «модель бодибилдера» в дневнике/итогах/аналитике.
+Используй этот навык для любых задач «карта тела», «карта мышц», heatmap мышц, силуэт front/back, визуализация подходов по мышцам, шаринг-карточка с телом, а также если просят «модель бодибилдера» в дневнике/итогах/аналитике. Для 3D-анатомии/рига/полного тела и симуляции движения этот навык работает **в паре с `biomechanics-motion-sim`**: сначала загрузи оба навыка.
+
+## Совместная работа с `biomechanics-motion-sim` (обязательно для 3D/полного тела)
+
+- **`biomechanics-motion-sim`** — движение: `MovementSimSpec` (полное тело: 8 регионов, 35 суставов/DOF,
+  107 пучков), фазы, таймлайн, мышцы только с тягой, валидатор `scripts/validate-motion-spec.mjs`,
+  `full-body.ts` (кинематико-нормированный слой) и Motion Studio `BiomechanicsMotionSim` (5 табов; сцена —
+  HQ Open Anatomy 3D по умолчанию / «Кинематика» / SVG-фолбэк; инспектор, график).
+- **`body-map` (этот навык)** — анатомия/визуал: 2D-карта `js-rich-body-highlighter`, 3D-риг
+  `public/models/anatomy_athlete.glb` (Three.js, `Biomechanics3DView`/`BiomechanicsLabHub`), HQ Open Anatomy 3D
+  (`public/models/open-anatomy-{male,female}.glb`, open-anatomy-3d, `BiomechanicsOpenAnatomy3D`,
+  `BiomechanicsAnatomyPanel`, `open-anatomy-catalog.json`/`open-anatomy-map.ts` — включая
+  `comToOpenAnatomyPosition`, `ANATOMY_CATEGORY_LABELS_RU`/`anatomyCategoryRu`), маппинг
+  `MuscleKey` ↔ `MUSCLE_CATALOG`/`full-body-muscles.json` ↔ кости/меши, лицензии/ассеты, доступность,
+  APK/офлайн, визуальный QA.
+- Полный контракт 3D-рига, HQ-анатомии, полного тела и пайплайна ассетов: `references/3d-anatomy-rig.md`.
+- Профильные навыки рядом: `biomechanics-3d-ui` (UX/производительность 3D-вьюера/Motion Studio/«Анатомии»/«Поз»),
+  `biomechanics-anatomy-content` (источники/наполнение рига, HQ-каталога и пучков), `biomechanics-engine`
+  (инварианты движка) — загружай по вопросу.
+- Правило честности: 3D-риг покрывает каталог полного тела (35 костей, 107 `muscle_*`, 109 sub-mesh, 2.44 МБ;
+  73 proposed — параметрические loft-приближения), а HQ Open Anatomy 3D — 147 структур/41 группу мышц
+  (~1.03 млн треуг., статическая поза без рига, Heatmap по 41 группе vs 107 пучков — маппинг групповой,
+  часть proposed-групп без меша). В Motion Studio 3D полного тела: HQ — статична (меняются Heatmap/выбор),
+  анимация фаз — только в опциональной «Кинематике» на синтетическом риге; без WebGL — SVG-фолбэк.
+  `Biomechanics3DView` (режим `exercise`) ставит позу/силы упражнения из legacy `SimulationFrame`
+  (`fullBodyFrame` — опциональный хук Heatmap, не передаётся; `selectedBundleId` передаётся для HUD).
+  Слой `full-body.ts` — кинематико-нормированный (не полная физика ОД); не выдавай HQ/2D-фолбэк за
+  анимированную анатомию, а `requiresEngineExtension` в спеке — за готовую физику.
 
 ## Стек (уже установлен)
 
 - `js-rich-body-highlighter@0.1.1` (MIT, React wrapper, ~30 КБ gzip JS, 8 WebP-иллюстраций ~0.67 МБ всего; видимая ~64–106 КБ). Пакет в `package.json`; при повторной установке: `npm install js-rich-body-highlighter@0.1.1`.
 - React 18, Vite, TypeScript. Плагины визуальной работы уже стоят: `opencode-design-system@1.1.0` (скиллы `opencode-design-visual-direction`, `opencode-design-interface-craft`, `opencode-design-token-accessibility`, тулы `design_system.preview/analyze/screen_spec`), `@frontendxlab/opencode-visual-inspector@1.5.1`, глобальные `frontend-design`, `no-slop-ui`, `a11y-debugging`, `chrome-devtools`, `playwright-cli`. Дополнительные OpenCode-плагины для карты тела не нужны.
-- `three@0.160` уже есть в проекте, но 3D-стек для карты по умолчанию НЕ подключаем (см. «Альтернативы»).
+- `three@0.160.1` уже есть в проекте. Для 2D-карты в дневнике/итогах 3D не обязателен; для 3D-анатомии в «Интеллектуальных тренировках» уже работает модуль `BiomechanicsLabHub`/`Biomechanics3DView` (Three.js PBR, `GLTFLoader`, `anatomy_athlete.glb` 2.44 МБ, 109 sub-mesh, 35 костей, 107 пучков), а для HQ-анатомии — `BiomechanicsOpenAnatomy3D`/`BiomechanicsAnatomyPanel` (open-anatomy-3d, `open-anatomy-male.glb` 7.61 МБ / `open-anatomy-female.glb` 8.13 МБ, `GLTFLoader`+`MeshoptDecoder`, 147 структур/41 группа, ~1.03 млн треуг.) — используй их, а не отдельный 3D-стек. Детали — `references/3d-anatomy-rig.md`.
 
 ## API (проверено по `node_modules/js-rich-body-highlighter/dist/*.d.ts`)
 
@@ -79,11 +106,13 @@ import { MuscleMap } from 'js-rich-body-highlighter/react';
 - `MuscleMap` создаёт SVG в `useEffect`: `renderToStaticMarkup` даст только пустую обёртку — для компонента использовать `@testing-library/react` `render` (jsdom), а статическую легенду/таблицу можно проверять `renderToStaticMarkup`.
 - Тестировать: маппинг всех `MuscleKey` (включая `fullbody/other` → без масок), расчёт интенсивности (нет данных → без highlight; клип 0..100), число масок/групп для male/female × front/back, `onMuscleClick` возвращает `group/id`, пустое состояние, отсутствие выдуманных цифр.
 - Визуальный QA: 390×844 и 1440×900, light/dark, male/female, front/back; проверить загрузку картинок, отсутствие layout shift/overflow, консоль; `design_system.analyze/check` для токенов и `design_system.preview` для показательного HTML.
-- Лицензия MIT: не удалять `LICENSE` пакета; при копировании иллюстраций/реестра в `public/`/репозиторий — сохранить копирайт/MIT-уведомление; чужие картинки из приложений-конкурентов не брать.
+- 3D/HQ-тесты и QA: `biomechanics-open-anatomy.test.tsx` (8: каталог 147/41 и русские подписи/12 категорий, маппинг `groupId ↔ anatomy-key` и `shoulder: []`/дельты `deltoids`, `comToOpenAnatomyPosition` без зеркалирования, агрегация, fallback «3D-сцена отключена; … список мышц и карточка», панель с `chooseSex`/`key={sex}`/«статичная поза», один WebGL с Motion Studio), `biomechanics-motion-sim.test.tsx` (18: HQ по умолчанию + «Кинематика» + SVG-фолбэк, `tensionNorm` по `tensionNorm`, FullBody3D); полный набор — 13 файлов / 218 тестов. QA-волна HQ (Chrome 1440×900/390×844, dark/light/amoled, `%TEMP%\biomech-oan-qa\*`): HQ/фазы/Heatmap/выбор/«Кинематика»/«Анатомия» male+female/слои, overflow 0; FPS/RAM HQ на физическом GPU/Android не измерялись.
+- Лицензия MIT (2D-библиотека): не удалять `LICENSE` пакета; при копировании иллюстраций/реестра в `public/`/репозиторий — сохранить копирайт/MIT-уведомление; чужие картинки из приложений-конкурентов не брать.
+- **HQ Open Anatomy 3D — CC BY 4.0** (open-anatomy-3d; адаптированные BodyParts3D © DBCLS, HuBMAP, MakeHuman): атрибуцию не удалять — `public/models/OPEN_ANATOMY_ATTRIBUTION.md`, `OPEN_ANATOMY_ATTRIBUTION_RU`/`anatomy-attribution` в UI; для личного приложения лицензия не блокер, но кредиты обязательны; не подменять модели процедурными примитивами.
 
 ## Альтернативы (проверены, по умолчанию НЕ ставить)
 
 - `react-body-highlighter` (MIT) — плоские SVG-полигоны, проще выглядит; годится только как запасной вариант/референс.
 - `body-muscles` (Apache-2.0, 70+ регионов) — техническая анатомическая карта, много мелких зон; сложнее мапить и менее «бодибилдерская» визуально.
-- `open-anatomy-3d` — полноценное 3D-анатомическое тело (skin/skeleton/muscles/organs; ~7.6 и 8.1 МБ GLB, ~1 млн треугольников на тело, CC BY 4.0 с обязательной атрибуцией BodyParts3D/MakeHuman, React 18 требует R3F 8 + drei 9). Тяжёлое для APK, поза анатомическая, а не бодибилдер; подключать только по явному запросу 3D, self-host моделей через `modelUrls` и с `ATTRIBUTION`.
+- `open-anatomy-3d` — **уже интегрирован** как HQ Open Anatomy 3D (не «альтернатива»): `open-anatomy-{male,female}.glb` (~7.6/8.1 МБ, ~1.03 млн треуг., 128 мешей, 147 структур/41 группа, Meshopt+quantization, статическая поза, без материалов/текстур), CC BY 4.0 (BodyParts3D/HuBMAP/MakeHuman — атрибуция в `public/models/OPEN_ANATOMY_ATTRIBUTION.md`). Используется во вьюере `BiomechanicsOpenAnatomy3D` на Three.js 0.160.1 + `MeshoptDecoder` (не R3F); Heatmap групповой 41 vs 107; FPS/RAM ~1.03M треуг. на физическом GPU/Android не измерялись.
 - Кастомная «модель бодибилдера»: `bodySrc` + собственный `registry` путей в том же viewBox; не подменять иллюстрацию без перетрассировки масок.

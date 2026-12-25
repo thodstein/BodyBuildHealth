@@ -1,0 +1,963 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { defaultAnthropometry } from '../anthropometry';
+import {
+  FULL_BODY_JOINTS,
+  FULL_BODY_JOINT_IDS,
+  FULL_BODY_MUSCLES,
+  FULL_BODY_MUSCLE_IDS,
+  FULL_BODY_REGIONS,
+  evaluateFullBodyCurve,
+  getFullBodyCatalogStats,
+  simulateFullBodyCurve,
+  simulateFullBodyMotion,
+  validateFullBodyMotionSpec,
+} from '../full-body';
+import type { FullBodyMotionSpec } from '../full-body';
+import type { FullBodyJointKey, LegacyJointKey } from '../types';
+import { LEGACY_JOINT_KEYS } from '../types';
+import { MUSCLE_CATALOG } from '../muscles';
+import type { JointKey } from '../types';
+
+const ALL_REGIONS = ['head_neck', 'trunk', 'pelvis', 'shoulder_girdle', 'upper_limb', 'hand', 'lower_limb', 'foot'];
+
+function buildSpec(): FullBodyMotionSpec {
+  return {
+    schemaVersion: 1,
+    id: 'motion_full_body_test_001',
+    slug: 'full_body_test_drive',
+    titleRu: 'Тестовое движение полного тела',
+    titleEn: 'Full-body test drive',
+    sourceText: 'Тестовое описание движения: толчок ногой, разворот корпуса, вынос руки и фиксация кисти.',
+    modelScope: 'FULL_BODY',
+    bodyCoverage: [...ALL_REGIONS],
+    discipline: 'GENERAL',
+    plane: '3D_APPROX',
+    primaryPlane: 'SAGITTAL',
+    durationSec: 1.2,
+    pullOnly: true,
+    phases: [
+      { id: 'stance', labelRu: 'Стойка', phasePct: 0 },
+      { id: 'drive', labelRu: 'Разгон', phasePct: 25 },
+      { id: 'peak', labelRu: 'Пик', phasePct: 50 },
+      { id: 'return', labelRu: 'Возврат', phasePct: 100 },
+    ],
+    timeline: { durationSec: 1.2, playPause: true, scrub: true, jointAngleHud: true, phaseLabels: true },
+    kineticChain: ['rear_foot', 'pelvis', 'trunk', 'shoulder', 'fist'],
+    contacts: [
+      { segment: 'rear_foot', type: 'ground', side: 'RIGHT' },
+      { segment: 'fist', type: 'target', side: 'RIGHT' },
+      { segment: 'pelvis', type: 'support' },
+    ],
+    joints: [
+      {
+        joint: 'ANKLE',
+        dof: 'dorsiflexion_plantarflexion',
+        role: 'rear_leg_drive',
+        minDeg: 70,
+        maxDeg: 130,
+        requiresEngineExtension: false,
+        curve: { startDeg: 105, bottomDeg: 95, endDeg: 105 },
+      },
+      {
+        joint: 'KNEE',
+        dof: 'flexion_extension',
+        minDeg: 90,
+        maxDeg: 180,
+        requiresEngineExtension: false,
+        curve: { startDeg: 170, bottomDeg: 110, endDeg: 170 },
+      },
+      {
+        joint: 'HIP',
+        dof: 'flexion_extension',
+        minDeg: 60,
+        maxDeg: 185,
+        requiresEngineExtension: false,
+        curve: { startDeg: 175, bottomDeg: 120, endDeg: 175 },
+      },
+      {
+        joint: 'HIP',
+        dof: 'internal_external_rotation',
+        role: 'hip_rotation_drive',
+        minDeg: -20,
+        maxDeg: 40,
+        requiresEngineExtension: true,
+        curve: {
+          keys: [
+            { phasePct: 0, deg: 0 },
+            { phasePct: 25, deg: 15 },
+            { phasePct: 50, deg: 25 },
+            { phasePct: 75, deg: 15 },
+            { phasePct: 100, deg: 0 },
+          ],
+        },
+      },
+      {
+        joint: 'LUMBAR_L4_L5',
+        dof: 'flexion_extension',
+        minDeg: 150,
+        maxDeg: 185,
+        requiresEngineExtension: false,
+        curve: { startDeg: 178, bottomDeg: 165, endDeg: 178 },
+      },
+      {
+        joint: 'THORACIC_SPINE',
+        dof: 'axial_rotation',
+        role: 'trunk_rotation',
+        minDeg: -25,
+        maxDeg: 45,
+        requiresEngineExtension: true,
+        curve: {
+          keys: [
+            { phasePct: 0, deg: 0 },
+            { phasePct: 25, deg: 12 },
+            { phasePct: 50, deg: 30 },
+            { phasePct: 75, deg: 12 },
+            { phasePct: 100, deg: 0 },
+          ],
+        },
+      },
+      {
+        joint: 'SHOULDER',
+        dof: 'flexion_extension',
+        minDeg: 20,
+        maxDeg: 140,
+        requiresEngineExtension: false,
+        curve: { startDeg: 45, bottomDeg: 95, endDeg: 45 },
+      },
+      {
+        joint: 'SHOULDER',
+        dof: 'horizontal_adduction',
+        minDeg: -10,
+        maxDeg: 100,
+        requiresEngineExtension: true,
+        curve: {
+          keys: [
+            { phasePct: 0, deg: 10 },
+            { phasePct: 25, deg: 35 },
+            { phasePct: 50, deg: 70 },
+            { phasePct: 75, deg: 35 },
+            { phasePct: 100, deg: 10 },
+          ],
+        },
+      },
+      {
+        joint: 'ELBOW',
+        dof: 'flexion_extension',
+        minDeg: 0,
+        maxDeg: 150,
+        requiresEngineExtension: false,
+        curve: { startDeg: 120, bottomDeg: 15, endDeg: 120 },
+      },
+      {
+        joint: 'WRIST',
+        dof: 'flexion_extension',
+        minDeg: -20,
+        maxDeg: 20,
+        requiresEngineExtension: false,
+        curve: { startDeg: 5, bottomDeg: -5, endDeg: 5 },
+      },
+      {
+        joint: 'SCAPULOTHORACIC',
+        dof: 'protraction_retraction',
+        minDeg: -10,
+        maxDeg: 35,
+        requiresEngineExtension: true,
+        curve: {
+          keys: [
+            { phasePct: 0, deg: 0 },
+            { phasePct: 25, deg: 8 },
+            { phasePct: 50, deg: 18 },
+            { phasePct: 75, deg: 8 },
+            { phasePct: 100, deg: 0 },
+          ],
+        },
+      },
+      {
+        joint: 'SUBTALAR',
+        dof: 'inversion_eversion',
+        minDeg: -20,
+        maxDeg: 20,
+        requiresEngineExtension: true,
+        curve: {
+          keys: [
+            { phasePct: 0, deg: 0 },
+            { phasePct: 25, deg: 4 },
+            { phasePct: 50, deg: 8 },
+            { phasePct: 75, deg: 4 },
+            { phasePct: 100, deg: 0 },
+          ],
+        },
+      },
+      {
+        joint: 'MTP',
+        dof: 'flexion_extension',
+        minDeg: -20,
+        maxDeg: 70,
+        requiresEngineExtension: true,
+        curve: {
+          keys: [
+            { phasePct: 0, deg: 0 },
+            { phasePct: 25, deg: 10 },
+            { phasePct: 50, deg: 25 },
+            { phasePct: 75, deg: 10 },
+            { phasePct: 100, deg: 0 },
+          ],
+        },
+      },
+      {
+        joint: 'CRANIO_CERVICAL',
+        dof: 'flexion_extension',
+        minDeg: -10,
+        maxDeg: 20,
+        requiresEngineExtension: true,
+        curve: { startDeg: 0, bottomDeg: 6, endDeg: 0 },
+      },
+      {
+        joint: 'SACROILIAC',
+        dof: 'nutation_counternutation',
+        minDeg: -5,
+        maxDeg: 5,
+        requiresEngineExtension: true,
+        curve: { startDeg: 0, bottomDeg: 2, endDeg: 0 },
+      },
+      {
+        joint: 'FINGER_MCP',
+        dof: 'flexion_extension',
+        minDeg: 40,
+        maxDeg: 100,
+        requiresEngineExtension: true,
+        curve: { startDeg: 85, bottomDeg: 90, endDeg: 85 },
+      },
+    ],
+    engineExtensions: {
+      joints: ['THORACIC_SPINE', 'SCAPULOTHORACIC', 'SUBTALAR', 'MTP', 'FINGER_MCP', 'CRANIO_CERVICAL', 'SACROILIAC'],
+      dofs: ['HIP.internal_external_rotation', 'SHOULDER.horizontal_adduction'],
+      muscleBundles: ['external_oblique', 'piriformis', 'flexor_digitorum_superficialis'],
+      notes: 'Тестовые расширения: proposed-пучки и DOF вне 7 основных кривых.',
+    },
+    muscles: [
+      {
+        bundleId: 'gluteus_maximus_superior',
+        role: 'agonist',
+        joints: ['HIP'],
+        lineOfAction: 'PULL',
+        tensionSign: 'NONNEGATIVE',
+        note: 'разгибание бедра',
+      },
+      {
+        bundleId: 'soleus',
+        role: 'agonist',
+        joints: ['ANKLE'],
+        lineOfAction: 'PULL',
+        tensionSign: 'NONNEGATIVE',
+      },
+      {
+        bundleId: 'triceps_brachii_lateralis',
+        role: 'agonist',
+        joints: ['ELBOW'],
+        lineOfAction: 'PULL',
+        tensionSign: 'NONNEGATIVE',
+      },
+      {
+        bundleId: 'biceps_brachii_longum',
+        role: 'antagonist',
+        joints: ['ELBOW', 'SHOULDER'],
+        lineOfAction: 'PULL',
+        tensionSign: 'NONNEGATIVE',
+      },
+      {
+        bundleId: 'erector_spinae_lumbar',
+        role: 'stabilizer',
+        joints: ['LUMBAR_L4_L5'],
+        lineOfAction: 'PULL',
+        tensionSign: 'NONNEGATIVE',
+      },
+      {
+        bundleId: 'tibialis_anterior',
+        role: 'antagonist',
+        joints: ['ANKLE'],
+        lineOfAction: 'PULL',
+        tensionSign: 'NONNEGATIVE',
+      },
+      {
+        bundleId: 'external_oblique',
+        role: 'agonist',
+        joints: ['THORACIC_SPINE'],
+        lineOfAction: 'PULL',
+        tensionSign: 'NONNEGATIVE',
+        requiresEngineExtension: true,
+        note: 'ротация корпуса',
+      },
+      {
+        bundleId: 'piriformis',
+        role: 'synergist',
+        joints: ['HIP'],
+        lineOfAction: 'PULL',
+        tensionSign: 'NONNEGATIVE',
+        requiresEngineExtension: true,
+      },
+      {
+        bundleId: 'flexor_digitorum_superficialis',
+        role: 'stabilizer',
+        joints: ['WRIST', 'FINGER_MCP'],
+        lineOfAction: 'PULL',
+        tensionSign: 'NONNEGATIVE',
+        requiresEngineExtension: true,
+      },
+    ],
+    assumptions: ['Иллюстративная модельная спецификация только для теста движка.'],
+    limitations: ['Числа углов условны и не являются медицинским нормативом.'],
+    viewer: { heatmap: true, pullVectors: true },
+  };
+}
+
+function collectNumbers(v: unknown, out: number[] = []): number[] {
+  if (typeof v === 'number') out.push(v);
+  else if (Array.isArray(v)) for (const x of v) collectNumbers(x, out);
+  else if (v && typeof v === 'object')
+    for (const x of Object.values(v as Record<string, unknown>)) collectNumbers(x, out);
+  return out;
+}
+
+const spec = buildSpec();
+
+describe('full-body каталог (35 суставов / 8 регионов / 107 пучков)', () => {
+  it('загружает таксономию из JSON: счётчики, уникальность, регионы', () => {
+    expect(getFullBodyCatalogStats()).toEqual({ joints: 35, muscles: 107, existing: 34, proposed: 73, regions: 8 });
+    expect(FULL_BODY_REGIONS).toEqual(ALL_REGIONS);
+    expect(FULL_BODY_JOINTS).toHaveLength(35);
+    expect(FULL_BODY_JOINT_IDS).toHaveLength(35);
+    expect(new Set(FULL_BODY_JOINT_IDS).size).toBe(35);
+    expect(FULL_BODY_MUSCLES).toHaveLength(107);
+    expect(FULL_BODY_MUSCLE_IDS).toHaveLength(107);
+    expect(new Set(FULL_BODY_MUSCLE_IDS).size).toBe(107);
+    // 35 суставов, 65 DOF в каталоге (по JSON-таксономии); все DOF имеют плоскость и подпись.
+    const dofCount = FULL_BODY_JOINTS.reduce((sum, j) => sum + j.dof.length, 0);
+    expect(dofCount).toBe(65);
+    for (const j of FULL_BODY_JOINTS) {
+      expect(j.dof.length).toBeGreaterThan(0);
+      for (const d of j.dof) {
+        expect(['SAGITTAL', 'FRONTAL', 'TRANSVERSE', 'MULTI']).toContain(d.plane);
+        expect(d.labelRu.length).toBeGreaterThan(0);
+      }
+      if (j.parent !== null) expect(FULL_BODY_JOINT_IDS).toContain(j.parent);
+    }
+    // 7 поддержанных primary DOF и 28 суставов/не-основных DOF с requiresEngineExtension.
+    const supported = FULL_BODY_JOINTS.filter((j) => j.engine.supported);
+    expect(supported.map((j) => j.id).sort()).toEqual(
+      ['ANKLE', 'ELBOW', 'HIP', 'KNEE', 'LUMBAR_L4_L5', 'SHOULDER', 'WRIST'].sort(),
+    );
+    for (const j of FULL_BODY_JOINTS) {
+      if (!j.engine.supported) expect(j.engine.requiresEngineExtension).toBe(true);
+    }
+  });
+
+  it('existing-пучки синхронны с MUSCLE_CATALOG (34), proposed — 73, суставы пучков из каталога', () => {
+    const existing = FULL_BODY_MUSCLES.filter((m) => m.engine === 'existing');
+    const proposed = FULL_BODY_MUSCLES.filter((m) => m.engine === 'proposed');
+    expect(existing).toHaveLength(34);
+    expect(proposed).toHaveLength(73);
+    expect(MUSCLE_CATALOG).toHaveLength(34);
+    expect(existing.map((m) => m.bundleId).sort()).toEqual(MUSCLE_CATALOG.map((m) => m.id).sort());
+    const jointSet = new Set(FULL_BODY_JOINT_IDS);
+    for (const m of FULL_BODY_MUSCLES) {
+      expect(m.joints.length).toBeGreaterThan(0);
+      for (const j of m.joints) expect(jointSet.has(j)).toBe(true);
+      expect(['SUPERFICIAL', 'DEEP']).toContain(m.layer);
+    }
+    // Каждый пучок каталога сопоставлен группе/региону.
+    for (const m of FULL_BODY_MUSCLES) {
+      expect(m.groupId.length).toBeGreaterThan(0);
+      expect(FULL_BODY_REGIONS).toContain(m.bodyRegion);
+    }
+    // Копии в src/data должны совпадать с эталонными каталогами навыка (если они доступны в репозитории).
+    const skillDir = join(process.cwd(), '.opencode/skills/biomechanics-motion-sim/references');
+    if (existsSync(join(skillDir, 'full-body-muscles.json'))) {
+      const skillMuscles = JSON.parse(readFileSync(join(skillDir, 'full-body-muscles.json'), 'utf8')) as {
+        muscles: Array<{
+          bundleId: string;
+          groupId: string;
+          bodyRegion: string;
+          layer: string;
+          joints: string[];
+          engine: string;
+        }>;
+      };
+      expect(skillMuscles.muscles.map((m) => [m.bundleId, m.engine, m.layer, m.bodyRegion])).toEqual(
+        FULL_BODY_MUSCLES.map((m) => [m.bundleId, m.engine, m.layer, m.bodyRegion]),
+      );
+    }
+    if (existsSync(join(skillDir, 'full-body-joints.json'))) {
+      const skillJoints = JSON.parse(readFileSync(join(skillDir, 'full-body-joints.json'), 'utf8')) as {
+        joints: Array<{ id: string; region: string; parent: string | null }>;
+      };
+      expect(skillJoints.joints.map((j) => [j.id, j.region, j.parent])).toEqual(
+        FULL_BODY_JOINTS.map((j) => [j.id, j.region, j.parent]),
+      );
+    }
+  });
+
+  it('JointKey расширен до 35 суставов, LegacyJointKey сохраняет 7 исходных', () => {
+    const legacy: readonly LegacyJointKey[] = LEGACY_JOINT_KEYS;
+    expect(legacy).toEqual(['ANKLE', 'KNEE', 'HIP', 'LUMBAR_L4_L5', 'SHOULDER', 'ELBOW', 'WRIST']);
+    for (const k of legacy) expect(FULL_BODY_JOINT_IDS).toContain(k);
+    const all: readonly FullBodyJointKey[] = FULL_BODY_JOINT_IDS as readonly FullBodyJointKey[];
+    const alias: readonly JointKey[] = all;
+    expect(alias).toHaveLength(35);
+  });
+});
+
+describe('evaluateFullBodyCurve', () => {
+  it('интерполирует start/bottom/end и clamp 0..100', () => {
+    const curve = { startDeg: 10, bottomDeg: 30, endDeg: 0 };
+    expect(evaluateFullBodyCurve(curve, 0)).toBe(10);
+    expect(evaluateFullBodyCurve(curve, 25)).toBeCloseTo(20, 9);
+    expect(evaluateFullBodyCurve(curve, 50)).toBe(30);
+    expect(evaluateFullBodyCurve(curve, 75)).toBeCloseTo(15, 9);
+    expect(evaluateFullBodyCurve(curve, 100)).toBe(0);
+    expect(evaluateFullBodyCurve(curve, -20)).toBe(10);
+    expect(evaluateFullBodyCurve(curve, 250)).toBe(0);
+    expect(Number.isFinite(evaluateFullBodyCurve(curve, Number.NaN))).toBe(true);
+  });
+
+  it('поддерживает keys: сортировка, интерполяция, clamp и пустые данные', () => {
+    const keysCurve = {
+      keys: [
+        { phasePct: 0, deg: 10 },
+        { phasePct: 40, deg: 30 },
+        { phasePct: 100, deg: 0 },
+      ],
+    };
+    expect(evaluateFullBodyCurve(keysCurve, 0)).toBe(10);
+    expect(evaluateFullBodyCurve(keysCurve, 20)).toBeCloseTo(20, 9);
+    expect(evaluateFullBodyCurve(keysCurve, 40)).toBe(30);
+    expect(evaluateFullBodyCurve(keysCurve, 70)).toBeCloseTo(15, 9);
+    expect(evaluateFullBodyCurve(keysCurve, 100)).toBe(0);
+    expect(evaluateFullBodyCurve(keysCurve, -5)).toBe(10);
+    expect(evaluateFullBodyCurve(keysCurve, 200)).toBe(0);
+    // Одна точка / отсутствие данных — конечное число.
+    expect(evaluateFullBodyCurve({ keys: [{ phasePct: 20, deg: 15 }] }, 50)).toBe(15);
+    expect(evaluateFullBodyCurve({}, 50)).toBe(0);
+  });
+});
+
+describe('validateFullBodyMotionSpec', () => {
+  it('принимает валидную FULL_BODY-спеку без ошибок', () => {
+    const res = validateFullBodyMotionSpec(spec);
+    expect(res.errors).toEqual([]);
+    expect(res.valid).toBe(true);
+  });
+
+  it('не бросает на мусорных входах и возвращает errors[]', () => {
+    for (const bad of [null, undefined, 42, 'spec', [], true]) {
+      let res: { valid: boolean; errors: string[] } = { valid: true, errors: [] };
+      let threw = false;
+      try {
+        res = validateFullBodyMotionSpec(bad);
+      } catch (err) {
+        threw = true;
+        void err;
+      }
+      expect(threw).toBe(false);
+      expect(res.valid).toBe(false);
+      expect(res.errors.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('ловит pullOnly, duration, phases, FULL_BODY-покрытие и дубли регионов', () => {
+    const bad = (patch: Record<string, unknown>): FullBodyMotionSpec =>
+      ({ ...spec, ...patch }) as unknown as FullBodyMotionSpec;
+    expect(validateFullBodyMotionSpec(bad({ pullOnly: false })).errors.join(' ')).toMatch(/pullOnly/);
+    expect(validateFullBodyMotionSpec(bad({ durationSec: 0 })).errors.join(' ')).toMatch(/durationSec/);
+    expect(validateFullBodyMotionSpec(bad({ durationSec: 25 })).errors.join(' ')).toMatch(/durationSec/);
+    expect(validateFullBodyMotionSpec(bad({ discipline: 'CURL' })).errors.join(' ')).toMatch(/discipline/);
+    expect(validateFullBodyMotionSpec(bad({ plane: 'CIRCULAR' })).errors.join(' ')).toMatch(/plane/);
+    expect(validateFullBodyMotionSpec(bad({ modelScope: 'HALF_BODY' })).errors.join(' ')).toMatch(/modelScope/);
+    expect(validateFullBodyMotionSpec(bad({ bodyCoverage: [...ALL_REGIONS.slice(0, 7)] })).errors.join(' ')).toMatch(
+      /FULL_BODY|foot/,
+    );
+    expect(validateFullBodyMotionSpec(bad({ bodyCoverage: [...ALL_REGIONS, 'trunk'] })).errors.join(' ')).toMatch(
+      /дубликат/,
+    );
+    expect(
+      validateFullBodyMotionSpec(
+        bad({ bodyCoverage: ALL_REGIONS.map((r) => (r === 'hand' ? 'tail' : r)) }),
+      ).errors.join(' '),
+    ).toMatch(/неизвестный регион/);
+    expect(
+      validateFullBodyMotionSpec(
+        bad({
+          phases: [
+            { labelRu: 'A', phasePct: 10 },
+            { labelRu: 'B', phasePct: 100 },
+          ],
+        }),
+      ).errors.join(' '),
+    ).toMatch(/0%/);
+    expect(
+      validateFullBodyMotionSpec(
+        bad({
+          phases: [
+            { labelRu: 'A', phasePct: 0 },
+            { labelRu: 'B', phasePct: 60 },
+            { labelRu: 'C', phasePct: 50 },
+            { labelRu: 'D', phasePct: 100 },
+          ],
+        }),
+      ).errors.join(' '),
+    ).toMatch(/возрастать/);
+    expect(
+      validateFullBodyMotionSpec(
+        bad({
+          phases: [
+            { labelRu: 'A', phasePct: 0 },
+            { labelRu: '', phasePct: 50 },
+            { labelRu: 'C', phasePct: 100 },
+          ],
+        }),
+      ).errors.join(' '),
+    ).toMatch(/labelRu/);
+  });
+
+  it('ловит неизвестный сустав/DOF, дубликат пары, primary с extension и необъявленные extensions', () => {
+    const bad = (patch: Record<string, unknown>): FullBodyMotionSpec =>
+      ({ ...spec, ...patch }) as unknown as FullBodyMotionSpec;
+    const unknownJoint = [
+      ...spec.joints,
+      { joint: 'TAILBONE', dof: 'flexion_extension', curve: { startDeg: 0, bottomDeg: 0, endDeg: 0 } },
+    ];
+    expect(validateFullBodyMotionSpec(bad({ joints: unknownJoint })).errors.join(' ')).toMatch(/TAILBONE/);
+
+    const unknownDof = spec.joints.map((j, i) => (i === 0 ? { ...j, dof: 'abduction_adduction' } : j));
+    expect(validateFullBodyMotionSpec(bad({ joints: unknownDof })).errors.join(' ')).toMatch(/dof=abduction_adduction/);
+
+    const duplicate = [...spec.joints, { ...spec.joints[0] }];
+    expect(validateFullBodyMotionSpec(bad({ joints: duplicate })).errors.join(' ')).toMatch(/дубликат ANKLE/);
+
+    const primaryExt = spec.joints.map((j, i) => (i === 0 ? { ...j, requiresEngineExtension: true } : j));
+    expect(validateFullBodyMotionSpec(bad({ joints: primaryExt })).errors.join(' ')).toMatch(
+      /основной поддерживаемый DOF/,
+    );
+
+    const ext = { ...(spec.engineExtensions ?? {}) };
+    expect(
+      validateFullBodyMotionSpec(
+        bad({ engineExtensions: { ...ext, dofs: ['HIP.internal_external_rotation'] } }),
+      ).errors.join(' '),
+    ).toMatch(/SHOULDER\.horizontal_adduction/);
+    expect(
+      validateFullBodyMotionSpec(
+        bad({ engineExtensions: { ...ext, joints: ext.joints?.filter((j) => j !== 'SUBTALAR') } }),
+      ).errors.join(' '),
+    ).toMatch(/SUBTALAR/);
+    expect(
+      validateFullBodyMotionSpec(
+        bad({
+          engineExtensions: { ...ext, dofs: ['HIP.internal_external_rotation', 'HIP.internal_external_rotation'] },
+        }),
+      ).errors.join(' '),
+    ).toMatch(/дубликат/);
+
+    // У мульти-DOF не-движкового сустава (THORACIC_SPINE) без dof нельзя выбрать DOF однозначно.
+    const multiDofNoDof = spec.joints.map((j) => {
+      if (j.joint === 'THORACIC_SPINE' && j.dof === 'axial_rotation') {
+        const { dof: _dof, ...rest } = j;
+        void _dof;
+        return rest as typeof j;
+      }
+      return j;
+    });
+    expect(validateFullBodyMotionSpec(bad({ joints: multiDofNoDof })).errors.join(' ')).toMatch(/укажи dof/);
+  });
+
+  it('ловит плохие кривые: нет curve, не возрастают keys, NaN, вне min/max, |deg|>360', () => {
+    const bad = (patch: Record<string, unknown>): FullBodyMotionSpec =>
+      ({ ...spec, ...patch }) as unknown as FullBodyMotionSpec;
+    const noCurve = spec.joints.map((j, i) => {
+      if (i !== 0) return j;
+      const { curve: _curve, ...rest } = j;
+      void _curve;
+      return rest;
+    });
+    expect(validateFullBodyMotionSpec(bad({ joints: noCurve })).errors.join(' ')).toMatch(/нет curve/);
+
+    const badKeys = spec.joints.map((j, i) =>
+      i === 0
+        ? {
+            ...j,
+            curve: {
+              keys: [
+                { phasePct: 0, deg: 100 },
+                { phasePct: 30, deg: 95 },
+                { phasePct: 30, deg: 105 },
+                { phasePct: 100, deg: 100 },
+              ],
+            },
+          }
+        : j,
+    );
+    expect(validateFullBodyMotionSpec(bad({ joints: badKeys })).errors.join(' ')).toMatch(/возрастать/);
+
+    const nanDeg = spec.joints.map((j, i) =>
+      i === 0 ? { ...j, curve: { startDeg: 100, bottomDeg: Number.NaN, endDeg: 100 } } : j,
+    );
+    expect(validateFullBodyMotionSpec(bad({ joints: nanDeg })).errors.join(' ')).toMatch(/конечное число/);
+
+    const outOfRange = spec.joints.map((j, i) =>
+      i === 0 ? { ...j, curve: { startDeg: 105, bottomDeg: 140, endDeg: 105 } } : j,
+    );
+    expect(validateFullBodyMotionSpec(bad({ joints: outOfRange })).errors.join(' ')).toMatch(/выше maxDeg/);
+
+    const huge = spec.joints.map((j, i) =>
+      i === 0 ? { ...j, curve: { startDeg: 105, bottomDeg: -400, endDeg: 105 } } : j,
+    );
+    expect(validateFullBodyMotionSpec(bad({ joints: huge })).errors.join(' ')).toMatch(/\|deg\| > 360/);
+
+    const minGtMax = spec.joints.map((j, i) => (i === 0 ? { ...j, minDeg: 130, maxDeg: 70 } : j));
+    expect(validateFullBodyMotionSpec(bad({ joints: minGtMax })).errors.join(' ')).toMatch(/minDeg/);
+
+    const singleKey = spec.joints.map((j, i) => (i === 0 ? { ...j, curve: { keys: [{ phasePct: 0, deg: 100 }] } } : j));
+    expect(validateFullBodyMotionSpec(bad({ joints: singleKey })).errors.join(' ')).toMatch(/минимум из 2/);
+  });
+
+  it('ловит мышцы: неизвестный пучок, сустав не объявлен, PUSH/отрицательная тяга, proposed без extension', () => {
+    const bad = (patch: Record<string, unknown>): FullBodyMotionSpec =>
+      ({ ...spec, ...patch }) as unknown as FullBodyMotionSpec;
+    const baseMuscle = {
+      bundleId: 'soleus',
+      role: 'agonist',
+      joints: ['ANKLE'],
+      lineOfAction: 'PULL',
+      tensionSign: 'NONNEGATIVE',
+    };
+    expect(
+      validateFullBodyMotionSpec(
+        bad({ muscles: [...spec.muscles, { ...baseMuscle, bundleId: 'not_a_muscle' }] }),
+      ).errors.join(' '),
+    ).toMatch(/not_a_muscle/);
+    expect(
+      validateFullBodyMotionSpec(
+        bad({ muscles: [...spec.muscles, { ...baseMuscle, bundleId: 'soleus', joints: ['MIDTARSAL'] }] }),
+      ).errors.join(' '),
+    ).toMatch(/MIDTARSAL/);
+    expect(
+      validateFullBodyMotionSpec(
+        bad({ muscles: [...spec.muscles, { ...baseMuscle, lineOfAction: 'PUSH' }] }),
+      ).errors.join(' '),
+    ).toMatch(/PULL/);
+    expect(
+      validateFullBodyMotionSpec(
+        bad({ muscles: [...spec.muscles, { ...baseMuscle, tensionSign: 'NEGATIVE' }] }),
+      ).errors.join(' '),
+    ).toMatch(/NONNEGATIVE/);
+    expect(
+      validateFullBodyMotionSpec(
+        bad({
+          muscles: [...spec.muscles, { ...baseMuscle, expectedActivation: 1.5, forceN: -10, tensionN: Number.NaN }],
+        }),
+      ).errors.join(' '),
+    ).toMatch(/expectedActivation/);
+    expect(
+      validateFullBodyMotionSpec(
+        bad({
+          muscles: [...spec.muscles, { ...baseMuscle, expectedActivation: 0.5, forceN: -1, tensionN: Number.NaN }],
+        }),
+      ).errors.join(' '),
+    ).toMatch(/forceN|tensionN/);
+    // proposed без requiresEngineExtension и без engineExtensions.muscleBundles
+    expect(
+      validateFullBodyMotionSpec(
+        bad({
+          muscles: [
+            ...spec.muscles,
+            {
+              bundleId: 'masseter',
+              role: 'agonist',
+              joints: ['HIP'],
+              lineOfAction: 'PULL',
+              tensionSign: 'NONNEGATIVE',
+            },
+          ],
+        }),
+      ).errors.join(' '),
+    ).toMatch(/masseter/);
+    expect(
+      validateFullBodyMotionSpec(bad({ muscles: [...spec.muscles, { ...baseMuscle, role: 'boss' }] })).errors.join(' '),
+    ).toMatch(/role/);
+    expect(validateFullBodyMotionSpec(bad({ muscles: [] })).errors.join(' ')).toMatch(/muscles/);
+  });
+
+  it('ловит timeline, assumptions и FULL_BODY-покрытие суставами (паритет с validate-motion-spec.mjs)', () => {
+    const bad = (patch: Record<string, unknown>): FullBodyMotionSpec =>
+      ({ ...spec, ...patch }) as unknown as FullBodyMotionSpec;
+    const source = spec as unknown as Record<string, unknown>;
+    const withoutTimeline = { ...source };
+    delete withoutTimeline.timeline;
+    expect(validateFullBodyMotionSpec(withoutTimeline).errors.join(' ')).toMatch(/timeline/);
+    expect(
+      validateFullBodyMotionSpec(
+        bad({ timeline: { ...(spec.timeline as Record<string, unknown>), playPause: false } }),
+      ).errors.join(' '),
+    ).toMatch(/playPause/);
+    expect(
+      validateFullBodyMotionSpec(
+        bad({ timeline: { ...(spec.timeline as Record<string, unknown>), durationSec: 2 } }),
+      ).errors.join(' '),
+    ).toMatch(/timeline\.durationSec/);
+    expect(validateFullBodyMotionSpec(bad({ assumptions: [] })).errors.join(' ')).toMatch(/assumptions/);
+    const withoutHeadPelvis = spec.joints.filter((j) => j.joint !== 'CRANIO_CERVICAL' && j.joint !== 'SACROILIAC');
+    expect(validateFullBodyMotionSpec(bad({ joints: withoutHeadPelvis })).errors.join(' ')).toMatch(
+      /не покрыты суставами.*(head_neck|pelvis)/,
+    );
+  });
+});
+
+describe('simulateFullBodyMotion: полный кадр тела', () => {
+  it('возвращает все 35 суставов (уникальных) и все 107 пучков на фазах 0/50/100', () => {
+    for (const phase of [0, 50, 100]) {
+      const frame = simulateFullBodyMotion(spec, phase);
+      expect(new Set(frame.joints.map((j) => j.joint)).size).toBe(35);
+      expect(frame.muscles).toHaveLength(107);
+      expect(new Set(frame.muscles.map((m) => m.bundleId)).size).toBe(107);
+      expect(frame.catalog).toEqual({ joints: 35, muscles: 107, regions: 8 });
+      for (const d of FULL_BODY_JOINT_IDS) {
+        expect(frame.joints.some((j) => j.joint === d)).toBe(true);
+      }
+      for (const id of FULL_BODY_MUSCLE_IDS) {
+        expect(frame.muscles.some((m) => m.bundleId === id)).toBe(true);
+      }
+      expect(frame.bodyCoverage).toEqual(ALL_REGIONS);
+      expect(frame.modelScope).toBe('FULL_BODY');
+    }
+  });
+
+  it('объявленные кривые дают specified:true с углом фазы и extension по requiresEngineExtension', () => {
+    const f50 = simulateFullBodyMotion(spec, 50);
+    const knee = f50.joints.filter((j) => j.joint === 'KNEE');
+    expect(knee).toHaveLength(2);
+    expect(knee.every((j) => j.specified && j.dof === 'flexion_extension' && !j.extension)).toBe(true);
+    for (const j of knee) expect(j.angleDeg).toBeCloseTo(110, 6);
+    expect(knee.map((j) => j.side).sort()).toEqual(['LEFT', 'RIGHT']);
+
+    const thoracic = f50.joints.filter((j) => j.joint === 'THORACIC_SPINE');
+    expect(thoracic).toHaveLength(1);
+    expect(thoracic[0].side).toBe('MIDLINE');
+    expect(thoracic[0].angleDeg).toBeCloseTo(30, 6);
+    expect(thoracic[0].extension).toBe(true);
+    expect(thoracic[0].specified).toBe(true);
+
+    const f0 = simulateFullBodyMotion(spec, 0);
+    expect(f0.joints.find((j) => j.joint === 'KNEE' && j.side === 'RIGHT')?.angleDeg).toBeCloseTo(170, 6);
+    expect(f0.joints.find((j) => j.joint === 'ELBOW' && j.side === 'LEFT')?.angleDeg).toBeCloseTo(120, 6);
+    const f100 = simulateFullBodyMotion(spec, 100);
+    expect(f100.joints.find((j) => j.joint === 'ELBOW' && j.side === 'RIGHT')?.angleDeg).toBeCloseTo(120, 6);
+
+    // Все 7 support / 9 extension кривых из спеки (включая head_neck и pelvis для покрытия 8/8 регионов).
+    expect(f50.engineSupport).toEqual({ supportedJoints: 7, extensionJoints: 9 });
+  });
+
+  it('незаявленные суставы каталога — нулевые записи specified:false, позиции зеркальны для LEFT/RIGHT', () => {
+    const frame = simulateFullBodyMotion(spec, 25);
+    const undeclared = frame.joints.filter((j) => !j.specified);
+    expect(undeclared.length).toBeGreaterThan(0);
+    for (const j of undeclared) {
+      expect(j.angleDeg).toBe(0);
+      expect(j.extension).toBe(false);
+    }
+    // Например, CERVICAL_SPINE и TOE_IP не объявлены — присутствуют с нулём.
+    expect(frame.joints.find((j) => j.joint === 'CERVICAL_SPINE')?.specified).toBe(false);
+    expect(frame.joints.find((j) => j.joint === 'TOE_IP')?.angleDeg).toBe(0);
+    // Парные суставы: LEFT/RIGHT позиции по разные стороны от середины (z).
+    const shR = frame.joints.find((j) => j.joint === 'SHOULDER' && j.side === 'RIGHT');
+    const shL = frame.joints.find((j) => j.joint === 'SHOULDER' && j.side === 'LEFT');
+    expect(shR && shL).toBeTruthy();
+    if (shR && shL) {
+      expect(shR.position.z).toBeGreaterThan(0);
+      expect(shL.position.z).toBeLessThan(0);
+      expect(shR.angleDeg).toBeCloseTo(shL.angleDeg ?? Number.NaN, 9);
+    }
+  });
+
+  it('детерминизм: одинаковый phasePct → одинаковый кадр (включая антропометрию)', () => {
+    const a = simulateFullBodyMotion(spec, 37.5);
+    const b = simulateFullBodyMotion(spec, 37.5);
+    expect(a).toEqual(b);
+    const a2 = simulateFullBodyMotion(spec, 62.5, { durationSec: 2.4 });
+    const b2 = simulateFullBodyMotion(spec, 62.5, { durationSec: 2.4 });
+    expect(a2).toEqual(b2);
+    // Нет NaN/Infinity ни в одном числе кадра.
+    for (const frame of [a, a2]) {
+      const nums = collectNumbers(frame);
+      expect(nums.length).toBeGreaterThan(400);
+      expect(nums.every((n) => Number.isFinite(n))).toBe(true);
+    }
+  });
+
+  it('tSec, phaseLabel, clamp фазы и переопределение durationSec/антропометрии', () => {
+    const f50 = simulateFullBodyMotion(spec, 50);
+    expect(f50.tSec).toBeCloseTo(0.6, 9);
+    expect(f50.durationSec).toBe(1.2);
+    expect(f50.phaseLabel).toBe('Пик');
+    expect(simulateFullBodyMotion(spec, 0).phaseLabel).toBe('Стойка');
+    expect(simulateFullBodyMotion(spec, 24.9).phaseLabel).toBe('Стойка');
+    expect(simulateFullBodyMotion(spec, 25).phaseLabel).toBe('Разгон');
+    expect(simulateFullBodyMotion(spec, 99).phaseLabel).toBe('Пик');
+    expect(simulateFullBodyMotion(spec, 100).phaseLabel).toBe('Возврат');
+    // Клэмп фазы и конечность при NaN.
+    expect(simulateFullBodyMotion(spec, -20).phasePct).toBe(0);
+    expect(simulateFullBodyMotion(spec, 180).phasePct).toBe(100);
+    expect(simulateFullBodyMotion(spec, Number.NaN).phasePct).toBe(0);
+    const fSlow = simulateFullBodyMotion(spec, 50, { durationSec: 2 });
+    expect(fSlow.durationSec).toBe(2);
+    expect(fSlow.tSec).toBeCloseTo(1, 9);
+    // Другая антропометрия сдвигает ЦМ вверх и остаётся конечной.
+    const tall = simulateFullBodyMotion(spec, 50, {
+      anthropometry: defaultAnthropometry({ heightCm: 195, bodyWeightKg: 95, sex: 'FEMALE' }),
+    });
+    expect(tall.centerOfMass.y).toBeGreaterThan(f50.centerOfMass.y);
+    expect(collectNumbers(tall).every((n) => Number.isFinite(n))).toBe(true);
+  });
+
+  it('мышцы: только тяга (PULL), tension/activation в [0,1], idle=0, режимы по движению', () => {
+    for (const phase of [0, 25, 50, 75, 100]) {
+      const frame = simulateFullBodyMotion(spec, phase);
+      for (const m of frame.muscles) {
+        expect(Number.isFinite(m.tensionNorm)).toBe(true);
+        expect(Number.isFinite(m.activationNorm)).toBe(true);
+        expect(m.tensionNorm).toBeGreaterThanOrEqual(0);
+        expect(m.tensionNorm).toBeLessThanOrEqual(1);
+        expect(m.activationNorm).toBeGreaterThanOrEqual(0);
+        expect(m.activationNorm).toBeLessThanOrEqual(1);
+        expect(m.tensionNorm).toBeGreaterThanOrEqual(0);
+        expect(['CONCENTRIC', 'ECCENTRIC', 'ISOMETRIC']).toContain(m.mode);
+        expect(['existing', 'proposed']).toContain(m.source);
+        if (m.role === 'idle') {
+          expect(m.tensionNorm).toBe(0);
+          expect(m.activationNorm).toBe(0);
+          expect(m.mode).toBe('ISOMETRIC');
+          expect(m.pullLine).toBeNull();
+        } else {
+          expect(m.pullLine).not.toBeNull();
+          if (m.pullLine) {
+            expect(collectNumbers(m.pullLine).every((n) => Number.isFinite(n))).toBe(true);
+          }
+        }
+      }
+    }
+    const f25 = simulateFullBodyMotion(spec, 25);
+    const f75 = simulateFullBodyMotion(spec, 75);
+    const f50 = simulateFullBodyMotion(spec, 50);
+    const glute25 = f25.muscles.find((m) => m.bundleId === 'gluteus_maximus_superior');
+    const glute75 = f75.muscles.find((m) => m.bundleId === 'gluteus_maximus_superior');
+    expect(glute25?.role).toBe('agonist');
+    expect(glute25?.source).toBe('existing');
+    expect(glute25?.tensionNorm).toBeGreaterThan(0);
+    expect(glute25?.mode).toBe('CONCENTRIC');
+    expect(glute75?.mode).toBe('ECCENTRIC');
+    // Антагонист: при удалении от старта — эксцентрика, на возврате — концентрика.
+    expect(f25.muscles.find((m) => m.bundleId === 'biceps_brachii_longum')?.mode).toBe('ECCENTRIC');
+    expect(f75.muscles.find((m) => m.bundleId === 'biceps_brachii_longum')?.mode).toBe('CONCENTRIC');
+    // Стабилизатор — изометрический.
+    expect(f25.muscles.find((m) => m.bundleId === 'erector_spinae_lumbar')?.mode).toBe('ISOMETRIC');
+    // proposed-пучок: нормированная модельная оценка, активен на пике и помечен в note.
+    const oblique = f50.muscles.find((m) => m.bundleId === 'external_oblique');
+    expect(oblique?.source).toBe('proposed');
+    expect(oblique?.role).toBe('agonist');
+    expect(oblique?.activationNorm).toBeGreaterThan(0);
+    expect(oblique?.tensionNorm).toBeLessThanOrEqual(oblique?.activationNorm ?? 0);
+    expect(oblique?.note ?? '').toMatch(/нормированная модельная оценка/);
+    // Незаявленные пучки — idle.
+    const idle = f50.muscles.find((m) => m.bundleId === 'rectus_femoris');
+    expect(idle?.role).toBe('idle');
+    expect(idle?.source).toBe('existing');
+    expect(idle?.joints).toEqual(['KNEE', 'HIP']);
+  });
+
+  it('ЦМ, контакты и модельная пометка (не Ньютоны)', () => {
+    const frame = simulateFullBodyMotion(spec, 50);
+    expect(frame.centerOfMass.y).toBeGreaterThan(0.3);
+    expect(frame.centerOfMass.y).toBeLessThan(2.2);
+    expect(frame.modelNote).toMatch(/нормированная модельная оценка/);
+    expect(frame.modelNote).toMatch(/PULL/);
+
+    expect(frame.contacts).toHaveLength(3);
+    const ground = frame.contacts.find((c) => c.segment === 'rear_foot');
+    const fist = frame.contacts.find((c) => c.segment === 'fist');
+    const pelvis = frame.contacts.find((c) => c.segment === 'pelvis');
+    expect(ground?.side).toBe('RIGHT');
+    expect(ground?.position?.y).toBe(0);
+    expect(Number.isFinite(ground?.position?.x)).toBe(true);
+    const fingerMcpR = frame.joints.find((j) => j.joint === 'FINGER_MCP' && j.side === 'RIGHT');
+    expect(fist?.position).toEqual(fingerMcpR?.position);
+    const siPos = frame.joints.find((j) => j.joint === 'SACROILIAC')?.position;
+    expect(pelvis?.position).toEqual(siPos);
+    expect(collectNumbers(frame.contacts).every((n) => Number.isFinite(n))).toBe(true);
+  });
+
+  it('бросает понятную ошибку на невалидной спецификации', () => {
+    const invalid = { ...spec, pullOnly: false } as unknown as FullBodyMotionSpec;
+    expect(() => simulateFullBodyMotion(invalid, 0)).toThrow(/невалидна/);
+    expect(() => simulateFullBodyMotion(invalid, 0)).toThrow(/pullOnly/);
+    expect(() => simulateFullBodyCurve(invalid)).toThrow(/невалидна/);
+  });
+});
+
+describe('simulateFullBodyCurve', () => {
+  it('stepPct 5 → 21 кадр, пики конечны, счётчики 35/107, детерминизм', () => {
+    const curve = simulateFullBodyCurve(spec, { stepPct: 5 });
+    expect(curve.frames).toHaveLength(21);
+    expect(curve.frames.map((f) => Math.round(f.phasePct))).toEqual(Array.from({ length: 21 }, (_, i) => i * 5));
+    expect(curve.peakJointAngleDeg).toBeGreaterThan(0);
+    expect(Number.isFinite(curve.peakJointAngleDeg)).toBe(true);
+    expect(Number.isFinite(curve.peakMuscleTensionNorm)).toBe(true);
+    expect(curve.peakMuscleTensionNorm).toBeGreaterThan(0);
+    expect(curve.peakMuscleTensionNorm).toBeLessThanOrEqual(1);
+    expect(curve.jointCount).toBe(35);
+    expect(curve.muscleCount).toBe(107);
+    for (const f of curve.frames) {
+      expect(collectNumbers(f).every((n) => Number.isFinite(n))).toBe(true);
+    }
+    const again = simulateFullBodyCurve(spec, { stepPct: 5 });
+    expect(again.frames[10]).toEqual(curve.frames[10]);
+    expect(again.peakJointAngleDeg).toBe(curve.peakJointAngleDeg);
+    expect(again.peakMuscleTensionNorm).toBe(curve.peakMuscleTensionNorm);
+    // Неровный шаг: последний кадр всегда ровно 100%.
+    const coarse = simulateFullBodyCurve(spec, { stepPct: 30 });
+    expect(coarse.frames.map((f) => Math.round(f.phasePct))).toEqual([0, 30, 60, 90, 100]);
+  });
+});
+
+describe('пример straight-punch.spec.json (если доступен в репозитории)', () => {
+  const examplePath = join(process.cwd(), '.opencode/skills/biomechanics-motion-sim/examples/straight-punch.spec.json');
+  it('валидируется и симулируется как полное тело', () => {
+    if (!existsSync(examplePath)) return;
+    const example = JSON.parse(readFileSync(examplePath, 'utf8')) as FullBodyMotionSpec;
+    const res = validateFullBodyMotionSpec(example);
+    expect(res.errors).toEqual([]);
+    expect(res.valid).toBe(true);
+    const frame = simulateFullBodyMotion(example, 75);
+    expect(new Set(frame.joints.map((j) => j.joint)).size).toBe(35);
+    expect(frame.muscles).toHaveLength(107);
+    expect(frame.engineSupport).toEqual({ supportedJoints: 7, extensionJoints: 13 });
+    expect(collectNumbers(frame).every((n) => Number.isFinite(n))).toBe(true);
+    // Контакты: rear_foot (RIGHT) на полу, fist (RIGHT) — конечная точка.
+    const ground = frame.contacts.find((c) => c.segment === 'rear_foot');
+    expect(ground?.position?.y).toBe(0);
+    const fist = frame.contacts.find((c) => c.segment === 'fist');
+    expect(fist?.position && collectNumbers(fist.position).every((n) => Number.isFinite(n))).toBeTruthy();
+    // Все заявленные пучки активны/помечены, proposed имеют нормированную модельную пометку.
+    for (const sm of example.muscles) {
+      const m = frame.muscles.find((x) => x.bundleId === sm.bundleId);
+      expect(m).toBeTruthy();
+      expect(m?.role).toBe(sm.role);
+      expect(m?.tensionNorm).toBeGreaterThanOrEqual(0);
+      expect(m?.tensionNorm).toBeLessThanOrEqual(1);
+    }
+    const curve = simulateFullBodyCurve(example, { stepPct: 10 });
+    expect(curve.frames).toHaveLength(11);
+    expect(curve.peakMuscleTensionNorm).toBeGreaterThan(0);
+    expect(Number.isFinite(curve.peakJointAngleDeg)).toBe(true);
+  });
+});

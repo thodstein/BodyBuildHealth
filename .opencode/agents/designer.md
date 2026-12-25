@@ -23,7 +23,10 @@ Rules:
 
 1. Read `AGENTS.md` and load `design-overhaul`, `app-design-quality`, `ui-design` plus the global craft skills needed for
    the area (`opencode-design-visual-direction`, `opencode-design-interface-craft`,
-   `opencode-design-token-accessibility`, `frontend-design`, `no-slop-ui`, `a11y-debugging`).
+   `opencode-design-token-accessibility`, `frontend-design`, `no-slop-ui`, `a11y-debugging`). Для
+   биомеханики/3D-анатомии (`BiomechanicsLabHub`, `Biomechanics3DView`, `BiomechanicsVideoPanel`) дополнительно
+   загрузи `body-map` + `biomechanics-motion-sim` + `biomechanics-3d-ui` (и `biomechanics-cv-video` для
+   видео-панели).
 2. Touch only the files named in your assignment. If the change needs a shared or unassigned file, stop and report why —
    the lead re-partitions the work.
 3. Respect invariants: CSS tokens instead of raw accent hex, `npm run verify:apk-design` green, 44px tap targets,

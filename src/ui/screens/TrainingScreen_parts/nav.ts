@@ -69,6 +69,7 @@ export const ZONES: Record<TrainingZone, ZoneDef> = {
     subtitle: 'Единый пульт: нагрузка → восстановление → авторегуляция → прогноз (без дублей)',
     tabs: [
       'intelligence_hub',
+      'biomechanics_lab',
       'strength_analysis',
       'video_lab_hub',
       'quality_hub',
@@ -92,6 +93,7 @@ export const ZONES: Record<TrainingZone, ZoneDef> = {
         label: 'Качество и диагностика',
         icon: 'shield',
         tabs: [
+          'biomechanics_lab',
           'video_lab_hub',
           'quality_hub',
           'diagnostics_hub',
@@ -217,6 +219,8 @@ for (const z of ZONE_ORDER) for (const t of ZONES[z].tabs) TAB_TO_ZONE[t] = z;
 (TAB_TO_ZONE as Record<string, TrainingZone>)['bb_diagnostics_hub'] = 'calculators';
 (TAB_TO_ZONE as Record<string, TrainingZone>)['video_lab'] = 'calculators';
 (TAB_TO_ZONE as Record<string, TrainingZone>)['video_lab_hub'] = 'calculators';
+(TAB_TO_ZONE as Record<string, TrainingZone>)['biomechanics'] = 'calculators';
+(TAB_TO_ZONE as Record<string, TrainingZone>)['biomechanics_lab'] = 'calculators';
 
 export function zoneForTab(tab: TrainingTab): TrainingZone {
   return TAB_TO_ZONE[tab] ?? 'planner';
