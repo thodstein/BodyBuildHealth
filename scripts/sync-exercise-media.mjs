@@ -6,9 +6,9 @@
  * public/exercise-media — ГЕНЕРИРУЕТСЯ этим скриптом, руками не править.
  *
  * Состав бандла (bundle=true):
- *   - основное видео на упражнение: namnq/<slug>.mp4 (CC0) или motion/<id>.mp4
- *     (локальная видео-анимация по 2/1 кадрам LibreFit, НЕ съёмка выполнения);
- *   - постер: posters/<id>.webp (кадр видео namnq) или librefit/<Ref>/0.webp (первый кадр LibreFit);
+ *   - основное видео на упражнение: namnq/<slug>.mp4 (CC0), movekit/<slug>.mp4 (3D MoveKit, watermark),
+ *     gymvisual/<id>.mp4 (© Gym visual 180×180) или motion/<id>.mp4 (видео-анимация по 2 кадрам LibreFit);
+ *   - постер: posters/<id>.webp (namnq), movekit/<slug>.webp, gymvisual/<id>.webp или librefit/<Ref>/0.webp (motion);
  *   - исходные кадры LibreFit 1.webp остаются в assets-src (bundle=false) для пересборки motion.
  *
  * Команды:
@@ -18,8 +18,8 @@
  *                   аспект/длительность motion-клипов, отсутствие сирот, внешних URL в UI-данных и
  *                   соответствие сгенерированных TS-файлов манифесту (scripts/build-exercise-media-data.mjs --check);
  *   --pull-upstream докачивает отсутствующие/битые файлы с http sourceUrl (namnq, librefit) и сверяет sha256;
- *                   производные motion/постеры пересобираются локально (scripts/render-exercise-videos.mjs
- *                   + node scripts/build-exercise-media-data.mjs --refresh).
+ *                   movekit/gymvisual/motion/постеры — перекачать/пересобрать вручную (sourceUrl в манифесте)
+ *                   и обновить хэши: node scripts/build-exercise-media-data.mjs --refresh.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,10 +39,10 @@ const UI_DATA_FILES = [
   'src/data/exercise-media-bundle.ts',
 ];
 const EXERCISE_COUNT = 121;
-const EXPECTED_KIND_COUNTS = { namnq: 28, motion: 93 };
+const EXPECTED_KIND_COUNTS = { namnq: 28, movekit: 61, gymvisual: 4, motion: 28 };
 const KINDS = new Set(Object.keys(EXPECTED_KIND_COUNTS));
-const ASSET_KINDS = new Set(['namnq', 'motion', 'librefit', 'poster']);
-const SAFE_REL = /^(namnq|motion|posters|librefit)\/[A-Za-z0-9._/-]+$/;
+const ASSET_KINDS = new Set(['namnq', 'movekit', 'gymvisual', 'motion', 'librefit', 'poster']);
+const SAFE_REL = /^(namnq|movekit|gymvisual|motion|posters|librefit)\/[A-Za-z0-9._/-]+$/;
 const MAX_REMOTE_BYTES = 8 * 1024 * 1024;
 const MOTION_TWO_FRAME_SEC = 3.3;
 const MOTION_ONE_FRAME_SEC = 4.0;
@@ -134,11 +134,18 @@ function validateManifestShape(m) {
     }
     kindCounts[ex.kind] = (kindCounts[ex.kind] || 0) + 1;
     if (!isSafeRel(ex.video) || !isSafeRel(ex.poster)) errors.push(`exercise ${id}: небезопасные пути`);
-    if (
-      ex.kind === 'motion' &&
-      (ex.video !== `motion/${id}.mp4` || !ex.poster || !ex.poster.startsWith(`librefit/${ex.ref}/`))
-    ) {
-      errors.push(`exercise ${id}: неверные пути motion`);
+    if (ex.kind === 'motion') {
+      if (ex.video !== `motion/${id}.mp4` || !ex.poster || !ex.poster.startsWith(`librefit/${ex.ref}/`)) {
+        errors.push(`exercise ${id}: неверные пути motion`);
+      }
+    } else if (ex.kind === 'movekit') {
+      if (ex.video !== `movekit/${ex.ref}.mp4` || ex.poster !== `movekit/${ex.ref}.webp`) {
+        errors.push(`exercise ${id}: неверные пути movekit`);
+      }
+    } else if (ex.kind === 'gymvisual') {
+      if (ex.video !== `gymvisual/${ex.ref}.mp4` || ex.poster !== `gymvisual/${ex.ref}.webp`) {
+        errors.push(`exercise ${id}: неверные пути gymvisual`);
+      }
     }
   }
   for (const [k, want] of Object.entries(EXPECTED_KIND_COUNTS)) {
@@ -219,11 +226,21 @@ function checkManifest(m) {
           );
         }
       }
-    } else {
+    } else if (ex.kind === 'namnq') {
       if (ex.video !== `namnq/${ex.ref}.mp4`)
         errors.push(`exercise ${id}: namnq видео должно быть namnq/${ex.ref}.mp4`);
       if (ex.poster !== `posters/${id}.webp`)
         errors.push(`exercise ${id}: namnq постер должен быть posters/${id}.webp`);
+    } else if (ex.kind === 'movekit') {
+      if (ex.video !== `movekit/${ex.ref}.mp4`)
+        errors.push(`exercise ${id}: movekit видео должно быть movekit/${ex.ref}.mp4`);
+      if (ex.poster !== `movekit/${ex.ref}.webp`)
+        errors.push(`exercise ${id}: movekit постер должен быть movekit/${ex.ref}.webp`);
+    } else if (ex.kind === 'gymvisual') {
+      if (ex.video !== `gymvisual/${ex.ref}.mp4`)
+        errors.push(`exercise ${id}: gymvisual видео должно быть gymvisual/${ex.ref}.mp4`);
+      if (ex.poster !== `gymvisual/${ex.ref}.webp`)
+        errors.push(`exercise ${id}: gymvisual постер должен быть gymvisual/${ex.ref}.webp`);
     }
     if (ex.video) videoRefs.add(ex.video);
     if (ex.poster) posterRefs.add(ex.poster);
@@ -293,7 +310,8 @@ function checkManifest(m) {
       if (buf.length < 12 || buf.toString('ascii', 4, 8) !== 'ftyp')
         errors.push(`asset ${rel}: нет MP4-сигнатуры ftyp`);
       if (!finitePositive(a.durationSec)) errors.push(`asset ${rel}: нет durationSec > 0`);
-      if (a.kind !== 'namnq' && a.kind !== 'motion') errors.push(`asset ${rel}: видео kind ${a.kind}`);
+      if (!['namnq', 'movekit', 'gymvisual', 'motion'].includes(a.kind))
+        errors.push(`asset ${rel}: видео kind ${a.kind}`);
     } else if (/\.webp$/i.test(rel)) {
       if (buf.length < 12 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP') {
         errors.push(`asset ${rel}: нет WebP-сигнатуры RIFF/WEBP`);
@@ -453,7 +471,9 @@ async function pullUpstream(m) {
     if (!pullable) {
       failed++;
       console.error(
-        `[exercise-media] ${rel}: производный/локальный ассет (${a.kind}) — пересоберите локально: node scripts/render-exercise-videos.mjs --posters --ffmpeg <ffmpeg> --ffprobe <ffprobe> и node scripts/build-exercise-media-data.mjs --refresh`,
+        a.kind === 'motion'
+          ? `[exercise-media] ${rel}: motion-клип пересоберите локально: node scripts/render-exercise-videos.mjs --ffmpeg <ffmpeg> --ffprobe <ffprobe>, затем node scripts/build-exercise-media-data.mjs --refresh`
+          : `[exercise-media] ${rel}: ассет (${a.kind}) не докачивается автоматически — перекачайте/пересоберите вручную (sourceUrl в manifest.json), затем node scripts/build-exercise-media-data.mjs --refresh`,
       );
       continue;
     }

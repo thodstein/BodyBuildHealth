@@ -2,7 +2,9 @@
  * ExerciseMedia.tsx — офлайн-видео упражнения (все 121 упражнение ТА/стронга).
  *
  * Один основной MP4 на упражнение:
- *   - namnq  — реальное видео-демонстрация (CC0-1.0);
+ *   - namnq — CC0-1.0 AI-синтетическое видео-демо (отревьюено автором, без watermark);
+ *   - movekit — 3D-анимация MoveKit (preview с водяным знаком MoveKit.com);
+ *   - gymvisual — 3D-анимация © Gym visual (180×180);
  *   - motion — локальная видео-анимация по 1–2 кадрам LibreFit (НЕ съёмка выполнения).
  * Видео монтируется лениво (IntersectionObserver, в средах без IO — сразу), muted/loop/playsInline,
  * poster — постер-кадр; при prefers-reduced-motion автозапуск отключается.
@@ -110,7 +112,9 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({ exerciseId, exerci
             'Видео-анимация по 2 кадрам (старт → финиш), не съёмка выполнения',
             'Video animatic from 2 frames (start → finish), not live footage',
           )
-      : L('Видео-демонстрация', 'Video demonstration');
+      : ref.kind === 'namnq'
+        ? L('Видео-демонстрация', 'Video demonstration')
+        : L('3D-анимация упражнения', '3D exercise animation');
   const variantNote =
     ref.variant && ref.note
       ? ` · ${L('базовая демонстрация', 'base demonstration')}: ${L(ref.note, ref.noteEn || ref.note)}`
@@ -119,7 +123,9 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({ exerciseId, exerci
   const videoAriaLabel =
     ref.kind === 'motion'
       ? L(`Видео-анимация (не съёмка выполнения): ${altName}`, `Video animatic (not live footage): ${altName}`)
-      : L(`Видео-демонстрация: ${altName}`, `Video demonstration: ${altName}`);
+      : ref.kind === 'namnq'
+        ? L(`Видео-демонстрация: ${altName}`, `Video demonstration: ${altName}`)
+        : L(`3D-анимация упражнения: ${altName}`, `3D exercise animation: ${altName}`);
 
   return (
     <div

@@ -3,7 +3,7 @@
  * Сгенерировано scripts/build-exercise-media-data.mjs; проверка — scripts/sync-exercise-media.mjs --check.
  * Внешних URL здесь нет (sourceUrl остаётся только в manifest.json).
  */
-export type ExerciseMediaKind = 'namnq' | 'motion' | 'librefit' | 'poster';
+export type ExerciseMediaKind = 'namnq' | 'movekit' | 'gymvisual' | 'motion' | 'librefit' | 'poster';
 export interface ExerciseMediaAssetMetadata {
   bytes: number;
   sha256: string;
@@ -18,29 +18,89 @@ export interface ExerciseMediaAssetMetadata {
 }
 export const EXERCISE_MEDIA_PUBLIC_BASE = '/exercise-media';
 export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMetadata> = {
-  'librefit/Alternating_Renegade_Row/0.webp': {
-    bytes: 12292,
-    sha256: '5bc516ed9b5a9c6ddac14bf24a71d4ca979a91008647f775f3f815ccf9e8c7d0',
-    kind: 'librefit',
+  'gymvisual/0069.mp4': {
+    bytes: 12288,
+    sha256: '257ec862474654a8c8250995a2321da04d67239afdde15e728bad3c82d35807e',
+    kind: 'gymvisual',
     bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 568,
+    license: '© Gym visual — gymvisual.com (personal use; attribution retained)',
+    attribution: '© Gym visual — gymvisual.com (180×180 animation; mirror HayeMonie/exercises-assets)',
+    width: 180,
+    height: 180,
+    durationSec: 3,
   },
-  'librefit/Alternating_Renegade_Row/1.webp': {
-    bytes: 12096,
-    sha256: '9293a9c049ca06c2ea9bbd96bd790d579427b077714bd1780c2d162783abbd91',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 568,
+  'gymvisual/0069.webp': {
+    bytes: 4472,
+    sha256: '9f4d2cc17a94f980d9bbf6dfaac23d0ba53ebdca61db6a9b0e451c60ebc5b816',
+    kind: 'poster',
+    bundle: true,
+    license: '© Gym visual — gymvisual.com (personal use; attribution retained)',
+    attribution: '© Gym visual — gymvisual.com (180×180 animation; mirror HayeMonie/exercises-assets) (poster frame)',
+    width: 360,
+    height: 360,
+  },
+  'gymvisual/0680.mp4': {
+    bytes: 7175,
+    sha256: '6a0567efdacd3b5af6523394c7065e3335c5fb4407c9e70458569622535f969e',
+    kind: 'gymvisual',
+    bundle: true,
+    license: '© Gym visual — gymvisual.com (personal use; attribution retained)',
+    attribution: '© Gym visual — gymvisual.com (180×180 animation; mirror HayeMonie/exercises-assets)',
+    width: 180,
+    height: 180,
+    durationSec: 3,
+  },
+  'gymvisual/0680.webp': {
+    bytes: 2444,
+    sha256: 'a2881bdf5a01a84346fc2fcc9e6f4ff2636437851b041a638cbe168172c541bf',
+    kind: 'poster',
+    bundle: true,
+    license: '© Gym visual — gymvisual.com (personal use; attribution retained)',
+    attribution: '© Gym visual — gymvisual.com (180×180 animation; mirror HayeMonie/exercises-assets) (poster frame)',
+    width: 360,
+    height: 360,
+  },
+  'gymvisual/1751.mp4': {
+    bytes: 14757,
+    sha256: '8cb6a50c2eff02c49095970f086051563753427ea1bd1763d0b234bb57e5e687',
+    kind: 'gymvisual',
+    bundle: true,
+    license: '© Gym visual — gymvisual.com (personal use; attribution retained)',
+    attribution: '© Gym visual — gymvisual.com (180×180 animation; mirror HayeMonie/exercises-assets)',
+    width: 180,
+    height: 180,
+    durationSec: 3,
+  },
+  'gymvisual/1751.webp': {
+    bytes: 6866,
+    sha256: '6c00ab5c6686d5cf4973c1fe9c9b7d45ef6c0bc967af7cd555bfb90a5b9f6dc8',
+    kind: 'poster',
+    bundle: true,
+    license: '© Gym visual — gymvisual.com (personal use; attribution retained)',
+    attribution: '© Gym visual — gymvisual.com (180×180 animation; mirror HayeMonie/exercises-assets) (poster frame)',
+    width: 360,
+    height: 360,
+  },
+  'gymvisual/2459.mp4': {
+    bytes: 24670,
+    sha256: '902bbb9bc988388c7422aeeed94f03e5b195ee62728e5e4b8d82b28d937e0581',
+    kind: 'gymvisual',
+    bundle: true,
+    license: '© Gym visual — gymvisual.com (personal use; attribution retained)',
+    attribution: '© Gym visual — gymvisual.com (180×180 animation; mirror HayeMonie/exercises-assets)',
+    width: 180,
+    height: 180,
+    durationSec: 5,
+  },
+  'gymvisual/2459.webp': {
+    bytes: 3460,
+    sha256: '426234b3a042d097ee5e77b35a8a6b137cbcf3e8ff2cf22b816ee8eaf14f4a0b',
+    kind: 'poster',
+    bundle: true,
+    license: '© Gym visual — gymvisual.com (personal use; attribution retained)',
+    attribution: '© Gym visual — gymvisual.com (180×180 animation; mirror HayeMonie/exercises-assets) (poster frame)',
+    width: 360,
+    height: 360,
   },
   'librefit/Atlas_Stone_Trainer/0.webp': {
     bytes: 11020,
@@ -81,30 +141,6 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
   'librefit/Atlas_Stones/1.webp': {
     bytes: 11256,
     sha256: '5efce7607d234262b9a58ab0935b396037d1f8d3bedf9c504fd1cc827fdf2028',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Axle_Deadlift/0.webp': {
-    bytes: 10860,
-    sha256: '4ae9a81e6b17a8dc2251c3f833bb157ebbf883336b81e6dfc89434a1f6bc7ab0',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Axle_Deadlift/1.webp': {
-    bytes: 14864,
-    sha256: '9187d3aeebd1503b87a560cd6a1dc3c67063a38633b81dab8e06c216b8051699',
     kind: 'librefit',
     bundle: false,
     license:
@@ -162,78 +198,6 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     width: 848,
     height: 560,
   },
-  'librefit/Barbell_Squat/0.webp': {
-    bytes: 14092,
-    sha256: '11f99907e45debd8002d83eba8c60e7686b38215f8fdfb57a36ea60e8889eb5e',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Barbell_Squat/1.webp': {
-    bytes: 13362,
-    sha256: 'dc1f9484d2a4334be7b1bb4b7245980a125c672fb47115676aa43b6afaacb57b',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Bear_Crawl_Sled_Drags/0.webp': {
-    bytes: 8792,
-    sha256: '6af239a26006c290f7e7a46b58c19cd41789d31be5dfce8e89bab3450517a535',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Bear_Crawl_Sled_Drags/1.webp': {
-    bytes: 10980,
-    sha256: '29b272b7365ccc8e43e395e8325502d7821632dc94198336c221424da9e5b70a',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Box_Jump_Multiple_Response/0.webp': {
-    bytes: 18628,
-    sha256: '8533b8dec8cd597e12abf5169b57ba34601865be242b68af7b0a630b45710706',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 1272,
-  },
-  'librefit/Box_Jump_Multiple_Response/1.webp': {
-    bytes: 23946,
-    sha256: 'ca48205c470a5464594c54797fabaa1ef7866e6b41d908b37210de78ed810a5b',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 1272,
-  },
   'librefit/Car_Deadlift/0.webp': {
     bytes: 12334,
     sha256: 'a3ef4cc0aa005a0ef74d432dc821ffc7463c65ad2247209dcea076a85e1380ec',
@@ -282,54 +246,6 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     width: 848,
     height: 560,
   },
-  'librefit/Clean/0.webp': {
-    bytes: 13850,
-    sha256: '9e6fc9ed615c2fb8152582045f472b3987e1c6feaecee4a87f2cd07f8992fdee',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Clean/1.webp': {
-    bytes: 13166,
-    sha256: '94313ae7fab108c94884b41ba15c3e72b85a2675bae42a108e2b45292e1b6d25',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Clean_Deadlift/0.webp': {
-    bytes: 13268,
-    sha256: '1ef88137814f633870fc87912677dbd06d261d33ab2bce404b2175caf554a8da',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Clean_Deadlift/1.webp': {
-    bytes: 14156,
-    sha256: 'efba0fc95d775c2fe91130ccc393444572128c260aeb4f472eed618440a41579',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
   'librefit/Clean_Pull/0.webp': {
     bytes: 13550,
     sha256: '338a0958e87878d13ae8bc49ccca122e36a09e397f163abbdc11596754d6beb2',
@@ -345,30 +261,6 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
   'librefit/Clean_Pull/1.webp': {
     bytes: 12252,
     sha256: 'a4b17d6fc4ca730ad1000eb40029c42a7c381b9fb1058b44464200643fa05ddc',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Clean_and_Jerk/0.webp': {
-    bytes: 12262,
-    sha256: '6a527852296faf94f819bdfefc2197a49070f9f87214b2c274e7eedef5e0449f',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Clean_and_Jerk/1.webp': {
-    bytes: 11644,
-    sha256: '568e67aa4f8c824435a9fc89ed0810591e9a90d58b93f91eedf2a7114cb4316b',
     kind: 'librefit',
     bundle: false,
     license:
@@ -426,198 +318,6 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     width: 848,
     height: 560,
   },
-  'librefit/Deficit_Deadlift/0.webp': {
-    bytes: 10718,
-    sha256: 'e8abe8c42c92a4e06bb130f5b31a5c2b0f56639f260c9df76848a8b9df9ce4eb',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Deficit_Deadlift/1.webp': {
-    bytes: 13708,
-    sha256: '24bbad3bbd6d4263c51a0e0205c0dec1f26b4ba464b6f68c57ec1dbbfedaa9de',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Dumbbell_Step_Ups/0.webp': {
-    bytes: 6462,
-    sha256: '8d62cf38df5f1d8c733774d349a28e9f95b4854ddf609449af6a3f3b9e138bb2',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Dumbbell_Step_Ups/1.webp': {
-    bytes: 8086,
-    sha256: '337127b5c8c6072b63a1e1346f5a2782e3a71dd44424e884f153ea4e3e5e66af',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Farmers_Walk/0.webp': {
-    bytes: 6884,
-    sha256: 'a3593cfc20505b0aa9d7f3b178725e38d335695420c5b74b1eada901b88bca97',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Farmers_Walk/1.webp': {
-    bytes: 10568,
-    sha256: '7a2047a5eb3c16dbbfc334e5b5a78a733155acba1ed68c616f98d2dad01035c0',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Front_Barbell_Squat/0.webp': {
-    bytes: 10090,
-    sha256: '0b86c147daa7be39a1217f76cd1de146734b92c8104017492b942805f6eb8e4e',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Front_Barbell_Squat/1.webp': {
-    bytes: 10102,
-    sha256: '1a06815edb8583de4bdbdadd58a0e6c1792ff63a10e073a89982d0dd150d43f1',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Front_Squat_Clean_Grip/0.webp': {
-    bytes: 13564,
-    sha256: 'c661625ae02948ab6444b7ff4c1a0435ac3de1c77fdbe6b0eb9423b4696ddb07',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Front_Squat_Clean_Grip/1.webp': {
-    bytes: 12578,
-    sha256: '22fb84823c2f7efeb7655f3e470c1919f154fbd600a5cabef1a848e186cb974a',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Hang_Clean/0.webp': {
-    bytes: 13796,
-    sha256: '095bf2521c6d1ccccd65780032a9a8608a7340f13c399c71a1f37163343cbb7f',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Hang_Clean/1.webp': {
-    bytes: 13228,
-    sha256: '2b918155510cfc1d47f61f7218b9e2d23a89c4b68651fcd417b50428a1e6ff02',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Hang_Snatch/0.webp': {
-    bytes: 12658,
-    sha256: 'c9ce8f6b7d39bf620e6ecd08ecbe56039e21531a337e6000166a6e54c62c0e14',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Hang_Snatch/1.webp': {
-    bytes: 13028,
-    sha256: '1114fafa0f02465588b7c711a5764014988575b689b480a5f71e5cec0215c8c4',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Hanging_Leg_Raise/0.webp': {
-    bytes: 117214,
-    sha256: '1fdc58ba88920e40f89471a65ba0aefbfbdedf53c4c9c8f654ba97bcd4493c29',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 1376,
-    height: 768,
-  },
-  'librefit/Hanging_Leg_Raise/1.webp': {
-    bytes: 174816,
-    sha256: 'ec349e76f263b91696ff836c13a34399fb798228d79197051e9a66a0dd79a598',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 1376,
-    height: 768,
-  },
   'librefit/Jerk_Dip_Squat/0.webp': {
     bytes: 12626,
     sha256: '296474a9f4de24d9b9102af24803213770bed6341da89a4640113249597c4ce8',
@@ -666,30 +366,6 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     width: 848,
     height: 560,
   },
-  'librefit/Landmine_Linear_Jammer/0.webp': {
-    bytes: 16466,
-    sha256: '1e677f4c9f58666d00f2a843527d466ad8a996efd50b8c057383299ddb37d839',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 640,
-    height: 968,
-  },
-  'librefit/Landmine_Linear_Jammer/1.webp': {
-    bytes: 17684,
-    sha256: '7765f84bf3ee89661ca379d5a6acb905656e48338ca1b8a9ece3946084f2b5da',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 640,
-    height: 968,
-  },
   'librefit/Log_Lift/0.webp': {
     bytes: 8790,
     sha256: 'dcd2e0b58dbb35ae4797a2939e18b7ac637d2673670bf43fc31ba4c21f513ff1',
@@ -705,390 +381,6 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
   'librefit/Log_Lift/1.webp': {
     bytes: 9878,
     sha256: '140e40b99a9035260b3ff3357a456c859b9a46d387b68f8cbdbc2fd341fcecd7',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Machine_Shoulder_Military_Press/0.webp': {
-    bytes: 22770,
-    sha256: 'c57c11536fe67fa27dd0865bc557c02db28fea27cf20d987e2777e7f48fecf58',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Machine_Shoulder_Military_Press/1.webp': {
-    bytes: 22110,
-    sha256: 'a583beb13e6717b9d7a9a40a00cad551d155ac4370bc24a51f53a2c445febf5f',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Muscle_Snatch/0.webp': {
-    bytes: 12652,
-    sha256: '0c42392ffa0bdb724d8d00e2c6c20c098ba9c445293abf7b2eb00d8e171dcad9',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Muscle_Snatch/1.webp': {
-    bytes: 11604,
-    sha256: '2410fa5f251652494d5b7c0d2e4e830dab1a019b319a9a1e746857e2285e5814',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/One-Arm_Kettlebell_Swings/0.webp': {
-    bytes: 9594,
-    sha256: 'f22d341e7a9373591e65ba8e65a07d0ef1551ad1f48e8e04a986dc57ff02c0c9',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 568,
-  },
-  'librefit/One-Arm_Kettlebell_Swings/1.webp': {
-    bytes: 10160,
-    sha256: '0af890a893149743f138f7ca01848bbe3850b6382ad58f8cb79b5e410f37610f',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 568,
-  },
-  'librefit/Overhead_Squat/0.webp': {
-    bytes: 11210,
-    sha256: '32be713762963c30e7c87e72d2039c2e401d36d33395fba4021533d77f0cad21',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Overhead_Squat/1.webp': {
-    bytes: 11116,
-    sha256: '26ddc201020e284c4e16570743dab121bac4f9189a796ad50d6dd793e494dc68',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Pin_Presses/0.webp': {
-    bytes: 12408,
-    sha256: 'c6790a93e95b5cd95a31bf9506634283a7e98837b3296da820e7dc1c1433967a',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Pin_Presses/1.webp': {
-    bytes: 14010,
-    sha256: '9f6ba383f32c9d6830bb613e85958a5d618ef9b11e159a836d1b68d846fd9a71',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Plank/0.webp': {
-    bytes: 9432,
-    sha256: 'd6502d744f36ddc4ae412d942f30783aa390401fc72332f819665cd071437dce',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Plank/1.webp': {
-    bytes: 11010,
-    sha256: 'dd09e4a28e9fb765a90fda172ad3fd71de12397f217ec2f5429c271c1ecfaed4',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Plate_Pinch/0.webp': {
-    bytes: 10290,
-    sha256: 'fd8a3cdde0ab7cc144300a1cdd4031d4297f2c4dec5c1a507c71fe20521591cd',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Plate_Pinch/1.webp': {
-    bytes: 8176,
-    sha256: 'edc9de4413458eae5a518b33d543300a36b656a51ce4deff9447b0c45e32e9d7',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Power_Clean/0.webp': {
-    bytes: 11410,
-    sha256: '425c31aa05e4ba0dc65624e3067863348515849a8397257fa53bd20dc0ad84eb',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Power_Clean/1.webp': {
-    bytes: 13046,
-    sha256: 'bb7ef37886c5822a90788438deac1ff809a62297da47423349fb3b68fe6db85b',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Power_Jerk/0.webp': {
-    bytes: 10660,
-    sha256: '708d7cf0895aaaaa68f7ebf9032c7331b76218acf213f03e89ae6027c0d74cf4',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Power_Jerk/1.webp': {
-    bytes: 9642,
-    sha256: '7081cadeef61833ee99623400faef1715b0acaf169e205126159c28259b720a7',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Power_Snatch/0.webp': {
-    bytes: 11200,
-    sha256: 'f37e69e497fa17c9a25b1962914c79dd0456cd090c4e74c8e59f25dabce604af',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Power_Snatch/1.webp': {
-    bytes: 12208,
-    sha256: 'fad5d924302d9ed51defade0e258c2a60e5702344cfdde1f7109b72bfc717470',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Prowler_Sprint/0.webp': {
-    bytes: 6854,
-    sha256: '942887674bb8a76dd63d31f2cfb55e9da545a4f3efecf2628019e728009d5c68',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Prowler_Sprint/1.webp': {
-    bytes: 5690,
-    sha256: '1c8a8a230bf0291c71977141561333f592f7d0129b7275b1980f9a2fb20a8456',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Push_Press/0.webp': {
-    bytes: 11888,
-    sha256: 'b7ec1e5c9c42d972c6a41af9c43fa5383874a83846a2f9f88793d52d52f583cb',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Push_Press/1.webp': {
-    bytes: 11826,
-    sha256: '1da9e9d93e5657fc7273c3915c9229dc25fe79a97da88473fc90a6b0af3851f6',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Push_Press_-_Behind_the_Neck/0.webp': {
-    bytes: 11054,
-    sha256: '2bef311d93c0e1528e6a72d4c2e6e9ba2f5c5e4e7add5360791d57c4461b3a98',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Push_Press_-_Behind_the_Neck/1.webp': {
-    bytes: 11486,
-    sha256: '943a72410b06c657e781231e4bf81322d8314e2d01dc50eed2c82cc750d1894c',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Rickshaw_Carry/0.webp': {
-    bytes: 9656,
-    sha256: 'eb6827fb58b9b3459632d61038570908c6d97b8211a3570898d7f2fb478190d4',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Rickshaw_Carry/1.webp': {
-    bytes: 11786,
-    sha256: '7156262f9458da0ea562b85099745a66d46760d90344e6c5a9de1ec33cba2b36',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Romanian_Deadlift/0.webp': {
-    bytes: 11382,
-    sha256: 'f35a6c7f8be84f7d019ed0ece0286144773092fccb4f5744301bff2efbfa1cc0',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Romanian_Deadlift/1.webp': {
-    bytes: 12190,
-    sha256: '961919af32968b25b2ce263340070c5b3ff5242b83520c593f0b6013e93e998e',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Rope_Climb/0.webp': {
-    bytes: 10372,
-    sha256: 'aea2b6f4f251a16c5791efcc82f25af6ce0d4b76a743ccf55e95d4c7a490b96e',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Rope_Climb/1.webp': {
-    bytes: 8722,
-    sha256: 'bd293e2737551c45e8818e782957ef1759996769b9f3c98f4f4288fd17beed5d',
     kind: 'librefit',
     bundle: false,
     license:
@@ -1122,150 +414,6 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     width: 848,
     height: 560,
   },
-  'librefit/Scapular_Pull-Up/0.webp': {
-    bytes: 118522,
-    sha256: '84d30afc6d48fa45f6310abfdd8f5e81cc5f5123811418387fe66347a4824613',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 1376,
-    height: 768,
-  },
-  'librefit/Scapular_Pull-Up/1.webp': {
-    bytes: 142382,
-    sha256: '0bbbefa0e9005f56c97c872da45febd5d501052d273514a25733e59143c1d54b',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 1376,
-    height: 768,
-  },
-  'librefit/Seated_Barbell_Military_Press/0.webp': {
-    bytes: 9630,
-    sha256: '45e1d3f156e0864e2c91be5f46a7c80c68ce692dcfc22ab62383f3cefe65f8d3',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Seated_Barbell_Military_Press/1.webp': {
-    bytes: 10310,
-    sha256: 'f7515fa4219bb8125459d66f2fe95a1d8ab5a968c0105103b912ffde3d0be385',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Seated_One-arm_Cable_Pulley_Rows/0.webp': {
-    bytes: 13168,
-    sha256: 'd3da2078a3c2840a8db9fc707ee158e083a22f6fc7be5514587a709fa90be139',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Seated_One-arm_Cable_Pulley_Rows/1.webp': {
-    bytes: 13556,
-    sha256: '744420298ea53df38816c6ffaa937ce819c58f0b6a03e6c296c4a8edb058c290',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Sled_Drag_-_Harness/0.webp': {
-    bytes: 6710,
-    sha256: 'e87df459888b31e1ce3065b40c15e68c757c2a25f825798e415bd1d08222a6d0',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Sled_Drag_-_Harness/1.webp': {
-    bytes: 10702,
-    sha256: '6b13290afb9f83cd2fa6d919b1cb9b335ee74b1f2440a561fa1fcb6780e74e02',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Sled_Push/0.webp': {
-    bytes: 9488,
-    sha256: '8f882f9a43b86fed6fcd77eee121ea56e1e8690e30973f543db42f3cb89f0f09',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Sled_Push/1.webp': {
-    bytes: 13192,
-    sha256: 'b61434936bb69a105b8516abf8b9a4c3e0f9849fc66bc045926dff590355ddd1',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Snatch/0.webp': {
-    bytes: 11032,
-    sha256: 'f5ef4759641b06a9df953be174a739af9e071dc1474003a19a53aa3bb33b278b',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Snatch/1.webp': {
-    bytes: 11452,
-    sha256: 'b04e69b76ba79e2bba47443c2f55eeecc05d72fe1843e4f6fd7a7689b8718358',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
   'librefit/Snatch_Balance/0.webp': {
     bytes: 13186,
     sha256: '2a44c6e18abeb10152d4cbb1870a2352fd909851b70ea09021d8c066fc74f276',
@@ -1281,54 +429,6 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
   'librefit/Snatch_Balance/1.webp': {
     bytes: 11588,
     sha256: '465eab9816bc8d38ad60df406abf2aa242007c7907fd3730668b4e0a18836cbd',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Snatch_Deadlift/0.webp': {
-    bytes: 14096,
-    sha256: '96506e304fadaa052bf03608729998fbf3c747be84d4f60d3c997c58073b2e8b',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Snatch_Deadlift/1.webp': {
-    bytes: 13638,
-    sha256: '115a96268f8dd4d129e9f491693ffd1c4bf97264713bfc51a83c122cd13d633b',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Snatch_Pull/0.webp': {
-    bytes: 13608,
-    sha256: '61206292965f9ddfdeba15b9ae8fbfb4acd8e4ebda1810b2e31e50ef27cab2e2',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Snatch_Pull/1.webp': {
-    bytes: 15414,
-    sha256: '1defcfbc48799a4a4123b44c7274bfc0c4bc766a860e50338bf1ba7111a3c8a0',
     kind: 'librefit',
     bundle: false,
     license:
@@ -1362,138 +462,6 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     width: 848,
     height: 560,
   },
-  'librefit/Split_Jerk/0.webp': {
-    bytes: 11928,
-    sha256: '0e62210a27de2ba0788052a65a906a851f5e1310713a98a8b62387f2ba2084cb',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Split_Jerk/1.webp': {
-    bytes: 10420,
-    sha256: 'ec186b7a3cd5704dcdf5c49b8875614ebeab1460f347da27aa314c7ed0f05349',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Split_Squat_with_Dumbbells/0.webp': {
-    bytes: 20212,
-    sha256: 'f7e18a47bb5f5189706f9a73f7bc920c0a8768085edfa71371ea8b9bf8e93266',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 1272,
-  },
-  'librefit/Split_Squat_with_Dumbbells/1.webp': {
-    bytes: 19872,
-    sha256: '509d5d93f38f8bb0407d8df11058aa4df516d57b5088f857797f0671b0d2e0ae',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 1272,
-  },
-  'librefit/Standing_Olympic_Plate_Hand_Squeeze/0.webp': {
-    bytes: 9864,
-    sha256: 'f2b9a25761a3c486f13b0cb4a6016d4dfb9606aa9d93f9d4234d691ea4b3493b',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Standing_Olympic_Plate_Hand_Squeeze/1.webp': {
-    bytes: 10132,
-    sha256: '2f1eda335927e953ac53c008e9bb3f470a90cd2bd2a2359ca9f0b96013bb942e',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Suitcase_Carry/0.webp': {
-    bytes: 9712,
-    sha256: '37ee0b3984a86aafa2a8739e073d014c9c51d6f0a5492c48e55397e5b688e63b',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 744,
-    height: 496,
-  },
-  'librefit/Sumo_Deadlift/0.webp': {
-    bytes: 14634,
-    sha256: '9be1a66d81777b87c398246f59f158cc5b28c81b9f9d9d0141f0f169a1865b76',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Sumo_Deadlift/1.webp': {
-    bytes: 15438,
-    sha256: 'c16330a89800da9f8cc9afa2ec4f5a55d6327189ffc4e1e82997d3268d0f8313',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Tire_Flip/0.webp': {
-    bytes: 17968,
-    sha256: 'a4ae5905ada17b504121175fa8cdea6752230e53df28324569565e78c376a165',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Tire_Flip/1.webp': {
-    bytes: 19042,
-    sha256: 'c5a57eb0704443ea2c03756122b13cc2ec249a2c84e644705092195f362342cd',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
   'librefit/Yoke_Walk/0.webp': {
     bytes: 11310,
     sha256: '33ca5a80eeb74348c1dd039d1344069f3d4bf0ba3b69de05c73fe87f392b8dca',
@@ -1517,44 +485,6 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
       'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
     width: 848,
     height: 560,
-  },
-  'librefit/Zercher_Squats/0.webp': {
-    bytes: 11286,
-    sha256: '70bab46ecd23cc09e4a5618eaecccf1e05a050192cd9b004915bd702d3cf70fd',
-    kind: 'librefit',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'librefit/Zercher_Squats/1.webp': {
-    bytes: 10964,
-    sha256: 'f6248a146522b9569456c89b2c8e703caf5fad18c464cfbb5d5cc5a63a127fdd',
-    kind: 'librefit',
-    bundle: false,
-    license:
-      'LibreFit README image declaration (AI-generated, provided without restriction / as is); code not copied; brand not used',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (README: images AI-generated, not subject to copyright, provided without restriction, as is)',
-    width: 848,
-    height: 560,
-  },
-  'motion/arm_over_arm.mp4': {
-    bytes: 82080,
-    sha256: '78a633efbda25a44c44c3f25dffeed951116d93cb654654f02a2c2f73a827460',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
   },
   'motion/atlas_stone_load.mp4': {
     bytes: 74291,
@@ -1584,51 +514,9 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     durationSec: 3.3,
     frames: 2,
   },
-  'motion/axle_deadlift.mp4': {
-    bytes: 75065,
-    sha256: '6f7c2626aaa2cefa3c6a266dc8c4a29bcac5cef03e2574c437797cb98242795a',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/axle_press.mp4': {
-    bytes: 81088,
-    sha256: 'b8ff4ae0297726881cc6cd120ad6ac41ef66678b40712605b634544eb1e2d61b',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
   'motion/band_pull_apart_overhead.mp4': {
     bytes: 71351,
     sha256: 'e0a35817af5cc077193f3856195b0ba28e5eca6770e45ca8958ee111cfa7d87a',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/behind_neck_jerk.mp4': {
-    bytes: 77938,
-    sha256: 'f0b68f679884d0c347f1b27b7009eab43c3a590396dbf4d3bf4268aabc9f98d0',
     kind: 'motion',
     bundle: true,
     license:
@@ -1664,20 +552,6 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     attribution:
       'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
     width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/box_jump.mp4': {
-    bytes: 52228,
-    sha256: '44dee44a94d50218fca8c1faf801f3ab97b3e467247ec9c6db07e4fdf4a3c790',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 318,
     height: 476,
     durationSec: 3.3,
     frames: 2,
@@ -1738,48 +612,6 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     durationSec: 3.3,
     frames: 2,
   },
-  'motion/clean_and_jerk.mp4': {
-    bytes: 79821,
-    sha256: '9faa33fa78509589cc323c93ed64dab88daa56de3dd2ffa528d88fb8c74c5e85',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/clean_deadlift.mp4': {
-    bytes: 83461,
-    sha256: 'c909c7b3661e86c63227428d112f99569602f63f718a45f8a0ae1c3ea9f18e04',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/clean_high_pull.mp4': {
-    bytes: 81807,
-    sha256: 'a756d8db64adfe316180b1c8f69825e99c1ee14600991b744f68a3b87844b6d4',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
   'motion/clean_pull.mp4': {
     bytes: 81807,
     sha256: 'a756d8db64adfe316180b1c8f69825e99c1ee14600991b744f68a3b87844b6d4',
@@ -1808,247 +640,9 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     durationSec: 3.3,
     frames: 2,
   },
-  'motion/dead_hang.mp4': {
-    bytes: 68511,
-    sha256: 'b810e476954e3dbac14ced31d89720490a0ccd8513a647911f75c917497923fd',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 852,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/deficit_clean.mp4': {
-    bytes: 83461,
-    sha256: 'c909c7b3661e86c63227428d112f99569602f63f718a45f8a0ae1c3ea9f18e04',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/deficit_pull.mp4': {
-    bytes: 71932,
-    sha256: '96f7c9e76b1dc4026794ce654c955c9981b51bbb2c6d23dc60859f402f2b5917',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/deficit_snatch.mp4': {
-    bytes: 84244,
-    sha256: '04d21a5d42af04871c67bc013fa451647ffa78ee960994f978c709396915865c',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/duck_walk.mp4': {
-    bytes: 66003,
-    sha256: 'a965705c29f06c3504048550de901c29ec0ea224299512178e91f753ba769864',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/farmer_hold.mp4': {
-    bytes: 58233,
-    sha256: 'fa27f8f3746555e9d2fb53d4a61ebd7dcefe63bc7110029837eb9a81c65e5622',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/fat_grip_hold.mp4': {
-    bytes: 68642,
-    sha256: 'e087212ac35aa568ad77b1f8db130519a409b359d793b491dfe7887f97a2fbd9',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/frame_carry.mp4': {
-    bytes: 66657,
-    sha256: '8fd8cf285afe082cc39fa51e789520c334e6ae5bb6ccc69368ff760181b4e5b5',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/front_rack_carry.mp4': {
-    bytes: 84898,
-    sha256: '514446d65bc69d69a93f2ae7ef44080657125167aa617d1f31da9cde9a6aadd9',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/front_squat_clean_grip.mp4': {
-    bytes: 84898,
-    sha256: '514446d65bc69d69a93f2ae7ef44080657125167aa617d1f31da9cde9a6aadd9',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/front_squat_pause.mp4': {
-    bytes: 69153,
-    sha256: 'daaa22b437f3c51ad13496b04e6b95991904fcd44c05b93cd9db763232c009a6',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/hang_clean.mp4': {
-    bytes: 85396,
-    sha256: '1a1602b3776cfacba0a1a79a762c5742867570b27a9ba0e2c6253d593bfeaee0',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/hang_snatch.mp4': {
-    bytes: 82396,
-    sha256: 'b174ac0c4a93167aa1ac2c6dc91c38fb2ca17807fa2d1d0ada5311e01f3899b3',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/hanging_leg_raise.mp4': {
-    bytes: 68511,
-    sha256: 'b810e476954e3dbac14ced31d89720490a0ccd8513a647911f75c917497923fd',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 852,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/high_hang_snatch.mp4': {
-    bytes: 82396,
-    sha256: 'b174ac0c4a93167aa1ac2c6dc91c38fb2ca17807fa2d1d0ada5311e01f3899b3',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/husafell_carry.mp4': {
-    bytes: 40219,
-    sha256: 'f7418958dee063a0bc9dea2c5ff675e4c659c0e0e7b152cfad73fed252ae836a',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 1 frame rendered by scripts/render-exercise-videos.mjs)',
-    width: 714,
-    height: 476,
-    durationSec: 4,
-    frames: 1,
-  },
   'motion/jerk_dip.mp4': {
     bytes: 77348,
     sha256: '8c2ab18f8704de19c3bff43d448d73ec6283d2d1d258dba50204345fa7be0eea',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/jerk_recovery.mp4': {
-    bytes: 77352,
-    sha256: '697a9175c6510cc44eadc2798731aba87fafa2923609a70f169094cd0aa25007',
     kind: 'motion',
     bundle: true,
     license:
@@ -2102,34 +696,6 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     durationSec: 3.3,
     frames: 2,
   },
-  'motion/kettlebell_swing.mp4': {
-    bytes: 71941,
-    sha256: 'acf75923c39b821a815f9d51e87aa027d3926cc996c69ac7fe1e8fb561b69247',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 710,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/landmine_press_standing.mp4': {
-    bytes: 54015,
-    sha256: 'abbb79ef667b26d1a5488aec6bb300c4c8197542fe7e2381110a8232d7d0c01c',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 314,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
   'motion/log_press.mp4': {
     bytes: 63739,
     sha256: 'a02f541ec4e4f3decbb005d4b4d777495087834c3d2e502130a57958c6929213',
@@ -2158,34 +724,6 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     durationSec: 3.3,
     frames: 2,
   },
-  'motion/muscle_clean.mp4': {
-    bytes: 75299,
-    sha256: '246b5c816950f43a97eee32c82a3cfec0558d2d6c8fd311ef29b9e0eb85f083b',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/muscle_snatch.mp4': {
-    bytes: 82528,
-    sha256: 'ec4df489f3ef3d6d93eb7ad4c90314d12dab4c2d7e318359935a2da0b02dc48d',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
   'motion/natural_stone_shoulder.mp4': {
     bytes: 74291,
     sha256: '4c99c7df32ab29c986d805304dfff0dcb82f2a322e416f14d8d48dab9733efef',
@@ -2200,261 +738,9 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     durationSec: 3.3,
     frames: 2,
   },
-  'motion/ohp_seated.mp4': {
-    bytes: 68404,
-    sha256: 'c4837a54ce01c6cfdb726d9c9e322dad6ce0d193841f299124a2fe2ad80fba79',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/overhead_carry.mp4': {
-    bytes: 40219,
-    sha256: 'f7418958dee063a0bc9dea2c5ff675e4c659c0e0e7b152cfad73fed252ae836a',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 1 frame rendered by scripts/render-exercise-videos.mjs)',
-    width: 714,
-    height: 476,
-    durationSec: 4,
-    frames: 1,
-  },
-  'motion/overhead_squat_v2.mp4': {
-    bytes: 78554,
-    sha256: '2c2a97e95129cba34c2c98aa3b5684590b12c2f0804ef5653eedc97d2cdd6b0a',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/pause_clean.mp4': {
-    bytes: 84813,
-    sha256: '9d26ed70bd3f5caacb89d9cc70152d610825cbce023f60b96c299796081948c4',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/pause_jerk.mp4': {
-    bytes: 77352,
-    sha256: '697a9175c6510cc44eadc2798731aba87fafa2923609a70f169094cd0aa25007',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
   'motion/pause_pull.mp4': {
     bytes: 81807,
     sha256: 'a756d8db64adfe316180b1c8f69825e99c1ee14600991b744f68a3b87844b6d4',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/pause_snatch.mp4': {
-    bytes: 74555,
-    sha256: 'fd11625d3016eab36b324b20919e747aa916bff20f774f5648f8611da17b6ef1',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/pause_squat.mp4': {
-    bytes: 78732,
-    sha256: '2779d5416fb7b70521d085ac77c5c129b0374ca2b74fae41f61349875f132a92',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/pin_press.mp4': {
-    bytes: 81135,
-    sha256: 'ed4fd3fdb6fbc81b8cdd523b5273a61dd197cb929eaf22d881bb574518b159c4',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/plank.mp4': {
-    bytes: 64719,
-    sha256: '95407d59b7812adf8882de14e23300d090cac1e8bc7b5b9ef5936316098b4bc2',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/plank_walkout.mp4': {
-    bytes: 64719,
-    sha256: '95407d59b7812adf8882de14e23300d090cac1e8bc7b5b9ef5936316098b4bc2',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/plate_pinch.mp4': {
-    bytes: 63700,
-    sha256: '0fb327eed8dfade27a6c97347a27c1570597e0b76aaafe7fa9f54c90df8c1295',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/power_clean.mp4': {
-    bytes: 75299,
-    sha256: '246b5c816950f43a97eee32c82a3cfec0558d2d6c8fd311ef29b9e0eb85f083b',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/power_snatch.mp4': {
-    bytes: 76788,
-    sha256: '90faa3a2ad40821e3ec7de86d1fc81a106ffc96146dfd38e6235d0e0315ccc9a',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/push_jerk.mp4': {
-    bytes: 72931,
-    sha256: '885fe25d5e7d3d9860cec7ec9559e37cf43fde9f216e9da815efbb393e3bc898',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/push_press.mp4': {
-    bytes: 81088,
-    sha256: 'b8ff4ae0297726881cc6cd120ad6ac41ef66678b40712605b634544eb1e2d61b',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/rdl.mp4': {
-    bytes: 75266,
-    sha256: '9bddd5f9e9cf9293afe030a512edcd7117b960363db946b7ab678bfce04af3ff',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/renegade_row.mp4': {
-    bytes: 74086,
-    sha256: 'edda28a1aa8093ed5af812cff1544cf4676207134268ca7da5d1ac5b67f33430',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 710,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/rope_climb.mp4': {
-    bytes: 64449,
-    sha256: '7aaa530ea3ceb303fea24d26753a968173a632861a78795fe37374ff854ce3df',
     kind: 'motion',
     bundle: true,
     license:
@@ -2536,177 +822,9 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     durationSec: 3.3,
     frames: 2,
   },
-  'motion/scapular_pullup.mp4': {
-    bytes: 69997,
-    sha256: '3389f94b9ae21ed6153d41cb78cb91ffbbe5f9575d60de5b74f6e5fa559ef7d9',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 852,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/shield_carry.mp4': {
-    bytes: 40219,
-    sha256: 'f7418958dee063a0bc9dea2c5ff675e4c659c0e0e7b152cfad73fed252ae836a',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 1 frame rendered by scripts/render-exercise-videos.mjs)',
-    width: 714,
-    height: 476,
-    durationSec: 4,
-    frames: 1,
-  },
-  'motion/sled_drag.mp4': {
-    bytes: 61169,
-    sha256: '09b6312f96858c9308de103f59283265f3e2a8d659d9adf88d942ff93ff6c360',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/sled_push.mp4': {
-    bytes: 69889,
-    sha256: '07a110cf2e5cfa30e20cc2e5260699efc8fd635ce0c4d9af5d395f8abfd08124',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/sled_push_sprint.mp4': {
-    bytes: 53867,
-    sha256: '792886f0aca3dee38032103cb328bf18dd704668349cf6b01d7c4e4aa14baed8',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/snatch.mp4': {
-    bytes: 74555,
-    sha256: 'fd11625d3016eab36b324b20919e747aa916bff20f774f5648f8611da17b6ef1',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
   'motion/snatch_balance.mp4': {
     bytes: 86283,
     sha256: 'be34101c34b776ec04672dcd242628a558a144ac46bed1ff893d668b2a53d283',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/snatch_grip_rdl.mp4': {
-    bytes: 84244,
-    sha256: '04d21a5d42af04871c67bc013fa451647ffa78ee960994f978c709396915865c',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/snatch_pull.mp4': {
-    bytes: 84442,
-    sha256: 'bb3fc5802f3b6fbc68d97729b669cdb42f5e90e0b5d1d03bd519acf111e34159',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/split_jerk.mp4': {
-    bytes: 77352,
-    sha256: '697a9175c6510cc44eadc2798731aba87fafa2923609a70f169094cd0aa25007',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/split_squat.mp4': {
-    bytes: 53816,
-    sha256: '432017213668479ee46b0b1e0e4a175431aa85d3db6741815656a7e4e1ce7eb5',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 318,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/squat.mp4': {
-    bytes: 78732,
-    sha256: '2779d5416fb7b70521d085ac77c5c129b0374ca2b74fae41f61349875f132a92',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/step_down.mp4': {
-    bytes: 54201,
-    sha256: 'a7368b3bd0189f1333ffbe77b0652613fa4b22db4a182bae4afc541929e6649a',
     kind: 'motion',
     bundle: true,
     license:
@@ -2732,79 +850,9 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     durationSec: 3.3,
     frames: 2,
   },
-  'motion/sumo_dl.mp4': {
-    bytes: 88846,
-    sha256: '990e724cb55906d079ddfeb98f220c29860caaf462caf75d60b07810aef92c69',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/tempo_squat.mp4': {
-    bytes: 78732,
-    sha256: '2779d5416fb7b70521d085ac77c5c129b0374ca2b74fae41f61349875f132a92',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/tire_flip.mp4': {
-    bytes: 94094,
-    sha256: '151de4261968a9278e589b3bc830be7c157628db3613149029321b4aebe2d184',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/toes_to_bar.mp4': {
-    bytes: 68511,
-    sha256: 'b810e476954e3dbac14ced31d89720490a0ccd8513a647911f75c917497923fd',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 852,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
   'motion/truck_pull.mp4': {
     bytes: 65105,
     sha256: '38f3f37ddd7d423c48a9e485aea80eca81a287f09565e87964b4c2ce125a1845',
-    kind: 'motion',
-    bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
-  },
-  'motion/viking_press.mp4': {
-    bytes: 111773,
-    sha256: '7f7f15ce25cf43ccbabc587bc14fc874f6bac6f494be3739c889b0bc6e4d994f',
     kind: 'motion',
     bundle: true,
     license:
@@ -2830,19 +878,887 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     durationSec: 3.3,
     frames: 2,
   },
-  'motion/zercher_carry.mp4': {
-    bytes: 72319,
-    sha256: '0ad712fc4aa5031596598e91f253ca9bf662e973deae8b7a4a89115c9eb14e36',
-    kind: 'motion',
+  'movekit/barbell-clean-and-jerk.mp4': {
+    bytes: 132365,
+    sha256: 'ac63bf9b337174c4b5b071ccaebbaa17b5bc1e9230655fc11dbcb8d95b57accd',
+    kind: 'movekit',
     bundle: true,
-    license:
-      'LibreFit README image declaration (AI images, provided without restriction / as is); locally rendered animatic, not live footage',
-    attribution:
-      'LibreFitOrg/LibreFit @ d89aecaa953344da56f3dc5bc04a97770b307054 (AI images, provided without restriction / as is; animatic from 2 frames rendered by scripts/render-exercise-videos.mjs)',
-    width: 720,
-    height: 476,
-    durationSec: 3.3,
-    frames: 2,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 9.87,
+  },
+  'movekit/barbell-clean-and-jerk.webp': {
+    bytes: 1588,
+    sha256: '66627cedc1ba8e065c7c3f783360563624149a871109406e9e1f818eec4990bb',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/barbell-deadlift.mp4': {
+    bytes: 114212,
+    sha256: '2358ae2dc1c24f50beca75312792ebdb47f64c989a1bc4cfea14500f84db6957',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 4.53,
+  },
+  'movekit/barbell-deadlift.webp': {
+    bytes: 2776,
+    sha256: 'b6f34e34d8549d0f58f8b53959bc4dcdfd241619d6429c797f6ad67b4f68bc97',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/barbell-muscle-snatch.mp4': {
+    bytes: 103570,
+    sha256: '6d55940afd4c3db83f96e5a1e6b183128ec12969b6cead9bacea5e0313f06f50',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 5.23,
+  },
+  'movekit/barbell-muscle-snatch.webp': {
+    bytes: 2174,
+    sha256: '40bb95ab3f31eabd68b53cebc737f0c614d5e26f5738a8f7f974f391d88f4a55',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/barbell-power-snatch.mp4': {
+    bytes: 156969,
+    sha256: '3a275c8a6f2d7897a459a2f188dd589e6e936cedb053f2ef2faf6aa4f3f905b6',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 5.87,
+  },
+  'movekit/barbell-power-snatch.webp': {
+    bytes: 2538,
+    sha256: 'b91fa32f278ca845ba73e897c5e3ff63ba089ab4f12f956b30091555a5b8df00',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/barbell-romanian-deadlift.mp4': {
+    bytes: 103185,
+    sha256: '29be35df81e3db62a888b9732510082291261055f1d34f911c38c5cbad7ade05',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 4.27,
+  },
+  'movekit/barbell-romanian-deadlift.webp': {
+    bytes: 3078,
+    sha256: 'd821eedc03cf987b51deecc42e61dc2a40b7d333540b539dc4dc45b9b68cfb99',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/barbell-snatch.mp4': {
+    bytes: 210568,
+    sha256: 'f6d325553bdb4120826bdd7ad746089e3e10924dee76e952d159dfbd82f1b9aa',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 8,
+  },
+  'movekit/barbell-snatch.webp': {
+    bytes: 2658,
+    sha256: 'c5e40684b2f16980b8fd78badbcebebfbcd0bace7c1827395456986bde83a41d',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/barbell-split-squat.mp4': {
+    bytes: 283810,
+    sha256: '170fd70f582bee429d193eeef2d463c82cadf4293dc2fb080e0f775ed443b56f',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 9.6,
+  },
+  'movekit/barbell-split-squat.webp': {
+    bytes: 3586,
+    sha256: '5a6c7e895b4d3fe16c53c4cf89e3007fee8de2a9adc8e93de3527d6fa6c08a76',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/barbell-squat.mp4': {
+    bytes: 153980,
+    sha256: '954000f154d17a5bbeda088ccc3940a14657b01dce80876a899b1b5cc59f43d3',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 7.73,
+  },
+  'movekit/barbell-squat.webp': {
+    bytes: 2362,
+    sha256: '5f84fbf67a5ae5919fde64be8cece8ca0510083fb18fba5719d9b65e2bd35e58',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/bear-crawl.mp4': {
+    bytes: 583238,
+    sha256: 'b8b589a5d159f0ebaf0ec18fb3644dc8f805ecd21044709dc994c04425aab098',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 854,
+    height: 480,
+    durationSec: 10.04,
+  },
+  'movekit/bear-crawl.webp': {
+    bytes: 4204,
+    sha256: '96720696930d8fbba8f8bc8c3966359469550ddf1e1500d075f2bd0375a3da33',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 270,
+  },
+  'movekit/behind-the-neck-press.mp4': {
+    bytes: 93007,
+    sha256: '4acf0d84999670bf6520c0a458c6d392bf2b184044b4a692317bb29f6e4cefb1',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 6.93,
+  },
+  'movekit/behind-the-neck-press.webp': {
+    bytes: 2568,
+    sha256: '3c9645d8a22c0990aa5ba4d14052932421d70727c2214a101bf55a9fed18d90e',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/box-jump.mp4': {
+    bytes: 269882,
+    sha256: 'a1a6c0306b98f610e7e4a4279814ab87d709d4eab5a99b74ed52511748278ffc',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 9.87,
+  },
+  'movekit/box-jump.webp': {
+    bytes: 2090,
+    sha256: '0128c26553661748896617f38b6dab4b5a1f9d0fdcaed86361e4761c1deca91a',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/cable-seated-single-arm-row.mp4': {
+    bytes: 156701,
+    sha256: 'ea26b16fcaa74f7c42184fded0ca97ce0a50bedb9c949b0db8de836129b717d3',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 7.2,
+  },
+  'movekit/cable-seated-single-arm-row.webp': {
+    bytes: 4236,
+    sha256: '041ef3ce1498e5b346ebeed12563f7a75d71e861d90a5f493b4d8fa7b3443cdf',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/dead-hang.mp4': {
+    bytes: 73894,
+    sha256: '3c4a275de4fd255b505f6e96da58e25e299ad2768467699f8f855b59d09d3b48',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 6.93,
+  },
+  'movekit/dead-hang.webp': {
+    bytes: 2416,
+    sha256: 'be98c132d3225e726e49cc30476666f061694a97cc515a3ea6d2fe98013fc2c3',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/deficit-deadlift.mp4': {
+    bytes: 242441,
+    sha256: '4037e80c7f90696c347a1759c681bb43035398f8aabda7d4bd15cba0194d06bf',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 8.27,
+  },
+  'movekit/deficit-deadlift.webp': {
+    bytes: 3208,
+    sha256: '5e717ceb586fe2775cf070c10aefb3ec9f9ecd3a9aa213d05d14bb434dbb310a',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/dumbbell-farmer-carry.mp4': {
+    bytes: 137155,
+    sha256: 'a7aeb031030b57a42d1747aa06890134331ec2aa61504731f5cd04beea772e9a',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 4.53,
+  },
+  'movekit/dumbbell-farmer-carry.webp': {
+    bytes: 2150,
+    sha256: 'abf9272626b1e15d4613719c699408126bc3150e649c831b763de41e7f1af362',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/dumbbell-push-press.mp4': {
+    bytes: 109172,
+    sha256: '12bf9f18b51112ff4c99343d0593141d5521367f1f8911a9af17fb8e9b87a599',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 7.6,
+  },
+  'movekit/dumbbell-push-press.webp': {
+    bytes: 1836,
+    sha256: 'c861f43bcb4eb8c838f2ded817dee324e8adc46beb978235b3755214037e5f66',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/dumbbell-suitcase-carry.mp4': {
+    bytes: 69878,
+    sha256: 'fc83d44772fec4ef79e7559ec42f90beafff155ddb082e1e6c60eed57e4417f7',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 4.27,
+  },
+  'movekit/dumbbell-suitcase-carry.webp': {
+    bytes: 1736,
+    sha256: 'caf884290d1af3f73210573daba49c5cfd7e5438c850263c62869a121589ffeb',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/front-plank.mp4': {
+    bytes: 45876,
+    sha256: '64f2690b2ed94f287c50a59b0793a023a6f52d4db0ea21a995b486a09a0e73fb',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 4.27,
+  },
+  'movekit/front-plank.webp': {
+    bytes: 3244,
+    sha256: '701d2ad10e876755f06b2af8b534fe88c417c88b184985ff5ca968bf4b5d47c5',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/front-squat.mp4': {
+    bytes: 170317,
+    sha256: 'e4c10a4d2fc89cad23ac094a2b438c3ab583628cdb52aad9c2d89a541b9e51ea',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 9.07,
+  },
+  'movekit/front-squat.webp': {
+    bytes: 2590,
+    sha256: 'e134d7ef6daffc9361b31167a6a948b0565dcf27a74822f4a73e1594b4b46874',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/hang-clean.mp4': {
+    bytes: 185909,
+    sha256: 'dfdf6f45c0cb65a6fd1fed0378e1457c4816d2476af020ab23649f0e0c423b10',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 6.67,
+  },
+  'movekit/hang-clean.webp': {
+    bytes: 2976,
+    sha256: 'ce2226d9e3a34c37fff6b81fa3b8c843c6952d8e898148b85dba9621d2c080ef',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/hang-snatch.mp4': {
+    bytes: 302478,
+    sha256: '7ba6bd101d6b4662336df7baeeb0f8cafea31204f7e5437e84fb36f018c0a530',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 9.6,
+  },
+  'movekit/hang-snatch.webp': {
+    bytes: 2710,
+    sha256: 'f2bc336bb8dd68129679eb66e6c6cfa1ec42c77e7b00bbb2028f342737b95644',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/hanging-leg-raise.mp4': {
+    bytes: 164378,
+    sha256: '8d9f48c08677063e02ada1d65a13137df8744bf4685ee1ea4f01c9949f954d30',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 9.87,
+  },
+  'movekit/hanging-leg-raise.webp': {
+    bytes: 2210,
+    sha256: '8b960a03c44837f0e029ebb511635760dde9bcca2610fa94be3ac5555bfd7e7c',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/kettlebell-renegade-rows.mp4': {
+    bytes: 197360,
+    sha256: 'c60c88d60541065374d663b2f5068444df6c0e24d09bde3323a6e828592b0c20',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 9.87,
+  },
+  'movekit/kettlebell-renegade-rows.webp': {
+    bytes: 2704,
+    sha256: 'a2ef22faa802658b57539e789bfecbdfc1ff1a42a5b0aa367ead9ad7689f99c9',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/kettlebell-swing.mp4': {
+    bytes: 148342,
+    sha256: 'ec4ae2c15cb2d749ae1571137935b02c7f5d669ab6fb15739a1bb8b2fae17e3e',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 5.6,
+  },
+  'movekit/kettlebell-swing.webp': {
+    bytes: 2148,
+    sha256: '300e017737d41fbf85549237877a0acfd0110a8bebadca97a4ad327726263243',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/machine-front-military-press.mp4': {
+    bytes: 192593,
+    sha256: 'a6550c0f8112ec062c35118dd9117362812eb939b808988a53513918c770c97c',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 7.2,
+  },
+  'movekit/machine-front-military-press.webp': {
+    bytes: 6112,
+    sha256: '41adcea435334d35e2dbf956d942db5883d17927d07064dc48398d8d5fda2a1e',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/overhead-hold-with-load.mp4': {
+    bytes: 64107,
+    sha256: '147f61c217ccf239a673bd2f712d988297679f5653444d7d063262ac69afab14',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 7.73,
+  },
+  'movekit/overhead-hold-with-load.webp': {
+    bytes: 2254,
+    sha256: '79c95136d0f98e48828e5eb86339cee26e0f6d898b1e8553c9bad197d8536f65',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/plate-pinch.mp4': {
+    bytes: 88212,
+    sha256: 'c2191e0b060476ac3365e5d9f7df0825e4e563d2962b74fcc0a7abb69a1483ae',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 5.03,
+  },
+  'movekit/plate-pinch.webp': {
+    bytes: 2242,
+    sha256: '526fba35e8705467b48e1e252dea6e21191921298f5c51f925d34c6c642dbe3d',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/power-clean.mp4': {
+    bytes: 238640,
+    sha256: '73e2b72acfa9dbcfeaf844d6d29838b77c7286a8ff2ca53670765db51540e8ec',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 9.87,
+  },
+  'movekit/power-clean.webp': {
+    bytes: 2936,
+    sha256: '0040fc4f2085a86bc063d823b39cff957a1e3a32bd0d9ceb74a4f901319ae8cd',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/push-jerk.mp4': {
+    bytes: 195992,
+    sha256: 'bc6f06f551c1cbd78cf7d755beb219ca8d46674fc9ea2945e2c874a536ffe73d',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 8,
+  },
+  'movekit/push-jerk.webp': {
+    bytes: 2568,
+    sha256: '9ebc78fe4d97a7d0bab222ece668fd57a28c6693e20ae257f7f381b5baac2ce7',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/scapular-pull-up.mp4': {
+    bytes: 59264,
+    sha256: '95c926c49dcde627f4a0f68ac6eb3e57eb016d3f751d4cf12a893f4842c13d87',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 5.03,
+  },
+  'movekit/scapular-pull-up.webp': {
+    bytes: 2764,
+    sha256: 'b3e09a8e3e47a39761738bd494bd98530e8d5defdb640bd68be2588224647564',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/seated-barbell-military-press.mp4': {
+    bytes: 129409,
+    sha256: 'de6e88d26fd45a2d4a764f70b858072efd0227e8b30ecd3a97b945379e7a7de1',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 6.93,
+  },
+  'movekit/seated-barbell-military-press.webp': {
+    bytes: 4830,
+    sha256: 'dd3760aff16602db58a9801f6efc2f06aefe1339b907425162884bf1ebbc45b6',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/single-arm-landmine-press.mp4': {
+    bytes: 139798,
+    sha256: '08129605013a8b61ec1d697198a301e01e64865fa84a9d0df2f03a241790dd39',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 6.93,
+  },
+  'movekit/single-arm-landmine-press.webp': {
+    bytes: 3196,
+    sha256: '6b2df17832cdbd3b1ba1aa48331d3610a977e5752008d240042f7ecbf578d58a',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/single-leg-step-down.mp4': {
+    bytes: 202636,
+    sha256: '665f7c4c3c804ac897009f2c742673de12b4c6de13d5d1219d97d96266d8d814',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 9.87,
+  },
+  'movekit/single-leg-step-down.webp': {
+    bytes: 2168,
+    sha256: '15c9710fd0a8e16a6db50c2d3fdd627d3ce6fd25ab927338c82ae45201319f7d',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/sled-pull.mp4': {
+    bytes: 99906,
+    sha256: 'c4f99b8a20f42a2833a84fde4e976f6a13a9a149c1279d4f3c0d6c87a929a3ce',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 864,
+    height: 480,
+    durationSec: 7.04,
+  },
+  'movekit/sled-pull.webp': {
+    bytes: 2768,
+    sha256: '582a5ff56816ab471a621161e1fdd9f584335130a258c5452f4af62fdd0eb49b',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/sled-push.mp4': {
+    bytes: 95096,
+    sha256: '60a5c4a888e48763e37e19b4d1f366b7e01539cfa4747b66cef8820061bde372',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 1.97,
+  },
+  'movekit/sled-push.webp': {
+    bytes: 3488,
+    sha256: '0df2b092a89638cc44392f671cc8af6c66edb9460ae40144fc4f4e182d1167eb',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/snatch-grip-deadlift.mp4': {
+    bytes: 179424,
+    sha256: 'fbc46e3f8c75a4ded2d71d2d3acb318a90a2dc397964fdea6fd7e2a999a29f02',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 6.93,
+  },
+  'movekit/snatch-grip-deadlift.webp': {
+    bytes: 3126,
+    sha256: '4aa450222598ee37f650efe5f349a485877670e7fab1a5834fb55a5901156459',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/snatch-grip-high-pull.mp4': {
+    bytes: 299724,
+    sha256: 'fca6af6ca74d1b13d0cb462afa2f2946e722d5d395e439100285f539612fb9dd',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 9.87,
+  },
+  'movekit/snatch-grip-high-pull.webp': {
+    bytes: 2964,
+    sha256: '884f1d8b893d40c78c7cdd3be4d597517870f50f46522ef1785c7176950762bb',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/snatch-pull.mp4': {
+    bytes: 195681,
+    sha256: '55ee77bdfd4ea411f08c81dcd6b23c818bbeec8e9f7d2f91548bfb67f27a96c9',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 6.13,
+  },
+  'movekit/snatch-pull.webp': {
+    bytes: 2708,
+    sha256: 'f23595bfb6237fc141fed554eda19764feaf7cf6e28878bd97865154d67c3248',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/split-jerk.mp4': {
+    bytes: 164337,
+    sha256: '74c7130250dfcf5f22d6435028926d77d4ff2d41ca0a42238e66216c4ffd3dca',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 5.87,
+  },
+  'movekit/split-jerk.webp': {
+    bytes: 2976,
+    sha256: '7488259f03d312ec42671e1b89fbe184da4c24847ffa480620f1a68cd42c0596',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/sumo-deadlift.mp4': {
+    bytes: 180744,
+    sha256: 'b672506c43097fcf0f1e86741bad30ffb338b470cc3d4115d318e93b347e49d5',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 7.47,
+  },
+  'movekit/sumo-deadlift.webp': {
+    bytes: 2826,
+    sha256: '7af345ebfe628a4aece9dd42d7158fe05a1ae7fa6abcc7eea6ff0d08f0fdd2a8',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
+  },
+  'movekit/trap-bar-carry.mp4': {
+    bytes: 107807,
+    sha256: '21ed31d720aa212de6585e235b216caecb0cc3bbd31ef91c8e453dd95cdcea21',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 854,
+    height: 480,
+    durationSec: 4.42,
+  },
+  'movekit/trap-bar-carry.webp': {
+    bytes: 3200,
+    sha256: 'dcd9836061073a5fda3f9612a5602a073327fb2f0ce5a623a558a6d7b311805e',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 270,
+  },
+  'movekit/zercher-squat.mp4': {
+    bytes: 239466,
+    sha256: 'c41f7feade80cfab9ee8285250a53401075b0b6efea05553cbc7d451bd67b346',
+    kind: 'movekit',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)',
+    width: 866,
+    height: 480,
+    durationSec: 9.87,
+  },
+  'movekit/zercher-squat.webp': {
+    bytes: 2084,
+    sha256: 'edf446d2fc0c1765986f36da09b28b264fac2646f12a03b83b139f532e0d0786',
+    kind: 'poster',
+    bundle: true,
+    license: 'MoveKit preview (3D animation, MoveKit.com watermark; personal use)',
+    attribution: 'MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)',
+    width: 480,
+    height: 266,
   },
   'namnq/abdominal-barbell-rollouts.mp4': {
     bytes: 519049,

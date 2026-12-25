@@ -18,7 +18,7 @@ afterEach(() => {
 const q = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string): T | null =>
   root.querySelector(sel) as T | null;
 
-describe('ExerciseMedia: видео для каждого упражнения (namnq / motion)', () => {
+describe('ExerciseMedia: видео/анимация для каждого упражнения (namnq / movekit / gymvisual / motion)', () => {
   it('namnq: локальный mp4 + постер, muted/loop/playsInline, подпись CC0 + «не эталон»', () => {
     const { container } = render(<ExerciseMedia exerciseId="back_squat" exerciseName="Присед со штангой" />);
     expect(q(container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('namnq');
@@ -33,26 +33,56 @@ describe('ExerciseMedia: видео для каждого упражнения (
     expect(v.getAttribute('aria-label')).toContain('Видео-демонстрация');
     expect(v.getAttribute('aria-label')).toContain('Присед со штангой');
     expect(q(container, '[data-ss="exercise-media-caption"]')?.textContent).toContain('CC0-1.0');
-    expect(q(container, '[data-ss="exercise-media-caption"]')?.textContent).toContain('Видео-демонстрация');
     expect(q(container, '[data-ss="exercise-media-caption"]')?.textContent).toContain('не эталон');
     expect(container.innerHTML).not.toMatch(/https?:\/\//);
   });
 
-  it('motion: видео-анимация по 2 кадрам LibreFit, aria-label честный, подпись «не съёмка выполнения»', () => {
+  it('movekit: 3D-анимация (snatch), 866×480, подпись MoveKit + watermark, без «Видео-демонстрация»', () => {
     const { container } = render(<ExerciseMedia exerciseId="snatch" exerciseName="Рывок классический" />);
+    expect(q(container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('movekit');
+    const v = q<HTMLVideoElement>(container, '[data-ss="exercise-media-video"]')!;
+    expect(v.getAttribute('src')).toBe('/exercise-media/movekit/barbell-snatch.mp4');
+    expect(v.getAttribute('poster')).toBe('/exercise-media/movekit/barbell-snatch.webp');
+    expect(v.getAttribute('width')).toBe('866');
+    expect(v.getAttribute('height')).toBe('480');
+    expect(v.muted).toBe(true);
+    expect(v.loop).toBe(true);
+    expect(v.getAttribute('aria-label')).toContain('3D-анимация упражнения');
+    expect(v.getAttribute('aria-label')).not.toContain('Видео-демонстрация');
+    const caption = q(container, '[data-ss="exercise-media-caption"]')?.textContent || '';
+    expect(caption).toContain('3D-анимация упражнения');
+    expect(caption).toContain('MoveKit');
+    expect(caption).toContain('watermark');
+    expect(caption).toContain('не эталон');
+  });
+
+  it('gymvisual: 3D-анимация © Gym visual (pin_press), 180×180, подпись с атрибуцией', () => {
+    const { container } = render(<ExerciseMedia exerciseId="pin_press" exerciseName="Жим с пинов" />);
+    expect(q(container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('gymvisual');
+    const v = q<HTMLVideoElement>(container, '[data-ss="exercise-media-video"]')!;
+    expect(v.getAttribute('src')).toBe('/exercise-media/gymvisual/1751.mp4');
+    expect(v.getAttribute('poster')).toBe('/exercise-media/gymvisual/1751.webp');
+    expect(v.getAttribute('width')).toBe('180');
+    expect(v.getAttribute('height')).toBe('180');
+    expect(v.getAttribute('aria-label')).toContain('3D-анимация упражнения');
+    const caption = q(container, '[data-ss="exercise-media-caption"]')?.textContent || '';
+    expect(caption).toContain('3D-анимация упражнения');
+    expect(caption).toContain('Gym visual');
+    expect(caption).toContain('не эталон');
+  });
+
+  it('motion: видео-анимация по 2 кадрам LibreFit (yoke_walk), честный aria-label и подпись', () => {
+    const { container } = render(<ExerciseMedia exerciseId="yoke_walk" exerciseName="Йок" />);
     expect(q(container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('motion');
     expect(q(container, '[data-ss="exercise-media"]')?.getAttribute('data-frames')).toBe('2');
     const v = q<HTMLVideoElement>(container, '[data-ss="exercise-media-video"]')!;
-    expect(v.getAttribute('src')).toBe('/exercise-media/motion/snatch.mp4');
-    expect(v.getAttribute('poster')).toBe('/exercise-media/librefit/Snatch/0.webp');
+    expect(v.getAttribute('src')).toBe('/exercise-media/motion/yoke_walk.mp4');
+    expect(v.getAttribute('poster')).toBe('/exercise-media/librefit/Yoke_Walk/0.webp');
     expect(v.getAttribute('width')).toBe('720');
     expect(v.getAttribute('height')).toBe('476');
-    expect(v.getAttribute('aria-label')).toContain('Видео-анимация');
+    expect(v.getAttribute('aria-label')).toContain('Видео-анимация (не съёмка выполнения)');
     expect(v.getAttribute('aria-label')).not.toContain('демонстрация');
-    expect(v.muted).toBe(true);
-    expect(v.loop).toBe(true);
     expect(container.querySelectorAll('img')).toHaveLength(0);
-    expect(container.querySelectorAll('[data-ss="exercise-media-frame"]')).toHaveLength(0);
     const caption = q(container, '[data-ss="exercise-media-caption"]')?.textContent || '';
     expect(caption).toContain('Видео-анимация по 2 кадрам');
     expect(caption).toContain('не съёмка выполнения');
@@ -60,50 +90,24 @@ describe('ExerciseMedia: видео для каждого упражнения (
     expect(caption).toContain('не эталон');
   });
 
-  it('squat: motion по кадрам Barbell_Squat (без Wikimedia Commons), портретные/широкие кадры в своих размерах', () => {
-    const { container } = render(<ExerciseMedia exerciseId="squat" exerciseName="Присед" />);
-    expect(q(container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('motion');
-    const v = q<HTMLVideoElement>(container, '[data-ss="exercise-media-video"]')!;
-    expect(v.getAttribute('src')).toBe('/exercise-media/motion/squat.mp4');
-    expect(v.getAttribute('poster')).toBe('/exercise-media/librefit/Barbell_Squat/0.webp');
-    expect(v.getAttribute('width')).toBe('720');
-    expect(v.getAttribute('height')).toBe('476');
+  it('variant-пояснения RU + EN (noteEn); неизвестный id → null', () => {
+    const ru = render(<ExerciseMedia exerciseId="atlas_stone_load" />);
+    expect(q(ru.container, '[data-ss="exercise-media"]')?.getAttribute('data-variant')).toBe('true');
+    const ruCaption = q(ru.container, '[data-ss="exercise-media-caption"]')?.textContent || '';
+    expect(ruCaption).toContain('базовая демонстрация');
+    expect(ruCaption).toContain('атлас-камень');
     cleanup();
 
-    const portrait = render(<ExerciseMedia exerciseId="box_jump" />);
-    const vp = q<HTMLVideoElement>(portrait.container, '[data-ss="exercise-media-video"]')!;
-    expect(vp.getAttribute('width')).toBe('318');
-    expect(vp.getAttribute('height')).toBe('476');
-    expect(vp.getAttribute('poster')).toBe('/exercise-media/librefit/Box_Jump_Multiple_Response/0.webp');
-    cleanup();
-
-    const wide = render(<ExerciseMedia exerciseId="hanging_leg_raise" />);
-    const vw = q<HTMLVideoElement>(wide.container, '[data-ss="exercise-media-video"]')!;
-    expect(vw.getAttribute('width')).toBe('852');
-    expect(vw.getAttribute('height')).toBe('476');
-  });
-
-  it('1 кадр motion и variant-пояснение (RU + EN noteEn); неизвестный id → null', () => {
-    const { container } = render(<ExerciseMedia exerciseId="husafell_carry" />);
-    expect(q(container, '[data-ss="exercise-media"]')?.getAttribute('data-frames')).toBe('1');
-    expect(q(container, '[data-ss="exercise-media"]')?.getAttribute('data-variant')).toBe('true');
-    expect(q<HTMLVideoElement>(container, '[data-ss="exercise-media-video"]')?.getAttribute('src')).toBe(
-      '/exercise-media/motion/husafell_carry.mp4',
-    );
-    const caption = q(container, '[data-ss="exercise-media-caption"]')?.textContent || '';
-    expect(caption).toContain('по 1 кадру');
-    expect(caption).toContain('базовая демонстрация');
-    expect(caption).toContain('переноска снаряда');
-
-    cleanup();
     setLocale('en');
     const en = render(<ExerciseMedia exerciseId="axle_press" />);
     const enCaption = q(en.container, '[data-ss="exercise-media-caption"]')?.textContent || '';
-    expect(enCaption).toContain('Video animatic from 2 frames (start → finish), not live footage');
+    expect(enCaption).toContain('3D exercise animation');
     expect(enCaption).toContain('not a technique standard');
-    expect(enCaption).toContain('base demonstration: push press (axle base)');
-    expect(enCaption).not.toContain('жимовой швунг');
-    expect(q(en.container, '[data-ss="exercise-media-video"]')?.getAttribute('aria-label')).toContain('Video animatic');
+    expect(enCaption).toContain('base demonstration: dumbbell push press (axle base)');
+    expect(enCaption).not.toContain('жимовой');
+    expect(q(en.container, '[data-ss="exercise-media-video"]')?.getAttribute('aria-label')).toContain(
+      '3D exercise animation',
+    );
     cleanup();
     setLocale('ru');
 
@@ -112,7 +116,7 @@ describe('ExerciseMedia: видео для каждого упражнения (
   });
 
   it('ошибка видео → fallback; переключение на валидное упражнение сбрасывает fallback', () => {
-    const { container, rerender } = render(<ExerciseMedia exerciseId="snatch" exerciseName="Рывок" />);
+    const { container, rerender } = render(<ExerciseMedia exerciseId="yoke_walk" exerciseName="Йок" />);
     const v = q<HTMLVideoElement>(container, '[data-ss="exercise-media-video"]')!;
     fireEvent.error(v);
     expect(q(container, '[data-ss="exercise-media-fallback"]')).toBeTruthy();
@@ -143,7 +147,7 @@ describe('ExerciseMedia: видео для каждого упражнения (
     }
     (globalThis as unknown as { IntersectionObserver?: unknown }).IntersectionObserver = MockIO;
     try {
-      const { container } = render(<ExerciseMedia exerciseId="snatch" />);
+      const { container } = render(<ExerciseMedia exerciseId="yoke_walk" />);
       expect(q(container, '[data-ss="exercise-media-placeholder"]')).toBeTruthy();
       expect(q(container, '[data-ss="exercise-media-video"]')).toBeNull();
       expect(trigger).toBeTruthy();
@@ -152,7 +156,7 @@ describe('ExerciseMedia: видео для каждого упражнения (
       });
       expect(q(container, '[data-ss="exercise-media-placeholder"]')).toBeNull();
       expect(q(container, '[data-ss="exercise-media-video"]')?.getAttribute('src')).toBe(
-        '/exercise-media/motion/snatch.mp4',
+        '/exercise-media/motion/yoke_walk.mp4',
       );
     } finally {
       if (orig === undefined) delete (globalThis as unknown as { IntersectionObserver?: unknown }).IntersectionObserver;
@@ -168,7 +172,7 @@ describe('ExerciseMedia: видео для каждого упражнения (
       removeEventListener: vi.fn(),
     }) as unknown as typeof window.matchMedia;
     try {
-      const { container } = render(<ExerciseMedia exerciseId="snatch" />);
+      const { container } = render(<ExerciseMedia exerciseId="yoke_walk" />);
       const v = q<HTMLVideoElement>(container, '[data-ss="exercise-media-video"]')!;
       expect(v.autoplay).toBe(false);
       expect(v.controls).toBe(true);
@@ -183,8 +187,8 @@ describe('Библиотека: видео в карточке + фильтры 
     const { container } = render(<StrengthExerciseLibraryScreen onBack={vi.fn()} />);
     expect(q(container, '[data-ss="library-detail-media"] [data-ss="exercise-media"]')).toBeTruthy();
     const v = q<HTMLVideoElement>(container, '[data-ss="library-detail-media"] [data-ss="exercise-media-video"]');
-    expect(v?.getAttribute('src')).toMatch(/^\/exercise-media\/(namnq|motion)\/.+\.mp4$/);
-    expect(v?.getAttribute('poster')).toMatch(/^\/exercise-media\/(posters|librefit)\/.+\.webp$/);
+    expect(v?.getAttribute('src')).toMatch(/^\/exercise-media\/(namnq|movekit|gymvisual|motion)\/.+\.mp4$/);
+    expect(v?.getAttribute('poster')).toMatch(/^\/exercise-media\/(posters|movekit|gymvisual|librefit)\/.+\.webp$/);
 
     const entries = buildExerciseLibrary();
     const eqF = libraryEquipmentFacets().find((f) => f.id === 'dumbbell')!;
@@ -208,15 +212,14 @@ describe('Библиотека: видео в карточке + фильтры 
     expect(container.querySelectorAll('[data-ss="library-item"]')).toHaveLength(121);
   });
 
-  it('выбор упражнения меняет видео в карточке: snatch → motion/snatch.mp4', () => {
+  it('выбор упражнения меняет видео в карточке: snatch → movekit/barbell-snatch.mp4', () => {
     const { container } = render(<StrengthExerciseLibraryScreen onBack={vi.fn()} />);
     const snatch = q<HTMLButtonElement>(container, '[data-ss="library-item"][data-ex-id="snatch"]')!;
     fireEvent.click(snatch);
     const media = q(container, '[data-ss="library-detail-media"] [data-ss="exercise-media"]');
-    expect(media?.getAttribute('data-kind')).toBe('motion');
-    expect(media?.getAttribute('data-frames')).toBe('2');
+    expect(media?.getAttribute('data-kind')).toBe('movekit');
     expect(q(container, '[data-ss="library-detail-media"] [data-ss="exercise-media-video"]')?.getAttribute('src')).toBe(
-      '/exercise-media/motion/snatch.mp4',
+      '/exercise-media/movekit/barbell-snatch.mp4',
     );
   });
 });

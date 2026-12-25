@@ -426,7 +426,7 @@ async function run() {
       if (!/Йок/.test(detailText) || !/Техника по шагам/.test(detailText)) {
         throw new Error('Библиотека: карточка yoke_walk без техники');
       }
-      // motion по 2 кадрам LibreFit: back_squat (namnq, реальное CC0-видео) и squat (motion, переиспользует кадры Barbell_Squat)
+      // motion по 2 кадрам LibreFit: back_squat (namnq, CC0 AI-демо) + movekit squat (barbell-squat) + gymvisual pin_press
       await page.locator('[data-ss="library-search"]').first().fill('присед');
       await page.locator('[data-ss="library-item"][data-ex-id="back_squat"]').first().click();
       await expectMedia(
@@ -439,13 +439,23 @@ async function run() {
       await page.locator('[data-ss="library-item"][data-ex-id="squat"]').first().click();
       await expectMedia(
         'squat',
-        'motion',
-        '/exercise-media/motion/squat.mp4',
-        '/exercise-media/librefit/Barbell_Squat/0.webp',
-        /2 кадрам.*не съёмка выполнения.*LibreFit/,
+        'movekit',
+        '/exercise-media/movekit/barbell-squat.mp4',
+        '/exercise-media/movekit/barbell-squat.webp',
+        /3D-анимация упражнения.*MoveKit/,
         (m) => {
-          if (m.frames !== '2') throw new Error(`squat: frames ${m.frames} != 2`);
+          if (m.frames !== null) throw new Error(`squat: у movekit не должно быть data-frames (${m.frames})`);
         },
+      );
+      // gymvisual: 3D-анимация © Gym visual (180×180) — pin_press
+      await page.locator('[data-ss="library-search"]').first().fill('пинов');
+      await page.locator('[data-ss="library-item"][data-ex-id="pin_press"]').first().click();
+      await expectMedia(
+        'pin_press',
+        'gymvisual',
+        '/exercise-media/gymvisual/1751.mp4',
+        '/exercise-media/gymvisual/1751.webp',
+        /3D-анимация упражнения.*Gym visual/,
       );
       await assertNoMobileOverflow(page, 'library-media');
       await page.locator('[data-ss="library-back"]').first().click();

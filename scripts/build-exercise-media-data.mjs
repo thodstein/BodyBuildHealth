@@ -77,7 +77,7 @@ function buildManifestTs(m) {
   );
   lines.push(' * Внешних URL здесь нет (sourceUrl остаётся только в manifest.json).');
   lines.push(' */');
-  lines.push("export type ExerciseMediaKind = 'namnq' | 'motion' | 'librefit' | 'poster';");
+  lines.push("export type ExerciseMediaKind = 'namnq' | 'movekit' | 'gymvisual' | 'motion' | 'librefit' | 'poster';");
   lines.push('export interface ExerciseMediaAssetMetadata {');
   lines.push('  bytes: number;');
   lines.push('  sha256: string;');
@@ -105,14 +105,14 @@ function buildMapTs(m) {
   lines.push('/**');
   lines.push(' * exercise-media-map.ts — покрытие 121 упражнения ТА/стронга (strength-sport) медиа-ассетами.');
   lines.push(
-    ' * kind: namnq (реальное видео, CC0) | motion (видео-анимация по кадрам LibreFit, не съёмка выполнения).',
+    ' * kind: namnq (реальное CC0-видео) | movekit (3D-анимация MoveKit, watermark) | gymvisual (© Gym visual) | motion (видео-анимация по 2 кадрам LibreFit, не съёмка выполнения).',
   );
   lines.push(
     ' * variant=true — базовая/вариантная демонстрация, а не точная копия упражнения (note/noteEn показываются в подписи).',
   );
   lines.push(' * Сгенерировано scripts/build-exercise-media-data.mjs из manifest.json.');
   lines.push(' */');
-  lines.push("export type StrengthExerciseMediaKind = 'namnq' | 'motion';");
+  lines.push("export type StrengthExerciseMediaKind = 'namnq' | 'movekit' | 'gymvisual' | 'motion';");
   lines.push('export interface StrengthExerciseMediaRef {');
   lines.push('  kind: StrengthExerciseMediaKind;');
   lines.push('  ref: string;');
