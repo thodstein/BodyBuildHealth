@@ -11,7 +11,29 @@ import { spawn } from 'node:child_process';
 
 const PORT = Number(process.env.E2E_PORT || 4198);
 const BASE_URL = process.env.BASE_URL || `http://127.0.0.1:${PORT}/`;
+const USE_DIST = process.env.E2E_USE_DIST === '1' && fs.existsSync('dist/index.html');
 const OUT_DIR = process.env.COMBAT_VISUAL_OUT || fs.mkdtempSync(path.join(os.tmpdir(), 'combat-visual-2026-12-25-'));
+
+/** Запуск Chromium: сначала bundled Playwright, иначе установленный Chrome. */
+async function launchChromium(chromium) {
+  try {
+    return await chromium.launch({ headless: true });
+  } catch (err) {
+    const candidates = [
+      process.env.CHROME_PATH,
+      'C:/Program Files/Google/Chrome/Application/chrome.exe',
+      'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    ].filter(Boolean);
+    for (const p of candidates) {
+      if (fs.existsSync(p)) return chromium.launch({ headless: true, executablePath: p });
+    }
+    try {
+      return await chromium.launch({ headless: true, channel: 'chrome' });
+    } catch {
+      throw err;
+    }
+  }
+}
 
 async function waitForServer(url, timeoutMs = 60000) {
   const t0 = Date.now();
@@ -48,7 +70,7 @@ const THEMES = [
 ];
 
 async function openCombat(page) {
-  await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForTimeout(900);
   await dismissIntro(page);
   await page.getByText('Тренинг', { exact: true }).first().click({ timeout: 15000 });
@@ -63,19 +85,18 @@ async function openCombat(page) {
 async function main() {
   const { chromium } = await import('playwright');
   fs.mkdirSync(OUT_DIR, { recursive: true });
+  const viteArgs = USE_DIST
+    ? ['./node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort']
+    : ['./node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'];
   const server = process.env.BASE_URL
     ? null
-    : spawn(
-        process.execPath,
-        ['./node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
-        { stdio: 'ignore', env: { ...process.env, BROWSER: 'none' } },
-      );
+    : spawn(process.execPath, viteArgs, { stdio: 'ignore', env: { ...process.env, BROWSER: 'none' } });
   const issues = [];
   const shots = [];
   let browser;
   try {
     await waitForServer(BASE_URL);
-    browser = await chromium.launch({ headless: true });
+    browser = await launchChromium(chromium);
     for (const vp of VIEWPORTS) {
       for (const theme of THEMES) {
         const context = await browser.newContext({
