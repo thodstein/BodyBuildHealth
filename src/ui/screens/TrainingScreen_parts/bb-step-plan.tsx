@@ -54,7 +54,7 @@ import { sessionTagLabel, muscleLabel, exerciseTargetNote } from './bb-labels';
 import { ExpandableCard } from '../SRCBBScreen_parts/TrainingPopups';
 import { ruCount, RU_APPROACHES, RU_MUSCLES, RU_SETS, RU_WARNINGS } from '../../../engines/ru-plural';
 import { BbClosedLoopBanner } from './BbClosedLoopBanner';
-import { BbExerciseIllustration } from './BbExerciseIllustration';
+import { ExerciseMedia } from './ExerciseMedia';
 
 export interface BbPlanStepProps {
   builtPlan: BBPlan | null;
@@ -292,7 +292,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                   padding: '4px 10px',
                   fontSize: 11,
                   minHeight: 44,
-                  borderColor: midSkipWeek ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--border-strong, rgba(255,255,255,0.16))',
+                  borderColor: midSkipWeek
+                    ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+                    : 'var(--border-strong, rgba(255,255,255,0.16))',
                   color: midSkipWeek ? 'var(--success, #22c55e)' : 'var(--text, #fff)',
                 }}
               >
@@ -338,7 +340,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                   padding: '4px 10px',
                   fontSize: 11,
                   minHeight: 44,
-                  borderColor: midTravelEq ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'var(--border-strong, rgba(255,255,255,0.16))',
+                  borderColor: midTravelEq
+                    ? 'var(--info-soft, rgba(56,189,248,0.14))'
+                    : 'var(--border-strong, rgba(255,255,255,0.16))',
                   color: midTravelEq ? 'var(--info, #38bdf8)' : 'var(--text, #fff)',
                 }}
               >
@@ -658,7 +662,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                         <div style={{ fontSize: 10, color: 'var(--info, #60a5fa)' }}>
                           косв +{indirect} · эфф {effective}
                         </div>
-                        <div style={{ height: 4, borderRadius: 2, background: 'var(--surface-2, #181d26)', marginTop: 4 }}>
+                        <div
+                          style={{ height: 4, borderRadius: 2, background: 'var(--surface-2, #181d26)', marginTop: 4 }}
+                        >
                           <div style={{ height: '100%', borderRadius: 2, background: color, width: `${pct}%` }} />
                         </div>
                         {landmark && (
@@ -1010,7 +1016,11 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                 <div
                   data-bb="week-progression-bars"
                   className="bb-auto-num"
-                  style={{ marginTop: 8, paddingTop: 6, borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}
+                  style={{
+                    marginTop: 8,
+                    paddingTop: 6,
+                    borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                  }}
                 >
                   <div
                     style={{
@@ -1196,11 +1206,25 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
               badge={`${zoneLabel}`}
             >
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, fontSize: 11 }}>
-                <div style={{ textAlign: 'center', padding: 6, borderRadius: 8, background: 'var(--info-soft, rgba(56,189,248,0.14))' }}>
+                <div
+                  style={{
+                    textAlign: 'center',
+                    padding: 6,
+                    borderRadius: 8,
+                    background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                  }}
+                >
                   <div style={{ color: 'var(--text, #fff)', fontSize: 10 }}>Сессий (7д)</div>
                   <div style={{ fontWeight: 700, color: 'var(--info, #60a5fa)' }}>{last7.length}</div>
                 </div>
-                <div style={{ textAlign: 'center', padding: 6, borderRadius: 8, background: 'var(--info-soft, rgba(56,189,248,0.14))' }}>
+                <div
+                  style={{
+                    textAlign: 'center',
+                    padding: 6,
+                    borderRadius: 8,
+                    background: 'var(--info-soft, rgba(56,189,248,0.14))',
+                  }}
+                >
                   <div style={{ color: 'var(--text, #fff)', fontSize: 10 }}>Средний RPE</div>
                   <div style={{ fontWeight: 700, color: 'var(--info, #60a5fa)' }}>{avgRPE.toFixed(1)}</div>
                 </div>
@@ -2235,7 +2259,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                                     ? '1px solid var(--accent-purple, #a855f7)'
                                                     : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                                                 background:
-                                                  curTempo === tp ? 'var(--surface-2, #181d26)' : 'var(--surface-2, #181d26)',
+                                                  curTempo === tp
+                                                    ? 'var(--surface-2, #181d26)'
+                                                    : 'var(--surface-2, #181d26)',
                                                 color: 'var(--text, #fff)',
                                               }}
                                             >
@@ -2429,7 +2455,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                       lineHeight: 1.5,
                                     }}
                                   >
-                                    <BbExerciseIllustration muscle={e.muscle} size={64} />
+                                    <ExerciseMedia exerciseName={e.name} muscle={e.muscle} size={64} />
                                     <div>
                                       <div
                                         style={{ fontWeight: 700, color: 'var(--accent, #00e68a)', marginBottom: 3 }}

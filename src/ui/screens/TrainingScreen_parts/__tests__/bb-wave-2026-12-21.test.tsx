@@ -231,7 +231,11 @@ describe('D-07/D-08/D-09/D-10: токены, EN-слой, иллюстрация
 
   it('иллюстрация, шеринг и переход в редактор программ встроены', () => {
     const planStep = read('bb-step-plan.tsx');
-    expect(planStep).toContain('<BbExerciseIllustration muscle={e.muscle}');
+    expect(planStep).toContain('<ExerciseMedia exerciseName={e.name}');
+    const media = read('ExerciseMedia.tsx');
+    expect(media).toContain("import { BbExerciseIllustration } from './BbExerciseIllustration'");
+    expect(media).toContain('data-bb="exercise-media"');
+    expect(media).not.toMatch(/https?:\/\//);
     const ill = read('BbExerciseIllustration.tsx');
     expect(ill).toContain('data-bb="exercise-illustration"');
     expect(ill).toContain('role="img"');

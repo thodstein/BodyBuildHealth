@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {
+  EXERCISE_CATALOG_MEDIA_ASSET_METADATA,
+  EXERCISE_CATALOG_MEDIA_BASE,
+  EXERCISE_CATALOG_MEDIA_MAP,
+  EXERCISE_CATALOG_MEDIA_TOTAL,
+} from '../exercise-catalog-media';
+import { EXERCISE_BIOMECH_3D_MAP } from '../exercise-biomech-3d-map';
+import { EXERCISE_CATALOG_FULL } from '../../core/exercise-catalog';
+
+const ROOT = path.resolve(__dirname, '..', '..', '..');
+const SRC = path.join(ROOT, 'assets-src', 'exercise-catalog-media');
+const MANIFEST = JSON.parse(fs.readFileSync(path.join(SRC, 'manifest.json'), 'utf8'));
+const sha256 = (buf: Buffer) => crypto.createHash('sha256').update(buf).digest('hex');
+
+describe('exercise-catalog-media: медиа основного каталога тренировок', () => {
+  it('карта покрывает >100 упражнений каталога; у каждой записи есть видео или фото-пара', () => {
+    const ids = Object.keys(EXERCISE_CATALOG_MEDIA_MAP);
+    expect(EXERCISE_CATALOG_MEDIA_TOTAL).toBe(ids.length);
+    expect(ids.length).toBeGreaterThan(100);
+    const catalogIds = new Set(EXERCISE_CATALOG_FULL.map((e) => e.id));
+    const video = ids.filter((id) => EXERCISE_CATALOG_MEDIA_MAP[id].kind === 'namnq');
+    const photos = ids.filter((id) => EXERCISE_CATALOG_MEDIA_MAP[id].kind === 'photos');
+    expect(video.length).toBeGreaterThanOrEqual(100);
+    expect(photos.length).toBeGreaterThan(40);
+    for (const id of ids) {
+      expect(catalogIds.has(id), `${id}: нет в EXERCISE_CATALOG_FULL`).toBe(true);
+      const r = EXERCISE_CATALOG_MEDIA_MAP[id];
+      if (r.kind === 'namnq') {
+        expect(r.video, id).toMatch(/^namnq\/.+\.mp4$/);
+        expect(EXERCISE_CATALOG_MEDIA_ASSET_METADATA[r.video!], `${id}: нет метаданных ${r.video}`).toBeTruthy();
+      } else {
+        expect(r.photos?.length, id).toBeGreaterThanOrEqual(1);
+        for (const p of r.photos || []) {
+          expect(p.startsWith(`photos/${id}/`), id).toBe(true);
+          expect(EXERCISE_CATALOG_MEDIA_ASSET_METADATA[p], `${id}: нет метаданных ${p}`).toBeTruthy();
+        }
+      }
+    }
+  });
+
+  it('TS-данные синхронны manifest.json, без внешних URL; файлы на диске совпадают по bytes/sha256', () => {
+    expect(MANIFEST.version).toBe(1);
+    expect(EXERCISE_CATALOG_MEDIA_BASE).toBe('/exercise-catalog-media');
+    expect(Object.keys(MANIFEST.exercises).sort()).toEqual(Object.keys(EXERCISE_CATALOG_MEDIA_MAP).sort());
+    expect(Object.keys(MANIFEST.assets).sort()).toEqual(Object.keys(EXERCISE_CATALOG_MEDIA_ASSET_METADATA).sort());
+    expect(JSON.stringify(EXERCISE_CATALOG_MEDIA_MAP)).not.toMatch(/https?:\/\//);
+    expect(JSON.stringify(EXERCISE_CATALOG_MEDIA_ASSET_METADATA)).not.toMatch(/https?:\/\//);
+    for (const [rel, meta] of Object.entries(EXERCISE_CATALOG_MEDIA_ASSET_METADATA)) {
+      const file = path.join(SRC, rel);
+      expect(fs.existsSync(file), `${rel}: файла нет`).toBe(true);
+      const buf = fs.readFileSync(file);
+      expect(buf.length, rel).toBe(meta.bytes);
+      expect(sha256(buf), rel).toBe(meta.sha256);
+      expect(meta.attribution.length, rel).toBeGreaterThan(0);
+    }
+  });
+
+  it('biomech-3D карта: catalogId и slug существуют (каталог + public/biomechanics/exercises.json)', () => {
+    const catalogIds = new Set(EXERCISE_CATALOG_FULL.map((e) => e.id));
+    const biomech = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'biomechanics', 'exercises.json'), 'utf8'));
+    const slugs = new Set((biomech.exercises || []).map((e: { slug: string }) => e.slug));
+    const entries = Object.entries(EXERCISE_BIOMECH_3D_MAP);
+    expect(entries.length).toBeGreaterThan(10);
+    for (const [id, slug] of entries) {
+      expect(catalogIds.has(id), `catalogId ${id}`).toBe(true);
+      expect(slugs.has(slug), `biomech slug ${slug}`).toBe(true);
+    }
+  });
+});

@@ -1,0 +1,42 @@
+name: Sync exercise media
+
+on:
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+      - run: npm ci
+      - name: Pull upstream media (namnq + LibreFit) and verify
+        run: |
+          node scripts/sync-exercise-catalog-media.mjs --pull-upstream
+          node scripts/build-exercise-catalog-media-data.mjs
+          node scripts/sync-exercise-catalog-media.mjs --check
+      - name: Create PR if media changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "no changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "chore/sync-exercise-media-$(date -u +%Y%m%d)"
+          git add assets-src/exercise-catalog-media
+          git commit -m "chore(media): sync exercise catalog media from upstream"
+          git push -u origin HEAD
+          gh pr create --title "chore(media): sync exercise catalog media" --body "Automated sync (namnq/workout-free-videos v2.2.0 + LibreFitOrg/LibreFit d89aecaa). Restores missing/changed assets from pinned sourceUrl and verifies sha256."

@@ -18,6 +18,7 @@ import { generateRepTempo } from '../../../engines/rep-tempo-engine';
 import { forceVector, lengthenedPartials } from '../../../engines/pro/exercise-prescription.engine';
 import { getMappedIds } from '../../../data/exercise-id-mapping';
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
+import { ExerciseMedia } from './ExerciseMedia';
 import {
   ACCENT,
   DIM,
@@ -258,7 +259,8 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
         <div style={{ flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 3 }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>{ex.name}</span>
-            <button type="button"
+            <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 toggleFav(ex.id);
@@ -275,7 +277,8 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
               {isFav ? '★' : '☆'}
             </button>
             {onSelectForCompare && (
-              <button type="button"
+              <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelectForCompare(ex.id);
@@ -352,6 +355,9 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
           {ex.technique.length > 140 ? ex.technique.slice(0, 140) + '…' : ex.technique}
         </div>
       )}
+      <div data-bb="exercise-media-slot" style={{ marginTop: 8 }}>
+        <ExerciseMedia exerciseId={ex.id} exerciseName={ex.name} muscle={ex.group} />
+      </div>
       <div style={{ display: 'flex', gap: 10, marginTop: 6, fontSize: 10 }}>
         <span>
           {getJointEmoji(ex.jointStress)} Суставы:{' '}
@@ -563,7 +569,8 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                   </div>
                 </div>
                 <div style={{ textAlign: 'center', marginTop: 8 }}>
-                  <button type="button"
+                  <button
+                    type="button"
                     style={{
                       padding: '3px 12px',
                       borderRadius: 14,
@@ -651,7 +658,8 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                               flexWrap: 'wrap',
                             }}
                           >
-                            <button type="button"
+                            <button
+                              type="button"
                               onClick={() => toggleExpandEx(ex.id)}
                               style={{
                                 padding: '3px 14px',
@@ -668,7 +676,8 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                             </button>
                             {isExpanded && (
                               <>
-                                <button type="button"
+                                <button
+                                  type="button"
                                   onClick={() => printExercise(ex.id, printId)}
                                   style={{
                                     padding: '3px 10px',
@@ -683,7 +692,8 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                                 >
                                   🖨 Печать
                                 </button>
-                                <button type="button"
+                                <button
+                                  type="button"
                                   onClick={() => {
                                     navigator.clipboard.writeText(document.getElementById(printId)?.innerText || '');
                                   }}
@@ -850,7 +860,8 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                       flexWrap: 'wrap',
                     }}
                   >
-                    <button type="button"
+                    <button
+                      type="button"
                       onClick={() => toggleExpandEx(ex.id)}
                       style={{
                         padding: '3px 14px',
@@ -867,7 +878,8 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                     </button>
                     {isExpanded && (
                       <>
-                        <button type="button"
+                        <button
+                          type="button"
                           onClick={() => printExercise(ex.id, printId)}
                           style={{
                             padding: '3px 10px',
@@ -882,7 +894,8 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                         >
                           🖨 Печать
                         </button>
-                        <button type="button"
+                        <button
+                          type="button"
                           onClick={() => {
                             navigator.clipboard.writeText(document.getElementById(printId)?.innerText || '');
                           }}
@@ -973,7 +986,8 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
         <div style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>
           🔗 Применить целевую группу «{GROUP_RU[group]}» к планировщику как приоритет (доп. объём + ↓RIR).
         </div>
-        <button type="button"
+        <button
+          type="button"
           onClick={() =>
             applyToPlanner({
               kind: 'weakpoints',

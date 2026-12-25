@@ -248,3 +248,16 @@ scripts/sync-exercise-media.mjs       # --pull-upstream | --from-repo | --check
 ## 9. Оценка
 
 P0 — **2–4 дня** (импорт/манифест/маппинг v1 0,5–1; UI 1–2; синк 0,5–1; доки/кредиты 0,5). P1 — **5–9 дней** (маппинг 920 + новые упражнения 2–3; UX 1–2; Speediance-импорт 2–4). P2 — по запросу.
+
+## 10. Статус выполнения (26.12.2026)
+
+**Сделано:**
+
+- **ТА/стронг (121 упр.)** — медиа-слой закрыт отдельной волной (`assets-src/exercise-media/`): 28 namnq (CC0 AI) + 61 movekit (3D MoveKit, watermark сохранён) + 4 gymvisual (© Gym visual 180×180) + 28 motion (LibreFit 2 кадра); UI `src/ui/screens/strength-sport/ExerciseMedia.tsx`; `scripts/sync-exercise-media.mjs` / `build-exercise-media-data.mjs`; см. `docs/TA-SM-PLANNER-LONG-TERM-HORIZON-2026-12-26.md`.
+- **Основной каталог (Exercise Lab / BB-план) — P0-1/P0-2/P0-3/P0-4:** `assets-src/exercise-catalog-media/` — 159 упражнений: **106 namnq MP4** (CC0, маппинг v1) + **53 пары фото LibreFit** (WebP 560px, q72, 105 файлов); `scripts/sync-exercise-catalog-media.mjs` (`--from-repo`/`--check`/`--pull-upstream`), `scripts/build-exercise-catalog-media-data.mjs` → `src/data/exercise-catalog-media.ts`; `src/data/exercise-biomech-3d-map.ts` (чип «3D-разбор»); UI `src/ui/screens/TrainingScreen_parts/ExerciseMedia.tsx` (видео → 2 кадра → `BbExerciseIllustration`, lazy, fallback, дисклеймер) встроен в `ExerciseLabTechnique.tsx`, `ExerciseLabCatalog.tsx`, `bb-step-plan.tsx`; `.github/workflows/sync-exercise-media.yml` (cron + PR); `npm run sync:exercise-catalog-media` / `check:exercise-catalog-media` в build; тесты `exercise-catalog-media.test.ts`, `bb-exercise-media.test.tsx`.
+- **P0-5:** `docs/SPEEDIANCE-MCP-USAGE.md`.
+- Вес: `assets-src/exercise-catalog-media` = 44,5 МБ (106 видео 43,8 + 105 фото 0,6); бандл в `public/exercise-catalog-media` = 44,39 MiB (все видео в APK — как и TA-пак, по решению «всё офлайн»).
+
+**Осталось (P1/P2, не делалось в этой волне):** P1-1 полный маппинг 920 LibreFit → 681 FULL + 94 ARM и новые упражнения; P1-2 UX-паттерны (фильтр-чипы/вкладки); P1-3 офлайн-импорт Speediance JSON (`speediance-import.engine.ts`); P2 — GIF-резерв hasaneyldrm, MCP для агентов, curated memory, полный перевод инструкций.
+
+**Проверки:** `npm run type-check` — OK; `node scripts/sync-exercise-catalog-media.mjs --check` — OK (159 упражнений, 211 ассетов, 44.39 MiB, внешних URL 0); точечный vitest (exercise-catalog-media, bb-exercise-media, bb-wave-2026-12-21, bb-interactive-2026-12-21, bb-catalog-consistency); `npm run verify:apk-design` — OK; `npm run build` — OK (прогон до добавления catalog-media; повторный — в отчёте `docs/TRAINING-CATALOG-MEDIA-REPORT-2026-12-26.md`); визуальный/функциональный QA — в отчёте.

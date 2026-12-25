@@ -1,0 +1,3613 @@
+{
+ "version": 1,
+ "generatedAt": "2026-12-26",
+ "sources": {
+  "namnq": {
+   "url": "https://github.com/namnq/workout-free-videos",
+   "ref": "v2.2.0",
+   "license": "CC0-1.0",
+   "note": "AI-generated demo clips, hand-reviewed; no watermark"
+  },
+  "librefit": {
+   "url": "https://github.com/LibreFitOrg/LibreFit",
+   "ref": "d89aecaa953344da56f3dc5bc04a97770b307054",
+   "license": "README: images AI-generated, provided without restriction / as is",
+   "note": "photo pairs resized to max-side 560, WebP q72"
+  }
+ },
+ "exercises": {
+  "ab_rollout": {
+   "kind": "namnq",
+   "ref": "abdominal-barbell-rollouts",
+   "video": "namnq/abdominal-barbell-rollouts.mp4"
+  },
+  "adductor": {
+   "kind": "photos",
+   "ref": "Adductor",
+   "photos": [
+    "photos/adductor/0.webp",
+    "photos/adductor/1.webp"
+   ]
+  },
+  "arnold_press": {
+   "kind": "namnq",
+   "ref": "seated-arnold-press",
+   "video": "namnq/seated-arnold-press.mp4"
+  },
+  "axle_deadlift": {
+   "kind": "photos",
+   "ref": "Axle_Deadlift",
+   "photos": [
+    "photos/axle_deadlift/0.webp",
+    "photos/axle_deadlift/1.webp"
+   ]
+  },
+  "back_extension": {
+   "kind": "namnq",
+   "ref": "hyperextension",
+   "video": "namnq/hyperextension.mp4"
+  },
+  "bench_bar": {
+   "kind": "namnq",
+   "ref": "barbell-bench-press",
+   "video": "namnq/barbell-bench-press.mp4"
+  },
+  "bench_db": {
+   "kind": "namnq",
+   "ref": "dumbbell-bench-press",
+   "video": "namnq/dumbbell-bench-press.mp4"
+  },
+  "bench_dips": {
+   "kind": "namnq",
+   "ref": "tricep-bench-dip",
+   "video": "namnq/tricep-bench-dip.mp4"
+  },
+  "bird_dog": {
+   "kind": "photos",
+   "ref": "Bird_Dog",
+   "photos": [
+    "photos/bird_dog/0.webp",
+    "photos/bird_dog/1.webp"
+   ]
+  },
+  "bulgarian_split_db": {
+   "kind": "namnq",
+   "ref": "bulgarian-split-squat",
+   "video": "namnq/bulgarian-split-squat.mp4"
+  },
+  "cable_crunch": {
+   "kind": "photos",
+   "ref": "Cable_Crunch",
+   "photos": [
+    "photos/cable_crunch/0.webp",
+    "photos/cable_crunch/1.webp"
+   ]
+  },
+  "cable_curl": {
+   "kind": "namnq",
+   "ref": "cable-curl",
+   "video": "namnq/cable-curl.mp4"
+  },
+  "cable_external_rotation": {
+   "kind": "namnq",
+   "ref": "cable-external-rotation",
+   "video": "namnq/cable-external-rotation.mp4"
+  },
+  "cable_fly": {
+   "kind": "namnq",
+   "ref": "cable-crossovers-bent-over",
+   "video": "namnq/cable-crossovers-bent-over.mp4"
+  },
+  "cable_hip_abduction": {
+   "kind": "namnq",
+   "ref": "cable-hip-abduction",
+   "video": "namnq/cable-hip-abduction.mp4"
+  },
+  "cable_hip_adduction": {
+   "kind": "namnq",
+   "ref": "cable-hip-adduction",
+   "video": "namnq/cable-hip-adduction.mp4"
+  },
+  "cable_iron_cross": {
+   "kind": "photos",
+   "ref": "Cable_Iron_Cross",
+   "photos": [
+    "photos/cable_iron_cross/0.webp",
+    "photos/cable_iron_cross/1.webp"
+   ]
+  },
+  "cable_kickback": {
+   "kind": "namnq",
+   "ref": "cable-glute-kickback",
+   "video": "namnq/cable-glute-kickback.mp4"
+  },
+  "cable_wood_chop": {
+   "kind": "namnq",
+   "ref": "low-wood-chop",
+   "video": "namnq/low-wood-chop.mp4"
+  },
+  "calf_press_leg": {
+   "kind": "namnq",
+   "ref": "45-degree-leg-press-calf-raise",
+   "video": "namnq/45-degree-leg-press-calf-raise.mp4"
+  },
+  "calf_raise_seated": {
+   "kind": "namnq",
+   "ref": "seated-calf-raise",
+   "video": "namnq/seated-calf-raise.mp4"
+  },
+  "calf_raise_standing": {
+   "kind": "namnq",
+   "ref": "standing-machine-calf-raise",
+   "video": "namnq/standing-machine-calf-raise.mp4"
+  },
+  "chinup": {
+   "kind": "namnq",
+   "ref": "chin-up",
+   "video": "namnq/chin-up.mp4"
+  },
+  "clean_and_jerk": {
+   "kind": "photos",
+   "ref": "Clean_and_Jerk",
+   "photos": [
+    "photos/clean_and_jerk/0.webp",
+    "photos/clean_and_jerk/1.webp"
+   ]
+  },
+  "clean_deadlift": {
+   "kind": "photos",
+   "ref": "Clean_Deadlift",
+   "photos": [
+    "photos/clean_deadlift/0.webp",
+    "photos/clean_deadlift/1.webp"
+   ]
+  },
+  "clean_pull": {
+   "kind": "photos",
+   "ref": "Clean_Pull",
+   "photos": [
+    "photos/clean_pull/0.webp",
+    "photos/clean_pull/1.webp"
+   ]
+  },
+  "clean_shrug": {
+   "kind": "photos",
+   "ref": "Clean_Shrug",
+   "photos": [
+    "photos/clean_shrug/0.webp",
+    "photos/clean_shrug/1.webp"
+   ]
+  },
+  "close_grip_bench": {
+   "kind": "namnq",
+   "ref": "close-grip-bench-press",
+   "video": "namnq/close-grip-bench-press.mp4"
+  },
+  "cossack_squat": {
+   "kind": "photos",
+   "ref": "Cossack_Squat",
+   "photos": [
+    "photos/cossack_squat/0.webp",
+    "photos/cossack_squat/1.webp"
+   ]
+  },
+  "cross_body_hammer_curl": {
+   "kind": "photos",
+   "ref": "Cross_Body_Hammer_Curl",
+   "photos": [
+    "photos/cross_body_hammer_curl/0.webp",
+    "photos/cross_body_hammer_curl/1.webp"
+   ]
+  },
+  "crunch_cable_kneeling": {
+   "kind": "namnq",
+   "ref": "cable-crunch",
+   "video": "namnq/cable-crunch.mp4"
+  },
+  "cuban_press": {
+   "kind": "photos",
+   "ref": "Cuban_Press",
+   "photos": [
+    "photos/cuban_press/0.webp",
+    "photos/cuban_press/1.webp"
+   ]
+  },
+  "curl_bar": {
+   "kind": "namnq",
+   "ref": "standing-barbell-curl",
+   "video": "namnq/standing-barbell-curl.mp4"
+  },
+  "curl_concentration": {
+   "kind": "namnq",
+   "ref": "concentration-curl",
+   "video": "namnq/concentration-curl.mp4"
+  },
+  "curl_db": {
+   "kind": "namnq",
+   "ref": "alternating-standing-dumbbell-curl",
+   "video": "namnq/alternating-standing-dumbbell-curl.mp4"
+  },
+  "curl_db_preacher": {
+   "kind": "namnq",
+   "ref": "dumbbell-hammer-preacher-curl",
+   "video": "namnq/dumbbell-hammer-preacher-curl.mp4"
+  },
+  "curl_reverse": {
+   "kind": "namnq",
+   "ref": "reverse-grip-barbell-curl",
+   "video": "namnq/reverse-grip-barbell-curl.mp4"
+  },
+  "curl_wrist": {
+   "kind": "namnq",
+   "ref": "seated-barbell-wrist-curl",
+   "video": "namnq/seated-barbell-wrist-curl.mp4"
+  },
+  "curl_wrist_reverse": {
+   "kind": "namnq",
+   "ref": "reverse-barbell-wrist-curl",
+   "video": "namnq/reverse-barbell-wrist-curl.mp4"
+  },
+  "curtsy_lunge": {
+   "kind": "namnq",
+   "ref": "curtsy-lunge",
+   "video": "namnq/curtsy-lunge.mp4"
+  },
+  "db_bent_row": {
+   "kind": "namnq",
+   "ref": "bent-over-dumbbell-row",
+   "video": "namnq/bent-over-dumbbell-row.mp4"
+  },
+  "db_press": {
+   "kind": "namnq",
+   "ref": "seated-dumbbell-press",
+   "video": "namnq/seated-dumbbell-press.mp4"
+  },
+  "dead_bug": {
+   "kind": "namnq",
+   "ref": "dead-bug",
+   "video": "namnq/dead-bug.mp4"
+  },
+  "deadlift": {
+   "kind": "namnq",
+   "ref": "deadlifts",
+   "video": "namnq/deadlifts.mp4"
+  },
+  "deadlift_romanian": {
+   "kind": "photos",
+   "ref": "Romanian_Deadlift",
+   "photos": [
+    "photos/deadlift_romanian/0.webp",
+    "photos/deadlift_romanian/1.webp"
+   ]
+  },
+  "deadlift_stiff_leg": {
+   "kind": "namnq",
+   "ref": "stiff-leg-deadlift",
+   "video": "namnq/stiff-leg-deadlift.mp4"
+  },
+  "decline_crunch": {
+   "kind": "photos",
+   "ref": "Decline_Crunch",
+   "photos": [
+    "photos/decline_crunch/0.webp",
+    "photos/decline_crunch/1.webp"
+   ]
+  },
+  "dips_chest": {
+   "kind": "namnq",
+   "ref": "chest-dip",
+   "video": "namnq/chest-dip.mp4"
+  },
+  "dips_tricep": {
+   "kind": "namnq",
+   "ref": "weighted-tricep-dips",
+   "video": "namnq/weighted-tricep-dips.mp4"
+  },
+  "donkey_calf_raise": {
+   "kind": "namnq",
+   "ref": "donkey-calf-raise",
+   "video": "namnq/donkey-calf-raise.mp4"
+  },
+  "drag_curl": {
+   "kind": "photos",
+   "ref": "Drag_Curl",
+   "photos": [
+    "photos/drag_curl/0.webp",
+    "photos/drag_curl/1.webp"
+   ]
+  },
+  "external_rotation": {
+   "kind": "namnq",
+   "ref": "bench-supported-dumbbell-external-rotation",
+   "video": "namnq/bench-supported-dumbbell-external-rotation.mp4"
+  },
+  "face_pull": {
+   "kind": "namnq",
+   "ref": "cable-face-pull",
+   "video": "namnq/cable-face-pull.mp4"
+  },
+  "farmer_walk": {
+   "kind": "namnq",
+   "ref": "farmers-walk",
+   "video": "namnq/farmers-walk.mp4"
+  },
+  "farmers_walk": {
+   "kind": "photos",
+   "ref": "Farmers_Walk",
+   "photos": [
+    "photos/farmers_walk/0.webp",
+    "photos/farmers_walk/1.webp"
+   ]
+  },
+  "fire_hydrant": {
+   "kind": "namnq",
+   "ref": "fire-hydrant-circles",
+   "video": "namnq/fire-hydrant-circles.mp4"
+  },
+  "fly_db": {
+   "kind": "namnq",
+   "ref": "dumbbell-flys",
+   "video": "namnq/dumbbell-flys.mp4"
+  },
+  "frog_stretch": {
+   "kind": "namnq",
+   "ref": "rocking-frog-stretch",
+   "video": "namnq/rocking-frog-stretch.mp4"
+  },
+  "front_raise_db": {
+   "kind": "namnq",
+   "ref": "dumbbell-front-raise",
+   "video": "namnq/dumbbell-front-raise.mp4"
+  },
+  "front_squat": {
+   "kind": "namnq",
+   "ref": "front-squat",
+   "video": "namnq/front-squat.mp4"
+  },
+  "front_squat_clean_grip": {
+   "kind": "photos",
+   "ref": "Front_Squat_Clean_Grip",
+   "photos": [
+    "photos/front_squat_clean_grip/0.webp",
+    "photos/front_squat_clean_grip/1.webp"
+   ]
+  },
+  "glute_bridge": {
+   "kind": "namnq",
+   "ref": "bodyweight-glute-bridge",
+   "video": "namnq/bodyweight-glute-bridge.mp4"
+  },
+  "glute_ham_raise": {
+   "kind": "namnq",
+   "ref": "glute-ham-raise",
+   "video": "namnq/glute-ham-raise.mp4"
+  },
+  "goblet_squat": {
+   "kind": "namnq",
+   "ref": "dumbbell-goblet-squat",
+   "video": "namnq/dumbbell-goblet-squat.mp4"
+  },
+  "good_morning": {
+   "kind": "namnq",
+   "ref": "good-mornings",
+   "video": "namnq/good-mornings.mp4"
+  },
+  "hack_squat": {
+   "kind": "namnq",
+   "ref": "machine-hack-squat",
+   "video": "namnq/machine-hack-squat.mp4"
+  },
+  "hammer_curl": {
+   "kind": "namnq",
+   "ref": "standing-hammer-curl",
+   "video": "namnq/standing-hammer-curl.mp4"
+  },
+  "hang_clean": {
+   "kind": "photos",
+   "ref": "Hang_Clean",
+   "photos": [
+    "photos/hang_clean/0.webp",
+    "photos/hang_clean/1.webp"
+   ]
+  },
+  "hang_snatch": {
+   "kind": "photos",
+   "ref": "Hang_Snatch",
+   "photos": [
+    "photos/hang_snatch/0.webp",
+    "photos/hang_snatch/1.webp"
+   ]
+  },
+  "hanging_leg_raise": {
+   "kind": "photos",
+   "ref": "Hanging_Leg_Raise",
+   "photos": [
+    "photos/hanging_leg_raise/0.webp",
+    "photos/hanging_leg_raise/1.webp"
+   ]
+  },
+  "hip_90_90": {
+   "kind": "namnq",
+   "ref": "90-90-hip-crossover",
+   "video": "namnq/90-90-hip-crossover.mp4"
+  },
+  "hip_abduction_machine": {
+   "kind": "namnq",
+   "ref": "hip-abduction-machine",
+   "video": "namnq/hip-abduction-machine.mp4"
+  },
+  "hip_thrust_barbell": {
+   "kind": "namnq",
+   "ref": "barbell-hip-thrust",
+   "video": "namnq/barbell-hip-thrust.mp4"
+  },
+  "incline_bar": {
+   "kind": "namnq",
+   "ref": "incline-bench-press",
+   "video": "namnq/incline-bench-press.mp4"
+  },
+  "incline_db": {
+   "kind": "namnq",
+   "ref": "incline-dumbbell-bench-press",
+   "video": "namnq/incline-dumbbell-bench-press.mp4"
+  },
+  "incline_db_curl": {
+   "kind": "namnq",
+   "ref": "incline-dumbbell-curl",
+   "video": "namnq/incline-dumbbell-curl.mp4"
+  },
+  "jerk_balance": {
+   "kind": "photos",
+   "ref": "Jerk_Balance",
+   "photos": [
+    "photos/jerk_balance/0.webp",
+    "photos/jerk_balance/1.webp"
+   ]
+  },
+  "jm_press": {
+   "kind": "photos",
+   "ref": "JM_Press",
+   "photos": [
+    "photos/jm_press/0.webp",
+    "photos/jm_press/1.webp"
+   ]
+  },
+  "jump_squat": {
+   "kind": "namnq",
+   "ref": "bodyweight-jump-squat",
+   "video": "namnq/bodyweight-jump-squat.mp4"
+  },
+  "keg_load": {
+   "kind": "photos",
+   "ref": "Keg_Load",
+   "photos": [
+    "photos/keg_load/0.webp",
+    "photos/keg_load/1.webp"
+   ]
+  },
+  "kickback": {
+   "kind": "namnq",
+   "ref": "tricep-kickback",
+   "video": "namnq/tricep-kickback.mp4"
+  },
+  "lateral_bound": {
+   "kind": "photos",
+   "ref": "Lateral_Bound",
+   "photos": [
+    "photos/lateral_bound/0.webp",
+    "photos/lateral_bound/1.webp"
+   ]
+  },
+  "lateral_raise": {
+   "kind": "namnq",
+   "ref": "dumbbell-lateral-raise",
+   "video": "namnq/dumbbell-lateral-raise.mp4"
+  },
+  "lateral_raise_cable": {
+   "kind": "namnq",
+   "ref": "two-arm-cable-lateral-raise",
+   "video": "namnq/two-arm-cable-lateral-raise.mp4"
+  },
+  "leg_ext": {
+   "kind": "namnq",
+   "ref": "leg-extension",
+   "video": "namnq/leg-extension.mp4"
+  },
+  "leg_press": {
+   "kind": "namnq",
+   "ref": "leg-press",
+   "video": "namnq/leg-press.mp4"
+  },
+  "leg_raise": {
+   "kind": "namnq",
+   "ref": "lying-floor-leg-raise",
+   "video": "namnq/lying-floor-leg-raise.mp4"
+  },
+  "lunge_lateral": {
+   "kind": "namnq",
+   "ref": "alternating-lateral-lunge-with-overhead-reach",
+   "video": "namnq/alternating-lateral-lunge-with-overhead-reach.mp4"
+  },
+  "lunge_walking_db": {
+   "kind": "namnq",
+   "ref": "dumbbell-walking-lunge",
+   "video": "namnq/dumbbell-walking-lunge.mp4"
+  },
+  "lying_leg_curl": {
+   "kind": "namnq",
+   "ref": "leg-curl",
+   "video": "namnq/leg-curl.mp4"
+  },
+  "muscle_snatch": {
+   "kind": "photos",
+   "ref": "Muscle_Snatch",
+   "photos": [
+    "photos/muscle_snatch/0.webp",
+    "photos/muscle_snatch/1.webp"
+   ]
+  },
+  "muscle_up": {
+   "kind": "photos",
+   "ref": "Muscle_Up",
+   "photos": [
+    "photos/muscle_up/0.webp",
+    "photos/muscle_up/1.webp"
+   ]
+  },
+  "nordic_curl": {
+   "kind": "namnq",
+   "ref": "nordic-hamstring-curl",
+   "video": "namnq/nordic-hamstring-curl.mp4"
+  },
+  "ohp": {
+   "kind": "namnq",
+   "ref": "military-press",
+   "video": "namnq/military-press.mp4"
+  },
+  "overhead_squat": {
+   "kind": "photos",
+   "ref": "Overhead_Squat",
+   "photos": [
+    "photos/overhead_squat/0.webp",
+    "photos/overhead_squat/1.webp"
+   ]
+  },
+  "overhead_tricep_db_both": {
+   "kind": "namnq",
+   "ref": "two-arm-dumbbell-extension",
+   "video": "namnq/two-arm-dumbbell-extension.mp4"
+  },
+  "pallof_press": {
+   "kind": "photos",
+   "ref": "Pallof_Press",
+   "photos": [
+    "photos/pallof_press/0.webp",
+    "photos/pallof_press/1.webp"
+   ]
+  },
+  "pec_deck": {
+   "kind": "namnq",
+   "ref": "pec-dec",
+   "video": "namnq/pec-dec.mp4"
+  },
+  "pistol_squat": {
+   "kind": "photos",
+   "ref": "Pistol_Squat",
+   "photos": [
+    "photos/pistol_squat/0.webp",
+    "photos/pistol_squat/1.webp"
+   ]
+  },
+  "plank": {
+   "kind": "photos",
+   "ref": "Plank",
+   "photos": [
+    "photos/plank/0.webp",
+    "photos/plank/1.webp"
+   ]
+  },
+  "plank_side": {
+   "kind": "namnq",
+   "ref": "side-plank-with-hip-dip",
+   "video": "namnq/side-plank-with-hip-dip.mp4"
+  },
+  "plate_pinch": {
+   "kind": "namnq",
+   "ref": "plate-pinch-carry",
+   "video": "namnq/plate-pinch-carry.mp4"
+  },
+  "power_clean": {
+   "kind": "photos",
+   "ref": "Power_Clean",
+   "photos": [
+    "photos/power_clean/0.webp",
+    "photos/power_clean/1.webp"
+   ]
+  },
+  "power_snatch": {
+   "kind": "photos",
+   "ref": "Power_Snatch",
+   "photos": [
+    "photos/power_snatch/0.webp",
+    "photos/power_snatch/1.webp"
+   ]
+  },
+  "preacher_curl": {
+   "kind": "namnq",
+   "ref": "ez-bar-preacher-curl",
+   "video": "namnq/ez-bar-preacher-curl.mp4"
+  },
+  "pulldown": {
+   "kind": "namnq",
+   "ref": "lat-pull-down",
+   "video": "namnq/lat-pull-down.mp4"
+  },
+  "pulldown_rev": {
+   "kind": "namnq",
+   "ref": "reverse-grip-lat-pull-down",
+   "video": "namnq/reverse-grip-lat-pull-down.mp4"
+  },
+  "pulldown_vbar": {
+   "kind": "namnq",
+   "ref": "v-bar-pull-down",
+   "video": "namnq/v-bar-pull-down.mp4"
+  },
+  "pullup": {
+   "kind": "photos",
+   "ref": "Pullups",
+   "photos": [
+    "photos/pullup/0.webp",
+    "photos/pullup/1.webp"
+   ]
+  },
+  "pullup_wide": {
+   "kind": "namnq",
+   "ref": "wide-grip-pull-up",
+   "video": "namnq/wide-grip-pull-up.mp4"
+  },
+  "push_press": {
+   "kind": "photos",
+   "ref": "Push_Press",
+   "photos": [
+    "photos/push_press/0.webp",
+    "photos/push_press/1.webp"
+   ]
+  },
+  "pushup": {
+   "kind": "namnq",
+   "ref": "push-up",
+   "video": "namnq/push-up.mp4"
+  },
+  "rdl_db": {
+   "kind": "namnq",
+   "ref": "dumbbell-romanian-deadlift",
+   "video": "namnq/dumbbell-romanian-deadlift.mp4"
+  },
+  "rear_delt_fly": {
+   "kind": "namnq",
+   "ref": "bent-over-dumbbell-reverse-fly",
+   "video": "namnq/bent-over-dumbbell-reverse-fly.mp4"
+  },
+  "rear_delt_fly_cable": {
+   "kind": "namnq",
+   "ref": "bent-over-low-pulley-rear-delt-fly",
+   "video": "namnq/bent-over-low-pulley-rear-delt-fly.mp4"
+  },
+  "rear_delt_machine": {
+   "kind": "namnq",
+   "ref": "machine-reverse-fly",
+   "video": "namnq/machine-reverse-fly.mp4"
+  },
+  "rope_climb": {
+   "kind": "photos",
+   "ref": "Rope_Climb",
+   "photos": [
+    "photos/rope_climb/0.webp",
+    "photos/rope_climb/1.webp"
+   ]
+  },
+  "row_bar": {
+   "kind": "namnq",
+   "ref": "bent-over-row",
+   "video": "namnq/bent-over-row.mp4"
+  },
+  "row_chest_supported": {
+   "kind": "namnq",
+   "ref": "chest-supported-dumbbell-row",
+   "video": "namnq/chest-supported-dumbbell-row.mp4"
+  },
+  "row_db": {
+   "kind": "namnq",
+   "ref": "tripod-dumbbell-row",
+   "video": "namnq/tripod-dumbbell-row.mp4"
+  },
+  "row_inverted": {
+   "kind": "namnq",
+   "ref": "high-inverted-row",
+   "video": "namnq/high-inverted-row.mp4"
+  },
+  "row_machine_high": {
+   "kind": "namnq",
+   "ref": "machine-row",
+   "video": "namnq/machine-row.mp4"
+  },
+  "row_pendlay": {
+   "kind": "namnq",
+   "ref": "pendlay-row",
+   "video": "namnq/pendlay-row.mp4"
+  },
+  "row_tbar": {
+   "kind": "namnq",
+   "ref": "machine-t-bar-row",
+   "video": "namnq/machine-t-bar-row.mp4"
+  },
+  "rowing_machine": {
+   "kind": "namnq",
+   "ref": "concept-2-rowing-machine",
+   "video": "namnq/concept-2-rowing-machine.mp4"
+  },
+  "russian_twist": {
+   "kind": "photos",
+   "ref": "Russian_Twist",
+   "photos": [
+    "photos/russian_twist/0.webp",
+    "photos/russian_twist/1.webp"
+   ]
+  },
+  "sandbag_load": {
+   "kind": "photos",
+   "ref": "Sandbag_Load",
+   "photos": [
+    "photos/sandbag_load/0.webp",
+    "photos/sandbag_load/1.webp"
+   ]
+  },
+  "seated_leg_curl": {
+   "kind": "namnq",
+   "ref": "seated-leg-curl",
+   "video": "namnq/seated-leg-curl.mp4"
+  },
+  "seated_row": {
+   "kind": "namnq",
+   "ref": "seated-cable-row",
+   "video": "namnq/seated-cable-row.mp4"
+  },
+  "shrimp_squat": {
+   "kind": "photos",
+   "ref": "Shrimp_Squat",
+   "photos": [
+    "photos/shrimp_squat/0.webp",
+    "photos/shrimp_squat/1.webp"
+   ]
+  },
+  "shrug_bar": {
+   "kind": "namnq",
+   "ref": "barbell-shrug",
+   "video": "namnq/barbell-shrug.mp4"
+  },
+  "shrug_behind": {
+   "kind": "namnq",
+   "ref": "behind-the-back-barbell-shrug",
+   "video": "namnq/behind-the-back-barbell-shrug.mp4"
+  },
+  "shrug_cable": {
+   "kind": "namnq",
+   "ref": "cable-shrug",
+   "video": "namnq/cable-shrug.mp4"
+  },
+  "shrug_db": {
+   "kind": "namnq",
+   "ref": "dumbbell-shrug",
+   "video": "namnq/dumbbell-shrug.mp4"
+  },
+  "single_arm_cable_press": {
+   "kind": "namnq",
+   "ref": "one-arm-cable-extension",
+   "video": "namnq/one-arm-cable-extension.mp4"
+  },
+  "situp": {
+   "kind": "namnq",
+   "ref": "sit-up",
+   "video": "namnq/sit-up.mp4"
+  },
+  "skullcrusher": {
+   "kind": "namnq",
+   "ref": "ez-bar-skullcrusher",
+   "video": "namnq/ez-bar-skullcrusher.mp4"
+  },
+  "sled_push": {
+   "kind": "photos",
+   "ref": "Sled_Push",
+   "photos": [
+    "photos/sled_push/0.webp",
+    "photos/sled_push/1.webp"
+   ]
+  },
+  "snatch": {
+   "kind": "photos",
+   "ref": "Snatch",
+   "photos": [
+    "photos/snatch/0.webp",
+    "photos/snatch/1.webp"
+   ]
+  },
+  "snatch_balance": {
+   "kind": "photos",
+   "ref": "Snatch_Balance",
+   "photos": [
+    "photos/snatch_balance/0.webp",
+    "photos/snatch_balance/1.webp"
+   ]
+  },
+  "snatch_deadlift": {
+   "kind": "photos",
+   "ref": "Snatch_Deadlift",
+   "photos": [
+    "photos/snatch_deadlift/0.webp",
+    "photos/snatch_deadlift/1.webp"
+   ]
+  },
+  "snatch_pull": {
+   "kind": "photos",
+   "ref": "Snatch_Pull",
+   "photos": [
+    "photos/snatch_pull/0.webp",
+    "photos/snatch_pull/1.webp"
+   ]
+  },
+  "spider_curl": {
+   "kind": "photos",
+   "ref": "Spider_Curl",
+   "photos": [
+    "photos/spider_curl/0.webp",
+    "photos/spider_curl/1.webp"
+   ]
+  },
+  "split_jerk": {
+   "kind": "photos",
+   "ref": "Split_Jerk",
+   "photos": [
+    "photos/split_jerk/0.webp",
+    "photos/split_jerk/1.webp"
+   ]
+  },
+  "squat": {
+   "kind": "namnq",
+   "ref": "barbell-back-squat",
+   "video": "namnq/barbell-back-squat.mp4"
+  },
+  "straight_arm_pulldown": {
+   "kind": "namnq",
+   "ref": "straight-arm-lat-pull-down",
+   "video": "namnq/straight-arm-lat-pull-down.mp4"
+  },
+  "suitcase_carry": {
+   "kind": "photos",
+   "ref": "Suitcase_Carry",
+   "photos": [
+    "photos/suitcase_carry/0.webp"
+   ]
+  },
+  "tate_press": {
+   "kind": "photos",
+   "ref": "Tate_Press",
+   "photos": [
+    "photos/tate_press/0.webp",
+    "photos/tate_press/1.webp"
+   ]
+  },
+  "thoracic_rotation": {
+   "kind": "namnq",
+   "ref": "quadruped-extension-rotation",
+   "video": "namnq/quadruped-extension-rotation.mp4"
+  },
+  "tibialis_raise_weighted": {
+   "kind": "namnq",
+   "ref": "45-degree-toe-raise",
+   "video": "namnq/45-degree-toe-raise.mp4"
+  },
+  "tire_flip": {
+   "kind": "photos",
+   "ref": "Tire_Flip",
+   "photos": [
+    "photos/tire_flip/0.webp",
+    "photos/tire_flip/1.webp"
+   ]
+  },
+  "tricep_pushdown_bar": {
+   "kind": "namnq",
+   "ref": "cable-tricep-extension-with-v-bar",
+   "video": "namnq/cable-tricep-extension-with-v-bar.mp4"
+  },
+  "upright_row": {
+   "kind": "namnq",
+   "ref": "barbell-upright-row",
+   "video": "namnq/barbell-upright-row.mp4"
+  },
+  "wall_sit": {
+   "kind": "photos",
+   "ref": "Wall_Sit",
+   "photos": [
+    "photos/wall_sit/0.webp",
+    "photos/wall_sit/1.webp"
+   ]
+  },
+  "wrist_curl": {
+   "kind": "photos",
+   "ref": "Seated_Palm-Up_Barbell_Wrist_Curl",
+   "photos": [
+    "photos/wrist_curl/0.webp",
+    "photos/wrist_curl/1.webp"
+   ]
+  },
+  "wrist_curl_db": {
+   "kind": "namnq",
+   "ref": "dumbbell-wrist-curl",
+   "video": "namnq/dumbbell-wrist-curl.mp4"
+  },
+  "wrist_roller": {
+   "kind": "photos",
+   "ref": "Wrist_Roller",
+   "photos": [
+    "photos/wrist_roller/0.webp",
+    "photos/wrist_roller/1.webp"
+   ]
+  },
+  "yoke_walk": {
+   "kind": "photos",
+   "ref": "Yoke_Walk",
+   "photos": [
+    "photos/yoke_walk/0.webp",
+    "photos/yoke_walk/1.webp"
+   ]
+  },
+  "zottman_curl": {
+   "kind": "photos",
+   "ref": "Zottman_Curl",
+   "photos": [
+    "photos/zottman_curl/0.webp",
+    "photos/zottman_curl/1.webp"
+   ]
+  }
+ },
+ "assets": {
+  "namnq/45-degree-leg-press-calf-raise.mp4": {
+   "bytes": 757410,
+   "sha256": "4b986a6c86916f7044c3381e2577024524eb2b305994a466606b2cce1b76f38d",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/45-degree-leg-press-calf-raise.mp4",
+   "sourceRef": "45-degree-leg-press-calf-raise",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/45-degree-toe-raise.mp4": {
+   "bytes": 198693,
+   "sha256": "cdbfbba8fd3ab73c196e56f525dc324e42a865facd53b16445623aa4571c466c",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 3.8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/45-degree-toe-raise.mp4",
+   "sourceRef": "45-degree-toe-raise",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/90-90-hip-crossover.mp4": {
+   "bytes": 349763,
+   "sha256": "fa10251364c4b513314afababd053ac070008a2973b601fec2e1689a5ed8d4c8",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/90-90-hip-crossover.mp4",
+   "sourceRef": "90-90-hip-crossover",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/abdominal-barbell-rollouts.mp4": {
+   "bytes": 519049,
+   "sha256": "69dc3b52cfe51a0b028502897a0011a1727d557a975dd943b467bc6a6cd3bfff",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/abdominal-barbell-rollouts.mp4",
+   "sourceRef": "abdominal-barbell-rollouts",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/alternating-lateral-lunge-with-overhead-reach.mp4": {
+   "bytes": 756229,
+   "sha256": "d84a87b56c24cc22321ed6984e7966aa89c84583d262fadbb2aa2b94678df06e",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/alternating-lateral-lunge-with-overhead-reach.mp4",
+   "sourceRef": "alternating-lateral-lunge-with-overhead-reach",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/alternating-standing-dumbbell-curl.mp4": {
+   "bytes": 211959,
+   "sha256": "0465b43c0d93f74cb0428bdff85ad026471d08939a388dd43942b98ee482b4dd",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/alternating-standing-dumbbell-curl.mp4",
+   "sourceRef": "alternating-standing-dumbbell-curl",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/barbell-back-squat.mp4": {
+   "bytes": 589793,
+   "sha256": "efeb07ad150adda0c4fb9c54ef8935d6ba72b20cbb9eb44fe83048b0725163f6",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/barbell-back-squat.mp4",
+   "sourceRef": "barbell-back-squat",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/barbell-bench-press.mp4": {
+   "bytes": 413322,
+   "sha256": "2f0a6b3de577c7dddebfd961cc5adc0830e0075139e1d9712baedfb837cb137d",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 5.7,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/barbell-bench-press.mp4",
+   "sourceRef": "barbell-bench-press",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/barbell-hip-thrust.mp4": {
+   "bytes": 479580,
+   "sha256": "5a398e255028ed9b9344872d33cc23b0df577665b03ae6590c808cc7f8510e44",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 7,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/barbell-hip-thrust.mp4",
+   "sourceRef": "barbell-hip-thrust",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/barbell-shrug.mp4": {
+   "bytes": 361259,
+   "sha256": "af3f75530fcbc75d97529a03b2bfeff3729abfb9046752f1a712d848997e046f",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.3,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/barbell-shrug.mp4",
+   "sourceRef": "barbell-shrug",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/barbell-upright-row.mp4": {
+   "bytes": 303755,
+   "sha256": "1517a93fbd1233cbe3391f12d341728a364ad90985231e5ad3c49e69209ce51b",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.3,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/barbell-upright-row.mp4",
+   "sourceRef": "barbell-upright-row",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/behind-the-back-barbell-shrug.mp4": {
+   "bytes": 292361,
+   "sha256": "e1fb9dcb14fcf7eb95230ed86c09fbe2d15c516b0776ccd8caa6a8e78876a767",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/behind-the-back-barbell-shrug.mp4",
+   "sourceRef": "behind-the-back-barbell-shrug",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/bench-supported-dumbbell-external-rotation.mp4": {
+   "bytes": 443139,
+   "sha256": "276045046ad8ef47db0582562ec1f4293dcf759f582f59ef8c36d83db48a916f",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/bench-supported-dumbbell-external-rotation.mp4",
+   "sourceRef": "bench-supported-dumbbell-external-rotation",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/bent-over-dumbbell-reverse-fly.mp4": {
+   "bytes": 326201,
+   "sha256": "aff2bd08d4cb687f3e4f1918c8196b983d72cac1c8b33abe46c7d6ab0dc06b32",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/bent-over-dumbbell-reverse-fly.mp4",
+   "sourceRef": "bent-over-dumbbell-reverse-fly",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/bent-over-dumbbell-row.mp4": {
+   "bytes": 353855,
+   "sha256": "aa8bfae7fa0cd62065d6ebe61b766738bf4633f5cfa803b5c69f781cdc27d1c3",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/bent-over-dumbbell-row.mp4",
+   "sourceRef": "bent-over-dumbbell-row",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/bent-over-low-pulley-rear-delt-fly.mp4": {
+   "bytes": 630185,
+   "sha256": "70a0424e11f617fec9e10404f009c600210b77168f5a46a0db5f3f91262bf3dd",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/bent-over-low-pulley-rear-delt-fly.mp4",
+   "sourceRef": "bent-over-low-pulley-rear-delt-fly",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/bent-over-row.mp4": {
+   "bytes": 531910,
+   "sha256": "bc4a8c75c6a3896f7206dcc12b9c31059f3a5c697d135a6b917bdd78636a0157",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/bent-over-row.mp4",
+   "sourceRef": "bent-over-row",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/bodyweight-glute-bridge.mp4": {
+   "bytes": 430006,
+   "sha256": "2ba2116b8447ab7f59cc92d0792673ed8fcf00e5472b177cf95de28f12bd8cbe",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/bodyweight-glute-bridge.mp4",
+   "sourceRef": "bodyweight-glute-bridge",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/bodyweight-jump-squat.mp4": {
+   "bytes": 256900,
+   "sha256": "52585247b1c49ff894ecfd5baea108c0572bb4ab55a1262229b2766d383b9f58",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.3,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/bodyweight-jump-squat.mp4",
+   "sourceRef": "bodyweight-jump-squat",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/bulgarian-split-squat.mp4": {
+   "bytes": 411600,
+   "sha256": "fa41dcfd526d919426e7594e1d8ee9631cfe1b1581dcfd2e19e18ac37245f888",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 5.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/bulgarian-split-squat.mp4",
+   "sourceRef": "bulgarian-split-squat",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/cable-crossovers-bent-over.mp4": {
+   "bytes": 378862,
+   "sha256": "b87b1b3c4161d05eb769549ec8a6460160c0e6a067af5de8507f0cea218efa55",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.2,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/cable-crossovers-bent-over.mp4",
+   "sourceRef": "cable-crossovers-bent-over",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/cable-crunch.mp4": {
+   "bytes": 313121,
+   "sha256": "7374e778a3152726db2b3c0d8f9022bbeb4652ec502fc36991c26cb884dcaa6f",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.7,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/cable-crunch.mp4",
+   "sourceRef": "cable-crunch",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/cable-curl.mp4": {
+   "bytes": 208406,
+   "sha256": "784f3bc1c6a2f1f3c95f0cc32dac382bcb29885a0d4659f22e383e6eb17d130f",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.2,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/cable-curl.mp4",
+   "sourceRef": "cable-curl",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/cable-external-rotation.mp4": {
+   "bytes": 574595,
+   "sha256": "7fc7e0f6e93ac0522c5640c1891ad34b1e85f34040f187ad539f853532095af1",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/cable-external-rotation.mp4",
+   "sourceRef": "cable-external-rotation",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/cable-face-pull.mp4": {
+   "bytes": 615686,
+   "sha256": "de7c3b05146ac0042ea0d6786bea7aff06215c1580a82dfb64fc887e9b0948a0",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/cable-face-pull.mp4",
+   "sourceRef": "cable-face-pull",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/cable-glute-kickback.mp4": {
+   "bytes": 375376,
+   "sha256": "5f4f4a5dc5d43d609e26d8fde0920dcac55c4166819682e2e9effa82eaa07fe3",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/cable-glute-kickback.mp4",
+   "sourceRef": "cable-glute-kickback",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/cable-hip-abduction.mp4": {
+   "bytes": 350458,
+   "sha256": "de7685b61d4b5fead2a0b1e291621d90c8416a299b9bbe5a461ed152ccbd8050",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/cable-hip-abduction.mp4",
+   "sourceRef": "cable-hip-abduction",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/cable-hip-adduction.mp4": {
+   "bytes": 240830,
+   "sha256": "7200b1665c9ee59823099000c7918981b0fd108c47c5495405df68b8a0976a54",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/cable-hip-adduction.mp4",
+   "sourceRef": "cable-hip-adduction",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/cable-shrug.mp4": {
+   "bytes": 332890,
+   "sha256": "ec4f3203f1129311c1103ea657b306710be47f3105aeff896aaf1d6fc5ea83a0",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/cable-shrug.mp4",
+   "sourceRef": "cable-shrug",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/cable-tricep-extension-with-v-bar.mp4": {
+   "bytes": 494811,
+   "sha256": "a7a3a90900cd982de26ca8fd1d2c149128800100ee501665909da4be922a2ebc",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 7.7,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/cable-tricep-extension-with-v-bar.mp4",
+   "sourceRef": "cable-tricep-extension-with-v-bar",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/chest-dip.mp4": {
+   "bytes": 503569,
+   "sha256": "0996d992fec2fd8cb5ca48155a78118d72bc0dbec3cdd59a60a531faf5f303fd",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 7.7,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/chest-dip.mp4",
+   "sourceRef": "chest-dip",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/chest-supported-dumbbell-row.mp4": {
+   "bytes": 369461,
+   "sha256": "4e6df37eb4caad810ec4594e75193c00ee6f3e7bcd1549f3962b30cd9bc4f8a6",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 5.7,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/chest-supported-dumbbell-row.mp4",
+   "sourceRef": "chest-supported-dumbbell-row",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/chin-up.mp4": {
+   "bytes": 356268,
+   "sha256": "7621aa71a20fcf499fce6ea76aad0c85aca0a949321450c27a510e635d3515d2",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.7,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/chin-up.mp4",
+   "sourceRef": "chin-up",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/close-grip-bench-press.mp4": {
+   "bytes": 544845,
+   "sha256": "8fd6eebecac7baf42150feb653f76e74aa1b638a6eec74b991dac77a2a237217",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/close-grip-bench-press.mp4",
+   "sourceRef": "close-grip-bench-press",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/concentration-curl.mp4": {
+   "bytes": 285341,
+   "sha256": "8ce4282a35987420098402610b27774f364bf76465359010a6fe0a65754ac6b0",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/concentration-curl.mp4",
+   "sourceRef": "concentration-curl",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/concept-2-rowing-machine.mp4": {
+   "bytes": 338748,
+   "sha256": "8030ca48e72cb01c7c1ba991c430ab6e19cdd4128004498e10abbd027892d501",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/concept-2-rowing-machine.mp4",
+   "sourceRef": "concept-2-rowing-machine",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/curtsy-lunge.mp4": {
+   "bytes": 404049,
+   "sha256": "025f18c28b29605cc0702d4bfa92298dcd4e9f5a51d6a5f9971ecb7341503b1e",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 5.7,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/curtsy-lunge.mp4",
+   "sourceRef": "curtsy-lunge",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/dead-bug.mp4": {
+   "bytes": 353641,
+   "sha256": "27b74c4a755772f519b1a8a2ddf9539680f64a2ae781c8c4afc1a42d8738eb10",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.7,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/dead-bug.mp4",
+   "sourceRef": "dead-bug",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/deadlifts.mp4": {
+   "bytes": 683545,
+   "sha256": "20e2f6fd753ad81b4d4e55a03104afafd457cdda586e97c8cb843343c1c93c88",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 10.2,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/deadlifts.mp4",
+   "sourceRef": "deadlifts",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/donkey-calf-raise.mp4": {
+   "bytes": 180127,
+   "sha256": "5042fb1f76c6deefaf0077242e997ed5935e632e13dad9132b2c2f52ffc58091",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.3,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/donkey-calf-raise.mp4",
+   "sourceRef": "donkey-calf-raise",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/dumbbell-bench-press.mp4": {
+   "bytes": 535961,
+   "sha256": "4a672966883d6720d51e95463ea0d2ea3f21aa4446ce3577dfd51e223f176dc9",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 7.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/dumbbell-bench-press.mp4",
+   "sourceRef": "dumbbell-bench-press",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/dumbbell-flys.mp4": {
+   "bytes": 430524,
+   "sha256": "4f975e1e0f79a0eae5aed5537d7b96c50a80b4145ba606122fe3e42dabf9788c",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/dumbbell-flys.mp4",
+   "sourceRef": "dumbbell-flys",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/dumbbell-front-raise.mp4": {
+   "bytes": 226708,
+   "sha256": "a2be213665391bac98160f393eeb22001e630615106b1d64707c4a817f1de26b",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.3,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/dumbbell-front-raise.mp4",
+   "sourceRef": "dumbbell-front-raise",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/dumbbell-goblet-squat.mp4": {
+   "bytes": 306857,
+   "sha256": "39c0a81cbc21d9fc99ceb5e25abafb519eb50e7b88c89e82c4a2a461e1e09cd8",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.2,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/dumbbell-goblet-squat.mp4",
+   "sourceRef": "dumbbell-goblet-squat",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/dumbbell-hammer-preacher-curl.mp4": {
+   "bytes": 685184,
+   "sha256": "8312c3981a89228e6d3632be292dde90e8c53be68249c6dce313a05a5f37754d",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 7.7,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/dumbbell-hammer-preacher-curl.mp4",
+   "sourceRef": "dumbbell-hammer-preacher-curl",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/dumbbell-lateral-raise.mp4": {
+   "bytes": 317798,
+   "sha256": "a9add5a9e8d0aaa4b5667bc11e3422c802a3a35942011de18cfd04b37d1f3e18",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/dumbbell-lateral-raise.mp4",
+   "sourceRef": "dumbbell-lateral-raise",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/dumbbell-romanian-deadlift.mp4": {
+   "bytes": 432524,
+   "sha256": "b98fb5cffd6af912510759e65e478db1bfaab5e52f36adcf76f5a61127464c95",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 9.3,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/dumbbell-romanian-deadlift.mp4",
+   "sourceRef": "dumbbell-romanian-deadlift",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/dumbbell-shrug.mp4": {
+   "bytes": 395334,
+   "sha256": "10a75b59e6f8a6fabe17a3d6541da6e252c22edfe266ccaf6765f5e40215d8fb",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/dumbbell-shrug.mp4",
+   "sourceRef": "dumbbell-shrug",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/dumbbell-walking-lunge.mp4": {
+   "bytes": 1015919,
+   "sha256": "81fe03943392ad354e34973107285a8d5077979eb0c9598baf7e0d5c1a771c06",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 12.7,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/dumbbell-walking-lunge.mp4",
+   "sourceRef": "dumbbell-walking-lunge",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/dumbbell-wrist-curl.mp4": {
+   "bytes": 339711,
+   "sha256": "4951f1e3b61583802c2a867af1d0114a0792bf92b4f56c4f3b338a2fc00ac02d",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/dumbbell-wrist-curl.mp4",
+   "sourceRef": "dumbbell-wrist-curl",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/ez-bar-preacher-curl.mp4": {
+   "bytes": 255007,
+   "sha256": "b6dd7b2640f636abd69620c67ff98852e3ed8ac368b29151914578f6d498d662",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/ez-bar-preacher-curl.mp4",
+   "sourceRef": "ez-bar-preacher-curl",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/ez-bar-skullcrusher.mp4": {
+   "bytes": 580309,
+   "sha256": "b921addf1f8e8417f7b62b4c8c47ca45b13edaaa34269429a7407902bb888ad1",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 7,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/ez-bar-skullcrusher.mp4",
+   "sourceRef": "ez-bar-skullcrusher",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/farmers-walk.mp4": {
+   "bytes": 727110,
+   "sha256": "469d4731aac5046ee4d9c3a9a71b6338f1f1065139e55519b5cdd54b10bda976",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/farmers-walk.mp4",
+   "sourceRef": "farmers-walk",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/fire-hydrant-circles.mp4": {
+   "bytes": 432945,
+   "sha256": "a0365104831fb9499a64f3d94aa5d92f768548faf63416f78f8566ab9e8153ec",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/fire-hydrant-circles.mp4",
+   "sourceRef": "fire-hydrant-circles",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/front-squat.mp4": {
+   "bytes": 585415,
+   "sha256": "803dc28e89b7708b14872c257f9b0f1773dfbcd216f1c9567aafd61c1704c92d",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/front-squat.mp4",
+   "sourceRef": "front-squat",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/glute-ham-raise.mp4": {
+   "bytes": 462694,
+   "sha256": "5d7c3eb7500ad686e98324ab006a02a0139adefeb6970825b14fbca453b56726",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/glute-ham-raise.mp4",
+   "sourceRef": "glute-ham-raise",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/good-mornings.mp4": {
+   "bytes": 441917,
+   "sha256": "bf14b80adcbdba7951b9260e0ce4851d5879f5008421a7cbd02115b34724d38b",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/good-mornings.mp4",
+   "sourceRef": "good-mornings",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/high-inverted-row.mp4": {
+   "bytes": 308009,
+   "sha256": "eb079422e93040573ab88b391741e758006fc682bc9412c7345709146a0b6e90",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/high-inverted-row.mp4",
+   "sourceRef": "high-inverted-row",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/hip-abduction-machine.mp4": {
+   "bytes": 404468,
+   "sha256": "8efc7033d7c6e8cc1b0f568ff3674a86ae0f522920537b6ee27040df4e10b7c2",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 5.7,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/hip-abduction-machine.mp4",
+   "sourceRef": "hip-abduction-machine",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/hyperextension.mp4": {
+   "bytes": 446825,
+   "sha256": "d42636a992b73dab6b2ffbf26abbd786c2922aa3039c619c555b908fea16347f",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/hyperextension.mp4",
+   "sourceRef": "hyperextension",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/incline-bench-press.mp4": {
+   "bytes": 491230,
+   "sha256": "862c4522582458244eaf207eb931fbd5e4f237f41f9f4842be80e11b667d85b4",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/incline-bench-press.mp4",
+   "sourceRef": "incline-bench-press",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/incline-dumbbell-bench-press.mp4": {
+   "bytes": 351295,
+   "sha256": "1918083b311ee0bf1d61c4d8c1faae086048bd277fef52882eba2edf1b894ff7",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/incline-dumbbell-bench-press.mp4",
+   "sourceRef": "incline-dumbbell-bench-press",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/incline-dumbbell-curl.mp4": {
+   "bytes": 568802,
+   "sha256": "515edca026978f7305e566403a578d19a203712fe2ac4e6c8fde4a9b8ef07e22",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/incline-dumbbell-curl.mp4",
+   "sourceRef": "incline-dumbbell-curl",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/lat-pull-down.mp4": {
+   "bytes": 488608,
+   "sha256": "6e036970d11a21751ff82f0f510210aadd735fed2028dfd048d75ae19d35942f",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/lat-pull-down.mp4",
+   "sourceRef": "lat-pull-down",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/leg-curl.mp4": {
+   "bytes": 605437,
+   "sha256": "f2c552258d97140b0e0b7265f29c97747389994f2f196737dc97b28859c5fbe8",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 7.3,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/leg-curl.mp4",
+   "sourceRef": "leg-curl",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/leg-extension.mp4": {
+   "bytes": 406584,
+   "sha256": "837dc42bc25d63d57acd710e34bbd370fabc480043c808496547c33cd49b6c5e",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/leg-extension.mp4",
+   "sourceRef": "leg-extension",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/leg-press.mp4": {
+   "bytes": 667366,
+   "sha256": "8c176158b027eef44a33513b04cf83559605ce1b5237b48eeaf1fb9d03fcca76",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/leg-press.mp4",
+   "sourceRef": "leg-press",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/low-wood-chop.mp4": {
+   "bytes": 313853,
+   "sha256": "e9c1a4cb43d322eb6a6f64c6e950cdf2993cecaca03af498acecb05319367033",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/low-wood-chop.mp4",
+   "sourceRef": "low-wood-chop",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/lying-floor-leg-raise.mp4": {
+   "bytes": 593734,
+   "sha256": "00d60f108cf9e28b55ca1871c777d78359f6bfb070ca604ee8074a2028f36716",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/lying-floor-leg-raise.mp4",
+   "sourceRef": "lying-floor-leg-raise",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/machine-hack-squat.mp4": {
+   "bytes": 750603,
+   "sha256": "2ffcdc5d4cbf60039907ac528d9d1c20dc10c0752febaadb76fd7a72cc87b984",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/machine-hack-squat.mp4",
+   "sourceRef": "machine-hack-squat",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/machine-reverse-fly.mp4": {
+   "bytes": 526678,
+   "sha256": "096573d56c66719f43959edf49d1bd4f341938824ca9ebd16ffa9d9f0608f4d0",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 7.7,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/machine-reverse-fly.mp4",
+   "sourceRef": "machine-reverse-fly",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/machine-row.mp4": {
+   "bytes": 447916,
+   "sha256": "e460b295ca61837a8ce2644cb7907b3d9d8eb1d873063be17f567258dc151e98",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 9.3,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/machine-row.mp4",
+   "sourceRef": "machine-row",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/machine-t-bar-row.mp4": {
+   "bytes": 529219,
+   "sha256": "f9d7e7011fc842dd6cdf97cbb96764370a2545ed170fdf83d631fb8c0b5c61cf",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 7.2,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/machine-t-bar-row.mp4",
+   "sourceRef": "machine-t-bar-row",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/military-press.mp4": {
+   "bytes": 570359,
+   "sha256": "58ea0205a5fa98cd3d5ecb9dc5f1d8ec198a7b5336b505918a0ae4f7df3d1320",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/military-press.mp4",
+   "sourceRef": "military-press",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/nordic-hamstring-curl.mp4": {
+   "bytes": 625988,
+   "sha256": "ebe48b779a3e0d6d05ae6da4c0e169141ad6ac0d8f79b07378d9165082df044a",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/nordic-hamstring-curl.mp4",
+   "sourceRef": "nordic-hamstring-curl",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/one-arm-cable-extension.mp4": {
+   "bytes": 251391,
+   "sha256": "493d1f2587bbb45bc373c6c6bef04838c81e0e5bb5569725c4bb05c245ba0ef7",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/one-arm-cable-extension.mp4",
+   "sourceRef": "one-arm-cable-extension",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/pec-dec.mp4": {
+   "bytes": 443061,
+   "sha256": "eab821cb993f91877c6c13b720b0caac3277483c32e827dd0a2f75119f705537",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.3,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/pec-dec.mp4",
+   "sourceRef": "pec-dec",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/pendlay-row.mp4": {
+   "bytes": 381558,
+   "sha256": "c9411897cf43581ea0f216534d223a085361e481bd367a67a9e331b53ffa0c41",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/pendlay-row.mp4",
+   "sourceRef": "pendlay-row",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/plate-pinch-carry.mp4": {
+   "bytes": 847319,
+   "sha256": "75f5420784ee68271090d8b997dc821515f0cd9bbdd8af9396114c5e82f30270",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/plate-pinch-carry.mp4",
+   "sourceRef": "plate-pinch-carry",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/push-up.mp4": {
+   "bytes": 454253,
+   "sha256": "ca962fe49ade5e3da1bcb4753c1cc477eecedec94acfad5fd20b8bab0f8d23a7",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.7,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/push-up.mp4",
+   "sourceRef": "push-up",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/quadruped-extension-rotation.mp4": {
+   "bytes": 324675,
+   "sha256": "1be7abb60932def2c4c10a4598ce10bcc569462a83e47f6cecb3576af4a13cd5",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/quadruped-extension-rotation.mp4",
+   "sourceRef": "quadruped-extension-rotation",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/reverse-barbell-wrist-curl.mp4": {
+   "bytes": 215872,
+   "sha256": "ee93c170f76cda9752dfc64ecb41c9b7b2ca3c0f2503ae45cff508d6187e2314",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/reverse-barbell-wrist-curl.mp4",
+   "sourceRef": "reverse-barbell-wrist-curl",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/reverse-grip-barbell-curl.mp4": {
+   "bytes": 370334,
+   "sha256": "e3b63ede814c7ca0ff6fd2d298741321212b222c9fac2021d1abcd5b74609ad8",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/reverse-grip-barbell-curl.mp4",
+   "sourceRef": "reverse-grip-barbell-curl",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/reverse-grip-lat-pull-down.mp4": {
+   "bytes": 430172,
+   "sha256": "b16904195b0a8e7c9a05fb86b56ed5c2a33b843af102e2fbb09ef887a28f4201",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/reverse-grip-lat-pull-down.mp4",
+   "sourceRef": "reverse-grip-lat-pull-down",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/rocking-frog-stretch.mp4": {
+   "bytes": 350385,
+   "sha256": "4cbb82dab9c22c01dc37b088cc13567071ef1a85fa86183361659d713a520f59",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/rocking-frog-stretch.mp4",
+   "sourceRef": "rocking-frog-stretch",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/seated-arnold-press.mp4": {
+   "bytes": 467885,
+   "sha256": "f4db3ae0da627ecf7130e4fdb026d04464b2981456ac366c498f3fa73eeb0006",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/seated-arnold-press.mp4",
+   "sourceRef": "seated-arnold-press",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/seated-barbell-wrist-curl.mp4": {
+   "bytes": 495081,
+   "sha256": "023ac9098f1ba04b0266954904ff5311bfa121a0530973e87d956856703c719b",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/seated-barbell-wrist-curl.mp4",
+   "sourceRef": "seated-barbell-wrist-curl",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/seated-cable-row.mp4": {
+   "bytes": 432526,
+   "sha256": "855c11d0f0d9ed68ee342208832d94c93e40f9ed9f799fcc86812cef38ad28ef",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 7.3,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/seated-cable-row.mp4",
+   "sourceRef": "seated-cable-row",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/seated-calf-raise.mp4": {
+   "bytes": 557530,
+   "sha256": "85c92922dd116ca5011688c9862b4bedad61095535dec1dd22dcd262a17682cd",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 5.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/seated-calf-raise.mp4",
+   "sourceRef": "seated-calf-raise",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/seated-dumbbell-press.mp4": {
+   "bytes": 311931,
+   "sha256": "3e263e993c217d4b4ca38667e6b2eb407f3334827933532766053e347cf5cb8a",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/seated-dumbbell-press.mp4",
+   "sourceRef": "seated-dumbbell-press",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/seated-leg-curl.mp4": {
+   "bytes": 530075,
+   "sha256": "f88603a2d40de9d742dccdccd88e44a7abb7d2504aa6dabb8b0c4098b829f2b0",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/seated-leg-curl.mp4",
+   "sourceRef": "seated-leg-curl",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/side-plank-with-hip-dip.mp4": {
+   "bytes": 188361,
+   "sha256": "e4ad2da691c03a946c35188c4d04391ed3d98df93b86f501d1575d94fbed743a",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/side-plank-with-hip-dip.mp4",
+   "sourceRef": "side-plank-with-hip-dip",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/sit-up.mp4": {
+   "bytes": 355090,
+   "sha256": "c627ecaf66037b3b7865dfa611c9d4f1db576758e625bb235bd537f5281bf314",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/sit-up.mp4",
+   "sourceRef": "sit-up",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/standing-barbell-curl.mp4": {
+   "bytes": 410834,
+   "sha256": "f4b18a0452de7b5fc10fe7fc8dd73ccda67204bd0bab788aef3bfcafe5f2b182",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/standing-barbell-curl.mp4",
+   "sourceRef": "standing-barbell-curl",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/standing-hammer-curl.mp4": {
+   "bytes": 268462,
+   "sha256": "f90a9a3afe400bb1a303244763a9ad49a933848c07ebb2f44303a4762594a97d",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/standing-hammer-curl.mp4",
+   "sourceRef": "standing-hammer-curl",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/standing-machine-calf-raise.mp4": {
+   "bytes": 457605,
+   "sha256": "722bcb2ff5d63b6a295d950bdd8b9013d961c289611946f1c207106deefc9844",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/standing-machine-calf-raise.mp4",
+   "sourceRef": "standing-machine-calf-raise",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/stiff-leg-deadlift.mp4": {
+   "bytes": 421810,
+   "sha256": "0eb070d20b01b5c6c53744ae0934c7d2f69f2fbc6303cf7a8b7d42fa05cfcc03",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/stiff-leg-deadlift.mp4",
+   "sourceRef": "stiff-leg-deadlift",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/straight-arm-lat-pull-down.mp4": {
+   "bytes": 641063,
+   "sha256": "fa032c542b06b7193fc0818077a4616f30ce8467c5aaef329535497407d9b966",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/straight-arm-lat-pull-down.mp4",
+   "sourceRef": "straight-arm-lat-pull-down",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/tricep-bench-dip.mp4": {
+   "bytes": 180688,
+   "sha256": "2bc5138d43ab168e6376f3b67678be615a945f58083d923cdef6b0d8b298db8a",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.3,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/tricep-bench-dip.mp4",
+   "sourceRef": "tricep-bench-dip",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/tricep-kickback.mp4": {
+   "bytes": 210278,
+   "sha256": "f81d3c1c927696b5f55e66a2992f5d8519d98378a6edd27315a86fa1fa6991a9",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/tricep-kickback.mp4",
+   "sourceRef": "tricep-kickback",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/tripod-dumbbell-row.mp4": {
+   "bytes": 388954,
+   "sha256": "dd4ef7edc4516c2f2ea46427e201d234ad1ce9c80a2d16cea8452721bcaa84c9",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/tripod-dumbbell-row.mp4",
+   "sourceRef": "tripod-dumbbell-row",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/two-arm-cable-lateral-raise.mp4": {
+   "bytes": 300973,
+   "sha256": "bbe5565fdfdc1be0b6a13156f505d6cfc74abea133d6aec0bba8964be95d983e",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/two-arm-cable-lateral-raise.mp4",
+   "sourceRef": "two-arm-cable-lateral-raise",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/two-arm-dumbbell-extension.mp4": {
+   "bytes": 301915,
+   "sha256": "e520632ae9f6ed6e3955badf6a4f4d125b33da962ce137a2080889546a9f82d4",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.3,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/two-arm-dumbbell-extension.mp4",
+   "sourceRef": "two-arm-dumbbell-extension",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/v-bar-pull-down.mp4": {
+   "bytes": 382119,
+   "sha256": "2bc902645780234d5010a37019fff90194e88ce7f3660a742676afd08f69ec13",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.5,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/v-bar-pull-down.mp4",
+   "sourceRef": "v-bar-pull-down",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/weighted-tricep-dips.mp4": {
+   "bytes": 349698,
+   "sha256": "3e25a2d9d5f7239b8aff969e3acebfcfd29e17192e7ef13ca1b50fbb4d8798ff",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 4.7,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/weighted-tricep-dips.mp4",
+   "sourceRef": "weighted-tricep-dips",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "namnq/wide-grip-pull-up.mp4": {
+   "bytes": 419675,
+   "sha256": "36cd4dd2c16527e1fc191e5f771a72dd28e4c4e66f8ad29b4af003c2f6ff4e93",
+   "kind": "namnq",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 5.8,
+   "bundle": true,
+   "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/wide-grip-pull-up.mp4",
+   "sourceRef": "wide-grip-pull-up",
+   "license": "CC0-1.0",
+   "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)"
+  },
+  "photos/adductor/0.webp": {
+   "bytes": 6812,
+   "sha256": "7680e3e9ae9681de1d43b795855c8388d847233614b77a20dc53a33a0a7d342f",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Adductor/0.webp",
+   "sourceRef": "Adductor/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/adductor/1.webp": {
+   "bytes": 7640,
+   "sha256": "f463f7dd81cb4ab8cf2cb91d8cc7b35260739e32fd54dcd486d8bd9600d1f632",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Adductor/1.webp",
+   "sourceRef": "Adductor/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/axle_deadlift/0.webp": {
+   "bytes": 5484,
+   "sha256": "a4af480cd0ab2d2bb32cb4fe407afced06d6ff57b181d40781e40161e0818b83",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Axle_Deadlift/0.webp",
+   "sourceRef": "Axle_Deadlift/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/axle_deadlift/1.webp": {
+   "bytes": 7448,
+   "sha256": "8de5f51821b6d8efced0f1cb2c66cfb36ecefd0aa62ce16def74d2faaf4585da",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Axle_Deadlift/1.webp",
+   "sourceRef": "Axle_Deadlift/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/bird_dog/0.webp": {
+   "bytes": 4890,
+   "sha256": "7e9a6c7e68fd4a8d3bcac6b1172cd413aca4ace6d1e3abd359f3dc3ba56b7138",
+   "kind": "librefit",
+   "width": 560,
+   "height": 373,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Bird_Dog/0.webp",
+   "sourceRef": "Bird_Dog/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/bird_dog/1.webp": {
+   "bytes": 6770,
+   "sha256": "31b631379ca7432d0df4aeb3f8e054d1f2a514e84f5101ec4df49577127cbb27",
+   "kind": "librefit",
+   "width": 560,
+   "height": 373,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Bird_Dog/1.webp",
+   "sourceRef": "Bird_Dog/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/cable_crunch/0.webp": {
+   "bytes": 6422,
+   "sha256": "b0c411ff851444bcceee154778efcfd322b566103858ee2c172d125fd7875c45",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Cable_Crunch/0.webp",
+   "sourceRef": "Cable_Crunch/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/cable_crunch/1.webp": {
+   "bytes": 5380,
+   "sha256": "abeebc6f51ee2917d63de3850fe20c54cbe195045e19d46ffb3e2f678a39530e",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Cable_Crunch/1.webp",
+   "sourceRef": "Cable_Crunch/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/cable_iron_cross/0.webp": {
+   "bytes": 7356,
+   "sha256": "c6062191f7371d773a571d439468bea6790c0010a55c992f561e092e477afa70",
+   "kind": "librefit",
+   "width": 373,
+   "height": 560,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Cable_Iron_Cross/0.webp",
+   "sourceRef": "Cable_Iron_Cross/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/cable_iron_cross/1.webp": {
+   "bytes": 6038,
+   "sha256": "8e56b3e6eefeeb4f489af6579b35195afd64c3704e4c8f8f9be8d16a46894f24",
+   "kind": "librefit",
+   "width": 373,
+   "height": 560,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Cable_Iron_Cross/1.webp",
+   "sourceRef": "Cable_Iron_Cross/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/clean_and_jerk/0.webp": {
+   "bytes": 6486,
+   "sha256": "589a43f35dc27f24ac1f0a70f5615fef7e88f0a65fc210404e1fa146fa3dfdcc",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Clean_and_Jerk/0.webp",
+   "sourceRef": "Clean_and_Jerk/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/clean_and_jerk/1.webp": {
+   "bytes": 5990,
+   "sha256": "c025e45655d7740fe81e4a6502b90981a5ee5e6b136445f17ee7318a59b15fb9",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Clean_and_Jerk/1.webp",
+   "sourceRef": "Clean_and_Jerk/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/clean_deadlift/0.webp": {
+   "bytes": 6708,
+   "sha256": "b57094b507f49077bde7011e17dbab98f2f60ab1cbe08092faf2a211b5dcb6b2",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Clean_Deadlift/0.webp",
+   "sourceRef": "Clean_Deadlift/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/clean_deadlift/1.webp": {
+   "bytes": 7218,
+   "sha256": "ea036abb44355aeccfadae043b6a000547931f120c97f90126cc44c279275db8",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Clean_Deadlift/1.webp",
+   "sourceRef": "Clean_Deadlift/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/clean_pull/0.webp": {
+   "bytes": 6940,
+   "sha256": "a1c4c42b92b5d28e8328bc98a28c0a9bc5ec87e006cac3b7e5c03ad4ac7c74b0",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Clean_Pull/0.webp",
+   "sourceRef": "Clean_Pull/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/clean_pull/1.webp": {
+   "bytes": 6328,
+   "sha256": "fea205de7f95b8ae5971d3c678e4f0958f2fcab780256bb0874f590ee48042fe",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Clean_Pull/1.webp",
+   "sourceRef": "Clean_Pull/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/clean_shrug/0.webp": {
+   "bytes": 6638,
+   "sha256": "a5a1ba0321a371e1256d7542a8035358fb43b9ec7910ee444b918009c256e1d7",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Clean_Shrug/0.webp",
+   "sourceRef": "Clean_Shrug/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/clean_shrug/1.webp": {
+   "bytes": 7684,
+   "sha256": "f4f461ddf52775b0c17bc619c67c7efa0baf80d0f54faac480180aac036b286c",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Clean_Shrug/1.webp",
+   "sourceRef": "Clean_Shrug/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/cossack_squat/0.webp": {
+   "bytes": 3968,
+   "sha256": "0fc6d04aa912fc5eddaf061362570c3d026beb165c7fe72bb493e3c64a9a7895",
+   "kind": "librefit",
+   "width": 560,
+   "height": 373,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Cossack_Squat/0.webp",
+   "sourceRef": "Cossack_Squat/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/cossack_squat/1.webp": {
+   "bytes": 4456,
+   "sha256": "db3e42380775bb42ca0737c5d24ececb2c4bc1b7d76d25e0dcd067860f57b821",
+   "kind": "librefit",
+   "width": 560,
+   "height": 373,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Cossack_Squat/1.webp",
+   "sourceRef": "Cossack_Squat/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/cross_body_hammer_curl/0.webp": {
+   "bytes": 4798,
+   "sha256": "a182a751b27907cf947dba846ba18fe5601bf96b12df4fad5f656bbf69a62dd8",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Cross_Body_Hammer_Curl/0.webp",
+   "sourceRef": "Cross_Body_Hammer_Curl/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/cross_body_hammer_curl/1.webp": {
+   "bytes": 4868,
+   "sha256": "2fb21525799f229086f800f867560a40ff2d2ab4d8b676ef5f22665b3091883b",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Cross_Body_Hammer_Curl/1.webp",
+   "sourceRef": "Cross_Body_Hammer_Curl/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/cuban_press/0.webp": {
+   "bytes": 5090,
+   "sha256": "58d029e28dbdbd5fa9d0fbee6c9c6fc964c45452392bbb7d73e6622a0b107dbe",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Cuban_Press/0.webp",
+   "sourceRef": "Cuban_Press/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/cuban_press/1.webp": {
+   "bytes": 5102,
+   "sha256": "37a9b2d1e3b50ea6384e01dc59163f2776b3400e05fc0cfbaa3a0ff83f752461",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Cuban_Press/1.webp",
+   "sourceRef": "Cuban_Press/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/deadlift_romanian/0.webp": {
+   "bytes": 5814,
+   "sha256": "1c765947d2add685db0ecf7ee94625bf142a2faa562644cebf9295cb000715bc",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Romanian_Deadlift/0.webp",
+   "sourceRef": "Romanian_Deadlift/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/deadlift_romanian/1.webp": {
+   "bytes": 6258,
+   "sha256": "ef36441c801300249f484798bf854dbfb1dcdfcd7a8c3d409cc1661991daa87f",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Romanian_Deadlift/1.webp",
+   "sourceRef": "Romanian_Deadlift/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/decline_crunch/0.webp": {
+   "bytes": 7816,
+   "sha256": "9d1dfd49ad5159eb03f1daed28da942191bce42e1ed35569135799c211c11398",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Decline_Crunch/0.webp",
+   "sourceRef": "Decline_Crunch/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/decline_crunch/1.webp": {
+   "bytes": 7432,
+   "sha256": "36bb70dc075be77720ca7b7938103724304fdb76dd386cf88b7fb4ac8e63d45d",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Decline_Crunch/1.webp",
+   "sourceRef": "Decline_Crunch/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/drag_curl/0.webp": {
+   "bytes": 6682,
+   "sha256": "239ec15d9897c47a0d6af00a4042c5e35f51f9629696e244d1bd132fc2ac296f",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Drag_Curl/0.webp",
+   "sourceRef": "Drag_Curl/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/drag_curl/1.webp": {
+   "bytes": 4960,
+   "sha256": "234f06f83791e5ed57b09a587d54125fc07fc49dbc4e77ee4e49fe0a49aeb21f",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Drag_Curl/1.webp",
+   "sourceRef": "Drag_Curl/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/farmers_walk/0.webp": {
+   "bytes": 3978,
+   "sha256": "c50c8c271e308c85f91629ac6e67b632f4594c21afad40a779f116bcbc82b700",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Farmers_Walk/0.webp",
+   "sourceRef": "Farmers_Walk/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/farmers_walk/1.webp": {
+   "bytes": 5148,
+   "sha256": "9439992129b11e69cf676bdc9fcaecc84bf848a7ce838d6998561d423d050f78",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Farmers_Walk/1.webp",
+   "sourceRef": "Farmers_Walk/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/front_squat_clean_grip/0.webp": {
+   "bytes": 6942,
+   "sha256": "7cd7b492bb770dc00683201824952cfce73ed41eaee56bb6b044899ad671d5bb",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Front_Squat_Clean_Grip/0.webp",
+   "sourceRef": "Front_Squat_Clean_Grip/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/front_squat_clean_grip/1.webp": {
+   "bytes": 6346,
+   "sha256": "1467d055a0ab5b0cdfa91a1c2ac3b5f83bb97f6fc6ef0670efa323292469d9af",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Front_Squat_Clean_Grip/1.webp",
+   "sourceRef": "Front_Squat_Clean_Grip/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/hang_clean/0.webp": {
+   "bytes": 6986,
+   "sha256": "2609223ba058b3ac3778676f2a015909f017949620a6e88c5a6c27e69a254ce6",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Hang_Clean/0.webp",
+   "sourceRef": "Hang_Clean/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/hang_clean/1.webp": {
+   "bytes": 6716,
+   "sha256": "70a7b6d7f593c9029e3076ca3da460f998922df9d313f1e0c32530681c787388",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Hang_Clean/1.webp",
+   "sourceRef": "Hang_Clean/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/hang_snatch/0.webp": {
+   "bytes": 6522,
+   "sha256": "38d5e6fafc4d9cfc3efa808eb8f554b72e91d1aa4481c025052167edbc8b59ac",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Hang_Snatch/0.webp",
+   "sourceRef": "Hang_Snatch/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/hang_snatch/1.webp": {
+   "bytes": 6470,
+   "sha256": "685e6c6b0492ae83385d188589b38a3b358266c1b133b14c2165cfb55faf3729",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Hang_Snatch/1.webp",
+   "sourceRef": "Hang_Snatch/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/hanging_leg_raise/0.webp": {
+   "bytes": 4120,
+   "sha256": "12b879fd7190b57e777a46bcb86f6921bc86dc743baed52f97ab1ac3260b25c1",
+   "kind": "librefit",
+   "width": 560,
+   "height": 313,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Pike_Hanging_Leg_Raises/0.webp",
+   "sourceRef": "Pike_Hanging_Leg_Raises/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/hanging_leg_raise/1.webp": {
+   "bytes": 4346,
+   "sha256": "a61f4e0c49ff959671fefb3555bc63501da00e1f790df472146ceca2c2b550d6",
+   "kind": "librefit",
+   "width": 560,
+   "height": 313,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Pike_Hanging_Leg_Raises/3.webp",
+   "sourceRef": "Pike_Hanging_Leg_Raises/3.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/jerk_balance/0.webp": {
+   "bytes": 6082,
+   "sha256": "477366e93aaffd09f30dbbe65306d5db386554bd648673d97078d6e006d9f575",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Jerk_Balance/0.webp",
+   "sourceRef": "Jerk_Balance/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/jerk_balance/1.webp": {
+   "bytes": 5202,
+   "sha256": "30b29aa0fb71c410faa5f8222c694004761b3479c74f257f8a9bdface9b8e954",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Jerk_Balance/1.webp",
+   "sourceRef": "Jerk_Balance/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/jm_press/0.webp": {
+   "bytes": 4864,
+   "sha256": "b8615ce9d40d738b8fa1f16f47edaff3207450158d07f74ba857b200430bf6b6",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/JM_Press/0.webp",
+   "sourceRef": "JM_Press/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/jm_press/1.webp": {
+   "bytes": 6712,
+   "sha256": "d49c6e306fc9bf42ff46beb41d13c70dfec1d7a335faecd53d9a373c0123017e",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/JM_Press/1.webp",
+   "sourceRef": "JM_Press/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/keg_load/0.webp": {
+   "bytes": 4062,
+   "sha256": "54eefd77d2d1c335af3837ecb6334bd7f477a8ce42a68e762cf7e3d4d29526a0",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Keg_Load/0.webp",
+   "sourceRef": "Keg_Load/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/keg_load/1.webp": {
+   "bytes": 5278,
+   "sha256": "108ee2d99c5540430e745d1862b416f7774dc8e0fb2f4831d471d3fa192ede21",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Keg_Load/1.webp",
+   "sourceRef": "Keg_Load/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/lateral_bound/0.webp": {
+   "bytes": 3788,
+   "sha256": "118e60c7487c6be8a05a7dd29922679f9aab42f76c74b90e89f303334edbf0d7",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Lateral_Bound/0.webp",
+   "sourceRef": "Lateral_Bound/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/lateral_bound/1.webp": {
+   "bytes": 3400,
+   "sha256": "e5ad95c0a24de1732477b7a0469534c6f87fe867cf8b0a8da3bc75003991fe72",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Lateral_Bound/1.webp",
+   "sourceRef": "Lateral_Bound/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/muscle_snatch/0.webp": {
+   "bytes": 6832,
+   "sha256": "3a3463354732ce16f9a262c5a45071d107b151c1c129788efa2a85c3face87d7",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Muscle_Snatch/0.webp",
+   "sourceRef": "Muscle_Snatch/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/muscle_snatch/1.webp": {
+   "bytes": 6158,
+   "sha256": "192b47528a878d3c484f89b5b629fd7a58a2fecc625920cc98bb45d4ec2e6f29",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Muscle_Snatch/1.webp",
+   "sourceRef": "Muscle_Snatch/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/muscle_up/0.webp": {
+   "bytes": 4990,
+   "sha256": "b845a38ee6d095756d82d8d133d5bfe339ae3b8f40f79cd7d55afcaed32ffa50",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Muscle_Up/0.webp",
+   "sourceRef": "Muscle_Up/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/muscle_up/1.webp": {
+   "bytes": 4600,
+   "sha256": "6acb8ef5f087497c5eeb1bdfb13669dab8de36d0dd5fc434849bb96bc3f7c3b0",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Muscle_Up/1.webp",
+   "sourceRef": "Muscle_Up/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/overhead_squat/0.webp": {
+   "bytes": 6240,
+   "sha256": "b37fc915dcb9a51e723cac0f66834cb91cd8d72ade98bf967cbff98eb8eacf0a",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Overhead_Squat/0.webp",
+   "sourceRef": "Overhead_Squat/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/overhead_squat/1.webp": {
+   "bytes": 5998,
+   "sha256": "ee1e7773a90a3880b8333cdb1568be2b32df9a8547c9214c76dc9d01a6e2f887",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Overhead_Squat/1.webp",
+   "sourceRef": "Overhead_Squat/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/pallof_press/0.webp": {
+   "bytes": 4396,
+   "sha256": "0b32fcdfe8690332dca701f6bb0424ff140b8834f1d13feee321504c12021b12",
+   "kind": "librefit",
+   "width": 560,
+   "height": 315,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Pallof_Press/0.webp",
+   "sourceRef": "Pallof_Press/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/pallof_press/1.webp": {
+   "bytes": 5350,
+   "sha256": "15c904b5763d3ac200ea2f4b2e71c10b4747844f2802b0a129de737bb2cef374",
+   "kind": "librefit",
+   "width": 560,
+   "height": 315,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Pallof_Press/1.webp",
+   "sourceRef": "Pallof_Press/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/pistol_squat/0.webp": {
+   "bytes": 3660,
+   "sha256": "2ff9a907d0a8dfbed5d339df3e86e204b97b1ec1bf2623d0d1080b0883dc4bbf",
+   "kind": "librefit",
+   "width": 560,
+   "height": 313,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Pistol_Squat/0.webp",
+   "sourceRef": "Pistol_Squat/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/pistol_squat/1.webp": {
+   "bytes": 4180,
+   "sha256": "b2b3e2775d2af5dc719b508d729f4aaa07ac784378d878ad42d9d844f2c9dc50",
+   "kind": "librefit",
+   "width": 560,
+   "height": 313,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Pistol_Squat/1.webp",
+   "sourceRef": "Pistol_Squat/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/plank/0.webp": {
+   "bytes": 4936,
+   "sha256": "f2c5dd4a8b4b55635c19be6607314e575bffdc720e6479606107d3d87dbba689",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Plank/0.webp",
+   "sourceRef": "Plank/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/plank/1.webp": {
+   "bytes": 5324,
+   "sha256": "51c8c6d3fda03848d07deeee86698191e4377e9d87860ce3087d6b7ffea5889f",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Plank/1.webp",
+   "sourceRef": "Plank/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/power_clean/0.webp": {
+   "bytes": 5754,
+   "sha256": "65de7e396a9f3069aa60d2a4ef95ba411098be84e62c6ac5be34231d4809f2ad",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Power_Clean/0.webp",
+   "sourceRef": "Power_Clean/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/power_clean/1.webp": {
+   "bytes": 6678,
+   "sha256": "8f01d87d600b4012b6bd9373de1ac59bcf4471bdc0d27bb4e39777a2acaf4a3d",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Power_Clean/1.webp",
+   "sourceRef": "Power_Clean/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/power_snatch/0.webp": {
+   "bytes": 5956,
+   "sha256": "4b6eae139d38b320081c56ad3d01bb4baa9841630b94f67a3057a2fa02fbbb39",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Power_Snatch/0.webp",
+   "sourceRef": "Power_Snatch/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/power_snatch/1.webp": {
+   "bytes": 6138,
+   "sha256": "0cb9935e7136cedc0776adfba86d9522e38a7ed0fd42523c882817aba83b38ff",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Power_Snatch/1.webp",
+   "sourceRef": "Power_Snatch/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/pullup/0.webp": {
+   "bytes": 3826,
+   "sha256": "764762ca8cf6f2f979d4850ad41ea8ea0a5036f762b53599fb775d91798b291b",
+   "kind": "librefit",
+   "width": 560,
+   "height": 313,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Pullups/0.webp",
+   "sourceRef": "Pullups/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/pullup/1.webp": {
+   "bytes": 3854,
+   "sha256": "da3e52807619b646c7a466ec193f062839ece0819e8150295d24dcb7e7c45254",
+   "kind": "librefit",
+   "width": 560,
+   "height": 313,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Pullups/1.webp",
+   "sourceRef": "Pullups/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/push_press/0.webp": {
+   "bytes": 6166,
+   "sha256": "b60b1fe61b8b512fe00e2d427e0f3e490ff76c8a9cd58c795e5df1d5b1d24c71",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Push_Press/0.webp",
+   "sourceRef": "Push_Press/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/push_press/1.webp": {
+   "bytes": 6108,
+   "sha256": "f99c2a0ecc4f6cac73ab485b37db3e6e0761ccf0d41ce37e310afc5ed2d83eeb",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Push_Press/1.webp",
+   "sourceRef": "Push_Press/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/rope_climb/0.webp": {
+   "bytes": 5130,
+   "sha256": "8b2aea7771ba82b3a5a20a6dbb3dc26b1e88e15b679ca1ed9f3f84fef7007557",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Rope_Climb/0.webp",
+   "sourceRef": "Rope_Climb/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/rope_climb/1.webp": {
+   "bytes": 4440,
+   "sha256": "6b0644defd3152f3065bb26e6e42d5e95b6052e0d680ce5d157b8e8841e29eb9",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Rope_Climb/1.webp",
+   "sourceRef": "Rope_Climb/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/russian_twist/0.webp": {
+   "bytes": 4590,
+   "sha256": "fbbfadad47920f6e47bb074f0380dbffd643cb8f403673a6cf2c6b87b0f5adc8",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Russian_Twist/0.webp",
+   "sourceRef": "Russian_Twist/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/russian_twist/1.webp": {
+   "bytes": 4362,
+   "sha256": "32544a64f49a86dc1f6dfc75c5db3ebb9d79e3576082e5e63c67347454141b61",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Russian_Twist/1.webp",
+   "sourceRef": "Russian_Twist/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/sandbag_load/0.webp": {
+   "bytes": 5196,
+   "sha256": "3e79baebf3e0fa4f9171929fdbd495dc7b31151a8fbfafcc3c5024a243ea76c4",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Sandbag_Load/0.webp",
+   "sourceRef": "Sandbag_Load/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/sandbag_load/1.webp": {
+   "bytes": 5614,
+   "sha256": "120907bf901c035655848581c160a6b9b8f104b585b69e7644c8901555718c86",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Sandbag_Load/1.webp",
+   "sourceRef": "Sandbag_Load/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/shrimp_squat/0.webp": {
+   "bytes": 3472,
+   "sha256": "cac7d130ee8bb302b4428c73dceeadb058ebb77319a9bc0b6238614c4d5d1424",
+   "kind": "librefit",
+   "width": 560,
+   "height": 313,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Shrimp_Squat/0.webp",
+   "sourceRef": "Shrimp_Squat/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/shrimp_squat/1.webp": {
+   "bytes": 4070,
+   "sha256": "fadcbbb16d3b8ca0a2e27c5f96a458b52a70b77cb339ca15149d94b709a62d06",
+   "kind": "librefit",
+   "width": 560,
+   "height": 313,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Shrimp_Squat/1.webp",
+   "sourceRef": "Shrimp_Squat/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/sled_push/0.webp": {
+   "bytes": 4882,
+   "sha256": "1935c19bb8e380f89d8608d1ec8c9547ca103cd2f52d93623951c085e67d9dd5",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Sled_Push/0.webp",
+   "sourceRef": "Sled_Push/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/sled_push/1.webp": {
+   "bytes": 6480,
+   "sha256": "4fa1385bee1158a26f79206a4b04fc10e091ccac68e1dfad3f3b6c31af76eced",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Sled_Push/1.webp",
+   "sourceRef": "Sled_Push/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/snatch_balance/0.webp": {
+   "bytes": 6798,
+   "sha256": "df0e0cf328ee7080361fa807c871c538e51f02ead017335da8ffaf2bb0eeefe4",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Snatch_Balance/0.webp",
+   "sourceRef": "Snatch_Balance/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/snatch_balance/1.webp": {
+   "bytes": 6136,
+   "sha256": "8795c868b81b3a828c790abc5ca081cc702c7f2624585678ee7cb68fa5180b11",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Snatch_Balance/1.webp",
+   "sourceRef": "Snatch_Balance/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/snatch_deadlift/0.webp": {
+   "bytes": 7296,
+   "sha256": "2b01f04f7575293242fadcd4219396d4ffb6bd680e80ee77ce50bb03c3b7ee72",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Snatch_Deadlift/0.webp",
+   "sourceRef": "Snatch_Deadlift/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/snatch_deadlift/1.webp": {
+   "bytes": 7032,
+   "sha256": "10cf5f2e31e2f887439df49f6ee70535e53d114fcb5aca3587194346f06957b0",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Snatch_Deadlift/1.webp",
+   "sourceRef": "Snatch_Deadlift/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/snatch_pull/0.webp": {
+   "bytes": 6902,
+   "sha256": "53daf4f4c548d542f680d87408c983cd4455244e5cfa3a814e1ef6bb2c43ee74",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Snatch_Pull/0.webp",
+   "sourceRef": "Snatch_Pull/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/snatch_pull/1.webp": {
+   "bytes": 8010,
+   "sha256": "31ee28c0be2462bd63067413025fd79512ca192f149e6cedaa546dcabf3c4c40",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Snatch_Pull/1.webp",
+   "sourceRef": "Snatch_Pull/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/snatch/0.webp": {
+   "bytes": 5588,
+   "sha256": "613c048b189ccbeaa3ed750c5d6d409387b04d05092974f5a0705827288668f5",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Snatch/0.webp",
+   "sourceRef": "Snatch/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/snatch/1.webp": {
+   "bytes": 5922,
+   "sha256": "fc9b1cd6fcc3d552b23a6b1be87ea9441de6f8f7689d2e9a8e94cf1978a70bb3",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Snatch/1.webp",
+   "sourceRef": "Snatch/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/spider_curl/0.webp": {
+   "bytes": 7996,
+   "sha256": "b56dcc90c1d11107c90d1933ad89838551afb123654d51adfbe4d5ed80d42bc5",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Spider_Curl/0.webp",
+   "sourceRef": "Spider_Curl/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/spider_curl/1.webp": {
+   "bytes": 7606,
+   "sha256": "2703e9d88492bfa2b101c79e000a8552b18205c5796444d8b1f9e8733724dfe0",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Spider_Curl/1.webp",
+   "sourceRef": "Spider_Curl/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/split_jerk/0.webp": {
+   "bytes": 6182,
+   "sha256": "5aeb405e891a5e2bd67d904e901d1ef461eedd7e9c44f238b71130704c0c0b1d",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Split_Jerk/0.webp",
+   "sourceRef": "Split_Jerk/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/split_jerk/1.webp": {
+   "bytes": 5444,
+   "sha256": "56b8c0d2047e04b19516d2569bc0d92a5a42783432072f203dff2b74d0e2503c",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Split_Jerk/1.webp",
+   "sourceRef": "Split_Jerk/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/suitcase_carry/0.webp": {
+   "bytes": 4756,
+   "sha256": "d615c2631dc6bff1e72a224b82c83331bb4c4d95e2fad996f8278cfd3f913e1f",
+   "kind": "librefit",
+   "width": 560,
+   "height": 373,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Suitcase_Carry/0.webp",
+   "sourceRef": "Suitcase_Carry/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/tate_press/0.webp": {
+   "bytes": 6298,
+   "sha256": "ac2d48c8b85de34495931375fc8e325eb470e3725a5fcbd89c91454b78c69e9a",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Tate_Press/0.webp",
+   "sourceRef": "Tate_Press/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/tate_press/1.webp": {
+   "bytes": 6928,
+   "sha256": "544dad9209e10f878c288c1a2a45c14eef4cfff6631aff1705ecc838e49deb2f",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Tate_Press/1.webp",
+   "sourceRef": "Tate_Press/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/tire_flip/0.webp": {
+   "bytes": 8724,
+   "sha256": "62f76f71a99581e07e97dc5c0a0d16b8abac19713b80c5f49655f9edc4b24c8a",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Tire_Flip/0.webp",
+   "sourceRef": "Tire_Flip/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/tire_flip/1.webp": {
+   "bytes": 9070,
+   "sha256": "fa77f0b3d82ebae6f1e9018d9a77654c55331855e8f71a77ca82a2d0bc63c0e3",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Tire_Flip/1.webp",
+   "sourceRef": "Tire_Flip/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/wall_sit/0.webp": {
+   "bytes": 6146,
+   "sha256": "9cf5794d7e834655c02950d1ae825ebf41260bdd9631f6c5822b4d73493c84eb",
+   "kind": "librefit",
+   "width": 560,
+   "height": 420,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Wall_Sit/0.webp",
+   "sourceRef": "Wall_Sit/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/wall_sit/1.webp": {
+   "bytes": 6572,
+   "sha256": "8de547eeabed4da5557a9f1068a4ffd8c922478f04493850d5551cd93cb76f28",
+   "kind": "librefit",
+   "width": 560,
+   "height": 420,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Wall_Sit/1.webp",
+   "sourceRef": "Wall_Sit/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/wrist_curl/0.webp": {
+   "bytes": 7470,
+   "sha256": "4b45119874435c5290031379873931648047da181245e08a85f1b85347abba73",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Seated_Palm-Up_Barbell_Wrist_Curl/0.webp",
+   "sourceRef": "Seated_Palm-Up_Barbell_Wrist_Curl/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/wrist_curl/1.webp": {
+   "bytes": 7628,
+   "sha256": "c41a616497e6fc613cb583bf26d2e7a4fa9956ea660e216a9f6ba786769f185f",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Seated_Palm-Up_Barbell_Wrist_Curl/1.webp",
+   "sourceRef": "Seated_Palm-Up_Barbell_Wrist_Curl/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/wrist_roller/0.webp": {
+   "bytes": 5842,
+   "sha256": "a8519f6d209eee2303f3efcb3ad2fc69e3df8a58cc90ad71589569ccac75fe3a",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Wrist_Roller/0.webp",
+   "sourceRef": "Wrist_Roller/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/wrist_roller/1.webp": {
+   "bytes": 4026,
+   "sha256": "f5feeaa50bf111283a4716509fb97cd9db3184ea11a3cb117c3334c31acadac3",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Wrist_Roller/1.webp",
+   "sourceRef": "Wrist_Roller/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/yoke_walk/0.webp": {
+   "bytes": 5682,
+   "sha256": "e4c4bd3075c0b19fdc88fd0222fc6c812463d004368e7be0b682debcc906d4e1",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Yoke_Walk/0.webp",
+   "sourceRef": "Yoke_Walk/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/yoke_walk/1.webp": {
+   "bytes": 6112,
+   "sha256": "df2b1a544094977bb4ee42b0e37695a6bbb745bca93431772c312b54279ba85e",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Yoke_Walk/1.webp",
+   "sourceRef": "Yoke_Walk/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/zottman_curl/0.webp": {
+   "bytes": 6268,
+   "sha256": "e53dd2011ba6e23d9a5f6fa5cd649fa2ea84ce1a0973eaf3fc7274e2d88d1c25",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Zottman_Curl/0.webp",
+   "sourceRef": "Zottman_Curl/0.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  },
+  "photos/zottman_curl/1.webp": {
+   "bytes": 6070,
+   "sha256": "3adb9a5d5cb621960eeefba7fc445987a89eeac5484aea4d8eadc62ea32d814d",
+   "kind": "librefit",
+   "width": 560,
+   "height": 370,
+   "bundle": true,
+   "sourceUrl": "https://raw.githubusercontent.com/LibreFitOrg/LibreFit/d89aecaa953344da56f3dc5bc04a97770b307054/app/src/main/assets/Zottman_Curl/1.webp",
+   "sourceRef": "Zottman_Curl/1.webp",
+   "license": "LibreFit README: AI-generated images provided without restriction / as is",
+   "attribution": "LibreFitOrg/LibreFit @ d89aecaa (AI-generated frames, as is)"
+  }
+ }
+}

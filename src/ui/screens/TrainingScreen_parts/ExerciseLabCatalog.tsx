@@ -5,6 +5,7 @@ import { getExerciseBio } from '../../../data/exercise-biomechanics-db';
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
 import { GROUP_RU, EQUIP_RU, BodyMapSVG, muscleToRegion } from './ExerciseLabShared';
 import { getLabResistanceProfile } from '../../../engines/lab-exercise-profile.engine';
+import { ExerciseMedia } from './ExerciseMedia';
 import { readLabAthleteCtx, readLabPlanBundle, diagnoseLabWithPlan, useLabRefresh } from './lab-athlete-ctx';
 import type { Exercise } from '../../../core/types';
 
@@ -419,6 +420,9 @@ const ExerciseLabCatalog: React.FC<{
               {/* ПОЛНАЯ КАРТОЧКА */}
               {isSelected && (
                 <div className="lib-exdetail">
+                  <div data-bb="exercise-media-slot" style={{ marginBottom: 8 }}>
+                    <ExerciseMedia exerciseId={ex.id} exerciseName={ex.name} muscle={broadGroupOf(ex.group)} />
+                  </div>
                   <div className="lib-exbadges">
                     <span className="lib-badge lib-badge-accent">
                       {ex.type === 'compound' ? '🔩 Базовое' : '🎯 Изолирующее'}
