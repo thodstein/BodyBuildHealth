@@ -11,6 +11,8 @@ import { parseLabResults as parseWithBiomarkerRegex, type ExtractedMarker } from
 import { ucumInfo } from './constants';
 import { mapToUcumCode, normalizeLabMeasurement } from './labs-mapping';
 import { getLabNorm } from '../engines/lab-norms.engine';
+import { detectLabProvider, isGroupHeaderLine, LAB_PROVIDER_LABELS, type LabProviderId } from './lab-providers';
+import { adaptLabMeasurementAndRef, type ReferenceContext } from './lab-reference-adapter';
 import { db } from './db';
 import { notifyDataChange } from './data-link';
 import { formatDate } from './utils/date-utils';
@@ -76,6 +78,7 @@ export async function prepareImageForServer(
   limits?: { maxSide?: number; maxPixels?: number },
 ): Promise<Blob> {
   if (typeof document === 'undefined') return file;
+  if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) return file;
   // Без рабочего 2d-контекста сжатие невозможно: раньше код всё равно шёл
   // в <img>-декодирование и висел 15 секунд на таймауте (jsdom, WebView без
   // canvas), из-за чего распознавание выглядело «зависшим».
@@ -88,15 +91,16 @@ export async function prepareImageForServer(
   // Дефолт (1280/1.6МП) заточен под аплоад на сервер: экономия трафика.
   // Для оффлайн-OCR бланка анализов разрешение — главный фактор точности:
   // цифры референсных колонок ~8-10pt, и на 1280px они становятся неразборчивы.
-  // Лабовый режим поднимает лимиты (1800/2.6МП) — цифры читаются, память
-  // в WebView ещё удерживается.
+  // Лабовый режим повышает лимиты до 2400/4МП (А4-бланк 8pt-шрифт читается чётко,
+  // память WebView удерживается); дефолт 1280/1.6МП — для серверного аплоада еды.
   const maxSide = limits?.maxSide ?? 1280;
   const maxPixels = limits?.maxPixels ?? 1_600_000;
+  const jpegQuality = maxSide >= 2000 ? 0.85 : 0.65;
   const withTimeout = <T>(promise: Promise<T>, ms: number, message: string): Promise<T> =>
     Promise.race([promise, new Promise<T>((_, reject) => setTimeout(() => reject(new Error(message)), ms))]);
 
   const encodeCanvas = async (canvas: HTMLCanvasElement): Promise<Blob | null> =>
-    withTimeout(new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.65)), 10_000, 'image encode timeout');
+    withTimeout(new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', jpegQuality)), 10_000, 'image encode timeout');
 
   try {
     // Декодируем БЕЗ resize-хинтов: createImageBitmap с парой
@@ -189,11 +193,13 @@ export interface OCRResult {
   warnings: string[];
   /**
    * Дата бланка в формате YYYY-MM-DD, если она распозналась (русский бланк
-   * печатает «Дата …»). Раньше она терялась на пути от парсеров к сохранению,
-   * и импорт СРАЗУ ПОДМЕНЯЛСЯ сегодняшней датой: старый анализ попадал в
-   * сегодняшний день дневника, а с ним ломались тренды и нормы «по дате».
+   * печатает «Дата …»).
    */
   date?: string;
+  /** Распознанная лаборатория РФ (`gemotest`, `invitro`, `helix`, `kdl`, `cmd`, ...). */
+  provider?: LabProviderId;
+  /** Строки с числами, которые не удалось сопоставить с каталогом (для ручной проверки). */
+  unmatchedLines?: string[];
 }
 
 export interface ParsedLabValue {
@@ -207,12 +213,39 @@ export interface ParsedLabValue {
   raw?: string;
   confidence?: number;
   /**
-   * Проход 138: знак границы из бланка («>1000», «<0.5»). Число остаётся числом,
-   * но интерфейс обязан печатать «>1000», а не «1000»: обрезанное значение —
-   * не измерение. Знак переживает перевод единиц (шкала линейная), поэтому
-   * хранится отдельно от величины и не пересчитывается.
+   * Проход 138: знак границы из бланка («>1000», «<0.5»).
    */
   bound?: '<' | '>';
+  /** Происхождение референсного диапазона. */
+  refSource?: 'blank' | 'lab_preset' | 'app';
+  /** Флаг отличия референса бланка от нормы приложения (>12%). */
+  differsFromAppNorm?: boolean;
+  /** Единица бланка несоизмерима с единицей хранения приложения. */
+  unitIncompatible?: boolean;
+  /** Исходные неконвертированные данные с бланка (provenance). */
+  rawValue?: number;
+  rawUnit?: string;
+  rawRefLow?: number;
+  rawRefHigh?: number;
+  refUnit?: string;
+  /** Была ли единица подставлена по умолчанию, а не найдена на бланке. */
+  unitInferred?: boolean;
+}
+
+// Дедупликация DIVERGENT-пар из UCUM_MAP (`PROG`/`PROGESTERONE`, `P`/`PHOSPHORUS`):
+// один и тот же маркер может прийти разными кодами от табличного, провайдерского
+// и regex-парсеров. Не ломая UCUM_MAP, оставляем одну запись на пару.
+const DIVERGENT_OCR_PAIRS: Array<[string, string]> = [
+  ['PROG', 'PROGESTERONE'],
+  ['P', 'PHOSPHORUS'],
+];
+
+function findDivergentTwin(code: string): string | undefined {
+  for (const [a, b] of DIVERGENT_OCR_PAIRS) {
+    if (code === a) return b;
+    if (code === b) return a;
+  }
+  return undefined;
 }
 
 /**
@@ -231,6 +264,7 @@ function mergeParsedResults(
     bound?: '<' | '>';
   }[],
   provider: string | undefined,
+  ctx?: ReferenceContext,
 ): { labs: ParsedLabValue[]; warnings: string[] } {
   const warnings: string[] = [];
   const tableByCode = new Map<string, ParsedLabValue>();
@@ -244,6 +278,28 @@ function mergeParsedResults(
     if (!providerByCode.has(code)) providerByCode.set(code, pr);
   }
 
+  // Дедупликация DIVERGENT-пар из UCUM_MAP (`PROG`/`PROGESTERONE`, `P`/`PHOSPHORUS`):
+  const hasExplicitRef = (code: string): boolean => {
+    const t = tableByCode.get(code);
+    const p = providerByCode.get(code);
+    return (
+      t?.refLow !== undefined ||
+      t?.refHigh !== undefined ||
+      p?.refLow !== undefined ||
+      p?.refHigh !== undefined
+    );
+  };
+  for (const [primary, secondary] of DIVERGENT_OCR_PAIRS) {
+    const hasPrimary = tableByCode.has(primary) || providerByCode.has(primary);
+    const hasSecondary = tableByCode.has(secondary) || providerByCode.has(secondary);
+    if (hasPrimary && hasSecondary) {
+      const winner = !hasExplicitRef(primary) && hasExplicitRef(secondary) ? secondary : primary;
+      const loser = winner === primary ? secondary : primary;
+      tableByCode.delete(loser);
+      providerByCode.delete(loser);
+    }
+  }
+
   const codes = new Set([...tableByCode.keys(), ...providerByCode.keys()]);
   const labs = [...codes].map((code) => {
     const table = tableByCode.get(code);
@@ -251,73 +307,81 @@ function mergeParsedResults(
     // Provider parser is useful for split OCR rows, while the table parser
     // carries the authoritative unit and reference range when available.
     const source = table?.refLow !== undefined || table?.refHigh !== undefined ? table : providerValue || table!;
-    // The unit must belong to the same candidate as the selected value. Using
-    // a provider unit for a table value can silently apply the wrong factor.
     const sourceUnit = source.unit || '';
+    const refUnit = table?.unit || source.unit || '';
+    const rawRefLow =
+      table?.refLow !== undefined
+        ? table.refLow
+        : providerValue?.refLow !== undefined
+          ? providerValue.refLow
+          : undefined;
+    const rawRefHigh =
+      table?.refHigh !== undefined
+        ? table.refHigh
+        : providerValue?.refHigh !== undefined
+          ? providerValue.refHigh
+          : undefined;
+    const effectiveUnit =
+      table?.refLow !== undefined || table?.refHigh !== undefined
+        ? sourceUnit
+        : providerValue?.refLow !== undefined || providerValue?.refHigh !== undefined
+          ? providerValue.unit || refUnit
+          : sourceUnit;
+
     const normalized = normalizeLabMeasurement(code, source.value, sourceUnit);
-    const info = ucumInfo(code);
     const providerNormalized = providerValue
       ? normalizeLabMeasurement(code, providerValue.value, providerValue.unit || sourceUnit).value
       : undefined;
-    const refUnit = table?.unit || source.unit || '';
-    const refLow =
-      table?.refLow !== undefined
-        ? normalizeLabMeasurement(code, table.refLow, refUnit).value
-        : providerValue?.refLow !== undefined
-          ? normalizeLabMeasurement(code, providerValue.refLow, providerValue.unit || refUnit).value
-          : undefined;
-    const refHigh =
-      table?.refHigh !== undefined
-        ? normalizeLabMeasurement(code, table.refHigh, refUnit).value
-        : providerValue?.refHigh !== undefined
-          ? normalizeLabMeasurement(code, providerValue.refHigh, providerValue.unit || refUnit).value
-          : undefined;
-    // Проход 167: знак границы принадлежит тому значению, которое выбрано.
-    // Табличный разбор бланка («Ферритин >1000 нг/мл 30-400») терял знак, и
-    // число 1000 становилось точным измерением. Берём знак у провайдера, если
-    // его число совпало с выбранным.
     const bound =
       source.bound ??
       (providerNormalized !== undefined && Math.abs(providerNormalized - normalized.value) < 1e-9
         ? providerValue?.bound
         : undefined);
-    // Явный референс из бланка важнее среднепопуляционных границ UCUM_MAP.
-    // Раньше при односторонней границе «>12» (только refLow) проверялся
-    // лишь refHigh, и отклонение терялось: значение ниже нижней границы
-    // помечалось нормой по общим uln/lln.
-    //
-    // Проход 167: при знаке границы вывод даёт только доказанная сторона
-    // (`boundProvesSide`). «<0.5» при норме до 5 — не «норма»: истинное
-    // значение неизвестно, поэтому `undefined` («не доказано»), а не `false`.
-    const low = refLow ?? info?.lln;
-    const high = refHigh ?? info?.uln;
-    let abnormal: boolean | undefined;
-    if (bound) {
-      abnormal = boundProvesSide(bound, normalized.value, low, high) ? true : undefined;
-    } else if (refLow !== undefined || refHigh !== undefined) {
-      abnormal =
-        (refHigh !== undefined && normalized.value > refHigh) || (refLow !== undefined && normalized.value < refLow);
-    } else if (info) {
-      abnormal = normalized.value > info.uln || normalized.value < info.lln;
-    } else {
-      abnormal = table?.isAbnormal;
-    }
-    const result = {
+
+    const adapted = adaptLabMeasurementAndRef({
       code,
-      name: info?.name ?? table?.name ?? code,
-      value: normalized.value,
-      unit: normalized.unit,
-      refLow,
-      refHigh,
-      isAbnormal: abnormal,
+      value: source.value,
+      unit: effectiveUnit || sourceUnit,
+      unitInferred: table?.unitInferred,
+      refLow: rawRefLow,
+      refHigh: rawRefHigh,
+      refUnit: table?.refUnit,
       bound,
+      provider,
+      sex: ctx?.sex,
+      age: ctx?.age,
+      cyclePhase: ctx?.cyclePhase,
+    });
+    if (adapted.decimalShiftWarning) warnings.push(adapted.decimalShiftWarning);
+    if (adapted.unitIncompatible) {
+      warnings.push(
+        `Несовместимые единицы для ${adapted.name}: бланк в «${adapted.rawUnit}» — проверьте вручную.`,
+      );
+    }
+
+    const result: ParsedLabValue = {
+      code,
+      name: adapted.name,
+      value: adapted.value,
+      unit: adapted.unit,
+      refLow: adapted.refLow,
+      refHigh: adapted.refHigh,
+      refSource: adapted.refSource,
+      differsFromAppNorm: adapted.differsFromAppNorm,
+      unitIncompatible: adapted.unitIncompatible,
+      rawValue: adapted.rawValue,
+      rawUnit: adapted.rawUnit,
+      rawRefLow: adapted.rawRefLow,
+      rawRefHigh: adapted.rawRefHigh,
+      unitInferred: table?.unitInferred,
+      isAbnormal: adapted.isAbnormal ?? table?.isAbnormal,
+      bound,
+      confidence: table?.confidence ?? providerValue?.confidence,
       raw: isUsefulRawLine(table?.raw) ? table?.raw : undefined,
     };
     if (table && providerValue) {
-      // Табличный результат выбран, но если провайдер прочитал другое число —
-      // предупреждаем человека, а не молчим.
       const providerVal = normalizeLabMeasurement(code, providerValue.value, providerValue.unit).value;
-      if (Math.abs(providerVal - normalized.value) > Math.max(0.01, Math.abs(normalized.value) * 0.05)) {
+      if (Math.abs(providerVal - adapted.value) > Math.max(0.01, Math.abs(adapted.value) * 0.05)) {
         warnings.push(`Разные варианты распознавания для ${result.name}; выбран табличный результат.`);
       }
     }
@@ -325,9 +389,6 @@ function mergeParsedResults(
   });
   const bounded = labs.filter((l) => l.bound);
   if (bounded.length > 0) {
-    // Проход 138: бланк напечатал границу («>1000», «<0.5»). Число сохранено, но
-    // человек должен видеть, что это не измерение: иначе в истории оно выглядит
-    // точным значением.
     warnings.push(
       'Границы вместо чисел: ' +
         bounded.map((l) => `${l.name} ${l.bound}${l.value}`).join(', ') +
@@ -337,19 +398,38 @@ function mergeParsedResults(
   return { labs, warnings };
 }
 
+function collectUnmatchedNumericLines(rawText: string, labs: ParsedLabValue[]): string[] {
+  const matchedRaws = new Set(labs.map((l) => (l.raw || '').replace(/\s+/g, ' ').trim().toLowerCase()).filter(Boolean));
+  const out: string[] = [];
+  for (const rawLine of rawText.split(/\r?\n/)) {
+    const line = rawLine.replace(/\s+/g, ' ').trim();
+    if (line.length < 4 || line.length > 160) continue;
+    if (isGroupHeaderLine(line)) continue;
+    if (!/\d+(?:[.,]\d+)?/.test(line)) continue;
+    if (/^(?:тел\.?|8\s*800|\d{6}|инн|огрн|гост|лиценз|сертификат|стр\.|страница|печать|дата)/i.test(line)) continue;
+    if (matchedRaws.has(line.toLowerCase())) continue;
+    // Пропускаем уже распознанные строки по наличию числа рядом с известной единицей
+    const hasLabUnit = /(?:ммоль|мкмоль|нмоль|пмоль|мкг|мг|нг|пг|мкме|мед|ме|ед|е|г|мл|л|%|мм\/ч|фл|сек|x10\*?\d+|10\^?\d+|ng|pg|mg|ug|mmol|umol|nmol|pmol|u\/l|g\/l)/i.test(line);
+    if (!hasLabUnit) continue;
+    if ([...matchedRaws].some((r) => r.includes(line.toLowerCase().slice(0, 18)))) continue;
+    out.push(line);
+    if (out.length >= 25) break;
+  }
+  return out;
+}
+
 function parseLabTextAllWays(
   rawText: string,
   extractionMethod: string,
-): { labs: ParsedLabValue[]; provider: string; warnings: string[]; date?: string } {
-  const parsed = parseLabTextFromPdf(rawText);
+  ctx?: ReferenceContext,
+): { labs: ParsedLabValue[]; provider: LabProviderId; warnings: string[]; date?: string; unmatchedLines: string[] } {
+  const parsed = parseLabTextFromPdf(rawText, ctx);
   const pdfLabs = parsed.values.map((v) => ({ ...v }));
-  const providerResults = parseLabTextProviderAware(rawText);
-  const provider = detectProvider(rawText);
-  const merged = mergeParsedResults(pdfLabs, providerResults, provider);
+  const providerResults = parseLabTextProviderAware(rawText, ctx);
+  const provider = detectLabProvider(rawText);
+  const merged = mergeParsedResults(pdfLabs, providerResults, provider !== 'unknown' ? provider : undefined, ctx);
   const labs = merged.labs;
   const regexResults = parseWithBiomarkerRegex(rawText, extractionMethod);
-  // Дата бланка извлекается из ТОГО ЖЕ текста: она нужна импорту, иначе
-  // анализ за март сохраняется как «сегодня» и портит историю/тренды.
   const formDate = parsed.date;
 
   // Build a lookup of existing labs by canonical code so the regex parser can
@@ -380,6 +460,10 @@ function parseLabTextAllWays(
     };
     const existing = labsByCode.get(code);
     if (!existing) {
+      // Не добавляем второй код из DIVERGENT-пары (`PROG`/`PROGESTERONE`, `P`/`PHOSPHORUS`),
+      // если первый уже принят табличным/провайдерским парсером.
+      const twin = findDivergentTwin(code);
+      if (twin && labsByCode.has(twin)) continue;
       // New marker not found by other parsers — add it.
       labsByCode.set(code, newLab);
       labs.push(newLab);
@@ -396,11 +480,13 @@ function parseLabTextAllWays(
       labsByCode.set(code, newLab);
     }
   }
+  const unmatchedLines = collectUnmatchedNumericLines(rawText, labs);
   return {
     labs,
-    provider: provider || 'unknown',
+    provider,
     warnings: [...merged.warnings, ...regexResults.warnings],
     date: formDate,
+    unmatchedLines,
   };
 }
 
@@ -912,7 +998,7 @@ export async function recognizeImageTextOffline(
   // цифры мелкие (1800), для скриншотов еды текст 22-24px и тоже требует
   // нативного масштаба (2400 — типичный телефонный скрин 1080×2340).
   const imageLimits =
-    purpose === 'labs' ? { maxSide: 1800, maxPixels: 2_600_000 } : { maxSide: 2400, maxPixels: 4_000_000 };
+    purpose === 'labs' ? { maxSide: 2400, maxPixels: 4_000_000 } : { maxSide: 2400, maxPixels: 4_000_000 };
   try {
     upload = await prepareImageForServer(file, imageLimits);
   } catch {
@@ -983,9 +1069,9 @@ export async function recognizeImageTextOffline(
       // Бюджет nutrition-проходов по вариантам кадра: остаток времени
       // резервируем разреженному проходу, чтобы уложиться в timeoutMs.
       const nutritionBudgetMs = Math.max(15_000, Math.min(timeoutMs * 0.55, 55_000));
-      // Лабам хватает двух вариантов кадра (серый + инверсия/контраст):
-      // каждый дополнительный проход — это +10–20с на телефоне.
-      const passInputs = purpose === 'labs' ? inputs.slice(0, 2) : inputs;
+      // Лабы: берём до 3 вариантов (серый + адаптивный порог + инверсия/контраст)
+      // и добираем недостающие маркеры из каждого прохода.
+      const passInputs = purpose === 'labs' ? inputs.slice(0, 3) : inputs;
       const perPass = 0.85 / Math.max(1, passInputs.length);
       for (let i = 0; i < passInputs.length; i++) {
         progressWindow.base = i * perPass;
@@ -1060,6 +1146,8 @@ export async function recognizeImageTextOffline(
       const sparseText = String((await worker.recognize(passInputs[0].blob))?.data?.text || '');
       report(1);
       if (purpose === 'labs') {
+        const mergedCandidate = `${best}\n${sparseText}`;
+        if (labOcrCandidateQuality(mergedCandidate).labCount > labOcrCandidateQuality(best).labCount) return mergedCandidate;
         if (labOcrCandidateQuality(sparseText).score > labOcrCandidateQuality(best).score) return sparseText;
         return best;
       }
@@ -1094,7 +1182,11 @@ export async function recognizeImageTextOffline(
  */
 export async function processUploadedFile(
   file: File,
-  opts?: { onProgress?: (fraction: number) => void; purpose?: 'labs' | 'nutrition' },
+  opts?: {
+    onProgress?: (fraction: number) => void;
+    purpose?: 'labs' | 'nutrition';
+    context?: ReferenceContext;
+  },
 ): Promise<OCRResult> {
   const warnings: string[] = [];
   let labs: ParsedLabValue[] = [];
@@ -1102,9 +1194,10 @@ export async function processUploadedFile(
   let rawText = '';
   let source: 'pdf' | 'image' | 'text' = 'text';
   let confidence = 0.5;
-  // Дата бланка (YYYY-MM-DD). Собирается из распознанного текста и уходит
-  // в результат, чтобы импорт не подставлял сегодняшнюю дату.
   let formDate: string | undefined;
+  let detectedProvider: LabProviderId = 'unknown';
+  let unmatchedLines: string[] = [];
+  const ctx = opts?.context;
 
   const fileType = typeof file?.type === 'string' ? file.type : '';
   const fileName = typeof file?.name === 'string' ? file.name : '';
@@ -1141,13 +1234,15 @@ export async function processUploadedFile(
       if (!isNativeApp() && isMobileClient()) {
         const ocrText = await serverOcrScannedPdf(file);
         rawText = ocrText;
-        const parsedAll = parseLabTextAllWays(rawText, 'server-tesseract');
+        const parsedAll = parseLabTextAllWays(rawText, 'server-tesseract', ctx);
         labs = finalizeLabCandidates(parsedAll.labs, warnings);
         formDate = parsedAll.date;
+        detectedProvider = parsedAll.provider;
+        unmatchedLines = parsedAll.unmatchedLines;
         warnings.push('PDF обработан на сервере для Telegram Mobile.');
         warnings.push(...parsedAll.warnings);
         confidence = labs.length > 0 ? 0.85 : 0.3;
-        return { text: rawText, labs, meals, source, confidence, warnings, date: formDate };
+        return { text: rawText, labs, meals, source, confidence, warnings, date: formDate, provider: detectedProvider, unmatchedLines };
       }
       let result;
       try {
@@ -1162,7 +1257,7 @@ export async function processUploadedFile(
         result = { values: [], rawText: '', source: 'pdf' as const, warnings: [] };
       }
       rawText = result.rawText;
-      let parsedAll = parseLabTextAllWays(rawText, 'pdf-parse');
+      let parsedAll = parseLabTextAllWays(rawText, 'pdf-parse', ctx);
       formDate = parsedAll.date;
       // Scanned PDFs have no text layer. Render their pages and run the same
       // Russian/English OCR pipeline used for uploaded photos.
@@ -1174,15 +1269,15 @@ export async function processUploadedFile(
           const textLayerWarnings = rawText.trim() ? parsedAll.warnings : [];
           const ocrText = await ocrScannedPdf(arrayBuffer);
           if (ocrText.trim()) {
-            const ocrParsed = parseLabTextAllWays(ocrText, 'tesseract.js');
+            const ocrParsed = parseLabTextAllWays(ocrText, 'tesseract.js', ctx);
             // Keep valid text-layer rows and use page OCR to fill missing rows.
             // Replacing the text layer would discard correctly extracted values.
             parsedAll = {
               labs: finalizeLabCandidates([...parsedAll.labs, ...ocrParsed.labs]),
               provider: parsedAll.provider !== 'unknown' ? parsedAll.provider : ocrParsed.provider,
               warnings: [...textLayerWarnings, ...ocrParsed.warnings],
-              // OCR страниц тоже может увидеть «Дата …» — берём ту, что есть
               date: parsedAll.date || ocrParsed.date,
+              unmatchedLines: ocrParsed.unmatchedLines,
             };
             rawText = `${rawText}\n${ocrText}`.trim();
             warnings.push('PDF обработан через OCR страниц.');
@@ -1196,10 +1291,12 @@ export async function processUploadedFile(
         }
       }
       labs = finalizeLabCandidates(parsedAll.labs, warnings);
+      detectedProvider = parsedAll.provider;
+      unmatchedLines = parsedAll.unmatchedLines;
       const providerName = parsedAll.provider;
       confidence = labs.length > 0 ? 0.85 : 0.3;
       if (providerName !== 'unknown') {
-        warnings.push(`Распознан бланк: ${providerName}`);
+        warnings.push(`Распознан бланк: ${LAB_PROVIDER_LABELS[providerName] || providerName}`);
       }
       warnings.push(...parsedAll.warnings);
       if (result.warnings) warnings.push(...result.warnings);
@@ -1304,16 +1401,18 @@ export async function processUploadedFile(
       }
 
       if (rawText.trim().length > 2) {
-        let parsedAll: ReturnType<typeof parseLabTextAllWays> = { labs: [], provider: 'unknown', warnings: [] };
+        let parsedAll: ReturnType<typeof parseLabTextAllWays> = { labs: [], provider: 'unknown', warnings: [], unmatchedLines: [] };
         try {
-          parsedAll = parseLabTextAllWays(rawText, 'tesseract.js');
+          parsedAll = parseLabTextAllWays(rawText, 'tesseract.js', ctx);
           formDate = parsedAll.date;
+          detectedProvider = parsedAll.provider;
+          unmatchedLines = parsedAll.unmatchedLines;
         } catch (labParseError: any) {
           warnings.push(`Лабораторный парсер пропущен: ${labParseError?.message || String(labParseError)}`);
         }
         labs = finalizeLabCandidates(parsedAll.labs, warnings);
         const providerName = parsedAll.provider;
-        if (providerName !== 'unknown') warnings.push(`Распознан бланк: ${providerName}`);
+        if (providerName !== 'unknown') warnings.push(`Распознан бланк: ${LAB_PROVIDER_LABELS[providerName] || providerName}`);
 
         warnings.push(...parsedAll.warnings);
 
@@ -1353,13 +1452,15 @@ export async function processUploadedFile(
     source = 'text';
     try {
       rawText = await readFileAsText(file);
-      const parsedAll = parseLabTextAllWays(rawText, 'text');
+      const parsedAll = parseLabTextAllWays(rawText, 'text', ctx);
       labs = finalizeLabCandidates(parsedAll.labs, warnings);
       formDate = parsedAll.date;
+      detectedProvider = parsedAll.provider;
+      unmatchedLines = parsedAll.unmatchedLines;
       const providerName = parsedAll.provider;
       warnings.push(...parsedAll.warnings);
 
-      if (providerName !== 'unknown') warnings.push(`Распознан бланк: ${providerName}`);
+      if (providerName !== 'unknown') warnings.push(`Распознан бланк: ${LAB_PROVIDER_LABELS[providerName] || providerName}`);
 
       meals = parseNutritionText(rawText);
 
@@ -1369,7 +1470,7 @@ export async function processUploadedFile(
     }
   }
 
-  return { text: rawText, labs, meals, source, confidence, warnings, date: formDate };
+  return { text: rawText, labs, meals, source, confidence, warnings, date: formDate, provider: detectedProvider, unmatchedLines };
 }
 
 /**
@@ -1384,7 +1485,7 @@ export async function processUploadedFile(
 export async function saveParsedLabs(
   labs: ParsedLabValue[],
   phase: string,
-  opts?: { date?: string; sex?: string },
+  opts?: { date?: string; sex?: string; source?: string },
 ): Promise<number> {
   let saved = 0;
   try {
@@ -1437,6 +1538,12 @@ export async function saveParsedLabs(
         refHigh: lab.refHigh,
         isAbnormal,
         bound: lab.bound,
+        ...(opts?.source ? { source: opts.source } : {}),
+        ...(lab.refSource ? { refSource: lab.refSource } : {}),
+        ...(lab.rawValue !== undefined ? { rawValue: lab.rawValue } : {}),
+        ...(lab.rawUnit ? { rawUnit: lab.rawUnit } : {}),
+        ...(lab.rawRefLow !== undefined ? { rawRefLow: lab.rawRefLow } : {}),
+        ...(lab.rawRefHigh !== undefined ? { rawRefHigh: lab.rawRefHigh } : {}),
       };
       await db.put('labs_log', point);
       saved++;

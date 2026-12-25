@@ -325,15 +325,22 @@ function findLabPoint(labs: LabPoint[], code: string): LabRead | null {
  * единицы в сравнение не идёт: молчаливая подстановка «как есть» и была бы
  * ложным вердиктом.
  */
-function blankBounds(code: string, read: LabRead): { low: number; high: number } | null {
+function blankBounds(code: string, read: LabRead): { low?: number; high?: number } | null {
   const { refLow, refHigh } = read;
-  if (refLow === undefined || refHigh === undefined) return null;
-  if (!Number.isFinite(refLow) || !Number.isFinite(refHigh) || refLow >= refHigh) return null;
+  const hasLow = refLow !== undefined && Number.isFinite(refLow);
+  const hasHigh = refHigh !== undefined && Number.isFinite(refHigh);
+  if (!hasLow && !hasHigh) return null;
+  if (hasLow && hasHigh && (refLow as number) >= (refHigh as number)) return null;
   const targetUnit = REFERENCE_RANGES[code]?.unit || '';
-  const low = convertToUnit(code, refLow, read.unit, targetUnit);
-  const high = convertToUnit(code, refHigh, read.unit, targetUnit);
-  if (low === null || high === null || !(low < high)) return null;
-  return { low, high };
+  const low = hasLow ? convertToUnit(code, refLow as number, read.unit, targetUnit) : null;
+  const high = hasHigh ? convertToUnit(code, refHigh as number, read.unit, targetUnit) : null;
+  if (hasLow && low === null) return null;
+  if (hasHigh && high === null) return null;
+  if (low !== null && high !== null && !(low < high)) return null;
+  return {
+    ...(low !== null ? { low } : {}),
+    ...(high !== null ? { high } : {}),
+  };
 }
 
 function findLab(labs: LabPoint[], code: string): number | null {
@@ -428,7 +435,13 @@ export function interpretLabs(labs: LabPoint[], sex?: 'male' | 'female', cycle?:
     // по-прежнему судятся фазовым коридором (и объединением фаз для ЛГ/ФСГ).
     const phaseOwnsBounds = fem && !!cycle?.phase && (code === 'ESTRADIOL' || code === 'LH' || code === 'FSH');
     const blank = phaseOwnsBounds ? null : blankBounds(code, read);
-    if (blank) bounds = { ...bounds, low: blank.low, high: blank.high };
+    if (blank) {
+      bounds = {
+        ...bounds,
+        ...(blank.low !== undefined ? { low: blank.low } : {}),
+        ...(blank.high !== undefined ? { high: blank.high } : {}),
+      };
+    }
 
     let status: LabInterpretation['status'] = 'normal';
     // Проход 150: сторону отклонения доказывает либо точное число, либо граница

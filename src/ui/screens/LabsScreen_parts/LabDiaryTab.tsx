@@ -395,8 +395,13 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
                       </div>
                       <div style={{ fontSize:10, color: 'var(--text, #f8fafc)', marginTop:2 }}>
                         {m.lln !== undefined ? `норма: ${m.lln}` : ''}{m.lln !== undefined && m.uln !== undefined ? '-' : ''}{m.uln !== undefined ? `${m.uln}` : ''}
-                        {m.normSource === 'blank' ? ' (бланк)' : ''}
+                        {m.refSource === 'lab_preset' ? ' (пресет)' : m.normSource === 'blank' ? ' (бланк)' : ''}
                       </div>
+                      {m.rawUnit && m.rawValue !== undefined && m.rawUnit.trim().toLowerCase() !== m.unit.trim().toLowerCase() && Math.abs(m.rawValue - m.value) > 0.01 && (
+                        <div style={{ fontSize:9, color:'#93c5fd', marginTop:1 }}>
+                          бланк: {m.rawValue} {m.rawUnit}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -445,8 +450,12 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
                 </div>
                 {/* Markers chips */}
                 <div style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
-                  {day.markers.slice(0, 10).map(m => (
-                    <span key={m.code} data-range={m.inRange === true ? 'in' : m.inRange === false ? 'out' : 'unknown'} style={{
+                  {day.markers.slice(0, 10).map(m => {
+                    const converted = m.rawUnit && m.rawValue !== undefined && m.rawUnit.trim().toLowerCase() !== m.unit.trim().toLowerCase() && Math.abs(m.rawValue - m.value) > 0.01;
+                    const srcTitle = m.refSource === 'lab_preset' ? 'пресет лаборатории' : m.normSource === 'blank' ? 'бланк' : 'норма приложения';
+                    const chipTitle = converted ? `Норма: ${srcTitle}; на бланке: ${m.rawValue} ${m.rawUnit}` : `Норма: ${srcTitle}`;
+                    return (
+                    <span key={m.code} title={chipTitle} data-range={m.inRange === true ? 'in' : m.inRange === false ? 'out' : 'unknown'} style={{
                       padding:'6px 10px', borderRadius:999, fontSize:11, fontWeight:700,
                       background: m.inRange === false ? 'rgba(239,68,68,0.10)' : m.inRange === true ? 'rgba(0,230,138,0.08)' : 'rgba(148,163,184,0.12)',
                       color: m.inRange === false ? '#ef4444' : m.inRange === true ? 'var(--accent, #00e68a)' : '#cbd5e1',
@@ -454,7 +463,8 @@ export const LabDiaryTab: React.FC<{ labs: LabPoint[]; sex?: 'male' | 'female' }
                     }}>
                       {m.name} {labValueLabel(m.value, m.bound)}{m.unit}
                     </span>
-                  ))}
+                    );
+                  })}
                   {day.markers.length > 10 && (
                     <span style={{ fontSize:11, color: 'var(--text, #f8fafc)', padding:'6px 8px', fontWeight:700 }}>
                       +{day.markers.length - 10}

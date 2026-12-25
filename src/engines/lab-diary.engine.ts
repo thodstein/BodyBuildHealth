@@ -36,6 +36,11 @@ export interface LabDiaryMarker {
    * за бланк.
    */
   normSource?: 'blank' | 'catalog';
+  /** Происхождение референсного диапазона (`blank` / `lab_preset` / `app`). */
+  refSource?: 'blank' | 'lab_preset' | 'app';
+  /** Исходные неконвертированные данные с бланка (provenance). */
+  rawValue?: number;
+  rawUnit?: string;
   /**
    * Проход 142: знак границы бланка. Дневник получал только число, поэтому
    * «>1000» на графике и в карточке выглядел точным измерением.
@@ -144,6 +149,9 @@ export function getMarkerHistory(diary: LabDiaryEntry[], code: string): Array<{
   lln?: number;
   uln?: number;
   normSource?: 'blank' | 'catalog';
+  refSource?: 'blank' | 'lab_preset' | 'app';
+  rawValue?: number;
+  rawUnit?: string;
 }> {
   const result: Array<{
     date: string;
@@ -154,6 +162,9 @@ export function getMarkerHistory(diary: LabDiaryEntry[], code: string): Array<{
     lln?: number;
     uln?: number;
     normSource?: 'blank' | 'catalog';
+    refSource?: 'blank' | 'lab_preset' | 'app';
+    rawValue?: number;
+    rawUnit?: string;
   }> = [];
   for (const day of diary) {
     const marker = day.markers.find(m => m.code === code);
@@ -169,6 +180,9 @@ export function getMarkerHistory(diary: LabDiaryEntry[], code: string): Array<{
         lln: marker.lln,
         uln: marker.uln,
         normSource: marker.normSource,
+        refSource: marker.refSource,
+        rawValue: marker.rawValue,
+        rawUnit: marker.rawUnit,
       });
     }
   }
@@ -239,6 +253,9 @@ export function getRecentAbnormalMarkers(
   lln?: number;
   uln?: number;
   normSource?: 'blank' | 'catalog';
+  refSource?: 'blank' | 'lab_preset' | 'app';
+  rawValue?: number;
+  rawUnit?: string;
 }> {
   const cutoff = localIsoDateOffset(-days);
   const result: Array<{
@@ -251,6 +268,9 @@ export function getRecentAbnormalMarkers(
     lln?: number;
     uln?: number;
     normSource?: 'blank' | 'catalog';
+    refSource?: 'blank' | 'lab_preset' | 'app';
+    rawValue?: number;
+    rawUnit?: string;
   }> = [];
   for (const day of diary) {
     if (day.date < cutoff) continue;
@@ -268,6 +288,9 @@ export function getRecentAbnormalMarkers(
           lln: m.lln,
           uln: m.uln,
           normSource: m.normSource,
+          refSource: m.refSource,
+          rawValue: m.rawValue,
+          rawUnit: m.rawUnit,
         });
       }
     }
@@ -302,6 +325,9 @@ export function importLabsToDiary(
     /** Границы бланка в единице записи (этап E7). */
     refLow?: number;
     refHigh?: number;
+    refSource?: 'blank' | 'lab_preset' | 'app';
+    rawValue?: number;
+    rawUnit?: string;
   }>,
   markerNorms: Record<string, { uln?: number; lln?: number }>,
 ): void {
@@ -317,19 +343,25 @@ export function importLabsToDiary(
     }
     const day = byDate.get(lab.date)!;
     const norm = markerNorms[lab.code] || {};
-    // Этап E7: пара бланка главнее справочника, но только если это реальная
-    // пара чисел. Одна граница/перевёрнутый интервал не применяются.
-    const blankPair =
-      Number.isFinite(lab.refLow) && Number.isFinite(lab.refHigh) && (lab.refLow as number) < (lab.refHigh as number);
-    const lln = blankPair ? lab.refLow : norm.lln;
-    const uln = blankPair ? lab.refHigh : norm.uln;
+    // Поддерживаем как двустороннюю пару бланка (`refLow` + `refHigh`), так и
+    // односторонние референсы РФ (`<41`, `<5.0`, `>1.0`). Перевёрнутый интервал отбрасывается.
+    const hasBlankLow = typeof lab.refLow === 'number' && Number.isFinite(lab.refLow);
+    const hasBlankHigh = typeof lab.refHigh === 'number' && Number.isFinite(lab.refHigh);
+    const blankPair = hasBlankLow && hasBlankHigh && (lab.refLow as number) < (lab.refHigh as number);
+    const blankSingle = (hasBlankLow && !hasBlankHigh) || (!hasBlankLow && hasBlankHigh);
+    const useBlank = blankPair || blankSingle;
+    const lln = blankPair ? lab.refLow : hasBlankLow ? lab.refLow : norm.lln;
+    const uln = blankPair ? lab.refHigh : hasBlankHigh ? lab.refHigh : norm.uln;
     // Проход 142: вердикт «в норме» — только если он доказан (см. diaryRangeVerdict).
     const inRange = diaryRangeVerdict(lab.value, lln, uln, lab.bound);
     const marker: LabDiaryMarker = {
       code: lab.code, name: lab.name || lab.code,
       value: lab.value, unit: lab.unit || '',
       lln, uln, bound: lab.bound, inRange,
-      normSource: blankPair ? 'blank' : 'catalog',
+      normSource: useBlank ? 'blank' : 'catalog',
+      ...(lab.refSource ? { refSource: lab.refSource } : {}),
+      ...(lab.rawValue !== undefined ? { rawValue: lab.rawValue } : {}),
+      ...(lab.rawUnit ? { rawUnit: lab.rawUnit } : {}),
     };
     // P0 fix: дедуп по коду на одну дату — последняя запись побеждает (иначе ×2 маркера и ×2 аномалии)
     const existingIdx = day.markers.findIndex(m => m.code === lab.code);
@@ -381,6 +413,9 @@ export function syncLabsToDiary(
     bound?: LabBound;
     refLow?: number;
     refHigh?: number;
+    refSource?: 'blank' | 'lab_preset' | 'app';
+    rawValue?: number;
+    rawUnit?: string;
   }>,
   sex?: 'male' | 'female',
   opts?: { complete?: boolean },

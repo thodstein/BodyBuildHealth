@@ -154,6 +154,21 @@ const CODE_ALIAS: Record<string, string> = {
   'GLOB': 'GLOBULIN',
   'C_PEPTIDE': 'C_PEPTIDE',
   'AG_RATIO': 'A_G_RATIO',
+  // ── ОАК (абсолютные) и частые показатели РФ-бланков ──
+  'NEUT_ABS': 'NEUT_ABS',
+  'LYMPH_ABS': 'LYMPH_ABS',
+  'MONO_ABS': 'MONO_ABS',
+  'EO_ABS': 'EO_ABS',
+  'BASO_ABS': 'BASO_ABS',
+  'IMMATURE_GRAN': 'IMMATURE_GRAN',
+  'IMMATURE_GRAN_PCT': 'IMMATURE_GRAN_PCT',
+  'RDW_CV': 'RDW_CV',
+  'COLOR_INDEX': 'COLOR_INDEX',
+  'ATHEROGENIC_INDEX': 'ATHEROGENIC_INDEX',
+  'PSA_RATIO': 'PSA_RATIO',
+  'BIL_INDIRECT': 'BIL_INDIRECT',
+  'CALC_ION': 'CALC_ION',
+  'NTJ': 'TRANSFERRIN_SAT',
   // ── Новые алиасы для маркёров из BIOMARKER_DICTIONARY ──
   'CK-18': 'CK_18',
   'OXLDL': 'OXLDL',
@@ -245,15 +260,10 @@ function unitKey(unit: string): string {
     .replace(/м\s*ме/gi, 'mIU')
     .replace(/м\s*ед/gi, 'mIU')
     .replace(/МЕ/g, 'IU')
-    .replace(/Ед/g, 'IU')
-    // «Е/л» и «Е/мл» — русская запись единицы активности (U/L, U/mL): так печатают
-    // бланки. Без этого единица не разбиралась, и КФК-МВ 25 Е/л сравнивался с
-    // нормой в нг/мл как «25 нг/мл» (проход 178). Замена идёт ПОСЛЕ «МЕ», поэтому
-    // «МЕ/л» (IU) сюда не попадает.
-    .replace(/Е\s*\/\s*(л|мл)/g, 'U/$1')
-    // Строчная запись «ед/л» / «ЕД/мл» — та же активность. Граница `[^а-яё]`
-    // не даёт задеть «мЕд»/«мМЕ» и слова: они уже переведены выше.
-    .replace(/(^|[^а-яё])ед\s*\/\s*(л|мл)/gi, '$1U/$2');
+    // «Ед/л», «ЕД/л», «Е/л», «ед/л» (НЕ «мЕд/л» и НЕ «мкЕд/л» — они уже заменены выше)
+    // — это русская запись единицы активности U/L, U/mL (стандарт Гемотеста, Инвитро, Хеликса).
+    .replace(/(^|[^а-яё])(?:Ед|ЕД|ед|Е)\s*\/\s*(л|мл|п|м)/g, '$1U/$2')
+    .replace(/Ед/g, 'IU');
   let key = cased.toLowerCase()
     .replace(/ё/g, 'е')
     .replace(/[µμ]/g, 'u')
@@ -273,6 +283,15 @@ function unitKey(unit: string): string {
     // вовсе, и эритроциты в 10¹²/л не складывались в пару с ретикулоцитами.
     .replace(/10([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_m, digits: string) =>
       '10^' + Array.from(digits, (d) => SUPERSCRIPT_DIGITS[d]).join(''))
+    // РФ-записи степеней клеток: `x10*9/л`, `х10*12/л`, `10*9/л`, `109/л`, `1012/л`, `тыс/мкл`, `млн/мкл`, `т/л`.
+    .replace(/[xх×*]?\s*10\s*\*\s*(\d+)\s*\/\s*[лlп]/g, '10^$1/l')
+    .replace(/тыс\.?\s*\/\s*(?:мкл|ul)/g, '10^9/l')
+    .replace(/млн\.?\s*\/\s*(?:мкл|ul)/g, '10^12/l')
+    .replace(/(?:^|\s)т\/л(?=$|\s)/g, '10^12/l')
+    .replace(/109\/[лlп]/g, '10^9/l')
+    .replace(/1012\/[лlп]/g, '10^12/l')
+    .replace(/10°\/[лlп]/g, '10^9/l')
+    .replace(/0\/0/g, '%')
     .replace(/[\s.]/g, '');
 
   // Каталитическая активность (МЕ/кат): в международных бланках ферменты
@@ -320,9 +339,16 @@ function unitKey(unit: string): string {
     .replace(/дл/g, 'dl')
     .replace(/мкл/g, 'ul')
     .replace(/литр/g, 'l')
-    .replace(/мм\/ч/g, 'mm/h')
+    .replace(/мм\/час/g, 'mm/hr')
+    .replace(/мм\/ч/g, 'mm/hr')
+    .replace(/mm\/h$/g, 'mm/hr')
     .replace(/сек(?:унд[а-я]*)?/g, 'sec')
     .replace(/фл/g, 'fl')
+    // Частые OCR-ошибки кириллической «л» → «п» и «мл» → «мп» в дробях
+    .replace(/\/п$/g, '/l')
+    .replace(/\/мп$/g, '/ml')
+    .replace(/\/дп$/g, '/dl')
+    .replace(/клеток\/пз|ед\/пз|вп\/з/g, 'cells/hpf')
     .replace(/л(?![a-z])/g, 'l')
     .replace(/г(?![a-z])/g, 'g');
 
@@ -861,31 +887,43 @@ function levenshtein(a: string, b: string): number {
 }
 
 /** 0..1 position within reference range; null if unknown. */
-export function normalizedRatio(code: string, value: number, unit: string, age?: number, sex?: 'male' | 'female'): number | null {
+export function normalizedRatio(
+  code: string,
+  value: number,
+  unit: string,
+  age?: number,
+  sex?: 'male' | 'female',
+  overrideRef?: { low?: number; high?: number },
+): number | null {
   // Проход 174: поиск записи каталога — одно правило (`ucumInfo`).
   const ucum = ucumInfo(code);
   if (!ucum) return null;
-  const norm = value * ucum.coeff;
-  let lln = ucum.lln;
-  let uln = ucum.uln;
+  // Используем нормализацию по единице вместо `value * ucum.coeff` — у HGB
+  // в UCUM_MAP исторически стоит `coeff: 10` при `prefUnit: 'g/L'`, что давало 1450 вместо 145.
+  const norm = unit ? normalizeLabMeasurement(code, value, unit).value : value;
+  let lln = overrideRef?.low !== undefined ? overrideRef.low : ucum.lln;
+  let uln = overrideRef?.high !== undefined ? overrideRef.high : ucum.uln;
 
-  const dynamic = DYNAMIC_REFS[code];
-  if (dynamic && age != null && sex) {
-    const ageF = typeof dynamic.ageFactor === 'function' ? dynamic.ageFactor(age) : 1;
-    const sexF = typeof dynamic.sexFactor === 'function' ? dynamic.sexFactor(sex) : 1;
-    lln = dynamic.baseLLN * ageF * sexF;
-    uln = dynamic.baseULN * ageF * sexF;
-  }
+  const hasOverride = overrideRef?.low !== undefined || overrideRef?.high !== undefined;
+  if (!hasOverride) {
+    const dynamic = DYNAMIC_REFS[code];
+    if (dynamic && age != null && sex) {
+      const ageF = typeof dynamic.ageFactor === 'function' ? dynamic.ageFactor(age) : 1;
+      const sexF = typeof dynamic.sexFactor === 'function' ? dynamic.sexFactor(sex) : 1;
+      lln = dynamic.baseLLN * ageF * sexF;
+      uln = dynamic.baseULN * ageF * sexF;
+    }
 
-  // Л8 (фаза 2 женского слоя): женские границы из единого источника
-  // (getLabNorm/FEMALE_LAB_BOUNDS — HCT 36–48, Hb 120–150, RBC 4.0–5.2,
-  // АЛТ/АСТ/ГГТ 31, креатинин 44–97, ферритин 15–200) вместо симметричного ×0.85.
-  // Мужской путь и маркеры без женских отличий — байт-в-байт.
-  if (sex === 'female') {
-    const fem = getLabNorm(code, 'female');
-    if (fem?.female) {
-      lln = fem.lln;
-      uln = fem.uln;
+    // Л8 (фаза 2 женского слоя): женские границы из единого источника
+    // (getLabNorm/FEMALE_LAB_BOUNDS — HCT 36–48, Hb 120–150, RBC 4.0–5.2,
+    // АЛТ/АСТ/ГГТ 31, креатинин 44–97, ферритин 15–200) вместо симметричного ×0.85.
+    // Мужской путь и маркеры без женских отличий — байт-в-байт.
+    if (sex === 'female') {
+      const fem = getLabNorm(code, 'female');
+      if (fem?.female) {
+        lln = fem.lln;
+        uln = fem.uln;
+      }
     }
   }
 

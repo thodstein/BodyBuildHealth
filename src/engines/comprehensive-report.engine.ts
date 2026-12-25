@@ -510,6 +510,18 @@ function gatherLabs(dateFrom: string, dateTo: string, sex: ReportSex = 'male', c
       // печатал «выше нормы» по каталогу там, где бланк дал другой интервал.
       const picked = reportRefsForMarker(lastCurrent, refs, marker);
 
+      const noteParts: string[] = [];
+      if (lastCurrent?.refSource === 'lab_preset') noteParts.push('Норма: пресет лаборатории');
+      else if (lastCurrent?.normSource === 'blank') noteParts.push('Норма: бланк');
+      if (
+        lastCurrent?.rawUnit &&
+        lastCurrent?.rawValue !== undefined &&
+        lastCurrent.rawUnit.trim().toLowerCase() !== lastCurrent.unit.trim().toLowerCase() &&
+        Math.abs(lastCurrent.rawValue - lastCurrent.value) > 0.01
+      ) {
+        noteParts.push(`На бланке: ${lastCurrent.rawValue} ${lastCurrent.rawUnit}`);
+      }
+
       const m: ReportMetric = {
         label: marker.name, unit: marker.unit, prev: prevVal, current: current ?? 'Нет данных',
         bound, prevBound,
@@ -517,6 +529,7 @@ function gatherLabs(dateFrom: string, dateTo: string, sex: ReportSex = 'male', c
         refHigh: picked.refHigh,
         delta: compared.delta, deltaPct: compared.deltaPct, trend: compared.trend,
         sparkline: computeSparkline(hist, 'value', dateFrom, dateTo),
+        ...(noteParts.length > 0 ? { note: noteParts.join(' · ') } : {}),
       };
       assignStatus(m);
       metrics.push(m);

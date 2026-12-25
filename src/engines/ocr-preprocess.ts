@@ -176,9 +176,56 @@ export function mergeNutritionOcrPasses(blockText: string, sparseText: string): 
 }
 
 export interface OcrVariant {
-  kind: 'gray' | 'inverted' | 'contrast';
+  kind: 'gray' | 'inverted' | 'contrast' | 'adaptive';
   blob: Blob;
-}function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
+}
+
+/**
+ * Быстрая локальная адаптивная бинаризация Брэдли-Рота (O(N), интегральное
+ * изображение). Спасает фото бумажных бланков РФ с тенью, бликом или цветной
+ * зеброй строк, где глобальный порог съедает половину таблицы.
+ */
+export function adaptiveThresholdGray(
+  gray: Uint8ClampedArray,
+  width: number,
+  height: number,
+  windowRadius?: number,
+  tPercent = 12,
+): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(width * height);
+  if (width <= 0 || height <= 0 || gray.length < width * height) return out;
+  const r = Math.max(4, Math.min(32, windowRadius ?? Math.round(Math.min(width, height) / 48)));
+  const integral = new Float64Array((width + 1) * (height + 1));
+  const stride = width + 1;
+  for (let y = 0; y < height; y++) {
+    let rowSum = 0;
+    const rowOff = y * width;
+    const iRowOff = (y + 1) * stride;
+    const iPrevOff = y * stride;
+    for (let x = 0; x < width; x++) {
+      rowSum += gray[rowOff + x];
+      integral[iRowOff + x + 1] = integral[iPrevOff + x + 1] + rowSum;
+    }
+  }
+  const factor = (100 - tPercent) / 100;
+  for (let y = 0; y < height; y++) {
+    const y1 = Math.max(0, y - r);
+    const y2 = Math.min(height - 1, y + r);
+    const rowOff = y * width;
+    const topOff = y1 * stride;
+    const botOff = (y2 + 1) * stride;
+    for (let x = 0; x < width; x++) {
+      const x1 = Math.max(0, x - r);
+      const x2 = Math.min(width - 1, x + r);
+      const count = (x2 - x1 + 1) * (y2 - y1 + 1);
+      const sum = integral[botOff + x2 + 1] - integral[botOff + x1] - integral[topOff + x2 + 1] + integral[topOff + x1];
+      out[rowOff + x] = gray[rowOff + x] * count < sum * factor ? 0 : 255;
+    }
+  }
+  return out;
+}
+
+function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
   return new Promise((resolve) => {
     try {
       canvas.toBlob((b) => resolve(b), 'image/png');
@@ -283,7 +330,27 @@ export async function preprocessVariantsForOcr(source: HTMLCanvasElement | Blob)
         if (blob) variants.push({ kind: 'inverted', blob });
       }
     } else {
-      // Светлый, но блёклый скрин: жёсткий порог как запасной вариант.
+      // 2) Локальная адаптивная бинаризация — критична для бумажных бланков с тенями и зеброй строк.
+      const adaptiveCanvas = mk(base.width, base.height);
+      if (adaptiveCanvas) {
+        const bw = adaptiveThresholdGray(gray, base.width, base.height);
+        const c = adaptiveCanvas.getContext('2d');
+        if (c) {
+          const img = c.createImageData(adaptiveCanvas.width, adaptiveCanvas.height);
+          const d = img.data;
+          for (let i = 0, j = 0; i + 3 < d.length; i += 4, j++) {
+            const v = bw[j];
+            d[i] = v;
+            d[i + 1] = v;
+            d[i + 2] = v;
+            d[i + 3] = 255;
+          }
+          c.putImageData(img, 0, 0);
+          const blob = await canvasToBlob(adaptiveCanvas);
+          if (blob) variants.push({ kind: 'adaptive', blob });
+        }
+      }
+      // 3) Светлый, но блёклый скрин: жёсткий порог как запасной вариант.
       const mid = (lo + hi) / 2;
       const hard = mk(base.width, base.height);
       if (hard && paint(hard, (g) => (stretch(g) >= mid ? 255 : 0))) {

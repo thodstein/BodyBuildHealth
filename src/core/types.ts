@@ -492,6 +492,13 @@ export interface LabPoint {
   isAbnormal?: boolean;
   /** Проход 138: знак границы из бланка («>1000», «<0.5») — обрезанное значение. */
   bound?: '<' | '>';
+  /** Происхождение референсного диапазона. */
+  refSource?: 'blank' | 'lab_preset' | 'app';
+  /** Исходные неконвертированные данные с бланка для проверки и сверки. */
+  rawValue?: number;
+  rawUnit?: string;
+  rawRefLow?: number;
+  rawRefHigh?: number;
 }
 export interface CourseEntry {
   id: string;

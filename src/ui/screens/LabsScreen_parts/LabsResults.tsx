@@ -68,8 +68,8 @@ function statusFromRef(
 }
 
 function getLabStatus(lab: LabPoint, sex?: 'male' | 'female', cycle?: CycleState | null): 'normal' | 'high' | 'low' | 'unknown' {
-  // Сохранённые диапазоны из бланка лаборатории приоритетнее справочных.
-  if (lab.refLow !== undefined && lab.refHigh !== undefined) {
+  // Сохранённые диапазоны из бланка лаборатории (включая односторонние <H / >L) приоритетнее справочных.
+  if (lab.refLow !== undefined || lab.refHigh !== undefined) {
     return statusFromRef(lab, lab.refLow, lab.refHigh);
   }
   // ♀ E2/ЛГ/ФСГ/прогестерон: одной нормы на весь цикл не бывает — сравниваем с
@@ -88,6 +88,15 @@ function getLabStatus(lab: LabPoint, sex?: 'male' | 'female', cycle?: CycleState
   const info = ucumInfo(lab.code);
   if (!info) return 'unknown';
   return statusFromRef(lab, info.lln, info.uln);
+}
+
+function formatBlankRefLabel(lab: LabPoint): string {
+  const unit = lab.unit ? ` ${lab.unit}` : '';
+  const srcTag = lab.refSource === 'lab_preset' ? 'пресет' : (lab.source ? lab.source.slice(0, 14) : 'бланк');
+  if (lab.refLow !== undefined && lab.refHigh !== undefined) return `${lab.refLow}–${lab.refHigh}${unit} (${srcTag})`;
+  if (lab.refHigh !== undefined) return `<${lab.refHigh}${unit} (${srcTag})`;
+  if (lab.refLow !== undefined) return `>${lab.refLow}${unit} (${srcTag})`;
+  return '';
 }
 
 export const LabsResults: React.FC<{
@@ -165,7 +174,8 @@ export const LabsResults: React.FC<{
                       // Свой диапазон из бланка приоритетнее и для статуса, и для
                       // подписи — фазовый коридор печатаем только там, где бланк
                       // границ не дал (ручной ввод, импорт без референсов).
-                      const ph = lab.refLow !== undefined && lab.refHigh !== undefined
+                      const hasBlankRef = lab.refLow !== undefined || lab.refHigh !== undefined;
+                      const ph = hasBlankRef
                         ? null
                         : phaseRef(lab.code, sex, cycle);
                       const info = norm ?? ucumInfo(lab.code);
@@ -186,7 +196,11 @@ export const LabsResults: React.FC<{
                             <div style={{ fontWeight:800, fontSize:13, color: 'var(--text, #f8fafc)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{lab.name || lab.code}</div>
                             <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', marginTop:2, display:'flex', gap:6, alignItems:'center' }}>
                               <span style={{ display:'inline-flex', alignItems:'center', gap:4 }}><NativeIcon name={sysIcons[sys] || 'file'} size={11} /> {sysLabels[sys]||sys}</span>
-                              {ph ? (
+                              {hasBlankRef ? (
+                                <span style={REF_CHIP_STYLE} data-blank-ref={lab.code}>
+                                  {formatBlankRefLabel(lab)}
+                                </span>
+                              ) : ph ? (
                                 <span style={REF_CHIP_STYLE} data-phase-ref={ph.marker}>
                                   {ph.low}–{ph.high} {ph.unit}{ph.phaseLabel ? ` (${ph.phaseLabel.toLowerCase()})` : ' (по фазе)'}
                                 </span>

@@ -3,6 +3,14 @@ import { ucumInfo } from './constants';
 // Проход 142: толкование знака границы живёт в core/lab-bound — его же читают
 // дневник анализов и HL7-выгрузка.
 import { boundProvesSide } from './lab-bound';
+import {
+  detectLabProvider,
+  detectSectionChange,
+  isGroupHeaderLine,
+  stripRfServiceCodes,
+  stripValueFlags,
+} from './lab-providers';
+import { parseContextualReference, type ReferenceContext } from './lab-reference-adapter';
 
 export interface ParsedLabResult {
   marker: string;
@@ -44,8 +52,12 @@ const LINE_PATTERNS = [
    /([A-Za-zА-Яа-я0-9().\/ -]{2,60}?)[\s:]+([<>≤≥]?[\d,.]+)\s*([A-Za-z%\/0-9.\-^]{1,20})\s*([\d,.]+)\s*[-–]\s*([\d,.]+)/i,
 ];
 
-export function parseLabReference(text: string): { low?: number; high?: number; text?: string } {
-  const source = text.replace(/[‐‑‒–—]/g, '-').replace(/,/g, '.');
+export function parseLabReference(text: string, commentLines?: string[], ctx?: ReferenceContext): { low?: number; high?: number; text?: string } {
+  if (commentLines?.length || ctx) {
+    const res = parseContextualReference(text, commentLines || [], ctx);
+    if (res.low !== undefined || res.high !== undefined) return { low: res.low, high: res.high, text: res.text };
+  }
+  const source = text.replace(/[‐‑‒–—]/g, '-').replace(/,/g, '.').replace(/\*/g, '');
   const n = '(\\d+(?:\\.\\d+)?)';
   const lt = source.match(new RegExp(`(?:^|[\\s(\\[])(<|≤|<=)\\s*${n}`));
   if (lt) return { high: Number(lt[2]), text: `<${lt[2]}` };
@@ -159,7 +171,7 @@ function isPlausibleUnit(unit: string): boolean {
  * с единицей «7-40».
  */
 function findUnitToken(line: string): string | undefined {
-  const match = line.match(/(?:мк\s*моль|н\s*моль|п\s*моль|ммоль|моль|мкг|мг|нг|пг|мк\s*[ЕEеe]\s*д|мкМЕ|мМЕ|м\s*[ЕEеe]\s*д|МЕ|ЕД|Е|ед|г|мл|л)\s*\/\s*(?:дл|мл|л|мкл)|(?:umol|mmol|nmol|pmol|mg|ng|pg|ug|mIU|MIU|IU|U|g)\s*\/\s*(?:dL|mL|L|uL)|10\^?\d+\s*\/\s*(?:л|L)|%|мм\/ч|сек|фл|fl\b/iu);
+  const match = line.match(/(?:[xх×]?\s*10\s*(?:[\^*]\s*\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)\s*\/\s*(?:л|L))|(?:мк\s*кат|м\s*кат|н\s*кат|кат)\s*\/\s*(?:л|мл)|(?:ukat|mkat|nkat|kat)\s*\/\s*(?:L|mL)|(?:мк\s*моль|н\s*моль|п\s*моль|ммоль|моль|мкг|мг|нг|пг|мк\s*МЕ|мк\s*[ЕEеe]\s*д|мкМЕ|мМЕ|м\s*[ЕEеe]\s*д|МЕ|ЕД|Ед|Е|ед|г|мл|л)\s*\/\s*(?:дл|мл|л|мкл)|(?:umol|mmol|nmol|pmol|mg|ng|pg|ug|uIU|mIU|MIU|IU|U|g)\s*\/\s*(?:dL|mL|L|uL)|(?:мм\/час|мм\/ч|mm\/h(?:r)?)|(?:клеток|ед)\s*\/\s*пз|в\s*п\/з|%|сек|(?<![а-яёa-z])(?:фл|fl|пг|pg)(?![а-яёa-z])/iu);
   return match?.[0].replace(/\s/g, '');
 }
 
@@ -242,7 +254,7 @@ function judgeValue(
  * VITD=25 (цифра из названия), «HbA1c\t5.2\t<6.0\t%» — 5 вместо 5.2.
  * Колонки разбираем напрямую: 1-я — название, первая числовая — результат.
  */
-function parseTabLine(line: string, provider: ParsedLabResult['provider']): ParsedLabResult | null {
+function parseTabLine(line: string, provider: ParsedLabResult['provider'], ctx?: ReferenceContext): ParsedLabResult | null {
   if (!line.includes('\t')) return null;
   const cols = line.split('\t').map(c => c.trim()).filter(Boolean);
   if (cols.length < 2) return null;
@@ -276,7 +288,7 @@ function parseTabLine(line: string, provider: ParsedLabResult['provider']): Pars
   // «Ферритин\t>1000\tнг/мл\t30-400» принимал «>1000» за нижнюю границу нормы
   // (refLow 1000) и помечал результат как нормальный.
   const refCols = cols.filter((_, ci) => ci > nameIdx && ci !== valueIdx);
-  const ref = parseLabReference(refCols.join(' '));
+  const ref = parseLabReference(refCols.join(' '), undefined, ctx);
   const judged = judgeValue(marker, value, bound, ref);
   return {
     marker, value, unit, bound,
@@ -286,8 +298,8 @@ function parseTabLine(line: string, provider: ParsedLabResult['provider']): Pars
   };
 }
 
-function parseStructuredLine(line: string, provider: ParsedLabResult['provider']): ParsedLabResult | null {
-  const match = line.match(new RegExp(`^(.+?)\\s+(${VALUE_TOKEN_SRC})\\s*([A-Za-zА-Яа-я%µμ0-9]+\\s*\\/\\s*[A-Za-zА-Яа-я0-9]+|%)\\s*(.*)$`));
+function parseStructuredLine(line: string, provider: ParsedLabResult['provider'], ctx?: ReferenceContext): ParsedLabResult | null {
+  const match = line.match(new RegExp(`^(.+?)\\s+(${VALUE_TOKEN_SRC})\\s*([A-Za-zА-Яа-я%µμ0-9*^⁰¹²³⁴⁵⁶⁷⁸⁹]+\\s*\\/\\s*[A-Za-zА-Яа-я0-9]+|%)\\s*(.*)$`));
   if (!match) return null;
   if (!isPlausibleUnit(match[3])) return null;
   const marker = resolveLabMarker(match[1].replace(/[|¦]/g, ' '));
@@ -295,28 +307,41 @@ function parseStructuredLine(line: string, provider: ParsedLabResult['provider']
   const parsedValue = parseBoundValue(match[2]);
   if (!parsedValue) return null;
   const { value, bound } = parsedValue;
-  const ref = parseLabReference(match[4]);
+  const ref = parseLabReference(match[4], undefined, ctx);
   const judged = judgeValue(marker, value, bound, ref);
   return { marker, value, bound, unit: match[3].replace(/\s/g, ''), refRange: ref.text, refLow: ref.low, refHigh: ref.high, confidence: ref.text ? 0.95 : 0.85, raw: line, provider, ...judged };
 }
 
 export function detectProvider(text: string): ParsedLabResult['provider'] {
-  const lower = text.toLowerCase();
-  // Реальные бланки печатают бренд кириллицей («ГЕМОТЕСТ», «ИНВИТРО»,
-  // «Хеликс», «КДЛ»), а OCR фото часто перемешивает кириллицу и латиницу
-  // посимвольно («ГеmоТесТ», «КДL»). Символьные классы допускают оба
-  // алфавита в каждой позиции; латинские бренды проверяются отдельно.
-  if (/gemotest|г[еeё][мm][оo0][тt][еeё][сc]?[тt]/.test(lower)) return 'gemotest';
-  if (/invitro|[иi][нн][вв][иi]?[тt][рр][оo0]/.test(lower)) return 'invitro';
-  if (/helix|[хx][еe][лl][иi][кк][сc]/.test(lower)) return 'helix';
-  // «/» не считается границей слова: единица «нг/дл» («мг/дл») иначе
-  // ложно детектируется как «КДЛ».
-  if (/(?:^|[^а-яa-z0-9/])k?дл(?:[^а-яa-z]|$)/.test(lower)) return 'kdl';
-  if (/(?:^|[^а-яa-z0-9/])[кk][дd][лl](?:[^а-яa-z]|$)/.test(lower)) return 'kdl';
+  const detected = detectLabProvider(text);
+  if (detected === 'gemotest' || detected === 'helix' || detected === 'invitro' || detected === 'kdl') {
+    return detected;
+  }
   return 'unknown';
 }
 
-export function parseLabText(text: string): ParsedLabResult[] {
+const URINE_SHORT_NAME_MAP: Record<string, string> = {
+  'общий белок': 'PROTEIN_URINE',
+  'белок': 'PROTEIN_URINE',
+  'глюкоза': 'URINE_GLUCOSE_Q',
+  'билирубин': 'URINE_BILIRUBIN_QR',
+  'кетоны': 'URINE_KETONES_QR',
+  'нитриты': 'URINE_NITRITE_QR',
+  'эритроциты': 'URINE_ERY',
+  'лейкоциты': 'URINE_LEU',
+  'удельный вес': 'URINE_SG',
+  'относительная плотность': 'URINE_SG',
+  'ph': 'URINE_PH',
+  'эпителий плоский': 'URINE_EPITHELIAL',
+  'эпителий переходный': 'URINE_EPITHELIAL',
+  'эпителий почечный': 'URINE_EPITHELIAL',
+  'цилиндры гиалиновые': 'URINE_CYLINDERS',
+  'цилиндры зернистые': 'URINE_CYLINDERS',
+  'цилиндры эпителиальные': 'URINE_CYLINDERS',
+  'уробилиноген': 'UROBILINOGEN',
+};
+
+export function parseLabText(text: string, ctx?: ReferenceContext): ParsedLabResult[] {
   const results: ParsedLabResult[] = [];
   const provider = detectProvider(text);
   const lines = text.replace(/\r\n/g, '\n')
@@ -325,25 +350,71 @@ export function parseLabText(text: string): ParsedLabResult[] {
     .replace(/(\d),(\d)/g, '$1.$2')
     .split('\n').map((l) => l.trim()).filter(Boolean);
 
+  let section: 'blood' | 'urine' = 'blood';
+
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+    const rawLine = lines[i];
+    const secChange = detectSectionChange(rawLine);
+    if (secChange) {
+      section = secChange;
+    }
+    if (isGroupHeaderLine(rawLine)) continue;
+    const line = stripValueFlags(stripRfServiceCodes(rawLine));
+    if (!line) continue;
+    // В секции мочи короткие названия не должны перезаписывать маркеры крови.
+    if (section === 'urine') {
+      const lower = line.toLowerCase();
+      let urineHit = false;
+      for (const [uname, ucode] of Object.entries(URINE_SHORT_NAME_MAP)) {
+        if (lower.startsWith(uname) && (lower.length === uname.length || /[\s:+\-<>≤≥\d]/.test(lower[uname.length]))) {
+          const rest = line.slice(uname.length).trim();
+          const numMatch = rest.match(/^(?:<=|>=|[<>≤≥])?\s*(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?))?/);
+          const isNeg = /^(?:не\s+обнаруж|отрицат|отр\.?|нет|neg)/i.test(rest);
+          if (numMatch || isNeg) {
+            const val = isNeg ? 0 : (numMatch![2] ? Number(numMatch![2]) : Number(numMatch![1]));
+            const bound = !isNeg && numMatch ? boundFromRaw(numMatch[0]) : undefined;
+            const unit = findUnitToken(rest) || '';
+            const afterVal = !isNeg && numMatch ? rest.slice(numMatch[0].length) : '';
+            const ref = parseLabReference(afterVal, undefined, ctx);
+            results.push({
+              marker: ucode,
+              value: val,
+              bound,
+              unit,
+              refRange: ref.text,
+              refLow: ref.low,
+              refHigh: ref.high,
+              confidence: 0.9,
+              raw: rawLine,
+              provider,
+              ...judgeValue(ucode, val, bound, ref),
+            });
+            urineHit = true;
+            break;
+          }
+        }
+      }
+      if (urineHit) continue;
+      // В секции мочи не пропускаем случайные строки без «мочи» в общий кровяной разбор.
+      if (!/моч/i.test(line)) continue;
+    }
     // Проход 138: «25-OH» в названии метаболита — часть названия, а не результат.
     // Разбор идёт по строке без него, `raw` сохраняет строку как напечатано.
     const work = stripMetaboliteNumbers(line);
     let matched = false;
 
-    const tabParsed = parseTabLine(work, provider);
+    const tabParsed = parseTabLine(work, provider, ctx);
     if (tabParsed) {
-      results.push({ ...tabParsed, raw: line });
+      results.push({ ...tabParsed, raw: rawLine });
       matched = true;
     }
     // Табличные строки разбираются по колонкам; паттерны по сырой строке
     // давали мусор («Витамин D 25-OH\t42» → 25 в единицах «-OH»).
     if (line.includes('\t')) continue;
 
-    const structured = matched ? null : parseStructuredLine(work, provider);
+    const structured = matched ? null : parseStructuredLine(work, provider, ctx);
     if (structured) {
-      results.push({ ...structured, raw: line });
+      results.push({ ...structured, raw: rawLine });
       matched = true;
     }
 
@@ -398,7 +469,7 @@ export function parseLabText(text: string): ParsedLabResult[] {
       // Проход 138: знак границы не должен стать референсом. «Ферритин >1000 нг/мл»
       // иначе читался как «норма от 1000» (refLow 1000) и получал вердикт «норма».
       const refSource = valStr ? work.replace(valStr, ' ') : work;
-      const explicitRef = parseLabReference(refSource);
+      const explicitRef = parseLabReference(refSource, undefined, ctx);
       const refRange = explicitRef.text;
       const refLowNum = explicitRef.low;
       const refHighNum = explicitRef.high;
@@ -458,8 +529,30 @@ export function parseLabText(text: string): ParsedLabResult[] {
     }
   }
 
+  // Разделение парных показателей лейкоцитарной формулы: если в бланке есть
+  // и относительное (%), и абсолютное (10^9/л / x10*9/л) значение — переносим
+  // абсолютное в `<BASE>_ABS`. Одиночное абсолютное значение оставляем на базовом коде.
+  const DIFF_ABS_MAP: Record<string, string> = {
+    NEUT: 'NEUT_ABS',
+    LYMPH: 'LYMPH_ABS',
+    MONO: 'MONO_ABS',
+    EO: 'EO_ABS',
+    BASO: 'BASO_ABS',
+  };
+  const COUNT_UNIT_RE = /(?:10\s*(?:[\^*]\s*\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|тыс\.?\s*\/|млн\.?\s*\/)/i;
+  const pctBases = new Set(
+    results
+      .filter((r) => r.marker in DIFF_ABS_MAP && String(r.unit || '').trim() === '%')
+      .map((r) => r.marker),
+  );
+  const splitResults = results.map((r) =>
+    r.marker in DIFF_ABS_MAP && pctBases.has(r.marker) && COUNT_UNIT_RE.test(r.unit || '')
+      ? { ...r, marker: DIFF_ABS_MAP[r.marker] }
+      : r,
+  );
+
   const bestByMarker = new Map<string, ParsedLabResult>();
-  for (const result of results) {
+  for (const result of splitResults) {
     const current = bestByMarker.get(result.marker);
     if (!current) { bestByMarker.set(result.marker, result); continue; }
     const currentHasRef = current.refLow !== undefined || current.refHigh !== undefined;

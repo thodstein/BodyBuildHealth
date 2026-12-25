@@ -15,6 +15,7 @@ import {
   isNutritionDiaryOcrText,
   countNutritionRows,
   mergeNutritionOcrPasses,
+  adaptiveThresholdGray,
 } from '../ocr-preprocess';
 
 vi.mock('tesseract.js', () => {
@@ -110,6 +111,39 @@ describe('ocr-preprocess: чистые функции', () => {
     expect(isNutritionDiaryOcrText('FatSecret\nChicken 100 g 165 kcal\nRice 150 g 180 kcal')).toBe(true);
     expect(isNutritionDiaryOcrText('Случайный текст с числом 100 и макросами белки 20')).toBe(false);
     expect(isNutritionDiaryOcrText('Chicken breast 180 kcal 24 3 0\nRice 200 kcal 4 1 44')).toBe(true);
+  });
+
+  it('adaptiveThresholdGray (Bradley–Roth): сохраняет тёмные штрихи и в тени, и на свету', () => {
+    const width = 64;
+    const height = 24;
+    const gray = new Uint8ClampedArray(width * height);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        // Левая половина — тёмная тень (фон 110, штрих 55); правая — светлая (фон 240, штрих 185).
+        const bg = x < width / 2 ? 110 : 240;
+        const isStroke = (x === 16 || x === 48) && y >= 6 && y <= 18;
+        gray[y * width + x] = isStroke ? bg - 55 : bg;
+      }
+    }
+    const bw = adaptiveThresholdGray(gray, width, height);
+    // Штрих в тёмной половине чёрный, фон вокруг белый
+    expect(bw[12 * width + 16]).toBe(0);
+    expect(bw[12 * width + 10]).toBe(255);
+    // Штрих в светлой половине чёрный, фон вокруг белый
+    expect(bw[12 * width + 48]).toBe(0);
+    expect(bw[12 * width + 42]).toBe(255);
+  });
+
+  it('adaptiveThresholdGray: ловит слабый контраст (блёклый скан)', () => {
+    const width = 48;
+    const height = 24;
+    const gray = new Uint8ClampedArray(width * height).fill(210);
+    for (let y = 8; y <= 16; y++) {
+      gray[y * width + 24] = 165; // контраст всего 45 градаций — фиксированный порог <160 его теряет!
+    }
+    const bw = adaptiveThresholdGray(gray, width, height);
+    expect(bw[12 * width + 24]).toBe(0);
+    expect(bw[12 * width + 10]).toBe(255);
   });
 
 });

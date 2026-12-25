@@ -1,3 +1,5 @@
+import { detectSectionChange, isGroupHeaderLine, stripRfServiceCodes } from '../core/lab-providers';
+
 /**
  * Biomarker Regex Parsing Engine — Enhanced Heuristics
  *
@@ -354,17 +356,24 @@ function preprocessLine(line: string): string {
   // мы НЕ удаляем watermark-токены — иначе имена маркеров ("белок мочи", "следы")
   // исчезнут, и matchBiomarker не найдёт полуколичественные маркеры.
   // ВНИМАНИЕ: \b в JS regex не работает для Cyrillic — используем Cyrillic-aware boundary.
-  const hasQualSigns = /\+{1,4}|(?<![а-яё])(neg|negative|следы|след|trace|отрицательно|отр|нет|ne обн)(?![а-яё])/i.test(line);
+  const hasQualSigns = /\+{1,4}|(?<![а-яё])(neg|negative|следы|след|trace|отрицательно|отр|нет|не обн)(?![а-яё])/i.test(line);
   let result = line.trim().toLowerCase()
+    .replace(/^[↳└├•▪◦·]\s*/g, '')
+    .replace(/[↑↓⬆⬇]\s*(?=[<>≤≥]?\s*\d)/g, '')
     .replace(/(?<=\d)[оo](?=\d|[.,])/g, '0')
     .replace(/(?<=\d)[оo](?=\s|$)/g, '0')
     .replace(/мк\s*моль\s*\/\s*л/g, 'мкмоль/л')
     .replace(/м\s*[еe]д\s*\/\s*л/g, 'мЕд/л')
     .replace(/мг\s*\/\s*дл/g, 'мг/дл')
     .replace(/ммоль\s*\/\s*л/g, 'ммоль/л')
+    .replace(/[xх×]?\s*10\s*\*\s*(\d+)\s*\/\s*л/gi, '10^$1/л')
     .replace(/,/g, '.')
-    // Remove strikethrough artifacts from OCR (only trailing ~ or - before whitespace/punctuation/end)
-    .replace(/\b\w+[~-]+(?=\s|[.,;!?]|$)/g, '');
+    // Удаляем артефакты зачёркивания ТОЛЬКО у буквенных токенов (не у цифр!),
+    // иначе `0.39--`, `134.8-`, `0.005--`, `64.1-` теряют дробную часть!
+    .replace(/(?<![\d.,])\b[a-zа-яё]+[~\-]+(?=\s|[.,;!?]|$)/gi, '')
+    // Убираем флаги отклонений Гемотеста ПОСЛЕ числа (не трогая диапазоны N - M).
+    .replace(/(\d(?:\.\d+)?)(?:\+{1,3}|-{1,2}|\*)(?=\s|$|[;,)\]])/g, '$1')
+    .replace(/(\d(?:\.\d+)?)\s*[↑↓⬆⬇](?=\s|$|[;,)\]])/g, '$1');
   // Remove watermark-like short all-alpha tokens (3-12 chars, no digits)
   // SKIP for lines with qualitative signs (ОАМ) — preserves marker names like "белок мочи"
   if (!hasQualSigns) {
@@ -401,7 +410,7 @@ function extractNumbers(text: string): number[] {
 
 // Unit expression used both for "value right before the unit" and for pulling
 // the unit written in the report. Keep the two in sync.
-const LAB_UNIT_EXPR = '(?:мк\\s*моль|н\\s*моль|п\\s*моль|ммоль|моль|мг|нг|пг|мкг|мкМЕ|м\\s*[ЕEеe]д|мМЕ|МЕ|ЕД|Е|ед|г|мл|л)\\s*\\/\\s*(?:дл|мл|л)|(?:umol|mmol|nmol|pmol|mg|ng|pg|ug|mIU|MIU|IU|U|g)\\s*\\/\\s*(?:dL|mL|L)|%|сек|(?<![a-zа-яё0-9-])s\\b|meq\\/l';
+const LAB_UNIT_EXPR = '(?:[xх×]?\\s*10\\s*(?:[\\^*]\\s*\\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)\\s*\\/\\s*(?:л|L))|(?:мк\\s*моль|н\\s*моль|п\\s*моль|ммоль|моль|мг|нг|пг|мкг|мкМЕ|мкЕд|м\\s*[ЕEеe]д|мМЕ|МЕ|ЕД|Ед|Е|ед|г|мл|л)\\s*\\/\\s*(?:дл|мл|л|мкл)|(?:umol|mmol|nmol|pmol|mg|ng|pg|ug|uIU|mIU|MIU|IU|U|g)\\s*\\/\\s*(?:dL|mL|L|uL)|(?:мм\\/час|мм\\/ч|mm\\/h(?:r)?)|%|сек|(?<![a-zа-яё0-9-])s\\b|meq\\/l|(?<![а-яёa-z])(?:фл|fl|пг|pg)(?![а-яёa-z])';
 
 /**
  * Единица, реально напечатанная в строке бланка.
@@ -568,9 +577,15 @@ export function parseLabResults(
   const seenCodes = new Set<string>();
   const warnings: string[] = [];
   let linesWithNumbers = 0;
+  let section: 'blood' | 'urine' = 'blood';
 
   for (const rawLine of lines) {
-    const line = preprocessLine(rawLine);
+    const secChange = detectSectionChange(rawLine);
+    if (secChange) section = secChange;
+    if (isGroupHeaderLine(rawLine)) continue;
+    // В секции мочи не отдаём короткие строки («Общий белок 0.30», «Глюкоза 0.0») в кровяной словарь.
+    if (section === 'urine' && !/моч|нечипоренко/i.test(rawLine)) continue;
+    const line = preprocessLine(stripRfServiceCodes(rawLine));
 
     // Skip empty lines and header lines
     if (line.length < 3) continue;

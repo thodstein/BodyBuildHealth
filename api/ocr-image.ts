@@ -26,7 +26,7 @@ export const config = {
   api: { bodyParser: { sizeLimit: '16mb' } },
 };
 
-async function preprocessForOcr(buffer: Buffer): Promise<Buffer> {
+async function preprocessForOcr(buffer: Buffer, purpose: 'nutrition' | 'labs' = 'nutrition'): Promise<Buffer> {
   try {
     const { createCanvas, loadImage } = await import('@napi-rs/canvas');
     const img: any = await loadImage(buffer as any);
@@ -39,23 +39,55 @@ async function preprocessForOcr(buffer: Buffer): Promise<Buffer> {
     ctx.drawImage(img as any, 0, 0, w, h);
     const image: any = ctx.getImageData(0, 0, w, h);
     const data: Uint8ClampedArray = image.data;
+    const gray = new Uint8ClampedArray(w * h);
     let sum = 0;
-    for (let i = 0; i < data.length; i += 4) sum += data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
-    const avg = sum / (data.length / 4);
+    for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+      const g = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+      gray[j] = g;
+      sum += g;
+    }
+    const avg = sum / (w * h);
     const isDark = avg < 110;
-    for (let i = 0; i < data.length; i += 4) {
-      const gray = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
-      const contrast = Math.max(0, Math.min(255, (gray - 128) * 1.5 + 128));
-      let val = gray < 160 ? Math.max(0, contrast - 20) : 255;
-      if (isDark) val = 255 - val;
-      data[i] = val; data[i + 1] = val; data[i + 2] = val;
+    if (purpose === 'labs' && !isDark && w > 64 && h > 64) {
+      // Адаптивный порог Брэдли-Рота для бланков анализов с тенями и зеброй строк.
+      const r = Math.max(4, Math.min(32, Math.round(Math.min(w, h) / 48)));
+      const stride = w + 1;
+      const integral = new Float64Array(stride * (h + 1));
+      for (let y = 0; y < h; y++) {
+        let rowSum = 0;
+        for (let x = 0; x < w; x++) {
+          rowSum += gray[y * w + x];
+          integral[(y + 1) * stride + x + 1] = integral[y * stride + x + 1] + rowSum;
+        }
+      }
+      for (let y = 0; y < h; y++) {
+        const y1 = Math.max(0, y - r);
+        const y2 = Math.min(h - 1, y + r);
+        for (let x = 0; x < w; x++) {
+          const x1 = Math.max(0, x - r);
+          const x2 = Math.min(w - 1, x + r);
+          const count = (x2 - x1 + 1) * (y2 - y1 + 1);
+          const s = integral[(y2 + 1) * stride + x2 + 1] - integral[(y2 + 1) * stride + x1] - integral[y1 * stride + x2 + 1] + integral[y1 * stride + x1];
+          const val = gray[y * w + x] * count < s * 0.88 ? 0 : 255;
+          const off = (y * w + x) * 4;
+          data[off] = val; data[off + 1] = val; data[off + 2] = val;
+        }
+      }
+    } else {
+      for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+        const g = gray[j];
+        const contrast = Math.max(0, Math.min(255, (g - 128) * 1.5 + 128));
+        let val = g < 160 ? Math.max(0, contrast - 20) : 255;
+        if (isDark) val = 255 - val;
+        data[i] = val; data[i + 1] = val; data[i + 2] = val;
+      }
     }
     ctx.putImageData(image, 0, 0);
     return canvas.toBuffer('image/png' as any) as Buffer;
   } catch { return buffer; }
 }
 
-async function recognizePass(buffer: Buffer, language: keyof typeof TESSERACT_LANG_PATHS): Promise<string> {
+async function recognizePass(buffer: Buffer, language: keyof typeof TESSERACT_LANG_PATHS, purpose: 'nutrition' | 'labs' = 'nutrition'): Promise<string> {
   const { createWorker } = await import('tesseract.js');
   const worker = await withTimeout(createWorker(language, 1, {
     workerPath: TESSERACT_WORKER_PATH,
@@ -71,7 +103,7 @@ async function recognizePass(buffer: Buffer, language: keyof typeof TESSERACT_LA
       preserve_interword_spaces: '1',
       user_defined_dpi: '300',
     }), OCR_TIMEOUT_MS, 'worker configuration');
-    const enhanced = await withTimeout(preprocessForOcr(buffer), 5_000, 'preprocess');
+    const enhanced = await withTimeout(preprocessForOcr(buffer, purpose), 5_000, 'preprocess');
     const result = await withTimeout(worker.recognize(enhanced as any), OCR_TIMEOUT_MS, 'recognition');
     return typeof result.data.text === 'string' ? result.data.text : '';
   } finally {
@@ -118,14 +150,14 @@ export function resolveOcrPurpose(value: unknown): 'labs' | 'nutrition' {
 }
 
 async function recognizeImage(buffer: Buffer, purpose: 'nutrition' | 'labs' = 'nutrition'): Promise<string> {
-  const rus = (await recognizePass(buffer, 'rus')).trim();
+  const rus = (await recognizePass(buffer, 'rus', purpose)).trim();
   // Вторая модель — латинские аббревиатуры. На русском бланке анализов метки
   // (HbA1c, TSH, ALT, HDL) печатаются латиницей, и проход 'rus' читает их как
   // мусор — маркер терялся, пользователю «не найдено показателей». Проход
   // 'eng' возвращает ровно эти метки. Сбои модели не роняют ответ: русский
   // текст уже получен.
   let eng = '';
-  try { eng = (await recognizePass(buffer, 'eng')).trim(); } catch { /* опциональный проход */ }
+  try { eng = (await recognizePass(buffer, 'eng', purpose)).trim(); } catch { /* опциональный проход */ }
   const merged = mergeOcrPasses(rus, eng, purpose);
   if (merged) return merged;
   throw new Error('OCR returned empty text');

@@ -1,15 +1,29 @@
 import { isNativeApp } from '../core/app-platform';
+import {
+  detectLabProvider,
+  detectSectionChange,
+  extractLabFormDate,
+  isGroupHeaderLine,
+  PROVIDER_TABLE_HEADERS,
+  stripRfServiceCodes,
+  stripValueFlags,
+} from '../core/lab-providers';
+import { parseContextualReference, type ReferenceContext } from '../core/lab-reference-adapter';
+import { adaptiveThresholdGray } from './ocr-preprocess';
 
 export interface ParsedLabValue {
   code: string;
   name: string;
   value: number;
   unit: string;
+  unitInferred?: boolean;
   refLow?: number;
   refHigh?: number;
+  refUnit?: string;
   isAbnormal?: boolean;
   raw?: string;
   confidence?: number;
+  bound?: '<' | '>';
 }
 
 export interface ParsedLabResult {
@@ -25,9 +39,10 @@ const LAB_PATTERNS: { code: string; names: string[]; unitPatterns: string[]; ref
   { code: 'ALT', names: ['АЛТ', 'ALT', 'аланин', 'аланинаминотрансфераза', 'Alanine aminotransferase'], unitPatterns: ['Е/л', 'U/L', 'U/l', 'ед/л', 'ЕД/л'] },
   { code: 'AST', names: ['АСТ', 'AST', 'аспартат', 'аспартатаминотрансфераза', 'Aspartate aminotransferase'], unitPatterns: ['Е/л', 'U/L', 'U/l', 'ед/л', 'ЕД/л'] },
   { code: 'GGT', names: ['ГГТ', 'GGT', 'гамма-глутамилтранспептидаза', 'Gamma-GT', 'гамма-ГТ'], unitPatterns: ['Е/л', 'U/L', 'U/l', 'ед/л'] },
-  { code: 'ALP', names: ['щелочная фосфатаза', 'ЩФ', 'ALP', 'Alkaline Phosphatase', 'щелоч'], unitPatterns: ['Е/л', 'U/L', 'U/l', 'ед/л'] },
+  { code: 'ALP', names: ['щелочная фосфатаза', 'фосфатаза щелочная', 'ЩФ', 'ALP', 'Alkaline Phosphatase', 'щелоч'], unitPatterns: ['Е/л', 'U/L', 'U/l', 'ед/л', 'Ед/л'] },
   { code: 'BIL', names: ['билирубин', 'Bilirubin', 'BIL', 'билирубин общий', 'общий билирубин', 'Bilirubin total'], unitPatterns: ['мкмоль/л', 'umol/L', 'мкм/л'] },
   { code: 'BILD', names: ['билирубин прямой', 'прямой билирубин', 'Bilirubin direct', 'BIL-D'], unitPatterns: ['мкмоль/л', 'umol/L'] },
+  { code: 'BIL_INDIRECT', names: ['билирубин непрямой', 'непрямой билирубин', 'indirect bilirubin', 'BIL-IR'], unitPatterns: ['мкмоль/л', 'umol/L'] },
   { code: 'GLU', names: ['глюкоза', 'Glucose', 'GLU', 'сахар крови'], unitPatterns: ['ммоль/л', 'mmol/L', 'mg/dL', 'mM'] },
   { code: 'CREAT', names: ['креатинин', 'Creatinine', 'CREAT', 'CREA', 'креат'], unitPatterns: ['мкмоль/л', 'umol/L', 'мг/дл', 'mg/dL', 'мкМ/л'] },
   { code: 'UREA', names: ['мочевина', 'Urea', 'BUN', 'азот мочевины'], unitPatterns: ['ммоль/л', 'mmol/L', 'mg/dL', 'mM'] },
@@ -39,21 +54,26 @@ const LAB_PATTERNS: { code: string; names: string[]; unitPatterns: string[]; ref
   { code: 'RBC', names: ['эритроциты', 'RBC', 'эритроцит', 'Red blood cells'], unitPatterns: ['10^12/л', '10\\^12/L', '×10¹²/л', '/л', 'млн/мкл'] },
   { code: 'PLT', names: ['тромбоциты', 'PLT', 'Platelet', 'тромбоцит'], unitPatterns: ['10^9/л', '10\\^9/L', '×10⁹/л', '/л', 'тыс/мкл'] },
   { code: 'HCT', names: ['гематокрит', 'Hematocrit', 'HCT', 'Ht'], unitPatterns: ['%', '%'] },
-  { code: 'MCV', names: ['MCV', 'средний объем эритроцита'], unitPatterns: ['фл', 'fl', 'мкм³'] },
-  { code: 'MCH', names: ['MCH', 'среднее содержание Hb в эр'], unitPatterns: ['пг', 'pg'] },
-  { code: 'MCHC', names: ['MCHC', 'средняя конц. Hb в эр', 'средняя концентрация Hb', 'средняя концентрация гемоглобина', 'ср. конц. Hb'], unitPatterns: ['г/л', 'g/L'] },
-  { code: 'NEUT', names: ['нейтрофилы', 'NEUT', 'Neutrophils'], unitPatterns: ['%', '10^9/л'] },
-  { code: 'LYMPH', names: ['лимфоциты', 'LYMPH', 'Lymphocytes'], unitPatterns: ['%', '10^9/л'] },
-  { code: 'MONO', names: ['моноциты', 'MONO', 'Monocytes'], unitPatterns: ['%', '10^9/л'] },
-  { code: 'EO', names: ['эозинофилы', 'EO', 'Eosinophils'], unitPatterns: ['%', '10^9/л'] },
-  { code: 'BASO', names: ['базофилы', 'BASO', 'Basophils'], unitPatterns: ['%', '10^9/л'] },
+  { code: 'MCV', names: ['MCV', 'средний объем эритроцита', 'средний объем эритроцитов (MCV)', 'средний объем эритроцитов'], unitPatterns: ['фл', 'fl', 'мкм³'] },
+  { code: 'MCH', names: ['MCH', 'МСН', 'среднее содержание Hb в эр', 'среднее содержание Hb в эритроците (MCН)', 'среднее содержание Hb в эритроците (МСН)', 'среднее содержание Hb в эритроците (MCH)'], unitPatterns: ['пг', 'pg'] },
+  { code: 'MCHC', names: ['MCHC', 'МСНС', 'средняя конц. Hb в эр', 'средняя концентрация Hb', 'средняя концентрация Hb в эритроцитах (МСНС)', 'средняя концентрация Hb в эритроцитах (MCHC)', 'средняя концентрация гемоглобина', 'ср. конц. Hb'], unitPatterns: ['г/л', 'g/L'] },
+  { code: 'RDW_CV', names: ['RDW-CV', 'RDW', 'ширина распределения эритроцитов', 'ширина распр. эритроцитов'], unitPatterns: ['%'] },
+  { code: 'COLOR_INDEX', names: ['цветовой показатель'], unitPatterns: [''] },
+  { code: 'IMMATURE_GRAN_PCT', names: ['незрелые гранулоциты %', 'незрелые гранулоциты (%)'], unitPatterns: ['%'] },
+  { code: 'IMMATURE_GRAN', names: ['незрелые гранулоциты'], unitPatterns: ['10^9/л', 'x10*9/л', '10*9/л'] },
+  { code: 'NEUT', names: ['нейтрофилы сегментоядерные %', 'нейтрофилы сегментоядерные', 'нейтрофилы', 'NEUT', 'Neutrophils'], unitPatterns: ['%', '10^9/л', 'x10*9/л'] },
+  { code: 'LYMPH', names: ['лимфоциты %', 'лимфоциты', 'LYMPH', 'Lymphocytes'], unitPatterns: ['%', '10^9/л', 'x10*9/л'] },
+  { code: 'MONO', names: ['моноциты %', 'моноциты', 'MONO', 'Monocytes'], unitPatterns: ['%', '10^9/л', 'x10*9/л'] },
+  { code: 'EO', names: ['эозинофилы %', 'эозинофилы', 'EO', 'Eosinophils'], unitPatterns: ['%', '10^9/л', 'x10*9/л'] },
+  { code: 'BASO', names: ['базофилы %', 'базофилы', 'BASO', 'Basophils'], unitPatterns: ['%', '10^9/л', 'x10*9/л'] },
   { code: 'CHOL', names: ['холестерин', 'холестерол', 'Cholesterol', 'CHOL', 'ХС общий', 'холестерин общий'], unitPatterns: ['ммоль/л', 'mmol/L', 'mg/dL', 'mM'] },
-  { code: 'HDL', names: ['ЛПВП', 'HDL', 'ЛПВП-ХС', 'холестерин ЛПВП', 'HDL-C'], unitPatterns: ['ммоль/л', 'mmol/L', 'mM'] },
-  { code: 'LDL', names: ['ЛПНП', 'LDL', 'ЛПНП-ХС', 'холестерин ЛПНП', 'LDL-C'], unitPatterns: ['ммоль/л', 'mmol/L', 'mM'] },
-  { code: 'VLDL', names: ['ЛПОНП', 'VLDL', 'ЛПОНП-ХС'], unitPatterns: ['ммоль/л', 'mmol/L'] },
+  { code: 'HDL', names: ['ЛПВП', 'HDL', 'ЛПВП-ХС', 'холестерин-ЛПВП', 'холестерин ЛПВП', 'холестерин липопротеинов высокой плотности', 'HDL-C'], unitPatterns: ['ммоль/л', 'mmol/L', 'mM'] },
+  { code: 'LDL', names: ['ЛПНП', 'LDL', 'ЛПНП-ХС', 'холестерин-ЛПНП', 'холестерин ЛПНП', 'холестерин липопротеинов низкой плотности', 'LDL-C'], unitPatterns: ['ммоль/л', 'mmol/L', 'mM'] },
+  { code: 'VLDL', names: ['ЛПОНП', 'VLDL', 'ЛПОНП-ХС', 'холестерин-ЛПОНП'], unitPatterns: ['ммоль/л', 'mmol/L'] },
+  { code: 'ATHEROGENIC_INDEX', names: ['индекс атерогенности', 'коэффициент атерогенности'], unitPatterns: [''] },
   { code: 'TG', names: ['триглицериды', 'Triglycerides', 'TG', 'ТГ'], unitPatterns: ['ммоль/л', 'mmol/L', 'mg/dL', 'mM'] },
   { code: 'CRP', names: ['С-реактивный белок', 'СРБ', 'CRP', 'C-Reactive', 'hsCRP', 'hs-СРБ'], unitPatterns: ['мг/л', 'mg/L'] },
-  { code: 'ESR', names: ['СОЭ', 'ESR', 'скорость оседания', 'РОЭ'], unitPatterns: ['мм/ч', 'mm/h'] },
+  { code: 'ESR', names: ['СОЭ (по Вестергрену)', 'СОЭ', 'ESR', 'скорость оседания', 'РОЭ'], unitPatterns: ['мм/ч', 'мм/час', 'mm/h'] },
   { code: 'FER', names: ['ферритин', 'Ferritin', 'FER'], unitPatterns: ['мкг/л', 'ug/L', 'нг/мл', 'ng/mL', 'мк/л'] },
   { code: 'TSH', names: ['ТТГ', 'TSH', 'тиреотропный', 'тиротропин'], unitPatterns: ['мЕд/л', 'mIU/L', 'мМЕ/л', 'мЕд/мл'] },
   { code: 'FT4', names: ['Т4 свободный', 'Т4 св', 'T4 свободный', 'T4 св', 'FT4', 'Free T4', 'тироксин свободный'], unitPatterns: ['пмоль/л', 'pmol/L'] },
@@ -77,12 +97,13 @@ const LAB_PATTERNS: { code: string; names: string[]; unitPatterns: string[]; ref
   { code: 'FRUCTOSAMINE', names: ['фруктозамин', 'Fructosamine', 'фруктоз.'], unitPatterns: ['мкмоль/л', 'mcmol/L'] },
   { code: 'HOMOCYSTEINE', names: ['гомоцистеин', 'Homocysteine', 'Hcy'], unitPatterns: ['мкмоль/л', 'umol/L'] },
   { code: 'HBA1C', names: ['HbA1c', 'гликированный гемоглобин', 'HBA1C', 'гликогемоглобин', 'HbA1'], unitPatterns: ['%', '%', 'ммоль/моль'] },
-  { code: 'PSA', names: ['PSA', 'ПСА', 'простатический антиген', 'PSA общий'], unitPatterns: ['нг/мл', 'ng/mL'] },
-  { code: 'PSAF', names: ['PSA свободный', 'ПСА свободный', 'Free PSA'], unitPatterns: ['нг/мл', 'ng/mL'] },
+  { code: 'PSA_RATIO', names: ['расчет соотношения пса свободный/пса общий', 'соотношение пса свободный/пса общий', 'пса свободный/пса общий', 'free/total psa'], unitPatterns: ['%'] },
+  { code: 'PSA', names: ['общий пса (простатический специфический антиген)', 'общий пса', 'PSA', 'ПСА', 'простатический антиген', 'PSA общий'], unitPatterns: ['нг/мл', 'ng/mL'] },
+  { code: 'PSAF', names: ['свободный пса (предстательная железа)', 'свободный пса', 'PSA свободный', 'ПСА свободный', 'Free PSA'], unitPatterns: ['нг/мл', 'ng/mL'] },
   { code: 'CA125', names: ['CA-125', 'СА-125', 'CA125'], unitPatterns: ['Е/мл', 'U/mL'] },
   { code: 'AFP', names: ['AFP', 'АФП', 'альфа-фетопротеин'], unitPatterns: ['МЕ/мл', 'IU/mL'] },
   { code: 'CEA', names: ['CEA', 'РЭА', 'раково-эмбриональный антиген'], unitPatterns: ['нг/мл', 'ng/mL'] },
-  { code: 'VITD', names: ['витамин D', '25-OH витамин D', 'Vitamin D', '25(OH)D', '25-гидроксивитамин D', 'кальциферол'], unitPatterns: ['нг/мл', 'ng/mL', 'нмоль/л', 'nmol/L'] },
+  { code: 'VITD', names: ['витамин D суммарный (25-OH D2 и D3, общий результат)', 'витамин D суммарный', 'витамин D', '25-OH витамин D', 'Vitamin D', '25(OH)D', '25-гидроксивитамин D', 'кальциферол'], unitPatterns: ['нг/мл', 'ng/mL', 'нмоль/л', 'nmol/L'] },
   { code: 'B12', names: ['витамин B12', 'B12', 'Cobalamin', 'кобаламин', 'цианокобаламин'], unitPatterns: ['пг/мл', 'pg/mL', 'пмоль/л', 'pmol/L'] },
   { code: 'VITAMIN_B6', names: ['витамин B6', 'Vitamin B6', 'B6', 'пиридоксалин'], unitPatterns: ['нмоль/л', 'nmol/L'] },
   { code: 'VITAMIN_E', names: ['витамин E', 'Vitamin E', 'токоферол'], unitPatterns: ['мкмоль/л', 'mcmol/L'] },
@@ -90,10 +111,12 @@ const LAB_PATTERNS: { code: string; names: string[]; unitPatterns: string[]; ref
   { code: 'FOLATE', names: ['фолиевая кислота', 'фолат', 'Folate', 'витамин B9', 'B9'], unitPatterns: ['нг/мл', 'ng/mL', 'нмоль/л'] },
   { code: 'IRON', names: ['железо', 'Iron', 'Fe', 'сывороточное железо'], unitPatterns: ['мкмоль/л', 'umol/L', 'мкг/дл', 'ug/dL'] },
   { code: 'TRANSF', names: ['трансферрин', 'Transferrin', 'TRF'], unitPatterns: ['г/л', 'g/L', 'мг/дл', 'mg/dL'] },
+  { code: 'TRANSFERRIN_SAT', names: ['коэффициент насыщения трансферрина железом', 'коэффициент насыщения трансферрина', 'насыщение трансферрина', 'НТЖ'], unitPatterns: ['%'] },
   { code: 'TIBC', names: ['ОЖСС', 'TIBC', 'железосвязывающая способность'], unitPatterns: ['мкмоль/л', 'umol/L'] },
   { code: 'K', names: ['калий', 'Potassium', 'K\\+', 'K', 'Kalium'], unitPatterns: ['ммоль/л', 'mmol/L', 'mM'] },
   { code: 'NA', names: ['натрий', 'Sodium', 'Na\\+', 'Na', 'Natrium'], unitPatterns: ['ммоль/л', 'mmol/L', 'mM'] },
-  { code: 'CL', names: ['хлор', 'Chloride', 'Cl\\-', 'Cl'], unitPatterns: ['ммоль/л', 'mmol/L'] },
+  { code: 'CL', names: ['хлор', 'хлориды', 'Chloride', 'Cl\\-', 'Cl'], unitPatterns: ['ммоль/л', 'mmol/L'] },
+  { code: 'CALC_ION', names: ['кальций ионизированный', 'ионизированный кальций', 'ionized calcium', 'Ca2+'], unitPatterns: ['ммоль/л', 'mmol/L'] },
   { code: 'CA', names: ['кальций', 'Calcium', 'Ca', 'кальций общий'], unitPatterns: ['ммоль/л', 'mmol/L', 'mM', 'мг/дл'] },
   { code: 'MG', names: ['магний', 'Magnesium', 'Mg'], unitPatterns: ['ммоль/л', 'mmol/L', 'mM'] },
   { code: 'PHOS', names: ['фосфор', 'Phosphorus', 'P', 'фосфат'], unitPatterns: ['ммоль/л', 'mmol/L', 'mM'] },
@@ -119,7 +142,7 @@ const LAB_PATTERNS: { code: string; names: string[]; unitPatterns: string[]; ref
   { code: 'SOD', names: ['СОД', 'супероксиддисмутаза', 'SOD'], unitPatterns: ['Е/мл'] },
   { code: 'GLUT', names: ['глутатион', 'Glutathione', 'GSH'], unitPatterns: ['мкмоль/л'] },
   { code: 'GPX', names: ['глутатионпероксидаза', 'GPX', 'Glutathione peroxidase'], unitPatterns: ['Е/г Hb'] },
-  { code: 'IGF1', names: ['ИФР-1', 'IGF-1', 'IGF1', 'соматомедин C', 'инсулиноподобный фактор роста'], unitPatterns: ['нг/мл', 'ng/mL', 'нмоль/л'] },
+  { code: 'IGF1', names: ['ИФР-1 (Соматомедин С)', 'ИФР-1', 'IGF-1', 'IGF1', 'соматомедин C', 'инсулиноподобный фактор роста'], unitPatterns: ['нг/мл', 'ng/mL', 'нмоль/л'] },
   { code: 'GH', names: ['ГР', 'GH', 'соматотропный', 'гормон роста'], unitPatterns: ['нг/мл', 'ng/mL', 'мЕд/л'] },
   { code: 'PTH', names: ['ПТГ', 'PTH', 'паратгормон', 'паратиреоидный'], unitPatterns: ['пг/мл', 'pg/mL', 'пмоль/л'] },
   { code: 'CT', names: ['кальцитонин', 'Calcitonin', 'CT'], unitPatterns: ['пг/мл', 'pg/mL'] },
@@ -212,9 +235,9 @@ const LAB_PATTERNS: { code: string; names: string[]; unitPatterns: string[]; ref
   // ══════════════════════════════════════════════════════════════════════
   //  КРИТИЧЕСКИЕ МАРКЁРЫ ДЛЯ PED-ПОЛЬЗОВАТЕЛЕЙ (аудит Aug 2026)
   // ══════════════════════════════════════════════════════════════════════
-  { code: 'APOB', names: ['аполипопротеин B', 'Apolipoprotein B', 'АпоВ', 'ApoB', 'апо B', 'аполипопротеин B-100'], unitPatterns: ['г/л', 'g/L', 'мг/дл', 'mg/dL'] },
-  { code: 'APOA1', names: ['аполипопротеин A1', 'Apolipoprotein A1', 'АпоА1', 'ApoA1', 'апо A1', 'аполипопротеин A-I'], unitPatterns: ['г/л', 'g/L', 'мг/дл', 'mg/dL'] },
-  { code: 'CYSTATIN_C', names: ['цистатин C', 'Cystatin C', 'цистатин-C', 'Cystatin-C', 'цистатин'], unitPatterns: ['мг/л', 'mg/L', 'мкг/мл'] },
+  { code: 'APOB', names: ['аполипопротеин B', 'аполипопротеин В', 'Apolipoprotein B', 'АпоВ', 'ApoB', 'апо B', 'аполипопротеин B-100'], unitPatterns: ['г/л', 'g/L', 'мг/дл', 'mg/dL'] },
+  { code: 'APOA1', names: ['аполипопротеин A1', 'аполипопротеин А1', 'Apolipoprotein A1', 'АпоА1', 'ApoA1', 'апо A1', 'аполипопротеин A-I'], unitPatterns: ['г/л', 'g/L', 'мг/дл', 'mg/dL'] },
+  { code: 'CYSTATIN_C', names: ['цистатин C', 'цистатин С', 'Cystatin C', 'цистатин-C', 'Cystatin-C', 'цистатин'], unitPatterns: ['мг/л', 'mg/L', 'мкг/мл'] },
   { code: 'DHT', names: ['дигидротестостерон', 'DHT', 'Dihydrotestosterone', 'дигидро-тестостерон', 'DHT-testosterone'], unitPatterns: ['пг/мл', 'pg/mL', 'нмоль/л', 'nmol/L', 'нг/мл'] },
   { code: 'KIM1', names: ['KIM-1', 'KIM1', 'Kidney Injury Molecule-1', 'молекула повреждения почек', 'KIM 1'], unitPatterns: ['пг/мл', 'pg/mL', 'нг/мл', 'ng/mL'] },
 
@@ -270,11 +293,11 @@ const LAB_PATTERNS: { code: string; names: string[]; unitPatterns: string[]; ref
   { code: "CALCIUM", names: ["Кальций","CALCIUM"], unitPatterns: ["mmol/L"] },
   { code: "PHOSPHORUS", names: ["Фосфор","PHOSPHORUS"], unitPatterns: ["mmol/L"] },
   { code: "MAGNESIUM", names: ["Магний","MAGNESIUM"], unitPatterns: ["mmol/L"] },
-  { code: "COPPER", names: ["Медь","COPPER"], unitPatterns: ["?mol/L"] },
-  { code: "ZINC", names: ["Цинк","ZINC"], unitPatterns: ["?mol/L"] },
-  { code: "SELENIUM", names: ["Селен","SELENIUM"], unitPatterns: ["?g/L"] },
-  { code: "BILE_ACIDS", names: ["Желчные кислоты","BILE_ACIDS"], unitPatterns: ["?mol/L"] },
-  { code: "DIRECT_BIL", names: ["Билирубин прямой","DIRECT_BIL"], unitPatterns: ["?mol/L"] },
+  { code: "COPPER", names: ["Медь","COPPER"], unitPatterns: ["umol/L"] },
+  { code: "ZINC", names: ["Цинк","ZINC"], unitPatterns: ["umol/L"] },
+  { code: "SELENIUM", names: ["Селен","SELENIUM"], unitPatterns: ["ug/L"] },
+  { code: "BILE_ACIDS", names: ["Желчные кислоты","BILE_ACIDS"], unitPatterns: ["umol/L"] },
+  { code: "DIRECT_BIL", names: ["Билирубин прямой","DIRECT_BIL"], unitPatterns: ["umol/L"] },
   { code: "TOTAL_PROTEIN", names: ["Общий белок","TOTAL_PROTEIN"], unitPatterns: ["g/L"] },
   { code: "GLOBULIN", names: ["Глобулин","GLOBULIN"], unitPatterns: ["g/L"] },
   { code: "A_G_RATIO", names: ["А/Г коэффициент","A_G_RATIO"], unitPatterns: [""] },
@@ -299,15 +322,24 @@ function normalizeOcrText(text: string): string {
   return text
     .replace(/[\u00a0\u2007\u202f]/g, ' ')
     .replace(/[‐‑‒–—]/g, '-')
-    // Remove strikethrough artifacts: word ending with ~ or - (Tesseract reads struck text as "word~" or "word-")
-    // Only match when the strike character is followed by whitespace, punctuation, or end of string.
-    // This avoids removing parts of reference ranges like "62-106".
-    .replace(/\b\w+[~-]+(?=\s|[.,;!?]|$)/g, '')
+    .replace(/^[↳└├•▪◦·]\s*/gm, '')
+    // Ведущие стрелки отклонения Гемотеста (2026) / КДЛ перед числом
+    .replace(/[↑↓⬆⬇]\s*(?=[<>≤≥]?\s*\d)/g, '')
+    // Удаляем артефакты зачёркивания ТОЛЬКО у буквенных слов (никогда не у цифр!),
+    // иначе `0.39--`, `134.8-`, `0.005--`, `2.74--`, `64.1-`, `13-` теряют дробную часть!
+    .replace(/(?<![\d.,])\b[A-Za-zА-Яа-яЁё]+[~\-]+(?=\s|[.,;!?]|$)/g, '')
+    // Очищаем флаги отклонения Гемотеста (`+`, `++`, `-`, `--`, `*`) и стрелки ПОСЛЕ числа,
+    // не трогая диапазоны (`0.26 - 1.04`, `3.9-5.5`).
+    .replace(/(\d(?:[.,]\d+)?)(?:\+{1,3}|-{1,2}|\*)(?=\s|$|[;,)\]])/g, '$1')
+    .replace(/(\d(?:[.,]\d+)?)\s*[↑↓⬆⬇](?=\s|$|[;,)\]])/g, '$1')
     .replace(/(\d)[,](\d)/g, '$1.$2')
     // Tesseract occasionally reads zero as Cyrillic O inside numeric cells.
     .replace(/(?<=\d)[ОO](?=\d|[.,])/g, '0')
     .replace(/(?<=\d)[ОO](?=\s|$)/g, '0')
-    .replace(/\b(мкмоль|ммоль|мг|нг|пг|мкг)\s*\/\s*(л|мл|дл)\b/gi, '$1/$2')
+    // Нормализуем РФ-единицы с пробелами и умножением
+    .replace(/\b(мкмоль|ммоль|нмоль|пмоль|мг|нг|пг|мкг)\s*\/\s*(л|мл|дл)\b/gi, '$1/$2')
+    .replace(/[xх×]\s*10\s*\*\s*(\d+)\s*\/\s*л/gi, '10^$1/л')
+    .replace(/\b10\s*\*\s*(\d+)\s*\/\s*л/gi, '10^$1/л')
     // Keep tabs: PDF text extraction uses them as reliable column separators.
     .replace(/ {2,}/g, ' ')
     .trim();
@@ -407,7 +439,7 @@ function extractResultNumber(text: string): number | null {
 function extractNumberBeforeUnit(text: string): number | null {
   // нмоль/пмоль — ДО «моль», иначе lookahead не видит «75 нмоль/л»
   // и значение не находится вовсе.
-  const unit = '(?:мк\\s*моль|н\\s*моль|п\\s*моль|ммоль|моль|мкг|мг|нг|пг|мкМЕ|м\\s*[ЕEеe]д|мМЕ|МЕ|ЕД|Е|ед|г|мл|л)\\s*\\/\\s*(?:дл|мл|л)|(?:umol|mmol|nmol|pmol|mg|ng|pg|ug|mIU|MIU|IU|U|g)\\s*\\/\\s*(?:dL|mL|L)|%|сек|s\\b|meq\\/l';
+  const unit = '(?:[xх×]?\\s*10\\s*(?:[\\^*]\\s*\\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)\\s*\\/\\s*(?:л|L))|(?:мк\\s*моль|н\\s*моль|п\\s*моль|ммоль|моль|мкг|мг|нг|пг|мкМЕ|м\\s*[ЕEеe]д|мМЕ|МЕ|ЕД|Е|ед|г|мл|л)\\s*\\/\\s*(?:дл|мл|л)|(?:umol|mmol|nmol|pmol|mg|ng|pg|ug|mIU|MIU|IU|U|g)\\s*\\/\\s*(?:dL|mL|L)|%|сек|s\\b|meq\\/l';
   const matches = [...text.matchAll(new RegExp(`(\\d+[.,]?\\d*)\\s*[+*]*\\s*(?=${unit})`, 'gi'))];
   // Формат «значение референс единица»: последнее число перед единицей —
   // верхняя граница референса («1,2 0-5 мг/л» → 5). Границы диапазона
@@ -499,13 +531,10 @@ function extractRefRange(text: string): { low?: number; high?: number } {
 function extractUnit(text: string): string {
   // Match lab units in both Russian and English forms. Include common OCR
   // variants: spaces inside units (мк моль/л), missing slash (ммоль л),
-  // and abbreviated prefixes (мЕд, мМЕ).
+  // abbreviated prefixes (мЕд, мМЕ), x10*9/л, мккат/л, мм/час, пг, фл, клеток/ПЗ.
   //
   // P0: наномоль/пикомоль ОБЯЗАНЫ стоять в альтернативе ДО «моль».
-  // Раньше «нмоль/л» матчилось как «моль/л», префикс терялся, и
-  // normalizeLabMeasurement не мог применить коэффициент (тестостерон
-  // 18.4 нмоль/л сохранялся как 18.4 ng/dL вместо 530.7).
-  const match = text.match(/(?:мк\s*моль|ммоль|н\s*моль|п\s*моль|моль|мг|нг|пг|мкг|мк\s*МЕ|м\s*[ЕEеe]д|мМЕ|МЕ|ЕД|Е|ед|г|мл|л)\s*\/\s*(?:дл|мл|л)|(?:umol|mmol|nmol|pmol|mg|ng|pg|ug|mIU|MIU|IU|U|g)\s*\/\s*(?:dL|mL|L)|%|сек|(?<![a-zа-яё0-9-])s\b|\/сут|\/24\s*ч|meq\/l|ммоль\/моль|(?:кл|тыс|млн)\s*\/\s*(?:мкл|мл|л)|фл|fl\b/i);
+  const match = text.match(/(?:[xх×]?\s*10\s*(?:[\^*]\s*\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)\s*\/\s*(?:л|L))|(?:мк\s*кат|м\s*кат|н\s*кат|кат)\s*\/\s*(?:л|мл)|(?:ukat|mkat|nkat|kat)\s*\/\s*(?:L|mL)|(?:мк\s*моль|ммоль|н\s*моль|п\s*моль|моль|мкг|мг|нг|пг|мк\s*МЕ|мк\s*Ед|м\s*[ЕEеe]д|мМЕ|МЕ|ЕД|Ед|Е|ед|г|мл|л)\s*\/\s*(?:дл|мл|л|мкл)|(?:umol|mmol|nmol|pmol|mg|ng|pg|ug|uIU|mIU|MIU|IU|U|g)\s*\/\s*(?:dL|mL|L|uL)|(?:мм\s*\/\s*час|мм\s*\/\s*ч|mm\/h(?:r)?)|(?:клеток|ед)\s*\/\s*пз|в\s*п\/з|%|сек|(?<![a-zа-яё0-9-])s\b|\/сут|\/24\s*ч|meq\/l|ммоль\/моль|(?:кл|тыс|млн)\s*\/\s*(?:мкл|мл|л)|(?<![а-яёa-z])(?:фл|fl|пг|pg)(?![а-яёa-z])/i);
   return match?.[0].replace(/\s+/g, '') || '';
 }
 
@@ -531,48 +560,15 @@ function candidateScore(value: ParsedLabValue): number {
  * «Единица измерения»), а референсы — «Референс», «Референсные значения»,
  * «Реф. значения». Раньше строгое «единницы» отсекало Хеликс и часть КДЛ.
  */
-export const PROVIDER_HEADERS: Record<string, string[][]> = {
-  invitro: [
-    ['наименование', 'результат', 'референс', 'едини'],
-    ['наименование', 'результат', 'референс', 'ед'],
-    ['наименование', 'результат', 'реф', 'ед'],
-  ],
-  gemotest: [
-    ['наименование', 'результат', 'референс', 'ед'],
-    ['наименование', 'результат', 'реф', 'ед'],
-  ],
-  kdl: [
-    ['наименование', 'результат', 'референс', 'едини'],
-    ['наименование', 'результат', 'референс', 'ед'],
-    ['наименование', 'результат', 'реф', 'ед'],
-  ],
-  helix: [
-    ['показател', 'результат', 'референс', 'едини'],
-    ['показател', 'результат', 'референс', 'ед'],
-    ['показател', 'результат', 'реф', 'ед'],
-  ],
-};
+export const PROVIDER_HEADERS: Record<string, string[][]> = PROVIDER_TABLE_HEADERS;
 
 export function detectProvider(text: string): string | null {
-  return detectProviderFromText(text);
+  const detected = detectLabProvider(text);
+  return detected === 'unknown' ? null : detected;
 }
 
 function detectProviderFromText(text: string): string | null {
-  const lower = text.toLowerCase();
-  // Реальные бланки печатают бренд кириллицей («ГЕМОТЕСТ», «ИНВИТРО»,
-  // «Хеликс», «КДЛ»), а OCR фото часто перемешивает кириллицу и латиницу
-  // посимвольно («ГеmоТесТ», «КДL»). Символьные классы допускают оба
-  // алфавита в каждой позиции; латинские бренды проверяются отдельно.
-  if (/gemotest|г[еeё][мm][оo0][тt][еeё][сc]?[тt]/.test(lower)) return 'gemotest';
-  if (/invitro|[иi][нн][вв][иi]?[тt][рр][оo0]/.test(lower)) return 'invitro';
-  if (/helix|[хx][еe][лl][иi][кк][сc]/.test(lower)) return 'helix';
-  // КДЛ — 3 буквы: нужны границы слова, чтобы не ловить случайные «кдл»
-  // внутри длинных слов (например, «скдл» не существует, но «кдлито» может).
-  // «/» не считается границей слова: единица «нг/дл» («мг/дл») иначе
-  // ложно детектируется как «КДЛ».
-  if (/(?:^|[^а-яa-z0-9/])k?дл(?:[^а-яa-z]|$)/.test(lower)) return 'kdl';
-  if (/(?:^|[^а-яa-z0-9/])[кk][дd][лl](?:[^а-яa-z]|$)/.test(lower)) return 'kdl';
-  return null;
+  return detectProvider(text);
 }
 
 interface TextItem { str: string; x: number; y: number; width: number; height: number; }
@@ -651,14 +647,17 @@ function enhanceOcrCanvas(source: HTMLCanvasElement): HTMLCanvasElement {
   context.drawImage(source, 0, 0);
   const image = context.getImageData(0, 0, canvas.width, canvas.height);
   const data = image.data;
-  // Convert to grayscale with strong contrast boost for faint lab text.
-  for (let i = 0; i < data.length; i += 4) {
-    const gray = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
-    const contrast = Math.max(0, Math.min(255, (gray - 128) * 1.5 + 128));
-    const val = gray < 160 ? Math.max(0, contrast - 20) : 255;
+  const gray = new Uint8ClampedArray((data.length / 4) | 0);
+  for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+    gray[j] = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+  }
+  const bw = adaptiveThresholdGray(gray, canvas.width, canvas.height);
+  for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+    const val = bw[j];
     data[i] = val;
     data[i + 1] = val;
     data[i + 2] = val;
+    data[i + 3] = 255;
   }
   context.putImageData(image, 0, 0);
   return canvas;
@@ -669,11 +668,17 @@ function enhanceOcrCanvasInPlace(canvas: HTMLCanvasElement): HTMLCanvasElement {
   if (!context) return canvas;
   const image = context.getImageData(0, 0, canvas.width, canvas.height);
   const data = image.data;
-  for (let i = 0; i < data.length; i += 4) {
-    const gray = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
-    const contrast = Math.max(0, Math.min(255, (gray - 128) * 1.35 + 128));
-    const value = gray < 170 ? contrast : 255;
-    data[i] = value; data[i + 1] = value; data[i + 2] = value;
+  const gray = new Uint8ClampedArray((data.length / 4) | 0);
+  for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+    gray[j] = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+  }
+  const bw = adaptiveThresholdGray(gray, canvas.width, canvas.height);
+  for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+    const value = bw[j];
+    data[i] = value;
+    data[i + 1] = value;
+    data[i + 2] = value;
+    data[i + 3] = 255;
   }
   context.putImageData(image, 0, 0);
   return canvas;
@@ -741,11 +746,18 @@ async function configureLabOcrWorker(worker: any, mobile: boolean): Promise<void
   });
 }
 
-function groupByRows(items: TextItem[], yTolerance = 5): TextItem[][] {
+export function groupByRows(items: TextItem[], yTolerance?: number): TextItem[][] {
   if (items.length === 0) return [];
+  // Адаптивная толерантность от медианной высоты шрифта (устойчиво к PDF 7pt и 14pt).
+  let tol = yTolerance;
+  if (tol === undefined) {
+    const heights = items.map(it => Math.abs(it.height)).filter(h => h > 1).sort((a, b) => a - b);
+    const medianH = heights.length ? heights[Math.floor(heights.length / 2)] : 10;
+    tol = Math.max(3, Math.min(6, medianH * 0.45));
+  }
   const sorted = [...items].sort((a, b) => {
     const dy = a.y - b.y;
-    if (Math.abs(dy) > yTolerance) return dy;
+    if (Math.abs(dy) > tol!) return dy;
     return a.x - b.x;
   });
   const rows: TextItem[][] = [];
@@ -753,7 +765,7 @@ function groupByRows(items: TextItem[], yTolerance = 5): TextItem[][] {
   for (let i = 1; i < sorted.length; i++) {
     const prev = sorted[i - 1];
     const curr = sorted[i];
-    if (Math.abs(curr.y - prev.y) <= yTolerance) {
+    if (Math.abs(curr.y - prev.y) <= tol) {
       currentRow.push(curr);
     } else {
       rows.push(currentRow);
@@ -764,7 +776,7 @@ function groupByRows(items: TextItem[], yTolerance = 5): TextItem[][] {
   return rows;
 }
 
-function rowToString(items: TextItem[]): string {
+export function rowToString(items: TextItem[]): string {
   const sorted = [...items].sort((a, b) => a.x - b.x);
   let result = '';
   for (let i = 0; i < sorted.length; i++) {
@@ -772,8 +784,9 @@ function rowToString(items: TextItem[]): string {
     if (i === 0) {
       result += item.str;
     } else {
-      const gap = sorted[i].x - (sorted[i - 1].x + sorted[i - 1].width);
-      if (Math.abs(item.x - (sorted[i - 1].x + sorted[i - 1].width)) < 3) {
+      const prevEnd = sorted[i - 1].x + sorted[i - 1].width;
+      const gap = item.x - prevEnd;
+      if (Math.abs(gap) < 3) {
         result += item.str;
       } else if (gap > 5) {
         result += '\t' + item.str;
@@ -783,6 +796,60 @@ function rowToString(items: TextItem[]): string {
     }
   }
   return result;
+}
+
+/**
+ * Column-aware форматирование строк PDF: если найден заголовок таблицы
+ * (`Исследование | Значение | Ед. изм. | Нормальные значения`), строит границы
+ * колонок по X-координатам заголовка и раскладывает ячейки строк по их реальным
+ * колонкам — пустая колонка не сдвигает значения и референсы.
+ */
+function formatPdfRowsColumnAware(rows: TextItem[][]): string[] {
+  const out: string[] = [];
+  let colBounds: number[] | null = null;
+  for (const row of rows) {
+    const text = rowToString(row);
+    const lower = text.toLowerCase();
+    const isHeader =
+      /(?:наименование|исследование|показател|тест)/.test(lower) &&
+      /(?:результат|значение)/.test(lower) &&
+      /(?:ед\.?|единиц)/.test(lower);
+    if (isHeader && row.length >= 3) {
+      const sorted = [...row].sort((a, b) => a.x - b.x);
+      const starts: number[] = [];
+      for (const it of sorted) {
+        if (!it.str.trim()) continue;
+        if (starts.length === 0 || it.x - starts[starts.length - 1] > 30) {
+          starts.push(it.x);
+        }
+      }
+      if (starts.length >= 3) {
+        colBounds = starts.map((sx, idx) => (idx === 0 ? -Infinity : (starts[idx - 1] + sx) / 2));
+      }
+      out.push(text);
+      continue;
+    }
+    if (!colBounds || row.length < 2) {
+      out.push(text);
+      continue;
+    }
+    const buckets: string[][] = colBounds.map(() => []);
+    for (const it of [...row].sort((a, b) => a.x - b.x)) {
+      if (!it.str.trim()) continue;
+      let ci = 0;
+      for (let k = 1; k < colBounds.length; k++) {
+        if (it.x >= colBounds[k]) ci = k;
+      }
+      buckets[ci].push(it.str.trim());
+    }
+    const nonEmpty = buckets.map(b => b.join(' ').trim());
+    if (nonEmpty.filter(Boolean).length >= 2) {
+      out.push(nonEmpty.filter(Boolean).join('\t'));
+    } else {
+      out.push(text);
+    }
+  }
+  return out;
 }
 
 function tryParseTableRows(lines: string[], provider: string | null): ParsedLabValue[] {
@@ -921,6 +988,7 @@ function tryParseTableRows(lines: string[], provider: string | null): ParsedLabV
         name: labDef.names[0],
         value: val,
         unit: unit || labDef.unitPatterns[0],
+        unitInferred: !unit && Boolean(labDef.unitPatterns[0]),
         refLow,
         refHigh,
         isAbnormal: refHigh !== undefined ? val > refHigh : refLow !== undefined ? val < refLow : undefined,
@@ -958,16 +1026,16 @@ function parseLabLineGeneric(line: string, val: number): { unit: string; refLow?
   
   const ref = extractRefRange(line);
 
-  // If no explicit ref range, try to match typical reference pattern from UCUM_MAP
-  if (ref.low === undefined || ref.high === undefined) {
+  // If no explicit ref range at all, try to match a plain `low-high` span
+  if (ref.low === undefined && ref.high === undefined) {
     // The ref range might be on the same line after the value
     const refMatch = line.match(/(\d+[\.,]?\d*)\s*[-–]\s*(\d+[\.,]?\d*)/);
     if (refMatch) {
       const rl = parseFloat(refMatch[1].replace(',', '.'));
       const rh = parseFloat(refMatch[2].replace(',', '.'));
-      if (!isNaN(rl) && !isNaN(rh)) {
-        if (ref.low === undefined) ref.low = rl;
-        if (ref.high === undefined) ref.high = rh;
+      if (!isNaN(rl) && !isNaN(rh) && rl < rh) {
+        ref.low = rl;
+        ref.high = rh;
       }
     }
   }
@@ -993,7 +1061,7 @@ function lineHasLabName(line: string): boolean {
   return LAB_PATTERNS.some(def => def.names.some(n => containsLabName(lower, n)));
 }
 
-function tryParseLabFromLine(line: string): { code: string; name: string; value: number; unit: string; refLow?: number; refHigh?: number; raw?: string; confidence?: number } | null {
+function tryParseLabFromLine(line: string): { code: string; name: string; value: number; unit: string; unitInferred?: boolean; refLow?: number; refHigh?: number; raw?: string; confidence?: number } | null {
   const lowerLine = line.toLowerCase();
 
   // Выбираем наиболее специфичный паттерн (с самым длинным matching name),
@@ -1067,6 +1135,7 @@ function tryParseLabFromLine(line: string): { code: string; name: string; value:
     name: labDef.names[0],
     value: val,
     unit: parsed.unit || labDef.unitPatterns[0],
+    unitInferred: !parsed.unit && Boolean(labDef.unitPatterns[0]),
     refLow: parsed.refLow,
     refHigh: parsed.refHigh,
     raw: line,
@@ -1074,7 +1143,118 @@ function tryParseLabFromLine(line: string): { code: string; name: string; value:
   };
 }
 
-export function parseLabText(rawText: string): ParsedLabResult {
+const URINE_SHORT_MAP_PDF: Record<string, { code: string; name: string; defaultUnit: string }> = {
+  'общий белок': { code: 'PROTEIN_URINE', name: 'Белок мочи', defaultUnit: 'г/л' },
+  'белок': { code: 'PROTEIN_URINE', name: 'Белок мочи', defaultUnit: 'г/л' },
+  'глюкоза': { code: 'URINE_GLUCOSE_Q', name: 'Глюкоза мочи', defaultUnit: 'ммоль/л' },
+  'билирубин': { code: 'URINE_BILIRUBIN_QR', name: 'Билирубин мочи', defaultUnit: 'score' },
+  'кетоны': { code: 'URINE_KETONES_QR', name: 'Кетоны мочи', defaultUnit: 'score' },
+  'нитриты': { code: 'URINE_NITRITE_QR', name: 'Нитриты мочи', defaultUnit: 'score' },
+  'эритроциты': { code: 'URINE_ERY', name: 'Эритроциты мочи', defaultUnit: 'клеток/ПЗ' },
+  'лейкоциты': { code: 'URINE_LEU', name: 'Лейкоциты мочи', defaultUnit: 'клеток/ПЗ' },
+  'удельный вес': { code: 'URINE_SG', name: 'Отн. плотность мочи', defaultUnit: '' },
+  'относительная плотность': { code: 'URINE_SG', name: 'Отн. плотность мочи', defaultUnit: '' },
+  'ph': { code: 'URINE_PH', name: 'pH мочи', defaultUnit: '' },
+  'эпителий плоский': { code: 'URINE_EPITHELIAL', name: 'Эпителий плоский', defaultUnit: 'клеток/ПЗ' },
+  'эпителий переходный': { code: 'URINE_EPITHELIAL', name: 'Эпителий переходный', defaultUnit: 'клеток/ПЗ' },
+  'эпителий почечный': { code: 'URINE_EPITHELIAL', name: 'Эпителий почечный', defaultUnit: 'клеток/ПЗ' },
+  'цилиндры гиалиновые': { code: 'URINE_CYLINDERS', name: 'Цилиндры гиалиновые', defaultUnit: 'ед/ПЗ' },
+  'цилиндры зернистые': { code: 'URINE_CYLINDERS', name: 'Цилиндры зернистые', defaultUnit: 'ед/ПЗ' },
+  'цилиндры эпителиальные': { code: 'URINE_CYLINDERS', name: 'Цилиндры эпителиальные', defaultUnit: 'ед/ПЗ' },
+  'уробилиноген': { code: 'UROBILINOGEN', name: 'Уробилиноген', defaultUnit: 'мкмоль/л' },
+};
+
+const LEUKOCYTE_DIFF_ABS_MAP: Record<string, string> = {
+  NEUT: 'NEUT_ABS',
+  LYMPH: 'LYMPH_ABS',
+  MONO: 'MONO_ABS',
+  EO: 'EO_ABS',
+  BASO: 'BASO_ABS',
+};
+
+function isCountUnitString(unit: string): boolean {
+  return /(?:10\s*(?:[\^*]\s*\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|тыс\.?\s*\/|млн\.?\s*\/)/i.test(unit || '');
+}
+
+function isPercentUnitString(unit: string): boolean {
+  return String(unit || '').trim() === '%';
+}
+
+function parseUrineRow(rawLine: string, ctx?: ReferenceContext): ParsedLabValue | null {
+  const cleaned = stripValueFlags(stripRfServiceCodes(rawLine)).replace(/(\d),(\d)/g, '$1.$2');
+  const lower = cleaned.toLowerCase();
+  for (const [label, meta] of Object.entries(URINE_SHORT_MAP_PDF)) {
+    if (!lower.startsWith(label)) continue;
+    const nextChar = lower[label.length];
+    if (nextChar && !/[\s:\t+\-<>≤≥\d]/.test(nextChar)) continue;
+    const rest = cleaned.slice(label.length).trim();
+    const isNeg = /^(?:не\s+обнаруж[а-яё.]*|отрицат[а-яё.]*|отр\.?|нет|neg)/i.test(rest);
+    const numMatch = rest.match(/^(<=|>=|[<>≤≥])?\s*(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?)(?!\s*[-–]\s*\d))?/);
+    if (!isNeg && !numMatch) continue;
+    // Для диапазона результата микроскопии (`0-1 клеток/ПЗ`, строго low < high и не пустая колонка `-` перед референсом) берём верхнюю границу `1`.
+    const isMicroRange = Boolean(
+      numMatch?.[3] &&
+      Number(numMatch[2]) < Number(numMatch[3]) &&
+      /(?:клеток|ед)\s*\/\s*пз|в\s*п\/з/i.test(rest),
+    );
+    const value = isNeg ? 0 : (isMicroRange ? Number(numMatch![3]) : Number(numMatch![2]));
+    if (!Number.isFinite(value) || value < 0) continue;
+    const boundRaw = !isNeg && numMatch?.[1] ? numMatch[1] : undefined;
+    const bound: '<' | '>' | undefined = boundRaw ? (boundRaw[0] === '<' || boundRaw[0] === '≤' ? '<' : '>') : undefined;
+    const consumedLen = isMicroRange ? numMatch![0].length : (numMatch ? (numMatch[0].match(/^(?:<=|>=|[<>≤≥])?\s*\d+(?:\.\d+)?/)?.[0].length ?? numMatch[0].length) : 0);
+    const afterVal = isNeg ? rest.replace(/^(?:не\s+обнаруж[а-яё.]*|отрицат[а-яё.]*|отр\.?|нет|neg)/i, '').trim() : rest.slice(consumedLen).trim();
+    const unit = extractUnit(afterVal) || meta.defaultUnit;
+    const refPart = unit ? afterVal.replace(unit, ' ').trim() : afterVal;
+    const ref = parseContextualReference(refPart.replace(/^-\s*/, ''), [], ctx);
+    const isAbnormal = bound
+      ? (bound === '>' && ref.high !== undefined && value >= ref.high) || (bound === '<' && ref.low !== undefined && value <= ref.low)
+        ? true
+        : undefined
+      : (ref.high !== undefined && value > ref.high) || (ref.low !== undefined && value < ref.low);
+    return {
+      code: meta.code,
+      name: meta.name,
+      value,
+      unit,
+      unitInferred: !extractUnit(afterVal) && Boolean(meta.defaultUnit),
+      bound,
+      refLow: ref.low,
+      refHigh: ref.high,
+      isAbnormal: ref.low !== undefined || ref.high !== undefined ? isAbnormal : undefined,
+      raw: rawLine,
+      confidence: 0.9,
+    };
+  }
+  return null;
+}
+
+/** Проверить, является ли строка чисто «цифра + единица + (референс)» (хвост многострочного названия Гемотеста). */
+function isValueOnlyTailLine(line: string): boolean {
+  const s = stripValueFlags(line.trim());
+  return /^(?:<=|>=|[<>≤≥])?\s*\d+(?:[.,]\d+)?\s*(?:ммоль|мкмоль|нмоль|пмоль|мкг|мг|нг|пг|мкме|мкед|мед|ме|ед|е|г|мл|л|%|мм\/ч|мм\/час|фл|сек|x10\*?\d+|10\^?\d+|ng|pg|mg|ug|mmol|umol|nmol|pmol|u\/l|g\/l)/i.test(s);
+}
+
+/** Собирает строки комментария под показателем с «Смотри текст» / «См. комм.» до следующего показателя или заголовка. */
+function collectCommentLines(lines: string[], startIdx: number): string[] {
+  const comments: string[] = [];
+  for (let k = startIdx + 1; k < Math.min(lines.length, startIdx + 10); k++) {
+    const cl = lines[k].trim();
+    if (!cl) continue;
+    if (detectSectionChange(cl)) break;
+    if (isGroupHeaderLine(cl) && !/^дата\s+исследования/i.test(cl)) break;
+    // Стоп, если началась следующая строка результата анализа.
+    if (/(?:[AАВB]\d{2}\.\d{2}\.\d{3})/.test(cl) && !/^дата\s+/i.test(cl)) break;
+    if (/^[а-яёa-z][^:\n]{2,50}\s+\d+(?:[.,]\d+)?\s*(?:ммоль|мкмоль|нмоль|пмоль|мкг|мг|нг|пг|мкме|мед|ед|е|г)\//i.test(stripValueFlags(cl))
+      && !/нормальн|биологическ|риск|уровен|дефицит|недостаточ|токсичн|рекомендован|критерий|концентрац/i.test(cl)) {
+      break;
+    }
+    if (/^дата\s+исследования/i.test(cl)) continue;
+    comments.push(cl);
+  }
+  return comments;
+}
+
+export function parseLabText(rawText: string, ctx?: ReferenceContext): ParsedLabResult {
   const originalText = rawText;
   const normalizedText = normalizeOcrText(rawText);
   const provider = detectProviderFromText(normalizedText);
@@ -1082,44 +1262,222 @@ export function parseLabText(rawText: string): ParsedLabResult {
   const lines = normalizedText.split(/\n/).map(l => l.trim()).filter(Boolean);
 
   let values: ParsedLabValue[] = [];
+  const diffSeen = new Map<string, { pct?: ParsedLabValue; abs?: ParsedLabValue }>();
+
+  const pushCandidate = (cand: ParsedLabValue, commentLines: string[] = []) => {
+    // Для строк с явными половозрастными/фазовыми подгруппами («Мужчины: … Женщины: …»,
+    // «Фолликулярная фаза: … Лютеиновая фаза: …») пересчитываем референс с учётом контекста,
+    // даже если общий regex уже захватил первый диапазон в строке.
+    if (
+      (ctx?.sex || ctx?.cyclePhase) &&
+      cand.raw &&
+      /(?:мужчин|женщин|муж\.|жен\.|фолликул|овулятор|лютеин|постменопауз|менопауз)/i.test(cand.raw)
+    ) {
+      const refCtx = parseContextualReference(cand.raw, commentLines, ctx);
+      if (refCtx.low !== undefined || refCtx.high !== undefined) {
+        const isAbnormal = cand.bound
+          ? (cand.bound === '>' && refCtx.high !== undefined && cand.value >= refCtx.high) ||
+            (cand.bound === '<' && refCtx.low !== undefined && cand.value <= refCtx.low)
+            ? true
+            : undefined
+          : (refCtx.high !== undefined && cand.value > refCtx.high) ||
+            (refCtx.low !== undefined && cand.value < refCtx.low);
+        cand = {
+          ...cand,
+          refLow: refCtx.low,
+          refHigh: refCtx.high,
+          ...(refCtx.refUnit ? { refUnit: refCtx.refUnit } : {}),
+          isAbnormal,
+        };
+      }
+    }
+    // Добираем референс из «Смотри текст» / комментариев, если в строке его не было.
+    if (cand.refLow === undefined && cand.refHigh === undefined && commentLines.length > 0) {
+      const refFromComment = parseContextualReference(cand.raw || '', commentLines, ctx);
+      if (refFromComment.low !== undefined || refFromComment.high !== undefined) {
+        cand = {
+          ...cand,
+          refLow: refFromComment.low,
+          refHigh: refFromComment.high,
+          ...(refFromComment.refUnit ? { refUnit: refFromComment.refUnit } : {}),
+          isAbnormal: refFromComment.high !== undefined && cand.value > refFromComment.high
+            ? true
+            : refFromComment.low !== undefined && cand.value < refFromComment.low
+              ? true
+              : false,
+        };
+      }
+    }
+    // Если маркер — часть лейкоцитарной формулы, запоминаем оба варианта (% и абс.),
+    // чтобы при наличии пары в одном бланке разнести их по `NEUT` и `NEUT_ABS`!
+    if (cand.code in LEUKOCYTE_DIFF_ABS_MAP) {
+      const bucket = diffSeen.get(cand.code) ?? {};
+      const looksPercent = isPercentUnitString(cand.unit) || /%\s*\d/.test(cand.raw || '') || /\d+(?:[.,]\d+)?\s*%/.test(cand.raw || '');
+      if (isCountUnitString(cand.unit) && !looksPercent) {
+        if (!bucket.abs || candidateScore(cand) > candidateScore(bucket.abs)) bucket.abs = cand;
+        diffSeen.set(cand.code, bucket);
+        return;
+      }
+      if (looksPercent || !cand.unit) {
+        if (!bucket.pct || candidateScore(cand) > candidateScore(bucket.pct)) bucket.pct = { ...cand, unit: '%' };
+        diffSeen.set(cand.code, bucket);
+        return;
+      }
+    }
+    const existingIdx = values.findIndex(v => v.code === cand.code);
+    if (existingIdx >= 0) {
+      const existing = values[existingIdx];
+      const existingHasRef = existing.refLow !== undefined || existing.refHigh !== undefined;
+      const nextHasRef = cand.refLow !== undefined || cand.refHigh !== undefined;
+      if (nextHasRef && !existingHasRef) values[existingIdx] = cand;
+      return;
+    }
+    values.push(cand);
+  };
 
   // Watermark detection: filter out short all-alpha lines (common Tesseract watermark artifacts)
   const watermarkLines = detectWatermarkText(normalizedText);
 
-  if (provider && values.length === 0) {
-    values = providerSpecificParse(lines, provider);
+  // Сначала извлекаем строки с учётом секции (кровь / моча) и склейкой многострочных записей Гемотеста.
+  let section: 'blood' | 'urine' = 'blood';
+  const bloodLines: string[] = [];
+  const bloodLineComments = new Map<string, string[]>();
+
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
+    const secChange = detectSectionChange(rawLine);
+    if (secChange) {
+      section = secChange;
+    }
+    if (isGroupHeaderLine(rawLine)) continue;
+
+    if (section === 'urine') {
+      const urineParsed = parseUrineRow(rawLine, ctx);
+      if (urineParsed) {
+        pushCandidate(urineParsed);
+        continue;
+      }
+      // В секции мочи не отдаём короткие строки («Слизь немного», «Цвет соломенный») кровяному парсеру.
+      if (!/моч/i.test(rawLine)) continue;
+    }
+
+    // Склейка многострочного Гемотеста:
+    //   1) «Аланинаминотрансфераза (АЛТ) (венозная кровь) A09.05.042»
+    //   2) «(Приказ МЗ РФ № 804н)»
+    //   3) «240.6+ Ед/л < 41»
+    let effectiveLine = rawLine;
+    let consumed = 0;
+    if (lineHasLabName(stripRfServiceCodes(rawLine)) && !extractUnit(rawLine) && !/\t/.test(rawLine)) {
+      let acc = rawLine;
+      for (let j = i + 1; j <= Math.min(lines.length - 1, i + 3); j++) {
+        const nxt = lines[j].trim();
+        if (!nxt) continue;
+        if (detectSectionChange(nxt)) break;
+        if (/^\(\s*(?:приказ|венозн|капиллярн|сыворот)/i.test(nxt) || /^мз\s+рф/i.test(nxt) || /^[AАВB]\d{2}\.\d{2}/i.test(nxt)) {
+          acc = `${acc} ${nxt}`;
+          consumed = j - i;
+          continue;
+        }
+        if (isValueOnlyTailLine(nxt)) {
+          acc = `${acc} ${nxt}`;
+          consumed = j - i;
+          break;
+        }
+        break;
+      }
+      effectiveLine = acc;
+    }
+
+    const cleanedLine = stripRfServiceCodes(effectiveLine);
+    if (!cleanedLine) continue;
+    bloodLines.push(cleanedLine);
+
+    if (/смотр[иьте]+\s+текст|см\.?\s*комм/i.test(effectiveLine)) {
+      const comments = collectCommentLines(lines, i + consumed);
+      if (comments.length > 0) bloodLineComments.set(cleanedLine, comments);
+    }
+
+    if (consumed > 0) i += consumed;
   }
 
-  // Always run the generic parser as a second pass. Provider PDFs often
-  // contain mixed rows where only part of the table was split correctly.
-  for (const line of lines) {
+  // Провайдерский разбор только по кровяным строкам (без строк ОАМ и заголовков).
+  if (provider && values.length === 0) {
+    const providerRows = providerSpecificParse(bloodLines, provider);
+    for (const r of providerRows) {
+      pushCandidate(r, bloodLineComments.get(r.raw || '') || []);
+    }
+  }
+
+  // Generic-проход по очищенным кровяным строкам.
+  for (const line of bloodLines) {
     const result = tryParseLabFromLine(line);
     if (!result) continue;
-    if (values.some(v => v.code === result.code)) continue;
-    values.push({
+    const comments = bloodLineComments.get(line) || [];
+    // Извлекаем bound (`<`/`>`) только из ПЕРВОЙ числовой колонки (колонки результата),
+    // НИКОГДА из колонки референсов (`Холестерин\t5.2\t<5.2\tммоль/л` — это точное 5.2!).
+    let bound: '<' | '>' | undefined;
+    if (line.includes('\t')) {
+      const cols = line.split('\t').map(c => c.trim()).filter(Boolean);
+      const firstNumCol = cols.slice(1).find(c => /^(?:<=|>=|[<>≤≥])?\s*\d+(?:\.\d+)?$/.test(c));
+      if (firstNumCol) {
+        const bm = firstNumCol.match(/^(<=|>=|[<>≤≥])\s*(\d+(?:\.\d+)?)$/);
+        if (bm && Math.abs(Number(bm[2]) - result.value) < 1e-9) {
+          bound = bm[1][0] === '<' || bm[1][0] === '≤' ? '<' : '>';
+        }
+      }
+    } else {
+      // В нетабулированной строке знак границы относится к значению только если
+      // самое первое числовое вхождение после имени имеет знак `<`/`>` (а не второе — референс).
+      const firstNum = line.match(/(?:^|\s)(<=|>=|[<>≤≥])?\s*(\d+(?:\.\d+)?)(?=\s|$|[а-яёa-z%])/i);
+      if (firstNum?.[1] && Math.abs(Number(firstNum[2]) - result.value) < 1e-9) {
+        bound = firstNum[1][0] === '<' || firstNum[1][0] === '≤' ? '<' : '>';
+      }
+    }
+    // Если в строке была заглушка «Смотри текст», сбрасываем ошибочно схваченную цифру и берём из comments.
+    let refLow = result.refLow;
+    let refHigh = result.refHigh;
+    let refUnit: string | undefined;
+    if ((refLow === undefined && refHigh === undefined) && comments.length > 0) {
+      const refFromComment = parseContextualReference(line, comments, ctx);
+      refLow = refFromComment.low;
+      refHigh = refFromComment.high;
+      refUnit = refFromComment.refUnit;
+    } else if (/смотр[иьте]+\s+текст|см\.?\s*комм/i.test(line) && comments.length > 0) {
+      const refFromComment = parseContextualReference(line, comments, ctx);
+      if (refFromComment.low !== undefined || refFromComment.high !== undefined) {
+        refLow = refFromComment.low ?? refLow;
+        refHigh = refFromComment.high ?? refHigh;
+        refUnit = refFromComment.refUnit ?? refUnit;
+      }
+    }
+    const isAbnormal = bound
+      ? (bound === '>' && refHigh !== undefined && result.value >= refHigh) || (bound === '<' && refLow !== undefined && result.value <= refLow)
+        ? true
+        : undefined
+      : (refHigh !== undefined && result.value > refHigh) || (refLow !== undefined && result.value < refLow);
+
+    pushCandidate({
       ...result,
-      isAbnormal: result.refHigh !== undefined ? result.value > result.refHigh : result.refLow !== undefined ? result.value < result.refLow : undefined,
-      confidence: candidateScore(result),
-    });
+      refLow,
+      refHigh,
+      ...(refUnit ? { refUnit } : {}),
+      bound,
+      isAbnormal: refLow !== undefined || refHigh !== undefined ? isAbnormal : undefined,
+      confidence: candidateScore({ ...result, refLow, refHigh }),
+    }, comments);
   }
 
-  if (values.length > 0 || lines.length > 1) {
-    // Try combined adjacent lines for codes not yet matched.
-    // Use a sliding window of 2, then 3 lines to catch markers whose name,
-    // value, and unit were split across multiple lines by OCR or PDF column
-    // extraction.
+  // Окно 2..3 строк только внутри кровяных строк для OCR-разрывов «Название\n145 г/л».
+  if (bloodLines.length > 1) {
     for (let windowSize = 2; windowSize <= 3; windowSize++) {
-      for (let i = 0; i <= lines.length - windowSize; i++) {
-        const windowLines = lines.slice(i, i + windowSize);
-        // Не склеиваем строки, где названия анализов идут подряд: иначе
-        // значение следующего маркера приписывается предыдущему (строка
-        // «25-ОН витамин D» без значения брала 35 из следующей строки «АЛТ 35»).
+      for (let i = 0; i <= bloodLines.length - windowSize; i++) {
+        const windowLines = bloodLines.slice(i, i + windowSize);
         if (windowLines.filter(lineHasLabName).length > 1) continue;
         const combined = windowLines.join(' ');
         const result = tryParseLabFromLine(combined);
         if (!result) continue;
-        if (values.some(v => v.code === result.code)) continue;
-        values.push({
+        if (values.some(v => v.code === result.code) || diffSeen.has(result.code)) continue;
+        pushCandidate({
           ...result,
           isAbnormal: result.refHigh !== undefined ? result.value > result.refHigh : result.refLow !== undefined ? result.value < result.refLow : undefined,
           confidence: candidateScore(result),
@@ -1128,32 +1486,22 @@ export function parseLabText(rawText: string): ParsedLabResult {
     }
   }
 
-  // Дата бланка. Приоритет — помеченная «Дата/Дата анализа»: на русском бланке
-  // она всегда подписана, а первая попавшаяся точка в тексте может быть любым
-  // числом («12.05» в графе референса, номер образца и т.п.). Раньше бралась
-  // ПЕРВАЯ точка в тексте — при импорте старого бланка в историю попадала
-  // произвольная дата, и тренды/нормы по дате считали не то.
-  const DATE_RE = /(\d{1,2})[./](\d{1,2})[./](\d{2,4})/;
-  const labelledDate = normalizedText.match(
-    /(?:дата|дата\s+анализа|д\.?а\.|исследование|обследование)[^0-9\n]{0,20}(\d{1,2})[./](\d{1,2})[./](\d{2,4})/i,
-  );
-  const bareDate = normalizedText.match(DATE_RE);
-  let date: string | undefined;
-  for (const m of [labelledDate, bareDate]) {
-    if (!m) continue;
-    const d = Number(m[1]);
-    const mo = Number(m[2]);
-    const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
-    // Календарная валидность + «не из будущего» + разумный диапазон:
-    // мусорная дата хуже отсутствия даты (тихо портила бы историю).
-    const dt = new Date(Date.UTC(y, mo - 1, d));
-    const validCalendar =
-      dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d &&
-      y >= 1990 && y <= new Date().getUTCFullYear();
-    if (!validCalendar) continue;
-    date = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    break;
+  // Разложение лейкоцитарной формулы:
+  //  - если на бланке есть ОБЕ строки (`%` и `10^9/л`) → `%` идёт в `NEUT`, `10^9/л` в `NEUT_ABS`;
+  //  - если есть только одна строка (например синтетические тесты старого формата) → остаётся базовый код (`NEUT`).
+  for (const [baseCode, bucket] of diffSeen.entries()) {
+    if (bucket.pct && bucket.abs) {
+      values.push(bucket.pct);
+      values.push({ ...bucket.abs, code: LEUKOCYTE_DIFF_ABS_MAP[baseCode] });
+    } else if (bucket.pct) {
+      values.push(bucket.pct);
+    } else if (bucket.abs) {
+      values.push(bucket.abs);
+    }
   }
+
+  // Приоритетная дата исследования (не дата рождения, не лицензия и не дата печати).
+  const date = extractLabFormDate(originalText) ?? extractLabFormDate(normalizedText);
 
   const warnings: string[] = [];
   if (watermarkLines.length > 0) {
@@ -1201,8 +1549,8 @@ export async function parsePDF(fileOrBuffer: File | ArrayBuffer): Promise<Parsed
       allItems.push(...items);
 
       const rows = groupByRows(items);
-      for (const row of rows) {
-        fullText += rowToString(row) + '\n';
+      for (const line of formatPdfRowsColumnAware(rows)) {
+        fullText += line + '\n';
       }
     }
     const result = parseLabText(fullText);

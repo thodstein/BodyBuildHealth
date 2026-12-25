@@ -34,38 +34,54 @@ function resolveAiCode(ai: FoodVisionLabValue): string | null {
   return null;
 }
 
-/** Границы принимаем только парой конечных чисел с low < high. */
-function finiteRange(low?: number, high?: number): [number, number] | null {
-  if (typeof low !== 'number' || typeof high !== 'number') return null;
-  if (!Number.isFinite(low) || !Number.isFinite(high) || low >= high) return null;
-  return [low, high];
+/** Границы: поддерживаем как пару (`low < high`), так и односторонний референс РФ (`<H` / `>L`). */
+function finiteRange(low?: number, high?: number): { refLow?: number; refHigh?: number } | null {
+  const hasLow = typeof low === 'number' && Number.isFinite(low);
+  const hasHigh = typeof high === 'number' && Number.isFinite(high);
+  if (!hasLow && !hasHigh) return null;
+  if (hasLow && hasHigh && (low as number) >= (high as number)) return null;
+  return {
+    ...(hasLow ? { refLow: low as number } : {}),
+    ...(hasHigh ? { refHigh: high as number } : {}),
+  };
 }
 
 /**
- * Границы бланка пересчитываются тем же правилом, что и значение, — иначе
- * 1.2 мг/дл и «норма 0.7–1.3» после нормализации значения в мкмоль/л
- * оказались бы в разных единицах. Не пересчиталось — границы не подставляем.
+ * Границы бланка пересчитываются тем же правилом, что и значение.
  */
 function normalizeRange(
   code: string,
-  low: number,
-  high: number,
+  range: { refLow?: number; refHigh?: number },
   unit: string,
-): { refLow: number; refHigh: number } | null {
-  const lo = normalizeLabMeasurement(code, low, unit);
-  const hi = normalizeLabMeasurement(code, high, unit);
-  if (!Number.isFinite(lo.value) || !Number.isFinite(hi.value) || lo.value >= hi.value) return null;
-  return { refLow: lo.value, refHigh: hi.value };
+): { refLow?: number; refHigh?: number } | null {
+  const lo = range.refLow !== undefined ? normalizeLabMeasurement(code, range.refLow, unit).value : undefined;
+  const hi = range.refHigh !== undefined ? normalizeLabMeasurement(code, range.refHigh, unit).value : undefined;
+  if (lo !== undefined && !Number.isFinite(lo)) return null;
+  if (hi !== undefined && !Number.isFinite(hi)) return null;
+  if (lo !== undefined && hi !== undefined && lo >= hi) return null;
+  if (lo === undefined && hi === undefined) return null;
+  return {
+    ...(lo !== undefined ? { refLow: lo } : {}),
+    ...(hi !== undefined ? { refHigh: hi } : {}),
+  };
 }
 
-/** Есть ли цифры значения в OCR-тексте: «5,4» и «5.4» — одно число. */
+/** Есть ли цифры значения в OCR-тексте: «5,4», «5.4», «5.40», «1 000» — одно число. */
 function digitsPresent(rawText: string, value: number): boolean {
   if (!rawText || !Number.isFinite(value)) return true;
-  const text = rawText.replace(/(\d),(\d)/g, '$1.$2');
-  const forms = new Set([String(value), value.toFixed(1), value.toFixed(2), String(Math.round(value))]);
+  const text = rawText
+    .replace(/(\d)[\s\u00a0]+(\d{3})(?!\d)/g, '$1$2')
+    .replace(/(\d),(\d)/g, '$1.$2');
+  const forms = new Set([
+    String(value),
+    value.toFixed(1),
+    value.toFixed(2),
+    value.toFixed(3).replace(/0+$/, '').replace(/\.$/, ''),
+    String(Math.round(value)),
+  ]);
   for (const form of forms) {
     if (!form) continue;
-    const pattern = new RegExp(`(^|[^0-9.])${form.replace('.', '\\.')}([^0-9]|$)`);
+    const pattern = new RegExp(`(^|[^0-9.])${form.replace('.', '\\.')}0*([^0-9]|$)`);
     if (pattern.test(text)) return true;
   }
   return false;
@@ -119,15 +135,15 @@ export function mergeLabAiCandidates(
     }
     const aiConfidence = Number.isFinite(ai.confidence) ? Math.max(0, Math.min(1, ai.confidence)) : 0;
     const range = finiteRange(ai.refLow, ai.refHigh);
-    // Границы принимаем только если оба числа реально напечатаны в OCR-тексте
+    // Границы принимаем только если все указанные числа реально напечатаны в OCR-тексте
     // бланка: иначе это норма «по памяти», и она не должна становиться
     // референсом бланка при сохранении.
     const rangePrintedOnBlank =
       range !== null &&
       rawText.trim().length > 0 &&
-      digitsPresent(rawText, range[0]) &&
-      digitsPresent(rawText, range[1]);
-    const normalizedRange = rangePrintedOnBlank ? normalizeRange(code, range[0], range[1], ai.unit || '') : null;
+      (range.refLow === undefined || digitsPresent(rawText, range.refLow)) &&
+      (range.refHigh === undefined || digitsPresent(rawText, range.refHigh));
+    const normalizedRange = rangePrintedOnBlank ? normalizeRange(code, range, ai.unit || '') : null;
 
     const ocrIndex = ocrIndexByCode.get(code);
     if (ocrIndex !== undefined) {
@@ -157,9 +173,10 @@ export function mergeLabAiCandidates(
         if (aiConfidence > currentConfidence)
           current.confidence = isAiOnly ? Math.min(aiConfidence, 0.6) : aiConfidence;
         if (normalizedRange && !isAiOnly) {
-          if (current.refLow === undefined) current.refLow = normalizedRange.refLow;
-          if (current.refHigh === undefined) current.refHigh = normalizedRange.refHigh;
+          if (current.refLow === undefined && normalizedRange.refLow !== undefined) current.refLow = normalizedRange.refLow;
+          if (current.refHigh === undefined && normalizedRange.refHigh !== undefined) current.refHigh = normalizedRange.refHigh;
         }
+        if (ai.bound && !current.bound && !isAiOnly) current.bound = ai.bound;
         if (!isAiOnly) enriched += 1;
       } else {
         conflicts += 1;
@@ -185,6 +202,7 @@ export function mergeLabAiCandidates(
       name: label || info?.name || code,
       value: normalized.value,
       unit: normalized.unit,
+      ...(ai.bound ? { bound: ai.bound } : {}),
       ...(normalizedRange || {}),
       ...(isAbnormal !== undefined ? { isAbnormal } : {}),
       raw: 'AI-проверка',

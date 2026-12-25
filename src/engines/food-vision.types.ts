@@ -65,6 +65,8 @@ export interface FoodVisionLabValue {
   unit: string;
   refLow?: number;
   refHigh?: number;
+  /** Знак границы из бланка («>1000», «<0.5»). */
+  bound?: '<' | '>';
   confidence: number;
 }
 

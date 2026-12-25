@@ -58,6 +58,47 @@ async function recognizeImage(buffer: Buffer): Promise<string> {
   return texts.filter(t => t.trim()).join('\n');
 }
 
+export interface PdfCoordTextItem {
+  str: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Группирует элементы текстового слоя PDF по Y-координатам, сохраняя строки
+ * (в порядке сверху вниз) и колонки таблицы через табуляцию `\t`.
+ */
+export function groupPdfTextItemsToLines(items: PdfCoordTextItem[]): string[] {
+  const clean = items.filter((it) => it.str.trim().length > 0);
+  if (clean.length === 0) return [];
+  const heights = clean.map((it) => Math.abs(it.height)).filter((h) => h > 1).sort((a, b) => a - b);
+  const medianH = heights.length ? heights[Math.floor(heights.length / 2)] : 10;
+  const yTol = Math.max(3, Math.min(6, medianH * 0.45));
+  const sorted = [...clean].sort((a, b) => (Math.abs(a.y - b.y) > yTol ? b.y - a.y : a.x - b.x));
+  const rows: PdfCoordTextItem[][] = [];
+  for (const it of sorted) {
+    const lastRow = rows[rows.length - 1];
+    if (!lastRow || Math.abs(lastRow[0].y - it.y) > yTol) rows.push([it]);
+    else lastRow.push(it);
+  }
+  const lines: string[] = [];
+  for (const row of rows) {
+    row.sort((a, b) => a.x - b.x);
+    let line = '';
+    for (let i = 0; i < row.length; i++) {
+      if (i === 0) line += row[i].str;
+      else {
+        const gap = row[i].x - (row[i - 1].x + row[i - 1].width);
+        line += Math.abs(gap) < 3 ? row[i].str : gap > 5 ? `\t${row[i].str}` : ` ${row[i].str}`;
+      }
+    }
+    if (line.trim()) lines.push(line.trim());
+  }
+  return lines;
+}
+
 async function recognizePdf(buffer: Buffer): Promise<string> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   // PDF.js v6 still starts its fake worker in Node unless a real worker file
@@ -71,8 +112,14 @@ async function recognizePdf(buffer: Buffer): Promise<string> {
     for (let number = 1; number <= quick.numPages; number++) {
       const page = await quick.getPage(number);
       const content = await page.getTextContent();
-      const row = content.items.map((item: any) => item.str || '').join(' ').trim();
-      if (row) text.push(row);
+      const items: PdfCoordTextItem[] = (content.items as any[]).map((item) => ({
+        str: String(item.str || ''),
+        x: Number(item.transform?.[4] ?? 0),
+        y: Number(item.transform?.[5] ?? 0),
+        width: Number(item.width ?? 0),
+        height: Number(item.height ?? 0),
+      }));
+      text.push(...groupPdfTextItemsToLines(items));
     }
     const quickText = text.join('\n');
     if (quickText.length > 80) return quickText;

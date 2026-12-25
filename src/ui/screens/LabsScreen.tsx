@@ -32,12 +32,14 @@ import { LabCompareLabel } from './LabsScreen_parts/LabCompareLabel';
 import { trendPointStyle, trendSparklineDash } from './LabsScreen_parts/lab-trend-visuals';
 import LabsProblemPanelsTab from './LabsScreen_parts/LabsProblemPanelsTab';
 import { describeOcrFailure, processUploadedFile, saveParsedLabs, type ParsedLabValue, type OCRResult } from '../../core/ocr-engine';
+import { LAB_PROVIDER_LABELS, type LabProviderId } from '../../core/lab-providers';
+import { adaptLabMeasurementAndRef } from '../../core/lab-reference-adapter';
 import { mergeLabAiCandidates } from '../../core/lab-ai-merge';
 import { recognizeFoodPhoto } from '../../engines/food-vision.engine';
 import { applyLabsSummaryToProfile } from '../../core/labs-profile-sync';
 import { getProfile, updateProfile } from '../../core/profile-manager';
 import { PopupNumber, PopupBool, PopupSelect } from '../components/PopupXxx';
-import { normalizedRatio, normalizeLabMeasurement, ratioPercentLabel } from '../../core/labs-mapping';
+import { normalizedRatio, normalizeLabMeasurement, ratioPercentLabel, resolveLabMarker } from '../../core/labs-mapping';
 import { labValueLabel } from '../../core/lab-value-label';
 // Проход 155: ручной ввод значения — тем же чтением, что и расчёт (`labFieldEntry`:
 // число + знак границы), иначе «>1000» либо отвергался, либо становился точным 1000.
@@ -49,7 +51,7 @@ import { getLabNorm } from '../../engines/lab-norms.engine';
 import { computeLabTrends, getTrendColor, getTrendIcon, getTrendInsights, exportTrendsToCSV, type LabTrend } from '../../engines/lab-trend.engine';
 import { getCorrectionIds, getMarkerMap } from '../../data/lab-marker-map';
 // Проход 208: границы нормы можно взять из пресета лаборатории или из бланка.
-import { LAB_SOURCES, labsWithPresets, presetForEntry, blankRange, refSourceLabel, type LabId } from '../../data/lab-reference-presets';
+import { LAB_SOURCES, labsWithPresets, labPreset, presetForEntry, blankRange, refSourceLabel, type LabId } from '../../data/lab-reference-presets';
 import { SYSTEM_INFO_ALL } from '../../core/risk-info';
 import { isNativeApp } from '../../core/app-platform';
 import { ensureLabsApkStyles } from './LabsScreen_parts/labs-apk-loader';
@@ -243,6 +245,10 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
   const [ocrProgress, setOcrProgress] = useState(0);
   const [diagCopied, setDiagCopied] = useState(false);
   const [selectedLabs, setSelectedLabs] = useState<Set<string>>(new Set());
+  const [ocrDate, setOcrDate] = useState<string>('');
+  const [ocrProvider, setOcrProvider] = useState<LabProviderId>('unknown');
+  const [editingOcrCode, setEditingOcrCode] = useState<string | null>(null);
+  const [ocrEditDraft, setOcrEditDraft] = useState<{ value: string; unit: string; refLow: string; refHigh: string; refMode?: 'blank' | 'lab_preset' | 'app' }>({ value: '', unit: '', refLow: '', refHigh: '' });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const ocrRequestRef = useRef(0);
@@ -260,6 +266,9 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
     setOcrLoading(false);
     setOcrResult(null);
     setSelectedLabs(new Set());
+    setOcrDate('');
+    setOcrProvider('unknown');
+    setEditingOcrCode(null);
     setShowImport(false);
   }, []);
   // Backdrop click should NOT cancel an in-flight OCR: on mobile, a "ghost click"
@@ -694,18 +703,25 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
       // повышенное разрешение кадра. Дневник еды продолжает использовать
       // дефолтный 'nutrition'-режим.
       const result: any = await Promise.race([
-        processUploadedFile(file, { purpose: 'labs', onProgress: (p) => setOcrProgress(p) }),
+        processUploadedFile(file, {
+          purpose: 'labs',
+          onProgress: (p) => setOcrProgress(p),
+          context: { sex: profileSex as 'male' | 'female', age: profileAge, cyclePhase: cyclePhase?.phase },
+        }),
         new Promise((_, rej) => setTimeout(() => rej(new Error(`Таймаут обработки файла (${ocrTimeoutLabel}). На телефоне первое распознавание может занять до 2 минут — попробуйте ещё раз (модели уже закэшированы).`)), ocrTimeoutMs)),
       ]);
       if (requestId !== ocrRequestRef.current) return;
       setOcrResult(result);
+      setOcrDate(result.date || localIsoDate());
+      setOcrProvider((result.provider as LabProviderId) || 'unknown');
+      setEditingOcrCode(null);
       if (result.labs.length > 0) setSelectedLabs(new Set(result.labs.map((l: any) => l.code)));
     } catch (e: any) {
       if (requestId !== ocrRequestRef.current) return;
       setOcrResult({ text: '', labs: [], meals: [], source: 'text', confidence: 0, warnings: ['' + (e?.message || String(e))] });
     }
     if (requestId === ocrRequestRef.current) setOcrLoading(false);
-  }, []);
+  }, [profileSex, profileAge, cyclePhase?.phase]);
 
   // Диагностика нераспознавания: показывает, читаются ли встроенные файлы OCR
   // и на каком этапе всё упало. Без неё «движок OCR не запустился» с телефона
@@ -736,22 +752,21 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
     if (!ocrResult) return;
     const labsToSave = ocrResult.labs.filter(l => selectedLabs.has(l.code));
     if (labsToSave.length === 0) return;
+    const effectiveDate = ocrDate || (ocrResult as any).date;
+    const sourceLabel = ocrProvider !== 'unknown' ? LAB_PROVIDER_LABELS[ocrProvider] : undefined;
     // Дата бланка из распознанного текста + пол пациента: без них импорт
-    // подставлял сегодняшнюю дату и мужские границы норм (для женщины это
-    // давало «отклонение» рядом с женской нормой на экране).
+    // подставлял сегодняшнюю дату и мужские границы норм.
     const saved = await saveParsedLabs(labsToSave, selectedPhase, {
-      date: (ocrResult as any).date,
+      date: effectiveDate,
       sex: profileSex,
+      source: sourceLabel,
     });
     if (saved > 0) {
       notifyDataChange();
       setTick(t => t + 1);
-      // Импортированные значения — это ТЕКУЩИЕ значения пациента. Профиль
-      // (labs.summary) — единственный источник для калькулятора рисков/поддержки;
-      // раньше OCR писал только в labs_log, и поддержка оставалась без анализов.
       applyLabsSummaryToProfile(
         labsToSave,
-        (ocrResult as any).date,
+        effectiveDate,
         localIsoDate(),
         () => getProfile(),
         (patch) => updateProfile(patch as any),
@@ -760,7 +775,62 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
     setShowImport(false);
     setOcrResult(null);
     setSelectedLabs(new Set());
-  }, [ocrResult, selectedLabs, selectedPhase, profileSex]);
+    setOcrDate('');
+    setOcrProvider('unknown');
+    setEditingOcrCode(null);
+  }, [ocrResult, selectedLabs, selectedPhase, profileSex, ocrDate, ocrProvider]);
+
+  const applyOcrRowEdit = useCallback((code: string) => {
+    const entry = labFieldEntry(ocrEditDraft.value.trim());
+    if (!entry) return;
+    const parseOpt = (s: string): number | undefined => {
+      const t = s.trim().replace(',', '.');
+      if (!t) return undefined;
+      const n = Number(t);
+      return Number.isFinite(n) ? n : undefined;
+    };
+    const nextUnit = ocrEditDraft.unit.trim();
+    const nextLow = parseOpt(ocrEditDraft.refLow);
+    const nextHigh = parseOpt(ocrEditDraft.refHigh);
+    setOcrResult(prev => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        labs: prev.labs.map(item => {
+          if (item.code !== code) return item;
+          const adapted = adaptLabMeasurementAndRef({
+            code: item.code,
+            value: entry.value,
+            unit: nextUnit || item.unit,
+            refLow: nextLow,
+            refHigh: nextHigh,
+            bound: entry.bound,
+            provider: ocrProvider !== 'unknown' ? ocrProvider : undefined,
+            forceRefSource: ocrEditDraft.refMode,
+            sex: profileSex as 'male' | 'female',
+            age: profileAge,
+            cyclePhase: cyclePhase?.phase,
+          });
+          return {
+            ...item,
+            value: adapted.value,
+            unit: adapted.unit,
+            bound: entry.bound,
+            refLow: adapted.refLow,
+            refHigh: adapted.refHigh,
+            refSource: adapted.refSource,
+            differsFromAppNorm: adapted.differsFromAppNorm,
+            isAbnormal: adapted.isAbnormal,
+            rawValue: adapted.rawValue,
+            rawUnit: adapted.rawUnit,
+            rawRefLow: adapted.rawRefLow,
+            rawRefHigh: adapted.rawRefHigh,
+          };
+        }),
+      };
+    });
+    setEditingOcrCode(null);
+  }, [ocrEditDraft, ocrProvider, profileSex, profileAge, cyclePhase?.phase]);
 
   // AI-проверка фото бланка: тот же серверный провайдер, что у питания
   // (GEMINI_API_KEY на сервере). Результат только сверяется с OCR: конфликты
@@ -2569,8 +2639,13 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                         setAiMergeStats(null);
                         setOcrLoading(true);
                         try {
-                          const res = await processUploadedFile(new File([ta.value], 'pasted.txt', { type: 'text/plain' }));
+                          const res = await processUploadedFile(new File([ta.value], 'pasted.txt', { type: 'text/plain' }), {
+                            context: { sex: profileSex as 'male' | 'female', age: profileAge, cyclePhase: cyclePhase?.phase },
+                          });
                           setOcrResult(res);
+                          setOcrDate(res.date || localIsoDate());
+                          setOcrProvider((res.provider as LabProviderId) || 'unknown');
+                          setEditingOcrCode(null);
                           if (res.labs.length > 0) setSelectedLabs(new Set(res.labs.map(l => l.code)));
                         } catch (e: any) {
                           setOcrResult({ text: '', labs: [], meals: [], source: 'text', confidence: 0, warnings: ['' + (e?.message || String(e))] });
@@ -2589,6 +2664,31 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                     <span style={{ fontWeight: 700, fontSize: 13 }}>{ocrResult.labs.length > 0 ? `✅ Найдено: ${ocrResult.labs.length}` : '⚠️ Не найдено'}</span>
                     <span style={{ fontSize: 10, color: 'var(--text, #f8fafc)' }}>{Math.round(ocrResult.confidence * 100)}%</span>
                   </div>
+                  {ocrResult.labs.length > 0 && (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10, padding: '10px', borderRadius: 12, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: 'var(--text, #f8fafc)', fontWeight: 700 }}>
+                        <span>Дата бланка {!ocrResult.date && <span style={{ color: '#f59e0b' }}>(не найдена)</span>}</span>
+                        <input
+                          type="date"
+                          value={ocrDate}
+                          onChange={e => setOcrDate(e.target.value)}
+                          style={{ width: '100%', padding: '8px 10px', minHeight: 44, borderRadius: 10, background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.12))', color: 'var(--text, #f8fafc)', fontSize: 14, boxSizing: 'border-box' }}
+                        />
+                      </label>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: 'var(--text, #f8fafc)', fontWeight: 700 }}>
+                        <span>Лаборатория</span>
+                        <select
+                          value={ocrProvider}
+                          onChange={e => setOcrProvider(e.target.value as LabProviderId)}
+                          style={{ width: '100%', padding: '8px 10px', minHeight: 44, borderRadius: 10, background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.12))', color: 'var(--text, #f8fafc)', fontSize: 14, boxSizing: 'border-box' }}
+                        >
+                          {(Object.entries(LAB_PROVIDER_LABELS) as [LabProviderId, string][]).map(([id, label]) => (
+                            <option key={id} value={id}>{label}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  )}
                   {ocrResult.warnings.length > 0 && (
                     <div role="alert" style={{ marginBottom: 8, padding: '8px 10px', borderRadius: 8, background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.28)', color: '#f59e0b', fontSize: 11, lineHeight: 1.4 }}>
                       {ocrResult.warnings.map((warning, index) => <div key={`${index}-${warning}`}>⚠ {warning}</div>)}
@@ -2624,40 +2724,162 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                     const confidence = typeof lab.confidence === 'number' ? lab.confidence : 0.8;
                     const confidencePct = Math.round(confidence * 100);
                     const confidenceColor = confidencePct >= 90 ? '#22c55e' : confidencePct >= 70 ? '#eab308' : '#ef4444';
-                    const dynamicRatio = normalizedRatio(lab.code, lab.value, lab.unit, profileAge, profileSex as 'male' | 'female');
-                    // Проход 144: процент от нормы у обрезанного числа — тоже не
-                    // измерение («>1000» при верхней 400 — «не меньше 250%»), поэтому
-                    // при границе он не печатается.
+                    const dynamicRatio = normalizedRatio(
+                      lab.code,
+                      lab.value,
+                      lab.unit,
+                      profileAge,
+                      profileSex as 'male' | 'female',
+                      lab.refLow !== undefined || lab.refHigh !== undefined ? { low: lab.refLow, high: lab.refHigh } : undefined,
+                    );
                     const ratioLabel = ratioPercentLabel(dynamicRatio, lab.bound);
                     const existing = labs.find(l => l.code.toUpperCase() === lab.code.toUpperCase());
-                    // Проход 144: «было → стало» считает разность по общему правилу
-                    // (core/lab-bound): у обрезанных чисел ни стрелки, ни процента.
                     const compareLabel = existing ? <LabCompareLabel existing={existing} next={lab} /> : null;
+                    const unitConverted = lab.rawUnit && lab.rawValue !== undefined && lab.rawUnit.trim().toLowerCase() !== lab.unit.trim().toLowerCase() && Math.abs(lab.rawValue - lab.value) > 0.01;
+                    const isEditing = editingOcrCode === lab.code;
+                    const refLabel = lab.refLow !== undefined && lab.refHigh !== undefined
+                      ? `${lab.refLow}–${lab.refHigh}`
+                      : lab.refHigh !== undefined
+                        ? `<${lab.refHigh}`
+                        : lab.refLow !== undefined
+                          ? `>${lab.refLow}`
+                          : '';
+                    const refSourceBadge = lab.refSource === 'blank' ? 'бланк' : lab.refSource === 'lab_preset' ? 'пресет' : '';
                     return (
                       <React.Fragment key={lab.code}>
-                        <button onClick={() => toggleLabSelection(lab.code)} aria-pressed={isSelected} style={{
-                          display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, width:'100%', padding:'12px 12px', marginBottom:8, borderRadius:14, cursor:'pointer', minHeight:60,
-                          background: isSelected ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.12)' : 'var(--surface-2, #181d26)',
-                          border: isSelected ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-                          borderLeft:`3px solid ${isSelected ? LABS_ACCENT : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
-                        }}>
-                          <span style={{ fontWeight:800, fontSize:13, color: 'var(--text, #f8fafc)', flex:1, textAlign:'left', minWidth:0 }}>{isSelected ? '✓ ' : '○ '}{lab.name || lab.code}</span>
-                          <span style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap', justifyContent:'flex-end', flexShrink:0 }}>
-                            {compareLabel}
-                            <span style={{ fontSize:10, padding:'3px 8px', borderRadius:999, fontWeight:800, background:confidenceColor + '22', color:confidenceColor, border:`1px solid ${confidenceColor}30` }}>
-                              {confidencePct}%
+                        <div style={{ display: 'flex', alignItems: 'stretch', gap: 6, marginBottom: 6 }}>
+                          <button onClick={() => toggleLabSelection(lab.code)} aria-pressed={isSelected} style={{
+                            display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, flex:1, minWidth:0, padding:'12px 12px', borderRadius:14, cursor:'pointer', minHeight:56,
+                            background: isSelected ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.12)' : 'var(--surface-2, #181d26)',
+                            border: isSelected ? '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                            borderLeft:`3px solid ${isSelected ? LABS_ACCENT : 'var(--border-subtle, rgba(255,255,255,0.08))'}`,
+                          }}>
+                            <span style={{ fontWeight:800, fontSize:13, color: 'var(--text, #f8fafc)', flex:1, textAlign:'left', minWidth:0 }}>{isSelected ? '✓ ' : '○ '}{lab.name || lab.code}</span>
+                            <span style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap', justifyContent:'flex-end', flexShrink:0 }}>
+                              {compareLabel}
+                              <span style={{ fontSize:10, padding:'3px 8px', borderRadius:999, fontWeight:800, background:confidenceColor + '22', color:confidenceColor, border:`1px solid ${confidenceColor}30` }}>
+                                {confidencePct}%
+                              </span>
+                              <span style={{ fontWeight:900, fontSize:14, color: lab.isAbnormal ? '#ef4444' : 'var(--accent)', fontVariantNumeric:'tabular-nums' }}>{labValueLabel(lab.value, lab.bound)} {lab.unit}{ratioLabel}</span>
                             </span>
-                            <span style={{ fontWeight:900, fontSize:14, color: lab.isAbnormal ? '#ef4444' : 'var(--accent)', fontVariantNumeric:'tabular-nums' }}>{labValueLabel(lab.value, lab.bound)} {lab.unit}{ratioLabel}</span>
-                          </span>
-                        </button>
-                        {lab.raw && !/^(?:error|warning|invalid pdf|pdf parsing)/i.test(lab.raw.trim()) && (
-                          <div style={{ margin:'-4px 4px 8px', fontSize:11, color: 'var(--text, #f8fafc)', lineHeight:1.5 }}>
-                            {lab.refLow !== undefined || lab.refHigh !== undefined ? `Норма: ${lab.refLow ?? '—'}–${lab.refHigh ?? '—'} · ` : ''}Источник: {lab.raw}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Изменить ${lab.name || lab.code}`}
+                            onClick={() => {
+                              if (isEditing) { setEditingOcrCode(null); return; }
+                              setEditingOcrCode(lab.code);
+                              setOcrEditDraft({
+                                value: labValueLabel(lab.value, lab.bound),
+                                unit: lab.unit || '',
+                                refLow: lab.refLow !== undefined ? String(lab.refLow) : '',
+                                refHigh: lab.refHigh !== undefined ? String(lab.refHigh) : '',
+                                refMode: lab.refSource || 'app',
+                              });
+                            }}
+                            style={{ minWidth: 44, minHeight: 56, borderRadius: 12, border: '1px solid var(--border-subtle, rgba(255,255,255,0.1))', background: isEditing ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.18)' : 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontSize: 15, cursor: 'pointer', flexShrink: 0 }}
+                          >
+                            ✎
+                          </button>
+                        </div>
+                        {isEditing && (
+                          <div style={{ margin: '-2px 0 8px', padding: 10, borderRadius: 12, background: 'var(--surface-2, #181d26)', border: '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.3)', display: 'grid', gap: 6 }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                              <input type="text" value={ocrEditDraft.value} onChange={e => setOcrEditDraft(d => ({ ...d, value: e.target.value }))} placeholder="Значение" style={{ padding: '8px 10px', minHeight: 44, borderRadius: 8, background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.12))', color: 'var(--text, #f8fafc)', fontSize: 14 }} />
+                              <input type="text" value={ocrEditDraft.unit} onChange={e => setOcrEditDraft(d => ({ ...d, unit: e.target.value }))} placeholder="Единица" style={{ padding: '8px 10px', minHeight: 44, borderRadius: 8, background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.12))', color: 'var(--text, #f8fafc)', fontSize: 14 }} />
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                              <input type="text" inputMode="decimal" value={ocrEditDraft.refLow} onChange={e => setOcrEditDraft(d => ({ ...d, refLow: e.target.value }))} placeholder="Реф. низ" style={{ padding: '8px 10px', minHeight: 44, borderRadius: 8, background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.12))', color: 'var(--text, #f8fafc)', fontSize: 14 }} />
+                              <input type="text" inputMode="decimal" value={ocrEditDraft.refHigh} onChange={e => setOcrEditDraft(d => ({ ...d, refHigh: e.target.value }))} placeholder="Реф. верх" style={{ padding: '8px 10px', minHeight: 44, borderRadius: 8, background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.12))', color: 'var(--text, #f8fafc)', fontSize: 14 }} />
+                            </div>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                onClick={() => setOcrEditDraft(d => ({ ...d, refMode: 'blank' }))}
+                                style={{ flex: 1, minHeight: 36, minWidth: 72, borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: 'pointer', border: ocrEditDraft.refMode === 'blank' ? `1px solid ${LABS_ACCENT}` : '1px solid var(--border-subtle, rgba(255,255,255,0.12))', background: ocrEditDraft.refMode === 'blank' ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.16)' : 'var(--surface-1, #12161d)', color: 'var(--text, #f8fafc)' }}
+                              >
+                                Бланк
+                              </button>
+                              {ocrProvider !== 'unknown' && labPreset(ocrProvider as LabId, lab.code) && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const p = labPreset(ocrProvider as LabId, lab.code);
+                                    if (!p) return;
+                                    setOcrEditDraft(d => ({ ...d, refMode: 'lab_preset', refLow: String(p.lln), refHigh: String(p.uln), unit: p.unit }));
+                                  }}
+                                  style={{ flex: 1, minHeight: 36, minWidth: 72, borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: 'pointer', border: ocrEditDraft.refMode === 'lab_preset' ? `1px solid ${LABS_ACCENT}` : '1px solid var(--border-subtle, rgba(255,255,255,0.12))', background: ocrEditDraft.refMode === 'lab_preset' ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.16)' : 'var(--surface-1, #12161d)', color: 'var(--text, #f8fafc)' }}
+                                >
+                                  Пресет
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setOcrEditDraft(d => ({ ...d, refMode: 'app', refLow: '', refHigh: '' }))}
+                                style={{ flex: 1, minHeight: 36, minWidth: 86, borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: 'pointer', border: ocrEditDraft.refMode === 'app' ? `1px solid ${LABS_ACCENT}` : '1px solid var(--border-subtle, rgba(255,255,255,0.12))', background: ocrEditDraft.refMode === 'app' ? 'rgba(var(--labs-accent-rgb, 0,230,138),0.16)' : 'var(--surface-1, #12161d)', color: 'var(--text, #f8fafc)' }}
+                              >
+                                Норма прил.
+                              </button>
+                            </div>
+                            <button type="button" onClick={() => applyOcrRowEdit(lab.code)} style={{ minHeight: 44, borderRadius: 10, border: 'none', background: LABS_ACCENT, color: '#06281c', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>
+                              Применить
+                            </button>
                           </div>
                         )}
+                        <div style={{ margin: '-2px 4px 8px', fontSize: 11, color: 'var(--text, #f8fafc)', opacity: 0.8, lineHeight: 1.45, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                          {refLabel && <span>Норма: {refLabel} {lab.unit}{refSourceBadge ? ` (${refSourceBadge})` : ''}</span>}
+                          {unitConverted && (
+                            <span style={{ padding: '1px 6px', borderRadius: 999, background: 'rgba(59,130,246,0.18)', color: '#93c5fd', fontSize: 10, fontWeight: 700 }}>
+                              {lab.rawValue} {lab.rawUnit} → {lab.value} {lab.unit}
+                            </span>
+                          )}
+                          {lab.differsFromAppNorm && (
+                            <span style={{ padding: '1px 6px', borderRadius: 999, background: 'rgba(245,158,11,0.18)', color: '#fbbf24', fontSize: 10, fontWeight: 700 }}>
+                              ≠ норма прил.
+                            </span>
+                          )}
+                          {lab.raw && !/^(?:error|warning|invalid pdf|pdf parsing)/i.test(lab.raw.trim()) && (
+                            <span style={{ opacity: 0.7 }}>· {lab.raw}</span>
+                          )}
+                        </div>
                       </React.Fragment>
                     );
                   })}
+                  {ocrResult.unmatchedLines && ocrResult.unmatchedLines.length > 0 && (
+                    <details style={{ marginTop: 8, marginBottom: 8, padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+                      <summary style={{ fontSize: 12, color: '#fbbf24', fontWeight: 700, cursor: 'pointer', minHeight: 44, display: 'flex', alignItems: 'center' }}>
+                        ⚠ Нераспознанные строки с числами ({ocrResult.unmatchedLines.length})
+                      </summary>
+                      <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', opacity: 0.8, lineHeight: 1.5, marginTop: 4 }}>
+                        {ocrResult.unmatchedLines.map((line, idx) => (
+                          <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                            <span style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>{line}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nameMatch = line.match(/^[A-Za-zА-Яа-яЁё0-9()\-./ ]{2,45}?(?=\s+[<>≤≥]?\d|\t)/);
+                                const numMatch = line.match(/(<=|>=|[<>≤≥])?\s*(\d+(?:[.,]\d+)?)/);
+                                const unitMatch = line.match(/(?:ммоль|мкмоль|нмоль|пмоль|мкг|мг|нг|пг|мкМЕ|мЕд|МЕ|Ед|г|мл|л)\/(?:л|мл|дл|мкл)|%|мм\/ч(?:ас)?|фл/i);
+                                const guessedCode = nameMatch ? resolveLabMarker(nameMatch[0].trim()) : '';
+                                if (guessedCode) setInputCode(guessedCode);
+                                if (numMatch) setInputValue(`${numMatch[1] || ''}${numMatch[2]}`.replace(',', '.'));
+                                if (unitMatch) setInputUnit(unitMatch[0]);
+                                if (ocrDate) setInputDate(ocrDate);
+                                setInputRefSource('app');
+                                setInputRefLo('');
+                                setInputRefHi('');
+                                setShowImport(false);
+                                setShowLabInput(true);
+                              }}
+                              style={{ flexShrink: 0, minHeight: 44, padding: '0 10px', borderRadius: 8, border: '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.35)', background: 'rgba(var(--labs-accent-rgb, 0,230,138),0.12)', color: 'var(--accent, #00e68a)', fontWeight: 700, fontSize: 11, cursor: 'pointer' }}
+                            >
+                              + Добавить
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
                   {(ocrResult.source === 'image' || ocrResult.source === 'pdf') && lastOcrFileRef.current && (
                     <div style={{ marginTop:12, padding:'12px', borderRadius:14, background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                       <button type="button" onClick={() => void runAiLabCheck()} disabled={aiBusy || aiOffline} style={{
