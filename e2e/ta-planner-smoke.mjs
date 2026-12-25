@@ -17,6 +17,8 @@
  * Переменные: BASE_URL (не поднимать свой сервер), E2E_PORT (default 4181), E2E_USE_DIST=1 (preview вместо dev).
  */
 import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const PORT = Number(process.env.E2E_PORT || 4181);
 const BASE_URL = process.env.BASE_URL || `http://127.0.0.1:${PORT}/`;
@@ -247,6 +249,16 @@ async function run() {
   }
 
   const ownServer = !process.env.BASE_URL;
+  // public/exercise-media gitignored и мог остаться от прошлой волны — всегда синхронизируем bundle из assets-src (идемпотентно).
+  if (ownServer) {
+    const sync = spawnSync(process.execPath, ['scripts/sync-exercise-media.mjs', '--from-repo'], {
+      cwd: process.cwd(),
+      stdio: 'inherit',
+      timeout: 180000,
+    });
+    if (sync.status !== 0)
+      throw new Error('e2e: не удалось подготовить public/exercise-media (sync-exercise-media.mjs)');
+  }
   const viteArgs = USE_DIST
     ? ['./node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort']
     : ['./node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'];
@@ -326,6 +338,8 @@ async function run() {
 
     // 25.12.2026 (вечер): верхнеуровневая библиотека 121 упражнения — поиск, карточка, назад.
     {
+      // проверяем карточку и отсутствие overflow на мобильной ширине 390×844
+      await page.setViewportSize({ width: 390, height: 844 });
       const libBtn = page.locator('[data-ss="open-library"]').first();
       await libBtn.waitFor({ state: 'visible', timeout: 15000 });
       await libBtn.click();
@@ -348,27 +362,99 @@ async function run() {
       const detailText = (await page.locator('[data-ss="library-detail"]').first().textContent()) || '';
       const mediaEl = page.locator('[data-ss="library-detail-media"] [data-ss="exercise-media"]').first();
       await mediaEl.waitFor({ state: 'visible', timeout: 15000 });
-      const mediaKind = await mediaEl.getAttribute('data-kind');
-      const mediaCaption = (await mediaEl.locator('[data-ss="exercise-media-caption"]').first().textContent()) || '';
-      if (!/не эталон/.test(mediaCaption)) throw new Error('Медиа: нет подписи «не эталон техники»');
-      if (mediaKind === 'librefit') {
-        const frames = await mediaEl.locator('[data-ss="exercise-media-frame"]').count();
-        const src0 = (await mediaEl.locator('[data-ss="exercise-media-frame"]').first().getAttribute('src')) || '';
-        if (frames < 1 || !/^\/exercise-media\/librefit\//.test(src0)) {
-          throw new Error(`Медиа: кадры LibreFit не загружены (${frames}, ${src0})`);
+      const readMedia = async () => {
+        const kind = await mediaEl.getAttribute('data-kind');
+        const frames = await mediaEl.getAttribute('data-frames');
+        const v = mediaEl.locator('[data-ss="exercise-media-video"]').first();
+        const src = (await v.getAttribute('src')) || '';
+        const poster = (await v.getAttribute('poster')) || '';
+        const caption = (await mediaEl.locator('[data-ss="exercise-media-caption"]').first().textContent()) || '';
+        const muted = await v.evaluate((el) => el.muted === true && el.loop === true && el.playsInline === true);
+        return { kind, frames, src, poster, caption, muted };
+      };
+      const expectMedia = async (id, kind, src, poster, captionRe, extra = () => {}) => {
+        const box = page.locator(`[data-ss="exercise-media"][data-ex-id="${id}"]`).first();
+        await box.waitFor({ state: 'visible', timeout: 15000 });
+        // видео монтируется лениво (IntersectionObserver) — прокручиваем карточку в зону видимости
+        await box.scrollIntoViewIfNeeded();
+        await box.locator('[data-ss="exercise-media-video"]').first().waitFor({ state: 'visible', timeout: 15000 });
+        const m = await readMedia();
+        if (m.kind !== kind) throw new Error(`Медиа ${id}: kind ${m.kind} != ${kind}`);
+        if (m.src !== src) throw new Error(`Медиа ${id}: src ${m.src} != ${src}`);
+        if (m.poster !== poster) throw new Error(`Медиа ${id}: poster ${m.poster} != ${poster}`);
+        if (!m.muted) throw new Error(`Медиа ${id}: видео не muted/loop/playsInline`);
+        if (!/не эталон/.test(m.caption)) throw new Error(`Медиа ${id}: нет подписи «не эталон техники»`);
+        if (!captionRe.test(m.caption))
+          throw new Error(`Медиа ${id}: подпись не соответствует ${captionRe}: ${m.caption}`);
+        extra(m);
+        const videoResp = await page.request.get(new URL(m.src, BASE_URL).toString());
+        const videoBody = await videoResp.body();
+        if (
+          videoResp.status() !== 200 ||
+          !/video\/mp4/i.test(videoResp.headers()['content-type'] || '') ||
+          videoBody.length < 5000 ||
+          videoBody.subarray(4, 8).toString('ascii') !== 'ftyp'
+        ) {
+          throw new Error(
+            `Медиа ${id}: ассет ${m.src} не отдаётся как MP4 (${videoResp.status()}, ${videoBody.length} B, ${videoResp.headers()['content-type']})`,
+          );
         }
-      } else if (mediaKind !== 'namnq') {
-        throw new Error('Медиа: неизвестный kind ' + mediaKind);
-      }
+        const posterResp = await page.request.get(new URL(m.poster, BASE_URL).toString());
+        const posterBody = await posterResp.body();
+        if (
+          posterResp.status() !== 200 ||
+          !/image\/webp/i.test(posterResp.headers()['content-type'] || '') ||
+          posterBody.length < 500 ||
+          posterBody.subarray(0, 4).toString('ascii') !== 'RIFF'
+        ) {
+          throw new Error(
+            `Медиа ${id}: постер ${m.poster} не отдаётся как WebP (${posterResp.status()}, ${posterBody.length} B, ${posterResp.headers()['content-type']})`,
+          );
+        }
+      };
+      // motion (2 кадра LibreFit) — yoke_walk
+      await expectMedia(
+        'yoke_walk',
+        'motion',
+        '/exercise-media/motion/yoke_walk.mp4',
+        '/exercise-media/librefit/Yoke_Walk/0.webp',
+        /2 кадрам.*не съёмка выполнения.*LibreFit/,
+        (m) => {
+          if (m.frames !== '2') throw new Error(`yoke_walk: frames ${m.frames} != 2`);
+        },
+      );
       if (!/Йок/.test(detailText) || !/Техника по шагам/.test(detailText)) {
         throw new Error('Библиотека: карточка yoke_walk без техники');
       }
+      // motion по 2 кадрам LibreFit: back_squat (namnq, реальное CC0-видео) и squat (motion, переиспользует кадры Barbell_Squat)
+      await page.locator('[data-ss="library-search"]').first().fill('присед');
+      await page.locator('[data-ss="library-item"][data-ex-id="back_squat"]').first().click();
+      await expectMedia(
+        'back_squat',
+        'namnq',
+        '/exercise-media/namnq/barbell-back-squat.mp4',
+        '/exercise-media/posters/back_squat.webp',
+        /CC0-1\.0/,
+      );
+      await page.locator('[data-ss="library-item"][data-ex-id="squat"]').first().click();
+      await expectMedia(
+        'squat',
+        'motion',
+        '/exercise-media/motion/squat.mp4',
+        '/exercise-media/librefit/Barbell_Squat/0.webp',
+        /2 кадрам.*не съёмка выполнения.*LibreFit/,
+        (m) => {
+          if (m.frames !== '2') throw new Error(`squat: frames ${m.frames} != 2`);
+        },
+      );
+      await assertNoMobileOverflow(page, 'library-media');
       await page.locator('[data-ss="library-back"]').first().click();
       await requireSelector(page, '[data-ss="steps"]', 'visible');
       await page
         .getByText(/Тяжёлая атлетика — PRO/)
         .first()
         .waitFor({ state: 'visible', timeout: 20000 });
+      await page.setViewportSize({ width: 430, height: 932 });
     }
 
     // Шаг 2 «Атлет» → 4 «Сплит» → собрать план (async Worker-путь, в headless — sync-fallback).

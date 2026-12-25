@@ -35,6 +35,7 @@
     "sync-hero-webp": "node scripts/sync-hero-webp.mjs",
     "sync:exercise-media": "node scripts/sync-exercise-media.mjs --from-repo",
     "check:exercise-media": "node scripts/sync-exercise-media.mjs --check",
+    "render:exercise-videos": "node scripts/render-exercise-videos.mjs",
     "verify:biomechanics": "node scripts/he-verify.mjs biomechanics",
     "verify:apk-design": "node scripts/he-verify.mjs apk-design",
     "verify:apk-ci": "node scripts/he-verify.mjs apk-ci",
