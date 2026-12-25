@@ -13,6 +13,9 @@ export const ARM_BACKUP_VERSION = 1 as const;
 const MAX_BACKUP_BYTES = 8 * 1024 * 1024;
 const MAX_ENTRIES = 250;
 const HEALTH_KEYS = new Set<string>(ARM_HEALTH_STORAGE_KEYS as readonly string[]);
+const DEVICE_LOCAL_KEYS = new Set<string>([ARM_CONSENT_KEY, 'he_arm_migrations_v1', 'he_arm_feature_flags_v1']);
+const JSON_OBJECT_KEYS = new Set<string>(['he_arm_last_plan', 'he_arm_plan_saved']);
+const JSON_ARRAY_KEYS = new Set<string>(['he_arm_plan_variants', 'he_arm_plan_variants_v2']);
 
 export interface ArmBackupFile {
   format: typeof ARM_BACKUP_FORMAT;
@@ -45,7 +48,7 @@ function isArmBackupKey(key: string): boolean {
  * восстанавливается: согласие — локальное решение пользователя на устройстве.
  */
 function isAllowedBackupEntry(key: string, value: string): boolean {
-  if (key === ARM_CONSENT_KEY) return false;
+  if (DEVICE_LOCAL_KEYS.has(key)) return false;
   if (isArmBackupKey(key)) return typeof value === 'string';
   if (key === 'he_pl_runtime' && typeof value === 'string') {
     try {
@@ -84,8 +87,7 @@ export function createArmBackup(
     const consent = s.getItem(ARM_CONSENT_KEY) === '1';
     for (let i = 0; i < s.length; i++) {
       const k = s.key(i);
-      if (!k) continue;
-      if (k === ARM_CONSENT_KEY) continue;
+      if (!k || k === ARM_CONSENT_KEY || DEVICE_LOCAL_KEYS.has(k)) continue;
       if (HEALTH_KEYS.has(k) && !consent) {
         skippedHealthCreate++;
         continue;
@@ -193,6 +195,23 @@ export function parseArmBackup(raw: string): { ok: boolean; backup?: ArmBackupFi
     if (typeof v !== 'string' || !isAllowedBackupEntry(k, v)) {
       skipped++;
       continue;
+    }
+    if (JSON_OBJECT_KEYS.has(k) || JSON_ARRAY_KEYS.has(k)) {
+      try {
+        const parsed = JSON.parse(v);
+        const okShape = JSON_ARRAY_KEYS.has(k)
+          ? Array.isArray(parsed)
+          : !!parsed && typeof parsed === 'object' && !Array.isArray(parsed);
+        if (!okShape) {
+          skipped++;
+          warnings.push(`Ключ ${k} пропущен: некорректная структура JSON.`);
+          continue;
+        }
+      } catch {
+        skipped++;
+        warnings.push(`Ключ ${k} пропущен: некорректный JSON.`);
+        continue;
+      }
     }
     if (Object.keys(entries).length >= MAX_ENTRIES) {
       warnings.push(`Лимит ${MAX_ENTRIES} записей — остальные пропущены.`);

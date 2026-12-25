@@ -598,7 +598,9 @@ describe('tendon-бюджет как модель (P1-10)', () => {
     expect(b.conditioningSets).toBe(2);
   });
   it('tendon-пасс не переписывает изометрию в 15 повторов', () => {
-    const plan: any = make();
+    // Явно выбираем изометрический cup-холд: дефолтный селектор может выбрать
+    // динамическое упражнение, а тест проверяет именно сохранность изометрии.
+    const plan: any = make({ favoriteExercises: ['cup_hold_iso_table'] });
     const iso = allEx(plan).filter(
       (e: any) =>
         e.muscle === 'wrist_flexors' &&

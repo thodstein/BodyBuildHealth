@@ -3,7 +3,11 @@ import './arm-design.css';
 import './arm-design-v2.css';
 import type { ArmBuilderInput, ArmPlan } from '../../../engines/arm/arm-types';
 import { ARM_MUSCLES, ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
-import { buildArmPlan } from '../../../engines/arm/arm-builder.engine';
+import {
+  buildArmPlanAsync,
+  isArmBuildWorkerSupported,
+  prewarmArmBuildWorker,
+} from '../../../engines/arm/arm-build-async';
 import { finalizeArmPlan } from '../../../engines/arm/arm-finalize.engine';
 import { armPlanSnapshotId, refreshArmPlanSnapshot } from '../../../engines/arm/arm-plan-snapshot.engine';
 import { attachArmExplanations } from '../../../engines/arm/arm-rationale.engine';
@@ -16,6 +20,12 @@ import { ARM_SPLIT_PATTERNS } from '../../../engines/arm/arm-split-patterns';
 import { loadArmMeasurements } from '../../../engines/arm/arm-measurements.store';
 import { measurementsToArmBench } from '../../../engines/arm/arm-measurements.engine';
 import { localIsoDate } from '../../../core/local-date';
+import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
+import { ARM_READY_PROGRAMS } from '../../../engines/arm/arm-ready-programs';
+import { ARM_METHODOLOGY_PRINCIPLES } from '../../../engines/arm/arm-methodology';
+import { armPlanProgress, armPlanStats, formatArmIsoDateRu } from '../../../engines/arm/arm-plan-progress';
+import { ArmKnowledgeHub } from './arm-knowledge-hub';
+import { ArmExerciseLibraryV2 } from './arm-exercise-library-v2';
 import { clearPlannerApply, getPlannerApply, subscribePlannerApply, type PlannerApply } from './planner-bridge';
 import { loadTrainingProfile } from './training-profile';
 import { ArmAnnualTimelineV2 } from './arm-annual-timeline-v2';
@@ -25,6 +35,7 @@ import { ArmProgramLibraryV2 } from './arm-program-library-v2';
 import { ArmBackupRestoreCard, ArmCoachWorkspaceCard, ArmProtocolImportCard } from './arm-v3-tools';
 import { ArmMeasurementsCard, ArmMevV2Card, ArmPlateauCard, ArmRecalibrateCard } from './arm-advanced-cards';
 import { ArmCheckinCard } from './arm-checkin-card';
+import { ArmWorkMaxEditor } from './arm-workmax-editor';
 import {
   ARM_DISC_RU,
   ARM_EQUIP_RU,
@@ -34,7 +45,11 @@ import {
   ARM_LOAD_STRATEGY_RU,
   ARM_PED_STATUS_RU,
   ARM_TECH_RU,
+  ARM_PHASE_RU,
   ARM_VOLUME_RU,
+  ARM_VOLUME_HINT_RU,
+  ARM_LOAD_STRATEGY_HINT_RU,
+  ARM_RAMP_RU,
   armRu,
   formatIsoMonday,
 } from './arm-labels-ru';
@@ -46,10 +61,11 @@ import {
   ArmNotice,
   ArmOfflinePill,
   ArmSheet,
+  armScrollTop,
 } from './arm-ui-states';
 
 type Mode = 'fast' | 'standard' | 'pro';
-type Screen = 'home' | 'library' | 'fast' | 'standard' | 'pro' | 'plan' | 'year';
+type Screen = 'home' | 'library' | 'fast' | 'standard' | 'pro' | 'plan' | 'year' | 'exercises';
 
 const LAST_PLAN_KEY = 'he_arm_last_plan';
 const SAVED_PLAN_KEY = 'he_arm_plan_saved';
@@ -110,21 +126,12 @@ function parseNumber(v: string): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-function parseJsonSafe<T>(v: string, fallback: T): T {
-  try {
-    const t = v.trim();
-    if (!t) return fallback;
-    return JSON.parse(t) as T;
-  } catch {
-    return fallback;
-  }
-}
-
 function ChipRow<T extends string>(props: {
   label: string;
   value: T;
   options: Array<{ id: T; label: string }>;
   onChange: (v: T) => void;
+  hint?: string;
 }) {
   return (
     <div className="av2-field" role="group" aria-label={props.label}>
@@ -142,6 +149,7 @@ function ChipRow<T extends string>(props: {
           </button>
         ))}
       </div>
+      {props.hint ? <span className="av2-hint">{props.hint}</span> : null}
     </div>
   );
 }
@@ -203,16 +211,19 @@ const EQUIP_CHIPS = ['dumbbell', 'cable', 'band', 'barbell', 'grip_tool', 'kettl
 const SPECIALIZATION_PRESETS: Array<{
   id: string;
   label: string;
+  hint: string;
   patch: Partial<ArmBuilderInput>;
 }> = [
   {
     id: 'toproll',
     label: 'Топролл',
+    hint: 'Верх/пронация: стиль toproll, цель «Сила», слабые зоны — пронаторы и rising.',
     patch: { discipline: 'armwrestling', technique: 'toproll', goal: 'strength', weakPoints: ['pronators', 'risers'] },
   },
   {
     id: 'hook',
-    label: 'Хук (крюк)',
+    label: 'Крюк (hook)',
+    hint: 'Крюк: стиль hook, цель «Сила», акцент на супинацию и сгибатели кисти.',
     patch: {
       discipline: 'armwrestling',
       technique: 'hook',
@@ -223,11 +234,13 @@ const SPECIALIZATION_PRESETS: Array<{
   {
     id: 'press',
     label: 'Пресс',
+    hint: 'Пресс: стиль press, цель «Сила», акцент на боковое давление.',
     patch: { discipline: 'armwrestling', technique: 'press', goal: 'strength', weakPoints: ['side_pressure'] },
   },
   {
     id: 'armlifting',
     label: 'Армлифтинг RT+Axle',
+    hint: 'Армлифтинг: хват и снаряды, цель «Сила», акцент на поддержку и щипок.',
     patch: {
       discipline: 'armlifting',
       technique: 'balanced',
@@ -238,6 +251,7 @@ const SPECIALIZATION_PRESETS: Array<{
   {
     id: 'tendon',
     label: 'Защита локтей',
+    hint: 'Щадящий режим: поддержание, объём MEV, авто-делоад, ограничение по локтю/боковому давлению.',
     patch: {
       discipline: 'armwrestling',
       goal: 'maintenance',
@@ -248,8 +262,36 @@ const SPECIALIZATION_PRESETS: Array<{
   },
   {
     id: 'peak4',
-    label: 'Пик 4 нед',
+    label: 'Пик за 4 недели',
+    hint: 'Короткий подводящий цикл: цель «Пик к старту», 4 недели, объём MEV, волновая прогрессия.',
     patch: { goal: 'peaking', weeks: 4, volumeGoal: 'mev', loadStrategy: 'wave' },
+  },
+  {
+    id: 'novice',
+    label: 'Новичок с нуля',
+    hint: 'Мягкий старт: 3 дня в неделю, 8 недель, минимальный объём, автоматическая прогрессия.',
+    patch: {
+      discipline: 'armwrestling',
+      level: 'beginner',
+      goal: 'strength',
+      technique: 'balanced',
+      weeks: 8,
+      daysPerWeek: 3,
+      volumeGoal: 'mev',
+      loadStrategy: 'auto',
+    },
+  },
+  {
+    id: 'peak6',
+    label: 'Турнир через 6 недель',
+    hint: 'Подготовка к старту: 6 недель, 4 дня в неделю, база MAV и волновая нагрузка.',
+    patch: {
+      goal: 'peaking',
+      weeks: 6,
+      daysPerWeek: 4,
+      volumeGoal: 'mav',
+      loadStrategy: 'wave',
+    },
   },
 ];
 
@@ -289,11 +331,12 @@ function defaultForm(): Partial<ArmBuilderInput> {
   return base;
 }
 
-function buildFinalPlan(input: ArmBuilderInput, withExplanations = true): ArmPlan {
-  const built = buildArmPlan(input);
+/** Асинхронная сборка: `buildArmPlan` уходит в Worker (с безопасным sync-fallback),
+ *  финализация/объяснения/снимок — детерминированно на главном потоке. */
+async function buildFinalPlanAsync(input: ArmBuilderInput, withExplanations = true): Promise<ArmPlan> {
+  const built = await buildArmPlanAsync(input);
   const finalized = finalizeArmPlan(built, { level: String(input.level || 'intermediate') });
   const withExp = withExplanations ? attachArmExplanations(finalized, input) : finalized;
-  // Снимок считаем ПОСЛЕ attach объяснений: planSnapshotId должен совпадать с финальным планом.
   return refreshArmPlanSnapshot(withExp, String(input.level || 'intermediate')) as ArmPlan;
 }
 
@@ -316,18 +359,14 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
     'data' | 'generation' | 'ped' | 'plan' | 'library' | 'year' | 'export' | 'coach' | 'import' | 'backup'
   >('data');
   const [glossaryOpen, setGlossaryOpen] = useState(false);
-  const [proWorkMaxText, setProWorkMaxText] = useState('{}');
-  const [proBenchText, setProBenchText] = useState(() => {
-    try {
-      const bench = measurementsToArmBench(loadArmMeasurements());
-      return Object.keys(bench).length ? JSON.stringify(bench) : '{}';
-    } catch {
-      return '{}';
-    }
-  });
-  const [proPeaksText, setProPeaksText] = useState('[]');
+  const [knowledgeOpen, setKnowledgeOpen] = useState(false);
+  const [knowledgeTab, setKnowledgeTab] = useState<'principles' | 'glossary'>('principles');
+  const [planOpenWeek, setPlanOpenWeek] = useState<number | undefined>(undefined);
+  const [activePreset, setActivePreset] = useState<string | null>(null);
+  const [standaloneActive, setStandaloneActive] = useState(false);
   const [proPattern, setProPattern] = useState('auto');
   const inFlightSaveRef = useRef(false);
+  const buildSeqRef = useRef(0);
 
   const safePersistPlan = useCallback((next: ArmPlan): boolean => {
     inFlightSaveRef.current = true;
@@ -344,7 +383,17 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
     } catch {
       /* миграция не должна блокировать экран */
     }
+    // Прогреваем worker сборки заранее (если платформа поддерживает Worker).
+    try {
+      prewarmArmBuildWorker();
+    } catch {
+      /* worker опционален — fallback синхронный */
+    }
   }, []);
+
+  useEffect(() => {
+    armScrollTop();
+  }, [screen]);
 
   // Синхронизация плана при внешних инъекциях/откатах из диагностических хабов.
   useEffect(() => {
@@ -366,18 +415,24 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
       const nextPatch: Partial<ArmBuilderInput> = {};
       if (payload.kind === 'arm_cycle' && p.cycleId) {
         nextPatch.cycleId = String(p.cycleId);
-        notes.push(`цикл ${p.cycleId}`);
+        const cyc: any = (ARM_CYCLE_LIBRARY as any[]).find((c) => c && c.id === p.cycleId);
+        notes.push(`цикл ${cyc?.name || 'ARM (выбран в диагностике)'}`);
       } else if (payload.kind === 'weakpoints') {
         if (Array.isArray(p.groups) && p.groups.length) {
           const valid = p.groups.filter((g: string) => (ARM_MUSCLES as readonly string[]).includes(g));
           if (valid.length) {
             nextPatch.weakPoints = valid.slice(0, 2);
-            notes.push(`слабые зоны: ${valid.slice(0, 2).map((m: string) => ARM_MUSCLE_RU[m] || m).join(', ')}`);
+            notes.push(
+              `слабые зоны: ${valid
+                .slice(0, 2)
+                .map((m: string) => ARM_MUSCLE_RU[m] || m)
+                .join(', ')}`,
+            );
           }
         }
         if (Array.isArray(p.currentPain) && p.currentPain.length) {
           nextPatch.injuries = p.currentPain.map((m: string) => ({ muscle: String(m), volumePct: 50 }));
-          notes.push(`боли: ${p.currentPain.join(', ')}`);
+          notes.push(`боли: ${p.currentPain.map((m: string) => ARM_MUSCLE_RU[m] || 'зона из диагностики').join(', ')}`);
         }
       } else if (payload.kind === 'pri' && Number.isFinite(Number(p.volumeMult))) {
         nextPatch.recoveryMultOverride = Math.max(0.6, Math.min(1.5, Number(p.volumeMult)));
@@ -451,45 +506,70 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
       }
       setBusy(true);
       setError(null);
-      setTimeout(() => {
+      const mySeq = ++buildSeqRef.current;
+      const background = isArmBuildWorkerSupported();
+      void (async () => {
         try {
-          const next = buildFinalPlan({ ...baseInput, mode, inputVersion: 2 }, flags.armExplanations);
+          const next = await buildFinalPlanAsync({ ...baseInput, mode, inputVersion: 2 }, flags.armExplanations);
+          if (buildSeqRef.current !== mySeq) return; // устаревшая сборка не перетирает новую
           const persisted = safePersistPlan(next);
           setPlan(next);
+          setStandaloneActive(false);
           setLibraryMeta(null);
           setPlanOrigin(screen === 'home' ? 'home' : mode === 'pro' ? 'pro' : mode === 'fast' ? 'fast' : 'standard');
+          setPlanOpenWeek(undefined);
           setScreen('plan');
           flash(
-            `План собран: ${next.weeks.length} нед, ${next.weeks.reduce((a, w) => a + w.sessions.length, 0)} сессий.${
-              persisted ? '' : ' Внимание: не удалось сохранить план в Storage.'
-            }`,
+            `План собран${background ? ' в фоне (worker)' : ''}: ${next.weeks.length} нед, ${next.weeks.reduce(
+              (a, w) => a + w.sessions.length,
+              0,
+            )} сессий.${persisted ? '' : ' Внимание: не удалось сохранить план в Storage.'}`,
           );
         } catch (e: any) {
-          setError(String(e?.message || e));
+          if (buildSeqRef.current === mySeq) setError(String(e?.message || e));
         } finally {
-          setBusy(false);
+          if (buildSeqRef.current === mySeq) setBusy(false);
         }
-      }, 0);
+      })();
     },
     [form, mode, screen, flash, flags, safePersistPlan],
   );
 
   const runQuickSingleSession = useCallback(() => {
-    runBuild({
-      ...(buildArmQuickStartInput(
-        {
-          discipline: form.discipline as any,
-          goal: form.goal as any,
-          level: form.level as any,
-          technique: form.technique as any,
-          weeks: 1,
-          daysPerWeek: 1,
-          gymProfileId: form.gymProfileId,
-        },
-        { ...form, weeks: 1, daysPerWeek: 1, mode: 'fast', path: 'data' },
-      ) as any),
-    } as ArmBuilderInput);
-  }, [form, runBuild]);
+    setBusy(true);
+    setError(null);
+    const mySeq = ++buildSeqRef.current;
+    void (async () => {
+      try {
+        const input = buildArmQuickStartInput(
+          {
+            discipline: form.discipline as any,
+            goal: form.goal as any,
+            level: form.level as any,
+            technique: form.technique as any,
+            weeks: 1,
+            daysPerWeek: 1,
+            gymProfileId: form.gymProfileId,
+          },
+          { ...form, weeks: 1, daysPerWeek: 1, mode: 'fast', path: 'data' },
+        ) as ArmBuilderInput;
+        const next = await buildFinalPlanAsync({ ...input, mode: 'fast', inputVersion: 2 }, flags.armExplanations);
+        if (buildSeqRef.current !== mySeq) return;
+        // Разовая тренировка не перезаписывает сохранённый основной план (как в BB-авто).
+        setPlan(next);
+        setStandaloneActive(true);
+        setPlanOrigin('home');
+        setPlanOpenWeek(undefined);
+        setLibraryMeta(null);
+        setScreen('plan');
+        flash('Разовая тренировка собрана: 1 день. Основной сохранённый план не изменён.');
+      } catch (e: any) {
+        if (buildSeqRef.current === mySeq) setError(String(e?.message || e));
+      } finally {
+        if (buildSeqRef.current === mySeq) setBusy(false);
+      }
+    })();
+  }, [form, flags, flash]);
 
   const applyPlanCore = useCallback(
     (p: ArmPlan, message: string, origin: Screen = 'home') => {
@@ -533,7 +613,9 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
       }
       const persisted = safePersistPlan(next);
       setPlan(next);
+      setStandaloneActive(false);
       setPlanOrigin(origin);
+      setPlanOpenWeek(undefined);
       setScreen('plan');
       flash(persisted ? message : `${message} Внимание: не удалось сохранить план в Storage.`);
     },
@@ -562,6 +644,13 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
   }, []);
 
   const activePlan = plan;
+  const activePlanProgress = useMemo(() => armPlanProgress(activePlan, localIsoDate()), [activePlan]);
+  const activePlanStats = useMemo(() => armPlanStats(activePlan), [activePlan]);
+  const openPlanAtCurrent = useCallback(() => {
+    setPlanOpenWeek(activePlanProgress.currentWeek ?? undefined);
+    setPlanOrigin('home');
+    setScreen('plan');
+  }, [activePlanProgress.currentWeek]);
   const libraryProfile = {
     goal: form.goal ? String(form.goal) : undefined,
     level: form.level ? String(form.level) : undefined,
@@ -586,11 +675,26 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
       : undefined,
     sex: form.sex === 'female' ? ('female' as const) : form.sex === 'male' ? ('male' as const) : undefined,
     ageYears: Number(form.ageYears) || undefined,
+    maxSessionMinutes: Number(form.maxSessionMinutes) || undefined,
+    workMax:
+      (form as any).workMax && typeof (form as any).workMax === 'object'
+        ? ((form as any).workMax as Record<string, number>)
+        : undefined,
+    bench:
+      (form as any).bench && typeof (form as any).bench === 'object'
+        ? ((form as any).bench as Record<string, number>)
+        : undefined,
   };
   const proInput = (): ArmBuilderInput => {
-    const wm = parseJsonSafe<Record<string, number>>(proWorkMaxText, {});
-    const bench = parseJsonSafe<Record<string, number>>(proBenchText, {});
-    const peaks = parseJsonSafe<any[]>(proPeaksText, []);
+    const wm =
+      (form as any).workMax && typeof (form as any).workMax === 'object'
+        ? ((form as any).workMax as Record<string, number>)
+        : {};
+    const bench =
+      (form as any).bench && typeof (form as any).bench === 'object'
+        ? ((form as any).bench as Record<string, number>)
+        : {};
+    const peaks = Array.isArray(form.peaks) ? (form.peaks as any[]) : [];
     const input: any = {
       ...form,
       patternId: proPattern || form.patternId || 'auto',
@@ -605,265 +709,497 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
     return input as ArmBuilderInput;
   };
 
-  const renderHome = () => (
-    <div data-arm="v2-home">
-      <div className="av2-card" style={{ padding: 0, background: 'transparent', border: 'none', boxShadow: 'none' }}>
-        <div className="av2-header">
-          <div>
-            <h1 className="av2-title">АРМ-планировщик</h1>
-            <p className="av2-sub">Армрестлинг и армлифтинг: готовые программы или генерация по твоим данным.</p>
-          </div>
-          <div className="av2-actions">
-            <ArmOfflinePill />
-            {flags.armModes ? <ArmModeSwitch value={mode} onChange={setMode} /> : null}
-          </div>
-        </div>
-      </div>
-      {toast ? <ArmNotice tone="ok">{toast}</ArmNotice> : null}
-      {bridgeBanner ? (
-        <ArmNotice tone="info">
-          <div className="av2-row av2-row-between">
-            <span>{bridgeBanner}</span>
-            <div className="av2-row">
-              <button type="button" className="av2-btn av2-btn-primary" onClick={() => runBuild()}>
-                Пересобрать план
+  const renderHome = () => {
+    const pr = activePlanProgress;
+    const st = activePlanStats;
+    const principledWithCitation = ARM_METHODOLOGY_PRINCIPLES.filter((p) => /PMID|DOI|doi/i.test(p.source)).length;
+    const progressLine =
+      pr.status === 'active'
+        ? `Идёт неделя ${pr.currentWeek} из ${st.weeks}${pr.weekPhase ? ` · ${armRu(ARM_PHASE_RU, pr.weekPhase)}` : ''}`
+        : pr.status === 'before' && pr.daysUntilStart != null
+          ? `Старт ${formatArmIsoDateRu(pr.startIso)} · через ${pr.daysUntilStart} дн.`
+          : pr.status === 'completed'
+            ? 'План завершён — можно собрать новый цикл'
+            : 'Дата старта не задана';
+    const openBuilder = () => setScreen(mode === 'fast' ? 'fast' : mode === 'pro' ? 'pro' : 'standard');
+    return (
+      <div data-arm="v2-home">
+        <section className="av2-hero" aria-label="Обзор ARM-планировщика">
+          <div className="av2-hero-main">
+            <span className="av2-kicker">ARM-планировщик · армрестлинг и армлифтинг</span>
+            <h1 className="av2-title av2-hero-title">План под твой стиль на столе</h1>
+            <p className="av2-sub av2-hero-sub">
+              Готовые программы или генерация по твоим данным: объём, прогрессия, восстановление, ПЭД-контекст,
+              объяснения с источниками и запуск в календарь. Всё считается локально и работает офлайн.
+            </p>
+            <div className="av2-hero-actions">
+              <button type="button" className="av2-btn av2-btn-primary" onClick={openBuilder}>
+                Собрать план по данным
               </button>
-              <button type="button" className="av2-btn av2-btn-ghost" onClick={() => setBridgeBanner(null)}>
-                Скрыть
+              {flags.armReadyPrograms ? (
+                <button type="button" className="av2-btn" onClick={() => setScreen('library')}>
+                  Готовые программы
+                </button>
+              ) : null}
+            </div>
+            <div className="av2-row">
+              <ArmOfflinePill />
+              {flags.armModes ? <ArmModeSwitch value={mode} onChange={setMode} /> : null}
+            </div>
+            <p className="av2-hint">
+              {mode === 'fast'
+                ? 'Быстрый режим: 6–10 ответов и план сразу.'
+                : mode === 'pro'
+                  ? 'Про-режим: все параметры, диагностика, ПЭД-контекст, год и экспорт.'
+                  : 'Обычный режим: 5 понятных шагов без лишних полей.'}
+            </p>
+          </div>
+          <div className="av2-hero-side" data-arm="v2-home-stats">
+            <div className="av2-stat">
+              <div className="av2-stat-val">{ARM_READY_PROGRAMS.length}</div>
+              <div className="av2-cap">готовых программ</div>
+            </div>
+            <div className="av2-stat">
+              <div className="av2-stat-val">{ARM_EXERCISES.length}</div>
+              <div className="av2-cap">упражнений с инструкциями</div>
+            </div>
+            <div className="av2-stat">
+              <div className="av2-stat-val">{ARM_METHODOLOGY_PRINCIPLES.length}</div>
+              <div className="av2-cap">принципов методики · {principledWithCitation} с PMID/DOI</div>
+            </div>
+            <div className="av2-stat">
+              <div className="av2-stat-val">{ARM_GLOSSARY.length}</div>
+              <div className="av2-cap">терминов в глоссарии</div>
+            </div>
+          </div>
+        </section>
+        {toast ? <ArmNotice tone="ok">{toast}</ArmNotice> : null}
+        {bridgeBanner ? (
+          <ArmNotice tone="info">
+            <div className="av2-row av2-row-between">
+              <span>{bridgeBanner}</span>
+              <div className="av2-row">
+                <button type="button" className="av2-btn av2-btn-primary" disabled={busy} onClick={() => runBuild()}>
+                  Пересобрать план
+                </button>
+                <button type="button" className="av2-btn av2-btn-ghost" onClick={() => setBridgeBanner(null)}>
+                  Скрыть
+                </button>
+              </div>
+            </div>
+          </ArmNotice>
+        ) : null}
+
+        {activePlan ? (
+          <div className="av2-card av2-plan-card" data-arm="v2-continue">
+            <div className="av2-row av2-row-between av2-plan-head">
+              <div style={{ minWidth: 0 }}>
+                <span className="av2-badge av2-badge-ok">
+                  {standaloneActive ? 'Разовая тренировка · не перезаписывает основной план' : 'Мой план'}
+                </span>
+                <h2 className="av2-card-title" style={{ marginTop: 6 }}>
+                  {st.weeks} нед · {armRu(ARM_GOAL_RU, activePlan.goal)} · {armRu(ARM_TECH_RU, activePlan.technique)}
+                </h2>
+                <p className="av2-sub">
+                  {armRu(ARM_DISC_RU, activePlan.discipline)} · {progressLine}
+                </p>
+              </div>
+              <div className="av2-actions">
+                <button type="button" className="av2-btn av2-btn-primary" onClick={openPlanAtCurrent}>
+                  {pr.status === 'active' ? `Продолжить · неделя ${pr.currentWeek}` : 'Открыть план'}
+                </button>
+                <button
+                  type="button"
+                  className="av2-btn av2-btn-ghost"
+                  onClick={() => {
+                    setPlanOrigin('home');
+                    setPlanOpenWeek(undefined);
+                    setScreen('plan');
+                  }}
+                >
+                  Открыть план
+                </button>
+                <button
+                  type="button"
+                  className="av2-btn av2-btn-ghost"
+                  onClick={() => {
+                    if (standaloneActive) {
+                      setStandaloneActive(false);
+                      setPlan(readLastPlan());
+                    } else {
+                      clearLastPlan();
+                      setPlan(null);
+                    }
+                  }}
+                >
+                  Скрыть
+                </button>
+              </div>
+            </div>
+            <div className="av2-stat-grid av2-stat-grid-4">
+              <div className="av2-stat">
+                <div className="av2-stat-val">{st.totalSessions}</div>
+                <div className="av2-cap">сессий</div>
+              </div>
+              <div className="av2-stat">
+                <div className="av2-stat-val">{st.totalSets}</div>
+                <div className="av2-cap">сетов всего</div>
+              </div>
+              <div className="av2-stat">
+                <div className="av2-stat-val">
+                  {st.peakWeek != null ? `Н${st.peakWeek}` : '—'} · {st.peakSets}
+                </div>
+                <div className="av2-cap">пик объёма</div>
+              </div>
+              <div className="av2-stat">
+                <div className="av2-stat-val">{st.avgSessionMinutes != null ? `${st.avgSessionMinutes}′` : '—'}</div>
+                <div className="av2-cap">средняя сессия</div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="av2-card av2-start-card" data-arm="v2-start-empty">
+            <h2 className="av2-card-title">С чего начать</h2>
+            <ol className="av2-steps-list">
+              <li>
+                <strong>Выбери путь:</strong> готовая программа из библиотеки или сборка по твоим данным.
+              </li>
+              <li>
+                <strong>Проверь параметры:</strong> цель, стиль, дни, оборудование, ограничения по локтю/кисти.
+              </li>
+              <li>
+                <strong>Получи план:</strong> недели, дни, сеты/повторы/RIR, объяснения и источники — можно отправить в
+                календарь и экспортировать.
+              </li>
+            </ol>
+            <div className="av2-row">
+              <button type="button" className="av2-btn av2-btn-primary" onClick={() => setScreen('fast')}>
+                Быстрый старт · 6 вопросов
+              </button>
+              <button type="button" className="av2-btn" onClick={() => setScreen('standard')}>
+                Пошаговый мастер
               </button>
             </div>
           </div>
-        </ArmNotice>
-      ) : null}
-      <div className="av2-card av2-card-tight" data-arm="v2-presets">
-        <div className="av2-row" style={{ flexWrap: 'wrap', gap: 6 }}>
-          <span className="av2-label" style={{ marginRight: 4 }}>
-            Быстрые пресеты:
-          </span>
-          {SPECIALIZATION_PRESETS.map((pr) => (
+        )}
+
+        <div className="av2-section-head">
+          <h2 className="av2-section-title">Два пути к плану</h2>
+          <span className="av2-cap">Оба пути дают единый план с проверками безопасности</span>
+        </div>
+        <div className="av2-grid2">
+          {flags.armReadyPrograms ? (
             <button
-              key={pr.id}
               type="button"
-              className="av2-chip"
-              onClick={() => {
-                patch(pr.patch);
-                flash(`Пресет «${pr.label}» применён.`);
-              }}
+              className="av2-path-card"
+              data-arm="v2-path-ready"
+              onClick={() => setScreen('library')}
             >
-              {pr.label}
+              <span className="av2-path-title">Готовые программы</span>
+              <span className="av2-sub">
+                {ARM_READY_PROGRAMS.length} полные программы: армрестлинг, армлифтинг, гибрид и special. Фильтры,
+                сравнение, «точно» или «адаптировать» под условия.
+              </span>
+              <span className="av2-row" style={{ gap: 6 }}>
+                <span className="av2-badge av2-badge-info">Путь A · библиотека</span>
+                <span className="av2-badge">4–12 недель</span>
+                <span className="av2-badge">2–6 дней/нед</span>
+              </span>
             </button>
-          ))}
-          <button type="button" className="av2-btn" onClick={runQuickSingleSession}>
-            ⚡ Разовая тренировка
+          ) : null}
+          <button type="button" className="av2-path-card" data-arm="v2-path-data" onClick={openBuilder}>
+            <span className="av2-path-title">Собрать по моим данным</span>
+            <span className="av2-sub">
+              {mode === 'pro'
+                ? 'Все параметры, диагностика, ПЭД-контекст и годовой план — в Про-режиме.'
+                : 'Цель, стиль, условия, объём и восстановление → персональный план с пояснениями.'}
+            </span>
+            <span className="av2-row" style={{ gap: 6 }}>
+              <span className="av2-badge av2-badge-ok">Путь B · генерация</span>
+              <span className="av2-badge">{st.weeks ? `${st.weeks} нед в плане` : '8 недель по умолчанию'}</span>
+            </span>
           </button>
         </div>
-      </div>
-      <div className="av2-grid2">
-        {flags.armReadyPrograms ? (
-          <button type="button" className="av2-path-card" data-arm="v2-path-ready" onClick={() => setScreen('library')}>
-            <span className="av2-path-title">📚 Готовые программы</span>
-            <span className="av2-sub">
-              64 полные программы: армрестлинг, армлифтинг, гибрид, special. Фильтры, сравнение, «точно» или
-              «адаптировать».
-            </span>
-            <span className="av2-badge av2-badge-info">Путь A · библиотека</span>
-          </button>
-        ) : null}
-        <button
-          type="button"
-          className="av2-path-card"
-          data-arm="v2-path-data"
-          onClick={() => setScreen(mode === 'fast' ? 'fast' : mode === 'pro' ? 'pro' : 'standard')}
-        >
-          <span className="av2-path-title">⚙ Собрать по моим данным</span>
-          <span className="av2-sub">
-            {mode === 'pro'
-              ? 'Все параметры, диагностика, ПЭД, год — в Про-режиме.'
-              : 'Цель, стиль, условия, объём, восстановление → план с пояснениями.'}
-          </span>
-          <span className="av2-badge av2-badge-ok">Путь B · генерация</span>
-        </button>
-      </div>
-      {activePlan ? (
-        <div className="av2-card av2-card-tight" data-arm="v2-continue">
-          <div className="av2-row av2-row-between">
+
+        <div className="av2-card av2-card-tight" data-arm="v2-presets">
+          <div className="av2-row av2-row-between" style={{ marginBottom: 8 }}>
             <div>
-              <strong>Мой план</strong>
-              <p className="av2-sub">
-                {activePlan.weeks?.length || 0} нед · {armRu(ARM_GOAL_RU, activePlan.goal)} ·{' '}
-                {armRu(ARM_TECH_RU, activePlan.technique)} · {armRu(ARM_DISC_RU, activePlan.discipline)}
+              <strong>Быстрые пресеты</strong>
+              <p className="av2-sub" style={{ margin: 0 }}>
+                Один клик — параметры подставились, дальше можно проверить и собрать.
               </p>
             </div>
-            <div className="av2-actions">
+            <button type="button" className="av2-btn" onClick={runQuickSingleSession}>
+              ⚡ Разовая тренировка
+            </button>
+          </div>
+          <div className="av2-preset-grid">
+            {SPECIALIZATION_PRESETS.map((pr2) => (
               <button
+                key={pr2.id}
                 type="button"
-                className="av2-btn"
+                className="av2-preset-card"
+                aria-pressed={activePreset === pr2.id}
+                data-arm="v2-preset"
                 onClick={() => {
-                  setPlanOrigin('home');
-                  setScreen('plan');
+                  patch(pr2.patch);
+                  setActivePreset(pr2.id);
+                  if (mode !== 'pro') setMode('standard');
+                  setStep(0);
+                  setScreen(mode === 'pro' ? 'pro' : 'standard');
+                  flash(`Пресет «${pr2.label}» применён: ${pr2.hint}`);
                 }}
               >
-                Открыть план
+                <span className="av2-preset-title">{pr2.label}</span>
+                <span className="av2-preset-hint">{pr2.hint}</span>
               </button>
-              <button
-                type="button"
-                className="av2-btn av2-btn-ghost"
-                onClick={() => {
-                  clearLastPlan();
-                  setPlan(null);
-                }}
-              >
-                Скрыть
-              </button>
-            </div>
+            ))}
           </div>
         </div>
-      ) : null}
-      <div className="av2-card av2-card-tight">
-        <div className="av2-row">
-          <button
-            type="button"
-            className="av2-btn"
-            onClick={() => setScreen(mode === 'fast' ? 'fast' : mode === 'pro' ? 'pro' : 'standard')}
-          >
-            Собрать план
-          </button>
-          <button type="button" className="av2-btn av2-btn-ghost" onClick={() => setScreen('year')}>
-            Годовой план
-          </button>
-          <button type="button" className="av2-btn av2-btn-ghost" onClick={() => setGlossaryOpen(true)}>
-            Словарь и термины
-          </button>
-          {props.onOpenLegacy ? (
-            <button type="button" className="av2-btn av2-btn-ghost" onClick={props.onOpenLegacy}>
-              Классический конструктор
-            </button>
-          ) : null}
-          {props.onExit ? (
-            <button type="button" className="av2-btn av2-btn-ghost" onClick={props.onExit}>
-              Выйти
-            </button>
-          ) : null}
-        </div>
-      </div>
-    </div>
-  );
 
-  const renderFast = () => (
-    <div data-arm="v2-fast">
-      <div className="av2-header">
-        <div>
-          <h2 className="av2-title">Быстрый старт</h2>
-          <p className="av2-sub">6–10 ответов — и план. Поля из профиля уже подставлены.</p>
+        <div className="av2-card av2-card-tight">
+          <div className="av2-row av2-row-between" style={{ marginBottom: 8 }}>
+            <strong>База знаний и инструменты</strong>
+            <span className="av2-cap">Офлайн · без телеметрии</span>
+          </div>
+          <div className="av2-tool-grid">
+            <button
+              type="button"
+              className="av2-tool-card"
+              data-arm="v2-open-exercises"
+              onClick={() => setScreen('exercises')}
+            >
+              <span className="av2-tool-title">Упражнения</span>
+              <span className="av2-tool-sub">{ARM_EXERCISES.length} упражнений с техникой и безопасностью</span>
+            </button>
+            <button
+              type="button"
+              className="av2-tool-card"
+              data-arm="v2-open-knowledge"
+              onClick={() => {
+                setKnowledgeTab('principles');
+                setKnowledgeOpen(true);
+              }}
+            >
+              <span className="av2-tool-title">Методика и источники</span>
+              <span className="av2-tool-sub">
+                {ARM_METHODOLOGY_PRINCIPLES.length} принципов · {principledWithCitation} с PMID/DOI
+              </span>
+            </button>
+            <button type="button" className="av2-tool-card" onClick={() => setScreen('year')}>
+              <span className="av2-tool-title">Годовой план</span>
+              <span className="av2-tool-sub">Пики, блоки и календарь на сезон</span>
+            </button>
+            <button
+              type="button"
+              className="av2-tool-card"
+              onClick={() => setGlossaryOpen(true)}
+              data-arm="v2-open-glossary"
+            >
+              <span className="av2-tool-title">Словарь и термины</span>
+              <span className="av2-tool-sub">{ARM_GLOSSARY.length} терминов простыми словами</span>
+            </button>
+            {props.onOpenLegacy ? (
+              <button type="button" className="av2-tool-card" onClick={props.onOpenLegacy}>
+                <span className="av2-tool-title">Классический конструктор</span>
+                <span className="av2-tool-sub">Старый расширенный мастер ARM</span>
+              </button>
+            ) : null}
+            {props.onExit ? (
+              <button type="button" className="av2-tool-card" onClick={props.onExit}>
+                <span className="av2-tool-title">Выйти</span>
+                <span className="av2-tool-sub">Вернуться к выбору трека</span>
+              </button>
+            ) : null}
+          </div>
         </div>
-        <button type="button" className="av2-btn av2-btn-ghost" onClick={() => setScreen('home')}>
-          ← На главную
-        </button>
+        <p className="av2-cap av2-footnote">
+          Честно: план — тренировочная методика, а не медицинское назначение. Дозировки препаратов не назначаются;
+          уровни доказательности указаны у принципов. При острой боли остановитесь и обратитесь к врачу.
+        </p>
       </div>
-      {toast ? <ArmNotice tone="ok">{toast}</ArmNotice> : null}
-      {error ? <ArmErrorState message={error} onRetry={() => setError(null)} /> : null}
-      <div className="av2-card">
-        <div className="av2-grid2">
-          <ChipRow
-            label="Дисциплина"
-            value={String(form.discipline || 'armwrestling') as any}
-            options={DISC_OPTS as any}
-            onChange={(v) => patch({ discipline: v })}
-          />
-          <ChipRow
-            label="Стиль/техника"
-            value={String(form.technique || 'balanced') as any}
-            options={TECH_OPTS as any}
-            onChange={(v) => patch({ technique: v })}
-          />
-          <ChipRow
-            label="Цель"
-            value={String(form.goal || 'strength') as any}
-            options={GOAL_OPTS as any}
-            onChange={(v) => patch({ goal: v })}
-          />
-          <ChipRow
-            label="Уровень"
-            value={String(form.level || 'intermediate') as any}
-            options={LEVEL_OPTS as any}
-            onChange={(v) => patch({ level: v })}
-          />
-        </div>
-        <div className="av2-grid3" style={{ marginTop: 12 }}>
-          <label className="av2-field">
-            <span className="av2-label">Недель (1–52)</span>
-            <input
-              className="av2-input"
-              inputMode="numeric"
-              value={weeksDraft}
-              onChange={(e) => {
-                const raw = e.target.value.replace(/[^\d]/g, '').slice(0, 2);
-                setWeeksDraft(raw);
-                const n = Number(raw);
-                if (raw !== '' && n >= 1 && n <= 52) setForm((prev) => ({ ...prev, weeks: n }));
-              }}
-              onBlur={() => {
-                const n = Math.max(1, Math.min(52, Math.round(Number(weeksDraft) || Number(form.weeks) || 8)));
-                setWeeksDraft(String(n));
-                setForm((prev) => ({ ...prev, weeks: n }));
-              }}
-              aria-label="Недель"
-            />
-          </label>
-          <label className="av2-field">
-            <span className="av2-label">Дней в неделю (1–7)</span>
-            <input
-              className="av2-input"
-              inputMode="numeric"
-              value={daysDraft}
-              onChange={(e) => {
-                const raw = e.target.value.replace(/[^\d]/g, '').slice(0, 1);
-                setDaysDraft(raw);
-                const n = Number(raw);
-                if (raw !== '' && n >= 1 && n <= 7) setForm((prev) => ({ ...prev, daysPerWeek: n }));
-              }}
-              onBlur={() => {
-                const n = Math.max(1, Math.min(7, Math.round(Number(daysDraft) || Number(form.daysPerWeek) || 3)));
-                setDaysDraft(String(n));
-                setForm((prev) => ({ ...prev, daysPerWeek: n }));
-              }}
-              aria-label="Дней в неделю"
-            />
-          </label>
-          <label className="av2-field">
-            <span className="av2-label">Лимит времени сессии, мин (0 = без лимита)</span>
-            <input
-              className="av2-input"
-              inputMode="numeric"
-              value={String(form.maxSessionMinutes ?? 0)}
-              onChange={(e) => {
-                const n = Math.max(0, Math.round(Number(e.target.value) || 0));
-                patch({ maxSessionMinutes: n > 0 ? n : undefined });
-              }}
-              aria-label="Лимит времени сессии"
-            />
-          </label>
-        </div>
-        <div style={{ marginTop: 12 }}>
-          <ChipRow
-            label="Оборудование"
-            value={String(form.gymProfileId || 'full_gym') as any}
-            options={GYM_OPTS as any}
-            onChange={(v) => patch({ gymProfileId: v })}
-          />
-        </div>
-        {busy ? <ArmLoading text="Собираем быстрый план…" /> : null}
-        <div className="av2-footer-cta">
-          <button type="button" className="av2-btn av2-btn-primary" disabled={busy} onClick={() => runBuild()}>
-            Собрать план
-          </button>
-          <button type="button" className="av2-btn" onClick={() => setScreen('standard')}>
-            Открыть Обычный
+    );
+  };
+
+  const renderFast = () => {
+    const weeksN = Number(form.weeks) || 8;
+    const daysN = Number(form.daysPerWeek) || 4;
+    return (
+      <div data-arm="v2-fast">
+        <div className="av2-header">
+          <div>
+            <h2 className="av2-title">Быстрый старт</h2>
+            <p className="av2-sub">
+              6–10 ответов — и план. Поля из профиля уже подставлены; остальное можно поправить ниже.
+            </p>
+          </div>
+          <button type="button" className="av2-btn av2-btn-ghost" onClick={() => setScreen('home')}>
+            ← На главную
           </button>
         </div>
+        {toast ? <ArmNotice tone="ok">{toast}</ArmNotice> : null}
+        {error ? <ArmErrorState message={error} onRetry={() => setError(null)} /> : null}
+        <div className="av2-card">
+          <div className="av2-grid2">
+            <ChipRow
+              label="Дисциплина"
+              value={String(form.discipline || 'armwrestling') as any}
+              options={DISC_OPTS as any}
+              onChange={(v) => patch({ discipline: v })}
+              hint="Армрестлинг — стол и тяга; армлифтинг — хват и снаряды; гибрид — оба качества."
+            />
+            <ChipRow
+              label="Стиль/техника"
+              value={String(form.technique || 'balanced') as any}
+              options={TECH_OPTS as any}
+              onChange={(v) => patch({ technique: v })}
+              hint="Под какой вектор на столе подбирать упражнения и акценты."
+            />
+            <ChipRow
+              label="Цель"
+              value={String(form.goal || 'strength') as any}
+              options={GOAL_OPTS as any}
+              onChange={(v) => patch({ goal: v })}
+              hint="Пик к старту добавляет подводящие недели и тейпер."
+            />
+            <ChipRow
+              label="Уровень"
+              value={String(form.level || 'intermediate') as any}
+              options={LEVEL_OPTS as any}
+              onChange={(v) => patch({ level: v })}
+              hint="От уровня зависят объём, сложность упражнений и скорость прогрессии."
+            />
+          </div>
+          <div className="av2-grid3" style={{ marginTop: 12 }}>
+            <label className="av2-field">
+              <span className="av2-label">Недель (1–52)</span>
+              <input
+                className="av2-input"
+                inputMode="numeric"
+                value={weeksDraft}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/[^\d]/g, '').slice(0, 2);
+                  setWeeksDraft(raw);
+                  const n = Number(raw);
+                  if (raw !== '' && n >= 1 && n <= 52) setForm((prev) => ({ ...prev, weeks: n }));
+                }}
+                onBlur={() => {
+                  const n = Math.max(1, Math.min(52, Math.round(Number(weeksDraft) || Number(form.weeks) || 8)));
+                  setWeeksDraft(String(n));
+                  setForm((prev) => ({ ...prev, weeks: n }));
+                }}
+                aria-label="Недель"
+              />
+              <span className="av2-row" style={{ gap: 6 }}>
+                {[4, 6, 8, 12].map((w) => (
+                  <button
+                    key={w}
+                    type="button"
+                    className="av2-chip av2-chip-sm"
+                    aria-pressed={weeksN === w}
+                    onClick={() => patch({ weeks: w })}
+                  >
+                    {w} нед
+                  </button>
+                ))}
+              </span>
+            </label>
+            <label className="av2-field">
+              <span className="av2-label">Дней в неделю (1–7)</span>
+              <input
+                className="av2-input"
+                inputMode="numeric"
+                value={daysDraft}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/[^\d]/g, '').slice(0, 1);
+                  setDaysDraft(raw);
+                  const n = Number(raw);
+                  if (raw !== '' && n >= 1 && n <= 7) setForm((prev) => ({ ...prev, daysPerWeek: n }));
+                }}
+                onBlur={() => {
+                  const n = Math.max(1, Math.min(7, Math.round(Number(daysDraft) || Number(form.daysPerWeek) || 3)));
+                  setDaysDraft(String(n));
+                  setForm((prev) => ({ ...prev, daysPerWeek: n }));
+                }}
+                aria-label="Дней в неделю"
+              />
+              <span className="av2-row" style={{ gap: 6 }}>
+                {[2, 3, 4, 5].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className="av2-chip av2-chip-sm"
+                    aria-pressed={daysN === d}
+                    onClick={() => patch({ daysPerWeek: d })}
+                  >
+                    {d} дн
+                  </button>
+                ))}
+              </span>
+            </label>
+            <label className="av2-field">
+              <span className="av2-label">Лимит времени сессии, мин (0 = без лимита)</span>
+              <input
+                className="av2-input"
+                inputMode="numeric"
+                value={String(form.maxSessionMinutes ?? 0)}
+                onChange={(e) => {
+                  const n = Math.max(0, Math.round(Number(e.target.value) || 0));
+                  patch({ maxSessionMinutes: n > 0 ? n : undefined });
+                }}
+                aria-label="Лимит времени сессии"
+              />
+              <span className="av2-row" style={{ gap: 6 }}>
+                {[45, 60, 75, 90].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className="av2-chip av2-chip-sm"
+                    aria-pressed={Number(form.maxSessionMinutes || 0) === m}
+                    onClick={() => patch({ maxSessionMinutes: m })}
+                  >
+                    {m} мин
+                  </button>
+                ))}
+              </span>
+            </label>
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <ChipRow
+              label="Оборудование"
+              value={String(form.gymProfileId || 'full_gym') as any}
+              options={GYM_OPTS as any}
+              onChange={(v) => patch({ gymProfileId: v })}
+              hint="Дом и поездка автоматически убирают упражнения, которым нужно больше инвентаря."
+            />
+          </div>
+          <div className="av2-summary-card" role="status" data-arm="v2-fast-summary">
+            <div className="av2-summary-title">Что будет собрано</div>
+            <div>
+              {armRu(ARM_DISC_RU, form.discipline || 'armwrestling')} · {armRu(ARM_TECH_RU, form.technique)} ·{' '}
+              {armRu(ARM_GOAL_RU, form.goal)} · {armRu(ARM_LEVEL_RU, form.level)}
+            </div>
+            <div>
+              {weeksN} нед × {daysN} дн = {weeksN * daysN} сессий · {armRu(ARM_GYM_RU, form.gymProfileId || 'full_gym')}
+              {form.maxSessionMinutes ? ` · ≤${form.maxSessionMinutes} мин` : ''}
+            </div>
+            <div className="av2-hint">
+              Проверки безопасности, восстановление, объём и объяснения работают так же, как в «Обычном» и «Про».
+            </div>
+          </div>
+          {busy ? <ArmLoading text="Собираем быстрый план…" /> : null}
+          <div className="av2-footer-cta">
+            <button type="button" className="av2-btn av2-btn-primary" disabled={busy} onClick={() => runBuild()}>
+              Собрать план
+            </button>
+            <button type="button" className="av2-btn" onClick={() => setScreen('standard')}>
+              Открыть Обычный
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   const renderStandard = () => {
     const steps = ['Цель и формат', 'Атлет и условия', 'Объём и прогрессия', 'Фарма-контекст', 'Сборка'];
@@ -879,7 +1215,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
             ← На главную
           </button>
         </div>
-        <div className="av2-tabs" role="tablist" aria-label="Шаги мастера">
+        <div className="av2-tabs av2-scroll-row" role="tablist" aria-label="Шаги мастера">
           {steps.map((s, i) => (
             <button
               key={s}
@@ -893,6 +1229,10 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
             </button>
           ))}
         </div>
+        <p className="av2-hint av2-wizard-note">
+          Шаг {step + 1} из {steps.length}: {steps[step]}. Параметры сохраняются при переходе между шагами; объём и
+          прогрессия объясняются на шаге 3.
+        </p>
         {toast ? <ArmNotice tone="ok">{toast}</ArmNotice> : null}
         {error ? <ArmErrorState message={error} onRetry={() => setError(null)} /> : null}
         {errs.length ? <ArmNotice tone="warn">{errs.join(' ')}</ArmNotice> : null}
@@ -905,24 +1245,28 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                 value={String(form.discipline || 'armwrestling') as any}
                 options={DISC_OPTS as any}
                 onChange={(v) => patch({ discipline: v, path: 'data' })}
+                hint="От дисциплины зависят упражнения, нормативы и акценты плана."
               />
               <ChipRow
                 label="Стиль/техника"
                 value={String(form.technique || 'balanced') as any}
                 options={TECH_OPTS as any}
                 onChange={(v) => patch({ technique: v })}
+                hint="Крюк, верх или пресс — под какой вектор готовим силу на столе."
               />
               <ChipRow
                 label="Цель"
                 value={String(form.goal || 'strength') as any}
                 options={GOAL_OPTS as any}
                 onChange={(v) => patch({ goal: v })}
+                hint="Пик к старту добавляет подводящие недели, тейпер и проверку веса."
               />
               <ChipRow
                 label="Уровень"
                 value={String(form.level || 'intermediate') as any}
                 options={LEVEL_OPTS as any}
                 onChange={(v) => patch({ level: v })}
+                hint="Новичок — меньше объёма и проще упражнения; продвинутый — выше требования."
               />
             </div>
             <div className="av2-grid3" style={{ marginTop: 12 }}>
@@ -965,14 +1309,14 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                 />
               </label>
               <label className="av2-field">
-                <span className="av2-label">Дата старта (YYYY-MM-DD)</span>
+                <span className="av2-label">Дата старта</span>
                 <input
                   className="av2-input"
-                  inputMode="numeric"
-                  placeholder="2027-01-04"
+                  type="date"
                   value={String(form.planStartWeek || '')}
                   onChange={(e) => patch({ planStartWeek: e.target.value.trim() || undefined })}
                 />
+                <span className="av2-hint">От неё считаются недели, календарь и статус «идёт неделя N».</span>
               </label>
             </div>
           </div>
@@ -980,6 +1324,10 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
 
         {step === 1 ? (
           <div className="av2-card">
+            <p className="av2-hint" style={{ marginBottom: 10 }}>
+              Возраст, сон, стресс и ограничения влияют на восстановление, объём и выбор безопасных альтернатив
+              упражнений. Заполняйте только то, что знаете — поля необязательны.
+            </p>
             <div className="av2-grid3">
               <label className="av2-field">
                 <span className="av2-label">Возраст</span>
@@ -1144,12 +1492,14 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                 value={String(form.volumeGoal || 'mav') as any}
                 options={VOLUME_OPTS as any}
                 onChange={(v) => patch({ volumeGoal: v })}
+                hint={ARM_VOLUME_HINT_RU[String(form.volumeGoal || 'mav')]}
               />
               <ChipRow
                 label="Стратегия прогрессии"
                 value={String(form.loadStrategy || 'auto') as any}
                 options={LOAD_OPTS as any}
                 onChange={(v) => patch({ loadStrategy: v as any })}
+                hint={ARM_LOAD_STRATEGY_HINT_RU[String(form.loadStrategy || 'auto')]}
               />
             </div>
             <div className="av2-row" style={{ marginTop: 12 }}>
@@ -1157,6 +1507,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                 type="button"
                 className="av2-chip"
                 aria-pressed={!!form.volumeWave}
+                title="Чередование более объёмных и разгрузочных недель внутри фазы"
                 onClick={() => patch({ volumeWave: !form.volumeWave })}
               >
                 Волна объёма внутри фазы
@@ -1165,6 +1516,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                 type="button"
                 className="av2-chip"
                 aria-pressed={!!form.autoDeload}
+                title="Автоматически снижать нагрузку при высокой острой/хронической нагрузке или плохом восстановлении"
                 onClick={() => patch({ autoDeload: !form.autoDeload })}
               >
                 Авто-делоад по ACWR/готовности
@@ -1173,23 +1525,29 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                 type="button"
                 className="av2-chip"
                 aria-pressed={form.avoidAxialLoad === true}
+                title="Убрать осевые упражнения (присед/становая) в пользу изолированных и блочных"
                 onClick={() => patch({ avoidAxialLoad: !form.avoidAxialLoad })}
               >
                 Ограничить осевую нагрузку
               </button>
             </div>
+            <p className="av2-hint" style={{ marginTop: 8 }}>
+              Волна объёма и авто-делоад — практика/эвристика планировщика (не медицинская норма). ACWR — отношение
+              острой нагрузки к хронической; при высоком значении движок предложит разгрузку.
+            </p>
             <div style={{ marginTop: 12 }}>
               <ChipRow
                 label="Вход в мезоцикл"
                 value={String(form.volumeRamp || 'standard') as any}
                 options={
                   [
-                    { id: 'standard', label: 'Стандартный' },
-                    { id: 'preloaded', label: 'С предзагрузкой' },
-                    { id: 'flat', label: 'Ровный' },
+                    { id: 'standard', label: ARM_RAMP_RU.standard },
+                    { id: 'preloaded', label: ARM_RAMP_RU.preloaded },
+                    { id: 'flat', label: ARM_RAMP_RU.flat },
                   ] as any
                 }
                 onChange={(v) => patch({ volumeRamp: v as any })}
+                hint="Стандартный — плавный вход; с предзагрузкой — быстрее выходим на рабочий объём; ровный — сразу стабильный объём."
               />
             </div>
           </div>
@@ -1235,37 +1593,28 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
               <dd>{armRu(ARM_GYM_RU, form.gymProfileId || 'full_gym')}</dd>
               <dt>Объём / прогрессия</dt>
               <dd>
-                {armRu(ARM_VOLUME_RU, form.volumeGoal || 'mav')} / {armRu(ARM_LOAD_STRATEGY_RU, form.loadStrategy || 'auto')}
+                {armRu(ARM_VOLUME_RU, form.volumeGoal || 'mav')} /{' '}
+                {armRu(ARM_LOAD_STRATEGY_RU, form.loadStrategy || 'auto')}
               </dd>
               <dt>ПЭД-статус</dt>
               <dd>{armRu(ARM_PED_STATUS_RU, form.pedStatus || 'none')} (без доз и назначений)</dd>
             </dl>
             <ArmNotice tone="info">
-              Предпросмотр: {form.weeks || 8} нед × {form.daysPerWeek || 4} дн = {(form.weeks || 8) * (form.daysPerWeek || 4)}{' '}
-              сессий · объём {armRu(ARM_VOLUME_RU, form.volumeGoal || 'mav')}
+              Предпросмотр: {form.weeks || 8} нед × {form.daysPerWeek || 4} дн ={' '}
+              {(form.weeks || 8) * (form.daysPerWeek || 4)} сессий · объём{' '}
+              {armRu(ARM_VOLUME_RU, form.volumeGoal || 'mav')}
               {Array.isArray(form.injuries) && form.injuries.length ? ` · защита зон: ${form.injuries.length}` : ''}
             </ArmNotice>
-            <div className="av2-grid2" style={{ marginTop: 12 }}>
-              <label className="av2-field">
-                <span className="av2-label">WorkMax по мышцам (кг, JSON — необязательно)</span>
-                <textarea
-                  className="av2-textarea"
-                  value={proWorkMaxText}
-                  onChange={(e) => setProWorkMaxText(e.target.value)}
-                  placeholder='{"wrist_flexors":30,"pronators":22}'
-                  aria-label="WorkMax JSON"
-                />
-              </label>
-              <label className="av2-field">
-                <span className="av2-label">Бенчмарки (JSON — необязательно)</span>
-                <textarea
-                  className="av2-textarea"
-                  value={proBenchText}
-                  onChange={(e) => setProBenchText(e.target.value)}
-                  placeholder='{"rtKg":60,"pinchKg":20,"axleKg":150}'
-                  aria-label="Бенчмарки JSON"
-                />
-              </label>
+            <div style={{ marginTop: 12 }}>
+              <ArmWorkMaxEditor
+                workMax={(form as any).workMax}
+                bench={(form as any).bench}
+                onChangeWorkMax={(next) => patch({ workMax: next } as any)}
+                onChangeBench={(next) => patch({ bench: next } as any)}
+              />
+              <p className="av2-hint" style={{ marginTop: 6 }}>
+                Можно оставить пустым: веса будут рассчитаны по RIR и рабочему диапазону без выдуманных килограммов.
+              </p>
             </div>
             {busy ? <ArmLoading text="Собираем план с объяснениями…" /> : null}
           </div>
@@ -1294,12 +1643,8 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
               className="av2-btn av2-btn-primary"
               disabled={busy}
               onClick={() => {
-                const wm = parseJsonSafe<Record<string, number>>(proWorkMaxText, {});
-                const bench = parseJsonSafe<Record<string, number>>(proBenchText, {});
                 runBuild({
                   ...(buildArmQuickStartInput({}, { ...form, mode: 'standard', path: 'data' } as any) as any),
-                  ...(Object.keys(wm).length ? { workMax: wm } : {}),
-                  ...(Object.keys(bench).length ? { bench } : {}),
                 } as ArmBuilderInput);
               }}
             >
@@ -1459,8 +1804,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
               <span className="av2-label">Дата старта</span>
               <input
                 className="av2-input"
-                inputMode="numeric"
-                placeholder="2027-01-04"
+                type="date"
                 value={String(form.planStartWeek || '')}
                 onChange={(e) => patch({ planStartWeek: e.target.value.trim() || undefined })}
               />
@@ -1619,30 +1963,17 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
               />
             </label>
           </div>
-          <div className="av2-grid2" style={{ marginTop: 12 }}>
-            <label className="av2-field">
-              <span className="av2-label">WorkMax (JSON)</span>
-              <textarea
-                className="av2-textarea"
-                value={proWorkMaxText}
-                onChange={(e) => setProWorkMaxText(e.target.value)}
-                placeholder='{"wrist_flexors":30}'
-              />
-            </label>
-            <label className="av2-field">
-              <span className="av2-label">Бенчмарки (JSON)</span>
-              <textarea
-                className="av2-textarea"
-                value={proBenchText}
-                onChange={(e) => setProBenchText(e.target.value)}
-                placeholder='{"rtKg":60,"axleKg":150}'
-              />
-            </label>
+          <div style={{ marginTop: 12 }}>
+            <ArmWorkMaxEditor
+              workMax={(form as any).workMax}
+              bench={(form as any).bench}
+              onChangeWorkMax={(next) => patch({ workMax: next } as any)}
+              onChangeBench={(next) => patch({ bench: next } as any)}
+            />
           </div>
-          <label className="av2-field" style={{ marginTop: 12 }}>
-            <span className="av2-label">Пики (JSON-массив: week, priority A/B/C, name)</span>
-            <textarea className="av2-textarea" value={proPeaksText} onChange={(e) => setProPeaksText(e.target.value)} />
-          </label>
+          <p className="av2-hint" style={{ marginTop: 8 }}>
+            Пики и мультипик планируются во вкладке «Год» — там же календарь и экспорт ICS.
+          </p>
           <div className="av2-row" style={{ marginTop: 12 }}>
             <button
               type="button"
@@ -1726,13 +2057,12 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
             </div>
           </div>
           <div style={{ marginTop: 12 }}>
-            <ArmCheckinCard week={1} onToast={flash} />
+            <ArmCheckinCard week={activePlanProgress.currentWeek || 1} onToast={flash} />
           </div>
           <div style={{ marginTop: 12 }}>
             {flags.armUnifiedMeasurements ? (
               <ArmMeasurementsCard
                 onApplyBench={(bench) => {
-                  setProBenchText(JSON.stringify(bench));
                   patch({ bench: bench as any });
                   flash('Бенчмарки из единого профиля замеров применены.');
                 }}
@@ -1785,8 +2115,8 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
             />
           </div>
           <p className="av2-sub" style={{ marginTop: 8 }}>
-            В Про-режиме доступны все входы: объём (MEV/MAV/MRV), ramp/wave, стратегии, делоад, специализация,
-            именной цикл, ограничения. Предпросмотр: {form.weeks || 8} нед × {form.daysPerWeek || 4} дн ={' '}
+            В Про-режиме доступны все входы: объём (MEV/MAV/MRV), ramp/wave, стратегии, делоад, специализация, именной
+            цикл, ограничения. Предпросмотр: {form.weeks || 8} нед × {form.daysPerWeek || 4} дн ={' '}
             {(form.weeks || 8) * (form.daysPerWeek || 4)} сессий.
           </p>
           <div className="av2-field" style={{ marginTop: 10 }}>
@@ -1825,7 +2155,6 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                 flash(rationale.join(' '));
               }}
               onApplyBench={(bench) => {
-                setProBenchText(JSON.stringify(bench));
                 patch({ bench: bench as any });
                 flash('Бенчмарки из профиля замеров применены.');
               }}
@@ -1893,7 +2222,16 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
         <ArmCoachWorkspaceCard
           plan={activePlan}
           onToast={flash}
-          onOpenPlan={(p) => applyPlanCore(p, 'План атлета открыт.')}
+          onOpenPlan={(p) => {
+            // Просмотр плана атлета не должен молча заменять активный сохранённый план.
+            setPlan(p);
+            setStandaloneActive(true);
+            setPlanOrigin('pro');
+            setPlanOpenWeek(undefined);
+            setLibraryMeta(null);
+            setScreen('plan');
+            flash('План атлета открыт как предпросмотр. Основной сохранённый план не изменён.');
+          }}
         />
       ) : null}
       {proTab === 'import' ? <ArmProtocolImportCard onToast={flash} /> : null}
@@ -1908,7 +2246,6 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
           initialPeaks={Array.isArray(form.peaks) ? (form.peaks as any) : undefined}
           onApplyPeaks={(peaks, weeks, startDate) => {
             patch({ peaks: peaks as any, weeks, ...(startDate ? { planStartWeek: startDate } : {}) });
-            setProPeaksText(JSON.stringify(peaks));
             flash(`Пики применены: ${peaks.length}, недель: ${weeks}.`);
           }}
         />
@@ -1957,7 +2294,6 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
         initialPeaks={Array.isArray(form.peaks) ? (form.peaks as any) : undefined}
         onApplyPeaks={(peaks, weeks, startDate) => {
           patch({ peaks: peaks as any, weeks, ...(startDate ? { planStartWeek: startDate } : {}) });
-          setProPeaksText(JSON.stringify(peaks));
           flash(`Пики применены: ${peaks.length}, недель: ${weeks}.`);
           setScreen('standard');
         }}
@@ -1984,6 +2320,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
         {screen === 'standard' ? renderStandard() : null}
         {screen === 'pro' ? renderPro() : null}
         {screen === 'year' ? renderYear() : null}
+        {screen === 'exercises' ? <ArmExerciseLibraryV2 onBack={() => setScreen('home')} /> : null}
         {screen === 'plan' && activePlan ? (
           <>
             {toast ? <ArmNotice tone="ok">{toast}</ArmNotice> : null}
@@ -2002,6 +2339,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
             ) : null}
             <ArmPlanViewerV2
               plan={activePlan}
+              initialWeek={planOpenWeek}
               onBack={() =>
                 setScreen(
                   planOrigin === 'library'
@@ -2015,7 +2353,9 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                           : 'standard',
                 )
               }
-              onUpdatePlan={(p) => setActivePlanAndPersist(p, setPlan, safePersistPlan)}
+              onUpdatePlan={(p) =>
+                standaloneActive ? setPlan(p) : setActivePlanAndPersist(p, setPlan, safePersistPlan)
+              }
               onToast={flash}
               runtimeEnabled={flags.armRuntimeBridge}
             />
@@ -2044,6 +2384,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
             ))}
           </div>
         </ArmSheet>
+        <ArmKnowledgeHub open={knowledgeOpen} onClose={() => setKnowledgeOpen(false)} initialTab={knowledgeTab} />
       </div>
     </ArmErrorBoundary>
   );

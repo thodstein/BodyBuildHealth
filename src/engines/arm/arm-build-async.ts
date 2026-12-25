@@ -52,6 +52,7 @@ type PendingEntry = PendingYearEntry | PendingBuildEntry;
 
 let worker: Worker | null = null;
 let workerUnavailable = false;
+let workerTimeouts = 0;
 let seq = 0;
 const pending = new Map<number, PendingEntry>();
 
@@ -192,6 +193,10 @@ function dispatchPending<T extends object>(
       }
       worker = null;
     }
+    // После повторного таймаута не пересоздаём заведомо зависший worker на каждый клик:
+    // остаток сессии собираем синхронно. Первый таймаут даёт один шанс новому worker.
+    workerTimeouts++;
+    if (workerTimeouts >= 2) workerUnavailable = true;
     if (pending.size > 0) failAll();
     settleSync(entry);
   }, timeoutMs);
@@ -294,5 +299,6 @@ export function __resetArmBuildAsyncForTests(): void {
   }
   worker = null;
   workerUnavailable = false;
+  workerTimeouts = 0;
   seq = 0;
 }

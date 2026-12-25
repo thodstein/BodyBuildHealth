@@ -292,7 +292,7 @@ describe('ARM v3 библиотека — профиль из planner', () => {
     fireEvent.click(container.querySelector('[data-arm="v2-path-ready"]')!);
     expect(container.querySelector('[data-arm="v2-library"]')).toBeTruthy();
     expect(container.textContent).toContain('4 дн/нед');
-    expect(container.textContent).toContain('оборудование full_gym');
+    expect(container.textContent).toContain('оборудование: Полный зал');
   });
 });
 

@@ -714,16 +714,26 @@ export function armPedSummaryRu(ctx?: ArmPedContext | null): string {
     return 'ПЭД-контекст не указан (отказ отвечать) — план без ПЭД-допущений; изменить ответ можно в профиле.';
   }
   const phaseRu: Record<ArmPharmaPhase, string> = {
-    off: 'off (вне курса)',
-    on_course: 'курс (on_course)',
-    cruise: 'круиз/мост (cruise)',
-    trt: 'ТЗТ (trt)',
+    off: 'вне курса',
+    on_course: 'курс',
+    cruise: 'круиз/мост',
+    trt: 'ТЗТ',
     pct: 'ПКТ (восстановление)',
     unknown: 'не указана',
+  };
+  const flagRu: Record<string, string> = {
+    age_gate: 'возраст 18+',
+    unknown_substance: 'неизвестное вещество',
+    pct_recovery: 'восстановление ПКТ',
+    cardio_warning: 'кардио-риск',
+    female_risk: 'женский риск',
+    interaction: 'взаимодействия',
   };
   const subs = Array.isArray(ctx.substances) ? ctx.substances : [];
   const matched = subs.filter((s) => s && s.matched).length;
   const flags =
-    Array.isArray(ctx.medicalFlags) && ctx.medicalFlags.length > 0 ? `; флаги: ${ctx.medicalFlags.join(', ')}` : '';
+    Array.isArray(ctx.medicalFlags) && ctx.medicalFlags.length > 0
+      ? `; флаги: ${ctx.medicalFlags.map((f) => flagRu[String(f)] || 'медицинский флаг').join(', ')}`
+      : '';
   return `ПЭД-контекст: фаза ${phaseRu[ctx.phase] ?? 'не указана'}; веществ: ${subs.length} (распознано ${matched})${flags}.`;
 }

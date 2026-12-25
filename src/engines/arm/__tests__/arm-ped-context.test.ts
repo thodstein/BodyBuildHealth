@@ -431,7 +431,8 @@ describe('armPedHonestyLine / armPedSummaryRu', () => {
       updatedAt: FIXED,
     });
     const summary = armPedSummaryRu(active);
-    expect(summary).toContain('on_course');
+    expect(summary).toContain('курс');
+    expect(summary).not.toContain('on_course');
     expect(summary).not.toMatch(/мг\/нед|мг\b/);
     expect(armPedSummaryRu(null)).toContain('без ПЭД-допущений');
   });

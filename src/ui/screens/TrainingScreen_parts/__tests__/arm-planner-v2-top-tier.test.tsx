@@ -49,11 +49,31 @@ describe('Arm Planner v2 Top-Tier Upgrades', () => {
     }
   });
 
-  it('unified persistence writes both he_arm_last_plan and he_arm_plan_saved and dispatches event', async () => {
+  it('standalone workout keeps the saved plan intact and does not overwrite storage', async () => {
+    const onSaved = vi.fn();
+    window.addEventListener('he-arm-plan-saved', onSaved);
+    localStorage.setItem('he_arm_last_plan', JSON.stringify({ marker: 'saved-plan', weeks: [] }));
+    const { container } = render(<ArmPlannerV2 />);
+    fireEvent.click(screen.getByRole('button', { name: '⚡ Разовая тренировка' }));
+    await vi.waitFor(() => {
+      expect(container.querySelector('[data-arm="v2-plan-viewer"]')).toBeTruthy();
+    });
+    expect(JSON.parse(String(localStorage.getItem('he_arm_last_plan'))).marker).toBe('saved-plan');
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('Основной сохранённый план не изменён');
+    window.removeEventListener('he-arm-plan-saved', onSaved);
+    localStorage.removeItem('he_arm_last_plan');
+    localStorage.removeItem('he_arm_plan_saved');
+    localStorage.removeItem('he_arm_plan_built_at');
+  });
+
+  it('regular build persists both he_arm_last_plan and he_arm_plan_saved and dispatches event', async () => {
     const onSaved = vi.fn();
     window.addEventListener('he-arm-plan-saved', onSaved);
     const { container } = render(<ArmPlannerV2 />);
-    fireEvent.click(screen.getByRole('button', { name: '⚡ Разовая тренировка' }));
+    fireEvent.click(container.querySelector('[data-arm="v2-path-data"]')!);
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Далее' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Собрать план' }).slice(-1)[0]);
     await vi.waitFor(() => {
       expect(container.querySelector('[data-arm="v2-plan-viewer"]')).toBeTruthy();
     });

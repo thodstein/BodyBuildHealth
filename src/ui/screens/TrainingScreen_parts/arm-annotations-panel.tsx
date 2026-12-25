@@ -56,6 +56,22 @@ export const ArmAnnotationsPanel: React.FC<{
   const ref = refs[safeRefIdx];
   const target = ref ? `${ref.week} · сессия ${ref.sessionIndex + 1} · ${ref.exerciseName}` : 'нет упражнений в плане';
   const [err, setErr] = React.useState('');
+  const [dragAnnIdx, setDragAnnIdx] = React.useState<number | null>(null);
+
+  const reorderAnnotation = (from: number, to: number) => {
+    if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return;
+    const next = [...list];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    const saved = saveArmAnnotations(next);
+    if (saved == null) {
+      setErr('Не сохранено: хранилище недоступно или нет согласия — порядок заметок не изменён');
+      return;
+    }
+    setErr('');
+    setList(saved);
+    onChanged?.();
+  };
 
   const commit = (kind: 'note' | 'video') => {
     if (!ref) return;
@@ -162,35 +178,91 @@ export const ArmAnnotationsPanel: React.FC<{
             {list.length === 0 ? (
               <div className="ad-muted">Заметок пока нет — они попадут в печать и экспорт.</div>
             ) : (
-              list.map((a) => (
-                <div key={a.id} className="ad-sec ad-bio" data-valid="na">
-                  <div className="ad-row">
-                    <span>
-                      <b>
-                        Н{a.week} · с{a.sessionIndex + 1} · {a.exerciseName}
-                      </b>
-                      <span className="ad-muted"> — {a.kind === 'video' ? `видео: ${a.videoRef ?? ''}` : a.text}</span>
-                    </span>
-                    <AdBtn
-                      variant="ghost"
-                      onClick={() => {
-                        const wanted = removeArmAnnotation(list, a.id);
-                        const next = saveArmAnnotations(wanted);
-                        if (next == null) {
-                          setErr('Не сохранено: хранилище недоступно — заметка осталась в списке');
-                          return;
+              <>
+                <p className="av2-hint">Порядок заметок: перетащите строку или используйте ↑/↓ (клавиатура/телефон).</p>
+                {list.map((a, idx) => (
+                  <div
+                    key={a.id}
+                    className="ad-sec ad-bio"
+                    data-valid="na"
+                    data-arm="annotation-row"
+                    draggable
+                    onDragStart={(e) => {
+                      setDragAnnIdx(idx);
+                      try {
+                        e.dataTransfer?.setData('text/plain', String(idx));
+                        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+                      } catch {
+                        /* ignore */
+                      }
+                    }}
+                    onDragEnd={() => setDragAnnIdx(null)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      let raw: any = dragAnnIdx;
+                      if (raw == null) {
+                        try {
+                          raw = Number(e.dataTransfer?.getData('text/plain'));
+                        } catch {
+                          raw = null;
                         }
-                        setErr('');
-                        setList(next);
-                        onChanged?.();
-                      }}
-                      aria-label={`Удалить заметку ${a.exerciseName}`}
-                    >
-                      ✕
-                    </AdBtn>
+                      }
+                      setDragAnnIdx(null);
+                      const from = Number(raw);
+                      if (Number.isFinite(from)) reorderAnnotation(from, idx);
+                    }}
+                    style={dragAnnIdx === idx ? { outline: '2px solid var(--accent)' } : undefined}
+                  >
+                    <div className="ad-row">
+                      <span>
+                        <b>
+                          Н{a.week} · с{a.sessionIndex + 1} · {a.exerciseName}
+                        </b>
+                        <span className="ad-muted">
+                          {' '}
+                          — {a.kind === 'video' ? `видео: ${a.videoRef ?? ''}` : a.text}
+                        </span>
+                      </span>
+                      <span className="av2-row" style={{ gap: 4 }}>
+                        <AdBtn
+                          variant="ghost"
+                          disabled={idx === 0}
+                          onClick={() => reorderAnnotation(idx, idx - 1)}
+                          aria-label={`Поднять заметку: ${a.exerciseName}`}
+                        >
+                          ↑
+                        </AdBtn>
+                        <AdBtn
+                          variant="ghost"
+                          disabled={idx >= list.length - 1}
+                          onClick={() => reorderAnnotation(idx, idx + 1)}
+                          aria-label={`Опустить заметку: ${a.exerciseName}`}
+                        >
+                          ↓
+                        </AdBtn>
+                        <AdBtn
+                          variant="ghost"
+                          onClick={() => {
+                            const wanted = removeArmAnnotation(list, a.id);
+                            const next = saveArmAnnotations(wanted);
+                            if (next == null) {
+                              setErr('Не сохранено: хранилище недоступно — заметка осталась в списке');
+                              return;
+                            }
+                            setErr('');
+                            setList(next);
+                            onChanged?.();
+                          }}
+                          aria-label={`Удалить заметку ${a.exerciseName}`}
+                        >
+                          ✕
+                        </AdBtn>
+                      </span>
+                    </div>
                   </div>
-                </div>
-              ))
+                ))}
+              </>
             )}
           </div>
           <AdBanner>

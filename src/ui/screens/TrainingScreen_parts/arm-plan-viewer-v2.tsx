@@ -19,6 +19,12 @@ import {
   writeArmRuntimeForWeek,
 } from '../../../engines/arm/arm-plan-runtime-bridge';
 import { ARM_PLAN_SCORE_LABELS, scoreArmPlan } from '../../../engines/arm/arm-plan-score.engine';
+import {
+  armPlanProgress,
+  armPlanStats,
+  armPlanStartIso,
+  formatArmIsoDateRu,
+} from '../../../engines/arm/arm-plan-progress';
 import { armLivePainSummary, loadArmLivePain } from '../../../engines/arm/arm-live-log.engine';
 import { ArmExSwapSheet, type ArmCatalogExercise } from './arm-ex-swap-sheet';
 import { ArmHeatmap } from './ArmHeatmap';
@@ -28,8 +34,11 @@ import {
   ARM_GOAL_RU,
   ARM_LEVEL_RU,
   ARM_PHASE_RU,
+  ARM_ROLE_RU,
   ARM_SCORE_BAND_RU,
   ARM_TECH_RU,
+  armCharacterRu,
+  armExerciseLoadText,
   armRu,
   armSessionLabelRu,
 } from './arm-labels-ru';
@@ -49,13 +58,14 @@ import { loadArmCheckins } from '../../../engines/arm/arm-weekly-checkin.engine'
 import {
   armAnnotationLines,
   loadArmAnnotations,
+  saveArmAnnotations,
   type ArmAnnotation,
 } from '../../../engines/arm/arm-annotations.engine';
 import { ArmAnnotationsPanel } from './arm-annotations-panel';
 import { VideoHubLinkCard } from './VideoHubLinkCard';
 import { ArmBadge, ArmNotice, ArmSheet } from './arm-ui-states';
-
-const VARIANT_KEY = 'he_arm_plan_variants_v2';
+import { readArmVariantStore, writeArmVariantStore, type ArmStoredVariant } from '../../../engines/arm/arm-variants';
+import { parseArmPlanImportJson, normalizeArmImportedPlan } from '../../../engines/arm/arm-plan-import';
 
 const INST_EVIDENCE_RU: Record<string, string> = {
   practice: 'практика (с PMID/DOI)',
@@ -63,34 +73,19 @@ const INST_EVIDENCE_RU: Record<string, string> = {
   project_method: 'методика проекта',
 };
 
-type ArmPlanVariantV2 = {
-  id: string;
-  name: string;
-  sets: number;
-  week: number;
-  savedAtIso?: string;
-  plan?: ArmPlan;
+const ANGLE_RU: Record<string, string> = {
+  neutral: 'нейтрально',
+  pronated: 'пронация',
+  pronation: 'пронация',
+  supinated: 'супинация',
+  supination: 'супинация',
+  flexed: 'сгибание',
+  extended: 'разгибание',
+  radial: 'лучевое отклонение',
+  ulnar: 'локтевое отклонение',
 };
 
-function normalizeArmVariants(raw: unknown): ArmPlanVariantV2[] {
-  if (!Array.isArray(raw)) return [];
-  const out: ArmPlanVariantV2[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
-    const v = item as any;
-    if (typeof v.id !== 'string' || !v.id) continue;
-    const next: ArmPlanVariantV2 = {
-      id: v.id,
-      name: typeof v.name === 'string' && v.name ? v.name : 'Вариант',
-      sets: Number.isFinite(Number(v.sets)) ? Number(v.sets) : 0,
-      week: Number.isFinite(Number(v.week)) && Number(v.week) > 0 ? Number(v.week) : 1,
-    };
-    if (typeof v.savedAtIso === 'string' && v.savedAtIso) next.savedAtIso = v.savedAtIso;
-    if (v.plan && typeof v.plan === 'object' && Array.isArray(v.plan.weeks)) next.plan = v.plan as ArmPlan;
-    out.push(next);
-  }
-  return out.slice(-10);
-}
+type ArmPlanVariantV2 = ArmStoredVariant;
 
 function sourceRefKey(s: any): string {
   return [s?.label || s?.title || '', s?.url || '', s?.pmid || '', s?.doi || ''].join('|');
@@ -181,6 +176,40 @@ function reorderExercise(plan: ArmPlan, week: number, sIdx: number, eIdx: number
   if (target < 0 || target >= list.length) return plan;
   const [item] = list.splice(eIdx, 1);
   list.splice(target, 0, item);
+  return next;
+}
+
+/** Переместить упражнение (drag&drop) внутри или между сессиями недели; кнопки ↑/↓ остаются альтернативой. */
+function moveExerciseTo(plan: ArmPlan, week: number, fromS: number, fromE: number, toS: number, toE?: number): ArmPlan {
+  const next = clonePlan(plan);
+  const wk = next.weeks.find((w) => Number(w.week) === week);
+  const sessions = wk?.sessions || [];
+  const src = sessions[fromS]?.exercises;
+  const dst = sessions[toS]?.exercises;
+  if (!src || !dst || fromE < 0 || fromE >= src.length) return plan;
+  if (fromS === toS) {
+    const target = Math.max(0, Math.min(src.length - 1, toE == null ? src.length - 1 : toE));
+    if (target === fromE) return plan;
+    const [item] = src.splice(fromE, 1);
+    src.splice(target, 0, item);
+    return next;
+  }
+  if (src.length <= 1) return plan;
+  const [item] = src.splice(fromE, 1);
+  const ins = Math.max(0, Math.min(dst.length, toE == null ? dst.length : toE));
+  dst.splice(ins, 0, item);
+  return next;
+}
+
+/** Перенести сессию на другой день недели (1–7) для календарного drag&drop/кнопок. */
+function moveSessionToDay(plan: ArmPlan, week: number, sIdx: number, day: number): ArmPlan {
+  const next = clonePlan(plan);
+  const wk = next.weeks.find((w) => Number(w.week) === week);
+  const sess = wk?.sessions?.[sIdx];
+  if (!sess) return plan;
+  const safeDay = Math.max(1, Math.min(7, Math.round(Number(day) || 1)));
+  if (Number(sess.day) === safeDay) return plan;
+  sess.day = safeDay;
   return next;
 }
 
@@ -285,6 +314,9 @@ export function ArmWhySheet(props: {
 }) {
   const [tab, setTab] = useState<'why' | 'how' | 'load' | 'subs' | 'src'>('why');
   const { plan, target } = props;
+  useEffect(() => {
+    setTab('why');
+  }, [props.target]);
   if (!target) return null;
   const sessionRefs = Array.isArray(target.sessionRefs) ? target.sessionRefs : [];
   const sessionRefPattern = new RegExp(`^w${target.week}-d\\d+-.*-s${target.sessionIdx}$`);
@@ -357,13 +389,19 @@ export function ArmWhySheet(props: {
       if (!evidenceLevels.includes(ev)) evidenceLevels.push(ev);
     }
   }
-  const tabs: Array<{ id: typeof tab; label: string }> = [
-    { id: 'why', label: 'Почему' },
-    { id: 'how', label: 'Как делать' },
-    { id: 'load', label: 'Нагрузка' },
-    { id: 'subs', label: 'Замены и риски' },
-    { id: 'src', label: 'Источник' },
-  ];
+  const tabs: Array<{ id: typeof tab; label: string }> =
+    target.scope === 'exercise'
+      ? [
+          { id: 'why', label: 'Почему' },
+          { id: 'how', label: 'Как делать' },
+          { id: 'load', label: 'Нагрузка' },
+          { id: 'subs', label: 'Замены и риски' },
+          { id: 'src', label: 'Источник' },
+        ]
+      : [
+          { id: 'why', label: 'Почему' },
+          { id: 'src', label: 'Источник' },
+        ];
   const title =
     target.title ||
     (ex
@@ -379,7 +417,7 @@ export function ArmWhySheet(props: {
       title={title}
       onClose={props.onClose}
       tabs={
-        <div className="av2-tabs" role="tablist" aria-label="Разделы объяснения">
+        <div className="av2-tabs av2-scroll-row" role="tablist" aria-label="Разделы объяснения">
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -419,10 +457,9 @@ export function ArmWhySheet(props: {
                 </p>
               )}
               <p className="av2-sub">
-                Роль: {ex.role === 'primary' ? 'основное' : 'аксессуар'} · мышца:{' '}
-                {ARM_MUSCLE_RU[String(ex.muscle)] || ex.muscle}
+                Роль: {armRu(ARM_ROLE_RU, ex.role)} · мышца: {ARM_MUSCLE_RU[String(ex.muscle)] || ex.muscle}
                 {ex.workingAngle
-                  ? ` · угол: локоть ${ex.workingAngle.elbowDeg}°, ${ex.workingAngle.forearm}/${ex.workingAngle.wrist}`
+                  ? ` · угол: локоть ${ex.workingAngle.elbowDeg}°, предплечье: ${armRu(ANGLE_RU, ex.workingAngle.forearm)}, кисть: ${armRu(ANGLE_RU, ex.workingAngle.wrist)}`
                   : ''}
               </p>
               {Array.isArray(exp?.bullets) && exp.bullets.length ? (
@@ -557,7 +594,7 @@ export function ArmWhySheet(props: {
                 <dt>Отдых</dt>
                 <dd>{ex.restSeconds ? `${ex.restSeconds} с` : 'по умолчанию'}</dd>
                 <dt>Вес</dt>
-                <dd>{ex.workSets?.[0]?.weight ? `${ex.workSets[0].weight} кг` : 'без внешнего веса / ориентир'}</dd>
+                <dd>{armExerciseLoadText(ex)}</dd>
               </dl>
               {exp?.how ? (
                 <ul>{Object.entries(exp.how).map(([k, v]) => (v ? <li key={k}>{String(v)}</li> : null))}</ul>
@@ -649,12 +686,19 @@ export function ArmPlanViewerV2(props: {
   onUpdatePlan?: (next: ArmPlan) => void;
   onToast?: (msg: string) => void;
   initialTab?: 'plan' | 'analysis' | 'edit' | 'notes' | 'export' | 'rules';
+  /** Стартовая неделя (например, текущая неделя плана с главной). */
+  initialWeek?: number;
   /** ARM-R22 флаг armRuntimeBridge: скрыть запуск недели в календарь/плеер. */
   runtimeEnabled?: boolean;
 }) {
   const { plan } = props;
   const weeks = plan.weeks || [];
-  const [week, setWeek] = useState<number>(() => Number(weeks[0]?.week) || 1);
+  const planProgress = useMemo(() => armPlanProgress(plan, localIsoDate()), [plan]);
+  const planStats = useMemo(() => armPlanStats(plan), [plan]);
+  const [week, setWeek] = useState<number>(() => {
+    const initial = Number(props.initialWeek ?? planProgress.currentWeek ?? weeks[0]?.week);
+    return Number.isFinite(initial) && initial > 0 ? initial : Number(weeks[0]?.week) || 1;
+  });
   const [tab, setTab] = useState<'plan' | 'analysis' | 'edit' | 'export' | 'notes' | 'rules'>(
     props.initialTab || 'plan',
   );
@@ -663,6 +707,8 @@ export function ArmPlanViewerV2(props: {
   const [exportMsg, setExportMsg] = useState<string | null>(null);
   const [variantMsg, setVariantMsg] = useState<string | null>(null);
   const [variantName, setVariantName] = useState('');
+  const [importText, setImportText] = useState('');
+  const [importMsg, setImportMsg] = useState<string | null>(null);
   const [runtimeMsg, setRuntimeMsg] = useState<string | null>(null);
   const [closedMsg, setClosedMsg] = useState<string | null>(null);
   const [saveProgMsg, setSaveProgMsg] = useState<string | null>(null);
@@ -671,6 +717,8 @@ export function ArmPlanViewerV2(props: {
   const [undoStack, setUndoStack] = useState<ArmPlan[]>([]);
   const [redoStack, setRedoStack] = useState<ArmPlan[]>([]);
   const [confirmDelEx, setConfirmDelEx] = useState<string | null>(null);
+  const [dragExKey, setDragExKey] = useState<string | null>(null);
+  const [dragSessionIdx, setDragSessionIdx] = useState<number | null>(null);
   const [swapTarget, setSwapTarget] = useState<{
     mode: 'swap' | 'add';
     sIdx: number;
@@ -690,7 +738,20 @@ export function ArmPlanViewerV2(props: {
   useEffect(() => {
     const onFinished = () => setFactRev((r) => r + 1);
     window.addEventListener('he-workout-finished', onFinished);
-    return () => window.removeEventListener('he-workout-finished', onFinished);
+    const onRestored = () => {
+      try {
+        setVariants(readArmVariantStore(typeof localStorage !== 'undefined' ? localStorage : null));
+      } catch {
+        /* ignore */
+      }
+    };
+    window.addEventListener('he-arm-storage-restored', onRestored);
+    window.addEventListener('he-arm-plan-saved', onRestored);
+    return () => {
+      window.removeEventListener('he-workout-finished', onFinished);
+      window.removeEventListener('he-arm-storage-restored', onRestored);
+      window.removeEventListener('he-arm-plan-saved', onRestored);
+    };
   }, []);
 
   const commitPlanEdit = (next: ArmPlan) => {
@@ -716,8 +777,7 @@ export function ArmPlanViewerV2(props: {
 
   const [variants, setVariants] = useState<ArmPlanVariantV2[]>(() => {
     try {
-      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(VARIANT_KEY) : null;
-      return raw ? normalizeArmVariants(JSON.parse(raw)) : [];
+      return readArmVariantStore(typeof localStorage !== 'undefined' ? localStorage : null);
     } catch {
       return [];
     }
@@ -791,9 +851,11 @@ export function ArmPlanViewerV2(props: {
         plan,
         facts,
         checkins,
-        week1Iso: String((plan.inputSnapshot as any)?.planStartWeek || ''),
+        week1Iso: armPlanStartIso(plan) || '',
         todayIso: localIsoDate(),
-        livePain: lp ? { maxElbow: Number(lp.maxElbow ?? lp.lastElbow), maxWrist: Number(lp.maxWrist ?? lp.lastWrist) } : null,
+        livePain: lp
+          ? { maxElbow: Number(lp.maxElbow ?? lp.lastElbow), maxWrist: Number(lp.maxWrist ?? lp.lastWrist) }
+          : null,
       });
     } catch {
       return null;
@@ -827,7 +889,7 @@ export function ArmPlanViewerV2(props: {
       else if (kind === 'ics')
         out = await saveTextFileApk(
           `arm-plan-${weeks.length}w.ics`,
-          buildArmIcs(plan, String((plan.inputSnapshot as any)?.planStartWeek || '') || undefined),
+          buildArmIcs(plan, armPlanStartIso(plan) || undefined, annotationLines),
           'text/calendar;charset=utf-8',
         );
       else if (kind === 'print') {
@@ -878,7 +940,7 @@ export function ArmPlanViewerV2(props: {
   const handleRuntime = () => {
     const res = writeArmRuntimeForWeek(plan, {
       week: Number(wk?.week) || 1,
-      startDate: String(plan.inputSnapshot?.planStartWeek || '') || localIsoDate(),
+      startDate: armPlanStartIso(plan) || localIsoDate(),
     });
     const msg = res.ok
       ? `Неделя ${wk?.week} передана в календарь/плеер (track: arm).`
@@ -889,7 +951,7 @@ export function ArmPlanViewerV2(props: {
 
   const handleStartDay = (sIdx: number) => {
     const res = writeArmRuntimeForDay(plan, Number(wk?.week) || 1, sIdx, {
-      startDate: String(plan.inputSnapshot?.planStartWeek || '') || localIsoDate(),
+      startDate: armPlanStartIso(plan) || localIsoDate(),
     });
     const msg = res.ok
       ? `День ${sIdx + 1} (нед ${wk?.week}) передан в плеер тренировки.`
@@ -913,13 +975,9 @@ export function ArmPlanViewerV2(props: {
   };
 
   const persistVariants = (next: ArmPlanVariantV2[]): boolean => {
-    setVariants(next);
-    try {
-      if (typeof localStorage !== 'undefined') localStorage.setItem(VARIANT_KEY, JSON.stringify(next));
-      return true;
-    } catch {
-      return false;
-    }
+    const saved = writeArmVariantStore(next, typeof localStorage !== 'undefined' ? localStorage : null);
+    if (saved) setVariants(readArmVariantStore(typeof localStorage !== 'undefined' ? localStorage : null));
+    return saved;
   };
 
   const saveVariant = () => {
@@ -937,17 +995,20 @@ export function ArmPlanViewerV2(props: {
     setVariantMsg(
       saved
         ? 'Вариант сохранён (с план-снимком).'
-        : 'Не удалось сохранить вариант: Storage переполнен/недоступен — после перезагрузки снимок пропадёт.',
+        : 'Не удалось сохранить вариант: Storage переполнен/недоступен — вариант не добавлен.',
     );
-    props.onToast?.(
-      saved
-        ? 'Вариант сохранён (с план-снимком).'
-        : 'Не удалось сохранить вариант (Storage); снимок остался только в памяти.',
-    );
+    props.onToast?.(saved ? 'Вариант сохранён (с план-снимком).' : 'Не удалось сохранить вариант (Storage).');
   };
 
   const loadVariant = (v: ArmPlanVariantV2) => {
     if (!v.plan) return;
+    const normalized = normalizeArmImportedPlan(v.plan);
+    if (!normalized.ok || !normalized.plan) {
+      const msg = `Вариант «${v.name}» не загружен: ${normalized.error || 'повреждённый план'}.`;
+      setVariantMsg(msg);
+      props.onToast?.(msg);
+      return;
+    }
     const restored = clonePlan(v.plan);
     props.onUpdatePlan?.(restored);
     if (restored.weeks?.some((w) => Number(w.week) === Number(v.week))) setWeek(Number(v.week));
@@ -956,8 +1017,62 @@ export function ArmPlanViewerV2(props: {
 
   const removeVariant = (id: string) => {
     const saved = persistVariants(variants.filter((v) => v.id !== id));
-    setVariantMsg(saved ? 'Вариант удалён.' : 'Вариант удалён из памяти, но не сохранён в Storage.');
-    props.onToast?.(saved ? 'Вариант удалён.' : 'Вариант удалён из памяти, но не сохранён в Storage.');
+    setVariantMsg(saved ? 'Вариант удалён.' : 'Не удалось удалить вариант из Storage.');
+    props.onToast?.(saved ? 'Вариант удалён.' : 'Не удалось удалить вариант из Storage.');
+  };
+
+  const runImport = () => {
+    const res = parseArmPlanImportJson(importText);
+    if (!res.ok) {
+      const msg = `Ошибка импорта: ${res.error || 'некорректный JSON'}`;
+      setImportMsg(msg);
+      props.onToast?.(msg);
+      return;
+    }
+    const warn = res.warnings.length ? ` (${res.warnings.join('; ')})` : '';
+    if (res.kind === 'variant' && res.variant) {
+      const v = res.variant;
+      const merged = [...variants.filter((x) => x.id !== v.id), v];
+      const saved = persistVariants(merged);
+      const msg = saved
+        ? `Вариант «${v.name}» импортирован${warn}.`
+        : `Вариант «${v.name}» разобран, но не сохранён в Storage${warn}.`;
+      setImportMsg(msg);
+      props.onToast?.(msg);
+      if (saved) setImportText('');
+      return;
+    }
+    if (res.kind === 'plan' && res.plan) {
+      props.onUpdatePlan?.(res.plan);
+      const extraWarnings = [...res.warnings];
+      if (res.annotations?.length) {
+        try {
+          const existing = loadArmAnnotations();
+          const byId = new Map<string, ArmAnnotation>();
+          for (const a of [...existing, ...res.annotations]) byId.set(a.id, a);
+          const savedAnns = saveArmAnnotations(Array.from(byId.values()));
+          if (savedAnns) {
+            setAnnotations(savedAnns);
+            setFactRev((r) => r + 1);
+            extraWarnings.push(`заметок импортировано: ${res.annotations.length}`);
+          } else {
+            extraWarnings.push('заметки не сохранены: нужно согласие ARM на локальное хранение');
+          }
+        } catch (e: any) {
+          extraWarnings.push(`заметки не импортированы: ${String(e?.message || e)}`);
+        }
+      }
+      const msg = `План импортирован: ${res.plan.weeks.length} нед, снимок пересчитан${
+        extraWarnings.length ? ` (${extraWarnings.join('; ')})` : ''
+      }.`;
+      setImportMsg(msg);
+      props.onToast?.(msg);
+      setImportText('');
+      return;
+    }
+    const msg = 'Не удалось распознать JSON как план или вариант.';
+    setImportMsg(msg);
+    props.onToast?.(msg);
   };
 
   return (
@@ -1015,10 +1130,54 @@ export function ArmPlanViewerV2(props: {
       {plan.validation && plan.validation.errors?.length ? (
         <ArmNotice tone="danger">Проверка плана: {plan.validation.errors.join('; ')}</ArmNotice>
       ) : null}
-      {/* Верхний баннер качества (0–100), живой боли и замкнутого цикла */}
-      <div className="av2-card av2-card-tight" data-arm="v2-plan-hud">
+      {(plan.validation as any)?.warnings?.length ? (
+        <ArmNotice tone="warn">
+          <div>{String(((plan.validation as any).warnings as string[])[0])}</div>
+          {((plan.validation as any).warnings as string[]).length > 1 ? (
+            <details>
+              <summary>Ещё предупреждений: {((plan.validation as any).warnings as string[]).length - 1}</summary>
+              <ul className="av2-list">
+                {((plan.validation as any).warnings as string[]).slice(1).map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </ArmNotice>
+      ) : null}
+      {Array.isArray((plan as any).safetyWarnings) && (plan as any).safetyWarnings.length ? (
+        <ArmNotice tone="warn">
+          <div>{String(((plan as any).safetyWarnings as string[])[0])}</div>
+          {((plan as any).safetyWarnings as string[]).length > 1 ? (
+            <details>
+              <summary>Ещё по безопасности: {((plan as any).safetyWarnings as string[]).length - 1}</summary>
+              <ul className="av2-list">
+                {((plan as any).safetyWarnings as string[]).slice(1, 8).map((w, i) => (
+                  <li key={i}>{String(w)}</li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </ArmNotice>
+      ) : null}
+      {/* Верхний баннер: прогресс, сводка, качество, боль и замкнутый цикл */}
+      <div className="av2-card av2-card-tight av2-plan-hud" data-arm="v2-plan-hud">
         <div className="av2-row av2-row-between">
           <div className="av2-row">
+            <ArmBadge
+              tone={planProgress.status === 'active' ? 'ok' : planProgress.status === 'completed' ? 'info' : 'muted'}
+            >
+              {planProgress.status === 'active'
+                ? `Идёт неделя ${planProgress.currentWeek} из ${planStats.weeks}${
+                    planProgress.weekPhase ? ` · ${armRu(ARM_PHASE_RU, planProgress.weekPhase)}` : ''
+                  }`
+                : planProgress.status === 'before' && planProgress.daysUntilStart != null
+                  ? `Старт ${formatArmIsoDateRu(planProgress.startIso)} · через ${planProgress.daysUntilStart} дн.`
+                  : planProgress.status === 'completed'
+                    ? 'План завершён'
+                    : 'Дата старта не задана'}
+            </ArmBadge>
+            {planProgress.startIso ? <ArmBadge>Старт: {formatArmIsoDateRu(planProgress.startIso)}</ArmBadge> : null}
             {planScore ? (
               <button
                 type="button"
@@ -1045,6 +1204,28 @@ export function ArmPlanViewerV2(props: {
             </button>
           ) : null}
         </div>
+        <div className="av2-stat-grid av2-stat-grid-4" data-arm="v2-plan-stats">
+          <div className="av2-stat">
+            <div className="av2-stat-val">{planStats.totalSessions}</div>
+            <div className="av2-cap">сессий · {planStats.weeks} нед</div>
+          </div>
+          <div className="av2-stat">
+            <div className="av2-stat-val">{planStats.totalSets}</div>
+            <div className="av2-cap">сетов всего</div>
+          </div>
+          <div className="av2-stat">
+            <div className="av2-stat-val">
+              {planStats.peakWeek != null ? `Н${planStats.peakWeek} · ${planStats.peakSets}` : '—'}
+            </div>
+            <div className="av2-cap">пик объёма</div>
+          </div>
+          <div className="av2-stat">
+            <div className="av2-stat-val">
+              {planStats.avgSessionMinutes != null ? `${planStats.avgSessionMinutes} мин` : '—'}
+            </div>
+            <div className="av2-cap">средняя сессия</div>
+          </div>
+        </div>
         {scoreOpen && planScore ? (
           <div className="av2-grid2" style={{ marginTop: 8 }}>
             {Object.entries(planScore.subscores || {}).map(([k, sub]) => (
@@ -1060,7 +1241,7 @@ export function ArmPlanViewerV2(props: {
           </div>
         ) : null}
       </div>
-      <div className="av2-tabs" role="tablist" aria-label="Разделы плана">
+      <div className="av2-tabs av2-scroll-row" role="tablist" aria-label="Разделы плана">
         {(
           [
             ['plan', 'План'],
@@ -1083,7 +1264,7 @@ export function ArmPlanViewerV2(props: {
           </button>
         ))}
       </div>
-      <div className="av2-weeks" role="group" aria-label="Недели плана" style={{ marginBottom: 12 }}>
+      <div className="av2-weeks av2-scroll-row" role="group" aria-label="Недели плана" style={{ marginBottom: 12 }}>
         {weeks.map((w) => (
           <button
             key={w.week}
@@ -1094,7 +1275,13 @@ export function ArmPlanViewerV2(props: {
           >
             <span>Н{w.week}</span>
             <span>{allWeekSets(plan, Number(w.week))} сет.</span>
-            <span>{w.deload ? 'делод' : w.phase === 'peaking' ? 'пик' : w.phase === 'deload' ? 'делод' : ''}</span>
+            <span>
+              {w.deload || w.phase === 'deload'
+                ? 'делод'
+                : w.phase === 'peaking'
+                  ? 'пик'
+                  : armRu(ARM_PHASE_RU, w.phase)}
+            </span>
           </button>
         ))}
       </div>
@@ -1106,6 +1293,7 @@ export function ArmPlanViewerV2(props: {
               <div>
                 <strong>Неделя {wk.week}</strong> · {armRu(ARM_PHASE_RU, wk.phase)} ·{' '}
                 {allWeekSets(plan, Number(wk.week))} сетов
+                {wk.deload ? ' · разгрузочная' : ''}
               </div>
               <button
                 type="button"
@@ -1119,98 +1307,196 @@ export function ArmPlanViewerV2(props: {
             </div>
             {wk.note ? <p className="av2-sub">{wk.note}</p> : null}
           </div>
-          {(wk.sessions || []).map((sess, sIdx) => (
-            <div key={sIdx} className="av2-session">
-              <div className="av2-row av2-row-between">
-                <div>
-                  <strong>{armSessionLabelRu(sess.sessionTag)}</strong>{' '}
-                  <span className="av2-sub">
-                    · {armRu(ARM_CHARACTER_RU, sess.character)}{' '}
-                    {sess.durationMin ? `· ~${Math.round(sess.durationMin)} мин` : ''}
-                  </span>
-                </div>
-                <div className="av2-row">
-                  {props.runtimeEnabled !== false ? (
+          <div className="av2-card av2-card-tight av2-calendar" data-arm="v2-week-calendar">
+            <div className="av2-row av2-row-between" style={{ marginBottom: 8 }}>
+              <strong>Календарь недели · перетащите сессию на день</strong>
+              <span className="av2-hint">или кнопками ◀ ▶ (клавиатура/телефон)</span>
+            </div>
+            <div className="av2-cal-grid">
+              {[1, 2, 3, 4, 5, 6, 7].map((day) => {
+                const daySessions = (wk.sessions || [])
+                  .map((sess, sIdx) => ({ sess, sIdx, d: Math.min(7, Math.max(1, Number(sess.day) || sIdx + 1)) }))
+                  .filter((x) => x.d === day);
+                return (
+                  <div
+                    key={day}
+                    className="av2-cal-day"
+                    data-arm="v2-cal-day"
+                    data-day={day}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      try {
+                        e.dataTransfer.dropEffect = 'move';
+                      } catch {
+                        /* ignore */
+                      }
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      let raw: any = dragSessionIdx;
+                      if (raw == null) {
+                        try {
+                          raw = Number(e.dataTransfer?.getData('text/plain'));
+                        } catch {
+                          raw = null;
+                        }
+                      }
+                      const idx = Number(raw);
+                      setDragSessionIdx(null);
+                      if (Number.isFinite(idx) && idx >= 0 && idx < (wk.sessions || []).length) {
+                        commitPlanEdit(moveSessionToDay(plan, Number(wk.week), idx, day));
+                      }
+                    }}
+                  >
+                    <div className="av2-cal-day-title">Д{day}</div>
+                    {daySessions.length ? (
+                      daySessions.map(({ sess, sIdx }) => (
+                        <div
+                          key={sIdx}
+                          className="av2-cal-session"
+                          draggable
+                          data-arm="v2-cal-session"
+                          onDragStart={(e) => {
+                            setDragSessionIdx(sIdx);
+                            try {
+                              e.dataTransfer?.setData('text/plain', String(sIdx));
+                              if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+                            } catch {
+                              /* ignore */
+                            }
+                          }}
+                          onDragEnd={() => setDragSessionIdx(null)}
+                        >
+                          <span>{armSessionLabelRu(sess.sessionTag)}</span>
+                          <span className="av2-row" style={{ gap: 4 }}>
+                            <button
+                              type="button"
+                              className="av2-btn av2-btn-ghost av2-cal-btn"
+                              disabled={day <= 1}
+                              aria-label={`Сессия ${sIdx + 1}: на день раньше`}
+                              onClick={() => commitPlanEdit(moveSessionToDay(plan, Number(wk.week), sIdx, day - 1))}
+                            >
+                              ◀
+                            </button>
+                            <button
+                              type="button"
+                              className="av2-btn av2-btn-ghost av2-cal-btn"
+                              disabled={day >= 7}
+                              aria-label={`Сессия ${sIdx + 1}: на день позже`}
+                              onClick={() => commitPlanEdit(moveSessionToDay(plan, Number(wk.week), sIdx, day + 1))}
+                            >
+                              ▶
+                            </button>
+                          </span>
+                        </div>
+                      ))
+                    ) : (
+                      <span className="av2-hint">свободно</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          {(wk.sessions || []).map((sess, sIdx) => {
+            const sessLabel = armSessionLabelRu(sess.sessionTag);
+            const sessChar = armCharacterRu(sess.character);
+            const showChar = !!sessChar && !sessLabel.toLowerCase().includes(sessChar.toLowerCase());
+            return (
+              <div key={sIdx} className="av2-session">
+                <div className="av2-row av2-row-between">
+                  <div>
+                    <strong>{sessLabel}</strong>{' '}
+                    <span className="av2-sub">
+                      {showChar ? `· ${sessChar} ` : ''}
+                      {sess.durationMin ? `· ~${Math.round(sess.durationMin)} мин` : ''}
+                    </span>
+                  </div>
+                  <div className="av2-row">
+                    {props.runtimeEnabled !== false ? (
+                      <button
+                        type="button"
+                        className="av2-btn"
+                        onClick={() => handleStartDay(sIdx)}
+                        aria-label={`Начать день ${sIdx + 1}`}
+                      >
+                        ▶ Начать день {sIdx + 1}
+                      </button>
+                    ) : null}
                     <button
                       type="button"
-                      className="av2-btn"
-                      onClick={() => handleStartDay(sIdx)}
-                      aria-label={`Начать день ${sIdx + 1}`}
+                      className="av2-btn av2-btn-ghost"
+                      onClick={() =>
+                        setWhyTarget({
+                          scope: 'session',
+                          week: Number(wk.week),
+                          sessionIdx: sIdx,
+                          sessionRefs: (sess as any).explanationRefs,
+                          title: 'Почему эта сессия',
+                        })
+                      }
                     >
-                      ▶ Начать день {sIdx + 1}
+                      Почему?
                     </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="av2-btn av2-btn-ghost"
-                    onClick={() =>
-                      setWhyTarget({
-                        scope: 'session',
-                        week: Number(wk.week),
-                        sessionIdx: sIdx,
-                        sessionRefs: (sess as any).explanationRefs,
-                        title: 'Почему эта сессия',
-                      })
-                    }
-                  >
-                    Почему?
-                  </button>
+                  </div>
                 </div>
-              </div>
-              {sess.note ? <p className="av2-sub">{sess.note}</p> : null}
-              {(sess.exercises || []).map((ex, eIdx) => (
-                <div key={`${ex.exerciseId || ex.name}-${eIdx}`} className="av2-ex">
-                  <div className="av2-ex-head">
-                    <span className="av2-ex-name">{ex.name}</span>
-                    <div className="av2-row">
-                      <button
-                        type="button"
-                        className="av2-btn av2-btn-ghost"
-                        aria-label={`Заменить: ${ex.name}`}
-                        onClick={() =>
-                          setSwapTarget({
-                            mode: 'swap',
-                            sIdx,
-                            eIdx,
-                            muscle: String(ex.muscle || ''),
-                            exerciseId: ex.exerciseId,
-                          })
-                        }
-                      >
-                        ⇄
-                      </button>
-                      <button
-                        type="button"
-                        className="av2-why-btn"
-                        aria-label={`Почему это упражнение: ${ex.name}`}
-                        onClick={() =>
-                          setWhyTarget({
-                            scope: 'exercise',
-                            week: Number(wk.week),
-                            sessionIdx: sIdx,
-                            ex,
-                            title: `Почему: ${ex.name}`,
-                          })
-                        }
-                      >
-                        ?
-                      </button>
+                {sess.note ? <p className="av2-sub">{sess.note}</p> : null}
+                {(sess.exercises || []).map((ex, eIdx) => (
+                  <div key={`${ex.exerciseId || ex.name}-${eIdx}`} className="av2-ex">
+                    <div className="av2-ex-head">
+                      <span className="av2-ex-name">{ex.name}</span>
+                      <div className="av2-row">
+                        <button
+                          type="button"
+                          className="av2-btn av2-btn-ghost"
+                          aria-label={`Заменить: ${ex.name}`}
+                          onClick={() =>
+                            setSwapTarget({
+                              mode: 'swap',
+                              sIdx,
+                              eIdx,
+                              muscle: String(ex.muscle || ''),
+                              exerciseId: ex.exerciseId,
+                            })
+                          }
+                        >
+                          ⇄
+                        </button>
+                        <button
+                          type="button"
+                          className="av2-why-btn"
+                          aria-label={`Почему это упражнение: ${ex.name}`}
+                          onClick={() =>
+                            setWhyTarget({
+                              scope: 'exercise',
+                              week: Number(wk.week),
+                              sessionIdx: sIdx,
+                              ex,
+                              title: `Почему: ${ex.name}`,
+                            })
+                          }
+                        >
+                          ?
+                        </button>
+                      </div>
+                    </div>
+                    <div className="av2-ex-meta">
+                      <span>
+                        {ex.sets}×{ex.repsRange?.[0]}–{ex.repsRange?.[1]}
+                      </span>
+                      <span>RIR {ex.rir}</span>
+                      <span>{armExerciseLoadText(ex)}</span>
+                      {ex.restSeconds ? <span>отдых {ex.restSeconds} с</span> : null}
+                      <span>{ARM_MUSCLE_RU[String(ex.muscle)] || ex.muscle}</span>
+                      {ex.role === 'primary' ? <ArmBadge tone="info">основное</ArmBadge> : null}
+                      {ex.role && ex.role !== 'primary' ? <ArmBadge>{armRu(ARM_ROLE_RU, ex.role)}</ArmBadge> : null}
+                      {ex.isTable ? <ArmBadge>стол</ArmBadge> : null}
                     </div>
                   </div>
-                  <div className="av2-ex-meta">
-                    <span>
-                      {ex.sets}×{ex.repsRange?.[0]}–{ex.repsRange?.[1]}
-                    </span>
-                    <span>RIR {ex.rir}</span>
-                    <span>{ex.workSets?.[0]?.weight ? `${ex.workSets[0].weight} кг` : 'без внешнего веса'}</span>
-                    <span>{ARM_MUSCLE_RU[String(ex.muscle)] || ex.muscle}</span>
-                    {ex.role === 'primary' ? <ArmBadge tone="info">основное</ArmBadge> : null}
-                    {ex.isTable ? <ArmBadge>стол</ArmBadge> : null}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ))}
+                ))}
+              </div>
+            );
+          })}
         </div>
       ) : null}
 
@@ -1393,21 +1679,57 @@ export function ArmPlanViewerV2(props: {
             <div key={sIdx} className="av2-session">
               <div className="av2-row av2-row-between" style={{ marginBottom: 6 }}>
                 <strong>{armSessionLabelRu(sess.sessionTag)}</strong>
-                <button
-                  type="button"
-                  className="av2-btn"
-                  onClick={() => setSwapTarget({ mode: 'add', sIdx })}
-                >
+                <button type="button" className="av2-btn" onClick={() => setSwapTarget({ mode: 'add', sIdx })}>
                   + Добавить упражнение
                 </button>
               </div>
               {(sess.exercises || []).map((ex, eIdx) => {
                 const delKey = `${wk!.week}-${sIdx}-${eIdx}`;
+                const dragKey = `${sIdx}:${eIdx}`;
                 const ws0 = ex.workSets?.[0];
                 return (
                   <div
                     key={`${ex.exerciseId || ex.name}-${eIdx}`}
-                    className="av2-stack"
+                    className={`av2-stack av2-edit-ex${dragExKey === dragKey ? ' av2-drag-active' : ''}`}
+                    data-arm="v2-edit-exercise"
+                    draggable
+                    title="Перетащите упражнение для перестановки; доступны кнопки ↑/↓"
+                    onDragStart={(e) => {
+                      setDragExKey(dragKey);
+                      try {
+                        e.dataTransfer?.setData('application/x-arm-ex', dragKey);
+                        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+                      } catch {
+                        /* ignore */
+                      }
+                    }}
+                    onDragEnd={() => setDragExKey(null)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      try {
+                        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                      } catch {
+                        /* ignore */
+                      }
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      let raw: string | null = dragExKey;
+                      if (!raw) {
+                        try {
+                          raw = e.dataTransfer?.getData('application/x-arm-ex') || null;
+                        } catch {
+                          raw = null;
+                        }
+                      }
+                      setDragExKey(null);
+                      const m = /^(\d+):(\d+)$/.exec(String(raw || ''));
+                      if (!m) return;
+                      const fromS = Number(m[1]);
+                      const fromE = Number(m[2]);
+                      if (fromS === sIdx && fromE === eIdx) return;
+                      commitPlanEdit(moveExerciseTo(plan, Number(wk!.week), fromS, fromE, sIdx, eIdx));
+                    }}
                     style={{ padding: '10px 0', borderTop: '1px solid var(--av2-line)', gap: 8 }}
                   >
                     <div className="av2-row av2-row-between">
@@ -1607,7 +1929,7 @@ export function ArmPlanViewerV2(props: {
             {variants.length ? (
               <ul>
                 {variants
-                  .slice(-5)
+                  .slice()
                   .reverse()
                   .map((v) => (
                     <li key={v.id} data-arm="v2-variant">
@@ -1752,6 +2074,41 @@ export function ArmPlanViewerV2(props: {
             aria-label="Предпросмотр экспорта"
             style={{ minHeight: 260 }}
           />
+          <div className="av2-card av2-card-tight av2-import-card" data-arm="v2-plan-import">
+            <h3 className="av2-card-title">Импорт JSON плана или варианта</h3>
+            <p className="av2-sub">
+              Вставьте JSON из экспорта ARM, резервной копии плана или сохранённого варианта. План проверится,
+              нормализуется и получит свежий снимок/объяснения; вариант попадёт в список вариантов (вкладка «Правка»).
+            </p>
+            <label className="av2-field">
+              <span className="av2-label">JSON плана или варианта</span>
+              <textarea
+                className="av2-textarea"
+                value={importText}
+                onChange={(e) => setImportText(e.target.value)}
+                placeholder='{"weeks":[…]} или {"name":"Вариант","plan":{"weeks":[…]}}'
+                aria-label="Импорт JSON плана или варианта"
+              />
+            </label>
+            <div className="av2-row" style={{ marginTop: 8 }}>
+              <button
+                type="button"
+                className="av2-btn av2-btn-primary"
+                onClick={runImport}
+                disabled={!importText.trim()}
+              >
+                Импортировать
+              </button>
+              {importText.trim() ? (
+                <button type="button" className="av2-btn av2-btn-ghost" onClick={() => setImportText('')}>
+                  Очистить поле
+                </button>
+              ) : null}
+            </div>
+            {importMsg ? (
+              <ArmNotice tone={/Ошибка|не удалось/i.test(importMsg) ? 'warn' : 'ok'}>{importMsg}</ArmNotice>
+            ) : null}
+          </div>
         </div>
       ) : null}
 
@@ -1761,7 +2118,9 @@ export function ArmPlanViewerV2(props: {
         title={swapTarget?.mode === 'add' ? 'Добавить упражнение' : 'Замена упражнения'}
         targetMuscle={swapTarget?.muscle}
         currentExerciseId={swapTarget?.exerciseId}
-        equipment={Array.isArray((plan.inputSnapshot as any)?.equipment) ? (plan.inputSnapshot as any).equipment : undefined}
+        equipment={
+          Array.isArray((plan.inputSnapshot as any)?.equipment) ? (plan.inputSnapshot as any).equipment : undefined
+        }
         technique={String(plan.technique || '')}
         level={String(plan.level || 'intermediate')}
         avoidAxialLoad={!!(plan.inputSnapshot as any)?.avoidAxialLoad}
@@ -1771,7 +2130,9 @@ export function ArmPlanViewerV2(props: {
             commitPlanEdit(addExerciseToSession(plan, Number(wk.week), swapTarget.sIdx, ex));
             props.onToast?.(`Добавлено: ${ex.name}`);
           } else if (swapTarget.eIdx != null) {
-            commitPlanEdit(swapExerciseInPlan(plan, Number(wk.week), swapTarget.sIdx, swapTarget.eIdx, ex, propagateAll));
+            commitPlanEdit(
+              swapExerciseInPlan(plan, Number(wk.week), swapTarget.sIdx, swapTarget.eIdx, ex, propagateAll),
+            );
             props.onToast?.(`Заменено на: ${ex.name}`);
           }
         }}

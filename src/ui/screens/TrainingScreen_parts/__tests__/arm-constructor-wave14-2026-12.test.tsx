@@ -167,7 +167,9 @@ describe('ARM wave 14: normalizeImportedArmPlan', () => {
         weeks: [{ week: 1, sessions: [{ exercises: null }] }],
       }).ok,
     ).toBe(false);
-    expect(normalizeImportedArmPlan({ weeks: [{ week: 1, sessions: [] }] }).ok).toBe(false);
+    const noPattern = normalizeImportedArmPlan({ weeks: [{ week: 1, sessions: [] }] });
+    expect(noPattern.ok).toBe(true);
+    if (noPattern.ok) expect(noPattern.plan.pattern?.name).toBeTruthy();
   });
 
   it('гигантские sets/workSets ограничиваются 200 с предупреждением (не вешают WebView), >52 недель отклоняется', () => {

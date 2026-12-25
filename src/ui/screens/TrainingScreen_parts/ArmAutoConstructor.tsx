@@ -8,6 +8,7 @@
  * DOM-контракты (классы .ad-*, data-arm хуки, строки, aria) сохранены.
  */
 import React, { useMemo, useState, useEffect } from 'react';
+import { readArmVariantStore, writeArmVariantStore } from '../../../engines/arm/arm-variants';
 import {
   applyArmReturnToLoadCapsToPlan,
   buildArmPlan,
@@ -895,25 +896,60 @@ function rirTint(rir: any): React.CSSProperties {
 
 /* ── №2 Варианты арм-планов (как bb-plans-store, легче): сохранить текущий
  * (с применёнными правками), загрузить, удалить. Кап 10, старый вытесняется. ── */
-const ARM_VARIANTS_KEY = 'he_arm_plan_variants';
 export type ArmPlanVariant = { id: string; name: string; dateIso: string; plan: any };
 export function loadArmVariants(): ArmPlanVariant[] {
   try {
-    const raw = localStorage.getItem(ARM_VARIANTS_KEY);
-    const arr = raw ? JSON.parse(raw) : [];
-    // Wave 14: не отбрасываем молча вариант с битыми weeks — покажем его в списке
-    // и честно откажем при загрузке (иначе пользователь не узнает, почему пропал).
-    return Array.isArray(arr)
-      ? arr.filter((v) => v && v.plan && typeof v.plan === 'object' && !Array.isArray(v.plan))
-      : [];
+    // Порядок legacy-UI: новые сверху. Берём permissive legacy-записи (включая
+    // варианты с повреждёнными weeks — их показываем и честно отказываем при
+    // загрузке), затем добавляем v2-only записи из общего хранилища.
+    const legacyRaw = localStorage.getItem('he_arm_plan_variants');
+    let legacyList: ArmPlanVariant[] = [];
+    if (legacyRaw) {
+      try {
+        const arr = JSON.parse(legacyRaw);
+        if (Array.isArray(arr)) {
+          // зеркало пишется в порядке старые→новые; UI ждёт новые сверху
+          legacyList = arr
+            .filter((v) => v && typeof v === 'object' && v.plan && typeof v.plan === 'object' && !Array.isArray(v.plan))
+            .map((v: any) => ({
+              id: String(v.id),
+              name: String(v.name || 'Вариант'),
+              dateIso: String(v.dateIso || v.savedAtIso || ''),
+              plan: v.plan,
+            }))
+            .reverse();
+        }
+      } catch {
+        legacyList = [];
+      }
+    }
+    const shared = readArmVariantStore(typeof localStorage !== 'undefined' ? localStorage : null)
+      .filter((v) => !!v.plan)
+      .map((v) => ({ id: v.id, name: v.name, dateIso: v.savedAtIso || v.dateIso || '', plan: v.plan }));
+    const seen = new Set(legacyList.map((v) => v.id));
+    const extra = shared.filter((v) => !seen.has(v.id)).reverse();
+    return [...legacyList, ...extra].slice(0, 10);
   } catch {
     return [];
   }
 }
 export function saveArmVariants(list: ArmPlanVariant[]): boolean {
   try {
-    localStorage.setItem(ARM_VARIANTS_KEY, JSON.stringify(list.slice(0, 10)));
-    return true;
+    const arr = Array.isArray(list) ? list.slice(0, 10) : [];
+    // legacy-список хранит новые сверху; канон v2 — старые→новые (slice(-10)).
+    const canonical = arr
+      .slice()
+      .reverse()
+      .map((v) => ({
+        id: v.id,
+        name: v.name,
+        sets: 0,
+        week: 1,
+        savedAtIso: v.dateIso,
+        dateIso: v.dateIso,
+        plan: v.plan,
+      }));
+    return writeArmVariantStore(canonical, typeof localStorage !== 'undefined' ? localStorage : null);
   } catch {
     // P2-12 было→стало: quota/приватный режим больше не «сохранено» — UI обязан
     // показать ошибку, а не врать успехом.
@@ -954,10 +990,12 @@ export function normalizeImportedArmPlan(raw: unknown): { ok: true; plan: any } 
       if (importWarnings.length < 10) importWarnings.push(msg);
     };
     const patternRaw = src.pattern;
-    if (!patternRaw || typeof patternRaw !== 'object' || Array.isArray(patternRaw)) {
-      return { ok: false, error: 'в плане нет pattern' };
-    }
-    const pattern: any = { ...(patternRaw as any) };
+    // Импорт v2/экспортированного плана может не иметь legacy-pattern:
+    // подставляем безопасный pattern вместо отказа (v2 использует autoSplit).
+    const pattern: any =
+      patternRaw && typeof patternRaw === 'object' && !Array.isArray(patternRaw)
+        ? { ...(patternRaw as any) }
+        : { id: 'imported', name: 'Импортированный план', schedule: [] };
     if (typeof pattern.name !== 'string' || !pattern.name.trim()) {
       pattern.name = String(pattern.id || 'План');
     }

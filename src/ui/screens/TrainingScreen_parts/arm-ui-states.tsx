@@ -1,6 +1,24 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useId, useRef } from 'react';
 import './arm-design.css';
 import './arm-design-v2.css';
+
+/** Прокрутить внешний контейнер приложения (не только window) к началу ARM-планировщика. */
+export function armScrollTop() {
+  try {
+    if (typeof document === 'undefined') return;
+    if (/jsdom/i.test(String(globalThis.navigator?.userAgent || ''))) return;
+    const root = document.querySelector('[data-arm="v2-app"], [data-arm="v2-library"], [data-arm="v2-plan-viewer"]');
+    let node: HTMLElement | null = root?.parentElement || null;
+    while (node) {
+      if (node.scrollHeight > node.clientHeight + 2 && node.scrollTop > 0) node.scrollTop = 0;
+      node = node.parentElement;
+    }
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' });
+    (root as HTMLElement | null)?.scrollIntoView?.({ block: 'start', inline: 'nearest' });
+  } catch {
+    /* прокрутка — не критично */
+  }
+}
 
 /** ARM-R10: состояния/ошибки/уведомления/переключатель режимов (без raw hex и banned API). */
 
@@ -173,14 +191,37 @@ export function ArmSheet(props: {
   tabs?: React.ReactNode;
 }) {
   const closeRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const prevFocus = useRef<Element | null>(null);
+  const onCloseRef = useRef(props.onClose);
+  onCloseRef.current = props.onClose;
+  const titleId = useId();
   useEffect(() => {
     if (!props.open) return;
     prevFocus.current = typeof document !== 'undefined' ? document.activeElement : null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        props.onClose();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const nodes = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+        if (!nodes.length) return;
+        const first = nodes[0];
+        const last = nodes[nodes.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey && (active === first || !dialogRef.current.contains(active))) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && (active === last || !dialogRef.current.contains(active))) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     document.addEventListener('keydown', onKey);
@@ -194,26 +235,30 @@ export function ArmSheet(props: {
         /* ignore */
       }
     };
-  }, [props.open, props.onClose]);
-  const onBackdrop = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      if (e.target === e.currentTarget) props.onClose();
-    },
-    [props.onClose],
-  );
+  }, [props.open, titleId]);
+  const onBackdrop = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target === e.currentTarget) onCloseRef.current();
+  }, []);
   if (!props.open) return null;
   return (
     <div className="av2-sheet-backdrop" onClick={onBackdrop} data-arm="v2-sheet">
-      <div className="av2-sheet" role="dialog" aria-modal="true" aria-label={props.title}>
+      <div
+        ref={dialogRef}
+        className="av2-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-label={props.title}
+      >
         <div className="av2-row av2-row-between" style={{ marginBottom: 12 }}>
-          <h2 className="av2-card-title" style={{ margin: 0 }}>
+          <h2 id={titleId} className="av2-card-title" style={{ margin: 0 }}>
             {props.title}
           </h2>
           <button
             ref={closeRef}
             type="button"
             className="av2-btn av2-btn-ghost"
-            onClick={props.onClose}
+            onClick={() => onCloseRef.current()}
             aria-label="Закрыть"
           >
             ✕

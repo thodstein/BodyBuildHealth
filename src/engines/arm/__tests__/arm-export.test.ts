@@ -111,8 +111,8 @@ describe('arm-export', () => {
       ],
     };
     const ics = buildArmIcs(p, '2026-09-01');
-    const d7 = ics.match(/UID:arm-1-7@bbhealth\r\nDTSTAMP:\d{8}T\d{6}Z\r\nDTSTART;VALUE=DATE:(\d{8})\r\n/);
-    const d8 = ics.match(/UID:arm-1-8@bbhealth\r\nDTSTAMP:\d{8}T\d{6}Z\r\nDTSTART;VALUE=DATE:(\d{8})\r\n/);
+    const d7 = ics.match(/UID:arm-1-7-A@bbhealth\r\nDTSTAMP:\d{8}T\d{6}Z\r\nDTSTART;VALUE=DATE:(\d{8})\r\n/);
+    const d8 = ics.match(/UID:arm-1-8-LegsCore@bbhealth\r\nDTSTAMP:\d{8}T\d{6}Z\r\nDTSTART;VALUE=DATE:(\d{8})\r\n/);
     expect(d7?.[1]).toBeTruthy();
     expect(d8?.[1]).toBe(d7?.[1]); // clamp 1..7, а не восьмой день
   });
@@ -131,7 +131,7 @@ describe('arm-export', () => {
       ],
     };
     const ics = buildArmIcs(p, '2026-09-01');
-    expect(ics).toContain('UID:arm-1-7@bbhealth');
+    expect(ics).toContain('UID:arm-1-7-A@bbhealth');
     expect(ics).toContain('UID:arm-1-7-Test@bbhealth');
   });
   it('ics escaping', () => {

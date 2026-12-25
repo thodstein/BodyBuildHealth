@@ -8,6 +8,7 @@ import {
 import { saveCsvApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { ArmBadge, ArmNotice } from './arm-ui-states';
 import { ARM_PHASE_RU, armRu } from './arm-labels-ru';
+import { formatArmIsoDateRu } from '../../../engines/arm/arm-plan-progress';
 
 export function ArmAnnualTimelineV2(props: {
   initialWeeks?: number;
@@ -24,19 +25,25 @@ export function ArmAnnualTimelineV2(props: {
         .map((p) => `${p.week}:${p.priority || 'B'}:${p.name || `Старт (нед ${p.week})`}`)
         .join('\n');
     }
-    return '8:A:Главный старт\n16:B:Второй старт';
+    return '';
   });
   const [exportMsg, setExportMsg] = useState<string | null>(null);
-  const peaks = useMemo<ArmAnnualPeakInput[]>(() => {
+  const { peaks, invalidLines } = useMemo<{ peaks: ArmAnnualPeakInput[]; invalidLines: string[] }>(() => {
     const out: ArmAnnualPeakInput[] = [];
-    for (const line of peakText.split(/\r?\n/)) {
+    const bad: string[] = [];
+    for (const rawLine of peakText.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
       const [w, pr, ...name] = line.split(':');
       const week = Number(w);
-      if (!Number.isFinite(week) || week <= 0) continue;
+      if (!Number.isFinite(week) || week <= 0 || !pr) {
+        bad.push(line);
+        continue;
+      }
       const priority = pr === 'A' || pr === 'B' || pr === 'C' ? pr : 'B';
       out.push({ week, priority, name: name.join(':').trim() || `Старт (нед ${week})` });
     }
-    return out;
+    return { peaks: out, invalidLines: bad };
   }, [peakText]);
   const model = useMemo(
     () => buildArmAnnualTimeline({ weeks, startDate: startDate || undefined, peaks }),
@@ -85,15 +92,15 @@ export function ArmAnnualTimelineV2(props: {
             />
           </label>
           <label className="av2-field">
-            <span className="av2-label">Дата старта (YYYY-MM-DD, необязательно)</span>
+            <span className="av2-label">Дата старта</span>
             <input
               className="av2-input"
-              inputMode="numeric"
-              placeholder="2027-01-04"
+              type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value.trim())}
               aria-label="Дата старта года"
             />
+            <span className="av2-hint">Необязательно; нужна для дат пиков и блоков в календаре.</span>
           </label>
         </div>
         <label className="av2-field" style={{ marginTop: 12 }}>
@@ -103,9 +110,19 @@ export function ArmAnnualTimelineV2(props: {
             value={peakText}
             onChange={(e) => setPeakText(e.target.value)}
             aria-label="Пики года"
+            placeholder={'8:A:Главный старт\n16:B:Второй старт'}
           />
+          <span className="av2-hint">
+            Пусто — пиков нет, только блоки. Пример: 8:A:Чемпионат мира (нед 8, приоритет A).
+          </span>
         </label>
       </div>
+      {invalidLines.length ? (
+        <ArmNotice tone="warn">
+          Пропущено строк ({invalidLines.length}): {invalidLines.slice(0, 3).join(' · ')} — нужен формат
+          неделя:приоритет:название.
+        </ArmNotice>
+      ) : null}
       {model.warnings.length ? <ArmNotice tone="warn">{model.warnings.join(' · ')}</ArmNotice> : null}
       <div className="av2-card">
         <h3 className="av2-card-title">Таймлайн</h3>
@@ -115,7 +132,7 @@ export function ArmAnnualTimelineV2(props: {
               key={w.week}
               role="listitem"
               className="av2-week-btn"
-              title={`Н${w.week}: ${w.phase}${w.dateIso ? ` · ${w.dateIso}` : ''}${w.peak ? ` · пик ${w.peak.name}` : ''}`}
+              title={`Н${w.week}: ${armRu(ARM_PHASE_RU, w.phase)}${w.dateIso ? ` · ${formatArmIsoDateRu(w.dateIso)}` : ''}${w.peak ? ` · пик ${w.peak.name}` : ''}`}
               style={{ cursor: 'default' }}
             >
               <span>Н{w.week}</span>

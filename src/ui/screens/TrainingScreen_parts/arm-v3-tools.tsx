@@ -34,6 +34,7 @@ import {
   listArmBackupKeys,
   type ArmBackupSummary,
 } from '../../../engines/arm/arm-backup.engine';
+import { migrateArmStorage } from '../../../engines/arm/arm-storage-migrations';
 import { ArmNotice } from './arm-ui-states';
 
 type OutcomeLabel = ReturnType<typeof shareOutcomeLabel>;
@@ -688,11 +689,29 @@ export function ArmBackupRestoreCard() {
       kv.touchKvKeys(keys);
       const changed = await kv.syncKvNow();
       const st = kv.getKvSyncState();
+      const statusLabel: Record<string, string> = {
+        idle: 'ожидание',
+        syncing: 'синхронизация',
+        synced: 'синхронизировано',
+        error: 'ошибка',
+        offline: 'офлайн',
+        disabled: 'выключено',
+        ready: 'готово',
+        pending: 'в очереди',
+      };
+      if (changed > 0) {
+        try {
+          window.dispatchEvent(new Event('he-arm-plan-saved'));
+          window.dispatchEvent(new Event('he-arm-storage-restored'));
+        } catch {
+          /* событие не критично */
+        }
+      }
       setCloudInfo(
         `Синхронизация ARM: ключей отмечено ${keys.length}${
           skippedHealth > 0 ? ` (health-ключи не отправлены без согласия ARM: ${skippedHealth})` : ''
-        }; получено изменений ${changed}; статус: ${st.status}${
-          st.lastSyncAt ? `, последний синк ${new Date(st.lastSyncAt).toLocaleString()}` : ''
+        }; получено изменений ${changed}; статус: ${statusLabel[String(st.status)] || 'состояние обновлено'}${
+          st.lastSyncAt ? `, последняя синхронизация ${new Date(st.lastSyncAt).toLocaleString()}` : ''
         }.`,
       );
     } catch (e: any) {
@@ -748,6 +767,23 @@ export function ArmBackupRestoreCard() {
         ? `Восстановлено ключей: ${res.entriesCount} (${mode}${res.warnings.length ? `; ${res.warnings[0]}` : ''}).`
         : `Ошибки: ${res.errors.join('; ')}`,
     );
+    if (res.ok) {
+      try {
+        migrateArmStorage();
+      } catch {
+        /* миграция не критична для сообщения */
+      }
+      // Сообщаем смонтированным ARM-экранам, что Storage изменился: планировщик
+      // перечитывает активный план, вьюер — варианты, без перезагрузки страницы.
+      try {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('he-arm-plan-saved'));
+          window.dispatchEvent(new Event('he-arm-storage-restored'));
+        }
+      } catch {
+        /* события не критичны для результата restore */
+      }
+    }
   };
 
   return (
@@ -830,12 +866,19 @@ export function ArmBackupRestoreCard() {
         <p className="av2-sub">Ключей ARM сейчас: {listArmBackupKeys().length}.</p>
         {summary ? (
           <div className="av2-notice">
-            <strong>Сводка:</strong> статус={summary.ok ? 'успешно' : 'ошибка'}; записей={summary.entriesCount}; байт={summary.bytes}
-            {summary.keys.length
-              ? `; ключи: ${summary.keys.slice(0, 8).join(', ')}${summary.keys.length > 8 ? '…' : ''}`
-              : ''}
+            <strong>Сводка:</strong> {summary.ok ? 'успешно' : 'ошибка'}; записей: {summary.entriesCount}; байт:{' '}
+            {summary.bytes}
             {summary.warnings.length ? `; предупреждения: ${summary.warnings.slice(0, 3).join(' ')}` : ''}
             {summary.errors.length ? `; ошибки: ${summary.errors.slice(0, 3).join(' ')}` : ''}
+            {summary.keys.length ? (
+              <details style={{ marginTop: 6 }}>
+                <summary className="av2-cap">Технические ключи в бэкапе ({summary.keys.length})</summary>
+                <span className="av2-hint">
+                  {summary.keys.slice(0, 12).join(', ')}
+                  {summary.keys.length > 12 ? '…' : ''}
+                </span>
+              </details>
+            ) : null}
           </div>
         ) : null}
         <details>

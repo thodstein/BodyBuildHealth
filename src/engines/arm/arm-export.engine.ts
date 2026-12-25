@@ -422,7 +422,7 @@ export function buildArmPrintHtml(
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Арм-план ${esc(pattern.name)}</title><style>${css}</style></head><body>${header}${proBlock}${planExplanationsHtml}${methodologyBlock}${diagBlock}${gantt}${rows}<p class="foot">Профессиональный блок: РУ/РА/РН, потолок сухожилий 1.2× против мышц 1.7×, защита плечевой кости: боковая ≤3/упр первые 4 нед, >6/нед предупреждение, >9/нед блок, стол ≥50% — Кузнецов VIII, WR Rolling Thunder ${RT_WR_TEXT}, каталог ARM. Печать: откройте диалог печати и выберите «Сохранить как PDF».</p><script>window.onload=()=>window.print()</script></body></html>`;
 }
 
-export function buildArmIcs(plan: ArmPlan, startDateIso?: string): string {
+export function buildArmIcs(plan: ArmPlan, startDateIso?: string, annotationLines?: string[]): string {
   assertArmPlanExportable(plan);
   const snap: any =
     (plan as any)?.inputSnapshot && typeof (plan as any).inputSnapshot === 'object' ? (plan as any).inputSnapshot : {};
@@ -464,13 +464,23 @@ export function buildArmIcs(plan: ArmPlan, startDateIso?: string): string {
       const exercises = (Array.isArray((sess as any).exercises) ? (sess as any).exercises : []).filter(
         (e: any) => e && typeof e === 'object',
       );
-      const desc = exercises
-        .map((e: any) => {
-          const rr = Array.isArray(e.repsRange) ? e.repsRange : null;
-          const reps = rr ? `${safeString(rr[0])}-${safeString(rr[1])}` : '—';
-          return `${safeString(e.name)} ${safeString(e.sets)}x${reps}${e.comment ? ` (${safeString(e.comment)})` : ''}`;
-        })
-        .join('\n');
+      const descLines = exercises.map((e: any) => {
+        const rr = Array.isArray(e.repsRange) ? e.repsRange : null;
+        const reps = rr ? `${safeString(rr[0])}-${safeString(rr[1])}` : '—';
+        return `${safeString(e.name)} ${safeString(e.sets)}x${reps}${e.comment ? ` (${safeString(e.comment)})` : ''}`;
+      });
+      const sessNote = safeString((sess as any).note);
+      if (sessNote) descLines.push(`Заметка сессии: ${sessNote}`);
+      const wkNote = safeString((wk as any).note);
+      if (wkNote) descLines.push(`Неделя: ${wkNote}`);
+      if (Array.isArray(annotationLines) && annotationLines.length) {
+        const prefix = `Н${weekNo} · сессия ${sIdx + 1} ·`;
+        for (const line of annotationLines) {
+          const l = safeString(line);
+          if (l && l.startsWith(prefix)) descLines.push(`Заметка: ${l}`);
+        }
+      }
+      const desc = descLines.join('\n');
       // UID включает тег сессии: Test и LegsCore могут делить день 7 с рабочей
       // сессией — без тега второе событие перетирало первое в календаре.
       const uidWeek = safeString((wk as any).week).replace(/[^A-Za-z0-9_-]/g, '') || String(weekNo);

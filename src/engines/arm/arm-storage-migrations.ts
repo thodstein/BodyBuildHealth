@@ -4,7 +4,14 @@
  * inputSnapshot и фиксирует версию миграции. Работает с переданным Storage (для тестов).
  */
 export const ARM_MIGRATIONS_KEY = 'he_arm_migrations_v1';
-export const ARM_PLAN_STORAGE_KEYS = ['he_arm_last_plan', 'he_arm_plan_saved', 'he_arm_plan_variants'] as const;
+export const ARM_PLAN_STORAGE_KEYS = [
+  'he_arm_last_plan',
+  'he_arm_plan_saved',
+  'he_arm_plan_variants',
+  'he_arm_plan_variants_v2',
+] as const;
+
+import { syncArmVariantStores } from './arm-variants';
 
 export interface ArmMigrationSummary {
   fromVersion: number;
@@ -74,42 +81,53 @@ export function migrateArmStorage(store?: Storage): ArmMigrationSummary {
     version = 1;
   }
   summary.fromVersion = version;
-  if (version >= CURRENT_VERSION) return summary;
-
-  for (const key of ARM_PLAN_STORAGE_KEYS) {
-    try {
-      const raw = s.getItem(key);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw);
-      if (key === 'he_arm_plan_variants' && Array.isArray(parsed)) {
-        let changedAny = false;
-        const next = parsed.map((item: any) => {
-          const base = item && item.plan ? item.plan : item;
-          const { plan, changed } = normalizePlan(base);
+  // Тяжёлую нормализацию планов делаем только при реальной миграции версии;
+  // синхронизация вариантов v2↔legacy идёт всегда (идемпотентно, дёшево).
+  if (version < CURRENT_VERSION) {
+    for (const key of ARM_PLAN_STORAGE_KEYS) {
+      try {
+        const raw = s.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if ((key === 'he_arm_plan_variants' || key === 'he_arm_plan_variants_v2') && Array.isArray(parsed)) {
+          let changedAny = false;
+          const next = parsed.map((item: any) => {
+            const base = item && item.plan ? item.plan : item;
+            const { plan, changed } = normalizePlan(base);
+            if (changed) {
+              changedAny = true;
+              summary.plansUpdated++;
+            }
+            return item && item.plan ? { ...item, plan } : plan;
+          });
+          if (changedAny) {
+            s.setItem(key, JSON.stringify(next));
+            summary.migratedKeys.push(key);
+          }
+        } else {
+          const { plan, changed } = normalizePlan(parsed);
           if (changed) {
-            changedAny = true;
+            s.setItem(key, JSON.stringify(plan));
+            summary.migratedKeys.push(key);
             summary.plansUpdated++;
           }
-          return item && item.plan ? { ...item, plan } : plan;
-        });
-        if (changedAny) {
-          s.setItem(key, JSON.stringify(next));
-          summary.migratedKeys.push(key);
         }
-      } else {
-        const { plan, changed } = normalizePlan(parsed);
-        if (changed) {
-          s.setItem(key, JSON.stringify(plan));
-          summary.migratedKeys.push(key);
-          summary.plansUpdated++;
-        }
+      } catch (e: any) {
+        summary.errors.push(`${key}: ${String(e?.message || e)}`);
       }
-    } catch (e: any) {
-      summary.errors.push(`${key}: ${String(e?.message || e)}`);
     }
   }
   try {
-    s.setItem(ARM_MIGRATIONS_KEY, JSON.stringify({ version: CURRENT_VERSION, migratedAt: null }));
+    const bridge = syncArmVariantStores(s);
+    if (!bridge.ok) summary.errors.push('he_arm_plan_variants: не удалось синхронизировать v2/legacy варианты');
+    else if (bridge.changed) summary.migratedKeys.push('he_arm_plan_variants_v2');
+  } catch (e: any) {
+    summary.errors.push(`he_arm_plan_variants_v2: ${String(e?.message || e)}`);
+  }
+  try {
+    if (summary.errors.length === 0) {
+      s.setItem(ARM_MIGRATIONS_KEY, JSON.stringify({ version: CURRENT_VERSION, migratedAt: null }));
+    }
   } catch (e: any) {
     summary.errors.push(`${ARM_MIGRATIONS_KEY}: ${String(e?.message || e)}`);
   }

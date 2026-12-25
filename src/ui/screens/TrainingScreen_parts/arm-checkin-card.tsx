@@ -1,12 +1,17 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { localIsoDate } from '../../../core/local-date';
 import { armConsentGranted } from '../../../engines/arm/arm-consent';
-import { loadArmCheckins, saveArmCheckin } from '../../../engines/arm/arm-weekly-checkin.engine';
+import {
+  armCheckinTrend,
+  loadArmCheckins,
+  removeArmCheckin,
+  saveArmCheckin,
+} from '../../../engines/arm/arm-weekly-checkin.engine';
 import { ArmNotice } from './arm-ui-states';
 
 /**
  * Компактная карточка еженедельного чек-ина и готовности в ARM v2.
- * Данные сразу питают Closed-Loop и контроль боли локтей.
+ * Данные сразу питают Closed-Loop и контроль боли локтей; показывает тренд и историю.
  * Без raw hex и запрещённых APK API.
  */
 export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onToast?: (msg: string) => void }) {
@@ -15,14 +20,21 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
   const [sleepHours, setSleepHours] = useState('7.5');
   const [weightKg, setWeightKg] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
-  const consent = armConsentGranted();
-  const count = React.useMemo(() => {
+  const [entries, setEntries] = useState(() => {
     try {
-      return loadArmCheckins().length;
+      return loadArmCheckins();
     } catch {
-      return 0;
+      return [];
     }
-  }, [msg]);
+  });
+  const consent = armConsentGranted();
+  const trend = useMemo(() => {
+    try {
+      return armCheckinTrend(entries);
+    } catch {
+      return null;
+    }
+  }, [entries]);
 
   const submit = () => {
     if (!consent) {
@@ -41,6 +53,7 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
       ...(wt != null && Number.isFinite(wt) && wt > 25 && wt < 250 ? { weightKg: wt } : {}),
     });
     if (saved.length > 0) {
+      setEntries(saved);
       const m = `Чек-ин сохранён (нед ${props.week || 1}): энергия ${energy}/10, боль локтя ${elbowPain}/10.`;
       setMsg(m);
       props.onToast?.(m);
@@ -50,15 +63,36 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
     }
   };
 
+  const remove = (id: string) => {
+    try {
+      const next = removeArmCheckin(id);
+      if (next) setEntries(next);
+    } catch {
+      /* ignore */
+    }
+  };
+
   return (
     <div className="av2-card" data-arm="v2-checkin-card">
       <div className="av2-row av2-row-between">
         <h3 className="av2-card-title" style={{ margin: 0 }}>
           Чек-ин готовности · нед {props.week || 1}
         </h3>
-        <span className="av2-sub">Записей: {count}</span>
+        <span className="av2-sub">Записей: {entries.length}</span>
       </div>
-      <p className="av2-sub">Кормит замкнутый цикл и предупреждения по связкам.</p>
+      <p className="av2-sub">
+        Кормит замкнутый цикл и предупреждения по связкам. Боль локтя ≥4 две недели подряд — сигнал разгрузки.
+      </p>
+      {trend && entries.length > 0 ? (
+        <div className="av2-summary-card" data-arm="checkin-trend" style={{ marginTop: 8 }}>
+          <div className="av2-summary-title">Тренд по чек-инам</div>
+          {trend.notes.map((n, i) => (
+            <div key={i} className="av2-hint">
+              {n}
+            </div>
+          ))}
+        </div>
+      ) : null}
       <div className="av2-stack" style={{ marginTop: 8 }}>
         <div className="av2-field">
           <span className="av2-label">Энергия (0–10): {energy}</span>
@@ -121,6 +155,33 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
           </button>
         </div>
         {msg ? <ArmNotice tone={consent ? 'ok' : 'warn'}>{msg}</ArmNotice> : null}
+        {entries.length > 0 ? (
+          <div data-arm="checkin-history">
+            <span className="av2-label">Последние чек-ины</span>
+            <div className="av2-stack" style={{ marginTop: 4 }}>
+              {entries
+                .slice(-5)
+                .reverse()
+                .map((c) => (
+                  <div key={c.id} className="av2-row av2-row-between" data-arm="checkin-row">
+                    <span className="av2-hint">
+                      Нед {c.week} · {c.dateIso || '—'} · энергия {c.energy010}/10 · боль локтя {c.elbowPain010}/10
+                      {typeof c.sleepHours === 'number' ? ` · сон ${c.sleepHours} ч` : ''}
+                      {typeof c.weightKg === 'number' ? ` · вес ${c.weightKg} кг` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      className="av2-btn av2-btn-ghost"
+                      aria-label={`Удалить чек-ин недели ${c.week}`}
+                      onClick={() => remove(c.id)}
+                    >
+                      Удалить
+                    </button>
+                  </div>
+                ))}
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );

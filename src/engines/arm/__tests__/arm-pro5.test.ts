@@ -599,18 +599,25 @@ describe('arm-pro5 builder wiring', () => {
         .some((c: string) => c.includes('Синглы Ларратта')),
     ).toBe(false);
   });
-  it('rpeParity: RIR выше в первой половине', () => {
-    const a: any = buildArmPlan({ ...BASE, weeks: 4 });
-    const b: any = buildArmPlan({ ...BASE, weeks: 4, rpeParity: true });
-    const rirOf = (p: any) =>
-      p.weeks[0].sessions
-        .flatMap((s: any) => s.exercises)
+  it('rpeParity: RIR выше в первой половине (карта StrengthLog, конец блока ниже)', () => {
+    const rirOf = (p: any, weekNo: number) =>
+      p.weeks
+        .find((w: any) => Number(w.week) === weekNo)!
+        .sessions.flatMap((s: any) => s.exercises)
         .filter((e: any) => e.character === 'тяж')
         .map((e: any) => e.rir);
-    const ra = rirOf(a);
-    const rb = rirOf(b);
-    expect(rb.length).toBeGreaterThan(0);
-    expect(Math.min(...rb)).toBeGreaterThanOrEqual(Math.min(...ra));
+    const a: any = buildArmPlan({ ...BASE, weeks: 8 });
+    const b: any = buildArmPlan({ ...BASE, weeks: 8, rpeParity: true });
+    const bFirst = rirOf(b, 1);
+    const bSecond = rirOf(b, 5);
+    const aFirst = rirOf(a, 1);
+    expect(bFirst.length).toBeGreaterThan(0);
+    expect(bSecond.length).toBeGreaterThan(0);
+    // Первая половина выше/не ниже второй, и карта StrengthLog применена (2 → 1 у тяжёлых).
+    expect(Math.min(...bFirst)).toBeGreaterThanOrEqual(Math.min(...bSecond));
+    expect(Math.min(...bFirst)).toBe(strengthLogRir(1, 'тяж'));
+    expect(Math.min(...bSecond)).toBe(strengthLogRir(5, 'тяж'));
+    expect(aFirst.length).toBeGreaterThan(0);
     expect(b.rationale.some((r: string) => r.includes('StrengthLog'))).toBe(true);
   });
   it('вес-ориентир помечается без workMax', () => {

@@ -7,7 +7,36 @@ import {
   armPedSummaryRu,
 } from '../../../engines/arm/arm-ped-context.engine';
 import { matchPharmaSubstance } from '../../../engines/arm/arm-pharma-bridge';
+import { ARM_PED_PHASE_RU, armRu } from './arm-labels-ru';
 import { ArmBadge, ArmNotice } from './arm-ui-states';
+
+const PED_RULE_RU: Record<string, string> = {
+  'arm_ped:no_boost': 'без ПЭД-буста',
+  'arm_ped:age_gate': 'возрастной гейт 18+',
+  'arm_ped:status:none': 'статус: не принимаю',
+  'arm_ped:status:declined': 'статус: ответ скрыт',
+  'arm_ped:status:declared': 'статус: принимаю (указано)',
+  'arm_ped:phase:off': 'фаза: вне курса',
+  'arm_ped:phase:on_course': 'фаза: курс',
+  'arm_ped:phase:cruise': 'фаза: круиз/мост',
+  'arm_ped:phase:trt': 'фаза: ТЗТ',
+  'arm_ped:phase:pct': 'фаза: ПКТ',
+  'arm_ped:phase:unknown': 'фаза не указана',
+  'arm_ped:unknown_substance:blocked': 'неизвестное вещество — буст заблокирован',
+  'arm_ped:boost': 'ПЭД-буст (существующая тренировочная эвристика)',
+  'arm_ped:heuristic:adaptForPEDs': 'эвристика adaptForPEDs',
+  'arm_ped:course_intensity:mild': 'интенсивность: мягкая',
+  'arm_ped:course_intensity:moderate': 'интенсивность: средняя',
+  'arm_ped:course_intensity:heavy': 'интенсивность: высокая',
+};
+
+function pedRuleRu(rule: string): string {
+  const key = String(rule || '');
+  if (PED_RULE_RU[key]) return PED_RULE_RU[key];
+  if (key.startsWith('arm_ped:phase:')) return `фаза: ${armRu(ARM_PED_PHASE_RU, key.slice('arm_ped:phase:'.length))}`;
+  if (key.startsWith('arm_ped:status:')) return 'статус ПЭД учтён';
+  return 'правило ПЭД';
+}
 
 type PedStatus = 'none' | 'declared' | 'declined';
 type PedPhase = 'off' | 'on_course' | 'cruise' | 'trt' | 'pct' | 'unknown';
@@ -355,12 +384,13 @@ export function ArmPedConsole(props: {
         </p>
         <PedFlags flags={s.flags} />
         {preview ? (
-          <div className="av2-notice">
-            <strong>Влияние на план:</strong> фаза {preview.effective.armPedPhase}; существующий PED-буст{' '}
+          <div className="av2-notice" data-arm="v2-ped-impact">
+            <strong>Влияние на план:</strong> фаза{' '}
+            {armRu(ARM_PED_PHASE_RU, preview.effective.armPedPhase, 'не указана')}; существующий PED-буст{' '}
             {preview.effective.pedBoostAllowed
               ? 'разрешён (только существующие эвристики, с пометкой)'
               : 'отключён (×1.00)'}
-            .{preview.appliedRules.length ? ` Правила: ${preview.appliedRules.join(', ')}.` : ''}
+            .{preview.appliedRules.length ? ` Правила: ${preview.appliedRules.map(pedRuleRu).join(', ')}.` : ''}
           </div>
         ) : null}
         {Array.isArray(s.ctx?.sources) && s.ctx.sources.length ? (
