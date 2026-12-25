@@ -4,11 +4,12 @@ Project root instructions (kept intentionally short). Full audit/changelog histo
 
 ## Commands
 
-- Type check: `npm run type-check`
+- Type check: `npm run type-check` (native `tsgo`; fallback `npm run type-check:tsc`)
 - Tests: `npm test`
 - Dev server: `npm run dev`
 - Production build: `npm run build`
-- APK design markers: `npm run verify:apk-design`
+- APK design markers: `npm run verify:apk-design` (guards run via the native Rust CLI `tools/he-verify`; `scripts/*.mjs` are thin wrappers)
+- Other guards: `verify:biomechanics`, `verify:apk-ci` (same Rust CLI)
 
 ## Working rules
 

@@ -1,15 +1,16 @@
 /**
  * ta-wave6-hub-guard-2026-12.test.ts — паритет APK-guard на хабы диагностики
- * ТА/стронга (Волна 6): check-apk-markers сканирует оба хаба тем же SS_HOSTILE,
- * держит mustContain на core/apk-share, а в самих хабах нет hostile-вызовов
- * в не-комментарных строках и нет URL.createObjectURL.
+ * ТА/стронга (Волна 6): Rust-гард (`tools/he-verify/src/apk_markers.rs`,
+ * запускается через `npm run verify:apk-design`) сканирует оба хаба тем же
+ * SS_HOSTILE, держит mustContain на core/apk-share, а в самих хабах нет
+ * hostile-вызовов в не-комментарных строках и нет URL.createObjectURL.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const ROOT = resolve(__dirname, '../../../../..');
-const GUARD = readFileSync(resolve(ROOT, 'scripts/check-apk-markers.mjs'), 'utf8');
+const GUARD = readFileSync(resolve(ROOT, 'tools/he-verify/src/apk_markers.rs'), 'utf8');
 
 const HUBS = [
   { path: 'src/ui/screens/TrainingScreen_parts/WLDiagnosticsHub.tsx', label: 'ТА' },
@@ -30,23 +31,25 @@ const HOSTILE: Array<[RegExp, string]> = [
 ];
 
 describe('Волна 6: APK-guard хабов диагностики ТА/стронга', () => {
-  it('check-apk-markers сканирует оба хаба через SS_HOSTILE_FILES', () => {
-    expect(GUARD).toContain('const SS_HUB_FILES = [');
-    for (const hub of HUBS) expect(GUARD, hub.label).toContain(`'${hub.path}'`);
-    expect(GUARD).toMatch(/SS_HOSTILE_FILES[\s\S]{0,600}\.\.\.SS_HUB_FILES/);
+  it('Rust-гард сканирует оба хаба через ss_hub_files', () => {
+    expect(GUARD).toContain('let ss_hub_files = [');
+    for (const hub of HUBS) expect(GUARD, hub.label).toContain(`"${hub.path}"`);
+    expect(GUARD).toMatch(/ss_files\.extend\(ss_hub_files\.iter\(\)/);
   });
 
-  it('check-apk-markers держит mustContain на оба хаба (4 вызова apk-share)', () => {
+  it('Rust-гард держит mustContain на оба хаба (4 вызова apk-share)', () => {
     for (const hub of HUBS) {
       for (const needle of SHARED_NEEDLES) {
-        expect(GUARD, `${hub.label}: mustContain ${needle}`).toContain(`['${hub.path}', '${needle}',`);
+        // hub path + needle присутствуют в таблице маркеров (и путь — в ss_hub_files)
+        const occurrences = GUARD.split(`"${hub.path}"`).length - 1;
+        expect(occurrences, `${hub.label}: путь хаба в ss_hub_files + 4 маркерах`).toBeGreaterThanOrEqual(5);
+        expect(GUARD, `${hub.label}: ${needle}`).toContain(`"${needle}"`);
       }
     }
-    // 7e-SS проверяет код без комментариев: mustContain вынесен в общий цикл с code.includes
-    expect(GUARD).toContain(
-      'if (!code.includes(needle)) fails.push(`MISS ss apk ${label} (code, not comments): ${file}`);',
-    );
-    expect(GUARD).toContain(".replace(/^\\s*\\/\\/.*$/gm, '')");
+    // 7e-SS проверяет код без комментариев: strip_code_comments + code.contains(needle)
+    expect(GUARD).toContain('fn strip_code_comments');
+    expect(GUARD).toContain('if !code.contains(needle)');
+    expect(GUARD).toMatch(/\(\?m\)\^\\s\*\/\/\.\*\$/);
   });
 
   for (const hub of HUBS) {
