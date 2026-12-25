@@ -210,6 +210,14 @@ import { CbPedContextCard } from './cb-ped-context';
 import { CbPedPicker } from './cb-ped-picker';
 import { CbTravelWeeks, CbVolumeAdvancedCard } from './cb-advanced-controls';
 import { CbPresetsCard } from './cb-presets';
+import { CbTopHome } from './cb-top-home';
+import { CbExerciseLibrary } from './cb-exercise-library';
+import { CbCombatKnowledgeHub } from './cb-knowledge-hub';
+import { COMBAT_READY_PROGRAMS } from '../../../engines/combat/combat-ready-programs';
+import { listCombatExerciseLibraryIds } from '../../../engines/combat/combat-exercise-library';
+import { COMBAT_GLOSSARY, COMBAT_PRINCIPLES } from '../../../engines/combat/combat-knowledge';
+import { combatTodayIso } from '../../../engines/combat/combat-plan-progress';
+import type { CombatStartPreset } from '../../../engines/combat/combat-start-presets';
 
 type Step = WizardStep;
 /** Подписи шагов — в формате ББ-авто: номер + текст, эмодзи у шага выдачи. */
@@ -298,6 +306,7 @@ const DELOAD_RU: Record<string, string> = {
   mini: 'Мини',
 };
 const PED_PHASE_RU: Record<string, string> = { on: 'На курсе', cruise: 'Круиз', pct: 'ПКТ', off: 'Вне курса' };
+const OUTSIDE_INT_RU: Record<string, string> = { high: 'высокая', medium: 'умеренная', low: 'низкая' };
 
 const rangeStyle: React.CSSProperties = {
   width: '100%',
@@ -722,6 +731,26 @@ export const CombatConstructor: React.FC = () => {
   const [plansTick, setPlansTick] = React.useState(0);
   /** C-P2-4: текст JSON-плана для импорта (вставляется вручную). */
   const [jsonImportText, setJsonImportText] = React.useState('');
+  /** 25.12: UI-экраны планировщика (не входят в CombatInput/id плана). */
+  const [combatView, setCombatView] = React.useState<'planner' | 'exercises' | 'knowledge'>('planner');
+  const [presetBusyId, setPresetBusyId] = React.useState<string | null>(null);
+  // Смена экрана/пути/режима — наверх, иначе заголовок библиотеки/методики
+  // остаётся под шапкой после прокрутки прошлого экрана (найдено визуальным QA).
+  React.useEffect(() => {
+    try {
+      const root = document.querySelector('.combat-constructor');
+      root?.scrollIntoView({ block: 'start' });
+      let p: HTMLElement | null = root?.parentElement ?? null;
+      while (p) {
+        if (p.scrollTop > 0) p.scrollTop = 0;
+        p = p.parentElement;
+      }
+      const se: any = document.scrollingElement;
+      if (se && se.scrollTop > 0) se.scrollTop = 0;
+    } catch {
+      /* no-op */
+    }
+  }, [combatView, planPath, workMode]);
   const savedPlansList = React.useMemo(() => {
     try {
       return loadCombatPlans();
@@ -2278,6 +2307,90 @@ export const CombatConstructor: React.FC = () => {
     setSourceTemplate(null);
     doMsg('⚡ Пресет методики применён');
   };
+  /** 25.12: стартовый пресет главной — синхронизирует визард и сразу собирает план. */
+  const applyStartPreset = async (preset: CombatStartPreset) => {
+    if (presetBusyId) return;
+    setPresetBusyId(preset.id);
+    const inp = preset.input || {};
+    if (inp.discipline) setDiscipline(inp.discipline);
+    if (inp.goal) setGoal(inp.goal);
+    if (inp.level) setLevel(inp.level);
+    if (inp.weeks) setWeeks(inp.weeks);
+    if (inp.daysPerWeek) setDays(inp.daysPerWeek);
+    if (inp.periodizationModel) setPeriodizationModel(inp.periodizationModel as any);
+    if (inp.conditioningMode) setConditioningMode(inp.conditioningMode as any);
+    if (inp.fightStyle) setFightStyle(inp.fightStyle as any);
+    setStyleVariant(inp.styleVariant ?? undefined);
+    setMaxSessionMinutes(inp.maxSessionMinutes ?? null);
+    if (inp.travelMode) setTravelMode(inp.travelMode as any);
+    else setTravelMode('off');
+    // Чистый старт: не тащим чужие весогонку/ПЕД/сезон/прошлые настройки в пресет.
+    setWeightCut(0);
+    setWaterMode('stable');
+    setSodiumMode('stable');
+    setCarbMode('stable');
+    setHeatSessions(false);
+    setConfirmedManipulation(false);
+    setWeighInType('day_before_24h');
+    setOrsSodium(65);
+    setWeightCutFiber(10);
+    setWeightCutSteps(12000);
+    setFightDate('');
+    setTaperWeeks(2);
+    setSeasonMode('off');
+    setInSeasonSessions(2);
+    setFightSim(false);
+    setTestWeekEvery(0);
+    setTestWeekResults({});
+    // Пресет — чистый старт «только зал»: внезаловую нагрузку пользователь
+    // включит сам в шаге «Вне зала», а не получит скрытые ×0.55.
+    setOutsideEnabled(false);
+    setSparringEnabled(false);
+    setSparringHard(1);
+    setSparringTech(2);
+    setSparringWrest(1);
+    setPedClasses([]);
+    setPedDoses({});
+    setPedPhase('on');
+    setCourseIntensity('auto');
+    setMevCalibration(null);
+    setTravelWeeks([]);
+    setAvoidAxialLoad(false);
+    setLowImpactMode(false);
+    setSourceTemplate(null);
+    setPlanPath('data');
+    setWorkMode('normal');
+    setStep('params');
+    try {
+      await build({
+        inputs: {
+          ...inp,
+          weightCutKg: 0,
+          weightCutProtocol: null,
+          fightDate: null,
+          taperWeeks: undefined,
+          outsideLoad: null,
+          sparringLoad: null,
+          seasonMode: undefined,
+          inSeasonSessions: undefined,
+          fightSim: undefined,
+          testWeekEvery: undefined,
+          testWeekResults: undefined,
+          pedPhase: undefined,
+          peds: undefined,
+          pedDoses: undefined,
+          courseIntensity: undefined,
+          mevCalibration: undefined,
+          travelWeeks: undefined,
+          avoidAxialLoad: undefined,
+          lowImpactMode: undefined,
+          sourceTemplate: undefined,
+        } as Partial<CombatInput>,
+      });
+    } finally {
+      setPresetBusyId(null);
+    }
+  };
   /** C-P1-6: пересборка остатка цикла с текущей недели (прожитые недели не трогаем). */
   const handleReplanRemainder = () => {
     if (!plan) return;
@@ -2382,6 +2495,10 @@ export const CombatConstructor: React.FC = () => {
     setFightStyle('hybrid');
     setTestWeekEvery(0);
     setTestWeekResults({});
+    // Шаблон faithful не наследует скрытую внезаловую нагрузку из прошлого
+    // состояния (иначе «бокс-база» получала ×0.55 от mma-дефолта 5×/нед).
+    setOutsideEnabled(false);
+    setSparringEnabled(false);
     setSourceTemplate(patch.sourceTemplate ?? null);
   };
   const applyReadyProgram = (patch: ReadyProgramPatch, notes: string[], programName: string) => {
@@ -2403,6 +2520,8 @@ export const CombatConstructor: React.FC = () => {
         ...patch,
         seasonMode: undefined,
         inSeasonSessions: undefined,
+        outsideLoad: null,
+        sparringLoad: null,
         styleVariant: undefined,
         travelWeeks: undefined,
         travelMode: undefined,
@@ -2766,6 +2885,33 @@ export const CombatConstructor: React.FC = () => {
     equipmentInventory: gymInventory ?? undefined,
   };
 
+  /* 25.12: инструменты «Упражнения» и «Методика и источники» — отдельные
+     UI-экраны внутри планировщика; в CombatInput/id плана не входят. */
+  if (combatView === 'exercises' || combatView === 'knowledge') {
+    return (
+      <div
+        className="combat-constructor ath-scope"
+        data-step={step}
+        data-cb-view={combatView}
+        style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', minWidth: 0, maxWidth: '100%' }}
+      >
+        <div style={PLANNER_HEAD_BAR}>
+          <span style={PLANNER_HEAD_TITLE}>🥊 Планировщик единоборств</span>
+          <span className="cb-hero-step">
+            <Badge color="var(--text, #f8fafc)" bg="rgba(167,139,250,0.18)" border="rgba(167,139,250,0.38)">
+              {combatView === 'exercises' ? '🏋 Упражнения' : '📘 Методика'}
+            </Badge>
+          </span>
+        </div>
+        {combatView === 'exercises' ? (
+          <CbExerciseLibrary onBack={() => setCombatView('planner')} />
+        ) : (
+          <CbCombatKnowledgeHub onBack={() => setCombatView('planner')} />
+        )}
+      </div>
+    );
+  }
+
   return (
     /* Корень — 1-в-1 с ББ-авто: без своих отступов и maxWidth, их даёт
        хост окна конструктора (.tp-cbody). */
@@ -2782,7 +2928,7 @@ export const CombatConstructor: React.FC = () => {
 
       {/* Шапка и лента шагов — те же токены, что в ББ-авто. */}
       <div style={PLANNER_HEAD_BAR}>
-        <span style={PLANNER_HEAD_TITLE}>🥊 Единоборства — PRO силовая</span>
+        <span style={PLANNER_HEAD_TITLE}>🥊 Планировщик единоборств</span>
         <span className="cb-hero-step">
           <Badge color="var(--text, #f8fafc)" bg="rgba(167,139,250,0.18)" border="rgba(167,139,250,0.38)">
             {isReadyPath
@@ -2795,6 +2941,80 @@ export const CombatConstructor: React.FC = () => {
           </Badge>
         </span>
       </div>
+
+      {/* 25.12: верхний обзор (hero, «Мой план», пресеты, инструменты) на старте. */}
+      {step === 'params' && !isFastPath && !isReadyPath && (
+        <CbTopHome
+          plan={plan ?? (savedPlansList[0] as CombatPlan | undefined) ?? null}
+          todayIso={combatTodayIso()}
+          programCount={COMBAT_READY_PROGRAMS.length}
+          exerciseCount={listCombatExerciseLibraryIds().length}
+          principleCount={COMBAT_PRINCIPLES.length}
+          glossaryCount={COMBAT_GLOSSARY.length}
+          onReady={() => {
+            buzzStep();
+            setPlanPath('ready');
+          }}
+          onFast={() => {
+            buzzStep();
+            setPlanPath('data');
+            setWorkMode('fast');
+            setStep('params');
+          }}
+          onWizard={() => {
+            buzzStep();
+            setPlanPath('data');
+            setWorkMode('normal');
+            setStep('params');
+          }}
+          onExercises={() => {
+            buzzStep();
+            setCombatView('exercises');
+          }}
+          onKnowledge={() => {
+            buzzStep();
+            setCombatView('knowledge');
+          }}
+          onOpenPlan={() => {
+            buzzStep();
+            setPlanPath('data');
+            setWorkMode('normal');
+            if (plan) setStep('plan');
+            else if (savedPlansList[0]) loadCombatPlanIntoEditor(savedPlansList[0] as CombatPlan);
+            else setStep('plan');
+          }}
+          onApplyPreset={(p) => void applyStartPreset(p)}
+          busyPresetId={presetBusyId}
+        />
+      )}
+
+      {/* Быстрый доступ к библиотеке/методике на остальных шагах (кроме Быстрого). */}
+      {!isFastPath && (isReadyPath || step !== 'params') && (
+        <div className="cb-top-tools" data-cb="top-tools" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            data-cb="top-exercises"
+            onClick={() => {
+              buzzStep();
+              setCombatView('exercises');
+            }}
+            style={{ ...BTN_GHOST, flex: '1 1 140px', minHeight: 44, padding: '9px 12px', fontSize: 12 }}
+          >
+            🏋 Упражнения · {listCombatExerciseLibraryIds().length}
+          </button>
+          <button
+            type="button"
+            data-cb="top-knowledge"
+            onClick={() => {
+              buzzStep();
+              setCombatView('knowledge');
+            }}
+            style={{ ...BTN_GHOST, flex: '1 1 140px', minHeight: 44, padding: '9px 12px', fontSize: 12 }}
+          >
+            📘 Методика и источники
+          </button>
+        </div>
+      )}
 
       {/* Два пути планировщика + режим мастера: только UI-состояние (не CombatInput). */}
       <div className="cb-path-mode" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -2891,7 +3111,7 @@ export const CombatConstructor: React.FC = () => {
           <div style={ROW}>
             {plan && (
               <Badge color="var(--text, #f8fafc)" bg="rgba(167,139,250,0.16)" border="rgba(167,139,250,0.30)" icon="📋">
-                План {plan.weeks}нед · {plan.patternId}
+                План {plan.weeks} нед · {COMBAT_PATTERNS.find((pt) => pt.id === plan.patternId)?.name || plan.patternId}
               </Badge>
             )}
             {outsideMetrics && (
@@ -3174,7 +3394,7 @@ export const CombatConstructor: React.FC = () => {
             summary={`${DISC_RU[discipline] || discipline} · ${GOAL_RU[goal] || goal} · ${weeks}нед`}
           >
             <SectionCard icon="🎯" title="Дисциплина и цель" subtitle="Подбирает акценты: шея/хват/ротация">
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
                 <CombatPopupSelect
                   label="Дисциплина"
                   value={discipline}
@@ -3219,7 +3439,7 @@ export const CombatConstructor: React.FC = () => {
                   </div>
                 </Field>
               )}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
                 <CombatPopupSelect
                   label="Уровень"
                   value={level}
@@ -3231,60 +3451,58 @@ export const CombatConstructor: React.FC = () => {
                     { id: 'enhanced', label: '💊 На курсе', desc: '+объём, PED' },
                   ]}
                 />
-                <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}>
-                  <Field label={`Недель`} hint={`${weeks} нед — ATR блок`}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <input
-                        type="range"
-                        min={2}
-                        max={12}
-                        value={weeks}
-                        onChange={(e) => setWeeks(Number(e.target.value))}
-                        style={{ flex: 1 }}
-                      />
-                      <Highlight color="var(--accent-purple, #a78bfa)">{weeks}</Highlight>
-                    </div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        fontSize: 10,
-                        color: 'var(--text, #f8fafc)',
-                        marginTop: 2,
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      <span>2</span>
-                      <span>12</span>
-                    </div>
-                  </Field>
-                  <Field label={`Дней/нед`} hint={`${days}× — зал`}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <input
-                        type="range"
-                        min={2}
-                        max={4}
-                        value={days}
-                        onChange={(e) => changeDays(Number(e.target.value))}
-                        style={{ flex: 1 }}
-                      />
-                      <Highlight color="var(--accent-purple, #a78bfa)">{days}×</Highlight>
-                    </div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        fontSize: 10,
-                        color: 'var(--text, #f8fafc)',
-                        marginTop: 2,
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      <span>2</span>
-                      <span>4</span>
-                    </div>
-                  </Field>
-                </div>
+                <Field label={`Недель`} hint={`${weeks} нед — ATR блок`}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                    <input
+                      type="range"
+                      min={2}
+                      max={12}
+                      value={weeks}
+                      onChange={(e) => setWeeks(Number(e.target.value))}
+                      style={{ flex: 1, minWidth: 0, width: '100%' }}
+                    />
+                    <Highlight color="var(--accent-purple, #a78bfa)">{weeks}</Highlight>
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      fontSize: 10,
+                      color: 'var(--text, #f8fafc)',
+                      marginTop: 2,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    <span>2</span>
+                    <span>12</span>
+                  </div>
+                </Field>
+                <Field label={`Дней/нед`} hint={`${days}× — зал`}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                    <input
+                      type="range"
+                      min={2}
+                      max={4}
+                      value={days}
+                      onChange={(e) => changeDays(Number(e.target.value))}
+                      style={{ flex: 1, minWidth: 0, width: '100%' }}
+                    />
+                    <Highlight color="var(--accent-purple, #a78bfa)">{days}×</Highlight>
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      fontSize: 10,
+                      color: 'var(--text, #f8fafc)',
+                      marginTop: 2,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    <span>2</span>
+                    <span>4</span>
+                  </div>
+                </Field>
                 <div
                   style={{
                     gridColumn: '1 / -1',
@@ -3305,7 +3523,7 @@ export const CombatConstructor: React.FC = () => {
 
           <CbSec title="📊 Периодизация и кондиция" summary={paramsSummary}>
             <SectionCard icon="📊" title="Периодизация и кондиция" accent>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
                 <CombatPopupSelect
                   label="Модель"
                   value={periodizationModel}
@@ -3370,7 +3588,7 @@ export const CombatConstructor: React.FC = () => {
             summary={`${METHOD_RU[methodology ?? ''] || methodology} · ${DUP_RU[dupMode ?? ''] || dupMode}`}
           >
             <SectionCard icon="🧠" title="Методика и интенсивность" subtitle="Подсвечены зоны RIR/веса">
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
                 <CombatPopupSelect
                   label="Порядок"
                   value={methodology}
@@ -3565,7 +3783,7 @@ export const CombatConstructor: React.FC = () => {
                 onChangePhase={setPedPhase}
                 onClear={handlePedClear}
               />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
                 <CombatPopupNumber
                   label="Экстензия шеи"
                   value={neckExtensionKg}
@@ -3583,7 +3801,7 @@ export const CombatConstructor: React.FC = () => {
                   onChange={(v) => setNeckFlexExtRatio(v)}
                 />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
                 <CombatPopupSelect
                   label="Уровень шеи (диагностика)"
                   value={neckLevelOverride ? String(neckLevelOverride) : ''}
@@ -4156,7 +4374,7 @@ export const CombatConstructor: React.FC = () => {
                   {weightClassRulesetNote(weightClassRuleset || discipline) && (
                     <InfoBanner tone="info">{weightClassRulesetNote(weightClassRuleset || discipline)}</InfoBanner>
                   )}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
                     <CombatPopupSelect
                       label="Вода"
                       value={waterMode}
@@ -4185,7 +4403,7 @@ export const CombatConstructor: React.FC = () => {
                       ]}
                     />
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
                     <Field label={`ORS Na ${orsSodium} ммоль/дл`} hint="ISSN 50-90">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <input
@@ -4998,7 +5216,7 @@ export const CombatConstructor: React.FC = () => {
           <SectionCard
             icon="📋"
             title="Сводка плана"
-            subtitle={`${plan.discipline} · ${plan.goal} · ${plan.level} · ${plan.weeks} нед`}
+            subtitle={`${DISC_RU[plan.discipline] || plan.discipline} · ${GOAL_RU[plan.goal] || plan.goal} · ${ruLabel(LEVEL_RU, plan.level)} · ${plan.weeks} нед`}
             accent
           >
             <div
@@ -5009,7 +5227,7 @@ export const CombatConstructor: React.FC = () => {
                 label="Недель"
                 value={String(plan.weeks)}
                 color="var(--accent-purple, #a78bfa)"
-                sub={plan.patternId}
+                sub={COMBAT_PATTERNS.find((pt) => pt.id === plan.patternId)?.name || plan.patternId}
                 icon="📅"
               />
               <StatTile
@@ -5036,12 +5254,12 @@ export const CombatConstructor: React.FC = () => {
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <Badge color="var(--accent-purple, #a78bfa)" bg="rgba(167,139,250,0.12)" border="rgba(167,139,250,0.22)">
-                {plan.discipline}
+                {DISC_RU[plan.discipline] || plan.discipline}
               </Badge>
               <Badge color="var(--accent-purple, #a78bfa)" bg="rgba(167,139,250,0.12)" border="rgba(167,139,250,0.22)">
-                {plan.goal}
+                {GOAL_RU[plan.goal] || plan.goal}
               </Badge>
-              <Badge>{plan.patternId}</Badge>
+              <Badge>{COMBAT_PATTERNS.find((pt) => pt.id === plan.patternId)?.name || plan.patternId}</Badge>
               {(plan.inputSnapshot as any)?.fightDate && (
                 <Badge color="var(--danger, #ff4757)" bg="rgba(239,68,68,0.10)" border="rgba(239,68,68,0.18)">
                   🏁 бой {(plan.inputSnapshot as any).fightDate}
@@ -5090,7 +5308,7 @@ export const CombatConstructor: React.FC = () => {
                   {plan.outsideMetrics.weeklyLoad} load
                 </Highlight>{' '}
                 → объём <Highlight>×{plan.outsideMetrics.volumeMultiplier}</Highlight> ·{' '}
-                {plan.outsideMetrics.interference}
+                {OUTSIDE_INT_RU[plan.outsideMetrics.interference] || plan.outsideMetrics.interference}
               </InfoBanner>
             )}
             {diaryLoad != null && (

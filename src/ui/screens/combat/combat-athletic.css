@@ -191,6 +191,72 @@ html.app-native .combat-constructor.ath-scope .cb-ready-weeks-preview {
   border-radius: var(--ath-radius-sm, 10px) !important;
 }
 
+/* 2026-12-25: top-tier home / exercise library / knowledge hub / plan analytics */
+.cb-top-home button,
+.cb-ex-library button,
+.cb-knowledge-hub button,
+.cb-plan-analytics > summary {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.cb-top-home button:focus-visible,
+.cb-ex-library button:focus-visible,
+.cb-ex-library input:focus-visible,
+.cb-knowledge-hub button:focus-visible,
+.cb-knowledge-hub input:focus-visible,
+.cb-knowledge-hub a:focus-visible,
+.cb-plan-analytics > summary:focus-visible {
+  outline: 2px solid var(--accent, #00e68a);
+  outline-offset: 2px;
+}
+.cb-top-home .kit-stat {
+  min-width: 0;
+  overflow: hidden;
+}
+.cb-home-stats-grid,
+.cb-home-preset-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 900px) {
+  .cb-home-stats-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .cb-home-preset-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.cb-ex-library .cb-ex-card,
+.cb-knowledge-hub .cb-principle-card,
+.cb-knowledge-hub .cb-glossary-item {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.cb-plan-analytics > summary {
+  list-style: none;
+  user-select: none;
+}
+.cb-plan-analytics > summary::-webkit-details-marker {
+  display: none;
+}
+.cb-plan-analytics > summary::before {
+  content: '▸';
+  margin-right: 6px;
+  font-size: 11px;
+}
+.cb-plan-analytics[open] > summary::before {
+  content: '▾';
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-top-home *,
+  .cb-ex-library *,
+  .cb-knowledge-hub *,
+  .cb-plan-analytics * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
 /* Focus rings: unified Athletic Precision accent */
 html.app-native .combat-constructor.ath-scope button:focus-visible,
 html.app-native .combat-constructor.ath-scope input:focus-visible,

@@ -45,6 +45,14 @@ import { formatCombatWarmup } from '../../../engines/combat/combat-warmup.engine
 import { formatCombatFightSimLine } from '../../../engines/combat/combat-fight-sim.engine';
 import { ffmFromProfile } from '../../../engines/combat/combat-measurements.engine';
 
+/** RU-подпись интерференции внезаловой нагрузки (в плане/сводке не сырой EN). */
+function interferenceRu(v: string | undefined | null): string {
+  if (v === 'high') return 'высокая';
+  if (v === 'medium') return 'умеренная';
+  if (v === 'low') return 'низкая';
+  return String(v || '');
+}
+
 /** G2: подпись %1RM по сетап (топ-сет 100 и бэкофф 90 → «90–100% 1ПМ»). */
 function pctBadgeLabel(ex: { pct?: number; workSets?: Array<{ pct?: number }> }): string | null {
   const pcts = (ex.workSets || [])
@@ -87,6 +95,10 @@ import { weightCutNutritionForWeek } from '../../../engines/combat/combat-weight
 import { buildMealSchedule } from '../../../engines/combat/combat-meal-schedule';
 import { weekGroupSets, inCombatGroup } from '../../../engines/combat/combat-groups';
 import { ruCount, RU_SESSIONS } from '../../../engines/ru-plural';
+import { READY_DISC_LABEL, READY_GOAL_LABEL, READY_LEVEL_LABEL } from '../../../engines/combat/combat-ready-programs';
+import { COMBAT_PATTERNS } from '../../../engines/combat/combat-split-patterns';
+import { combatPlanProgress } from '../../../engines/combat/combat-plan-progress';
+import { localIsoDate } from '../../../core/local-date';
 
 type Props = {
   plan: CombatPlan;
@@ -394,6 +406,12 @@ export const CombatPlanView: React.FC<Props> = ({
   /** PRO-7: раскладка КБЖУ — 4 или 5 приёмов (печать/xlsx остаются на 4). */
   const [mealCount, setMealCount] = React.useState<4 | 5>(4);
   const shown = restored?.plan || plan;
+  // 25.12: человекочитаемые подписи и HUD прогресса для верха плана.
+  const discLabel = READY_DISC_LABEL[shown.discipline as keyof typeof READY_DISC_LABEL] || shown.discipline;
+  const goalLabel = READY_GOAL_LABEL[shown.goal as keyof typeof READY_GOAL_LABEL] || shown.goal;
+  const levelLabel = READY_LEVEL_LABEL[shown.level as keyof typeof READY_LEVEL_LABEL] || shown.level;
+  const patternLabel = COMBAT_PATTERNS.find((p) => p.id === shown.patternId)?.name || shown.patternId;
+  const planHud = combatPlanProgress(shown, localIsoDate());
   // PRO-6 (BLOCKER): лист замены обязан проходить тот же admit-гейт, что и сборка,
   // иначе lowImpactMode обходится одним тапом. Контекст — из снимка показанного плана.
   const admitCtx = React.useMemo(() => {
@@ -537,7 +555,7 @@ export const CombatPlanView: React.FC<Props> = ({
         <SectionCard
           icon="📋"
           title="Сводка плана"
-          subtitle={`${shown.discipline} · ${shown.goal} · ${shown.level} · ${shown.weeks} нед`}
+          subtitle={`${discLabel} · ${goalLabel} · ${levelLabel} · ${shown.weeks} нед`}
           accent
         >
           <div
@@ -548,7 +566,7 @@ export const CombatPlanView: React.FC<Props> = ({
               label="Недель"
               value={String(shown.weeks)}
               color="var(--accent-purple, #a78bfa)"
-              sub={shown.patternId}
+              sub={patternLabel}
               icon="📅"
             />
             <StatTile
@@ -575,26 +593,88 @@ export const CombatPlanView: React.FC<Props> = ({
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <Badge color="var(--accent-purple, #a78bfa)" bg="rgba(167,139,250,0.12)" border="rgba(167,139,250,0.22)">
-              {shown.discipline}
+              {discLabel}
             </Badge>
             <Badge color="var(--accent-purple, #a78bfa)" bg="rgba(167,139,250,0.12)" border="rgba(167,139,250,0.22)">
-              {shown.goal}
+              {goalLabel}
             </Badge>
-            <Badge>{shown.patternId}</Badge>
+            <Badge color="var(--accent-purple, #a78bfa)" bg="rgba(167,139,250,0.12)" border="rgba(167,139,250,0.22)">
+              {levelLabel}
+            </Badge>
+            <Badge>{patternLabel}</Badge>
             {(shown.inputSnapshot as any)?.fightDate && (
               <Badge color="var(--danger, #ff4757)" bg="rgba(239,68,68,0.10)" border="rgba(239,68,68,0.18)">
                 🏁 бой {(shown.inputSnapshot as any).fightDate}
               </Badge>
             )}
           </div>
+          <div
+            data-cb="plan-hud"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 5,
+              padding: '8px 10px',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', fontSize: 11 }}>
+              <b style={{ color: 'var(--text, #f8fafc)' }}>
+                {planHud.status === 'active'
+                  ? `Неделя ${planHud.currentWeek} из ${planHud.totalWeeks} · день ${planHud.dayIndex} из ${planHud.totalDays}`
+                  : planHud.status === 'finished'
+                    ? 'План завершён'
+                    : planHud.status === 'not_started'
+                      ? `Старт ${planHud.startDate}`
+                      : 'Дата старта не задана'}
+              </b>
+              <span style={{ color: TEXT_3, fontWeight: 700 }}>
+                {planHud.daysToFight != null ? `до боя ${Math.max(0, planHud.daysToFight)} дн. · ` : ''}
+                {planHud.percent}%
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label="Прогресс плана"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={planHud.percent}
+              style={{ height: 6, borderRadius: 999, background: 'var(--surface-3, #202733)', overflow: 'hidden' }}
+            >
+              <div
+                style={{
+                  width: `${Math.max(0, Math.min(100, planHud.percent))}%`,
+                  height: '100%',
+                  borderRadius: 999,
+                  background: 'var(--accent-purple, #a78bfa)',
+                }}
+              />
+            </div>
+            {planHud.currentPhase && (
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                <Badge>{ruLabel(PHASE_RU, planHud.currentPhase)}</Badge>
+                {planHud.currentDeload && <Badge color="var(--warning, #ffa502)">Разгрузка</Badge>}
+                {planHud.currentTaper && <Badge color="var(--info, #1e90ff)">Тапер</Badge>}
+                {planHud.currentTestWeek && <Badge color="var(--accent-pink, #f472b6)">🧪 Тест</Badge>}
+              </div>
+            )}
+          </div>
           <CampStrip plan={shown} expandedWeek={expandedWeek} onPickWeek={setExpandedWeek} />
           {shown.outsideMetrics && (
             <InfoBanner tone={shown.outsideMetrics.interference === 'high' ? 'warn' : 'info'}>
-              <Highlight color={shown.outsideMetrics.interference === 'high' ? 'var(--warning, #ffa502)' : 'var(--accent-purple, #a78bfa)'}>
+              <Highlight
+                color={
+                  shown.outsideMetrics.interference === 'high'
+                    ? 'var(--warning, #ffa502)'
+                    : 'var(--accent-purple, #a78bfa)'
+                }
+              >
                 {shown.outsideMetrics.weeklyLoad} load
               </Highlight>{' '}
               → объём <Highlight>×{shown.outsideMetrics.volumeMultiplier}</Highlight> ·{' '}
-              {shown.outsideMetrics.interference}
+              {interferenceRu(shown.outsideMetrics.interference)}
             </InfoBanner>
           )}
           {(shown.inputSnapshot as any)?.weightCutProtocol && (
@@ -629,7 +709,15 @@ export const CombatPlanView: React.FC<Props> = ({
                         flexWrap: 'wrap',
                       }}
                     >
-                      <Highlight color={wk.deload ? 'var(--warning, #ffa502)' : (wk as any).taper ? 'var(--info, #1e90ff)' : 'var(--accent-purple, #a78bfa)'}>
+                      <Highlight
+                        color={
+                          wk.deload
+                            ? 'var(--warning, #ffa502)'
+                            : (wk as any).taper
+                              ? 'var(--info, #1e90ff)'
+                              : 'var(--accent-purple, #a78bfa)'
+                        }
+                      >
                         Нед {wk.week}
                       </Highlight>
                       {nut.kcal != null ? (
@@ -874,105 +962,6 @@ export const CombatPlanView: React.FC<Props> = ({
         </InfoBanner>
       ))}
 
-      {/* Кондиция — Apple: только фактически собранные модальности */}
-      {(shown as any).conditioning && (
-        <SectionCard
-          icon="🏃"
-          title={condTitle}
-          subtitle={`Вне зала ${outside?.sessionsPerWeek ?? 0}× · объём ×${outsideMetrics?.volumeMultiplier ?? 1}`}
-          accent
-        >
-          <GroupHeading icon="⚡️" text={condModalityLabel || 'модальности'} desc="Issurin ATR — кондиция по неделям" />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {(shown as any).conditioning.sessions.map((week: any[], wi: number) => (
-              <div
-                key={wi}
-                style={{
-                  fontSize: 11,
-                  color: 'var(--text, #f8fafc)',
-                  background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
-                  padding: '8px 10px',
-                  borderRadius: 'var(--ath-radius-sm, 10px)',
-                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-                  display: 'flex',
-                  gap: 6,
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                }}
-              >
-                <Highlight color="var(--info, #1e90ff)">Нед {wi + 1}</Highlight>
-                <span style={{ fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
-                  {ruLabel(PHASE_RU, shown.weeksData[wi]?.phase)}
-                </span>
-                <span style={{ color: TEXT_3 }}>·</span>
-                {week.length ? (
-                  week.map((s: any, si: number) => {
-                    // G14: формат боя — отдельной строкой ПОД интервалами сессии
-                    // (интервалы не заменяем); без блока рендер прежний.
-                    const fightSimLine = formatCombatFightSimLine(s.fightSim);
-                    return (
-                      <div key={si} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                        <Highlight
-                          color={s.modality === 'alactic' ? 'var(--accent-purple, #a78bfa)' : s.modality === 'lactic' ? 'var(--danger, #ff4757)' : 'var(--accent-cyan, #38bdf8)'}
-                        >
-                          {`${s.modality} ${s.durationMin}′ ${s.intervals || ''}`.trim()}
-                        </Highlight>
-                        {fightSimLine ? (
-                          <span
-                            data-cb="cond-fightsim"
-                            style={{ fontSize: 10, color: TEXT_3, fontWeight: 700 }}
-                            title={s.fightSim?.note || undefined}
-                          >
-                            {fightSimLine}
-                          </span>
-                        ) : null}
-                        {fightSimLine && s.fightSim?.note ? (
-                          <span style={{ fontSize: 9, lineHeight: 1.3, color: TEXT_3, opacity: 0.8 }}>
-                            {s.fightSim.note}
-                          </span>
-                        ) : null}
-                      </div>
-                    );
-                  })
-                ) : (
-                  <span style={{ color: TEXT_3 }}>
-                    {condMode === 'off'
-                      ? 'кондиция выключена'
-                      : condMode === 'aerobic' || condMode === 'alactic' || condMode === 'lactic'
-                        ? `режим ${condMode}: в этой фазе нет`
-                        : 'внезал покрывает'}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-          {condModalities.length > 0 && (
-            <div
-              style={{
-                fontSize: 11,
-                color: 'var(--text, #f8fafc)',
-                background: 'rgba(59,130,246,0.08)',
-                padding: '6px 10px',
-                borderRadius: 8,
-                border: '0.5px solid rgba(59,130,246,0.14)',
-              }}
-            >
-              {condModalities
-                .filter((m) => !!CONDITIONING_REF[m])
-                .map((m, i) => {
-                  const ref = CONDITIONING_REF[m]!;
-                  return (
-                    <React.Fragment key={m}>
-                      {i > 0 ? ' · ' : null}
-                      <Highlight color={ref.color}>{ref.text}</Highlight>
-                    </React.Fragment>
-                  );
-                })}
-            </div>
-          )}
-        </SectionCard>
-      )}
-
       {restored && (
         <div data-cb="variant-shown" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <InfoBanner tone="warn">Показан сохранённый вариант — текущая сборка скрыта.</InfoBanner>
@@ -989,37 +978,6 @@ export const CombatPlanView: React.FC<Props> = ({
             ↩ К текущей сборке
           </button>
         </div>
-      )}
-
-      {/* Карта качества — Apple с Highlights */}
-      <CbQualityMap plan={shown} />
-
-      <CbPlanFactCard plan={shown} />
-
-      <CbCampCharts plan={shown} />
-      <CbVariants
-        plan={shown}
-        onRestore={(variant) => {
-          setRestored(variant);
-          setExpandedWeek(0);
-          doMsg('↩ Вариант показан');
-        }}
-        onMsg={doMsg}
-      />
-      <CbCampMeasurementsCard
-        plan={shown}
-        sleepHours={((shown.inputSnapshot as any)?.sleepHours ?? null) as number | null}
-        kcal={autoKcal}
-        ffmKg={autoFfm}
-      />
-      <CbFightWeekCard plan={shown} />
-      <CbFightJournalCard plan={shown} onSynced={onAnnualRefresh} />
-
-      {diaryLoad != null && (
-        <InfoBanner tone={diaryLoad > 30 ? 'warn' : 'info'}>
-          Дневник: нагрузка 7д ≈ {diaryLoad} {diaryLoad > 30 ? '— высоко, рассмотрите лёгкую неделю' : '— норма'}{' '}
-          {acwr ? `· ACWR ${acwr.ratio} · ${acwr.zone}` : ''}
-        </InfoBanner>
       )}
 
       {/* Недели */}
@@ -1863,6 +1821,173 @@ export const CombatPlanView: React.FC<Props> = ({
           </div>
         );
       })}
+
+      <details
+        className="cb-plan-analytics"
+        data-cb="plan-analytics"
+        style={{
+          borderRadius: 'var(--ath-radius, 14px)',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+          background: 'var(--surface-1, #12161d)',
+          padding: '0 10px',
+        }}
+      >
+        <summary
+          style={{
+            fontSize: 12,
+            fontWeight: 800,
+            color: 'var(--accent-purple, #a78bfa)',
+            cursor: 'pointer',
+            padding: '12px 0',
+            minHeight: 44,
+            display: 'flex',
+            alignItems: 'center',
+          }}
+        >
+          📊 Аналитика и лагерь: кондиция, качество, графики, замеры, журнал (нажмите, чтобы раскрыть)
+        </summary>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 10 }}>
+          {/* Карта качества — Apple с Highlights */}
+          <CbQualityMap plan={shown} />
+
+          <CbPlanFactCard plan={shown} />
+
+          <CbCampCharts plan={shown} />
+          <CbVariants
+            plan={shown}
+            onRestore={(variant) => {
+              setRestored(variant);
+              setExpandedWeek(0);
+              doMsg('↩ Вариант показан');
+            }}
+            onMsg={doMsg}
+          />
+          <CbCampMeasurementsCard
+            plan={shown}
+            sleepHours={((shown.inputSnapshot as any)?.sleepHours ?? null) as number | null}
+            kcal={autoKcal}
+            ffmKg={autoFfm}
+          />
+          <CbFightWeekCard plan={shown} />
+          <CbFightJournalCard plan={shown} onSynced={onAnnualRefresh} />
+
+          {diaryLoad != null && (
+            <InfoBanner tone={diaryLoad > 30 ? 'warn' : 'info'}>
+              Дневник: нагрузка 7д ≈ {diaryLoad} {diaryLoad > 30 ? '— высоко, рассмотрите лёгкую неделю' : '— норма'}{' '}
+              {acwr ? `· ACWR ${acwr.ratio} · ${acwr.zone}` : ''}
+            </InfoBanner>
+          )}
+
+          {/* Кондиция — Apple: только фактически собранные модальности */}
+          {(shown as any).conditioning && (
+            <SectionCard
+              icon="🏃"
+              title={condTitle}
+              subtitle={`Вне зала ${outside?.sessionsPerWeek ?? 0}× · объём ×${outsideMetrics?.volumeMultiplier ?? 1}`}
+              accent
+            >
+              <GroupHeading
+                icon="⚡️"
+                text={condModalityLabel || 'модальности'}
+                desc="Issurin ATR — кондиция по неделям"
+              />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {(shown as any).conditioning.sessions.map((week: any[], wi: number) => (
+                  <div
+                    key={wi}
+                    style={{
+                      fontSize: 11,
+                      color: 'var(--text, #f8fafc)',
+                      background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+                      padding: '8px 10px',
+                      borderRadius: 'var(--ath-radius-sm, 10px)',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                      display: 'flex',
+                      gap: 6,
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Highlight color="var(--info, #1e90ff)">Нед {wi + 1}</Highlight>
+                    <span style={{ fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
+                      {ruLabel(PHASE_RU, shown.weeksData[wi]?.phase)}
+                    </span>
+                    <span style={{ color: TEXT_3 }}>·</span>
+                    {week.length ? (
+                      week.map((s: any, si: number) => {
+                        // G14: формат боя — отдельной строкой ПОД интервалами сессии
+                        // (интервалы не заменяем); без блока рендер прежний.
+                        const fightSimLine = formatCombatFightSimLine(s.fightSim);
+                        return (
+                          <div key={si} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                            <Highlight
+                              color={
+                                s.modality === 'alactic'
+                                  ? 'var(--accent-purple, #a78bfa)'
+                                  : s.modality === 'lactic'
+                                    ? 'var(--danger, #ff4757)'
+                                    : 'var(--accent-cyan, #38bdf8)'
+                              }
+                            >
+                              {`${s.modality} ${s.durationMin}′ ${s.intervals || ''}`.trim()}
+                            </Highlight>
+                            {fightSimLine ? (
+                              <span
+                                data-cb="cond-fightsim"
+                                style={{ fontSize: 10, color: TEXT_3, fontWeight: 700 }}
+                                title={s.fightSim?.note || undefined}
+                              >
+                                {fightSimLine}
+                              </span>
+                            ) : null}
+                            {fightSimLine && s.fightSim?.note ? (
+                              <span style={{ fontSize: 9, lineHeight: 1.3, color: TEXT_3, opacity: 0.8 }}>
+                                {s.fightSim.note}
+                              </span>
+                            ) : null}
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <span style={{ color: TEXT_3 }}>
+                        {condMode === 'off'
+                          ? 'кондиция выключена'
+                          : condMode === 'aerobic' || condMode === 'alactic' || condMode === 'lactic'
+                            ? `режим ${condMode}: в этой фазе нет`
+                            : 'внезал покрывает'}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {condModalities.length > 0 && (
+                <div
+                  style={{
+                    fontSize: 11,
+                    color: 'var(--text, #f8fafc)',
+                    background: 'rgba(59,130,246,0.08)',
+                    padding: '6px 10px',
+                    borderRadius: 8,
+                    border: '0.5px solid rgba(59,130,246,0.14)',
+                  }}
+                >
+                  {condModalities
+                    .filter((m) => !!CONDITIONING_REF[m])
+                    .map((m, i) => {
+                      const ref = CONDITIONING_REF[m]!;
+                      return (
+                        <React.Fragment key={m}>
+                          {i > 0 ? ' · ' : null}
+                          <Highlight color={ref.color}>{ref.text}</Highlight>
+                        </React.Fragment>
+                      );
+                    })}
+                </div>
+              )}
+            </SectionCard>
+          )}
+        </div>
+      </details>
 
       {/* Годовой — единый блок (общий с шагом «Экспорт» конструктора) */}
       {annual && onBuildATR && (

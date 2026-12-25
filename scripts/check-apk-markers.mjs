@@ -453,6 +453,9 @@ for (const f of [
   'cb-gym-inventory.tsx',
   'cb-plan-fact.tsx',
   'combat-readiness-card.tsx',
+  'cb-top-home.tsx',
+  'cb-exercise-library.tsx',
+  'cb-knowledge-hub.tsx',
 ]) {
   const p = COMBAT_SRC + f;
   const native = readFileSync(p, 'utf8')

@@ -38,6 +38,7 @@ import {
   trimWeekToSets,
 } from './combat-trim';
 import { fightWeekIndex } from './combat-taper.engine';
+import { COMBAT_PATTERNS } from './combat-split-patterns';
 export { enforceSessionBudget } from './combat-trim';
 
 /** PRO-6: сводка ударной нагрузки по ФАКТИЧЕСКИМ сетам плана. Экспортируется,
@@ -590,12 +591,67 @@ export function isCombatPlanBlocked(plan: CombatPlan | null | undefined): boolea
   return (plan.validation?.errors?.length || 0) > 0;
 }
 
+const REPORT_DISC_RU: Record<string, string> = {
+  boxing: 'Бокс',
+  mma: 'ММА',
+  wrestling: 'Борьба',
+  kickboxing: 'Кикбоксинг',
+  general: 'Общая',
+};
+const REPORT_GOAL_RU: Record<string, string> = {
+  power: 'Взрывная сила',
+  endurance: 'Выносливость',
+  maintenance: 'Поддержание',
+  camp: 'Кэмп к бою',
+  weight_cut: 'Весогонка',
+};
+const REPORT_LEVEL_RU: Record<string, string> = {
+  beginner: 'Новичок',
+  intermediate: 'Средний',
+  advanced: 'Продвинутый',
+  enhanced: 'На курсе',
+};
+const REPORT_METHOD_RU: Record<string, string> = {
+  compound_first: 'База первой',
+  pre_exhaust: 'Предутомление',
+  post_exhaust: 'Постутомление',
+};
+const REPORT_DUP_RU: Record<string, string> = {
+  off: 'Выкл',
+  power_endurance: 'Сила/выносливость',
+  heavy_light: 'Тяж/лёгк',
+  conjugate: 'Сопряжённая',
+};
+const REPORT_TECH_RU: Record<string, string> = {
+  none: 'Нет',
+  rest_pause: 'Rest-pause',
+  myo_reps: 'Myo-reps',
+  cluster: 'Cluster',
+  contrast: 'Contrast',
+};
+const REPORT_PHASE_RU: Record<string, string> = {
+  accumulation: 'Накопление',
+  transmutation: 'Трансформация',
+  realization: 'Реализация',
+  gpp: 'ОФП',
+  power: 'Сила',
+  taper: 'Тапер',
+  deload: 'Разгрузка',
+  conjugate: 'Сопряжённая',
+  transition: 'Переход',
+  intensification: 'Интенсификация',
+  peaking: 'Пик',
+};
+
 export function buildCombatReport(plan: CombatPlan): string {
   const lines: string[] = [];
-  lines.push(`Единоборства: ${plan.discipline} · ${plan.goal} · ${plan.level} · ${plan.weeks} нед · ${plan.patternId}`);
+  const patternName = COMBAT_PATTERNS.find((p) => p.id === plan.patternId)?.name || plan.patternId;
+  lines.push(
+    `Единоборства: ${REPORT_DISC_RU[plan.discipline] || plan.discipline} · ${REPORT_GOAL_RU[plan.goal] || plan.goal} · ${REPORT_LEVEL_RU[plan.level] || plan.level} · ${plan.weeks} нед · ${patternName}`,
+  );
   if (plan.inputSnapshot?.methodology || plan.inputSnapshot?.dupMode || plan.inputSnapshot?.intensityTech)
     lines.push(
-      `Методика: ${plan.inputSnapshot.methodology || 'compound_first'} · DUP: ${plan.inputSnapshot.dupMode || 'off'} · Техника: ${plan.inputSnapshot.intensityTech || 'none'}`,
+      `Методика: ${REPORT_METHOD_RU[plan.inputSnapshot.methodology || 'compound_first'] || plan.inputSnapshot.methodology || 'База первой'} · DUP: ${REPORT_DUP_RU[plan.inputSnapshot.dupMode || 'off'] || plan.inputSnapshot.dupMode || 'Выкл'} · Техника: ${REPORT_TECH_RU[plan.inputSnapshot.intensityTech || 'none'] || plan.inputSnapshot.intensityTech || 'Нет'}`,
     );
   lines.push(
     `Сеты/нед: ${plan.weeksData.map((w) => `Н${w.week}:${w.totalSets}${w.deload ? ' (делод)' : ''}`).join(' | ')}`,
@@ -605,7 +661,7 @@ export function buildCombatReport(plan: CombatPlan): string {
     const neck = weekGroupSets(wk.sessions, 'neck');
     const grip = weekGroupSets(wk.sessions, 'grip');
     lines.push(
-      `Нед ${wk.week} ${wk.phase}: шея ${ruCount(neck, RU_SETS)}, хват ${grip}, ${ruCount(wk.sessions.length, RU_SESSIONS)}`,
+      `Нед ${wk.week} ${REPORT_PHASE_RU[wk.phase] || wk.phase}: шея ${ruCount(neck, RU_SETS)}, хват ${grip}, ${ruCount(wk.sessions.length, RU_SESSIONS)}`,
     );
   }
   if (plan.outsideMetrics)

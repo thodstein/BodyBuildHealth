@@ -7,6 +7,7 @@
 - [`COMBAT-PLANNER-RESEARCH-2026-12-21.md`](COMBAT-PLANNER-RESEARCH-2026-12-21.md) — интернет-исследование практик тренеров, доказательные уровни, 75 источников [S1–S75].
 - [`COMBAT-GYM-PLANNING-GAPS-2026-12.md`](COMBAT-GYM-PLANNING-GAPS-2026-12.md) — история PRO-8…PRO-10 (замкнутый контур, %1RM, готовность, гейты).
 - [`COMBAT-PLANNER-PRO-4-AUDIT-2026-12.md`](COMBAT-PLANNER-PRO-4-AUDIT-2026-12.md) — предыдущие волны аудита.
+- [`COMBAT-PLANNER-TOP-TIER-2026-12-25.md`](COMBAT-PLANNER-TOP-TIER-2026-12-25.md) — топ-проход 25.12.2026: главная с прогрессом и пресетами, библиотека упражнений (86), методика/глоссарий (19/50), RU-подписи, HUD и «недели раньше аналитики», e2e/визуальный QA.
 
 ---
 
