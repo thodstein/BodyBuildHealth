@@ -29,6 +29,8 @@ describe('ARM safety source-guard: нет запрещённых советов 
       path.join(ROOT, 'engines', 'arm', 'arm-calendar.engine.ts'),
       path.join(ROOT, 'engines', 'arm', 'arm-competition-calendar.engine.ts'),
       path.join(ROOT, 'engines', 'arm', 'arm-competition-prep.engine.ts'),
+      path.join(ROOT, 'engines', 'arm', 'arm-builder.engine.ts'),
+      path.join(ROOT, 'engines', 'arm', 'arm-pro-integration.engine.ts'),
     ];
     const offenders: string[] = [];
     for (const file of files) {

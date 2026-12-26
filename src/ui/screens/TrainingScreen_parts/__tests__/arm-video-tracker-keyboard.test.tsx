@@ -228,4 +228,14 @@ describe('ArmVideoTracker: клавиатурная/числовая калиб�
       vi.restoreAllMocks();
     }
   });
+
+  it('известный размер в кадре принимает RU-запятую (10,5 см → ≈ 4.762 px/см при 50 px)', () => {
+    const { container } = render(<ArmVideoTracker />);
+    fireEvent.change(getSpanInput(), { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText('Известный размер в кадре см'), { target: { value: '10,5' } });
+    expect(calText(container)).toContain('50px');
+    expect(calText(container)).toContain('≈ 4.762 px/см');
+    fireEvent.change(screen.getByLabelText('Известный размер в кадре см'), { target: { value: '0' } });
+    expect(calText(container)).not.toContain('px/см');
+  });
 });
