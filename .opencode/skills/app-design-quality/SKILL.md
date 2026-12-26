@@ -37,10 +37,11 @@ description: Аудит и улучшение дизайна BodyBuildHealth (we
   (PowerShell: `$env:BROWSER='none'; npm run dev -- --host 127.0.0.1 --port 3000 --strictPort`).
   Проверь вывод/порт, не угадывай URL.
 - Стартовый pull в `initKvSync` ограничен 3с (`PULL_TIMEOUT_MS`): при рабочей сети облако подтягивается до
-  `onLogin`, при зависшем транспорте синк выключается (`error`) и приложение открывается на локальных данных
-  (поздние ответы не применяются). Watchdog сбрасывается на каждом шаге bootstrap и снимается после первого
-  рендера (`__bootWatchdogReset`/`__bootWatchdogDisarm`). Если `#he-boot-watchdog` всё же появился после
-  рендера — это баг: зафиксируй `window.__bootLog`/`__bootErrors` (см. `docs/BOOT-WATCHDOG-AUTH-FIX-2026-12-26.md`).
+  `onLogin`, при зависшем транспорте синк выключается (`error`), приложение открывается на локальных данных,
+  поздние ответы не применяются, а правки трекаются (mtimes) и уходят в облако через retry/авто-интервал.
+  Watchdog сбрасывается на каждом шаге bootstrap и снимается после первого рендера
+  (`__bootWatchdogReset`/`__bootWatchdogDisarm`). Если `#he-boot-watchdog` всё же появился после рендера — это
+  баг: зафиксируй `window.__bootLog`/`__bootErrors` (см. `docs/BOOT-WATCHDOG-AUTH-FIX-2026-12-26.md`).
 - **Chrome DevTools MCP** (`tools["chrome-devtools"].*`, headless + isolated, стартовый viewport 390×844):
   - `new_page` / `navigate_page` → `wait_for` → `take_screenshot` (возвращает изображение);
   - `resize_page` или `emulate` для desktop (1440×900) и других устройств;
