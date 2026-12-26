@@ -459,6 +459,111 @@ html:not(.app-native)[data-theme='light'] .train-library .pl-expandcard {
   box-shadow: 0 0 0 3px var(--lz-accent-soft);
 }
 
+/* ── Быстрые чипы групп мышц (каталог упражнений) ─────────────────────── */
+.train-exlabcatalog .lib-gchips {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 2px 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lz-border-strong) transparent;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.train-exlabcatalog .lib-gchips::-webkit-scrollbar {
+  height: 4px;
+}
+
+.train-exlabcatalog .lib-gchips::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.train-exlabcatalog .lib-gchips::-webkit-scrollbar-thumb {
+  background: var(--lz-border-strong);
+  border-radius: 999px;
+}
+
+.train-exlabcatalog .lib-gchip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--lz-border);
+  background: var(--lz-surface-2);
+  color: var(--lz-text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+  scroll-snap-align: start;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.12s ease;
+}
+
+.train-exlabcatalog .lib-gchip:hover {
+  background: var(--lz-surface-3);
+  border-color: var(--lz-border-strong);
+}
+
+.train-exlabcatalog .lib-gchip:active {
+  transform: scale(0.97);
+}
+
+.train-exlabcatalog .lib-gchip[aria-pressed='true'] {
+  background: var(--lz-accent-grad);
+  border-color: var(--lz-accent);
+  color: var(--lz-accent-ink);
+  box-shadow: 0 2px 10px var(--lz-accent-soft);
+}
+
+.train-exlabcatalog .lib-gchip:focus-visible {
+  outline: 2px solid var(--lz-accent);
+  outline-offset: 2px;
+}
+
+.train-exlabcatalog .lib-gchip-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.train-exlabcatalog .lib-gchip-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--lz-surface-3);
+  border: 1px solid var(--lz-border);
+  color: var(--lz-text-3);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.train-exlabcatalog .lib-gchip[aria-pressed='true'] .lib-gchip-count {
+  background: transparent;
+  border-color: currentColor;
+  color: inherit;
+}
+
 /* ── Фильтры ───────────────────────────────────────────────────────────── */
 :is(.train-library, .train-exlabcatalog) .lib-filter-toggle {
   display: flex;
@@ -1750,5 +1855,18 @@ html:not(.app-native) .training-screen :is(.train-library, .train-exlabcatalog) 
   :is(.train-library, .train-exlabcatalog) *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Чипы, карточки и панель фильтров: анимации и переходы выключены полностью. */
+  :is(.train-library, .train-exlabcatalog) .lib-gchips,
+  :is(.train-library, .train-exlabcatalog) .lib-gchip,
+  :is(.train-library, .train-exlabcatalog) .lib-excard,
+  :is(.train-library, .train-exlabcatalog) .lib-filter-toggle,
+  :is(.train-library, .train-exlabcatalog) .lib-filters,
+  :is(.train-library, .train-exlabcatalog) .lib-chip {
+    transition: none !important;
+    animation: none !important;
   }
 }

@@ -84,12 +84,17 @@ Archive: 9 уникальных клипов 480p+, без звука, лого�
   max-стороной 480 WebP — для вертикального клипа 270×480, для 1280×540 — 480×202) и
   `build-exercise-media-data.mjs --refresh`.
 - **Бюджет (26.12.2026, волна 5):** `public/exercise-media` = 183 файла, **31.49 MiB** (было 179 / 27.30;
-  +4.19 MiB — 3 новых клипа: бочка 2.29, Manhood Stone 1.05, Stone Medley 1.18; удалён brick
-  `atlas_stones` ≈0.33); `assets-src/exercise-media` = 183 файла, 31.49 MiB. По группам: namnq 12.80 +
-  постеры 0.37, brick 3.61 + 0.21, talktofit 2.37 + 0.07, clip 11.90 + 0.16. `vite build` (26.12.2026)
-  измерен: `dist` 842 файла / 348.43 MiB, `dist/exercise-media` = 183 файла / 31.49 MiB, `dist/assets` 358
-  / 50.51 MiB, PWA precache 366 entries / 92.59 MiB. Проверять `npm run build` (ассеты в
-  `dist/exercise-media`) и вес APK; «всё в APK» — решение пользователя.
+  +4.19 MiB — 3 новых клипа: бочка 2.18 (+постер 0.03), Manhood Stone 1.00 (+0.01), Stone Medley 1.12
+  (+0.01); удалён brick `atlas_stones` 0.17 (mp4+постер), итого 4.36 − 0.17 ≈ +4.19); `assets-src/exercise-media`
+  = 183 файла, 31.49 MiB. По группам: namnq 12.80 +
+  постеры 0.37, brick 3.61 + 0.21, talktofit 2.37 + 0.07, clip 11.90 + 0.16. Полный `npm run build`
+  (26.12.2026) измерен: exit 0 (238.9s), `dist` 840 файлов / 348.43 MiB, `dist/exercise-media` = 183 файла
+  / 31.49 MiB, `dist/assets` 356 / 50.51 MiB, PWA precache 364 entries / 92.60 MiB. Локальный debug APK
+  (`npx cap sync android` + `gradlew assembleDebug`): 252.35 MiB (264 606 365 байт), 1999 записей, **183/183**
+  `exercise-media` совпали с манифестом по bytes + sha256, `apksigner verify` / `zipalign -c 4` OK;
+  `exercise-media` = 31.49 MiB, остальной вес — каталог, mediapipe, модели и 4 ABI. Старый APK (25.12.2026,
+  141.69 MiB) не содержал `exercise-media`. Проверять `npm run build` (ассеты в `dist/exercise-media`) и
+  вес APK; «всё в APK» — решение пользователя; релизный APK — только через CI.
 
 ## Валидация контента
 
@@ -150,3 +155,20 @@ git diff --check
   атрибуцией платформы (Rutube/Odysee/Internet Archive);
   [ ] namnq указан как AI-синтетика; [ ] variant-пояснения RU+EN честно называют базу; [ ] `public/`
   сгенерирован скриптом; [ ] вес в лимите; [ ] тесты/e2e зелёные.
+
+## Основной каталог (Exercise Lab / BB) — расширение 26.12.2026 (13:00)
+
+- `assets-src/exercise-catalog-media/` теперь **501/681 упражнение**, 603 ассета, **73.05 MiB**:
+  `talktofit` 253 записи / 218 уникальных 3D-клипов 720×720 (MIT, локальный рендер Three.js/headless,
+  без watermark, 27.42 МБ), `librefit` 140 записей / 278 WebP 560px (1.62 МБ), `namnq` 108 записей /
+  107 MP4 (CC0, 44.01 МБ). Остальные 180 — SVG-фолбэк (нет точного совпадения; «похожие» видео не добавлять).
+- Пайплайн: `scripts/sync-exercise-catalog-media.mjs` + `build-exercise-catalog-media-data.mjs` поддерживают
+  kind `talktofit` (валидация `talktofit/<ref>.mp4`, MIT-атрибуция; `--pull-upstream` не перекачивает
+  локально отрендеренные клипы). UI `TrainingScreen_parts/ExerciseMedia.tsx`: видео namnq/talktofit
+  (подписи CC0/MIT + «не эталон техники»), 2 фото LibreFit, fallback SVG; `data-kind`.
+- P1-2: чипы групп мышц + reduced-motion в `ExerciseLabCatalog.tsx`/`library-zone.css`.
+  P1-3: `src/engines/speediance-import.engine.ts` + 25 тестов (офлайн JSON, `rirMissing`, `unmatched`, дедуп).
+- Проверки: `sync-exercise-catalog-media --check` OK (501 упр., 603 файла, 73.05 MiB);
+  `build-exercise-catalog-media-data --check` OK; media/UI/Speediance/каталог vitest 83 + 45 passed;
+  `type-check` exit 0; `verify:apk-design` OK; `npm run build` exit 0 (1m43s, PWA 364 entries, 94981.43 KiB).
+  Отчёт: `docs/TRAINING-CATALOG-MEDIA-EXPANSION-2026-12-26.md`.

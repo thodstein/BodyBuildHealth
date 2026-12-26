@@ -261,3 +261,22 @@ P0 — **2–4 дня** (импорт/манифест/маппинг v1 0,5–1
 **Осталось (P1/P2, не делалось в этой волне):** P1-1 полный маппинг 920 LibreFit → 681 FULL + 94 ARM и новые упражнения; P1-2 UX-паттерны (фильтр-чипы/вкладки); P1-3 офлайн-импорт Speediance JSON (`speediance-import.engine.ts`); P2 — GIF-резерв hasaneyldrm, MCP для агентов, curated memory, полный перевод инструкций.
 
 **Проверки:** `npm run type-check` — OK; `node scripts/sync-exercise-catalog-media.mjs --check` — OK (159 упражнений, 211 ассетов, 44.39 MiB, внешних URL 0); точечный vitest (exercise-catalog-media, bb-exercise-media, bb-wave-2026-12-21, bb-interactive-2026-12-21, bb-catalog-consistency); `npm run verify:apk-design` — OK; `npm run build` — OK (прогон до добавления catalog-media; повторный — в отчёте `docs/TRAINING-CATALOG-MEDIA-REPORT-2026-12-26.md`); визуальный/функциональный QA — в отчёте.
+
+## 11. Итерация 13:00 — расширение медиа основного каталога (26.12.2026)
+
+См. подробный отчёт: **`docs/TRAINING-CATALOG-MEDIA-EXPANSION-2026-12-26.md`**.
+
+- **P1-1 (частично, строго проверенное покрытие):** основной каталог покрыт **501 / 681 упражнение** (было 159):
+  253 записи → **TalkToFit 3D** (MIT, 218 клипов 720×720, локальный рендер, 27.42 МБ), 140 → **LibreFit**
+  (278 WebP-файлов 560px, 1.62 МБ), 108 → **namnq** (107 MP4, 44.01 МБ). Всего 603 ассета / **73.05 MiB**;
+  `manifest.json` v1, `SHA256SUMS`, `src/data/exercise-catalog-media.ts` синхронизированы; UI `ExerciseMedia`
+  поддерживает `talktofit` (подпись MIT + «не эталон техники»). Остальные 180 упражнений — без медиа
+  (нет точного соответствия в проверенных источниках; SVG-фолбэк, «похожие» видео не добавлялись).
+- **P1-2:** `ExerciseLabCatalog` — быстрые чипы групп мышц (live-apply, `aria-pressed`, 44px, синхронизация с
+  PopoverSelect/сбросом), reduced-motion для чипов/карточек/фильтров (`library-zone.css`).
+- **P1-3:** `src/engines/speediance-import.engine.ts` + 25 тестов (офлайн-импорт JSON в `WorkoutLog`/`CardioLogEntry`,
+  `rirMissing:true`, `unmatched`, дедуп, без сети); UI-кнопка в дневнике — не добавлялась (остаток).
+- **Проверки:** `sync-exercise-catalog-media --check` — OK (501 упражнение, 603 файла, 73.05 MiB); vitest media/UI/
+  Speediance/каталог — 83 + 45 passed; `type-check` — exit 0; `verify:apk-design` — OK; Prettier — OK;
+  `npm run build` — exit 0 (`1m 43s`, PWA 364 entries, 94981.43 KiB).
+- **Осталось:** 180 упражнений без точного медиа; UI Speediance-импорта; P2 (GIF-резерв, MCP, curated memory, перевод).

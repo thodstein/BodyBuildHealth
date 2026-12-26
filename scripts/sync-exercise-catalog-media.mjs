@@ -26,8 +26,8 @@ const MANIFEST_PATH = path.join(SRC, 'manifest.json');
 const SUMS_PATH = path.join(SRC, 'SHA256SUMS');
 const GEN_SCRIPT = path.join(ROOT, 'scripts', 'build-exercise-catalog-media-data.mjs');
 const UI_DATA_FILE = 'src/data/exercise-catalog-media.ts';
-const ASSET_KINDS = new Set(['namnq', 'librefit']);
-const SAFE_REL = /^(namnq|photos)\/[A-Za-z0-9._/-]+$/;
+const ASSET_KINDS = new Set(['namnq', 'librefit', 'talktofit']);
+const SAFE_REL = /^(namnq|photos|talktofit)\/[A-Za-z0-9._/-]+$/;
 const MAX_REMOTE_BYTES = 8 * 1024 * 1024;
 
 const args = new Set(process.argv.slice(2));
@@ -83,12 +83,17 @@ function checkManifest(m) {
   const exercises = m.exercises || {};
   const refs = new Set();
   for (const [id, ex] of Object.entries(exercises)) {
-    if (!ex || (ex.kind !== 'namnq' && ex.kind !== 'photos')) {
+    if (!ex || (ex.kind !== 'namnq' && ex.kind !== 'talktofit' && ex.kind !== 'photos')) {
       errors.push(`exercise ${id}: неверный kind`);
       continue;
     }
     if (ex.kind === 'namnq') {
       if (!isSafeRel(ex.video) || ex.video !== `namnq/${ex.ref}.mp4`) errors.push(`exercise ${id}: видео ${ex.video}`);
+      if (!assets[ex.video]) errors.push(`exercise ${id}: нет ассета ${ex.video}`);
+      refs.add(ex.video);
+    } else if (ex.kind === 'talktofit') {
+      if (!isSafeRel(ex.video) || ex.video !== `talktofit/${ex.ref}.mp4`)
+        errors.push(`exercise ${id}: видео ${ex.video}`);
       if (!assets[ex.video]) errors.push(`exercise ${id}: нет ассета ${ex.video}`);
       refs.add(ex.video);
     } else {
@@ -143,7 +148,7 @@ function checkManifest(m) {
     if (/\.mp4$/i.test(rel)) {
       if (buf.length < 12 || buf.toString('ascii', 4, 8) !== 'ftyp') errors.push(`asset ${rel}: нет MP4 ftyp`);
       if (!finitePositive(a.durationSec)) errors.push(`asset ${rel}: нет durationSec`);
-      if (a.kind !== 'namnq') errors.push(`asset ${rel}: видео kind ${a.kind}`);
+      if (a.kind !== 'namnq' && a.kind !== 'talktofit') errors.push(`asset ${rel}: видео kind ${a.kind}`);
     } else if (/\.webp$/i.test(rel)) {
       if (buf.length < 12 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP')
         errors.push(`asset ${rel}: нет WebP RIFF/WEBP`);
@@ -265,6 +270,13 @@ async function pullUpstream(m) {
         continue;
       }
     }
+    if (a.kind === 'talktofit') {
+      failed++;
+      console.error(
+        `[exercise-catalog-media] ${rel}: TalkToFit-клип рендерится локально (ttf-render) — положите файл в assets-src/exercise-catalog-media`,
+      );
+      continue;
+    }
     try {
       if (!isInside(SRC, dest)) throw new Error('путь вне assets-src/exercise-catalog-media');
       assertNoSymlinkComponents(SRC, rel);
@@ -278,6 +290,7 @@ async function pullUpstream(m) {
       const src = Buffer.from(await res.arrayBuffer());
       let out;
       if (a.kind === 'namnq') out = src;
+      else if (a.kind === 'talktofit') throw new Error('TalkToFit-клип рендерится локально — источник .bin, не MP4');
       else {
         const img = await loadImage(src);
         const scale = Math.min(1, 560 / Math.max(img.width, img.height));

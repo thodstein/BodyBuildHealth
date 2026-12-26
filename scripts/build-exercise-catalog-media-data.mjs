@@ -37,7 +37,7 @@ function buildTs(m) {
   );
   lines.push(' * Внешних URL здесь нет (sourceUrl остаётся только в manifest.json).');
   lines.push(' */');
-  lines.push("export type CatalogExerciseMediaKind = 'namnq' | 'photos';");
+  lines.push("export type CatalogExerciseMediaKind = 'namnq' | 'talktofit' | 'photos';");
   lines.push('export interface CatalogExerciseMediaRef {');
   lines.push('  kind: CatalogExerciseMediaKind;');
   lines.push('  ref: string;');
@@ -47,7 +47,7 @@ function buildTs(m) {
   lines.push('export interface CatalogExerciseMediaAssetMetadata {');
   lines.push('  bytes: number;');
   lines.push('  sha256: string;');
-  lines.push("  kind: 'namnq' | 'librefit';");
+  lines.push("  kind: 'namnq' | 'librefit' | 'talktofit';");
   lines.push('  width?: number;');
   lines.push('  height?: number;');
   lines.push('  durationSec?: number;');
@@ -76,9 +76,9 @@ function buildTs(m) {
   for (const id of Object.keys(m.exercises)) {
     const e = m.exercises[id];
     const obj =
-      e.kind === 'namnq'
-        ? { kind: e.kind, ref: e.ref, video: e.video }
-        : { kind: e.kind, ref: e.ref, photos: e.photos };
+      e.kind === 'photos'
+        ? { kind: e.kind, ref: e.ref, photos: e.photos }
+        : { kind: e.kind, ref: e.ref, video: e.video };
     lines.push(`  ${id}: ${JSON.stringify(obj)},`);
   }
   lines.push('};');

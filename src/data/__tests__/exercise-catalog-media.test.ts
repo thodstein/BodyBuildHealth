@@ -17,28 +17,62 @@ const MANIFEST = JSON.parse(fs.readFileSync(path.join(SRC, 'manifest.json'), 'ut
 const sha256 = (buf: Buffer) => crypto.createHash('sha256').update(buf).digest('hex');
 
 describe('exercise-catalog-media: медиа основного каталога тренировок', () => {
-  it('карта покрывает >100 упражнений каталога; у каждой записи есть видео или фото-пара', () => {
+  it('карта покрывает >300 упражнений каталога: видео namnq/talktofit + фото-пары LibreFit', () => {
     const ids = Object.keys(EXERCISE_CATALOG_MEDIA_MAP);
     expect(EXERCISE_CATALOG_MEDIA_TOTAL).toBe(ids.length);
-    expect(ids.length).toBeGreaterThan(100);
+    expect(ids.length).toBeGreaterThan(300);
     const catalogIds = new Set(EXERCISE_CATALOG_FULL.map((e) => e.id));
-    const video = ids.filter((id) => EXERCISE_CATALOG_MEDIA_MAP[id].kind === 'namnq');
+    const video = ids.filter((id) => ['namnq', 'talktofit'].includes(EXERCISE_CATALOG_MEDIA_MAP[id].kind));
+    const ttf = ids.filter((id) => EXERCISE_CATALOG_MEDIA_MAP[id].kind === 'talktofit');
     const photos = ids.filter((id) => EXERCISE_CATALOG_MEDIA_MAP[id].kind === 'photos');
-    expect(video.length).toBeGreaterThanOrEqual(100);
+    expect(video.length).toBeGreaterThanOrEqual(250);
+    expect(ttf.length).toBeGreaterThan(50);
     expect(photos.length).toBeGreaterThan(40);
     for (const id of ids) {
       expect(catalogIds.has(id), `${id}: нет в EXERCISE_CATALOG_FULL`).toBe(true);
       const r = EXERCISE_CATALOG_MEDIA_MAP[id];
       if (r.kind === 'namnq') {
         expect(r.video, id).toMatch(/^namnq\/.+\.mp4$/);
-        expect(EXERCISE_CATALOG_MEDIA_ASSET_METADATA[r.video!], `${id}: нет метаданных ${r.video}`).toBeTruthy();
+        const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[r.video!];
+        expect(meta, `${id}: нет метаданных ${r.video}`).toBeTruthy();
+        expect(meta.kind, id).toBe('namnq');
+      } else if (r.kind === 'talktofit') {
+        expect(r.video, id).toBe(`talktofit/${r.ref}.mp4`);
+        const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[r.video];
+        expect(meta, `${id}: нет метаданных ${r.video}`).toBeTruthy();
+        expect(meta.kind, id).toBe('talktofit');
+        expect(meta.width, id).toBe(720);
+        expect(meta.height, id).toBe(720);
+        expect(meta.durationSec, id).toBeGreaterThan(0);
+        expect(meta.attribution, id).toMatch(/TalkToFit/i);
       } else {
         expect(r.photos?.length, id).toBeGreaterThanOrEqual(1);
         for (const p of r.photos || []) {
           expect(p.startsWith(`photos/${id}/`), id).toBe(true);
-          expect(EXERCISE_CATALOG_MEDIA_ASSET_METADATA[p], `${id}: нет метаданных ${p}`).toBeTruthy();
+          const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[p];
+          expect(meta, `${id}: нет метаданных ${p}`).toBeTruthy();
+          expect(meta.kind, id).toBe('librefit');
         }
       }
+    }
+  });
+
+  it('TalkToFit 3D: каждый клип 720×720 / MIT / durationSec>0 и используется в маппинге', () => {
+    const ttfAssets = Object.entries(EXERCISE_CATALOG_MEDIA_ASSET_METADATA).filter(([, m]) => m.kind === 'talktofit');
+    expect(ttfAssets.length).toBeGreaterThan(50);
+    const used = new Set(
+      Object.values(EXERCISE_CATALOG_MEDIA_MAP)
+        .filter((r) => r.kind === 'talktofit' && r.video)
+        .map((r) => r.video!),
+    );
+    for (const [rel, meta] of ttfAssets) {
+      expect(rel).toMatch(/^talktofit\/[A-Za-z0-9._-]+\.mp4$/);
+      expect(used.has(rel), `${rel}: не используется`).toBe(true);
+      expect(meta.width).toBe(720);
+      expect(meta.height).toBe(720);
+      expect(meta.durationSec).toBeGreaterThan(0);
+      expect(meta.attribution).toMatch(/TalkToFit/i);
+      expect(meta.attribution).toMatch(/MIT/);
     }
   });
 

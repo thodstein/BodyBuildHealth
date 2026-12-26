@@ -157,14 +157,17 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({
     </button>
   ) : null;
 
-  if (ref.kind === 'namnq' && ref.video) {
+  if ((ref.kind === 'namnq' || ref.kind === 'talktofit') && ref.video) {
+    const is3d = ref.kind === 'talktofit';
     const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[ref.video];
     const videoSrc = `${EXERCISE_CATALOG_MEDIA_BASE}/${ref.video}`;
-    const width = meta?.width || 16;
-    const height = meta?.height || 9;
-    const caption = 'Видео-демонстрация · namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated) · не эталон техники';
+    const width = meta?.width || 720;
+    const height = meta?.height || 720;
+    const caption = is3d
+      ? '3D-анимация · TalkToFit 3D Exercises (MIT) · 720×720 · не эталон техники'
+      : 'Видео-демонстрация · namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated) · не эталон техники';
     return (
-      <div data-bb="exercise-media" data-kind="namnq" data-ex-id={id}>
+      <div data-bb="exercise-media" data-kind={ref.kind} data-ex-id={id}>
         <div ref={wrapRef} style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
           {!failed &&
             (visible ? (
@@ -180,7 +183,7 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({
                 autoPlay={!reducedMotion}
                 controls
                 preload="none"
-                aria-label={`Видео-демонстрация: ${altName}`}
+                aria-label={`${is3d ? '3D-анимация' : 'Видео-демонстрация'}: ${altName}`}
                 style={{
                   ...boxStyle,
                   aspectRatio: `${width} / ${height}`,

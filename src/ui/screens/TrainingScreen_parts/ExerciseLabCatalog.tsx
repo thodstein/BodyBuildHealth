@@ -3,7 +3,7 @@ import './library-zone.css';
 import { EXERCISE_CATALOG_FULL } from '../../../core/exercise-catalog';
 import { getExerciseBio } from '../../../data/exercise-biomechanics-db';
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
-import { GROUP_RU, EQUIP_RU, BodyMapSVG, muscleToRegion } from './ExerciseLabShared';
+import { GROUP_RU, GROUP_ICON, EQUIP_RU, BodyMapSVG, muscleToRegion } from './ExerciseLabShared';
 import { getLabResistanceProfile } from '../../../engines/lab-exercise-profile.engine';
 import { ExerciseMedia } from './ExerciseMedia';
 import { readLabAthleteCtx, readLabPlanBundle, diagnoseLabWithPlan, useLabRefresh } from './lab-athlete-ctx';
@@ -196,6 +196,16 @@ const ExerciseLabCatalog: React.FC<{
     { id: 'all', label: `Все группы (${EXERCISE_CATALOG_FULL.length})` },
     ...MUSCLE_GROUPS.map((g) => ({ id: g, label: `${GROUP_RU[g]} (${groupCounts[g] ?? 0})` })),
   ];
+  // Быстрые чипы групп мышц: та же группа, что и в PopupSelect «Группа» (одно состояние group).
+  const groupChips = [
+    { id: 'all', label: 'Все', count: EXERCISE_CATALOG_FULL.length, icon: '' },
+    ...MUSCLE_GROUPS.map((g) => ({
+      id: g as string,
+      label: GROUP_RU[g] ?? g,
+      count: groupCounts[g] ?? 0,
+      icon: GROUP_ICON[g] ?? '',
+    })),
+  ];
   const typeOptions = [
     { id: 'all', label: 'Все типы' },
     { id: 'compound', label: 'Базовые' },
@@ -255,6 +265,35 @@ const ExerciseLabCatalog: React.FC<{
         placeholder="🔍 Поиск по названию, мышце, технике..."
         aria-label="Поиск упражнений"
       />
+
+      {/* Быстрые чипы групп мышц: горизонтальная лента, live-apply */}
+      <div className="lib-gchips" role="group" aria-label="Быстрый фильтр по группам мышц">
+        {groupChips.map((chip) => {
+          const active = group === chip.id;
+          return (
+            <button
+              key={chip.id}
+              type="button"
+              className="lib-gchip"
+              data-testid={`lab-group-chip-${chip.id}`}
+              aria-pressed={active}
+              style={{ minHeight: 44 }}
+              onClick={() => {
+                setGroup(chip.id);
+                filterReset();
+              }}
+            >
+              {chip.icon && (
+                <span className="lib-gchip-icon" aria-hidden="true">
+                  {chip.icon}
+                </span>
+              )}
+              <span className="lib-gchip-label">{chip.label}</span>
+              <span className="lib-gchip-count">{chip.count}</span>
+            </button>
+          );
+        })}
+      </div>
 
       {/* Фильтры сворачиваются — список должен быть виден сразу */}
       <button

@@ -2,6 +2,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { ExerciseMedia } from '../ExerciseMedia';
+import { EXERCISE_CATALOG_MEDIA_MAP } from '../../../../data/exercise-catalog-media';
 
 afterEach(() => cleanup());
 
@@ -32,6 +33,25 @@ describe('ExerciseMedia (основной каталог): видео namnq / 2 
     expect(q<HTMLVideoElement>(container, '[data-bb="exercise-media-video"]')?.getAttribute('src')).toContain(
       'namnq/barbell-bench-press.mp4',
     );
+  });
+
+  it('talktofit: 3D-анимация 720×720, data-kind=talktofit, подпись MIT + «не эталон техники»', () => {
+    const id = Object.keys(EXERCISE_CATALOG_MEDIA_MAP).find((k) => EXERCISE_CATALOG_MEDIA_MAP[k].kind === 'talktofit')!;
+    expect(id).toBeTruthy();
+    const media = EXERCISE_CATALOG_MEDIA_MAP[id];
+    const { container } = render(<ExerciseMedia exerciseId={id} />);
+    expect(q(container, '[data-bb="exercise-media"]')?.getAttribute('data-kind')).toBe('talktofit');
+    const v = q<HTMLVideoElement>(container, '[data-bb="exercise-media-video"]')!;
+    expect(v.getAttribute('src')).toBe(`/exercise-catalog-media/${media.video}`);
+    expect(v.muted).toBe(true);
+    expect(v.loop).toBe(true);
+    expect(v.getAttribute('preload')).toBe('none');
+    expect(v.getAttribute('aria-label')).toContain('3D-анимация');
+    const caption = q(container, '[data-bb="exercise-media-caption"]')?.textContent || '';
+    expect(caption).toContain('TalkToFit');
+    expect(caption).toContain('MIT');
+    expect(caption).toContain('не эталон техники');
+    expect(container.innerHTML).not.toMatch(/https?:\/\//);
   });
 
   it('photos: 2 кадра LibreFit, переключение по нажатию, lazy/decoding, подпись «не эталон»', () => {
