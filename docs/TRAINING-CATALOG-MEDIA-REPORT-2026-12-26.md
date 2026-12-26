@@ -42,9 +42,10 @@
 | `npm run type-check` | EXIT 0 |
 | `npm run verify:apk-design` | OK |
 | `npx prettier --check` (новые/изменённые файлы) | OK |
-| Точечный vitest | см. финальный отчёт сессии |
-| `npm run build` | см. финальный отчёт сессии |
-| Браузерный QA (видеоплеер, 390×844 / 1440×900) | см. финальный отчёт сессии |
+| Точечный vitest | **PASS**: 5 файлов / 44 теста (`bb-wave-2026-12-21` 15, `bb-catalog-consistency` 15, `bb-exercise-media` 7, `exercise-catalog-media` 3, `bb-interactive-2026-12-21` 4); + `exercise-media-manifest` 5 + `exercise-catalog-media` 3 (8/8). Найдены и исправлены: `exercise-biomech-3d-map` (убран catalogId `clean`, которого нет в каталоге), `act()` в lazy-тесте, movekit-каст в TA-тесте manifest |
+| `npm run type-check` / `type-check:tests` | main EXIT 0; `type-check:tests` — ошибки только в чужих файлах (ARM-тесты), в наших чистых |
+| `npm run build` | **EXIT 0**, `✓ built in 18m 28s`; PWA precache 364 entries 94,8 MiB; `dist` 348,4 MB / 840 файлов (`dist/exercise-catalog-media` 211 файлов 44,4 MB, `dist/exercise-media` 183 файла 31,5 MB) |
+| Браузерный QA (видеоплеер, 390×844 / 1440×900) | **частично**: preview 127.0.0.1, приложение грузится (0 pageerror; только внешний шум supabase/404), клик «Тренинг» → «Интеллект тренировки» → «Лаборатория упражнений» работает; интерактивный прогон видео/фото в каталоге (`.lib-search` → карточка → `<video>`/фото) в headless не доведён до конца — перепроверить вручную/повторным прогоном |
 
 ## Осталось (P1/P2)
 
