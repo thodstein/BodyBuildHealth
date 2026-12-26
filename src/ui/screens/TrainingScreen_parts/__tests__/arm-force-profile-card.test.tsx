@@ -230,4 +230,23 @@ describe('ArmForceProfileCard', () => {
     expect(targetsText()).toContain('нет данных (цель 25 кг)');
     expect(screen.getByRole('button', { name: 'Сбросить цели' })).toBeTruthy();
   });
+
+  it('EN и RU: строка план vs факт сохраняет примечание протокола и цель', () => {
+    saveArmForceProfileRecord(mk({ id: 'proto-note-1', side: 'right', valueKg: 27 }));
+    setLocale('en');
+    const en = render(<ArmForceProfileCard />);
+    fireEvent.change(screen.getByLabelText('Target, kg'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Set target' }));
+    const enText = en.container.querySelector('[data-arm="force-profile-targets"]')?.textContent || '';
+    expect(enText).toContain('Pronation · Right (Isometric 3×3 s): 27 kg / target 30 kg (-10%)');
+    expect(enText).not.toContain('Пронация');
+    en.unmount();
+
+    setLocale('ru');
+    const ru = render(<ArmForceProfileCard />);
+    fireEvent.change(screen.getByLabelText('Цель, кг'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Задать цель' }));
+    const ruText = ru.container.querySelector('[data-arm="force-profile-targets"]')?.textContent || '';
+    expect(ruText).toContain('Пронация · Правая (Изометрия 3×3 с): 27 кг / цель 30 кг (-10%)');
+  });
 });

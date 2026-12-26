@@ -37,6 +37,32 @@ const PAIN_REGION_OPTIONS: Array<{ id: ArmPainRegion; ru: string; en: string }> 
   { id: 'shoulder', ru: 'Плечо', en: 'Shoulder' },
 ];
 
+/** EN-текст строк тренда `armCheckinTrend` (RU-строки приходят из движка; RU-дефолт не меняется). */
+function checkinTrendNoteEn(note: string): string {
+  if (note === 'Чек-инов нет — сохраните первую неделю.') return 'No check-ins yet — save the first week.';
+  let m = /^Вес стоит \((.+?) кг при цели (.+?)\): −0\.1…−0\.7%\/нед для сгонки\.$/.exec(note);
+  if (m) return `Weight is stuck (${m[1]} kg vs target ${m[2]}): −0.1…−0.7%/wk for a weight cut.`;
+  m = /^Вес растёт \(([+-]?[\d.]+) кг\): до старта нужен дефицит, не профицит\.$/.exec(note);
+  if (m) return `Weight is rising (${m[1]} kg): a deficit is needed before the meet, not a surplus.`;
+  m = /^Темп −([\d.]+)%\/нед быстрее 0\.75% — риск силы и сухожилий, добавьте ккал\.$/.exec(note);
+  if (m) return `Rate −${m[1]}%/wk is faster than 0.75% — risk to strength and tendons, add calories.`;
+  m = /^Сгонка (−?[\d.]+)%\/нед — в целевом коридоре\.$/.exec(note);
+  if (m) return `Cut ${m[1]}%/wk — within the target range.`;
+  m = /^Вес меняется (−?[\d.]+)%\/нед — быстрее 0\.9%\/нед, проверьте питание\/воду\.$/.exec(note);
+  if (m) return `Weight is changing ${m[1]}%/wk — faster than 0.9%/wk, check nutrition/water.`;
+  m = /^Вес ([+-]?[\d.]+) кг за (\d+) нед — ровный тренд\.$/.exec(note);
+  if (m) return `Weight ${m[1]} kg over ${m[2]} wk — steady trend.`;
+  m = /^⛔ Боль локтя ([\d.]+)\/10 две недели — разгрузка и контроль \(PMM\)\.$/.exec(note);
+  if (m) return `⛔ Elbow pain ${m[1]}/10 for two weeks — deload and monitor (PMM).`;
+  m = /^Боль локтя ([\d.]+)\/10 — одна неделя ≥4, для сигнала разгрузки нужна вторая\.$/.exec(note);
+  if (m) return `Elbow pain ${m[1]}/10 — one week ≥4, a second week is needed for the deload signal.`;
+  m = /^Боль локтя ([\d.]+)\/10 — контроль в норме\.$/.exec(note);
+  if (m) return `Elbow pain ${m[1]}/10 — control is normal.`;
+  m = /^Энергия ([\d.]+)\/10 — проверьте сон\/ккал, объём под контроль\.$/.exec(note);
+  if (m) return `Energy ${m[1]}/10 — check sleep/calories, keep volume in check.`;
+  return note;
+}
+
 /**
  * Компактная карточка еженедельного чек-ина и готовности в ARM v2.
  * Данные сразу питают Closed-Loop и контроль боли локтей/кисти/плеча: когда/где
@@ -123,7 +149,12 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
 
   const submit = () => {
     if (!consent) {
-      setMsg('Включите согласие на health-данные в Арм-диагностике, чтобы сохранять чек-ины.');
+      setMsg(
+        t(
+          'Включите согласие на health-данные в Арм-диагностике, чтобы сохранять чек-ины.',
+          'Enable health-data consent in Arm Diagnostics to save check-ins.',
+        ),
+      );
       return;
     }
     const sl = sleepHours.trim() ? Number(sleepHours.replace(',', '.')) : undefined;
@@ -244,26 +275,31 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
     <div className="av2-card" data-arm="v2-checkin-card">
       <div className="av2-row av2-row-between">
         <h3 className="av2-card-title" style={{ margin: 0 }}>
-          Чек-ин готовности · нед {props.week || 1}
+          {t(`Чек-ин готовности · нед ${props.week || 1}`, `Readiness check-in · wk ${props.week || 1}`)}
         </h3>
-        <span className="av2-sub">Записей: {entries.length}</span>
+        <span className="av2-sub">
+          {t('Записей', 'Records')}: {entries.length}
+        </span>
       </div>
       <p className="av2-sub">
-        Кормит замкнутый цикл и предупреждения по связкам. Боль локтя ≥4 две недели подряд — сигнал разгрузки.
+        {t(
+          'Кормит замкнутый цикл и предупреждения по связкам. Боль локтя ≥4 две недели подряд — сигнал разгрузки.',
+          'Feeds the closed loop and tendon warnings. Elbow pain ≥4 for two weeks in a row is a deload signal.',
+        )}
       </p>
       {trend && entries.length > 0 ? (
         <div className="av2-summary-card" data-arm="checkin-trend" style={{ marginTop: 8 }}>
-          <div className="av2-summary-title">Тренд по чек-инам</div>
+          <div className="av2-summary-title">{t('Тренд по чек-инам', 'Check-in trend')}</div>
           {trend.notes.map((n, i) => (
             <div key={i} className="av2-hint">
-              {n}
+              {locale === 'en' ? checkinTrendNoteEn(n) : n}
             </div>
           ))}
         </div>
       ) : null}
       <div className="av2-stack" style={{ marginTop: 8 }}>
         <div className="av2-field">
-          <span className="av2-label">Энергия (0–10): {energy}</span>
+          <span className="av2-label">{t(`Энергия (0–10): ${energy}`, `Energy (0–10): ${energy}`)}</span>
           <div className="av2-row">
             {[2, 4, 6, 7, 8, 9, 10].map((v) => (
               <button
@@ -279,7 +315,9 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
           </div>
         </div>
         <div className="av2-field">
-          <span className="av2-label">Боль локтя / связок (0–10): {elbowPain}</span>
+          <span className="av2-label">
+            {t(`Боль локтя / связок (0–10): ${elbowPain}`, `Elbow / tendon pain (0–10): ${elbowPain}`)}
+          </span>
           <div className="av2-row">
             {[0, 1, 2, 3, 4, 6, 8].map((v) => (
               <button
@@ -353,30 +391,30 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
         </div>
         <div className="av2-grid2">
           <label className="av2-field">
-            <span className="av2-label">Сон, ч</span>
+            <span className="av2-label">{t('Сон, ч', 'Sleep, h')}</span>
             <input
               className="av2-input"
               inputMode="decimal"
               value={sleepHours}
               onChange={(e) => setSleepHours(e.target.value)}
-              aria-label="Сон часов"
+              aria-label={t('Сон часов', 'Sleep hours')}
             />
           </label>
           <label className="av2-field">
-            <span className="av2-label">Вес тела, кг</span>
+            <span className="av2-label">{t('Вес тела, кг', 'Body weight, kg')}</span>
             <input
               className="av2-input"
               inputMode="decimal"
               value={weightKg}
               onChange={(e) => setWeightKg(e.target.value)}
-              placeholder="необязательно"
-              aria-label="Вес тела чек-ин"
+              placeholder={t('необязательно', 'optional')}
+              aria-label={t('Вес тела чек-ин', 'Check-in body weight')}
             />
           </label>
         </div>
         <div className="av2-row">
           <button type="button" className="av2-btn av2-btn-primary" onClick={submit}>
-            Сохранить чек-ин
+            {t('Сохранить чек-ин', 'Save check-in')}
           </button>
         </div>
         {msg ? <ArmNotice tone={consent ? 'ok' : 'warn'}>{msg}</ArmNotice> : null}

@@ -442,14 +442,10 @@ function resolveCompetitionCut(input: ArmBuilderInput): ArmCompetitionCutContext
     targetKg: input.targetWeightKg ?? bw,
     weeksOut,
     sex: input.sex || 'male',
-    ...(Number.isFinite(Number((input as any).ageYears)) && (input as any).ageYears != null
-      ? { ageYears: Number((input as any).ageYears) }
-      : {}),
-    ...(Array.isArray((input as any).weightCutMethods) ? { methods: (input as any).weightCutMethods } : {}),
-    ...((input as any).weightCutSupervised != null ? { supervisedByDoctor: !!(input as any).weightCutSupervised } : {}),
-    ...((input as any).weightCutGuardianConsent != null
-      ? { guardianConsent: !!(input as any).weightCutGuardianConsent }
-      : {}),
+    ...(input.ageYears != null && Number.isFinite(Number(input.ageYears)) ? { ageYears: Number(input.ageYears) } : {}),
+    ...(Array.isArray(input.weightCutMethods) ? { methods: input.weightCutMethods } : {}),
+    ...(input.weightCutSupervised != null ? { supervisedByDoctor: !!input.weightCutSupervised } : {}),
+    ...(input.weightCutGuardianConsent != null ? { guardianConsent: !!input.weightCutGuardianConsent } : {}),
   });
   return { weeksOut, phase, cut, note: `До старта ${weeksOut} нед (${phase}) · ${cut.note}` };
 }

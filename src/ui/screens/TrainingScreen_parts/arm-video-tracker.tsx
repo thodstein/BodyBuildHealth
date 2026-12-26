@@ -534,8 +534,12 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
               width={SAMPLE_W}
               height={SAMPLE_H}
               tabIndex={0}
-              role="img"
+              role="slider"
               aria-label="Кадр для калибровки"
+              aria-valuemin={MIN_SPAN_PX}
+              aria-valuemax={MAX_SPAN_PX}
+              aria-valuenow={dragSpanPx ?? DEFAULT_SPAN_PX}
+              aria-valuetext={dragSpanPx != null ? `Отрезок ${dragSpanPx} px` : 'не задан'}
               aria-describedby={hintId}
               onKeyDown={onCanvasKeyDown}
               onFocus={() => setCanvasFocused(true)}

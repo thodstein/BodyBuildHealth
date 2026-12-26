@@ -20,6 +20,7 @@ import { ARM_SPLIT_PATTERNS } from '../../../engines/arm/arm-split-patterns';
 import { loadArmMeasurements } from '../../../engines/arm/arm-measurements.store';
 import { measurementsToArmBench } from '../../../engines/arm/arm-measurements.engine';
 import { localIsoDate } from '../../../core/local-date';
+import { useLocale } from '../../../data/interactions-labels';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
 import { ARM_READY_PROGRAMS } from '../../../engines/arm/arm-ready-programs';
 import { ARM_METHODOLOGY_PRINCIPLES } from '../../../engines/arm/arm-methodology';
@@ -342,6 +343,7 @@ async function buildFinalPlanAsync(input: ArmBuilderInput, withExplanations = tr
 }
 
 export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => void }) {
+  const locale = useLocale();
   const [flags] = useState(() => getArmFeatureFlags());
   const [mode, setModeState] = useState<Mode>(() => (flags.armModes ? readMode() : 'standard'));
   const [screen, setScreen] = useState<Screen>('home');
@@ -2340,11 +2342,16 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
               <ArmNotice tone={libraryMeta.warnings.length ? 'warn' : 'info'}>
                 <div className="av2-row av2-row-between">
                   <span>
-                    Адаптация программы: {libraryMeta.warnings.slice(0, 2).join('; ')}
-                    {libraryMeta.diff.length ? ` (изменений: ${libraryMeta.diff.length})` : ''}
+                    {locale === 'en' ? 'Program adaptation: ' : 'Адаптация программы: '}
+                    {libraryMeta.warnings.slice(0, 2).join('; ')}
+                    {libraryMeta.diff.length
+                      ? locale === 'en'
+                        ? ` (changes: ${libraryMeta.diff.length})`
+                        : ` (изменений: ${libraryMeta.diff.length})`
+                      : ''}
                   </span>
                   <button type="button" className="av2-btn av2-btn-ghost" onClick={() => setLibraryMeta(null)}>
-                    Скрыть
+                    {locale === 'en' ? 'Hide' : 'Скрыть'}
                   </button>
                 </div>
               </ArmNotice>

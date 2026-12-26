@@ -49,7 +49,8 @@ export const ARM_CALENDAR_DISCLAIMER =
 export type ArmEventKind = 'waf_worlds' | 'waf_continental' | 'armlifting' | 'local';
 export type ArmEventPriority = 'A' | 'B' | 'C';
 
-/** Явное организационное окно взвешивания (часы до старта) для не-WAF событий. */
+/** Явное организационное окно взвешивания (часы до старта) — только для не-WAF событий:
+ *  WAF-события всегда считаются по регламенту WAF (§1.4.2, окно 24–30 ч из снапшота). */
 export interface ArmWeighInWindowHours {
   readonly min: number;
   readonly max: number;
@@ -68,7 +69,8 @@ export interface ArmCalendarEvent {
   priority?: ArmEventPriority;
   sourceUrl?: string;
   notes?: string;
-  /** Явное поле организатора: окно взвешивания в часах до старта (иначе для не-WAF окна нет). */
+  /** Явное поле организатора (только не-WAF): окно взвешивания в часах до старта
+   *  (иначе для не-WAF окна нет). WAF-события всегда используют регламент WAF из снапшота. */
   weighInWindowHours?: ArmWeighInWindowHours;
 }
 
@@ -421,23 +423,33 @@ function finiteWindow(value: unknown): ArmWeighInWindowHours | null {
   return { min, max };
 }
 
+/**
+ * Приоритет правил окна взвешивания:
+ *  - WAF-события (`waf_worlds`/`waf_continental`): ВСЕГДА регламент WAF из
+ *    `snapshot.rules.weighIn.windowHoursBeforeCompetition` (по умолчанию 24–30 ч, §1.4.2);
+ *    явное `event.weighInWindowHours` НЕ перекрывает регламент WAF (снапшот не-WAF → null);
+ *  - не-WAF: только явное поле события `weighInWindowHours`, иначе null.
+ */
 function windowRuleForEvent(
   event: ArmCalendarEvent,
   snapshot: RulebookSnapshot,
 ): { min: number; max: number; source: 'waf' | 'explicit' } | null {
+  if (isWafCalendarEvent(event)) {
+    if (snapshot.rules.kind !== 'waf') return null;
+    const wafWindow = finiteWindow(snapshot.rules.weighIn.windowHoursBeforeCompetition);
+    if (!wafWindow) return null;
+    return { min: wafWindow.min, max: wafWindow.max, source: 'waf' };
+  }
   const explicit = cleanWindowHours(event.weighInWindowHours);
   if (explicit) return { min: explicit.min, max: explicit.max, source: 'explicit' };
-  if (!isWafCalendarEvent(event)) return null;
-  if (snapshot.rules.kind !== 'waf') return null;
-  const wafWindow = finiteWindow(snapshot.rules.weighIn.windowHoursBeforeCompetition);
-  if (!wafWindow) return null;
-  return { min: wafWindow.min, max: wafWindow.max, source: 'waf' };
+  return null;
 }
 
 /**
  * Окно взвешивания события:
- *  - WAF-события (`waf_worlds`/`waf_continental`): из `snapshot.rules.weighIn.windowHoursBeforeCompetition`
- *    (по умолчанию `WAF_2026_SNAPSHOT` → 24–30 ч, §1.4.2);
+ *  - WAF-события (`waf_worlds`/`waf_continental`): всегда из
+ *    `snapshot.rules.weighIn.windowHoursBeforeCompetition` (по умолчанию `WAF_2026_SNAPSHOT` → 24–30 ч,
+ *    §1.4.2); явное `event.weighInWindowHours` регламент WAF не перекрывает;
  *  - не-WAF: только если у события явно задано `weighInWindowHours`, иначе `null`
  *    (не выдумываем регламент — в календаре будет предупреждение «уточняйте у организаторов»).
  * `earliestIso = start − maxHours`, `latestIso = start − minHours`; формат без Z, см. шапку файла.

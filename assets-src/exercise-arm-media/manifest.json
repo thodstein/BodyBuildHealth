@@ -1,0 +1,1340 @@
+{
+  "version": 2,
+  "generatedAt": "2026-12-27",
+  "armTotal": 167,
+  "licensedExact": 20,
+  "techAnimations": 147,
+  "sources": {
+    "band_curl": {
+      "catalogId": "band_curl",
+      "kind": "talktofit",
+      "ref": "band-curl",
+      "video": "talktofit/band-curl.mp4",
+      "license": "MIT",
+      "attribution": "TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)",
+      "sourceUrl": "https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/main/data/clips/band-curl-male.bin"
+    },
+    "band_facepull": {
+      "catalogId": "band_facepull",
+      "kind": "talktofit",
+      "ref": "band-high-face-pull",
+      "video": "talktofit/band-high-face-pull.mp4",
+      "license": "MIT",
+      "attribution": "TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)",
+      "sourceUrl": "https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/main/data/clips/band-high-face-pull-male.bin"
+    },
+    "bb_biceps_long": {
+      "catalogId": "bb_biceps_long",
+      "kind": "talktofit",
+      "ref": "dumbbell-incline-curl",
+      "video": "talktofit/dumbbell-incline-curl.mp4",
+      "license": "MIT",
+      "attribution": "TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)",
+      "sourceUrl": "https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/main/data/clips/dumbbell-incline-curl-male.bin"
+    },
+    "bb_brachialis": {
+      "catalogId": "bb_brachialis",
+      "kind": "talktofit",
+      "ref": "cable-rope-hammer-curl",
+      "video": "talktofit/cable-rope-hammer-curl.mp4",
+      "license": "MIT",
+      "attribution": "TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)",
+      "sourceUrl": "https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/main/data/clips/cable-rope-hammer-curl-male.bin"
+    },
+    "cable_curl": {
+      "catalogId": "cable_curl",
+      "kind": "namnq",
+      "ref": "cable-curl",
+      "video": "namnq/cable-curl.mp4",
+      "license": "CC0-1.0",
+      "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/cable-curl.mp4"
+    },
+    "cable_external_rotation": {
+      "catalogId": "cable_external_rotation",
+      "kind": "namnq",
+      "ref": "cable-external-rotation",
+      "video": "namnq/cable-external-rotation.mp4",
+      "license": "CC0-1.0",
+      "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/cable-external-rotation.mp4"
+    },
+    "curl_bar": {
+      "catalogId": "curl_bar",
+      "kind": "namnq",
+      "ref": "standing-barbell-curl",
+      "video": "namnq/standing-barbell-curl.mp4",
+      "license": "CC0-1.0",
+      "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/standing-barbell-curl.mp4"
+    },
+    "curl_concentration": {
+      "catalogId": "curl_concentration",
+      "kind": "namnq",
+      "ref": "concentration-curl",
+      "video": "namnq/concentration-curl.mp4",
+      "license": "CC0-1.0",
+      "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/concentration-curl.mp4"
+    },
+    "curl_db_preacher": {
+      "catalogId": "curl_db_preacher",
+      "kind": "namnq",
+      "ref": "dumbbell-hammer-preacher-curl",
+      "video": "namnq/dumbbell-hammer-preacher-curl.mp4",
+      "license": "CC0-1.0",
+      "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/dumbbell-hammer-preacher-curl.mp4"
+    },
+    "curl_wrist_reverse": {
+      "catalogId": "curl_wrist_reverse",
+      "kind": "namnq",
+      "ref": "reverse-barbell-wrist-curl",
+      "video": "namnq/reverse-barbell-wrist-curl.mp4",
+      "license": "CC0-1.0",
+      "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/reverse-barbell-wrist-curl.mp4"
+    },
+    "deadlift": {
+      "catalogId": "deadlift",
+      "kind": "namnq",
+      "ref": "deadlifts",
+      "video": "namnq/deadlifts.mp4",
+      "license": "CC0-1.0",
+      "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/deadlifts.mp4"
+    },
+    "goblet_squat": {
+      "catalogId": "goblet_squat",
+      "kind": "namnq",
+      "ref": "dumbbell-goblet-squat",
+      "video": "namnq/dumbbell-goblet-squat.mp4",
+      "license": "CC0-1.0",
+      "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/dumbbell-goblet-squat.mp4"
+    },
+    "knee_raise": {
+      "catalogId": "knee_raise",
+      "kind": "talktofit",
+      "ref": "hanging-knee-raises",
+      "video": "talktofit/hanging-knee-raises.mp4",
+      "license": "MIT",
+      "attribution": "TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)",
+      "sourceUrl": "https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/main/data/clips/hanging-knee-raises-male.bin"
+    },
+    "pallof_press_v2": {
+      "catalogId": "pallof_press_v2",
+      "kind": "talktofit",
+      "ref": "cable-pallof-press",
+      "video": "talktofit/cable-pallof-press.mp4",
+      "license": "MIT",
+      "attribution": "TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)",
+      "sourceUrl": "https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/main/data/clips/cable-pallof-press-male.bin"
+    },
+    "pinwheel_curl": {
+      "catalogId": "pinwheel_curl",
+      "kind": "talktofit",
+      "ref": "cross-body-hammer-curl",
+      "video": "talktofit/cross-body-hammer-curl.mp4",
+      "license": "MIT",
+      "attribution": "TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)",
+      "sourceUrl": "https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/main/data/clips/cross-body-hammer-curl-male.bin"
+    },
+    "reverse_curl_cable": {
+      "catalogId": "reverse_curl_cable",
+      "kind": "talktofit",
+      "ref": "cable-bar-reverse-grip-curl",
+      "video": "talktofit/cable-bar-reverse-grip-curl.mp4",
+      "license": "MIT",
+      "attribution": "TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)",
+      "sourceUrl": "https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/main/data/clips/cable-bar-reverse-grip-curl-male.bin"
+    },
+    "tow_hang": {
+      "catalogId": "tow_hang",
+      "kind": "talktofit",
+      "ref": "towel-hang",
+      "video": "talktofit/towel-hang.mp4",
+      "license": "MIT",
+      "attribution": "TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)",
+      "sourceUrl": "https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/main/data/clips/towel-hang-male.bin"
+    },
+    "wrist_curl_db": {
+      "catalogId": "wrist_curl_db",
+      "kind": "namnq",
+      "ref": "dumbbell-wrist-curl",
+      "video": "namnq/dumbbell-wrist-curl.mp4",
+      "license": "CC0-1.0",
+      "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)",
+      "sourceUrl": "https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.2.0/media/video/dumbbell-wrist-curl.mp4"
+    },
+    "wrist_curl_v2": {
+      "catalogId": "wrist_curl_v2",
+      "kind": "talktofit",
+      "ref": "barbell-wrist-curl",
+      "video": "talktofit/barbell-wrist-curl.mp4",
+      "license": "MIT",
+      "attribution": "TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)",
+      "sourceUrl": "https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/main/data/clips/barbell-wrist-curl-male.bin"
+    },
+    "wrist_extension_db": {
+      "catalogId": "wrist_extension_db",
+      "kind": "talktofit",
+      "ref": "dumbbell-wrist-extension",
+      "video": "talktofit/dumbbell-wrist-extension.mp4",
+      "license": "MIT",
+      "attribution": "TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)",
+      "sourceUrl": "https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/main/data/clips/dumbbell-wrist-extension-male.bin"
+    }
+  },
+  "exercises": {
+    "wrist_curl_belt": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "wrist_curl_bb": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "wrist_curl_v2",
+      "exact": true,
+      "variant": false
+    },
+    "wrist_curl_db": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "wrist_curl_db",
+      "exact": true,
+      "variant": false
+    },
+    "wrist_ext_bb": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "curl_wrist_reverse",
+      "exact": true,
+      "variant": false
+    },
+    "riser_lift": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "wrist_roller": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "ulnar_dev": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "radial_dev": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "pronation_cable": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "pronation_sledge": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "pronation_pulses": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "pronation_strap": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "supination_cable": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "supination_hammer": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "indian_clubs": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "lever_top": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "hammer_curl_thick": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "hammer_belt": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "reverse_ez_curl": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "incline_curl_db": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "bb_biceps_long",
+      "exact": true,
+      "variant": false
+    },
+    "preacher_curl_db": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "zottman_curl": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "preacher_hammer": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "curl_db_preacher",
+      "exact": true,
+      "variant": false
+    },
+    "incline_hammer": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "side_press_cable": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "side_press_table": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "lat_drag_belt": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "row_strap_hip": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "landmine_row_under": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "internal_rotation_band": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "external_rotation_band": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "table_pushdown_iso": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "hook_drag_cable": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "anti_rotation_hold": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "rolling_thunder": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "apollon_axle": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "saxon_bar": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "hub_pinch": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "plate_pinch_hold": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "coc_gripper": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "silver_bullet_hold": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "farmer_walk_fat": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "fat_gripz_curl": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "towel_pullup": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "fat_bar_deadlift": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "pinch_block_80": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "excalibur_handle": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "little_big_horn": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "coc_trainer": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "coc_no1": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "coc_no1_5": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "coc_no2": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "finger_containment_band": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "wrist_curl_behind": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "hammer_rope_cable": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "bb_brachialis",
+      "exact": true,
+      "variant": false
+    },
+    "reverse_curl_cable": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "reverse_curl_cable",
+      "exact": true,
+      "variant": false
+    },
+    "side_belt_table": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "cup_to_little": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "cup_to_thumb": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "pron_high_strap": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "sup_high_strap": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "ulnar_dev_heavy": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "radial_dev_heavy": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "country_crush_2": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "country_crush_3": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "grandfather_clock": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "raptor_3": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "inch_dumbbell": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "wrist_wrench_60": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "euro_pinch_2h": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "blockbuster_pinch": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "anvil_hub": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "flask_1h": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "napalm_handle_60": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "sledge_choke": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "wrist_ext_db": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "wrist_extension_db",
+      "exact": true,
+      "variant": false
+    },
+    "wrist_ext_band": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "kingsmove_wrist_back": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "kingsmove_hold_iso": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "riser_lift_db": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "rising_hold_iso": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "finger_containment_hold": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "scott_hook_curl": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "hook_hold_iso": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "side_press_db_bench": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "side_hold_iso_pulley": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "back_pressure_low_row": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "back_hold_table_iso": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "machine_wrist_curl": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "machine_reverse_curl": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "press_chain_pushdown": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "kettlebell_hold": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "bodyweight_dead_hang": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "tow_hang",
+      "exact": true,
+      "variant": false
+    },
+    "thumb_opposition_band": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "hook_table_drag_band": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "toproll_start_pull_cable": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "press_lock_barbell": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "balanced_start_iso_band": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "hook_wrist_lock_iso_band": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "toproll_rising_lock_band": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "press_chain_band_pushdown": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "balanced_back_band_row": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "wrist_curl_rope_cable": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "wrist_curl_band": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "wrist_flex_fat_grip_db": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "wrist_roller_db": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "wrist_ext_rope_cable": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "wrist_ext_plate_db": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "wrist_ext_kettlebell_bottom_up": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "wrist_ext_machine": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "pronation_db_rotations": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "pronation_machine_wrist": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "pronation_kettlebell_bottom_up": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "supination_band_elbow": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "supination_machine_handle": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "cup_hold_iso_table": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "cup_to_middle_cable": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "cup_single_arm_cable": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "rising_rope_cable": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "rising_kettlebell_fingers": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "pron_sup_band_roll": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "hammer_cross_body_db": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "pinwheel_curl",
+      "exact": true,
+      "variant": false
+    },
+    "hammer_curl_kettlebell": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "hammer_machine_curl": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "hammer_band_curl": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "biceps_curl_barbell": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "curl_bar",
+      "exact": true,
+      "variant": false
+    },
+    "biceps_curl_cable": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "cable_curl",
+      "exact": true,
+      "variant": false
+    },
+    "biceps_curl_band": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "band_curl",
+      "exact": true,
+      "variant": false
+    },
+    "biceps_curl_ez_barbell": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "concentration_curl_db": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "curl_concentration",
+      "exact": true,
+      "variant": false
+    },
+    "spider_curl_db": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "reverse_curl_db": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "reverse_curl_band": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "seated_back_pressure_cable": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "chest_supported_row_db_underhand": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "back_pressure_kettlebell_row": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "side_press_landmine_barbell": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "side_press_band_slow": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "side_press_machine": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "shoulder_er_db_side_lying": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "shoulder_er_cable_90": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "cable_external_rotation",
+      "exact": true,
+      "variant": false
+    },
+    "shoulder_face_pull_band": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "band_facepull",
+      "exact": true,
+      "variant": false
+    },
+    "shoulder_ir_db_side_lying": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "shoulder_ir_cable_90": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "pallof_press_cable": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "pallof_press_v2",
+      "exact": true,
+      "variant": false
+    },
+    "anti_rot_band_press": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "hanging_knee_raise": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "knee_raise",
+      "exact": true,
+      "variant": false
+    },
+    "legs_anchor_goblet_squat": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "goblet_squat",
+      "exact": true,
+      "variant": false
+    },
+    "legs_anchor_deadlift_barbell": {
+      "sourceType": "licensed",
+      "sourceCatalogId": "deadlift",
+      "exact": true,
+      "variant": false
+    },
+    "legs_anchor_split_squat_db": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "rolling_thunder_thumbless": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "rolling_thunder_deadlift": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "apollon_axle_fat_gripz": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "apollon_axle_paused_pull": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "double_overhand_barbell_dl": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "towel_hang_one_arm": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "excalibur_double_pull": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "raptor_3_thumbless": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "ironmind_block_pinch": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "saxon_bar_1h": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "pinch_block_60": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "plate_pinch_1h": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "country_crush_1h": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "silver_bullet_no2": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "coc_no2_5": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "coc_no3": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    },
+    "thumb_pinch_block": {
+      "sourceType": "tech_animation",
+      "exact": true,
+      "variant": false,
+      "noteRu": "Техническая анимация-схема: показывает направление, фазу и рабочий сустав упражнения; это не видео-съёмка и не норматив.",
+      "noteEn": "Technical animation (movement schematic): shows the direction, phase and working joint; it is not live footage and not a normative standard."
+    }
+  }
+}

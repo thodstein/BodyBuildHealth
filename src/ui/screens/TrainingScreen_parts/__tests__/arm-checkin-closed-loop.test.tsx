@@ -128,6 +128,40 @@ describe('ArmCheckinCard: замкнутый контур боли', () => {
       expect(screen.getByRole('button', { name: 'Before training' })).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Elbow' })).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Night pain' })).toBeTruthy();
+      // Форма/подписи/aria карточки чек-ина в EN (RU-дефолт проверяется RU-тестами).
+      expect(screen.getByText('Readiness check-in · wk 3')).toBeTruthy();
+      expect(screen.getByText('Records: 2')).toBeTruthy();
+      expect(screen.getByText(/Feeds the closed loop and tendon warnings/)).toBeTruthy();
+      expect(screen.getByText('Check-in trend')).toBeTruthy();
+      const trendText = document.querySelector('[data-arm="checkin-trend"]')?.textContent || '';
+      expect(trendText).toContain('Elbow pain 6.5/10 for two weeks');
+      expect(trendText).not.toMatch(/[А-Яа-яЁё]/);
+      expect(screen.getByText('Energy (0–10): 7')).toBeTruthy();
+      expect(screen.getByText('Elbow / tendon pain (0–10): 0')).toBeTruthy();
+      expect(screen.getByRole('group', { name: 'When it hurts' })).toBeTruthy();
+      expect(screen.getByRole('group', { name: 'Where it hurts' })).toBeTruthy();
+      expect(screen.getByRole('group', { name: 'Red flags' })).toBeTruthy();
+      expect(screen.getByText('Sleep, h')).toBeTruthy();
+      expect(screen.getByText('Body weight, kg')).toBeTruthy();
+      expect(screen.getByLabelText('Sleep hours')).toBeTruthy();
+      expect(screen.getByLabelText('Check-in body weight')).toBeTruthy();
+      expect(screen.getByPlaceholderText('optional')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Save check-in' })).toBeTruthy();
+      expect(screen.getAllByRole('button', { name: /Delete check-in for week/ }).length).toBeGreaterThan(0);
+      expect(screen.getByText(/Red flags \(stop loading\)/)).toBeTruthy();
+    } finally {
+      cleanup();
+      setLocale('ru');
+    }
+  });
+
+  it('EN-локаль: сообщение об отсутствии согласия и ошибки формы — на английском', () => {
+    setLocale('en');
+    try {
+      render(<ArmCheckinCard week={3} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
+      expect(screen.getByText('Enable health-data consent in Arm Diagnostics to save check-ins.')).toBeTruthy();
+      expect(screen.queryByText(/Включите согласие/)).toBeNull();
     } finally {
       cleanup();
       setLocale('ru');

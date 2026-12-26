@@ -1077,3 +1077,77 @@
     flex: 1 1 auto;
   }
 }
+
+/* ── ARM-каталог: медиа (фото-пара + видео-демо) ─────────────────────── */
+.arm-v2 .av2-exercise-card-media {
+  position: relative;
+  display: block;
+  width: 100%;
+  border-radius: var(--av2-radius-sm);
+  overflow: hidden;
+  background: var(--av2-surface-2);
+  border: 1px solid var(--av2-line);
+}
+.arm-v2 .av2-exercise-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: var(--av2-surface-2);
+}
+.arm-v2 .av2-exercise-thumb-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 96px;
+  padding: 8px;
+  font-size: var(--av2-fs-cap);
+  color: var(--av2-text-2);
+  background: var(--av2-surface-2);
+}
+.arm-v2 .av2-media-tech-tag {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--av2-info);
+  background: var(--av2-surface);
+  color: var(--av2-info);
+  font-size: var(--av2-fs-cap);
+  font-weight: 800;
+}
+.arm-v2 .av2-media-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.arm-v2 .av2-media-figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.arm-v2 .av2-media-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: var(--av2-radius-sm);
+  border: 1px solid var(--av2-line);
+  background: var(--av2-surface-2);
+}
+.arm-v2 .av2-media-video {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  margin-top: 8px;
+  border-radius: var(--av2-radius-sm);
+  border: 1px solid var(--av2-line);
+  background: var(--av2-surface-3);
+}
+.arm-v2 .av2-media-caption {
+  font-size: var(--av2-fs-cap);
+  color: var(--av2-text-2);
+  line-height: 1.4;
+}

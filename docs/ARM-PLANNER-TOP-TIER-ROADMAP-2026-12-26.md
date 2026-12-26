@@ -193,3 +193,84 @@
 - Production-сборка: `node --max-old-space-size=4096 ./node_modules/vite/bin/vite.js build` (sync-скрипты пропущены, чтобы не перезаписывать чужой WIP `public/mediapipe/wasm/*`) — **EXIT 0** (`✓ built in 1m 28s`), PWA precache 364 entries.
 - E2E: `node e2e/arm-auto-smoke.mjs` — **PASS** (`[e2e:arm] PASS: home/library/detail/fast/plan/why/analysis/export/pro/ped`); `node e2e/arm-auto-visual.mjs` — **PASS** (`overflow/console/tap checks OK`, скриншоты `C:\Users\thods\AppData\Local\Temp\arm-auto-visual-MCX4pZ`).
 - Ревью (read-only) и фикс-раунд: исправлены P1 — недельные веса-цели при заблокированной сгонке (`arm-builder.engine.ts`), обход гейта заниженным `plannedRatePctPerWeek` (`arm-weight-cut-guard.engine.ts`, берётся max(план, факт)), ложная подпись пояса при Z-старте без `timezoneOffsetMinutes` (`arm-competition-calendar.engine.ts`), а также P2: RFC 5545 all-day `DTEND` (+1 день, round-trip парсера), caution-предупреждения в плане/Pro, `shareOutcomeLabel(out, locale)`, история чек-инов (свежие 5 вместо старых), проверка границ сна/веса и ошибка удаления чек-ина, EN-подписи истории/сообщений, `minHeight 44` у импорта ICS, «Понятно, к врачу» вместо «Отклонено» для stop-решения, лимит 60 стартов без молчаливой потери, RU-запятая в «известном размере» видео-трекера, `isIsoDate` для `initialFromIso`.
+
+## 9. Волна 27.12.2026 (ночь): P1-5 + весь остаток P0–P2
+
+Подробности медиа-каталога — `docs/ARM-EXERCISE-CATALOG-MEDIA-2026-12-27.md`.
+
+### P1-5 — фото, видео и описания к каждому ARM-упражнению + каталог как ТА/ББ
+- **Без «вариантных» чужих роликов** (первичный маппинг отклонён пользователем как технически
+  неверный): `assets-src/exercise-arm-media/manifest.json` → `src/data/exercise-arm-media.ts`
+  (`ARM_EXERCISE_MEDIA_MAP`, `ARM_EXERCISE_MEDIA_SOURCES`, `armExerciseMediaFor`): **167/167**;
+  **20 `licensed`** — точное лицензированное демо (namnq CC0 9 / TalkToFit MIT 11; 40 постеров WebP
+  378 КБ) + **147 `tech_animation`** — собственная техническая анимация-схема для каждого упражнения
+  (`public/exercise-arm-media/tech/<id>.mp4` + 2 WebP; 640×640, 24 fps, 72 кадра / 3.0 с, H.264 CRF 23
+  yuv420p faststart; 147 mp4 avg 77 КБ + 294 WebP, 17.26 МБ). `variant:false, exact:true` у всех,
+  внешних URL в TS нет.
+- Рендер: `scripts/lib/arm-animation-draw.mjs` (17 семейств кинематики, @napi-rs/canvas, детерминизм)
+  + `scripts/render-arm-exercise-videos.mjs` (`--only/--force/--frames/--list/--verify/--out/--ffmpeg/
+  --concurrency`); HUD: RU/EN имя, живой угол (иллюстрация, не норматив), фазы, стрелки, дуга сустава,
+  подписи хват/снаряд/мышца, cue, дисклеймер «техническая анимация · не видео-съёмка и не норматив».
+  Проверено выборочно по кадрам (cup, pronation, rolling thunder, side press, back drag, pinch, crush,
+  лёжа на боку ER, антиротация, сплит-присед, thumb) — исправлены направление закрытия эспандера,
+  отображение груза Rolling Thunder, угол ER лёжа, поза сплит-приседа.
+- `scripts/build-exercise-arm-media.mjs` (`npm run build:exercise-arm-media` / `check:exercise-arm-media`):
+  manifest+TS, `--posters` (licensed), `--check` (покрытие/файлы/атрибуция/notes/no-URL/синхрон TS).
+- UI: `arm-exercise-media.tsx` (compact-превью + фото-пара кадров анимации или постеры licensed + кнопка
+  «Показать видео-демо» с локальным `<video controls playsInline muted loop preload=metadata>` и
+  fallback; бейдж «техническая анимация»/«лицензированное демо (точное)», note RU/EN, атрибуция/
+  дисклеймер) встроен в `arm-exercise-library-v2.tsx` (карточки и шит).
+- **Полные описания упражнений и видео (как в ББ):** `src/engines/arm/arm-exercise-guide.ts`
+  (167/167 RU/EN): summary, targetMuscles, equipment/difficulty/movement, setup, 5 шагов,
+  breathing/tempo/rest, 5 cues, mistakes, safety (боль/онемение → стоп и врач; <18 — под наблюдением;
+  без выдуманных норм/доз), alternatives, progression, regression, sources/evidence + `video`
+  (kind, description, 4 главы, whatToWatch, disclaimer); UI-блоки `ex-guide` и `guide-video-description`
+  в шите детали библиотеки.
+- **Полная EN-локализация каталога упражнений (P0-4):** `arm-exercises-en.ts` (167×4 EN-поля), EN-вывод
+  `armExerciseWhy/Instruction/Quality(id, locale)`, библиотека реактивно RU/EN (поиск по обоим языкам).
+- **Полная EN-локализация каталога программ (P0-4):** `src/data/arm-programs-en.ts` (64 программы:
+  title/subtitle/description/focus/whyForWhom/tradeoffs/provenance note/tags/sessions; 47 записей
+  библиотеки; 59 упражнений в программах; `ARM_MUSCLE_EN` + `ARM_TAG_EN`; шаблоны warnings/diff),
+  `arm-program-library.ts` (`titleEn/descriptionEn/tagsEn`, EN-поиск), `arm-program-library-v2.tsx`
+  (RU/EN реактивно, `humanizeArmText` EN-мышцы), `ArmProgramLibraryPicker.tsx`,
+  `ArmProgramLibraryScreen.tsx`, баннер `libraryMeta` в `arm-planner-v2.tsx`.
+
+### Остаток ревью/P2
+- Типизация `ArmBuilderInput`: `weightCutMethods/weightCutSupervised/weightCutGuardianConsent`
+  (сняты `as any` в builder/pro-integration), `ArmAutoConstructor` превью сгонки передаёт `ageYears` и
+  weight-cut поля из `inputSnapshot`; тесты `arm-weight-cut-preview-2026-12.test.tsx`,
+  `arm-calendar-weight-guard.test.ts`.
+- `arm-video-tracker.tsx`: canvas — `role="slider"` + `aria-valuemin/max/now/valuetext` (подпись
+  «Кадр для калибровки» сохранена); тест обновлён.
+- `arm-competition-calendar.engine.ts`: окно взвешивания WAF-событий всегда из WAF-снапшота (24–30 ч),
+  explicit `weighInWindowHours` перекрывает только не-WAF; тест.
+- `arm-force-profile-card.tsx`: EN-лейбл «план vs факт» с протоколом; тест.
+- `arm-checkin-card.tsx`: полная EN-локализация формы/подсказок/тренда/сообщений (RU-дефолт дословно),
+  `arm-annual-model.ts` + `arm-annual-timeline-v2.tsx` — EN-блоки/rationale.
+- `arm-weight-cut-guard.engine.ts` + `arm-competition-calendar-panel.tsx`: EN-поля результата
+  (`labelEn/notesEn/blockedReasonsEn/warningsEn`), `ARM_WEIGHT_CUT_DISCLAIMER_EN`, `referralEn`,
+  EN-источники; EN-рендер блока весогонки без кириллицы (50+ тестов).
+- **P2-1 (облако/мультиустройство):** добавлен pure entity-level merge `arm-sync-merge.engine.ts`
+  (LWW по сущностям, tombstone, ISO-валидация, детерминированный tie-break по `deviceId`, proto-scrub,
+  кап 1000/вид, consent-гейт health-видов `checkin/pain_decision/force_profile`; 30 тестов) + реэкспорт
+  из `arm/index.ts`. Транспорт/аккаунт/облачный сервер — внешний блокер (нет credentials/деплоя).
+- **P2-2 (серверные роли/RLS/шеринг):** в репо есть Supabase-схема (`user_kv` + delta sync, privacy/web-push
+  миграции), но нет ARM club/role таблиц/edge-функций и доступа к деплою Supabase — внешний блокер,
+  локальных заглушек не добавляли.
+- **P2-3 (3D-анатомия руки/видео-анализ):** отдельная тяжёлая волна (3D-модуль биомеханики уже существует
+  отдельно; ARM-специфичная 3D-модель руки не делалась — без примитив-заглушек).
+- **P2-4 (нутрициология/сон/состав тела в контексте плана):** ARM-движка нутрициологии нет; без
+  проверенных источников/РКИ не добавляли (нутрициология уже в профильных модулях).
+- **P2-5 (языки сверх RU/EN, комьюнити/рейтинги):** только после полной EN; не в этой волне.
+
+### Проверки волны (27.12.2026)
+- ARM-движок (threads, 3 чанка 64/64/63): **191 файл / 2764 теста passed** (1113 + 904 + 747).
+- ARM UI (threads, 3 чанка 40/40/34): **114 файлов / 963 теста passed** (430 + 254 + 279).
+- `npm run type-check` (tsgo) — **EXIT 0**; `node scripts/build-exercise-arm-media.mjs --check` —
+  `CHECK OK: ARM=167, licensed=20, tech=147, sources=20`; `npx prettier --write/--check` — clean;
+  `node --check` скриптов рендера — OK; `verify:apk-design` / `verify:apk-ci` — OK.
+- Production Vite build (direct, без sync-скриптов) — **EXIT 0** (PWA precache 363 entries, 95.8 MiB);
+  `node e2e/arm-auto-smoke.mjs` — **PASS**; `node e2e/arm-auto-visual.mjs` — **PASS**
+  (`overflow/console/tap checks OK`, скриншоты `%TEMP%\arm-auto-visual-JMnQl1`).
+- Медиа-файлы: 147 mp4 (avg 77 КБ, min 46 / max 111 КБ) + 294 WebP tech + 40 постеров licensed =
+  17.63 МБ в `public/exercise-arm-media` (без дублирования видео каталога).

@@ -1438,7 +1438,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   // медленнее и цена пропущенного делоада выше.
   let mastersDeload = false;
   try {
-    const track = longevityTrackFor(Number((input as any).ageYears ?? 30));
+    const track = longevityTrackFor(Number(input.ageYears ?? 30));
     mastersDeload = track === 'grandmaster' || track === 'supergrand';
   } catch {
     mastersDeload = false;
@@ -1688,16 +1688,12 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           targetKg: tw,
           weeksOut: weeksUntilStart(anchorIso, isoC),
           sex: (input as any).sex,
-          ...(Number.isFinite(Number((input as any).ageYears)) && (input as any).ageYears != null
-            ? { ageYears: Number((input as any).ageYears) }
+          ...(input.ageYears != null && Number.isFinite(Number(input.ageYears))
+            ? { ageYears: Number(input.ageYears) }
             : {}),
-          ...(Array.isArray((input as any).weightCutMethods) ? { methods: (input as any).weightCutMethods } : {}),
-          ...((input as any).weightCutSupervised != null
-            ? { supervisedByDoctor: !!(input as any).weightCutSupervised }
-            : {}),
-          ...((input as any).weightCutGuardianConsent != null
-            ? { guardianConsent: !!(input as any).weightCutGuardianConsent }
-            : {}),
+          ...(Array.isArray(input.weightCutMethods) ? { methods: input.weightCutMethods } : {}),
+          ...(input.weightCutSupervised != null ? { supervisedByDoctor: !!input.weightCutSupervised } : {}),
+          ...(input.weightCutGuardianConsent != null ? { guardianConsent: !!input.weightCutGuardianConsent } : {}),
         });
       }
     } catch {

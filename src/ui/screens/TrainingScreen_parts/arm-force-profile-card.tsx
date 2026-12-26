@@ -260,7 +260,11 @@ export function ArmForceProfileCard(props: { onToast?: (msg: string) => void }) 
 
   const targetLabel = (c: ArmForceTargetComparison) => {
     if (locale !== 'en') return c.label;
-    const base = `${gripLabel(c.grip)} · ${sideLabel(c.side)}: `;
+    // EN-строка эквивалентна RU `c.label`: хват · сторона (+ протокол цели, если задан): факт / цель (%).
+    const targetProto = targets[c.grip]?.protocol;
+    const protoDef = targetProto ? ARM_FORCE_PROTOCOLS.find((p) => p.id === targetProto) : undefined;
+    const protoNote = protoDef ? ` (${protoDef.labelEn})` : '';
+    const base = `${gripLabel(c.grip)} · ${sideLabel(c.side)}${protoNote}: `;
     if (c.latestKg == null || c.deltaPct == null) return `${base}no data (target ${c.targetKg} kg)`;
     return `${base}${c.latestKg} kg / target ${c.targetKg} kg (${c.deltaPct > 0 ? '+' : ''}${c.deltaPct}%)`;
   };

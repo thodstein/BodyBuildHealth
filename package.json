@@ -40,6 +40,8 @@
     "sync:exercise-media": "node scripts/sync-exercise-media.mjs --from-repo",
     "sync:exercise-catalog-media": "node scripts/sync-exercise-catalog-media.mjs --from-repo",
     "check:exercise-catalog-media": "node scripts/sync-exercise-catalog-media.mjs --check",
+    "build:exercise-arm-media": "node scripts/build-exercise-arm-media.mjs",
+    "check:exercise-arm-media": "node scripts/build-exercise-arm-media.mjs --check",
     "check:exercise-media": "node scripts/sync-exercise-media.mjs --check",
     "render:exercise-videos": "node scripts/render-exercise-videos.mjs",
     "verify:apk-design": "he-verify apk-design",

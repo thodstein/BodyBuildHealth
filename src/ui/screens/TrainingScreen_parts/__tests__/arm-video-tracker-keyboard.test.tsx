@@ -34,7 +34,13 @@ describe('ArmVideoTracker: клавиатурная/числовая калиб�
 
     const canvas = getCanvas();
     expect(canvas.tabIndex).toBe(0);
+    expect(canvas.getAttribute('role')).toBe('slider');
     expect(canvas.getAttribute('aria-label')).toBe('Кадр для калибровки');
+    expect(canvas.getAttribute('aria-valuemin')).toBe('2');
+    expect(canvas.getAttribute('aria-valuemax')).toBe('160');
+    expect(canvas.getAttribute('aria-valuenow')).toBe('40');
+    expect(canvas.getAttribute('aria-valuetext')).toBe('не задан');
+    expect(screen.getByRole('slider', { name: 'Кадр для калибровки' })).toBe(canvas);
     expect(screen.getByText('Стрелки на кадре/слайдере — длина отрезка; Esc — сброс')).toBeTruthy();
   });
 
@@ -50,6 +56,9 @@ describe('ArmVideoTracker: клавиатурная/числовая калиб�
     expect(getSlider().getAttribute('aria-valuenow')).toBe('64');
     expect(getSlider().getAttribute('aria-valuetext')).toBe('64 px');
     expect(getSpanInput().value).toBe('64');
+    // Canvas-слайдер отражает тот же отрезок (role=slider + value-атрибуты).
+    expect(getCanvas().getAttribute('aria-valuenow')).toBe('64');
+    expect(getCanvas().getAttribute('aria-valuetext')).toBe('Отрезок 64 px');
 
     const ruler = container.querySelector('[data-arm="video-ruler"]') as HTMLElement | null;
     expect(ruler).toBeTruthy();
@@ -76,6 +85,8 @@ describe('ArmVideoTracker: клавиатурная/числовая калиб�
     // Первое нажатие стрелки при span=null ставит дефолт 40 px.
     fireEvent.keyDown(canvas, { key: 'ArrowRight' });
     expect(calText(container)).toContain('Отрезок 40px');
+    expect(canvas.getAttribute('aria-valuenow')).toBe('40');
+    expect(canvas.getAttribute('aria-valuetext')).toBe('Отрезок 40 px');
 
     fireEvent.keyDown(canvas, { key: 'ArrowRight' });
     expect(calText(container)).toContain('Отрезок 42px');
@@ -99,6 +110,8 @@ describe('ArmVideoTracker: клавиатурная/числовая калиб�
     expect(container.querySelector('[data-arm="video-ruler"]')).toBeNull();
     expect(getSlider().value).toBe('40');
     expect(getSpanInput().value).toBe('');
+    expect(canvas.getAttribute('aria-valuenow')).toBe('40');
+    expect(canvas.getAttribute('aria-valuetext')).toBe('не задан');
   });
 
   it('range-слайдер: стрелки/Shift/Home/End двигают span и работают до загрузки видео', () => {

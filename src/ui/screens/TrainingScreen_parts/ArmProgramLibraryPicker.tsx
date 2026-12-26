@@ -14,6 +14,13 @@ import {
   type ArmProgramEntry,
   type ArmProgramFilters,
 } from '../../../engines/arm/arm-program-library';
+import {
+  ARM_TAG_EN,
+  armProgramEntryDescription,
+  armProgramEntryTags,
+  armProgramEntryTitle,
+} from '../../../data/arm-programs-en';
+import { useLocale } from '../../../data/interactions-labels';
 import { AdBtn, AdChip, AdEmpty } from './arm-design-system';
 
 type KindFilter = 'all' | 'cycle' | 'split';
@@ -22,39 +29,57 @@ type LevelFilter = 'all' | 'beginner' | 'intermediate' | 'advanced';
 type WeeksFilter = 'all' | 'short' | 'mid' | 'long';
 
 const KIND_RU: Record<string, string> = { cycle: 'цикл', split: 'сплит' };
+const KIND_EN: Record<string, string> = { cycle: 'cycle', split: 'split' };
 const LEVEL_RU: Record<string, string> = {
   beginner: 'новичок',
   intermediate: 'средний',
   advanced: 'продвинутый',
   any: 'любой уровень',
 };
+const LEVEL_EN: Record<string, string> = {
+  beginner: 'beginner',
+  intermediate: 'intermediate',
+  advanced: 'advanced',
+  any: 'any level',
+};
 const DISC_RU: Record<string, string> = {
   armwrestling: 'армрестлинг',
   armlifting: 'армлифтинг',
   both: 'обе дисциплины',
 };
+const DISC_EN: Record<string, string> = {
+  armwrestling: 'armwrestling',
+  armlifting: 'armlifting',
+  both: 'both disciplines',
+};
 
-const KIND_OPTIONS: Array<{ id: KindFilter; label: string }> = [
-  { id: 'all', label: 'Все' },
-  { id: 'cycle', label: 'Циклы' },
-  { id: 'split', label: 'Сплиты' },
+interface FilterOption<T extends string> {
+  id: T;
+  ru: string;
+  en: string;
+}
+
+const KIND_OPTIONS: Array<FilterOption<KindFilter>> = [
+  { id: 'all', ru: 'Все', en: 'All' },
+  { id: 'cycle', ru: 'Циклы', en: 'Cycles' },
+  { id: 'split', ru: 'Сплиты', en: 'Splits' },
 ];
-const DISC_OPTIONS: Array<{ id: DisciplineFilter; label: string }> = [
-  { id: 'all', label: 'Все' },
-  { id: 'armwrestling', label: 'Армрестлинг' },
-  { id: 'armlifting', label: 'Армлифтинг' },
+const DISC_OPTIONS: Array<FilterOption<DisciplineFilter>> = [
+  { id: 'all', ru: 'Все', en: 'All' },
+  { id: 'armwrestling', ru: 'Армрестлинг', en: 'Armwrestling' },
+  { id: 'armlifting', ru: 'Армлифтинг', en: 'Armlifting' },
 ];
-const LEVEL_OPTIONS: Array<{ id: LevelFilter; label: string }> = [
-  { id: 'all', label: 'Все' },
-  { id: 'beginner', label: 'Новичок' },
-  { id: 'intermediate', label: 'Средний' },
-  { id: 'advanced', label: 'Продвинутый' },
+const LEVEL_OPTIONS: Array<FilterOption<LevelFilter>> = [
+  { id: 'all', ru: 'Все', en: 'All' },
+  { id: 'beginner', ru: 'Новичок', en: 'Beginner' },
+  { id: 'intermediate', ru: 'Средний', en: 'Intermediate' },
+  { id: 'advanced', ru: 'Продвинутый', en: 'Advanced' },
 ];
-const WEEKS_OPTIONS: Array<{ id: WeeksFilter; label: string }> = [
-  { id: 'all', label: 'Все' },
-  { id: 'short', label: '≤4 нед' },
-  { id: 'mid', label: '5–8 нед' },
-  { id: 'long', label: '9+ нед' },
+const WEEKS_OPTIONS: Array<FilterOption<WeeksFilter>> = [
+  { id: 'all', ru: 'Все', en: 'All' },
+  { id: 'short', ru: '≤4 нед', en: '≤4 wk' },
+  { id: 'mid', ru: '5–8 нед', en: '5–8 wk' },
+  { id: 'long', ru: '9+ нед', en: '9+ wk' },
 ];
 
 /** Топ-6 тегов по частоте в библиотеке; при равенстве — порядок первого появления. */
@@ -84,6 +109,11 @@ export const ArmProgramLibraryPicker: React.FC<{
   onPickBuild?: (entry: ArmProgramEntry) => void;
   className?: string;
 }> = ({ onPick, onPickBuild, className }) => {
+  const locale = useLocale();
+  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const kindLabel = (k: string) => (locale === 'en' ? (KIND_EN[k] ?? k) : (KIND_RU[k] ?? k));
+  const levelLabel = (l: string) => (locale === 'en' ? (LEVEL_EN[l] ?? l) : (LEVEL_RU[l] ?? l));
+  const discLabel = (d: string) => (locale === 'en' ? (DISC_EN[d] ?? d) : (DISC_RU[d] ?? d));
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<KindFilter>('all');
   const [discipline, setDiscipline] = useState<DisciplineFilter>('all');
@@ -120,11 +150,11 @@ export const ArmProgramLibraryPicker: React.FC<{
       <div style={{ marginBottom: 8 }}>
         <input
           data-arm="program-search"
-          aria-label="Поиск программ"
+          aria-label={t('Поиск программ', 'Search programs')}
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="🔍 Поиск: название, тег, описание…"
+          placeholder={t('🔍 Поиск: название, тег, описание…', '🔍 Search: title, tag, description…')}
           style={{
             width: '100%',
             minHeight: 48,
@@ -140,117 +170,158 @@ export const ArmProgramLibraryPicker: React.FC<{
         />
       </div>
 
-      <div className="ad-chips" role="group" aria-label="Вид программы" data-arm="program-filters-kind">
+      <div
+        className="ad-chips"
+        role="group"
+        aria-label={t('Вид программы', 'Program kind')}
+        data-arm="program-filters-kind"
+      >
         {KIND_OPTIONS.map((o) => (
           <AdChip key={o.id} type="button" active={kind === o.id} onClick={() => setKind(o.id)}>
-            {o.label}
+            {t(o.ru, o.en)}
           </AdChip>
         ))}
       </div>
-      <div className="ad-chips" role="group" aria-label="Дисциплина" data-arm="program-filters-discipline">
+      <div
+        className="ad-chips"
+        role="group"
+        aria-label={t('Дисциплина', 'Discipline')}
+        data-arm="program-filters-discipline"
+      >
         {DISC_OPTIONS.map((o) => (
           <AdChip key={o.id} type="button" active={discipline === o.id} onClick={() => setDiscipline(o.id)}>
-            {o.label}
+            {t(o.ru, o.en)}
           </AdChip>
         ))}
       </div>
-      <div className="ad-chips" role="group" aria-label="Уровень" data-arm="program-filters-level">
+      <div className="ad-chips" role="group" aria-label={t('Уровень', 'Level')} data-arm="program-filters-level">
         {LEVEL_OPTIONS.map((o) => (
           <AdChip key={o.id} type="button" active={level === o.id} onClick={() => setLevel(o.id)}>
-            {o.label}
+            {t(o.ru, o.en)}
           </AdChip>
         ))}
       </div>
-      <div className="ad-chips" role="group" aria-label="Длительность" data-arm="program-filters-weeks">
+      <div
+        className="ad-chips"
+        role="group"
+        aria-label={t('Длительность', 'Duration')}
+        data-arm="program-filters-weeks"
+      >
         {WEEKS_OPTIONS.map((o) => (
           <AdChip key={o.id} type="button" active={weeksKey === o.id} onClick={() => setWeeksKey(o.id)}>
-            {o.label}
+            {t(o.ru, o.en)}
           </AdChip>
         ))}
       </div>
-      <div className="ad-chips" role="group" aria-label="Теги" data-arm="program-filters-tags">
-        {TOP_TAGS.map((t) => (
-          <AdChip key={t} type="button" active={tag === t} onClick={() => setTag(tag === t ? null : t)}>
-            {`#${t}`}
+      <div className="ad-chips" role="group" aria-label={t('Теги', 'Tags')} data-arm="program-filters-tags">
+        {TOP_TAGS.map((tagKey) => (
+          <AdChip
+            key={tagKey}
+            type="button"
+            active={tag === tagKey}
+            onClick={() => setTag(tag === tagKey ? null : tagKey)}
+          >
+            {`#${t(tagKey, ARM_TAG_EN[tagKey] || tagKey)}`}
           </AdChip>
         ))}
       </div>
 
       <div className="ad-muted" data-arm="program-count" style={{ fontSize: 11, margin: '4px 0 8px' }}>
-        Показано {filtered.length} из {TOTAL} программ · циклов {CYCLE_TOTAL} · сплитов {SPLIT_TOTAL}
+        {t(
+          `Показано ${filtered.length} из ${TOTAL} программ · циклов ${CYCLE_TOTAL} · сплитов ${SPLIT_TOTAL}`,
+          `Showing ${filtered.length} of ${TOTAL} programs · cycles ${CYCLE_TOTAL} · splits ${SPLIT_TOTAL}`,
+        )}
       </div>
 
       {filtered.length === 0 ? (
         <div data-arm="program-empty">
           <AdEmpty
             icon="🔍"
-            title="Ничего не найдено"
-            sub="Под текущие фильтры и запрос в библиотеке нет программ. Сбросьте фильтры или измените запрос."
+            title={t('Ничего не найдено', 'Nothing found')}
+            sub={t(
+              'Под текущие фильтры и запрос в библиотеке нет программ. Сбросьте фильтры или измените запрос.',
+              'No programs in the library match the current filters and query. Reset the filters or change the query.',
+            )}
           >
             <AdBtn type="button" variant="ghost" onClick={reset}>
-              Сбросить фильтры
+              {t('Сбросить фильтры', 'Reset filters')}
             </AdBtn>
           </AdEmpty>
         </div>
       ) : (
         <div className="ad-list" data-arm="program-list" role="list">
-          {filtered.map((entry) => (
-            <div
-              key={entry.id}
-              className="ad-card"
-              role="listitem"
-              data-arm="program-row"
-              data-program-id={entry.id}
-              data-kind={entry.kind}
-              data-level={entry.level}
-              data-discipline={entry.discipline}
-              data-weeks={entry.weeks}
-              style={{ padding: 12, margin: 0 }}
-            >
+          {filtered.map((entry) => {
+            const title = armProgramEntryTitle(entry, locale);
+            const description = armProgramEntryDescription(entry, locale);
+            const tags = armProgramEntryTags(entry, locale);
+            return (
               <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 6,
-                }}
+                key={entry.id}
+                className="ad-card"
+                role="listitem"
+                data-arm="program-row"
+                data-program-id={entry.id}
+                data-kind={entry.kind}
+                data-level={entry.level}
+                data-discipline={entry.discipline}
+                data-weeks={entry.weeks}
+                style={{ padding: 12, margin: 0 }}
               >
-                <b style={{ fontSize: 13, fontWeight: 800 }}>{entry.title}</b>
-                <span className="ad-tag">{KIND_RU[entry.kind] ?? entry.kind}</span>
-              </div>
-              <div className="ad-muted" style={{ fontSize: 11, marginTop: 3 }}>
-                {entry.weeks} нед · {LEVEL_RU[entry.level] ?? entry.level} ·{' '}
-                {DISC_RU[entry.discipline] ?? entry.discipline}
-              </div>
-              {entry.tags.length > 0 && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 5 }}>
-                  {entry.tags.map((t) => (
-                    <span key={t} className="ad-tag">{`#${t}`}</span>
-                  ))}
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 6,
+                  }}
+                >
+                  <b style={{ fontSize: 13, fontWeight: 800 }}>{title}</b>
+                  <span className="ad-tag">{kindLabel(entry.kind)}</span>
                 </div>
-              )}
-              <div className="ad-muted" style={{ fontSize: 11, marginTop: 5, lineHeight: 1.45 }}>
-                {clip(entry.description)}
-              </div>
-              <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                <AdBtn type="button" variant="ghost" data-arm="program-pick" onClick={() => onPick?.(entry)}>
-                  Выбрать
-                </AdBtn>
-                {onPickBuild && (
-                  <AdBtn
-                    type="button"
-                    variant="primary"
-                    data-arm="program-pick-build"
-                    aria-label={`Выбрать и собрать ${entry.title}`}
-                    onClick={() => onPickBuild(entry)}
-                  >
-                    ⚡ Выбрать и собрать
-                  </AdBtn>
+                <div className="ad-muted" style={{ fontSize: 11, marginTop: 3 }}>
+                  {`${entry.weeks} ${t('нед', 'wk')} · ${levelLabel(entry.level)} · ${discLabel(entry.discipline)}`}
+                </div>
+                {tags.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 5 }}>
+                    {tags.map((tagName) => (
+                      <span key={tagName} className="ad-tag">{`#${tagName}`}</span>
+                    ))}
+                  </div>
                 )}
+                <div className="ad-muted" style={{ fontSize: 11, marginTop: 5, lineHeight: 1.45 }}>
+                  {clip(description)}
+                </div>
+                <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  <AdBtn type="button" variant="ghost" data-arm="program-pick" onClick={() => onPick?.(entry)}>
+                    {t('Выбрать', 'Select')}
+                  </AdBtn>
+                  {onPickBuild &&
+                    (locale === 'en' ? (
+                      <AdBtn
+                        type="button"
+                        variant="primary"
+                        data-arm="program-pick-build"
+                        aria-label={`Select and build ${title}`}
+                        onClick={() => onPickBuild(entry)}
+                      >
+                        ⚡ Select and build
+                      </AdBtn>
+                    ) : (
+                      <AdBtn
+                        type="button"
+                        variant="primary"
+                        data-arm="program-pick-build"
+                        aria-label={`Выбрать и собрать ${entry.title}`}
+                        onClick={() => onPickBuild(entry)}
+                      >
+                        ⚡ Выбрать и собрать
+                      </AdBtn>
+                    ))}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

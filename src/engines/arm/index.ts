@@ -102,6 +102,7 @@ export * from './arm-competition-calendar.engine';
 export * from './arm-weight-cut-guard.engine';
 export * from './arm-force-profile.engine';
 export * from './arm-pain-feedback.engine';
+export * from './arm-sync-merge.engine';
 export * from './arm-sim-apply.engine';
 export * from './arm-table-inject.engine';
 export * from './arm-grip-protocol.engine';

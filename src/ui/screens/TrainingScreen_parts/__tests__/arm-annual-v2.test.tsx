@@ -126,6 +126,37 @@ describe('ARM annual timeline v2: CSV/ICS export', () => {
       act(() => setLocale('ru'));
     }
   });
+
+  it('EN locale: блоки (title/focus) и rationale переведены; RU-дефолт сохранён', () => {
+    const ruModel = buildArmAnnualTimeline({
+      weeks: 16,
+      startDate: '2027-01-04',
+      peaks: [{ week: 8, priority: 'A', name: 'Main meet' }],
+    });
+    expect(ruModel.blocks[0].title).toBe('Блок 1–4 нед');
+    expect(ruModel.blocks[0].titleEn).toBe('Block 1–4 wk');
+    expect(ruModel.blocks[0].focus).toBe('База: объём и техника');
+    expect(ruModel.blocks[0].focusEn).toBe('Base: volume and technique');
+    expect(ruModel.rationale.join(' ')).toContain('Годовой таймлайн: 16 нед');
+    expect((ruModel.rationaleEn || []).join(' ')).toContain('Annual timeline: 16 wk');
+    expect(ruModel.blocks.find((b) => b.phase === 'peaking')?.focusEn).toBe('Peak/meet (taper)');
+    expect(ruModel.blocks.find((b) => b.phase === 'intensification')?.focusEn).toBe('Intensification: strength/table');
+
+    act(() => setLocale('en'));
+    try {
+      const { container } = render(<ArmAnnualTimelineV2 initialWeeks={16} initialStartDate="2027-01-04" />);
+      const text = container.textContent || '';
+      expect(text).toContain('Block 1–4 wk');
+      expect(text).toContain('Base: volume and technique');
+      expect(text).toContain('Peak/meet (taper)');
+      expect(text).toContain('Annual timeline: 16 wk');
+      expect(text).not.toContain('Годовой таймлайн');
+      expect(text).not.toContain('Блок 1–4 нед');
+      expect(text).not.toContain('База: объём и техника');
+    } finally {
+      act(() => setLocale('ru'));
+    }
+  });
 });
 
 beforeEach(() => {

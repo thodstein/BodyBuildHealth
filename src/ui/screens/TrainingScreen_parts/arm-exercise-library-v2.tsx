@@ -7,9 +7,16 @@ import React, { useMemo, useState } from 'react';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
 import type { Exercise } from '../../../core/types';
 import { useLocale } from '../../../data/interactions-labels';
+import {
+  ARM_EXERCISES_EN,
+  armExerciseName,
+  armExerciseTargetMuscle,
+  type ArmLocale,
+} from '../../../engines/arm/arm-exercises-en';
 import { armExerciseWhy, type ArmExerciseWhy } from '../../../engines/arm/arm-exercise-why';
 import { armExerciseInstruction, type ArmExerciseInstruction } from '../../../engines/arm/arm-exercise-instructions';
 import { armExerciseQuality, type ArmExerciseQuality } from '../../../engines/arm/arm-exercise-quality';
+import { armExerciseGuide, type ArmExerciseGuide } from '../../../engines/arm/arm-exercise-guide';
 import {
   ARM_EQUIP_RU,
   ARM_EXERCISE_DIFFICULTY_RU,
@@ -19,12 +26,16 @@ import {
   armRu,
 } from './arm-labels-ru';
 import { ArmBadge, ArmEmptyState, ArmSheet } from './arm-ui-states';
+import { ArmExerciseMedia } from './arm-exercise-media';
 
 interface ExerciseRow {
   ex: Exercise;
+  name: string;
+  targetMuscle: string;
   why: ArmExerciseWhy | null;
   instruction: ArmExerciseInstruction | null;
   quality: ArmExerciseQuality | null;
+  guide: ArmExerciseGuide | null;
   group: string;
 }
 
@@ -74,13 +85,18 @@ const INST_EVIDENCE: Record<string, { ru: string; en: string }> = {
   project_method: { ru: 'методика проекта', en: 'project method' },
 };
 
-const ROWS: ExerciseRow[] = ARM_EXERCISES.map((ex) => ({
-  ex,
-  why: armExerciseWhy(ex.id),
-  instruction: armExerciseInstruction(ex.id),
-  quality: armExerciseQuality(ex.id),
-  group: GROUP_OF_SUB[String(ex.substitutionGroup || '')] || 'arms',
-}));
+function buildRows(locale: ArmLocale): ExerciseRow[] {
+  return ARM_EXERCISES.map((ex) => ({
+    ex,
+    name: armExerciseName(ex.id, locale),
+    targetMuscle: armExerciseTargetMuscle(ex.id, locale),
+    why: armExerciseWhy(ex.id, locale),
+    instruction: armExerciseInstruction(ex.id, locale),
+    quality: armExerciseQuality(ex.id, locale),
+    guide: armExerciseGuide(ex.id, locale),
+    group: GROUP_OF_SUB[String(ex.substitutionGroup || '')] || 'arms',
+  }));
+}
 
 function groupLabel(id: string, locale: 'ru' | 'en'): string {
   const g = GROUPS.find((x) => x.id === id);
@@ -102,19 +118,22 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
   const [equip, setEquip] = useState('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
+  const rows = useMemo(() => buildRows(locale), [locale]);
+
   const list = useMemo(() => {
     const query = q.trim().toLowerCase();
-    return ROWS.filter((r) => {
+    return rows.filter((r) => {
       if (group !== 'all' && r.group !== group) return false;
       if (equip !== 'all' && String(r.ex.equipment || '') !== equip) return false;
       if (!query) return true;
+      const en = ARM_EXERCISES_EN[r.ex.id];
       const hay =
-        `${r.ex.name} ${r.ex.id} ${r.ex.targetMuscle || ''} ${r.ex.technique || ''} ${r.ex.comments || ''} ${r.ex.substitutionGroup || ''} ${r.why?.what || ''} ${r.why?.why || ''}`.toLowerCase();
+        `${r.ex.name} ${r.ex.id} ${r.ex.targetMuscle || ''} ${r.ex.technique || ''} ${r.ex.comments || ''} ${r.ex.substitutionGroup || ''} ${r.name} ${r.targetMuscle} ${en?.name || ''} ${en?.targetMuscle || ''} ${en?.technique || ''} ${en?.comments || ''} ${r.why?.what || ''} ${r.why?.why || ''}`.toLowerCase();
       return hay.includes(query);
     });
-  }, [q, group, equip]);
+  }, [rows, q, group, equip]);
 
-  const selected = selectedId ? ROWS.find((r) => r.ex.id === selectedId) || null : null;
+  const selected = selectedId ? rows.find((r) => r.ex.id === selectedId) || null : null;
   const activeFilters = (group !== 'all' ? 1 : 0) + (equip !== 'all' ? 1 : 0);
 
   const resetFilters = () => {
@@ -189,7 +208,7 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
           >
             {t('Любой инвентарь', 'Any equipment')}
           </button>
-          {EQUIPMENT_ORDER.filter((id) => ROWS.some((r) => r.ex.equipment === id)).map((id) => (
+          {EQUIPMENT_ORDER.filter((id) => rows.some((r) => r.ex.equipment === id)).map((id) => (
             <button
               key={id}
               type="button"
@@ -227,8 +246,9 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
               data-arm="v2-exercise-card"
               onClick={() => setSelectedId(r.ex.id)}
             >
+              <ArmExerciseMedia exerciseId={r.ex.id} compact />
               <span className="av2-exercise-card-head">
-                <span className="av2-exercise-card-name">{r.ex.name}</span>
+                <span className="av2-exercise-card-name">{r.name}</span>
                 {r.quality ? (
                   <span
                     className="av2-badge av2-badge-info"
@@ -238,7 +258,7 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
                   </span>
                 ) : null}
               </span>
-              <span className="av2-sub">{r.ex.targetMuscle || 'ARM'}</span>
+              <span className="av2-sub">{r.targetMuscle || 'ARM'}</span>
               <span className="av2-row" style={{ gap: 6 }}>
                 <ArmBadge>{armRu(ARM_EQUIP_RU, r.ex.equipment)}</ArmBadge>
                 <ArmBadge>{groupLabel(r.group, locale)}</ArmBadge>
@@ -254,12 +274,12 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
       <ArmSheet
         open={!!selected}
         onClose={() => setSelectedId(null)}
-        title={selected?.ex.name || t('Упражнение', 'Exercise')}
+        title={selected?.name || t('Упражнение', 'Exercise')}
       >
         {selected ? (
           <div data-arm="v2-exercise-detail">
             <div className="av2-row" style={{ marginBottom: 8 }}>
-              <ArmBadge tone="info">{selected.ex.targetMuscle || 'ARM'}</ArmBadge>
+              <ArmBadge tone="info">{selected.targetMuscle || 'ARM'}</ArmBadge>
               <ArmBadge>{armRu(ARM_EQUIP_RU, selected.ex.equipment)}</ArmBadge>
               <ArmBadge>{groupLabel(selected.group, locale)}</ArmBadge>
               <ArmBadge>{armRu(ARM_EXERCISE_DIFFICULTY_RU, selected.ex.difficulty)}</ArmBadge>
@@ -270,6 +290,105 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
                 </ArmBadge>
               ) : null}
             </div>
+
+            <ArmExerciseMedia exerciseId={selected.ex.id} />
+
+            {selected.guide ? (
+              <div className="av2-card av2-card-tight" data-arm="guide-video-description">
+                <div className="av2-row av2-row-between" style={{ marginBottom: 6 }}>
+                  <span className="av2-label">{t('Видео-описание', 'Video description')}</span>
+                  <ArmBadge tone={selected.guide.video.kind === 'licensed' ? 'ok' : 'info'}>
+                    {selected.guide.video.kind === 'licensed'
+                      ? t('лицензированное демо', 'licensed demo')
+                      : t('техническая анимация', 'technical animation')}
+                  </ArmBadge>
+                </div>
+                <h4 className="av2-sub-title" style={{ marginTop: 0 }}>
+                  {selected.guide.video.title}
+                </h4>
+                <p data-arm="guide-video-description-text">{selected.guide.video.description}</p>
+                <h4 className="av2-sub-title">{t('Фазы', 'Phases')}</h4>
+                <ul className="av2-list" data-arm="guide-video-chapters">
+                  {selected.guide.video.chapters.map((chapter, i) => (
+                    <li key={i}>
+                      <span className="av2-label">{chapter.label}:</span> {chapter.text}
+                    </li>
+                  ))}
+                </ul>
+                <h4 className="av2-sub-title">{t('На что смотреть', 'What to watch')}</h4>
+                <ul className="av2-list" data-arm="guide-video-watch">
+                  {selected.guide.video.whatToWatch.map((item, i) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ul>
+                <p className="av2-hint" data-arm="guide-video-disclaimer">
+                  {selected.guide.video.disclaimer}
+                </p>
+              </div>
+            ) : null}
+
+            {selected.guide ? (
+              <div className="av2-detail-block" data-arm="ex-guide">
+                <h3 className="av2-sub-title" style={{ marginTop: 0 }}>
+                  {t('Полный гайд по упражнению', 'Full exercise guide')}
+                </h3>
+                <p data-arm="guide-summary">{selected.guide.summary}</p>
+                <div className="av2-row" style={{ gap: 6, flexWrap: 'wrap', margin: '6px 0' }}>
+                  <ArmBadge tone="info">{selected.guide.equipmentLabel}</ArmBadge>
+                  <ArmBadge>{selected.guide.movementLabel}</ArmBadge>
+                  <ArmBadge>{selected.guide.difficultyLabel}</ArmBadge>
+                </div>
+                <p className="av2-sub" data-arm="guide-target-muscles">
+                  {t('Целевые мышцы и звенья:', 'Target muscles and links:')} {selected.guide.targetMuscles.join(' · ')}
+                </p>
+                <h4 className="av2-sub-title">{t('Пошаговое выполнение', 'Step-by-step execution')}</h4>
+                <ol className="av2-list" data-arm="guide-steps">
+                  {selected.guide.executionSteps.map((step, i) => (
+                    <li key={i}>{step}</li>
+                  ))}
+                </ol>
+                <h4 className="av2-sub-title">{t('Дыхание, темп и отдых', 'Breathing, tempo and rest')}</h4>
+                <p data-arm="guide-breathing">{selected.guide.breathing}</p>
+                <p data-arm="guide-tempo">{selected.guide.tempo}</p>
+                <p data-arm="guide-rest">{selected.guide.rest}</p>
+                <h4 className="av2-sub-title">{t('Подсказки', 'Cues')}</h4>
+                <ul className="av2-list" data-arm="guide-cues">
+                  {selected.guide.cues.map((cue, i) => (
+                    <li key={i}>{cue}</li>
+                  ))}
+                </ul>
+                <h4 className="av2-sub-title">{t('Частые ошибки', 'Common mistakes')}</h4>
+                <ul className="av2-list" data-arm="guide-mistakes">
+                  {selected.guide.mistakes.map((mistake, i) => (
+                    <li key={i}>{mistake}</li>
+                  ))}
+                </ul>
+                <h4 className="av2-sub-title">{t('Безопасность', 'Safety')}</h4>
+                <ul className="av2-list" data-arm="guide-safety">
+                  {selected.guide.safety.map((item, i) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ul>
+                <h4 className="av2-sub-title">{t('Альтернативы', 'Alternatives')}</h4>
+                <ul className="av2-list" data-arm="guide-alternatives">
+                  {selected.guide.alternatives.map((item, i) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ul>
+                <h4 className="av2-sub-title">{t('Прогрессия и регрессия', 'Progression and regression')}</h4>
+                <p data-arm="guide-progression">{selected.guide.progression}</p>
+                <p data-arm="guide-regression">{selected.guide.regression}</p>
+                <h4 className="av2-sub-title">{t('Источники и доказательность', 'Sources and evidence')}</h4>
+                <p className="av2-hint" data-arm="guide-evidence">
+                  {selected.guide.evidence}
+                </p>
+                <ul className="av2-list" data-arm="guide-sources">
+                  {selected.guide.sources.map((item, i) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
 
             {selected.quality ? (
               <div className="av2-card av2-card-tight" data-arm="ex-quality">

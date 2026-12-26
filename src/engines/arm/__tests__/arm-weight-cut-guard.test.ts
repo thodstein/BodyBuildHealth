@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ARM_WEIGHT_CUT_BANNED_PRACTICES,
   ARM_WEIGHT_CUT_DISCLAIMER,
+  ARM_WEIGHT_CUT_DISCLAIMER_EN,
   ARM_WEIGHT_CUT_GUARD_SOURCES,
   ARM_WEIGHT_CUT_RED_FLAGS,
   ARM_YOUTH_CUT_POLICY,
@@ -55,9 +56,24 @@ function userFacingStrings(result: ArmWeightCutGuardResult): string[] {
 }
 
 function allOwnTexts(): string[] {
-  const texts: string[] = [ARM_WEIGHT_CUT_DISCLAIMER, ARM_YOUTH_CUT_POLICY, ARM_YOUTH_CUT_POLICY_EN];
+  const texts: string[] = [
+    ARM_WEIGHT_CUT_DISCLAIMER,
+    ARM_WEIGHT_CUT_DISCLAIMER_EN,
+    ARM_YOUTH_CUT_POLICY,
+    ARM_YOUTH_CUT_POLICY_EN,
+  ];
   for (const source of ARM_WEIGHT_CUT_GUARD_SOURCES) {
-    texts.push(source.id, source.label, source.citation, source.value, source.note);
+    texts.push(
+      source.id,
+      source.label,
+      source.labelEn,
+      source.citation,
+      source.citationEn,
+      source.value,
+      source.valueEn,
+      source.note,
+      source.noteEn,
+    );
   }
   for (const practice of ARM_WEIGHT_CUT_BANNED_PRACTICES) {
     texts.push(practice.id, practice.labelRu, practice.labelEn, practice.why);
@@ -89,15 +105,27 @@ function allOwnTexts(): string[] {
       ...result.notes,
       ...result.blockedReasons,
       ...result.warnings,
+      result.labelEn,
+      ...result.notesEn,
+      ...result.blockedReasonsEn,
+      ...result.warningsEn,
       ...result.bannedMethods,
       ...result.redFlagIds,
       ...result.sources,
       formatArmWeightCutGuardNote(result),
+      formatArmWeightCutGuardNote(result, 'en'),
     );
   }
   const emptyAction = armWeightCutRedFlagAction([]);
   const flaggedAction = armWeightCutRedFlagAction(['dizziness', 'dark_urine', 'unknown_flag']);
-  texts.push(emptyAction.referral, ...emptyAction.matched, flaggedAction.referral, ...flaggedAction.matched);
+  texts.push(
+    emptyAction.referral,
+    emptyAction.referralEn,
+    ...emptyAction.matched,
+    flaggedAction.referral,
+    flaggedAction.referralEn,
+    ...flaggedAction.matched,
+  );
   return texts;
 }
 
@@ -811,5 +839,264 @@ describe('ARM P0-2 · контракты состояний, label и форма
     expect(res.status).toBe('blocked_unsafe');
     expect(res.bannedMethods).toEqual(['sauna']);
     expect(res.blockedReasons.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('ARM P0-4 · EN-локализация весогонки (аддитивно, RU-дефолт прежний)', () => {
+  type ArmWeightCutStatusExpected = ArmWeightCutGuardResult['status'];
+  const CYRILLIC_RE = /[а-яё]/i;
+  const numberTokens = (text: string): string => (text.match(/\d+(?:[.,]\d+)?/g) ?? []).slice().sort().join('|');
+
+  function enFacingStrings(result: ArmWeightCutGuardResult): string[] {
+    return [
+      result.labelEn,
+      ...result.notesEn,
+      ...result.blockedReasonsEn,
+      ...result.warningsEn,
+      formatArmWeightCutGuardNote(result, 'en'),
+    ];
+  }
+
+  const scenarios: Array<[string, ArmWeightCutGuardResult, ArmWeightCutStatusExpected]> = [
+    ['no_data empty', assessArmWeightCut(), 'no_data'],
+    ['no_data only age', assessArmWeightCut({ ageYears: 12 }), 'no_data'],
+    ['no_data missing weeks', assessArmWeightCut({ ageYears: 25, startWeightKg: 80, targetWeightKg: 78 }), 'no_data'],
+    ['ok target == start', assessArmWeightCut({ ageYears: 25, startWeightKg: 80, targetWeightKg: 80 }), 'ok'],
+    ['ok target > start', assessArmWeightCut({ ageYears: 25, startWeightKg: 80, targetWeightKg: 82 }), 'ok'],
+    ['ok adult 0.4%/wk', assessArmWeightCut({ ...ADULT_BASE, targetWeightKg: 78.72 }), 'ok'],
+    ['caution adult 0.6%/wk', assessArmWeightCut({ ...ADULT_BASE, targetWeightKg: 78.08 }), 'caution'],
+    [
+      'caution adult planned mismatch',
+      assessArmWeightCut({ ...ADULT_BASE, targetWeightKg: 78.72, plannedRatePctPerWeek: 0.6 }),
+      'caution',
+    ],
+    ['blocked_unsafe adult rate', assessArmWeightCut({ ...ADULT_BASE, targetWeightKg: 76.8 }), 'blocked_unsafe'],
+    [
+      'blocked_unsafe adult methods',
+      assessArmWeightCut({ ...ADULT_BASE, targetWeightKg: 78.72, methods: ['sauna'] }),
+      'blocked_unsafe',
+    ],
+    [
+      'blocked_unsafe adult methods + rate',
+      assessArmWeightCut({ ...ADULT_BASE, targetWeightKg: 76.8, methods: ['sauna'] }),
+      'blocked_unsafe',
+    ],
+    ['blocked_minor', assessArmWeightCut(MINOR_BASE), 'blocked_minor'],
+    [
+      'blocked_minor rate',
+      assessArmWeightCut({ ...MINOR_SUPERVISED, targetWeightKg: 68.6, weeksUntilWeighIn: 2 }),
+      'blocked_minor',
+    ],
+    ['blocked_unsafe minor methods', assessArmWeightCut({ ...MINOR_SUPERVISED, methods: ['sauna'] }), 'blocked_unsafe'],
+    ['caution minor', assessArmWeightCut(MINOR_SUPERVISED), 'caution'],
+  ];
+
+  it('ARM_WEIGHT_CUT_DISCLAIMER_EN: not medical advice / see a doctor / NOT a target, те же факты и числа', () => {
+    const en = ARM_WEIGHT_CUT_DISCLAIMER_EN;
+    expect(en).toContain('not medical advice');
+    expect(en).toContain('see a doctor');
+    expect(en).toContain('NOT a target');
+    expect(en).toContain('NOT a safe threshold');
+    expect(en).toMatch(/WAF 2026/);
+    expect(en).toContain('0.5/0.75%/wk');
+    expect(en).toContain('4.4/5.7/6.7%');
+    expect(en).toContain('24/48/72 h');
+    expect(en).toContain('24–30 h');
+    expect(en).not.toMatch(CYRILLIC_RE);
+    expect(containsUnsafeCutAdvice(en)).toBe(false);
+    // RU-дисклеймер не тронут
+    expect(ARM_WEIGHT_CUT_DISCLAIMER).toContain('Это не медицинская рекомендация');
+  });
+
+  it('источники: EN-поля заполнены, без кириллицы, те же PMID/DOI/URL', () => {
+    for (const source of ARM_WEIGHT_CUT_GUARD_SOURCES) {
+      for (const field of ['labelEn', 'citationEn', 'valueEn', 'noteEn'] as const) {
+        expect(source[field].trim().length, `${source.id}.${field}`).toBeGreaterThan(0);
+        expect(source[field], `${source.id}.${field}`).not.toMatch(CYRILLIC_RE);
+      }
+      const refs = source.citation.match(/(?:PMID \d+|doi:[^\s;]+|https?:\/\/\S+)/g) ?? [];
+      expect(refs.length, source.id).toBeGreaterThan(0);
+      for (const ref of refs) {
+        expect(source.citationEn, `${source.id}: ${ref}`).toContain(ref);
+      }
+    }
+    const waf = ARM_WEIGHT_CUT_GUARD_SOURCES.find((s) => s.id === 'waf-2026');
+    expect(waf?.labelEn).toContain('weigh-in');
+    const issn = ARM_WEIGHT_CUT_GUARD_SOURCES.find((s) => s.id === 'issn-2025');
+    expect(issn?.noteEn).toContain('NOT a target');
+    expect(issn?.noteEn).toContain('NOT a safe threshold');
+    expect(issn?.valueEn).toContain('4.4/5.7/6.7%');
+  });
+
+  it('во всех статусах EN-поля заполнены, совпадают по длине и числам/порогу с RU, без raw enum', () => {
+    const seen = new Set<string>();
+    for (const [name, res, expectedStatus] of scenarios) {
+      seen.add(res.status);
+      expect(res.status, name).toBe(expectedStatus);
+      expect(res.labelEn.trim().length, name).toBeGreaterThan(0);
+      expect(res.notesEn.length, name).toBe(res.notes.length);
+      expect(res.blockedReasonsEn.length, name).toBe(res.blockedReasons.length);
+      expect(res.warningsEn.length, name).toBe(res.warnings.length);
+      // те же числа/порог в парах RU↔EN
+      expect(numberTokens(res.labelEn), `${name}: label`).toBe(numberTokens(res.label));
+      res.notes.forEach((ru, i) => {
+        expect(res.notesEn[i].trim().length, `${name}: notesEn[${i}]`).toBeGreaterThan(0);
+        expect(numberTokens(res.notesEn[i]), `${name}: notes[${i}]`).toBe(numberTokens(ru));
+      });
+      res.blockedReasons.forEach((ru, i) => {
+        expect(res.blockedReasonsEn[i].trim().length, `${name}: blockedReasonsEn[${i}]`).toBeGreaterThan(0);
+        expect(numberTokens(res.blockedReasonsEn[i]), `${name}: blockedReasons[${i}]`).toBe(numberTokens(ru));
+      });
+      res.warnings.forEach((ru, i) => {
+        expect(res.warningsEn[i].trim().length, `${name}: warningsEn[${i}]`).toBeGreaterThan(0);
+        expect(numberTokens(res.warningsEn[i]), `${name}: warnings[${i}]`).toBe(numberTokens(ru));
+      });
+      for (const text of enFacingStrings(res)) {
+        expect(text.trim().length, name).toBeGreaterThan(0);
+        expect(text, `${name}: ${text}`).not.toMatch(CYRILLIC_RE);
+        expect(text, `${name}: ${text}`).not.toMatch(RAW_ENUM_RE);
+      }
+      const enNote = formatArmWeightCutGuardNote(res, 'en');
+      expect(enNote, name).toContain(`threshold ${res.rateThresholdPct}%/wk (practical app gate)`);
+      expect(enNote, name).toMatch(/%\/wk|\bno cut\b/);
+      // RU-дефолт прежний
+      expect(formatArmWeightCutGuardNote(res, 'ru'), name).toBe(formatArmWeightCutGuardNote(res));
+    }
+    expect(Array.from(seen).sort()).toEqual(['blocked_minor', 'blocked_unsafe', 'caution', 'no_data', 'ok']);
+  });
+
+  it('EN-результат содержит ключевые EN-фразы для blocked/caution/ok/no_data', () => {
+    const minorBlocked = assessArmWeightCut(MINOR_BASE);
+    expect(minorBlocked.labelEn).toContain('Weight cut for under 18 blocked');
+    expect(minorBlocked.labelEn).toContain('doctor');
+    expect(minorBlocked.blockedReasonsEn.join(' ')).toContain('parent/guardian consent is not confirmed');
+    expect(minorBlocked.blockedReasonsEn.join(' ')).toContain('doctor supervision is not confirmed');
+
+    const minorMethods = assessArmWeightCut({ ...MINOR_SUPERVISED, methods: ['sauna'] });
+    expect(minorMethods.labelEn).toContain('prohibited methods — consult a doctor');
+    expect(minorMethods.blockedReasonsEn.join(' ')).toContain('Sauna / steam room');
+    expect(minorMethods.blockedReasonsEn.join(' ')).toContain('prohibited for under 18');
+
+    const minorCaution = assessArmWeightCut(MINOR_SUPERVISED);
+    expect(minorCaution.labelEn).toContain('Weight cut for under 18 with care');
+    expect(minorCaution.warningsEn.join(' ')).toContain('stop and see a doctor');
+    expect(minorCaution.warningsEn.join(' ')).not.toMatch(RAW_ENUM_RE);
+
+    const adultRate = assessArmWeightCut({ ...ADULT_BASE, targetWeightKg: 76.8 });
+    expect(adultRate.labelEn).toContain('Weight cut blocked: rate above the practical gate');
+    expect(adultRate.blockedReasonsEn.join(' ')).toMatch(/Rate 1%\/wk is above the practical gate of 0\.75%\/wk/);
+    expect(adultRate.blockedReasonsEn.join(' ')).toContain('NOT a target and NOT a safe threshold');
+
+    const adultCaution = assessArmWeightCut({ ...ADULT_BASE, targetWeightKg: 78.08 });
+    expect(adultCaution.labelEn).toBe('Weight cut with care: rate 0.6%/wk — discuss with a doctor');
+    expect(adultCaution.warningsEn.join(' ')).toMatch(/Rate 0\.6%\/wk is above the comfortable 0\.5%\/wk/);
+
+    const adultOk = assessArmWeightCut({ ...ADULT_BASE, targetWeightKg: 78.72 });
+    expect(adultOk.labelEn).toBe('Weight cut acceptable: rate 0.4%/wk within the practical guideline');
+    expect(adultOk.notesEn.join(' ')).toContain('within the practical guideline of ≤0.5%/wk');
+
+    const noData = assessArmWeightCut();
+    expect(noData.labelEn).toBe('Weight cut: no data — enter age, weight and time to weigh-in');
+    expect(noData.blockedReasonsEn.join(' ')).toMatch(/No data to assess/);
+    expect(noData.blockedReasonsEn.join(' ')).toContain('10–100 years');
+  });
+
+  it('formatArmWeightCutGuardNote: EN при locale="en", RU по умолчанию, пустая строка при null/undefined', () => {
+    expect(formatArmWeightCutGuardNote(null, 'en')).toBe('');
+    expect(formatArmWeightCutGuardNote(undefined, 'en')).toBe('');
+
+    const ok = assessArmWeightCut({ ...ADULT_BASE, targetWeightKg: 78.72 });
+    const ruNote = formatArmWeightCutGuardNote(ok);
+    expect(formatArmWeightCutGuardNote(ok, 'ru')).toBe(ruNote);
+    expect(ruNote).toBe(
+      'Сгонка допустима: темп 0.4%/нед в пределах практического ориентира · темп 0.4%/нед · порог 0.75%/нед (практический гейт)',
+    );
+    const enNote = formatArmWeightCutGuardNote(ok, 'en');
+    expect(enNote).toBe(
+      'Weight cut acceptable: rate 0.4%/wk within the practical guideline · rate 0.4%/wk · threshold 0.75%/wk (practical app gate)',
+    );
+    expect(enNote).not.toMatch(CYRILLIC_RE);
+    expect(enNote).not.toMatch(RAW_ENUM_RE);
+
+    const noCut = assessArmWeightCut({ ageYears: 25, startWeightKg: 80, targetWeightKg: 80 });
+    expect(formatArmWeightCutGuardNote(noCut)).toBe(
+      'Сгонка не требуется · без сгонки · порог 0.75%/нед (практический гейт)',
+    );
+    expect(formatArmWeightCutGuardNote(noCut, 'en')).toBe(
+      'No weight cut needed · no cut · threshold 0.75%/wk (practical app gate)',
+    );
+
+    const blocked = assessArmWeightCut({ ...ADULT_BASE, targetWeightKg: 76.8 });
+    expect(formatArmWeightCutGuardNote(blocked)).toMatch(/^Сгонка заблокирована: темп выше практического гейта/);
+    const blockedEn = formatArmWeightCutGuardNote(blocked, 'en');
+    expect(blockedEn).toContain('Weight cut blocked: rate above the practical gate');
+    expect(blockedEn).toContain('threshold 0.75%/wk (practical app gate)');
+    expect(blockedEn).not.toMatch(CYRILLIC_RE);
+    expect(containsUnsafeCutAdvice(blockedEn)).toBe(false);
+  });
+
+  it('redFlagAction: referralEn при stop, пустой при [], matched и RU прежние', () => {
+    const empty = armWeightCutRedFlagAction([]);
+    expect(empty.stop).toBe(false);
+    expect(empty.referral).toBe('');
+    expect(empty.referralEn).toBe('');
+    expect(empty.matched).toEqual([]);
+
+    const flagged = armWeightCutRedFlagAction(['dizziness', 'dark_urine', 'unknown']);
+    expect(flagged.stop).toBe(true);
+    expect(flagged.matched).toEqual(['dizziness', 'dark_urine']);
+    expect(flagged.referral).toBe('остановить сгонку/тренировку и обратиться к врачу; это не диагноз.');
+    expect(flagged.referralEn).toBe('stop cutting/training and see a doctor; this is not a diagnosis.');
+    expect(flagged.referralEn).toContain('see a doctor');
+    expect(flagged.referralEn).toContain('not a diagnosis');
+    expect(flagged.referralEn).not.toMatch(CYRILLIC_RE);
+    expect(flagged.referralEn).not.toMatch(RAW_ENUM_RE);
+
+    for (const flag of ARM_WEIGHT_CUT_RED_FLAGS) {
+      const res = armWeightCutRedFlagAction([flag.id]);
+      expect(res.referralEn, flag.id).toBe('stop cutting/training and see a doctor; this is not a diagnosis.');
+    }
+  });
+
+  it('RU-поля прежние (выборочные точные строки RU-дефолта)', () => {
+    const noData = assessArmWeightCut();
+    expect(noData.label).toBe('Сгонка: нет данных — заполните возраст, вес и срок до взвешивания');
+    expect(noData.notes[0]).toMatch(/^Нет данных для оценки: заполните корректные возраст 10–100 лет/);
+
+    const adultOk = assessArmWeightCut({ ...ADULT_BASE, targetWeightKg: 78.72 });
+    expect(adultOk.label).toBe('Сгонка допустима: темп 0.4%/нед в пределах практического ориентира');
+    expect(adultOk.notes.join(' ')).toContain('Порог 0.75%/нед — практический гейт приложения');
+
+    const adultCaution = assessArmWeightCut({ ...ADULT_BASE, targetWeightKg: 78.08 });
+    expect(adultCaution.label).toBe('Сгонка с осторожностью: темп 0.6%/нед — обсудите с врачом');
+
+    const blocked = assessArmWeightCut({ ...ADULT_BASE, targetWeightKg: 76.8 });
+    expect(blocked.label).toBe('Сгонка заблокирована: темп выше практического гейта — обсудите с врачом');
+    expect(blocked.blockedReasons[0]).toContain('Темп 1%/нед выше практического гейта 0.75%/нед для взрослых');
+
+    const minorBlocked = assessArmWeightCut(MINOR_BASE);
+    expect(minorBlocked.label).toBe(
+      'Сгонка для <18 заблокирована: только с врачом/квалифицированным тренером и согласием родителей/опекуна',
+    );
+    expect(minorBlocked.blockedReasons.join(' ')).toContain('не подтверждено наблюдение врача');
+    expect(minorBlocked.blockedReasons.join(' ')).toContain('не подтверждено согласие родителей/опекуна');
+
+    const minorMethods = assessArmWeightCut({ ...MINOR_SUPERVISED, methods: ['sauna'] });
+    expect(minorMethods.label).toBe('Сгонка для <18 заблокирована: запрещённые методы — обратитесь к врачу');
+    expect(minorMethods.blockedReasons.join(' ')).toContain('Сауна / парная');
+
+    const adultTarget = assessArmWeightCut({ ageYears: 25, startWeightKg: 80, targetWeightKg: 80 });
+    expect(adultTarget.label).toBe('Сгонка не требуется');
+    expect(adultTarget.notes).toEqual(['Целевой вес совпадает со стартовым: сгонка не требуется.']);
+  });
+
+  it('EN-тексты не утверждают «safe/healthy» про дегидратацию/сгонку/сауну', () => {
+    const enTexts = allOwnTexts().filter((text) => text.trim().length > 0 && !CYRILLIC_RE.test(text));
+    expect(enTexts.length).toBeGreaterThan(40);
+    for (const text of enTexts) {
+      expect(text, text).not.toMatch(
+        /\b(?:safe|healthy|beneficial)\s+(?:dehydration|cutting|sauna|steam|fluid|weight\s+loss)\b/i,
+      );
+    }
   });
 });

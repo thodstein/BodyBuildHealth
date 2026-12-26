@@ -7,6 +7,7 @@ import {
   ARM_EVENT_KINDS,
   ARM_KNOWN_EVENTS_2026,
   ARM_WAF_2026_RULES_URL,
+  ARM_WAF_2026_WORLDS_URL,
   armEventKindLabel,
   buildArmCompetitionCalendar,
   buildArmCompetitionIcs,
@@ -19,6 +20,7 @@ import {
 import {
   ARM_WEIGHT_CUT_BANNED_PRACTICES,
   ARM_WEIGHT_CUT_DISCLAIMER,
+  ARM_WEIGHT_CUT_DISCLAIMER_EN,
   ARM_WEIGHT_CUT_GUARD_SOURCES,
   ARM_WEIGHT_CUT_RED_FLAGS,
   ARM_YOUTH_CUT_POLICY,
@@ -27,6 +29,7 @@ import {
   assessArmWeightCut,
   formatArmWeightCutGuardNote,
   type ArmWeightCutGuardInput,
+  type ArmWeightCutGuardSource,
 } from '../../../engines/arm/arm-weight-cut-guard.engine';
 import { ArmBadge, ArmNotice } from './arm-ui-states';
 import { ARM_PHASE_RU, armRu } from './arm-labels-ru';
@@ -36,12 +39,97 @@ const MAX_CUSTOM_EVENTS = 60;
 const MAX_ICS_BYTES = 200_000;
 const KNOWN_IDS = new Set(ARM_KNOWN_EVENTS_2026.map((e) => e.id));
 
-const TZ_OPTIONS: ReadonlyArray<{ tz: string; offset: number; label: string }> = [
-  { tz: 'Asia/Vladivostok', offset: 600, label: 'Владивосток (UTC+10)' },
-  { tz: 'Asia/Kolkata', offset: 330, label: 'Нью-Дели (UTC+5:30)' },
-  { tz: 'Europe/Moscow', offset: 180, label: 'Москва (UTC+3)' },
-  { tz: 'UTC', offset: 0, label: 'UTC' },
+const TZ_OPTIONS: ReadonlyArray<{ tz: string; offset: number; labelRu: string; labelEn: string }> = [
+  { tz: 'Asia/Vladivostok', offset: 600, labelRu: 'Владивосток (UTC+10)', labelEn: 'Vladivostok (UTC+10)' },
+  { tz: 'Asia/Kolkata', offset: 330, labelRu: 'Нью-Дели (UTC+5:30)', labelEn: 'New Delhi (UTC+5:30)' },
+  { tz: 'Europe/Moscow', offset: 180, labelRu: 'Москва (UTC+3)', labelEn: 'Moscow (UTC+3)' },
+  { tz: 'UTC', offset: 0, labelRu: 'UTC', labelEn: 'UTC' },
 ];
+
+/** EN-обёртка для ARM_CALENDAR_DISCLAIMER (движок отдаёт только RU; факты/ссылки/даты те же). */
+const ARM_CALENDAR_DISCLAIMER_EN =
+  `The calendar is for reference: confirm dates, venue, times and rules with the organizers and official pages. ` +
+  `WAF Rules & Regulations (version 2026) PDF: ${ARM_WAF_2026_RULES_URL} (verified 2026-12-26) — the file may be updated. ` +
+  `WAF Worlds 2026: 26.10–07.11.2026, New Delhi (${ARM_WAF_2026_WORLDS_URL}). ` +
+  `WAF §1.4.7 (Masters/Senior) is disputed and not interpreted unambiguously — check with the organizers. ` +
+  `Dates for 2027 and later are not hardcoded: the user or organizer enters them.`;
+
+const CALENDAR_WARNING_EN_BY_RU: Record<string, string> = {
+  'Список событий не является массивом — календарь пуст.': 'The events list is not an array — the calendar is empty.',
+  'Часть событий отброшена при валидации (некорректные поля/даты, дубли id или лимит 100).':
+    'Some events were dropped during validation (invalid fields/dates, duplicate ids or the 100 limit).',
+  'WAF §1.4.7 (мульти-зачёт, Masters/Senior): трактовка спорна — не трактуем однозначно; сверьтесь с организаторами и PDF WAF 2026.':
+    'WAF §1.4.7 (multiple classifications, Masters/Senior): interpretation is disputed — we do not resolve it; check with the organizers and the WAF 2026 PDF.',
+};
+
+/** EN-обёртка для RU-предупреждений движка календаря (неизвестные строки остаются как есть, без выдумок). */
+function localizeCalendarWarning(warning: string, locale: 'ru' | 'en'): string {
+  if (locale !== 'en') return warning;
+  const exact = CALENDAR_WARNING_EN_BY_RU[warning];
+  if (exact) return exact;
+  let m = /^«(.+)»: дата без времени и часового пояса \(date-only\) — уточните время и пояс у организаторов\.$/.exec(
+    warning,
+  );
+  if (m)
+    return `"${m[1]}": date without time or time zone (date-only) — confirm the time and zone with the organizers.`;
+  m = /^«(.+)»: не-WAF событие — окно взвешивания не задано, взвешивание уточняйте у организаторов\.$/.exec(warning);
+  if (m) return `"${m[1]}": non-WAF event — no weigh-in window set, confirm the weigh-in with the organizers.`;
+  m = /^«(.+)»: окно взвешивания WAF не определено \(снапшот правил не WAF 2026\) — уточняйте у организаторов\.$/.exec(
+    warning,
+  );
+  if (m)
+    return `"${m[1]}": WAF weigh-in window not determined (rules snapshot is not WAF 2026) — confirm with the organizers.`;
+  m = /^«(.+)»: событие уже прошло \(старт ([^)]+)\) — проверьте дату или добавьте следующий старт\.$/.exec(warning);
+  if (m) return `"${m[1]}": the event has already passed (start ${m[2]}) — check the date or add the next meet.`;
+  return warning;
+}
+
+const KNOWN_LOCATION_EN: Record<string, string> = { 'Нью-Дели': 'New Delhi' };
+
+/** EN-обёртка для RU-предупреждений импорта ICS (неизвестные строки остаются как есть). */
+function localizeIcsWarning(warning: string, locale: 'ru' | 'en'): string {
+  if (locale !== 'en') return warning;
+  let m = /^ICS обрезан до лимита (\d+) символов\.$/.exec(warning);
+  if (m) return `ICS truncated to the ${m[1]} character limit.`;
+  m = /^ICS: учтены первые (\d+) событий \(лимит\)\.$/.exec(warning);
+  if (m) return `ICS: only the first ${m[1]} events were kept (limit).`;
+  m = /^Пропущено некорректных блоков VEVENT: (\d+)\.$/.exec(warning);
+  if (m) return `Skipped invalid VEVENT blocks: ${m[1]}.`;
+  if (warning === 'Часть событий ICS отброшена при валидации (некорректные/повторяющиеся id).') {
+    return 'Some ICS events were dropped during validation (invalid/duplicate ids).';
+  }
+  return warning;
+}
+
+function localizeEventLocation(location: string | undefined, locale: 'ru' | 'en'): string | undefined {
+  if (!location || locale !== 'en') return location;
+  return KNOWN_LOCATION_EN[location] ?? location;
+}
+
+/** EN-текст окна взвешивания WAF из структурных полей движка (RU-строка движка не меняется). */
+function weighInRulesText(
+  rules: NonNullable<ArmCompetitionCalendarItem['weighInRules']>,
+  weighIn: ArmCompetitionCalendarItem['weighIn'],
+  locale: 'ru' | 'en',
+): string {
+  if (locale !== 'en') return rules.windowHoursText;
+  if (!weighIn) return rules.windowHoursText;
+  const zero = rules.zeroWeightRequired ? 'weigh-in to zero (no clothing allowance)' : 'weigh-in to zero not specified';
+  const jump =
+    rules.maxWeightClassJump === 1
+      ? '+1 weight class up'
+      : rules.maxWeightClassJump !== null
+        ? `+${rules.maxWeightClassJump} weight classes up`
+        : 'class change not specified';
+  return `${weighIn.minHoursBefore}–${weighIn.maxHoursBefore} h before start; ${zero}; ${jump}`;
+}
+
+function sourceLine(source: ArmWeightCutGuardSource, locale: 'ru' | 'en'): string {
+  if (locale === 'en') {
+    return `${source.labelEn ?? source.label}: ${source.citationEn ?? source.citation} — ${source.noteEn ?? source.note}`;
+  }
+  return `${source.label}: ${source.citation} — ${source.note}`;
+}
 
 function readCustomEvents(): ArmCalendarEvent[] {
   try {
@@ -74,12 +162,12 @@ function fmtIsoDateTime(iso: string): string {
   return iso.replace('T', ' ').replace(/:00$/, '').slice(0, 16);
 }
 
-function readTextFile(file: File): Promise<string> {
+function readTextFile(file: File, locale: 'ru' | 'en' = 'ru'): Promise<string> {
   return new Promise((resolve, reject) => {
     try {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('не удалось прочитать файл'));
+      reader.onerror = () => reject(new Error(locale === 'en' ? 'could not read file' : 'не удалось прочитать файл'));
       reader.readAsText(file);
     } catch (e: any) {
       reject(new Error(String(e?.message || e)));
@@ -158,6 +246,12 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
     return assessArmWeightCut(input);
   }, [cutAge, cutStartKg, cutTargetKg, cutWeeks, cutMethods, cutSupervised, cutGuardian]);
   const redFlagAction = useMemo(() => armWeightCutRedFlagAction(cutFlags), [cutFlags]);
+
+  const isEn = locale === 'en';
+  const guardLabel = guardResult ? (isEn ? guardResult.labelEn : guardResult.label) : '';
+  const guardBlockedReasons = guardResult ? (isEn ? guardResult.blockedReasonsEn : guardResult.blockedReasons) : [];
+  const guardWarnings = guardResult ? (isEn ? guardResult.warningsEn : guardResult.warnings) : [];
+  const guardNotes = guardResult ? (isEn ? guardResult.notesEn : guardResult.notes) : [];
 
   const persist = (next: ArmCalendarEvent[], okText: string): boolean => {
     const custom = next.filter((e) => !KNOWN_IDS.has(e.id));
@@ -286,13 +380,14 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
       return;
     }
     try {
-      const text = await readTextFile(file);
+      const text = await readTextFile(file, locale);
       const parsed = parseArmCompetitionIcs(text);
       if (!parsed.events.length) {
+        const warnText = parsed.warnings.map((w) => localizeIcsWarning(w, locale)).join(' ');
         setImportMsg(
           t(
-            `В ICS не найдено событий${parsed.warnings.length ? `: ${parsed.warnings.join(' ')}` : ''}.`,
-            `No events found in the ICS${parsed.warnings.length ? `: ${parsed.warnings.join(' ')}` : ''}.`,
+            `В ICS не найдено событий${parsed.warnings.length ? `: ${warnText}` : ''}.`,
+            `No events found in the ICS${parsed.warnings.length ? `: ${warnText}` : ''}.`,
           ),
         );
         return;
@@ -315,7 +410,7 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
           `Imported events from ICS: ${imported.length}, weigh-in reminders: ${parsed.todoCount}.`,
         ),
       );
-      setImportMsg(parsed.warnings.length ? parsed.warnings.join(' ') : null);
+      setImportMsg(parsed.warnings.length ? parsed.warnings.map((w) => localizeIcsWarning(w, locale)).join(' ') : null);
     } catch (e: any) {
       setImportMsg(t(`Ошибка импорта ICS: ${String(e?.message || e)}`, `ICS import error: ${String(e?.message || e)}`));
     }
@@ -342,7 +437,9 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
             'Meet dates come from the WAF 2026 calendar and your local meets. Phase/taper are computed from the meet date; WAF weigh-in is 24–30 h before, to zero, with a +1 weight-class move.',
           )}
         </p>
-        {model.warnings.length ? <ArmNotice tone="warn">{model.warnings.join(' · ')}</ArmNotice> : null}
+        {model.warnings.length ? (
+          <ArmNotice tone="warn">{model.warnings.map((w) => localizeCalendarWarning(w, locale)).join(' · ')}</ArmNotice>
+        ) : null}
         <div className="av2-stack" data-arm="calendar-events" style={{ marginTop: 8 }}>
           {model.events.map((item) => {
             const e = item.event;
@@ -366,7 +463,7 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
                 <div className="av2-hint">
                   {armEventKindLabel(e.kind, locale)} · {e.startIso}
                   {e.endIso ? `–${e.endIso}` : ''}
-                  {e.location ? ` · ${e.location}` : ''}
+                  {e.location ? ` · ${localizeEventLocation(e.location, locale)}` : ''}
                   {e.timezone ? ` · ${e.timezone}` : ''}
                   {e.official ? ` · ${t('официальный', 'official')}` : ''}
                 </div>
@@ -395,7 +492,7 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
                 )}
                 {item.weighInRules ? (
                   <div className="av2-hint" data-arm="calendar-waf-rules">
-                    WAF 2026: {item.weighInRules.windowHoursText}
+                    WAF 2026: {weighInRulesText(item.weighInRules, item.weighIn, locale)}
                   </div>
                 ) : null}
                 {e.sourceUrl ? (
@@ -540,7 +637,7 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
                   aria-pressed={form.tz === z.tz}
                   onClick={() => setForm((f) => ({ ...f, tz: z.tz }))}
                 >
-                  {z.label}
+                  {isEn ? z.labelEn : z.labelRu}
                 </button>
               ))}
             </div>
@@ -693,7 +790,7 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
         {guardResult ? (
           <div style={{ marginTop: 8 }} data-arm="weight-cut-result" data-status={guardResult.status}>
             <ArmNotice tone={guardResult.allowed ? (guardResult.status === 'ok' ? 'ok' : 'warn') : 'danger'}>
-              <strong>{guardResult.label}</strong>
+              <strong>{guardLabel}</strong>
               {guardResult.weeklyRatePct != null ? (
                 <span>
                   {' '}
@@ -703,19 +800,19 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
               ) : null}
             </ArmNotice>
             <div data-arm="weight-cut-note" className="av2-hint">
-              {formatArmWeightCutGuardNote(guardResult)}
+              {formatArmWeightCutGuardNote(guardResult, locale)}
             </div>
-            {guardResult.blockedReasons.map((r, i) => (
+            {guardBlockedReasons.map((r, i) => (
               <div key={`b-${i}`} className="av2-hint" style={{ color: 'var(--av2-danger)' }}>
                 ⛔ {r}
               </div>
             ))}
-            {guardResult.warnings.map((r, i) => (
+            {guardWarnings.map((r, i) => (
               <div key={`w-${i}`} className="av2-hint">
                 ⚠️ {r}
               </div>
             ))}
-            {guardResult.notes.map((r, i) => (
+            {guardNotes.map((r, i) => (
               <div key={`n-${i}`} className="av2-hint">
                 {r}
               </div>
@@ -745,25 +842,25 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
             </button>
           ))}
         </div>
-        {redFlagAction.stop ? <ArmNotice tone="danger">⛔ {redFlagAction.referral}</ArmNotice> : null}
-        <p className="av2-hint">{ARM_WEIGHT_CUT_DISCLAIMER}</p>
+        {redFlagAction.stop ? (
+          <ArmNotice tone="danger">⛔ {isEn ? redFlagAction.referralEn : redFlagAction.referral}</ArmNotice>
+        ) : null}
+        <p className="av2-hint">{isEn ? ARM_WEIGHT_CUT_DISCLAIMER_EN : ARM_WEIGHT_CUT_DISCLAIMER}</p>
         <details className="av2-hint">
           <summary>
             {t('Источники и дисклеймер календаря', 'Calendar sources and disclaimer')} (
             {ARM_WEIGHT_CUT_GUARD_SOURCES.length})
           </summary>
-          <p>{ARM_CALENDAR_DISCLAIMER}</p>
+          <p>{isEn ? ARM_CALENDAR_DISCLAIMER_EN : ARM_CALENDAR_DISCLAIMER}</p>
           <p>
             WAF 2026 Rules:{' '}
             <a href={ARM_WAF_2026_RULES_URL} target="_blank" rel="noreferrer noopener">
-              PDF (проверено 26.12.2026)
+              {t('PDF (проверено 26.12.2026)', 'PDF (verified 26.12.2026)')}
             </a>
           </p>
           <ul>
             {ARM_WEIGHT_CUT_GUARD_SOURCES.map((s) => (
-              <li key={s.id}>
-                {s.label}: {s.citation} — {s.note}
-              </li>
+              <li key={s.id}>{sourceLine(s, locale)}</li>
             ))}
           </ul>
         </details>

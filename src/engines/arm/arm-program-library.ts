@@ -15,6 +15,9 @@
  */
 import { ARM_CYCLE_LIBRARY, type ArmCycleTemplate } from './arm-cycle-library.engine';
 import { ARM_SPLIT_PATTERNS, type SplitPattern } from './arm-split-patterns';
+import { ARM_PROGRAM_LIBRARY_EN } from '../../data/arm-programs-en';
+
+export * from '../../data/arm-programs-en';
 
 export type ArmProgramKind = 'cycle' | 'split';
 export type ArmProgramLevel = 'beginner' | 'intermediate' | 'advanced' | 'any';
@@ -32,6 +35,10 @@ export interface ArmProgramEntry {
   patternId?: string;
   cycleId?: string;
   source: string;
+  /** EN-локализация (аддитивно; RU-поля выше остаются дефолтом). */
+  titleEn?: string;
+  descriptionEn?: string;
+  tagsEn?: string[];
 }
 
 export interface ArmProgramFilters {
@@ -172,8 +179,10 @@ function buildLibrary(): ArmProgramEntry[] {
     out.push(entry);
   };
   for (const c of ARM_CYCLE_LIBRARY) {
+    const id = `cycle:${c.id}`;
+    const en = ARM_PROGRAM_LIBRARY_EN[id];
     push({
-      id: `cycle:${c.id}`,
+      id,
       title: c.name,
       kind: 'cycle',
       discipline: normalizeDiscipline(c.discipline),
@@ -183,11 +192,14 @@ function buildLibrary(): ArmProgramEntry[] {
       description: c.note,
       cycleId: c.id,
       source: 'ARM_CYCLE_LIBRARY',
+      ...(en ? { titleEn: en.title, descriptionEn: en.description, tagsEn: en.tags.slice() } : {}),
     });
   }
   for (const p of ARM_SPLIT_PATTERNS) {
+    const id = `split:${p.id}`;
+    const en = ARM_PROGRAM_LIBRARY_EN[id];
     push({
-      id: `split:${p.id}`,
+      id,
       title: p.name,
       kind: 'split',
       discipline: splitDiscipline(p),
@@ -197,6 +209,7 @@ function buildLibrary(): ArmProgramEntry[] {
       description: p.description,
       patternId: p.id,
       source: 'ARM_SPLIT_PATTERNS',
+      ...(en ? { titleEn: en.title, descriptionEn: en.description, tagsEn: en.tags.slice() } : {}),
     });
   }
   return out;
@@ -235,14 +248,16 @@ export function filterArmPrograms(list: ArmProgramEntry[], filters: ArmProgramFi
 
   return list.filter((entry) => {
     const tags = Array.isArray(entry.tags) ? entry.tags : [];
+    const tagsEn = Array.isArray(entry.tagsEn) ? entry.tagsEn : [];
     if (kind && entry.kind !== kind) return false;
     if (disc && entry.discipline !== disc && entry.discipline !== 'both' && entry.discipline !== 'all') return false;
     if (levelWant && entry.level !== 'any' && entry.level !== levelWant && entry.level !== levelAlt) return false;
     if (hasMin && entry.weeks < (f.weeksMin as number)) return false;
     if (hasMax && entry.weeks > (f.weeksMax as number)) return false;
-    if (tag && !tags.some((t) => String(t).toLowerCase() === tag)) return false;
+    if (tag && ![...tags, ...tagsEn].some((t) => String(t).toLowerCase() === tag)) return false;
     if (q) {
-      const hay = `${entry.title ?? ''} ${entry.description ?? ''} ${tags.join(' ')} ${entry.id ?? ''}`.toLowerCase();
+      const hay =
+        `${entry.title ?? ''} ${entry.description ?? ''} ${tags.join(' ')} ${entry.id ?? ''} ${entry.titleEn ?? ''} ${entry.descriptionEn ?? ''} ${tagsEn.join(' ')}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;

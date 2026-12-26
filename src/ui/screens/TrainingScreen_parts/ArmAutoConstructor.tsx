@@ -3660,6 +3660,8 @@ export function ArmAutoConstructor() {
           : continuity?.reason === 'age'
             ? ' · кросс-мезо пропущен: прошлый план старше 120 дней'
             : '';
+      const cutSnapIn: any =
+        builtPlan?.inputSnapshot && typeof builtPlan.inputSnapshot === 'object' ? builtPlan.inputSnapshot : null;
       const buildInput: any = {
         discipline: discipline as any,
         patternId: pid,
@@ -3743,6 +3745,17 @@ export function ArmAutoConstructor() {
         rightKg: parseFloat(proRight) > 0 ? parseFloat(proRight) : undefined,
         competitionDateIso: proDate || undefined,
         targetWeightKg: parseFloat(proTargetW) > 0 ? parseFloat(proTargetW) : undefined,
+        // P2: safety-поля сгонки из сохранённого снимка (отдельных полей формы нет) —
+        // пересборка плана их сохраняет, превью и билдер видят одинаковый вход.
+        ...(cutSnapIn && Array.isArray(cutSnapIn.weightCutMethods)
+          ? { weightCutMethods: cutSnapIn.weightCutMethods.map((x: unknown) => String(x)) }
+          : {}),
+        ...(cutSnapIn && typeof cutSnapIn.weightCutSupervised === 'boolean'
+          ? { weightCutSupervised: cutSnapIn.weightCutSupervised }
+          : {}),
+        ...(cutSnapIn && typeof cutSnapIn.weightCutGuardianConsent === 'boolean'
+          ? { weightCutGuardianConsent: cutSnapIn.weightCutGuardianConsent }
+          : {}),
         supermatch: proSupermatch || undefined,
         strapExpected: proStrap || undefined,
         // Wave-1 Э1.5: Para реально доезжает до плана (иначе был write-only вход).
@@ -6045,11 +6058,33 @@ export function ArmAutoConstructor() {
                     return <div className="ad-tip">Сгонка: дата начала плана позже старта — не рассчитана.</div>;
                   }
                   const weeksOut = weeksUntilStart(anchor, proDate);
+                  // P2: превью сгонки передаёт те же safety-поля, что builder-input:
+                  // возраст из формы/профиля, методы/наблюдение/согласие — из inputSnapshot
+                  // (отдельных полей формы для них нет; без снимка поведение прежнее).
+                  const cutSnap: any =
+                    viewPlan?.inputSnapshot && typeof viewPlan.inputSnapshot === 'object'
+                      ? viewPlan.inputSnapshot
+                      : builtPlan?.inputSnapshot && typeof builtPlan.inputSnapshot === 'object'
+                        ? builtPlan.inputSnapshot
+                        : null;
+                  const previewAge = parseFloat(proAge) > 0 ? parseFloat(proAge) : profileSnapshot.ageYears;
                   const cut = planWeightCut({
                     startKg: parseFloat(proBw),
                     targetKg: parseFloat(proTargetW),
                     weeksOut,
                     sex: profileSnapshot.sex,
+                    ...(previewAge != null && Number.isFinite(Number(previewAge))
+                      ? { ageYears: Number(previewAge) }
+                      : {}),
+                    ...(Array.isArray(cutSnap?.weightCutMethods)
+                      ? { methods: cutSnap.weightCutMethods.map((x: unknown) => String(x)) }
+                      : {}),
+                    ...(typeof cutSnap?.weightCutSupervised === 'boolean'
+                      ? { supervisedByDoctor: cutSnap.weightCutSupervised }
+                      : {}),
+                    ...(typeof cutSnap?.weightCutGuardianConsent === 'boolean'
+                      ? { guardianConsent: cutSnap.weightCutGuardianConsent }
+                      : {}),
                   });
                   return <div className="ad-tip">Сгонка: {cut.note}</div>;
                 } catch {

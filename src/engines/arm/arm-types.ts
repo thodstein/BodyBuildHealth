@@ -215,6 +215,12 @@ export interface ArmBuilderInput {
   paraClass?: string; // WAF para: none|PID|PIU|PIDH|PIUH|VI|HI|CPD|CPU
   competitionDateIso?: string; // дата старта → тейпер/весогонка/фаза
   targetWeightKg?: number; // целевой вес (потолок категории)
+  /** P0-2: методы весогонки (запрещённые — sauna/fluid_restriction/... — гейт блокирует). */
+  weightCutMethods?: string[];
+  /** P0-2: сгонка под наблюдением врача/квалифицированного тренера (для <18 обязательно). */
+  weightCutSupervised?: boolean;
+  /** P0-2: согласие родителей/опекуна на сгонку <18 (вместе с наблюдением). */
+  weightCutGuardianConsent?: boolean;
   supermatch?: boolean; // режим best-of-5/6 (эпик C)
   sparring?: { intensityPct?: 70 | 90 | 100; partnerDeltaKg?: number; sessionsThisWeek?: number };
   strapExpected?: boolean; // ожидается судейский ремень

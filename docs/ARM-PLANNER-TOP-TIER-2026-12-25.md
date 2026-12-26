@@ -148,3 +148,28 @@
 - **P0-3/P0-5/P1-4:** подтверждены существующие тесты round-trip/бэкапа/async-Worker/коуч-воркспейса.
 - **P1-5:** отдельная автоматизация 26.12.2026 23:55 (фото/видео/описания ARM-упражнений + каталог как ТА/ББ); **P2:** внешние блокеры (бэкенд/RLS/аккаунт, 3D).
 - **Проверки:** ARM-движок 189 файлов / 2708 тестов passed (3 чанка), ARM UI 108 файлов / 912 тестов passed (3 чанка), после фикс-раунда ревью — таргетные прогоны 430 + 194 + 88 тестов passed; Prettier clean; `npm run type-check` (tsgo) EXIT 0; `verify:apk-design`/`verify:apk-ci` OK; production Vite build EXIT 0 (`built in 1m 28s`); `node e2e/arm-auto-smoke.mjs` PASS; `node e2e/arm-auto-visual.mjs` PASS (скриншоты `%TEMP%\arm-auto-visual-MCX4pZ`); `git diff --check` OK.
+
+## 10. Волна 27.12.2026 (ночь): P1-5 медиа/описания + весь остаток P0–P2
+
+- **P1-5 ARM-каталог:** 167/167 упражнений — 20 точных лицензированных демо + 147 собственных
+  технических анимаций-схем (640×640, 24 fps, 3.0 с, H.264; фото-пара WebP на каждое; 17.63 МБ,
+  без дублирования видео); «вариантные» чужие ролики удалены; HUD с фазами/углом/стрелкой/подписью,
+  честный дисклеймер. `arm-exercise-media.tsx` встроен в библиотеку ARM (карточки/шит).
+- **Описания как в ББ:** `arm-exercise-guide.ts` — 167/167 RU/EN полных гидов (summary, мышцы,
+  setup, 5 шагов, дыхание/темп/отдых, cues, mistakes, safety, alternatives, progression/regression,
+  sources/evidence) + видео-описание (kind, description, 4 главы, whatToWatch, disclaimer); UI-блоки
+  `ex-guide` и `guide-video-description`.
+- **P0-4 EN полностью для каталогов:** упражнения (`arm-exercises-en.ts`, why/instruction/quality EN),
+  готовые программы (64) и библиотека (47 записей) + пикер/экран/баннер `libraryMeta`; guard/календарь/
+  check-in/force card/годовой таймлайн — EN-поля и рендер; RU-дефолт дословно сохранён.
+- **Остаток P2 ревью:** типы `ArmBuilderInput` + превью сгонки в `ArmAutoConstructor`; canvas
+  `role=slider` + aria-valuenow; приоритет WAF-окна над explicit; EN-лейблы/протоколы; тесты квот/
+  лимитов/удаления/EN.
+- **P2-1:** pure entity-level merge `arm-sync-merge.engine.ts` (LWW, tombstone, ISO-валидация, tie-break
+  deviceId, proto-scrub, кап 1000, consent-гейт health) — 30 тестов; транспорт/аккаунт — внешний блокер.
+  **P2-2/P2-3/P2-4/P2-5** — внешние/отдельные блокеры (Supabase deploy/RLS, 3D-модуль, нутрициология,
+  доп. языки) зафиксированы без заглушек.
+- **Проверки:** движок 191 файл / 2764 теста passed (threads, 3 чанка); UI 114 файлов / 963 теста passed
+  (3 чанка); `npm run type-check` EXIT 0; `--check` медиа OK (20 licensed / 147 tech); prettier clean;
+  `verify:apk-design`/`verify:apk-ci` OK; production Vite build EXIT 0; `arm-auto-smoke` PASS;
+  `arm-auto-visual` PASS (`%TEMP%\arm-auto-visual-JMnQl1`). Подробно — `docs/ARM-EXERCISE-CATALOG-MEDIA-2026-12-27.md`.

@@ -12,6 +12,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import type { ArmProgramEntry } from '../../../engines/arm/arm-program-library';
+import { useLocale } from '../../../data/interactions-labels';
 import { ArmProgramLibraryPicker } from './ArmProgramLibraryPicker';
 
 const FOCUSABLE_SELECTOR =
@@ -28,6 +29,8 @@ export const ArmProgramLibraryScreen: React.FC<{
   onPick?: (entry: ArmProgramEntry) => void;
   onPickBuild?: (entry: ArmProgramEntry) => void;
 }> = ({ open, onClose, onPick, onPickBuild }) => {
+  const locale = useLocale();
+  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
   const titleId = React.useId();
   const dialogRef = React.useRef<HTMLDivElement>(null);
   const closeRef = React.useRef<HTMLButtonElement>(null);
@@ -129,7 +132,7 @@ export const ArmProgramLibraryScreen: React.FC<{
               color: 'var(--text)',
             }}
           >
-            📚 Библиотека программ ARM
+            {t('📚 Библиотека программ ARM', '📚 ARM program library')}
           </h2>
           <button
             ref={closeRef}
@@ -137,11 +140,11 @@ export const ArmProgramLibraryScreen: React.FC<{
             className="ad-btn"
             data-variant="ghost"
             data-arm="program-library-screen-close"
-            aria-label="Закрыть библиотеку программ"
+            aria-label={t('Закрыть библиотеку программ', 'Close program library')}
             onClick={onClose}
             style={{ minHeight: 44, minWidth: 44 }}
           >
-            ✕ Закрыть
+            {t('✕ Закрыть', '✕ Close')}
           </button>
         </header>
         <div
@@ -156,8 +159,10 @@ export const ArmProgramLibraryScreen: React.FC<{
           }}
         >
           <div className="ad-muted" style={{ fontSize: 11, marginBottom: 8 }}>
-            Полный экран библиотеки: поиск, фильтры и выбор программы; «Выбрать» заполнит параметры конструктора, «⚡
-            Выбрать и собрать» сразу построит план.
+            {t(
+              'Полный экран библиотеки: поиск, фильтры и выбор программы; «Выбрать» заполнит параметры конструктора, «⚡ Выбрать и собрать» сразу построит план.',
+              'Full-screen library: search, filters and program selection; "Select" fills the constructor parameters, "⚡ Select and build" builds the plan right away.',
+            )}
           </div>
           <ArmProgramLibraryPicker onPick={finish(onPick)} onPickBuild={finish(onPickBuild)} />
         </div>

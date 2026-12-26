@@ -192,7 +192,7 @@ export function ArmAnnualTimelineV2(props: {
               key={w.week}
               role="listitem"
               className="av2-week-btn"
-              title={`Н${w.week}: ${armRu(ARM_PHASE_RU, w.phase)}${w.dateIso ? ` · ${formatArmIsoDateRu(w.dateIso)}` : ''}${w.peak ? ` · пик ${w.peak.name}` : ''}`}
+              title={`Н${w.week}: ${armRu(ARM_PHASE_RU, w.phase)}${w.dateIso ? ` · ${formatArmIsoDateRu(w.dateIso)}` : ''}${w.peak ? ` · ${t('пик', 'peak')} ${w.peak.name}` : ''}`}
               style={{ cursor: 'default' }}
             >
               <span>Н{w.week}</span>
@@ -213,7 +213,8 @@ export function ArmAnnualTimelineV2(props: {
         <ul>
           {model.blocks.map((b) => (
             <li key={b.id}>
-              <strong>{b.title}</strong> · {b.weeks} {t('нед', 'wk')} · {armRu(ARM_PHASE_RU, b.phase)} · {b.focus}
+              <strong>{locale === 'en' ? b.titleEn || b.title : b.title}</strong> · {b.weeks} {t('нед', 'wk')} ·{' '}
+              {armRu(ARM_PHASE_RU, b.phase)} · {locale === 'en' ? b.focusEn || b.focus : b.focus}
             </li>
           ))}
         </ul>
@@ -229,7 +230,9 @@ export function ArmAnnualTimelineV2(props: {
             ))}
           </ul>
         ) : null}
-        <p className="av2-sub">{model.rationale.join(' ')}</p>
+        <p className="av2-sub">
+          {(locale === 'en' && model.rationaleEn?.length ? model.rationaleEn : model.rationale).join(' ')}
+        </p>
         {exportMsg ? <ArmNotice>{exportMsg}</ArmNotice> : null}
         <div className="av2-row" style={{ marginTop: 8 }}>
           <button type="button" className="av2-btn" onClick={() => void exportCsv()}>

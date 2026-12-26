@@ -23,11 +23,15 @@ export interface ArmAnnualWeek {
 export interface ArmAnnualBlock {
   id: string;
   title: string;
+  /** EN-эквивалент title для i18n (RU-дефолт не меняется). */
+  titleEn?: string;
   weekStart: number;
   weekEnd: number;
   weeks: number;
   phase: string;
   focus: string;
+  /** EN-эквивалент focus для i18n. */
+  focusEn?: string;
   goal?: ArmGoal;
 }
 
@@ -39,6 +43,8 @@ export interface ArmAnnualModel {
   peaks: Array<{ week: number; priority: 'A' | 'B' | 'C'; name: string; dateIso?: string }>;
   warnings: string[];
   rationale: string[];
+  /** EN-эквивалент rationale для i18n (RU-дефолт не меняется). */
+  rationaleEn?: string[];
 }
 
 function parseIsoDate(s?: string): Date | null {
@@ -145,21 +151,32 @@ export function buildArmAnnualTimeline(input: {
       : phases.includes('deload') && phases.every((x) => x === 'deload')
         ? 'deload'
         : phases[0];
+    const focusRu =
+      mainPhase === 'peaking'
+        ? 'Пик/старт (тейпер)'
+        : mainPhase === 'deload'
+          ? 'Восстановление/делод'
+          : mainPhase === 'accumulation'
+            ? 'База: объём и техника'
+            : 'Интенсификация: сила/стол';
+    const focusEn =
+      mainPhase === 'peaking'
+        ? 'Peak/meet (taper)'
+        : mainPhase === 'deload'
+          ? 'Recovery/deload'
+          : mainPhase === 'accumulation'
+            ? 'Base: volume and technique'
+            : 'Intensification: strength/table';
     blocks.push({
       id: `arm-annual-block-${idx}`,
       title: `Блок ${start}–${end} нед`,
+      titleEn: `Block ${start}–${end} wk`,
       weekStart: start,
       weekEnd: end,
       weeks: end - start + 1,
       phase: mainPhase,
-      focus:
-        mainPhase === 'peaking'
-          ? 'Пик/старт (тейпер)'
-          : mainPhase === 'deload'
-            ? 'Восстановление/делод'
-            : mainPhase === 'accumulation'
-              ? 'База: объём и техника'
-              : 'Интенсификация: сила/стол',
+      focus: focusRu,
+      focusEn,
       goal: input.goal,
     });
     start = end + 1;
@@ -173,6 +190,13 @@ export function buildArmAnnualTimeline(input: {
         `Пик «${p.name}» — неделя ${p.week}, приоритет ${p.priority}, окно тейпера ${p.lead} нед (практика WAF-подхода).`,
     ),
   ];
+  const rationaleEn = [
+    `Annual timeline: ${totalWeeks} wk, peaks: ${peaks.length}, blocks: ${blocks.length}; deload every ${deloadEvery} wk (practice/heuristic).`,
+    ...peaks.map(
+      (p) =>
+        `Peak "${p.name}" — week ${p.week}, priority ${p.priority}, taper window ${p.lead} wk (WAF-approach practice).`,
+    ),
+  ];
   return {
     totalWeeks,
     startDate: parseIsoDate(input.startDate) ? input.startDate : undefined,
@@ -181,6 +205,7 @@ export function buildArmAnnualTimeline(input: {
     peaks,
     warnings,
     rationale,
+    rationaleEn,
   };
 }
 

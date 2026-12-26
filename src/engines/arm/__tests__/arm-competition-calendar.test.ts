@@ -210,6 +210,54 @@ describe('ARM calendar: окно взвешивания 24–30 ч', () => {
     expect(w!.earliestIso).toBe('2026-10-25T00:00:00');
     expect(w!.latestIso).toBe('2026-10-25T12:00:00');
   });
+
+  it('WAF-события: явное weighInWindowHours (10–12) НЕ перекрывает регламент WAF (24–30); не-WAF explicit работает', () => {
+    const wafWorldsWithExplicit: ArmCalendarEvent = {
+      ...WORLDS,
+      id: 'waf-worlds-explicit-override',
+      weighInWindowHours: { min: 10, max: 12 },
+    };
+    const w = weighInWindowForEvent(wafWorldsWithExplicit);
+    expect(w).not.toBeNull();
+    expect(w!.minHoursBefore).toBe(24);
+    expect(w!.maxHoursBefore).toBe(30);
+    expect(w!.earliestIso).toBe('2026-10-24T18:00:00');
+    expect(w!.latestIso).toBe('2026-10-25T00:00:00');
+    expect(w!.note).toContain('24–30');
+    expect(w!.note).toContain('WAF Rules & Regulations 2026 §1.4.2');
+    expect(w!.note).not.toContain('Окно из данных события');
+
+    const wafContinentalWithExplicit: ArmCalendarEvent = {
+      id: 'waf-continental-explicit-override',
+      name: 'WAF Continental override attempt',
+      kind: 'waf_continental',
+      startIso: '2026-10-26',
+      timezone: 'Asia/Kolkata',
+      timezoneOffsetMinutes: 330,
+      weighInWindowHours: { min: 10, max: 12 },
+    };
+    const wc = weighInWindowForEvent(wafContinentalWithExplicit);
+    expect(wc).not.toBeNull();
+    expect(wc!.minHoursBefore).toBe(24);
+    expect(wc!.maxHoursBefore).toBe(30);
+
+    const localExplicit: ArmCalendarEvent = {
+      id: 'local-explicit-10-12',
+      name: 'Локальный с явным окном',
+      kind: 'local',
+      startIso: '2026-10-26',
+      timezone: 'Europe/Moscow',
+      timezoneOffsetMinutes: 180,
+      weighInWindowHours: { min: 10, max: 12 },
+    };
+    const wl = weighInWindowForEvent(localExplicit);
+    expect(wl).not.toBeNull();
+    expect(wl!.minHoursBefore).toBe(10);
+    expect(wl!.maxHoursBefore).toBe(12);
+    expect(wl!.earliestIso).toBe('2026-10-25T12:00:00');
+    expect(wl!.latestIso).toBe('2026-10-25T14:00:00');
+    expect(wl!.note).toMatch(/не WAF/i);
+  });
 });
 
 describe('ARM calendar: eventCountdown и фазы', () => {
