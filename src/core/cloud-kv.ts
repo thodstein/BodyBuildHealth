@@ -279,6 +279,11 @@ let reloadFn: () => void = () => {
 };
 
 let installed = false;
+/** Локальные правки трекаются хуком и при временно выключенном синке (timeout стартового pull):
+ *  mtimes/dirty сохраняются, flush/pull не запускаются до успешного retry/перезапуска. */
+let tracking = false;
+let retryInit: { userId: string; opts?: KvInitOptions } | null = null;
+let retryTimer: ReturnType<typeof setInterval> | null = null;
 const origSetItem = typeof localStorage !== 'undefined' ? localStorage.setItem.bind(localStorage) : null;
 const origRemoveItem = typeof localStorage !== 'undefined' ? localStorage.removeItem.bind(localStorage) : null;
 const origGetItem = typeof localStorage !== 'undefined' ? localStorage.getItem.bind(localStorage) : null;
@@ -375,6 +380,9 @@ export function clearLinkedTgToken(): void {
  */
 export function stopKvSync(): void {
   syncGeneration++;
+  tracking = false;
+  retryInit = null;
+  clearRetryTimer();
   // Сначала сохраняем отложенную мету (mtime в localStorage/IDB). Иначе правка,
   // отмеченная dirty незадолго до stop (<300мс debounce), потеряет mtime:
   // re-link loadMeta прочитает старую мету и pull затрёт локальные данные.
@@ -423,23 +431,49 @@ export function stopKvSync(): void {
  * Инициализация синка. Вызывается после успешного входа (auth-module).
  * userId — локальный id пользователя вида 'tg_<telegramId>'.
  */
-export async function initKvSync(
-  userId: string,
-  opts?: {
-    transport?: KvTransport;
-    token?: string;
-    flushDelayMs?: number;
-    pullIntervalMs?: number;
-    reloadFn?: () => void;
-    idbAdapter?: IdbAdapter;
-    /** Бюджет стартового pull (по умолчанию PULL_TIMEOUT_MS); тесты могут уменьшить. */
-    pullTimeoutMs?: number;
-  },
-): Promise<KvSyncState> {
+interface KvInitOptions {
+  transport?: KvTransport;
+  token?: string;
+  flushDelayMs?: number;
+  pullIntervalMs?: number;
+  reloadFn?: () => void;
+  idbAdapter?: IdbAdapter;
+  /** Бюджет стартового pull (по умолчанию PULL_TIMEOUT_MS); тесты могут уменьшить. */
+  pullTimeoutMs?: number;
+}
+
+function clearRetryTimer(): void {
+  if (retryTimer != null) {
+    clearInterval(retryTimer);
+    retryTimer = null;
+  }
+}
+
+/** Гонка промиса с таймаутом (без отмены самого промиса) — для стартовых сетевых шагов. */
+async function waitAtMost(promise: Promise<unknown>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    await Promise.race([
+      promise.then(
+        () => undefined,
+        () => undefined,
+      ),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, Math.max(1, ms));
+      }),
+    ]);
+  } finally {
+    if (timer != null) clearTimeout(timer);
+  }
+}
+
+export async function initKvSync(userId: string, opts?: KvInitOptions): Promise<KvSyncState> {
   // Прямой повторный init (без stop) — это новый прогон: увеличиваем поколение
   // и снимаем старые in-flight флаги/таймеры, иначе старый pull/flush/IDB/purge
   // успеет дописать строки, мету или сбросить флаги уже нового прогона.
   syncGeneration++;
+  clearRetryTimer();
+  retryInit = null;
   const gen = syncGeneration;
   flushPendingMetaWrites();
   started = false;
@@ -519,9 +553,12 @@ export async function initKvSync(
   loadIdbMeta();
   if (gen !== syncGeneration) return bailOff();
   started = true;
+  tracking = true;
   // Отложенные удаления из облака (сеть была недоступна в момент удаления) —
-  // доводим до конца до pull, чтобы уборка не «воскресла» обратно.
-  await flushPendingPurges();
+  // доводим до конца до pull, чтобы уборка не «воскресла» обратно. Сетевой шаг
+  // ограничен тем же бюджетом, что и стартовый pull (зависший fetch не должен
+  // задерживать первый рендер/watchdog).
+  await waitAtMost(flushPendingPurges(), opts?.pullTimeoutMs ?? PULL_TIMEOUT_MS);
   if (gen !== syncGeneration) return bailOff();
   const flushDelay = opts?.flushDelayMs ?? FLUSH_DELAY_MS;
   setFlushDelay(flushDelay);
@@ -530,7 +567,18 @@ export async function initKvSync(
   idbEnabled = true;
   const pulled = await pullWithTimeout(opts?.pullTimeoutMs ?? PULL_TIMEOUT_MS);
   if (gen !== syncGeneration) return bailOff();
-  if (!pulled) return state;
+  if (!pulled) {
+    // Синк выключен до retry/перезапуска, но локальные правки продолжают
+    // трекаться (tracking): mtimes/dirty сохранятся, следующий pull учтёт их.
+    retryInit = { userId, opts };
+    retryTimer = setInterval(() => {
+      if (!retryInit) return;
+      void syncKvNow().catch(() => {});
+    }, opts?.pullIntervalMs ?? PULL_INTERVAL_MS);
+    // В Node не держим event loop тестов живым из-за авто-retry (в браузере нет unref).
+    (retryTimer as unknown as { unref?: () => void })?.unref?.();
+    return state;
+  }
   void flush();
   attachLifecycle(opts?.pullIntervalMs ?? PULL_INTERVAL_MS);
   setState({ status: 'idle', lastPullAt: state.lastPullAt, error: undefined });
@@ -571,6 +619,16 @@ export function touchKvKeys(keys: string[]): void {
 
 /** Принудительная синхронизация (кнопка в шапке): выгрузка локального + загрузка из облака. */
 export async function syncKvNow(): Promise<number> {
+  // После таймаута стартового pull синк выключен, но параметры init сохранены:
+  // повторная попытка переинициализирует синк (с тем же бюджетом) и при успехе
+  // подключает lifecycle/pull-интервал; при неудаче бросаем — UI покажет ошибку.
+  if (retryInit) {
+    const { userId, opts } = retryInit;
+    await initKvSync(userId, opts);
+    const st = getKvSyncState();
+    if (st.status === 'error') throw new Error(st.error || 'sync unavailable');
+    return 1;
+  }
   const gen = syncGeneration;
   await flush();
   if (gen !== syncGeneration) return 0;
@@ -646,6 +704,9 @@ export function clearKvPendingUpdate(): void {
 /** Сброс состояния (используется только в тестах). */
 export function _resetKvForTests(): void {
   syncGeneration++;
+  tracking = false;
+  retryInit = null;
+  clearRetryTimer();
   started = false;
   flushing = false;
   activeFlushRun = null;
@@ -931,7 +992,7 @@ function tokenOfSyncKey(k: string): string {
 
 function markDirty(k: string): void {
   const sk = syncKey(k);
-  if (!started || !token || isKvExcludedKey(toLogicalKey(sk))) return;
+  if (!tracking || isKvExcludedKey(toLogicalKey(sk))) return;
   mtimes.set(sk, serverNowMs());
   dirty.add(sk);
   persistMeta();
@@ -940,7 +1001,7 @@ function markDirty(k: string): void {
 
 function markRemoved(k: string): void {
   const sk = syncKey(k);
-  if (!started || !token || isKvExcludedKey(toLogicalKey(sk))) return;
+  if (!tracking || isKvExcludedKey(toLogicalKey(sk))) return;
   mtimes.delete(sk);
   dirty.add(sk);
   persistMeta();

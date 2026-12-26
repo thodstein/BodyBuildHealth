@@ -462,6 +462,7 @@ async function bootstrap() {
   } catch (e) {
     console.warn('Admin seed failed:', e);
   }
+  bootStamp('admin-done');
 
   try {
     await withTimeout(registry.init(), 10000, 'registry.init');
@@ -480,6 +481,7 @@ async function bootstrap() {
     bootStamp('registry-ok');
   } catch (e) {
     console.warn('Crypto/Registry init failed:', e);
+    bootStamp('registry-fail');
   }
 
   try {
