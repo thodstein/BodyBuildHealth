@@ -8,6 +8,8 @@
  * новых медицинских чисел здесь нет.
  */
 
+import { taperCessationSummary } from './strength-sport-taper.engine';
+
 export type TaMethodologyMode = 'weightlifting' | 'strongman' | 'hybrid';
 
 export interface TaMethodologyRow {
@@ -73,12 +75,12 @@ const ROWS: TaMethodologyRow[] = [
     id: 'taper',
     title: 'Тейпер',
     body:
-      'WL_TAPER: W-1 объём ×0.60 / вес ×0.90, W-2 ×0.70 / ×0.92, тяжёлая классика и приседы — по таблице ' +
-      'TAPER_CESSATION_DAYS (рывок/толчок 5 д, приседы 6 д; cessationDaysFor мужчинам +1 д), дат-тейпер по ' +
+      `WL_TAPER: W-2 объём ×0.70 / вес ×0.92; ${taperCessationSummary()} (таблица TAPER_CESSATION_DAYS). ` +
+      'Мужчинам cessationDaysFor добавляет +1 д к значениям таблицы; дат-тейпер по ' +
       'taperLengthDaysFor — 8 д (♂) / 5 д (♀). Последний максимальный C&J — за 10–14 дней, рывок — за 7–10; ' +
       'новичкам тейпер почти не нужен.',
     source:
-      'docs/TA-PLANNER-AUDIT-2026-11.md §6.5; strength-sport-taper.engine.ts (WL_TAPER); Bosquet 2007; Winwood 2023; Everett 2016',
+      'docs/TA-PLANNER-AUDIT-2026-11.md §6.5; strength-sport-taper.engine.ts (WL_TAPER, taperCessationSummary); Bosquet 2007; Winwood 2023; Everett 2016',
   },
   {
     id: 'attempts',

@@ -66,6 +66,8 @@ export const ARM_HEALTH_STORAGE_KEYS = [
   'he_armlift_annual_sync_v1',
   'he_arm_grip_card_v1',
   'he_arm_technique_card_v1',
+  'he_arm_force_profile_v1',
+  'he_arm_pain_decisions_v1',
 ] as const;
 // План и тренировочные настройки (he_arm_plan_saved, he_arm_last_plan,
 // he_arm_plan_variants, he_arm_plan_built_at и т.п.) — это данные плана, а не

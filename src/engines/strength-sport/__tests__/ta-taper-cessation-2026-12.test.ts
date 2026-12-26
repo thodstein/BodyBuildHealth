@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'fs';
 import {
   buildTaperRationale,
   cessationDaysFor,
@@ -10,7 +11,9 @@ import {
   WL_TAPER,
 } from '../strength-sport-taper.engine';
 import { buildStrengthSportPlan } from '../strength-sport-builder.engine';
+import { buildStrengthPrintHtml } from '../strength-sport-export';
 import { buildSSCyclePlan } from '../strength-sport-ss-cycle-to-plan.engine';
+import { taMethodologyRows } from '../strength-sport-ta-methodology';
 import { addDaysIso } from '../strength-sport-ta-dates.engine';
 import { basePmFor, variantPmFactor, isOly } from '../strength-sport-pool.engine';
 import { pmForWeek } from '../strength-sport-progression';
@@ -69,6 +72,40 @@ describe('Волна 8: cessation-строки тейпера из TAPER_CESSATI
     expect(taperDaysOutFor('abc', '2026-09-01')).toBeNull();
     expect(taperDaysOutFor('2026-09-10', 'abc')).toBeNull();
     expect(taperDaysOutFor('2026-09-10', '2026-09-01')).toBe(9);
+  });
+
+  it('методика, печать и PlanView: Cessation ТА из таблицы, без «за 4 дня»', () => {
+    const row = taMethodologyRows('weightlifting').find((r) => r.id === 'taper');
+    expect(row).toBeTruthy();
+    expect(row!.body).toContain('Cessation ТА:');
+    expect(row!.body).toContain(`${cessationDaysFor('snatch')}/${cessationDaysFor('clean_and_jerk')} д`);
+    expect(row!.body).toContain(`${cessationDaysFor('front_squat')}/${cessationDaysFor('back_squat')} д`);
+    expect(row!.body).not.toMatch(/за 4 дня|4 дня/);
+
+    const plan = buildStrengthSportPlan({
+      mode: 'weightlifting',
+      goal: 'peaking',
+      level: 'intermediate',
+      weeks: 8,
+      daysPerWeek: 3,
+      sex: 'male',
+      workMax: { snatch: 100, cleanJerk: 125, backSquat: 180 },
+      equipment: ['barbell', 'other'],
+      conditioningDay: false,
+      age: 28,
+      startDate: '2026-12-14',
+      competitionDate: '2027-02-08',
+    } as any);
+    const html = buildStrengthPrintHtml(plan);
+    expect(html).toContain('Cessation ТА:');
+    expect(html).toContain('6/6 д');
+    expect(html).toContain('7/7 д');
+    expect(html).not.toContain('за 4 дня');
+
+    const viewSrc = readFileSync('src/ui/screens/strength-sport/StrengthSportPlanView.tsx', 'utf8');
+    expect(viewSrc).toContain('Cessation ТА:');
+    expect(viewSrc).toContain('cessationDaysFor(');
+    expect(viewSrc).not.toContain('за 4 дня');
   });
 });
 

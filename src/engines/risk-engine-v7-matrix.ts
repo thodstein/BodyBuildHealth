@@ -180,6 +180,25 @@ export const DRUG_THRESHOLDS_V7: Record<string, DrugThreshold> = {
     reproductive: { 1: 0.7, 2: 0.5, 5: 0.2 },
   }},
 
+  // Сустанон и суспензия тестостерона — та же молекула тестостерона (смесь эфиров /
+  // без эфира), профиль механизмов = тестостерон (DRUG_DB: «профиль механизмов =
+  // тестостерон»; «суспензия тестостерона (без эфира)»). До этого V7 молча давал
+  // им нулевой вклад, хотя это те же андрогенные/эритропоэтические механизмы.
+  sustanon: { dosePerWeek: 300, androgenicity: 1.0, systems: {
+    cardio: { 2: 0.3, 3: 0.4, 4: 0.3 },
+    hepatic: { 7: 0.1 },
+    endocrine: { 1: 0.8, 2: 0.6 },
+    hematologic: { 1: 0.7, 4: 0.3 },
+    reproductive: { 1: 0.7, 2: 0.5, 5: 0.2 },
+  }},
+  test_susp: { dosePerWeek: 300, androgenicity: 1.0, systems: {
+    cardio: { 2: 0.3, 3: 0.4, 4: 0.3 },
+    hepatic: { 7: 0.1 },
+    endocrine: { 1: 0.8, 2: 0.6 },
+    hematologic: { 1: 0.7, 4: 0.3 },
+    reproductive: { 1: 0.7, 2: 0.5, 5: 0.2 },
+  }},
+
   // === TRENBOLONE ===
   tren_acet: { dosePerWeek: 100, androgenicity: 1.8, systems: {
     cardio: { 2: 0.5, 7: 0.4 },
@@ -871,6 +890,11 @@ export interface MatrixResult {
   overallRaw: number;
   overallNet: number;
   drugContributions: Record<string, Record<string, Record<number, number>>>;
+  /**
+   * Канонические id препаратов курса без записи в DRUG_THRESHOLDS_V7 (риск V7 для
+   * них не рассчитан — вклад не равен нулю, он «не смоделирован»). Уникальные, порядок курса.
+   */
+  unmodeledDrugs: string[];
 }
 
 // Base risk per (system, mechanism)
@@ -1062,11 +1086,20 @@ function computeLabFactorForMech(labs: LabPoint[], system: string, mechIdx: numb
   return Math.max(0.5, Math.min(3.0, factor));
 }
 
-function computeDrugContributions(course: CourseEntry[], sex?: 'male' | 'female'): Record<string, Record<string, Record<number, number>>> {
+function computeDrugContributions(
+  course: CourseEntry[],
+  sex: ('male' | 'female') | undefined,
+  unmodeled: string[],
+): Record<string, Record<string, Record<number, number>>> {
   const result: Record<string, Record<string, Record<number, number>>> = {};
   for (const entry of course) {
     const drug = getDrugThreshold(entry.substanceId, sex);
-    if (!drug) continue;
+    if (!drug) {
+      // Не «нулевой риск»: запоминаем канонический id, чтобы отдать вызывающему коду.
+      const canon = resolvePedAlias(entry.substanceId || '');
+      if (canon && !unmodeled.includes(canon)) unmodeled.push(canon);
+      continue;
+    }
     // Доза приводится к мг/нед единым правилом pharma-frequency.weeklyDose
     // (раньше doseValue считался уже недельной дозой и 'mg/day' занижался в 7 раз).
     const dosePerWeek = weeklyDose(entry.doseValue ?? 0, entry.doseUnit, entry.frequency);
@@ -1147,7 +1180,8 @@ function computeTrainingFactor(training: MatrixInput['training'], system: string
 
 export function computeV7Matrix(input: MatrixInput, supportIds: string[] = []): MatrixResult {
   const systems: Record<string, SystemRisk> = {};
-  const drugContribs = computeDrugContributions(input.course, input.sex);
+  const unmodeledDrugs: string[] = [];
+  const drugContribs = computeDrugContributions(input.course, input.sex, unmodeledDrugs);
   // Канонические коды склада (HCT/GLU/EGFR/TT/PRL/…) → внутренние имена/единицы V7.
   const modelLabs = normalizeV7Labs(input.labs ?? []);
 
@@ -1229,5 +1263,5 @@ export function computeV7Matrix(input: MatrixInput, supportIds: string[] = []): 
   const overallRaw = geomMean(allRaw);
   const overallNet = geomMean(allNet);
 
-  return { systems, overallRaw, overallNet, drugContributions: drugContribs };
+  return { systems, overallRaw, overallNet, drugContributions: drugContribs, unmodeledDrugs };
 }

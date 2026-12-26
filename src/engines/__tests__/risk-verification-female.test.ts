@@ -13,6 +13,7 @@ import {
   buildVerificationText,
   buildVerificationCsv,
   buildVerificationHtml,
+  floorLabel,
   type VerifMarker,
 } from '../risk-verification.engine';
 
@@ -119,6 +120,20 @@ describe('женские floors верификации', () => {
     const fem = buildVerificationReport({ TT: 7 }, 'female');
     expect(fem.systems.find(s => s.id === 'reproductive')!.floorHits.some(f => f.code === 'TT')).toBe(true);
     expect(buildVerificationReport({ TT: 7 }, 'male').systems.find(s => s.id === 'reproductive')!.floorHits.length).toBe(0);
+  });
+
+  it('PRL: 30 у женщины — норма без floor, у мужчины floor 25; 45/80 — женские 37.7/70.8', () => {
+    const cnsF = (v: number) => buildVerificationReport({ PRL: v }, 'female').systems.find(s => s.id === 'cns')!;
+    const cnsM = (v: number) => buildVerificationReport({ PRL: v }, 'male').systems.find(s => s.id === 'cns')!;
+    expect(cnsF(30).floorHits).toHaveLength(0);
+    expect(cnsM(30).floorHits.map(f => f.risk)).toEqual([25]);
+    const f45 = cnsF(45);
+    expect(f45.floorHits.map(f => f.risk)).toEqual([25]);
+    expect(floorLabel(f45.floorHits[0], 'female')).toContain('37.7');
+    const f80 = cnsF(80);
+    expect(f80.floorHits.map(f => f.risk).sort()).toEqual([25, 50]);
+    expect(f80.floorHits.some(f => floorLabel(f, 'female').includes('70.8'))).toBe(true);
+    expect(cnsM(30).floorHits.map(f => floorLabel(f, 'male'))).toEqual(['Пролактин > 25 нг/мл']);
   });
 });
 

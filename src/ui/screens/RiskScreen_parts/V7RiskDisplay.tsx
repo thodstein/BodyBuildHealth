@@ -14,6 +14,19 @@ function getSubstanceName(id: string): string {
   return entry ? entry.name : id;
 }
 
+/** Единый баннер V7 «не учтено в модели»: V7RiskDisplay и сводки RiskScreen. */
+export const V7UnmodeledBanner: React.FC<{ drugs: string[]; style?: React.CSSProperties }> = ({ drugs, style }) => {
+  if (!drugs || drugs.length === 0) return null;
+  return (
+    <div role="alert" style={{ padding: '12px 14px', borderRadius: 'var(--ath-radius, 14px)', background: 'var(--surface-1, #12161d)', border: '1px solid var(--warning-border, rgba(245,158,11,0.55))', borderLeft: '4px solid var(--warning, #f59e0b)', ...style }}>
+      <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--warning-text, #fbbf24)' }}>⚠️ Не учтено в модели V7</div>
+      <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginTop: 4, lineHeight: 1.5 }}>
+        {drugs.map(id => getSubstanceName(id)).join(', ')} — вклад этих веществ в риск V7 не рассчитан (это не значит «риск нулевой»).
+      </div>
+    </div>
+  );
+};
+
 const ORGAN_LABELS_V7: Record<string, string> = {
   heart: '❤️ Сердце', vessels: '🩸 Сосуды', liver: '🫁 Печень', kidney: '🫘 Почки',
   blood: '🩸 Кровь', endocrine: '⚖️ Эндокринная', metabolic: '⚡ Метаболизм',
@@ -113,6 +126,7 @@ export const V7RiskDisplay: React.FC<{
   };
 
   const { matrix, organSummary, globalRiskRaw, globalRiskNet, globalPEvent, dataQuality, organs, mcResult, pkTimeSeries, weeklyOrganData = {}, weeklyGlobalData = [], dailyOrganStates = {} } = result;
+  const v7Unmodeled: string[] = Array.isArray((matrix as any)?.unmodeledDrugs) ? (matrix as any).unmodeledDrugs : [];
 
   // Deterministic organ risk for the current week selection
   const detOrganRisk = (key: string, weekIdx: number): number => {
@@ -891,6 +905,7 @@ export const V7RiskDisplay: React.FC<{
         </div>
         <button onClick={toggleMC} style={{ minHeight:48, padding:'12px 22px', borderRadius:999, fontSize:14, fontWeight:800, cursor:'pointer', whiteSpace:'nowrap', background:mcEnabled?'var(--accent-soft, rgba(0,230,138,0.14))':'var(--surface-2, #181d26)', border:mcEnabled?'1px solid #8b5cf6':'1px solid rgba(255,255,255,0.12)', color: 'var(--text, #f8fafc)', boxShadow:mcEnabled?'none':'none', transition:'all 0.3s' }}>🎲 МК: {mcEnabled?'ВКЛ':'ВЫКЛ'}</button>
       </div>
+      <V7UnmodeledBanner drugs={v7Unmodeled} style={{ marginBottom: 12 }} />
       {/* Tab bar — only when forcedTab is not provided */}
       {!forcedTab && (
         <div className="risk-v7-tabs" style={{ display:'flex', gap:8, overflowX:'auto', marginBottom:12, scrollbarWidth:'none', paddingBottom:2 }}>

@@ -442,6 +442,20 @@ export const FEMALE_HORMONE_ULN = {
 } as const;
 
 /**
+ * Женский ряд m_i для E2 (risk-engine-tz-spec rep4 / risk-verification):
+ * канон из FEMALE_HORMONE_ULN.E2 (низ 30, верх 400, критично 800), а не
+ * прежние 150/220/400, которые считали нормальную лютеиновую E2 патологией.
+ * Верх нормы — m=1 (400–800), красная граница — m=3 (≥800); отдельной
+ * промежуточной границы в источнике нет, поэтому третья ступень совпадает
+ * с критической (дубль схлопывается в UI thresholdText).
+ */
+export const FEMALE_E2_STEPS: [number, number, number] = [
+  FEMALE_HORMONE_ULN.E2.high,
+  FEMALE_HORMONE_ULN.E2.criticalHigh,
+  FEMALE_HORMONE_ULN.E2.criticalHigh,
+];
+
+/**
  * Женские бэнды в тех единицах, в которых калькулятор читает анализ (проход 148).
  *
  * `FEMALE_HORMONE_ULN` задан «лабораторными» единицами: пролактин в мМЕ/л,

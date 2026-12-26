@@ -7,6 +7,7 @@
 import React from 'react';
 import { AdBanner, AdBtn, AdField, AdGrid, AdSec } from './arm-design-system';
 import { EditorPopupSelect } from './EditorPopup';
+import { useLocale } from '../../../data/interactions-labels';
 import {
   addArmAnnotation,
   armAnnotationLines,
@@ -41,6 +42,8 @@ export const ArmAnnotationsPanel: React.FC<{
   defaultOpen?: boolean;
   onChanged?: () => void;
 }> = ({ plan, lines, defaultOpen = false, onChanged }) => {
+  const locale = useLocale();
+  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
   const refs = React.useMemo(() => exerciseRefs(plan), [plan]);
   const [list, setList] = React.useState<ArmAnnotation[]>(() => loadArmAnnotations());
   const [refIdx, setRefIdx] = React.useState(0);
@@ -54,7 +57,13 @@ export const ArmAnnotationsPanel: React.FC<{
   }, [refs.length]);
   const safeRefIdx = refs.length ? Math.min(Math.max(0, refIdx), refs.length - 1) : 0;
   const ref = refs[safeRefIdx];
-  const target = ref ? `${ref.week} · сессия ${ref.sessionIndex + 1} · ${ref.exerciseName}` : 'нет упражнений в плане';
+  const target = ref
+    ? t(
+        `${ref.week} · сессия ${ref.sessionIndex + 1} · ${ref.exerciseName}`,
+        `${ref.week} · session ${ref.sessionIndex + 1} · ${ref.exerciseName}`,
+      )
+    : t('нет упражнений в плане', 'no exercises in the plan');
+  const annotationRows = armAnnotationLines(list).length;
   const [err, setErr] = React.useState('');
   const [dragAnnIdx, setDragAnnIdx] = React.useState<number | null>(null);
 
@@ -65,7 +74,12 @@ export const ArmAnnotationsPanel: React.FC<{
     next.splice(to, 0, item);
     const saved = saveArmAnnotations(next);
     if (saved == null) {
-      setErr('Не сохранено: хранилище недоступно или нет согласия — порядок заметок не изменён');
+      setErr(
+        t(
+          'Не сохранено: хранилище недоступно или нет согласия — порядок заметок не изменён',
+          'Not saved: storage unavailable or no consent — note order was not changed',
+        ),
+      );
       return;
     }
     setErr('');
@@ -99,7 +113,12 @@ export const ArmAnnotationsPanel: React.FC<{
     // saveArmAnnotations отдаёт null без согласия/при сбое хранилища — не врём «добавлено».
     const saved = saveArmAnnotations(next);
     if (saved == null || !saved.some((a) => a.id === next[next.length - 1].id)) {
-      setErr('Не сохранено: включите согласие на хранение замеров в Арм-диагностике или освободите хранилище');
+      setErr(
+        t(
+          'Не сохранено: включите согласие на хранение замеров в Арм-диагностике или освободите хранилище',
+          'Not saved: enable measurement-storage consent in Arm diagnostics or free up storage',
+        ),
+      );
       return;
     }
     setErr('');
@@ -111,24 +130,32 @@ export const ArmAnnotationsPanel: React.FC<{
 
   return (
     <AdSec
-      title="🎥 Заметки и видео к упражнениям"
+      title={t('🎥 Заметки и видео к упражнениям', '🎥 Exercise notes and videos')}
       hook="annotations"
       collapsible
       defaultOpen={defaultOpen}
       summary={`${list.length}`}
     >
       {refs.length === 0 ? (
-        <div className="ad-muted">Собери план — заметки привязываются к его упражнениям.</div>
+        <div className="ad-muted">
+          {t(
+            'Собери план — заметки привязываются к его упражнениям.',
+            'Build a plan — notes are linked to its exercises.',
+          )}
+        </div>
       ) : (
         <>
-          <AdField label={`Упражнение: ${target}`}>
+          <AdField label={`${t('Упражнение', 'Exercise')}: ${target}`}>
             <EditorPopupSelect
-              ariaLabel="Упражнение для заметки"
-              title="Упражнение для заметки"
+              ariaLabel={t('Упражнение для заметки', 'Exercise for the note')}
+              title={t('Упражнение для заметки', 'Exercise for the note')}
               value={String(safeRefIdx)}
               options={refs.map((r, i) => ({
                 id: String(i),
-                label: `Н${r.week} · с${r.sessionIndex + 1} · ${r.exerciseName}`,
+                label: t(
+                  `Н${r.week} · с${r.sessionIndex + 1} · ${r.exerciseName}`,
+                  `W${r.week} · s${r.sessionIndex + 1} · ${r.exerciseName}`,
+                ),
               }))}
               onChange={(v) => setRefIdx(Number(v) || 0)}
               buttonStyle={{
@@ -146,17 +173,17 @@ export const ArmAnnotationsPanel: React.FC<{
             />
           </AdField>
           <AdGrid cols="2">
-            <AdField label="Заметка">
+            <AdField label={t('Заметка', 'Note')}>
               <input
-                aria-label="Текст заметки"
+                aria-label={t('Текст заметки', 'Note text')}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="что чинить"
+                placeholder={t('что чинить', 'what to fix')}
               />
             </AdField>
-            <AdField label="Видео (ссылка/имя файла)">
+            <AdField label={t('Видео (ссылка/имя файла)', 'Video (link/file name)')}>
               <input
-                aria-label="Ссылка на видео"
+                aria-label={t('Ссылка на видео', 'Video link')}
                 value={video}
                 onChange={(e) => setVideo(e.target.value)}
                 placeholder="clip-42"
@@ -164,10 +191,10 @@ export const ArmAnnotationsPanel: React.FC<{
             </AdField>
           </AdGrid>
           <AdBtn variant="ghost" onClick={() => commit('note')}>
-            💬 Добавить заметку
+            {t('💬 Добавить заметку', '💬 Add note')}
           </AdBtn>
           <AdBtn variant="ghost" onClick={() => commit('video')}>
-            🎬 Привязать видео
+            {t('🎬 Привязать видео', '🎬 Link video')}
           </AdBtn>
           {err && (
             <div className="ad-tip" data-arm="annotations-error" role="status">
@@ -176,10 +203,20 @@ export const ArmAnnotationsPanel: React.FC<{
           )}
           <div className="ad-list" data-arm="annotations-list">
             {list.length === 0 ? (
-              <div className="ad-muted">Заметок пока нет — они попадут в печать и экспорт.</div>
+              <div className="ad-muted">
+                {t(
+                  'Заметок пока нет — они попадут в печать и экспорт.',
+                  'No notes yet — they will appear in print and export.',
+                )}
+              </div>
             ) : (
               <>
-                <p className="av2-hint">Порядок заметок: перетащите строку или используйте ↑/↓ (клавиатура/телефон).</p>
+                <p className="av2-hint">
+                  {t(
+                    'Порядок заметок: перетащите строку или используйте ↑/↓ (клавиатура/телефон).',
+                    'Note order: drag a row or use ↑/↓ (keyboard/phone).',
+                  )}
+                </p>
                 {list.map((a, idx) => (
                   <div
                     key={a.id}
@@ -217,11 +254,13 @@ export const ArmAnnotationsPanel: React.FC<{
                     <div className="ad-row">
                       <span>
                         <b>
-                          Н{a.week} · с{a.sessionIndex + 1} · {a.exerciseName}
+                          {t(`Н${a.week} · с${a.sessionIndex + 1}`, `W${a.week} · s${a.sessionIndex + 1}`)} ·{' '}
+                          {a.exerciseName}
                         </b>
                         <span className="ad-muted">
                           {' '}
-                          — {a.kind === 'video' ? `видео: ${a.videoRef ?? ''}` : a.text}
+                          —{' '}
+                          {a.kind === 'video' ? t(`видео: ${a.videoRef ?? ''}`, `video: ${a.videoRef ?? ''}`) : a.text}
                         </span>
                       </span>
                       <span className="av2-row" style={{ gap: 4 }}>
@@ -229,7 +268,7 @@ export const ArmAnnotationsPanel: React.FC<{
                           variant="ghost"
                           disabled={idx === 0}
                           onClick={() => reorderAnnotation(idx, idx - 1)}
-                          aria-label={`Поднять заметку: ${a.exerciseName}`}
+                          aria-label={t(`Поднять заметку: ${a.exerciseName}`, `Move note up: ${a.exerciseName}`)}
                         >
                           ↑
                         </AdBtn>
@@ -237,7 +276,7 @@ export const ArmAnnotationsPanel: React.FC<{
                           variant="ghost"
                           disabled={idx >= list.length - 1}
                           onClick={() => reorderAnnotation(idx, idx + 1)}
-                          aria-label={`Опустить заметку: ${a.exerciseName}`}
+                          aria-label={t(`Опустить заметку: ${a.exerciseName}`, `Move note down: ${a.exerciseName}`)}
                         >
                           ↓
                         </AdBtn>
@@ -247,14 +286,19 @@ export const ArmAnnotationsPanel: React.FC<{
                             const wanted = removeArmAnnotation(list, a.id);
                             const next = saveArmAnnotations(wanted);
                             if (next == null) {
-                              setErr('Не сохранено: хранилище недоступно — заметка осталась в списке');
+                              setErr(
+                                t(
+                                  'Не сохранено: хранилище недоступно — заметка осталась в списке',
+                                  'Not saved: storage unavailable — the note stayed in the list',
+                                ),
+                              );
                               return;
                             }
                             setErr('');
                             setList(next);
                             onChanged?.();
                           }}
-                          aria-label={`Удалить заметку ${a.exerciseName}`}
+                          aria-label={t(`Удалить заметку ${a.exerciseName}`, `Delete note ${a.exerciseName}`)}
                         >
                           ✕
                         </AdBtn>
@@ -266,7 +310,10 @@ export const ArmAnnotationsPanel: React.FC<{
             )}
           </div>
           <AdBanner>
-            В печать и сводку идут {ruCount(armAnnotationLines(list).length, RU_ROWS)} из этого списка.
+            {t(
+              `В печать и сводку идут ${ruCount(annotationRows, RU_ROWS)} из этого списка.`,
+              `This list adds ${annotationRows} ${annotationRows === 1 ? 'row' : 'rows'} to print and summary.`,
+            )}
           </AdBanner>
           {lines.length > 0 && (
             <pre data-arm="annotations-print" style={{ display: 'none' }}>

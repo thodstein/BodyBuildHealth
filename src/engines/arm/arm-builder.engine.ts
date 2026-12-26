@@ -1688,6 +1688,16 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           targetKg: tw,
           weeksOut: weeksUntilStart(anchorIso, isoC),
           sex: (input as any).sex,
+          ...(Number.isFinite(Number((input as any).ageYears)) && (input as any).ageYears != null
+            ? { ageYears: Number((input as any).ageYears) }
+            : {}),
+          ...(Array.isArray((input as any).weightCutMethods) ? { methods: (input as any).weightCutMethods } : {}),
+          ...((input as any).weightCutSupervised != null
+            ? { supervisedByDoctor: !!(input as any).weightCutSupervised }
+            : {}),
+          ...((input as any).weightCutGuardianConsent != null
+            ? { guardianConsent: !!(input as any).weightCutGuardianConsent }
+            : {}),
         });
       }
     } catch {
@@ -2483,7 +2493,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
       weekNote = undefined;
       markDegraded('медли-фокус недоступен — ротация не добавлена');
     }
-    if (cutPlan && cutPlan.lossKg > 0 && w <= cutPlan.weeksOut) {
+    if (cutPlan && cutPlan.lossKg > 0 && w <= cutPlan.weeksOut && (!cutPlan.guard || cutPlan.guard.allowed)) {
       const targetKg = Math.max(cutPlan.targetKg, Math.round((cutPlan.startKg - cutPlan.weeklyLossKg * w) * 10) / 10);
       weekNote = `${weekNote ? `${weekNote} ` : ''}⚖️ вес ≤ ${targetKg} кг`;
     }
@@ -2828,6 +2838,13 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   if (dropSetsApplied > 0)
     rationale.push(`💧 Drop-set: +${dropSetsApplied} мини-сетов на памп-изоляции (гипертрофия, без отдыха).`);
   if (cutPlan) rationale.push(`⚖️ Сгонка к старту: ${cutPlan.note}`);
+  if (cutPlan?.guard && !cutPlan.guard.allowed) {
+    rationale.push(`⛔ Безопасность весогонки: ${cutPlan.guard.label}`);
+    feedbackWarnings.push(`Весогонка заблокирована гейтом безопасности: ${cutPlan.guard.label}.`);
+  } else if (cutPlan?.guard && cutPlan.guard.status === 'caution') {
+    const cautionLine = cutPlan.guard.warnings[0] || cutPlan.guard.notes[0] || cutPlan.guard.label;
+    if (cautionLine) feedbackWarnings.push(`Весогонка (осторожно): ${cautionLine}`);
+  }
   if (diaryDeload)
     rationale.push(`🔄 Дневник: ACWR danger — первая неделя построена как разгрузка (60%, RIR+2) до восстановления.`);
   if (anchorProto)
@@ -3129,7 +3146,10 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   }
   plan.weeklyVolume = recomputedWeekly;
   // Preserve resolved equipment in inputSnapshot so finalizeArmPlan never drops gymProfileId!
-  if (equipment.length > 0 && (!Array.isArray((plan.inputSnapshot as any)?.equipment) || (plan.inputSnapshot as any).equipment.length === 0)) {
+  if (
+    equipment.length > 0 &&
+    (!Array.isArray((plan.inputSnapshot as any)?.equipment) || (plan.inputSnapshot as any).equipment.length === 0)
+  ) {
     plan.inputSnapshot = { ...(plan.inputSnapshot as any), equipment };
   }
   // ARM-R05: структурированные объяснения подключаются в режимах/планировщике v2

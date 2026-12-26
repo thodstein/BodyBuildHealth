@@ -29,6 +29,132 @@ fn json_str(v: &Value) -> String {
     }
 }
 
+fn glb_header_ok(buf: &[u8]) -> bool {
+    buf.len() >= 20
+        && &buf[0..4] == b"glTF"
+        && u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]) == 2
+        && u32::from_le_bytes([buf[16], buf[17], buf[18], buf[19]]) == 0x4E4F534A
+}
+
+fn check_hq_glb(root: &Path, rel: &str, fail: &mut dyn FnMut(String)) -> usize {
+    let p = root.join(rel);
+    let buf = match fs::read(&p) {
+        Ok(b) => b,
+        Err(_) => {
+            fail(format!("MISS {rel}"));
+            return 0;
+        }
+    };
+    if !glb_header_ok(&buf) {
+        fail(format!("{rel}: невалидный glTF 2.0 заголовок/JSON-чанк"));
+        return 0;
+    }
+    let size_mb = buf.len() as f64 / 1_048_576.0;
+    if size_mb > 35.0 {
+        fail(format!("{rel}: {size_mb:.1} МБ > 35 МБ"));
+    }
+    let chunk_len = u32::from_le_bytes([buf[12], buf[13], buf[14], buf[15]]) as usize;
+    let chunk_end = (20 + chunk_len).min(buf.len());
+    let chunk_text = String::from_utf8_lossy(&buf[20..chunk_end]).into_owned();
+    let j: Value = match serde_json::from_str(&chunk_text) {
+        Ok(v) => v,
+        Err(e) => {
+            fail(format!("{rel}: JSON-чанк невалиден: {e}"));
+            return 0;
+        }
+    };
+    let meshes = json_len(j.get("meshes"));
+    if meshes < 120 {
+        fail(format!("{rel}: мешей {meshes} < 120"));
+    }
+    let ext_used: Vec<String> = j
+        .get("extensionsUsed")
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().map(json_str).collect())
+        .unwrap_or_default();
+    for need in ["EXT_meshopt_compression", "KHR_mesh_quantization"] {
+        if !ext_used.iter().any(|e| e == need) {
+            fail(format!(
+                "{rel}: extensionsUsed не содержит {need} (есть: {})",
+                ext_used.join(", ")
+            ));
+        }
+    }
+    meshes
+}
+
+fn check_hq_catalog(root: &Path, fail: &mut dyn FnMut(String)) -> (usize, usize) {
+    let mut oa_catalog_len = 0usize;
+    let mut oa_muscle_count = 0usize;
+    let catalog_rel = "src/data/biomechanics/open-anatomy-catalog.json";
+    if !root.join(catalog_rel).exists() {
+        fail(format!("MISS {catalog_rel}"));
+        return (0, 0);
+    }
+    match fs::read_to_string(root.join(catalog_rel))
+        .map_err(|e| e.to_string())
+        .and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string()))
+    {
+        Ok(v) => match v.as_array() {
+            Some(arr) => {
+                oa_catalog_len = arr.len();
+                if oa_catalog_len < 147 {
+                    fail(format!("{catalog_rel}: структур {oa_catalog_len} < 147"));
+                }
+                oa_muscle_count = arr
+                    .iter()
+                    .filter(|e| e.get("system").and_then(|s| s.as_str()) == Some("muscles"))
+                    .count();
+                if oa_muscle_count < 41 {
+                    fail(format!("{catalog_rel}: групп мышц {oa_muscle_count} < 41"));
+                }
+                let mut seen = std::collections::HashSet::new();
+                let mut empty_keys = 0usize;
+                let mut dup_keys: Vec<String> = Vec::new();
+                for e in arr {
+                    let key = e.get("key").and_then(|k| k.as_str()).unwrap_or("").trim();
+                    if key.is_empty() {
+                        empty_keys += 1;
+                    } else if !seen.insert(key.to_string()) {
+                        dup_keys.push(key.to_string());
+                    }
+                }
+                if empty_keys > 0 {
+                    fail(format!("{catalog_rel}: пустых key — {empty_keys}"));
+                }
+                if !dup_keys.is_empty() {
+                    let first5: Vec<&str> = dup_keys.iter().take(5).map(|s| s.as_str()).collect();
+                    fail(format!(
+                        "{catalog_rel}: дублирующиеся key: {}",
+                        first5.join(", ")
+                    ));
+                }
+            }
+            None => fail(format!("{catalog_rel}: ожидался JSON-массив")),
+        },
+        Err(e) => fail(format!("{catalog_rel} невалиден: {e}")),
+    }
+    (oa_catalog_len, oa_muscle_count)
+}
+
+fn check_hq_attribution(root: &Path, fail: &mut dyn FnMut(String)) {
+    let attr_rel = "public/models/OPEN_ANATOMY_ATTRIBUTION.md";
+    if !root.join(attr_rel).exists() {
+        fail(format!("MISS {attr_rel}"));
+        return;
+    }
+    match fs::read_to_string(root.join(attr_rel)) {
+        Ok(text) => {
+            for needle in ["CC BY 4.0", "BodyParts3D", "MakeHuman"] {
+                if !text.contains(needle) {
+                    fail(format!("{attr_rel}: нет «{needle}»"));
+                }
+            }
+        }
+        Err(e) => fail(format!("{attr_rel}: не читается: {e}")),
+    }
+}
+
 pub fn run(root: &Path) -> i32 {
     let mut ctx = Ctx::new(root.to_path_buf());
     let mut files = Vec::new();
@@ -183,11 +309,7 @@ pub fn run(root: &Path) -> i32 {
                 continue;
             }
         };
-        if buf.len() < 20
-            || &buf[0..4] != b"glTF"
-            || u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]) != 2
-            || u32::from_le_bytes([buf[16], buf[17], buf[18], buf[19]]) != 0x4E4F534A
-        {
+        if !glb_header_ok(&buf) {
             ctx.fail(format!("{rel}: невалидный glTF 2.0 заголовок/JSON-чанк"));
             continue;
         }
@@ -424,123 +546,11 @@ pub fn run(root: &Path) -> i32 {
     .iter()
     .enumerate()
     {
-        let p = root.join(rel);
-        let buf = match fs::read(&p) {
-            Ok(b) => b,
-            Err(_) => {
-                ctx.fail(format!("MISS {rel}"));
-                continue;
-            }
-        };
-        if buf.len() < 20
-            || &buf[0..4] != b"glTF"
-            || u32::from_le_bytes([buf[4], buf[5], buf[6], buf[7]]) != 2
-            || u32::from_le_bytes([buf[16], buf[17], buf[18], buf[19]]) != 0x4E4F534A
-        {
-            ctx.fail(format!("{rel}: невалидный glTF 2.0 заголовок/JSON-чанк"));
-            continue;
-        }
-        let size_mb = buf.len() as f64 / 1_048_576.0;
-        if size_mb > 35.0 {
-            ctx.fail(format!("{rel}: {size_mb:.1} МБ > 35 МБ"));
-        }
-        let chunk_len = u32::from_le_bytes([buf[12], buf[13], buf[14], buf[15]]) as usize;
-        let chunk_end = (20 + chunk_len).min(buf.len());
-        let chunk_text = String::from_utf8_lossy(&buf[20..chunk_end]).into_owned();
-        let j: Value = match serde_json::from_str(&chunk_text) {
-            Ok(v) => v,
-            Err(e) => {
-                ctx.fail(format!("{rel}: JSON-чанк невалиден: {e}"));
-                continue;
-            }
-        };
-        let meshes = json_len(j.get("meshes"));
-        oa_meshes[idx] = meshes;
-        if meshes < 120 {
-            ctx.fail(format!("{rel}: мешей {meshes} < 120"));
-        }
-        let ext_used: Vec<String> = j
-            .get("extensionsUsed")
-            .and_then(|v| v.as_array())
-            .map(|a| a.iter().map(json_str).collect())
-            .unwrap_or_default();
-        for need in ["EXT_meshopt_compression", "KHR_mesh_quantization"] {
-            if !ext_used.iter().any(|e| e == need) {
-                ctx.fail(format!(
-                    "{rel}: extensionsUsed не содержит {need} (есть: {})",
-                    ext_used.join(", ")
-                ));
-            }
-        }
+        oa_meshes[idx] = check_hq_glb(root, rel, &mut |msg| ctx.fail(msg));
     }
 
-    let mut oa_catalog_len = 0usize;
-    let mut oa_muscle_count = 0usize;
-    let catalog_rel = "src/data/biomechanics/open-anatomy-catalog.json";
-    if !root.join(catalog_rel).exists() {
-        ctx.fail(format!("MISS {catalog_rel}"));
-    } else {
-        match fs::read_to_string(root.join(catalog_rel))
-            .map_err(|e| e.to_string())
-            .and_then(|t| serde_json::from_str::<Value>(&t).map_err(|e| e.to_string()))
-        {
-            Ok(v) => match v.as_array() {
-                Some(arr) => {
-                    oa_catalog_len = arr.len();
-                    if oa_catalog_len < 147 {
-                        ctx.fail(format!("{catalog_rel}: структур {oa_catalog_len} < 147"));
-                    }
-                    oa_muscle_count = arr
-                        .iter()
-                        .filter(|e| e.get("system").and_then(|s| s.as_str()) == Some("muscles"))
-                        .count();
-                    if oa_muscle_count < 41 {
-                        ctx.fail(format!("{catalog_rel}: групп мышц {oa_muscle_count} < 41"));
-                    }
-                    let mut seen = std::collections::HashSet::new();
-                    let mut empty_keys = 0usize;
-                    let mut dup_keys: Vec<String> = Vec::new();
-                    for e in arr {
-                        let key = e.get("key").and_then(|k| k.as_str()).unwrap_or("").trim();
-                        if key.is_empty() {
-                            empty_keys += 1;
-                        } else if !seen.insert(key.to_string()) {
-                            dup_keys.push(key.to_string());
-                        }
-                    }
-                    if empty_keys > 0 {
-                        ctx.fail(format!("{catalog_rel}: пустых key — {empty_keys}"));
-                    }
-                    if !dup_keys.is_empty() {
-                        let first5: Vec<&str> =
-                            dup_keys.iter().take(5).map(|s| s.as_str()).collect();
-                        ctx.fail(format!(
-                            "{catalog_rel}: дублирующиеся key: {}",
-                            first5.join(", ")
-                        ));
-                    }
-                }
-                None => ctx.fail(format!("{catalog_rel}: ожидался JSON-массив")),
-            },
-            Err(e) => ctx.fail(format!("{catalog_rel} невалиден: {e}")),
-        }
-    }
-
-    let attr_rel = "public/models/OPEN_ANATOMY_ATTRIBUTION.md";
-    if !root.join(attr_rel).exists() {
-        ctx.fail(format!("MISS {attr_rel}"));
-    } else {
-        match fs::read_to_string(root.join(attr_rel)) {
-            Ok(text) => {
-                for needle in ["CC BY 4.0", "BodyParts3D", "MakeHuman"] {
-                    if !text.contains(needle) {
-                        ctx.fail(format!("{attr_rel}: нет «{needle}»"));
-                    }
-                }
-            }
-            Err(e) => ctx.fail(format!("{attr_rel}: не читается: {e}")),
-        }
-    }
+    let (oa_catalog_len, oa_muscle_count) = check_hq_catalog(root, &mut |msg| ctx.fail(msg));
+    check_hq_attribution(root, &mut |msg| ctx.fail(msg));
 
     if !ctx.fails.is_empty() {
         eprintln!("[verify-biomechanics-guards] FAIL:");
@@ -565,4 +575,398 @@ pub fn run(root: &Path) -> i32 {
         oa_muscle_count
     );
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    /// Временный корень теста: удаляет каталог при drop (в т.ч. при panic в assert).
+    struct TempRoot(PathBuf);
+
+    impl std::ops::Deref for TempRoot {
+        type Target = Path;
+        fn deref(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl AsRef<Path> for TempRoot {
+        fn as_ref(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TempRoot {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn temp_root(name: &str) -> TempRoot {
+        let dir =
+            std::env::temp_dir().join(format!("he-verify-biomech-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("public/models")).unwrap();
+        fs::create_dir_all(dir.join("src/data/biomechanics")).unwrap();
+        TempRoot(dir)
+    }
+
+    fn make_glb(json: &str) -> Vec<u8> {
+        let mut json_bytes = json.as_bytes().to_vec();
+        while json_bytes.len() % 4 != 0 {
+            json_bytes.push(b' ');
+        }
+        let chunk_len = json_bytes.len() as u32;
+        let total_len = 12u32 + 8u32 + chunk_len;
+        let mut out = Vec::with_capacity(total_len as usize);
+        out.extend_from_slice(b"glTF");
+        out.extend_from_slice(&2u32.to_le_bytes());
+        out.extend_from_slice(&total_len.to_le_bytes());
+        out.extend_from_slice(&chunk_len.to_le_bytes());
+        out.extend_from_slice(&0x4E4F534Au32.to_le_bytes());
+        out.extend_from_slice(&json_bytes);
+        out
+    }
+
+    fn valid_hq_json(meshes: usize, ext: &[&str]) -> String {
+        let mesh_items = vec!["{}"; meshes].join(",");
+        let ext_items = ext
+            .iter()
+            .map(|e| format!("\"{e}\""))
+            .collect::<Vec<_>>()
+            .join(",");
+        format!(
+            "{{\"asset\":{{\"version\":\"2.0\"}},\"meshes\":[{mesh_items}],\"extensionsUsed\":[{ext_items}]}}"
+        )
+    }
+
+    fn make_catalog(len: usize, muscles: usize) -> String {
+        let items: Vec<String> = (0..len)
+            .map(|i| {
+                let system = if i < muscles { "muscles" } else { "skin" };
+                format!("{{\"key\":\"k{i}\",\"system\":\"{system}\"}}")
+            })
+            .collect();
+        format!("[{}]", items.join(","))
+    }
+
+    fn write_glb(root: &Path, rel: &str, bytes: &[u8]) {
+        fs::write(root.join(rel), bytes).unwrap();
+    }
+
+    fn write_catalog(root: &Path, json: &str) {
+        fs::write(
+            root.join("src/data/biomechanics/open-anatomy-catalog.json"),
+            json,
+        )
+        .unwrap();
+    }
+
+    fn run_glb(root: &Path, rel: &str) -> (usize, Vec<String>) {
+        let mut fails = Vec::new();
+        let meshes = check_hq_glb(root, rel, &mut |msg| fails.push(msg));
+        (meshes, fails)
+    }
+
+    fn run_catalog(root: &Path) -> ((usize, usize), Vec<String>) {
+        let mut fails = Vec::new();
+        let counts = check_hq_catalog(root, &mut |msg| fails.push(msg));
+        (counts, fails)
+    }
+
+    fn run_attribution(root: &Path) -> Vec<String> {
+        let mut fails = Vec::new();
+        check_hq_attribution(root, &mut |msg| fails.push(msg));
+        fails
+    }
+
+    #[test]
+    fn glb_header_ok_accepts_valid_and_rejects_truncated_or_bad_fields() {
+        let ok = make_glb("{}");
+        assert!(glb_header_ok(&ok));
+        assert!(!glb_header_ok(&[]));
+        assert!(!glb_header_ok(&[b'g', b'l', b'T', b'F', 2, 0, 0, 0]));
+        assert!(!glb_header_ok(&ok[..19]));
+    }
+
+    #[test]
+    fn hq_glb_happy_path_returns_mesh_count_and_no_fails() {
+        let root = temp_root("glb-ok");
+        let rel = "public/models/open-anatomy-male.glb";
+        let json = valid_hq_json(120, &["EXT_meshopt_compression", "KHR_mesh_quantization"]);
+        write_glb(&root, rel, &make_glb(&json));
+        let (meshes, fails) = run_glb(&root, rel);
+        assert_eq!(meshes, 120);
+        assert!(fails.is_empty(), "unexpected fails: {fails:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hq_glb_truncated_8_and_19_bytes_fail_without_panic() {
+        let root = temp_root("glb-truncated");
+        let rel = "public/models/open-anatomy-male.glb";
+        let version2 = [b'g', b'l', b'T', b'F', 2, 0, 0, 0];
+        let mut nineteen = version2.to_vec();
+        nineteen.resize(19, 0);
+        for bytes in [version2.to_vec(), nineteen] {
+            assert!(!glb_header_ok(&bytes));
+            write_glb(&root, rel, &bytes);
+            let (meshes, fails) = run_glb(&root, rel);
+            assert_eq!(meshes, 0);
+            assert_eq!(
+                fails,
+                vec![format!("{rel}: невалидный glTF 2.0 заголовок/JSON-чанк")]
+            );
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hq_glb_wrong_magic_and_wrong_chunk_type_fail() {
+        let root = temp_root("glb-bad-header");
+        let rel = "public/models/open-anatomy-male.glb";
+        let json = valid_hq_json(120, &["EXT_meshopt_compression", "KHR_mesh_quantization"]);
+
+        let mut wrong_magic = make_glb(&json);
+        wrong_magic[0..4].copy_from_slice(b"XXXX");
+        assert!(!glb_header_ok(&wrong_magic));
+        write_glb(&root, rel, &wrong_magic);
+        let (meshes, fails) = run_glb(&root, rel);
+        assert_eq!(meshes, 0);
+        assert_eq!(
+            fails,
+            vec![format!("{rel}: невалидный glTF 2.0 заголовок/JSON-чанк")]
+        );
+
+        let mut wrong_chunk = make_glb(&json);
+        wrong_chunk[16..20].copy_from_slice(&0x004E4942u32.to_le_bytes());
+        assert!(!glb_header_ok(&wrong_chunk));
+        write_glb(&root, rel, &wrong_chunk);
+        let (meshes, fails) = run_glb(&root, rel);
+        assert_eq!(meshes, 0);
+        assert_eq!(
+            fails,
+            vec![format!("{rel}: невалидный glTF 2.0 заголовок/JSON-чанк")]
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hq_glb_invalid_json_chunk_fails() {
+        let root = temp_root("glb-bad-json");
+        let rel = "public/models/open-anatomy-male.glb";
+        write_glb(&root, rel, &make_glb("{not json"));
+        let (meshes, fails) = run_glb(&root, rel);
+        assert_eq!(meshes, 0);
+        assert_eq!(fails.len(), 1, "{fails:?}");
+        assert!(
+            fails[0].starts_with(&format!("{rel}: JSON-чанк невалиден: ")),
+            "{fails:?}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hq_glb_mesh_threshold_119_fails_and_121_passes() {
+        let root = temp_root("glb-meshes");
+        let rel = "public/models/open-anatomy-male.glb";
+        let ext = ["EXT_meshopt_compression", "KHR_mesh_quantization"];
+
+        write_glb(&root, rel, &make_glb(&valid_hq_json(119, &ext)));
+        let (meshes, fails) = run_glb(&root, rel);
+        assert_eq!(meshes, 119);
+        assert_eq!(fails, vec![format!("{rel}: мешей 119 < 120")]);
+
+        write_glb(&root, rel, &make_glb(&valid_hq_json(121, &ext)));
+        let (meshes, fails) = run_glb(&root, rel);
+        assert_eq!(meshes, 121);
+        assert!(fails.is_empty(), "unexpected fails: {fails:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hq_glb_missing_extensions_are_named() {
+        let root = temp_root("glb-extensions");
+        let rel = "public/models/open-anatomy-male.glb";
+
+        write_glb(
+            &root,
+            rel,
+            &make_glb(&valid_hq_json(120, &["KHR_mesh_quantization"])),
+        );
+        let (meshes, fails) = run_glb(&root, rel);
+        assert_eq!(meshes, 120);
+        assert_eq!(fails.len(), 1, "{fails:?}");
+        assert!(
+            fails[0].contains("extensionsUsed не содержит EXT_meshopt_compression"),
+            "{fails:?}"
+        );
+
+        write_glb(
+            &root,
+            rel,
+            &make_glb(&valid_hq_json(120, &["EXT_meshopt_compression"])),
+        );
+        let (meshes, fails) = run_glb(&root, rel);
+        assert_eq!(meshes, 120);
+        assert_eq!(fails.len(), 1, "{fails:?}");
+        assert!(
+            fails[0].contains("extensionsUsed не содержит KHR_mesh_quantization"),
+            "{fails:?}"
+        );
+
+        write_glb(&root, rel, &make_glb(&valid_hq_json(120, &[])));
+        let (_, fails) = run_glb(&root, rel);
+        assert_eq!(fails.len(), 2, "{fails:?}");
+        assert!(fails.iter().any(|f| f.contains("EXT_meshopt_compression")));
+        assert!(fails.iter().any(|f| f.contains("KHR_mesh_quantization")));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hq_glb_missing_file_reports_miss() {
+        let root = temp_root("glb-missing");
+        let rel = "public/models/open-anatomy-female.glb";
+        let (meshes, fails) = run_glb(&root, rel);
+        assert_eq!(meshes, 0);
+        assert_eq!(fails, vec![format!("MISS {rel}")]);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hq_catalog_valid_147_structures_41_muscle_groups() {
+        let root = temp_root("catalog-ok");
+        write_catalog(&root, &make_catalog(147, 41));
+        let ((len, muscles), fails) = run_catalog(&root);
+        assert_eq!((len, muscles), (147, 41));
+        assert!(fails.is_empty(), "unexpected fails: {fails:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hq_catalog_duplicate_key_is_reported() {
+        let root = temp_root("catalog-dup");
+        let json = make_catalog(147, 41).replace("\"k146\"", "\"k0\"");
+        write_catalog(&root, &json);
+        let ((len, muscles), fails) = run_catalog(&root);
+        assert_eq!((len, muscles), (147, 41));
+        assert_eq!(fails.len(), 1, "{fails:?}");
+        assert!(fails[0].contains("дублирующиеся key"), "{fails:?}");
+        assert!(fails[0].contains("k0"), "{fails:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hq_catalog_empty_key_is_reported() {
+        let root = temp_root("catalog-empty-key");
+        let json = make_catalog(147, 41).replace("\"k146\"", "\"\"");
+        write_catalog(&root, &json);
+        let ((len, muscles), fails) = run_catalog(&root);
+        assert_eq!((len, muscles), (147, 41));
+        assert_eq!(fails.len(), 1, "{fails:?}");
+        assert!(fails[0].contains("пустых key"), "{fails:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hq_catalog_too_short_and_too_few_muscles() {
+        let root = temp_root("catalog-thresholds");
+        let rel = "src/data/biomechanics/open-anatomy-catalog.json";
+
+        write_catalog(&root, &make_catalog(146, 41));
+        let ((len, muscles), fails) = run_catalog(&root);
+        assert_eq!((len, muscles), (146, 41));
+        assert_eq!(fails, vec![format!("{rel}: структур 146 < 147")]);
+
+        write_catalog(&root, &make_catalog(147, 40));
+        let ((len, muscles), fails) = run_catalog(&root);
+        assert_eq!((len, muscles), (147, 40));
+        assert_eq!(fails, vec![format!("{rel}: групп мышц 40 < 41")]);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hq_catalog_not_array_and_invalid_json() {
+        let root = temp_root("catalog-malformed");
+        let rel = "src/data/biomechanics/open-anatomy-catalog.json";
+
+        write_catalog(&root, "{}");
+        let ((len, muscles), fails) = run_catalog(&root);
+        assert_eq!((len, muscles), (0, 0));
+        assert_eq!(fails, vec![format!("{rel}: ожидался JSON-массив")]);
+
+        write_catalog(&root, "[not valid");
+        let ((len, muscles), fails) = run_catalog(&root);
+        assert_eq!((len, muscles), (0, 0));
+        assert_eq!(fails.len(), 1, "{fails:?}");
+        assert!(
+            fails[0].starts_with(&format!("{rel} невалиден: ")),
+            "{fails:?}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hq_catalog_missing_file_reports_miss() {
+        let root = temp_root("catalog-missing");
+        let ((len, muscles), fails) = run_catalog(&root);
+        assert_eq!((len, muscles), (0, 0));
+        assert_eq!(
+            fails,
+            vec!["MISS src/data/biomechanics/open-anatomy-catalog.json".to_string()]
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hq_attribution_missing_file_reports_miss() {
+        let root = temp_root("attr-missing");
+        let fails = run_attribution(&root);
+        assert_eq!(
+            fails,
+            vec!["MISS public/models/OPEN_ANATOMY_ATTRIBUTION.md".to_string()]
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hq_attribution_requires_cc_by_and_sources() {
+        let root = temp_root("attr-needles");
+        let rel = "public/models/OPEN_ANATOMY_ATTRIBUTION.md";
+
+        fs::write(root.join(rel), "BodyParts3D HuBMAP MakeHuman").unwrap();
+        let fails = run_attribution(&root);
+        assert_eq!(fails.len(), 1, "{fails:?}");
+        assert!(fails[0].contains("нет «CC BY 4.0»"), "{fails:?}");
+
+        fs::write(root.join(rel), "CC BY 4.0 — HuBMAP").unwrap();
+        let fails = run_attribution(&root);
+        assert_eq!(fails.len(), 2, "{fails:?}");
+        assert!(
+            fails.iter().any(|f| f.contains("нет «BodyParts3D»")),
+            "{fails:?}"
+        );
+        assert!(
+            fails.iter().any(|f| f.contains("нет «MakeHuman»")),
+            "{fails:?}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hq_attribution_full_text_passes() {
+        let root = temp_root("attr-ok");
+        let rel = "public/models/OPEN_ANATOMY_ATTRIBUTION.md";
+        fs::write(
+            root.join(rel),
+            "Open Anatomy 3D — CC BY 4.0\nSources: BodyParts3D (DBCLS), HuBMAP, MakeHuman.",
+        )
+        .unwrap();
+        let fails = run_attribution(&root);
+        assert!(fails.is_empty(), "unexpected fails: {fails:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
 }

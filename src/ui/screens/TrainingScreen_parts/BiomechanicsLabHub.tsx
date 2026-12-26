@@ -1229,7 +1229,7 @@ export const BiomechanicsLabHub: React.FC = () => {
 
           {simMode === 'fullbody' ? (
             <div data-biomech-motion-sim-block="true">
-              <BiomechanicsMotionSim />
+              <BiomechanicsMotionSim anthropometry={anthropometry} />
             </div>
           ) : (
             <>

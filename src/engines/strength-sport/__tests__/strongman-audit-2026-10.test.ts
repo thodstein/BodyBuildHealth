@@ -96,7 +96,7 @@ describe('P0-1: дат-тейпер (per-event cessation) реально при�
     expect(Math.min(...rirs)).toBeGreaterThanOrEqual(2);
   });
 
-  it('WL-режим: тапер 4 дня → ×0.60 sets ×0.90 вес RIR 2', () => {
+  it('WL-режим: дат-тейпер по таблице cessation → RIR 2 и подпись тейпера', () => {
     const start = new Date();
     start.setDate(start.getDate() + 1);
     const comp = new Date(start);

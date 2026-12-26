@@ -7,6 +7,7 @@ import {
   armPedSummaryRu,
 } from '../../../engines/arm/arm-ped-context.engine';
 import { matchPharmaSubstance } from '../../../engines/arm/arm-pharma-bridge';
+import { useLocale } from '../../../data/interactions-labels';
 import { ARM_PED_PHASE_RU, armRu } from './arm-labels-ru';
 import { ArmBadge, ArmNotice } from './arm-ui-states';
 
@@ -30,24 +31,47 @@ const PED_RULE_RU: Record<string, string> = {
   'arm_ped:course_intensity:heavy': 'интенсивность: высокая',
 };
 
-function pedRuleRu(rule: string): string {
+const PED_RULE_EN: Record<string, string> = {
+  'arm_ped:no_boost': 'no PED boost',
+  'arm_ped:age_gate': '18+ age gate',
+  'arm_ped:status:none': 'status: not taking',
+  'arm_ped:status:declined': 'status: response hidden',
+  'arm_ped:status:declared': 'status: taking (declared)',
+  'arm_ped:phase:off': 'phase: off-cycle',
+  'arm_ped:phase:on_course': 'phase: on cycle',
+  'arm_ped:phase:cruise': 'phase: cruise/bridge',
+  'arm_ped:phase:trt': 'phase: TRT',
+  'arm_ped:phase:pct': 'phase: PCT',
+  'arm_ped:phase:unknown': 'phase not specified',
+  'arm_ped:unknown_substance:blocked': 'unknown substance — boost blocked',
+  'arm_ped:boost': 'PED boost (existing training heuristic)',
+  'arm_ped:heuristic:adaptForPEDs': 'adaptForPEDs heuristic',
+  'arm_ped:course_intensity:mild': 'intensity: mild',
+  'arm_ped:course_intensity:moderate': 'intensity: moderate',
+  'arm_ped:course_intensity:heavy': 'intensity: high',
+};
+
+function pedRuleLabel(rule: string, locale: 'ru' | 'en' = 'ru'): string {
   const key = String(rule || '');
-  if (PED_RULE_RU[key]) return PED_RULE_RU[key];
-  if (key.startsWith('arm_ped:phase:')) return `фаза: ${armRu(ARM_PED_PHASE_RU, key.slice('arm_ped:phase:'.length))}`;
-  if (key.startsWith('arm_ped:status:')) return 'статус ПЭД учтён';
-  return 'правило ПЭД';
+  const en = locale === 'en';
+  const map = en ? PED_RULE_EN : PED_RULE_RU;
+  if (map[key]) return map[key];
+  if (key.startsWith('arm_ped:phase:'))
+    return `${en ? 'phase' : 'фаза'}: ${armRu(ARM_PED_PHASE_RU, key.slice('arm_ped:phase:'.length))}`;
+  if (key.startsWith('arm_ped:status:')) return en ? 'PED status accounted for' : 'статус ПЭД учтён';
+  return en ? 'PED rule' : 'правило ПЭД';
 }
 
 type PedStatus = 'none' | 'declared' | 'declined';
 type PedPhase = 'off' | 'on_course' | 'cruise' | 'trt' | 'pct' | 'unknown';
 
-const PHASES: Array<{ id: PedPhase; label: string }> = [
-  { id: 'off', label: 'Вне курса' },
-  { id: 'on_course', label: 'Курс' },
-  { id: 'cruise', label: 'Круиз/мост' },
-  { id: 'trt', label: 'ТЗТ' },
-  { id: 'pct', label: 'ПКТ' },
-  { id: 'unknown', label: 'Не знаю' },
+const PHASES: Array<{ id: PedPhase; ru: string; en: string }> = [
+  { id: 'off', ru: 'Вне курса', en: 'Off-cycle' },
+  { id: 'on_course', ru: 'Курс', en: 'On cycle' },
+  { id: 'cruise', ru: 'Круиз/мост', en: 'Cruise / bridge' },
+  { id: 'trt', ru: 'ТЗТ', en: 'TRT' },
+  { id: 'pct', ru: 'ПКТ', en: 'PCT' },
+  { id: 'unknown', ru: 'Не знаю', en: 'Not sure' },
 ];
 
 export interface ArmPedUiPatch {
@@ -116,13 +140,15 @@ function useArmPedState(props: { ageYears?: number; sex?: string; initial?: Part
 }
 
 function PedStatusChooser(props: { status: PedStatus; onChange: (s: PedStatus) => void }) {
+  const locale = useLocale();
+  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
   const opts: Array<{ id: PedStatus; label: string }> = [
-    { id: 'none', label: 'Не принимаю' },
-    { id: 'declared', label: 'Принимаю — указать' },
-    { id: 'declined', label: 'Не хочу отвечать' },
+    { id: 'none', label: t('Не принимаю', 'Not taking') },
+    { id: 'declared', label: t('Принимаю — указать', 'Taking — specify') },
+    { id: 'declined', label: t('Не хочу отвечать', 'Prefer not to answer') },
   ];
   return (
-    <div className="av2-row" role="group" aria-label="ПЭД-контекст: статус">
+    <div className="av2-row" role="group" aria-label={t('ПЭД-контекст: статус', 'PED context: status')}>
       {opts.map((o) => (
         <button
           key={o.id}
@@ -153,6 +179,8 @@ function PedFlags(props: { flags: ReturnType<typeof armPedSafetyFlags> }) {
 
 function PedSubstancesEditor(props: { state: ReturnType<typeof useArmPedState> }) {
   const s = props.state;
+  const locale = useLocale();
+  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
   return (
     <div className="av2-stack" style={{ marginTop: 8 }}>
       <div className="av2-row">
@@ -161,11 +189,11 @@ function PedSubstancesEditor(props: { state: ReturnType<typeof useArmPedState> }
           style={{ flex: '1 1 200px' }}
           value={s.query}
           onChange={(e) => s.setQuery(e.target.value)}
-          placeholder="Название вещества (поиск по фарма-базе)"
-          aria-label="Название вещества"
+          placeholder={t('Название вещества (поиск по фарма-базе)', 'Substance name (search the pharma database)')}
+          aria-label={t('Название вещества', 'Substance name')}
         />
         <button type="button" className="av2-btn" onClick={s.addSubstance}>
-          Добавить
+          {t('Добавить', 'Add')}
         </button>
       </div>
       {s.substances.length ? (
@@ -174,21 +202,26 @@ function PedSubstancesEditor(props: { state: ReturnType<typeof useArmPedState> }
             <li key={`${sub.name}-${i}`} className="av2-row">
               <span>{sub.name}</span>
               <ArmBadge tone={sub.matched ? 'ok' : 'warn'}>
-                {sub.matched ? sub.class || 'класс' : 'не распознано'}
+                {sub.matched ? sub.class || t('класс', 'class') : t('не распознано', 'not recognized')}
               </ArmBadge>
               <button
                 type="button"
                 className="av2-btn av2-btn-ghost"
                 onClick={() => s.setSubstances((prev) => prev.filter((_, idx) => idx !== i))}
-                aria-label={`Убрать ${sub.name}`}
+                aria-label={t(`Убрать ${sub.name}`, `Remove ${sub.name}`)}
               >
-                Убрать
+                {t('Убрать', 'Remove')}
               </button>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="av2-sub">Вещества не указаны. Дозы в ARM не вводятся и не рассчитываются.</p>
+        <p className="av2-sub">
+          {t(
+            'Вещества не указаны. Дозы в ARM не вводятся и не рассчитываются.',
+            'No substances listed. ARM does not enter or calculate doses.',
+          )}
+        </p>
       )}
     </div>
   );
@@ -201,6 +234,8 @@ export function ArmPedCard(props: {
   initial?: Partial<ArmPedUiPatch>;
   onChange?: (patch: ArmPedUiPatch) => void;
 }) {
+  const locale = useLocale();
+  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
   const s = useArmPedState(props);
   useEffect(() => {
     props.onChange?.({
@@ -214,26 +249,30 @@ export function ArmPedCard(props: {
   if (props.ageYears != null && Number(props.ageYears) < 18) {
     return (
       <div className="av2-card" data-arm="v2-ped-card">
-        <h3 className="av2-card-title">Фарма-контекст</h3>
+        <h3 className="av2-card-title">{t('Фарма-контекст', 'Pharma context')}</h3>
         <ArmNotice tone="warn">
-          Возраст до 18 лет: ПЭД-контекст в планировщике недоступен. Обсудите тренировки и здоровье со специалистом;
-          никакие препараты не рекомендуются.
+          {t(
+            'Возраст до 18 лет: ПЭД-контекст в планировщике недоступен. Обсудите тренировки и здоровье со специалистом; никакие препараты не рекомендуются.',
+            'Under 18: PED context is unavailable in the planner. Discuss training and health with a specialist; no drugs are recommended.',
+          )}
         </ArmNotice>
       </div>
     );
   }
   return (
     <div className="av2-card" data-arm="v2-ped-card">
-      <h3 className="av2-card-title">Фарма-контекст (необязательно)</h3>
+      <h3 className="av2-card-title">{t('Фарма-контекст (необязательно)', 'Pharma context (optional)')}</h3>
       <p className="av2-sub">
-        ARM не назначает препараты и не рассчитывает дозы. Контекст влияет только на тренировочные
-        допущения/предупреждения.
+        {t(
+          'ARM не назначает препараты и не рассчитывает дозы. Контекст влияет только на тренировочные допущения/предупреждения.',
+          'ARM does not prescribe drugs or calculate doses. The context only affects training assumptions/warnings.',
+        )}
       </p>
       <PedStatusChooser status={s.status} onChange={s.setStatus} />
       {s.status === 'declined' ? <ArmNotice tone="info">{s.summary}</ArmNotice> : null}
       {s.status === 'declared' ? (
         <div className="av2-stack" style={{ marginTop: 8 }}>
-          <div className="av2-row" role="group" aria-label="Фаза фарма-контекста">
+          <div className="av2-row" role="group" aria-label={t('Фаза фарма-контекста', 'Pharma context phase')}>
             {PHASES.map((p) => (
               <button
                 key={p.id}
@@ -242,19 +281,19 @@ export function ArmPedCard(props: {
                 aria-pressed={s.phase === p.id}
                 onClick={() => s.setPhase(p.id)}
               >
-                {p.label}
+                {t(p.ru, p.en)}
               </button>
             ))}
           </div>
-          <div className="av2-row" role="group" aria-label="Интенсивность (необязательно)">
+          <div className="av2-row" role="group" aria-label={t('Интенсивность (необязательно)', 'Intensity (optional)')}>
             {(
               [
-                ['', 'Не указывать'],
-                ['mild', 'Мягкая'],
-                ['moderate', 'Средняя'],
-                ['heavy', 'Высокая'],
+                ['', 'Не указывать', 'Not specified'],
+                ['mild', 'Мягкая', 'Mild'],
+                ['moderate', 'Средняя', 'Moderate'],
+                ['heavy', 'Высокая', 'High'],
               ] as const
-            ).map(([id, label]) => (
+            ).map(([id, labelRu, labelEn]) => (
               <button
                 key={id}
                 type="button"
@@ -262,7 +301,7 @@ export function ArmPedCard(props: {
                 aria-pressed={s.intensity === id}
                 onClick={() => s.setIntensity(id as any)}
               >
-                {label}
+                {t(labelRu, labelEn)}
               </button>
             ))}
           </div>
@@ -285,6 +324,8 @@ export function ArmPedConsole(props: {
   initial?: Partial<ArmPedUiPatch>;
   onChange?: (patch: ArmPedUiPatch) => void;
 }) {
+  const locale = useLocale();
+  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
   const s = useArmPedState(props);
   useEffect(() => {
     props.onChange?.({
@@ -306,10 +347,12 @@ export function ArmPedConsole(props: {
     return (
       <div data-arm="v2-ped-console">
         <div className="av2-card">
-          <h3 className="av2-card-title">ПЭД и фарма-контекст (Про)</h3>
+          <h3 className="av2-card-title">{t('ПЭД и фарма-контекст (Про)', 'PED and pharma context (Pro)')}</h3>
           <ArmNotice tone="warn">
-            Возраст до 18 лет: ПЭД-контекст в планировщике недоступен. Обсудите тренировки и здоровье со специалистом;
-            никакие препараты не рекомендуются.
+            {t(
+              'Возраст до 18 лет: ПЭД-контекст в планировщике недоступен. Обсудите тренировки и здоровье со специалистом; никакие препараты не рекомендуются.',
+              'Under 18: PED context is unavailable in the planner. Discuss training and health with a specialist; no drugs are recommended.',
+            )}
           </ArmNotice>
         </div>
       </div>
@@ -318,17 +361,18 @@ export function ArmPedConsole(props: {
   return (
     <div data-arm="v2-ped-console">
       <div className="av2-card">
-        <h3 className="av2-card-title">ПЭД и фарма-контекст (Про)</h3>
+        <h3 className="av2-card-title">{t('ПЭД и фарма-контекст (Про)', 'PED and pharma context (Pro)')}</h3>
         <ArmNotice tone="warn">
-          Безопасная интеграция: только чтение/контекст и существующие тренировочные эвристики. Дозы не вводятся, не
-          рекомендуются и не рассчитываются. Офф-лейбл (off-label) — обсудите с врачом. Проверяйте WADA Prohibited List
-          и правила WAF перед стартом.
+          {t(
+            'Безопасная интеграция: только чтение/контекст и существующие тренировочные эвристики. Дозы не вводятся, не рекомендуются и не рассчитываются. Офф-лейбл (off-label) — обсудите с врачом. Проверяйте WADA Prohibited List и правила WAF перед стартом.',
+            'Safe integration: read-only/context and existing training heuristics only. Doses are not entered, recommended or calculated. Off-label use — discuss with a doctor. Check the WADA Prohibited List and WAF rules before starting.',
+          )}
         </ArmNotice>
         <PedStatusChooser status={s.status} onChange={s.setStatus} />
         {s.status === 'declined' ? <ArmNotice tone="info">{s.summary}</ArmNotice> : null}
         {s.status === 'declared' ? (
           <div className="av2-stack" style={{ marginTop: 8 }}>
-            <div className="av2-row" role="group" aria-label="Фаза фарма-контекста">
+            <div className="av2-row" role="group" aria-label={t('Фаза фарма-контекста', 'Pharma context phase')}>
               {PHASES.map((p) => (
                 <button
                   key={p.id}
@@ -337,19 +381,23 @@ export function ArmPedConsole(props: {
                   aria-pressed={s.phase === p.id}
                   onClick={() => s.setPhase(p.id)}
                 >
-                  {p.label}
+                  {t(p.ru, p.en)}
                 </button>
               ))}
             </div>
-            <div className="av2-row" role="group" aria-label="Интенсивность (необязательно)">
+            <div
+              className="av2-row"
+              role="group"
+              aria-label={t('Интенсивность (необязательно)', 'Intensity (optional)')}
+            >
               {(
                 [
-                  ['', 'Не указывать'],
-                  ['mild', 'Мягкая'],
-                  ['moderate', 'Средняя'],
-                  ['heavy', 'Высокая'],
+                  ['', 'Не указывать', 'Not specified'],
+                  ['mild', 'Мягкая', 'Mild'],
+                  ['moderate', 'Средняя', 'Moderate'],
+                  ['heavy', 'Высокая', 'High'],
                 ] as const
-              ).map(([id, label]) => (
+              ).map(([id, labelRu, labelEn]) => (
                 <button
                   key={id}
                   type="button"
@@ -357,7 +405,7 @@ export function ArmPedConsole(props: {
                   aria-pressed={s.intensity === id}
                   onClick={() => s.setIntensity(id as any)}
                 >
-                  {label}
+                  {t(labelRu, labelEn)}
                 </button>
               ))}
             </div>
@@ -374,7 +422,7 @@ export function ArmPedConsole(props: {
                   s.setQuery('');
                 }}
               >
-                Очистить ПЭД-данные
+                {t('Очистить ПЭД-данные', 'Clear PED data')}
               </button>
             </div>
           </div>
@@ -385,25 +433,29 @@ export function ArmPedConsole(props: {
         <PedFlags flags={s.flags} />
         {preview ? (
           <div className="av2-notice" data-arm="v2-ped-impact">
-            <strong>Влияние на план:</strong> фаза{' '}
-            {armRu(ARM_PED_PHASE_RU, preview.effective.armPedPhase, 'не указана')}; существующий PED-буст{' '}
+            <strong>{t('Влияние на план:', 'Impact on plan:')}</strong> {t('фаза', 'phase')}{' '}
+            {armRu(ARM_PED_PHASE_RU, preview.effective.armPedPhase, t('не указана', 'not specified'))};{' '}
+            {t('существующий PED-буст', 'existing PED boost')}{' '}
             {preview.effective.pedBoostAllowed
-              ? 'разрешён (только существующие эвристики, с пометкой)'
-              : 'отключён (×1.00)'}
-            .{preview.appliedRules.length ? ` Правила: ${preview.appliedRules.map(pedRuleRu).join(', ')}.` : ''}
+              ? t('разрешён (только существующие эвристики, с пометкой)', 'allowed (existing heuristics only, flagged)')
+              : t('отключён (×1.00)', 'disabled (×1.00)')}
+            .
+            {preview.appliedRules.length
+              ? ` ${t('Правила', 'Rules')}: ${preview.appliedRules.map((r) => pedRuleLabel(r, locale)).join(', ')}.`
+              : ''}
           </div>
         ) : null}
         {Array.isArray(s.ctx?.sources) && s.ctx.sources.length ? (
           <details>
-            <summary className="av2-cap">Источники и дата проверки</summary>
+            <summary className="av2-cap">{t('Источники и дата проверки', 'Sources and check date')}</summary>
             <ul className="av2-cap">
               {s.ctx.sources.map((src: any, i: number) => (
                 <li key={i}>
-                  {src.label || src.title || 'Источник'}
+                  {src.label || src.title || t('Источник', 'Source')}
                   {src.pmid ? ` · PMID ${src.pmid}` : ''}
                   {src.doi ? ` · DOI ${src.doi}` : ''}
                   {src.url ? ` · ${src.url}` : ''}
-                  {src.checkedAt ? ` · проверено ${src.checkedAt}` : ''}
+                  {src.checkedAt ? ` · ${t('проверено', 'checked')} ${src.checkedAt}` : ''}
                 </li>
               ))}
             </ul>

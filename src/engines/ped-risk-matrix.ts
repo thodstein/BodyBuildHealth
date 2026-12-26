@@ -67,6 +67,10 @@ export interface PedRiskAssessment {
   hematoBoosterTier: 0 | 1 | 2 | 3;
   triggeredBy: string[];
   perSubstance: PedSubstanceRisk[];
+  /** id'ы, для которых findRule не нашёл правило (их вклад в риск = 0, не «нет риска»). */
+  unmodeled: string[];
+  /** ok — все id смоделированы; partial — часть; no_data — ни один не смоделирован. */
+  riskStatus: 'ok' | 'partial' | 'no_data';
   // Residual risk fields (заполняются computeResidualRisk)
   grossNeuroTier?: 0 | 1 | 2 | 3;
   grossJointsTier?: 0 | 1 | 2 | 3;
@@ -681,11 +685,15 @@ export function assessPedRisk(
       hematoBoosterTier: level === 'max' ? 1 : 0,
       triggeredBy: [],
       perSubstance: [],
+      unmodeled: [],
+      riskStatus: 'ok',
     };
   }
 
   // 1. Оценка каждого PED
   const perSubstance: PedSubstanceRisk[] = [];
+  const unmodeled: string[] = [];
+  const unmodeledSeen = new Set<string>();
   let aggNeuro: PedRisk = 'none';
   let aggJoints: PedRisk = 'none';
   let aggHemato: PedRisk = 'none';
@@ -701,7 +709,17 @@ export function assessPedRisk(
 
   for (const ped of pedDoses) {
     const found = findRule(ped);
-    if (!found) continue;
+    if (!found) {
+      // Не смоделированный id: сохраняем исходный id (или канон, если raw пуст),
+      // уникально — чтобы UI/отчёт показали «не рассчитано/неполный», а не «нет риска».
+      const rawId = typeof ped?.id === 'string' ? ped.id : '';
+      const id = rawId.trim() ? rawId : resolvePedAlias(rawId);
+      if (id && !unmodeledSeen.has(id)) {
+        unmodeledSeen.add(id);
+        unmodeled.push(id);
+      }
+      continue;
+    }
     const { rule, matchedBy } = found;
     const { dose, unit } = normalizeDose(ped, rule);
     const { neuro, joints, hemato, hepatic, cardio, renal, reproductive } = applyDoseTier(rule, dose);
@@ -855,6 +873,8 @@ export function assessPedRisk(
   const neuroTier = riskToTier(aggNeuro, level, 'neuro');
   const jointsTier = riskToTier(aggJoints, level, 'joints');
   const hematoTier = riskToTier(aggHemato, level, 'hemato');
+  const riskStatus: PedRiskAssessment['riskStatus'] =
+    unmodeled.length === 0 ? 'ok' : perSubstance.length > 0 ? 'partial' : 'no_data';
 
   return {
     ...femaleFields,
@@ -870,6 +890,8 @@ export function assessPedRisk(
     hematoBoosterTier: hematoTier,
     triggeredBy: Array.from(new Set(reasons)),
     perSubstance,
+    unmodeled,
+    riskStatus,
   };
 }
 

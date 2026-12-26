@@ -179,7 +179,7 @@ describe('проход 82: женские ЛГ и ФСГ — по фазе, бе
   it('ЛГ 20 в лютеиновую — внутри 5–25, значка нет; мужчине та же 20 — «критично»', () => {
     expect(female('LH', 20)).toBeUndefined();
     expect(interp('LH', 20, 'male')?.status).toBe('critical_high');
-    expect(interp('LH', 20, 'male')?.mechanism).toBe('HPTA_SUPPRESSION');
+    expect(interp('LH', 20, 'male')?.mechanism).toBe('PRIMARY_HYPOGONADISM');
   });
 
   it('ЛГ 60 (пик овуляции) женщине не «критично»: мужского порога 15 у неё нет', () => {

@@ -442,6 +442,14 @@ function resolveCompetitionCut(input: ArmBuilderInput): ArmCompetitionCutContext
     targetKg: input.targetWeightKg ?? bw,
     weeksOut,
     sex: input.sex || 'male',
+    ...(Number.isFinite(Number((input as any).ageYears)) && (input as any).ageYears != null
+      ? { ageYears: Number((input as any).ageYears) }
+      : {}),
+    ...(Array.isArray((input as any).weightCutMethods) ? { methods: (input as any).weightCutMethods } : {}),
+    ...((input as any).weightCutSupervised != null ? { supervisedByDoctor: !!(input as any).weightCutSupervised } : {}),
+    ...((input as any).weightCutGuardianConsent != null
+      ? { guardianConsent: !!(input as any).weightCutGuardianConsent }
+      : {}),
   });
   return { weeksOut, phase, cut, note: `До старта ${weeksOut} нед (${phase}) · ${cut.note}` };
 }
@@ -634,6 +642,12 @@ export function applyArmPro(input: ArmProInput): ArmProResult {
       rationale.push(cutLine);
       if (ctx.cut) {
         if (ctx.cut.status === 'too_fast') warnings.push(`Сгонка: ${ctx.cut.note}`);
+        if (ctx.cut.status === 'blocked_minor' || ctx.cut.status === 'blocked_unsafe') {
+          warnings.push(`Весогонка заблокирована гейтом безопасности: ${ctx.cut.note}`);
+        } else if (ctx.cut.guard?.status === 'caution') {
+          const cautionLine = ctx.cut.guard.warnings[0] || ctx.cut.guard.notes[0] || ctx.cut.guard.label;
+          if (cautionLine) warnings.push(`Весогонка (осторожно): ${cautionLine}`);
+        }
         // тейпер-подсказка при близком старте (только когда фаза реально рассчитана)
         if (ctx.phase === 'peak' || ctx.phase === 'taper')
           rationale.push('Близкий старт — держите side минимум, только техника+изометрия.');

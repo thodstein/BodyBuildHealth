@@ -4100,11 +4100,11 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           {plan.mode === 'weightlifting' ? (
             <>
               {L(
-                'С датой старта — дат-тейпер ТА: cessation по таблице TAPER_CESSATION_DAYS — классика',
-                'With a meet date — WL date taper: cessation per the TAPER_CESSATION_DAYS table — classic',
+                'С датой старта — дат-тейпер ТА. Cessation ТА: тяжёлая классика (рывок/толчок) по таблице TAPER_CESSATION_DAYS —',
+                'With a meet date — WL date taper. Cessation WL: heavy classic (snatch/clean & jerk) per the TAPER_CESSATION_DAYS table —',
               )}{' '}
               {cessationDaysFor('snatch', sex)}/{cessationDaysFor('clean_and_jerk', sex)}
-              {L(' д, приседы', ' d, squats')} {cessationDaysFor('front_squat', sex)}/
+              {L(' д, приседы —', ' d, squats —')} {cessationDaysFor('front_squat', sex)}/
               {cessationDaysFor('back_squat', sex)}
               {L(' д', ' d')}
               {sex === 'male' ? L(' (мужчинам +1 д к базе таблицы)', ' (+1 d for men vs the table base)') : ''}

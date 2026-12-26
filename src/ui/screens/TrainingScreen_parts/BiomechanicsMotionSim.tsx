@@ -24,11 +24,14 @@ import {
   getFullBodyCatalogStats,
   simulateFullBodyCurve,
   summarizeFullBodyFrame,
+  summarizeFullBodyGravity,
   type FullBodyFrame,
   type FullBodyMotionSpec,
   type FullBodyMuscleFrame,
 } from '../../../engines/biomechanics/full-body';
 import { heatmapColor } from '../../../engines/biomechanics/muscles';
+import { normalizeAnthropometry } from '../../../engines/biomechanics/anthropometry';
+import type { Anthropometry } from '../../../engines/biomechanics/types';
 import rawSpec from '../../../data/biomechanics/motion-sim/straight-punch.spec.json';
 import { representativeBundleIdForAnatomyKey, type AnatomySex } from '../../../data/biomechanics/open-anatomy-map';
 import { getProfile } from '../../../core/profile-manager';
@@ -1027,7 +1030,15 @@ function buildCurveChart(series: number[], frameIndex: number, phasePct: number)
   };
 }
 
-export const BiomechanicsMotionSim: React.FC = () => {
+export interface BiomechanicsMotionSimProps {
+  /**
+   * Антропометрия пользователя (масса/рост/пол) для ЦМ, статических гравитационных моментов
+   * и кривой полного тела; без неё — дефолтные пропорции (178 см / 80 кг, MALE).
+   */
+  anthropometry?: Partial<Anthropometry> | null;
+}
+
+export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ anthropometry }) => {
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const bgGradId = `bm-bg-${baseId}`;
   const gridId = `bm-grid-${baseId}`;
@@ -1119,16 +1130,22 @@ export const BiomechanicsMotionSim: React.FC = () => {
     }
   }, []);
 
+  // Антропометрия пользователя: нормализуем один раз на проп (стабильная ссылка для useMemo).
+  const resolvedAnthropometry = useMemo(
+    () => (anthropometry ? normalizeAnthropometry(anthropometry) : undefined),
+    [anthropometry],
+  );
+
   // Симуляция полного тела считается один раз в useMemo (детерминированно, без пересчётов в рендере).
   const simulation = useMemo(() => {
     try {
       // Шаг 1% совпадает со слайдером 0..100 и точными границами фаз спецификации (15/35/55/75%).
-      const curve = simulateFullBodyCurve(MOTION_SPEC, { stepPct: 1 });
+      const curve = simulateFullBodyCurve(MOTION_SPEC, { stepPct: 1, anthropometry: resolvedAnthropometry });
       return { curve, error: '' };
     } catch (e) {
       return { curve: null, error: e instanceof Error ? e.message : String(e) };
     }
-  }, []);
+  }, [resolvedAnthropometry]);
 
   const curve = simulation.curve;
   const frames: FullBodyFrame[] = useMemo(() => (curve && Array.isArray(curve.frames) ? curve.frames : []), [curve]);
@@ -1188,6 +1205,11 @@ export const BiomechanicsMotionSim: React.FC = () => {
   const idleMusclesCount = frame ? Math.max(0, frame.muscles.length - declaredMuscles.length) : 0;
   // Модельная сводка по 8 регионам из текущего кадра (0..1, без Ньютонов/мед-норм): пересчёт на смену фазы.
   const regionSummary = useMemo(() => summarizeFullBodyFrame(frame), [frame]);
+  // Статическая гравитационная сводка по всей кривой (Н·м / Дж, de Leva 1996): от фазы не зависит.
+  const gravitySummary = useMemo(
+    () => summarizeFullBodyGravity(frames, resolvedAnthropometry),
+    [frames, resolvedAnthropometry],
+  );
   const projection = useMemo(() => (frame ? buildProjection(frame, view) : null), [frame, view]);
 
   // Все 20 кривых углов из кадров (для графика) — считается один раз на кривую, не на тик.
@@ -2476,6 +2498,67 @@ export const BiomechanicsMotionSim: React.FC = () => {
                     Модельная нормированная оценка 0..1 (не Ньютоны, не диагноз): средняя/максимальная activationNorm и
                     tensionNorm только из кадра полного тела; idle-пучки входят в среднюю как 0. Регион — по каталогу
                     bodyRegion (неизвестный → other).
+                  </div>
+                </div>
+
+                <div className="bm-card" data-testid="motion-gravity-summary">
+                  <div className="bm-panel-head">
+                    <div>
+                      <div className="bm-card-kicker">Гравитационная нагрузка · статическая оценка</div>
+                      <div className="bm-panel-sub" data-testid="motion-gravity-com">
+                        ЦМ: путь {gravitySummary.comPathM.toFixed(2)} м · размах{' '}
+                        {gravitySummary.comVerticalRangeM.toFixed(2)} м · ΔE{' '}
+                        {gravitySummary.potentialEnergyRangeJ.toFixed(1)} Дж · масса{' '}
+                        {gravitySummary.bodyMassKg.toFixed(0)} кг
+                      </div>
+                    </div>
+                    <span className="bm-chip bm-chip--cyan">Н·м</span>
+                  </div>
+                  <div className="bm-table-wrap" style={{ marginTop: 8 }}>
+                    <table
+                      className="bm-table"
+                      data-testid="motion-gravity-table"
+                      style={{ minWidth: 380 }}
+                      aria-label="Статический момент силы тяжести дистальных сегментов тела относительно сустава в Н·м (сагиттальная проекция, ось z, плечо r_x; без инерции и внешнего веса)"
+                    >
+                      <thead>
+                        <tr>
+                          <th scope="col">Сустав</th>
+                          <th scope="col">Макс. момент, Н·м</th>
+                          <th scope="col">Фаза</th>
+                          <th scope="col">Плечо ЦМ, м</th>
+                          <th scope="col">Масса, кг</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {gravitySummary.joints.map((j) => (
+                          <tr
+                            key={`${j.joint}_${j.side}`}
+                            data-testid={`motion-gravity-row-${j.joint}-${j.side}`}
+                            data-max-moment={j.maxAbsMomentNm.toFixed(3)}
+                            data-peak-phase={j.peakPhasePct}
+                            data-com-offset={j.peakComOffsetXM.toFixed(3)}
+                            data-distal-mass={j.distalMassKg.toFixed(3)}
+                          >
+                            <td>
+                              <span style={{ display: 'block', fontWeight: 700, color: 'var(--bm-text)' }}>
+                                {j.joint} · {j.side === 'LEFT' ? 'лево' : 'право'}
+                              </span>
+                              <span className="bm-mono bm-muted" style={{ fontSize: 10.5 }}>
+                                {j.joint}_{j.side}
+                              </span>
+                            </td>
+                            <td className="bm-num">{j.maxAbsMomentNm.toFixed(2)}</td>
+                            <td className="bm-num">{Math.round(j.peakPhasePct)}%</td>
+                            <td className="bm-num">{j.peakComOffsetXM.toFixed(3)}</td>
+                            <td className="bm-num">{j.distalMassKg.toFixed(2)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="bm-hint" data-testid="motion-gravity-note">
+                    {gravitySummary.noteRu}
                   </div>
                 </div>
 

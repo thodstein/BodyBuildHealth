@@ -11,6 +11,7 @@ import {
   statusColor,
   statusLabel,
   thresholdText,
+  floorLabel,
 } from '../../../engines/risk-verification.engine';
 import { TZ_MECH_LABELS } from '../../../data/support-db';
 import { copyOrShareText, saveCsvApk, printHtmlApk, shareOutcomeLabel } from '../../../core/apk-share';
@@ -161,7 +162,7 @@ export const RiskVerificationList: React.FC<{ labMap: Record<string, number>; re
               <div style={{ marginBottom: 8 }}>
                 {sys.floorHits.map((f, i) => (
                   <div key={i} style={{ fontSize: 12, fontWeight:700, color: 'var(--text, #f8fafc)', lineHeight: 1.5, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.20)', borderRadius: 10, padding: '6px 10px', marginBottom: 4 }}>
-                    ⚓ {f.label} — риск ≥ {f.risk}%
+                    ⚓ {floorLabel(f, effectiveSex)} — риск ≥ {f.risk}%
                   </div>
                 ))}
               </div>

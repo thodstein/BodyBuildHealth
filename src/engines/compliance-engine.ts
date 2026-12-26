@@ -44,7 +44,8 @@ export interface ComplianceWarning {
   penaltyStatus: string;
   weeksOnCycle: number;
   weeksSinceLastLab: number;
-  complianceStatus: 'compliant' | 'overdue' | 'critical';
+  /** unknown — даты некорректны, статус соблюдения не определён. */
+  complianceStatus: 'compliant' | 'overdue' | 'critical' | 'unknown';
 }
 
 export interface ComplianceRiskAnalysis {
@@ -56,6 +57,8 @@ export interface ComplianceRiskAnalysis {
   probabilityPercent: number;
   clinicalStatus: string;
   active19NorPenalty: boolean;
+  /** true — нет распознанных маркеров и/или некорректные даты: вероятность не рассчитывалась. */
+  insufficientData?: boolean;
 }
 
 export interface ComplianceReport {
@@ -193,10 +196,36 @@ export function classifyRisk(probability: number): { status: string; alertLevel:
  *  7. Return compliance warnings + risk analysis.
  */
 export function analyzeWithCompliance(input: ComplianceInput): ComplianceReport {
-  // ── Step 1: Date arithmetic ──
-  const now = input.currentDate ? new Date(input.currentDate + 'T12:00:00Z') : new Date();
-  const cycleStart = new Date(input.cycleStartDate + 'T12:00:00Z');
-  const lastLab = new Date(input.latestLabDate + 'T12:00:00Z');
+  const genetics = Array.isArray(input.genetics) ? input.genetics : [];
+  const active19NorPenalty = genetics.some(g => g.includes('19nor'));
+
+  // ── Step 0/1: Date validation + arithmetic (некорректные даты не должны давать NaN%) ──
+  const now = input.currentDate ? parseComplianceDate(input.currentDate) : new Date();
+  const cycleStart = parseComplianceDate(input.cycleStartDate);
+  const lastLab = parseComplianceDate(input.latestLabDate);
+  if (!now || !cycleStart || !lastLab) {
+    return {
+      systemWarnings: {
+        disclaimer: DISCLAIMER_TEXT,
+        penaltyStatus: 'Некорректная дата начала курса или последних анализов — расчёт риска недоступен.',
+        weeksOnCycle: 0,
+        weeksSinceLastLab: 0,
+        complianceStatus: 'unknown',
+      },
+      riskAnalysis: {
+        penaltyMultiplierApplied: 1,
+        worstHillScore: 0,
+        severity95th: 0,
+        zTotalRaw: 0,
+        zTotalAdjusted: 0,
+        probabilityPercent: 0,
+        clinicalStatus: 'Недостаточно данных: проверьте даты',
+        active19NorPenalty,
+        insufficientData: true,
+      },
+      organDetails: {},
+    };
+  }
 
   const msPerWeek = 7 * 24 * 3600 * 1000;
   const weeksOnCycle = Math.max(0, (now.getTime() - cycleStart.getTime()) / msPerWeek);
@@ -225,10 +254,44 @@ export function analyzeWithCompliance(input: ComplianceInput): ComplianceReport 
     complianceStatus: compliance,
   };
 
+  // ── Step 2b: No usable recognized markers → probability is not calculable (no sigmoid) ──
+  // Только записи с конечными числовыми value/ec50 (ec50 > 0): NaN/мусор не должны
+  // проходить гейт и давать «0.8%» вместо «Недостаточно данных».
+  const rawMarkers = Array.isArray(input.markers) ? input.markers : [];
+  const markers: BiomarkerInput[] = [];
+  for (const m of rawMarkers) {
+    if (!m || typeof m.name !== 'string') continue;
+    const name = m.name.trim();
+    const value = parseFiniteMarkerNumber((m as { value?: unknown }).value);
+    const ec50 = parseFiniteMarkerNumber((m as { ec50?: unknown }).ec50);
+    if (!name || value === null || ec50 === null || ec50 <= 0) continue;
+    markers.push({ ...m, name, value, ec50 });
+  }
+  const hasRecognizedMarkers = markers.some(
+    m => Object.values(CLINICAL_DB_REF).some(cfg => cfg.linkedMarkers.includes(m.name)),
+  );
+  if (!hasRecognizedMarkers) {
+    return {
+      systemWarnings,
+      riskAnalysis: {
+        penaltyMultiplierApplied: Math.round(penaltyMult * 100) / 100,
+        worstHillScore: 0,
+        severity95th: 0,
+        zTotalRaw: 0,
+        zTotalAdjusted: 0,
+        probabilityPercent: 0,
+        clinicalStatus: 'Недостаточно данных для оценки',
+        active19NorPenalty,
+        insufficientData: true,
+      },
+      organDetails: {},
+    };
+  }
+
   // ── Step 3: Hill scores — worst marker ──
   let worstHill = 0;
-  if (input.markers.length > 0) {
-    for (const m of input.markers) {
+  if (markers.length > 0) {
+    for (const m of markers) {
       const hs = hillScore(m.value, m.ec50, m.isInverted ?? false);
       if (hs > worstHill) worstHill = hs;
     }
@@ -239,7 +302,7 @@ export function analyzeWithCompliance(input: ComplianceInput): ComplianceReport 
 
   // ── Step 5: Genetic factor ──
   let genFactor = 1.0;
-  for (const g of input.genetics) {
+  for (const g of genetics) {
     // Check all organ genetic factors from MDSS CLINICAL_DB
     for (const config of Object.values(CLINICAL_DB_REF)) {
       const gf = config.genetics[g];
@@ -260,7 +323,7 @@ export function analyzeWithCompliance(input: ComplianceInput): ComplianceReport 
   // ── Step 8: Per-organ breakdown ──
   const organDetails: ComplianceReport['organDetails'] = {};
   for (const [organKey, config] of Object.entries(CLINICAL_DB_REF)) {
-    const matchedMarkers = input.markers.filter(m => config.linkedMarkers.includes(m.name));
+    const matchedMarkers = markers.filter(m => config.linkedMarkers.includes(m.name));
     if (matchedMarkers.length === 0) continue;
 
     let organHill = 0;
@@ -270,7 +333,7 @@ export function analyzeWithCompliance(input: ComplianceInput): ComplianceReport 
     }
 
     const organSev95 = organHill * 1.15;
-    const organGen = calcOrganGeneticFactor(organKey, input.genetics);
+    const organGen = calcOrganGeneticFactor(organKey, genetics);
     const organZ = organSev95 * weeksOnCycle * organGen * penaltyMult;
     const organRisk = survivalSigmoid(organZ, config.kAggression, config.zCrit);
     const { status, alertLevel } = classifyRisk(organRisk);
@@ -296,10 +359,40 @@ export function analyzeWithCompliance(input: ComplianceInput): ComplianceReport 
       zTotalAdjusted: Math.round(zAdjusted * 10) / 10,
       probabilityPercent: Math.round(probability * 10) / 10,
       clinicalStatus,
-      active19NorPenalty: input.genetics.some(g => g.includes('19nor')),
+      active19NorPenalty,
+      insufficientData: false,
     },
     organDetails,
   };
+}
+
+/** Конечное число для маркера: только число или непустая числовая строка (не ''/null/bool). */
+function parseFiniteMarkerNumber(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v === 'string') {
+    const t = v.trim();
+    if (!t) return null;
+    const n = Number(t);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+/** Парсит ISO-дату 'YYYY-MM-DD' (с 'T12:00:00Z', как было). Невалидная/перекатывающаяся дата → null. */
+export function parseComplianceDate(value: string | null | undefined): Date | null {
+  if (typeof value !== 'string') return null;
+  const raw = value.trim();
+  if (!raw) return null;
+  const d = new Date(raw + 'T12:00:00Z');
+  if (!Number.isFinite(d.getTime())) return null;
+  const isoDay = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (isoDay) {
+    const y = Number(isoDay[1]);
+    const mo = Number(isoDay[2]);
+    const day = Number(isoDay[3]);
+    if (d.getUTCFullYear() !== y || d.getUTCMonth() + 1 !== mo || d.getUTCDate() !== day) return null;
+  }
+  return d;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -318,28 +411,28 @@ const CLINICAL_DB_REF: Record<string, OrganConfig> = {
   // ── Kidney (common markers) ──
   renal: {
     name: 'Токсическая нефропатия (Почки)',
-    linkedMarkers: ['Creatinine', 'Cystatin_C', 'eGFR', 'Urea', 'Uric_Acid', 'KIM-1', 'UACR'],
+    linkedMarkers: ['Creatinine', 'Cystatin_C', 'eGFR', 'Urea', 'Uric_Acid', 'KIM-1', 'UACR', 'Microalbumin', 'Nephrin'],
     kAggression: 0.4, zCrit: 12.0,
     genetics: { 'APOL1_mutation': 1.8, 'ACE_DD': 1.2 },
   },
   // ── Liver (common markers) ──
   hepatic: {
     name: 'Токсический гепатит (Печень)',
-    linkedMarkers: ['ALT', 'AST', 'GGT', 'ALP', 'Bilirubin_Total', 'Bilirubin_Direct', 'Bile_Acids', 'CK-18'],
+    linkedMarkers: ['ALT', 'AST', 'GGT', 'ALP', 'Bilirubin_Total', 'Bilirubin_Direct', 'Bile_Acids', 'CK-18', 'GLDH'],
     kAggression: 0.6, zCrit: 6.0,
     genetics: { 'UGT2B17_deletion': 2.0, 'CYP3A4_slow': 1.5 },
   },
   // ── Heart (common markers) ──
   cardiac: {
     name: 'Кардиомиопатия (Сердце)',
-    linkedMarkers: ['NT-proBNP', 'Troponin_I', 'CK-MB', 'Galectin-3', 'ADMA', 'hs-CRP'],
+    linkedMarkers: ['NT-proBNP', 'Troponin_I', 'Troponin_T', 'CK-MB', 'CK_MB', 'Galectin-3', 'ADMA', 'hs-CRP'],
     kAggression: 0.25, zCrit: 20.0,
     genetics: { 'ApoE4': 1.4, 'MTHFR_mutation': 1.3 },
   },
   // ── Blood vessels / lipids ──
   vascular: {
     name: 'Атеросклероз и дислипидемия (Сосуды)',
-    linkedMarkers: ['LDL', 'HDL', 'Triglycerides', 'ApoB', 'ApoA1', 'Cholesterol_Total', 'oxLDL'],
+    linkedMarkers: ['LDL', 'HDL', 'Triglycerides', 'ApoB', 'ApoA1', 'Cholesterol_Total', 'oxLDL', 'Lp_a'],
     kAggression: 0.35, zCrit: 14.0,
     genetics: { 'ApoE4': 1.5, 'LDLR_mutation': 1.6 },
   },
@@ -353,7 +446,7 @@ const CLINICAL_DB_REF: Record<string, OrganConfig> = {
   // ── CNS ──
   cns: {
     name: 'Нейротоксичность (ЦНС)',
-    linkedMarkers: ['Cortisol_night', 'Cortisol', 'Prolactin', 'HVA', 'Serotonin', 'Dopamine'],
+    linkedMarkers: ['Cortisol_night', 'Cortisol', 'Prolactin', 'HVA', 'Serotonin', 'Dopamine', 'BDNF'],
     kAggression: 0.55, zCrit: 7.0,
     genetics: { 'COMT_slow': 1.7, 'MAOA_mutation': 1.5 },
   },
@@ -381,23 +474,37 @@ const CLINICAL_DB_REF: Record<string, OrganConfig> = {
   // ── Thyroid ──
   thyroid: {
     name: 'Гипотиреоз (Щитовидная)',
-    linkedMarkers: ['TSH', 'T4_free', 'T3_free'],
+    linkedMarkers: ['TSH', 'T4_Free', 'T3_Free', 'T4_free', 'T3_free'],
     kAggression: 0.25, zCrit: 18.0,
     genetics: {},
   },
   // ── Immune / Inflammation ──
   immunity: {
     name: 'Системное воспаление (Иммунитет)',
-    linkedMarkers: ['hs-CRP', 'CRP', 'Homocysteine', 'Fibrinogen', 'ESR'],
+    linkedMarkers: ['hs-CRP', 'CRP', 'Homocysteine', 'Fibrinogen', 'ESR', 'WBC'],
     kAggression: 0.35, zCrit: 14.0,
     genetics: {},
   },
   // ── Musculoskeletal ──
   musculoskeletal: {
     name: 'Десикация суставов (ОДА)',
-    linkedMarkers: ['CTX', 'COMP', 'Calcium', 'Vitamin_D', 'PTH', 'Osteocalcin'],
+    linkedMarkers: ['CTX', 'COMP', 'P1NP', 'Calcium', 'Vitamin_D', 'PTH', 'Osteocalcin'],
     kAggression: 0.3, zCrit: 16.0,
     genetics: { 'COL1A1': 1.4 },
+  },
+  // ── GH/IGF ось (как в MDSS: IGF-1 не должен считаться «нераспознанным») ──
+  ghigf: {
+    name: 'Дисрегуляция оси GH/IGF-1',
+    linkedMarkers: ['IGF-1', 'Glucose', 'Insulin', 'Cortisol'],
+    kAggression: 0.3, zCrit: 14.0,
+    genetics: { 'GHR_exon3': 1.3, 'IGF1_promoter': 1.2 },
+  },
+  // ── Кожа (акне/алопеция; Zinc/DHT из MDSS) ──
+  skin: {
+    name: 'Андрогенная алопеция и акне (Кожа)',
+    linkedMarkers: ['DHT', 'Testosterone_Total', 'SHBG', 'Zinc', 'Vitamin_D'],
+    kAggression: 0.2, zCrit: 22.0,
+    genetics: { 'AR_CAG_short': 1.5, 'SRD5A2_V89L': 1.4, 'AR_EDA2R': 1.3 },
   },
 };
 

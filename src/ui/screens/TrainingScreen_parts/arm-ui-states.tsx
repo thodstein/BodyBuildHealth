@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useId, useRef } from 'react';
+import { getLocale, useLocale } from '../../../data/interactions-labels';
 import './arm-design.css';
 import './arm-design-v2.css';
 
@@ -71,11 +72,13 @@ export function ArmEmptyState(props: { title: string; text?: string; actionLabel
 }
 
 export function ArmLoading(props: { text?: string }) {
+  const locale = useLocale();
+  const tr = (ru: string, en: string) => (locale === 'en' ? en : ru);
   return (
     <div className="av2-card" role="status" aria-live="polite" data-arm="v2-loading">
       <div className="av2-row">
-        <span className="av2-badge av2-badge-info">Сборка</span>
-        <span className="av2-sub">{props.text || 'Собираем план…'}</span>
+        <span className="av2-badge av2-badge-info">{tr('Сборка', 'Building')}</span>
+        <span className="av2-sub">{props.text || tr('Собираем план…', 'Building the plan…')}</span>
       </div>
       <div className="av2-bar-track" style={{ marginTop: 12 }} aria-hidden="true">
         <div className="av2-bar-fill" style={{ width: '55%' }} />
@@ -85,18 +88,20 @@ export function ArmLoading(props: { text?: string }) {
 }
 
 export function ArmErrorState(props: { message: string; onRetry?: () => void; details?: string }) {
+  const locale = useLocale();
+  const tr = (ru: string, en: string) => (locale === 'en' ? en : ru);
   return (
     <div className="av2-card" role="alert" data-arm="v2-error">
-      <h3 className="av2-card-title">Не удалось выполнить действие</h3>
+      <h3 className="av2-card-title">{tr('Не удалось выполнить действие', 'Could not complete the action')}</h3>
       <p className="av2-sub">{props.message}</p>
       {props.onRetry ? (
         <button type="button" className="av2-btn av2-btn-primary" onClick={props.onRetry}>
-          Повторить
+          {tr('Повторить', 'Retry')}
         </button>
       ) : null}
       {props.details ? (
         <details style={{ marginTop: 8 }}>
-          <summary className="av2-cap">Технические детали</summary>
+          <summary className="av2-cap">{tr('Технические детали', 'Technical details')}</summary>
           <pre className="av2-cap" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {props.details}
           </pre>
@@ -107,9 +112,15 @@ export function ArmErrorState(props: { message: string; onRetry?: () => void; de
 }
 
 export function ArmOfflinePill() {
+  const locale = useLocale();
+  const tr = (ru: string, en: string) => (locale === 'en' ? en : ru);
   return (
-    <span className="av2-badge av2-badge-info" data-arm="v2-offline" title="Данные сохраняются на устройстве">
-      Офлайн · локально
+    <span
+      className="av2-badge av2-badge-info"
+      data-arm="v2-offline"
+      title={tr('Данные сохраняются на устройстве', 'Data is stored on this device')}
+    >
+      {tr('Офлайн · локально', 'Offline · on-device')}
     </span>
   );
 }
@@ -118,13 +129,28 @@ export function ArmModeSwitch(props: {
   value: 'fast' | 'standard' | 'pro';
   onChange: (m: 'fast' | 'standard' | 'pro') => void;
 }) {
+  const locale = useLocale();
+  const tr = (ru: string, en: string) => (locale === 'en' ? en : ru);
   const modes: Array<{ id: 'fast' | 'standard' | 'pro'; label: string; hint: string }> = [
-    { id: 'fast', label: 'Быстрый', hint: '6–10 ответов, план сразу' },
-    { id: 'standard', label: 'Обычный', hint: '5 шагов, базовые настройки' },
-    { id: 'pro', label: 'Про', hint: 'все параметры, диагностика, ПЭД, год' },
+    { id: 'fast', label: tr('Быстрый', 'Fast'), hint: tr('6–10 ответов, план сразу', '6–10 answers, plan right away') },
+    {
+      id: 'standard',
+      label: tr('Обычный', 'Standard'),
+      hint: tr('5 шагов, базовые настройки', '5 steps, core settings'),
+    },
+    {
+      id: 'pro',
+      label: tr('Про', 'Pro'),
+      hint: tr('все параметры, диагностика, ПЭД, год', 'all settings, diagnostics, PED, year'),
+    },
   ];
   return (
-    <div role="group" aria-label="Режим планировщика" className="av2-row" data-arm="v2-mode-switch">
+    <div
+      role="group"
+      aria-label={tr('Режим планировщика', 'Planner mode')}
+      className="av2-row"
+      data-arm="v2-mode-switch"
+    >
       {modes.map((m) => (
         <button
           key={m.id}
@@ -156,11 +182,12 @@ export class ArmErrorBoundary extends React.Component<
     /* не роняем всё окно приложения */
   }
   render() {
+    const en = getLocale() === 'en';
     if (this.state.error) {
       return (
         <div className="arm-v2 train-arm ath-scope">
           <div className="av2-card" role="alert">
-            <h2 className="av2-title">ARM-планировщик: ошибка интерфейса</h2>
+            <h2 className="av2-title">{en ? 'ARM planner: interface error' : 'ARM-планировщик: ошибка интерфейса'}</h2>
             <p className="av2-sub">{String(this.state.error?.message || this.state.error)}</p>
             <div className="av2-actions">
               <button
@@ -171,7 +198,7 @@ export class ArmErrorBoundary extends React.Component<
                   this.props.onReset?.();
                 }}
               >
-                Перезапустить экран
+                {en ? 'Restart screen' : 'Перезапустить экран'}
               </button>
             </div>
           </div>
@@ -195,6 +222,8 @@ export function ArmSheet(props: {
   const prevFocus = useRef<Element | null>(null);
   const onCloseRef = useRef(props.onClose);
   onCloseRef.current = props.onClose;
+  const locale = useLocale();
+  const tr = (ru: string, en: string) => (locale === 'en' ? en : ru);
   const titleId = useId();
   useEffect(() => {
     if (!props.open) return;
@@ -259,7 +288,7 @@ export function ArmSheet(props: {
             type="button"
             className="av2-btn av2-btn-ghost"
             onClick={() => onCloseRef.current()}
-            aria-label="Закрыть"
+            aria-label={tr('Закрыть', 'Close')}
           >
             ✕
           </button>

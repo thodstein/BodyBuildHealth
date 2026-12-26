@@ -5,7 +5,8 @@ import { ucumInfo } from '../core/constants';
 import { boundProvesSide, boundsComparable, type LabBound } from '../core/lab-bound';
 import {
   LFT_ULN, LFT_STAGE_ULN, GGT_ULN, GGT_STAGE_ULN,
-  HCT_THRESHOLDS, HGB_THRESHOLDS, CREATININE_ULN, FEMALE_HORMONE_ULN, e2PgPerMl, getLabNorm,
+  HCT_THRESHOLDS, HGB_THRESHOLDS, CREATININE_ULN, FEMALE_HORMONE_ULN,
+  FEMALE_LAB_BOUNDS, FT_STEPS, RBC_STEPS, HDL_LOW, e2PgPerMl, getLabNorm,
 } from './lab-norms.engine';
 import { phaseHormoneBand, phaseUnionBand, type CycleState } from './female-cycle-phase.engine';
 import { labMechanismIndex } from './lab-index-model';
@@ -188,45 +189,142 @@ const FEMALE_REFERENCE_OVERRIDES: Record<string, { low?: number; high?: number; 
   HEMOGLOBIN: { low: getLabNorm('HGB', 'female')?.lln ?? 120, high: HGB_THRESHOLDS.female.upper, criticalHigh: HGB_THRESHOLDS.female.block },
   HEMATOCRIT: { low: getLabNorm('HCT', 'female')?.lln ?? 36, high: HCT_THRESHOLDS.female.erythrocytosis, criticalHigh: HCT_THRESHOLDS.female.block },
   TESTOSTERONE_TOTAL: { low: 0, high: 6, criticalHigh: 10 },
-  TESTOSTERONE_FREE: { low: 0 },
+  // Женский свободный T — верх референса женщин (FT_STEPS.female[0] = 5.45 пг/мл):
+  // высокий FT у женщины — вирилизация (ANDROGEN_EXCESS), а не норма по мужскому 46.6.
+  TESTOSTERONE_FREE: { low: 0, high: FT_STEPS.female[0] },
   ESTRADIOL: { low: FEMALE_HORMONE_ULN.E2.low, high: FEMALE_HORMONE_ULN.E2.high, criticalHigh: FEMALE_HORMONE_ULN.E2.criticalHigh },
   PROLACTIN: { high: FEMALE_HORMONE_ULN.PRL.high, criticalHigh: FEMALE_HORMONE_ULN.PRL.criticalHigh },
+  // Женские границы: HDL low — цель 1.2 (не мужские 1.0); RBC — норма 3.8–5.2 и
+  // ступени RBC_STEPS.female (5.2/5.6/6.0), а не мужской верх/критический.
+  HDL: { low: HDL_LOW.female },
+  ERYTHROCYTES: { low: FEMALE_LAB_BOUNDS.RBC?.lln ?? 3.8, high: RBC_STEPS.female[0], criticalHigh: RBC_STEPS.female[2] },
 };
 
-const LAB_MECHANISM_MAP: Record<string, { mechanism: string; organ: string; system: string; risk: string }> = {
-  TESTOSTERONE_TOTAL: { mechanism: 'ANDROGEN_DEFICIT', organ: 'testes', system: 'endocrine', risk: 'HORMONE_LOW_T' },
-  TESTOSTERONE_FREE: { mechanism: 'ANDROGEN_DEFICIT', organ: 'testes', system: 'endocrine', risk: 'HORMONE_LOW_T' },
-  ESTRADIOL: { mechanism: 'AROMATIZATION_UP', organ: 'liver', system: 'endocrine', risk: 'HORMONE_HIGH_E2' },
-  PROLACTIN: { mechanism: 'DOPAMINE_DOWN', organ: 'pituitary', system: 'endocrine', risk: 'HORMONE_HIGH_CORTISOL' },
-  LH: { mechanism: 'HPTA_SUPPRESSION', organ: 'pituitary', system: 'endocrine', risk: 'HORMONE_LOW_T' },
-  FSH: { mechanism: 'HPTA_SUPPRESSION', organ: 'pituitary', system: 'endocrine', risk: 'HORMONE_LOW_T' },
-  TSH: { mechanism: 'THYROID_DYSFUNCTION', organ: 'thyroid', system: 'endocrine', risk: 'HORMONE_HYPO' },
-  T3: { mechanism: 'THYROID_DYSFUNCTION', organ: 'thyroid', system: 'endocrine', risk: 'HORMONE_HYPO' },
-  T4: { mechanism: 'THYROID_DYSFUNCTION', organ: 'thyroid', system: 'endocrine', risk: 'HORMONE_HYPO' },
-  FREE_T3: { mechanism: 'THYROID_DYSFUNCTION', organ: 'thyroid', system: 'endocrine', risk: 'HORMONE_HYPO' },
-  FREE_T4: { mechanism: 'THYROID_DYSFUNCTION', organ: 'thyroid', system: 'endocrine', risk: 'HORMONE_HYPO' },
-  ALT: { mechanism: 'HEPATOCYTE_DAMAGE', organ: 'liver', system: 'hepatic', risk: 'LIVER_ENZYMES_HIGH' },
-  AST: { mechanism: 'HEPATOCYTE_DAMAGE', organ: 'liver', system: 'hepatic', risk: 'LIVER_ENZYMES_HIGH' },
-  GGT: { mechanism: 'BILE_STASIS', organ: 'liver', system: 'hepatic', risk: 'LIVER_CHOLESTASIS' },
-  BILIRUBIN: { mechanism: 'BILE_STASIS', organ: 'liver', system: 'hepatic', risk: 'LIVER_CHOLESTASIS' },
-  CREATININE: { mechanism: 'RENAL_FILTRATION_DOWN', organ: 'kidneys', system: 'renal', risk: 'KIDNEY_GFR_LOW' },
-  UREA: { mechanism: 'PROTEIN_CATABOLISM', organ: 'kidneys', system: 'renal', risk: 'KIDNEY_GFR_LOW' },
-  GLUCOSE: { mechanism: 'INSULIN_RESISTANCE', organ: 'pancreas', system: 'endocrine', risk: 'HORMONE_INSULIN_RESISTANCE' },
-  INSULIN: { mechanism: 'INSULIN_RESISTANCE', organ: 'pancreas', system: 'endocrine', risk: 'HORMONE_INSULIN_RESISTANCE' },
-  LDL: { mechanism: 'LIPID_DYSREGULATION', organ: 'vascular', system: 'cardio', risk: 'BLOOD_HIGH_LDL' },
-  HDL: { mechanism: 'LIPID_DYSREGULATION', organ: 'vascular', system: 'cardio', risk: 'BLOOD_LOW_HDL' },
-  TRIGLYCERIDES: { mechanism: 'LIPID_DYSREGULATION', organ: 'liver', system: 'cardio', risk: 'BLOOD_HIGH_TG' },
-  APOB: { mechanism: 'ATHEROGENESIS', organ: 'vascular', system: 'cardio', risk: 'HEART_ATHEROSCLEROSIS' },
-  CRP: { mechanism: 'SYSTEMIC_INFLAMMATION', organ: 'vascular', system: 'cardio', risk: 'IMMUNE_CHRONIC_INFLAMMATION' },
-  FERRITIN: { mechanism: 'IRON_OVERLOAD', organ: 'liver', system: 'hepatic', risk: 'BLOOD_ANEMIA' },
-  HOMOCYSTEINE: { mechanism: 'METHYLATION_DEFECT', organ: 'vascular', system: 'cardio', risk: 'BLOOD_CLOTS' },
-  HEMOGLOBIN: { mechanism: 'ERYTHROPOIESIS_SHIFT', organ: 'bone_marrow', system: 'hematologic', risk: 'BLOOD_ANEMIA' },
-  HEMATOCRIT: { mechanism: 'BLOOD_VISCOSITY', organ: 'bone_marrow', system: 'hematologic', risk: 'BLOOD_THICK' },
-  ERYTHROCYTES: { mechanism: 'ERYTHROPOIESIS_UP', organ: 'bone_marrow', system: 'hematologic', risk: 'BLOOD_THICK' },
-  LEUKOCYTES: { mechanism: 'IMMUNE_ACTIVATION', organ: 'bone_marrow', system: 'hematologic', risk: 'IMMUNE_CHRONIC_INFLAMMATION' },
-  THROMBOCYTES: { mechanism: 'CLOTTING_SHIFT', organ: 'bone_marrow', system: 'hematologic', risk: 'BLOOD_CLOTS' },
-  POTASSIUM: { mechanism: 'ELECTROLYTE_IMBALANCE', organ: 'kidneys', system: 'renal', risk: 'ELECTROLYTE_POTASSIUM' },
-  SODIUM: { mechanism: 'ELECTROLYTE_IMBALANCE', organ: 'kidneys', system: 'renal', risk: 'ELECTROLYTE_SODIUM' },
+type LabMechanism = { mechanism: string; organ: string; system: string; risk: string };
+type DirectionalLabMechanism = { low?: LabMechanism; high?: LabMechanism; both?: LabMechanism };
+
+// Направление отклонения задаёт механизм: высокий и низкий маркер — разные
+// состояния (высокий тестостерон ≠ дефицит, низкая глюкоза ≠ инсулинорезистентность).
+// `both` — электролиты, где сторона не меняет механизм. Нет ветви — маркер в эту
+// сторону не интерпретируется (низкий фермент печени не значит повреждение органа).
+const LAB_MECHANISM_MAP: Record<string, DirectionalLabMechanism> = {
+  TESTOSTERONE_TOTAL: {
+    low: { mechanism: 'ANDROGEN_DEFICIT', organ: 'testes', system: 'endocrine', risk: 'HORMONE_LOW_T' },
+    high: { mechanism: 'ANDROGEN_EXCESS', organ: 'testes', system: 'endocrine', risk: 'HORMONE_HIGH_T' },
+  },
+  TESTOSTERONE_FREE: {
+    low: { mechanism: 'ANDROGEN_DEFICIT', organ: 'testes', system: 'endocrine', risk: 'HORMONE_LOW_T' },
+    high: { mechanism: 'ANDROGEN_EXCESS', organ: 'testes', system: 'endocrine', risk: 'HORMONE_HIGH_T' },
+  },
+  ESTRADIOL: {
+    low: { mechanism: 'ESTROGEN_DEFICIT', organ: 'gonads', system: 'endocrine', risk: 'HORMONE_LOW_E2' },
+    high: { mechanism: 'AROMATIZATION_UP', organ: 'liver', system: 'endocrine', risk: 'HORMONE_HIGH_E2' },
+  },
+  PROLACTIN: {
+    high: { mechanism: 'DOPAMINE_DOWN', organ: 'pituitary', system: 'endocrine', risk: 'HORMONE_HIGH_PRL' },
+  },
+  LH: {
+    low: { mechanism: 'HPTA_SUPPRESSION', organ: 'pituitary', system: 'endocrine', risk: 'HORMONE_LOW_T' },
+    high: { mechanism: 'PRIMARY_HYPOGONADISM', organ: 'pituitary', system: 'endocrine', risk: 'HORMONE_HIGH_GONADOTROPIN' },
+  },
+  FSH: {
+    low: { mechanism: 'HPTA_SUPPRESSION', organ: 'pituitary', system: 'endocrine', risk: 'HORMONE_LOW_T' },
+    high: { mechanism: 'PRIMARY_HYPOGONADISM', organ: 'pituitary', system: 'endocrine', risk: 'HORMONE_HIGH_GONADOTROPIN' },
+  },
+  TSH: {
+    high: { mechanism: 'THYROID_DYSFUNCTION', organ: 'thyroid', system: 'endocrine', risk: 'HORMONE_HYPO' },
+    low: { mechanism: 'THYROID_DYSFUNCTION', organ: 'thyroid', system: 'endocrine', risk: 'HORMONE_HYPER' },
+  },
+  T3: {
+    low: { mechanism: 'THYROID_DYSFUNCTION', organ: 'thyroid', system: 'endocrine', risk: 'HORMONE_HYPO' },
+    high: { mechanism: 'THYROID_DYSFUNCTION', organ: 'thyroid', system: 'endocrine', risk: 'HORMONE_HYPER' },
+  },
+  T4: {
+    low: { mechanism: 'THYROID_DYSFUNCTION', organ: 'thyroid', system: 'endocrine', risk: 'HORMONE_HYPO' },
+    high: { mechanism: 'THYROID_DYSFUNCTION', organ: 'thyroid', system: 'endocrine', risk: 'HORMONE_HYPER' },
+  },
+  FREE_T3: {
+    low: { mechanism: 'THYROID_DYSFUNCTION', organ: 'thyroid', system: 'endocrine', risk: 'HORMONE_HYPO' },
+    high: { mechanism: 'THYROID_DYSFUNCTION', organ: 'thyroid', system: 'endocrine', risk: 'HORMONE_HYPER' },
+  },
+  FREE_T4: {
+    low: { mechanism: 'THYROID_DYSFUNCTION', organ: 'thyroid', system: 'endocrine', risk: 'HORMONE_HYPO' },
+    high: { mechanism: 'THYROID_DYSFUNCTION', organ: 'thyroid', system: 'endocrine', risk: 'HORMONE_HYPER' },
+  },
+  ALT: {
+    high: { mechanism: 'HEPATOCYTE_DAMAGE', organ: 'liver', system: 'hepatic', risk: 'LIVER_ENZYMES_HIGH' },
+  },
+  AST: {
+    high: { mechanism: 'HEPATOCYTE_DAMAGE', organ: 'liver', system: 'hepatic', risk: 'LIVER_ENZYMES_HIGH' },
+  },
+  GGT: {
+    high: { mechanism: 'BILE_STASIS', organ: 'liver', system: 'hepatic', risk: 'LIVER_CHOLESTASIS' },
+  },
+  BILIRUBIN: {
+    high: { mechanism: 'BILE_STASIS', organ: 'liver', system: 'hepatic', risk: 'LIVER_CHOLESTASIS' },
+  },
+  CREATININE: {
+    high: { mechanism: 'RENAL_FILTRATION_DOWN', organ: 'kidneys', system: 'renal', risk: 'KIDNEY_GFR_LOW' },
+  },
+  UREA: {
+    high: { mechanism: 'PROTEIN_CATABOLISM', organ: 'kidneys', system: 'renal', risk: 'KIDNEY_GFR_LOW' },
+  },
+  GLUCOSE: {
+    high: { mechanism: 'INSULIN_RESISTANCE', organ: 'pancreas', system: 'endocrine', risk: 'HORMONE_INSULIN_RESISTANCE' },
+    low: { mechanism: 'HYPOGLYCEMIA', organ: 'pancreas', system: 'endocrine', risk: 'HORMONE_LOW_GLUCOSE' },
+  },
+  INSULIN: {
+    high: { mechanism: 'INSULIN_RESISTANCE', organ: 'pancreas', system: 'endocrine', risk: 'HORMONE_INSULIN_RESISTANCE' },
+    low: { mechanism: 'INSULIN_DEFICIENCY', organ: 'pancreas', system: 'endocrine', risk: 'HORMONE_LOW_INSULIN' },
+  },
+  LDL: {
+    high: { mechanism: 'LIPID_DYSREGULATION', organ: 'vascular', system: 'cardio', risk: 'BLOOD_HIGH_LDL' },
+  },
+  HDL: {
+    low: { mechanism: 'LIPID_DYSREGULATION', organ: 'vascular', system: 'cardio', risk: 'BLOOD_LOW_HDL' },
+  },
+  TRIGLYCERIDES: {
+    high: { mechanism: 'LIPID_DYSREGULATION', organ: 'liver', system: 'cardio', risk: 'BLOOD_HIGH_TG' },
+  },
+  APOB: {
+    high: { mechanism: 'ATHEROGENESIS', organ: 'vascular', system: 'cardio', risk: 'HEART_ATHEROSCLEROSIS' },
+  },
+  CRP: {
+    high: { mechanism: 'SYSTEMIC_INFLAMMATION', organ: 'vascular', system: 'cardio', risk: 'IMMUNE_CHRONIC_INFLAMMATION' },
+  },
+  FERRITIN: {
+    high: { mechanism: 'IRON_OVERLOAD', organ: 'liver', system: 'hepatic', risk: 'IRON_OVERLOAD' },
+    low: { mechanism: 'IRON_DEFICIENCY', organ: 'liver', system: 'hepatic', risk: 'IRON_DEFICIENCY' },
+  },
+  HOMOCYSTEINE: {
+    high: { mechanism: 'METHYLATION_DEFECT', organ: 'vascular', system: 'cardio', risk: 'BLOOD_CLOTS' },
+  },
+  HEMOGLOBIN: {
+    high: { mechanism: 'ERYTHROPOIESIS_UP', organ: 'bone_marrow', system: 'hematologic', risk: 'BLOOD_THICK' },
+    low: { mechanism: 'ERYTHROPOIESIS_DOWN', organ: 'bone_marrow', system: 'hematologic', risk: 'BLOOD_ANEMIA' },
+  },
+  HEMATOCRIT: {
+    high: { mechanism: 'BLOOD_VISCOSITY', organ: 'bone_marrow', system: 'hematologic', risk: 'BLOOD_THICK' },
+    low: { mechanism: 'ERYTHROPOIESIS_DOWN', organ: 'bone_marrow', system: 'hematologic', risk: 'BLOOD_ANEMIA' },
+  },
+  ERYTHROCYTES: {
+    high: { mechanism: 'ERYTHROPOIESIS_UP', organ: 'bone_marrow', system: 'hematologic', risk: 'BLOOD_THICK' },
+    low: { mechanism: 'ERYTHROPOIESIS_DOWN', organ: 'bone_marrow', system: 'hematologic', risk: 'BLOOD_ANEMIA' },
+  },
+  LEUKOCYTES: {
+    high: { mechanism: 'IMMUNE_ACTIVATION', organ: 'bone_marrow', system: 'hematologic', risk: 'IMMUNE_CHRONIC_INFLAMMATION' },
+    low: { mechanism: 'IMMUNE_SUPPRESSION', organ: 'bone_marrow', system: 'hematologic', risk: 'IMMUNE_LOW' },
+  },
+  THROMBOCYTES: {
+    high: { mechanism: 'CLOTTING_SHIFT', organ: 'bone_marrow', system: 'hematologic', risk: 'BLOOD_CLOTS' },
+    low: { mechanism: 'CLOTTING_DOWN', organ: 'bone_marrow', system: 'hematologic', risk: 'BLEEDING_RISK' },
+  },
+  POTASSIUM: {
+    both: { mechanism: 'ELECTROLYTE_IMBALANCE', organ: 'kidneys', system: 'renal', risk: 'ELECTROLYTE_POTASSIUM' },
+  },
+  SODIUM: {
+    both: { mechanism: 'ELECTROLYTE_IMBALANCE', organ: 'kidneys', system: 'renal', risk: 'ELECTROLYTE_SODIUM' },
+  },
 };
 
 // Short-code to canonical-code alias map for lab marker lookup
@@ -484,7 +582,8 @@ export function interpretLabs(labs: LabPoint[], sex?: 'male' | 'female', cycle?:
     // механикой. Низкий гонадотропин остаётся: подавление оси на курсе — ровно
     // то, что этот механизм и должен ловить.
     const maleFramedHigh = fem && (code === 'LH' || code === 'FSH') && status !== 'low';
-    const mapped = LAB_MECHANISM_MAP[code];
+    const entry = LAB_MECHANISM_MAP[code];
+    const mapped = entry ? entry.both ?? (status === 'low' ? entry.low : entry.high) : undefined;
     if (mapped && !maleFramedHigh) {
       const riskPct = status === 'critical_high' ? 40 : status === 'high' ? 25 : 15;
       interpretations.push({ code, value, status, ...mapped, riskPercent: riskPct });

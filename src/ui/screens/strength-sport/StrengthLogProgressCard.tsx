@@ -909,7 +909,12 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
                       data-ss="progress-hint"
                       data-ex={h.exerciseId}
                       data-week={h.week}
-                      style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.45, overflowWrap: 'anywhere' }}
+                      style={{
+                        fontSize: 12,
+                        color: 'var(--text, #f8fafc)',
+                        lineHeight: 1.45,
+                        overflowWrap: 'anywhere',
+                      }}
                     >
                       {`${h.exerciseName}: ${h.reason}`}
                     </div>
@@ -1064,7 +1069,9 @@ export const StrengthLogProgressCard: React.FC<StrengthLogProgressCardProps> = (
               )}
               {eventPrEvents.length > 0 && (
                 <div data-ss="event-prs" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>{L('PR ивентов', 'Event PRs')}</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
+                    {L('PR ивентов', 'Event PRs')}
+                  </div>
                   {eventPrEvents.map((p, i) => (
                     <div
                       key={`${p.exerciseId}:${p.kind}:${p.week}:${p.day}:${i}`}

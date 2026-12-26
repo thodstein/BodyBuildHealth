@@ -24,6 +24,7 @@
 import { isIsoDate, localIsoDate, parseLocalIsoDate } from '../../core/local-date';
 import { WAF_WEIGH_IN_WINDOW_HOURS, wafAgeGroupFor, wafMultiEntryNote, type WafParaClass } from './arm-waf.engine';
 import { buildArmWarmup } from './arm-warmup.engine';
+import { assessArmWeightCut, type ArmWeightCutGuardResult } from './arm-weight-cut-guard.engine';
 
 export interface WeightCutPlan {
   startKg: number;
@@ -32,9 +33,11 @@ export interface WeightCutPlan {
   weeksOut: number;
   ratePctPerWeek: number; // факт
   targetRatePctPerWeek: number; // цель
-  status: 'on_track' | 'too_fast' | 'too_slow' | 'no_data';
+  status: 'on_track' | 'too_fast' | 'too_slow' | 'no_data' | 'blocked_minor' | 'blocked_unsafe';
   weeklyLossKg: number;
   note: string;
+  /** P0-2: safety-гейт весогонки (возраст <18, запрещённые методы), если передан возраст/методы. */
+  guard?: ArmWeightCutGuardResult;
 }
 
 /**
@@ -51,6 +54,11 @@ export function planWeightCut(input: {
   targetKg?: number;
   weeksOut?: number | null;
   sex?: string;
+  ageYears?: number;
+  methods?: readonly string[];
+  supervisedByDoctor?: boolean;
+  guardianConsent?: boolean;
+  plannedRatePctPerWeek?: number;
 }): WeightCutPlan {
   const start = Number(input.startKg ?? 0);
   const target = Number(input.targetKg ?? 0);
@@ -59,8 +67,39 @@ export function planWeightCut(input: {
   const weeks = Number.isFinite(parsedWeeks) && parsedWeeks > 0 ? Math.max(1, Math.round(parsedWeeks)) : 0;
   const targetRate = targetCutRate(input.sex || 'male');
   const weightCutPossible = Number.isFinite(start) && Number.isFinite(target) && start > target;
+  const wantsGuard =
+    input.ageYears != null ||
+    (Array.isArray(input.methods) && input.methods.length > 0) ||
+    input.supervisedByDoctor != null ||
+    input.guardianConsent != null ||
+    input.plannedRatePctPerWeek != null;
+  const guard = wantsGuard
+    ? assessArmWeightCut({
+        ageYears: input.ageYears,
+        sex: input.sex || 'male',
+        startWeightKg: start || null,
+        targetWeightKg: target || null,
+        weeksUntilWeighIn: weeks || null,
+        plannedRatePctPerWeek: input.plannedRatePctPerWeek,
+        methods: input.methods,
+        supervisedByDoctor: input.supervisedByDoctor,
+        guardianConsent: input.guardianConsent,
+      })
+    : undefined;
+  const withGuard = (plan: WeightCutPlan): WeightCutPlan => {
+    if (!guard) return plan;
+    if (guard.status === 'blocked_minor' || guard.status === 'blocked_unsafe') {
+      return {
+        ...plan,
+        status: guard.status,
+        note: `${guard.label}${guard.blockedReasons.length ? ` — ${guard.blockedReasons[0]}` : ''}`,
+        guard,
+      };
+    }
+    return { ...plan, guard };
+  };
   if (!weightCutPossible || weeks <= 0) {
-    return {
+    return withGuard({
       startKg: start || 0,
       targetKg: target || 0,
       lossKg: 0,
@@ -72,7 +111,7 @@ export function planWeightCut(input: {
       note: !weightCutPossible
         ? 'Нет сгонки: вес уже в категории или некорректные данные.'
         : 'Сгонка не рассчитана: нет срока сгонки — дата старта не задана.',
-    };
+    });
   }
   const lossKg = Math.round((start - target) * 10) / 10;
   const weeklyLossKg = Math.round((lossKg / weeks) * 100) / 100;
@@ -86,7 +125,7 @@ export function planWeightCut(input: {
       : status === 'too_slow'
         ? `Темп ${ratePctPerWeek}%/нед ниже цели — не успеете, начать раньше.`
         : `Сгонка ${lossKg} кг за ${weeks} нед (−${weeklyLossKg} кг/нед, ${ratePctPerWeek}%/нед) — в плане.`;
-  return {
+  return withGuard({
     startKg: start,
     targetKg: target,
     lossKg,
@@ -96,7 +135,7 @@ export function planWeightCut(input: {
     status,
     weeklyLossKg,
     note,
-  };
+  });
 }
 
 /**

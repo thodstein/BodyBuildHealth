@@ -151,11 +151,11 @@ activationNorm?, tensionNorm?, role? }] }`; переопределяет Heatmap
 
 ```bash
 npm run build:biomechanics-assets   # пересобрать риг/манифест/каталог (manifest 35 bones, 107 bundles; anatomy 2.44 MB; equipment 0.04 MB; exercises 32); HQ open-anatomy-* НЕ пересобираются
-npm run test:biomechanics          # 13 файлов / 273 теста (движок 8/162 + UI 5/111: lab-hub 11, motion-sim 20, video-studio 24, poses-panel 46, open-anatomy 10; poses 49; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273)
+npm run test:biomechanics          # 13 файлов / 287 тестов (движок 8/169 + UI 5/118: lab-hub 11, motion-sim 22, video-studio 24, poses-panel 46, open-anatomy 15; poses 49; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287)
 npm run verify:biomechanics        # Rust CLI tools/he-verify/src/biomechanics.rs: 43 prod-файла + HQ-валидация; >=107 пучков, >=35 костей, >=107 muscle_*, >=35 суставов скина, 109 PBR с normalTexture, 3 текстуры, <=35 МБ, 0 primitive; HQ GLB 128/133 (buf >=20 + JSON-чанк 0x4E4F534A), каталог 147/41, атрибуция
 npm run type-check                 # tsgo --noEmit (OK)
 npm run verify:apk-design          # при UI/APK-правках (Rust CLI, OK)
-npm run build                      # exit 0 после полировки P3: ✓ built in 3m 11s, sync-скрипты OK, PWA v1.0.3 precache 353 entries (94618.85 KiB); прямой vite build тоже OK
+npm run build                      # exit 0 итерация 9: ✓ built in 8m 34s, sync-скрипты OK, PWA v1.0.3 precache 364 entries (95235.63 KiB); прямой vite build тоже OK
 npx prettier --check <изменённые файлы>
 git diff --check
 ```
@@ -173,11 +173,11 @@ QA-волна HQ-анатомии/студии (Chrome, 1440×900 и 390×844, d
 (`%TEMP%\biomech-camera-qa\*`): fake-camera 960×540, cyan/amber-пиксели, заглушка без позы; burn-in синтетика
 `video/webm` ~540 КБ / 4.2 с, 960×540; реальный mp4 `public/exercise-media/namnq/barbell-back-squat.mp4`
 (ассеты другой сессии, НЕ наши) проанализирован и записан; реальная Android-камера не проверялась.
-Проверки: `type-check` (tsgo) exit 0; `test:biomechanics` → `Test Files 13 passed (13)`, `Tests 273 passed
-(268)`; `verify:biomechanics` OK (43 prod + HQ-валидация); `verify:apk-design` OK; валидатор `straight-punch` OK;
+Проверки: `type-check` (tsgo) exit 0; `test:biomechanics` → `Test Files 13 passed (13)`, `Tests 287 passed
+(287)`; `verify:biomechanics` OK (43 prod + HQ-валидация); `verify:apk-design` OK; валидатор `straight-punch` OK;
 `type-check:tests` — 3 чужие ошибки в arm-тестах (`arm-variants.test.ts` 1,
 `arm-top-tier-residuals-2026-12-26.test.tsx` 2), наши файлы 0; `npm run build` → exit 0 после полировки P3
-(`✓ built in 3m 11s`, sync-скрипты OK, `PWA v1.0.3 generateSW precache 353 entries (94618.85 KiB)`); прямой vite build тоже OK. Ранее временно падал на чужом
+(`✓ built in 8m 34s`, sync-скрипты OK, `PWA v1.0.3 generateSW precache 364 entries (95235.63 KiB)`); прямой vite build тоже OK. Ранее временно падал на чужом
 `sync:exercise-media` (manifest v2 vs v1), блокер снят внешней сессией.
 Статус остального (APK/устройство) фиксирует lead в `docs/biomechanics-execution-report.md`.
 
@@ -193,14 +193,16 @@ QA-волна HQ-анатомии/студии (Chrome, 1440×900 и 390×844, d
 - `Biomechanics3DView` (режим `exercise`) ставит позу/силы упражнения из legacy `SimulationFrame`
   (HUD/`selectedBundleId` из Hub передаётся, `fullBodyFrame` — опциональный хук Heatmap, из Hub не
   передаётся); полное тело в 3D — в Motion Studio (HQ статична, «Кинематика» анимирует риг по фазам).
-- Слой полного тела `full-body.ts` — кинематико-нормированный (35 суставов, 107 пучков 0..1, PULL);
+- Слой полного тела `full-body.ts` — кинематико-нормированный (35 суставов, 107 пучков 0..1, PULL) +
+  статическая гравитационная сводка `summarizeFullBodyGravity` (итерация 9: Н·м/Дж, de Leva 1996, только
+  сегменты тела — без инерции/GRF/внешней нагрузки и не «момент в суставе»);
   полная обратная динамика Ньютона–Эйлера — только для 7 legacy-суставов/34 пучков.
 - Live-камера/ThermalGuard/голос и FPS/RAM на физическом устройстве не проверялись; см.
   `docs/biomechanics-execution-report.md`.
 - Guard (Rust CLI `tools/he-verify`, 43 prod-файла: 29 TS движка включая `poses.ts`/`index.ts` + 9
   `Biomechanics*.tsx` + `BiomechanicsVideoOverlay.ts` + `src/data/biomechanics/open-anatomy-map.ts` +
   `thermal-native.ts` + 2 build-скрипта; HQ-валидация GLB/каталога/атрибуции, `buf.len() ≥ 20` + JSON-чанк
-  `0x4E4F534A` в обеих GLB-секциях; негативные автотесты guard — P3-пробел)
+  `0x4E4F534A` в обеих GLB-секциях; негативные тесты guard — 17 unit-тестов `cargo test` (итерация 9))
   блокирует Python/`Math.random`/`TODO`/`FIXME` в проверяемом production-модуле
   и primitive-меши в GLB; `validateAnatomyGlb` не применяется к HQ-моделям (у них нет skin/`muscle_*`), но HQ GLB,
   каталог и атрибуция проверяются guard и 2 файловыми тестами `biomechanics-open-anatomy.test.tsx`.

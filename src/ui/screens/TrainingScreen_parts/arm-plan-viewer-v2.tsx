@@ -56,6 +56,14 @@ import {
 import { loadHubDiarySessions } from '../../../engines/hub-diary.engine';
 import { loadArmCheckins } from '../../../engines/arm/arm-weekly-checkin.engine';
 import {
+  armPainDecisionLabel,
+  evaluateArmPainClosedLoop,
+  latestArmPainDecision,
+  loadArmPainDecisions,
+  shouldPromptArmPainDecision,
+} from '../../../engines/arm/arm-pain-feedback.engine';
+import { useLocale } from '../../../data/interactions-labels';
+import {
   armAnnotationLines,
   loadArmAnnotations,
   saveArmAnnotations,
@@ -692,6 +700,7 @@ export function ArmPlanViewerV2(props: {
   runtimeEnabled?: boolean;
 }) {
   const { plan } = props;
+  const locale = useLocale();
   const weeks = plan.weeks || [];
   const planProgress = useMemo(() => armPlanProgress(plan, localIsoDate()), [plan]);
   const planStats = useMemo(() => armPlanStats(plan), [plan]);
@@ -861,6 +870,27 @@ export function ArmPlanViewerV2(props: {
       return null;
     }
   }, [plan, factRev, livePain]);
+
+  const painFeedback = useMemo(() => {
+    try {
+      const lp = livePain as any;
+      return evaluateArmPainClosedLoop(loadArmCheckins(), {
+        livePain: lp
+          ? { maxElbow: Number(lp.maxElbow ?? lp.lastElbow), maxWrist: Number(lp.maxWrist ?? lp.lastWrist) }
+          : null,
+      });
+    } catch {
+      return null;
+    }
+  }, [plan, factRev, livePain]);
+  const painDecisionLatest = useMemo(() => {
+    try {
+      return latestArmPainDecision(loadArmPainDecisions(), planProgress.currentWeek || 1);
+    } catch {
+      return null;
+    }
+  }, [plan, factRev, planProgress.currentWeek]);
+  const painPrompt = shouldPromptArmPainDecision(painFeedback, painDecisionLatest, planProgress.currentWeek || 1);
 
   const exportOutcome = async (kind: 'file' | 'csv' | 'json' | 'print' | 'ics' | 'xlsx' | 'copy') => {
     try {
@@ -1202,6 +1232,63 @@ export function ArmPlanViewerV2(props: {
             <button type="button" className="av2-btn" onClick={() => setTab('analysis')}>
               Корректировки следующей недели →
             </button>
+          ) : null}
+          {painFeedback?.required ? (
+            <div
+              className="av2-summary-card"
+              data-arm="v2-pain-feedback"
+              data-action={painFeedback.action}
+              style={{ marginTop: 8 }}
+            >
+              <div className="av2-row av2-row-between">
+                <strong>{locale === 'en' ? painFeedback.titleEn : painFeedback.titleRu}</strong>
+                <ArmBadge tone={painFeedback.severity === 'stop' ? 'danger' : 'warn'}>
+                  {painFeedback.severity === 'stop'
+                    ? locale === 'en'
+                      ? 'stop, see a doctor'
+                      : 'стоп, к врачу'
+                    : locale === 'en'
+                      ? 'action needed'
+                      : 'нужно действие'}
+                </ArmBadge>
+              </div>
+              <p className="av2-sub">{locale === 'en' ? painFeedback.bodyEn : painFeedback.bodyRu}</p>
+              <ul className="av2-hint" style={{ margin: '4px 0 0 16px' }}>
+                {(locale === 'en' ? painFeedback.whyLinesEn : painFeedback.whyLinesRu).slice(0, 3).map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+              <details className="av2-hint">
+                <summary>{locale === 'en' ? 'Sources' : 'Источники'}</summary>
+                <ul style={{ margin: '4px 0 0 16px' }}>
+                  {painFeedback.sources.map((s, i) => (
+                    <li key={i}>{s}</li>
+                  ))}
+                </ul>
+              </details>
+              {painDecisionLatest ? (
+                <div className="av2-hint" data-arm="v2-pain-decision-saved">
+                  {locale === 'en' ? 'Saved decision: ' : 'Сохранённое решение: '}
+                  {painFeedback.severity === 'stop' && painDecisionLatest.action === 'decline'
+                    ? locale === 'en'
+                      ? 'Understood, see a doctor'
+                      : 'Понятно, к врачу'
+                    : armPainDecisionLabel(painDecisionLatest.action, locale)}
+                  {painPrompt
+                    ? locale === 'en'
+                      ? ' (change in the weekly check-in).'
+                      : ' (изменить — в недельном чек-ине).'
+                    : '.'}
+                </div>
+              ) : null}
+              {painPrompt ? (
+                <div className="av2-hint">
+                  {locale === 'en'
+                    ? 'Accept or decline in the weekly check-in card (Pro → Data) — the choice is saved.'
+                    : 'Примите или отклоните в карточке недельного чек-ина (Про → Данные) — выбор сохраняется.'}
+                </div>
+              ) : null}
+            </div>
           ) : null}
         </div>
         <div className="av2-stat-grid av2-stat-grid-4" data-arm="v2-plan-stats">

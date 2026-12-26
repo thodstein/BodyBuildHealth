@@ -552,6 +552,34 @@
   overflow-wrap: anywhere;
 }
 
+.an-attr + .an-attr {
+  margin-top: 4px;
+}
+
+.an-bundles {
+  margin-top: 8px;
+  min-width: 0;
+}
+
+.an-bundles-head {
+  font-family: var(--an-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--an-dim);
+}
+
+.an-bundles-list {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--an-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--an-text);
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 1080px) {
   .an-grid {
     grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);

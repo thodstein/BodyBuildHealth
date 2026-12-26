@@ -19,7 +19,7 @@ import { RiskOverview } from './RiskScreen_parts/RiskOverview';
 import { loadRiskHistory, saveRiskHistory, riskHistoryDate } from './RiskScreen_parts/risk-history';
 
 import { RiskDetails } from './RiskScreen_parts/RiskDetails';
-import { V7RiskDisplay } from './RiskScreen_parts/V7RiskDisplay';
+import { V7RiskDisplay, V7UnmodeledBanner } from './RiskScreen_parts/V7RiskDisplay';
 import { WeeklyRiskChart } from './RiskScreen_parts/WeeklyRiskChart';
 import { RiskInfo } from './RiskScreen_parts/RiskInfo';
 import { runMDSS, type MDSSInput, type MDSSOutput, type BiomarkerInput } from '../../engines/mdss-engine';
@@ -31,7 +31,7 @@ import { weeklyDose } from '../../engines/pharma-frequency';
 import { classifyPed } from '../../data/ped-potency-table';
 import { useV7Risk } from '../hooks/useV7Risk';
 import { getProfile, updateProfile } from '../../core/profile-manager';
-import { analyzeWithCompliance, type ComplianceReport, getComplianceStatus } from '../../engines/compliance-engine';
+import { analyzeWithCompliance, type ComplianceReport, getComplianceStatus, parseComplianceDate } from '../../engines/compliance-engine';
 import { analyzeLabDrugCorrelation, type LabDrugAlert } from '../../engines/lab-pharma-correlation.engine';
 import { femaleDrugThresholdView, assessFemaleAas, type FemaleDrugThresholdRow } from '../../engines/female-aas-risk';
 import { interpretLabs, computeHOMA_IR, computeHealthIndices, type LabCompositeResult } from '../../engines/lab-analysis.engine';
@@ -129,6 +129,9 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
   const [weekMode, setWeekMode] = useState<'week' | 'average'>('average');
   const [organWeek, setOrganWeek] = useState(0);
   const { v7Result } = useV7Risk();
+  const v7Unmodeled: string[] = Array.isArray((v7Result?.matrix as any)?.unmodeledDrugs)
+    ? ((v7Result!.matrix as any).unmodeledDrugs as string[])
+    : [];
 
   // MC toggle at RiskScreen level
   const [mcEnabled, setMcEnabled] = useState(() => {
@@ -1014,6 +1017,8 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
             }}>{mcEnabled ? '✅ MC включён' : '▶ Включить Монте Карло'}</button>
           </div>
 
+          <V7UnmodeledBanner drugs={v7Unmodeled} style={{ marginBottom: 10 }} />
+
           {/* 4 nav cards */}
           <div className="risk-navcards" style={{ display:'flex', flexDirection:'column', gap:10 }}>
             {mcCards.map(c => (
@@ -1146,6 +1151,8 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
                   ))}
                 </div>
               </div>
+
+              <V7UnmodeledBanner drugs={v7Unmodeled} style={{ marginTop: 10 }} />
 
               <div className="risk-navcards" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
                 {[
@@ -1472,12 +1479,14 @@ export const ComplianceDisplay: React.FC = () => {
 
   // Auto-computed dates from real data
   const latestLabDate = useMemo(() => {
-    if (labs.length === 0) {
-      const d = new Date(); d.setMonth(d.getMonth() - 3);
-      return localIsoDate(d);
-    }
-    const dates = labs.map(l => l.date || '').filter(Boolean).sort().reverse();
-    return dates[0] || today;
+    if (labs.length === 0) return '';
+    // Только валидные даты (строгий разбор как в compliance-engine): битая строка
+    // не должна перекрывать свежий валидный анализ; нет валидных — пусто (статус unknown).
+    const valid = labs
+      .map(l => String(l.date || ''))
+      .filter(d => parseComplianceDate(d) !== null)
+      .sort((a, b) => parseComplianceDate(b)!.getTime() - parseComplianceDate(a)!.getTime());
+    return valid[0] || '';
   }, [labs]);
 
   const courseStartDate = useMemo(() => {
@@ -1516,7 +1525,7 @@ export const ComplianceDisplay: React.FC = () => {
 
   // Auto-run — use latestLabDate directly, no stale state
   useEffect(() => {
-    if (!cycleStart || !latestLabDate) return;
+    if (!cycleStart || !latestLabDate) { setReport(null); return; }
     // Нет распознанных маркеров — нет отчёта (раньше compliance возвращал 0.8%).
     if (markers.length === 0) { setReport(null); return; }
     const result = analyzeWithCompliance({
@@ -1534,9 +1543,12 @@ export const ComplianceDisplay: React.FC = () => {
   }, [cycleStart, latestLabDate, markers, genetics]);
 
   const msPerWeek = 7 * 24 * 3600 * 1000;
-  const weeksSinceLab = Math.max(0, (new Date(today).getTime() - new Date(latestLabDate).getTime()) / msPerWeek);
-  const compliance = getComplianceStatus(weeksSinceLab);
-  const complianceColors: Record<string, string> = { compliant:'var(--accent, #00e68a)', overdue:'#f97316', critical:'#ef4444' };
+  // Нет анализов / некорректная дата не должны давать NaN недель/ложный статус.
+  const noLabs = labs.length === 0;
+  const labDatesValid = !noLabs && parseComplianceDate(today) !== null && parseComplianceDate(latestLabDate) !== null;
+  const weeksSinceLab = labDatesValid ? Math.max(0, (new Date(today).getTime() - new Date(latestLabDate).getTime()) / msPerWeek) : NaN;
+  const compliance = labDatesValid ? getComplianceStatus(weeksSinceLab) : 'unknown';
+  const complianceColors: Record<string, string> = { compliant:'var(--accent, #00e68a)', overdue:'#f97316', critical:'#ef4444', unknown:'var(--text-dim, rgba(248,250,252,0.68))' };
 
   return (
     <div className="risk-compliance">
@@ -1560,7 +1572,7 @@ export const ComplianceDisplay: React.FC = () => {
           <div>
             <div style={{ fontSize:12, fontWeight:700, color: 'var(--text, #f8fafc)', marginBottom:4 }}>Последние анализы (авто)</div>
             <div style={{ padding:'10px 12px', borderRadius:12, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', fontSize:13, fontWeight:700 }}>
-              🔒 {latestLabDate}
+              🔒 {latestLabDate || (noLabs ? 'нет анализов' : 'некорректная дата')}
             </div>
           </div>
         </div>
@@ -1570,12 +1582,12 @@ export const ComplianceDisplay: React.FC = () => {
           <div style={{ flex:1 }}>
             <div style={{ fontSize:12, fontWeight:700, color: 'var(--text, #f8fafc)', marginBottom:4 }}>Статус комплаенса</div>
             <div style={{ fontSize:15, fontWeight:800, color:complianceColors[compliance] }}>
-              {compliance === 'compliant' ? '✅ В норме' : compliance === 'overdue' ? '⚠️ Просрочен' : '🔴 Критический'}
+              {compliance === 'compliant' ? '✅ В норме' : compliance === 'overdue' ? '⚠️ Просрочен' : compliance === 'unknown' ? (noLabs ? '⚪ Нет данных: добавьте анализы' : '⚪ Нет данных: проверьте даты') : '🔴 Критический'}
             </div>
           </div>
           <div style={{ textAlign:'right' }}>
             <div style={{ fontSize:12, fontWeight:700, color: 'var(--text, #f8fafc)' }}>Недель с анализов</div>
-            <div style={{ fontSize:22, fontWeight:800, color:complianceColors[compliance] }}>{weeksSinceLab.toFixed(1)}</div>
+            <div style={{ fontSize:22, fontWeight:800, color:complianceColors[compliance] }}>{labDatesValid ? weeksSinceLab.toFixed(1) : '—'}</div>
           </div>
         </div>
 
@@ -1596,8 +1608,8 @@ export const ComplianceDisplay: React.FC = () => {
       {/* Results */}
       {report && (
         <>
-          <div style={{ marginBottom:12, padding:'12px 14px', borderRadius: 'var(--ath-radius, 14px)', borderLeft:'4px solid ' + complianceColors[report.systemWarnings.complianceStatus],
-            background: report.systemWarnings.complianceStatus === 'compliant' ? 'rgba(0,230,138,0.07)' : report.systemWarnings.complianceStatus === 'critical' ? 'rgba(239,68,68,0.09)' : 'rgba(249,115,22,0.07)',
+          <div style={{ marginBottom:12, padding:'12px 14px', borderRadius: 'var(--ath-radius, 14px)', borderLeft:'4px solid ' + (complianceColors[report.systemWarnings.complianceStatus] ?? complianceColors.unknown),
+            background: report.systemWarnings.complianceStatus === 'compliant' ? 'rgba(0,230,138,0.07)' : report.systemWarnings.complianceStatus === 'critical' ? 'rgba(239,68,68,0.09)' : report.systemWarnings.complianceStatus === 'unknown' ? 'rgba(148,163,184,0.08)' : 'rgba(249,115,22,0.07)',
             borderTop:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRight:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderBottom:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
             <div style={{ fontSize:14, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:6 }}>⚠️ Системные предупреждения</div>
             <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', lineHeight:1.55, marginBottom:8 }}>{report.systemWarnings.disclaimer}</div>
@@ -1621,13 +1633,13 @@ export const ComplianceDisplay: React.FC = () => {
               </div>
               <div style={{ padding:'14px 10px', borderRadius:14, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                 <div style={{ fontSize:12, fontWeight:700, color: 'var(--text, #f8fafc)' }}>Вероятность отказа</div>
-                <div style={{ fontSize:28, fontWeight:900, marginTop:4, color:report.riskAnalysis.probabilityPercent >= 80 ? '#ef4444' : report.riskAnalysis.probabilityPercent >= 50 ? '#f97316' : 'var(--accent, #00e68a)' }}>
-                  {Math.round(report.riskAnalysis.probabilityPercent)}%
+                <div style={{ fontSize: report.riskAnalysis.insufficientData ? 16 : 28, fontWeight:900, marginTop:4, color:report.riskAnalysis.insufficientData ? 'var(--text-dim, rgba(248,250,252,0.68))' : report.riskAnalysis.probabilityPercent >= 80 ? '#ef4444' : report.riskAnalysis.probabilityPercent >= 50 ? '#f97316' : 'var(--accent, #00e68a)' }}>
+                  {report.riskAnalysis.insufficientData ? 'Нет данных' : `${Math.round(report.riskAnalysis.probabilityPercent)}%`}
                 </div>
               </div>
             </div>
             <div style={{ height:8, background:'var(--surface-2, #181d26)', borderRadius:999, overflow:'hidden' }}>
-              <div style={{ width:`${Math.min(100,report.riskAnalysis.probabilityPercent)}%`, height:'100%', background:report.riskAnalysis.probabilityPercent >= 80 ? '#ef4444' : report.riskAnalysis.probabilityPercent >= 50 ? '#f97316' : 'var(--accent, #00e68a)', borderRadius:999, transition:'width 0.5s' }} />
+              <div style={{ width:`${Math.min(100,report.riskAnalysis.probabilityPercent)}%`, height:'100%', background:report.riskAnalysis.insufficientData ? 'var(--text-dim, rgba(248,250,252,0.3))' : report.riskAnalysis.probabilityPercent >= 80 ? '#ef4444' : report.riskAnalysis.probabilityPercent >= 50 ? '#f97316' : 'var(--accent, #00e68a)', borderRadius:999, transition:'width 0.5s' }} />
             </div>
           </div>
         </>
@@ -1637,7 +1649,9 @@ export const ComplianceDisplay: React.FC = () => {
         <div style={{ textAlign:'center', padding:30, color: 'var(--text, #f8fafc)', fontSize:13 }}>
           {markers.length === 0
             ? 'Нет данных: добавьте распознанные анализы в раздел «Анализы» — расчёт не выполняется по выдуманным значениям.'
-            : 'Загрузка анализа комплаенса...'}
+            : !labDatesValid
+              ? 'Нет данных: дата последних анализов некорректна — проверьте дату в разделе «Анализы».'
+              : 'Загрузка анализа комплаенса...'}
         </div>
       )}
     </div>

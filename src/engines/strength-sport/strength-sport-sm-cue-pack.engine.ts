@@ -1,5 +1,5 @@
 /**
- * strength-sport-sm-cue-pack.engine.ts — Cue/Drill Pack стронга (Волна 7).
+ * strength-sport-sm-cue-pack.engine.ts — Cue/Drill Pack стронга (Волны 7–8).
  *
  * «Ошибка → причина → cue → дриллы» по всем 18 тегам ошибок стронга (SM_ERROR_TAG_RU)
  * + 16 фазовых гайдов (по одному на каждую SM_BIOMECH-фазу) и отдельный
@@ -81,7 +81,7 @@ export const SM_CUE_PACK_EVIDENCE_RU: Record<SmCuePackEvidence, string> = {
 };
 
 /** Группы ивентов по фазам (из SM_WEAKPOINT_BY_EVENT и текстов коррекций). */
-const PHASE_EVENTS: Record<SMWeakPoint, string[]> = {
+export const PHASE_EVENTS: Record<SMWeakPoint, string[]> = {
   log_dip: ['Лог (log)', 'Аксель (axle)'],
   log_drive: ['Лог (log)', 'Аксель (axle)'],
   log_lockout: ['Лог (log)', 'Аксель (axle)', 'Цирк-гантель (circus_db)'],
@@ -258,77 +258,52 @@ export const SM_CUE_PACK: readonly SmCuePackEntry[] = Object.freeze(
 );
 
 interface SmEventCueGuideSeed {
-  id: string;
   phase: SMWeakPoint;
-  event: string;
-  title: string;
-  correctiveIds: string[];
+  correctionIds: string[];
 }
 
-/** 16 фазовых гайдов — ровно по одному на каждую фазу SM_BIOMECH (порядок фаз). */
+/**
+ * 16 фазовых гайдов — ровно по одному на каждую фазу SM_BIOMECH (порядок фаз).
+ * id = `phase_<weakPoint>`, event — метки PHASE_EVENTS, title — SM_BIOMECH.label;
+ * коррекции: technique/strength/stability + профильные P5 (circus/sandbag/frame/
+ * husafell/zercher/axle/tyre) — id существуют в SM_CORRECTIVES и принадлежат фазе.
+ */
 const SM_EVENT_GUIDE_SEEDS: SmEventCueGuideSeed[] = [
   {
-    id: 'phase_log_dip',
     phase: 'log_dip',
-    event: 'Лог (log), Аксель (axle)',
-    title: 'Лог: dip — глубина подседа и жёсткий кор',
-    correctiveIds: ['sm_log_dip_tech', 'sm_log_dip_strength', 'sm_log_dip_stab'],
+    correctionIds: ['sm_log_dip_tech', 'sm_log_dip_strength', 'sm_log_dip_stab'],
   },
   {
-    id: 'phase_log_drive',
     phase: 'log_drive',
-    event: 'Лог (log), Аксель (axle)',
-    title: 'Лог: drive — толчок ногами от груди',
-    correctiveIds: ['sm_log_drive_tech', 'sm_log_drive_strength', 'sm_log_drive_stab'],
+    correctionIds: ['sm_log_drive_tech', 'sm_log_drive_strength', 'sm_log_drive_stab'],
   },
   {
-    id: 'phase_log_lockout',
     phase: 'log_lockout',
-    event: 'Лог (log), Аксель (axle), Цирк-гантель (circus_db)',
-    title: 'Лог: lockout — фиксация над головой и цирк-гантель',
-    correctiveIds: ['sm_log_lockout_tech', 'sm_log_lockout_strength', 'sm_log_lockout_stab', 'sm_log_lockout_circus'],
+    correctionIds: ['sm_log_lockout_tech', 'sm_log_lockout_strength', 'sm_log_lockout_stab', 'sm_log_lockout_circus'],
   },
   {
-    id: 'phase_log_clean',
     phase: 'log_clean',
-    event: 'Лог (log), Аксель (axle)',
-    title: 'Лог: clean — съём на грудь',
-    correctiveIds: ['sm_log_clean_tech', 'sm_log_clean_strength', 'sm_log_clean_stab'],
+    correctionIds: ['sm_log_clean_tech', 'sm_log_clean_strength', 'sm_log_clean_stab'],
   },
   {
-    id: 'phase_yoke_pickup',
     phase: 'yoke_pickup',
-    event: 'Йок (yoke)',
-    title: 'Йок: съём (pickup) — brace 2с и вертикальный съём',
-    correctiveIds: ['sm_yoke_pickup_tech', 'sm_yoke_pickup_strength', 'sm_yoke_pickup_stab', 'sm_yoke_pickup_techvol'],
+    correctionIds: ['sm_yoke_pickup_tech', 'sm_yoke_pickup_strength', 'sm_yoke_pickup_stab', 'sm_yoke_pickup_techvol'],
   },
   {
-    id: 'phase_yoke_walk',
     phase: 'yoke_walk',
-    event: 'Йок (yoke), Рама (frame)',
-    title: 'Йок: ходьба — короткий шаг и вертикаль',
-    correctiveIds: ['sm_yoke_walk_tech', 'sm_yoke_walk_strength', 'sm_yoke_walk_stab', 'sm_yoke_walk_zercher'],
+    correctionIds: ['sm_yoke_walk_tech', 'sm_yoke_walk_strength', 'sm_yoke_walk_stab', 'sm_yoke_walk_zercher'],
   },
   {
-    id: 'phase_yoke_turn',
     phase: 'yoke_turn',
-    event: 'Йок (yoke)',
-    title: 'Йок: разворот 180° — контроль оси',
-    correctiveIds: ['sm_yoke_turn_tech', 'sm_yoke_turn_strength', 'sm_yoke_turn_stab', 'sm_yoke_turn_techmob'],
+    correctionIds: ['sm_yoke_turn_tech', 'sm_yoke_turn_strength', 'sm_yoke_turn_stab', 'sm_yoke_turn_techmob'],
   },
   {
-    id: 'phase_farmers_pickup',
     phase: 'farmers_pickup',
-    event: 'Фермер (farmers)',
-    title: 'Фермер: съём (pickup) без рывка',
-    correctiveIds: ['sm_farmers_pickup_tech', 'sm_farmers_pickup_strength', 'sm_farmers_pickup_stab'],
+    correctionIds: ['sm_farmers_pickup_tech', 'sm_farmers_pickup_strength', 'sm_farmers_pickup_stab'],
   },
   {
-    id: 'phase_farmers_carry',
     phase: 'farmers_carry',
-    event: 'Фермер (farmers), Рама (frame)',
-    title: 'Фермер: переноска — темп, осанка, рама',
-    correctiveIds: [
+    correctionIds: [
       'sm_farmers_carry_tech',
       'sm_farmers_carry_strength',
       'sm_farmers_carry_stab',
@@ -336,53 +311,32 @@ const SM_EVENT_GUIDE_SEEDS: SmEventCueGuideSeed[] = [
     ],
   },
   {
-    id: 'phase_farmers_grip',
     phase: 'farmers_grip',
-    event: 'Фермер (farmers), Хват (grip)',
-    title: 'Фермер: хват-лимитер',
-    correctiveIds: ['sm_farmers_grip_tech', 'sm_farmers_grip_strength', 'sm_farmers_grip_stab'],
+    correctionIds: ['sm_farmers_grip_tech', 'sm_farmers_grip_strength', 'sm_farmers_grip_stab'],
   },
   {
-    id: 'phase_stone_off_floor',
     phase: 'stone_off_floor',
-    event: 'Камень (stone)',
-    title: 'Камень: съём с пола — hips + arms',
-    correctiveIds: ['sm_stone_off_floor_tech', 'sm_stone_off_floor_strength', 'sm_stone_off_floor_stab'],
+    correctionIds: ['sm_stone_off_floor_tech', 'sm_stone_off_floor_strength', 'sm_stone_off_floor_stab'],
   },
   {
-    id: 'phase_stone_lap',
     phase: 'stone_lap',
-    event: 'Камень (stone), Мешок (sandbag), Хусафелл (husafell)',
-    title: 'Камень: lap 2с и хусафелл-переноска',
-    correctiveIds: ['sm_stone_lap_tech', 'sm_stone_lap_strength', 'sm_stone_lap_stab', 'sm_stone_lap_husafell'],
+    correctionIds: ['sm_stone_lap_tech', 'sm_stone_lap_strength', 'sm_stone_lap_stab', 'sm_stone_lap_husafell'],
   },
   {
-    id: 'phase_stone_load',
     phase: 'stone_load',
-    event: 'Камень (stone), Мешок (sandbag)',
-    title: 'Камень: загрузка на платформу / мешок',
-    correctiveIds: ['sm_stone_load_tech', 'sm_stone_load_strength', 'sm_stone_load_stab', 'sm_stone_load_sandbag'],
+    correctionIds: ['sm_stone_load_tech', 'sm_stone_load_strength', 'sm_stone_load_stab', 'sm_stone_load_sandbag'],
   },
   {
-    id: 'phase_grip_support',
     phase: 'grip_support',
-    event: 'Хват (grip), Аксель (axle)',
-    title: 'Хват: статическая поддержка и аксель-удержание',
-    correctiveIds: ['sm_grip_support_tech', 'sm_grip_support_strength', 'sm_grip_support_stab', 'sm_grip_support_axle'],
+    correctionIds: ['sm_grip_support_tech', 'sm_grip_support_strength', 'sm_grip_support_stab', 'sm_grip_support_axle'],
   },
   {
-    id: 'phase_core_brace',
     phase: 'core_brace',
-    event: 'Кор (brace)',
-    title: 'Кор: brace под нагрузкой',
-    correctiveIds: ['sm_core_brace_tech', 'sm_core_brace_strength', 'sm_core_brace_stab'],
+    correctionIds: ['sm_core_brace_tech', 'sm_core_brace_strength', 'sm_core_brace_stab'],
   },
   {
-    id: 'phase_conditioning',
     phase: 'conditioning',
-    event: 'Медли (conditioning), Покрышка (tire), Сани (sled)',
-    title: 'Кондиция: alactic / lactic / aerobic и покрышка',
-    correctiveIds: [
+    correctionIds: [
       'sm_conditioning_tech',
       'sm_conditioning_strength',
       'sm_conditioning_stab',
@@ -399,22 +353,26 @@ function pickMistakes(selected: SMCorrective[]): string[] {
 }
 
 function buildGuide(seed: SmEventCueGuideSeed): SmEventCueGuide {
-  const selected = seed.correctiveIds.map(correctiveById);
-  const phases: SMWeakPoint[] = [seed.phase];
-  const cues = uniq([SM_BIOMECH[seed.phase]?.loadCues, ...selected.map((c) => c.cues[0])].filter(Boolean)).slice(0, 5);
+  const bio = SM_BIOMECH[seed.phase];
+  if (!bio) throw new Error(`sm-cue-pack: нет фазы SM_BIOMECH ${seed.phase}`);
+  const selected = seed.correctionIds.map(correctiveById);
+  for (const c of selected) {
+    if (c.phase !== seed.phase) {
+      throw new Error(`sm-cue-pack: коррекция ${c.id} не из фазы ${seed.phase}`);
+    }
+  }
+  const cues = uniq([bio.loadCues, ...selected.map((c) => c.cues[0])].filter(Boolean)).slice(0, 5);
   const mistakes = pickMistakes(selected);
   const protocolDrills = selected.map((c) => `${c.target}: ${correctiveProtocolShort(c)}`);
-  const biomechDrills = phases.flatMap((p) => SM_BIOMECH[p]?.corrections ?? []);
-  const drills = uniq([...protocolDrills.slice(0, 3), ...biomechDrills, ...protocolDrills.slice(3)]).slice(0, 5);
-  const refs = uniq(phases.flatMap((p) => SM_BIOMECH[p]?.references ?? [])).join('; ');
-  const why = uniq(phases.map((p) => SM_BIOMECH[p]?.biomechanicalReason).filter(Boolean)).join(' ');
-  const source = `sm-biomechanics.engine.ts: ${phases.join(', ')} (loadCues, biomechanicalReason, corrections; внешние: ${refs}); sm-corrective.engine.ts: ${selected.map((c) => c.id).join(', ')}`;
+  const drills = uniq([...protocolDrills.slice(0, 3), ...bio.corrections, ...protocolDrills.slice(3)]).slice(0, 5);
+  const refs = uniq(bio.references).join('; ');
+  const source = `sm-biomechanics.engine.ts: ${seed.phase} (loadCues, biomechanicalReason, corrections; внешние: ${refs}); sm-corrective.engine.ts: ${selected.map((c) => c.id).join(', ')}`;
   return {
-    id: seed.id,
+    id: `phase_${seed.phase}`,
     phase: seed.phase,
-    event: seed.event,
-    title: seed.title,
-    why,
+    event: (PHASE_EVENTS[seed.phase] ?? []).join(' · '),
+    title: bio.label,
+    why: bio.biomechanicalReason,
     cues,
     mistakes,
     drills,
@@ -465,18 +423,16 @@ function buildConditioningPack(): SmConditioningPack {
     hrZone: s.hrZone,
     note: s.note,
   }));
-  const cues = uniq([
-    ...(SM_BIOMECH.conditioning?.loadCues ?? []),
-    ...selected.map((c) => c.cues[0]).filter(Boolean),
-  ]).slice(0, 5);
+  const cues = uniq([SM_BIOMECH.conditioning.loadCues, ...selected.map((c) => c.cues[0]).filter(Boolean)]).slice(0, 5);
   const mistakes = pickMistakes(selected);
   const protocolDrills = selected.map((c) => `${c.target}: ${correctiveProtocolShort(c)}`);
-  const biomechDrills = SM_BIOMECH.conditioning?.corrections ?? [];
+  const biomechDrills = SM_BIOMECH.conditioning.corrections;
   const drills = uniq([...protocolDrills, ...biomechDrills]).slice(0, 8);
-  const source = `sm-biomechanics.engine.ts: conditioning (loadCues, corrections); sm-corrective.engine.ts: ${selected.map((c) => c.id).join(', ')}; sm-conditioning.engine.ts (allSMCondSessions)`;
+  const source =
+    'sm-biomechanics.engine.ts: conditioning; sm-corrective.engine.ts: sm_conditioning_*; sm-conditioning.engine.ts (allSMCondSessions)';
   return {
     id: 'conditioning_block',
-    title: 'Кондиция стронга: три энергосистемы (alactic / lactic / aerobic)',
+    title: 'Кондиция стронга: медли, покрышка, сани (alactic / lactic / aerobic)',
     goals,
     cues,
     mistakes,
@@ -531,7 +487,17 @@ function entryHaystack(entry: SmCuePackEntry): string {
 
 function guideHaystack(guide: SmEventCueGuide): string {
   return normalizeSmText(
-    [guide.id, guide.event, guide.title, ...guide.cues, ...guide.mistakes, ...guide.drills, guide.source].join(' \n '),
+    [
+      guide.id,
+      guide.phase,
+      guide.event,
+      guide.title,
+      guide.why,
+      ...guide.cues,
+      ...guide.mistakes,
+      ...guide.drills,
+      guide.source,
+    ].join(' \n '),
   );
 }
 

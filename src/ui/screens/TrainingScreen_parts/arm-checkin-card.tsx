@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useLocale } from '../../../data/interactions-labels';
 import { localIsoDate } from '../../../core/local-date';
 import { armConsentGranted } from '../../../engines/arm/arm-consent';
 import {
@@ -6,23 +7,64 @@ import {
   loadArmCheckins,
   removeArmCheckin,
   saveArmCheckin,
+  type ArmPainRedFlagId,
+  type ArmPainRegion,
+  type ArmPainTiming,
 } from '../../../engines/arm/arm-weekly-checkin.engine';
-import { ArmNotice } from './arm-ui-states';
+import {
+  ARM_PAIN_CLOSED_LOOP_DISCLAIMER,
+  ARM_PAIN_CLOSED_LOOP_SOURCES,
+  ARM_PAIN_RED_FLAGS,
+  armPainDecisionLabel,
+  evaluateArmPainClosedLoop,
+  latestArmPainDecision,
+  loadArmPainDecisions,
+  saveArmPainDecision,
+  shouldPromptArmPainDecision,
+  type ArmPainDecision,
+} from '../../../engines/arm/arm-pain-feedback.engine';
+import { ArmBadge, ArmNotice } from './arm-ui-states';
+
+const PAIN_TIMING_OPTIONS: Array<{ id: ArmPainTiming; ru: string; en: string }> = [
+  { id: 'before', ru: 'До тренировки', en: 'Before training' },
+  { id: 'during', ru: 'Во время', en: 'During training' },
+  { id: 'morning', ru: 'Утром', en: 'Morning' },
+];
+
+const PAIN_REGION_OPTIONS: Array<{ id: ArmPainRegion; ru: string; en: string }> = [
+  { id: 'elbow', ru: 'Локоть', en: 'Elbow' },
+  { id: 'wrist', ru: 'Запястье', en: 'Wrist' },
+  { id: 'shoulder', ru: 'Плечо', en: 'Shoulder' },
+];
 
 /**
  * Компактная карточка еженедельного чек-ина и готовности в ARM v2.
- * Данные сразу питают Closed-Loop и контроль боли локтей; показывает тренд и историю.
- * Без raw hex и запрещённых APK API.
+ * Данные сразу питают Closed-Loop и контроль боли локтей/кисти/плеча: когда/где
+ * болит, красные флаги и замкнутый контур решения (наблюдать / снизить объём /
+ * стоп к врачу). Без raw hex и запрещённых APK API; это не диагноз.
  */
 export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onToast?: (msg: string) => void }) {
+  const locale = useLocale();
+  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const week = Math.max(1, Number(props.week) || 1);
   const [energy, setEnergy] = useState(7);
   const [elbowPain, setElbowPain] = useState(0);
   const [sleepHours, setSleepHours] = useState('7.5');
   const [weightKg, setWeightKg] = useState('');
+  const [painTiming, setPainTiming] = useState<ArmPainTiming | null>(null);
+  const [painRegion, setPainRegion] = useState<ArmPainRegion | null>(null);
+  const [redFlags, setRedFlags] = useState<ArmPainRedFlagId[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [entries, setEntries] = useState(() => {
     try {
       return loadArmCheckins();
+    } catch {
+      return [];
+    }
+  });
+  const [decisions, setDecisions] = useState<ArmPainDecision[]>(() => {
+    try {
+      return loadArmPainDecisions();
     } catch {
       return [];
     }
@@ -36,39 +78,165 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
     }
   }, [entries]);
 
+  const persistedEval = useMemo(() => {
+    try {
+      return evaluateArmPainClosedLoop(entries);
+    } catch {
+      return null;
+    }
+  }, [entries]);
+
+  // Превью красного флага из формы — стоп-панель до сохранения чек-ина.
+  const evaluation = useMemo(() => {
+    if (!persistedEval) return null;
+    if (!redFlags.length) return persistedEval;
+    try {
+      const preview = evaluateArmPainClosedLoop([
+        {
+          id: 'arm-ci-preview',
+          week,
+          dateIso: localIsoDate(),
+          ...(painTiming ? { painTiming } : {}),
+          ...(painRegion ? { painRegion } : {}),
+          redFlags,
+        },
+      ]);
+      return {
+        ...preview,
+        painAvgLast2: persistedEval.painAvgLast2 ?? preview.painAvgLast2,
+        redFlags: Array.from(new Set([...preview.redFlags, ...persistedEval.redFlags])),
+      };
+    } catch {
+      return persistedEval;
+    }
+  }, [persistedEval, redFlags, painTiming, painRegion, week]);
+
+  const latestDecision = useMemo(() => latestArmPainDecision(decisions), [decisions]);
+  const weekDecision = useMemo(() => latestArmPainDecision(decisions, week), [decisions, week]);
+  const shouldPrompt = evaluation
+    ? shouldPromptArmPainDecision(evaluation, weekDecision ?? latestDecision, week)
+    : false;
+
+  const toggleRedFlag = (id: ArmPainRedFlagId) => {
+    setRedFlags((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  };
+
   const submit = () => {
     if (!consent) {
       setMsg('Включите согласие на health-данные в Арм-диагностике, чтобы сохранять чек-ины.');
       return;
     }
-    const sl = Number(sleepHours.replace(',', '.'));
+    const sl = sleepHours.trim() ? Number(sleepHours.replace(',', '.')) : undefined;
     const wt = weightKg.trim() ? Number(weightKg.replace(',', '.')) : undefined;
+    if (sl != null && (!Number.isFinite(sl) || sl < 0 || sl > 16)) {
+      setMsg(t('Сон должен быть числом 0–16 ч — проверьте поле.', 'Sleep must be 0–16 h — check the field.'));
+      return;
+    }
+    if (wt != null && (!Number.isFinite(wt) || wt < 20 || wt > 300)) {
+      setMsg(t('Вес должен быть числом 20–300 кг — проверьте поле.', 'Weight must be 20–300 kg — check the field.'));
+      return;
+    }
     const saved = saveArmCheckin({
       id: `arm-ci-${Date.now()}`,
-      week: Math.max(1, Number(props.week) || 1),
+      week,
       dateIso: localIsoDate(),
       energy010: Math.max(0, Math.min(10, energy)),
       elbowPain010: Math.max(0, Math.min(10, elbowPain)),
-      ...(Number.isFinite(sl) && sl > 0 && sl <= 24 ? { sleepHours: sl } : {}),
-      ...(wt != null && Number.isFinite(wt) && wt > 25 && wt < 250 ? { weightKg: wt } : {}),
+      ...(sl != null ? { sleepHours: sl } : {}),
+      ...(wt != null ? { weightKg: wt } : {}),
+      ...(painTiming ? { painTiming } : {}),
+      ...(painRegion ? { painRegion } : {}),
+      ...(redFlags.length ? { redFlags } : {}),
     });
     if (saved.length > 0) {
       setEntries(saved);
-      const m = `Чек-ин сохранён (нед ${props.week || 1}): энергия ${energy}/10, боль локтя ${elbowPain}/10.`;
+      const redFlagNote = redFlags.length
+        ? t(
+            ` Красные флаги: ${redFlags
+              .map((id) => ARM_PAIN_RED_FLAGS.find((f) => f.id === id)?.labelRu || id)
+              .join(', ')} — стоп-нагрузка и к врачу; это не диагноз.`,
+            ` Red flags: ${redFlags
+              .map((id) => ARM_PAIN_RED_FLAGS.find((f) => f.id === id)?.labelEn || id)
+              .join(', ')} — stop loading and see a doctor; not a diagnosis.`,
+          )
+        : '';
+      const m = t(
+        `Чек-ин сохранён (нед ${props.week || 1}): энергия ${energy}/10, боль локтя ${elbowPain}/10.${redFlagNote}`,
+        `Check-in saved (week ${props.week || 1}): energy ${energy}/10, elbow pain ${elbowPain}/10.${redFlagNote}`,
+      );
       setMsg(m);
       props.onToast?.(m);
       props.onSaved?.();
     } else {
-      setMsg('Не удалось сохранить чек-ин (проверьте согласие/Storage).');
+      setMsg(
+        t(
+          'Не удалось сохранить чек-ин (проверьте согласие/Storage).',
+          'Could not save the check-in (check consent/Storage).',
+        ),
+      );
+    }
+  };
+
+  const decide = (action: ArmPainDecision['action']) => {
+    if (!consent) {
+      const m = t(
+        'Включите согласие на health-данные в Арм-диагностике, чтобы сохранять решения.',
+        'Enable health-data consent in Arm Diagnostics to save decisions.',
+      );
+      setMsg(m);
+      props.onToast?.(m);
+      return;
+    }
+    if (!evaluation) return;
+    const saved = saveArmPainDecision({
+      id: `arm-pd-${Date.now()}`,
+      week,
+      dateIso: localIsoDate(),
+      action,
+      painAvgLast2: evaluation.painAvgLast2,
+      redFlags: evaluation.redFlags,
+      ...(evaluation.action === 'stop_and_doctor'
+        ? { note: t('Стоп-нагрузка, к врачу', 'Stop loading, see a doctor') }
+        : {}),
+    });
+    if (saved.length > 0) {
+      setDecisions(saved);
+      const label = armPainDecisionLabel(action, locale);
+      const m =
+        evaluation.action === 'stop_and_doctor' && action === 'decline'
+          ? t(
+              'Стоп-нагрузка подтверждена: к врачу; это не диагноз.',
+              'Stop loading acknowledged: see a doctor; not a diagnosis.',
+            )
+          : t(`Решение сохранено: ${label}.`, `Decision saved: ${label}.`);
+      setMsg(m);
+      props.onToast?.(m);
+      props.onSaved?.();
+    } else {
+      setMsg(
+        t(
+          'Не удалось сохранить решение (проверьте согласие/Storage).',
+          'Could not save decision (check consent/Storage).',
+        ),
+      );
     }
   };
 
   const remove = (id: string) => {
     try {
       const next = removeArmCheckin(id);
-      if (next) setEntries(next);
+      if (next) {
+        setEntries(next);
+      } else {
+        const m = t(
+          'Не удалось удалить чек-ин (нет согласия или Storage недоступен).',
+          'Could not delete the check-in (no consent or Storage unavailable).',
+        );
+        setMsg(m);
+        props.onToast?.(m);
+      }
     } catch {
-      /* ignore */
+      setMsg(t('Не удалось удалить чек-ин (ошибка Storage).', 'Could not delete the check-in (Storage error).'));
     }
   };
 
@@ -126,6 +294,63 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
             ))}
           </div>
         </div>
+        <div className="av2-field">
+          <span className="av2-label">{t('Когда болит', 'When it hurts')}</span>
+          <div className="av2-row" role="group" aria-label={t('Когда болит', 'When it hurts')}>
+            {PAIN_TIMING_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className="av2-chip"
+                aria-pressed={painTiming === opt.id}
+                onClick={() => setPainTiming((cur) => (cur === opt.id ? null : opt.id))}
+              >
+                {t(opt.ru, opt.en)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="av2-field">
+          <span className="av2-label">{t('Где болит', 'Where it hurts')}</span>
+          <div className="av2-row" role="group" aria-label={t('Где болит', 'Where it hurts')}>
+            {PAIN_REGION_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className="av2-chip"
+                aria-pressed={painRegion === opt.id}
+                onClick={() => setPainRegion((cur) => (cur === opt.id ? null : opt.id))}
+              >
+                {t(opt.ru, opt.en)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="av2-field">
+          <span className="av2-label">{t('Красные флаги (стоп-нагрузка)', 'Red flags (stop loading)')}</span>
+          <div className="av2-row" role="group" aria-label={t('Красные флаги', 'Red flags')}>
+            {ARM_PAIN_RED_FLAGS.map((flag) => (
+              <button
+                key={flag.id}
+                type="button"
+                className="av2-chip"
+                aria-pressed={redFlags.includes(flag.id)}
+                title={t(flag.actionRu, flag.actionEn)}
+                onClick={() => toggleRedFlag(flag.id)}
+              >
+                {t(flag.labelRu, flag.labelEn)}
+              </button>
+            ))}
+          </div>
+          {redFlags.length > 0 ? (
+            <div className="av2-hint" role="status">
+              {t(
+                'Стоп-нагрузка: уберите провоцирующее движение и обратитесь к врачу; это не диагноз.',
+                'Stop loading: remove the provoking movement and see a doctor; this is not a diagnosis.',
+              )}
+            </div>
+          ) : null}
+        </div>
         <div className="av2-grid2">
           <label className="av2-field">
             <span className="av2-label">Сон, ч</span>
@@ -155,30 +380,109 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
           </button>
         </div>
         {msg ? <ArmNotice tone={consent ? 'ok' : 'warn'}>{msg}</ArmNotice> : null}
+        {evaluation ? (
+          <div data-arm="pain-closed-loop" data-severity={evaluation.severity}>
+            <ArmNotice
+              tone={
+                evaluation.severity === 'stop'
+                  ? 'danger'
+                  : evaluation.severity === 'warn'
+                    ? 'warn'
+                    : evaluation.severity === 'caution'
+                      ? 'warn'
+                      : 'info'
+              }
+            >
+              <div className="av2-row av2-row-between">
+                <strong data-arm="pain-title">{t(evaluation.titleRu, evaluation.titleEn)}</strong>
+                {evaluation.required ? (
+                  <ArmBadge tone={evaluation.severity === 'stop' ? 'danger' : 'warn'}>
+                    {t('Нужно решение', 'Decision needed')}
+                  </ArmBadge>
+                ) : null}
+              </div>
+              <p className="av2-sub" style={{ marginTop: 6 }}>
+                {t(evaluation.bodyRu, evaluation.bodyEn)}
+              </p>
+              <ul className="av2-list" data-arm="pain-why">
+                {evaluation.whyLinesRu.map((line, i) => (
+                  <li key={i} className="av2-hint">
+                    {locale === 'en' ? evaluation.whyLinesEn[i] || line : line}
+                  </li>
+                ))}
+              </ul>
+              {weekDecision ? (
+                <div className="av2-summary-card" data-arm="pain-decision-saved">
+                  <span className="av2-hint">
+                    {t('Ваш выбор: ', 'Your choice: ')}
+                    {evaluation.action === 'stop_and_doctor' && weekDecision.action === 'decline'
+                      ? t('Понятно, к врачу (сохранено)', 'Understood, see a doctor (saved)')
+                      : `${armPainDecisionLabel(weekDecision.action, locale)} (${t('сохранено', 'saved')})`}
+                  </span>
+                </div>
+              ) : null}
+              {shouldPrompt && evaluation.options.length > 0 ? (
+                <div className="av2-row" data-arm="pain-actions" style={{ marginTop: 8 }}>
+                  {evaluation.options.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={
+                        evaluation.severity === 'stop'
+                          ? 'av2-btn av2-btn-danger'
+                          : opt.id === 'decline'
+                            ? 'av2-btn av2-btn-ghost'
+                            : 'av2-btn av2-btn-primary'
+                      }
+                      onClick={() => decide(opt.id)}
+                    >
+                      {t(opt.labelRu, opt.labelEn)}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              <details data-arm="pain-sources" style={{ marginTop: 8 }}>
+                <summary className="av2-hint">{t('Источники и ограничения', 'Sources and limitations')}</summary>
+                <ul className="av2-list">
+                  {ARM_PAIN_CLOSED_LOOP_SOURCES.map((s) => (
+                    <li key={s.id} className="av2-hint">
+                      <strong>{s.citation}</strong> — {s.note}
+                    </li>
+                  ))}
+                </ul>
+                <p className="av2-hint" style={{ marginBottom: 0 }}>
+                  {t(
+                    ARM_PAIN_CLOSED_LOOP_DISCLAIMER,
+                    'Not a diagnosis or treatment: with persistent pain for 2–3 weeks or red flags, stop loading and see a doctor.',
+                  )}
+                </p>
+              </details>
+            </ArmNotice>
+          </div>
+        ) : null}
         {entries.length > 0 ? (
           <div data-arm="checkin-history">
-            <span className="av2-label">Последние чек-ины</span>
+            <span className="av2-label">{t('Последние чек-ины', 'Recent check-ins')}</span>
             <div className="av2-stack" style={{ marginTop: 4 }}>
-              {entries
-                .slice(-5)
-                .reverse()
-                .map((c) => (
-                  <div key={c.id} className="av2-row av2-row-between" data-arm="checkin-row">
-                    <span className="av2-hint">
-                      Нед {c.week} · {c.dateIso || '—'} · энергия {c.energy010}/10 · боль локтя {c.elbowPain010}/10
-                      {typeof c.sleepHours === 'number' ? ` · сон ${c.sleepHours} ч` : ''}
-                      {typeof c.weightKg === 'number' ? ` · вес ${c.weightKg} кг` : ''}
-                    </span>
-                    <button
-                      type="button"
-                      className="av2-btn av2-btn-ghost"
-                      aria-label={`Удалить чек-ин недели ${c.week}`}
-                      onClick={() => remove(c.id)}
-                    >
-                      Удалить
-                    </button>
-                  </div>
-                ))}
+              {entries.slice(0, 5).map((c) => (
+                <div key={c.id} className="av2-row av2-row-between" data-arm="checkin-row">
+                  <span className="av2-hint">
+                    {t('Нед', 'Wk')} {c.week} · {c.dateIso || '—'} · {t('энергия', 'energy')}{' '}
+                    {typeof c.energy010 === 'number' ? c.energy010 : '—'}/10 · {t('боль локтя', 'elbow pain')}{' '}
+                    {typeof c.elbowPain010 === 'number' ? c.elbowPain010 : '—'}/10
+                    {typeof c.sleepHours === 'number' ? ` · ${t('сон', 'sleep')} ${c.sleepHours} ${t('ч', 'h')}` : ''}
+                    {typeof c.weightKg === 'number' ? ` · ${t('вес', 'weight')} ${c.weightKg} ${t('кг', 'kg')}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="av2-btn av2-btn-ghost"
+                    aria-label={`${t('Удалить чек-ин недели', 'Delete check-in for week')} ${c.week}`}
+                    onClick={() => remove(c.id)}
+                  >
+                    {t('Удалить', 'Delete')}
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
         ) : null}

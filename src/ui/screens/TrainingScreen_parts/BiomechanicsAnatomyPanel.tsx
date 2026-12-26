@@ -6,21 +6,24 @@
  *    blueprint-корпусе; один WebGL-контекст (монтируется только на активной секции);
  *  - переключатель «Мужская / Женская», слои (Кожа/Скелет/Мышцы/Органы/Сосуды/Нервы), ракурсы, зум, сброс;
  *  - список 41 мышцы по-русски (кнопки ≥44px, aria-pressed, прокрутка) и карточка выбранной мышцы
- *    (русское название, система, key, группы движка, представитель-пучок);
+ *    (русское название, система, key, группы движка, представитель-пучок, пучки движка);
  *  - клик по мышце в 3D-сцене выбирает её в списке/карточке; при недоступности WebGL/GLB — честное
  *    сообщение (без примитивов вместо анатомии и без выдуманных данных);
- *  - атрибуция и дисклеймер «анатомическая справка; не диагноз» без внешних URL.
+ *  - атрибуция, покрытие 107 пучков движка (92 mapped / 15 unmapped в 4 группах) и дисклеймер
+ *    «анатомическая справка; не диагноз» без внешних URL.
  */
 import React, { useMemo, useState } from 'react';
 import {
   ANATOMY_MUSCLE_KEYS,
   OPEN_ANATOMY_ATTRIBUTION_RU,
+  OPEN_ANATOMY_BUNDLE_COVERAGE,
   OPEN_ANATOMY_DISCLAIMER_RU,
   OPEN_ANATOMY_STATS,
   anatomyCategoryRu,
   anatomyLabelRu,
   anatomyStructure,
   anatomySystemRu,
+  bundleIdsForAnatomyKey,
   groupIdsForAnatomyKey,
   representativeBundleIdForAnatomyKey,
   type AnatomySex,
@@ -55,6 +58,16 @@ const VIEW_BUTTONS: ReadonlyArray<{ id: OpenAnatomyView; label: string }> = [
   { id: 'front', label: 'Спереди' },
 ];
 
+const BUNDLE_COVERAGE_TEXT = (() => {
+  const coverage = OPEN_ANATOMY_BUNDLE_COVERAGE;
+  const unmappedGroupIds = coverage.unmappedGroups.map((g) => g.groupId).join(', ');
+  return (
+    `Покрытие пучков движка: ${coverage.mappedBundles} из ${coverage.totalBundles} на ${ANATOMY_MUSCLE_KEYS.length} группе мышц; ` +
+    `${coverage.unmappedBundles} пучков в ${coverage.unmappedGroups.length} группах без отдельного меша (${unmappedGroupIds}): ` +
+    'в open-anatomy-3d для них нет меша — на 3D не подсвечиваются и в список пучков этой вкладки не входят.'
+  );
+})();
+
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
@@ -84,6 +97,7 @@ export const BiomechanicsAnatomyPanel: React.FC<BiomechanicsAnatomyPanelProps> =
     () => (selectedKey ? representativeBundleIdForAnatomyKey(selectedKey) : null),
     [selectedKey],
   );
+  const selectedBundles = useMemo(() => (selectedKey ? bundleIdsForAnatomyKey(selectedKey) : []), [selectedKey]);
 
   const toggleLayer = (id: LayerId) => setLayers((prev) => ({ ...prev, [id]: !prev[id] }));
   const chooseSex = (next: AnatomySex) => {
@@ -312,6 +326,12 @@ export const BiomechanicsAnatomyPanel: React.FC<BiomechanicsAnatomyPanelProps> =
                     <dd>{selectedRepresentative ?? '—'}</dd>
                   </div>
                 </dl>
+                <div className="an-bundles">
+                  <div className="an-bundles-head">Пучки движка ({selectedBundles.length})</div>
+                  <span className="an-bundles-list" data-testid="anatomy-selected-bundles">
+                    {selectedBundles.length > 0 ? selectedBundles.join(', ') : 'нет'}
+                  </span>
+                </div>
                 <p className="an-note">{OPEN_ANATOMY_DISCLAIMER_RU}</p>
               </>
             ) : (
@@ -368,6 +388,9 @@ export const BiomechanicsAnatomyPanel: React.FC<BiomechanicsAnatomyPanelProps> =
         <p className="an-attr" data-testid="anatomy-attribution">
           Анатомия: {OPEN_ANATOMY_ATTRIBUTION_RU}. {OPEN_ANATOMY_DISCLAIMER_RU} Изменения: объединение и децимация мешей
           (open-anatomy-3d). Модель не для диагностики и клинических решений.
+        </p>
+        <p className="an-attr" data-testid="anatomy-bundle-coverage">
+          {BUNDLE_COVERAGE_TEXT}
         </p>
       </footer>
     </section>

@@ -1656,3 +1656,53 @@ OCR-путь пишет те же поля из распознанного бл�
 (`LabsScreen.tsx:599-614`) и только при совпадении единицы; OCR читает границы
 из самого бланка и пресет не подставляет. Числа пресета и числа фото поэтому
 могут разойтись — это не ошибка чтения, а разные источники.
+
+## 6. Медицинский проход (26.12.2026): направление механизмов и женский E2/PRL
+
+- **Женский E2** — `FEMALE_E2_STEPS` выводится из `FEMALE_HORMONE_ULN.E2`
+  (`[high, criticalHigh, criticalHigh]` = `[400, 800, 800]`) и читается
+  `risk-engine-tz-spec` (rep4) и `risk-verification` вместо прежних 150/220/400:
+  нормальная лютеиновая E2 (300 пг/мл) больше не даёт m=2, m=1 — выше 400,
+  m=3 — от 800. Отдельной промежуточной границы в источнике нет, поэтому третья
+  ступень совпадает с критической, а `thresholdText` схлопывает дубль. Гард —
+  `female-hormone-single-source.test.ts`. Мужской ряд (`E2_MALE_BAND.steps`
+  40/60/100) не менялся.
+- **`lab-pharma-correlation`** больше не держит локальных литералов женских границ:
+  HCT 48, HGB 150, RBC 5.2 — из `FEMALE_LAB_BOUNDS` (низ HGB 120 — из
+  `getLabNorm('HGB','female')`); TT — верх `FEMALE_HORMONE_ULN_READ.TT.high` (72.1 нг/дл),
+  низ `getLabNorm('TT','female').lln` (8.7 нг/дл), порог текста вирилизации — 173 нг/дл
+  (`criticalHigh`); FT — верх `FT_STEPS.female[0]` (5.45 пг/мл), низ 0; PRL —
+  `FEMALE_HORMONE_ULN_READ.PRL.high` (37.7 нг/мл, а не 25); E2 —
+  `FEMALE_HORMONE_ULN.E2.high` (400) и низ `FEMALE_HORMONE_ULN.E2.low` (30); HDL LLN —
+  1.2 (`getLabNorm('HDL','female')`, `HDL_LOW.female`). Женский PRL 30 нг/мл — норма,
+  45 — высокий; TT 50 нг/дл — норма, 100 — высокий; FT 8 — высокий; HGB 125 — норма;
+  HDL 1.1 — низкий (у мужчины — норма).
+- **Фертильность**: в `REQUIRED_LABS_PER_PHASE` добавлен ключ `fertility` —
+  гормональная часть `FERTILITY_MARKERS` (`INHB, AMH, LH, FSH, TT, FT, E2, PRL,
+  SHBG, PROG`; спермограмма `SPERM_*` в `UCUM_MAP` не входит и остаётся в панели).
+  Это закрывает пустые labs у недель 0/12 расписания фертильности и даёт
+  штрафному расчёту непустой список (`labs-overdue` тоже резолвит `fertility`).
+- **Якоря `risk-verification`** синхронизированы с `clinicalFloorsForLabs` по
+  LDL ≥ 3.4 (риск 25) и PRL > 25 (риск 25). Женские PRL-якоря в обоих местах —
+  из `FEMALE_HORMONE_ULN_READ.PRL` (37.7 / 70.8 нг/мл): PRL 30 у женщины — норма,
+  а не floor 25; `RiskVerificationList` печатает `floorLabel(f, sex)`.
+  Различия «пересечённые пороги vs категории» (UACR A2/A3, ALT/AST по-аналитно,
+  LH/FSH) остаются намеренными — см. комментарии в `risk-verification.engine.ts`.
+- **`interpretLabs` (`lab-analysis.engine.ts`) — направление важно**: высокий и
+  низкий маркер дают разные механизмы (низкий TT — дефицит, высокий — избыток;
+  низкий E2 — дефицит, высокий — ароматизация; низкий GLU — гипогликемия, а не
+  инсулинорезистентность; высокий LH/FSH у мужчины — первичный гипогонадизм, у
+  женщины высокий не трактуется; низкий HDL — дислипидемия, высокий — нет;
+  ALT/AST/креатинин/мочевина/ЛПНП/ТГ/АпоB/СРБ/гомоцистеин — только высокие;
+  HGB/HCT/RBC низкие — анемия, высокие — гипервязкость; ферритин низкий — дефицит
+  железа, высокий — перегрузка; TSH/Т3/Т4 — гипо-/гипер- ветви; низкий PRL не
+  трактуется). Женские границы в `interpretLabs` дополнены из того же канона:
+  свободный T — верх 5.45 пг/мл (`FT_STEPS.female[0]`, теперь высокий FT даёт
+  `ANDROGEN_EXCESS`), HDL low — 1.2 (`HDL_LOW.female`), эритроциты —
+  `FEMALE_LAB_BOUNDS.RBC.lln` и `RBC_STEPS.female` (5.2 / 6.0). Пороги, единицы и
+  статусы не менялись. Гарды — `lab-analysis-direction.test.ts`,
+  `lab-analysis-sex.test.ts`, `lab-unit-at-read.test.ts`.
+- **Молярные пересчёты `labs-mapping`** (B12, фолат, ДГЭА-С) читают константы
+  `B12_PG_TO_PMOL`, `FOLATE_NG_TO_NMOL`, `DHEAS_UMOL_TO_UG_DL` (36.84 → 36.9);
+  тест `lab-unit-normalization.test.ts`: B12 400 pmol/L → 542.2 pg/mL по точной
+  молярной массе.

@@ -185,6 +185,17 @@ const BUNDLE_TO_GROUP: Readonly<Record<string, string>> = (() => {
   return out;
 })();
 
+/** Внутренняя карта groupId → bundleId[] в порядке full-body-muscles.json (без потери дублей групп). */
+const BUNDLES_BY_GROUP: Readonly<Record<string, readonly string[]>> = (() => {
+  const out: Record<string, string[]> = {};
+  for (const m of FULL_BODY_MUSCLES) {
+    if (typeof m.bundleId === 'string' && m.bundleId && typeof m.groupId === 'string' && m.groupId) {
+      (out[m.groupId] ??= []).push(m.bundleId);
+    }
+  }
+  return out;
+})();
+
 /** Короткая атрибуция (текстом, без внешних URL) — для UI и доков. */
 export const OPEN_ANATOMY_ATTRIBUTION_RU = 'BodyParts3D (DBCLS), HuBMAP, MakeHuman; open-anatomy-3d, CC BY 4.0';
 
@@ -206,15 +217,53 @@ export const OPEN_ANATOMY_STATS = {
   bundleCount: FULL_BODY_BUNDLE_IDS.length,
 } as const;
 
+/** Покрытие 107 пучков движка группами HQ-анатомии (41 ключ мышц / 147 структур каталога). */
+export interface OpenAnatomyBundleCoverage {
+  totalBundles: number;
+  mappedBundles: number;
+  unmappedBundles: number;
+  totalGroups: number;
+  mappedGroups: number;
+  unmappedGroups: Array<{ groupId: string; bundleCount: number; bundleIds: string[] }>;
+}
+
+/**
+ * Покрытие пучков движка (full-body-muscles.json, 107) группами open-anatomy (41 ключ мышц):
+ * mapped-пучки относятся к группам с мешем, unmapped — к группам без отдельного меша
+ * (deep_hip_rotators, hip, mastication, shoulder); считается из данных, не хардкод.
+ */
+export const OPEN_ANATOMY_BUNDLE_COVERAGE: OpenAnatomyBundleCoverage = (() => {
+  const groupIds = Object.keys(BUNDLES_BY_GROUP).sort();
+  const unmappedGroups = groupIds
+    .filter((groupId) => anatomyKeysForGroupId(groupId).length === 0)
+    .map((groupId) => {
+      const bundleIds = [...BUNDLES_BY_GROUP[groupId]];
+      return { groupId, bundleCount: bundleIds.length, bundleIds };
+    });
+  const totalBundles = FULL_BODY_BUNDLE_IDS.length;
+  const unmappedBundles = unmappedGroups.reduce((sum, g) => sum + g.bundleCount, 0);
+  return {
+    totalBundles,
+    mappedBundles: totalBundles - unmappedBundles,
+    unmappedBundles,
+    totalGroups: groupIds.length,
+    mappedGroups: groupIds.length - unmappedGroups.length,
+    unmappedGroups,
+  };
+})();
+
 /** Структура каталога по ключу (или null). */
 export function anatomyStructure(key: string | null | undefined): OpenAnatomyStructure | null {
-  if (!key) return null;
+  if (!key || !Object.prototype.hasOwnProperty.call(OPEN_ANATOMY_BY_KEY, key)) return null;
   return OPEN_ANATOMY_BY_KEY[key] ?? null;
 }
 
 /** Русская подпись мышцы/структуры; для неизвестного ключа — оригинальная метка каталога или сам ключ. */
 export function anatomyLabelRu(key: string): string {
-  return ANATOMY_LABELS_RU[key] ?? OPEN_ANATOMY_BY_KEY[key]?.label ?? key;
+  const own = (obj: object, k: string) => Object.prototype.hasOwnProperty.call(obj, k);
+  if (own(ANATOMY_LABELS_RU, key)) return ANATOMY_LABELS_RU[key];
+  if (own(OPEN_ANATOMY_BY_KEY, key)) return OPEN_ANATOMY_BY_KEY[key]?.label ?? key;
+  return key;
 }
 
 /** Русская подпись системы (skin/skeleton/muscles/organs/vessels/nerves/joints). */
@@ -242,34 +291,57 @@ export function comToOpenAnatomyPosition(
   return { x: z === 0 ? 0 : -z, y, z: x };
 }
 
+function ownKey<T>(obj: Readonly<Record<string, T>>, key: string | null | undefined): T | undefined {
+  if (!key || !Object.prototype.hasOwnProperty.call(obj, key)) return undefined;
+  return obj[key];
+}
+
 /** Цвет структуры из каталога (для органов/сосудов/нервов); null — если ключа нет. */
 export function anatomyColor(key: string): string | null {
-  return OPEN_ANATOMY_BY_KEY[key]?.color ?? null;
+  return ownKey(OPEN_ANATOMY_BY_KEY, key)?.color ?? null;
 }
 
 /** Система структуры по ключу; null — если ключа нет. */
 export function anatomySystemOf(key: string | null | undefined): string | null {
-  if (!key) return null;
-  return OPEN_ANATOMY_BY_KEY[key]?.system ?? null;
+  return ownKey(OPEN_ANATOMY_BY_KEY, key)?.system ?? null;
 }
 
 /** groupId движка → ключи мышц open-anatomy (пустой массив, если группа не представлена мешем). */
 export function anatomyKeysForGroupId(groupId: string | null | undefined): string[] {
-  if (!groupId) return [];
-  const keys = ANATOMY_GROUP_TO_KEYS[groupId];
+  const keys = ownKey(ANATOMY_GROUP_TO_KEYS, groupId);
   return keys ? [...keys] : [];
 }
 
 /** Ключ мышцы open-anatomy → groupId движка. */
 export function groupIdsForAnatomyKey(key: string): string[] {
-  const groups = ANATOMY_TO_GROUP_IDS[key];
+  const groups = ownKey(ANATOMY_TO_GROUP_IDS, key);
   return groups ? [...groups] : [];
 }
 
 /** bundleId → groupId (из full-body-muscles.json); null, если пучок неизвестен. */
 export function groupIdForBundleId(bundleId: string | null | undefined): string | null {
-  if (!bundleId) return null;
-  return BUNDLE_TO_GROUP[bundleId] ?? null;
+  return ownKey(BUNDLE_TO_GROUP, bundleId) ?? null;
+}
+
+/** Пучки движка группы (bundleId в порядке full-body-muscles.json); [] для неизвестной/пустой группы. */
+export function bundleIdsForGroupId(groupId: string | null | undefined): string[] {
+  const ids = ownKey(BUNDLES_BY_GROUP, groupId);
+  return Array.isArray(ids) ? [...ids] : [];
+}
+
+/**
+ * Все уникальные пучки движка для ключа мышцы open-anatomy (по группам ключа, в порядке
+ * FULL_BODY_BUNDLE_IDS); [] для неизвестного ключа.
+ */
+export function bundleIdsForAnatomyKey(key: string | null | undefined): string[] {
+  if (!key) return [];
+  const groups = groupIdsForAnatomyKey(key);
+  if (groups.length === 0) return [];
+  const groupSet = new Set(groups);
+  return FULL_BODY_BUNDLE_IDS.filter((bundleId) => {
+    const groupId = BUNDLE_TO_GROUP[bundleId];
+    return !!groupId && groupSet.has(groupId);
+  });
 }
 
 /**

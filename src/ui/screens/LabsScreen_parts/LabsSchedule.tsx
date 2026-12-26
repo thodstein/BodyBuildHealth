@@ -7,6 +7,7 @@ const PHASE_LABELS: Record<string, string> = {
   baseline: 'Базовый',
   on_cycle: 'На курсе',
   bridge: 'Мост',
+  fertility: 'Фертильность',
   pct: 'ПКТ',
   post_pct: 'После ПКТ',
 };
@@ -15,12 +16,13 @@ const PHASE_DESCRIPTIONS: Record<string, string> = {
   baseline: 'Скрининг здоровья, база для сравнения на курсе',
   on_cycle: 'Ежемесячный контроль на фоне приёма препаратов',
   bridge: 'Контроль восстановления между курсами',
+  fertility: 'Гормональный профиль и контроль фертильности',
   pct: 'Мониторинг восстановления оси HPTA',
   post_pct: 'Финальная проверка после завершения ПКТ',
 };
 
 const PHASE_ACCENT: Record<string, string> = {
-  baseline: '#3b82f6', on_cycle: LABS_ACCENT, bridge: '#a855f7', pct: '#f97316', post_pct: '#ec4899',
+  baseline: '#3b82f6', on_cycle: LABS_ACCENT, bridge: '#a855f7', fertility: '#ec4899', pct: '#f97316', post_pct: '#ec4899',
 };
 
 const LAB_DESCRIPTIONS: Record<string, string> = {

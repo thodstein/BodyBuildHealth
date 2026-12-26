@@ -174,6 +174,26 @@ describe('InjectionDiary — архив в CSV и HTML', () => {
     expect(archivedRow).toContain('старая заметка');
   });
 
+  it('CSV: формулы нейтрализуются, запятые/кавычки экранируются без HTML-сущностей', async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([entry({ substance: '=CMD("x")', notes: '=1+1, "кавычки" & <b>' })]),
+    );
+    renderDiary();
+
+    fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /CSV-файл/ }));
+    await waitFor(() => expect(shareState.files).toHaveLength(1));
+    const csv = shareState.files[0].text;
+    expect(csv).not.toContain('&quot;');
+    expect(csv).not.toContain('&amp;');
+    expect(csv).toContain('""x""');
+    const rows = parseCsv(csv);
+    const liveRow = rows.find((r) => r.includes('2026-12-10'))!;
+    expect(liveRow[1]).toBe(`'=CMD("x")`);
+    expect(liveRow[liveRow.length - 2]).toBe(`'=1+1, "кавычки" & <b>`);
+  });
+
   it('HTML-печать включает архивные записи и поясняющую строку', async () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify([entry()]));
     localStorage.setItem(INJECTION_DIARY_ARCHIVE_KEY, JSON.stringify([archiveRow()]));

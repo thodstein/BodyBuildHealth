@@ -172,6 +172,18 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
             )}
           </div>
 
+          <div
+            data-ss="sm-cue-pack-cond-status"
+            role="status"
+            aria-live="polite"
+            style={{ fontSize: 11, color: TEXT_3, lineHeight: 1.45 }}
+          >
+            {L(
+              `Кондиция: ${condPack ? condPack.goals.length : 0} из ${SM_CUE_PACK_CONDITIONING.goals.length} целей`,
+              `Conditioning: ${condPack ? condPack.goals.length : 0} of ${SM_CUE_PACK_CONDITIONING.goals.length} goals`,
+            )}
+          </div>
+
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <button
               type="button"
@@ -184,7 +196,12 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                   condPack ? smCuePackConditioningAsText(condPack) : '',
                 )
               }
-              style={{ ...BTN_SMALL, minHeight: 44, background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)' }}
+              style={{
+                ...BTN_SMALL,
+                minHeight: 44,
+                background: 'var(--surface-2, #181d26)',
+                color: 'var(--text, #f8fafc)',
+              }}
             >
               {L('📋 Копировать кондицию', '📋 Copy conditioning')}
             </button>
@@ -223,7 +240,9 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
             {entries.map((entry) => (
               <div key={entry.id} data-sm-cue-tag={entry.tag} data-sm-cue-evidence={entry.evidence} style={entryStyle}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.3 }}>{entry.label}</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.3 }}>
+                    {entry.label}
+                  </span>
                   {entry.events.map((ev) => (
                     <span key={`ev-${ev}`} data-sm-cue-event={ev}>
                       <Badge style={badgeStyle}>{ev}</Badge>
@@ -276,7 +295,12 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                     data-copy-id={entry.tag}
                     aria-label={L(`Скопировать: ${entry.label}`, `Copy: ${entry.label}`)}
                     onClick={() => void handleCopy(entry.tag, entry.label, smCuePackAsText(entry))}
-                    style={{ ...BTN_SMALL, minHeight: 44, background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)' }}
+                    style={{
+                      ...BTN_SMALL,
+                      minHeight: 44,
+                      background: 'var(--surface-2, #181d26)',
+                      color: 'var(--text, #f8fafc)',
+                    }}
                   >
                     {L('📋 Копировать', '📋 Copy')}
                   </button>
@@ -295,7 +319,9 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                 style={entryStyle}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.3 }}>{guide.title}</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.3 }}>
+                    {guide.title}
+                  </span>
                   <Badge style={badgeStyle}>{guide.event}</Badge>
                 </div>
 
@@ -341,7 +367,12 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                     data-copy-id={guide.id}
                     aria-label={L(`Скопировать: ${guide.title}`, `Copy: ${guide.title}`)}
                     onClick={() => void handleCopy(guide.id, guide.title, smCuePackEventGuideAsText(guide))}
-                    style={{ ...BTN_SMALL, minHeight: 44, background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)' }}
+                    style={{
+                      ...BTN_SMALL,
+                      minHeight: 44,
+                      background: 'var(--surface-2, #181d26)',
+                      color: 'var(--text, #f8fafc)',
+                    }}
                   >
                     {L('📋 Копировать', '📋 Copy')}
                   </button>
@@ -356,7 +387,9 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
               <div data-ss="sm-cue-pack-cond-goals" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {condPack.goals.map((g) => (
                   <div key={g.id} data-sm-cue-cond={g.id} style={entryStyle}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.3 }}>{g.label}</div>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.3 }}>
+                      {g.label}
+                    </div>
                     <div style={lineStyle}>
                       <b>{L('Модальность:', 'Modality:')}</b> {g.modality}
                     </div>
@@ -371,7 +404,12 @@ export const StrengthSmCuePackCard: React.FC<StrengthSmCuePackCardProps> = ({ de
                         data-copy-id={g.id}
                         aria-label={L(`Скопировать: ${g.label}`, `Copy: ${g.label}`)}
                         onClick={() => void handleCopy(g.id, g.label, smCuePackConditioningGoalAsText(condPack, g.id))}
-                        style={{ ...BTN_SMALL, minHeight: 44, background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)' }}
+                        style={{
+                          ...BTN_SMALL,
+                          minHeight: 44,
+                          background: 'var(--surface-2, #181d26)',
+                          color: 'var(--text, #f8fafc)',
+                        }}
                       >
                         {L('📋 Копировать', '📋 Copy')}
                       </button>

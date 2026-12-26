@@ -412,7 +412,12 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
     tone === 'primary'
       ? '1px solid transparent'
       : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
-  color: tone === 'primary' ? 'var(--accent-contrast, #2a1a02)' : tone === 'danger' ? '#fca5a5' : 'var(--text-secondary, rgba(248,250,252,0.82))',
+  color:
+    tone === 'primary'
+      ? 'var(--accent-contrast, #2a1a02)'
+      : tone === 'danger'
+        ? '#fca5a5'
+        : 'var(--text-secondary, rgba(248,250,252,0.82))',
   background:
     tone === 'primary'
       ? 'var(--accent-gradient, linear-gradient(135deg, #f59e0b, #f97316))'
@@ -607,10 +612,10 @@ const noteActiveSnoozeTimeKeys = (
  * восстановление, удаление. Активный набор строится по эффективным временам
  * (своё → глобальное). Старый time-keyed ключ при смене времени не совпадает с
  * новым и удаляется; legacy-ключ `note:<id>:<due>` остаётся только пока срок и
- * набор времён не менялись.
+ * набор времён не менялись. Возвращает `ok: false`, если хотя бы один ключ не
+ * удалось снять (квота/сбой хранилища) — вызывающий обязан сказать об этом.
  */
 const clearStaleNoteSnoozes = (prev: CoachNotesStore, next: CoachNotesStore): { ok: boolean; cleared: boolean } => {
-  if (prev === next) return { ok: true, cleared: false };
   const storage = ls();
   if (!storage) return { ok: false, cleared: false };
   const prefs = readNotifyPrefsSafe();
@@ -926,6 +931,9 @@ const DAMAGED_NOTICE_EN =
   'Saved notes cannot be read (corrupted data). Attachment files are untouched and the original text is kept in a backup. While the backup is present, automatic file cleanup is disabled.';
 const QUOTA_FAIL_EN =
   'Not enough phone storage — the change was not saved. Free up space (delete extra attachments) and try again.';
+/** Сбой очистки устаревших snooze-ключей: то же объяснение для статуса/ошибки/тоста. */
+const STALE_SNOOZE_CLEANUP_FAIL = 'Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.';
+const STALE_SNOOZE_CLEANUP_FAIL_EN = 'Could not clear the stale snoozed reminder — check storage.';
 
 /**
  * Волна 27: локальный RU→EN словарь вкладки заметок. Ключ — точная русская
@@ -1456,6 +1464,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
 }) => {
   const locale = useLocale();
   const L = (ru: string, en?: string) => pick(locale, ru, en ?? LOCAL_EN[ru] ?? tr(locale, ru));
+  const staleCleanupMsg = (): string =>
+    pick(getLocale(), STALE_SNOOZE_CLEANUP_FAIL, LOCAL_EN[STALE_SNOOZE_CLEANUP_FAIL] ?? STALE_SNOOZE_CLEANUP_FAIL_EN);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [athletes, setAthletes] = useState(() => readCoachState(ls()).athletes);
   /** Повреждённое значение в хранилище: пустой стор не доказывает, что файлов нет. */
@@ -1556,25 +1566,32 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           const cleanup = clearStaleNoteSnoozes(storeRef.current, read.store);
           storeRef.current = read.store;
           setStore(read.store);
-          if (!cleanup.ok)
-            setNotice(
-              pick(
-                getLocale(),
-                'Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.',
-                LOCAL_EN['Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.'] ??
-                  'Could not clear a stale snoozed reminder — check storage.',
-              ),
-            );
+          if (!cleanup.ok) {
+            const msg = staleCleanupMsg();
+            setError(msg);
+            setNotice(msg);
+            toastStore.error(msg);
+          } else {
+            const msg = staleCleanupMsg();
+            setError((prev) => (prev === msg ? null : prev));
+            setNotice((prev) => (prev === msg ? null : prev));
+          }
           queueDueNotificationSync();
-        } else if (!pruneStaleNoteSnoozes(read.store).ok) {
-          setNotice(
-            pick(
-              getLocale(),
-              'Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.',
-              LOCAL_EN['Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.'] ??
-                'Could not clear a stale snoozed reminder — check storage.',
-            ),
-          );
+        } else {
+          // Стор не менялся, но общий noteTime/чужие ключи могли оставить
+          // осиротевшие time-keyed/legacy snooze — чистим и на focus/storage.
+          const prune = pruneStaleNoteSnoozes(read.store);
+          if (!prune.ok) {
+            const msg = staleCleanupMsg();
+            setError(msg);
+            setNotice(msg);
+            toastStore.error(msg);
+          } else {
+            const msg = staleCleanupMsg();
+            setError((prev) => (prev === msg ? null : prev));
+            setNotice((prev) => (prev === msg ? null : prev));
+            if (prune.cleared) queueDueNotificationSync();
+          }
         }
       } catch {
         /* хранилище недоступно — оставляем текущее состояние */
@@ -1616,6 +1633,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
   const [editor, setEditor] = useState<EditorState | null>(null);
   /** Поля заметки на момент открытия редактора — база для частичного патча. */
   const editorBaseRef = useRef<EditorBase | null>(null);
+  /** Последний `apply` записал заметки, но не смог снять устаревшие snooze. */
+  const staleCleanupFailedRef = useRef(false);
   /** Markdown-предпросмотр в редакторе (текст заметки при этом не меняется). */
   const [mdPreview, setMdPreview] = useState(false);
   /** Markdown-предпросмотр в карточках (по id, чтобы не трогать соседние). */
@@ -1970,6 +1989,15 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
    */
   const draftPreview = (a: DraftAttachment): string => a.previewUrl || (a.pending ? '' : (media[a.id]?.src ?? ''));
 
+  /**
+   * Успешный статус действия после `apply`: если очистка устаревших snooze не
+   * удалась, оставляем честное предупреждение, а не «всё сохранено».
+   */
+  const setNoticeAfterApply = (msg: string): void => {
+    const warn = L(STALE_SNOOZE_CLEANUP_FAIL);
+    setNotice((prev) => (prev === warn ? prev : msg));
+  };
+
   const apply = (next: CoachNotesStore): boolean => {
     // Другая вкладка/синк могли изменить стор, пока мы не смотрели: перед
     // записью накатываем локальное действие на актуальные данные, чтобы не
@@ -1994,20 +2022,31 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     }
     // Смена срока/корзина/удаление/восстановление делают старый snooze-ключ
     // неактуальным — снимаем его до пересборки расписания уведомлений.
+    // Сбой очистки не глотаем: иначе действие выглядело бы успешным, а старый
+    // ключ остался бы в хранилище и сработал позже.
     const cleanup = clearStaleNoteSnoozes(base, toWrite);
-    if (!cleanup.ok) {
-      setError(L(QUOTA_FAIL));
-      setNotice(L('Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.'));
-    }
+    staleCleanupFailedRef.current = !cleanup.ok;
     storeRef.current = toWrite;
     setStore(toWrite);
-    // Прошлые отказы больше не актуальны: запись состоялась.
-    setError((prev) => (prev === QUOTA_FAIL || prev === QUOTA_FAIL_EN ? null : prev));
-    setNotice((prev) =>
-      prev === QUOTA_FAIL || prev === QUOTA_FAIL_EN || prev === DAMAGED_NOTICE || prev === DAMAGED_NOTICE_EN
-        ? null
-        : prev,
-    );
+    if (!cleanup.ok) {
+      const msg = L(STALE_SNOOZE_CLEANUP_FAIL);
+      setError(msg);
+      setNotice(msg);
+      toastStore.error(msg);
+    } else {
+      const staleMsg = L(STALE_SNOOZE_CLEANUP_FAIL);
+      // Прошлые отказы больше не актуальны: запись состоялась.
+      setError((prev) => (prev === QUOTA_FAIL || prev === QUOTA_FAIL_EN || prev === staleMsg ? null : prev));
+      setNotice((prev) =>
+        prev === QUOTA_FAIL ||
+        prev === QUOTA_FAIL_EN ||
+        prev === DAMAGED_NOTICE ||
+        prev === DAMAGED_NOTICE_EN ||
+        prev === staleMsg
+          ? null
+          : prev,
+      );
+    }
     // Сроки заметок поменялись — пересобираем расписание напоминаний отложенно
     // (серия правок схлопывается в один пересчёт; гейты прав/мастера — внутри).
     queueDueNotificationSync();
@@ -2158,7 +2197,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       setLockSetupError(null);
       setEditorUnlocked(true);
       setEditorLockError(null);
-      setNotice(L('PIN заметок удалён — блокировка снята со всех заметок.'));
+      setNoticeAfterApply(L('PIN заметок удалён — блокировка снята со всех заметок.'));
     } finally {
       setLockSetupBusy(false);
     }
@@ -2330,7 +2369,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       setEditor((s) => (s ? { ...s, folderId: '' } : s));
     }
     setFolderError(null);
-    setNotice(
+    setNoticeAfterApply(
       affected > 0
         ? pick(
             locale,
@@ -2376,7 +2415,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (next === prev) return;
     if (!apply(next)) return;
     setError((e) => (e === QUOTA_FAIL || e === QUOTA_FAIL_EN ? null : e));
-    setNotice(
+    setNoticeAfterApply(
       folderId
         ? pick(locale, `Заметка перенесена в папку «${folderLabel}».`, `Note moved to folder “${folderLabel}”.`)
         : pick(locale, 'Заметка перенесена в «Без папки».', 'Note moved to “No folder”.'),
@@ -2408,7 +2447,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (next === storeRef.current) return;
     if (!apply(next)) return;
     dueTriggerRefs.current.get(note.id)?.focus();
-    setNotice(
+    setNoticeAfterApply(
       dueAt
         ? pick(
             locale,
@@ -2439,17 +2478,40 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       // мастер/notes здесь не гейты, иначе после выключения напоминаний
       // запись осталась бы навсегда и сработала позже при повторном включении.
       const rawBefore = readNotifySnoozeRaw(storage);
-      let ok = true;
+      const toClear: string[] = [];
       for (const key of keys) {
-        if (!clearNotifySnooze(key, storage)) ok = false;
+        if (typeof rawBefore[key] === 'number' && !toClear.includes(key)) toClear.push(key);
       }
-      if (ok && !keys.includes(legacyKey) && typeof rawBefore[legacyKey] === 'number') {
-        ok = clearNotifySnooze(legacyKey, storage);
+      if (!keys.includes(legacyKey) && typeof rawBefore[legacyKey] === 'number' && !toClear.includes(legacyKey)) {
+        toClear.push(legacyKey);
+      }
+      const cleared: string[] = [];
+      let ok = true;
+      for (const key of toClear) {
+        if (clearNotifySnooze(key, storage)) cleared.push(key);
+        else {
+          ok = false;
+          break;
+        }
       }
       snoozeTriggerRefs.current.get(note.id)?.focus();
       if (!ok) {
-        setError(L(QUOTA_FAIL));
-        setNotice(L(QUOTA_FAIL));
+        // Откат уже снятых ключей: частично снятая отложка не должна выглядеть
+        // как «снято» или тихо исчезнуть.
+        let rolledBack = true;
+        for (const key of cleared) {
+          if (!setNotifySnooze(key, rawBefore[key], storage)) rolledBack = false;
+        }
+        const msg = rolledBack
+          ? L(QUOTA_FAIL)
+          : pick(
+              locale,
+              'Не хватило места в хранилище: отложенное напоминание снято не полностью — проверьте хранилище.',
+              'Not enough storage: the snoozed reminder was not fully cleared — check storage.',
+            );
+        setError(msg);
+        setNotice(msg);
+        toastStore.error(msg);
         return;
       }
       setError((prev) => (prev === QUOTA_FAIL || prev === QUOTA_FAIL_EN ? null : prev));
@@ -2464,16 +2526,32 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       return;
     }
     const written: string[] = [];
+    let writeFailed = false;
     for (const key of keys) {
       if (!setNotifySnooze(key, untilMs, storage)) {
-        // Не оставляем частично записанные времена: откат уже поставленных.
-        for (const done of written) clearNotifySnooze(done, storage);
-        snoozeTriggerRefs.current.get(note.id)?.focus();
-        setError(L(QUOTA_FAIL));
-        setNotice(L(QUOTA_FAIL));
-        return;
+        writeFailed = true;
+        break;
       }
       written.push(key);
+    }
+    if (writeFailed) {
+      // Не оставляем частично записанные времена: откат уже поставленных.
+      let rolledBack = true;
+      for (const done of written) {
+        if (!clearNotifySnooze(done, storage)) rolledBack = false;
+      }
+      snoozeTriggerRefs.current.get(note.id)?.focus();
+      const msg = rolledBack
+        ? L(QUOTA_FAIL)
+        : pick(
+            locale,
+            'Не хватило места в хранилище: отложенное напоминание не сохранено и не откатилось — проверьте хранилище.',
+            'Not enough storage: the snoozed reminder was not saved and could not be rolled back — check storage.',
+          );
+      setError(msg);
+      setNotice(msg);
+      toastStore.error(msg);
+      return;
     }
     snoozeTriggerRefs.current.get(note.id)?.focus();
     // Старый legacy-ключ без времени не должен перекрыть новое время заметки
@@ -2481,10 +2559,22 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (!keys.includes(legacyKey)) {
       const rawAfter = readNotifySnoozeRaw(storage);
       if (typeof rawAfter[legacyKey] === 'number' && !clearNotifySnooze(legacyKey, storage)) {
-        // Старый legacy-ключ перекрыл бы новое время — откатываем новые записи.
-        for (const done of written) clearNotifySnooze(done, storage);
-        setError(L(QUOTA_FAIL));
-        setNotice(L('Не удалось обновить отложенное напоминание — проверьте хранилище.'));
+        // Старый legacy-ключ перекрыл бы новое время — откатываем новые записи
+        // и проверяем сам откат, чтобы не соврать «изменение не сохранено».
+        let rolledBack = true;
+        for (const done of written) {
+          if (!clearNotifySnooze(done, storage)) rolledBack = false;
+        }
+        const msg = rolledBack
+          ? L('Не удалось обновить отложенное напоминание — проверьте хранилище.')
+          : pick(
+              locale,
+              'Не удалось обновить отложенное напоминание, и новая запись не откатилась — проверьте хранилище.',
+              'Could not update the snoozed reminder, and the new entry could not be rolled back — check storage.',
+            );
+        setError(msg);
+        setNotice(msg);
+        toastStore.error(msg);
         return;
       }
     }
@@ -2545,7 +2635,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     // Открытый редактор удалённой заметки писал бы в корзину (правка отклоняется).
     if (editor && selected.includes(editor.id ?? '')) closeEditor();
     const left = candidates.length - moved;
-    setNotice(
+    setNoticeAfterApply(
       left > 0
         ? pick(
             locale,
@@ -2584,7 +2674,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     }
     if (!apply(next)) return;
     const left = candidates.length - restored;
-    setNotice(
+    setNoticeAfterApply(
       left > 0
         ? pick(
             locale,
@@ -2612,7 +2702,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (editor && ids.includes(editor.id ?? '')) closeEditor();
     // Окончательное удаление — единственное место, где стираются байты файлов.
     void Promise.all(ids.map((id) => deleteNoteMediaForNote(id))).then(refreshMediaTotal);
-    setNotice(pick(locale, `Удалено навсегда: ${purged}`, `Deleted permanently: ${purged}`));
+    setNoticeAfterApply(pick(locale, `Удалено навсегда: ${purged}`, `Deleted permanently: ${purged}`));
   };
 
   /**
@@ -2644,7 +2734,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     // дальше все записи медиа и правки должны адресоваться реальному id.
     const actualCopy = findAddedNote(storeRef.current.items, beforeIds, noteAttachments(copy)) ?? copy;
     const copyId = actualCopy.id;
-    setNotice(L('Создана копия заметки.'));
+    setNoticeAfterApply(L('Создана копия заметки.'));
     const sources = src ? noteAttachments(src) : [];
     const pairs = noteAttachments(copy)
       .map((to, i) => ({ from: sources[i], to }))
@@ -2671,14 +2761,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         // Исходных байтов нет — не оставляем в копии битые ссылки на файлы.
         const cleared = updateCoachNote(storeRef.current, copyId, { attachments: [] });
         if (cleared !== storeRef.current && !apply(cleared)) return;
-        setNotice(L('Копия создана без файлов: исходные файлы не найдены в хранилище.'));
+        setNoticeAfterApply(L('Копия создана без файлов: исходные файлы не найдены в хранилище.'));
         return;
       }
       if (!(await saveNoteMediaMany(records))) {
         // Копия без файлов честнее ссылок на байты, которых нет.
         const cleared = updateCoachNote(storeRef.current, copyId, { attachments: [] });
         if (cleared !== storeRef.current) apply(cleared);
-        setNotice(L('Копия создана без файлов: в хранилище нет места.'));
+        setNoticeAfterApply(L('Копия создана без файлов: в хранилище нет места.'));
         return;
       }
       if (records.length < pairs.length) {
@@ -2687,7 +2777,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         const kept = noteAttachments(copy).filter((a) => copiedIds.has(a.id));
         const trimmed = updateCoachNote(storeRef.current, copyId, { attachments: kept });
         if (trimmed !== storeRef.current) apply(trimmed);
-        setNotice(L('Создана копия заметки, но часть файлов не нашлась в хранилище.'));
+        setNoticeAfterApply(L('Создана копия заметки, но часть файлов не нашлась в хранилище.'));
       }
       invalidateMedia(records.map((r) => r.id));
       refreshMediaTotal();
@@ -2980,6 +3070,18 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       // их уборка тоже не должна трогать.
       const keep = new Set([...store.items.flatMap((n) => noteAttachmentIds(n)), ...damagedBackupAttachmentIds()]);
       void cleanupNoteMedia(keep);
+      // Уборка осиротевших snooze-ключей на маунте: удалённые/чужие заметки и
+      // старые time-keyed после смены общего noteTime не должны пережить
+      // перезапуск вкладки (валидные ключи текущих заметок остаются).
+      const prune = pruneStaleNoteSnoozes(storeRef.current);
+      if (!prune.ok) {
+        const msg = staleCleanupMsg();
+        setError(msg);
+        setNotice(msg);
+        toastStore.error(msg);
+      } else if (prune.cleared) {
+        queueDueNotificationSync();
+      }
     }
     // Без persist ОС вправе вычистить IndexedDB под давлением квоты — тогда
     // фото и голос исчезли бы «сами».
@@ -3165,7 +3267,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     setHistoryConfirm(null);
     setHistorySelectedId(null);
     setMdPreview(false);
-    setNotice(L('Версия восстановлена.'));
+    setNoticeAfterApply(L('Версия восстановлена.'));
   };
 
   /** Инлайн-разметка Markdown → React-узлы (экранирование даёт сам React; HTML не исполняется). */
@@ -3388,7 +3490,11 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           <hr
             key={key}
             data-md="hr"
-            style={{ border: 'none', borderTop: '1px solid var(--border-strong, rgba(255,255,255,0.16))', margin: '10px 0' }}
+            style={{
+              border: 'none',
+              borderTop: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              margin: '10px 0',
+            }}
           />
         );
       }
@@ -4247,10 +4353,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     const current = storeRef.current;
     let finalId = draft.id ?? noteId;
     let savedNow = false;
+    staleCleanupFailedRef.current = false;
     if (draft.id) {
       // Только локально изменённые поля: если пока редактор открыт, другая
-      // вкладка/синк поменяли текст или закрепление, они сохранятся. Без
-      // снимка базы (или без изменений) — прежний полный payload.
+      // вкладка/синк поменяли текст, срок, папку или закрепление, они сохранятся.
+      // Без снимка базы (легаси-путь) — прежний полный payload; при базе без
+      // локальных изменений не пишем ничего и просто закрываем редактор.
       const base = editorBaseRef.current;
       let patch: Parameters<typeof updateCoachNote>[2] | null = null;
       if (base) {
@@ -4339,7 +4447,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     setEditorUnlockBusy(false);
     setEditorAthleteOpen(false);
     setEditorFolderOpen(false);
-    setError(null);
+    if (!staleCleanupFailedRef.current) setError(null);
     setVoiceError(null);
     stopVoiceCapture();
     return finalId;
@@ -4468,7 +4576,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
       }
       if (!apply(next)) return;
       clearHistoryFor(id);
-      setNotice(L('Заметка в корзине — её можно вернуть.'));
+      setNoticeAfterApply(L('Заметка в корзине — её можно вернуть.'));
       if (editor?.id === id) closeEditor();
       return;
     }
@@ -4491,7 +4599,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     }
     setConfirmPurgeId(null);
     if (!apply(next)) return;
-    setNotice(L('Заметка восстановлена.'));
+    setNoticeAfterApply(L('Заметка восстановлена.'));
   };
 
   /** Окончательное удаление одной заметки — здесь и только здесь файлы стираются. */
@@ -4504,7 +4612,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     if (!apply(purgeCoachNote(storeRef.current, id))) return;
     clearHistoryFor(id);
     void deleteNoteMediaForNote(id).then(refreshMediaTotal);
-    setNotice(L('Заметка удалена навсегда.'));
+    setNoticeAfterApply(L('Заметка удалена навсегда.'));
   };
 
   /** Очистить корзину: удаляются все её заметки и их файлы. */
@@ -4518,7 +4626,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     setConfirmPurgeId(null);
     if (!apply(purgeCoachTrash(storeRef.current))) return;
     clearHistoryFor(ids);
-    setNotice(L('Корзина очищена.'));
+    setNoticeAfterApply(L('Корзина очищена.'));
     void Promise.all(ids.map((id) => deleteNoteMediaForNote(id))).then(refreshMediaTotal);
   };
 
@@ -4790,8 +4898,48 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
     }
     const importCleanup = clearStaleNoteSnoozes(prevStore, merged.store);
     if (!importCleanup.ok) {
-      setNotice(L('Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.'));
-      toastStore.error(L('Не удалось снять устаревшее отложенное напоминание — проверьте хранилище.'));
+      // Импорт не должен выглядеть успешным, пока старые snooze-ключи не сняты.
+      // Откатываем записанные заметки/папки (где запись прошла) и честно
+      // сообщаем; превью импорта остаётся для повтора.
+      let notesRolledBack = true;
+      let foldersRolledBack = true;
+      if (notesChanged && !writeCoachNotesChecked(storage, prevStore)) notesRolledBack = false;
+      if (foldersChanged && !writeCoachNoteFoldersChecked(storage, prevFolders)) foldersRolledBack = false;
+      const msg = L(STALE_SNOOZE_CLEANUP_FAIL);
+      setError(msg);
+      setNotice(msg);
+      if (notesRolledBack && foldersRolledBack) {
+        toastStore.error(
+          pick(
+            locale,
+            `Импорт заметок не сохранён: ${STALE_SNOOZE_CLEANUP_FAIL}`,
+            `Note import was not saved: ${LOCAL_EN[STALE_SNOOZE_CLEANUP_FAIL] ?? STALE_SNOOZE_CLEANUP_FAIL_EN}`,
+          ),
+        );
+        return;
+      }
+      // Откат не удался: показываем то, что реально лежит в хранилище, и не
+      // притворяемся, что импорт/напоминания в чистом состоянии.
+      storeRef.current = notesRolledBack ? prevStore : merged.store;
+      setStore(storeRef.current);
+      if (foldersChanged) {
+        foldersRef.current = foldersRolledBack ? prevFolders : merged.folders;
+        setFolders(foldersRef.current);
+        setFolderFilter((cur) =>
+          cur === 'all' || cur === 'none' || foldersRef.current.items.some((f) => f.id === cur) ? cur : 'all',
+        );
+      }
+      const partial = pick(
+        locale,
+        'Импорт заметок сохранён не полностью — не удалось снять устаревшие отложенные напоминания. Проверьте заметки и повторите.',
+        'Note import was only partially saved — could not clear stale snoozed reminders. Check the notes and try again.',
+      );
+      setError(partial);
+      setNotice(partial);
+      toastStore.error(partial);
+      setImportPending(null);
+      queueDueNotificationSync();
+      return;
     }
     storeRef.current = merged.store;
     setStore(merged.store);
@@ -4802,9 +4950,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
         cur === 'all' || cur === 'none' || merged.folders.items.some((f) => f.id === cur) ? cur : 'all',
       );
     }
-    setError((prev) => (prev === QUOTA_FAIL || prev === QUOTA_FAIL_EN ? null : prev));
+    const staleMsg = L(STALE_SNOOZE_CLEANUP_FAIL);
+    setError((prev) => (prev === QUOTA_FAIL || prev === QUOTA_FAIL_EN || prev === staleMsg ? null : prev));
     setNotice((prev) =>
-      prev === QUOTA_FAIL || prev === QUOTA_FAIL_EN || prev === DAMAGED_NOTICE || prev === DAMAGED_NOTICE_EN
+      prev === QUOTA_FAIL ||
+      prev === QUOTA_FAIL_EN ||
+      prev === DAMAGED_NOTICE ||
+      prev === DAMAGED_NOTICE_EN ||
+      prev === staleMsg
         ? null
         : prev,
     );
@@ -6358,7 +6511,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           </div>
           {editorLockedGate ? (
             <div data-notes="lock-gate" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('🔒 Заметка заблокирована')}</div>
+              <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+                {L('🔒 Заметка заблокирована')}
+              </div>
               <div style={{ fontSize: 11.5, color: colors.textMuted, lineHeight: 1.5 }}>
                 {pick(
                   locale,
@@ -8105,7 +8260,14 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                                 gap: 4,
                               }}
                             >
-                              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)', wordBreak: 'break-word' }}>
+                              <div
+                                style={{
+                                  fontSize: 12,
+                                  fontWeight: 800,
+                                  color: 'var(--text, #f8fafc)',
+                                  wordBreak: 'break-word',
+                                }}
+                              >
                                 {selectedHistoryVersion.title || L('Без заголовка')}
                               </div>
                               {selectedHistoryVersion.body ? (
@@ -9447,7 +9609,12 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
           <img
             src={viewer.url}
             alt={L('Вложение заметки')}
-            style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 'var(--ath-radius-sm, 10px)', objectFit: 'contain' }}
+            style={{
+              maxWidth: '100%',
+              maxHeight: '100%',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              objectFit: 'contain',
+            }}
           />
           <button
             ref={viewerCloseRef}

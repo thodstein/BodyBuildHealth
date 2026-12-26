@@ -1,22 +1,26 @@
 /**
- * strength-sport-plan-coach.engine.ts — план-осознанный коуч ТА/стронга (волна 8).
+ * strength-sport-plan-coach.engine.ts — Plan-aware Coach (Волна 8, 2026-12).
  *
- * Собирает подсказки «что проверить в текущем плане» ТОЛЬКО из существующих полей
- * StrengthSportPlan и уже проверенных движков/текстов (ratioWarnings, volumeAudit,
- * inolAudit, forecast, readiness, masters, female, mockMeet, wlMeetPlan,
- * autoregulation, validation, weeklyLoadVolatility, sessionLogAnalytics, scoreCheckin).
+ * Собирает подсказки по УЖЕ собранному плану ТА/стронга и журналу сессий.
+ * Источники истины — только существующие поля плана и тексты движков:
+ *  - builder/finalize (validation, rationale, usedPlaceholderWorkMax);
+ *  - ta-ratios (ratioWarnings), ta-volume-audit (volumeAudit), ta-inol (inolAudit);
+ *  - ta-forecast (forecast), ta-readiness (readiness), ta-masters (masters);
+ *  - ta-female (female), ta-autoregulation (autoregulation);
+ *  - attempts (wlMeetPlan.rulesWarnings/entryRuleWarning), derived (mockMeetWarnings);
+ *  - session-runner (sessionLogAnalytics), trends (weeklyLoadVolatility/buildRecoveryTrends);
+ *  - planner-pro (scoreCheckin), wizard-nav (формулировки проверок дат/контеста).
  *
- * Новых числовых порогов, формул, PMID и медицинских рекомендаций здесь нет:
- * тексты либо цитируются из полей/движков, либо являются короткими обёртками.
- * Это подсказки (не автоправка весов); часть параметров — эвристики/методика,
- * РКИ в соревновательной ТА по большинству тем отсутствуют.
+ * Новых чисел, порогов и внешних ссылок здесь нет: тексты либо берутся
+ * из полей плана дословно, либо это короткие обёртки без новых порогов.
+ * Ничего не мутирует, веса не автокорректирует; не медицинская рекомендация.
+ * Чистый движок, без DOM/localStorage.
  */
 
-import type { StrengthSportPlan } from './strength-sport.types';
+import type { StrengthSportInput, StrengthSportPlan } from './strength-sport.types';
 import { sessionLogAnalytics, type SSessionSetLog } from './strength-sport-session-runner.engine';
-import { weeklyLoadVolatility } from './strength-sport-trends.engine';
+import { buildRecoveryTrends, weeklyLoadVolatility } from './strength-sport-trends.engine';
 import { scoreCheckin } from './strength-sport-planner-pro.engine';
-import { checkStrengthSportPlanLive } from './strength-sport-plan-validate.engine';
 
 export type PlanCoachSeverity = 'warn' | 'info';
 export type PlanCoachSection = 'data' | 'plan' | 'volume' | 'taper' | 'meet' | 'health' | 'log';
@@ -31,7 +35,6 @@ export interface PlanCoachAction {
 export interface PlanCoachTip {
   id: string;
   severity: PlanCoachSeverity;
-  /** Меньше = выше в списке; только сортировка, не порог. */
   priority: number;
   section: PlanCoachSection;
   title: string;
@@ -57,473 +60,493 @@ export interface PlanCoachOptions {
 export const PLAN_COACH_DISCLAIMER =
   'Подсказки собраны из полей плана и журнала приложения (не автоправка весов, не медицинская рекомендация); часть параметров — эвристики/методика, РКИ в соревновательной ТА по большинству тем отсутствуют.';
 
-function isObj(x: unknown): x is Record<string, any> {
-  return !!x && typeof x === 'object' && !Array.isArray(x);
-}
-
-function tx(v: unknown): string {
-  return typeof v === 'string' ? v.trim() : '';
-}
-
-function finiteNum(v: unknown): number | null {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-}
-
-function pushTip(
-  tips: PlanCoachTip[],
-  tip: Omit<PlanCoachTip, 'severity' | 'priority' | 'section'> & {
-    severity: PlanCoachSeverity;
-    priority: number;
-    section: PlanCoachSection;
-  },
-) {
-  if (!tip.text.trim()) return;
-  tips.push(tip);
-}
+export const PLAN_COACH_EMPTY_SUMMARY = 'План без замечаний — критичных подсказок нет';
+export const PLAN_COACH_NO_PLAN_SUMMARY = 'Плана нет — подсказки появятся после сборки';
 
 function stepAction(step: PlanCoachStep, label: string): PlanCoachAction {
   return { kind: 'step', step, label };
 }
 
+function fmtNumber(v: unknown): string {
+  const n = Number(v);
+  return v != null && Number.isFinite(n) ? String(n) : '—';
+}
+
+type FiveScaleCheckin = {
+  eventFatigue: number;
+  grip: number;
+  back: number;
+  sleep: number;
+  appetite: number;
+};
+
 /**
- * Чистая сборка подсказок по плану и (опционально) журналу/чек-инам.
- * plan == null → пустой отчёт с честным summary.
+ * Привести чек-ин к 5 шкалам planner-pro. Если передан только общий балл
+ * (score/checkinScore), он дублируется во все 5 шкал — scoreCheckin вернёт
+ * тот же балл и ту же эвристику suggestDeload, без новых порогов.
  */
-export function buildPlanCoach(
-  plan: StrengthSportPlan | null | undefined,
-  opts: PlanCoachOptions = {},
-): PlanCoachReport {
-  if (!plan || !isObj(plan)) {
+function normalizeCheckin(raw: unknown): FiveScaleCheckin | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
+  const scalarRaw = o.score ?? o.checkinScore;
+  if (scalarRaw != null) {
+    const scalar = Number(scalarRaw);
+    if (Number.isFinite(scalar) && scalar > 0) {
+      return { eventFatigue: scalar, grip: scalar, back: scalar, sleep: scalar, appetite: scalar };
+    }
+  }
+  const keys = ['eventFatigue', 'grip', 'back', 'sleep', 'appetite'] as const;
+  const vals: number[] = [];
+  for (const key of keys) {
+    if (o[key] == null) return null;
+    const n = Number(o[key]);
+    if (!Number.isFinite(n)) return null;
+    vals.push(n);
+  }
+  return { eventFatigue: vals[0], grip: vals[1], back: vals[2], sleep: vals[3], appetite: vals[4] };
+}
+
+function advisoryTitle(id: string): string {
+  if (id.startsWith('backoff_')) return 'Журнал: разгрузка упражнения';
+  if (id === 'top_band') return 'Журнал: тяжёлая зона';
+  if (id === 'volume_drop') return 'Журнал: объём за 7 д';
+  return `Журнал: ${id}`;
+}
+
+export function buildPlanCoach(plan: StrengthSportPlan | null | undefined, opts?: PlanCoachOptions): PlanCoachReport {
+  if (plan == null) {
     return {
       tips: [],
       counts: { warn: 0, info: 0 },
-      summary: 'Плана нет — подсказки появятся после сборки.',
+      summary: PLAN_COACH_NO_PLAN_SUMMARY,
       disclaimer: PLAN_COACH_DISCLAIMER,
       hasLogs: false,
     };
   }
 
   const tips: PlanCoachTip[] = [];
-  const p: any = plan;
-  const snap: any = isObj(p.inputSnapshot) ? p.inputSnapshot : {};
-  const weeksData: any[] = Array.isArray(p.weeksData) ? p.weeksData : [];
+  const weeksData = Array.isArray(plan.weeksData) ? plan.weeksData : [];
+  const snap: Partial<StrengthSportInput> = (plan.inputSnapshot || {}) as Partial<StrengthSportInput>;
 
-  // 1) Ошибки живой валидации по текущему плану (снимок plan.validation устаревает
-  // после ручных правок/пересборки — читаем checkStrengthSportPlanLive).
-  const errors: string[] = checkStrengthSportPlanLive(plan).errors;
-  if (errors.length > 0) {
-    tips.push({
+  const push = (tip: PlanCoachTip) => {
+    tips.push(tip);
+  };
+
+  // 1. Ошибки валидации плана — самые приоритетные.
+  const validationErrors = Array.isArray(plan.validation?.errors) ? plan.validation!.errors : [];
+  if (validationErrors.length > 0) {
+    push({
       id: 'coach_validation_errors',
       severity: 'warn',
       priority: 5,
       section: 'data',
       title: 'Ошибки валидации плана',
-      text: errors.join(' · '),
-      source:
-        'checkStrengthSportPlanLive(plan).errors; strength-sport-plan-validate.engine.ts; strength-sport-builder.engine.ts:1882',
-      action: stepAction('params', 'К параметрам'),
+      text: `Ошибки валидации плана: ${validationErrors.join(' · ')}`,
+      source: 'strength-sport-finalize.engine.ts:420-429 · strength-sport.types.ts:467',
     });
   }
 
-  // 2) Placeholder-ПМ (демо-веса).
-  const placeholders: string[] = Array.isArray(p.usedPlaceholderWorkMax)
-    ? p.usedPlaceholderWorkMax.map((x: unknown) => String(x)).filter(Boolean)
-    : [];
-  if (placeholders.length > 0) {
-    tips.push({
+  // 2. Placeholder-ПМ: план не персональный (текст builder).
+  const placeholderKeys = Array.isArray(plan.usedPlaceholderWorkMax) ? plan.usedPlaceholderWorkMax : [];
+  if (placeholderKeys.length > 0) {
+    push({
       id: 'coach_placeholder',
       severity: 'warn',
       priority: 10,
       section: 'data',
-      title: 'План на placeholder-ПМ (демо-веса)',
+      title: 'Демо-веса: ПМ не заданы',
       text:
-        `Не заданы ПМ: ${placeholders.join(', ')} — веса от placeholder-базы 60/80/100/120 (демо); ` +
-        'план не персональный. Заполните ПМ и пересоберите план.',
-      source:
-        'plan.usedPlaceholderWorkMax; strength-sport-pool.engine.ts:671-689; strength-sport-builder.engine.ts:1637-1644',
+        `ПМ не заданы/некорректны (${placeholderKeys.join(', ')}) — веса считаются от placeholder-базы ` +
+        '60/80/100/120 (демо), а не от ваших максимумов; план не персональный.',
+      source: 'strength-sport-builder.engine.ts:1693-1700 · strength-sport.types.ts:486',
       action: stepAction('params', 'К ПМ'),
     });
   }
 
-  // 3) Мягкие предупреждения соотношений лифтов (тексты уже рассчитаны).
-  for (const r of Array.isArray(p.ratioWarnings) ? p.ratioWarnings : []) {
-    if (!isObj(r)) continue;
-    const txt = tx(r.text);
-    if (!txt) continue;
-    tips.push({
-      id: `coach_ratio_${tx(r.id) || 'lift'}`,
+  // 3. Жёсткие сигналы авторегуляции (high/dangerous — warn).
+  const auto = plan.autoregulation;
+  if (auto) {
+    const flags = Array.isArray(auto.flags) ? auto.flags : [];
+    const advice = Array.isArray(auto.advice) ? auto.advice : [];
+    if (flags.length > 0 || advice.length > 0 || auto.level !== 'ok') {
+      const dangerous = auto.level === 'high' || flags.some((f) => /dangerous/i.test(String(f)));
+      const parts: string[] = [];
+      if (flags.length > 0) parts.push(`Флаги: ${flags.join(' · ')}.`);
+      if (advice.length > 0) parts.push(advice.map((a) => `↳ ${a}`).join(' '));
+      if (auto.note) parts.push(auto.note);
+      push({
+        id: 'coach_autoregulation',
+        severity: dangerous ? 'warn' : 'info',
+        priority: dangerous ? 15 : 22,
+        section: 'health',
+        title: `Авторегуляция (${auto.level})`,
+        text: parts.join(' '),
+        source: 'strength-sport-ta-autoregulation.engine.ts:29-94 · strength-sport.types.ts:421-429,526',
+      });
+    }
+  }
+
+  // 4. Чек-ин советует делод (порог и формулировка — planner-pro/trends).
+  const checkinTriggers: FiveScaleCheckin[] = [];
+  const snapScoreRaw = snap.checkinScore;
+  if (snapScoreRaw != null) {
+    const snapNorm = normalizeCheckin({ checkinScore: snapScoreRaw });
+    if (snapNorm && scoreCheckin(snapNorm).suggestDeload) checkinTriggers.push(snapNorm);
+  }
+  const checkins = Array.isArray(opts?.checkins) ? opts.checkins : [];
+  if (checkins.length > 0) {
+    const lastNorm = normalizeCheckin(checkins[checkins.length - 1]);
+    if (lastNorm && scoreCheckin(lastNorm).suggestDeload) checkinTriggers.push(lastNorm);
+  }
+  if (checkinTriggers.length > 0) {
+    const deloadWarning = buildRecoveryTrends({ checkins: [checkinTriggers[0]] }).warnings.find((w) =>
+      w.includes('делод'),
+    );
+    if (deloadWarning) {
+      push({
+        id: 'coach_checkin',
+        severity: 'warn',
+        priority: 70,
+        section: 'health',
+        title: 'Чек-ин: предложить делод',
+        text: deloadWarning,
+        source: 'strength-sport-planner-pro.engine.ts:135-140 · strength-sport-trends.engine.ts:207-209',
+      });
+    }
+  }
+
+  // 5. Мягкие предупреждения соотношений лифтов — текст и источник из плана.
+  const ratioWarnings = Array.isArray(plan.ratioWarnings) ? plan.ratioWarnings : [];
+  for (const r of ratioWarnings) {
+    if (!r || !r.id || !r.text) continue;
+    push({
+      id: `coach_ratio_${r.id}`,
       severity: 'warn',
-      priority: 15,
-      section: 'plan',
-      title: `Соотношение лифтов: ${tx(r.label) || tx(r.id) || 'проверьте'}`,
-      text: `${txt} (значение ${String(r.value)}; коридор ${Array.isArray(r.band) ? r.band.join('–') : '—'}).`,
-      source: `${tx(r.source) || 'docs/TA-PLANNER-AUDIT-2026-11.md §6.3'}; strength-sport-ta-ratios.engine.ts:66-69`,
+      priority: 20,
+      section: 'data',
+      title: `Соотношение: ${r.label || r.id}`,
+      text: r.text,
+      source: `strength-sport-ta-ratios.engine.ts:54-70 · ${r.source || 'strength-sport.types.ts:490'}`,
       action: stepAction('params', 'К параметрам'),
     });
   }
 
-  // 4) Авторегуляция (ACWR/VBT/HRV/e1RM) — только готовые flags/advice/note.
-  const auto = isObj(p.autoregulation) ? p.autoregulation : null;
-  if (
-    auto &&
-    ((Array.isArray(auto.flags) && auto.flags.length) || (Array.isArray(auto.advice) && auto.advice.length))
-  ) {
-    const lvl = String(auto.level || 'ok');
-    const sev: PlanCoachSeverity = lvl === 'high' ? 'warn' : 'info';
-    tips.push({
-      id: 'coach_autoregulation',
-      severity: sev,
-      priority: lvl === 'high' ? 20 : 65,
-      section: 'health',
-      title: lvl === 'high' ? 'Авторегуляция: высокий сигнал' : 'Авторегуляция: к сведению',
-      text: [
-        ...(Array.isArray(auto.flags) ? auto.flags : []),
-        ...(Array.isArray(auto.advice) ? auto.advice : []),
-        tx(auto.note),
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      source: `${tx(auto.source) || 'strength-sport-ta-autoregulation.engine.ts'}; plan.autoregulation`,
-    });
-  }
-
-  // 5) Предупреждения mock-старта / правил попыток.
-  const meetWarnings: string[] = [];
-  if (Array.isArray(p.mockMeetWarnings)) meetWarnings.push(...p.mockMeetWarnings.map(String));
-  if (Array.isArray(p.mockMeet?.warnings)) meetWarnings.push(...p.mockMeet.warnings.map(String));
-  const meetRule = tx(p.wlMeetPlan?.entryRuleWarning);
-  const meetRules: string[] = Array.isArray(p.wlMeetPlan?.rulesWarnings) ? p.wlMeetPlan.rulesWarnings.map(String) : [];
-  const allMeetWarnings = Array.from(
-    new Set([...meetWarnings, ...(meetRule ? [meetRule] : []), ...meetRules].filter(Boolean)),
-  );
-  if (allMeetWarnings.length > 0) {
-    tips.push({
-      id: 'coach_meet_rules',
-      severity: 'warn',
-      priority: 25,
-      section: 'meet',
-      title: 'Правила попыток / mock-старт',
-      text: allMeetWarnings.join(' · '),
-      source:
-        'plan.mockMeetWarnings / plan.wlMeetPlan.rulesWarnings; strength-sport-attempts.engine.ts:296-314; strength-sport-derived.engine.ts:47-54; strength-sport-builder.engine.ts:1793',
-    });
-  }
-
-  // 6) Даты: старт позже соревнования.
-  const startDate = tx(snap.startDate);
-  const compDate = tx(snap.competitionDate);
-  if (startDate && compDate && startDate > compDate) {
-    tips.push({
+  // 6. Дата старта позже даты соревнования (формулировка wizard-nav).
+  const startDate = typeof snap.startDate === 'string' ? snap.startDate : '';
+  const competitionDate = typeof snap.competitionDate === 'string' ? snap.competitionDate : '';
+  if (startDate && competitionDate && startDate > competitionDate) {
+    push({
       id: 'coach_dates_order',
       severity: 'warn',
-      priority: 30,
+      priority: 25,
       section: 'taper',
       title: 'Порядок дат старта и соревнования',
-      text: 'Дата старта позже даты соревнования — тейпер не построится.',
-      source: 'plan.inputSnapshot.startDate/competitionDate; strength-sport-wizard-nav.ts:250-261',
+      text: 'Дата старта позже даты соревнования — тейпер не построится',
+      source: 'strength-sport-wizard-nav.ts:630-641',
       action: stepAction('athlete', 'К атлету'),
     });
   }
 
-  // 7) Стронгмен без контеста.
-  const contestEvents = Array.isArray(snap.contest?.events) ? snap.contest.events : [];
-  if (p.mode === 'strongman' && contestEvents.length === 0) {
-    tips.push({
+  // 7. Стронг без контеста (формулировка wizard-nav).
+  if (
+    plan.mode === 'strongman' &&
+    !(snap.contest && Array.isArray(snap.contest.events) && snap.contest.events.length > 0)
+  ) {
+    push({
       id: 'coach_strongman_no_contest',
       severity: 'warn',
-      priority: 32,
-      section: 'meet',
-      title: 'Контест не задан',
-      text: 'Контест не задан — будет базовый силовой блок.',
-      source:
-        'plan.inputSnapshot.contest; strength-sport-wizard-nav.ts:274-281; strength-sport-builder.engine.ts:913-940',
+      priority: 26,
+      section: 'plan',
+      title: 'Стронг: контест не задан',
+      text: 'Контест не задан — будет базовый силовой блок',
+      source: 'strength-sport-wizard-nav.ts:654-661',
       action: stepAction('params', 'К параметрам'),
     });
   }
 
-  // 8) Пик без даты старта.
-  const hasPeaking =
-    snap.goal === 'peaking' || p.goal === 'peaking' || weeksData.some((w) => isObj(w) && w.phase === 'peaking');
-  if (hasPeaking && !compDate) {
-    tips.push({
+  // 8. Предупреждения mock-старта и правил заявок IWF — дословно.
+  const seenWarnings = new Set<string>();
+  const pushRawWarning = (id: string, warning: string, title: string, source: string) => {
+    const text = String(warning ?? '').trim();
+    if (!text || seenWarnings.has(text)) return;
+    seenWarnings.add(text);
+    push({ id, severity: 'warn', priority: 28, section: 'meet', title, text, source });
+  };
+  const mockWarnings =
+    Array.isArray(plan.mockMeetWarnings) && plan.mockMeetWarnings.length > 0
+      ? plan.mockMeetWarnings
+      : Array.isArray(plan.mockMeet?.warnings)
+        ? plan.mockMeet!.warnings
+        : [];
+  mockWarnings.forEach((w, i) =>
+    pushRawWarning(
+      `coach_mock_or_meet_rules_mock_${i}`,
+      w,
+      'Mock-старт: предупреждение',
+      'strength-sport-derived.engine.ts:269,319,359 · strength-sport.types.ts:513',
+    ),
+  );
+  const meetRules = Array.isArray(plan.wlMeetPlan?.rulesWarnings) ? plan.wlMeetPlan!.rulesWarnings! : [];
+  meetRules.forEach((w, i) =>
+    pushRawWarning(
+      `coach_mock_or_meet_rules_rule_${i}`,
+      w,
+      'Правила попыток IWF',
+      'strength-sport-attempts.engine.ts:296-314',
+    ),
+  );
+  if (plan.wlMeetPlan?.entryRuleWarning) {
+    pushRawWarning(
+      'coach_mock_or_meet_rules_entry',
+      plan.wlMeetPlan.entryRuleWarning,
+      'Правила попыток IWF: вход',
+      'strength-sport-attempts.engine.ts:220-223,314',
+    );
+  }
+
+  // 9. Тяжёлые сессии INOL — предупреждения сессий дословно.
+  const inol = plan.inolAudit;
+  if (inol && Array.isArray(inol.weeks)) {
+    for (const w of inol.weeks) {
+      const sessions = Array.isArray(w.sessions) ? w.sessions : [];
+      for (const s of sessions) {
+        const warnings = Array.isArray(s.warnings) ? s.warnings : [];
+        warnings.forEach((warning, idx) => {
+          const id =
+            idx === 0 ? `coach_inol_session_${w.week}_${s.day}` : `coach_inol_session_${w.week}_${s.day}_${idx}`;
+          push({
+            id,
+            severity: 'warn',
+            priority: 30,
+            section: 'volume',
+            title: `INOL: тяжёлая сессия · нед ${w.week} · день ${s.day}`,
+            text: warning,
+            source: 'strength-sport-ta-inol.engine.ts:152-158',
+          });
+        });
+      }
+    }
+  }
+
+  // 10. Волатильность объёма до тейпера (warning дословно).
+  const volatility = weeklyLoadVolatility(weeksData);
+  if (volatility.warning) {
+    push({
+      id: 'coach_weekly_volatility',
+      severity: 'warn',
+      priority: 35,
+      section: 'volume',
+      title: 'Волатильность объёма до тейпера',
+      text: volatility.warning,
+      source: 'strength-sport-trends.engine.ts:347-377 · strength-sport.types.ts:464',
+    });
+  }
+
+  // 11. Недели объёма high/low — относительные ориентиры движка.
+  const volume = plan.volumeAudit;
+  if (volume && Array.isArray(volume.highWeeks) && volume.highWeeks.length > 0) {
+    push({
+      id: 'coach_volume_high',
+      severity: 'warn',
+      priority: 40,
+      section: 'volume',
+      title: 'Объём: high-недели',
+      text: `High-недели объёма: нед ${volume.highWeeks.join(', ')} — ${volume.note}`,
+      source: 'strength-sport-ta-volume-audit.engine.ts:154-170 · strength-sport.types.ts:491',
+    });
+  }
+  if (volume && Array.isArray(volume.lowWeeks) && volume.lowWeeks.length > 0) {
+    push({
+      id: 'coach_volume_low',
+      severity: 'info',
+      priority: 41,
+      section: 'volume',
+      title: 'Объём: low-недели',
+      text: `Low-недели объёма: нед ${volume.lowWeeks.join(', ')} — ${volume.note}`,
+      source: 'strength-sport-ta-volume-audit.engine.ts:154-170 · strength-sport.types.ts:491',
+    });
+  }
+
+  // 12. Недели INOL вне целевого коридора фазы.
+  if (inol && Array.isArray(inol.weeks)) {
+    for (const w of inol.weeks) {
+      if (w.status !== 'high' && w.status !== 'low') continue;
+      const targetText = w.target ? `, цель ${w.target[0]}–${w.target[1]}` : '';
+      const high = w.status === 'high';
+      push({
+        id: `coach_inol_week_${w.week}`,
+        severity: high ? 'warn' : 'info',
+        priority: high ? 42 : 43,
+        section: 'volume',
+        title: `INOL: неделя ${w.week} (${w.status})`,
+        text: `Нед ${w.week} (${w.phase}): Comp INOL ${w.compInol}${targetText} — статус ${w.status}. ${inol.note}`,
+        source: 'strength-sport-ta-inol.engine.ts:170-185 · strength-sport.types.ts:492',
+      });
+    }
+  }
+
+  // 13. Прогноз пика — только если поле есть.
+  if (plan.forecast) {
+    const f = plan.forecast;
+    const projected = f.projectedMax || {};
+    const lifts: string[] = [];
+    if (projected.snatch != null) lifts.push(`рывок ${fmtNumber(projected.snatch)}`);
+    if (projected.cleanJerk != null) lifts.push(`толчок ${fmtNumber(projected.cleanJerk)}`);
+    if (projected.backSquat != null) lifts.push(`присед ${fmtNumber(projected.backSquat)}`);
+    push({
+      id: 'coach_forecast',
+      severity: 'info',
+      priority: 44,
+      section: 'data',
+      title: 'Прогноз пика (эвристика)',
+      text:
+        `Прогноз пика: ${lifts.length ? `${lifts.join(' · ')} · ` : ''}тотал ${f.totalRange[0]}–${f.totalRange[1]} кг ` +
+        `(шумовая полоса ±${f.noisePct}%). ${f.note}`,
+      source: 'strength-sport-ta-forecast.engine.ts:93-100 · strength-sport.types.ts:493',
+    });
+  }
+
+  // 14. Заявки от прогноза, а не от текущего ПМ.
+  if (plan.attemptBasis === 'projected' && plan.forecast) {
+    push({
+      id: 'coach_attempt_basis',
+      severity: 'info',
+      priority: 45,
+      section: 'meet',
+      title: 'Заявки от прогноза пика',
+      text: 'Заявки от прогноза пика (attemptBasis = projected) — не от текущего ПМ.',
+      source: 'strength-sport-builder.engine.ts:1823-1825,1951 · strength-sport.types.ts:527',
+    });
+  }
+
+  // 15. Цель/фаза пика без даты старта — тейпер не привязан.
+  const peakingNoDate =
+    (snap.goal === 'peaking' || plan.goal === 'peaking' || weeksData.some((w) => w.phase === 'peaking')) &&
+    !snap.competitionDate;
+  if (peakingNoDate) {
+    push({
       id: 'coach_peaking_no_date',
       severity: 'info',
-      priority: 35,
+      priority: 50,
       section: 'taper',
       title: 'Пик без даты старта',
-      text: 'Цель/фаза пика без даты старта: тейпер не привязан к дате соревнования.',
-      source:
-        'plan.inputSnapshot.competitionDate; strength-sport-builder.engine.ts:737-740; strength-sport-progression.ts:243-258; strength-sport-taper.engine.ts',
+      text: 'Цель/фаза пика без даты старта: тейпер не привязан к дате старта',
+      source: 'strength-sport-wizard-nav.ts:630-652 · strength-sport.types.ts:460,464,529',
       action: stepAction('athlete', 'К атлету'),
     });
   }
 
-  // 9) Волатильность недельной нагрузки (готовое warning из trends.engine).
-  const vol = weeklyLoadVolatility(weeksData as any);
-  if (vol.warning) {
-    tips.push({
-      id: 'coach_weekly_volatility',
-      severity: 'warn',
-      priority: 38,
-      section: 'volume',
-      title: 'Скачок недельного объёма',
-      text: vol.warning,
-      source: 'strength-sport-trends.engine.ts:327,347-377 (weeklyLoadVolatility)',
+  // 16. Готовность новичка: не оценена (info) / power-блок (warn).
+  const readiness = plan.readiness;
+  if (readiness && (readiness.assessed === false || readiness.stage === 'power_only')) {
+    const powerOnly = readiness.stage === 'power_only';
+    const missing = Array.isArray(readiness.missing) ? readiness.missing : [];
+    const missingText = missing.length > 0 ? ` Не отмечено: ${missing.join(', ')}.` : '';
+    push({
+      id: 'coach_readiness',
+      severity: powerOnly ? 'warn' : 'info',
+      priority: 55,
+      section: 'health',
+      title: powerOnly ? 'Готовность новичка: power-блок' : 'Готовность новичка: не оценена',
+      text: `${readiness.note}${missingText}`,
+      source: 'strength-sport-ta-readiness.engine.ts:23-54 · strength-sport.types.ts:58-64,494',
     });
   }
 
-  // 10) Готовность новичка (IWF L1) — готовая запись plan.readiness.
-  const readiness = isObj(p.readiness) ? p.readiness : null;
-  if (readiness) {
-    if (readiness.stage === 'power_only') {
-      tips.push({
-        id: 'coach_readiness_power_only',
-        severity: 'warn',
-        priority: 40,
-        section: 'health',
-        title: 'Готовность новичка: power-only',
-        text: [
-          tx(readiness.note),
-          Array.isArray(readiness.missing) && readiness.missing.length
-            ? `Не хватает: ${readiness.missing.join(', ')}`
-            : '',
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        source:
-          'plan.readiness; strength-sport-ta-readiness.engine.ts:23-53; strength-sport-builder.engine.ts:523-526,1749-1752',
-      });
-    } else if (readiness.assessed === false) {
-      tips.push({
-        id: 'coach_readiness_not_assessed',
-        severity: 'info',
-        priority: 55,
-        section: 'health',
-        title: 'Готовность новичка не оценена',
-        text: tx(readiness.note) || 'Чек-лист IWF L1 не заполнен — план строится с оглядкой на базу.',
-        source: 'plan.readiness; strength-sport-ta-readiness.engine.ts:23-53',
-      });
-    }
-  }
-
-  // 11) Masters: превышение возрастного лимита частоты (кап из plan.masters).
-  const masters = isObj(p.masters) ? p.masters : null;
+  // 17. Masters: частота/периодизация; предупреждение builder при превышении капа.
+  const masters = plan.masters;
   if (masters) {
-    const cap = finiteNum(masters.frequencyCap);
-    const maxSessions = weeksData.reduce(
-      (mx, w) => Math.max(mx, isObj(w) && Array.isArray(w.sessions) ? w.sessions.length : 0),
+    const maxSessionsPerWeek = weeksData.reduce(
+      (m, w) => Math.max(m, Array.isArray(w.sessions) ? w.sessions.length : 0),
       0,
     );
-    // Фактический максимум сессий в неделю по плану важнее запрошенного слайдера:
-    // masters-cap уже мог срезать дни (5 запрошено → 3 в плане) — не врём о превышении.
-    const days = maxSessions > 0 ? maxSessions : (finiteNum(snap.daysPerWeek) ?? 0);
-    const over = cap != null && days > cap;
-    tips.push({
-      id: over ? 'coach_masters_frequency' : 'coach_masters',
-      severity: over ? 'warn' : 'info',
-      priority: over ? 45 : 70,
-      section: 'health',
-      title: over ? 'Masters: частота выше возрастного капa' : 'Masters: возрастные ориентиры',
-      text: [
-        over ? `Частота ${days} дн/нед выше капa ${cap} для ${tx(masters.ageGroup) || 'возрастной группы'}.` : '',
-        tx(masters.note),
-        tx(masters.periodizationNote),
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      source:
-        'plan.masters; strength-sport-ta-masters.engine.ts:43-82; strength-sport-builder.engine.ts:1648-1652,1753-1756',
-    });
-  }
-
-  // 12) Женский скрининг — только подсказки, не диагноз.
-  const female = isObj(p.female) ? p.female : null;
-  if (female && Array.isArray(female.flags) && female.flags.length > 0) {
-    const prompts: string[] = Array.isArray(female.prompts) ? female.prompts.slice(0, 6).map(String) : [];
-    tips.push({
-      id: 'coach_female_flags',
-      severity: 'info',
+    const snapDays = Number(snap.daysPerWeek);
+    const actualFrequency =
+      maxSessionsPerWeek > 0
+        ? maxSessionsPerWeek
+        : Number.isFinite(snapDays) && snapDays > 0
+          ? Math.round(snapDays)
+          : 0;
+    const overCap = actualFrequency > masters.frequencyCap;
+    const extra = `${masters.note}${masters.periodizationNote ? ` ${masters.periodizationNote}` : ''}`;
+    push({
+      id: 'coach_masters',
+      severity: overCap ? 'warn' : 'info',
       priority: 60,
       section: 'health',
-      title: 'Женский скрининг: подсказки',
-      text: [
-        prompts.join(' · '),
-        tx(female.note),
-        tx(female.phasePolicy),
-        tx(female.ironPrompt),
-        tx(female.contraceptionNote),
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      source: 'plan.female; strength-sport-ta-female.engine.ts:147-170 (подсказки, не диагноз)',
+      title: `Masters ${masters.ageGroup}`,
+      text: overCap
+        ? `Masters ${masters.ageGroup}: ${actualFrequency} сессий/нед > ориентира ${masters.frequencyCap}/нед (IMWA/Huebner) — план превышает частотный ориентир. ${extra}`
+        : `Masters ${masters.ageGroup}: частота в плане ${actualFrequency}/нед (ориентир ≤${masters.frequencyCap}/нед). ${extra}`,
+      source:
+        'strength-sport-builder.engine.ts:1702-1708 · strength-sport-ta-masters.engine.ts:43-83 · strength-sport.types.ts:495',
     });
   }
 
-  // 13) Объём/интенсивность: high/low недели (готовые поля volumeAudit).
-  const va = isObj(p.volumeAudit) ? p.volumeAudit : null;
-  if (va) {
-    const highWeeks: number[] = Array.isArray(va.highWeeks) ? va.highWeeks : [];
-    const lowWeeks: number[] = Array.isArray(va.lowWeeks) ? va.lowWeeks : [];
-    if (highWeeks.length > 0) {
-      tips.push({
-        id: 'coach_volume_high',
-        severity: 'warn',
-        priority: 48,
-        section: 'volume',
-        title: 'Объём выше среднего по рабочим неделям',
-        text: `Недели выше среднего: ${highWeeks.join(', ')}. ${tx(va.note)}`.trim(),
-        source: 'plan.volumeAudit.highWeeks; strength-sport-ta-volume-audit.engine.ts:160-163,169',
-      });
-    }
-    if (lowWeeks.length > 0) {
-      tips.push({
-        id: 'coach_volume_low',
-        severity: 'info',
-        priority: 49,
-        section: 'volume',
-        title: 'Объём ниже среднего по рабочим неделям',
-        text: `Недели ниже среднего: ${lowWeeks.join(', ')}. ${tx(va.note)}`.trim(),
-        source: 'plan.volumeAudit.lowWeeks; strength-sport-ta-volume-audit.engine.ts:160-163,169',
-      });
-    }
-  }
-
-  // 14) INOL: статусы недель и предупреждения сессий (готовые поля inolAudit).
-  const inol = isObj(p.inolAudit) ? p.inolAudit : null;
-  if (inol && Array.isArray(inol.weeks)) {
-    for (const w of inol.weeks) {
-      if (!isObj(w)) continue;
-      if (w.status === 'high' || w.status === 'low') {
-        const target = Array.isArray(w.target) ? ` (цель ${w.target.join('–')})` : '';
-        tips.push({
-          id: `coach_inol_week_${String(w.week)}`,
-          severity: w.status === 'high' ? 'warn' : 'info',
-          priority: w.status === 'high' ? 50 : 51,
-          section: 'volume',
-          title:
-            w.status === 'high' ? `INOL недели ${String(w.week)} выше цели` : `INOL недели ${String(w.week)} ниже цели`,
-          text: `${tx(w.phase) || 'неделя'} · INOL ${String(w.compInol)}${target} · статус ${String(w.status)}. ${tx(inol.note)}`.trim(),
-          source: 'plan.inolAudit.weeks; strength-sport-ta-inol.engine.ts:90-102,170-177',
-        });
-      }
-      for (const s of Array.isArray(w.sessions) ? w.sessions : []) {
-        if (!isObj(s) || !Array.isArray(s.warnings)) continue;
-        for (const warning of s.warnings) {
-          const txt = tx(warning);
-          if (!txt) continue;
-          tips.push({
-            id: `coach_inol_session_${String(s.week)}_${String(s.day)}_${tips.length}`,
-            severity: 'warn',
-            priority: 52,
-            section: 'volume',
-            title: `INOL сессии: нед ${String(s.week)}, день ${String(s.day)}`,
-            text: txt,
-            source: 'plan.inolAudit.weeks[].sessions[].warnings; strength-sport-ta-inol.engine.ts:152-158',
-          });
-        }
-      }
-    }
-  }
-
-  // 15) Прогноз пика + заявки от прогноза.
-  const forecast = isObj(p.forecast) ? p.forecast : null;
-  if (forecast) {
-    const range = Array.isArray(forecast.totalRange) ? forecast.totalRange : null;
-    tips.push({
-      id: 'coach_forecast',
+  // 18. Женский скрининг — только подсказки, не диагноз (info).
+  const female = plan.female;
+  if (female && Array.isArray(female.flags) && female.flags.length > 0) {
+    const parts: string[] = [`Флаги: ${female.flags.join(', ')}.`];
+    const prompts = Array.isArray(female.prompts) ? female.prompts.slice(0, 6) : [];
+    if (prompts.length > 0) parts.push(prompts.join(' '));
+    if (female.phasePolicy) parts.push(female.phasePolicy);
+    if (female.ironPrompt) parts.push(female.ironPrompt);
+    if (female.contraceptionNote) parts.push(female.contraceptionNote);
+    if (female.note) parts.push(female.note);
+    push({
+      id: 'coach_female',
       severity: 'info',
-      priority: 58,
-      section: 'plan',
-      title: 'Прогноз пика (ориентир)',
-      text: [
-        tx(forecast.note),
-        range ? `Диапазон тотала: ${range[0]}–${range[1]} кг (шум ±${String(forecast.noisePct)}%).` : '',
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      source: `${tx(forecast.source) || 'strength-sport-ta-forecast.engine.ts:15-25,88-99'}; plan.forecast`,
-    });
-  }
-  if (p.attemptBasis === 'projected' && forecast) {
-    tips.push({
-      id: 'coach_attempt_basis',
-      severity: 'info',
-      priority: 59,
-      section: 'meet',
-      title: 'Заявки от прогноза пика',
-      text: 'Заявки от прогноза пика (attemptsFromForecast) — не от текущего ПМ; проверьте их перед стартом.',
-      source: 'plan.attemptBasis; strength-sport-builder.engine.ts:1770-1772,1875',
+      priority: 62,
+      section: 'health',
+      title: 'Женский скрининг: подсказка, не диагноз',
+      text: parts.join(' '),
+      source: 'strength-sport-ta-female.engine.ts:147-175 · strength-sport.types.ts:74-85,496',
     });
   }
 
-  // 16) Чек-ин (через существующий scoreCheckin; без своей шкалы).
-  if (Array.isArray(opts.checkins) && opts.checkins.length > 0) {
-    const last: any = opts.checkins[opts.checkins.length - 1];
-    if (isObj(last) && ['eventFatigue', 'grip', 'back', 'sleep', 'appetite'].every((k) => finiteNum(last[k]) != null)) {
-      try {
-        const scored = scoreCheckin({
-          eventFatigue: Number(last.eventFatigue),
-          grip: Number(last.grip),
-          back: Number(last.back),
-          sleep: Number(last.sleep),
-          appetite: Number(last.appetite),
-        });
-        if (scored.suggestDeload) {
-          tips.push({
-            id: 'coach_checkin',
-            severity: 'warn',
-            priority: 76,
-            section: 'health',
-            title: 'Чек-ин советует делод',
-            text: `Последний недельный чек-ин: ${scored.score}/5 — scoreCheckin советует делод; обсудите с тренером.`,
-            source: 'opts.checkins; strength-sport-planner-pro.engine.ts:102-106; strength-sport-trends.engine.ts',
-          });
-        }
-      } catch {
-        /* битый чек-ин не ломает отчёт */
-      }
-    }
-  }
-
-  // 17) Журнал сессий: пусто/advоизоры (готовые тексты sessionLogAnalytics).
-  const logs = Array.isArray(opts.logs) ? opts.logs : [];
-  const analytics = sessionLogAnalytics(plan, logs, { nowMs: opts.nowMs });
+  // 19. Журнал сессий: пусто (info) или advisories (warn, текст дословно).
+  const logs = Array.isArray(opts?.logs) ? opts.logs : [];
+  const analytics = sessionLogAnalytics(plan, logs, { nowMs: opts?.nowMs });
   const hasLogs = analytics.totalSets > 0;
-  if (!hasLogs) {
-    tips.push({
+  if (analytics.totalSets === 0) {
+    push({
       id: 'coach_log_empty',
       severity: 'info',
-      priority: 85,
+      priority: 90,
       section: 'log',
       title: 'Журнал сессий пуст',
-      text: 'Журнал сессий пуст — отметьте подходы в «Тренировке», чтобы появились make/miss и объём 7 д.',
-      source: 'opts.logs; strength-sport-session-runner.engine.ts:21,58-68,575-683',
+      text:
+        'Журнал сессий пуст — отметьте подходы в «Тренировке» (журнал хранится локально на устройстве), ' +
+        'и коуч разберёт make/miss и объём.',
+      source: 'strength-sport-session-runner.engine.ts:116-127,1025-1041',
     });
   } else {
     for (const adv of analytics.advisories) {
-      tips.push({
+      push({
         id: `coach_log_${adv.id}`,
         severity: 'warn',
-        priority: 80,
+        priority: 85,
         section: 'log',
-        title: 'Журнал сессий: эвристика',
+        title: advisoryTitle(adv.id),
         text: adv.text,
-        source: 'strength-sport-session-runner.engine.ts:646-668 (sessionLogAnalytics.advisories)',
+        source: 'strength-sport-session-runner.engine.ts:1102-1124',
       });
     }
   }
 
-  tips.sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id));
-  const warn = tips.filter((t) => t.severity === 'warn').length;
-  const info = tips.length - warn;
+  tips.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const counts = {
+    warn: tips.filter((t) => t.severity === 'warn').length,
+    info: tips.filter((t) => t.severity === 'info').length,
+  };
   const summary =
     tips.length === 0
-      ? 'Критичных подсказок нет — план выглядит согласованным.'
-      : `${tips.length} подсказок: ${warn} важных · ${info} к сведению`;
+      ? PLAN_COACH_EMPTY_SUMMARY
+      : `${tips.length} подсказок: ${counts.warn} важных · ${counts.info} к сведению`;
+
   return {
     tips,
-    counts: { warn, info },
+    counts,
     summary,
     disclaimer: PLAN_COACH_DISCLAIMER,
     hasLogs,

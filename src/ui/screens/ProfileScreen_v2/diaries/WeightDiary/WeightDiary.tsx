@@ -1432,17 +1432,27 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         timeOfDay: findIdx('timeofday', 'время суток', 'tod', 'time_of_day'),
       };
       const imported: WeightEntry[] = [];
+      let skipped = 0;
       for (let li = 1; li < matrix.length; li++) {
         const cols = matrix[li];
-        if (!cols[colDate] || !cols[colWeight]) continue;
+        if (!cols[colDate] || !cols[colWeight]) {
+          skipped++;
+          continue;
+        }
         const date = cols[colDate].trim();
         // Настоящая календарная дата: `2026-02-31` регулярка пропускала.
-        if (!isIsoDate(date)) continue;
+        if (!isIsoDate(date)) {
+          skipped++;
+          continue;
+        }
         const rawW = weightInLbs
           ? weightFromDisplay(Number(String(cols[colWeight]).replace(',', '.')), 'imperial')
           : Number(String(cols[colWeight]).replace(',', '.'));
         const w = rawW;
-        if (!Number.isFinite(w) || w <= 0) continue;
+        if (!Number.isFinite(w) || w <= 0) {
+          skipped++;
+          continue;
+        }
         const e: WeightEntry = { date, weight: w } as WeightEntry;
         for (const [field, cIdx] of Object.entries(colMap)) {
           if (cIdx < 0 || !cols[cIdx]) continue;
@@ -1456,9 +1466,16 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
         }
         const n = normalizeWeightEntry(e);
         if (n) imported.push(n);
+        else skipped++;
       }
       if (imported.length === 0) {
-        toastStore.warning(pick(locale, '⚠️ Нет валидных строк для импорта', '⚠️ No valid rows to import'));
+        toastStore.warning(
+          pick(
+            locale,
+            `⚠️ Нет валидных строк для импорта${skipped ? ` (пропущено строк: ${skipped})` : ''}`,
+            `⚠️ No valid rows to import${skipped ? ` (skipped ${skipped})` : ''}`,
+          ),
+        );
         return;
       }
       const mergedByDate = new Map<string, WeightEntry>(rows.map((r) => [r.date, r]));
@@ -1482,13 +1499,19 @@ const WeightDiaryInner: React.FC<DiaryWindowProps> = ({ open, onClose, goals, on
       }
       const ok = await commit([...mergedByDate.values()]);
       if (!ok) return;
+      const importedCount = new Set(imported.map((e) => e.date)).size;
       toastStore.success(
         pick(
           locale,
-          `📥 Импортировано: ${ruCount(imported.length, RU_ENTRIES)}`,
-          `📥 Imported: ${imported.length} ${imported.length === 1 ? 'entry' : 'entries'}`,
+          `📥 Импортировано: ${ruCount(importedCount, RU_ENTRIES)}`,
+          `📥 Imported: ${importedCount} ${importedCount === 1 ? 'entry' : 'entries'}`,
         ),
       );
+      if (skipped > 0) {
+        toastStore.warning(
+          pick(locale, `⚠️ Пропущено строк с ошибками: ${skipped}`, `⚠️ Skipped invalid rows: ${skipped}`),
+        );
+      }
     } catch {
       toastStore.error(pick(locale, '⚠️ Ошибка чтения CSV', '⚠️ CSV read error'));
     } finally {

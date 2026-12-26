@@ -10,9 +10,7 @@ import { render, cleanup } from '@testing-library/react';
 // рендер и эффект автопересчёта зацикливается — это артефакт мока, не кода.
 const stableProfile = { settings: {} };
 const stableCourse: any[] = [];
-let mockLabs: any[] = [
-  { code: 'ALT', name: 'ALT', value: 30, unit: 'U/L', date: '2026-08-01' },
-];
+let mockLabs: any[] = [{ code: 'ALT', name: 'ALT', value: 30, unit: 'U/L', date: '2026-08-01' }];
 
 vi.mock('../../../../core/data-link', () => ({
   useDataLink: () => ({
@@ -45,10 +43,53 @@ describe('ComplianceDisplay auto-recalc', () => {
   it('1. правка значения анализа (то же количество) пересчитывает отчёт', () => {
     const { rerender } = render(<ComplianceDisplay />);
     expect(analyzeCalls).toBe(1);
-    mockLabs = [
-      { code: 'ALT', name: 'ALT', value: 300, unit: 'U/L', date: '2026-08-01' },
-    ];
+    mockLabs = [{ code: 'ALT', name: 'ALT', value: 300, unit: 'U/L', date: '2026-08-01' }];
     rerender(<ComplianceDisplay />);
     expect(analyzeCalls).toBe(2);
+  });
+
+  it('2. некорректная дата анализа: без NaN, статус «Нет данных», вероятность не 0%', () => {
+    mockLabs = [{ code: 'ALT', name: 'ALT', value: 300, unit: 'U/L', date: 'not-a-date' }];
+    const { container, getByText } = render(<ComplianceDisplay />);
+    const txt = container.textContent ?? '';
+    expect(txt).not.toContain('NaN');
+    expect(txt).not.toContain('0%');
+    expect(getByText(/Нет данных: проверьте даты/)).toBeTruthy();
+    expect(getByText(/Нет данных: дата последних анализов/)).toBeTruthy();
+    expect(txt).toContain('—');
+  });
+
+  it('3. перекатывающаяся дата 2026-02-30 — тоже некорректна (как в движке), без отчёта', () => {
+    mockLabs = [{ code: 'ALT', name: 'ALT', value: 300, unit: 'U/L', date: '2026-02-30' }];
+    const { container, getByText, queryByText } = render(<ComplianceDisplay />);
+    const txt = container.textContent ?? '';
+    expect(txt).not.toContain('NaN');
+    expect(getByText(/Нет данных: проверьте даты/)).toBeTruthy();
+    expect(txt).toContain('некорректная дата');
+    expect(queryByText('Вероятность отказа')).toBeNull();
+  });
+
+  it('4. битая дата среди анализов не скрывает валидный анализ', () => {
+    mockLabs = [
+      { code: 'ALT', name: 'ALT', value: 150, unit: 'U/L', date: '2026-08-01' },
+      { code: 'ALT', name: 'ALT', value: 999, unit: 'U/L', date: 'not-a-date' },
+    ];
+    const { container } = render(<ComplianceDisplay />);
+    const txt = container.textContent ?? '';
+    expect(txt).toContain('2026-08-01');
+    expect(txt).not.toContain('not-a-date');
+    expect(txt).not.toContain('NaN');
+    expect(txt).toContain('Вероятность отказа');
+  });
+
+  it('5. анализов нет: статус «Нет данных», не «Критический», недели —', () => {
+    mockLabs = [];
+    const { container, getByText, queryByText } = render(<ComplianceDisplay />);
+    const txt = container.textContent ?? '';
+    expect(getByText(/Нет данных: добавьте анализы/)).toBeTruthy();
+    expect(queryByText(/Критический/)).toBeNull();
+    expect(txt).not.toContain('NaN');
+    expect(txt).toContain('нет анализов');
+    expect(txt).toContain('—');
   });
 });

@@ -57,6 +57,7 @@ vi.mock('../ProfilePlannerTab', async () => {
 import { NotesScreen } from '../../NotesScreen';
 import { CalendarScreen } from '../../CalendarScreen';
 import { athleteIdFromSubTab, noteIdFromSubTab, taskFromSubTab } from '../ToolScreenShell';
+import { ProfileScreen_v2 } from '../ProfileScreen_v2';
 import { ProfileSearchOverlay } from '../ProfileSearchOverlay';
 import { PROFILE_SEARCH_EVENT, searchProfile } from '../profile-search-index';
 import { addCoachNote, emptyCoachNotes, writeCoachNotes } from '../../../../engines/coach/coach-notes.engine';
@@ -299,5 +300,19 @@ describe('ProfileSearchOverlay — deep-link к заметке/задаче', ()
           'null',
       ),
     ).toEqual({ date: '2026-12-10', id: SPECIAL_TASK_ID });
+  });
+});
+
+describe('ProfileScreen_v2 — legacy initialSubTab динамических заметок/задач', () => {
+  it('note:<id> перенаправляет onNavigate в «Заметки» с тем же subtab', async () => {
+    const onNavigate = vi.fn();
+    render(<ProfileScreen_v2 onNavigate={onNavigate} initialSubTab="note:n1" />);
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('note:n1'));
+  });
+
+  it('task:<date>:<id> перенаправляет onNavigate в «Календарь» с тем же subtab', async () => {
+    const onNavigate = vi.fn();
+    render(<ProfileScreen_v2 onNavigate={onNavigate} initialSubTab="task:2026-12-10:t1" />);
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('task:2026-12-10:t1'));
   });
 });

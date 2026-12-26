@@ -181,3 +181,48 @@ describe('BPDiary — свежий профиль в сердечно-сосуд
     expect(screen.getByText(/Возраст 60 лет/)).toBeTruthy();
   });
 });
+
+describe('BPDiary — баннер алертов: aria-live и скрытие на сегодня/неделю', () => {
+  it('«Пропущено измерение»: role=alert/aria-live, кнопка «Скрыть на неделю» 44px, клик скрывает алерт', async () => {
+    localStorage.setItem(
+      'he_bp_diary',
+      JSON.stringify([{ id: 'bp_1', date: '2020-01-01', timestamp: 1, systolic: 120, diastolic: 80, hr: 70 }]),
+    );
+    const { container } = renderDiary();
+    await waitFor(() => expect(container.querySelector('[data-bp="alerts"]')).toBeTruthy());
+    const banner = container.querySelector('[data-bp="alerts"]') as HTMLElement;
+    expect(banner.getAttribute('role')).toBe('alert');
+    expect(banner.getAttribute('aria-live')).toBe('polite');
+    const hide = screen.getByRole('button', { name: 'Скрыть на неделю' });
+    expect(hide.style.minHeight).toBe('44px');
+    expect(hide.style.minWidth).toBe('44px');
+    fireEvent.click(hide);
+    await waitFor(() => expect(container.querySelector('[data-bp="alerts"]')).toBeNull());
+    const stored = JSON.parse(localStorage.getItem('he_bp_alerts_dismissed') || '[]');
+    expect(stored.some((id: string) => id.startsWith('missed-'))).toBe(true);
+  });
+
+  it('сегодняшнее повышенное АД без лекарства: кнопка «Скрыть на сегодня» 44px', async () => {
+    localStorage.setItem(
+      'he_bp_diary',
+      JSON.stringify([
+        {
+          id: 'bp_today',
+          date: todayIso(),
+          timestamp: Date.now(),
+          systolic: 150,
+          diastolic: 95,
+          hr: 70,
+          medicationTaken: false,
+        },
+      ]),
+    );
+    const { container } = renderDiary();
+    await waitFor(() => expect(container.querySelector('[data-alert-type="medication_reminder"]')).toBeTruthy());
+    const hide = screen.getByRole('button', { name: 'Скрыть на сегодня' });
+    expect(hide.style.minHeight).toBe('44px');
+    expect(hide.style.minWidth).toBe('44px');
+    fireEvent.click(hide);
+    await waitFor(() => expect(container.querySelector('[data-bp="alerts"]')).toBeNull());
+  });
+});

@@ -67,9 +67,13 @@ describe('строка разбора: пересчёт по единице, а 
     expect(interp('TESTOSTERONE_TOTAL', 600, '')?.status).toBe('critical_high');
   });
 
-  it('креатинин 1.0 мг/дл (88.4) — норма; 1.0 без единицы — низко', () => {
+  it('креатинин 1.0 мг/дл (88.4) — норма; 1.0 без единицы — низко и не трактуется как повреждение почек', () => {
     expect(interp('CREATININE', 1.0, 'мг/дл')).toBeUndefined();
-    expect(interp('CREATININE', 1.0, '')?.status).toBe('low');
+    // Направление: низкий креатинин — не «фильтрация вниз» (механизм только у высокого).
+    expect(interp('CREATININE', 1.0, '')).toBeUndefined();
+    // Пересчёт всё равно виден на высоком: 10 мг/дл (884 мкмоль/л) — критично, 10 без единицы — низко.
+    expect(interp('CREATININE', 10, 'мг/дл')?.status).toBe('critical_high');
+    expect(interp('CREATININE', 10, '')).toBeUndefined();
   });
 
   it('глюкоза 90 мг/дл (5.0) — норма; 90 без единицы — критично', () => {
@@ -77,9 +81,10 @@ describe('строка разбора: пересчёт по единице, а 
     expect(interp('GLUCOSE', 90, '')?.status).toBe('critical_high');
   });
 
-  it('пролактин 12 нг/мл (254 мЕд/л) — норма; 12 без единицы — низко', () => {
+  it('пролактин 12 нг/мл (254 мЕд/л) — норма; 12 без единицы — низко и не трактуется как гиперпролактинемия', () => {
     expect(interp('PROLACTIN', 12, 'нг/мл')).toBeUndefined();
-    expect(interp('PROLACTIN', 12, '')?.status).toBe('low');
+    // Направление: механизм DOPAMINE_DOWN/высокий PRL только у высокого значения.
+    expect(interp('PROLACTIN', 12, '')).toBeUndefined();
   });
 
   it('пролактин 40 нг/мл (848 мЕд/л) — выше критической границы 500', () => {

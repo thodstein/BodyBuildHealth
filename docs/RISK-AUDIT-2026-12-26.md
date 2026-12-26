@@ -111,15 +111,19 @@ floors до старта, `classifyCourseDrug` (8 классов), noData «—�
 
 ## 5. Остаточные риски / не исправлено осознанно
 
-- **Клинические пороги без источника не менялись**: расхождения `LAB_TIERS` vs
-  `lab-norms` vs TZ/verification (LDL, общий тестостерон, женские E2 150/220/400 vs
-  400/800, ALP, HbA1c, PRL 25 vs 37.7 нг/мл, граница oxandrolone и т.п.) — это
-  внутренние противоречия между поверхностями, требующие решения владельца/врача.
-  Исправлены только операторы/подписи, единицы, маппинг кодов и явные баги.
-- **`DRUG_THRESHOLDS_V7`**: 15 id `PHARMA_DB` без записи (hgh, clenbuterol, t3, t4,
-  semaglutide, tirzepatide, sustanon, test_susp, trest_*, dhb-варианты,
-  methenolone_acetate) — их вклад в матрицу V7 равен 0; пороги «по памяти» не
-  добавлялись.
+- **Клинические пороги без источника не менялись**: намеренный долг `LAB_TIERS` vs
+  `lab-norms` (35 пар, `lab-tier-catalog-debt.test.ts`) и расхождения вроде ALP,
+  HbA1c, границы оксандролона остаются. В медицинском проходе 26.12 сведены
+  женский E2 (`FEMALE_E2_STEPS` 400/800/800 из `FEMALE_HORMONE_ULN.E2`, вместо
+  150/220/400), женский PRL в `lab-pharma` (37.7 вместо 25) и якоря верификации
+  LDL ≥ 3.4 / PRL > 25 - см. §6.
+- **`DRUG_THRESHOLDS_V7`**: `sustanon` и `test_susp` добавлены с профилем
+  тестостерона (DRUG_DB: «профиль механизмов = тестостерон»). Остальные 13 id
+  `PHARMA_DB` без порогов (trest_acet, trest_enan, dhb, dhb_acetate,
+  dhb_propionate, dhb_cyp, methenolone_acetate, semaglutide, tirzepatide, hgh,
+  clenbuterol, t3, t4) порогов «по памяти» не получили, но больше не дают тихий
+  ноль: они попадают в `MatrixResult.unmodeledDrugs` / `V7RiskResult.unmodeledDrugs`,
+  `V7RiskDisplay` показывает баннер «Не учтено в модели V7».
 - **V7 Монте-Карло** считает organ time-series метрику (доли процента), а
   headline Raw/Net — механизм-матрицу (проценты); шкалы разные, переключатель МК
   влияет на organ-карточки. Нужно продуктовое решение о единой метрике.
@@ -130,13 +134,16 @@ floors до старта, `classifyCourseDrug` (8 классов), noData «—�
   эвристики), legacy `risk-calculator.engine.ts` / `risk-assessor.engine.ts`
   против `MASTER_DB` (RiskDetails/RiskMatrix/MDSS-подстановка консервативных
   анализов исправлены 26.12).
-- **`analyzeWithCompliance` напрямую** с пустым списком маркеров всё ещё вернёт
-  0.8% (UI такой вызов теперь блокирует); контракт движка без потребителя не
-  менялся.
-- **`labs-penalty.engine.ts`**: phase mismatch/throw при отсутствии `phase`
-  (в production не подключён); `risk-bridge.ts` TTL 24 ч vs комментарий 1 ч;
-  `ped-risk-matrix` молча пропускает неизвестные PED (без `riskStatus`);
-  `support-plan/engine.ts` при ошибке таймлайна оставляет пустой `catch`.
+- **`analyzeWithCompliance`**: пустые/неузнанные маркеры и некорректные даты теперь
+  возвращают `insufficientData: true`, `probabilityPercent: 0` и статус
+  «Недостаточно данных…» (без сигмоиды и NaN); `ComplianceDisplay` показывает
+  «Нет данных» / «—» вместо 0.8% и NaN - см. §6.
+- **`labs-penalty.engine.ts`** / **`ped-risk-matrix`** / **`risk-bridge.ts`**:
+  `resolvePhaseKey('fertility')='fertility'` и безопасное сопоставление фаз,
+  `ped-risk-matrix` отдаёт `unmodeled` + `riskStatus`, комментарий TTL моста
+  исправлен на 24 ч. В `labs-penalty.engine.ts` `missingDiagnostics` по-прежнему
+  `[]` (движок не подключён в production); `support-plan/engine.ts` при ошибке
+  таймлайна оставляет пустой `catch`.
 - **`female-aas-risk`**: `maxRatio`/`oralMaxRatio` остаются конечными (0) при
   противопоказании (Infinity не вводилось — ломает `.toFixed` и эскалации).
 - Полный `npm test`/`test:bb` (340+ файлов, >590 с) не гонялся — прогнаны
@@ -145,3 +152,77 @@ floors до старта, `classifyCourseDrug` (8 классов), noData «—�
 - `e2e/risk-3d-visual.mjs`: в dev-режиме при перезагрузке страницы (HMR/чужая
   правка) одиночный клик вкладки мог упасть по таймауту — добавлен ретрай
   навигации к «3D модель»; в preview (`dist/index.html`) стабильно.
+
+## 6. Медицинская доработка (26.12.2026, после аудита)
+
+- **Направление механизмов `interpretLabs`** (`lab-analysis.engine.ts`): высокий и
+  низкий маркер больше не дают один механизм. Низкий TT — дефицит андрогенов,
+  высокий — избыток; низкий E2 — дефицит эстрогенов, высокий — ароматизация;
+  низкий GLU — гипогликемия (не инсулинорезистентность); высокий LH/FSH у мужчины —
+  первичный гипогонадизм, у женщины высокий не трактуется; низкий HDL —
+  дислипидемия, высокий — нет; ALT/AST/креатинин/мочевина/ЛПНП/ТГ/АпоB/СРБ/
+  гомоцистеин трактуются только при превышении; HGB/HCT/RBC низкие — анемия,
+  высокие — гипервязкость; ферритин низкий — дефицит железа, высокий — перегрузка;
+  TSH/Т3/Т4 — гипо- и гипер- ветви; низкий PRL не трактуется. Пороги/статусы не
+  менялись. Тесты: новый `lab-analysis-direction.test.ts` (23), обновлены
+  `lab-analysis-sex.test.ts` (мужской высокий LH → `PRIMARY_HYPOGONADISM`) и
+  `lab-unit-at-read.test.ts` (низкие креатинин/PRL не трактуются).
+- **Женский E2/PRL из одного канона**: `FEMALE_E2_STEPS = [400, 800, 800]` выведен
+  из `FEMALE_HORMONE_ULN.E2` и используется в `risk-engine-tz-spec` (rep4) и
+  `risk-verification` вместо 150/220/400; `thresholdText` схлопывает совпавший
+  порог. `lab-pharma-correlation` больше не держит локальные литералы
+  (`FEMALE_LAB_ULN`: PRL 25, TT 173, HCT 48, HGB 150, RBC 5.2): значения из
+  `FEMALE_HORMONE_ULN*`/`FEMALE_LAB_BOUNDS`, низ E2 — 30, HDL LLN — 1.2
+  (`getLabNorm('HDL','female')`); женские TT/FT/HGB: верх TT 72.1 нг/дл и низ 8.7,
+  FT 5.45/0, HGB LLN 120 — норма женщины TT 50/HGB 125 больше не «низко», текст
+  вирилизации — при TT > 173. Тесты:
+  `female-hormone-single-source.test.ts` (16), обновлены `female-phase2-risk.test.ts`
+  (PRL 30 — норма для женщины, 45 — высокий) и `risk-verification.test.ts`
+  (LDL 4.9 пересекает оба якоря 4.9 и 3.4).
+- **Якоря верификации**: добавлены LDL ≥ 3.4 (25) и PRL > 25 (25) — как в
+  `clinicalFloorsForLabs`; намеренные отличия «пересечённые пороги vs категории»
+  (UACR A2/A3, ALT/AST по-аналитно, LH/FSH) оставлены с комментариями.
+  Женские PRL-якоря — из канона `FEMALE_HORMONE_ULN_READ.PRL` (37.7 / 70.8 нг/мл)
+  в верификации и `clinicalFloorsForLabs`: PRL 30 у женщины — норма без floor,
+  у мужчины — floor 25. `RiskVerificationList` печатает `floorLabel(f, sex)`, а
+  не мужскую подпись.
+- **V7 unmodeled**: `sustanon`, `test_susp` получили профиль тестостерона;
+  остальные 13 id `PHARMA_DB` без порогов попадают в `MatrixResult.unmodeledDrugs`
+  и `V7RiskResult.unmodeledDrugs` (канонические id, уникально), а баннер
+  `V7UnmodeledBanner` «Не учтено в модели V7» выводят `V7RiskDisplay`, лендинг
+  Монте-Карло и сводка «Другие методы расчёта» в `RiskScreen`. Тесты:
+  `v7-unmodeled-drugs.test.ts` (6), `V7UnmodeledBanner.test.tsx` (3).
+- **Комплаенс / PED / штрафы**: `analyzeWithCompliance` при пустых/неузнанных
+  маркерах, нечисловых/пустых (`''`, `null`, bool) value/ec50 и некорректных датах →
+  `insufficientData: true`, `probabilityPercent: 0`, без NaN; имя маркера
+  триммится; `CLINICAL_DB_REF` дополнен `ghigf`/`skin` и маркерами MDSS
+  (IGF-1/Zinc/BDNF/P1NP/`T3_Free`/`T4_Free`), чтобы они не считались
+  «неизвестными». `ComplianceDisplay` валидирует даты тем же строгим
+  `parseComplianceDate` (перекат `2026-02-30` — невалидно), выбирает свежую
+  валидную дату среди битых; без анализов — «Нет данных: добавьте анализы» (не
+  синтетический «Критический»), при битой дате — «Нет данных» / «—» / статус
+  `unknown`. `ped-risk-matrix` отдаёт `unmodeled` и `riskStatus`
+  (ok/partial/no_data). `labs-penalty` — `resolvePhaseKey('fertility')='fertility'`,
+  синонимы фаз и защита от отсутствующей `phase`; в `REQUIRED_LABS_PER_PHASE`
+  добавлен `fertility` (гормональная часть `FERTILITY_MARKERS`: INHB, AMH, LH,
+  FSH, TT, FT, E2, PRL, SHBG, PROG) — недели 0/12 расписания и штраф не пустые;
+  `labs-overdue` резолвит `fertility`, `LabsSchedule` подписан; для фазы сохранено
+  baseline-окно свежести. Неизвестная фаза без списка падает в baseline.
+  `risk-bridge` комментарий TTL приведён к 24 ч. Тесты: `compliance-nodata.test.ts`
+  (7), `ped-unmodeled.test.ts` (6), `labs-penalty-phase.test.ts` (8),
+  `ComplianceRecalc.test.tsx` (5).
+- **Единицы**: `labs-mapping` пересчёты B12/фолат/ДГЭА-С переведены на константы
+  `B12_PG_TO_PMOL`, `FOLATE_NG_TO_NMOL`, `DHEAS_UMOL_TO_UG_DL` (36.84 → 36.9);
+  тест B12 400 pmol/L → 542.2 pg/mL (по точной молярной массе).
+
+Проверки медицинского прохода (26.12.2026):
+- движковые риск-наборы (single-fork): после правок ревью 45 файлов / 1078
+  тестов — passed (ранее в этом проходе также 37 / 692 и 66 / 1387);
+- UI-наборы RiskScreen / V7 / Compliance / лабораторий: после правок ревью
+  33 файла / 175 тестов — passed (ранее 40 файлов / 208);
+- `npm run verify:apk-design` — `OK: all APK design markers in place.`;
+  `npm run verify:apk-ci` — `OK: гейты по env, пути keystore совпадают с gradle.`;
+- `npm run type-check` (`tsgo --noEmit`) — exit 0 (0 ошибок), в т.ч. после
+  правок ревью;
+- `npx prettier --check` новых тестов — `All matched files use Prettier code style!`;
+  `git diff --check` по нашим файлам — чисто.

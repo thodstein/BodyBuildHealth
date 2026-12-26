@@ -79,6 +79,7 @@ import { AnimatedCounter } from '@/ui/components/AnimatedCounter';
 import { getProfile, getProfileVersion, onProfileChange } from '../../../../../core/profile-manager';
 import { ConfirmDialogProvider, useConfirmDialog } from '../../../TrainingScreen_parts/ConfirmDialog';
 import { useAndroidBackHandler } from '../../../../../core/use-android-back';
+import { isNativeApp } from '../../../../../core/app-platform';
 import { toastStore } from '../../../../../core/toast';
 
 const KEY = 'he_bp_diary';
@@ -977,7 +978,13 @@ ${archiveNote}
 </div>`;
 
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
-    void printHtmlApk(html, `bp-${todayIso()}.html`);
+    void printHtmlApk(html, `bp-${todayIso()}.html`)
+      .then((r) => {
+        if (r === 'failed') toastStore.error(pick(locale, '⚠ Печать недоступна', '⚠ Print unavailable'));
+        else if (isNativeApp()) toastStore.success(pick(locale, '💾 HTML-отчёт сохранён', '💾 HTML report saved'));
+        else toastStore.success(pick(locale, '🖨 Отчёт открыт для печати', '🖨 Report opened for printing'));
+      })
+      .catch(() => toastStore.error(pick(locale, '⚠ Печать недоступна', '⚠ Print unavailable')));
   };
 
   if (!open) return null;
@@ -1082,37 +1089,50 @@ ${archiveNote}
           </div>
           {alerts
             .filter((a) => !a.dismissed)
-            .map((alert) => (
-              <div
-                key={alert.id}
-                data-bp="alert"
-                data-alert-type={alert.type}
-                style={{
-                  padding: 14,
-                  borderRadius: 14,
-                  marginBottom: 10,
-                  border: `1px solid ${alert.severity === 'critical' ? '#b91c1c' : alert.severity === 'warning' ? '#f59e0b' : '#3b82f6'}`,
-                  background: `${alert.severity === 'critical' ? 'rgba(185,28,28,.14)' : alert.severity === 'warning' ? 'rgba(245,158,11,.13)' : 'rgba(59,130,246,.13)'}`,
-                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 10,
-                }}
-              >
-                <div>
-                  <strong>{alert.title}</strong>
-                  <div style={{ fontSize: 13, marginTop: 4 }}>{alert.message}</div>
-                </div>
-                <button
-                  style={{ ...btn, padding: '10px 12px', minHeight: 44, minWidth: 44, fontSize: 13 }}
-                  onClick={() => dismissAlert(alert.id)}
-                  aria-label={L('Закрыть предупреждение')}
+            .map((alert) => {
+              // Недельный id «пропущено» держит скрытие до новой недели; остальные
+              // алерты (кризис/высокое/тренд/лекарства) скрываются на сегодня.
+              const dismissLabel = alert.type === 'missed_measurement' ? L('Скрыть на неделю') : L('Скрыть на сегодня');
+              return (
+                <div
+                  key={alert.id}
+                  data-bp="alert"
+                  data-alert-type={alert.type}
+                  style={{
+                    padding: 14,
+                    borderRadius: 14,
+                    marginBottom: 10,
+                    border: `1px solid ${alert.severity === 'critical' ? '#b91c1c' : alert.severity === 'warning' ? '#f59e0b' : '#3b82f6'}`,
+                    background: `${alert.severity === 'critical' ? 'rgba(185,28,28,.14)' : alert.severity === 'warning' ? 'rgba(245,158,11,.13)' : 'rgba(59,130,246,.13)'}`,
+                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 10,
+                  }}
                 >
-                  ✕
-                </button>
-              </div>
-            ))}
+                  <div>
+                    <strong>{alert.title}</strong>
+                    <div style={{ fontSize: 13, marginTop: 4 }}>{alert.message}</div>
+                  </div>
+                  <button
+                    type="button"
+                    data-bp="alert-dismiss"
+                    style={{
+                      ...btn,
+                      padding: '10px 12px',
+                      minHeight: 44,
+                      minWidth: 44,
+                      fontSize: 12.5,
+                      whiteSpace: 'nowrap',
+                    }}
+                    onClick={() => dismissAlert(alert.id)}
+                  >
+                    {dismissLabel}
+                  </button>
+                </div>
+              );
+            })}
         </div>
       )}
 

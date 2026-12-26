@@ -16,6 +16,32 @@ import { isIsoDate } from '../../core/local-date';
 export const ARM_CHECKIN_KEY = 'he_arm_checkins_v1';
 export const ARM_CHECKIN_CAP = 26;
 
+/** Боль в чек-ине: когда/где/красные флаги (P1-2 — замкнутый контур боли). */
+export type ArmPainTiming = 'before' | 'during' | 'morning';
+export type ArmPainRegion = 'elbow' | 'wrist' | 'shoulder';
+export type ArmPainRedFlagId = 'night_pain' | 'sharp_pain' | 'numbness' | 'weakness' | 'swelling' | 'locking' | 'fever';
+
+export const ARM_PAIN_TIMINGS: readonly ArmPainTiming[] = ['before', 'during', 'morning'];
+export const ARM_PAIN_REGIONS: readonly ArmPainRegion[] = ['elbow', 'wrist', 'shoulder'];
+export const ARM_PAIN_RED_FLAG_IDS: readonly ArmPainRedFlagId[] = [
+  'night_pain',
+  'sharp_pain',
+  'numbness',
+  'weakness',
+  'swelling',
+  'locking',
+  'fever',
+];
+
+export interface ArmWeeklyCheckinPainFields {
+  painTiming?: ArmPainTiming;
+  painRegion?: ArmPainRegion;
+  redFlags?: ArmPainRedFlagId[];
+}
+
+/** Чек-ин с опциональными полями боли; новые поля добавляются только если валидны. */
+export type ArmWeeklyCheckinWithPain = ArmWeeklyCheckin & ArmWeeklyCheckinPainFields;
+
 function isCheckin(v: any): v is ArmWeeklyCheckin {
   return (
     !!v &&
@@ -29,7 +55,7 @@ function isCheckin(v: any): v is ArmWeeklyCheckin {
   );
 }
 
-function cleanEntry(raw: any): ArmWeeklyCheckin | null {
+function cleanEntry(raw: any): ArmWeeklyCheckinWithPain | null {
   if (!isCheckin(raw)) return null;
   // null/''/undefined — это «поле не заполнено», а не 0 (Number(null) === 0
   // раньше превращал пустой сон/энергию/боль в ноль и давал ложный energyWarn).
@@ -44,6 +70,26 @@ function cleanEntry(raw: any): ArmWeeklyCheckin | null {
   const sleepHours = num(raw.sleepHours, 0, 16);
   const energy010 = num(raw.energy010, 0, 10);
   const elbowPain010 = num(raw.elbowPain010, 0, 10);
+  const src = raw as any;
+  const painTiming =
+    typeof src.painTiming === 'string' && (ARM_PAIN_TIMINGS as readonly string[]).includes(src.painTiming)
+      ? (src.painTiming as ArmPainTiming)
+      : undefined;
+  const painRegion =
+    typeof src.painRegion === 'string' && (ARM_PAIN_REGIONS as readonly string[]).includes(src.painRegion)
+      ? (src.painRegion as ArmPainRegion)
+      : undefined;
+  const redFlags: ArmPainRedFlagId[] = [];
+  if (Array.isArray(src.redFlags)) {
+    for (const item of src.redFlags) {
+      if (typeof item !== 'string') continue;
+      const id = item.trim();
+      if (!(ARM_PAIN_RED_FLAG_IDS as readonly string[]).includes(id)) continue;
+      if (redFlags.includes(id as ArmPainRedFlagId)) continue;
+      if (redFlags.length >= ARM_PAIN_RED_FLAG_IDS.length) break;
+      redFlags.push(id as ArmPainRedFlagId);
+    }
+  }
   return {
     id: String(raw.id),
     week: Number(raw.week),
@@ -53,11 +99,14 @@ function cleanEntry(raw: any): ArmWeeklyCheckin | null {
     ...(energy010 != null ? { energy010 } : {}),
     ...(elbowPain010 != null ? { elbowPain010 } : {}),
     ...(typeof raw.note === 'string' && raw.note.trim() ? { note: raw.note.trim().slice(0, 300) } : {}),
+    ...(painTiming ? { painTiming } : {}),
+    ...(painRegion ? { painRegion } : {}),
+    ...(redFlags.length ? { redFlags } : {}),
   };
 }
 
 /** Сырое чтение чек-инов без consent-гейта (внутреннее: load гейтит, remove — no-op). */
-function loadArmCheckinsRaw(): ArmWeeklyCheckin[] {
+function loadArmCheckinsRaw(): ArmWeeklyCheckinWithPain[] {
   try {
     if (typeof localStorage === 'undefined') return [];
     const raw = localStorage.getItem(ARM_CHECKIN_KEY);
@@ -65,7 +114,7 @@ function loadArmCheckinsRaw(): ArmWeeklyCheckin[] {
     if (!Array.isArray(arr)) return [];
     return arr
       .map(cleanEntry)
-      .filter((x): x is ArmWeeklyCheckin => !!x)
+      .filter((x): x is ArmWeeklyCheckinWithPain => !!x)
       .sort((a, b) => (a.dateIso < b.dateIso ? 1 : -1))
       .slice(0, ARM_CHECKIN_CAP);
   } catch {
@@ -73,7 +122,7 @@ function loadArmCheckinsRaw(): ArmWeeklyCheckin[] {
   }
 }
 
-export function loadArmCheckins(): ArmWeeklyCheckin[] {
+export function loadArmCheckins(): ArmWeeklyCheckinWithPain[] {
   // Явное согласие (`he_arm_consent_v1='1'`), как у остальных health-store хаба.
   if (!armConsentGranted()) return [];
   return loadArmCheckinsRaw();
@@ -83,7 +132,7 @@ export function loadArmCheckins(): ArmWeeklyCheckin[] {
  * Upsert по неделе (повторный чек-ин недели заменяет старый), кап 26, порядок — новейшие.
  * [] = не сохранено (нет согласия или хранилище недоступно).
  */
-export function saveArmCheckin(entry: ArmWeeklyCheckin): ArmWeeklyCheckin[] {
+export function saveArmCheckin(entry: ArmWeeklyCheckinWithPain): ArmWeeklyCheckinWithPain[] {
   if (!armConsentGranted()) return [];
   try {
     if (typeof localStorage === 'undefined') return [];
@@ -108,7 +157,7 @@ export function saveArmCheckin(entry: ArmWeeklyCheckin): ArmWeeklyCheckin[] {
  * Удалить чек-ин. `null` = не удалено (нет согласия или сбой хранилища) —
  * без согласия сырые записи не отдаются наружу; иначе новый список.
  */
-export function removeArmCheckin(id: string): ArmWeeklyCheckin[] | null {
+export function removeArmCheckin(id: string): ArmWeeklyCheckinWithPain[] | null {
   if (!armConsentGranted()) return null;
   const prev = loadArmCheckins();
   const next = prev.filter((c) => c.id !== id);

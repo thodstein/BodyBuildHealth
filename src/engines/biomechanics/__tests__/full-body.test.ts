@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { defaultAnthropometry } from '../anthropometry';
+import { defaultAnthropometry, GRAVITY, normalizedBodyFractions, segmentMassKg } from '../anthropometry';
 import {
   FULL_BODY_JOINTS,
   FULL_BODY_JOINT_IDS,
@@ -13,9 +13,17 @@ import {
   simulateFullBodyCurve,
   simulateFullBodyMotion,
   summarizeFullBodyFrame,
+  summarizeFullBodyGravity,
   validateFullBodyMotionSpec,
 } from '../full-body';
-import type { FullBodyMotionSpec, FullBodyMuscleFrame } from '../full-body';
+import type {
+  FullBodyFrame,
+  FullBodyGravityJointId,
+  FullBodyGravitySummary,
+  FullBodyJointGravityLoad,
+  FullBodyMotionSpec,
+  FullBodyMuscleFrame,
+} from '../full-body';
 import type { FullBodyJointKey, LegacyJointKey } from '../types';
 import { LEGACY_JOINT_KEYS } from '../types';
 import { MUSCLE_CATALOG } from '../muscles';
@@ -1203,5 +1211,353 @@ describe('summarizeFullBodyFrame — сводка по 8 регионам (мо�
     );
     // input-порядок не влияет на результат (детерминизм).
     expect(summarizeFullBodyFrame({ muscles: entries })).toEqual(forward);
+  });
+});
+
+describe('summarizeFullBodyGravity — гравитационная нагрузка полного тела (de Leva 1996)', () => {
+  const GRAVITY_JOINT_ORDER: FullBodyGravityJointId[] = ['SHOULDER', 'ELBOW', 'WRIST', 'HIP', 'KNEE', 'ANKLE'];
+  const GRAVITY_ORDER: Array<[FullBodyGravityJointId, 'LEFT' | 'RIGHT']> = GRAVITY_JOINT_ORDER.flatMap((joint) => [
+    [joint, 'LEFT'] as [FullBodyGravityJointId, 'LEFT'],
+    [joint, 'RIGHT'] as [FullBodyGravityJointId, 'RIGHT'],
+  ]);
+  const punchSpecPath = join(process.cwd(), 'src/data/biomechanics/motion-sim/straight-punch.spec.json');
+
+  const expectClose = (actual: number, expected: number, tol = 1e-3): void => {
+    expect(Number.isFinite(actual)).toBe(true);
+    expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tol + 1e-12);
+  };
+
+  const findLoad = (
+    summary: FullBodyGravitySummary,
+    joint: FullBodyGravityJointId,
+    side: 'LEFT' | 'RIGHT',
+  ): FullBodyJointGravityLoad => {
+    const load = summary.joints.find((j) => j.joint === joint && j.side === side);
+    expect(load).toBeTruthy();
+    return load as FullBodyJointGravityLoad;
+  };
+
+  const loadPunchSpec = (): FullBodyMotionSpec => JSON.parse(readFileSync(punchSpecPath, 'utf8')) as FullBodyMotionSpec;
+
+  it('пустые/null/undefined кадры: 12 суставов joint-major LEFT→RIGHT, нули, массы de Leva, noteRu', () => {
+    const inputs: Array<readonly FullBodyFrame[] | null | undefined> = [undefined, null, []];
+    for (const input of inputs) {
+      const summary = summarizeFullBodyGravity(input);
+      expect(summary.joints.map((j) => [j.joint, j.side])).toEqual(GRAVITY_ORDER);
+      expect(summary.joints).toHaveLength(12);
+      for (const load of summary.joints) {
+        expect(load.maxAbsMomentNm).toBe(0);
+        expect(load.peakPhasePct).toBe(0);
+        expect(load.peakComOffsetXM).toBe(0);
+      }
+      expect(summary.comPathM).toBe(0);
+      expect(summary.comVerticalRangeM).toBe(0);
+      expect(summary.potentialEnergyRangeJ).toBe(0);
+      expect(summary.comPeakPhasePct).toBe(0);
+      expect(summary.bodyMassKg).toBe(80);
+      expect(summary.noteRu).toContain('de Leva');
+      expect(summary.noteRu).toContain('не диагноз');
+      expect(summary.noteRu).toContain('9.80665');
+      // Массы дистальных сегментов de Leva (MALE, 80 кг) считаются всегда, даже без кадров.
+      expectClose(findLoad(summary, 'HIP', 'LEFT').distalMassKg, 80 * (0.1416 + 0.0433 + 0.0137));
+      expectClose(findLoad(summary, 'HIP', 'LEFT').distalMassKg, 15.888);
+      expectClose(findLoad(summary, 'HIP', 'RIGHT').distalMassKg, 15.888);
+      expectClose(findLoad(summary, 'SHOULDER', 'LEFT').distalMassKg, 80 * (0.0271 + 0.0162 + 0.0061));
+      expectClose(findLoad(summary, 'ELBOW', 'LEFT').distalMassKg, 80 * (0.0162 + 0.0061));
+      expectClose(findLoad(summary, 'WRIST', 'LEFT').distalMassKg, 80 * 0.0061);
+      expectClose(findLoad(summary, 'KNEE', 'LEFT').distalMassKg, 80 * (0.0433 + 0.0137));
+      expectClose(findLoad(summary, 'ANKLE', 'LEFT').distalMassKg, 80 * 0.0137);
+      expect(collectNumbers(summary).every((n) => Number.isFinite(n))).toBe(true);
+    }
+  });
+
+  it('straight-punch (stepPct 1): ЦМ-траектория/размах/энергия, 12 суставов, детерминизм', () => {
+    expect(existsSync(punchSpecPath)).toBe(true);
+    const punchSpec = loadPunchSpec();
+    expect(validateFullBodyMotionSpec(punchSpec).valid).toBe(true);
+    const curve = simulateFullBodyCurve(punchSpec, { stepPct: 1 });
+    expect(curve.frames).toHaveLength(101);
+
+    const summary = summarizeFullBodyGravity(curve.frames);
+    expect(summary.bodyMassKg).toBe(80);
+    expect(summary.comPathM).toBeGreaterThan(0);
+    expect(summary.comVerticalRangeM).toBeGreaterThan(0);
+    expect(summary.potentialEnergyRangeJ).toBeGreaterThan(0);
+    expect(summary.comPeakPhasePct).toBeGreaterThanOrEqual(0);
+    expect(summary.comPeakPhasePct).toBeLessThanOrEqual(100);
+
+    // Энергия считается из сырого размаха ЦМ (до округления comVerticalRangeM), затем округляется.
+    const comYs = curve.frames.map((f) => f.centerOfMass.y);
+    const rawVerticalRange = Math.max(...comYs) - Math.min(...comYs);
+    expect(Math.abs(summary.potentialEnergyRangeJ - 80 * GRAVITY * rawVerticalRange)).toBeLessThanOrEqual(0.02);
+    // Сравнение с округлённым comVerticalRangeM ограничено шагом 0.001 м × m·g ≈ 0.785 Дж.
+    expect(Math.abs(summary.potentialEnergyRangeJ - 80 * GRAVITY * summary.comVerticalRangeM)).toBeLessThanOrEqual(
+      80 * GRAVITY * 0.0005 + 0.001,
+    );
+
+    expect(summary.joints).toHaveLength(12);
+    expect(summary.joints.map((j) => [j.joint, j.side])).toEqual(GRAVITY_ORDER);
+    for (const load of summary.joints) {
+      expect(Number.isFinite(load.maxAbsMomentNm)).toBe(true);
+      expect(Number.isFinite(load.peakPhasePct)).toBe(true);
+      expect(Number.isFinite(load.peakComOffsetXM)).toBe(true);
+      expect(Number.isFinite(load.distalMassKg)).toBe(true);
+      expect(load.maxAbsMomentNm).toBeGreaterThanOrEqual(0);
+      expect(load.peakPhasePct).toBeGreaterThanOrEqual(0);
+      expect(load.peakPhasePct).toBeLessThanOrEqual(100);
+      expect(load.distalMassKg).toBeGreaterThan(0);
+    }
+    expect(collectNumbers(summary).every((n) => Number.isFinite(n))).toBe(true);
+
+    const again = summarizeFullBodyGravity(curve.frames);
+    expect(again).toEqual(summary);
+    expect(JSON.stringify(again)).toBe(JSON.stringify(summary));
+  });
+
+  it('формула момента на реальном кадре: ANKLE LEFT по кривой straight-punch (de Leva, foot)', () => {
+    expect(existsSync(punchSpecPath)).toBe(true);
+    const curve = simulateFullBodyCurve(loadPunchSpec(), { stepPct: 1 });
+    const summary = summarizeFullBodyGravity(curve.frames);
+
+    const anthrop = defaultAnthropometry({});
+    const frac = normalizedBodyFractions(anthrop.sex);
+    const mFoot = segmentMassKg(anthrop, 'foot');
+    const comRatio = frac.foot.comRatio;
+    expect(mFoot).toBeGreaterThan(0);
+
+    let hasPeak = false;
+    let peakAbs = 0;
+    let peakPhase = 0;
+    let peakOffset = 0;
+    let validFrames = 0;
+    for (const frame of curve.frames) {
+      const ankle = frame.joints.find((j) => j.joint === 'ANKLE' && j.side === 'LEFT');
+      const mtp = frame.joints.find((j) => j.joint === 'MTP' && j.side === 'LEFT');
+      if (!ankle || !mtp) continue;
+      const nums = [
+        ankle.position.x,
+        ankle.position.y,
+        ankle.position.z,
+        mtp.position.x,
+        mtp.position.y,
+        mtp.position.z,
+      ];
+      if (!nums.every((n) => Number.isFinite(n))) continue;
+      validFrames += 1;
+      const xCom = ankle.position.x + (mtp.position.x - ankle.position.x) * comRatio;
+      const offset = xCom - ankle.position.x;
+      const absMoment = Math.abs(mFoot * GRAVITY * offset);
+      if (!hasPeak || absMoment > peakAbs) {
+        hasPeak = true;
+        peakAbs = absMoment;
+        peakPhase = frame.phasePct;
+        peakOffset = offset;
+      }
+    }
+    expect(validFrames).toBeGreaterThan(0);
+
+    const ankleLeft = findLoad(summary, 'ANKLE', 'LEFT');
+    expect(ankleLeft.maxAbsMomentNm).toBeGreaterThan(0);
+    expectClose(ankleLeft.maxAbsMomentNm, peakAbs, 1e-3);
+    expectClose(ankleLeft.distalMassKg, mFoot, 1e-3);
+    expectClose(ankleLeft.peakComOffsetXM, peakOffset, 1e-3);
+    expect(ankleLeft.peakPhasePct).toBeCloseTo(peakPhase, 6);
+  });
+
+  it('линейность по массе: 80 → 120 кг масштабирует моменты, distalMass и энергию в 1.5 раза', () => {
+    expect(existsSync(punchSpecPath)).toBe(true);
+    const curve = simulateFullBodyCurve(loadPunchSpec(), { stepPct: 5 });
+    const s80 = summarizeFullBodyGravity(curve.frames, { heightCm: 178, sex: 'MALE', bodyWeightKg: 80 });
+    const s120 = summarizeFullBodyGravity(curve.frames, { heightCm: 178, sex: 'MALE', bodyWeightKg: 120 });
+
+    expect(s80.bodyMassKg).toBe(80);
+    expect(s120.bodyMassKg).toBe(120);
+    expect(s80.potentialEnergyRangeJ).toBeGreaterThan(0);
+    expect(Math.abs(s120.potentialEnergyRangeJ - s80.potentialEnergyRangeJ * 1.5)).toBeLessThanOrEqual(0.02);
+
+    expect(s80.joints).toHaveLength(12);
+    expect(s120.joints).toHaveLength(12);
+    for (let i = 0; i < s80.joints.length; i++) {
+      const a = s80.joints[i];
+      const b = s120.joints[i];
+      expect(b.joint).toBe(a.joint);
+      expect(b.side).toBe(a.side);
+      expect(Math.abs(b.maxAbsMomentNm - a.maxAbsMomentNm * 1.5)).toBeLessThanOrEqual(0.02);
+      expect(Math.abs(b.distalMassKg - a.distalMassKg * 1.5)).toBeLessThanOrEqual(0.02);
+      expect(b.peakPhasePct).toBe(a.peakPhasePct);
+      expectClose(b.peakComOffsetXM, a.peakComOffsetXM, 1e-3);
+    }
+    expect(s80.joints.some((j) => j.maxAbsMomentNm > 0)).toBe(true);
+  });
+
+  it('устойчивость к битым данным: NaN/Infinity, пустые/отсутствующие суставы, не-массив frames, частичный кадр', () => {
+    const brokenFrames: unknown[] = [
+      null,
+      42,
+      'frame',
+      { phasePct: Number.NaN, joints: [], centerOfMass: { x: 0, y: 0, z: 0 } },
+      {
+        phasePct: 10,
+        joints: [{ joint: 'ANKLE', side: 'LEFT', position: { x: Number.NaN, y: 0, z: 0 } }],
+        centerOfMass: { x: Number.NaN, y: Infinity, z: 0 },
+      },
+      {
+        phasePct: 20,
+        joints: [{ joint: 'MTP', side: 'LEFT', position: { x: Infinity, y: 0, z: 0 } }],
+        centerOfMass: { x: 0, y: Infinity, z: 0 },
+      },
+      { phasePct: 30, joints: [], centerOfMass: { x: 0, y: 1, z: 0 } },
+      { phasePct: 40 },
+      { phasePct: 50, joints: 'not-an-array', centerOfMass: 'not-a-vector' },
+      {},
+    ];
+    const brokenInput = brokenFrames as unknown as readonly FullBodyFrame[];
+    expect(() => summarizeFullBodyGravity(brokenInput)).not.toThrow();
+    const broken = summarizeFullBodyGravity(brokenInput);
+    expect(broken.joints).toHaveLength(12);
+    expect(broken.joints.map((j) => [j.joint, j.side])).toEqual(GRAVITY_ORDER);
+    for (const load of broken.joints) {
+      expect(Number.isFinite(load.maxAbsMomentNm)).toBe(true);
+      expect(Number.isFinite(load.peakPhasePct)).toBe(true);
+      expect(Number.isFinite(load.peakComOffsetXM)).toBe(true);
+      expect(Number.isFinite(load.distalMassKg)).toBe(true);
+      expect(load.maxAbsMomentNm).toBe(0);
+      expect(load.peakPhasePct).toBe(0);
+      expect(load.peakComOffsetXM).toBe(0);
+      expect(load.distalMassKg).toBeGreaterThan(0);
+    }
+    expect(broken.comPathM).toBe(0);
+    expect(broken.comVerticalRangeM).toBe(0);
+    expect(broken.potentialEnergyRangeJ).toBe(0);
+    expect(broken.comPeakPhasePct).toBe(30); // единственный валидный ЦМ (phasePct=30), путь/размах нулевые
+    expect(collectNumbers(broken).every((n) => Number.isFinite(n))).toBe(true);
+
+    // Не-массив frames (приведение типа) — не бросает, возвращает пустую сводку с 12 суставами и массами.
+    for (const badFrames of [42, 'frames', true, { frames: [] }, { 0: { phasePct: 0 } }]) {
+      expect(() => summarizeFullBodyGravity(badFrames as unknown as readonly FullBodyFrame[])).not.toThrow();
+      const res = summarizeFullBodyGravity(badFrames as unknown as readonly FullBodyFrame[]);
+      expect(res.joints).toHaveLength(12);
+      expect(res.joints.every((j) => j.maxAbsMomentNm === 0 && j.peakPhasePct === 0 && j.peakComOffsetXM === 0)).toBe(
+        true,
+      );
+      expect(res.joints.every((j) => Number.isFinite(j.distalMassKg) && j.distalMassKg > 0)).toBe(true);
+      expect(res.comPathM).toBe(0);
+      expect(res.comVerticalRangeM).toBe(0);
+      expect(res.potentialEnergyRangeJ).toBe(0);
+      expect(res.bodyMassKg).toBe(80);
+      expect(collectNumbers(res).every((n) => Number.isFinite(n))).toBe(true);
+    }
+
+    // Частичный кадр: только ANKLE/MTP LEFT → ненулевой момент только у ANKLE LEFT.
+    const partialFrame = {
+      phasePct: 30,
+      joints: [
+        { joint: 'ANKLE', side: 'LEFT', position: { x: 0, y: 0.05, z: -0.1 } },
+        { joint: 'MTP', side: 'LEFT', position: { x: 0.2, y: 0.01, z: -0.1 } },
+      ],
+      centerOfMass: { x: 0.1, y: 0.9, z: 0 },
+    } as unknown as FullBodyFrame;
+    const partialInput = [partialFrame] as readonly FullBodyFrame[];
+    const partial = summarizeFullBodyGravity(partialInput);
+    expect(partial.joints).toHaveLength(12);
+    const ankleLeft = findLoad(partial, 'ANKLE', 'LEFT');
+    expect(ankleLeft.maxAbsMomentNm).toBeGreaterThan(0);
+    expect(ankleLeft.peakPhasePct).toBe(30);
+    expect(ankleLeft.peakComOffsetXM).toBeGreaterThan(0);
+    expect(ankleLeft.distalMassKg).toBeGreaterThan(0);
+    for (const load of partial.joints) {
+      expect(Number.isFinite(load.maxAbsMomentNm)).toBe(true);
+      expect(Number.isFinite(load.peakPhasePct)).toBe(true);
+      expect(Number.isFinite(load.peakComOffsetXM)).toBe(true);
+      expect(load.maxAbsMomentNm).toBeGreaterThanOrEqual(0);
+      if (load.joint === 'ANKLE' && load.side === 'LEFT') continue;
+      expect(load.maxAbsMomentNm).toBe(0);
+      expect(load.peakPhasePct).toBe(0);
+      expect(load.peakComOffsetXM).toBe(0);
+    }
+    // Один валидный кадр ЦМ: путь/размах/энергия нулевые, фаза пика — его фаза.
+    expect(partial.comPathM).toBe(0);
+    expect(partial.comVerticalRangeM).toBe(0);
+    expect(partial.potentialEnergyRangeJ).toBe(0);
+    expect(partial.comPeakPhasePct).toBe(30);
+    expect(collectNumbers(partial).every((n) => Number.isFinite(n))).toBe(true);
+    // Входной массив не мутируется.
+    expect(partialFrame.phasePct).toBe(30);
+  });
+
+  it('покой/стойка (все углы 0 на фазе 0): моменты конечны и ≥ 0, ЦМ без размаха', () => {
+    const restFrame = simulateFullBodyMotion(spec, 0);
+    const summary = summarizeFullBodyGravity([restFrame]);
+    expect(summary.joints).toHaveLength(12);
+    expect(summary.bodyMassKg).toBe(80);
+    expect(summary.comPathM).toBe(0);
+    expect(summary.comVerticalRangeM).toBe(0);
+    expect(summary.potentialEnergyRangeJ).toBe(0);
+    expect(summary.comPeakPhasePct).toBe(0);
+    for (const load of summary.joints) {
+      expect(Number.isFinite(load.maxAbsMomentNm)).toBe(true);
+      expect(load.maxAbsMomentNm).toBeGreaterThanOrEqual(0);
+      expect(Number.isFinite(load.peakComOffsetXM)).toBe(true);
+      expect(load.peakPhasePct).toBe(0);
+      expect(load.distalMassKg).toBeGreaterThan(0);
+    }
+    expect(collectNumbers(summary).every((n) => Number.isFinite(n))).toBe(true);
+  });
+
+  it('многосегментная цепь HIP (thigh+shank+foot), FEMALE-доли и порядок кадров: ручной расчёт', () => {
+    const anthrop = defaultAnthropometry({ sex: 'FEMALE', bodyWeightKg: 65, heightCm: 165 });
+    const frac = normalizedBodyFractions('FEMALE');
+    const mThigh = segmentMassKg(anthrop, 'thigh');
+    const mShank = segmentMassKg(anthrop, 'shank');
+    const mFoot = segmentMassKg(anthrop, 'foot');
+
+    const makeFrame = (phasePct: number, hipX: number, kneeDx: number, ankleDx: number, mtpDx: number) =>
+      ({
+        phasePct,
+        centerOfMass: { x: hipX, y: 0.9, z: 0 },
+        joints: [
+          { joint: 'HIP', side: 'RIGHT', position: { x: hipX, y: 0.9, z: 0.1 } },
+          { joint: 'KNEE', side: 'RIGHT', position: { x: hipX + kneeDx, y: 0.5, z: 0.1 } },
+          { joint: 'ANKLE', side: 'RIGHT', position: { x: hipX + ankleDx, y: 0.1, z: 0.1 } },
+          { joint: 'MTP', side: 'RIGHT', position: { x: hipX + mtpDx, y: 0.05, z: 0.1 } },
+        ],
+      }) as unknown as FullBodyFrame;
+
+    // Кадры намеренно в обратном порядке: сортировка по phasePct обязательна.
+    const later = makeFrame(70, 0.02, 0.1, 0.2, 0.34);
+    const earlier = makeFrame(20, 0.0, -0.05, 0.12, 0.3);
+    const expectedAt = (f: FullBodyFrame) => {
+      const pos = (id: string) => f.joints.find((j) => j.joint === id && j.side === 'RIGHT')!.position;
+      const hip = pos('HIP');
+      const knee = pos('KNEE');
+      const ankle = pos('ANKLE');
+      const mtp = pos('MTP');
+      const xThigh = hip.x + (knee.x - hip.x) * frac.thigh.comRatio;
+      const xShank = knee.x + (ankle.x - knee.x) * frac.shank.comRatio;
+      const xFoot = ankle.x + (mtp.x - ankle.x) * frac.foot.comRatio;
+      const moment =
+        mThigh * GRAVITY * (xThigh - hip.x) + mShank * GRAVITY * (xShank - hip.x) + mFoot * GRAVITY * (xFoot - hip.x);
+      const offset =
+        (mThigh * (xThigh - hip.x) + mShank * (xShank - hip.x) + mFoot * (xFoot - hip.x)) / (mThigh + mShank + mFoot);
+      return { moment, offset };
+    };
+    const eEarlier = expectedAt(earlier);
+    const eLater = expectedAt(later);
+    const peak =
+      Math.abs(eLater.moment) > Math.abs(eEarlier.moment) ? { phase: 70, e: eLater } : { phase: 20, e: eEarlier };
+
+    const summary = summarizeFullBodyGravity([later, earlier], anthrop);
+    const hipRight = findLoad(summary, 'HIP', 'RIGHT');
+    expect(hipRight.distalMassKg).toBeCloseTo(mThigh + mShank + mFoot, 2);
+    expect(hipRight.maxAbsMomentNm).toBeCloseTo(Math.abs(peak.e.moment), 2);
+    expect(hipRight.peakPhasePct).toBe(peak.phase);
+    expect(hipRight.peakComOffsetXM).toBeCloseTo(peak.e.offset, 3);
+    // LEFT-сторона и остальные суставы без данных = 0, не подставляем соседние суставы.
+    expect(findLoad(summary, 'HIP', 'LEFT').maxAbsMomentNm).toBe(0);
+    expect(findLoad(summary, 'SHOULDER', 'RIGHT').maxAbsMomentNm).toBe(0);
+    // FEMALE-доли de Leva нормированы (сумма долей 0.9959): масса бедра+голени+стопы = 65·sum/0.9959.
+    expect(mThigh + mShank + mFoot).toBeCloseTo((65 * (0.1474 + 0.0461 + 0.0129)) / 0.9959, 3);
+    // Обратный порядок кадров не меняет результат (детерминированная сортировка по фазе).
+    expect(summarizeFullBodyGravity([earlier, later], anthrop)).toEqual(summary);
   });
 });

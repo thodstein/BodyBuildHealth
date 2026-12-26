@@ -2,6 +2,7 @@ import { LabPoint, CourseEntry } from '../core/types';
 import { UCUM_MAP } from '../core/constants';
 import { PHARMA_LAB_MARKERS } from '../data/pharma-lab-marker-map';
 import { PHARMA_DB, PHARMA_CLASSES } from '../core/pharma-database';
+import { FEMALE_HORMONE_ULN, FEMALE_HORMONE_ULN_READ, FEMALE_LAB_BOUNDS, FT_STEPS, getLabNorm } from './lab-norms.engine';
 
 export interface LabDrugAlert {
   marker: string;
@@ -15,19 +16,34 @@ export interface LabDrugAlert {
 }
 
 /**
- * Ж4 (фаза 2 женского слоя): женские верхние границы для lab-pharma корреляций.
- * Числа — из женского лаб-слоя (FEMALE_LAB_GROUPS таба «Женщины и ААС») без новых
- * клинических порогов: HCT 48 (флеботомия >52), HGB 150, RBC 5.2,
- * TT 173 нг/дл ≈ 6 нмоль/л (порог вирилизации), PRL 25 нг/мл (женский верх),
- * E2 400 пг/мл (фолликулярный верх; лютеиновая до 500 — оговорка в тексте).
+ * Ж4: женские границы для lab-pharma корреляций — из единственного источника
+ * `lab-norms.engine` (FEMALE_LAB_BOUNDS / FEMALE_HORMONE_ULN*), без локальных
+ * литералов: HCT 48 (флеботомия 52), HGB 150, RBC 5.2, TT 72.1 нг/дл (верх нормы
+ * женщины; порог вирилизации 173 нг/дл — отдельный текст рекомендации), FT 5.45 пг/мл
+ * (верх референса женщин, FT_STEPS.female[0]), PRL 37.7 нг/мл, E2 400 пг/мл.
+ * Прежний PRL 25 нг/мл расходился с risk-verification (37.7) и моделью.
  */
 const FEMALE_LAB_ULN: Record<string, number> = {
-  HCT: 48,
-  HGB: 150,
-  RBC: 5.2,
-  TT: 173,
-  PRL: 25,
-  E2: 400,
+  HCT: FEMALE_LAB_BOUNDS.HCT?.uln ?? 48,
+  HGB: FEMALE_LAB_BOUNDS.HGB?.uln ?? 150,
+  RBC: FEMALE_LAB_BOUNDS.RBC?.uln ?? 5.2,
+  TT: FEMALE_HORMONE_ULN_READ.TT.high,
+  FT: FT_STEPS.female[0],
+  PRL: FEMALE_HORMONE_ULN_READ.PRL.high,
+  E2: FEMALE_HORMONE_ULN.E2.high,
+};
+
+/**
+ * Женские нижние пороги из того же канона: E2 30 (гипоэстрогения), HDL 1.2,
+ * HGB 120 (не мужские 130), TT 8.7 нг/дл (не мужские 300 — иначе норма 50 читалась
+ * «низко»), FT 0 (низкий свободный T у женщины не тревожный признак).
+ */
+const FEMALE_LAB_LLN: Record<string, number> = {
+  E2: FEMALE_HORMONE_ULN.E2.low,
+  HDL: getLabNorm('HDL', 'female')?.lln ?? 1.2,
+  HGB: getLabNorm('HGB', 'female')?.lln ?? 120,
+  TT: getLabNorm('TT', 'female')?.lln ?? 8.7,
+  FT: 0,
 };
 
 function getDrugClassName(id: string): string {
@@ -143,7 +159,8 @@ export function analyzeLabDrugCorrelation(
     // Ж4: женские верхние границы (без sex — прежняя мужская шкала байт-в-байт).
     const femaleUln = sex === 'female' ? FEMALE_LAB_ULN[marker] : undefined;
     const uln = (femaleUln ?? meta.uln) * (isOnCycleCrit ? 0.95 : 1);
-    const lln = meta.lln * (isPctCrit ? 1.05 : 1);
+    const femaleLln = sex === 'female' ? FEMALE_LAB_LLN[marker] : undefined;
+    const lln = (femaleLln ?? meta.lln) * (isPctCrit ? 1.05 : 1);
 
     const impactingDrugs: string[] = [];
     let maxSeverity = 0;
@@ -190,8 +207,12 @@ export function analyzeLabDrugCorrelation(
       // Ж4 (фаза 2): женские тексты — порог/тактика отличаются (только sex=female).
       if (sex === 'female') {
         if (marker === 'HCT' && isHigh) rec = '♀ Гидратация + контроль АД. Флеботомия у женщин — при HCT >52% (муж 54%). Контроль ферритина и донации.';
-        if (marker === 'TT' && isHigh) rec = '♀ Тестостерон выше женского порога (~6 нмоль/л) — ВИРИЛИЗАЦИЯ: отмена/эскалация, контроль голоса/клитора, к гинекологу-эндокринологу.';
-        if (marker === 'PRL' && isHigh) rec = '♀ Гиперпролактинемия (женский верх ~25 нг/мл). Каберголин — только по назначению врача; контроль менструального цикла.';
+        if (marker === 'TT' && isHigh) {
+          rec = latest > FEMALE_HORMONE_ULN_READ.TT.criticalHigh
+            ? '♀ Тестостерон выше женского порога (~6 нмоль/л) — ВИРИЛИЗАЦИЯ: отмена/эскалация, контроль голоса/клитора, к гинекологу-эндокринологу.'
+            : `♀ Тестостерон выше женского верхнего предела (${FEMALE_HORMONE_ULN_READ.TT.high} нг/дл): исключить внешний источник, контроль ТТ/ЛГ/ФСГ/ГСПГ, к эндокринологу-гинекологу при стойком повышении.`;
+        }
+        if (marker === 'PRL' && isHigh) rec = '♀ Гиперпролактинемия (женский верх ' + FEMALE_HORMONE_ULN_READ.PRL.high + ' нг/мл). Каберголин — только по назначению врача; контроль менструального цикла.';
         if (marker === 'E2' && isHigh) rec = '♀ Эстрадиол выше женского коридора — интерпретация ТОЛЬКО по фазе цикла (фолликулярная 40–200, лютеиновая 70–500 пг/мл): без фазы оценка условна.';
         if (marker === 'E2' && isLow) rec = '♀ Дефицит E2 = риск остеопороза и нарушения цикла; интерпретация по фазе цикла, к гинекологу-эндокринологу.';
       }

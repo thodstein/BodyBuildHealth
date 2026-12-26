@@ -218,6 +218,48 @@ describe('алерты АД: кулдаун и гигиена', () => {
     expect(med).toBeTruthy();
     expect(med!.id).toBe(`med-${TODAY}`);
     todayHigh.unmount();
+
+    // Нормальная систола при высоком диастолическом и «лекарство принято» — без напоминания.
+    const lowSysEntries = [bp({ date: TODAY, systolic: 135, diastolic: 95, medicationTaken: false })];
+    const lowSys = renderHook(() => useBPAlerts({ entries: lowSysEntries }));
+    expect(lowSys.result.current[0].some((a) => a.type === 'medication_reminder')).toBe(false);
+    lowSys.unmount();
+
+    const takenEntries = [bp({ date: TODAY, systolic: 150, diastolic: 95, medicationTaken: true })];
+    const taken = renderHook(() => useBPAlerts({ entries: takenEntries }));
+    expect(taken.result.current[0].some((a) => a.type === 'medication_reminder')).toBe(false);
+    taken.unmount();
+
+    const optOutEntries = [bp({ date: TODAY, systolic: 150, diastolic: 95, medicationTaken: false })];
+    const optOut = renderHook(() => useBPAlerts({ entries: optOutEntries, medicationReminderEnabled: false }));
+    expect(optOut.result.current[0].some((a) => a.type === 'medication_reminder')).toBe(false);
+    optOut.unmount();
+  });
+
+  it('скрытое напоминание о лекарствах не возвращается N дней (кулдаун), затем снова актуально', () => {
+    const todayEntry = [bp({ date: TODAY, systolic: 150, diastolic: 95, medicationTaken: false })];
+    const { result, unmount } = renderHook(() => useBPAlerts({ entries: todayEntry }));
+    const med = result.current[0].find((a) => a.type === 'medication_reminder');
+    expect(med).toBeTruthy();
+    act(() => result.current[1](med!.id));
+    expect(result.current[0].find((a) => a.type === 'medication_reminder')?.dismissed).toBe(true);
+    unmount();
+
+    // На следующий день новый замер снова повышен — кулдаун держит напоминание скрытым.
+    vi.setSystemTime(new Date(2026, 11, 18, 10, 0, 0));
+    const nextDayEntry = [bp({ date: '2026-12-18', systolic: 150, diastolic: 95, medicationTaken: false })];
+    const nextDay = renderHook(() => useBPAlerts({ entries: nextDayEntry }));
+    expect(nextDay.result.current[0].find((a) => a.type === 'medication_reminder')?.dismissed).toBe(true);
+    nextDay.unmount();
+
+    // После 7 дней кулдаун истёк.
+    vi.setSystemTime(new Date(2026, 11, 25, 10, 0, 0));
+    const afterCooldownEntry = [bp({ date: '2026-12-25', systolic: 150, diastolic: 95, medicationTaken: false })];
+    const afterCooldown = renderHook(() => useBPAlerts({ entries: afterCooldownEntry }));
+    const fresh = afterCooldown.result.current[0].find((a) => a.type === 'medication_reminder');
+    expect(fresh).toBeTruthy();
+    expect(fresh!.dismissed).toBe(false);
+    afterCooldown.unmount();
   });
 
   it('dismissAll скрывает все видимые алерты разом', () => {

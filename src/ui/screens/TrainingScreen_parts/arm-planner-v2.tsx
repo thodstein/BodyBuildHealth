@@ -35,6 +35,7 @@ import { ArmProgramLibraryV2 } from './arm-program-library-v2';
 import { ArmBackupRestoreCard, ArmCoachWorkspaceCard, ArmProtocolImportCard } from './arm-v3-tools';
 import { ArmMeasurementsCard, ArmMevV2Card, ArmPlateauCard, ArmRecalibrateCard } from './arm-advanced-cards';
 import { ArmCheckinCard } from './arm-checkin-card';
+import { ArmForceProfileCard } from './arm-force-profile-card';
 import { ArmWorkMaxEditor } from './arm-workmax-editor';
 import {
   ARM_DISC_RU,
@@ -467,9 +468,17 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
     if (p.weeks != null) setWeeksDraft(String(p.weeks));
     if (p.daysPerWeek != null) setDaysDraft(String(p.daysPerWeek));
   }, []);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    },
+    [],
+  );
   const flash = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 4000);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 4000);
   }, []);
 
   const validate = (input: Partial<ArmBuilderInput>): string[] => {
@@ -2070,6 +2079,9 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
             ) : (
               <ArmNotice tone="info">Единый профиль замеров отключён флагом (armUnifiedMeasurements).</ArmNotice>
             )}
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <ArmForceProfileCard onToast={flash} />
           </div>
         </div>
       ) : null}

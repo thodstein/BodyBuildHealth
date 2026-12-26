@@ -194,18 +194,18 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
   `recordBurnInCanvas` и отмена при скрытии, `active=false` отменяет анализ файла/второй проекции и burn-in
   (сброс `busy/progress`, поздние промисы игнорируются, objectURL сохраняются), сброс `input.value`
   (основное видео и вторая проекция), гонка burn-in (UI обновляет только актуальный `ctrl`).
-- `biomechanics-lab-hub.test.tsx` (11), `biomechanics-motion-sim.test.tsx` (18), `biomechanics-poses-panel.test.tsx`
-  (46), `biomechanics-open-anatomy.test.tsx` (10: + 2 файловых теста GLB 128/133, каталог 147/41, атрибуция) — остальные UI-тесты. Итого **13 файлов / 273 теста** (движок
-  8/162 + UI 5/111); история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273. Последний прогон фиксирует lead в
+- `biomechanics-lab-hub.test.tsx` (11), `biomechanics-motion-sim.test.tsx` (22), `biomechanics-poses-panel.test.tsx`
+  (46), `biomechanics-open-anatomy.test.tsx` (15: + 2 файловых теста GLB 128/133, каталог 147/41, атрибуция, покрытие 92/15) — остальные UI-тесты. Итого **13 файлов / 287 тестов** (движок
+  8/169 + UI 5/118); история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287. Последний прогон фиксирует lead в
   `docs/biomechanics-execution-report.md`.
 
 ```bash
 npm run type-check             # tsgo --noEmit (OK)
-npm run test:biomechanics      # 13 файлов / 273 теста (8 движок 159 + 5 UI 109), single-fork, 8 GB heap
+npm run test:biomechanics      # 13 файлов / 287 тестов (8 движок 169 + 5 UI 118), single-fork, 8 GB heap
 npm run verify:biomechanics    # Rust CLI tools/he-verify: 43 prod-файла, без Math.random/маркеров, каталог/GLB/манифест + HQ-валидация
 npm run verify:apk-design      # при UI/APK-правках (Rust CLI)
 npm run sync-mediapipe-assets  # синхронизировать public/mediapipe (также в postinstall/build)
-npm run build                  # при UI/движке; exit 0 после полировки P3 (✓ built in 3m 11s; sync-скрипты OK, PWA v1.0.3 precache 353 entries, 94618.85 KiB); прямой vite build тоже OK (ранее падал на sync:exercise-media, блокер снят)
+npm run build                  # при UI/движке; exit 0 итерация 9 (✓ built in 8m 34s; sync-скрипты OK, PWA v1.0.3 precache 364 entries, 95235.63 KiB); прямой vite build тоже OK (ранее падал на sync:exercise-media, блокер снят)
 npx prettier --check <изменённые файлы>
 git diff --check
 ```

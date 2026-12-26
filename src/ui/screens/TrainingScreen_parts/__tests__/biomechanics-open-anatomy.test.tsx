@@ -13,14 +13,20 @@ import {
   ANATOMY_SYSTEM_LABELS_RU,
   FULL_BODY_BUNDLE_IDS,
   OPEN_ANATOMY_ATTRIBUTION_RU,
+  OPEN_ANATOMY_BUNDLE_COVERAGE,
   OPEN_ANATOMY_BY_KEY,
   OPEN_ANATOMY_CATALOG,
   OPEN_ANATOMY_STATS,
   activationByAnatomyKey,
   anatomyCategoryRu,
+  anatomyColor,
   anatomyKeysForGroupId,
   anatomyLabelRu,
+  anatomyStructure,
+  anatomySystemOf,
   anatomySystemRu,
+  bundleIdsForAnatomyKey,
+  bundleIdsForGroupId,
   comToOpenAnatomyPosition,
   groupIdForBundleId,
   groupIdsForAnatomyKey,
@@ -173,6 +179,84 @@ describe('open-anatomy-map — каталог, русские подписи и 
     ]);
   });
 
+  it('считает покрытие 107 пучков по 41 группе open-anatomy: 92 mapped и 15 unmapped в 4 группах', () => {
+    const coverage = OPEN_ANATOMY_BUNDLE_COVERAGE;
+    expect(coverage.totalBundles).toBe(107);
+    expect(coverage.mappedBundles).toBe(92);
+    expect(coverage.unmappedBundles).toBe(15);
+    expect(coverage.totalGroups).toBe(28);
+    expect(coverage.mappedGroups).toBe(24);
+    expect(coverage.mappedGroups).toBe(OPEN_ANATOMY_STATS.mappedGroups);
+    expect(coverage.mappedBundles + coverage.unmappedBundles).toBe(coverage.totalBundles);
+    expect(coverage.mappedGroups + coverage.unmappedGroups.length).toBe(coverage.totalGroups);
+    expect(coverage.unmappedGroups.map((g) => g.groupId)).toEqual([
+      'deep_hip_rotators',
+      'hip',
+      'mastication',
+      'shoulder',
+    ]);
+    expect(coverage.unmappedGroups.map((g) => g.bundleCount)).toEqual([5, 6, 2, 2]);
+    expect(coverage.unmappedGroups.reduce((sum, g) => sum + g.bundleCount, 0)).toBe(15);
+    for (const g of coverage.unmappedGroups) {
+      expect(g.bundleIds.length).toBe(g.bundleCount);
+      expect(new Set(g.bundleIds).size).toBe(g.bundleCount);
+      expect(anatomyKeysForGroupId(g.groupId)).toEqual([]);
+      for (const bundleId of g.bundleIds) {
+        expect(FULL_BODY_BUNDLE_IDS).toContain(bundleId);
+        expect(groupIdForBundleId(bundleId)).toBe(g.groupId);
+      }
+    }
+  });
+
+  it('отдаёт пучки по groupId и anatomy-key в порядке каталога (все 41 ключ → 92 уникальных mapped-пучка)', () => {
+    expect(bundleIdsForGroupId('quadriceps')).toEqual([
+      'rectus_femoris',
+      'vastus_lateralis',
+      'vastus_medialis',
+      'vastus_intermedius',
+    ]);
+    expect(bundleIdsForGroupId('shoulder')).toEqual(['teres_major', 'coracobrachialis']);
+    expect(bundleIdsForGroupId('unknown')).toEqual([]);
+    expect(bundleIdsForGroupId(null)).toEqual([]);
+    expect(bundleIdsForGroupId(undefined)).toEqual([]);
+
+    const quadriceps = bundleIdsForAnatomyKey('quadriceps_l');
+    expect(quadriceps.length).toBe(4);
+    expect(quadriceps).toContain('rectus_femoris');
+    expect(quadriceps).toEqual(['rectus_femoris', 'vastus_lateralis', 'vastus_medialis', 'vastus_intermedius']);
+    expect(bundleIdsForAnatomyKey('quadriceps_r')).toEqual(quadriceps);
+    expect(bundleIdsForAnatomyKey('back_muscles_l').length).toBe(8);
+    expect(bundleIdsForAnatomyKey('back_muscles_r')).toEqual(bundleIdsForAnatomyKey('back_muscles_l'));
+    expect(bundleIdsForAnatomyKey('diaphragm')).toEqual(['intercostales', 'diaphragm']);
+    expect(bundleIdsForAnatomyKey('diaphragm')).toContain('diaphragm');
+    expect(bundleIdsForAnatomyKey('not_a_key')).toEqual([]);
+    expect(bundleIdsForAnatomyKey(null)).toEqual([]);
+    expect(bundleIdsForAnatomyKey(undefined)).toEqual([]);
+
+    const mapped = new Set<string>();
+    for (const key of ANATOMY_MUSCLE_KEYS) {
+      const ids = bundleIdsForAnatomyKey(key);
+      expect(ids.length).toBeGreaterThan(0);
+      expect(new Set(ids).size).toBe(ids.length);
+      for (const bundleId of ids) {
+        expect(FULL_BODY_BUNDLE_IDS).toContain(bundleId);
+        mapped.add(bundleId);
+      }
+    }
+    expect(mapped.size).toBe(92);
+    expect(mapped.size).toBe(OPEN_ANATOMY_BUNDLE_COVERAGE.mappedBundles);
+  });
+
+  it('представитель-пучок каждого из 41 ключей входит в полный список пучков ключа', () => {
+    for (const key of ANATOMY_MUSCLE_KEYS) {
+      const rep = representativeBundleIdForAnatomyKey(key);
+      expect(rep).toBeTruthy();
+      expect(bundleIdsForAnatomyKey(key)).toContain(rep);
+    }
+    expect(representativeBundleIdForAnatomyKey('not_a_key')).toBeNull();
+    expect(bundleIdsForAnatomyKey('not_a_key')).toEqual([]);
+  });
+
   it('конвертирует ЦМ FullBodyFrame → open-anatomy без зеркалирования по X (правая сторона z>0 → x<0)', () => {
     // В каталоге open-anatomy левая сторона = +X (shoulder_l), правая = −X (shoulder_r), лицом к +Z.
     expect(OPEN_ANATOMY_BY_KEY.shoulder_l.anchor?.[0]).toBeGreaterThan(0);
@@ -264,6 +348,27 @@ describe('open-anatomy-map — каталог, русские подписи и 
     expect(deltoidAct.deltoid_l).toBeCloseTo(0.42, 5);
     expect(deltoidAct.deltoid_r).toBeCloseTo(0.42, 5);
     expect(activationByAnatomyKey(deltoidOnly, 'tension').deltoid_l).toBeCloseTo(0.5, 5);
+  });
+
+  it('не возвращает prototype-свойства и не падает на служебных ключах (toString/constructor/__proto__)', () => {
+    const badKeys = ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf'];
+    for (const bad of badKeys) {
+      expect(anatomyKeysForGroupId(bad)).toEqual([]);
+      expect(groupIdsForAnatomyKey(bad)).toEqual([]);
+      expect(groupIdForBundleId(bad)).toBeNull();
+      expect(bundleIdsForGroupId(bad)).toEqual([]);
+      expect(bundleIdsForAnatomyKey(bad)).toEqual([]);
+      expect(anatomyStructure(bad)).toBeNull();
+      expect(anatomyColor(bad)).toBeNull();
+      expect(anatomySystemOf(bad)).toBeNull();
+      expect(anatomyLabelRu(bad)).toBe(bad);
+    }
+    expect(anatomyStructure(null)).toBeNull();
+    expect(anatomyStructure('')).toBeNull();
+    expect(anatomyColor('')).toBeNull();
+    expect(anatomySystemOf(undefined)).toBeNull();
+    expect(groupIdForBundleId(undefined)).toBeNull();
+    expect(anatomyKeysForGroupId(null)).toEqual([]);
   });
 });
 
@@ -401,6 +506,51 @@ describe('BiomechanicsAnatomyPanel — вкладка «Анатомия · 3D»
     expect(container.querySelector('input[type="checkbox"]')).toBeNull();
     expect(container.innerHTML).not.toMatch(/https?:\/\//i);
     expect(container.innerHTML).not.toMatch(/cylinder|capsule|огуречик/i);
+  });
+
+  it('показывает пучки движка в карточке мышцы и покрытие 92/107 без нового интерактива и URL', () => {
+    const { container } = render(<BiomechanicsAnatomyPanel />);
+    // До выбора мышцы блока пучков в карточке нет; покрытие видно сразу в футере.
+    expect(screen.queryByTestId('anatomy-selected-bundles')).toBeNull();
+    const coverage = screen.getByTestId('anatomy-bundle-coverage');
+    expect(coverage.tagName).toBe('P');
+    expect(coverage.className).toBe('an-attr');
+    const coverageText = coverage.textContent ?? '';
+    expect(coverageText).toContain('92 из 107');
+    expect(coverageText).toContain('15 пучков');
+    expect(coverageText).toContain('4 группах');
+    for (const groupId of ['deep_hip_rotators', 'hip', 'mastication', 'shoulder']) {
+      expect(coverageText).toContain(groupId);
+    }
+    expect(coverage.closest('button, a, [role="button"]')).toBeNull();
+    expect(coverage.getAttribute('onclick')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('anatomy-muscle-quadriceps_l'));
+    const card = screen.getByTestId('anatomy-selected-card');
+    expect(card.textContent).toContain('Пучки движка (4)');
+    const bundles = screen.getByTestId('anatomy-selected-bundles');
+    expect(bundles.tagName).toBe('SPAN');
+    for (const bundleId of ['rectus_femoris', 'vastus_lateralis', 'vastus_medialis', 'vastus_intermedius']) {
+      expect(bundles.textContent).toContain(bundleId);
+    }
+    expect(bundles.textContent).toBe('rectus_femoris, vastus_lateralis, vastus_medialis, vastus_intermedius');
+    // Новые элементы — только текст/спан: кнопок и обработчиков в карточке нет.
+    expect(card.querySelectorAll('button').length).toBe(0);
+    expect(bundles.closest('button, a, [role="button"]')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('anatomy-muscle-diaphragm'));
+    expect(screen.getByTestId('anatomy-selected-card').textContent).toContain('Пучки движка (2)');
+    const bundles2 = screen.getByTestId('anatomy-selected-bundles');
+    expect(bundles2.textContent).toContain('diaphragm');
+    expect(bundles2.textContent).toContain('intercostales');
+
+    // Никаких нативных контролов/внешних URL; новые блоки не добавляют интерактивных элементов <44px.
+    expect(container.querySelector('select')).toBeNull();
+    expect(container.querySelector('input')).toBeNull();
+    expect(container.querySelector('textarea')).toBeNull();
+    expect(container.querySelector('[role="button"]')).toBeNull();
+    expect(container.querySelector('a')).toBeNull();
+    expect(container.innerHTML).not.toMatch(/https?:\/\//i);
   });
 });
 

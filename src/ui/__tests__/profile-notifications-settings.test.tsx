@@ -591,10 +591,11 @@ describe('заметки/задачи и тестовое уведомление
     );
   });
 
-  it('web/TG: напоминания тренера не забирают задачи календаря — переключатель остаётся рабочим', async () => {
+  it('web/TG: напоминания тренера не забирают задачи календаря — переключатель работает, статус не врёт про дубли', async () => {
     seedProfile(true);
     nm.state.capability = { platform: 'web', permission: 'granted', supported: true, background: false };
-    nm.state.prefs = { version: 1, notes: false, tasks: true };
+    nm.state.prefs = { version: 1, notes: true, tasks: true };
+    nm.state.syncResult = { scheduled: 0, platform: 'web', permission: 'granted' };
     localStorage.setItem(
       'he_coach_reminders',
       JSON.stringify({ version: 1, enabled: true, enabledAt: '2026-12-01T10:00:00.000Z' }),
@@ -605,6 +606,25 @@ describe('заметки/задачи и тестовое уведомление
     expect(tasksSwitch.getAttribute('aria-checked')).toBe('true');
     expect(screen.queryByText(/Сейчас задачи напоминает «Неделя» тренера/)).toBeNull();
     expect(screen.getByText('Напомнить в дату и время задачи планера')).not.toBeNull();
+
+    fireEvent.click(tasksSwitch);
+    await waitFor(() =>
+      expect(nm.saveFeatureNotifyPrefsChecked).toHaveBeenCalledWith(
+        expect.objectContaining({ notes: true, tasks: false }),
+      ),
+    );
+    expect(tasksSwitch.getAttribute('aria-checked')).toBe('false');
+    await waitFor(() => expect(screen.getByText(/Ближайших напоминаний нет — в браузере/)).not.toBeNull());
+    expect(screen.queryByText(/задачи календаря напоминает «Неделя» тренера/i)).toBeNull();
+
+    fireEvent.click(tasksSwitch);
+    await waitFor(() =>
+      expect(nm.saveFeatureNotifyPrefsChecked).toHaveBeenLastCalledWith(
+        expect.objectContaining({ notes: true, tasks: true }),
+      ),
+    );
+    await waitFor(() => expect(screen.getByText(/Ближайших напоминаний нет — в браузере/)).not.toBeNull());
+    expect(screen.queryByText(/задачи календаря напоминает «Неделя» тренера/i)).toBeNull();
   });
 
   it('усечение лимита: статус честно предупреждает про dueTruncated и coach.truncated', async () => {
@@ -1274,12 +1294,13 @@ describe('смена глобального времени заметок — о
     seedNoteForSnooze(due);
     const future = Date.now() + 3_600_000;
     const oldKey = noteSnoozeKey('n1', due, '08:00');
+    const newKey = noteSnoozeKey('n1', due, '04:00');
     const legacy = noteSnoozeKey('n1', due);
     const ghost = noteSnoozeKey('ghost', due, '08:00');
     const taskKey = `task:t1:${due}:09:00`;
     localStorage.setItem(
       NOTIFY_SNOOZE_KEY,
-      JSON.stringify({ [oldKey]: future, [legacy]: future, [ghost]: future, [taskKey]: future }),
+      JSON.stringify({ [oldKey]: future, [newKey]: future, [legacy]: future, [ghost]: future, [taskKey]: future }),
     );
     render(<ProfileSettingsTab initialSection="notifications" />);
     const input = screen.getByLabelText('Время напоминания о заметке') as HTMLInputElement;
@@ -1290,6 +1311,7 @@ describe('смена глобального времени заметок — о
       const raw = JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}') as Record<string, number>;
       expect(raw[oldKey]).toBeUndefined();
       expect(raw[ghost]).toBeUndefined();
+      expect(raw[newKey]).toBe(future);
       expect(raw[legacy]).toBe(future);
       expect(raw[taskKey]).toBe(future);
     });
@@ -1299,6 +1321,7 @@ describe('смена глобального времени заметок — о
     seedProfile(true);
     nm.state.capability = { platform: 'native', permission: 'granted', supported: true, background: true };
     nm.state.prefs = { version: 1, notes: true, tasks: false, noteTime: '08:00' };
+    nm.state.syncResult = { scheduled: 0, platform: 'native', permission: 'granted' };
     nm.state.clearSnoozeFails = true;
     const due = localToday();
     seedNoteForSnooze(due);
@@ -1308,7 +1331,38 @@ describe('смена глобального времени заметок — о
     render(<ProfileSettingsTab initialSection="notifications" />);
     fireEvent.change(screen.getByLabelText('Время напоминания о заметке'), { target: { value: '04:00' } });
 
+    await waitFor(() => expect(nm.saveFeatureNotifyPrefsChecked).toHaveBeenCalled());
+    await waitFor(() => expect(nm.syncDueNotifications).toHaveBeenCalled());
+    // Ошибка очистки не затирается статусом синка — остаётся видна человеку.
     await waitFor(() => expect(screen.getByText(/Не удалось убрать устаревшее отложенное напоминание/)).not.toBeNull());
+    const raw = JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}') as Record<string, number>;
+    expect(raw[oldKey]).toBe(future);
+  });
+
+  it('сбой чтения snooze при смене времени: честная ошибка, noteTime применён', async () => {
+    seedProfile(true);
+    nm.state.capability = { platform: 'native', permission: 'granted', supported: true, background: true };
+    nm.state.prefs = { version: 1, notes: true, tasks: false, noteTime: '08:00' };
+    nm.state.syncResult = { scheduled: 0, platform: 'native', permission: 'granted' };
+    const due = localToday();
+    seedNoteForSnooze(due);
+    const future = Date.now() + 3_600_000;
+    const oldKey = noteSnoozeKey('n1', due, '08:00');
+    localStorage.setItem(NOTIFY_SNOOZE_KEY, JSON.stringify({ [oldKey]: future }));
+    const realGet = localStorage.getItem.bind(localStorage);
+    const spy = vi.spyOn(localStorage, 'getItem').mockImplementation((key: string) => {
+      if (key === NOTIFY_SNOOZE_KEY) throw new Error('storage blocked');
+      return realGet(key);
+    });
+    try {
+      render(<ProfileSettingsTab initialSection="notifications" />);
+      fireEvent.change(screen.getByLabelText('Время напоминания о заметке'), { target: { value: '04:00' } });
+      await waitFor(() =>
+        expect(screen.getByText(/Не удалось убрать устаревшее отложенное напоминание/)).not.toBeNull(),
+      );
+    } finally {
+      spy.mockRestore();
+    }
     const raw = JSON.parse(localStorage.getItem(NOTIFY_SNOOZE_KEY) || '{}') as Record<string, number>;
     expect(raw[oldKey]).toBe(future);
   });

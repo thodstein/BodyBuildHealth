@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { BPEntry } from '../../../../../core/bp-hr-data';
-import { localIsoDate, mondayOfIso, parseLocalIsoDate } from '../../../../../core/local-date';
+import { isIsoDate, localIsoDate, mondayOfIso, parseLocalIsoDate, shiftIsoDate } from '../../../../../core/local-date';
 
 export interface BPAlert {
   id: string;
@@ -16,9 +16,27 @@ interface UseBPAlertsOptions {
   entries: BPEntry[];
   medicationTaken?: boolean;
   lastMeasurementDate?: string;
+  /** Явный opt-out напоминаний о лекарствах (по умолчанию включены при повышенном сегодняшнем АД). */
+  medicationReminderEnabled?: boolean;
 }
 
 const DISMISSED_KEY = 'he_bp_alerts_dismissed';
+const MED_COOLDOWN_PREFIX = 'med-cooldown-';
+const MED_COOLDOWN_DAYS = 7;
+
+function isMedCooldownActive(ids: Set<string>, today: string): boolean {
+  for (const id of ids) {
+    if (!id.startsWith(MED_COOLDOWN_PREFIX)) continue;
+    const until = id.slice(MED_COOLDOWN_PREFIX.length);
+    if (isIsoDate(until) && today <= until) return true;
+  }
+  return false;
+}
+
+function addMedCooldown(ids: Set<string>, today: string): void {
+  for (const id of [...ids]) if (id.startsWith(MED_COOLDOWN_PREFIX)) ids.delete(id);
+  ids.add(`${MED_COOLDOWN_PREFIX}${shiftIsoDate(today, MED_COOLDOWN_DAYS)}`);
+}
 
 function loadDismissed(): Set<string> {
   try {
@@ -39,6 +57,7 @@ export function useBPAlerts({
   entries,
   medicationTaken,
   lastMeasurementDate,
+  medicationReminderEnabled = true,
 }: UseBPAlertsOptions): [BPAlert[], (id: string) => void, () => void, () => void] {
   const [alerts, setAlerts] = useState<BPAlert[]>([]);
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(loadDismissed);
@@ -129,12 +148,13 @@ export function useBPAlerts({
     }
 
     // 4. Medication reminder (if medication was expected but not taken)
-    // Только по СЕГОДНЯШНЕМУ повышенному замеру и явной отметке «лекарство не
-    // принято»: старые записи и незаполненное поле не должны слать напоминания.
-    if (entries.length > 0) {
+    // Только по СЕГОДНЯШНЕМУ повышенному систолическому АД (≥140) и явной
+    // отметке «лекарство не принято»: старые записи, нормальное АД и
+    // незаполненное поле не должны слать напоминания; после скрытия — пауза N дней.
+    if (entries.length > 0 && medicationReminderEnabled) {
       const latest = entries[0];
       const notTaken = latest.medicationTaken === false || medicationTaken === false;
-      if (latest.date === today && notTaken && (latest.systolic >= 140 || latest.diastolic >= 90)) {
+      if (latest.date === today && notTaken && latest.systolic >= 140) {
         const id = `med-${latest.date}`;
         newAlerts.push({
           id,
@@ -143,19 +163,20 @@ export function useBPAlerts({
           title: '💊 Напоминание о лекарствах',
           message: `АД повышено (${latest.systolic}/${latest.diastolic}), рекомендован приём назначенных препаратов`,
           timestamp: latest.date,
-          dismissed: dismissedIds.has(id),
+          dismissed: dismissedIds.has(id) || isMedCooldownActive(dismissedIds, today),
         });
       }
     }
 
     setAlerts(newAlerts);
-  }, [entries, medicationTaken, lastMeasurementDate, dismissedIds]);
+  }, [entries, medicationTaken, lastMeasurementDate, dismissedIds, medicationReminderEnabled]);
 
   const dismissAlert = useCallback((id: string) => {
     setAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, dismissed: true } : a)));
     setDismissedIds((prev) => {
       const next = new Set(prev);
       next.add(id);
+      if (id.startsWith('med-') && !id.startsWith(MED_COOLDOWN_PREFIX)) addMedCooldown(next, localIsoDate());
       saveDismissed(next);
       return next;
     });
@@ -169,6 +190,9 @@ export function useBPAlerts({
     setDismissedIds((prev) => {
       const next = new Set(prev);
       for (const id of visible) next.add(id);
+      if (visible.some((id) => id.startsWith('med-') && !id.startsWith(MED_COOLDOWN_PREFIX))) {
+        addMedCooldown(next, localIsoDate());
+      }
       saveDismissed(next);
       return next;
     });

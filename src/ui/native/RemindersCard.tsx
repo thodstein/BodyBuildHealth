@@ -35,6 +35,7 @@ import {
   DEFAULT_NOTE_REMINDER_TIME,
   getNotifyCapability,
   loadFeatureNotifyPrefs,
+  NOTIFY_SNOOZE_KEY,
   noteEffectiveReminderHm,
   noteSnoozeKey,
   readNotifySnoozeRaw,
@@ -46,7 +47,7 @@ import {
   type NotifyCapability,
   type SyncDueResult,
 } from '../../core/notifications';
-import { readCoachNotes } from '../../engines/coach/coach-notes.engine';
+import { COACH_NOTES_KEY, readCoachNotes } from '../../engines/coach/coach-notes.engine';
 import { readCoachReminderSettings } from '../../engines/coach/coach-reminders.engine';
 import { ruCount, ruForm } from '../../engines/ru-plural';
 
@@ -233,6 +234,7 @@ export const RemindersCard: React.FC = () => {
   // залипают после смены настройки в «Неделе» тренера.
   const [coachRemindersOn, setCoachRemindersOn] = useState<boolean>(() => coachRemindersEnabledNow());
   const [capability, setCapability] = useState<NotifyCapability | null>(null);
+  const capabilityRef = useRef<NotifyCapability | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [featureStatus, setFeatureStatus] = useState<string | null>(null);
   const [testStatus, setTestStatus] = useState<string | null>(null);
@@ -304,6 +306,7 @@ export const RemindersCard: React.FC = () => {
   const refreshCapability = async (): Promise<NotifyCapability | null> => {
     try {
       const c = await getNotifyCapability();
+      capabilityRef.current = c;
       if (mountedRef.current) setCapability(c);
       return c;
     } catch {
@@ -311,57 +314,61 @@ export const RemindersCard: React.FC = () => {
     }
   };
 
-  const syncDueAndUpdateStatus = (suppressPermissionError = false) => {
+  const syncDueAndUpdateStatus = (suppressPermissionError = false, warning: string | null = null) => {
     featureChainRef.current = featureChainRef.current.then(async () => {
       try {
         const res = await syncDueNotifications();
         if (!mountedRef.current) return;
         const latest = featureRef.current;
+        let nextStatus: string | null = null;
         if (!masterEnabledNow()) {
-          setFeatureStatus(
-            withTruncationWarning('Напоминания о заметках и задачах не ставятся — мастер-переключатель выключен', res),
+          nextStatus = withTruncationWarning(
+            'Напоминания о заметках и задачах не ставятся — мастер-переключатель выключен',
+            res,
           );
         } else if (res && res.permission !== 'granted') {
           // При включении мастера разрешение может ещё запрашиваться в
           // applyPrefs — не показываем устаревшую ошибку от гонки; после
           // выдачи разрешения синк повторится и обновит статус.
           if (!suppressPermissionError) {
-            setFeatureStatus(withTruncationWarning('Напоминания не поставлены — нет разрешения', res));
+            nextStatus = withTruncationWarning('Напоминания не поставлены — нет разрешения', res);
           }
         } else if (res && res.scheduled > 0) {
-          setFeatureStatus(
-            withTruncationWarning(
-              res.platform === 'web'
-                ? `Запланировано напоминаний: ${res.scheduled} (пока приложение открыто)`
-                : `Запланировано напоминаний: ${res.scheduled}`,
-              res,
-            ),
+          nextStatus = withTruncationWarning(
+            res.platform === 'web'
+              ? `Запланировано напоминаний: ${res.scheduled} (пока приложение открыто)`
+              : `Запланировано напоминаний: ${res.scheduled}`,
+            res,
           );
         } else if (latest.notes || latest.tasks) {
-          if (coachRemindersEnabledNow() && latest.tasks) {
-            setFeatureStatus(
-              withTruncationWarning(
-                latest.notes
-                  ? 'Ближайших заметок нет; задачи календаря напоминает «Неделя» тренера — дубли не создаются'
-                  : 'Задачи календаря напоминает «Неделя» тренера — дубли не создаются',
-                res,
-              ),
+          // Владение задачами канала тренера — только на native; на web/TG
+          // core планирует задачи сам (см. notifications.ts).
+          if (coachRemindersEnabledNow() && latest.tasks && capabilityRef.current?.platform !== 'web') {
+            nextStatus = withTruncationWarning(
+              latest.notes
+                ? 'Ближайших заметок нет; задачи календаря напоминает «Неделя» тренера — дубли не создаются'
+                : 'Задачи календаря напоминает «Неделя» тренера — дубли не создаются',
+              res,
             );
           } else {
-            setFeatureStatus(
-              withTruncationWarning(
-                res?.platform === 'web'
-                  ? 'Ближайших напоминаний нет — в браузере работают только ближайшие 24 ч, пока приложение открыто'
-                  : 'Ближайших напоминаний нет',
-                res,
-              ),
+            nextStatus = withTruncationWarning(
+              res?.platform === 'web'
+                ? 'Ближайших напоминаний нет — в браузере работают только ближайшие 24 ч, пока приложение открыто'
+                : 'Ближайших напоминаний нет',
+              res,
             );
           }
         } else {
-          setFeatureStatus(withTruncationWarning('Напоминания о заметках и задачах выключены', res));
+          nextStatus = withTruncationWarning('Напоминания о заметках и задачах выключены', res);
         }
+        if (warning) nextStatus = nextStatus ? `${nextStatus} · ${warning}` : warning;
+        if (nextStatus !== null) setFeatureStatus(nextStatus);
       } catch {
-        if (mountedRef.current) setFeatureStatus('Не удалось пересчитать напоминания');
+        if (mountedRef.current) {
+          setFeatureStatus(
+            warning ? `Не удалось пересчитать напоминания · ${warning}` : 'Не удалось пересчитать напоминания',
+          );
+        }
       }
     });
   };
@@ -460,6 +467,7 @@ export const RemindersCard: React.FC = () => {
       permissionRequested = true;
       const perm = await requestNotifyPermission();
       cap = { ...cap, permission: perm };
+      capabilityRef.current = cap;
       if (mountedRef.current) setCapability(cap);
     }
     if (cap.permission !== 'granted') {
@@ -605,7 +613,11 @@ export const RemindersCard: React.FC = () => {
     try {
       const perm = await requestNotifyPermission();
       const c = await refreshCapability();
-      if (c && mountedRef.current) setCapability({ ...c, permission: perm });
+      if (c) {
+        const nextCap = { ...c, permission: perm };
+        capabilityRef.current = nextCap;
+        if (mountedRef.current) setCapability(nextCap);
+      }
       if (perm === 'granted') {
         void runApply(prefsRef.current);
         // Разрешение появилось — пересобираем и разовые напоминания заметок/задач.
@@ -663,8 +675,10 @@ export const RemindersCard: React.FC = () => {
 
   const toggleFeature = (key: 'notes' | 'tasks', value: boolean) => {
     if (!masterEnabledNow()) return;
-    // Пока задачи ведёт канал тренера (730000+), не даём включить дубль в core.
-    if (key === 'tasks' && coachRemindersEnabledNow()) return;
+    // Пока задачи ведёт канал тренера (730000+) на native, не даём включить
+    // дубль в core. На web/TG канал тренера — no-op, поэтому переключатель задач
+    // остаётся рабочим (как и в notifications.ts).
+    if (key === 'tasks' && coachRemindersEnabledNow() && capabilityRef.current?.platform !== 'web') return;
     const cur = loadFeatureNotifyPrefs();
     const saved = persistFeaturePrefs({ ...cur, [key]: value });
     if (!saved) return;
@@ -684,8 +698,15 @@ export const RemindersCard: React.FC = () => {
     setFeatureStatus(null);
     // Смена глобального времени: снимаем осиротевшие time-keyed snooze-ключи
     // заметок от старого времени (иначе при возврате времени они «воскреснут»).
+    // Ошибки чтения/записи хранилища не глотаем — честно показываем их в статусе.
+    const cleanupErrorText = 'Не удалось убрать устаревшее отложенное напоминание — проверьте хранилище.';
+    let cleanupWarning: string | null = null;
     try {
       if (typeof localStorage !== 'undefined') {
+        // readCoachNotes/readNotifySnoozeRaw внутри глотают ошибку getItem;
+        // пробуем прочитать ключи напрямую, чтобы отличить сбой от пустого стора.
+        localStorage.getItem(COACH_NOTES_KEY);
+        localStorage.getItem(NOTIFY_SNOOZE_KEY);
         const notes = readCoachNotes(localStorage);
         const active = new Set<string>();
         for (const n of notes.items) {
@@ -701,12 +722,12 @@ export const RemindersCard: React.FC = () => {
           if (!key.startsWith('note:') || active.has(key)) continue;
           if (!clearNotifySnooze(key, localStorage)) ok = false;
         }
-        if (!ok) setFeatureStatus('Не удалось убрать устаревшее отложенное напоминание — проверьте хранилище.');
+        if (!ok) cleanupWarning = cleanupErrorText;
       }
     } catch {
-      setFeatureStatus('Не удалось убрать устаревшее отложенное напоминание — проверьте хранилище.');
+      cleanupWarning = cleanupErrorText;
     }
-    syncDueAndUpdateStatus();
+    syncDueAndUpdateStatus(false, cleanupWarning);
   };
 
   const toggleQuietHours = (value: boolean) => {

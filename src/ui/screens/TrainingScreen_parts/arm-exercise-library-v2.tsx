@@ -6,6 +6,7 @@
 import React, { useMemo, useState } from 'react';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
 import type { Exercise } from '../../../core/types';
+import { useLocale } from '../../../data/interactions-labels';
 import { armExerciseWhy, type ArmExerciseWhy } from '../../../engines/arm/arm-exercise-why';
 import { armExerciseInstruction, type ArmExerciseInstruction } from '../../../engines/arm/arm-exercise-instructions';
 import { armExerciseQuality, type ArmExerciseQuality } from '../../../engines/arm/arm-exercise-quality';
@@ -55,22 +56,22 @@ const GROUP_OF_SUB: Record<string, string> = {
   legs_anchor: 'core',
 };
 
-const GROUPS: Array<{ id: string; label: string }> = [
-  { id: 'all', label: 'Все зоны' },
-  { id: 'wrist', label: 'Кисть и предплечье' },
-  { id: 'rot', label: 'Пронация / супинация' },
-  { id: 'table', label: 'Стол и давление' },
-  { id: 'grip', label: 'Хват и снаряды' },
-  { id: 'arms', label: 'Бицепс и плечо' },
-  { id: 'core', label: 'Кор и ноги' },
+const GROUPS: Array<{ id: string; ru: string; en: string }> = [
+  { id: 'all', ru: 'Все зоны', en: 'All zones' },
+  { id: 'wrist', ru: 'Кисть и предплечье', en: 'Wrist & forearm' },
+  { id: 'rot', ru: 'Пронация / супинация', en: 'Pronation / supination' },
+  { id: 'table', ru: 'Стол и давление', en: 'Table & pressure' },
+  { id: 'grip', ru: 'Хват и снаряды', en: 'Grip & tools' },
+  { id: 'arms', ru: 'Бицепс и плечо', en: 'Biceps & shoulder' },
+  { id: 'core', ru: 'Кор и ноги', en: 'Core & legs' },
 ];
 
 const EQUIPMENT_ORDER = ['dumbbell', 'cable', 'band', 'barbell', 'grip_tool', 'machine', 'kettlebell', 'bodyweight'];
 
-const INST_EVIDENCE_RU: Record<string, string> = {
-  practice: 'практика (с PMID/DOI)',
-  heuristic: 'эвристика',
-  project_method: 'методика проекта',
+const INST_EVIDENCE: Record<string, { ru: string; en: string }> = {
+  practice: { ru: 'практика (с PMID/DOI)', en: 'practice (with PMID/DOI)' },
+  heuristic: { ru: 'эвристика', en: 'heuristic' },
+  project_method: { ru: 'методика проекта', en: 'project method' },
 };
 
 const ROWS: ExerciseRow[] = ARM_EXERCISES.map((ex) => ({
@@ -81,11 +82,21 @@ const ROWS: ExerciseRow[] = ARM_EXERCISES.map((ex) => ({
   group: GROUP_OF_SUB[String(ex.substitutionGroup || '')] || 'arms',
 }));
 
-function groupLabel(id: string): string {
-  return GROUPS.find((g) => g.id === id)?.label || id;
+function groupLabel(id: string, locale: 'ru' | 'en'): string {
+  const g = GROUPS.find((x) => x.id === id);
+  if (!g) return locale === 'en' ? 'Other' : 'Другое';
+  return locale === 'en' ? g.en : g.ru;
+}
+
+function evidenceLabel(evidence: string, locale: 'ru' | 'en'): string {
+  const ev = INST_EVIDENCE[evidence];
+  if (!ev) return locale === 'en' ? 'method' : 'методика';
+  return locale === 'en' ? ev.en : ev.ru;
 }
 
 export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
+  const locale = useLocale();
+  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
   const [q, setQ] = useState('');
   const [group, setGroup] = useState('all');
   const [equip, setEquip] = useState('all');
@@ -116,14 +127,19 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
     <div data-arm="v2-exercise-library">
       <div className="av2-header">
         <div>
-          <h2 className="av2-title">Упражнения ARM · {ARM_EXERCISES.length}</h2>
+          <h2 className="av2-title">
+            {t('Упражнения ARM', 'ARM exercises')} · {ARM_EXERCISES.length}
+          </h2>
           <p className="av2-sub">
-            Полный каталог: техника, «что/зачем/ошибка», безопасность, альтернативы и ориентиры отдыха. Работает офлайн.
+            {t(
+              'Полный каталог: техника, «что/зачем/ошибка», безопасность, альтернативы и ориентиры отдыха. Работает офлайн.',
+              'Full catalog: technique, "what/why/mistake", safety, alternatives and rest guidance. Works offline.',
+            )}
           </p>
         </div>
         <div className="av2-actions">
           <button type="button" className="av2-btn av2-btn-ghost" onClick={props.onBack}>
-            ← На главную
+            {t('← На главную', '← Home')}
           </button>
         </div>
       </div>
@@ -135,16 +151,19 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Поиск: кисть, пронация, rolling thunder, хват…"
-            aria-label="Поиск по упражнениям ARM"
+            placeholder={t(
+              'Поиск: кисть, пронация, rolling thunder, хват…',
+              'Search: wrist, pronation, rolling thunder, grip…',
+            )}
+            aria-label={t('Поиск по упражнениям ARM', 'Search ARM exercises')}
           />
           {activeFilters > 0 ? (
             <button type="button" className="av2-btn av2-btn-ghost" onClick={resetFilters}>
-              Сбросить ({activeFilters})
+              {t('Сбросить', 'Reset')} ({activeFilters})
             </button>
           ) : null}
         </div>
-        <div className="av2-scroll-row av2-chip-scroll" role="group" aria-label="Зона упражнения">
+        <div className="av2-scroll-row av2-chip-scroll" role="group" aria-label={t('Зона упражнения', 'Exercise zone')}>
           {GROUPS.map((g) => (
             <button
               key={g.id}
@@ -153,18 +172,22 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
               aria-pressed={group === g.id}
               onClick={() => setGroup(g.id)}
             >
-              {g.label}
+              {t(g.ru, g.en)}
             </button>
           ))}
         </div>
-        <div className="av2-scroll-row av2-chip-scroll" role="group" aria-label="Оборудование упражнения">
+        <div
+          className="av2-scroll-row av2-chip-scroll"
+          role="group"
+          aria-label={t('Оборудование упражнения', 'Exercise equipment')}
+        >
           <button
             type="button"
             className="av2-chip av2-chip-sm"
             aria-pressed={equip === 'all'}
             onClick={() => setEquip('all')}
           >
-            Любой инвентарь
+            {t('Любой инвентарь', 'Any equipment')}
           </button>
           {EQUIPMENT_ORDER.filter((id) => ROWS.some((r) => r.ex.equipment === id)).map((id) => (
             <button
@@ -179,16 +202,19 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
           ))}
         </div>
         <p className="av2-sub" style={{ marginTop: 8 }} data-arm="v2-exercise-count">
-          Показано: {list.length} из {ARM_EXERCISES.length}
-          {q.trim() ? ` · запрос «${q.trim()}»` : ''}
+          {t('Показано:', 'Showing:')} {list.length} {t('из', 'of')} {ARM_EXERCISES.length}
+          {q.trim() ? t(` · запрос «${q.trim()}»`, ` · query "${q.trim()}"`) : ''}
         </p>
       </div>
 
       {list.length === 0 ? (
         <ArmEmptyState
-          title="Упражнения не найдены"
-          text="Измените запрос или сбросьте фильтры — в каталоге 167 упражнений по всем зонам ARM."
-          actionLabel="Сбросить фильтры"
+          title={t('Упражнения не найдены', 'No exercises found')}
+          text={t(
+            'Измените запрос или сбросьте фильтры — в каталоге 167 упражнений по всем зонам ARM.',
+            'Change the query or reset filters — the catalog has 167 exercises across all ARM zones.',
+          )}
+          actionLabel={t('Сбросить фильтры', 'Reset filters')}
           onAction={resetFilters}
         />
       ) : (
@@ -204,7 +230,10 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
               <span className="av2-exercise-card-head">
                 <span className="av2-exercise-card-name">{r.ex.name}</span>
                 {r.quality ? (
-                  <span className="av2-badge av2-badge-info" title="Эвристика стимул/усталость, не норма">
+                  <span
+                    className="av2-badge av2-badge-info"
+                    title={t('Эвристика стимул/усталость, не норма', 'Stimulus/fatigue heuristic, not a norm')}
+                  >
                     Tier {r.quality.tier} · SFR {r.quality.sfr}/5
                   </span>
                 ) : null}
@@ -212,28 +241,32 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
               <span className="av2-sub">{r.ex.targetMuscle || 'ARM'}</span>
               <span className="av2-row" style={{ gap: 6 }}>
                 <ArmBadge>{armRu(ARM_EQUIP_RU, r.ex.equipment)}</ArmBadge>
-                <ArmBadge>{groupLabel(r.group)}</ArmBadge>
+                <ArmBadge>{groupLabel(r.group, locale)}</ArmBadge>
                 <ArmBadge>{armRu(ARM_EXERCISE_DIFFICULTY_RU, r.ex.difficulty)}</ArmBadge>
               </span>
               {r.why?.why ? <span className="av2-exercise-why">{r.why.why}</span> : null}
-              <span className="av2-exercise-open">Открыть технику →</span>
+              <span className="av2-exercise-open">{t('Открыть технику →', 'Open technique →')}</span>
             </button>
           ))}
         </div>
       )}
 
-      <ArmSheet open={!!selected} onClose={() => setSelectedId(null)} title={selected?.ex.name || 'Упражнение'}>
+      <ArmSheet
+        open={!!selected}
+        onClose={() => setSelectedId(null)}
+        title={selected?.ex.name || t('Упражнение', 'Exercise')}
+      >
         {selected ? (
           <div data-arm="v2-exercise-detail">
             <div className="av2-row" style={{ marginBottom: 8 }}>
               <ArmBadge tone="info">{selected.ex.targetMuscle || 'ARM'}</ArmBadge>
               <ArmBadge>{armRu(ARM_EQUIP_RU, selected.ex.equipment)}</ArmBadge>
-              <ArmBadge>{groupLabel(selected.group)}</ArmBadge>
+              <ArmBadge>{groupLabel(selected.group, locale)}</ArmBadge>
               <ArmBadge>{armRu(ARM_EXERCISE_DIFFICULTY_RU, selected.ex.difficulty)}</ArmBadge>
               <ArmBadge>{armRu(ARM_EXERCISE_TYPE_RU, selected.ex.type)}</ArmBadge>
               {selected.ex.jointStress ? (
                 <ArmBadge tone={selected.ex.jointStress === 'high' ? 'warn' : 'muted'}>
-                  {armRu(ARM_JOINT_STRESS_RU, selected.ex.jointStress)}
+                  {armRu(ARM_JOINT_STRESS_RU, selected.ex.jointStress === 'med' ? 'medium' : selected.ex.jointStress)}
                 </ArmBadge>
               ) : null}
             </div>
@@ -241,34 +274,37 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
             {selected.quality ? (
               <div className="av2-card av2-card-tight" data-arm="ex-quality">
                 <div className="av2-row av2-row-between">
-                  <strong>Профиль качества (эвристика)</strong>
+                  <strong>{t('Профиль качества (эвристика)', 'Quality profile (heuristic)')}</strong>
                   <span className="av2-badge av2-badge-info">
                     Tier {selected.quality.tier} · SFR {selected.quality.sfr}/5
                   </span>
                 </div>
                 <p className="av2-sub">
-                  {selected.quality.rationale} · {armRu(ARM_TABLE_TRANSFER_RU, selected.quality.tableTransfer)} ·
-                  суставы: {armRu(ARM_JOINT_STRESS_RU, selected.quality.jointStress)} · техника:{' '}
+                  {selected.quality.rationale} · {armRu(ARM_TABLE_TRANSFER_RU, selected.quality.tableTransfer)} ·{' '}
+                  {t('суставы:', 'joints:')} {armRu(ARM_JOINT_STRESS_RU, selected.quality.jointStress)} ·{' '}
+                  {t('техника:', 'technique:')}{' '}
                   {selected.quality.technicalDemand === 'high'
-                    ? 'высокая'
+                    ? t('высокая', 'high')
                     : selected.quality.technicalDemand === 'medium'
-                      ? 'средняя'
-                      : 'низкая'}
+                      ? t('средняя', 'medium')
+                      : t('низкая', 'low')}
                 </p>
-                <p className="av2-cap">Источник: {selected.quality.source}</p>
+                <p className="av2-cap">
+                  {t('Источник:', 'Source:')} {selected.quality.source}
+                </p>
               </div>
             ) : null}
 
             {selected.why ? (
               <div className="av2-detail-block">
-                <h3 className="av2-card-title">Что развивает</h3>
+                <h3 className="av2-card-title">{t('Что развивает', 'What it develops')}</h3>
                 <p>{selected.why.what}</p>
                 <h3 className="av2-card-title" style={{ marginTop: 8 }}>
-                  Зачем в ARM
+                  {t('Зачем в ARM', 'Why it matters in ARM')}
                 </h3>
                 <p>{selected.why.why}</p>
                 <h3 className="av2-card-title" style={{ marginTop: 8 }}>
-                  Типичная ошибка
+                  {t('Типичная ошибка', 'Typical mistake')}
                 </h3>
                 <p>{selected.why.mistakes}</p>
               </div>
@@ -276,26 +312,26 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
 
             {selected.instruction ? (
               <div className="av2-detail-block" data-arm="ex-instruction">
-                <h3 className="av2-card-title">Техника выполнения</h3>
+                <h3 className="av2-card-title">{t('Техника выполнения', 'How to perform')}</h3>
                 <p>
-                  <strong>Исходное положение:</strong> {selected.instruction.setup}
+                  <strong>{t('Исходное положение:', 'Starting position:')}</strong> {selected.instruction.setup}
                 </p>
                 <p>
-                  <strong>Выполнение:</strong> {selected.instruction.execution}
+                  <strong>{t('Выполнение:', 'Execution:')}</strong> {selected.instruction.execution}
                 </p>
                 <p>
-                  <strong>Дыхание:</strong> {selected.instruction.breathing}
+                  <strong>{t('Дыхание:', 'Breathing:')}</strong> {selected.instruction.breathing}
                 </p>
                 <p>
-                  <strong>Отдых:</strong> {selected.instruction.rest}
+                  <strong>{t('Отдых:', 'Rest:')}</strong> {selected.instruction.rest}
                 </p>
                 <p>
-                  <strong>Темп/акценты:</strong> {selected.instruction.tempo}
+                  <strong>{t('Темп/акценты:', 'Tempo / emphasis:')}</strong> {selected.instruction.tempo}
                 </p>
                 {selected.instruction.cues.length ? (
                   <>
                     <h3 className="av2-card-title" style={{ marginTop: 10 }}>
-                      Подсказки
+                      {t('Подсказки', 'Cues')}
                     </h3>
                     <ul className="av2-list">
                       {selected.instruction.cues.map((c, i) => (
@@ -307,7 +343,7 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
                 {selected.instruction.mistakes.length ? (
                   <>
                     <h3 className="av2-card-title" style={{ marginTop: 10 }}>
-                      Ошибки
+                      {t('Ошибки', 'Mistakes')}
                     </h3>
                     <ul className="av2-list">
                       {selected.instruction.mistakes.map((c, i) => (
@@ -319,7 +355,7 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
                 {selected.instruction.safety.length ? (
                   <>
                     <h3 className="av2-card-title" style={{ marginTop: 10 }}>
-                      Безопасность
+                      {t('Безопасность', 'Safety')}
                     </h3>
                     <ul className="av2-list">
                       {selected.instruction.safety.map((c, i) => (
@@ -331,7 +367,7 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
                 {selected.instruction.alternatives.length ? (
                   <>
                     <h3 className="av2-card-title" style={{ marginTop: 10 }}>
-                      Альтернативы
+                      {t('Альтернативы', 'Alternatives')}
                     </h3>
                     <ul className="av2-list">
                       {selected.instruction.alternatives.map((c, i) => (
@@ -341,15 +377,15 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
                   </>
                 ) : null}
                 <p className="av2-cap" style={{ marginTop: 10 }}>
-                  Источник: {selected.instruction.source} · опора:{' '}
-                  {INST_EVIDENCE_RU[selected.instruction.evidence] || selected.instruction.evidence}
+                  {t('Источник:', 'Source:')} {selected.instruction.source} · {t('опора:', 'basis:')}{' '}
+                  {evidenceLabel(selected.instruction.evidence, locale)}
                 </p>
               </div>
             ) : null}
 
             <div className="av2-row" style={{ marginTop: 12 }}>
               <button type="button" className="av2-btn av2-btn-primary" onClick={() => setSelectedId(null)}>
-                Понятно
+                {t('Понятно', 'Got it')}
               </button>
             </div>
           </div>

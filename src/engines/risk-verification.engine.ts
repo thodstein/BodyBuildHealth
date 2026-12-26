@@ -10,7 +10,7 @@ import {
   // Проход 207: ступени магния — константа резолвера норм, а не вторая копия чисел.
   MG_DEFICIT_STEPS,
   BILIRUBIN_FLAG_STEPS, CREATININE_STEPS, FERRITIN_STEPS, FT_STEPS, PRL_STEPS, PROTEINURIA_STEPS,
-  NT_PROBNP_STEPS, E2_MALE_BAND,
+  NT_PROBNP_STEPS, E2_MALE_BAND, FEMALE_E2_STEPS, FEMALE_HORMONE_ULN_READ,
 } from './lab-norms.engine';
 
 export type VerifDirection = 'high' | 'low';
@@ -120,6 +120,7 @@ export const VERIFICATION_SYSTEMS: VerifSystem[] = [
     ],
     floors: [
       { code: 'LDL', op: '>=', value: 4.9, label: 'ЛПНП ≥ 4.9 ммоль/л — дислипидемия (порог статинов)', risk: 50 },
+      { code: 'LDL', op: '>=', value: 3.4, label: 'ЛПНП ≥ 3.4 ммоль/л', risk: 25 },
       { code: 'K', op: '<', value: 3.0, label: 'Калий < 3.0 ммоль/л — гипокалиемия', risk: 50 },
     ],
   },
@@ -241,7 +242,10 @@ export const VERIFICATION_SYSTEMS: VerifSystem[] = [
       { id: 'cns6', weight: 0.4, markers: [], note: 'нет прямого лабораторного маркера — оценка по фармакологии' },
     ],
     floors: [
-      { code: 'PRL', op: '>', value: 50, label: 'Пролактин > 50 нг/мл — пролактинома-риск', risk: 50 },
+      // Женский PRL — по канону FEMALE_HORMONE_ULN_READ (37.7 / 70.8 нг/мл), а не
+      // по мужским 25/50: PRL 30 у женщины — норма, а не якорь риска 25.
+      { code: 'PRL', op: '>', value: 50, label: 'Пролактин > 50 нг/мл — пролактинома-риск', risk: 50, femaleValue: FEMALE_HORMONE_ULN_READ.PRL.criticalHigh, femaleLabel: `Пролактин > ${FEMALE_HORMONE_ULN_READ.PRL.criticalHigh} нг/мл — критический (♀)` },
+      { code: 'PRL', op: '>', value: 25, label: 'Пролактин > 25 нг/мл', risk: 25, femaleValue: FEMALE_HORMONE_ULN_READ.PRL.high, femaleLabel: `Пролактин > ${FEMALE_HORMONE_ULN_READ.PRL.high} нг/мл (♀ верх нормы)` },
       { code: 'GLU', op: '<', value: 2.8, label: 'Глюкоза < 2.8 ммоль/л — гипогликемия', risk: 50 },
     ],
   },
@@ -266,7 +270,7 @@ export const VERIFICATION_SYSTEMS: VerifSystem[] = [
         // Подпись единицы врала (проход 126): пороги и данные — пг/мл
         // (`FLAT_TARGET_UNIT.E2 = pg/mL`, `readLabValue` канон пг/мл), а рядом с числом
         // печаталось «пмоль/л» — 60 пг/мл читались как 60 пмоль/л (16 пг/мл).
-        M('E2', 'Эстрадиол', 'пг/мл', 'high', [E2_MALE_BAND.steps[0], E2_MALE_BAND.steps[1], E2_MALE_BAND.steps[2]], { thresholds: [150, 220, 400] }),
+        M('E2', 'Эстрадиол', 'пг/мл', 'high', [E2_MALE_BAND.steps[0], E2_MALE_BAND.steps[1], E2_MALE_BAND.steps[2]], { thresholds: FEMALE_E2_STEPS }),
       ] },
       { id: 'rep5', weight: 0.6, markers: [
         M('LH', 'ЛГ', 'МЕ/л', 'low', [2.0, 1.0, 0.5]),
@@ -352,7 +356,8 @@ export function statusLabel(status: 0 | 1 | 2 | 3): string {
 export function thresholdText(m: VerifMarker, sex?: 'male' | 'female'): string {
   const [t1, t2, t3] = markerThresholds(m, sex);
   const op = markerDirection(m, sex) === 'high' ? '≥' : '≤';
-  return `${op}${t1} · ${op}${t2} · ${op}${t3}`;
+  // Совпадающие ступени не дублируем (у женского E2 400/800/800 — две границы).
+  return Array.from(new Set([t1, t2, t3])).map(v => op + v).join(' · ');
 }
 
 // ── Отчёт верификации ──

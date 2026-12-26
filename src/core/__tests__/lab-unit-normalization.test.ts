@@ -51,7 +51,8 @@ describe('Пересчёт единиц: массовые ↔ молярные �
     ['IRON', 'ug/dL', 100, 'IRON', 17.91, 'umol/L'],
     // Молярная → масса.
     ['VITD', 'nmol/L', 75, 'VITD', 30.048, 'ng/mL'],
-    ['B12', 'pmol/L', 400, 'B12', 542, 'pg/mL'],
+    // 400 / 0.7378 = 542.15 pg/mL (молярная масса B12 1355.37; единый источник B12_PG_TO_PMOL).
+    ['B12', 'pmol/L', 400, 'B12', 542.2, 'pg/mL'],
     // Активность.
     ['PRL', 'mIU/L', 240, 'PRL', 11.321, 'ng/mL'],
     ['PRL', 'mIU/mL', 240, 'PRL', 11320.8, 'ng/mL'],
@@ -168,7 +169,7 @@ describe('Regex-движок берёт единицу из бланка', () =>
 
   it('при отсутствии единицы единица берётся из UNIT_MAP, а не из названия', () => {
     const res = parseLabResults('Гомоцистеин 1.1 mg/L', 'text');
-    const marker = res.extractedMarkers.find(m => m.code === 'Homocysteine');
+    const marker = res.extractedMarkers.find((m) => m.code === 'Homocysteine');
     expect(marker?.unit).toBe('mg/L');
     expect(marker?.value).toBe(1.1);
   });
@@ -177,17 +178,17 @@ describe('Regex-движок берёт единицу из бланка', () =>
 describe('Автопарсер не создаёт маркеры из единиц измерения', () => {
   it('«Apolipoprotein B 95 60-120 mg/dL» не даёт ложный магний', () => {
     const results = parseProviderAware('Apolipoprotein B 95 60-120 mg/dL');
-    expect(results.some(r => r.marker === 'MG')).toBe(false);
+    expect(results.some((r) => r.marker === 'MG')).toBe(false);
   });
 
   it('настоящий магний «Mg 0.85 0.7-1.0 ммоль/л» остаётся распознанным', () => {
     const results = parseProviderAware('Mg 0.85 0.7-1.0 ммоль/л');
-    expect(results.some(r => r.marker === 'MG')).toBe(true);
+    expect(results.some((r) => r.marker === 'MG')).toBe(true);
   });
 
   it('магний в американских единицах «Mg 1.8 1.7-2.2 mg/dL» не отбрасывается', () => {
     const results = parseProviderAware('Mg 1.8 1.7-2.2 mg/dL');
-    expect(results.some(r => r.marker === 'MG')).toBe(true);
+    expect(results.some((r) => r.marker === 'MG')).toBe(true);
   });
 });
 
@@ -213,7 +214,9 @@ describe('saveParsedLabs: референс бланка важнее полов�
   it('диапазон из бланка приоритетнее половой нормы приложения', async () => {
     // 155 г/л выше женского порога 150, но в диапазоне бланка 100–160:
     // импорт обязан сохранить вердикт по диапазону лаборатории.
-    await saveParsedLabs([lab({ value: 155, refLow: 100, refHigh: 160, isAbnormal: false })], 'on_cycle', { sex: 'female' });
+    await saveParsedLabs([lab({ value: 155, refLow: 100, refHigh: 160, isAbnormal: false })], 'on_cycle', {
+      sex: 'female',
+    });
     expect(savedLabPoints[0]?.isAbnormal).toBe(false);
     expect(savedLabPoints[0]?.refLow).toBe(100);
     expect(savedLabPoints[0]?.refHigh).toBe(160);

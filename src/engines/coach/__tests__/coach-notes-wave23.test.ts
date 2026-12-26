@@ -965,4 +965,118 @@ describe('wave23 review fixes', () => {
     expect(res.added).toBe(2);
     expect(res.duplicates).toBe(0);
   });
+
+  it('rebase: очистка dueAt локально гасит внешний remindTime и не теряет остальные поля', () => {
+    const baseNote = note({
+      id: 'n1',
+      title: 'Исходный',
+      body: 'Базовый текст',
+      dueAt: '2026-12-25',
+      remindTime: null,
+      folderId: 'f1',
+      priority: 'normal',
+      checklist: [{ id: 'c1', text: 'Пункт', done: false }],
+      tags: ['колено'],
+      attachments: [{ id: 'a1', kind: 'photo' as const, mime: 'image/jpeg', size: 123, name: 'x.jpg', createdAt: NOW }],
+    });
+    const base = store([baseNote]);
+    const next = store([
+      {
+        ...baseNote,
+        title: 'Локальное имя',
+        dueAt: null,
+        remindTime: null,
+        priority: 'high',
+        updatedAt: LATER,
+      },
+    ]);
+    const latest = store([
+      {
+        ...baseNote,
+        body: 'Внешний текст',
+        remindTime: '09:00',
+        pinned: true,
+        updatedAt: LATER,
+      },
+    ]);
+    const out = rebaseCoachNotes(base, next, latest).items.find((n) => n.id === 'n1')!;
+    expect(out).toMatchObject({
+      id: 'n1',
+      title: 'Локальное имя',
+      body: 'Внешний текст',
+      dueAt: null,
+      remindTime: null,
+      pinned: true,
+      priority: 'high',
+      folderId: 'f1',
+      checklist: [{ id: 'c1', text: 'Пункт', done: false }],
+      tags: ['колено'],
+      attachments: [{ id: 'a1', kind: 'photo', mime: 'image/jpeg', size: 123, name: 'x.jpg', createdAt: NOW }],
+    });
+    // Стор после rebase читается без «времени без срока».
+    const parsed = parseCoachNotes(serializeCoachNotes({ version: 1, items: [out] }));
+    expect(parsed.items[0]).toMatchObject({ dueAt: null, remindTime: null, title: 'Локальное имя', folderId: 'f1' });
+  });
+
+  it('reserved id: update отклоняет all/none, обычные id сохраняются, регистр не важен', () => {
+    const legacy: CoachNoteFolderStore = {
+      version: 1,
+      items: [{ id: 'none', name: 'Служебная', createdAt: NOW, updatedAt: NOW }],
+    };
+    const upd = updateCoachNoteFolder(legacy, 'none', { name: 'Другая' });
+    expect(upd).toMatchObject({ error: 'not_found', folder: null });
+    expect(upd.store).toBe(legacy);
+    expect(renameCoachNoteFolder(legacy, 'NONE', 'Другая')).toMatchObject({ error: 'not_found', folder: null });
+
+    const normal = addCoachNoteFolder(emptyCoachNoteFolders(), { name: 'Обычная' }, { id: 'fl_ok', now: NOW }).store;
+    expect(normal.items[0].id).toBe('fl_ok');
+    const renamed = renameCoachNoteFolder(normal, 'fl_ok', 'Переименованная', { now: LATER });
+    expect(renamed.error).toBeNull();
+    expect(renamed.folder).toMatchObject({ id: 'fl_ok', name: 'Переименованная' });
+
+    // Регистр reserved не важен: add/parse не дают id all/none.
+    expect(normalizeNoteFolderId('NoNe')).toBeNull();
+    expect(normalizeNoteFolderId('ALL')).toBeNull();
+    const addedCases = addCoachNoteFolder(emptyCoachNoteFolders(), { name: 'Регистр' }, { id: 'ALL', now: NOW });
+    expect(addedCases.folder?.id.toLowerCase()).not.toBe('all');
+
+    const parsed = parseCoachNoteFolders(
+      JSON.stringify({
+        version: 1,
+        items: [
+          { id: 'None', name: 'Н', createdAt: NOW },
+          { id: 'All', name: 'А', createdAt: NOW },
+          { id: 'fl_normal', name: 'Нормальная', createdAt: NOW },
+        ],
+      }),
+    );
+    expect(parsed.items.map((f) => f.id)).toEqual(['folder_None', 'folder_All', 'fl_normal']);
+
+    // Сырой реестр с reserved-id нормализуется даже без входящих папок.
+    const rawStore: CoachNoteFolderStore = {
+      version: 1,
+      items: [{ id: 'all', name: 'Служебная ALL', createdAt: NOW, updatedAt: NOW }],
+    };
+    const merged = mergeCoachNoteFoldersImport(rawStore, []);
+    expect(merged.added).toBe(0);
+    expect(merged.store.items[0].id).toBe('folder_all');
+  });
+
+  it('reserved-id входящая папка с дублем имени перепривязывает заметку к оставшейся папке', () => {
+    const incomingFolders: CoachNoteFolderStore = {
+      version: 1,
+      items: [
+        { id: 'none', name: 'Общая', createdAt: NOW, updatedAt: NOW },
+        { id: 'NONE', name: 'общая', createdAt: NOW, updatedAt: NOW },
+      ],
+    };
+    const res = mergeCoachNotesImport(emptyCoachNotes(), [note({ id: 'i1', title: 'Заметка', folderId: 'NONE' })], {
+      currentFolders: emptyCoachNoteFolders(),
+      incomingFolders,
+    });
+    expect(res.folders.items).toHaveLength(1);
+    const kept = res.folders.items[0];
+    expect(kept.id.toLowerCase()).not.toBe('none');
+    expect(res.store.items[0]?.folderId).toBe(kept.id);
+  });
 });

@@ -1162,6 +1162,9 @@ export function updateCoachNoteFolder(
   patch: { name?: string; color?: string | null; smart?: CoachNoteFolderSmart | null },
   opts: { now?: string } = {},
 ): UpdateCoachNoteFolderResult {
+  // `all`/`none` — служебные значения фильтра/чипов, а не id папки: даже в
+  // сыром сторе такую папку не обновляем (её нормализует чтение/импорт).
+  if (typeof id === 'string' && isReservedNoteFolderId(id)) return { store, folder: null, error: 'not_found' };
   const idx = store.items.findIndex((f) => f.id === id);
   if (idx < 0) return { store, folder: null, error: 'not_found' };
   const prev = store.items[idx];
@@ -1268,8 +1271,16 @@ function mergeNoteFoldersInternal(
   const current = normalizeCoachNoteFolderList(normalizeFolderSource(currentSource));
   const currentSourceItems =
     currentSource && !Array.isArray(currentSource) ? (currentSource as CoachNoteFolderStore).items : null;
+  // Сырой реестр с зарезервированным id (`all`/`none`) не возвращаем как есть
+  // даже без изменений: чтение/импорт обязаны выдать нормализованные id.
+  const currentHadReserved =
+    Array.isArray(currentSourceItems) &&
+    currentSourceItems.some((row) => {
+      const rawId = text((row as { id?: unknown } | null)?.id, COACH_NOTE_FOLDER_ID_MAX);
+      return !!rawId && isReservedNoteFolderId(rawId);
+    });
   const currentStore: CoachNoteFolderStore =
-    currentSource && currentSourceItems && Array.isArray(currentSourceItems)
+    currentSource && currentSourceItems && Array.isArray(currentSourceItems) && !currentHadReserved
       ? (currentSource as CoachNoteFolderStore)
       : { version: 1, items: current };
   const incomingRaw = !incomingSource
@@ -1293,11 +1304,13 @@ function mergeNoteFoldersInternal(
     const rawId = text((row as { id?: unknown } | null)?.id, COACH_NOTE_FOLDER_ID_MAX);
     const folder = normalizeCoachNoteFolder(row, seenIncomingIds);
     if (!folder) continue;
-    if (rawId && rawId !== folder.id) preAliases.set(rawId, folder.id);
+    const rawAlias = rawId && rawId !== folder.id ? rawId : null;
     const nameKey = folder.name.toLowerCase();
     const keptByName = seenIncomingNames.get(nameKey);
     if (seenIncomingIds.has(folder.id) || keptByName) {
-      preAliases.set(folder.id, keptByName ?? folder.id);
+      const keptId = keptByName ?? folder.id;
+      preAliases.set(folder.id, keptId);
+      if (rawAlias) preAliases.set(rawAlias, keptId);
       preDuplicates += 1;
       continue;
     }
@@ -1305,6 +1318,7 @@ function mergeNoteFoldersInternal(
       preDropped += 1;
       continue;
     }
+    if (rawAlias) preAliases.set(rawAlias, folder.id);
     seenIncomingIds.add(folder.id);
     seenIncomingNames.set(nameKey, folder.id);
     incoming.push(folder);

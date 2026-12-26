@@ -6,7 +6,7 @@ import { getSupportMechIndex, getSupportMechs, canonSupportId, isSupportSubstanc
 import { resolvePedAlias } from '../data/ped-alias-map';
 import { HCT_THRESHOLDS, HCT_STEPS, HGB_STEPS, RBC_STEPS, LFT_ULN, LFT_STAGE_ULN, GGT_ULN, GGT_STAGE_ULN, UA_STAGE_ULN,
   BILIRUBIN_FLAG_STEPS, CREATININE_STEPS, FERRITIN_STEPS, FT_STEPS, PRL_STEPS, PROTEINURIA_STEPS, E2_MALE_BAND, NT_PROBNP_STEPS,
-  MG_DEFICIT_STEPS } from './lab-norms.engine';
+  FEMALE_E2_STEPS, FEMALE_HORMONE_ULN_READ, MG_DEFICIT_STEPS } from './lab-norms.engine';
 import { canonicalLabValues } from './lab-code-bridge';
 
 const Q_MAP: Record<string, number> = { A: 1.0, B: 0.7, C: 0.4 };
@@ -376,8 +376,12 @@ export function clinicalFloorsForLabs(rawLabValues:Record<string,number>, sex?:'
   push(v('LH')!==undefined&&v('FSH')!==undefined&&v('LH')!<0.5&&v('FSH')!<0.5,'reproductive','LH/FSH < 0.5 — полная супрессия HPTA',50);
   // Тестостерон: женский порог вирилизации >6 нмоль/л (мужского floor нет — у мужчин низкий TT)
   push(fem&&v('TT')!==undefined&&v('TT')!>6,'reproductive','Тестостерон > 6 нмоль/л — вирилизация (женский порог), отмена',50);
-  push(v('PRL')!==undefined&&v('PRL')!>50,'cns','Пролактин > 50 нг/мл',50);
-  push(v('PRL')!==undefined&&v('PRL')!>25,'cns','Пролактин > 25 нг/мл',25);
+  // Женские пороги PRL — канон FEMALE_HORMONE_ULN_READ (37.7 / 70.8 нг/мл):
+  // PRL 30 у женщины норма, а не якорь 25 (мужские 25/50 для ♂ без изменений).
+  const prlCrit = fem ? FEMALE_HORMONE_ULN_READ.PRL.criticalHigh : 50;
+  const prlHigh = fem ? FEMALE_HORMONE_ULN_READ.PRL.high : 25;
+  push(v('PRL')!==undefined&&v('PRL')!>prlCrit,'cns',fem?`Пролактин > ${prlCrit} нг/мл — критический (♀)`:'Пролактин > 50 нг/мл',50);
+  push(v('PRL')!==undefined&&v('PRL')!>prlHigh,'cns',fem?`Пролактин > ${prlHigh} нг/мл (♀ верх нормы)`:'Пролактин > 25 нг/мл',25);
   push(v('GLU')!==undefined&&v('GLU')!<2.8,'cns','Глюкоза < 2.8 ммоль/л — нейроглюкопения',50);
   push(v('HOMA')!==undefined&&v('HOMA')!>5,'hematologic','HOMA-IR > 5 — выраженная инсулинорезистентность',25);
   return floors;
@@ -661,10 +665,10 @@ export function getMiLabStep(mechId:string,rawLabValues:Record<string,number>,se
       break;
     }
     case'rep4': { // эстрогенный сдвиг: E2 (нормализовано в pg/mL)
-      // Женщины: физиологические E2 до ~200 pg/mL — мужская шкала дала бы ложный m2/m3.
-      // Мужская тройка — из резолвера норм (`E2_MALE_BAND.steps`, проход 187): одна
-      // с лестницей ступеней, а не второй ряд 55/80.
-      const e2Mi = fem ? labMi(e2,[150,220,400]) : labMi(e2, E2_MALE_BAND.steps);
+      // Женский ряд — из канона FEMALE_HORMONE_ULN.E2 (`FEMALE_E2_STEPS` 400/800):
+      // нормальная лютеиновая E2 300 pg/mL больше не даёт m2. Мужская тройка — из
+      // резолвера норм (`E2_MALE_BAND.steps`, проход 187), а не второй ряд 55/80.
+      const e2Mi = fem ? labMi(e2, FEMALE_E2_STEPS) : labMi(e2, E2_MALE_BAND.steps);
       if (e2Mi !== undefined) labResult = e2Mi;
       break;
     }

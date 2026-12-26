@@ -1603,7 +1603,7 @@ ${archiveNote}
           <div style={{ flex: 1 }} />
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <input
-              style={{ ...inputStyle, width: 180, fontSize: 16, minHeight: 44, paddingRight: query ? 38 : undefined }}
+              style={{ ...inputStyle, width: 180, fontSize: 16, minHeight: 44, paddingRight: query ? 48 : undefined }}
               placeholder={L('🔍 Поиск')}
               aria-label={L('Поиск по кардио-журналу')}
               value={query}

@@ -28,6 +28,32 @@ const SAMPLE_H = 90;
 const MAX_FRAMES = 150;
 const DIFF_THRESHOLD = 25;
 const MIN_AREA = 6;
+const MIN_SPAN_PX = 2;
+const MAX_SPAN_PX = 160;
+const DEFAULT_SPAN_PX = 40;
+
+type SpanFieldParse = { kind: 'empty' } | { kind: 'invalid' } | { kind: 'draft' } | { kind: 'ok'; span: number };
+
+/** Разбор числового поля длины отрезка (px): '' → сброс, мусор/вне 2..160 → invalid, <2 → черновик. */
+function parseSpanField(raw: string): SpanFieldParse {
+  const t = raw.trim();
+  if (t === '') return { kind: 'empty' };
+  if (!/^\d+(?:[.,]\d+)?$/.test(t)) return { kind: 'invalid' };
+  const n = Number(t.replace(',', '.'));
+  if (!Number.isFinite(n) || n > MAX_SPAN_PX) return { kind: 'invalid' };
+  if (n < MIN_SPAN_PX) return { kind: 'draft' };
+  return { kind: 'ok', span: Math.round(n * 10) / 10 };
+}
+
+function clampSpan(px: number): number {
+  return Math.min(MAX_SPAN_PX, Math.max(MIN_SPAN_PX, Math.round(px * 10) / 10));
+}
+
+/** Известный размер в кадре: принимает RU-запятую, только >0 (иначе калибровки нет). */
+function knownCmValue(raw: string): number {
+  const n = Number(String(raw ?? '').replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? n : Number.NaN;
+}
 
 /** Освободить blob-URL видео, не роняя трекер при отсутствии API. */
 function revokeBlobUrl(url: string | null): void {
@@ -75,6 +101,11 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
   const [busy, setBusy] = useState(false);
   const [knownCm, setKnownCm] = useState('10');
   const [dragSpanPx, setDragSpanPx] = useState<number | null>(null);
+  // Черновик числового поля: позволяет набирать «12» через промежуточное «1».
+  const [spanInput, setSpanInput] = useState('');
+  const [rulerCss, setRulerCss] = useState<{ x0: number; x1: number } | null>(null);
+  const [canvasFocused, setCanvasFocused] = useState(false);
+  const hintId = React.useId();
   const dragRef = useRef<{ x0: number; x1: number } | null>(null);
   const objectUrlRef = useRef<string | null>(null);
   // Поколение загрузки: второй выбор файла отменяет продолжение первого (review wave 6).
@@ -88,6 +119,24 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [notes, setNotes] = useState<string[]>([]);
   const [reason, setReason] = useState<string>('');
+
+  /** rulerCss в CSS-px канваса: отрезок по центру кадра (fallback 1 без layout, напр. jsdom). */
+  const centeredRuler = (span: number): { x0: number; x1: number } => {
+    const cv = canvasRef.current;
+    const hasLayout = !!cv && cv.clientWidth > 0;
+    const cssW = hasLayout ? cv!.clientWidth : SAMPLE_W;
+    const ratio = hasLayout ? cv!.clientWidth / SAMPLE_W : 1;
+    const len = span * ratio;
+    const x0 = (cssW - len) / 2;
+    return { x0, x1: x0 + len };
+  };
+
+  /** Единая точка смены калибровочного отрезка: span + черновик поля + ruler по центру. */
+  const applySpan = (next: number | null) => {
+    setDragSpanPx(next);
+    setSpanInput(next == null ? '' : String(next));
+    setRulerCss(next == null ? null : centeredRuler(next));
+  };
 
   useEffect(() => {
     unmountedRef.current = false;
@@ -163,7 +212,7 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
       setSuggestions([]);
       setNotes([]);
       setTrackType(null);
-      setDragSpanPx(null);
+      applySpan(null);
       // Предыдущий blob-URL освобождаем при смене файла (иначе утечка памяти).
       const prevUrl = objectUrlRef.current;
       objectUrlRef.current = null;
@@ -203,8 +252,6 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
     }
   };
 
-  const [rulerCss, setRulerCss] = React.useState<{ x0: number; x1: number } | null>(null);
-
   const onDragStart = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - r.left;
@@ -228,7 +275,78 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
     const span = Math.round(Math.abs(d.x1 - d.x0) * scale * 10) / 10;
     setRulerCss(span > 2 ? { x0: d.x0, x1: d.x1 } : null);
     setDragSpanPx(span > 2 ? span : null);
+    setSpanInput(span > 2 ? String(span) : '');
     if (span <= 2) setStatus('Отрезок слишком короткий — проведите drag по известному размеру');
+  };
+
+  const onSpanInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value;
+    const parsed = parseSpanField(raw);
+    if (parsed.kind === 'invalid') {
+      // Мусор/вне 2..160 не устанавливаем и возвращаем поле к прежнему значению.
+      e.target.value = spanInput;
+      return;
+    }
+    if (parsed.kind === 'empty') {
+      applySpan(null);
+      return;
+    }
+    if (parsed.kind === 'draft') {
+      setSpanInput(raw);
+      setDragSpanPx(null);
+      setRulerCss(null);
+      return;
+    }
+    setSpanInput(String(parsed.span));
+    setDragSpanPx(parsed.span);
+    setRulerCss(centeredRuler(parsed.span));
+  };
+
+  const onSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const n = Number(e.target.value);
+    if (!Number.isFinite(n)) return;
+    applySpan(clampSpan(n));
+  };
+
+  const onSliderKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    const cur = Math.round(dragSpanPx ?? DEFAULT_SPAN_PX);
+    const step = e.shiftKey ? 10 : 1;
+    let next: number | null = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = cur + step;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = cur - step;
+    else if (e.key === 'Home') next = MIN_SPAN_PX;
+    else if (e.key === 'End') next = MAX_SPAN_PX;
+    if (next == null) return;
+    e.preventDefault();
+    applySpan(clampSpan(next));
+  };
+
+  const onCanvasKeyDown = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      applySpan(null);
+      return;
+    }
+    if (e.key === 'Home') {
+      e.preventDefault();
+      applySpan(MIN_SPAN_PX);
+      return;
+    }
+    if (e.key === 'End') {
+      e.preventDefault();
+      applySpan(MAX_SPAN_PX);
+      return;
+    }
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    // Первое нажатие стрелки с незаданной калибровкой ставит дефолт, дальше — шаг 2 (Shift — 10).
+    if (dragSpanPx == null) {
+      applySpan(DEFAULT_SPAN_PX);
+      return;
+    }
+    const step = e.shiftKey ? 10 : 2;
+    const dir = e.key === 'ArrowRight' ? 1 : -1;
+    applySpan(clampSpan(dragSpanPx + dir * step));
   };
 
   const onAnalyze = async () => {
@@ -237,7 +355,7 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
       setStatus('Сначала выберите видеофайл');
       return;
     }
-    const pxPerCm = calibratePixelsPerCm(parseFloat(knownCm), dragSpanPx || 0);
+    const pxPerCm = calibratePixelsPerCm(knownCmValue(knownCm), dragSpanPx || 0);
     if (!(pxPerCm > 0)) {
       setReason('нет калибровки — отметьте известный размер на кадре (drag) и укажите, сколько это см');
       setSummary('');
@@ -311,6 +429,10 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
     }
   };
 
+  // Калибровка для отображения/слайдера: считается и без drag, и до загрузки видео.
+  const calibratedPxPerCm = dragSpanPx != null ? calibratePixelsPerCm(knownCmValue(knownCm), dragSpanPx) : 0;
+  const sliderValue = dragSpanPx != null ? clampSpan(dragSpanPx) : DEFAULT_SPAN_PX;
+
   return (
     <AdSec
       title="📹 Разбор видео (трек кисти)"
@@ -318,7 +440,21 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
       hook="video-track"
     >
       <div className="ad-row" style={{ flexWrap: 'wrap', gap: 6 }}>
-        <label style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '8px 12px', borderRadius: 10, border: '1px solid var(--accent-line)', background: 'var(--accent-soft)', color: 'var(--accent)', fontSize: 13, fontWeight: 700, cursor: busy ? 'not-allowed' : 'pointer' }}>
+        <label
+          style={{
+            minHeight: 44,
+            display: 'inline-flex',
+            alignItems: 'center',
+            padding: '8px 12px',
+            borderRadius: 10,
+            border: '1px solid var(--accent-line)',
+            background: 'var(--accent-soft)',
+            color: 'var(--accent)',
+            fontSize: 13,
+            fontWeight: 700,
+            cursor: busy ? 'not-allowed' : 'pointer',
+          }}
+        >
           📷 Снять видео
           <input
             type="file"
@@ -326,7 +462,10 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
             capture="environment"
             aria-label="Снять видео схватки"
             disabled={busy}
-            onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = ''; }}
+            onChange={(e) => {
+              onPick(e.target.files?.[0]);
+              e.target.value = '';
+            }}
             style={{ display: 'none' }}
           />
         </label>
@@ -341,16 +480,52 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
         <span className="ad-muted">Статичная камера, рука в кадре — 1–2 подхода</span>
       </div>
       <AdGrid cols="2">
-        <AdField label="Известный размер в кадре, см">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <AdField label="Известный размер в кадре, см">
+            <input
+              value={knownCm}
+              onChange={(e) => setKnownCm(e.target.value)}
+              inputMode="decimal"
+              aria-label="Известный размер в кадре см"
+              placeholder="10"
+              style={{ minHeight: 44 }}
+            />
+          </AdField>
+          <AdField label="Длина отрезка калибровки, px">
+            <input
+              value={spanInput}
+              onChange={onSpanInputChange}
+              inputMode="numeric"
+              min={MIN_SPAN_PX}
+              max={MAX_SPAN_PX}
+              aria-label="Длина отрезка калибровки, px"
+              placeholder="2–160"
+              style={{ minHeight: 44 }}
+            />
+          </AdField>
           <input
-            value={knownCm}
-            onChange={(e) => setKnownCm(e.target.value)}
-            inputMode="decimal"
-            aria-label="Известный размер в кадре см"
-            placeholder="10"
-            style={{ minHeight: 44 }}
+            type="range"
+            min={MIN_SPAN_PX}
+            max={MAX_SPAN_PX}
+            step={1}
+            value={sliderValue}
+            onChange={onSliderChange}
+            onKeyDown={onSliderKeyDown}
+            aria-label="Длина калибровочного отрезка, px"
+            aria-valuemin={MIN_SPAN_PX}
+            aria-valuemax={MAX_SPAN_PX}
+            aria-valuenow={sliderValue}
+            aria-valuetext={dragSpanPx != null ? `${dragSpanPx} px` : 'не задано'}
+            style={{
+              minHeight: 44,
+              width: '100%',
+              padding: '10px 0',
+              background: 'transparent',
+              border: 'none',
+              accentColor: 'var(--accent)',
+            }}
           />
-        </AdField>
+        </div>
         <div>
           <div className="ad-fl">Отметка размера (drag по кадру)</div>
           <div style={{ position: 'relative', display: 'inline-block', width: '100%', maxWidth: 260 }}>
@@ -358,7 +533,13 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
               ref={canvasRef}
               width={SAMPLE_W}
               height={SAMPLE_H}
+              tabIndex={0}
+              role="img"
               aria-label="Кадр для калибровки"
+              aria-describedby={hintId}
+              onKeyDown={onCanvasKeyDown}
+              onFocus={() => setCanvasFocused(true)}
+              onBlur={() => setCanvasFocused(false)}
               onPointerDown={onDragStart}
               onPointerMove={onDragMove}
               onPointerUp={onDragEnd}
@@ -369,6 +550,8 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
                 borderRadius: 10,
                 touchAction: 'none',
                 background: 'var(--ad-video-bg)',
+                outline: canvasFocused ? '2px solid var(--accent)' : undefined,
+                outlineOffset: 2,
               }}
             />
             {rulerCss && (
@@ -392,7 +575,12 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
             )}
           </div>
           <div className="ad-muted" data-arm="video-cal">
-            {dragSpanPx ? `Отрезок ${dragSpanPx}px` : 'Проведите drag по известному объекту'}
+            {dragSpanPx != null
+              ? `Отрезок ${dragSpanPx}px${calibratedPxPerCm > 0 ? ` · ≈ ${calibratedPxPerCm} px/см` : ''}`
+              : 'Проведите drag по известному объекту'}
+          </div>
+          <div className="ad-muted" id={hintId} data-arm="video-cal-hint" style={{ fontSize: 11, marginTop: 4 }}>
+            Стрелки на кадре/слайдере — длина отрезка; Esc — сброс
           </div>
         </div>
       </AdGrid>

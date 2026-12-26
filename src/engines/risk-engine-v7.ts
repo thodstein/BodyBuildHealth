@@ -104,6 +104,8 @@ export interface V7RiskResult {
   mcResult?: any;
   pkTimeSeries?: Record<string, number[]>;
   receptorTimeSeries?: Record<string, number[]>;
+  /** Канонические id препаратов без порогов V7 (вклад не рассчитан; см. matrix.unmodeledDrugs). */
+  unmodeledDrugs?: string[];
 }
 
 // ============================================================
@@ -555,6 +557,7 @@ export function runV7Simulation(input: V7RiskInput): V7RiskResult {
     globalPEvent, legacyResult, dataQuality, mode: input.mode,
     mcResult,
     pkTimeSeries,
+    unmodeledDrugs: matrix.unmodeledDrugs,
   };
 }
 

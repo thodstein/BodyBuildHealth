@@ -8,8 +8,10 @@ import {
   FULL_BODY_REGIONS,
   simulateFullBodyCurve,
   summarizeFullBodyFrame,
+  summarizeFullBodyGravity,
 } from '../../../../engines/biomechanics/full-body';
 import rawSpec from '../../../../data/biomechanics/motion-sim/straight-punch.spec.json';
+import { normalizeAnthropometry } from '../../../../engines/biomechanics/anthropometry';
 import rawManifest from '../../../../data/biomechanics/anatomy-rig-manifest.json';
 
 // В jsdom нет WebGL: интеграционный тест Hub не должен падать на 3D-сцене (она деградирует в fallback).
@@ -791,6 +793,80 @@ describe('BiomechanicsMotionSim — полное тело (35 суставов /
     expect(screen.getAllByTestId('motion-stage').length).toBe(1);
     fireEvent.click(screen.getByTestId('motion-stage-hq'));
     expect(screen.getByTestId('motion-stage').getAttribute('data-scene-mode')).toBe('hq');
+  });
+
+  it('renders the static gravity summary (COM path/ΔE + 12 joints in N·m) with the honest model note', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    const spec = rawSpec as unknown as Parameters<typeof simulateFullBodyCurve>[0];
+    const expected = summarizeFullBodyGravity(simulateFullBodyCurve(spec, { stepPct: 1 }).frames, undefined);
+
+    const block = screen.getByTestId('motion-gravity-summary');
+    expect(screen.getByTestId('motion-panel-summary').contains(block)).toBe(true);
+
+    const comText = screen.getByTestId('motion-gravity-com').textContent ?? '';
+    expect(comText).toContain(`путь ${expected.comPathM.toFixed(2)} м`);
+    expect(comText).toContain(`размах ${expected.comVerticalRangeM.toFixed(2)} м`);
+    expect(comText).toContain(`ΔE ${expected.potentialEnergyRangeJ.toFixed(1)} Дж`);
+    expect(comText).toContain(`масса ${expected.bodyMassKg.toFixed(0)} кг`);
+
+    const table = screen.getByTestId('motion-gravity-table');
+    expect(table.tagName).toBe('TABLE');
+    expect(table.getAttribute('aria-label')).toMatch(/Н·м/);
+    expect(table.getAttribute('aria-label')).toMatch(/без инерции/);
+    expect(Array.from(table.querySelectorAll('th')).map((th) => th.textContent)).toEqual([
+      'Сустав',
+      'Макс. момент, Н·м',
+      'Фаза',
+      'Плечо ЦМ, м',
+      'Масса, кг',
+    ]);
+
+    const rows = Array.from(container.querySelectorAll('[data-testid^="motion-gravity-row-"]')) as HTMLElement[];
+    expect(rows.length).toBe(12);
+    expected.joints.forEach((j, i) => {
+      const row = rows[i];
+      expect(row.getAttribute('data-testid')).toBe(`motion-gravity-row-${j.joint}-${j.side}`);
+      expect(row.getAttribute('data-max-moment')).toBe(j.maxAbsMomentNm.toFixed(3));
+      expect(row.getAttribute('data-peak-phase')).toBe(String(j.peakPhasePct));
+      expect(row.getAttribute('data-distal-mass')).toBe(j.distalMassKg.toFixed(3));
+      expect(row.textContent).toContain(`${j.joint}_${j.side}`);
+      expect(row.textContent).toContain(j.maxAbsMomentNm.toFixed(2));
+      expect(row.textContent).toContain(`${Math.round(j.peakPhasePct)}%`);
+    });
+
+    const note = screen.getByTestId('motion-gravity-note').textContent ?? '';
+    expect(note).toMatch(/de Leva 1996/);
+    expect(note).toContain('M = Σ m·g·r_x');
+    expect(note).toMatch(/не диагноз/);
+    expect(note).toMatch(/без инерции/);
+    // Гравитационная сводка не добавляет второй сцены/WebGL и не ломает честный SVG-фолбэк.
+    expect(container.querySelectorAll('canvas').length).toBe(0);
+    expect(screen.getAllByTestId('motion-stage').length).toBe(1);
+  });
+
+  it('passes the anthropometry prop into the full-body curve and the gravity summary', () => {
+    const anthropometry = normalizeAnthropometry({ bodyWeightKg: 120, heightCm: 200, sex: 'MALE' });
+    render(<BiomechanicsMotionSim anthropometry={anthropometry} />);
+    const spec = rawSpec as unknown as Parameters<typeof simulateFullBodyCurve>[0];
+    const expected = summarizeFullBodyGravity(
+      simulateFullBodyCurve(spec, { stepPct: 1, anthropometry }).frames,
+      anthropometry,
+    );
+    const defaultSummary = summarizeFullBodyGravity(simulateFullBodyCurve(spec, { stepPct: 1 }).frames, undefined);
+    const comText = screen.getByTestId('motion-gravity-com').textContent ?? '';
+    expect(comText).toContain('масса 120 кг');
+    expect(comText).toContain(`размах ${expected.comVerticalRangeM.toFixed(2)} м`);
+    const hip = screen.getByTestId('motion-gravity-row-HIP-LEFT');
+    const expectedHip = expected.joints.find((j) => j.joint === 'HIP' && j.side === 'LEFT')!;
+    expect(hip.getAttribute('data-distal-mass')).toBe(expectedHip.distalMassKg.toFixed(3));
+    // de Leva (MALE): бедро 14.16% + голень 4.33% + стопа 1.37% = 19.86% массы тела → 23.832 кг при 120 кг.
+    expect(hip.getAttribute('data-distal-mass')).toBe((0.1986 * 120).toFixed(3));
+    // Кадры кривой тоже считаются на антропометрии 200 см (а не дефолтных 178 см): момент/плечо отличаются.
+    expect(hip.getAttribute('data-max-moment')).toBe(expectedHip.maxAbsMomentNm.toFixed(3));
+    expect(hip.getAttribute('data-com-offset')).toBe(expectedHip.peakComOffsetXM.toFixed(3));
+    const defaultHip = defaultSummary.joints.find((j) => j.joint === 'HIP' && j.side === 'LEFT')!;
+    expect(expectedHip.maxAbsMomentNm).not.toBe(defaultHip.maxAbsMomentNm);
+    expect(expectedHip.peakComOffsetXM).not.toBe(defaultHip.peakComOffsetXM);
   });
 });
 

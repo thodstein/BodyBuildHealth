@@ -265,7 +265,7 @@ export const BPChart = forwardRef<SVGSVGElement, BPChartProps>(
           {axisSteps.map((v) => (
             <g key={v}>
               <line x1={padL} y1={yOf(v)} x2={padL + plotW} y2={yOf(v)} stroke="#29292f" strokeWidth={0.5} />
-              <text x={padL - 4} y={yOf(v) + 4} textAnchor="end" fill="#777" fontSize={9}>
+              <text x={padL - 4} y={yOf(v) + 4} textAnchor="end" fill="#777" fontSize={10}>
                 {v}
               </text>
             </g>
@@ -275,7 +275,7 @@ export const BPChart = forwardRef<SVGSVGElement, BPChartProps>(
           {sorted.map((pt, i) => {
             if (sorted.length > 14 && i % Math.ceil(sorted.length / 14) !== 0) return null;
             return (
-              <text key={pt.date + i} x={xOf(i)} y={padT + plotH + 14} textAnchor="middle" fill="#777" fontSize={8}>
+              <text key={pt.date + i} x={xOf(i)} y={padT + plotH + 14} textAnchor="middle" fill="#777" fontSize={10}>
                 {formatDateShort(pt.date)}
               </text>
             );

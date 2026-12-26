@@ -52,13 +52,15 @@ description: '3D-вьюер и UX «Биомеханика-лаборатори�
 - Сцена `sim`: карточка с `Biomechanics3DView` (`active={section === 'sim'}`, height 360 обычный / `max(340, 62% innerHeight)` в immersive), кнопки: «⛶ На всё окно» (`biomech-fullscreen`), «⚙ Точки
   настройки», «Силы», «Траектория», «Призрак» (disabled без зафиксированной позы), 4 режима рендера (`MUSCLES_3D_PBR`, `COMBINED_3D_FORCES`, `SKELETON_3D`, `CAD_SCHEMATIC`), пресеты камеры
   (сагиттальная/фронтальная/3/4/сзади), слои 0–3 (Кожа/Поверхностные/Глубокие/Скелет), «Зафиксировать Позу А» + Δ плеч/момента Ghost, экспорт PDF/SVG профиля.
-- Блок полного тела в `section === 'sim'` (режим `fullbody`): `<div data-biomech-motion-sim-block="true"><BiomechanicsMotionSim /></div>`
+- Блок полного тела в `section === 'sim'` (режим `fullbody`): `<div data-biomech-motion-sim-block="true"><BiomechanicsMotionSim anthropometry={anthropometry} /></div>`
   (каталог 32 упражнений не менялся). `BiomechanicsMotionSim.tsx` + `BiomechanicsMotionSim.css`
   — **Motion Studio** (scoped `.bm-*`, тёмный blueprint в любой теме; responsive: ≥1080px 2 колонки, 720–1079px
   стек, ≤719px одна колонка): шапка с хлебными крошками и чипами `FULL_BODY`, `PULL-only`,
   `35 суставов · 65 DOF`, `107 пучков`, `8/8 регионов`; 5 табов (`role=tablist`/`tab`/`tabpanel`, `aria-selected`,
   ArrowLeft/Right/Home/End; все панели в DOM, неактивные `hidden`; `motion-tab-*`/`motion-panel-*`):
-  `Сводка`, `Пучки (31)`, `Суставы (20)`, `Кривые`, `Методика`; `simulateFullBodyCurve(spec, { stepPct: 1 })`
+  `Сводка`, `Пучки (31)`, `Суставы (20)`, `Кривые`, `Методика`; в «Сводке» — `motion-region-summary`
+  (8 регионов, 0..1 + топ-5) и `motion-gravity-summary` (ЦМ путь/размах/ΔE Дж + 12 суставов Н·м,
+  de Leva 1996, проп `anthropometry` профиля); `simulateFullBodyCurve(spec, { stepPct: 1, anthropometry })`
   в `useMemo` (101 кадр) по `straight-punch.spec.json`.
   - Сцена `motion-stage`: переключатель **HQ Open Anatomy 3D** (по умолчанию, `motion-stage-hq`,
     `data-scene="webgl-hq"`) / **«Кинематика»** (`motion-stage-kinematic`, `data-scene="webgl-3d"`) /
@@ -149,8 +151,10 @@ text, mime)` (Документы + системный Share, статусы «Ф
 - Секция `anatomy`: `BiomechanicsAnatomyPanel.tsx/.css` (`biomech-anatomy-panel`) — пол M/F
   (`anatomy-sex-male|female`), слои `anatomy-layer-skin|skeleton|muscles|organs|vessels|nerves` (по
   умолчанию кожа/скелет/мышцы), сцена `anatomy-scene` (`BiomechanicsOpenAnatomy3D`), русский список 41
-  мышцы (`anatomy-muscle-<key>`), карточка `anatomy-selected-card`, `anatomy-attribution` (BodyParts3D/
-  HuBMAP/MakeHuman, open-anatomy-3d CC BY 4.0), дисклеймер «анатомическая справка; не диагноз»; выбор
+  мышцы (`anatomy-muscle-<key>`), карточка `anatomy-selected-card` (в т.ч. «Пучки движка (N)» —
+  `anatomy-selected-bundles`), `anatomy-attribution` (BodyParts3D/
+  HuBMAP/MakeHuman, open-anatomy-3d CC BY 4.0), `anatomy-bundle-coverage` (92 из 107 на 41 группе мышц;
+  15 пучков в 4 группах без меша: deep_hip_rotators, hip, mastication, shoulder), дисклеймер «анатомическая справка; не диагноз»; выбор
   кликом в сцене; при открытии `anatomy` Motion Studio размонтирован (один WebGL). `chooseSex` без
   setState в updater, сбрасывает `readyInfo`/`unavailableReason`, сцена пересоздаётся `key={sex}`; чип
   «статичная поза»; русские категории/системы (`ANATOMY_CATEGORY_LABELS_RU`/`anatomyCategoryRu`, 12);
@@ -288,10 +292,10 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   4.2 с, 960×540; реальный mp4 из `public/exercise-media/namnq/barbell-back-squat.mp4` (ассеты другой сессии,
   НЕ наши) проанализирован и записан. Реальная Android-камера/ThermalGuard/30 FPS не проверялись.
 - Проверки: `npm run type-check` (tsgo) — exit 0; `npm run test:biomechanics` → `Test Files 13 passed (13)`,
-  `Tests 273 passed (268)`; `verify:biomechanics` (OK, 43 prod + HQ-валидация) / `verify:apk-design` — OK; валидатор `straight-punch` —
+  `Tests 287 passed (287)`; `verify:biomechanics` (OK, 43 prod + HQ-валидация) / `verify:apk-design` — OK; валидатор `straight-punch` —
   OK; `type-check:tests` — 3 чужие ошибки в arm-тестах (`arm-variants.test.ts` 1,
   `arm-top-tier-residuals-2026-12-26.test.tsx` 2), наши файлы 0; `npm run build` → exit 0 после полировки P3
-  (`✓ built in 3m 11s`, sync-скрипты OK, PWA v1.0.3 precache 353 entries, 94618.85 KiB); прямой
+  (`✓ built in 8m 34s`, sync-скрипты OK, PWA v1.0.3 precache 364 entries, 95235.63 KiB); прямой
   `node --max-old-space-size=8192 ./node_modules/vite/bin/vite.js build` тоже OK. Ранее `npm run build`
   временно падал на чужом `sync:exercise-media` (manifest v2 vs v1), блокер снят внешней сессией;
   APK/устройство фиксирует lead в отчёте.
@@ -307,12 +311,14 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   live/dual без камеры, Custom Builder (33-й пресет, localStorage) и Play/Pause; таймер фазы только при
   `section === 'sim'`, сброс `immersive` при `exercise → fullbody`, 2-фото скан с `detectForVideo`, таймаутом
   10 с, отменой/`AbortSignal`/`mountedRef`/`photoScanSeqRef`, очисткой objectURL и сбросом `input.value`.
-- `biomechanics-motion-sim.test.tsx` (18): счётчики 35/107/8; 6 фаз и HUD/таблица/мышцы PULL; slider/клик
+- `biomechanics-motion-sim.test.tsx` (22): счётчики 35/107/8; 6 фаз и HUD/таблица/мышцы PULL; slider/клик
   фазы; Play/Pause/cleanup; reduced-motion; 5 табов и Arrow/Home/End; выбор пучка/сустава; значение и бар
   `tensionNorm` окрашены по `tensionNorm` (не `activationNorm`); график и combobox без нативного select;
   тумблеры/зум; порог тяги; 3 ракурса; сегменты/ореолы/брюшко/выноска; compact ≤719px; бюджет узлов ≤380;
   HQ Open Anatomy по умолчанию + переключатель HQ/«Кинематика» (jsdom → SVG-фолбэк); `BiomechanicsFullBody3D`
-  (кватернионы 0/25/50/75/100%, поза Hips/конечностей/Chest); встраивание в Hub без изменения 7 секций.
+  (кватернионы 0/25/50/75/100%, поза Hips/конечностей/Chest); встраивание в Hub без изменения 7 секций;
+  сводка 8 регионов `motion-region-summary` и гравитационная сводка `motion-gravity-summary` (12 строк Н·м,
+  ΔE Дж, de Leva 1996, стабильность по фазе, проп `anthropometry` 120 кг → ×1.5).
 - `biomechanics-video-studio.test.tsx` (24): студийная оболочка, табы/roving tabindex/Arrow/Home/End, демо
   Butt Wink, скраббинг/шаг/переход к дефекту, ручная правка/дневник/CSV+PDF, Split-Screen fallback и
   монтирование 3D только на `scene3d`, reduced-motion, честная пустая сцена, двухслойный скелет/углы,
@@ -328,21 +334,21 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   ошибке `createObjectURL`), подсказки ракурсов `no_person`/«Как снять кадр»/пустая сцена для front/back/side/free/measure,
   аспект реального кадра (`naturalWidth/Height`, `videoWidth/Height`), подсказка при
   `valueDeg === null`, гонка камеры (`cameraStartingRef`/`cameraSessionRef`/`activeRef`).
-- `biomechanics-open-anatomy.test.tsx` (10) и остальные: см. `biomechanics-testing-qa`. Анатомия:
+- `biomechanics-open-anatomy.test.tsx` (15) и остальные: см. `biomechanics-testing-qa`. Анатомия:
   `comToOpenAnatomyPosition`, `shoulder: []`, русские категории, `chooseSex`/`key={sex}`, «статичная поза»,
   fallback «3D-сцена отключена; … список мышц и карточка», OrbitControls `resetDir`/pan; 2 файловых теста —
   GLB `open-anatomy-male/female.glb` (glTF 2.0, Meshopt/quantization, 128/133 меша, ≤35 МБ) и каталог
   147/41/уникальные ключи + атрибуция CC BY 4.0.
-- `biomechanics-lab-hub.test.tsx` мокает `three.WebGLRenderer` (jsdom без WebGL) — сцена обязана деградировать в `biomech-3d-fallback` без исключения; набор — 13 файлов / 273 теста
-  (движок 8/162 + UI 5/111: lab-hub 11, motion-sim 20, video-studio 24, poses-panel 46, open-anatomy 10; poses 49;
-  история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273); `test:biomechanics` включает все 5 UI-тестов.
+- `biomechanics-lab-hub.test.tsx` мокает `three.WebGLRenderer` (jsdom без WebGL) — сцена обязана деградировать в `biomech-3d-fallback` без исключения; набор — 13 файлов / 287 тестов
+  (движок 8/169 + UI 5/118: lab-hub 11, motion-sim 22, video-studio 24, poses-panel 46, open-anatomy 15; poses 49;
+  история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287); `test:biomechanics` включает все 5 UI-тестов.
 
 ```bash
 npm run type-check             # tsgo --noEmit (OK)
-npm run test:biomechanics      # 13 файлов / 273 теста (8 движок 159 + 5 UI 109), single-fork, 8 GB heap
+npm run test:biomechanics      # 13 файлов / 287 тестов (8 движок 169 + 5 UI 118), single-fork, 8 GB heap
 npm run verify:biomechanics    # Rust CLI tools/he-verify: 43 prod-файла + HQ-валидация, guard/GLB/манифест
 npm run verify:apk-design      # APK-маркеры, TAP-44, запрет select/checkbox (Rust CLI, OK)
-npm run build                  # Vite build; exit 0 после полировки P3 (✓ built in 3m 11s; sync-скрипты OK, PWA v1.0.3 precache 353 entries, 94618.85 KiB); прямой vite build тоже OK
+npm run build                  # Vite build; exit 0 итерация 9 (✓ built in 8m 34s; sync-скрипты OK, PWA v1.0.3 precache 364 entries, 95235.63 KiB); прямой vite build тоже OK
 npm run build:native           # build + cap sync android
 npx prettier --check <изменённые файлы>
 git diff --check
@@ -364,7 +370,7 @@ git diff --check
 - Live-камера/ThermalGuard/голос и FPS/RAM (включая HQ ~1.03M треуг.) на физическом Android-устройстве не
   проверялись; fake-camera Chrome QA — 960×540, burn-in синтетика webm ~540 КБ/4.2 с; реальный GPU-замер —
   открыт. Эмулятор/SwiftShader: ~9 FPS полной сцены, 59–61 FPS вне области/split.
-- Coverage ≥85% инструментом покрытия не измерялся; 273 теста (13 файлов: 8 движок 159 + 5 UI 109) покрывают
+- Coverage ≥85% инструментом покрытия не измерялся; 287 тестов (13 файлов: 8 движок 169 + 5 UI 118) покрывают
   ядро/CV/store/полное тело/позы/анатомию/видео/UI. Release APK/AAB и iOS-сборка — только через GitHub Actions (`.github/workflows/android-apk.yml`,
   `ios-build.yml`).
 

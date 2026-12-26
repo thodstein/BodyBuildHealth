@@ -11,6 +11,7 @@ import { render, screen, fireEvent, waitFor, cleanup, within, act } from '@testi
 const shareState = vi.hoisted(() => ({
   files: [] as { name: string; text: string }[],
   html: [] as { name: string; html: string }[],
+  printOutcome: 'saved' as 'saved' | 'failed' | 'shared' | 'copied',
 }));
 
 vi.mock('../../../../../../core/apk-share', async (importOriginal) => {
@@ -23,7 +24,7 @@ vi.mock('../../../../../../core/apk-share', async (importOriginal) => {
     }),
     printHtmlApk: vi.fn(async (html: string, name: string) => {
       shareState.html.push({ name, html });
-      return 'saved' as const;
+      return shareState.printOutcome;
     }),
   };
 });
@@ -79,6 +80,7 @@ beforeEach(() => {
   sessionStorage.clear();
   shareState.files = [];
   shareState.html = [];
+  shareState.printOutcome = 'saved';
   vi.restoreAllMocks();
   toasts = [];
   unsub = toastStore.subscribe((t) => toasts.push(t));
@@ -201,6 +203,38 @@ describe('BPDiary — архив в CSV и HTML', () => {
     expect(html).toContain('120/80');
     expect(html).toContain('&lt;b&gt;заметка&lt;/b&gt; &amp; &quot;кавычки&quot;');
     expect(html).not.toContain('<b>заметка</b>');
+  });
+
+  it('неудачная печать показывает честный тост-ошибку, а не молчит', async () => {
+    shareState.printOutcome = 'failed';
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([liveEntry()]));
+    renderDiary();
+
+    fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Печать/ }));
+    await waitFor(() => expect(shareState.html).toHaveLength(1));
+    await waitFor(() =>
+      expect(toasts.some((t) => t.type === 'error' && /Печать недоступна/.test(t.message))).toBe(true),
+    );
+  });
+});
+
+describe('BPDiary — CSV: запятые/кавычки/формулы', () => {
+  it('экранирует значения по RFC 4180, не превращает их в HTML-сущности и нейтрализует формулы', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([liveEntry({ notes: '=1+1, "цитата" & <b>' })]));
+    renderDiary();
+
+    fireEvent.click(screen.getByRole('button', { name: '••• Ещё' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /CSV-файл/ }));
+    await waitFor(() => expect(shareState.files).toHaveLength(1));
+    const raw = shareState.files[0].text;
+    expect(raw).not.toContain('&quot;');
+    expect(raw).not.toContain('&amp;');
+    expect(raw).toContain('""цитата""');
+    expect(raw).toContain(`"'=1+1`);
+    const rows = parseCsv(raw);
+    const liveRow = rows.find((r) => r.includes(todayIso()))!;
+    expect(liveRow[liveRow.length - 2]).toBe(`'=1+1, "цитата" & <b>`);
   });
 });
 

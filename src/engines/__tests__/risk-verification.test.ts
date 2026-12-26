@@ -223,11 +223,11 @@ describe('buildVerificationReport', () => {
     for (const m of mg) expect([...m.thresholds]).toEqual([...MG_DEFICIT_STEPS]);
   });
 
-  it('флоры не срабатывают без значения', () => {
+  it('флоры не срабатывают без значения; LDL 4.9 пересекает оба якоря (4.9 и 3.4)', () => {
     const rep = buildVerificationReport({ LDL: 4.9 });
     const cardio = rep.systems.find(s => s.id === 'cardio')!;
-    expect(cardio.floorHits.map(f => f.code)).toContain('LDL');
-    expect(rep.floorsCount).toBe(1);
+    expect(cardio.floorHits.map(f => f.code)).toEqual(['LDL', 'LDL']);
+    expect(rep.floorsCount).toBe(2);
   });
 });
 

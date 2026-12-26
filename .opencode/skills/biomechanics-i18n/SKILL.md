@@ -120,7 +120,7 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
   отображение — `toLocaleDateString('ru-RU' | 'en-US')`. Не используй `open`/`relative` без локали.
 - **Детерминизм:** не читай `localStorage`/локаль внутри чистых функций движка без явного параметра locale;
   форматирование и словарь — в UI/адаптере или в отдельном `*-en` модуле. `scoring.ts`/`safe-zone.ts`/`whatif.ts`
-  возвращают RU-строки — чтобы не ломать 268 существующих тестов (13 файлов), добавляй EN-словарь/форматтер поверх
+  возвращают RU-строки — чтобы не ломать 287 существующих тестов (13 файлов), добавляй EN-словарь/форматтер поверх
   или локализуй через `pick(locale, ruStr, enStr)` в UI-слое.
 
 ## Доступность и контраст
@@ -160,10 +160,10 @@ npx prettier --check <изменённые файлы>
 git diff --check
 ```
 
-- UI-тесты биомеханики (5 файлов / 111 тестов): `src/ui/screens/TrainingScreen_parts/__tests__/`
-  `biomechanics-lab-hub.test.tsx` (11), `biomechanics-motion-sim.test.tsx` (18),
+- UI-тесты биомеханики (5 файлов / 118 тестов): `src/ui/screens/TrainingScreen_parts/__tests__/`
+  `biomechanics-lab-hub.test.tsx` (11), `biomechanics-motion-sim.test.tsx` (22),
   `biomechanics-video-studio.test.tsx` (24), `biomechanics-poses-panel.test.tsx` (46),
-  `biomechanics-open-anatomy.test.tsx` (10). История: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273
-  (движок 8/162 + UI 5/111).
+  `biomechanics-open-anatomy.test.tsx` (15). История: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287
+  (движок 8/169 + UI 5/118).
 - Визуальный QA: 390×844 и 1440×900, RU и EN, light/dark/amoled — overflow/консоль/контраст.
 - Не коммить и не пушь без явной просьбы; не трогай чужие WIP-файлы и не переводи чужие экраны вне задачи.

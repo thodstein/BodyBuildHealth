@@ -1,9 +1,11 @@
 /**
  * arm-calendar.engine.ts — TOP T8: Super Series календарь + весогонка-синк.
  *
- * Источники: WAF Worlds (всегда последние 2 недели сентября), East-vs-West
- * supermatch-серия (пик под дату), Armlifting Super Series (этапы по имплементам),
- * план весогонки 0.5/0.4 %/нед (своя — reuse идеей, не импортом).
+ * Источники: WAF Worlds 2026 — 26.10–07.11.2026, Нью-Дели (WAF Rules & Regulations
+ * version 2026; даты года берите из календаря событий `arm-competition-calendar.engine` —
+ * здесь нет хардкода месяца), East-vs-West supermatch-серия (пик под дату), Armlifting
+ * Super Series (этапы по имплементам), план весогонки 0.5/0.4 %/нед (своя — reuse идеей,
+ * не импортом).
  *
  * Вход: дата старта + приоритет (A/B/C) + вес/цель. Выход: обратный отсчёт,
  * фаза, тейпер-окно, весогонка-статус, календарные вехи.
@@ -11,6 +13,11 @@
  */
 
 import { parseLocalIsoDate } from '../../core/local-date';
+import {
+  assessArmWeightCut,
+  formatArmWeightCutGuardNote,
+  type ArmWeightCutGuardResult,
+} from './arm-weight-cut-guard.engine';
 
 export type CalPriority = 'A' | 'B' | 'C';
 export type CalPhase = 'base' | 'strength' | 'taper' | 'peak' | 'past';
@@ -25,6 +32,12 @@ export interface ArmCalendarInput {
   targetKg?: number;
   sex?: string;
   totalWeeks?: number; // горизонт годового шаблона (default 52)
+  /** P0-2: возраст/наблюдение/методы — включает youth/safety-гейт весогонки. */
+  ageYears?: number;
+  methods?: readonly string[];
+  supervisedByDoctor?: boolean;
+  guardianConsent?: boolean;
+  plannedRatePctPerWeek?: number;
 }
 
 export interface ArmCalendar {
@@ -32,7 +45,16 @@ export interface ArmCalendar {
   phase: CalPhase;
   taperWeeks: number; // длина тейпера (A=3, B=2, C=0 встроен)
   taperNote: string;
-  cut: { lossKg: number; weeklyLossKg: number; ratePct: number; targetRate: number; status: string; note: string };
+  cut: {
+    lossKg: number;
+    weeklyLossKg: number;
+    ratePct: number;
+    targetRate: number;
+    status: string;
+    note: string;
+    /** P0-2: результат safety-гейта весогонки (если передан возраст/методы). */
+    guard?: ArmWeightCutGuardResult;
+  };
   milestones: string[];
   note: string;
   stages: YearStage[];
@@ -122,13 +144,37 @@ export function buildArmCalendar(input: ArmCalendarInput = {}): ArmCalendar {
         : status === 'too_slow'
           ? `Темп ${ratePct}%/нед ниже цели — не успеете, начать раньше.`
           : `Сгонка ${lossKg} кг за ${weeksOut} нед (−${weeklyLossKg} кг/нед) — в плане.`;
+  const wantsGuard =
+    input.ageYears != null ||
+    (Array.isArray(input.methods) && input.methods.length > 0) ||
+    input.supervisedByDoctor != null ||
+    input.guardianConsent != null ||
+    input.plannedRatePctPerWeek != null;
+  const guard = wantsGuard
+    ? assessArmWeightCut({
+        ageYears: input.ageYears,
+        sex,
+        startWeightKg: input.startKg,
+        targetWeightKg: input.targetKg,
+        weeksUntilWeighIn: weeksOut,
+        plannedRatePctPerWeek: input.plannedRatePctPerWeek,
+        methods: input.methods,
+        supervisedByDoctor: input.supervisedByDoctor,
+        guardianConsent: input.guardianConsent,
+      })
+    : undefined;
+  const finalStatus = guard && !guard.allowed ? guard.status : status;
+  const finalCutNote =
+    guard && !guard.allowed
+      ? `${guard.label}${guard.blockedReasons.length ? ` — ${guard.blockedReasons[0]}` : ''}`
+      : cutNote;
   const taperNote =
     prio === 'C'
       ? 'Приоритет C: встроен в подготовку, отдельного тейпера нет.'
       : `Тейпер ${taperWeeks} нед (${prio}): объём ×0.65→×0.45, RIR+1/+2, side минимум, contest-sim в конце.`;
   const seriesNote =
     series === 'waf_worlds'
-      ? 'WAF Worlds: взвешивание за 24–30ч без допуска, L/R — разные дни.'
+      ? 'WAF Worlds 2026 (26.10–07.11.2026, Нью-Дели): взвешивание за 24–30ч без допуска, L/R — разные дни.'
       : series === 'east_vs_west'
         ? 'East-vs-West: supermatch best-of-5/6, drain-план на поздние раунды.'
         : series === 'super_series'
@@ -137,7 +183,8 @@ export function buildArmCalendar(input: ArmCalendarInput = {}): ArmCalendar {
   const milestones = [
     `T-${weeksOut} нед: фаза ${phase} (${seriesNote})`,
     taperWeeks > 0 ? `Тейпер последние ${taperWeeks} нед.` : 'Без отдельного тейпера (C).',
-    lossKg > 0 ? `Вес: ${cutNote}` : 'Вес: в категории.',
+    lossKg > 0 ? `Вес: ${finalCutNote}` : 'Вес: в категории.',
+    ...(guard ? [`Безопасность весогонки: ${formatArmWeightCutGuardNote(guard)}`] : []),
     'Финал: contest-sim неделя + чеклист (магнезия/ремень/60с на выход).',
   ];
   return {
@@ -145,9 +192,17 @@ export function buildArmCalendar(input: ArmCalendarInput = {}): ArmCalendar {
     phase,
     taperWeeks,
     taperNote,
-    cut: { lossKg, weeklyLossKg, ratePct, targetRate, status, note: cutNote },
+    cut: {
+      lossKg,
+      weeklyLossKg,
+      ratePct,
+      targetRate,
+      status: finalStatus,
+      note: finalCutNote,
+      ...(guard ? { guard } : {}),
+    },
     milestones,
-    note: `До старта ${weeksOut} нед (${phase}, ${prio}) · ${taperNote} ${cutNote}`,
+    note: `До старта ${weeksOut} нед (${phase}, ${prio}) · ${taperNote} ${finalCutNote}`,
     stages: superSeriesYear(series, (input as any).totalWeeks ?? 52).stages,
   };
 }
@@ -168,7 +223,7 @@ export interface YearTemplate {
 
 /**
  * TOP wave-4: годовой шаблон под серию.
- * waf_worlds — пик под Worlds (сентябрь): база → сила 12 → тейпер 3 (A) → пик 1.
+ * waf_worlds — пик под дату WAF Worlds (в 2026 — 26.10–07.11.2026): база → сила 12 → тейпер 3 (A) → пик 1.
  * east_vs_west — лагерь под supermatch: база → сила 8 → тейпер 2 → пик 1.
  * super_series — ротация имплементов RT → Axle → Pinch/Hub → финал (A).
  * local — один базовый блок. Остаток недель уходит в базу впереди.

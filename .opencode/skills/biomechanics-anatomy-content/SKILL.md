@@ -66,12 +66,16 @@ loft-приближения). 3D полного тела в Motion Studio: HQ Op
   quadriceps, hamstrings, gluteal, adductors, iliopsoas, pelvic_floor, calf, shin_muscles, foot_muscles);
   **группы без меша не подсвечиваются** (не придумывать соответствие): `shoulder` (`teres_major`/
   `coracobrachialis`) — `[]`, дельты — `deltoids: ['deltoid_l','deltoid_r']`, `mastication`,
-  `deep_hip_rotators`, `hip` — `[]`. Там же `ANATOMY_CATEGORY_LABELS_RU`/`anatomyCategoryRu` (12 русских
+  `deep_hip_rotators`, `hip` — `[]`. Покрытие 107 пучков считается из данных:
+  `OPEN_ANATOMY_BUNDLE_COVERAGE` (92 mapped на 41 группу мышц, 15 unmapped в 4 группах без меша),
+  `bundleIdsForGroupId`, `bundleIdsForAnatomyKey` (в порядке `FULL_BODY_BUNDLE_IDS`); в UI —
+  `anatomy-selected-bundles` («Пучки движка (N)» в карточке) и `anatomy-bundle-coverage` в футере
+  (без интерактива/URL). Там же `ANATOMY_CATEGORY_LABELS_RU`/`anatomyCategoryRu` (12 русских
   категорий), `ANATOMY_SYSTEM_LABELS_RU`/`anatomySystemRu` и `comToOpenAnatomyPosition` (`{x:-z,y,z:x}`:
   ЦМ не зеркалится; `z>0` — правая сторона → `x<0`). Новый/изменённый `groupId` — проверить
   `activationByAnatomyKey`, `anatomyKeysForGroupId`, `representativeBundleIdForAnatomyKey` и тест
-  `biomechanics-open-anatomy.test.tsx` (10, включая 2 файловых теста GLB 128/133, каталог 147/41/уникальные
-  ключи и атрибуцию CC BY 4.0). В панели «Анатомия» `chooseSex` без setState в updater,
+  `biomechanics-open-anatomy.test.tsx` (15, включая 2 файловых теста GLB 128/133, каталог 147/41/уникальные
+  ключи, атрибуцию CC BY 4.0 и покрытие 92/15 + `bundleIdsForAnatomyKey`). В панели «Анатомия» `chooseSex` без setState в updater,
   сбрасывает `readyInfo`/`unavailableReason`, `key={sex}`, чип «статичная поза»; fallback-текст
   «3D-сцена отключена; … список мышц и карточка»; OrbitControls `target` сбрасывается только при смене
   ракурса/Fit (`resetDir`), pan сохраняется.
@@ -221,7 +225,7 @@ LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST`); `JointKey` в `types.ts` — совме�
 - [ ] `active_joints`/`jointCurves`/`muscle_bundles` проходят `validateExerciseConfig`.
 - [ ] `exercises.json` перегенерирован, `src`/`public` синхронны, `MUSCLE_CATALOG` и манифест
       синхронны.
-- [ ] `verify:biomechanics` (Rust CLI), `test:biomechanics` (13 файлов / 273 теста), `type-check` (tsgo),
+- [ ] `verify:biomechanics` (Rust CLI), `test:biomechanics` (13 файлов / 287 тестов), `type-check` (tsgo),
       Prettier, `git diff --check` зелёные; guard не ослаблен; атрибуция Open Anatomy (CC BY 4.0) сохранена.
 - [ ] В отчёте честно перечислено, какие суставы/DOF/пучки остаются только каталогом, а HQ-Heatmap —
       групповой (41 группа, часть proposed-групп без меша).

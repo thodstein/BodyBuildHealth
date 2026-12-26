@@ -1,9 +1,10 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 import { buildArmAnnualCsv, buildArmAnnualIcs, buildArmAnnualTimeline } from '../../../../engines/arm/arm-annual-model';
 import { icsUnfold } from '../../../../engines/ics-format';
 import { saveTextFileApk } from '../../../../core/apk-share';
+import { setLocale } from '../../../../data/interactions-labels';
 import { ArmAnnualTimelineV2 } from '../arm-annual-timeline-v2';
 
 vi.mock('../../../../core/apk-share', () => ({
@@ -111,6 +112,19 @@ describe('ARM annual timeline v2: CSV/ICS export', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Календарь ICS' }));
     await waitFor(() => expect(screen.getByText(/Календарь ICS: сохранено/)).toBeTruthy());
     expect(vi.mocked(saveTextFileApk)).toHaveBeenCalled();
+  });
+  it('EN locale переводит подписи, предупреждения и кнопки годового таймлайна', () => {
+    act(() => setLocale('en'));
+    try {
+      render(<ArmAnnualTimelineV2 initialWeeks={8} initialStartDate="2027-02-31" />);
+      expect(screen.getByRole('button', { name: 'Annual CSV' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'ICS calendar' })).toBeTruthy();
+      expect(screen.getByLabelText('Year start date')).toBeTruthy();
+      expect(screen.getByText(/Start date is invalid/)).toBeTruthy();
+      expect(screen.getByText('Annual plan and multi-peak')).toBeTruthy();
+    } finally {
+      act(() => setLocale('ru'));
+    }
   });
 });
 

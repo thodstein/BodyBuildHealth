@@ -71,8 +71,10 @@ import {
 } from '../../../../engines/coach/coach-mode.engine';
 import {
   COACH_NOTES_KEY,
+  COACH_NOTE_FOLDERS_KEY,
   addCoachNote,
   emptyCoachNotes,
+  readCoachNoteFolders,
   readCoachNotes,
 } from '../../../../engines/coach/coach-notes.engine';
 import {
@@ -380,6 +382,87 @@ describe('ProfileCoachTab: «Забыть всех атлетов»', () => {
       items: unknown[];
     };
     expect(folders.items).toEqual([]);
+    expect(readCoachNoteFolders(localStorage).items).toHaveLength(0);
+  });
+
+  it('квота на задачах после очистки папок: реестр папок восстановлен откатом', async () => {
+    seed(['Иван']);
+    seedNotesAndTasks();
+    localStorage.setItem(
+      COACH_NOTE_FOLDERS_KEY,
+      JSON.stringify({
+        version: 1,
+        items: [
+          {
+            id: 'f1',
+            name: 'Атлет Иванов',
+            createdAt: '2026-11-01T10:00:00.000Z',
+            updatedAt: '2026-11-01T10:00:00.000Z',
+          },
+        ],
+      }),
+    );
+    const notesRaw = localStorage.getItem(COACH_NOTES_KEY);
+    const foldersRaw = localStorage.getItem(COACH_NOTE_FOLDERS_KEY);
+
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+    const { spy } = installThrowingStorage((key) => key === COACH_PLANNER_KEY);
+    try {
+      fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="forget-all-error"]')?.textContent).toContain('Не хватило места'),
+      );
+      expect(container.querySelector('[data-coach="forget-all-error"]')?.textContent).toMatch(/не тронуты/i);
+      expect(container.querySelector('[data-coach="forget-all-done"]')).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(localStorage.getItem(COACH_NOTES_KEY)).toBe(notesRaw);
+    expect(localStorage.getItem(COACH_NOTE_FOLDERS_KEY)).toBe(foldersRaw);
+    expect(readCoachNotes(localStorage).items).toHaveLength(1);
+    expect(readCoachNoteFolders(localStorage).items).toHaveLength(1);
+  });
+
+  it('квота на реестре папок: заметки и папки восстановлены, ошибка называет папки', async () => {
+    seed(['Иван']);
+    seedNotesAndTasks();
+    localStorage.setItem(
+      COACH_NOTE_FOLDERS_KEY,
+      JSON.stringify({
+        version: 1,
+        items: [
+          {
+            id: 'f1',
+            name: 'Атлет Иванов',
+            createdAt: '2026-11-01T10:00:00.000Z',
+            updatedAt: '2026-11-01T10:00:00.000Z',
+          },
+        ],
+      }),
+    );
+    const notesRaw = localStorage.getItem(COACH_NOTES_KEY);
+    const foldersRaw = localStorage.getItem(COACH_NOTE_FOLDERS_KEY);
+
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+    const { spy } = installThrowingStorage((key) => key === COACH_NOTE_FOLDERS_KEY);
+    try {
+      fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="forget-all-error"]')?.textContent).toContain('Не хватило места'),
+      );
+      const msg = container.querySelector('[data-coach="forget-all-error"]')?.textContent ?? '';
+      expect(msg).toContain('папки заметок');
+      expect(msg).toMatch(/не тронуты/i);
+      expect(container.querySelector('[data-coach="forget-all-done"]')).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(localStorage.getItem(COACH_NOTES_KEY)).toBe(notesRaw);
+    expect(localStorage.getItem(COACH_NOTE_FOLDERS_KEY)).toBe(foldersRaw);
+    expect(readCoachNotes(localStorage).items).toHaveLength(1);
+    expect(readCoachNoteFolders(localStorage).items).toHaveLength(1);
   });
 });
 

@@ -47,7 +47,7 @@ export function writeRiskBridge(data: Omit<RiskBridgeData, 'timestamp'>): void {
   } catch { /* ignore */ }
 }
 
-/** Прочитать мост (возвращает null, если данных нет или они устарели > 1 час). */
+/** Прочитать мост (возвращает null, если данных нет или они устарели > 24 часа). */
 export function readRiskBridge(): RiskBridgeData | null {
   try {
     const raw = localStorage.getItem(BRIDGE_KEY);

@@ -1,8 +1,9 @@
-# Biomechanics Lab — отчёт о выполнении ТЗ (BodyBuildHealth, 26.12.2026, итерация 7)
+# Biomechanics Lab — отчёт о выполнении ТЗ (BodyBuildHealth, 26.12.2026, итерация 9)
 
 > Актуальный статус и остаточный план: `docs/biomechanics_integration_plan.md`. История итераций 2–3
-> сохранена ниже; новые результаты — в разделах «Итерации 4–5», «Итерация 6 — исправления по ревью»
-> и «Итерация 7 — остаток и следующий шаг» и обновлённых таблицах.
+> сохранена ниже; новые результаты — в разделах «Итерации 4–5», «Итерация 6 — исправления по ревью»,
+> «Итерация 7 — остаток и следующий шаг», «Итерация 8», «Итерация 9 — гравитационная сводка, покрытие
+> 107 пучков в HQ-анатомии, негативные тесты Rust-guard» и обновлённых таблицах.
 
 ## 1. Что сделано
 
@@ -137,11 +138,10 @@
   BOM/CRLF, отказ/исключение), web — отложенный revoke + прежние BOM/RFC-4180/ошибка `createObjectURL`,
   подсказки ракурсов front/back/side/free/measure; (3) Rust-guard без изменения состава/вывода (43 prod +
   HQ): legacy-GLB проверяется `buf.len() >= 20` (было 12 — паника на усечённом файле) и тип JSON-чанка
-  `0x4E4F534A` (`JSON`) в обеих GLB-секциях (legacy и HQ); (4) тесты выросли до **13 файлов / 273 теста**
+  `0x4E4F534A` (`JSON`) в обеих GLB-секциях (legacy и HQ); (4) на тот момент тесты выросли до **13 файлов / 273 теста**
   (движок 8/162: `poses` 49; UI 5/111: `biomechanics-poses-panel` 46). Автотесты на негативные кейсы guard
-  (битые GLB/дубли ключей/нет атрибуции) остаются P3-пробелом — логика отказа проверена вручную на временной
-  копии root; автоматического теста нет.
-- **Файловые тесты HQ-анатомии:** `biomechanics-open-anatomy.test.tsx` вырос до 10 — добавлены 2 файловых
+  (битые GLB/дубли ключей/нет атрибуции) оставались P3-пробелом — закрыты в итерации 9 (17 unit-тестов `cargo test`).
+- **Файловые тесты HQ-анатомии:** `biomechanics-open-anatomy.test.tsx` вырос до 10 (на тот момент; сейчас 15) — добавлены 2 файловых
   теста: GLB `open-anatomy-male/female.glb` (glTF 2.0, Meshopt/quantization, 128/133 мешей, ≤35 МБ) и
   каталог 147 структур / 41 группа мышц + уникальные ключи + атрибуция CC BY 4.0 (`BodyParts3D`, `MakeHuman`).
   `biomechanics-open-anatomy.test.tsx` + guard теперь покрывают GLB, каталог и атрибуцию.
@@ -149,22 +149,47 @@
   (8 регионов: `activeCount`/`meanActivationNorm`/`maxActivationNorm`/`topBundleId`, top-5 пучков, значения 0..1
   из `activationNorm`/`tensionNorm`, `'other'` для неизвестных, детерминизм, без Ньютонов/мед-норм) + блок
   `motion-region-summary` в табе «Сводка» Motion Studio (таблица 8 регионов, топ-5 пучков, пометка «модельная
-  нормированная оценка 0..1, не Ньютоны и не диагноз»). Тесты: `full-body.test.ts` 25 (+3),
-  `biomechanics-motion-sim.test.tsx` 20 (+2); всего **13 файлов / 273 теста** (движок 8/162: full-body 25;
+  нормированная оценка 0..1, не Ньютоны и не диагноз»). Тесты на тот момент: `full-body.test.ts` 25 (+3),
+  `biomechanics-motion-sim.test.tsx` 20 (+2); всего было **13 файлов / 273 теста** (движок 8/162: full-body 25;
   UI 5/111: motion-sim 20); `npm run test:biomechanics` 273 passed, `type-check` exit 0,
   `verify:biomechanics` OK (43 prod + HQ), `verify:apk-design` OK, Prettier OK, `npm run build` exit 0
   (`2m 22s`, PWA 364 entries, 95084.40 KiB).
-- **Тесты и прогоны:** 13 файлов / **273 теста** (движок 8/162, UI 5/111; `poses.test.ts` 49,
-  `biomechanics-poses-panel.test.tsx` 46, `biomechanics-open-anatomy.test.tsx` 10; на момент первичного
-  отчёта итерации 7 было 243 — история); `npm run type-check`
-  exit 0; `npm run build` exit 0 после полировки P3 (`✓ built in 3m 11s`, `PWA v1.0.3 generateSW precache 353 entries (94618.85 KiB)`,
-  sync-скрипты OK; до полировки — `2m 19s` / `94659.86 KiB`); `verify:biomechanics` OK (43 prod + HQ);
+- **Итерация 9 (26.12.2026) — гравитационная сводка, покрытие 107 пучков в HQ-анатомии, негативные тесты Rust-guard:**
+  - **Движок `full-body.ts`:** `summarizeFullBodyGravity(frames, anthropometry)` → `FullBodyGravitySummary`
+    (`comPathM`, `comVerticalRangeM`, `potentialEnergyRangeJ = m·g·Δh`, `comPeakPhasePct`, `bodyMassKg`,
+    12 суставов `SHOULDER/ELBOW/WRIST/HIP/KNEE/ANKLE × LEFT/RIGHT`: `maxAbsMomentNm`, `peakPhasePct`,
+    `peakComOffsetXM`, `distalMassKg`, `noteRu`). Статический момент силы тяжести дистальных сегментов тела:
+    `M = Σ m·g·(x_com − x_joint)`, массы/ЦМ сегментов de Leva 1996 (`normalizedBodyFractions`/`segmentMassKg`),
+    `g = 9.80665 м/с²`; только сегменты тела, без инерции/внешнего отягощения/активных мышц — Н·м и Дж,
+    но не «момент в суставе» и не диагноз. Битые кадры/NaN пропускаются, детерминизм, без мутации входа.
+    Тесты `full-body.test.ts` 25 → 32 (+7: пустые/битые данные, straight-punch, ручная формула ANKLE LEFT,
+    линейность 80→120 кг, частичный кадр, покой).
+  - **UI Motion Studio:** карточка `motion-gravity-summary` в «Сводке» (ЦМ: путь/размах/ΔE/масса; таблица 12
+    суставов `motion-gravity-table` с Н·м/фазой/плечом/массой; пояснение `motion-gravity-note`); проп
+    `anthropometry?: Partial<Anthropometry>` у `BiomechanicsMotionSim` (нормализация один раз; `LabHub` передаёт
+    `anthropometry` профиля — по умолчанию 175 см / 70 кг). Тесты `biomechanics-motion-sim.test.tsx` 20 → 22 (+2).
+  - **HQ-анатомия (покрытие 107 пучков):** `open-anatomy-map.ts` — `bundleIdsForGroupId`, `bundleIdsForAnatomyKey`,
+    `OPEN_ANATOMY_BUNDLE_COVERAGE` (107 пучков: **92 mapped** на 41 группу мышц, **15 unmapped** в 4 группах без
+    отдельного меша: `deep_hip_rotators` 5, `hip` 6, `mastication` 2, `shoulder` 2; вычисляется из данных).
+    Вкладка «Анатомия»: в карточке мышцы — «Пучки движка (N)» (`anatomy-selected-bundles`), в футере — строка
+    покрытия `anatomy-bundle-coverage` (без URL/интерактива). Тесты `biomechanics-open-anatomy.test.tsx` 10 → 15 (+5).
+  - **Rust-guard (негативные тесты, P3-пробел закрыт):** `tools/he-verify/src/biomechanics.rs` — выделены
+    `glb_header_ok`, `check_hq_glb`, `check_hq_catalog`, `check_hq_attribution` (вывод `verify:biomechanics`
+    не изменился: 43 prod + HQ `128/133 / 147 / 41`); `#[cfg(test)] mod tests` — **17 тестов** (усечённый
+    8/19-байтный GLB без паники, неверный magic/тип JSON-чанка, битый JSON, 119 мешей, отсутствие
+    `EXT_meshopt_compression`/`KHR_mesh_quantization`, отсутствующий GLB; каталог: дубли/пустые key, <147,
+    muscles <41, не массив, битый JSON, нет файла; атрибуция: нет файла, нет `CC BY 4.0`/`BodyParts3D`/`MakeHuman`;
+    happy-path). `cargo test --manifest-path tools/he-verify/Cargo.toml` → `17 passed`.
+- **Тесты и прогоны:** 13 файлов / **287 тестов** (движок 8/169, UI 5/118; `poses.test.ts` 49,
+  `biomechanics-poses-panel.test.tsx` 46, `biomechanics-open-anatomy.test.tsx` 15; история: итерация 7 — 243,
+  итерация 8 — 273, итерация 9 — 287); `npm run type-check`
+  exit 0; `npm run build` exit 0 (итерация 9 — см. таблицу ниже); `verify:biomechanics` OK (43 prod + HQ);
   `verify:apk-design` OK; валидатор `straight-punch` OK; Prettier OK; `type-check:tests` — по-прежнему
-  только 3 чужие ошибки arm-WIP.
+  trigger-предупреждения `type-check:tests` — только чужие arm-WIP ошибки (наши файлы чисты).
 
 ### Тесты
-- 13 файлов / **273 теста**: движок 8 файлов / **162** (`core` 17, `engine` 24, `cv` 15, `extras` 8, `review-fixes` 20, `full-body` 25, `full-body-rig` 4, **`poses` 49**) + UI 5 файлов / **111** (`biomechanics-lab-hub` 11, `biomechanics-motion-sim` 20, `biomechanics-video-studio` 24, **`biomechanics-poses-panel` 46**, **`biomechanics-open-anatomy` 10**) — все зелёные. История: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273.
-- Покрыты: фильтры/DTW/IK/ROM/SLERP, обратная динамика, пучки/Heatmap, каталог/Custom Builder, симулятор, скоринг/дефекты, VBT/LVP, BB/PL/WL, What-If/Safe Zone, архетип, матчмейкер, store/sync/export/GLB-контракт и бинарная раскладка/bind-поза/стороны мышц, CV-пайплайн/ретаргетинг/фронтальная плоскость, UI; **полное тело:** каталог 35/8/107, `JointKey`/legacy, интерполяция кривых (`keys`/start-bottom-end), валидатор (включая паритет с CLI), все 35 суставов/107 пучков в кадре, LEFT/RIGHT-зеркало, детерминизм, PULL/≥0, ЦМ/контакты, 35/107-риг и GLB, UI-панель MotionSim + встраивание в Hub; **итерации 4–5:** HQ-маппинг/русские подписи/41 группа, «Позы» (углы/симметрия/видимость/no_person/free, UI-поток), видео-студия (5 табов, таймлайн, оверлей ≥14 сегментов/2 слоя/углы, burn-in MIME/отмена/live-деградация), вкладка «Анатомия» (M/F, слои, 41 мышца, fallback); **итерация 6:** аспект-коррекция углов (`PoseFrameSize`) и гонка запуска камеры, `detectForVideo` → fallback `detect`, отмена анализа/burn-in при `active=false`, ленивый Split-Screen 3D, `jumpToDefect` с PTS первого кадра, отказ live-камеры (`AudioContext`/`srcObject`), сброс `input.value`, гонка burn-in, Open Anatomy ЦМ/`shoulder: []`/русские категории/pan, `tensionNorm`-окраска, таймер фазы Hub/`immersive`/2-фото скан с таймаутом и отменой; **итерация 7:** 9 поз (`double_biceps_back` с пометкой переноса порогов, 6 measure — `neutral`/`criteria: []`/Δ>15° только предупреждение, `free`), экспорт JSON/CSV (фиксированные имена, BOM/RFC-4180, `revokeObjectURL`, честный статус без object URL), 2 файловых теста HQ (GLB 128/133, каталог 147/41, атрибуция); **полировка P3:** `viewHintRu`/`poseViewHintRu` (подсказки ракурса выбранной позы в no_person/tips/панели), экспорт «Поз» native `saveTextFileApk` + web `Blob`/`<a download>`/отложенный `revokeObjectURL` (`setTimeout(..., 0)`), guard `buf.len() >= 20` + JSON-чанк `0x4E4F534A` в обеих GLB-секциях, `poses.test.ts` 49 и `biomechanics-poses-panel.test.tsx` 46 (13/273).
+- 13 файлов / **287 тестов**: движок 8 файлов / **169** (`core` 17, `engine` 24, `cv` 15, `extras` 8, `review-fixes` 20, `full-body` 32, `full-body-rig` 4, **`poses` 49**) + UI 5 файлов / **118** (`biomechanics-lab-hub` 11, `biomechanics-motion-sim` 22, `biomechanics-video-studio` 24, **`biomechanics-poses-panel` 46**, **`biomechanics-open-anatomy` 15**) — все зелёные. История: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287.
+- Покрыты: фильтры/DTW/IK/ROM/SLERP, обратная динамика, пучки/Heatmap, каталог/Custom Builder, симулятор, скоринг/дефекты, VBT/LVP, BB/PL/WL, What-If/Safe Zone, архетип, матчмейкер, store/sync/export/GLB-контракт и бинарная раскладка/bind-поза/стороны мышц, CV-пайплайн/ретаргетинг/фронтальная плоскость, UI; **полное тело:** каталог 35/8/107, `JointKey`/legacy, интерполяция кривых (`keys`/start-bottom-end), валидатор (включая паритет с CLI), все 35 суставов/107 пучков в кадре, LEFT/RIGHT-зеркало, детерминизм, PULL/≥0, ЦМ/контакты, 35/107-риг и GLB, UI-панель MotionSim + встраивание в Hub; **итерации 4–5:** HQ-маппинг/русские подписи/41 группа, «Позы» (углы/симметрия/видимость/no_person/free, UI-поток), видео-студия (5 табов, таймлайн, оверлей ≥14 сегментов/2 слоя/углы, burn-in MIME/отмена/live-деградация), вкладка «Анатомия» (M/F, слои, 41 мышца, fallback); **итерация 6:** аспект-коррекция углов (`PoseFrameSize`) и гонка запуска камеры, `detectForVideo` → fallback `detect`, отмена анализа/burn-in при `active=false`, ленивый Split-Screen 3D, `jumpToDefect` с PTS первого кадра, отказ live-камеры (`AudioContext`/`srcObject`), сброс `input.value`, гонка burn-in, Open Anatomy ЦМ/`shoulder: []`/русские категории/pan, `tensionNorm`-окраска, таймер фазы Hub/`immersive`/2-фото скан с таймаутом и отменой; **итерация 7:** 9 поз (`double_biceps_back` с пометкой переноса порогов, 6 measure — `neutral`/`criteria: []`/Δ>15° только предупреждение, `free`), экспорт JSON/CSV (фиксированные имена, BOM/RFC-4180, `revokeObjectURL`, честный статус без object URL), 2 файловых теста HQ (GLB 128/133, каталог 147/41, атрибуция); **полировка P3:** `viewHintRu`/`poseViewHintRu` (подсказки ракурса выбранной позы в no_person/tips/панели), экспорт «Поз» native `saveTextFileApk` + web `Blob`/`<a download>`/отложенный `revokeObjectURL` (`setTimeout(..., 0)`), guard `buf.len() >= 20` + JSON-чанк `0x4E4F534A` в обеих GLB-секциях, `poses.test.ts` 49 и `biomechanics-poses-panel.test.tsx` 46; **итерации 8–9:** `summarizeFullBodyFrame` (8 регионов) + `motion-region-summary`, `summarizeFullBodyGravity` (12 суставов, Н·м/Дж, de Leva 1996) + `motion-gravity-summary` + проп `anthropometry`, покрытие 107 пучков в HQ (`OPEN_ANATOMY_BUNDLE_COVERAGE` 92/15, `bundleIdsForAnatomyKey`, `anatomy-selected-bundles`, `anatomy-bundle-coverage`), `full-body.test.ts` 32, `motion-sim` 22, `open-anatomy` 15 (13/287).
 
 ## 2. Чем подтверждено (актуальные прогоны после итерации 7, включая полировку P3)
 
@@ -172,16 +197,17 @@
 | --- | --- |
 | `npm run type-check` (`tsgo --noEmit`) | exit 0, 0 ошибок |
 | `npm run type-check:tests` (`tsgo -p tsconfig.tests.json`) | exit 1 только из-за чужих arm-WIP тестов (`src/engines/arm/__tests__/arm-variants.test.ts`; `.../arm-top-tier-residuals-2026-12-26.test.tsx`); наши биомеха-файлы — 0 ошибок |
-| `npm run test:biomechanics` | `Test Files 13 passed (13)`, `Tests 273 passed (273)` (после полировки P3; на первичном отчёте итерации 7 — 243) |
+| `npm run test:biomechanics` | `Test Files 13 passed (13)`, `Tests 287 passed (287)` (итерация 9; после полировки P3 было 273, на первичном отчёте итерации 7 — 243) |
 | `npm run verify:biomechanics` (Rust `he-verify`) | `OK: 0 Python files · 43 prod-файлов без заглушек/Math.random · каталог 32 упражнений · манифест 35 костей / 107 пучков · anatomy_athlete.glb 107 muscle_* sub-mesh / 35 суставов скина / 109 PBR-материалов (normalTexture у всех, текстур: 3) · equip_barbell OK · open-anatomy.glb 128/133 мешей / 147 структур / 41 группа мышц (CC BY 4.0) OK`. Состав/вывод не менялись (43 prod + HQ); полировка P3 усилила legacy-проверку: `buf.len() >= 20` вместо 12 (паника на усечённом файле) + тип JSON-чанка `0x4E4F534A` в обеих GLB-секциях (legacy и HQ) |
 | `npm run verify:apk-design` | `OK: all APK design markers in place.` |
 | `node --max-old-space-size=8192 ./node_modules/vite/bin/vite.js build` (итерации 4–5) | exit 0; dist/PWA собраны (353 precache entries) |
-| `npm run build` | **exit 0 после полировки P3** (`✓ built in 3m 11s`; sync-скрипты OK; `PWA v1.0.3 generateSW precache 353 entries (94618.85 KiB)`). До полировки P3 (итерация 7): `✓ built in 2m 19s`, `94659.86 KiB`. Ранее подтверждён независимым verifier (3m10s; `[exercise-media] from-repo OK: 213 файлов, 21.46 MiB`; чужой media-блокер снят внешней сессией) |
+| `npm run build` | **exit 0** (итерация 9: `✓ built in 6m 45s` → 95098.33 KiB, после правок `7m 44s` → 95098.33 KiB, финально `8m 34s` → `PWA v1.0.3 generateSW precache 364 entries (95235.63 KiB)`, sync-скрипты OK). Итерация 7 (на тот момент): `✓ built in 3m 11s`, `PWA v1.0.3 generateSW precache 353 entries (94618.85 KiB)`; до полировки P3 — `2m 19s`, `94659.86 KiB`; ранее подтверждён независимым verifier (3m10s; `[exercise-media] from-repo OK: 213 файлов, 21.46 MiB`; чужой media-блокер снят внешней сессией) |
 | `build:biomechanics-assets` (итерация 3, не менялся) | `manifest: 35 bones, 107 bundles`; `anatomy_athlete.glb: 2.44 MB`; `equipment_atlas.glb: 0.04 MB`; `exercises: 32` |
 | `node .opencode/skills/biomechanics-motion-sim/scripts/validate-motion-spec.mjs src/data/biomechanics/motion-sim/straight-punch.spec.json` | exit 0: `OK: straight_punch_right — FULL_BODY, тело 8/8, 6 фаз, 20 суставов/DOF (поддерживаемых 7), 31 мышц, 1.6s, pullOnly=true` |
-| Визуальный QA Chrome (WebGL2/SwiftShader), скриншоты в `%TEMP%` | **Итерация 7 — `biomech-wave7-qa` перезапущен на сборке после полировки P3 (390×844 / 1440×900, exit 0, `QA_ISSUES=[]`)**: HQ `webgl-hq` (canvas 336×358 / 829×430, fallback=false); «Кинематика» → `webgl-3d` (canvas, без SVG-фолбэка); «Упражнение» → canvas `biomech-3d-view`; видео-студия (5 табов, синтетическое демо → вердикт, stage); «Позы» — 9 кнопок, демо → `good` и 6 критериев, «Боковая грудь» → `bp-measure-note`/0 критериев/«БЕЗ ВЕРДИКТА», «Двойной бицепс сзади» → 6 критериев + пометка переноса порогов, экспорт JSON/CSV скачан и валиден (JSON-поля; CSV с BOM); «Анатомия» — 41 мышца, атрибуция CC BY 4.0; темы dark/light/amoled — overflow 0, ошибок страницы 0. **Реальный MP4 (`biomech-realvideo-qa`, `barbell-back-squat.mp4`, 1440×900 — выполнялся до полировки P3; код видео не менялся)**: анализ `result: true`, статус `VFR: переменный шаг кадров (66–133 мс)`, burn-in `video/webm;codecs=vp8` 143 КБ / 7.9 с / 960×540 / 30 FPS, кадр: cyan 10 750 / amber 720 / nonBlack 490 632, errors `[]`. **Итерации 4–5**: `biomech-oan-qa` (HQ/фазы/Heatmap/выбор/raycast/ракурсы/«Кинематика»/«Анатомия» M/F/слои, overflow 0), `biomech-camera-qa` (fake-camera live-canvas 960×540 + заглушка без позы, burn-in `video/webm` 540 КБ/4.02 с/30 FPS), `biomech-final-qa` (итерации 4–5; после итерации 6 — прогон с устаревшей проверкой `webgl-3d` вместо нового дефолта `webgl-hq`: сцены/видео/позы/overflow/ошибки — OK) |
+| Визуальный QA Chrome (WebGL2/SwiftShader), скриншоты в `%TEMP%` | **Итерация 9 — `biomech-wave9-qa` (390×844 / 1440×900, exit 0, `QA_ISSUES=[]`)**: `motion-gravity-summary` (ЦМ путь/размах/ΔE/масса 70 кг; 12 строк Н·м, HIP 8.40/8.48, SHOULDER 3.23/4.56, ANKLE 0.73; HIP-LEFT `distalMassKg` 13.902 = 19.86% × 70 кг; table aria «Н·м»; note de Leva 1996), при фазе 55% region summary обновляется, а гравитационная сводка неизменна; «Анатомия» — `anatomy-bundle-coverage` «92 из 107 … 15 пучков в 4 группах», `quadriceps_l` → 4 пучка, `diaphragm` → `intercostales, diaphragm`; dark/light/amoled — overflow 0, ошибок 0. **Итерация 7 — `biomech-wave7-qa` перезапущен на сборке после полировки P3 (390×844 / 1440×900, exit 0, `QA_ISSUES=[]`)**: HQ `webgl-hq` (canvas 336×358 / 829×430, fallback=false); «Кинематика» → `webgl-3d` (canvas, без SVG-фолбэка); «Упражнение» → canvas `biomech-3d-view`; видео-студия (5 табов, синтетическое демо → вердикт, stage); «Позы» — 9 кнопок, демо → `good` и 6 критериев, «Боковая грудь» → `bp-measure-note`/0 критериев/«БЕЗ ВЕРДИКТА», «Двойной бицепс сзади» → 6 критериев + пометка переноса порогов, экспорт JSON/CSV скачан и валиден (JSON-поля; CSV с BOM); «Анатомия» — 41 мышца, атрибуция CC BY 4.0; темы dark/light/amoled — overflow 0, ошибок страницы 0. **Реальный MP4 (`biomech-realvideo-qa`, `barbell-back-squat.mp4`, 1440×900 — выполнялся до полировки P3; код видео не менялся)**: анализ `result: true`, статус `VFR: переменный шаг кадров (66–133 мс)`, burn-in `video/webm;codecs=vp8` 143 КБ / 7.9 с / 960×540 / 30 FPS, кадр: cyan 10 750 / amber 720 / nonBlack 490 632, errors `[]`. **Итерации 4–5**: `biomech-oan-qa` (HQ/фазы/Heatmap/выбор/raycast/ракурсы/«Кинематика»/«Анатомия» M/F/слои, overflow 0), `biomech-camera-qa` (fake-camera live-canvas 960×540 + заглушка без позы, burn-in `video/webm` 540 КБ/4.02 с/30 FPS), `biomech-final-qa` (итерации 4–5; после итерации 6 — прогон с устаревшей проверкой `webgl-3d` вместо нового дефолта `webgl-hq`: сцены/видео/позы/overflow/ошибки — OK) |
 | `npx prettier --check` (81 файл: движок/UI/тесты/скрипты/навыки/`package.json`; `docs/` исключён `.prettierignore` — стиль доков отдельно не проверялся) | `All matched files use Prettier code style!` (после итерации 7 и полировки P3 — OK; 3 JSON в `src/data/biomechanics/` — генерируемые/каталожные — не входят в проверку) |
-| read-only reviewer / независимый verifier | **Итерация 7:** независимый verifier — **PASS** по всем 10 пунктам на состоянии 243 (тесты/типы/guard/build/Prettier/доки/артефакты); после полировки P3 lead перепрогнал: `test:biomechanics` 273 passed, `type-check` exit 0, `verify:biomechanics` OK (43 prod + HQ), Prettier OK; `type-check:tests` — по-прежнему только 3 чужие arm-WIP ошибки, наших 0. Read-only reviewer — **Ship**: P0–P2 чисто; P3: (1) подсказки ракурса — исправлено; (2) экспорт без APK-share/отложенного revoke — исправлено; (3) паника legacy-GLB на усечённом файле — исправлено; (4) отсутствие автотестов на негативные кейсы guard (битые GLB/дубли ключей/нет атрибуции) — остаётся задокументированным P3-пробелом (логика отказа проверена вручную на временной копии root; автоматического теста нет). Ранее (итерация 6): P0 нет, 2 P1 + 2 P2 + P3 исправлены, тесты 218 |
+| read-only reviewer / независимый verifier | **Итерация 9:** read-only reviewer — **fix-first только по докам** (P0–P1 нет; P2 — противоречия в skills/доках и исторические числа, P3 — усилить тесты антропометрии/мультисегментной цепи, prototype-ключи, формулировки «сагиттальная проекция»/«без меша», `TempRoot` Drop); код/физика/UI/Rust признаны корректными; все пункты исправлены (кроме опционального теста порога >35 МБ). Независимый verifier: `type-check` 0, `verify:biomechanics` OK, `verify:apk-design` OK, `cargo test` 17 passed, Prettier OK, `git diff --check` чисто, состав/счётчики сверены (расхождения по докам исправлены после отчёта); полный `test:biomechanics` — 287/287 (наблюдался флейк неизменённого `biomechanics-video-studio.test.tsx > manual correction` под параллельной нагрузкой: точечно 24/24 passed; файл вне изменений итерации 9). **Итерация 7:** независимый verifier — **PASS** по всем 10 пунктам на состоянии 243 (тесты/типы/guard/build/Prettier/доки/артефакты); после полировки P3 (на тот момент 273 теста; сейчас 13 файлов / 287 тестов) lead перепрогнал: `test:biomechanics` 273 passed, `type-check` exit 0, `verify:biomechanics` OK (43 prod + HQ), Prettier OK; `type-check:tests` — по-прежнему только 3 чужие arm-WIP ошибки, наших 0. Read-only reviewer — **Ship**: P0–P2 чисто; P3: (1) подсказки ракурса — исправлено; (2) экспорт без APK-share/отложенного revoke — исправлено; (3) паника legacy-GLB на усечённом файле — исправлено; (4) отсутствие автотестов на негативные кейсы guard — закрыто в итерации 9 (17 unit-тестов `cargo test`). Ранее (итерация 6): P0 нет, 2 P1 + 2 P2 + P3 исправлены, тесты 218 |
+| Итерация 9: Rust-guard unit-тесты и Android-эмулятор | `cargo test --manifest-path tools/he-verify/Cargo.toml` → `17 passed; 0 failed` (негативные: усечённый GLB 8/19 байт без паники, неверный magic/тип JSON-чанка, битый JSON, 119 мешей, отсутствие `EXT_meshopt_compression`/`KHR_mesh_quantization`, нет файла GLB; каталог: дубли/пустые key, <147, muscles <41, не массив, битый JSON; атрибуция; happy-path); `TempRoot` с `Drop`-уборкой. **Android-эмулятор (AVD `bbh_api36`, API 36, x86_64, headless SwiftShader):** `npx cap sync android` + `gradlew assembleDebug` → `BUILD SUCCESSFUL` (первично 49s, финально 1m 15s), финальный APK 303 722 848 Б (289.7 MiB) из финального `dist`, install/launch OK; WebView CDP (`webview_devtools_remote`): после `training-open-tab(biomechanics_lab)` — 7 секций (`sim, video, poses, anatomy, diary, optimize, match`), Motion Studio `scene=webgl-hq` (fallback=false), `open-anatomy-3d status=ready`, canvas `open-anatomy-canvas` 567×696, `motion-gravity-summary` 12 строк (3.234/4.564/1.649/1.956/0.208/0.302/8.400/8.479/3.526/3.549/0.730/0.730; ЦМ путь 0.09 м / ΔE 9.3 Дж / масса 70 кг; HIP-LEFT `distalMassKg` 13.902), `motion-region-summary` 31/107; «Анатомия» — 41 мышца, `anatomy-bundle-coverage` «92 из 107 на 41 группе мышц; 15 пучков в 4 группах (deep_hip_rotators, hip, mastication, shoulder): в open-anatomy-3d для них нет меша…», клик `quadriceps_l` → 4 пучка; «Позы» — 9 кнопок + экспорт; «Видео» — 2 file-input; console errors 0 / exceptions 0; `dumpsys meminfo` app: TOTAL PSS 164 569 КБ (~160.7 MiB), RSS 353 348 КБ. **Ограничение:** в headless-эмуляторе кадр WebView после навигации не перерисовывается (stale surface в скриншотах/CDP `Page.captureScreenshot`), поэтому визуальный QA — браузерный Chrome; физическое устройство/камера/60 FPS не проверялись |
 | История (итерация 2): APK/эмулятор | `assembleDebug` 148.6 МБ, install/launch OK, `ThermalGuard` зарегистрирован, демо CV `95 (A)`, Split-Screen 3D 61 FPS (SwiftShader); актуальные APK пересборка/устройство для HQ-анатомии и новых вкладок не выполнялись |
 
 ## 3. Что осталось / риски (честно)
@@ -222,23 +248,24 @@
     (`buf.len() >= 20` + JSON-чанк `0x4E4F534A` в обеих GLB-секциях — усилено в полировке P3).
 13. **Не проверено на физическом устройстве:** HQ-анатомия/новые вкладки в APK (APK-пересборка не выполнялась),
     реальная камера/ThermalGuard/голос, FPS/RAM 1.03M треуг., жесты/шрифты WebView.
-14. **После итерации 7 (включая полировку P3):** unit/jsdom-тесты (268), `type-check`, guard (43 prod + HQ-валидация), `verify:apk-design`,
+14. **После итерации 7 (включая полировку P3):** unit/jsdom-тесты (273; на тот момент), `type-check`, guard (43 prod + HQ-валидация), `verify:apk-design`,
     Prettier и `npm run build` (3m 11s; PWA 353 entries, 94618.85 KiB) зелёные; браузерный визуальный QA (Chrome/SwiftShader) выполнен после итерации 7
     и перезапущен на сборке после полировки P3 (`biomech-wave7-qa`: HQ/«Кинематика»/«Упражнение»/видео/9 поз/экспорт JSON+CSV/«Анатомия»/темы, exit 0,
     `QA_ISSUES=[]`; `biomech-realvideo-qa`: реальный MP4 — VFR, `result: true`, burn-in webm 143 КБ 960×540 30 FPS,
     errors `[]`, выполнялся до полировки P3 — код видео не менялся). Не покрыто браузерным QA итерации 7: неквадратный кадр/камера в «Позах» на реальном устройстве,
     скрытие вкладки видео во время активного анализа (jsdom-тесты), 2-фото скан Hub (jsdom-тесты), физический Android.
-15. **P3-пробел после полировки (честно):** автоматических негативных тестов на Rust-guard (битые GLB/дубли ключей
-    каталога/нет атрибуции) нет — логика отказа проверена вручную на временной копии root; тест-кейсы стоит
-    добавить при следующей правке `tools/he-verify/src/biomechanics.rs`.
+15. **P3-пробел закрыт в итерации 9:** негативные unit-тесты Rust-guard добавлены (`tools/he-verify/src/biomechanics.rs`,
+    17 тестов, `cargo test --manifest-path tools/he-verify/Cargo.toml` → `17 passed`: битые/усечённые GLB,
+    дубли/пустые ключи каталога, нет атрибуции, пороги мешей/каталога/расширений, happy-path).
 
 ## 4. Следующий шаг
 - **Живая HQ-анатомия:** связать Open Anatomy 3D с движением (риг/шейдерная деформация или гибрид HQ-модель + поза), чтобы фазы двигали качественную модель, а не только Heatmap; расширить Heatmap с 41 группы до 107 пучков или явно показывать показываемые группы.
 - **Физика полного тела:** полная обратная динамика/GRF для новых суставов (или явно оставить нормированную модель с источниками), moment arms/ROM/PCSA для proposed-пучков (OpenSim/BIOMECH/PubMed).
 - **Позы:** классические позы (2 reference + 6 measure) и экспорт JSON/CSV сделаны в итерации 7 (полировка P3: подсказки ракурса, APK-share/отложенный revoke); дальше — калиброванные ориентиры measure-поз с источниками (сейчас без порогов, `neutral`), кадр из видео, история; RU/EN.
 - **Устройство:** проверить на физическом Android: HQ-анатомия (FPS/RAM/LOD), live-камера/ThermalGuard/голос/30 FPS, burn-in, реальные MP4/MOV и 2-фото скан; пересобрать APK (добавились open-anatomy GLB ~15.7 МБ).
-- **Инфраструктура:** дождаться/исправить чужие arm-WIP тесты (`type-check:tests`); `npm run build` уже зелёный
-  (3m 11s после полировки P3; PWA 353 entries, 94618.85 KiB); guard расширен до 43 prod-файлов и проверяет
-  open-anatomy GLB/каталог/атрибуцию; P3-пробел — негативные автотесты guard (битые GLB/дубли ключей/нет атрибуции).
+- **Инфраструктура:** дождаться/исправить чужие arm-WIP тесты (`type-check:tests`); `npm run build` зелёный
+  (итерация 7: 3m 11s / PWA 353 entries; итерация 9: 6m 45s / 7m 44s — 95098.33 KiB, финально 8m 34s — PWA 364 entries / 95235.63 KiB; см. §2);
+  guard расширен до 43 prod-файлов и проверяет open-anatomy GLB/каталог/атрибуцию; негативные тесты guard —
+  17 unit-тестов `cargo test` (итерация 9).
 - P1: скоринг/What-If/Safe Zone/Rehab для новых суставов, Closed-Loop для новых групп пучков, CV-метрики полного тела, библиотека MovementSimSpec.
 - Собрать подписанный release APK через GitHub Actions и (при необходимости) заменить `mdss-api` на TS/Go endpoint.

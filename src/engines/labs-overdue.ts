@@ -113,6 +113,7 @@ function resolvePhaseKey(phase?: string): keyof typeof REQUIRED_LABS_PER_PHASE {
   if (p === 'pct') return 'pct';
   if (p === 'post_pct') return 'post_pct';
   if (p === 'base' || p === 'trt') return 'baseline';
+  if (p.includes('fertility')) return 'fertility';
   return 'on_cycle';
 }
 

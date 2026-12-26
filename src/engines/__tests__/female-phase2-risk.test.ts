@@ -260,8 +260,11 @@ describe('Ж4: lab-pharma женские пороги', () => {
     expect(low.recommendation).toContain('остеопороз');
   });
 
-  it('female: PRL 20 — выше женского порога 25? нет; 30 — высокий', () => {
+  it('female: PRL 30 — норма для женщины (канон 37.7 нг/мл), 45 — высокий', () => {
     expect(analyzeLabDrugCorrelation([lab('PRL', 20)], c, 'on_cycle', 'female').some((x) => x.marker === 'PRL')).toBe(false);
-    expect(analyzeLabDrugCorrelation([lab('PRL', 30)], c, 'on_cycle', 'female').some((x) => x.marker === 'PRL')).toBe(true);
+    expect(analyzeLabDrugCorrelation([lab('PRL', 30)], c, 'on_cycle', 'female').some((x) => x.marker === 'PRL')).toBe(false);
+    const prl = analyzeLabDrugCorrelation([lab('PRL', 45)], c, 'on_cycle', 'female').find((x) => x.marker === 'PRL')!;
+    expect(prl.actualStatus).toBe('high');
+    expect(prl.recommendation).toContain('37.7');
   });
 });

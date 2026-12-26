@@ -1,5 +1,5 @@
 import synonyms from '../data/labs-synonyms.json';
-import { UCUM_MAP, DYNAMIC_REFS, TT_NMOL_TO_NG_DL, DHT_NMOL_TO_PG, UACR_MG_MMOL_TO_MG_G, ucumInfo, ucumKey } from './constants';
+import { UCUM_MAP, DYNAMIC_REFS, TT_NMOL_TO_NG_DL, DHT_NMOL_TO_PG, UACR_MG_MMOL_TO_MG_G, DHEAS_UMOL_TO_UG_DL, FOLATE_NG_TO_NMOL, B12_PG_TO_PMOL, ucumInfo, ucumKey } from './constants';
 import { getLabNorm, E2_PG_TO_PMOL, PRL_NG_TO_MIU, PROG_NG_TO_NMOL } from '../engines/lab-norms.engine';
 
 const SYNONYM_MAP = synonyms as Record<string, string>;
@@ -523,11 +523,12 @@ export function normalizeLabMeasurement(code: string, value: number, unit: strin
     case 'CA': if (from.includes('mg/dl')) { factor = 1 / 4.008; converted = true; } break;
     case 'MG': if (from.includes('mg/dl')) { factor = 1 / 2.429; converted = true; } break;
     case 'P': if (from.includes('mg/dl')) { factor = 1 / 3.097; converted = true; } break;
-    case 'B12': if (from.includes('pmol')) { factor = 1 / 0.738; converted = true; } break;
-    case 'FOL': if (from.includes('nmol')) { factor = 1 / 2.266; converted = true; } break;
+    // Молярные массы — из единого источника (core/constants), а не округлённые литералы.
+    case 'B12': if (from.includes('pmol')) { factor = 1 / B12_PG_TO_PMOL; converted = true; } break;
+    case 'FOL': if (from.includes('nmol')) { factor = 1 / FOLATE_NG_TO_NMOL; converted = true; } break;
     case 'INS': if (from.includes('pmol')) { factor = 1 / 6.0; converted = true; } break;
     case 'PROG': if (from.includes('nmol')) { factor = 1 / PROG_NG_TO_NMOL; converted = true; } break;
-    case 'DHEA_S': if (from.includes('umol')) { factor = 36.84; converted = true; } break;
+    case 'DHEA_S': if (from.includes('umol')) { factor = DHEAS_UMOL_TO_UG_DL; converted = true; } break;
     case 'IRON': if (from.includes('ug/dl')) { factor = 0.1791; converted = true; } break;
     // Проход 207: альбуминурия печатается и в мг/ммоль (KDIGO 2024, S127:
     // мг/г × 0.113 = мг/ммоль). 5.65 мг/ммоль — это 50 мг/г (A2), а не норма;

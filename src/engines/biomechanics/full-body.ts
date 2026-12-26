@@ -12,7 +12,13 @@
  */
 import jointsRaw from '../../data/biomechanics/full-body-joints.json';
 import musclesRaw from '../../data/biomechanics/full-body-muscles.json';
-import { normalizeAnthropometry, normalizedBodyFractions, SEGMENT_LENGTH_RATIO, segmentMassKg } from './anthropometry';
+import {
+  GRAVITY,
+  normalizeAnthropometry,
+  normalizedBodyFractions,
+  SEGMENT_LENGTH_RATIO,
+  segmentMassKg,
+} from './anthropometry';
 import { forceLengthFactor, getBundleDef, momentArmAt, normalizedFiberLength } from './muscles';
 import type { Anthropometry, JointKey, MuscleMode, Vec3 } from './types';
 
@@ -1860,4 +1866,297 @@ export function summarizeFullBodyFrame(frame?: FullBodySummaryInput | null): Ful
   }));
 
   return { regions, topBundles, activeTotal, regionScores, muscleTotal };
+}
+
+// ── Гравитационная нагрузка полного тела (чистая статическая сводка) ─────────
+
+export type FullBodyGravityJointId = 'SHOULDER' | 'ELBOW' | 'WRIST' | 'HIP' | 'KNEE' | 'ANKLE';
+
+export interface FullBodyJointGravityLoad {
+  joint: FullBodyGravityJointId;
+  side: 'LEFT' | 'RIGHT';
+  /** Максимальный по модулю статический момент силы тяжести дистальных сегментов тела относительно сустава, Н·м (3 знака); сагиттальная проекция (ось z, плечо r_x; z-составляющая не учитывается). */
+  maxAbsMomentNm: number;
+  /** Фаза 0..100 кадра, на котором достигнут максимум (первый при равенстве); 0 — нет данных. */
+  peakPhasePct: number;
+  /** Плечо ЦМ дистальных сегментов относительно сустава по x на кадре пика (вперёд+, м, 3 знака); 0 — нет данных. */
+  peakComOffsetXM: number;
+  /** Суммарная масса дистальных сегментов тела, кг (3 знака). */
+  distalMassKg: number;
+}
+
+export interface FullBodyGravitySummary {
+  /** Длина траектории ЦМ по кадрам (3D-расстояние между соседними кадрами), м (3 знака). */
+  comPathM: number;
+  /** Вертикальный размах ЦМ (max y − min y), м (3 знака). */
+  comVerticalRangeM: number;
+  /** Наибольшее изменение потенциальной энергии ЦМ: m·g·range, Дж (3 знака). */
+  potentialEnergyRangeJ: number;
+  /** Фаза кадра с максимальной высотой ЦМ (0..100; первый при равенстве). */
+  comPeakPhasePct: number;
+  /** Масса тела из антропометрии, кг. */
+  bodyMassKg: number;
+  /** Ровно 12 суставов: ['SHOULDER','ELBOW','WRIST','HIP','KNEE','ANKLE'] × ['LEFT','RIGHT'] (joint-major, LEFT затем RIGHT). */
+  joints: FullBodyJointGravityLoad[];
+  /** Пояснение границ модели (RU). */
+  noteRu: string;
+}
+
+type GravitySegmentKey = 'upperArm' | 'forearm' | 'hand' | 'thigh' | 'shank' | 'foot';
+
+interface GravitySegmentLink {
+  segment: GravitySegmentKey;
+  prox: string;
+  dist: string;
+}
+
+interface GravityChain {
+  links: readonly GravitySegmentLink[];
+  required: ReadonlySet<string>;
+  ratios: readonly number[];
+  masses: readonly number[];
+}
+
+const GRAVITY_JOINT_ORDER: readonly FullBodyGravityJointId[] = ['SHOULDER', 'ELBOW', 'WRIST', 'HIP', 'KNEE', 'ANKLE'];
+const GRAVITY_SIDES: readonly ('LEFT' | 'RIGHT')[] = ['LEFT', 'RIGHT'];
+
+const GRAVITY_SEGMENT_CHAINS: Record<FullBodyGravityJointId, readonly GravitySegmentLink[]> = {
+  SHOULDER: [
+    { segment: 'upperArm', prox: 'SHOULDER', dist: 'ELBOW' },
+    { segment: 'forearm', prox: 'ELBOW', dist: 'WRIST' },
+    { segment: 'hand', prox: 'WRIST', dist: 'FINGER_DIP' },
+  ],
+  ELBOW: [
+    { segment: 'forearm', prox: 'ELBOW', dist: 'WRIST' },
+    { segment: 'hand', prox: 'WRIST', dist: 'FINGER_DIP' },
+  ],
+  WRIST: [{ segment: 'hand', prox: 'WRIST', dist: 'FINGER_DIP' }],
+  HIP: [
+    { segment: 'thigh', prox: 'HIP', dist: 'KNEE' },
+    { segment: 'shank', prox: 'KNEE', dist: 'ANKLE' },
+    { segment: 'foot', prox: 'ANKLE', dist: 'MTP' },
+  ],
+  KNEE: [
+    { segment: 'shank', prox: 'KNEE', dist: 'ANKLE' },
+    { segment: 'foot', prox: 'ANKLE', dist: 'MTP' },
+  ],
+  ANKLE: [{ segment: 'foot', prox: 'ANKLE', dist: 'MTP' }],
+};
+
+const GRAVITY_NOTE_RU =
+  'Статический момент силы тяжести дистальных сегментов тела относительно сустава ' +
+  '(сагиттальная проекция, ось z, плечо r_x): M = Σ m·g·r_x (массы и ЦМ сегментов de Leva 1996; ' +
+  'g = 9.80665 м/с²; z-составляющая не учитывается). Только сегменты тела, без инерции, ' +
+  'внешнего отягощения и активных мышц; это не момент в суставе и не диагноз.';
+
+function roundGravity3(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  const rounded = Math.round(value * 1000) / 1000;
+  return rounded === 0 ? 0 : rounded;
+}
+
+function readFiniteVec3(value: unknown): Vec3 | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as { x?: unknown; y?: unknown; z?: unknown };
+  if (
+    typeof v.x !== 'number' ||
+    !Number.isFinite(v.x) ||
+    typeof v.y !== 'number' ||
+    !Number.isFinite(v.y) ||
+    typeof v.z !== 'number' ||
+    !Number.isFinite(v.z)
+  ) {
+    return null;
+  }
+  return { x: v.x, y: v.y, z: v.z };
+}
+
+function collectGravityPositions(
+  frame: unknown,
+  side: 'LEFT' | 'RIGHT',
+  required: ReadonlySet<string>,
+): Map<string, Vec3> | null {
+  if (!frame || typeof frame !== 'object') return null;
+  const rawJoints = (frame as { joints?: unknown }).joints;
+  if (!Array.isArray(rawJoints)) return null;
+  const positions = new Map<string, Vec3>();
+  for (const raw of rawJoints) {
+    if (!raw || typeof raw !== 'object') continue;
+    const j = raw as { joint?: unknown; side?: unknown; position?: unknown };
+    if (j.side !== side || typeof j.joint !== 'string' || !required.has(j.joint)) continue;
+    if (positions.has(j.joint)) continue;
+    const pos = readFiniteVec3(j.position);
+    if (pos) positions.set(j.joint, pos);
+  }
+  return positions;
+}
+
+function buildGravityChains(
+  a: Anthropometry,
+  frac: ReturnType<typeof normalizedBodyFractions>,
+): Record<FullBodyGravityJointId, GravityChain> {
+  const out = {} as Record<FullBodyGravityJointId, GravityChain>;
+  for (const jointId of GRAVITY_JOINT_ORDER) {
+    const links = GRAVITY_SEGMENT_CHAINS[jointId];
+    const required = new Set<string>();
+    for (const link of links) {
+      required.add(link.prox);
+      required.add(link.dist);
+    }
+    out[jointId] = {
+      links,
+      required,
+      ratios: links.map((link) => {
+        const ratio = frac[link.segment]?.comRatio;
+        return typeof ratio === 'number' && Number.isFinite(ratio) ? ratio : 0;
+      }),
+      masses: links.map((link) => segmentMassKg(a, link.segment)),
+    };
+  }
+  return out;
+}
+
+/**
+ * Чистая детерминированная сводка гравитационной нагрузки полного тела по кадрам:
+ * траектория/размах/потенциальная энергия ЦМ и статический момент силы тяжести
+ * дистальных сегментов относительно 12 суставов (6 суставов × LEFT/RIGHT).
+ * Модель: массы и ЦМ сегментов de Leva 1996, g = 9.80665 м/с²; только сегменты тела,
+ * без инерции, внешнего отягощения и активных мышц. Это не момент в суставе и не диагноз.
+ * Никогда не бросает: битые/неполные кадры пропускаются (не считаются нулём), NaN/Infinity → 0.
+ * Без Date.now/Math.random/localeCompare; входной массив не мутируется.
+ */
+export function summarizeFullBodyGravity(
+  frames?: readonly FullBodyFrame[] | null,
+  anthropometry?: Partial<Anthropometry> | null,
+): FullBodyGravitySummary {
+  const a = normalizeAnthropometry(anthropometry);
+  const frac = normalizedBodyFractions(a.sex);
+  const chains = buildGravityChains(a, frac);
+
+  const rawFrames: readonly unknown[] = Array.isArray(frames) ? frames : [];
+  const sortedFrames: Array<{ frame: FullBodyFrame; phase: number; order: number }> = [];
+  for (let i = 0; i < rawFrames.length; i++) {
+    const raw = rawFrames[i];
+    if (!raw || typeof raw !== 'object') continue;
+    const phaseRaw = (raw as { phasePct?: unknown }).phasePct;
+    if (typeof phaseRaw !== 'number' || !Number.isFinite(phaseRaw)) continue;
+    sortedFrames.push({
+      frame: raw as FullBodyFrame,
+      phase: clampNum(phaseRaw, 0, 100),
+      order: i,
+    });
+  }
+  sortedFrames.sort((x, y) => {
+    if (x.phase !== y.phase) return x.phase - y.phase;
+    return x.order - y.order;
+  });
+
+  // ЦМ: траектория, вертикальный размах, фаза максимума высоты и потенциальная энергия.
+  let comPathRaw = 0;
+  let prevCom: Vec3 | null = null;
+  let hasCom = false;
+  let minComY = 0;
+  let maxComY = 0;
+  let peakComPhase = 0;
+  for (const entry of sortedFrames) {
+    const com = readFiniteVec3((entry.frame as { centerOfMass?: unknown }).centerOfMass);
+    if (!com) continue;
+    if (prevCom) {
+      const step = Math.hypot(com.x - prevCom.x, com.y - prevCom.y, com.z - prevCom.z);
+      if (Number.isFinite(step)) comPathRaw += step;
+    }
+    prevCom = com;
+    if (!hasCom) {
+      hasCom = true;
+      minComY = com.y;
+      maxComY = com.y;
+      peakComPhase = entry.phase;
+    } else {
+      if (com.y < minComY) minComY = com.y;
+      if (com.y > maxComY) {
+        maxComY = com.y;
+        peakComPhase = entry.phase;
+      }
+    }
+  }
+  const comRangeRaw = hasCom ? maxComY - minComY : 0;
+  const potentialRaw = a.bodyWeightKg * GRAVITY * comRangeRaw;
+
+  // Сводка по суставам: joint-major (SHOULDER, ELBOW, WRIST, HIP, KNEE, ANKLE), LEFT затем RIGHT.
+  const joints: FullBodyJointGravityLoad[] = [];
+  for (const jointId of GRAVITY_JOINT_ORDER) {
+    const chain = chains[jointId];
+    const distalMass = chain.masses.reduce((sum, m) => (Number.isFinite(m) ? sum + m : sum), 0);
+    for (const side of GRAVITY_SIDES) {
+      let hasValid = false;
+      let bestAbsMoment = 0;
+      let peakPhase = 0;
+      let peakOffset = 0;
+
+      for (const entry of sortedFrames) {
+        const positions = collectGravityPositions(entry.frame, side, chain.required);
+        if (!positions) continue;
+        const jointPos = positions.get(jointId);
+        if (!jointPos) continue;
+        let momentSigned = 0;
+        let offsetNumerator = 0;
+        let massSum = 0;
+        let valid = true;
+        for (let i = 0; i < chain.links.length; i++) {
+          const link = chain.links[i];
+          const proxPos = positions.get(link.prox);
+          const distPos = positions.get(link.dist);
+          const mass = chain.masses[i];
+          const ratio = chain.ratios[i];
+          if (!proxPos || !distPos || !Number.isFinite(mass) || !Number.isFinite(ratio)) {
+            valid = false;
+            break;
+          }
+          // ЦМ сегмента: prox + (dist − prox) · comRatio (по x; момент — относительно оси z).
+          const xCom = proxPos.x + (distPos.x - proxPos.x) * ratio;
+          const dx = xCom - jointPos.x;
+          if (!Number.isFinite(xCom) || !Number.isFinite(dx)) {
+            valid = false;
+            break;
+          }
+          momentSigned += mass * GRAVITY * dx;
+          offsetNumerator += mass * dx;
+          massSum += mass;
+          if (!Number.isFinite(momentSigned) || !Number.isFinite(offsetNumerator) || !Number.isFinite(massSum)) {
+            valid = false;
+            break;
+          }
+        }
+        if (!valid) continue;
+        const absMoment = Math.abs(momentSigned);
+        const offset = massSum > 0 ? offsetNumerator / massSum : 0;
+        if (!Number.isFinite(absMoment) || !Number.isFinite(offset)) continue;
+        if (!hasValid || absMoment > bestAbsMoment) {
+          hasValid = true;
+          bestAbsMoment = absMoment;
+          peakPhase = entry.phase;
+          peakOffset = offset;
+        }
+      }
+
+      joints.push({
+        joint: jointId,
+        side,
+        maxAbsMomentNm: hasValid ? roundGravity3(bestAbsMoment) : 0,
+        peakPhasePct: hasValid ? roundGravity3(peakPhase) : 0,
+        peakComOffsetXM: hasValid ? roundGravity3(peakOffset) : 0,
+        distalMassKg: roundGravity3(distalMass),
+      });
+    }
+  }
+
+  return {
+    comPathM: roundGravity3(comPathRaw),
+    comVerticalRangeM: roundGravity3(comRangeRaw),
+    potentialEnergyRangeJ: roundGravity3(potentialRaw),
+    comPeakPhasePct: hasCom ? roundGravity3(peakComPhase) : 0,
+    bodyMassKg: roundGravity3(a.bodyWeightKg),
+    joints,
+    noteRu: GRAVITY_NOTE_RU,
+  };
 }
