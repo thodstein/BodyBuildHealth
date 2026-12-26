@@ -422,7 +422,7 @@ async function run() {
       if (!/Йок/.test(detailText) || !/Техника по шагам/.test(detailText)) {
         throw new Error('Библиотека: карточка yoke_walk без техники');
       }
-      // back_squat (namnq, CC0 AI-демо) + brick squat/pin_press + talktofit split_jerk + clip conan_wheel + brick variant keg_load
+      // back_squat (namnq, CC0 AI-демо) + brick squat/pin_press + talktofit split_jerk + clip conan_wheel + clip variant keg_load
       await page.locator('[data-ss="library-search"]').first().fill('присед');
       await page.locator('[data-ss="library-item"][data-ex-id="back_squat"]').first().click();
       await expectMedia(
@@ -469,15 +469,25 @@ async function run() {
         '/exercise-media/clip/conan_wheel_esm.webp',
         /Видеофрагмент \(реальная съёмка\).*Rutube:.*Conan's Wheel.*реальный фрагмент/,
       );
-      // brick variant с честным пояснением базы — keg_load (источник для бочки не найден)
+      // clip variant: настоящая кега (Odysee), база для загрузки бочки — keg_load
       await page.locator('[data-ss="library-search"]').first().fill('платформу');
       await page.locator('[data-ss="library-item"][data-ex-id="keg_load"]').first().click();
       await expectMedia(
         'keg_load',
-        'brick',
-        '/exercise-media/brick/sandbag_load.mp4',
-        '/exercise-media/brick/sandbag_load.webp',
-        /3D-анимация упражнения.*Brick — brickgym\.app.*базовая демонстрация.*бочк/,
+        'clip',
+        '/exercise-media/clip/keg_toss_odysee.mp4',
+        '/exercise-media/clip/keg_toss_odysee.webp',
+        /Видеофрагмент \(реальная съёмка\).*Odysee:.*keg toss.*реальный фрагмент.*базовая демонстрация.*бочк/,
+      );
+      // clip: широкий Internet Archive клип — atlas_stone_over_bar (Manhood Stone)
+      await page.locator('[data-ss="library-search"]').first().fill('камень через');
+      await page.locator('[data-ss="library-item"][data-ex-id="atlas_stone_over_bar"]').first().click();
+      await expectMedia(
+        'atlas_stone_over_bar',
+        'clip',
+        '/exercise-media/clip/manhood_stone_overbar_ia.mp4',
+        '/exercise-media/clip/manhood_stone_overbar_ia.webp',
+        /Видеофрагмент \(реальная съёмка\).*Internet Archive:.*Manhood Stone.*реальный фрагмент/,
       );
       await assertNoMobileOverflow(page, 'library-media');
       await page.locator('[data-ss="library-back"]').first().click();

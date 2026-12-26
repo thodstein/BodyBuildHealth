@@ -12,19 +12,21 @@
 > TalkToFit, 8 стронгмен-упражнений получили реальные видеофрагменты Rutube 480p (Conan's Wheel,
 > цирковая гантель, автодедлифт, тяга грузовика, atlas stone) с атрибуцией; бочка осталась Brick-базой
 > (подробно: `docs/TA-MEDIA-TALKTOFIT-CLIPS-WAVE-2026-12-26.md`).
+> Пятый проход (26.12.2026, волна 5): бочка, камень через планку и камень на плечо закрыты реальными
+> клипами (Odysee + Internet Archive), Brick `atlas_stones` удалён; аудит 91 видео — 0 проблем; собран
+> `vite build` с замером `dist` (подробно: `docs/TA-MEDIA-KEG-STONE-CLIPS-2026-12-26.md`).
 
 ## Что сделано
 
 ### 1. Видео/анимация для всех 121 упражнения ТА/стронга
 
-- **Покрытие 121/121 (локальный MP4 + постер), волна TalkToFit + clip:**
+- **Покрытие 121/121 (локальный MP4 + постер), волна 5 (TalkToFit + реальные клипы):**
   - **28 упражнений — `namnq`**: CC0-1.0 AI-синтетические видео-демо `namnq/workout-free-videos` v2.2.0
     (27 уникальных MP4 1280×720, отревьюено автором, без watermark; без изменений);
-  - **66 упражнений — `brick`**: 44 уникальных 3D-анимации Brick (`brickgym.app`, 720×720, 30 fps,
+  - **61 упражнение — `brick`**: 43 уникальных 3D-анимации Brick (`brickgym.app`, 720×720, 30 fps,
     0.9–7.5 с, без звука и watermark, тёмный фон/подсветка мышц) — стронгмен-снаряды и движения, которых
-    нет в TalkToFit: `atlas_stones` (`atlas_stone_over_bar`, `natural_stone_shoulder`), `log_lift`
-    (`log_press`), `yoke_walk`, `sandbag_load` (`keg_*`, `sandbag_*`), `tire_flip`, `rope_climb`,
-    `sled_drag_harness` (`sled_drag`), `sled_push`, `barbell_squat`, `barbell_pause_squat`,
+    нет в TalkToFit: `log_lift` (`log_press`), `yoke_walk`, `sandbag_load` (`sandbag_*`), `tire_flip`,
+    `rope_climb`, `sled_drag_harness` (`sled_drag`), `sled_push`, `barbell_squat`, `barbell_pause_squat`,
     `barbell_front_squat`, `barbell_deadlift`, `barbell_romanian_deadlift`, `barbell_sumo_deadlift`,
     `barbell_deficit_deadlift`, `barbell_snatch`, `barbell_hang_snatch`, `barbell_power_snatch`,
     `barbell_snatch_balance`, `barbell_snatch_pull`, `barbell_snatch_grip_deadlift` (`snatch_deadlift`),
@@ -33,8 +35,8 @@
     `barbell_overhead_squat`, `zercher_squats`, `kettlebell_swing`, `box_jump`, `dead_hang`,
     `hanging_leg_raise`, `scapular_pull_up`, `plank`, `bear_crawl`, `plate_pinch`, `dumbbell_farmers_hold`,
     `farmers_walk` (`shield_carry`), `dumbbell_suitcase_carry` (`husafell_carry`), `alternating_renegade_row`,
-    `single_arm_cable_row`, `band_pull_apart` и др. 34 Brick-базы помечены `variant: true` + `note`/`noteEn`
-    (например, `keg_load` → `sandbag_load` — база; `natural_stone_shoulder` → `atlas_stones` — база);
+    `single_arm_cable_row`, `band_pull_apart` и др. 29 Brick-баз помечены `variant: true` + `note`/`noteEn`
+    (например, `axle_deadlift` → `barbell_deadlift` — база; `sandbag_shoulder` → `sandbag_load` — база);
   - **19 упражнений — `talktofit`**: 12 уникальных 3D-анимаций TalkToFit (`cihataykas/talktofit-3d-exercises`,
     **MIT**, 720×720, 30 fps, фон `#0b1120`, акцент `0x03d173`, male-модель, без watermark; локальный рендер
     из motion-данных их web-плеером через Playwright + ffmpeg) — олимпийские движения и точные замены:
@@ -45,38 +47,50 @@
     (`overhead_carry`), `machine-plate-loaded-front-military-press` (`viking_press`),
     `single-leg-step-down` (`step_down`), `barbell-split-squat` (`split_squat`), `trap-bar-carry`
     (`frame_carry`), `single-arm-landmine-press` (`landmine_press_standing`). 9 вариантов — с `note`/`noteEn`;
-  - **8 упражнений — `clip`**: 6 уникальных реальных видеофрагментов Rutube 480p, 30 fps, 6.5–8.5 с, без
-    звука, логотипы/титры сохранены, атрибуция «Rutube: «название» — канал (реальный фрагмент X–Y с, без
-    звука)»: `conan_wheel_esm` → `conan_wheel` (Europe's Strongest Man 2023, 21.5–29.5 с);
-    `circus_db_romanchuk` → `circus_db_press` + `circus_db_medley` (демо Сергея Романчука, 8.5–16.5 с,
-    watermark «Wild Train»; medley — `variant`); `truck_pull_tula` → `truck_pull` («Первый Тульский»,
-    6.5–14.5 с, TV-баг «ТУЛЬСКИЙ»); `atlas_stone_stoltman` → `atlas_stone_load` + `stone_lift` (Tom Stoltman
-    602 lb, 6.2–14.7 с, логотипы ROGUE); `car_deadlift_scl` → `car_deadlift_18` (18–26 с) и
-    `car_deadlift_side_scl` → `car_deadlift_side` (37.5–45.5 с) — SCL «Богатыри мира» Петрозаводск;
-  - **удалены из бандла:** 15 `movekit` (480p watermark) — заменены на TalkToFit; 6 неиспользуемых
-    brick-медиа (12 файлов) и все прежние `motion`/`gymvisual`/`librefit`.
+  - **13 упражнений — `clip`**: 9 уникальных реальных видеофрагментов 480p+ (6.2–8.6 с, без звука,
+    логотипы/подписи сохранены, атрибуция «Rutube/Odysee/Internet Archive: «название» — канал/источник
+    (реальный фрагмент X–Y с, без звука)»):
+    - Rutube (6): `conan_wheel_esm` → `conan_wheel` (Europe's Strongest Man 2023, 21.5–29.5 с);
+      `circus_db_romanchuk` → `circus_db_press` + `circus_db_medley` (демо Сергея Романчука, 8.5–16.5 с,
+      watermark «Wild Train»; medley — `variant`); `truck_pull_tula` → `truck_pull` («Первый Тульский»,
+      6.5–14.5 с, TV-баг «ТУЛЬСКИЙ»); `atlas_stone_stoltman` → `atlas_stone_load` + `stone_lift` (Tom
+      Stoltman 602 lb, 6.2–14.7 с, логотипы ROGUE); `car_deadlift_scl` → `car_deadlift_18` (18–26 с) и
+      `car_deadlift_side_scl` → `car_deadlift_side` (37.5–45.5 с) — SCL «Богатыри мира» Петрозаводск;
+    - Odysee (1): `keg_toss_odysee` → `keg_toss` (точно) + `keg_over_bar`/`keg_load` (`variant`: база —
+      бросок кеги вверх) — @GreenHornMotorSports, 3.2–9.4 с, 608×1080 60 fps, запечённая подпись «Keg toss
+      for conditioning» сохранена;
+    - Internet Archive (2): `manhood_stone_overbar_ia` → `atlas_stone_over_bar` (2017 Arnold Strongman
+      Classic / Rogue Record Breakers, Manhood Stone 560 lb через 4-футовую перекладину, 35.5–42.5 с
+      исходника, 1280×540); `stone_shoulder_asc_ia` → `natural_stone_shoulder` (2024 Arnold Strongman
+      Classic Day 2, Event 5 Stone Medley, камень на плечо, 5:16:27–5:16:36 стрима, 960×540);
+  - **удалены из бандла:** Brick `atlas_stones.mp4|.webp` (2 файла — после перевода `atlas_stone_over_bar`
+    и `natural_stone_shoulder` в клипы не используется); ранее — 15 `movekit`, 6 неиспользуемых brick-медиа,
+    все `motion`/`gymvisual`/`librefit`.
 - **Хранение (источник правды):** `assets-src/exercise-media/` — `namnq/*.mp4` (27), `brick/*.mp4` +
-  `*.webp` (44+44), `talktofit/*.mp4` + `*.webp` (12+12), `clip/*.mp4` + `*.webp` (6+6), `posters/*.webp`
-  (28 — namnq), `manifest.json` (179 ассетов; `version: 2`, kind `namnq|brick|talktofit|clip|poster`) и
+  `*.webp` (43+43), `talktofit/*.mp4` + `*.webp` (12+12), `clip/*.mp4` + `*.webp` (9+9), `posters/*.webp`
+  (28 — namnq), `manifest.json` (183 ассета; `version: 2`, kind `namnq|brick|talktofit|clip|poster`) и
   `SHA256SUMS`. `public/exercise-media/` (в `.gitignore`) генерируется `scripts/sync-exercise-media.mjs`;
   `scripts/build-exercise-media-data.mjs` пишет `SHA256SUMS` + 3 TS-файла из манифеста (`--check`/`--refresh`).
-- **Бандл:** 179 файлов = 89 уникальных видео (27 namnq + 44 brick + 12 talktofit + 6 clip) + 90 постеров;
-  **27.30 MiB** (было 171 файл / 18.97 MiB; +8.33 MiB — 6 реальных клипов 7.65 MiB). Всего в `assets-src` —
-  179 файлов, 27.30 MiB.
-- **TS-данные (без внешних URL):** `exercise-media-map.ts` (121 запись; 49 variant-пояснений RU+EN),
-  `exercise-media-manifest.ts` (179 записей), `exercise-media-bundle.ts` (179 путей, 89 видео, 90 постеров).
+- **Бандл:** 183 файла = 91 уникальное видео (27 namnq + 43 brick + 12 talktofit + 9 clip) + 92 постера;
+  **31.49 MiB** (было 179 файлов / 27.30 MiB; +4.19 MiB — 3 новых клипа и удаление `atlas_stones`). Всего в
+  `assets-src` — 183 файла, 31.49 MiB.
+- **TS-данные (без внешних URL):** `exercise-media-map.ts` (121 запись; 46 variant-пояснений RU+EN),
+  `exercise-media-manifest.ts` (183 записи), `exercise-media-bundle.ts` (183 пути, 91 видео, 92 постера).
 - **UI (`ExerciseMedia.tsx`):** одно `<video>` на упражнение с постером, ленивым монтажом
   (`IntersectionObserver`), `prefers-reduced-motion`, fallback по id упражнения, `aria-label` по типу:
   «Видео-демонстрация» (namnq), «3D-анимация упражнения» (brick/talktofit), «Видеофрагмент (реальная
-  съёмка)» (clip). Подписи указывают источник (Brick/TalkToFit/namnq/Rutube с названием, каналом и
-  отрезком), AI-синтетику namnq, базовую демонстрацию (`variant`) и «не эталон техники».
+  съёмка)» (clip). Подписи указывают источник (Brick/TalkToFit/namnq/Rutube/Odysee/Internet Archive с
+  названием, каналом/источником и отрезком), AI-синтетику namnq, базовую демонстрацию (`variant`) и
+  «не эталон техники». Постеры: max-сторона 480 (вертикальный клип — 270×480, 1280×540 — 480×202).
 - **Поиск источников (26.12.2026):** TalkToFit (`cihataykas/talktofit-3d-exercises`, MIT, 680 упражнений,
   motion-данные + web-плеер), Brick (`brickgym.app`, 807 упражнений, 720×720, без watermark), Rutube
-  (реальные фрагменты: ESM Conan's Wheel, демо Романчука, «Первый Тульский», Tom Stoltman, SCL
-  Петрозаводск), MoveKit заменён; Dailymotion CDN 403/E030, SCL-копия 144p, портретные 206×426/310×640,
-  `atlas-overbar` перекрыт толпой, бочка — чистого 480p+ источника нет. Решение пользователя: личное
-  приложение, лицензия не обязательна; атрибуция Brick/TalkToFit/Rutube/namnq в манифесте и подписи,
-  логотипы/watermark источников не удаляются.
+  (ESM Conan's Wheel, демо Романчука, «Первый Тульский», Tom Stoltman, SCL Петрозаводск), Odysee
+  (@GreenHornMotorSports — keg toss), Internet Archive (2017 ASC Manhood Stone, 2024 ASC Day 2 Stone
+  Medley). Отклонено: Dailymotion CDN 403/E030 (geo) + embed 403, Rutube-поиск бочки — шум, SCL-копия
+  144p, портретные 206×426/310×640, `atlas-overbar` перекрыт толпой (заменён на IA Manhood Stone),
+  Rumble/Vimeo/OK/VK/Bilibili/Reddit — капча/403/412/418. Решение пользователя: личное приложение,
+  лицензия не обязательна; атрибуция Brick/TalkToFit/Rutube/Odysee/Internet Archive/namnq в манифесте и
+  подписи, логотипы/watermark/подписи источников не удаляются.
 
 ### 2. Фильтры библиотеки
 инвентарь (штанга/гантели/гиря/блок/тренажёр/эспандер/вес тела/стронг-снаряд/прочее), здоровье по
@@ -92,27 +106,36 @@
 `vercel-build` запускают `sync:exercise-media`. CI TA/Strong-список дополнен тестами
 `exercise-media-manifest`, `ss-exercise-media-ui-2026-12-26`, `ss-plan-continue-2026-12-26`.
 
-## Проверки (волна TalkToFit + clip, 26.12.2026)
+## Проверки (волна 5 — бочка и камни, 26.12.2026)
 
 - `node scripts/build-exercise-media-data.mjs --check` → `OK: SHA256SUMS + 3 TS-файла соответствуют
-  manifest.json (179 ассетов, 121 упражнений)`.
-- `node scripts/sync-exercise-media.mjs --check` → `OK: 121 упражнений (namnq 28 / brick 66 / clip 8 /
-  talktofit 19), видео 89 уник., бандл 179 файлов 27.30 MiB, всего 179 ассетов 27.30 MiB, внешних URL в
+  manifest.json (183 ассета, 121 упражнение)`.
+- `node scripts/sync-exercise-media.mjs --check` → `OK: 121 упражнений (namnq 28 / brick 61 / clip 13 /
+  talktofit 19), видео 91 уник., бандл 183 файлов 31.49 MiB, всего 183 ассетов 31.49 MiB, внешних URL в
   UI-данных 0, TS/SHA синхронны`.
-- `node scripts/sync-exercise-media.mjs --from-repo` → `бандл 179 файлов … 27.30 MiB → public/exercise-media`.
+- `node scripts/sync-exercise-media.mjs --from-repo` → `бандл 183 файлов, скопировано 6, без изменений 177,
+  удалено устаревших 2, 31.49 MiB → public/exercise-media`.
+- Аудит всех 91 видео (`ffprobe` + 3 кадра 5%/35%/70%): **0 проблем** (h264/yuv420p, без аудио,
+  размеры/длительность совпадают с манифестом, чёрных/пустых кадров нет).
 - `npx vitest run` (7 файлов: media-manifest, media-ui, library engine/UI, plan-continue, w23-two-paths,
-  hub guard) → **47 passed** (медиа-тесты: 4 + 10).
+  hub guard) → **49 passed** (медиа-тесты: 5 + 11; добавлены проверки платформ clip ↔ `sourceUrl`,
+  вертикального `keg_toss` 608×1080 и широкого IA-клипа `atlas_stone_over_bar` 1280×540).
+- `scripts/sync-exercise-media.mjs` дополнительно проверяет платформу clip по `sourceUrl` ↔ префиксу
+  attribution (Rutube/Odysee/Internet Archive), «личное использование» в лицензии, «реальный фрагмент» и
+  «без звука» в подписи, соответствие kind каталогу файла.
 - `npm run type-check` (`tsgo --noEmit`) → **exit 0, 0 ошибок**.
 - `npm run verify:apk-design` → OK (`all APK design markers in place`).
 - `node e2e/ta-planner-smoke.mjs` → `OK (vite dev): TA plan flow … 0 page/React errors` (brick `yoke_walk`,
-  `squat`, `pin_press`, brick-variant `keg_load`, namnq `back_squat`, talktofit `split_jerk`, clip
-  `conan_wheel`, MP4 `ftyp`/content-type, постер WebP, подписи, muted/loop/playsInline, overflow 390×844).
-- `npx prettier --check` по изменённым файлам → clean; `node scripts/build-exercise-media-data.mjs` →
-  SHA256SUMS + 3 TS-файла пересобраны (179 ассетов, 121 упражнение).
+  `squat`, `pin_press`, namnq `back_squat`, talktofit `split_jerk`, clip `conan_wheel`, clip-variant
+  `keg_load`, MP4 `ftyp`/content-type, постер WebP, подписи, muted/loop/playsInline, overflow 390×844).
+- `vite build` (после `sync:exercise-media`) → **exit 0** (2m31s): `dist` 842 файла / 348.43 MiB;
+  `dist/exercise-media` 183 файла / 31.49 MiB; `dist/assets` 358 файлов / 50.51 MiB;
+  `dist/exercise-catalog-media` 211 файлов / 44.39 MiB; PWA precache 366 entries / 92.59 MiB.
+- `npx prettier --check` по изменённым файлам → clean; `git diff --check` → clean.
 
 ## Остаточное / риски
 
-- `brick` — 44 чистых 3D-клипа 720×720 (0.9–7.5 с, без watermark); лицензия на brickgym.app не заявлена,
+- `brick` — 43 чистых 3D-клипа 720×720 (0.9–7.5 с, без watermark); лицензия на brickgym.app не заявлена,
   используются в личном приложении (решение пользователя 26.12.2026), атрибуция «Brick — brickgym.app»
   в манифесте и подписи. Короткие клипы (`yoke_walk` 0.9 с, `sled_push`/`sled_drag_harness` 1.0 с,
   `farmers_walk`/`dumbbell_suitcase_carry` 1.3 с) быстро зациклены — как на сайте-источнике.
@@ -120,18 +143,23 @@
   рендер из motion-данных их web-плеером (Three.js/Playwright), male-модель, фон `#0b1120`; 9 базовых
   вариантов с `note`/`noteEn`; заменил все 15 MoveKit (watermark) и 4 Brick-базы (`step_down`,
   `split_squat`, `frame_carry`, `landmine_press_standing`).
-- `clip` (8 упражнений, 6 реальных фрагментов 480p, без звука): Conan's Wheel (ESM 2023), цирковая
-  гантель (демо Романчука), тяга грузовика («Первый Тульский»), atlas stone (Tom Stoltman, 602 lb),
-  автодедлифт 18″ и боковой (SCL Петрозаводск). Логотипы/титры источников сохранены (ТУЛЬСКИЙ, Wild Train,
-  ROGUE, табло ESM/SCL), атрибуция с названием, каналом, отрезком и ссылкой — в манифесте и подписи;
-  `circus_db_medley` — `variant` (жим одной рукой как база серии).
-- Бочка (`keg_load`, `keg_over_bar`, `keg_toss`) — чистого источника 480p+ не найдено (Rutube-поиск
-  шумный, Dailymotion CDN 403/E030, SCL-копия 144p, портретные 206×426/310×640 низкие, `atlas-overbar`
-  перекрыт толпой) → остались Brick-базы `sandbag_load` (`variant`); `atlas_stone_over_bar` и
-  `natural_stone_shoulder` — Brick-базы `atlas_stones` (`variant`).
-- 49 variant-пояснений RU+EN: brick 34, talktofit 9, clip 1, namnq 5.
+- `clip` (13 упражнений, 9 реальных фрагментов 480p+, без звука):
+  - Rutube (6): Conan's Wheel (ESM 2023), цирковая гантель (демо Романчука, watermark «Wild Train»), тяга
+    грузовика («Первый Тульский», TV-баг «ТУЛЬСКИЙ»), atlas stone (Tom Stoltman, 602 lb, логотипы ROGUE),
+    автодедлифт 18″ и боковой (SCL Петрозаводск);
+  - Odysee (1): бросок настоящей металлической кеги (@GreenHornMotorSports, 608×1080 вертикально 60 fps,
+    запечённая красная подпись «Keg toss for conditioning» сохранена); `keg_toss` — точно,
+    `keg_over_bar`/`keg_load` — `variant` (база — бросок кеги вверх без планки/платформы);
+  - Internet Archive (2): `atlas_stone_over_bar` — Manhood Stone 560 lb через 4-футовую перекладину (2017
+    ASC / Rogue Record Breakers, 1280×540, 7.0 с, без угловых watermark, брендинг ROGUE в кадре);
+    `natural_stone_shoulder` — 2024 ASC Day 2 Event 5 Stone Medley, камень 410 lb на плечо (960×540, 8.6 с,
+    мелкие угловые логотипы IRON GAME/ROGUE сохранены).
+- `brick/atlas_stones` удалён (не используется); `circus_db_medley`, `keg_over_bar`, `keg_load` — `variant`.
+- 46 variant-пояснений RU+EN: brick 29, talktofit 9, clip 3, namnq 5.
 - `namnq` (28 упражнений, 27 AI-синтетических демо CC0) без изменений; `movekit`/`motion`/`gymvisual`/
   `librefit` полностью выведены из бандла и схемы (kind `namnq|brick|talktofit|clip` + `poster`).
-- Бандл 27.30 MiB (+8.33 MiB к волне Brick — 6 реальных клипов 7.65 MiB); полный `npm run build`/APK-замер
-  не выполнялся.
+- Бандл 31.49 MiB (+4.19 MiB к волне 4 — 3 новых клипа и удаление `atlas_stones`); `vite build` собран,
+  полный `npm run build` с `sync-mediapipe-assets`/`sync-ocr-assets` не запускался, чтобы не перезаписать
+  чужие WIP-файлы `public/mediapipe/wasm/*`; APK-сборка недоступна локально (нет Android SDK/Gradle) —
+  только через `.github/workflows/android-apk.yml`.
 - `public/exercise-media` в `.gitignore` — в git только `assets-src` + скрипты + TS-данные.

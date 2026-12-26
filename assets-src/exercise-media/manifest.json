@@ -1,7 +1,7 @@
 {
  "version": 2,
  "generatedAt": "2026-12-26",
- "policy": "Личное приложение (решение пользователя 26.12.2026: лицензия не обязательна): 28 namnq — CC0-1.0 AI-синтетические демо (отревьюено автором, без watermark); 66 brick — 3D-анимации Brick (brickgym.app, 720×720, без watermark); 19 talktofit — 3D-анимации TalkToFit (MIT, 720×720, без watermark, локальный рендер из motion-данных); 8 clip — реальные видеофрагменты Rutube (соревнования/демонстрации, без звука, атрибуция сохранена). public/exercise-media генерируется scripts/sync-exercise-media.mjs.",
+ "policy": "Личное приложение (решение пользователя 26.12.2026: лицензия не обязательна): 28 namnq — CC0-1.0 AI-синтетические демо (отревьюено автором, без watermark); 61 brick — 3D-анимации Brick (brickgym.app, 720×720, без watermark); 19 talktofit — 3D-анимации TalkToFit (MIT, 720×720, без watermark, локальный рендер из motion-данных); 13 clip — реальные видеофрагменты Rutube/Odysee/Internet Archive (соревнования/демонстрации, без звука, логотипы и атрибуция сохранены). public/exercise-media генерируется scripts/sync-exercise-media.mjs.",
  "sources": {
   "namnq": {
    "repo": "namnq/workout-free-videos",
@@ -21,9 +21,9 @@
    "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark)"
   },
   "clip": {
-   "repo": "Rutube — реальные видеофрагменты соревнований/демонстраций",
-   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
-   "attribution": "Rutube (атрибуция по каждому клипу: название, канал, диапазон, ссылка)"
+   "repo": "Rutube / Odysee / Internet Archive — реальные видеофрагменты соревнований/демонстраций",
+   "license": "Rutube / Odysee / Internet Archive — реальные видеофрагменты (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube / Odysee / Internet Archive — атрибуция по каждому клипу: платформа, название, канал/источник, диапазон; ссылка (sourceUrl) хранится только в manifest.json"
   }
  },
  "exercises": {
@@ -346,17 +346,14 @@
    ]
   },
   "atlas_stone_over_bar": {
-   "kind": "brick",
-   "ref": "atlas_stones",
-   "video": "brick/atlas_stones.mp4",
-   "poster": "brick/atlas_stones.webp",
+   "kind": "clip",
+   "ref": "manhood_stone_overbar_ia",
+   "video": "clip/manhood_stone_overbar_ia.mp4",
+   "poster": "clip/manhood_stone_overbar_ia.webp",
    "assets": [
-    "brick/atlas_stones.mp4",
-    "brick/atlas_stones.webp"
-   ],
-   "variant": true,
-   "note": "камень через планку (база: подъём камня)",
-   "noteEn": "stone over bar (stone lift base)"
+    "clip/manhood_stone_overbar_ia.mp4",
+    "clip/manhood_stone_overbar_ia.webp"
+   ]
   },
   "axle_deadlift": {
    "kind": "brick",
@@ -476,8 +473,8 @@
     "clip/circus_db_romanchuk.webp"
    ],
    "variant": true,
-   "note": "цирковая гантель: жим одной рукой (база: серия жимов)",
-   "noteEn": "circus dumbbell medley (one-arm press base)"
+   "note": "цирковая гантель: жим одной рукой (база для серии жимов)",
+   "noteEn": "circus dumbbell push press (base for medley)"
   },
   "circus_db_press": {
    "kind": "clip",
@@ -588,7 +585,7 @@
     "brick/snatch_deadlift.webp"
    ],
    "variant": true,
-   "note": "рывковый хват (база для рывка с дефицита)",
+   "note": "тяга рывковым хватом (база для рывка с дефицита)",
    "noteEn": "snatch-grip deadlift (deficit snatch base)"
   },
   "duck_walk": {
@@ -713,8 +710,8 @@
     "brick/hang_snatch.webp"
    ],
    "variant": true,
-   "note": "рывок с виса (высокий вис)",
-   "noteEn": "hang snatch (high hang)"
+   "note": "рывок с виса (база для высокого виса)",
+   "noteEn": "hang snatch (high hang base)"
   },
   "husafell_carry": {
    "kind": "brick",
@@ -756,43 +753,40 @@
    "noteEn": "split jerk (incl. recovery)"
   },
   "keg_load": {
-   "kind": "brick",
-   "ref": "sandbag_load",
-   "video": "brick/sandbag_load.mp4",
-   "poster": "brick/sandbag_load.webp",
+   "kind": "clip",
+   "ref": "keg_toss_odysee",
+   "video": "clip/keg_toss_odysee.mp4",
+   "poster": "clip/keg_toss_odysee.webp",
    "assets": [
-    "brick/sandbag_load.mp4",
-    "brick/sandbag_load.webp"
+    "clip/keg_toss_odysee.mp4",
+    "clip/keg_toss_odysee.webp"
    ],
    "variant": true,
-   "note": "загрузка бочки (база: загрузка мешка)",
-   "noteEn": "keg load (sandbag load base)"
+   "note": "загрузка бочки (база: подъём и бросок кеги)",
+   "noteEn": "keg load (keg lift and toss base)"
   },
   "keg_over_bar": {
-   "kind": "brick",
-   "ref": "sandbag_load",
-   "video": "brick/sandbag_load.mp4",
-   "poster": "brick/sandbag_load.webp",
+   "kind": "clip",
+   "ref": "keg_toss_odysee",
+   "video": "clip/keg_toss_odysee.mp4",
+   "poster": "clip/keg_toss_odysee.webp",
    "assets": [
-    "brick/sandbag_load.mp4",
-    "brick/sandbag_load.webp"
+    "clip/keg_toss_odysee.mp4",
+    "clip/keg_toss_odysee.webp"
    ],
    "variant": true,
-   "note": "бочка через планку (база: загрузка мешка)",
-   "noteEn": "keg over bar (sandbag load base)"
+   "note": "бочка через планку (база: бросок бочки вверх)",
+   "noteEn": "keg over bar (keg toss base)"
   },
   "keg_toss": {
-   "kind": "brick",
-   "ref": "sandbag_load",
-   "video": "brick/sandbag_load.mp4",
-   "poster": "brick/sandbag_load.webp",
+   "kind": "clip",
+   "ref": "keg_toss_odysee",
+   "video": "clip/keg_toss_odysee.mp4",
+   "poster": "clip/keg_toss_odysee.webp",
    "assets": [
-    "brick/sandbag_load.mp4",
-    "brick/sandbag_load.webp"
-   ],
-   "variant": true,
-   "note": "бросок бочки (база: подъём мешка)",
-   "noteEn": "keg toss (sandbag lift base)"
+    "clip/keg_toss_odysee.mp4",
+    "clip/keg_toss_odysee.webp"
+   ]
   },
   "kettlebell_swing": {
    "kind": "brick",
@@ -861,17 +855,14 @@
    ]
   },
   "natural_stone_shoulder": {
-   "kind": "brick",
-   "ref": "atlas_stones",
-   "video": "brick/atlas_stones.mp4",
-   "poster": "brick/atlas_stones.webp",
+   "kind": "clip",
+   "ref": "stone_shoulder_asc_ia",
+   "video": "clip/stone_shoulder_asc_ia.mp4",
+   "poster": "clip/stone_shoulder_asc_ia.webp",
    "assets": [
-    "brick/atlas_stones.mp4",
-    "brick/atlas_stones.webp"
-   ],
-   "variant": true,
-   "note": "камень на плечо (база: подъём камня)",
-   "noteEn": "stone to shoulder (atlas stone base)"
+    "clip/stone_shoulder_asc_ia.mp4",
+    "clip/stone_shoulder_asc_ia.webp"
+   ]
   },
   "ohp_seated": {
    "kind": "brick",
@@ -1408,33 +1399,6 @@
    "sourceRef": "kettlebell-alternating-renegade-row",
    "sourceFile": "brick/alternating_renegade_row.mp4",
    "sourceUrl": "https://brickgym.app/media/ex/alternating_renegade_row.mp4",
-   "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
-   "attribution": "Brick — brickgym.app (3D exercise animation; no watermark) (poster frame)",
-   "width": 480,
-   "height": 480
-  },
-  "brick/atlas_stones.mp4": {
-   "bytes": 173046,
-   "sha256": "cc065bfae387da4765f4963f43632f2ef38599d8544ed2eb8f6b1fba7d46bb6a",
-   "kind": "brick",
-   "bundle": true,
-   "sourceRef": "atlas-stone-lift",
-   "sourceFile": "media/ex/atlas_stones.mp4",
-   "sourceUrl": "https://brickgym.app/media/ex/atlas_stones.mp4",
-   "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
-   "attribution": "Brick — brickgym.app (3D exercise animation; no watermark)",
-   "width": 720,
-   "height": 720,
-   "durationSec": 4.7
-  },
-  "brick/atlas_stones.webp": {
-   "bytes": 6338,
-   "sha256": "ba2dc7dd3b19c02454b2b33848f9741020183bdaab7f7bbf748de43fc5fbc30e",
-   "kind": "poster",
-   "bundle": true,
-   "sourceRef": "atlas-stone-lift",
-   "sourceFile": "brick/atlas_stones.mp4",
-   "sourceUrl": "https://brickgym.app/media/ex/atlas_stones.mp4",
    "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
    "attribution": "Brick — brickgym.app (3D exercise animation; no watermark) (poster frame)",
    "width": 480,
@@ -2579,7 +2543,7 @@
    "sha256": "8ba2b3520271b66ef035c0605ce9bb40f979760db7db37d7067d0f4dfa2b5eeb",
    "kind": "clip",
    "bundle": true,
-   "sourceRef": "04eb07257838ff6181e73db6ff661715 @ 6.2–14.7s",
+   "sourceRef": "04eb07257838ff6181e73db6ff661715 @ 6.2–14.7 с",
    "sourceFile": "rutube:04eb07257838ff6181e73db6ff661715",
    "sourceUrl": "https://rutube.ru/video/04eb07257838ff6181e73db6ff661715/",
    "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
@@ -2593,7 +2557,7 @@
    "sha256": "d1a0336da20d635c7574e67c67b091fc3069281d2774d343e3cf1e8258f04905",
    "kind": "poster",
    "bundle": true,
-   "sourceRef": "04eb07257838ff6181e73db6ff661715 @ 6.2–14.7s",
+   "sourceRef": "04eb07257838ff6181e73db6ff661715 @ 6.2–14.7 с",
    "sourceFile": "clip/atlas_stone_stoltman.mp4",
    "sourceUrl": "https://rutube.ru/video/04eb07257838ff6181e73db6ff661715/",
    "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
@@ -2606,7 +2570,7 @@
    "sha256": "d867f59098cf768063b391bc9bac16771c1c9f0a339d7d260bec39b0d015bef0",
    "kind": "clip",
    "bundle": true,
-   "sourceRef": "188432fd3eb0bdeab153b24aaa19093f @ 18–26s",
+   "sourceRef": "188432fd3eb0bdeab153b24aaa19093f @ 18–26 с",
    "sourceFile": "rutube:188432fd3eb0bdeab153b24aaa19093f",
    "sourceUrl": "https://rutube.ru/video/188432fd3eb0bdeab153b24aaa19093f/",
    "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
@@ -2620,7 +2584,7 @@
    "sha256": "da77197af1781987c6b43bc2357c1ee329e9fb89cfb7cf6555cda7a96c1b92a8",
    "kind": "poster",
    "bundle": true,
-   "sourceRef": "188432fd3eb0bdeab153b24aaa19093f @ 18–26s",
+   "sourceRef": "188432fd3eb0bdeab153b24aaa19093f @ 18–26 с",
    "sourceFile": "clip/car_deadlift_scl.mp4",
    "sourceUrl": "https://rutube.ru/video/188432fd3eb0bdeab153b24aaa19093f/",
    "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
@@ -2633,7 +2597,7 @@
    "sha256": "c82e6918fe80960e554b6824984824991945fd97885cae2c8c34ed5c5997f4a1",
    "kind": "clip",
    "bundle": true,
-   "sourceRef": "188432fd3eb0bdeab153b24aaa19093f @ 37.5–45.5s",
+   "sourceRef": "188432fd3eb0bdeab153b24aaa19093f @ 37.5–45.5 с",
    "sourceFile": "rutube:188432fd3eb0bdeab153b24aaa19093f",
    "sourceUrl": "https://rutube.ru/video/188432fd3eb0bdeab153b24aaa19093f/",
    "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
@@ -2647,7 +2611,7 @@
    "sha256": "e89166f34991976762c8d1e9385620a9be22bcaa237aacb189a688d4405443b4",
    "kind": "poster",
    "bundle": true,
-   "sourceRef": "188432fd3eb0bdeab153b24aaa19093f @ 37.5–45.5s",
+   "sourceRef": "188432fd3eb0bdeab153b24aaa19093f @ 37.5–45.5 с",
    "sourceFile": "clip/car_deadlift_side_scl.mp4",
    "sourceUrl": "https://rutube.ru/video/188432fd3eb0bdeab153b24aaa19093f/",
    "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
@@ -2660,7 +2624,7 @@
    "sha256": "92fc20993c3697fad5f35840434493f23184a096d4144f2d82c88c7db21cfc01",
    "kind": "clip",
    "bundle": true,
-   "sourceRef": "1ffee405cda54a79fcff9a68d9b8d5ea @ 8.5–16.5s",
+   "sourceRef": "1ffee405cda54a79fcff9a68d9b8d5ea @ 8.5–16.5 с",
    "sourceFile": "rutube:1ffee405cda54a79fcff9a68d9b8d5ea",
    "sourceUrl": "https://rutube.ru/video/1ffee405cda54a79fcff9a68d9b8d5ea/",
    "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
@@ -2674,7 +2638,7 @@
    "sha256": "7af68f0aa9be92b7903e897009f9350deaae16d3145949eb59f963b5c00f9752",
    "kind": "poster",
    "bundle": true,
-   "sourceRef": "1ffee405cda54a79fcff9a68d9b8d5ea @ 8.5–16.5s",
+   "sourceRef": "1ffee405cda54a79fcff9a68d9b8d5ea @ 8.5–16.5 с",
    "sourceFile": "clip/circus_db_romanchuk.mp4",
    "sourceUrl": "https://rutube.ru/video/1ffee405cda54a79fcff9a68d9b8d5ea/",
    "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
@@ -2687,7 +2651,7 @@
    "sha256": "32f60afdb9d8eeca8ce22588df11f953bd280952989c0a6775c3b4e4f58f6e1f",
    "kind": "clip",
    "bundle": true,
-   "sourceRef": "cf0a3eff80535cd5b2ea52124b8fd815 @ 21.5–29.5s",
+   "sourceRef": "cf0a3eff80535cd5b2ea52124b8fd815 @ 21.5–29.5 с",
    "sourceFile": "rutube:cf0a3eff80535cd5b2ea52124b8fd815",
    "sourceUrl": "https://rutube.ru/video/cf0a3eff80535cd5b2ea52124b8fd815/",
    "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
@@ -2701,11 +2665,92 @@
    "sha256": "dce9d74dfe3d837fc3cc6dd269d664506d078bc39675f3971b2340c4c100fdbe",
    "kind": "poster",
    "bundle": true,
-   "sourceRef": "cf0a3eff80535cd5b2ea52124b8fd815 @ 21.5–29.5s",
+   "sourceRef": "cf0a3eff80535cd5b2ea52124b8fd815 @ 21.5–29.5 с",
    "sourceFile": "clip/conan_wheel_esm.mp4",
    "sourceUrl": "https://rutube.ru/video/cf0a3eff80535cd5b2ea52124b8fd815/",
    "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
    "attribution": "Rutube: «NEW Conan's Wheel WORLD RECORD! | Europe's Strongest Man 2023» — Абстрактные Эхо (реальный фрагмент 21.5–29.5 с, без звука; атрибуция сохранена) (poster frame)",
+   "width": 480,
+   "height": 270
+  },
+  "clip/keg_toss_odysee.mp4": {
+   "bytes": 2290755,
+   "sha256": "e00df3a3c74b72c49a7ddf1dab975db5a7f322db5a1ec5ad3899f4f79e5e123e",
+   "kind": "clip",
+   "bundle": true,
+   "sourceRef": "odysee:5cfbafaa0a82952e3e7009b1d5428612cf9f0b28 @ 3.2–9.4 с",
+   "sourceFile": "odysee:5cfbafaa0a82952e3e7009b1d5428612cf9f0b28",
+   "sourceUrl": "https://odysee.com/@GreenHornMotorSports:8/some-keg-toss-for-conditioning-after-a:5",
+   "license": "Odysee — @GreenHornMotorSports (лицензия не указана; личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Odysee: «some keg toss for conditioning after a strongman day #shorts #kegtoss #strongman #highlandgames» — @GreenHornMotorSports (Odysee) (реальный фрагмент 3.2–9.4 с, без звука; атрибуция сохранена)",
+   "width": 608,
+   "height": 1080,
+   "durationSec": 6.2
+  },
+  "clip/keg_toss_odysee.webp": {
+   "bytes": 26978,
+   "sha256": "ea7c816105f8157e4fb245dc6570ad578ef25ca2a472633ddbcd761fa4ba4596",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "odysee:5cfbafaa0a82952e3e7009b1d5428612cf9f0b28 @ 3.2–9.4 с",
+   "sourceFile": "clip/keg_toss_odysee.mp4",
+   "sourceUrl": "https://odysee.com/@GreenHornMotorSports:8/some-keg-toss-for-conditioning-after-a:5",
+   "license": "Odysee — @GreenHornMotorSports (лицензия не указана; личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Odysee: «some keg toss for conditioning after a strongman day #shorts #kegtoss #strongman #highlandgames» — @GreenHornMotorSports (Odysee) (реальный фрагмент 3.2–9.4 с, без звука; атрибуция сохранена) (poster frame)",
+   "width": 270,
+   "height": 480
+  },
+  "clip/manhood_stone_overbar_ia.mp4": {
+   "bytes": 1052453,
+   "sha256": "55c987c2fde3d56438731b4559f34a1f448b5fc99090f2fdfbfbe394b7f3be5c",
+   "kind": "clip",
+   "bundle": true,
+   "sourceRef": "archive.org:2017ArnoldStrongmanClassicWeightOverBar4K @ 35.5–42.5 с",
+   "sourceFile": "archive.org:2017ArnoldStrongmanClassicWeightOverBar4K",
+   "sourceUrl": "https://archive.org/details/2017ArnoldStrongmanClassicWeightOverBar4K",
+   "license": "Internet Archive — opensource_movies (лицензия не указана; личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Internet Archive: «2017 Arnold Strongman Classic — Manhood Stone (Rogue Record Breakers)» — Internet Archive (archive.org/details/2017ArnoldStrongmanClassicWeightOverBar4K) (реальный фрагмент 35.5–42.5 с, без звука; атрибуция сохранена)",
+   "width": 1280,
+   "height": 540,
+   "durationSec": 7.01
+  },
+  "clip/manhood_stone_overbar_ia.webp": {
+   "bytes": 13556,
+   "sha256": "15ff94ffeb1136ca053b6afd4d2d7d9989bab9326753848b3637ad5aaec1ddbb",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "archive.org:2017ArnoldStrongmanClassicWeightOverBar4K @ 35.5–42.5 с",
+   "sourceFile": "clip/manhood_stone_overbar_ia.mp4",
+   "sourceUrl": "https://archive.org/details/2017ArnoldStrongmanClassicWeightOverBar4K",
+   "license": "Internet Archive — opensource_movies (лицензия не указана; личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Internet Archive: «2017 Arnold Strongman Classic — Manhood Stone (Rogue Record Breakers)» — Internet Archive (archive.org/details/2017ArnoldStrongmanClassicWeightOverBar4K) (реальный фрагмент 35.5–42.5 с, без звука; атрибуция сохранена) (poster frame)",
+   "width": 480,
+   "height": 202
+  },
+  "clip/stone_shoulder_asc_ia.mp4": {
+   "bytes": 1175955,
+   "sha256": "93d33f35c14c1633bb18dc468febd0d0d6199f23f076b4c9a5af9ab72ab9f34b",
+   "kind": "clip",
+   "bundle": true,
+   "sourceRef": "archive.org:2024-03-02-10-25-22 @ 5:16:27–5:16:36 (18987–18996 с стрима)",
+   "sourceFile": "archive.org:2024-03-02-10-25-22",
+   "sourceUrl": "https://archive.org/details/2024-03-02-10-25-22",
+   "license": "Internet Archive — 2024 ARNOLD STRONGMAN CLASSIC DAY 2 FULL EVENT (лицензия не указана; личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Internet Archive: «2024 ARNOLD STRONGMAN CLASSIC DAY 2 FULL EVENT — Event 5 Stone Medley» — Internet Archive (archive.org/details/2024-03-02-10-25-22) (реальный фрагмент 5:16:27–5:16:36 (18987–18996 с стрима), без звука; атрибуция сохранена)",
+   "width": 960,
+   "height": 540,
+   "durationSec": 8.6
+  },
+  "clip/stone_shoulder_asc_ia.webp": {
+   "bytes": 10880,
+   "sha256": "a1522d4a750dcc861f0e47564dde91c78ad2798513315a41fb89016b3517aa3f",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "archive.org:2024-03-02-10-25-22 @ 5:16:27–5:16:36 (18987–18996 с стрима)",
+   "sourceFile": "clip/stone_shoulder_asc_ia.mp4",
+   "sourceUrl": "https://archive.org/details/2024-03-02-10-25-22",
+   "license": "Internet Archive — 2024 ARNOLD STRONGMAN CLASSIC DAY 2 FULL EVENT (лицензия не указана; личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Internet Archive: «2024 ARNOLD STRONGMAN CLASSIC DAY 2 FULL EVENT — Event 5 Stone Medley» — Internet Archive (archive.org/details/2024-03-02-10-25-22) (реальный фрагмент 5:16:27–5:16:36 (18987–18996 с стрима), без звука; атрибуция сохранена) (poster frame)",
    "width": 480,
    "height": 270
   },
@@ -2714,7 +2759,7 @@
    "sha256": "a5a0d04062a9872040c0f8e15c99bc6f52bd0180d6296ee76df9dcb07f1be58e",
    "kind": "clip",
    "bundle": true,
-   "sourceRef": "f60df6d8a18b0b621dbacefc220370f0 @ 6.5–14.5s",
+   "sourceRef": "f60df6d8a18b0b621dbacefc220370f0 @ 6.5–14.5 с",
    "sourceFile": "rutube:f60df6d8a18b0b621dbacefc220370f0",
    "sourceUrl": "https://rutube.ru/video/f60df6d8a18b0b621dbacefc220370f0/",
    "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
@@ -2728,7 +2773,7 @@
    "sha256": "f04a741a087bd30990a8cbe5fdbb2f67945ec1ffd50024982e200c69fdc1c807",
    "kind": "poster",
    "bundle": true,
-   "sourceRef": "f60df6d8a18b0b621dbacefc220370f0 @ 6.5–14.5s",
+   "sourceRef": "f60df6d8a18b0b621dbacefc220370f0 @ 6.5–14.5 с",
    "sourceFile": "clip/truck_pull_tula.mp4",
    "sourceUrl": "https://rutube.ru/video/f60df6d8a18b0b621dbacefc220370f0/",
    "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",

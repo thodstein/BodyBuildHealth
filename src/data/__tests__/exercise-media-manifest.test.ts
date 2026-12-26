@@ -15,16 +15,16 @@ const ROOT = path.resolve(__dirname, '..', '..', '..');
 const SRC = path.join(ROOT, 'assets-src', 'exercise-media');
 
 describe('exercise-media: 121 упражнение ТА/стронга обеспечено локальным видео/3D-анимацией', () => {
-  it('карта покрывает ровно 121 id: 28 namnq + 66 brick + 19 talktofit + 8 clip', () => {
+  it('карта покрывает ровно 121 id: 28 namnq + 61 brick + 19 talktofit + 13 clip', () => {
     const ids = listAllInstructionSummaries().map((s) => s.id);
     expect(STRENGTH_EXERCISE_MEDIA_TOTAL).toBe(121);
     expect(Object.keys(STRENGTH_EXERCISE_MEDIA_MAP).sort()).toEqual(ids.slice().sort());
 
     const refs = Object.entries(STRENGTH_EXERCISE_MEDIA_MAP);
     expect(refs.filter(([, r]) => r.kind === 'namnq')).toHaveLength(28);
-    expect(refs.filter(([, r]) => r.kind === 'brick')).toHaveLength(66);
+    expect(refs.filter(([, r]) => r.kind === 'brick')).toHaveLength(61);
     expect(refs.filter(([, r]) => r.kind === 'talktofit')).toHaveLength(19);
-    expect(refs.filter(([, r]) => r.kind === 'clip')).toHaveLength(8);
+    expect(refs.filter(([, r]) => r.kind === 'clip')).toHaveLength(13);
     expect(refs.filter(([, r]) => !['namnq', 'brick', 'talktofit', 'clip'].includes(r.kind))).toHaveLength(0);
 
     for (const [id, r] of refs) {
@@ -57,10 +57,12 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
         expect(videoMeta.kind, id).toBe('clip');
         expect(r.video, id).toBe(`clip/${r.ref}.mp4`);
         expect(r.poster, id).toBe(`clip/${r.ref}.webp`);
-        expect(videoMeta.attribution, id).toContain('Rutube:');
+        expect(videoMeta.attribution, id).toMatch(/^(Rutube|Odysee|Internet Archive):/);
         expect(videoMeta.attribution, id).toContain('реальный фрагмент');
         expect(videoMeta.attribution, id).toContain('без звука');
-        expect(videoMeta.license, id).toContain('Rutube');
+        expect(videoMeta.attribution, id).toContain('атрибуция сохранена');
+        expect(videoMeta.license, id).toContain('личное использование');
+        expect(videoMeta.license, id).not.toMatch(/CC0|MIT/);
       } else {
         expect(videoMeta.kind, id).toBe('namnq');
         expect(r.video, id).toBe(`namnq/${r.ref}.mp4`);
@@ -139,13 +141,38 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
       ref: 'atlas_stone_stoltman',
     });
     expect(STRENGTH_EXERCISE_MEDIA_MAP.stone_lift).toMatchObject({ kind: 'clip', ref: 'atlas_stone_stoltman' });
-    // для бочки чистого источника нет — Brick-база с честным пояснением
-    expect(STRENGTH_EXERCISE_MEDIA_MAP.keg_load).toMatchObject({ kind: 'brick', ref: 'sandbag_load', variant: true });
-    expect(STRENGTH_EXERCISE_MEDIA_MAP.natural_stone_shoulder).toMatchObject({
-      kind: 'brick',
-      ref: 'atlas_stones',
+    // реальные клипы бочки (Odysee) и камней (Internet Archive)
+    expect(STRENGTH_EXERCISE_MEDIA_MAP.keg_toss).toMatchObject({
+      kind: 'clip',
+      ref: 'keg_toss_odysee',
+      video: 'clip/keg_toss_odysee.mp4',
+    });
+    expect(STRENGTH_EXERCISE_MEDIA_MAP.keg_toss.variant).toBeFalsy();
+    expect(STRENGTH_EXERCISE_MEDIA_MAP.keg_over_bar).toMatchObject({
+      kind: 'clip',
+      ref: 'keg_toss_odysee',
       variant: true,
     });
+    expect(STRENGTH_EXERCISE_MEDIA_MAP.keg_load).toMatchObject({
+      kind: 'clip',
+      ref: 'keg_toss_odysee',
+      variant: true,
+    });
+    expect(STRENGTH_EXERCISE_MEDIA_MAP.atlas_stone_over_bar).toMatchObject({
+      kind: 'clip',
+      ref: 'manhood_stone_overbar_ia',
+      video: 'clip/manhood_stone_overbar_ia.mp4',
+    });
+    expect(STRENGTH_EXERCISE_MEDIA_MAP.atlas_stone_over_bar.variant).toBeFalsy();
+    expect(STRENGTH_EXERCISE_MEDIA_MAP.natural_stone_shoulder).toMatchObject({
+      kind: 'clip',
+      ref: 'stone_shoulder_asc_ia',
+      video: 'clip/stone_shoulder_asc_ia.mp4',
+    });
+    expect(STRENGTH_EXERCISE_MEDIA_MAP.natural_stone_shoulder.variant).toBeFalsy();
+    expect(STRENGTH_EXERCISE_MEDIA_MAP.sandbag_load).toMatchObject({ kind: 'brick', ref: 'sandbag_load' });
+    // brick atlas_stones больше не используется (все 4 упражнения — реальные клипы)
+    expect(Object.keys(EXERCISE_MEDIA_ASSET_METADATA).some((rel) => rel.startsWith('brick/atlas_stones'))).toBe(false);
     // MoveKit, motion и gymvisual полностью выведены
     expect(Object.values(STRENGTH_EXERCISE_MEDIA_MAP).some((r) => r.kind === 'movekit')).toBe(false);
     expect(Object.values(STRENGTH_EXERCISE_MEDIA_MAP).some((r) => (r as { kind: string }).kind === 'motion')).toBe(
@@ -156,28 +183,30 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
     );
   });
 
-  it('файлы в assets-src существуют: байты/sha256/сигнатуры MP4 и WebP; бандл 179 файлов', () => {
+  it('файлы в assets-src существуют: байты/sha256/сигнатуры MP4 и WebP; бандл 183 файла', () => {
     const videoFiles = new Set<string>();
     const posterFiles = new Set<string>();
     for (const r of Object.values(STRENGTH_EXERCISE_MEDIA_MAP)) {
       videoFiles.add(r.video);
       posterFiles.add(r.poster);
     }
-    // уникальные видео: 27 namnq + 44 brick + 12 talktofit + 6 clip = 89
-    expect(videoFiles.size).toBe(89);
-    expect(posterFiles.size).toBe(90);
+    // уникальные видео: 27 namnq + 43 brick + 12 talktofit + 9 clip = 91
+    expect(videoFiles.size).toBe(91);
+    expect(posterFiles.size).toBe(92);
     expect(STRENGTH_EXERCISE_MEDIA_MAP.deadlift_max.video).toBe(STRENGTH_EXERCISE_MEDIA_MAP.deadlift.video);
     expect(STRENGTH_EXERCISE_MEDIA_MAP.deficit_clean.video).toBe(STRENGTH_EXERCISE_MEDIA_MAP.deficit_pull.video);
     expect(STRENGTH_EXERCISE_MEDIA_MAP.stone_lift.video).toBe(STRENGTH_EXERCISE_MEDIA_MAP.atlas_stone_load.video);
     expect(STRENGTH_EXERCISE_MEDIA_MAP.circus_db_press.video).toBe(STRENGTH_EXERCISE_MEDIA_MAP.circus_db_medley.video);
+    expect(STRENGTH_EXERCISE_MEDIA_MAP.keg_toss.video).toBe(STRENGTH_EXERCISE_MEDIA_MAP.keg_over_bar.video);
+    expect(STRENGTH_EXERCISE_MEDIA_MAP.keg_toss.video).toBe(STRENGTH_EXERCISE_MEDIA_MAP.keg_load.video);
     expect(STRENGTH_EXERCISE_MEDIA_MAP.squat.video).not.toBe(STRENGTH_EXERCISE_MEDIA_MAP.pause_squat.video);
 
     const expectedBundle = new Set([...videoFiles, ...posterFiles]);
-    expect(EXERCISE_MEDIA_BUNDLE_PATHS.length).toBe(179);
+    expect(EXERCISE_MEDIA_BUNDLE_PATHS.length).toBe(183);
     expect(new Set(EXERCISE_MEDIA_BUNDLE_PATHS)).toEqual(expectedBundle);
-    expect(EXERCISE_MEDIA_BUNDLE_VIDEO_COUNT).toBe(89);
-    expect(EXERCISE_MEDIA_BUNDLE_POSTER_COUNT).toBe(90);
-    expect(Object.keys(EXERCISE_MEDIA_ASSET_METADATA).length).toBe(179);
+    expect(EXERCISE_MEDIA_BUNDLE_VIDEO_COUNT).toBe(91);
+    expect(EXERCISE_MEDIA_BUNDLE_POSTER_COUNT).toBe(92);
+    expect(Object.keys(EXERCISE_MEDIA_ASSET_METADATA).length).toBe(183);
 
     let bundleBytes = 0;
     let totalBytes = 0;
@@ -203,8 +232,8 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
       bundleBytes += meta.bytes;
       totalBytes += meta.bytes;
     }
-    expect(bundleBytes).toBeLessThan(29 * 1024 * 1024);
-    expect(totalBytes).toBeLessThan(29 * 1024 * 1024);
+    expect(bundleBytes).toBeLessThan(33 * 1024 * 1024);
+    expect(totalBytes).toBeLessThan(33 * 1024 * 1024);
     expect(EXERCISE_MEDIA_PUBLIC_BASE).toBe('/exercise-media');
 
     const brickVideos = new Set(
@@ -212,7 +241,7 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
         .filter(([, r]) => r.kind === 'brick')
         .map(([, r]) => r.video),
     );
-    expect(brickVideos.size).toBe(44);
+    expect(brickVideos.size).toBe(43);
     for (const rel of brickVideos) {
       const m = EXERCISE_MEDIA_ASSET_METADATA[rel];
       expect(m.kind, rel).toBe('brick');
@@ -229,7 +258,7 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
     }
   });
 
-  it('talktofit: 19 упр. ← 12 клипов 720×720 (MIT); clip: 8 упр. ← 6 реальных фрагментов 480p', () => {
+  it('talktofit: 19 упр. ← 12 клипов 720×720 (MIT); clip: 13 упр. ← 9 реальных фрагментов 480p+', () => {
     const talktofit = Object.entries(STRENGTH_EXERCISE_MEDIA_MAP).filter(([, r]) => r.kind === 'talktofit');
     expect(talktofit).toHaveLength(19);
     expect(talktofit.map(([id]) => id).sort()).toEqual(
@@ -273,48 +302,127 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
     }
 
     const clip = Object.entries(STRENGTH_EXERCISE_MEDIA_MAP).filter(([, r]) => r.kind === 'clip');
-    expect(clip).toHaveLength(8);
+    expect(clip).toHaveLength(13);
     expect(clip.map(([id]) => id).sort()).toEqual(
       [
         'atlas_stone_load',
+        'atlas_stone_over_bar',
         'car_deadlift_18',
         'car_deadlift_side',
         'circus_db_medley',
         'circus_db_press',
         'conan_wheel',
+        'keg_load',
+        'keg_over_bar',
+        'keg_toss',
+        'natural_stone_shoulder',
         'stone_lift',
         'truck_pull',
       ].sort(),
     );
     const clipVideos = new Set(clip.map(([, r]) => r.video));
-    expect(clipVideos.size).toBe(6);
+    expect(clipVideos.size).toBe(9);
     for (const rel of clipVideos) {
       const m = EXERCISE_MEDIA_ASSET_METADATA[rel];
       expect(m.kind, rel).toBe('clip');
-      expect(m.height, rel).toBe(480);
-      expect(m.width, rel).toBeGreaterThanOrEqual(640);
+      expect(m.height, rel).toBeGreaterThanOrEqual(480);
+      expect(Math.min(m.width!, m.height!), rel).toBeGreaterThanOrEqual(480);
       expect(m.width! % 2, rel).toBe(0);
+      expect(m.height! % 2, rel).toBe(0);
       expect(m.durationSec, rel).toBeGreaterThan(6);
       expect(m.durationSec, rel).toBeLessThan(10);
-      expect(m.attribution, rel).toContain('Rutube:');
+      expect(m.attribution, rel).toMatch(/^(Rutube|Odysee|Internet Archive):/);
       expect(m.attribution, rel).toContain('реальный фрагмент');
+      expect(m.license, rel).toContain('личное использование');
       const p = EXERCISE_MEDIA_ASSET_METADATA[rel.replace(/\.mp4$/, '.webp')];
-      expect(p.width, rel).toBe(480);
-      expect(p.height, rel).toBeGreaterThanOrEqual(260);
-      expect(p.height, rel).toBeLessThanOrEqual(370);
+      expect(Math.max(p.width!, p.height!), rel).toBeGreaterThanOrEqual(470);
+      expect(Math.max(p.width!, p.height!), rel).toBeLessThanOrEqual(490);
       const videoAspect = m.width! / m.height!;
       const posterAspect = p.width! / p.height!;
       expect(Math.abs(videoAspect - posterAspect) / posterAspect, rel).toBeLessThanOrEqual(0.02);
-      expect(p.attribution, rel).toContain('Rutube:');
+      expect(p.attribution, rel).toMatch(/^(Rutube|Odysee|Internet Archive):/);
     }
+    // новые клипы волны 5: вертикальная кега (Odysee), широкий Manhood Stone и Stone Medley (Internet Archive)
+    const keg = EXERCISE_MEDIA_ASSET_METADATA['clip/keg_toss_odysee.mp4'];
+    expect(keg.width).toBe(608);
+    expect(keg.height).toBe(1080);
+    expect(keg.attribution.startsWith('Odysee:')).toBe(true);
+    const kegPoster = EXERCISE_MEDIA_ASSET_METADATA['clip/keg_toss_odysee.webp'];
+    expect(kegPoster.width).toBe(270);
+    expect(kegPoster.height).toBe(480);
+    const overbar = EXERCISE_MEDIA_ASSET_METADATA['clip/manhood_stone_overbar_ia.mp4'];
+    expect(overbar.width).toBe(1280);
+    expect(overbar.height).toBe(540);
+    expect(overbar.attribution.startsWith('Internet Archive:')).toBe(true);
+    expect(overbar.attribution).toContain('Manhood Stone');
+    const overbarPoster = EXERCISE_MEDIA_ASSET_METADATA['clip/manhood_stone_overbar_ia.webp'];
+    expect(overbarPoster.width).toBe(480);
+    expect(overbarPoster.height).toBe(202);
+    const shoulder = EXERCISE_MEDIA_ASSET_METADATA['clip/stone_shoulder_asc_ia.mp4'];
+    expect(shoulder.width).toBe(960);
+    expect(shoulder.height).toBe(540);
+    expect(shoulder.attribution.startsWith('Internet Archive:')).toBe(true);
+    expect(shoulder.attribution).toContain('Stone Medley');
+    const shoulderPoster = EXERCISE_MEDIA_ASSET_METADATA['clip/stone_shoulder_asc_ia.webp'];
+    expect(shoulderPoster.width).toBe(480);
+    expect(shoulderPoster.height).toBe(270);
 
-    // постеры: 90 = 28 namnq + 44 brick + 12 talktofit + 6 clip
+    // постеры: 92 = 28 namnq + 43 brick + 12 talktofit + 9 clip
     const posters = Object.entries(EXERCISE_MEDIA_ASSET_METADATA).filter(([, m]) => m.kind === 'poster');
-    expect(posters).toHaveLength(90);
-    expect(Object.entries(EXERCISE_MEDIA_ASSET_METADATA).filter(([, m]) => m.kind === 'brick')).toHaveLength(44);
+    expect(posters).toHaveLength(92);
+    expect(Object.entries(EXERCISE_MEDIA_ASSET_METADATA).filter(([, m]) => m.kind === 'brick')).toHaveLength(43);
     expect(Object.entries(EXERCISE_MEDIA_ASSET_METADATA).filter(([, m]) => m.kind === 'talktofit')).toHaveLength(12);
-    expect(Object.entries(EXERCISE_MEDIA_ASSET_METADATA).filter(([, m]) => m.kind === 'clip')).toHaveLength(6);
+    expect(Object.entries(EXERCISE_MEDIA_ASSET_METADATA).filter(([, m]) => m.kind === 'clip')).toHaveLength(9);
     expect(Object.entries(EXERCISE_MEDIA_ASSET_METADATA).filter(([, m]) => m.kind === 'namnq')).toHaveLength(27);
+  });
+
+  it('clip-платформы: attribution ↔ sourceUrl, лицензии и счётчики по платформам', () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(SRC, 'manifest.json'), 'utf8')) as {
+      sources: { clip: { license: string; attribution: string } };
+      exercises: Record<string, { kind: string; ref: string; video: string }>;
+      assets: Record<
+        string,
+        { kind: string; sourceUrl: string; license: string; attribution: string; sourceRef: string }
+      >;
+    };
+    expect(manifest.sources.clip.license).toContain('Rutube / Odysee / Internet Archive');
+    expect(manifest.sources.clip.license).toContain('личное использование');
+    expect(manifest.sources.clip.attribution).toContain('sourceUrl');
+    const hostPrefix: Array<[RegExp, string]> = [
+      [/^https?:\/\/(?:www\.)?rutube\.ru\//, 'Rutube:'],
+      [/^https?:\/\/(?:www\.)?odysee\.com\//, 'Odysee:'],
+      [/^https?:\/\/(?:www\.)?archive\.org\//, 'Internet Archive:'],
+    ];
+    const clipRefs = new Map<string, string>(); // ref -> platform prefix
+    for (const [rel, a] of Object.entries(manifest.assets)) {
+      if (!(a.kind === 'clip' || rel.startsWith('clip/'))) continue;
+      const platform = hostPrefix.find(([re]) => re.test(a.sourceUrl));
+      expect(platform, `${rel}: платформа sourceUrl ${a.sourceUrl}`).toBeTruthy();
+      const prefix = platform![1];
+      expect(a.attribution.startsWith(prefix), `${rel}: attribution «${a.attribution.slice(0, 40)}»`).toBe(true);
+      expect(a.license, rel).toContain('личное использование');
+      expect(a.attribution, rel).toContain('реальный фрагмент');
+      expect(a.attribution, rel).toContain('без звука');
+      expect(a.sourceRef.length, rel).toBeGreaterThan(5);
+      if (a.kind === 'clip') clipRefs.set(rel.replace(/^clip\//, '').replace(/\.mp4$/, ''), prefix);
+    }
+    const byPlatform: Record<string, { clips: number; exercises: number; refs: string[] }> = {};
+    for (const [id, e] of Object.entries(manifest.exercises)) {
+      if (e.kind !== 'clip') continue;
+      const prefix = clipRefs.get(e.ref);
+      expect(prefix, `${id}: нет платформы для ref ${e.ref}`).toBeTruthy();
+      const bucket = (byPlatform[prefix!] ||= { clips: 0, exercises: 0, refs: [] });
+      bucket.exercises++;
+      if (!bucket.refs.includes(e.ref)) {
+        bucket.refs.push(e.ref);
+        bucket.clips++;
+      }
+    }
+    expect(Object.fromEntries(Object.entries(byPlatform).map(([k, v]) => [k, [v.clips, v.exercises]]))).toEqual({
+      'Rutube:': [6, 8],
+      'Odysee:': [1, 3],
+      'Internet Archive:': [2, 2],
+    });
   });
 
   it('UI-данные без внешних URL; у каждого ассета есть лицензия и атрибуция источника', () => {
@@ -332,7 +440,7 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
       if (meta.kind === 'namnq') expect(meta.attribution, rel).toContain('CC0-1.0');
       else if (meta.kind === 'brick') expect(meta.attribution, rel).toContain('Brick — brickgym.app');
       else if (meta.kind === 'talktofit') expect(meta.attribution, rel).toContain('TalkToFit 3D Exercises');
-      else if (meta.kind === 'clip') expect(meta.attribution, rel).toContain('Rutube:');
+      else if (meta.kind === 'clip') expect(meta.attribution, rel).toMatch(/^(Rutube|Odysee|Internet Archive):/);
     }
   });
 });

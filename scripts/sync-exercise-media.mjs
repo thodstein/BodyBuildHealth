@@ -7,7 +7,8 @@
  *
  * Состав бандла (bundle=true):
  *   - основное видео на упражнение: namnq/<slug>.mp4 (CC0), brick/<name>.mp4 (3D Brick 720×720, без watermark),
- *     talktofit/<slug>.mp4 (3D TalkToFit, MIT, 720×720) или clip/<key>.mp4 (реальный видеофрагмент Rutube);
+ *     talktofit/<slug>.mp4 (3D TalkToFit, MIT, 720×720) или clip/<key>.mp4 (реальный видеофрагмент
+ *     Rutube/Odysee/Internet Archive);
  *   - постер: posters/<id>.webp (namnq), brick/<name>.webp, talktofit/<slug>.webp или clip/<key>.webp.
  *
  * Команды:
@@ -38,12 +39,36 @@ const UI_DATA_FILES = [
   'src/data/exercise-media-bundle.ts',
 ];
 const EXERCISE_COUNT = 121;
-const EXPECTED_KIND_COUNTS = { namnq: 28, brick: 66, talktofit: 19, clip: 8 };
+const EXPECTED_KIND_COUNTS = { namnq: 28, brick: 61, talktofit: 19, clip: 13 };
 const KINDS = new Set(Object.keys(EXPECTED_KIND_COUNTS));
 const ASSET_KINDS = new Set(['namnq', 'brick', 'talktofit', 'clip', 'poster']);
 const SAFE_REL = /^(namnq|brick|talktofit|clip|posters)\/[A-Za-z0-9._/-]+$/;
 const VIDEO_KINDS = new Set(['namnq', 'brick', 'talktofit', 'clip']);
 const MAX_REMOTE_BYTES = 8 * 1024 * 1024;
+const CLIP_PLATFORMS = [
+  [/^https?:\/\/(?:www\.)?rutube\.ru\//i, 'Rutube:'],
+  [/^https?:\/\/(?:www\.)?odysee\.com\//i, 'Odysee:'],
+  [/^https?:\/\/(?:www\.)?archive\.org\//i, 'Internet Archive:'],
+];
+
+/** Проверяет, что clip-ассет (и его постер) честно указывает платформу/статус/атрибуцию. */
+function checkClipMeta(rel, a, errors) {
+  const platform = CLIP_PLATFORMS.find(([re]) => re.test(a.sourceUrl || ''));
+  if (!platform) {
+    errors.push(`asset ${rel}: неизвестная платформа clip (${a.sourceUrl || 'нет sourceUrl'})`);
+  } else if (!String(a.attribution || '').startsWith(platform[1])) {
+    errors.push(`asset ${rel}: attribution должен начинаться с «${platform[1]}» (платформа из sourceUrl)`);
+  }
+  if (!/личное использование/i.test(a.license || '')) {
+    errors.push(`asset ${rel}: clip license должен содержать «личное использование»`);
+  }
+  if (!/реальный фрагмент/i.test(a.attribution || '')) {
+    errors.push(`asset ${rel}: clip attribution без «реальный фрагмент»`);
+  }
+  if (!/без звука/i.test(a.attribution || '')) {
+    errors.push(`asset ${rel}: clip attribution без «без звука»`);
+  }
+}
 
 const args = new Set(process.argv.slice(2));
 const mode = args.has('--from-repo')
@@ -158,6 +183,9 @@ function validateManifestShape(m) {
     if (!ASSET_KINDS.has(a.kind)) errors.push(`asset ${rel}: kind`);
     if (typeof a.bundle !== 'boolean') errors.push(`asset ${rel}: bundle`);
     if (!a.sourceUrl || !a.license || !a.attribution) errors.push(`asset ${rel}: sourceUrl/license/attribution`);
+    if (a.kind === 'clip' || (a.kind === 'poster' && rel.startsWith('clip/'))) {
+      checkClipMeta(rel, a, errors);
+    }
   }
   return errors;
 }
@@ -276,10 +304,14 @@ function checkManifest(m) {
         errors.push(`asset ${rel}: нет MP4-сигнатуры ftyp`);
       if (!finitePositive(a.durationSec)) errors.push(`asset ${rel}: нет durationSec > 0`);
       if (!VIDEO_KINDS.has(a.kind)) errors.push(`asset ${rel}: видео kind ${a.kind}`);
+      const dir = rel.split('/')[0];
+      if (a.kind !== dir) errors.push(`asset ${rel}: видео kind ${a.kind} != каталогу ${dir}`);
     } else if (/\.webp$/i.test(rel)) {
       if (buf.length < 12 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP') {
         errors.push(`asset ${rel}: нет WebP-сигнатуры RIFF/WEBP`);
       }
+      if (a.kind !== 'poster') errors.push(`asset ${rel}: webp kind ${a.kind} != poster`);
+      if (rel.startsWith('clip/')) checkClipMeta(rel, a, errors);
     }
     if (a.bundle) {
       bundleCount++;

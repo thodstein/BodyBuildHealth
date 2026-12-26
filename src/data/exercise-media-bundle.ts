@@ -5,8 +5,6 @@
 export const EXERCISE_MEDIA_BUNDLE_PATHS: readonly string[] = [
   'brick/alternating_renegade_row.mp4',
   'brick/alternating_renegade_row.webp',
-  'brick/atlas_stones.mp4',
-  'brick/atlas_stones.webp',
   'brick/band_pull_apart.mp4',
   'brick/band_pull_apart.webp',
   'brick/barbell_deadlift.mp4',
@@ -101,6 +99,12 @@ export const EXERCISE_MEDIA_BUNDLE_PATHS: readonly string[] = [
   'clip/circus_db_romanchuk.webp',
   'clip/conan_wheel_esm.mp4',
   'clip/conan_wheel_esm.webp',
+  'clip/keg_toss_odysee.mp4',
+  'clip/keg_toss_odysee.webp',
+  'clip/manhood_stone_overbar_ia.mp4',
+  'clip/manhood_stone_overbar_ia.webp',
+  'clip/stone_shoulder_asc_ia.mp4',
+  'clip/stone_shoulder_asc_ia.webp',
   'clip/truck_pull_tula.mp4',
   'clip/truck_pull_tula.webp',
   'namnq/abdominal-barbell-rollouts.mp4',
@@ -183,5 +187,5 @@ export const EXERCISE_MEDIA_BUNDLE_PATHS: readonly string[] = [
   'talktofit/trap-bar-carry.mp4',
   'talktofit/trap-bar-carry.webp',
 ];
-export const EXERCISE_MEDIA_BUNDLE_VIDEO_COUNT = 89;
-export const EXERCISE_MEDIA_BUNDLE_POSTER_COUNT = 90;
+export const EXERCISE_MEDIA_BUNDLE_VIDEO_COUNT = 91;
+export const EXERCISE_MEDIA_BUNDLE_POSTER_COUNT = 92;

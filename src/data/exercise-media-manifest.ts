@@ -38,27 +38,6 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     width: 480,
     height: 480,
   },
-  'brick/atlas_stones.mp4': {
-    bytes: 173046,
-    sha256: 'cc065bfae387da4765f4963f43632f2ef38599d8544ed2eb8f6b1fba7d46bb6a',
-    kind: 'brick',
-    bundle: true,
-    license: 'Brick — brickgym.app (3D exercise animation; personal use, no watermark)',
-    attribution: 'Brick — brickgym.app (3D exercise animation; no watermark)',
-    width: 720,
-    height: 720,
-    durationSec: 4.7,
-  },
-  'brick/atlas_stones.webp': {
-    bytes: 6338,
-    sha256: 'ba2dc7dd3b19c02454b2b33848f9741020183bdaab7f7bbf748de43fc5fbc30e',
-    kind: 'poster',
-    bundle: true,
-    license: 'Brick — brickgym.app (3D exercise animation; personal use, no watermark)',
-    attribution: 'Brick — brickgym.app (3D exercise animation; no watermark) (poster frame)',
-    width: 480,
-    height: 480,
-  },
   'brick/band_pull_apart.mp4': {
     bytes: 44997,
     sha256: 'db526847dce6931872ad403626e9f305694ad685534457c6d9ca21fdbead3c6b',
@@ -1053,6 +1032,81 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     license: 'Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)',
     attribution:
       "Rutube: «NEW Conan's Wheel WORLD RECORD! | Europe's Strongest Man 2023» — Абстрактные Эхо (реальный фрагмент 21.5–29.5 с, без звука; атрибуция сохранена) (poster frame)",
+    width: 480,
+    height: 270,
+  },
+  'clip/keg_toss_odysee.mp4': {
+    bytes: 2290755,
+    sha256: 'e00df3a3c74b72c49a7ddf1dab975db5a7f322db5a1ec5ad3899f4f79e5e123e',
+    kind: 'clip',
+    bundle: true,
+    license:
+      'Odysee — @GreenHornMotorSports (лицензия не указана; личное использование, без звука; атрибуция сохранена)',
+    attribution:
+      'Odysee: «some keg toss for conditioning after a strongman day #shorts #kegtoss #strongman #highlandgames» — @GreenHornMotorSports (Odysee) (реальный фрагмент 3.2–9.4 с, без звука; атрибуция сохранена)',
+    width: 608,
+    height: 1080,
+    durationSec: 6.2,
+  },
+  'clip/keg_toss_odysee.webp': {
+    bytes: 26978,
+    sha256: 'ea7c816105f8157e4fb245dc6570ad578ef25ca2a472633ddbcd761fa4ba4596',
+    kind: 'poster',
+    bundle: true,
+    license:
+      'Odysee — @GreenHornMotorSports (лицензия не указана; личное использование, без звука; атрибуция сохранена)',
+    attribution:
+      'Odysee: «some keg toss for conditioning after a strongman day #shorts #kegtoss #strongman #highlandgames» — @GreenHornMotorSports (Odysee) (реальный фрагмент 3.2–9.4 с, без звука; атрибуция сохранена) (poster frame)',
+    width: 270,
+    height: 480,
+  },
+  'clip/manhood_stone_overbar_ia.mp4': {
+    bytes: 1052453,
+    sha256: '55c987c2fde3d56438731b4559f34a1f448b5fc99090f2fdfbfbe394b7f3be5c',
+    kind: 'clip',
+    bundle: true,
+    license:
+      'Internet Archive — opensource_movies (лицензия не указана; личное использование, без звука; атрибуция сохранена)',
+    attribution:
+      'Internet Archive: «2017 Arnold Strongman Classic — Manhood Stone (Rogue Record Breakers)» — Internet Archive (archive.org/details/2017ArnoldStrongmanClassicWeightOverBar4K) (реальный фрагмент 35.5–42.5 с, без звука; атрибуция сохранена)',
+    width: 1280,
+    height: 540,
+    durationSec: 7.01,
+  },
+  'clip/manhood_stone_overbar_ia.webp': {
+    bytes: 13556,
+    sha256: '15ff94ffeb1136ca053b6afd4d2d7d9989bab9326753848b3637ad5aaec1ddbb',
+    kind: 'poster',
+    bundle: true,
+    license:
+      'Internet Archive — opensource_movies (лицензия не указана; личное использование, без звука; атрибуция сохранена)',
+    attribution:
+      'Internet Archive: «2017 Arnold Strongman Classic — Manhood Stone (Rogue Record Breakers)» — Internet Archive (archive.org/details/2017ArnoldStrongmanClassicWeightOverBar4K) (реальный фрагмент 35.5–42.5 с, без звука; атрибуция сохранена) (poster frame)',
+    width: 480,
+    height: 202,
+  },
+  'clip/stone_shoulder_asc_ia.mp4': {
+    bytes: 1175955,
+    sha256: '93d33f35c14c1633bb18dc468febd0d0d6199f23f076b4c9a5af9ab72ab9f34b',
+    kind: 'clip',
+    bundle: true,
+    license:
+      'Internet Archive — 2024 ARNOLD STRONGMAN CLASSIC DAY 2 FULL EVENT (лицензия не указана; личное использование, без звука; атрибуция сохранена)',
+    attribution:
+      'Internet Archive: «2024 ARNOLD STRONGMAN CLASSIC DAY 2 FULL EVENT — Event 5 Stone Medley» — Internet Archive (archive.org/details/2024-03-02-10-25-22) (реальный фрагмент 5:16:27–5:16:36 (18987–18996 с стрима), без звука; атрибуция сохранена)',
+    width: 960,
+    height: 540,
+    durationSec: 8.6,
+  },
+  'clip/stone_shoulder_asc_ia.webp': {
+    bytes: 10880,
+    sha256: 'a1522d4a750dcc861f0e47564dde91c78ad2798513315a41fb89016b3517aa3f',
+    kind: 'poster',
+    bundle: true,
+    license:
+      'Internet Archive — 2024 ARNOLD STRONGMAN CLASSIC DAY 2 FULL EVENT (лицензия не указана; личное использование, без звука; атрибуция сохранена)',
+    attribution:
+      'Internet Archive: «2024 ARNOLD STRONGMAN CLASSIC DAY 2 FULL EVENT — Event 5 Stone Medley» — Internet Archive (archive.org/details/2024-03-02-10-25-22) (реальный фрагмент 5:16:27–5:16:36 (18987–18996 с стрима), без звука; атрибуция сохранена) (poster frame)',
     width: 480,
     height: 270,
   },

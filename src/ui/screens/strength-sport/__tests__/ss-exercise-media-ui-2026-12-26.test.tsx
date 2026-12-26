@@ -98,16 +98,50 @@ describe('ExerciseMedia: видео/3D-анимация для каждого у
     expect(caption).toContain('не эталон');
   });
 
+  it('clip: вертикальный keg_toss (Odysee 608×1080) и широкий IA-клип atlas_stone_over_bar (1280×540)', () => {
+    const keg = render(<ExerciseMedia exerciseId="keg_toss" exerciseName="Бросок бочки" />);
+    expect(q(keg.container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('clip');
+    expect(q(keg.container, '[data-ss="exercise-media"]')?.getAttribute('data-variant')).toBe('false');
+    const kv = q<HTMLVideoElement>(keg.container, '[data-ss="exercise-media-video"]')!;
+    expect(kv.getAttribute('src')).toBe('/exercise-media/clip/keg_toss_odysee.mp4');
+    expect(kv.getAttribute('poster')).toBe('/exercise-media/clip/keg_toss_odysee.webp');
+    expect(kv.getAttribute('width')).toBe('608');
+    expect(kv.getAttribute('height')).toBe('1080');
+    expect(kv.getAttribute('aria-label')).toContain('Видеофрагмент (реальная съёмка)');
+    const kc = q(keg.container, '[data-ss="exercise-media-caption"]')?.textContent || '';
+    expect(kc).toContain('Видеофрагмент (реальная съёмка)');
+    expect(kc).toContain('Odysee:');
+    expect(kc).toContain('keg toss for conditioning');
+    expect(kc).not.toContain('3D-анимация');
+    cleanup();
+
+    const overbar = render(<ExerciseMedia exerciseId="atlas_stone_over_bar" exerciseName="Камень через планку" />);
+    expect(q(overbar.container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('clip');
+    expect(q(overbar.container, '[data-ss="exercise-media"]')?.getAttribute('data-variant')).toBe('false');
+    const ov = q<HTMLVideoElement>(overbar.container, '[data-ss="exercise-media-video"]')!;
+    expect(ov.getAttribute('src')).toBe('/exercise-media/clip/manhood_stone_overbar_ia.mp4');
+    expect(ov.getAttribute('poster')).toBe('/exercise-media/clip/manhood_stone_overbar_ia.webp');
+    expect(ov.getAttribute('width')).toBe('1280');
+    expect(ov.getAttribute('height')).toBe('540');
+    const oc = q(overbar.container, '[data-ss="exercise-media-caption"]')?.textContent || '';
+    expect(oc).toContain('Internet Archive:');
+    expect(oc).toContain('Manhood Stone');
+    expect(oc).toContain('реальный фрагмент');
+    expect(oc).not.toContain('3D-анимация');
+  });
+
   it('variant-пояснения RU + EN (noteEn); неизвестный id → null', () => {
     const nonVariant = render(<ExerciseMedia exerciseId="atlas_stone_load" />);
     expect(q(nonVariant.container, '[data-ss="exercise-media"]')?.getAttribute('data-variant')).toBe('false');
     cleanup();
 
-    const ru = render(<ExerciseMedia exerciseId="atlas_stone_over_bar" />);
+    const ru = render(<ExerciseMedia exerciseId="keg_load" />);
+    expect(q(ru.container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('clip');
     expect(q(ru.container, '[data-ss="exercise-media"]')?.getAttribute('data-variant')).toBe('true');
     const ruCaption = q(ru.container, '[data-ss="exercise-media-caption"]')?.textContent || '';
     expect(ruCaption).toContain('базовая демонстрация');
-    expect(ruCaption).toContain('камень через планку');
+    expect(ruCaption).toContain('загрузка бочки');
+    expect(ruCaption).toContain('Odysee:');
     cleanup();
 
     setLocale('en');
