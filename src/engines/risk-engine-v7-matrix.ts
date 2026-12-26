@@ -1,14 +1,16 @@
 // ============================================================
 // Health Engine v7.0 — Risk Matrix (7 systems x 7 mechanisms)
 // Genetics, lab trends, nutrition, training, drug contributions, support coverage
-// Expanded: All PHARMA_DB substances, ULN-based labFactor, expanded support coverage
+// Thresholds: DRUG_THRESHOLDS_V7 (часть id PHARMA_DB без записи — честно не моделируется)
 // ============================================================
 
-import { zScore, hillEffect, hillTox, nutritionMultipliers, trainingMultipliers, stazhFactors, type ProtocolMode, getModeMultiplier } from './risk-engine-v7-core';
+import { type ProtocolMode, getModeMultiplier } from './risk-engine-v7-core';
 import type { LabPoint, CourseEntry } from '../core/types';
-import { PHARMA_DB } from '../core/pharma-database';
 import { resolveFemaleAasProfile, type FemaleAasProfile } from './female-aas-risk';
 import { ucumInfo } from '../core/constants';
+import { normalizeV7Labs } from './v7-lab-adapter';
+import { weeklyDose } from './pharma-frequency';
+import { resolvePedAlias } from '../data/ped-alias-map';
 
 // --- 7x7 Risk Systems & Mechanisms ---
 
@@ -267,7 +269,7 @@ export const DRUG_THRESHOLDS_V7: Record<string, DrugThreshold> = {
     hepatic: { 1: 0.7, 7: 0.7 },
     neuro: { 1: 0.5, 3: 0.4 },
     endocrine: { 1: 0.6 },
-    cardiovascular: { 2: 0.3 },
+    cardio: { 2: 0.3 },
     hematologic: { 1: 0.4 },
   }},
   superdrol: { dosePerWeek: 20, androgenicity: 0.7, systems: {
@@ -668,9 +670,10 @@ export const DRUG_THRESHOLDS_V7: Record<string, DrugThreshold> = {
  *   жёсткая эскалация ×3 на любую дозу. Числа не создаются: только yellow/red/AI профиля.
  */
 export function getDrugThreshold(id: string, sex?: 'male' | 'female'): DrugThreshold | undefined {
-  const base = DRUG_THRESHOLDS_V7[id];
+  const key = DRUG_THRESHOLDS_V7[id] ? id : resolvePedAlias(id);
+  const base = DRUG_THRESHOLDS_V7[key];
   if (!base || sex !== 'female') return base;
-  const profile = resolveFemaleAasProfile(id);
+  const profile = resolveFemaleAasProfile(key);
   if (!profile) return base;
   const dosePerWeek = profile.contraindicated ? 1 : Math.max(1, profile.red / 2);
   return {
@@ -1007,6 +1010,9 @@ function resolveSupportReductionId(id: string): string {
   return SUPPORT_REDUCTION_ALIAS[c] || c;
 }
 
+/** Маркеры, у которых плохо НИЗКОЕ значение (ULN-отношение для них переворачиваем). */
+const LOW_IS_BAD_LABS = new Set(['HDL', 'eGFR']);
+
 function computeLabFactorForMech(labs: LabPoint[], system: string, mechIdx: number, sex?: 'male' | 'female'): number {
   const labNames = LAB_MECH_MAP[system]?.[mechIdx];
   if (!labNames || !labNames.length) return 1.0;
@@ -1017,23 +1023,31 @@ function computeLabFactorForMech(labs: LabPoint[], system: string, mechIdx: numb
     if (!ref) continue;
     const points = labs.filter(l => l.code === labName || l.name === labName);
     if (!points.length) continue;
-    const value = points[points.length - 1].value;
+    const lowIsBad = LOW_IS_BAD_LABS.has(labName);
+    const tsOf = (p: LabPoint): number => {
+      const t = p.date ? new Date(p.date).getTime() : 0;
+      return Number.isFinite(t) ? t : 0;
+    };
+    // Последнее значение — по дате, а не по порядку в массиве.
+    const sorted = [...points].sort((x, y) => tsOf(x) - tsOf(y));
+    const value = sorted[sorted.length - 1].value;
 
-    // ULN-based formula: labFactor = (value/ULN)^beta * (1 + alpha * growth_rate/month / 0.1)
-    const ratio = value / Math.max(0.01, ref.uln);
+    // ULN-based formula: labFactor = (value/ULN)^beta * (1 + alpha * growth_rate/month / 0.1).
+    // Для low-is-bad (HDL, eGFR) риск растёт при снижении: ratio = mean/value.
+    const ratio = lowIsBad
+      ? ref.mean / Math.max(0.01, value)
+      : value / Math.max(0.01, ref.uln);
     const beta = ref.sensitive ? 1.5 : 1.0;
     const alpha = ref.alpha;
 
     // Compute growth rate from multiple lab points if available
     let growthRate = 0;
-    if (points.length >= 2) {
-      const sorted = [...points].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-      if (sorted.length >= 2) {
-        const last = sorted[sorted.length - 1].value;
-        const prev = sorted[sorted.length - 2].value;
-        const timeDiff = Math.max(1, (new Date(sorted[sorted.length - 1].date).getTime() - new Date(sorted[sorted.length - 2].date).getTime()) / (30.44 * 24 * 3600 * 1000));
-        growthRate = (last - prev) / Math.max(0.01, ref.sd) / timeDiff;
-      }
+    if (sorted.length >= 2) {
+      const last = sorted[sorted.length - 1].value;
+      const prev = sorted[sorted.length - 2].value;
+      const timeDiff = Math.max(1, (tsOf(sorted[sorted.length - 1]) - tsOf(sorted[sorted.length - 2])) / (30.44 * 24 * 3600 * 1000));
+      const delta = last - prev;
+      growthRate = (lowIsBad ? -delta : delta) / Math.max(0.01, ref.sd) / timeDiff;
     }
 
     let labFactor = Math.pow(ratio, beta);
@@ -1053,19 +1067,26 @@ function computeDrugContributions(course: CourseEntry[], sex?: 'male' | 'female'
   for (const entry of course) {
     const drug = getDrugThreshold(entry.substanceId, sex);
     if (!drug) continue;
-    const rawRatio = (entry.doseValue ?? 0) / Math.max(1, drug.dosePerWeek);
+    // Доза приводится к мг/нед единым правилом pharma-frequency.weeklyDose
+    // (раньше doseValue считался уже недельной дозой и 'mg/day' занижался в 7 раз).
+    const dosePerWeek = weeklyDose(entry.doseValue ?? 0, entry.doseUnit, entry.frequency);
+    const rawRatio = dosePerWeek / Math.max(1, drug.dosePerWeek);
     // Ж2: женский тир — красный порог = кап 2.0; противопоказания — жёсткая эскалация.
     const doseRatio = sex === 'female' ? Math.min(2, rawRatio) : rawRatio;
     const scale = sex === 'female' ? (drug.femaleEscalation ?? 1) : 1;
-    const substanceContrib: Record<string, Record<number, number>> = {};
+    // androgenicity — сила андрогенного вещества (0 у SERM/AI/поддержки).
+    // Умножение на 0 обнуляло ВСЕ вклады неандрогенных веществ (защитные и побочные),
+    // поэтому при androgenicity=0 берём нейтральный множитель 1.
+    const potency = drug.androgenicity > 0 ? drug.androgenicity : 1;
+    const subKey = resolvePedAlias(entry.substanceId);
+    const substanceContrib = (result[subKey] ??= {});
     for (const [sys, mechs] of Object.entries(drug.systems)) {
-      const mechContrib: Record<number, number> = {};
+      const mechContrib = (substanceContrib[sys] ??= {});
       for (const [mechStr, weight] of Object.entries(mechs)) {
-        mechContrib[Number(mechStr)] = doseRatio * weight * drug.androgenicity * scale;
+        const idx = Number(mechStr);
+        mechContrib[idx] = (mechContrib[idx] ?? 0) + doseRatio * weight * potency * scale;
       }
-      substanceContrib[sys] = mechContrib;
     }
-    result[entry.substanceId] = substanceContrib;
   }
   return result;
 }
@@ -1113,7 +1134,7 @@ function computeTrainingFactor(training: MatrixInput['training'], system: string
     if (system === 'cardio' && mechIdx === 3) factor *= 1.3;
     if (system === 'cardio' && mechIdx === 5) factor *= 1.2;
   }
-  if (training.volumeTonnes > 15000) {
+  if (training.volumeTonnes > 15000 && system === 'musculoskeletal') {
     factor *= 1.1;
   }
   if (training.lissMinutesPerWeek > 150) {
@@ -1127,6 +1148,8 @@ function computeTrainingFactor(training: MatrixInput['training'], system: string
 export function computeV7Matrix(input: MatrixInput, supportIds: string[] = []): MatrixResult {
   const systems: Record<string, SystemRisk> = {};
   const drugContribs = computeDrugContributions(input.course, input.sex);
+  // Канонические коды склада (HCT/GLU/EGFR/TT/PRL/…) → внутренние имена/единицы V7.
+  const modelLabs = normalizeV7Labs(input.labs ?? []);
 
   const stazhLife = input.stazhWeeks / 52;
   const stazhCont = input.continuousWeeks / 12;
@@ -1157,7 +1180,7 @@ export function computeV7Matrix(input: MatrixInput, supportIds: string[] = []): 
       if (typeof base !== 'number' || !Number.isFinite(base)) continue;
 
       const geneticMult = getGeneticMultiplier(input.genetics, sys, mechIdx);
-      const labF = computeLabFactorForMech(input.labs, sys, mechIdx, input.sex);
+      const labF = computeLabFactorForMech(modelLabs, sys, mechIdx, input.sex);
 
       let drugContrib = 0;
       for (const [substanceId, contribs] of Object.entries(drugContribs)) {

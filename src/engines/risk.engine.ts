@@ -440,29 +440,49 @@ export function calculateAggregatedRisks(
   const aggregateSystem = (system: string): { raw: number; net: number; sources?: Record<string, { raw: number; net: number }> } => {
     const pharmaSys = pharmaResult.systemBreakdown?.[system];
     const labSys = labResult.systemContributions[system] ?? 0;
-    const trainSys = trainingResult.systemBreakdown?.[system]?.net ?? trainingResult.systemBreakdown?.[system]?.raw ?? 0;
-    const nutriSys = nutritionResult.systemBreakdown?.[system]?.net ?? nutritionResult.systemBreakdown?.[system]?.raw ?? 0;
-    const diagSys = diagnosticsResult.systemBreakdown?.[system]?.net ?? diagnosticsResult.systemBreakdown?.[system]?.raw ?? 0;
-    
-    const raw = Math.max(pharmaSys?.raw ?? 0, labSys, trainSys, nutriSys, diagSys);
-    
-    let net = 0;
-    net += (pharmaSys?.net ?? 0) * (WEIGHTS.pharma / TOTAL_WEIGHT);
-    net += labSys * (WEIGHTS.labs / TOTAL_WEIGHT);
-    net += trainSys * (WEIGHTS.training / TOTAL_WEIGHT);
-    net += nutriSys * (WEIGHTS.nutrition / TOTAL_WEIGHT);
-    net += diagSys * (WEIGHTS.diagnostics / TOTAL_WEIGHT);
-    net = Math.min(100, net);
-    
-    return { 
-      raw, 
-      net, 
+    const trainRaw = trainingResult.systemBreakdown?.[system]?.raw ?? trainingResult.systemBreakdown?.[system]?.net ?? 0;
+    const trainNet = trainingResult.systemBreakdown?.[system]?.net ?? trainRaw;
+    const nutriRaw = nutritionResult.systemBreakdown?.[system]?.raw ?? nutritionResult.systemBreakdown?.[system]?.net ?? 0;
+    const nutriNet = nutritionResult.systemBreakdown?.[system]?.net ?? nutriRaw;
+    const diagRaw = diagnosticsResult.systemBreakdown?.[system]?.raw ?? diagnosticsResult.systemBreakdown?.[system]?.net ?? 0;
+    const diagNet = diagnosticsResult.systemBreakdown?.[system]?.net ?? diagRaw;
+
+    const raw = Math.max(pharmaSys?.raw ?? 0, labSys, trainRaw, nutriRaw, diagRaw);
+
+    // Средневзвешенное по ПРИСУТСТВУЮЩИМ источникам (наличие — по структуре
+    // результата, а не по значению): нормальные анализы с нулевым вкладом всё
+    // равно занимают свою долю веса, а отсутствующий источник — нет.
+    const pharmaPresent = Object.keys(pharmaResult.systemBreakdown ?? {}).length > 0;
+    const labsPresent = Object.keys(labResult.systemContributions ?? {}).length > 0;
+    const trainPresent = Object.keys(trainingResult.systemBreakdown ?? {}).length > 0
+      || trainingResult.overallRaw !== 0 || trainingResult.overallNet !== 0;
+    const nutriPresent = Object.keys(nutritionResult.systemBreakdown ?? {}).length > 0
+      || nutritionResult.overallRaw !== 0 || nutritionResult.overallNet !== 0;
+    const diagPresent = Object.keys(diagnosticsResult.systemBreakdown ?? {}).length > 0
+      || diagnosticsResult.overallRaw !== 0 || diagnosticsResult.overallNet !== 0;
+    let weighted = 0;
+    let weightSum = 0;
+    const add = (val: number, w: number, present: boolean) => {
+      if (!present) return;
+      weighted += val * w;
+      weightSum += w;
+    };
+    add(pharmaSys?.net ?? 0, WEIGHTS.pharma / TOTAL_WEIGHT, pharmaPresent);
+    add(labSys, WEIGHTS.labs / TOTAL_WEIGHT, labsPresent);
+    add(trainNet, WEIGHTS.training / TOTAL_WEIGHT, trainPresent);
+    add(nutriNet, WEIGHTS.nutrition / TOTAL_WEIGHT, nutriPresent);
+    add(diagNet, WEIGHTS.diagnostics / TOTAL_WEIGHT, diagPresent);
+    const net = weightSum > 0 ? Math.min(100, weighted / weightSum) : 0;
+
+    return {
+      raw,
+      net,
       sources: {
         pharma: { raw: pharmaSys?.raw ?? 0, net: pharmaSys?.net ?? 0 },
         labs: { raw: labSys, net: labSys },
-        training: { raw: trainSys, net: trainSys },
-        nutrition: { raw: nutriSys, net: nutriSys },
-        diagnostics: { raw: diagSys, net: diagSys }
+        training: { raw: trainRaw, net: trainNet },
+        nutrition: { raw: nutriRaw, net: nutriNet },
+        diagnostics: { raw: diagRaw, net: diagNet }
       }
     };
   };
@@ -474,7 +494,14 @@ export function calculateAggregatedRisks(
   
   const allRaw = Object.values(systemBreakdown).map(s => s.raw);
   const allNet = Object.values(systemBreakdown).map(s => s.net);
-  
+  // geom() возвращает проценты (умножает на 100), поэтому передаём доли 0-1.
+  // Раньше сюда шли уже проценты 0-100 → geom давал 4000 и всё сжималось в 100%.
+  // Нулевые системы не участвуют: иначе один орган из 18 обнулял общий балл.
+  const posRaw = allRaw.filter(v => v > 0);
+  const posNet = allNet.filter(v => v > 0);
+  const globalRaw = posRaw.length ? geom(posRaw.map(v => v / 100)) : 0;
+  const globalNet = posNet.length ? geom(posNet.map(v => v / 100)) : 0;
+
   return {
     pharma: pharmaResult,
     labs: {
@@ -485,8 +512,8 @@ export function calculateAggregatedRisks(
     training: trainingResult,
     nutrition: nutritionResult,
     diagnostics: diagnosticsResult,
-    overallRaw: Math.min(100, geom(allRaw)),
-    overallNet: Math.min(100, geom(allNet)),
+    overallRaw: Math.min(100, Math.max(0, globalRaw)),
+    overallNet: Math.min(100, Math.max(0, globalNet)),
     systemBreakdown
   };
 }

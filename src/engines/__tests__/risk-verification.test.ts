@@ -70,7 +70,7 @@ describe('каталог верификации', () => {
     for (const s of VERIFICATION_SYSTEMS) {
       for (const f of s.floors) {
         expect(allCodes.has(f.code)).toBe(true);
-        expect(f.op === '>=' || f.op === '<=' || f.op === '>').toBe(true);
+        expect(['>=', '<=', '>', '<']).toContain(f.op);
         expect(f.label.length).toBeGreaterThan(0);
         expect(f.risk).toBeGreaterThan(0);
       }

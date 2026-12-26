@@ -30,7 +30,7 @@ export interface VerifMarker {
 export interface VerifFloor {
   code: string;
   /** `>` нужен там, где категория гайдлайна строгая (UACR A3 — выше 300 мг/г, проход 207). */
-  op: '>=' | '>' | '<=';
+  op: '>=' | '>' | '<=' | '<';
   value: number;
   label: string;
   risk: number;
@@ -120,7 +120,7 @@ export const VERIFICATION_SYSTEMS: VerifSystem[] = [
     ],
     floors: [
       { code: 'LDL', op: '>=', value: 4.9, label: 'ЛПНП ≥ 4.9 ммоль/л — дислипидемия (порог статинов)', risk: 50 },
-      { code: 'K', op: '<=', value: 3.0, label: 'Калий < 3.0 ммоль/л — гипокалиемия', risk: 50 },
+      { code: 'K', op: '<', value: 3.0, label: 'Калий < 3.0 ммоль/л — гипокалиемия', risk: 50 },
     ],
   },
   {
@@ -149,12 +149,12 @@ export const VERIFICATION_SYSTEMS: VerifSystem[] = [
       // Ступени — из `LFT_STAGE_ULN` (2× снизить · 3× отмена оралов · 5× отмена всего).
       // Раньше мужчина получал «гепатотоксичность» на 5×ВГН, а женщина — на 3×:
       // один и тот же симптом жил по двум разным ступеням (аудит, проход 57).
-      { code: 'ALT', op: '>=', value: LFT_STAGE_ULN.stopAll.male, label: `АЛТ > ${LFT_STAGE_ULN.stopAll.male} Ед/л (5×ВГН) — отмена всего + гепатолог`, risk: 50, femaleValue: LFT_STAGE_ULN.stopAll.female, femaleLabel: `АЛТ > ${LFT_STAGE_ULN.stopAll.female} Ед/л (5×ВГН) — отмена всего + гепатолог` },
-      { code: 'AST', op: '>=', value: LFT_STAGE_ULN.stopAll.male, label: `АСТ > ${LFT_STAGE_ULN.stopAll.male} Ед/л (5×ВГН) — отмена всего + гепатолог`, risk: 50, femaleValue: LFT_STAGE_ULN.stopAll.female, femaleLabel: `АСТ > ${LFT_STAGE_ULN.stopAll.female} Ед/л (5×ВГН) — отмена всего + гепатолог` },
-      { code: 'ALT', op: '>=', value: LFT_STAGE_ULN.stopOral.male, label: `АЛТ > ${LFT_STAGE_ULN.stopOral.male} Ед/л (3×ВГН) — отмена оралов (17α)`, risk: 40, femaleValue: LFT_STAGE_ULN.stopOral.female, femaleLabel: `АЛТ > ${LFT_STAGE_ULN.stopOral.female} Ед/л (3×ВГН) — отмена оралов (17α)` },
-      { code: 'AST', op: '>=', value: LFT_STAGE_ULN.stopOral.male, label: `АСТ > ${LFT_STAGE_ULN.stopOral.male} Ед/л (3×ВГН) — отмена оралов (17α)`, risk: 40, femaleValue: LFT_STAGE_ULN.stopOral.female, femaleLabel: `АСТ > ${LFT_STAGE_ULN.stopOral.female} Ед/л (3×ВГН) — отмена оралов (17α)` },
-      { code: 'ALT', op: '>=', value: LFT_STAGE_ULN.reduce.male, label: `АЛТ > ${LFT_STAGE_ULN.reduce.male} Ед/л (2×ВГН) — снизить/пересмотреть орал`, risk: 25, femaleValue: LFT_STAGE_ULN.reduce.female, femaleLabel: `АЛТ > ${LFT_STAGE_ULN.reduce.female} Ед/л (2×ВГН) — снизить/пересмотреть орал` },
-      { code: 'AST', op: '>=', value: LFT_STAGE_ULN.reduce.male, label: `АСТ > ${LFT_STAGE_ULN.reduce.male} Ед/л (2×ВГН) — снизить/пересмотреть орал`, risk: 25, femaleValue: LFT_STAGE_ULN.reduce.female, femaleLabel: `АСТ > ${LFT_STAGE_ULN.reduce.female} Ед/л (2×ВГН) — снизить/пересмотреть орал` },
+      { code: 'ALT', op: '>', value: LFT_STAGE_ULN.stopAll.male, label: `АЛТ > ${LFT_STAGE_ULN.stopAll.male} Ед/л (5×ВГН) — отмена всего + гепатолог`, risk: 50, femaleValue: LFT_STAGE_ULN.stopAll.female, femaleLabel: `АЛТ > ${LFT_STAGE_ULN.stopAll.female} Ед/л (5×ВГН) — отмена всего + гепатолог` },
+      { code: 'AST', op: '>', value: LFT_STAGE_ULN.stopAll.male, label: `АСТ > ${LFT_STAGE_ULN.stopAll.male} Ед/л (5×ВГН) — отмена всего + гепатолог`, risk: 50, femaleValue: LFT_STAGE_ULN.stopAll.female, femaleLabel: `АСТ > ${LFT_STAGE_ULN.stopAll.female} Ед/л (5×ВГН) — отмена всего + гепатолог` },
+      { code: 'ALT', op: '>', value: LFT_STAGE_ULN.stopOral.male, label: `АЛТ > ${LFT_STAGE_ULN.stopOral.male} Ед/л (3×ВГН) — отмена оралов (17α)`, risk: 40, femaleValue: LFT_STAGE_ULN.stopOral.female, femaleLabel: `АЛТ > ${LFT_STAGE_ULN.stopOral.female} Ед/л (3×ВГН) — отмена оралов (17α)` },
+      { code: 'AST', op: '>', value: LFT_STAGE_ULN.stopOral.male, label: `АСТ > ${LFT_STAGE_ULN.stopOral.male} Ед/л (3×ВГН) — отмена оралов (17α)`, risk: 40, femaleValue: LFT_STAGE_ULN.stopOral.female, femaleLabel: `АСТ > ${LFT_STAGE_ULN.stopOral.female} Ед/л (3×ВГН) — отмена оралов (17α)` },
+      { code: 'ALT', op: '>', value: LFT_STAGE_ULN.reduce.male, label: `АЛТ > ${LFT_STAGE_ULN.reduce.male} Ед/л (2×ВГН) — снизить/пересмотреть орал`, risk: 25, femaleValue: LFT_STAGE_ULN.reduce.female, femaleLabel: `АЛТ > ${LFT_STAGE_ULN.reduce.female} Ед/л (2×ВГН) — снизить/пересмотреть орал` },
+      { code: 'AST', op: '>', value: LFT_STAGE_ULN.reduce.male, label: `АСТ > ${LFT_STAGE_ULN.reduce.male} Ед/л (2×ВГН) — снизить/пересмотреть орал`, risk: 25, femaleValue: LFT_STAGE_ULN.reduce.female, femaleLabel: `АСТ > ${LFT_STAGE_ULN.reduce.female} Ед/л (2×ВГН) — снизить/пересмотреть орал` },
     ],
   },
   {
@@ -190,8 +190,8 @@ export const VERIFICATION_SYSTEMS: VerifSystem[] = [
       ] },
     ],
     floors: [
-      { code: 'EGFR', op: '<=', value: 60, label: 'СКФ < 60 мл/мин — ХБП', risk: 50 },
-      { code: 'EGFR', op: '<=', value: 30, label: 'СКФ < 30 мл/мин — тяжёлая ХБП', risk: 75 },
+      { code: 'EGFR', op: '<', value: 60, label: 'СКФ < 60 мл/мин — ХБП', risk: 50 },
+      { code: 'EGFR', op: '<', value: 30, label: 'СКФ < 30 мл/мин — тяжёлая ХБП', risk: 75 },
       // Проход 207 (ревью P3-7): категория A3 у KDIGO — строго выше 300 мг/г
       // (PMID 38490803), поэтому оператор совпадает с подписью («> 300»), как и у
       // якорей риск-модели (`clinicalFloorsForLabs`).
@@ -241,8 +241,8 @@ export const VERIFICATION_SYSTEMS: VerifSystem[] = [
       { id: 'cns6', weight: 0.4, markers: [], note: 'нет прямого лабораторного маркера — оценка по фармакологии' },
     ],
     floors: [
-      { code: 'PRL', op: '>=', value: 50, label: 'Пролактин > 50 нг/мл — пролактинома-риск', risk: 50 },
-      { code: 'GLU', op: '<=', value: 2.8, label: 'Глюкоза < 2.8 ммоль/л — гипогликемия', risk: 50 },
+      { code: 'PRL', op: '>', value: 50, label: 'Пролактин > 50 нг/мл — пролактинома-риск', risk: 50 },
+      { code: 'GLU', op: '<', value: 2.8, label: 'Глюкоза < 2.8 ммоль/л — гипогликемия', risk: 50 },
     ],
   },
   {
@@ -274,8 +274,8 @@ export const VERIFICATION_SYSTEMS: VerifSystem[] = [
       ], note: 'восстановление после цикла (PCT)' },
     ],
     floors: [
-      { code: 'LH', op: '<=', value: 0.5, label: 'ЛГ < 0.5 МЕ/л — глубокая супрессия HPG-оси', risk: 50 },
-      { code: 'TT', op: '>=', value: 6, label: 'Тестостерон > 6 нмоль/л — вирилизация (женский порог), отмена', risk: 50, femaleOnly: true },
+      { code: 'LH', op: '<', value: 0.5, label: 'ЛГ < 0.5 МЕ/л — глубокая супрессия HPG-оси', risk: 50 },
+      { code: 'TT', op: '>', value: 6, label: 'Тестостерон > 6 нмоль/л — вирилизация (женский порог), отмена', risk: 50, femaleOnly: true },
     ],
   },
   {
@@ -308,7 +308,7 @@ export const VERIFICATION_SYSTEMS: VerifSystem[] = [
     floors: [
       { code: 'HCT', op: '>=', value: 54, label: 'Гематокрит ≥ 54% — порог флеботомии', risk: 50, femaleValue: 52, femaleLabel: 'Гематокрит ≥ 52% — женский порог флеботомии' },
       { code: 'HCT', op: '>=', value: 51, label: 'Гематокрит ≥ 51% — эритроцитоз', risk: 25, femaleValue: 48, femaleLabel: 'Гематокрит ≥ 48% — эритроцитоз (женский порог)' },
-      { code: 'HOMA', op: '>=', value: 5, label: 'HOMA-IR > 5 — выраженная инсулинорезистентность', risk: 25 },
+      { code: 'HOMA', op: '>', value: 5, label: 'HOMA-IR > 5 — выраженная инсулинорезистентность', risk: 25 },
     ],
   },
 ];
@@ -407,6 +407,11 @@ export function labAliasMap(labMap: Record<string, number>): Record<string, numb
   bridge('K', ['POTASSIUM']);
   bridge('NA', ['SODIUM']);
   bridge('GLU', ['GLUCOSE']);
+  // Канонический код склада — «HbA1c» (смешанный регистр), а каталог ждёт HBA1C.
+  if (m['HBA1C'] === undefined) {
+    const hb = m['HbA1c'] ?? m['HBA1C'];
+    if (hb !== undefined && Number.isFinite(hb)) m['HBA1C'] = hb;
+  }
   return m;
 }
 
@@ -436,6 +441,7 @@ export function buildVerificationReport(rawLabMap: Record<string, number>, sex?:
       const thr = female && f.femaleValue !== undefined ? f.femaleValue : f.value;
       if (f.op === '>=') return v >= thr;
       if (f.op === '>') return v > thr;
+      if (f.op === '<') return v < thr;
       return v <= thr;
     });
     return { ...sys, mechanisms, presentCount, total: mechanisms.length, verification, floorHits };
@@ -483,7 +489,7 @@ export function buildVerificationText(rawLabMap: Record<string, number>, sex?: '
       }
       for (const mk of mech.markers) {
         const val = mk.present ? `${mk.value} ${mk.unit}` : '—';
-        lines.push(`      ${mk.name} (${mk.code}): ${val} · пороги ${thresholdText(mk, sex)} ${mk.unit} → ${statusLabel(mk.status)}`);
+        lines.push(`      ${mk.name} (${mk.code}): ${val} · пороги ${thresholdText(mk, sex)} ${mk.unit} → ${mk.present ? statusLabel(mk.status) : 'нет данных'}`);
       }
     }
     if (sys.floorHits.length > 0) {

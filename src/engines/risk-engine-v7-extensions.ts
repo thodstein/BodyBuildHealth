@@ -107,14 +107,17 @@ export function computeInterOrganDamage(
   sourceStates: Record<string, number>, // organKey → composite state
 ): Record<string, number> {
   const contributions: Record<string, number> = {};
-  for (const targetOrg of Object.keys(INTER_ORGAN_MATRIX)) {
-    let interDamage = 0;
-    const sources = INTER_ORGAN_MATRIX[targetOrg];
-    for (const [sourceOrg, weight] of Object.entries(sources)) {
-      const sourceState = sourceStates[sourceOrg] ?? 0;
-      interDamage += weight * sourceState;
+  // INTER_ORGAN_MATRIX — это source → { target: вес }. Раньше функция читала
+  // её наоборот (как target → source), поэтому веса шли в обратную сторону.
+  // Ключ органа крови: в organ-модели 'blood', в матрице исторически 'hematologic'.
+  const organKey = (k: string): string => (k === 'hematologic' ? 'blood' : k);
+  for (const [sourceOrg, targets] of Object.entries(INTER_ORGAN_MATRIX)) {
+    const sourceState = sourceStates[organKey(sourceOrg)] ?? 0;
+    if (!sourceState) continue;
+    for (const [targetOrg, weight] of Object.entries(targets)) {
+      const target = organKey(targetOrg);
+      contributions[target] = (contributions[target] ?? 0) + weight * sourceState;
     }
-    contributions[targetOrg] = interDamage;
   }
   return contributions;
 }

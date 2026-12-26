@@ -133,7 +133,7 @@ export function analyzeLabDrugCorrelation(
   });
 
   Object.entries(UCUM_MAP).forEach(([marker, meta]) => {
-    const markerLabs = labs.filter(l => l.code.toUpperCase() === marker).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    const markerLabs = labs.filter(l => l.code.toUpperCase() === marker.toUpperCase()).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     if (!markerLabs.length) return;
 
     const latest = markerLabs[0].value;

@@ -120,7 +120,10 @@ export function assessFemaleAas(pedDoses: PEDDose[]): FemaleAasRisk {
     if (dose <= 0) continue;
 
     const ratio = dose / profile.red;
-    const level: FemaleAasFinding['level'] = ratio > 1 ? 'red' : ratio > 0.66 ? 'yellow' : 'ok';
+    // Границы — ровно yellow/red профиля (раньше yellow не использовался:
+    // жёлтая граница была долей 0.66 от красной, а доза == red считалась жёлтой).
+    const level: FemaleAasFinding['level'] =
+      dose >= profile.red ? 'red' : dose >= profile.yellow ? 'yellow' : 'ok';
     findings.push({ id, name: profile.name, doseMgWeek: dose, ratio, level, oral, androgenIndex: profile.androgenIndex });
 
     if (level === 'red') {

@@ -47,44 +47,66 @@ export interface WeeklyRiskDynamics {
   currentWeekRisk: WeeklyRiskPoint | null;
 }
 
-function getConcentrationFactor(
-  drugId: string,
-  week: number,
-  course: CourseEntry[]
-): { factor: number; isActive: boolean } {
-  const entry = course.find(c => {
-    const normId = c.substanceId.replace(/[-\s]/g, '_').toLowerCase();
-    const normDrugId = drugId.replace(/[-\s]/g, '_').toLowerCase();
-    return normId === normDrugId || normId.startsWith(normDrugId) || normDrugId.startsWith(normId);
-  });
-
-  if (!entry) return { factor: 0, isActive: false };
-
+/** Полураспад препарата из PHARMA_DB (часы); фолбэк 168 ч. */
+function drugHalfLifeHours(drugId: string): number {
+  const normDrugId = drugId.replace(/[-\s]/g, '_').toLowerCase();
   const pharmaEntry = Object.values(PHARMA_DB).find((p: any) => {
     const normId = (p as any).id?.replace(/[-\s]/g, '_').toLowerCase();
-    const normDrugId = drugId.replace(/[-\s]/g, '_').toLowerCase();
-    return normId === normDrugId || normId.startsWith(normDrugId);
+    return normId === normDrugId || (normId && normId.startsWith(normDrugId));
   });
+  return (pharmaEntry as any)?.pk?.halfLifeHours ?? (pharmaEntry as any)?.tHalfHours ?? 168;
+}
 
-  const halfLifeHours = (pharmaEntry as any)?.pk?.halfLifeHours ?? (pharmaEntry as any)?.tHalfHours ?? 168;
+function entryConcentrationFactor(
+  entry: CourseEntry,
+  week: number,
+  halfLifeHours: number,
+): { factor: number; isActive: boolean } {
   const k = eliminationConstant(halfLifeHours);
-
-  const startWeek = entry.startWeek;
-  const endWeek = entry.endWeek;
+  // Недели 1-based, startWeek 0/undefined = первая неделя, endWeek включительно.
+  const startWeek = Math.max(1, Math.floor(Number(entry.startWeek) || 1));
+  const endWeek = Math.max(startWeek, Math.floor(Number(entry.endWeek) || 12));
   const hoursPerWeek = 168;
 
   if (week < startWeek) return { factor: 0, isActive: false };
 
   if (week >= startWeek && week <= endWeek) {
-    const accumulationHours = (week - startWeek) * hoursPerWeek;
-    const factor = 1 - Math.exp(-k * accumulationHours);
+    // Первая неделя уже даёт накопление (week-start+1), иначе стартовая неделя = 0.
+    const weeksOn = week - startWeek + 1;
+    const factor = 1 - Math.exp(-k * weeksOn * hoursPerWeek);
     return { factor: Math.min(1, factor), isActive: true };
   }
 
   const washoutWeeks = week - endWeek;
-  const peakFactor = 1 - Math.exp(-k * (endWeek - startWeek) * hoursPerWeek);
+  const activeWeeks = Math.max(1, endWeek - startWeek + 1);
+  const peakFactor = 1 - Math.exp(-k * activeWeeks * hoursPerWeek);
   const washoutFactor = peakFactor * Math.exp(-k * washoutWeeks * hoursPerWeek);
   return { factor: Math.max(0, washoutFactor), isActive: false };
+}
+
+function getConcentrationFactor(
+  drugId: string,
+  week: number,
+  course: CourseEntry[]
+): { factor: number; isActive: boolean } {
+  const normDrugId = drugId.replace(/[-\s]/g, '_').toLowerCase();
+  // Учитываем ВСЕ интервалы вещества (раньше course.find брал только первый —
+  // разбитый курс 1-6 + 6-12 терял вторую половину).
+  const entries = course.filter(c => {
+    const normId = c.substanceId.replace(/[-\s]/g, '_').toLowerCase();
+    return normId === normDrugId || normId.startsWith(normDrugId) || normDrugId.startsWith(normId);
+  });
+  if (!entries.length) return { factor: 0, isActive: false };
+
+  const halfLifeHours = drugHalfLifeHours(drugId);
+  let factor = 0;
+  let isActive = false;
+  for (const entry of entries) {
+    const r = entryConcentrationFactor(entry, week, halfLifeHours);
+    if (r.factor > factor) factor = r.factor;
+    if (r.isActive) isActive = true;
+  }
+  return { factor, isActive };
 }
 
 export function calculateWeeklyRiskDynamics(
@@ -117,8 +139,11 @@ export function calculateWeeklyRiskDynamics(
     };
   }
 
-  const maxWeek = Math.max(...course.map(c => c.endWeek));
-  const washoutWeeks = 6;
+  const maxWeek = Math.max(...course.map(c => Math.max(1, Math.floor(Number(c.endWeek) || 12))));
+  // Смыв — 3 полураспада самого длинного препарата курса (≈95% выведено),
+  // минимум 6 недель. Раньше было жёстко 6 недель и длинные эфиры не смывались.
+  const maxHalfLifeHours = Math.max(168, ...course.map(c => drugHalfLifeHours(c.substanceId)));
+  const washoutWeeks = Math.max(6, Math.ceil((3 * maxHalfLifeHours) / 168));
   const totalWeeks = maxWeek + washoutWeeks;
   const duration = maxWeek;
 
@@ -154,7 +179,8 @@ export function calculateWeeklyRiskDynamics(
     const scaledDrugs: Record<string, { dosePerWeek: number }> = {};
     for (const [drugId, dose] of Object.entries(baseInput.activeDrugs || {})) {
       const factor = drugFactors[drugId] || 0;
-      scaledDrugs[drugId] = { dosePerWeek: dose.dosePerWeek * Math.max(factor, 0.05) };
+      // До старта и после полного смыва препарат не должен давать «пол» 5%.
+      if (factor > 0.001) scaledDrugs[drugId] = { dosePerWeek: dose.dosePerWeek * factor };
     }
 
     const brk: Record<string, { raw: number; net: number }> = {};
@@ -162,8 +188,9 @@ export function calculateWeeklyRiskDynamics(
     const oN: number[] = [];
 
     const genetics = baseInput.genetics || {};
-    const N = Math.max(0.5, Math.min(1.5, baseInput.nutritionFactor ?? 0.8));
-    const T = Math.max(1, Math.min(1.5, baseInput.trainingFactor ?? 0.7));
+    // Без данных множители нейтральны (1.0), а не занижают риск на 20%.
+    const N = Math.max(0.5, Math.min(1.5, baseInput.nutritionFactor ?? 1));
+    const T = Math.max(1, Math.min(1.5, baseInput.trainingFactor ?? 1));
     const cov = baseInput.supportCoverage || {};
 
     for (const s of ALL_RISK_SYSTEMS) {
@@ -254,9 +281,15 @@ export function calculateWeeklyRiskDynamics(
     overallNet: avgNet,
     systemBreakdown: Object.fromEntries(
       ALL_RISK_SYSTEMS.map(s => {
-        const raws = weeklyPoints.filter(p => p.accumulationPhase !== 'none' && p.accumulationPhase !== 'washout').map(p => p.systemBreakdown[s]?.raw || 0);
-        const nets = weeklyPoints.filter(p => p.accumulationPhase !== 'none' && p.accumulationPhase !== 'washout').map(p => p.systemBreakdown[s]?.net || 0);
-        return [s, { raw: raws.length > 0 ? raws.reduce((a, b) => a + b, 0) / raws.length : 7, net: nets.length > 0 ? nets.reduce((a, b) => a + b, 0) / nets.length : 5 }];
+        const activePoints = weeklyPoints.filter(p => p.accumulationPhase !== 'none' && p.accumulationPhase !== 'washout');
+        // Системы вне CORE_SYSTEMS_V7 не считаются в динамике — берём базовые
+        // 7/5, а не 0 (раньше они превращались в 0% и искажали среднее).
+        const rawVals = activePoints.map(p => p.systemBreakdown[s]?.raw).filter((v): v is number => typeof v === 'number');
+        const netVals = activePoints.map(p => p.systemBreakdown[s]?.net).filter((v): v is number => typeof v === 'number');
+        return [s, {
+          raw: rawVals.length > 0 ? rawVals.reduce((a, b) => a + b, 0) / rawVals.length : 7,
+          net: netVals.length > 0 ? netVals.reduce((a, b) => a + b, 0) / netVals.length : 5,
+        }];
       })
     ),
   };

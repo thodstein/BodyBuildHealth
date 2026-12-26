@@ -32,6 +32,36 @@ afterEach(() => {
   cleanup();
 });
 
+describe('RiskDetails mechanism values from engine', () => {
+  it('показывает реальный net механизма из mechanismDetail, а не 30% от системы', () => {
+    const base = mockResult();
+    (base as any).mechanismDetail = { cardio: { 1: { raw: 60, net: 55 } } };
+    const { getByText } = render(
+      <RiskDetails riskResult={base} labRiskContributions={null} isSyntheticLab={false} />,
+    );
+    expect(getByText('55%')).not.toBeNull();
+    // 30% от system net (30) давали 9% — старое синтетическое значение
+    expect(() => getByText('9%')).toThrow();
+  });
+
+  it('плоский ключ cardio_1 (risk.engine) тоже читается', () => {
+    const base = mockResult();
+    (base as any).mechanismDetail = { cardio_1: { raw: 50, net: 40 } };
+    const { getByText } = render(
+      <RiskDetails riskResult={base} labRiskContributions={null} isSyntheticLab={false} />,
+    );
+    expect(getByText('40%')).not.toBeNull();
+  });
+
+  it('без mechanismDetail показывает «—», а не выдуманный процент', () => {
+    const base = mockResult();
+    const { getAllByText } = render(
+      <RiskDetails riskResult={base} labRiskContributions={null} isSyntheticLab={false} />,
+    );
+    expect(getAllByText('—').length).toBeGreaterThan(0);
+  });
+});
+
 describe('RiskDetails expand-all', () => {
   it('1. по умолчанию раскрыта только первая система', () => {
     const { getAllByText } = render(

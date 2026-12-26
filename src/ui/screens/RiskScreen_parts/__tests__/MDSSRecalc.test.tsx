@@ -63,17 +63,20 @@ describe('MDSSRiskDisplay auto-recalc', () => {
       ) as HTMLElement,
     );
     await waitFor(() => {
-      expect(container.textContent).toContain('Максимальный риск');
+      expect(container.textContent).toContain('Нет данных для расчёта MDSS');
     });
+    expect(container.textContent).not.toContain('Максимальный риск');
     const before = container.textContent;
     mockLabs = [...EXTREME_LABS];
     rerender(<MDSSRiskDisplay />);
     await waitFor(() => {
-      expect(container.textContent).not.toBe(before);
+      expect(container.textContent).toContain('Максимальный риск');
     });
+    expect(container.textContent).not.toBe(before);
   });
 
   it('2. очищенное поле недель не даёт tWeeks 0 в движок (минимум 1)', async () => {
+    mockLabs = [...EXTREME_LABS];
     const { container } = render(<MDSSRiskDisplay />);
     fireEvent.click(
       Array.from(container.querySelectorAll('button')).find((b) =>
@@ -81,7 +84,7 @@ describe('MDSSRiskDisplay auto-recalc', () => {
       ) as HTMLElement,
     );
     await waitFor(() => {
-      expect(container.textContent).toContain('Максимальный риск');
+      expect(capturedMdss).not.toBeNull();
     });
     const weeksInput = container.querySelector(
       'input[type="number"]',

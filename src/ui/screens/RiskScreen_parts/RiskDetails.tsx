@@ -37,7 +37,7 @@ export const RiskDetails: React.FC<{
     for (const sys of ALL_RISK_SYSTEMS) {
       const bd = riskResult.systemBreakdown[sys];
       if (!bd || bd.net <= 20) continue;
-      const prio = bd.net > 70 ? 'high' : bd.net > 50 ? 'medium' : 'low';
+      const prio = bd.net >= 75 ? 'high' : bd.net >= 50 ? 'medium' : 'low';
       const label = getSystemLabel(sys);
       recs.push({ text: `${getSystemIcon(sys)} ${label}: риск ${Math.round(bd.net)}% — ${prio === 'high' ? 'необходим мониторинг' : prio === 'medium' ? 'рекомендован контроль' : 'наблюдение'}`, priority: prio });
     }
@@ -146,12 +146,21 @@ export const RiskDetails: React.FC<{
                     <div style={{ fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:8 }}>⚙️ Механизмы</div>
                     <div style={{ display:'grid', gap:8 }}>
                       {mechs.map((m, i) => {
-                        const mechNet = bd ? Math.min(100, Math.max(0, (bd.net * 0.3))) : 0;
+                        // Реальный вклад механизма из результата движка (вложенный
+                        // toCompatibleResult {system:{idx:cell}} или плоский sys_mN).
+                        // Раньше для всех механизмов рисовались одинаковые 30% от net.
+                        const detailAny = riskResult.mechanismDetail as any;
+                        const cell = detailAny?.[coreSys]?.[i + 1]
+                          ?? detailAny?.[`${coreSys}_m${i + 1}`]
+                          ?? detailAny?.[`${coreSys}_${i + 1}`]
+                          ?? (typeof (m as any).id === 'string' ? detailAny?.[(m as any).id] : undefined);
+                        const rawCellNet = cell && cell.net !== undefined ? Number(cell.net) : NaN;
+                        const mechNet = Number.isFinite(rawCellNet) ? Math.min(100, Math.max(0, rawCellNet)) : null;
                         return (
                           <div key={i} style={{ padding:'10px 12px', borderRadius:12, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, marginBottom:4 }}>
                               <span style={{ fontSize:12, fontWeight:800, color: 'var(--text, #f8fafc)' }}>{i+1}. {m.label}</span>
-                              <span style={{ fontSize:13, fontWeight:800, color:getRiskColor(mechNet) }}>{Math.round(mechNet)}%</span>
+                              <span style={{ fontSize:13, fontWeight:800, color: mechNet === null ? 'var(--text-muted, #94a3b8)' : getRiskColor(mechNet) }}>{mechNet === null ? '—' : `${Math.round(mechNet)}%`}</span>
                             </div>
                             {m.description && <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', lineHeight:1.5, marginBottom:5 }}>{m.description}</div>}
                             {m.drugs && m.drugs.length > 0 && (

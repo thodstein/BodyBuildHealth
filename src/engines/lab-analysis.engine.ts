@@ -280,7 +280,7 @@ type LabRead = {
 
 function findLabPoint(labs: LabPoint[], code: string): LabRead | null {
   const upper = code.toUpperCase();
-  const lab = labs.find(l => {
+  const matches = labs.filter(l => {
     const lc = l.code?.toUpperCase() || '';
     if (lc === upper) return true;
     if (lc.replace(/[^A-Z0-9]/g, '_') === upper) return true;
@@ -288,7 +288,19 @@ function findLabPoint(labs: LabPoint[], code: string): LabRead | null {
     if (aliases && aliases.includes(upper)) return true;
     return false;
   });
-  if (!lab) return null;
+  if (!matches.length) return null;
+  // Берём ПОСЛЕДНЕЕ по дате значение (раньше — первый элемент массива:
+  // старый критический анализ перекрывал свежий и зависел от порядка).
+  let lab = matches[matches.length - 1];
+  let bestT = -Infinity;
+  for (const m of matches) {
+    const t = m.date ? new Date(m.date).getTime() : 0;
+    const tt = Number.isFinite(t) ? t : 0;
+    if (tt >= bestT) {
+      bestT = tt;
+      lab = m;
+    }
+  }
   // Проход 86: значение приводится из единицы бланка к единице приложения
   // (`REFERENCE_RANGES[code].unit`). Поле единицы в форме — свободный текст,
   // поэтому без пересчёта «600 нг/дл» тестостерона читалось как 600 нмоль/л, а

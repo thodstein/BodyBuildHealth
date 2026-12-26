@@ -2,7 +2,6 @@ import React, { useState, useMemo } from 'react';
 import { SYSTEM_NAMES_RU, MECHANISM_NAMES } from '../../../engines/risk-engine-v7-matrix';
 import type { V7RiskResult } from '../../../engines/risk-engine-v7';
 import { sensitivityAnalysis } from '../../../engines/risk-engine-v7-core';
-import { runV7Simulation, type V7RiskInput } from '../../../engines/risk-engine-v7';
 import { getRiskColor } from '../../../core/utils/risk-colors';
 import { useDataLink } from '../../../core/data-link';
 import { getGlobalNoLabs, getNoLabsSystems } from '../LabsScreen';
@@ -106,12 +105,14 @@ export const V7RiskDisplay: React.FC<{
       const next = !internalMc;
       setInternalMc(next);
       const p = getProfile();
-      p.settings.mcRuns = next ? 50 : 0;
+      // Единый путь настройки: settings.system.mcRuns (его читают движок и профиль).
+      p.settings.system = (p.settings.system || {}) as any;
+      p.settings.system.mcRuns = next ? 50 : 0;
       updateProfile(p);
     }
   };
 
-  const { matrix, organSummary, globalRiskRaw, globalRiskNet, globalPEvent, dataQuality, organs, mcResult, pkTimeSeries, weeklyOrganData = {}, weeklyGlobalData = [] } = result;
+  const { matrix, organSummary, globalRiskRaw, globalRiskNet, globalPEvent, dataQuality, organs, mcResult, pkTimeSeries, weeklyOrganData = {}, weeklyGlobalData = [], dailyOrganStates = {} } = result;
 
   // Deterministic organ risk for the current week selection
   const detOrganRisk = (key: string, weekIdx: number): number => {
@@ -141,11 +142,6 @@ export const V7RiskDisplay: React.FC<{
   const fmtPct100 = (v: number) => Math.round(v);         // for 0-100 values
   const fmtPct01 = (v: number) => Math.round(v * 100);    // for 0-1 values
   const fmtDec = (v: number, d: number) => v.toFixed(d);
-
-  const levelLabel = (v: number) => {
-    const pct = v;
-    return pct < 20 ? '' : pct < 40 ? '' : pct < 60 ? '' : pct < 80 ? '' : '';
-  };
 
   const sensitivityResults = useMemo(() => {
     if (!linked.profile) return [];
@@ -178,21 +174,30 @@ export const V7RiskDisplay: React.FC<{
   }, [linked.profile, globalRiskNet]);
 
   const timeSeriesData = useMemo(() => {
-    if (!pkTimeSeries || Object.keys(pkTimeSeries).length === 0) return null;
-    const days = 84;
     const organKeys = Object.keys(organSummary);
-    const organDaily: Record<string, number[]> = {};
-    for (const key of organKeys) organDaily[key] = [];
-    for (let d = 0; d < days; d++) {
+    // 1. Реальные дневные состояния органа из движка (без синтетического синуса).
+    const dailyLen = Math.max(0, ...organKeys.map(k => dailyOrganStates?.[k]?.length ?? 0));
+    if (dailyLen > 0) {
+      const organDaily: Record<string, number[]> = {};
       for (const key of organKeys) {
-        const base = organSummary[key]?.meanS ?? 0;
-        const noise = (Math.sin(d * 0.1 + key.length) * 0.02);
-        const trend = d / days * 0.1 * base;
-        organDaily[key].push(Math.min(1, Math.max(0, base + noise + trend)));
+        const src = dailyOrganStates?.[key] ?? [];
+        organDaily[key] = Array.from({ length: dailyLen }, (_, d) => Math.min(1, Math.max(0, src[d] ?? 0)));
       }
+      return { days: Array.from({ length: dailyLen }, (_, i) => i), organDaily };
     }
-    return { days: Array.from({ length: days }, (_, i) => i), organDaily };
-  }, [pkTimeSeries, organSummary]);
+    // 2. Иначе — реальные недельные средние (шаг 7 дней), не выдуманная кривая.
+    const weeks = Math.max(0, ...organKeys.map(k => weeklyOrganData?.[k]?.length ?? 0));
+    if (weeks > 0) {
+      const days = weeks * 7;
+      const organDaily: Record<string, number[]> = {};
+      for (const key of organKeys) {
+        organDaily[key] = Array.from({ length: days }, (_, d) =>
+          Math.min(1, Math.max(0, weeklyOrganData?.[key]?.[Math.floor(d / 7)] ?? organSummary[key]?.meanS ?? 0)));
+      }
+      return { days: Array.from({ length: days }, (_, i) => i), organDaily };
+    }
+    return null;
+  }, [dailyOrganStates, weeklyOrganData, organSummary]);
 
   // Helper: get organ risk for selected week (0 = avg over full period)
   const getOrganRisk = (key: string): number => effectiveOrganRisk(key);
@@ -291,7 +296,8 @@ export const V7RiskDisplay: React.FC<{
                   {sysData.mechanisms && (typeof sysData.mechanisms === 'object') && Object.keys(sysData.mechanisms).length > 0 && (
                     <div style={{ marginBottom: 8 }}>
                       {Object.entries(sysData.mechanisms).map(([idx, mechData]: [string, any]) => {
-                        const mechIdx = Number(idx);
+                        // mechanisms — массив (Object.values), idx 0-based → mechIdx 1-based.
+                        const mechIdx = Number(idx) + 1;
                         if (!hasValidMech(sysKey, mechIdx)) return null;
                         const mechName = getMechName(sysKey, mechIdx);
                         const netVal = Math.round((mechData.P_net ?? mechData.p5 ?? 0) * 100);
@@ -477,7 +483,6 @@ export const V7RiskDisplay: React.FC<{
         {top10.map((result, idx) => {
           const label = SENSITIVITY_LABELS[result.parameter] || result.parameter;
           const barWidth = Math.max(2, (result.elasticity / maxElasticity) * 100);
-          const elasticityLevel = result.elasticity < 0.1 ? '' : result.elasticity < 0.5 ? '' : result.elasticity < 1.0 ? '' : '';
           const elasticityColor = result.elasticity < 0.1 ? '#22c55e' : result.elasticity < 0.5 ? '#84cc16' : result.elasticity < 1.0 ? '#eab308' : '#ef4444';
           return (
             <div key={result.parameter} className="card" style={{ marginBottom: 8, padding: '12px 14px', borderRadius: 'var(--ath-radius, 14px)', background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
@@ -489,7 +494,6 @@ export const V7RiskDisplay: React.FC<{
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink:0 }}>
                   <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>Базовое: {typeof result.baseValue === 'number' ? result.baseValue.toFixed(2) : result.baseValue}</span>
                   <span style={{ fontSize: 13, fontWeight: 800, color: elasticityColor }}>Оµ = {result.elasticity.toFixed(3)}</span>
-                  <span style={{ fontSize: 11, padding: '4px 10px', borderRadius: 999, background: `${elasticityColor}22`, border:`1px solid ${elasticityColor}44`, color: 'var(--text, #f8fafc)', fontWeight: 800 }}>{elasticityLevel}</span>
                 </div>
               </div>
               <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 999, height: 8, overflow: 'hidden' }}>
@@ -605,6 +609,7 @@ export const V7RiskDisplay: React.FC<{
 
     // Helper: get organ value for selected week
     const get3DOrgVal = (key: string): number => effectiveOrganRisk(key);
+  const selectedOrganRisk = selectedOrgan3D ? effectiveOrganRisk(selectedOrgan3D) : 0;
 
     // Opacity scale for risk
     const riskOpacity = (pct: number) => Math.max(0.4, Math.min(0.95, 0.4 + pct / 100 * 0.55));
@@ -715,7 +720,7 @@ export const V7RiskDisplay: React.FC<{
             {/* Selected organ floating label */}
             {selectedOrgan3D && (
               <text x={cx} y={bodyH - 14} fill="var(--text, #f8fafc)" fontSize="14" fontWeight="800" textAnchor="middle" style={{ textShadow: '0 2px 8px rgba(0,0,0,0.9)' }}>
-                {ORGAN_LABELS_V7[selectedOrgan3D] || selectedOrgan3D}: {fmtPct01(organSummary[selectedOrgan3D]?.meanS ?? 0)}%
+                {ORGAN_LABELS_V7[selectedOrgan3D] || selectedOrgan3D}: {fmtPct01(selectedOrganRisk)}%
               </text>
             )}
 
@@ -740,9 +745,9 @@ export const V7RiskDisplay: React.FC<{
               <span style={{ fontSize: 14, fontWeight: 700 }}>{ORGAN_LABELS_V7[selectedOrgan3D] || selectedOrgan3D}</span>
               <span style={{
                 padding: '2px 10px', borderRadius: 4, fontSize: 11, fontWeight: 700,
-                color: 'var(--text, #f8fafc)', background: getRiskColor(fmtPct01(organSummary[selectedOrgan3D].meanS ?? 0)),
+                color: 'var(--text, #f8fafc)', background: getRiskColor(fmtPct01(selectedOrganRisk)),
               }}>
-                {fmtPct01(organSummary[selectedOrgan3D].meanS ?? 0)}%
+                {fmtPct01(selectedOrganRisk)}%
               </span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))', gap: 8, marginBottom: 8 }}>
@@ -769,7 +774,7 @@ export const V7RiskDisplay: React.FC<{
               <div style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', paddingTop: 8 }}>
                 <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 6 }}>Механизмы:</div>
                 {Object.entries(organSummary[selectedOrgan3D].mechanisms).map(([idx, md]: [string, any]) => {
-                  const mechIdx = Number(idx);
+                  const mechIdx = Number(idx) + 1;
                   if (!hasValidMech(selectedOrgan3D, mechIdx)) return null;
                   const nm = getMechName(selectedOrgan3D, mechIdx);
                   const mpct = Math.round((md.P_net ?? md.p5 ?? 0) * 100);

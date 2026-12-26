@@ -561,6 +561,12 @@ function findRule(ped: PEDDose): { rule: SubstanceRule; matchedBy: string } | nu
   // 1. По substring-паттернам (канон: tren_acet, deca, dhb, prim_enan...)
   for (const rule of ALL_RULES) {
     for (const pat of rule.patterns) {
+      // 'stan' — канонический id станазолола (алиасы winstrol/winny уже сведены
+      // к нему). Как substring он ложно ловил 'sustanon' и 'drostanolone'.
+      if (pat === 'stan') {
+        if (id === 'stan') return { rule, matchedBy: `pattern:'${pat}'` };
+        continue;
+      }
       if (id.includes(pat)) {
         return { rule, matchedBy: `pattern:'${pat}'` };
       }
@@ -790,23 +796,30 @@ export function assessPedRisk(
       femaleFields.femaleFlags = fem.flags;
       femaleFields.femaleMaxRatio = fem.maxRatio;
       femaleFields.femaleVirilizationIndex = fem.virilizationDoseIndex;
+      // Эскалация по фактическим уровням находок (yellow/red профиля), а не по
+      // устаревшим долям maxRatio 1 / 0.66: у профилей yellow = 0.5×red (RAD-140,
+      // оксандролон, тестостерон и др.) граница жёлтой зоны иначе терялась.
+      const redFinding = fem.findings.find((f) => f.level === 'red');
+      const yellowFinding = fem.findings.find((f) => f.level === 'yellow');
+      const oralFindings = fem.findings.filter((f) => f.oral);
       if (fem.contraindicated.length > 0) {
         femaleFields.femaleContraindicated = fem.contraindicated;
         aggRepro = maxSystemRisk(aggRepro, 'high');
         reasons.push(`♀ Абсолютное противопоказание: ${fem.contraindicated.join(', ')}`);
-      } else if (fem.maxRatio > 1) {
+      } else if (fem.hasRed || redFinding) {
         aggRepro = maxSystemRisk(aggRepro, 'high');
-        reasons.push(`♀ Вирилизация: доза выше красного женского порога (${fem.maxRatio.toFixed(2)}×)`);
-      } else if (fem.maxRatio > 0.66) {
+        const ratioTxt = redFinding && Number.isFinite(redFinding.ratio) ? ` (${redFinding.ratio.toFixed(2)}×)` : '';
+        reasons.push(`♀ Вирилизация: доза на/выше красного женского порога${ratioTxt}`);
+      } else if (fem.hasYellow || yellowFinding) {
         aggRepro = maxSystemRisk(aggRepro, 'moderate');
-        reasons.push('♀ Вирилизация: доза в жёлтой женской зоне');
-      } else if (fem.maxRatio > 0) {
+        reasons.push('♀ Вирилизация: доза в жёлтой женской зоне (на/выше жёлтого порога)');
+      } else if (fem.findings.length > 0) {
         aggRepro = maxSystemRisk(aggRepro, 'low');
       }
-      if (fem.oralMaxRatio > 1) {
+      if (oralFindings.some((f) => f.level === 'red' || f.level === 'contraindicated')) {
         aggHepatic = maxSystemRisk(aggHepatic, 'high');
         reasons.push('♀ Оральный AAS: женский печёночный порог превышен — АЛТ/АСТ каждые 2 нед');
-      } else if (fem.oralMaxRatio > 0.66) {
+      } else if (oralFindings.some((f) => f.level === 'yellow')) {
         aggHepatic = maxSystemRisk(aggHepatic, 'moderate');
         reasons.push('♀ Оральный AAS: печёночная нагрузка у верхней женской границы');
       }

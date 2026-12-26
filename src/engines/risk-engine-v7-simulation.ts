@@ -9,7 +9,7 @@ import {
   stepOrganAcute, stepOrganChronic, stepFibrosis, compositeOrganState,
   hillHazard, pEventFromHazard, cumulativePEvent, sampleNormal, sampleParam,
   adaptiveRecovery, stazhFactors, globalRiskSoft, globalPEventHard,
-  dataQualityFactor, getModeMultiplier,
+  dataQualityFactor, getModeMultiplier, V7_ORGAN_WEIGHTS, V7_ORGAN_CALIBRATION,
   type PKParams, type ReceptorParams, type SignalingParams, type HillToxParams,
   type OrganParams, type OrganState, type MechanismDamage, type ProtocolMode,
   type MCRunConfig, DEFAULT_MC_CONFIG, sensitivityAnalysis,
@@ -20,7 +20,7 @@ import {
 import {
   computeV7Matrix, type MatrixInput, type MatrixResult, LAB_REFERENCES,
 } from './risk-engine-v7-matrix';
-import { stazhChronicMultiplier, computeInterOrganDamage } from './risk-engine-v7-extensions';
+import { stazhChronicMultiplier } from './risk-engine-v7-extensions';
 
 // ============================================================
 // Default Receptor Parameters
@@ -70,10 +70,19 @@ export function simulatePK(
   let cMax = 0;
   let tMax = 0;
   const rng = seed ?? Math.random;
+  const randN = (): number => {
+    // Box-Muller на переданном RNG (seed) — детерминированный режим воспроизводим.
+    const u1 = Math.max(1e-10, rng());
+    const u2 = rng();
+    return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  };
 
   for (let t = 0; t < days; t++) {
-    const noise = noiseCV > 0 ? sampleParam(0, noiseCV) * rng() : 0;
-    C_prev = stepPK(C_prev, dailyDoseMg, pk, noise);
+    // sampleParam(0, cv) раньше всегда давал 0 (0 * (1 + …)), т.е. шум PK был мёртв.
+    C_prev = stepPK(C_prev, dailyDoseMg, pk, 0);
+    if (noiseCV > 0 && C_prev > 0) {
+      C_prev = Math.max(0, C_prev * (1 + noiseCV * 0.5 * randN()));
+    }
     aucPrev = stepAUC(aucPrev, C_prev);
     concentrations.push(C_prev);
     auc.push(aucPrev);
@@ -186,24 +195,21 @@ export function runTimeSeriesSimulation(
 
   // Receptor simulation using combined PK concentrations
   let receptorTS: ReceptorSimulationResult | null = null;
-  const combinedConc: number[] = [];
-  for (let t = 0; t < days; t++) {
-    let totalConc = 0;
-    for (const result of Object.values(pkResults)) {
-      totalConc += result.concentrations[t] ?? 0;
+  const pkList = Object.values(pkResults);
+  if (pkList.length > 0) {
+    // Только при реальных PK-данных: иначе массив нулей делал receptorTS
+    // не-null и затирал organInput.AR_eff/ER_eff/… (фолбэк без PK не работал).
+    const combinedConc: number[] = [];
+    for (let t = 0; t < days; t++) {
+      let totalConc = 0;
+      for (const result of pkList) totalConc += result.concentrations[t] ?? 0;
+      combinedConc.push(totalConc);
     }
-    combinedConc.push(totalConc);
-  }
-  if (combinedConc.length > 0) {
     receptorTS = simulateReceptorsAndSignaling(combinedConc);
   }
 
-  // Organ weights for global risk
-  const organWeights: Record<string, number> = {
-    heart: 0.15, vessels: 0.10, liver: 0.15, kidney: 0.10,
-    blood: 0.05, endocrine: 0.08, metabolic: 0.08, ghigf: 0.05,
-    ins_axis: 0.07, musculoskeletal: 0.05, neuro_toxicity: 0.12, reproductive: 0.05,
-  };
+  // Organ weights for global risk (единая таблица V7_ORGAN_WEIGHTS)
+  const organWeights = V7_ORGAN_WEIGHTS;
 
   // Stazh multiplier
   const stazhMult = stazhChronicMultiplier(
@@ -327,7 +333,7 @@ export interface MCScenarioResult {
 }
 
 export function runMonteCarlo(input: MCScenarioInput): MCScenarioResult[] {
-  const { organInput, matrixInput, pkParams, dailyDoses, days, mcConfig } = input;
+  const { organInput, pkParams, dailyDoses, days, mcConfig } = input;
   const scenarios: MCScenarioResult[] = [];
   const N = mcConfig.nScenarios;
 
@@ -342,49 +348,48 @@ export function runMonteCarlo(input: MCScenarioInput): MCScenarioResult[] {
     perturbedInput.IRz = organInput.IRz + sampleNormal() * noiseScale;
     perturbedInput.AR_eff = Math.max(0, organInput.AR_eff + sampleNormal() * noiseScale);
 
-    const organs = computeAllOrgans(perturbedInput);
-    const stazhMult = stazhChronicMultiplier(organInput.Stazh_life, organInput.Stazh_cont, organInput.Inflamm_core);
-
-    const organStates: Record<string, number> = {};
-    const organKeys = Object.keys(organs) as (keyof AllOrgansResult)[];
-    for (const key of organKeys) {
-      organStates[key] = organs[key].state.composite;
-    }
-    const interOrgan = computeInterOrganDamage(organStates);
-
-    const organWeights: Record<string, number> = {
-      heart: 0.15, vessels: 0.10, liver: 0.15, kidney: 0.10,
-      blood: 0.05, endocrine: 0.08, metabolic: 0.08, ghigf: 0.05,
-      ins_axis: 0.07, musculoskeletal: 0.05, neuro_toxicity: 0.12, reproductive: 0.05,
-    };
-    const organCumRisks: Record<string, number> = {};
-    const organPEvents: Record<string, number> = {};
-    for (const key of organKeys) {
-      organCumRisks[key] = organs[key].state.cumRisk * stazhMult + (interOrgan[key] ?? 0);
-      organPEvents[key] = organs[key].state.pEvent;
-    }
-
-    const globalRisk = globalRiskSoft(organCumRisks, organWeights);
-    const pGlobal = globalPEventHard(organPEvents);
-
+    // Сценарий идёт через тот же time-series пайплайн, что и детерминированный
+    // расчёт (раньше MC брал composite одного дня, другую калибровку и веса,
+    // поэтому meanGlobalRisk был несопоставим с globalRiskRaw).
     const concentrations: Record<string, number[]> = {};
-    const receptorActivation: Record<string, number[]> = {};
+    const pkResults: Record<string, PKSimulationResult> = {};
     if (pkParams && dailyDoses) {
       for (const [subId, params] of Object.entries(pkParams)) {
         const dose = dailyDoses[subId] ?? 0;
         const pkResult = simulatePK(params, dose, days, noiseScale * 0.5);
+        pkResults[subId] = pkResult;
         concentrations[subId] = pkResult.concentrations;
       }
     }
+    const ts = runTimeSeriesSimulation(perturbedInput, pkResults, days, 1, 0);
+    const stazhMult = stazhChronicMultiplier(organInput.Stazh_life, organInput.Stazh_cont, organInput.Inflamm_core);
+    const organKeys = Object.keys(ts.organStates);
+    const organCumRisks: Record<string, number> = {};
+    const organPEvents: Record<string, number> = {};
+    for (const key of organKeys) {
+      organCumRisks[key] = (ts.cumulativeRisk[key] ?? 0) * V7_ORGAN_CALIBRATION;
+      organPEvents[key] = Math.min(1, (ts.pEventFinal[key] ?? 0) * V7_ORGAN_CALIBRATION);
+    }
+    const globalRisk = globalRiskSoft(organCumRisks, V7_ORGAN_WEIGHTS);
+    const pGlobal = globalPEventHard(organPEvents);
 
     const scenarioOrgans: Record<string, OrganState> = {};
     for (const key of organKeys) {
-      scenarioOrgans[key] = organs[key].state;
+      const st = ts.organStates[key]?.[days - 1]
+        ?? { acute: 0, chronic: 0, fibrosis: 0, composite: 0, cumRisk: 0, hazard: 0, pEvent: 0 };
+      // Та же калибровка, что у детерминированного organSummary/weeklyOrganData,
+      // иначе переключатель МК менял карточки органов в ~3 раза.
+      scenarioOrgans[key] = {
+        ...st,
+        composite: Math.min(1, Math.max(0, st.composite * stazhMult * V7_ORGAN_CALIBRATION)),
+        acute: Math.min(1, Math.max(0, st.acute * V7_ORGAN_CALIBRATION)),
+        chronic: Math.min(1, Math.max(0, st.chronic * stazhMult * V7_ORGAN_CALIBRATION)),
+        fibrosis: Math.min(1, Math.max(0, st.fibrosis * V7_ORGAN_CALIBRATION)),
+      };
     }
-
     scenarios.push({
       scenarioId: s, organStates: scenarioOrgans,
-      globalRisk, pGlobal, concentrations, receptorActivation,
+      globalRisk, pGlobal, concentrations, receptorActivation: {},
     });
   }
 

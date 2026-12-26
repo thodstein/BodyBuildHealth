@@ -23,6 +23,9 @@ import {
 import type { CourseEntry, LabPoint } from '../core/types';
 import { PHARMA_DB } from '../core/pharma-database';
 import { PD_SYSTEM_MAP } from '../core/risk-shared';
+import { courseDurationWeeks } from './risk-course-duration';
+import { weeklyDose } from './pharma-frequency';
+import { normalizeV7Labs } from './v7-lab-adapter';
 import { SUPPORT_COVERAGE_MAP } from '../data/support-coverage-map';
 
 // ─── Types ───
@@ -116,14 +119,17 @@ const MECH_WEIGHTS: Record<string, Record<number, number>> = {
 
 // ─── Lab Marker to System × Mechanism Map ───
 
+// Имена — ключи LAB_REFERENCES (risk-engine-v7-matrix). Раньше здесь были
+// TRIGLYCERIDES/GLUCOSE/TOTAL_TESTOSTERONE/HGB/…, которых getLabReference не
+// знает: реальные анализы склада почти не попадали в labFactor.
 const LAB_MECH_MAP: Record<string, Record<number, string[]>> = {
-  cardio: { 1: ['LDL', 'TRIGLYCERIDES'], 2: ['SBP', 'DBP'], 3: ['TOTAL_TESTOSTERONE', 'HGB'], 4: ['HCT', 'FIBRINOGEN'], 5: ['CRP', 'HOMOCYSTEINE'], 6: ['TROPONIN'], 7: ['POTASSIUM', 'MAGNESIUM'] },
-  hepatic: { 1: ['GGT', 'ALP'], 2: ['ALT', 'AST'], 3: ['MDA', 'GSH'], 4: ['ALT', 'AST'], 5: ['PLT', 'BILIRUBIN_TOTAL'], 6: ['CORTISOL'], 7: ['ALT', 'AST', 'BILIRUBIN_TOTAL'] },
-  renal: { 1: ['CREATININE', 'EGFR'], 2: ['CREATININE'], 3: ['URINE_PROTEIN'], 4: ['POTASSIUM', 'SODIUM'], 5: ['CREATININE', 'URIC_ACID'], 6: ['CALCIUM', 'URIC_ACID'], 7: ['CREATININE', 'BUN'] },
-  neuro: { 1: ['PROLACTIN'], 2: ['GLUTAMATE'], 3: ['GABA'], 4: ['CRP', 'TNF_ALPHA'], 5: ['GSH', 'SOD'], 6: ['ALBUMIN'], 7: ['SEROTONIN'] },
-  endocrine: { 1: ['LH', 'FSH', 'TOTAL_TESTOSTERONE'], 2: ['ESTRADIOL'], 3: ['PROLACTIN'], 4: ['GLUCOSE', 'HOMA_IR'], 5: ['TSH', 'FT4', 'FT3'], 6: ['CORTISOL'], 7: ['SHBG'] },
-  hematologic: { 1: ['HGB', 'HCT', 'RBC'], 2: ['PLT'], 3: ['WBC'], 4: ['FIBRINOGEN', 'D_DIMER'], 5: ['IRON', 'FERRITIN'], 6: ['FIBRINOGEN', 'D_DIMER'], 7: ['HAPTOGLOBIN', 'LDH'] },
-  reproductive: { 1: ['LH', 'FSH', 'TOTAL_TESTOSTERONE'], 2: ['SPERM_COUNT'], 3: ['SPERM_MORPH'], 4: ['SPERM_MOTIL'], 5: ['PSA'], 6: ['PSA'], 7: ['TOTAL_TESTOSTERONE', 'ESTRADIOL', 'PROLACTIN'] },
+  cardio: { 1: ['LDL', 'TG'], 2: ['SBP', 'DBP'], 3: ['Testosterone', 'Hb'], 4: ['Hct', 'Fibrinogen'], 5: ['CRP', 'Homocysteine'], 6: [], 7: ['K', 'Mg'] },
+  hepatic: { 1: ['GGT', 'ALP'], 2: ['ALT', 'AST'], 3: [], 4: ['ALT', 'AST'], 5: ['PLT', 'Bilirubin'], 6: ['Cortisol'], 7: ['ALT', 'AST', 'Bilirubin'] },
+  renal: { 1: ['Creatinine', 'eGFR'], 2: ['Creatinine'], 3: ['Proteinuria'], 4: ['K', 'Na'], 5: ['Creatinine'], 6: [], 7: ['Creatinine'] },
+  neuro: { 1: ['Prolactin'], 2: [], 3: [], 4: ['CRP', 'TNF'], 5: [], 6: [], 7: [] },
+  endocrine: { 1: ['LH', 'FSH', 'Testosterone'], 2: ['Estradiol'], 3: ['Prolactin'], 4: ['Glucose', 'HOMA_IR'], 5: ['TSH'], 6: ['Cortisol'], 7: [] },
+  hematologic: { 1: ['Hb', 'Hct', 'RBC'], 2: ['PLT'], 3: ['WBC'], 4: ['Fibrinogen', 'D_dimer'], 5: ['Ferritin'], 6: ['Fibrinogen', 'D_dimer'], 7: ['Haptoglobin', 'LDH'] },
+  reproductive: { 1: ['LH', 'FSH', 'Testosterone'], 2: [], 3: [], 4: [], 5: ['PSA'], 6: ['PSA'], 7: ['Testosterone', 'Estradiol', 'Prolactin'] },
 };
 
 // ─── Drug Dose Factor: D_i = min(2.0, (dose/threshold)^γ) × accumulation ───
@@ -191,13 +197,22 @@ function getDrugContribution(substanceId: string, system: string, mechIdx: numbe
 
 // ─── Lab Factor: L = (value/ULN)^β × (1 + α × trend) ───
 
+/** Маркеры, у которых плохо НИЗКОЕ значение (направление переворачиваем). */
+const TZ_LOW_IS_BAD = new Set(['HDL', 'eGFR']);
+
 function computeLabFactor(labs: LabPoint[], system: string, mechIdx: number, sex?: 'male' | 'female'): { factor: number; markersFound: number; markersTotal: number } {
-  const labNames = LAB_MECH_MAP[system]?.[mechIdx];
-  if (!labNames || !labNames.length) return { factor: 1.0, markersFound: 0, markersTotal: 0 };
+  const mapped = LAB_MECH_MAP[system]?.[mechIdx] ?? [];
+  // Учитываем только маркеры, для которых есть референс: иначе вечный штраф 1.5×.
+  const labNames = mapped.filter(n => !!getLabReference(n, sex));
+  if (!labNames.length) return { factor: 1.0, markersFound: 0, markersTotal: 0 };
 
   let factorProduct = 1.0;
   let foundCount = 0;
   const totalCount = labNames.length;
+  const tsOf = (p: LabPoint): number => {
+    const t = p.date ? new Date(p.date).getTime() : 0;
+    return Number.isFinite(t) ? t : 0;
+  };
 
   for (const labName of labNames) {
     const ref = getLabReference(labName, sex);
@@ -205,20 +220,22 @@ function computeLabFactor(labs: LabPoint[], system: string, mechIdx: number, sex
     const points = labs.filter(l => l.code === labName || l.name === labName);
     if (!points.length) continue;
     foundCount++;
-    const value = points[points.length - 1].value;
+    const sorted = [...points].sort((a, b) => tsOf(a) - tsOf(b));
+    const value = sorted[sorted.length - 1].value; // последнее значение по дате
+    const lowIsBad = TZ_LOW_IS_BAD.has(labName);
 
     // ULN-based formula: labFactor = (value/ULN)^β × (1 + α × growthRate)
-    const ratio = value / Math.max(0.01, ref.uln);
+    const ratio = lowIsBad ? ref.mean / Math.max(0.01, value) : value / Math.max(0.01, ref.uln);
     const beta = ref.sensitive ? 1.5 : 1.0;
     const alpha = ref.alpha;
 
     let growthRate = 0;
-    if (points.length >= 2) {
-      const sorted = [...points].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    if (sorted.length >= 2) {
       const last = sorted[sorted.length - 1].value;
       const prev = sorted[sorted.length - 2].value;
-      const timeDiff = Math.max(1, (new Date(sorted[sorted.length - 1].date).getTime() - new Date(sorted[sorted.length - 2].date).getTime()) / (30.44 * 24 * 3600 * 1000));
-      growthRate = (last - prev) / Math.max(0.01, ref.sd) / timeDiff;
+      const timeDiff = Math.max(1, (tsOf(sorted[sorted.length - 1]) - tsOf(sorted[sorted.length - 2])) / (30.44 * 24 * 3600 * 1000));
+      const delta = last - prev;
+      growthRate = (lowIsBad ? -delta : delta) / Math.max(0.01, ref.sd) / timeDiff;
     }
 
     let labFactor = Math.pow(Math.max(0.5, ratio), beta);
@@ -228,7 +245,7 @@ function computeLabFactor(labs: LabPoint[], system: string, mechIdx: number, sex
     factorProduct *= Math.max(0.7, Math.min(3.0, labFactor));
   }
 
-  // Missing labs → uncertainty penalty 1.5× per missing marker
+  // Missing labs → uncertainty penalty 1.5× per missing supported marker
   const missingCount = totalCount - foundCount;
   if (missingCount > 0) {
     factorProduct *= Math.pow(1.5, missingCount / totalCount);
@@ -322,12 +339,14 @@ function computeTrainingFactorTZ(training: TZTrainingInput, system: string, mech
 // Augment the live SUPPORT_COVERAGE_MAP (the single source of support
 // reductions consumed by computeSupportFactor) with the V7-derived extended set.
 let _supportReductionsLoaded = false;
+let _supportCoverage: Record<string, Record<string, Record<number, number>>> | null = null;
 function ensureSupportReductions(): void {
-  if (_supportReductionsLoaded) return;
+  if (_supportReductionsLoaded && _supportCoverage) return;
   try {
-    // Dynamic import for SUPPORT_REDUCTIONS — not exported from V7 module
-    // We define our own extended set here
-    Object.assign(SUPPORT_COVERAGE_MAP, {
+    // Своя копия вместо мутации импортированного singleton: порядок вызовов
+    // движка больше не меняет данные карты поддержки для других потребителей.
+    const merged: Record<string, Record<string, Record<number, number>>> = { ...SUPPORT_COVERAGE_MAP };
+    Object.assign(merged, {
       NAC: { hepatic: { 2: 0.25, 3: 0.3, 7: 0.25 }, renal: { 5: 0.15 }, neuro: { 5: 0.2 } },
       TUDCA: { hepatic: { 1: 0.3, 2: 0.2, 7: 0.25 } },
       milk_thistle: { hepatic: { 2: 0.2, 3: 0.25, 5: 0.15, 7: 0.2 } },
@@ -453,12 +472,18 @@ function ensureSupportReductions(): void {
       gotu_kola: { neuro: { 2: 0.08, 5: 0.08 }, cardio: { 5: 0.05 } },
       bacopa: { neuro: { 1: 0.1, 2: 0.08, 5: 0.1 } },
     });
+    _supportCoverage = merged;
     _supportReductionsLoaded = true;
-  } catch {}
+  } catch (err) {
+    console.error('ensureSupportReductions: не удалось расширить карту поддержки', err);
+    _supportCoverage = { ...SUPPORT_COVERAGE_MAP };
+    _supportReductionsLoaded = true;
+  }
 }
 
 function computeSupportFactor(supportIds: string[], system: string, mechIdx: number): number {
   let factor = 1.0;
+  const covMap = _supportCoverage ?? SUPPORT_COVERAGE_MAP;
   const SUBSYS_PARENT: Record<string, string> = {
     vessels: 'cardio', metabolic: 'endocrine', ghigf: 'endocrine', ins_axis: 'endocrine',
     neuro_toxicity: 'neuro', blood: 'hematologic',
@@ -470,7 +495,7 @@ function computeSupportFactor(supportIds: string[], system: string, mechIdx: num
 
     // 1. Exact match in comprehensive coverage map
     for (const key of keys) {
-      const cov = SUPPORT_COVERAGE_MAP[key];
+      const cov = covMap[key];
       if (!cov) continue;
       const sysCov = cov[system];
       if (!sysCov) continue;
@@ -483,7 +508,7 @@ function computeSupportFactor(supportIds: string[], system: string, mechIdx: num
     const parent = SUBSYS_PARENT[system];
     if (parent) {
       for (const key of keys) {
-        const cov = SUPPORT_COVERAGE_MAP[key];
+        const cov = covMap[key];
         if (!cov) continue;
         const pCov = cov[parent];
         if (!pCov) continue;
@@ -522,15 +547,16 @@ function trimmedMean(values: number[], dropLowest: number = 2): number {
 
 export function calculateTZRisk(input: TZRiskInput): TZRiskResult {
   const { course, labs, genetics, nutrition, training, weight, age, sex, supportSubstances, courseWeek } = input;
-  const effectiveWeek = courseWeek ?? Math.max(...course.map(c => (c.endWeek || 12) - (c.startWeek || 0)), 6);
+  const effectiveWeek = courseWeek ?? Math.max(courseDurationWeeks(course), 6);
+  // Канон склада (HCT/GLU/TT/PRL/…) → внутренние имена/единицы V7-референсов.
+  const modelLabs = normalizeV7Labs(labs ?? []);
 
-  // 1. Compute per-drug dose factors
+  // 1. Compute per-drug dose factors (единый парсер дозы: weeklyDose)
   const doseFactors: Record<string, number> = {};
   const weeklyDoses: Record<string, number> = {};
   for (const entry of course) {
     const id = entry.substanceId;
-    const freq = typeof entry.frequency === 'number' ? entry.frequency : parseFloat(String(entry.frequency)) || 1;
-    const weekly = (entry.doseValue || 0) * freq;
+    const weekly = weeklyDose(entry.doseValue || 0, entry.doseUnit, entry.frequency);
     weeklyDoses[id] = (weeklyDoses[id] || 0) + weekly;
   }
   for (const [id, dose] of Object.entries(weeklyDoses)) {
@@ -555,7 +581,7 @@ export function calculateTZRisk(input: TZRiskInput): TZRiskResult {
       const G = getGeneticMultiplier(genetics, sys, mechIdx);
 
       // Lab factor (§6.2: женские референсы при sex=female; без sex — мужской путь байт-в-байт)
-      const labResult = computeLabFactor(labs, sys, mechIdx, sex);
+      const labResult = computeLabFactor(modelLabs, sys, mechIdx, sex);
       const L = labResult.factor;
       if (!labMultipliers[sys]) labMultipliers[sys] = {};
       labMultipliers[sys][mechIdx] = L;

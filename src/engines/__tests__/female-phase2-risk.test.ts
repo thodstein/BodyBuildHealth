@@ -184,7 +184,7 @@ describe('Ж1: femaleDrugThresholdView', () => {
     const rows = femaleDrugThresholdView([{ id: 'oxandrolone', mgPerWeek: 20, form: 'oral' }], 'female');
     const ox = rows.find((r) => r.name === 'Оксандролон')!;
     expect(ox.doseMgWeek).toBe(140);
-    expect(ox.level).toBe('yellow'); // 140/140 = 1.0 → ровно граница
+    expect(ox.level).toBe('red'); // 140/140 = 1.0 → ровно граница
   });
 });
 

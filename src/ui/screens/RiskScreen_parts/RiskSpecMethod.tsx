@@ -1,7 +1,8 @@
 // Механизм-ориентированная модель риска — UI (качественное оформление)
 // Данные курса → из linked.course (Фарма), анализы → из linked.labs, поддержка → из калькулятора
-import React, { useState, useEffect, useMemo } from 'react';
-import { calculateTzSpecRisk, DRUG_CLASSES, getCategoryLabel, mechanismCoverageOf, riskLabCoverage, RISK_LAB_MARKERS, LAB_COVERAGE_BASE, LAB_COVERAGE_STEP, type TzSpecInput, type TzSpecResult, type TzSpecOrganResult, type TzSpecMechanismResult } from '../../../engines/risk-engine-tz-spec';
+import React, { lazy, Suspense, useState, useEffect, useMemo } from 'react';
+import { calculateTzSpecRisk, calculateTzSpecRiskTimeline, DRUG_CLASSES, mechanismCoverageOf, riskLabCoverage, RISK_LAB_MARKERS, LAB_COVERAGE_BASE, LAB_COVERAGE_STEP, type TzSpecInput, type TzSpecResult, type TzSpecOrganResult, type TzSpecMechanismResult } from '../../../engines/risk-engine-tz-spec';
+import { courseDurationWeeks } from '../../../engines/risk-course-duration';
 import { buildTzInputCore, flatLabUnit, readFlatLabs } from '../../../engines/support-plan/engine-helpers';
 // Проход 169: одно имя анализа — мост «легаси-имя/подпись поля → код склада» (движок и верификация).
 import { canonicalLabValues, LEGACY_LAB_CODES } from '../../../engines/lab-code-bridge';
@@ -13,6 +14,8 @@ import { DRUG_DB } from '../../../data/support-db';
 import { resolvePedAlias } from '../../../data/ped-alias-map';
 import { courseSignature, readCalcSnapshot as readCalcSnapshotShared } from '../../../engines/tz-snapshot';
 import { RiskVerificationList } from './RiskVerificationList';
+
+const TZRisk3DModel = lazy(() => import('./TZRisk3DModel').then((m) => ({ default: m.TZRisk3DModel })));
 
 const ACCENT = 'var(--accent, #00e68a)';
 /** Пустая карта анализов: стабильная ссылка, чтобы мемо таймлайна не рвалось на каждом рендере. */
@@ -48,13 +51,14 @@ const riskLabel = (pct: number): string => {
  * и цифры вкладки отличались от заявленно-идентичных при таких курсах.
  * Экспортируется для тестов.
  */
-export function classifyCourseDrug(substanceId: string): { drugClass: 'aas' | 'gh' | 'insulin'; form: 'inject' | 'oral'; canon: string } {
+export function classifyCourseDrug(substanceId: string): { drugClass: 'aas' | 'gh' | 'insulin' | 'thermo' | 'thyroid' | 'glp1' | 'sarm' | 'pct'; form: 'inject' | 'oral'; canon: string } {
   const id = (substanceId || '').toLowerCase();
   const canon = resolvePedAlias(id) || id;
   const entry = (DRUG_DB as any)?.[canon] || (DRUG_DB as any)?.[id];
-  const drugClass = entry?.class === 'gh' ? 'gh' : entry?.class === 'insulin' ? 'insulin' : 'aas';
+  const rawClass = typeof entry?.class === 'string' ? entry.class : '';
+  const drugClass = (rawClass in DRUG_CLASSES ? rawClass : 'aas') as 'aas' | 'gh' | 'insulin' | 'thermo' | 'thyroid' | 'glp1' | 'sarm' | 'pct';
   const form = entry?.form === 'oral' ? 'oral' : 'inject';
-  return { drugClass: drugClass as 'aas' | 'gh' | 'insulin', form: form as 'inject' | 'oral', canon: canon || 'unknown' };
+  return { drugClass, form: form as 'inject' | 'oral', canon: canon || 'unknown' };
 }
 
 const CARD: React.CSSProperties = {
@@ -108,6 +112,8 @@ const ArcGauge: React.FC<{ value: number; size?: number; stroke?: number; label?
 
 export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
   const linked = useDataLink();
+  /** Женский слой: пол профиля — тот же вход, что у экрана «Риски» и калькулятора. */
+  const profileSex: 'male' | 'female' = linked.profile?.settings?.personal?.sex === 'female' ? 'female' : 'male';
   const course = linked.course || [];
   const labs = linked.labs || [];
   const [forceNoLabs, setForceNoLabs] = useState(false);
@@ -140,21 +146,24 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
 
   const courseSummary = useMemo(() => {
     if (!course.length) return null;
-    const totalDose = course.reduce((s, c) => s + (c.doseValue || 0), 0);
-    const totalWeeks = course.reduce((max, c) => Math.max(max, (c.endWeek || 12) - (c.startWeek || 0)), 0);
-    const mapped = course.map(c => classifyCourseDrug(c.substanceId || ''));
+    const validCourse = course.filter(c => { const d = Number(c.doseValue); return Number.isFinite(d) && d > 0; });
+    const doses = validCourse.map(c => Number(c.doseValue));
+    const totalDose = doses.reduce((s, v) => s + v, 0);
+    const totalWeeks = Math.max(1, courseDurationWeeks(validCourse));
+    const mapped = validCourse.map(c => classifyCourseDrug(c.substanceId || ''));
     const drugClasses: string[] = [...new Set(mapped.map(m => m.drugClass))];
     const hasAAS = drugClasses.includes('aas');
     const hasGH = drugClasses.includes('gh');
     const hasInsulin = drugClasses.includes('insulin');
-    let drugClass: 'aas' | 'gh' | 'insulin' = 'aas';
+    let drugClass: 'aas' | 'gh' | 'insulin' | 'thermo' | 'thyroid' | 'glp1' | 'sarm' | 'pct' = 'aas';
     if (drugClasses.length === 1) drugClass = drugClasses[0] as any;
     else if (hasAAS) drugClass = 'aas';
     else if (hasGH) drugClass = 'gh';
     else if (hasInsulin) drugClass = 'insulin';
-    const avgDose = course.length > 0 ? Math.round(totalDose / course.length) : 500;
+    else if (drugClasses[0]) drugClass = drugClasses[0] as any;
+    const avgDose = doses.length > 0 ? Math.round(totalDose / doses.length) : 0;
     const form: 'inject' | 'oral' = mapped.some(m => m.form === 'oral') ? 'oral' : 'inject';
-    return { drugClass, avgDose, totalWeeks: Math.max(1, totalWeeks), form, combos: drugClasses.length, count: course.length, classes: drugClasses };
+    return { drugClass, avgDose, totalWeeks, form, combos: drugClasses.length, count: course.length, classes: drugClasses, invalidDoseCount: course.length - validCourse.length };
   }, [course]);
 
   // Проход 169: покрытие считается по кодам склада — `EGFR` (не `eGFR`) и `NA`
@@ -207,22 +216,30 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
     // кнопка меняла только вид, а модель продолжала считать по анализам
     // калькулятора — рядом стояли «Штраф активирован» и штраф из снапшота.
     if (calcSnapshot) {
-      return forceNoLabs
+      const base = forceNoLabs
         ? { ...calcSnapshot, labValues: {}, labCoverage: riskLabCoverage(NO_LABS) }
         : calcSnapshot;
+      const next: TzSpecInput = { ...base };
+      if (profileSex === 'female') next.sex = 'female';
+      else delete next.sex;
+      return next;
     }
     if (!courseSummary) return null;
-    const drugs = course.length > 0 ? course.map(c => {
+    // Нулевая/невалидная доза НЕ подменяется «средними 250 мг»: такой препарат
+    // в расчёт не идёт (честность важнее красивой цифры).
+    const drugs = course.map(c => {
+      const dose = Number(c.doseValue);
+      if (!Number.isFinite(dose) || dose <= 0) return null;
       const m = classifyCourseDrug(c.substanceId || '');
       return {
         drugClass: m.drugClass,
         drugName: m.canon,
-        dose: c.doseValue || 250,
+        dose,
         form: m.form,
         startWeek: c.startWeek,
         endWeek: c.endWeek,
       };
-    }) : [];
+    }).filter((d): d is NonNullable<typeof d> => d !== null);
     if (drugs.length === 0) return null;
     const prof: any = linked.profile?.settings || {};
     const training = prof?.lifestyle ? {
@@ -247,13 +264,17 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
       phaseKey: 'course',
       training,
       nutrition,
+      genetics: prof?.genetics,
+      // Женские лабораторные пороги — тот же вход, что у калькулятора.
+      sex: profileSex,
     }, supportIds);
-  }, [courseSummary, course, forceNoLabs, labMap, supportIds, calcSnapshot, linked.profile]);
+  }, [courseSummary, course, forceNoLabs, labMap, supportIds, calcSnapshot, linked.profile, profileSex]);
 
   const result = useMemo<TzSpecResult | null>(() => {
     if (!buildInputs) return null;
     return calculateTzSpecRisk(buildInputs);
   }, [buildInputs]);
+  const noData = result?.riskStatus === 'no_data';
 
   // Проход 207: «покрытие анализами» — то же число, что у модели. Раньше здесь
   // жил свой список 16 кодов: три анализа из него давали
@@ -273,49 +294,27 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
   // картой, и пересчёт на экране мог бы разойтись с `U_i` на той же карточке.
   const dCov = result?.d_cov ?? riskLabCoverage(inputLabs);
 
-  // ── Понедельная динамика ──
+  // ── Понедельная динамика — единый движок (PK-накопление/распад, per-drug T,
+  // активные комбинации, пол). Раньше здесь жил отдельный цикл, расходившийся
+  // с движком: у препарата, начатого позже, T считался от общей недели, а не
+  // от недель приёма, и хвост распада не соответствовал calculateTzSpecRiskTimeline.
   const weeklyData = useMemo(() => {
-    if (!course.length || !result || !courseSummary) return null;
-    // NOTE: хвост = 3 полувыведения на препарат (как maxEnd движка), а не
-    // фикс +4: иначе у длинных эфиров (деканоат ~2 нед T½ → +6 нед смыва)
-    // график обрезал хвост распада.
-    const weeks = Math.max(course.reduce((m, c) => {
-      const hl = (PHARMA_DB as any)?.[(c.substanceId || '').toLowerCase()]?.pk?.halfLifeHours ?? 168;
-      return Math.max(m, (c.endWeek || 12) + Math.ceil((hl / 168) * 3));
-    }, 0), 8);
-    const data: { week: number; risk: number }[] = [];
-    for (let w = 0; w <= weeks; w++) {
-      const weeklyDrugs = course.map(c => {
-        const sw = c.startWeek || 0; const ew = c.endWeek || 12;
-        const hl = (PHARMA_DB as any)?.[(c.substanceId || '').toLowerCase()]?.pk?.halfLifeHours ?? 168;
-        const hlWeeks = hl / 168;
-        let effDose = 0;
-        if (w >= sw && w <= ew) {
-          const weeksOn = w - sw + 1;
-          const accum = 1 - Math.pow(0.5, weeksOn / Math.max(hlWeeks, 0.1));
-          effDose = (c.doseValue || 0) * accum;
-        } else if (w > ew) {
-          const weeksOff = w - ew;
-          const lastDose = (c.doseValue || 0) * (1 - Math.pow(0.5, Math.max(1, ew - sw + 1) / Math.max(hlWeeks, 0.1)));
-          effDose = lastDose * Math.pow(0.5, weeksOff / Math.max(hlWeeks, 0.1));
-        }
-        const m = classifyCourseDrug(c.substanceId || '');
-        return {
-          drugClass: m.drugClass,
-          drugName: m.canon, dose: Math.max(0, Math.round(effDose)),
-          form: m.form,
-        };
-      }).filter(d => d.dose > 0);
-      const wi: TzSpecInput = {
-        drugClass: courseSummary.drugClass, drugName: 'weekly', dose: 1, duration: Math.max(w, 1),
-        form: courseSummary.form, combinations: courseSummary.combos,
-        labCoverage: dCov, labValues: inputLabs, supportSubstances: supportIds,
-        drugs: weeklyDrugs.length > 0 ? weeklyDrugs : undefined,
-      };
-      data.push({ week: w, risk: calculateTzSpecRisk(wi).overallAfter });
-    }
-    return data;
-  }, [course, courseSummary, result, dCov, inputLabs, supportIds]);
+    if (!buildInputs || !result) return null;
+    const validCourse = course.filter(c => { const d = Number(c.doseValue); return Number.isFinite(d) && d > 0; });
+    const tailWeeks = validCourse.length
+      ? Math.max(
+          8,
+          validCourse.reduce((m, c) => {
+            const hl = (PHARMA_DB as any)?.[(c.substanceId || '').toLowerCase()]?.pk?.halfLifeHours ?? 168;
+            const ew = Number(c.endWeek) > 0 ? Number(c.endWeek) : 12;
+            return Math.max(m, ew + Math.ceil((hl / 168) * 3));
+          }, 0),
+        )
+      : undefined;
+    const series = calculateTzSpecRiskTimeline(buildInputs, tailWeeks);
+    if (series.length === 0) return null;
+    return [{ week: 0, risk: 0 }, ...series.map(w => ({ week: w.week, risk: w.overallAfter }))];
+  }, [buildInputs, result, course]);
 
   // ── Анализы (верификация) — не зависит от курса ──
   if (subTab === 'analyses') {
@@ -324,6 +323,46 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
         {/* Тот же набор анализов, что у движка (снапшот калькулятора приоритетнее) — иначе
             цифры верификации во вкладке расходятся с карточкой «верифицировано анализами» */}
         <RiskVerificationList labMap={buildInputs?.labValues || labMap} result={result} />
+      </div>
+    );
+  }
+
+  // ── 3D-вкладка: анатомическая модель бодибилдера с органами и риском ──
+  if (subTab === 'tz_3d') {
+    return (
+      <div className="risk-3d-tab" style={{ padding: '4px 0 60px' }}>
+        <div style={CARD}>
+          <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
+            🧊 3D-модель бодибилдера и органов
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
+            Анатомическое экорше: 41 группа мышц, полупрозрачная кожа и все органы (включая мозг) строго на своих
+            местах. Нажмите орган на модели или кнопку ниже — покажем его риск; «Все органы» — сводка по всем системам.
+          </div>
+        </div>
+        {!result ? (
+          <div style={{ ...CARD, padding: '28px 16px', textAlign: 'center' }}>
+            <div style={{ fontSize: 44, marginBottom: 10, opacity: 0.6 }}>🧊</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 6 }}>
+              3D-модель доступна после расчёта риска
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.55, maxWidth: 340, margin: '0 auto' }}>
+              {!courseSummary
+                ? 'Добавьте препараты с дозой во вкладке «Фарма» → «Курс» — тогда риск по органам будет реальным, а не нулевым.'
+                : 'В курсе нет препаратов с корректной дозой — укажите дозу, иначе риск по органам посчитать нельзя.'}
+            </div>
+          </div>
+        ) : (
+          <Suspense
+            fallback={
+              <div style={{ padding: 24, textAlign: 'center', color: 'var(--text, #f8fafc)', fontSize: 13 }}>
+                Загрузка 3D-модели…
+              </div>
+            }
+          >
+            <TZRisk3DModel tzResult={result} sex={profileSex} />
+          </Suspense>
+        )}
       </div>
     );
   }
@@ -341,6 +380,22 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
     );
   }
 
+  // Курс есть, но все дозы нулевые/невалидные: не показываем «0 %» как безопасность.
+  if (!result) {
+    return (
+      <div style={{ padding: '40px 16px', textAlign: 'center' }}>
+        <div style={{ fontSize: 48, marginBottom: 12, opacity: 0.6 }}>⚠️</div>
+        <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text, #f8fafc)', marginBottom: 6 }}>
+          Риск не рассчитан
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.55, maxWidth: 340, margin: '0 auto' }}>
+          В курсе нет препаратов с корректной дозой — укажите дозы во вкладке «Фарма» → «Курс». Нулевая доза не
+          подменяется средними значениями.
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="risk-spec" style={{ padding: '4px 0 80px' }}>
 
@@ -349,14 +404,14 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
         ...CARD,
         padding: '20px 16px',
         background: `var(--surface-1, #12161d)`,
-        border: `1px solid ${riskColor(result?.overallAfter || 0)}18`,
+        border: `1px solid ${noData ? 'var(--border-subtle, rgba(255,255,255,0.08))' : `${riskColor(result.overallAfter)}18`}`,
       }}>
         <div style={{ textAlign: 'center', marginBottom: 14 }}>
           <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 }}>
             Интегральный риск
           </div>
           <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', fontFamily: 'monospace', lineHeight: 1.4 }}>
-            R = Σ(w × m × E × U × Π(1−k*)) · агрегация: union (нелинейно)
+            R = Σ(w × m × E × U × Π(1−k*)) · агрегация: RSS (√Σp², евклидова норма)
           </div>
           {calcSnapshot && !forceNoLabs && (
             <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 700, background:'rgba(34,197,94,0.08)', border:'1px solid rgba(34,197,94,0.22)', borderRadius:8, padding:'6px 10px' }}>
@@ -366,6 +421,11 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
           {!calcSnapshot && supportIds.length === 0 && (
             <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 700, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.24)', borderRadius:8, padding:'6px 10px' }}>
               ⚠ Поддержка не выбрана — «с поддержкой» = «без поддержки». Откройте калькулятор поддержки, чтобы учесть план.
+            </div>
+          )}
+          {courseSummary.invalidDoseCount > 0 && (
+            <div data-invalid-dose-warning style={{ marginTop: 8, fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 700, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.24)', borderRadius:8, padding:'6px 10px' }}>
+              ⚠ Препаратов без корректной дозы: {courseSummary.invalidDoseCount} — они не учтены в расчёте (доза не подменяется средними значениями).
             </div>
           )}
           {/* Честность: препараты без записи в DRUG_DB не моделируются, их вклад
@@ -398,17 +458,17 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, flexWrap: 'wrap' }}>
               <div style={{ textAlign: 'center', minWidth: 110, flex:1, padding:'12px 8px', borderRadius:14, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                 <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 800, marginBottom: 6, textTransform: 'uppercase' }}>Без поддержки</div>
-                <div style={{ fontSize: 42, fontWeight: 900, color: riskColor(result.overallRaw), lineHeight: 1 }}>
-                  {Math.round(result.overallRaw)}
-                  <span style={{ fontSize: 16, fontWeight: 400, color: 'var(--text, #f8fafc)' }}>%</span>
+                <div data-risk-overall="raw" style={{ fontSize: 42, fontWeight: 900, color: noData ? 'var(--text, #f8fafc)' : riskColor(result.overallRaw), lineHeight: 1 }}>
+                  {noData ? '—' : Math.round(result.overallRaw)}
+                  {!noData && <span style={{ fontSize: 16, fontWeight: 400, color: 'var(--text, #f8fafc)' }}>%</span>}
                 </div>
               </div>
               <div style={{ fontSize: 22, color: 'var(--text, #f8fafc)', fontWeight: 800 }}>→</div>
               <div style={{ textAlign: 'center', minWidth: 110, flex:1, padding:'12px 8px', borderRadius:14, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
                 <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 800, marginBottom: 6, textTransform: 'uppercase' }}>С поддержкой</div>
-                <div style={{ fontSize: 42, fontWeight: 900, color: riskColor(result.overallAfter), lineHeight: 1 }}>
-                  {Math.round(result.overallAfter)}
-                  <span style={{ fontSize: 16, fontWeight: 400, color: 'var(--text, #f8fafc)' }}>%</span>
+                <div data-risk-overall="after" style={{ fontSize: 42, fontWeight: 900, color: noData ? 'var(--text, #f8fafc)' : riskColor(result.overallAfter), lineHeight: 1 }}>
+                  {noData ? '—' : Math.round(result.overallAfter)}
+                  {!noData && <span style={{ fontSize: 16, fontWeight: 400, color: 'var(--text, #f8fafc)' }}>%</span>}
                 </div>
               </div>
             </div>
@@ -416,17 +476,17 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
             <div style={{ marginTop: 12, display: 'flex', justifyContent: 'center' }}>
               <div style={{
                 padding: '6px 16px', borderRadius: 'var(--ath-radius, 14px)',
-                background: riskColor(result.overallAfter) + '18',
-                border: `1px solid ${riskColor(result.overallAfter)}33`,
-                fontSize: 12, fontWeight: 700, color: riskColor(result.overallAfter),
+                background: noData ? 'var(--surface-subtle, rgba(255,255,255,0.045))' : riskColor(result.overallAfter) + '18',
+                border: `1px solid ${noData ? 'var(--border-subtle, rgba(255,255,255,0.08))' : `${riskColor(result.overallAfter)}33`}`,
+                fontSize: 12, fontWeight: 700, color: noData ? 'var(--text, #f8fafc)' : riskColor(result.overallAfter),
               }}>
-                {riskLabel(result.overallAfter)} · Kp = {result.k_protect_overall}%
+                {noData ? 'Нет данных · расчёт не выполнен' : `${riskLabel(result.overallAfter)} · Kp = ${result.k_protect_overall}%`}
               </div>
             </div>
 
             <div style={{ marginTop: 12, height: 8, background: 'var(--surface-subtle, rgba(255,255,255,0.045))', borderRadius: 4, overflow: 'hidden' }}>
-              <div style={{ height: '100%', borderRadius: 4, background: `${riskColor(result.overallAfter)}`,
-                width: `${Math.min(100, result.overallAfter)}%`, transition: 'width 0.6s ease' }} />
+              <div style={{ height: '100%', borderRadius: 4, background: `${noData ? 'transparent' : riskColor(result.overallAfter)}`,
+                width: `${noData ? 0 : Math.min(100, result.overallAfter)}%`, transition: 'width 0.6s ease' }} />
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 10, fontSize: 12, color: 'var(--text, #f8fafc)', flexWrap:'wrap', fontWeight:600 }}>
@@ -477,8 +537,8 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
           </div>
           <div className="risk-systems-nav" style={{ display:'flex', gap:8, overflowX:'auto', padding:'2px 2px 10px', scrollbarWidth:'none' }}>
             {result.organs.map((o: TzSpecOrganResult) => (
-              <button key={o.id} onClick={() => setExpandedOrgan(expandedOrgan === o.id ? null : o.id)} aria-label={o.name} style={{ flexShrink:0, minHeight:48, padding:'8px 14px', borderRadius:999, fontSize:13, fontWeight:800, cursor:'pointer', background: expandedOrgan===o.id ? `${riskColor(o.afterPercent)}26` : 'var(--surface-2, #181d26)', border: expandedOrgan===o.id ? `1px solid ${riskColor(o.afterPercent)}66` : '1px solid rgba(255,255,255,0.10)', color: 'var(--text, #f8fafc)', display:'flex', alignItems:'center', gap:6 }}>
-                <span>{o.icon}</span> {Math.round(o.afterPercent)}%
+              <button key={o.id} onClick={() => setExpandedOrgan(expandedOrgan === o.id ? null : o.id)} aria-label={o.name} style={{ flexShrink:0, minHeight:48, padding:'8px 14px', borderRadius:999, fontSize:13, fontWeight:800, cursor:'pointer', background: expandedOrgan===o.id && !noData ? `${riskColor(o.afterPercent)}26` : 'var(--surface-2, #181d26)', border: expandedOrgan===o.id && !noData ? `1px solid ${riskColor(o.afterPercent)}66` : '1px solid rgba(255,255,255,0.10)', color: 'var(--text, #f8fafc)', display:'flex', alignItems:'center', gap:6 }}>
+                <span>{o.icon}</span> {noData ? '—' : `${Math.round(o.afterPercent)}%`}
               </button>
             ))}
           </div>
@@ -524,11 +584,11 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
                     </div>
                   </div>
                   <div style={{ textAlign: 'right', flexShrink:0 }}>
-                    <div style={{ fontSize: 22, fontWeight: 900, color: riskColor(organ.afterPercent), lineHeight:1 }}>
-                      {Math.round(organ.afterPercent)}<span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text, #f8fafc)' }}>%</span>
+                    <div data-organ-percent={organ.id} style={{ fontSize: 22, fontWeight: 900, color: noData ? 'var(--text, #f8fafc)' : riskColor(organ.afterPercent), lineHeight:1 }}>
+                      {noData ? '—' : Math.round(organ.afterPercent)}{!noData && <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text, #f8fafc)' }}>%</span>}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop:2 }}>
-                      raw {Math.round(organ.rawPercent)}%
+                      raw {noData ? '—' : `${Math.round(organ.rawPercent)}%`}
                     </div>
                   </div>
                   <span style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginLeft: 2, width:32, height:32, borderRadius:999, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', flexShrink:0 }}>
@@ -539,7 +599,7 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
                 {/* Progress bar */}
                 <div style={{ height: 6, background: 'var(--surface-2, #181d26)', margin: '0 12px', borderRadius: 999, overflow: 'hidden' }}>
                   <div style={{
-                    height: '100%', width: `${Math.min(100, organ.afterPercent)}%`,
+                    height: '100%', width: `${noData ? 0 : Math.min(100, organ.afterPercent)}%`,
                     background: sc.accent, borderRadius: 999, transition: 'width 0.5s ease',
                   }} />
                 </div>
@@ -574,13 +634,13 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
                             </div>
                           </div>
                           <div style={{ textAlign: 'right', whiteSpace: 'nowrap', flexShrink:0 }}>
-                            <div style={{ fontSize: 13, fontWeight: 800, color: hasProtection ? '#4ade80' : '#f87171' }}>
-                              {m.rawPercent}% → {m.afterPercent}%
+                            <div style={{ fontSize: 13, fontWeight: 800, color: noData ? 'var(--text, #f8fafc)' : hasProtection ? '#4ade80' : '#f87171' }}>
+                              {noData ? '—' : `${m.rawPercent}% → ${m.afterPercent}%`}
                             </div>
                             <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text, #f8fafc)', marginTop:2 }}>
-                              {Math.round(m.raw)} → {Math.round(m.afterSupport)} баллов
+                              {noData ? '—' : `${Math.round(m.raw)} → ${Math.round(m.afterSupport)} баллов`}
                             </div>
-                            {hasProtection && (
+                            {hasProtection && !noData && (
                               <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', fontWeight: 700, marginTop:2 }}>
                                 ↓{m.k_used}% · Q={m.q_label}
                               </div>
@@ -607,7 +667,7 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
       )}
 
       {/* ── ПОНЕДЕЛЬНАЯ ДИНАМИКА ── */}
-      {weeklyData && weeklyData.length > 0 && (
+      {!noData && weeklyData && weeklyData.length > 0 && (
         <div className="risk-weekly" style={CARD}>
           <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ width: 4, height: 20, borderRadius: 2, background: '#3b82f6', display: 'inline-block' }} />
@@ -645,7 +705,7 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
                 {[
                   { label: 'Класс', value: `${DRUG_CLASSES[courseSummary.drugClass]?.icon || ''} ${courseSummary.classes.join(' + ') || '—'}`, color: 'var(--text, #f8fafc)' },
                   { label: 'Препаратов', value: `${courseSummary.count} шт`, color: 'var(--text, #f8fafc)' },
-                  { label: 'Средняя доза', value: `${courseSummary.avgDose} ${DRUG_CLASSES[courseSummary.drugClass]?.doseLabel || ''}`, color: 'var(--text, #f8fafc)' },
+                  { label: 'Средняя доза', value: courseSummary.classes.length > 1 ? 'смешанный курс' : `${courseSummary.avgDose} ${DRUG_CLASSES[courseSummary.drugClass]?.doseLabel || ''}`, color: 'var(--text, #f8fafc)' },
                   { label: 'Длительность', value: `${courseSummary.totalWeeks} нед`, color: 'var(--text, #f8fafc)' },
                   { label: 'Форма', value: courseSummary.form === 'oral' ? 'Перорально' : 'Инъекции', color: 'var(--text, #f8fafc)' },
                   { label: 'Комбинаций', value: `${courseSummary.combos}`, color: 'var(--text, #f8fafc)' },

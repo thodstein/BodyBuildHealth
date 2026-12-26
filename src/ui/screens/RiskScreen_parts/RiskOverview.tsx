@@ -69,7 +69,7 @@ export const RiskOverview: React.FC<{
 
   const overallRaw = riskResult.overallRaw ?? 0;
   const overallNet = riskResult.overallNet ?? 0;
-  const overallStatus = overallNet < 20 ? '✅ Низкий' : overallNet < 40 ? '⚠️ Умеренный' : overallNet < 60 ? '🔶 Повышенный' : overallNet < 80 ? '🔴 Высокий' : '💀 Критический';
+  const overallStatus = overallNet < 25 ? '✅ Низкий' : overallNet < 50 ? '⚠️ Умеренный' : overallNet < 75 ? '🔶 Высокий' : '🔴 Очень высокий';
   const overallColor = getRiskColor(overallNet);
   const anyNoLabs = globalNoLabs || noLabsSystems.length > 0;
 

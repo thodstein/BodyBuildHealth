@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import { runV7Simulation, type V7RiskInput, type V7RiskResult } from '../../engines/risk-engine-v7';
 import type { RiskResult } from '../../core/types';
 import type { GeneticProfile } from '../../engines/risk-engine-v7-matrix';
+import { courseDurationWeeks } from '../../engines/risk-course-duration';
 
 import { useDataLink } from '../../core/data-link';
 import { getGlobalNoLabs, getNoLabsSystems } from '../screens/LabsScreen';
@@ -18,7 +19,7 @@ export function useV7Risk(): { v7Result: V7RiskResult | null; legacyResult: Risk
   const v7Result = useMemo<V7RiskResult | null>(() => {
     if (!linked.profile) return null;
 
-    const s = linked.profile.settings as any;
+    const s = (linked.profile.settings ?? {}) as any;
     const mode = ((s.pharma?.phase === 'blast' ? 'blast' :
                   s.pharma?.phase === 'cruise' ? 'cruise' :
                   s.pharma?.phase === 'cut' ? 'cut' :
@@ -51,7 +52,7 @@ export function useV7Risk(): { v7Result: V7RiskResult | null; legacyResult: Risk
     };
 
     const course = linked.course || [];
-    const continuousWeeks = course.reduce((max, c) => Math.max(max, (c.endWeek || 12) - (c.startWeek || 0)), 0);
+    const continuousWeeks = courseDurationWeeks(course);
     const stazhWeeks = (s.pharma?.totalCycles || 0) * 12 + continuousWeeks;
 
     const input: V7RiskInput = {
@@ -73,7 +74,7 @@ export function useV7Risk(): { v7Result: V7RiskResult | null; legacyResult: Risk
       // supportIds must be actual supplement IDs matching SUPPORT_REDUCTIONS keys in V7 matrix,
       // NOT system names from supportCoverage. Use profile's currentSupplements.
       supportIds: (s.nutrition.currentSupplements || []).map((s_: any) => s_.id).filter(Boolean),
-      mcRuns: s.system.mcRuns ?? 0,
+      mcRuns: s.system?.mcRuns ?? (typeof s.mcRuns === 'number' ? s.mcRuns : 0),
       // §6.2: женские лабораторные референсы V7 (HCT/Hb/RBC, АЛТ/АСТ/ГГТ ULN 31, креатинин).
       // Для male поле не передаётся — мужской путь байт-в-байт.
       ...(s.personal?.sex === 'female' ? { sex: 'female' as const } : {}),

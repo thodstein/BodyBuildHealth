@@ -79,7 +79,7 @@ describe('female-aas-risk: assessFemaleAas — пороги', () => {
   it('оральные ×7: оксандролон 20 мг/день → 140 мг/нед (порог)', () => {
     const r = assessFemaleAas([{ id: 'oxandrolone', form: 'oral', mgPerWeek: 20 } as PEDDose]);
     expect(r.findings[0].doseMgWeek).toBe(140);
-    expect(r.findings[0].level).toBe('yellow');
+    expect(r.findings[0].level).toBe('red');
     expect(r.findings[0].oral).toBe(true);
   });
   it('инъекционный ×7 не применяется', () => {

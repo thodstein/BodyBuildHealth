@@ -12,6 +12,7 @@ import {
   stepOrganAcute, stepOrganChronic, stepFibrosis, compositeOrganState,
   hillHazard, pEventFromHazard, adaptiveRecovery, globalRiskSoft, globalPEventHard,
   sampleNormal, sampleParam, dataQualityFactor, stazhFactors, getModeMultiplier,
+  V7_ORGAN_WEIGHTS, V7_ORGAN_CALIBRATION,
   type PKParams, type ReceptorParams, type SignalingParams, type OrganState, type ProtocolMode,
   type MCRunConfig, DEFAULT_MC_CONFIG,
 } from './risk-engine-v7-core';
@@ -32,6 +33,9 @@ import {
 import type { RiskResult, MechanismCell, LabPoint, CourseEntry } from '../core/types';
 import { PHARMA_DB } from '../core/pharma-database';
 import type { GeneticProfile } from './risk-engine-v7-matrix';
+import { normalizeV7Labs } from './v7-lab-adapter';
+import { weeklyDose } from './pharma-frequency';
+import { resolvePedAlias } from '../data/ped-alias-map';
 
 // ============================================================
 // V7 Input
@@ -107,15 +111,25 @@ export interface V7RiskResult {
 // ============================================================
 
 function buildOrganInput(input: V7RiskInput): OrganInput {
-  const labs = input.labs ?? [];
-  const lastLab = (code: string): number => {
-    const pts = labs.filter(l => l.code === code || l.name === code);
-    return pts.length ? pts[pts.length - 1].value : 0;
+  // Канонические коды склада (HCT/GLU/EGFR/TT/PRL/…) → внутренние имена и единицы V7.
+  const labs = normalizeV7Labs(input.labs ?? []);
+  const lastLab = (code: string): number | null => {
+    let best: LabPoint | null = null;
+    let bestT = -Infinity;
+    for (const l of labs) {
+      if (l.code !== code && l.name !== code) continue;
+      const t = l.date ? new Date(l.date).getTime() : 0;
+      const tt = Number.isFinite(t) ? t : 0;
+      if (tt >= bestT) { bestT = tt; best = l; }
+    }
+    return best ? best.value : null;
   };
+  const hasLab = (code: string): boolean => lastLab(code) !== null;
   const lastLabZ = (code: string): number => {
     const ref = getLabReference(code, input.sex);
     if (!ref) return 0;
     const val = lastLab(code);
+    if (val === null) return 0; // нет анализа → нейтральный вклад, а не z от нуля
     return (val - ref.mean) / Math.max(0.01, ref.sd);
   };
 
@@ -125,10 +139,10 @@ function buildOrganInput(input: V7RiskInput): OrganInput {
   const Hctz = lastLabZ('Hct');
   const Fibz = lastLabZ('Fibrinogen');
   const Viscz = 0.6 * Hctz + 0.4 * Fibz;
-  const LVHz = lastLabZ('LVmass') || BPz * 0.3;
+  const LVHz = hasLab('LVmass') ? lastLabZ('LVmass') : BPz * 0.3;
   const NaH2O = lastLabZ('Na') + lastLabZ('Weight_acute');
   const Athero = lastLabZ('LDL') - lastLabZ('HDL') + lastLabZ('TG');
-  const IRz = lastLabZ('HOMA_IR') || 0.5;
+  const IRz = lastLabZ('HOMA_IR');
   const TGz = lastLabZ('TG');
   const Inflamm_core = lastLabZ('CRP') + lastLabZ('IL6') + lastLabZ('TNF');
   const Oxid_core = lastLabZ('Homocysteine') + lastLabZ('OxidativeMarkers');
@@ -138,11 +152,12 @@ function buildOrganInput(input: V7RiskInput): OrganInput {
   let AR_eff = 0, ER_eff = 0, IGF1R_eff = 0, IR_eff = 0, C_GH = 0;
   let C_AAS_oral = 0;
   for (const entry of input.course) {
-    const sub = PHARMA_DB[entry.substanceId];
+    const sub = PHARMA_DB[resolvePedAlias(entry.substanceId)];
     if (!sub) continue;
     const pd = sub.pd as unknown as Record<string, number>;
     if (!pd) continue;
-    const doseRatio = (entry.doseValue ?? 0) / (sub.ec50 ?? 400);
+    const weekly = weeklyDose(entry.doseValue ?? 0, entry.doseUnit, entry.frequency);
+    const doseRatio = weekly / (sub.ec50 ?? 400);
     AR_eff += (pd.AR_affinity ?? 0) * doseRatio;
     ER_eff += (pd.aromatization ?? 0) * doseRatio * 0.5;
     IGF1R_eff += (pd.lipid_impact ?? 0) * doseRatio * 0.1;
@@ -150,7 +165,7 @@ function buildOrganInput(input: V7RiskInput): OrganInput {
     // Oral AAS contribution to hepatotoxicity
     const oralSubs = ['oxandrolone', 'stanozolol', 'oxymetholone', 'methandienone'];
     if (oralSubs.includes(sub.id) || (sub.route && sub.route.includes('oral'))) {
-      C_AAS_oral += (entry.doseValue ?? 0) / 50;
+      C_AAS_oral += weekly / 50;
     }
   }
   AR_eff = Math.min(3, AR_eff);
@@ -164,7 +179,7 @@ function buildOrganInput(input: V7RiskInput): OrganInput {
   const Serotonin_z = lastLabZ('Estradiol') * 0.2;
   const S100b_z = Inflamm_core * 0.3;
 
-  const tOverT = input.continuousWeeks > 0 ? Math.min(1, input.continuousWeeks / 12) : 0.5;
+  const tOverT = input.continuousWeeks > 0 ? Math.min(1, input.continuousWeeks / 12) : 0;
   const StazhLife = input.stazhWeeks / 52;
   const StazhCont = input.continuousWeeks / 12;
 
@@ -184,13 +199,13 @@ function buildOrganInput(input: V7RiskInput): OrganInput {
 
   // Compute additional drug-derived indices
   let Neurotox_chem = 0;
-  let Lipid_met = TGz - lastLabZ('HDL') + 0; // Waist_z computed below
   for (const entry of input.course) {
-    const sub = PHARMA_DB[entry.substanceId];
+    const sub = PHARMA_DB[resolvePedAlias(entry.substanceId)];
     if (!sub) continue;
     const pd = sub.pd as unknown as Record<string, number>;
     if (!pd) continue;
-    const doseRatio = (entry.doseValue ?? 0) / (sub.ec50 ?? 400);
+    const weekly = weeklyDose(entry.doseValue ?? 0, entry.doseUnit, entry.frequency);
+    const doseRatio = weekly / (sub.ec50 ?? 400);
     Neurotox_chem += (pd.neuro_toxicity ?? 0) * doseRatio;
   }
   Neurotox_chem = Math.min(3, Neurotox_chem);
@@ -200,8 +215,8 @@ function buildOrganInput(input: V7RiskInput): OrganInput {
   const HOMAIR_z = lastLabZ('HOMA_IR');
   const TSH_z = lastLabZ('TSH');
   const Cortisol_z = lastLabZ('Cortisol');
-  const eGFRz_abs = lastLab('eGFR');
-  const Creatz_abs = lastLab('Creatinine');
+  const eGFRz_abs = lastLab('eGFR') ?? 0;
+  const Creatz_abs = lastLab('Creatinine') ?? 0;
   const Proteinuria_z = lastLabZ('Proteinuria');
   const Lipid_met_val = TGz - lastLabZ('HDL') + Waist_z;
 
@@ -243,14 +258,46 @@ function runPKForCourse(course: CourseEntry[], days: number): {
   finalAR: number;
   finalER: number;
   finalIR: number;
+  pkParams: Record<string, PKParams>;
+  dailyDoses: Record<string, number>;
 } {
   const pkResults: Record<string, { concentrations: number[]; cMax: number; totalAUC: number }> = {};
+  const pkParams: Record<string, PKParams> = {};
+  const dailyDoses: Record<string, number> = {};
   let finalAR = 0, finalER = 0, finalIR = 0;
 
+  // Дубли одного вещества суммируем в недельную дозу (раньше второй дубль
+  // перезаписывал первый), затем — в суточную для PK.
+  const weeklyBySub: Record<string, number> = {};
+  const subById: Record<string, (typeof PHARMA_DB)[string]> = {};
   for (const entry of course) {
-    const sub = PHARMA_DB[entry.substanceId];
-    if (!sub || !sub.pk) continue;
+    const subId = resolvePedAlias(entry.substanceId);
+    const sub = PHARMA_DB[subId];
+    if (!sub) continue;
+    const wd = weeklyDose(entry.doseValue ?? 0, entry.doseUnit, entry.frequency);
+    weeklyBySub[subId] = (weeklyBySub[subId] ?? 0) + wd;
+    subById[subId] = sub;
+  }
 
+  let seed = 0x9e3779b9;
+  const rng = (): number => {
+    seed = (seed + 0x6d2b79f5) >>> 0;
+    let t = seed;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  for (const [subId, sub] of Object.entries(subById)) {
+    const weekly = weeklyBySub[subId] ?? 0;
+    const pd = sub.pd as unknown as Record<string, number>;
+    if (pd) {
+      const doseRatio = weekly / (sub.ec50 ?? 400);
+      finalAR += (pd.AR_affinity ?? 0) * doseRatio;
+      finalER += (pd.aromatization ?? 0) * doseRatio;
+      finalIR += (pd.hct_impact ?? 0) * doseRatio * 0.05;
+    }
+    if (!sub.pk) continue;
     const pk: PKParams = {
       ka: sub.pk.ka,
       k10: sub.pk.k10,
@@ -260,26 +307,19 @@ function runPKForCourse(course: CourseEntry[], days: number): {
       bioavailability: sub.pk.bioavailability,
       halfLifeHours: sub.pk.halfLifeHours,
     };
-
-    const dosePerDay = ((entry.doseValue ?? 0) * (typeof entry.frequency === 'number' ? entry.frequency : 1)) / 7;
-    const result = simulatePK(pk, dosePerDay, days, 0.1);
-    pkResults[entry.substanceId] = {
+    const dosePerDay = weekly / 7;
+    // Детерминированный режим: без random-шума (фиксированный seed, noiseCV=0).
+    const result = simulatePK(pk, dosePerDay, days, 0, rng);
+    pkResults[subId] = {
       concentrations: result.concentrations,
       cMax: result.cMax,
       totalAUC: result.totalAUC,
     };
-
-    // Use final concentration for receptor activation
-    const pd = sub.pd as unknown as Record<string, number>;
-    if (pd) {
-      const doseRatio = (entry.doseValue ?? 0) / (sub.ec50 ?? 400);
-      finalAR += (pd.AR_affinity ?? 0) * doseRatio;
-      finalER += (pd.aromatization ?? 0) * doseRatio;
-      finalIR += (pd.hct_impact ?? 0) * doseRatio * 0.05;
-    }
+    pkParams[subId] = pk;
+    dailyDoses[subId] = dosePerDay;
   }
 
-  return { pkResults, finalAR: Math.min(3, finalAR), finalER: Math.min(2, finalER), finalIR };
+  return { pkResults, finalAR: Math.min(3, finalAR), finalER: Math.min(2, finalER), finalIR, pkParams, dailyDoses };
 }
 
 // ============================================================
@@ -293,18 +333,13 @@ export function runV7Simulation(input: V7RiskInput): V7RiskResult {
   // 1. Run PK for all drugs
   const pkResult = runPKForCourse(input.course, days);
 
-  // 2. Run receptor + signaling simulation
-  // Use PK final concentrations for receptor inputs
-  let arEff = pkResult.finalAR;
-  let erEff = pkResult.finalER;
-  let irEff = pkResult.finalIR;
-
-  // 3. Run time-series simulation (daily organ stepping with PK)
-  const timeSeries = runTimeSeriesSimulation(organInput, pkResult.pkResults as any, days, 1, 0.05);
+  // 2. Run time-series simulation (daily organ stepping with PK)
+  // Детерминированный режим без random-шума (шум только в Монте-Карло).
+  const timeSeries = runTimeSeriesSimulation(organInput, pkResult.pkResults as any, days, 1, 0);
   const organKeys = Object.keys(timeSeries.organStates);
   const w = 7; // days per week
   const numWeeks = Math.floor(days / w);
-  const ORGAN_CALIBRATION = 3.0;
+  const ORGAN_CALIBRATION = V7_ORGAN_CALIBRATION;
   const stazhMult = stazhChronicMultiplier(
     organInput.Stazh_life,
     organInput.Stazh_cont,
@@ -329,7 +364,8 @@ export function runV7Simulation(input: V7RiskInput): V7RiskResult {
       for (const key of organKeys) {
         if (timeSeries.organStates[key] && d < timeSeries.organStates[key].length) {
           const comp = timeSeries.organStates[key][d].composite;
-          dailyOrgan[key].push(comp);
+          // Та же шкала, что organSummary/weeklyOrganData (stazh × калибровка).
+          dailyOrgan[key].push(Math.min(1, Math.max(0, comp * stazhMult * ORGAN_CALIBRATION)));
           weekAvg[key] += comp;
         }
       }
@@ -343,11 +379,7 @@ export function runV7Simulation(input: V7RiskInput): V7RiskResult {
     const wkEnd = Math.min(endDay, days) - 1;
     const wkCumRisks: Record<string, number> = {};
     const wkPEvents: Record<string, number> = {};
-    const wkWeights: Record<string, number> = {
-      heart: 0.14, vessels: 0.09, liver: 0.14, kidney: 0.09,
-      blood: 0.05, endocrine: 0.08, metabolic: 0.07, ghigf: 0.04,
-      ins_axis: 0.06, musculoskeletal: 0.05, neuro_toxicity: 0.12, reproductive: 0.05,
-    };
+    const wkWeights = V7_ORGAN_WEIGHTS;
     for (const key of organKeys) {
       const st = timeSeries.organStates[key]?.[wkEnd];
       wkCumRisks[key] = st?.cumRisk ?? 0;
@@ -426,20 +458,14 @@ export function runV7Simulation(input: V7RiskInput): V7RiskResult {
     }
   }
 
-  // 6. Global risk (from cumulative risk at end of simulation)
-  const organCumRisks: Record<string, number> = {};
+  // 6. Global risk: Raw/Net — обе оси из одной механизм-матрицы V7 (raw без
+  // поддержки, net с поддержкой). Раньше raw был organ-сигмоидой, net — матрицей.
   const organPEvents: Record<string, number> = {};
-  const organWeights: Record<string, number> = {
-    heart: 0.14, vessels: 0.09, liver: 0.14, kidney: 0.09,
-    blood: 0.05, endocrine: 0.08, metabolic: 0.07, ghigf: 0.04,
-    ins_axis: 0.06, musculoskeletal: 0.05, neuro_toxicity: 0.12, reproductive: 0.05,
-  };
   for (const key of organKeys) {
     const last = timeSeries.organStates[key]?.[days - 1];
-    organCumRisks[key] = (last?.cumRisk ?? 0) * ORGAN_CALIBRATION;
     organPEvents[key] = Math.min(1, (last?.pEvent ?? 0) * ORGAN_CALIBRATION);
   }
-  const globalRiskRaw = globalRiskSoft(organCumRisks, organWeights);
+  const globalRiskRaw = matrix.overallRaw / 100;
   const globalRiskNet = matrix.overallNet / 100;
   const globalPEvent = globalPEventHard(organPEvents);
 
@@ -449,10 +475,14 @@ export function runV7Simulation(input: V7RiskInput): V7RiskResult {
   else if (input.noLabSystems && input.noLabSystems.length > 0) penaltyMultiplier = 1.0 + 0.1 * input.noLabSystems.length;
   penaltyMultiplier = Math.min(2.0, penaltyMultiplier);
 
-  // 10. Data quality
+  // 10. Data quality — уникальные канонические коды, присутствующие в LAB_REFERENCES
   const requiredLabs = Object.keys(LAB_REFERENCES).length;
-  const availableLabs = input.labs.filter(l => LAB_REFERENCES[l.code] || LAB_REFERENCES[l.name]).length;
-  const dataQuality = requiredLabs > 0 ? Math.min(1, availableLabs / requiredLabs) : 0;
+  const presentCodes = new Set(
+    normalizeV7Labs(input.labs ?? [])
+      .map(l => l.code)
+      .filter(code => !!LAB_REFERENCES[code])
+  );
+  const dataQuality = requiredLabs > 0 ? Math.min(1, presentCodes.size / requiredLabs) : 0;
 
   // 11. Build legacy RiskResult (use organSummary meanS as proxy for totalDamage)
   const systemBreakdown: Record<string, { raw: number; net: number }> = {};
@@ -462,20 +492,8 @@ export function runV7Simulation(input: V7RiskInput): V7RiskResult {
   for (const [sys, matrixSys] of Object.entries(matrix.systems)) {
     systemBreakdown[sys] = { raw: matrixSys.raw, net: matrixSys.net };
   }
-  const osHeart = organSummary.heart?.meanS ?? 0;
-  const osMetabolic = organSummary.metabolic?.meanS ?? 0;
-  const osGhigf = organSummary.ghigf?.meanS ?? 0;
-  const osIns = organSummary.ins_axis?.meanS ?? 0;
-  const osNeuro = organSummary.neuro_toxicity?.meanS ?? 0;
-  const osBlood = organSummary.blood?.meanS ?? 0;
-  const osMusculo = organSummary.musculoskeletal?.meanS ?? 0;
-  systemBreakdown.metabolic = systemBreakdown.metabolic ?? { raw: osMetabolic * 100, net: osMetabolic * 100 };
-  systemBreakdown.ghigf = systemBreakdown.ghigf ?? { raw: osGhigf * 100, net: osGhigf * 100 };
-  systemBreakdown.ins_axis = systemBreakdown.ins_axis ?? { raw: osIns * 100, net: osIns * 100 };
-  systemBreakdown.neuro_toxicity = { raw: osNeuro * 100, net: osNeuro * 100 };
-  systemBreakdown.blood = { raw: osBlood * 100, net: osBlood * 100 };
-  systemBreakdown.musculoskeletal = { raw: osMusculo * 100, net: osMusculo * 100 };
-
+  // Все системы — из матрицы (раньше neuro_toxicity/blood/musculoskeletal
+  // перезаписывались organ-моделью, и разбивка переставала сходиться с механизмами).
   for (const key of Object.keys(systemBreakdown)) {
     systemBreakdown[key].raw = Math.min(100, systemBreakdown[key].raw * penaltyMultiplier * V7_CALIBRATION_FACTOR);
     systemBreakdown[key].net = Math.min(100, systemBreakdown[key].net * penaltyMultiplier * V7_CALIBRATION_FACTOR);
@@ -483,13 +501,16 @@ export function runV7Simulation(input: V7RiskInput): V7RiskResult {
 
   const mechanismBreakdown: Record<string, number> = {};
   const mechanismDetail: Record<string, MechanismCell> = {};
+  const resultScale = penaltyMultiplier * V7_CALIBRATION_FACTOR;
   for (const [sys, matrixSys] of Object.entries(matrix.systems)) {
     for (const [mechIdx, mechData] of Object.entries(matrixSys.mechanisms)) {
       const key = sys + '_m' + mechIdx;
-      mechanismBreakdown[key] = mechData.P_raw * 100;
+      const rawPct = Math.min(100, mechData.P_raw * 100 * resultScale);
+      const netPct = Math.min(100, mechData.P_net * 100 * resultScale);
+      mechanismBreakdown[key] = rawPct;
       mechanismDetail[key] = {
-        raw: mechData.P_raw * 100,
-        net: mechData.P_net * 100,
+        raw: rawPct,
+        net: netPct,
         coverage: 1 - mechData.supportFactor,
         contributors: [],
         mitigations: [],
@@ -511,6 +532,8 @@ export function runV7Simulation(input: V7RiskInput): V7RiskResult {
     const mcScenarios = runMonteCarlo({
       organInput,
       matrixInput,
+      pkParams: pkResult.pkParams,
+      dailyDoses: pkResult.dailyDoses,
       days,
       mcConfig: { ...DEFAULT_MC_CONFIG, nScenarios: input.mcRuns ?? 50, nDays: days, dt: 1, noiseCV: 0.15 },
     });

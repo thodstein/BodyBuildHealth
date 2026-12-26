@@ -85,8 +85,28 @@ export function getLabNorm(code: string, sex?: 'male' | 'female'): LabNorm | nul
   const entry = ucumEntry(code);
   if (!entry) return null;
   if (sex === 'female') {
-    const fem = FEMALE_LAB_BOUNDS[String(code || '').trim().toUpperCase()];
+    const canon = String(code || '').trim().toUpperCase();
+    const fem = FEMALE_LAB_BOUNDS[canon];
     if (fem) return { lln: fem.lln, uln: fem.uln, unit: entry.prefUnit || '', female: true };
+    // Женские гормональные границы (единый источник FEMALE_HORMONE_ULN*):
+    // раньше female-путь возвращал мужской UCUM_MAP (PRL 15, TT 1000 нг/дл).
+    if (canon === 'PRL' || canon === 'PROLACTIN') {
+      return { lln: entry.lln, uln: FEMALE_HORMONE_ULN_READ.PRL.high, unit: entry.prefUnit || '', female: true };
+    }
+    if (canon === 'TT' || canon === 'TESTOSTERONE' || canon === 'TESTOSTERONE_TOTAL') {
+      return {
+        lln: Math.round(0.3 * TT_NMOL_TO_NG_DL * 10) / 10,
+        uln: FEMALE_HORMONE_ULN_READ.TT.high,
+        unit: entry.prefUnit || '',
+        female: true,
+      };
+    }
+    if (canon === 'E2' || canon === 'ESTRADIOL') {
+      return { lln: FEMALE_HORMONE_ULN.E2.low, uln: FEMALE_HORMONE_ULN.E2.high, unit: entry.prefUnit || '', female: true };
+    }
+    if (canon === 'HDL') {
+      return { lln: HDL_LOW.female, uln: entry.uln, unit: entry.prefUnit || '', female: true };
+    }
   }
   return { lln: entry.lln, uln: entry.uln, unit: entry.prefUnit || '', female: false };
 }

@@ -59,6 +59,7 @@ export function calculateRiskFromAnalyses(arg1: RiskResult | LabPoint[], labsOrS
     'LDL': { 'cardio': 1.0 },
     'HDL': { 'cardio': 1.0, inverse: true }, // low HDL = bad
     'TG': { 'cardio': 1.0 },
+    'CHOL': { 'cardio': 1.0 }, // канон склада (старое имя TC — в risk-engine-tz-spec)
     'APOB': { 'cardio': 1.0 },
     'APO_B': { 'cardio': 1.0 },
     'LP(a)': { 'cardio': 1.0 },
@@ -79,10 +80,14 @@ export function calculateRiskFromAnalyses(arg1: RiskResult | LabPoint[], labsOrS
 
     // Renal system
     'CREATININE': { 'renal': 1.0 },
+    'CYSTATIN_C': { 'renal': 1.0 }, // канон склада (раньше была опечатка CYSATIN_C)
     'CYSATIN_C': { 'renal': 1.0 },
     'BUN': { 'renal': 1.0 },
+    'UREA': { 'renal': 1.0 }, // канон склада (BUN)
     'GFR': { 'renal': 1.0, inverse: true },
+    'EGFR': { 'renal': 1.0, inverse: true }, // канон склада (eGFR/GFR)
     'UACR': { 'renal': 1.0 },
+    'PROTEIN_URINE': { 'renal': 1.0 }, // белок мочи г/л (канон TZ-модели)
 
     // Neurological system (+ short-code aliases)
     'HOMOCYSTEINE': { 'cardio': 1.0, 'neuro': 1.0 },
@@ -91,6 +96,7 @@ export function calculateRiskFromAnalyses(arg1: RiskResult | LabPoint[], labsOrS
     'VITAMIN_D': { 'neuro': 1.0, inverse: true },
     'VITD': { 'neuro': 1.0, inverse: true },
     'FOLATE': { 'neuro': 1.0, inverse: true },
+    'FOL': { 'neuro': 1.0, inverse: true }, // канон склада (фолат)
     'BDNF': { 'neuro': 1.0, inverse: true },
 
     // Endocrine system (+ short-code aliases)
@@ -141,6 +147,7 @@ export function calculateRiskFromAnalyses(arg1: RiskResult | LabPoint[], labsOrS
     'INSULIN': { 'metabolic': 1.0, 'endocrine': 1.0 },
     'INS': { 'metabolic': 1.0, 'endocrine': 1.0 },
     'HOMA_IR': { 'metabolic': 1.0, 'endocrine': 1.0 },
+    'HOMAIR': { 'metabolic': 1.0, 'endocrine': 1.0 }, // канон склада (HOMA-IR)
     'HOMA': { 'metabolic': 1.0, 'endocrine': 1.0 },
 
     // Inflammation
@@ -154,7 +161,9 @@ export function calculateRiskFromAnalyses(arg1: RiskResult | LabPoint[], labsOrS
 
     // Thyroid extended
     'TOTAL_T3': { 'endocrine': 1.0 },
+    'T3': { 'endocrine': 1.0 }, // канон склада (общий T3)
     'TOTAL_T4': { 'endocrine': 1.0 },
+    'T4': { 'endocrine': 1.0 }, // канон склада (общий T4)
     'TG_AB': { 'endocrine': 1.0 },
     'TPO_AB': { 'endocrine': 1.0 },
     'THYROGLOBULIN': { 'endocrine': 1.0 },
@@ -174,6 +183,7 @@ export function calculateRiskFromAnalyses(arg1: RiskResult | LabPoint[], labsOrS
     'PROTEIN_TOTAL': { 'renal': 1.0, 'hepatic': 1.0 },
     'TP': { 'renal': 1.0, 'hepatic': 1.0 },
     'UA': { 'renal': 1.0, 'metabolic': 1.0 },
+    'URIC_ACID': { 'renal': 1.0, 'metabolic': 1.0 }, // канон склада (мочевая кислота)
     'K': { 'renal': 1.0, 'cardio': 1.0 },
     'NA': { 'renal': 1.0, 'neuro': 1.0 },
     'CA': { 'renal': 1.0, 'endocrine': 1.0 },
@@ -286,38 +296,67 @@ export function calculateRiskFromAnalyses(arg1: RiskResult | LabPoint[], labsOrS
     systemContributions[system] = Math.min(100, systemContributions[system]);
   });
 
-  // Calculate total risk as average of all system contributions
-  const totalRisk = Object.values(systemContributions).reduce((sum, val) => sum + val, 0) / ALL_RISK_SYSTEMS.length;
+  // Среднее только по системам, которые реально получают вклады: деление на все
+  // 18 систем (10 из них никогда не мапятся) давало жёсткий потолок 44.4%.
+  const mappedSystems = new Set<string>();
+  for (const entryMap of Object.values(CODE_TO_SYSTEM_MAP)) {
+    for (const sys of Object.keys(entryMap)) {
+      if (sys !== 'inverse') mappedSystems.add(sys);
+    }
+  }
+  const totalRisk =
+    Object.values(systemContributions).reduce((sum, val) => sum + val, 0) /
+    Math.max(1, mappedSystems.size);
 
   // If riskResult is provided, return RiskResult format
   if (riskResult) {
     // Convert systemContributions to systemBreakdown format
     const systemBreakdown: Record<string, { raw: number; net: number }> = {};
+    const baseBreakdown = riskResult.systemBreakdown ?? {};
+    // Только системы базы или получившие вклад: нули для никогда не мапящихся
+    // систем обнуляли геометрическое среднее (0.0001 вместо базового риска).
+    const presentSystems = new Set<string>([
+      ...Object.keys(baseBreakdown),
+      ...ALL_RISK_SYSTEMS.filter(sys => (systemContributions[sys] || 0) > 0),
+    ]);
+    let anyLabContribution = false;
     for (const sys of ALL_RISK_SYSTEMS) {
       const contribution = systemContributions[sys] || 0;
-      // Combine with existing riskResult values
-      const baseRaw = riskResult.systemBreakdown[sys]?.raw || 0;
-      const baseNet = riskResult.systemBreakdown[sys]?.net || 0;
-      // Add lab contribution to base risk
+      if (contribution > 0) anyLabContribution = true;
+      const baseRaw = baseBreakdown[sys]?.raw;
+      const baseNet = baseBreakdown[sys]?.net;
+      if (baseRaw === undefined && baseNet === undefined) {
+        systemBreakdown[sys] = { raw: Math.min(100, contribution), net: Math.min(100, contribution) };
+        continue;
+      }
+      const br = baseRaw ?? 0;
+      const bn = baseNet ?? br;
       systemBreakdown[sys] = {
-        raw: Math.min(100, baseRaw + contribution),
-        net: Math.min(100, Math.max(0, baseNet + contribution - (baseNet * contribution / 100)))
+        raw: Math.min(100, br + contribution),
+        net: Math.min(100, Math.max(0, bn + contribution - (bn * contribution / 100)))
       };
     }
-
-    // Calculate overall risk
-    const rawValues = ALL_RISK_SYSTEMS.map(sys => systemBreakdown[sys].raw);
-    const netValues = ALL_RISK_SYSTEMS.map(sys => systemBreakdown[sys].net);
 
     const geom = (arr: number[]) => {
       if (!arr.length) return 0;
       const l = arr.reduce((a, v) => a + Math.log(Math.max(0.0001, v)), 0);
       return Math.exp(l / arr.length);
     };
+    // Геометрическое среднее — только по системам базы/со вкладом (не по нулям).
+    const presentList = [...presentSystems];
+    const rawValues = presentList.map(sys => systemBreakdown[sys]?.raw ?? 0);
+    const netValues = presentList.map(sys => systemBreakdown[sys]?.net ?? 0);
+    // Без лабораторных вкладов возвращаем базу без искажения геометрическим средним.
+    // Слабый вклад в новую систему (например, АЛТ 50 при базе cardio 20) не должен
+    // снижать общий риск: геометрическое среднее только повышает базу.
+    const baseOverallRaw = Number(riskResult.overallRaw) || 0;
+    const baseOverallNet = Number(riskResult.overallNet) || 0;
+    const overallRaw = anyLabContribution ? Math.max(baseOverallRaw, geom(rawValues)) : baseOverallRaw;
+    const overallNet = anyLabContribution ? Math.max(baseOverallNet, geom(netValues)) : baseOverallNet;
 
     return {
-      overallRaw: Math.min(100, Math.max(0, geom(rawValues))),
-      overallNet: Math.min(100, Math.max(0, geom(netValues))),
+      overallRaw: Math.min(100, Math.max(0, overallRaw)),
+      overallNet: Math.min(100, Math.max(0, overallNet)),
       systemBreakdown,
       mechanismBreakdown: riskResult.mechanismBreakdown,
       mechanismDetail: riskResult.mechanismDetail

@@ -8,6 +8,7 @@ import { SYSTEM_MECHANISMS } from '../../../core/system-mechanisms';
 interface MatrixRow {
   mechanismKey: string;
   systemKey: string;
+  mechanismNum: number;
   mechanismLabel: string;
   mechanismDescription: string;
   systemLabel: string;
@@ -18,39 +19,56 @@ interface MatrixRow {
   mitigations: { substance: string; reduction: number }[];
 }
 
-function getTextColor(value: number): string {
-  if (value < 20) return '#22c55e';
-  if (value < 40) return '#84cc16';
-  if (value < 60) return '#eab308';
-  if (value < 80) return '#f97316';
-  return '#ef4444';
-}
-
 export const RiskMatrix: React.FC<{
   riskResult: RiskResult;
 }> = ({ riskResult }) => {
   const rows: MatrixRow[] = React.useMemo(() => {
     const result: MatrixRow[] = [];
-    const mechDetail = riskResult.mechanismDetail || {};
+    const mechDetail = (riskResult.mechanismDetail || {}) as any;
+    const knownSysKeys = [...new Set([...Object.keys(SYSTEM_INFO), ...RISK_SYSTEMS])]
+      .sort((a, b) => b.length - a.length);
 
-    for (const [key, cell] of Object.entries(mechDetail)) {
-      const parts = key.split('_');
-      const sysKey = parts[0];
-      const mechNum = parseInt(parts[1], 10);
+    // Поддерживаем обе формы mechanismDetail: плоскую (sys_m1 / sys_1 / mech.id)
+    // и вложенную toCompatibleResult ({ sys: { 1: cell } }).
+    const entries: Array<[string, any]> = [];
+    for (const [key, val] of Object.entries(mechDetail)) {
+      if (val && typeof val === 'object' && !('raw' in (val as any)) && !('net' in (val as any))) {
+        for (const [subKey, cell] of Object.entries(val as any)) entries.push([`${key}_${subKey}`, cell]);
+      } else {
+        entries.push([key, val]);
+      }
+    }
+
+    for (const [key, cell] of entries) {
+      if (!cell || typeof cell !== 'object') continue;
+      let sysKey = '';
+      let mechNum = 0;
+      const flatM = key.match(/^(.+)_m(\d+)$/);
+      if (flatM) {
+        sysKey = flatM[1];
+        mechNum = parseInt(flatM[2], 10);
+      } else {
+        sysKey = knownSysKeys.find((sk) => key === sk || key.startsWith(`${sk}_`)) || key.split('_')[0];
+        mechNum = parseInt(key.slice(sysKey.length + 1), 10) || 0;
+      }
       const mechInfo = MECHANISM_INFO[mechNum];
       const sysInfo = SYSTEM_INFO[sysKey];
+      const rawVal = Number(cell.raw);
+      const netVal = Number(cell.net);
+      if (!Number.isFinite(rawVal) || !Number.isFinite(netVal)) continue;
 
       result.push({
         mechanismKey: key,
         systemKey: sysKey,
-        mechanismLabel: mechInfo ? mechInfo.label : `Механизм ${mechNum}`,
+        mechanismNum: mechNum,
+        mechanismLabel: mechInfo ? mechInfo.label : `Механизм ${mechNum || key}`,
         mechanismDescription: mechInfo ? mechInfo.description : '',
         systemLabel: sysInfo ? sysInfo.label : sysKey,
-        raw: cell.raw,
-        net: cell.net,
-        coverage: cell.coverage ?? 0,
-        contributors: cell.contributors || [],
-        mitigations: cell.mitigations || [],
+        raw: rawVal,
+        net: netVal,
+        coverage: Number(cell.coverage) || 0,
+        contributors: Array.isArray(cell.contributors) ? cell.contributors : [],
+        mitigations: Array.isArray(cell.mitigations) ? cell.mitigations : [],
       });
     }
 
@@ -92,21 +110,20 @@ export const RiskMatrix: React.FC<{
         {view === 'matrix' ? (
           <div>
             <div style={{ display: 'flex', gap: 8, flexWrap:'wrap', marginBottom: 10, fontSize: 12, fontWeight:700, color: 'var(--text, #f8fafc)' }}>
-              <span>🟢 &lt;20%</span>
-              <span>🟡 20-40%</span>
-              <span>🟠 40-60%</span>
-              <span>🔴 60-80%</span>
-              <span>⛔ &gt;80%</span>
+              <span>🟢 &lt;25%</span>
+              <span>🟡 25–50%</span>
+              <span>🟠 50–75%</span>
+              <span>🔴 ≥75%</span>
             </div>
 
             {rows.map((row) => (
-              <div key={row.mechanismKey} style={{ background: 'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 14, padding: '12px', marginBottom: 8, borderLeft: `4px solid ${getTextColor(row.net)}` }}>
+              <div key={row.mechanismKey} style={{ background: 'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 14, padding: '12px', marginBottom: 8, borderLeft: `4px solid ${getRiskColor(row.net)}` }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap:'wrap', gap:8, marginBottom: 6 }}>
                   <div style={{ fontWeight: 800, fontSize: 13, color: 'var(--text, #f8fafc)', minWidth:0 }}>{row.mechanismLabel}</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink:0 }}>
                     <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)' }}>{row.systemLabel}</span>
-                    <span style={{ padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 800, background: row.net > 60 ? 'rgba(239,68,68,0.16)' : row.net > 30 ? 'rgba(234,179,8,0.16)' : 'rgba(34,197,94,0.14)', border:`1px solid ${row.net > 60 ? 'rgba(239,68,68,0.30)' : row.net > 30 ? 'rgba(234,179,8,0.30)' : 'rgba(34,197,94,0.26)'}`, color: 'var(--text, #f8fafc)' }}>
-                      {row.net > 60 ? '❗ Высокий' : row.net > 30 ? '⚡ Умеренный' : '✓ Низкий'}
+                    <span style={{ padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 800, background: row.net >= 75 ? 'rgba(239,68,68,0.16)' : row.net >= 50 ? 'rgba(249,115,22,0.16)' : row.net >= 25 ? 'rgba(234,179,8,0.16)' : 'rgba(34,197,94,0.14)', border:`1px solid ${row.net >= 75 ? 'rgba(239,68,68,0.30)' : row.net >= 50 ? 'rgba(249,115,22,0.30)' : row.net >= 25 ? 'rgba(234,179,8,0.30)' : 'rgba(34,197,94,0.26)'}`, color: 'var(--text, #f8fafc)' }}>
+                      {row.net >= 75 ? '❗ Очень высокий' : row.net >= 50 ? '🔶 Высокий' : row.net >= 25 ? '⚡ Умеренный' : '✓ Низкий'}
                     </span>
                   </div>
                 </div>
@@ -114,7 +131,7 @@ export const RiskMatrix: React.FC<{
                   <div style={{ flex: 1, background: 'var(--surface-2, #181d26)', borderRadius: 999, height: 8, overflow: 'hidden' }}>
                     <div style={{ width: `${Math.min(100, row.net)}%`, height: '100%', background: getRiskColor(row.net), borderRadius: 999, transition: 'width 0.3s' }} />
                   </div>
-                  <span style={{ fontWeight: 800, fontSize: 14, color: getTextColor(row.net), minWidth: 44, textAlign:'right' }}>{Math.round(row.net)}%</span>
+                  <span style={{ fontWeight: 800, fontSize: 14, color: getRiskColor(row.net), minWidth: 44, textAlign:'right' }}>{Math.round(row.net)}%</span>
                 </div>
                 {row.mechanismDescription && row.mechanismDescription.length > 0 && (
                   <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginTop: 6, lineHeight: 1.5 }}>{row.mechanismDescription.substring(0, 120)}{row.mechanismDescription.length > 120 ? '...' : ''}</div>
@@ -145,9 +162,8 @@ export const RiskMatrix: React.FC<{
 
                   {sysRows.map((row) => {
                     const sysKey = row.systemKey;
-                    const mechNum = row.mechanismKey?.includes('_') ? parseInt(row.mechanismKey.split('_')[1], 10) : 0;
                     const specificMechs = SYSTEM_MECHANISMS[sysKey] || [];
-                    const specMech = specificMechs.find(m => m.num === mechNum);
+                    const specMech = specificMechs.find(m => m.num === row.mechanismNum);
                     return (
                       <div key={row.mechanismKey} style={{ marginBottom: 8 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems:'center', gap:8, fontSize: 12 }}>
@@ -155,7 +171,7 @@ export const RiskMatrix: React.FC<{
                             <span style={{ fontWeight: 700 }}>{row.mechanismLabel}</span>
                             {specMech && <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop: 2 }}>{specMech.description.substring(0, 60)}…</div>}
                           </div>
-                          <span style={{ color: getTextColor(row.net), fontWeight: 800, fontSize:13 }}>{Math.round(row.net)}%</span>
+                          <span style={{ color: getRiskColor(row.net), fontWeight: 800, fontSize:13 }}>{Math.round(row.net)}%</span>
                         </div>
                         <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 999, height: 8, overflow: 'hidden', marginTop:4 }}>
                           <div style={{ width: `${Math.min(100, row.net)}%`, height: '100%', background: getRiskColor(row.net), borderRadius: 999 }} />

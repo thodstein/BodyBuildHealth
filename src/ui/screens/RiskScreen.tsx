@@ -6,6 +6,8 @@ import { PHARMA_DB } from '../../core/pharma-database';
 import { SYSTEM_INFO, SYSTEM_INFO_ALL, MECHANISM_INFO, SYSTEM_ORGANS } from '../../core/risk-info';
 import type { RiskResult, MechanismCell, LabPoint, CourseEntry } from '../../core/types';
 import { calculateAggregatedRisks, type AggregatedRisk } from '../../engines/risk.engine';
+import { courseDurationWeeks } from '../../engines/risk-course-duration';
+import { buildMdssMarkers } from '../../engines/mdss-markers';
 import { calculateTZRisk, toCompatibleResult, type TZRiskResult } from '../../engines/risk-engine-tz';
 import { calculateRiskFromAnalyses } from '../../engines/risk-calculator-v2.engine';
 import { calculatePenaltyCoefficients } from '../../engines/labs-penalty.engine';
@@ -25,6 +27,8 @@ import { RiskSpecMethod } from './RiskScreen_parts/RiskSpecMethod';
 import { HysteresisChart } from './RiskScreen_parts/HysteresisChart';
 import { PredictiveAnalytics } from './RiskScreen_parts/PredictiveAnalytics';
 import { calculateWeeklyRiskDynamics, type WeeklyRiskDynamics } from '../../engines/weekly-risk-dynamics.engine';
+import { weeklyDose } from '../../engines/pharma-frequency';
+import { classifyPed } from '../../data/ped-potency-table';
 import { useV7Risk } from '../hooks/useV7Risk';
 import { getProfile, updateProfile } from '../../core/profile-manager';
 import { analyzeWithCompliance, type ComplianceReport, getComplianceStatus } from '../../engines/compliance-engine';
@@ -72,6 +76,7 @@ const TAB_LABELS: Record<string, string> = {
   clinical: '🩺 Клиника',
   info: 'ℹ️ Инфо',
   tz_spec: '🧬 Механизм-ориентированная',
+  tz_3d: '🧊 3D модель',
 };
 
 /** ⚠️ Дисклеймер расчётов — APK PRO: белый текст 12px, тач-зона норм. */
@@ -123,29 +128,36 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
   const [selectedWeek, setSelectedWeek] = useState<number | null>(null);
   const [weekMode, setWeekMode] = useState<'week' | 'average'>('average');
   const [organWeek, setOrganWeek] = useState(0);
-  const { v7Result, legacyResult: v7Legacy } = useV7Risk();
+  const { v7Result } = useV7Risk();
 
   // MC toggle at RiskScreen level
   const [mcEnabled, setMcEnabled] = useState(() => {
-    try { return (getProfile().settings.mcRuns ?? 0) > 0; } catch { return false; }
+    try {
+      const st = getProfile().settings as any;
+      return (st.system?.mcRuns ?? st.mcRuns ?? 0) > 0;
+    } catch { return false; }
   });
   const toggleMC = () => {
     const next = !mcEnabled;
     setMcEnabled(next);
     const p = getProfile();
-    p.settings.mcRuns = next ? 50 : 0;
+    p.settings.system = (p.settings.system || {}) as any;
+    p.settings.system.mcRuns = next ? 50 : 0;
     updateProfile(p);
   };
 
   // Calculate weekly risk dynamics from course
   const weeklyDynamics = useMemo<WeeklyRiskDynamics | null>(() => {
     if (!linked.profile || !linked.activeDrugs) return null;
-    const genetics = linked.profile.settings.genetics ?? {};
+    const ps = linked.profile.settings as any;
+    // Схема профиля хранит генетику в health.genetics; старое settings.genetics — фолбэк.
+    const genetics = ps.health?.genetics ?? ps.genetics ?? {};
     return calculateWeeklyRiskDynamics(
       {
         genetics,
-        nutritionFactor: linked.profile.settings.nutritionFactor ?? 0.8,
-        trainingFactor: linked.profile.settings.trainingFactor ?? 0.7,
+        // Нет данных → нейтральные 1.0 (раньше 0.8/0.7 занижали риск без оснований).
+        nutritionFactor: ps.nutritionFactor ?? 1,
+        trainingFactor: ps.trainingFactor ?? 1,
         activeDrugs: linked.activeDrugs,
         supportCoverage: linked.supportCoverage,
         ...(profileSex === 'female' ? { sex: 'female' as const } : {}),
@@ -160,11 +172,16 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
   const femaleLayer = useMemo(() => {
     if (profileSex !== 'female') return FEMALE_LAYER_EMPTY;
     try {
-      const doses = (linked.course || []).map((c) => ({
-        id: c.substanceId,
-        pClass: 'other' as const,
-        mgPerWeek: (Number(c.doseValue) || 0) * (typeof c.frequency === 'number' ? c.frequency : parseFloat(String(c.frequency)) || 1),
-      }));
+      const doses = (linked.course || []).map((c) => {
+        const id = c.substanceId;
+        const form = classifyPed(String(id || '')).startsWith('aas_oral') ? ('oral' as const) : ('inject' as const);
+        return {
+          id,
+          pClass: 'other' as const,
+          form,
+          mgPerWeek: weeklyDose(Number(c.doseValue) || 0, c.doseUnit, c.frequency),
+        };
+      });
       return {
         rows: femaleDrugThresholdView(doses, 'female'),
         // Дозо-индекс вирилизации 0–100 (Σ min(ratio,2)×AI×10; без длительности) — assessFemaleAas.
@@ -367,7 +384,9 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
       const penaltyContrib = Object.fromEntries(ALL_RISK_SYSTEMS.map(s => [s, penaltyPct * 0.5]));
       labContribForAgg = { systemContributions: penaltyContrib, totalRisk: penaltyPct };
     } else {
-      labContribForAgg = { systemContributions: Object.fromEntries(ALL_RISK_SYSTEMS.map(s => [s, 0])), totalRisk: 0 };
+      // Анализов нет и штраф не применяется — источник отсутствует (пустой объект),
+      // чтобы не учитывать нулевой лабораторный вклад в средневзвешенном.
+      labContribForAgg = { systemContributions: {}, totalRisk: 0 };
     }
 
     return calculateAggregatedRisks(pharmaRisk, labContribForAgg, trainingRisk, nutritionRisk, emptyDiag);
@@ -491,16 +510,24 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
   const mdssResult = useMemo(() => {
     try {
       const labs = linked.labs || [];
-      const markers: BiomarkerInput[] = labs.slice(0, 20).map(l => ({
-        code: l.code, name: l.name, value: l.value, unit: l.unit, date: l.date, ec50: 1.0,
-      }));
+      const markers: BiomarkerInput[] = buildMdssMarkers(labs);
+      // Нет распознанных анализов → нет результата (UI покажет «—»/нет данных).
+      if (markers.length === 0) return null;
       const course = linked.course || [];
-      const weeks = course.reduce((max, c) => Math.max(max, (c.endWeek || 12) - (c.startWeek || 0)), 4);
+      const weeks = Math.max(4, courseDurationWeeks(course));
+      const labDates = labs.map(l => l.date).filter(Boolean).sort().reverse();
+      const weeksSinceLab = labDates[0]
+        ? Math.max(0, (Date.now() - new Date(labDates[0]).getTime()) / (7 * 24 * 3600 * 1000))
+        : 52;
       return runMDSS({
         markers,
         tWeeks: Math.max(1, weeks),
-        weeksSinceLab: 12,
-        genetics: Object.keys(linked.profile?.settings?.genetics || {}).filter(k => !!(linked.profile?.settings?.genetics as any)?.[k]).slice(0, 3),
+        weeksSinceLab,
+        genetics: Object.keys(
+          (linked.profile?.settings as any)?.health?.genetics ?? linked.profile?.settings?.genetics ?? {},
+        )
+          .filter((k) => !!(((linked.profile?.settings as any)?.health?.genetics ?? linked.profile?.settings?.genetics) as any)?.[k])
+          .slice(0, 3),
       });
     } catch { return null; }
   }, [linked.labs, linked.course, linked.profile, linked.activeDrugs, linked.supportCoverage]);
@@ -690,6 +717,7 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
     key_risks: '🔑 Ключевые',
     history: '📜 История и пороги',
     analyses: '🔬 Анализы',
+    tz_3d: '🧊 3D модель',
   };
 
   const SYSTEM_ICONS_V2: Record<string, string> = {
@@ -1177,7 +1205,7 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
               : calcPage === 'clinical' ? CLINICAL_SUBTABS as readonly string[]
               : calcPage === 'mdss' ? ['mdss'] as const
               : ['overview'] as const)
-            : mainTab === 'tz_spec' ? ['overview', 'analyses'] as const
+            : mainTab === 'tz_spec' ? ['overview', 'tz_3d', 'analyses'] as const
             : mainTab === 'clinical' ? CLINICAL_SUBTABS as readonly string[]
             : ['info', 'reports'] as readonly string[]
           ).map(t => (
@@ -1231,7 +1259,7 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
 // ── MDSS Risk Display Component ──
 export const MDSSRiskDisplay: React.FC = () => {
   const linked = useDataLink();
-  const courseWeeks = Math.max(1, (linked.course || []).reduce((max, c) => Math.max(max, (c.endWeek || 12) - (c.startWeek || 0)), 4));
+  const courseWeeks = Math.max(4, courseDurationWeeks(linked.course || []));
   const [tWeeks, setTWeeks] = useState(courseWeeks);
   // Курс/профиль подгружаются из IndexedDB позже маунта: подтягиваем значения
   // только пока пользователь не трогал поля (иначе затёрли бы ручной ввод).
@@ -1239,6 +1267,7 @@ export const MDSSRiskDisplay: React.FC = () => {
   useEffect(() => { if (!tWeeksTouched) setTWeeks(courseWeeks); }, [courseWeeks]);
   const [genetics, setGenetics] = useState<string[]>([]);
   const [mdssResult, setMdssResult] = useState<MDSSOutput | null>(null);
+  const [mdssNoData, setMdssNoData] = useState(false);
   const [autoRun, setAutoRun] = useState(false);
 
   // Auto-fill genetics from profile (dep, а не []: профиль тоже приезжает позже)
@@ -1270,35 +1299,15 @@ export const MDSSRiskDisplay: React.FC = () => {
 
   const handleRun = () => {
     const labs = linked.labs || [];
-    const markers: BiomarkerInput[] = [];
-    const LAB_MAP: Record<string, { name: string; ec50: number; inverted?: boolean }> = {
-      'ALT': { name: 'ALT', ec50: 50 }, 'AST': { name: 'AST', ec50: 45 },
-      'GGT': { name: 'GGT', ec50: 60 }, 'Creatinine': { name: 'Creatinine', ec50: 120 },
-      'Cystatin_C': { name: 'Cystatin_C', ec50: 1.2 },
-      'SHBG': { name: 'SHBG', ec50: 30, inverted: true },
-      'LH': { name: 'LH', ec50: 5 }, 'FSH': { name: 'FSH', ec50: 5 },
-      'PRL': { name: 'Prolactin', ec50: 20 }, 'PSA': { name: 'PSA', ec50: 3 },
-      'TT': { name: 'DHT', ec50: 600 }, 'NT-proBNP': { name: 'NT-proBNP', ec50: 125 },
-      'TSH': { name: 'Cortisol_night', ec50: 500 }, 'HDL': { name: 'oxLDL', ec50: 60 },
-      'hsCRP': { name: 'hs-CRP', ec50: 3 }, 'KIM1': { name: 'KIM-1', ec50: 2 },
-      'UACR': { name: 'UACR', ec50: 30 },
-    };
-    for (const lab of labs) {
-      const map = LAB_MAP[lab.code] || LAB_MAP[lab.name];
-      if (map) markers.push({ name: map.name, value: lab.value, ec50: map.ec50, isInverted: map.inverted });
-    }
-    // Без анализов — используем консервативные оценки по системам
+    const markers: BiomarkerInput[] = buildMdssMarkers(labs);
+    // Без распознанных анализов MDSS не запускаем: раньше подставлялись
+    // 7 «консервативных» значений, и пользователь получал риск по выдумке.
     if (markers.length === 0) {
-      markers.push(
-        { name: 'ALT', value: 30, ec50: 50 },
-        { name: 'AST', value: 25, ec50: 45 },
-        { name: 'Creatinine', value: 80, ec50: 120 },
-        { name: 'PSA', value: 1.0, ec50: 3 },
-        { name: 'LH', value: 3.0, ec50: 5 },
-        { name: 'Cortisol_night', value: 50, ec50: 500 },
-        { name: 'hs-CRP', value: 1.5, ec50: 3 },
-      );
+      setMdssResult(null);
+      setMdssNoData(true);
+      return;
     }
+    setMdssNoData(false);
     // NOTE: минимум 1 неделя — очищенное поле даёт 0, движок ждёт tWeeks >= 1.
     setMdssResult(runMDSS({ tWeeks: Math.max(1, tWeeks), weeksSinceLab, genetics, markers }));
   };
@@ -1366,6 +1375,12 @@ export const MDSSRiskDisplay: React.FC = () => {
           {linked.labs?.length > 0 && (
             <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginTop: 8 }}>✅ Использовано {linked.labs.length} анализов из вашего профиля</div>
           )}
+        </div>
+      )}
+
+      {autoRun && mdssNoData && (
+        <div className="card" style={{ marginBottom: 12, padding: 14, borderRadius: 14, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.28)', fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
+          ⚠️ Нет данных для расчёта MDSS: добавьте распознанные анализы в раздел «Анализы». Расчёт по выдуманным значениям не выполняется.
         </div>
       )}
 
@@ -1488,21 +1503,13 @@ export const ComplianceDisplay: React.FC = () => {
   // Required lab markers for compliance
   const REQUIRED_MARKERS = ['ALT','AST','GGT','HCT','HGB','TT','E2','LH','FSH','LDL','HDL','TG','GLU','INS','CRP','CREATININE'];
 
-  const markers = useMemo(() => {
-    if (!labs.length) return [];
-    return labs.map(l => ({
-      name: l.code || l.name || '',
-      value: l.value || 0,
-      ec50: l.code === 'ALT' ? 50 : l.code === 'AST' ? 45 : l.code === 'GGT' ? 60 : l.code === 'HCT' ? 52 : l.code === 'HGB' ? 170 : l.code === 'TT' ? 30 : l.code === 'E2' ? 160 : l.code === 'LH' ? 5 : l.code === 'FSH' ? 5 : l.code === 'LDL' ? 4 : l.code === 'HDL' ? 1 : l.code === 'TG' ? 2 : l.code === 'GLU' ? 6 : l.code === 'INS' ? 25 : l.code === 'CRP' ? 5 : l.code === 'CREATININE' ? 120 : 3,
-      isInverted: l.code === 'HDL' || l.code === 'SHBG',
-    }));
-  }, [labs]);
+  const markers = useMemo(() => buildMdssMarkers(labs), [labs]);
 
   // Missing markers
   const missingMarkers = useMemo(() => {
-    const present = new Set(markers.map(m => m.name.toUpperCase()));
+    const present = new Set((labs || []).map(l => String(l.code || l.name || '').toUpperCase()));
     return REQUIRED_MARKERS.filter(m => !present.has(m));
-  }, [markers]);
+  }, [labs]);
 
   const kAgg = 0.4;
   const zCrit = 12.0;
@@ -1510,6 +1517,8 @@ export const ComplianceDisplay: React.FC = () => {
   // Auto-run — use latestLabDate directly, no stale state
   useEffect(() => {
     if (!cycleStart || !latestLabDate) return;
+    // Нет распознанных маркеров — нет отчёта (раньше compliance возвращал 0.8%).
+    if (markers.length === 0) { setReport(null); return; }
     const result = analyzeWithCompliance({
       cycleStartDate: cycleStart,
       latestLabDate,
@@ -1626,7 +1635,9 @@ export const ComplianceDisplay: React.FC = () => {
 
       {!report && (
         <div style={{ textAlign:'center', padding:30, color: 'var(--text, #f8fafc)', fontSize:13 }}>
-          Загрузка анализа комплаенса...
+          {markers.length === 0
+            ? 'Нет данных: добавьте распознанные анализы в раздел «Анализы» — расчёт не выполняется по выдуманным значениям.'
+            : 'Загрузка анализа комплаенса...'}
         </div>
       )}
     </div>
@@ -1660,7 +1671,7 @@ const ClinicalRiskDisplay: React.FC = () => {
       const genetics = Object.keys(s?.genetics || {}).filter(k => !!(s?.genetics as any)?.[k]);
       const labDates = labs.map(l => l.date).filter(Boolean).sort().reverse();
       const weeksSinceLab = labDates[0] ? (Date.now() - new Date(labDates[0]).getTime()) / (7 * 24 * 3600 * 1000) : 52;
-      const tWeeks = course.length > 0 ? course.reduce((max, c) => Math.max(max, (c.endWeek || 12) - (c.startWeek || 0)), 0) : 4;
+      const tWeeks = course.length > 0 ? courseDurationWeeks(course) : 4;
 
       // Run clinical analysis
       const clinical = analyzeClinicalRisks({

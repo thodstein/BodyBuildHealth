@@ -14,7 +14,7 @@ import {
   PHASE_BLOCKLIST,
 } from './engine-helpers';
 import { evaluateRecommendations } from '../recommendation-engine';
-import { calculateTzSpecRisk, calculateTzSpecRiskTimeline, mechanismCoverageOf, type TzSpecInput, type TzSpecResult } from '../risk-engine-tz-spec';
+import { calculateTzSpecRisk, calculateTzSpecRiskTimeline, mechanismCoverageOf, getCategoryLabel, type TzSpecInput, type TzSpecResult } from '../risk-engine-tz-spec';
 import { SUPPLEMENTS_DB } from '../../data/support-db/supplements';
 import { PHARMACY_DB } from '../../data/support-db/pharmacy-db';
 import { getSupportMechIndex } from '../../data/support-db/mech-map';
@@ -727,6 +727,10 @@ export function calculateSupportTZ(state: CalculatorState): CalculatorResult {
             for (const organ of tzResultFinal.organs) {
               const peakRaw = peak.organPercents[organ.id];
               const peakAfter = peak.organAfterPercents[organ.id];
+              const prevRaw = organ.rawPercent;
+              const prevAfter = organ.afterPercent;
+              const prevRawScore = organ.rawScore;
+              const prevAfterScore = organ.afterScore;
               if (peakRaw !== undefined) {
                 organ.rawPercent = Math.max(0, Math.min(100, peakRaw));
                 organ.rawScore = organ.maxRaw * organ.rawPercent / 100;
@@ -738,7 +742,34 @@ export function calculateSupportTZ(state: CalculatorState): CalculatorResult {
                   ? Math.round((1 - organ.afterPercent / organ.rawPercent) * 100)
                   : 0;
               }
+              // Пик курса меняет проценты органа — приводим категорию и механизмы
+              // к тому же срезу, иначе карточка и раскрытые механизмы расходятся.
+              organ.category = organ.afterPercent < 25 ? 'low'
+                : organ.afterPercent < 50 ? 'moderate'
+                  : organ.afterPercent < 75 ? 'high' : 'very_high';
+              for (const m of organ.mechanisms) {
+                if (prevRaw > 0 && peakRaw !== undefined) {
+                  m.rawPercent = Math.round((m.rawPercent * organ.rawPercent / prevRaw) * 10) / 10;
+                }
+                if (prevAfter > 0 && peakAfter !== undefined) {
+                  m.afterPercent = Math.round((m.afterPercent * organ.afterPercent / prevAfter) * 10) / 10;
+                }
+                if (prevRawScore > 0 && peakRaw !== undefined) {
+                  m.raw = Math.round((m.raw * organ.rawScore / prevRawScore) * 10) / 10;
+                }
+                if (prevAfterScore > 0 && peakAfter !== undefined) {
+                  m.afterSupport = Math.round((m.afterSupport * organ.afterScore / prevAfterScore) * 10) / 10;
+                }
+              }
             }
+            tzResultFinal.k_protect_overall = tzResultFinal.overallRaw > 0
+              ? Math.round(((tzResultFinal.overallRaw - tzResultFinal.overallAfter) / tzResultFinal.overallRaw) * 100)
+              : 0;
+            tzResultFinal.overallCategory = getCategoryLabel(
+              tzResultFinal.overallAfter < 25 ? 'low'
+                : tzResultFinal.overallAfter < 50 ? 'moderate'
+                  : tzResultFinal.overallAfter < 75 ? 'high' : 'very_high'
+            );
           }
         }
       } catch {}
@@ -878,14 +909,17 @@ export function calculateSupportTZ(state: CalculatorState): CalculatorResult {
         ...supportPairAlerts,
       ],
       negativeBlocks: blacklist,
-      comparisonBeforeAfter: (Object.keys(SYS_META) as RiskSystemId[]).map(id => ({
-        system: id,
-        before: finalScores[id] || 0,
-        after: tzResultFinal
-          ? (tzResultFinal.organs.find(o => o.id === (id === 'neuro' ? 'cns' : id))?.afterPercent ?? 0)
-          // Без препаратов «снижение на 40%» — выдумка. Показываем отсутствие расчёта.
-          : finalScores[id] || 0,
-      })),
+      comparisonBeforeAfter: (Object.keys(SYS_META) as RiskSystemId[]).map(id => {
+        const before = finalScores[id] || 0;
+        if (!tzResultFinal) return { system: id, before, after: before };
+        const organ = tzResultFinal.organs.find(o => o.id === (id === 'neuro' ? 'cns' : id));
+        // Для систем вне TZ-органов (endocrine, musculoskeletal) не показываем 0%
+        // как «полную защиту»: та же оценка, что в toSystemRisksFromTz.
+        const after = organ
+          ? organ.afterPercent
+          : Math.max(0, before - Math.round(before * Math.min(0.7, 0.3 + synergyIds.length * 0.02)));
+        return { system: id, before, after };
+      }),
       timeline: timelineData,
       peakWeek,
       selectedWeekRaw,

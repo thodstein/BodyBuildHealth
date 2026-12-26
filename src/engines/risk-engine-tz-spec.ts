@@ -1,6 +1,7 @@
 // ── ПОЛНЫЙ ДВИЖОК РАСЧЁТА РИСКА (ТЗ разделы 5-19) ──
 // R = Σ(w × m × E × U × Π(1−k*))
 import { DRUG_DB, STACK_DB, TZ_MECH_LABELS, TZ_SYSTEM_LABELS, TZ_SYSTEM_ICONS, TzDrugEntry } from '../data/support-db';
+import { drugActiveWeeks } from './risk-course-duration';
 import { getSupportMechIndex, getSupportMechs, canonSupportId, isSupportSubstanceId, DERIVED_SOURCE } from '../data/support-db/mech-map';
 import { resolvePedAlias } from '../data/ped-alias-map';
 import { HCT_THRESHOLDS, HCT_STEPS, HGB_STEPS, RBC_STEPS, LFT_ULN, LFT_STAGE_ULN, GGT_ULN, GGT_STAGE_ULN, UA_STAGE_ULN,
@@ -181,7 +182,10 @@ export function getCategoryLabel(cat:string):string {
 // Кленбутерол и тиреоиды дозируются в мкг/сут — для них отдельные шкалы,
 // иначе 80 мкг клена читались бы как «80 мг тестостерона» (0 риск).
 function getDoseFactor(dose:number,drugClass:string):number {
-  if(drugClass==='aas'||drugClass==='sarm'){if(dose<=200)return 1.0;if(dose<=500)return 1.25;if(dose<=1000)return 1.5;return 2.0}
+  if(drugClass==='aas'){if(dose<=200)return 1.0;if(dose<=500)return 1.25;if(dose<=1000)return 1.5;return 2.0}
+  // SARMs дозируются в мг/сут (DRUG_CLASSES.sarm 5–50): раньше шли по шкале AAS
+  // (мг/нед, порог 200) и любая доза давала 1.0 — эскалация дозы не работала.
+  if(drugClass==='sarm'){if(dose<=10)return 1.0;if(dose<=20)return 1.25;if(dose<=35)return 1.5;return 2.0}
   if(drugClass==='gh'){if(dose<=4)return 1.0;if(dose<=8)return 1.25;if(dose<=12)return 1.5;return 2.0}
   if(drugClass==='thermo'){if(dose<=40)return 1.0;if(dose<=80)return 1.25;if(dose<=120)return 1.5;return 2.0}
   if(drugClass==='thyroid'){if(dose<=50)return 1.0;if(dose<=100)return 1.25;if(dose<=150)return 1.5;return 2.0}
@@ -771,15 +775,17 @@ function getHalfLifeWeeks(drugName: string, form: string): number {
 // startWeek, endWeek — 1-indexed недели действия
 // weeksAfter — сколько недель прошло после endWeek (для распада)
 function getDrugConcentration(week: number, startWeek: number, endWeek: number, halfLifeWeeks: number): number {
-  if (week < startWeek) return 0;          // ещё не начал
+  if (week < startWeek) return 0; // ещё не начал
+  const k = 0.693 / halfLifeWeeks;
   if (week <= endWeek) {
     // Накопление: A = 1 - e^(-k×(week-startWeek+1))
-    const k = 0.693 / halfLifeWeeks;
     return 1 - Math.exp(-k * (week - startWeek + 1));
   }
-  // Распад: A = e^(-k×(week-endWeek))
-  const k = 0.693 / halfLifeWeeks;
-  return Math.exp(-k * (week - endWeek));
+  // Распад идёт от концентрации, реально достигнутой к концу приёма, а не от 1.0:
+  // иначе после отмены короткого курса концентрация/риск скакали вверх.
+  const activeWeeks = Math.max(1, endWeek - startWeek + 1);
+  const endConc = 1 - Math.exp(-k * activeWeeks);
+  return endConc * Math.exp(-k * (week - endWeek));
 }
 
 // ── Понедельная динамика риска ──
@@ -827,10 +833,30 @@ export function calculateTzSpecRiskTimeline(input: TzSpecInput, totalWeeks?: num
 
     // Считаем риск для этой недели с активными препаратами
     if (activeDrugs.length === 0) {
+      // Даже без активных препаратов неделя не обязана быть нулевой: якорные
+      // lab-floors (eGFR, АЛТ, HCT…) действуют независимо от таргетов препаратов.
+      const baseline = calculateTzSpecRisk({
+        ...input,
+        duration: 1,
+        combinations: 1,
+        drugs: [{ drugClass: input.drugClass, drugName: '__no_active_drug__', dose: 0, form: input.form }],
+      });
+      const organPercents: Record<string, number> = {};
+      const organAfterPercents: Record<string, number> = {};
+      for (const o of baseline.organs) {
+        organPercents[o.id] = o.rawPercent;
+        organAfterPercents[o.id] = o.afterPercent;
+      }
+      const beforeVals = Object.values(organPercents);
+      const afterVals = Object.values(organAfterPercents);
       results.push({
-        week: w, activeDrugs: [], drugConcentrations: {},
-        organPercents: {}, organAfterPercents: {},
-        overallRaw: 0, overallAfter: 0,
+        week: w,
+        activeDrugs: [],
+        drugConcentrations: {},
+        organPercents,
+        organAfterPercents,
+        overallRaw: beforeVals.length ? Math.round(beforeVals.reduce((a, b) => a + b, 0) / beforeVals.length) : 0,
+        overallAfter: afterVals.length ? Math.round(afterVals.reduce((a, b) => a + b, 0) / afterVals.length) : 0,
       });
       continue;
     }
@@ -844,11 +870,20 @@ export function calculateTzSpecRiskTimeline(input: TzSpecInput, totalWeeks?: num
       ...input,
       duration: effectiveDuration,
       combinations: Math.max(1, fullComboCount),
-      drugs: activeDrugs.map(d => ({
-        ...d,
-        concFactor: concentrations[d.drugName] || 1,
-        effDuration: Math.max(1, w - (d.startWeek || 1) + 1),
-      })),
+      drugs: activeDrugs.map(d => {
+        const sw = d.startWeek || 1;
+        const ew = d.endWeek || input.duration || 12;
+        // В хвосте распада экспозиция не растёт: число недель приёма — длина
+        // курса препарата. Раньше `w - start + 1` рос и после отмены, и
+        // T поднимал риск вместо того, чтобы дать ему спадать.
+        const activeWeeks = Math.max(1, ew - sw + 1);
+        const weeksOn = Math.min(activeWeeks, Math.max(1, w - sw + 1));
+        return {
+          ...d,
+          concFactor: concentrations[d.drugName] || 1,
+          effDuration: weeksOn,
+        };
+      }),
     };
 
     const weekResult = calculateTzSpecRisk(weekInput);
@@ -888,7 +923,7 @@ export function calculateTzSpecRisk(input: TzSpecInput): TzSpecResult {
   // floors и «есть ли маркер» (`MECH_LAB_MARKERS`). Старые снапшоты калькулятора
   // с `TC`/`CREAT`/`URIC`/`eGFR` находят свои значения через `canonicalLabValues`.
   const labValues = canonicalLabValues(input.labValues || {});
-  const T_i=getDurationFactor(duration);const C_i=getCombinationFactor(combinations);
+  const C_i=getCombinationFactor(combinations);
   const U_i=getPenaltyFactor(labCoverage);
   const genetics=input.genetics||{};
   const nutrition=input.nutrition;
@@ -976,6 +1011,9 @@ export function calculateTzSpecRisk(input: TzSpecInput): TzSpecResult {
 
     for(const mech of sys.mechanisms){
       let mechRaw=0,mechAfter=0;let bestQ='';
+      // Реальные m_i и E механизма (а не обратная развёртка из суммы баллов):
+      // показываем значения препарата с максимальным вкладом в механизм.
+      let bestContrib=-1,bestMi=0,bestE=0;
       const C_mech=mech.requiresC?C_i:1.0;
 
       // Суммируем вклад КАЖДОГО препарата в этот механизм
@@ -986,7 +1024,11 @@ export function calculateTzSpecRisk(input: TzSpecInput): TzSpecResult {
         if(mechWeight===0) continue; // Drug doesn't target this mechanism — skip
         const D_i=getDoseFactor(drug.dose,drug.drugClass)*(drugEntry?.doseModifier||1.0)*phaseDoseMultiplier;
         // Per-drug duration (timeline: drug B started week 6, now week 8 → 2 weeks, not 8)
-        const drugDuration = drug.effDuration ?? duration;
+        const drugDuration =
+          drug.effDuration ??
+          (drug.startWeek !== undefined || drug.endWeek !== undefined
+            ? drugActiveWeeks(drug.startWeek, drug.endWeek)
+            : duration);
         const T_drug=getDurationFactor(drugDuration);
         const m_i=getMiFromLab(mech.id,labValues,D_i,mechWeight,drug.dose,input.sex);
         // Генетический множитель для этого механизма
@@ -999,7 +1041,9 @@ export function calculateTzSpecRisk(input: TzSpecInput): TzSpecResult {
         // mechWeight/4 scales drug contribution: weight=4→1.0, weight=2→0.5, weight=1→0.25
         // concFactor scales per-drug contribution (timeline: drug decaying → lower risk)
         const concMult = drug.concFactor ?? 1.0;
-        mechRaw += mech.weight*(mechWeight/4)*m_i_adj*E_i*concMult;
+        const contrib = mech.weight*(mechWeight/4)*m_i_adj*E_i*concMult;
+        mechRaw += contrib;
+        if(contrib>bestContrib){bestContrib=contrib;bestMi=m_i;bestE=E_i*concMult;}
       }
 
       // Штраф за отсутствие анализов
@@ -1036,8 +1080,8 @@ export function calculateTzSpecRisk(input: TzSpecInput): TzSpecResult {
       const mechId=mech.id;
       mechResults.push({
         id:mechId,name:TZ_MECH_LABELS[mechId]||mechId,weight:mech.weight,
-        m_i:Math.min(3,Math.round(mechRaw/(mech.weight*U_i*(C_mech||1)||1))),
-        E_i:Math.round(T_i*100)/100,raw:Math.round(mechRaw*10)/10,
+        m_i:Math.max(0,Math.min(3,Math.round(bestMi))),
+        E_i:Math.round(bestE*100)/100,raw:Math.round(mechRaw*10)/10,
         afterSupport:Math.round(mechAfter*10)/10,
         k_used:Math.round((1-productK)*100),q_label:bestQ,
         rawPercent:sys.maxRaw>0?Math.min(100,Math.round((mechRaw/sys.maxRaw)*100)):0,

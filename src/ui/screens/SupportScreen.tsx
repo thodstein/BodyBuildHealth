@@ -111,6 +111,7 @@ import { runSupportUnified, runSupportForLevel, canonId, flagLevelRu } from '../
 import { defaultDoseUnit, formatDefaultDose, formatDoseFromMg, formatDose } from '../../data/dose-units';
 import type { PlanResult, PlanSubstance } from '../../engines/support-plan';
 import { writeRiskBridge } from '../../engines/risk-bridge';
+import { courseDurationWeeks } from '../../engines/risk-course-duration';
 import { buildPreApplyCard, evaluateRecommendations, computeCoverageRisk } from '../../engines/recommendation-engine';
 import {
   calculateMixScore,
@@ -345,7 +346,7 @@ export const SupportScreen: React.FC<{
   const [courseWeekState, setCourseWeekState] = useState<number>(() => {
     const c = linked?.course || [];
     if (!c.length) return 6;
-    return Math.max(...c.map((e) => (e.endWeek || 12) - (e.startWeek || 0)), 8);
+    return Math.max(courseDurationWeeks(c), 8);
   });
   // Неделя курса обновляется при изменении курса: раньше инициализатор
   // срабатывал один раз, и после сокращения/замены курса расчёт шёл на
@@ -353,7 +354,7 @@ export const SupportScreen: React.FC<{
   useEffect(() => {
     const c = Array.isArray(linked?.course) ? linked.course : [];
     if (c.length === 0) return;
-    const maxWeek = Math.max(1, ...c.map((e: any) => (e.endWeek || 12) - (e.startWeek || 0)));
+    const maxWeek = Math.max(1, courseDurationWeeks(c));
     setCourseWeekState((prev) => (prev > maxWeek ? maxWeek : prev));
   }, [linked?.course]);
   const [manualLevelSelected, setManualLevelSelected] = useState(false);
@@ -6740,7 +6741,7 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
             setCourseWeekState={setCourseWeekState}
             maxCourseWeek={Math.max(
               2,
-              ...(linked.course || []).map((c: any) => (c.endWeek || 12) - (c.startWeek || 0)),
+              courseDurationWeeks(linked.course || []),
               12,
             )}
             onWeekChange={(newWeek: number) => {

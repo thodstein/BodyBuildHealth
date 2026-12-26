@@ -387,6 +387,15 @@ export function adaptiveRecovery(
 
 // --- 13. Global Risk Aggregation ---
 
+/** Единые веса органов V7 (детерминированный расчёт, недельный график, Монте-Карло). */
+export const V7_ORGAN_WEIGHTS: Record<string, number> = {
+  heart: 0.14, vessels: 0.09, liver: 0.14, kidney: 0.09,
+  blood: 0.05, endocrine: 0.08, metabolic: 0.07, ghigf: 0.04,
+  ins_axis: 0.06, musculoskeletal: 0.05, neuro_toxicity: 0.12, reproductive: 0.05,
+};
+/** Калибровка кумулятивного organ-риска (одинаковая в детерминированном и MC расчётах). */
+export const V7_ORGAN_CALIBRATION = 3.0;
+
 export function sigmoid(x: number): number {
   return 1 / (1 + Math.exp(-x));
 }
@@ -397,9 +406,11 @@ export function globalRiskSoft(
 ): number {
   let sum = 0;
   for (const [org, risk] of Object.entries(organCumRisks)) {
-    sum += (weights[org] ?? 0.1) * risk;
+    sum += (weights[org] ?? 0.1) * Math.max(0, risk);
   }
-  return sigmoid(sum);
+  // Раньше здесь была сигмоида без центрирования: нулевой риск давал 50%.
+  // 1 - exp(-sum): 0 → 0, монотонно, насыщается к 1.
+  return Math.min(1, Math.max(0, 1 - Math.exp(-sum)));
 }
 
 export function globalPEventHard(organPEvents: Record<string, number>): number {
