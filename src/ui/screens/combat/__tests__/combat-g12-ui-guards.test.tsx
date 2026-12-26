@@ -36,7 +36,8 @@ describe('G12 source-guard: кнопка печати сессии', () => {
     expect(PLAN_VIEW).toContain('printCombatSessionPlan');
     expect(PLAN_VIEW).toContain('className="cb-plan-print-sess"');
     expect(PLAN_VIEW).toContain('data-cb="cb-plan-print-sess"');
-    expect(PLAN_VIEW).toMatch(/printCombatSessionPlan\(shown, wk\.week, sess\.day\)/);
+    // P2-5: те же неделя/день, опционально QR-блок карточки дня.
+    expect(PLAN_VIEW).toMatch(/printCombatSessionPlan\(shown, wk\.week, sess\.day(?:,\s*qr)?\)/);
 
     const start = PLAN_VIEW.indexOf('▶ Выполнить');
     const btn = PLAN_VIEW.indexOf('cb-plan-print-sess');

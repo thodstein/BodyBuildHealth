@@ -6,7 +6,7 @@
 
 ## 0. Короткий итог
 
-Выполнены **все P1-пункты** и **P2-пункты** плана: EN-слой ключевых поверхностей с переключателем RU/EN, реальные напоминания (окна 7/3/1/день, локальные уведомления APK + ICS), единый экран «Прогресс» (adherence, e1RM, вес/весогонка, готовность, HRV, ACWR), связка библиотеки упражнений с планом (usage, фильтр по ограничениям, фокус, видео-лаборатория), drag&drop перестановка с кнопочной альтернативой, round-timer/режим перчаток, сравнение метрик A/B-вариантов, меню продуктами из КБЖУ весогонки через существующий генератор питания, облачная синхронизация/HRV на платформенном уровне, тренерский ростер поверх data-space, контент **60 шаблонов / 120 упражнений**. Честные границы и один незакрытый P2-пункт (PNG-карточка/QR) зафиксированы в §3.
+Выполнены **все P1-пункты** и **все P2-пункты** плана: EN-слой ключевых поверхностей с переключателем RU/EN, реальные напоминания (окна 7/3/1/день, локальные уведомления APK + ICS), единый экран «Прогресс» (adherence, e1RM, вес/весогонка, готовность, HRV, ACWR), связка библиотеки упражнений с планом (usage, фильтр по ограничениям, фокус, видео-лаборатория), drag&drop перестановка с кнопочной альтернативой, round-timer/режим перчаток, сравнение метрик A/B-вариантов, меню продуктами из КБЖУ весогонки через существующий генератор питания, облачная синхронизация/HRV на платформенном уровне, тренерский ростер поверх data-space, контент **60 шаблонов / 120 упражнений**, **PNG-карточка дня** и **QR/печать карточки дня** (локальный QR, без сети). Честные границы зафиксированы в §3.
 
 ## 1. Что сделано
 
@@ -68,9 +68,13 @@
 ### P2-4. Impact-load research watch
 - Код не менялся: валидированной кумулятивной метрики нет, `impactLoad` — сводка, impact budget — личный ориентир без гейтов; выдуманных порогов не добавлялось.
 
-### P2-5. Полировка/печать
-- Сделано: EN-слой ключевых поверхностей, токены/focus-visible/reduced-motion/44px в новых компонентах, существующие печать/XLSX/ICS/JSON/экспорт не сломаны.
-- **Не делалось:** PNG-карточка плана и QR-ссылка (отдельный canvas/QR-модуль) — честный остаток.
+### P2-5. Полировка, PNG-карточка дня и QR/печать
+- EN-слой ключевых поверхностей, токены/focus-visible/reduced-motion/44px в новых компонентах, существующие печать/XLSX/ICS/JSON/экспорт не сломаны.
+- `src/engines/combat/combat-day-card.engine.ts` — `buildCombatDayCardModel` (только реальные поля сессии; нет недели/дня → `null`; лимит 12 строк + «+ ещё N упр.»), `drawCombatDayCard` (детерминированно на 2D-canvas 1080px, без внешних ресурсов), `renderCombatDayCardToDataUrl` (null вне DOM/без canvas), `buildCombatDayCardFilename` (безопасные символы), `buildCombatDayCardQrPayload` (читаемый текст ≤220 символов: дисциплина/нед/день/тег/характер/до 4 упражнений; без выдуманных ссылок и доменов), `buildCombatDayCardQrDataUrl` (локальный PNG-QR через динамический `import('qrcode')`; нет библиотеки — `''`).
+- `CombatPlanView.tsx` — в карточке открытой сессии кнопки 44px: «🖼 PNG-карточка» (`data-cb="cb-plan-png-card"`) → canvas → `dataUrlToFile` → существующий `saveBlobApk` (web `<a download>` / APK Documents+Share), имя `combat-card-<дисциплина>-w<нед>d<день>.png`; «🔗 QR дня» (`data-cb="cb-plan-qr-card"`) → панель `data-cb="cb-plan-qr-panel"` (PNG-QR 140px, текст `cb-plan-qr-payload`, кнопка копирования; если QR не отрисовался — честная пометка «QR недоступен — используйте текст»). Кнопки уважают `blocked`.
+- Печать «карточки на день»: `buildCombatSessionPrintHtml(plan, week, day, qr?)` и `printCombatSessionPlan(plan, week, day, qr?)` — опциональный QR-блок `data-cb-qr` (только `data:image/png;base64,...`; `javascript:`/`<script>` не вставляются), при печати из `CombatPlanView` QR строится заранее; без QR HTML прежний.
+- QR-библиотека остаётся ленивой (общий чанк `dist/assets/browser-*.js`), сеть/внешние QR-API не используются.
+- Тесты: `combat-day-card-2026-12-26.test.ts` (14), `combat-p2-polish-2026-12-26.test.tsx` (6), обновлён source-guard `combat-g12-ui-guards.test.tsx`.
 
 ### P2-6. Контент 60+/120+
 - `combat-cycle-library.ts` — +20 пресетов `cb-preset2-*` (итого **60**: бокс 13, борьба 12, ММА 13, кикбоксинг 11, общая 11), существующие 40 не изменены; compact-стиль сохранён.
@@ -86,19 +90,19 @@
 | Проверка | Команда | Результат |
 |---|---|---|
 | Типы | `npm run type-check` (`tsgo --noEmit`) | **EXIT 0** |
-| Типы тестов | `npm run type-check:tests` (`tsgo --noEmit -p tsconfig.tests.json`) | **в combat-файлах 0 ошибок**; глобально 6 ошибок в чужих WIP-файлах других сессий (`exercise-media-manifest.test.ts`, `ExerciseMedia.tsx`, `arm-variants.test.ts`, `arm-top-tier-residuals-2026-12-26.test.tsx`, `bb-exercise-media.test.tsx`) — не наши файлы, не трогались. `tsc`-фолбэк не завершён (прерван рестартом сервера; по AGENTS.md рутинный type-check — `tsgo`). |
-| Combat-сьюты | `npm run test:combat` | **170 файлов / 2184 теста passed** (230.5 с) |
-| APK-маркеры | `npm run verify:apk-design` | `[check-apk-markers] OK: all APK design markers in place.` |
-| APK CI guard | `npm run verify:apk-ci` | `[check-apk-workflow] OK: гейты по env, пути keystore совпадают с gradle.` |
-| Build | `npm run build` | **EXIT 0**, `✓ built in 5m 5s`, precache 362 entries; `CombatConstructor-S0RUZzjn.js` 480.16 kB (gzip 140.37), lazy-чанки: `cb-progress-hub` 24.13 kB, `cb-round-timer` 10.20 kB, `cb-weight-cut-menu` 5.82 kB, `cb-exercise-library` 10.48 kB, `cb-knowledge-hub` 6.76 kB |
-| E2E smoke | `E2E_USE_DIST=1 npm run e2e:combat` | `[e2e:combat] PASS: home/exercises/knowledge/ready/plan-analytics/preset` |
-| Визуальный QA | `node e2e/combat-planner-visual.mjs` | `PASS: overflow/console/tap checks OK`, 54 скриншота: `C:\Users\thods\AppData\Local\Temp\combat-visual-2026-12-25-reEWyN\` |
+| Типы тестов | `npm run type-check:tests` (`tsgo --noEmit -p tsconfig.tests.json`) | **в combat-файлах 0 ошибок** (включая новые P2-5 тесты — после исправления типов моков); глобально 5 ошибок в чужих WIP-файлах других сессий (`exercise-media-manifest.test.ts`, `arm-variants.test.ts`, `arm-top-tier-residuals-2026-12-26.test.tsx` ×2, `bb-exercise-media.test.tsx`) — не наши файлы, не трогались. `tsc`-фолбэк не завершён (прерван рестартом сервера; по AGENTS.md рутинный type-check — `tsgo`). |
+| Combat-сьюты | `npm run test:combat` | **172 файла / 2204 теста passed** (205.2 с) — финальный прогон после P2-5 (до P2-5: 170 / 2184, 258.1 с) |
+| APK-маркеры | `npm run verify:apk-design` | `[check-apk-markers] OK: all APK design markers in place.` (и после P2-5) |
+| APK CI guard | `npm run verify:apk-ci` | `[check-apk-workflow] OK: гейты по env, пути keystore совпадают с gradle.` (и после P2-5) |
+| Build | `npm run build` | **EXIT 0**, `✓ built in 1m 1s`, precache 362 entries (94804.88 KiB); `CombatConstructor-Bjb2nRZ6.js` 488.64 kB (gzip 143.40), lazy-чанки: `cb-progress-hub` 24.13 kB, `cb-round-timer` 10.20 kB, `cb-weight-cut-menu` 5.82 kB, `cb-exercise-library` 10.48 kB, `cb-knowledge-hub` 6.76 kB, `combat-knowledge` 30.91 kB, QR-библиотека `qrcode` — ленивые `browser-Db9nfymO.js` 25.90 kB и `browser-_tcFbrfo.js` 16.06 kB (общие с ручным экспортом) |
+| E2E smoke | `E2E_USE_DIST=1 npm run e2e:combat` | `[e2e:combat] PASS: home/exercises/knowledge/ready/plan-analytics/preset` (на свежем `dist` после P2-5) |
+| Визуальный QA | `node e2e/combat-planner-visual.mjs` | `PASS: overflow/console/tap checks OK`, 54 скриншота: `C:\Users\thods\AppData\Local\Temp\combat-visual-2026-12-25-WXtgFi\` (на свежем `dist` после P2-5) |
 | Формат | `prettier --check` по новым/изменённым (кроме legacy-компактных) | clean |
 | Whitespace | `git diff --check` по combat-файлам | clean |
 
 ## 3. Что осталось / риски / внешние блокеры
 
-- **P2-5:** PNG-карточка плана и QR-ссылка не делались (остаток зафиксирован).
+- **P2-5:** PNG-карточка дня и QR строятся локально; QR — читаемый текст ≤220 символов (без ссылки на домен/облако), PNG выгружается через существующий `saveBlobApk`. На реальном APK-устройстве выгрузка PNG/печать с QR не проверялись (нет эмулятора) — проверены canvas-мок/АПК-слой в jsdom, сборка и веб-визуал.
 - **EN:** глубокие легаси-блоки мастера и содержательные тексты принципов/глоссария/библиотеки — RU-fallback; интерфейс EN переключает ключевые поверхности.
 - **Напоминания:** фоновая пересборка локальных уведомлений — кнопкой карточки (не встроена в `core/notifications`); веб/Telegram — `preview` + `.ics`; доставка на APK-устройстве не проверялась.
 - **APK-эмулятор:** локально нет Gradle/Android SDK/AVD — внешний блокер; проверены маркеры/CI-guard/типы/build/веб-визуал.

@@ -88,7 +88,19 @@ import {
   printCombatSessionPlan,
 } from '../../../engines/combat/combat-print.engine';
 import { downloadCombatXlsx } from '../../../engines/combat/combat-xlsx.engine';
-import { copyOrShareText, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
+import {
+  buildCombatDayCardFilename,
+  buildCombatDayCardQrDataUrl,
+  buildCombatDayCardQrPayload,
+  renderCombatDayCardToDataUrl,
+} from '../../../engines/combat/combat-day-card.engine';
+import {
+  copyOrShareText,
+  dataUrlToFile,
+  saveBlobApk,
+  saveTextFileApk,
+  shareOutcomeLabel,
+} from '../../../core/apk-share';
 import { buildCombatPlanJson } from '../../../engines/combat/combat-storage';
 import { combatExplanationSummary } from '../../../engines/combat/combat-explanations';
 import { weightCutNutritionForWeek } from '../../../engines/combat/combat-weight-cut.engine';
@@ -416,6 +428,8 @@ export const CombatPlanView: React.FC<Props> = ({
 }) => {
   const { L } = useCombatI18n();
   const [timerOpen, setTimerOpen] = React.useState(false);
+  /** P2-5: открытая QR-панель карточки дня (ключ `нед-день`, чтобы не смешивать сессии). */
+  const [qrCard, setQrCard] = React.useState<{ key: string; payload: string; img: string } | null>(null);
   const [dragEx, setDragEx] = React.useState<{ wk: number; day: number; id: string } | null>(null);
   const [expandedWeek, setExpandedWeek] = React.useState<number | null>(
     initialWeek && initialWeek >= 1 ? initialWeek - 1 : 0,
@@ -1455,7 +1469,11 @@ export const CombatPlanView: React.FC<Props> = ({
                             className="cb-plan-print-sess"
                             data-cb="cb-plan-print-sess"
                             onClick={async () => {
-                              const ok = await printCombatSessionPlan(shown, wk.week, sess.day);
+                              const payload = buildCombatDayCardQrPayload(shown, wk.week, sess.day) || '';
+                              const qr = payload
+                                ? { dataUrl: await buildCombatDayCardQrDataUrl(payload), payload }
+                                : undefined;
+                              const ok = await printCombatSessionPlan(shown, wk.week, sess.day, qr);
                               doMsg(ok ? 'Печать сессии открыта' : 'Печать сессии недоступна');
                             }}
                             disabled={blocked}
@@ -1473,6 +1491,130 @@ export const CombatPlanView: React.FC<Props> = ({
                           >
                             🖨 Печать сессии
                           </button>
+                          {/* P2-5: PNG-карточка дня (локальный canvas → АПК-слой) и QR/текст дня. */}
+                          <div data-cb="cb-plan-card-actions" style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                            <button
+                              className="cb-plan-png-card"
+                              data-cb="cb-plan-png-card"
+                              onClick={() => {
+                                const url = renderCombatDayCardToDataUrl(shown, wk.week, sess.day);
+                                const file = url
+                                  ? dataUrlToFile(url, buildCombatDayCardFilename(shown, wk.week, sess.day))
+                                  : null;
+                                if (!file) {
+                                  doMsg(
+                                    L(
+                                      'PNG-карточка недоступна на этом устройстве',
+                                      'PNG card is unavailable on this device',
+                                    ),
+                                  );
+                                  return;
+                                }
+                                void saveBlobApk(file.name, file).then((outcome) => {
+                                  doMsg(
+                                    outcome === 'failed'
+                                      ? L('PNG-карточка не сохранена', 'PNG card was not saved')
+                                      : L('🖼 PNG-карточка дня готова', '🖼 Day PNG card ready'),
+                                  );
+                                });
+                              }}
+                              disabled={blocked}
+                              title={blocked ? blockedTitle : 'Сохранить карточку дня как PNG'}
+                              style={{
+                                ...BTN,
+                                flex: 1,
+                                minHeight: 44,
+                                padding: '10px 12px',
+                                fontSize: 13,
+                                borderRadius: 'var(--ath-radius-sm, 10px)',
+                                ...blockedDim,
+                              }}
+                            >
+                              🖼 PNG-карточка
+                            </button>
+                            <button
+                              className="cb-plan-qr-card"
+                              data-cb="cb-plan-qr-card"
+                              onClick={async () => {
+                                const key = `${wk.week}-${sess.day}`;
+                                const payload = buildCombatDayCardQrPayload(shown, wk.week, sess.day) || '';
+                                if (!payload) {
+                                  doMsg('QR-карточка недоступна для этой сессии');
+                                  return;
+                                }
+                                const img = await buildCombatDayCardQrDataUrl(payload);
+                                setQrCard({ key, payload, img });
+                              }}
+                              disabled={blocked}
+                              title={blocked ? blockedTitle : 'Показать QR/текст карточки дня'}
+                              style={{
+                                ...BTN,
+                                flex: 1,
+                                minHeight: 44,
+                                padding: '10px 12px',
+                                fontSize: 13,
+                                borderRadius: 'var(--ath-radius-sm, 10px)',
+                                ...blockedDim,
+                              }}
+                            >
+                              🔗 QR дня
+                            </button>
+                          </div>
+                          {qrCard && qrCard.key === `${wk.week}-${sess.day}` && (
+                            <div
+                              className="cb-plan-qr-panel"
+                              data-cb="cb-plan-qr-panel"
+                              style={{
+                                display: 'flex',
+                                gap: 10,
+                                alignItems: 'center',
+                                marginBottom: 8,
+                                padding: '8px 10px',
+                                borderRadius: 10,
+                                border: '1px solid var(--border, rgba(255,255,255,0.12))',
+                                background: 'var(--surface-subtle, rgba(255,255,255,0.04))',
+                              }}
+                            >
+                              {qrCard.img ? (
+                                <img
+                                  src={qrCard.img}
+                                  width={140}
+                                  height={140}
+                                  alt="QR карточки дня"
+                                  style={{ background: '#fff', padding: 6, borderRadius: 8, flexShrink: 0 }}
+                                />
+                              ) : (
+                                <span style={{ fontSize: 11, color: TEXT_3 }}>
+                                  {L('QR недоступен — используйте текст', 'QR unavailable — use the text')}
+                                </span>
+                              )}
+                              <div style={{ minWidth: 0 }}>
+                                <p
+                                  data-cb="cb-plan-qr-payload"
+                                  style={{ margin: '0 0 6px', fontSize: 11, lineHeight: 1.45, wordBreak: 'break-word' }}
+                                >
+                                  {qrCard.payload}
+                                </p>
+                                <button
+                                  type="button"
+                                  data-cb="cb-plan-qr-copy"
+                                  onClick={() => {
+                                    void copyOrShareText(qrCard.payload, 'BodyBuildHealth · карточка дня').then(
+                                      (outcome) => doMsg(`QR-текст: ${shareOutcomeLabel(outcome)}`),
+                                    );
+                                  }}
+                                  style={{
+                                    ...BTN_SMALL,
+                                    minHeight: 44,
+                                    padding: '6px 10px',
+                                    fontSize: 12,
+                                  }}
+                                >
+                                  📋 {L('Копировать текст', 'Copy text')}
+                                </button>
+                              </div>
+                            </div>
+                          )}
                           {/* G5: разминка сессии — текст без контролов; маркеры `cb-plan-*` не меняются. */}
                           {warm && (
                             <div

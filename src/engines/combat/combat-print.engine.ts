@@ -429,13 +429,32 @@ function combatSessionWeekBadges(wk: CombatWeek): string[] {
   ].filter(Boolean);
 }
 
+/** P2-5: QR-блок карточки дня — PNG data URL (строго image/png;base64) + подпись. */
+export interface CombatPrintQr {
+  dataUrl: string;
+  payload: string;
+}
+
+/** P2-5: QR-блок для печатной карточки; небезопасный/не-PNG dataUrl не вставляется. */
+function buildSessionQrBlock(qr?: CombatPrintQr): string {
+  const dataUrl = qr ? String(qr.dataUrl || '') : '';
+  if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) return '';
+  const payload = qr ? String(qr.payload || '').trim() : '';
+  return `<div data-cb-qr style="margin-top:10px;display:flex;gap:10px;align-items:center"><img src="${dataUrl}" width="110" height="110" alt="QR" style="image-rendering:pixelated"/><div style="font-size:10px;color:#374151;max-width:420px"><b>QR карточки дня</b><br/>${escHtml(payload)}</div></div>`;
+}
+
 /**
  * G12: карточка ОДНОЙ сессии для печати/PDF — заголовок дня, разминка (G5),
  * таблица тех же колонок, что у плана, каждый рабочий сет — своей строкой
  * (`combatSetLines`). Неделя/день адресуются числами плана; нет такой сессии —
- * null, пустую карточку не печатаем.
+ * null, пустую карточку не печатаем. P2-5: опциональный QR-блок (PNG + текст).
  */
-export function buildCombatSessionPrintHtml(plan: CombatPlan, week: number, day: number): string | null {
+export function buildCombatSessionPrintHtml(
+  plan: CombatPlan,
+  week: number,
+  day: number,
+  qr?: CombatPrintQr,
+): string | null {
   const wk = (plan?.weeksData || []).find((w) => Number(w.week) === Number(week));
   const sess = (wk?.sessions || []).find((s) => Number(s.day) === Number(day));
   if (!wk || !sess) return null;
@@ -453,7 +472,7 @@ export function buildCombatSessionPrintHtml(plan: CombatPlan, week: number, day:
       return `<tr><td>${escHtml(e.name)}</td><td>${combatSetsCell(e)}</td><td>${Number.isFinite(w) ? `${w}кг` : ''}</td><td>${Number.isFinite(rir) ? `RIR${e.rir}` : ''}</td><td>${escHtml(e.tempo || '')}</td><td>${e.restSeconds ? `${e.restSeconds}с` : ''}</td><td style="font-size:10px;">${escHtml(combatCue(e) || '')}</td><td>${escHtml(combatStatus(e) || '')}</td></tr>`;
     })
     .join('');
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Единоборства ${escHtml(cbDisciplineName(plan.discipline))} · ${escHtml(headParts[0])}</title><style>body{font-family:Inter,Arial,sans-serif;padding:16px;color:#111}h2{margin:0 0 4px}h3{margin:12px 0 6px}table th{background:#f3f4f6}@media print{body{padding:8px}}</style></head><body><h2>${escHtml(headParts.join(' · '))}</h2><p style="font-size:11px;color:#6b7280;margin:0 0 8px">${escHtml(weekLine)}</p>${warm ? `<p style="font-size:11px;margin:2px 0 8px;color:#374151"><b>${escHtml(warm.text)}</b></p>` : ''}<table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:11px"><tr><th>Упражнение</th><th>Сеты×Повт</th><th>Вес</th><th>RIR</th><th>Темп</th><th>Отдых</th><th>Техника</th><th>Комментарий</th></tr>${exRows}</table><p style="font-size:10px;color:#6b7280;margin:8px 0 0">#combat-session · ${escHtml(cbDisciplineName(plan.discipline))} · нед ${wk.week} дн ${sess.day}</p></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Единоборства ${escHtml(cbDisciplineName(plan.discipline))} · ${escHtml(headParts[0])}</title><style>body{font-family:Inter,Arial,sans-serif;padding:16px;color:#111}h2{margin:0 0 4px}h3{margin:12px 0 6px}table th{background:#f3f4f6}@media print{body{padding:8px}}</style></head><body><h2>${escHtml(headParts.join(' · '))}</h2><p style="font-size:11px;color:#6b7280;margin:0 0 8px">${escHtml(weekLine)}</p>${warm ? `<p style="font-size:11px;margin:2px 0 8px;color:#374151"><b>${escHtml(warm.text)}</b></p>` : ''}<table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:11px"><tr><th>Упражнение</th><th>Сеты×Повт</th><th>Вес</th><th>RIR</th><th>Темп</th><th>Отдых</th><th>Техника</th><th>Комментарий</th></tr>${exRows}</table>${buildSessionQrBlock(qr)}<p style="font-size:10px;color:#6b7280;margin:8px 0 0">#combat-session · ${escHtml(cbDisciplineName(plan.discipline))} · нед ${wk.week} дн ${sess.day}</p></body></html>`;
 }
 
 /** G12: plain-text fallback карточки сессии — без HTML, если печать/попап недоступны. */
@@ -483,9 +502,15 @@ function buildCombatSessionFallbackText(plan: CombatPlan, week: number, day: num
   return lines.join('\n');
 }
 
-/** G12: печать ровно этой сессии через единый АПК-слой; boolean как printCombatPlan. */
-export async function printCombatSessionPlan(plan: CombatPlan, week: number, day: number): Promise<boolean> {
-  const html = buildCombatSessionPrintHtml(plan, week, day);
+/** G12: печать ровно этой сессии через единый АПК-слой; boolean как printCombatPlan.
+ *  P2-5: опциональный QR (PNG + подпись) добавляется в HTML карточки дня. */
+export async function printCombatSessionPlan(
+  plan: CombatPlan,
+  week: number,
+  day: number,
+  qr?: CombatPrintQr,
+): Promise<boolean> {
+  const html = buildCombatSessionPrintHtml(plan, week, day, qr);
   if (!html) return false;
   const outcome = await printHtmlApk(
     html,
