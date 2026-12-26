@@ -253,14 +253,15 @@ export async function renderAuthModule(container: HTMLElement, onLogin: (profile
       }
 
       writeSessionSafe(user);
-      onLogin(toAppProfile(user));
-      // Облачный sync — фоновая инициализация: первый рендер не ждёт сеть,
-      // иначе на медленном/недоступном Supabase срабатывает boot-watchdog.
+      // Стартовый pull ограничен внутри initKvSync (PULL_TIMEOUT_MS): при зависшей сети
+      // синк выключается, а не блокирует первый рендер; при рабочей сети облако
+      // подтягивается ДО onLogin — приложение сразу видит удалённые данные.
       try {
-        void initKvSync(user.id).catch((e) => console.warn('KvSync init failed:', e));
+        await initKvSync(user.id);
       } catch (e) {
         console.warn('KvSync init failed:', e);
       }
+      onLogin(toAppProfile(user));
       return;
     }
   }
@@ -290,18 +291,17 @@ export async function renderAuthModule(container: HTMLElement, onLogin: (profile
   user.lastLogin = new Date().toISOString();
   await saveUserSafe(user);
   writeSessionSafe(user);
-  onLogin(toAppProfile(user));
   // Облако при входе работает всегда: привязанный tg-токен (кодом) делает АПК
   // вторым экраном Telegram-аккаунта, без привязки — своё пространство устройства
-  // (`dev_*`), чтобы данные не оставались только в этом телефоне. Инициализация
-  // фоновая: вход и первый рендер не ждут сеть (иначе boot-watchdog 20с).
+  // (`dev_*`), чтобы данные не оставались только в этом телефоне. Стартовый pull
+  // ограничен внутри initKvSync (PULL_TIMEOUT_MS): при рабочей сети облако
+  // подтягивается до onLogin, при зависшей — синк выключается и приложение открывается.
   try {
     const linked = getLinkedTgToken();
     const ident = getSyncIdentity();
-    void initKvSync(ident.id, linked ? { token: linked } : undefined).catch((e) =>
-      console.warn('KvSync init failed:', e),
-    );
+    await initKvSync(ident.id, linked ? { token: linked } : undefined);
   } catch (e) {
     console.warn('KvSync init failed:', e);
   }
+  onLogin(toAppProfile(user));
 }

@@ -117,8 +117,21 @@ function bootStamp(msg: string) {
     w.__bootLog = w.__bootLog || [];
     w.__bootLog.push(new Date().toISOString().slice(11, 19) + ' ' + msg);
     // Прогресс bootstrap продлевает watchdog: 20с — бюджет на ЗАСТРЯВШИЙ шаг,
-    // а не на весь запуск (db.init до 30с, auth до 15с и т.д.).
+    // а не на весь запуск (db.init до 15с, auth до 15с и т.д.).
     w.__bootWatchdogReset?.();
+  } catch {
+    /* ignore */
+  }
+}
+
+function clearBootWatchdog() {
+  try {
+    (window as unknown as { __bootWatchdogDisarm?: () => void }).__bootWatchdogDisarm?.();
+  } catch {
+    /* ignore */
+  }
+  try {
+    document.getElementById('he-boot-watchdog')?.remove();
   } catch {
     /* ignore */
   }
@@ -301,6 +314,10 @@ async function bootstrap() {
     return;
   }
 
+  // Модуль загрузился и bootstrap пошёл: продлеваем watchdog до нативного прелюда
+  // (CSS/initNativeChrome/OTA-проверка), иначе медленный старт APK > 20с до первого
+  // bootStamp выглядел бы как «код даже не стартовал».
+  bootStamp('bootstrap-enter');
   try {
     fixMobileViewport();
   } catch (e) {
@@ -319,7 +336,11 @@ async function bootstrap() {
   // В TG/web ветка не выполняется — Mini App грузит только styles.css.
   if (platform === 'native') {
     try {
-      await Promise.all([import('./styles-native.css'), import('./styles-native-pro.css')]);
+      await withTimeout(
+        Promise.all([import('./styles-native.css'), import('./styles-native-pro.css')]),
+        5000,
+        'native-css',
+      );
     } catch (e) {
       console.warn('native CSS load failed:', e);
     }
@@ -342,7 +363,11 @@ async function bootstrap() {
     // без сброса устаревший бандл перекрывает свежий dist и правки не видны.
     // Свежий OTA (новее APK) не трогаем — иначе «быстрое обновление» откатывалось.
     try {
-      const { resetStaleOtaBundle, reloadToLiveBundle } = await import('./core/live-update');
+      const { resetStaleOtaBundle, reloadToLiveBundle } = await withTimeout(
+        import('./core/live-update'),
+        5000,
+        'ota-import',
+      );
       const reset = await withTimeout(resetStaleOtaBundle(), 5000, 'ota-reset');
       if (reset) {
         console.warn('[bootstrap] устаревший OTA-бандл сброшен на встроенный — перезагрузка');
@@ -353,6 +378,7 @@ async function bootstrap() {
       console.warn('OTA reset check failed:', e);
     }
   }
+  bootStamp('native-ready');
 
   let isTg = false;
   try {
@@ -401,8 +427,9 @@ async function bootstrap() {
   let dbOk = true;
   try {
     // db.init() сам ретраит (3 попытки, blocked/таймаут не убивают запуск),
-    // поэтому внешний бюджет — суммарный, а не на одну попытку.
-    await withTimeout(db.init(), 30000, 'db.init');
+    // поэтому внешний бюджет — суммарный, а не на одну попытку. 15с < окна watchdog 20с:
+    // при зависшем IndexedDB успевает сработать fallback-баннер и рендер до оверлея.
+    await withTimeout(db.init(), 15000, 'db.init');
     bootStamp('db-ok');
   } catch (e) {
     // Раньше здесь был тупик: красный экран и никакого приложения. На
@@ -482,7 +509,12 @@ async function bootstrap() {
     console.warn('processQueue failed:', e);
   }
 
+  let rendered = false;
   const renderApp = (profile: any) => {
+    // Идемпотентность: поздний onLogin после auth-таймаута (или повторный вызов)
+    // не должен создавать второй React-root и повторный initRealtime.
+    if (rendered) return;
+    rendered = true;
     try {
       try {
         initRealtime(profile.id || 'user_default');
@@ -505,6 +537,9 @@ async function bootstrap() {
         /* ignore */
       }
       bootStamp('render-ok');
+      // Приложение отрисовано: снимаем таймер watchdog и убираем оверлей, если он
+      // успел появиться на медленном шаге (db.init/сеть), — оверлей не залипает.
+      clearBootWatchdog();
       // OTA live-update: WebView стартовал — гасим readyTimeout,
       // иначе плагин откатит только что поставленный бандл.
       try {

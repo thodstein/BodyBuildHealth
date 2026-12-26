@@ -432,6 +432,8 @@ export async function initKvSync(
     pullIntervalMs?: number;
     reloadFn?: () => void;
     idbAdapter?: IdbAdapter;
+    /** Бюджет стартового pull (по умолчанию PULL_TIMEOUT_MS); тесты могут уменьшить. */
+    pullTimeoutMs?: number;
   },
 ): Promise<KvSyncState> {
   // Прямой повторный init (без stop) — это новый прогон: увеличиваем поколение
@@ -526,8 +528,9 @@ export async function initKvSync(
   if (opts?.reloadFn) reloadFn = opts.reloadFn;
   if (opts?.idbAdapter) idbAdapter = opts.idbAdapter;
   idbEnabled = true;
-  await pullWithTimeout();
+  const pulled = await pullWithTimeout(opts?.pullTimeoutMs ?? PULL_TIMEOUT_MS);
   if (gen !== syncGeneration) return bailOff();
+  if (!pulled) return state;
   void flush();
   attachLifecycle(opts?.pullIntervalMs ?? PULL_INTERVAL_MS);
   setState({ status: 'idle', lastPullAt: state.lastPullAt, error: undefined });
@@ -2193,20 +2196,65 @@ function reconcileLocalKeys(remoteKeys: ReadonlySet<string>): void {
   }
 }
 
-async function pullWithTimeout(): Promise<void> {
-  if (!transport || !token) return;
-  const timer = setTimeout(() => {
-    /* таймаут не рвёт запрос, но таймер не должен пережить stop/restart */
-  }, PULL_TIMEOUT_MS);
-  pullTimeoutTimer = timer;
+async function pullWithTimeout(timeoutMs: number = PULL_TIMEOUT_MS): Promise<boolean> {
+  if (!transport || !token) return true;
+  const gen = syncGeneration;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let timedOut = false;
   try {
-    await pull(); // стартовый pull: reload не нужен — приложение ещё не отрисовано
+    await Promise.race([
+      pull().then(
+        () => false,
+        () => false,
+      ),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(
+          () => {
+            timedOut = true;
+            resolve(true);
+          },
+          Math.max(1, timeoutMs),
+        );
+        pullTimeoutTimer = timer;
+      }),
+    ]);
   } catch {
     /* ошибка обработана внутри pull */
   } finally {
-    clearTimeout(timer);
-    if (pullTimeoutTimer === timer) pullTimeoutTimer = null;
+    if (timer != null) clearTimeout(timer);
+    if (pullTimeoutTimer != null) {
+      clearTimeout(pullTimeoutTimer);
+      pullTimeoutTimer = null;
+    }
   }
+  if (!timedOut) return true;
+  if (gen !== syncGeneration) return false;
+  // Стартовый pull не уложился в бюджет (сеть зависла). Отменяем его до первого рендера:
+  // activePullRun=null делает isCurrent() ложным — поздний ответ транспорта не применит
+  // строки и не перезапишет localStorage/облако. Синк в этой сессии выключаем (error):
+  // flush и pull-интервал не стартуют; следующий запуск/ручной sync повторит pull.
+  pulling = false;
+  activePullRun = null;
+  applyingRemote = false;
+  dirtyDuringPull.clear();
+  started = false;
+  token = '';
+  transport = null;
+  idbEnabled = false;
+  if (flushTimer != null) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  if (metaTimer != null) {
+    clearTimeout(metaTimer);
+    metaTimer = null;
+  }
+  if (pullInterval != null) {
+    clearInterval(pullInterval);
+    pullInterval = null;
+  }
+  setState({ status: 'error', error: `pull timeout ${timeoutMs}ms` });
+  return false;
 }
 
 function keepAliveFlush(): void {

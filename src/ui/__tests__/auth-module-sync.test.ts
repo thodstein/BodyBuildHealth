@@ -69,20 +69,18 @@ describe('auth-module: синхронизация с облаком при вх�
     expect(onLogin).toHaveBeenCalledTimes(1);
   });
 
-  it('вход не ждёт зависший initKvSync (boot-watchdog не срабатывает)', async () => {
-    mocks.initKvSync.mockImplementationOnce(() => new Promise<{ status: string }>(() => {}));
-    const { onLogin } = await login();
-    expect(onLogin).toHaveBeenCalledTimes(1);
-    expect(mocks.initKvSync).toHaveBeenCalledTimes(1);
-  });
-
-  it('Telegram-ветка тоже не ждёт зависший initKvSync', async () => {
-    (window as unknown as { Telegram?: unknown }).Telegram = {
-      WebApp: { initDataUnsafe: { user: { id: 42, first_name: 'Test' } } },
-    };
-    mocks.initKvSync.mockImplementationOnce(() => new Promise<{ status: string }>(() => {}));
-    const { onLogin } = await login();
-    expect(onLogin).toHaveBeenCalledTimes(1);
-    expect(mocks.initKvSync).toHaveBeenCalledWith('tg_42');
+  it('стартовый initKvSync завершается до onLogin (облако подтягивается до первого рендера)', async () => {
+    const events: string[] = [];
+    mocks.initKvSync.mockImplementationOnce(async () => {
+      await Promise.resolve();
+      events.push('sync');
+      return { status: 'idle' };
+    });
+    const { renderAuthModule } = await import('../auth-module');
+    const container = document.createElement('div');
+    await renderAuthModule(container, () => {
+      events.push('login');
+    });
+    expect(events).toEqual(['sync', 'login']);
   });
 });

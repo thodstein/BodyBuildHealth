@@ -160,6 +160,8 @@
             try {
               if (watchdogTimer) clearTimeout(watchdogTimer);
             } catch (e) {}
+            watchdogTimer = null;
+            if (window.__appBooted) return;
             watchdogTimer = setTimeout(function () {
               try {
                 if (window.__appBooted) return;
@@ -259,6 +261,14 @@
             }, 20000);
           }
           window.__bootWatchdogReset = armWatchdog;
+          window.__bootWatchdogDisarm = function () {
+            try {
+              if (watchdogTimer) clearTimeout(watchdogTimer);
+              watchdogTimer = null;
+              var box = document.getElementById('he-boot-watchdog');
+              if (box && box.parentNode) box.parentNode.removeChild(box);
+            } catch (e) {}
+          };
           armWatchdog();
         } catch (e) {}
       })();
