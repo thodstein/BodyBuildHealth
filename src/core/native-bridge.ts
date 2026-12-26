@@ -314,6 +314,23 @@ export async function cancelScheduledReminders(ids: number[]): Promise<void> {
   }
 }
 
+/**
+ * Строгая отмена запланированных напоминаний: true — плагин реально снял
+ * (или снимать нечего / не native), false — сбой импорта или плагина.
+ * В отличие от best-effort `cancelScheduledReminders`, ошибка не глотается —
+ * вызывающий может честно сообщить о неудачной отмене и сохранить tracked id.
+ */
+export async function cancelScheduledRemindersStrict(ids: number[]): Promise<boolean> {
+  if (!isCapacitorNative() || ids.length === 0) return true;
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    await LocalNotifications.cancel({ notifications: ids.map((id) => ({ id })) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface DailyReminder {
   id: number;
   hour: number;

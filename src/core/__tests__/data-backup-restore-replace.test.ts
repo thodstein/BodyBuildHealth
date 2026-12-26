@@ -198,6 +198,36 @@ describe('importBackup — честная замена данных', () => {
     expect(rem.time, 'локальные настройки напоминаний не перетёрты').toBe('08:00');
   });
 
+  it('he_combat_reminder_ids_v1: tracked id единоборств не уезжают в копию, не перетираются из неё и не удаляются restore-ом', async () => {
+    const local = JSON.stringify([660000, 660001]);
+    localStorage.setItem('he_combat_reminder_ids_v1', local);
+    localStorage.setItem('he_profile_v2', 'old-profile');
+
+    // collectBackup не выносит tracked id в файл (иначе на новом устройстве
+    // restore попытался бы снять чужие будильники).
+    const backup = await collectBackup();
+    expect(backup.localStorage).not.toHaveProperty('he_combat_reminder_ids_v1');
+
+    // Старая копия с tracked id не перетирает локальные: cancel-only после restore
+    // снимет локальные 660000+, затем rescheduleStoredReminderAlarms пересоберёт.
+    const res = await importBackup(
+      baseBackup({
+        localStorage: {
+          he_profile_v2: 'new-profile',
+          he_combat_reminder_ids_v1: JSON.stringify([660000, 660099]),
+        },
+      }),
+    );
+    expect(res.ok).toBe(true);
+    expect(localStorage.getItem('he_profile_v2')).toBe('new-profile');
+    expect(localStorage.getItem('he_combat_reminder_ids_v1')).toBe(local);
+
+    // Ключа нет в файле — restore его не удаляет (в отличие от обычных пользовательских ключей).
+    const res2 = await importBackup(baseBackup({ localStorage: { he_profile_v2: 'newer-profile' } }));
+    expect(res2.ok).toBe(true);
+    expect(localStorage.getItem('he_combat_reminder_ids_v1')).toBe(local);
+  });
+
   it('восстанавливает реестр пространств из файла и убирает ключи отсутствующих в нём атлетов', async () => {
     const a1 = athleteSpaceId('a1');
     const a2 = athleteSpaceId('a2');

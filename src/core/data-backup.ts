@@ -442,6 +442,10 @@ const RESTORE_PRESERVED_KEYS = new Set<string>([
   'he_pharma_remind_v1',
   'he_notify_prefs_v1',
   'he_notify_due_ids_v1',
+  // Отслеживаемые id напоминаний единоборств: после restore cancel-only снимает
+  // старые будильники 660000+, затем rescheduleStoredReminderAlarms пересоберёт
+  // их под восстановленный профиль (как he_notify_due_ids_v1).
+  'he_combat_reminder_ids_v1',
   'he_device_id_v1',
 ]);
 const RESTORE_PRESERVED_PREFIXES = [

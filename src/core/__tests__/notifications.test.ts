@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   cancelReminders: vi.fn(),
   scheduleDaily: vi.fn(),
   scheduleWeekly: vi.fn(),
+  combatResync: vi.fn(),
   notif: {
     checkPermissions: vi.fn(),
     requestPermissions: vi.fn(),
@@ -36,6 +37,10 @@ vi.mock('../native-bridge', () => ({
 
 vi.mock('@capacitor/local-notifications', () => ({
   LocalNotifications: h.notif,
+}));
+
+vi.mock('../../engines/combat/combat-reminders', () => ({
+  resyncCombatRemindersFromStored: h.combatResync,
 }));
 
 import {
@@ -183,6 +188,7 @@ function resetMocks() {
   h.notif.requestPermissions.mockReset().mockResolvedValue({ display: 'granted' });
   h.notif.schedule.mockReset().mockResolvedValue({ notifications: [] });
   h.notif.cancel.mockReset().mockResolvedValue(undefined);
+  h.combatResync.mockReset().mockResolvedValue(null);
 }
 
 beforeEach(() => {
@@ -2390,6 +2396,38 @@ describe('cancelAllUserNotifications', () => {
     expect(h.scheduleAt).not.toHaveBeenCalled();
   });
 
+  it('единоборства: мастер выключен — снимает 660000+ и очищает tracked-ключ', async () => {
+    setMaster(false);
+    localStorage.setItem('he_combat_reminder_ids_v1', JSON.stringify([660000, 660001]));
+
+    await cancelAllUserNotifications();
+
+    const allIds = h.cancelReminders.mock.calls.flatMap((c: unknown[]) => c[0] as number[]);
+    expect(allIds).toEqual(expect.arrayContaining([660000, 660001]));
+    expect(localStorage.getItem('he_combat_reminder_ids_v1')).toBeNull();
+    expect(h.scheduleAt).not.toHaveBeenCalled();
+  });
+
+  it('единоборства: сбой отмены при выключенном мастере сохраняет tracked-ключ 660000+ до следующего вызова', async () => {
+    setMaster(false);
+    const raw = JSON.stringify([660000, 660001]);
+    localStorage.setItem('he_combat_reminder_ids_v1', raw);
+    h.cancelReminders.mockRejectedValueOnce(new Error('cancel failed'));
+
+    const first = await cancelAllUserNotifications();
+    expect(first).toBe(false);
+    expect(localStorage.getItem('he_combat_reminder_ids_v1')).toBe(raw);
+    expect(h.cancelReminders).toHaveBeenCalledTimes(1);
+
+    h.cancelReminders.mockClear();
+    const second = await cancelAllUserNotifications();
+    expect(second).toBe(true);
+    const allIds = h.cancelReminders.mock.calls.flatMap((c: unknown[]) => c[0] as number[]);
+    expect(allIds).toEqual(expect.arrayContaining([660000, 660001]));
+    expect(localStorage.getItem('he_combat_reminder_ids_v1')).toBeNull();
+    expect(h.scheduleAt).not.toHaveBeenCalled();
+  });
+
   it('битый he_ss_reminder_ids_v1 не мешает отмене и очищается', async () => {
     localStorage.setItem(SS_REMINDER_IDS_KEY, '{битый');
 
@@ -2569,6 +2607,25 @@ describe('cancelUserNotificationAlarms — cancel-only без мутации н�
     expect(allIds).toEqual(expect.arrayContaining([42000, 41000, 730000, 8801, 640000, NOTIFY_DUE_ID_BASE]));
     expectPreserved(raw);
   });
+
+  it('единоборства: cancel-only снимает 660000+, но сохраняет tracked-ключ', async () => {
+    const combatRaw = JSON.stringify([660000, 660001]);
+    localStorage.setItem('he_combat_reminder_ids_v1', combatRaw);
+
+    const ok = await cancelUserNotificationAlarms();
+
+    expect(ok).toBe(true);
+    const allIds = h.cancelReminders.mock.calls.flatMap((c: unknown[]) => c[0] as number[]);
+    expect(allIds).toEqual(expect.arrayContaining([660000, 660001]));
+    expect(localStorage.getItem('he_combat_reminder_ids_v1')).toBe(combatRaw);
+
+    h.cancelReminders.mockClear();
+    const ok2 = await cancelAllUserNotifications(undefined, undefined, { preserveState: true });
+    expect(ok2).toBe(true);
+    const allIds2 = h.cancelReminders.mock.calls.flatMap((c: unknown[]) => c[0] as number[]);
+    expect(allIds2).toEqual(expect.arrayContaining([660000, 660001]));
+    expect(localStorage.getItem('he_combat_reminder_ids_v1')).toBe(combatRaw);
+  });
 });
 
 describe('rescheduleStoredReminderAlarms — возврат параметров и курса после reload', () => {
@@ -2637,8 +2694,176 @@ describe('rescheduleStoredReminderAlarms — возврат параметров
 
     const res = await rescheduleStoredReminderAlarms();
 
-    expect(res).toEqual({ params: 0, pharma: 0, strengthSport: false, bbAuto: false });
+    expect(res).toEqual({ params: 0, pharma: 0, strengthSport: false, bbAuto: false, combat: false });
     expect(h.scheduleDaily).not.toHaveBeenCalled();
     expect(h.scheduleWeekly).not.toHaveBeenCalled();
+  });
+
+  it('единоборства: native + разрешение + tracked id → resync, combat=true', async () => {
+    setMaster(true);
+    h.native = true;
+    localStorage.setItem('he_combat_reminder_ids_v1', '[660000]');
+    h.combatResync.mockResolvedValue({
+      status: 'scheduled',
+      scheduled: 2,
+      ids: [660000, 660001],
+      note: 'Запланировано: 2',
+      reminders: [],
+      persisted: true,
+      settings: { enabled: true, leadDays: [7, 3, 1, 0], hour: 9 },
+    });
+
+    const res = await rescheduleStoredReminderAlarms();
+
+    expect(res.combat).toBe(true);
+    expect(h.combatResync).toHaveBeenCalledTimes(1);
+    expect(h.combatResync).toHaveBeenCalledWith();
+  });
+
+  it('единоборства: статус preview → combat=false', async () => {
+    setMaster(true);
+    h.native = true;
+    localStorage.setItem('he_combat_reminder_ids_v1', '[660000]');
+    h.combatResync.mockResolvedValue({
+      status: 'preview',
+      scheduled: 0,
+      ids: [],
+      note: 'В вебе системные уведомления не отправляются',
+      reminders: [],
+      persisted: true,
+      settings: { enabled: true, leadDays: [7, 3, 1, 0], hour: 9 },
+    });
+
+    const res = await rescheduleStoredReminderAlarms();
+
+    expect(res.combat).toBe(false);
+    expect(h.combatResync).toHaveBeenCalledTimes(1);
+  });
+
+  it('единоборства: ключа tracked id нет (или пустой) и нет расписания → модуль не дёргается', async () => {
+    setMaster(true);
+    h.native = true;
+
+    const missing = await rescheduleStoredReminderAlarms();
+    expect(missing.combat).toBe(false);
+    expect(h.combatResync).not.toHaveBeenCalled();
+
+    localStorage.setItem('he_combat_reminder_ids_v1', '[]');
+    const empty = await rescheduleStoredReminderAlarms();
+    expect(empty.combat).toBe(false);
+    expect(h.combatResync).not.toHaveBeenCalled();
+
+    // Пустая строка в ключе расписания — не активное расписание.
+    localStorage.setItem('he_combat_reminder_schedule_v1', '');
+    const emptySchedule = await rescheduleStoredReminderAlarms();
+    expect(emptySchedule.combat).toBe(false);
+    expect(h.combatResync).not.toHaveBeenCalled();
+  });
+
+  it('единоборства: активное сохранённое расписание без tracked id → resync вызывается (гейт по расписанию)', async () => {
+    setMaster(true);
+    h.native = true;
+    localStorage.setItem(
+      'he_combat_reminder_schedule_v1',
+      '{"version":1,"todayIso":"2026-01-10","settings":{"enabled":true,"leadDays":[7],"hour":9},"reminders":[{"key":"fight_a@2026-01-11"}]}',
+    );
+    h.combatResync.mockResolvedValue({
+      status: 'scheduled',
+      scheduled: 2,
+      ids: [660000, 660001],
+      note: 'Запланировано: 2',
+      reminders: [],
+      persisted: true,
+      settings: { enabled: true, leadDays: [7, 3, 1, 0], hour: 9 },
+    });
+
+    const res = await rescheduleStoredReminderAlarms();
+
+    expect(res.combat).toBe(true);
+    expect(h.combatResync).toHaveBeenCalledTimes(1);
+    expect(h.combatResync).toHaveBeenCalledWith();
+  });
+
+  it('единоборства: выключенное/пустое/битое расписание без tracked id → resync не вызывается', async () => {
+    setMaster(true);
+    h.native = true;
+    const inactive = [
+      {
+        version: 1,
+        todayIso: '2026-01-10',
+        settings: { enabled: false, leadDays: [7], hour: 9 },
+        reminders: [{ key: 'fight_a@2026-01-11' }],
+      },
+      {
+        version: 1,
+        todayIso: '2026-01-10',
+        settings: { enabled: true, leadDays: [7], hour: 9 },
+        reminders: [],
+      },
+    ];
+    for (const s of inactive) {
+      localStorage.setItem('he_combat_reminder_schedule_v1', JSON.stringify(s));
+      const res = await rescheduleStoredReminderAlarms();
+      expect(res.combat, JSON.stringify(s)).toBe(false);
+      expect(h.combatResync).not.toHaveBeenCalled();
+    }
+    for (const raw of [
+      '{broken',
+      '[]',
+      JSON.stringify({ version: 2, settings: { enabled: true }, reminders: [{}] }),
+      JSON.stringify({ version: 1, settings: null, reminders: [{}] }),
+      // reminders не массив — не активное расписание
+      JSON.stringify({
+        version: 1,
+        todayIso: '2026-01-10',
+        settings: { enabled: true, leadDays: [7], hour: 9 },
+        reminders: 'x',
+      }),
+      // enabled не boolean — не активное расписание
+      JSON.stringify({
+        version: 1,
+        todayIso: '2026-01-10',
+        settings: { enabled: 'true', leadDays: [7], hour: 9 },
+        reminders: [{}],
+      }),
+    ]) {
+      localStorage.setItem('he_combat_reminder_schedule_v1', raw);
+      const res = await rescheduleStoredReminderAlarms();
+      expect(res.combat, raw).toBe(false);
+      expect(h.combatResync).not.toHaveBeenCalled();
+    }
+  });
+
+  it('единоборства: активная форма расписания, но невалидные напоминания → гейт ядра проходит, resync вызывается', async () => {
+    setMaster(true);
+    h.native = true;
+    localStorage.setItem(
+      'he_combat_reminder_schedule_v1',
+      JSON.stringify({
+        version: 1,
+        todayIso: '2026-01-10',
+        settings: { enabled: true, leadDays: [7], hour: 9 },
+        reminders: [{}],
+      }),
+    );
+    h.combatResync.mockResolvedValue(null);
+
+    const res = await rescheduleStoredReminderAlarms();
+
+    expect(res.combat).toBe(false);
+    expect(h.combatResync).toHaveBeenCalledTimes(1);
+    expect(h.combatResync).toHaveBeenCalledWith();
+  });
+
+  it('единоборства: не native (web) → модуль не дёргается даже при разрешении', async () => {
+    setMaster(true);
+    h.native = false;
+    stubNotification('granted');
+    localStorage.setItem('he_combat_reminder_ids_v1', '[660000]');
+
+    const res = await rescheduleStoredReminderAlarms();
+
+    expect(res).toEqual({ params: 0, pharma: 0, strengthSport: false, bbAuto: false, combat: false });
+    expect(h.combatResync).not.toHaveBeenCalled();
   });
 });

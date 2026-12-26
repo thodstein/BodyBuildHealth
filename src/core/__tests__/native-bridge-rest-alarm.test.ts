@@ -14,6 +14,8 @@ async function load(opts: {
   exact?: 'granted' | 'denied';
   onChangeExact?: () => void;
   onSchedule?: (options: unknown) => void;
+  onCancel?: (options: unknown) => void;
+  cancelFails?: boolean;
   openSettings?: () => Promise<boolean>;
 }) {
   vi.resetModules();
@@ -31,7 +33,11 @@ async function load(opts: {
         return { notifications: [] };
       },
       requestPermissions: async () => ({ display: opts.display ?? 'granted' }),
-      cancel: async () => undefined,
+      cancel: async (options: unknown) => {
+        opts.onCancel?.(options);
+        if (opts.cancelFails) throw new Error('plugin cancel failed');
+        return undefined;
+      },
     },
   }));
   if (opts.openSettings) {
@@ -144,5 +150,39 @@ describe('restAlarmStatus / openRestAlarmSettings', () => {
     const bridge = await load({ native: false });
     await expect(bridge.restAlarmStatus()).resolves.toEqual({ permission: 'unsupported', exact: 'unknown' });
     await expect(bridge.openRestAlarmSettings()).resolves.toBe(false);
+  });
+
+  it('cancelScheduledRemindersStrict: native + плагин resolve → true, id переданы', async () => {
+    let cancelled: unknown = null;
+    const bridge = await load({
+      native: true,
+      onCancel: (options) => {
+        cancelled = options;
+      },
+    });
+
+    await expect(bridge.cancelScheduledRemindersStrict([660000, 660001])).resolves.toBe(true);
+    expect(cancelled).toEqual({ notifications: [{ id: 660000 }, { id: 660001 }] });
+  });
+
+  it('cancelScheduledRemindersStrict: native + плагин reject → false (ошибка не глотается)', async () => {
+    const bridge = await load({ native: true, cancelFails: true });
+
+    await expect(bridge.cancelScheduledRemindersStrict([660000])).resolves.toBe(false);
+  });
+
+  it('cancelScheduledRemindersStrict: вне native / пустой список → true без вызова плагина', async () => {
+    const web = await load({ native: false, cancelFails: true });
+    await expect(web.cancelScheduledRemindersStrict([660000])).resolves.toBe(true);
+
+    let cancelCalls = 0;
+    const native = await load({
+      native: true,
+      onCancel: () => {
+        cancelCalls += 1;
+      },
+    });
+    await expect(native.cancelScheduledRemindersStrict([])).resolves.toBe(true);
+    expect(cancelCalls).toBe(0);
   });
 });

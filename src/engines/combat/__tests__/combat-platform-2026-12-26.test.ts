@@ -24,6 +24,7 @@ describe('P2-1: облачная синхронизация и Health/HRV', () =
       'he_combat_variants_v1',
       'he_combat_fight_journal_v1',
       'he_combat_readiness_v1',
+      'he_combat_readiness_history_v1',
       'he_combat_mev_calibration_v1',
       'he_combat_inventory_v1',
       'he_combat_1rm_journal_v1',

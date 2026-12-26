@@ -13,21 +13,33 @@
  *    безопасный `core/native-bridge` (`scheduleLocalNotificationAt` /
  *    `cancelScheduledReminders`), разрешение — через `core/notifications`
  *    (`getNotifyCapability`/`requestNotifyPermission`), динамическим импортом;
- *    `core/*` не меняли. ID-диапазон 660000..660199 свободен от остальных
+ *    ID-диапазон 660000..660199 свободен от остальных
  *    каналов (41000/42000/8801/640000-640199/650000-650199/690000+/730000+);
  *  - в вебе/Telegram фоновой доставки нет: возвращается статус `preview`,
  *    расписание сохраняется в `he_combat_reminder_schedule_v1`, а пользователь
  *    получает `.ics` (RFC 5545) и видит события в карточке;
- *  - канал не встроен в авто-пересборку `core/notifications`
- *    (`rescheduleStoredReminderAlarms`) — файл ядра вне этой задачи; пересборка
- *    запускается кнопкой «Запланировать/Обновить» в карточке журнала боёв;
+ *  - канал встроен в авто-пересборку `core/notifications`
+ *    (`rescheduleStoredReminderAlarms`, шаг 5, диапазон 660000+); вызывающие —
+ *    старт приложения (`initDueNotificationsSync`), восстановление копии и
+ *    замена профиля (`data-backup.ts`, `ProfileSettingsTab.tsx`), плюс сам шаг 5
+ *    после reload; кнопка «Запланировать/Обновить» в карточке журнала боёв
+ *    по-прежнему запускает `syncCombatReminders` напрямую. Гейт авто-пересборки:
+ *    сохранённое включённое расписание с напоминаниями или tracked id;
+ *    выключенный мастер уведомлений блокирует постановку (статус `master-off`,
+ *    расписание сохраняется для повтора после включения мастера);
  *  - уведомления — помощник, не медицинская рекомендация; текст события берётся
  *    из `upcomingCombatReminders` без выдуманных дат (тестовая неделя без
  *    старта не планируется: у неё нет даты).
  */
 import { isIsoDate, localIsoDate, parseLocalIsoDate, shiftIsoDate } from '../../core/local-date';
 import { isCapacitorNative } from '../../core/app-platform';
-import { upcomingCombatReminders, type CombatReminder, type CombatReminderKind } from './combat-fight-journal';
+import {
+  upcomingCombatReminders,
+  loadCombatFights,
+  type CombatReminder,
+  type CombatReminderKind,
+} from './combat-fight-journal';
+import { loadCombatPlan } from './combat-plan-read';
 import type { CombatFightJournalEntry, CombatPlan } from './combat.types';
 
 export const COMBAT_REMINDER_SETTINGS_KEY = 'he_combat_reminder_settings_v1';
@@ -425,7 +437,8 @@ export function loadTrackedCombatReminderIds(): number[] {
   }
 }
 
-function saveTrackedCombatReminderIds(ids: number[]): void {
+/** Честная запись tracked id (read-back): false — хранилище недоступно/квота. */
+function saveTrackedCombatReminderIds(ids: number[]): boolean {
   const clean = Array.from(
     new Set(
       ids.filter(
@@ -437,11 +450,7 @@ function saveTrackedCombatReminderIds(ids: number[]): void {
       ),
     ),
   ).slice(0, MAX_TRACKED_IDS);
-  try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(COMBAT_REMINDER_IDS_KEY, JSON.stringify(clean));
-  } catch {
-    /* best-effort: квота/приватный режим */
-  }
+  return writeStorageChecked(COMBAT_REMINDER_IDS_KEY, JSON.stringify(clean));
 }
 
 /* ------------------------------------------------------------------ */
@@ -554,9 +563,12 @@ export interface CombatReminderDeps {
   schedule?: (items: CombatReminderScheduleItem[]) => Promise<{ ok: boolean; error?: string }>;
   scheduleOne?: (item: CombatReminderScheduleItem) => Promise<boolean>;
   cancel?: (ids: number[]) => Promise<void>;
+  /** Мастер уведомлений профиля; без инжекта и schedule читается из core/notifications. */
+  isMasterEnabled?: () => boolean;
 }
 
-export type CombatSyncStatus = 'scheduled' | 'preview' | 'unsupported' | 'denied' | 'error' | 'disabled' | 'empty';
+export type CombatSyncStatus =
+  'scheduled' | 'preview' | 'unsupported' | 'denied' | 'error' | 'disabled' | 'empty' | 'master-off';
 
 export interface SyncCombatRemindersOptions {
   plan?: CombatPlan | null;
@@ -583,10 +595,65 @@ export interface SyncCombatRemindersResult {
 
 const NOTE_DENIED = 'Разрешение на уведомления не выдано — включите в настройках; пока можно скачать .ics';
 const NOTE_UNSUPPORTED = 'Локальные уведомления недоступны на этом устройстве — используйте .ics';
+const NOTE_MASTER_OFF =
+  'Мастер уведомлений выключен — локальные напоминания не поставлены; включите уведомления в профиле или скачайте .ics';
+const NOTE_MASTER_RACE_CANCEL_FAILED =
+  'Мастер уведомлений выключен во время постановки; снять только что поставленные напоминания не удалось — они останутся до следующей отмены/перезапуска';
+const NOTE_MASTER_RACE_CANCEL_TRACK_FAILED =
+  'Мастер уведомлений выключен во время постановки; снять только что поставленные напоминания не удалось, а их id не сохранились (хранилище недоступно) — снимите уведомления в настройках устройства.';
 
 function errText(e: unknown): string {
   if (e instanceof Error && e.message) return e.message;
   return 'неизвестная ошибка';
+}
+
+/**
+ * Мастер уведомлений: явный инжект → инжектированная постановка (тестовый
+ * стенд, как и с инжектированным разрешением) → динамический
+ * `core/notifications.isMasterNotificationsEnabled()`. Ошибка импорта не
+ * блокирует (недоступный модуль — не выключенный мастер).
+ */
+async function resolveMasterState(deps: CombatReminderDeps | undefined, injectedSchedule: boolean): Promise<boolean> {
+  if (typeof deps?.isMasterEnabled === 'function') {
+    try {
+      return deps.isMasterEnabled() === true;
+    } catch {
+      return false;
+    }
+  }
+  if (injectedSchedule) return true;
+  try {
+    const mod = await import('../../core/notifications');
+    if (typeof mod.isMasterNotificationsEnabled === 'function') return mod.isMasterNotificationsEnabled() === true;
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Снять только что поставленные id, если мастер выключили во время синка.
+ * true — отмена прошла (или снимать было нечего); false — сбой deps.cancel /
+ * native-bridge: тогда вызывающий сохраняет tracked id, чтобы следующая
+ * отмена/перезапуск смогли их снять. В native используется строгая отмена
+ * (`cancelScheduledRemindersStrict`), иначе ошибка плагина глоталась бы
+ * best-effort обёрткой и гонка мастера не узнала бы о сбое.
+ */
+async function cancelScheduledForMasterRace(deps: CombatReminderDeps | undefined, ids: number[]): Promise<boolean> {
+  if (ids.length === 0) return true;
+  try {
+    if (typeof deps?.cancel === 'function') await deps.cancel(ids);
+    else {
+      const bridge = await import('../../core/native-bridge');
+      const strict = (bridge as unknown as { cancelScheduledRemindersStrict?: (ids: number[]) => Promise<boolean> })
+        .cancelScheduledRemindersStrict;
+      const ok = typeof strict === 'function' ? await strict(ids) : (await bridge.cancelScheduledReminders(ids), true);
+      if (!ok) throw new Error('cancelScheduledReminders failed');
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function resolvePermission(
@@ -629,9 +696,11 @@ async function resolvePermission(
 }
 
 /**
- * Снять ранее отслеживаемые id перед пересборкой. При ошибке deps.cancel ключ
- * tracked не чистим — следующий синк повторит отмену. Штатный
- * `native-bridge.cancelScheduledReminders` ошибок не бросает (best-effort).
+ * Снять ранее отслеживаемые id перед пересборкой. При ошибке deps.cancel или
+ * строгой отмены native-bridge (`cancelScheduledRemindersStrict` вернула false)
+ * ключ tracked не чистим — следующий синк повторит отмену. Best-effort
+ * `cancelScheduledReminders` используется только как fallback для частичных
+ * моков без строгого экспорта.
  */
 async function cancelTrackedForSync(
   deps: CombatReminderDeps | undefined,
@@ -643,7 +712,11 @@ async function cancelTrackedForSync(
     if (typeof deps?.cancel === 'function') await deps.cancel(tracked);
     else if (native) {
       const bridge = await import('../../core/native-bridge');
-      await bridge.cancelScheduledReminders(tracked);
+      const strict = (bridge as unknown as { cancelScheduledRemindersStrict?: (ids: number[]) => Promise<boolean> })
+        .cancelScheduledRemindersStrict;
+      const ok =
+        typeof strict === 'function' ? await strict(tracked) : (await bridge.cancelScheduledReminders(tracked), true);
+      if (!ok) throw new Error('cancelScheduledReminders failed');
     }
   } catch (e) {
     return { ok: false, error: errText(e) };
@@ -659,6 +732,10 @@ async function cancelTrackedForSync(
  *  • APK → разрешение через `core/notifications`, отмена прежних tracked id и
  *    постановка через `core/native-bridge.scheduleLocalNotificationAt`; при
  *    отказе/частичной постановке — честные статус/счётчик/сообщение;
+ *  • выключенный мастер уведомлений → статус `master-off` (tracked снимаются,
+ *    расписание уже сохранено для повтора после включения мастера); если мастер
+ *    выключили во время постановки — только что поставленные id снимаются, а при
+ *    сбое отмены сохраняются tracked и возвращается `error` с реальным scheduled/ids;
  *  • выкл/нет событий → старые tracked id снимаются, расписание сохраняется пустым.
  * Никогда не бросает наружу.
  */
@@ -771,6 +848,33 @@ export async function syncCombatReminders(opts: SyncCombatRemindersOptions = {})
       };
     }
 
+    // Мастер уведомлений выключен: локальные будильники не ставим; сохранили
+    // расписание выше, поэтому после включения мастера авто-пересборка повторит синк.
+    const masterOn = await resolveMasterState(deps, injectedSchedule);
+    if (!masterOn) {
+      const cancelled = await cancelTrackedForSync(deps, native);
+      if (!cancelled.ok) {
+        return {
+          status: 'error',
+          scheduled: 0,
+          ids: [],
+          note: `Не удалось отменить прежние напоминания: ${cancelled.error}`,
+          reminders,
+          persisted,
+          settings,
+        };
+      }
+      return {
+        status: 'master-off',
+        scheduled: 0,
+        ids: [],
+        note: NOTE_MASTER_OFF,
+        reminders,
+        persisted,
+        settings,
+      };
+    }
+
     const permission = await resolvePermission(deps, injectedSchedule);
     if (permission === 'unsupported') {
       return {
@@ -837,6 +941,34 @@ export async function syncCombatReminders(opts: SyncCombatRemindersOptions = {})
         };
       }
       const ids = items.map((it) => it.id);
+      // Мастер могли выключить, пока шла постановка: снимаем поставленное. Если
+      // снять не удалось — сохраняем tracked id (следующая отмена/перезапуск
+      // подчистят) и честно возвращаем error с реальным scheduled/ids; если и
+      // сохранить не вышло (хранилище недоступно) — note прямо просит снять
+      // уведомления в настройках устройства, без ложного обещания очистки.
+      if (!(await resolveMasterState(deps, injectedSchedule))) {
+        if (!(await cancelScheduledForMasterRace(deps, ids))) {
+          const idsSaved = saveTrackedCombatReminderIds(ids);
+          return {
+            status: 'error',
+            scheduled: ids.length,
+            ids,
+            note: idsSaved ? NOTE_MASTER_RACE_CANCEL_FAILED : NOTE_MASTER_RACE_CANCEL_TRACK_FAILED,
+            reminders,
+            persisted,
+            settings,
+          };
+        }
+        return {
+          status: 'master-off',
+          scheduled: 0,
+          ids: [],
+          note: NOTE_MASTER_OFF,
+          reminders,
+          persisted,
+          settings,
+        };
+      }
       saveTrackedCombatReminderIds(ids);
       return {
         status: 'scheduled',
@@ -897,6 +1029,34 @@ export async function syncCombatReminders(opts: SyncCombatRemindersOptions = {})
         settings,
       };
     }
+    // Мастер могли выключить, пока шла постановка: снимаем поставленное. Если
+    // снять не удалось — сохраняем tracked id (следующая отмена/перезапуск
+    // подчистят) и честно возвращаем error с реальным scheduled/ids; если и
+    // сохранить не вышло (хранилище недоступно) — note прямо просит снять
+    // уведомления в настройках устройства, без ложного обещания очистки.
+    if (!(await resolveMasterState(deps, injectedSchedule))) {
+      if (!(await cancelScheduledForMasterRace(deps, ids))) {
+        const idsSaved = saveTrackedCombatReminderIds(ids);
+        return {
+          status: 'error',
+          scheduled: ids.length,
+          ids,
+          note: idsSaved ? NOTE_MASTER_RACE_CANCEL_FAILED : NOTE_MASTER_RACE_CANCEL_TRACK_FAILED,
+          reminders,
+          persisted,
+          settings,
+        };
+      }
+      return {
+        status: 'master-off',
+        scheduled: 0,
+        ids: [],
+        note: NOTE_MASTER_OFF,
+        reminders,
+        persisted,
+        settings,
+      };
+    }
     saveTrackedCombatReminderIds(ids);
     const partial = ids.length < items.length;
     return {
@@ -920,6 +1080,44 @@ export async function syncCombatReminders(opts: SyncCombatRemindersOptions = {})
       persisted: false,
       settings: loadCombatReminderSettings(),
     };
+  }
+}
+
+/**
+ * Пересборка напоминаний единоборств из сохранённых плана/журнала для
+ * авто-пересборки `core/notifications.rescheduleStoredReminderAlarms()` (шаг 5).
+ * Гейт — сохранённое состояние, а не только tracked id: если tracked id пуст,
+ * но в `he_combat_reminder_schedule_v1` лежит включённое расписание с
+ * напоминаниями (после master off→on или сбоя первой постановки), синк всё
+ * равно выполняется. Без tracked id и без активного расписания → `null`: канал
+ * ещё не включался, тянуть модуль и трогать расписание нечего. План читается из
+ * лёгкого листового `combat-plan-read` (без builder/finalize, без `combat-storage`
+ * в графе `core/notifications`); битый план/журнал не роняет пересборку:
+ * план → null, журнал → [], синк честно идёт дальше.
+ */
+export async function resyncCombatRemindersFromStored(
+  opts: { todayIso?: string; deps?: CombatReminderDeps } = {},
+): Promise<SyncCombatRemindersResult | null> {
+  const tracked = loadTrackedCombatReminderIds();
+  const schedule = loadCombatReminderSchedule();
+  const scheduleActive = !!schedule && schedule.settings.enabled && schedule.reminders.length > 0;
+  if (tracked.length === 0 && !scheduleActive) return null;
+  let plan: CombatPlan | null = null;
+  try {
+    plan = loadCombatPlan();
+  } catch {
+    plan = null;
+  }
+  let fights: CombatFightJournalEntry[] = [];
+  try {
+    fights = loadCombatFights();
+  } catch {
+    fights = [];
+  }
+  try {
+    return await syncCombatReminders({ plan, fights, todayIso: opts.todayIso, deps: opts.deps });
+  } catch {
+    return null;
   }
 }
 

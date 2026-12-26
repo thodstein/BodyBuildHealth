@@ -24,7 +24,12 @@ import { loadCombat1Rm, COMBAT_1RM_KEY } from '../../../engines/combat/combat-1r
 import { loadSessions } from '../../../engines/workout-logger.engine';
 import { loadCombatPlan, loadCombatPlans } from '../../../engines/combat/combat-storage';
 import { loadWeighIns, COMBAT_WIGHINS_KEY } from '../../../engines/combat/combat-measurements.engine';
-import { readCombatReadiness, COMBAT_READINESS_KEY } from '../../../engines/combat/combat-readiness.engine';
+import {
+  readCombatReadiness,
+  loadCombatReadinessHistory,
+  COMBAT_READINESS_KEY,
+  COMBAT_READINESS_HISTORY_KEY,
+} from '../../../engines/combat/combat-readiness.engine';
 import { loadHrvHistory } from '../../../engines/combat/combat-monitoring.engine';
 import { loadDiaryLogsCB } from '../../../engines/combat/combat-diary.engine';
 import type { AcwrZone } from '../../../engines/combat/combat-graphs';
@@ -33,12 +38,16 @@ import type { CombatReadinessLevel } from '../../../engines/combat/combat-readin
 import { localIsoDate } from '../../../core/local-date';
 import { onPlRuntimeSaved } from '../../../core/pl-runtime-events';
 import { BTN_GHOST, HINT_SM, Highlight, PHASE_RU, SectionCard, TEXT_1, ruLabel } from './CombatUI';
+import { useCombatI18n } from './combat-i18n';
+
+type CombatL = (ru: string, en: string) => string;
 
 const WATCH_KEYS = new Set([
   'he_workout_log_v2',
   COMBAT_1RM_KEY,
   COMBAT_WIGHINS_KEY,
   COMBAT_READINESS_KEY,
+  COMBAT_READINESS_HISTORY_KEY,
   'he_srpe_sessions',
   'he_training_log',
   'he_hrv_log',
@@ -50,22 +59,16 @@ const WATCH_KEYS = new Set([
   'he_combat_plans_v1',
 ]);
 
-const LEVEL_RU: Record<CombatReadinessLevel, string> = {
-  green: 'зелёная',
-  yellow: 'жёлтая',
-  red: 'красная',
-};
-
 const LEVEL_COLOR: Record<CombatReadinessLevel, string> = {
   green: 'var(--success, #2ed573)',
   yellow: 'var(--warning, #ffa502)',
   red: 'var(--danger, #ff4757)',
 };
 
-const HRV_GRADE_RU: Record<'optimal' | 'caution' | 'dangerous', string> = {
-  optimal: 'в норме',
-  caution: 'снижен',
-  dangerous: 'ниже базы',
+const readinessLevelLabel = (level: CombatReadinessLevel, L: CombatL): string => {
+  if (level === 'green') return L('зелёная', 'green');
+  if (level === 'yellow') return L('жёлтая', 'yellow');
+  return L('красная', 'red');
 };
 
 const HRV_GRADE_COLOR: Record<'optimal' | 'caution' | 'dangerous', string> = {
@@ -74,11 +77,10 @@ const HRV_GRADE_COLOR: Record<'optimal' | 'caution' | 'dangerous', string> = {
   dangerous: 'var(--danger, #ff4757)',
 };
 
-const ACWR_ZONE_RU: Record<AcwrZone, string> = {
-  optimal: 'оптимум 0.8–1.3',
-  caution: 'пограничная 1.3–1.5',
-  dangerous: 'перегруз >1.5',
-  undertrained: 'недогруз <0.8',
+const hrvGradeLabel = (grade: 'optimal' | 'caution' | 'dangerous', L: CombatL): string => {
+  if (grade === 'optimal') return L('в норме', 'normal');
+  if (grade === 'caution') return L('снижен', 'reduced');
+  return L('ниже базы', 'below baseline');
 };
 
 const ACWR_ZONE_COLOR: Record<AcwrZone, string> = {
@@ -88,11 +90,37 @@ const ACWR_ZONE_COLOR: Record<AcwrZone, string> = {
   undertrained: 'var(--info, #1e90ff)',
 };
 
-const WEEK_STATUS_RU: Record<CombatPlanFactWeekStatus, string> = {
-  done: 'выполнена',
-  behind: 'отставание',
-  'in-progress': 'идёт',
-  upcoming: 'впереди',
+const acwrZoneLabel = (zone: AcwrZone, L: CombatL): string => {
+  if (zone === 'optimal') return L('оптимум 0.8–1.3', 'optimal 0.8–1.3');
+  if (zone === 'caution') return L('пограничная 1.3–1.5', 'borderline 1.3–1.5');
+  if (zone === 'dangerous') return L('перегруз >1.5', 'overload >1.5');
+  return L('недогруз <0.8', 'underload <0.8');
+};
+
+const weekStatusLabel = (s: CombatPlanFactWeekStatus, L: CombatL): string => {
+  if (s === 'done') return L('выполнена', 'done');
+  if (s === 'behind') return L('отставание', 'behind');
+  if (s === 'in-progress') return L('идёт', 'in progress');
+  return L('впереди', 'upcoming');
+};
+
+const PHASE_EN: Record<string, string> = {
+  accumulation: 'Accumulation',
+  transmutation: 'Transmutation',
+  realization: 'Realization',
+  gpp: 'GPP',
+  power: 'Power',
+  taper: 'Taper',
+  deload: 'Deload',
+  conjugate: 'Conjugate',
+  transition: 'Transition',
+  intensification: 'Intensification',
+  peaking: 'Peaking',
+};
+
+const phaseLabel = (phase: string, L: CombatL): string => {
+  const ru = ruLabel(PHASE_RU, phase);
+  return L(ru, PHASE_EN[phase] ?? ru);
 };
 
 const weekStatusColor = (s: CombatPlanFactWeekStatus): string =>
@@ -185,6 +213,7 @@ export interface CbProgressHubProps {
 }
 
 export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, todayIso }) => {
+  const { L } = useCombatI18n();
   const [revision, setRevision] = useState(0);
   const [autoToday, setAutoToday] = useState(() => localIsoDate());
   const today = todayIso ?? autoToday;
@@ -229,6 +258,7 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
     const oneRm = loadCombat1Rm();
     const weighIns = loadWeighIns();
     const readiness = readCombatReadiness(undefined, today);
+    const readinessHistory = loadCombatReadinessHistory();
     const hrvHistory = loadHrvHistory();
     let dailyLoads: ReturnType<typeof aggregateCombatDailyLoads> = [];
     try {
@@ -250,6 +280,7 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
       oneRm,
       weighIns,
       readiness,
+      readinessHistory,
       hrvHistory,
       dailyLoads,
       today,
@@ -259,6 +290,9 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
   const fact = data.planFact;
   const planMissing = !resolvedPlan;
   const readinessVerdict = data.readiness.active ? data.readiness.verdict : null;
+  const readinessHistory = data.readiness.history;
+  const readinessLatestLevel =
+    readinessHistory.points.length > 0 ? readinessHistory.points[readinessHistory.points.length - 1].level : 'green';
   const hrvGrade = data.hrv.hasTrend ? data.hrv.grade : null;
 
   return (
@@ -270,42 +304,74 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
             className="cb-progress-back"
             data-cb="progress-back"
             onClick={onBack}
-            aria-label="Назад к планировщику"
+            aria-label={L('Назад к планировщику', 'Back to planner')}
             style={{ ...BTN_GHOST, minHeight: 44, minWidth: 44, padding: '10px 14px', fontSize: 13 }}
           >
-            ← Назад
+            {L('← Назад', '← Back')}
           </button>
         ) : null}
         <div className="cb-progress-head-title">
-          <div style={{ fontSize: 16, fontWeight: 900, color: TEXT_1, letterSpacing: -0.01 * 16 }}>📈 Прогресс</div>
-          <div style={HINT_SM}>e1RM · вес и весогонка · готовность и HRV · ACWR · план vs факт · сегодня {today}</div>
+          <div style={{ fontSize: 16, fontWeight: 900, color: TEXT_1, letterSpacing: -0.01 * 16 }}>
+            {L('📈 Прогресс', '📈 Progress')}
+          </div>
+          <div style={HINT_SM}>
+            {L(
+              'e1RM · вес и весогонка · готовность и HRV · ACWR · план vs факт',
+              'e1RM · weight & weight cut · readiness & HRV · ACWR · plan vs fact',
+            )}{' '}
+            · {L('сегодня', 'today')} {today}
+          </div>
         </div>
       </div>
 
       {!data.hasAnyData && (
         <div className="cb-progress-empty" data-cb="progress-empty-all">
-          Пока нет данных для прогресса — выполните тренировку, запишите 1ПМ, вес или чек-ин готовности.
+          {L(
+            'Пока нет данных для прогресса — выполните тренировку, запишите 1ПМ, вес или чек-ин готовности.',
+            'No progress data yet — log a workout, a 1RM, a weigh-in or a readiness check-in.',
+          )}
         </div>
       )}
 
       {/* 1. Adherence: план vs факт */}
-      <SectionCard icon="🎯" title="План vs факт" subtitle="adherence: закрытые плановые дни по дневнику тренировок">
+      <SectionCard
+        icon="🎯"
+        title={L('План vs факт', 'Plan vs fact')}
+        subtitle={L(
+          'adherence: закрытые плановые дни по дневнику тренировок',
+          'adherence: planned days closed by the workout log',
+        )}
+      >
         <div data-cb="progress-adherence" className="cb-progress-stack">
           {planMissing ? (
             <Empty marker="progress-adherence-empty">
-              План не выбран — adherence появится после выбора программы или сборки плана.
+              {L(
+                'План не выбран — adherence появится после выбора программы или сборки плана.',
+                'No plan selected — adherence will appear after choosing a program or building a plan.',
+              )}
             </Empty>
           ) : !data.today ? (
-            <Empty marker="progress-adherence-empty">Дата «сегодня» не определена — adherence не считается.</Empty>
+            <Empty marker="progress-adherence-empty">
+              {L(
+                'Дата «сегодня» не определена — adherence не считается.',
+                'Today’s date is unknown — adherence is not calculated.',
+              )}
+            </Empty>
           ) : !fact || fact.state === 'no-plan' ? (
             <Empty marker="progress-adherence-empty">
-              У плана нет даты старта — adherence не считается, проценты не выдумываются.
+              {L(
+                'У плана нет даты старта — adherence не считается, проценты не выдумываются.',
+                'The plan has no start date — adherence is not calculated and percentages are not invented.',
+              )}
             </Empty>
           ) : (
             <>
               {fact.state === 'no-sessions' ? (
                 <Empty marker="progress-adherence-empty">
-                  Пока нет тренировок в дневнике — adherence появится после первого выполненного дня.
+                  {L(
+                    'Пока нет тренировок в дневнике — adherence появится после первого выполненного дня.',
+                    'No workouts in the log yet — adherence will appear after the first completed day.',
+                  )}
                 </Empty>
               ) : null}
               {fact.pct !== null && (
@@ -325,15 +391,20 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
                               : 'var(--accent-purple, #a78bfa)'
                         }
                       >
-                        {fact.done} из {fact.plannedDue} · {fact.pct}%
+                        {fact.done} {L('из', 'of')} {fact.plannedDue} · {fact.pct}%
                       </Highlight>
-                      {fact.unlinked > 0 ? <span style={{ opacity: 0.75 }}> · вне плана: {fact.unlinked}</span> : null}
+                      {fact.unlinked > 0 ? (
+                        <span style={{ opacity: 0.75 }}>
+                          {' '}
+                          · {L(`вне плана: ${fact.unlinked}`, `off-plan: ${fact.unlinked}`)}
+                        </span>
+                      ) : null}
                     </span>
                   </div>
                   <div
                     className="cb-progress-bar"
                     role="progressbar"
-                    aria-label="Adherence плана"
+                    aria-label={L('Adherence плана', 'Plan adherence')}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={fact.pct}
@@ -349,27 +420,34 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
                     data-cb-week={String(wk.week)}
                     data-status={wk.status}
                     className="cb-progress-chip"
-                    title={`Неделя ${wk.week} · ${WEEK_STATUS_RU[wk.status]}`}
+                    title={L(
+                      `Неделя ${wk.week} · ${weekStatusLabel(wk.status, L)}`,
+                      `Week ${wk.week} · ${weekStatusLabel(wk.status, L)}`,
+                    )}
                     style={{ color: weekStatusColor(wk.status) }}
                   >
-                    Н{wk.week} · {wk.status === 'upcoming' ? '—' : `${wk.done}/${wk.due}`}
-                    {wk.deload ? ' · разгрузка' : ''}
+                    {L(`Н${wk.week}`, `W${wk.week}`)} · {wk.status === 'upcoming' ? '—' : `${wk.done}/${wk.due}`}
+                    {wk.deload ? ` · ${L('разгрузка', 'deload')}` : ''}
                   </span>
                 ))}
               </div>
               {fact.missed.length > 0 && (
                 <div data-cb="progress-adherence-missed" style={HINT_SM}>
-                  <Highlight color="var(--warning, #ffa502)">пропущено:</Highlight> {fact.missed.join('; ')}
+                  <Highlight color="var(--warning, #ffa502)">{L('пропущено:', 'missed:')}</Highlight>{' '}
+                  {fact.missed.join('; ')}
                 </div>
               )}
               {data.planProgress && data.planProgress.status === 'active' && data.planProgress.currentWeek != null && (
                 <div data-cb="progress-adherence-week" style={HINT_SM}>
-                  Сейчас неделя {data.planProgress.currentWeek} из {data.planProgress.totalWeeks}
-                  {data.planProgress.currentPhase ? ` · ${ruLabel(PHASE_RU, data.planProgress.currentPhase)}` : ''}
-                  {data.planProgress.currentTaper ? ' · тапер' : ''}
-                  {data.planProgress.currentDeload ? ' · разгрузка' : ''}
+                  {L(
+                    `Сейчас неделя ${data.planProgress.currentWeek} из ${data.planProgress.totalWeeks}`,
+                    `Current week ${data.planProgress.currentWeek} of ${data.planProgress.totalWeeks}`,
+                  )}
+                  {data.planProgress.currentPhase ? ` · ${phaseLabel(data.planProgress.currentPhase, L)}` : ''}
+                  {data.planProgress.currentTaper ? ` · ${L('тапер', 'taper')}` : ''}
+                  {data.planProgress.currentDeload ? ` · ${L('разгрузка', 'deload')}` : ''}
                   {data.planProgress.daysToFight != null && data.planProgress.daysToFight >= 0
-                    ? ` · до боя ${data.planProgress.daysToFight} дн.`
+                    ? ` · ${L(`до боя ${data.planProgress.daysToFight} дн.`, `${data.planProgress.daysToFight} d to fight`)}`
                     : ''}
                 </div>
               )}
@@ -379,11 +457,21 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
       </SectionCard>
 
       {/* 2. e1RM по журналу 1ПМ */}
-      <SectionCard icon="🏋" title="Сила · e1RM" subtitle="лучший расчётный 1ПМ по журналу (Epley) — без нормативов">
+      <SectionCard
+        icon="🏋"
+        title={L('Сила · e1RM', 'Strength · e1RM')}
+        subtitle={L(
+          'лучший расчётный 1ПМ по журналу (Epley) — без нормативов',
+          'best estimated 1RM from the log (Epley) — no standards',
+        )}
+      >
         <div data-cb="progress-e1rm" className="cb-progress-stack">
           {data.e1rm.exercises.length === 0 ? (
             <Empty marker="progress-e1rm-empty">
-              Пока нет данных 1ПМ — запишите результат тестовой недели или добавьте вручную в журнал 1ПМ.
+              {L(
+                'Пока нет данных 1ПМ — запишите результат тестовой недели или добавьте вручную в журнал 1ПМ.',
+                'No 1RM data yet — record a test-week result or add one manually to the 1RM log.',
+              )}
             </Empty>
           ) : (
             data.e1rm.exercises.map((ex) => {
@@ -407,23 +495,31 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
                       data-cb="progress-e1rm-best"
                       style={{ fontSize: 12.5, fontWeight: 800, color: col, fontVariantNumeric: 'tabular-nums' }}
                     >
-                      {ex.bestE1rm} кг
+                      {ex.bestE1rm} {L('кг', 'kg')}
                     </span>
                   </div>
                   <div style={{ ...HINT_SM, fontVariantNumeric: 'tabular-nums' }}>
-                    лучший: {fmt1(ex.bestWeightKg)} кг × {ex.bestReps} ({ex.bestDate}) · последний: {ex.latestE1rm} кг (
-                    {ex.latestDate})
+                    {L(
+                      `лучший: ${fmt1(ex.bestWeightKg)} кг × ${ex.bestReps} (${ex.bestDate}) · последний: ${ex.latestE1rm} кг (${ex.latestDate})`,
+                      `best: ${fmt1(ex.bestWeightKg)} kg × ${ex.bestReps} (${ex.bestDate}) · latest: ${ex.latestE1rm} kg (${ex.latestDate})`,
+                    )}
                   </div>
                   {ex.series.length >= 2 ? (
                     <Sparkline
                       values={ex.series.map((p) => p.e1rm)}
                       color={col}
                       spark="e1rm"
-                      label={`e1RM ${ex.name}: ${ex.pointsCount} замеров`}
+                      label={L(
+                        `e1RM ${ex.name}: ${ex.pointsCount} замеров`,
+                        `e1RM ${ex.name}: ${ex.pointsCount} measurements`,
+                      )}
                     />
                   ) : (
                     <div data-cb="progress-e1rm-single" style={HINT_SM}>
-                      1 замер — тренд появится после второго.
+                      {L(
+                        '1 замер — тренд появится после второго.',
+                        '1 measurement — the trend will appear after the second.',
+                      )}
                     </div>
                   )}
                   <div
@@ -432,10 +528,10 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
                     style={{ ...HINT_SM, color: col, fontWeight: 700 }}
                   >
                     {ex.trend === null || ex.changeKg === null
-                      ? 'Тренда нет: один замер'
+                      ? L('Тренда нет: один замер', 'No trend: a single measurement')
                       : ex.trend === 'flat'
-                        ? `Без изменений: ${ex.changeKg} кг`
-                        : `${ex.changeKg > 0 ? '↑' : '↓'} ${signed(ex.changeKg)} кг` +
+                        ? L(`Без изменений: ${ex.changeKg} кг`, `Unchanged: ${ex.changeKg} kg`)
+                        : `${ex.changeKg > 0 ? '↑' : '↓'} ${signed(ex.changeKg)} ${L('кг', 'kg')}` +
                           (ex.changePct != null ? ` (${signed(ex.changePct)}%)` : '')}
                   </div>
                 </div>
@@ -446,11 +542,18 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
       </SectionCard>
 
       {/* 3. Вес и весогонка */}
-      <SectionCard icon="⚖️" title="Вес и весогонка" subtitle="журнал веса · темп сгонки · отклонение от плана">
+      <SectionCard
+        icon="⚖️"
+        title={L('Вес и весогонка', 'Weight & weight cut')}
+        subtitle={L('журнал веса · темп сгонки · отклонение от плана', 'weigh-in log · cut rate · deviation from plan')}
+      >
         <div data-cb="progress-weight" className="cb-progress-stack">
           {data.weight.count === 0 ? (
             <Empty marker="progress-weight-empty">
-              Пока нет замеров веса — добавьте вес в замерах лагеря, и здесь появится динамика.
+              {L(
+                'Пока нет замеров веса — добавьте вес в замерах лагеря, и здесь появится динамика.',
+                'No weigh-ins yet — add your weight in camp measurements and trends will appear here.',
+              )}
             </Empty>
           ) : (
             <>
@@ -459,53 +562,67 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
                 className="cb-progress-row"
                 style={{ fontSize: 12.5, fontWeight: 800, color: TEXT_1, fontVariantNumeric: 'tabular-nums' }}
               >
-                <span>{fmt1(data.weight.latestKg)} кг</span>
+                <span>
+                  {fmt1(data.weight.latestKg)} {L('кг', 'kg')}
+                </span>
                 <span style={{ ...HINT_SM, fontWeight: 600 }}>{data.weight.latestDate ?? '—'}</span>
               </div>
               <div style={{ ...HINT_SM, fontVariantNumeric: 'tabular-nums' }}>
-                {data.weight.targetKg != null ? `Цель: ${fmt1(data.weight.targetKg)} кг · ` : ''}
+                {data.weight.targetKg != null
+                  ? `${L(`Цель: ${fmt1(data.weight.targetKg)} кг`, `Target: ${fmt1(data.weight.targetKg)} kg`)} · `
+                  : ''}
                 {data.weight.count >= 2
-                  ? `${data.weight.count} замеров`
-                  : '1 замер — тренд и темп сгонки ещё не считаются'}
+                  ? L(`${data.weight.count} замеров`, `${data.weight.count} weigh-ins`)
+                  : L(
+                      '1 замер — тренд и темп сгонки ещё не считаются',
+                      '1 weigh-in — trend and cut rate are not calculated yet',
+                    )}
               </div>
               {data.weight.count >= 2 && (
                 <Sparkline
                   values={data.weight.points.map((p) => p.kg)}
                   color="var(--accent-pink, #f472b6)"
                   spark="weight"
-                  label={`Вес: ${data.weight.count} замеров`}
+                  label={L(`Вес: ${data.weight.count} замеров`, `Weight: ${data.weight.count} weigh-ins`)}
                 />
               )}
               <div data-cb="progress-weight-trend" style={HINT_SM}>
                 {data.weight.trendKgPerWeek != null
-                  ? `Тренд: ${signed(data.weight.trendKgPerWeek, 2)} кг/нед по последним замерам, не гарантия.`
+                  ? L(
+                      `Тренд: ${signed(data.weight.trendKgPerWeek, 2)} кг/нед по последним замерам, не гарантия.`,
+                      `Trend: ${signed(data.weight.trendKgPerWeek, 2)} kg/week from recent weigh-ins, not a guarantee.`,
+                    )
                   : data.weight.note}
               </div>
               {data.weight.cutRateKgPerWeek != null && (
                 <div data-cb="progress-weight-cut" style={HINT_SM}>
-                  Темп сгонки: {data.weight.cutRateKgPerWeek.toFixed(2)} кг/нед ·{' '}
+                  {L('Темп сгонки:', 'Cut rate:')} {data.weight.cutRateKgPerWeek.toFixed(2)} {L('кг/нед', 'kg/week')} ·{' '}
                   {data.weight.cutLevel === 'cutting'
-                    ? 'сгонка'
+                    ? L('сгонка', 'cutting')
                     : data.weight.cutLevel === 'gaining'
-                      ? 'набор'
-                      : 'удержание'}
-                  {data.weight.cutDays != null ? ` · ${data.weight.cutDays} дн.` : ''}
+                      ? L('набор', 'gaining')
+                      : L('удержание', 'maintenance')}
+                  {data.weight.cutDays != null ? ` · ${data.weight.cutDays} ${L('дн.', 'd')}` : ''}
                 </div>
               )}
               {data.weight.etaToTargetDays != null && data.weight.targetKg != null && (
                 <div data-cb="progress-weight-eta" style={HINT_SM}>
-                  До цели {fmt1(data.weight.targetKg)} кг ≈ {data.weight.etaToTargetDays} дн. (линейный прогноз, не
-                  гарантия).
+                  {L(
+                    `До цели ${fmt1(data.weight.targetKg)} кг ≈ ${data.weight.etaToTargetDays} дн. (линейный прогноз, не гарантия).`,
+                    `To target ${fmt1(data.weight.targetKg)} kg ≈ ${data.weight.etaToTargetDays} d (linear projection, not a guarantee).`,
+                  )}
                 </div>
               )}
               {data.weight.deviation && (
                 <div data-cb="progress-weight-deviation" data-level={data.weight.deviation.level} style={HINT_SM}>
                   {data.weight.deviation.level === 'unknown'
                     ? data.weight.deviation.note
-                    : `${data.weight.deviation.note} · план ${fmt1(data.weight.deviation.plannedKg)} кг · факт ${fmt1(
+                    : `${data.weight.deviation.note} · ${L('план', 'plan')} ${fmt1(data.weight.deviation.plannedKg)} ${L('кг', 'kg')} · ${L('факт', 'actual')} ${fmt1(
                         data.weight.deviation.actualKg,
-                      )} кг${
-                        data.weight.deviation.deltaKg != null ? ` · ${signed(data.weight.deviation.deltaKg, 1)} кг` : ''
+                      )} ${L('кг', 'kg')}${
+                        data.weight.deviation.deltaKg != null
+                          ? ` · ${signed(data.weight.deviation.deltaKg, 1)} ${L('кг', 'kg')}`
+                          : ''
                       }`}
                 </div>
               )}
@@ -522,8 +639,11 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
       {/* 4. Готовность и HRV */}
       <SectionCard
         icon="🫀"
-        title="Готовность и HRV"
-        subtitle="чек-ин на сегодня · HRV — ориентир, не медицинский прогноз"
+        title={L('Готовность и HRV', 'Readiness & HRV')}
+        subtitle={L(
+          'чек-ин на сегодня · HRV — ориентир, не медицинский прогноз',
+          'check-in for today · HRV is a guide, not a medical forecast',
+        )}
       >
         <div data-cb="progress-readiness" className="cb-progress-stack">
           {readinessVerdict ? (
@@ -537,30 +657,74 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
-                  Готовность {readinessVerdict.score}/100 · {LEVEL_RU[readinessVerdict.level]}
+                  {L('Готовность', 'Readiness')} {readinessVerdict.score}/100 ·{' '}
+                  {readinessLevelLabel(readinessVerdict.level, L)}
                 </span>
-                {data.readiness.checkin && <span style={HINT_SM}>сон {data.readiness.checkin.sleepHours} ч</span>}
+                {data.readiness.checkin && (
+                  <span style={HINT_SM}>
+                    {L(`сон ${data.readiness.checkin.sleepHours} ч`, `sleep ${data.readiness.checkin.sleepHours} h`)}
+                  </span>
+                )}
               </div>
               <div style={{ ...HINT_SM, fontVariantNumeric: 'tabular-nums' }}>
-                объём ×{readinessVerdict.volumeMultiplier} · RIR{' '}
-                {readinessVerdict.rirShift > 0 ? `+${readinessVerdict.rirShift}` : '0'} · вес ×
-                {readinessVerdict.loadMultiplier}
+                {L(
+                  `объём ×${readinessVerdict.volumeMultiplier} · RIR ${readinessVerdict.rirShift > 0 ? `+${readinessVerdict.rirShift}` : '0'} · вес ×${readinessVerdict.loadMultiplier}`,
+                  `volume ×${readinessVerdict.volumeMultiplier} · RIR ${readinessVerdict.rirShift > 0 ? `+${readinessVerdict.rirShift}` : '0'} · load ×${readinessVerdict.loadMultiplier}`,
+                )}
               </div>
               {readinessVerdict.reasons.length > 0 && <div style={HINT_SM}>{readinessVerdict.reasons.join(' · ')}</div>}
             </div>
           ) : (
             <Empty marker="progress-readiness-empty">{data.readiness.note}</Empty>
           )}
+          <div data-cb="progress-readiness-history" className="cb-progress-stack">
+            {readinessHistory.count >= 2 ? (
+              <>
+                <div data-cb="progress-readiness-spark">
+                  <Sparkline
+                    values={readinessHistory.points.map((p) => p.score)}
+                    color={LEVEL_COLOR[readinessLatestLevel]}
+                    label={L('Динамика готовности по чек-инам', 'Readiness trend across check-ins')}
+                    spark="readiness"
+                  />
+                </div>
+                {readinessHistory.average7d != null && (
+                  <div data-cb="progress-readiness-avg7d" style={{ ...HINT_SM, fontVariantNumeric: 'tabular-nums' }}>
+                    {L('среднее за 7 дн.:', '7-day average:')} {fmt1(readinessHistory.average7d)}
+                  </div>
+                )}
+                <div
+                  data-cb="progress-readiness-trend"
+                  data-trend={readinessHistory.trend ?? 'none'}
+                  style={{ ...HINT_SM, fontWeight: 700 }}
+                >
+                  {readinessHistory.trend === 'up'
+                    ? L('↑ растёт', '↑ rising')
+                    : readinessHistory.trend === 'down'
+                      ? L('↓ снижается', '↓ falling')
+                      : L('→ без изменений', '→ unchanged')}
+                </div>
+                <div data-cb="progress-readiness-history-note" style={HINT_SM}>
+                  {readinessHistory.note}
+                </div>
+              </>
+            ) : (
+              <Empty marker="progress-readiness-history-empty">{readinessHistory.note}</Empty>
+            )}
+          </div>
         </div>
 
         <div data-cb="progress-hrv" className="cb-progress-stack" style={{ marginTop: 8 }}>
           {data.hrv.readings === 0 ? (
             <Empty marker="progress-hrv-empty">
-              Пока нет HRV-замеров — утренний RMSSD появится здесь после записи.
+              {L(
+                'Пока нет HRV-замеров — утренний RMSSD появится здесь после записи.',
+                'No HRV readings yet — morning RMSSD will appear here after you log it.',
+              )}
             </Empty>
           ) : !hrvGrade ? (
             <div data-cb="progress-hrv-insufficient" className="cb-progress-item" style={HINT_SM}>
-              HRV {data.hrv.last != null ? `${data.hrv.last} мс` : '—'} · {data.hrv.note}
+              HRV {data.hrv.last != null ? `${data.hrv.last} ${L('мс', 'ms')}` : '—'} · {data.hrv.note}
             </div>
           ) : (
             <div data-cb="progress-hrv-summary" data-grade={hrvGrade} className="cb-progress-item">
@@ -573,24 +737,26 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
-                  HRV {data.hrv.last ?? '—'} мс · {HRV_GRADE_RU[hrvGrade]}
+                  HRV {data.hrv.last ?? '—'} {L('мс', 'ms')} · {hrvGradeLabel(hrvGrade, L)}
                 </span>
                 <span style={{ ...HINT_SM, fontVariantNumeric: 'tabular-nums' }}>
-                  ср {data.hrv.mean ?? '—'} ± {data.hrv.sd ?? '—'} мс
+                  {L('ср', 'avg')} {data.hrv.mean ?? '—'} ± {data.hrv.sd ?? '—'} {L('мс', 'ms')}
                 </span>
               </div>
               {data.hrv.ewma != null && (
-                <div style={{ ...HINT_SM, fontVariantNumeric: 'tabular-nums' }}>EWMA {data.hrv.ewma} мс</div>
+                <div style={{ ...HINT_SM, fontVariantNumeric: 'tabular-nums' }}>
+                  EWMA {data.hrv.ewma} {L('мс', 'ms')}
+                </div>
               )}
               <div style={HINT_SM}>{data.hrv.note}</div>
               {data.hrv.lnRmssd && (
                 <div data-cb="progress-hrv-lnrmssd" style={{ ...HINT_SM, fontVariantNumeric: 'tabular-nums' }}>
                   lnRMSSD {data.hrv.lnRmssd.lnRmssd.toFixed(2)} · SWC ±{data.hrv.lnRmssd.swc.toFixed(2)} ·{' '}
                   {data.hrv.lnRmssd.status === 'above'
-                    ? 'выше обычного'
+                    ? L('выше обычного', 'above usual')
                     : data.hrv.lnRmssd.status === 'below'
-                      ? 'ниже обычного'
-                      : 'в обычном диапазоне'}
+                      ? L('ниже обычного', 'below usual')
+                      : L('в обычном диапазоне', 'within usual range')}
                 </div>
               )}
             </div>
@@ -601,8 +767,11 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
       {/* 5. ACWR */}
       <SectionCard
         icon="📊"
-        title="Нагрузка · ACWR"
-        subtitle="7/28 дней по sRPE × минуты · ориентир, не прогноз травмы"
+        title={L('Нагрузка · ACWR', 'Load · ACWR')}
+        subtitle={L(
+          '7/28 дней по sRPE × минуты · ориентир, не прогноз травмы',
+          '7/28 days by sRPE × minutes · a guide, not an injury forecast',
+        )}
       >
         <div data-cb="progress-acwr" className="cb-progress-stack">
           {!data.acwr.latest ? (
@@ -618,7 +787,7 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
-                  ACWR {data.acwr.latest.ratio.toFixed(2)} · {ACWR_ZONE_RU[data.acwr.latest.zone]}
+                  ACWR {data.acwr.latest.ratio.toFixed(2)} · {acwrZoneLabel(data.acwr.latest.zone, L)}
                 </span>
                 <span style={HINT_SM}>{data.acwr.latest.date}</span>
               </div>
@@ -627,7 +796,10 @@ export const CbProgressHub: React.FC<CbProgressHubProps> = ({ plan, onBack, toda
                   values={data.acwr.points.map((p) => p.ratio)}
                   color="var(--accent-cyan, #38bdf8)"
                   spark="acwr"
-                  label={`ACWR 7/28: ${data.acwr.points.length} точек`}
+                  label={L(
+                    `ACWR 7/28: ${data.acwr.points.length} точек`,
+                    `ACWR 7/28: ${data.acwr.points.length} points`,
+                  )}
                 />
               )}
               <div style={HINT_SM}>{data.acwr.note}</div>

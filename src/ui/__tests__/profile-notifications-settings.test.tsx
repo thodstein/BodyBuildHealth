@@ -57,6 +57,13 @@ const nm = vi.hoisted(() => {
     DEFAULT_NOTE_REMINDER_TIME: '09:00',
     getNotifyCapability: vi.fn(async () => ({ ...state.capability })),
     requestNotifyPermission: vi.fn(async () => state.requestResult),
+    rescheduleStoredReminderAlarms: vi.fn(async () => ({
+      params: 0,
+      pharma: 0,
+      strengthSport: false,
+      bbAuto: false,
+      combat: false,
+    })),
     sendTestNotification: vi.fn(async () => true),
     syncDueNotifications: vi.fn(async () => ({ ...state.syncResult })),
     loadFeatureNotifyPrefs: vi.fn(() => ({ ...state.prefs })),
@@ -140,7 +147,8 @@ beforeEach(async () => {
   nm.state.prefs = { version: 1, notes: false, tasks: false };
   nm.state.clearSnoozeFails = false;
   nm.getNotifyCapability.mockClear();
-  nm.requestNotifyPermission.mockClear();
+  nm.requestNotifyPermission.mockReset().mockImplementation(async () => nm.state.requestResult);
+  nm.rescheduleStoredReminderAlarms.mockClear();
   nm.sendTestNotification.mockReset().mockResolvedValue(true);
   nm.syncDueNotifications.mockReset().mockImplementation(async () => ({ ...nm.state.syncResult }));
   nm.loadFeatureNotifyPrefs.mockClear();
@@ -254,6 +262,45 @@ describe('мастер-переключатель и напоминания', ()
     await waitFor(() => expect(nm.syncDueNotifications.mock.calls.length).toBeGreaterThanOrEqual(2));
     await waitFor(() => expect(screen.getByText('Запланировано напоминаний: 1')).not.toBeNull());
     expect(screen.queryByText('Напоминания не поставлены — нет разрешения')).toBeNull();
+  });
+
+  it('ON: другие каналы пересобираются ПОСЛЕ выдачи разрешения (rescheduleStoredReminderAlarms)', async () => {
+    nm.state.capability = { platform: 'native', permission: 'prompt', supported: true, background: true };
+    let resolvePerm!: (v: 'granted') => void;
+    const pending = new Promise<'granted'>((resolve) => {
+      resolvePerm = resolve;
+    });
+    nm.requestNotifyPermission.mockImplementationOnce(() => pending);
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Уведомления' }));
+    await waitFor(() => expect(nm.requestNotifyPermission).toHaveBeenCalled());
+    expect(nm.rescheduleStoredReminderAlarms).not.toHaveBeenCalled();
+
+    resolvePerm('granted');
+    await waitFor(() => expect(nm.rescheduleStoredReminderAlarms).toHaveBeenCalledTimes(1));
+  });
+
+  it('ON с отказом в разрешении: другие каналы не пересобираются', async () => {
+    nm.state.capability = { platform: 'native', permission: 'prompt', supported: true, background: true };
+    nm.state.requestResult = 'denied';
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Уведомления' }));
+    await waitFor(() => expect(screen.getByText('Напоминания не поставлены — нет разрешения')).not.toBeNull());
+    expect(nm.rescheduleStoredReminderAlarms).not.toHaveBeenCalled();
+  });
+
+  it('OFF: другие каналы не пересобираются (rescheduleStoredReminderAlarms не вызывается)', async () => {
+    seedProfile(true);
+    nm.state.capability = { platform: 'native', permission: 'prompt', supported: true, background: true };
+    render(<ProfileSettingsTab initialSection="notifications" />);
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Уведомления' }));
+    await waitFor(() => expect(nm.cancelAllUserNotifications).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText('Уведомления выключены')).not.toBeNull());
+    expect(getProfile().settings.system.notificationsEnabled).toBe(false);
+    expect(nm.rescheduleStoredReminderAlarms).not.toHaveBeenCalled();
   });
 
   it('переключение мастера шлёт событие he-notify-master для других карточек', async () => {

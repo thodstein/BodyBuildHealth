@@ -161,6 +161,20 @@ function notifyMasterChanged(): void {
   }
 }
 
+/**
+ * Пересобрать остальные каналы напоминаний (параметры/курс/силовой/ББ/единоборства)
+ * после выдачи разрешения. Динамический импорт, чтобы не тянуть новые именованные
+ * экспорты в тесты, которые частично мокают core/notifications.
+ */
+function rescheduleOtherChannels(): void {
+  void import('../../core/notifications')
+    .then((m) => {
+      const fn = (m as { rescheduleStoredReminderAlarms?: () => Promise<unknown> }).rescheduleStoredReminderAlarms;
+      return typeof fn === 'function' ? fn() : undefined;
+    })
+    .catch(() => undefined);
+}
+
 const RU_REMINDERS = ['напоминание', 'напоминания', 'напоминаний'] as const;
 const RU_DID_NOT_FIT = ['не поместилось', 'не поместились', 'не поместились'] as const;
 const RU_DID_NOT_ENTER = ['не попало', 'не попали', 'не попали'] as const;
@@ -492,6 +506,9 @@ export const RemindersCard: React.FC = () => {
       const fromDaily = daily.length > 0 ? await scheduleDailyReminders(daily) : 0;
       const fromWeekly = weekly.length > 0 ? await scheduleWeeklyReminders(weekly) : 0;
       const put = fromDaily + fromWeekly;
+      // Мастер включён и разрешение уже выдано (в т.ч. только что получено в
+      // applyPrefs) — пересобираем остальные каналы ПОСЛЕ выдачи разрешения.
+      rescheduleOtherChannels();
       if (!mountedRef.current) return;
       if (total === 0) {
         setStatus('Напоминания о параметрах выключены');
@@ -570,6 +587,8 @@ export const RemindersCard: React.FC = () => {
       // промежуточный отказ от этого синка не показываем — applyPrefs повторит
       // syncDue после выдачи разрешения и обновит featureStatus.
       syncDueAndUpdateStatus(true);
+      // Остальные каналы (параметры/курс/силовой/ББ/единоборства) пересоберутся
+      // в applyPrefs после выдачи разрешения — не раньше запроса разрешения.
     }
     notifyMasterChanged();
     // Выключение мастера тоже идёт через runApply → applyPrefs: отмена всех

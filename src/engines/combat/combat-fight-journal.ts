@@ -13,7 +13,8 @@
  *    выдуманной даты. Никаких порогов/медицинских нормативов здесь нет.
  */
 import type { CombatFightJournalEntry, CombatPlan } from './combat.types';
-import { isAnnualCBShape, type AnnualCB, type AnnualCBBlock, type AnnualCBCompetition } from './combat-annual';
+import { isAnnualCBShape } from './combat-annual-shape';
+import type { AnnualCB, AnnualCBBlock, AnnualCBCompetition } from './combat-annual';
 import { isIsoDate, localIsoDate, mondayOfIso, shiftIsoDate } from '../../core/local-date';
 
 export const COMBAT_FIGHTS_KEY = 'he_combat_fight_journal_v1';

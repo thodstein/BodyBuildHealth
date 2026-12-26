@@ -7,6 +7,8 @@ import { cbAnnualPhaseName, cbAnnualStatusName, cbDisciplineName, buildCombatPla
 import { finalizeCombatPlan } from './combat-finalize.engine';
 import { TAPER_SC_PRE, TAPER_SC_FIGHT, TAPER_SC_FIGHT_SHORT } from './combat-taper.engine';
 import type { CombatCyclePhase } from './combat-female-cycle';
+import { isAnnualCBShape } from './combat-annual-shape';
+export { isAnnualCBShape } from './combat-annual-shape';
 export type AnnualCBPhase = 'accumulation' | 'transmutation' | 'realization' | 'transition' | 'gpp' | 'power' | 'taper';
 export interface AnnualCBBlock {
   id: string;
@@ -41,22 +43,6 @@ export function saveAnnualCB(a: AnnualCB) {
   try {
     localStorage.setItem(KEY, JSON.stringify(a));
   } catch {}
-}
-/** P0-11: валидация формы — битый стор больше не роняет print/ICS/Gantt. */
-export function isAnnualCBShape(v: unknown): v is AnnualCB {
-  if (!v || typeof v !== 'object') return false;
-  const a = v as Partial<AnnualCB>;
-  if (typeof a.totalWeeks !== 'number' || !Number.isFinite(a.totalWeeks) || a.totalWeeks < 1) return false;
-  if (!Array.isArray(a.blocks) || !Array.isArray(a.competitions)) return false;
-  return a.blocks.every(
-    (b) =>
-      !!b &&
-      typeof b.weeks === 'number' &&
-      Number.isFinite(b.weeks) &&
-      b.weeks >= 1 &&
-      typeof b.startWeek === 'number' &&
-      Number.isFinite(b.startWeek),
-  );
 }
 export function loadAnnualCB(): AnnualCB | null {
   try {

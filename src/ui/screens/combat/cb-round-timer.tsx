@@ -37,6 +37,7 @@ import {
 } from '../../../engines/combat/combat-round-timer';
 import { ruCount } from '../../../engines/ru-plural';
 import { useNativeWakeLock } from '../../native/useWakeLock';
+import { useCombatI18n } from './combat-i18n';
 
 export type CbRoundTimerPresetProp = string | CombatRoundTimerInput | CombatRoundTimerPreset | null | undefined;
 
@@ -61,12 +62,16 @@ export interface CbRoundTimerProps {
   now?: () => number;
 }
 
-const PHASE_LABEL: Record<CombatRoundPhase, string> = {
-  prep: 'Приготовиться',
-  work: 'Работа',
-  rest: 'Отдых',
-  done: 'Готово',
+type CombatL = (ru: string, en: string) => string;
+
+const phaseLabel = (phase: CombatRoundPhase, L: CombatL): string => {
+  if (phase === 'prep') return L('Приготовиться', 'Get ready');
+  if (phase === 'work') return L('Работа', 'Work');
+  if (phase === 'rest') return L('Отдых', 'Rest');
+  return L('Готово', 'Done');
 };
+
+const enRoundCount = (n: number): string => `${n} ${n === 1 ? 'round' : 'rounds'}`;
 
 const defaultNow = (): number => Date.now();
 
@@ -81,6 +86,7 @@ function isPresetObject(v: unknown): v is CombatRoundTimerPreset {
 interface ResolvedPreset {
   id: string;
   title: string;
+  titleEn?: string;
   source: string;
   input: CombatRoundTimerInput;
   locked: boolean;
@@ -100,12 +106,13 @@ function resolveActivePreset(
     if (isPresetObject(preset)) {
       return { id: preset.id, title: preset.title, source: preset.source, input: preset.input, locked: true };
     }
-    return { id: 'custom', title: 'Таймер раундов', source: '', input: preset, locked: true };
+    return { id: 'custom', title: 'Таймер раундов', titleEn: 'Round timer', source: '', input: preset, locked: true };
   }
   if (fightSim) {
     return {
       id: 'fight-sim',
       title: 'Формат боя из плана',
+      titleEn: 'Fight format from plan',
       source: 'fightSim плана (combat-fight-sim)',
       input: { fightSim },
       locked: true,
@@ -115,20 +122,37 @@ function resolveActivePreset(
   return { id: found.id, title: found.title, source: found.source, input: found.input, locked: false };
 }
 
-function roundLine(snap: CombatRoundTimerSnapshot | null): string {
+function roundLine(snap: CombatRoundTimerSnapshot | null, L: CombatL): string {
   if (!snap || snap.rounds <= 0) return '';
-  if (snap.phase === 'done') return `Пройдено: ${ruCount(snap.rounds, ['раунд', 'раунда', 'раундов'])}`;
-  if (snap.phase === 'prep') return `Раунд 1 из ${snap.rounds} · подготовка`;
-  if (snap.phase === 'rest') return `Отдых после раунда ${snap.currentRound} из ${snap.rounds}`;
-  return `Раунд ${snap.currentRound} из ${snap.rounds}`;
+  if (snap.phase === 'done')
+    return L(
+      `Пройдено: ${ruCount(snap.rounds, ['раунд', 'раунда', 'раундов'])}`,
+      `Completed: ${enRoundCount(snap.rounds)}`,
+    );
+  if (snap.phase === 'prep')
+    return L(`Раунд 1 из ${snap.rounds} · подготовка`, `Round 1 of ${snap.rounds} · preparation`);
+  if (snap.phase === 'rest')
+    return L(
+      `Отдых после раунда ${snap.currentRound} из ${snap.rounds}`,
+      `Rest after round ${snap.currentRound} of ${snap.rounds}`,
+    );
+  return L(`Раунд ${snap.currentRound} из ${snap.rounds}`, `Round ${snap.currentRound} of ${snap.rounds}`);
 }
 
-function announceLine(plan: CombatRoundPlan | null, snap: CombatRoundTimerSnapshot | null): string {
+function announceLine(plan: CombatRoundPlan | null, snap: CombatRoundTimerSnapshot | null, L: CombatL): string {
   if (!plan || !snap) return '';
-  if (snap.phase === 'done') return `Таймер завершён: ${ruCount(plan.rounds, ['раунд', 'раунда', 'раундов'])}`;
-  if (snap.phase === 'rest') return `Отдых после раунда ${snap.currentRound} из ${plan.rounds}`;
-  if (snap.phase === 'prep') return 'Подготовка к первому раунду';
-  return `Раунд ${snap.currentRound} из ${plan.rounds}`;
+  if (snap.phase === 'done')
+    return L(
+      `Таймер завершён: ${ruCount(plan.rounds, ['раунд', 'раунда', 'раундов'])}`,
+      `Timer finished: ${enRoundCount(plan.rounds)}`,
+    );
+  if (snap.phase === 'rest')
+    return L(
+      `Отдых после раунда ${snap.currentRound} из ${plan.rounds}`,
+      `Rest after round ${snap.currentRound} of ${plan.rounds}`,
+    );
+  if (snap.phase === 'prep') return L('Подготовка к первому раунду', 'Preparing for the first round');
+  return L(`Раунд ${snap.currentRound} из ${plan.rounds}`, `Round ${snap.currentRound} of ${plan.rounds}`);
 }
 
 type AudioCtor = new () => any;
@@ -151,12 +175,13 @@ export const CbRoundTimer: React.FC<CbRoundTimerProps> = ({
   defaultGlove = false,
   now = defaultNow,
 }) => {
+  const { L } = useCombatI18n();
   const [selectedId, setSelectedId] = React.useState<string>(() => {
     if (typeof preset === 'string' && COMBAT_ROUND_TIMER_PRESETS.some((p) => p.id === preset)) return preset;
     return COMBAT_ROUND_TIMER_PRESETS[0].id;
   });
   const active = React.useMemo(() => resolveActivePreset(preset, fightSim, selectedId), [preset, fightSim, selectedId]);
-  const displayTitle = (title || '').trim() || active.title;
+  const displayTitle = (title || '').trim() || (active.titleEn ? L(active.title, active.titleEn) : active.title);
 
   const built = React.useMemo(() => buildCombatRoundPlan(active.input), [active.input]);
   const plan = built.ok ? built.plan : null;
@@ -394,11 +419,11 @@ export const CbRoundTimer: React.FC<CbRoundTimerProps> = ({
       data-status={state.status}
       data-phase={snapshot?.phase || 'done'}
       data-glove={glove ? 'on' : 'off'}
-      aria-label="Таймер раундов"
+      aria-label={L('Таймер раундов', 'Round timer')}
     >
       <header className="cb-rt__head">
         <div className="cb-rt__title">
-          <span className="cb-rt__kicker">Таймер раундов · режим перчаток</span>
+          <span className="cb-rt__kicker">{L('Таймер раундов · режим перчаток', 'Round timer · glove mode')}</span>
           <strong className="cb-rt__name" data-cb="rt-title">
             {displayTitle}
           </strong>
@@ -408,40 +433,40 @@ export const CbRoundTimer: React.FC<CbRoundTimerProps> = ({
             type="button"
             data-cb="rt-sound"
             aria-pressed={sound}
-            aria-label="Звуковые сигналы"
+            aria-label={L('Звуковые сигналы', 'Sound signals')}
             className="cb-rt__tool"
             style={toolStyle}
             onClick={() => setSound((v) => !v)}
           >
-            {sound ? '🔊' : '🔇'} Звук
+            {sound ? '🔊' : '🔇'} {L('Звук', 'Sound')}
           </button>
           <button
             type="button"
             data-cb="rt-vibrate"
             aria-pressed={vibrate}
-            aria-label="Вибрация"
+            aria-label={L('Вибрация', 'Vibration')}
             className="cb-rt__tool"
             style={toolStyle}
             onClick={() => setVibrate((v) => !v)}
           >
-            {vibrate ? '📳' : '📴'} Вибрация
+            {vibrate ? '📳' : '📴'} {L('Вибрация', 'Vibration')}
           </button>
           <button
             type="button"
             data-cb="rt-glove"
             aria-pressed={glove}
-            aria-label="Режим перчаток"
+            aria-label={L('Режим перчаток', 'Glove mode')}
             className="cb-rt__tool"
             style={toolStyle}
             onClick={() => setGlove((v) => !v)}
           >
-            🥊 Перчатки
+            {L('🥊 Перчатки', '🥊 Gloves')}
           </button>
           {onClose ? (
             <button
               type="button"
               data-cb="rt-close"
-              aria-label="Закрыть таймер"
+              aria-label={L('Закрыть таймер', 'Close timer')}
               className="cb-rt__tool"
               style={toolStyle}
               onClick={onClose}
@@ -455,19 +480,26 @@ export const CbRoundTimer: React.FC<CbRoundTimerProps> = ({
       {plan && snapshot ? (
         <div className="cb-rt__stage" data-cb="rt-stage">
           <span className="cb-rt__phase" data-cb="rt-phase" data-phase={snapshot.phase}>
-            {PHASE_LABEL[snapshot.phase]}
+            {phaseLabel(snapshot.phase, L)}
           </span>
-          <div className="cb-rt__clock" data-cb="rt-time" role="timer" aria-label="Осталось в текущей фазе">
+          <div
+            className="cb-rt__clock"
+            data-cb="rt-time"
+            role="timer"
+            aria-label={L('Осталось в текущей фазе', 'Time left in current phase')}
+          >
             {formatCombatClock(snapshot.phaseRemainingSec)}
           </div>
           <div className="cb-rt__meta">
-            <span data-cb="rt-round">{roundLine(snapshot)}</span>
-            <span data-cb="rt-total">Всего осталось {formatCombatClock(snapshot.remainingSec)}</span>
+            <span data-cb="rt-round">{roundLine(snapshot, L)}</span>
+            <span data-cb="rt-total">
+              {L('Всего осталось', 'Total left')} {formatCombatClock(snapshot.remainingSec)}
+            </span>
           </div>
           <div
             className="cb-rt__bar"
             role="progressbar"
-            aria-label="Прогресс таймера"
+            aria-label={L('Прогресс таймера', 'Timer progress')}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(snapshot.progress * 100)}
@@ -478,7 +510,7 @@ export const CbRoundTimer: React.FC<CbRoundTimerProps> = ({
         </div>
       ) : (
         <div className="cb-rt__error" data-cb="rt-invalid" role="alert">
-          {built.ok ? 'Не удалось собрать таймер' : built.reason}
+          {built.ok ? L('Не удалось собрать таймер', 'Failed to build timer') : built.reason}
         </div>
       )}
 
@@ -489,7 +521,10 @@ export const CbRoundTimer: React.FC<CbRoundTimerProps> = ({
       ) : null}
       {plan && plan.fitsBudget === false && plan.budgetSec != null ? (
         <div className="cb-rt__warn" data-cb="rt-budget">
-          Расписание {formatCombatClock(plan.totalSec)} не укладывается в бюджет {formatCombatClock(plan.budgetSec)}
+          {L(
+            `Расписание ${formatCombatClock(plan.totalSec)} не укладывается в бюджет ${formatCombatClock(plan.budgetSec)}`,
+            `Schedule ${formatCombatClock(plan.totalSec)} does not fit the budget ${formatCombatClock(plan.budgetSec)}`,
+          )}
         </div>
       ) : null}
 
@@ -502,7 +537,11 @@ export const CbRoundTimer: React.FC<CbRoundTimerProps> = ({
           onClick={handleStart}
           style={mainStyle}
         >
-          {state.status === 'done' ? '↻ Заново' : state.status === 'paused' ? '▶ Продолжить' : '▶ Старт'}
+          {state.status === 'done'
+            ? L('↻ Заново', '↻ Restart')
+            : state.status === 'paused'
+              ? L('▶ Продолжить', '▶ Resume')
+              : L('▶ Старт', '▶ Start')}
         </button>
         <button
           type="button"
@@ -512,7 +551,7 @@ export const CbRoundTimer: React.FC<CbRoundTimerProps> = ({
           onClick={handlePause}
           style={mainStyle}
         >
-          ⏸ Пауза
+          {L('⏸ Пауза', '⏸ Pause')}
         </button>
         <button
           type="button"
@@ -522,12 +561,12 @@ export const CbRoundTimer: React.FC<CbRoundTimerProps> = ({
           onClick={handleReset}
           style={mainStyle}
         >
-          ↺ Сброс
+          {L('↺ Сброс', '↺ Reset')}
         </button>
       </div>
 
       <span className="cb-rt__sr" aria-live="polite" data-cb="rt-announce">
-        {announceLine(plan, snapshot)}
+        {announceLine(plan, snapshot, L)}
       </span>
 
       {!active.locked ? (

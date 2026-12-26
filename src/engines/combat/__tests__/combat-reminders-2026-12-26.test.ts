@@ -466,7 +466,13 @@ describe('combat-reminders · syncCombatReminders (best-effort)', () => {
       fights,
       todayIso: '2027-03-01',
       settings: baseSettings,
-      deps: { isNative: () => true, getCapability: async () => ({ permission: 'unsupported' as const }) },
+      // Без инжектированной постановки мастер читается из профиля (в тесте он пуст → выкл),
+      // поэтому явно включаем мастер, чтобы проверить именно ветку unsupported.
+      deps: {
+        isNative: () => true,
+        isMasterEnabled: () => true,
+        getCapability: async () => ({ permission: 'unsupported' as const }),
+      },
     });
     expect(unsupported.status).toBe('unsupported');
     expect(unsupported.note).toContain('недоступны');

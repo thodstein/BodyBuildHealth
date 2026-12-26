@@ -33,6 +33,12 @@ const SS_REMINDER_ID_END = 640_200;
 export const BB_REMINDER_IDS_KEY = 'he_bb_reminder_ids_v1';
 const BB_REMINDER_ID_BASE = 650_000;
 const BB_REMINDER_ID_END = 650_200;
+/** Отслеживаемые напоминания единоборств (`he_combat_reminder_ids_v1`, канал 660000+). */
+export const COMBAT_REMINDER_IDS_KEY = 'he_combat_reminder_ids_v1';
+const COMBAT_REMINDER_ID_BASE = 660_000;
+const COMBAT_REMINDER_ID_END = 660_200;
+/** Сохранённое расписание единоборств: гейт авто-пересборки, когда tracked id пуст. */
+const COMBAT_REMINDER_SCHEDULE_KEY = 'he_combat_reminder_schedule_v1';
 /** База id разовых напоминаний о заметках/задачах (не пересекается с 41000/42000/730000). */
 export const NOTIFY_DUE_ID_BASE = 690_000;
 /** Фиксированный диапазон разовых напоминаний тренера: 730000..730049. */
@@ -1042,8 +1048,9 @@ export function initDueNotificationsSync(): void {
   } else {
     // Мастер выключен: в системе могли остаться будильники любого канала
     // (взвешивание/еда/тренировка 42000+, инъекции 41000+, тренер 730000+,
-    // отдых 8801, силовой план 640000+, заметки/задачи 690000+). Снимаем все
-    // через cancelAllUserNotifications — он же чистит tracked/SS-ключи и гасит
+    // отдых 8801, силовой план 640000+, ББ-авто 650000+, единоборства 660000+,
+    // заметки/задачи 690000+). Снимаем все
+    // через cancelAllUserNotifications — он же чистит tracked/SS/BB/combat-ключи и гасит
     // he_coach_reminders, чтобы UI не показывал включённый канал при выключенном
     // мастере. Сбой отмены оставляет id/ключи до следующего запуска.
     void cancelAllUserNotifications().catch(() => undefined);
@@ -1525,18 +1532,27 @@ export interface RescheduleStoredRemindersResult {
   strengthSport: boolean;
   /** D-10: удалось ли пересобрать напоминания ББ-авто (650000+). */
   bbAuto: boolean;
+  /** удалось ли пересобрать напоминания единоборств (660000+). */
+  combat: boolean;
 }
 
 /**
  * Пересобрать в системе напоминания, которые живут вне канала заметок/задач/тренера:
- * параметры (взвешивание/еда/тренировка, 42000+), курс (41000+), силовой план (640000+).
+ * параметры (взвешивание/еда/тренировка, 42000+), курс (41000+), силовой план (640000+),
+ * ББ-авто (650000+) и единоборства (660000+).
  * Вызывается на старте приложения (после reload/импорта профиля/восстановления копии)
  * и из карточки напоминаний: cancel-only снятие будильников не меняет сохранённые
  * префы, поэтому включённые напоминания должны вернуться в расписание.
  * Ничего не делает при выключенном мастере или без выданного разрешения.
  */
 export async function rescheduleStoredReminderAlarms(): Promise<RescheduleStoredRemindersResult> {
-  const out: RescheduleStoredRemindersResult = { params: 0, pharma: 0, strengthSport: false, bbAuto: false };
+  const out: RescheduleStoredRemindersResult = {
+    params: 0,
+    pharma: 0,
+    strengthSport: false,
+    bbAuto: false,
+    combat: false,
+  };
   if (!isMasterNotificationsEnabled()) return out;
   let cap: NotifyCapability;
   try {
@@ -1657,6 +1673,24 @@ export async function rescheduleStoredReminderAlarms(): Promise<RescheduleStored
     /* напоминания ББ-авто — необязательный слой */
   }
 
+  // 5) Напоминания единоборств (диапазон 660000+): tracked id в he_combat_reminder_ids_v1
+  //    или сохранённое АКТИВНОЕ расписание he_combat_reminder_schedule_v1 (после
+  //    master off→on / сбоя первой постановки tracked-ключ мог быть очищен).
+  try {
+    if (
+      cap.platform === 'native' &&
+      isMasterNotificationsEnabled() &&
+      (readCombatReminderIds().length > 0 || hasActiveCombatReminderSchedule())
+    ) {
+      const combat = await import('../engines/combat/combat-reminders');
+      if (!isMasterNotificationsEnabled()) return out;
+      const res = await combat.resyncCombatRemindersFromStored();
+      out.combat = !!res && res.status === 'scheduled';
+    }
+  } catch {
+    /* напоминания единоборств — необязательный слой */
+  }
+
   return out;
 }
 
@@ -1729,6 +1763,58 @@ function clearBBReminderIds(): void {
   }
 }
 
+function normalizeCombatReminderIds(arr: unknown): number[] {
+  if (!Array.isArray(arr)) return [];
+  return Array.from(
+    new Set(
+      arr.filter(
+        (x): x is number =>
+          typeof x === 'number' && Number.isInteger(x) && x >= COMBAT_REMINDER_ID_BASE && x < COMBAT_REMINDER_ID_END,
+      ),
+    ),
+  );
+}
+
+function readCombatReminderIds(): number[] {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(COMBAT_REMINDER_IDS_KEY) : null;
+    if (!raw) return [];
+    return normalizeCombatReminderIds(JSON.parse(raw) as unknown);
+  } catch {
+    return [];
+  }
+}
+
+function clearCombatReminderIds(): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(COMBAT_REMINDER_IDS_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Есть ли сохранённое АКТИВНОЕ расписание единоборств (version 1, settings.enabled,
+ * непустой reminders): пустое/выключенное/битое расписание не должно тянуть чанк
+ * combat-reminders и вызывать resync на каждом старте.
+ */
+function hasActiveCombatReminderSchedule(): boolean {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(COMBAT_REMINDER_SCHEDULE_KEY) : null;
+    if (typeof raw !== 'string' || !raw) return false;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+    const obj = parsed as Record<string, unknown>;
+    if (obj.version !== 1) return false;
+    const settings = obj.settings;
+    if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return false;
+    if ((settings as Record<string, unknown>).enabled !== true) return false;
+    return Array.isArray(obj.reminders) && obj.reminders.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 function normalizeTrackedDueIds(arr: unknown): number[] {
   if (!Array.isArray(arr)) return [];
   return Array.from(
@@ -1739,8 +1825,9 @@ function normalizeTrackedDueIds(arr: unknown): number[] {
 /**
  * Cancel-only помощник: снимает все будильники пользователя (параметры 42000+,
  * курс 41000+, тренер 730000+, таймер отдыха 8801, силовой план 640000+,
- * разовые заметки/задачи 690000+), НО НЕ мутирует сохранённые настройки:
- * не трогает he_coach_reminders, tracked/SS-ключи, prefs и snooze.
+ * ББ-авто 650000+, единоборства 660000+, разовые заметки/задачи 690000+),
+ * НО НЕ мутирует сохранённые настройки: не трогает he_coach_reminders,
+ * tracked/SS/BB/combat-ключи, prefs и snooze.
  * Нужен перед перезагрузкой после импорта профиля / восстановления копии,
  * когда состояние напоминаний должно пережить reload и быть пересобрано заново.
  * Возвращает true, только если мост реально принял отмену.
@@ -1760,6 +1847,7 @@ export async function cancelUserNotificationAlarms(
   const ssIds =
     trackedSSOverride && trackedSSOverride.length > 0 ? normalizeSSReminderIds(trackedSSOverride) : readSSReminderIds();
   const bbIds = readBBReminderIds();
+  const combatIds = readCombatReminderIds();
   const dueIds =
     trackedDueOverride && trackedDueOverride.length > 0 ? normalizeTrackedDueIds(trackedDueOverride) : readTrackedIds();
   clearWebTimers();
@@ -1771,6 +1859,7 @@ export async function cancelUserNotificationAlarms(
       REST_TIMER_NOTIFICATION_ID,
       ...ssIds,
       ...bbIds,
+      ...combatIds,
       ...dueIds,
     ]),
   );
@@ -1787,7 +1876,8 @@ export async function cancelUserNotificationAlarms(
  * Мастер-переключатель «Уведомления» выключен: снимаем ВСЕ диапазоны —
  * взвешивание/еда/тренировка (42000+), инъекции курса (41000+), напоминания
  * тренера (730000+), таймер отдыха (8801), напоминания силового плана (640000+,
- * tracked ids) и разовые заметки/задачи (690000+, tracked ids), а также гасим
+ * tracked ids), ББ-авто (650000+, tracked ids), единоборства (660000+, tracked
+ * ids) и разовые заметки/задачи (690000+, tracked ids), а также гасим
  * сохранённую настройку напоминаний тренера.
  * trackedDueOverride/trackedSSOverride — id, уже убранные из хранилища вызывающим
  * кодом (например, «Очистить дневники» удаляет ключи синхронно), чтобы всё равно
@@ -1815,6 +1905,7 @@ export async function cancelAllUserNotifications(
   const ssIds =
     trackedSSOverride && trackedSSOverride.length > 0 ? normalizeSSReminderIds(trackedSSOverride) : readSSReminderIds();
   const bbIds = readBBReminderIds();
+  const combatIds = readCombatReminderIds();
   const ids = [
     ...paramsIds,
     ...PHARMA_REMINDER_IDS,
@@ -1822,6 +1913,7 @@ export async function cancelAllUserNotifications(
     REST_TIMER_NOTIFICATION_ID,
     ...ssIds,
     ...bbIds,
+    ...combatIds,
   ];
   let cancelOk = false;
   try {
@@ -1851,6 +1943,7 @@ export async function cancelAllUserNotifications(
     if (readTrackedIds().length === 0) writeTrackedIds([]);
     clearSSReminderIds();
     clearBBReminderIds();
+    clearCombatReminderIds();
   }
   return cancelOk;
 }

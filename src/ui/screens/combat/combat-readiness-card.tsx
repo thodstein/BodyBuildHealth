@@ -18,11 +18,14 @@ import {
   type CombatReadinessLevel,
 } from '../../../engines/combat/combat-readiness.engine';
 import { SectionCard, Field, InfoBanner, BTN_PRIMARY, BTN_GHOST, INPUT, HINT_SM } from './CombatUI';
+import { useCombatI18n } from './combat-i18n';
 
-const LEVEL_RU: Record<CombatReadinessLevel, string> = {
-  green: 'зелёная',
-  yellow: 'жёлтая',
-  red: 'красная',
+type CombatL = (ru: string, en: string) => string;
+
+const levelLabel = (level: CombatReadinessLevel, L: CombatL): string => {
+  if (level === 'green') return L('зелёная', 'green');
+  if (level === 'yellow') return L('жёлтая', 'yellow');
+  return L('красная', 'red');
 };
 
 const DEFAULTS = { sleepHours: '8', soreness010: '0', energy010: '8', stress010: '0' };
@@ -34,6 +37,7 @@ const parseNumber = (v: string): number | null => {
 };
 
 export const CombatReadinessCard: React.FC = () => {
+  const { L } = useCombatI18n();
   const [sleepHours, setSleepHours] = React.useState(DEFAULTS.sleepHours);
   const [soreness010, setSoreness010] = React.useState(DEFAULTS.soreness010);
   const [energy010, setEnergy010] = React.useState(DEFAULTS.energy010);
@@ -65,36 +69,43 @@ export const CombatReadinessCard: React.FC = () => {
 
   const onSave = () => {
     if (!draft) {
-      setMsg('Заполните все поля');
+      setMsg(L('Заполните все поля', 'Fill in all fields'));
       return;
     }
     const record = saveCombatReadiness(draft);
     if (!record) {
-      setMsg('Не удалось сохранить чек-ин');
+      setMsg(L('Не удалось сохранить чек-ин', 'Failed to save check-in'));
       return;
     }
     setSaved(record);
-    setMsg('✓ Чек-ин сохранён — применится при сборке плана');
+    setMsg(
+      L('✓ Чек-ин сохранён — применится при сборке плана', '✓ Check-in saved — it will apply when the plan is built'),
+    );
   };
 
   const onClear = () => {
     clearCombatReadiness();
     setSaved(null);
-    setMsg('Чек-ин очищен — план соберётся без коррекции');
+    setMsg(
+      L('Чек-ин очищен — план соберётся без коррекции', 'Check-in cleared — the plan will be built without adjustment'),
+    );
   };
 
   return (
     <div data-cb="combat-readiness-card">
       <SectionCard
         icon="🎯"
-        title="Готовность на сегодня"
-        subtitle="Сон/боль/энергия/стресс → объём, RIR и вес силовой части. Только на сегодня."
+        title={L('Готовность на сегодня', 'Readiness for today')}
+        subtitle={L(
+          'Сон/боль/энергия/стресс → объём, RIR и вес силовой части. Только на сегодня.',
+          'Sleep/soreness/energy/stress → volume, RIR and strength-part load. Today only.',
+        )}
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10 }}>
-          <Field label="Сон, часов">
+          <Field label={L('Сон, часов', 'Sleep, hours')}>
             <input
               type="number"
-              aria-label="Сон, часов"
+              aria-label={L('Сон, часов', 'Sleep, hours')}
               inputMode="decimal"
               min={0}
               max={14}
@@ -104,10 +115,10 @@ export const CombatReadinessCard: React.FC = () => {
               style={INPUT}
             />
           </Field>
-          <Field label="Боль 0–10">
+          <Field label={L('Боль 0–10', 'Soreness 0–10')}>
             <input
               type="number"
-              aria-label="Боль 0–10"
+              aria-label={L('Боль 0–10', 'Soreness 0–10')}
               inputMode="numeric"
               min={0}
               max={10}
@@ -117,10 +128,10 @@ export const CombatReadinessCard: React.FC = () => {
               style={INPUT}
             />
           </Field>
-          <Field label="Энергия 0–10">
+          <Field label={L('Энергия 0–10', 'Energy 0–10')}>
             <input
               type="number"
-              aria-label="Энергия 0–10"
+              aria-label={L('Энергия 0–10', 'Energy 0–10')}
               inputMode="numeric"
               min={0}
               max={10}
@@ -130,10 +141,10 @@ export const CombatReadinessCard: React.FC = () => {
               style={INPUT}
             />
           </Field>
-          <Field label="Стресс 0–10">
+          <Field label={L('Стресс 0–10', 'Stress 0–10')}>
             <input
               type="number"
-              aria-label="Стресс 0–10"
+              aria-label={L('Стресс 0–10', 'Stress 0–10')}
               inputMode="numeric"
               min={0}
               max={10}
@@ -147,23 +158,30 @@ export const CombatReadinessCard: React.FC = () => {
 
         {!saved && (
           <div data-cb="readiness-stale" style={HINT_SM}>
-            чек-ина на сегодня нет — вчерашний не действует
+            {L('чек-ина на сегодня нет — вчерашний не действует', 'no check-in for today — yesterday’s does not apply')}
           </div>
         )}
         {saved && (
           <div data-cb="readiness-saved" style={HINT_SM}>
-            Сохранён на сегодня: сон {saved.sleepHours} ч · боль {saved.soreness010}/10 · энергия {saved.energy010}/10 ·
-            стресс {saved.stress010}/10
+            {L(
+              `Сохранён на сегодня: сон ${saved.sleepHours} ч · боль ${saved.soreness010}/10 · энергия ${saved.energy010}/10 · стресс ${saved.stress010}/10`,
+              `Saved for today: sleep ${saved.sleepHours} h · soreness ${saved.soreness010}/10 · energy ${saved.energy010}/10 · stress ${saved.stress010}/10`,
+            )}
           </div>
         )}
 
         {verdict && (
           <div data-cb="readiness-verdict" data-readiness-level={verdict.level}>
             <InfoBanner tone={verdict.level === 'green' ? 'ok' : 'warn'}>
-              Готовность: {LEVEL_RU[verdict.level]} · {verdict.score}/100
+              {L(
+                `Готовность: ${levelLabel(verdict.level, L)} · ${verdict.score}/100`,
+                `Readiness: ${levelLabel(verdict.level, L)} · ${verdict.score}/100`,
+              )}
               <br />
-              объём ×{verdict.volumeMultiplier} · RIR {verdict.rirShift > 0 ? `+${verdict.rirShift}` : '0'} · вес ×
-              {verdict.loadMultiplier}
+              {L(
+                `объём ×${verdict.volumeMultiplier} · RIR ${verdict.rirShift > 0 ? `+${verdict.rirShift}` : '0'} · вес ×${verdict.loadMultiplier}`,
+                `volume ×${verdict.volumeMultiplier} · RIR ${verdict.rirShift > 0 ? `+${verdict.rirShift}` : '0'} · load ×${verdict.loadMultiplier}`,
+              )}
             </InfoBanner>
             {verdict.reasons.length > 0 && (
               <ul style={{ ...HINT_SM, margin: '6px 0 0', paddingLeft: 18 }}>
@@ -181,14 +199,14 @@ export const CombatReadinessCard: React.FC = () => {
             onClick={onSave}
             style={{ ...BTN_PRIMARY, minHeight: 44, padding: '12px 16px', fontSize: 14 }}
           >
-            💾 Сохранить чек-ин
+            {L('💾 Сохранить чек-ин', '💾 Save check-in')}
           </button>
           <button
             type="button"
             onClick={onClear}
             style={{ ...BTN_GHOST, minHeight: 44, padding: '12px 16px', fontSize: 14 }}
           >
-            Очистить
+            {L('Очистить', 'Clear')}
           </button>
         </div>
         {msg && (

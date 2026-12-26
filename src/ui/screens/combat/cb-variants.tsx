@@ -23,18 +23,20 @@ import {
 } from '../../../engines/combat/combat-variants';
 import type { CombatPlan } from '../../../engines/combat/combat.types';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
+import { useCombatI18n } from './combat-i18n';
 
-const METRIC_GROUP_TITLE: Record<CombatVariantMetricRow['group'], string> = {
-  summary: 'Сводка',
-  phases: 'Фазы и разгрузки',
-  impact: 'Ударная нагрузка',
-  context: 'Контекст плана',
+type CombatL = (ru: string, en: string) => string;
+
+const metricGroupTitle = (group: CombatVariantMetricRow['group'], L: CombatL): string => {
+  if (group === 'summary') return L('Сводка', 'Summary');
+  if (group === 'phases') return L('Фазы и разгрузки', 'Phases & deloads');
+  if (group === 'impact') return L('Ударная нагрузка', 'Impact load');
+  return L('Контекст плана', 'Plan context');
 };
 
 const AB_GRID = 'minmax(92px, 1.3fr) minmax(60px, 1fr) minmax(60px, 1fr) minmax(76px, 0.95fr)';
 const CHANGED_BG = 'rgba(167,139,250,0.12)';
 const CHANGED_BORDER = '1px solid rgba(167,139,250,0.30)';
-const MISSING_CELL = 'нет данных';
 
 const HEADER_CELL: React.CSSProperties = {
   fontSize: 9.5,
@@ -55,12 +57,14 @@ const CELL_TEXT: React.CSSProperties = {
   overflowWrap: 'anywhere',
 };
 
-function directionText(r: CombatVariantMetricRow): string {
-  if (r.missing) return 'нет данных';
-  if (r.direction === 'more') return r.delta != null ? `↑ больше (+${r.delta})` : '↑ больше';
-  if (r.direction === 'less') return r.delta != null ? `↓ меньше (${r.delta})` : '↓ меньше';
-  if (r.direction === 'equal') return '= равно';
-  return r.changed ? '≠ изменено' : '= равно';
+function directionText(r: CombatVariantMetricRow, L: CombatL): string {
+  if (r.missing) return L('нет данных', 'no data');
+  if (r.direction === 'more')
+    return r.delta != null ? L(`↑ больше (+${r.delta})`, `↑ more (+${r.delta})`) : L('↑ больше', '↑ more');
+  if (r.direction === 'less')
+    return r.delta != null ? L(`↓ меньше (${r.delta})`, `↓ less (${r.delta})`) : L('↓ меньше', '↓ less');
+  if (r.direction === 'equal') return L('= равно', '= equal');
+  return r.changed ? L('≠ изменено', '≠ changed') : L('= равно', '= equal');
 }
 
 function directionColor(r: CombatVariantMetricRow): string {
@@ -76,12 +80,13 @@ const MetricsTableAB: React.FC<{ a: CombatVariant; b: CombatVariant; rows: Comba
   b,
   rows,
 }) => {
+  const { L } = useCombatI18n();
   let prevGroup: CombatVariantMetricRow['group'] | null = null;
   return (
     <div
       data-cb="variant-metrics"
       role="region"
-      aria-label="Сводка метрик A/B"
+      aria-label={L('Сводка метрик A/B', 'A/B metrics summary')}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -92,15 +97,17 @@ const MetricsTableAB: React.FC<{ a: CombatVariant; b: CombatVariant; rows: Comba
         border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
       }}
     >
-      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>📊 Сводка метрик A/B</div>
+      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
+        {L('📊 Сводка метрик A/B', '📊 A/B metrics summary')}
+      </div>
       <div
         role="table"
-        aria-label="Сравнение метрик вариантов A и B"
+        aria-label={L('Сравнение метрик вариантов A и B', 'Comparison of variant A and B metrics')}
         style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
       >
         <div role="row" style={{ display: 'grid', gridTemplateColumns: AB_GRID, gap: 6, padding: '0 6px' }}>
           <span role="columnheader" style={HEADER_CELL}>
-            Метрика
+            {L('Метрика', 'Metric')}
           </span>
           <span role="columnheader" style={HEADER_CELL}>
             {`A · ${a.name}`}
@@ -129,7 +136,7 @@ const MetricsTableAB: React.FC<{ a: CombatVariant; b: CombatVariant; rows: Comba
                     padding: '4px 6px 0',
                   }}
                 >
-                  {METRIC_GROUP_TITLE[r.group]}
+                  {metricGroupTitle(r.group, L)}
                 </div>
               )}
               <div
@@ -170,7 +177,7 @@ const MetricsTableAB: React.FC<{ a: CombatVariant; b: CombatVariant; rows: Comba
                     overflowWrap: 'anywhere',
                   }}
                 >
-                  {directionText(r)}
+                  {directionText(r, L)}
                 </span>
               </div>
             </React.Fragment>
@@ -178,7 +185,10 @@ const MetricsTableAB: React.FC<{ a: CombatVariant; b: CombatVariant; rows: Comba
         })}
       </div>
       <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.4 }}>
-        «—» / «нет данных» — поле отсутствует в сохранённом варианте и не додумывается.
+        {L(
+          '«—» / «нет данных» — поле отсутствует в сохранённом варианте и не додумывается.',
+          '“—” / “no data” — the field is absent in the saved variant and is not guessed.',
+        )}
       </div>
     </div>
   );
@@ -191,6 +201,7 @@ const MetricsTableAll: React.FC<{
   canPickAb: boolean;
   onPickAb: () => void;
 }> = ({ base, columns, comparisons, canPickAb, onPickAb }) => {
+  const { L } = useCombatI18n();
   const rows = comparisons[0] || [];
   const grid = `minmax(92px, 1.2fr) repeat(${columns.length}, minmax(104px, 1fr))`;
   let prevGroup: CombatVariantMetricRow['group'] | null = null;
@@ -198,7 +209,7 @@ const MetricsTableAll: React.FC<{
     <div
       data-cb="variant-metrics-all"
       role="region"
-      aria-label="Сводка метрик всех вариантов"
+      aria-label={L('Сводка метрик всех вариантов', 'Metrics summary of all variants')}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -211,7 +222,7 @@ const MetricsTableAll: React.FC<{
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)', flex: '1 1 140px' }}>
-          📊 Сводка метрик всех вариантов
+          {L('📊 Сводка метрик всех вариантов', '📊 Metrics summary of all variants')}
         </div>
         {canPickAb && (
           <button
@@ -228,17 +239,20 @@ const MetricsTableAll: React.FC<{
               border: '0.5px solid rgba(167,139,250,0.26)',
             }}
           >
-            ⚖ Сравнить метрики A/B
+            {L('⚖ Сравнить метрики A/B', '⚖ Compare A/B metrics')}
           </button>
         )}
       </div>
       <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.4 }}>
-        База сравнения: «{base.name}». Изменения относительно базы подсвечены; «нет данных» — поле отсутствует.
+        {L(
+          `База сравнения: «${base.name}». Изменения относительно базы подсвечены; «нет данных» — поле отсутствует.`,
+          `Comparison base: “${base.name}”. Changes relative to the base are highlighted; “no data” means the field is absent.`,
+        )}
       </div>
       <div style={{ overflowX: 'auto' }}>
         <div
           role="table"
-          aria-label="Сводная таблица метрик вариантов"
+          aria-label={L('Сводная таблица метрик вариантов', 'Summary table of variant metrics')}
           style={{
             display: 'flex',
             flexDirection: 'column',
@@ -248,7 +262,7 @@ const MetricsTableAll: React.FC<{
         >
           <div role="row" style={{ display: 'grid', gridTemplateColumns: grid, gap: 6, padding: '0 6px' }}>
             <span role="columnheader" style={HEADER_CELL}>
-              Метрика
+              {L('Метрика', 'Metric')}
             </span>
             {columns.map((v) => (
               <span key={v.id} role="columnheader" data-variant-id={v.id} style={HEADER_CELL}>
@@ -273,7 +287,7 @@ const MetricsTableAll: React.FC<{
                       padding: '4px 6px 0',
                     }}
                   >
-                    {METRIC_GROUP_TITLE[r.group]}
+                    {metricGroupTitle(r.group, L)}
                   </div>
                 )}
                 <div
@@ -311,7 +325,7 @@ const MetricsTableAll: React.FC<{
                         data-changed={changed ? 'true' : 'false'}
                         data-direction={isBase ? 'none' : cr.direction}
                         data-missing={cellMissing ? 'true' : 'false'}
-                        title={changed ? directionText(cr) : undefined}
+                        title={changed ? directionText(cr, L) : undefined}
                         style={{
                           ...CELL_TEXT,
                           color: cellMissing ? TEXT_3 : CELL_TEXT.color,
@@ -322,7 +336,7 @@ const MetricsTableAll: React.FC<{
                           border: changed ? '1px solid rgba(167,139,250,0.26)' : '1px solid transparent',
                         }}
                       >
-                        {cellMissing ? MISSING_CELL : value}
+                        {cellMissing ? L('нет данных', 'no data') : value}
                         {arrow && (
                           <span aria-hidden style={{ marginLeft: 4, fontWeight: 800, color: directionColor(cr) }}>
                             {arrow}
@@ -347,6 +361,7 @@ export const CbVariants: React.FC<{
   onRestore: (variant: CombatVariant) => void;
   onMsg?: (m: string) => void;
 }> = ({ plan, onRestore, onMsg }) => {
+  const { L } = useCombatI18n();
   const [list, setList] = React.useState<CombatVariant[]>(() => {
     try {
       return loadCombatVariants();
@@ -390,12 +405,19 @@ export const CbVariants: React.FC<{
   };
 
   return (
-    <SectionCard icon="🔀" title="A/B варианты сборки" subtitle={`${list.length} из ${COMBAT_VARIANTS_CAP} сохранено`}>
+    <SectionCard
+      icon="🔀"
+      title={L('A/B варианты сборки', 'A/B build variants')}
+      subtitle={L(
+        `${list.length} из ${COMBAT_VARIANTS_CAP} сохранено`,
+        `${list.length} of ${COMBAT_VARIANTS_CAP} saved`,
+      )}
+    >
       <div data-cb="variants" key={nonce} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <input
-            aria-label="Название варианта"
-            placeholder="Название варианта"
+            aria-label={L('Название варианта', 'Variant name')}
+            placeholder={L('Название варианта', 'Variant name')}
             value={name}
             onChange={(e) => setName(e.target.value)}
             style={{
@@ -417,9 +439,9 @@ export const CbVariants: React.FC<{
                 setList(addCombatVariant(plan, name));
                 setName('');
                 refresh();
-                onMsg?.('💾 Вариант сохранён');
+                onMsg?.(L('💾 Вариант сохранён', '💾 Variant saved'));
               } catch {
-                onMsg?.('⚠ Не удалось сохранить вариант');
+                onMsg?.(L('⚠ Не удалось сохранить вариант', '⚠ Failed to save variant'));
               }
             }}
             style={{
@@ -430,13 +452,16 @@ export const CbVariants: React.FC<{
               border: '0.5px solid rgba(167,139,250,0.26)',
             }}
           >
-            💾 Сохранить вариант
+            {L('💾 Сохранить вариант', '💾 Save variant')}
           </button>
         </div>
 
         {!list.length && (
           <InfoBanner tone="info">
-            Вариантов пока нет. Сохраните текущую сборку, чтобы вернуться к ней позже и сравнить с другой.
+            {L(
+              'Вариантов пока нет. Сохраните текущую сборку, чтобы вернуться к ней позже и сравнить с другой.',
+              'No variants yet. Save the current build to come back to it later and compare it with another.',
+            )}
           </InfoBanner>
         )}
 
@@ -457,13 +482,16 @@ export const CbVariants: React.FC<{
             <span style={{ fontSize: 11.5, color: 'var(--text, #f8fafc)', fontWeight: 700, flex: '1 1 120px' }}>
               {v.name}
             </span>
-            <Badge>{v.inputs.weeks}нд</Badge>
-            <Badge>{ruCount(v.totalSets, RU_SETS)}</Badge>
-            {v.hasFight && <Badge color="var(--danger, #ff4757)">бой</Badge>}
-            {v.hasWeightCut && <Badge color="var(--warning, #ffa502)">сгон</Badge>}
+            <Badge>
+              {v.inputs.weeks}
+              {L('нд', 'wk')}
+            </Badge>
+            <Badge>{L(ruCount(v.totalSets, RU_SETS), `${v.totalSets} ${v.totalSets === 1 ? 'set' : 'sets'}`)}</Badge>
+            {v.hasFight && <Badge color="var(--danger, #ff4757)">{L('бой', 'fight')}</Badge>}
+            {v.hasWeightCut && <Badge color="var(--warning, #ffa502)">{L('сгон', 'weight cut')}</Badge>}
             <button
               data-cb="variant-compare"
-              aria-label={`Сравнить ${v.name} как A`}
+              aria-label={L(`Сравнить ${v.name} как A`, `Compare ${v.name} as A`)}
               aria-pressed={cmp[0] === v.id}
               onClick={() => setCmp([cmp[0] === v.id ? null : v.id, cmp[1]])}
               style={{
@@ -480,7 +508,7 @@ export const CbVariants: React.FC<{
             </button>
             <button
               data-cb="variant-compare"
-              aria-label={`Сравнить ${v.name} как B`}
+              aria-label={L(`Сравнить ${v.name} как B`, `Compare ${v.name} as B`)}
               aria-pressed={cmp[1] === v.id}
               onClick={() => setCmp([cmp[0], cmp[1] === v.id ? null : v.id])}
               style={{
@@ -497,10 +525,10 @@ export const CbVariants: React.FC<{
             </button>
             <button
               data-cb="variant-restore"
-              aria-label={`Вернуть ${v.name}`}
+              aria-label={L(`Вернуть ${v.name}`, `Restore ${v.name}`)}
               onClick={() => {
                 onRestore(v);
-                onMsg?.(`↩ Вариант «${v.name}» восстановлен`);
+                onMsg?.(L(`↩ Вариант «${v.name}» восстановлен`, `↩ Variant “${v.name}” restored`));
               }}
               style={{
                 ...BTN_SMALL,
@@ -512,15 +540,15 @@ export const CbVariants: React.FC<{
                 border: '0.5px solid rgba(167,139,250,0.24)',
               }}
             >
-              ↩ Вернуть
+              {L('↩ Вернуть', '↩ Restore')}
             </button>
             <button
               data-cb="variant-remove"
-              aria-label={`Удалить вариант ${v.name}`}
+              aria-label={L(`Удалить вариант ${v.name}`, `Delete variant ${v.name}`)}
               onClick={() => {
                 setList(removeCombatVariant(v.id));
                 setCmp([null, null]);
-                onMsg?.('✕ Вариант удалён');
+                onMsg?.(L('✕ Вариант удалён', '✕ Variant deleted'));
               }}
               style={{
                 ...BTN_SMALL,
@@ -539,7 +567,10 @@ export const CbVariants: React.FC<{
 
         {list.length >= COMBAT_VARIANTS_CAP && (
           <InfoBanner tone="warn">
-            Хранится максимум {COMBAT_VARIANTS_CAP} вариантов — самые старые вытесняются. Удалите лишние.
+            {L(
+              `Хранится максимум ${COMBAT_VARIANTS_CAP} вариантов — самые старые вытесняются. Удалите лишние.`,
+              `At most ${COMBAT_VARIANTS_CAP} variants are kept — the oldest are evicted. Delete the extra ones.`,
+            )}
           </InfoBanner>
         )}
 
@@ -561,7 +592,12 @@ export const CbVariants: React.FC<{
               <Highlight color="var(--info, #1e90ff)">B: {b.name}</Highlight>
             </div>
             {rows.every((r) => !r.changed) && (
-              <InfoBanner tone="info">Варианты идентичны — различаются только именем.</InfoBanner>
+              <InfoBanner tone="info">
+                {L(
+                  'Варианты идентичны — различаются только именем.',
+                  'The variants are identical — they differ only by name.',
+                )}
+              </InfoBanner>
             )}
             {rows
               .filter((r) => r.changed)
@@ -598,8 +634,22 @@ export const CbVariants: React.FC<{
           />
         ) : null}
 
-        {a && !b && <InfoBanner tone="info">Выберите второй вариант (B), чтобы увидеть разницу.</InfoBanner>}
-        {!a && b && <InfoBanner tone="info">Выберите первый вариант (A), чтобы увидеть разницу.</InfoBanner>}
+        {a && !b && (
+          <InfoBanner tone="info">
+            {L(
+              'Выберите второй вариант (B), чтобы увидеть разницу.',
+              'Select the second variant (B) to see the difference.',
+            )}
+          </InfoBanner>
+        )}
+        {!a && b && (
+          <InfoBanner tone="info">
+            {L(
+              'Выберите первый вариант (A), чтобы увидеть разницу.',
+              'Select the first variant (A) to see the difference.',
+            )}
+          </InfoBanner>
+        )}
       </div>
     </SectionCard>
   );

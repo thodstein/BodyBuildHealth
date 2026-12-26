@@ -37,7 +37,10 @@ import {
 } from './combat-measurements.engine';
 import {
   evaluateCombatReadiness,
+  normalizeCombatReadinessHistory,
   type CombatReadinessCheckin,
+  type CombatReadinessHistoryEntry,
+  type CombatReadinessLevel,
   type CombatReadinessVerdict,
 } from './combat-readiness.engine';
 import { combatPlanProgress, combatIsoUtcMs, type CombatPlanProgress } from './combat-plan-progress';
@@ -46,7 +49,7 @@ import { getCombatExerciseInfo } from './combat-exercise-library';
 import { epley1RM } from '../e1rm';
 import { buildAcwrSeries, buildWeightSeries, type AcwrPoint, type WeightPoint } from './combat-graphs';
 import { hrvFromHistory, hrvGrade, hrvEwma, lnRmssdReport, type LnRmssdReport } from './combat-monitoring.engine';
-import { isIsoDate } from '../../core/local-date';
+import { isIsoDate, shiftIsoDate } from '../../core/local-date';
 
 export interface CombatDailyLoad {
   date: string;
@@ -60,6 +63,8 @@ export interface CombatProgressInput {
   weighIns?: WeighIn[];
   /** Чек-ин готовности (обычно `readCombatReadiness()` — только на сегодня). */
   readiness?: CombatReadinessCheckin | null;
+  /** История чек-инов (журнал прошлых дней; из storage её читает вызывающий). */
+  readinessHistory?: CombatReadinessHistoryEntry[] | null;
   hrvHistory?: number[];
   dailyLoads?: CombatDailyLoad[];
   /** Локальная дата «сегодня» (YYYY-MM-DD), инжектируется снаружи. */
@@ -124,6 +129,14 @@ export interface CombatReadinessSummary {
   /** Чек-ин был передан, но не на сегодняшнюю дату (вчерашний не действует). */
   stale: boolean;
   note: string;
+  /** История чек-инов: точки по датам, среднее за 7 дней и тренд (ориентир, не оценка). */
+  history: {
+    points: Array<{ date: string; score: number; level: CombatReadinessLevel }>;
+    count: number;
+    average7d: number | null;
+    trend: 'up' | 'down' | 'flat' | null;
+    note: string;
+  };
 }
 
 export interface CombatHrvSummary {
@@ -347,10 +360,52 @@ function buildWeightProgress(input: {
   };
 }
 
+type CombatReadinessTrend = 'up' | 'down' | 'flat';
+type CombatReadinessHistoryPoint = { date: string; score: number; level: CombatReadinessLevel };
+
+function buildReadinessHistory(input: {
+  entries: CombatReadinessHistoryEntry[] | null | undefined;
+  today: string | null;
+}): CombatReadinessSummary['history'] {
+  // Та же очистка, что у storage-лоадера (единый нормализатор движка):
+  // валидная дата/балл 0..100/зона, дубли дат — последняя, порядок, хвост ≤ CAP.
+  const points: CombatReadinessHistoryPoint[] = normalizeCombatReadinessHistory(input.entries);
+  const count = points.length;
+  let average7d: number | null = null;
+  if (input.today && isIsoDate(input.today)) {
+    // Окно [today-6 .. today] включительно; пустое окно → null (не выдумываем 0).
+    const from = shiftIsoDate(input.today, -6);
+    const windowScores = points.filter((p) => p.date >= from && p.date <= input.today!).map((p) => p.score);
+    if (windowScores.length > 0) {
+      const sum = windowScores.reduce((acc, v) => acc + v, 0);
+      average7d = Math.round((sum / windowScores.length) * 10) / 10;
+    }
+  }
+  let trend: CombatReadinessTrend | null = null;
+  if (count >= 2) {
+    const first = points[0].score;
+    const latest = points[count - 1].score;
+    trend = latest > first ? 'up' : latest < first ? 'down' : 'flat';
+  }
+  const note =
+    count === 0
+      ? 'История чек-инов пока пуста — она заполняется при сохранении чек-ина.'
+      : count === 1
+        ? '1 чек-ин в истории — тренд появится со второго.'
+        : average7d == null
+          ? !input.today || !isIsoDate(input.today)
+            ? 'Дата «сегодня» не передана — среднее за 7 дней не рассчитано; показан тренд по всей истории.'
+            : 'За последние 7 дней чек-инов нет — показан тренд по всей истории.'
+          : 'Среднее за 7 дней и тренд — по вашим чек-инам; ориентир, не медицинская оценка.';
+  return { points, count, average7d, trend, note };
+}
+
 function buildReadinessSummary(input: {
   readiness: CombatReadinessCheckin | null | undefined;
+  readinessHistory?: CombatReadinessHistoryEntry[] | null;
   today: string | null;
 }): CombatReadinessSummary {
+  const history = buildReadinessHistory({ entries: input.readinessHistory, today: input.today });
   const raw = input.readiness;
   if (!raw || typeof raw !== 'object') {
     return {
@@ -359,6 +414,7 @@ function buildReadinessSummary(input: {
       verdict: null,
       stale: false,
       note: 'Чек-ина на сегодня нет — вчерашний не действует.',
+      history,
     };
   }
   if (!input.today) {
@@ -368,6 +424,7 @@ function buildReadinessSummary(input: {
       verdict: null,
       stale: false,
       note: 'Дата «сегодня» не передана — чек-ин не привязан ко дню.',
+      history,
     };
   }
   const numsOk =
@@ -386,6 +443,7 @@ function buildReadinessSummary(input: {
       verdict: null,
       stale: true,
       note: 'Чек-ин не на сегодня — вчерашний не действует.',
+      history,
     };
   }
   const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -397,7 +455,7 @@ function buildReadinessSummary(input: {
     stress010: clamp(raw.stress010, 0, 10),
   };
   const verdict = evaluateCombatReadiness(checkin);
-  return { active: true, checkin, verdict, stale: false, note: verdict.summary };
+  return { active: true, checkin, verdict, stale: false, note: verdict.summary, history };
 }
 
 function buildHrvSummary(history: number[] | undefined): CombatHrvSummary {
@@ -462,7 +520,11 @@ export function buildCombatProgressHub(input: CombatProgressInput = {}): CombatP
   const planFact = plan && today ? buildCombatPlanFact({ plan, sessions, today }) : null;
   const e1rm = buildE1RmSummary(input?.oneRm);
   const weight = buildWeightProgress({ weighIns: input?.weighIns, plan, planProgress, today });
-  const readiness = buildReadinessSummary({ readiness: input?.readiness, today });
+  const readiness = buildReadinessSummary({
+    readiness: input?.readiness,
+    readinessHistory: input?.readinessHistory,
+    today,
+  });
   const hrv = buildHrvSummary(input?.hrvHistory);
   const acwr = buildAcwrSummary(input?.dailyLoads);
 
@@ -472,6 +534,7 @@ export function buildCombatProgressHub(input: CombatProgressInput = {}): CombatP
     e1rm.exercises.length > 0 ||
     weight.count > 0 ||
     readiness.active ||
+    readiness.history.count > 0 ||
     hrv.readings > 0 ||
     acwr.loadDays > 0
   );

@@ -29,6 +29,12 @@ import type { CombatPlan, CombatWeek } from './combat.types';
 /** Ключ localStorage с последним чек-ином (аддитивный, читается только на «сегодня»). */
 export const COMBAT_READINESS_KEY = 'he_combat_readiness_v1';
 
+/** Ключ localStorage с историей чек-инов (журнал прошлых дней: дата · балл · зона). */
+export const COMBAT_READINESS_HISTORY_KEY = 'he_combat_readiness_history_v1';
+
+/** Предел истории чек-инов: храним последние 60 календарных записей. */
+export const COMBAT_READINESS_HISTORY_CAP = 60;
+
 /** Утренний чек-ин. Шкалы 0–10 (0 = нет боли/стресса, 10 = максимум). */
 export interface CombatReadinessCheckin {
   /** Локальная календарная дата YYYY-MM-DD, на которую действует чек-ин. */
@@ -44,6 +50,13 @@ export interface CombatReadinessCheckin {
 }
 
 export type CombatReadinessLevel = PLReadinessLevel;
+
+/** Запись истории чек-инов: одна календарная дата → балл 0..100 и зона готовности. */
+export interface CombatReadinessHistoryEntry {
+  date: string;
+  score: number;
+  level: CombatReadinessLevel;
+}
 
 export interface CombatReadinessVerdict {
   /** Дата, на которую выдан вердикт (YYYY-MM-DD). Вердикт без даты не применяется. */
@@ -210,6 +223,85 @@ export function readCombatReadiness(
   }
 }
 
+const READINESS_LEVELS: ReadonlySet<string> = new Set(['green', 'yellow', 'red']);
+
+/**
+ * Нормализовать сырой список истории чек-инов (чистая функция, без storage):
+ * валидная ISO-дата, конечный балл клампится 0..100, зона green/yellow/red;
+ * дубли дат схлопываются (последняя запись побеждает), порядок по возрастанию
+ * даты, хвост ≤ CAP. Битый вход (не массив) → [].
+ */
+export function normalizeCombatReadinessHistory(entries: unknown): CombatReadinessHistoryEntry[] {
+  const byDate = new Map<string, CombatReadinessHistoryEntry>();
+  for (const item of Array.isArray(entries) ? entries : []) {
+    if (!item || typeof item !== 'object') continue;
+    const e = item as Partial<CombatReadinessHistoryEntry>;
+    if (typeof e.date !== 'string' || !isIsoDate(e.date)) continue;
+    if (!isFiniteNumber(e.score)) continue;
+    if (typeof e.level !== 'string' || !READINESS_LEVELS.has(e.level)) continue;
+    byDate.set(e.date, {
+      date: e.date,
+      score: clamp(e.score, 0, 100),
+      level: e.level as CombatReadinessLevel,
+    });
+  }
+  return [...byDate.values()]
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+    .slice(-COMBAT_READINESS_HISTORY_CAP);
+}
+
+/**
+ * История чек-инов из storage (журнал прошлых дней, не «действует сегодня»).
+ * Чистое чтение без часов/RNG: битый JSON → [], невалидные записи
+ * отбрасываются, балл клампится 0..100, дубли дат схлопываются (последняя
+ * запись побеждает), порядок по возрастанию даты, хвост ≤ CAP. Не бросает.
+ */
+export function loadCombatReadinessHistory(
+  storage: CombatReadinessStorage | null = defaultStorage(),
+): CombatReadinessHistoryEntry[] {
+  if (!storage) return [];
+  let raw: string | null = null;
+  try {
+    raw = storage.getItem(COMBAT_READINESS_HISTORY_KEY);
+  } catch {
+    return [];
+  }
+  if (!raw) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  return normalizeCombatReadinessHistory(parsed);
+}
+
+/**
+ * Дописать/обновить запись истории по дате (та же дата заменяется), порядок
+ * по возрастанию, хвост ≤ CAP. Использует ТОЛЬКО переданный storage и
+ * best-effort: сбой истории не должен ломать основное сохранение чек-ина.
+ */
+function appendCombatReadinessHistory(storage: CombatReadinessStorage, record: CombatReadinessCheckin): void {
+  try {
+    if (typeof storage.setItem !== 'function') return;
+    const verdict = evaluateCombatReadiness(record);
+    const entry: CombatReadinessHistoryEntry = {
+      date: record.date,
+      score: verdict.score,
+      level: verdict.level,
+    };
+    const byDate = new Map<string, CombatReadinessHistoryEntry>();
+    for (const e of loadCombatReadinessHistory(storage)) byDate.set(e.date, e);
+    byDate.set(entry.date, entry);
+    const next = [...byDate.values()]
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+      .slice(-COMBAT_READINESS_HISTORY_CAP);
+    storage.setItem(COMBAT_READINESS_HISTORY_KEY, JSON.stringify(next));
+  } catch {
+    /* история — best-effort: основной чек-ин уже сохранён */
+  }
+}
+
 /** Сохранить чек-ин на дату (по умолчанию — сегодня). Возвращает запись или null. */
 export function saveCombatReadiness(
   checkin: CombatReadinessCheckin,
@@ -232,12 +324,14 @@ export function saveCombatReadiness(
   } catch {
     return null;
   }
+  appendCombatReadinessHistory(storage, record);
   return record;
 }
 
 /** Убрать чек-ин (план снова собирается без коррекции). */
 export function clearCombatReadiness(storage: CombatReadinessStorage | null = defaultStorage()): void {
   if (!storage || typeof storage.removeItem !== 'function') return;
+  // История — журнал прошлых дней, очистка сегодняшнего чек-ина её не стирает.
   try {
     storage.removeItem(COMBAT_READINESS_KEY);
   } catch {
