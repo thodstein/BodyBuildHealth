@@ -19,6 +19,12 @@
   `brick-dl-parallel.mjs` (докачивать при нормальной сети: 13 упражнений, 13 файлов — `curl_21s`, `chinup_weighted`,
   `situp_weighted`, `clap_pushup`, `hollow_rock`, `ring_pullup`, `cable_tricep_kickback`, `band_tricep`,
   `front_lever_tuck*`, `l_sit_rings*`, `ring_fly*`, `tricep_extension_bar*`, `lat_pulldown_mag*`).
+- **Попытка 19:52:** 13 параллельных curl завершились за ~15 мин, но файлы пришли **обрезанными** (ffmpeg:
+  «partial file», «Invalid NAL unit size», длительности 0.6–1.1 с вместо ~3 с; размеры 16–23 КБ вместо полных).
+  Скрипт дописал их в манифест (525 упр.) — проверка качества не пропустила: манифест/SHA/TS откатаны
+  (`git checkout`), 13 битых файлов удалены, состояние снова **512 / 681, check OK** (613 файлов, 80.75 MiB).
+  Для докачки нужен контроль полноты (сверка с `Content-Length` сервера, `ffprobe`-длительность/декод без ошибок)
+  и нормальный канал до `brickgym.app/media/ex/*`.
 
 ## Итог
 
