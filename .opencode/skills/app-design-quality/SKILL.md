@@ -36,9 +36,9 @@ description: Аудит и улучшение дизайна BodyBuildHealth (we
   `BROWSER=none npm run dev -- --host 127.0.0.1 --port 3000 --strictPort`
   (PowerShell: `$env:BROWSER='none'; npm run dev -- --host 127.0.0.1 --port 3000 --strictPort`).
   Проверь вывод/порт, не угадывай URL.
-- Локальный запуск без бэкенда может ждать auth ~20 с и показать `#he-boot-watchdog`; дождись рендера и убери
-  оверлей через `evaluate_script`: `document.getElementById('he-boot-watchdog')?.remove()`. Приложение работает на
-  localStorage.
+- Локальный запуск без бэкенда больше не блокирует первый рендер: `initKvSync` фоновый, watchdog сбрасывается на
+  прогрессе bootstrap (`__bootWatchdogReset`). Если `#he-boot-watchdog` всё же появился — это реальный сбой шага,
+  не удаляй оверлей молча: зафиксируй `window.__bootLog`/`__bootErrors` (см. `docs/BOOT-WATCHDOG-AUTH-FIX-2026-12-26.md`).
 - **Chrome DevTools MCP** (`tools["chrome-devtools"].*`, headless + isolated, стартовый viewport 390×844):
   - `new_page` / `navigate_page` → `wait_for` → `take_screenshot` (возвращает изображение);
   - `resize_page` или `emulate` для desktop (1440×900) и других устройств;

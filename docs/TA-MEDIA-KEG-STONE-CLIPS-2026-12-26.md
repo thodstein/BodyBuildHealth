@@ -101,5 +101,6 @@
   `OutOfMemoryError` в `AabFlinger`; в `android/gradle.properties` — `org.gradle.jvmargs=-Xmx4096m`
   (коммиты `977e2b246` → `7069e1e00`), с ним CI run `51903111684` и релизный `51935814478` зелёные.
 - AVD-проверка выполнена (см. таблицу): release APK v3.0.50 установлен и запущен на `bbh_api36`, медиа
-  `keg_toss` воспроизводится; остаётся физическое устройство/Play-сервисы вне этого прогона и лицензионные
-  ограничения контента.
+  `keg_toss` воспроизводится; Google Play-services AVD `bbh_verify36` проверен после фикса boot-watchdog
+  (release v3.0.51: home открывается, см. `docs/BOOT-WATCHDOG-AUTH-FIX-2026-12-26.md`); физическое
+  устройство и лицензионные ограничения контента — вне этого прогона.

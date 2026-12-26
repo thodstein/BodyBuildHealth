@@ -54,3 +54,7 @@ The old "no java/gradle" limitation is gone on this machine:
 
 - `android_ui` only sees the `WebView` node for Capacitor apps; use screenshots and tap coordinates or raw CDP. uiautomator does not expose the web DOM (but does expose native dialogs like permission prompts).
 - A cold headless boot uses `-gpu swiftshader_indirect`; if it fails, try windowed (`headless:false`) or `gpu:"auto"`.
+- `google_apis` AVD (GMS/Play Store) in headless `swiftshader_indirect` may crash after WebView starts
+  (`Failed to find EmulatedEglImage`): use `bbh_verify36` with `{ headless:true, gpu:"auto", cold:true }`
+  (boot 51–114 s) or AOSP `bbh_api36` (boot ~7 s). After a crash remove stale `hardware-qemu.ini.lock`
+  (directory) / `multiinstance.lock` in the `.avd` folder before restarting.
