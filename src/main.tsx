@@ -344,6 +344,7 @@ async function bootstrap() {
     } catch (e) {
       console.warn('native CSS load failed:', e);
     }
+    bootStamp('native-css-ok');
   }
   // Тема APK (dark/amoled/light): внутри — гейт на native, в TG/web no-op.
   try {
@@ -359,6 +360,7 @@ async function bootstrap() {
     } catch (e) {
       console.warn('initNativeChrome failed:', e);
     }
+    bootStamp('native-chrome-ok');
     // Новая встроенная сборка APK важнее ранее скачанного OTA-бандла:
     // без сброса устаревший бандл перекрывает свежий dist и правки не видны.
     // Свежий OTA (новее APK) не трогаем — иначе «быстрое обновление» откатывалось.
@@ -377,6 +379,7 @@ async function bootstrap() {
     } catch (e) {
       console.warn('OTA reset check failed:', e);
     }
+    bootStamp('ota-check-ok');
   }
   bootStamp('native-ready');
 
