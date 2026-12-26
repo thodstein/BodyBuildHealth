@@ -73,9 +73,6 @@ runStep('BB-Auto CI regression tests (35 files, single-fork)', process.execPath,
   '--max-old-space-size=4096',
   './node_modules/vitest/vitest.mjs',
   'run',
-  '--pool=forks',
-  '--poolOptions.forks.maxForks=1',
-  '--poolOptions.forks.minForks=1',
   ...BB_CI_TESTS,
 ]);
 if (runE2E) {

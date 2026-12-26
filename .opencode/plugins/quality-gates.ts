@@ -488,7 +488,7 @@ function trainingQuality(cwd: string, runTests: boolean): string {
       step(
         cwd,
         'strength-sport tests',
-        'npx vitest run src/engines/strength-sport src/engines/arm src/engines/pro/__tests__ src/ui/screens/strength-sport/__tests__ --pool=forks --poolOptions.forks.maxForks=1 --poolOptions.forks.minForks=1',
+        'npx vitest run src/engines/strength-sport src/engines/arm src/engines/pro/__tests__ src/ui/screens/strength-sport/__tests__',
       ),
     );
   if (steps.some((s) => !s.ok)) findings.push({ severity: 'P1', message: 'Strength-sport test gate failed.' });
