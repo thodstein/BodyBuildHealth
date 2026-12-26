@@ -18,7 +18,7 @@ afterEach(() => {
 const q = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string): T | null =>
   root.querySelector(sel) as T | null;
 
-describe('ExerciseMedia: видео/3D-анимация для каждого упражнения (namnq / brick / movekit)', () => {
+describe('ExerciseMedia: видео/3D-анимация для каждого упражнения (namnq / brick / talktofit / clip)', () => {
   it('namnq: локальный mp4 + постер, muted/loop/playsInline, подпись CC0 + «не эталон»', () => {
     const { container } = render(<ExerciseMedia exerciseId="back_squat" exerciseName="Присед со штангой" />);
     expect(q(container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('namnq');
@@ -57,22 +57,44 @@ describe('ExerciseMedia: видео/3D-анимация для каждого у
     expect(caption).toContain('не эталон');
   });
 
-  it('movekit: 3D-анимация олимпийского движения (split_jerk), 866×480, подпись MoveKit + watermark', () => {
-    const { container } = render(<ExerciseMedia exerciseId="split_jerk" exerciseName="Толчок в ножницы" />);
-    expect(q(container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('movekit');
+  it('talktofit: 3D-анимация MIT (clean_and_jerk), 720×720, подпись TalkToFit + MIT, без watermark', () => {
+    const { container } = render(<ExerciseMedia exerciseId="clean_and_jerk" exerciseName="Толчок классический" />);
+    expect(q(container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('talktofit');
     const v = q<HTMLVideoElement>(container, '[data-ss="exercise-media-video"]')!;
-    expect(v.getAttribute('src')).toBe('/exercise-media/movekit/split-jerk.mp4');
-    expect(v.getAttribute('poster')).toBe('/exercise-media/movekit/split-jerk.webp');
-    expect(v.getAttribute('width')).toBe('866');
-    expect(v.getAttribute('height')).toBe('480');
+    expect(v.getAttribute('src')).toBe('/exercise-media/talktofit/barbell-clean-and-jerk.mp4');
+    expect(v.getAttribute('poster')).toBe('/exercise-media/talktofit/barbell-clean-and-jerk.webp');
+    expect(v.getAttribute('width')).toBe('720');
+    expect(v.getAttribute('height')).toBe('720');
     expect(v.muted).toBe(true);
     expect(v.loop).toBe(true);
     expect(v.getAttribute('aria-label')).toContain('3D-анимация упражнения');
     expect(v.getAttribute('aria-label')).not.toContain('Видео-демонстрация');
     const caption = q(container, '[data-ss="exercise-media-caption"]')?.textContent || '';
     expect(caption).toContain('3D-анимация упражнения');
-    expect(caption).toContain('MoveKit');
-    expect(caption).toContain('watermark');
+    expect(caption).toContain('TalkToFit 3D Exercises');
+    expect(caption).toContain('MIT');
+    expect(caption).toContain('no watermark');
+    expect(caption).not.toContain('MoveKit');
+    expect(caption).toContain('не эталон');
+  });
+
+  it('clip: реальный видеофрагмент (conan_wheel), 854×480, подпись «реальная съёмка» + Rutube-атрибуция', () => {
+    const { container } = render(<ExerciseMedia exerciseId="conan_wheel" exerciseName="Колесо Конана" />);
+    expect(q(container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('clip');
+    const v = q<HTMLVideoElement>(container, '[data-ss="exercise-media-video"]')!;
+    expect(v.getAttribute('src')).toBe('/exercise-media/clip/conan_wheel_esm.mp4');
+    expect(v.getAttribute('poster')).toBe('/exercise-media/clip/conan_wheel_esm.webp');
+    expect(v.getAttribute('width')).toBe('854');
+    expect(v.getAttribute('height')).toBe('480');
+    expect(v.muted).toBe(true);
+    expect(v.loop).toBe(true);
+    expect(v.getAttribute('aria-label')).toContain('Видеофрагмент (реальная съёмка)');
+    expect(v.getAttribute('aria-label')).not.toContain('3D-анимация');
+    const caption = q(container, '[data-ss="exercise-media-caption"]')?.textContent || '';
+    expect(caption).toContain('Видеофрагмент (реальная съёмка)');
+    expect(caption).toContain('Rutube:');
+    expect(caption).toContain('реальный фрагмент');
+    expect(caption).not.toContain('3D-анимация');
     expect(caption).toContain('не эталон');
   });
 
@@ -177,8 +199,8 @@ describe('Библиотека: видео в карточке + фильтры 
     const { container } = render(<StrengthExerciseLibraryScreen onBack={vi.fn()} />);
     expect(q(container, '[data-ss="library-detail-media"] [data-ss="exercise-media"]')).toBeTruthy();
     const v = q<HTMLVideoElement>(container, '[data-ss="library-detail-media"] [data-ss="exercise-media-video"]');
-    expect(v?.getAttribute('src')).toMatch(/^\/exercise-media\/(namnq|brick|movekit)\/.+\.mp4$/);
-    expect(v?.getAttribute('poster')).toMatch(/^\/exercise-media\/(posters|brick|movekit)\/.+\.webp$/);
+    expect(v?.getAttribute('src')).toMatch(/^\/exercise-media\/(namnq|brick|talktofit|clip)\/.+\.mp4$/);
+    expect(v?.getAttribute('poster')).toMatch(/^\/exercise-media\/(posters|brick|talktofit|clip)\/.+\.webp$/);
 
     const entries = buildExerciseLibrary();
     const eqF = libraryEquipmentFacets().find((f) => f.id === 'dumbbell')!;

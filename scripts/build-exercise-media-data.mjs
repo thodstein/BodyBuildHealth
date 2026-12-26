@@ -77,7 +77,7 @@ function buildManifestTs(m) {
   );
   lines.push(' * Внешних URL здесь нет (sourceUrl остаётся только в manifest.json).');
   lines.push(' */');
-  lines.push("export type ExerciseMediaKind = 'namnq' | 'brick' | 'movekit' | 'poster';");
+  lines.push("export type ExerciseMediaKind = 'namnq' | 'brick' | 'talktofit' | 'clip' | 'poster';");
   lines.push('export interface ExerciseMediaAssetMetadata {');
   lines.push('  bytes: number;');
   lines.push('  sha256: string;');
@@ -104,14 +104,14 @@ function buildMapTs(m) {
   lines.push('/**');
   lines.push(' * exercise-media-map.ts — покрытие 121 упражнения ТА/стронга (strength-sport) медиа-ассетами.');
   lines.push(
-    ' * kind: namnq (CC0 AI-синтетическое видео-демо) | brick (3D-анимация Brick, 720×720, без watermark) | movekit (3D-анимация MoveKit, watermark).',
+    ' * kind: namnq (CC0 AI-синтетическое видео-демо) | brick (3D-анимация Brick, 720×720, без watermark) | talktofit (3D-анимация TalkToFit, MIT, 720×720) | clip (реальный видеофрагмент соревнований/демонстрации).',
   );
   lines.push(
     ' * variant=true — базовая/вариантная демонстрация, а не точная копия упражнения (note/noteEn показываются в подписи).',
   );
   lines.push(' * Сгенерировано scripts/build-exercise-media-data.mjs из manifest.json.');
   lines.push(' */');
-  lines.push("export type StrengthExerciseMediaKind = 'namnq' | 'brick' | 'movekit';");
+  lines.push("export type StrengthExerciseMediaKind = 'namnq' | 'brick' | 'talktofit' | 'clip';");
   lines.push('export interface StrengthExerciseMediaRef {');
   lines.push('  kind: StrengthExerciseMediaKind;');
   lines.push('  ref: string;');

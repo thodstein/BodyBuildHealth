@@ -4,7 +4,8 @@
  * Один основной MP4 на упражнение:
  *   - namnq — CC0-1.0 AI-синтетическое видео-демо (отревьюено автором, без watermark);
  *   - brick — 3D-анимация Brick (brickgym.app, 720×720, без watermark);
- *   - movekit — 3D-анимация MoveKit (preview с водяным знаком MoveKit.com, олимпийские движения).
+ *   - talktofit — 3D-анимация TalkToFit (MIT, 720×720, без watermark);
+ *   - clip — реальный видеофрагмент соревнований/демонстрации (Rutube, без звука, с атрибуцией).
  * Видео монтируется лениво (IntersectionObserver, в средах без IO — сразу), muted/loop/playsInline,
  * poster — постер-кадр; при prefers-reduced-motion автозапуск отключается.
  * Подпись всегда указывает источник/лицензию, тип материала и «не эталон техники»;
@@ -103,7 +104,9 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({ exerciseId, exerci
   const kindLabel =
     ref.kind === 'namnq'
       ? L('Видео-демонстрация', 'Video demonstration')
-      : L('3D-анимация упражнения', '3D exercise animation');
+      : ref.kind === 'clip'
+        ? L('Видеофрагмент (реальная съёмка)', 'Video clip (real footage)')
+        : L('3D-анимация упражнения', '3D exercise animation');
   const variantNote =
     ref.variant && ref.note
       ? ` · ${L('базовая демонстрация', 'base demonstration')}: ${L(ref.note, ref.noteEn || ref.note)}`
@@ -112,7 +115,9 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({ exerciseId, exerci
   const videoAriaLabel =
     ref.kind === 'namnq'
       ? L(`Видео-демонстрация: ${altName}`, `Video demonstration: ${altName}`)
-      : L(`3D-анимация упражнения: ${altName}`, `3D exercise animation: ${altName}`);
+      : ref.kind === 'clip'
+        ? L(`Видеофрагмент (реальная съёмка): ${altName}`, `Video clip (real footage): ${altName}`)
+        : L(`3D-анимация упражнения: ${altName}`, `3D exercise animation: ${altName}`);
 
   return (
     <div

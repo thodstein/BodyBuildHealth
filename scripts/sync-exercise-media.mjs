@@ -6,9 +6,9 @@
  * public/exercise-media — ГЕНЕРИРУЕТСЯ этим скриптом, руками не править.
  *
  * Состав бандла (bundle=true):
- *   - основное видео на упражнение: namnq/<slug>.mp4 (CC0), brick/<name>.mp4 (3D Brick 720×720, без watermark)
- *     или movekit/<slug>.mp4 (3D MoveKit, watermark — олимпийские движения, которых нет в Brick);
- *   - постер: posters/<id>.webp (namnq), brick/<name>.webp или movekit/<slug>.webp.
+ *   - основное видео на упражнение: namnq/<slug>.mp4 (CC0), brick/<name>.mp4 (3D Brick 720×720, без watermark),
+ *     talktofit/<slug>.mp4 (3D TalkToFit, MIT, 720×720) или clip/<key>.mp4 (реальный видеофрагмент Rutube);
+ *   - постер: posters/<id>.webp (namnq), brick/<name>.webp, talktofit/<slug>.webp или clip/<key>.webp.
  *
  * Команды:
  *   --from-repo     копирует bundle-ассеты из assets-src в public/exercise-media с проверкой sha256/bytes
@@ -17,7 +17,7 @@
  *                   отсутствие сирот, внешних URL в UI-данных и соответствие сгенерированных TS-файлов
  *                   манифесту (scripts/build-exercise-media-data.mjs --check);
  *   --pull-upstream докачивает отсутствующие/битые файлы с http sourceUrl (namnq) и сверяет sha256;
- *                   brick/movekit/постеры — перекачать/пересобрать вручную (sourceUrl в манифесте)
+ *                   brick/talktofit/clip/постеры — перекачать/пересобрать вручную (sourceUrl в манифесте)
  *                   и обновить хэши: node scripts/build-exercise-media-data.mjs --refresh.
  */
 import fs from 'node:fs';
@@ -38,11 +38,11 @@ const UI_DATA_FILES = [
   'src/data/exercise-media-bundle.ts',
 ];
 const EXERCISE_COUNT = 121;
-const EXPECTED_KIND_COUNTS = { namnq: 28, brick: 78, movekit: 15 };
+const EXPECTED_KIND_COUNTS = { namnq: 28, brick: 66, talktofit: 19, clip: 8 };
 const KINDS = new Set(Object.keys(EXPECTED_KIND_COUNTS));
-const ASSET_KINDS = new Set(['namnq', 'brick', 'movekit', 'poster']);
-const SAFE_REL = /^(namnq|brick|movekit|posters)\/[A-Za-z0-9._/-]+$/;
-const VIDEO_KINDS = new Set(['namnq', 'brick', 'movekit']);
+const ASSET_KINDS = new Set(['namnq', 'brick', 'talktofit', 'clip', 'poster']);
+const SAFE_REL = /^(namnq|brick|talktofit|clip|posters)\/[A-Za-z0-9._/-]+$/;
+const VIDEO_KINDS = new Set(['namnq', 'brick', 'talktofit', 'clip']);
 const MAX_REMOTE_BYTES = 8 * 1024 * 1024;
 
 const args = new Set(process.argv.slice(2));
@@ -134,9 +134,13 @@ function validateManifestShape(m) {
       if (ex.video !== `brick/${ex.ref}.mp4` || ex.poster !== `brick/${ex.ref}.webp`) {
         errors.push(`exercise ${id}: неверные пути brick`);
       }
-    } else if (ex.kind === 'movekit') {
-      if (ex.video !== `movekit/${ex.ref}.mp4` || ex.poster !== `movekit/${ex.ref}.webp`) {
-        errors.push(`exercise ${id}: неверные пути movekit`);
+    } else if (ex.kind === 'talktofit') {
+      if (ex.video !== `talktofit/${ex.ref}.mp4` || ex.poster !== `talktofit/${ex.ref}.webp`) {
+        errors.push(`exercise ${id}: неверные пути talktofit`);
+      }
+    } else if (ex.kind === 'clip') {
+      if (ex.video !== `clip/${ex.ref}.mp4` || ex.poster !== `clip/${ex.ref}.webp`) {
+        errors.push(`exercise ${id}: неверные пути clip`);
       }
     }
   }
@@ -193,11 +197,15 @@ function checkManifest(m) {
         errors.push(`exercise ${id}: brick видео должно быть brick/${ex.ref}.mp4`);
       if (ex.poster !== `brick/${ex.ref}.webp`)
         errors.push(`exercise ${id}: brick постер должен быть brick/${ex.ref}.webp`);
-    } else if (ex.kind === 'movekit') {
-      if (ex.video !== `movekit/${ex.ref}.mp4`)
-        errors.push(`exercise ${id}: movekit видео должно быть movekit/${ex.ref}.mp4`);
-      if (ex.poster !== `movekit/${ex.ref}.webp`)
-        errors.push(`exercise ${id}: movekit постер должен быть movekit/${ex.ref}.webp`);
+    } else if (ex.kind === 'talktofit') {
+      if (ex.video !== `talktofit/${ex.ref}.mp4`)
+        errors.push(`exercise ${id}: talktofit видео должно быть talktofit/${ex.ref}.mp4`);
+      if (ex.poster !== `talktofit/${ex.ref}.webp`)
+        errors.push(`exercise ${id}: talktofit постер должен быть talktofit/${ex.ref}.webp`);
+    } else if (ex.kind === 'clip') {
+      if (ex.video !== `clip/${ex.ref}.mp4`) errors.push(`exercise ${id}: clip видео должно быть clip/${ex.ref}.mp4`);
+      if (ex.poster !== `clip/${ex.ref}.webp`)
+        errors.push(`exercise ${id}: clip постер должен быть clip/${ex.ref}.webp`);
     }
     if (ex.video) videoRefs.add(ex.video);
     if (ex.poster) posterRefs.add(ex.poster);

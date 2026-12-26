@@ -1,7 +1,7 @@
 {
  "version": 2,
  "generatedAt": "2026-12-26",
- "policy": "Личное приложение (решение пользователя 26.12.2026: лицензия не обязательна): 28 namnq — CC0-1.0 AI-синтетические демо (отревьюено автором, без watermark); 78 brick — 3D-анимации Brick (brickgym.app, 720×720, без watermark); 15 movekit — 3D-анимации MoveKit (preview с водяным знаком MoveKit.com, сохранён) для олимпийских движений, которых нет в Brick. public/exercise-media генерируется scripts/sync-exercise-media.mjs.",
+ "policy": "Личное приложение (решение пользователя 26.12.2026: лицензия не обязательна): 28 namnq — CC0-1.0 AI-синтетические демо (отревьюено автором, без watermark); 66 brick — 3D-анимации Brick (brickgym.app, 720×720, без watermark); 19 talktofit — 3D-анимации TalkToFit (MIT, 720×720, без watermark, локальный рендер из motion-данных); 8 clip — реальные видеофрагменты Rutube (соревнования/демонстрации, без звука, атрибуция сохранена). public/exercise-media генерируется scripts/sync-exercise-media.mjs.",
  "sources": {
   "namnq": {
    "repo": "namnq/workout-free-videos",
@@ -14,11 +14,16 @@
    "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
    "attribution": "Brick — brickgym.app (3D exercise animation; no watermark)"
   },
-  "movekit": {
-   "repo": "MoveKit previews (previews.movekit.com)",
-   "dataset": "movekit/exercise-database (metadata CC-BY-4.0)",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)"
+  "talktofit": {
+   "repo": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises",
+   "commit": "main (2026-12-24)",
+   "license": "MIT License",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark)"
+  },
+  "clip": {
+   "repo": "Rutube — реальные видеофрагменты соревнований/демонстраций",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube (атрибуция по каждому клипу: название, канал, диапазон, ссылка)"
   }
  },
  "exercises": {
@@ -331,13 +336,13 @@
    "noteEn": "single-arm cable row (base)"
   },
   "atlas_stone_load": {
-   "kind": "brick",
-   "ref": "atlas_stones",
-   "video": "brick/atlas_stones.mp4",
-   "poster": "brick/atlas_stones.webp",
+   "kind": "clip",
+   "ref": "atlas_stone_stoltman",
+   "video": "clip/atlas_stone_stoltman.mp4",
+   "poster": "clip/atlas_stone_stoltman.webp",
    "assets": [
-    "brick/atlas_stones.mp4",
-    "brick/atlas_stones.webp"
+    "clip/atlas_stone_stoltman.mp4",
+    "clip/atlas_stone_stoltman.webp"
    ]
   },
   "atlas_stone_over_bar": {
@@ -406,13 +411,13 @@
    "noteEn": "behind-the-neck press (base)"
   },
   "block_clean": {
-   "kind": "movekit",
+   "kind": "talktofit",
    "ref": "hang-clean",
-   "video": "movekit/hang-clean.mp4",
-   "poster": "movekit/hang-clean.webp",
+   "video": "talktofit/hang-clean.mp4",
+   "poster": "talktofit/hang-clean.webp",
    "assets": [
-    "movekit/hang-clean.mp4",
-    "movekit/hang-clean.webp"
+    "talktofit/hang-clean.mp4",
+    "talktofit/hang-clean.webp"
    ],
    "variant": true,
    "note": "взятие с блоков (база: взятие с виса)",
@@ -442,65 +447,56 @@
    ]
   },
   "car_deadlift_18": {
-   "kind": "brick",
-   "ref": "trap_bar_deadlift",
-   "video": "brick/trap_bar_deadlift.mp4",
-   "poster": "brick/trap_bar_deadlift.webp",
+   "kind": "clip",
+   "ref": "car_deadlift_scl",
+   "video": "clip/car_deadlift_scl.mp4",
+   "poster": "clip/car_deadlift_scl.webp",
    "assets": [
-    "brick/trap_bar_deadlift.mp4",
-    "brick/trap_bar_deadlift.webp"
-   ],
-   "variant": true,
-   "note": "автодедлифт (база: трап-гриф)",
-   "noteEn": "car deadlift (trap-bar base)"
+    "clip/car_deadlift_scl.mp4",
+    "clip/car_deadlift_scl.webp"
+   ]
   },
   "car_deadlift_side": {
-   "kind": "brick",
-   "ref": "trap_bar_deadlift",
-   "video": "brick/trap_bar_deadlift.mp4",
-   "poster": "brick/trap_bar_deadlift.webp",
+   "kind": "clip",
+   "ref": "car_deadlift_side_scl",
+   "video": "clip/car_deadlift_side_scl.mp4",
+   "poster": "clip/car_deadlift_side_scl.webp",
    "assets": [
-    "brick/trap_bar_deadlift.mp4",
-    "brick/trap_bar_deadlift.webp"
-   ],
-   "variant": true,
-   "note": "автодедлифт сбоку (база: трап-гриф)",
-   "noteEn": "side car deadlift (trap-bar base)"
+    "clip/car_deadlift_side_scl.mp4",
+    "clip/car_deadlift_side_scl.webp"
+   ]
   },
   "circus_db_medley": {
-   "kind": "brick",
-   "ref": "dumbbell_clean",
-   "video": "brick/dumbbell_clean.mp4",
-   "poster": "brick/dumbbell_clean.webp",
+   "kind": "clip",
+   "ref": "circus_db_romanchuk",
+   "video": "clip/circus_db_romanchuk.mp4",
+   "poster": "clip/circus_db_romanchuk.webp",
    "assets": [
-    "brick/dumbbell_clean.mp4",
-    "brick/dumbbell_clean.webp"
+    "clip/circus_db_romanchuk.mp4",
+    "clip/circus_db_romanchuk.webp"
    ],
    "variant": true,
-   "note": "цирковая гантель: взятие + жим (база: взятие гантели)",
-   "noteEn": "circus dumbbell medley (dumbbell clean base)"
+   "note": "цирковая гантель: жим одной рукой (база: серия жимов)",
+   "noteEn": "circus dumbbell medley (one-arm press base)"
   },
   "circus_db_press": {
-   "kind": "brick",
-   "ref": "dumbbell_one_arm_shoulder_press",
-   "video": "brick/dumbbell_one_arm_shoulder_press.mp4",
-   "poster": "brick/dumbbell_one_arm_shoulder_press.webp",
+   "kind": "clip",
+   "ref": "circus_db_romanchuk",
+   "video": "clip/circus_db_romanchuk.mp4",
+   "poster": "clip/circus_db_romanchuk.webp",
    "assets": [
-    "brick/dumbbell_one_arm_shoulder_press.mp4",
-    "brick/dumbbell_one_arm_shoulder_press.webp"
-   ],
-   "variant": true,
-   "note": "цирковая гантель (база: жим гантели одной рукой)",
-   "noteEn": "circus dumbbell press (one-arm dumbbell press base)"
+    "clip/circus_db_romanchuk.mp4",
+    "clip/circus_db_romanchuk.webp"
+   ]
   },
   "clean_and_jerk": {
-   "kind": "movekit",
+   "kind": "talktofit",
    "ref": "barbell-clean-and-jerk",
-   "video": "movekit/barbell-clean-and-jerk.mp4",
-   "poster": "movekit/barbell-clean-and-jerk.webp",
+   "video": "talktofit/barbell-clean-and-jerk.mp4",
+   "poster": "talktofit/barbell-clean-and-jerk.webp",
    "assets": [
-    "movekit/barbell-clean-and-jerk.mp4",
-    "movekit/barbell-clean-and-jerk.webp"
+    "talktofit/barbell-clean-and-jerk.mp4",
+    "talktofit/barbell-clean-and-jerk.webp"
    ]
   },
   "clean_deadlift": {
@@ -537,17 +533,14 @@
    ]
   },
   "conan_wheel": {
-   "kind": "brick",
-   "ref": "dumbbell_suitcase_carry",
-   "video": "brick/dumbbell_suitcase_carry.mp4",
-   "poster": "brick/dumbbell_suitcase_carry.webp",
+   "kind": "clip",
+   "ref": "conan_wheel_esm",
+   "video": "clip/conan_wheel_esm.mp4",
+   "poster": "clip/conan_wheel_esm.webp",
    "assets": [
-    "brick/dumbbell_suitcase_carry.mp4",
-    "brick/dumbbell_suitcase_carry.webp"
-   ],
-   "variant": true,
-   "note": "колесо конана (база: переноска в одной руке)",
-   "noteEn": "Conan's wheel (single-arm carry base)"
+    "clip/conan_wheel_esm.mp4",
+    "clip/conan_wheel_esm.webp"
+   ]
   },
   "dead_hang": {
    "kind": "brick",
@@ -635,17 +628,14 @@
    "noteEn": "plate pinch hold (thick-bar base)"
   },
   "frame_carry": {
-   "kind": "brick",
-   "ref": "farmers_walk",
-   "video": "brick/farmers_walk.mp4",
-   "poster": "brick/farmers_walk.webp",
+   "kind": "talktofit",
+   "ref": "trap-bar-carry",
+   "video": "talktofit/trap-bar-carry.mp4",
+   "poster": "talktofit/trap-bar-carry.webp",
    "assets": [
-    "brick/farmers_walk.mp4",
-    "brick/farmers_walk.webp"
-   ],
-   "variant": true,
-   "note": "переноска рамы (база: фермерская походка)",
-   "noteEn": "frame carry (farmer walk base)"
+    "talktofit/trap-bar-carry.mp4",
+    "talktofit/trap-bar-carry.webp"
+   ]
   },
   "front_rack_carry": {
    "kind": "brick",
@@ -684,13 +674,13 @@
    "noteEn": "no pause (base)"
   },
   "hang_clean": {
-   "kind": "movekit",
+   "kind": "talktofit",
    "ref": "hang-clean",
-   "video": "movekit/hang-clean.mp4",
-   "poster": "movekit/hang-clean.webp",
+   "video": "talktofit/hang-clean.mp4",
+   "poster": "talktofit/hang-clean.webp",
    "assets": [
-    "movekit/hang-clean.mp4",
-    "movekit/hang-clean.webp"
+    "talktofit/hang-clean.mp4",
+    "talktofit/hang-clean.webp"
    ]
   },
   "hang_snatch": {
@@ -740,26 +730,26 @@
    "noteEn": "loaded carry (suitcase base)"
   },
   "jerk_dip": {
-   "kind": "movekit",
+   "kind": "talktofit",
    "ref": "split-jerk",
-   "video": "movekit/split-jerk.mp4",
-   "poster": "movekit/split-jerk.webp",
+   "video": "talktofit/split-jerk.mp4",
+   "poster": "talktofit/split-jerk.webp",
    "assets": [
-    "movekit/split-jerk.mp4",
-    "movekit/split-jerk.webp"
+    "talktofit/split-jerk.mp4",
+    "talktofit/split-jerk.webp"
    ],
    "variant": true,
    "note": "подсед толчка (база: толчок в ножницы)",
    "noteEn": "jerk dip (split jerk base)"
   },
   "jerk_recovery": {
-   "kind": "movekit",
+   "kind": "talktofit",
    "ref": "split-jerk",
-   "video": "movekit/split-jerk.mp4",
-   "poster": "movekit/split-jerk.webp",
+   "video": "talktofit/split-jerk.mp4",
+   "poster": "talktofit/split-jerk.webp",
    "assets": [
-    "movekit/split-jerk.mp4",
-    "movekit/split-jerk.webp"
+    "talktofit/split-jerk.mp4",
+    "talktofit/split-jerk.webp"
    ],
    "variant": true,
    "note": "толчок в ножницы (включая вставание)",
@@ -815,17 +805,14 @@
    ]
   },
   "landmine_press_standing": {
-   "kind": "brick",
-   "ref": "landmine_linear_jammer",
-   "video": "brick/landmine_linear_jammer.mp4",
-   "poster": "brick/landmine_linear_jammer.webp",
+   "kind": "talktofit",
+   "ref": "single-arm-landmine-press",
+   "video": "talktofit/single-arm-landmine-press.mp4",
+   "poster": "talktofit/single-arm-landmine-press.webp",
    "assets": [
-    "brick/landmine_linear_jammer.mp4",
-    "brick/landmine_linear_jammer.webp"
-   ],
-   "variant": true,
-   "note": "лэндмайн-жим (база: linear jammer)",
-   "noteEn": "landmine press (linear jammer base)"
+    "talktofit/single-arm-landmine-press.mp4",
+    "talktofit/single-arm-landmine-press.webp"
+   ]
   },
   "log_press": {
    "kind": "brick",
@@ -838,39 +825,39 @@
    ]
   },
   "low_block_clean": {
-   "kind": "movekit",
+   "kind": "talktofit",
    "ref": "hang-clean",
-   "video": "movekit/hang-clean.mp4",
-   "poster": "movekit/hang-clean.webp",
+   "video": "talktofit/hang-clean.mp4",
+   "poster": "talktofit/hang-clean.webp",
    "assets": [
-    "movekit/hang-clean.mp4",
-    "movekit/hang-clean.webp"
+    "talktofit/hang-clean.mp4",
+    "talktofit/hang-clean.webp"
    ],
    "variant": true,
    "note": "взятие с низких блоков (база: взятие с виса)",
    "noteEn": "low block clean (hang clean base)"
   },
   "muscle_clean": {
-   "kind": "movekit",
-   "ref": "power-clean",
-   "video": "movekit/power-clean.mp4",
-   "poster": "movekit/power-clean.webp",
+   "kind": "talktofit",
+   "ref": "power-clean-no-overhead-press",
+   "video": "talktofit/power-clean-no-overhead-press.mp4",
+   "poster": "talktofit/power-clean-no-overhead-press.webp",
    "assets": [
-    "movekit/power-clean.mp4",
-    "movekit/power-clean.webp"
+    "talktofit/power-clean-no-overhead-press.mp4",
+    "talktofit/power-clean-no-overhead-press.webp"
    ],
    "variant": true,
    "note": "силовое взятие (база)",
    "noteEn": "power clean (base)"
   },
   "muscle_snatch": {
-   "kind": "movekit",
+   "kind": "talktofit",
    "ref": "barbell-muscle-snatch",
-   "video": "movekit/barbell-muscle-snatch.mp4",
-   "poster": "movekit/barbell-muscle-snatch.webp",
+   "video": "talktofit/barbell-muscle-snatch.mp4",
+   "poster": "talktofit/barbell-muscle-snatch.webp",
    "assets": [
-    "movekit/barbell-muscle-snatch.mp4",
-    "movekit/barbell-muscle-snatch.webp"
+    "talktofit/barbell-muscle-snatch.mp4",
+    "talktofit/barbell-muscle-snatch.webp"
    ]
   },
   "natural_stone_shoulder": {
@@ -897,13 +884,13 @@
    ]
   },
   "overhead_carry": {
-   "kind": "movekit",
+   "kind": "talktofit",
    "ref": "overhead-hold-with-load",
-   "video": "movekit/overhead-hold-with-load.mp4",
-   "poster": "movekit/overhead-hold-with-load.webp",
+   "video": "talktofit/overhead-hold-with-load.mp4",
+   "poster": "talktofit/overhead-hold-with-load.webp",
    "assets": [
-    "movekit/overhead-hold-with-load.mp4",
-    "movekit/overhead-hold-with-load.webp"
+    "talktofit/overhead-hold-with-load.mp4",
+    "talktofit/overhead-hold-with-load.webp"
    ],
    "variant": true,
    "note": "удержание над головой (база переноски)",
@@ -920,26 +907,26 @@
    ]
   },
   "pause_clean": {
-   "kind": "movekit",
-   "ref": "power-clean",
-   "video": "movekit/power-clean.mp4",
-   "poster": "movekit/power-clean.webp",
+   "kind": "talktofit",
+   "ref": "power-clean-no-overhead-press",
+   "video": "talktofit/power-clean-no-overhead-press.mp4",
+   "poster": "talktofit/power-clean-no-overhead-press.webp",
    "assets": [
-    "movekit/power-clean.mp4",
-    "movekit/power-clean.webp"
+    "talktofit/power-clean-no-overhead-press.mp4",
+    "talktofit/power-clean-no-overhead-press.webp"
    ],
    "variant": true,
    "note": "силовое взятие (база, без паузы)",
    "noteEn": "power clean (base, no pause)"
   },
   "pause_jerk": {
-   "kind": "movekit",
+   "kind": "talktofit",
    "ref": "split-jerk",
-   "video": "movekit/split-jerk.mp4",
-   "poster": "movekit/split-jerk.webp",
+   "video": "talktofit/split-jerk.mp4",
+   "poster": "talktofit/split-jerk.webp",
    "assets": [
-    "movekit/split-jerk.mp4",
-    "movekit/split-jerk.webp"
+    "talktofit/split-jerk.mp4",
+    "talktofit/split-jerk.webp"
    ],
    "variant": true,
    "note": "без паузы (база)",
@@ -1025,13 +1012,13 @@
    ]
   },
   "power_clean": {
-   "kind": "movekit",
-   "ref": "power-clean",
-   "video": "movekit/power-clean.mp4",
-   "poster": "movekit/power-clean.webp",
+   "kind": "talktofit",
+   "ref": "power-clean-no-overhead-press",
+   "video": "talktofit/power-clean-no-overhead-press.mp4",
+   "poster": "talktofit/power-clean-no-overhead-press.webp",
    "assets": [
-    "movekit/power-clean.mp4",
-    "movekit/power-clean.webp"
+    "talktofit/power-clean-no-overhead-press.mp4",
+    "talktofit/power-clean-no-overhead-press.webp"
    ]
   },
   "power_snatch": {
@@ -1045,13 +1032,13 @@
    ]
   },
   "push_jerk": {
-   "kind": "movekit",
+   "kind": "talktofit",
    "ref": "push-jerk",
-   "video": "movekit/push-jerk.mp4",
-   "poster": "movekit/push-jerk.webp",
+   "video": "talktofit/push-jerk.mp4",
+   "poster": "talktofit/push-jerk.webp",
    "assets": [
-    "movekit/push-jerk.mp4",
-    "movekit/push-jerk.webp"
+    "talktofit/push-jerk.mp4",
+    "talktofit/push-jerk.webp"
    ]
   },
   "push_press": {
@@ -1256,27 +1243,24 @@
    ]
   },
   "split_jerk": {
-   "kind": "movekit",
+   "kind": "talktofit",
    "ref": "split-jerk",
-   "video": "movekit/split-jerk.mp4",
-   "poster": "movekit/split-jerk.webp",
+   "video": "talktofit/split-jerk.mp4",
+   "poster": "talktofit/split-jerk.webp",
    "assets": [
-    "movekit/split-jerk.mp4",
-    "movekit/split-jerk.webp"
+    "talktofit/split-jerk.mp4",
+    "talktofit/split-jerk.webp"
    ]
   },
   "split_squat": {
-   "kind": "brick",
-   "ref": "bulgarian_split_squat",
-   "video": "brick/bulgarian_split_squat.mp4",
-   "poster": "brick/bulgarian_split_squat.webp",
+   "kind": "talktofit",
+   "ref": "barbell-split-squat",
+   "video": "talktofit/barbell-split-squat.mp4",
+   "poster": "talktofit/barbell-split-squat.webp",
    "assets": [
-    "brick/bulgarian_split_squat.mp4",
-    "brick/bulgarian_split_squat.webp"
-   ],
-   "variant": true,
-   "note": "с гантелью (база для штанги)",
-   "noteEn": "dumbbell (barbell split squat base)"
+    "talktofit/barbell-split-squat.mp4",
+    "talktofit/barbell-split-squat.webp"
+   ]
   },
   "squat": {
    "kind": "brick",
@@ -1289,30 +1273,24 @@
    ]
   },
   "step_down": {
-   "kind": "brick",
-   "ref": "dumbbell_step_up",
-   "video": "brick/dumbbell_step_up.mp4",
-   "poster": "brick/dumbbell_step_up.webp",
+   "kind": "talktofit",
+   "ref": "single-leg-step-down",
+   "video": "talktofit/single-leg-step-down.mp4",
+   "poster": "talktofit/single-leg-step-down.webp",
    "assets": [
-    "brick/dumbbell_step_up.mp4",
-    "brick/dumbbell_step_up.webp"
-   ],
-   "variant": true,
-   "note": "шаги на тумбу (обратное движение)",
-   "noteEn": "step-ups (reverse movement)"
+    "talktofit/single-leg-step-down.mp4",
+    "talktofit/single-leg-step-down.webp"
+   ]
   },
   "stone_lift": {
-   "kind": "brick",
-   "ref": "atlas_stones",
-   "video": "brick/atlas_stones.mp4",
-   "poster": "brick/atlas_stones.webp",
+   "kind": "clip",
+   "ref": "atlas_stone_stoltman",
+   "video": "clip/atlas_stone_stoltman.mp4",
+   "poster": "clip/atlas_stone_stoltman.webp",
    "assets": [
-    "brick/atlas_stones.mp4",
-    "brick/atlas_stones.webp"
-   ],
-   "variant": true,
-   "note": "камень (база: подъём атлас-камня)",
-   "noteEn": "stone lift (atlas stone base)"
+    "clip/atlas_stone_stoltman.mp4",
+    "clip/atlas_stone_stoltman.webp"
+   ]
   },
   "sumo_dl": {
    "kind": "brick",
@@ -1361,26 +1339,23 @@
    "noteEn": "hanging leg raise (base)"
   },
   "truck_pull": {
-   "kind": "brick",
-   "ref": "sled_drag_harness",
-   "video": "brick/sled_drag_harness.mp4",
-   "poster": "brick/sled_drag_harness.webp",
+   "kind": "clip",
+   "ref": "truck_pull_tula",
+   "video": "clip/truck_pull_tula.mp4",
+   "poster": "clip/truck_pull_tula.webp",
    "assets": [
-    "brick/sled_drag_harness.mp4",
-    "brick/sled_drag_harness.webp"
-   ],
-   "variant": true,
-   "note": "тяга грузовика (база: тяга саней с упряжью)",
-   "noteEn": "truck pull (harness sled drag base)"
+    "clip/truck_pull_tula.mp4",
+    "clip/truck_pull_tula.webp"
+   ]
   },
   "viking_press": {
-   "kind": "movekit",
-   "ref": "machine-front-military-press",
-   "video": "movekit/machine-front-military-press.mp4",
-   "poster": "movekit/machine-front-military-press.webp",
+   "kind": "talktofit",
+   "ref": "machine-plate-loaded-front-military-press",
+   "video": "talktofit/machine-plate-loaded-front-military-press.mp4",
+   "poster": "talktofit/machine-plate-loaded-front-military-press.webp",
    "assets": [
-    "movekit/machine-front-military-press.mp4",
-    "movekit/machine-front-military-press.webp"
+    "talktofit/machine-plate-loaded-front-military-press.mp4",
+    "talktofit/machine-plate-loaded-front-military-press.webp"
    ],
    "variant": true,
    "note": "жим в тренажёре (база)",
@@ -1735,33 +1710,6 @@
    "width": 480,
    "height": 480
   },
-  "brick/bulgarian_split_squat.mp4": {
-   "bytes": 78973,
-   "sha256": "df313239eeaa26f15b10eccd930736479ebca6a62c278c69b49818555b940464",
-   "kind": "brick",
-   "bundle": true,
-   "sourceRef": "dumbbell-bulgarian-split-squat",
-   "sourceFile": "media/ex/bulgarian_split_squat.mp4",
-   "sourceUrl": "https://brickgym.app/media/ex/bulgarian_split_squat.mp4",
-   "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
-   "attribution": "Brick — brickgym.app (3D exercise animation; no watermark)",
-   "width": 720,
-   "height": 720,
-   "durationSec": 3.6
-  },
-  "brick/bulgarian_split_squat.webp": {
-   "bytes": 5200,
-   "sha256": "ee7e53605dcf74a5df1d30043143841357a03b122723cdbceaf45e34f5a8df81",
-   "kind": "poster",
-   "bundle": true,
-   "sourceRef": "dumbbell-bulgarian-split-squat",
-   "sourceFile": "brick/bulgarian_split_squat.mp4",
-   "sourceUrl": "https://brickgym.app/media/ex/bulgarian_split_squat.mp4",
-   "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
-   "attribution": "Brick — brickgym.app (3D exercise animation; no watermark) (poster frame)",
-   "width": 480,
-   "height": 480
-  },
   "brick/clean_deadlift.mp4": {
    "bytes": 121566,
    "sha256": "baa6fc7f8e7d4f8c646ca6a32d77527d51561330c6c9537ed2c02dc5b4c17fb1",
@@ -1865,87 +1813,6 @@
    "sourceRef": "barbell-deficit-deadlift",
    "sourceFile": "brick/deficit_deadlift.mp4",
    "sourceUrl": "https://brickgym.app/media/ex/deficit_deadlift.mp4",
-   "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
-   "attribution": "Brick — brickgym.app (3D exercise animation; no watermark) (poster frame)",
-   "width": 480,
-   "height": 480
-  },
-  "brick/dumbbell_clean.mp4": {
-   "bytes": 150654,
-   "sha256": "d686406ca9545e9bbf39ca30b0f1125b45d1ff8b22400cd09f11d353b4e399a9",
-   "kind": "brick",
-   "bundle": true,
-   "sourceRef": "dumbbell-clean",
-   "sourceFile": "media/ex/dumbbell_clean.mp4",
-   "sourceUrl": "https://brickgym.app/media/ex/dumbbell_clean.mp4",
-   "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
-   "attribution": "Brick — brickgym.app (3D exercise animation; no watermark)",
-   "width": 720,
-   "height": 720,
-   "durationSec": 6.67
-  },
-  "brick/dumbbell_clean.webp": {
-   "bytes": 5546,
-   "sha256": "a9a0722bba97355ecbc9094bc33c2473e6536593ed588b8315c5a31f87d8a2bc",
-   "kind": "poster",
-   "bundle": true,
-   "sourceRef": "dumbbell-clean",
-   "sourceFile": "brick/dumbbell_clean.mp4",
-   "sourceUrl": "https://brickgym.app/media/ex/dumbbell_clean.mp4",
-   "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
-   "attribution": "Brick — brickgym.app (3D exercise animation; no watermark) (poster frame)",
-   "width": 480,
-   "height": 480
-  },
-  "brick/dumbbell_one_arm_shoulder_press.mp4": {
-   "bytes": 32132,
-   "sha256": "ff7e3d09468095b1b96613978f83412dfa798fb2373b7feb8564d13bded4f39b",
-   "kind": "brick",
-   "bundle": true,
-   "sourceRef": "dumbbell-single-arm-shoulder-press",
-   "sourceFile": "media/ex/dumbbell_one_arm_shoulder_press.mp4",
-   "sourceUrl": "https://brickgym.app/media/ex/dumbbell_one_arm_shoulder_press.mp4",
-   "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
-   "attribution": "Brick — brickgym.app (3D exercise animation; no watermark)",
-   "width": 720,
-   "height": 720,
-   "durationSec": 3.2
-  },
-  "brick/dumbbell_one_arm_shoulder_press.webp": {
-   "bytes": 3570,
-   "sha256": "71395c6c5b34c1edb0856557e0d77fc2aabbac862284edaf68a920b5f8ae68d4",
-   "kind": "poster",
-   "bundle": true,
-   "sourceRef": "dumbbell-single-arm-shoulder-press",
-   "sourceFile": "brick/dumbbell_one_arm_shoulder_press.mp4",
-   "sourceUrl": "https://brickgym.app/media/ex/dumbbell_one_arm_shoulder_press.mp4",
-   "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
-   "attribution": "Brick — brickgym.app (3D exercise animation; no watermark) (poster frame)",
-   "width": 480,
-   "height": 480
-  },
-  "brick/dumbbell_step_up.mp4": {
-   "bytes": 88102,
-   "sha256": "00db4175868618d58fb1a5b7314d12c8ce3f61b31124200ed5f67dbe192fe103",
-   "kind": "brick",
-   "bundle": true,
-   "sourceRef": "dumbbell-step-up",
-   "sourceFile": "media/ex/dumbbell_step_up.mp4",
-   "sourceUrl": "https://brickgym.app/media/ex/dumbbell_step_up.mp4",
-   "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
-   "attribution": "Brick — brickgym.app (3D exercise animation; no watermark)",
-   "width": 720,
-   "height": 720,
-   "durationSec": 4
-  },
-  "brick/dumbbell_step_up.webp": {
-   "bytes": 4358,
-   "sha256": "b817d52984cd761b348be95ea52e9a7266f4cf1ee72d2d1a4b90c71076c19a75",
-   "kind": "poster",
-   "bundle": true,
-   "sourceRef": "dumbbell-step-up",
-   "sourceFile": "brick/dumbbell_step_up.mp4",
-   "sourceUrl": "https://brickgym.app/media/ex/dumbbell_step_up.mp4",
    "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
    "attribution": "Brick — brickgym.app (3D exercise animation; no watermark) (poster frame)",
    "width": 480,
@@ -2108,33 +1975,6 @@
    "sourceRef": "kettlebell-swing",
    "sourceFile": "brick/kettlebell_swing.mp4",
    "sourceUrl": "https://brickgym.app/media/ex/kettlebell_swing.mp4",
-   "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
-   "attribution": "Brick — brickgym.app (3D exercise animation; no watermark) (poster frame)",
-   "width": 480,
-   "height": 480
-  },
-  "brick/landmine_linear_jammer.mp4": {
-   "bytes": 101168,
-   "sha256": "32ee297fc13fd733deeec60e2b95b056c6d55421f52332bbfcdce5dd4b574a60",
-   "kind": "brick",
-   "bundle": true,
-   "sourceRef": "barbell-landmine-linear-jammer",
-   "sourceFile": "media/ex/landmine_linear_jammer.mp4",
-   "sourceUrl": "https://brickgym.app/media/ex/landmine_linear_jammer.mp4",
-   "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
-   "attribution": "Brick — brickgym.app (3D exercise animation; no watermark)",
-   "width": 720,
-   "height": 720,
-   "durationSec": 3.2
-  },
-  "brick/landmine_linear_jammer.webp": {
-   "bytes": 6110,
-   "sha256": "e5781649bc9bd21510a083f4cc0c6c8839ad50a5cbd7019618b4ffc2d317057d",
-   "kind": "poster",
-   "bundle": true,
-   "sourceRef": "barbell-landmine-linear-jammer",
-   "sourceFile": "brick/landmine_linear_jammer.mp4",
-   "sourceUrl": "https://brickgym.app/media/ex/landmine_linear_jammer.mp4",
    "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
    "attribution": "Brick — brickgym.app (3D exercise animation; no watermark) (poster frame)",
    "width": 480,
@@ -2680,33 +2520,6 @@
    "width": 480,
    "height": 480
   },
-  "brick/trap_bar_deadlift.mp4": {
-   "bytes": 109184,
-   "sha256": "0b89973b2af2cbcf77433d29eb63299db7db0b4b3873358ba049ea38511a354d",
-   "kind": "brick",
-   "bundle": true,
-   "sourceRef": "trap-bar-deadlift",
-   "sourceFile": "media/ex/trap_bar_deadlift.mp4",
-   "sourceUrl": "https://brickgym.app/media/ex/trap_bar_deadlift.mp4",
-   "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
-   "attribution": "Brick — brickgym.app (3D exercise animation; no watermark)",
-   "width": 720,
-   "height": 720,
-   "durationSec": 3.6
-  },
-  "brick/trap_bar_deadlift.webp": {
-   "bytes": 5546,
-   "sha256": "d9c9aee07abf8c51e2767286531f3aeac46a0a367708e1830e9c92bd1959feed",
-   "kind": "poster",
-   "bundle": true,
-   "sourceRef": "trap-bar-deadlift",
-   "sourceFile": "brick/trap_bar_deadlift.mp4",
-   "sourceUrl": "https://brickgym.app/media/ex/trap_bar_deadlift.mp4",
-   "license": "Brick — brickgym.app (3D exercise animation; personal use, no watermark)",
-   "attribution": "Brick — brickgym.app (3D exercise animation; no watermark) (poster frame)",
-   "width": 480,
-   "height": 480
-  },
   "brick/yoke_walk.mp4": {
    "bytes": 40797,
    "sha256": "87f9ea014278a21b09326808702a2a761cf02a5265ec704778e893cb4eeaacbf",
@@ -2761,213 +2574,167 @@
    "width": 480,
    "height": 480
   },
-  "movekit/barbell-clean-and-jerk.mp4": {
-   "bytes": 132365,
-   "sha256": "ac63bf9b337174c4b5b071ccaebbaa17b5bc1e9230655fc11dbcb8d95b57accd",
-   "kind": "movekit",
+  "clip/atlas_stone_stoltman.mp4": {
+   "bytes": 1185774,
+   "sha256": "8ba2b3520271b66ef035c0605ce9bb40f979760db7db37d7067d0f4dfa2b5eeb",
+   "kind": "clip",
    "bundle": true,
-   "sourceRef": "barbell-clean-and-jerk",
-   "sourceUrl": "https://previews.movekit.com/exercises/barbell-clean-and-jerk/video.mp4",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)",
-   "width": 866,
+   "sourceRef": "04eb07257838ff6181e73db6ff661715 @ 6.2–14.7s",
+   "sourceFile": "rutube:04eb07257838ff6181e73db6ff661715",
+   "sourceUrl": "https://rutube.ru/video/04eb07257838ff6181e73db6ff661715/",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «Tom Stoltman and the 602Lb Atlas Stone | Rogue Record Breakers 2020» — The Wisdom Wonderland (реальный фрагмент 6.2–14.7 с, без звука; атрибуция сохранена)",
+   "width": 854,
    "height": 480,
-   "durationSec": 9.87
+   "durationSec": 8.5
   },
-  "movekit/barbell-clean-and-jerk.webp": {
-   "bytes": 1588,
-   "sha256": "66627cedc1ba8e065c7c3f783360563624149a871109406e9e1f818eec4990bb",
+  "clip/atlas_stone_stoltman.webp": {
+   "bytes": 9092,
+   "sha256": "d1a0336da20d635c7574e67c67b091fc3069281d2774d343e3cf1e8258f04905",
    "kind": "poster",
    "bundle": true,
-   "sourceRef": "barbell-clean-and-jerk",
-   "sourceFile": "movekit/barbell-clean-and-jerk.mp4",
-   "sourceUrl": "https://previews.movekit.com/exercises/barbell-clean-and-jerk/video.mp4",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)",
+   "sourceRef": "04eb07257838ff6181e73db6ff661715 @ 6.2–14.7s",
+   "sourceFile": "clip/atlas_stone_stoltman.mp4",
+   "sourceUrl": "https://rutube.ru/video/04eb07257838ff6181e73db6ff661715/",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «Tom Stoltman and the 602Lb Atlas Stone | Rogue Record Breakers 2020» — The Wisdom Wonderland (реальный фрагмент 6.2–14.7 с, без звука; атрибуция сохранена) (poster frame)",
    "width": 480,
-   "height": 266
+   "height": 270
   },
-  "movekit/barbell-muscle-snatch.mp4": {
-   "bytes": 103570,
-   "sha256": "6d55940afd4c3db83f96e5a1e6b183128ec12969b6cead9bacea5e0313f06f50",
-   "kind": "movekit",
+  "clip/car_deadlift_scl.mp4": {
+   "bytes": 1702760,
+   "sha256": "d867f59098cf768063b391bc9bac16771c1c9f0a339d7d260bec39b0d015bef0",
+   "kind": "clip",
    "bundle": true,
-   "sourceRef": "barbell-muscle-snatch",
-   "sourceUrl": "https://previews.movekit.com/exercises/barbell-muscle-snatch/video.mp4",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)",
-   "width": 866,
-   "height": 480,
-   "durationSec": 5.23
-  },
-  "movekit/barbell-muscle-snatch.webp": {
-   "bytes": 2174,
-   "sha256": "40bb95ab3f31eabd68b53cebc737f0c614d5e26f5738a8f7f974f391d88f4a55",
-   "kind": "poster",
-   "bundle": true,
-   "sourceRef": "barbell-muscle-snatch",
-   "sourceFile": "movekit/barbell-muscle-snatch.mp4",
-   "sourceUrl": "https://previews.movekit.com/exercises/barbell-muscle-snatch/video.mp4",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)",
-   "width": 480,
-   "height": 266
-  },
-  "movekit/hang-clean.mp4": {
-   "bytes": 185909,
-   "sha256": "dfdf6f45c0cb65a6fd1fed0378e1457c4816d2476af020ab23649f0e0c423b10",
-   "kind": "movekit",
-   "bundle": true,
-   "sourceRef": "hang-clean",
-   "sourceUrl": "https://previews.movekit.com/exercises/hang-clean/video.mp4",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)",
-   "width": 866,
-   "height": 480,
-   "durationSec": 6.67
-  },
-  "movekit/hang-clean.webp": {
-   "bytes": 2976,
-   "sha256": "ce2226d9e3a34c37fff6b81fa3b8c843c6952d8e898148b85dba9621d2c080ef",
-   "kind": "poster",
-   "bundle": true,
-   "sourceRef": "hang-clean",
-   "sourceFile": "movekit/hang-clean.mp4",
-   "sourceUrl": "https://previews.movekit.com/exercises/hang-clean/video.mp4",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)",
-   "width": 480,
-   "height": 266
-  },
-  "movekit/machine-front-military-press.mp4": {
-   "bytes": 192593,
-   "sha256": "a6550c0f8112ec062c35118dd9117362812eb939b808988a53513918c770c97c",
-   "kind": "movekit",
-   "bundle": true,
-   "sourceRef": "machine-front-military-press",
-   "sourceUrl": "https://previews.movekit.com/exercises/machine-front-military-press/video.mp4",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)",
-   "width": 866,
-   "height": 480,
-   "durationSec": 7.2
-  },
-  "movekit/machine-front-military-press.webp": {
-   "bytes": 6112,
-   "sha256": "41adcea435334d35e2dbf956d942db5883d17927d07064dc48398d8d5fda2a1e",
-   "kind": "poster",
-   "bundle": true,
-   "sourceRef": "machine-front-military-press",
-   "sourceFile": "movekit/machine-front-military-press.mp4",
-   "sourceUrl": "https://previews.movekit.com/exercises/machine-front-military-press/video.mp4",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)",
-   "width": 480,
-   "height": 266
-  },
-  "movekit/overhead-hold-with-load.mp4": {
-   "bytes": 64107,
-   "sha256": "147f61c217ccf239a673bd2f712d988297679f5653444d7d063262ac69afab14",
-   "kind": "movekit",
-   "bundle": true,
-   "sourceRef": "overhead-hold-with-load",
-   "sourceUrl": "https://previews.movekit.com/exercises/overhead-hold-with-load/video.mp4",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)",
-   "width": 866,
-   "height": 480,
-   "durationSec": 7.73
-  },
-  "movekit/overhead-hold-with-load.webp": {
-   "bytes": 2254,
-   "sha256": "79c95136d0f98e48828e5eb86339cee26e0f6d898b1e8553c9bad197d8536f65",
-   "kind": "poster",
-   "bundle": true,
-   "sourceRef": "overhead-hold-with-load",
-   "sourceFile": "movekit/overhead-hold-with-load.mp4",
-   "sourceUrl": "https://previews.movekit.com/exercises/overhead-hold-with-load/video.mp4",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)",
-   "width": 480,
-   "height": 266
-  },
-  "movekit/power-clean.mp4": {
-   "bytes": 238640,
-   "sha256": "73e2b72acfa9dbcfeaf844d6d29838b77c7286a8ff2ca53670765db51540e8ec",
-   "kind": "movekit",
-   "bundle": true,
-   "sourceRef": "power-clean",
-   "sourceUrl": "https://previews.movekit.com/exercises/power-clean/video.mp4",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)",
-   "width": 866,
-   "height": 480,
-   "durationSec": 9.87
-  },
-  "movekit/power-clean.webp": {
-   "bytes": 2936,
-   "sha256": "0040fc4f2085a86bc063d823b39cff957a1e3a32bd0d9ceb74a4f901319ae8cd",
-   "kind": "poster",
-   "bundle": true,
-   "sourceRef": "power-clean",
-   "sourceFile": "movekit/power-clean.mp4",
-   "sourceUrl": "https://previews.movekit.com/exercises/power-clean/video.mp4",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)",
-   "width": 480,
-   "height": 266
-  },
-  "movekit/push-jerk.mp4": {
-   "bytes": 195992,
-   "sha256": "bc6f06f551c1cbd78cf7d755beb219ca8d46674fc9ea2945e2c874a536ffe73d",
-   "kind": "movekit",
-   "bundle": true,
-   "sourceRef": "push-jerk",
-   "sourceUrl": "https://previews.movekit.com/exercises/push-jerk/video.mp4",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)",
-   "width": 866,
+   "sourceRef": "188432fd3eb0bdeab153b24aaa19093f @ 18–26s",
+   "sourceFile": "rutube:188432fd3eb0bdeab153b24aaa19093f",
+   "sourceUrl": "https://rutube.ru/video/188432fd3eb0bdeab153b24aaa19093f/",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «Российский этап Strongman Champion League «Богатыри мира» в Петрозаводске» — Смартфоны для всех (реальный фрагмент 18–26 с, без звука; атрибуция сохранена)",
+   "width": 854,
    "height": 480,
    "durationSec": 8
   },
-  "movekit/push-jerk.webp": {
-   "bytes": 2568,
-   "sha256": "9ebc78fe4d97a7d0bab222ece668fd57a28c6693e20ae257f7f381b5baac2ce7",
+  "clip/car_deadlift_scl.webp": {
+   "bytes": 26392,
+   "sha256": "da77197af1781987c6b43bc2357c1ee329e9fb89cfb7cf6555cda7a96c1b92a8",
    "kind": "poster",
    "bundle": true,
-   "sourceRef": "push-jerk",
-   "sourceFile": "movekit/push-jerk.mp4",
-   "sourceUrl": "https://previews.movekit.com/exercises/push-jerk/video.mp4",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)",
+   "sourceRef": "188432fd3eb0bdeab153b24aaa19093f @ 18–26s",
+   "sourceFile": "clip/car_deadlift_scl.mp4",
+   "sourceUrl": "https://rutube.ru/video/188432fd3eb0bdeab153b24aaa19093f/",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «Российский этап Strongman Champion League «Богатыри мира» в Петрозаводске» — Смартфоны для всех (реальный фрагмент 18–26 с, без звука; атрибуция сохранена) (poster frame)",
    "width": 480,
-   "height": 266
+   "height": 270
   },
-  "movekit/split-jerk.mp4": {
-   "bytes": 164337,
-   "sha256": "74c7130250dfcf5f22d6435028926d77d4ff2d41ca0a42238e66216c4ffd3dca",
-   "kind": "movekit",
+  "clip/car_deadlift_side_scl.mp4": {
+   "bytes": 1737599,
+   "sha256": "c82e6918fe80960e554b6824984824991945fd97885cae2c8c34ed5c5997f4a1",
+   "kind": "clip",
    "bundle": true,
-   "sourceRef": "split-jerk",
-   "sourceUrl": "https://previews.movekit.com/exercises/split-jerk/video.mp4",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark)",
-   "width": 866,
+   "sourceRef": "188432fd3eb0bdeab153b24aaa19093f @ 37.5–45.5s",
+   "sourceFile": "rutube:188432fd3eb0bdeab153b24aaa19093f",
+   "sourceUrl": "https://rutube.ru/video/188432fd3eb0bdeab153b24aaa19093f/",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «Российский этап Strongman Champion League «Богатыри мира» в Петрозаводске» — Смартфоны для всех (реальный фрагмент 37.5–45.5 с, без звука; атрибуция сохранена)",
+   "width": 854,
    "height": 480,
-   "durationSec": 5.87
+   "durationSec": 7.96
   },
-  "movekit/split-jerk.webp": {
-   "bytes": 2976,
-   "sha256": "7488259f03d312ec42671e1b89fbe184da4c24847ffa480620f1a68cd42c0596",
+  "clip/car_deadlift_side_scl.webp": {
+   "bytes": 24478,
+   "sha256": "e89166f34991976762c8d1e9385620a9be22bcaa237aacb189a688d4405443b4",
    "kind": "poster",
    "bundle": true,
-   "sourceRef": "split-jerk",
-   "sourceFile": "movekit/split-jerk.mp4",
-   "sourceUrl": "https://previews.movekit.com/exercises/split-jerk/video.mp4",
-   "license": "MoveKit preview (3D animation, MoveKit.com watermark; personal use)",
-   "attribution": "MoveKit — movekit.com (3D exercise animation; preview with MoveKit.com watermark) (poster frame)",
+   "sourceRef": "188432fd3eb0bdeab153b24aaa19093f @ 37.5–45.5s",
+   "sourceFile": "clip/car_deadlift_side_scl.mp4",
+   "sourceUrl": "https://rutube.ru/video/188432fd3eb0bdeab153b24aaa19093f/",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «Российский этап Strongman Champion League «Богатыри мира» в Петрозаводске» — Смартфоны для всех (реальный фрагмент 37.5–45.5 с, без звука; атрибуция сохранена) (poster frame)",
    "width": 480,
-   "height": 266
+   "height": 270
+  },
+  "clip/circus_db_romanchuk.mp4": {
+   "bytes": 737139,
+   "sha256": "92fc20993c3697fad5f35840434493f23184a096d4144f2d82c88c7db21cfc01",
+   "kind": "clip",
+   "bundle": true,
+   "sourceRef": "1ffee405cda54a79fcff9a68d9b8d5ea @ 8.5–16.5s",
+   "sourceFile": "rutube:1ffee405cda54a79fcff9a68d9b8d5ea",
+   "sourceUrl": "https://rutube.ru/video/1ffee405cda54a79fcff9a68d9b8d5ea/",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «Сергей Романчук демонстрирует технику подъема гантели/стронгмэн дамбл» — Ежедневные упражнения для этапного роста (реальный фрагмент 8.5–16.5 с, без звука; атрибуция сохранена)",
+   "width": 640,
+   "height": 480,
+   "durationSec": 8
+  },
+  "clip/circus_db_romanchuk.webp": {
+   "bytes": 16510,
+   "sha256": "7af68f0aa9be92b7903e897009f9350deaae16d3145949eb59f963b5c00f9752",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "1ffee405cda54a79fcff9a68d9b8d5ea @ 8.5–16.5s",
+   "sourceFile": "clip/circus_db_romanchuk.mp4",
+   "sourceUrl": "https://rutube.ru/video/1ffee405cda54a79fcff9a68d9b8d5ea/",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «Сергей Романчук демонстрирует технику подъема гантели/стронгмэн дамбл» — Ежедневные упражнения для этапного роста (реальный фрагмент 8.5–16.5 с, без звука; атрибуция сохранена) (poster frame)",
+   "width": 480,
+   "height": 360
+  },
+  "clip/conan_wheel_esm.mp4": {
+   "bytes": 1117801,
+   "sha256": "32f60afdb9d8eeca8ce22588df11f953bd280952989c0a6775c3b4e4f58f6e1f",
+   "kind": "clip",
+   "bundle": true,
+   "sourceRef": "cf0a3eff80535cd5b2ea52124b8fd815 @ 21.5–29.5s",
+   "sourceFile": "rutube:cf0a3eff80535cd5b2ea52124b8fd815",
+   "sourceUrl": "https://rutube.ru/video/cf0a3eff80535cd5b2ea52124b8fd815/",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «NEW Conan's Wheel WORLD RECORD! | Europe's Strongest Man 2023» — Абстрактные Эхо (реальный фрагмент 21.5–29.5 с, без звука; атрибуция сохранена)",
+   "width": 854,
+   "height": 480,
+   "durationSec": 7.96
+  },
+  "clip/conan_wheel_esm.webp": {
+   "bytes": 23256,
+   "sha256": "dce9d74dfe3d837fc3cc6dd269d664506d078bc39675f3971b2340c4c100fdbe",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "cf0a3eff80535cd5b2ea52124b8fd815 @ 21.5–29.5s",
+   "sourceFile": "clip/conan_wheel_esm.mp4",
+   "sourceUrl": "https://rutube.ru/video/cf0a3eff80535cd5b2ea52124b8fd815/",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «NEW Conan's Wheel WORLD RECORD! | Europe's Strongest Man 2023» — Абстрактные Эхо (реальный фрагмент 21.5–29.5 с, без звука; атрибуция сохранена) (poster frame)",
+   "width": 480,
+   "height": 270
+  },
+  "clip/truck_pull_tula.mp4": {
+   "bytes": 1473273,
+   "sha256": "a5a0d04062a9872040c0f8e15c99bc6f52bd0180d6296ee76df9dcb07f1be58e",
+   "kind": "clip",
+   "bundle": true,
+   "sourceRef": "f60df6d8a18b0b621dbacefc220370f0 @ 6.5–14.5s",
+   "sourceFile": "rutube:f60df6d8a18b0b621dbacefc220370f0",
+   "sourceUrl": "https://rutube.ru/video/f60df6d8a18b0b621dbacefc220370f0/",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «Силачи-экстремалы протащили на себе 15-тонную фуру» — телеканал «Первый Тульский» (реальный фрагмент 6.5–14.5 с, без звука; атрибуция сохранена)",
+   "width": 848,
+   "height": 480,
+   "durationSec": 7.96
+  },
+  "clip/truck_pull_tula.webp": {
+   "bytes": 13874,
+   "sha256": "f04a741a087bd30990a8cbe5fdbb2f67945ec1ffd50024982e200c69fdc1c807",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "f60df6d8a18b0b621dbacefc220370f0 @ 6.5–14.5s",
+   "sourceFile": "clip/truck_pull_tula.mp4",
+   "sourceUrl": "https://rutube.ru/video/f60df6d8a18b0b621dbacefc220370f0/",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «Силачи-экстремалы протащили на себе 15-тонную фуру» — телеканал «Первый Тульский» (реальный фрагмент 6.5–14.5 с, без звука; атрибуция сохранена) (poster frame)",
+   "width": 480,
+   "height": 272
   },
   "namnq/abdominal-barbell-rollouts.mp4": {
    "bytes": 519049,
@@ -3710,6 +3477,330 @@
    "attribution": "namnq/workout-free-videos v2.2.0 (CC0-1.0; AI-generated demo reviewed by author; no watermark) (poster frame)",
    "width": 480,
    "height": 270
+  },
+  "talktofit/barbell-clean-and-jerk.mp4": {
+   "bytes": 428654,
+   "sha256": "5e0567c70a62985e2697399eadc55aee5a838fa4c48e01e7d20b8e422625e615",
+   "kind": "talktofit",
+   "bundle": true,
+   "sourceRef": "barbell-clean-and-jerk (male)",
+   "sourceFile": "data/clips/barbell-clean-and-jerk-male.bin",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/barbell-clean-and-jerk-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark)",
+   "width": 720,
+   "height": 720,
+   "durationSec": 8.93
+  },
+  "talktofit/barbell-clean-and-jerk.webp": {
+   "bytes": 4386,
+   "sha256": "019e1700839d9ca196625f8c98cb4c57cb6d4bcf7d33afddf0191f658add2cb0",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "barbell-clean-and-jerk (male)",
+   "sourceFile": "talktofit/barbell-clean-and-jerk.mp4",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/barbell-clean-and-jerk-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark) (poster frame)",
+   "width": 480,
+   "height": 480
+  },
+  "talktofit/barbell-muscle-snatch.mp4": {
+   "bytes": 265085,
+   "sha256": "01cfcd7ff28f2c3fa2385ff841ba85df7f4a2a2b1ade9be475952308a3c88065",
+   "kind": "talktofit",
+   "bundle": true,
+   "sourceRef": "barbell-muscle-snatch (male)",
+   "sourceFile": "data/clips/barbell-muscle-snatch-male.bin",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/barbell-muscle-snatch-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark)",
+   "width": 720,
+   "height": 720,
+   "durationSec": 5.43
+  },
+  "talktofit/barbell-muscle-snatch.webp": {
+   "bytes": 4526,
+   "sha256": "81aa22b702a8c0f0ab9d9c3e3001b8d8ecb3e07054609d8b510d87be49047221",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "barbell-muscle-snatch (male)",
+   "sourceFile": "talktofit/barbell-muscle-snatch.mp4",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/barbell-muscle-snatch-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark) (poster frame)",
+   "width": 480,
+   "height": 480
+  },
+  "talktofit/barbell-split-squat.mp4": {
+   "bytes": 152398,
+   "sha256": "8994b1d2af85013466589f75d44e2bf93ae10e9ed17d00cc53381f133307fe8e",
+   "kind": "talktofit",
+   "bundle": true,
+   "sourceRef": "barbell-split-squat (male)",
+   "sourceFile": "data/clips/barbell-split-squat-male.bin",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/barbell-split-squat-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark)",
+   "width": 720,
+   "height": 720,
+   "durationSec": 3.8
+  },
+  "talktofit/barbell-split-squat.webp": {
+   "bytes": 5836,
+   "sha256": "9928b7e317d2a518d1dba0db31a920a81da896ca522161a36f4ce470d82a72c1",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "barbell-split-squat (male)",
+   "sourceFile": "talktofit/barbell-split-squat.mp4",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/barbell-split-squat-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark) (poster frame)",
+   "width": 480,
+   "height": 480
+  },
+  "talktofit/hang-clean.mp4": {
+   "bytes": 320313,
+   "sha256": "5dd91d7075642ba2c0fa96e078a4a152c50a2aa329424eabd3e0845d755bc792",
+   "kind": "talktofit",
+   "bundle": true,
+   "sourceRef": "hang-clean (male)",
+   "sourceFile": "data/clips/hang-clean-male.bin",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/hang-clean-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark)",
+   "width": 720,
+   "height": 720,
+   "durationSec": 5
+  },
+  "talktofit/hang-clean.webp": {
+   "bytes": 5718,
+   "sha256": "88f48c782d0c808c17718a4f7b255e23ae6be5039d359d31d0a6e64499dda12e",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "hang-clean (male)",
+   "sourceFile": "talktofit/hang-clean.mp4",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/hang-clean-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark) (poster frame)",
+   "width": 480,
+   "height": 480
+  },
+  "talktofit/machine-plate-loaded-front-military-press.mp4": {
+   "bytes": 133982,
+   "sha256": "e552ecd3d2c52fd2e35e28dd893e5fee9c213ccee52278152abb90158c53406e",
+   "kind": "talktofit",
+   "bundle": true,
+   "sourceRef": "machine-plate-loaded-front-military-press (male)",
+   "sourceFile": "data/clips/machine-plate-loaded-front-military-press-male.bin",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/machine-plate-loaded-front-military-press-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark)",
+   "width": 720,
+   "height": 720,
+   "durationSec": 3.4
+  },
+  "talktofit/machine-plate-loaded-front-military-press.webp": {
+   "bytes": 12054,
+   "sha256": "6048c0e3ff60c71d4e111a029377f4a12c4ce6174074d4896c191c1b68d533e8",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "machine-plate-loaded-front-military-press (male)",
+   "sourceFile": "talktofit/machine-plate-loaded-front-military-press.mp4",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/machine-plate-loaded-front-military-press-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark) (poster frame)",
+   "width": 480,
+   "height": 480
+  },
+  "talktofit/overhead-hold-with-load.mp4": {
+   "bytes": 62606,
+   "sha256": "1f832dbdaf0180c728ed770575aa9fcf683fcd23bf229894bd86f677e323fd9b",
+   "kind": "talktofit",
+   "bundle": true,
+   "sourceRef": "overhead-hold-with-load (male)",
+   "sourceFile": "data/clips/overhead-hold-with-load-male.bin",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/overhead-hold-with-load-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark)",
+   "width": 720,
+   "height": 720,
+   "durationSec": 4
+  },
+  "talktofit/overhead-hold-with-load.webp": {
+   "bytes": 5748,
+   "sha256": "7a64853755a81af2dd28c79a0a2027eac58378cc7cef484b21144cbf46d80c4d",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "overhead-hold-with-load (male)",
+   "sourceFile": "talktofit/overhead-hold-with-load.mp4",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/overhead-hold-with-load-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark) (poster frame)",
+   "width": 480,
+   "height": 480
+  },
+  "talktofit/power-clean-no-overhead-press.mp4": {
+   "bytes": 328883,
+   "sha256": "b125323d78fbacd029d1642754d9acbee68ba5567db095f03e3eba33e87b0ade",
+   "kind": "talktofit",
+   "bundle": true,
+   "sourceRef": "power-clean-no-overhead-press (male)",
+   "sourceFile": "data/clips/power-clean-no-overhead-press-male.bin",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/power-clean-no-overhead-press-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark)",
+   "width": 720,
+   "height": 720,
+   "durationSec": 5.57
+  },
+  "talktofit/power-clean-no-overhead-press.webp": {
+   "bytes": 5686,
+   "sha256": "fe354b815e1857e7ad764add4f81b25d84f5c54e883f9e462a58fee5c500c4b4",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "power-clean-no-overhead-press (male)",
+   "sourceFile": "talktofit/power-clean-no-overhead-press.mp4",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/power-clean-no-overhead-press-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark) (poster frame)",
+   "width": 480,
+   "height": 480
+  },
+  "talktofit/push-jerk.mp4": {
+   "bytes": 174776,
+   "sha256": "d55ec337e7c7dd46b6ba12abef3adfdcb211b88afb000fdac69ab6fe38e3870e",
+   "kind": "talktofit",
+   "bundle": true,
+   "sourceRef": "push-jerk (male)",
+   "sourceFile": "data/clips/push-jerk-male.bin",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/push-jerk-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark)",
+   "width": 720,
+   "height": 720,
+   "durationSec": 4.1
+  },
+  "talktofit/push-jerk.webp": {
+   "bytes": 4390,
+   "sha256": "ffb2c49bd8512a80c4472bff2c6e34bd9268acc3dcc0e550b31f87a99a2f1955",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "push-jerk (male)",
+   "sourceFile": "talktofit/push-jerk.mp4",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/push-jerk-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark) (poster frame)",
+   "width": 480,
+   "height": 480
+  },
+  "talktofit/single-arm-landmine-press.mp4": {
+   "bytes": 90764,
+   "sha256": "5f41fccd7d47246068a8b742b48d9ba0aea37dc2b0ce392cda1651464e4bd4dc",
+   "kind": "talktofit",
+   "bundle": true,
+   "sourceRef": "single-arm-landmine-press (male)",
+   "sourceFile": "data/clips/single-arm-landmine-press-male.bin",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/single-arm-landmine-press-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark)",
+   "width": 720,
+   "height": 720,
+   "durationSec": 3.2
+  },
+  "talktofit/single-arm-landmine-press.webp": {
+   "bytes": 6280,
+   "sha256": "a72638cef383f74001f01a85849a1ff44085115360c09bcd812a366b0115796d",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "single-arm-landmine-press (male)",
+   "sourceFile": "talktofit/single-arm-landmine-press.mp4",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/single-arm-landmine-press-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark) (poster frame)",
+   "width": 480,
+   "height": 480
+  },
+  "talktofit/single-leg-step-down.mp4": {
+   "bytes": 141894,
+   "sha256": "26512cb04b05925d2f3c88645e4ad6b4ee77eeab8a3ed88b33d1fac7efeaeaa3",
+   "kind": "talktofit",
+   "bundle": true,
+   "sourceRef": "single-leg-step-down (male)",
+   "sourceFile": "data/clips/single-leg-step-down-male.bin",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/single-leg-step-down-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark)",
+   "width": 720,
+   "height": 720,
+   "durationSec": 4
+  },
+  "talktofit/single-leg-step-down.webp": {
+   "bytes": 4882,
+   "sha256": "b5f37eb87d58e245c6433e85fba787d26e10a735311e827ed8b71b02846042c4",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "single-leg-step-down (male)",
+   "sourceFile": "talktofit/single-leg-step-down.mp4",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/single-leg-step-down-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark) (poster frame)",
+   "width": 480,
+   "height": 480
+  },
+  "talktofit/split-jerk.mp4": {
+   "bytes": 214655,
+   "sha256": "cbf1ef6840acf9d5720aea2a326013b9891f7b130acec31d705d6b5104a3ed8c",
+   "kind": "talktofit",
+   "bundle": true,
+   "sourceRef": "split-jerk (male)",
+   "sourceFile": "data/clips/split-jerk-male.bin",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/split-jerk-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark)",
+   "width": 720,
+   "height": 720,
+   "durationSec": 5
+  },
+  "talktofit/split-jerk.webp": {
+   "bytes": 4598,
+   "sha256": "b855d1f1bc465088c73255757dbe27378911c639936d5b35c4692eb25d8f06f9",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "split-jerk (male)",
+   "sourceFile": "talktofit/split-jerk.mp4",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/split-jerk-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark) (poster frame)",
+   "width": 480,
+   "height": 480
+  },
+  "talktofit/trap-bar-carry.mp4": {
+   "bytes": 174779,
+   "sha256": "78e472ca167cbd0a4b19cf8b308156c6b876dd4238be798544335a14bb1b9cf7",
+   "kind": "talktofit",
+   "bundle": true,
+   "sourceRef": "trap-bar-carry (male)",
+   "sourceFile": "data/clips/trap-bar-carry-male.bin",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/trap-bar-carry-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark)",
+   "width": 720,
+   "height": 720,
+   "durationSec": 2.8
+  },
+  "talktofit/trap-bar-carry.webp": {
+   "bytes": 7158,
+   "sha256": "ddd8bd11edc656171a0772ddd785b5bb10b86b55bec1de7702b0e66ca166bec0",
+   "kind": "poster",
+   "bundle": true,
+   "sourceRef": "trap-bar-carry (male)",
+   "sourceFile": "talktofit/trap-bar-carry.mp4",
+   "sourceUrl": "https://github.com/cihataykas/talktofit-3d-exercises/blob/main/data/clips/trap-bar-carry-male.bin",
+   "license": "TalkToFit 3D Exercises — MIT License (github.com/cihataykas/talktofit-3d-exercises); rendered locally from motion data",
+   "attribution": "TalkToFit 3D Exercises — github.com/cihataykas/talktofit-3d-exercises (MIT; 3D motion data, rendered locally; no watermark) (poster frame)",
+   "width": 480,
+   "height": 480
   }
  }
 }

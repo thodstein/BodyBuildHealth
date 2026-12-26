@@ -422,7 +422,7 @@ async function run() {
       if (!/Йок/.test(detailText) || !/Техника по шагам/.test(detailText)) {
         throw new Error('Библиотека: карточка yoke_walk без техники');
       }
-      // back_squat (namnq, CC0 AI-демо) + brick squat + brick pin_press + movekit split_jerk + brick variant conan_wheel
+      // back_squat (namnq, CC0 AI-демо) + brick squat/pin_press + talktofit split_jerk + clip conan_wheel + brick variant keg_load
       await page.locator('[data-ss="library-search"]').first().fill('присед');
       await page.locator('[data-ss="library-item"][data-ex-id="back_squat"]').first().click();
       await expectMedia(
@@ -449,25 +449,35 @@ async function run() {
         '/exercise-media/brick/pin_presses.webp',
         /3D-анимация упражнения.*Brick — brickgym\.app/,
       );
-      // movekit: олимпийское движение, которого нет в Brick — split_jerk
+      // talktofit: 3D-анимация MIT (бывший MoveKit) — split_jerk
       await page.locator('[data-ss="library-search"]').first().fill('ножницы');
       await page.locator('[data-ss="library-item"][data-ex-id="split_jerk"]').first().click();
       await expectMedia(
         'split_jerk',
-        'movekit',
-        '/exercise-media/movekit/split-jerk.mp4',
-        '/exercise-media/movekit/split-jerk.webp',
-        /3D-анимация упражнения.*MoveKit.*watermark/,
+        'talktofit',
+        '/exercise-media/talktofit/split-jerk.mp4',
+        '/exercise-media/talktofit/split-jerk.webp',
+        /3D-анимация упражнения.*TalkToFit.*MIT/,
       );
-      // brick variant с честным пояснением базы — conan_wheel
+      // clip: реальный видеофрагмент соревнований — conan_wheel
       await page.locator('[data-ss="library-search"]').first().fill('конана');
       await page.locator('[data-ss="library-item"][data-ex-id="conan_wheel"]').first().click();
       await expectMedia(
         'conan_wheel',
+        'clip',
+        '/exercise-media/clip/conan_wheel_esm.mp4',
+        '/exercise-media/clip/conan_wheel_esm.webp',
+        /Видеофрагмент \(реальная съёмка\).*Rutube:.*Conan's Wheel.*реальный фрагмент/,
+      );
+      // brick variant с честным пояснением базы — keg_load (источник для бочки не найден)
+      await page.locator('[data-ss="library-search"]').first().fill('платформу');
+      await page.locator('[data-ss="library-item"][data-ex-id="keg_load"]').first().click();
+      await expectMedia(
+        'keg_load',
         'brick',
-        '/exercise-media/brick/dumbbell_suitcase_carry.mp4',
-        '/exercise-media/brick/dumbbell_suitcase_carry.webp',
-        /3D-анимация упражнения.*Brick — brickgym\.app.*базовая демонстрация.*колесо конана/,
+        '/exercise-media/brick/sandbag_load.mp4',
+        '/exercise-media/brick/sandbag_load.webp',
+        /3D-анимация упражнения.*Brick — brickgym\.app.*базовая демонстрация.*бочк/,
       );
       await assertNoMobileOverflow(page, 'library-media');
       await page.locator('[data-ss="library-back"]').first().click();
