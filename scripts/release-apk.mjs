@@ -26,12 +26,13 @@
  *   npm run release:apk -- --no-push   # версию и тег поставить локально, push вручную
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PKG = join(root, 'package.json');
+const LOCK = join(root, 'package-lock.json');
 const GRADLE = join(root, 'android', 'app', 'build.gradle');
 const REPO = 'https://github.com/thodstein/BodyBuildHealth';
 
@@ -115,7 +116,7 @@ const branch = git(['rev-parse', '--abbrev-ref', 'HEAD']);
 if (branch !== 'main') die(`релиз только с main (сейчас "${branch}")`);
 
 const dirty = git(['status', '--porcelain']).split('\n').filter(Boolean);
-const foreign = dirty.filter((l) => !/ (package\.json|android\/app\/build\.gradle)$/.test(l));
+const foreign = dirty.filter((l) => !/ (package\.json|package-lock\.json|android\/app\/build\.gradle)$/.test(l));
 if (foreign.length > 0) {
   log(`в дереве есть чужие правки (${foreign.length}) — в релиз они НЕ попадут, коммитятся только версии:`);
   for (const l of foreign.slice(0, 5)) log('   ', l.trim());
@@ -134,8 +135,7 @@ if (!codeMatch || !nameMatch) die('в android/app/build.gradle нет versionCod
 
 const remoteTags = remoteReleaseTags();
 const latestRemote = remoteTags.slice().sort(compareVersions).pop() || '';
-const baseVersion =
-  latestRemote && compareVersions(latestRemote, pkgVersion) > 0 ? latestRemote : pkgVersion;
+const baseVersion = latestRemote && compareVersions(latestRemote, pkgVersion) > 0 ? latestRemote : pkgVersion;
 if (baseVersion !== pkgVersion) {
   log(`последний релиз на origin: v${latestRemote} (в package.json ${pkgVersion}) — считаю от него`);
 }
@@ -159,27 +159,29 @@ if (dryRun) {
 }
 
 // ── 2. Правки файлов ─────────────────────────────────────────────────────────
-writeFileSync(
-  PKG,
-  pkgRaw.replace(/^(\s*"version":\s*")[^"]+(")/m, `$1${version}$2`),
-  'utf8',
-);
+writeFileSync(PKG, pkgRaw.replace(/^(\s*"version":\s*")[^"]+(")/m, `$1${version}$2`), 'utf8');
 writeFileSync(
   GRADLE,
   gradleRaw
-    .replace(
-      /^([ \t]*)versionCode[ \t]+\d+([ \t]*)$/m,
-      `$1versionCode ${nextCode}$2`,
-    )
-    .replace(
-      /^([ \t]*)versionName[ \t]+"[^"]+"([ \t]*)$/m,
-      `$1versionName "${version}"$2`,
-    ),
+    .replace(/^([ \t]*)versionCode[ \t]+\d+([ \t]*)$/m, `$1versionCode ${nextCode}$2`)
+    .replace(/^([ \t]*)versionName[ \t]+"[^"]+"([ \t]*)$/m, `$1versionName "${version}"$2`),
   'utf8',
 );
 
+// package-lock.json: корневая версия (top-level и packages[""]) следует за package.json,
+// иначе после релиза SBOM/аудит видят старую версию (как было с v3.0.50 при package.json 3.0.5).
+if (existsSync(LOCK)) {
+  const lockRaw = readFileSync(LOCK, 'utf8');
+  const lock = lockRaw
+    .replace(/^(\s*"version":\s*")[^"]+(")/m, `$1${version}$2`)
+    .replace(/("packages":\s*\{\s*"":\s*\{\s*"name":\s*"[^"]+",\s*"version":\s*")[^"]+(")/, `$1${version}$2`);
+  if (lock !== lockRaw) writeFileSync(LOCK, lock, 'utf8');
+}
+
 // ── 3. Коммит только версий, тег, push ───────────────────────────────────────
-git(['add', 'package.json', 'android/app/build.gradle'], { stdio: 'inherit' });
+const releaseFiles = ['package.json', 'android/app/build.gradle'];
+if (existsSync(LOCK)) releaseFiles.push('package-lock.json');
+git(['add', ...releaseFiles], { stdio: 'inherit' });
 // Чужие правки в индекс не тянем: add указывает файлы явно.
 let hasStaged = true;
 try {
