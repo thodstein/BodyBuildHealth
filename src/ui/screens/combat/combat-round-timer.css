@@ -1,0 +1,397 @@
+/* ==========================================================================
+   combat-round-timer.css — P1-6: таймер раундов / «режим перчаток».
+   Скоуп: только .cb-rt* (не трогает combat-athletic.css и общие стили).
+   Палитра — токены CombatUI: surface-1/2/3, border-subtle/strong, text*,
+   accent-purple/pink, accent, ath-radius*, ath-shadow-card.
+   Режим перчаток (.cb-rt--glove) — крупные цифры/кнопки, минимум лишнего.
+   ========================================================================== */
+
+.cb-rt {
+  --cb-rt-pad: 14px;
+  --cb-rt-clock: 56px;
+  --cb-rt-tap: 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: var(--cb-rt-pad);
+  position: relative;
+  background: var(--surface-1, #12161d);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  border-top: 2px solid var(--accent-purple, #a78bfa);
+  border-radius: var(--ath-radius, 14px);
+  box-shadow: var(--ath-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28));
+  color: var(--text, #f8fafc);
+  font-family: var(
+    --font-main,
+    -apple-system,
+    BlinkMacSystemFont,
+    'SF Pro Display',
+    'SF Pro Text',
+    system-ui,
+    sans-serif
+  );
+}
+
+.cb-rt--glove {
+  --cb-rt-pad: 18px;
+  --cb-rt-clock: 88px;
+  --cb-rt-tap: 72px;
+  gap: 16px;
+  border-top-width: 4px;
+}
+
+.cb-rt button {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.cb-rt button:focus-visible {
+  outline: 2px solid var(--accent, #00e68a);
+  outline-offset: 2px;
+}
+
+.cb-rt button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ── Шапка ─────────────────────────────────────────────────────────────── */
+
+.cb-rt__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.cb-rt__title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cb-rt__kicker {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim, rgba(248, 250, 252, 0.68));
+}
+
+.cb-rt__name {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--text, #f8fafc);
+  overflow-wrap: anywhere;
+}
+
+.cb-rt--glove .cb-rt__name {
+  font-size: 19px;
+}
+
+.cb-rt__tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cb-rt__tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 11px;
+  border-radius: var(--ath-radius-sm, 10px);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16));
+  background: var(--surface-2, #181d26);
+  color: var(--text, #f8fafc);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.15;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease;
+}
+
+.cb-rt__tool[aria-pressed='true'] {
+  background: rgba(167, 139, 250, 0.16);
+  border-color: rgba(167, 139, 250, 0.45);
+  color: var(--accent-purple, #a78bfa);
+}
+
+.cb-rt--glove .cb-rt__tool {
+  min-width: 56px;
+  min-height: 56px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+/* ── Табло ─────────────────────────────────────────────────────────────── */
+
+.cb-rt__stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 10px;
+  border-radius: var(--ath-radius-sm, 10px);
+  background: var(--surface-2, #181d26);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  text-align: center;
+}
+
+.cb-rt__phase {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(167, 139, 250, 0.38);
+  background: rgba(167, 139, 250, 0.14);
+  color: var(--accent-purple, #a78bfa);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.cb-rt__phase[data-phase='work'] {
+  color: var(--accent, #00e68a);
+  border-color: rgba(0, 230, 138, 0.42);
+  background: rgba(0, 230, 138, 0.12);
+}
+
+.cb-rt__phase[data-phase='rest'] {
+  color: var(--info, #1e90ff);
+  border-color: rgba(30, 144, 255, 0.42);
+  background: rgba(30, 144, 255, 0.12);
+}
+
+.cb-rt__phase[data-phase='done'] {
+  color: var(--warning, #ffa502);
+  border-color: rgba(255, 165, 2, 0.42);
+  background: rgba(255, 165, 2, 0.12);
+}
+
+.cb-rt__clock {
+  font-size: var(--cb-rt-clock);
+  font-weight: 900;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text, #f8fafc);
+  max-width: 100%;
+}
+
+.cb-rt--glove .cb-rt__clock {
+  font-size: var(--cb-rt-clock);
+}
+
+.cb-rt__meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary, rgba(248, 250, 252, 0.82));
+}
+
+.cb-rt--glove .cb-rt__meta {
+  font-size: 16px;
+  color: var(--text, #f8fafc);
+}
+
+.cb-rt__bar {
+  width: 100%;
+  height: 10px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--surface-3, #202733);
+  overflow: hidden;
+}
+
+.cb-rt--glove .cb-rt__bar {
+  height: 16px;
+}
+
+.cb-rt__bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-purple, #a78bfa), var(--accent-pink, #f472b6));
+  transition: width 0.2s linear;
+}
+
+/* ── Кнопки управления ─────────────────────────────────────────────────── */
+
+.cb-rt__controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cb-rt--glove .cb-rt__controls {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.cb-rt__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--cb-rt-tap);
+  padding: 12px 10px;
+  border-radius: var(--ath-radius-sm, 10px);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16));
+  background: var(--surface-2, #181d26);
+  color: var(--text, #f8fafc);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    transform 0.08s ease;
+}
+
+.cb-rt__btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.cb-rt__btn--primary {
+  background: var(--accent, #00e68a);
+  border-color: transparent;
+  color: var(--accent-contrast, #06281c);
+}
+
+.cb-rt--glove .cb-rt__btn {
+  min-height: var(--cb-rt-tap);
+  padding: 16px 12px;
+  font-size: 20px;
+}
+
+/* ── Пресеты и заметки ─────────────────────────────────────────────────── */
+
+.cb-rt__presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cb-rt__preset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 11px;
+  border-radius: var(--ath-radius-sm, 10px);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  background: var(--surface-2, #181d26);
+  color: var(--text, #f8fafc);
+  text-align: left;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease;
+}
+
+.cb-rt__preset[aria-pressed='true'] {
+  background: rgba(167, 139, 250, 0.16);
+  border-color: var(--accent-purple, #a78bfa);
+}
+
+.cb-rt__preset small {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-dim, rgba(248, 250, 252, 0.68));
+}
+
+.cb-rt__note {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-dim, rgba(248, 250, 252, 0.68));
+}
+
+.cb-rt__warn {
+  padding: 8px 10px;
+  border-radius: var(--ath-radius-sm, 10px);
+  border: 1px solid rgba(255, 165, 2, 0.42);
+  background: rgba(255, 165, 2, 0.1);
+  color: var(--warning, #ffa502);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.cb-rt__error {
+  padding: 10px 12px;
+  border-radius: var(--ath-radius-sm, 10px);
+  border: 1px solid rgba(255, 71, 87, 0.45);
+  background: rgba(255, 71, 87, 0.1);
+  color: var(--danger, #ff4757);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+/* Screen-reader only: смена фазы/раунда озвучивается без визуального шума. */
+.cb-rt__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Режим перчаток: минимум лишнего (пресеты/заметки/подсказки скрыты). */
+.cb-rt--glove .cb-rt__presets,
+.cb-rt--glove .cb-rt__note,
+.cb-rt--glove .cb-rt__warn,
+.cb-rt--glove .cb-rt__kicker {
+  display: none;
+}
+
+/* Узкие экраны (reflow 320–390): пресеты в одну колонку. */
+@media (max-width: 340px) {
+  .cb-rt__presets {
+    grid-template-columns: 1fr;
+  }
+  .cb-rt__controls {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cb-rt *,
+  .cb-rt *::before,
+  .cb-rt *::after {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within, waitFor } from '@testing-library/react';
 import React from 'react';
 import { CombatConstructor } from '../CombatConstructor';
 import { CombatPlanView } from '../CombatPlanView';
@@ -87,13 +87,16 @@ describe('Combat top home', () => {
 });
 
 describe('Combat exercise library', () => {
-  it('открывается с главной: 86 упражнений, поиск, фильтр, подробности, возврат', () => {
+  it('открывается с главной: 120 упражнений, поиск, фильтр, подробности, возврат', async () => {
     const { container } = render(<CombatConstructor />);
     fireEvent.click(container.querySelector('[data-cb="home-exercises"]')!);
+    await waitFor(() => expect(container.querySelector('[data-cb="exercise-library"]')).toBeTruthy(), {
+      timeout: 15000,
+    });
     const lib = container.querySelector('[data-cb="exercise-library"]') as HTMLElement;
     expect(lib).toBeTruthy();
     const total = listCombatExerciseLibraryIds().length;
-    expect(total).toBe(86);
+    expect(total).toBe(120);
     expect(lib.textContent).toContain(`Показано ${total} из ${total}`);
     const search = lib.querySelector('[data-cb="exercise-search"]') as HTMLInputElement;
     expect(search).toBeTruthy();
@@ -123,9 +126,10 @@ describe('Combat exercise library', () => {
 });
 
 describe('Combat knowledge hub', () => {
-  it('принципы с уровнями/источниками и глоссарий с поиском; возврат на главную', () => {
+  it('принципы с уровнями/источниками и глоссарий с поиском; возврат на главную', async () => {
     const { container } = render(<CombatConstructor />);
     fireEvent.click(container.querySelector('[data-cb="home-knowledge"]')!);
+    await waitFor(() => expect(container.querySelector('[data-cb="knowledge-hub"]')).toBeTruthy(), { timeout: 15000 });
     const hub = container.querySelector('[data-cb="knowledge-hub"]') as HTMLElement;
     expect(hub).toBeTruthy();
     const principles = hub.querySelectorAll('[data-cb="principle-card"]');

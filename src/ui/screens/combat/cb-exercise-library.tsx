@@ -11,6 +11,15 @@ import {
   type CombatExerciseLibraryEntry,
 } from '../../../engines/combat/combat-exercise-library';
 import { COMBAT_GROUP_RU, COMBAT_PATTERN_RU } from '../../../engines/combat/combat-knowledge';
+import type { CombatPlan } from '../../../engines/combat/combat.types';
+import {
+  combatAdmitContextFromPlan,
+  combatExerciseUsage,
+  combatExerciseVideoSport,
+} from '../../../engines/combat/combat-exercise-links';
+import { admitCombatExercise } from '../../../engines/combat/combat-selection';
+import { openVideoLabHub } from '../../../engines/cv/video-hub-bridge';
+import { useCombatI18n } from './combat-i18n';
 import {
   ACCENT,
   ACCENT_SOFT,
@@ -39,10 +48,67 @@ function nameOf(id: string): string {
   return NAME_BY_ID[id] || getCombatExerciseInfo(id).name || id;
 }
 
-export const CbExerciseLibrary: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+const GROUP_EN: Record<string, string> = {
+  chest: 'Chest',
+  back: 'Back',
+  shoulders: 'Shoulders',
+  legs: 'Legs',
+  core: 'Core',
+  neck: 'Neck',
+  grip: 'Grip',
+};
+const PATTERN_EN: Record<string, string> = {
+  horizontal_push: 'Horizontal push',
+  horizontal_pull: 'Horizontal pull',
+  vertical_push: 'Vertical push',
+  vertical_pull: 'Vertical pull',
+  isolation: 'Isolation',
+  squat: 'Squat',
+  lunge: 'Lunge',
+  hinge: 'Hip hinge',
+  plyo: 'Plyometrics',
+  oly: 'Olympic lift',
+  carry: 'Carry',
+  rotation: 'Rotation',
+  anti_rotation: 'Anti-rotation',
+  anti_extension: 'Anti-extension',
+  anti_lateral: 'Anti-lateral',
+  conditioning: 'Conditioning',
+  general: 'General',
+};
+
+export const CbExerciseLibrary: React.FC<{
+  onBack: () => void;
+  /** P1-4: план для «используется в плане» и фильтра по ограничениям. */
+  plan?: CombatPlan | null;
+  /** P1-4: id упражнения из карточки плана — раскрыть карточку. */
+  focusId?: string | null;
+}> = ({ onBack, plan, focusId }) => {
+  const { L, locale } = useCombatI18n();
   const [query, setQuery] = React.useState('');
   const [group, setGroup] = React.useState<string>('all');
   const [expanded, setExpanded] = React.useState<string | null>(null);
+  const [onlyAdmitted, setOnlyAdmitted] = React.useState(false);
+  const admitCtx = React.useMemo(() => combatAdmitContextFromPlan(plan), [plan]);
+
+  React.useEffect(() => {
+    if (!focusId) return;
+    setQuery('');
+    setGroup('all');
+    setOnlyAdmitted(false);
+    setExpanded(focusId);
+    try {
+      const el = typeof document !== 'undefined' ? document.getElementById(`cb-ex-${focusId}`) : null;
+      el?.scrollIntoView?.({ block: 'center' });
+    } catch {
+      /* среда без scrollIntoView */
+    }
+  }, [focusId]);
+
+  const groupLabel = (g: string) =>
+    locale === 'en' ? GROUP_EN[g] || COMBAT_GROUP_RU[g] || g : COMBAT_GROUP_RU[g] || g;
+  const patternLabel = (p: string) =>
+    locale === 'en' ? PATTERN_EN[p] || COMBAT_PATTERN_RU[p] || p : COMBAT_PATTERN_RU[p] || p;
 
   const groupOptions = React.useMemo(() => {
     const counts: Record<string, number> = {};
@@ -57,12 +123,14 @@ export const CbExerciseLibrary: React.FC<{ onBack: () => void }> = ({ onBack }) 
     const q = norm(query);
     return ALL_ENTRIES.filter((e) => {
       if (group !== 'all' && e.group !== group) return false;
+      if (onlyAdmitted && plan && !admitCombatExercise(e.id, admitCtx)) return false;
       if (!q) return true;
       const hay = norm(
         [
           e.name,
           e.id,
           COMBAT_GROUP_RU[e.group] || e.group,
+          GROUP_EN[e.group] || '',
           COMBAT_PATTERN_RU[e.pattern] || e.pattern,
           e.why,
           e.how,
@@ -71,7 +139,7 @@ export const CbExerciseLibrary: React.FC<{ onBack: () => void }> = ({ onBack }) 
       );
       return hay.includes(q);
     });
-  }, [group, query]);
+  }, [group, query, onlyAdmitted, plan, admitCtx]);
 
   return (
     <div
@@ -85,9 +153,14 @@ export const CbExerciseLibrary: React.FC<{ onBack: () => void }> = ({ onBack }) 
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
             <span style={{ fontSize: 15, fontWeight: 900, color: TEXT_1 }}>
-              🏋 Упражнения единоборств · {ALL_ENTRIES.length}
+              {L('🏋 Упражнения единоборств', '🏋 Combat sports exercises')} · {ALL_ENTRIES.length}
             </span>
-            <span style={HINT_SM}>Биомеханика, техника, мышцы, риски, альтернативы и доказательная база — офлайн.</span>
+            <span style={HINT_SM}>
+              {L(
+                'Биомеханика, техника, мышцы, риски, альтернативы и доказательная база — офлайн.',
+                'Biomechanics, technique, muscles, risks, alternatives and evidence — offline.',
+              )}
+            </span>
           </div>
           <button
             type="button"
@@ -95,20 +168,24 @@ export const CbExerciseLibrary: React.FC<{ onBack: () => void }> = ({ onBack }) 
             onClick={onBack}
             style={{ ...BTN_GHOST, minHeight: 44, padding: '10px 12px', fontSize: 12 }}
           >
-            ← К планировщику
+            {L('← К планировщику', '← Back to planner')}
           </button>
         </div>
         <input
           type="search"
           inputMode="search"
-          aria-label="Поиск по упражнениям"
-          placeholder="Поиск: жим, шея, хват, ротация…"
+          aria-label={L('Поиск по упражнениям', 'Search exercises')}
+          placeholder={L('Поиск: жим, шея, хват, ротация…', 'Search: press, neck, grip, rotation…')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           data-cb="exercise-search"
           style={{ ...INPUT, minHeight: 44 }}
         />
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Группа упражнений">
+        <div
+          style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+          role="group"
+          aria-label={L('Группа упражнений', 'Exercise group')}
+        >
           <button
             type="button"
             data-cb="exercise-filter"
@@ -124,7 +201,7 @@ export const CbExerciseLibrary: React.FC<{ onBack: () => void }> = ({ onBack }) 
               fontSize: 12,
             }}
           >
-            Все · {ALL_ENTRIES.length}
+            {L('Все', 'All')} · {ALL_ENTRIES.length}
           </button>
           {groupOptions.map((g) => (
             <button
@@ -143,12 +220,30 @@ export const CbExerciseLibrary: React.FC<{ onBack: () => void }> = ({ onBack }) 
                 fontSize: 12,
               }}
             >
-              {g.label} · {g.count}
+              {groupLabel(g.id)} · {g.count}
             </button>
           ))}
+          {plan && (
+            <button
+              type="button"
+              data-cb="exercise-admitted"
+              aria-pressed={onlyAdmitted}
+              onClick={() => setOnlyAdmitted((v) => !v)}
+              style={{
+                ...(onlyAdmitted
+                  ? { ...BTN_SMALL, background: ACCENT_SOFT, border: `1px solid ${ACCENT}`, color: ACCENT }
+                  : BTN_SMALL),
+                minHeight: 44,
+                padding: '8px 11px',
+                fontSize: 12,
+              }}
+            >
+              {L('✓ Доступно при моих ограничениях', '✓ Available with my restrictions')}
+            </button>
+          )}
         </div>
         <div data-cb="exercise-count" style={{ fontSize: 11, color: TEXT_3, fontWeight: 700 }}>
-          Показано {filtered.length} из {ALL_ENTRIES.length}
+          {L('Показано', 'Shown')} {filtered.length} {L('из', 'of')} {ALL_ENTRIES.length}
         </div>
       </div>
 
@@ -158,16 +253,21 @@ export const CbExerciseLibrary: React.FC<{ onBack: () => void }> = ({ onBack }) 
             🔎
           </span>
           <span style={{ fontSize: 12, color: TEXT_3 }}>
-            Ничего не найдено — измените запрос или выберите другую группу.
+            {L(
+              'Ничего не найдено — измените запрос или выберите другую группу.',
+              'Nothing found — adjust the search or pick another group.',
+            )}
           </span>
         </div>
       ) : (
         filtered.map((e) => {
           const open = expanded === e.id;
           const detailId = `cb-ex-${e.id}-detail`;
+          const usage = combatExerciseUsage(plan, e.id);
           return (
             <div
               key={e.id}
+              id={`cb-ex-${e.id}`}
               className="cb-ex-card"
               data-cb="exercise-card"
               data-ex-id={e.id}
@@ -195,7 +295,7 @@ export const CbExerciseLibrary: React.FC<{ onBack: () => void }> = ({ onBack }) 
                       padding: '3px 7px',
                     }}
                   >
-                    {COMBAT_GROUP_RU[e.group] || e.group}
+                    {groupLabel(e.group)}
                   </span>
                   <span
                     style={{
@@ -207,21 +307,51 @@ export const CbExerciseLibrary: React.FC<{ onBack: () => void }> = ({ onBack }) 
                       padding: '3px 7px',
                     }}
                   >
-                    {COMBAT_PATTERN_RU[e.pattern] || e.pattern}
+                    {patternLabel(e.pattern)}
                   </span>
                 </span>
               </div>
               <div style={{ fontSize: 11.5, color: TEXT_3, lineHeight: 1.45 }}>{e.why}</div>
-              <button
-                type="button"
-                data-cb="exercise-more"
-                aria-expanded={open}
-                aria-controls={detailId}
-                onClick={() => setExpanded(open ? null : e.id)}
-                style={{ ...BTN_SMALL, minHeight: 44, alignSelf: 'flex-start', padding: '8px 12px', fontSize: 12 }}
-              >
-                {open ? 'Свернуть' : 'Подробнее: техника, риски, доказательства'}
-              </button>
+              {plan && (
+                <div data-cb="exercise-usage" style={{ fontSize: 10.5, color: TEXT_3, fontWeight: 700 }}>
+                  {L('В плане:', 'In plan:')}{' '}
+                  {usage.length
+                    ? usage
+                        .slice(0, 4)
+                        .map((u) => `${L('Нед', 'W')}${u.week}·${L('Д', 'D')}${u.day}`)
+                        .join(', ') + (usage.length > 4 ? ` +${usage.length - 4}` : '')
+                    : L('не используется', 'not used')}
+                </div>
+              )}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  data-cb="exercise-more"
+                  aria-expanded={open}
+                  aria-controls={detailId}
+                  onClick={() => setExpanded(open ? null : e.id)}
+                  style={{ ...BTN_SMALL, minHeight: 44, alignSelf: 'flex-start', padding: '8px 12px', fontSize: 12 }}
+                >
+                  {open
+                    ? L('Свернуть', 'Collapse')
+                    : L('Подробнее: техника, риски, доказательства', 'Details: technique, risks, evidence')}
+                </button>
+                <button
+                  type="button"
+                  data-cb="exercise-video"
+                  onClick={() =>
+                    openVideoLabHub({
+                      sport: combatExerciseVideoSport(e),
+                      exercise: e.name,
+                      returnTab: 'planner',
+                      returnLabel: L('Единоборства', 'Combat sports'),
+                    })
+                  }
+                  style={{ ...BTN_SMALL, minHeight: 44, padding: '8px 12px', fontSize: 12 }}
+                >
+                  {L('🎥 Видео-лаборатория (техника)', '🎥 Video lab (technique)')}
+                </button>
+              </div>
               {open && (
                 <div
                   id={detailId}
@@ -240,25 +370,30 @@ export const CbExerciseLibrary: React.FC<{ onBack: () => void }> = ({ onBack }) 
                   }}
                 >
                   <div>
-                    <b style={{ color: ACCENT }}>Как выполнять:</b> {e.how}
+                    <b style={{ color: ACCENT }}>{L('Как выполнять:', 'How to perform:')}</b> {e.how}
                   </div>
                   <div>
-                    <b style={{ color: ACCENT }}>Мышцы:</b> {(e.muscles || []).join(', ') || '—'}
+                    <b style={{ color: ACCENT }}>{L('Мышцы:', 'Muscles:')}</b> {(e.muscles || []).join(', ') || '—'}
                   </div>
                   <div>
-                    <b style={{ color: ACCENT }}>Риски:</b> {(e.risks || []).join('; ') || '—'}
+                    <b style={{ color: ACCENT }}>{L('Риски:', 'Risks:')}</b> {(e.risks || []).join('; ') || '—'}
                   </div>
                   <div>
-                    <b style={{ color: ACCENT }}>Альтернативы:</b>{' '}
+                    <b style={{ color: ACCENT }}>{L('Альтернативы:', 'Alternatives:')}</b>{' '}
                     {(e.alternatives || []).length
                       ? (e.alternatives || []).map(nameOf).join(', ')
-                      : 'подберите доступное упражнение того же паттерна'}
+                      : L(
+                          'подберите доступное упражнение того же паттерна',
+                          'pick an available exercise of the same pattern',
+                        )}
                   </div>
                   <div>
-                    <b style={{ color: ACCENT }}>Доказательность:</b> {e.evidence}
+                    <b style={{ color: ACCENT }}>{L('Доказательность:', 'Evidence:')}</b> {e.evidence}
                   </div>
                   {e.caveat && (
-                    <div style={{ color: 'var(--warning, #ffa502)', fontSize: 11 }}>⚠ Оговорка: {e.caveat}</div>
+                    <div style={{ color: 'var(--warning, #ffa502)', fontSize: 11 }}>
+                      ⚠ {L('Оговорка:', 'Caveat:')} {e.caveat}
+                    </div>
                   )}
                 </div>
               )}

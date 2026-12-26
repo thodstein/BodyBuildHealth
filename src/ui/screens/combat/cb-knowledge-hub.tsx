@@ -22,6 +22,7 @@ import {
   TEXT_1,
   TEXT_3,
 } from './CombatUI';
+import { useCombatI18n } from './combat-i18n';
 
 function norm(s: string): string {
   return String(s || '')
@@ -39,6 +40,7 @@ const LEVEL_COLOR: Record<CombatEvidenceLevel, string> = {
 };
 
 export const CbCombatKnowledgeHub: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+  const { L, locale } = useCombatI18n();
   const [tab, setTab] = React.useState<'principles' | 'glossary'>('principles');
   const [query, setQuery] = React.useState('');
 
@@ -73,11 +75,21 @@ export const CbCombatKnowledgeHub: React.FC<{ onBack: () => void }> = ({ onBack 
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-            <span style={{ fontSize: 15, fontWeight: 900, color: TEXT_1 }}>📘 Методика и источники</span>
-            <span style={HINT_SM}>
-              {COMBAT_PRINCIPLES.length} принципов с уровнями доказательности · {COMBAT_GLOSSARY.length} терминов
-              глоссария · офлайн
+            <span style={{ fontSize: 15, fontWeight: 900, color: TEXT_1 }}>
+              {L('📘 Методика и источники', '📘 Methodology & sources')}
             </span>
+            <span style={HINT_SM}>
+              {COMBAT_PRINCIPLES.length} {L('принципов с уровнями доказательности', 'principles with evidence levels')}{' '}
+              · {COMBAT_GLOSSARY.length} {L('терминов глоссария', 'glossary terms')} · {L('офлайн', 'offline')}
+            </span>
+            {locale === 'en' && (
+              <span
+                data-cb="knowledge-en-note"
+                style={{ fontSize: 10.5, color: 'var(--warning, #ffa502)', lineHeight: 1.4 }}
+              >
+                Methodology/glossary body text is RU-first in this build; navigation and labels are EN.
+              </span>
+            )}
           </div>
           <button
             type="button"
@@ -85,10 +97,14 @@ export const CbCombatKnowledgeHub: React.FC<{ onBack: () => void }> = ({ onBack 
             onClick={onBack}
             style={{ ...BTN_GHOST, minHeight: 44, padding: '10px 12px', fontSize: 12 }}
           >
-            ← К планировщику
+            {L('← К планировщику', '← Back to planner')}
           </button>
         </div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Раздел базы знаний">
+        <div
+          style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
+          role="group"
+          aria-label={L('Раздел базы знаний', 'Knowledge base section')}
+        >
           <button
             type="button"
             data-cb="knowledge-tab"
@@ -102,7 +118,7 @@ export const CbCombatKnowledgeHub: React.FC<{ onBack: () => void }> = ({ onBack 
               minHeight: 44,
             }}
           >
-            Принципы · {COMBAT_PRINCIPLES.length}
+            {L('Принципы', 'Principles')} · {COMBAT_PRINCIPLES.length}
           </button>
           <button
             type="button"
@@ -117,30 +133,35 @@ export const CbCombatKnowledgeHub: React.FC<{ onBack: () => void }> = ({ onBack 
               minHeight: 44,
             }}
           >
-            Глоссарий · {COMBAT_GLOSSARY.length}
+            {L('Глоссарий', 'Glossary')} · {COMBAT_GLOSSARY.length}
           </button>
         </div>
         <input
           type="search"
           inputMode="search"
-          aria-label="Поиск по методике и глоссарию"
-          placeholder={tab === 'principles' ? 'Поиск: тейпер, весогонка, шея, HIIT…' : 'Поиск термина: RIR, MEV, ACWR…'}
+          aria-label={L('Поиск по методике и глоссарию', 'Search methodology and glossary')}
+          placeholder={
+            tab === 'principles'
+              ? L('Поиск: тейпер, весогонка, шея, HIIT…', 'Search: taper, weight cut, neck, HIIT…')
+              : L('Поиск термина: RIR, MEV, ACWR…', 'Search term: RIR, MEV, ACWR…')
+          }
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           data-cb="knowledge-search"
           style={{ ...INPUT, minHeight: 44 }}
         />
         <div data-cb="knowledge-count" style={{ fontSize: 11, color: TEXT_3, fontWeight: 700 }}>
+          {L('Показано', 'Shown')}{' '}
           {tab === 'principles'
-            ? `Показано ${principles.length} из ${COMBAT_PRINCIPLES.length}`
-            : `Показано ${glossary.length} из ${COMBAT_GLOSSARY.length}`}
+            ? `${principles.length} ${L('из', 'of')} ${COMBAT_PRINCIPLES.length}`
+            : `${glossary.length} ${L('из', 'of')} ${COMBAT_GLOSSARY.length}`}
         </div>
       </div>
 
       {tab === 'principles' ? (
         principles.length === 0 ? (
           <div style={{ ...CARD, padding: 14, textAlign: 'center', fontSize: 12, color: TEXT_3 }}>
-            Ничего не найдено — измените запрос.
+            {L('Ничего не найдено — измените запрос.', 'Nothing found — adjust the search.')}
           </div>
         ) : (
           principles.map((p) => {
@@ -175,7 +196,7 @@ export const CbCombatKnowledgeHub: React.FC<{ onBack: () => void }> = ({ onBack 
                 <div style={{ fontSize: 12, color: TEXT_1, opacity: 0.88, lineHeight: 1.5 }}>{p.text}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                   <span style={{ fontSize: 10, color: ACCENT, fontWeight: 800, letterSpacing: 0.3 }}>
-                    ИСТОЧНИКИ · {COMBAT_EVIDENCE_LEVEL_RU[p.level]}
+                    {L('ИСТОЧНИКИ', 'SOURCES')} · {COMBAT_EVIDENCE_LEVEL_RU[p.level]}
                   </span>
                   {p.sources.map((s) => (
                     <span
@@ -205,7 +226,7 @@ export const CbCombatKnowledgeHub: React.FC<{ onBack: () => void }> = ({ onBack 
         )
       ) : glossary.length === 0 ? (
         <div style={{ ...CARD, padding: 14, textAlign: 'center', fontSize: 12, color: TEXT_3 }}>
-          Ничего не найдено — измените запрос.
+          {L('Ничего не найдено — измените запрос.', 'Nothing found — adjust the search.')}
         </div>
       ) : (
         glossary.map((g) => (

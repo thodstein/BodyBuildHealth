@@ -135,6 +135,42 @@ function defaultStorage(): Storage | null {
   }
 }
 
+/** P0-2: чтение последней запущенной сессии (origin) — возврат в план на нужной неделе/дне. */
+export function readCombatSessionOrigin(storage?: Storage | null): CombatSessionOrigin | null {
+  const store = storage === undefined ? defaultStorage() : storage;
+  if (!store) return null;
+  try {
+    const raw = store.getItem(COMBAT_SESSION_ORIGIN_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (!obj || typeof obj !== 'object') return null;
+    const planId = typeof obj.planId === 'string' ? obj.planId.trim() : '';
+    const week = Math.trunc(Number(obj.week));
+    const dayIndex = Math.trunc(Number(obj.dayIndex));
+    const savedAt = Number(obj.savedAt);
+    if (!planId || !(week >= 1) || !(dayIndex >= 0) || !Number.isFinite(savedAt)) return null;
+    return {
+      planId,
+      week,
+      dayIndex,
+      dayLabel: typeof obj.dayLabel === 'string' ? obj.dayLabel : '',
+      savedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearCombatSessionOrigin(storage?: Storage | null): void {
+  const store = storage === undefined ? defaultStorage() : storage;
+  if (!store) return;
+  try {
+    store.removeItem(COMBAT_SESSION_ORIGIN_KEY);
+  } catch {
+    /* приватный режим/квота — не критично */
+  }
+}
+
 /**
  * Опубликовать неделю плана и закрепить день для плеера.
  *

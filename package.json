@@ -24,6 +24,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:biomechanics": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run src/engines/biomechanics src/ui/screens/TrainingScreen_parts/__tests__/biomechanics-lab-hub.test.tsx src/ui/screens/TrainingScreen_parts/__tests__/biomechanics-motion-sim.test.tsx src/ui/screens/TrainingScreen_parts/__tests__/biomechanics-video-studio.test.tsx src/ui/screens/TrainingScreen_parts/__tests__/biomechanics-poses-panel.test.tsx src/ui/screens/TrainingScreen_parts/__tests__/biomechanics-open-anatomy.test.tsx --pool=forks --poolOptions.forks.maxForks=1 --poolOptions.forks.minForks=1",
+    "test:combat": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run src/engines/combat/__tests__ src/ui/screens/combat/__tests__ --pool=forks --poolOptions.forks.maxForks=1 --poolOptions.forks.minForks=1",
     "test:watch": "vitest",
     "build:biomechanics-assets": "node scripts/build-biomechanics-assets.mjs && node scripts/build-biomechanics-exercises.mjs",
     "verify:biomechanics": "node scripts/he-verify.mjs biomechanics",
@@ -51,6 +52,7 @@
     "e2e:nutrition": "node e2e/nutrition-planner-smoke.mjs",
     "e2e:ta-planner": "node e2e/ta-planner-smoke.mjs",
     "e2e:manual": "node e2e/manual-planner-smoke.mjs",
+    "e2e:combat": "node e2e/combat-planner-smoke.mjs",
     "release:apk": "node scripts/release-apk.mjs",
     "postinstall": "node scripts/sync-ocr-assets.mjs && node scripts/sync-mediapipe-assets.mjs"
   },

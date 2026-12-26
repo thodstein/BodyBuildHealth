@@ -4,15 +4,342 @@
  * Раньше выбор билд-настроек был необратим: пересобрал — прошлый вариант
  * исчез, сравнить было не с чем. Теперь вариант можно сохранить, сравнить
  * по ключевым входам и вернуть план как было.
+ *
+ * P1-7: добавлена сводная таблица метрик (недели/сессии/сеты/тоннаж, фазы,
+ * разгрузки/таперы, impact load, старт/бой, стиль/дисциплина/цель) с
+ * направлением изменений и честными «нет данных» для отсутствующих полей.
  */
 import React, { useState } from 'react';
-import { SectionCard, InfoBanner, Highlight, Badge, BTN_SMALL } from './CombatUI';
+import { SectionCard, InfoBanner, Highlight, Badge, BTN_SMALL, TEXT_2, TEXT_3 } from './CombatUI';
 import {
-  loadCombatVariants, addCombatVariant, removeCombatVariant, diffCombatVariants,
-  type CombatVariant, COMBAT_VARIANTS_CAP,
+  loadCombatVariants,
+  addCombatVariant,
+  removeCombatVariant,
+  diffCombatVariants,
+  compareCombatVariantMetrics,
+  type CombatVariant,
+  type CombatVariantMetricRow,
+  COMBAT_VARIANTS_CAP,
 } from '../../../engines/combat/combat-variants';
 import type { CombatPlan } from '../../../engines/combat/combat.types';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
+
+const METRIC_GROUP_TITLE: Record<CombatVariantMetricRow['group'], string> = {
+  summary: 'Сводка',
+  phases: 'Фазы и разгрузки',
+  impact: 'Ударная нагрузка',
+  context: 'Контекст плана',
+};
+
+const AB_GRID = 'minmax(92px, 1.3fr) minmax(60px, 1fr) minmax(60px, 1fr) minmax(76px, 0.95fr)';
+const CHANGED_BG = 'rgba(167,139,250,0.12)';
+const CHANGED_BORDER = '1px solid rgba(167,139,250,0.30)';
+const MISSING_CELL = 'нет данных';
+
+const HEADER_CELL: React.CSSProperties = {
+  fontSize: 9.5,
+  fontWeight: 700,
+  color: TEXT_3,
+  textTransform: 'uppercase',
+  letterSpacing: 0.4,
+  lineHeight: 1.3,
+  overflowWrap: 'anywhere',
+};
+
+const CELL_TEXT: React.CSSProperties = {
+  fontSize: 11.5,
+  color: 'var(--text, #f8fafc)',
+  fontWeight: 600,
+  fontVariantNumeric: 'tabular-nums',
+  lineHeight: 1.35,
+  overflowWrap: 'anywhere',
+};
+
+function directionText(r: CombatVariantMetricRow): string {
+  if (r.missing) return 'нет данных';
+  if (r.direction === 'more') return r.delta != null ? `↑ больше (+${r.delta})` : '↑ больше';
+  if (r.direction === 'less') return r.delta != null ? `↓ меньше (${r.delta})` : '↓ меньше';
+  if (r.direction === 'equal') return '= равно';
+  return r.changed ? '≠ изменено' : '= равно';
+}
+
+function directionColor(r: CombatVariantMetricRow): string {
+  if (r.missing) return TEXT_3;
+  if (r.direction === 'more') return 'var(--accent-purple, #a78bfa)';
+  if (r.direction === 'less') return 'var(--accent-pink, #f472b6)';
+  if (r.direction === 'equal') return TEXT_3;
+  return 'var(--warning, #ffa502)';
+}
+
+const MetricsTableAB: React.FC<{ a: CombatVariant; b: CombatVariant; rows: CombatVariantMetricRow[] }> = ({
+  a,
+  b,
+  rows,
+}) => {
+  let prevGroup: CombatVariantMetricRow['group'] | null = null;
+  return (
+    <div
+      data-cb="variant-metrics"
+      role="region"
+      aria-label="Сводка метрик A/B"
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 6,
+        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+        padding: 10,
+        borderRadius: 'var(--ath-radius-sm, 10px)',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+      }}
+    >
+      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>📊 Сводка метрик A/B</div>
+      <div
+        role="table"
+        aria-label="Сравнение метрик вариантов A и B"
+        style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+      >
+        <div role="row" style={{ display: 'grid', gridTemplateColumns: AB_GRID, gap: 6, padding: '0 6px' }}>
+          <span role="columnheader" style={HEADER_CELL}>
+            Метрика
+          </span>
+          <span role="columnheader" style={HEADER_CELL}>
+            {`A · ${a.name}`}
+          </span>
+          <span role="columnheader" style={HEADER_CELL}>
+            {`B · ${b.name}`}
+          </span>
+          <span role="columnheader" style={HEADER_CELL}>
+            Δ
+          </span>
+        </div>
+        {rows.map((r) => {
+          const showGroup = r.group !== prevGroup;
+          prevGroup = r.group;
+          return (
+            <React.Fragment key={r.key}>
+              {showGroup && (
+                <div
+                  data-cb="variant-metric-group"
+                  style={{
+                    fontSize: 9.5,
+                    fontWeight: 700,
+                    color: TEXT_3,
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.5,
+                    padding: '4px 6px 0',
+                  }}
+                >
+                  {METRIC_GROUP_TITLE[r.group]}
+                </div>
+              )}
+              <div
+                role="row"
+                data-cb="variant-metric-row"
+                data-metric={r.key}
+                data-group={r.group}
+                data-changed={r.changed ? 'true' : 'false'}
+                data-direction={r.direction}
+                data-missing={r.missing ? 'true' : 'false'}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: AB_GRID,
+                  gap: 6,
+                  alignItems: 'start',
+                  padding: '5px 6px',
+                  borderRadius: 'var(--ath-radius-sm, 10px)',
+                  background: r.changed ? CHANGED_BG : 'transparent',
+                  border: r.changed ? CHANGED_BORDER : '1px solid transparent',
+                }}
+              >
+                <span role="cell" style={{ fontSize: 11, color: TEXT_2, lineHeight: 1.35 }}>
+                  {r.label}
+                </span>
+                <span role="cell" style={{ ...CELL_TEXT, color: r.a === '—' ? TEXT_3 : CELL_TEXT.color }}>
+                  {r.a}
+                </span>
+                <span role="cell" style={{ ...CELL_TEXT, color: r.b === '—' ? TEXT_3 : CELL_TEXT.color }}>
+                  {r.b}
+                </span>
+                <span
+                  role="cell"
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: directionColor(r),
+                    lineHeight: 1.35,
+                    overflowWrap: 'anywhere',
+                  }}
+                >
+                  {directionText(r)}
+                </span>
+              </div>
+            </React.Fragment>
+          );
+        })}
+      </div>
+      <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.4 }}>
+        «—» / «нет данных» — поле отсутствует в сохранённом варианте и не додумывается.
+      </div>
+    </div>
+  );
+};
+
+const MetricsTableAll: React.FC<{
+  base: CombatVariant;
+  columns: CombatVariant[];
+  comparisons: CombatVariantMetricRow[][];
+  canPickAb: boolean;
+  onPickAb: () => void;
+}> = ({ base, columns, comparisons, canPickAb, onPickAb }) => {
+  const rows = comparisons[0] || [];
+  const grid = `minmax(92px, 1.2fr) repeat(${columns.length}, minmax(104px, 1fr))`;
+  let prevGroup: CombatVariantMetricRow['group'] | null = null;
+  return (
+    <div
+      data-cb="variant-metrics-all"
+      role="region"
+      aria-label="Сводка метрик всех вариантов"
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 6,
+        background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+        padding: 10,
+        borderRadius: 'var(--ath-radius-sm, 10px)',
+        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #f8fafc)', flex: '1 1 140px' }}>
+          📊 Сводка метрик всех вариантов
+        </div>
+        {canPickAb && (
+          <button
+            type="button"
+            data-cb="variant-compare-metrics"
+            onClick={onPickAb}
+            style={{
+              ...BTN_SMALL,
+              minHeight: 44,
+              padding: '8px 12px',
+              fontSize: 12,
+              background: 'rgba(167,139,250,0.16)',
+              color: 'var(--accent-purple, #a78bfa)',
+              border: '0.5px solid rgba(167,139,250,0.26)',
+            }}
+          >
+            ⚖ Сравнить метрики A/B
+          </button>
+        )}
+      </div>
+      <div style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.4 }}>
+        База сравнения: «{base.name}». Изменения относительно базы подсвечены; «нет данных» — поле отсутствует.
+      </div>
+      <div style={{ overflowX: 'auto' }}>
+        <div
+          role="table"
+          aria-label="Сводная таблица метрик вариантов"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+            minWidth: 92 + columns.length * 110,
+          }}
+        >
+          <div role="row" style={{ display: 'grid', gridTemplateColumns: grid, gap: 6, padding: '0 6px' }}>
+            <span role="columnheader" style={HEADER_CELL}>
+              Метрика
+            </span>
+            {columns.map((v) => (
+              <span key={v.id} role="columnheader" data-variant-id={v.id} style={HEADER_CELL}>
+                {v.id === base.id ? `★ ${v.name}` : v.name}
+              </span>
+            ))}
+          </div>
+          {rows.map((r, ri) => {
+            const showGroup = r.group !== prevGroup;
+            prevGroup = r.group;
+            return (
+              <React.Fragment key={r.key}>
+                {showGroup && (
+                  <div
+                    data-cb="variant-metric-group"
+                    style={{
+                      fontSize: 9.5,
+                      fontWeight: 700,
+                      color: TEXT_3,
+                      textTransform: 'uppercase',
+                      letterSpacing: 0.5,
+                      padding: '4px 6px 0',
+                    }}
+                  >
+                    {METRIC_GROUP_TITLE[r.group]}
+                  </div>
+                )}
+                <div
+                  role="row"
+                  data-cb="variant-metric-all-row"
+                  data-metric={r.key}
+                  data-group={r.group}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: grid,
+                    gap: 6,
+                    alignItems: 'start',
+                    padding: '5px 6px',
+                    borderRadius: 'var(--ath-radius-sm, 10px)',
+                    border: '1px solid transparent',
+                  }}
+                >
+                  <span role="cell" style={{ fontSize: 11, color: TEXT_2, lineHeight: 1.35 }}>
+                    {r.label}
+                  </span>
+                  {columns.map((v, ci) => {
+                    const cr = comparisons[ci]?.[ri] || r;
+                    const isBase = v.id === base.id;
+                    const value = isBase ? cr.a : cr.b;
+                    const cellMissing = value === '—';
+                    const changed = !isBase && cr.changed;
+                    const arrow = changed ? (cr.direction === 'more' ? '↑' : cr.direction === 'less' ? '↓' : '≠') : '';
+                    return (
+                      <span
+                        key={v.id}
+                        role="cell"
+                        data-cb="variant-metric-all-cell"
+                        data-variant-id={v.id}
+                        data-metric={r.key}
+                        data-changed={changed ? 'true' : 'false'}
+                        data-direction={isBase ? 'none' : cr.direction}
+                        data-missing={cellMissing ? 'true' : 'false'}
+                        title={changed ? directionText(cr) : undefined}
+                        style={{
+                          ...CELL_TEXT,
+                          color: cellMissing ? TEXT_3 : CELL_TEXT.color,
+                          fontWeight: cellMissing ? 500 : 600,
+                          padding: changed ? '2px 4px' : 0,
+                          borderRadius: changed ? 6 : 0,
+                          background: changed ? CHANGED_BG : 'transparent',
+                          border: changed ? '1px solid rgba(167,139,250,0.26)' : '1px solid transparent',
+                        }}
+                      >
+                        {cellMissing ? MISSING_CELL : value}
+                        {arrow && (
+                          <span aria-hidden style={{ marginLeft: 4, fontWeight: 800, color: directionColor(cr) }}>
+                            {arrow}
+                          </span>
+                        )}
+                      </span>
+                    );
+                  })}
+                </div>
+              </React.Fragment>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const CbVariants: React.FC<{
   plan: CombatPlan;
@@ -20,15 +347,47 @@ export const CbVariants: React.FC<{
   onRestore: (variant: CombatVariant) => void;
   onMsg?: (m: string) => void;
 }> = ({ plan, onRestore, onMsg }) => {
-  const [list, setList] = React.useState<CombatVariant[]>(() => { try { return loadCombatVariants(); } catch { return []; } });
+  const [list, setList] = React.useState<CombatVariant[]>(() => {
+    try {
+      return loadCombatVariants();
+    } catch {
+      return [];
+    }
+  });
   const [name, setName] = useState('');
   const [cmp, setCmp] = useState<[string | null, string | null]>([null, null]);
   const [nonce, setNonce] = useState(0);
-  const refresh = () => { try { setList(loadCombatVariants()); } catch { /* пусто */ } setNonce(n => n + 1); };
+  const refresh = () => {
+    try {
+      setList(loadCombatVariants());
+    } catch {
+      /* пусто */
+    }
+    setNonce((n) => n + 1);
+  };
 
-  const a = list.find(v => v.id === cmp[0]) || null;
-  const b = list.find(v => v.id === cmp[1]) || null;
+  const a = list.find((v) => v.id === cmp[0]) || null;
+  const b = list.find((v) => v.id === cmp[1]) || null;
   const rows = a && b ? diffCombatVariants(a, b) : [];
+  const metricRows = a && b ? compareCombatVariantMetrics(a, b) : [];
+  const allBase = a || b || list[0] || null;
+  const allColumns = allBase ? [allBase, ...list.filter((v) => v.id !== allBase.id)] : [];
+  const allComparisons = allBase ? allColumns.map((v) => compareCombatVariantMetrics(allBase, v)) : [];
+
+  const pickAb = () => {
+    if (list.length < 2) return;
+    let nextA = cmp[0] && list.some((v) => v.id === cmp[0]) ? cmp[0] : null;
+    let nextB = cmp[1] && list.some((v) => v.id === cmp[1]) ? cmp[1] : null;
+    if (!nextA && !nextB) {
+      nextA = list[0].id;
+      nextB = list.find((v) => v.id !== nextA)?.id || null;
+    } else if (!nextA) {
+      nextA = list.find((v) => v.id !== nextB)?.id || null;
+    } else if (!nextB) {
+      nextB = list.find((v) => v.id !== nextA)?.id || null;
+    }
+    if (nextA && nextB) setCmp([nextA, nextB]);
+  };
 
   return (
     <SectionCard icon="🔀" title="A/B варианты сборки" subtitle={`${list.length} из ${COMBAT_VARIANTS_CAP} сохранено`}>
@@ -38,23 +397,66 @@ export const CbVariants: React.FC<{
             aria-label="Название варианта"
             placeholder="Название варианта"
             value={name}
-            onChange={e => setName(e.target.value)}
-            style={{ flex: '1 1 140px', minWidth: 120, minHeight: 44, padding: '10px 12px', fontSize: 16, borderRadius: 'var(--ath-radius-sm, 10px)', background: 'var(--surface-subtle, rgba(255,255,255,0.045))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)' }}
+            onChange={(e) => setName(e.target.value)}
+            style={{
+              flex: '1 1 140px',
+              minWidth: 120,
+              minHeight: 44,
+              padding: '10px 12px',
+              fontSize: 16,
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              color: 'var(--text, #f8fafc)',
+            }}
           />
           <button
             data-cb="variant-save"
-            onClick={() => { try { setList(addCombatVariant(plan, name)); setName(''); refresh(); onMsg?.('💾 Вариант сохранён'); } catch { onMsg?.('⚠ Не удалось сохранить вариант'); } }}
-            style={{ ...BTN_SMALL, minHeight: 44, background: 'rgba(167,139,250,0.16)', color: 'var(--accent-purple, #a78bfa)', border: '0.5px solid rgba(167,139,250,0.26)' }}
-          >💾 Сохранить вариант</button>
+            onClick={() => {
+              try {
+                setList(addCombatVariant(plan, name));
+                setName('');
+                refresh();
+                onMsg?.('💾 Вариант сохранён');
+              } catch {
+                onMsg?.('⚠ Не удалось сохранить вариант');
+              }
+            }}
+            style={{
+              ...BTN_SMALL,
+              minHeight: 44,
+              background: 'rgba(167,139,250,0.16)',
+              color: 'var(--accent-purple, #a78bfa)',
+              border: '0.5px solid rgba(167,139,250,0.26)',
+            }}
+          >
+            💾 Сохранить вариант
+          </button>
         </div>
 
         {!list.length && (
-          <InfoBanner tone="info">Вариантов пока нет. Сохраните текущую сборку, чтобы вернуться к ней позже и сравнить с другой.</InfoBanner>
+          <InfoBanner tone="info">
+            Вариантов пока нет. Сохраните текущую сборку, чтобы вернуться к ней позже и сравнить с другой.
+          </InfoBanner>
         )}
 
-        {list.map(v => (
-          <div key={v.id} style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', background: 'var(--surface-subtle, rgba(255,255,255,0.045))', padding: '8px 10px', borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
-            <span style={{ fontSize: 11.5, color: 'var(--text, #f8fafc)', fontWeight: 700, flex: '1 1 120px' }}>{v.name}</span>
+        {list.map((v) => (
+          <div
+            key={v.id}
+            style={{
+              display: 'flex',
+              gap: 6,
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              padding: '8px 10px',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            }}
+          >
+            <span style={{ fontSize: 11.5, color: 'var(--text, #f8fafc)', fontWeight: 700, flex: '1 1 120px' }}>
+              {v.name}
+            </span>
             <Badge>{v.inputs.weeks}нд</Badge>
             <Badge>{ruCount(v.totalSets, RU_SETS)}</Badge>
             {v.hasFight && <Badge color="var(--danger, #ff4757)">бой</Badge>}
@@ -64,50 +466,138 @@ export const CbVariants: React.FC<{
               aria-label={`Сравнить ${v.name} как A`}
               aria-pressed={cmp[0] === v.id}
               onClick={() => setCmp([cmp[0] === v.id ? null : v.id, cmp[1]])}
-              style={{ ...BTN_SMALL, minHeight: 44, padding: '8px 12px', fontSize: 12, background: cmp[0] === v.id ? 'rgba(52,199,89,0.18)' : 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}
-            >A</button>
+              style={{
+                ...BTN_SMALL,
+                minHeight: 44,
+                padding: '8px 12px',
+                fontSize: 12,
+                background: cmp[0] === v.id ? 'rgba(52,199,89,0.18)' : 'var(--surface-2, #181d26)',
+                color: 'var(--text, #f8fafc)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              }}
+            >
+              A
+            </button>
             <button
               data-cb="variant-compare"
               aria-label={`Сравнить ${v.name} как B`}
               aria-pressed={cmp[1] === v.id}
               onClick={() => setCmp([cmp[0], cmp[1] === v.id ? null : v.id])}
-              style={{ ...BTN_SMALL, minHeight: 44, padding: '8px 12px', fontSize: 12, background: cmp[1] === v.id ? 'rgba(96,165,250,0.18)' : 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}
-            >B</button>
+              style={{
+                ...BTN_SMALL,
+                minHeight: 44,
+                padding: '8px 12px',
+                fontSize: 12,
+                background: cmp[1] === v.id ? 'rgba(96,165,250,0.18)' : 'var(--surface-2, #181d26)',
+                color: 'var(--text, #f8fafc)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              }}
+            >
+              B
+            </button>
             <button
               data-cb="variant-restore"
               aria-label={`Вернуть ${v.name}`}
-              onClick={() => { onRestore(v); onMsg?.(`↩ Вариант «${v.name}» восстановлен`); }}
-              style={{ ...BTN_SMALL, minHeight: 44, padding: '8px 12px', fontSize: 12, background: 'rgba(167,139,250,0.16)', color: 'var(--accent-purple, #a78bfa)', border: '0.5px solid rgba(167,139,250,0.24)' }}
-            >↩ Вернуть</button>
+              onClick={() => {
+                onRestore(v);
+                onMsg?.(`↩ Вариант «${v.name}» восстановлен`);
+              }}
+              style={{
+                ...BTN_SMALL,
+                minHeight: 44,
+                padding: '8px 12px',
+                fontSize: 12,
+                background: 'rgba(167,139,250,0.16)',
+                color: 'var(--accent-purple, #a78bfa)',
+                border: '0.5px solid rgba(167,139,250,0.24)',
+              }}
+            >
+              ↩ Вернуть
+            </button>
             <button
               data-cb="variant-remove"
               aria-label={`Удалить вариант ${v.name}`}
-              onClick={() => { setList(removeCombatVariant(v.id)); setCmp([null, null]); onMsg?.('✕ Вариант удалён'); }}
-              style={{ ...BTN_SMALL, minHeight: 44, padding: '8px 12px', fontSize: 12, background: 'rgba(239,68,68,0.12)', color: 'var(--danger, #ff4757)', border: '0.5px solid rgba(239,68,68,0.22)' }}
-            >✕</button>
+              onClick={() => {
+                setList(removeCombatVariant(v.id));
+                setCmp([null, null]);
+                onMsg?.('✕ Вариант удалён');
+              }}
+              style={{
+                ...BTN_SMALL,
+                minHeight: 44,
+                padding: '8px 12px',
+                fontSize: 12,
+                background: 'rgba(239,68,68,0.12)',
+                color: 'var(--danger, #ff4757)',
+                border: '0.5px solid rgba(239,68,68,0.22)',
+              }}
+            >
+              ✕
+            </button>
           </div>
         ))}
 
         {list.length >= COMBAT_VARIANTS_CAP && (
-          <InfoBanner tone="warn">Хранится максимум {COMBAT_VARIANTS_CAP} вариантов — самые старые вытесняются. Удалите лишние.</InfoBanner>
+          <InfoBanner tone="warn">
+            Хранится максимум {COMBAT_VARIANTS_CAP} вариантов — самые старые вытесняются. Удалите лишние.
+          </InfoBanner>
         )}
 
         {a && b && (
-          <div data-cb="variant-diff" style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--surface-subtle, rgba(255,255,255,0.045))', padding: '10px', borderRadius: 'var(--ath-radius-sm, 10px)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+          <div
+            data-cb="variant-diff"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+              background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
+              padding: '10px',
+              borderRadius: 'var(--ath-radius-sm, 10px)',
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            }}
+          >
             <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', fontWeight: 700 }}>
-              <Highlight color="var(--success, #2ed573)">A: {a.name}</Highlight> · <Highlight color="var(--info, #1e90ff)">B: {b.name}</Highlight>
+              <Highlight color="var(--success, #2ed573)">A: {a.name}</Highlight> ·{' '}
+              <Highlight color="var(--info, #1e90ff)">B: {b.name}</Highlight>
             </div>
-            {rows.every(r => !r.changed) && <InfoBanner tone="info">Варианты идентичны — различаются только именем.</InfoBanner>}
-            {rows.filter(r => r.changed).map(r => (
-              <div key={String(r.key)} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 11, color: 'var(--text, #f8fafc)' }}>
-                <span style={{ minWidth: 110 }}>{r.label}</span>
-                <Highlight color="var(--success, #2ed573)">{r.a}</Highlight>
-                <span>→</span>
-                <Highlight color="var(--info, #1e90ff)">{r.b}</Highlight>
-              </div>
-            ))}
+            {rows.every((r) => !r.changed) && (
+              <InfoBanner tone="info">Варианты идентичны — различаются только именем.</InfoBanner>
+            )}
+            {rows
+              .filter((r) => r.changed)
+              .map((r) => (
+                <div
+                  key={String(r.key)}
+                  style={{
+                    display: 'flex',
+                    gap: 8,
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    fontSize: 11,
+                    color: 'var(--text, #f8fafc)',
+                  }}
+                >
+                  <span style={{ minWidth: 110 }}>{r.label}</span>
+                  <Highlight color="var(--success, #2ed573)">{r.a}</Highlight>
+                  <span>→</span>
+                  <Highlight color="var(--info, #1e90ff)">{r.b}</Highlight>
+                </div>
+              ))}
           </div>
         )}
+
+        {a && b ? (
+          <MetricsTableAB a={a} b={b} rows={metricRows} />
+        ) : allBase ? (
+          <MetricsTableAll
+            base={allBase}
+            columns={allColumns}
+            comparisons={allComparisons}
+            canPickAb={list.length >= 2}
+            onPickAb={pickAb}
+          />
+        ) : null}
+
         {a && !b && <InfoBanner tone="info">Выберите второй вариант (B), чтобы увидеть разницу.</InfoBanner>}
         {!a && b && <InfoBanner tone="info">Выберите первый вариант (A), чтобы увидеть разницу.</InfoBanner>}
       </div>

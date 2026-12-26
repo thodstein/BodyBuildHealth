@@ -6,6 +6,8 @@
  * даты считаются в UTC-днях, поэтому результат воспроизводим в тестах.
  */
 import type { CombatPlan } from './combat.types';
+import { isIsoDate, mondayOfIso, shiftIsoDate } from '../../core/local-date';
+import { cbSessionTagName } from './combat-builder.engine';
 
 export interface CombatPlanSummary {
   weeks: number;
@@ -177,6 +179,73 @@ export function combatPlanProgress(plan: CombatPlan | null | undefined, todayIso
     currentTaper: !!wk?.taper,
     currentTestWeek: !!(wk?.testWeek || sessions.some((s: any) => s?.sessionTag === 'test')),
   };
+}
+
+export interface CombatNextSession {
+  week: number;
+  /** День недели 1=Пн … 7=Вс (как session.day в плане). */
+  day: number;
+  /** Плановая календарная дата (локальный календарь, как в plan-fact). */
+  date: string;
+  sessionTag: string;
+  label: string;
+  isToday: boolean;
+}
+
+function loggedDateSet(loggedDates?: Array<string | null | undefined>): Set<string> {
+  const set = new Set<string>();
+  for (const raw of loggedDates || []) {
+    const d = String(raw || '').slice(0, 10);
+    if (isIsoDate(d)) set.add(d);
+  }
+  return set;
+}
+
+/**
+ * Ближайшая незакрытая плановая сессия (для блока «Сегодня» на главной).
+ * Та же календарная арифметика, что в `buildCombatPlanFact`: session.day — день
+ * недели, первое наступление с якоря (раньше старта +7), дальше каждые 7 дней.
+ * `loggedDates` — даты журнала с подходами: закрытые даты пропускаются.
+ */
+export function nextCombatSession(
+  plan: CombatPlan | null | undefined,
+  todayIso: string | null | undefined,
+  loggedDates: Array<string | null | undefined> = [],
+): CombatNextSession | null {
+  if (!plan || !Array.isArray(plan.weeksData) || !plan.weeksData.length) return null;
+  const today = isIsoDate(todayIso) ? String(todayIso) : null;
+  const anchor = plan.inputSnapshot?.startDate;
+  if (today == null || !isIsoDate(anchor)) return null;
+  const monday = mondayOfIso(String(anchor));
+  if (!monday) return null;
+  const done = loggedDateSet(loggedDates);
+  const plannedDate = (week: number, day: number): string => {
+    const raw = shiftIsoDate(monday, day - 1);
+    const first = raw < String(anchor) ? shiftIsoDate(raw, 7) : raw;
+    return shiftIsoDate(first, (week - 1) * 7);
+  };
+  const weeks = [...plan.weeksData].sort((a: any, b: any) => (Number(a?.week) || 0) - (Number(b?.week) || 0));
+  for (const wk of weeks) {
+    const weekNumRaw = Number((wk as any)?.week);
+    const week = Number.isFinite(weekNumRaw) && weekNumRaw > 0 ? Math.trunc(weekNumRaw) : 0;
+    if (!week) continue;
+    const sessions = Array.isArray((wk as any)?.sessions) ? [...(wk as any).sessions] : [];
+    const seenDates = new Set<string>();
+    const sorted = sessions
+      .map((s: any) => ({ s, day: Math.trunc(Number(s?.day)) }))
+      .filter((x: any) => x.day >= 1 && x.day <= 7)
+      .map((x: any) => ({ ...x, date: plannedDate(week, x.day) }))
+      .sort((a: any, b: any) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.day - b.day));
+    for (const item of sorted) {
+      if (seenDates.has(item.date)) continue;
+      seenDates.add(item.date);
+      if (item.date < today || done.has(item.date)) continue;
+      const tag = typeof item.s.sessionTag === 'string' ? item.s.sessionTag : '';
+      const label = (tag && cbSessionTagName(tag)) || String(item.s.character || '') || `Сессия ${item.s.day}`;
+      return { week, day: item.day, date: item.date, sessionTag: tag, label, isToday: item.date === today };
+    }
+  }
+  return null;
 }
 
 /** «Сегодня» — ISO-дата в локальном поясе (UTC-безопасно для UI-тестов с явным today). */

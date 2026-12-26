@@ -101,12 +101,13 @@ describe('combat-exercise-library · C-P1-3', () => {
     expect(coverageForIds(REQUIRED_IDS)).toEqual([]);
     const ids = listCombatExerciseLibraryIds();
     expect(ids.length).toBeGreaterThanOrEqual(REQUIRED_IDS.length);
+    expect(ids.length).toBe(120);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('каждая карточка заполнена, без мусора, с альтернативами не на себя', () => {
     expect(validateCombatExerciseLibrary()).toEqual([]);
-    for (const id of REQUIRED_IDS) {
+    for (const id of listCombatExerciseLibraryIds()) {
       const info: CombatExerciseLibraryEntry = getCombatExerciseInfo(id);
       expect(info.id).toBe(id);
       for (const field of ['name', 'group', 'pattern', 'why', 'how', 'evidence'] as const) {
@@ -126,7 +127,7 @@ describe('combat-exercise-library · C-P1-3', () => {
   });
 
   it('доказательность честная: шея — не доказанная защита от сотрясения, база — ACSM', () => {
-    for (const id of REQUIRED_IDS.filter((x) => x.startsWith('neck_'))) {
+    for (const id of listCombatExerciseLibraryIds().filter((x) => x.startsWith('neck_'))) {
       const info = getCombatExerciseInfo(id);
       expect(info.evidence, id).toContain('не доказанная защита от сотрясения');
       expect(info.evidence, id).toContain('S21/S29');
@@ -137,7 +138,7 @@ describe('combat-exercise-library · C-P1-3', () => {
     expect(bench.evidence).toContain('S12');
     expect(bench.evidence).toContain('прямых RCT');
     // никаких выдуманных мг/доз/процентов в evidence
-    for (const id of REQUIRED_IDS) {
+    for (const id of listCombatExerciseLibraryIds()) {
       expect(getCombatExerciseInfo(id).evidence).not.toMatch(/\d+\s*(мг|мл|кг|%)/);
     }
   });

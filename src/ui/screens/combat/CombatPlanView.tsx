@@ -98,10 +98,17 @@ import { ruCount, RU_SESSIONS } from '../../../engines/ru-plural';
 import { READY_DISC_LABEL, READY_GOAL_LABEL, READY_LEVEL_LABEL } from '../../../engines/combat/combat-ready-programs';
 import { COMBAT_PATTERNS } from '../../../engines/combat/combat-split-patterns';
 import { combatPlanProgress } from '../../../engines/combat/combat-plan-progress';
+import { combatFightSimFromPlan } from '../../../engines/combat/combat-round-timer';
+// P0-5: таймер и меню весогонки грузятся по требованию (не раздувают основной чанк плана).
+const CbRoundTimer = React.lazy(() => import('./cb-round-timer').then((m) => ({ default: m.CbRoundTimer })));
+const CbWeightCutMenu = React.lazy(() => import('./cb-weight-cut-menu').then((m) => ({ default: m.CbWeightCutMenu })));
 import { localIsoDate } from '../../../core/local-date';
+import { useCombatI18n } from './combat-i18n';
 
 type Props = {
   plan: CombatPlan;
+  /** P0-2: неделя, которую раскрыть при загрузке (из origin/«Сегодня»). */
+  initialWeek?: number | null;
   historyLen: number;
   onUndo: () => void;
   onUpdateEx: (
@@ -111,6 +118,10 @@ type Props = {
     patch: Partial<{ weight: number; reps: string; rir: number }>,
   ) => void;
   onMoveEx: (wkIdx: number, day: number, exId: string, dir: -1 | 1) => void;
+  /** P1-5: drag&drop-перестановка (кнопки ↑/↓ остаются как клавиатурная альтернатива). */
+  onReorderEx?: (wkIdx: number, day: number, fromId: string, toId: string) => void;
+  /** P1-4: открыть упражнение в библиотеке планировщика. */
+  onOpenExerciseLibrary?: (exerciseId: string) => void;
   onSwapEx: (wkIdx: number, day: number, exId: string, newId: string) => void;
   // годовой + экспорт (опционально прокидываются из конструктора)
   annual?: any;
@@ -360,10 +371,13 @@ export const CbDiaryCard: React.FC<{ trends: DiaryTrendCB[] | null }> = ({ trend
 
 export const CombatPlanView: React.FC<Props> = ({
   plan,
+  initialWeek,
   historyLen,
   onUndo,
   onUpdateEx,
   onMoveEx,
+  onReorderEx,
+  onOpenExerciseLibrary,
   onSwapEx,
   annual,
   annualWeeks,
@@ -400,7 +414,15 @@ export const CombatPlanView: React.FC<Props> = ({
   onReplanRemainder,
   onAnnualRefresh,
 }) => {
-  const [expandedWeek, setExpandedWeek] = React.useState<number | null>(0);
+  const { L } = useCombatI18n();
+  const [timerOpen, setTimerOpen] = React.useState(false);
+  const [dragEx, setDragEx] = React.useState<{ wk: number; day: number; id: string } | null>(null);
+  const [expandedWeek, setExpandedWeek] = React.useState<number | null>(
+    initialWeek && initialWeek >= 1 ? initialWeek - 1 : 0,
+  );
+  React.useEffect(() => {
+    if (initialWeek != null && initialWeek >= 1) setExpandedWeek(initialWeek - 1);
+  }, [initialWeek]);
   const [openSess, setOpenSess] = React.useState<Record<string, boolean>>({});
   const [restored, setRestored] = React.useState<CombatVariant | null>(null);
   /** PRO-7: раскладка КБЖУ — 4 или 5 приёмов (печать/xlsx остаются на 4). */
@@ -532,6 +554,15 @@ export const CombatPlanView: React.FC<Props> = ({
           <span className="cb-plan-hist" style={{ fontSize: 11, color: TEXT_3, fontWeight: 700 }}>
             История {historyLen}/10
           </span>
+          <button
+            type="button"
+            data-cb="plan-round-timer"
+            aria-expanded={timerOpen}
+            onClick={() => setTimerOpen((v) => !v)}
+            style={{ ...BTN_SMALL, minHeight: 44, padding: '8px 12px', fontSize: 12 }}
+          >
+            ⏱ {L('Таймер раунда', 'Round timer')}
+          </button>
         </div>
         {msg && (
           <span
@@ -550,12 +581,29 @@ export const CombatPlanView: React.FC<Props> = ({
         )}
       </div>
 
+      {/* P1-6: round-timer / режим перчаток — из боевой кондиции/структурного боя плана. */}
+      {timerOpen && (
+        <React.Suspense
+          fallback={
+            <div data-cb="round-timer-loading" style={{ fontSize: 12, color: TEXT_3, padding: '10px 4px' }}>
+              {L('Загрузка таймера…', 'Loading timer…')}
+            </div>
+          }
+        >
+          <CbRoundTimer
+            fightSim={combatFightSimFromPlan(shown)}
+            title={L('Таймер раунда', 'Round timer')}
+            onClose={() => setTimerOpen(false)}
+          />
+        </React.Suspense>
+      )}
+
       {/* Отчёт — Apple glass + Highlights + StatTiles */}
       <div className="cb-plan-summary">
         <SectionCard
           icon="📋"
-          title="Сводка плана"
-          subtitle={`${discLabel} · ${goalLabel} · ${levelLabel} · ${shown.weeks} нед`}
+          title={L('Сводка плана', 'Plan summary')}
+          subtitle={`${discLabel} · ${goalLabel} · ${levelLabel} · ${shown.weeks} ${L('нед', 'wk')}`}
           accent
         >
           <div
@@ -563,31 +611,31 @@ export const CombatPlanView: React.FC<Props> = ({
             style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px,1fr))', gap: 8 }}
           >
             <StatTile
-              label="Недель"
+              label={L('Недель', 'Weeks')}
               value={String(shown.weeks)}
               color="var(--accent-purple, #a78bfa)"
               sub={patternLabel}
               icon="📅"
             />
             <StatTile
-              label="Сессий"
+              label={L('Сессий', 'Sessions')}
               value={String(shown.weeksData.reduce((a, w) => a + w.sessions.length, 0))}
               color="var(--accent-purple, #a78bfa)"
-              sub="за цикл"
+              sub={L('за цикл', 'per cycle')}
               icon="🗓️"
             />
             <StatTile
-              label="Сетов"
+              label={L('Сетов', 'Sets')}
               value={String(shown.weeksData.reduce((a, w) => a + (w.totalSets || 0), 0))}
               color="var(--accent-purple, #a78bfa)"
-              sub="за цикл"
+              sub={L('за цикл', 'per cycle')}
               icon="📊"
             />
             <StatTile
-              label="Тоннаж"
-              value={`${Math.round(shown.weeksData.reduce((a, w) => a + ((w as any).totalTonnage || 0), 0) / 1000)}т`}
+              label={L('Тоннаж', 'Tonnage')}
+              value={`${Math.round(shown.weeksData.reduce((a, w) => a + ((w as any).totalTonnage || 0), 0) / 1000)}${L('т', 't')}`}
               color="var(--accent-purple, #a78bfa)"
-              sub="за цикл"
+              sub={L('за цикл', 'per cycle')}
               icon="⚖️"
             />
           </div>
@@ -623,15 +671,20 @@ export const CombatPlanView: React.FC<Props> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', fontSize: 11 }}>
               <b style={{ color: 'var(--text, #f8fafc)' }}>
                 {planHud.status === 'active'
-                  ? `Неделя ${planHud.currentWeek} из ${planHud.totalWeeks} · день ${planHud.dayIndex} из ${planHud.totalDays}`
+                  ? L(
+                      `Неделя ${planHud.currentWeek} из ${planHud.totalWeeks} · день ${planHud.dayIndex} из ${planHud.totalDays}`,
+                      `Week ${planHud.currentWeek} of ${planHud.totalWeeks} · day ${planHud.dayIndex} of ${planHud.totalDays}`,
+                    )
                   : planHud.status === 'finished'
-                    ? 'План завершён'
+                    ? L('План завершён', 'Plan completed')
                     : planHud.status === 'not_started'
-                      ? `Старт ${planHud.startDate}`
-                      : 'Дата старта не задана'}
+                      ? `${L('Старт', 'Starts')} ${planHud.startDate}`
+                      : L('Дата старта не задана', 'Start date not set')}
               </b>
               <span style={{ color: TEXT_3, fontWeight: 700 }}>
-                {planHud.daysToFight != null ? `до боя ${Math.max(0, planHud.daysToFight)} дн. · ` : ''}
+                {planHud.daysToFight != null
+                  ? `${L('до боя', 'to fight')} ${Math.max(0, planHud.daysToFight)} ${L('дн.', 'd')} · `
+                  : ''}
                 {planHud.percent}%
               </span>
             </div>
@@ -662,6 +715,9 @@ export const CombatPlanView: React.FC<Props> = ({
             )}
           </div>
           <CampStrip plan={shown} expandedWeek={expandedWeek} onPickWeek={setExpandedWeek} />
+          <React.Suspense fallback={null}>
+            <CbWeightCutMenu plan={shown} />
+          </React.Suspense>
           {shown.outsideMetrics && (
             <InfoBanner tone={shown.outsideMetrics.interference === 'high' ? 'warn' : 'info'}>
               <Highlight
@@ -1441,12 +1497,51 @@ export const CombatPlanView: React.FC<Props> = ({
                             <div
                               key={ex.id}
                               className="cb-plan-ex"
+                              data-cb="ex-drag"
+                              draggable={!blocked}
+                              aria-grabbed={dragEx?.id === ex.id}
+                              title={L(
+                                'Перетащите, чтобы изменить порядок (или кнопки ↑/↓)',
+                                'Drag to reorder (or use ↑/↓ buttons)',
+                              )}
+                              onDragStart={(e) => {
+                                if (blocked) return;
+                                const payload = { wk: wk.week - 1, day: sess.day, id: ex.id };
+                                setDragEx(payload);
+                                try {
+                                  e.dataTransfer?.setData('text/plain', JSON.stringify(payload));
+                                  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+                                } catch {
+                                  /* некоторые WebView не дают dataTransfer — drag живёт на state */
+                                }
+                              }}
+                              onDragOver={(e) => {
+                                if (!blocked && dragEx && dragEx.wk === wk.week - 1 && dragEx.day === sess.day) {
+                                  e.preventDefault();
+                                }
+                              }}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                if (blocked || !dragEx || dragEx.id === ex.id) {
+                                  setDragEx(null);
+                                  return;
+                                }
+                                if (dragEx.wk === wk.week - 1 && dragEx.day === sess.day && onReorderEx) {
+                                  onReorderEx(dragEx.wk, dragEx.day, dragEx.id, ex.id);
+                                }
+                                setDragEx(null);
+                              }}
+                              onDragEnd={() => setDragEx(null)}
                               style={{
                                 padding: '10px 12px',
                                 marginBottom: 8,
                                 background: 'var(--surface-subtle, rgba(255,255,255,0.045))',
                                 borderRadius: 'var(--ath-radius-sm, 10px)',
-                                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                border:
+                                  dragEx?.id === ex.id
+                                    ? '1px dashed var(--accent-purple, #a78bfa)'
+                                    : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                                opacity: dragEx?.id === ex.id ? 0.72 : 1,
                               }}
                             >
                               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
@@ -1782,6 +1877,23 @@ export const CombatPlanView: React.FC<Props> = ({
                                 </div>
                               )}
                               <CbExerciseWhy ex={ex} plan={shown} week={wk.week} />
+                              {onOpenExerciseLibrary && (
+                                <button
+                                  type="button"
+                                  data-cb="cb-ex-library"
+                                  onClick={() => onOpenExerciseLibrary(ex.id)}
+                                  style={{
+                                    ...BTN_SMALL,
+                                    minHeight: 44,
+                                    marginTop: 6,
+                                    alignSelf: 'flex-start',
+                                    padding: '8px 12px',
+                                    fontSize: 12,
+                                  }}
+                                >
+                                  📚 {L('В библиотеку упражнений', 'Open in exercise library')}
+                                </button>
+                              )}
                               {ex.warmupSets && ex.warmupSets.length > 0 && (
                                 <div
                                   style={{ fontSize: 10.5, color: 'var(--text, #f8fafc)', opacity: 0.7, marginTop: 6 }}
@@ -1844,7 +1956,10 @@ export const CombatPlanView: React.FC<Props> = ({
             alignItems: 'center',
           }}
         >
-          📊 Аналитика и лагерь: кондиция, качество, графики, замеры, журнал (нажмите, чтобы раскрыть)
+          {L(
+            '📊 Аналитика и лагерь: кондиция, качество, графики, замеры, журнал (нажмите, чтобы раскрыть)',
+            '📊 Analytics & camp: conditioning, quality, charts, measurements, journal (tap to expand)',
+          )}
         </summary>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 10 }}>
           {/* Карта качества — Apple с Highlights */}

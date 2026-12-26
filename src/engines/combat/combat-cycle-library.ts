@@ -182,6 +182,221 @@ export const COMBAT_CYCLE_LIBRARY: CombatCycleTemplate[] = [
     periodizationModel: 'linear_12', patternId: 'combat_2a',
     blurb: 'Турнирный сезон: тяги/шея/хват в поддержании, RIR 3-4.',
   },
+  // ── P0-3 (25.12): расширение библиотеки 25 → 40. Ниже — планировочные пресеты
+  //    (автор «Пресет планировщика · …», не чужие школы): комбинации дисциплины/
+  //    цели/уровня/длины/модели на существующих сплитах и правилах движка. ──
+  {
+    id: 'cb-preset-box-endure-6', name: 'Бокс · выносливость 6 нед', author: 'Пресет планировщика · выносливость',
+    discipline: 'boxing', goal: 'endurance', level: 'intermediate', weeks: 6, daysPerWeek: 3,
+    periodizationModel: 'linear_12', patternId: 'combat_3',
+    blurb: 'Силовая выносливость + кондиция, объём умеренный, RIR 3-4; 3×/нед.',
+  },
+  {
+    id: 'cb-preset-box-beginner-8', name: 'Бокс · новичок 8 нед', author: 'Пресет планировщика · старт',
+    discipline: 'boxing', goal: 'power', level: 'beginner', weeks: 8, daysPerWeek: 2,
+    periodizationModel: 'linear_12', patternId: 'combat_2a',
+    blurb: 'Вход в силовую: 2×/нед, техника, умеренные RIR; шея/кор без перегруза.',
+  },
+  {
+    id: 'cb-preset-kick-camp-8', name: 'Кикбоксинг · кэмп 8 нед', author: 'Пресет планировщика · кэмп',
+    discipline: 'kickboxing', goal: 'camp', level: 'intermediate', weeks: 8, daysPerWeek: 3,
+    periodizationModel: 'camp_8', patternId: 'combat_3',
+    blurb: 'Кэмп к бою: ноги/ротация + кондиция, подводка к дате; 3×/нед.',
+  },
+  {
+    id: 'cb-preset-kick-beginner-6', name: 'Кикбоксинг · новичок 6 нед', author: 'Пресет планировщика · старт',
+    discipline: 'kickboxing', goal: 'power', level: 'beginner', weeks: 6, daysPerWeek: 2,
+    periodizationModel: 'linear_12', patternId: 'combat_2a',
+    blurb: 'Базовые паттерны и техника, 2×/нед; без тяжёлого плио.',
+  },
+  {
+    id: 'cb-preset-kick-maint-4', name: 'Кикбоксинг · поддержание 4 нед', author: 'Пресет планировщика · in-season',
+    discipline: 'kickboxing', goal: 'maintenance', level: 'intermediate', weeks: 4, daysPerWeek: 2,
+    periodizationModel: 'linear_12', patternId: 'combat_2b',
+    blurb: 'Между стартами: 2×/нед фулбоди, RIR 3-4, сохранение силы ног/кора.',
+  },
+  {
+    id: 'cb-preset-wrestle-endure-8', name: 'Борьба · выносливость 8 нед', author: 'Пресет планировщика · выносливость',
+    discipline: 'wrestling', goal: 'endurance', level: 'intermediate', weeks: 8, daysPerWeek: 3,
+    periodizationModel: 'linear_12', patternId: 'combat_3b',
+    blurb: 'Хват/шея/спина в силовой выносливости 10-20, короткие отдыхи; 3×/нед.',
+  },
+  {
+    id: 'cb-preset-wrestle-beginner-6', name: 'Борьба · новичок 6 нед', author: 'Пресет планировщика · старт',
+    discipline: 'wrestling', goal: 'power', level: 'beginner', weeks: 6, daysPerWeek: 2,
+    periodizationModel: 'linear_12', patternId: 'combat_2a',
+    blurb: 'База тяг/приседов и шеи, 2×/нед, техника прежде веса.',
+  },
+  {
+    id: 'cb-preset-mma-endure-8', name: 'ММА · выносливость 8 нед', author: 'Пресет планировщика · выносливость',
+    discipline: 'mma', goal: 'endurance', level: 'intermediate', weeks: 8, daysPerWeek: 3,
+    periodizationModel: 'atr_10', patternId: 'combat_3',
+    blurb: 'ATR с акцентом на силовую выносливость и кондицию; 3×/нед.',
+  },
+  {
+    id: 'cb-preset-mma-beginner-6', name: 'ММА · новичок 6 нед', author: 'Пресет планировщика · старт',
+    discipline: 'mma', goal: 'power', level: 'beginner', weeks: 6, daysPerWeek: 2,
+    periodizationModel: 'linear_12', patternId: 'combat_2b',
+    blurb: 'Фулбоди-база 2×/нед: техника, кор, шея; без форсированного объёма.',
+  },
+  {
+    id: 'cb-preset-mma-conjugate-6', name: 'ММА · сопряжённый 6 нед', author: 'Пресет планировщика · conjugate',
+    discipline: 'mma', goal: 'power', level: 'advanced', weeks: 6, daysPerWeek: 3,
+    periodizationModel: 'conjugate', patternId: 'combat_3',
+    blurb: 'Сопряжённая волна: тяж/динамика/объём в неделе; 3×/нед.',
+  },
+  {
+    id: 'cb-preset-general-endure-6', name: 'Общая · выносливость 6 нед', author: 'Пресет планировщика · выносливость',
+    discipline: 'general', goal: 'endurance', level: 'beginner', weeks: 6, daysPerWeek: 2,
+    periodizationModel: 'linear_12', patternId: 'combat_2a',
+    blurb: 'Общая силовая выносливость и аэробная база, 2×/нед.',
+  },
+  {
+    id: 'cb-preset-general-maint-4', name: 'Общая · поддержание 4 нед', author: 'Пресет планировщика · in-season',
+    discipline: 'general', goal: 'maintenance', level: 'intermediate', weeks: 4, daysPerWeek: 2,
+    periodizationModel: 'linear_12', patternId: 'combat_2b',
+    blurb: 'Компактное фулбоди 2×/нед для занятых недель; RIR 3-4.',
+  },
+  {
+    id: 'cb-preset-box-cut-4', name: 'Бокс · экспресс-весогонка 4 нед', author: 'Пресет планировщика · весогонка',
+    discipline: 'boxing', goal: 'weight_cut', level: 'intermediate', weeks: 4, daysPerWeek: 3,
+    periodizationModel: 'linear_12', patternId: 'combat_3',
+    blurb: 'Короткий дефицитный блок: объём ×0.75, RIR 3-4, без отказа; вес вводится отдельно.',
+  },
+  {
+    id: 'cb-preset-kick-power-4', name: 'Кикбоксинг · мощность 4 нед', author: 'Пресет планировщика · мощность',
+    discipline: 'kickboxing', goal: 'power', level: 'advanced', weeks: 4, daysPerWeek: 3,
+    periodizationModel: 'conjugate', patternId: 'combat_3',
+    blurb: 'Короткий блок мощности: тяж + плио/медбол, RIR 1-2; 3×/нед.',
+  },
+  {
+    id: 'cb-preset-wrestle-power-4', name: 'Борьба · мощность 4 нед', author: 'Пресет планировщика · мощность',
+    discipline: 'wrestling', goal: 'power', level: 'advanced', weeks: 4, daysPerWeek: 4,
+    periodizationModel: 'atr_10', patternId: 'combat_4',
+    blurb: 'Пиковый 4-недельный блок: тяги/шея/хват + мощность, 4×/нед.',
+  },
+  // ── P2-6 (26.12): расширение библиотеки 40 → 60. Ещё 20 планировочных пресетов
+  //    (автор «Пресет планировщика · …») на тех же сплитах и правилах движка. ──
+  {
+    id: 'cb-preset2-box-endure-10', name: 'Бокс · выносливость 10 нед', author: 'Пресет планировщика · выносливость',
+    discipline: 'boxing', goal: 'endurance', level: 'intermediate', weeks: 10, daysPerWeek: 3,
+    periodizationModel: 'atr_10', patternId: 'combat_3',
+    blurb: 'ATR-волна с акцентом на силовую выносливость, связки и кондицию; RIR 3-4, 3×/нед.',
+  },
+  {
+    id: 'cb-preset2-box-maint-6', name: 'Бокс · поддержание 6 нед', author: 'Пресет планировщика · in-season',
+    discipline: 'boxing', goal: 'maintenance', level: 'intermediate', weeks: 6, daysPerWeek: 2,
+    periodizationModel: 'linear_12', patternId: 'combat_2b',
+    blurb: 'Между стартами: 2×/нед фулбоди, шея/кор/хват в поддержании, RIR 3-4.',
+  },
+  {
+    id: 'cb-preset2-box-camp-8', name: 'Бокс · кэмп 8 нед', author: 'Пресет планировщика · кэмп',
+    discipline: 'boxing', goal: 'camp', level: 'intermediate', weeks: 8, daysPerWeek: 3,
+    periodizationModel: 'camp_8', patternId: 'combat_3',
+    blurb: 'Кэмп-волна 3×/нед: сила → скорость → подводка к дате боя; без форсированного объёма.',
+  },
+  {
+    id: 'cb-preset2-box-power-6', name: 'Бокс · мощность 6 нед', author: 'Пресет планировщика · мощность',
+    discipline: 'boxing', goal: 'power', level: 'advanced', weeks: 6, daysPerWeek: 4,
+    periodizationModel: 'conjugate', patternId: 'combat_4',
+    blurb: 'Сопряжённый блок 4×/нед: тяжёлые жим/тяга + плио-пары, RIR 1-2; 4 дня — при внезальной ≤3×/нед.',
+  },
+  {
+    id: 'cb-preset2-wrestle-endure-6', name: 'Борьба · выносливость 6 нед (старт)', author: 'Пресет планировщика · выносливость',
+    discipline: 'wrestling', goal: 'endurance', level: 'beginner', weeks: 6, daysPerWeek: 2,
+    periodizationModel: 'linear_12', patternId: 'combat_2a',
+    blurb: 'Старт в силовую выносливость: база тяг и кора, хват и шея постепенно; 2×/нед.',
+  },
+  {
+    id: 'cb-preset2-wrestle-maint-6', name: 'Борьба · поддержание 6 нед', author: 'Пресет планировщика · in-season',
+    discipline: 'wrestling', goal: 'maintenance', level: 'intermediate', weeks: 6, daysPerWeek: 2,
+    periodizationModel: 'linear_12', patternId: 'combat_2b',
+    blurb: 'В турнирном сезоне: 2×/нед фулбоди, тяги/шея/хват без накопления усталости, RIR 3-4.',
+  },
+  {
+    id: 'cb-preset2-wrestle-cut-4', name: 'Борьба · экспресс-весогонка 4 нед', author: 'Пресет планировщика · весогонка',
+    discipline: 'wrestling', goal: 'weight_cut', level: 'intermediate', weeks: 4, daysPerWeek: 3,
+    periodizationModel: 'linear_12', patternId: 'combat_3b',
+    blurb: 'Короткий дефицитный блок: тяги и шея сохраняются, объём ×0.75, RIR 3-4, без отказа.',
+  },
+  {
+    id: 'cb-preset2-wrestle-camp-8', name: 'Борьба · кэмп 8 нед (3×/нед)', author: 'Пресет планировщика · кэмп',
+    discipline: 'wrestling', goal: 'camp', level: 'intermediate', weeks: 8, daysPerWeek: 3,
+    periodizationModel: 'camp_8', patternId: 'combat_3b',
+    blurb: 'Кэмп-волна 3×/нед: тяги/хват/шея + мощность, подводка к дате боя.',
+  },
+  {
+    id: 'cb-preset2-mma-endure-6', name: 'ММА · выносливость 6 нед (старт)', author: 'Пресет планировщика · выносливость',
+    discipline: 'mma', goal: 'endurance', level: 'beginner', weeks: 6, daysPerWeek: 2,
+    periodizationModel: 'linear_12', patternId: 'combat_2a',
+    blurb: 'Вход в силовую выносливость 2×/нед: база верха/низа, кор и шея без перегруза.',
+  },
+  {
+    id: 'cb-preset2-mma-maint-6', name: 'ММА · поддержание 6 нед', author: 'Пресет планировщика · in-season',
+    discipline: 'mma', goal: 'maintenance', level: 'intermediate', weeks: 6, daysPerWeek: 3,
+    periodizationModel: 'linear_12', patternId: 'combat_3',
+    blurb: 'Между боями и сборами: 3×/нед, сила в поддержании, RIR 3-4, без тяжёлого плио.',
+  },
+  {
+    id: 'cb-preset2-mma-cut-6', name: 'ММА · весогонка 6 нед', author: 'Пресет планировщика · весогонка',
+    discipline: 'mma', goal: 'weight_cut', level: 'intermediate', weeks: 6, daysPerWeek: 3,
+    periodizationModel: 'linear_12', patternId: 'combat_3b',
+    blurb: 'Дефицит с сохранением силы: объём ×0.75, RIR 3-4; вес вводится отдельно.',
+  },
+  {
+    id: 'cb-preset2-mma-camp-10', name: 'ММА · кэмп 10 нед', author: 'Пресет планировщика · кэмп',
+    discipline: 'mma', goal: 'camp', level: 'advanced', weeks: 10, daysPerWeek: 4,
+    periodizationModel: 'atr_10', patternId: 'combat_4',
+    blurb: 'Длинный кэмп 4×/нед: база → сила/мощность → тапер; 4 дня — при внезальной ≤3×/нед.',
+  },
+  {
+    id: 'cb-preset2-kick-endure-8', name: 'Кикбоксинг · выносливость 8 нед', author: 'Пресет планировщика · выносливость',
+    discipline: 'kickboxing', goal: 'endurance', level: 'intermediate', weeks: 8, daysPerWeek: 3,
+    periodizationModel: 'linear_12', patternId: 'combat_3',
+    blurb: 'Ноги и кор в силовой выносливости: короткие отдыхи, техника под лёгкой усталостью.',
+  },
+  {
+    id: 'cb-preset2-kick-beginner-8', name: 'Кикбоксинг · новичок 8 нед', author: 'Пресет планировщика · старт',
+    discipline: 'kickboxing', goal: 'power', level: 'beginner', weeks: 8, daysPerWeek: 2,
+    periodizationModel: 'linear_12', patternId: 'combat_2a',
+    blurb: 'База 2×/нед: паттерны и техника прежде веса; плио — после освоения приземления.',
+  },
+  {
+    id: 'cb-preset2-kick-cut-4', name: 'Кикбоксинг · экспресс-весогонка 4 нед', author: 'Пресет планировщика · весогонка',
+    discipline: 'kickboxing', goal: 'weight_cut', level: 'intermediate', weeks: 4, daysPerWeek: 3,
+    periodizationModel: 'linear_12', patternId: 'combat_3',
+    blurb: 'Короткий дефицит: ноги/ротация в объёме ×0.75, RIR 3-4, без отказа.',
+  },
+  {
+    id: 'cb-preset2-kick-maint-6', name: 'Кикбоксинг · поддержание 6 нед', author: 'Пресет планировщика · in-season',
+    discipline: 'kickboxing', goal: 'maintenance', level: 'advanced', weeks: 6, daysPerWeek: 2,
+    periodizationModel: 'linear_12', patternId: 'combat_2b',
+    blurb: 'Между стартами: 2×/нед фулбоди, ноги/кор/шея в поддержании, RIR 3-4.',
+  },
+  {
+    id: 'cb-preset2-general-strength-10', name: 'Общая · сила 10 нед', author: 'Пресет планировщика · сила',
+    discipline: 'general', goal: 'power', level: 'intermediate', weeks: 10, daysPerWeek: 3,
+    periodizationModel: 'atr_10', patternId: 'combat_3',
+    blurb: 'ATR 10 нед: база → сила → мощность, 3×/нед; поддержка при высокой внезальной.',
+  },
+  {
+    id: 'cb-preset2-general-endure-8', name: 'Общая · выносливость 8 нед', author: 'Пресет планировщика · выносливость',
+    discipline: 'general', goal: 'endurance', level: 'intermediate', weeks: 8, daysPerWeek: 2,
+    periodizationModel: 'linear_12', patternId: 'combat_2b',
+    blurb: 'Общая силовая выносливость 2×/нед: фулбоди-связки и кондиция без ударной нагрузки.',
+  },
+  {
+    id: 'cb-preset2-general-cut-6', name: 'Общая · весогонка 6 нед', author: 'Пресет планировщика · весогонка',
+    discipline: 'general', goal: 'weight_cut', level: 'intermediate', weeks: 6, daysPerWeek: 3,
+    periodizationModel: 'linear_12', patternId: 'combat_3',
+    blurb: 'Дефицитный блок: объём ×0.75, RIR 3-4, без отказа; вес и калории — отдельно.',
+  },
+  {
+    id: 'cb-preset2-general-enhanced-8', name: 'Общая · PRO-база 8 нед (курс)', author: 'Пресет планировщика · PRO',
+    discipline: 'general', goal: 'power', level: 'enhanced', weeks: 8, daysPerWeek: 4,
+    periodizationModel: 'atr_10', patternId: 'combat_4',
+    blurb: 'Расширенный объём (PED-надбавка) 4×/нед: блочная сила/мощность; восстановление на курсе.',
+  },
 ];
 
 export function getCombatCycle(id: string): CombatCycleTemplate | null {

@@ -204,19 +204,29 @@ import {
   plannerTitleText,
 } from '../TrainingScreen_parts/training-ui';
 import { CombatPlanView, CbQualityMap, CbMesoCard, CbDiaryCard } from './CombatPlanView';
-import { publishCombatSession, type CombatSessionRequest } from './combat-start-session';
+import {
+  publishCombatSession,
+  readCombatSessionOrigin,
+  clearCombatSessionOrigin,
+  type CombatSessionRequest,
+} from './combat-start-session';
 import { CbReadyLibrary, type CbReadyLibraryContext, type ReadyProgramPatch } from './cb-ready-library';
 import { CbPedContextCard } from './cb-ped-context';
 import { CbPedPicker } from './cb-ped-picker';
 import { CbTravelWeeks, CbVolumeAdvancedCard } from './cb-advanced-controls';
 import { CbPresetsCard } from './cb-presets';
 import { CbTopHome } from './cb-top-home';
-import { CbExerciseLibrary } from './cb-exercise-library';
-import { CbCombatKnowledgeHub } from './cb-knowledge-hub';
-import { COMBAT_READY_PROGRAMS } from '../../../engines/combat/combat-ready-programs';
-import { listCombatExerciseLibraryIds } from '../../../engines/combat/combat-exercise-library';
-import { COMBAT_GLOSSARY, COMBAT_PRINCIPLES } from '../../../engines/combat/combat-knowledge';
-import { combatTodayIso } from '../../../engines/combat/combat-plan-progress';
+import { COMBAT_CONTENT_COUNTS } from '../../../engines/combat/combat-content-counts';
+// P0-5: тяжёлые экраны-словари (86 упражнений / принципы+глоссарий) — отдельные чанки.
+const CbExerciseLibrary = React.lazy(() =>
+  import('./cb-exercise-library').then((m) => ({ default: m.CbExerciseLibrary })),
+);
+const CbCombatKnowledgeHub = React.lazy(() =>
+  import('./cb-knowledge-hub').then((m) => ({ default: m.CbCombatKnowledgeHub })),
+);
+const CbProgressHub = React.lazy(() => import('./cb-progress-hub').then((m) => ({ default: m.CbProgressHub })));
+import { combatPlanProgress, combatTodayIso } from '../../../engines/combat/combat-plan-progress';
+import { combatStepLabel, setLocale, useCombatI18n } from './combat-i18n';
 import type { CombatStartPreset } from '../../../engines/combat/combat-start-presets';
 
 type Step = WizardStep;
@@ -528,6 +538,7 @@ function combatHrvGrades(): string[] {
   }
 }
 export const CombatConstructor: React.FC = () => {
+  const { L, locale } = useCombatI18n();
   const {
     step,
     setStep,
@@ -732,8 +743,12 @@ export const CombatConstructor: React.FC = () => {
   /** C-P2-4: текст JSON-плана для импорта (вставляется вручную). */
   const [jsonImportText, setJsonImportText] = React.useState('');
   /** 25.12: UI-экраны планировщика (не входят в CombatInput/id плана). */
-  const [combatView, setCombatView] = React.useState<'planner' | 'exercises' | 'knowledge'>('planner');
+  const [combatView, setCombatView] = React.useState<'planner' | 'exercises' | 'knowledge' | 'progress'>('planner');
   const [presetBusyId, setPresetBusyId] = React.useState<string | null>(null);
+  /** P0-2: неделя, на которую открыть план (из origin/«Сегодня»). */
+  const [focusWeek, setFocusWeek] = React.useState<number | null>(null);
+  /** P1-4: упражнение из карточки плана, которое раскрыть в библиотеке. */
+  const [libraryFocusId, setLibraryFocusId] = React.useState<string | null>(null);
   // Смена экрана/пути/режима — наверх, иначе заголовок библиотеки/методики
   // остаётся под шапкой после прокрутки прошлого экрана (найдено визуальным QA).
   React.useEffect(() => {
@@ -1058,8 +1073,17 @@ export const CombatConstructor: React.FC = () => {
 
   /** Э4.1 + G1: загрузка сохранённого плана в редактор — один путь для кнопки
    *  «📂 Загрузить» и возврата из зоны выполнения (`combat_plan`). */
-  const loadCombatPlanIntoEditor = (p: CombatPlan, note = '📂 План загружен — правьте и сохраняйте') => {
+  const loadCombatPlanIntoEditor = (p: CombatPlan, note = '📂 План загружен — правьте и сохраняйте', week?: number) => {
     setPlan(p);
+    // P0-2: контекст последней сессии (origin) возвращает в план на нужной неделе.
+    let focus: number | null = week ?? null;
+    if (focus == null) {
+      const origin = readCombatSessionOrigin();
+      if (origin && origin.planId === p.id && origin.week >= 1 && origin.week <= Math.max(1, p.weeks || 0)) {
+        focus = origin.week;
+      }
+    }
+    setFocusWeek(focus);
     hydrateTestPersistenceFromPlan(p);
     hydrateP1P2FromPlan(p);
     // PRO-7: режим «без прыжков» — часть входа плана.
@@ -1832,6 +1856,29 @@ export const CombatConstructor: React.FC = () => {
       const tmp = sess.exercises[idx];
       sess.exercises[idx] = sess.exercises[nIdx];
       sess.exercises[nIdx] = tmp;
+      recomputeWeekAgg(copy.weeksData[wkIdx]);
+      recomputeImpactLoad(copy);
+      copy.validation = validateCombatPlan(copy);
+      saveCombatPlan(copy, { archive: false });
+      return copy;
+    });
+  };
+  /** P1-5: drag&drop-перестановка упражнения внутри сессии (одна запись истории). */
+  const reorderEx = (wkIdx: number, day: number, fromId: string, toId: string) => {
+    setPlan((prev) => {
+      if (!prev || fromId === toId) return prev;
+      const copy: CombatPlan = JSON.parse(JSON.stringify(prev));
+      const sess = copy.weeksData[wkIdx]?.sessions.find((s) => s.day === day);
+      if (!sess) return prev;
+      const fromIdx = sess.exercises.findIndex((e) => e.id === fromId);
+      const toIdx = sess.exercises.findIndex((e) => e.id === toId);
+      if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return prev;
+      pushHistory(prev);
+      const [moved] = sess.exercises.splice(fromIdx, 1);
+      // Бросаем на целевое упражнение: при движении вниз вставляем ПОСЛЕ него
+      // (toIdx — исходный индекс), при движении вверх — ПЕРЕД ним; иначе 1→2 было no-op.
+      const insertAt = Math.max(0, Math.min(sess.exercises.length, toIdx));
+      sess.exercises.splice(insertAt, 0, moved);
       recomputeWeekAgg(copy.weeksData[wkIdx]);
       recomputeImpactLoad(copy);
       copy.validation = validateCombatPlan(copy);
@@ -2674,7 +2721,7 @@ export const CombatConstructor: React.FC = () => {
     if (needsPlan(st)) return 'Сначала собери план';
     return null;
   };
-  const stepDefs = stepList.map((id) => ({ id, label: STEP_LABEL_RU[id] }));
+  const stepDefs = stepList.map((id) => ({ id, label: combatStepLabel(id, locale) }));
 
   /* Лента шагов — общий компонент training-ui (тот же, что в ББ-авто и в
      арм/стронг-конструкторах). Класс .cb-steps и хук data-cb="step" перенесены
@@ -2887,7 +2934,7 @@ export const CombatConstructor: React.FC = () => {
 
   /* 25.12: инструменты «Упражнения» и «Методика и источники» — отдельные
      UI-экраны внутри планировщика; в CombatInput/id плана не входят. */
-  if (combatView === 'exercises' || combatView === 'knowledge') {
+  if (combatView === 'exercises' || combatView === 'knowledge' || combatView === 'progress') {
     return (
       <div
         className="combat-constructor ath-scope"
@@ -2896,18 +2943,71 @@ export const CombatConstructor: React.FC = () => {
         style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', minWidth: 0, maxWidth: '100%' }}
       >
         <div style={PLANNER_HEAD_BAR}>
-          <span style={PLANNER_HEAD_TITLE}>🥊 Планировщик единоборств</span>
-          <span className="cb-hero-step">
+          <span style={PLANNER_HEAD_TITLE}>{L('🥊 Планировщик единоборств', '🥊 Combat sports planner')}</span>
+          <span className="cb-hero-step" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <Badge color="var(--text, #f8fafc)" bg="rgba(167,139,250,0.18)" border="rgba(167,139,250,0.38)">
-              {combatView === 'exercises' ? '🏋 Упражнения' : '📘 Методика'}
+              {combatView === 'exercises'
+                ? L('🏋 Упражнения', '🏋 Exercises')
+                : combatView === 'progress'
+                  ? L('📈 Прогресс', '📈 Progress')
+                  : L('📘 Методика', '📘 Methodology')}
             </Badge>
+            <button
+              type="button"
+              data-cb="locale-toggle"
+              aria-label={L('Переключить язык: RU/EN', 'Switch language: RU/EN')}
+              onClick={() => setLocale(locale === 'ru' ? 'en' : 'ru')}
+              style={{
+                minHeight: 44,
+                minWidth: 44,
+                padding: '6px 10px',
+                borderRadius: 10,
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                background: 'var(--surface-2, #181d26)',
+                color: 'var(--text, #f8fafc)',
+                fontSize: 12,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              {locale === 'ru' ? 'EN' : 'RU'}
+            </button>
           </span>
         </div>
-        {combatView === 'exercises' ? (
-          <CbExerciseLibrary onBack={() => setCombatView('planner')} />
-        ) : (
-          <CbCombatKnowledgeHub onBack={() => setCombatView('planner')} />
-        )}
+        <React.Suspense
+          fallback={
+            <div
+              data-cb="view-loading"
+              aria-busy="true"
+              style={{
+                fontSize: 12,
+                color: 'var(--text-dim, rgba(248,250,252,0.68))',
+                padding: '12px 4px',
+                textAlign: 'center',
+              }}
+            >
+              Загрузка…
+            </div>
+          }
+        >
+          {combatView === 'exercises' ? (
+            <CbExerciseLibrary
+              onBack={() => {
+                setLibraryFocusId(null);
+                setCombatView('planner');
+              }}
+              plan={plan ?? (savedPlansList[0] as CombatPlan | undefined) ?? null}
+              focusId={libraryFocusId}
+            />
+          ) : combatView === 'progress' ? (
+            <CbProgressHub
+              plan={plan ?? (savedPlansList[0] as CombatPlan | undefined) ?? null}
+              onBack={() => setCombatView('planner')}
+            />
+          ) : (
+            <CbCombatKnowledgeHub onBack={() => setCombatView('planner')} />
+          )}
+        </React.Suspense>
       </div>
     );
   }
@@ -2928,17 +3028,37 @@ export const CombatConstructor: React.FC = () => {
 
       {/* Шапка и лента шагов — те же токены, что в ББ-авто. */}
       <div style={PLANNER_HEAD_BAR}>
-        <span style={PLANNER_HEAD_TITLE}>🥊 Планировщик единоборств</span>
-        <span className="cb-hero-step">
+        <span style={PLANNER_HEAD_TITLE}>{L('🥊 Планировщик единоборств', '🥊 Combat sports planner')}</span>
+        <span className="cb-hero-step" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <Badge color="var(--text, #f8fafc)" bg="rgba(167,139,250,0.18)" border="rgba(167,139,250,0.38)">
             {isReadyPath
-              ? '📚 Готовые программы'
+              ? L('📚 Готовые программы', '📚 Ready programs')
               : isFastPath
                 ? step === 'plan'
-                  ? 'План'
-                  : '⚡ Быстрый старт'
-                : `${stepIndex}/7 · ${STEP_LABEL_RU[step]}`}
+                  ? L('План', 'Plan')
+                  : L('⚡ Быстрый старт', '⚡ Quick start')
+                : `${stepIndex}/7 · ${combatStepLabel(step, locale)}`}
           </Badge>
+          <button
+            type="button"
+            data-cb="locale-toggle"
+            aria-label={L('Переключить язык: RU/EN', 'Switch language: RU/EN')}
+            onClick={() => setLocale(locale === 'ru' ? 'en' : 'ru')}
+            style={{
+              minHeight: 44,
+              minWidth: 44,
+              padding: '6px 10px',
+              borderRadius: 10,
+              border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              background: 'var(--surface-2, #181d26)',
+              color: 'var(--text, #f8fafc)',
+              fontSize: 12,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            {locale === 'ru' ? 'EN' : 'RU'}
+          </button>
         </span>
       </div>
 
@@ -2947,10 +3067,64 @@ export const CombatConstructor: React.FC = () => {
         <CbTopHome
           plan={plan ?? (savedPlansList[0] as CombatPlan | undefined) ?? null}
           todayIso={combatTodayIso()}
-          programCount={COMBAT_READY_PROGRAMS.length}
-          exerciseCount={listCombatExerciseLibraryIds().length}
-          principleCount={COMBAT_PRINCIPLES.length}
-          glossaryCount={COMBAT_GLOSSARY.length}
+          loggedDates={(() => {
+            try {
+              return loadSessions()
+                .filter(
+                  (s: any) =>
+                    Array.isArray(s?.exercises) &&
+                    s.exercises.some((ex: any) => Array.isArray(ex?.sets) && ex.sets.length),
+                )
+                .map((s: any) => String(s?.date || '').slice(0, 10));
+            } catch {
+              return [];
+            }
+          })()}
+          readinessSummary={(() => {
+            try {
+              const c = readCombatReadiness();
+              return c ? `сон ${c.sleepHours}ч · энергия ${c.energy010}/10` : null;
+            } catch {
+              return null;
+            }
+          })()}
+          originWeek={(() => {
+            const hp = plan ?? (savedPlansList[0] as CombatPlan | undefined) ?? null;
+            const o = readCombatSessionOrigin();
+            return hp && o && o.planId === hp.id ? o.week : null;
+          })()}
+          originLabel={(() => {
+            const hp = plan ?? (savedPlansList[0] as CombatPlan | undefined) ?? null;
+            const o = readCombatSessionOrigin();
+            return hp && o && o.planId === hp.id ? o.dayLabel || null : null;
+          })()}
+          onStartSession={(week, day) => {
+            const hp = plan ?? (savedPlansList[0] as CombatPlan | undefined) ?? null;
+            if (hp) startSession({ week, day, plan: hp });
+          }}
+          onCheckin={() => {
+            buzzStep();
+            setPlanPath('data');
+            setWorkMode('normal');
+            setCombatView('planner');
+            setStep('athlete');
+          }}
+          onOpenWeek={(week) => {
+            buzzStep();
+            const hp = plan ?? (savedPlansList[0] as CombatPlan | undefined) ?? null;
+            clearCombatSessionOrigin();
+            if (!plan && hp) loadCombatPlanIntoEditor(hp, '📂 План открыт', week);
+            else {
+              setPlanPath('data');
+              setWorkMode('normal');
+              setFocusWeek(week);
+              setStep('plan');
+            }
+          }}
+          programCount={COMBAT_CONTENT_COUNTS.programs}
+          exerciseCount={COMBAT_CONTENT_COUNTS.exercises}
+          principleCount={COMBAT_CONTENT_COUNTS.principles}
+          glossaryCount={COMBAT_CONTENT_COUNTS.glossary}
           onReady={() => {
             buzzStep();
             setPlanPath('ready');
@@ -2969,18 +3143,26 @@ export const CombatConstructor: React.FC = () => {
           }}
           onExercises={() => {
             buzzStep();
+            setLibraryFocusId(null);
             setCombatView('exercises');
           }}
           onKnowledge={() => {
             buzzStep();
             setCombatView('knowledge');
           }}
+          onProgress={() => {
+            buzzStep();
+            setCombatView('progress');
+          }}
           onOpenPlan={() => {
             buzzStep();
             setPlanPath('data');
             setWorkMode('normal');
-            if (plan) setStep('plan');
-            else if (savedPlansList[0]) loadCombatPlanIntoEditor(savedPlansList[0] as CombatPlan);
+            if (plan) {
+              const prog = combatPlanProgress(plan, localIsoDate());
+              setFocusWeek(prog.status === 'active' ? prog.currentWeek : null);
+              setStep('plan');
+            } else if (savedPlansList[0]) loadCombatPlanIntoEditor(savedPlansList[0] as CombatPlan);
             else setStep('plan');
           }}
           onApplyPreset={(p) => void applyStartPreset(p)}
@@ -2996,11 +3178,12 @@ export const CombatConstructor: React.FC = () => {
             data-cb="top-exercises"
             onClick={() => {
               buzzStep();
+              setLibraryFocusId(null);
               setCombatView('exercises');
             }}
             style={{ ...BTN_GHOST, flex: '1 1 140px', minHeight: 44, padding: '9px 12px', fontSize: 12 }}
           >
-            🏋 Упражнения · {listCombatExerciseLibraryIds().length}
+            🏋 Упражнения · {COMBAT_CONTENT_COUNTS.exercises}
           </button>
           <button
             type="button"
@@ -3012,6 +3195,17 @@ export const CombatConstructor: React.FC = () => {
             style={{ ...BTN_GHOST, flex: '1 1 140px', minHeight: 44, padding: '9px 12px', fontSize: 12 }}
           >
             📘 Методика и источники
+          </button>
+          <button
+            type="button"
+            data-cb="top-progress"
+            onClick={() => {
+              buzzStep();
+              setCombatView('progress');
+            }}
+            style={{ ...BTN_GHOST, flex: '1 1 140px', minHeight: 44, padding: '9px 12px', fontSize: 12 }}
+          >
+            📈 {L('Прогресс', 'Progress')}
           </button>
         </div>
       )}
@@ -3043,7 +3237,7 @@ export const CombatConstructor: React.FC = () => {
               borderRadius: 'var(--ath-radius-sm, 10px)',
             }}
           >
-            📚 Готовые программы
+            {L('📚 Готовые программы', '📚 Ready programs')}
           </button>
           <button
             type="button"
@@ -3064,7 +3258,7 @@ export const CombatConstructor: React.FC = () => {
               borderRadius: 'var(--ath-radius-sm, 10px)',
             }}
           >
-            ⚙ Генерация по данным
+            {L('⚙ Генерация по данным', '⚙ Data-driven')}
           </button>
         </div>
         <div
@@ -3080,7 +3274,7 @@ export const CombatConstructor: React.FC = () => {
               setWorkMode('fast');
             }}
           >
-            ⚡ Быстрый
+            {L('⚡ Быстрый', '⚡ Quick')}
           </ChipToggle>
           <ChipToggle
             active={workMode === 'normal'}
@@ -3089,7 +3283,7 @@ export const CombatConstructor: React.FC = () => {
               setWorkMode('normal');
             }}
           >
-            Обычный
+            {L('Обычный', 'Normal')}
           </ChipToggle>
           <ChipToggle
             active={workMode === 'pro'}
@@ -3098,7 +3292,7 @@ export const CombatConstructor: React.FC = () => {
               setWorkMode('pro');
             }}
           >
-            Про
+            {L('Про', 'Pro')}
           </ChipToggle>
         </div>
       </div>
@@ -5135,6 +5329,13 @@ export const CombatConstructor: React.FC = () => {
       {step === 'plan' && plan && !isReadyPath && (
         <CombatPlanView
           plan={plan}
+          initialWeek={focusWeek}
+          onOpenExerciseLibrary={(id) => {
+            buzzStep();
+            setLibraryFocusId(id);
+            setCombatView('exercises');
+          }}
+          onReorderEx={reorderEx}
           historyLen={history.length}
           onUndo={undo}
           onUpdateEx={updateEx}

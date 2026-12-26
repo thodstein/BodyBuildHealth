@@ -18,6 +18,18 @@ import {
   upcomingCombatReminders,
 } from '../../../engines/combat/combat-fight-journal';
 import { loadAnnualCB, saveAnnualCB } from '../../../engines/combat/combat-annual';
+import {
+  buildCombatRemindersIcs,
+  combatRemindersIcsFilename,
+  loadCombatReminderSchedule,
+  loadCombatReminderSettings,
+  planCombatReminders,
+  saveCombatReminderSettings,
+  syncCombatReminders,
+  type CombatReminderSchedule,
+  type CombatReminderSettings,
+} from '../../../engines/combat/combat-reminders';
+import { saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { localIsoDate } from '../../../core/local-date';
 import { SectionCard, Highlight, BTN_SMALL, INPUT, TEXT_3 } from './CombatUI';
 
@@ -32,6 +44,22 @@ const actionStyle: React.CSSProperties = {
   ...BTN_SMALL,
   minHeight: 44,
 };
+const reminderWindows: ReadonlyArray<{ days: number; label: string }> = [
+  { days: 7, label: 'За 7 дн.' },
+  { days: 3, label: 'За 3 дн.' },
+  { days: 1, label: 'За 1 дн.' },
+  { days: 0, label: 'В день' },
+];
+const chipStyle = (active: boolean): React.CSSProperties => ({
+  ...actionStyle,
+  minHeight: 44,
+  minWidth: 44,
+  padding: '8px 12px',
+  fontSize: 12,
+  background: active ? 'rgba(167,139,250,0.22)' : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+  border: active ? '1px solid rgba(167,139,250,0.5)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  color: 'var(--text, #f8fafc)',
+});
 
 export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => void }> = ({ plan, onSynced }) => {
   const [fights, setFights] = useState(() => loadCombatFights());
@@ -41,8 +69,18 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
   const [result, setResult] = useState('');
   const [weightKg, setWeightKg] = useState('');
   const [notes, setNotes] = useState('');
+  const [reminderSettings, setReminderSettings] = useState<CombatReminderSettings>(() => loadCombatReminderSettings());
+  const [reminderSchedule, setReminderSchedule] = useState<CombatReminderSchedule | null>(() =>
+    loadCombatReminderSchedule(),
+  );
+  const [reminderStatus, setReminderStatus] = useState<string | null>(null);
+  const [reminderBusy, setReminderBusy] = useState(false);
 
   const reminders = useMemo(() => upcomingCombatReminders(plan, fights, localIsoDate()), [plan, fights]);
+  const plannedReminders = useMemo(
+    () => planCombatReminders(plan, fights, { todayIso: localIsoDate(), settings: reminderSettings }),
+    [plan, fights, reminderSettings],
+  );
   const sorted = useMemo(
     () =>
       [...fights].sort((a, b) => {
@@ -97,6 +135,75 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
     const ok = removeCombatFight(id);
     setFights(loadCombatFights());
     setMsg(ok ? 'Запись удалена' : '⚠ Не удалось удалить запись');
+  };
+
+  const applyReminderSettings = (next: CombatReminderSettings) => {
+    setReminderSettings(next);
+    if (!saveCombatReminderSettings(next)) {
+      setReminderStatus('⚠ Не удалось сохранить настройки напоминаний (хранилище недоступно)');
+      return;
+    }
+    setReminderStatus(
+      reminderSchedule ? 'Настройки изменены — нажмите «Обновить», чтобы пересобрать расписание' : null,
+    );
+  };
+
+  const onToggleReminderWindow = (days: number) => {
+    const leadDays = !reminderSettings.enabled
+      ? [days]
+      : reminderSettings.leadDays.includes(days)
+        ? reminderSettings.leadDays.filter((d) => d !== days)
+        : [...reminderSettings.leadDays, days];
+    leadDays.sort((a, b) => b - a);
+    applyReminderSettings({ enabled: leadDays.length > 0, leadDays, hour: reminderSettings.hour });
+  };
+
+  const onDisableReminderWindows = () => {
+    applyReminderSettings({ enabled: false, leadDays: [], hour: reminderSettings.hour });
+  };
+
+  const onScheduleReminders = async () => {
+    if (reminderBusy) return;
+    setReminderBusy(true);
+    try {
+      const res = await syncCombatReminders({
+        plan,
+        fights,
+        todayIso: localIsoDate(),
+        settings: reminderSettings,
+      });
+      setReminderSchedule(loadCombatReminderSchedule());
+      const warn = res.status === 'error' || res.status === 'denied' || res.status === 'unsupported';
+      setReminderStatus((res.status === 'scheduled' ? '✅ ' : warn ? '⚠ ' : '') + res.note);
+    } catch {
+      setReminderStatus('⚠ Не удалось пересобрать расписание напоминаний');
+    } finally {
+      setReminderBusy(false);
+    }
+  };
+
+  const onDownloadRemindersIcs = async () => {
+    if (reminderBusy) return;
+    const todayIso = localIsoDate();
+    const list = planCombatReminders(plan, fights, { todayIso, settings: reminderSettings });
+    if (list.length === 0) {
+      setReminderStatus('Нет будущих напоминаний для .ics');
+      return;
+    }
+    setReminderBusy(true);
+    try {
+      const filename = combatRemindersIcsFilename(todayIso);
+      const outcome = await saveTextFileApk(filename, buildCombatRemindersIcs(list, { todayIso }), 'text/calendar');
+      if (outcome === 'failed') {
+        setReminderStatus(`⚠ .ics не сохранён — ${shareOutcomeLabel(outcome)}`);
+      } else {
+        setReminderStatus(`📅 .ics сохранён: ${filename} (напоминаний: ${list.length})`);
+      }
+    } catch {
+      setReminderStatus('⚠ Не удалось сохранить .ics');
+    } finally {
+      setReminderBusy(false);
+    }
   };
 
   const onSync = () => {
@@ -178,12 +285,110 @@ export const CbFightJournalCard: React.FC<{ plan: CombatPlan; onSynced?: () => v
               >
                 <span>{r.text}</span>
                 {r.daysLeft != null && (
-                  <span style={{ marginLeft: 'auto', fontSize: 10.5, fontWeight: 700, color: 'var(--accent-purple, #a78bfa)' }}>
+                  <span
+                    style={{
+                      marginLeft: 'auto',
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      color: 'var(--accent-purple, #a78bfa)',
+                    }}
+                  >
                     {r.daysLeft === 0 ? 'сегодня' : `через ${r.daysLeft} дн.`}
                   </span>
                 )}
               </div>
             ))
+          )}
+        </div>
+
+        <div data-cb="fight-reminder-settings" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>
+            Напоминания и календарь
+          </div>
+          <div role="group" aria-label="Окно напоминаний" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {reminderWindows.map((w) => {
+              const active = reminderSettings.enabled && reminderSettings.leadDays.includes(w.days);
+              return (
+                <button
+                  key={w.days}
+                  type="button"
+                  data-cb="fight-reminder-window"
+                  data-window={String(w.days)}
+                  aria-pressed={active}
+                  onClick={() => onToggleReminderWindow(w.days)}
+                  style={chipStyle(active)}
+                >
+                  {w.label}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              data-cb="fight-reminder-off"
+              data-window="off"
+              aria-pressed={!reminderSettings.enabled}
+              onClick={onDisableReminderWindows}
+              style={chipStyle(!reminderSettings.enabled)}
+            >
+              Выкл
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              data-cb="fight-reminder-schedule"
+              onClick={onScheduleReminders}
+              disabled={reminderBusy}
+              style={{ ...actionStyle, opacity: reminderBusy ? 0.6 : 1 }}
+            >
+              {reminderSchedule && reminderSchedule.reminders.length > 0 ? 'Обновить' : 'Запланировать напоминания'}
+            </button>
+            <button
+              type="button"
+              data-cb="fight-reminder-ics"
+              onClick={onDownloadRemindersIcs}
+              disabled={reminderBusy || plannedReminders.length === 0}
+              style={{ ...actionStyle, opacity: reminderBusy || plannedReminders.length === 0 ? 0.6 : 1 }}
+            >
+              Скачать напоминания .ics
+            </button>
+          </div>
+          <div data-cb="fight-reminder-hint" style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.4 }}>
+            {reminderSettings.enabled && reminderSettings.leadDays.length > 0
+              ? `Активные окна: ${reminderSettings.leadDays
+                  .map((d) => (d === 0 ? 'в день события' : `за ${d} дн.`))
+                  .join(', ')}.`
+              : 'Напоминания выключены.'}{' '}
+            Будущих напоминаний: {plannedReminders.length}. В APK — локальные уведомления (нужно разрешение); в вебе —
+            только расписание и .ics.
+          </div>
+          {reminderSchedule && (
+            <div data-cb="fight-reminder-saved" style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.4 }}>
+              Сохранённое расписание: {reminderSchedule.reminders.length} напоминаний (от {reminderSchedule.todayIso})
+            </div>
+          )}
+          {plannedReminders.length > 0 && (
+            <div data-cb="fight-reminder-next" style={{ fontSize: 10.5, color: TEXT_3, lineHeight: 1.4 }}>
+              Ближайшее: {plannedReminders[0].date} · {plannedReminders[0].title}
+            </div>
+          )}
+          {reminderStatus && (
+            <div
+              data-cb="fight-reminder-status"
+              role="status"
+              aria-live="polite"
+              style={{
+                fontSize: 11,
+                color: 'var(--text, #f8fafc)',
+                background: 'rgba(167,139,250,0.14)',
+                padding: '6px 10px',
+                borderRadius: 'var(--ath-radius-sm, 10px)',
+                border: '0.5px solid rgba(167,139,250,0.24)',
+                lineHeight: 1.4,
+              }}
+            >
+              {reminderStatus}
+            </div>
           )}
         </div>
 

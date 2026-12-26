@@ -113,8 +113,19 @@ async function run() {
     const home = page.locator('[data-cb="top-home"]').first();
     await home.waitFor({ state: 'visible', timeout: 15000 });
     const homeText = await home.innerText();
-    for (const needle of ['Быстрый старт и обзор', 'ТОП-уровень', 'С чего начать', 'Быстрый старт по пресетам']) {
+    for (const needle of [
+      'Быстрый старт и обзор',
+      'ТОП-уровень',
+      'С чего начать',
+      'Быстрый старт по пресетам',
+      'Сегодня',
+    ]) {
       if (!homeText.includes(needle)) throw new Error(`home missing: ${needle}`);
+    }
+    const todayBlock = page.locator('[data-cb="home-today"]').first();
+    await todayBlock.waitFor({ state: 'visible', timeout: 5000 });
+    if (!/План ещё не выбран|Сегодня|Следующая|План завершён/.test(await todayBlock.innerText())) {
+      throw new Error('home-today block has no meaningful state');
     }
     const presetCount = await page.locator('[data-cb="home-preset"]').count();
     if (presetCount !== 8) throw new Error(`expected 8 home presets, got ${presetCount}`);
@@ -127,13 +138,13 @@ async function run() {
     const lib = page.locator('[data-cb="exercise-library"]').first();
     await lib.waitFor({ state: 'visible', timeout: 10000 });
     const libText = await lib.innerText();
-    if (!/86/.test(libText)) throw new Error('exercise library: expected 86 exercises');
+    if (!/120/.test(libText)) throw new Error('exercise library: expected 120 exercises');
     const totalBefore = await page.locator('[data-cb="exercise-card"]').count();
-    if (totalBefore !== 86) throw new Error(`expected 86 cards, got ${totalBefore}`);
+    if (totalBefore !== 120) throw new Error(`expected 120 cards, got ${totalBefore}`);
     await page.locator('[data-cb="exercise-search"]').fill('жим');
     await page.waitForTimeout(150);
     const filtered = await page.locator('[data-cb="exercise-card"]').count();
-    if (!(filtered > 0 && filtered < 86)) throw new Error(`search did not filter exercises: ${filtered}`);
+    if (!(filtered > 0 && filtered < 120)) throw new Error(`search did not filter exercises: ${filtered}`);
     await page.locator('[data-cb="exercise-more"]').first().click();
     const detail = page.locator('[data-cb="exercise-detail"]').first();
     await detail.waitFor({ state: 'visible', timeout: 5000 });
@@ -164,7 +175,7 @@ async function run() {
     const ready = page.locator('[data-cb="ready-library"]').first();
     await ready.waitFor({ state: 'visible', timeout: 15000 });
     const readyText = await ready.innerText();
-    if (!/из 25/.test(readyText)) throw new Error('ready library: expected 25 programs count');
+    if (!/из 60/.test(readyText)) throw new Error('ready library: expected 60 programs count');
     const firstCard = page.locator('.cb-ready-card').first();
     await firstCard.getByRole('button', { name: 'Подробнее' }).click();
     await firstCard.locator('[data-cb="ready-detail"]').first().waitFor({ state: 'visible', timeout: 5000 });
