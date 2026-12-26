@@ -40,6 +40,8 @@ export interface OrganPackSpec {
   organCount: number;
   /** число групп мышц (экорше) в упаке */
   muscleCount: number;
+  /** число костей скелета в упаке */
+  skeletonCount: number;
 }
 
 /** Высота модели в локальных единицах сцены (y от −1 до +1). */
@@ -52,6 +54,7 @@ export const ORGAN_PACKS: Record<'male' | 'female', OrganPackSpec> = {
     referenceHeightM: 1.719,
     organCount: 34,
     muscleCount: 41,
+    skeletonCount: 28,
   },
   female: {
     sex: 'female',
@@ -59,6 +62,7 @@ export const ORGAN_PACKS: Record<'male' | 'female', OrganPackSpec> = {
     referenceHeightM: 1.62,
     organCount: 39,
     muscleCount: 41,
+    skeletonCount: 28,
   },
 };
 
@@ -128,6 +132,40 @@ export const SYSTEM_ORGAN_KEYS: Record<RiskSystemId, readonly string[]> = {
   hematologic: ['spleen'],
   reproductive: ['reproductive', 'prostate', 'uterus', 'ovary_l', 'ovary_r', 'fallopian_tubes', 'vagina'],
 };
+
+/**
+ * Орган-якорь для выноски системы: линия ведёт к конкретному органу, а не к
+ * центру ограничивающей коробки всей системы (у почек туда попадали бы уретеры
+ * и мочевой пузырь). Первый существующий ключ из списка выигрывает.
+ */
+export const SYSTEM_ANCHOR_KEYS: Record<RiskSystemId, readonly string[]> = {
+  cns: ['brain', 'cerebellum', 'brainstem', 'pituitary'],
+  cardio: ['heart'],
+  hepatic: ['liver', 'gallbladder'],
+  renal: ['kidney_l', 'kidney_r', 'adrenal_l', 'adrenal_r'],
+  hematologic: ['spleen'],
+  reproductive: ['reproductive', 'prostate', 'uterus', 'ovary_l', 'ovary_r', 'fallopian_tubes'],
+};
+
+/** Короткая подпись выноски на 3D-сцене (компактная — влезает в пилюлю на 390px). */
+export function systemHotspotLabel(system: RiskSystemId, sex: 'male' | 'female'): string {
+  switch (system) {
+    case 'cns':
+      return 'Мозг';
+    case 'cardio':
+      return 'Сердце';
+    case 'hepatic':
+      return 'Печень';
+    case 'renal':
+      return 'Почки';
+    case 'hematologic':
+      return 'Кровь';
+    case 'reproductive':
+      return sex === 'female' ? 'Яичники' : 'Простата';
+    default:
+      return system;
+  }
+}
 
 /** Анатомические цвета органов (из каталога open-anatomy-3d), чтобы тело не было «пластиком». */
 export const ORGAN_COLORS: Record<string, string> = {

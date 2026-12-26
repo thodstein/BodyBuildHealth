@@ -5,10 +5,11 @@
  * Источник: public/models/open-anatomy-{male,female}.glb (open-anatomy-3d,
  * MervinR07, CC BY 4.0; внутри BodyParts3D DBCLS CC BY 4.0 + HRA/HuBMAP
  * CC BY 4.0 + MakeHuman CC0). Из полного набора остаются слои:
- *   skin    — полупрозрачная кожа (силуэт)
- *   muscles — 41 группа мышц (экорше-«бодибилдер», полупрозрачный рентген)
- *   organs  — все органы, включая мозг (объёмные меши на своих местах)
- * Скелет/сосуды/нервы в риск-модель не входят и отсекаются prune.
+ *   skin     — полупрозрачная кожа (силуэт)
+ *   skeleton — скелет (28 костей: череп, позвоночник, рёбра, конечности)
+ *   muscles  — 41 группа мышц (экорше-«бодибилдер», полупрозрачный рентген)
+ *   organs   — все органы, включая мозг (объёмные меши на своих местах)
+ * Сосуды/нервы в риск-модель не входят и отсекаются prune.
  *
  * Запуск (нужны пакеты, ставятся без изменения package.json):
  *   npm i --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions
@@ -25,7 +26,7 @@ const srcDir = process.argv[2] || path.join(process.cwd(), 'public', 'models');
 const outDir = process.argv[3] || path.join(process.cwd(), 'public', 'organs');
 fs.mkdirSync(outDir, { recursive: true });
 
-const KEEP_SYSTEMS = new Set(['skin', 'muscles', 'organs']);
+const KEEP_SYSTEMS = new Set(['skin', 'skeleton', 'muscles', 'organs']);
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
   'meshopt.decoder': MeshoptDecoder,

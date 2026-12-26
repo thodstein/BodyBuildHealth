@@ -8,21 +8,28 @@
 ## 1. Новая 3D-модель (заменяет `bodybuilder.glb` + `risk-organs-*.glb`)
 
 - Источник: `public/models/open-anatomy-{male,female}.glb` (open-anatomy-3d,
-  CC BY 4.0; BodyParts3D / HRA). Слои: кожа, 41 группа мышц, органы (34 муж /
-  39 жен).
+  CC BY 4.0; BodyParts3D / HRA). Слои v2: кожа, скелет (28 костей), 41 группа мышц,
+  органы (34 муж / 39 жен, включая мозг).
 - Сборка: `scripts/build-risk-organs.mjs` → `public/organs/risk-anatomy-male.glb`
-  (6 111 680 Б) и `risk-anatomy-female.glb` (6 685 720 Б), meshopt-сжатие,
-  skin + muscles + organs в одном GLB на пол.
+  (7 079 912 Б) и `risk-anatomy-female.glb` (7 644 932 Б), meshopt-сжатие,
+  skin + skeleton + muscles + organs в одном GLB на пол (v2, 26.12 21:45).
 - Удалены устаревшие `public/bodybuilder.glb`, `public/organs/risk-organs-*.glb`.
-- Сцена `TZRisk3DModel.tsx`: полупрозрачное анатомическое экорше, PBR-материалы
-  (clearcoat), PMREM `RoomEnvironment`, студийный свет (hemisphere + тёплый key +
-  cyan fill + amber rim + back), кольца-подиум, выноски-кнопки с leader-линиями,
+- Сцена `TZRisk3DModel.tsx` (v2): градиентный фон-сцена, PBR/студийные материалы
+  (экорше-мышцы тёплыми оттенками, индивидуальные цвета органов, кость ivory),
+  PMREM `RoomEnvironment`, студийный свет (hemi + тёплый key + cyan fill + amber
+  rim + back), кольца-подиум; слои «Органы (рентген) · Мышцы (экорше) · Скелет»,
+  ракурсы 3/4/спереди/сбоку/сзади, зум/сброс, выноски-кнопки с названием органа,
+  % риска и лидер-линией к конкретному органу-якорю, бейдж «N орг. · 41 мышца»,
   кнопка «Все органы», панель выбранного органа, темы light/dark/amoled,
-  `dispose()`/`forceContextLoss()`/teardown.
-- `src/engines/risk-3d-anatomy.ts`: URL паков, `muscleCount: 41`, атрибуция
+  `dispose()` (включая фоновую CanvasTexture)/`forceContextLoss()`/teardown,
+  рендер по требованию без rAF-цикла.
+- `src/engines/risk-3d-anatomy.ts`: URL паков, `skeletonCount: 28`,
+  `muscleCount: 41`, `SYSTEM_ANCHOR_KEYS` (якорь выноски — конкретный орган,
+  а не центр коробки системы), `systemHotspotLabel`, атрибуция
   open-anatomy/BodyParts3D/HRA/MakeHuman, 6 систем/органов + сводка рисков.
 - `e2e/risk-3d-visual.mjs`: 390×844 (dark/light/amoled) и 1440×900 (dark/light),
-  проверка canvas/hotspot/панелей/overflow.
+  проверка canvas/hotspot/панелей/overflow + слои «Мышцы»/«Скелет», 4 ракурса,
+  зум/сброс, именные подписи выносок, бейдж модели; скриншоты слоёв/ракурсов.
 
 ## 2. Аудит расчётов риска: подтверждённые баги и исправления
 
@@ -130,10 +137,11 @@ floors до старта, `classifyCourseDrug` (8 классов), noData «—�
 - **Несколько TZ-движков**: `risk-engine-tz.ts` (7×7, headline `pharmaRisk` при
   отсутствии моста поддержки), `risk-engine-tz-spec.ts` (6×28), пик моста
   поддержки. Полное сведение к одной модели — архитектурная задача.
-- **Не тронуты UI-дубли**: TZ-карточка `LabsScreen.tsx` (один препарат/свои
-  эвристики), legacy `risk-calculator.engine.ts` / `risk-assessor.engine.ts`
-  против `MASTER_DB` (RiskDetails/RiskMatrix/MDSS-подстановка консервативных
-  анализов исправлены 26.12).
+- **UI-дубли**: TZ-карточка `LabsScreen.tsx` исправлена в §7 (все препараты курса
+  через `courseToTzDrugs` + `buildTzInputCore`); legacy
+  `risk-calculator.engine.ts` / `risk-assessor.engine.ts` против `MASTER_DB`
+  остаются историческими ветками (RiskDetails/RiskMatrix/MDSS-подстановка
+  консервативных анализов исправлены 26.12).
 - **`analyzeWithCompliance`**: пустые/неузнанные маркеры и некорректные даты теперь
   возвращают `insufficientData: true`, `probabilityPercent: 0` и статус
   «Недостаточно данных…» (без сигмоиды и NaN); `ComplianceDisplay` показывает
@@ -226,3 +234,72 @@ floors до старта, `classifyCourseDrug` (8 классов), noData «—�
   правок ревью;
 - `npx prettier --check` новых тестов — `All matched files use Prettier code style!`;
   `git diff --check` по нашим файлам — чисто.
+
+## 7. 3D-модель v2 и закрытие остатков (26.12.2026, 21:45)
+
+- **GLB-паки v2**: `scripts/build-risk-organs.mjs` сохраняет ещё и `skeleton`
+  (28 костей), паки пересобраны: `risk-anatomy-male.glb` 7 079 912 Б,
+  `risk-anatomy-female.glb` 7 644 932 Б (skin=1, skeleton=28, muscles=41,
+  organs=34/39). Прирост слоя скелета +0,96 МБ на пол (~1,9 МБ в precache, паки
+  остаются < 8 МиБ — держит тест `risk-3d-anatomy.test.ts`).
+  `ORGAN_PACKS` получил `skeletonCount: 28`; тесты
+  `risk-3d-anatomy.test.ts` держат слои/размеры/якоря/подписи.
+- **Сцена `TZRisk3DModel.tsx` (v2)**: градиентный фон-сцена вместо плоского,
+  HQ-палитра (экорше-мышцы #9b4a3f-оттенки, индивидуальные цвета органов из
+  `ORGAN_COLORS`, кость ivory), студийный свет как у HQ-анатомии, камера 3/4 по
+  умолчанию; слои «Органы · Мышцы · Скелет»; ракурсы 3/4/спереди/сбоку/сзади;
+  зум/сброс; выноски с названием органа + % риска + лидер-линией к органу-якорю
+  (`SYSTEM_ANCHOR_KEYS`), бейдж «34/39 орг. · 41 мышца», выбранный callout,
+  панель механизмов, темы light/dark/amoled. `render()` больше не вызывает
+  `controls.update()` (был бы рекурсивный `change` → render → update), поэтому
+  клики ракурсов/зума и OrbitControls работают без переполнения стека.
+- **Аудит риска — остатки**: `LabsScreen` TZ-карточка больше не берёт только
+  `course[0]` с суммой доз всех препаратов: новый общий резолвер
+  `src/engines/risk-course-drug.ts` (`classifyCourseDrug`, `courseToTzDrugs`,
+  `readSupportIds`, `courseProfileModifiers`) + `buildTzInputCore` передают в
+  `calculateTzSpecRisk` полный список `drugs` с дозами/неделями; `RiskSpecMethod`
+  использует тот же резолвер (реэкспорт `classifyCourseDrug` для теста
+  `ClassifyCourseDrug`). По итогам ревью дозакрыто:
+  - `courseToTzDrugs` склеивает разбитый курс и дубли строк одного вещества
+    (окно `[min start; max end]`, доза — максимальная), иначе движок суммировал
+    вклад дважды и поднимал `combinations`; `RiskSpecMethod` переведён на тот же
+    хелпер;
+  - `LabsScreen` читает поддержку через `readSupportIds()` (вещества + процедуры,
+    обновление по `storage`/`focus`, как в «Рисках») и передаёт
+    `courseProfileModifiers(prof)` (training/nutrition/genetics) — цифры карточки
+    анализов и вкладки «Риски» совпадают; длительность курса считается по
+    валидным дозам;
+  - при `riskStatus === 'no_data'` карточка больше не печатает «0% → 0%» и
+    зелёные полосы органов — только красный баннер (как в «Рисках»/3D).
+  В `risk-engine-v7-organs.ts` комментарий «placeholder age» заменён честной
+  границей: возраст не входит в V7RiskInput и его z-шкалы нет в источнике,
+  поэтому вклад M4 не выдумывается (0).
+- **3D-сцена — ревью-правки**: выноска выбранного органа размещается через
+  `placeCallout` (зажим по краям сцены, переворот под якорь у верхней грани —
+  мозг/CNS больше не обрезается `overflow:hidden`, скрытие при якоре вне сцены);
+  `RoomEnvironment`/`PMREMGenerator` освобождаются в `finally`, а исходные
+  материалы GLB, заменённые нашими, копятся и `dispose()`-ятся в teardown.
+- **Тесты**: `risk-course-drug.test.ts` (7: классификация, пропуск нулевых доз,
+  слияние разбитого курса/дублей, мульти-курс даёт больший риск, поддержка-
+  процедуры, модификаторы профиля, guard исходника LabsScreen),
+  `risk-3d-model-config.test.ts` (3: ракурсы и полярные углы в пределах
+  OrbitControls, слои/прозрачность, `placeCallout` у краёв/вне сцены),
+  `risk-3d-anatomy.test.ts` (7: + skeleton 28, якоря, подписи, meshopt ext),
+  `e2e/risk-3d-visual.mjs` расширен проверками слоёв/ракурсов/зума/именных
+  выносок и границ выноски при выборе сердца/печени/мозга; прогнан dev и
+  preview.
+- **Проверки**: `npm run type-check` — exit 0 (0 ошибок); движковые риск-наборы
+  35 файлов / 530 тестов — passed; UI RiskScreen/лаборатории 35 файлов /
+  179 тестов — passed; независимый verifier: 8 файлов / 75 тестов — passed,
+  GLB-счётчики (skin=1, skeleton=28, muscles=41, organs=34/39) подтверждены;
+  после правок ревью: 5 файлов / 31 тест (3D-тесты и `ClassifyCourseDrug`) и
+  12 файлов / 109 тестов (риск/лаборатории) — passed;
+  `npm run verify:apk-design` — OK; `verify:apk-ci` — OK;
+  прямой `vite build` — exit 0 (`precache 363 entries (95251 KiB)`);
+  `node e2e/risk-3d-visual.mjs` (preview dist) — `OK: risk 3D visual QA passed`
+  (390×844 dark/light/amoled + 1440×900 dark/light, слои muscles/skeleton/organs,
+  ракурсы, зум, выноски сердца/печени/мозга в границах сцены; скриншоты
+  `%TEMP%/risk3d-preview-final3`).
+  `LabsScreen.tsx`/`RiskSpecMethod.tsx` уже не были Prettier-clean в HEAD, поэтому
+  в них точечные правки без переформатирования; новые файлы и `TZRisk3DModel.tsx`
+  — `prettier --check` clean; `git diff --check` по нашим файлам — чисто.

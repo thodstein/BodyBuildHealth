@@ -21,7 +21,10 @@ import { NativeIcon, type NativeIconName } from '../native/NativeIcons';
 // а механизм-модель считается ниже по фактическим препаратам курса (`calculateTzSpecRisk`).
 import { getRiskColor } from '../../core/utils/risk-colors';
 import { useDataLink, notifyDataChange } from '../../core/data-link';
-import { calculateTzSpecRisk, riskLabCoverage, type TzSpecResult, type TzSpecOrganResult } from '../../engines/risk-engine-tz-spec';
+import { calculateTzSpecRisk, type TzSpecResult, type TzSpecOrganResult } from '../../engines/risk-engine-tz-spec';
+import { buildTzInputCore } from '../../engines/support-plan/engine-helpers';
+import { courseToTzDrugs, courseProfileModifiers, readSupportIds } from '../../engines/risk-course-drug';
+import { courseDurationWeeks } from '../../engines/risk-course-duration';
 import { canonicalLabValues } from '../../engines/lab-code-bridge';
 import { db } from '../../core/db';
 import { LabsResults } from './LabsScreen_parts/LabsResults';
@@ -215,6 +218,18 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
   const [globalNoLabs, setGlobalNoLabs] = useState(getGlobalNoLabs());
   const [noLabsSystems, setNoLabsSystemsState] = useState<string[]>(getNoLabsSystems());
   const [selectedPhase, setSelectedPhase] = useState(initialLabsPhase);
+  // Поддержка (вещества + процедуры) для TZ-карточки — тот же источник, что у «Рисков»
+  // и калькулятора; обновляется по storage/focus, а не только при монтировании.
+  const [riskSupportIds, setRiskSupportIds] = useState<string[]>(() => readSupportIds());
+  useEffect(() => {
+    const reloadSupport = () => setRiskSupportIds(readSupportIds());
+    window.addEventListener('storage', reloadSupport);
+    window.addEventListener('focus', reloadSupport);
+    return () => {
+      window.removeEventListener('storage', reloadSupport);
+      window.removeEventListener('focus', reloadSupport);
+    };
+  }, []);
   // P0 fix: фаза из профиля может подтянуться асинхронно (useDataLink) — синкаем без сброса ручного выбора, если фаза реально сменилась
   useEffect(() => {
     const cur = PROFILE_PHASE_TO_LABS_PHASE[profilePhase] || 'baseline';
@@ -546,32 +561,30 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
   const tzSpecResult = useMemo<TzSpecResult | null>(() => {
     if (!hasLabs) return null;
     const m = tzLabValues;
-    // Проход 207 (ревью P2): покрытие — одно на приложение, как у вкладки
-    // «Риски» и калькулятора. Свой список 22 кодов давал 3/22 = 0.14 там, где
-    // модель по своим 46 маркерам считала 0.42, и штраф неопределённости ×1.22
-    // против ×1.15 на тех же анализах; на 18 маркерах модель уже ×1.00, а
-    // карточка печатала ×1.05.
-    const cov = riskLabCoverage(m);
-    // курс
+    // Курс: механизм-модель считает ВСЕ препараты курса (не только первый).
+    // Раньше сюда шёл course[0] с суммарной дозой всех препаратов — второй
+    // препарат терялся, а первый получал чужую дозу.
     const course = linked.course || [];
-    // Механизм-модель описывает риск ПРЕПАРАТОВ. Без курса все веса = 0, и
-    // карточка показывала бы «0% → 0%» как «всё безопасно» (а с прежним
-    // `drugName:'custom'` движок вообще не находил запись в DRUG_DB).
-    if (course.length === 0) return null;
-    const fd = course[0];
-    let dc: 'aas'|'gh'|'insulin' = 'aas';
-    if (fd) {
-      const s = (fd.substanceId||'').toLowerCase();
-      if (s.includes('gh')||s.includes('somatr')||s.includes('hgh')) dc = 'gh';
-      else if (s.includes('insulin')||s.includes('ins_')) dc = 'insulin';
-    }
-    const totalDose = course.length ? course.reduce((s:number,c:any)=>s+(typeof c.doseValue==='number'?c.doseValue:parseFloat(c.doseValue)||0)*(typeof c.frequency==='number'?c.frequency:parseFloat(String(c.frequency))||7),0) : 500;
-    const dur = course.length ? Math.max(4,...course.map((c:any)=>Math.max(0,(c.endWeek??12)-(c.startWeek??0))+1)) : 12;
-    const oral = course.some((c:any)=>{const s=(c.substanceId||'').toLowerCase();return s.includes('oral')||s.includes('oxy')||s.includes('dbol')||s.includes('anadrol')||s.includes('winstrol')||s.includes('stanozo')||s.includes('turinabol');});
-    let sup: string[] = [];
-    try { const sr = JSON.parse(localStorage.getItem('he_support_risk')||'null'); if(sr?.subs) sup = sr.subs.map((id:string)=>id.toLowerCase()); } catch {}
-    return calculateTzSpecRisk({ drugClass:dc, drugName:fd.substanceId, dose:Math.max(50,Math.round(totalDose)), duration:dur, form:oral?'oral':'inject', combinations:Math.max(1,course.length), labCoverage:cov, labValues:m, supportSubstances:sup, ...(profileSex === 'female' ? { sex: 'female' as const } : {}) });
-  }, [hasLabs, tzLabValues, linked.course, profileSex]);
+    // Нулевые/битые дозы не входят ни в препараты, ни в длительность курса.
+    const validCourse = course.filter((c: any) => { const d = Number(c?.doseValue); return Number.isFinite(d) && d > 0; });
+    const drugs = courseToTzDrugs(validCourse as any);
+    if (drugs.length === 0) return null;
+    const dur = courseDurationWeeks(validCourse as any);
+    const prof: any = linked.profile?.settings || {};
+    return calculateTzSpecRisk(
+      buildTzInputCore(
+        {
+          drugs,
+          duration: dur,
+          labs: m,
+          phaseKey: 'course',
+          ...courseProfileModifiers(prof),
+          ...(profileSex === 'female' ? { sex: 'female' as const } : {}),
+        },
+        riskSupportIds,
+      ),
+    );
+  }, [hasLabs, tzLabValues, linked.course, linked.profile, profileSex, riskSupportIds]);
 
   const toggleGlobalNoLabs = useCallback(() => {
     const next = !globalNoLabs;
@@ -2403,6 +2416,8 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
               {riskSections.tz && (<div style={{ padding:'0 12px 12px' }}>
                 {tzSpecResult ? (
                   <>
+                    {/* no_data: цифры не рассчитаны — не печатаем «0% → 0%» и зелёные полосы (как в «Рисках»/3D). */}
+                    {tzSpecResult.riskStatus !== 'no_data' && (
                     <div style={{ textAlign:'center', padding:'14px 12px', borderRadius: 'var(--ath-radius, 14px)', marginBottom:8,
                       background:'var(--accent-soft, rgba(0,230,138,0.14))',
                       border:'1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.22)' }}>
@@ -2426,6 +2441,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                           background: tzSpecResult.overallAfter < 25 ? '#22c55e' : tzSpecResult.overallAfter < 50 ? '#eab308' : '#f97316' }} />
                       </div>
                     </div>
+                    )}
                     {/* Честность: неполный расчёт и оценочное покрытие поддержки */}
                     {tzSpecResult.riskStatus !== 'ok' && (
                       <div style={{ padding:'10px 12px', borderRadius:14, marginBottom:8, background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.30)' }}>
@@ -2446,6 +2462,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                         </div>
                       </div>
                     )}
+                    {tzSpecResult.riskStatus !== 'no_data' && (<>
                     <div style={{ display:'grid', gap:8 }}>
                       {tzSpecResult.organs.map((organ: TzSpecOrganResult) => {
                         const cc = (v: number) => v < 25 ? '#22c55e' : v < 50 ? '#eab308' : v < 75 ? '#f97316' : '#ef4444';
@@ -2479,6 +2496,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                     <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', textAlign:'center', marginTop:8 }}>
                       Из фазы «{PHASE_LABELS[selectedPhase]}» · покрытие модели {Math.round(tzSpecResult.d_cov * 100)}%
                     </div>
+                    </>)}
                   </>
                 ) : (
                   <div style={{ ...LABS_CARD, textAlign:'center', padding:20 }}>

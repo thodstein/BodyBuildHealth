@@ -303,18 +303,105 @@ async function main() {
         }
         await page.screenshot({ path: path.join(OUT_DIR, `${tag}-full.png`), fullPage: true });
 
+        // Слои (Мышцы/Скелет/Органы), ракурсы и зум — проверяем, что сцена живая и управление работает.
+        const badgeText = await page
+          .locator('[data-risk3d-badge]')
+          .innerText()
+          .catch(() => '');
+        if (!/орг\./.test(badgeText) || !/мышц/.test(badgeText))
+          issues.push(`${tag}: бейдж модели пуст (${badgeText})`);
+        for (const mode of ['muscles', 'skeleton']) {
+          const modeBtn = page.locator(`[data-layer-mode="${mode}"]`);
+          await modeBtn.scrollIntoViewIfNeeded().catch(() => {});
+          await modeBtn.click({ timeout: 10000 });
+          await page.waitForTimeout(700);
+          const stageCanvas = page.locator('[data-risk3d="stage"] canvas');
+          await stageCanvas.scrollIntoViewIfNeeded().catch(() => {});
+          await page.waitForTimeout(250);
+          const modePath = path.join(OUT_DIR, `${tag}-${mode}.png`);
+          await stageCanvas.screenshot({ path: modePath });
+          const modeStats = await nonUniformStage(modePath);
+          if (modeStats.colors < 12 || modeStats.nonBg < 20) {
+            issues.push(`${tag}: слой ${mode} пуст (colors=${modeStats.colors}, nonBg=${modeStats.nonBg})`);
+          }
+          console.log(`[${tag}] layer=${mode} colors=${modeStats.colors} nonBg=${modeStats.nonBg}`);
+        }
+        await page.locator('[data-layer-mode="organs"]').click({ timeout: 10000 });
+        await page.waitForTimeout(500);
+        for (const v of ['front', 'side', 'back', 'oblique']) {
+          const vb = page.locator(`[data-risk3d-view="${v}"]`);
+          await vb.scrollIntoViewIfNeeded().catch(() => {});
+          await vb.click({ timeout: 10000 });
+          await page.waitForTimeout(200);
+          if ((await vb.getAttribute('aria-pressed')) !== 'true') issues.push(`${tag}: ракурс ${v} не активен`);
+          if (vp.name === '1440x900' && theme.name === 'dark' && v !== 'oblique') {
+            const viewPath = path.join(OUT_DIR, `${tag}-view-${v}.png`);
+            await page.locator('[data-risk3d="stage"] canvas').screenshot({ path: viewPath });
+          }
+        }
+        const zoomIn = page.locator('[data-risk3d-zoom="in"]');
+        await zoomIn.scrollIntoViewIfNeeded().catch(() => {});
+        await zoomIn.click({ timeout: 10000 });
+        await page.locator('[data-risk3d-zoom="out"]').click({ timeout: 10000 });
+        await page.locator('[data-risk3d-zoom="fit"]').click({ timeout: 10000 });
+        await page.waitForTimeout(300);
+        await page.evaluate(() => document.querySelector('[data-risk3d="stage"]')?.scrollIntoView({ block: 'center' }));
+        await page.waitForTimeout(200);
+        const hotspotText = await page.locator('[data-organ-hotspot="cardio"]').innerText();
+        if (!/Сердце/.test(hotspotText) || !/%/.test(hotspotText)) {
+          issues.push(`${tag}: выноска сердца без названия/процента (${hotspotText})`);
+        }
+        const hotspotLabels = await page.locator('[data-hotspot-label]').allInnerTexts();
+        if (hotspotLabels.length !== 6 || hotspotLabels.some((x) => x.trim().length < 2)) {
+          issues.push(`${tag}: подписи выносок неполные (${hotspotLabels.join('|')})`);
+        }
+
         // Взаимодействие: выбор органа кнопкой-выноской на модели + кнопкой списка + «Все органы»
+        // Выноска выбранного органа не выходит за границы сцены (мозг у верхней
+        // грани раньше обрезался): проверяем сердце и CNS после выбора кнопкой.
+        const calloutInsideStage = async (label) => {
+          const box = await page.evaluate(() => {
+            const st = document.querySelector('[data-risk3d="stage"]');
+            const co = document.querySelector('[data-risk3d-callout]');
+            if (!st || !co) return null;
+            const sr = st.getBoundingClientRect();
+            const cr = co.getBoundingClientRect();
+            return {
+              opacity: parseFloat(getComputedStyle(co).opacity || '0'),
+              inside:
+                cr.left >= sr.left - 1 &&
+                cr.right <= sr.right + 1 &&
+                cr.top >= sr.top - 1 &&
+                cr.bottom <= sr.bottom + 1,
+              sr: [sr.left, sr.top, sr.right, sr.bottom],
+              cr: [cr.left, cr.top, cr.right, cr.bottom],
+            };
+          });
+          if (!box) return issues.push(`${tag}: выноска ${label} не найдена`);
+          if (box.opacity < 0.5) issues.push(`${tag}: выноска ${label} не показана (opacity=${box.opacity})`);
+          if (!box.inside) issues.push(`${tag}: выноска ${label} обрезана границами сцены (${JSON.stringify(box)})`);
+        };
         await page.locator('[data-organ-hotspot="cardio"]').click();
         await page.locator('[data-risk3d-panel="cardio"]').waitFor({ state: 'visible', timeout: 5000 });
         const cardioText = await page.locator('[data-risk3d-panel="cardio"]').innerText();
         if (!/%/.test(cardioText)) issues.push(`${tag}: в панели сердца нет процента риска`);
+        await page.waitForTimeout(250);
+        await calloutInsideStage('сердца');
         await page.screenshot({ path: path.join(OUT_DIR, `${tag}-selected-heart.png`), fullPage: true });
 
         await page.locator('[data-organ-button="hepatic"]').click();
         await page.locator('[data-risk3d-panel="hepatic"]').waitFor({ state: 'visible', timeout: 5000 });
         const hepText = await page.locator('[data-risk3d-panel="hepatic"]').innerText();
         if (!/%/.test(hepText)) issues.push(`${tag}: в панели печени нет процента риска`);
+        await page.waitForTimeout(250);
+        await calloutInsideStage('печени');
         await page.screenshot({ path: path.join(OUT_DIR, `${tag}-selected-liver.png`), fullPage: true });
+
+        await page.locator('[data-organ-button="cns"]').click();
+        await page.locator('[data-risk3d-panel="cns"]').waitFor({ state: 'visible', timeout: 5000 });
+        await page.waitForTimeout(250);
+        await calloutInsideStage('мозга (CNS)');
+        await page.screenshot({ path: path.join(OUT_DIR, `${tag}-selected-brain.png`), fullPage: true });
 
         await page.locator('[data-organ-button="all"]').click();
         await page.locator('[data-risk3d-panel="all"]').waitFor({ state: 'visible', timeout: 5000 });

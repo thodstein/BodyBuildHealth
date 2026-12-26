@@ -8,11 +8,13 @@ import {
   ORGAN_SYSTEM,
   REFERENCE_ORGAN_CENTERS,
   RISK_SYSTEM_IDS,
+  SYSTEM_ANCHOR_KEYS,
   SYSTEM_ORGAN_KEYS,
   mapOrganPackPoint,
   organPackTransform,
   organSystemOfKey,
   resolveOrganKey,
+  systemHotspotLabel,
 } from '../risk-3d-anatomy';
 
 const PUBLIC_DIR = path.join(process.cwd(), 'public');
@@ -54,6 +56,30 @@ describe('анатомические данные 3D-рисков', () => {
     expect(organSystemOfKey('uterus')).toBe('reproductive');
   });
 
+  it('якоря выносок — конкретные органы системы, есть у всех 6 систем', () => {
+    for (const sys of RISK_SYSTEM_IDS) {
+      const anchors = SYSTEM_ANCHOR_KEYS[sys];
+      expect(anchors.length, sys).toBeGreaterThan(0);
+      for (const key of anchors) {
+        expect(ORGAN_SYSTEM[key], `${sys}: ${key}`).toBe(sys);
+      }
+    }
+    expect(SYSTEM_ANCHOR_KEYS.cardio[0]).toBe('heart');
+    expect(SYSTEM_ANCHOR_KEYS.hepatic[0]).toBe('liver');
+    expect(SYSTEM_ANCHOR_KEYS.renal[0]).toBe('kidney_l');
+    expect(SYSTEM_ANCHOR_KEYS.cns[0]).toBe('brain');
+  });
+
+  it('короткие подписи выносок различают пол и не пустые', () => {
+    for (const sys of RISK_SYSTEM_IDS) {
+      expect(systemHotspotLabel(sys, 'male').length).toBeGreaterThan(2);
+      expect(systemHotspotLabel(sys, 'female').length).toBeGreaterThan(2);
+    }
+    expect(systemHotspotLabel('reproductive', 'female')).toBe('Яичники');
+    expect(systemHotspotLabel('reproductive', 'male')).toBe('Простата');
+    expect(systemHotspotLabel('cns', 'male')).toBe('Мозг');
+  });
+
   it('resolveOrganKey понимает имена мешей/узлов из GLB', () => {
     expect(resolveOrganKey('brain')).toBe('brain');
     expect(resolveOrganKey('organ_heart')).toBe('heart');
@@ -86,9 +112,9 @@ describe('анатомические данные 3D-рисков', () => {
   });
 });
 
-describe('ассеты 3D: анатомические паки (кожа + мышцы + органы) существуют и компактны', () => {
+describe('ассеты 3D: анатомические паки (кожа + скелет + мышцы + органы) существуют и компактны', () => {
   for (const sex of ['male', 'female'] as const) {
-    it(`пак ${sex}: кожа, 41 мышца, все органы (включая мозг) и 6 систем`, () => {
+    it(`пак ${sex}: кожа, скелет (28), 41 мышца, все органы (включая мозг) и 6 систем`, () => {
       const pack = ORGAN_PACKS[sex];
       const file = path.join(PUBLIC_DIR, pack.url.replace(/^\/+/, ''));
       expect(fs.existsSync(file), file).toBe(true);
@@ -96,6 +122,8 @@ describe('ассеты 3D: анатомические паки (кожа + мы�
       expect(size).toBeGreaterThan(1_000_000);
       expect(size).toBeLessThan(8 * 1024 * 1024); // компактно для APK/PWA
       expect(layerChildCount(file, 'skin')).toBe(1);
+      expect(layerChildCount(file, 'skeleton')).toBe(pack.skeletonCount);
+      expect(pack.skeletonCount).toBe(28);
       expect(layerChildCount(file, 'muscles')).toBe(pack.muscleCount);
       expect(pack.muscleCount).toBe(41);
       const names = organNodeNames(file);
@@ -175,6 +203,8 @@ describe('ассеты 3D: анатомические паки (кожа + мы�
       // GLB действительно meshopt-сжатый (компактность не за счёт пустого файла).
       const j = readGlbJson(file);
       expect(j.meshes?.length || 0).toBeGreaterThanOrEqual(6);
+      expect(j.extensionsUsed).toContain('EXT_meshopt_compression');
+      expect(j.extensionsUsed).toContain('KHR_mesh_quantization');
     });
   }
 });

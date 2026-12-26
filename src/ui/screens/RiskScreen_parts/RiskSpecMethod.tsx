@@ -10,8 +10,6 @@ import { useDataLink } from '../../../core/data-link';
 import { ucumInfo } from '../../../core/constants';
 import { getRiskColor } from '../../../core/utils/risk-colors';
 import { PHARMA_DB } from '../../../core/pharma-database';
-import { DRUG_DB } from '../../../data/support-db';
-import { resolvePedAlias } from '../../../data/ped-alias-map';
 import { courseSignature, readCalcSnapshot as readCalcSnapshotShared } from '../../../engines/tz-snapshot';
 import { RiskVerificationList } from './RiskVerificationList';
 
@@ -43,23 +41,8 @@ const riskLabel = (pct: number): string => {
   return 'Очень высокий';
 };
 
-/**
- * Классификация препарата для ТЗ-входа — ТО ЖЕ правило, что канонический
- * buildTzInput (engine-helpers): класс/форма из DRUG_DB по каноническому id.
- * Раньше тут были сабстринг-эвристики, расходившиеся с калькулятором
- * (mk677/mgf → 'aas' вместо 'gh'; trena → 'inject' вместо 'oral'),
- * и цифры вкладки отличались от заявленно-идентичных при таких курсах.
- * Экспортируется для тестов.
- */
-export function classifyCourseDrug(substanceId: string): { drugClass: 'aas' | 'gh' | 'insulin' | 'thermo' | 'thyroid' | 'glp1' | 'sarm' | 'pct'; form: 'inject' | 'oral'; canon: string } {
-  const id = (substanceId || '').toLowerCase();
-  const canon = resolvePedAlias(id) || id;
-  const entry = (DRUG_DB as any)?.[canon] || (DRUG_DB as any)?.[id];
-  const rawClass = typeof entry?.class === 'string' ? entry.class : '';
-  const drugClass = (rawClass in DRUG_CLASSES ? rawClass : 'aas') as 'aas' | 'gh' | 'insulin' | 'thermo' | 'thyroid' | 'glp1' | 'sarm' | 'pct';
-  const form = entry?.form === 'oral' ? 'oral' : 'inject';
-  return { drugClass, form: form as 'inject' | 'oral', canon: canon || 'unknown' };
-}
+import { classifyCourseDrug, courseToTzDrugs, courseProfileModifiers, readSupportIds } from '../../../engines/risk-course-drug';
+export { classifyCourseDrug };
 
 const CARD: React.CSSProperties = {
   padding: 16, borderRadius: 'var(--ath-radius, 14px)',
@@ -123,16 +106,7 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
   const [showInputs, setShowInputs] = useState(false);
 
   useEffect(() => {
-    const loadSupport = () => {
-      try {
-        const sr = JSON.parse(localStorage.getItem('he_support_risk') || 'null');
-        if (sr && Array.isArray(sr.subs)) {
-          const subs = sr.subs.map((id: string) => id.toLowerCase());
-          const procs = Array.isArray(sr.procedures) ? sr.procedures.map((id: string) => id.toLowerCase()) : [];
-          setSupportIds([...subs, ...procs]);
-        }
-      } catch {}
-    };
+    const loadSupport = () => setSupportIds(readSupportIds());
     loadSupport();
     // Живое обновление: калькулятор может пересчитать поддержку ПОСЛЕ монтирования
     // вкладки — слушаем storage-события и возврат фокуса на окно.
@@ -227,36 +201,10 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
     if (!courseSummary) return null;
     // Нулевая/невалидная доза НЕ подменяется «средними 250 мг»: такой препарат
     // в расчёт не идёт (честность важнее красивой цифры).
-    const drugs = course.map(c => {
-      const dose = Number(c.doseValue);
-      if (!Number.isFinite(dose) || dose <= 0) return null;
-      const m = classifyCourseDrug(c.substanceId || '');
-      return {
-        drugClass: m.drugClass,
-        drugName: m.canon,
-        dose,
-        form: m.form,
-        startWeek: c.startWeek,
-        endWeek: c.endWeek,
-      };
-    }).filter((d): d is NonNullable<typeof d> => d !== null);
+    const drugs = courseToTzDrugs(course);
     if (drugs.length === 0) return null;
     const prof: any = linked.profile?.settings || {};
-    const training = prof?.lifestyle ? {
-      hasHIIT: (prof.lifestyle.workoutsPerWeek || 3) >= 4,
-      weeklyMinutes: (prof.lifestyle.workoutsPerWeek || 3) * (prof.lifestyle.avgWorkoutMinutes || 60),
-      volumeTonnes: 8000,
-      lissMinutesPerWeek: 60,
-    } : undefined;
-    const nutrition = prof?.nutrition ? {
-      proteinPerKg: prof.nutrition.proteinGPerKg || 1.8,
-      fiberG: prof.nutrition.fiberG || 25,
-      omega3G: prof.nutrition.omega3 ? 1.5 : 0.5,
-      sodiumG: (prof.nutrition.sodiumMg || 3000) / 1000,
-      potassiumG: (prof.nutrition.potassiumMg || 3000) / 1000,
-      waterL: prof.nutrition.waterL || 2,
-      calories: prof.nutrition.calories || 2500,
-    } : undefined;
+    const { training, nutrition, genetics } = courseProfileModifiers(prof);
     return buildTzInputCore({
       drugs,
       duration: courseSummary.totalWeeks,
@@ -264,7 +212,7 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
       phaseKey: 'course',
       training,
       nutrition,
-      genetics: prof?.genetics,
+      genetics,
       // Женские лабораторные пороги — тот же вход, что у калькулятора.
       sex: profileSex,
     }, supportIds);
@@ -336,8 +284,9 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
             🧊 3D-модель бодибилдера и органов
           </div>
           <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
-            Анатомическое экорше: 41 группа мышц, полупрозрачная кожа и все органы (включая мозг) строго на своих
-            местах. Нажмите орган на модели или кнопку ниже — покажем его риск; «Все органы» — сводка по всем системам.
+            Детализированное анатомическое экорше: 41 группа мышц, скелет (28 костей), кожа-силуэт и все органы
+            (включая мозг) строго на своих местах. Слои «Органы · Мышцы · Скелет», ракурсы 3/4/фас/профиль/тыл и масштаб.
+            Нажмите орган на модели или кнопку ниже — покажем его риск; «Все органы» — сводка по всем системам.
           </div>
         </div>
         {!result ? (

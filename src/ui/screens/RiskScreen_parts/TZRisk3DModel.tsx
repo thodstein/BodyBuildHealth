@@ -4,12 +4,13 @@
  *
  * Модель: public/organs/risk-anatomy-{sex}.glb — анатомическое экорше
  * (open-anatomy-3d, CC BY 4.0: BodyParts3D + HRA/HuBMAP + MakeHuman):
- * 41 группа мышц, полупрозрачная кожа-силуэт и все органы включая мозг.
- * Органы стоят в реальном анатомическом пространстве; пак масштабируется
+ * 41 группа мышц, скелет (28 костей), полупрозрачная кожа-силуэт и все органы
+ * включая мозг. Три слоя (Органы · Мышцы · Скелет), ракурсы 3/4/фас/профиль/тыл,
+ * масштаб; органы стоят в реальном анатомическом пространстве, пак масштабируется
  * по росту фигуры в локальные единицы сцены (см. engines/risk-3d-anatomy.ts).
  * PBR-материалы + RoomEnvironment (PMREM), студийный свет, рендер по требованию.
  *
- * Взаимодействие: вращение/зум (OrbitControls), клик по органу (raycast),
+ * Взаимодействие: вращение/зум (OrbitControls + кнопки), клик по органу (raycast),
  * кнопки органов под сценой, «Все органы» — сводка риска по всем 6 системам.
  * Рендер по требованию (без непрерывного rAF) — экономит батарею в APK.
  */
@@ -25,10 +26,13 @@ import {
   ORGAN_COLORS,
   ORGAN_PACKS,
   ORGAN_PACK_ATTRIBUTION,
+  RISK_SYSTEM_IDS,
+  SYSTEM_ANCHOR_KEYS,
   organPackTransform,
   organSystemOfKey,
   resolveOrganKey,
   riskSummaries,
+  systemHotspotLabel,
   type RiskSystemId,
 } from '../../../engines/risk-3d-anatomy';
 import { getRiskColor as riskColor } from '../../../core/utils/risk-colors';
@@ -75,13 +79,82 @@ export const RENDER_LOOK = {
   alpha: false as const,
   background: 0x07111f,
   backgroundCss: '#07111f',
-  exposureNative: 1.06,
-  exposureWeb: 1.14,
-  bodyOpacityXray: 0.2,
-  bodyOpacitySolid: 0.98,
+  exposureNative: 1.08,
+  exposureWeb: 1.12,
+  bodyOpacityXray: 0.18,
+  bodyOpacitySolid: 1.0,
+  skinOpacityXray: 0.035,
+  skinOpacitySolid: 0.06,
+  skinOpacitySkeleton: 0.02,
+  muscleOpacitySkeleton: 0.06,
 } as const;
 
 type Selection = RiskSystemId | 'all' | null;
+export type LayerMode = 'organs' | 'muscles' | 'skeleton';
+export type ViewName = 'oblique' | 'front' | 'side' | 'back';
+
+/** Ракурсы камеры: 3/4 по умолчанию — объёмнее и выгоднее плоского «фас». */
+export const RISK3D_VIEW_PRESETS: Record<ViewName, { dir: [number, number, number]; dist: number }> = {
+  oblique: { dir: [0.44, 0.1, 1], dist: 3.55 },
+  front: { dir: [0, 0.04, 1], dist: 3.55 },
+  side: { dir: [1, 0.04, 0.02], dist: 3.55 },
+  back: { dir: [0, 0.05, -1], dist: 3.55 },
+};
+
+export const RISK3D_VIEW_ITEMS: ReadonlyArray<{ id: ViewName; label: string; aria: string }> = [
+  { id: 'oblique', label: '3/4', aria: 'Ракурс три четверти' },
+  { id: 'front', label: 'Спереди', aria: 'Вид спереди' },
+  { id: 'side', label: 'Сбоку', aria: 'Вид сбоку' },
+  { id: 'back', label: 'Сзади', aria: 'Вид сзади' },
+];
+
+export const RISK3D_LAYER_MODES: ReadonlyArray<{ id: LayerMode; label: string; aria: string }> = [
+  { id: 'organs', label: '🫀 Органы', aria: 'Показать органы в рентгене' },
+  { id: 'muscles', label: '💪 Мышцы', aria: 'Показать экорше мышц' },
+  { id: 'skeleton', label: '🦴 Скелет', aria: 'Показать скелет' },
+];
+
+export interface CalloutPlacement {
+  /** Центр выноски по X (px от левого края сцены). */
+  x: number;
+  /** Для above — нижняя грань выноски, для below — верхняя (px от верха сцены). */
+  y: number;
+  place: 'above' | 'below';
+  visible: boolean;
+}
+
+/**
+ * Размещение выноски выбранного органа внутри сцены: не даём ей уйти за край
+ * (мозг/CNS у верхней грани раньше обрезался overflow:hidden), при нехватке
+ * места сверху переворачиваем под якорь; якорь вне сцены — скрываем.
+ */
+export function placeCallout(
+  anchorX: number,
+  anchorY: number,
+  boxW: number,
+  boxH: number,
+  stageW: number,
+  stageH: number,
+  pad = 8,
+): CalloutPlacement {
+  if (anchorX < -pad || anchorY < -pad || anchorX > stageW + pad || anchorY > stageH + pad) {
+    return { x: anchorX, y: anchorY, place: 'above', visible: false };
+  }
+  const minCx = pad + boxW / 2;
+  const maxCx = Math.max(minCx, stageW - pad - boxW / 2);
+  const x = Math.min(Math.max(anchorX, minCx), maxCx);
+  const aboveY = anchorY - 14;
+  if (aboveY - boxH >= pad) {
+    return { x, y: aboveY, place: 'above', visible: true };
+  }
+  const belowTop = Math.min(anchorY + 14, stageH - pad - boxH);
+  return { x, y: Math.max(pad, belowTop), place: 'below', visible: true };
+}
+
+/** Тёплые оттенки экорше: соседние группы мышц читаются раздельно, но без «пёстрой мозаики». */
+const MUSCLE_TINTS = ['#9b4a3f', '#96463b', '#a04e42', '#8f4137'];
+const SKIN_TINT = '#d9a38f';
+const BONE_TINT = '#d8c8a8';
 
 const SHORT_ORGAN_LABEL: Record<string, string> = {
   cardio: 'Сердце',
@@ -127,8 +200,10 @@ function riskLabel(pct: number): string {
 interface SceneApi {
   render: () => void;
   applyColors: () => void;
-  setXray: (on: boolean) => void;
-  setOrganVisibility: (visible: boolean) => void;
+  setLayerMode: (mode: LayerMode) => void;
+  setView: (view: ViewName) => void;
+  zoomBy: (factor: number) => void;
+  resetView: () => void;
 }
 
 interface Props {
@@ -153,7 +228,8 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
     }
   });
   const [organsFailed, setOrgansFailed] = useState(false);
-  const [showOrgans, setShowOrgans] = useState(true);
+  const [layerMode, setLayerMode] = useState<LayerMode>('organs');
+  const [view, setViewState] = useState<ViewName>('oblique');
   const [wants3D, setWants3D] = useState<boolean>(() => {
     try {
       return !isNativeApp();
@@ -179,16 +255,26 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
   noDataRef.current = noData;
   const selectionRef = useRef<Selection>(null);
   selectionRef.current = selection;
-  const showOrgansRef = useRef(true);
-  showOrgansRef.current = showOrgans;
+  const layerModeRef = useRef<LayerMode>('organs');
+  layerModeRef.current = layerMode;
+  const viewRef = useRef<ViewName>('oblique');
+  viewRef.current = view;
 
-  const selectSystem = useCallback((sys: RiskSystemId) => {
-    setSelection((prev) => {
-      const next: Selection = prev === sys ? null : sys;
-      selectionRef.current = next;
-      return next;
-    });
+  const showOrgansForSelection = useCallback(() => {
+    setLayerMode((prev) => (prev === 'muscles' || prev === 'skeleton' ? 'organs' : prev));
   }, []);
+
+  const selectSystem = useCallback(
+    (sys: RiskSystemId) => {
+      setSelection((prev) => {
+        const next: Selection = prev === sys ? null : sys;
+        selectionRef.current = next;
+        return next;
+      });
+      if (selection !== sys) showOrgansForSelection();
+    },
+    [selection, showOrgansForSelection],
+  );
 
   const toggleAll = useCallback(() => {
     setSelection((prev) => {
@@ -196,9 +282,28 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
       selectionRef.current = next;
       return next;
     });
+    if (selection !== 'all') showOrgansForSelection();
+  }, [selection, showOrgansForSelection]);
+
+  const changeView = useCallback((next: ViewName) => {
+    viewRef.current = next;
+    setViewState(next);
+    sceneRef.current?.setView(next);
   }, []);
 
-  // ── Сцена: создаётся один раз на (wants3D, sex) ──
+  const zoomBy = useCallback((factor: number) => {
+    sceneRef.current?.zoomBy(factor);
+  }, []);
+
+  const resetView = useCallback(() => {
+    sceneRef.current?.resetView();
+  }, []);
+
+  const changeLayer = useCallback((next: LayerMode) => {
+    setLayerMode(next);
+  }, []);
+
+  // ── Сцена: создаётся один раз на (wants3D, sex); слои/ракурс применяются без пересоздания ──
   useEffect(() => {
     if (!wants3D) return;
     if (!hasWebGL()) {
@@ -254,35 +359,73 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
     renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(RENDER_LOOK.background);
-    const camera = new THREE.PerspectiveCamera(36, width / height, 0.05, 30);
-    camera.position.set(0, 0.12, 3.4);
-    camera.lookAt(0, 0, 0);
+    let bgTex: THREE.CanvasTexture | null = null;
+    try {
+      const bgCanvas = document.createElement('canvas');
+      bgCanvas.width = 512;
+      bgCanvas.height = 512;
+      const ctx = bgCanvas.getContext('2d');
+      if (ctx) {
+        const g = ctx.createRadialGradient(256, 196, 16, 256, 250, 430);
+        g.addColorStop(0, '#1a3857');
+        g.addColorStop(0.38, '#0e2340');
+        g.addColorStop(0.72, '#071426');
+        g.addColorStop(1, '#03070f');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 512, 512);
+        bgTex = new THREE.CanvasTexture(bgCanvas);
+        bgTex.colorSpace = THREE.SRGBColorSpace;
+        scene.background = bgTex;
+      } else {
+        scene.background = new THREE.Color(RENDER_LOOK.background);
+      }
+    } catch {
+      scene.background = new THREE.Color(RENDER_LOOK.background);
+    }
+    scene.fog = new THREE.Fog('#050d18', 7.5, 17);
 
+    const camera = new THREE.PerspectiveCamera(34, width / height, 0.03, 30);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = false;
     controls.enablePan = false;
-    controls.minDistance = 1.35;
-    controls.maxDistance = 5.8;
+    controls.rotateSpeed = 0.75;
+    controls.zoomSpeed = 0.8;
+    controls.minDistance = 2.1;
+    controls.maxDistance = 5.6;
     controls.minPolarAngle = Math.PI * 0.12;
-    controls.maxPolarAngle = Math.PI * 0.88;
-    controls.target.set(0, 0, 0);
-    controls.update();
+    controls.maxPolarAngle = Math.PI * 0.89;
+
+    const setCameraView = (name: ViewName) => {
+      const preset = RISK3D_VIEW_PRESETS[name] || RISK3D_VIEW_PRESETS.oblique;
+      const dir = new THREE.Vector3(preset.dir[0], preset.dir[1], preset.dir[2]).normalize();
+      controls.target.set(0, 0, 0);
+      camera.position.copy(dir).multiplyScalar(preset.dist);
+      camera.lookAt(0, 0, 0);
+      controls.update();
+    };
+    setCameraView(viewRef.current || 'oblique');
 
     // PBR-окружение: мягкие студийные отражения на «мокрых» органах и мышцах.
     let envRT: THREE.WebGLRenderTarget | null = null;
     try {
       const pmrem = new THREE.PMREMGenerator(renderer);
-      envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+      const room = new RoomEnvironment();
+      try {
+        envRT = pmrem.fromScene(room, 0.04);
+      } finally {
+        // RoomEnvironment создаёт сцену с геометрией/материалами — освобождаем
+        // и её, и генератор даже при исключении (иначе утечка на каждый маунт).
+        room.dispose();
+        pmrem.dispose();
+      }
       scene.environment = envRT.texture;
-      pmrem.dispose();
     } catch {
       /* без env-карты сцена тоже работает */
     }
 
-    // Студийный свет: тёплый ключ + холодный fill + янтарный rim + задний контровой.
-    scene.add(new THREE.HemisphereLight('#e8f1ff', '#0b1220', 0.78));
-    const keyLight = new THREE.DirectionalLight('#fff2df', 2.35);
+    // Студийный свет (как у HQ-анатомии): hemi + тёплый ключ + холодный fill + янтарный rim + задний.
+    scene.add(new THREE.HemisphereLight('#e8f1ff', '#0b1220', 0.85));
+    const keyLight = new THREE.DirectionalLight('#fff2df', 2.3);
     keyLight.position.set(2.6, 4.2, 3.4);
     scene.add(keyLight);
     const fillLight = new THREE.DirectionalLight('#38bdf8', 0.85);
@@ -291,16 +434,16 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
     const rimLight = new THREE.DirectionalLight('#fbbf24', 0.9);
     rimLight.position.set(-0.6, 2.8, -3.4);
     scene.add(rimLight);
-    const backLight = new THREE.DirectionalLight('#bfdbfe', 0.5);
+    const backLight = new THREE.DirectionalLight('#bfdbfe', 0.45);
     backLight.position.set(1.2, 2.0, -3.6);
     scene.add(backLight);
 
     // Подиум-подсветка под стопами (два тонких кольца).
-    const ringGeo = new THREE.RingGeometry(0.5, 0.78, 72);
+    const ringGeo = new THREE.RingGeometry(0.48, 0.76, 72);
     const ringMat = new THREE.MeshBasicMaterial({
       color: '#38bdf8',
       transparent: true,
-      opacity: 0.1,
+      opacity: 0.12,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -309,7 +452,7 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
     ring.position.y = -0.995;
     ring.renderOrder = 0;
     scene.add(ring);
-    const outerRingGeo = new THREE.RingGeometry(0.93, 0.96, 72);
+    const outerRingGeo = new THREE.RingGeometry(0.9, 0.93, 72);
     const outerRingMat = new THREE.MeshBasicMaterial({
       color: '#38bdf8',
       transparent: true,
@@ -322,51 +465,55 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
     outerRing.position.y = -0.996;
     scene.add(outerRing);
 
-    const organSystemMaterials = new Map<string, { mat: THREE.MeshPhysicalMaterial; base: THREE.Color }>();
-    const neutralMaterials: Array<{ mat: THREE.MeshStandardMaterial; base: THREE.Color }> = [];
+    type OrganEntry = { mat: THREE.MeshPhysicalMaterial; base: THREE.Color; systemId?: RiskSystemId; organKey: string };
+    const organEntries: OrganEntry[] = [];
     const skinMaterials: Array<{ mat: THREE.MeshStandardMaterial; base: THREE.Color }> = [];
-    const muscleMaterials: Array<{ mat: THREE.MeshPhysicalMaterial; base: THREE.Color }> = [];
+    const muscleMaterials: Array<{ mat: THREE.MeshStandardMaterial; base: THREE.Color }> = [];
+    const boneMaterials: Array<{ mat: THREE.MeshStandardMaterial; base: THREE.Color }> = [];
     const organMeshes: THREE.Mesh[] = [];
-    const systemCenters: Record<string, THREE.Vector3> = {};
+    const skinMeshes: THREE.Mesh[] = [];
+    const muscleMeshes: THREE.Mesh[] = [];
+    const skeletonMeshes: THREE.Mesh[] = [];
+    const systemAnchors: Record<string, THREE.Vector3> = {};
 
     const applyColors = () => {
       const sel = selectionRef.current;
       const nd = noDataRef.current;
-      for (const [sysId, entry] of organSystemMaterials) {
-        const pct = riskPctRef.current(sysId);
-        const risk = new THREE.Color(nd ? '#64748b' : riskColor(pct));
-        const col = entry.base.clone();
+      for (const e of organEntries) {
+        const col = e.base.clone();
+        const sys = e.systemId;
+        if (!sys) {
+          if (sel && sel !== 'all') col.multiplyScalar(0.55);
+          else if (nd) col.multiplyScalar(0.72);
+          e.mat.color.copy(col);
+          e.mat.emissive.setRGB(0, 0, 0);
+          e.mat.emissiveIntensity = 0;
+          e.mat.needsUpdate = true;
+          continue;
+        }
+        const risk = new THREE.Color(nd ? '#64748b' : riskColor(riskPctRef.current(sys)));
+        let em = 0.16;
         if (nd) {
           col.multiplyScalar(0.62);
-          entry.mat.emissive.copy(risk);
-          entry.mat.emissiveIntensity = 0.08;
+          em = 0.05;
         } else if (sel === 'all') {
+          col.lerp(risk, 0.42);
+          em = 0.55;
+        } else if (sel === sys) {
           col.lerp(risk, 0.62);
-          entry.mat.emissive.copy(risk);
-          entry.mat.emissiveIntensity = 0.85;
-        } else if (sel === sysId) {
-          col.lerp(risk, 0.78);
-          entry.mat.emissive.copy(risk);
-          entry.mat.emissiveIntensity = 1.25;
+          em = 0.95;
         } else if (sel) {
-          col.multiplyScalar(0.42);
-          entry.mat.emissive.copy(risk);
-          entry.mat.emissiveIntensity = 0.04;
+          col.multiplyScalar(0.5);
+          em = 0.04;
         } else {
           // В покое орган сохраняет анатомический цвет, риск виден мягким свечением.
-          col.lerp(risk, 0.16);
-          entry.mat.emissive.copy(risk);
-          entry.mat.emissiveIntensity = 0.38;
+          col.lerp(risk, 0.02);
+          em = 0.1;
         }
-        entry.mat.color.copy(col);
-        entry.mat.needsUpdate = true;
-      }
-      for (const entry of neutralMaterials) {
-        const col = entry.base.clone();
-        if (sel && sel !== 'all') col.multiplyScalar(0.55);
-        else if (nd) col.multiplyScalar(0.72);
-        entry.mat.color.copy(col);
-        entry.mat.needsUpdate = true;
+        e.mat.color.copy(col);
+        e.mat.emissive.copy(risk);
+        e.mat.emissiveIntensity = em;
+        e.mat.needsUpdate = true;
       }
     };
 
@@ -379,9 +526,9 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
     };
 
     /**
-     * Выноски-кнопки органов на сцене: каждая привязана к проекции центра своего
-     * органа, разводится по левой/правой колонке без наложений и соединяется
-     * линией-лидером. Позиции пишутся напрямую в DOM (без React-рендеров на кадр).
+     * Выноски-кнопки органов на сцене: привязаны к проекции органа-якоря системы
+     * (сердце, печень, почка, мозг, селезёнка, репродуктивный орган), разводятся
+     * по левой/правой колонке без наложений и соединяются линией-лидером.
      */
     const updateHotspots = () => {
       const w = container.clientWidth || width;
@@ -391,7 +538,7 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
         svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
         while (svg.firstChild) svg.removeChild(svg.firstChild);
       }
-      const visible = showOrgansRef.current;
+      const visible = layerModeRef.current === 'organs';
       const anchors: Record<string, { x: number; y: number }> = {};
       const sides: Record<'left' | 'right', Array<{ id: string; desired: number; y: number }>> = {
         left: [],
@@ -400,7 +547,7 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
       for (const s of summaries) {
         const btn = hotspotRefs.current[s.id];
         if (!btn) continue;
-        const center = systemCenters[s.id];
+        const center = systemAnchors[s.id];
         const pt = visible && center ? projectPoint(center) : null;
         if (!pt) {
           btn.style.opacity = '0';
@@ -411,18 +558,18 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
         }
         anchors[s.id] = pt;
         const side = HOTSPOT_SIDE[s.id] || 'right';
-        // Слева сверху — бейдж-подсказка «Вращайте · клик по органу»: не перекрываем её.
-        const topPad = side === 'left' ? 46 : 10;
-        sides[side].push({ id: s.id, desired: Math.max(topPad, Math.min(h - 50, pt.y - 22)), y: 0 });
+        // Сверху — HUD-плашка («Вращайте…» / счётчики модели): не перекрываем её.
+        const topPad = 52;
+        sides[side].push({ id: s.id, desired: Math.max(topPad, Math.min(h - 56, pt.y - 22)), y: 0 });
       }
-      const gap = 48;
+      const gap = 52;
       for (const side of ['left', 'right'] as const) {
         const list = sides[side].sort((a, b) => a.desired - b.desired);
         if (!list.length) continue;
-        const topPad = side === 'left' ? 46 : 10;
+        const topPad = 52;
         list[0].y = Math.max(topPad, list[0].desired);
         for (let i = 1; i < list.length; i++) list[i].y = Math.max(list[i].desired, list[i - 1].y + gap);
-        const maxY = h - 50;
+        const maxY = h - 56;
         if (list[list.length - 1].y > maxY) {
           list[list.length - 1].y = maxY;
           for (let i = list.length - 2; i >= 0; i--) list[i].y = Math.min(list[i].y, list[i + 1].y - gap);
@@ -453,13 +600,13 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
             line.setAttribute('x2', bx.toFixed(1));
             line.setAttribute('y2', by.toFixed(1));
             line.setAttribute('stroke', stroke);
-            line.setAttribute('stroke-opacity', '0.72');
-            line.setAttribute('stroke-width', '1.4');
+            line.setAttribute('stroke-opacity', '0.62');
+            line.setAttribute('stroke-width', '1.3');
             svg.appendChild(line);
             const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
             dot.setAttribute('cx', anchor.x.toFixed(1));
             dot.setAttribute('cy', anchor.y.toFixed(1));
-            dot.setAttribute('r', '3.2');
+            dot.setAttribute('r', '3.1');
             dot.setAttribute('fill', stroke);
             dot.setAttribute('stroke', 'rgba(255,255,255,0.9)');
             dot.setAttribute('stroke-width', '1');
@@ -473,11 +620,11 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
       const el = calloutRef.current;
       if (!el) return;
       const sel = selectionRef.current;
-      if (!sel || sel === 'all') {
+      if (!sel || sel === 'all' || layerModeRef.current !== 'organs') {
         el.style.opacity = '0';
         return;
       }
-      const center = systemCenters[sel];
+      const center = systemAnchors[sel];
       if (!center) {
         el.style.opacity = '0';
         return;
@@ -491,45 +638,88 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
       }
       const x = (v.x * 0.5 + 0.5) * w;
       const y = (-v.y * 0.5 + 0.5) * h;
+      const pos = placeCallout(x, y, el.offsetWidth || 150, el.offsetHeight || 48, w, h);
+      if (!pos.visible) {
+        el.style.opacity = '0';
+        return;
+      }
       el.style.opacity = '1';
-      el.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${(y - 12).toFixed(1)}px)`;
+      el.style.transform =
+        pos.place === 'above'
+          ? `translate(-50%, -100%) translate(${pos.x.toFixed(1)}px, ${pos.y.toFixed(1)}px)`
+          : `translate(-50%, 0) translate(${pos.x.toFixed(1)}px, ${pos.y.toFixed(1)}px)`;
     };
 
     const render = () => {
       if (disposed) return;
-      controls.update();
+      // OrbitControls сам обновляет камеру и шлёт 'change' — не вызываем update() здесь,
+      // иначе обработчик change зацикливает рендер (dispatch → render → update → …).
       renderer.render(scene, camera);
       updateHotspots();
       updateCallout();
     };
 
-    const setOrgansXray = (organsOn: boolean) => {
-      for (const entry of muscleMaterials) {
-        const m = entry.mat;
-        m.transparent = organsOn;
-        m.opacity = organsOn ? RENDER_LOOK.bodyOpacityXray : RENDER_LOOK.bodyOpacitySolid;
-        m.depthWrite = !organsOn;
+    const applyLayerMode = (mode: LayerMode) => {
+      const organsOn = mode === 'organs';
+      const bonesOn = mode === 'skeleton';
+      const solidMuscles = mode === 'muscles';
+      for (const m of organMeshes) m.visible = organsOn;
+      for (const m of skeletonMeshes) m.visible = bonesOn;
+      for (const m of skinMeshes) m.visible = mode !== 'muscles';
+      for (const m of muscleMeshes) m.visible = true;
+      for (const e of muscleMaterials) {
+        const m = e.mat;
+        m.transparent = !solidMuscles;
+        m.opacity = solidMuscles
+          ? 1
+          : mode === 'skeleton'
+            ? RENDER_LOOK.muscleOpacitySkeleton
+            : RENDER_LOOK.bodyOpacityXray;
+        m.depthWrite = solidMuscles;
         m.needsUpdate = true;
       }
-      for (const entry of skinMaterials) {
-        const m = entry.mat;
+      for (const e of skinMaterials) {
+        const m = e.mat;
         m.transparent = true;
-        m.opacity = organsOn ? 0.07 : 0.16;
         m.depthWrite = false;
+        m.opacity =
+          mode === 'organs'
+            ? RENDER_LOOK.skinOpacityXray
+            : mode === 'skeleton'
+              ? RENDER_LOOK.skinOpacitySkeleton
+              : RENDER_LOOK.skinOpacitySolid;
         m.needsUpdate = true;
       }
-      ringMat.opacity = organsOn ? 0.1 : 0.06;
+      for (const e of boneMaterials) e.mat.needsUpdate = true;
+      ringMat.opacity = organsOn ? 0.12 : bonesOn ? 0.08 : 0.06;
+      outerRingMat.opacity = organsOn ? 0.06 : 0.03;
+      render();
+    };
+
+    const zoomBy = (factor: number) => {
+      const offset = camera.position.clone().sub(controls.target);
+      const len = offset.length();
+      if (!Number.isFinite(len) || len < 1e-4) return;
+      const next = Math.max(controls.minDistance, Math.min(controls.maxDistance, len * factor));
+      offset.setLength(next);
+      camera.position.copy(controls.target).add(offset);
+      controls.update();
+      render();
+    };
+
+    const setViewInternal = (name: ViewName) => {
+      viewRef.current = name;
+      setCameraView(name);
+      render();
     };
 
     const api: SceneApi = {
       render,
       applyColors,
-      setXray: setOrgansXray,
-      setOrganVisibility: (visible: boolean) => {
-        for (const m of organMeshes) m.visible = visible;
-        setOrgansXray(visible);
-        render();
-      },
+      setLayerMode: applyLayerMode,
+      setView: setViewInternal,
+      zoomBy,
+      resetView: () => setViewInternal(viewRef.current || 'oblique'),
     };
     sceneRef.current = api;
     controls.addEventListener('change', render);
@@ -581,6 +771,7 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
       if (Math.hypot(e.clientX - downX, e.clientY - downY) > 7) return; // это вращение, не клик
       const sys = pickSystem(e.clientX, e.clientY);
       if (!sys) return;
+      setLayerMode((prev) => (prev === 'muscles' || prev === 'skeleton' ? 'organs' : prev));
       setSelection((prev) => {
         const next: Selection = prev === sys ? null : sys;
         selectionRef.current = next;
@@ -589,7 +780,7 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
     };
     let lastHover = 0;
     const onPointerMove = (e: PointerEvent) => {
-      if (e.buttons !== 0 || !showOrgansRef.current) return;
+      if (e.buttons !== 0 || layerModeRef.current !== 'organs') return;
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (now - lastHover < 80) return;
       lastHover = now;
@@ -621,7 +812,18 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
       });
     };
 
-    // ── Загрузка анатомического пака: кожа + 41 мышца + все органы ──
+    // Исходные материалы GLB, заменённые нашими (кожа/скелет/мышцы/органы):
+    // после подмены они уже не в сцене, поэтому копим и освобождаем в teardown.
+    const staleMaterials: THREE.Material[] = [];
+    const retainOriginal = (obj: THREE.Mesh) => {
+      const old = obj.material;
+      if (!old) return;
+      for (const om of Array.isArray(old) ? old : [old]) {
+        if (om && !staleMaterials.includes(om)) staleMaterials.push(om);
+      }
+    };
+
+    // ── Загрузка анатомического пака: кожа + скелет + 41 мышца + все органы ──
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     const pack = ORGAN_PACKS[sex] || ORGAN_PACKS.male;
@@ -639,14 +841,13 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
         scene.add(root);
         root.updateMatrixWorld(true);
 
-        const musclePalette = ['#8f3f35', '#9a473c', '#7e352e', '#a35243'];
         root.traverse((obj) => {
           if (!(obj instanceof THREE.Mesh)) return;
           let layer = '';
           let p: THREE.Object3D | null = obj;
           while (p) {
             const n = p.name || '';
-            if (n === 'skin' || n === 'muscles' || n === 'organs') {
+            if (n === 'skin' || n === 'skeleton' || n === 'muscles' || n === 'organs') {
               layer = n;
               break;
             }
@@ -654,40 +855,59 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
           }
           if (layer === 'skin') {
             if (!skinMaterials.length) {
-              const base = new THREE.Color('#d9a38f');
+              const base = new THREE.Color(SKIN_TINT);
               const mat = new THREE.MeshStandardMaterial({
                 color: base.clone(),
                 roughness: 0.42,
                 metalness: 0.02,
                 transparent: true,
-                opacity: 0.07,
+                opacity: RENDER_LOOK.skinOpacityXray,
                 depthWrite: false,
                 side: THREE.DoubleSide,
                 emissive: new THREE.Color('#2a1712'),
-                emissiveIntensity: 0.12,
-                envMapIntensity: 1.1,
+                emissiveIntensity: 0.1,
+                envMapIntensity: 1.0,
               });
               skinMaterials.push({ mat, base });
             }
+            retainOriginal(obj);
             obj.material = skinMaterials[0].mat;
-            obj.renderOrder = 6;
+            obj.renderOrder = 8;
+            skinMeshes.push(obj);
+            return;
+          }
+          if (layer === 'skeleton') {
+            if (!boneMaterials.length) {
+              const base = new THREE.Color(BONE_TINT);
+              const mat = new THREE.MeshStandardMaterial({
+                color: base.clone(),
+                roughness: 0.62,
+                metalness: 0.04,
+                emissive: new THREE.Color('#241c10'),
+                emissiveIntensity: 0.18,
+                envMapIntensity: 0.85,
+              });
+              boneMaterials.push({ mat, base });
+            }
+            retainOriginal(obj);
+            obj.material = boneMaterials[0].mat;
+            obj.renderOrder = 2;
+            skeletonMeshes.push(obj);
             return;
           }
           if (layer === 'muscles') {
             const key = obj.name || obj.parent?.name || 'muscle';
             let h = 0;
             for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
-            const hex = musclePalette[h % musclePalette.length];
+            const hex = MUSCLE_TINTS[h % MUSCLE_TINTS.length];
             let entry = muscleMaterials.find((e) => e.base.getHexString() === hex.slice(1));
             if (!entry) {
               const base = new THREE.Color(hex);
-              const mat = new THREE.MeshPhysicalMaterial({
+              const mat = new THREE.MeshStandardMaterial({
                 color: base.clone(),
-                roughness: 0.5,
+                roughness: 0.56,
                 metalness: 0.02,
-                clearcoat: 0.32,
-                clearcoatRoughness: 0.48,
-                envMapIntensity: 0.9,
+                envMapIntensity: 1.0,
                 transparent: true,
                 opacity: RENDER_LOOK.bodyOpacityXray,
                 depthWrite: false,
@@ -696,8 +916,10 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
               entry = { mat, base };
               muscleMaterials.push(entry);
             }
+            retainOriginal(obj);
             obj.material = entry.mat;
             obj.renderOrder = 4;
+            muscleMeshes.push(obj);
             return;
           }
           if (layer === 'organs') {
@@ -707,66 +929,60 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
               key = resolveOrganKey(p2.name);
               p2 = p2.parent;
             }
-            if (!key) return;
-            const sys = organSystemOfKey(key);
-            let mat: THREE.Material;
-            if (sys) {
-              const existing = organSystemMaterials.get(sys);
-              if (existing) mat = existing.mat;
-              else {
-                const base = new THREE.Color(SYSTEM_BASE_COLOR[sys] || '#b98d80');
-                const risk = new THREE.Color(noDataRef.current ? '#64748b' : riskColor(riskPctRef.current(sys)));
-                const m = new THREE.MeshPhysicalMaterial({
-                  color: base.clone().lerp(risk, 0.16),
-                  emissive: risk,
-                  emissiveIntensity: 0.38,
-                  roughness: 0.4,
-                  metalness: 0.02,
-                  clearcoat: 0.45,
-                  clearcoatRoughness: 0.36,
-                  envMapIntensity: 0.95,
-                  side: THREE.FrontSide,
-                });
-                organSystemMaterials.set(sys, { mat: m, base });
-                mat = m;
-              }
-              obj.userData.systemId = sys;
-            } else {
-              const hex = ORGAN_COLORS[key] || NEUTRAL_ORGAN_COLOR;
-              const base = new THREE.Color(hex);
-              const m = new THREE.MeshStandardMaterial({
-                color: base.clone().multiplyScalar(0.88),
-                emissive: new THREE.Color(hex),
-                emissiveIntensity: 0.08,
-                roughness: 0.5,
-                metalness: 0.02,
-                envMapIntensity: 0.8,
-                side: THREE.FrontSide,
-              });
-              neutralMaterials.push({ mat: m, base });
-              mat = m;
+            if (!key) {
+              obj.visible = false;
+              return;
             }
+            const sys = organSystemOfKey(key);
+            const baseHex = ORGAN_COLORS[key] || (sys ? SYSTEM_BASE_COLOR[sys] : NEUTRAL_ORGAN_COLOR);
+            const base = new THREE.Color(baseHex);
+            const risk = new THREE.Color(noDataRef.current ? '#64748b' : riskColor(sys ? riskPctRef.current(sys) : 0));
+            const mat = new THREE.MeshPhysicalMaterial({
+              color: base.clone(),
+              emissive: risk,
+              emissiveIntensity: sys ? 0.16 : 0,
+              roughness: 0.5,
+              metalness: 0.02,
+              clearcoat: 0.32,
+              clearcoatRoughness: 0.45,
+              envMapIntensity: 0.9,
+              side: THREE.FrontSide,
+            });
+            retainOriginal(obj);
             obj.material = mat;
-            obj.renderOrder = 1;
-            organMeshes.push(obj);
+            obj.renderOrder = 2;
             obj.userData.organKey = key;
+            if (sys) obj.userData.systemId = sys;
+            organEntries.push({ mat, base, systemId: sys || undefined, organKey: key });
+            organMeshes.push(obj);
             return;
           }
           obj.visible = false;
         });
 
         if (organMeshes.length === 0) setOrgansFailed(true);
-        root.updateMatrixWorld(true);
-        for (const sys of new Set(organMeshes.map((m) => m.userData.systemId).filter(Boolean) as string[])) {
-          const box = new THREE.Box3();
-          for (const mesh of organMeshes) {
-            if (mesh.userData.systemId === sys) box.expandByObject(mesh);
+
+        // Якоря выносок — конкретный орган системы, а не центр коробки всей системы.
+        for (const sys of RISK_SYSTEM_IDS) {
+          const pool = organMeshes.filter((m) => (m.userData as { systemId?: string }).systemId === sys);
+          if (!pool.length) continue;
+          let anchorMesh: THREE.Mesh | null = null;
+          for (const key of SYSTEM_ANCHOR_KEYS[sys] || []) {
+            const found = pool.find((m) => (m.userData as { organKey?: string }).organKey === key);
+            if (found) {
+              anchorMesh = found;
+              break;
+            }
           }
-          if (!box.isEmpty()) systemCenters[sys] = box.getCenter(new THREE.Vector3());
+          const box = new THREE.Box3();
+          if (anchorMesh) box.expandByObject(anchorMesh);
+          else for (const m of pool) box.expandByObject(m);
+          if (!box.isEmpty()) systemAnchors[sys] = box.getCenter(new THREE.Vector3());
         }
-        setOrgansXray(showOrgansRef.current);
-        for (const m of organMeshes) m.visible = showOrgansRef.current;
+
+        root.updateMatrixWorld(true);
         applyColors();
+        applyLayerMode(layerModeRef.current);
         setLoaded(true);
         render();
       },
@@ -798,6 +1014,21 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost, false);
       controls.dispose();
       disposeScene(scene);
+      for (const sm of staleMaterials) {
+        try {
+          const mat = sm as THREE.MeshPhysicalMaterial;
+          mat.map?.dispose?.();
+          mat.normalMap?.dispose?.();
+          mat.dispose();
+        } catch {
+          /* ignore */
+        }
+      }
+      try {
+        bgTex?.dispose();
+      } catch {
+        /* ignore */
+      }
       try {
         envRT?.dispose();
       } catch {
@@ -835,12 +1066,12 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
     api.render();
   }, [tzResult, selection, loaded]);
 
-  // Рентген/показ органов.
+  // Слои (органы/мышцы/скелет) без пересоздания WebGL-сцены.
   useEffect(() => {
     const api = sceneRef.current;
     if (!api) return;
-    api.setOrganVisibility(showOrgans);
-  }, [showOrgans, loaded]);
+    api.setLayerMode(layerMode);
+  }, [layerMode, loaded]);
 
   // Повторный рендер после обновления callout (позиция выноски зависит от selection).
   useEffect(() => {
@@ -929,12 +1160,13 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
           aria-label="3D-модель бодибилдера с органами и рисками по системам"
           style={{
             width: '100%',
-            height: 'min(62vh, 470px)',
-            minHeight: 340,
-            borderRadius: 16,
+            height: 'min(66vh, 500px)',
+            minHeight: 360,
+            borderRadius: 18,
             overflow: 'hidden',
             background: RENDER_LOOK.backgroundCss,
-            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            border: '1px solid rgba(56,189,248,0.22)',
+            boxShadow: '0 12px 40px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)',
             position: 'relative',
             touchAction: 'none',
           }}
@@ -963,17 +1195,39 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
               top: 8,
               left: 8,
               zIndex: 11,
-              fontSize: 11,
+              fontSize: 10.5,
               fontWeight: 700,
-              color: 'rgba(248,250,252,0.88)',
-              background: 'rgba(8,12,20,0.62)',
-              border: '1px solid rgba(255,255,255,0.12)',
+              color: 'rgba(248,250,252,0.9)',
+              background: 'rgba(6,10,18,0.66)',
+              border: '1px solid rgba(148,163,184,0.26)',
               borderRadius: 999,
-              padding: '5px 10px',
+              padding: '6px 10px',
               pointerEvents: 'none',
+              letterSpacing: 0.1,
             }}
           >
             Вращайте · клик по органу
+          </div>
+          <div
+            data-risk3d-badge
+            style={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              zIndex: 11,
+              fontSize: 10.5,
+              fontWeight: 700,
+              color: 'rgba(226,232,240,0.86)',
+              background: 'rgba(6,10,18,0.66)',
+              border: '1px solid rgba(148,163,184,0.26)',
+              borderRadius: 999,
+              padding: '6px 10px',
+              pointerEvents: 'none',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {(ORGAN_PACKS[sex] || ORGAN_PACKS.male).organCount} орг. ·{' '}
+            {(ORGAN_PACKS[sex] || ORGAN_PACKS.male).muscleCount} мышц
           </div>
           {organsFailed && (
             <div
@@ -1039,16 +1293,12 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
                   style={{
                     position: 'absolute',
                     minHeight: 44,
-                    padding: '8px 11px',
+                    padding: '7px 9px',
                     borderRadius: 999,
-                    border: `1px solid ${active ? color : 'rgba(148,163,184,0.55)'}`,
-                    background: active
-                      ? noData
-                        ? 'rgba(30,41,59,0.92)'
-                        : `${riskColor(s.afterPercent)}33`
-                      : 'rgba(8,12,20,0.78)',
+                    border: `1px solid ${active ? color : 'rgba(148,163,184,0.5)'}`,
+                    background: active ? (noData ? 'rgba(30,41,59,0.94)' : 'rgba(8,14,24,0.92)') : 'rgba(6,10,18,0.82)',
                     color: '#f8fafc',
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: 800,
                     lineHeight: 1,
                     cursor: 'pointer',
@@ -1058,21 +1308,24 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
                     whiteSpace: 'nowrap',
                     touchAction: 'manipulation',
                     boxShadow: active
-                      ? `0 0 0 2px ${color}55, 0 6px 16px rgba(0,0,0,0.35)`
-                      : '0 4px 12px rgba(0,0,0,0.3)',
+                      ? `0 0 0 2px ${color}66, 0 6px 16px rgba(0,0,0,0.4)`
+                      : '0 4px 12px rgba(0,0,0,0.32)',
                   }}
                 >
                   <span
                     aria-hidden="true"
                     style={{
-                      width: 8,
-                      height: 8,
+                      width: 7,
+                      height: 7,
                       borderRadius: '50%',
                       background: color,
                       boxShadow: `0 0 8px ${color}`,
                       flexShrink: 0,
                     }}
                   />
+                  <span data-hotspot-label style={{ color: 'rgba(248,250,252,0.95)', fontWeight: 700 }}>
+                    {systemHotspotLabel(s.id as RiskSystemId, sex)}
+                  </span>
                   <span style={{ color }}>{noData ? '—' : `${Math.round(s.afterPercent)}%`}</span>
                 </button>
               );
@@ -1081,6 +1334,7 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
           {selectedOrgan && (
             <div
               ref={calloutRef}
+              data-risk3d-callout
               style={{
                 position: 'absolute',
                 top: 0,
@@ -1122,29 +1376,134 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
         </div>
       )}
 
+      {/* ── Слои, ракурс и масштаб 3D-сцены ── */}
+      {wants3D && !failed && (
+        <div data-risk3d-controls style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+          <div role="group" aria-label="Слои 3D-модели" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {RISK3D_LAYER_MODES.map((m) => {
+              const active = layerMode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => changeLayer(m.id)}
+                  aria-pressed={active}
+                  aria-label={m.aria}
+                  data-layer-mode={m.id}
+                  style={{
+                    minHeight: 44,
+                    padding: '9px 13px',
+                    borderRadius: 999,
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    background: active ? 'var(--accent-soft, rgba(0,230,138,0.16))' : 'var(--surface-2, #181d26)',
+                    border: `1px solid ${active ? 'var(--accent, #00e68a)' : 'var(--border-subtle, rgba(255,255,255,0.10))'}`,
+                    color: 'var(--text, #f8fafc)',
+                  }}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
+          <div
+            role="group"
+            aria-label="Ракурс и масштаб 3D-модели"
+            style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}
+          >
+            {RISK3D_VIEW_ITEMS.map((v) => {
+              const active = view === v.id;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => changeView(v.id)}
+                  aria-pressed={active}
+                  aria-label={v.aria}
+                  data-risk3d-view={v.id}
+                  style={{
+                    minHeight: 44,
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    fontSize: 12,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    background: active ? 'var(--accent-soft, rgba(0,230,138,0.16))' : 'var(--surface-2, #181d26)',
+                    border: `1px solid ${active ? 'var(--accent, #00e68a)' : 'var(--border-subtle, rgba(255,255,255,0.10))'}`,
+                    color: 'var(--text, #f8fafc)',
+                  }}
+                >
+                  {v.label}
+                </button>
+              );
+            })}
+            <span style={{ flex: 1, minWidth: 0 }} />
+            <button
+              type="button"
+              onClick={() => zoomBy(0.84)}
+              aria-label="Уменьшить 3D-модель"
+              data-risk3d-zoom="out"
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                padding: '8px 12px',
+                borderRadius: 10,
+                fontSize: 16,
+                fontWeight: 900,
+                cursor: 'pointer',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.10))',
+                color: 'var(--text, #f8fafc)',
+              }}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              onClick={() => zoomBy(1.18)}
+              aria-label="Увеличить 3D-модель"
+              data-risk3d-zoom="in"
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                padding: '8px 12px',
+                borderRadius: 10,
+                fontSize: 16,
+                fontWeight: 900,
+                cursor: 'pointer',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.10))',
+                color: 'var(--text, #f8fafc)',
+              }}
+            >
+              +
+            </button>
+            <button
+              type="button"
+              onClick={resetView}
+              aria-label="Сбросить ракурс 3D-модели"
+              data-risk3d-zoom="fit"
+              style={{
+                minHeight: 44,
+                padding: '8px 12px',
+                borderRadius: 10,
+                fontSize: 12,
+                fontWeight: 800,
+                cursor: 'pointer',
+                background: 'var(--surface-2, #181d26)',
+                border: '1px solid var(--border-subtle, rgba(255,255,255,0.10))',
+                color: 'var(--text, #f8fafc)',
+              }}
+            >
+              Сброс
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ── Кнопки управления ── */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-        <button
-          onClick={() => setShowOrgans((v) => !v)}
-          aria-pressed={showOrgans}
-          data-organ-toggle="xray"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            minHeight: 44,
-            padding: '10px 14px',
-            borderRadius: 999,
-            fontSize: 13,
-            fontWeight: 800,
-            cursor: 'pointer',
-            background: showOrgans ? 'rgba(0,230,138,0.16)' : 'var(--surface-2, #181d26)',
-            border: `1px solid ${showOrgans ? 'var(--accent, #00e68a)' : 'var(--border-subtle, rgba(255,255,255,0.10))'}`,
-            color: 'var(--text, #f8fafc)',
-          }}
-        >
-          🫀 Органы · рентген {showOrgans ? 'вкл' : 'выкл'}
-        </button>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 10 }}>
         <button
           onClick={toggleAll}
           aria-pressed={selection === 'all'}
@@ -1166,6 +1525,9 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
         >
           🌐 Все органы
         </button>
+        <span style={{ fontSize: 11, color: 'var(--text, #f8fafc)', opacity: 0.66, lineHeight: 1.35 }}>
+          Цвет органа = риск системы · нажмите на орган или кнопку
+        </span>
       </div>
 
       {/* ── Кнопки органов с риском ── */}
@@ -1429,7 +1791,8 @@ export const TZRisk3DModel: React.FC<Props> = ({ tzResult, sex = 'male' }) => {
           </div>
           <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
             Нажмите орган на 3D-модели или кнопку выше — покажем его риск по механизмам. Кнопка «Все органы» — сводка по
-            всем 6 системам. Цвет органа = уровень риска системы.
+            всем 6 системам. Слои «Мышцы» и «Скелет» — для анатомического осмотра; выбор органа возвращает слой
+            «Органы». Цвет органа = уровень риска системы.
           </div>
           {hoveredSystem && (
             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)', marginTop: 6 }}>

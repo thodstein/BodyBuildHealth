@@ -360,8 +360,9 @@ function computeMusculoskeletal(i: OrganInput): MechanismDamage[] {
   const d2=dm(Tendon_mech, m[2].k,m[2].EC50,m[2].n,md,'musculoskeletal',2);
   // M3: Training load
   const d3=dm(Math.abs(i.Activityz), m[3].k,m[3].EC50,m[3].n,md,'musculoskeletal',3);
-  // M4: Age
-  const d4=dm(0, m[4].k,m[4].EC50,m[4].n,md,'musculoskeletal',4); // placeholder - age would come from profile
+  // M4: Age — в V7RiskInput возраст не передаётся (нет z-шкалы в источнике),
+  // поэтому вклад не оценивается (0), а не подставляется выдуманное число.
+  const d4=dm(0, m[4].k,m[4].EC50,m[4].n,md,'musculoskeletal',4);
   // M5: Sleep
   const d5=dm(-i.Sleepz, m[5].k,m[5].EC50,m[5].n,md,'musculoskeletal',5);
   // M6: Protein
