@@ -1,18 +1,22 @@
 #!/usr/bin/env node
-// he-verify.mjs — launcher for the native Rust guard CLI (tools/he-verify).
-// Builds the release binary on first use (or when its sources changed) and runs it.
-// Usage: node scripts/he-verify.mjs <apk-design|biomechanics|apk-ci> [--root <dir>]
-import { existsSync, readdirSync, statSync } from 'node:fs';
+// scripts/he-verify.mjs — build/install helper for the native Rust guard CLI (tools/he-verify)
+// plus a legacy CLI entrypoint. Hot path: npm scripts call `he-verify <cmd>` directly from
+// node_modules/.bin (installed by postinstall) — no Node process per check.
+// The copied native shim re-execs target/release/he-verify and rebuilds it when sources change.
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
 const crateDir = join(root, 'tools', 'he-verify');
 const exeName = process.platform === 'win32' ? 'he-verify.exe' : 'he-verify';
-const binPath = join(crateDir, 'target', 'release', exeName);
+const targetBin = join(crateDir, 'target', 'release', exeName);
+const shimBin = join(root, 'node_modules', '.bin', exeName);
+const args = process.argv.slice(2);
+const installOnly = args.length === 0 || (args.length === 1 && args[0] === '--install');
 
 function newestSourceMtime() {
   let newest = 0;
@@ -21,10 +25,11 @@ function newestSourceMtime() {
       const m = statSync(p).mtimeMs;
       if (m > newest) newest = m;
     } catch {
-      // ignore unreadable entries
+      // ignore missing entries
     }
   };
   bump(join(crateDir, 'Cargo.toml'));
+  bump(join(crateDir, 'Cargo.lock'));
   const walk = (dir) => {
     let entries = [];
     try {
@@ -35,7 +40,7 @@ function newestSourceMtime() {
     for (const e of entries) {
       const p = join(dir, e.name);
       if (e.isDirectory()) walk(p);
-      else if (e.isFile()) bump(p);
+      else if (e.isFile() && e.name.endsWith('.rs')) bump(p);
     }
   };
   walk(join(crateDir, 'src'));
@@ -44,45 +49,67 @@ function newestSourceMtime() {
 
 function findCargo() {
   const exe = process.platform === 'win32' ? 'cargo.exe' : 'cargo';
-  const candidates = [
-    process.env.CARGO,
-    process.env.CARGO_HOME ? join(process.env.CARGO_HOME, 'bin', exe) : null,
-    join(homedir(), '.cargo', 'bin', exe),
-    exe,
-  ].filter(Boolean);
-  for (const c of candidates) {
-    if (c === exe || existsSync(c)) return c;
+  const candidates = [process.env.CARGO];
+  if (process.env.CARGO_HOME) candidates.push(join(process.env.CARGO_HOME, 'bin', exe));
+  candidates.push(join(homedir(), '.cargo', 'bin', exe));
+  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
+    if (dir) candidates.push(join(dir, exe));
   }
-  return exe;
+  return candidates.find((c) => c && existsSync(c)) ?? null;
 }
 
-function ensureBinary() {
-  const binMtime = existsSync(binPath) ? statSync(binPath).mtimeMs : 0;
-  if (binMtime > 0 && binMtime >= newestSourceMtime()) return;
-  const cargo = findCargo();
-  const cargoBinDir = dirname(cargo);
-  const env = { ...process.env };
-  if (cargoBinDir && cargoBinDir !== '.') {
-    env.PATH = `${cargoBinDir}${process.platform === 'win32' ? ';' : ':'}${env.PATH ?? ''}`;
+function ensureFresh() {
+  const fresh = existsSync(targetBin) && statSync(targetBin).mtimeMs >= newestSourceMtime();
+  if (!fresh) {
+    const cargo = findCargo();
+    if (!cargo) {
+      console.error('[he-verify] Rust/cargo не найден — guard-проверки требуют Rust (tools/he-verify).');
+      return false;
+    }
+    const env = { ...process.env };
+    const cargoDir = dirname(cargo);
+    if (cargoDir && cargoDir !== '.') {
+      env.PATH = `${cargoDir}${delimiter}${env.PATH ?? ''}`;
+    }
+    const res = spawnSync(cargo, ['build', '--release', '--quiet', '--manifest-path', join(crateDir, 'Cargo.toml')], {
+      stdio: 'inherit',
+      cwd: root,
+      env,
+    });
+    if (res.error || res.status !== 0) {
+      console.error(`[he-verify] cargo build не удался${res.error ? `: ${res.error.message}` : ''}`);
+      return false;
+    }
   }
-  const res = spawnSync(cargo, ['build', '--release', '--quiet', '--manifest-path', join(crateDir, 'Cargo.toml')], {
-    stdio: 'inherit',
-    cwd: root,
-    env,
-  });
-  if (res.error) {
-    console.error(
-      `[he-verify] Rust/cargo не найден (${res.error.message}). Установите Rust или соберите tools/he-verify вручную.`,
-    );
-    process.exit(1);
-  }
-  if (res.status !== 0) process.exit(res.status ?? 1);
+  return existsSync(targetBin);
 }
 
-ensureBinary();
-const res = spawnSync(binPath, process.argv.slice(2), { stdio: 'inherit', cwd: root });
+function installShim() {
+  if (!ensureFresh()) return false;
+  try {
+    mkdirSync(dirname(shimBin), { recursive: true });
+    copyFileSync(targetBin, shimBin);
+    if (process.platform !== 'win32') chmodSync(shimBin, 0o755);
+    return true;
+  } catch (e) {
+    console.error(`[he-verify] не удалось установить ${shimBin}: ${e.message}`);
+    return false;
+  }
+}
+
+if (installOnly) {
+  // postinstall must not fail on machines without Rust (e.g. Vercel builds that never run guards)
+  if (!installShim()) {
+    console.warn('[he-verify] guard CLI не установлен (Rust/cargo недоступен) — verify:* требуют Rust.');
+  }
+  process.exit(0);
+}
+
+// Legacy CLI: `node scripts/he-verify.mjs <apk-design|biomechanics|apk-ci>`
+if (!installShim()) process.exit(1);
+const res = spawnSync(shimBin, args, { stdio: 'inherit', cwd: process.cwd() });
 if (res.error) {
-  console.error(`[he-verify] не удалось запустить ${binPath}: ${res.error.message}`);
+  console.error(`[he-verify] не удалось запустить ${shimBin}: ${res.error.message}`);
   process.exit(1);
 }
 process.exit(res.status ?? 1);

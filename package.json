@@ -19,16 +19,17 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:bb": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run src/engines/bb/__tests__ --pool=forks --poolOptions.forks.maxForks=1 --poolOptions.forks.minForks=1",
-    "test:ui": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run src/ui --pool=forks --poolOptions.forks.maxForks=1 --poolOptions.forks.minForks=1",
-    "test:core": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run src/core --pool=forks --poolOptions.forks.maxForks=1 --poolOptions.forks.minForks=1",
+    "test:bb": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run src/engines/bb/__tests__",
+    "test:ui": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run src/ui",
+    "test:core": "node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run src/core",
     "sync-ocr-assets": "node scripts/sync-ocr-assets.mjs",
     "sync-mediapipe-assets": "node scripts/sync-mediapipe-assets.mjs",
     "sync-hero-webp": "node scripts/sync-hero-webp.mjs",
-    "verify:apk-design": "node scripts/he-verify.mjs apk-design",
-    "verify:apk-ci": "node scripts/he-verify.mjs apk-ci",
+    "verify:apk-design": "he-verify apk-design",
+    "verify:apk-ci": "he-verify apk-ci",
+    "verify:build-rs": "node scripts/he-verify.mjs --install",
     "release:apk": "node scripts/release-apk.mjs",
-    "postinstall": "node scripts/sync-ocr-assets.mjs"
+    "postinstall": "node scripts/sync-ocr-assets.mjs && node scripts/he-verify.mjs --install"
   },
   "dependencies": {
     "@capacitor-mlkit/barcode-scanning": "^8.2.1",

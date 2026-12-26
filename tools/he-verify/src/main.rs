@@ -1,5 +1,6 @@
 mod apk_markers;
 mod apk_workflow;
+mod bootstrap;
 mod jslex;
 mod util;
 
@@ -11,6 +12,7 @@ fn usage() -> ! {
 }
 
 fn main() {
+    bootstrap::maybe_reexec();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut cmd: Option<String> = None;
     let mut root: Option<String> = None;
