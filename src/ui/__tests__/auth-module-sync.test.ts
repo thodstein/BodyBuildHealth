@@ -68,4 +68,21 @@ describe('auth-module: синхронизация с облаком при вх�
     const { onLogin } = await login();
     expect(onLogin).toHaveBeenCalledTimes(1);
   });
+
+  it('вход не ждёт зависший initKvSync (boot-watchdog не срабатывает)', async () => {
+    mocks.initKvSync.mockImplementationOnce(() => new Promise<{ status: string }>(() => {}));
+    const { onLogin } = await login();
+    expect(onLogin).toHaveBeenCalledTimes(1);
+    expect(mocks.initKvSync).toHaveBeenCalledTimes(1);
+  });
+
+  it('Telegram-ветка тоже не ждёт зависший initKvSync', async () => {
+    (window as unknown as { Telegram?: unknown }).Telegram = {
+      WebApp: { initDataUnsafe: { user: { id: 42, first_name: 'Test' } } },
+    };
+    mocks.initKvSync.mockImplementationOnce(() => new Promise<{ status: string }>(() => {}));
+    const { onLogin } = await login();
+    expect(onLogin).toHaveBeenCalledTimes(1);
+    expect(mocks.initKvSync).toHaveBeenCalledWith('tg_42');
+  });
 });

@@ -113,9 +113,12 @@ function fixMobileViewport() {
 
 function bootStamp(msg: string) {
   try {
-    const w = window as unknown as { __bootLog?: string[] };
+    const w = window as unknown as { __bootLog?: string[]; __bootWatchdogReset?: () => void };
     w.__bootLog = w.__bootLog || [];
     w.__bootLog.push(new Date().toISOString().slice(11, 19) + ' ' + msg);
+    // Прогресс bootstrap продлевает watchdog: 20с — бюджет на ЗАСТРЯВШИЙ шаг,
+    // а не на весь запуск (db.init до 30с, auth до 15с и т.д.).
+    w.__bootWatchdogReset?.();
   } catch {
     /* ignore */
   }
@@ -533,7 +536,9 @@ async function bootstrap() {
 
   try {
     bootStamp('auth-start');
-    await withTimeout(renderAuthModule(app, onLogin), 20000, 'auth');
+    // Меньше watchdog-бюджета (20с), чтобы при зависании входа показать
+    // аварийный баннер и открыть приложение до оверлея watchdog.
+    await withTimeout(renderAuthModule(app, onLogin), 15000, 'auth');
     bootStamp('auth-done');
   } catch (e) {
     // Вход не должен закрывать приложение: раньше здесь был красный экран
