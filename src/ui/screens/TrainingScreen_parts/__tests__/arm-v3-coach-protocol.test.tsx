@@ -133,6 +133,20 @@ describe('ARM protocol import: honest saved state', () => {
     }
   });
 
+  it('refuses to save protocol without ARM consent and keeps button available', () => {
+    localStorage.setItem('he_arm_consent_v1', '0');
+    const { container } = render(<ArmProtocolImportCard />);
+    fireEvent.change(container.querySelector('textarea[aria-label="Текст протокола"]')!, {
+      target: { value: RAW },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Разобрать текст' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить в журнал платформы' }));
+    expect(container.textContent).toMatch(/Нужно согласие ARM/);
+    expect(localStorage.getItem('he_arm_platform_log')).toBeNull();
+    const btn = screen.getByRole('button', { name: 'Сохранить в журнал платформы' }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(false);
+  });
+
   it('does not false-positive when identical attempts already exist but write fails', () => {
     savePlatformLogEntry({ implement: 'rolling_thunder', weightKg: 60, success: true, dateIso: '2027-03-01' });
     savePlatformLogEntry({ implement: 'rolling_thunder', weightKg: 65, success: false, dateIso: '2027-03-01' });
