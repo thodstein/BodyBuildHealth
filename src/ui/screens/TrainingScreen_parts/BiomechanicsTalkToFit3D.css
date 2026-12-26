@@ -1,0 +1,210 @@
+.bm-tf-panel {
+  --tf-bg: #050b16;
+  --tf-panel: #0b1628;
+  --tf-panel-2: #0d1a2e;
+  --tf-line: rgba(96, 165, 250, 0.18);
+  --tf-line-strong: rgba(96, 165, 250, 0.36);
+  --tf-cyan: #38bdf8;
+  --tf-cyan-soft: rgba(56, 189, 248, 0.14);
+  --tf-green: #34d399;
+  --tf-green-soft: rgba(52, 211, 153, 0.14);
+  --tf-amber: #f5b942;
+  --tf-amber-soft: rgba(245, 185, 66, 0.14);
+  --tf-text: #e6f0ff;
+  --tf-muted: #8fa6c5;
+  --tf-dim: #6f87a8;
+  --tf-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--tf-line);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #081120 0%, var(--tf-bg) 100%);
+  color: var(--tf-text);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.bm-tf-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bm-tf-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--tf-text);
+}
+
+.bm-tf-sub {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--tf-muted);
+}
+
+.bm-tf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bm-tf-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--tf-line);
+  background: var(--tf-panel-2);
+  color: var(--tf-muted);
+  font-family: var(--tf-mono);
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.bm-tf-chip--exact {
+  border-color: rgba(52, 211, 153, 0.4);
+  background: var(--tf-green-soft);
+  color: var(--tf-green);
+}
+
+.bm-tf-chip--close {
+  border-color: rgba(245, 185, 66, 0.4);
+  background: var(--tf-amber-soft);
+  color: var(--tf-amber);
+}
+
+.bm-tf-stage {
+  position: relative;
+  width: 100%;
+  height: 340px;
+  min-height: 260px;
+  border: 1px solid var(--tf-line);
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 35%, #0d1d33 0%, var(--tf-bg) 78%);
+  overflow: hidden;
+}
+
+.bm-tf-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.bm-tf-overlay {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+  max-width: calc(100% - 16px);
+}
+
+.bm-tf-overlay .bm-tf-chip {
+  background: rgba(5, 11, 22, 0.82);
+  pointer-events: none;
+}
+
+.bm-tf-fallback {
+  padding: 12px;
+  border: 1px dashed rgba(245, 185, 66, 0.45);
+  border-radius: 10px;
+  background: var(--tf-amber-soft);
+  color: var(--tf-text);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.bm-tf-fallback .bm-tf-btn {
+  margin-top: 8px;
+}
+
+.bm-tf-group {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bm-tf-label {
+  font-family: var(--tf-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tf-dim);
+}
+
+.bm-tf-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bm-tf-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--tf-line);
+  background: var(--tf-panel-2);
+  color: var(--tf-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bm-tf-btn[aria-pressed='true'] {
+  border-color: var(--tf-cyan);
+  background: var(--tf-cyan-soft);
+  color: var(--tf-cyan);
+}
+
+.bm-tf-btn:focus-visible {
+  outline: 2px solid var(--tf-cyan);
+  outline-offset: 2px;
+}
+
+.bm-tf-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--tf-muted);
+}
+
+.bm-tf-note--close {
+  color: var(--tf-amber);
+}
+
+.bm-tf-attr {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--tf-line);
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--tf-dim);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 719px) {
+  .bm-tf-stage {
+    height: 300px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-tf-btn {
+    transition: none;
+  }
+}

@@ -90,6 +90,11 @@ import {
   type ReportSummary,
 } from '../../../engines/biomechanics/export';
 import { Biomechanics3DView, type CameraPreset3D, type RenderMode3D } from './Biomechanics3DView';
+
+// 3D-анимация TalkToFit (MIT) — ленивый чанк: грузится только при переключении источника 3D упражнения.
+const BiomechanicsTalkToFit3D = React.lazy(() =>
+  import('./BiomechanicsTalkToFit3D').then((m) => ({ default: m.BiomechanicsTalkToFit3D })),
+);
 import { BiomechanicsVideoPanel } from './BiomechanicsVideoPanel';
 import { BiomechanicsMotionSim } from './BiomechanicsMotionSim';
 import { BiomechanicsPosesPanel } from './BiomechanicsPosesPanel';
@@ -306,6 +311,8 @@ export const BiomechanicsLabHub: React.FC = () => {
   // ── Симулятор: состояние ──
   const [exerciseSlug, setExerciseSlug] = useState('barbell_back_squat_high_bar');
   const [simMode, setSimMode] = useState<'fullbody' | 'exercise'>('fullbody');
+  // Источник 3D упражнения: наш риггированный симулятор (legacy SimulationFrame) или живая 3D-анимация TalkToFit (MIT).
+  const [exercise3dSource, setExercise3dSource] = useState<'own' | 'talktofit'>('own');
   const [customVersion, setCustomVersion] = useState(0);
   const [phase, setPhase] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -799,6 +806,18 @@ export const BiomechanicsLabHub: React.FC = () => {
     [exitNativeFullscreen],
   );
 
+  /** Переключение источника 3D: при уходе в TalkToFit immersive сбрасываем (кнопки выхода в панели TalkToFit нет). */
+  const changeExercise3dSource = useCallback(
+    (source: 'own' | 'talktofit') => {
+      setExercise3dSource(source);
+      if (source === 'talktofit') {
+        setImmersive(false);
+        exitNativeFullscreen();
+      }
+    },
+    [exitNativeFullscreen],
+  );
+
   // Синхронизация с нативным fullscreen (ESC/жест) и гарантированная очистка при размонтировании.
   useEffect(() => {
     const onChange = () => {
@@ -1223,7 +1242,7 @@ export const BiomechanicsLabHub: React.FC = () => {
             <div style={{ ...SMALL, marginTop: 6 }}>
               {simMode === 'fullbody'
                 ? 'HD Open Anatomy 3D: 147 структур / 41 группа мышц (open-anatomy-3d, CC BY 4.0), Heatmap по группам из FullBodyFrame; «Кинематика» — прежняя риггированная схема anatomy_athlete.glb. 3D-вьюер упражнения не смонтирован — один WebGL-контекст.'
-                : '3D-вьюер упражнения: anatomy_athlete.glb (35 костей / 107 пучков), Heatmap, силы/GRF, траектория, Ghost и слои. Motion Studio размонтирован — один WebGL-контекст.'}
+                : '3D-вьюер упражнения: anatomy_athlete.glb (35 костей / 107 пучков), Heatmap, силы/GRF, траектория, Ghost и слои. Motion Studio размонтирован — один WebGL-контекст. Источник 3D переключается на «3D-анимацию TalkToFit» (MIT, офлайн, живая анимация по ключевым позам).'}
             </div>
           </div>
 
@@ -1245,107 +1264,150 @@ export const BiomechanicsLabHub: React.FC = () => {
                         : 'Тяжёлая атлетика'}
                   </div>
                 </div>
-                <Biomechanics3DView
-                  simulation={simFrame}
-                  equipment={equipment}
-                  active={section === 'sim'}
-                  renderMode={renderMode}
-                  layerDepth={layerDepth}
-                  showForces={showForces}
-                  showTrajectory={showTrajectory}
-                  showGhost={showGhost}
-                  ghostSimulation={ghostFrame}
-                  cameraPreset={cameraPreset}
-                  trajectory={trajectory}
-                  onSelectBundle={(id) => setSelectedBundle(id)}
-                  selectedBundleId={selectedBundle}
-                  height={
-                    immersive
-                      ? Math.max(340, Math.round((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.62))
-                      : 360
-                  }
-                />
-                <div style={{ ...ROW, marginTop: 8 }}>
+                <div style={{ ...ROW, marginBottom: 6 }} role="group" aria-label="Источник 3D-визуализации упражнения">
                   <button
                     type="button"
-                    style={immersive ? BTN_ON : BTN}
-                    onClick={toggleImmersive}
-                    data-testid="biomech-fullscreen"
+                    data-testid="biomech-3d-source-own"
+                    aria-pressed={exercise3dSource === 'own'}
+                    style={exercise3dSource === 'own' ? BTN_ON : BTN}
+                    onClick={() => changeExercise3dSource('own')}
                   >
-                    ⛶ На всё окно
+                    Наш 3D-симулятор
                   </button>
                   <button
                     type="button"
-                    style={showForces || renderMode === 'COMBINED_3D_FORCES' ? BTN_ON : BTN}
-                    onClick={() => setShowForces((v) => !v)}
+                    data-testid="biomech-3d-source-talktofit"
+                    aria-pressed={exercise3dSource === 'talktofit'}
+                    style={exercise3dSource === 'talktofit' ? BTN_ON : BTN}
+                    onClick={() => changeExercise3dSource('talktofit')}
                   >
-                    Силы
+                    🧊 3D-анимация TalkToFit
                   </button>
-                  <button
-                    type="button"
-                    style={showTrajectory ? BTN_ON : BTN}
-                    onClick={() => setShowTrajectory((v) => !v)}
-                  >
-                    Траектория
-                  </button>
-                  <button
-                    type="button"
-                    style={showGhost ? BTN_ON : BTN}
-                    onClick={() => setShowGhost((v) => !v)}
-                    disabled={!ghostFrame}
-                  >
-                    Призрак
-                  </button>
+                  <span style={SMALL}>один WebGL-контекст: переключение размонтирует другой вид</span>
                 </div>
-                <div style={{ ...ROW, marginTop: 6 }}>
-                  {(
-                    [
-                      ['MUSCLES_3D_PBR', 'Мышцы и пучки (PBR)'],
-                      ['COMBINED_3D_FORCES', 'Комбинированный + силы'],
-                      ['SKELETON_3D', '3D-скелет и суставы'],
-                      ['CAD_SCHEMATIC', 'CAD-схема'],
-                    ] as Array<[RenderMode3D, string]>
-                  ).map(([mode, label]) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      style={renderMode === mode ? BTN_ON : BTN}
-                      aria-pressed={renderMode === mode}
-                      onClick={() => setRenderMode(mode)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <div style={{ ...ROW, marginTop: 6 }}>
-                  {(['SAGITTAL_LEFT', 'FRONTAL', 'THREE_QUARTER', 'POSTERIOR'] as CameraPreset3D[]).map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      style={cameraPreset === preset ? BTN_ON : BTN}
-                      onClick={() => setCameraPreset(preset)}
-                    >
-                      {preset === 'SAGITTAL_LEFT'
-                        ? 'Сагиттальная'
-                        : preset === 'FRONTAL'
-                          ? 'Фронтальная'
-                          : preset === 'THREE_QUARTER'
-                            ? '3/4'
-                            : 'Сзади'}
-                    </button>
-                  ))}
-                  <span style={{ ...SMALL, marginLeft: 4 }}>Слои:</span>
-                  {([0, 1, 2, 3] as const).map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      style={layerDepth === d ? BTN_ON : BTN}
-                      onClick={() => setLayerDepth(d)}
-                    >
-                      {d === 0 ? 'Кожа' : d === 1 ? 'Поверхностные' : d === 2 ? 'Глубокие' : 'Скелет'}
-                    </button>
-                  ))}
-                </div>
+                {exercise3dSource === 'own' ? (
+                  <Biomechanics3DView
+                    simulation={simFrame}
+                    equipment={equipment}
+                    active={section === 'sim'}
+                    renderMode={renderMode}
+                    layerDepth={layerDepth}
+                    showForces={showForces}
+                    showTrajectory={showTrajectory}
+                    showGhost={showGhost}
+                    ghostSimulation={ghostFrame}
+                    cameraPreset={cameraPreset}
+                    trajectory={trajectory}
+                    onSelectBundle={(id) => setSelectedBundle(id)}
+                    selectedBundleId={selectedBundle}
+                    height={
+                      immersive
+                        ? Math.max(340, Math.round((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.62))
+                        : 360
+                    }
+                  />
+                ) : (
+                  <React.Suspense
+                    fallback={
+                      <div style={SMALL} data-testid="talktofit-lazy-fallback">
+                        Загрузка 3D-анимации TalkToFit…
+                      </div>
+                    }
+                  >
+                    <BiomechanicsTalkToFit3D
+                      slug={exercise.slug}
+                      phasePct={phase}
+                      active={section === 'sim' && simMode === 'exercise'}
+                    />
+                  </React.Suspense>
+                )}
+                {exercise3dSource === 'own' && (
+                  <>
+                    <div style={{ ...ROW, marginTop: 8 }}>
+                      <button
+                        type="button"
+                        style={immersive ? BTN_ON : BTN}
+                        onClick={toggleImmersive}
+                        data-testid="biomech-fullscreen"
+                      >
+                        ⛶ На всё окно
+                      </button>
+                      <button
+                        type="button"
+                        style={showForces || renderMode === 'COMBINED_3D_FORCES' ? BTN_ON : BTN}
+                        onClick={() => setShowForces((v) => !v)}
+                      >
+                        Силы
+                      </button>
+                      <button
+                        type="button"
+                        style={showTrajectory ? BTN_ON : BTN}
+                        onClick={() => setShowTrajectory((v) => !v)}
+                      >
+                        Траектория
+                      </button>
+                      <button
+                        type="button"
+                        style={showGhost ? BTN_ON : BTN}
+                        onClick={() => setShowGhost((v) => !v)}
+                        disabled={!ghostFrame}
+                      >
+                        Призрак
+                      </button>
+                    </div>
+                    <div style={{ ...ROW, marginTop: 6 }}>
+                      {(
+                        [
+                          ['MUSCLES_3D_PBR', 'Мышцы и пучки (PBR)'],
+                          ['COMBINED_3D_FORCES', 'Комбинированный + силы'],
+                          ['SKELETON_3D', '3D-скелет и суставы'],
+                          ['CAD_SCHEMATIC', 'CAD-схема'],
+                        ] as Array<[RenderMode3D, string]>
+                      ).map(([mode, label]) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          style={renderMode === mode ? BTN_ON : BTN}
+                          aria-pressed={renderMode === mode}
+                          onClick={() => setRenderMode(mode)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <div style={{ ...ROW, marginTop: 6 }}>
+                      {(['SAGITTAL_LEFT', 'FRONTAL', 'THREE_QUARTER', 'POSTERIOR'] as CameraPreset3D[]).map(
+                        (preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            style={cameraPreset === preset ? BTN_ON : BTN}
+                            onClick={() => setCameraPreset(preset)}
+                          >
+                            {preset === 'SAGITTAL_LEFT'
+                              ? 'Сагиттальная'
+                              : preset === 'FRONTAL'
+                                ? 'Фронтальная'
+                                : preset === 'THREE_QUARTER'
+                                  ? '3/4'
+                                  : 'Сзади'}
+                          </button>
+                        ),
+                      )}
+                      <span style={{ ...SMALL, marginLeft: 4 }}>Слои:</span>
+                      {([0, 1, 2, 3] as const).map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          style={layerDepth === d ? BTN_ON : BTN}
+                          onClick={() => setLayerDepth(d)}
+                        >
+                          {d === 0 ? 'Кожа' : d === 1 ? 'Поверхностные' : d === 2 ? 'Глубокие' : 'Скелет'}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Фаза и воспроизведение */}

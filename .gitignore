@@ -10,6 +10,8 @@ dist
 # Generated OCR assets (synced from node_modules via scripts/sync-ocr-assets.mjs)
 public/exercise-media/
 public/exercise-catalog-media/
+public/biomechanics/talktofit/
+public/biomechanics/talktofit.tmp/
 public/tesseract
 public/pdfjs
 

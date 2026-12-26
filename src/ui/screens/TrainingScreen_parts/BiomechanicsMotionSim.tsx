@@ -25,6 +25,7 @@ import {
   simulateFullBodyCurve,
   summarizeFullBodyFrame,
   summarizeFullBodyGravity,
+  summarizeFullBodyKinematics,
   type FullBodyFrame,
   type FullBodyMotionSpec,
   type FullBodyMuscleFrame,
@@ -289,6 +290,13 @@ function clamp01(value: unknown): number {
 
 function round1(value: number): number {
   return Math.round(value * 10) / 10;
+}
+
+/** Безопасная часть data-testid: латиница/цифры/подчёркивание, остальное → '-'. */
+function sanitizeTestIdPart(value: unknown): string {
+  const raw = String(value ?? '').trim();
+  if (!raw) return 'unknown';
+  return raw.replace(/[^A-Za-z0-9_]+/g, '-');
 }
 
 function formatDeg(value: unknown): string {
@@ -1210,6 +1218,8 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
     () => summarizeFullBodyGravity(frames, resolvedAnthropometry),
     [frames, resolvedAnthropometry],
   );
+  // Описательные кинематические метрики по всей кривой (min/max/размах и L/R-разница): от фазы не зависят.
+  const kinematicsSummary = useMemo(() => summarizeFullBodyKinematics(frames), [frames]);
   const projection = useMemo(() => (frame ? buildProjection(frame, view) : null), [frame, view]);
 
   // Все 20 кривых углов из кадров (для графика) — считается один раз на кривую, не на тик.
@@ -2559,6 +2569,131 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                   </div>
                   <div className="bm-hint" data-testid="motion-gravity-note">
                     {gravitySummary.noteRu}
+                  </div>
+                </div>
+
+                <div className="bm-card" data-testid="motion-kinematics-summary">
+                  <div className="bm-panel-head">
+                    <div>
+                      <div className="bm-card-kicker">Кинематика · размах и симметрия</div>
+                      <div className="bm-panel-sub" data-testid="motion-kinematics-count">
+                        пар joint+dof+side: {kinematicsSummary.joints.length} · joint+dof:{' '}
+                        {kinematicsSummary.jointDofCount} · кадров: {kinematicsSummary.frameCount} · показаны все{' '}
+                        {kinematicsSummary.joints.length} из {kinematicsSummary.joints.length}
+                      </div>
+                    </div>
+                    <span className="bm-chip bm-chip--cyan">°</span>
+                  </div>
+                  <div className="bm-table-wrap" style={{ marginTop: 8 }}>
+                    <table
+                      className="bm-table"
+                      data-testid="motion-kinematics-table"
+                      style={{ minWidth: 360 }}
+                      aria-label="Описательные кинематические метрики по кривой спецификации: мин, макс, размах и фаза пика в градусах для каждой объявленной пары сустав/DOF/сторона (без норм и порогов)"
+                    >
+                      <thead>
+                        <tr>
+                          <th scope="col">Сустав/DOF</th>
+                          <th scope="col">Мин°</th>
+                          <th scope="col">Макс°</th>
+                          <th scope="col">Размах°</th>
+                          <th scope="col">Фаза пика %</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {kinematicsSummary.joints.map((j) => (
+                          <tr
+                            key={`${j.joint}_${j.dof}_${j.side}`}
+                            data-testid={`motion-kin-range-${sanitizeTestIdPart(j.joint)}-${sanitizeTestIdPart(j.dof)}-${sanitizeTestIdPart(j.side)}`}
+                            data-kin-joint={j.joint}
+                            data-kin-dof={j.dof}
+                            data-kin-side={j.side}
+                            data-min-deg={j.minDeg.toFixed(1)}
+                            data-max-deg={j.maxDeg.toFixed(1)}
+                            data-range-deg={j.rangeDeg.toFixed(1)}
+                            data-peak-phase={j.peakPhasePct}
+                            data-frame-count={j.frameCount}
+                          >
+                            <td>
+                              <span style={{ display: 'block', fontWeight: 700, color: 'var(--bm-text)' }}>
+                                {j.joint} · {j.side}
+                              </span>
+                              <span className="bm-mono bm-muted" style={{ fontSize: 10.5 }}>
+                                {j.dof}
+                              </span>
+                            </td>
+                            <td className="bm-num">{j.minDeg.toFixed(1)}</td>
+                            <td className="bm-num">{j.maxDeg.toFixed(1)}</td>
+                            <td className="bm-num">{j.rangeDeg.toFixed(1)}</td>
+                            <td className="bm-num">{j.peakPhasePct}%</td>
+                          </tr>
+                        ))}
+                        {kinematicsSummary.joints.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="bm-muted">
+                              Нет объявленных суставов/DOF в кривой.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="bm-card-kicker" style={{ marginTop: 10, marginBottom: 4 }}>
+                    Симметрия LEFT/RIGHT по фазам · |Δ| в градусах
+                  </div>
+                  <div data-testid="motion-symmetry-list">
+                    {kinematicsSummary.symmetry.length > 0 ? (
+                      <div className="bm-table-wrap">
+                        <table
+                          className="bm-table"
+                          data-testid="motion-symmetry-table"
+                          style={{ minWidth: 300 }}
+                          aria-label="Описательная разница углов LEFT и RIGHT по фазам: число парных фаз, среднее и максимальное |Δ| в градусах (без норм и порогов)"
+                        >
+                          <thead>
+                            <tr>
+                              <th scope="col">Сустав/DOF</th>
+                              <th scope="col">Пар фаз</th>
+                              <th scope="col">Среднее |L−R|°</th>
+                              <th scope="col">Макс. |L−R|°</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {kinematicsSummary.symmetry.map((s) => (
+                              <tr
+                                key={`${s.joint}_${s.dof}`}
+                                data-testid={`motion-sym-row-${sanitizeTestIdPart(s.joint)}-${sanitizeTestIdPart(s.dof)}`}
+                                data-sym-joint={s.joint}
+                                data-sym-dof={s.dof}
+                                data-paired-frames={s.pairedFrames}
+                                data-mean-diff={s.meanAbsDiffDeg.toFixed(1)}
+                                data-max-diff={s.maxAbsDiffDeg.toFixed(1)}
+                              >
+                                <td>
+                                  <span style={{ display: 'block', fontWeight: 700, color: 'var(--bm-text)' }}>
+                                    {s.joint}
+                                  </span>
+                                  <span className="bm-mono bm-muted" style={{ fontSize: 10.5 }}>
+                                    {s.dof}
+                                  </span>
+                                </td>
+                                <td className="bm-num">{s.pairedFrames}</td>
+                                <td className="bm-num">{s.meanAbsDiffDeg.toFixed(1)}</td>
+                                <td className="bm-num">{s.maxAbsDiffDeg.toFixed(1)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <div className="bm-empty">Нет парных суставов для симметрии</div>
+                    )}
+                  </div>
+                  <div className="bm-hint" data-testid="motion-kinematics-note">
+                    {kinematicsSummary.noteRu}
+                  </div>
+                  <div className="bm-hint" data-testid="motion-kinematics-hint">
+                    Описательно, без норм: разница L/R и размах по кривым спецификации; не оценка техники и не диагноз.
                   </div>
                 </div>
 

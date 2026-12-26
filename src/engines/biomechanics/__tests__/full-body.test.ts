@@ -14,6 +14,7 @@ import {
   simulateFullBodyMotion,
   summarizeFullBodyFrame,
   summarizeFullBodyGravity,
+  summarizeFullBodyKinematics,
   validateFullBodyMotionSpec,
 } from '../full-body';
 import type {
@@ -1559,5 +1560,358 @@ describe('summarizeFullBodyGravity — гравитационная нагруз
     expect(mThigh + mShank + mFoot).toBeCloseTo((65 * (0.1474 + 0.0461 + 0.0129)) / 0.9959, 3);
     // Обратный порядок кадров не меняет результат (детерминированная сортировка по фазе).
     expect(summarizeFullBodyGravity([earlier, later], anthrop)).toEqual(summary);
+  });
+});
+
+describe('summarizeFullBodyKinematics — описательные метрики по кривой (без норм и порогов)', () => {
+  const punchSpecPath = join(process.cwd(), 'src/data/biomechanics/motion-sim/straight-punch.spec.json');
+  const round1 = (v: number): number => {
+    const r = Math.round(v * 10) / 10;
+    return r === 0 ? 0 : r;
+  };
+  const jointRec = (
+    joint: string,
+    dof: string,
+    side: 'LEFT' | 'RIGHT' | 'MIDLINE' | 'BILATERAL',
+    angleDeg: number,
+    specified = true,
+  ) => ({ joint, dof, side, angleDeg, specified });
+  const frameAt = (phasePct: number, joints: unknown[]): FullBodyFrame =>
+    ({ phasePct, joints }) as unknown as FullBodyFrame;
+
+  it('пустые/null/битые кадры: пустые joints/symmetry, нулевые счётчики, noteRu без норм и диагноза', () => {
+    const inputs: unknown[] = [
+      undefined,
+      null,
+      [],
+      42,
+      'frames',
+      true,
+      { frames: [] },
+      [
+        null,
+        undefined,
+        42,
+        'frame',
+        true,
+        {},
+        { phasePct: Number.NaN, joints: [] },
+        { phasePct: Infinity, joints: [] },
+        { phasePct: '50', joints: [] },
+      ],
+    ];
+    for (const input of inputs) {
+      const summary = summarizeFullBodyKinematics(input as readonly FullBodyFrame[] | null | undefined);
+      expect(summary.joints).toEqual([]);
+      expect(summary.symmetry).toEqual([]);
+      expect(summary.jointDofCount).toBe(0);
+      expect(summary.frameCount).toBe(0);
+      expect(summary.noteRu).toMatch(/не нормы/);
+      expect(summary.noteRu).toMatch(/не диагноз/);
+      expect(summary.noteRu).toMatch(/не оценка техники/);
+      expect(summary.noteRu).not.toMatch(/норматив/);
+      expect(collectNumbers(summary).every((n) => Number.isFinite(n))).toBe(true);
+    }
+  });
+
+  it('straight-punch (stepPct 1): только specified:true, rangeDeg = maxDeg − minDeg, порядок и детерминизм', () => {
+    expect(existsSync(punchSpecPath)).toBe(true);
+    const punchSpec = JSON.parse(readFileSync(punchSpecPath, 'utf8')) as FullBodyMotionSpec;
+    expect(validateFullBodyMotionSpec(punchSpec).valid).toBe(true);
+    const curve = simulateFullBodyCurve(punchSpec, { stepPct: 1 });
+    expect(curve.frames).toHaveLength(101);
+
+    const summary = summarizeFullBodyKinematics(curve.frames);
+    expect(summary.frameCount).toBe(101);
+    expect(summary.joints.length).toBeGreaterThan(20);
+    expect(summary.symmetry.length).toBeGreaterThan(0);
+    expect(summary.noteRu).toMatch(/не нормы/);
+    expect(summary.noteRu).toMatch(/не диагноз/);
+    expect(summary.noteRu).toMatch(/не оценка техники/);
+
+    // Независимый пересчёт по кадрам: только specified:true с конечным angleDeg (первая валидная запись на кадр).
+    type Triple = { min: number; max: number; count: number; peakPhase: number };
+    const expected = new Map<string, Triple>();
+    const jointDofs = new Set<string>();
+    for (const frame of curve.frames) {
+      const seen = new Set<string>();
+      for (const j of frame.joints) {
+        if (j.specified !== true || !Number.isFinite(j.angleDeg)) continue;
+        const key = `${j.joint}|${j.dof}|${j.side}`;
+        jointDofs.add(`${j.joint}|${j.dof}`);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const cur = expected.get(key);
+        if (!cur) {
+          expected.set(key, { min: j.angleDeg, max: j.angleDeg, count: 1, peakPhase: frame.phasePct });
+        } else {
+          if (j.angleDeg < cur.min) cur.min = j.angleDeg;
+          if (j.angleDeg > cur.max) {
+            cur.max = j.angleDeg;
+            cur.peakPhase = frame.phasePct;
+          }
+          cur.count += 1;
+        }
+      }
+    }
+    expect(summary.joints.length).toBe(expected.size);
+    expect(summary.jointDofCount).toBe(jointDofs.size);
+    expect(summary.jointDofCount).toBe(new Set(summary.joints.map((j) => `${j.joint}|${j.dof}`)).size);
+
+    for (const row of summary.joints) {
+      const exp = expected.get(`${row.joint}|${row.dof}|${row.side}`);
+      expect(exp).toBeTruthy();
+      if (!exp) continue;
+      const minDeg = round1(exp.min);
+      const maxDeg = round1(exp.max);
+      expect(row.minDeg).toBe(minDeg);
+      expect(row.maxDeg).toBe(maxDeg);
+      expect(row.rangeDeg).toBe(round1(maxDeg - minDeg));
+      expect(row.rangeDeg).toBeCloseTo(row.maxDeg - row.minDeg, 6);
+      expect(row.minDeg).toBeLessThanOrEqual(row.maxDeg);
+      expect(row.peakPhasePct).toBeGreaterThanOrEqual(0);
+      expect(row.peakPhasePct).toBeLessThanOrEqual(100);
+      expect(row.peakPhasePct).toBe(round1(exp.peakPhase));
+      expect(row.frameCount).toBe(exp.count);
+    }
+
+    // Порядок: joint по FULL_BODY_JOINT_IDS, затем dof ↑, затем side LEFT<RIGHT<MIDLINE<BILATERAL.
+    const sideRank: Record<string, number> = { LEFT: 0, RIGHT: 1, MIDLINE: 2, BILATERAL: 3 };
+    for (let i = 1; i < summary.joints.length; i++) {
+      const a = summary.joints[i - 1];
+      const b = summary.joints[i];
+      const ja = FULL_BODY_JOINT_IDS.indexOf(a.joint);
+      const jb = FULL_BODY_JOINT_IDS.indexOf(b.joint);
+      expect(ja).toBeGreaterThanOrEqual(0);
+      expect(jb).toBeGreaterThanOrEqual(0);
+      expect(ja).toBeLessThanOrEqual(jb);
+      if (ja === jb) {
+        expect(a.dof <= b.dof).toBe(true);
+        if (a.dof === b.dof) expect(sideRank[a.side]).toBeLessThan(sideRank[b.side]);
+      }
+    }
+
+    // Симметрия: только пары с LEFT и RIGHT; порядок joint ↑, dof ↑; MIDLINE/BILATERAL не участвуют.
+    for (const s of summary.symmetry) {
+      expect(s.pairedFrames).toBeGreaterThan(0);
+      expect(s.pairedFrames).toBeLessThanOrEqual(101);
+      expect(s.meanAbsDiffDeg).toBeGreaterThanOrEqual(0);
+      expect(s.meanAbsDiffDeg).toBeLessThanOrEqual(s.maxAbsDiffDeg);
+      const sides = summary.joints.filter((j) => j.joint === s.joint && j.dof === s.dof).map((j) => j.side);
+      expect(sides).toContain('LEFT');
+      expect(sides).toContain('RIGHT');
+    }
+    for (let i = 1; i < summary.symmetry.length; i++) {
+      const a = summary.symmetry[i - 1];
+      const b = summary.symmetry[i];
+      const ja = FULL_BODY_JOINT_IDS.indexOf(a.joint);
+      const jb = FULL_BODY_JOINT_IDS.indexOf(b.joint);
+      expect(ja).toBeLessThanOrEqual(jb);
+      if (ja === jb) expect(a.dof <= b.dof).toBe(true);
+    }
+    // Модель задаёт парным суставам одинаковый угол LEFT/RIGHT → |Δ| = 0 по построению.
+    expect(summary.symmetry.every((s) => s.meanAbsDiffDeg === 0 && s.maxAbsDiffDeg === 0)).toBe(true);
+
+    // Детерминизм: два вызова deepEqual; вход не мутируется.
+    const snapshot = JSON.stringify(curve.frames);
+    const again = summarizeFullBodyKinematics(curve.frames);
+    expect(again).toEqual(summary);
+    expect(JSON.stringify(again)).toBe(JSON.stringify(summary));
+    expect(JSON.stringify(curve.frames)).toBe(snapshot);
+    expect(collectNumbers(summary).every((n) => Number.isFinite(n))).toBe(true);
+  });
+
+  it('синтетические кадры LEFT/RIGHT: min/max/range/peakPhase и симметрия (pairedFrames/mean/max)', () => {
+    const dof = 'flexion_extension';
+    const frames: FullBodyFrame[] = [
+      // Намеренно не по порядку фаз: сортировка по phasePct обязательна.
+      frameAt(100, [
+        // дубликат LEFT: в кадре берётся первая валидная запись (10), а не 555
+        jointRec('KNEE', dof, 'LEFT', 10),
+        jointRec('KNEE', dof, 'LEFT', 555),
+        jointRec('KNEE', dof, 'RIGHT', 20),
+      ]),
+      frameAt(70, [jointRec('KNEE', dof, 'LEFT', 100), jointRec('KNEE', dof, 'RIGHT', 80)]),
+      frameAt(50, [jointRec('KNEE', dof, 'LEFT', 100), jointRec('KNEE', dof, 'RIGHT', 90)]),
+      frameAt(0, [
+        // первая запись LEFT невалидна (NaN) — берётся первая валидная (10)
+        jointRec('KNEE', dof, 'LEFT', Number.NaN),
+        jointRec('KNEE', dof, 'LEFT', 10),
+        jointRec('KNEE', dof, 'RIGHT', 20),
+        // specified:false — игнорируется
+        jointRec('KNEE', dof, 'RIGHT', 999, false),
+        // MIDLINE — только размах, без симметрии
+        jointRec('LUMBAR_L4_L5', dof, 'MIDLINE', 175),
+        // только LEFT у парного сустава — строка размаха без симметрии
+        jointRec('HIP', dof, 'LEFT', 160),
+      ]),
+    ];
+
+    const summary = summarizeFullBodyKinematics(frames);
+    expect(summary.frameCount).toBe(4);
+    expect(summary.jointDofCount).toBe(3);
+    expect(summary.joints.map((j) => `${j.joint}.${j.dof}.${j.side}`)).toEqual([
+      'LUMBAR_L4_L5.flexion_extension.MIDLINE',
+      'HIP.flexion_extension.LEFT',
+      'KNEE.flexion_extension.LEFT',
+      'KNEE.flexion_extension.RIGHT',
+    ]);
+
+    const kneeL = summary.joints.find((j) => j.joint === 'KNEE' && j.side === 'LEFT')!;
+    expect(kneeL).toEqual({
+      joint: 'KNEE',
+      dof,
+      side: 'LEFT',
+      minDeg: 10,
+      maxDeg: 100,
+      rangeDeg: 90,
+      peakPhasePct: 50,
+      frameCount: 4,
+    });
+    const kneeR = summary.joints.find((j) => j.joint === 'KNEE' && j.side === 'RIGHT')!;
+    expect(kneeR).toEqual({
+      joint: 'KNEE',
+      dof,
+      side: 'RIGHT',
+      minDeg: 20,
+      maxDeg: 90,
+      rangeDeg: 70,
+      peakPhasePct: 50,
+      frameCount: 4,
+    });
+    const lumbar = summary.joints.find((j) => j.joint === 'LUMBAR_L4_L5')!;
+    expect(lumbar).toEqual({
+      joint: 'LUMBAR_L4_L5',
+      dof,
+      side: 'MIDLINE',
+      minDeg: 175,
+      maxDeg: 175,
+      rangeDeg: 0,
+      peakPhasePct: 0,
+      frameCount: 1,
+    });
+    const hipL = summary.joints.find((j) => j.joint === 'HIP')!;
+    expect(hipL).toEqual({
+      joint: 'HIP',
+      dof,
+      side: 'LEFT',
+      minDeg: 160,
+      maxDeg: 160,
+      rangeDeg: 0,
+      peakPhasePct: 0,
+      frameCount: 1,
+    });
+
+    // Симметрия: только KNEE (есть и LEFT, и RIGHT на одних фазах); MIDLINE и LEFT-only не дают строк.
+    // |Δ| по фазам: 0→10, 50→10, 70→20, 100→10 ⇒ среднее 12.5, максимум 20.
+    expect(summary.symmetry).toEqual([
+      { joint: 'KNEE', dof, pairedFrames: 4, meanAbsDiffDeg: 12.5, maxAbsDiffDeg: 20 },
+    ]);
+    expect(collectNumbers(summary).every((n) => Number.isFinite(n))).toBe(true);
+  });
+
+  it('битые записи/нечисловые angleDeg не бросают: округление до 1 знака, −0→0, вход не мутируется', () => {
+    const dof = 'flexion_extension';
+    const frames = [
+      { phasePct: 100, joints: 'not-an-array' },
+      {
+        phasePct: 50,
+        joints: [
+          null,
+          42,
+          'joint',
+          jointRec('KNEE', dof, 'LEFT', 40.06),
+          jointRec('KNEE', dof, 'RIGHT', 10.04),
+          jointRec('KNEE', dof, 'RIGHT', 999),
+        ],
+      },
+      { phasePct: Number.NaN, joints: [jointRec('KNEE', dof, 'LEFT', 1000)] },
+      {
+        phasePct: 0,
+        joints: [
+          { joint: 'KNEE', dof, side: 'LEFT', angleDeg: Number.NaN, specified: true },
+          { joint: 'KNEE', dof, side: 'LEFT', angleDeg: Infinity, specified: true },
+          { joint: 'KNEE', dof, side: 'LEFT', angleDeg: '30', specified: true },
+          { joint: 'KNEE', dof, side: 'LEFT', angleDeg: 30.04, specified: false },
+          { joint: 'KNEE', dof, side: 'LEFT', angleDeg: 30.04 },
+          { joint: 'KNEE', dof, side: 'LEFT', angleDeg: 30.04, specified: true },
+          { joint: '', dof, side: 'LEFT', angleDeg: 20, specified: true },
+          { joint: 'KNEE', dof: '', side: 'LEFT', angleDeg: 20, specified: true },
+          { joint: 'KNEE', dof, side: 'UP', angleDeg: 20, specified: true },
+        ],
+      },
+      {
+        phasePct: 75,
+        joints: [{ joint: 'KNEE', dof, side: 'RIGHT', angleDeg: -0.04, specified: true }],
+      },
+    ] as unknown as FullBodyFrame[];
+    const snapshot = JSON.stringify(frames);
+
+    const summary = summarizeFullBodyKinematics(frames);
+    expect(summary.frameCount).toBe(4); // фазы 0, 50, 75, 100 (кадр с NaN-фазой отброшен)
+    expect(summary.jointDofCount).toBe(1);
+    expect(summary.joints.map((j) => [j.joint, j.dof, j.side])).toEqual([
+      ['KNEE', dof, 'LEFT'],
+      ['KNEE', dof, 'RIGHT'],
+    ]);
+    expect(summary.joints[0]).toEqual({
+      joint: 'KNEE',
+      dof,
+      side: 'LEFT',
+      minDeg: 30,
+      maxDeg: 40.1,
+      rangeDeg: 10.1,
+      peakPhasePct: 50,
+      frameCount: 2,
+    });
+    const right = summary.joints[1];
+    expect(right.minDeg).toBe(0);
+    expect(Object.is(right.minDeg, 0)).toBe(true);
+    expect(right.maxDeg).toBe(10);
+    expect(right.rangeDeg).toBe(10);
+    expect(right.peakPhasePct).toBe(50);
+    expect(right.frameCount).toBe(2);
+    expect(summary.symmetry).toEqual([{ joint: 'KNEE', dof, pairedFrames: 1, meanAbsDiffDeg: 30, maxAbsDiffDeg: 30 }]);
+    expect(
+      summary.joints.every((j) => !Object.is(j.minDeg, -0) && !Object.is(j.maxDeg, -0) && !Object.is(j.rangeDeg, -0)),
+    ).toBe(true);
+    expect(collectNumbers(summary).every((n) => Number.isFinite(n))).toBe(true);
+    // Входной массив не мутируется.
+    expect(JSON.stringify(frames)).toBe(snapshot);
+
+    // Не-массив и мусор на верхнем уровне не бросают.
+    for (const bad of [undefined, null, 42, 'frames', true, { frames: [] }]) {
+      const res = summarizeFullBodyKinematics(bad as unknown as readonly FullBodyFrame[]);
+      expect(res.joints).toEqual([]);
+      expect(res.symmetry).toEqual([]);
+      expect(res.jointDofCount).toBe(0);
+      expect(res.frameCount).toBe(0);
+      expect(res.noteRu).toMatch(/не диагноз/);
+      expect(collectNumbers(res).every((n) => Number.isFinite(n))).toBe(true);
+    }
+  });
+
+  it('экстремальные углы (|angle| > 3600°) — битые данные: нет Infinity и ложного 0 в размахе/симметрии', () => {
+    const dof = 'flexion_extension';
+    const frames = [
+      { phasePct: 0, joints: [jointRec('KNEE', dof, 'LEFT', 1e308), jointRec('KNEE', dof, 'RIGHT', -1e308)] },
+      { phasePct: 50, joints: [jointRec('KNEE', dof, 'LEFT', 3600), jointRec('KNEE', dof, 'RIGHT', -3600)] },
+      {
+        phasePct: 100,
+        joints: [jointRec('KNEE', dof, 'LEFT', 3600.1), jointRec('KNEE', dof, 'RIGHT', -3600.1)],
+      },
+    ] as unknown as FullBodyFrame[];
+
+    const summary = summarizeFullBodyKinematics(frames);
+    expect(summary.frameCount).toBe(3);
+    // Валидна только фаза 50: ±3600° — предел; 1e308 и 3600.1° отброшены как битые.
+    expect(summary.joints.map((j) => [j.side, j.minDeg, j.maxDeg, j.rangeDeg, j.frameCount])).toEqual([
+      ['LEFT', 3600, 3600, 0, 1],
+      ['RIGHT', -3600, -3600, 0, 1],
+    ]);
+    expect(summary.symmetry).toEqual([
+      { joint: 'KNEE', dof, pairedFrames: 1, meanAbsDiffDeg: 7200, maxAbsDiffDeg: 7200 },
+    ]);
+    expect(collectNumbers(summary).every((n) => Number.isFinite(n))).toBe(true);
   });
 });

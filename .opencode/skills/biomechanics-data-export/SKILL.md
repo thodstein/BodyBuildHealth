@@ -198,12 +198,12 @@ sessions, reps, diary, golden, exerciseConfigs }`. `importBiomechBackup(json)`:
   `bp-export-json`/`bp-export-csv`, фиксированные имена `biomech-pose-result.json/.csv`, JSON-поля,
   CSV BOM/RFC-4180/кириллица/CRLF, native APK `saveTextFileApk` (имя/MIME/кириллица/BOM/CRLF, отказ/исключение),
   web — отложенный `revokeObjectURL` через `setTimeout(..., 0)` + ошибка `createObjectURL`, подсказки ракурсов).
-  Набор `test:biomechanics` — 13 файлов / 287 тестов.
+  Набор `test:biomechanics` — 15 файлов / 309 тестов.
 
 ```bash
 npm run type-check
-npm run test:biomechanics          # 13 файлов / 287 тестов (движок 8/169 + UI 5/118)
-npm run verify:biomechanics        # Rust CLI tools/he-verify: 43 prod-файла + HQ-валидация (GLB 128/133, каталог 147/41, атрибуция, buf ≥20 + JSON-чанк 0x4E4F534A)
+npm run test:biomechanics          # 15 файлов / 309 тестов (движок 8/174 + UI 7/135)
+npm run verify:biomechanics        # Rust CLI tools/he-verify: 49 prod-файла + HQ-валидация (GLB 128/133, каталог 147/41, атрибуция, buf ≥20 + JSON-чанк 0x4E4F534A)
 npm run build:biomechanics-assets
 npx prettier --check <изменённые файлы>
 git diff --check

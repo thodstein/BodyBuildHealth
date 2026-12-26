@@ -2160,3 +2160,267 @@ export function summarizeFullBodyGravity(
     noteRu: GRAVITY_NOTE_RU,
   };
 }
+
+// ── Описательные кинематические метрики по кривой (без норм и порогов) ───────
+
+export interface FullBodyJointRangeSummary {
+  joint: string;
+  dof: string;
+  /** Сторона как в кадре: 'LEFT' | 'RIGHT' | 'MIDLINE' | 'BILATERAL'. */
+  side: string;
+  /** Мин/макс угол по кадрам, где сустав specified:true, градусы (1 знак). */
+  minDeg: number;
+  maxDeg: number;
+  /** Размах = maxDeg − minDeg, градусы (1 знак). */
+  rangeDeg: number;
+  /** Фаза 0..100 кадра с максимальным |отклонением от minDeg| (т.е. где maxDeg); первая при равенстве; 0 — нет данных. */
+  peakPhasePct: number;
+  /** Сколько кадров участвовало. */
+  frameCount: number;
+}
+
+export interface FullBodySymmetrySummary {
+  joint: string;
+  dof: string;
+  /** Число фаз, на которых есть и LEFT, и RIGHT (specified:true). */
+  pairedFrames: number;
+  /** Среднее |angleLeft − angleRight| по этим фазам, градусы (1 знак); 0 — нет пар. */
+  meanAbsDiffDeg: number;
+  /** Максимальное |angleLeft − angleRight| по этим фазам, градусы (1 знак); 0 — нет пар. */
+  maxAbsDiffDeg: number;
+}
+
+export interface FullBodyKinematicsSummary {
+  /** Все объявленные (specified:true) пары joint+dof+side: joint ↑ (порядок FULL_BODY_JOINT_IDS), dof ↑, side LEFT<RIGHT<MIDLINE<BILATERAL. */
+  joints: FullBodyJointRangeSummary[];
+  /** Для парных суставов (есть LEFT и RIGHT): симметрия по фазам; порядок joint ↑, dof ↑. */
+  symmetry: FullBodySymmetrySummary[];
+  /** Число уникальных суставов/DOF с данными (specified:true). */
+  jointDofCount: number;
+  /** Общее число кадров с конечным phasePct (после фильтрации). */
+  frameCount: number;
+  /** Пояснение границ (RU, фиксированная строка): описательные метрики, не нормы/не диагноз. */
+  noteRu: string;
+}
+
+const KINEMATICS_NOTE_RU =
+  'Описательные кинематические метрики по кривым спецификации (min/max/размах, L/R-разница) — не нормы, не оценка техники и не диагноз.';
+
+/**
+ * Верхняя граница модуля угла для кинематической сводки: 10 полных оборотов.
+ * Значения за пределами — битые данные (как NaN/Infinity): иначе разница/размах переполняются в Infinity
+ * и округление ложно показало бы 0.
+ */
+const KINEMATICS_MAX_ABS_DEG = 3600;
+
+const KINEMATICS_SIDE_ORDER: Readonly<Record<string, number>> = {
+  LEFT: 0,
+  RIGHT: 1,
+  MIDLINE: 2,
+  BILATERAL: 3,
+};
+const KINEMATICS_SIDE_SET: ReadonlySet<string> = new Set(Object.keys(KINEMATICS_SIDE_ORDER));
+const KINEMATICS_JOINT_ORDER: ReadonlyMap<string, number> = new Map(FULL_BODY_JOINT_IDS.map((id, i) => [id, i]));
+
+function roundKinematics1(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  const rounded = Math.round(value * 10) / 10;
+  return rounded === 0 ? 0 : rounded;
+}
+
+/** Детерминированный порядок строк: joint по FULL_BODY_JOINT_IDS (неизвестные — после, по алфавиту), dof ↑, side. */
+function compareKinematicsOrder(
+  a: { joint: string; dof: string; side?: string },
+  b: { joint: string; dof: string; side?: string },
+): number {
+  const ra = KINEMATICS_JOINT_ORDER.get(a.joint);
+  const rb = KINEMATICS_JOINT_ORDER.get(b.joint);
+  if (ra !== rb) {
+    if (ra === undefined) return 1;
+    if (rb === undefined) return -1;
+    return ra - rb;
+  }
+  if (a.joint !== b.joint) return a.joint < b.joint ? -1 : 1;
+  if (a.dof !== b.dof) return a.dof < b.dof ? -1 : 1;
+  if (a.side !== undefined && b.side !== undefined) {
+    const sa = KINEMATICS_SIDE_ORDER[a.side] ?? 4;
+    const sb = KINEMATICS_SIDE_ORDER[b.side] ?? 4;
+    if (sa !== sb) return sa - sb;
+    if (a.side !== b.side) return a.side < b.side ? -1 : 1;
+  }
+  return 0;
+}
+
+interface KinematicsRangeBucket {
+  joint: string;
+  dof: string;
+  side: string;
+  minDeg: number;
+  maxDeg: number;
+  peakPhasePct: number;
+  frameCount: number;
+}
+
+interface KinematicsSymmetryBucket {
+  joint: string;
+  dof: string;
+  pairedFrames: number;
+  diffSum: number;
+  maxAbsDiffDeg: number;
+}
+
+function emptyKinematicsSummary(): FullBodyKinematicsSummary {
+  return { joints: [], symmetry: [], jointDofCount: 0, frameCount: 0, noteRu: KINEMATICS_NOTE_RU };
+}
+
+/**
+ * Чистая детерминированная сводка описательных кинематических метрик по кривой кадров:
+ * min/max/размах/фаза пика для каждой объявленной (specified:true) пары joint+dof+side и
+ * L/R-разница (средняя/максимальная) по фазам для парных суставов. Это только описательные
+ * числа по кривым спецификации — без норм, порогов, оценки техники и диагноза.
+ * Никогда не бросает: битые кадры/записи (NaN/Infinity/нечисловой angleDeg, |angleDeg| > 3600°,
+ * specified !== true, пустые/битые массивы) пропускаются; значения округляются до 1 знака; −0 → 0;
+ * входной массив не мутируется. Без Date.now/Math.random/localeCompare.
+ */
+export function summarizeFullBodyKinematics(frames?: readonly FullBodyFrame[] | null): FullBodyKinematicsSummary {
+  try {
+    const rawFrames: readonly unknown[] = Array.isArray(frames) ? frames : [];
+    const sortedFrames: Array<{ joints: unknown; phase: number; order: number }> = [];
+    for (let i = 0; i < rawFrames.length; i++) {
+      const raw = rawFrames[i];
+      if (!raw || typeof raw !== 'object') continue;
+      const phaseRaw = (raw as { phasePct?: unknown }).phasePct;
+      if (typeof phaseRaw !== 'number' || !Number.isFinite(phaseRaw)) continue;
+      sortedFrames.push({
+        joints: (raw as { joints?: unknown }).joints,
+        phase: clampNum(phaseRaw, 0, 100),
+        order: i,
+      });
+    }
+    sortedFrames.sort((x, y) => (x.phase !== y.phase ? x.phase - y.phase : x.order - y.order));
+    const frameCount = sortedFrames.length;
+
+    const rangeByKey = new Map<string, KinematicsRangeBucket>();
+    const symmetryByPair = new Map<string, KinematicsSymmetryBucket>();
+
+    for (const entry of sortedFrames) {
+      if (!Array.isArray(entry.joints)) continue;
+      // В одном кадре берём первую валидную запись на (joint, dof, side); дубликаты не считаем дважды.
+      const sidesByPair = new Map<string, { joint: string; dof: string; sides: Map<string, number> }>();
+      for (const rawJoint of entry.joints) {
+        if (!rawJoint || typeof rawJoint !== 'object') continue;
+        const rec = rawJoint as {
+          joint?: unknown;
+          dof?: unknown;
+          side?: unknown;
+          angleDeg?: unknown;
+          specified?: unknown;
+        };
+        if (rec.specified !== true) continue;
+        if (typeof rec.joint !== 'string' || !rec.joint) continue;
+        if (typeof rec.dof !== 'string' || !rec.dof) continue;
+        if (typeof rec.side !== 'string' || !KINEMATICS_SIDE_SET.has(rec.side)) continue;
+        if (
+          typeof rec.angleDeg !== 'number' ||
+          !Number.isFinite(rec.angleDeg) ||
+          Math.abs(rec.angleDeg) > KINEMATICS_MAX_ABS_DEG
+        )
+          continue;
+        const pairKey = `${rec.joint}\u0000${rec.dof}`;
+        let pair = sidesByPair.get(pairKey);
+        if (!pair) {
+          pair = { joint: rec.joint, dof: rec.dof, sides: new Map<string, number>() };
+          sidesByPair.set(pairKey, pair);
+        }
+        if (!pair.sides.has(rec.side)) pair.sides.set(rec.side, rec.angleDeg);
+      }
+
+      for (const [pairKey, pair] of sidesByPair) {
+        for (const [side, angleDeg] of pair.sides) {
+          const key = `${pairKey}\u0000${side}`;
+          const bucket = rangeByKey.get(key);
+          if (!bucket) {
+            rangeByKey.set(key, {
+              joint: pair.joint,
+              dof: pair.dof,
+              side,
+              minDeg: angleDeg,
+              maxDeg: angleDeg,
+              peakPhasePct: entry.phase,
+              frameCount: 1,
+            });
+            continue;
+          }
+          if (angleDeg < bucket.minDeg) bucket.minDeg = angleDeg;
+          if (angleDeg > bucket.maxDeg) {
+            bucket.maxDeg = angleDeg;
+            bucket.peakPhasePct = entry.phase;
+          }
+          bucket.frameCount += 1;
+        }
+        const left = pair.sides.get('LEFT');
+        const right = pair.sides.get('RIGHT');
+        // Симметрия — только для пар LEFT+RIGHT в одном кадре; MIDLINE/BILATERAL не участвуют.
+        if (left === undefined || right === undefined) continue;
+        const diff = Math.abs(left - right);
+        // Конечные углы ≤ 3600° дают конечную разницу ≤ 7200°, но проверяем явно: никакого Infinity в сводке.
+        if (!Number.isFinite(diff)) continue;
+        const sym = symmetryByPair.get(pairKey);
+        if (!sym) {
+          symmetryByPair.set(pairKey, {
+            joint: pair.joint,
+            dof: pair.dof,
+            pairedFrames: 1,
+            diffSum: diff,
+            maxAbsDiffDeg: diff,
+          });
+        } else {
+          sym.pairedFrames += 1;
+          sym.diffSum += diff;
+          if (diff > sym.maxAbsDiffDeg) sym.maxAbsDiffDeg = diff;
+        }
+      }
+    }
+
+    const joints: FullBodyJointRangeSummary[] = Array.from(rangeByKey.values())
+      .sort(compareKinematicsOrder)
+      .map((b) => {
+        const minDeg = roundKinematics1(b.minDeg);
+        const maxDeg = roundKinematics1(b.maxDeg);
+        return {
+          joint: b.joint,
+          dof: b.dof,
+          side: b.side,
+          minDeg,
+          maxDeg,
+          rangeDeg: roundKinematics1(maxDeg - minDeg),
+          peakPhasePct: roundKinematics1(b.peakPhasePct),
+          frameCount: b.frameCount,
+        };
+      });
+
+    const symmetry: FullBodySymmetrySummary[] = Array.from(symmetryByPair.values())
+      .filter((s) => s.pairedFrames > 0)
+      .sort(compareKinematicsOrder)
+      .map((s) => ({
+        joint: s.joint,
+        dof: s.dof,
+        pairedFrames: s.pairedFrames,
+        meanAbsDiffDeg: s.pairedFrames > 0 ? roundKinematics1(s.diffSum / s.pairedFrames) : 0,
+        maxAbsDiffDeg: s.pairedFrames > 0 ? roundKinematics1(s.maxAbsDiffDeg) : 0,
+      }));
+
+    const jointDofKeys = new Set<string>();
+    for (const j of joints) jointDofKeys.add(`${j.joint}\u0000${j.dof}`);
+
+    return {
+      joints,
+      symmetry,
+      jointDofCount: jointDofKeys.size,
+      frameCount,
+      noteRu: KINEMATICS_NOTE_RU,
+    };
+  } catch {
+    return emptyKinematicsSummary();
+  }
+}

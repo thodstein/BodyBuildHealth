@@ -32,9 +32,9 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
   `GET Range: bytes=0-0` (без `HEAD`), и только при их отсутствии откатывается на CDN версии 1.0.1. Для строгого офлайна не удаляй `public/mediapipe` (`npm run sync-mediapipe-assets`). Синхронизация
   опциональна и по умолчанию выключена; видео не выгружается (`videoBackupEnabled: false`), отправляются только JSON-метаданные ≤30 КБ UTF-8 на подход. Сеть для анализа не требуется.
 - **R3 (детерминизм/чистота):** `synthetic-tracks.ts` без случайных величин; одинаковые кадры и опции дают одинаковый результат (`resetCvPipelineCaches()` вызывается в начале `analyzeVideoSamples`).
-  Guard — Rust CLI `tools/he-verify/src/biomechanics.rs` (`npm run verify:biomechanics`, 43 prod-файла: 29 TS
-  движка включая `poses.ts`/`index.ts` + 9 `Biomechanics*.tsx` + `BiomechanicsVideoOverlay.ts` +
-  `src/data/biomechanics/open-anatomy-map.ts` + `thermal-native.ts` + 2 build-скрипта) —
+  Guard — Rust CLI `tools/he-verify/src/biomechanics.rs` (`npm run verify:biomechanics`, 49 prod-файла: 33 TS
+  движка (вкл. 4 файла `talktofit-player/`) включая `poses.ts`/`index.ts` + 10 `Biomechanics*.tsx` + `BiomechanicsVideoOverlay.ts` +
+  `src/data/biomechanics/open-anatomy-map.ts` + `thermal-native.ts` + 3 build-скрипта) —
   запрещает `Math.random()`, маркеры незавершённости и нереализованные исключения в проверяемом
   production-модуле (включая CV-файлы, `BiomechanicsVideoPanel.tsx`, `BiomechanicsVideoStage.tsx`,
   `BiomechanicsVideoOverlay.ts`); также валидирует HQ-анатомию (GLB 128/133, каталог 147/41, атрибуция CC BY 4.0).
@@ -194,15 +194,16 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
   `recordBurnInCanvas` и отмена при скрытии, `active=false` отменяет анализ файла/второй проекции и burn-in
   (сброс `busy/progress`, поздние промисы игнорируются, objectURL сохраняются), сброс `input.value`
   (основное видео и вторая проекция), гонка burn-in (UI обновляет только актуальный `ctrl`).
-- `biomechanics-lab-hub.test.tsx` (11), `biomechanics-motion-sim.test.tsx` (22), `biomechanics-poses-panel.test.tsx`
-  (46), `biomechanics-open-anatomy.test.tsx` (15: + 2 файловых теста GLB 128/133, каталог 147/41, атрибуция, покрытие 92/15) — остальные UI-тесты. Итого **13 файлов / 287 тестов** (движок
-  8/169 + UI 5/118); история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287. Последний прогон фиксирует lead в
+- `biomechanics-lab-hub.test.tsx` (12), `biomechanics-motion-sim.test.tsx` (24), `biomechanics-poses-panel.test.tsx`
+  (46), `biomechanics-open-anatomy.test.tsx` (15: + 2 файловых теста GLB 128/133, каталог 147/41, атрибуция, покрытие 92/15),
+  `biomechanics-talktofit.test.tsx` (7), `biomechanics-talktofit-player.test.tsx` (7) — остальные UI-тесты. Итого **15 файлов / 309 тестов** (движок
+  8/174 + UI 7/135); история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309. Последний прогон фиксирует lead в
   `docs/biomechanics-execution-report.md`.
 
 ```bash
 npm run type-check             # tsgo --noEmit (OK)
-npm run test:biomechanics      # 13 файлов / 287 тестов (8 движок 169 + 5 UI 118), single-fork, 8 GB heap
-npm run verify:biomechanics    # Rust CLI tools/he-verify: 43 prod-файла, без Math.random/маркеров, каталог/GLB/манифест + HQ-валидация
+npm run test:biomechanics      # 15 файлов / 309 тестов (8 движок 174 + 7 UI 135), пул threads, 8 GB heap
+npm run verify:biomechanics    # Rust CLI tools/he-verify: 49 prod-файла, без Math.random/маркеров, каталог/GLB/манифест + HQ-валидация
 npm run verify:apk-design      # при UI/APK-правках (Rust CLI)
 npm run sync-mediapipe-assets  # синхронизировать public/mediapipe (также в postinstall/build)
 npm run build                  # при UI/движке; exit 0 итерация 9 (✓ built in 8m 34s; sync-скрипты OK, PWA v1.0.3 precache 364 entries, 95235.63 KiB); прямой vite build тоже OK (ранее падал на sync:exercise-media, блокер снят)

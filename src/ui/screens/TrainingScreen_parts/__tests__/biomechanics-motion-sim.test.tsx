@@ -9,6 +9,7 @@ import {
   simulateFullBodyCurve,
   summarizeFullBodyFrame,
   summarizeFullBodyGravity,
+  summarizeFullBodyKinematics,
 } from '../../../../engines/biomechanics/full-body';
 import rawSpec from '../../../../data/biomechanics/motion-sim/straight-punch.spec.json';
 import { normalizeAnthropometry } from '../../../../engines/biomechanics/anthropometry';
@@ -867,6 +868,114 @@ describe('BiomechanicsMotionSim — полное тело (35 суставов /
     const defaultHip = defaultSummary.joints.find((j) => j.joint === 'HIP' && j.side === 'LEFT')!;
     expect(expectedHip.maxAbsMomentNm).not.toBe(defaultHip.maxAbsMomentNm);
     expect(expectedHip.peakComOffsetXM).not.toBe(defaultHip.peakComOffsetXM);
+  });
+
+  it('renders the descriptive kinematics summary (range table + symmetry list) from the whole curve', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    const spec = rawSpec as unknown as Parameters<typeof simulateFullBodyCurve>[0];
+    const expected = summarizeFullBodyKinematics(simulateFullBodyCurve(spec, { stepPct: 1 }).frames);
+
+    const block = screen.getByTestId('motion-kinematics-summary');
+    expect(screen.getByTestId('motion-panel-summary').contains(block)).toBe(true);
+    expect(block.textContent).toMatch(/Кинематика · размах и симметрия/);
+    expect(block.textContent).toContain('Описательно, без норм: разница L/R и размах по кривым спецификации');
+    expect(block.textContent).toMatch(/не оценка техники и не диагноз/);
+
+    const countText = screen.getByTestId('motion-kinematics-count').textContent ?? '';
+    expect(countText).toContain(`пар joint+dof+side: ${expected.joints.length}`);
+    expect(countText).toContain(`показаны все ${expected.joints.length} из ${expected.joints.length}`);
+    expect(countText).toContain(`кадров: ${expected.frameCount}`);
+
+    const table = screen.getByTestId('motion-kinematics-table');
+    expect(table.tagName).toBe('TABLE');
+    expect(table.className).toContain('bm-table');
+    expect(table.parentElement?.className ?? '').toMatch(/bm-table-wrap/);
+    const aria = table.getAttribute('aria-label') ?? '';
+    expect(aria).toMatch(/Описательные/);
+    expect(aria).toMatch(/градус/);
+    expect(aria).toMatch(/сустав\/DOF\/сторона/);
+    expect(Array.from(table.querySelectorAll('th')).map((th) => th.textContent)).toEqual([
+      'Сустав/DOF',
+      'Мин°',
+      'Макс°',
+      'Размах°',
+      'Фаза пика %',
+    ]);
+
+    expect(expected.joints.length).toBeGreaterThan(20);
+    const rows = Array.from(container.querySelectorAll('[data-testid^="motion-kin-range-"]')) as HTMLElement[];
+    expect(rows.length).toBe(expected.joints.length);
+    expected.joints.forEach((j, i) => {
+      const row = rows[i];
+      expect(row.getAttribute('data-testid')).toBe(`motion-kin-range-${j.joint}-${j.dof}-${j.side}`);
+      expect(row.getAttribute('data-min-deg')).toBe(j.minDeg.toFixed(1));
+      expect(row.getAttribute('data-max-deg')).toBe(j.maxDeg.toFixed(1));
+      expect(row.getAttribute('data-range-deg')).toBe(j.rangeDeg.toFixed(1));
+      expect(row.getAttribute('data-peak-phase')).toBe(String(j.peakPhasePct));
+      expect(row.textContent).toContain(j.joint);
+      expect(row.textContent).toContain(j.dof);
+      expect(row.textContent).toContain(j.minDeg.toFixed(1));
+      expect(row.textContent).toContain(j.maxDeg.toFixed(1));
+      expect(row.textContent).toContain(j.rangeDeg.toFixed(1));
+      // Описательный размах = max − min, без норм/вердикта.
+      expect(j.rangeDeg).toBeCloseTo(j.maxDeg - j.minDeg, 6);
+    });
+
+    // Блок симметрии: строки совпадают с движком; MIDLINE/BILATERAL в симметрию не попадают.
+    const symBlock = screen.getByTestId('motion-symmetry-list');
+    expect(block.contains(symBlock)).toBe(true);
+    expect(expected.symmetry.length).toBeGreaterThan(0);
+    const symRows = Array.from(container.querySelectorAll('[data-testid^="motion-sym-row-"]')) as HTMLElement[];
+    expect(symRows.length).toBe(expected.symmetry.length);
+    expected.symmetry.forEach((s, i) => {
+      const row = symRows[i];
+      expect(row.getAttribute('data-testid')).toBe(`motion-sym-row-${s.joint}-${s.dof}`);
+      expect(row.getAttribute('data-mean-diff')).toBe(s.meanAbsDiffDeg.toFixed(1));
+      expect(row.getAttribute('data-max-diff')).toBe(s.maxAbsDiffDeg.toFixed(1));
+      expect(row.getAttribute('data-paired-frames')).toBe(String(s.pairedFrames));
+      expect(row.textContent).toContain(s.joint);
+      expect(row.textContent).toContain(s.dof);
+      expect(s.pairedFrames).toBe(expected.frameCount);
+    });
+
+    // Пояснение noteRu (не нормы / не диагноз); новых интерактивных целей и сцен нет.
+    const note = screen.getByTestId('motion-kinematics-note').textContent ?? '';
+    expect(note).toBe(expected.noteRu);
+    expect(note).toMatch(/не нормы/);
+    expect(note).toMatch(/не диагноз/);
+    expect(block.querySelectorAll('button, a, input, select, textarea, [role="button"]').length).toBe(0);
+    expect(container.querySelectorAll('canvas').length).toBe(0);
+    expect(screen.getAllByTestId('motion-stage').length).toBe(1);
+  });
+
+  it('keeps the kinematics summary unchanged when the phase changes (computed over the whole curve)', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    const snapshot = () => ({
+      range: (Array.from(container.querySelectorAll('[data-testid^="motion-kin-range-"]')) as HTMLElement[]).map(
+        (row) =>
+          `${row.getAttribute('data-testid')}:${row.getAttribute('data-min-deg')}:${row.getAttribute('data-max-deg')}:${row.getAttribute('data-range-deg')}:${row.textContent}`,
+      ),
+      symmetry: (Array.from(container.querySelectorAll('[data-testid^="motion-sym-row-"]')) as HTMLElement[]).map(
+        (row) =>
+          `${row.getAttribute('data-testid')}:${row.getAttribute('data-mean-diff')}:${row.getAttribute('data-max-diff')}`,
+      ),
+      count: screen.getByTestId('motion-kinematics-count').textContent,
+    });
+    const before = snapshot();
+    expect(before.range.length).toBeGreaterThan(20);
+    expect(before.symmetry.length).toBeGreaterThan(0);
+
+    // Слайдер 55%: сводка регионов меняется, а карточка кинематики (по всей кривой) — нет.
+    const regionBefore = screen.getByTestId('motion-region-active-total').textContent;
+    fireEvent.change(screen.getByTestId('motion-slider'), { target: { value: '55' } });
+    expect(screen.getByTestId('motion-region-active-total').textContent).not.toBe(regionBefore);
+    expect(snapshot()).toEqual(before);
+
+    // Кнопка фазы 75% — тоже без изменений.
+    const phase75 = phaseButtons(container).find((b) => b.getAttribute('data-motion-phase-pct') === '75');
+    expect(phase75).toBeTruthy();
+    fireEvent.click(phase75!);
+    expect(snapshot()).toEqual(before);
   });
 });
 

@@ -160,6 +160,38 @@ describe('BiomechanicsLabHub — новый инструмент «Интелл�
     expect(screen.getByText(/⚙ Точки настройки/)).toBeTruthy();
   });
 
+  it('переключает источник 3D упражнения: наш симулятор ↔ 3D-анимация TalkToFit (один WebGL-контекст)', async () => {
+    render(<BiomechanicsLabHub />);
+    fireEvent.click(screen.getByTestId('biomech-sim-mode-exercise'));
+    expect(screen.getByTestId('biomech-3d-fallback')).toBeTruthy();
+    expect(screen.getByTestId('biomech-3d-source-own').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('biomech-3d-source-talktofit').getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByTestId('talktofit-panel')).toBeNull();
+
+    // «На всё окно» включает immersive (fixed-оболочка); при переходе на TalkToFit immersive сбрасывается,
+    // чтобы не остаться без кнопки выхода (в панели TalkToFit её нет).
+    fireEvent.click(screen.getByTestId('biomech-fullscreen'));
+    expect(screen.getByTestId('biomechanics-lab-hub').style.position).toBe('fixed');
+
+    // Переключение на 3D-анимацию TalkToFit: наш 3D-вьюер размонтирован (один WebGL), ленивый чанк грузится.
+    fireEvent.click(screen.getByTestId('biomech-3d-source-talktofit'));
+    expect(screen.getByTestId('biomechanics-lab-hub').style.position).not.toBe('fixed');
+    expect(screen.getByTestId('biomech-3d-source-talktofit').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByTestId('biomech-3d-fallback')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('talktofit-panel')).toBeTruthy(), { timeout: 8000 });
+    // В jsdom WebGL недоступен → честный fallback внутри панели, атрибуция и подпись соответствия.
+    await waitFor(() => expect(screen.getByTestId('talktofit-fallback')).toBeTruthy(), { timeout: 8000 });
+    expect(screen.getByTestId('talktofit-attribution').textContent).toMatch(/TalkToFit 3D Exercises/);
+    expect(screen.getByTestId('talktofit-match-note').textContent).toMatch(/точное|Близкий паттерн/);
+    expect(screen.queryByTestId('talktofit-canvas')).toBeNull();
+
+    // Обратно на наш 3D-симулятор: панель TalkToFit размонтирована.
+    fireEvent.click(screen.getByTestId('biomech-3d-source-own'));
+    expect(screen.getByTestId('biomech-3d-fallback')).toBeTruthy();
+    expect(screen.queryByTestId('talktofit-panel')).toBeNull();
+    expect(screen.getByTestId('biomech-3d-source-own').getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('switches across all sections and keeps Safe Zone / What-If / Matchmaker / Archetype / Sync reachable', async () => {
     const { container } = render(<BiomechanicsLabHub />);
     fireEvent.click(container.querySelector('[data-biomech-section="poses"]')!);

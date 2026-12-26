@@ -50,6 +50,17 @@ export default defineConfig(({ command }) => ({
             },
           },
           {
+            // 3D-анимация TalkToFit (биомеханика): клипы .bin, риги/оборудование .json/.bin, скин .jpg и
+            // лицензии .md/.txt грузятся лениво и кешируются на год после первого открытия (в APK файлы уже
+            // локальные). Правило обязано стоять ВЫШЕ общего images, иначе skins/male.jpg уедет в images.
+            urlPattern: /\/biomechanics\/talktofit\/.*\.(?:bin|json|md|txt|jpg)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'biomechanics-talktofit',
+              expiration: { maxEntries: 160, maxAgeSeconds: 365 * 24 * 60 * 60 },
+            },
+          },
+          {
             urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp)$/i,
             handler: 'CacheFirst',
             options: {

@@ -1,0 +1,135 @@
+{
+  "source": "https://github.com/cihataykas/talktofit-3d-exercises",
+  "license": "MIT (Mustafa Cihat Aykaç, 2026); gym-* equipment meshes: gym3d (devteamdrew), MIT",
+  "sex": "male",
+  "exercises": {
+    "barbell_back_squat_high_bar": {
+      "tf": "barbell-squat",
+      "match": "exact"
+    },
+    "barbell_back_squat_low_bar": {
+      "tf": "barbell-squat",
+      "match": "close"
+    },
+    "front_squat": {
+      "tf": "front-squat",
+      "match": "exact"
+    },
+    "conventional_deadlift": {
+      "tf": "barbell-deadlift",
+      "match": "exact"
+    },
+    "sumo_deadlift": {
+      "tf": "sumo-deadlift",
+      "match": "exact"
+    },
+    "romanian_deadlift": {
+      "tf": "barbell-romanian-deadlift",
+      "match": "exact"
+    },
+    "bulgarian_split_squat_dumbbell": {
+      "tf": "dumbbell-bulgarian-split-squat",
+      "match": "exact"
+    },
+    "barbell_bench_press_flat": {
+      "tf": "barbell-bench-press",
+      "match": "exact"
+    },
+    "incline_bench_press_30_45": {
+      "tf": "barbell-incline-bench-press",
+      "match": "close"
+    },
+    "overhead_press_standing": {
+      "tf": "barbell-overhead-press",
+      "match": "exact"
+    },
+    "barbell_row_bent_over": {
+      "tf": "barbell-bent-over-row",
+      "match": "exact"
+    },
+    "pull_up_pronated": {
+      "tf": "pull-ups",
+      "match": "exact"
+    },
+    "parallel_bar_dip": {
+      "tf": "parallel-bar-dips",
+      "match": "exact"
+    },
+    "dumbbell_lateral_raise": {
+      "tf": "dumbbell-lateral-raise",
+      "match": "exact"
+    },
+    "barbell_curl_standing": {
+      "tf": "barbell-curl",
+      "match": "exact"
+    },
+    "triceps_pushdown_cable": {
+      "tf": "cable-bar-pushdown",
+      "match": "exact"
+    },
+    "cable_lateral_raise_lower_wrist": {
+      "tf": "cable-low-single-arm-lateral-raise",
+      "match": "close"
+    },
+    "leg_extension_machine": {
+      "tf": "machine-leg-extension",
+      "match": "exact"
+    },
+    "leg_curl_seated": {
+      "tf": "seated-leg-curl",
+      "match": "exact"
+    },
+    "leg_curl_lying": {
+      "tf": "lying-leg-curl",
+      "match": "exact"
+    },
+    "lat_pulldown_chest": {
+      "tf": "lat-pulldown",
+      "match": "exact"
+    },
+    "paused_back_squat": {
+      "tf": "pause-squat",
+      "match": "exact"
+    },
+    "competition_bench_press_paused": {
+      "tf": "barbell-bench-press",
+      "match": "close"
+    },
+    "board_press": {
+      "tf": "barbell-bench-press",
+      "match": "close"
+    },
+    "deficit_deadlift": {
+      "tf": "deficit-deadlift",
+      "match": "exact"
+    },
+    "block_pull_deadlift": {
+      "tf": "barbell-rack-pull",
+      "match": "exact"
+    },
+    "snatch": {
+      "tf": "barbell-snatch",
+      "match": "exact"
+    },
+    "clean": {
+      "tf": "power-clean-no-overhead-press",
+      "match": "close"
+    },
+    "split_jerk": {
+      "tf": "split-jerk",
+      "match": "exact"
+    },
+    "push_press": {
+      "tf": "dumbbell-push-press",
+      "match": "close"
+    },
+    "snatch_pull": {
+      "tf": "snatch-pull",
+      "match": "exact"
+    },
+    "clean_pull": {
+      "tf": "hang-clean",
+      "match": "close"
+    }
+  }
+}
