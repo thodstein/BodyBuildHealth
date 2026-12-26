@@ -14,7 +14,8 @@
 > (подробно: `docs/TA-MEDIA-TALKTOFIT-CLIPS-WAVE-2026-12-26.md`).
 > Пятый проход (26.12.2026, волна 5): бочка, камень через планку и камень на плечо закрыты реальными
 > клипами (Odysee + Internet Archive), Brick `atlas_stones` удалён; аудит 91 видео — 0 проблем; собран
-> `vite build` с замером `dist` (подробно: `docs/TA-MEDIA-KEG-STONE-CLIPS-2026-12-26.md`).
+> полный `npm run build` (840 файлов / 348.43 MiB) и локальный debug APK (252.35 MiB, 183/183 медиа-ассета
+> совпали с манифестом по sha256) (подробно: `docs/TA-MEDIA-KEG-STONE-CLIPS-2026-12-26.md`).
 
 ## Что сделано
 
@@ -131,7 +132,17 @@
 - `vite build` (после `sync:exercise-media`) → **exit 0** (2m31s): `dist` 842 файла / 348.43 MiB;
   `dist/exercise-media` 183 файла / 31.49 MiB; `dist/assets` 358 файлов / 50.51 MiB;
   `dist/exercise-catalog-media` 211 файлов / 44.39 MiB; PWA precache 366 entries / 92.59 MiB.
-- `npx prettier --check` по изменённым файлам → clean; `git diff --check` → clean.
+- Полный `npm run build` (26.12.2026) → **exit 0** (238.9s): `sync-ocr-assets` 0 copied / 16 up-to-date,
+  `sync-mediapipe` wasm copied=1 / model up-to-date, `exercise-media` 183 / 31.49 MiB, `exercise-catalog-media`
+  211 / 44.39 MiB; vite 3m32s; `dist` 840 файлов / 348.43 MiB; `dist/exercise-media` 183 файла / 31.49 MiB;
+  `dist/assets` 356 файлов / 50.51 MiB; PWA precache 364 entries / 92.60 MiB.
+- `npx cap sync android` + `android/gradlew.bat assembleDebug` → **BUILD SUCCESSFUL** (5m30s):
+  `app-debug.apk` 264 606 365 байт (252.35 MiB), sha256 `c2d2b67e…f877c3`, `apksigner verify` OK (v2),
+  `zipalign -c 4` OK, `versionCode 7` / `versionName 3.0.5`, `targetSdk 36`; 1999 записей, **183/183**
+  `exercise-media` совпали с манифестом по bytes + sha256 (missing 0 / mismatch 0 / extra 0), 3 новых клипа
+  на месте, `brick/atlas_stones.mp4` отсутствует, `exercise-media` в APK = 31.49 MiB.
+- `npx prettier --check` по изменённым коду/тестам/скриптам/навыку → clean (`docs/` в `.prettierignore`);
+  `git diff --check` → clean.
 
 ## Остаточное / риски
 
@@ -158,8 +169,12 @@
 - 46 variant-пояснений RU+EN: brick 29, talktofit 9, clip 3, namnq 5.
 - `namnq` (28 упражнений, 27 AI-синтетических демо CC0) без изменений; `movekit`/`motion`/`gymvisual`/
   `librefit` полностью выведены из бандла и схемы (kind `namnq|brick|talktofit|clip` + `poster`).
-- Бандл 31.49 MiB (+4.19 MiB к волне 4 — 3 новых клипа и удаление `atlas_stones`); `vite build` собран,
-  полный `npm run build` с `sync-mediapipe-assets`/`sync-ocr-assets` не запускался, чтобы не перезаписать
-  чужие WIP-файлы `public/mediapipe/wasm/*`; APK-сборка недоступна локально (нет Android SDK/Gradle) —
-  только через `.github/workflows/android-apk.yml`.
+- Бандл 31.49 MiB (+4.19 MiB к волне 4 — 3 новых клипа и удаление `atlas_stones`); полный `npm run build`
+  и локальный debug APK проверены (26.12.2026): `dist` 840 файлов / 348.43 MiB, APK 252.35 MiB (1999
+  записей), 183/183 медиа-ассета совпали с манифестом по sha256. Старый APK (25.12.2026, 141.69 MiB)
+  не содержал `exercise-media`; прирост +110.66 MiB — весь текущий ассетный набор (медиа 31.49 + каталог
+  44.39 + mediapipe wasm/модели и др.). APK собран локально из рабочего дерева с чужими
+  незакоммиченными изменениями (временный Maven-init для `play-services-basement-18.3.0.aar` в `%TEMP%`);
+  релизный APK — только через `.github/workflows/android-apk.yml`. AVD на машине нет — установка/запуск
+  на эмуляторе не проверялись (подпись v2, zipalign и содержимое проверены статически).
 - `public/exercise-media` в `.gitignore` — в git только `assets-src` + скрипты + TS-данные.

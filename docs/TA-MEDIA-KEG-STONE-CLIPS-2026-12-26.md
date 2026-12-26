@@ -4,7 +4,7 @@
 клипов Rutube).
 **Задача:** закрыть остаток — реальные клипы для бочки (`keg_load`, `keg_over_bar`, `keg_toss`) и
 камней (`atlas_stone_over_bar`, `natural_stone_shoulder`), проверить техническую корректность всего
-контента и собрать `dist` с замером веса.
+контента, собрать `dist` и локальный debug APK с замером веса и сверкой содержимого.
 
 ## Что сделано
 
@@ -12,7 +12,7 @@
 
 | ref                     | источник / площадка                                                                                                   | отрезок                                   | упражнения                                                              | файл / параметры                                |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------- |
-| `keg_toss_odysee`       | Odysee `@GreenHornMotorSports`: «some keg toss for conditioning after a strongman day #shorts #kegtoss…», claim `5cfbafaa…` | 3.2–9.4 с (6.2 с)                         | `keg_toss` (точно), `keg_over_bar` (`variant`: база — бросок без планки), `keg_load` (`variant`: база — подъём и бросок) | 608×1080 (вертикально, 60 fps), 2.19 MiB, постер 270×480; запечённая красная подпись «Keg toss for conditioning» сохранена |
+| `keg_toss_odysee`       | Odysee `@GreenHornMotorSports`: «some keg toss for conditioning after a strongman day #shorts #kegtoss…», claim `5cfbafaa…` | 3.2–9.4 с (6.2 с)                         | `keg_toss` (точно), `keg_over_bar` (`variant`: база — бросок без планки), `keg_load` (`variant`: база — подъём и бросок) | 608×1080 (вертикально, 60 fps), 2.18 MiB, постер 270×480; запечённая красная подпись «Keg toss for conditioning» сохранена |
 | `manhood_stone_overbar_ia` | Internet Archive `2017ArnoldStrongmanClassicWeightOverBar4K` (Rogue Record Breakers 2017, Manhood Stone 560 lb через 4-футовую перекладину) | 35.5–42.5 с исходника (7.0 с)             | `atlas_stone_over_bar` (точно)                                          | 1280×540 (23.976 fps), 1.00 MiB, постер 480×202; угловых watermark нет, брендинг ROGUE в кадре |
 | `stone_shoulder_asc_ia` | Internet Archive `2024-03-02-10-25-22` («2024 ARNOLD STRONGMAN CLASSIC DAY 2 FULL EVENT», Event 5 Stone Medley, камень 410 lb на плечо) | 5:16:27–5:16:36 (18987–18996 с стрима, 8.6 с) | `natural_stone_shoulder` (точно)                                        | 960×540 (30 fps), 1.12 MiB, постер 480×270; мелкие угловые логотипы IRON GAME/ROGUE и LED-арена сохранены |
 
@@ -65,7 +65,10 @@
 | `npm run verify:apk-design`                          | OK (`all APK design markers in place`)                                                                   |
 | `node e2e/ta-planner-smoke.mjs`                      | OK (vite dev): TA plan flow passed, 0 page/React errors                                                  |
 | `vite build` + замер `dist`                          | exit 0 (2m31s): `dist` 842 файла / 348.43 MiB; `dist/exercise-media` 183 / 31.49 MiB; `dist/assets` 358 / 50.51 MiB; PWA precache 366 entries / 92.59 MiB |
-| `npx prettier --check` (изменённые файлы)            | clean                                                                                                    |
+| `npm run build` (полный цикл, 26.12.2026)            | exit 0 (238.9s): `sync-ocr-assets` 0 copied / 16 up-to-date, `sync-mediapipe` wasm copied=1 / model up-to-date, `exercise-media` 183 / 31.49 MiB, `exercise-catalog-media` 211 / 44.39 MiB; vite 3m32s; `dist` 840 файлов / 348.43 MiB; `dist/exercise-media` 183 / 31.49 MiB; `dist/assets` 356 / 50.51 MiB; PWA precache 364 entries / 92.60 MiB (94 827.64 KiB) |
+| `npx cap sync android` + `gradlew assembleDebug`     | `cap sync` OK (183 файла / 31.49 MiB в `android/app/src/main/assets/public/exercise-media`); `assembleDebug` **BUILD SUCCESSFUL** (5m30s); `app-debug.apk` 264 606 365 байт (252.35 MiB), sha256 `c2d2b67e…f877c3`; `apksigner verify` OK (v2, `CN=Health Engine`), `zipalign -c 4` OK, `versionCode 7` / `versionName 3.0.5`, `targetSdk 36` |
+| Сверка APK с манифестом (zip + sha256)               | 1999 записей, 183/183 `exercise-media` совпали по bytes + sha256, missing 0 / mismatch 0 / extra 0; 3 новых клипа на месте, `brick/atlas_stones.mp4` отсутствует; 33 020 287 байт (31.49 MiB) |
+| `npx prettier --check` (код/тесты/скрипты/навык)     | clean (`docs/` в `.prettierignore`); `git diff --check` — exit 0                                         |
 
 ## Остаточное / риски
 
@@ -77,10 +80,15 @@
   use), 540p, с сохранёнными мелкими логотипами вещания/брендингом события; в `atlas_stone_over_bar`
   кульминация (камень над перекладиной) — в последние ~0.5 с клипа.
 - `clip` остаётся 480p+ (854/848/960/1280×540, один вертикальный 608×1080); `brick` и `talktofit` — 720×720.
-- Бандл 31.49 MiB (+4.19 MiB); `vite build` прошёл (exit 0, 2m31s): `dist` 842 файла / 348.43 MiB,
-  `dist/exercise-media` 183 файла / 31.49 MiB, `dist/assets` 358 / 50.51 MiB, PWA precache 366 entries /
-  92.59 MiB. Полный `npm run build` с `sync-mediapipe-assets`/`sync-ocr-assets` не запускался, чтобы не
-  перезаписать чужие WIP-файлы `public/mediapipe/wasm/*`; проверялся эквивалентный шаг `vite build` после
-  `sync:exercise-media`.
-- APK-сборка локально недоступна (нет Android SDK/Gradle) — только через
-  `.github/workflows/android-apk.yml`.
+- Бандл 31.49 MiB (+4.19 MiB). Полный `npm run build` (26.12.2026) прошёл: exit 0 (238.9s), `dist` 840
+  файлов / 348.43 MiB, `dist/exercise-media` 183 файла / 31.49 MiB, `dist/assets` 356 / 50.51 MiB, PWA
+  precache 364 entries / 92.60 MiB. На момент запуска `public/mediapipe/wasm/*` уже совпадали с
+  `node_modules` (0 отличий), `sync-ocr-assets` — 0 copied; чужие WIP-файлы не изменены.
+- Debug APK собран локально (временный Maven-репозиторий в `%TEMP%` для `play-services-basement-18.3.0.aar`
+  из-за сетевого SSL к `dl.google.com`; файлы репозитория не менялись): 252.35 MiB, 1999 записей, все 183
+  медиа-ассета совпали с манифестом по sha256. Старый APK (25.12.2026, 141.69 MiB) не содержал
+  `exercise-media` вовсе; прирост +110.66 MiB — это весь текущий ассетный набор (наши 31.49 MiB + каталог
+  44.39 MiB + mediapipe wasm/модели и др.), а не только волна 5. APK собран из рабочего дерева с чужими
+  незакоммиченными изменениями на момент сборки; релизный APK — только через
+  `.github/workflows/android-apk.yml`. AVD на машине нет — установка/запуск на эмуляторе не проверялись
+  (подпись, zipalign и содержимое проверены статически).

@@ -106,5 +106,6 @@
   и motion-данные из репозитория, рендер локальный); `namnq` — CC0 AI-синтетика.
 - Бочка осталась Brick-базой (`sandbag_load`, `variant`); при желании можно добавить реальный клип,
   если найдётся чистый источник 480p+ без перекрытий.
-- Бандл 27.30 MiB (+8.33 MiB к волне Brick); полный `npm run build`/APK-замер не выполнялся.
+- Бандл 27.30 MiB (+8.33 MiB к волне Brick); полный `npm run build`/APK-замер не выполнялся (выполнены в
+  волне 5: `docs/TA-MEDIA-KEG-STONE-CLIPS-2026-12-26.md`).
 - `scripts/render-exercise-videos.mjs` и `render:exercise-videos` — legacy (kind `motion` в схеме нет).
