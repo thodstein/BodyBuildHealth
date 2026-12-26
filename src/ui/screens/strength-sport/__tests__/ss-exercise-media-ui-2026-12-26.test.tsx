@@ -98,20 +98,21 @@ describe('ExerciseMedia: видео/3D-анимация для каждого у
     expect(caption).toContain('не эталон');
   });
 
-  it('clip: вертикальный keg_toss (Odysee 608×1080) и широкий IA-клип atlas_stone_over_bar (1280×540)', () => {
+  it('clip: keg_toss (VK Video, WSM 2010, 1280×720) и широкий IA-клип atlas_stone_over_bar (1280×540)', () => {
     const keg = render(<ExerciseMedia exerciseId="keg_toss" exerciseName="Бросок бочки" />);
     expect(q(keg.container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('clip');
     expect(q(keg.container, '[data-ss="exercise-media"]')?.getAttribute('data-variant')).toBe('false');
     const kv = q<HTMLVideoElement>(keg.container, '[data-ss="exercise-media-video"]')!;
-    expect(kv.getAttribute('src')).toBe('/exercise-media/clip/keg_toss_odysee.mp4');
-    expect(kv.getAttribute('poster')).toBe('/exercise-media/clip/keg_toss_odysee.webp');
-    expect(kv.getAttribute('width')).toBe('608');
-    expect(kv.getAttribute('height')).toBe('1080');
+    expect(kv.getAttribute('src')).toBe('/exercise-media/clip/koklyaev_keg_toss_vk.mp4');
+    expect(kv.getAttribute('poster')).toBe('/exercise-media/clip/koklyaev_keg_toss_vk.webp');
+    expect(kv.getAttribute('width')).toBe('1280');
+    expect(kv.getAttribute('height')).toBe('720');
     expect(kv.getAttribute('aria-label')).toContain('Видеофрагмент (реальная съёмка)');
     const kc = q(keg.container, '[data-ss="exercise-media-caption"]')?.textContent || '';
     expect(kc).toContain('Видеофрагмент (реальная съёмка)');
-    expect(kc).toContain('Odysee:');
-    expect(kc).toContain('keg toss for conditioning');
+    expect(kc).toContain('VK Video:');
+    expect(kc).toContain('Mikhail Koklyaev');
+    expect(kc).toContain('реальный фрагмент');
     expect(kc).not.toContain('3D-анимация');
     cleanup();
 
@@ -141,7 +142,11 @@ describe('ExerciseMedia: видео/3D-анимация для каждого у
     const ruCaption = q(ru.container, '[data-ss="exercise-media-caption"]')?.textContent || '';
     expect(ruCaption).toContain('базовая демонстрация');
     expect(ruCaption).toContain('загрузка бочки');
-    expect(ruCaption).toContain('Odysee:');
+    expect(ruCaption).toContain('VK Video:');
+    cleanup();
+
+    const exactOverBar = render(<ExerciseMedia exerciseId="keg_over_bar" />);
+    expect(q(exactOverBar.container, '[data-ss="exercise-media"]')?.getAttribute('data-variant')).toBe('false');
     cleanup();
 
     setLocale('en');

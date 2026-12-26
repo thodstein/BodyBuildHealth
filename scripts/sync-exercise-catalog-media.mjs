@@ -290,7 +290,7 @@ async function pullUpstream(m) {
     if (a.kind === 'talktofit' || a.kind === 'clip') {
       failed++;
       console.error(
-        `[exercise-catalog-media] ${rel}: ${a.kind === 'talktofit' ? 'TalkToFit-клип рендерится локально (ttf-render)' : 'clip — локальный видеофрагмент (Rutube/Odysee/IA)'} — положите файл в assets-src/exercise-catalog-media`,
+        `[exercise-catalog-media] ${rel}: ${a.kind === 'talktofit' ? 'TalkToFit-клип рендерится локально (ttf-render)' : 'clip — локальный видеофрагмент (Rutube/VK Video/IA)'} — положите файл в assets-src/exercise-catalog-media`,
       );
       continue;
     }

@@ -5,7 +5,7 @@
  *   - namnq — CC0-1.0 AI-синтетическое видео-демо (отревьюено автором, без watermark);
  *   - brick — 3D-анимация Brick (brickgym.app, 720×720, без watermark);
  *   - talktofit — 3D-анимация TalkToFit (MIT, 720×720, без watermark);
- *   - clip — реальный видеофрагмент соревнований/демонстрации (Rutube/Odysee/Internet Archive, без звука,
+ *   - clip - реальный видеофрагмент соревнований/демонстрации (Rutube/VK Video/Internet Archive, без звука,
  *     логотипы источника и атрибуция сохранены).
  * Видео монтируется лениво (IntersectionObserver, в средах без IO — сразу), muted/loop/playsInline,
  * poster — постер-кадр; при prefers-reduced-motion автозапуск отключается.

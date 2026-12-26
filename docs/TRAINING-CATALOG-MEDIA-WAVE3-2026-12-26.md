@@ -1,5 +1,7 @@
 # Основной каталог тренировок — волна 3: реальные клипы + Brick 3D (26.12.2026)
 
+> **Обновлено 27.12.2026 (волна 6):** любительский вертикальный Odysee-клип `keg_toss_odysee` заменён на реальный конкурсный WSM 2010 (VK Video, 1280×720, 9.08 с); `keg_over_bar` теперь точный (не variant), `keg_load` — variant. Подробности: `docs/TA-MEDIA-KEG-VK-720P-2026-12-27.md`. Информация об Odysee ниже — историческая.
+
 **Связь:** `docs/TRAINING-EXTERNAL-SOURCES-ANALYSIS-PLAN-2026-12-25.md` (P1-1 медиа),
 `docs/TRAINING-CATALOG-MEDIA-EXPANSION-2026-12-26.md` (501 упражнение), `docs/TRAINING-CATALOG-MEDIA-REPORT-2026-12-26.md`.
 

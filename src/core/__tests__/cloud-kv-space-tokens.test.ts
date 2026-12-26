@@ -26,7 +26,7 @@ vi.mock('../db', () => ({
       const list = (target[store] ||= []);
       for (const rec of recs) {
         const id = (rec as { id?: unknown })?.id;
-        const at = list.findIndex(r => (r as { id?: unknown })?.id === id);
+        const at = list.findIndex((r) => (r as { id?: unknown })?.id === id);
         if (at >= 0) list[at] = rec;
         else list.push(rec);
         n++;
@@ -51,6 +51,7 @@ import {
 import {
   FLUSH_DELAY_MS,
   IDB_META_KEY,
+  PENDING_DIRTY_KEY,
   PURGE_PENDING_KEY,
   _resetKvForTests,
   chunkValue,
@@ -136,7 +137,7 @@ class TokenTransport implements KvTransport {
     return rows
       .slice()
       .sort((a, b) => a.chunk_index - b.chunk_index)
-      .map(r => r.value)
+      .map((r) => r.value)
       .join('');
   }
 }
@@ -159,7 +160,7 @@ async function init(transport: TokenTransport, reloadFn?: () => void) {
   await initKvSync('tg_1', { transport, token: TRAINER, flushDelayMs: 5, reloadFn });
   // Стартовый flush идёт в фоне; даём ему закончить, иначе ручной flush ниже
   // вернётся сразу (`flushing`) и тест проверит состояние «до».
-  await new Promise(r => setTimeout(r, 15));
+  await new Promise((r) => setTimeout(r, 15));
   await flushKvNow();
 }
 
@@ -228,16 +229,11 @@ describe('токен пространства в облаке', () => {
     dbm.stores[SID] = { training_log: [{ id: 'old' }] };
     const transport = new TokenTransport();
     const kvKey = `idb:${SID}:training_log:w1`;
-    transport.seed(
-      SPACE_TOKEN,
-      kvKey,
-      JSON.stringify({ id: 'w1', date: '2026-11-05', sets: [] }),
-      Date.now() - 5_000,
-    );
+    transport.seed(SPACE_TOKEN, kvKey, JSON.stringify({ id: 'w1', date: '2026-11-05', sets: [] }), Date.now() - 5_000);
     await init(transport);
     const rows = (dbm.stores[SID] as { training_log?: { id: string }[] }).training_log ?? [];
     // дописываем, а не заменяем: прошлая история остаётся
-    expect(rows.map(r => r.id)).toEqual(['old', 'w1']);
+    expect(rows.map((r) => r.id)).toEqual(['old', 'w1']);
     // и запись считается синхронизированной — второй раз её не переписываем
     expect(localStorage.getItem(IDB_META_KEY) ?? '').toContain(kvKey);
   });
@@ -252,7 +248,7 @@ describe('токен пространства в облаке', () => {
     // Иначе «сводка» по новому атлету врала бы: данные есть, а тренер их не видит.
     expect(dbm.stores[SID]).toBeDefined();
     const rows = (dbm.stores[SID] as { training_log?: { id: string }[] }).training_log ?? [];
-    expect(rows.map(r => r.id)).toEqual(['w2']);
+    expect(rows.map((r) => r.id)).toEqual(['w2']);
   });
 
   it('если базу не удалось открыть, запись не считается синхронизированной', async () => {
@@ -308,9 +304,13 @@ describe('токен пространства в облаке', () => {
     );
     const { pullKvNow } = await import('../cloud-kv');
     await pullKvNow();
-    await new Promise(r => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 10));
     await flushKvNow();
-    expect(listSpaceTokens().map(r => r.spaceId).sort()).toEqual([SID, SID2].sort());
+    expect(
+      listSpaceTokens()
+        .map((r) => r.spaceId)
+        .sort(),
+    ).toEqual([SID, SID2].sort());
     // Объединённый реестр поднят обратно: иначе второе устройство его не увидит.
     const raw = transport.value(TRAINER, SPACE_TOKENS_KEY) ?? '';
     expect(raw).toContain(SID);
@@ -394,12 +394,28 @@ describe('удаление и отзыв доступа', () => {
 
     await purgeSpacesFromCloud([SID]);
 
-    expect(transport.keys(TRAINER).filter(k => k.startsWith(spaceKeyPrefix(SID)))).toEqual([]);
-    expect(transport.keys(SPACE_TOKEN).filter(k => k.startsWith(spaceKeyPrefix(SID)))).toEqual([]);
+    expect(transport.keys(TRAINER).filter((k) => k.startsWith(spaceKeyPrefix(SID)))).toEqual([]);
+    expect(transport.keys(SPACE_TOKEN).filter((k) => k.startsWith(spaceKeyPrefix(SID)))).toEqual([]);
     expect(transport.value(SPACE_TOKEN, spaceRevokedKey(SID))).toBe('1');
     // Запись остаётся могилой (объединение реестра не должно её воскресить).
     expect(spaceTokenRecord(SID)?.revokedAt).toBeTruthy();
     expect(spaceTokenFor(SID)).toBeNull();
+  });
+
+  it('purge очищает персист-очередь dirty пространства', async () => {
+    setRegistry(SID);
+    seedToken(SID, SPACE_TOKEN);
+    const transport = new TokenTransport();
+    await initKvSync('tg_1', { transport, token: TRAINER, flushDelayMs: 100_000, pullIntervalMs: 100_000 });
+    await new Promise((r) => setTimeout(r, 15));
+    localStorage.setItem('he_note_for_purge', 'локально');
+    const before = JSON.parse(localStorage.getItem(PENDING_DIRTY_KEY) || '[]') as string[];
+    expect(before.some((k) => k.startsWith(spaceKeyPrefix(SID)))).toBe(true);
+
+    await purgeSpacesFromCloud([SID]);
+
+    const after = JSON.parse(localStorage.getItem(PENDING_DIRTY_KEY) || '[]') as string[];
+    expect(after.some((k) => k.startsWith(spaceKeyPrefix(SID)))).toBe(false);
   });
 
   it('маркер отзыва стирает пространство на телефоне атлета и возвращает home', async () => {
@@ -418,7 +434,7 @@ describe('удаление и отзыв доступа', () => {
     transport.seed(SPACE_TOKEN, spaceRevokedKey(SID), '1', Date.now());
     const { pullKvNow } = await import('../cloud-kv');
     await pullKvNow();
-    await new Promise(r => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 10));
 
     expect(localStorage.getItem(key)).toBeNull();
     expect(readRegistryFromStorage().active).toBe(HOME_SPACE_ID);
@@ -500,7 +516,7 @@ describe('удаление из облака не теряется без сет
 
     // Следующий запуск — уборка догоняет, телефон атлета получит маркер.
     await init(transport);
-    await new Promise(r => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 10));
     expect(transport.value(SPACE_TOKEN, key)).toBeNull();
     expect(transport.value(SPACE_TOKEN, spaceRevokedKey(SID))).toBe('1');
     expect(JSON.parse(localStorage.getItem(PURGE_PENDING_KEY) || '[]')).toEqual([]);
@@ -531,7 +547,7 @@ describe('удаление из облака не теряется без сет
 
     failMarkers = false;
     await init(transport);
-    await new Promise(r => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 10));
     expect(transport.value(SPACE_TOKEN, spaceRevokedKey(SID))).toBe('1');
     expect(JSON.parse(localStorage.getItem(PURGE_PENDING_KEY) || '[]')).toEqual([]);
   });
@@ -559,7 +575,7 @@ describe('удаление из облака не теряется без сет
 
     failMarkers = false;
     await init(transport);
-    await new Promise(r => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 10));
     // Старый телефон получает маркер, новый код остаётся живым.
     expect(transport.value(SPACE_TOKEN, spaceRevokedKey(SID))).toBe('1');
     expect(transport.value(next as string, spaceRevokedKey(SID))).toBeNull();

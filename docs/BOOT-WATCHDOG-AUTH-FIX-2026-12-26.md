@@ -92,16 +92,28 @@
     `rerun --failed`; IPA `v3.0.54` не опубликована (последняя unsigned IPA — `v3.0.53`). Apple-секретов в
     репозитории нет.
 
+## Дозакрытие P2 (27.12.2026)
+
+- **`src/core/cloud-kv.ts`:** персист-очередь `dirty` в `localStorage` под `PENDING_DIRTY_KEY =
+  'he_sync_pending_dirty_v1'` (in-memory `pendingDirty`). Пишется в `markDirty`, `markRemoved`, `touchKvKeys`,
+  `forcePushAllKv`, `reconcileLocalKeys` и при локальной победе/слиянии в `pull`; снимается после успешного
+  `replaceKey`/`removeKey` в `flush` и при разрешении конфликта в пользу облака/слияния; очищается в
+  `stopKvSync` (отвязка) и `_resetKvForTests`. `loadPendingDirty` поднимает очередь на старте (исключая
+  excluded-ключи), `initKvSync` после успешного pull снимает ключи, которые облако перезаписало.
+- **Тесты:** `src/core/__tests__/cloud-kv-pull-timeout.test.ts` — 5 тестов: таймаут без outbound, ручной retry,
+  новый ключ из timeout-сессии переживает перезапуск и уходит в облако, облако новее перезаписывает и не
+  выгружается, `stopKvSync` очищает очередь. Также закрыты: быстрая ошибка стартового pull (HTTP/сеть) больше не считается успешным pull — flush и lifecycle не стартуют, `retryInit` ждёт retry; `flush`/`scheduleFlush` запрещены на время стартового pull (`bootPullInProgress`), чтобы dirty не ушёл в обход LWW; при отмене pull дописывается отложенная мета (`flushPendingMetaWrites`), а ключ из персист-очереди без mtime побеждает облако; `wipeRevokedSpace`/`purgeOneSpace` чистят `pendingDirty` своего пространства. Итог: 9 файлов cloud-kv/auth/UI — **121 passed** (`cloud-kv-pull-timeout` 8, `cloud-kv-space-tokens` +1);
+  `npm run type-check` — exit 0.
+
 ## Остаточное / риски
 
 - При недоступной сети стартовый pull завершается таймаутом 3 с: синк в этой сессии в `error`, но правки
   трекаются (mtimes/dirty), авто-retry раз в `pullIntervalMs` (30 с) и кнопка «Повторить»/«Синхронизировать»
   переинициализируют синк; при успехе lifecycle подключается. Поздние ответы зависшего pull игнорируются.
-- Остаточный edge (reviewer P2, не блокер): если в сессии с таймаутом стартового pull создать **новый**
-  `he_*`-ключ и закрыть приложение до retry/перезапуска, на следующем старте он не попадёт в авто-upload
-  (mtimes сохранены, in-memory `dirty` потерян; существующие ключи и same-session retry трекаются). Лечится
-  редактированием ключа/force-push; полноценный фикс — персист `dirty`-очереди (отдельная волна).
+- ~~Остаточный edge (reviewer P2): новый `he_*`-ключ из timeout-сессии терялся после перезапуска~~
+  **Закрыт 27.12.2026** персист-очередью `dirty` (`PENDING_DIRTY_KEY`, см. раздел «Дозакрытие P2»).
 - Физическое устройство и подписанная iOS-сборка (нужны Apple-сертификаты/профиль) не проверялись; iOS CI
   `v3.0.54` дважды отменён инфраструктурой GitHub.
-- Контентные ограничения волны 5 (вертикальный клип бочки, 540p IA-клипы, personal-use лицензии,
-  46 variant-баз) без изменений.
+- Контентные ограничения волны 5: вертикальный клип бочки заменён 27.12.2026 на WSM 2010
+  (VK Video, 1280×720, 9.08 с, `docs/TA-MEDIA-KEG-VK-720P-2026-12-27.md`); остаются 540p IA-клипы,
+  personal-use лицензии, 45 variant-назначений.

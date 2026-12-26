@@ -57,7 +57,7 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
         expect(videoMeta.kind, id).toBe('clip');
         expect(r.video, id).toBe(`clip/${r.ref}.mp4`);
         expect(r.poster, id).toBe(`clip/${r.ref}.webp`);
-        expect(videoMeta.attribution, id).toMatch(/^(Rutube|Odysee|Internet Archive):/);
+        expect(videoMeta.attribution, id).toMatch(/^(Rutube|VK Video|Internet Archive):/);
         expect(videoMeta.attribution, id).toContain('реальный фрагмент');
         expect(videoMeta.attribution, id).toContain('без звука');
         expect(videoMeta.attribution, id).toContain('атрибуция сохранена');
@@ -141,21 +141,22 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
       ref: 'atlas_stone_stoltman',
     });
     expect(STRENGTH_EXERCISE_MEDIA_MAP.stone_lift).toMatchObject({ kind: 'clip', ref: 'atlas_stone_stoltman' });
-    // реальные клипы бочки (Odysee) и камней (Internet Archive)
+    // реальные клипы бочки (VK Video, WSM 2010) и камней (Internet Archive)
     expect(STRENGTH_EXERCISE_MEDIA_MAP.keg_toss).toMatchObject({
       kind: 'clip',
-      ref: 'keg_toss_odysee',
-      video: 'clip/keg_toss_odysee.mp4',
+      ref: 'koklyaev_keg_toss_vk',
+      video: 'clip/koklyaev_keg_toss_vk.mp4',
     });
     expect(STRENGTH_EXERCISE_MEDIA_MAP.keg_toss.variant).toBeFalsy();
     expect(STRENGTH_EXERCISE_MEDIA_MAP.keg_over_bar).toMatchObject({
       kind: 'clip',
-      ref: 'keg_toss_odysee',
-      variant: true,
+      ref: 'koklyaev_keg_toss_vk',
+      video: 'clip/koklyaev_keg_toss_vk.mp4',
     });
+    expect(STRENGTH_EXERCISE_MEDIA_MAP.keg_over_bar.variant).toBeFalsy();
     expect(STRENGTH_EXERCISE_MEDIA_MAP.keg_load).toMatchObject({
       kind: 'clip',
-      ref: 'keg_toss_odysee',
+      ref: 'koklyaev_keg_toss_vk',
       variant: true,
     });
     expect(STRENGTH_EXERCISE_MEDIA_MAP.atlas_stone_over_bar).toMatchObject({
@@ -333,7 +334,7 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
       expect(m.height! % 2, rel).toBe(0);
       expect(m.durationSec, rel).toBeGreaterThan(6);
       expect(m.durationSec, rel).toBeLessThan(10);
-      expect(m.attribution, rel).toMatch(/^(Rutube|Odysee|Internet Archive):/);
+      expect(m.attribution, rel).toMatch(/^(Rutube|VK Video|Internet Archive):/);
       expect(m.attribution, rel).toContain('реальный фрагмент');
       expect(m.license, rel).toContain('личное использование');
       const p = EXERCISE_MEDIA_ASSET_METADATA[rel.replace(/\.mp4$/, '.webp')];
@@ -342,16 +343,19 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
       const videoAspect = m.width! / m.height!;
       const posterAspect = p.width! / p.height!;
       expect(Math.abs(videoAspect - posterAspect) / posterAspect, rel).toBeLessThanOrEqual(0.02);
-      expect(p.attribution, rel).toMatch(/^(Rutube|Odysee|Internet Archive):/);
+      expect(p.attribution, rel).toMatch(/^(Rutube|VK Video|Internet Archive):/);
     }
-    // новые клипы волны 5: вертикальная кега (Odysee), широкий Manhood Stone и Stone Medley (Internet Archive)
-    const keg = EXERCISE_MEDIA_ASSET_METADATA['clip/keg_toss_odysee.mp4'];
-    expect(keg.width).toBe(608);
-    expect(keg.height).toBe(1080);
-    expect(keg.attribution.startsWith('Odysee:')).toBe(true);
-    const kegPoster = EXERCISE_MEDIA_ASSET_METADATA['clip/keg_toss_odysee.webp'];
-    expect(kegPoster.width).toBe(270);
-    expect(kegPoster.height).toBe(480);
+    // клипы волны 6: бочка (VK Video, WSM 2010, 1280×720), Manhood Stone и Stone Medley (Internet Archive)
+    const keg = EXERCISE_MEDIA_ASSET_METADATA['clip/koklyaev_keg_toss_vk.mp4'];
+    expect(keg.width).toBe(1280);
+    expect(keg.height).toBe(720);
+    expect(keg.attribution.startsWith('VK Video:')).toBe(true);
+    expect(keg.attribution).toContain('Mikhail Koklyaev');
+    expect(keg.durationSec).toBeGreaterThan(8.5);
+    expect(keg.durationSec).toBeLessThan(9.5);
+    const kegPoster = EXERCISE_MEDIA_ASSET_METADATA['clip/koklyaev_keg_toss_vk.webp'];
+    expect(kegPoster.width).toBe(480);
+    expect(kegPoster.height).toBe(270);
     const overbar = EXERCISE_MEDIA_ASSET_METADATA['clip/manhood_stone_overbar_ia.mp4'];
     expect(overbar.width).toBe(1280);
     expect(overbar.height).toBe(540);
@@ -387,12 +391,12 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
         { kind: string; sourceUrl: string; license: string; attribution: string; sourceRef: string }
       >;
     };
-    expect(manifest.sources.clip.license).toContain('Rutube / Odysee / Internet Archive');
+    expect(manifest.sources.clip.license).toContain('Rutube / VK Video / Internet Archive');
     expect(manifest.sources.clip.license).toContain('личное использование');
     expect(manifest.sources.clip.attribution).toContain('sourceUrl');
     const hostPrefix: Array<[RegExp, string]> = [
       [/^https?:\/\/(?:www\.)?rutube\.ru\//, 'Rutube:'],
-      [/^https?:\/\/(?:www\.)?odysee\.com\//, 'Odysee:'],
+      [/^https?:\/\/(?:www\.|m\.)?(?:vk\.com|vkvideo\.ru)\//, 'VK Video:'],
       [/^https?:\/\/(?:www\.)?archive\.org\//, 'Internet Archive:'],
     ];
     const clipRefs = new Map<string, string>(); // ref -> platform prefix
@@ -422,7 +426,7 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
     }
     expect(Object.fromEntries(Object.entries(byPlatform).map(([k, v]) => [k, [v.clips, v.exercises]]))).toEqual({
       'Rutube:': [6, 8],
-      'Odysee:': [1, 3],
+      'VK Video:': [1, 3],
       'Internet Archive:': [2, 2],
     });
   });
@@ -442,7 +446,7 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
       if (meta.kind === 'namnq') expect(meta.attribution, rel).toContain('CC0-1.0');
       else if (meta.kind === 'brick') expect(meta.attribution, rel).toContain('Brick — brickgym.app');
       else if (meta.kind === 'talktofit') expect(meta.attribution, rel).toContain('TalkToFit 3D Exercises');
-      else if (meta.kind === 'clip') expect(meta.attribution, rel).toMatch(/^(Rutube|Odysee|Internet Archive):/);
+      else if (meta.kind === 'clip') expect(meta.attribution, rel).toMatch(/^(Rutube|VK Video|Internet Archive):/);
     }
   });
 });

@@ -1461,8 +1461,8 @@
   },
   "keg_toss": {
    "kind": "clip",
-   "ref": "keg_toss_odysee",
-   "video": "clip/keg_toss_odysee.mp4"
+   "ref": "koklyaev_keg_toss_vk",
+   "video": "clip/koklyaev_keg_toss_vk.mp4"
   },
   "kelso_shrug": {
    "kind": "photos",
@@ -3088,18 +3088,18 @@
    "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
    "attribution": "Rutube: «Российский этап Strongman Champion League «Богатыри мира» в Петрозаводске» — Смартфоны для всех (реальный фрагмент 37.5–45.5 с, без звука; атрибуция сохранена)"
   },
-  "clip/keg_toss_odysee.mp4": {
-   "bytes": 2290755,
-   "sha256": "e00df3a3c74b72c49a7ddf1dab975db5a7f322db5a1ec5ad3899f4f79e5e123e",
+  "clip/koklyaev_keg_toss_vk.mp4": {
+   "bytes": 2972094,
+   "sha256": "3371527e1e03b7787b083d2dbcf2b0277302ce96d06d52053ff74ecaadd92688",
    "kind": "clip",
-   "width": 608,
-   "height": 1080,
-   "durationSec": 6.2,
+   "width": 1280,
+   "height": 720,
+   "durationSec": 9.08,
    "bundle": true,
-   "sourceUrl": "https://odysee.com/@GreenHornMotorSports:8/some-keg-toss-for-conditioning-after-a:5",
-   "sourceRef": "odysee:5cfbafaa0a82952e3e7009b1d5428612cf9f0b28 @ 3.2–9.4 с",
-   "license": "Odysee — @GreenHornMotorSports (лицензия не указана; личное использование, без звука; атрибуция сохранена)",
-   "attribution": "Odysee: «some keg toss for conditioning after a strongman day #shorts #kegtoss #strongman #highlandgames» — @GreenHornMotorSports (Odysee) (реальный фрагмент 3.2–9.4 с, без звука; атрибуция сохранена)"
+   "sourceUrl": "https://vkvideo.ru/video216800283_456242496",
+   "sourceRef": "216800283_456242496 @ 56.0–65.05 с",
+   "license": "VK Video — Gevorg Vardanyan (лицензия не указана; личное использование, без звука; атрибуция сохранена)",
+   "attribution": "VK Video: «2010 Keg Toss- Mikhail Koklyaev - World's Strongest Man» — Gevorg Vardanyan (VK Video) (реальный фрагмент 56.0–65.05 с, без звука; атрибуция сохранена)"
   },
   "clip/manhood_stone_overbar_ia.mp4": {
    "bytes": 1052453,

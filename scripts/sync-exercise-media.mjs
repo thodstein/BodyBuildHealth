@@ -8,7 +8,7 @@
  * Состав бандла (bundle=true):
  *   - основное видео на упражнение: namnq/<slug>.mp4 (CC0), brick/<name>.mp4 (3D Brick 720×720, без watermark),
  *     talktofit/<slug>.mp4 (3D TalkToFit, MIT, 720×720) или clip/<key>.mp4 (реальный видеофрагмент
- *     Rutube/Odysee/Internet Archive);
+ *     Rutube/VK Video/Internet Archive);
  *   - постер: posters/<id>.webp (namnq), brick/<name>.webp, talktofit/<slug>.webp или clip/<key>.webp.
  *
  * Команды:
@@ -47,7 +47,7 @@ const VIDEO_KINDS = new Set(['namnq', 'brick', 'talktofit', 'clip']);
 const MAX_REMOTE_BYTES = 8 * 1024 * 1024;
 const CLIP_PLATFORMS = [
   [/^https?:\/\/(?:www\.)?rutube\.ru\//i, 'Rutube:'],
-  [/^https?:\/\/(?:www\.)?odysee\.com\//i, 'Odysee:'],
+  [/^https?:\/\/(?:www\.|m\.)?(?:vk\.com|vkvideo\.ru)\//i, 'VK Video:'],
   [/^https?:\/\/(?:www\.)?archive\.org\//i, 'Internet Archive:'],
 ];
 

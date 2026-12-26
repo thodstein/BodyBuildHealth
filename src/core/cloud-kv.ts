@@ -83,6 +83,8 @@ export const LINKED_TG_TOKEN_KEY = 'he_sync_tg_token_v1';
  * токена взять его будет негде — и повторяется, пока не выйдет.
  */
 export const PURGE_PENDING_KEY = 'he_sync_purge_pending_v1';
+/** Ключи, ожидающие выгрузки в облако (переживают перезапуск/таймаут стартового pull). */
+export const PENDING_DIRTY_KEY = 'he_sync_pending_dirty_v1';
 
 /** Ключи, которые НЕ синхронизируются (сессия/ключи шифрования/синк-внутренности). */
 export const EXCLUDED_KEYS = new Set([
@@ -102,6 +104,7 @@ export const EXCLUDED_KEYS = new Set([
   IDB_META_KEY,
   LINKED_TG_TOKEN_KEY,
   PURGE_PENDING_KEY,
+  PENDING_DIRTY_KEY,
 ]);
 export const EXCLUDED_PREFIXES = ['he_sync_ts_', 'he_draft_', 'he_nav_', 'he_admin_', 'he_data_space_'];
 
@@ -259,6 +262,10 @@ let skewMs = 0;
 /** key → локальный mtime (мс). Персистится в he_sync_meta_v1. */
 let mtimes = new Map<string, number>();
 const dirty = new Set<string>();
+/** Зеркало dirty для персиста в localStorage (PENDING_DIRTY_KEY): новые ключи не теряются после перезапуска. */
+const pendingDirty = new Set<string>();
+/** Стартовый pull ещё идёт: flush до его завершения запрещён (иначе dirty уйдёт в обход LWW). */
+let bootPullInProgress = false;
 
 /** IndexedDB: kvKey (idb:<store>:<id>) → { sig, ts, deleted? } — последняя известная сигнатура и время. */
 let idbMeta = new Map<string, { sig: string; ts: number; deleted?: boolean }>();
@@ -382,6 +389,7 @@ export function stopKvSync(): void {
   syncGeneration++;
   tracking = false;
   retryInit = null;
+  bootPullInProgress = false;
   clearRetryTimer();
   // Сначала сохраняем отложенную мету (mtime в localStorage/IDB). Иначе правка,
   // отмеченная dirty незадолго до stop (<300мс debounce), потеряет mtime:
@@ -394,6 +402,8 @@ export function stopKvSync(): void {
   transport = null;
   clearLinkedTgToken();
   dirty.clear();
+  pendingDirty.clear();
+  persistPendingDirty();
   pulling = false;
   activePullRun = null;
   applyingRemote = false;
@@ -474,6 +484,7 @@ export async function initKvSync(userId: string, opts?: KvInitOptions): Promise<
   syncGeneration++;
   clearRetryTimer();
   retryInit = null;
+  bootPullInProgress = false;
   const gen = syncGeneration;
   flushPendingMetaWrites();
   started = false;
@@ -551,6 +562,7 @@ export async function initKvSync(userId: string, opts?: KvInitOptions): Promise<
   }
   loadMeta();
   loadIdbMeta();
+  loadPendingDirty();
   if (gen !== syncGeneration) return bailOff();
   started = true;
   tracking = true;
@@ -565,7 +577,9 @@ export async function initKvSync(userId: string, opts?: KvInitOptions): Promise<
   if (opts?.reloadFn) reloadFn = opts.reloadFn;
   if (opts?.idbAdapter) idbAdapter = opts.idbAdapter;
   idbEnabled = true;
+  bootPullInProgress = true;
   const pulled = await pullWithTimeout(opts?.pullTimeoutMs ?? PULL_TIMEOUT_MS);
+  if (gen === syncGeneration) bootPullInProgress = false;
   if (gen !== syncGeneration) return bailOff();
   if (!pulled) {
     // Синк выключен до retry/перезапуска, но локальные правки продолжают
@@ -579,6 +593,16 @@ export async function initKvSync(userId: string, opts?: KvInitOptions): Promise<
     (retryTimer as unknown as { unref?: () => void })?.unref?.();
     return state;
   }
+  // Стартовый pull мог разрешить конфликт в пользу облака — снимаем такие ключи с очереди.
+  // Оставшиеся dirty (включая новые локальные ключи из timeout-сессии/прошлого запуска) уйдут в flush.
+  let pendingChanged = false;
+  for (const k of Array.from(pendingDirty)) {
+    if (!dirty.has(k)) {
+      pendingDirty.delete(k);
+      pendingChanged = true;
+    }
+  }
+  if (pendingChanged) persistPendingDirty();
   void flush();
   attachLifecycle(opts?.pullIntervalMs ?? PULL_INTERVAL_MS);
   setState({ status: 'idle', lastPullAt: state.lastPullAt, error: undefined });
@@ -609,9 +633,13 @@ export function touchKvKeys(keys: string[]): void {
       const sk = syncKey(k);
       if (isKvExcludedKey(toLogicalKey(sk))) continue;
       dirty.add(sk);
+      pendingDirty.add(sk);
       touched = true;
     }
-    if (touched) scheduleFlush();
+    if (touched) {
+      persistPendingDirty();
+      scheduleFlush();
+    }
   } catch {
     /* no-op */
   }
@@ -675,9 +703,11 @@ export async function forcePushAllKv(): Promise<number> {
   const now = serverNowMs();
   for (const k of keys) {
     dirty.add(k);
+    pendingDirty.add(k);
     mtimes.set(k, now);
   }
   persistMeta();
+  persistPendingDirty();
   await flush();
   return keys.length;
 }
@@ -706,6 +736,7 @@ export function _resetKvForTests(): void {
   syncGeneration++;
   tracking = false;
   retryInit = null;
+  bootPullInProgress = false;
   clearRetryTimer();
   started = false;
   flushing = false;
@@ -713,6 +744,7 @@ export function _resetKvForTests(): void {
   token = '';
   transport = null;
   dirty.clear();
+  pendingDirty.clear();
   mtimes = new Map();
   lifecycleAttached = false;
   skewMs = 0;
@@ -995,7 +1027,9 @@ function markDirty(k: string): void {
   if (!tracking || isKvExcludedKey(toLogicalKey(sk))) return;
   mtimes.set(sk, serverNowMs());
   dirty.add(sk);
+  pendingDirty.add(sk);
   persistMeta();
+  persistPendingDirty();
   scheduleFlush();
 }
 
@@ -1004,7 +1038,9 @@ function markRemoved(k: string): void {
   if (!tracking || isKvExcludedKey(toLogicalKey(sk))) return;
   mtimes.delete(sk);
   dirty.add(sk);
+  pendingDirty.add(sk);
   persistMeta();
+  persistPendingDirty();
   scheduleFlush();
 }
 
@@ -1053,7 +1089,7 @@ function installHook(): void {
 }
 
 function scheduleFlush(): void {
-  if (flushTimer != null || !started) return;
+  if (flushTimer != null || !started || bootPullInProgress) return;
   flushTimer = setTimeout(() => {
     flushTimer = null;
     void flush();
@@ -1076,6 +1112,50 @@ function writeMetaNow(): void {
   } catch {
     /* quota — не критично */
   }
+}
+
+function persistPendingDirty(): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    if (pendingDirty.size === 0) {
+      origRemoveItem ? origRemoveItem(PENDING_DIRTY_KEY) : localStorage.removeItem(PENDING_DIRTY_KEY);
+    } else {
+      const data = JSON.stringify(Array.from(pendingDirty));
+      origSetItem ? origSetItem(PENDING_DIRTY_KEY, data) : localStorage.setItem(PENDING_DIRTY_KEY, data);
+    }
+  } catch {
+    /* quota — не критично */
+  }
+}
+
+function loadPendingDirty(): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const raw = localStorage.getItem(PENDING_DIRTY_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return;
+    for (const k of parsed) {
+      if (typeof k !== 'string' || !k) continue;
+      if (isKvExcludedKey(toLogicalKey(k))) continue;
+      pendingDirty.add(k);
+      dirty.add(k);
+    }
+  } catch {
+    /* повреждённый список — игнорируем */
+  }
+}
+
+/** Держать персист-очередь dirty в согласии с in-memory набором. */
+function markPendingDirty(k: string): void {
+  if (!pendingDirty.has(k)) {
+    pendingDirty.add(k);
+    persistPendingDirty();
+  }
+}
+
+function clearPendingDirty(k: string): void {
+  if (pendingDirty.delete(k)) persistPendingDirty();
 }
 
 /** Дописать отложенную мету (mtime LS/IDB) до stop или прямого re-init. */
@@ -1412,7 +1492,7 @@ async function pullIdb(
 }
 
 async function flush(): Promise<void> {
-  if (!started || !transport || !token || flushing) return;
+  if (!started || !transport || !token || flushing || bootPullInProgress) return;
   if (typeof navigator !== 'undefined' && !navigator.onLine) return;
   const keys = Array.from(dirty);
   if (!keys.length) return;
@@ -1448,6 +1528,7 @@ async function flush(): Promise<void> {
         if (!isCurrent()) return;
       }
       dirty.delete(k);
+      if (pendingDirty.delete(k)) persistPendingDirty();
     }
     if (!isCurrent()) return;
     writeMetaNow();
@@ -1625,13 +1706,17 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
         if (hasLocal) {
           if (!mtimes.has(k)) mtimes.set(k, serverNowMs());
           dirty.add(k);
+          markPendingDirty(k);
         }
         continue;
       }
       const chunks = keyRows.filter((r) => r.chunk_index < count);
       const value = joinChunks(chunks);
       const remoteTs = Math.max(...keyRows.map((r) => Date.parse(r.updated_at) || 0));
-      const localMtime = mtimes.get(k) || 0;
+      // Ключ из персист-очереди без mtime (приложение закрыли до debounce записи меты):
+      // считаем локальную правку новее облака, иначе она молча потеряется при pull.
+      const storedMtime = mtimes.get(k) || 0;
+      const localMtime = storedMtime || (pendingDirty.has(k) ? remoteTs + CONFLICT_WINDOW_MS + 1 : 0);
       const logicalKey = toLogicalKey(k);
       const isRegistry = logicalKey === SPACE_TOKENS_KEY;
       const isDiary = logicalKey === DIARY_V2_KEY;
@@ -1651,9 +1736,11 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
           if (mergedDiary.text !== localRaw) localStorage.setItem(k, mergedDiary.text);
           mtimes.set(k, remoteTs);
           dirty.delete(k);
+          clearPendingDirty(k);
           if (mergedDiary.changedFromRemote) {
             mtimes.set(k, serverNowMs());
             dirty.add(k);
+            markPendingDirty(k);
             scheduleFlush();
           }
           applied++;
@@ -1662,10 +1749,12 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
           if (merged.text !== localRaw) localStorage.setItem(k, merged.text);
           mtimes.set(k, remoteTs);
           dirty.delete(k);
+          clearPendingDirty(k);
           if (merged.changed) {
             // Объединённое отличается от облачного — поднимаем наверх.
             mtimes.set(k, serverNowMs());
             dirty.add(k);
+            markPendingDirty(k);
             scheduleFlush();
           }
           applied++;
@@ -1691,16 +1780,20 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
         localStorage.setItem(k, nextValue);
         mtimes.set(k, remoteTs);
         dirty.delete(k);
+        clearPendingDirty(k);
         if (mergedGrew) {
           // Слияние — локальная правка: поднимаем объединённое наверх, чтобы
           // второе устройство получило события, а не только первое.
           mtimes.set(k, serverNowMs());
           dirty.add(k);
+          markPendingDirty(k);
           scheduleFlush();
         }
         applied++;
       } else if (winner === 'local') {
+        if (!mtimes.has(k)) mtimes.set(k, serverNowMs());
         dirty.add(k);
+        markPendingDirty(k);
       }
     }
   } finally {
@@ -1795,12 +1888,15 @@ function wipeRevokedSpace(spaceId: string): void {
   }
   removeSpaceToken(spaceId);
   const prefixes = spacePrefixes(spaceId);
+  let pendingChanged = false;
   for (const k of Array.from(mtimes.keys())) {
     if (prefixes.some((p) => k.startsWith(p))) {
       mtimes.delete(k);
       dirty.delete(k);
+      if (pendingDirty.delete(k)) pendingChanged = true;
     }
   }
+  if (pendingChanged) persistPendingDirty();
   for (const k of Array.from(idbMeta.keys())) {
     if (prefixes.some((p) => k.startsWith(p))) {
       idbMeta.delete(k);
@@ -1938,12 +2034,15 @@ async function purgeOneSpace(spaceId: string, knownToken?: string, gen: number =
   // иначе при следующем pull мы считали бы удалённые ключи «локально изменёнными».
   const hit = (k: string) => prefixes.some((p) => k.startsWith(p));
   let metaChanged = false;
+  let pendingChanged = false;
   for (const k of Array.from(mtimes.keys())) {
     if (!hit(k)) continue;
     mtimes.delete(k);
     dirty.delete(k);
+    if (pendingDirty.delete(k)) pendingChanged = true;
     metaChanged = true;
   }
+  if (pendingChanged) persistPendingDirty();
   let idbChanged = false;
   for (const k of Array.from(idbMeta.keys())) {
     if (!hit(k)) continue;
@@ -2253,6 +2352,7 @@ function reconcileLocalKeys(remoteKeys: ReadonlySet<string>): void {
     if (!mtimes.has(k) && !remoteKeys.has(k)) {
       mtimes.set(k, serverNowMs());
       dirty.add(k);
+      markPendingDirty(k);
     }
   }
 }
@@ -2262,11 +2362,20 @@ async function pullWithTimeout(timeoutMs: number = PULL_TIMEOUT_MS): Promise<boo
   const gen = syncGeneration;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let timedOut = false;
+  let failed = false;
   try {
     await Promise.race([
       pull().then(
-        () => false,
-        () => false,
+        () => {
+          // pull() ловит быструю ошибку (HTTP 5xx/401, сеть) внутри и резолвится 0 со
+          // статусом error: это не успешный pull — иначе flush выгрузит dirty в обход LWW.
+          if (getKvSyncState().status === 'error') failed = true;
+          return false;
+        },
+        () => {
+          failed = true;
+          return false;
+        },
       ),
       new Promise<boolean>((resolve) => {
         timer = setTimeout(
@@ -2280,7 +2389,7 @@ async function pullWithTimeout(timeoutMs: number = PULL_TIMEOUT_MS): Promise<boo
       }),
     ]);
   } catch {
-    /* ошибка обработана внутри pull */
+    failed = true;
   } finally {
     if (timer != null) clearTimeout(timer);
     if (pullTimeoutTimer != null) {
@@ -2288,12 +2397,16 @@ async function pullWithTimeout(timeoutMs: number = PULL_TIMEOUT_MS): Promise<boo
       pullTimeoutTimer = null;
     }
   }
-  if (!timedOut) return true;
+  if (!timedOut && !failed) return true;
   if (gen !== syncGeneration) return false;
-  // Стартовый pull не уложился в бюджет (сеть зависла). Отменяем его до первого рендера:
-  // activePullRun=null делает isCurrent() ложным — поздний ответ транспорта не применит
-  // строки и не перезапишет localStorage/облако. Синк в этой сессии выключаем (error):
-  // flush и pull-интервал не стартуют; следующий запуск/ручной sync повторит pull.
+  // Стартовый pull не уложился в бюджет (сеть зависла) или упал быстро (HTTP/сеть):
+  // отменяем его до первого рендера. activePullRun=null делает isCurrent() ложным —
+  // поздний ответ транспорта не применит строки и не перезапишет localStorage/облако.
+  // Синк в этой сессии выключаем (error): flush и pull-интервал не стартуют; следующий
+  // запуск/ручной retry повторит pull. Отложенную мету (mtimes) дописываем ДО сброса,
+  // иначе правка, сделанная <300 мс до таймаута, потеряет mtime и проиграет облаку.
+  const errorText = timedOut ? `pull timeout ${timeoutMs}ms` : state.error || 'pull error';
+  flushPendingMetaWrites();
   pulling = false;
   activePullRun = null;
   applyingRemote = false;
@@ -2306,15 +2419,11 @@ async function pullWithTimeout(timeoutMs: number = PULL_TIMEOUT_MS): Promise<boo
     clearTimeout(flushTimer);
     flushTimer = null;
   }
-  if (metaTimer != null) {
-    clearTimeout(metaTimer);
-    metaTimer = null;
-  }
   if (pullInterval != null) {
     clearInterval(pullInterval);
     pullInterval = null;
   }
-  setState({ status: 'error', error: `pull timeout ${timeoutMs}ms` });
+  setState({ status: 'error', error: errorText });
   return false;
 }
 

@@ -469,15 +469,15 @@ async function run() {
         '/exercise-media/clip/conan_wheel_esm.webp',
         /Видеофрагмент \(реальная съёмка\).*Rutube:.*Conan's Wheel.*реальный фрагмент/,
       );
-      // clip variant: настоящая кега (Odysee), база для загрузки бочки — keg_load
+      // clip variant: бросок бочки WSM 2010 (VK Video, 1280×720) — база для загрузки бочки keg_load
       await page.locator('[data-ss="library-search"]').first().fill('платформу');
       await page.locator('[data-ss="library-item"][data-ex-id="keg_load"]').first().click();
       await expectMedia(
         'keg_load',
         'clip',
-        '/exercise-media/clip/keg_toss_odysee.mp4',
-        '/exercise-media/clip/keg_toss_odysee.webp',
-        /Видеофрагмент \(реальная съёмка\).*Odysee:.*keg toss.*реальный фрагмент.*базовая демонстрация.*бочк/,
+        '/exercise-media/clip/koklyaev_keg_toss_vk.mp4',
+        '/exercise-media/clip/koklyaev_keg_toss_vk.webp',
+        /Видеофрагмент \(реальная съёмка\).*VK Video:.*Koklyaev.*реальный фрагмент.*базовая демонстрация.*бочк/,
       );
       // clip: широкий Internet Archive клип — atlas_stone_over_bar (Manhood Stone)
       await page.locator('[data-ss="library-search"]').first().fill('камень через');

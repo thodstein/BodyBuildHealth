@@ -136,7 +136,7 @@ describe('ExerciseMedia (основной каталог): видео namnq / 2 
     }
   });
 
-  it('clip: реальный видеофрагмент (Rutube/Odysee) — подпись с атрибуцией, data-kind="clip"', () => {
+  it('clip: реальный видеофрагмент (Rutube/VK Video) — подпись с атрибуцией, data-kind="clip"', () => {
     const { container } = render(<ExerciseMedia exerciseId="truck_pull" exerciseName="Тяга грузовика" />);
     expect(q(container, '[data-bb="exercise-media"]')?.getAttribute('data-kind')).toBe('clip');
     const v = q<HTMLVideoElement>(container, '[data-bb="exercise-media-video"]')!;

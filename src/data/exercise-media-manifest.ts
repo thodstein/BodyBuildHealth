@@ -1035,30 +1035,28 @@ export const EXERCISE_MEDIA_ASSET_METADATA: Record<string, ExerciseMediaAssetMet
     width: 480,
     height: 270,
   },
-  'clip/keg_toss_odysee.mp4': {
-    bytes: 2290755,
-    sha256: 'e00df3a3c74b72c49a7ddf1dab975db5a7f322db5a1ec5ad3899f4f79e5e123e',
+  'clip/koklyaev_keg_toss_vk.mp4': {
+    bytes: 2972094,
+    sha256: '3371527e1e03b7787b083d2dbcf2b0277302ce96d06d52053ff74ecaadd92688',
     kind: 'clip',
     bundle: true,
-    license:
-      'Odysee — @GreenHornMotorSports (лицензия не указана; личное использование, без звука; атрибуция сохранена)',
+    license: 'VK Video — Gevorg Vardanyan (лицензия не указана; личное использование, без звука; атрибуция сохранена)',
     attribution:
-      'Odysee: «some keg toss for conditioning after a strongman day #shorts #kegtoss #strongman #highlandgames» — @GreenHornMotorSports (Odysee) (реальный фрагмент 3.2–9.4 с, без звука; атрибуция сохранена)',
-    width: 608,
-    height: 1080,
-    durationSec: 6.2,
+      "VK Video: «2010 Keg Toss- Mikhail Koklyaev - World's Strongest Man» — Gevorg Vardanyan (VK Video) (реальный фрагмент 56.0–65.05 с, без звука; атрибуция сохранена)",
+    width: 1280,
+    height: 720,
+    durationSec: 9.08,
   },
-  'clip/keg_toss_odysee.webp': {
-    bytes: 26978,
-    sha256: 'ea7c816105f8157e4fb245dc6570ad578ef25ca2a472633ddbcd761fa4ba4596',
+  'clip/koklyaev_keg_toss_vk.webp': {
+    bytes: 3764,
+    sha256: 'f92cb40ed8487f081d2d1d08553fc764f66d0b124888aa9e518dbf01b969363c',
     kind: 'poster',
     bundle: true,
-    license:
-      'Odysee — @GreenHornMotorSports (лицензия не указана; личное использование, без звука; атрибуция сохранена)',
+    license: 'VK Video — Gevorg Vardanyan (лицензия не указана; личное использование, без звука; атрибуция сохранена)',
     attribution:
-      'Odysee: «some keg toss for conditioning after a strongman day #shorts #kegtoss #strongman #highlandgames» — @GreenHornMotorSports (Odysee) (реальный фрагмент 3.2–9.4 с, без звука; атрибуция сохранена) (poster frame)',
-    width: 270,
-    height: 480,
+      "VK Video: «2010 Keg Toss- Mikhail Koklyaev - World's Strongest Man» — Gevorg Vardanyan (VK Video) (реальный фрагмент 56.0–65.05 с, без звука; атрибуция сохранена) (poster frame)",
+    width: 480,
+    height: 270,
   },
   'clip/manhood_stone_overbar_ia.mp4': {
     bytes: 1052453,
