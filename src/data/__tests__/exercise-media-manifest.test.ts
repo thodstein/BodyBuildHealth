@@ -174,7 +174,9 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
     // brick atlas_stones больше не используется (все 4 упражнения — реальные клипы)
     expect(Object.keys(EXERCISE_MEDIA_ASSET_METADATA).some((rel) => rel.startsWith('brick/atlas_stones'))).toBe(false);
     // MoveKit, motion и gymvisual полностью выведены
-    expect(Object.values(STRENGTH_EXERCISE_MEDIA_MAP).some((r) => r.kind === 'movekit')).toBe(false);
+    expect(Object.values(STRENGTH_EXERCISE_MEDIA_MAP).some((r) => (r as { kind: string }).kind === 'movekit')).toBe(
+      false,
+    );
     expect(Object.values(STRENGTH_EXERCISE_MEDIA_MAP).some((r) => (r as { kind: string }).kind === 'motion')).toBe(
       false,
     );

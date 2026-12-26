@@ -28,6 +28,5 @@ export const EXERCISE_BIOMECH_3D_MAP: Record<string, string> = {
   clean_pull: 'clean_pull',
   snatch_pull: 'snatch_pull',
   split_jerk: 'split_jerk',
-  clean: 'clean',
   snatch: 'snatch',
 };

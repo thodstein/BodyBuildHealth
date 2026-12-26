@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { ExerciseMedia } from '../ExerciseMedia';
 
 afterEach(() => cleanup());
@@ -88,7 +88,7 @@ describe('ExerciseMedia (основной каталог): видео namnq / 2 
       const { container } = render(<ExerciseMedia exerciseId="bench_bar" />);
       expect(q(container, '[data-bb="exercise-media-placeholder"]')).toBeTruthy();
       expect(q(container, '[data-bb="exercise-media-video"]')).toBeNull();
-      trigger?.([{ isIntersecting: true }]);
+      act(() => trigger?.([{ isIntersecting: true }]));
       expect(q(container, '[data-bb="exercise-media-placeholder"]')).toBeNull();
       expect(q(container, '[data-bb="exercise-media-video"]')).toBeTruthy();
     } finally {
