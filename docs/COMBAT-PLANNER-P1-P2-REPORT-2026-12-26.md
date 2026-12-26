@@ -114,7 +114,8 @@
 
 - `e0a2a6e3c` — `feat(combat): P1/P2 top-tier wave - Today/origin, EN layer, reminders, progress hub, library links, DnD, round timer, variant metrics, weight-cut menu, coach roster, content 60/120` (45 файлов: движки/UI/тесты combat, `package.json` (`test:combat`, `e2e:combat`), `.github/workflows/ci.yml` (combat-шаги), docs).
 - `915c5e1e2` — `feat(combat): P2-5 PNG day card, QR payload/panel and print card with QR` (8 файлов: `combat-day-card.engine.ts`, `combat-print.engine.ts`, `CombatPlanView.tsx`, 2 новых теста + обновлённый guard, план/отчёт).
-- Оба коммита запушены в `origin/main` без force (fast-forward); индексировались только свои пути (`git commit --only --pathspec-from-file`), чужие WIP-файлы других сессий и их staged-изменения в коммиты не попадали.
+- `e93a14479` — `feat(combat): P3 leftovers - readiness history/trend, reminders auto-resync in notifications core, EN for P1 surfaces` (31 файл: движки/UI/тесты combat, `core/notifications.ts`, `core/native-bridge.ts`, `core/data-backup.ts`, `ui/native/RemindersCard.tsx`, тесты ядра/UI, docs).
+- Все коммиты запушены в `origin/main` без force (fast-forward); индексировались только свои пути (`git commit --only --pathspec-from-file`), чужие WIP-файлы других сессий и их staged-изменения в коммиты не попадали.
 
 ## 5. P3-волна (26.12.2026, /max): закрытие честных остатков
 
