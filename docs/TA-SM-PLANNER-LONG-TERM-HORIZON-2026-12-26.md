@@ -18,9 +18,9 @@
 > совпали с манифестом по sha256) (подробно: `docs/TA-MEDIA-KEG-STONE-CLIPS-2026-12-26.md`).
 > Релиз (26.12.2026, вечер): собран и опубликован `v3.0.50` (release/debug APK, web-bundle OTA, unsigned
 > IPA); release APK проверен на AVD `bbh_api36` (TA-планировщик, библиотека, воспроизведение `keg_toss`).
-> Фикс и релиз `v3.0.51`: первый рендер не ждёт сетевой sync, watchdog перезапускается на прогрессе
-> bootstrap; Google Play-services AVD `bbh_verify36` проверен (home открывается) —
-> `docs/BOOT-WATCHDOG-AUTH-FIX-2026-12-26.md`.
+> Фикс boot-watchdog и релиз `v3.0.53`: стартовый cloud pull ограничен 3с (таймаут отменяет pull и
+> выключает синк до перезапуска), watchdog сбрасывается на шагах bootstrap и снимается после рендера;
+> Google Play-services AVD `bbh_verify36` проверен (home открывается) — `docs/BOOT-WATCHDOG-AUTH-FIX-2026-12-26.md`.
 
 ## Что сделано
 
@@ -168,14 +168,15 @@
 - AVD `bbh_api36` (headless): release APK v3.0.50 установлен/запущен (`versionCode=3000050`, cold start
   2045 ms), Стронг+TA → Библиотека (121 упражнение) → поиск «keg» (3) → `keg_toss` воспроизводится
   (`MediaCodec video/avc`, кадр сменился), fatal-ошибок в logcat нет; эмулятор остановлен.
-- Boot-watchdog fix `e038551ec` + релиз `v3.0.51` (`99e5384ec`, тег `v3.0.51`): CI `android-apk` run
-  `51945920864` → **success** (7m50s), CI Pipeline run `51945916552` → success, iOS run `51945920897` → success;
-  GitHub Release `v3.0.51` (12:19:56Z): `app-release.apk` 275.33 MiB sha256 `487cdb16…6edb`, `app-debug.apk`
-  287.94 MiB, web-bundle 243.24 MiB, unsigned IPA 251.81 MiB; v2 signed, zipalign OK, 183/183 медиа,
-  `versionCode 3000051` / `versionName 3.0.51`.
+- Boot-watchdog fix `243d69179` + `b39b4e216` → релиз `v3.0.53` (`3cae24382`, тег `v3.0.53`): CI
+  `android-apk` run `51953055328` → **success** (7m59s), CI Pipeline run `51953050615` → success, iOS run
+  `51953055305` → success; GitHub Release `v3.0.53` (13:24:05Z): `app-release.apk` 275.33 MiB sha256
+  `7b5a825a…a77e`, `app-debug.apk` 287.94 MiB, web-bundle 243.24 MiB, unsigned IPA 251.81 MiB; v2 signed,
+  zipalign OK, 183/183 медиа, `versionCode 3000053` / `versionName 3.0.53`.
 - Google AVD `bbh_verify36` (`google_apis`, GMS/Play Store, online): до фикса `v3.0.50` — `#he-boot-watchdog`
-  на `auth-start`; после `v3.0.51` — home отрисован, `FATAL EXCEPTION` нет; `auth-module-sync` 5 тестов passed,
-  e2e TA OK (`docs/BOOT-WATCHDOG-AUTH-FIX-2026-12-26.md`).
+  на `auth-start`; после `v3.0.53` — home отрисован, `FATAL EXCEPTION` нет, cold start 4507 ms; cloud-kv
+  тесты 8 файлов/109 passed, `cloud-kv-pull-timeout` + `auth-module-sync` 4, e2e TA OK
+  (`docs/BOOT-WATCHDOG-AUTH-FIX-2026-12-26.md`).
 
 ## Остаточное / риски
 
@@ -215,5 +216,5 @@
   в `android/gradle.properties` установлено `org.gradle.jvmargs=-Xmx4096m` (CI runs `51903111684` и
   релизный `51935814478` зелёные). AVD-проверка пройдена: `bbh_api36`, release APK v3.0.50 установлен и
   запущен, `keg_toss` воспроизводится, fatal-ошибок нет; Google Play-services AVD `bbh_verify36` проверен
-  после фикса boot-watchdog (release v3.0.51, home открывается); физическое устройство не проверялось.
+  после фикса boot-watchdog (release v3.0.53, home открывается); физическое устройство не проверялось.
 - `public/exercise-media` в `.gitignore` — в git только `assets-src` + скрипты + TS-данные.

@@ -49,8 +49,9 @@ description: Топовый редизайн BodyBuildHealth — визуаль�
 ## Шаг 1 — Baseline (до правок)
 
 1. Запусти dev-сервер: `BROWSER=none npm run dev -- --host 127.0.0.1 --port 3000 --strictPort`; проверь вывод/порт.
-   Первый рендер не ждёт облачный sync; если всё же появился `#he-boot-watchdog` — это реальный сбой шага, зафиксируй
-   `window.__bootLog`/`__bootErrors` (см. `docs/BOOT-WATCHDOG-AUTH-FIX-2026-12-26.md`), а не убирай оверлей молча.
+   Стартовый pull ограничен 3с (`PULL_TIMEOUT_MS`), watchdog снимается после первого рендера; если оверлей всё же
+   есть после рендера — это реальный сбой/баг, зафиксируй `window.__bootLog`/`__bootErrors` (см.
+   `docs/BOOT-WATCHDOG-AUTH-FIX-2026-12-26.md`), а не убирай оверлей молча.
 2. Сними baseline 390×844 и 1440×900 в dark и light (для APK/тем — ещё amoled): главные вкладки и экраны из
    задачи; для полного редизайна — все верхнеуровневые разделы.
 3. Собери метрики через `evaluate_script`: горизонтальный overflow (`scrollWidth > clientWidth`), тач-цели < 44px,
