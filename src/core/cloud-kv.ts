@@ -1158,6 +1158,34 @@ function clearPendingDirty(k: string): void {
   if (pendingDirty.delete(k)) persistPendingDirty();
 }
 
+/**
+ * Убрать из очереди dirty ключи пространств с указанными префиксами (отзыв/удаление).
+ * Кроме in-memory набора фильтруем и персист-список: ключ мог попасть туда до записи меты
+ * (упавший процесс), тогда его нет в mtimes и обход по mtimes его не увидит.
+ */
+function purgePendingDirtyByPrefixes(prefixes: readonly string[]): void {
+  const hit = (k: string) => prefixes.some((p) => k.startsWith(p));
+  let changed = false;
+  for (const k of Array.from(pendingDirty)) {
+    if (hit(k) && pendingDirty.delete(k)) changed = true;
+  }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(PENDING_DIRTY_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed)) {
+          const filtered = parsed.filter((k) => typeof k === 'string' && !hit(k));
+          if (filtered.length !== parsed.length) changed = true;
+        }
+      }
+    }
+  } catch {
+    /* повреждённый список — игнорируем */
+  }
+  if (changed) persistPendingDirty();
+}
+
 /** Дописать отложенную мету (mtime LS/IDB) до stop или прямого re-init. */
 function flushPendingMetaWrites(): void {
   if (metaTimer != null) {
@@ -1888,15 +1916,13 @@ function wipeRevokedSpace(spaceId: string): void {
   }
   removeSpaceToken(spaceId);
   const prefixes = spacePrefixes(spaceId);
-  let pendingChanged = false;
   for (const k of Array.from(mtimes.keys())) {
     if (prefixes.some((p) => k.startsWith(p))) {
       mtimes.delete(k);
       dirty.delete(k);
-      if (pendingDirty.delete(k)) pendingChanged = true;
     }
   }
-  if (pendingChanged) persistPendingDirty();
+  purgePendingDirtyByPrefixes(prefixes);
   for (const k of Array.from(idbMeta.keys())) {
     if (prefixes.some((p) => k.startsWith(p))) {
       idbMeta.delete(k);
@@ -2034,15 +2060,13 @@ async function purgeOneSpace(spaceId: string, knownToken?: string, gen: number =
   // иначе при следующем pull мы считали бы удалённые ключи «локально изменёнными».
   const hit = (k: string) => prefixes.some((p) => k.startsWith(p));
   let metaChanged = false;
-  let pendingChanged = false;
   for (const k of Array.from(mtimes.keys())) {
     if (!hit(k)) continue;
     mtimes.delete(k);
     dirty.delete(k);
-    if (pendingDirty.delete(k)) pendingChanged = true;
     metaChanged = true;
   }
-  if (pendingChanged) persistPendingDirty();
+  purgePendingDirtyByPrefixes(prefixes);
   let idbChanged = false;
   for (const k of Array.from(idbMeta.keys())) {
     if (!hit(k)) continue;

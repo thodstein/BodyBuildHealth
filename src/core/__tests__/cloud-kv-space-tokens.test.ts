@@ -409,6 +409,10 @@ describe('удаление и отзыв доступа', () => {
     await initKvSync('tg_1', { transport, token: TRAINER, flushDelayMs: 100_000, pullIntervalMs: 100_000 });
     await new Promise((r) => setTimeout(r, 15));
     localStorage.setItem('he_note_for_purge', 'локально');
+    const ghost = spaceKeyPrefix(SID) + 'he_ghost_no_mtime';
+    const seeded = JSON.parse(localStorage.getItem(PENDING_DIRTY_KEY) || '[]') as string[];
+    // ключ в персист-очереди без mtime (как после падения до записи меты)
+    localStorage.setItem(PENDING_DIRTY_KEY, JSON.stringify([...seeded, ghost]));
     const before = JSON.parse(localStorage.getItem(PENDING_DIRTY_KEY) || '[]') as string[];
     expect(before.some((k) => k.startsWith(spaceKeyPrefix(SID)))).toBe(true);
 
