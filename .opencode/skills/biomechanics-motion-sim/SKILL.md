@@ -328,7 +328,7 @@ durationSec?, anthropometry?})` (по умолчанию шаг 5 → 21 кад�
   переднего ракурса, 6 measure — `neutral`/`criteria: []`/Δ>15° только предупреждение, `free`, аспект
   `PoseFrameSize` 1280×778, подсказка при `valueDeg === null`, подсказки ракурса `viewHintRu`/`poseViewHintRu`
   для front/back/side/free/measure, `no_person`, детерминизм).
-- UI-тесты (Vitest + jsdom, 5 файлов / 109): `biomechanics-motion-sim.test.tsx` (18: счётчики 35/107/8 и
+- UI-тесты (Vitest + jsdom, 5 файлов / 111): `biomechanics-motion-sim.test.tsx` (18: счётчики 35/107/8 и
   2D-проекция; slider/клик фазы; Play/Pause/cleanup; reduced-motion; 5 табов и Arrow/Home/End; выбор пучка/
   сустава; значение и бар `tensionNorm` окрашены по `tensionNorm` (не `activationNorm`); график и combobox
   без нативного select; тумблеры/зум; порог тяги; 3 ракурса; сегменты/ореолы/брюшко/выноска; compact ≤719px;
@@ -349,14 +349,14 @@ durationSec?, anthropometry?})` (по умолчанию шаг 5 → 21 кад�
   гонка камеры `cameraStartingRef`/`cameraSessionRef`/`activeRef`), `biomechanics-open-anatomy.test.tsx` (10:
   `comToOpenAnatomyPosition`, `shoulder: []`, русские категории, `chooseSex`/`key={sex}`, OrbitControls
   `resetDir`/pan; 2 файловых теста — GLB 128/133/Meshopt/≤35 МБ, каталог 147/41/атрибуция CC BY 4.0).
-  Итого `test:biomechanics` — 13 файлов / 268 тестов (движок 8/159 + UI 5/109; история 6/89 → 9/129 →
-  13/189 → 13/218 → 13/243 → 13/268). Последний прогон фиксирует lead в `docs/biomechanics-execution-report.md`.
+  Итого `test:biomechanics` — 13 файлов / 273 теста (движок 8/162 + UI 5/111; история 6/89 → 9/129 →
+  13/189 → 13/218 → 13/243 → 13/273). Последний прогон фиксирует lead в `docs/biomechanics-execution-report.md`.
 - Команды:
 
 ```bash
 node .opencode/skills/biomechanics-motion-sim/scripts/validate-motion-spec.mjs src/data/biomechanics/motion-sim/<slug>.json
 npm run type-check                 # tsgo --noEmit (fallback: type-check:tsc)
-npm run test:biomechanics          # 13 файлов / 268 тестов (8 движок 159 + 5 UI 109)
+npm run test:biomechanics          # 13 файлов / 273 теста (8 движок 159 + 5 UI 109)
 npm run verify:biomechanics        # Rust CLI tools/he-verify (43 prod-файла + HQ-валидация GLB/каталога/атрибуции)
 npm run verify:apk-design          # при UI/APK-правках
 npm run build                      # при UI/движке; exit 0 после полировки P3 (✓ built in 3m 11s; sync-скрипты OK, PWA v1.0.3 precache 353 entries, 94618.85 KiB); прямой vite build тоже OK
@@ -371,7 +371,7 @@ git diff --check
 чужом `sync:exercise-media` (manifest v2 vs v1), блокер снят внешней сессией. `type-check:tests` — 3
 чужие ошибки в arm-тестах (`arm-variants.test.ts` 1, `arm-top-tier-residuals-2026-12-26.test.tsx` 2),
 наши файлы 0; `type-check` (tsgo) — exit 0; `test:biomechanics` — `Test Files 13 passed (13)`,
-`Tests 268 passed (268)`; `verify:biomechanics` / `verify:apk-design` — OK (43 prod + HQ-валидация);
+`Tests 273 passed (268)`; `verify:biomechanics` / `verify:apk-design` — OK (43 prod + HQ-валидация);
 валидатор `straight-punch` — OK. Для крупных изменений — независимый reviewer/verifier.
 
 ### 7. Отчёт
@@ -395,8 +395,8 @@ git diff --check
   `simulateFullBodyCurve` — `frames[]` (по умолчанию 21, UI 101), `peakJointAngleDeg`,
   `peakMuscleTensionNorm`, `jointCount`/`muscleCount`; `straight-punch` в кадре: 35 суставов, 107 пучков,
   `engineSupport 7/13`.
-- Замки: 13 тест-файлов / 268 тестов (движок 8/159 + UI 5/109: lab-hub 11, motion-sim 18, video-studio 24,
-  poses-panel 46, open-anatomy 10; poses 49, история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/268); guard — Rust CLI `tools/he-verify`
+- Замки: 13 тест-файлов / 273 теста (движок 8/162 + UI 5/111: lab-hub 11, motion-sim 20, video-studio 24,
+  poses-panel 46, open-anatomy 10; poses 49, история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273); guard — Rust CLI `tools/he-verify`
   (`npm run verify:biomechanics`, 43 prod-файла: 29 TS движка включая `poses.ts`/`index.ts` + 9
   `Biomechanics*.tsx` + `BiomechanicsVideoOverlay.ts` + `src/data/biomechanics/open-anatomy-map.ts` +
   `thermal-native.ts` + 2 build-скрипта; HQ-валидация: `open-anatomy-male/female.glb` ≤35 МБ, glTF 2.0,

@@ -23,6 +23,7 @@ import {
   FULL_BODY_JOINTS,
   getFullBodyCatalogStats,
   simulateFullBodyCurve,
+  summarizeFullBodyFrame,
   type FullBodyFrame,
   type FullBodyMotionSpec,
   type FullBodyMuscleFrame,
@@ -137,6 +138,7 @@ const REGION_RU: Record<string, string> = {
   hand: 'кисть',
   lower_limb: 'нижняя конечность',
   foot: 'стопа',
+  other: 'прочее (регион не определён)',
 };
 
 const ROLE_RU: Record<string, string> = {
@@ -1184,6 +1186,8 @@ export const BiomechanicsMotionSim: React.FC = () => {
     [frame],
   );
   const idleMusclesCount = frame ? Math.max(0, frame.muscles.length - declaredMuscles.length) : 0;
+  // Модельная сводка по 8 регионам из текущего кадра (0..1, без Ньютонов/мед-норм): пересчёт на смену фазы.
+  const regionSummary = useMemo(() => summarizeFullBodyFrame(frame), [frame]);
   const projection = useMemo(() => (frame ? buildProjection(frame, view) : null), [frame, view]);
 
   // Все 20 кривых углов из кадров (для графика) — считается один раз на кривую, не на тик.
@@ -2324,6 +2328,156 @@ export const BiomechanicsMotionSim: React.FC = () => {
                 ) : (
                   <div className="bm-empty">Пучок не выбран.</div>
                 )}
+
+                <div className="bm-card" data-testid="motion-region-summary">
+                  <div className="bm-panel-head">
+                    <div>
+                      <div className="bm-card-kicker">Сводка по регионам · 8 регионов</div>
+                      <div className="bm-panel-sub" data-testid="motion-region-active-total">
+                        активных пучков: {regionSummary.activeTotal}/{regionSummary.muscleTotal} · фаза{' '}
+                        {Math.round(phasePct)}% · {phaseLabel}
+                      </div>
+                    </div>
+                    <span className="bm-chip bm-chip--cyan">0..1</span>
+                  </div>
+                  <div className="bm-table-wrap" style={{ marginTop: 8 }}>
+                    <table
+                      className="bm-table"
+                      data-testid="motion-region-table"
+                      style={{ minWidth: 340 }}
+                      aria-label="Модельная сводка активации по 8 регионам тела в текущей фазе (шкала 0..1, не Ньютоны)"
+                    >
+                      <thead>
+                        <tr>
+                          <th scope="col">Регион</th>
+                          <th scope="col">Активно</th>
+                          <th scope="col">Средняя</th>
+                          <th scope="col">Макс.</th>
+                          <th scope="col">Топ-пучок</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {regionSummary.regions.map((r) => {
+                          const label = REGION_RU[r.region] ?? r.region;
+                          const meanPct = Math.round(r.meanActivationNorm * 100);
+                          return (
+                            <tr
+                              key={r.region}
+                              data-testid={`motion-region-row-${r.region}`}
+                              data-region={r.region}
+                              data-active-count={r.activeCount}
+                              data-muscle-count={r.muscleCount}
+                              data-mean-activation={r.meanActivationNorm.toFixed(3)}
+                              data-max-activation={r.maxActivationNorm.toFixed(3)}
+                            >
+                              <td>
+                                <span style={{ display: 'block', fontWeight: 700, color: 'var(--bm-text)' }}>
+                                  {label}
+                                </span>
+                                <span className="bm-mono bm-muted" style={{ fontSize: 10.5 }}>
+                                  {r.region}
+                                </span>
+                              </td>
+                              <td
+                                className="bm-num"
+                                aria-label={`${label}: активных пучков ${r.activeCount} из ${r.muscleCount}`}
+                              >
+                                {r.activeCount}/{r.muscleCount}
+                              </td>
+                              <td>
+                                <div className="bm-muscle-act">
+                                  <span className="bm-bar" aria-hidden="true">
+                                    <span
+                                      className="bm-bar-fill"
+                                      style={{
+                                        width: `${meanPct}%`,
+                                        background: heatmapColor(r.meanActivationNorm),
+                                      }}
+                                    />
+                                  </span>
+                                  <span
+                                    className="bm-muscle-pct"
+                                    aria-label={`${label}: средняя модельная активация ${r.meanActivationNorm.toFixed(3)} из 1`}
+                                  >
+                                    {meanPct}%
+                                  </span>
+                                </div>
+                                <span className="bm-mono bm-muted" style={{ fontSize: 10.5 }}>
+                                  {r.meanActivationNorm.toFixed(3)}
+                                </span>
+                              </td>
+                              <td className="bm-num">{r.maxActivationNorm.toFixed(2)}</td>
+                              <td className="bm-mono" style={{ fontSize: 11 }}>
+                                {r.topBundleId ?? '—'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="bm-card-kicker" style={{ marginTop: 10, marginBottom: 4 }}>
+                    Топ-5 активных пучков · % шкалы 0..1
+                  </div>
+                  <ol
+                    data-testid="motion-top-bundles"
+                    aria-label="Топ-5 активных мышечных пучков по модельной активации (0..1)"
+                    style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}
+                  >
+                    {regionSummary.topBundles.map((b, i) => {
+                      const actPct = Math.round(b.activationNorm * 100);
+                      return (
+                        <li
+                          key={b.bundleId}
+                          className="bm-metric"
+                          data-testid={`motion-top-bundle-${i}`}
+                          data-bundle-id={b.bundleId}
+                          data-activation={b.activationNorm.toFixed(3)}
+                          data-tension={b.tensionNorm.toFixed(3)}
+                          style={{ display: 'grid', gap: 4 }}
+                        >
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'baseline',
+                              gap: 8,
+                            }}
+                          >
+                            <span className="bm-muscle-name">{b.bundleId}</span>
+                            <span
+                              className="bm-muscle-pct"
+                              aria-label={`${b.bundleId}: модельная активация ${b.activationNorm.toFixed(3)} из 1`}
+                            >
+                              {actPct}% · {b.activationNorm.toFixed(2)}
+                            </span>
+                          </div>
+                          <div className="bm-muscle-act">
+                            <span className="bm-bar" aria-hidden="true">
+                              <span
+                                className="bm-bar-fill"
+                                style={{ width: `${actPct}%`, background: heatmapColor(b.activationNorm) }}
+                              />
+                            </span>
+                            <span className="bm-mono bm-muted" style={{ fontSize: 10.5 }}>
+                              tensionNorm {b.tensionNorm.toFixed(2)}
+                            </span>
+                          </div>
+                        </li>
+                      );
+                    })}
+                    {regionSummary.topBundles.length === 0 && (
+                      <li className="bm-muted" style={{ fontSize: 11.5 }}>
+                        Нет активных пучков в текущей фазе.
+                      </li>
+                    )}
+                  </ol>
+                  <div className="bm-hint" data-testid="motion-region-note">
+                    Модельная нормированная оценка 0..1 (не Ньютоны, не диагноз): средняя/максимальная activationNorm и
+                    tensionNorm только из кадра полного тела; idle-пучки входят в среднюю как 0. Регион — по каталогу
+                    bodyRegion (неизвестный → other).
+                  </div>
+                </div>
 
                 <div className="bm-card" data-testid="motion-phase-card">
                   <div className="bm-card-kicker">Фаза и сустав</div>

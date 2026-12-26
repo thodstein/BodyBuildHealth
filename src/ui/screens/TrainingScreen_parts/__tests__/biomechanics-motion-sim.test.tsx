@@ -4,7 +4,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import * as THREE from 'three';
 import { BiomechanicsMotionSim } from '../BiomechanicsMotionSim';
 import { computeFullBodyPose, FULLBODY_RIG_BONES } from '../BiomechanicsFullBody3D';
-import { simulateFullBodyCurve } from '../../../../engines/biomechanics/full-body';
+import {
+  FULL_BODY_REGIONS,
+  simulateFullBodyCurve,
+  summarizeFullBodyFrame,
+} from '../../../../engines/biomechanics/full-body';
 import rawSpec from '../../../../data/biomechanics/motion-sim/straight-punch.spec.json';
 import rawManifest from '../../../../data/biomechanics/anatomy-rig-manifest.json';
 
@@ -636,6 +640,157 @@ describe('BiomechanicsMotionSim — полное тело (35 суставов /
     expect(screen.queryByTestId('biomech-motion-sim')).toBeNull();
     fireEvent.click(container.querySelector('[data-biomech-section="sim"]')!);
     expect(screen.getByTestId('biomech-motion-sim')).toBeTruthy();
+  });
+
+  it('renders the 8-region model summary with active counts, mean bars, top-5 bundles and the 0..1 disclaimer', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    const spec = rawSpec as unknown as Parameters<typeof simulateFullBodyCurve>[0];
+    const expected = summarizeFullBodyFrame(simulateFullBodyCurve(spec, { stepPct: 1 }).frames[0]);
+
+    const block = screen.getByTestId('motion-region-summary');
+    expect(screen.getByTestId('motion-panel-summary').contains(block)).toBe(true);
+    expect(screen.getByTestId('motion-region-active-total').textContent).toContain(
+      `${expected.activeTotal}/${expected.muscleTotal}`,
+    );
+
+    // 8 регионов с русскими подписями, числом активных пучков, средней/макс. модельной активацией.
+    const rows = Array.from(container.querySelectorAll('[data-testid^="motion-region-row-"]')) as HTMLElement[];
+    expect(rows.length).toBe(8);
+    expect(rows.map((r) => r.getAttribute('data-region'))).toEqual([...FULL_BODY_REGIONS]);
+    const labelsRu = [
+      'голова/шея',
+      'корпус',
+      'таз',
+      'плечевой пояс',
+      'верхняя конечность',
+      'кисть',
+      'нижняя конечность',
+      'стопа',
+    ];
+    rows.forEach((row, i) => {
+      const exp = expected.regions[i];
+      const label = labelsRu[i];
+      expect(row.textContent).toContain(label);
+      expect(row.textContent).toContain(FULL_BODY_REGIONS[i]);
+      expect(row.getAttribute('data-active-count')).toBe(String(exp.activeCount));
+      expect(row.getAttribute('data-muscle-count')).toBe(String(exp.muscleCount));
+      expect(row.getAttribute('data-mean-activation')).toBe(exp.meanActivationNorm.toFixed(3));
+      expect(row.getAttribute('data-max-activation')).toBe(exp.maxActivationNorm.toFixed(3));
+      const meanPct = Math.round(exp.meanActivationNorm * 100);
+      const bar = row.querySelector('.bm-bar') as HTMLElement;
+      const fill = row.querySelector('.bm-bar-fill') as HTMLElement;
+      expect(bar.getAttribute('aria-hidden')).toBe('true');
+      expect(fill.style.width).toBe(`${meanPct}%`);
+      expect(row.textContent).toContain(`${meanPct}%`);
+      expect(row.textContent).toContain(exp.meanActivationNorm.toFixed(3));
+      expect(row.querySelector('.bm-num')?.getAttribute('aria-label')).toMatch(/активных пучков/);
+      expect(row.querySelector('.bm-muscle-pct')?.getAttribute('aria-label')).toMatch(/средняя модельная активация/);
+    });
+
+    // Доступная таблица: имя, заголовки колонок.
+    const table = screen.getByTestId('motion-region-table');
+    expect(table.tagName).toBe('TABLE');
+    expect(table.getAttribute('aria-label')).toMatch(/8 регионам/);
+    expect(Array.from(table.querySelectorAll('th')).map((th) => th.textContent)).toEqual([
+      'Регион',
+      'Активно',
+      'Средняя',
+      'Макс.',
+      'Топ-пучок',
+    ]);
+
+    // Топ-5 активных пучков: id + % шкалы 0..1 и tensionNorm, порядок совпадает с движком.
+    const topList = screen.getByTestId('motion-top-bundles');
+    expect(topList.getAttribute('aria-label')).toMatch(/Топ-5/);
+    const topItems = Array.from(container.querySelectorAll('[data-testid^="motion-top-bundle-"]')) as HTMLElement[];
+    expect(topItems.length).toBe(expected.topBundles.length);
+    expect(topItems.length).toBe(5);
+    expected.topBundles.forEach((b, i) => {
+      expect(topItems[i].getAttribute('data-bundle-id')).toBe(b.bundleId);
+      expect(topItems[i].getAttribute('data-activation')).toBe(b.activationNorm.toFixed(3));
+      expect(topItems[i].textContent).toContain(b.bundleId);
+      expect(topItems[i].textContent).toContain(`${Math.round(b.activationNorm * 100)}%`);
+      expect(topItems[i].textContent).toContain(`tensionNorm ${b.tensionNorm.toFixed(2)}`);
+    });
+
+    // Дисклеймер: модельная оценка 0..1, не Ньютоны и не диагноз.
+    const note = screen.getByTestId('motion-region-note').textContent ?? '';
+    expect(note).toMatch(/Модельная нормированная оценка 0\.\.1/);
+    expect(note).toMatch(/не Ньютоны/);
+    expect(note).toMatch(/не диагноз/);
+
+    // Сцена остаётся одна (jsdom → честный SVG-фолбэк, без WebGL-канваса).
+    expect(container.querySelectorAll('[data-testid="motion-stage"]').length).toBe(1);
+    expect(container.querySelectorAll('canvas').length).toBe(0);
+    expect(screen.getByTestId('motion-stage').getAttribute('data-scene')).toBe('svg-fallback');
+  });
+
+  it('updates the region summary when the phase changes and keeps one scene and the existing tabs intact', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    const spec = rawSpec as unknown as Parameters<typeof simulateFullBodyCurve>[0];
+    const curve = simulateFullBodyCurve(spec, { stepPct: 1 });
+    const expected0 = summarizeFullBodyFrame(curve.frames[0]);
+    const expected55 = summarizeFullBodyFrame(curve.frames[55]);
+    const expected75 = summarizeFullBodyFrame(curve.frames[75]);
+
+    const snapshot = () =>
+      (Array.from(container.querySelectorAll('[data-testid^="motion-region-row-"]')) as HTMLElement[]).map((row) => ({
+        region: row.getAttribute('data-region'),
+        active: row.getAttribute('data-active-count'),
+        mean: row.getAttribute('data-mean-activation'),
+        max: row.getAttribute('data-max-activation'),
+      }));
+    const topSnapshot = () =>
+      (Array.from(container.querySelectorAll('[data-testid^="motion-top-bundle-"]')) as HTMLElement[]).map(
+        (item) => `${item.getAttribute('data-bundle-id')}:${item.getAttribute('data-activation')}`,
+      );
+    const expectedRows = (summary: typeof expected0) =>
+      summary.regions.map((r) => ({
+        region: r.region,
+        active: String(r.activeCount),
+        mean: r.meanActivationNorm.toFixed(3),
+        max: r.maxActivationNorm.toFixed(3),
+      }));
+
+    const before = snapshot();
+    const beforeTop = topSnapshot();
+    expect(before).toEqual(expectedRows(expected0));
+    expect(beforeTop).toEqual(expected0.topBundles.map((b) => `${b.bundleId}:${b.activationNorm.toFixed(3)}`));
+
+    // Слайдер 55%: блок «Сводка» обновляется по новому кадру (фаза + регионы + топ-5).
+    fireEvent.change(screen.getByTestId('motion-slider'), { target: { value: '55' } });
+    expect(snapshot()).toEqual(expectedRows(expected55));
+    expect(topSnapshot()).toEqual(expected55.topBundles.map((b) => `${b.bundleId}:${b.activationNorm.toFixed(3)}`));
+    expect(snapshot()).not.toEqual(before);
+    expect(topSnapshot()).not.toEqual(beforeTop);
+    const blockText = screen.getByTestId('motion-region-summary').textContent ?? '';
+    expect(blockText).toContain('55%');
+    expect(blockText).toContain('Лопатка/плечо/локоть вперёд');
+
+    // Клик по кнопке фазы 75% тоже обновляет сводку.
+    const phase75 = phaseButtons(container).find((b) => b.getAttribute('data-motion-phase-pct') === '75');
+    expect(phase75).toBeTruthy();
+    fireEvent.click(phase75!);
+    expect(snapshot()).toEqual(expectedRows(expected75));
+    expect(screen.getByTestId('motion-region-summary').textContent).toContain('75%');
+
+    // Одна сцена, без лишних WebGL-канвасов; табы и переключатель HQ/«Кинематика» не сломаны.
+    expect(screen.getAllByTestId('motion-stage').length).toBe(1);
+    expect(container.querySelectorAll('canvas').length).toBe(0);
+    expect(screen.getAllByTestId('motion-svg').length).toBe(1);
+    const tabs = Array.from(container.querySelectorAll('[role="tab"]'));
+    expect(tabs.length).toBe(5);
+    fireEvent.click(tabs[1]);
+    expect(screen.getByTestId('motion-panel-muscles').hidden).toBe(false);
+    expect(screen.getByTestId('motion-panel-summary').hidden).toBe(true);
+    fireEvent.click(tabs[0]);
+    expect(screen.getByTestId('motion-panel-summary').hidden).toBe(false);
+    expect(screen.getByTestId('motion-region-summary')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('motion-stage-kinematic'));
+    expect(screen.getByTestId('motion-stage').getAttribute('data-scene-mode')).toBe('kinematic');
+    expect(screen.getAllByTestId('motion-stage').length).toBe(1);
+    fireEvent.click(screen.getByTestId('motion-stage-hq'));
+    expect(screen.getByTestId('motion-stage').getAttribute('data-scene-mode')).toBe('hq');
   });
 });
 

@@ -155,7 +155,7 @@ description: 'Оценка техники 0–100 и её компоненты/�
 
 ```bash
 npm run type-check
-npm run test:biomechanics        # 13 файлов, 268 тестов (8 движок 159 + 5 UI 109; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/268)
+npm run test:biomechanics        # 13 файлов, 273 теста (8 движок 159 + 5 UI 109; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273)
 npm run verify:biomechanics      # guard R1/R3/R5, каталог/GLB
 npm run build:biomechanics-assets # при изменении exercises.json/генератора
 npm run verify:apk-design && npm run build # при правках UI

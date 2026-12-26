@@ -38,6 +38,12 @@ import {
   planDiaryImport,
   validateDiaryBackupV2,
 } from '../../../engines/diary-backup-v2';
+import { parseSpeedianceExport, type SpeedianceImportResult } from '../../../engines/speediance-import.engine';
+import {
+  getCardioLogArchived,
+  importCardioEntriesChecked,
+  loadCardioLog,
+} from '../../../engines/lms/cardio-diary.engine';
 import {
   ruCount,
   RU_DUPLICATES,
@@ -84,6 +90,99 @@ export const DiaryToolsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
   } = hub;
   const profileUnits = getProfileUnits();
   const [status, setStatus] = React.useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const speedianceInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [speedianceBusy, setSpeedianceBusy] = React.useState(false);
+  const [speediancePending, setSpeediancePending] = React.useState<{
+    fileName: string;
+    result: SpeedianceImportResult;
+  } | null>(null);
+  const handleSpeedianceFile = async (file: File) => {
+    setSpeedianceBusy(true);
+    setSpeediancePending(null);
+    try {
+      const text = await readTextFile(file);
+      let existingCardio: ReturnType<typeof loadCardioLog> = [];
+      try {
+        existingCardio = [...loadCardioLog(), ...getCardioLogArchived()];
+      } catch {
+        existingCardio = [];
+      }
+      const result = parseSpeedianceExport(text, {
+        existingWorkouts: historyWorkouts,
+        existingCardio,
+      });
+      const total = result.workouts.length + result.cardio.length;
+      if (total === 0) {
+        const detail =
+          result.errors.slice(0, 3).join('; ') ||
+          result.warnings.slice(0, 2).join('; ') ||
+          'в файле нет тренировок или кардио';
+        setStatus({ kind: 'err', text: `Speediance: ничего не импортировано — ${detail}` });
+        return;
+      }
+      setSpeediancePending({ fileName: file.name, result });
+      setStatus({
+        kind: 'ok',
+        text: `Speediance: предпросмотр ${file.name} — тренировок ${result.workouts.length}, кардио ${result.cardio.length}, несопоставленных упражнений ${result.unmatched.length}. Подтвердите импорт.`,
+      });
+    } catch (e: any) {
+      setStatus({ kind: 'err', text: `Speediance: ошибка чтения файла — ${e?.message || e}` });
+    } finally {
+      setSpeedianceBusy(false);
+    }
+  };
+  const handleSpeedianceConfirm = async () => {
+    if (!speediancePending || speedianceBusy) return;
+    const result = speediancePending.result;
+    setSpeedianceBusy(true);
+    const errors: string[] = [];
+    let savedWorkouts = 0;
+    let savedCardio = 0;
+    try {
+      if (result.workouts.length > 0) {
+        if (typeof diary?.saveWorkoutLog !== 'function') {
+          errors.push('сохранение тренировок недоступно (diary.saveWorkoutLog не найден)');
+        } else {
+          for (const workout of result.workouts) {
+            try {
+              await diary.saveWorkoutLog(workout);
+              savedWorkouts++;
+            } catch (e: any) {
+              errors.push(`тренировка ${workout.id}: ${e?.message || e}`);
+            }
+          }
+        }
+      }
+      if (result.cardio.length > 0) {
+        try {
+          const saved = importCardioEntriesChecked(result.cardio);
+          if (!saved) {
+            errors.push('кардио не сохранено: локальное хранилище переполнено (журнал не изменён)');
+          } else {
+            const after = new Set<string>();
+            for (const e of loadCardioLog()) after.add(e.id);
+            for (const e of getCardioLogArchived()) after.add(e.id);
+            savedCardio = result.cardio.filter((c) => after.has(c.id)).length;
+            if (savedCardio < result.cardio.length) {
+              errors.push(`кардио сохранено ${savedCardio} из ${result.cardio.length}`);
+            }
+          }
+        } catch (e: any) {
+          errors.push(`кардио: ${e?.message || e}`);
+        }
+      }
+    } finally {
+      setSpeedianceBusy(false);
+    }
+    const summary = `Speediance: добавлено ${ruCount(savedWorkouts, RU_TRAININGS)}, ${savedCardio} кардио, unmatched ${result.unmatched.length}`;
+    if (errors.length > 0) {
+      setStatus({ kind: 'err', text: `${summary} · ${errors.slice(0, 5).join('; ')}` });
+    } else {
+      setStatus({ kind: 'ok', text: summary });
+    }
+    setSpeediancePending(null);
+    onRefresh();
+  };
   const runExport = async (label: string, fn: () => Promise<ApkShareOutcome>) => {
     try {
       const outcome = await fn();
@@ -829,6 +928,135 @@ export const DiaryToolsView: React.FC<{ hub: DiaryHubCtx }> = ({ hub }) => {
             />
           </label>
         </div>
+      </div>
+      {/* Speediance JSON import */}
+      <div className="tl-speediance" data-testid="speediance-import-card" style={style.card}>
+        <div style={style.label}>📥 Импорт из Speediance</div>
+        <div style={{ fontSize: 10, color: '#fff', marginBottom: 6 }}>
+          Офлайн JSON из Speediance → силовые/кардио в дневник; RIR/RPE не выдумываются
+        </div>
+        <button
+          type="button"
+          onClick={() => speedianceInputRef.current?.click()}
+          disabled={speedianceBusy}
+          aria-label="Выбрать JSON-файл экспорта Speediance"
+          style={{
+            width: '100%',
+            minHeight: 44,
+            padding: '10px 14px',
+            borderRadius: 8,
+            fontSize: 12,
+            fontWeight: 600,
+            background: 'rgba(96,165,250,0.15)',
+            color: '#60a5fa',
+            border: '1px solid rgba(96,165,250,0.3)',
+            cursor: speedianceBusy ? 'wait' : 'pointer',
+            opacity: speedianceBusy ? 0.7 : 1,
+          }}
+        >
+          {speedianceBusy ? '⏳ Разбираем файл…' : '📥 Выбрать JSON Speediance'}
+        </button>
+        <input
+          ref={speedianceInputRef}
+          type="file"
+          accept=".json,application/json"
+          data-testid="speediance-import-file"
+          aria-label="Файл JSON экспорта Speediance"
+          style={{ display: 'none' }}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            void handleSpeedianceFile(file);
+          }}
+        />
+        {speediancePending && (
+          <div
+            data-testid="speediance-import-preview"
+            role="region"
+            aria-label="Предпросмотр импорта из Speediance"
+            style={{
+              marginTop: 8,
+              padding: '8px 10px',
+              borderRadius: 8,
+              fontSize: 10,
+              lineHeight: 1.5,
+              background: 'rgba(96,165,250,0.08)',
+              border: '1px solid rgba(96,165,250,0.25)',
+              color: '#fff',
+            }}
+          >
+            <div>
+              <b>{speediancePending.fileName}</b> · Тренировки: {speediancePending.result.workouts.length} · Кардио:{' '}
+              {speediancePending.result.cardio.length} · Несопоставленные упражнения:{' '}
+              {speediancePending.result.unmatched.length}
+            </div>
+            {speediancePending.result.unknownExercises.length > 0 && (
+              <div style={{ color: '#fbbf24' }}>
+                Не сопоставлены с каталогом: {speediancePending.result.unknownExercises.slice(0, 5).join(', ')}
+                {speediancePending.result.unknownExercises.length > 5
+                  ? ` +${speediancePending.result.unknownExercises.length - 5}`
+                  : ''}
+              </div>
+            )}
+            {speediancePending.result.errors.length > 0 && (
+              <div style={{ color: '#fca5a5' }}>
+                Ошибки разбора ({speediancePending.result.errors.length}):{' '}
+                {speediancePending.result.errors.slice(0, 5).join('; ')}
+                {speediancePending.result.errors.length > 5 ? ' …' : ''}
+              </div>
+            )}
+            {speediancePending.result.warnings.length > 0 && (
+              <div>
+                Предупреждения: {speediancePending.result.warnings.slice(0, 3).join('; ')}
+                {speediancePending.result.warnings.length > 3 ? ' …' : ''}
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+              <button
+                type="button"
+                data-testid="speediance-import-confirm"
+                disabled={speedianceBusy}
+                aria-label="Импортировать данные из Speediance в дневник"
+                onClick={() => void handleSpeedianceConfirm()}
+                style={{
+                  flex: 1,
+                  minHeight: 44,
+                  padding: '10px 12px',
+                  borderRadius: 8,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  background: 'var(--accent)',
+                  color: '#000',
+                  border: 'none',
+                  cursor: speedianceBusy ? 'wait' : 'pointer',
+                  opacity: speedianceBusy ? 0.7 : 1,
+                }}
+              >
+                Импортировать
+              </button>
+              <button
+                type="button"
+                disabled={speedianceBusy}
+                aria-label="Отменить импорт из Speediance"
+                onClick={() => setSpeediancePending(null)}
+                style={{
+                  minHeight: 44,
+                  padding: '10px 12px',
+                  borderRadius: 8,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  background: 'rgba(255,255,255,0.06)',
+                  color: '#fff',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  cursor: speedianceBusy ? 'wait' : 'pointer',
+                }}
+              >
+                Отмена
+              </button>
+            </div>
+          </div>
+        )}
       </div>
       {/* JSON Full Backup */}
       <div className="tl-backup" style={style.card}>

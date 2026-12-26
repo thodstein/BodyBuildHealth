@@ -1680,3 +1680,184 @@ export function simulateFullBodyCurve(
     muscleCount,
   };
 }
+
+// ── Сводка по 8 регионам (чистая функция; только модельные 0..1) ─────────────
+
+export type FullBodySummaryRegion = FullBodyRegion | 'other';
+
+export interface FullBodyRegionSummary {
+  region: FullBodySummaryRegion;
+  /** Всего пучков региона в кадре (включая idle). */
+  muscleCount: number;
+  /** Пучки с activationNorm > 0 или tensionNorm > 0. */
+  activeCount: number;
+  /** Средняя activationNorm по всем пучкам региона (idle = 0), 0..1, 3 знака. */
+  meanActivationNorm: number;
+  /** Максимальная activationNorm среди пучков региона, 0..1, 3 знака. */
+  maxActivationNorm: number;
+  /** Активный пучок с максимальной activationNorm (tie-break: tensionNorm, bundleId); null — нет активных. */
+  topBundleId: string | null;
+}
+
+export interface FullBodyTopBundleSummary {
+  bundleId: string;
+  activationNorm: number;
+  tensionNorm: number;
+}
+
+export type FullBodyRegionScores = Record<FullBodyRegion, number> & { other?: number };
+
+export interface FullBodySummary {
+  /** Все 8 регионов FULL_BODY_REGIONS в порядке каталога; 'other' — только если есть пучки без региона. */
+  regions: FullBodyRegionSummary[];
+  /** Топ-5 активных пучков кадра: activationNorm ↓, tensionNorm ↓, bundleId ↑ (0..1, 3 знака). */
+  topBundles: FullBodyTopBundleSummary[];
+  /** Всего активных пучков в кадре. */
+  activeTotal: number;
+  /** Средняя activationNorm по региону (0..1, 3 знака); ключи совпадают с regions[].region. */
+  regionScores: FullBodyRegionScores;
+  /** Всего пучков в кадре (сумма muscleCount по regions). */
+  muscleTotal: number;
+}
+
+export interface FullBodySummaryInput {
+  muscles?: ReadonlyArray<Partial<FullBodyMuscleFrame>> | null;
+}
+
+const SUMMARY_REGION_SET: ReadonlySet<string> = new Set<string>(FULL_BODY_REGIONS);
+
+function isSummaryRegion(value: unknown): value is FullBodyRegion {
+  return typeof value === 'string' && SUMMARY_REGION_SET.has(value);
+}
+
+function sanitizeNorm(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  return value < 0 ? 0 : value > 1 ? 1 : value;
+}
+
+function roundNorm3(value: number): number {
+  const rounded = Math.round(sanitizeNorm(value) * 1000) / 1000;
+  return rounded === 0 ? 0 : rounded;
+}
+
+/** Регион пучка: явный bodyRegion кадра → bodyRegion каталога по bundleId → честно 'other'. */
+function resolveSummaryRegion(muscle: Partial<FullBodyMuscleFrame>): FullBodySummaryRegion {
+  if (isSummaryRegion(muscle.bodyRegion)) return muscle.bodyRegion;
+  const bundleId = typeof muscle.bundleId === 'string' ? muscle.bundleId : '';
+  const def = bundleId ? MUSCLE_BY_ID.get(bundleId) : undefined;
+  if (def && isSummaryRegion(def.bodyRegion)) return def.bodyRegion;
+  return 'other';
+}
+
+interface SummaryBucket {
+  muscleCount: number;
+  activeCount: number;
+  activationSum: number;
+  maxActivationNorm: number;
+  topBundleId: string | null;
+  topActivationNorm: number;
+  topTensionNorm: number;
+}
+
+function emptySummaryBucket(): SummaryBucket {
+  return {
+    muscleCount: 0,
+    activeCount: 0,
+    activationSum: 0,
+    maxActivationNorm: 0,
+    topBundleId: null,
+    topActivationNorm: 0,
+    topTensionNorm: 0,
+  };
+}
+
+/** Активный кандидат лучше текущего лидера: activation ↓, tension ↓, bundleId ↑ (без localeCompare). */
+function isBetterTopCandidate(
+  activationNorm: number,
+  tensionNorm: number,
+  bundleId: string,
+  bucket: SummaryBucket,
+): boolean {
+  if (bucket.topBundleId === null) return true;
+  if (activationNorm !== bucket.topActivationNorm) return activationNorm > bucket.topActivationNorm;
+  if (tensionNorm !== bucket.topTensionNorm) return tensionNorm > bucket.topTensionNorm;
+  return bundleId < bucket.topBundleId;
+}
+
+/**
+ * Чистая детерминированная сводка полного тела по 8 регионам из кадра:
+ * только значения frame.muscles (activationNorm/tensionNorm, 0..1), без Ньютонов,
+ * физиологических норм и медицинских выводов. Пустой/частичный кадр не бросает:
+ * отсутствующие/нечисловые значения трактуются как 0, регион ищется по каталогу,
+ * иначе пучок попадает в честный регион 'other'. Без Date.now/Math.random.
+ */
+export function summarizeFullBodyFrame(frame?: FullBodySummaryInput | null): FullBodySummary {
+  const buckets = new Map<FullBodySummaryRegion, SummaryBucket>();
+  for (const region of FULL_BODY_REGIONS) buckets.set(region, emptySummaryBucket());
+
+  const candidates: FullBodyTopBundleSummary[] = [];
+  const rawMuscles = frame && Array.isArray(frame.muscles) ? frame.muscles : [];
+  for (const raw of rawMuscles) {
+    if (!raw || typeof raw !== 'object') continue;
+    const region = resolveSummaryRegion(raw);
+    let bucket = buckets.get(region);
+    if (!bucket) {
+      bucket = emptySummaryBucket();
+      buckets.set(region, bucket);
+    }
+    const activationNorm = sanitizeNorm(raw.activationNorm);
+    const tensionNorm = sanitizeNorm(raw.tensionNorm);
+    bucket.muscleCount += 1;
+    bucket.activationSum += activationNorm;
+    if (activationNorm > bucket.maxActivationNorm) bucket.maxActivationNorm = activationNorm;
+    if (activationNorm > 0 || tensionNorm > 0) {
+      bucket.activeCount += 1;
+      const bundleId = typeof raw.bundleId === 'string' ? raw.bundleId : '';
+      if (bundleId) {
+        candidates.push({ bundleId, activationNorm, tensionNorm });
+        if (isBetterTopCandidate(activationNorm, tensionNorm, bundleId, bucket)) {
+          bucket.topBundleId = bundleId;
+          bucket.topActivationNorm = activationNorm;
+          bucket.topTensionNorm = tensionNorm;
+        }
+      }
+    }
+  }
+
+  const regionScores = {} as FullBodyRegionScores;
+  const regions: FullBodyRegionSummary[] = [];
+  const ordered: FullBodySummaryRegion[] = [...FULL_BODY_REGIONS];
+  if (buckets.has('other')) ordered.push('other');
+  let activeTotal = 0;
+  let muscleTotal = 0;
+  for (const region of ordered) {
+    const bucket = buckets.get(region) as SummaryBucket;
+    const mean = bucket.muscleCount > 0 ? bucket.activationSum / bucket.muscleCount : 0;
+    const meanActivationNorm = roundNorm3(mean);
+    if (region === 'other') regionScores.other = meanActivationNorm;
+    else regionScores[region] = meanActivationNorm;
+    activeTotal += bucket.activeCount;
+    muscleTotal += bucket.muscleCount;
+    regions.push({
+      region,
+      muscleCount: bucket.muscleCount,
+      activeCount: bucket.activeCount,
+      meanActivationNorm,
+      maxActivationNorm: roundNorm3(bucket.maxActivationNorm),
+      topBundleId: bucket.topBundleId,
+    });
+  }
+
+  candidates.sort((a, b) => {
+    if (a.activationNorm !== b.activationNorm) return b.activationNorm - a.activationNorm;
+    if (a.tensionNorm !== b.tensionNorm) return b.tensionNorm - a.tensionNorm;
+    return a.bundleId < b.bundleId ? -1 : a.bundleId > b.bundleId ? 1 : 0;
+  });
+  const topBundles: FullBodyTopBundleSummary[] = candidates.slice(0, 5).map((c) => ({
+    bundleId: c.bundleId,
+    activationNorm: roundNorm3(c.activationNorm),
+    tensionNorm: roundNorm3(c.tensionNorm),
+  }));
+
+  return { regions, topBundles, activeTotal, regionScores, muscleTotal };
+}

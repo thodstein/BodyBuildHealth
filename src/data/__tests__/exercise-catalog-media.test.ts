@@ -38,7 +38,7 @@ describe('exercise-catalog-media: медиа основного каталога
         expect(meta.kind, id).toBe('namnq');
       } else if (r.kind === 'talktofit') {
         expect(r.video, id).toBe(`talktofit/${r.ref}.mp4`);
-        const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[r.video];
+        const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[r.video!];
         expect(meta, `${id}: нет метаданных ${r.video}`).toBeTruthy();
         expect(meta.kind, id).toBe('talktofit');
         expect(meta.width, id).toBe(720);

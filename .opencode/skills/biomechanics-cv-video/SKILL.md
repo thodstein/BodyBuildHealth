@@ -195,13 +195,13 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
   (сброс `busy/progress`, поздние промисы игнорируются, objectURL сохраняются), сброс `input.value`
   (основное видео и вторая проекция), гонка burn-in (UI обновляет только актуальный `ctrl`).
 - `biomechanics-lab-hub.test.tsx` (11), `biomechanics-motion-sim.test.tsx` (18), `biomechanics-poses-panel.test.tsx`
-  (46), `biomechanics-open-anatomy.test.tsx` (10: + 2 файловых теста GLB 128/133, каталог 147/41, атрибуция) — остальные UI-тесты. Итого **13 файлов / 268 тестов** (движок
-  8/159 + UI 5/109); история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/268. Последний прогон фиксирует lead в
+  (46), `biomechanics-open-anatomy.test.tsx` (10: + 2 файловых теста GLB 128/133, каталог 147/41, атрибуция) — остальные UI-тесты. Итого **13 файлов / 273 теста** (движок
+  8/162 + UI 5/111); история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273. Последний прогон фиксирует lead в
   `docs/biomechanics-execution-report.md`.
 
 ```bash
 npm run type-check             # tsgo --noEmit (OK)
-npm run test:biomechanics      # 13 файлов / 268 тестов (8 движок 159 + 5 UI 109), single-fork, 8 GB heap
+npm run test:biomechanics      # 13 файлов / 273 теста (8 движок 159 + 5 UI 109), single-fork, 8 GB heap
 npm run verify:biomechanics    # Rust CLI tools/he-verify: 43 prod-файла, без Math.random/маркеров, каталог/GLB/манифест + HQ-валидация
 npm run verify:apk-design      # при UI/APK-правках (Rust CLI)
 npm run sync-mediapipe-assets  # синхронизировать public/mediapipe (также в postinstall/build)

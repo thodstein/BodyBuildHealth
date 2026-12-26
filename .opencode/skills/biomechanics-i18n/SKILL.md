@@ -160,10 +160,10 @@ npx prettier --check <изменённые файлы>
 git diff --check
 ```
 
-- UI-тесты биомеханики (5 файлов / 109 тестов): `src/ui/screens/TrainingScreen_parts/__tests__/`
+- UI-тесты биомеханики (5 файлов / 111 тестов): `src/ui/screens/TrainingScreen_parts/__tests__/`
   `biomechanics-lab-hub.test.tsx` (11), `biomechanics-motion-sim.test.tsx` (18),
   `biomechanics-video-studio.test.tsx` (24), `biomechanics-poses-panel.test.tsx` (46),
-  `biomechanics-open-anatomy.test.tsx` (10). История: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/268
-  (движок 8/159 + UI 5/109).
+  `biomechanics-open-anatomy.test.tsx` (10). История: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273
+  (движок 8/162 + UI 5/111).
 - Визуальный QA: 390×844 и 1440×900, RU и EN, light/dark/amoled — overflow/консоль/контраст.
 - Не коммить и не пушь без явной просьбы; не трогай чужие WIP-файлы и не переводи чужие экраны вне задачи.

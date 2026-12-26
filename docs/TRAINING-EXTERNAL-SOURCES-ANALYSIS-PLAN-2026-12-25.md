@@ -275,7 +275,12 @@ P0 — **2–4 дня** (импорт/манифест/маппинг v1 0,5–1
 - **P1-2:** `ExerciseLabCatalog` — быстрые чипы групп мышц (live-apply, `aria-pressed`, 44px, синхронизация с
   PopoverSelect/сбросом), reduced-motion для чипов/карточек/фильтров (`library-zone.css`).
 - **P1-3:** `src/engines/speediance-import.engine.ts` + 25 тестов (офлайн-импорт JSON в `WorkoutLog`/`CardioLogEntry`,
-  `rirMissing:true`, `unmatched`, дедуп, без сети); UI-кнопка в дневнике — не добавлялась (остаток).
+  `rirMissing:true`, `unmatched`, дедуп, без сети) + **UI-карточка «📥 Импорт из Speediance»** в `DiaryToolsView.tsx`
+  (превью, подтверждение, `saveWorkoutLog` + `importCardioEntriesChecked`, 6 тестов).
+- **Инструкции:** 25 самых коротких `technique` каталога (`<45` симв.) переписаны на 120–220 симв. + `comments`
+  40–110 симв. (591 записей; 0 без technique; сравнение с внешним LibreFit/free-exercise-db 641 симв. — см. отчёт).
+- **QA каталога:** `catalog-media-qa` (Chrome, 390×844/1440×900) — exit 0, `QA_ISSUES=[]`: чипы (7, фильтр
+  «Грудь» 79 упр.), TalkToFit-видео HTTP 206 + подпись MIT, фото LibreFit HTTP 200, overflow 0, errors 0.
 - **Проверки:** `sync-exercise-catalog-media --check` — OK (501 упражнение, 603 файла, 73.05 MiB); vitest media/UI/
   Speediance/каталог — 83 + 45 passed; `type-check` — exit 0; `verify:apk-design` — OK; Prettier — OK;
   `npm run build` — exit 0 (`1m 43s`, PWA 364 entries, 94981.43 KiB).

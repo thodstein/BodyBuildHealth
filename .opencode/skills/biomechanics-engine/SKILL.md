@@ -238,7 +238,7 @@ legacy), `JointKey = FullBodyJointKey` (совместимый алиас; 7 leg
   по умолчанию HQ Open Anatomy 3D, опционально «Кинематика», SVG-фолбэк, табы/инспектор/график).
 - `biomechanics-cv-video` — `detectForVideo` для кадров, видео-студия/`BiomechanicsVideoOverlay` (чёткие
   линии live/burn-in 960×540); `biomechanics-3d-ui` — 7 секций, Motion Studio, «Позы», «Анатомия», HUD;
-  `biomechanics-testing-qa` — 13 файлов/268 тестов, tsgo, guard-блокеры.
+  `biomechanics-testing-qa` — 13 файлов/273 теста, tsgo, guard-блокеры.
 - `body-map` и `body-map/references/3d-anatomy-rig.md` — риг, манифест, HQ Open Anatomy 3D (147/41,
   CC BY 4.0), слои, лицензии, GLB.
 - `docs/biomechanics-execution-report.md`, `docs/biomechanics_integration_plan.md`,
@@ -248,7 +248,7 @@ legacy), `JointKey = FullBodyJointKey` (совместимый алиас; 7 leg
 
 ```bash
 npm run type-check                 # tsgo --noEmit (fallback: type-check:tsc)
-npm run test:biomechanics          # 13 файлов / 268 тестов (движок 8/159 + UI 5/109)
+npm run test:biomechanics          # 13 файлов / 273 теста (движок 8/162 + UI 5/111)
 npm run verify:biomechanics        # Rust CLI tools/he-verify: guard R1/R3 + ассеты/каталог/GLB + HQ-валидация (43 prod-файла)
 npm run build:biomechanics-assets  # пересобрать GLB, манифест, exercises.json
 npm run verify:apk-design          # при UI/APK-правках (Rust CLI)
@@ -271,9 +271,9 @@ node .opencode/skills/biomechanics-motion-sim/scripts/validate-motion-spec.mjs <
   статическая поза, CC BY 4.0; GLB/каталог/атрибуция проверяются guard и 2 файловыми тестами).
 - Тесты: движок — `core.test.ts` (17), `engine.test.ts` (24), `cv.test.ts` (15), `extras.test.ts` (8),
   `review-fixes.test.ts` (20), `full-body.test.ts` (22), `full-body-rig.test.ts` (4), `poses.test.ts` (49)
-  = 159; UI — `biomechanics-lab-hub` (11), `biomechanics-motion-sim` (18), `biomechanics-video-studio` (24),
-  `biomechanics-poses-panel` (46), `biomechanics-open-anatomy` (10) = 109; итого 13 файлов / 268 тестов
-  (история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/268).
+  = 162; UI — `biomechanics-lab-hub` (11), `biomechanics-motion-sim` (20), `biomechanics-video-studio` (24),
+  `biomechanics-poses-panel` (46), `biomechanics-open-anatomy` (10) = 109; итого 13 файлов / 273 теста
+  (история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273).
 - Ограничения: HQ-анатомия статична (поза не анимируется; анимация фаз — только в опциональном режиме
   «Кинематика» на синтетическом риге); маппинг Heatmap групповой 41 vs 107 (часть proposed-групп без
   меша); ~1.03M треугольников — FPS/RAM на GPU/Android не измерялись; full-body слой — кинематика/норм.

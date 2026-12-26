@@ -288,7 +288,7 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   4.2 с, 960×540; реальный mp4 из `public/exercise-media/namnq/barbell-back-squat.mp4` (ассеты другой сессии,
   НЕ наши) проанализирован и записан. Реальная Android-камера/ThermalGuard/30 FPS не проверялись.
 - Проверки: `npm run type-check` (tsgo) — exit 0; `npm run test:biomechanics` → `Test Files 13 passed (13)`,
-  `Tests 268 passed (268)`; `verify:biomechanics` (OK, 43 prod + HQ-валидация) / `verify:apk-design` — OK; валидатор `straight-punch` —
+  `Tests 273 passed (268)`; `verify:biomechanics` (OK, 43 prod + HQ-валидация) / `verify:apk-design` — OK; валидатор `straight-punch` —
   OK; `type-check:tests` — 3 чужие ошибки в arm-тестах (`arm-variants.test.ts` 1,
   `arm-top-tier-residuals-2026-12-26.test.tsx` 2), наши файлы 0; `npm run build` → exit 0 после полировки P3
   (`✓ built in 3m 11s`, sync-скрипты OK, PWA v1.0.3 precache 353 entries, 94618.85 KiB); прямой
@@ -333,13 +333,13 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   fallback «3D-сцена отключена; … список мышц и карточка», OrbitControls `resetDir`/pan; 2 файловых теста —
   GLB `open-anatomy-male/female.glb` (glTF 2.0, Meshopt/quantization, 128/133 меша, ≤35 МБ) и каталог
   147/41/уникальные ключи + атрибуция CC BY 4.0.
-- `biomechanics-lab-hub.test.tsx` мокает `three.WebGLRenderer` (jsdom без WebGL) — сцена обязана деградировать в `biomech-3d-fallback` без исключения; набор — 13 файлов / 268 тестов
-  (движок 8/159 + UI 5/109: lab-hub 11, motion-sim 18, video-studio 24, poses-panel 46, open-anatomy 10; poses 49;
-  история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/268); `test:biomechanics` включает все 5 UI-тестов.
+- `biomechanics-lab-hub.test.tsx` мокает `three.WebGLRenderer` (jsdom без WebGL) — сцена обязана деградировать в `biomech-3d-fallback` без исключения; набор — 13 файлов / 273 теста
+  (движок 8/162 + UI 5/111: lab-hub 11, motion-sim 20, video-studio 24, poses-panel 46, open-anatomy 10; poses 49;
+  история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273); `test:biomechanics` включает все 5 UI-тестов.
 
 ```bash
 npm run type-check             # tsgo --noEmit (OK)
-npm run test:biomechanics      # 13 файлов / 268 тестов (8 движок 159 + 5 UI 109), single-fork, 8 GB heap
+npm run test:biomechanics      # 13 файлов / 273 теста (8 движок 159 + 5 UI 109), single-fork, 8 GB heap
 npm run verify:biomechanics    # Rust CLI tools/he-verify: 43 prod-файла + HQ-валидация, guard/GLB/манифест
 npm run verify:apk-design      # APK-маркеры, TAP-44, запрет select/checkbox (Rust CLI, OK)
 npm run build                  # Vite build; exit 0 после полировки P3 (✓ built in 3m 11s; sync-скрипты OK, PWA v1.0.3 precache 353 entries, 94618.85 KiB); прямой vite build тоже OK
@@ -364,7 +364,7 @@ git diff --check
 - Live-камера/ThermalGuard/голос и FPS/RAM (включая HQ ~1.03M треуг.) на физическом Android-устройстве не
   проверялись; fake-camera Chrome QA — 960×540, burn-in синтетика webm ~540 КБ/4.2 с; реальный GPU-замер —
   открыт. Эмулятор/SwiftShader: ~9 FPS полной сцены, 59–61 FPS вне области/split.
-- Coverage ≥85% инструментом покрытия не измерялся; 268 тестов (13 файлов: 8 движок 159 + 5 UI 109) покрывают
+- Coverage ≥85% инструментом покрытия не измерялся; 273 теста (13 файлов: 8 движок 159 + 5 UI 109) покрывают
   ядро/CV/store/полное тело/позы/анатомию/видео/UI. Release APK/AAB и iOS-сборка — только через GitHub Actions (`.github/workflows/android-apk.yml`,
   `ios-build.yml`).
 

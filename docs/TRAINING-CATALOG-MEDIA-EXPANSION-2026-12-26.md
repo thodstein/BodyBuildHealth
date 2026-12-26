@@ -27,7 +27,19 @@
   (`parseSpeedianceExport` / `importSpeedianceToDiary`): силовые `WorkoutLog` + `StrengthLogEntry[]`
   (`source:'import'`, `provenanceSource:'speediance'`, `rirMissing:true` без выдуманных RIR/RPE),
   кардио/гребля `CardioLogEntry`, `unmatched`, дедупликация, `kg/lb/unknown`, без сети/`Date.now`/`Math.random`;
-  25 тестов в `src/engines/__tests__/speediance-import.test.ts` (UI-кнопка импорта в дневник — не добавлялась).
+  25 тестов. **UI:** карточка «📥 Импорт из Speediance» в `DiaryToolsView.tsx` (скрытый `input accept=.json`,
+  превью тренировок/кардио/unmatched/ошибок, подтверждение, сохранение силовых через `diary.saveWorkoutLog`
+  и кардио через `importCardioEntriesChecked`, честные статусы, сброс `input.value`); 6 jsdom-тестов
+  (`diary-speediance-import-2026-12-26.test.tsx`).
+- **Инструкции каталога:** аудит 591 записи `EXERCISE_CATALOG`: 0 без `technique`, средняя 69 символов
+  (для сравнения: внешний LibreFit/free-exercise-db — 641 симв. англ. пошаговых инструкций, 5 без текста);
+  у 25 самых коротких (`<45` симв.) `technique` переписаны на 120–220 символов пошагово и добавлены/усилены
+  `comments` (40–110 симв.); наши сильные стороны — русский язык, коучинговые акценты/безопасность и связка с
+  `pauseSeconds`/`peakContraction`/`stretchPhase`/`jointStress`/`substitutionGroup`.
+- **Браузерный QA каталога (`catalog-media-qa`, Chrome, 390×844 и 1440×900):** exit 0, `QA_ISSUES=[]` — 7 чипов
+  групп (counts/aria-pressed), клик «Грудь» → 79 упр., поиск «Подъём ног в висе» + раскрытие карточки →
+  `talktofit/hanging-leg-raise.mp4` (HTTP 206, подпись MIT, aria «3D-анимация»), «Ролик для пресса» → фото
+  LibreFit (`photos/ab_wheel/0.webp`, HTTP 200), overflow 0, ошибок 0 (итерация 8).
 
 ## Проверка корректности маппинга
 
@@ -55,7 +67,9 @@
 | `npm run type-check` | exit 0 |
 | `npm run verify:apk-design` | OK (`all APK design markers in place`) |
 | `npx prettier --check` (изменённые исходники/тесты) | OK |
-| `npm run build` | exit 0 (`✓ built in 1m 43s`, PWA 364 entries, 94981.43 KiB) |
+| `npm run build` | exit 0 (`✓ built in 1m 43s`, PWA 364 entries, 94981.43 KiB); после итерации 8 (Speediance UI/сводка регионов) — exit 0 (`2m 22s`, PWA 364 entries, 95084.40 KiB) |
+| Браузерный QA каталога `catalog-media-qa` (Chrome, 390×844/1440×900) | exit 0, `QA_ISSUES=[]`: 7 чипов групп, «Грудь» → 79 упр., TalkToFit `hanging-leg-raise.mp4` HTTP 206 + подпись MIT, LibreFit `photos/ab_wheel/0.webp` HTTP 200, overflow 0, errors 0 |
+| Speediance UI | `diary-speediance-import-2026-12-26.test.tsx` 6/6 passed (`saveWorkoutLog`, кардио, дедуп, ошибки, сброс value) |
 
 ## Осталось
 

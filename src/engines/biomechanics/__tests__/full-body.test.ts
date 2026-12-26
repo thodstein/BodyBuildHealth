@@ -12,9 +12,10 @@ import {
   getFullBodyCatalogStats,
   simulateFullBodyCurve,
   simulateFullBodyMotion,
+  summarizeFullBodyFrame,
   validateFullBodyMotionSpec,
 } from '../full-body';
-import type { FullBodyMotionSpec } from '../full-body';
+import type { FullBodyMotionSpec, FullBodyMuscleFrame } from '../full-body';
 import type { FullBodyJointKey, LegacyJointKey } from '../types';
 import { LEGACY_JOINT_KEYS } from '../types';
 import { MUSCLE_CATALOG } from '../muscles';
@@ -959,5 +960,248 @@ describe('пример straight-punch.spec.json (если доступен в р
     expect(curve.frames).toHaveLength(11);
     expect(curve.peakMuscleTensionNorm).toBeGreaterThan(0);
     expect(Number.isFinite(curve.peakJointAngleDeg)).toBe(true);
+  });
+});
+
+describe('summarizeFullBodyFrame — сводка по 8 регионам (модельная оценка 0..1)', () => {
+  const round3 = (v: number) => Math.round(v * 1000) / 1000;
+
+  it('суммы по регионам сходятся с кадром, значения 0..1/3 знака, top-5 отсортирован и детерминирован', () => {
+    const frame = simulateFullBodyMotion(spec, 50);
+    const summary = summarizeFullBodyFrame(frame);
+
+    // 8 регионов каталога в порядке FULL_BODY_REGIONS; 'other' нет — у всех пучков региона из каталога.
+    expect(summary.regions.map((r) => r.region)).toEqual([...FULL_BODY_REGIONS]);
+    expect(summary.regions).toHaveLength(8);
+    expect(Object.keys(summary.regionScores).sort()).toEqual([...FULL_BODY_REGIONS].sort());
+
+    // Суммы сходятся с frame.muscles (107 пучков, включая idle).
+    expect(summary.muscleTotal).toBe(frame.muscles.length);
+    expect(summary.muscleTotal).toBe(107);
+    expect(summary.regions.reduce((s, r) => s + r.muscleCount, 0)).toBe(frame.muscles.length);
+    const expectedActive = frame.muscles.filter((m) => m.activationNorm > 0 || m.tensionNorm > 0);
+    expect(summary.activeTotal).toBe(expectedActive.length);
+    expect(summary.activeTotal).toBeGreaterThan(0);
+    expect(summary.regions.reduce((s, r) => s + r.activeCount, 0)).toBe(summary.activeTotal);
+
+    for (const r of summary.regions) {
+      const inRegion = frame.muscles.filter((m) => m.bodyRegion === r.region);
+      expect(r.muscleCount).toBe(inRegion.length);
+      expect(r.activeCount).toBe(inRegion.filter((m) => m.activationNorm > 0 || m.tensionNorm > 0).length);
+
+      const activations = inRegion.map((m) => m.activationNorm);
+      const expectedMean = inRegion.length ? round3(activations.reduce((s, v) => s + v, 0) / inRegion.length) : 0;
+      const expectedMax = inRegion.length ? round3(Math.max(...activations)) : 0;
+      expect(r.meanActivationNorm).toBe(expectedMean);
+      expect(r.maxActivationNorm).toBe(expectedMax);
+      expect(summary.regionScores[r.region]).toBe(r.meanActivationNorm);
+
+      // Диапазон 0..1 и не более 3 знаков после запятой.
+      for (const v of [r.meanActivationNorm, r.maxActivationNorm]) {
+        expect(Number.isFinite(v)).toBe(true);
+        expect(v).toBeGreaterThanOrEqual(0);
+        expect(v).toBeLessThanOrEqual(1);
+        expect(round3(v)).toBe(v);
+      }
+      expect(r.meanActivationNorm).toBeLessThanOrEqual(r.maxActivationNorm);
+
+      // topBundleId — реальный активный пучок региона с максимальной activationNorm (или null).
+      if (r.activeCount === 0) {
+        expect(r.topBundleId).toBeNull();
+      } else {
+        const activeInRegion = inRegion.filter((m) => m.activationNorm > 0 || m.tensionNorm > 0);
+        const top = activeInRegion
+          .slice()
+          .sort(
+            (a, b) =>
+              b.activationNorm - a.activationNorm ||
+              b.tensionNorm - a.tensionNorm ||
+              (a.bundleId < b.bundleId ? -1 : a.bundleId > b.bundleId ? 1 : 0),
+          )[0];
+        expect(r.topBundleId).toBe(top.bundleId);
+        expect(round3(top.activationNorm)).toBe(r.maxActivationNorm);
+      }
+    }
+
+    // topBundles: ≤5, только активные, по убыванию activationNorm, затем tensionNorm, затем bundleId.
+    expect(summary.topBundles.length).toBe(5);
+    const expectedTop = expectedActive
+      .slice()
+      .sort(
+        (a, b) =>
+          b.activationNorm - a.activationNorm ||
+          b.tensionNorm - a.tensionNorm ||
+          (a.bundleId < b.bundleId ? -1 : a.bundleId > b.bundleId ? 1 : 0),
+      )
+      .slice(0, 5)
+      .map((m) => ({
+        bundleId: m.bundleId,
+        activationNorm: round3(m.activationNorm),
+        tensionNorm: round3(m.tensionNorm),
+      }));
+    expect(summary.topBundles).toEqual(expectedTop);
+    for (let i = 1; i < summary.topBundles.length; i++) {
+      const prev = summary.topBundles[i - 1];
+      const cur = summary.topBundles[i];
+      expect(prev.activationNorm).toBeGreaterThanOrEqual(cur.activationNorm);
+      if (prev.activationNorm === cur.activationNorm) {
+        expect(prev.tensionNorm).toBeGreaterThanOrEqual(cur.tensionNorm);
+      }
+    }
+    for (const b of summary.topBundles) {
+      expect(b.activationNorm).toBeGreaterThan(0);
+      expect(b.activationNorm).toBeLessThanOrEqual(1);
+      expect(b.tensionNorm).toBeGreaterThanOrEqual(0);
+      expect(b.tensionNorm).toBeLessThanOrEqual(1);
+      expect(round3(b.activationNorm)).toBe(b.activationNorm);
+      expect(round3(b.tensionNorm)).toBe(b.tensionNorm);
+    }
+
+    // Детерминизм и зависимость от фазы.
+    expect(summarizeFullBodyFrame(frame)).toEqual(summary);
+    expect(JSON.stringify(summarizeFullBodyFrame(frame))).toBe(JSON.stringify(summary));
+    const summary0 = summarizeFullBodyFrame(simulateFullBodyMotion(spec, 0));
+    expect(summary0).not.toEqual(summary);
+    expect(summary0.regions).toHaveLength(8);
+    expect(collectNumbers(summary).every((n) => Number.isFinite(n))).toBe(true);
+    expect(collectNumbers(summary0).every((n) => Number.isFinite(n))).toBe(true);
+  });
+
+  it('пустой/частичный кадр не падает: 8 нулевых регионов, каталог/other, clamp 0..1 и NaN/Infinity → 0', () => {
+    for (const input of [undefined, null, {}, { muscles: [] }, { muscles: null }]) {
+      const empty = summarizeFullBodyFrame(input);
+      expect(empty.regions.map((r) => r.region)).toEqual([...FULL_BODY_REGIONS]);
+      expect(empty.regions.every((r) => r.muscleCount === 0 && r.activeCount === 0)).toBe(true);
+      expect(
+        empty.regions.every((r) => r.meanActivationNorm === 0 && r.maxActivationNorm === 0 && r.topBundleId === null),
+      ).toBe(true);
+      expect(empty.topBundles).toEqual([]);
+      expect(empty.activeTotal).toBe(0);
+      expect(empty.muscleTotal).toBe(0);
+      expect('other' in empty.regionScores).toBe(false);
+      for (const region of FULL_BODY_REGIONS) expect(empty.regionScores[region]).toBe(0);
+    }
+
+    const muscles: Array<Partial<FullBodyMuscleFrame> | null> = [
+      // bodyRegion отсутствует → регион из каталога по bundleId (lower_limb)
+      { bundleId: 'gluteus_maximus_superior', activationNorm: 0.5, tensionNorm: 0.4 },
+      // явный регион кадра
+      { bundleId: 'external_oblique', bodyRegion: 'trunk', activationNorm: 0.7, tensionNorm: 0.6 },
+      // неизвестный bundleId и регион → честный 'other'
+      {
+        bundleId: 'unknown_bundle_xyz',
+        bodyRegion: 'not_a_region',
+        activationNorm: 0.2,
+        tensionNorm: 0.1,
+      } as unknown as Partial<FullBodyMuscleFrame>,
+      // значения вне 0..1 клампятся к границам
+      { bundleId: 'masseter', bodyRegion: 'head_neck', activationNorm: 2, tensionNorm: -1 },
+      // нулевой/без чисел пучок — считан, но не активен
+      { bundleId: 'no_numbers_here', bodyRegion: 'foot' },
+      // NaN/Infinity → 0, не ломают сводку
+      { bundleId: 'bad_numbers', bodyRegion: 'trunk', activationNorm: Number.NaN, tensionNorm: Infinity },
+      null,
+    ];
+    const partial = summarizeFullBodyFrame({ muscles: muscles as unknown as Array<Partial<FullBodyMuscleFrame>> });
+
+    // 8 регионов каталога + 'other' (только потому, что встретился неизвестный пучок).
+    expect(partial.regions.map((r) => r.region)).toEqual([...FULL_BODY_REGIONS, 'other']);
+    const byRegion = new Map(partial.regions.map((r) => [r.region, r]));
+    expect(byRegion.get('lower_limb')).toEqual({
+      region: 'lower_limb',
+      muscleCount: 1,
+      activeCount: 1,
+      meanActivationNorm: 0.5,
+      maxActivationNorm: 0.5,
+      topBundleId: 'gluteus_maximus_superior',
+    });
+    expect(byRegion.get('trunk')).toEqual({
+      region: 'trunk',
+      muscleCount: 2, // external_oblique + bad_numbers
+      activeCount: 1,
+      meanActivationNorm: 0.35,
+      maxActivationNorm: 0.7,
+      topBundleId: 'external_oblique',
+    });
+    expect(byRegion.get('head_neck')).toEqual({
+      region: 'head_neck',
+      muscleCount: 1,
+      activeCount: 1,
+      meanActivationNorm: 1,
+      maxActivationNorm: 1,
+      topBundleId: 'masseter',
+    });
+    expect(byRegion.get('foot')).toEqual({
+      region: 'foot',
+      muscleCount: 1,
+      activeCount: 0,
+      meanActivationNorm: 0,
+      maxActivationNorm: 0,
+      topBundleId: null,
+    });
+    expect(byRegion.get('other')).toEqual({
+      region: 'other',
+      muscleCount: 1,
+      activeCount: 1,
+      meanActivationNorm: 0.2,
+      maxActivationNorm: 0.2,
+      topBundleId: 'unknown_bundle_xyz',
+    });
+    for (const region of ['pelvis', 'shoulder_girdle', 'upper_limb', 'hand'] as const) {
+      expect(byRegion.get(region)).toEqual({
+        region,
+        muscleCount: 0,
+        activeCount: 0,
+        meanActivationNorm: 0,
+        maxActivationNorm: 0,
+        topBundleId: null,
+      });
+    }
+
+    expect(partial.regionScores.other).toBe(0.2);
+    expect(partial.regionScores.trunk).toBe(0.35);
+    expect(partial.regionScores.foot).toBe(0);
+    expect(partial.muscleTotal).toBe(6);
+    expect(partial.activeTotal).toBe(4);
+    expect(partial.topBundles).toEqual([
+      { bundleId: 'masseter', activationNorm: 1, tensionNorm: 0 },
+      { bundleId: 'external_oblique', activationNorm: 0.7, tensionNorm: 0.6 },
+      { bundleId: 'gluteus_maximus_superior', activationNorm: 0.5, tensionNorm: 0.4 },
+      { bundleId: 'unknown_bundle_xyz', activationNorm: 0.2, tensionNorm: 0.1 },
+    ]);
+    expect(collectNumbers(partial).every((n) => Number.isFinite(n))).toBe(true);
+  });
+
+  it('top-5: tie-break по tensionNorm и bundleId, срез 5 и независимость от порядка входа', () => {
+    const entries: Array<Partial<FullBodyMuscleFrame>> = [
+      { bundleId: 'b_two', bodyRegion: 'trunk', activationNorm: 0.5, tensionNorm: 0.5 },
+      { bundleId: 'a_one', bodyRegion: 'trunk', activationNorm: 0.5, tensionNorm: 0.5 },
+      { bundleId: 'c_three', bodyRegion: 'trunk', activationNorm: 0.5, tensionNorm: 0.6 },
+      { bundleId: 'd_four', bodyRegion: 'trunk', activationNorm: 0.7034567, tensionNorm: 0.2 },
+      { bundleId: 'e_five', bodyRegion: 'trunk', activationNorm: 0.4, tensionNorm: 0.9 },
+      { bundleId: 'f_six', bodyRegion: 'trunk', activationNorm: 0.3, tensionNorm: 0.3 },
+      { bundleId: 'g_seven', bodyRegion: 'trunk', activationNorm: 0.2, tensionNorm: 0.2 },
+      { bundleId: 'h_eight', bodyRegion: 'trunk', activationNorm: 0.1, tensionNorm: 0.1 },
+    ];
+    const forward = summarizeFullBodyFrame({ muscles: entries });
+    const reversed = summarizeFullBodyFrame({ muscles: entries.slice().reverse() });
+
+    expect(reversed).toEqual(forward);
+    expect(forward.topBundles.map((b) => b.bundleId)).toEqual(['d_four', 'c_three', 'a_one', 'b_two', 'e_five']);
+    expect(forward.topBundles[0].activationNorm).toBe(0.703);
+    expect(forward.topBundles.every((b) => round3(b.activationNorm) === b.activationNorm)).toBe(true);
+    expect(forward.topBundles.every((b) => round3(b.tensionNorm) === b.tensionNorm)).toBe(true);
+
+    expect(forward.muscleTotal).toBe(8);
+    expect(forward.activeTotal).toBe(8);
+    const trunk = forward.regions.find((r) => r.region === 'trunk');
+    expect(trunk?.muscleCount).toBe(8);
+    expect(trunk?.topBundleId).toBe('d_four');
+    expect(trunk?.maxActivationNorm).toBe(0.703);
+    expect(trunk?.meanActivationNorm).toBe(
+      round3(entries.reduce((s, e) => s + (e.activationNorm ?? 0), 0) / entries.length),
+    );
+    // input-порядок не влияет на результат (детерминизм).
+    expect(summarizeFullBodyFrame({ muscles: entries })).toEqual(forward);
   });
 });

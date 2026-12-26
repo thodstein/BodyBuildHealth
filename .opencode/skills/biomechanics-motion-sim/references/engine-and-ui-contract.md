@@ -230,9 +230,9 @@ activationNorm?, tensionNorm?, role? }] }`; из Hub не передаётся),
    ~540 КБ / 4.2 с).
 3. Производительность 3D на программном SwiftShader эмулятора ~9 FPS при полной сцене; на GPU/в
    split-режиме 59–61 FPS. ~1.03M треуг. HQ-анатомии — FPS/RAM на физическом GPU/Android не измерялись.
-4. Покрытие ≥85% не измерялось инструментом; тестовый набор — 13 файлов / 268 тестов (движок 8/159 +
-   UI 5/109: lab-hub 11, motion-sim 18, video-studio 24, poses-panel 46, open-anatomy 10; poses 49; последний прогон
-   фиксирует lead в отчёте; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/268).
+4. Покрытие ≥85% не измерялось инструментом; тестовый набор — 13 файлов / 273 теста (движок 8/162 +
+   UI 5/111: lab-hub 11, motion-sim 20, video-studio 24, poses-panel 46, open-anatomy 10; poses 49; последний прогон
+   фиксирует lead в отчёте; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273).
 5. Релизная подпись APK/AAB и iOS-сборка — только через CI (`.github/workflows/android-apk.yml`,
    `ios-build.yml`), не локально.
 6. Guard (Rust CLI `tools/he-verify`, 43 prod-файла: 29 TS движка включая `poses.ts`/`index.ts` + 9
@@ -248,7 +248,7 @@ activationNorm?, tensionNorm?, role? }] }`; из Hub не передаётся),
    опциональной «Кинематике» на синтетическом риге; `Biomechanics3DView` (режим `exercise`) по-прежнему
    ставит позу/силы из legacy `SimulationFrame`. `verify:biomechanics` и `test:biomechanics` — обязательные
    замки при каждом расширении.
-8. Проверки: `npm run test:biomechanics` → `Test Files 13 passed (13)`, `Tests 268 passed (268)`;
+8. Проверки: `npm run test:biomechanics` → `Test Files 13 passed (13)`, `Tests 273 passed (268)`;
    `npm run type-check` = `tsgo --noEmit` (exit 0); `npm run type-check:tests` — 3 чужие ошибки в
    arm-тестах (`arm-variants.test.ts` 1, `arm-top-tier-residuals-2026-12-26.test.tsx` 2), наши файлы 0;
    `npm run verify:biomechanics` / `verify:apk-design` — OK (43 prod + HQ-валидация); валидатор `straight-punch` — OK;
@@ -259,7 +259,7 @@ activationNorm?, tensionNorm?, role? }] }`; из Hub не передаётся),
 ## 6. Источники фактов
 
 - `docs/biomechanics-execution-report.md` (отчёт: стек, guard, APK, риски; тесты: итерация 2 — 89,
-  после UI-волны — 9/129, финально — 13 файлов / 268 тестов; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/268).
+  после UI-волны — 9/129, финально — 13 файлов / 273 теста; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273).
 - `docs/BIOMECHANICS-REFERENCES-QUALITY-AUDIT-2026-12-25.md` (аудит референсов: `DeekFit/DeekWeb` —
   Dart HTTP-клиент, не фитнес; `BODYBUILDING-POSES-DETECTION` — Python/CV-прототип; `workout-free`
   отклонён).

@@ -221,7 +221,7 @@ LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST`); `JointKey` в `types.ts` — совме�
 - [ ] `active_joints`/`jointCurves`/`muscle_bundles` проходят `validateExerciseConfig`.
 - [ ] `exercises.json` перегенерирован, `src`/`public` синхронны, `MUSCLE_CATALOG` и манифест
       синхронны.
-- [ ] `verify:biomechanics` (Rust CLI), `test:biomechanics` (13 файлов / 268 тестов), `type-check` (tsgo),
+- [ ] `verify:biomechanics` (Rust CLI), `test:biomechanics` (13 файлов / 273 теста), `type-check` (tsgo),
       Prettier, `git diff --check` зелёные; guard не ослаблен; атрибуция Open Anatomy (CC BY 4.0) сохранена.
 - [ ] В отчёте честно перечислено, какие суставы/DOF/пучки остаются только каталогом, а HQ-Heatmap —
       групповой (41 группа, часть proposed-групп без меша).
