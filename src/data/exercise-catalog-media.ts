@@ -3,17 +3,20 @@
  * Сгенерировано scripts/build-exercise-catalog-media-data.mjs из assets-src/exercise-catalog-media/manifest.json.
  * Внешних URL здесь нет (sourceUrl остаётся только в manifest.json).
  */
-export type CatalogExerciseMediaKind = 'namnq' | 'talktofit' | 'photos';
+export type CatalogExerciseMediaKind = 'namnq' | 'talktofit' | 'brick' | 'clip' | 'photos';
 export interface CatalogExerciseMediaRef {
   kind: CatalogExerciseMediaKind;
   ref: string;
   video?: string;
   photos?: string[];
+  variant?: boolean;
+  note?: string;
+  noteEn?: string;
 }
 export interface CatalogExerciseMediaAssetMetadata {
   bytes: number;
   sha256: string;
-  kind: 'namnq' | 'librefit' | 'talktofit';
+  kind: 'namnq' | 'librefit' | 'talktofit' | 'brick' | 'clip';
   width?: number;
   height?: number;
   durationSec?: number;
@@ -21,6 +24,101 @@ export interface CatalogExerciseMediaAssetMetadata {
 }
 export const EXERCISE_CATALOG_MEDIA_BASE = '/exercise-catalog-media';
 export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerciseMediaAssetMetadata> = {
+  'brick/barbell-clean-pull.mp4': {
+    bytes: 108971,
+    sha256: '00fd11c6d0bd212b06e5ca61cde93c292f4924ef88a7afd789bd0a48f2fb8cdd',
+    kind: 'brick',
+    width: 720,
+    height: 720,
+    durationSec: 3.6,
+    attribution: 'Brick — brickgym.app (3D exercise animation; no watermark)',
+  },
+  'brick/barbell-pin-press.mp4': {
+    bytes: 71393,
+    sha256: '850dee678ac6045e4a25228d16fc7492440871594ab4df280dcd6d91cb3e125d',
+    kind: 'brick',
+    width: 720,
+    height: 720,
+    durationSec: 3.4,
+    attribution: 'Brick — brickgym.app (3D exercise animation; no watermark)',
+  },
+  'brick/dumbbell-farmers-hold.mp4': {
+    bytes: 33382,
+    sha256: '43aa752da5e4b2305360903cc401efa3bcb9dc249e9b628efbc765aa11896789',
+    kind: 'brick',
+    width: 720,
+    height: 720,
+    durationSec: 3.2,
+    attribution: 'Brick — brickgym.app (3D exercise animation; no watermark)',
+  },
+  'brick/dumbbell-farmers-walk.mp4': {
+    bytes: 54069,
+    sha256: '6368d2a14f0c95bc772d52c06ce7ae61658eb29adb5b74abda66cf4dc2694aa5',
+    kind: 'brick',
+    width: 720,
+    height: 720,
+    durationSec: 1.3,
+    attribution: 'Brick — brickgym.app (3D exercise animation; no watermark)',
+  },
+  'brick/kettlebell-alternating-renegade-row.mp4': {
+    bytes: 77652,
+    sha256: '17678e38b2aaf8a0827b07e3f8beb523238e31136ec4c66e2ee78be58150da5a',
+    kind: 'brick',
+    width: 720,
+    height: 720,
+    durationSec: 5.6,
+    attribution: 'Brick — brickgym.app (3D exercise animation; no watermark)',
+  },
+  'clip/car_deadlift_side_scl.mp4': {
+    bytes: 1737599,
+    sha256: 'c82e6918fe80960e554b6824984824991945fd97885cae2c8c34ed5c5997f4a1',
+    kind: 'clip',
+    width: 854,
+    height: 480,
+    durationSec: 7.96,
+    attribution:
+      'Rutube: «Российский этап Strongman Champion League «Богатыри мира» в Петрозаводске» — Смартфоны для всех (реальный фрагмент 37.5–45.5 с, без звука; атрибуция сохранена)',
+  },
+  'clip/keg_toss_odysee.mp4': {
+    bytes: 2290755,
+    sha256: 'e00df3a3c74b72c49a7ddf1dab975db5a7f322db5a1ec5ad3899f4f79e5e123e',
+    kind: 'clip',
+    width: 608,
+    height: 1080,
+    durationSec: 6.2,
+    attribution:
+      'Odysee: «some keg toss for conditioning after a strongman day #shorts #kegtoss #strongman #highlandgames» — @GreenHornMotorSports (Odysee) (реальный фрагмент 3.2–9.4 с, без звука; атрибуция сохранена)',
+  },
+  'clip/manhood_stone_overbar_ia.mp4': {
+    bytes: 1052453,
+    sha256: '55c987c2fde3d56438731b4559f34a1f448b5fc99090f2fdfbfbe394b7f3be5c',
+    kind: 'clip',
+    width: 1280,
+    height: 540,
+    durationSec: 7.01,
+    attribution:
+      'Internet Archive: «2017 Arnold Strongman Classic — Manhood Stone (Rogue Record Breakers)» — Internet Archive (archive.org/details/2017ArnoldStrongmanClassicWeightOverBar4K) (реальный фрагмент 35.5–42.5 с, без звука; атрибуция сохранена)',
+  },
+  'clip/stone_shoulder_asc_ia.mp4': {
+    bytes: 1175955,
+    sha256: '93d33f35c14c1633bb18dc468febd0d0d6199f23f076b4c9a5af9ab72ab9f34b',
+    kind: 'clip',
+    width: 960,
+    height: 540,
+    durationSec: 8.6,
+    attribution:
+      'Internet Archive: «2024 ARNOLD STRONGMAN CLASSIC DAY 2 FULL EVENT — Event 5 Stone Medley» — Internet Archive (archive.org/details/2024-03-02-10-25-22) (реальный фрагмент 5:16:27–5:16:36 (18987–18996 с стрима), без звука; атрибуция сохранена)',
+  },
+  'clip/truck_pull_tula.mp4': {
+    bytes: 1473273,
+    sha256: 'a5a0d04062a9872040c0f8e15c99bc6f52bd0180d6296ee76df9dcb07f1be58e',
+    kind: 'clip',
+    width: 848,
+    height: 480,
+    durationSec: 7.96,
+    attribution:
+      'Rutube: «Силачи-экстремалы протащили на себе 15-тонную фуру» — телеканал «Первый Тульский» (реальный фрагмент 6.5–14.5 с, без звука; атрибуция сохранена)',
+  },
   'namnq/45-degree-leg-press-calf-raise.mp4': {
     bytes: 757410,
     sha256: '4b986a6c86916f7044c3381e2577024524eb2b305994a466606b2cce1b76f38d',
@@ -5389,7 +5487,7 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
       'TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)',
   },
 };
-export const EXERCISE_CATALOG_MEDIA_TOTAL = 501;
+export const EXERCISE_CATALOG_MEDIA_TOTAL = 512;
 export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef> = {
   ab_rollout: { kind: 'namnq', ref: 'abdominal-barbell-rollouts', video: 'namnq/abdominal-barbell-rollouts.mp4' },
   ab_wheel: { kind: 'photos', ref: 'Ab_Roller', photos: ['photos/ab_wheel/0.webp', 'photos/ab_wheel/1.webp'] },
@@ -5403,6 +5501,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     ref: 'Atlas_Stones',
     photos: ['photos/atlas_stone_load/0.webp', 'photos/atlas_stone_load/1.webp'],
   },
+  atlas_stone_over_bar: { kind: 'clip', ref: 'manhood_stone_overbar_ia', video: 'clip/manhood_stone_overbar_ia.mp4' },
   axle_deadlift: {
     kind: 'photos',
     ref: 'Axle_Deadlift',
@@ -5652,6 +5751,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     ref: 'Car_Deadlift',
     photos: ['photos/car_deadlift_18/0.webp', 'photos/car_deadlift_18/1.webp'],
   },
+  car_deadlift_side: { kind: 'clip', ref: 'car_deadlift_side_scl', video: 'clip/car_deadlift_side_scl.mp4' },
   cat_cow: { kind: 'talktofit', ref: 'cat-camel', video: 'talktofit/cat-camel.mp4' },
   chinup: { kind: 'namnq', ref: 'chin-up', video: 'namnq/chin-up.mp4' },
   circus_db_press: {
@@ -5671,6 +5771,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     photos: ['photos/clean_deadlift/0.webp', 'photos/clean_deadlift/1.webp'],
   },
   clean_pull: { kind: 'photos', ref: 'Clean_Pull', photos: ['photos/clean_pull/0.webp', 'photos/clean_pull/1.webp'] },
+  clean_pull_v2: { kind: 'brick', ref: 'barbell-clean-pull', video: 'brick/barbell-clean-pull.mp4' },
   clean_shrug: {
     kind: 'photos',
     ref: 'Clean_Shrug',
@@ -5837,12 +5938,21 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
   },
   face_pull: { kind: 'namnq', ref: 'cable-face-pull', video: 'namnq/cable-face-pull.mp4' },
   face_pull_sh: { kind: 'talktofit', ref: 'cable-rope-face-pulls', video: 'talktofit/cable-rope-face-pulls.mp4' },
+  farmer_hold: { kind: 'brick', ref: 'dumbbell-farmers-hold', video: 'brick/dumbbell-farmers-hold.mp4' },
   farmer_walk: { kind: 'namnq', ref: 'farmers-walk', video: 'namnq/farmers-walk.mp4' },
   farmer_walk_v2: { kind: 'talktofit', ref: 'dumbbell-farmer-carry', video: 'talktofit/dumbbell-farmer-carry.mp4' },
   farmers_walk: {
     kind: 'photos',
     ref: 'Farmers_Walk',
     photos: ['photos/farmers_walk/0.webp', 'photos/farmers_walk/1.webp'],
+  },
+  farmers_walk_heavy: {
+    kind: 'brick',
+    ref: 'dumbbell-farmers-walk',
+    video: 'brick/dumbbell-farmers-walk.mp4',
+    variant: true,
+    note: 'прогулка фермера с гантелями (база)',
+    noteEn: 'dumbbell farmer walk (base)',
   },
   fire_hydrant: { kind: 'namnq', ref: 'fire-hydrant-circles', video: 'namnq/fire-hydrant-circles.mp4' },
   flutter_kick: {
@@ -5998,6 +6108,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
   kb_tgu: { kind: 'talktofit', ref: 'kettlebell-turkish-get-up', video: 'talktofit/kettlebell-turkish-get-up.mp4' },
   kb_windmill: { kind: 'talktofit', ref: 'kettlebell-windmill', video: 'talktofit/kettlebell-windmill.mp4' },
   keg_load: { kind: 'photos', ref: 'Keg_Load', photos: ['photos/keg_load/0.webp', 'photos/keg_load/1.webp'] },
+  keg_toss: { kind: 'clip', ref: 'keg_toss_odysee', video: 'clip/keg_toss_odysee.mp4' },
   kelso_shrug: {
     kind: 'photos',
     ref: 'Middle_Back_Shrug',
@@ -6147,6 +6258,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     photos: ['photos/muscle_snatch/0.webp', 'photos/muscle_snatch/1.webp'],
   },
   muscle_up: { kind: 'photos', ref: 'Muscle_Up', photos: ['photos/muscle_up/0.webp', 'photos/muscle_up/1.webp'] },
+  natural_stone_shoulder: { kind: 'clip', ref: 'stone_shoulder_asc_ia', video: 'clip/stone_shoulder_asc_ia.mp4' },
   neck_extension: {
     kind: 'photos',
     ref: 'Lying_Face_Down_Plate_Neck_Resistance',
@@ -6216,6 +6328,15 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
   pause_squat: { kind: 'talktofit', ref: 'pause-squat', video: 'talktofit/pause-squat.mp4' },
   pec_deck: { kind: 'namnq', ref: 'pec-dec', video: 'namnq/pec-dec.mp4' },
   pendulum_squat: { kind: 'talktofit', ref: 'pendulum-squat-v-squat', video: 'talktofit/pendulum-squat-v-squat.mp4' },
+  pin_press: { kind: 'brick', ref: 'barbell-pin-press', video: 'brick/barbell-pin-press.mp4' },
+  pin_press_high: {
+    kind: 'brick',
+    ref: 'barbell-pin-press',
+    video: 'brick/barbell-pin-press.mp4',
+    variant: true,
+    note: 'высота упоров варьируется (Brick pin press)',
+    noteEn: 'pin height varies (Brick pin press)',
+  },
   pinwheel_curl: { kind: 'talktofit', ref: 'cross-body-hammer-curl', video: 'talktofit/cross-body-hammer-curl.mp4' },
   pistol_squat: {
     kind: 'photos',
@@ -6322,6 +6443,14 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
   rear_delt_fly_v2: { kind: 'talktofit', ref: 'dumbbell-rear-delt-fly', video: 'talktofit/dumbbell-rear-delt-fly.mp4' },
   rear_delt_machine: { kind: 'namnq', ref: 'machine-reverse-fly', video: 'namnq/machine-reverse-fly.mp4' },
   rear_delt_machine_v2: { kind: 'talktofit', ref: 'reverse-pec-deck', video: 'talktofit/reverse-pec-deck.mp4' },
+  renegade_row: {
+    kind: 'brick',
+    ref: 'kettlebell-alternating-renegade-row',
+    video: 'brick/kettlebell-alternating-renegade-row.mp4',
+    variant: true,
+    note: 'с гирями попеременно (у нас гантели)',
+    noteEn: 'alternating kettlebells (catalog uses dumbbells)',
+  },
   reverse_curl_cable: {
     kind: 'talktofit',
     ref: 'cable-bar-reverse-grip-curl',
@@ -6618,6 +6747,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     ref: 'machine-cable-v-bar-push-downs',
     video: 'talktofit/machine-cable-v-bar-push-downs.mp4',
   },
+  truck_pull: { kind: 'clip', ref: 'truck_pull_tula', video: 'clip/truck_pull_tula.mp4' },
   trx_chest_press: { kind: 'talktofit', ref: 'suspension-chest-press', video: 'talktofit/suspension-chest-press.mp4' },
   trx_hamstring_curl: {
     kind: 'talktofit',

@@ -26,8 +26,8 @@ const MANIFEST_PATH = path.join(SRC, 'manifest.json');
 const SUMS_PATH = path.join(SRC, 'SHA256SUMS');
 const GEN_SCRIPT = path.join(ROOT, 'scripts', 'build-exercise-catalog-media-data.mjs');
 const UI_DATA_FILE = 'src/data/exercise-catalog-media.ts';
-const ASSET_KINDS = new Set(['namnq', 'librefit', 'talktofit']);
-const SAFE_REL = /^(namnq|photos|talktofit)\/[A-Za-z0-9._/-]+$/;
+const ASSET_KINDS = new Set(['namnq', 'librefit', 'talktofit', 'brick', 'clip']);
+const SAFE_REL = /^(namnq|photos|talktofit|brick|clip)\/[A-Za-z0-9._/-]+$/;
 const MAX_REMOTE_BYTES = 8 * 1024 * 1024;
 
 const args = new Set(process.argv.slice(2));
@@ -83,7 +83,14 @@ function checkManifest(m) {
   const exercises = m.exercises || {};
   const refs = new Set();
   for (const [id, ex] of Object.entries(exercises)) {
-    if (!ex || (ex.kind !== 'namnq' && ex.kind !== 'talktofit' && ex.kind !== 'photos')) {
+    if (
+      !ex ||
+      (ex.kind !== 'namnq' &&
+        ex.kind !== 'talktofit' &&
+        ex.kind !== 'brick' &&
+        ex.kind !== 'clip' &&
+        ex.kind !== 'photos')
+    ) {
       errors.push(`exercise ${id}: неверный kind`);
       continue;
     }
@@ -96,6 +103,14 @@ function checkManifest(m) {
         errors.push(`exercise ${id}: видео ${ex.video}`);
       if (!assets[ex.video]) errors.push(`exercise ${id}: нет ассета ${ex.video}`);
       refs.add(ex.video);
+    } else if (ex.kind === 'brick') {
+      if (!isSafeRel(ex.video) || ex.video !== `brick/${ex.ref}.mp4`) errors.push(`exercise ${id}: видео ${ex.video}`);
+      if (!assets[ex.video]) errors.push(`exercise ${id}: нет ассета ${ex.video}`);
+      refs.add(ex.video);
+    } else if (ex.kind === 'clip') {
+      if (!isSafeRel(ex.video) || ex.video !== `clip/${ex.ref}.mp4`) errors.push(`exercise ${id}: видео ${ex.video}`);
+      if (!assets[ex.video]) errors.push(`exercise ${id}: нет ассета ${ex.video}`);
+      refs.add(ex.video);
     } else {
       if (!Array.isArray(ex.photos) || ex.photos.length < 1 || ex.photos.length > 2)
         errors.push(`exercise ${id}: photos 1..2`);
@@ -105,6 +120,7 @@ function checkManifest(m) {
         refs.add(p);
       }
     }
+    if (ex.variant && (!ex.note || !ex.noteEn)) errors.push(`exercise ${id}: variant без note/noteEn`);
   }
   const disk = [];
   const walk = (dir, base = '') => {
@@ -148,7 +164,8 @@ function checkManifest(m) {
     if (/\.mp4$/i.test(rel)) {
       if (buf.length < 12 || buf.toString('ascii', 4, 8) !== 'ftyp') errors.push(`asset ${rel}: нет MP4 ftyp`);
       if (!finitePositive(a.durationSec)) errors.push(`asset ${rel}: нет durationSec`);
-      if (a.kind !== 'namnq' && a.kind !== 'talktofit') errors.push(`asset ${rel}: видео kind ${a.kind}`);
+      if (a.kind !== 'namnq' && a.kind !== 'talktofit' && a.kind !== 'brick' && a.kind !== 'clip')
+        errors.push(`asset ${rel}: видео kind ${a.kind}`);
     } else if (/\.webp$/i.test(rel)) {
       if (buf.length < 12 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP')
         errors.push(`asset ${rel}: нет WebP RIFF/WEBP`);
@@ -270,10 +287,10 @@ async function pullUpstream(m) {
         continue;
       }
     }
-    if (a.kind === 'talktofit') {
+    if (a.kind === 'talktofit' || a.kind === 'clip') {
       failed++;
       console.error(
-        `[exercise-catalog-media] ${rel}: TalkToFit-клип рендерится локально (ttf-render) — положите файл в assets-src/exercise-catalog-media`,
+        `[exercise-catalog-media] ${rel}: ${a.kind === 'talktofit' ? 'TalkToFit-клип рендерится локально (ttf-render)' : 'clip — локальный видеофрагмент (Rutube/Odysee/IA)'} — положите файл в assets-src/exercise-catalog-media`,
       );
       continue;
     }
@@ -289,7 +306,7 @@ async function pullUpstream(m) {
       if (cl > MAX_REMOTE_BYTES) throw new Error(`слишком большой файл: ${cl} B`);
       const src = Buffer.from(await res.arrayBuffer());
       let out;
-      if (a.kind === 'namnq') out = src;
+      if (a.kind === 'namnq' || a.kind === 'brick') out = src;
       else if (a.kind === 'talktofit') throw new Error('TalkToFit-клип рендерится локально — источник .bin, не MP4');
       else {
         const img = await loadImage(src);

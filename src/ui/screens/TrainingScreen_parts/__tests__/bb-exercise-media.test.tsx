@@ -135,4 +135,21 @@ describe('ExerciseMedia (основной каталог): видео namnq / 2 
       window.removeEventListener('training-open-tab', listener);
     }
   });
+
+  it('clip: реальный видеофрагмент (Rutube/Odysee) — подпись с атрибуцией, data-kind="clip"', () => {
+    const { container } = render(<ExerciseMedia exerciseId="truck_pull" exerciseName="Тяга грузовика" />);
+    expect(q(container, '[data-bb="exercise-media"]')?.getAttribute('data-kind')).toBe('clip');
+    const v = q<HTMLVideoElement>(container, '[data-bb="exercise-media-video"]')!;
+    expect(v.getAttribute('src')).toBe('/exercise-catalog-media/clip/truck_pull_tula.mp4');
+    expect(v.muted).toBe(true);
+    expect(v.loop).toBe(true);
+    expect(v.getAttribute('preload')).toBe('none');
+    expect(v.getAttribute('width')).toBe('848');
+    expect(v.getAttribute('height')).toBe('480');
+    expect(v.getAttribute('aria-label')).toContain('Видео-демонстрация');
+    const caption = q(container, '[data-bb="exercise-media-caption"]')?.textContent || '';
+    expect(caption).toContain('Rutube');
+    expect(caption).toContain('не эталон техники');
+    expect(container.innerHTML).not.toMatch(/https?:\/\//);
+  });
 });

@@ -37,17 +37,20 @@ function buildTs(m) {
   );
   lines.push(' * Внешних URL здесь нет (sourceUrl остаётся только в manifest.json).');
   lines.push(' */');
-  lines.push("export type CatalogExerciseMediaKind = 'namnq' | 'talktofit' | 'photos';");
+  lines.push("export type CatalogExerciseMediaKind = 'namnq' | 'talktofit' | 'brick' | 'clip' | 'photos';");
   lines.push('export interface CatalogExerciseMediaRef {');
   lines.push('  kind: CatalogExerciseMediaKind;');
   lines.push('  ref: string;');
   lines.push('  video?: string;');
   lines.push('  photos?: string[];');
+  lines.push('  variant?: boolean;');
+  lines.push('  note?: string;');
+  lines.push('  noteEn?: string;');
   lines.push('}');
   lines.push('export interface CatalogExerciseMediaAssetMetadata {');
   lines.push('  bytes: number;');
   lines.push('  sha256: string;');
-  lines.push("  kind: 'namnq' | 'librefit' | 'talktofit';");
+  lines.push("  kind: 'namnq' | 'librefit' | 'talktofit' | 'brick' | 'clip';");
   lines.push('  width?: number;');
   lines.push('  height?: number;');
   lines.push('  durationSec?: number;');
@@ -78,7 +81,14 @@ function buildTs(m) {
     const obj =
       e.kind === 'photos'
         ? { kind: e.kind, ref: e.ref, photos: e.photos }
-        : { kind: e.kind, ref: e.ref, video: e.video };
+        : {
+            kind: e.kind,
+            ref: e.ref,
+            video: e.video,
+            ...(e.variant ? { variant: true } : {}),
+            ...(e.note ? { note: e.note } : {}),
+            ...(e.noteEn ? { noteEn: e.noteEn } : {}),
+          };
     lines.push(`  ${id}: ${JSON.stringify(obj)},`);
   }
   lines.push('};');

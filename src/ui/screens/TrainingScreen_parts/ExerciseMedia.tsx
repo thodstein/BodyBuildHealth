@@ -157,15 +157,21 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({
     </button>
   ) : null;
 
-  if ((ref.kind === 'namnq' || ref.kind === 'talktofit') && ref.video) {
-    const is3d = ref.kind === 'talktofit';
+  if ((ref.kind === 'namnq' || ref.kind === 'talktofit' || ref.kind === 'brick' || ref.kind === 'clip') && ref.video) {
+    const is3d = ref.kind === 'talktofit' || ref.kind === 'brick';
     const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[ref.video];
     const videoSrc = `${EXERCISE_CATALOG_MEDIA_BASE}/${ref.video}`;
     const width = meta?.width || 720;
     const height = meta?.height || 720;
-    const caption = is3d
-      ? '3D-анимация · TalkToFit 3D Exercises (MIT) · 720×720 · не эталон техники'
-      : 'Видео-демонстрация · namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated) · не эталон техники';
+    const variantNote = ref.variant && ref.note ? ` · базовая демонстрация: ${ref.note}` : '';
+    const caption =
+      ref.kind === 'talktofit'
+        ? `3D-анимация · TalkToFit 3D Exercises (MIT) · 720×720${variantNote} · не эталон техники`
+        : ref.kind === 'brick'
+          ? `3D-анимация · Brick (brickgym.app) · 720×720${variantNote} · не эталон техники`
+          : ref.kind === 'clip'
+            ? `${meta?.attribution || 'Реальный видеофрагмент'}${variantNote} · не эталон техники`
+            : `Видео-демонстрация · namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated)${variantNote} · не эталон техники`;
     return (
       <div data-bb="exercise-media" data-kind={ref.kind} data-ex-id={id}>
         <div ref={wrapRef} style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>

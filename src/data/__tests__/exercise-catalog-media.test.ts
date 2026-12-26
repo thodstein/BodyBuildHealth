@@ -22,7 +22,9 @@ describe('exercise-catalog-media: медиа основного каталога
     expect(EXERCISE_CATALOG_MEDIA_TOTAL).toBe(ids.length);
     expect(ids.length).toBeGreaterThan(300);
     const catalogIds = new Set(EXERCISE_CATALOG_FULL.map((e) => e.id));
-    const video = ids.filter((id) => ['namnq', 'talktofit'].includes(EXERCISE_CATALOG_MEDIA_MAP[id].kind));
+    const video = ids.filter((id) =>
+      ['namnq', 'talktofit', 'brick', 'clip'].includes(EXERCISE_CATALOG_MEDIA_MAP[id].kind),
+    );
     const ttf = ids.filter((id) => EXERCISE_CATALOG_MEDIA_MAP[id].kind === 'talktofit');
     const photos = ids.filter((id) => EXERCISE_CATALOG_MEDIA_MAP[id].kind === 'photos');
     expect(video.length).toBeGreaterThanOrEqual(250);
@@ -31,6 +33,10 @@ describe('exercise-catalog-media: медиа основного каталога
     for (const id of ids) {
       expect(catalogIds.has(id), `${id}: нет в EXERCISE_CATALOG_FULL`).toBe(true);
       const r = EXERCISE_CATALOG_MEDIA_MAP[id];
+      if (r.variant) {
+        expect(r.note, id).toBeTruthy();
+        expect(r.noteEn, id).toBeTruthy();
+      }
       if (r.kind === 'namnq') {
         expect(r.video, id).toMatch(/^namnq\/.+\.mp4$/);
         const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[r.video!];
@@ -45,6 +51,20 @@ describe('exercise-catalog-media: медиа основного каталога
         expect(meta.height, id).toBe(720);
         expect(meta.durationSec, id).toBeGreaterThan(0);
         expect(meta.attribution, id).toMatch(/TalkToFit/i);
+      } else if (r.kind === 'brick') {
+        expect(r.video, id).toBe(`brick/${r.ref}.mp4`);
+        const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[r.video!];
+        expect(meta, `${id}: нет метаданных ${r.video}`).toBeTruthy();
+        expect(meta.kind, id).toBe('brick');
+        expect(meta.width, id).toBe(720);
+        expect(meta.height, id).toBe(720);
+        expect(meta.durationSec, id).toBeGreaterThan(0);
+        expect(meta.attribution, id).toMatch(/Brick/i);
+      } else if (r.kind === 'clip') {
+        expect(r.video, id).toBe(`clip/${r.ref}.mp4`);
+        const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[r.video!];
+        expect(meta, `${id}: нет метаданных ${r.video}`).toBeTruthy();
+        expect(meta.kind, id).toBe('clip');
       } else {
         expect(r.photos?.length, id).toBeGreaterThanOrEqual(1);
         for (const p of r.photos || []) {
@@ -73,6 +93,26 @@ describe('exercise-catalog-media: медиа основного каталога
       expect(meta.durationSec).toBeGreaterThan(0);
       expect(meta.attribution).toMatch(/TalkToFit/i);
       expect(meta.attribution).toMatch(/MIT/);
+    }
+  });
+
+  it('Brick 3D: каждый клип 720×720 / brickgym.app / durationSec>0 и используется в маппинге', () => {
+    const brickAssets = Object.entries(EXERCISE_CATALOG_MEDIA_ASSET_METADATA).filter(([, m]) => m.kind === 'brick');
+    expect(brickAssets.length).toBeGreaterThan(0);
+    const used = new Set(
+      Object.values(EXERCISE_CATALOG_MEDIA_MAP)
+        .filter((r) => r.kind === 'brick' && r.video)
+        .map((r) => r.video!),
+    );
+    expect(used.size).toBe(brickAssets.length);
+    for (const [rel, meta] of brickAssets) {
+      expect(rel).toMatch(/^brick\/[A-Za-z0-9._-]+\.mp4$/);
+      expect(used.has(rel), `${rel}: не используется`).toBe(true);
+      expect(meta.width).toBe(720);
+      expect(meta.height).toBe(720);
+      expect(meta.durationSec).toBeGreaterThan(0);
+      expect(meta.attribution).toMatch(/Brick/i);
+      expect(meta.attribution).toMatch(/brickgym\.app/i);
     }
   });
 
