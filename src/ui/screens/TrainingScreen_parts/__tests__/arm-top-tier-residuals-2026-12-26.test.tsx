@@ -144,8 +144,24 @@ describe('ARM остаток 26.12: PED-консоль и заметки', () =>
     const plan = makePlan() as any;
     const exName = plan.weeks[0].sessions[0].exercises[0].name;
     saveArmAnnotations([
-      { id: 'n1', week: 1, sessionIndex: 0, exerciseName: exName, kind: 'note', text: 'первая' },
-      { id: 'n2', week: 1, sessionIndex: 0, exerciseName: exName, kind: 'note', text: 'вторая' },
+      {
+        id: 'n1',
+        week: 1,
+        sessionIndex: 0,
+        exerciseName: exName,
+        kind: 'note',
+        text: 'первая',
+        createdAt: '2026-12-26T00:00:00.000Z',
+      },
+      {
+        id: 'n2',
+        week: 1,
+        sessionIndex: 0,
+        exerciseName: exName,
+        kind: 'note',
+        text: 'вторая',
+        createdAt: '2026-12-26T00:00:00.000Z',
+      },
     ]);
     render(<ArmAnnotationsPanel plan={plan} lines={[]} defaultOpen />);
     expect(document.querySelectorAll('[data-arm="annotation-row"]').length).toBe(2);

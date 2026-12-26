@@ -174,6 +174,13 @@ async function run() {
         content:
           '*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}',
       });
+      // Кросс-платформенная детерминированность шрифта: на Windows стек --font-main
+      // резолвится в Segoe UI, на Linux (CI) — в DejaVu Sans, из-за чего один и тот же
+      // baseline даёт разный layout. Для visual QA фиксируем метрически совместимую
+      // пару Arial / Liberation Sans (Liberation Sans есть на ubuntu-latest).
+      await page.addStyleTag({
+        content: "html{--font-main:Arial,'Liberation Sans',sans-serif!important}",
+      });
       await page.waitForTimeout(500);
       for (const theme of THEMES) {
         await page.evaluate((v) => {

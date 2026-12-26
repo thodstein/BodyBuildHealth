@@ -361,16 +361,17 @@ describe('Plan-aware Coach: данные и план', () => {
     ).toBeUndefined();
   });
 
-  it('validation errors → coach_validation_errors warn, самый высокий приоритет', () => {
+  it('живые ошибки валидации → coach_validation_errors warn, самый высокий приоритет (снимок игнорируется)', () => {
     const plan = basePlan({
-      validation: { ok: false, warnings: [], errors: ['Нед 1: ошибка A', 'Нед 2: ошибка B'] },
+      weeksData: [week(1), week(1)], // дубль недели — живая ошибка checkStrengthSportPlanLive
+      validation: { ok: true, warnings: [], errors: [] }, // устаревший снимок не должен скрывать ошибку
       usedPlaceholderWorkMax: ['snatch'],
     });
     const rep = buildPlanCoach(plan, { logs: [goodLog()], nowMs: NOW });
     expect(rep.tips[0].id).toBe('coach_validation_errors');
     expect(rep.tips[0].severity).toBe('warn');
-    expect(rep.tips[0].text).toContain('Нед 1: ошибка A');
-    expect(rep.tips[0].text).toContain('Нед 2: ошибка B');
+    expect(rep.tips[0].text).toContain('дубль номера недели 1');
+    expect(rep.tips[0].source).toContain('strength-sport-plan-validate.engine.ts');
   });
 });
 
@@ -753,7 +754,7 @@ describe('Plan-aware Coach: журнал сессий', () => {
 describe('Plan-aware Coach: сортировка, детерминизм, иммутабельность, честность исходника', () => {
   it('tips отсортированы по priority и id; counts/summary согласованы; повторный вызов детерминирован', () => {
     const plan = basePlan({
-      validation: { ok: false, warnings: [], errors: ['Ошибка'] },
+      weeksData: [week(1), week(1)], // живая ошибка валидации (дубль недели)
       usedPlaceholderWorkMax: ['snatch'],
       ratioWarnings: [
         {

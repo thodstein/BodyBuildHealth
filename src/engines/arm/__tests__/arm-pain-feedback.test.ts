@@ -35,7 +35,6 @@ function mk(over: Partial<ArmPainCheckin> = {}): ArmPainCheckin {
 function mkDecision(over: Partial<ArmPainDecision> & Pick<ArmPainDecision, 'week'>): ArmPainDecision {
   return {
     id: over.id ?? `pd-${over.week}`,
-    week: over.week,
     dateIso: over.dateIso ?? '2026-01-06',
     action: over.action ?? 'decline',
     painAvgLast2: over.painAvgLast2 ?? null,

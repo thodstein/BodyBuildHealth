@@ -70,7 +70,8 @@ function buildPlanCoach(plan: StrengthSportPlan | null | undefined, opts?: PlanC
   `'Подсказки собраны из полей плана и журнала приложения (не автоправка весов, не медицинская рекомендация); часть параметров — эвристики/методика, РКИ в соревновательной ТА по большинству тем отсутствуют.'`
 - Импортируются существующие движки: `sessionLogAnalytics` (`strength-sport-session-runner.engine.ts`),
   `weeklyLoadVolatility` и `buildRecoveryTrends` (`strength-sport-trends.engine.ts`),
-  `scoreCheckin` (`strength-sport-planner-pro.engine.ts`). Их константы и пороги не копируются.
+  `scoreCheckin` (`strength-sport-planner-pro.engine.ts`),
+  `checkStrengthSportPlanLive` (`strength-sport-plan-validate.engine.ts`). Их константы и пороги не копируются.
 
 ## 3. Таблица правил
 
@@ -81,7 +82,7 @@ masters 60 → female 62 → log advisories 85 → log empty 90. Внутри р
 
 | id | Триггер (поле плана / журнала) | Текст | Severity · section · action | Источник (`path:line`) |
 |---|---|---|---|---|
-| `coach_validation_errors` | `plan.validation?.errors?.length > 0` | `Ошибки валидации плана: <errors.join(' · ')>` | warn · data · — | `strength-sport-finalize.engine.ts:420-429 · strength-sport.types.ts:467` |
+| `coach_validation_errors` | `checkStrengthSportPlanLive(plan).errors.length > 0` (живая проверка; снимок `plan.validation` игнорируется) | `Ошибки валидации плана: <errors.join(' · ')>` | warn · data · `params` «К параметрам» | `checkStrengthSportPlanLive(plan).errors; strength-sport-plan-validate.engine.ts:72-391` |
 | `coach_placeholder` | `plan.usedPlaceholderWorkMax?.length > 0` | формулировка builder: `ПМ не заданы/некорректны (<keys>) — веса считаются от placeholder-базы 60/80/100/120 (демо), а не от ваших максимумов; план не персональный.` | warn · data · `params` «К ПМ» | `strength-sport-builder.engine.ts:1693-1700 · strength-sport.types.ts:486` |
 | `coach_autoregulation` | `plan.autoregulation` и (`flags`/`advice` непусты или `level !== 'ok'`) | `Флаги: … . ↳ <advice> <note>`; `note` и `flags`/`advice` — поля движка | warn при `level==='high'` или `dangerous` в flags (priority 15), иначе info (22) · health · — | `strength-sport-ta-autoregulation.engine.ts:29-94 · strength-sport.types.ts:421-429,526` |
 | `coach_checkin` | `snap.checkinScore` конечен и `scoreCheckin` даёт `suggestDeload`, **или** последний `opts.checkins` даёт `suggestDeload` (балл дублируется в 5 шкал — та же эвристика planner-pro) | дословный warning `buildRecoveryTrends`: `Последний чек-ин в зоне «предложить делод» (5 шкал, эвристика приложения) — обсудите с тренером.` | warn · health · — (priority 70) | `strength-sport-planner-pro.engine.ts:135-140 · strength-sport-trends.engine.ts:207-209` |
@@ -182,7 +183,8 @@ interface StrengthPlanCoachCardProps {
   - `volumeAudit` high/low; `inolAudit` недели high/low + предупреждения сессий дословно;
   - `forecast`/`attemptBasis=projected` (и отсутствие подсказок без forecast);
   - peaking без даты (goal/phase) и с датой; `startDate > competitionDate`; strongman без контеста/с ивентами;
-  - validation errors (priority 5 первый), readiness (`assessed=false` info / `power_only` warn),
+  - живые validation errors (`checkStrengthSportPlanLive`, priority 5 первый; снимок `plan.validation` игнорируется),
+    readiness (`assessed=false` info / `power_only` warn),
     masters (в пределах капа info / выше капа warn builder), female flags (info, prompts slice 0..6, policy/iron/contraception),
     mock/meet warnings без дублей, autoregulation (high → warn, caution → info, ok → нет),
     checkin (низкий балл плана/последнего чек-ина → warn с текстом trends; высокий → нет),

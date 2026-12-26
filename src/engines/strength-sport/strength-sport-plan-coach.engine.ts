@@ -21,6 +21,7 @@ import type { StrengthSportInput, StrengthSportPlan } from './strength-sport.typ
 import { sessionLogAnalytics, type SSessionSetLog } from './strength-sport-session-runner.engine';
 import { buildRecoveryTrends, weeklyLoadVolatility } from './strength-sport-trends.engine';
 import { scoreCheckin } from './strength-sport-planner-pro.engine';
+import { checkStrengthSportPlanLive } from './strength-sport-plan-validate.engine';
 
 export type PlanCoachSeverity = 'warn' | 'info';
 export type PlanCoachSection = 'data' | 'plan' | 'volume' | 'taper' | 'meet' | 'health' | 'log';
@@ -132,8 +133,10 @@ export function buildPlanCoach(plan: StrengthSportPlan | null | undefined, opts?
     tips.push(tip);
   };
 
-  // 1. Ошибки валидации плана — самые приоритетные.
-  const validationErrors = Array.isArray(plan.validation?.errors) ? plan.validation!.errors : [];
+  // 1. Ошибки живой валидации текущего плана — самые приоритетные.
+  // Снимок plan.validation устаревает после ручных правок/пересборки, поэтому
+  // читаем checkStrengthSportPlanLive(plan).errors (контракт волны 15).
+  const validationErrors = checkStrengthSportPlanLive(plan).errors;
   if (validationErrors.length > 0) {
     push({
       id: 'coach_validation_errors',
@@ -142,7 +145,8 @@ export function buildPlanCoach(plan: StrengthSportPlan | null | undefined, opts?
       section: 'data',
       title: 'Ошибки валидации плана',
       text: `Ошибки валидации плана: ${validationErrors.join(' · ')}`,
-      source: 'strength-sport-finalize.engine.ts:420-429 · strength-sport.types.ts:467',
+      source: 'checkStrengthSportPlanLive(plan).errors; strength-sport-plan-validate.engine.ts:72-391',
+      action: stepAction('params', 'К параметрам'),
     });
   }
 

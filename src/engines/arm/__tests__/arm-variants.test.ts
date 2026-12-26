@@ -5,8 +5,8 @@ import {
   readArmVariantStore,
   syncArmVariantStores,
   writeArmVariantStore,
-  type ArmStoredVariant,
 } from '../arm-variants';
+import type { ArmPlan } from '../arm-types';
 
 function memStore(initial: Record<string, string> = {}, failOn?: { key: string; times?: number }) {
   const map = new Map(Object.entries(initial));
@@ -30,16 +30,19 @@ function memStore(initial: Record<string, string> = {}, failOn?: { key: string; 
   } as unknown as Storage & { map: Map<string, string> };
 }
 
-const plan = (sets = 3, week = 1) => ({
-  pattern: { id: 'p', name: 'P', schedule: [] },
-  weeks: [
-    {
-      week,
-      phase: 'accumulation',
-      sessions: [{ day: 1, sessionTag: 'TableHeavy', character: 'тяжёлая', exercises: [{ name: 'X', sets }] }],
-    },
-  ],
-});
+const plan = (sets = 3, week = 1) =>
+  ({
+    pattern: { id: 'p', name: 'P', schedule: [] },
+    weeks: [
+      {
+        week,
+        phase: 'accumulation',
+        sessions: [{ day: 1, sessionTag: 'TableHeavy', character: 'тяжёлая', exercises: [{ name: 'X', sets }] }],
+      },
+    ],
+    rotationMuscleVolume: {},
+    rationale: [],
+  }) as unknown as ArmPlan;
 
 describe('arm-variants — единое хранилище v2↔legacy', () => {
   it('читает legacy-варианты, добирает sets из плана и не теряет данные', () => {
@@ -63,10 +66,7 @@ describe('arm-variants — единое хранилище v2↔legacy', () => {
     const merged = readArmVariantStore(s);
     expect(merged).toHaveLength(1);
     const ok = writeArmVariantStore(
-      [
-        ...merged,
-        { id: 'v2', name: 'Новый', sets: 7, week: 2, savedAtIso: '2026-12-02', plan: plan(7, 2) } as ArmStoredVariant,
-      ],
+      [...merged, { id: 'v2', name: 'Новый', sets: 7, week: 2, savedAtIso: '2026-12-02', plan: plan(7, 2) }],
       s,
     );
     expect(ok).toBe(true);
