@@ -46,10 +46,11 @@
 | `car_deadlift_scl`       | `188432fd3eb0bdeab153b24aaa19093f` / «Смартфоны для всех»             | 18–26 с     | `car_deadlift_18`                             | Strongman Champion League «Богатыри мира», Петрозаводск (зелёная машина) |
 | `car_deadlift_side_scl`  | `188432fd3eb0bdeab153b24aaa19093f` / «Смартфоны для всех»             | 37.5–45.5 с | `car_deadlift_side`                           | тот же этап, крупный боковой план                                   |
 
-- **Бочка (`keg_load`, `keg_over_bar`, `keg_toss`)** — чистого источника 480p+ не найдено (Rutube-поиск
-  шумный; Dailymotion CDN `x3hhzmx` «The Mountain breaks keg toss world record» отдаёт 403/E030 на m3u8;
-  копия SCL 144p; портретные 206×426 и 310×640 слишком низкие; `atlas-overbar` перекрыт толпой) →
-  оставлены Brick-базы `sandbag_load` с `variant` и честными RU/EN-пояснениями.
+- **Бочка (`keg_load`, `keg_over_bar`, `keg_toss`)** — на момент волны 4 чистого источника 480p+ не найдено
+  (Rutube-поиск шумный; Dailymotion CDN `x3hhzmx` «The Mountain breaks keg toss world record» отдаёт 403/E030
+  на m3u8; копия SCL 144p; портретные 206×426 и 310×640 слишком низкие; `atlas-overbar` перекрыт толпой) →
+  оставались Brick-базы `sandbag_load` с `variant`; **закрыто в волне 5**: `keg_toss` (Odysee-клип),
+  `keg_over_bar`/`keg_load` — `variant` (см. `docs/TA-MEDIA-KEG-STONE-CLIPS-2026-12-26.md`).
 - **Не взято:** `car_deadlift` из SCL-копии 144p (заменено на 480p-копию `188432fd…`), `natural_stone_shoulder`
   (портретное 206×426), `atlas_stone_over_bar` (толпа перекрывает снаряд), `log_press` (Brick `log_lift`
   уже точный 3D-клип 720×720), клипы с наложенными титрами без возможности чистого кадра.
@@ -104,8 +105,8 @@
   ссылка (sourceUrl) — только в manifest.json.
 - `brick` — лицензия на сайте не заявлена (personal use), атрибуция сохранена; `talktofit` — MIT (модели
   и motion-данные из репозитория, рендер локальный); `namnq` — CC0 AI-синтетика.
-- Бочка осталась Brick-базой (`sandbag_load`, `variant`); при желании можно добавить реальный клип,
-  если найдётся чистый источник 480p+ без перекрытий.
+- Бочка закрыта в волне 5 (`keg_toss` — точный Odysee-клип, `keg_over_bar`/`keg_load` — `variant`); см.
+  `docs/TA-MEDIA-KEG-STONE-CLIPS-2026-12-26.md`.
 - Бандл 27.30 MiB (+8.33 MiB к волне Brick); полный `npm run build`/APK-замер не выполнялся (выполнены в
   волне 5: `docs/TA-MEDIA-KEG-STONE-CLIPS-2026-12-26.md`).
 - `scripts/render-exercise-videos.mjs` и `render:exercise-videos` — legacy (kind `motion` в схеме нет).

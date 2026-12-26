@@ -145,10 +145,12 @@
   (prepare/build/release; publish skipped): debug APK 268.19 MiB, release APK 257.36 MiB, AAB 244.36 MiB,
   web-bundle 225.29 MiB; `apksigner` v2 OK, `zipalign -c 4` OK, `versionName 3.0.50` / `versionCode 3000050`;
   183/183 `exercise-media` совпали с манифестом в debug, release, AAB и web-bundle.
+- Финальный конфиг `org.gradle.jvmargs=-Xmx4096m` (коммит `7069e1e00`) → CI `android-apk.yml`
+  (`publish=false`, run `51903111684`) → **success** (prepare/build/release, publish skipped).
 - `bundleRelease` OOM fix: первый CI run `51894648697` упал в `AabFlinger` при `-Xmx1536m`; в
-  `android/gradle.properties` поднято до `-Xmx4096m -XX:MaxMetaspaceSize=512m` (коммит `977e2b246`);
-  локальный `gradlew bundleRelease assembleRelease` — BUILD SUCCESSFUL (4m), AAB 255.29 MiB / release APK
-  268.3 MiB.
+  `android/gradle.properties` установлено `org.gradle.jvmargs=-Xmx4096m` (коммиты `977e2b246` →
+  `7069e1e00`); локальный `gradlew bundleRelease assembleRelease` — BUILD SUCCESSFUL (4m), AAB 255.29 MiB /
+  release APK 268.3 MiB; финальный конфиг подтверждён CI run `51903111684`.
 - `npx prettier --check` по изменённым коду/тестам/скриптам/навыку → clean (`docs/` в `.prettierignore`);
   `git diff --check` → clean.
 
@@ -179,13 +181,14 @@
   `librefit` полностью выведены из бандла и схемы (kind `namnq|brick|talktofit|clip` + `poster`).
 - Бандл 31.49 MiB (+4.19 MiB к волне 4 — 3 новых клипа и удаление `atlas_stones`); полный `npm run build`
   и локальный debug APK проверены (26.12.2026): `dist` 840 файлов / 348.43 MiB, APK 252.35 MiB (1999
-  записей), 183/183 медиа-ассета совпали с манифестом по sha256. Старый APK (25.12.2026, 141.69 MiB)
-  не содержал `exercise-media`; прирост +110.66 MiB — весь текущий ассетный набор (медиа 31.49 + каталог
+  записей), 183/183 медиа-ассета совпали с манифестом по sha256. Старый локальный debug APK (25.12.2026,
+  141.69 MiB; бэкап в `%TEMP%`, не релизный ассет) не содержал `exercise-media`; прирост +110.66 MiB — весь
+  текущий ассетный набор (медиа 31.49 + каталог
   44.39 + mediapipe wasm/модели и др.). APK собран локально из рабочего дерева с чужими
   незакоммиченными изменениями (временный Maven-init для `play-services-basement-18.3.0.aar` в `%TEMP%`);
   релизный APK собирается в CI (`android-apk.yml`, проверено run `51896122508` с `publish=false`: debug +
-  signed release APK + AAB + web-bundle, 183/183 медиа; публикация релиза не запускалась). Для
-  `bundleRelease` нужен `org.gradle.jvmargs=-Xmx4096m` (`android/gradle.properties`), иначе OOM в
-  `AabFlinger`. AVD на машине нет — установка/запуск на эмуляторе не проверялись (подпись v2, zipalign и
-  содержимое проверены статически).
+  signed release APK + AAB + web-bundle, 183/183 медиа; публикация релиза не запускалась). При
+  `org.gradle.jvmargs=-Xmx1536m` `bundleRelease` падал с OOM в `AabFlinger`; в `android/gradle.properties`
+  установлено `org.gradle.jvmargs=-Xmx4096m` (CI run `51903111684` зелёный). AVD на машине нет —
+  установка/запуск на эмуляторе не проверялись (подпись v2, zipalign и содержимое проверены статически).
 - `public/exercise-media` в `.gitignore` — в git только `assets-src` + скрипты + TS-данные.

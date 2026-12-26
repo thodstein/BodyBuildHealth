@@ -92,13 +92,13 @@ Archive: 9 уникальных клипов 480p+, без звука, лого�
   / 31.49 MiB, `dist/assets` 356 / 50.51 MiB, PWA precache 364 entries / 92.60 MiB. Локальный debug APK
   (`npx cap sync android` + `gradlew assembleDebug`): 252.35 MiB (264 606 365 байт), 1999 записей, **183/183**
   `exercise-media` совпали с манифестом по bytes + sha256, `apksigner verify` / `zipalign -c 4` OK;
-  `exercise-media` = 31.49 MiB, остальной вес — каталог, mediapipe, модели и 4 ABI. Старый APK (25.12.2026,
-  141.69 MiB) не содержал `exercise-media`. Проверять `npm run build` (ассеты в `dist/exercise-media`) и
+  `exercise-media` = 31.49 MiB, остальной вес — каталог, mediapipe, модели и 4 ABI. Старый локальный debug APK
+  (25.12.2026, 141.69 MiB; не релиз v3.0.49) не содержал `exercise-media`. Проверять `npm run build` (ассеты в `dist/exercise-media`) и
   вес APK; «всё в APK» — решение пользователя; релизный APK — только через CI. CI `android-apk.yml`
   (`publish=false`, run `51896122508`) проверен: debug APK 268.19 MiB, release APK 257.36 MiB, AAB
   244.36 MiB, web-bundle 225.29 MiB; 183/183 `exercise-media` в debug/release/AAB/web-bundle. Для
-  `bundleRelease` нужен `org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=512m`
-  (`android/gradle.properties`), с `-Xmx1536m` — OOM в `AabFlinger`.
+  `bundleRelease`: при `org.gradle.jvmargs=-Xmx1536m` — OOM в `AabFlinger`; в `android/gradle.properties`
+  стоит `org.gradle.jvmargs=-Xmx4096m` (финальный CI run `51903111684` зелёный).
 
 ## Валидация контента
 

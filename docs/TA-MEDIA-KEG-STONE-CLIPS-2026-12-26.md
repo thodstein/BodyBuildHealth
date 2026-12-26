@@ -68,8 +68,9 @@
 | `npm run build` (полный цикл, 26.12.2026)            | exit 0 (238.9s): `sync-ocr-assets` 0 copied / 16 up-to-date, `sync-mediapipe` wasm copied=1 / model up-to-date, `exercise-media` 183 / 31.49 MiB, `exercise-catalog-media` 211 / 44.39 MiB; vite 3m32s; `dist` 840 файлов / 348.43 MiB; `dist/exercise-media` 183 / 31.49 MiB; `dist/assets` 356 / 50.51 MiB; PWA precache 364 entries / 92.60 MiB (94 827.64 KiB) |
 | `npx cap sync android` + `gradlew assembleDebug`     | `cap sync` OK (183 файла / 31.49 MiB в `android/app/src/main/assets/public/exercise-media`); `assembleDebug` **BUILD SUCCESSFUL** (5m30s); `app-debug.apk` 264 606 365 байт (252.35 MiB), sha256 `c2d2b67e…f877c3`; `apksigner verify` OK (v2, `CN=Health Engine`), `zipalign -c 4` OK, `versionCode 7` / `versionName 3.0.5`, `targetSdk 36` |
 | Сверка APK с манифестом (zip + sha256)               | 1999 записей, 183/183 `exercise-media` совпали по bytes + sha256, missing 0 / mismatch 0 / extra 0; 3 новых клипа на месте, `brick/atlas_stones.mp4` отсутствует; 33 020 287 байт (31.49 MiB) |
-| CI `android-apk.yml` (run `51896122508`, `publish=false`) | **success**: prepare/build/release OK, publish skipped (`977e2b246`); debug APK 281 213 586 байт (268.19 MiB), release APK 269 860 015 (257.36 MiB), AAB 256 227 790 (244.36 MiB), web-bundle 236 228 743 (225.29 MiB); оба APK подписаны v2 (`CN=Health Engine`), `zipalign -c 4` OK, `versionCode 3000050` / `versionName 3.0.50`; 183/183 `exercise-media` совпали по bytes + sha256 в debug, release, AAB и web-bundle |
-| Первый CI-прогон `51894648697` | `build` OK, `release` — **fail**: `java.lang.OutOfMemoryError: Java heap space` в `bundleRelease` (`AabFlinger`) при `org.gradle.jvmargs=-Xmx1536m`; фикс `android/gradle.properties` → `-Xmx4096m -XX:MaxMetaspaceSize=512m` (коммит `977e2b246`), локально `bundleRelease assembleRelease` — BUILD SUCCESSFUL (4m), AAB 255.29 MiB / release APK 268.3 MiB, 183/183; повторный CI run зелёный |
+| CI `android-apk.yml` (run `51896122508`, `publish=false`) | **success**: prepare/build/release OK, publish skipped (`977e2b246`, промежуточно `-Xmx4096m -XX:MaxMetaspaceSize=512m`); debug APK 281 213 586 байт (268.19 MiB), release APK 269 860 015 (257.36 MiB), AAB 256 227 790 (244.36 MiB), web-bundle 236 228 743 (225.29 MiB); оба APK подписаны v2 (`CN=Health Engine`), `zipalign -c 4` OK, `versionCode 3000050` / `versionName 3.0.50`; 183/183 `exercise-media` совпали по bytes + sha256 в debug, release, AAB и web-bundle |
+| CI `android-apk.yml` (финальный конфиг, run `51903111684`, `publish=false`) | **success** (`7069e1e00`, `org.gradle.jvmargs=-Xmx4096m`): prepare/build/release OK, publish skipped; debug APK + signed release APK + AAB + web-bundle собраны, шаги `apksigner` в CI зелёные |
+| Первый CI-прогон `51894648697` | `build` OK, `release` — **fail**: `java.lang.OutOfMemoryError: Java heap space` в `bundleRelease` (`AabFlinger`) при `org.gradle.jvmargs=-Xmx1536m`; фикс `android/gradle.properties` → `org.gradle.jvmargs=-Xmx4096m` (коммиты `977e2b246` → `7069e1e00`), локально `bundleRelease assembleRelease` — BUILD SUCCESSFUL (4m), AAB 255.29 MiB / release APK 268.3 MiB, 183/183; повторные CI run зелёные |
 | `npx prettier --check` (код/тесты/скрипты/навык)     | clean (`docs/` в `.prettierignore`); `git diff --check` — exit 0                                         |
 
 ## Остаточное / риски
@@ -88,13 +89,14 @@
   `node_modules` (0 отличий), `sync-ocr-assets` — 0 copied; чужие WIP-файлы не изменены.
 - Debug APK собран локально (временный Maven-репозиторий в `%TEMP%` для `play-services-basement-18.3.0.aar`
   из-за сетевого SSL к `dl.google.com`; файлы репозитория не менялись): 252.35 MiB, 1999 записей, все 183
-  медиа-ассета совпали с манифестом по sha256. Старый APK (25.12.2026, 141.69 MiB) не содержал
+  медиа-ассета совпали с манифестом по sha256. Старый локальный debug APK (25.12.2026, 141.69 MiB; бэкап в
+  `%TEMP%`, не релизный ассет) не содержал
   `exercise-media` вовсе; прирост +110.66 MiB — это весь текущий ассетный набор (наши 31.49 MiB + каталог
   44.39 MiB + mediapipe wasm/модели и др.), а не только волна 5. APK собран из рабочего дерева с чужими
   незакоммиченными изменениями на момент сборки; релизный APK — только через
-  `.github/workflows/android-apk.yml` (CI run `51896122508`, `publish=false`: debug/release APK, AAB и
-  web-bundle собраны и сверены, публикация релиза не запускалась). AVD на машине нет — установка/запуск на
-  эмуляторе не проверялись (подпись, zipalign и содержимое проверены статически).
-- `bundleRelease` с медиа-паком требует heap ≥ 4g: `android/gradle.properties` →
-  `org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=512m` (коммит `977e2b246`); с `-Xmx1536m` CI run
-  `51894648697` падал с `OutOfMemoryError` в `AabFlinger`.
+  `.github/workflows/android-apk.yml` (CI runs `51896122508`, `51903111684`, `publish=false`: debug/release
+  APK, AAB и web-bundle собраны и сверены, публикация релиза не запускалась). AVD на машине нет —
+  установка/запуск на эмуляторе не проверялись (подпись, zipalign и содержимое проверены статически).
+- `bundleRelease` с медиа-паком: при `org.gradle.jvmargs=-Xmx1536m` CI run `51894648697` падал с
+  `OutOfMemoryError` в `AabFlinger`; в `android/gradle.properties` — `org.gradle.jvmargs=-Xmx4096m`
+  (коммиты `977e2b246` → `7069e1e00`), с ним CI run `51903111684` зелёный (prepare/build/release).
