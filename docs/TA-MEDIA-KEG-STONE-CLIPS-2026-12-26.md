@@ -71,6 +71,8 @@
 | CI `android-apk.yml` (run `51896122508`, `publish=false`) | **success**: prepare/build/release OK, publish skipped (`977e2b246`, промежуточно `-Xmx4096m -XX:MaxMetaspaceSize=512m`); debug APK 281 213 586 байт (268.19 MiB), release APK 269 860 015 (257.36 MiB), AAB 256 227 790 (244.36 MiB), web-bundle 236 228 743 (225.29 MiB); оба APK подписаны v2 (`CN=Health Engine`), `zipalign -c 4` OK, `versionCode 3000050` / `versionName 3.0.50`; 183/183 `exercise-media` совпали по bytes + sha256 в debug, release, AAB и web-bundle |
 | CI `android-apk.yml` (финальный конфиг, run `51903111684`, `publish=false`) | **success** (`7069e1e00`, `org.gradle.jvmargs=-Xmx4096m`): prepare/build/release OK, publish skipped; debug APK + signed release APK + AAB + web-bundle собраны, шаги `apksigner` в CI зелёные |
 | Первый CI-прогон `51894648697` | `build` OK, `release` — **fail**: `java.lang.OutOfMemoryError: Java heap space` в `bundleRelease` (`AabFlinger`) при `org.gradle.jvmargs=-Xmx1536m`; фикс `android/gradle.properties` → `org.gradle.jvmargs=-Xmx4096m` (коммиты `977e2b246` → `7069e1e00`), локально `bundleRelease assembleRelease` — BUILD SUCCESSFUL (4m), AAB 255.29 MiB / release APK 268.3 MiB, 183/183; повторные CI run зелёные |
+| Релиз `v3.0.50` (тег→CI run `51935814478`, `publish=true`) | **success**: prepare/release/build/publish OK (8m30s); GitHub Release `v3.0.50` (10:46:52Z): `app-release.apk` 288 699 890 Б (275.33 MiB) sha256 `d129d434…a56b0f`, `app-debug.apk` 301 926 137 Б (287.94 MiB) sha256 `51e62f6a…b1446b0`, `web-bundle-v3.0.50.zip` 255 058 451 Б (243.24 MiB) sha256 `592e1c8e…ddae6a6`, `HealthEngine-3.0.50-ios-unsigned.ipa` 264 035 711 Б; release APK v2 signed (`CN=Health Engine`), `zipalign -c 4` OK, `versionCode 3000050` / `versionName 3.0.50`, `targetSdk 36`; 183/183 `exercise-media` в debug/release APK и web-bundle; iOS run `51935814512` success |
+| AVD-проверка (`bbh_api36`, headless)                 | release APK v3.0.50 установлен (`adb install -r -t -g` Success, `versionCode=3000050` / `versionName=3.0.50`), cold start 2045 ms; Тренировки → Планировщик → Стронг+TA → Библиотека (121 упражнение): поиск «keg» → 3 результата, открыт `keg_toss` → постер и воспроизведение (`MediaCodec video/avc`, кадр сменился, запечённая подпись видна); `FATAL EXCEPTION`/`AndroidRuntime` в logcat нет; скриншоты `%TEMP%\opencode\android\bbh-v3050-release-*.png` |
 | `npx prettier --check` (код/тесты/скрипты/навык)     | clean (`docs/` в `.prettierignore`); `git diff --check` — exit 0                                         |
 
 ## Остаточное / риски
@@ -93,10 +95,11 @@
   `%TEMP%`, не релизный ассет) не содержал
   `exercise-media` вовсе; прирост +110.66 MiB — это весь текущий ассетный набор (наши 31.49 MiB + каталог
   44.39 MiB + mediapipe wasm/модели и др.), а не только волна 5. APK собран из рабочего дерева с чужими
-  незакоммиченными изменениями на момент сборки; релизный APK — только через
-  `.github/workflows/android-apk.yml` (CI runs `51896122508`, `51903111684`, `publish=false`: debug/release
-  APK, AAB и web-bundle собраны и сверены, публикация релиза не запускалась). AVD на машине нет —
-  установка/запуск на эмуляторе не проверялись (подпись, zipalign и содержимое проверены статически).
+  незакоммиченными изменениями на момент сборки; релизный APK опубликован в CI: тег `v3.0.50`, run
+  `51935814478` (`publish=true`) — release/debug APK, web-bundle и unsigned IPA в GitHub Release (см. таблицу).
 - `bundleRelease` с медиа-паком: при `org.gradle.jvmargs=-Xmx1536m` CI run `51894648697` падал с
   `OutOfMemoryError` в `AabFlinger`; в `android/gradle.properties` — `org.gradle.jvmargs=-Xmx4096m`
-  (коммиты `977e2b246` → `7069e1e00`), с ним CI run `51903111684` зелёный (prepare/build/release).
+  (коммиты `977e2b246` → `7069e1e00`), с ним CI run `51903111684` и релизный `51935814478` зелёные.
+- AVD-проверка выполнена (см. таблицу): release APK v3.0.50 установлен и запущен на `bbh_api36`, медиа
+  `keg_toss` воспроизводится; остаётся физическое устройство/Play-сервисы вне этого прогона и лицензионные
+  ограничения контента.

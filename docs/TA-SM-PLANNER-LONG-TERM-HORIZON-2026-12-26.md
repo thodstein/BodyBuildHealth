@@ -16,6 +16,8 @@
 > клипами (Odysee + Internet Archive), Brick `atlas_stones` удалён; аудит 91 видео — 0 проблем; собран
 > полный `npm run build` (840 файлов / 348.43 MiB) и локальный debug APK (252.35 MiB, 183/183 медиа-ассета
 > совпали с манифестом по sha256) (подробно: `docs/TA-MEDIA-KEG-STONE-CLIPS-2026-12-26.md`).
+> Релиз (26.12.2026, вечер): собран и опубликован `v3.0.50` (release/debug APK, web-bundle OTA, unsigned
+> IPA); release APK проверен на AVD `bbh_api36` (TA-планировщик, библиотека, воспроизведение `keg_toss`).
 
 ## Что сделано
 
@@ -153,6 +155,16 @@
   release APK 268.3 MiB; финальный конфиг подтверждён CI run `51903111684`.
 - `npx prettier --check` по изменённым коду/тестам/скриптам/навыку → clean (`docs/` в `.prettierignore`);
   `git diff --check` → clean.
+- Релиз `v3.0.50` (коммит `92f0ad759`, тег `v3.0.50`) → CI `android-apk.yml` run `51935814478`
+  (`publish=true`) → **success** (prepare/release/build/publish, 8m30s); GitHub Release `v3.0.50`
+  опубликован (10:46:52Z): `app-release.apk` 275.33 MiB (sha256 `d129d434…a56b0f`), `app-debug.apk`
+  287.94 MiB (sha256 `51e62f6a…b1446b0`), `web-bundle-v3.0.50.zip` 243.24 MiB, `HealthEngine-3.0.50-ios-unsigned.ipa`
+  251.81 MiB; release APK v2 signed, zipalign OK, `versionCode 3000050` / `versionName 3.0.50`, 183/183
+  `exercise-media` в APK и web-bundle; CI Pipeline run `51935810465` (verify/deploy) и iOS run `51935814512`
+  — success.
+- AVD `bbh_api36` (headless): release APK v3.0.50 установлен/запущен (`versionCode=3000050`, cold start
+  2045 ms), Стронг+TA → Библиотека (121 упражнение) → поиск «keg» (3) → `keg_toss` воспроизводится
+  (`MediaCodec video/avc`, кадр сменился), fatal-ошибок в logcat нет; эмулятор остановлен.
 
 ## Остаточное / риски
 
@@ -186,9 +198,10 @@
   текущий ассетный набор (медиа 31.49 + каталог
   44.39 + mediapipe wasm/модели и др.). APK собран локально из рабочего дерева с чужими
   незакоммиченными изменениями (временный Maven-init для `play-services-basement-18.3.0.aar` в `%TEMP%`);
-  релизный APK собирается в CI (`android-apk.yml`, проверено run `51896122508` с `publish=false`: debug +
-  signed release APK + AAB + web-bundle, 183/183 медиа; публикация релиза не запускалась). При
-  `org.gradle.jvmargs=-Xmx1536m` `bundleRelease` падал с OOM в `AabFlinger`; в `android/gradle.properties`
-  установлено `org.gradle.jvmargs=-Xmx4096m` (CI run `51903111684` зелёный). AVD на машине нет —
-  установка/запуск на эмуляторе не проверялись (подпись v2, zipalign и содержимое проверены статически).
+  релизный APK опубликован в CI (`android-apk.yml`, тег `v3.0.50`, run `51935814478`, `publish=true`:
+  `app-release.apk` 275.33 MiB, `app-debug.apk` 287.94 MiB, web-bundle 243.24 MiB, unsigned IPA 251.81 MiB;
+  183/183 медиа; 10:46:52Z). При `org.gradle.jvmargs=-Xmx1536m` `bundleRelease` падал с OOM в `AabFlinger`;
+  в `android/gradle.properties` установлено `org.gradle.jvmargs=-Xmx4096m` (CI runs `51903111684` и
+  релизный `51935814478` зелёные). AVD-проверка пройдена: `bbh_api36`, release APK v3.0.50 установлен и
+  запущен, `keg_toss` воспроизводится, fatal-ошибок нет; физическое устройство/Play-сервисы не проверялись.
 - `public/exercise-media` в `.gitignore` — в git только `assets-src` + скрипты + TS-данные.

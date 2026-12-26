@@ -98,7 +98,10 @@ Archive: 9 уникальных клипов 480p+, без звука, лого�
   (`publish=false`, run `51896122508`) проверен: debug APK 268.19 MiB, release APK 257.36 MiB, AAB
   244.36 MiB, web-bundle 225.29 MiB; 183/183 `exercise-media` в debug/release/AAB/web-bundle. Для
   `bundleRelease`: при `org.gradle.jvmargs=-Xmx1536m` — OOM в `AabFlinger`; в `android/gradle.properties`
-  стоит `org.gradle.jvmargs=-Xmx4096m` (финальный CI run `51903111684` зелёный).
+  стоит `org.gradle.jvmargs=-Xmx4096m` (финальный CI run `51903111684` зелёный). Релиз `v3.0.50`
+  опубликован (run `51935814478`): `app-release.apk` 275.33 MiB, `app-debug.apk` 287.94 MiB,
+  `web-bundle-v3.0.50.zip` 243.24 MiB, `HealthEngine-3.0.50-ios-unsigned.ipa` 251.81 MiB; release APK
+  проверен на AVD `bbh_api36` (Стронг+TA → Библиотека, `keg_toss` воспроизводится).
 
 ## Валидация контента
 
