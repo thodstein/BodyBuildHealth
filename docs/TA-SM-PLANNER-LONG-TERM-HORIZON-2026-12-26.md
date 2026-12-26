@@ -141,6 +141,14 @@
   `zipalign -c 4` OK, `versionCode 7` / `versionName 3.0.5`, `targetSdk 36`; 1999 записей, **183/183**
   `exercise-media` совпали с манифестом по bytes + sha256 (missing 0 / mismatch 0 / extra 0), 3 новых клипа
   на месте, `brick/atlas_stones.mp4` отсутствует, `exercise-media` в APK = 31.49 MiB.
+- CI `android-apk.yml` (`publish=false`, run `51896122508`, HEAD `977e2b246`) → **success**
+  (prepare/build/release; publish skipped): debug APK 268.19 MiB, release APK 257.36 MiB, AAB 244.36 MiB,
+  web-bundle 225.29 MiB; `apksigner` v2 OK, `zipalign -c 4` OK, `versionName 3.0.50` / `versionCode 3000050`;
+  183/183 `exercise-media` совпали с манифестом в debug, release, AAB и web-bundle.
+- `bundleRelease` OOM fix: первый CI run `51894648697` упал в `AabFlinger` при `-Xmx1536m`; в
+  `android/gradle.properties` поднято до `-Xmx4096m -XX:MaxMetaspaceSize=512m` (коммит `977e2b246`);
+  локальный `gradlew bundleRelease assembleRelease` — BUILD SUCCESSFUL (4m), AAB 255.29 MiB / release APK
+  268.3 MiB.
 - `npx prettier --check` по изменённым коду/тестам/скриптам/навыку → clean (`docs/` в `.prettierignore`);
   `git diff --check` → clean.
 
@@ -175,6 +183,9 @@
   не содержал `exercise-media`; прирост +110.66 MiB — весь текущий ассетный набор (медиа 31.49 + каталог
   44.39 + mediapipe wasm/модели и др.). APK собран локально из рабочего дерева с чужими
   незакоммиченными изменениями (временный Maven-init для `play-services-basement-18.3.0.aar` в `%TEMP%`);
-  релизный APK — только через `.github/workflows/android-apk.yml`. AVD на машине нет — установка/запуск
-  на эмуляторе не проверялись (подпись v2, zipalign и содержимое проверены статически).
+  релизный APK собирается в CI (`android-apk.yml`, проверено run `51896122508` с `publish=false`: debug +
+  signed release APK + AAB + web-bundle, 183/183 медиа; публикация релиза не запускалась). Для
+  `bundleRelease` нужен `org.gradle.jvmargs=-Xmx4096m` (`android/gradle.properties`), иначе OOM в
+  `AabFlinger`. AVD на машине нет — установка/запуск на эмуляторе не проверялись (подпись v2, zipalign и
+  содержимое проверены статически).
 - `public/exercise-media` в `.gitignore` — в git только `assets-src` + скрипты + TS-данные.

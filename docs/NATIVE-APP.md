@@ -952,6 +952,10 @@ npm run release:apk -- --no-push    # версии и тег локально, p
 - `package.json` в репозитории CI не меняет. Поэтому `release:apk` считает
   следующую версию от максимального тега на `origin` — занятый ручной
   сборкой номер он не возьмёт.
+- Для `bundleRelease` с медиа-паком нужен heap ≥ 4g: `android/gradle.properties` задаёт
+  `org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=512m`. При `-Xmx1536m` упаковка AAB падает с
+  `java.lang.OutOfMemoryError` в `AabFlinger` (CI run `51894648697`); после фикса CI run `51896122508`
+  (debug + signed release APK + AAB) зелёный.
 
 ### Без ключа сборка не запускается
 
