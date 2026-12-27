@@ -58,12 +58,23 @@ import { COACH_AUDIT_KEY, mergeCoachAudit, serializeCoachAudit } from '../engine
 export const CHUNK_SIZE = 100_000;
 const PULL_PAGE = 1000;
 export const PULL_TIMEOUT_MS = 3000;
+/** Максимальный бюджет авто-повтора стартового pull (растёт ×4: 3→12→48→180 с). */
+const BOOT_PULL_RETRY_MAX_MS = 180_000;
 export const FLUSH_DELAY_MS = 2500;
 export const PULL_INTERVAL_MS = 30_000;
+export const FLUSH_BACKOFF_MAX_MS = 10 * 60_000;
+/** Максимальная пауза фонового pull, пока версия на сервере не меняется (не жжём egress). */
+export const PULL_IDLE_MAX_MS = 5 * 60_000;
+/** Как часто фоном опрашивать токены чужих пространств (ростер тренера), не чаще. */
+export const SPACE_TOKEN_POLL_INTERVAL_MS = 3 * 60_000;
+/** Минимальный зазор между фоновыми pull от focus/visibility/online (склейка событий). */
+const BACKGROUND_PULL_MIN_GAP_MS = 5_000;
 const KEEPALIVE_MAX_BYTES = 48_000;
 export const META_KEY = 'he_sync_meta_v1';
 /** Дельта-состояние Supabase-транспорта (версия + отпечатки ключей по токенам). Не синкается. */
 export const DELTA_STATE_KEY = 'he_sync_delta_v1';
+/** До какого времени не дёргать RPC user_kv_sync (функции ещё нет в проекте). Не синкается. */
+export const DELTA_RPC_BACKOFF_KEY = 'he_sync_delta_rpc_until_v1';
 const CONFLICT_WINDOW_MS = 500;
 
 /** IndexedDB-хранилища с реальными пользовательскими данными (анализы, курс, дневник силы). */
@@ -101,12 +112,38 @@ export const EXCLUDED_KEYS = new Set([
   DATA_SPACE_KEY,
   META_KEY,
   DELTA_STATE_KEY,
+  DELTA_RPC_BACKOFF_KEY,
   IDB_META_KEY,
   LINKED_TG_TOKEN_KEY,
   PURGE_PENDING_KEY,
   PENDING_DIRTY_KEY,
+  // Кэши/производные и устройство-локальные данные: их перезапись — это не
+  // изменение данных пользователя. Если их синкать, каждый новый товар/поиск/
+  // снимок профиля (50–150 КБ) уезжает в user_kv целиком (DELETE+POST), а затем
+  // любое устройство скачивает это эхом через общий манифест — лишний egress.
+  'he_retail_search_cache_v2',
+  'he_off_cache',
+  'he_workout_progress_cache',
+  'he_workout_stats_cache',
+  'he_profile_snapshots_v1',
+  'he_crash_reports',
+  'he_search_history',
+  'he_training_planning_track',
+  'he_widget_fallback_queue',
+  // Web push подписка (endpoint/ключи браузера) и подпись последней загрузки
+  // заданий — свойство конкретного устройства/браузера, не аккаунта.
+  'he_web_push_v1',
+  'he_web_push_sync_sig_v1',
 ]);
-export const EXCLUDED_PREFIXES = ['he_sync_ts_', 'he_draft_', 'he_nav_', 'he_admin_', 'he_data_space_'];
+export const EXCLUDED_PREFIXES = [
+  'he_sync_ts_',
+  'he_draft_',
+  'he_nav_',
+  'he_admin_',
+  'he_data_space_',
+  // Очередь/снимки виджет-моста — свойство конкретного устройства, не аккаунта.
+  'he_widget_fallback_',
+];
 
 /**
  * Служебная строка «доступ отозван» — лежит в облаке под токеном ПРОСТРАНСТВА.
@@ -168,6 +205,8 @@ export interface KvPullOptions {
    * отпечатки как stale и докачивает, когда предикат перестанет их скрывать.
    */
   skipKey?: (key: string) => boolean;
+  /** Отмена сетевых шагов (таймаут стартового pull): зависший fetch не должен докачивать в фоне. */
+  signal?: AbortSignal;
 }
 
 /** Что ядро не применило в этом цикле (ключи остаются «грязными» в дельте). */
@@ -273,9 +312,22 @@ let idbMeta = new Map<string, { sig: string; ts: number; deleted?: boolean }>();
 let idbMetaDirty = false;
 
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let flushRetryTimer: ReturnType<typeof setTimeout> | null = null;
+let flushFailStreak = 0;
+let flushBackoffUntil = 0;
 let metaTimer: ReturnType<typeof setTimeout> | null = null;
 let pullInterval: ReturnType<typeof setInterval> | null = null;
 let pullTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
+/** Фоновый цикл pull: один прогон за раз, склейка событий, адаптивная пауза. */
+let backgroundSyncRun: object | null = null;
+let lastBackgroundSyncAt = 0;
+let idlePullStreak = 0;
+let nextBackgroundPullAt = 0;
+let backgroundIntervalBaseMs = PULL_INTERVAL_MS;
+/** Последний keepalive-сброс (pagehide/beforeunload приходят парой — шлём один раз). */
+let keepAliveLastAt = 0;
+/** Когда фоном последний раз опрашивали токен чужого пространства. */
+const spaceTokenLastPullAt = new Map<string, number>();
 
 let reloadFn: () => void = () => {
   try {
@@ -391,6 +443,12 @@ export function stopKvSync(): void {
   retryInit = null;
   bootPullInProgress = false;
   clearRetryTimer();
+  backgroundSyncRun = null;
+  lastBackgroundSyncAt = 0;
+  idlePullStreak = 0;
+  nextBackgroundPullAt = 0;
+  keepAliveLastAt = 0;
+  spaceTokenLastPullAt.clear();
   // Сначала сохраняем отложенную мету (mtime в localStorage/IDB). Иначе правка,
   // отмеченная dirty незадолго до stop (<300мс debounce), потеряет mtime:
   // re-link loadMeta прочитает старую мету и pull затрёт локальные данные.
@@ -415,6 +473,9 @@ export function stopKvSync(): void {
     clearTimeout(flushTimer);
     flushTimer = null;
   }
+  clearFlushRetryTimer();
+  flushFailStreak = 0;
+  flushBackoffUntil = 0;
   if (metaTimer != null) {
     clearTimeout(metaTimer);
     metaTimer = null;
@@ -485,6 +546,12 @@ export async function initKvSync(userId: string, opts?: KvInitOptions): Promise<
   clearRetryTimer();
   retryInit = null;
   bootPullInProgress = false;
+  backgroundSyncRun = null;
+  lastBackgroundSyncAt = 0;
+  idlePullStreak = 0;
+  nextBackgroundPullAt = 0;
+  keepAliveLastAt = 0;
+  spaceTokenLastPullAt.clear();
   const gen = syncGeneration;
   flushPendingMetaWrites();
   started = false;
@@ -503,6 +570,9 @@ export async function initKvSync(userId: string, opts?: KvInitOptions): Promise<
     clearTimeout(flushTimer);
     flushTimer = null;
   }
+  clearFlushRetryTimer();
+  flushFailStreak = 0;
+  flushBackoffUntil = 0;
   if (metaTimer != null) {
     clearTimeout(metaTimer);
     metaTimer = null;
@@ -584,7 +654,14 @@ export async function initKvSync(userId: string, opts?: KvInitOptions): Promise<
   if (!pulled) {
     // Синк выключен до retry/перезапуска, но локальные правки продолжают
     // трекаться (tracking): mtimes/dirty сохранятся, следующий pull учтёт их.
-    retryInit = { userId, opts };
+    // Бюджет повтора растёт ×4 (3→12→48→180 с): иначе на медленном канале/
+    // большом аккаунте первичный снимок никогда не доедет — каждые 30 с
+    // таймаут 3 с, строки выбрасываются и те же страницы качаются заново.
+    const failedBudget = opts?.pullTimeoutMs ?? PULL_TIMEOUT_MS;
+    retryInit = {
+      userId,
+      opts: { ...opts, pullTimeoutMs: Math.min(failedBudget * 4, BOOT_PULL_RETRY_MAX_MS) },
+    };
     retryTimer = setInterval(() => {
       if (!retryInit) return;
       void syncKvNow().catch(() => {});
@@ -603,6 +680,9 @@ export async function initKvSync(userId: string, opts?: KvInitOptions): Promise<
     }
   }
   if (pendingChanged) persistPendingDirty();
+  lastBackgroundSyncAt = Date.now();
+  idlePullStreak = 0;
+  nextBackgroundPullAt = 0;
   void flush();
   attachLifecycle(opts?.pullIntervalMs ?? PULL_INTERVAL_MS);
   setState({ status: 'idle', lastPullAt: state.lastPullAt, error: undefined });
@@ -616,7 +696,8 @@ export async function pullKvNow(): Promise<number> {
 
 /** Принудительная выгрузка изменённых ключей. */
 export async function flushKvNow(): Promise<void> {
-  await flush();
+  // Явный жест пользователя обходит паузу ошибок flush (сеть могла починиться).
+  await flush(true);
 }
 
 /**
@@ -658,7 +739,7 @@ export async function syncKvNow(): Promise<number> {
     return 1;
   }
   const gen = syncGeneration;
-  await flush();
+  await flush(true);
   if (gen !== syncGeneration) return 0;
   return pullKvNow();
 }
@@ -708,7 +789,10 @@ export async function forcePushAllKv(): Promise<number> {
   }
   persistMeta();
   persistPendingDirty();
-  await flush();
+  // Явная перевыгрузка обходит паузу ошибок flush; результат честный: если
+  // сервер отказал/офлайн и dirty остались, не сообщаем «облако перезаписано».
+  await flush(true);
+  if (dirty.size > 0 || state.status === 'error') return 0;
   return keys.length;
 }
 
@@ -748,6 +832,19 @@ export function _resetKvForTests(): void {
   mtimes = new Map();
   lifecycleAttached = false;
   skewMs = 0;
+  backgroundSyncRun = null;
+  lastBackgroundSyncAt = 0;
+  idlePullStreak = 0;
+  nextBackgroundPullAt = 0;
+  backgroundIntervalBaseMs = PULL_INTERVAL_MS;
+  keepAliveLastAt = 0;
+  spaceTokenLastPullAt.clear();
+  deltaRpcUnavailableUntil = 0;
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(DELTA_RPC_BACKOFF_KEY);
+  } catch {
+    /* no-op */
+  }
   idbAdapter = defaultIdbAdapter;
   idbBusy = false;
   activeIdbPushRun = null;
@@ -772,6 +869,9 @@ export function _resetKvForTests(): void {
     clearTimeout(flushTimer);
     flushTimer = null;
   }
+  clearFlushRetryTimer();
+  flushFailStreak = 0;
+  flushBackoffUntil = 0;
   if (metaTimer != null) {
     clearTimeout(metaTimer);
     metaTimer = null;
@@ -1082,7 +1182,16 @@ function installHook(): void {
     if (pulling) dirtyDuringPull.add(syncKey(k));
   };
   localStorage.removeItem = (k) => {
+    // Удаление несуществующего ключа — не правка: иначе пустой removeItem
+    // помечал ключ dirty и гонял DELETE/POST в облако без изменения данных.
+    let existed = false;
+    try {
+      existed = origGet(k) !== null;
+    } catch {
+      existed = false;
+    }
     origRemove(k);
+    if (!existed) return;
     markRemoved(k);
     if (pulling) dirtyDuringPull.add(syncKey(k));
   };
@@ -1519,11 +1628,20 @@ async function pullIdb(
   return applied;
 }
 
-async function flush(): Promise<void> {
+async function flush(force = false): Promise<void> {
   if (!started || !transport || !token || flushing || bootPullInProgress) return;
   if (typeof navigator !== 'undefined' && !navigator.onLine) return;
   const keys = Array.from(dirty);
   if (!keys.length) return;
+  if (!force && flushBackoffUntil) {
+    const left = flushBackoffUntil - Date.now();
+    if (left > 0 && left <= FLUSH_BACKOFF_MAX_MS) {
+      scheduleFlushRetry(left);
+      return;
+    }
+    // Пауза истекла или часы сдвинули назад (остаток больше максимума).
+    flushBackoffUntil = 0;
+  }
   const gen = syncGeneration;
   const run = {};
   const activeTransport = transport;
@@ -1560,10 +1678,19 @@ async function flush(): Promise<void> {
     }
     if (!isCurrent()) return;
     writeMetaNow();
+    flushFailStreak = 0;
+    flushBackoffUntil = 0;
+    clearFlushRetryTimer();
     setState({ status: 'idle', lastSyncAt: Date.now(), error: undefined });
     await pushIdb();
   } catch (e) {
     if (!isCurrent()) return;
+    // Сервер/сеть отвечает ошибкой (402/429/5xx) — не долбим его одними и теми
+    // же dirty-ключами каждые 30 с: экспоненциальная пауза 30 с → … → 10 мин.
+    flushFailStreak = Math.min(flushFailStreak + 1, 5);
+    const delay = Math.min(30_000 * 2 ** (flushFailStreak - 1), FLUSH_BACKOFF_MAX_MS);
+    flushBackoffUntil = Date.now() + delay;
+    scheduleFlushRetry(delay);
     setState({ status: 'error', error: (e as Error)?.message || 'sync error' });
   } finally {
     if (gen === syncGeneration && activeFlushRun === run) {
@@ -1573,8 +1700,29 @@ async function flush(): Promise<void> {
   }
 }
 
+function clearFlushRetryTimer(): void {
+  if (flushRetryTimer != null) {
+    clearTimeout(flushRetryTimer);
+    flushRetryTimer = null;
+  }
+}
+
+function scheduleFlushRetry(delayMs: number): void {
+  if (flushRetryTimer != null || !started) return;
+  flushRetryTimer = setTimeout(
+    () => {
+      flushRetryTimer = null;
+      if (!started) return;
+      void flush();
+    },
+    Math.max(1, delayMs),
+  );
+  // В Node (тесты) не держим event loop таймером ретрая.
+  (flushRetryTimer as unknown as { unref?: () => void })?.unref?.();
+}
+
 /** Сколько токенов пространств обновлять за один цикл дома (курсор по кругу). */
-const SPACE_PULL_BATCH = 8;
+const SPACE_PULL_BATCH = 4;
 let spacePullCursor = 0;
 
 /**
@@ -1584,8 +1732,13 @@ let spacePullCursor = 0;
  * же сводка по атлетам показывала бы данные, которых нет на устройстве (тренер
  * видит «последнюю тренировку» из кэша), а 1000 атлетов дали бы 1000 запросов
  * за цикл. В пространстве атлета тянуть чужие незачем — он смотрит не ростер.
+ *
+ * Фоновый цикл (background=true) дополнительно троттлит чужие токены: каждый
+ * не чаще SPACE_TOKEN_POLL_INTERVAL_MS, иначе тренер с 20 атлетами шлёт 8 RPC
+ * каждые 30 с и скачивает их манифесты/строки постоянно. Явный pull
+ * (pullKvNow/старт) по-прежнему обновляет все доступные токены.
  */
-function tokensToPull(): string[] {
+function tokensToPull(background = false): string[] {
   const out = new Set<string>([token]);
   const active = currentSpaceId();
   const activeRec = active !== HOME_SPACE_ID ? spaceTokenRecord(active) : null;
@@ -1597,278 +1750,316 @@ function tokensToPull(): string[] {
   // запись токена могла приехать из объединённого реестра, а карточку атлета
   // удалили — качать его данные в никуда не нужно.
   const here = new Set(readRegistryFromStorage().spaces.map((s) => s.id));
-  const migrated = listLiveSpaceTokens().filter((r) => r.migratedAt && r.token !== token && here.has(r.spaceId));
+  let migrated = listLiveSpaceTokens().filter((r) => r.migratedAt && r.token !== token && here.has(r.spaceId));
+  if (background && migrated.length) {
+    const now = Date.now();
+    migrated = migrated.filter((r) => {
+      const last = spaceTokenLastPullAt.get(r.token);
+      if (!last) return true;
+      const age = now - last;
+      // Часы сдвинули назад — не считаем токен «недавно опрошенным».
+      return age < 0 || age >= SPACE_TOKEN_POLL_INTERVAL_MS;
+    });
+  }
   const n = Math.min(SPACE_PULL_BATCH, migrated.length);
-  for (let i = 0; i < n; i++) out.add(migrated[(spacePullCursor + i) % migrated.length].token);
+  for (let i = 0; i < n; i++) {
+    const tok = migrated[(spacePullCursor + i) % migrated.length].token;
+    out.add(tok);
+    spaceTokenLastPullAt.set(tok, Date.now());
+  }
   if (migrated.length) spacePullCursor = (spacePullCursor + n) % migrated.length;
   return [...out];
 }
 
-async function pull(opts?: { reload?: boolean }): Promise<number> {
+async function pull(opts?: { reload?: boolean; background?: boolean; signal?: AbortSignal }): Promise<number> {
   if (!transport || !token) return 0;
+  // Один pull за раз: focus + visibilitychange + online + interval не должны
+  // запускать параллельные циклы и качать одни и те же манифесты/строки дважды.
+  if (activePullRun) return 0;
   const gen = syncGeneration;
   const run = {};
   const activeTransport = transport;
   activePullRun = run;
   const isCurrent = () => gen === syncGeneration && activePullRun === run;
-  const rows: KvRow[] = [];
-  let remoteKeysHook: Set<string> | null = null;
-  const deferredCommits: Array<(info?: KvCommitInfo) => void> = [];
-  const unappliedKeys = new Set<string>();
-  // Ожидаемый токен ключа: старые копии пространства (под токеном тренера) не
-  // должны затирать данные, которые уже живут под токеном пространства.
-  const expectedTokenForKey = (key: string): string => {
-    const space = spaceOfSyncKey(key);
-    if (!space) return token;
-    return spaceTokenFor(space) || token;
-  };
-  // В пространстве атлета домашние ключи не применяем (шов подменил бы профиль
-  // тренера профилем атлета) — транспорт не должен их даже качать, пока мы здесь.
-  const activeSpaceAtPullStart = currentSpaceId();
-  const skipKeyForPull =
-    activeSpaceAtPullStart !== HOME_SPACE_ID
-      ? (key: string) =>
-          // IndexedDB-записи (включая записи активного пространства) и маркеры отзыва
-          // применяются и в чужом пространстве — скрывать их нельзя.
-          !key.startsWith(IDB_KV_PREFIX) &&
-          !key.startsWith(REVOKED_KEY_PREFIX) &&
-          !isDeviceLevelKey(key) &&
-          !spaceIdOfKey(key)
-      : undefined;
-  pulling = true;
-  let pullError: string | null = null;
+  // Всё тело под try/catch/finally: исключение при применении строк (квота
+  // localStorage, сбой IndexedDB) не должно навсегда оставить activePullRun/
+  // pulling занятыми — иначе все следующие pull() молча возвращают 0.
   try {
-    for (const t of tokensToPull()) {
-      if (!isCurrent()) return 0;
-      // onServerNow калибрует skewMs ДО обработки строк (часы сервера — источник правды)
-      await activeTransport.pull(
-        t,
-        (r) => {
-          if (isCurrent()) rows.push(...r);
-        },
-        (serverNow) => {
-          if (isCurrent()) skewMs = serverNow - Date.now();
-        },
-        {
-          // Полный список ключей токена на сервере (даже если строк нет): дельта-транспорт
-          // доставляет только изменившиеся строки, и по одному byKey «нет ключа»
-          // означало бы «удалён в облаке». Ключи фильтруем по ожидаемому токену и
-          // отбрасываем маркеры отзыва — старые копии под чужим токеном не должны
-          // маскировать удаление записи.
-          onRemoteKeys: (keys) => {
-            if (!isCurrent()) return;
-            remoteKeysHook ??= new Set<string>();
-            for (const k of keys) {
-              if (k.startsWith(REVOKED_KEY_PREFIX)) continue;
-              if (expectedTokenForKey(k) !== t) continue;
-              remoteKeysHook.add(k);
-            }
+    const rows: KvRow[] = [];
+    let remoteKeysHook: Set<string> | null = null;
+    const deferredCommits: Array<(info?: KvCommitInfo) => void> = [];
+    const unappliedKeys = new Set<string>();
+    // Ожидаемый токен ключа: старые копии пространства (под токеном тренера) не
+    // должны затирать данные, которые уже живут под токеном пространства.
+    const expectedTokenForKey = (key: string): string => {
+      const space = spaceOfSyncKey(key);
+      if (!space) return token;
+      return spaceTokenFor(space) || token;
+    };
+    // В пространстве атлета домашние ключи не применяем (шов подменил бы профиль
+    // тренера профилем атлета) — транспорт не должен их даже качать, пока мы здесь.
+    const activeSpaceAtPullStart = currentSpaceId();
+    const skipKeyForPull =
+      activeSpaceAtPullStart !== HOME_SPACE_ID
+        ? (key: string) =>
+            // IndexedDB-записи (включая записи активного пространства) и маркеры отзыва
+            // применяются и в чужом пространстве — скрывать их нельзя.
+            !key.startsWith(IDB_KV_PREFIX) &&
+            !key.startsWith(REVOKED_KEY_PREFIX) &&
+            !isDeviceLevelKey(key) &&
+            !spaceIdOfKey(key)
+        : undefined;
+    pulling = true;
+    let pullError: string | null = null;
+    try {
+      for (const t of tokensToPull(!!opts?.background)) {
+        if (!isCurrent()) return 0;
+        // onServerNow калибрует skewMs ДО обработки строк (часы сервера — источник правды)
+        await activeTransport.pull(
+          t,
+          (r) => {
+            if (isCurrent()) rows.push(...r);
           },
-          // Дельта-версию сдвигаем только после успешного применения строк (ниже).
-          onDeferredCommit: (commit) => {
-            if (isCurrent()) deferredCommits.push(commit);
+          (serverNow) => {
+            if (isCurrent()) skewMs = serverNow - Date.now();
           },
-          skipKey: skipKeyForPull,
-        },
-      );
-      if (!isCurrent()) return 0;
+          {
+            // Полный список ключей токена на сервере (даже если строк нет): дельта-транспорт
+            // доставляет только изменившиеся строки, и по одному byKey «нет ключа»
+            // означало бы «удалён в облаке». Ключи фильтруем по ожидаемому токену и
+            // отбрасываем маркеры отзыва — старые копии под чужим токеном не должны
+            // маскировать удаление записи.
+            onRemoteKeys: (keys) => {
+              if (!isCurrent()) return;
+              remoteKeysHook ??= new Set<string>();
+              for (const k of keys) {
+                if (k.startsWith(REVOKED_KEY_PREFIX)) continue;
+                if (expectedTokenForKey(k) !== t) continue;
+                remoteKeysHook.add(k);
+              }
+            },
+            // Дельта-версию сдвигаем только после успешного применения строк (ниже).
+            onDeferredCommit: (commit) => {
+              if (isCurrent()) deferredCommits.push(commit);
+            },
+            skipKey: skipKeyForPull,
+            signal: opts?.signal,
+          },
+        );
+        if (!isCurrent()) return 0;
+      }
+    } catch (e) {
+      pullError = (e as Error)?.message || 'pull failed';
     }
-  } catch (e) {
-    pullError = (e as Error)?.message || 'pull failed';
-  }
-  if (!isCurrent()) return 0;
-  pulling = false;
-  if (pullError) {
-    activePullRun = null;
-    dirtyDuringPull.clear();
-    setState({ status: 'error', error: pullError });
-    return 0;
-  }
+    if (!isCurrent()) return 0;
+    pulling = false;
+    if (pullError) {
+      activePullRun = null;
+      dirtyDuringPull.clear();
+      setState({ status: 'error', error: pullError });
+      return 0;
+    }
 
-  const reloadNeeded = handleRevokedSpaces(rows, unappliedKeys);
+    const reloadNeeded = handleRevokedSpaces(rows, unappliedKeys);
 
-  const usable = rows.filter((r) => !r.key.startsWith(REVOKED_KEY_PREFIX) && r.id === expectedTokenForKey(r.key));
+    const usable = rows.filter((r) => !r.key.startsWith(REVOKED_KEY_PREFIX) && r.id === expectedTokenForKey(r.key));
 
-  const byKey = new Map<string, KvRow[]>();
-  for (const r of usable) {
-    const list = byKey.get(r.key) || [];
-    list.push(r);
-    byKey.set(r.key, list);
-  }
-  // Полный набор удалённых ключей: дельта-транспорт сообщает его отдельно, фейковый
-  // транспорт без подсказки — считаем по доставленным строкам (прежнее поведение).
-  const remoteKeys: ReadonlySet<string> = remoteKeysHook ?? new Set(byKey.keys());
-  // Реестр токенов применяем ПЕРВЫМ: от него зависит, какие ключи этого же
-  // снимка считать «своими» при первом запуске на новом устройстве.
-  const ordered = [...byKey.entries()].sort(([a], [b]) => {
-    if (a === SPACE_TOKENS_KEY) return -1;
-    if (b === SPACE_TOKENS_KEY) return 1;
-    return 0;
-  });
-  const activeSpaceId = currentSpaceId();
-  let applied = 0;
-  applyingRemote = true;
-  try {
-    for (const [k, keyRows] of ordered) {
-      if (!isCurrent()) return 0;
-      if (k.startsWith(IDB_KV_PREFIX)) continue; // IndexedDB-записи обрабатывает pullIdb
-      // Домашние ключи (без префикса пространства) нельзя писать, находясь в
-      // пространстве атлета: шов превратил бы `he_profile_v2` тренера в профиль
-      // атлета. Ключи устройства (тема/журнал/реестр) применяем всегда.
-      if (!isDeviceLevelKey(k) && !spaceIdOfKey(k) && activeSpaceId !== HOME_SPACE_ID) {
-        // Не применили (мы в пространстве атлета): в дельте ключ остаётся
-        // неотфиксированным, чтобы после возврата домой данные не потерялись.
-        unappliedKeys.add(k);
-        continue;
-      }
-      const count = keyRows.find((r) => r.chunk_index === 0)?.chunk_count;
-      if (!count || keyRows.filter((r) => r.chunk_index < count).length !== count) {
-        // неполная/битая запись в облаке: если локально данные есть — локальные новее,
-        // выгружаем их (залечиваем облако)
-        let hasLocal = false;
-        try {
-          hasLocal = localStorage.getItem(k) != null;
-        } catch {
-          hasLocal = false;
+    const byKey = new Map<string, KvRow[]>();
+    for (const r of usable) {
+      const list = byKey.get(r.key) || [];
+      list.push(r);
+      byKey.set(r.key, list);
+    }
+    // Полный набор удалённых ключей: дельта-транспорт сообщает его отдельно, фейковый
+    // транспорт без подсказки — считаем по доставленным строкам (прежнее поведение).
+    const remoteKeys: ReadonlySet<string> = remoteKeysHook ?? new Set(byKey.keys());
+    // Реестр токенов применяем ПЕРВЫМ: от него зависит, какие ключи этого же
+    // снимка считать «своими» при первом запуске на новом устройстве.
+    const ordered = [...byKey.entries()].sort(([a], [b]) => {
+      if (a === SPACE_TOKENS_KEY) return -1;
+      if (b === SPACE_TOKENS_KEY) return 1;
+      return 0;
+    });
+    const activeSpaceId = currentSpaceId();
+    let applied = 0;
+    applyingRemote = true;
+    try {
+      for (const [k, keyRows] of ordered) {
+        if (!isCurrent()) return 0;
+        if (k.startsWith(IDB_KV_PREFIX)) continue; // IndexedDB-записи обрабатывает pullIdb
+        // Домашние ключи (без префикса пространства) нельзя писать, находясь в
+        // пространстве атлета: шов превратил бы `he_profile_v2` тренера в профиль
+        // атлета. Ключи устройства (тема/журнал/реестр) применяем всегда.
+        if (!isDeviceLevelKey(k) && !spaceIdOfKey(k) && activeSpaceId !== HOME_SPACE_ID) {
+          // Не применили (мы в пространстве атлета): в дельте ключ остаётся
+          // неотфиксированным, чтобы после возврата домой данные не потерялись.
+          unappliedKeys.add(k);
+          continue;
         }
-        if (hasLocal) {
-          if (!mtimes.has(k)) mtimes.set(k, serverNowMs());
-          dirty.add(k);
-          markPendingDirty(k);
-        }
-        continue;
-      }
-      const chunks = keyRows.filter((r) => r.chunk_index < count);
-      const value = joinChunks(chunks);
-      const remoteTs = Math.max(...keyRows.map((r) => Date.parse(r.updated_at) || 0));
-      // Ключ из персист-очереди без mtime (приложение закрыли до debounce записи меты):
-      // считаем локальную правку новее облака, иначе она молча потеряется при pull.
-      const storedMtime = mtimes.get(k) || 0;
-      const localMtime = storedMtime || (pendingDirty.has(k) ? remoteTs + CONFLICT_WINDOW_MS + 1 : 0);
-      const logicalKey = toLogicalKey(k);
-      const isRegistry = logicalKey === SPACE_TOKENS_KEY;
-      const isDiary = logicalKey === DIARY_V2_KEY;
-      // Реестр токенов и дневник питания объединяем ВСЕГДА per-date/per-entry:
-      // правки на втором устройстве офлайн не должны затираться грубым LWW.
-      const winner =
-        isRegistry || isDiary ? 'merge' : dirtyDuringPull.has(k) ? 'local' : pickConflict(localMtime, remoteTs);
-      if (winner === 'merge') {
-        let localRaw: string | null = null;
-        try {
-          localRaw = localStorage.getItem(k);
-        } catch {
-          localRaw = null;
-        }
-        if (isDiary) {
-          const mergedDiary = mergeNutritionDiaryV2(localRaw, value);
-          if (mergedDiary.text !== localRaw) localStorage.setItem(k, mergedDiary.text);
-          mtimes.set(k, remoteTs);
-          dirty.delete(k);
-          clearPendingDirty(k);
-          if (mergedDiary.changedFromRemote) {
-            mtimes.set(k, serverNowMs());
+        const count = keyRows.find((r) => r.chunk_index === 0)?.chunk_count;
+        if (!count || keyRows.filter((r) => r.chunk_index < count).length !== count) {
+          // неполная/битая запись в облаке: если локально данные есть — локальные новее,
+          // выгружаем их (залечиваем облако)
+          let hasLocal = false;
+          try {
+            hasLocal = localStorage.getItem(k) != null;
+          } catch {
+            hasLocal = false;
+          }
+          if (hasLocal) {
+            if (!mtimes.has(k)) mtimes.set(k, serverNowMs());
             dirty.add(k);
             markPendingDirty(k);
-            scheduleFlush();
           }
-          applied++;
-        } else {
-          const merged = mergeSpaceTokens(localRaw, value);
-          if (merged.text !== localRaw) localStorage.setItem(k, merged.text);
-          mtimes.set(k, remoteTs);
-          dirty.delete(k);
-          clearPendingDirty(k);
-          if (merged.changed) {
-            // Объединённое отличается от облачного — поднимаем наверх.
-            mtimes.set(k, serverNowMs());
-            dirty.add(k);
-            markPendingDirty(k);
-            scheduleFlush();
-          }
-          applied++;
+          continue;
         }
-      } else if (winner === 'remote') {
-        // Журнал тренера — объединяем, а не затираем: два устройства пишут
-        // события независимо, и «последний записавший» не должен съедать чужие.
-        let nextValue = value;
-        let mergedGrew = false;
-        if (toLogicalKey(k) === COACH_AUDIT_KEY) {
+        const chunks = keyRows.filter((r) => r.chunk_index < count);
+        const value = joinChunks(chunks);
+        const remoteTs = Math.max(...keyRows.map((r) => Date.parse(r.updated_at) || 0));
+        // Ключ из персист-очереди без mtime (приложение закрыли до debounce записи меты):
+        // считаем локальную правку новее облака, иначе она молча потеряется при pull.
+        const storedMtime = mtimes.get(k) || 0;
+        const localMtime = storedMtime || (pendingDirty.has(k) ? remoteTs + CONFLICT_WINDOW_MS + 1 : 0);
+        const logicalKey = toLogicalKey(k);
+        const isRegistry = logicalKey === SPACE_TOKENS_KEY;
+        const isDiary = logicalKey === DIARY_V2_KEY;
+        // Реестр токенов и дневник питания объединяем ВСЕГДА per-date/per-entry:
+        // правки на втором устройстве офлайн не должны затираться грубым LWW.
+        const winner =
+          isRegistry || isDiary ? 'merge' : dirtyDuringPull.has(k) ? 'local' : pickConflict(localMtime, remoteTs);
+        if (winner === 'merge') {
           let localRaw: string | null = null;
           try {
             localRaw = localStorage.getItem(k);
           } catch {
             localRaw = null;
           }
-          const mergedText = serializeCoachAudit(mergeCoachAudit(localRaw, value));
-          if (mergedText !== value) {
-            nextValue = mergedText;
-            mergedGrew = true;
+          if (isDiary) {
+            const mergedDiary = mergeNutritionDiaryV2(localRaw, value);
+            if (mergedDiary.text !== localRaw) localStorage.setItem(k, mergedDiary.text);
+            mtimes.set(k, remoteTs);
+            dirty.delete(k);
+            clearPendingDirty(k);
+            if (mergedDiary.changedFromRemote) {
+              mtimes.set(k, serverNowMs());
+              dirty.add(k);
+              markPendingDirty(k);
+              scheduleFlush();
+            }
+            applied++;
+          } else {
+            const merged = mergeSpaceTokens(localRaw, value);
+            if (merged.text !== localRaw) localStorage.setItem(k, merged.text);
+            mtimes.set(k, remoteTs);
+            dirty.delete(k);
+            clearPendingDirty(k);
+            if (merged.changed) {
+              // Объединённое отличается от облачного — поднимаем наверх.
+              mtimes.set(k, serverNowMs());
+              dirty.add(k);
+              markPendingDirty(k);
+              scheduleFlush();
+            }
+            applied++;
           }
-        }
-        localStorage.setItem(k, nextValue);
-        mtimes.set(k, remoteTs);
-        dirty.delete(k);
-        clearPendingDirty(k);
-        if (mergedGrew) {
-          // Слияние — локальная правка: поднимаем объединённое наверх, чтобы
-          // второе устройство получило события, а не только первое.
-          mtimes.set(k, serverNowMs());
+        } else if (winner === 'remote') {
+          // Журнал тренера — объединяем, а не затираем: два устройства пишут
+          // события независимо, и «последний записавший» не должен съедать чужие.
+          let nextValue = value;
+          let mergedGrew = false;
+          if (toLogicalKey(k) === COACH_AUDIT_KEY) {
+            let localRaw: string | null = null;
+            try {
+              localRaw = localStorage.getItem(k);
+            } catch {
+              localRaw = null;
+            }
+            const mergedText = serializeCoachAudit(mergeCoachAudit(localRaw, value));
+            if (mergedText !== value) {
+              nextValue = mergedText;
+              mergedGrew = true;
+            }
+          }
+          localStorage.setItem(k, nextValue);
+          mtimes.set(k, remoteTs);
+          dirty.delete(k);
+          clearPendingDirty(k);
+          if (mergedGrew) {
+            // Слияние — локальная правка: поднимаем объединённое наверх, чтобы
+            // второе устройство получило события, а не только первое.
+            mtimes.set(k, serverNowMs());
+            dirty.add(k);
+            markPendingDirty(k);
+            scheduleFlush();
+          }
+          applied++;
+        } else if (winner === 'local') {
+          if (!mtimes.has(k)) mtimes.set(k, serverNowMs());
           dirty.add(k);
           markPendingDirty(k);
-          scheduleFlush();
         }
-        applied++;
-      } else if (winner === 'local') {
-        if (!mtimes.has(k)) mtimes.set(k, serverNowMs());
-        dirty.add(k);
-        markPendingDirty(k);
+      }
+    } finally {
+      if (isCurrent()) {
+        applyingRemote = false;
+        dirtyDuringPull.clear();
       }
     }
-  } finally {
+    if (!isCurrent()) return 0;
+    reconcileLocalKeys(remoteKeys);
+    if (!isCurrent()) return 0;
+    writeMetaNow();
+    if (!isCurrent()) return 0;
+    applied += await pullIdb(byKey, isCurrent, remoteKeys, unappliedKeys);
+    if (!isCurrent()) return 0;
+    // Строки применены и мета сохранена — теперь можно подтвердить транспорту
+    // новую дельта-версию (при сбое выше commit не вызывался, pull повторит доставку).
+    for (const commit of deferredCommits) {
+      try {
+        commit({ skippedKeys: unappliedKeys });
+      } catch {
+        /* no-op: состояние пересоберётся следующим pull */
+      }
+    }
+    setState({ status: 'idle', lastPullAt: Date.now(), error: undefined });
+    // выгрузка локальных правок IndexedDB (изменения анализов/курса/дневника без LS-триггера)
+    await pushIdb();
+    if (!isCurrent()) return applied;
+    if (reloadNeeded) {
+      // Данные, которые были открыты на экране, только что удалены (доступ отозван):
+      // ждать пользователя нельзя — в памяти остались бы чужие дневники.
+      setTimeout(() => {
+        if (gen !== syncGeneration) return;
+        try {
+          reloadFn();
+        } catch {
+          /* среда без location */
+        }
+      }, 0);
+    }
+    if (opts?.reload && applied > 0) {
+      console.debug('[kv] background pull applied', applied, 'keys — show update hint');
+      // без авто-перезагрузки: данные уже записаны локально, ждём пользователя
+      setState({ ...state, pendingUpdate: { applied, at: Date.now() } });
+    }
+    if (isCurrent()) activePullRun = null;
+    return applied;
+  } catch (e) {
     if (isCurrent()) {
+      pulling = false;
       applyingRemote = false;
       dirtyDuringPull.clear();
+      setState({ status: 'error', error: (e as Error)?.message || 'pull error' });
+    }
+    return 0;
+  } finally {
+    if (isCurrent()) {
+      pulling = false;
+      applyingRemote = false;
+      dirtyDuringPull.clear();
+      activePullRun = null;
     }
   }
-  if (!isCurrent()) return 0;
-  reconcileLocalKeys(remoteKeys);
-  if (!isCurrent()) return 0;
-  writeMetaNow();
-  if (!isCurrent()) return 0;
-  applied += await pullIdb(byKey, isCurrent, remoteKeys, unappliedKeys);
-  if (!isCurrent()) return 0;
-  // Строки применены и мета сохранена — теперь можно подтвердить транспорту
-  // новую дельта-версию (при сбое выше commit не вызывался, pull повторит доставку).
-  for (const commit of deferredCommits) {
-    try {
-      commit({ skippedKeys: unappliedKeys });
-    } catch {
-      /* no-op: состояние пересоберётся следующим pull */
-    }
-  }
-  setState({ status: 'idle', lastPullAt: Date.now(), error: undefined });
-  // выгрузка локальных правок IndexedDB (изменения анализов/курса/дневника без LS-триггера)
-  await pushIdb();
-  if (!isCurrent()) return applied;
-  if (reloadNeeded) {
-    // Данные, которые были открыты на экране, только что удалены (доступ отозван):
-    // ждать пользователя нельзя — в памяти остались бы чужие дневники.
-    setTimeout(() => {
-      if (gen !== syncGeneration) return;
-      try {
-        reloadFn();
-      } catch {
-        /* среда без location */
-      }
-    }, 0);
-  }
-  if (opts?.reload && applied > 0) {
-    console.debug('[kv] background pull applied', applied, 'keys — show update hint');
-    // без авто-перезагрузки: данные уже записаны локально, ждём пользователя
-    setState({ ...state, pendingUpdate: { applied, at: Date.now() } });
-  }
-  if (isCurrent()) activePullRun = null;
-  return applied;
 }
 
 /**
@@ -2387,9 +2578,15 @@ async function pullWithTimeout(timeoutMs: number = PULL_TIMEOUT_MS): Promise<boo
   let timer: ReturnType<typeof setTimeout> | null = null;
   let timedOut = false;
   let failed = false;
+  let controller: AbortController | null = null;
+  try {
+    controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  } catch {
+    controller = null;
+  }
   try {
     await Promise.race([
-      pull().then(
+      pull({ signal: controller?.signal }).then(
         () => {
           // pull() ловит быструю ошибку (HTTP 5xx/401, сеть) внутри и резолвится 0 со
           // статусом error: это не успешный pull — иначе flush выгрузит dirty в обход LWW.
@@ -2423,6 +2620,15 @@ async function pullWithTimeout(timeoutMs: number = PULL_TIMEOUT_MS): Promise<boo
   }
   if (!timedOut && !failed) return true;
   if (gen !== syncGeneration) return false;
+  // Таймаут: обрываем зависшие fetch, иначе старый pull продолжит докачивать
+  // манифест/строки в фоне, пока retry уже запустил новый (двойной трафик).
+  if (timedOut) {
+    try {
+      controller?.abort();
+    } catch {
+      /* no-op */
+    }
+  }
   // Стартовый pull не уложился в бюджет (сеть зависла) или упал быстро (HTTP/сеть):
   // отменяем его до первого рендера. activePullRun=null делает isCurrent() ложным —
   // поздний ответ транспорта не применит строки и не перезапишет localStorage/облако.
@@ -2453,6 +2659,14 @@ async function pullWithTimeout(timeoutMs: number = PULL_TIMEOUT_MS): Promise<boo
 
 function keepAliveFlush(): void {
   if (!transport || !token || !dirty.size) return;
+  // pagehide и beforeunload приходят почти одновременно — не шлём одни и те же
+  // строки дважды (keepalive-запросы не должны дублировать выгрузку).
+  const now = Date.now();
+  if (keepAliveLastAt) {
+    const elapsed = now - keepAliveLastAt;
+    // Отрицательный elapsed (часы сдвинули назад) не должен глушить keepalive.
+    if (elapsed >= 0 && elapsed < 1500) return;
+  }
   const rows: KvRow[] = [];
   let bytes = 0;
   const encoder = new TextEncoder();
@@ -2484,6 +2698,7 @@ function keepAliveFlush(): void {
     bytes += total;
   }
   if (rows.length) {
+    keepAliveLastAt = now;
     try {
       transport.keepAlivePush(rows);
     } catch {
@@ -2492,14 +2707,81 @@ function keepAliveFlush(): void {
   }
 }
 
+function backgroundDelayMs(): number {
+  const base = Math.max(1, backgroundIntervalBaseMs);
+  const raw = base * 2 ** Math.min(idlePullStreak, 4);
+  return Math.min(raw, Math.max(base, PULL_IDLE_MAX_MS));
+}
+
+/**
+ * Один фоновый цикл: pull (с троттлингом чужих токенов) → flush.
+ * Раньше interval/focus/visibility/online запускали pull и flush параллельно
+ * и без единого полёта — одни и те же манифесты/строки качались и слались
+ * повторно. Здесь ровно один цикл за раз и адаптивная пауза при неизменной
+ * версии на сервере (30 с → 60 → 120 → 240 → 300 с).
+ */
+async function runBackgroundSync(): Promise<void> {
+  if (!started || !transport || !token || bootPullInProgress) return;
+  if (backgroundSyncRun || activePullRun) return;
+  const run = {};
+  backgroundSyncRun = run;
+  lastBackgroundSyncAt = Date.now();
+  try {
+    const applied = await pull({ reload: true, background: true });
+    if (backgroundSyncRun !== run) return;
+    if (applied > 0) idlePullStreak = 0;
+    else idlePullStreak = Math.min(idlePullStreak + 1, 4);
+    nextBackgroundPullAt = Date.now() + backgroundDelayMs();
+    await flush();
+  } finally {
+    if (backgroundSyncRun === run) backgroundSyncRun = null;
+  }
+}
+
+/** Событие возврата/сети: тянем сразу, но не чаще cooldown и без параллельных pull. */
+function requestBackgroundSync(): void {
+  if (!started || !transport || !token || bootPullInProgress) return;
+  if (activePullRun || backgroundSyncRun) return;
+  const now = Date.now();
+  const base = Math.max(1, backgroundIntervalBaseMs);
+  const cooldown = Math.min(BACKGROUND_PULL_MIN_GAP_MS, Math.floor(base / 2));
+  if (lastBackgroundSyncAt) {
+    const since = now - lastBackgroundSyncAt;
+    // Отрицательный since — часы сдвинули назад: не блокируем возврат в приложение.
+    if (since >= 0 && since < cooldown) return;
+  }
+  idlePullStreak = 0;
+  nextBackgroundPullAt = 0;
+  void runBackgroundSync();
+}
+
+function flushOnHide(): void {
+  writeMetaNow();
+  // Идёт сетевой pull — не шлём те же dirty-ключи параллельно ему: они уйдут
+  // следующим flush после завершения pull (persist-очередь уже сохранена).
+  if (!activePullRun) void flush();
+}
+
 function startPullInterval(pullIntervalMs: number): void {
+  backgroundIntervalBaseMs = Math.max(1, pullIntervalMs);
   if (pullInterval != null) clearInterval(pullInterval);
   // фоновый цикл: pull + повторная попытка flush (застрявшие dirty-ключи)
   pullInterval = setInterval(() => {
     if (!started) return;
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-    void pull({ reload: true });
-    void flush();
+    const now = Date.now();
+    const untilNext = nextBackgroundPullAt - now;
+    // Нормальное ожидание — не больше максимальной паузы; отрицательное или
+    // аномально большое значение означает сдвиг часов назад — тянем сейчас.
+    if (nextBackgroundPullAt && untilNext > 0 && untilNext <= PULL_IDLE_MAX_MS + backgroundIntervalBaseMs) {
+      void flush();
+      return;
+    }
+    if (nextBackgroundPullAt && (untilNext <= 0 || untilNext > PULL_IDLE_MAX_MS + backgroundIntervalBaseMs)) {
+      nextBackgroundPullAt = 0;
+    }
+    if (activePullRun || backgroundSyncRun) return;
+    void runBackgroundSync();
   }, pullIntervalMs);
 }
 
@@ -2510,25 +2792,26 @@ function attachLifecycle(pullIntervalMs: number): void {
   lifecycleAttached = true;
   window.addEventListener('online', () => {
     if (!started) return;
-    void pull({ reload: true });
-    void flush();
+    idlePullStreak = 0;
+    nextBackgroundPullAt = 0;
+    requestBackgroundSync();
+    if (!activePullRun) void flush();
   });
   document.addEventListener('visibilitychange', () => {
     if (!started) return;
     if (document.visibilityState === 'hidden') {
-      writeMetaNow();
-      void flush();
-      keepAliveFlush();
+      flushOnHide();
     } else {
       // вернулись в приложение → подтянуть изменения с другого устройства
-      void pull({ reload: true });
-      void flush();
+      idlePullStreak = 0;
+      nextBackgroundPullAt = 0;
+      requestBackgroundSync();
+      if (!activePullRun) void flush();
     }
   });
   window.addEventListener('focus', () => {
     if (!started) return;
-    void pull({ reload: true });
-    void flush();
+    requestBackgroundSync();
   });
   // APK: WebView не всегда шлёт pagehide при сворачивании, а Capacitor знает
   // точно. Свернули/закрыли приложение — выгружаем накопленное; вернулись —
@@ -2541,13 +2824,13 @@ function attachLifecycle(pullIntervalMs: number): void {
       await App.addListener('appStateChange', ({ isActive }) => {
         if (!started) return;
         if (isActive) {
-          void pull({ reload: true });
-          void flush();
+          idlePullStreak = 0;
+          nextBackgroundPullAt = 0;
+          requestBackgroundSync();
+          if (!activePullRun) void flush();
           return;
         }
-        writeMetaNow();
-        keepAliveFlush();
-        void flush();
+        flushOnHide();
       });
     } catch {
       /* веб или плагин недоступен — хватает pagehide/visibilitychange */
@@ -2594,12 +2877,43 @@ interface DeltaTokenState {
 type DeltaStateStore = Record<string, DeltaTokenState>;
 
 /** Пауза перед повторной проверкой RPC, если функции ещё нет в проекте. */
-const DELTA_RPC_RETRY_MS = 5 * 60_000;
+const DELTA_RPC_RETRY_MS = 15 * 60_000;
 /** Если изменилось больше ключей — дешевле забрать полный снимок, чем N запросов. */
 const DELTA_FULL_PULL_THRESHOLD = 40;
 /** Сколько раз ключ, который ядро не применяет, докачивается прежде чем перестать его тянуть. */
 const DELTA_STALE_MAX_ATTEMPTS = 10;
 let deltaRpcUnavailableUntil = 0;
+
+function readRpcBackoffUntil(): number {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(DELTA_RPC_BACKOFF_KEY) : null;
+    const ms = raw ? Number(raw) : 0;
+    return Number.isFinite(ms) && ms > 0 ? ms : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeRpcBackoffUntil(untilMs: number): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (untilMs > 0) localStorage.setItem(DELTA_RPC_BACKOFF_KEY, String(untilMs));
+    else localStorage.removeItem(DELTA_RPC_BACKOFF_KEY);
+  } catch {
+    /* quota — пауза останется только в памяти */
+  }
+}
+
+function markRpcUnavailable(nowMs: number): void {
+  deltaRpcUnavailableUntil = nowMs + DELTA_RPC_RETRY_MS;
+  writeRpcBackoffUntil(deltaRpcUnavailableUntil);
+}
+
+function clearRpcUnavailable(): void {
+  if (!deltaRpcUnavailableUntil && !readRpcBackoffUntil()) return;
+  deltaRpcUnavailableUntil = 0;
+  writeRpcBackoffUntil(0);
+}
 
 function readDeltaStore(): DeltaStateStore {
   if (typeof localStorage === 'undefined') return {};
@@ -2648,7 +2962,8 @@ function writeDeltaStore(store: DeltaStateStore): void {
 }
 
 /** Отпечаток ключа в формате серверного манифеста: `<updated_ms>:<chunk_count>:<chunks>`. */
-function keyFingerprint(rows: KvRow[]): string {
+type FingerprintRow = Pick<KvRow, 'key' | 'chunk_index' | 'chunk_count' | 'updated_at'>;
+function keyFingerprint(rows: FingerprintRow[]): string {
   let ms = 0;
   for (const r of rows) {
     const t = Date.parse(r.updated_at) || 0;
@@ -2705,6 +3020,7 @@ export class SupabaseKvTransport implements KvTransport {
     target: string,
     onRows: (rows: KvRow[]) => void,
     onServerNow?: (ms: number) => void,
+    signal?: AbortSignal,
   ): Promise<Map<string, string>> {
     const byKey = new Map<string, KvRow[]>();
     let offset = 0;
@@ -2718,6 +3034,7 @@ export class SupabaseKvTransport implements KvTransport {
       });
       const resp = await fetch(`${SUPABASE_URL}/rest/v1/user_kv?${qs.toString()}`, {
         headers: this.headers(target, { Accept: 'application/json' }),
+        ...(signal ? { signal } : {}),
       });
       if (!resp.ok) throw new Error(`pull failed: HTTP ${resp.status}`);
       // серверные часы из Date-заголовка — единый источник правды для LWW
@@ -2731,6 +3048,50 @@ export class SupabaseKvTransport implements KvTransport {
           if (list) list.push(r);
           else byKey.set(r.key, [r]);
         }
+      }
+      if (page.length < PULL_PAGE) break;
+      offset += PULL_PAGE;
+    }
+    const manifest = new Map<string, string>();
+    for (const [k, rows] of byKey) manifest.set(k, keyFingerprint(rows));
+    return manifest;
+  }
+
+  /**
+   * Только метаданные токена (без колонки value) → манифест отпечатков.
+   * Резервный путь, когда дельта-RPC недоступен: вместо повторного SELECT *
+   * со всеми значениями (именно он выжигал egress) скачиваем дешёвые
+   * key/chunk_index/chunk_count/updated_at и потом тянем значения только
+   * изменившихся ключей через fetchKeyRows.
+   */
+  private async pullManifestOnly(
+    target: string,
+    onServerNow?: (ms: number) => void,
+    signal?: AbortSignal,
+  ): Promise<Map<string, string>> {
+    const byKey = new Map<string, FingerprintRow[]>();
+    let offset = 0;
+    for (;;) {
+      const qs = new URLSearchParams({
+        select: 'key,chunk_index,chunk_count,updated_at',
+        id: `eq.${target}`,
+        order: 'key.asc,chunk_index.asc',
+        limit: String(PULL_PAGE),
+        offset: String(offset),
+      });
+      const resp = await fetch(`${SUPABASE_URL}/rest/v1/user_kv?${qs.toString()}`, {
+        headers: this.headers(target, { Accept: 'application/json' }),
+        ...(signal ? { signal } : {}),
+      });
+      if (!resp.ok) throw new Error(`pull failed: HTTP ${resp.status}`);
+      this.readServerNow(resp, onServerNow);
+      const data = (await resp.json()) as FingerprintRow[];
+      const page = Array.isArray(data) ? data : [];
+      for (const r of page) {
+        if (!r || typeof r.key !== 'string') continue;
+        const list = byKey.get(r.key);
+        if (list) list.push(r);
+        else byKey.set(r.key, [r]);
       }
       if (page.length < PULL_PAGE) break;
       offset += PULL_PAGE;
@@ -2810,7 +3171,7 @@ export class SupabaseKvTransport implements KvTransport {
     const skipKey = opts?.skipKey;
     // Полный снимок тоже уважает skipKey ядра: скрытые ключи не отдаём, а помечаем stale.
     const deliverRows = skipKey ? (rows: KvRow[]) => onRows(rows.filter((r) => !skipKey(r.key))) : onRows;
-    const manifest = await this.pullFull(target, deliverRows, onServerNow);
+    const manifest = await this.pullFull(target, deliverRows, onServerNow, opts?.signal);
     const version = versionOverride !== undefined ? versionOverride : prev ? prev.version : null;
     const stale: Record<string, number> = {};
     if (skipKey) {
@@ -2823,7 +3184,12 @@ export class SupabaseKvTransport implements KvTransport {
   }
 
   /** Строки одного ключа (все чанки) — дельта-докачка после смены отпечатка. */
-  private async fetchKeyRows(target: string, key: string, onRows: (rows: KvRow[]) => void): Promise<void> {
+  private async fetchKeyRows(
+    target: string,
+    key: string,
+    onRows: (rows: KvRow[]) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
     let offset = 0;
     for (;;) {
       const qs = new URLSearchParams({
@@ -2836,6 +3202,7 @@ export class SupabaseKvTransport implements KvTransport {
       });
       const resp = await fetch(`${SUPABASE_URL}/rest/v1/user_kv?${qs.toString()}`, {
         headers: this.headers(target, { Accept: 'application/json' }),
+        ...(signal ? { signal } : {}),
       });
       if (!resp.ok) throw new Error(`pull failed: HTTP ${resp.status}`);
       const data = (await resp.json()) as KvRow[];
@@ -2844,6 +3211,47 @@ export class SupabaseKvTransport implements KvTransport {
       if (rows.length < PULL_PAGE) break;
       offset += PULL_PAGE;
     }
+  }
+
+  /**
+   * Резервный pull без значения колонки value: манифест по метаданным, затем
+   * докачка значений только изменившихся ключей (или один полный снимок, если
+   * изменилось больше DELTA_FULL_PULL_THRESHOLD ключей).
+   */
+  private async fallbackManifest(
+    target: string,
+    state: DeltaTokenState,
+    onRows: (rows: KvRow[]) => void,
+    onServerNow?: (ms: number) => void,
+    opts?: KvPullOptions,
+  ): Promise<void> {
+    const skipKey = opts?.skipKey;
+    const manifest = await this.pullManifestOnly(target, onServerNow, opts?.signal);
+    const prevStale = state.stale ?? {};
+    const nextStale: Record<string, number> = {};
+    if (skipKey) {
+      for (const [k, fp] of manifest) {
+        if (!skipKey(k)) continue;
+        if (state.keys[k] !== fp || prevStale[k]) nextStale[k] = prevStale[k] ?? 1;
+      }
+    }
+    const changed: string[] = [];
+    for (const [k, fp] of manifest) {
+      if (skipKey && skipKey(k)) continue;
+      if (state.keys[k] !== fp || prevStale[k]) changed.push(k);
+    }
+    if (changed.length > DELTA_FULL_PULL_THRESHOLD && !skipKey) {
+      const fullManifest = await this.pullFull(target, onRows, onServerNow, opts?.signal);
+      const next: DeltaTokenState = { version: state.version, keys: Object.fromEntries(fullManifest) };
+      this.deferStateSave(target, state, next, opts);
+      opts?.onRemoteKeys?.([...fullManifest.keys()]);
+      return;
+    }
+    for (const key of changed) await this.fetchKeyRows(target, key, onRows, opts?.signal);
+    const next: DeltaTokenState = { version: state.version, keys: Object.fromEntries(manifest) };
+    if (Object.keys(nextStale).length) next.stale = nextStale;
+    this.deferStateSave(target, state, next, opts);
+    opts?.onRemoteKeys?.([...manifest.keys()]);
   }
 
   /** Сверка версии с сервером и докачка только изменившихся ключей. */
@@ -2856,11 +3264,12 @@ export class SupabaseKvTransport implements KvTransport {
   ): Promise<void> {
     const skipKey = opts?.skipKey;
     const fallbackFull = async (): Promise<void> => {
-      const manifest = await this.fullPullAndStore(target, onRows, onServerNow, state, state.version, opts);
-      opts?.onRemoteKeys?.([...manifest.keys()]);
+      await this.fallbackManifest(target, state, onRows, onServerNow, opts);
     };
 
-    if (Date.now() < deltaRpcUnavailableUntil) {
+    const rpcLeft = Math.max(deltaRpcUnavailableUntil, readRpcBackoffUntil()) - Date.now();
+    // Отрицательный/аномально большой остаток (часы сдвинули назад) не держит RPC в паузе.
+    if (rpcLeft > 0 && rpcLeft <= DELTA_RPC_RETRY_MS) {
       await fallbackFull();
       return;
     }
@@ -2871,6 +3280,7 @@ export class SupabaseKvTransport implements KvTransport {
         Accept: 'application/json',
       }),
       body: JSON.stringify({ p_token: target, p_known_version: state.version }),
+      ...(opts?.signal ? { signal: opts.signal } : {}),
     });
     if (!resp.ok) {
       let code = '';
@@ -2885,9 +3295,10 @@ export class SupabaseKvTransport implements KvTransport {
         /* тело не прочиталось — ориентируемся на статус */
       }
       if (resp.status === 404 || code === 'PGRST202') {
-        // RPC ещё не применён в проекте: работаем по-старому полным pull и
-        // периодически проверяем, не появилась ли функция.
-        deltaRpcUnavailableUntil = Date.now() + DELTA_RPC_RETRY_MS;
+        // RPC ещё не применён в проекте: дешёвый pull по метаданным +
+        // докачка изменившихся ключей; пауза перед повторной проверкой RPC
+        // сохраняется в localStorage, чтобы перезапуск не долбил его сразу.
+        markRpcUnavailable(Date.now());
         await fallbackFull();
         return;
       }
@@ -2896,11 +3307,12 @@ export class SupabaseKvTransport implements KvTransport {
     this.readServerNow(resp, onServerNow);
     const parsed = parseDeltaResponse(await resp.json().catch(() => null));
     if (!parsed) {
-      // Неожиданный ответ (старая схема функции/PostgREST) — безопасный откат на полный pull.
-      deltaRpcUnavailableUntil = Date.now() + DELTA_RPC_RETRY_MS;
+      // Неожиданный ответ (старая схема функции/PostgREST) — безопасный откат.
+      markRpcUnavailable(Date.now());
       await fallbackFull();
       return;
     }
+    clearRpcUnavailable();
     if (parsed.same) {
       // Версия не менялась, но могли остаться stale-ключи (ядро раньше их не
       // применяло — например, пока было открыто чужое пространство). Доставляем
@@ -2908,7 +3320,7 @@ export class SupabaseKvTransport implements KvTransport {
       const staleAll = Object.keys(state.stale ?? {});
       const retry = staleAll.filter((k) => !skipKey || !skipKey(k));
       if (retry.length) {
-        for (const key of retry) await this.fetchKeyRows(target, key, onRows);
+        for (const key of retry) await this.fetchKeyRows(target, key, onRows, opts?.signal);
         const remaining: Record<string, number> = {};
         for (const k of staleAll) {
           if (skipKey && skipKey(k)) remaining[k] = state.stale?.[k] ?? 1;
@@ -2941,14 +3353,14 @@ export class SupabaseKvTransport implements KvTransport {
       }
     }
     if (changed.length > DELTA_FULL_PULL_THRESHOLD && !skipKey) {
-      const manifest = await this.pullFull(target, onRows, onServerNow);
+      const manifest = await this.pullFull(target, onRows, onServerNow, opts?.signal);
       const next: DeltaTokenState = { version: parsed.version, keys: Object.fromEntries(manifest) };
       this.deferStateSave(target, state, next, opts);
       opts?.onRemoteKeys?.([...manifest.keys()]);
       return;
     }
     for (const key of changed) {
-      await this.fetchKeyRows(target, key, onRows);
+      await this.fetchKeyRows(target, key, onRows, opts?.signal);
     }
     // Версию фиксируем только после успешной докачки и apply в ядре.
     const next: DeltaTokenState = { version: parsed.version, keys: nextKeys };
@@ -2970,7 +3382,7 @@ export class SupabaseKvTransport implements KvTransport {
       // строк, которые ядро не применяло).
       const skipKey = opts.skipKey;
       const deliverRows = skipKey ? (rows: KvRow[]) => onRows(rows.filter((r) => !skipKey(r.key))) : onRows;
-      const manifest = await this.pullFull(target, deliverRows, onServerNow);
+      const manifest = await this.pullFull(target, deliverRows, onServerNow, opts.signal);
       opts.onRemoteKeys?.([...manifest.keys()]);
       return;
     }
@@ -2999,18 +3411,43 @@ export class SupabaseKvTransport implements KvTransport {
     writeDeltaStore(store);
   }
 
+  /** Число чанков ключа по известному дельта-состоянию (null — ещё не знали). */
+  private knownChunkCount(token: string, key: string): number | null {
+    try {
+      const fp = readDeltaStore()[token]?.keys?.[key];
+      if (!fp) return null;
+      const n = Number(fp.split(':')[2]);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    } catch {
+      return null;
+    }
+  }
+
   async replaceKey(rows: KvRow[]): Promise<void> {
     const key = rows[0]?.key;
     const rowToken = rows[0]?.id;
     if (!key || !rowToken) return;
-    // Сначала удаляем прежние чанки ключа: иначе длинная старая запись оставила
-    // бы «хвост», и pull счёл бы ключ неполным.
-    const delQs = new URLSearchParams({ id: `eq.${rowToken}`, key: `eq.${key}` });
-    const del = await fetch(`${SUPABASE_URL}/rest/v1/user_kv?${delQs.toString()}`, {
-      method: 'DELETE',
-      headers: this.headers(rowToken),
-    });
-    if (!del.ok) throw new Error(`delete failed: HTTP ${del.status}`);
+    // Upsert заменяет чанки 0..N-1; удалять нужно только «хвост» старых чанков
+    // с индексом >= N. Раньше делали безусловный DELETE всего ключа + POST —
+    // два запроса и окно, где ключ отсутствует. Если прежних чанков было не
+    // больше N (обычный случай) или ключ новый для дельта-состояния, DELETE не
+    // нужен: чанк 0 несёт новый chunk_count, читатели игнорируют лишние чанки.
+    // Если у сервера всё же остался хвост от чужой записи, его отпечаток разойдётся
+    // с манифестом (лишний pull), а следующая запись этого ключа с меньшим числом
+    // чанков удалит хвост (prevChunks > rows.length).
+    const prevChunks = this.knownChunkCount(rowToken, key);
+    if (prevChunks !== null && prevChunks > rows.length) {
+      const delQs = new URLSearchParams({
+        id: `eq.${rowToken}`,
+        key: `eq.${key}`,
+        chunk_index: `gte.${rows.length}`,
+      });
+      const del = await fetch(`${SUPABASE_URL}/rest/v1/user_kv?${delQs.toString()}`, {
+        method: 'DELETE',
+        headers: this.headers(rowToken),
+      });
+      if (!del.ok) throw new Error(`delete failed: HTTP ${del.status}`);
+    }
     const resp = await fetch(`${SUPABASE_URL}/rest/v1/user_kv?on_conflict=id,key,chunk_index`, {
       method: 'POST',
       headers: this.headers(rowToken, {

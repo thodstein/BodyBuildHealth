@@ -90,16 +90,22 @@ APK получает фоновые напоминания через систе
    (облачная синхронизация отправит ключ в `user_kv`); остальные данные профиля
    наружу не отдаются.
 
-## 3. Блокеры (проверено 2026-12-20)
+## 3. Блокеры (проверено 2026-12-27)
 
-- **Supabase-проект `dbdavxlgbextipxpdibk.supabase.co` ограничен**: анонимные
-  REST-запросы с ключом из `.env` к `link_codes`, `rpc/claim_link_code`,
-  `rpc/revoke_link_code`, `rpc/purge_expired_link_codes`, `user_kv` возвращают
-  `HTTP 402` с сообщением `Service for this project is restricted due to the
-  following violations: exceed_egress_quota. The project owner must upgrade
-  their plan or remove spend caps to restore service.` Поэтому ни миграцию
-  `20261220_link_codes_rls_hardening.sql`, ни новые `20261221_*` применить/проверить
-  снаружи нельзя.
+- **История:** 2026-12-20 проект `dbdavxlgbextipxpdibk.supabase.co` отвечал
+  `HTTP 402 exceed_egress_quota`; владелец снял ограничение и применил
+  `20261220_link_codes_rls_hardening.sql` + `20261220_user_kv_delta_sync.sql`.
+  Проверено 2026-12-27 (поддельный токен `tk_000…`, без записи в прод):
+  - `rpc/claim_link_code` с кодом `000-000` → `200 []` (харденинг `link_codes`
+    работает: прямой SELECT закрыт, RPC атомарен);
+  - `rpc/user_kv_sync` с `p_known_version = md5('')` → `200` и 61 байт
+    `{"same": true, "version": "d41d8cd98f00b204e9800998ecf8427e"}` (дельта-RPC
+    применён и в steady-state дешёвый);
+  - `user_kv?select=key&id=eq.tk_000…` → `200 []` (RLS по `x-user-token`).
+- **Ещё не применено (404 на 2026-12-27):** `rpc/profile_privacy_state` →
+  `404 PGRST202` (`20261221_profile_privacy.sql`), `rpc/web_push_register` →
+  `404 PGRST202` (`20261221_web_push.sql`), `functions/v1/push-dispatch` →
+  `404 NOT_FOUND`. Эти миграции/деплой остаются шагом владельца.
 - В репозитории/окружении нет `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN`
   или `SUPABASE_DB_URL` и нет Supabase CLI — только `VITE_SUPABASE_URL` +
   `VITE_SUPABASE_ANON_KEY` (и app-админ логин/пароль, не DDL-доступ). Anon-ключ
@@ -107,12 +113,25 @@ APK получает фоновые напоминания через систе
 - Нет VAPID-ключей и задеплоенной Edge Function/cron; поэтому `WebPushCard`
   показывает «недоступны» с причиной, а `push-dispatch` при вызове без секретов
   вернёт `503 push_not_configured`.
+- **Трафик web push:** `syncWebPushJobs` (`src/core/web-push.ts`) теперь
+  дедуплицирует идентичный payload: подпись массива `clean` хранится в
+  `he_web_push_sync_sig_v1` (`WEB_PUSH_SYNC_SIG_KEY`) и в течение 1 минуты
+  (`WEB_PUSH_SYNC_MIN_INTERVAL_MS`) повторный RPC не отправляется; подпись
+  привязана к токену, endpoint и URL проекта (`scope`), очищается при
+  включении/выключении, успешном `clearWebPushJobs` и в тестовом сбросе. Сами
+  prefs подписки (`he_web_push_v1`) и подпись исключены из облачной
+  синхронизации (`EXCLUDED_KEYS` в `cloud-kv.ts`) как свойство устройства.
+  Это не заменяет серверные миграции, но убирает повторную загрузку одних и
+  тех же 200 заданий на каждый возврат вкладки/правку расписания; аудит
+  остального трафика — `docs/SUPABASE-TRAFFIC-AUDIT-2026-12-27.md`.
 
 ### Что сделать владельцу
 
-1. В Supabase: снять ограничение egress/обновить план; в SQL Editor выполнить
-   `20261220_link_codes_rls_hardening.sql`, `20261221_web_push.sql`,
-   `20261221_profile_privacy.sql` (или `bootstrap.sql` + новые миграции).
+1. В Supabase (SQL Editor) выполнить `20261221_web_push.sql` и
+   `20261221_profile_privacy.sql` (при чистом проекте — `bootstrap.sql` +
+   миграции; `20261220_*` уже применены).
 2. Задеплоить `supabase/functions/push-dispatch`, задать VAPID-секреты, cron.
 3. Прописать `VITE_WEB_PUSH_PUBLIC_KEY` (public) и при необходимости
    `VITE_PROFILE_PRIVACY_SERVER=1` в окружении сборки/APK workflow и пересобрать.
+4. Следить за Supabase Usage → Egress; аудит остаточного трафика и клиентские
+   фиксы — `docs/SUPABASE-TRAFFIC-AUDIT-2026-12-27.md`.

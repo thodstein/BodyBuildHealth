@@ -11,6 +11,8 @@ vi.mock('../app-platform', () => ({ isNativeApp: () => app.native }));
 
 import {
   WEB_PUSH_PREFS_KEY,
+  WEB_PUSH_SYNC_MIN_INTERVAL_MS,
+  WEB_PUSH_SYNC_SIG_KEY,
   _resetWebPushForTests,
   clearWebPushJobs,
   describeWebPushReason,
@@ -49,6 +51,16 @@ function makeSubscription(endpoint = 'https://push.example/sub-1') {
     getKey: (name: string) => (name === 'p256dh' ? new Uint8Array([1, 2, 3]).buffer : new Uint8Array([4, 5]).buffer),
     unsubscribe: vi.fn(async () => true),
   };
+}
+
+async function enableForSync() {
+  const sub = makeSubscription();
+  const reg = {
+    pushManager: { getSubscription: vi.fn(async () => sub), subscribe: vi.fn(async () => sub) },
+  } as unknown as ServiceWorkerRegistration;
+  const res = await enableWebPush({ registration: reg, fetchImpl: vi.fn(async () => okResp()) });
+  expect(res.ok).toBe(true);
+  return { sub, reg };
 }
 
 beforeEach(() => {
@@ -237,5 +249,74 @@ describe('web-push: enable / sync / disable', () => {
     expect(res).toMatchObject({ ok: false, error: 'server' });
     expect(res.detail).toContain('402');
     expect(isWebPushEnabled()).toBe(false);
+  });
+});
+
+describe('web-push: дедупликация sync по подписи', () => {
+  it('идентичный payload не переотправляется до интервала, изменённый — отправляется', async () => {
+    const now = 1_800_000_000_000;
+    await enableForSync();
+    const fetchImpl = vi.fn(async () => okResp());
+    const jobs = [
+      { key: 'a', title: 'Утро', body: '1', atMs: now + 60_000 },
+      { key: 'b', title: 'День', body: '2', atMs: now + 120_000 },
+    ];
+    expect(await syncWebPushJobs(jobs, { fetchImpl, now })).toEqual({ ok: true, uploaded: 2 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+
+    expect(await syncWebPushJobs(jobs, { fetchImpl, now: now + 1000 })).toEqual({ ok: true, uploaded: 0 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+
+    const changed = [
+      { key: 'a', title: 'Утро!', body: '1', atMs: now + 60_000 },
+      { key: 'b', title: 'День', body: '2', atMs: now + 120_000 },
+    ];
+    expect(await syncWebPushJobs(changed, { fetchImpl, now: now + 2000 })).toEqual({ ok: true, uploaded: 2 });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('идентичный payload после WEB_PUSH_SYNC_MIN_INTERVAL_MS (и при откате времени) отправляется снова', async () => {
+    const now = 1_800_000_000_000;
+    await enableForSync();
+    const fetchImpl = vi.fn(async () => okResp());
+    const jobs = [{ key: 'a', title: 'Утро', body: '1', atMs: now + 10 * 60_000 }];
+    expect(await syncWebPushJobs(jobs, { fetchImpl, now })).toEqual({ ok: true, uploaded: 1 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+
+    const later = now + WEB_PUSH_SYNC_MIN_INTERVAL_MS + 1;
+    expect(await syncWebPushJobs(jobs, { fetchImpl, now: later })).toEqual({ ok: true, uploaded: 1 });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    // Часы ушли назад — запись считается устаревшей, payload загружается снова.
+    expect(await syncWebPushJobs(jobs, { fetchImpl, now: later - 10 })).toEqual({ ok: true, uploaded: 1 });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it('смена токена синхронизации не считается тем же payload (scope подписи)', async () => {
+    const now = 1_800_000_000_000;
+    await enableForSync();
+    const fetchImpl = vi.fn(async () => okResp());
+    const jobs = [{ key: 'a', title: 'Утро', body: '1', atMs: now + 60_000 }];
+    expect(await syncWebPushJobs(jobs, { fetchImpl, now })).toEqual({ ok: true, uploaded: 1 });
+    expect(await syncWebPushJobs(jobs, { fetchImpl, now: now + 1000 })).toEqual({ ok: true, uploaded: 0 });
+    cloud.token = 'tk_other';
+    expect(await syncWebPushJobs(jobs, { fetchImpl, now: now + 2000 })).toEqual({ ok: true, uploaded: 1 });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    cloud.token = 'tk_test';
+  });
+
+  it('успешный clearWebPushJobs сбрасывает подпись и тот же payload загружается заново', async () => {
+    const now = 1_800_000_000_000;
+    await enableForSync();
+    const syncFetch = vi.fn(async () => okResp());
+    const jobs = [{ key: 'a', title: 'Утро', body: '1', atMs: now + 60_000 }];
+    expect(await syncWebPushJobs(jobs, { fetchImpl: syncFetch, now })).toEqual({ ok: true, uploaded: 1 });
+    expect(localStorage.getItem(WEB_PUSH_SYNC_SIG_KEY)).not.toBeNull();
+
+    expect(await clearWebPushJobs({ fetchImpl: vi.fn(async () => okResp()) })).toMatchObject({ ok: true, uploaded: 0 });
+    expect(localStorage.getItem(WEB_PUSH_SYNC_SIG_KEY)).toBeNull();
+
+    expect(await syncWebPushJobs(jobs, { fetchImpl: syncFetch, now: now + 1000 })).toEqual({ ok: true, uploaded: 1 });
+    expect(syncFetch).toHaveBeenCalledTimes(2);
   });
 });

@@ -31,7 +31,7 @@ import {
 } from './coach-lab-order.engine';
 import { isIsoDate, localIsoDate } from '../../core/local-date';
 
-export type CoachInboxKind = 'week-plan-missed' | 'lab-order-overdue' | 'no-plan' | 'no-training';
+export type CoachInboxKind = 'week-plan-missed' | 'lab-order-overdue' | 'no-plan' | 'never-checked-in' | 'no-training';
 
 export interface CoachInboxItem {
   /** Уникальный ключ: `athleteId:kind`. Гарантирует отсутствие дублей. */
@@ -63,7 +63,8 @@ const KIND_ORDER: Record<CoachInboxKind, number> = {
   'week-plan-missed': 0,
   'lab-order-overdue': 1,
   'no-plan': 2,
-  'no-training': 3,
+  'never-checked-in': 3,
+  'no-training': 4,
 };
 
 function deviceStorage(): Storage | null {
@@ -131,6 +132,11 @@ export function buildCoachInbox(rows: readonly CoachInboxRow[], opts: CoachInbox
     // видно в строке сводки и не повод для отдельного пункта.
     if (row.snapshot && !row.snapshot.hasAnyData) {
       push(row, 'no-training', en ? 'no app data' : 'нет данных в приложении');
+    }
+    // Атлет уже пользуется приложением (есть данные), но ни разу не проходил
+    // чекин — тренеру полезно напомнить про «Сегодня» (без дубля с no-training).
+    if (row.snapshot && row.snapshot.hasAnyData && !row.snapshot.lastCheckin) {
+      push(row, 'never-checked-in', en ? 'never checked in' : 'ни разу не чекинился');
     }
   }
 

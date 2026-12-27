@@ -31,7 +31,10 @@ import {
 } from '../data-space';
 import { _resetSpaceTokensCache, ensureSpaceToken, markSpaceTokenMigrated } from '../space-tokens';
 
-type DeltaState = Record<string, { version: string | null; keys: Record<string, string>; stale?: Record<string, number> }>;
+type DeltaState = Record<
+  string,
+  { version: string | null; keys: Record<string, string>; stale?: Record<string, number> }
+>;
 
 function makeRes(status: number, body: unknown): Response {
   const text = typeof body === 'string' ? body : JSON.stringify(body ?? null);
@@ -201,7 +204,7 @@ describe('cloud-kv delta: SupabaseKvTransport', () => {
     expect(readDelta(mod).tk_a).toEqual({ version: 'v1', keys: { he_a: '1000:1:1' } });
   });
 
-  it('RPC ещё не применён (404 PGRST202) → полный pull-откат + пауза на повторную проверку', async () => {
+  it('RPC ещё не применён (404 PGRST202) → манифест по метаданным (без value) + пауза', async () => {
     const { mod, transport } = await loadTransport();
     seedDelta(mod, { tk_a: { version: 'v1', keys: { he_old: '1000:1:1' } } });
     const tsOld = 1_700_000_000_000;
@@ -210,6 +213,14 @@ describe('cloud-kv delta: SupabaseKvTransport', () => {
     const { calls } = installFetch((call) => {
       if (call.url.pathname === '/rest/v1/rpc/user_kv_sync') {
         return makeRes(404, { code: 'PGRST202', message: 'Could not find the function public.user_kv_sync' });
+      }
+      const keyParam = call.url.searchParams.get('key');
+      if (keyParam && keyParam.startsWith('eq.')) {
+        const key = keyParam.slice(3);
+        return makeRes(
+          200,
+          snapshot.filter((r) => r.key === key),
+        );
       }
       return makeRes(200, snapshot);
     });
@@ -224,11 +235,16 @@ describe('cloud-kv delta: SupabaseKvTransport', () => {
     expect(state1.keys).toEqual({ he_old: `${tsOld}:1:1`, he_new: `${tsNew}:1:1` });
     expect(calls.filter((c) => requestKind(c) === 'rpc')).toHaveLength(1);
     expect(calls.filter((c) => requestKind(c) === 'GET:table')).toHaveLength(1);
+    // Откат не скачивает колонку value по всем ключам (select=*) — только метаданные.
+    const projection = calls.find((c) => requestKind(c) === 'GET:table');
+    expect(projection?.url.searchParams.get('select')).toBe('key,chunk_index,chunk_count,updated_at');
 
-    // В пределах паузы RPC не дёргаем — работаем полным pull.
+    // В пределах паузы RPC не дёргаем — работаем по метаданным и не тянем строки без изменений.
+    const before = calls.length;
     await transport.pull('tk_a', () => undefined);
     expect(calls.filter((c) => requestKind(c) === 'rpc')).toHaveLength(1);
     expect(calls.filter((c) => requestKind(c) === 'GET:table')).toHaveLength(2);
+    expect(calls.slice(before).filter((c) => requestKind(c).startsWith('key:'))).toHaveLength(0);
   });
 
   it('неожиданный ответ RPC → безопасный откат на полный pull', async () => {

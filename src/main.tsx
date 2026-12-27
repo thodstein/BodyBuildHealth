@@ -29,11 +29,8 @@ import { onViewportChanged, hapticImpact, onKeyboardClose } from './core/telegra
 import { applyPlatformAttributes } from './core/app-platform';
 import { initNativeChrome } from './core/native-bridge';
 import { initApkAppearance } from './ui/native/appearance';
-import { initCloudSync } from './core/cloud-sync';
-import { processQueue } from './core/sync-queue';
 import { initEncryption } from './core/db-encryption';
 import { registerSW } from './core/service-worker';
-import { initRealtime } from './core/realtime-sync';
 import { initErrorHandler, markBooted } from './core/error-handler';
 import { optimizeDBSpace } from './core/performance-optimizer';
 import { runStorageMigrations } from './core/storage-migration';
@@ -516,29 +513,13 @@ async function bootstrap() {
     }
   }
 
-  try {
-    initCloudSync();
-  } catch (e) {
-    console.warn('initCloudSync failed:', e);
-  }
-  try {
-    processQueue();
-  } catch (e) {
-    console.warn('processQueue failed:', e);
-  }
-
   let rendered = false;
   const renderApp = (profile: any) => {
     // Идемпотентность: поздний onLogin после auth-таймаута (или повторный вызов)
-    // не должен создавать второй React-root и повторный initRealtime.
+    // не должен создавать второй React-root.
     if (rendered) return;
     rendered = true;
     try {
-      try {
-        initRealtime(profile.id || 'user_default');
-      } catch (e) {
-        console.warn('initRealtime failed:', e);
-      }
       const root = createRoot(app);
       // AppUpdateBanner — только native (в TG/web возвращает null);
       // отдельный lazy-чанк не нужен: модуль крошечный, Capacitor-импорты внутри динамические.
@@ -643,7 +624,6 @@ function resumeTelegramViewport() {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     resumeTelegramViewport();
-    processQueue();
   }
 });
 

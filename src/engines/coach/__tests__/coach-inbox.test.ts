@@ -112,6 +112,7 @@ describe('инбокс: поводы из данных', () => {
           planKeys: ['he_pl_macro'],
           sessionDates: ['2026-11-03'],
           lastTrainingDate: '2026-11-03',
+          lastCheckin: '2026-11-03',
         }),
       },
     ]);
@@ -124,10 +125,45 @@ describe('инбокс: поводы из данных', () => {
       {
         athlete: athlete('a1', 'Анна'),
         adherence: adherence(),
-        snapshot: snapshot({ hasPlan: true, hasAnyData: true }),
+        snapshot: snapshot({ hasPlan: true, hasAnyData: true, lastCheckin: '2026-11-01' }),
       },
     ]);
     expect(items.map((i) => i.kind)).toEqual(['week-plan-missed', 'no-plan', 'no-training']);
+  });
+
+  it('данные есть, но чекина не было ни разу → пункт «ни разу не чекинился» (RU/EN)', () => {
+    const base = snapshot({ hasPlan: true, hasAnyData: true, lastCheckin: null });
+    const ru = buildCoachInbox([{ athlete: athlete('a1', 'Иван'), snapshot: base }]);
+    expect(ru.map((i) => i.kind)).toEqual(['never-checked-in']);
+    expect(ru[0].key).toBe('a1:never-checked-in');
+    expect(ru[0].text).toBe('ни разу не чекинился');
+    const en = buildCoachInbox([{ athlete: athlete('a1', 'Ivan'), snapshot: base }], { locale: 'en' });
+    expect(en[0].text).toBe('never checked in');
+  });
+
+  it('порядок: no-plan → never-checked-in → no-training', () => {
+    const items = buildCoachInbox([
+      { athlete: athlete('a2', 'Борис'), snapshot: snapshot() },
+      {
+        athlete: athlete('a1', 'Анна'),
+        snapshot: snapshot({ hasPlan: true, hasAnyData: true, lastCheckin: null }),
+      },
+    ]);
+    expect(items.map((i) => i.kind)).toEqual(['no-plan', 'never-checked-in', 'no-training']);
+  });
+
+  it('есть чекин или нет данных — пункта «ни разу не чекинился» нет', () => {
+    const checked = buildCoachInbox([
+      {
+        athlete: athlete('a1', 'Иван'),
+        snapshot: snapshot({ hasPlan: true, hasAnyData: true, lastCheckin: '2026-11-10' }),
+      },
+    ]);
+    expect(checked.some((i) => i.kind === 'never-checked-in')).toBe(false);
+    const empty = buildCoachInbox([
+      { athlete: athlete('a2', 'Пётр'), snapshot: snapshot({ hasAnyData: false, lastCheckin: null }) },
+    ]);
+    expect(empty.map((i) => i.kind)).toEqual(['no-plan', 'no-training']);
   });
 
   it('подпись: люди и поводы считаются отдельно', () => {
@@ -159,7 +195,7 @@ describe('инбокс: просроченные назначения анали
     return store;
   }
 
-  const quiet = () => snapshot({ hasPlan: true, hasAnyData: true });
+  const quiet = () => snapshot({ hasPlan: true, hasAnyData: true, lastCheckin: '2026-11-14' });
 
   it('просроченный заказ анализов становится пунктом «требует внимания»', () => {
     const store = labStore([{ id: 'l1', dueDate: '2026-11-10' }]);

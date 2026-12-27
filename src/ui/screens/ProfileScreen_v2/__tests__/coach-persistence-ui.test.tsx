@@ -71,6 +71,7 @@ import {
 } from '../../../../engines/coach/coach-mode.engine';
 import {
   COACH_NOTES_KEY,
+  COACH_NOTES_HISTORY_KEY,
   COACH_NOTE_FOLDERS_KEY,
   addCoachNote,
   emptyCoachNotes,
@@ -143,10 +144,18 @@ const seed = (names: string[]) => {
 
 const athleteCards = (c: HTMLElement) => c.querySelectorAll('[data-coach="athlete"]');
 
-/** Подменяет только localStorage.setItem: остальное читает/пишет в настоящий. */
-function installThrowingStorage(shouldThrow: (key: string, counts: Record<string, number>) => boolean) {
+/**
+ * Подменяет localStorage.setItem: остальное читает/пишет в настоящий.
+ * Если задан shouldThrowRemove — removeItem тоже может бросать; счётчики
+ * вызовов раздельные: counts (setItem) и removeCounts (removeItem).
+ */
+function installThrowingStorage(
+  shouldThrow: (key: string, counts: Record<string, number>) => boolean,
+  shouldThrowRemove?: (key: string, counts: Record<string, number>) => boolean,
+) {
   const real = window.localStorage;
   const counts: Record<string, number> = {};
+  const removeCounts: Record<string, number> = {};
   const fake = {
     getItem: (key: string) => real.getItem(key),
     setItem: (key: string, value: string) => {
@@ -154,7 +163,11 @@ function installThrowingStorage(shouldThrow: (key: string, counts: Record<string
       if (shouldThrow(key, counts)) throw new Error('QuotaExceededError');
       real.setItem(key, value);
     },
-    removeItem: (key: string) => real.removeItem(key),
+    removeItem: (key: string) => {
+      removeCounts[key] = (removeCounts[key] ?? 0) + 1;
+      if (shouldThrowRemove?.(key, removeCounts)) throw new Error('QuotaExceededError');
+      real.removeItem(key);
+    },
     clear: () => real.clear(),
     key: (i: number) => real.key(i),
     get length() {
@@ -162,7 +175,7 @@ function installThrowingStorage(shouldThrow: (key: string, counts: Record<string
     },
   } as unknown as Storage;
   const spy = vi.spyOn(globalThis, 'localStorage', 'get').mockReturnValue(fake);
-  return { spy, counts };
+  return { spy, counts, removeCounts };
 }
 
 describe('ProfileCoachTab: сбой записи состояния', () => {
@@ -471,6 +484,64 @@ describe('ProfileCoachTab: «Забыть всех атлетов»', () => {
     expect(localStorage.getItem(COACH_NOTE_FOLDERS_KEY)).toBe(foldersRaw);
     expect(readCoachNotes(localStorage).items).toHaveLength(1);
     expect(readCoachNoteFolders(localStorage).items).toHaveLength(1);
+  });
+
+  it('сбой removeItem на истории заметок: заметки, папки, задачи и история восстановлены', async () => {
+    seed(['Иван']);
+    seedNotesAndTasks();
+    const sid = athleteSpaceId('a1');
+    writeRegistryToStorage(upsertSpace(emptyRegistry(), { id: sid, athleteId: 'a1', label: 'Иван' }).registry);
+    localStorage.setItem(toPhysicalKey(sid, 'he_profile_v2'), '{"name":"Иван"}');
+    const foldersRaw = JSON.stringify({
+      version: 1,
+      items: [
+        {
+          id: 'f1',
+          name: 'Атлет Иванов',
+          createdAt: '2026-11-01T10:00:00.000Z',
+          updatedAt: '2026-11-01T10:00:00.000Z',
+        },
+      ],
+    });
+    localStorage.setItem(COACH_NOTE_FOLDERS_KEY, foldersRaw);
+    const historyRaw = JSON.stringify({
+      version: 1,
+      notes: { n1: [{ at: '2026-11-01T10:00:00.000Z', title: 'Старая' }] },
+    });
+    localStorage.setItem(COACH_NOTES_HISTORY_KEY, historyRaw);
+    const notesRaw = localStorage.getItem(COACH_NOTES_KEY);
+    const plannerRaw = localStorage.getItem(COACH_PLANNER_KEY);
+    const notesBefore = readCoachNotes(localStorage);
+    const foldersBefore = readCoachNoteFolders(localStorage);
+
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+    const { spy, removeCounts } = installThrowingStorage(
+      () => false,
+      (key) => key === COACH_NOTES_HISTORY_KEY,
+    );
+    try {
+      fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+      await waitFor(() =>
+        expect(container.querySelector('[data-coach="forget-all-error"]')?.textContent).toContain('Не хватило места'),
+      );
+      const msg = container.querySelector('[data-coach="forget-all-error"]')?.textContent ?? '';
+      expect(msg).toMatch(/не тронуты/i);
+      expect(msg).toContain('история заметок');
+      expect(container.querySelector('[data-coach="forget-all-done"]')).toBeNull();
+      expect(removeCounts[COACH_NOTES_HISTORY_KEY]).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(localStorage.getItem(COACH_NOTES_KEY)).toBe(notesRaw);
+    expect(localStorage.getItem(COACH_NOTE_FOLDERS_KEY)).toBe(foldersRaw);
+    expect(localStorage.getItem(COACH_PLANNER_KEY)).toBe(plannerRaw);
+    expect(localStorage.getItem(COACH_NOTES_HISTORY_KEY)).toBe(historyRaw);
+    expect(readCoachNotes(localStorage)).toEqual(notesBefore);
+    expect(readCoachNoteFolders(localStorage)).toEqual(foldersBefore);
+    expect(readCoachPlanner(localStorage).items).toHaveLength(1);
+    expect(localStorage.getItem(toPhysicalKey(sid, 'he_profile_v2'))).toBe('{"name":"Иван"}');
+    expect(readCoachState(localStorage).athletes).toHaveLength(1);
   });
 });
 

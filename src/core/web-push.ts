@@ -19,6 +19,13 @@ const supabaseAnon = (): string => String(import.meta.env.VITE_SUPABASE_ANON_KEY
 const vapidPublicKey = (): string => String(import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY || '').trim();
 
 export const WEB_PUSH_PREFS_KEY = 'he_web_push_v1';
+export const WEB_PUSH_SYNC_SIG_KEY = 'he_web_push_sync_sig_v1';
+/**
+ * Окно дедупа идентичной загрузки заданий. Небольшое (1 мин): сервер удаляет
+ * незавершённые задания владельца при clear/unregister с другого устройства, и
+ * подпись этого не видит — окно ограничивает возможный пропуск напоминаний.
+ */
+export const WEB_PUSH_SYNC_MIN_INTERVAL_MS = 60_000;
 export const WEB_PUSH_SW_URL = '/push-sw.js';
 export const WEB_PUSH_EVENT = 'he-web-push';
 export const WEB_PUSH_JOBS_LIMIT = 200;
@@ -114,6 +121,46 @@ function writeWebPushPrefs(next: WebPushPrefs): void {
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
       window.dispatchEvent(new CustomEvent(WEB_PUSH_EVENT, { detail: next }));
     }
+  } catch {
+    /* no-op */
+  }
+}
+
+interface WebPushSyncSigRecord {
+  sig: string;
+  at: number;
+  /** Хэш token+endpoint+URL: подпись одного устройства/подписки, не общая на аккаунт. */
+  scope: string;
+}
+
+function readStoredSyncSig(): WebPushSyncSigRecord | null {
+  const storage = ls();
+  if (!storage) return null;
+  try {
+    const raw = JSON.parse(storage.getItem(WEB_PUSH_SYNC_SIG_KEY) || 'null') as Partial<WebPushSyncSigRecord> | null;
+    if (!raw || typeof raw !== 'object') return null;
+    if (typeof raw.sig !== 'string' || !raw.sig) return null;
+    if (typeof raw.at !== 'number' || !Number.isFinite(raw.at)) return null;
+    if (typeof raw.scope !== 'string' || !raw.scope) return null;
+    return { sig: raw.sig, at: raw.at, scope: raw.scope };
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredSyncSig(sig: string, at: number, scope: string): void {
+  const storage = ls();
+  if (!storage) return;
+  try {
+    storage.setItem(WEB_PUSH_SYNC_SIG_KEY, JSON.stringify({ sig, at, scope }));
+  } catch {
+    /* quota — повторная загрузка того же payload не критична */
+  }
+}
+
+function clearStoredSyncSig(): void {
+  try {
+    ls()?.removeItem(WEB_PUSH_SYNC_SIG_KEY);
   } catch {
     /* no-op */
   }
@@ -286,6 +333,7 @@ export async function enableWebPush(opts: EnableWebPushOptions = {}): Promise<We
       lastSyncAt: null,
       lastError: null,
     });
+    clearStoredSyncSig();
     return { ok: true };
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
@@ -354,6 +402,7 @@ export async function disableWebPush(opts: DisableWebPushOptions = {}): Promise<
     return { ok: false, error: failure.error, detail: failure.detail };
   }
   writeWebPushPrefs({ ...DEFAULT_PREFS, lastError: null });
+  clearStoredSyncSig();
   return { ok: true };
 }
 
@@ -381,6 +430,7 @@ export async function clearWebPushJobs(opts: SyncWebPushJobsOptions = {}): Promi
       return { ok: false, uploaded: 0, error: detail };
     }
     writeWebPushPrefs({ ...prefs, lastSyncAt: Date.now(), lastError: null });
+    clearStoredSyncSig();
     return { ok: true, uploaded: 0 };
   } catch (err) {
     const detail = (err instanceof Error ? err.message : String(err)).slice(0, 200);
@@ -451,6 +501,23 @@ export function _resetWebPushJobProvidersForTests(): void {
   webPushJobProviders.clear();
 }
 
+type CleanWebPushJob = { job_key: string; title: string; body: string; at_ms: number };
+
+function hashSyncPayload(payload: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < payload.length; i += 1) {
+    const code = payload.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ code, 0x85ebca6b) >>> 0;
+  }
+  return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+}
+
+function webPushJobsSignature(jobs: readonly CleanWebPushJob[]): string {
+  return hashSyncPayload(JSON.stringify(jobs));
+}
+
 /** Загрузить ближайшие запланированные уведомления на сервер (идемпотентно по job_key). */
 export async function syncWebPushJobs(
   jobs: readonly WebPushJob[],
@@ -463,7 +530,7 @@ export async function syncWebPushJobs(
   const fetchImpl: FetchLike = opts.fetchImpl ?? ((input, init) => fetch(input, init));
   const now = Number.isFinite(opts.now) ? Number(opts.now) : Date.now();
   const seen = new Set<string>();
-  const clean: Array<{ job_key: string; title: string; body: string; at_ms: number }> = [];
+  const clean: CleanWebPushJob[] = [];
   for (const job of jobs) {
     if (!job || typeof job !== 'object') continue;
     const key = String(job.key ?? '')
@@ -483,6 +550,15 @@ export async function syncWebPushJobs(
   }
   const token = getActiveSyncToken();
   if (!token) return { ok: false, uploaded: 0, skipped: 'unavailable', error: 'no-token' };
+  const sig = webPushJobsSignature(clean);
+  // Подпись привязана к токену, endpoint и URL проекта: смена аккаунта/подписки
+  // не должна пропускать нужную загрузку заданий из-за совпадения payload.
+  const scope = hashSyncPayload(`${token}\u0000${getWebPushPrefs().endpoint || ''}\u0000${supabaseUrl()}`);
+  const storedSig = readStoredSyncSig();
+  if (storedSig && storedSig.scope === scope && storedSig.sig === sig) {
+    const age = now - storedSig.at;
+    if (age >= 0 && age < WEB_PUSH_SYNC_MIN_INTERVAL_MS) return { ok: true, uploaded: 0 };
+  }
   try {
     const resp = await fetchImpl(`${supabaseUrl()}/rest/v1/rpc/web_push_sync_jobs`, {
       method: 'POST',
@@ -495,6 +571,7 @@ export async function syncWebPushJobs(
       return { ok: false, uploaded: 0, error: detail };
     }
     writeWebPushPrefs({ ...prefs, lastSyncAt: now, lastError: null });
+    writeStoredSyncSig(sig, now, scope);
     return { ok: true, uploaded: clean.length };
   } catch (err) {
     const detail = (err instanceof Error ? err.message : String(err)).slice(0, 200);
@@ -511,6 +588,7 @@ export function _resetWebPushForTests(): void {
   } catch {
     /* no-op */
   }
+  clearStoredSyncSig();
 }
 
 /** Текстовое пояснение причины недоступности (RU/EN для UI-карточки). */
