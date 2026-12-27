@@ -1,7 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { defaultAnthropometry, GRAVITY, normalizedBodyFractions, segmentMassKg } from '../anthropometry';
+import {
+  defaultAnthropometry,
+  GRAVITY,
+  normalizedBodyFractions,
+  segmentInertiaKgM2,
+  segmentMassKg,
+} from '../anthropometry';
 import {
   FULL_BODY_JOINTS,
   FULL_BODY_JOINT_IDS,
@@ -12,12 +18,15 @@ import {
   getFullBodyCatalogStats,
   simulateFullBodyCurve,
   simulateFullBodyMotion,
+  summarizeFullBodyDynamics,
   summarizeFullBodyFrame,
   summarizeFullBodyGravity,
   summarizeFullBodyKinematics,
   validateFullBodyMotionSpec,
 } from '../full-body';
 import type {
+  FullBodyDynamicJointLoad,
+  FullBodyDynamicsSummary,
   FullBodyFrame,
   FullBodyGravityJointId,
   FullBodyGravitySummary,
@@ -1560,6 +1569,410 @@ describe('summarizeFullBodyGravity — гравитационная нагруз
     expect(mThigh + mShank + mFoot).toBeCloseTo((65 * (0.1474 + 0.0461 + 0.0129)) / 0.9959, 3);
     // Обратный порядок кадров не меняет результат (детерминированная сортировка по фазе).
     expect(summarizeFullBodyGravity([earlier, later], anthrop)).toEqual(summary);
+  });
+});
+
+describe('summarizeFullBodyDynamics — обратная динамика полного тела (GRF, CoP, моменты 12 суставов)', () => {
+  const JOINT_ORDER: FullBodyGravityJointId[] = ['SHOULDER', 'ELBOW', 'WRIST', 'HIP', 'KNEE', 'ANKLE'];
+  const ORDER: Array<[FullBodyGravityJointId, 'LEFT' | 'RIGHT']> = JOINT_ORDER.flatMap((joint) => [
+    [joint, 'LEFT'] as [FullBodyGravityJointId, 'LEFT'],
+    [joint, 'RIGHT'] as [FullBodyGravityJointId, 'RIGHT'],
+  ]);
+  const round3 = (v: number): number => {
+    const r = Math.round(v * 1000) / 1000;
+    return r === 0 ? 0 : r;
+  };
+  const expectClose = (actual: number, expected: number, tol = 1e-3): void => {
+    expect(Number.isFinite(actual)).toBe(true);
+    expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tol + 1e-12);
+  };
+  const findDyn = (
+    summary: FullBodyDynamicsSummary,
+    joint: FullBodyGravityJointId,
+    side: 'LEFT' | 'RIGHT',
+  ): FullBodyDynamicJointLoad => {
+    const load = summary.joints.find((j) => j.joint === joint && j.side === side);
+    expect(load).toBeTruthy();
+    return load as FullBodyDynamicJointLoad;
+  };
+  const restFrame = (): FullBodyFrame => simulateFullBodyMotion(spec, 0);
+  const posOf = (frame: FullBodyFrame, joint: string, side: string) => {
+    const rec = frame.joints.find((j) => j.joint === joint && j.side === side);
+    if (!rec) throw new Error(`нет точки ${joint} ${side} в кадре`);
+    return rec.position;
+  };
+  const cloneFrame = (
+    base: FullBodyFrame,
+    phasePct: number,
+    tSec: number,
+    overrides: Array<{ joint: string; side: string; x: number; y: number; z: number }> = [],
+  ): FullBodyFrame => ({
+    ...base,
+    phasePct,
+    tSec,
+    joints: base.joints.map((j) => {
+      const o = overrides.find((x) => x.joint === j.joint && x.side === j.side);
+      return o ? { ...j, position: { x: o.x, y: o.y, z: o.z } } : j;
+    }),
+  });
+  const translateY = (base: FullBodyFrame, dy: number, phasePct: number, tSec: number): FullBodyFrame =>
+    cloneFrame(
+      base,
+      phasePct,
+      tSec,
+      base.joints.map((j) => ({
+        joint: j.joint,
+        side: j.side,
+        x: j.position.x,
+        y: j.position.y + dy,
+        z: j.position.z,
+      })),
+    );
+
+  it('пустые/null/битые кадры: 12 суставов, нулевые пики, массы de Leva, noteRu, не бросает', () => {
+    const inputs: Array<readonly FullBodyFrame[] | null | undefined> = [undefined, null, []];
+    for (const input of inputs) {
+      const s = summarizeFullBodyDynamics(input);
+      expect(s.framesAnalyzed).toBe(0);
+      expect(s.durationSec).toBe(1);
+      expect(s.frames).toEqual([]);
+      expect(s.peakGrfN).toBe(0);
+      expect(s.peakGrfVerticalN).toBe(0);
+      expect(s.peakGrfPhasePct).toBe(0);
+      expect(s.comAccelPeakMps2).toBe(0);
+      expect(s.copXRangeM).toBe(0);
+      expect(s.joints.map((j) => [j.joint, j.side])).toEqual(ORDER);
+      expect(s.joints).toHaveLength(12);
+      for (const j of s.joints) {
+        expect(j.peakAbsMomentNm).toBe(0);
+        expect(j.peakPhasePct).toBe(0);
+        expect(j.inertiaContributionPct).toBe(0);
+      }
+      expectClose(findDyn(s, 'HIP', 'LEFT').distalMassKg, 80 * 0.1986, 1e-3);
+      expectClose(findDyn(s, 'SHOULDER', 'RIGHT').distalMassKg, 80 * (0.0271 + 0.0162 + 0.0061), 1e-3);
+      expect(s.noteRu).toContain('de Leva 1996');
+      expect(s.noteRu).toContain('9.80665');
+      expect(s.noteRu).toContain('не диагноз');
+      expect(s.noteRu).toContain('не момент в суставе');
+      expect(s.noteRu).toContain('2+ кадра');
+      expect(s.noteRu).toContain('12 суставов');
+      expect(s.noteRu).toContain('силомер');
+      expect(s.noteRu).toContain('23 сустава');
+      expect(collectNumbers(s).every((n) => Number.isFinite(n))).toBe(true);
+    }
+
+    // Битые кадры (NaN/Infinity/неполные/нет массива joints) пропускаются, не нулятся и не бросают.
+    const broken: unknown[] = [
+      null,
+      42,
+      'frame',
+      { phasePct: Number.NaN, joints: [] },
+      { phasePct: 10, joints: [{ joint: 'ANKLE', side: 'LEFT', position: { x: Number.NaN, y: 0, z: 0 } }] },
+      { phasePct: 20, joints: 'not-an-array' },
+      { phasePct: 30 },
+      {},
+    ];
+    const rb = summarizeFullBodyDynamics(broken as unknown as readonly FullBodyFrame[]);
+    expect(rb.framesAnalyzed).toBe(0);
+    expect(rb.frames).toEqual([]);
+    expect(rb.joints).toHaveLength(12);
+    expect(rb.joints.map((j) => [j.joint, j.side])).toEqual(ORDER);
+    expect(
+      rb.joints.every((j) => j.peakAbsMomentNm === 0 && j.peakPhasePct === 0 && j.inertiaContributionPct === 0),
+    ).toBe(true);
+    expect(rb.joints.every((j) => j.distalMassKg > 0)).toBe(true);
+    expect(collectNumbers(rb).every((n) => Number.isFinite(n))).toBe(true);
+
+    // Не-массив frames (приведение типа) — не бросает, нейтральная сводка.
+    for (const bad of [42, 'frames', true, { frames: [] }]) {
+      expect(() => summarizeFullBodyDynamics(bad as unknown as readonly FullBodyFrame[])).not.toThrow();
+      const r = summarizeFullBodyDynamics(bad as unknown as readonly FullBodyFrame[]);
+      expect(r.framesAnalyzed).toBe(0);
+      expect(r.joints).toHaveLength(12);
+      expect(r.joints.every((j) => j.peakAbsMomentNm === 0 && j.distalMassKg > 0)).toBe(true);
+      expect(collectNumbers(r).every((n) => Number.isFinite(n))).toBe(true);
+    }
+  });
+
+  it('статика (идентичные кадры, a=0, α=0): GRF = (0, M·g, 0), CoP = x ЦМ, моменты = гравитационной сводке', () => {
+    const base = restFrame();
+    const restFrames = [0, 50, 100].map((p, i) => cloneFrame(base, p, i * 0.5));
+    const s = summarizeFullBodyDynamics(restFrames);
+    const g = summarizeFullBodyGravity(restFrames);
+    expect(s.framesAnalyzed).toBe(3);
+    expect(s.frames).toHaveLength(3);
+    expect(s.durationSec).toBe(1.2);
+    expect(s.frames.map((f) => f.phasePct)).toEqual([0, 50, 100]);
+    expect(s.frames.map((f) => f.tSec)).toEqual([0, 0.5, 1]);
+    const expectedGrfY = round3(80 * GRAVITY);
+    for (const f of s.frames) {
+      expect(f.grfN.x).toBe(0);
+      expect(f.grfN.y).toBe(expectedGrfY);
+      expect(f.grfN.z).toBe(0);
+      expect(f.copXM).not.toBeNull();
+      // CoP статики = x ЦМ (округление до 3 знаков: допуск 0.0005 + float-хвост).
+      expectClose(f.copXM as number, base.centerOfMass.x, 5e-4 + 1e-9);
+    }
+    expect(s.peakGrfN).toBe(expectedGrfY);
+    expect(s.peakGrfVerticalN).toBe(expectedGrfY);
+    expect(s.peakGrfPhasePct).toBe(0);
+    expect(s.comAccelPeakMps2).toBe(0);
+    expect(s.copXRangeM).toBe(0);
+    expect(s.joints.map((j) => [j.joint, j.side])).toEqual(ORDER);
+    // Моменты равны статическим гравитационным из summarizeFullBodyGravity (оба округлены до 3 знаков).
+    for (let i = 0; i < s.joints.length; i++) {
+      const d = s.joints[i];
+      const gr = g.joints[i];
+      expect(d.joint).toBe(gr.joint);
+      expect(d.side).toBe(gr.side);
+      expect(Math.abs(d.peakAbsMomentNm - gr.maxAbsMomentNm)).toBeLessThanOrEqual(1e-3 + 1e-9);
+      expect(d.inertiaContributionPct).toBe(0);
+      expectClose(d.distalMassKg, gr.distalMassKg, 1e-3);
+      expect(d.peakAbsMomentNm).toBeGreaterThanOrEqual(0);
+      expect(d.peakPhasePct).toBe(0);
+    }
+    expect(s.joints.some((j) => j.peakAbsMomentNm > 0)).toBe(true);
+    expect(collectNumbers(s).every((n) => Number.isFinite(n))).toBe(true);
+  });
+
+  it('вертикальное ускорение ЦМ вверх увеличивает вертикальную GRF: F_y = M·(g + a_y), a_com = 2 м/с²', () => {
+    const base = restFrame();
+    const times = [0, 0.1, 0.2, 0.3, 0.4];
+    const aY = 2;
+    // Жёсткий перенос всего тела вверх: y(t) = y0 + 0.5·a_y·t² (вторая разность точна для квадратичной функции).
+    const frames = times.map((t, i) => translateY(base, 0.5 * aY * t * t, i * 25, t));
+    const s = summarizeFullBodyDynamics(frames);
+    const staticSummary = summarizeFullBodyDynamics([translateY(base, 0, 0, 0)]);
+    expect(s.framesAnalyzed).toBe(5);
+    const expectedGrfY = round3(80 * (GRAVITY + aY));
+    for (const f of s.frames) {
+      expect(f.grfN.x).toBe(0);
+      expect(f.grfN.z).toBe(0);
+      expect(f.grfN.y).toBe(expectedGrfY);
+      expect(f.copXM).not.toBeNull();
+      expectClose(f.copXM as number, base.centerOfMass.x, 5e-4 + 1e-9);
+    }
+    expect(s.peakGrfN).toBe(expectedGrfY);
+    expect(s.peakGrfVerticalN).toBe(expectedGrfY);
+    expect(s.comAccelPeakMps2).toBe(aY);
+    expect(s.peakGrfPhasePct).toBe(0);
+    expect(s.copXRangeM).toBe(0);
+    expect(s.peakGrfVerticalN).toBeGreaterThan(staticSummary.peakGrfVerticalN);
+    expectClose(s.peakGrfVerticalN - staticSummary.peakGrfVerticalN, 80 * aY, 1e-2);
+  });
+
+  it('свободное падение (a_y = −g): GRF ≈ 0, CoP = null при |GRF_y| < 1e-6', () => {
+    const base = restFrame();
+    const times = [0, 0.1, 0.2];
+    const frames = times.map((t, i) => translateY(base, -0.5 * GRAVITY * t * t, i * 50, t));
+    const s = summarizeFullBodyDynamics(frames);
+    expect(s.framesAnalyzed).toBe(3);
+    for (const f of s.frames) {
+      expect(f.grfN).toEqual({ x: 0, y: 0, z: 0 });
+      expect(f.copXM).toBeNull();
+    }
+    expect(s.peakGrfN).toBe(0);
+    expect(s.peakGrfVerticalN).toBe(0);
+    expect(s.copXRangeM).toBe(0);
+    expectClose(s.comAccelPeakMps2, GRAVITY, 1e-2);
+    expect(s.joints).toHaveLength(12);
+    expect(s.joints.every((j) => Number.isFinite(j.peakAbsMomentNm) && j.peakAbsMomentNm >= 0)).toBe(true);
+    expect(collectNumbers(s).every((n) => Number.isFinite(n))).toBe(true);
+  });
+
+  it('угловое ускорение стопы (α = const): момент ANKLE LEFT = G + T + I·α, вклад инерции только в левой цепи ноги', () => {
+    const base = restFrame();
+    const anthrop = defaultAnthropometry({});
+    const frac = normalizedBodyFractions('MALE');
+    const P = posOf(base, 'ANKLE', 'LEFT');
+    const D0 = posOf(base, 'MTP', 'LEFT');
+    const rx = D0.x - P.x;
+    const ry = D0.y - P.y;
+    const dz = D0.z - P.z;
+    const rxy = Math.hypot(rx, ry);
+    const theta0 = Math.atan2(ry, rx);
+    const mFoot = segmentMassKg(anthrop, 'foot');
+    const ratio = frac.foot.comRatio;
+    // Момент инерции — de Leva 1996 по антропометрической длине сегмента (как в summarizeFullBodyDynamics).
+    const IFoot = segmentInertiaKgM2(anthrop, 'foot');
+    const phi = 0.2;
+    const h = 0.1;
+    const alpha = (2 * phi) / (h * h); // θ: θ0+φ → θ0 → θ0+φ (симметрично; вторая разность = 2φ/h²)
+    const mtpAt = (theta: number) => ({
+      joint: 'MTP',
+      side: 'LEFT',
+      x: P.x + rxy * Math.cos(theta),
+      y: P.y + rxy * Math.sin(theta),
+      z: P.z + dz,
+    });
+    const thetas = [theta0 + phi, theta0, theta0 + phi];
+    const frames = thetas.map((theta, i) => cloneFrame(base, i * 50, i * h, [mtpAt(theta)]));
+    const s = summarizeFullBodyDynamics(frames);
+
+    const comAt = (theta: number) => ({
+      x: P.x + ratio * rxy * Math.cos(theta),
+      y: P.y + ratio * rxy * Math.sin(theta),
+    });
+    const c0 = comAt(theta0);
+    const c1 = comAt(theta0 + phi);
+    const aFoot = { x: (2 * (c1.x - c0.x)) / (h * h), y: (2 * (c1.y - c0.y)) / (h * h) };
+    const g0 = mFoot * GRAVITY * (c0.x - P.x);
+    const g1 = mFoot * GRAVITY * (c1.x - P.x);
+    const tPart = (c0.x - P.x) * mFoot * aFoot.y - (c0.y - P.y) * mFoot * aFoot.x;
+    const rPart = IFoot * alpha;
+    const mMid = g0 + tPart + rPart;
+    const mEnd = g1 + tPart + rPart;
+    const expectedPeak = Math.max(Math.abs(mMid), Math.abs(mEnd));
+    const expectedPhase = Math.abs(mEnd) >= Math.abs(mMid) ? 0 : 50;
+    const expectedPct =
+      (100 * Math.abs(rPart)) / ((2 * Math.abs(g1) + Math.abs(g0)) / 3 + Math.abs(tPart) + Math.abs(rPart));
+
+    const ankleLeft = findDyn(s, 'ANKLE', 'LEFT');
+    expectClose(ankleLeft.peakAbsMomentNm, expectedPeak, 2e-3);
+    expect(ankleLeft.peakPhasePct).toBe(expectedPhase);
+    expect(ankleLeft.inertiaContributionPct).toBeGreaterThan(0);
+    expectClose(ankleLeft.inertiaContributionPct, expectedPct, 0.11);
+    // Стопа входит и в цепи KNEE/HIP LEFT → вклад инерции есть и там; правая нога и руки неподвижны → 0.
+    expect(findDyn(s, 'KNEE', 'LEFT').inertiaContributionPct).toBeGreaterThan(0);
+    expect(findDyn(s, 'HIP', 'LEFT').inertiaContributionPct).toBeGreaterThan(0);
+    for (const j of s.joints) {
+      if (j.side === 'LEFT' && (j.joint === 'ANKLE' || j.joint === 'KNEE' || j.joint === 'HIP')) continue;
+      expect(j.inertiaContributionPct).toBe(0);
+    }
+    // GRF: ускоряется только стопа → F = (m_f·a_x, M·g + m_f·a_y, 0); вращательная инерция в GRF не входит.
+    const f0 = s.frames[0];
+    expectClose(f0.grfN.x, mFoot * aFoot.x, 2e-3);
+    expectClose(f0.grfN.y, 80 * GRAVITY + mFoot * aFoot.y, 2e-3);
+    expect(f0.grfN.z).toBe(0);
+  });
+
+  it('вращение головы вокруг ЦМ (α ≠ 0): вклад I·α в CoP x, GRF остаётся статическим', () => {
+    const base = restFrame();
+    const anthrop = defaultAnthropometry({});
+    const cc = posOf(base, 'CRANIO_CERVICAL', 'MIDLINE');
+    const aa = posOf(base, 'ATLANTO_AXIAL', 'MIDLINE');
+    const mid = { x: (cc.x + aa.x) / 2, y: (cc.y + aa.y) / 2, z: (cc.z + aa.z) / 2 };
+    // Момент инерции головы — de Leva 1996 по антропометрической длине (0.13·рост), не по отрезку landmark'ов.
+    const IHead = segmentInertiaKgM2(anthrop, 'head');
+    const phi = 0.1;
+    const h = 0.02;
+    const alpha = (2 * phi) / (h * h);
+    const rotateAboutMid = (p: typeof cc, beta: number) => {
+      const rx = p.x - mid.x;
+      const ry = p.y - mid.y;
+      const c = Math.cos(beta);
+      const sn = Math.sin(beta);
+      return { x: mid.x + rx * c - ry * sn, y: mid.y + rx * sn + ry * c, z: p.z };
+    };
+    // ЦМ головы (comRatio = 0.5) — середина отрезка: она неподвижна, концы вращаются вокруг неё → a_com = 0, α = 2φ/h².
+    const betas = [phi, 0, phi];
+    const frames = betas.map((beta, i) => {
+      const p1 = rotateAboutMid(cc, beta);
+      const p2 = rotateAboutMid(aa, beta);
+      return cloneFrame(base, i * 50, i * h, [
+        { joint: 'CRANIO_CERVICAL', side: 'MIDLINE', x: p1.x, y: p1.y, z: p1.z },
+        { joint: 'ATLANTO_AXIAL', side: 'MIDLINE', x: p2.x, y: p2.y, z: p2.z },
+      ]);
+    });
+    const s = summarizeFullBodyDynamics(frames);
+    const expectedCop = base.centerOfMass.x + (IHead * alpha) / (80 * GRAVITY);
+    expect(s.framesAnalyzed).toBe(3);
+    expect(Math.abs(expectedCop - base.centerOfMass.x)).toBeGreaterThan(0.005); // сдвиг заметно больше округления
+    for (const f of s.frames) {
+      expect(f.grfN.x).toBe(0);
+      expect(f.grfN.z).toBe(0);
+      expect(f.grfN.y).toBe(round3(80 * GRAVITY));
+      expect(f.copXM).not.toBeNull();
+      expectClose(f.copXM as number, expectedCop, 1e-3 + 1e-9);
+    }
+    expect(s.copXRangeM).toBe(0);
+    // Голова не входит в 12 цепей конечностей → моменты суставов без инерционного вклада.
+    expect(s.joints.every((j) => j.inertiaContributionPct === 0)).toBe(true);
+    expect(collectNumbers(s).every((n) => Number.isFinite(n))).toBe(true);
+  });
+
+  it('битые кадры пропускаются (не нулятся): выброс с отсутствующей точкой не создаёт ускорения, дубли времени игнорируются', () => {
+    const base = restFrame();
+    const clean = [0, 100].map((p, i) => cloneFrame(base, p, i * 1.2));
+    // В середину вставлен битый кадр: все точки сдвинуты на 10 м, но у KNEE LEFT позиция NaN → кадр неполный.
+    const brokenMiddle = cloneFrame(base, 50, 0.6);
+    brokenMiddle.joints = brokenMiddle.joints.map((j) => {
+      if (j.joint === 'KNEE' && j.side === 'LEFT') return { ...j, position: { x: Number.NaN, y: Number.NaN, z: 0 } };
+      return { ...j, position: { x: j.position.x, y: j.position.y + 10, z: j.position.z } };
+    });
+    const s = summarizeFullBodyDynamics([clean[0], brokenMiddle, clean[1]]);
+    expect(s.framesAnalyzed).toBe(2);
+    expect(s.frames.map((f) => f.phasePct)).toEqual([0, 100]);
+    expect(s.frames.map((f) => f.tSec)).toEqual([0, 1.2]);
+    // Битый кадр не превращён в нулевой: два идентичных валидных кадра → статический GRF, а не 0 и не выброс.
+    for (const f of s.frames) {
+      expect(f.grfN.y).toBe(round3(80 * GRAVITY));
+      expect(f.grfN.x).toBe(0);
+    }
+    expect(s.peakGrfN).toBe(round3(80 * GRAVITY));
+    expect(s.comAccelPeakMps2).toBe(0);
+    expect(s.copXRangeM).toBe(0);
+
+    // Дубликат времени (та же фаза t=0) пропускается: без деления на dt=0, два кадра идентичны → статика.
+    const dup = summarizeFullBodyDynamics([clean[0], cloneFrame(base, 0, 0), clean[1]]);
+    expect(dup.framesAnalyzed).toBe(2);
+    expect(dup.frames.map((f) => f.phasePct)).toEqual([0, 100]);
+    expect(dup.frames.every((f) => Number.isFinite(f.grfN.y) && f.grfN.y === round3(80 * GRAVITY))).toBe(true);
+    expect(collectNumbers(dup).every((n) => Number.isFinite(n))).toBe(true);
+  });
+
+  it('кривая модели: 12 суставов в каноническом порядке, конечные значения, детерминизм, без мутации, линейность 120 кг', () => {
+    const curve = simulateFullBodyCurve(spec, { stepPct: 5 });
+    expect(curve.frames).toHaveLength(21);
+    const snapshot = JSON.stringify(curve.frames);
+    const s = summarizeFullBodyDynamics(curve.frames);
+    expect(JSON.stringify(curve.frames)).toBe(snapshot); // входной массив не мутируется
+    expect(s.framesAnalyzed).toBe(21);
+    expect(s.frames).toHaveLength(21);
+    expect(s.durationSec).toBe(1.2);
+    expect(s.frames.map((f) => f.phasePct)).toEqual(curve.frames.map((f) => round3(f.phasePct)));
+    expect(s.joints.map((j) => [j.joint, j.side])).toEqual(ORDER);
+    expect(s.peakGrfN).toBeGreaterThan(0);
+    expect(s.peakGrfVerticalN).toBeGreaterThan(0);
+    expect(s.peakGrfVerticalN).toBeLessThanOrEqual(s.peakGrfN + 1e-9);
+    expect(s.peakGrfPhasePct).toBeGreaterThanOrEqual(0);
+    expect(s.peakGrfPhasePct).toBeLessThanOrEqual(100);
+    expect(s.comAccelPeakMps2).toBeGreaterThan(0);
+    expect(s.copXRangeM).toBeGreaterThan(0);
+    for (const j of s.joints) {
+      expect(j.peakAbsMomentNm).toBeGreaterThanOrEqual(0);
+      expect(j.peakPhasePct).toBeGreaterThanOrEqual(0);
+      expect(j.peakPhasePct).toBeLessThanOrEqual(100);
+      expect(j.inertiaContributionPct).toBeGreaterThanOrEqual(0);
+      expect(j.inertiaContributionPct).toBeLessThanOrEqual(100);
+      expect(j.distalMassKg).toBeGreaterThan(0);
+    }
+    expect(s.joints.some((j) => j.inertiaContributionPct > 0)).toBe(true);
+    for (const f of s.frames) {
+      expect(Number.isFinite(f.tSec)).toBe(true);
+      expect(Number.isFinite(f.grfN.x) && Number.isFinite(f.grfN.y) && Number.isFinite(f.grfN.z)).toBe(true);
+      expect(f.copXM === null || Number.isFinite(f.copXM)).toBe(true);
+    }
+    expect(collectNumbers(s).every((n) => Number.isFinite(n))).toBe(true);
+
+    // Детерминизм и независимость от порядка входных кадров.
+    const again = summarizeFullBodyDynamics(curve.frames);
+    expect(again).toEqual(s);
+    expect(JSON.stringify(again)).toBe(JSON.stringify(s));
+    const reversed = summarizeFullBodyDynamics([...curve.frames].reverse());
+    expect(reversed).toEqual(s);
+    expect(JSON.stringify(reversed)).toBe(JSON.stringify(s));
+
+    // Линейность по массе: та же геометрия кадров, 120 кг → GRF и моменты ×1.5.
+    const s120 = summarizeFullBodyDynamics(curve.frames, { heightCm: 178, sex: 'MALE', bodyWeightKg: 120 });
+    expectClose(s120.peakGrfN, s.peakGrfN * 1.5, 1e-2);
+    for (let i = 0; i < s.joints.length; i++) {
+      expectClose(s120.joints[i].peakAbsMomentNm, s.joints[i].peakAbsMomentNm * 1.5, 2e-2);
+      expectClose(s120.joints[i].distalMassKg, s.joints[i].distalMassKg * 1.5, 2e-3);
+    }
+    for (let i = 0; i < s.frames.length; i++) {
+      expectClose(s120.frames[i].grfN.y, s.frames[i].grfN.y * 1.5, 1e-2);
+    }
   });
 });
 

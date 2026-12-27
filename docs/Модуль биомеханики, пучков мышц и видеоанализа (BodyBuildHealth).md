@@ -1069,8 +1069,8 @@ v
   `MuscleDeltaList` (топ-4 + полная таблица, `Σ RelativeSharePct = 100.0%`, `±Δ%`, `±Δ Н·м`), `ErrorDiff`
   (9 кодов по `WHATIF_ERROR_RULES`), ≤16 мс на `onDrag`; честно — модельная 2D-оценка (статические
   моменты силы тяжести, не полная обратная динамика, не диагноз). UI-панель (`BiomechanicsVideoWhatIfPanel`,
-  вкладка «Правка (What-If)», ghost/6 drag-хэндлов) и тесты `video-whatif.test.ts` (28) +
-  `biomechanics-video-whatif.test.tsx` (7) — сделаны в итерации 11 (21 файл / 393 теста).
+  вкладка «Правка (What-If)», ghost/6 drag-хэндлов) и тесты `video-whatif.test.ts` (39) +
+  `biomechanics-video-whatif.test.tsx` (9) — сделаны в итерации 11 (тогда 21 файл / 393 теста; после итерации 12 — 21 файл / 417 тестов).
 - **Мат-ядро (§6):** de Leva 1996 M/F, Top-Down Newton–Euler (7 legacy-суставов/34 пучка), инвариант
   L4–L5 (исключение нижних сегментов — DoD-9), 10 суставных комплексов (частично; полная ОД 28 новых
   суставов/73 proposed — остаётся), активация пучков `Activation_k` / `RelativeSharePct` /

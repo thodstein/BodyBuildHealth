@@ -15,7 +15,7 @@ description: '3D-вьюер и UX «Биомеханика-лаборатори�
 > траектория таза (`rootOffset`), пресеты, экспорт видео 1280×720 (MediaRecorder + 2D-композит с HUD) / PNG / JSON.
 > Секции взаимоисключающие (один WebGL). `BiomechanicsFullBody3D` получил пропы `equipmentBox`, `rootOffset`,
 > `capture`, `onSceneReady` (императивный `renderFrame/getCanvas`), `badgeText`, `hintText`. Тест-иды и контракт —
-> в навыке `biomechanics-clip-editor`; `test:biomechanics` — 21 файл / 393 теста (обновлены проверки 9→10 секций
+> в навыке `biomechanics-clip-editor`; `test:biomechanics` — 21 файл / 417 тестов (обновлены проверки 9→10 секций
 > в `biomechanics-lab-hub.test.tsx` и `biomechanics-open-anatomy.test.tsx`).
 
 ## Когда применять
@@ -68,7 +68,7 @@ description: '3D-вьюер и UX «Биомеханика-лаборатори�
   стек, ≤719px одна колонка): шапка с хлебными крошками и чипами `FULL_BODY`, `PULL-only`,
   `35 суставов · 65 DOF`, `107 пучков`, `8/8 регионов`; 5 табов (`role=tablist`/`tab`/`tabpanel`, `aria-selected`,
   ArrowLeft/Right/Home/End; все панели в DOM, неактивные `hidden`; `motion-tab-*`/`motion-panel-*`):
-  `Сводка`, `Пучки (31)`, `Суставы (20)`, `Кривые`, `Методика`; в «Сводке» — `motion-region-summary`, `motion-kinematics-summary` (размах/L-R-симметрия, итерация 10)
+  `Сводка`, `Пучки (31)`, `Суставы (20)`, `Кривые`, `Методика`; в «Сводке» — `motion-region-summary`, `motion-kinematics-summary` (размах/L-R-симметрия, итерация 10), `motion-dynamics-summary` (GRF/CoP + 12 суставов с инерцией, итерация 12)
   (8 регионов, 0..1 + топ-5) и `motion-gravity-summary` (ЦМ путь/размах/ΔE Дж + 12 суставов Н·м,
   de Leva 1996, проп `anthropometry` профиля); `simulateFullBodyCurve(spec, { stepPct: 1, anthropometry })`
   в `useMemo` (101 кадр) по `straight-punch.spec.json`.
@@ -302,7 +302,7 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   4.2 с, 960×540; реальный mp4 из `public/exercise-media/namnq/barbell-back-squat.mp4` (ассеты другой сессии,
   НЕ наши) проанализирован и записан. Реальная Android-камера/ThermalGuard/30 FPS не проверялись.
 - Проверки: `npm run type-check` (tsgo) — exit 0; `npm run test:biomechanics` → `Test Files 21 passed (21)`,
-  `Tests 393 passed (393)`; `verify:biomechanics` (OK, 57 prod + HQ-валидация) / `verify:apk-design` — OK; валидатор `straight-punch` —
+  `Tests 417 passed (417)`; `verify:biomechanics` (OK, 57 prod + HQ-валидация) / `verify:apk-design` — OK; валидатор `straight-punch` —
   OK; `type-check:tests` — 3 чужие ошибки в arm-тестах (`arm-variants.test.ts` 1,
   `arm-top-tier-residuals-2026-12-26.test.tsx` 2), наши файлы 0; `npm run build` → exit 0 после полировки P3
   (`✓ built in 8m 34s`, sync-скрипты OK, PWA v1.0.3 precache 364 entries, 95235.63 KiB); прямой
@@ -321,7 +321,7 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   live/dual без камеры, Custom Builder (33-й пресет, localStorage) и Play/Pause; таймер фазы только при
   `section === 'sim'`, сброс `immersive` при `exercise → fullbody`, 2-фото скан с `detectForVideo`, таймаутом
   10 с, отменой/`AbortSignal`/`mountedRef`/`photoScanSeqRef`, очисткой objectURL и сбросом `input.value`.
-- `biomechanics-motion-sim.test.tsx` (24): счётчики 35/107/8; 6 фаз и HUD/таблица/мышцы PULL; slider/клик
+- `biomechanics-motion-sim.test.tsx` (26): счётчики 35/107/8; 6 фаз и HUD/таблица/мышцы PULL; slider/клик
   фазы; Play/Pause/cleanup; reduced-motion; 5 табов и Arrow/Home/End; выбор пучка/сустава; значение и бар
   `tensionNorm` окрашены по `tensionNorm` (не `activationNorm`); график и combobox без нативного select;
   тумблеры/зум; порог тяги; 3 ракурса; сегменты/ореолы/брюшко/выноска; compact ≤719px; бюджет узлов ≤380;
@@ -349,13 +349,13 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   fallback «3D-сцена отключена; … список мышц и карточка», OrbitControls `resetDir`/pan; 2 файловых теста —
   GLB `open-anatomy-male/female.glb` (glTF 2.0, Meshopt/quantization, 128/133 меша, ≤35 МБ) и каталог
   147/41/уникальные ключи + атрибуция CC BY 4.0.
-- `biomechanics-lab-hub.test.tsx` мокает `three.WebGLRenderer` (jsdom без WebGL) — сцена обязана деградировать в `biomech-3d-fallback` без исключения; набор — 21 файл / 393 теста
-  (движок 10/222 + UI 11/171: clip-editor 8, lab-hub 21, media-library 8, motion-sim 24, open-anatomy 15, poses-panel 46, talktofit 7, talktofit-player 7, video-studio 24, video-whatif 7, video-lab-hub 4; poses 49;
-  история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393); `test:biomechanics` включает все 11 UI-файлов (+ `pretest:biomechanics` собирает ассеты TalkToFit).
+- `biomechanics-lab-hub.test.tsx` мокает `three.WebGLRenderer` (jsdom без WebGL) — сцена обязана деградировать в `biomech-3d-fallback` без исключения; набор — 21 файл / 417 тестов
+  (движок 10/242 + UI 11/175: clip-editor 8, lab-hub 21, media-library 8, motion-sim 26, open-anatomy 15, poses-panel 46, talktofit 7, talktofit-player 7, video-studio 24, video-whatif 9, video-lab-hub 4; poses 49;
+  история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417); `test:biomechanics` включает все 11 UI-файлов (+ `pretest:biomechanics` собирает ассеты TalkToFit).
 
 ```bash
 npm run type-check             # tsgo --noEmit (OK)
-npm run test:biomechanics      # 21 файл / 393 теста (10 движок 222 + 11 UI 171), пул threads, 8 GB heap
+npm run test:biomechanics      # 21 файл / 417 тестов (10 движок 242 + 11 UI 175), пул threads, 8 GB heap
 npm run verify:biomechanics    # Rust CLI tools/he-verify: 57 prod-файла + HQ-валидация, guard/GLB/манифест
 npm run verify:apk-design      # APK-маркеры, TAP-44, запрет select/checkbox (Rust CLI, OK)
 npm run build                  # Vite build; exit 0 итерация 9 (✓ built in 8m 34s; sync-скрипты OK, PWA v1.0.3 precache 364 entries, 95235.63 KiB); прямой vite build тоже OK
@@ -380,7 +380,7 @@ git diff --check
 - Live-камера/ThermalGuard/голос и FPS/RAM (включая HQ ~1.03M треуг.) на физическом Android-устройстве не
   проверялись; fake-camera Chrome QA — 960×540, burn-in синтетика webm ~540 КБ/4.2 с; реальный GPU-замер —
   открыт. Эмулятор/SwiftShader: ~9 FPS полной сцены, 59–61 FPS вне области/split.
-- Coverage ≥85% инструментом покрытия не измерялся; 393 теста (21 файл: 10 движок 222 + 11 UI 171) покрывают
+- Coverage ≥85% инструментом покрытия не измерялся; 417 тестов (21 файл: 10 движок 242 + 11 UI 175) покрывают
   ядро/CV/store/полное тело/позы/анатомию/видео/UI. Release APK/AAB и iOS-сборка — только через GitHub Actions (`.github/workflows/android-apk.yml`,
   `ios-build.yml`).
 

@@ -214,6 +214,19 @@
   color: var(--bv-cyan, var(--accent, #38bdf8));
 }
 
+.bv-whatif-ik {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bv-whatif-ik .bv-whatif-btn[aria-pressed='true'] {
+  border-color: rgba(56, 189, 248, 0.6);
+  background: var(--bv-cyan-soft, rgba(56, 189, 248, 0.14));
+  color: var(--bv-cyan, var(--accent, #38bdf8));
+}
+
 .bv-whatif-presets {
   display: flex;
   flex-wrap: wrap;

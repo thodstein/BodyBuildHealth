@@ -39,8 +39,7 @@
 - **Каталог и контент:** 32 упражнения (`exercises.json`), 107 пучков, 9 поз, RU-локализация
   (термины/ID — англ.), все существующие навыки `.opencode/skills/biomechanics-*` + `body-map`.
 - **Код и тесты:** 57 prod-файлов в guard `verify:biomechanics` (включая новый `video-whatif.ts`),
-  17 тестовых файлов / 343 теста `test:biomechanics` на момент начала итерации 11; после итерации 11 — 21 файл / 393 теста (плюс новые тесты
-  итерации 11 — брать фактический вывод).
+  17 тестовых файлов / 343 теста `test:biomechanics` на момент начала итерации 11; после итерации 11 — 21 файл / 393 теста; после итерации 12 — 21 файл / 417 тестов (новые тесты итераций 11–12 — брать фактический вывод).
 - **Не трогаются worker-ом:** `docs/biomechanics_integration_plan.md`,
   `docs/biomechanics-execution-report.md`, `docs/BIOMECHANICS-AGENT-SKILLS-MAP-2026-12-25.md`
   (обновляет lead), чужие WIP-файлы.
@@ -89,7 +88,7 @@ Media3 Transformer/Scoped Storage, MediaPipe Tasks Android native. Замены 
 | CV/ML | MediaPipe Tasks Vision 0.10+ (Android Kotlin) | **есть WASM:** `@mediapipe/tasks-vision@1.0.1`, `public/mediapipe` (локальные WASM/model, `pose_landmarker_lite.task` ~5.5 МБ), `public/mediapipe/wasm` (WIP-обновление в рабочей копии — не трогать) | заменено: on-device WASM в браузере/WebView, GPU→CPU fallback; Full/Heavy не подключены |
 | Видео-кодек/экспорт | Android MediaExtractor/MediaCodec, Media3 Transformer | **отсутствуют** (web/WebView) | заменено: `<video>`/canvas-сэмплер, `canvas.captureStream` + `MediaRecorder` (mp4→webm), `shareBiomechFile`; Side-by-Side видео-рендер не реализован |
 | Устройство/профилирование | ADB + Perfetto / GPU Profiler | `adb` не в PATH, Perfetto нет | браузерный QA 390×844/1440×900; эмулятор — по навыку `android-emulator` (если запущен); замеры FPS/RAM на Android — **не выполнялись** |
-| Тесты/QA | Unit-тесты Kotlin/JUnit | Vitest `threads`, jsdom, `@napi-rs/canvas`, GLTFLoader texture-stub | `npm run test:biomechanics` (21 файл / 393 теста после итерации 11), `test:ui`, `test:core` и др. |
+| Тесты/QA | Unit-тесты Kotlin/JUnit | Vitest `threads`, jsdom, `@napi-rs/canvas`, GLTFLoader texture-stub | `npm run test:biomechanics` (21 файл / 417 тестов после итерации 12), `test:ui`, `test:core` и др. |
 | Навыки агента | `.agents/skills/` / `.claude/skills/` | **репозиторий использует `.opencode/skills/<name>/SKILL.md`** (все биомеханика-навыки уже там) | 5 навыков docs/1 замаплены в `.opencode/skills/` (см. §4.1) |
 | Доноры (без Python) | rbdl, biorbd, opensim-models, ozz-animation, kalidokit, Kinovea, MusFit, RepDetect, KineticAI, OneEuroFilter, LFTVBT, anatomy-atlas, muscleview, Z-Anatomy, exercise-database | Берём идеи/формулы/подходы; в репо уже есть: de Leva 1996, One Euro/SG/DTW, Two-Bone IK/SLERP/ROM clamp, Open Anatomy 3D (BodyParts3D/MakeHuman, CC BY 4.0), TalkToFit (MIT), 32 упражнения | Python-код доноров не переносится (R1); лицензии/атрибуция сохраняются |
 
@@ -120,7 +119,7 @@ Media3 Transformer/Scoped Storage, MediaPipe Tasks Android native. Замены 
 | **A7** | Таз и позвоночник: APT/PPT (Butt Wink), hip shift, наклон корпуса, L4–L5, T1–T12, C1–C7 | `pelvicTiltDeg`, `hipShiftCm`, `torsoLeanDeg`, `lumbarDeltaDeg`, `thoracicDeltaDeg`, `cervicalDeltaDeg`; ошибки `butt_wink`, `pelvic_tilt`, `thoracic_kyphosis`, `cervical_hyperextension` | Тесты приседа (Butt Wink) и тяги (грудной отдел); UI | 2D-модель; полной ОД нет (честно) |
 | **A8** | Лопатки/плечи/локти/запястья: ретракция/депрессия, elbow flare 30–90°, forearm stack, wrist stack | `elbowFlareDeg`, `forearmStackDeg`, `wristExtDeg`, `shoulderFlexDeg`, `elbowFlexDeg`; ошибки `elbow_flare_impingement` (>75°), `forearm_stack` (>12°), `wrist_extension` (>25°) | Тест жима (локти 80°→50°, кисть 40°→нейтраль); UI | Отдельной ретракции/депрессии лопаток в модели нет (честно) |
 | **A9** | Сплайн грифа 3–5 узлов (старт/спуск/нижняя/мёртвая/локаут) | `WhatIfBarNode {phasePct, dxCm, dyCm}`, `sampleBarPathNodes` (Catmull–Rom, точно через узлы), `defaultBarPathNodes` (3 узла), `barOffsetXCm/YCm`, лимит 5 узлов/±30 см | Тест сплайна/узлов; UI-перетаскивание узлов | PASS по движку; UI — остаётся |
-| **A10** | Full-Body IK (Two-Bone IK/FABRIK, фиксация опор, ROM Clamping, сохранение длин) | `applyPoseEdits`: жёсткие 2D-повороты звеньев (длины сохраняются), `WHATIF_JOINT_ROM_DEG` (ELBOW 5–180, SHOULDER 0–180, HIP 5–180, KNEE 5–180, ANKLE 40–180), `romClamped[]`; `kinematics.ts` `solveTwoBoneIK` (для ретаргетинга/приседа) | Тест ROM clamp (0 нарушений) | **Заменено/частично:** каскадный FABRIK/Two-Bone IK замкнутой цепи в `video-whatif.ts` не реализован — при необходимости `requiresEngineExtension` |
+| **A10** | Full-Body IK (Two-Bone IK/FABRIK, фиксация опор, ROM Clamping, сохранение длин) | `applyPoseEdits`: 2D-повороты звеньев (длины сохраняются), `WHATIF_JOINT_ROM_DEG` (ELBOW 5–180, SHOULDER 0–180, HIP 5–180, KNEE 5–180, ANKLE 40–180), `romClamped[]`; **итерация 12:** `closedChainIk` + `solveTwoBoneIk2D` — Two-Bone IK (эквивалент FABRIK для 2 звеньев) замкнутой цепи: кисти на грифе `barEditedPx`/факт. запястье, стопы на опоре после stance-width; сохранение длин, локоть/колено ближе к текущему, reach-clamp, `residualCm`/`reachClamped`, `closedChain`; UI `whatif-closed-chain`/`whatif-ik-info`; `kinematics.ts` `solveTwoBoneIK` (ретаргетинг/присед) | Тесты ROM clamp/замкнутой цепи (`video-whatif.test.ts` 39), 0 нарушений длин | **Закрыто (2D-замкнутая цепь, итерация 12):** Two-Bone IK замкнутой цепи в What-If; 3D-каскадный FABRIK/многосегментная замкнутая цепь и 3D-реакции — `requiresEngineExtension` |
 | **A11** | Gaussian Temporal Blending `w(t)=exp(-((t-t0)^2)/(2σ²))`, σ=0.25·T_phase, режимы кадр/фаза/подход, Play 60 FPS | `temporalWeight`, `effectiveEditsAt` (`frame`/`phase`/`set`), `WHATIF_DEFAULT_PHASE_DURATION_SEC=2.4`, `WhatIfScopeOptions` | Тест плавности (≤1 мм между кадрами), σ=0.25·T_phase, режимы; Play поверх видео | PASS по движку; UI Play — остаётся |
 | **A12** | `MuscleDeltaList`: топ-4 + полная таблица (было % → стало %, ±Δ%, ±Δ Н·м), Bottom/Mid/Top ROM, кривые Bottom→Top, автосортировка, Heatmap sync | `WHATIF_MUSCLES` (32 пучка), `muscles` (`beforePct`/`afterPct`/`deltaPct`/`beforeNm`/`afterNm`/`deltaNm`), `topMuscles` (4), сумма долей ровно 100.0% (подгонка остатка), сортировка по \|Δ%\|→\|ΔН·м\|→`bundleId`; `summaryRu` | UI-панель «Факт → Правка» (топ-4 + раскрываемая таблица), Heatmap/выбор пучка; тест Σ=100.0±0.1 | Зонные проценты Bottom/Mid/Top и кривые по амплитуде в ядре не отдаются (только кадр) — честно; UI может считать по кадрам |
 | **A13** | `ErrorDiff`: `resolvedErrors` + `introducedErrors` | `errors.activeFact/activeEdited/resolved/introduced`; 9 кодов (`elbow_flare_impingement`, `forearm_stack`, `wrist_extension`, `heel_lift`, `butt_wink`, `knee_valgus`, `thoracic_kyphosis`, `pelvic_tilt`, `cervical_hyperextension`); `WHATIF_ERROR_RULES` | UI зелёных/красных бейджей с `thresholdRu`; тесты жим/присед/тяга | PASS по движку; `bar_drift`/`good_morning`/`max_shear` — вне ErrorDiff (в `scoring.ts`) |
@@ -133,12 +132,12 @@ Media3 Transformer/Scoped Storage, MediaPipe Tasks Android native. Замены 
 | ID / раздел docs/1 | Требование | Что уже есть в репо | Итерация 11 | Остаётся / заменено |
 | --- | --- | --- | --- | --- |
 | §6.1 ЦМ | Winter/de Leva, M/F, ЦМ тела + снаряда | `anthropometry.ts`: `DE_LEVA_BODY` MALE/FEMALE, `normalizedBodyFractions`, `computeCenterOfMass`, `comBalanceOffsetCm`, `GRAVITY=9.80665`; `simulator.ts` CoM | Переиспользование в `video-whatif.ts` (de Leva M/F + снаряд) | PASS |
-| §6.2 RNEA | Top-Down `F_i`, `M_i`, `M_j` по всей цепи | `inverse-dynamics.ts`: `computeInverseDynamics`, `isSegmentAbove`/`segmentChainLevel`, `analyticJointMoment` — **7 legacy-суставов** (ANKLE, KNEE, HIP, LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST), 34 пучка | `video-whatif.ts` — статические моменты силы тяжести (de Leva M/F) | **Частично:** полная ОД с инерцией/угловыми ускорениями для 28 новых суставов/73 proposed — нет (`full-body.ts` — кинематико-нормированный 0..1); `video-whatif.ts` — не полная ОД (честно) |
+| §6.2 RNEA | Top-Down `F_i`, `M_i`, `M_j` по всей цепи | `inverse-dynamics.ts`: `computeInverseDynamics`, `isSegmentAbove`/`segmentChainLevel`, `analyticJointMoment` — **7 legacy-суставов** (ANKLE, KNEE, HIP, LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST), 34 пучка | `video-whatif.ts` — статические моменты силы тяжести (de Leva M/F); **итерация 12:** `full-body.ts` `summarizeFullBodyDynamics` — GRF/CoP всего тела + моменты 12 суставов конечностей с гравитацией и инерцией (14 сегментов de Leva 1996, конечные разности, сагиттальная ось) | **Частично (итерация 12):** инерционная ОД для 12 суставов конечностей + GRF/CoP; 23 сустава каталога (позвоночник, кисть/стопа, ВНЧС), 3D-тензор инерции и 73 proposed — остаётся |
 | §6.2 L4–L5/L5–S1 | Компрессия/сдвиг, erector 0.05 м, пояс 10–15% (IAP) | `l4l5CompressionN`/`l4l5ShearN`, `ERECTOR_INTERNAL_ARM_M=0.05`, `beltReliefPct=12.5`, `EXCESSIVE_SHEAR`/`EXCESSIVE_COMPRESSION`; инвариант DoD-9 (нижние сегменты исключены) | Инвариант продублирован в `video-whatif.ts` (`LUMBAR`/`HIP` без ног) | L5–S1 отдельно не считается; PASS для L4–L5 |
 | §6.2 T1–T12 / C1–C7 | Кифоз/разгибание, гиперэкстензия/Forward Head | Суставы в каталоге `full-body.ts`; `video-whatif.ts`: `thoracicDeltaDeg`/`cervicalDeltaDeg`, ошибки >10°/>20° | Тесты ErrorDiff | Полной ОД/моментов нет — остаётся |
 | §6.2 PFJ/ACL-PCL | `PFJ=2·F_quad·sin(θ/2)`, тибиофеморальный сдвиг, бинты | `computeKneeJointForces` (pfjN, tibiofemoralShearN), `kneeSleeves` assist | — | PASS (legacy-модель) |
 | §6.2 экипировка/bar whip | Пояс 10–15%, бинты, лямки; bar whip ≥160 кг, 3–8 см, типы грифа | `equipment.belt/kneeSleeves/barType`, `barWhipCorrectionCm` (0.10/0.12 см/кг сверх 160; STIFF без поправки) | — | PASS (лямки — параметр, отдельного лимита хвата нет) |
-| §6.2 CoP | Центр давления по 6 точкам (пятка/1-я/5-я плюсневая ×2 ноги) | `simulator.ts` `cop` (`heelLoadPct`/`toeLoadPct`, проекция), `cv-pipeline.ts` (`toeDiveWarning`) | — | **Упрощено:** пятка/носок, не 6-точечная модель |
+| §6.2 CoP | Центр давления по 6 точкам (пятка/1-я/5-я плюсневая ×2 ноги) | `simulator.ts` `cop` (`heelLoadPct`/`toeLoadPct`, проекция), `cv-pipeline.ts` (`toeDiveWarning`); **итерация 12:** `summarizeFullBodyDynamics` — CoP x по балансу момента импульса (`copXM`) | — | **Упрощено/частично:** пятка/носок + сагиттальный CoP x (оценка), не 6-точечная модель |
 | §6.2 плечо/локоть | `shoulder_abduction_deg`, `forearm_stack_error_deg`, импинджмент >75–80° | legacy-момент `SHOULDER`/`ELBOW`; `video-whatif.ts`: `elbowFlareDeg`, `forearmStackDeg`, ошибки >75°/>12° | Тест жима 80°→50° | 3D-ротации плеча нет — частично |
 | §6.2 таз/ТБС | APT/PPT (Butt Wink), hip shift, Trendelenburg, FAI, ротация бедра | legacy `HIP`; `video-whatif.ts`: `pelvicTiltDeg`, `hipShiftCm`, `butt_wink` (7.5° при колене >100°), `pelvic_tilt` (10°) | Тест приседа | Trendelenburg/FAI/3D-ротация — остаётся |
 | §6.2 лопатка/запястье/голеностоп | Scapulothoracic 2:1/шраг; wrist extension; ахилл gastro/soleus; пронация/супинация | `SCAPULOTHORACIC` в каталоге; `WRIST`/`ANKLE` моменты; `video-whatif.ts`: `wrist_extension` >25°, `heel_lift` >1.5 см | — | Ритм 2:1/шраг, ахилл-раздельно, 6-точечный CoP, `ankle_pronation_max_deg` — остаётся |
@@ -213,7 +212,7 @@ Media3 Transformer/Scoped Storage, MediaPipe Tasks Android native. Замены 
 | **F14** | Сырая покадровая телеметрия CSV/JSON (PTS, координаты, углы, моменты, L4–L5, PFJ, VBT, мощность, активации) | `telemetryCsvHeader`/`telemetryRowsToCsv`, `buildAnalysisTelemetryJson` | есть |
 | **F15** | Склеенное видео «До/После» бок о бок (Side-by-Side, Media3 Transformer) | `buildSideBySideCompare` (сводка + DTW-note), `SYNC_EXPORT_NOTE` | частично: сводка есть, видео-рендер бок о бок — **нет** |
 | **F16** | Safe Zone/Rehab (снижение порогов, shear 1800→1200 Н, колено 95°) | `safe-zone.ts`, `rehab_safe_limits` (`max_shear_force_rehab_newtons: 1200`, `max_knee_flexion_rehab_deg: 95`), зоны `L4_L5`/`L5_S1`/`PATELLOFEMORAL`/`KNEE`/`SHOULDER_IMPINGEMENT`/`ELBOW_LIGAMENTS` | есть |
-| **F17** | Closed-Loop: тоннаж по фактическим пучкам + VBT-авторегуляция (вес/RIR) | `closed-loop.ts` (payload `pri`/`volume`), `store.ts` `autoregulation` (VL → дельта веса/RIR) | есть |
+| **F17** | Closed-Loop: тоннаж по фактическим пучкам + VBT-авторегуляция (вес/RIR) | `closed-loop.ts` (payload `pri`/`volume`), `store.ts` `autoregulation` (VL → дельта веса/RIR); **итерация 12:** все 28 групп полного тела (`BUNDLE_GROUP_TO_PLANNER_MUSCLE`) + точная карта 107 пучков `FULL_BODY_MUSCLES` | есть (итерация 12: новые группы) |
 | **F18** | 2-фото скан, архетип, Ape Index, рекомендации | `archetype.ts` (2-фото скан, `ape_index`, пропорции), 2-фото скан в Hub | есть |
 | **F19** | Biomechanical Matchmaker (подбор упражнений под пучок/анатомию/rehab, SFR/SMH) | `matchmaker.ts` (SFR, SMH, профиль, rehab-зоны) | есть |
 
@@ -235,12 +234,12 @@ Media3 Transformer/Scoped Storage, MediaPipe Tasks Android native. Замены 
 | **DoD-3** | Сборка APK (`./gradlew assembleRelease` + `test`) | Заменено: `npm run type-check` + `npm run test:biomechanics` + `npm run build`; APK — CI `.github/workflows/android-apk.yml` | **Не применимо локально** (Gradle/NDK-стек); эквивалент TS — PASS при зелёных; APK — **в CI** |
 | **DoD-4** | 3D ≥55–60 FPS, `.glb ≤35 МБ`, RAM ≤350–400 МБ, 0 примитивов, raycast | Guard: 109 PBR/107 `muscle_*`/≤35 МБ/0 primitive; тесты raycast/слоёв/dispose; визуальный QA; FPS/RAM Android не измерялись | **Частично** (ассеты/primitive/raycast — PASS; FPS/RAM Android — не измерено) |
 | **DoD-5** | CV: 450 кадров 1080p@30 ≤15–25 с | На устройстве не измерялось; сэмплер 640/15 FPS/180 кадров | **Не измерено / не применимо локально** |
-| **DoD-6** | Ядро: покрытие ≥85%, погрешность моментов ≤1.5%, Σ `RelativeSharePct`=100%±0.1%, Bottom/Mid/Top, ≤16 мс | 222 теста движка (10 файлов; на старте итерации 11 было 194); L4–L5 инвариант; Σ=100% в `video-whatif.ts` (тест есть); JaCoCo 85% не настроено; полной ОД 35 суставов нет; ≤16 мс — бенчмарк итерации 11 (медиана, тест проходит) | **Частично** |
+| **DoD-6** | Ядро: покрытие ≥85%, погрешность моментов ≤1.5%, Σ `RelativeSharePct`=100%±0.1%, Bottom/Mid/Top, ≤16 мс | 242 теста движка (10 файлов; на старте итерации 11 было 194); L4–L5 инвариант; Σ=100% в `video-whatif.ts` (тест есть); JaCoCo 85% не настроено; ОД полного тела — 12 суставов конечностей + GRF/CoP (итерация 12), 23 сустава каталога без инерционных моментов; ≤16 мс — бенчмарк итераций 11–12 (медиана, тест проходит) | **Частично** |
 | **DoD-7** | ББ/ПЛ/ТА, тросы/блоки, IK — 100% unit-тестов без сети | `engine.test.ts`, `extras.test.ts`, `review-fixes.test.ts`; `disciplines.ts`/`vbt.ts`/`scoring.ts` | **PASS (по unit-тестам)** |
 | **DoD-8** | CV в зале (30°, окклюзия, Subject Lock, трекер), Scoped Storage, RAM ≤250 МБ / ≤350–400 МБ | `cv.test.ts` (30°, окклюзия, Subject Lock, трекер, VFR), `extras.test.ts`, `review-fixes.test.ts`; RAM/Scoped Storage на устройстве не проверялись | **Частично** |
 | **DoD-9** | Top-Down (L4–L5 инвариант), VFR ≤1.5%, ручная правка, CSV/JSON, 0 TODO/FIXME/NotImplementedError/Math.random | `engine.test.ts`/`review-fixes.test.ts`; guard (57 prod-файлов, 0 маркеров); VFR-тест допускает 15%/20% (цель 1.5% не закрыта) | **Частично** |
 | **DoD-10** | Retarget (Two-Bone IK + ROM clamp + SLERP, 0 вывернутых), импортёр `.glb`/манифест, geometry_modifiers, Bilateral L/R, CoP, Matchmaker, Smart Set, Thermal Guard | `full-body-rig.test.ts`, `extras.test.ts`, `review-fixes.test.ts`, `engine.test.ts`; Android ThermalGuard на устройстве не проверялся | **PASS (по тестам)**; Android ThermalGuard — не проверен |
-| **DoD-11** | Video What-If Studio: правка всех отделов, onDrag ≤16 мс, неизменность `OriginalTrack`, Gaussian blending, 0 нарушений ROM, MuscleDeltaList/ErrorDiff, Σ=100% | `video-whatif.ts` + `BiomechanicsVideoWhatIfPanel` + Stage-хэндлы + `video-whatif.test.ts` (28, бенчмарк ≤16 мс) + `biomechanics-video-whatif.test.tsx` (7) | PASS (итерация 11): тесты и QA зелёные; FABRIK замкнутой цепи — нет (честно) |
+| **DoD-11** | Video What-If Studio: правка всех отделов, onDrag ≤16 мс, неизменность `OriginalTrack`, Gaussian blending, 0 нарушений ROM, MuscleDeltaList/ErrorDiff, Σ=100% | `video-whatif.ts` + `BiomechanicsVideoWhatIfPanel` + Stage-хэндлы + `video-whatif.test.ts` (39, бенчмарк ≤16 мс) + `biomechanics-video-whatif.test.tsx` (9); итерация 12 — замкнутая цепь Two-Bone IK (`closedChainIk`, `solveTwoBoneIk2D`, `residualCm`/`reachClamped`, хват per-arm, UI `whatif-closed-chain`/`whatif-ik-info`) | **PASS** (итерации 11–12): тесты 21/417 passed, QA `biomech-wave12-qa` exit 0; 3D-каскадный FABRIK/многосегментная замкнутая цепь — `requiresEngineExtension` |
 
 ---
 
@@ -266,7 +265,7 @@ Media3 Transformer/Scoped Storage, MediaPipe Tasks Android native. Замены 
 | 16 | **«24+ упражнения» vs 32; 34 пучка vs 107; 7 legacy-суставов vs 35; 41 группа HQ vs 107** | Не смешивать: 32 упражнения (каталог), физическое ядро — 7 legacy-суставов/34 пучка, слой полного тела — 35/107 (кинематико-нормированный), HQ — 147 структур/41 группа (статическая анатомия). Везде указывать, о каком слое речь |
 | 17 | **VBT на VFR:** DoD-9 — ≤1.5%; тест в репо допускает vy <15% / ay <20% | Цель ≤1.5% остаётся открытой (DoD-9 — «частично»); не заявлять PASS |
 | 18 | **Smart Set Detector:** docs/1 — обязательная автообрезка; в репо функция есть, но в панели не вызывается | Не выдавать за активную; подключение в `BiomechanicsVideoPanel` — отдельная задача с сохранением PTS |
-| 19 | **Video What-If «Two-Bone IK/FABRIK»:** docs/1 — каскадный Full-Body IK; в `video-whatif.ts` — жёсткие 2D-повороты с сохранением длин + ROM clamp | Честно: 2D-кинематика на поворотах; `solveTwoBoneIK` в `kinematics.ts` — для ретаргетинга/приседа; полный FABRIK/Two-Bone IK замкнутой цепи — `requiresEngineExtension` |
+| 19 | **Video What-If «Two-Bone IK/FABRIK»:** docs/1 — каскадный Full-Body IK; в `video-whatif.ts` — жёсткие 2D-повороты с сохранением длин + ROM clamp | **Итерация 12:** замкнутая цепь `closedChainIk` + `solveTwoBoneIk2D` (Two-Bone IK — эквивалент FABRIK 2 звеньев: кисти на грифе со своим хватом, стопы на опоре, reach-clamp/`residualCm`); `solveTwoBoneIK` в `kinematics.ts` — ретаргетинг/присед; 3D-каскадный FABRIK/многосегментная замкнутая цепь — `requiresEngineExtension` |
 | 20 | **DoD-3/4/5/6/8/9/11 локально:** Gradle/NDK/Filament/Android Profiler/MediaPipe-native недоступны или не измерялись | Статусы в §4.8: PASS / частично / не применимо локально / в CI / не измерено; не подгонять под PASS |
 | 21 | **Аудио-симулятор ПЛ** (`Start/Press/Rack/Down`), **Side-by-Side видео** (Media3), **Multi-Rep Fatigue Drift**, **кинематическая цепь (Kinetic Chain Leak Detection)**, **ахилл gastro/soleus**, **6-точечный CoP**, **Trendelenburg/FAI**, **лопаточно-грудной ритм 2:1**, **blendshapes** | Не реализованы — перечислены как остающееся; не заявлять готовыми |
 | 22 | **Язык/локализация:** docs/1 — RU-термины; в репо RU-база + частичный EN | Сохранять RU как основной язык навыков/доков/UI; ID/термины — англ. (см. `biomechanics-i18n`) |
@@ -293,7 +292,7 @@ Media3 Transformer/Scoped Storage, MediaPipe Tasks Android native. Замены 
 - [x] `video-whatif.test.ts` (или эквивалент): жим (локти 80°→50°, кисть 40°→нейтраль), присед (Butt Wink/вальгус/пятка), тяга (локти/грудной отдел), неизменность `OriginalTrack`, плавность Gaussian (≤1 мм между кадрами), детерминизм, 0 нарушений ROM (`romClamped`), Σ `relativeSharePct` = 100.0±0.1, пресеты, round-trip `biomechanics.whatif.v1`, бенчмарк 100 drag ≤16 мс/кадр.
 - [x] UI «Править технику (What-If)» в `BiomechanicsVideoPanel`/`Stage`/`Overlay` (+ тест в `biomechanics-video-studio.test.tsx`): манипуляторы, Ghost, панель «Факт → Правка» (топ-4 + полная таблица), ErrorDiff, Undo/Redo/сброс, «Сохранить как целевой ориентир», сохранение `edited_track_delta_json`/`is_target_cue`, пустое состояние `feasible: false`.
 - [x] `npm run type-check` — зелёный; `npm run type-check:tests` — все файлы биомеханики 0 ошибок (вкл. исправленные `biomechanics-clip-editor.test.tsx` и `biomechanics-talktofit-player.test.tsx`), общий exit 1 только из-за чужих тестов вне биомеханики (`cloud-kv-pull-timeout`, `risk-course-drug`, `manual-audit-export-volume-2026-12-27`, `exercise-lab-arm-catalog-2026-12-27`).
-- [x] `npm run test:biomechanics` — зелёный (21 файл / 393 теста, passed; pretest собирает TalkToFit-ассеты).
+- [x] `npm run test:biomechanics` — зелёный (итерация 11 — 21 файл / 393 теста; итерация 12 — 21 файл / 417 тестов, passed; pretest собирает TalkToFit-ассеты).
 - [x] `npm run verify:biomechanics` — зелёный: 0 Python; 57 prod-файлов без маркеров/`Math.random(`; каталог 32; манифест 35/107; GLB/HQ валидны; CC BY 4.0.
 - [x] `npm run verify:apk-design` — зелёный (UI-правки).
 - [x] `cargo test --manifest-path tools/he-verify/Cargo.toml` — зелёный (если менялся Rust-guard).
@@ -313,27 +312,48 @@ Media3 Transformer/Scoped Storage, MediaPipe Tasks Android native. Замены 
 - [x] `ErrorDiff` детерминирован: `resolved`/`introduced` по 9 кодам `WHATIF_ERROR_RULES`.
 - [x] JSON `biomechanics.whatif.v1` (build/parse round-trip) и сохранение как целевой ориентир работают.
 
-**Финальный прогон после ревью-фиксов (27.12.2026):** `npm run test:biomechanics` → `Test Files 21 passed (21)`,
+**Итерация 11 — финальный прогон после ревью-фиксов (27.12.2026):** `npm run test:biomechanics` → `Test Files 21 passed (21)`,
 `Tests 393 passed (393)` (движок 10/222: `video-whatif` 28 + UI 11/171: `biomechanics-video-whatif` 7);
 `npm run type-check` (tsgo) exit 0; `npm run verify:biomechanics` OK (57 prod-файлов); `npm run verify:apk-design` OK;
 `cargo test --manifest-path tools/he-verify/Cargo.toml` → 26 passed (17 `biomechanics` + 9 `desktop_ci`);
 прямой `vite build` exit 0 (`PWA v1.0.3 generateSW precache 385 entries (97394.06 KiB)`); QA `biomech-wave11-qa`
 (390×844 / 1440×900) exit 0, `QA_ISSUES=[]`; изолированный worktree застейдженного дерева — `type-check` 0,
 21/393 passed, `verify:biomechanics`/`verify:apk-design` OK. **Финальный чистый worktree HEAD `e63246b41`
-(до этого коммита с тип-фиксами):** полный `npm run build` — exit 0 (`✓ built in 1m 22s`; sync OK:
+(до коммита с тип-фиксами):** полный `npm run build` — exit 0 (`✓ built in 1m 22s`; sync OK:
 exercise-media 183 файла / 32.12 MiB, exercise-catalog-media 773 файла / 204.96 MiB,
 biomechanics-talktofit 104 файла / 15.03 MiB; PWA 384 entries / 97418.35 KiB). `npm run type-check:tests`
-в рабочем дереве с двумя тип-фиксами (этот коммит) — все файлы биомеханики 0 ошибок (исправлены
-`biomechanics-clip-editor.test.tsx` — типизированный `shareMock`, `biomechanics-talktofit-player.test.tsx` —
-`FakePlayerInstance`), общий exit 1 только из-за чужих тестов вне биомеханики (`cloud-kv-pull-timeout`,
-`risk-course-drug`, `manual-audit-export-volume-2026-12-27`, `exercise-lab-arm-catalog-2026-12-27`).
-Ревью: #1 fix-first (все P1/P2 исправлены), #2 — P2 (радиус зоны
-хэндла < 44 CSS px на телефоне) исправлен, #3 — P2 закрыт, новых P0/P1/P2 нет. Независимый verifier
-(чистый checkout застейдженного индекса) — **PASS**: `type-check` 0, `test:biomechanics` 21/393 passed,
-`verify:biomechanics` OK (57 prod), `verify:apk-design` OK, `git diff --cached --check` чист вне `docs/1/*.md`
-(исходники verbatim), остатков TODO/FIXME/console/пустых catch нет. Финальный QA на этой полной сборке
-(390×844 / 1440×900) — exit 0, `QA_ISSUES=[]` (10 секций, заголовок `Open Anatomy 3D` из HEAD, 3 подрежима
-video, медиатека 681, What-If 32 range/11 пресетов/6 хэндлов, `Факт → Правка: локоть 19° → 14° (−5.0°)`).
+в рабочем дереве с двумя тип-фиксами — все файлы биомеханики 0 ошибок, общий exit 1 только из-за чужих
+тестов вне биомеханики (`cloud-kv-pull-timeout`, `risk-course-drug`, `manual-audit-export-volume-2026-12-27`,
+`exercise-lab-arm-catalog-2026-12-27`). Ревью: #1 fix-first (все P1/P2 исправлены), #2 — P2 (радиус зоны
+хэндла < 44 CSS px) исправлен, #3 — P2 закрыт, новых P0/P1/P2 нет. Независимый verifier (чистый checkout
+застейдженного индекса) — **PASS**: `type-check` 0, `test:biomechanics` 21/393 passed, `verify:biomechanics` OK
+(57 prod), `verify:apk-design` OK, `git diff --cached --check` чист вне `docs/1/*.md` (исходники verbatim),
+остатков TODO/FIXME/console/пустых catch нет. Финальный QA на этой полной сборке (390×844 / 1440×900) —
+exit 0, `QA_ISSUES=[]` (10 секций, заголовок `Open Anatomy 3D` из HEAD, 3 подрежима video, медиатека 681,
+What-If 32 range/11 пресетов/6 хэндлов, `Факт → Правка: локоть 19° → 14° (−5.0°)`).
+
+**Итерация 12 — P1-закрытие (28.12.2026):** замкнутая цепь Two-Bone IK в What-If (`closedChainIk`, `solveTwoBoneIk2D`,
+цели per-arm, хвост Gaussian, честная нейтрализация hip/knee/ankle/heel в 2D), обратная динамика/GRF/CoP полного тела
+(`summarizeFullBodyDynamics`: 14 сегментов de Leva 1996, `segmentInertiaKgM2`, конечные разности, 12 суставов с инерцией)
++ карточка `motion-dynamics-summary`, Closed-Loop на 28 группах. `npm run test:biomechanics` → `Test Files 21 passed (21)`,
+`Tests 417 passed (417)` (движок 10/242: `video-whatif` 39, `full-body` 50, `extras` 9; UI 11/175:
+`biomechanics-motion-sim` 26, `biomechanics-video-whatif` 9); `npm run type-check` exit 0; `npm run verify:biomechanics`
+OK (57 prod); `npm run verify:apk-design` OK; `cargo test` 26 passed (17 + 9 `desktop_ci`).
+**Итерация 12 — финальный чистый worktree (коммит-кандидат `a78be4452`, 33 файла):** `npm run type-check` exit 0;
+`npm run test:biomechanics` → `Test Files 21 passed (21)`, `Tests 417 passed (417)`; полный `npm run build` — exit 0
+(`✓ built in 1m 14s`; sync OK: exercise-media 183 файла / 31.37 MiB, exercise-catalog-media 773 файла / 211.84 MiB,
+biomechanics-talktofit 104 файла / 15.03 MiB; `PWA v1.0.3 generateSW precache 385 entries (97451.51 KiB)`); QA
+`biomech-wave12-qa` (390×844 / 1440×900) exit 0, `QA_ISSUES=[]` (`whatif-closed-chain` `aria-pressed=true`, строка
+`Two-Bone IK: руки 2 · ноги 2 · невязка 0.0 см`, summary «Замкнутая цепь (Two-Bone IK): руки 2, ноги 2, невязка 0.0 см.»;
+после reset — `Правок: 0`, `ikPressed=false`; карточка `motion-dynamics-summary`: 12 суставов, пик вертикальной GRF 695 Н,
+размах CoP x 0.815 м, пик ускорения ЦМ 8.18 м/с², кадров 101, note «Модельная оценка…»; overflow страницы 0; 10 секций;
+медиатека 681 из 681). Ревью: #1 fix-first → все P0–P2 закрыты и перепроверены (повторный просмотр — P0–P2 нет, ship;
+P3 закрыты: инерция через `segmentInertiaKgM2`, finite-guard, история итерации 11 = 21/393). Независимый verifier (чистый worktree `a78be4452`): **все гейты PASS** — `type-check` exit 0, `test:biomechanics`
+21/417 passed, `verify:biomechanics` OK (57 prod), `verify:apk-design` OK, `cargo test` 26 (17 + 9), build exit 0,
+QA exit 0 / `QA_ISSUES=[]`, `dist` 2010 файлов / 548.81 MiB, commit — ровно 33 файла без чужих; замечания по двум
+устаревшим счётчикам (`MAP` — `video-whatif` 35 → 39; exec — исторический `motion-sim` 26 → 24) исправлены;
+`type-check:tests` — 0 ошибок в биомеханике, exit 1 из-за 5 чужих тестовых файлов (10 диагностик; добавился
+`clinical-risk-scores.test.ts` из `6d223c419`).
 
 ---
 

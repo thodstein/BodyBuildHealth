@@ -194,15 +194,15 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
   `recordBurnInCanvas` и отмена при скрытии, `active=false` отменяет анализ файла/второй проекции и burn-in
   (сброс `busy/progress`, поздние промисы игнорируются, objectURL сохраняются), сброс `input.value`
   (основное видео и вторая проекция), гонка burn-in (UI обновляет только актуальный `ctrl`).
-- `biomechanics-lab-hub.test.tsx` (12), `biomechanics-motion-sim.test.tsx` (24), `biomechanics-poses-panel.test.tsx`
+- `biomechanics-lab-hub.test.tsx` (12), `biomechanics-motion-sim.test.tsx` (26), `biomechanics-poses-panel.test.tsx`
   (46), `biomechanics-open-anatomy.test.tsx` (15: + 2 файловых теста GLB 128/133, каталог 147/41, атрибуция, покрытие 92/15),
-  `biomechanics-talktofit.test.tsx` (7), `biomechanics-talktofit-player.test.tsx` (7) — остальные UI-тесты. Итого **21 файл / 393 теста** (движок
-  10/222 + UI 11/171); история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393. Последний прогон фиксирует lead в
+  `biomechanics-talktofit.test.tsx` (7), `biomechanics-talktofit-player.test.tsx` (7) — остальные UI-тесты. Итого **21 файл / 417 тестов** (движок
+  10/242 + UI 11/175); история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417. Последний прогон фиксирует lead в
   `docs/biomechanics-execution-report.md`.
 
 ```bash
 npm run type-check             # tsgo --noEmit (OK)
-npm run test:biomechanics      # 21 файл / 393 теста (10 движок 222 + 11 UI 171), пул threads, 8 GB heap
+npm run test:biomechanics      # 21 файл / 417 тестов (10 движок 242 + 11 UI 175), пул threads, 8 GB heap
 npm run verify:biomechanics    # Rust CLI tools/he-verify: 57 prod-файла, без Math.random/маркеров, каталог/GLB/манифест + HQ-валидация
 npm run verify:apk-design      # при UI/APK-правках (Rust CLI)
 npm run sync-mediapipe-assets  # синхронизировать public/mediapipe (также в postinstall/build)

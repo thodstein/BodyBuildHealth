@@ -7,6 +7,7 @@ import { computeFullBodyPose, FULLBODY_RIG_BONES } from '../BiomechanicsFullBody
 import {
   FULL_BODY_REGIONS,
   simulateFullBodyCurve,
+  summarizeFullBodyDynamics,
   summarizeFullBodyFrame,
   summarizeFullBodyGravity,
   summarizeFullBodyKinematics,
@@ -982,6 +983,122 @@ describe('BiomechanicsMotionSim — полное тело (35 суставов /
     expect(phase75).toBeTruthy();
     fireEvent.click(phase75!);
     expect(snapshot()).toEqual(before);
+  });
+
+  it('renders the inverse-dynamics summary (GRF, CoP, 12 joints in N·m) with the honest model note', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    const spec = rawSpec as unknown as Parameters<typeof simulateFullBodyCurve>[0];
+    const expected = summarizeFullBodyDynamics(simulateFullBodyCurve(spec, { stepPct: 1 }).frames, undefined);
+
+    const block = screen.getByTestId('motion-dynamics-summary');
+    expect(screen.getByTestId('motion-panel-summary').contains(block)).toBe(true);
+    expect(block.textContent).toMatch(/Динамика тела · GRF и моменты/);
+
+    const grfText = screen.getByTestId('motion-dynamics-grf').textContent ?? '';
+    expect(grfText).toContain(`пик вертикальной GRF ${expected.peakGrfVerticalN.toFixed(0)} Н`);
+    expect(grfText).toContain(`пик вектора GRF ${expected.peakGrfN.toFixed(0)} Н`);
+    expect(grfText).toContain(`фаза пика ${Math.round(expected.peakGrfPhasePct)}%`);
+    expect(grfText).toContain(`размах CoP x ${expected.copXRangeM.toFixed(3)} м`);
+    expect(grfText).toContain(`пик ускорения ЦМ ${expected.comAccelPeakMps2.toFixed(2)} м/с²`);
+    expect(grfText).toContain(`кадров ${expected.framesAnalyzed}`);
+
+    const table = screen.getByTestId('motion-dynamics-table');
+    expect(table.tagName).toBe('TABLE');
+    expect(table.parentElement?.className ?? '').toMatch(/bm-table-wrap/);
+    const aria = table.getAttribute('aria-label') ?? '';
+    expect(aria).toMatch(/Н·м/);
+    expect(aria).toMatch(/не диагноз/);
+    expect(Array.from(table.querySelectorAll('th')).map((th) => th.textContent)).toEqual([
+      'Сустав',
+      'Пик |M|, Н·м',
+      'Фаза',
+      'Инерция, %',
+      'Масса, кг',
+    ]);
+
+    const rows = Array.from(container.querySelectorAll('[data-testid^="motion-dynamics-joint-"]')) as HTMLElement[];
+    expect(rows.length).toBe(12);
+    expect(expected.joints).toHaveLength(12);
+    expected.joints.forEach((j, i) => {
+      const row = rows[i];
+      expect(row.getAttribute('data-testid')).toBe(`motion-dynamics-joint-${j.joint}-${j.side}`);
+      expect(row.getAttribute('data-peak-moment')).toBe(j.peakAbsMomentNm.toFixed(3));
+      expect(row.getAttribute('data-peak-phase')).toBe(String(j.peakPhasePct));
+      expect(row.getAttribute('data-inertia-pct')).toBe(j.inertiaContributionPct.toFixed(1));
+      expect(row.getAttribute('data-distal-mass')).toBe(j.distalMassKg.toFixed(3));
+      expect(row.textContent).toContain(`${j.joint}_${j.side}`);
+      expect(row.textContent).toContain(j.peakAbsMomentNm.toFixed(2));
+      expect(row.textContent).toContain(`${Math.round(j.peakPhasePct)}%`);
+    });
+
+    const note = screen.getByTestId('motion-dynamics-note').textContent ?? '';
+    expect(note).toBe(expected.noteRu);
+    expect(note).toMatch(/de Leva 1996/);
+    expect(note).toContain('9.80665');
+    expect(note).toMatch(/не диагноз/);
+    expect(note).toMatch(/не момент в суставе/);
+    expect(note).toMatch(/12 суставов/);
+    expect(note).toMatch(/силомер/);
+    expect(note).toMatch(/2\+ кадра/);
+
+    expect(block.querySelectorAll('button, a, input, select, textarea, [role="button"]').length).toBe(0);
+    expect(container.querySelectorAll('canvas').length).toBe(0);
+    expect(screen.getAllByTestId('motion-stage').length).toBe(1);
+  });
+
+  it('keeps the inverse-dynamics summary deterministic and finite across phases and uses the anthropometry prop', () => {
+    const { container, unmount } = render(<BiomechanicsMotionSim />);
+    const snapshot = () =>
+      (Array.from(container.querySelectorAll('[data-testid^="motion-dynamics-joint-"]')) as HTMLElement[]).map(
+        (row) =>
+          `${row.getAttribute('data-testid')}:${row.getAttribute('data-peak-moment')}:${row.getAttribute('data-peak-phase')}:${row.getAttribute('data-inertia-pct')}:${row.getAttribute('data-distal-mass')}`,
+      );
+    const before = snapshot();
+    expect(before.length).toBe(12);
+    const defaultRows = Array.from(
+      container.querySelectorAll('[data-testid^="motion-dynamics-joint-"]'),
+    ) as HTMLElement[];
+    for (const row of defaultRows) {
+      for (const attr of ['data-peak-moment', 'data-peak-phase', 'data-inertia-pct', 'data-distal-mass']) {
+        expect(Number.isFinite(Number(row.getAttribute(attr)))).toBe(true);
+      }
+    }
+    const grfBefore = screen.getByTestId('motion-dynamics-grf').textContent;
+    expect(grfBefore).not.toMatch(/NaN|Infinity/);
+
+    // Слайдер 55%: сводка регионов меняется, а динамика (по всей кривой) — нет.
+    const regionBefore = screen.getByTestId('motion-region-active-total').textContent;
+    fireEvent.change(screen.getByTestId('motion-slider'), { target: { value: '55' } });
+    expect(screen.getByTestId('motion-region-active-total').textContent).not.toBe(regionBefore);
+    expect(snapshot()).toEqual(before);
+    expect(screen.getByTestId('motion-dynamics-grf').textContent).toBe(grfBefore);
+    unmount();
+
+    // Проп антропометрии 120 кг / 200 см используется и в динамике: значения совпадают с движком и отличаются от дефолта.
+    const spec = rawSpec as unknown as Parameters<typeof simulateFullBodyCurve>[0];
+    const defaultExpected = summarizeFullBodyDynamics(simulateFullBodyCurve(spec, { stepPct: 1 }).frames, undefined);
+    const anthropometry = normalizeAnthropometry({ bodyWeightKg: 120, heightCm: 200, sex: 'MALE' });
+    const { container: heavyContainer } = render(<BiomechanicsMotionSim anthropometry={anthropometry} />);
+    const heavyExpected = summarizeFullBodyDynamics(
+      simulateFullBodyCurve(spec, { stepPct: 1, anthropometry }).frames,
+      anthropometry,
+    );
+    const heavyRows = Array.from(
+      heavyContainer.querySelectorAll('[data-testid^="motion-dynamics-joint-"]'),
+    ) as HTMLElement[];
+    expect(heavyRows.length).toBe(12);
+    heavyExpected.joints.forEach((j, i) => {
+      const row = heavyRows[i];
+      expect(row.getAttribute('data-testid')).toBe(`motion-dynamics-joint-${j.joint}-${j.side}`);
+      expect(row.getAttribute('data-peak-moment')).toBe(j.peakAbsMomentNm.toFixed(3));
+      expect(row.getAttribute('data-distal-mass')).toBe(j.distalMassKg.toFixed(3));
+    });
+    // HIP LEFT: de Leva MALE 14.16% + 4.33% + 1.37% = 19.86% от 120 кг = 23.832 кг.
+    const heavyHip = heavyContainer.querySelector('[data-testid="motion-dynamics-joint-HIP-LEFT"]') as HTMLElement;
+    expect(heavyHip.getAttribute('data-distal-mass')).toBe((0.1986 * 120).toFixed(3));
+    const heavyExpectedHip = heavyExpected.joints.find((j) => j.joint === 'HIP' && j.side === 'LEFT')!;
+    const defaultExpectedHip = defaultExpected.joints.find((j) => j.joint === 'HIP' && j.side === 'LEFT')!;
+    expect(heavyExpectedHip.peakAbsMomentNm).not.toBe(defaultExpectedHip.peakAbsMomentNm);
   });
 });
 

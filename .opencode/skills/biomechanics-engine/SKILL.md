@@ -1,6 +1,6 @@
 ---
 name: biomechanics-engine
-description: 'Ядро модуля биомеханики BodyBuildHealth (src/engines/biomechanics): карта 29 production-файлов (включая full-body.ts — кинематико-нормированный слой полного тела 35 суставов/107 пучков и poses.ts — оценка поз бодибилдинга по 33 точкам), поток данных types → exercises → simulator → inverse-dynamics/muscles → scoring/whatif/safe-zone → store/sync/export/glb/cv, инварианты R1–R5 и guard (Rust CLI tools/he-verify), детерминизм, единицы/кватернионы/ROM clamp, формат SimulationFrame/SimulationCurve/FullBodyFrame, порядок расширения JointKey/MUSCLE_CATALOG/каталога упражнений. Используй, когда меняешь расчёты, симулятор, мышцы, каталог упражнений, скоринг, CV-пайплайн, оценку поз, расширяешь суставы/DOF/пучки или проверяешь guard биомеханики.'
+description: 'Ядро модуля биомеханики BodyBuildHealth (src/engines/biomechanics): карта 35 production-файлов (включая full-body.ts — кинематико-нормированный слой полного тела 35 суставов/107 пучков и poses.ts — оценка поз бодибилдинга по 33 точкам), поток данных types → exercises → simulator → inverse-dynamics/muscles → scoring/whatif/safe-zone → store/sync/export/glb/cv, инварианты R1–R5 и guard (Rust CLI tools/he-verify), детерминизм, единицы/кватернионы/ROM clamp, формат SimulationFrame/SimulationCurve/FullBodyFrame, порядок расширения JointKey/MUSCLE_CATALOG/каталога упражнений. Используй, когда меняешь расчёты, симулятор, мышцы, каталог упражнений, скоринг, CV-пайплайн, оценку поз, расширяешь суставы/DOF/пучки или проверяешь guard биомеханики.'
 ---
 
 # Biomechanics Engine: ядро, инварианты и порядок расширения
@@ -47,9 +47,12 @@ description: 'Ядро модуля биомеханики BodyBuildHealth (src/
 Слой полного тела `full-body.ts` читает копии каталогов `src/data/biomechanics/full-body-joints.json` /
 `full-body-muscles.json` (идентичны `biomechanics-motion-sim/references/full-body-*.json`) и строит
 `FullBodyFrame`/`FullBodyCurve` независимо от legacy-симулятора: кинематика 35 суставов, ЦМ/контакты,
-нормированная оценка 107 пучков. Это **кинематико-нормированный слой**, а не полная обратная динамика
-Ньютона–Эйлера для 28 новых суставов/73 proposed; полная физика моментов/GRF по-прежнему считается для
-7 legacy-суставов и 32 упражнений.
+нормированная оценка 107 пучков. Это **кинематико-нормированный слой**; **итерация 12:** добавлена `summarizeFullBodyDynamics(frames, anthropometry)` —
+3D Newton–Euler по конечным разностям (14 сегментов de Leva 1996: массы/ЦМ/радиусы инерции, сагиттальная ось),
+`grfN = Σ m(a−g)`, CoP `x_p = τ_z/grfN.y`, моменты 12 суставов конечностей (гравитация + инерция),
+`inertiaContributionPct`, `noteRu` (без силомера/внешнего отягощения/активных мышц и 3D-тензора инерции;
+23 сустава каталога — без инерционных моментов). Полная физика 35 суставов/73 proposed — остаётся; legacy-ОД —
+7 суставов/32 упражнения.
 
 `poses.ts` — отдельный чистый движок оценки поз бодибилдинга (`evaluateBodybuildingPose`, `POSE_IDS` = 9 поз,
 критерии, симметрия, `POSE_VISIBILITY_MIN=0.5`, `DOUBLE_BICEPS_FRONT_REFERENCE`: локоть 60–110°, плечо ≥140°,
@@ -248,7 +251,7 @@ legacy), `JointKey = FullBodyJointKey` (совместимый алиас; 7 leg
   по умолчанию HQ Open Anatomy 3D, опционально «Кинематика», SVG-фолбэк, табы/инспектор/график).
 - `biomechanics-cv-video` — `detectForVideo` для кадров, видео-студия/`BiomechanicsVideoOverlay` (чёткие
   линии live/burn-in 960×540); `biomechanics-3d-ui` — 10 секций, Motion Studio, «Позы», «Анатомия», HUD;
-  `biomechanics-testing-qa` — 21 файл/393 теста, tsgo, guard-блокеры.
+  `biomechanics-testing-qa` — 21 файл/417 тестов, tsgo, guard-блокеры.
 - `body-map` и `body-map/references/3d-anatomy-rig.md` — риг, манифест, HQ Open Anatomy 3D (147/41,
   CC BY 4.0), слои, лицензии, GLB.
 - `docs/biomechanics-execution-report.md`, `docs/biomechanics_integration_plan.md`,
@@ -258,7 +261,7 @@ legacy), `JointKey = FullBodyJointKey` (совместимый алиас; 7 leg
 
 ```bash
 npm run type-check                 # tsgo --noEmit (fallback: type-check:tsc)
-npm run test:biomechanics          # 21 файл / 393 теста (движок 10/222 + UI 11/171)
+npm run test:biomechanics          # 21 файл / 417 тестов (движок 10/242 + UI 11/175)
 npm run verify:biomechanics        # Rust CLI tools/he-verify: guard R1/R3 + ассеты/каталог/GLB + HQ-валидация (57 prod-файла)
 npm run build:biomechanics-assets  # пересобрать GLB, манифест, exercises.json
 npm run verify:apk-design          # при UI/APK-правках (Rust CLI)
@@ -280,13 +283,13 @@ node .opencode/skills/biomechanics-motion-sim/scripts/validate-motion-spec.mjs <
   (Meshopt/quantization, ~1.03 млн треуг., 128 (male) / 133 (female) мешей, 147 структур, 41 группа мышц,
   статическая поза, CC BY 4.0; GLB/каталог/атрибуция проверяются guard и 2 файловыми тестами).
 - Тесты: движок — `clip-edit.test.ts` (15), `core.test.ts` (17), `cv.test.ts` (15), `engine.test.ts` (24),
-  `extras.test.ts` (8), `full-body.test.ts` (42), `full-body-rig.test.ts` (4), `poses.test.ts` (49),
-  `review-fixes.test.ts` (20), `video-whatif.test.ts` (28) = 222; UI — `biomechanics-lab-hub` (21),
-  `biomechanics-motion-sim` (24), `biomechanics-video-studio` (24), `biomechanics-poses-panel` (46),
+  `extras.test.ts` (9), `full-body.test.ts` (50), `full-body-rig.test.ts` (4), `poses.test.ts` (49),
+  `review-fixes.test.ts` (20), `video-whatif.test.ts` (39) = 242; UI — `biomechanics-lab-hub` (21),
+  `biomechanics-motion-sim` (26), `biomechanics-video-studio` (24), `biomechanics-poses-panel` (46),
   `biomechanics-open-anatomy` (15), `biomechanics-talktofit` (7), `biomechanics-talktofit-player` (7),
-  `biomechanics-clip-editor` (8), `biomechanics-media-library` (8), `biomechanics-video-whatif` (7),
-  `video-lab-hub` (4) = 171; итого 21 файл / 393 теста
-  (история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393).
+  `biomechanics-clip-editor` (8), `biomechanics-media-library` (8), `biomechanics-video-whatif` (9),
+  `video-lab-hub` (4) = 175; итого 21 файл / 417 тестов
+  (история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417).
 - Ограничения: HQ-анатомия статична (поза не анимируется; анимация фаз — только в опциональном режиме
   «Кинематика» на синтетическом риге); маппинг Heatmap групповой 41 vs 107 (часть proposed-групп без
   меша); ~1.03M треугольников — FPS/RAM на GPU/Android не измерялись; full-body слой — кинематика/норм.
@@ -385,7 +388,9 @@ M_j = m_bar·(g + a_bar_y)·d_perp_bar + Σ_{k ∈ Above(j)} [ m_seg_k·(g + a_s
   **7 legacy-суставов** (ANKLE, KNEE, HIP, LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST) и 34 пучков;
   `full-body.ts` — кинематико-нормированный слой (35 суставов/107 пучков, `activationNorm` 0..1, не
   Ньютоны) + `summarizeFullBodyGravity` (статические моменты силы тяжести `M = Σ m·g·(x_com − x_joint)`
-  для 12 суставов, без инерции/внешнего веса); `video-whatif.ts` — статические моменты силы тяжести
+  для 12 суставов) + **итерация 12:** `summarizeFullBodyDynamics` (GRF/CoP всего тела и моменты 12 суставов
+  конечностей с гравитацией и инерцией по конечным разностям, de Leva 1996; 23 сустава каталога и 3D-тензор
+  инерции — нет); `video-whatif.ts` — статические моменты силы тяжести
   на кадре (de Leva M/F + снаряд), **не** полная ОД. Не выдавать одно за другое.
 
 ### 10 суставных комплексов Full-Body: требование docs/1 → состояние в репо
@@ -496,11 +501,12 @@ RelativeShare_k(t) = ( Activation_k(t) · PCSA_k ) / Σ_m ( Activation_m(t) · P
 - Синтетические 33-точечные треки без Python (`synthetic-tracks.ts`), VBT (MCV/PCV/VL/RIR/LVP/1ПМ),
   профили ББ/ПЛ/ТА и скоринг 0–100 + «Вердикт тренера» из 3 пунктов (`scoring.ts`), 9 поз
   бодибилдинга (`poses.ts`), What-If оптимизатор симулятора (`whatif.ts`), Safe Zone/Rehab
-  (`safe-zone.ts`), Matchmaker (`matchmaker.ts`), Closed-Loop (`closed-loop.ts`), 2-фото/архетип
+  (`safe-zone.ts`), Matchmaker (`matchmaker.ts`), Closed-Loop (`closed-loop.ts`; итерация 12 — все 28 групп полного тела и точная карта 107 пучков `FULL_BODY_MUSCLES`), 2-фото/архетип
   (`archetype.ts`), 32 упражнения (`exercises.json`).
 - Слой полного тела `full-body.ts`: 35 суставов/8 регионов/107 пучков (кинематика, PULL-only,
   `FullBodyFrame`/`FullBodyCurve`, нормированная оценка 0..1, `summarizeFullBodyGravity` —
-  статические моменты 12 суставов).
+  статические моменты 12 суставов, `summarizeFullBodyDynamics` — GRF/CoP + моменты 12 суставов с инерцией
+  (итерация 12; 23 сустава каталога/3D-тензор — остаётся).
 - `video-whatif.ts` (итерация 11): 2-слойная модель, ROM clamp, Gaussian blending, статические
   моменты de Leva M/F, 32 пучка с `Σ RelativeSharePct = 100.0%`, 9 кодов ErrorDiff, пресеты,
   JSON `biomechanics.whatif.v1`.

@@ -445,4 +445,66 @@ describe('BiomechanicsVideoPanel — вкладка «Правка (What-If)» (
     expect(screen.getByTestId('whatif-summary').textContent).toMatch(/Правок нет/);
     expect(screen.getByTestId('whatif-undo')).toBeDisabled();
   });
+
+  it('замкнутая цепь: переключатель whatif-closed-chain, счётчик правок, whatif-ik-info и сброс к факту', async () => {
+    await openDemoAtFrameZero();
+    fireEvent.click(screen.getByTestId('biomech-video-tab-whatif'));
+
+    const toggle = screen.getByTestId('whatif-closed-chain');
+    expect(toggle.textContent).toMatch(/Замкнутая цепь \(Two-Bone IK\)/);
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(toggle.className).toMatch(/bv-whatif-btn/);
+    expect(screen.getByTestId('whatif-panel').textContent).toMatch(/кисти на грифе, стопы на полу/);
+    expect(screen.getByTestId('whatif-ik-info').textContent ?? '').toMatch(/Two-Bone IK выключена/);
+    expect(editCount()).toBe(0);
+
+    fireEvent.click(toggle);
+    expect(screen.getByTestId('whatif-closed-chain').getAttribute('aria-pressed')).toBe('true');
+    expect(editCount()).toBe(1);
+    expect(screen.getByTestId('whatif-ik-info').textContent ?? '').toMatch(
+      /Two-Bone IK: руки \d+ · ноги \d+ · невязка \d+\.\d см/,
+    );
+    expect(screen.getByTestId('whatif-summary').textContent ?? '').toMatch(
+      /Замкнутая цепь \(Two-Bone IK\): руки \d+, ноги \d+, невязка \d+\.\d см/,
+    );
+    expect(screen.getByTestId('whatif-note').textContent ?? '').toMatch(/Two-Bone IK, 2D/);
+    expect(screen.getByTestId('whatif-save-cue')).not.toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('whatif-reset'));
+    expect(screen.getByTestId('whatif-closed-chain').getAttribute('aria-pressed')).toBe('false');
+    expect(editCount()).toBe(0);
+    expect(screen.getByTestId('whatif-ik-info').textContent ?? '').toMatch(/Two-Bone IK выключена/);
+    expect(screen.getByTestId('whatif-undo')).toBeDisabled();
+  });
+
+  it('замкнутая цепь: undo/redo, ориентир и экспорт JSON сохраняют closedChainIk', async () => {
+    await openDemoAtFrameZero();
+    fireEvent.click(screen.getByTestId('biomech-video-tab-whatif'));
+
+    fireEvent.click(screen.getByTestId('whatif-closed-chain'));
+    expect(editCount()).toBe(1);
+    expect(screen.getByTestId('whatif-closed-chain').getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByTestId('whatif-undo'));
+    expect(editCount()).toBe(0);
+    expect(screen.getByTestId('whatif-closed-chain').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(screen.getByTestId('whatif-redo'));
+    expect(editCount()).toBe(1);
+    expect(screen.getByTestId('whatif-closed-chain').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('whatif-ik-info').textContent ?? '').toMatch(/Two-Bone IK: руки/);
+
+    fireEvent.click(screen.getByTestId('whatif-save-cue'));
+    const stored = JSON.parse(localStorage.getItem(WHATIF_CUES_KEY) || '[]');
+    expect(Array.isArray(stored)).toBe(true);
+    expect(stored[0].edits.closedChainIk).toBe(true);
+
+    const shareFn = vi.fn(async () => true);
+    exportMock.share = shareFn;
+    fireEvent.click(screen.getByTestId('whatif-export-json'));
+    await waitFor(() => expect(shareFn).toHaveBeenCalledTimes(1));
+    const [, json] = shareFn.mock.calls[0] as unknown as [string, string, string];
+    const parsed = parseWhatIfTargetCueJson(json);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.value.edits.closedChainIk).toBe(true);
+  });
 });

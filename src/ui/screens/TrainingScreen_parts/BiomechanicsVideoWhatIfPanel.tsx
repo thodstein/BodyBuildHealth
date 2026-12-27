@@ -22,8 +22,8 @@ import {
 } from '../../../engines/biomechanics/video-whatif';
 import './BiomechanicsVideoWhatIfPanel.css';
 
-/** Числовые поля VideoWhatIfEdits (всё, кроме массива узлов сплайна). */
-export type WhatIfEditNumericKey = Exclude<keyof VideoWhatIfEdits, 'barPathNodes'>;
+/** Числовые поля VideoWhatIfEdits (всё, кроме массива узлов сплайна и булева флага замкнутой цепи). */
+export type WhatIfEditNumericKey = Exclude<keyof VideoWhatIfEdits, 'barPathNodes' | 'closedChainIk'>;
 
 export interface BiomechanicsVideoWhatIfPanelProps {
   result: VideoWhatIfResult;
@@ -268,6 +268,13 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
   const topJoints = [...result.joints].sort((a, b) => Math.abs(b.deltaNm ?? 0) - Math.abs(a.deltaNm ?? 0)).slice(0, 6);
   const barNodes = barNodeView(edits);
   const canSave = result.edited;
+  const closedChainOn = edits.closedChainIk === true;
+  const closedChain = result.closedChain;
+  const ikInfo = closedChain.enabled
+    ? `Two-Bone IK: руки ${closedChain.armsSolved} · ноги ${closedChain.legsSolved} · невязка ${closedChain.residualCm.toFixed(1)} см${closedChain.reachClamped ? ' · цель вне досягаемости (упор в длину звеньев)' : ''}`
+    : closedChainOn
+      ? 'Two-Bone IK: не применяется на этом кадре (недостаточно точек или вне области действия правки)'
+      : 'Two-Bone IK выключена';
 
   return (
     <section
@@ -352,6 +359,26 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
               {s.label}
             </button>
           ))}
+        </div>
+
+        <div className="bv-whatif-ik">
+          <button
+            type="button"
+            className="bv-whatif-btn bv-whatif-btn--ghost bv-whatif-toggle"
+            data-testid="whatif-closed-chain"
+            aria-pressed={closedChainOn}
+            aria-label="Замкнутая цепь (Two-Bone IK): кисти на грифе, стопы на полу — длины звеньев сохраняются; правки ТБС/колена/стопы пересчитываются IK"
+            onClick={() => onChange({ ...edits, closedChainIk: !closedChainOn })}
+          >
+            Замкнутая цепь (Two-Bone IK)
+          </button>
+          <div className="bv-whatif-hint">
+            кисти на грифе, стопы на полу — длины звеньев сохраняются; правки ТБС/колена/стопы в 2D пересчитываются IK к
+            опорной стопе (могут нейтрализоваться — используйте постановку/сдвиг таза)
+          </div>
+          <div className="bv-whatif-sub" data-testid="whatif-ik-info" role="status" aria-live="polite">
+            {ikInfo}
+          </div>
         </div>
 
         <div className="bv-whatif-presets" role="group" aria-label="Пресеты правки техники">

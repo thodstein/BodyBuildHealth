@@ -16,7 +16,9 @@
  *    охват: кадр | фаза | весь подход;
  *  - нагрузка: статические моменты силы тяжести (снаряд + сегменты тела по de Leva 1996, M/F) относительно суставов,
  *    вклады пучков (MuscleDeltaList «Факт → Правка»: relativeSharePct Σ = 100%, Δ% и Δ Н·м) с geometry_modifiers;
- *  - ErrorDiff: снятые/новые ошибки по единым порогам WHATIF_ERROR_RULES (docs/1 §8.3 error_rules).
+ *  - ErrorDiff: снятые/новые ошибки по единым порогам WHATIF_ERROR_RULES (docs/1 §8.3 error_rules);
+ *  - замкнутая цепь (closedChainIk): 2D Two-Bone IK после стандартных правок — кисти на грифе, стопы на полу,
+ *    длины звеньев сохраняются; невязка = недостижимая цель (без 3D-динамики).
  *
  * Честные границы: модельная оценка по 2D-точкам, не измерение на человеке, не диагноз, не эталон техники;
  * для proposed-групп — приближение; без Date.now/Math.random, чистые функции, вход не мутируется.
@@ -35,6 +37,9 @@ export const WHATIF_SUPERSET_NOTE_RU =
 
 export const WHATIF_BAR_FALLBACK_NOTE_RU =
   'Точка грифа не трекалась на кадре — положение снаряда оценено по середине запястий (fallback, как в cv-pipeline); смещение/сплайн грифа и вес применяются к этой точке.';
+
+export const WHATIF_CLOSED_CHAIN_NOTE_RU =
+  'Замкнутая цепь (Two-Bone IK, 2D): аналитическое двухзвенное IK сохраняет длины звеньев и выбирает положение локтя/колена, ближайшее к текущему; кисти удерживаются на грифе (каждая — со своим смещением от точки грифа), стопы — на опоре. В 2D фиксированные таз и стопа задают сгибание колена: правки hipFlex/kneeFlex/ankleFlex/heelLift пересчитываются IK к опорной стопе и могут быть нейтрализованы (используйте stanceWidth/hipShift или выключите цепь). Не моделирует 3D-кинематику и реакции в суставах замкнутой кинетической цепи. Невязка — расстояние до недостижимой цели (упор в предел досягаемости), а не медицинский показатель.';
 
 /** Единые пороги ошибок (docs/1 §8.3 error_rules) — один источник истины для ErrorDiff. */
 export const WHATIF_ERROR_RULES = {
@@ -159,6 +164,8 @@ export interface VideoWhatIfEdits {
   romPct: number;
   /** Сплайн траектории грифа (3–5 узлов) или null. */
   barPathNodes: WhatIfBarNode[] | null;
+  /** Замкнутая цепь: после правок 2D Two-Bone IK удерживает кисти на грифе, а стопы — на полу. */
+  closedChainIk: boolean;
 }
 
 export interface WhatIfPosePoint {
@@ -276,6 +283,16 @@ export interface WhatIfParameters {
   noteRu: string;
 }
 
+export interface WhatIfClosedChainInfo {
+  enabled: boolean;
+  armsSolved: number;
+  legsSolved: number;
+  /** Максимальная невязка (см) среди цепей, где цель вне досягаемости; 0 если все цели достижимы. */
+  residualCm: number;
+  /** true, если хотя бы одна цель пришлась клампить по пределу длины звеньев. */
+  reachClamped: boolean;
+}
+
 export interface VideoWhatIfResult {
   schema: string;
   feasible: boolean;
@@ -303,6 +320,8 @@ export interface VideoWhatIfResult {
   summaryRu: string;
   noteRu: string;
   romClamped: string[];
+  /** Итог замкнутой цепи (Two-Bone IK); при выключенном флаге/недостатке точек — нейтральные нули. */
+  closedChain: WhatIfClosedChainInfo;
 }
 
 // ── Утилиты ─────────────────────────────────────────────────────────────────
@@ -375,6 +394,133 @@ function rotatePoint(p: P2, c: P2, deg: number): P2 {
   return { x: c.x + dx * cos - dy * sin, y: c.y + dx * sin + dy * cos };
 }
 
+const IK_REACH_EPS_PX = 1e-3;
+
+export interface TwoBoneIk2DResult {
+  /** Положение среднего сустава (локоть/колено), px. */
+  mid: { x: number; y: number };
+  /** Достигнутая концевая точка (запястье/голеностоп), px. */
+  end: { x: number; y: number };
+  /** Невязка |target − end| в px (0, если цель достижима). */
+  residualPx: number;
+  /** true, если цель вышла за [|l1−l2|+ε, l1+l2−ε] и притянута к пределу досягаемости. */
+  reachClamped: boolean;
+}
+
+/**
+ * Аналитическое Two-Bone IK в 2D (эквивалент FABRIK для двух звеньев): пересечение окружностей
+ * root→mid (l1) и mid→end (l2); из двух решений выбирается ближайшее к currentMid. Длины звеньев
+ * сохраняются точно, цель вне досягаемости клампится в [|l1−l2|+ε, l1+l2−ε] с невязкой residualPx.
+ * Детерминированная чистая функция; null — на нечисловых/неположительных длинах.
+ */
+export function solveTwoBoneIk2D(
+  root: { x: number; y: number },
+  target: { x: number; y: number },
+  l1: number,
+  l2: number,
+  currentMid: { x: number; y: number },
+): TwoBoneIk2DResult | null {
+  if (
+    !root ||
+    !target ||
+    !currentMid ||
+    !Number.isFinite(root.x) ||
+    !Number.isFinite(root.y) ||
+    !Number.isFinite(target.x) ||
+    !Number.isFinite(target.y) ||
+    !Number.isFinite(l1) ||
+    !Number.isFinite(l2) ||
+    l1 <= 0 ||
+    l2 <= 0 ||
+    !Number.isFinite(l1 + l2) ||
+    l1 + l2 > 1e9
+  ) {
+    return null;
+  }
+  const dx = target.x - root.x;
+  const dy = target.y - root.y;
+  const rawDist = Math.hypot(dx, dy);
+  if (!Number.isFinite(rawDist)) return null;
+  const minReach = Math.abs(l1 - l2) + IK_REACH_EPS_PX;
+  const maxReach = Math.max(minReach, l1 + l2 - IK_REACH_EPS_PX);
+  const d = rawDist < minReach ? minReach : rawDist > maxReach ? maxReach : rawDist;
+  const residualPx = Math.abs(rawDist - d);
+  const reachClamped = residualPx > 1e-9;
+  let ux: number;
+  let uy: number;
+  if (rawDist > 1e-9) {
+    ux = dx / rawDist;
+    uy = dy / rawDist;
+  } else {
+    const mx = Number.isFinite(currentMid.x) ? currentMid.x - root.x : 0;
+    const my = Number.isFinite(currentMid.y) ? currentMid.y - root.y : 0;
+    const ml = Math.hypot(mx, my);
+    if (ml > 1e-9) {
+      ux = mx / ml;
+      uy = my / ml;
+    } else {
+      ux = 1;
+      uy = 0;
+    }
+  }
+  const end = { x: root.x + ux * d, y: root.y + uy * d };
+  const aRaw = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+  const a = Math.max(-l1, Math.min(l1, aRaw));
+  const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+  const baseX = root.x + ux * a;
+  const baseY = root.y + uy * a;
+  const perpX = -uy;
+  const perpY = ux;
+  const s1 = { x: baseX + perpX * h, y: baseY + perpY * h };
+  const s2 = { x: baseX - perpX * h, y: baseY - perpY * h };
+  let mid = s1;
+  if (Number.isFinite(currentMid.x) && Number.isFinite(currentMid.y)) {
+    const d1 = Math.hypot(s1.x - currentMid.x, s1.y - currentMid.y);
+    const d2 = Math.hypot(s2.x - currentMid.x, s2.y - currentMid.y);
+    if (d2 < d1) mid = s2;
+  }
+  if (
+    !Number.isFinite(mid.x) ||
+    !Number.isFinite(mid.y) ||
+    !Number.isFinite(end.x) ||
+    !Number.isFinite(end.y) ||
+    !Number.isFinite(residualPx)
+  ) {
+    return null;
+  }
+  return { mid, end, residualPx, reachClamped };
+}
+
+/**
+ * Переносит жёсткую дистальную цепочку (предплечье+кисть или голень+стопа) вслед за средним суставом:
+ * сдвиг на newJoint−oldJoint и доворот вокруг newJoint на угол между старым и новым направлением звена.
+ * Длина звена и форма кисти/стопы сохраняются, конец цепочки попадает в newEnd.
+ */
+function moveRigidLimb(
+  work: Array<P2 | null>,
+  indices: readonly number[],
+  oldJoint: P2,
+  newJoint: P2,
+  oldEnd: P2,
+  newEnd: P2,
+): void {
+  const oldVec = sub2(oldEnd, oldJoint);
+  const newVec = sub2(newEnd, newJoint);
+  const shift = sub2(newJoint, oldJoint);
+  let deltaDeg = 0;
+  if (len2(oldVec) > 1e-9 && len2(newVec) > 1e-9) {
+    const cross = oldVec.x * newVec.y - oldVec.y * newVec.x;
+    const dot = oldVec.x * newVec.x + oldVec.y * newVec.y;
+    deltaDeg = (Math.atan2(cross, dot) * 180) / Math.PI;
+  }
+  for (const i of indices) {
+    const pt = work[i];
+    if (!pt) continue;
+    const moved = add2(pt, shift);
+    work[i] = deltaDeg !== 0 ? rotatePoint(moved, newJoint, deltaDeg) : moved;
+  }
+}
+
 // ── Слой правок ─────────────────────────────────────────────────────────────
 
 export function emptyVideoWhatIfEdits(): VideoWhatIfEdits {
@@ -406,6 +552,7 @@ export function emptyVideoWhatIfEdits(): VideoWhatIfEdits {
     pauseSec: 0,
     romPct: 100,
     barPathNodes: null,
+    closedChainIk: false,
   };
 }
 
@@ -472,6 +619,7 @@ export function clampVideoWhatIfEdits(raw: Partial<VideoWhatIfEdits> | null | un
   );
   base.romPct = round1(clampRange(src.romPct, WHATIF_LIMITS.romPct[0], WHATIF_LIMITS.romPct[1], 100));
   base.barPathNodes = clampBarNodes(src.barPathNodes);
+  base.closedChainIk = src.closedChainIk === true;
   return base;
 }
 
@@ -491,6 +639,7 @@ export function whatIfEditCount(edits: VideoWhatIfEdits): number {
   if (Math.abs(e.benchAngleDeg) > 0.5) n += 1;
   if (Math.abs(e.romPct - 100) > 0.5) n += 1;
   if (e.barPathNodes && e.barPathNodes.some((node) => Math.abs(node.dxCm) > 0.05 || Math.abs(node.dyCm) > 0.05)) n += 1;
+  if (e.closedChainIk) n += 1;
   return n;
 }
 
@@ -565,6 +714,16 @@ function scaleEdits(edits: VideoWhatIfEdits, w: number): VideoWhatIfEdits {
   out.barPathNodes = edits.barPathNodes
     ? edits.barPathNodes.map((n) => ({ phasePct: n.phasePct, dxCm: round1(n.dxCm * w), dyCm: round1(n.dyCm * w) }))
     : null;
+  // Флаг режима — булев, весом не масштабируется; но в хвосте Gaussian (w≈0, все числовые правки
+  // округлились в 0) он выключается вместе с ними, иначе IK прыгал бы при неизменных числах.
+  const numericActive =
+    DELTA_EDIT_KEYS.some((k) => Math.abs(out[k]) > 1e-9) ||
+    Math.abs(out.gripWidthRatio - 1) > 1e-9 ||
+    Math.abs(out.benchAngleDeg) > 1e-9 ||
+    Math.abs(out.romPct - 100) > 1e-9 ||
+    (Array.isArray(out.barPathNodes) &&
+      out.barPathNodes.some((n) => Math.abs(n.dxCm) > 1e-9 || Math.abs(n.dyCm) > 1e-9));
+  out.closedChainIk = edits.closedChainIk && numericActive;
   return out;
 }
 
@@ -1292,6 +1451,18 @@ interface AppliedPose {
   work: Array<P2 | null>;
   romClamped: string[];
   editable: Array<P2 | null>;
+  closedChain: WhatIfClosedChainInfo;
+}
+
+interface ClosedChainIkOptions {
+  /**
+   * Смещение точки грифа относительно факта, px (barEditedPx − barFactPx); каждая кисть получает
+   * цель = своё фактовое запястье + это смещение (сохраняется постановка/хват, в т.ч. во фронтальной
+   * проекции и без трека грифа). null — цель совпадает с фактовым запястьем (pinned grip).
+   */
+  barDeltaPx: P2 | null;
+  /** Масштаб px→см для невязки. */
+  cmPerPx: number;
 }
 
 function facingDirection(work: ReadonlyArray<P2 | null>): number {
@@ -1307,12 +1478,17 @@ function facingDirection(work: ReadonlyArray<P2 | null>): number {
   return 1;
 }
 
-/** Применяет правки к копии позы (px). Вход не мутируется. */
+/**
+ * Применяет правки к копии позы (px). Вход не мутируется.
+ * Если передан closedChain (и edits.closedChainIk === true), после стандартных правок выполняется
+ * детерминированный 2D Two-Bone IK post-pass: кисти — к цели грифа, стопы — к позиции после stance-width.
+ */
 function applyPoseEdits(
   fact: ReadonlyArray<P2 | null>,
   edits: VideoWhatIfEdits,
   pxPerCm: number,
   plane: 'SAGITTAL' | 'FRONTAL' | 'DIAGONAL' | 'SIDE_FRONT',
+  closedChain?: ClosedChainIkOptions | null,
 ): AppliedPose {
   const work: Array<P2 | null> = fact.map((p) => (p ? { x: p.x, y: p.y } : null));
   const romClamped: string[] = [];
@@ -1518,6 +1694,8 @@ function applyPoseEdits(
     },
   ];
   const frontal = plane === 'FRONTAL' || plane === 'DIAGONAL' || plane === 'SIDE_FRONT';
+  // Цели замкнутой цепи для стоп: позиция голеностопа сразу после stance-width и до hip/knee-поворотов.
+  const plantedAnkles: { left: P2 | null; right: P2 | null } = { left: null, right: null };
   for (const leg of legSides) {
     // Ширина постановки (фронтальная плоскость): раздвигаем ногу от центра таза.
     if (Math.abs(e.stanceWidthCm) > 1e-6 && frontal) {
@@ -1532,6 +1710,10 @@ function applyPoseEdits(
           if (pt) work[i] = { x: pt.x + dx, y: pt.y };
         }
       }
+    }
+    if (closedChain) {
+      const anNow = work[leg.an];
+      if (anNow) plantedAnkles[leg.side] = { x: anNow.x, y: anNow.y };
     }
     // ТБС: сгибание/разгибание.
     if (Math.abs(e.hipFlexDeg) > 1e-6) {
@@ -1617,7 +1799,73 @@ function applyPoseEdits(
     }
   }
 
-  return { work, romClamped, editable: work };
+  // 6. Замкнутая цепь (Two-Bone IK, 2D): руки — кисти на грифе, ноги — стопы на опоре.
+  let closedChainInfo: WhatIfClosedChainInfo = {
+    enabled: false,
+    armsSolved: 0,
+    legsSolved: 0,
+    residualCm: 0,
+    reachClamped: false,
+  };
+  if (closedChain) {
+    let armsSolved = 0;
+    let legsSolved = 0;
+    let maxResidualPx = 0;
+    let reachClamped = false;
+    for (const arm of armSides) {
+      const sh = work[arm.sh];
+      const el = work[arm.el];
+      const wr = work[arm.wr];
+      if (!sh || !el || !wr) continue;
+      const factWrist = fact[arm.wr];
+      if (!factWrist) continue;
+      // Каждая кисть сохраняет своё смещение относительно грифа (фактовое запястье + сдвиг грифа),
+      // поэтому хват не «схлопывается» в одну точку во фронтальной проекции и без трека.
+      const delta = closedChain.barDeltaPx;
+      const target = { x: factWrist.x + (delta?.x ?? 0), y: factWrist.y + (delta?.y ?? 0) };
+      const l1 = len2(sub2(sh, el));
+      const l2 = len2(sub2(el, wr));
+      if (l1 <= 0 || l2 <= 0) continue;
+      const sol = solveTwoBoneIk2D(sh, target, l1, l2, el);
+      if (!sol) continue;
+      const oldElbow = { x: el.x, y: el.y };
+      const oldWrist = { x: wr.x, y: wr.y };
+      moveRigidLimb(work, arm.downFore, oldElbow, sol.mid, oldWrist, sol.end);
+      work[arm.el] = { x: sol.mid.x, y: sol.mid.y };
+      armsSolved += 1;
+      if (sol.reachClamped) reachClamped = true;
+      if (sol.residualPx > maxResidualPx) maxResidualPx = sol.residualPx;
+    }
+    for (const leg of legSides) {
+      const target = plantedAnkles[leg.side];
+      if (!target) continue;
+      const hip = work[leg.hip];
+      const kn = work[leg.kn];
+      const an = work[leg.an];
+      if (!hip || !kn || !an) continue;
+      const l1 = len2(sub2(hip, kn));
+      const l2 = len2(sub2(kn, an));
+      if (l1 <= 0 || l2 <= 0) continue;
+      const sol = solveTwoBoneIk2D(hip, target, l1, l2, kn);
+      if (!sol) continue;
+      const oldKnee = { x: kn.x, y: kn.y };
+      const oldAnkle = { x: an.x, y: an.y };
+      moveRigidLimb(work, leg.downShank, oldKnee, sol.mid, oldAnkle, sol.end);
+      work[leg.kn] = { x: sol.mid.x, y: sol.mid.y };
+      legsSolved += 1;
+      if (sol.reachClamped) reachClamped = true;
+      if (sol.residualPx > maxResidualPx) maxResidualPx = sol.residualPx;
+    }
+    closedChainInfo = {
+      enabled: true,
+      armsSolved,
+      legsSolved,
+      residualCm: round1(maxResidualPx * closedChain.cmPerPx),
+      reachClamped,
+    };
+  }
+
+  return { work, romClamped, editable: work, closedChain: closedChainInfo };
 }
 
 // ── Моменты и распределение нагрузки ────────────────────────────────────────
@@ -2154,7 +2402,10 @@ export function computeVideoWhatIf(input: WhatIfContextInput): VideoWhatIfResult
   const editedLoadKg = Math.max(0, baseLoadKg + eff.barWeightKg);
   const editedBarPx = barFactPx ? { x: barFactPx.x + barOffsetPx.x, y: barFactPx.y + barOffsetPx.y } : null;
 
-  const applied = applyPoseEdits(factPx, eff, pxPerCm, plane);
+  const closedChainOpts =
+    feasible && eff.closedChainIk ? { barDeltaPx: { x: barOffsetPx.x, y: barOffsetPx.y }, cmPerPx } : null;
+  const applied = applyPoseEdits(factPx, eff, pxPerCm, plane, closedChainOpts);
+  const closedChain = applied.closedChain;
   const editedPose = poseAsOutput(applied.work, factNorm, width, height);
   const factPose = factNorm.map((p) => ({ ...p }));
 
@@ -2316,12 +2567,14 @@ export function computeVideoWhatIf(input: WhatIfContextInput): VideoWhatIfResult
     jointMoments: joints,
     eff,
     pattern,
+    closedChain,
   });
 
   let noteRu = feasible ? WHATIF_NOTE_RU : `${WHATIF_NOTE_RU} Недостаточно видимых точек позы для пересчёта нагрузки.`;
   if (feasible) {
     if (barSource === 'wrists') noteRu += ` ${WHATIF_BAR_FALLBACK_NOTE_RU}`;
     if (!frontalPlane && Math.abs(eff.kneeValgusDeg) > 0.05) noteRu += ` ${WHATIF_SUPERSET_NOTE_RU}`;
+    if (closedChain.enabled) noteRu += ` ${WHATIF_CLOSED_CHAIN_NOTE_RU}`;
   }
 
   return {
@@ -2353,6 +2606,7 @@ export function computeVideoWhatIf(input: WhatIfContextInput): VideoWhatIfResult
     summaryRu,
     noteRu,
     romClamped: applied.romClamped,
+    closedChain,
   };
 }
 
@@ -2376,6 +2630,7 @@ function buildSummaryRu(args: {
   jointMoments: WhatIfJointMoment[];
   eff: VideoWhatIfEdits;
   pattern: WhatIfPattern;
+  closedChain: WhatIfClosedChainInfo;
 }): string {
   const {
     feasible,
@@ -2389,6 +2644,7 @@ function buildSummaryRu(args: {
     anglesEdited,
     jointMoments,
     eff,
+    closedChain,
   } = args;
   if (!feasible) {
     return 'Недостаточно данных позы на кадре — правка не рассчитана (нужно ≥20 видимых точек MediaPipe).';
@@ -2455,6 +2711,12 @@ function buildSummaryRu(args: {
   if (Math.abs(eff.gripWidthRatio - 1) >= 0.01) parts.push(`хват ×${eff.gripWidthRatio.toFixed(2)}`);
   if (eff.benchAngleDeg >= 1) parts.push(`скамья ${Math.round(eff.benchAngleDeg)}°`);
   if (eff.romPct !== 100) parts.push(`амплитуда ${Math.round(eff.romPct)}%`);
+  if (closedChain.enabled) {
+    const clampNote = closedChain.reachClamped ? ' (упор в предел досягаемости)' : '';
+    parts.push(
+      `Замкнутая цепь (Two-Bone IK): руки ${closedChain.armsSolved}, ноги ${closedChain.legsSolved}, невязка ${closedChain.residualCm.toFixed(1)} см${clampNote}`,
+    );
+  }
   return parts.length
     ? `Факт → Правка: ${parts.join(' · ')}.`
     : 'Правка применена (изменения меньше порога отображения).';

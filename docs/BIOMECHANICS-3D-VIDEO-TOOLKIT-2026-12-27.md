@@ -16,7 +16,7 @@
 | 5   | 3D-сцена: риг + тумба-оборудование + перенос таза; тумба — не заглушка вместо анатомии                              | `BiomechanicsFullBody3D.tsx` (`equipmentBox`, `rootOffset`, `capture`, `onSceneReady`)         |
 | 6   | UI-редактор «3D-ролик» в Биомеханика-лаборатории + экспорт видео/PNG/JSON локально                                  | `BiomechanicsClipEditor.tsx/.css`, секция `clip` в `BiomechanicsLabHub.tsx`                    |
 | 7   | Офлайн/детерминизм/PULL-only/без выдуманной физиологии; честные fallback-и                                           | guard `verify:biomechanics`, тесты детерминизма, `assumptions`/`limitations` в спеке           |
-| 8   | Зелёные проверки                                                                                                    | `npm run type-check`, `test:biomechanics` 21 файл / 393 теста, `verify:biomechanics`, `verify:apk-design`, валидаторы спек |
+| 8   | Зелёные проверки                                                                                                    | `npm run type-check`, `test:biomechanics` 21 файл / 417 тестов, `verify:biomechanics`, `verify:apk-design`, валидаторы спек |
 | 9   | Навык + память                                                                                                      | `.opencode/skills/biomechanics-clip-editor/SKILL.md`, обновления `biomechanics-motion-sim` / `biomechanics-3d-ui`, `project.learn` |
 
 ## 2. Что уже было (инвентаризация)
@@ -255,7 +255,7 @@ webglCanvas, …)` (contain-вписывание без обрезки + HUD: з
 
 ```text
 npx tsgo --noEmit                                → EXIT=0
-npm run test:biomechanics                        → Test Files 21 passed (21), Tests 393 passed (393)
+npm run test:biomechanics                        → Test Files 21 passed (21), Tests 417 passed (417)
 npm run verify:biomechanics                      → OK: 0 Python files · 57 prod-файла без заглушек/Math.random · каталог 32 упражнений · манифест 35 костей / 107 пучков · anatomy_athlete.glb 107 muscle_* sub-mesh / 35 суставов скина / 109 PBR-материалов · equip_barbell OK · open-anatomy.glb 128/133 мешей / 147 структур / 41 группа мышц (CC BY 4.0) OK
 npm run verify:apk-design                        → OK: all APK design markers in place
 validator step-up.spec.json                      → OK: step_up_right — FULL_BODY, тело 8/8, 7 фаз, 15 суставов/DOF (поддерживаемых 10), 26 мышц, 3.2s, pullOnly=true

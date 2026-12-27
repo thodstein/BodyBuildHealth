@@ -151,7 +151,7 @@ activationNorm?, tensionNorm?, role? }] }`; переопределяет Heatmap
 
 ```bash
 npm run build:biomechanics-assets   # пересобрать риг/манифест/каталог (manifest 35 bones, 107 bundles; anatomy 2.44 MB; equipment 0.04 MB; exercises 32); HQ open-anatomy-* НЕ пересобираются
-npm run test:biomechanics          # 21 файл / 393 теста (движок 10/222 + UI 11/171: clip-editor 8, lab-hub 21, media-library 8, motion-sim 24, video-studio 24, poses-panel 46, open-anatomy 15, talktofit 7, talktofit-player 7, video-whatif 7, video-lab-hub 4; poses 49; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393)
+npm run test:biomechanics          # 21 файл / 417 тестов (движок 10/242 + UI 11/175: clip-editor 8, lab-hub 21, media-library 8, motion-sim 26, video-studio 24, poses-panel 46, open-anatomy 15, talktofit 7, talktofit-player 7, video-whatif 9, video-lab-hub 4; poses 49; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417)
 npm run verify:biomechanics        # Rust CLI tools/he-verify/src/biomechanics.rs: 57 prod-файла + HQ-валидация; >=107 пучков, >=35 костей, >=107 muscle_*, >=35 суставов скина, 109 PBR с normalTexture, 3 текстуры, <=35 МБ, 0 primitive; HQ GLB 128/133 (buf >=20 + JSON-чанк 0x4E4F534A), каталог 147/41, атрибуция
 npm run type-check                 # tsgo --noEmit (OK)
 npm run verify:apk-design          # при UI/APK-правках (Rust CLI, OK)
@@ -173,8 +173,8 @@ QA-волна HQ-анатомии/студии (Chrome, 1440×900 и 390×844, d
 (`%TEMP%\biomech-camera-qa\*`): fake-camera 960×540, cyan/amber-пиксели, заглушка без позы; burn-in синтетика
 `video/webm` ~540 КБ / 4.2 с, 960×540; реальный mp4 `public/exercise-media/namnq/barbell-back-squat.mp4`
 (ассеты другой сессии, НЕ наши) проанализирован и записан; реальная Android-камера не проверялась.
-Проверки: `type-check` (tsgo) exit 0; `test:biomechanics` → `Test Files 21 passed (21)`, `Tests 393 passed
-(393)`; `verify:biomechanics` OK (57 prod + HQ-валидация); `verify:apk-design` OK; валидатор `straight-punch` OK;
+Проверки: `type-check` (tsgo) exit 0; `test:biomechanics` → `Test Files 21 passed (21)`, `Tests 417 passed
+(417)`; `verify:biomechanics` OK (57 prod + HQ-валидация); `verify:apk-design` OK; валидатор `straight-punch` OK;
 `type-check:tests` — 3 чужие ошибки в arm-тестах (`arm-variants.test.ts` 1,
 `arm-top-tier-residuals-2026-12-26.test.tsx` 2), наши файлы 0; `npm run build` → exit 0 после полировки P3
 (`✓ built in 8m 34s`, sync-скрипты OK, `PWA v1.0.3 generateSW precache 364 entries (95235.63 KiB)`); прямой vite build тоже OK. Ранее временно падал на чужом
@@ -202,7 +202,7 @@ QA-волна HQ-анатомии/студии (Chrome, 1440×900 и 390×844, d
 - Guard (Rust CLI `tools/he-verify`, 57 prod-файла: 35 TS движка (вкл. 4 файла `talktofit-player/`, `clip-edit.ts`, `video-whatif.ts`) включая `poses.ts`/`index.ts` + 16
   `Biomechanics*.tsx` + `BiomechanicsVideoOverlay.ts` + `src/data/biomechanics/open-anatomy-map.ts` +
   `thermal-native.ts` + 3 build-скрипта; HQ-валидация GLB/каталога/атрибуции, `buf.len() ≥ 20` + JSON-чанк
-  `0x4E4F534A` в обеих GLB-секциях; негативные тесты guard — 28 unit-тестов `cargo test` (итерация 9))
+  `0x4E4F534A` в обеих GLB-секциях; негативные тесты guard — 39 unit-тестов `cargo test` (итерация 9))
   блокирует Python/`Math.random`/`TODO`/`FIXME` в проверяемом production-модуле
   и primitive-меши в GLB; `validateAnatomyGlb` не применяется к HQ-моделям (у них нет skin/`muscle_*`), но HQ GLB,
   каталог и атрибуция проверяются guard и 2 файловыми тестами `biomechanics-open-anatomy.test.tsx`.

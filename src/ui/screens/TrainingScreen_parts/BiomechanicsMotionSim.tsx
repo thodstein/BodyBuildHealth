@@ -23,6 +23,7 @@ import {
   FULL_BODY_JOINTS,
   getFullBodyCatalogStats,
   simulateFullBodyCurve,
+  summarizeFullBodyDynamics,
   summarizeFullBodyFrame,
   summarizeFullBodyGravity,
   summarizeFullBodyKinematics,
@@ -1220,6 +1221,12 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
   );
   // Описательные кинематические метрики по всей кривой (min/max/размах и L/R-разница): от фазы не зависят.
   const kinematicsSummary = useMemo(() => summarizeFullBodyKinematics(frames), [frames]);
+  // Обратная динамика по всей кривой (GRF/CoP и моменты 12 суставов, конечные разности, de Leva 1996):
+  // модельная оценка, от текущей фазы не зависит.
+  const dynamicsSummary = useMemo(
+    () => summarizeFullBodyDynamics(frames, resolvedAnthropometry),
+    [frames, resolvedAnthropometry],
+  );
   const projection = useMemo(() => (frame ? buildProjection(frame, view) : null), [frame, view]);
 
   // Все 20 кривых углов из кадров (для графика) — считается один раз на кривую, не на тик.
@@ -2694,6 +2701,68 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                   </div>
                   <div className="bm-hint" data-testid="motion-kinematics-hint">
                     Описательно, без норм: разница L/R и размах по кривым спецификации; не оценка техники и не диагноз.
+                  </div>
+                </div>
+
+                <div className="bm-card" data-testid="motion-dynamics-summary">
+                  <div className="bm-panel-head">
+                    <div>
+                      <div className="bm-card-kicker">Динамика тела · GRF и моменты (модельная оценка)</div>
+                      <div className="bm-panel-sub" data-testid="motion-dynamics-grf">
+                        пик вертикальной GRF {dynamicsSummary.peakGrfVerticalN.toFixed(0)} Н · пик вектора GRF{' '}
+                        {dynamicsSummary.peakGrfN.toFixed(0)} Н · фаза пика{' '}
+                        {Math.round(dynamicsSummary.peakGrfPhasePct)}% · размах CoP x{' '}
+                        {dynamicsSummary.copXRangeM.toFixed(3)} м · пик ускорения ЦМ{' '}
+                        {dynamicsSummary.comAccelPeakMps2.toFixed(2)} м/с² · кадров {dynamicsSummary.framesAnalyzed}
+                      </div>
+                    </div>
+                    <span className="bm-chip bm-chip--cyan">Н · Н·м</span>
+                  </div>
+                  <div className="bm-table-wrap" style={{ marginTop: 8 }}>
+                    <table
+                      className="bm-table"
+                      data-testid="motion-dynamics-table"
+                      style={{ minWidth: 420 }}
+                      aria-label="Модельная обратная динамика: момент дистальной цепи в суставе (Н·м), фаза пика, вклад вращательной инерции и масса дистальных сегментов (de Leva 1996, конечные разности по кадрам; не момент в суставе и не диагноз)"
+                    >
+                      <thead>
+                        <tr>
+                          <th scope="col">Сустав</th>
+                          <th scope="col">Пик |M|, Н·м</th>
+                          <th scope="col">Фаза</th>
+                          <th scope="col">Инерция, %</th>
+                          <th scope="col">Масса, кг</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {dynamicsSummary.joints.map((j) => (
+                          <tr
+                            key={`${j.joint}_${j.side}`}
+                            data-testid={`motion-dynamics-joint-${j.joint}-${j.side}`}
+                            data-peak-moment={j.peakAbsMomentNm.toFixed(3)}
+                            data-peak-phase={j.peakPhasePct}
+                            data-inertia-pct={j.inertiaContributionPct.toFixed(1)}
+                            data-distal-mass={j.distalMassKg.toFixed(3)}
+                          >
+                            <td>
+                              <span style={{ display: 'block', fontWeight: 700, color: 'var(--bm-text)' }}>
+                                {j.joint} · {j.side === 'LEFT' ? 'лево' : 'право'}
+                              </span>
+                              <span className="bm-mono bm-muted" style={{ fontSize: 10.5 }}>
+                                {j.joint}_{j.side}
+                              </span>
+                            </td>
+                            <td className="bm-num">{j.peakAbsMomentNm.toFixed(2)}</td>
+                            <td className="bm-num">{Math.round(j.peakPhasePct)}%</td>
+                            <td className="bm-num">{j.inertiaContributionPct.toFixed(1)}%</td>
+                            <td className="bm-num">{j.distalMassKg.toFixed(2)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="bm-hint" data-testid="motion-dynamics-note">
+                    {dynamicsSummary.noteRu}
                   </div>
                 </div>
 

@@ -6,24 +6,53 @@
  */
 import { buildLoopSummary, loadSessions } from './store';
 import type { BiomechLoopSummary } from './store';
+import { FULL_BODY_MUSCLES } from './full-body';
 
 export const CLOSED_LOOP_CONTRACT_KEY = 'he_biomech_closed_loop_v1';
 
-/** Группы пучков (ядро биомеханики) → мышечные ключи планировщика/каталога. */
+/**
+ * Группы пучков (ядро биомеханики + 28 групп полного тела, включая proposed) →
+ * мышечные ключи планировщика/каталога. Группы без отдельной мышечной цели планировщика
+ * (`abdominals`, `pelvic_floor`, `mastication`, `thorax`) честно уходят в `core` (пресс/кор).
+ */
 export const BUNDLE_GROUP_TO_PLANNER_MUSCLE: Record<string, string> = {
+  // нижняя часть тела
   quadriceps: 'legs',
   glutes: 'legs',
   adductors: 'legs',
   hamstrings: 'legs',
+  hip_flexors: 'legs',
+  hip: 'legs',
+  deep_hip_rotators: 'legs',
   calves: 'calves',
+  lower_leg: 'calves',
+  foot_intrinsic: 'calves',
+  // корпус
   chest: 'chest',
   lats: 'back',
   traps: 'back',
   spinal_erectors: 'back',
+  deep_spine: 'back',
+  neck: 'back',
   deltoids: 'shoulders',
+  shoulder_girdle: 'shoulders',
+  rotator_cuff: 'shoulders',
+  shoulder: 'shoulders',
   biceps: 'arms',
+  forearm: 'arms',
+  hand_intrinsic: 'arms',
   triceps: 'triceps',
+  // кор / служебные группы без отдельной цели планировщика
+  abdominals: 'core',
+  pelvic_floor: 'core',
+  thorax: 'core',
+  mastication: 'core',
 };
+
+/** Точная карта bundleId → groupId по каталогу полного тела (107 пучков, вкл. 73 proposed). */
+const FULL_BODY_BUNDLE_GROUP: ReadonlyMap<string, string> = new Map(
+  FULL_BODY_MUSCLES.map((m) => [m.bundleId, m.groupId]),
+);
 
 export interface ClosedLoopContract {
   schemaVersion: 1;
@@ -139,6 +168,10 @@ export function buildClosedLoopContract(summary?: BiomechLoopSummary | null): Cl
 }
 
 function bundleGroupOf(bundleId: string): string {
+  // 1) Точный каталог полного тела (107 пучков, вкл. proposed-группы: forearm, rotator_cuff, deep_spine…).
+  const fromCatalog = FULL_BODY_BUNDLE_GROUP.get(bundleId);
+  if (fromCatalog) return fromCatalog;
+  // 2) Эвристика по имени — для свободных/легаси id вне каталога (сохранено прежнее поведение).
   if (bundleId.includes('quadriceps') || bundleId.includes('vastus') || bundleId.includes('rectus_femoris'))
     return 'quadriceps';
   if (bundleId.includes('glute')) return 'glutes';

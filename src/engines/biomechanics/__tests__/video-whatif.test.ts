@@ -13,6 +13,7 @@ import {
   isWhatIfEdited,
   parseWhatIfTargetCueJson,
   sampleBarPathNodes,
+  solveTwoBoneIk2D,
   temporalWeight,
   whatIfEditCount,
   whatIfPresets,
@@ -1154,5 +1155,395 @@ describe('video-whatif: регрессии второго ревью (точно
     expect(deltaL).toBeLessThan(25);
     expect(deltaR).toBeGreaterThan(15);
     expect(deltaR).toBeLessThan(25);
+  });
+});
+
+describe('video-whatif: замкнутая цепь (Two-Bone IK, closedChainIk)', () => {
+  function normToPx(p: WhatIfPosePoint, width = 1000, height = 1000): { x: number; y: number } {
+    return { x: p.x * width, y: p.y * height };
+  }
+  function distPx(a: WhatIfPosePoint, b: WhatIfPosePoint, width = 1000, height = 1000): number {
+    return Math.hypot((a.x - b.x) * width, (a.y - b.y) * height);
+  }
+
+  it('closedChainIk=false по умолчанию: поведение и результат прежние, IK не вмешивается', () => {
+    expect(emptyVideoWhatIfEdits().closedChainIk).toBe(false);
+    const defaultEdit = edits({ elbowFlexDeg: 30 });
+    const explicitOff = edits({ elbowFlexDeg: 30, closedChainIk: false });
+    expect(defaultEdit).toEqual(explicitOff);
+    expect(defaultEdit.closedChainIk).toBe(false);
+    const common = {
+      scope: 'set' as const,
+      exerciseSlug: 'barbell_bench_press_flat',
+      loadKg: 100,
+    };
+    const a = computeVideoWhatIf({ frame: ctx(benchPose()), edits: defaultEdit, ...common });
+    const b = computeVideoWhatIf({ frame: ctx(benchPose()), edits: explicitOff, ...common });
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+    expect(a.closedChain).toEqual({ enabled: false, armsSolved: 0, legsSolved: 0, residualCm: 0, reachClamped: false });
+    // Сгибание локтя без замкнутой цепи уводит кисть с грифа — IK не подтягивает её обратно.
+    const wrist = normToPx(a.editedPose[15]);
+    const bar = a.barEditedPx as { x: number; y: number };
+    expect(Math.hypot(wrist.x - bar.x, wrist.y - bar.y) * 0.25).toBeGreaterThan(5);
+    expect(a.summaryRu).not.toMatch(/Замкнутая цепь/);
+    expect(a.noteRu).not.toMatch(/Two-Bone IK/);
+  });
+
+  it('closedChainIk=true + наклон корпуса: кисти на цели грифа, длины звеньев сохранены', () => {
+    const res = computeVideoWhatIf({
+      frame: ctx(benchPose()),
+      edits: edits({ torsoLeanDeg: -6, closedChainIk: true }),
+      scope: 'set',
+      exerciseSlug: 'barbell_bench_press_flat',
+      loadKg: 100,
+    });
+    expect(res.closedChain.enabled).toBe(true);
+    expect(res.closedChain.armsSolved).toBe(2);
+    expect(res.closedChain.legsSolved).toBe(2);
+    expect(res.closedChain.reachClamped).toBe(false);
+    expect(res.closedChain.residualCm).toBe(0);
+    const bar = res.barEditedPx as { x: number; y: number };
+    for (const wrIdx of [15, 16]) {
+      const p = normToPx(res.editedPose[wrIdx]);
+      expect(Math.hypot(p.x - bar.x, p.y - bar.y) * 0.25).toBeLessThan(0.5);
+    }
+    // Выход округлён до 0.001 нормированных (≈1 px при 1000 px): длины совпадают в пределах округления.
+    for (const [shIdx, elIdx, wrIdx] of [
+      [11, 13, 15],
+      [12, 14, 16],
+    ] as const) {
+      const f1 = distPx(res.factPose[shIdx], res.factPose[elIdx]);
+      const f2 = distPx(res.factPose[elIdx], res.factPose[wrIdx]);
+      const e1 = distPx(res.editedPose[shIdx], res.editedPose[elIdx]);
+      const e2 = distPx(res.editedPose[elIdx], res.editedPose[wrIdx]);
+      expect(Math.abs(e1 - f1)).toBeLessThan(1.5);
+      expect(Math.abs(e2 - f2)).toBeLessThan(1.5);
+    }
+    // Точная арифметика решателя: длины звеньев сохраняются <1e-6, цель достигнута.
+    const exact = solveTwoBoneIk2D({ x: 457.142, y: 345.476 }, { x: 470, y: 80 }, 140, 140.356, {
+      x: 442.509,
+      y: 206.243,
+    });
+    expect(exact).not.toBeNull();
+    if (exact) {
+      expect(Math.abs(Math.hypot(exact.mid.x - 457.142, exact.mid.y - 345.476) - 140)).toBeLessThan(1e-6);
+      expect(Math.abs(Math.hypot(exact.end.x - exact.mid.x, exact.end.y - exact.mid.y) - 140.356)).toBeLessThan(1e-6);
+      expect(exact.end.x).toBeCloseTo(470, 9);
+      expect(exact.end.y).toBeCloseTo(80, 9);
+      expect(exact.reachClamped).toBe(false);
+    }
+    expect(res.summaryRu).toMatch(/Замкнутая цепь \(Two-Bone IK\): руки 2, ноги 2, невязка 0\.0 см/);
+    expect(res.noteRu).toMatch(/Two-Bone IK, 2D/);
+    expect(res.noteRu).toMatch(/не моделирует 3D/i);
+  });
+
+  it('closedChainIk=true + сгибание колена: стопы на опоре, длины бедра и голени сохранены', () => {
+    const res = computeVideoWhatIf({
+      frame: ctx(squatPose(), { barPx: { x: 500, y: 300 } }),
+      edits: edits({ kneeFlexDeg: 30, closedChainIk: true }),
+      scope: 'set',
+      exerciseSlug: 'barbell_back_squat_high_bar',
+      loadKg: 100,
+    });
+    expect(res.closedChain.enabled).toBe(true);
+    expect(res.closedChain.legsSolved).toBe(2);
+    expect(res.closedChain.armsSolved).toBe(2);
+    expect(res.closedChain.reachClamped).toBe(false);
+    expect(res.closedChain.residualCm).toBe(0);
+    for (const anIdx of [27, 28]) {
+      expect(distPx(res.editedPose[anIdx], res.factPose[anIdx]) * 0.25).toBeLessThan(0.5);
+    }
+    for (const [hipIdx, knIdx, anIdx] of [
+      [23, 25, 27],
+      [24, 26, 28],
+    ] as const) {
+      const f1 = distPx(res.factPose[hipIdx], res.factPose[knIdx]);
+      const f2 = distPx(res.factPose[knIdx], res.factPose[anIdx]);
+      const e1 = distPx(res.editedPose[hipIdx], res.editedPose[knIdx]);
+      const e2 = distPx(res.editedPose[knIdx], res.editedPose[anIdx]);
+      expect(Math.abs(e1 - f1)).toBeLessThan(1.5);
+      expect(Math.abs(e2 - f2)).toBeLessThan(1.5);
+    }
+    const exact = solveTwoBoneIk2D({ x: 440, y: 460 }, { x: 540, y: 700 }, 203.961, 223.607, {
+      x: 600,
+      y: 520,
+    });
+    expect(exact).not.toBeNull();
+    if (exact) {
+      expect(Math.abs(Math.hypot(exact.mid.x - 440, exact.mid.y - 460) - 203.961)).toBeLessThan(1e-6);
+      expect(Math.abs(Math.hypot(exact.end.x - exact.mid.x, exact.end.y - exact.mid.y) - 223.607)).toBeLessThan(1e-6);
+      expect(exact.end.x).toBeCloseTo(540, 9);
+      expect(exact.end.y).toBeCloseTo(700, 9);
+      expect(exact.reachClamped).toBe(false);
+    }
+  });
+
+  it('недостижимый гриф (+30 см): reachClamped, невязка >0, кисть на пределе досягаемости вдоль shoulder→target', () => {
+    const res = computeVideoWhatIf({
+      frame: ctx(benchPose()),
+      edits: edits({ barOffsetXCm: 30, closedChainIk: true }),
+      scope: 'set',
+      exerciseSlug: 'barbell_bench_press_flat',
+      loadKg: 100,
+    });
+    expect(res.closedChain.enabled).toBe(true);
+    expect(res.closedChain.reachClamped).toBe(true);
+    expect(res.closedChain.residualCm).toBeGreaterThan(0);
+    expect(res.closedChain.armsSolved).toBe(2);
+    expect(res.barEditedPx?.x).toBeCloseTo(590, 3);
+    const sh = normToPx(res.editedPose[11]);
+    const wr = normToPx(res.editedPose[15]);
+    const target = res.barEditedPx as { x: number; y: number };
+    const l1 = distPx(res.factPose[11], res.factPose[13]);
+    const l2 = distPx(res.factPose[13], res.factPose[15]);
+    const toT = { x: target.x - sh.x, y: target.y - sh.y };
+    const tLen = Math.hypot(toT.x, toT.y);
+    const ux = toT.x / tLen;
+    const uy = toT.y / tLen;
+    const rel = { x: wr.x - sh.x, y: wr.y - sh.y };
+    const along = rel.x * ux + rel.y * uy;
+    const lateral = Math.abs(rel.x * uy - rel.y * ux);
+    const maxReach = l1 + l2 - 1e-3;
+    expect(Math.abs(along - maxReach)).toBeLessThan(2);
+    expect(lateral).toBeLessThan(2);
+    expect(Math.abs(Math.hypot(rel.x, rel.y) - maxReach)).toBeLessThan(2);
+    expect(Math.abs(distPx(res.editedPose[11], res.editedPose[13]) - l1)).toBeLessThan(1.5);
+    expect(Math.abs(distPx(res.editedPose[13], res.editedPose[15]) - l2)).toBeLessThan(1.5);
+    const gapCm = Math.hypot(target.x - wr.x, target.y - wr.y) * 0.25;
+    expect(Math.abs(gapCm - res.closedChain.residualCm)).toBeLessThan(0.5);
+    expect(res.summaryRu).toMatch(/Замкнутая цепь \(Two-Bone IK\): руки 2, ноги 2/);
+    expect(res.summaryRu).toMatch(/невязка \d+\.\d см/);
+    expect(res.summaryRu).toMatch(/упор в предел досягаемости/);
+    expect(res.noteRu).toMatch(/не моделирует 3D/i);
+    const sol = solveTwoBoneIk2D({ x: 0, y: 0 }, { x: 400, y: 0 }, 100, 100, { x: 100, y: 0 });
+    expect(sol).not.toBeNull();
+    if (sol) {
+      expect(sol.reachClamped).toBe(true);
+      expect(sol.residualPx).toBeCloseTo(200.001, 6);
+      expect(sol.end.x).toBeCloseTo(199.999, 6);
+      expect(sol.end.y).toBeCloseTo(0, 9);
+      expect(Math.abs(Math.hypot(sol.mid.x, sol.mid.y) - 100)).toBeLessThan(1e-6);
+      expect(Math.abs(Math.hypot(sol.end.x - sol.mid.x, sol.end.y - sol.mid.y) - 100)).toBeLessThan(1e-6);
+    }
+  });
+
+  it('closedChainIk: clamp/счётчик/пресет/JSON round-trip, плохие типы игнорируются, phase сохраняет флаг', () => {
+    expect(clampVideoWhatIfEdits({ closedChainIk: true }).closedChainIk).toBe(true);
+    for (const bad of ['true', 1, {}, [], null, undefined]) {
+      expect(clampVideoWhatIfEdits({ closedChainIk: bad as unknown as boolean }).closedChainIk).toBe(false);
+    }
+    const on = edits({ closedChainIk: true });
+    expect(isWhatIfEdited(on)).toBe(true);
+    expect(whatIfEditCount(on)).toBe(1);
+    expect(whatIfEditCount(edits({ closedChainIk: true, elbowFlareDeg: -20 }))).toBe(2);
+    const merged = applyWhatIfPreset(on, 'elbows_tucked');
+    expect(merged.closedChainIk).toBe(true);
+    expect(merged.elbowFlareDeg).toBe(-25);
+    const json = buildWhatIfTargetCueJson({
+      edits: merged,
+      scope: 'frame',
+      anchorFrameIndex: 3,
+      anchorTMs: 120,
+      result: null,
+    });
+    const parsed = JSON.parse(json);
+    expect(parsed.edits.closedChainIk).toBe(true);
+    const back = parseWhatIfTargetCueJson(json);
+    expect(back.ok).toBe(true);
+    if (back.ok) {
+      expect(back.value.edits.closedChainIk).toBe(true);
+      expect(back.value.derived.editCount).toBe(2);
+    }
+    const badJson = parseWhatIfTargetCueJson(
+      JSON.stringify({ schema: WHATIF_SCHEMA, edits: { closedChainIk: 'yes' } }),
+    );
+    expect(badJson.ok).toBe(true);
+    if (badJson.ok) expect(badJson.value.edits.closedChainIk).toBe(false);
+    const scale = effectiveEditsAt(edits({ closedChainIk: true, kneeFlexDeg: 20 }), {
+      scope: 'phase',
+      frameIndex: 11,
+      anchorFrameIndex: 10,
+      tMs: 1300,
+      anchorTMs: 1000,
+      phaseDurationSec: 2.4,
+    });
+    expect(scale.weight).toBeGreaterThan(0);
+    expect(scale.weight).toBeLessThan(1);
+    expect(scale.edits.closedChainIk).toBe(true);
+    const off = effectiveEditsAt(edits({ closedChainIk: true }), {
+      scope: 'frame',
+      frameIndex: 11,
+      anchorFrameIndex: 10,
+    });
+    expect(off.weight).toBe(0);
+    expect(off.edits.closedChainIk).toBe(false);
+  });
+
+  it('детерминизм и неизменяемость входа; неполная цепь и feasible=false — без NaN/исключений', () => {
+    const pose = benchPose();
+    const frame = ctx(pose);
+    const edit = edits({ torsoLeanDeg: -6, elbowFlexDeg: 10, closedChainIk: true });
+    const poseSnap = JSON.stringify(pose);
+    const frameSnap = JSON.stringify(frame);
+    const editSnap = JSON.stringify(edit);
+    const args = {
+      frame,
+      edits: edit,
+      scope: 'set' as const,
+      exerciseSlug: 'barbell_bench_press_flat',
+      loadKg: 100,
+    };
+    const a = computeVideoWhatIf(args);
+    const b = computeVideoWhatIf(args);
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+    expect(JSON.stringify(pose)).toBe(poseSnap);
+    expect(JSON.stringify(frame)).toBe(frameSnap);
+    expect(JSON.stringify(edit)).toBe(editSnap);
+    expect(JSON.parse(JSON.stringify(a.closedChain))).toEqual(a.closedChain);
+    expect(Number.isFinite(a.closedChain.armsSolved)).toBe(true);
+    expect(Number.isFinite(a.closedChain.legsSolved)).toBe(true);
+    expect(Number.isFinite(a.closedChain.residualCm)).toBe(true);
+    expect(a.editedPose.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))).toBe(true);
+    // Неполная цепь: левое плечо скрыто → решается только правая рука, без NaN.
+    const missing = benchPose();
+    missing[11] = { x: 0.46, y: 0.36, visibility: 0 };
+    const partial = computeVideoWhatIf({ ...args, frame: ctx(missing) });
+    expect(partial.feasible).toBe(true);
+    expect(partial.closedChain.enabled).toBe(true);
+    expect(partial.closedChain.armsSolved).toBe(1);
+    expect(partial.editedPose.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))).toBe(true);
+    // Недостаточно точек: IK выключен, нейтральные нули.
+    const broken = computeVideoWhatIf({ ...args, frame: ctx(null) });
+    expect(broken.feasible).toBe(false);
+    expect(broken.closedChain).toEqual({
+      enabled: false,
+      armsSolved: 0,
+      legsSolved: 0,
+      residualCm: 0,
+      reachClamped: false,
+    });
+  });
+
+  it('кисти сохраняют свой хват: без трека грифа/во фронтальной плоскости не «схлопываются» в одну точку', () => {
+    const p = benchPose();
+    put(p, 15, 0.4, 0.08);
+    put(p, 16, 0.6, 0.08);
+    const factSep = Math.hypot(0.2, 0) * 1000;
+    const noBar = computeVideoWhatIf({
+      frame: ctx(p, { barPx: null }),
+      edits: edits({ torsoLeanDeg: -6, closedChainIk: true }),
+      scope: 'set',
+      plane: 'FRONTAL',
+      exerciseSlug: 'barbell_bench_press_flat',
+      loadKg: 100,
+    });
+    expect(noBar.closedChain.enabled).toBe(true);
+    const wl = normToPx(noBar.editedPose[15]);
+    const wr = normToPx(noBar.editedPose[16]);
+    // Хват сохранён (расстояние между кистями = фактовое), кисти на своих фактовых запястьях (сдвиг грифа 0).
+    expect(Math.abs(Math.hypot(wl.x - wr.x, wl.y - wr.y) - factSep)).toBeLessThan(2);
+    const fl = normToPx(noBar.factPose[15]);
+    const fr = normToPx(noBar.factPose[16]);
+    expect(Math.hypot(wl.x - fl.x, wl.y - fl.y) * 0.25).toBeLessThan(0.5);
+    expect(Math.hypot(wr.x - fr.x, wr.y - fr.y) * 0.25).toBeLessThan(0.5);
+
+    // Сдвиг грифа +10 см: обе кисти сдвигаются на +40 px, расстояние между ними сохраняется.
+    const shifted = computeVideoWhatIf({
+      frame: ctx(p, { barPx: null }),
+      edits: edits({ barOffsetXCm: 10, closedChainIk: true }),
+      scope: 'set',
+      plane: 'FRONTAL',
+      exerciseSlug: 'barbell_bench_press_flat',
+      loadKg: 100,
+    });
+    const sl = normToPx(shifted.editedPose[15]);
+    const sr = normToPx(shifted.editedPose[16]);
+    expect(sl.x - fl.x).toBeCloseTo(40, 0);
+    expect(sr.x - fr.x).toBeCloseTo(40, 0);
+    expect(Math.abs(Math.hypot(sl.x - sr.x, sl.y - sr.y) - factSep)).toBeLessThan(2);
+  });
+
+  it('хвост Gaussian (w≈0.001, числовые правки округлились в 0): closedChainIk выключается вместе с ними', () => {
+    const tail = effectiveEditsAt(edits({ closedChainIk: true, torsoLeanDeg: 20 }), {
+      scope: 'phase',
+      frameIndex: 0,
+      anchorFrameIndex: 0,
+      tMs: 2229,
+      anchorTMs: 0,
+      phaseDurationSec: 2.4,
+    });
+    expect(tail.weight).toBeGreaterThan(0);
+    expect(tail.weight).toBeLessThan(0.01);
+    expect(tail.edits.torsoLeanDeg).toBe(0);
+    expect(tail.edits.closedChainIk).toBe(false);
+
+    const mid = effectiveEditsAt(edits({ closedChainIk: true, torsoLeanDeg: 20 }), {
+      scope: 'phase',
+      frameIndex: 0,
+      anchorFrameIndex: 0,
+      tMs: 1000,
+      anchorTMs: 0,
+      phaseDurationSec: 2.4,
+    });
+    expect(mid.edits.torsoLeanDeg).toBeGreaterThan(0);
+    expect(mid.edits.closedChainIk).toBe(true);
+  });
+
+  it('замкнутая цепь честно оговаривает нейтрализацию hipFlex/kneeFlex/ankleFlex/heelLift в 2D (таз+стопа фиксированы)', () => {
+    const res = computeVideoWhatIf({
+      frame: ctx(squatPose(), { barPx: { x: 500, y: 300 } }),
+      edits: edits({ kneeFlexDeg: 30, closedChainIk: true }),
+      scope: 'set',
+      exerciseSlug: 'barbell_back_squat_high_bar',
+      loadKg: 100,
+    });
+    expect(res.closedChain.enabled).toBe(true);
+    // В 2D фиксированные таз и стопа задают конфигурацию колена → оно возвращается к факту.
+    expect(Math.abs((res.angles.edited.kneeLeft as number) - (res.angles.fact.kneeLeft as number))).toBeLessThan(1.5);
+    expect(res.noteRu).toMatch(/нейтрализован/);
+    expect(res.noteRu).toMatch(/hipFlex\/kneeFlex\/ankleFlex\/heelLift/);
+    expect(res.noteRu).toMatch(/stanceWidth\/hipShift/);
+  });
+
+  it('solveTwoBoneIk2D: нечисловые/неположительные/огромные длины → null; мёртвая зона клампится с невязкой', () => {
+    expect(solveTwoBoneIk2D({ x: 0, y: 0 }, { x: 100, y: 0 }, 0, 50, { x: 50, y: 0 })).toBeNull();
+    expect(solveTwoBoneIk2D({ x: 0, y: 0 }, { x: 100, y: 0 }, -5, 50, { x: 50, y: 0 })).toBeNull();
+    expect(solveTwoBoneIk2D({ x: 0, y: 0 }, { x: 100, y: 0 }, Number.NaN, 50, { x: 50, y: 0 })).toBeNull();
+    expect(
+      solveTwoBoneIk2D({ x: 0, y: 0 }, { x: 100, y: 0 }, 50, Number.POSITIVE_INFINITY, { x: 50, y: 0 }),
+    ).toBeNull();
+    expect(solveTwoBoneIk2D({ x: 0, y: 0 }, { x: 100, y: 0 }, 1e200, 1e200, { x: 50, y: 0 })).toBeNull();
+    expect(solveTwoBoneIk2D({ x: 0, y: 0 }, { x: Number.NaN, y: 0 }, 50, 50, { x: 50, y: 0 })).toBeNull();
+    const dead = solveTwoBoneIk2D({ x: 0, y: 0 }, { x: 1, y: 0 }, 100, 90, { x: 50, y: 0 });
+    expect(dead).not.toBeNull();
+    if (dead) {
+      expect(dead.reachClamped).toBe(true);
+      expect(dead.residualPx).toBeGreaterThan(0);
+      expect(Math.hypot(dead.mid.x, dead.mid.y)).toBeCloseTo(100, 6);
+      expect(Math.hypot(dead.end.x - dead.mid.x, dead.end.y - dead.mid.y)).toBeCloseTo(90, 2);
+    }
+  });
+
+  it('производительность при closedChainIk=true: медиана пересчёта кадра ≤16 мс', () => {
+    const args = {
+      frame: ctx(benchPose()),
+      edits: edits({ torsoLeanDeg: -6, elbowFlareDeg: -25, barWeightKg: 20, kneeFlexDeg: 5, closedChainIk: true }),
+      scope: 'set' as const,
+      exerciseSlug: 'barbell_bench_press_flat',
+      sex: 'MALE' as const,
+      bodyMassKg: 80,
+      loadKg: 100,
+    };
+    for (let i = 0; i < 10; i++) computeVideoWhatIf(args);
+    const times: number[] = [];
+    const N = 60;
+    for (let i = 0; i < N; i++) {
+      const t0 = performance.now();
+      computeVideoWhatIf(args);
+      times.push(performance.now() - t0);
+    }
+    times.sort((a, b) => a - b);
+    const median = times[Math.floor(N / 2)];
+    expect(median).toBeLessThan(16);
   });
 });

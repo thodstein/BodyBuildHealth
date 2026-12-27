@@ -17,6 +17,7 @@ import {
   normalizeAnthropometry,
   normalizedBodyFractions,
   SEGMENT_LENGTH_RATIO,
+  segmentInertiaKgM2,
   segmentMassKg,
 } from './anthropometry';
 import { forceLengthFactor, getBundleDef, momentArmAt, normalizedFiberLength } from './muscles';
@@ -1994,7 +1995,7 @@ const GRAVITY_NOTE_RU =
 function roundGravity3(value: number): number {
   if (!Number.isFinite(value)) return 0;
   const rounded = Math.round(value * 1000) / 1000;
-  return rounded === 0 ? 0 : rounded;
+  return Number.isFinite(rounded) && rounded !== 0 ? rounded : 0;
 }
 
 function readFiniteVec3(value: unknown): Vec3 | null {
@@ -2201,6 +2202,566 @@ export function summarizeFullBodyGravity(
     joints,
     noteRu: GRAVITY_NOTE_RU,
   };
+}
+
+// ── Обратная динамика полного тела (GRF/CoP и моменты 12 суставов) ──────────
+
+export interface FullBodyDynamicJointLoad {
+  joint: FullBodyGravityJointId;
+  side: 'LEFT' | 'RIGHT';
+  /** Максимальный по модулю модельный момент дистальной цепи относительно сустава, Н·м (3 знака); 0 — нет данных. */
+  peakAbsMomentNm: number;
+  /** Фаза 0..100 кадра пика |M| (первый при равенстве); 0 — нет данных. */
+  peakPhasePct: number;
+  /**
+   * Вклад вращательной инерции Σ I·α в момент дистальной цепи, % (1 знак, 0..100).
+   * Формула: 100 · mean|R| / (mean|G| + mean|T| + mean|R|), где по проанализированным кадрам
+   * G = Σ m·g·(x_s − x_j) — гравитационная часть, T = Σ [(r_s − r_j) × m·a_s]_z — поступательно-инерционная,
+   * R = Σ I_s·α_s — вращательно-инерционная (средние по модулю); 0 — нет кадров/нулевой знаменатель.
+   */
+  inertiaContributionPct: number;
+  /** Суммарная масса дистальных сегментов цепи, кг (3 знака). */
+  distalMassKg: number;
+}
+
+export interface FullBodyDynamicsFrame {
+  /** Фаза кадра 0..100 (3 знака). */
+  phasePct: number;
+  /** Время кадра, с (tSec кадра или phasePct/100·durationSec; 3 знака). */
+  tSec: number;
+  /** Внешняя сила реакции опоры (GRF) по Ньютону: Σ m_s·(a_s − g), Н (3 знака). */
+  grfN: Vec3;
+  /**
+   * Координата x центра давления из баланса момента импульса относительно начала координат
+   * (сагиттальная ось z, GRF в точке (x_p, 0)): x_p = τ_z / grfN.y, м (3 знака);
+   * null — |grfN.y| < 1e-6 (вертикальная составляющая отсутствует/не определена).
+   */
+  copXM: number | null;
+}
+
+export interface FullBodyDynamicsSummary {
+  /** Число проанализированных полных кадров (после пропуска битых кадров и немонотонного/дублирующего времени). */
+  framesAnalyzed: number;
+  /** Длительность движения, с (из первого конечного durationSec в (0, 120] кадра, иначе 1; 3 знака). */
+  durationSec: number;
+  /** Пик модуля вектора GRF |grfN| по кадрам, Н (3 знака). */
+  peakGrfN: number;
+  /** Пик вертикальной составляющей GRF (знаковый max grfN.y по кадрам), Н (3 знака). */
+  peakGrfVerticalN: number;
+  /** Фаза 0..100 кадра пика |grfN| (первый при равенстве); 0 — нет данных. */
+  peakGrfPhasePct: number;
+  /** Пик модуля ускорения общего ЦМ |Σ m_s·a_s / M|, м/с² (3 знака). */
+  comAccelPeakMps2: number;
+  /** Размах x центра давления (max − min по кадрам с не-null copXM), м (3 знака); 0 — нет данных. */
+  copXRangeM: number;
+  /** Ровно 12 суставов: ['SHOULDER','ELBOW','WRIST','HIP','KNEE','ANKLE'] × ['LEFT','RIGHT'] (joint-major, LEFT затем RIGHT). */
+  joints: FullBodyDynamicJointLoad[];
+  /** По кадру на каждый проанализированный кадр (в порядке возрастания времени). */
+  frames: FullBodyDynamicsFrame[];
+  /** Пояснение границ модели (RU). */
+  noteRu: string;
+}
+
+type DynamicsSegmentKey = 'head' | 'trunk' | 'upperArm' | 'forearm' | 'hand' | 'thigh' | 'shank' | 'foot';
+
+interface DynamicsSegmentDef {
+  segment: DynamicsSegmentKey;
+  prox: string;
+  dist: string;
+  side: 'LEFT' | 'RIGHT' | 'MIDLINE';
+}
+
+const DYNAMICS_SEGMENTS: readonly DynamicsSegmentDef[] = [
+  { segment: 'head', prox: 'CRANIO_CERVICAL', dist: 'ATLANTO_AXIAL', side: 'MIDLINE' },
+  { segment: 'trunk', prox: 'SACROILIAC', dist: 'CERVICAL_SPINE', side: 'MIDLINE' },
+  ...(['LEFT', 'RIGHT'] as const).flatMap((side): DynamicsSegmentDef[] => [
+    { segment: 'upperArm', prox: 'SHOULDER', dist: 'ELBOW', side },
+    { segment: 'forearm', prox: 'ELBOW', dist: 'WRIST', side },
+    { segment: 'hand', prox: 'WRIST', dist: 'FINGER_DIP', side },
+    { segment: 'thigh', prox: 'HIP', dist: 'KNEE', side },
+    { segment: 'shank', prox: 'KNEE', dist: 'ANKLE', side },
+    { segment: 'foot', prox: 'ANKLE', dist: 'MTP', side },
+  ]),
+];
+
+const DYNAMICS_SEGMENT_INDEX: ReadonlyMap<string, number> = new Map(
+  DYNAMICS_SEGMENTS.map((s, i) => [`${s.segment}\u0000${s.side}`, i]),
+);
+
+const DYNAMICS_NOTE_RU =
+  'Модельная оценка обратной динамики по кинематике кривой: конечные разности по кадрам (2+ кадра; ' +
+  'ускорения — с 3 кадров), сегментные массы/ЦМ/радиусы инерции de Leva 1996 (сагиттальная ось z, плоскость x–y), ' +
+  'g = 9.80665 м/с². Это модельная оценка по кинематике кривой без силомера, внешнего отягощения и активных мышц ' +
+  'и без 3D-тензора инерции; не момент в суставе и не диагноз. Моменты — для 12 суставов конечностей ' +
+  '(SHOULDER/ELBOW/WRIST/HIP/KNEE/ANKLE × LEFT/RIGHT); остальные 23 сустава каталога (позвоночник, кисть/стопа, ВНЧС) — ' +
+  'без инерционных моментов.';
+
+function roundDynamics1(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isFinite(rounded) && rounded !== 0 ? rounded : 0;
+}
+
+/**
+ * Вторая производная по времени на неравномерной сетке узлов times (строго возрастают):
+ * внутренние узлы — центральная 3-точечная формула для неравномерного шага
+ *   a_i = 2·[ f_{i−1}/(h1·(h1+h2)) − f_i/(h1·h2) + f_{i+1}/(h2·(h1+h2)) ], h1 = t_i−t_{i−1}, h2 = t_{i+1}−t_i;
+ * крайние узлы — односторонняя 3-точечная формула (точная для квадратичной функции), например для t0:
+ *   a_0 = 2·[ f_0/(h1·(h1+h2)) − f_1/(h1·h2) + f_2/(h2·(h1+h2)) ].
+ * При n < 3 ускорение по двум точкам не оценивается — возвращаются нули (честная статика).
+ */
+function secondDerivativeSeries(values: readonly number[], times: readonly number[]): number[] {
+  const n = values.length;
+  const out: number[] = new Array<number>(n).fill(0);
+  if (n < 3 || times.length !== n) return out;
+  const h1 = times[1] - times[0];
+  const h2 = times[2] - times[1];
+  if (h1 > 0 && h2 > 0) {
+    out[0] = 2 * (values[0] / (h1 * (h1 + h2)) - values[1] / (h1 * h2) + values[2] / (h2 * (h1 + h2)));
+  }
+  for (let i = 1; i < n - 1; i++) {
+    const a = times[i] - times[i - 1];
+    const b = times[i + 1] - times[i];
+    if (!(a > 0 && b > 0)) continue;
+    out[i] = 2 * (values[i - 1] / (a * (a + b)) - values[i] / (a * b) + values[i + 1] / (b * (a + b)));
+  }
+  const ha = times[n - 2] - times[n - 3];
+  const hb = times[n - 1] - times[n - 2];
+  if (ha > 0 && hb > 0) {
+    out[n - 1] = 2 * (values[n - 1] / (hb * (hb + ha)) - values[n - 2] / (hb * ha) + values[n - 3] / (ha * (hb + ha)));
+  }
+  return out;
+}
+
+interface DynamicsFrameState {
+  phasePct: number;
+  tSec: number;
+  positions: Map<string, Vec3>;
+  com: Vec3[];
+  thetaRaw: number[];
+  inertia: number[];
+}
+
+interface DynamicsJointAccumulator {
+  bestAbs: number;
+  peakPhase: number;
+  hasPeak: boolean;
+  sumAbsG: number;
+  sumAbsT: number;
+  sumAbsR: number;
+  count: number;
+}
+
+function collectDynamicsPositions(frame: unknown): Map<string, Vec3> | null {
+  if (!frame || typeof frame !== 'object') return null;
+  const rawJoints = (frame as { joints?: unknown }).joints;
+  if (!Array.isArray(rawJoints)) return null;
+  const positions = new Map<string, Vec3>();
+  for (const raw of rawJoints) {
+    if (!raw || typeof raw !== 'object') continue;
+    const j = raw as { joint?: unknown; side?: unknown; position?: unknown };
+    if (typeof j.joint !== 'string' || typeof j.side !== 'string') continue;
+    const key = `${j.joint}\u0000${j.side}`;
+    if (positions.has(key)) continue;
+    const pos = readFiniteVec3(j.position);
+    if (pos) positions.set(key, pos);
+  }
+  return positions;
+}
+
+/**
+ * Точка сегмента из кадра: для срединных сегментов (голова/туловище) — сторона MIDLINE,
+ * а если каталог хранит сустав как парный (SACROILIAC — bilateral с z=0 у обеих сторон,
+ * как в computeBodyCenterOfMass/restPosition) — берём первую доступную сторону.
+ */
+function readDynamicsLandmark(
+  positions: ReadonlyMap<string, Vec3>,
+  joint: string,
+  side: 'LEFT' | 'RIGHT' | 'MIDLINE',
+): Vec3 | null {
+  if (side !== 'MIDLINE') return positions.get(`${joint}\u0000${side}`) ?? null;
+  return (
+    positions.get(`${joint}\u0000MIDLINE`) ??
+    positions.get(`${joint}\u0000LEFT`) ??
+    positions.get(`${joint}\u0000RIGHT`) ??
+    null
+  );
+}
+
+function buildDynamicsJointRows(
+  distalMasses: Readonly<Record<FullBodyGravityJointId, number>>,
+  accMap: ReadonlyMap<string, DynamicsJointAccumulator>,
+): FullBodyDynamicJointLoad[] {
+  const rows: FullBodyDynamicJointLoad[] = [];
+  for (const jointId of GRAVITY_JOINT_ORDER) {
+    for (const side of GRAVITY_SIDES) {
+      const acc = accMap.get(`${jointId}\u0000${side}`);
+      const count = acc && acc.count > 0 ? acc.count : 0;
+      const meanG = acc && count > 0 ? acc.sumAbsG / count : 0;
+      const meanT = acc && count > 0 ? acc.sumAbsT / count : 0;
+      const meanR = acc && count > 0 ? acc.sumAbsR / count : 0;
+      const denom = meanG + meanT + meanR;
+      let pct = denom > 0 ? (100 * meanR) / denom : 0;
+      if (!Number.isFinite(pct)) pct = 0;
+      pct = clampNum(pct, 0, 100);
+      rows.push({
+        joint: jointId,
+        side,
+        peakAbsMomentNm: acc && acc.hasPeak ? roundGravity3(acc.bestAbs) : 0,
+        peakPhasePct: acc && acc.hasPeak ? roundGravity3(acc.peakPhase) : 0,
+        inertiaContributionPct: count > 0 ? roundDynamics1(pct) : 0,
+        distalMassKg: roundGravity3(distalMasses[jointId]),
+      });
+    }
+  }
+  return rows;
+}
+
+/**
+ * Чистая детерминированная сводка полной обратной динамики полного тела по кадрам кривой:
+ * 3D Ньютон–Эйлер на конечных разностях кинематики (сегментные массы/ЦМ/радиусы инерции de Leva 1996,
+ * сагиттальная ось z), внешняя сила GRF = Σ m_s·(a_s − g), центр давления x_p = τ_z / GRF_y и моменты
+ * 12 суставов конечностей методом дистальной цепи. Модельная оценка по кинематике кривой: без силомера,
+ * внешнего отягощения, активных мышц и 3D-тензора инерции; не момент в суставе и не диагноз.
+ * Никогда не бросает: битые/неполные кадры (нет обязательной точки цепи или нечисловая координата)
+ * пропускаются, а не считаются нулём; дубликаты/немонотонное время пропускаются; NaN/Infinity → 0/null.
+ * Входной массив не мутируется; без Date.now/Math.random/localeCompare; округление до 3 знаков.
+ */
+export function summarizeFullBodyDynamics(
+  frames?: readonly FullBodyFrame[] | null,
+  anthropometry?: Partial<Anthropometry> | null,
+): FullBodyDynamicsSummary {
+  const a = normalizeAnthropometry(anthropometry);
+  const frac = normalizedBodyFractions(a.sex);
+  const chains = buildGravityChains(a, frac);
+  const distalMasses = {} as Record<FullBodyGravityJointId, number>;
+  for (const jointId of GRAVITY_JOINT_ORDER) {
+    distalMasses[jointId] = chains[jointId].masses.reduce((sum, m) => (Number.isFinite(m) ? sum + m : sum), 0);
+  }
+  const segmentMasses = DYNAMICS_SEGMENTS.map((def) => {
+    const m = segmentMassKg(a, def.segment);
+    return Number.isFinite(m) && m > 0 ? m : 0;
+  });
+  const segmentComRatios = DYNAMICS_SEGMENTS.map((def) => {
+    const r = frac[def.segment]?.comRatio;
+    return typeof r === 'number' && Number.isFinite(r) ? r : 0.5;
+  });
+  // Моменты инерции относительно ЦМ — из de Leva 1996 с антропометрической длиной сегмента
+  // (`segmentInertiaKgM2`: голова 0.13H, кисть 0.10H, стопа/конечности — свои сегменты), а не длина
+  // между landmark-точками позы (у головы она в разы меньше анатомической).
+  const segmentInertias = DYNAMICS_SEGMENTS.map((def) => {
+    const v = segmentInertiaKgM2(a, def.segment);
+    return Number.isFinite(v) && v > 0 ? v : 0;
+  });
+  const totalMass = segmentMasses.reduce((sum, m) => sum + m, 0);
+  const emptyAccMap = new Map<string, DynamicsJointAccumulator>();
+  const makeEmpty = (durationSec: number): FullBodyDynamicsSummary => ({
+    framesAnalyzed: 0,
+    durationSec: roundGravity3(durationSec),
+    peakGrfN: 0,
+    peakGrfVerticalN: 0,
+    peakGrfPhasePct: 0,
+    comAccelPeakMps2: 0,
+    copXRangeM: 0,
+    joints: buildDynamicsJointRows(distalMasses, emptyAccMap),
+    frames: [],
+    noteRu: DYNAMICS_NOTE_RU,
+  });
+
+  try {
+    const rawFrames: readonly unknown[] = Array.isArray(frames) ? frames : [];
+    const candidates: Array<{ frame: FullBodyFrame; phase: number; order: number }> = [];
+    for (let i = 0; i < rawFrames.length; i++) {
+      const raw = rawFrames[i];
+      if (!raw || typeof raw !== 'object') continue;
+      const phaseRaw = (raw as { phasePct?: unknown }).phasePct;
+      if (typeof phaseRaw !== 'number' || !Number.isFinite(phaseRaw)) continue;
+      candidates.push({ frame: raw as FullBodyFrame, phase: clampNum(phaseRaw, 0, 100), order: i });
+    }
+    candidates.sort((x, y) => (x.phase !== y.phase ? x.phase - y.phase : x.order - y.order));
+
+    // Длительность: первое конечное положительное durationSec среди кадров (в порядке фаз), иначе 1 с.
+    let durationSecRaw = 1;
+    for (const c of candidates) {
+      const d = (c.frame as { durationSec?: unknown }).durationSec;
+      // Защита от конечных, но абсурдно больших значений (иначе tSec*1000 переполняет округление).
+      if (typeof d === 'number' && Number.isFinite(d) && d > 0 && d <= 120) {
+        durationSecRaw = d;
+        break;
+      }
+    }
+
+    const states: DynamicsFrameState[] = [];
+    let prevT = -Infinity;
+    for (const c of candidates) {
+      // Время кадра: tSec если конечное, иначе phase/100 · durationSec.
+      const rawTSec = (c.frame as { tSec?: unknown }).tSec;
+      const t = typeof rawTSec === 'number' && Number.isFinite(rawTSec) ? rawTSec : (c.phase / 100) * durationSecRaw;
+      // Дубликаты/немонотонное время пропускаем (кадр не анализируется, не подменяется нулём).
+      if (!Number.isFinite(t) || !(t > prevT + 1e-9)) continue;
+      const positions = collectDynamicsPositions(c.frame);
+      if (!positions) continue;
+      const com: Vec3[] = [];
+      const thetaRaw: number[] = [];
+      const inertia: number[] = [];
+      let valid = true;
+      for (let s = 0; s < DYNAMICS_SEGMENTS.length; s++) {
+        const def = DYNAMICS_SEGMENTS[s];
+        const prox = readDynamicsLandmark(positions, def.prox, def.side);
+        const dist = readDynamicsLandmark(positions, def.dist, def.side);
+        if (!prox || !dist) {
+          valid = false;
+          break;
+        }
+        const dx = dist.x - prox.x;
+        const dy = dist.y - prox.y;
+        const dz = dist.z - prox.z;
+        const length = Math.hypot(dx, dy, dz);
+        if (!Number.isFinite(length) || !(length > 1e-9)) {
+          valid = false;
+          break;
+        }
+        const ratio = segmentComRatios[s];
+        // ЦМ сегмента: prox + comRatio·(dist − prox); сагиттальная ориентация θ = atan2(Δy, Δx).
+        const cx = prox.x + dx * ratio;
+        const cy = prox.y + dy * ratio;
+        const cz = prox.z + dz * ratio;
+        const theta = Math.atan2(dy, dx);
+        // Сагиттальный момент инерции относительно ЦМ: de Leva 1996, антропометрическая длина сегмента.
+        const inertiaVal = segmentInertias[s];
+        if (
+          !Number.isFinite(cx) ||
+          !Number.isFinite(cy) ||
+          !Number.isFinite(cz) ||
+          !Number.isFinite(theta) ||
+          !Number.isFinite(inertiaVal)
+        ) {
+          valid = false;
+          break;
+        }
+        com.push({ x: cx, y: cy, z: cz });
+        thetaRaw.push(theta);
+        inertia.push(inertiaVal);
+      }
+      if (!valid) continue;
+      states.push({ phasePct: c.phase, tSec: t, positions, com, thetaRaw, inertia });
+      prevT = t;
+    }
+
+    const n = states.length;
+    if (n === 0) return makeEmpty(durationSecRaw);
+    const times = states.map((s) => s.tSec);
+
+    // Ускорения ЦМ сегментов (x/y/z) и угловые ускорения α (развёрнутый угол: минимальный шаг
+    // atan2(sin Δ, cos Δ) между соседними кадрами — без скачков ±π).
+    const accX: number[][] = [];
+    const accY: number[][] = [];
+    const accZ: number[][] = [];
+    const alphaSeries: number[][] = [];
+    for (let s = 0; s < DYNAMICS_SEGMENTS.length; s++) {
+      const xs = states.map((f) => f.com[s].x);
+      const ys = states.map((f) => f.com[s].y);
+      const zs = states.map((f) => f.com[s].z);
+      const thetaUnwrapped: number[] = [];
+      let prev = 0;
+      for (let i = 0; i < n; i++) {
+        const raw = states[i].thetaRaw[s];
+        prev = i === 0 ? raw : prev + Math.atan2(Math.sin(raw - prev), Math.cos(raw - prev));
+        thetaUnwrapped.push(prev);
+      }
+      accX.push(secondDerivativeSeries(xs, times));
+      accY.push(secondDerivativeSeries(ys, times));
+      accZ.push(secondDerivativeSeries(zs, times));
+      alphaSeries.push(secondDerivativeSeries(thetaUnwrapped, times));
+    }
+
+    const accMap = new Map<string, DynamicsJointAccumulator>();
+    for (const jointId of GRAVITY_JOINT_ORDER) {
+      for (const side of GRAVITY_SIDES) {
+        accMap.set(`${jointId}\u0000${side}`, {
+          bestAbs: 0,
+          peakPhase: 0,
+          hasPeak: false,
+          sumAbsG: 0,
+          sumAbsT: 0,
+          sumAbsR: 0,
+          count: 0,
+        });
+      }
+    }
+
+    const outFrames: FullBodyDynamicsFrame[] = [];
+    let hasGrf = false;
+    let peakGrfMagnitude = 0;
+    let peakGrfVertical = 0;
+    let peakGrfPhase = 0;
+    let comAccelPeak = 0;
+    let hasCop = false;
+    let minCop = 0;
+    let maxCop = 0;
+
+    for (let i = 0; i < n; i++) {
+      const state = states[i];
+      let finite = true;
+      for (let s = 0; s < DYNAMICS_SEGMENTS.length; s++) {
+        if (
+          !Number.isFinite(accX[s][i]) ||
+          !Number.isFinite(accY[s][i]) ||
+          !Number.isFinite(accZ[s][i]) ||
+          !Number.isFinite(alphaSeries[s][i])
+        ) {
+          finite = false;
+          break;
+        }
+      }
+      if (!finite) continue;
+
+      // GRF: F_ext = Σ m_s·(a_s − g_vec), g_vec = (0, −GRAVITY, 0) → F_y = Σ m_s·(a_y + g).
+      const segFx = new Array<number>(DYNAMICS_SEGMENTS.length);
+      const segFy = new Array<number>(DYNAMICS_SEGMENTS.length);
+      let fx = 0;
+      let fy = 0;
+      let fz = 0;
+      let sumAx = 0;
+      let sumAy = 0;
+      let sumAz = 0;
+      for (let s = 0; s < DYNAMICS_SEGMENTS.length; s++) {
+        const m = segmentMasses[s];
+        const ax = accX[s][i];
+        const ay = accY[s][i];
+        const az = accZ[s][i];
+        segFx[s] = m * ax;
+        segFy[s] = m * (ay + GRAVITY);
+        fx += segFx[s];
+        fy += segFy[s];
+        fz += m * az;
+        sumAx += m * ax;
+        sumAy += m * ay;
+        sumAz += m * az;
+      }
+      if (!Number.isFinite(fx) || !Number.isFinite(fy) || !Number.isFinite(fz)) continue;
+      const grfMag = Math.hypot(fx, fy, fz);
+      if (!Number.isFinite(grfMag)) continue;
+
+      // CoP: баланс момента импульса относительно начала координат, сагиттальная ось z:
+      // τ_z = dH_z/dt = Σ [(r_s × m_s(a_s − g))_z + I_s·α_s], (r × F)_z = r_x·F_y − r_y·F_x;
+      // момент GRF в точке (x_p, 0) равен x_p·F_y ⇒ x_p = τ_z / F_y.
+      let tauZ = 0;
+      for (let s = 0; s < DYNAMICS_SEGMENTS.length; s++) {
+        const r = state.com[s];
+        tauZ += r.x * segFy[s] - r.y * segFx[s] + state.inertia[s] * alphaSeries[s][i];
+      }
+      if (!Number.isFinite(tauZ)) continue;
+      let copX: number | null = null;
+      if (Math.abs(fy) >= 1e-6) {
+        const candidate = tauZ / fy;
+        if (Number.isFinite(candidate)) copX = candidate;
+      }
+
+      // Пик — строго больше с относительным допуском 1e-9: равные (в пределах float-шума) кадры
+      // не перебивают первый, поэтому фаза пика детерминирована и не зависит от порядка округлений.
+      if (!hasGrf) {
+        hasGrf = true;
+        peakGrfMagnitude = grfMag;
+        peakGrfVertical = fy;
+        peakGrfPhase = state.phasePct;
+      } else {
+        if (grfMag > peakGrfMagnitude + 1e-9 * Math.max(1, peakGrfMagnitude)) {
+          peakGrfMagnitude = grfMag;
+          peakGrfPhase = state.phasePct;
+        }
+        if (fy > peakGrfVertical + 1e-9 * Math.max(1, Math.abs(peakGrfVertical))) peakGrfVertical = fy;
+      }
+      if (totalMass > 0) {
+        // a_com = Σ m_s·a_s / M (масса Σ m_s нормирована de Leva).
+        const aMag = Math.hypot(sumAx / totalMass, sumAy / totalMass, sumAz / totalMass);
+        if (Number.isFinite(aMag) && aMag > comAccelPeak) comAccelPeak = aMag;
+      }
+      if (copX !== null) {
+        if (!hasCop) {
+          hasCop = true;
+          minCop = copX;
+          maxCop = copX;
+        } else {
+          if (copX < minCop) minCop = copX;
+          if (copX > maxCop) maxCop = copX;
+        }
+      }
+
+      // Моменты 12 суставов: дистальная цепь, сагиттальная ось z:
+      // M_j = Σ_s [ ((r_s − r_j) × m_s·(a_s − g))_z + I_s·α_s ] = G_j + T_j + R_j,
+      // где G_j = Σ m_s·g·(x_s − x_j), T_j = Σ [(r_s − r_j) × m_s·a_s]_z, R_j = Σ I_s·α_s.
+      // В статике (a = 0, α = 0) |G_j| совпадает со статическим моментом summarizeFullBodyGravity.
+      for (const jointId of GRAVITY_JOINT_ORDER) {
+        const chain = chains[jointId];
+        for (const side of GRAVITY_SIDES) {
+          const acc = accMap.get(`${jointId}\u0000${side}`);
+          if (!acc) continue;
+          const jointPos = state.positions.get(`${jointId}\u0000${side}`);
+          if (!jointPos) continue;
+          let gPart = 0;
+          let tPart = 0;
+          let rPart = 0;
+          let ok = true;
+          for (const link of chain.links) {
+            const idx = DYNAMICS_SEGMENT_INDEX.get(`${link.segment}\u0000${side}`);
+            if (idx === undefined) {
+              ok = false;
+              break;
+            }
+            const m = segmentMasses[idx];
+            const r = state.com[idx];
+            const ax = accX[idx][i];
+            const ay = accY[idx][i];
+            const rx = r.x - jointPos.x;
+            const ry = r.y - jointPos.y;
+            gPart += rx * (m * GRAVITY);
+            tPart += rx * (m * ay) - ry * (m * ax);
+            rPart += state.inertia[idx] * alphaSeries[idx][i];
+            if (!Number.isFinite(gPart) || !Number.isFinite(tPart) || !Number.isFinite(rPart)) {
+              ok = false;
+              break;
+            }
+          }
+          if (!ok) continue;
+          const moment = gPart + tPart + rPart;
+          if (!Number.isFinite(moment)) continue;
+          const absMoment = Math.abs(moment);
+          acc.count += 1;
+          acc.sumAbsG += Math.abs(gPart);
+          acc.sumAbsT += Math.abs(tPart);
+          acc.sumAbsR += Math.abs(rPart);
+          if (!acc.hasPeak || absMoment > acc.bestAbs + 1e-9 * Math.max(1, acc.bestAbs)) {
+            acc.hasPeak = true;
+            acc.bestAbs = absMoment;
+            acc.peakPhase = state.phasePct;
+          }
+        }
+      }
+
+      outFrames.push({
+        phasePct: roundGravity3(state.phasePct),
+        tSec: roundGravity3(state.tSec),
+        grfN: { x: roundGravity3(fx), y: roundGravity3(fy), z: roundGravity3(fz) },
+        copXM: copX === null ? null : roundGravity3(copX),
+      });
+    }
+
+    return {
+      framesAnalyzed: outFrames.length,
+      durationSec: roundGravity3(durationSecRaw),
+      peakGrfN: hasGrf ? roundGravity3(peakGrfMagnitude) : 0,
+      peakGrfVerticalN: hasGrf ? roundGravity3(peakGrfVertical) : 0,
+      peakGrfPhasePct: hasGrf ? roundGravity3(peakGrfPhase) : 0,
+      comAccelPeakMps2: roundGravity3(comAccelPeak),
+      copXRangeM: hasCop ? roundGravity3(maxCop - minCop) : 0,
+      joints: buildDynamicsJointRows(distalMasses, accMap),
+      frames: outFrames,
+      noteRu: DYNAMICS_NOTE_RU,
+    };
+  } catch {
+    return makeEmpty(1);
+  }
 }
 
 // ── Описательные кинематические метрики по кривой (без норм и порогов) ───────

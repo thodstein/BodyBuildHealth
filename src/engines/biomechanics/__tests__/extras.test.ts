@@ -3,11 +3,13 @@ import {
   buildAutoregApplyPayload,
   buildClosedLoopContract,
   buildVolumeApplyPayload,
+  BUNDLE_GROUP_TO_PLANNER_MUSCLE,
   CLOSED_LOOP_CONTRACT_KEY,
   closedLoopSummaryLines,
   readClosedLoopContract,
   saveClosedLoopContract,
 } from '../closed-loop';
+import { FULL_BODY_MUSCLES } from '../full-body';
 import { LiveVbtTracker, liveGuardState, mergeThermalStatus, thermalStatusFromLatency } from '../live';
 import { mapAndroidThermalStatus, readThermalStatus } from '../../../core/thermal-native';
 import { estimateRootOffsetModel, modelLandmarksFromWorld } from '../kinematics';
@@ -108,6 +110,53 @@ describe('Closed-Loop planner contract (ТЗ 7.8)', () => {
       autoregulation: null,
     });
     expect(buildVolumeApplyPayload(empty)).toBeNull();
+  });
+
+  it('покрывает все 28 групп полного тела (вкл. proposed) и не сваливает новые группы в core', () => {
+    const groups = new Set(FULL_BODY_MUSCLES.map((m) => m.groupId));
+    expect(groups.size).toBe(28);
+    for (const g of groups) {
+      expect(BUNDLE_GROUP_TO_PLANNER_MUSCLE[g], `group ${g}`).toBeTruthy();
+    }
+    const allowed = new Set(['legs', 'chest', 'back', 'shoulders', 'arms', 'triceps', 'calves', 'core']);
+    for (const target of Object.values(BUNDLE_GROUP_TO_PLANNER_MUSCLE)) expect(allowed.has(target)).toBe(true);
+    expect(BUNDLE_GROUP_TO_PLANNER_MUSCLE.forearm).toBe('arms');
+    expect(BUNDLE_GROUP_TO_PLANNER_MUSCLE.rotator_cuff).toBe('shoulders');
+    expect(BUNDLE_GROUP_TO_PLANNER_MUSCLE.deep_spine).toBe('back');
+    expect(BUNDLE_GROUP_TO_PLANNER_MUSCLE.hip_flexors).toBe('legs');
+    expect(BUNDLE_GROUP_TO_PLANNER_MUSCLE.lower_leg).toBe('calves');
+    expect(BUNDLE_GROUP_TO_PLANNER_MUSCLE.abdominals).toBe('core');
+
+    // Новые пучки (proposed-группы) из каталога полного тела распределяются по целевым мышцам планировщика.
+    const newGroups: BiomechLoopSummary = {
+      ...summary,
+      weeklyBundleTonnageKg: {
+        rectus_abdominis: 80, // abdominals → core
+        multifidus: 40, // deep_spine → back
+        supraspinatus: 60, // rotator_cuff → shoulders
+        brachioradialis: 30, // forearm → arms
+        iliopsoas: 50, // hip_flexors → legs
+        fibularis_longus: 20, // lower_leg → calves
+        masseter: 10, // mastication → core
+      },
+      autoregulation: null,
+    };
+    const c = buildClosedLoopContract(newGroups);
+    expect(c.perMuscleTonnageKg).toEqual({
+      core: 90,
+      back: 40,
+      shoulders: 60,
+      arms: 30,
+      legs: 50,
+      calves: 20,
+    });
+    expect(c.muscleSharePct.core).toBeCloseTo(31.0, 1);
+    expect(c.muscleSharePct.shoulders).toBeCloseTo(20.7, 1);
+    expect(c.muscleSharePct.legs).toBeCloseTo(17.2, 1);
+    for (const sets of Object.values(c.equivalentWeeklySets)) {
+      expect(sets).toBeGreaterThanOrEqual(4);
+      expect(sets).toBeLessThanOrEqual(18);
+    }
   });
 });
 

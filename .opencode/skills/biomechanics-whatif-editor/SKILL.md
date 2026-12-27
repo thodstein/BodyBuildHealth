@@ -1,6 +1,6 @@
 ---
 name: biomechanics-whatif-editor
-description: 'Видео-редактор техники «Факт → Правка» (Video What-If Studio) в биомеханике BodyBuildHealth: 2-слойная модель OriginalTrack + EditedTrackDelta по PTS/кадру, 2D-манипуляторы (локти/плечи/запястья, колени/бёдра, таз/позвоночник, стопы/каблук, сплайн грифа 3–5 узлов), повороты звеньев с ROM Clamping и сохранением длин, Gaussian Temporal Blending (σ = 0.25·T_phase; кадр/фаза/подход), панель MuscleDeltaList (топ-4 + полная таблица, было % → стало %, ±Δ%, ±Δ Н·м) и ErrorDiff, ≤16 мс на пересчёт, JSON-ориентир biomechanics.whatif.v1. Используй при правках src/engines/biomechanics/video-whatif.ts, UI «Править технику (What-If)» в BiomechanicsVideoPanel/Stage, тестов и бенчмарков onDrag.'
+description: 'Видео-редактор техники «Факт → Правка» (Video What-If Studio) в биомеханике BodyBuildHealth: 2-слойная модель OriginalTrack + EditedTrackDelta по PTS/кадру, 2D-манипуляторы (локти/плечи/запястья, колени/бёдра, таз/позвоночник, стопы/каблук, сплайн грифа 3–5 узлов), повороты звеньев с ROM Clamping и сохранением длин, Gaussian Temporal Blending (σ = 0.25·T_phase; кадр/фаза/подход), панель MuscleDeltaList (топ-4 + полная таблица, было % → стало %, ±Δ%, ±Δ Н·м) и ErrorDiff, ≤16 мс на пересчёт, JSON-ориентир biomechanics.whatif.v1; замкнутая цепь Two-Bone IK (closedChainIk — кисти на грифе, стопы на полу, residualCm/reachClamped). Используй при правках src/engines/biomechanics/video-whatif.ts, UI «Править технику (What-If)» в BiomechanicsVideoPanel/Stage, тестов и бенчмарков onDrag.'
 ---
 
 # Biomechanics What-If Editor — «Факт → Правка» поверх видео (Video What-If Studio)
@@ -206,9 +206,10 @@ anchorFrameIndex, tMs, anchorTMs, phaseDurationSec })`; `weight` округля�
    с ROM; предплечье/кисть — stack/wrist), ноги (ТБС/колено — сгибание с ROM; вальгус — разведение
    коленей; голеностоп/пятка — подъём/опускание). Каждый кламп пишется в `romClamped`.
    Это 2D-кинематика на поворотах с сохранением длин; аналитический `solveTwoBoneIK` из
-   `kinematics.ts` (закон косинусов + pole vector) используется в ретаргетинге/приседе, а полный
-   каскадный Two-Bone IK/FABRIK по замкнутой цепи в `video-whatif.ts` **не заявлять** — при
-   необходимости оформлять как `requiresEngineExtension`.
+   `kinematics.ts` (закон косинусов + pole vector) используется в ретаргетинге/приседе; **итерация 12:**
+   замкнутая цепь `closedChainIk` + `solveTwoBoneIk2D` (Two-Bone IK — эквивалент FABRIK 2 звеньев, 2D)
+   в `video-whatif.ts` — см. раздел «Замкнутая цепь»; полный 3D-каскадный FABRIK/многосегментную
+   замкнутую цепь **не заявлять** — оформлять как `requiresEngineExtension`.
 5. **Углы.** `measureAngles` по факту и по правке: `elbowLeft/Right`, `shoulder…`, `hip…`, `knee…`,
    `ankle…`, `trunkFromVertical`, `elbowFlare…`, `forearmStack…`, `wristDeviation…`.
 6. **Моменты.** `computeMoments` — статические моменты силы тяжести `Σ m·g·|x_сегмента − x_сустава|`
@@ -368,9 +369,30 @@ anchorTMs, exerciseSlug, result })` → сохранить в сессии (`edi
     (например, `elbows_tucked` → `elbowFlareDeg: -25`), неизвестный id не падает.
 11. **Σ `relativeSharePct` = 100.0 ± 0.1** на `feasible`-кадре; `muscles`/`topMuscles` отсортированы
     корректно; `errors.resolved`/`introduced` — непересекающиеся подмножества активных кодов.
-12. **UI:** `biomechanics-video-whatif.test.tsx` (7) + `biomechanics-video-studio.test.tsx` (6 табов) — переключатель What-If, drag-слайдер
+12. **UI:** `biomechanics-video-whatif.test.tsx` (9) + `biomechanics-video-studio.test.tsx` (6 табов) — переключатель What-If, drag-слайдер
     меняет числа панели, Ghost/подсветка, сохранение/загрузка target cue, сброс, disabled-состояния,
     честное пустое состояние без позы (`feasible: false`).
+
+## Замкнутая цепь (Two-Bone IK, итерация 12)
+
+- Флаг `closedChainIk: boolean` в `VideoWhatIfEdits` (default `false`, clamp `=== true`, входит в счётчик правок,
+  JSON/пресеты/Gaussian): включает 2D-замкнутую кинематическую цепь.
+- `solveTwoBoneIk2D` (экспорт) — аналитический 2-bone IK (эквивалент FABRIK для двух звеньев): пересечение
+  окружностей L1/L2, выбор локтя/колена ближе к текущему, reach-clamp `[|L1−L2|+ε, L1+L2−ε]`; длины звеньев
+  сохраняются (проверка <1e-6).
+- Цели: кисти — каждая со своим смещением от точки грифа: `barDeltaPx` = `barOffsetX/Y` + сплайн на `phasePct`
+  (фактовое запястье + `barDeltaPx`; хват сохраняется, в т.ч. во фронтальной проекции и без трека грифа
+  `barPx=null`, где `barDeltaPx` — только смещение/сплайн); стопы — позиция голеностопа после stance-width и до
+  hip/knee-поворотов («стопы на полу»).
+- Результат: `VideoWhatIfResult.closedChain = { enabled, armsSolved, legsSolved, residualCm, reachClamped }`;
+  углы/моменты/ErrorDiff считаются уже по IK-позе; `WHATIF_CLOSED_CHAIN_NOTE_RU` честно фиксирует: 2D, без
+  3D-кинематики и реакций в суставах замкнутой цепи; `residualCm > 0` = цель недостижима (кламп по вылету: снаружи `[|L1−L2|+ε, L1+L2−ε]`, включая мёртвую зону).
+- UI: кнопка `whatif-closed-chain` (`aria-pressed`) и строка `whatif-ik-info` в `BiomechanicsVideoWhatIfPanel`;
+  reset/undo/redo и сохранение ориентира работают как с обычной правкой.
+- Тесты: `video-whatif.test.ts` (39, +11: +7 база, +4 регрессии ревью; default off; торс → кисти на грифе; колено → стопы на опоре;
+  недостижимый гриф +30 см → кламп/невязка; clamp/JSON/phase; детерминизм/immutability/`feasible=false`;
+  бенчмарк с флагом); `biomechanics-video-whatif.test.tsx` (9, +2: тумблер/счётчик/info/summary/note/reset;
+  undo/redo/сохранение/экспорт).
 
 ## Честные границы и частые ошибки
 
