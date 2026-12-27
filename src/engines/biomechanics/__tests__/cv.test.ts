@@ -43,6 +43,44 @@ const ANTHRO = defaultAnthropometry({ heightCm: 178, bodyWeightKg: 82, sex: 'MAL
 const SQUAT = getExerciseBySlug('barbell_back_squat_high_bar')!;
 const BENCH = getExerciseBySlug('barbell_bench_press_flat')!;
 
+const FULLBODY_CSV_COLUMNS = [
+  'fullbody_head_tilt_deg',
+  'fullbody_shoulder_tilt_deg',
+  'fullbody_pelvic_tilt_deg',
+  'fullbody_trunk_lateral_lean_deg',
+  'fullbody_knee_asymmetry_deg',
+  'fullbody_hip_asymmetry_deg',
+] as const;
+
+/** Минимальный RFC-4180-парсер строки CSV (кавычки/удвоенные кавычки) — для подсчёта колонок. */
+function parseCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else if (ch === '"') {
+        quoted = false;
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      quoted = true;
+    } else if (ch === ',') {
+      out.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
 describe('hybrid bar tracker: Hough + Lucas-Kanade + Kalman + calibration', () => {
   it('detects a 45 cm plate via Hough Circles and calibrates cm/px', () => {
     const img = makeDiscImageData(320, 240, 160, 120, 22);
@@ -183,8 +221,14 @@ describe('Video analysis pipeline: synthetic tracks (DoD-8/9/10)', () => {
     expect(res.validity.kneeValgus).toBe('N/A');
     expect(res.telemetryRows.length).toBe(res.frames.length);
     const csv = telemetryRowsToCsv(res.telemetryRows);
-    expect(csv.split('\n')[0]).toBe(telemetryCsvHeader());
-    expect(csv.split('\n').length).toBe(res.frames.length + 1);
+    const csvLines = csv.split('\n');
+    const headerCols = parseCsvLine(csvLines[0]);
+    expect(csvLines[0]).toBe(telemetryCsvHeader());
+    expect(csvLines.length).toBe(res.frames.length + 1);
+    // 6 колонок описательных метрик полного тела добавлены в конец заголовка (итерация 14).
+    expect(headerCols.slice(-6)).toEqual([...FULLBODY_CSV_COLUMNS]);
+    expect(headerCols).toHaveLength(15 + FULLBODY_CSV_COLUMNS.length);
+    for (const line of csvLines) expect(parseCsvLine(line)).toHaveLength(headerCols.length);
   });
 
   it('diagonal 30° camera is auto-detected and sagittal metrics marked low precision', () => {
@@ -647,5 +691,93 @@ describe('CV full-body descriptive metrics (2D MediaPipe-33, без порого
     expect(resNoPose.fullBodyMetrics.meanAbs).toEqual(allNull);
     expect(resNoPose.fullBodyMetrics.maxAbs).toEqual(allNull);
     expect(resNoPose.fullBodyMetrics.noteRu).toMatch(/не диагноз/);
+  });
+
+  it('telemetry rows/CSV: fullbody_* mirror per-frame metrics (null → "", finite → number), no landmarks → nulls/empty, deterministic and non-mutating', () => {
+    resetCvPipelineCaches();
+    const track = generateSquatTrack({ variant: 'ideal', durationMs: 2000, fps: 10 });
+    const dy = 0.002;
+    const tilted = track.frames.map((f) => ({
+      ...f,
+      landmarks: (f.landmarks ?? []).map((l, idx) => (idx === 12 ? { ...l, y: l.y + dy } : { ...l })),
+    }));
+    const inputSnapshot = JSON.stringify(tilted);
+    const run = () =>
+      analyzeVideoSamples(tilted, {
+        exercise: SQUAT,
+        anthropometry: ANTHRO,
+        loadKg: 100,
+        discipline: 'BODYBUILDING',
+        plane: 'SAGITTAL',
+        calibration: { mode: 'height', pixelHeight: 400 },
+        side: 'LEFT',
+      });
+    const res = run();
+    // Детерминизм и отсутствие мутации входных кадров.
+    const res2 = run();
+    expect(res2.telemetryRows).toEqual(res.telemetryRows);
+    expect(telemetryRowsToCsv(res2.telemetryRows)).toBe(telemetryRowsToCsv(res.telemetryRows));
+    expect(JSON.stringify(tilted)).toBe(inputSnapshot);
+    expect(res.telemetryRows.length).toBe(res.frames.length);
+
+    const header = telemetryCsvHeader().split(',');
+    expect(header.slice(-6)).toEqual([...FULLBODY_CSV_COLUMNS]);
+    const lines = telemetryRowsToCsv(res.telemetryRows).split('\n');
+    expect(lines[0]).toBe(telemetryCsvHeader());
+    const fields = [
+      ['fullbody_head_tilt_deg', 'headTiltDeg'],
+      ['fullbody_shoulder_tilt_deg', 'shoulderTiltDeg'],
+      ['fullbody_pelvic_tilt_deg', 'pelvicTiltDeg'],
+      ['fullbody_trunk_lateral_lean_deg', 'trunkLateralLeanDeg'],
+      ['fullbody_knee_asymmetry_deg', 'kneeAsymmetryDeg'],
+      ['fullbody_hip_asymmetry_deg', 'hipAsymmetryDeg'],
+    ] as const;
+    let sawFinite = 0;
+    let sawNull = 0;
+    for (let i = 0; i < res.telemetryRows.length; i++) {
+      const row = res.telemetryRows[i];
+      const fb = res.frames[i].fullBodyMetrics!;
+      const cells = parseCsvLine(lines[i + 1]);
+      expect(cells.length).toBe(header.length);
+      for (let k = 0; k < fields.length; k++) {
+        const [rowKey, fbKey] = fields[k];
+        const expected = fb[fbKey];
+        expect(row[rowKey]).toBe(expected);
+        if (expected === null) {
+          sawNull += 1;
+          expect(cells[header.length - 6 + k]).toBe('');
+        } else {
+          expect(Number.isFinite(expected)).toBe(true);
+          sawFinite += 1;
+          expect(cells[header.length - 6 + k]).toBe(String(expected));
+        }
+      }
+    }
+    // Сагиттальный синтетический трек: уши совпадают (headTilt = null), плечи/ТБС/асимметрии — конечные числа.
+    expect(sawNull).toBeGreaterThan(0);
+    expect(sawFinite).toBeGreaterThan(0);
+    expect(res.telemetryRows[0].fullbody_shoulder_tilt_deg).not.toBeNull();
+
+    // Кадры без landmarks → все 6 полей null, в CSV — пустые ячейки (без выдуманных нулей).
+    resetCvPipelineCaches();
+    const noPose = track.frames
+      .slice(0, 5)
+      .map((f) => ({ tMs: f.tMs, width: f.width, height: f.height, barPx: f.barPx }));
+    const resNoPose = analyzeVideoSamples(noPose, {
+      exercise: SQUAT,
+      anthropometry: ANTHRO,
+      loadKg: 100,
+      discipline: 'BODYBUILDING',
+      calibration: { mode: 'height', pixelHeight: 400 },
+    });
+    const linesNoPose = telemetryRowsToCsv(resNoPose.telemetryRows).split('\n');
+    expect(resNoPose.telemetryRows.length).toBe(resNoPose.frames.length);
+    for (let i = 0; i < resNoPose.telemetryRows.length; i++) {
+      const row = resNoPose.telemetryRows[i];
+      const cells = parseCsvLine(linesNoPose[i + 1]);
+      expect(cells.length).toBe(header.length);
+      for (const [rowKey] of fields) expect(row[rowKey]).toBeNull();
+      expect(cells.slice(-6)).toEqual(['', '', '', '', '', '']);
+    }
   });
 });

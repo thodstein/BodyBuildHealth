@@ -230,9 +230,9 @@ activationNorm?, tensionNorm?, role? }] }`; из Hub не передаётся),
    ~540 КБ / 4.2 с).
 3. Производительность 3D на программном SwiftShader эмулятора ~9 FPS при полной сцене; на GPU/в
    split-режиме 59–61 FPS. ~1.03M треуг. HQ-анатомии — FPS/RAM на физическом GPU/Android не измерялись.
-4. Покрытие ≥85% не измерялось инструментом; тестовый набор — 23 файла / 450 тестов (движок 11/265: clip-edit 15, core 17, cv 22, engine 34, extras 9, full-body 50, full-body-rig 4, motion-specs 6, poses 49, review-fixes 20, video-whatif 39;
-   UI 12/185: clip-editor 8, biomechanics-i18n 9, lab-hub 21, media-library 8, motion-sim 26, open-anatomy 15, poses-panel 46, talktofit 7, talktofit-player 7, video-studio 25, video-whatif 9, video-lab-hub 4; последний прогон
-   фиксирует lead в отчёте; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450).
+4. Покрытие ≥85% не измерялось инструментом; тестовый набор — 23 файла / 460 тестов (движок 11/266: clip-edit 15, core 17, cv 23, engine 34, extras 9, full-body 50, full-body-rig 4, motion-specs 6, poses 49, review-fixes 20, video-whatif 39;
+   UI 12/194: clip-editor 8, biomechanics-i18n 9, lab-hub 21, media-library 8, motion-sim 33, open-anatomy 15, poses-panel 46, talktofit 7, talktofit-player 7, video-studio 27, video-whatif 9, video-lab-hub 4; последний прогон
+   фиксирует lead в отчёте; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460).
 5. Релизная подпись APK/AAB и iOS-сборка — только через CI (`.github/workflows/android-apk.yml`,
    `ios-build.yml`), не локально.
 6. Guard (Rust CLI `tools/he-verify`, 58 prod-файлов: 35 TS движка (вкл. 4 файла `talktofit-player/`, `clip-edit.ts`, `video-whatif.ts`) включая `poses.ts`/`index.ts` + 16
@@ -248,7 +248,7 @@ activationNorm?, tensionNorm?, role? }] }`; из Hub не передаётся),
    опциональной «Кинематике» на синтетическом риге; `Biomechanics3DView` (режим `exercise`) по-прежнему
    ставит позу/силы из legacy `SimulationFrame`. `verify:biomechanics` и `test:biomechanics` — обязательные
    замки при каждом расширении.
-8. Проверки: `npm run test:biomechanics` → `Test Files 23 passed (23)`, `Tests 450 passed (450)`;
+8. Проверки: `npm run test:biomechanics` → `Test Files 23 passed (23)`, `Tests 460 passed (460)`;
    `npm run type-check` = `tsgo --noEmit` (exit 0); `npm run type-check:tests` — 3 чужие ошибки в
    arm-тестах (`arm-variants.test.ts` 1, `arm-top-tier-residuals-2026-12-26.test.tsx` 2), наши файлы 0;
    `npm run verify:biomechanics` / `verify:apk-design` — OK (58 prod + HQ-валидация); валидатор `straight-punch` — OK;
@@ -259,7 +259,7 @@ activationNorm?, tensionNorm?, role? }] }`; из Hub не передаётся),
 ## 6. Источники фактов
 
 - `docs/biomechanics-execution-report.md` (отчёт: стек, guard, APK, риски; тесты: итерация 2 — 89,
-  после UI-волны — 9/129, финально — 23 файла / 450 тестов; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450).
+  после UI-волны — 9/129, финально — 23 файла / 460 тестов; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460).
 - `docs/BIOMECHANICS-REFERENCES-QUALITY-AUDIT-2026-12-25.md` (аудит референсов: `DeekFit/DeekWeb` —
   Dart HTTP-клиент, не фитнес; `BODYBUILDING-POSES-DETECTION` — Python/CV-прототип; `workout-free`
   отклонён).

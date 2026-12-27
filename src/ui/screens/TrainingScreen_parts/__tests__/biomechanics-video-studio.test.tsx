@@ -1,7 +1,8 @@
 import React from 'react';
-import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BiomechanicsVideoPanel, recordBurnInCanvas } from '../BiomechanicsVideoPanel';
+import { setLocale } from '../BiomechanicsI18n';
 import { BiomechanicsVideoStage } from '../BiomechanicsVideoStage';
 import {
   computeOverlayAngles,
@@ -1445,5 +1446,230 @@ describe('BiomechanicsVideoPanel — отмена анализа при скры
       else (HTMLCanvasElement.prototype as unknown as { captureStream: unknown }).captureStream = origCapture;
       HTMLCanvasElement.prototype.getContext = origGetCtx;
     }
+  });
+});
+
+describe('BiomechanicsVideoPanel — RU/EN слой CV-студии', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    cleanup();
+    setLocale('ru');
+    localStorage.clear();
+  });
+
+  it('EN до рендера: крошки/тулбар/демо/табы/пустые состояния/aria и дисклеймер переведены, data-testid и офлайн-инварианты прежние', () => {
+    localStorage.setItem('he_locale_v1', 'en');
+    setLocale('en');
+    const props = buildProps();
+    const { container } = render(<BiomechanicsVideoPanel {...props} />);
+
+    const panel = screen.getByTestId('biomech-video-panel');
+    expect(panel.getAttribute('aria-label')).toBe(
+      'My video · Biomechanical video analysis (screening, not a diagnosis)',
+    );
+    const text = container.textContent ?? '';
+    expect(text).toContain('MY VIDEO');
+    expect(text).toContain('BIOMECHANICAL ANALYSIS');
+    expect(text).toContain('33 points');
+    expect(text).not.toContain('МОЁ ВИДЕО');
+    expect(text).not.toContain('БИОМЕХАНИЧЕСКИЙ РАЗБОР');
+    // Название упражнения — данные (name_ru), не переводится.
+    expect(text).toContain(props.exercise.name_ru);
+
+    // Табы: EN-подписи, роли/id/data-testid прежние.
+    const tabs = Array.from(container.querySelectorAll('[role="tab"]')) as HTMLButtonElement[];
+    expect(tabs.map((t) => t.textContent)).toEqual([
+      'Score',
+      'Defects',
+      'Metrics',
+      '3D Split-Screen',
+      'Edit (What-If)',
+      'Data',
+    ]);
+    expect(container.querySelectorAll('[role="tabpanel"]').length).toBe(6);
+    for (const t of tabs) {
+      expect(t.id).toMatch(/-tab-(score|defects|metrics|scene3d|whatif|data)$/);
+      expect(t.getAttribute('aria-controls')).toMatch(/-panel-(score|defects|metrics|scene3d|whatif|data)$/);
+    }
+    expect(screen.getByTestId('biomech-video-tab-score')).toBeTruthy();
+    expect(screen.getByTestId('biomech-video-tabpanel-score').hidden).toBe(false);
+
+    // Тулбар: EN-кнопки/aria/подписи полей.
+    expect(screen.getByTestId('biomech-video-analyze').textContent).toBe('▶ Analyze video');
+    expect(screen.getByTestId('biomech-video-demo-ideal').textContent).toBe('Reference');
+    expect(screen.getByTestId('biomech-video-demo-ideal').getAttribute('aria-label')).toBe('Demo: reference squat');
+    expect(screen.getByTestId('biomech-video-demo-wink').getAttribute('aria-label')).toBe('Demo: Butt Wink');
+    expect(screen.getByTestId('biomech-video-demo-frontal').textContent).toBe('Valgus');
+    expect(screen.getByTestId('biomech-video-demo-frontal').getAttribute('aria-label')).toBe(
+      'Demo: frontal knee valgus',
+    );
+    expect(screen.getByTestId('biomech-video-demo-bench').textContent).toBe('Bench · pause');
+    expect(screen.getByTestId('biomech-video-demo-bench').getAttribute('aria-label')).toBe('Demo: paused bench press');
+    expect(screen.getByLabelText('Working weight kg')).toBeTruthy();
+    expect(screen.getByLabelText('Change exercise').textContent).toBe('⟳ Next exercise');
+
+    // Статус по умолчанию и пустые состояния — EN.
+    expect(screen.getByTestId('biomech-video-status').textContent).toContain('Ready for analysis');
+    expect(screen.getByTestId('biomech-video-tabpanel-score').textContent).toContain(
+      'The result will appear after analysis',
+    );
+    expect(screen.getByTestId('biomech-video-frame-info').textContent).toBe('No frames loaded');
+    expect(screen.getByTestId('biomech-video-timeline').getAttribute('aria-label')).toBe(
+      'Frame-by-frame analysis timeline',
+    );
+    expect(screen.getByTestId('biomech-video-timeline').textContent).toContain('Analysis timeline');
+    expect(screen.getByTestId('biomech-video-timeline-slider').getAttribute('aria-label')).toBe('Telemetry frame');
+    expect(screen.getByTestId('biomech-video-play').getAttribute('aria-label')).toBe('Play');
+    expect(screen.getByTestId('biomech-video-play').textContent).toBe('▶ Play');
+    expect(screen.getByTestId('biomech-video-prev').textContent).toBe('−1 frame');
+    expect(screen.getByTestId('biomech-video-prev').getAttribute('aria-label')).toBe('Previous frame');
+    expect(screen.getByTestId('biomech-video-next').textContent).toBe('+1 frame');
+    expect(screen.getByTestId('biomech-video-next').getAttribute('aria-label')).toBe('Next frame');
+
+    // Вторичные карточки: EN-заголовки/кнопки и aria live-канваса.
+    expect(screen.getByTestId('biomech-dual-card').textContent).toContain('Second projection Side + Front (360°)');
+    expect(screen.getByTestId('biomech-dual-analyze').textContent).toBe('🧭 Analyze 2nd projection');
+    expect(screen.getByTestId('biomech-live-card').textContent).toContain('Live VBT · camera and audio biofeedback');
+    expect(screen.getByTestId('biomech-live-toggle').textContent).toBe('🎥 Live VBT (camera)');
+    expect(screen.getByTestId('biomech-live-canvas').getAttribute('aria-label')).toBe(
+      'Live VBT: camera frame with a crisp overlay of skeleton, angles and bar axis',
+    );
+    expect(screen.getByTestId('biomech-live-card').textContent).toContain('Guard: awaiting session');
+
+    // Дисклеймер EN без кириллицы.
+    const disclaimer = screen.getByTestId('biomech-video-disclaimer').textContent ?? '';
+    expect(disclaimer).toContain('Screening by pose and CV heuristics');
+    expect(disclaimer).not.toMatch(/[А-Яа-яЁё]/);
+
+    // Офлайн-инварианты и отсутствие результата — как в RU.
+    expect(screen.queryByTestId('biomech-video-result')).toBeNull();
+    expect(container.querySelector('select')).toBeNull();
+    expect(container.innerHTML).not.toMatch(/https?:\/\//i);
+  });
+
+  it('EN после демо: метрики/экспорт/дефекты/полное тело (n/a) переведены; движковые noteRu/вердикт/nameRu честно остаются RU; live-возврат в RU', async () => {
+    localStorage.setItem('he_locale_v1', 'en');
+    setLocale('en');
+    render(<BiomechanicsVideoPanel {...buildProps()} />);
+    fireEvent.click(screen.getByTestId('biomech-video-demo-wink'));
+    await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+    const play = screen.getByTestId('biomech-video-play');
+    if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+
+    // Статус: EN-шаблон панели + EN-подпись синтетического источника.
+    const status = screen.getByTestId('biomech-video-status').textContent ?? '';
+    expect(status).toMatch(/Synthetic: Butt Wink/);
+    expect(status).toMatch(/score \d+(\.\d+)?\/100/);
+    expect(status).toMatch(/reps: \d+/);
+
+    // Оценка: EN-кикер/подписи; вердикт и компоненты движка остаются RU (честная граница).
+    const result = screen.getByTestId('biomech-video-result');
+    expect(result.textContent).toContain('Coach verdict');
+    expect(result.textContent).toContain('score · ');
+    expect(result.textContent).toContain('View');
+    expect(result.textContent).toContain('Calibration');
+    expect(result.textContent).toContain('Occlusion');
+    expect(result.textContent).toContain('VBT summary');
+    expect(result.textContent).toContain('daily 1RM');
+    expect(result.textContent).toMatch(/[А-Яа-яЁё]/);
+
+    // Карточка полного тела: заголовок/шапка/6 строк EN, «н/д» → «n/a»; noteRu движка остаётся RU.
+    const card = screen.getByTestId('biomech-cv-full-body');
+    expect(card.textContent).toContain('Full body · descriptive measurements (no verdict)');
+    const fbTable = card.querySelector('[role="table"]') as HTMLElement;
+    expect(fbTable).toBeTruthy();
+    expect(fbTable.getAttribute('aria-label')).toBe('Mean and max absolute angle over 2D MediaPipe points, degrees');
+    for (const label of [
+      'Metric',
+      'mean',
+      'max',
+      'head tilt',
+      'shoulder tilt',
+      'pelvic tilt',
+      'trunk lateral lean',
+      'knee asymmetry',
+      'hip asymmetry',
+    ]) {
+      expect(fbTable.textContent).toContain(label);
+    }
+    expect(fbTable.textContent).not.toContain('наклон');
+    expect(fbTable.textContent).not.toContain('асимметрия');
+    expect(fbTable.textContent).toContain('n/a');
+    expect(screen.getByTestId('biomech-cv-full-body-note').textContent).toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('biomech-cv-fb-headTiltDeg').textContent).toContain('n/a');
+    expect(screen.getByTestId('biomech-cv-fb-headTiltDeg').textContent).not.toContain('н/д');
+
+    // Метрики: EN-заголовки/единицы; названия пучков (nameRu движка) остаются RU.
+    fireEvent.click(screen.getByTestId('biomech-video-tab-metrics'));
+    const metrics = screen.getByTestId('biomech-video-tabpanel-metrics').textContent ?? '';
+    expect(metrics).toContain('VBT and tempo');
+    expect(metrics).toContain('Peak power');
+    expect(metrics).toContain('Max drift');
+    expect(metrics).toContain('CoP, asymmetry and load distribution');
+    expect(metrics).toContain('CoP along the foot');
+    expect(metrics).toContain('Bundle activation (frame):');
+    expect(metrics).toMatch(/m\/s/);
+    expect(metrics).toMatch(/ W/);
+    expect(metrics).not.toContain('VBT и темп');
+    expect(metrics).not.toContain('Активация пучков');
+    expect(metrics).not.toMatch(/м\/с| Вт/);
+    expect(screen.getByTestId('biomech-frame-knee')).toBeTruthy();
+
+    // Данные: EN-кнопки экспорта/сохранения и aria ручной правки; data-testid прежние.
+    fireEvent.click(screen.getByTestId('biomech-video-tab-data'));
+    const dataPanel = screen.getByTestId('biomech-video-tabpanel-data');
+    expect(dataPanel.textContent).toContain('Manual micro-correction (Kinovea level)');
+    expect(dataPanel.textContent).toContain('Diary and export (local, offline)');
+    expect(screen.getByTestId('biomech-video-save').textContent).toBe('💾 Save to biomechanics diary');
+    expect(screen.getByTestId('biomech-export-csv').textContent).toBe('CSV telemetry');
+    expect(screen.getByTestId('biomech-export-json').textContent).toBe('JSON telemetry');
+    expect(screen.getByTestId('biomech-export-svg').textContent).toBe('SVG report');
+    expect(screen.getByTestId('biomech-export-pdf').textContent).toBe('PDF report');
+    expect(screen.getByTestId('biomech-export-png').textContent).toBe('PNG infographic');
+    expect(screen.getByTestId('biomech-export-video').textContent).toBe('Burn-in video (local)');
+    expect(screen.getByLabelText('Shift bar left')).toBeTruthy();
+    expect(screen.getByLabelText('Shift bar right')).toBeTruthy();
+    expect(screen.getByLabelText('Shift bar up')).toBeTruthy();
+    expect(screen.getByLabelText('Shift bar down')).toBeTruthy();
+    expect(screen.getByTestId('biomech-apply-correction').textContent).toMatch(/^Apply correction \(/);
+
+    // Дефекты: code/id и текст движка не переводятся; EN-мета (фаза/мс от начала разбора).
+    fireEvent.click(screen.getByTestId('biomech-video-tab-defects'));
+    const defectBtn = screen.getByTestId('biomech-defect-BUTT_WINK');
+    expect(defectBtn.textContent).toContain('BUTT_WINK');
+    expect(defectBtn.textContent).toMatch(/phase \d+%/);
+    expect(defectBtn.textContent).toMatch(/ms from analysis start/);
+
+    // Таймлайн: EN-кадр/легенда/подписи.
+    const timelineEl = screen.getByTestId('biomech-video-timeline');
+    const timeline = timelineEl.textContent ?? '';
+    expect(timeline).toMatch(/Frame \d+ \/ \d+/);
+    expect(timeline).toMatch(/\d+% phase\b/);
+    expect(timelineEl.querySelector('.bv-tl-legend')?.getAttribute('aria-label')).toBe('Timeline legend');
+    expect(timeline).toContain('eccentric');
+    expect(timeline).toContain('rep bottom');
+    expect(timeline).toContain('Bar speed');
+
+    // Live-переключение на RU: статические подписи возвращаются, data-testid на месте.
+    act(() => setLocale('ru'));
+    expect(Array.from(document.querySelectorAll('[role="tab"]')).map((t) => t.textContent)).toEqual([
+      'Оценка',
+      'Дефекты',
+      'Метрики',
+      '3D Split-Screen',
+      'Правка (What-If)',
+      'Данные',
+    ]);
+    expect(screen.getByTestId('biomech-export-csv').textContent).toBe('CSV телеметрия');
+    expect(screen.getByTestId('biomech-cv-full-body').textContent).toContain(
+      'Полное тело · описательные измерения (без вердикта)',
+    );
+    expect(screen.getByTestId('biomech-cv-fb-headTiltDeg').textContent).toContain('н/д');
+    expect(screen.getByTestId('biomech-video-play').textContent).toBe('▶ Воспроизвести');
+    expect(screen.getByTestId('biomech-video-save').textContent).toBe('💾 В дневник биомеханики');
+    expect(screen.getByLabelText('Сдвиг грифа вправо')).toBeTruthy();
   });
 });

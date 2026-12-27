@@ -244,6 +244,23 @@ export interface CvTelemetryRow {
   bar_velocity_mps: number;
   bar_power_w: number;
   muscle_activation_json: string;
+  /**
+   * Описательные метрики полного тела по кадру (итерация 14): значения из
+   * `CvTelemetryFrame.fullBodyMetrics` (уже округлены до 2 знаков в `computeCvFullBodyMetrics`).
+   * `null` — нет данных/точки не видны/линия вырождена (никогда не NaN; в CSV — пустая ячейка).
+   * Без порогов и вердикта; колонки CSV добавлены в конец после существующих.
+   */
+  fullbody_head_tilt_deg: number | null;
+  fullbody_shoulder_tilt_deg: number | null;
+  fullbody_pelvic_tilt_deg: number | null;
+  fullbody_trunk_lateral_lean_deg: number | null;
+  fullbody_knee_asymmetry_deg: number | null;
+  fullbody_hip_asymmetry_deg: number | null;
+}
+
+/** Конечное число или null (NaN/±Infinity/отсутствие → null; без выдуманных нулей). */
+function finiteNumberOrNull(v: number | null | undefined): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
 // ── Утилиты времени и сплайнов ──────────────────────────────────────────
@@ -1673,6 +1690,7 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
         : computedAngles[i]!.right
       : null;
     const vf = vbtFrameByT.get(fr.tMs);
+    const fb = fr.fullBodyMetrics;
     return {
       pts_ms: fr.tMs,
       bar_x_cm: round1(fr.barXCm),
@@ -1692,6 +1710,12 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
       muscle_activation_json: JSON.stringify(
         Object.fromEntries(Object.entries(fr.activations).map(([k, v]) => [k, Math.round(v * 100)])),
       ),
+      fullbody_head_tilt_deg: finiteNumberOrNull(fb?.headTiltDeg),
+      fullbody_shoulder_tilt_deg: finiteNumberOrNull(fb?.shoulderTiltDeg),
+      fullbody_pelvic_tilt_deg: finiteNumberOrNull(fb?.pelvicTiltDeg),
+      fullbody_trunk_lateral_lean_deg: finiteNumberOrNull(fb?.trunkLateralLeanDeg),
+      fullbody_knee_asymmetry_deg: finiteNumberOrNull(fb?.kneeAsymmetryDeg),
+      fullbody_hip_asymmetry_deg: finiteNumberOrNull(fb?.hipAsymmetryDeg),
     };
   });
 
@@ -1892,7 +1916,10 @@ export function applyManualCorrection(
   return applyManualCorrectionWithFrames(frames, opts, correction).result;
 }
 
-/** Экспорт одной строки телеметрии в CSV-заголовок/строку (для отчёта/аналитики). */
+/**
+ * Заголовок CSV телеметрии (для отчёта/аналитики). Порядок существующих колонок не меняется;
+ * 6 описательных метрик полного тела (`fullbody_*_deg`, итерация 14) добавлены в конец.
+ */
 export function telemetryCsvHeader(): string {
   return [
     'PTS_ms',
@@ -1910,6 +1937,12 @@ export function telemetryCsvHeader(): string {
     'bar_velocity_mps',
     'bar_power_w',
     'muscle_activation_pct_json',
+    'fullbody_head_tilt_deg',
+    'fullbody_shoulder_tilt_deg',
+    'fullbody_pelvic_tilt_deg',
+    'fullbody_trunk_lateral_lean_deg',
+    'fullbody_knee_asymmetry_deg',
+    'fullbody_hip_asymmetry_deg',
   ].join(',');
 }
 
@@ -1918,6 +1951,8 @@ export function telemetryRowsToCsv(rows: CvTelemetryRow[]): string {
     const s = String(v ?? '');
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
+  /** null/нечисловое → пустая ячейка, конечное число — как есть (уже округлено в движке). */
+  const numCell = (v: number | null | undefined): number | '' => finiteNumberOrNull(v) ?? '';
   return [
     telemetryCsvHeader(),
     ...rows.map((r) =>
@@ -1937,6 +1972,12 @@ export function telemetryRowsToCsv(rows: CvTelemetryRow[]): string {
         r.bar_velocity_mps,
         r.bar_power_w,
         r.muscle_activation_json,
+        numCell(r.fullbody_head_tilt_deg),
+        numCell(r.fullbody_shoulder_tilt_deg),
+        numCell(r.fullbody_pelvic_tilt_deg),
+        numCell(r.fullbody_trunk_lateral_lean_deg),
+        numCell(r.fullbody_knee_asymmetry_deg),
+        numCell(r.fullbody_hip_asymmetry_deg),
       ]
         .map(esc)
         .join(','),

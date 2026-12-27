@@ -61,6 +61,7 @@ import { planCompetitionAttempts } from '../../../engines/biomechanics/vbt';
 import { Biomechanics3DView } from './Biomechanics3DView';
 import { BiomechanicsVideoStage } from './BiomechanicsVideoStage';
 import { BiomechanicsVideoWhatIfPanel, type WhatIfEditNumericKey } from './BiomechanicsVideoWhatIfPanel';
+import { useBiomechT } from './BiomechanicsI18n';
 import {
   applyWhatIfPreset,
   buildWhatIfTargetCueJson,
@@ -498,6 +499,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   onSaved,
   active = true,
 }) => {
+  const { locale, L } = useBiomechT();
   const rehabActive = !!(rehab && (rehab.active ?? (rehab.zones?.length ?? 0) > 0));
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
@@ -606,6 +608,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     );
     return list.length >= 8 ? list : catalog;
   }, [catalog, discipline]);
+  const tabs = useMemo(() => VIDEO_TABS.map((t) => ({ ...t, label: L(t.label) })), [locale, L]);
 
   // prefers-reduced-motion: автоплей демо не запускаем, декоративные анимации в CSS отключены.
   useEffect(() => {
@@ -671,20 +674,26 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         else if (res.occlusion.occludedFrames > 0) setStatusMsg(`${sourceLabel}: ${res.occlusion.message}`);
         else
           setStatusMsg(
-            `${sourceLabel}: оценка ${res.score.total}/100 (${res.score.grade}), повторов: ${res.vbt.reps.length}` +
-              (worldCount > 0 ? `, 3D world_landmarks: ${worldCount}/${frames.length} (ретаргетинг активен)` : ''),
+            `${sourceLabel}: ${L(
+              `оценка ${res.score.total}/100 (${res.score.grade}), повторов: ${res.vbt.reps.length}`,
+              `score ${res.score.total}/100 (${res.score.grade}), reps: ${res.vbt.reps.length}`,
+            )}` +
+              (worldCount > 0
+                ? `, 3D world_landmarks: ${worldCount}/${frames.length} (${L('ретаргетинг активен', 'retargeting active')})`
+                : ''),
           );
       } catch (e) {
-        setStatusMsg(`Ошибка CV-анализа: ${e instanceof Error ? e.message : String(e)}`);
+        const msg = e instanceof Error ? e.message : String(e);
+        setStatusMsg(L(`Ошибка CV-анализа: ${msg}`, `CV analysis error: ${msg}`));
       }
     },
-    [loadKg, makeAnalysisOptions],
+    [L, loadKg, makeAnalysisOptions],
   );
 
   const runFileAnalysis = useCallback(async () => {
     const video = videoRef.current;
     if (!video || !videoUrl) {
-      setStatusMsg('Сначала выберите видеофайл MP4/MOV.');
+      setStatusMsg(L('Сначала выберите видеофайл MP4/MOV.', 'Choose an MP4/MOV video file first.'));
       return;
     }
     abortRef.current?.abort();
@@ -697,7 +706,12 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     setPlaying(false);
     setFrontResult(null);
     setDualSummary(null);
-    setStatusMsg('Загрузка Pose Landmarker и 3D world_landmarks (offline, on-device)…');
+    setStatusMsg(
+      L(
+        'Загрузка Pose Landmarker и 3D world_landmarks (offline, on-device)…',
+        'Loading Pose Landmarker and 3D world_landmarks (offline, on-device)…',
+      ),
+    );
     try {
       // Приоритет: собственный семплер с world_landmarks (для кватернионного ретаргетинга 3D).
       const sampled = await sampleVideoWithWorldLandmarks(video, {
@@ -710,7 +724,13 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       });
       if (ctrl.signal.aborted) return;
       if (sampled.frames.length >= 3) {
-        runAnalysis(sampled.frames, undefined, exercise, `Видео «${fileName || 'ролик'}»`, 'file');
+        runAnalysis(
+          sampled.frames,
+          undefined,
+          exercise,
+          L(`Видео «${fileName || 'ролик'}»`, `Video “${fileName || 'clip'}”`),
+          'file',
+        );
         return;
       }
       // Fallback: воркер pose-engine (2D landmarks + barPx трек).
@@ -730,15 +750,31 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       if (ctrl.signal.aborted) return;
       if (!metrics || !metrics.frames?.length) {
         setStatusMsg(
-          'Поза не распознана: весь атлет и гриф должны быть в кадре, хороший свет, съёмка сбоку/спереди на 2.5–3 м. Анализ без псевдо-данных остановлен.',
+          L(
+            'Поза не распознана: весь атлет и гриф должны быть в кадре, хороший свет, съёмка сбоку/спереди на 2.5–3 м. Анализ без псевдо-данных остановлен.',
+            'Pose not recognized: the whole athlete and the bar must be in frame, good lighting, side/front camera at 2.5–3 m. Analysis stopped without pseudo-data.',
+          ),
         );
         return;
       }
       const mapped = metricsToCvFrames(metrics);
-      runAnalysis(mapped.frames, mapped.calibration, exercise, `Видео «${fileName || 'ролик'}»`, 'file');
+      runAnalysis(
+        mapped.frames,
+        mapped.calibration,
+        exercise,
+        L(`Видео «${fileName || 'ролик'}»`, `Video “${fileName || 'clip'}”`),
+        'file',
+      );
     } catch (e) {
-      if (!ctrl.signal.aborted)
-        setStatusMsg(`Ошибка анализа видео: ${e instanceof Error ? e.message : String(e)}. Попробуйте ролик 3–15 с.`);
+      if (!ctrl.signal.aborted) {
+        const msg = e instanceof Error ? e.message : String(e);
+        setStatusMsg(
+          L(
+            `Ошибка анализа видео: ${msg}. Попробуйте ролик 3–15 с.`,
+            `Video analysis error: ${msg}. Try a 3–15 s clip.`,
+          ),
+        );
+      }
     } finally {
       // Обновляем busy/progress только если этот запуск всё ещё актуален (скрытие секции/новый запуск
       // обнуляют abortRef и сами сбрасывают состояние).
@@ -748,17 +784,24 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         setProgress(ctrl.signal.aborted ? 0 : 100);
       }
     }
-  }, [anthropometry.heightCm, exercise, fileName, runAnalysis, videoUrl]);
+  }, [L, anthropometry.heightCm, exercise, fileName, runAnalysis, videoUrl]);
 
   /** Вторая проекция (спереди): Side + Front → 360° объединённый отчёт. */
   const runFrontAnalysis = useCallback(async () => {
     const video = frontVideoRef.current;
     if (!video || !frontUrl) {
-      setDualMsg('Сначала выберите второе видео (вид спереди/сзади).');
+      setDualMsg(
+        L('Сначала выберите второе видео (вид спереди/сзади).', 'Choose the second video (front/back view) first.'),
+      );
       return;
     }
     if (!result) {
-      setDualMsg('Сначала проанализируйте основное видео (сбоку / сагиттальная проекция).');
+      setDualMsg(
+        L(
+          'Сначала проанализируйте основное видео (сбоку / сагиттальная проекция).',
+          'Analyze the main video (side / sagittal projection) first.',
+        ),
+      );
       return;
     }
     frontAbortRef.current?.abort();
@@ -766,7 +809,9 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     frontAbortRef.current = ctrl;
     setBusy(true);
     setProgress(3);
-    setDualMsg('Разбор второй проекции (фронтальная плоскость)…');
+    setDualMsg(
+      L('Разбор второй проекции (фронтальная плоскость)…', 'Analyzing the second projection (frontal plane)…'),
+    );
     try {
       const sampled = await sampleVideoWithWorldLandmarks(video, {
         onProgress: (p) => {
@@ -797,7 +842,12 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         );
         if (ctrl.signal.aborted) return;
         if (!metrics?.frames?.length) {
-          setDualMsg('Вторая проекция не распознана: нужен полный силуэт спереди/сзади, 2.5–3 м, ровный свет.');
+          setDualMsg(
+            L(
+              'Вторая проекция не распознана: нужен полный силуэт спереди/сзади, 2.5–3 м, ровный свет.',
+              'Second projection not recognized: a full front/back silhouette is needed, 2.5–3 m, even lighting.',
+            ),
+          );
           return;
         }
         const mapped = metricsToCvFrames(metrics);
@@ -809,8 +859,10 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       setDualSummary(dual);
       setDualMsg(dual.summary);
     } catch (e) {
-      if (!ctrl.signal.aborted)
-        setDualMsg(`Ошибка анализа второй проекции: ${e instanceof Error ? e.message : String(e)}`);
+      if (!ctrl.signal.aborted) {
+        const msg = e instanceof Error ? e.message : String(e);
+        setDualMsg(L(`Ошибка анализа второй проекции: ${msg}`, `Second projection analysis error: ${msg}`));
+      }
     } finally {
       if (frontAbortRef.current === ctrl) {
         frontAbortRef.current = null;
@@ -818,7 +870,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         setProgress(ctrl.signal.aborted ? 0 : 100);
       }
     }
-  }, [anthropometry.heightCm, exercise, frontUrl, loadKg, makeAnalysisOptions, result]);
+  }, [L, anthropometry.heightCm, exercise, frontUrl, loadKg, makeAnalysisOptions, result]);
 
   const runDemo = useCallback(
     (variant: 'ideal' | 'butt_wink' | 'frontal' | 'bench_pause' | 'bench_bounce') => {
@@ -835,7 +887,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           tr.frames,
           { mode: 'height', pixelHeight: 400 },
           ex,
-          'Синтетический фронтальный трек (Knee Valgus)',
+          L('Синтетический фронтальный трек (Knee Valgus)', 'Synthetic frontal track (Knee Valgus)'),
           'demo',
         );
       } else if (variant === 'bench_pause' || variant === 'bench_bounce') {
@@ -846,7 +898,9 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           tr.frames,
           { mode: 'height', pixelHeight: 400 },
           ex,
-          variant === 'bench_pause' ? 'Синтетика: жим лёжа с паузой' : 'Синтетика: жим лёжа с отбивом',
+          variant === 'bench_pause'
+            ? L('Синтетика: жим лёжа с паузой', 'Synthetic: paused bench press')
+            : L('Синтетика: жим лёжа с отбивом', 'Synthetic: bounce bench press'),
           'demo',
         );
       } else {
@@ -861,7 +915,9 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           tr.frames,
           { mode: 'height', pixelHeight: 400 },
           ex,
-          variant === 'butt_wink' ? 'Синтетика: Butt Wink' : 'Синтетика: эталонный присед',
+          variant === 'butt_wink'
+            ? L('Синтетика: Butt Wink', 'Synthetic: Butt Wink')
+            : L('Синтетика: эталонный присед', 'Synthetic: reference squat'),
           'demo',
         );
       }
@@ -869,7 +925,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       // на вкладке «Правка (What-If)» — стоп-кадр (якорь правки не должен «уезжать» с кадра).
       setPlaying(activeTab === 'whatif' ? false : !reducedMotion);
     },
-    [activeTab, exercise, onExerciseChange, reducedMotion, runAnalysis],
+    [L, activeTab, exercise, onExerciseChange, reducedMotion, runAnalysis],
   );
 
   const stopLive = useCallback(() => {
@@ -952,9 +1008,18 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       setProgress(0);
       if (fileRun)
         setStatusMsg(
-          'Анализ отменён: секция скрыта. Видео и выбранный файл сохранены — вернитесь во вкладку и запустите анализ снова.',
+          L(
+            'Анализ отменён: секция скрыта. Видео и выбранный файл сохранены — вернитесь во вкладку и запустите анализ снова.',
+            'Analysis canceled: section hidden. The video and selected file are kept — return to the tab and run the analysis again.',
+          ),
         );
-      if (frontRun) setDualMsg('Анализ второй проекции отменён: секция скрыта. Запустите повторно после возврата.');
+      if (frontRun)
+        setDualMsg(
+          L(
+            'Анализ второй проекции отменён: секция скрыта. Запустите повторно после возврата.',
+            'Second projection analysis canceled: section hidden. Run it again after returning.',
+          ),
+        );
     }
     if (!liveStoppedRef.current || liveStartingRef.current) stopLive();
     const burnRun = burnAbortRef.current;
@@ -962,9 +1027,9 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       burnAbortRef.current = null;
       burnRun.abort();
       setBurning(false);
-      setExportMsg('Запись burn-in остановлена: вкладка скрыта.');
+      setExportMsg(L('Запись burn-in остановлена: вкладка скрыта.', 'Burn-in recording stopped: tab hidden.'));
     }
-  }, [active, stopLive]);
+  }, [L, active, stopLive]);
 
   // Проигрывание таймлайна (цикл по кадрам): interval с очисткой при паузе/скрытии/размонтировании.
   useEffect(() => {
@@ -994,7 +1059,10 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         : undefined;
     if (!md?.getUserMedia) {
       setLiveMsg(
-        'Камера недоступна в этом окружении (нужен WebView/браузер с getUserMedia). Файловый анализ и демо-треки работают офлайн.',
+        L(
+          'Камера недоступна в этом окружении (нужен WebView/браузер с getUserMedia). Файловый анализ и демо-треки работают офлайн.',
+          'Camera is unavailable in this environment (a WebView/browser with getUserMedia is required). File analysis and demo tracks work offline.',
+        ),
       );
       return;
     }
@@ -1061,7 +1129,9 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       const canvas = liveCanvasRef.current;
       if (!video || !canvas) {
         cleanupAttempt(stream, true);
-        setLiveMsg('Не удалось инициализировать live-вьюпорт камеры.');
+        setLiveMsg(
+          L('Не удалось инициализировать live-вьюпорт камеры.', 'Failed to initialize the live camera viewport.'),
+        );
         return;
       }
       try {
@@ -1085,20 +1155,28 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       }
       if (!lm) {
         cleanupAttempt(stream, true);
-        setLiveMsg('Pose Landmarker не загрузился — live-режим остановлен без псевдо-данных.');
+        setLiveMsg(
+          L(
+            'Pose Landmarker не загрузился — live-режим остановлен без псевдо-данных.',
+            'Pose Landmarker did not load — live mode stopped without pseudo-data.',
+          ),
+        );
         return;
       }
       const ctx = canvas.getContext('2d');
       if (!ctx) {
         cleanupAttempt(stream, true);
-        setLiveMsg('Canvas 2D недоступен для live-HUD.');
+        setLiveMsg(L('Canvas 2D недоступен для live-HUD.', 'Canvas 2D is unavailable for the live HUD.'));
         return;
       }
       liveStoppedRef.current = false;
       liveStartingRef.current = false;
       setLiveActive(true);
       setLiveMsg(
-        'Live VBT: 3D-сцена приостановлена (Light HUD), on-device Pose 30 FPS (троттлинг 20 FPS при нагреве). Оверлей: чёткие линии скелета, углы и ось грифа поверх кадра.',
+        L(
+          'Live VBT: 3D-сцена приостановлена (Light HUD), on-device Pose 30 FPS (троттлинг 20 FPS при нагреве). Оверлей: чёткие линии скелета, углы и ось грифа поверх кадра.',
+          'Live VBT: 3D scene paused (Light HUD), on-device Pose at 30 FPS (throttled to 20 FPS on heat). Overlay: crisp skeleton lines, joint angles and the bar axis over the frame.',
+        ),
       );
 
       const tracker = new LiveVbtTracker({ targetVelocityLossPct: 20 });
@@ -1240,12 +1318,27 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         const lastRepNow = repsNow.length ? repsNow[repsNow.length - 1] : null;
         const liveChips: OverlayChip[] = [];
         if (lastRepNow) {
-          liveChips.push({ text: `Повтор ${repsNow.length} · MCV ${lastRepNow.mcvMps.toFixed(2)} м/с`, tone: 'good' });
-          liveChips.push({ text: `ROM ${lastRepNow.romCm.toFixed(0)} см`, tone: 'info' });
+          liveChips.push({
+            text: L(
+              `Повтор ${repsNow.length} · MCV ${lastRepNow.mcvMps.toFixed(2)} м/с`,
+              `Rep ${repsNow.length} · MCV ${lastRepNow.mcvMps.toFixed(2)} m/s`,
+            ),
+            tone: 'good',
+          });
+          liveChips.push({
+            text: L(`ROM ${lastRepNow.romCm.toFixed(0)} см`, `ROM ${lastRepNow.romCm.toFixed(0)} cm`),
+            tone: 'info',
+          });
         } else {
-          liveChips.push({ text: 'Повтор —', tone: 'info' });
+          liveChips.push({ text: L('Повтор —', 'Rep —'), tone: 'info' });
         }
-        liveChips.push({ text: `t = ${Math.max(0, Math.round((nowMs - liveStartMs) / 1000))} с`, tone: 'info' });
+        liveChips.push({
+          text: L(
+            `t = ${Math.max(0, Math.round((nowMs - liveStartMs) / 1000))} с`,
+            `t = ${Math.max(0, Math.round((nowMs - liveStartMs) / 1000))} s`,
+          ),
+          tone: 'info',
+        });
         // Масштаб оверлея: держим визуальный размер подписей ~12 CSS px и линий ~3.5 CSS px
         // на любом экране (390px APK / 720px desktop), а не только в пикселях канваса 960×540.
         const cssW =
@@ -1264,16 +1357,19 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           bar: barNorm ? { x: barNorm.x, y: barNorm.y, halfWidthPx: Math.round(dw * 0.07) } : null,
           trail,
           status: {
-            title: `LIVE VBT · ${vy.toFixed(2)} м/с`,
+            title: L(`LIVE VBT · ${vy.toFixed(2)} м/с`, `LIVE VBT · ${vy.toFixed(2)} m/s`),
             detail:
               cueText ||
               (stop
-                ? 'ОТСЕЧКА: порог Velocity Loss'
+                ? L('ОТСЕЧКА: порог Velocity Loss', 'CUTOFF: Velocity Loss threshold')
                 : `VL ${vl.toFixed(0)}% · ${thermal === 'NONE' ? '30 FPS' : `${targetFps} FPS (thermal)`}`),
             tone: stop ? 'danger' : cueText ? 'good' : 'info',
           },
           chips: liveChips,
-          waitingText: 'Поза не распознана — встаньте в кадр полностью',
+          waitingText: L(
+            'Поза не распознана — встаньте в кадр полностью',
+            'Pose not recognized — stand fully in frame',
+          ),
         });
 
         if (nowMs - lastUi > 250) {
@@ -1292,11 +1388,15 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       liveRafRef.current = requestAnimationFrame(loop);
     } catch (e) {
       stopLive();
+      const msg = e instanceof Error ? e.message : String(e);
       setLiveMsg(
-        `Не удалось запустить live-камеру: ${e instanceof Error ? e.message : String(e)}. Разрешите доступ к камере или используйте импорт файла.`,
+        L(
+          `Не удалось запустить live-камеру: ${msg}. Разрешите доступ к камере или используйте импорт файла.`,
+          `Failed to start the live camera: ${msg}. Allow camera access or use file import.`,
+        ),
       );
     }
-  }, [anthropometry.heightCm, stopLive]);
+  }, [L, anthropometry.heightCm, stopLive]);
 
   const applyCorrection = useCallback(() => {
     if (!result || !rawFrames.length) return;
@@ -1312,11 +1412,17 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       setPlaying(false);
       setNudgeX(0);
       setNudgeY(0);
-      setStatusMsg(`Ручная правка кадра PTS ${f.tMs} мс применена: моменты, Heatmap и вердикт пересчитаны.`);
+      setStatusMsg(
+        L(
+          `Ручная правка кадра PTS ${f.tMs} мс применена: моменты, Heatmap и вердикт пересчитаны.`,
+          `Manual edit of frame PTS ${f.tMs} ms applied: moments, heatmap and verdict recalculated.`,
+        ),
+      );
     } catch (e) {
-      setStatusMsg(`Не удалось применить правку: ${e instanceof Error ? e.message : String(e)}`);
+      const msg = e instanceof Error ? e.message : String(e);
+      setStatusMsg(L(`Не удалось применить правку: ${msg}`, `Failed to apply the edit: ${msg}`));
     }
-  }, [analyzedLoadKg, calibration, exercise, frameIdx, makeAnalysisOptions, nudgeX, nudgeY, rawFrames, result]);
+  }, [L, analyzedLoadKg, calibration, exercise, frameIdx, makeAnalysisOptions, nudgeX, nudgeY, rawFrames, result]);
 
   const saveToDiary = useCallback(() => {
     if (!result) return;
@@ -1335,12 +1441,18 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           ? { editedFrames: result.frames.filter((x) => x.manualEdited).map((x) => x.tMs) }
           : undefined,
       });
-      setStatusMsg(`Сессия сохранена в дневник биомеханики: ${saved.session.id} (локально, офлайн).`);
+      setStatusMsg(
+        L(
+          `Сессия сохранена в дневник биомеханики: ${saved.session.id} (локально, офлайн).`,
+          `Session saved to the biomechanics diary: ${saved.session.id} (local, offline).`,
+        ),
+      );
       onSaved?.();
     } catch (e) {
-      setStatusMsg(`Ошибка сохранения: ${e instanceof Error ? e.message : String(e)}`);
+      const msg = e instanceof Error ? e.message : String(e);
+      setStatusMsg(L(`Ошибка сохранения: ${msg}`, `Save error: ${msg}`));
     }
-  }, [analyzedLoadKg, discipline, exercise, fileName, frontFileName, frontResult, onSaved, result, videoUrl]);
+  }, [L, analyzedLoadKg, discipline, exercise, fileName, frontFileName, frontResult, onSaved, result, videoUrl]);
 
   const exportReport = useCallback(
     async (kind: 'csv' | 'json' | 'svg' | 'pdf' | 'png') => {
@@ -1376,7 +1488,12 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         if (kind === 'png') {
           const dataUrl = await svgToPngDataUrl(buildReportSvg(summary));
           if (!dataUrl) {
-            setExportMsg('PNG-рендер недоступен в этом окружении — используйте SVG/PDF.');
+            setExportMsg(
+              L(
+                'PNG-рендер недоступен в этом окружении — используйте SVG/PDF.',
+                'PNG rendering is unavailable in this environment — use SVG/PDF.',
+              ),
+            );
             return;
           }
           const b64 = dataUrl.includes(',') ? dataUrl.slice(dataUrl.indexOf(',') + 1) : dataUrl;
@@ -1386,21 +1503,31 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           ok = await shareBiomechFile(`biomech_${exercise.slug}_report.png`, bytes, 'image/png');
           setExportMsg(
             ok
-              ? 'PNG-инфографика сохранена локально (офлайн).'
-              : 'PNG сформирован, но сохранить файл не удалось (нет доступа к хранилищу).',
+              ? L('PNG-инфографика сохранена локально (офлайн).', 'PNG infographic saved locally (offline).')
+              : L(
+                  'PNG сформирован, но сохранить файл не удалось (нет доступа к хранилищу).',
+                  'PNG generated, but the file could not be saved (no storage access).',
+                ),
           );
           return;
         }
         setExportMsg(
           ok
-            ? `Экспорт ${kind.toUpperCase()} выполнен локально (офлайн).`
-            : `Не удалось сохранить ${kind.toUpperCase()} — проверьте доступ к файлам/Share.`,
+            ? L(
+                `Экспорт ${kind.toUpperCase()} выполнен локально (офлайн).`,
+                `${kind.toUpperCase()} export completed locally (offline).`,
+              )
+            : L(
+                `Не удалось сохранить ${kind.toUpperCase()} — проверьте доступ к файлам/Share.`,
+                `Failed to save ${kind.toUpperCase()} — check file/Share access.`,
+              ),
         );
       } catch (e) {
-        setExportMsg(`Ошибка экспорта: ${e instanceof Error ? e.message : String(e)}`);
+        const msg = e instanceof Error ? e.message : String(e);
+        setExportMsg(L(`Ошибка экспорта: ${msg}`, `Export error: ${msg}`));
       }
     },
-    [discipline, exercise, result],
+    [L, discipline, exercise, result],
   );
 
   const exportBurnInVideo = useCallback(async () => {
@@ -1472,7 +1599,12 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       }
       return best;
     };
-    setExportMsg('Рендер burn-in видео (локальный MediaRecorder, 960×540, 30 FPS)…');
+    setExportMsg(
+      L(
+        'Рендер burn-in видео (локальный MediaRecorder, 960×540, 30 FPS)…',
+        'Rendering burn-in video (local MediaRecorder, 960×540, 30 FPS)…',
+      ),
+    );
     // Реальное видео: кадр берём из отдельного <video> по текущему времени.
     if (origin === 'file' && videoUrl) {
       srcVideo = await prepareBurnInVideo(videoUrl, frames[0]?.tMs ?? 0);
@@ -1485,7 +1617,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     if (ctrl.signal.aborted) {
       if (srcVideo) releaseVideoElement(srcVideo);
       finishCurrent();
-      setExportMsg('Запись burn-in остановлена: вкладка скрыта.');
+      setExportMsg(L('Запись burn-in остановлена: вкладка скрыта.', 'Burn-in recording stopped: tab hidden.'));
       return;
     }
     // Canvas captureStream надёжнее отдаёт кадры, когда canvas в DOM (даже скрытый offscreen):
@@ -1577,9 +1709,16 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       for (const r of result.vbt.reps) {
         if (cur && cur.tMs >= r.startMs) repNo = Math.max(repNo, r.repIndex + 1);
       }
-      const repText = totalReps > 0 ? `повтор ${repNo}/${totalReps}` : 'повторов: 0';
+      const repText =
+        totalReps > 0 ? L(`повтор ${repNo}/${totalReps}`, `rep ${repNo}/${totalReps}`) : L('повторов: 0', 'reps: 0');
       const chips: OverlayChip[] = [
-        { text: `t = ${(Math.min(timeMs, durMs) / 1000).toFixed(1)} / ${(durMs / 1000).toFixed(1)} с`, tone: 'info' },
+        {
+          text: L(
+            `t = ${(Math.min(timeMs, durMs) / 1000).toFixed(1)} / ${(durMs / 1000).toFixed(1)} с`,
+            `t = ${(Math.min(timeMs, durMs) / 1000).toFixed(1)} / ${(durMs / 1000).toFixed(1)} s`,
+          ),
+          tone: 'info',
+        },
       ];
       for (const d of (defectBuckets[fi] ?? []).slice(0, 4)) {
         chips.push({
@@ -1596,23 +1735,29 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         trail: barNorm ? trailNorm : null,
         floorY: floorNorm,
         status: {
-          title: `Биомеханика · ${exercise.name_ru}`,
+          title: L(`Биомеханика · ${exercise.name_ru}`, `Biomechanics · ${exercise.name_ru}`),
           detail: `${Math.round(result.score.total)}/100 (${result.score.grade}) · ${repText} · ${
             cur ? fmtNum(cur.barVyMps, 2) : '0.00'
-          } м/с${cur && cur.occluded ? ' · окклюзия' : ''}`,
+          } ${L('м/с')}${cur && cur.occluded ? ` · ${L('окклюзия', 'occlusion')}` : ''}`,
           tone: 'info',
         },
         chips,
         metrics: cur
           ? [
-              { label: 'Колено', value: degText(cur.angles.KNEE) },
-              { label: 'ТБС', value: degText(cur.angles.HIP) },
-              { label: 'Голеностоп', value: degText(cur.angles.ANKLE) },
-              { label: 'Скорость', value: `${fmtNum(cur.barVyMps, 2)} м/с` },
+              { label: L('Колено'), value: degText(cur.angles.KNEE) },
+              { label: L('ТБС'), value: degText(cur.angles.HIP) },
+              { label: L('Голеностоп'), value: degText(cur.angles.ANKLE) },
+              { label: L('Скорость'), value: `${fmtNum(cur.barVyMps, 2)} ${L('м/с')}` },
             ]
           : null,
-        waitingText: 'Поза не распознана — для кадра нет landmark-данных',
-        waitingHint: 'Скелет и углы не рисуются, чтобы не подменять позу выдумкой',
+        waitingText: L(
+          'Поза не распознана — для кадра нет landmark-данных',
+          'Pose not recognized — no landmark data for the frame',
+        ),
+        waitingHint: L(
+          'Скелет и углы не рисуются, чтобы не подменять позу выдумкой',
+          'Skeleton and angles are not drawn so the pose is not replaced with fiction',
+        ),
       });
     };
     let res: BurnInRecordResult | null = null;
@@ -1638,13 +1783,16 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     if (!isCurrent()) return;
     if (ctrl.signal.aborted) {
       finishCurrent();
-      setExportMsg('Запись burn-in остановлена: вкладка скрыта.');
+      setExportMsg(L('Запись burn-in остановлена: вкладка скрыта.', 'Burn-in recording stopped: tab hidden.'));
       return;
     }
     if (!res) {
       finishCurrent();
       setExportMsg(
-        'Запись видео недоступна в этом WebView (нужен MediaRecorder + canvas.captureStream). CSV/JSON/PDF экспорт доступен.',
+        L(
+          'Запись видео недоступна в этом WebView (нужен MediaRecorder + canvas.captureStream). CSV/JSON/PDF экспорт доступен.',
+          'Video recording is unavailable in this WebView (MediaRecorder + canvas.captureStream required). CSV/JSON/PDF export is available.',
+        ),
       );
       return;
     }
@@ -1652,12 +1800,20 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     const ok = await shareBiomechFile(`biomech_${exercise.slug}_burnin.${ext}`, res.blob, res.mime || 'video/webm');
     if (!isCurrent()) return;
     finishCurrent();
+    const sizeKb = (res.blob.size / 1024).toFixed(0);
+    const durSec = (durMs / 1000).toFixed(1);
     setExportMsg(
       ok
-        ? `Burn-in видео готово локально (${res.mime}, ${(res.blob.size / 1024).toFixed(0)} КБ, ${(durMs / 1000).toFixed(1)} с, 960×540, 30 FPS).`
-        : 'Видео записано, но сохранить файл не удалось — проверьте доступ к хранилищу/Share.',
+        ? L(
+            `Burn-in видео готово локально (${res.mime}, ${sizeKb} КБ, ${durSec} с, 960×540, 30 FPS).`,
+            `Burn-in video ready locally (${res.mime}, ${sizeKb} KB, ${durSec} s, 960×540, 30 FPS).`,
+          )
+        : L(
+            'Видео записано, но сохранить файл не удалось — проверьте доступ к хранилищу/Share.',
+            'Video recorded, but the file could not be saved — check storage/Share access.',
+          ),
     );
-  }, [exercise.name_ru, exercise.slug, origin, rawFrames, result, videoUrl]);
+  }, [L, exercise.name_ru, exercise.slug, origin, rawFrames, result, videoUrl]);
 
   const frameCount = result ? result.frames.length : 0;
   const safeIdx = frameCount ? Math.max(0, Math.min(frameCount - 1, frameIdx)) : 0;
@@ -1853,20 +2009,33 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       const ok = await shareBiomechFile(filename, json, 'application/json');
       setWhatIfCueStatus(
         ok
-          ? `JSON ориентира сохранён: ${filename}`
-          : `Не удалось сохранить ${filename} — проверьте доступ к файлам/Share.`,
+          ? L(`JSON ориентира сохранён: ${filename}`, `Target-cue JSON saved: ${filename}`)
+          : L(
+              `Не удалось сохранить ${filename} — проверьте доступ к файлам/Share.`,
+              `Failed to save ${filename} — check file/Share access.`,
+            ),
       );
     } catch {
-      setWhatIfCueStatus(`Не удалось сохранить ${filename} — проверьте доступ к файлам/Share.`);
+      setWhatIfCueStatus(
+        L(
+          `Не удалось сохранить ${filename} — проверьте доступ к файлам/Share.`,
+          `Failed to save ${filename} — check file/Share access.`,
+        ),
+      );
     }
-  }, [exercise.slug, frame, rawFrames, safeIdx, whatIfAnchorFrame, whatIfAnchorTms, whatIfResult, whatIfScope]);
+  }, [L, exercise.slug, frame, rawFrames, safeIdx, whatIfAnchorFrame, whatIfAnchorTms, whatIfResult, whatIfScope]);
 
   const saveWhatIfCue = useCallback(() => {
     if (!whatIfResult) return;
     const tMs = frame?.tMs ?? rawFrames[safeIdx]?.tMs ?? 0;
     try {
       if (typeof localStorage === 'undefined') {
-        setWhatIfCueStatus('Не удалось сохранить ориентир: localStorage недоступен.');
+        setWhatIfCueStatus(
+          L(
+            'Не удалось сохранить ориентир: localStorage недоступен.',
+            'Failed to save the target cue: localStorage is unavailable.',
+          ),
+        );
         return;
       }
       const ts = Date.now();
@@ -1883,11 +2052,16 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       };
       const next = [record, ...existing].slice(0, 20);
       localStorage.setItem(WHATIF_CUES_STORAGE_KEY, JSON.stringify(next));
-      setWhatIfCueStatus(`Ориентир сохранён (${next.length})`);
+      setWhatIfCueStatus(L(`Ориентир сохранён (${next.length})`, `Target cue saved (${next.length})`));
     } catch {
-      setWhatIfCueStatus('Не удалось сохранить ориентир: localStorage недоступен.');
+      setWhatIfCueStatus(
+        L(
+          'Не удалось сохранить ориентир: localStorage недоступен.',
+          'Failed to save the target cue: localStorage is unavailable.',
+        ),
+      );
     }
-  }, [exercise.slug, frame, rawFrames, safeIdx, whatIfAnchorFrame, whatIfAnchorTms, whatIfResult, whatIfScope]);
+  }, [L, exercise.slug, frame, rawFrames, safeIdx, whatIfAnchorFrame, whatIfAnchorTms, whatIfResult, whatIfScope]);
 
   const topBundles = frame
     ? Object.entries(frame.activations)
@@ -2073,7 +2247,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     <section
       className="bv-studio"
       data-testid="biomech-video-panel"
-      aria-label="Моё видео · Биомеханический видеоразбор (скрининг, не диагноз)"
+      aria-label={L('Моё видео · Биомеханический видеоразбор (скрининг, не диагноз)')}
     >
       {/* ── Шапка: хлебные крошки, заголовок упражнения, чипы, тулбар ── */}
       <header className="bv-head">
@@ -2082,17 +2256,17 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
             <span className="bv-crumb-icon" aria-hidden="true">
               ▶
             </span>
-            <span className="bv-crumb">МОЁ ВИДЕО</span>
+            <span className="bv-crumb">{L('МОЁ ВИДЕО')}</span>
             <span className="bv-crumb-sep" aria-hidden="true">
               /
             </span>
-            <span className="bv-crumb bv-crumb--alt">БИОМЕХАНИЧЕСКИЙ РАЗБОР</span>
+            <span className="bv-crumb bv-crumb--alt">{L('БИОМЕХАНИЧЕСКИЙ РАЗБОР')}</span>
           </div>
           <h2 className="bv-title">{exercise.name_ru}</h2>
-          <div className="bv-chips" aria-label="Параметры CV-анализа">
+          <div className="bv-chips" aria-label={L('Параметры CV-анализа')}>
             <span className="bv-chip bv-chip--cyan">On-device CV</span>
             <span className="bv-chip">MediaPipe Pose</span>
-            <span className="bv-chip">33 точки</span>
+            <span className="bv-chip">{L('33 точки')}</span>
             <span className="bv-chip">PTS/VFR</span>
             <span className="bv-chip bv-chip--green">Offline</span>
             {worldFrameCount > 0 && (
@@ -2103,10 +2277,10 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           </div>
         </div>
 
-        <div className="bv-toolbar" role="group" aria-label="Источник видео и демо-треки">
+        <div className="bv-toolbar" role="group" aria-label={L('Источник видео и демо-треки')}>
           <div className="bv-tool-row">
             <label className="bv-btn bv-file-btn">
-              📹 Выбрать MP4/MOV
+              {L('📹 Выбрать MP4/MOV')}
               <input
                 type="file"
                 accept="video/mp4,video/quicktime,video/*"
@@ -2122,7 +2296,12 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                   setOrigin('file');
                   setRawFrames([]);
                   setPlaying(false);
-                  setStatusMsg(`Загружено: ${f.name}. Нажмите «Анализировать видео» (офлайн, на устройстве).`);
+                  setStatusMsg(
+                    L(
+                      `Загружено: ${f.name}. Нажмите «Анализировать видео» (офлайн, на устройстве).`,
+                      `Loaded: ${f.name}. Press “Analyze video” (offline, on-device).`,
+                    ),
+                  );
                   try {
                     // Сброс input.value: повторный выбор того же файла снова триггерит change.
                     e.target.value = '';
@@ -2139,24 +2318,24 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
               onClick={runFileAnalysis}
               data-testid="biomech-video-analyze"
             >
-              ▶ Анализировать видео
+              {L('▶ Анализировать видео')}
             </button>
           </div>
           <div className="bv-tool-row">
-            <span className="bv-tool-label">Демо</span>
+            <span className="bv-tool-label">{L('Демо')}</span>
             <button
               type="button"
               className="bv-btn bv-btn--ghost"
-              aria-label="Демо: эталонный присед"
+              aria-label={L('Демо: эталонный присед')}
               onClick={() => runDemo('ideal')}
               data-testid="biomech-video-demo-ideal"
             >
-              Эталон
+              {L('Эталон')}
             </button>
             <button
               type="button"
               className="bv-btn bv-btn--ghost"
-              aria-label="Демо: Butt Wink"
+              aria-label={L('Демо: Butt Wink')}
               onClick={() => runDemo('butt_wink')}
               data-testid="biomech-video-demo-wink"
             >
@@ -2165,25 +2344,25 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
             <button
               type="button"
               className="bv-btn bv-btn--ghost"
-              aria-label="Демо: фронтальный вальгус"
+              aria-label={L('Демо: фронтальный вальгус')}
               onClick={() => runDemo('frontal')}
               data-testid="biomech-video-demo-frontal"
             >
-              Вальгус
+              {L('Вальгус')}
             </button>
             <button
               type="button"
               className="bv-btn bv-btn--ghost"
-              aria-label="Демо: жим лёжа с паузой"
+              aria-label={L('Демо: жим лёжа с паузой')}
               onClick={() => runDemo('bench_pause')}
               data-testid="biomech-video-demo-bench"
             >
-              Жим · пауза
+              {L('Жим · пауза')}
             </button>
           </div>
           <div className="bv-tool-row">
             <label className="bv-inline-field">
-              <span className="bv-field-label">Вес, кг</span>
+              <span className="bv-field-label">{L('Вес, кг')}</span>
               <input
                 type="number"
                 className="bv-number"
@@ -2191,13 +2370,13 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                 min={0}
                 max={500}
                 onChange={(e) => setLoadKg(Math.max(0, Number(e.target.value) || 0))}
-                aria-label="Рабочий вес кг"
+                aria-label={L('Рабочий вес кг')}
               />
             </label>
             <button
               type="button"
               className="bv-btn bv-btn--ghost"
-              aria-label="Сменить упражнение"
+              aria-label={L('Сменить упражнение')}
               onClick={() =>
                 onExerciseChange(
                   visibleExercises[
@@ -2206,7 +2385,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                 )
               }
             >
-              ⟳ Следующее упражнение
+              {L('⟳ Следующее упражнение')}
             </button>
           </div>
         </div>
@@ -2214,7 +2393,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
 
       <div className="bv-statusbar">
         <div className="bv-status" data-testid="biomech-video-status" role="status" aria-live="polite">
-          {statusMsg || 'Готово к разбору: выберите MP4/MOV или запустите демо-трек (on-device, офлайн).'}
+          {statusMsg || L('Готово к разбору: выберите MP4/MOV или запустите демо-трек (on-device, офлайн).')}
         </div>
       </div>
 
@@ -2248,14 +2427,17 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           }
         />
 
-        <aside className="bv-inspector" aria-label="Инспектор видеоразбора">
+        <aside className="bv-inspector" aria-label={L('Инспектор видеоразбора')}>
           <div className="bv-insp-head">
             <div>
-              <div className="bv-kicker">Инспектор разбора</div>
+              <div className="bv-kicker">{L('Инспектор разбора')}</div>
               <div className="bv-insp-title">
                 {result && frame
-                  ? `${result.planeView} · дефектов: ${result.defects.length} · повторов: ${result.vbt.reps.length}`
-                  : 'Ожидание анализа'}
+                  ? L(
+                      `${result.planeView} · дефектов: ${result.defects.length} · повторов: ${result.vbt.reps.length}`,
+                      `${result.planeView} · defects: ${result.defects.length} · reps: ${result.vbt.reps.length}`,
+                    )
+                  : L('Ожидание анализа')}
               </div>
             </div>
             {result && (
@@ -2266,8 +2448,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
             )}
           </div>
 
-          <div className="bv-tabs" role="tablist" aria-label="Разделы видеоразбора" onKeyDown={onTabKeyDown}>
-            {VIDEO_TABS.map((t, i) => {
+          <div className="bv-tabs" role="tablist" aria-label={L('Разделы видеоразбора')} onKeyDown={onTabKeyDown}>
+            {tabs.map((t, i) => {
               const isActive = activeTab === t.id;
               return (
                 <button
@@ -2298,7 +2480,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                 <div data-testid="biomech-video-result" className="bv-panel-inner">
                   <div className="bv-verdict-head">
                     <div className="bv-verdict-main">
-                      <div className="bv-kicker">Вердикт тренера</div>
+                      <div className="bv-kicker">{L('Вердикт тренера')}</div>
                       <div className="bv-verdict-line bv-verdict-line--plus">✓ {result.verdict.plus}</div>
                       <div className="bv-verdict-line bv-verdict-line--loss">! {result.verdict.loss}</div>
                       <div className="bv-verdict-line bv-verdict-line--cue">→ {result.verdict.cue}</div>
@@ -2307,37 +2489,39 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                       <div className={`bv-score-xl-num ${scoreClass(result.score.total)}`}>
                         {Math.round(result.score.total)}
                       </div>
-                      <div className="bv-score-xl-sub">оценка · {result.score.grade}</div>
+                      <div className="bv-score-xl-sub">
+                        {L('оценка', 'score')} · {result.score.grade}
+                      </div>
                     </div>
                   </div>
 
                   <div className="bv-components">
                     {Object.entries(result.score.components).map(([k, v]) => (
-                      <ScoreBar key={k} label={COMP_LABEL[k] ?? k} value={v} />
+                      <ScoreBar key={k} label={COMP_LABEL[k] ? L(COMP_LABEL[k]) : k} value={v} />
                     ))}
                   </div>
 
                   <div className="bv-meta-grid">
                     <div className="bv-meta">
-                      <span>Ракурс</span>
+                      <span>{L('Ракурс')}</span>
                       <b>
-                        {result.planeView} · азимут {result.cameraAzimuthDeg}°
+                        {result.planeView} · {L('азимут')} {result.cameraAzimuthDeg}°
                       </b>
                     </div>
                     <div className="bv-meta">
-                      <span>Калибровка</span>
+                      <span>{L('Калибровка')}</span>
                       <b>{result.calibration.note}</b>
                     </div>
                     <div className="bv-meta">
                       <span>PTS/VFR</span>
                       <b>
-                        {result.meanFps} fps · median dt {result.medianFrameDtMs} мс
+                        {result.meanFps} fps · median dt {result.medianFrameDtMs} {L('мс')}
                       </b>
                     </div>
                     <div className="bv-meta">
-                      <span>Окклюзия</span>
+                      <span>{L('Окклюзия')}</span>
                       <b>
-                        {result.occlusion.occludedFrames}/{result.occlusion.totalFrames} кадров
+                        {result.occlusion.occludedFrames}/{result.occlusion.totalFrames} {L('кадров')}
                       </b>
                     </div>
                     <div className="bv-meta">
@@ -2345,16 +2529,16 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                       <b>
                         {result.subjectLock.mode === 'roi'
                           ? result.subjectLock.locked
-                            ? 'активен'
-                            : 'потерян'
-                          : 'один атлет'}
+                            ? L('активен')
+                            : L('потерян')
+                          : L('один атлет')}
                       </b>
                     </div>
                     <div className="bv-meta">
                       <span>L/R · CoP</span>
                       <b>
-                        асимметрия {result.bilateral.maxAsymmetryPct}% · «носок»{' '}
-                        {result.cop.toeDiveWarning ? 'риск' : 'норма'}
+                        {L('асимметрия')} {result.bilateral.maxAsymmetryPct}% · {L('«носок»')}{' '}
+                        {result.cop.toeDiveWarning ? L('риск') : L('норма')}
                       </b>
                     </div>
                   </div>
@@ -2387,19 +2571,21 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                   )}
 
                   <div className="bv-brief">
-                    <div className="bv-brief-title">VBT кратко</div>
+                    <div className="bv-brief-title">{L('VBT кратко')}</div>
                     <div className="bv-brief-grid">
-                      <Metric label="MCV" value={`${result.vbt.meanConcentricVelocityMps} м/с`} />
+                      <Metric label="MCV" value={`${result.vbt.meanConcentricVelocityMps} ${L('м/с')}`} />
                       <Metric label="Velocity Loss" value={`${result.vbt.velocityLossPct}%`} />
                       <Metric label="RIR" value={String(result.vbt.rirEstimate)} />
-                      <Metric label="1ПМ дня" value={`${result.vbt.estimated1RMKg} кг`} />
+                      <Metric label={L('1ПМ дня')} value={`${result.vbt.estimated1RMKg} ${L('кг')}`} />
                     </div>
                   </div>
                 </div>
               ) : (
                 <div className="bv-empty">
-                  Результат появится после анализа: выберите MP4/MOV и нажмите «Анализировать видео» или запустите
-                  демо-трек в шапке / на сцене.
+                  {L(
+                    'Результат появится после анализа: выберите MP4/MOV и нажмите «Анализировать видео» или запустите демо-трек в шапке / на сцене.',
+                    'The result will appear after analysis: choose an MP4/MOV and press “Analyze video”, or run a demo track in the header / on the stage.',
+                  )}
                 </div>
               )}
             </div>
@@ -2409,7 +2595,10 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
               {result ? (
                 result.defects.length === 0 ? (
                   <div className="bv-empty" data-testid="biomech-video-defects-empty">
-                    Явных дефектов не найдено — по текущим скрининговым эвристикам срабатываний нет.
+                    {L(
+                      'Явных дефектов не найдено — по текущим скрининговым эвристикам срабатываний нет.',
+                      'No explicit defects found — current screening heuristics produced no triggers.',
+                    )}
                   </div>
                 ) : (
                   <div className="bv-defect-list">
@@ -2428,16 +2617,26 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                         <span className="bv-defect-msg">{d.message}</span>
                         <span className="bv-defect-cue">→ {d.cue}</span>
                         <span className="bv-defect-meta">
-                          {d.phasePct != null ? `фаза ${Math.round(d.phasePct)}%` : 'фаза —'}
-                          {d.timestampMs != null ? ` · +${Math.round(d.timestampMs)} мс от начала разбора` : ''}
-                          {d.segment ? ` · слой ${d.segment}` : ''} · значение {d.value} при пороге {d.threshold}
+                          {d.phasePct != null
+                            ? L(`фаза ${Math.round(d.phasePct)}%`, `phase ${Math.round(d.phasePct)}%`)
+                            : L('фаза —', 'phase —')}
+                          {d.timestampMs != null
+                            ? ` · +${Math.round(d.timestampMs)} ${L('мс от начала разбора', 'ms from analysis start')}`
+                            : ''}
+                          {d.segment ? ` · ${L('слой', 'layer')} ${d.segment}` : ''} · {L('значение', 'value')}{' '}
+                          {d.value} {L('при пороге', 'at threshold')} {d.threshold}
                         </span>
                       </button>
                     ))}
                   </div>
                 )
               ) : (
-                <div className="bv-empty">Дефекты появятся после анализа видео или демо-трека.</div>
+                <div className="bv-empty">
+                  {L(
+                    'Дефекты появятся после анализа видео или демо-трека.',
+                    'Defects will appear after video or demo-track analysis.',
+                  )}
+                </div>
               )}
             </div>
 
@@ -2446,23 +2645,27 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
               {result && frame ? (
                 <div className="bv-panel-inner">
                   <div className="bv-card">
-                    <div className="bv-card-title">VBT и темп</div>
+                    <div className="bv-card-title">{L('VBT и темп')}</div>
                     <div className="bv-metrics-grid">
-                      <Metric label="MCV" value={`${result.vbt.meanConcentricVelocityMps} м/с`} />
-                      <Metric label="PCV" value={`${result.vbt.peakConcentricVelocityMps} м/с`} />
+                      <Metric label="MCV" value={`${result.vbt.meanConcentricVelocityMps} ${L('м/с')}`} />
+                      <Metric label="PCV" value={`${result.vbt.peakConcentricVelocityMps} ${L('м/с')}`} />
                       <Metric label="Velocity Loss" value={`${result.vbt.velocityLossPct}%`} />
                       <Metric label="RIR" value={String(result.vbt.rirEstimate)} />
-                      <Metric label="1ПМ дня" value={`${result.vbt.estimated1RMKg} кг`} />
-                      <Metric label="Повторы" value={String(result.vbt.reps.length)} />
-                      <Metric label="Темп" value={result.vbt.tempoLabel} />
-                      <Metric label="Дрейф макс" value={`${result.vbt.barDriftMaxCm} см`} />
-                      <Metric label="Мощность пик" value={`${result.vbt.peakPowerW} Вт`} />
+                      <Metric label={L('1ПМ дня')} value={`${result.vbt.estimated1RMKg} ${L('кг')}`} />
+                      <Metric label={L('Повторы')} value={String(result.vbt.reps.length)} />
+                      <Metric label={L('Темп')} value={result.vbt.tempoLabel} />
+                      <Metric label={L('Дрейф макс')} value={`${result.vbt.barDriftMaxCm} ${L('см')}`} />
+                      <Metric label={L('Мощность пик')} value={`${result.vbt.peakPowerW} ${L('Вт')}`} />
                     </div>
                     {attemptsPreview && (
                       <div className="bv-note" data-testid="biomech-attempts-preview">
-                        План соревновательных попыток (1ПМ дня ≈ {attemptsPreview.oneRmDayKg} кг, 90/96/101%):{' '}
-                        <b>{attemptsPreview.attemptsKg.join(' / ')} кг</b> · профиль{' '}
-                        {discipline === 'POWERLIFTING' ? 'ПЛ' : discipline === 'WEIGHTLIFTING' ? 'ТА' : 'ББ'}
+                        {L('План соревновательных попыток', 'Competition attempt plan')} ({L('1ПМ дня')} ≈{' '}
+                        {attemptsPreview.oneRmDayKg} {L('кг')}, 90/96/101%):{' '}
+                        <b>
+                          {attemptsPreview.attemptsKg.join(' / ')} {L('кг')}
+                        </b>{' '}
+                        · {L('профиль', 'profile')}{' '}
+                        {discipline === 'POWERLIFTING' ? L('ПЛ') : discipline === 'WEIGHTLIFTING' ? L('ТА') : L('ББ')}
                       </div>
                     )}
                     <button
@@ -2471,26 +2674,32 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                       onClick={selectNextRep}
                       data-testid="biomech-next-rep"
                     >
-                      Следующий повтор ({selectedRep + 1}/{result.vbt.reps.length || 1})
+                      {L('Следующий повтор')} ({selectedRep + 1}/{result.vbt.reps.length || 1})
                     </button>
                   </div>
 
                   <div className="bv-card">
                     <div className="bv-card-title">
-                      Кадр {safeIdx + 1}/{result.frames.length} · PTS {frame.tMs} мс
+                      {L('Кадр')} {safeIdx + 1}/{result.frames.length} · PTS {frame.tMs} {L('мс')}
                     </div>
                     <div className="bv-metrics-grid">
-                      <Metric label="Колено" value={degText(frame.angles.KNEE)} />
-                      <Metric label="ТБС" value={degText(frame.angles.HIP)} />
-                      <Metric label="Голеностоп" value={degText(frame.angles.ANKLE)} />
-                      <Metric label="L4–L5 момент" value={`${fmtNum(frame.dynamics.l4l5.momentNm)} Н·м`} />
-                      <Metric label="L4–L5 сдвиг" value={`${fmtNum(frame.dynamics.l4l5.shearN)} Н`} />
-                      <Metric label="PFJ" value={`${fmtNum(frame.dynamics.knee.pfjN)} Н`} />
-                      <Metric label="Гриф" value={`${frame.barXCm.toFixed(1)} / ${frame.barYCm.toFixed(1)} см`} />
-                      <Metric label="Скорость" value={`${frame.barVyMps.toFixed(2)} м/с`} />
-                      <Metric label="Вальгус / пятка" value={`${frame.kneeValgusDeg}° / ${frame.heelLiftCm} см`} />
+                      <Metric label={L('Колено')} value={degText(frame.angles.KNEE)} />
+                      <Metric label={L('ТБС')} value={degText(frame.angles.HIP)} />
+                      <Metric label={L('Голеностоп')} value={degText(frame.angles.ANKLE)} />
+                      <Metric label={L('L4–L5 момент')} value={`${fmtNum(frame.dynamics.l4l5.momentNm)} ${L('Н·м')}`} />
+                      <Metric label={L('L4–L5 сдвиг')} value={`${fmtNum(frame.dynamics.l4l5.shearN)} ${L('Н')}`} />
+                      <Metric label="PFJ" value={`${fmtNum(frame.dynamics.knee.pfjN)} ${L('Н')}`} />
+                      <Metric
+                        label={L('Гриф')}
+                        value={`${frame.barXCm.toFixed(1)} / ${frame.barYCm.toFixed(1)} ${L('см')}`}
+                      />
+                      <Metric label={L('Скорость')} value={`${frame.barVyMps.toFixed(2)} ${L('м/с')}`} />
+                      <Metric
+                        label={L('Вальгус / пятка')}
+                        value={`${frame.kneeValgusDeg}° / ${frame.heelLiftCm} ${L('см')}`}
+                      />
                     </div>
-                    <div className="bv-sub">Активация пучков (кадр):</div>
+                    <div className="bv-sub">{L('Активация пучков (кадр):')}</div>
                     <div className="bv-act-list">
                       {topBundles.map(([id, a]) => (
                         <div key={id} className="bv-act-row">
@@ -2508,33 +2717,34 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                   </div>
 
                   <div className="bv-card">
-                    <div className="bv-card-title">CoP, асимметрия и распределение нагрузки</div>
+                    <div className="bv-card-title">{L('CoP, асимметрия и распределение нагрузки')}</div>
                     <div className="bv-kv">
                       <div>
-                        <dt>CoP вдоль стопы</dt>
+                        <dt>{L('CoP вдоль стопы')}</dt>
                         <dd>
-                          {result.cop.alongFootPct.toFixed(0)}% · пятка {result.cop.heelLoadPct.toFixed(0)}% / носок{' '}
-                          {result.cop.toeLoadPct.toFixed(0)}%
+                          {result.cop.alongFootPct.toFixed(0)}% · {L('пятка')} {result.cop.heelLoadPct.toFixed(0)}% /{' '}
+                          {L('носок')} {result.cop.toeLoadPct.toFixed(0)}%
                         </dd>
                       </div>
                       <div>
-                        <dt>Клевок на носки</dt>
-                        <dd>{result.cop.toeDiveWarning ? 'риск (скрининг)' : 'норма'}</dd>
+                        <dt>{L('Клевок на носки')}</dt>
+                        <dd>{result.cop.toeDiveWarning ? L('риск (скрининг)') : L('норма')}</dd>
                       </div>
                       <div>
-                        <dt>L/R асимметрия</dt>
+                        <dt>{L('L/R асимметрия')}</dt>
                         <dd>
-                          макс {result.bilateral.maxAsymmetryPct}% · средняя {result.bilateral.meanAsymmetryPct}%
+                          {L('макс')} {result.bilateral.maxAsymmetryPct}% · {L('средняя')}{' '}
+                          {result.bilateral.meanAsymmetryPct}%
                         </dd>
                       </div>
                       <div>
-                        <dt>Сдвиг таза / наклон грифа</dt>
+                        <dt>{L('Сдвиг таза / наклон грифа')}</dt>
                         <dd>
-                          {result.bilateral.lateralShiftMaxCm} см / {result.bilateral.barTiltMaxDeg}°
+                          {result.bilateral.lateralShiftMaxCm} {L('см')} / {result.bilateral.barTiltMaxDeg}°
                         </dd>
                       </div>
                       <div>
-                        <dt>Распределение нагрузки</dt>
+                        <dt>{L('Распределение нагрузки')}</dt>
                         <dd>
                           L {result.bilateral.loadSplit.leftPct}% · R {result.bilateral.loadSplit.rightPct}%
                         </dd>
@@ -2548,11 +2758,16 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                     onClick={() => exportReport('csv')}
                     data-testid="biomech-metrics-export-csv"
                   >
-                    ⬇ CSV-телеметрия (кадры)
+                    {L('⬇ CSV-телеметрия (кадры)')}
                   </button>
                 </div>
               ) : (
-                <div className="bv-empty">Метрики VBT, углы, моменты и CoP появятся после анализа.</div>
+                <div className="bv-empty">
+                  {L(
+                    'Метрики VBT, углы, моменты и CoP появятся после анализа.',
+                    'VBT metrics, angles, moments and CoP will appear after analysis.',
+                  )}
+                </div>
               )}
             </div>
 
@@ -2561,7 +2776,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
               {result && frame ? (
                 <div className="bv-panel-inner">
                   <div className="bv-card">
-                    <div className="bv-card-title">Split-Screen · 3D модель синхронно с фазой кадра</div>
+                    <div className="bv-card-title">{L('Split-Screen · 3D модель синхронно с фазой кадра')}</div>
                     <div className="bv-3d-box">
                       {simFrame && !liveActive && active && activeTab === 'scene3d' ? (
                         <Biomechanics3DView
@@ -2579,26 +2794,45 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                         />
                       ) : liveActive ? (
                         <div className="bv-note bv-note--amber">
-                          Live Power Guard: 3D-сцена приостановлена на время живой съёмки (активен лёгкий 2D-HUD).
+                          {L(
+                            'Live Power Guard: 3D-сцена приостановлена на время живой съёмки (активен лёгкий 2D-HUD).',
+                            'Live Power Guard: the 3D scene is paused during the live capture (light 2D HUD active).',
+                          )}
                         </div>
                       ) : (
                         <div className="bv-empty" data-testid="biomech-video-3d-note">
-                          3D-сцена недоступна для этого кадра: симуляция не построена или вкладка скрыта. Числовые
-                          метрики и сцена разбора остаются доступны.
+                          {L(
+                            '3D-сцена недоступна для этого кадра: симуляция не построена или вкладка скрыта. Числовые метрики и сцена разбора остаются доступны.',
+                            '3D scene is unavailable for this frame: the simulation was not built or the tab is hidden. Numeric metrics and the analysis scene remain available.',
+                          )}
                         </div>
                       )}
                       <div className="bv-note">
-                        Фаза кадра {frame.phasePct.toFixed(0)}% ·{' '}
+                        {L('Фаза кадра')} {frame.phasePct.toFixed(0)}% ·{' '}
                         {frame.retarget
-                          ? 'поза 3D-модели построена кватернионным ретаргетингом world_landmarks (ROM Clamping + SLERP, 17 костей)'
-                          : 'поза 3D-модели синхронизирована по фазе кадра (world_landmarks не переданы)'}
-                        ; вращение 360°, зум и тап по пучкам доступны.
+                          ? L(
+                              'поза 3D-модели построена кватернионным ретаргетингом world_landmarks (ROM Clamping + SLERP, 17 костей)',
+                              '3D model pose built by quaternion retargeting of world_landmarks (ROM Clamping + SLERP, 17 bones)',
+                            )
+                          : L(
+                              'поза 3D-модели синхронизирована по фазе кадра (world_landmarks не переданы)',
+                              '3D model pose synced by frame phase (world_landmarks not provided)',
+                            )}
+                        {L(
+                          '; вращение 360°, зум и тап по пучкам доступны.',
+                          '; 360° rotation, zoom and bundle tap are available.',
+                        )}
                       </div>
                     </div>
                   </div>
                 </div>
               ) : (
-                <div className="bv-empty">3D Split-Screen с ретаргетингом world_landmarks появится после анализа.</div>
+                <div className="bv-empty">
+                  {L(
+                    '3D Split-Screen с ретаргетингом world_landmarks появится после анализа.',
+                    '3D Split-Screen with world_landmarks retargeting will appear after analysis.',
+                  )}
+                </div>
               )}
             </div>
 
@@ -2629,8 +2863,10 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                 />
               ) : (
                 <div className="bv-empty" data-testid="biomech-video-whatif-empty">
-                  Правка техники (What-If) появится после анализа видео или демо-трека: фактические 33 точки кадра
-                  станут основой слоя «Факт → Правка», оригинальный трек не изменяется.
+                  {L(
+                    'Правка техники (What-If) появится после анализа видео или демо-трека: фактические 33 точки кадра станут основой слоя «Факт → Правка», оригинальный трек не изменяется.',
+                    'What-If technique editing will appear after video or demo-track analysis: the actual 33 frame points become the base of the “Fact → Edit” layer, the original track is not modified.',
+                  )}
                 </div>
               )}
             </div>
@@ -2640,16 +2876,19 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
               {result && frame ? (
                 <div className="bv-panel-inner">
                   <div className="bv-card">
-                    <div className="bv-card-title">Ручная микрокоррекция (Kinovea-уровень)</div>
+                    <div className="bv-card-title">{L('Ручная микрокоррекция (Kinovea-уровень)')}</div>
                     <div className="bv-card-sub">
-                      Сдвиньте точку грифа на критическом кадре — моменты, Heatmap и вердикт пересчитаются.
+                      {L(
+                        'Сдвиньте точку грифа на критическом кадре — моменты, Heatmap и вердикт пересчитаются.',
+                        'Drag the bar point on the critical frame — moments, heatmap and verdict are recalculated.',
+                      )}
                     </div>
                     <div className="bv-nudge-row">
                       <button
                         type="button"
                         className="bv-btn bv-btn--ghost"
                         onClick={() => setNudgeX((v) => v - 5)}
-                        aria-label="Сдвиг грифа влево"
+                        aria-label={L('Сдвиг грифа влево')}
                       >
                         ← 5px
                       </button>
@@ -2657,7 +2896,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                         type="button"
                         className="bv-btn bv-btn--ghost"
                         onClick={() => setNudgeX((v) => v + 5)}
-                        aria-label="Сдвиг грифа вправо"
+                        aria-label={L('Сдвиг грифа вправо')}
                       >
                         5px →
                       </button>
@@ -2665,7 +2904,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                         type="button"
                         className="bv-btn bv-btn--ghost"
                         onClick={() => setNudgeY((v) => v - 5)}
-                        aria-label="Сдвиг грифа вверх"
+                        aria-label={L('Сдвиг грифа вверх')}
                       >
                         ↑ 5px
                       </button>
@@ -2673,7 +2912,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                         type="button"
                         className="bv-btn bv-btn--ghost"
                         onClick={() => setNudgeY((v) => v + 5)}
-                        aria-label="Сдвиг грифа вниз"
+                        aria-label={L('Сдвиг грифа вниз')}
                       >
                         ↓ 5px
                       </button>
@@ -2683,24 +2922,26 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                         onClick={applyCorrection}
                         data-testid="biomech-apply-correction"
                       >
-                        Применить правку ({nudgeX >= 0 ? '+' : ''}
+                        {L('Применить правку')} ({nudgeX >= 0 ? '+' : ''}
                         {nudgeX}, {nudgeY >= 0 ? '+' : ''}
                         {nudgeY}) px
                       </button>
                     </div>
                     <div className="bv-card-sub">
-                      Кадр правки: {safeIdx + 1}/{result.frames.length} · PTS {frame.tMs} мс
+                      {L('Кадр правки')}: {safeIdx + 1}/{result.frames.length} · PTS {frame.tMs} {L('мс')}
                     </div>
                     {result.frames.some((f) => f.manualEdited) && (
                       <div className="bv-note">
-                        Правки применены к {result.frames.filter((f) => f.manualEdited).length} кадр(ам) ·
-                        frameTimestampsMode PTS_VFR.
+                        {L(
+                          `Правки применены к ${result.frames.filter((f) => f.manualEdited).length} кадр(ам) · frameTimestampsMode PTS_VFR.`,
+                          `Edits applied to ${result.frames.filter((f) => f.manualEdited).length} frame(s) · frameTimestampsMode PTS_VFR.`,
+                        )}
                       </div>
                     )}
                   </div>
 
                   <div className="bv-card">
-                    <div className="bv-card-title">Дневник и экспорт (локально, офлайн)</div>
+                    <div className="bv-card-title">{L('Дневник и экспорт (локально, офлайн)')}</div>
                     <div className="bv-btn-grid">
                       <button
                         type="button"
@@ -2708,7 +2949,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                         onClick={saveToDiary}
                         data-testid="biomech-video-save"
                       >
-                        💾 В дневник биомеханики
+                        {L('💾 В дневник биомеханики')}
                       </button>
                       <button
                         type="button"
@@ -2716,7 +2957,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                         onClick={() => exportReport('csv')}
                         data-testid="biomech-export-csv"
                       >
-                        CSV телеметрия
+                        {L('CSV телеметрия')}
                       </button>
                       <button
                         type="button"
@@ -2724,7 +2965,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                         onClick={() => exportReport('json')}
                         data-testid="biomech-export-json"
                       >
-                        JSON телеметрия
+                        {L('JSON телеметрия')}
                       </button>
                       <button
                         type="button"
@@ -2732,7 +2973,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                         onClick={() => exportReport('svg')}
                         data-testid="biomech-export-svg"
                       >
-                        SVG отчёт
+                        {L('SVG отчёт')}
                       </button>
                       <button
                         type="button"
@@ -2740,7 +2981,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                         onClick={() => exportReport('pdf')}
                         data-testid="biomech-export-pdf"
                       >
-                        PDF отчёт
+                        {L('PDF отчёт')}
                       </button>
                       <button
                         type="button"
@@ -2748,7 +2989,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                         onClick={() => exportReport('png')}
                         data-testid="biomech-export-png"
                       >
-                        PNG инфографика
+                        {L('PNG инфографика')}
                       </button>
                       <button
                         type="button"
@@ -2757,17 +2998,23 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                         disabled={burning}
                         data-testid="biomech-export-video"
                       >
-                        {burning ? '⏳ Запись burn-in…' : 'Видео burn-in (локально)'}
+                        {burning ? L('⏳ Запись burn-in…') : L('Видео burn-in (локально)')}
                       </button>
                     </div>
                     <div className="bv-card-sub">
-                      Экспорт формирует файлы на устройстве (Share / локальное хранилище); видео не выгружается в сеть.
+                      {L(
+                        'Экспорт формирует файлы на устройстве (Share / локальное хранилище); видео не выгружается в сеть.',
+                        'Export builds files on the device (Share / local storage); video is not uploaded to the network.',
+                      )}
                     </div>
                   </div>
                 </div>
               ) : (
                 <div className="bv-empty">
-                  Ручная правка, сохранение в дневник и экспорт станут доступны после анализа.
+                  {L(
+                    'Ручная правка, сохранение в дневник и экспорт станут доступны после анализа.',
+                    'Manual editing, saving to the diary and export become available after analysis.',
+                  )}
                 </div>
               )}
             </div>
@@ -2782,27 +3029,27 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       </div>
 
       {/* ── Таймлайн-транспорт ── */}
-      <div className="bv-timeline" data-testid="biomech-video-timeline" aria-label="Таймлайн разбора по кадрам">
+      <div className="bv-timeline" data-testid="biomech-video-timeline" aria-label={L('Таймлайн разбора по кадрам')}>
         <div className="bv-tl-top">
           <div>
-            <div className="bv-kicker">Таймлайн разбора</div>
+            <div className="bv-kicker">{L('Таймлайн разбора')}</div>
             <div className="bv-tl-current" data-testid="biomech-video-frame-info">
               {result && frame ? (
                 <>
-                  Кадр {safeIdx + 1} / {frameCount}
+                  {L('Кадр')} {safeIdx + 1} / {frameCount}
                   <span className="bv-tl-time">
                     {' '}
-                    · PTS {frame.tMs} мс · {frame.phasePct.toFixed(0)}% фазы
+                    · PTS {frame.tMs} {L('мс')} · {frame.phasePct.toFixed(0)}% {L('фазы')}
                   </span>
                 </>
               ) : (
-                'Кадры не загружены'
+                L('Кадры не загружены')
               )}
             </div>
           </div>
           {reducedMotion && (
             <span className="bv-reduced-note" data-testid="biomech-video-reduced-note">
-              prefers-reduced-motion: автоплей отключён, шаг по кадру
+              {L('prefers-reduced-motion: автоплей отключён, шаг по кадру')}
             </span>
           )}
         </div>
@@ -2814,21 +3061,21 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
             onClick={() => setPlaying((p) => !p)}
             disabled={!result || frameCount <= 1}
             aria-pressed={playing}
-            aria-label={playing ? 'Пауза' : 'Воспроизвести'}
+            aria-label={playing ? L('Пауза') : L('Воспроизвести')}
             data-testid="biomech-video-play"
           >
-            {playing ? '⏸ Пауза' : '▶ Воспроизвести'}
+            {playing ? L('⏸ Пауза') : L('▶ Воспроизвести')}
           </button>
-          <div className="bv-tl-steps" role="group" aria-label="Шаг по кадрам">
+          <div className="bv-tl-steps" role="group" aria-label={L('Шаг по кадрам')}>
             <button
               type="button"
               className="bv-btn bv-btn--ghost"
               onClick={() => seekToFrame(safeIdx - 1)}
               disabled={!result || safeIdx <= 0}
               data-testid="biomech-video-prev"
-              aria-label="Предыдущий кадр"
+              aria-label={L('Предыдущий кадр')}
             >
-              −1 кадр
+              −1 {L('кадр')}
             </button>
             <button
               type="button"
@@ -2836,9 +3083,9 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
               onClick={() => seekToFrame(safeIdx + 1)}
               disabled={!result || safeIdx >= frameCount - 1}
               data-testid="biomech-video-next"
-              aria-label="Следующий кадр"
+              aria-label={L('Следующий кадр')}
             >
-              +1 кадр
+              +1 {L('кадр')}
             </button>
           </div>
           <div className="bv-tl-slider-wrap">
@@ -2851,7 +3098,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
               disabled={!result || frameCount <= 1}
               onChange={(e) => seekToFrame(Number(e.target.value))}
               className="bv-range"
-              aria-label="Кадр телеметрии"
+              aria-label={L('Кадр телеметрии')}
               data-testid="biomech-video-timeline-slider"
             />
           </div>
@@ -2887,33 +3134,33 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           )}
         </div>
 
-        <div className="bv-tl-legend" aria-label="Обозначения таймлайна">
+        <div className="bv-tl-legend" aria-label={L('Обозначения таймлайна')}>
           <span className="bv-legend-item">
             <i className="bv-swatch bv-swatch--ecc" aria-hidden="true" />
-            эксцентрика
+            {L('эксцентрика')}
           </span>
           <span className="bv-legend-item">
             <i className="bv-swatch bv-swatch--con" aria-hidden="true" />
-            концентрика
+            {L('концентрика')}
           </span>
           <span className="bv-legend-item">
             <i className="bv-swatch bv-swatch--rep" aria-hidden="true" />
-            низ повтора
+            {L('низ повтора')}
           </span>
           <span className="bv-legend-item">
             <i className="bv-swatch bv-swatch--defect" aria-hidden="true" />
-            дефект
+            {L('дефект')}
           </span>
           {result && (
             <span className="bv-legend-item bv-legend-item--meta">
-              повторов: {result.vbt.reps.length} · дефектов: {result.defects.length}
+              {L('повторов:', 'reps:')} {result.vbt.reps.length} · {L('дефектов:', 'defects:')} {result.defects.length}
             </span>
           )}
           {result && (nudgeX !== 0 || nudgeY !== 0) && (
             <span className="bv-legend-item bv-legend-item--amber">
-              правка грифа: {nudgeX >= 0 ? '+' : ''}
+              {L('правка грифа', 'bar edit')}: {nudgeX >= 0 ? '+' : ''}
               {nudgeX}, {nudgeY >= 0 ? '+' : ''}
-              {nudgeY} px (вкладка «Данные»)
+              {nudgeY} px ({L('вкладка «Данные»', '“Data” tab')})
             </span>
           )}
         </div>
@@ -2921,49 +3168,49 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         <div className="bv-tl-metrics">
           {result && frame ? (
             <>
-              <Metric label="Колено" value={degText(frame.angles.KNEE)} testId="biomech-frame-knee" />
-              <Metric label="ТБС" value={degText(frame.angles.HIP)} testId="biomech-frame-hip" />
-              <Metric label="Голеностоп" value={degText(frame.angles.ANKLE)} testId="biomech-frame-ankle" />
+              <Metric label={L('Колено')} value={degText(frame.angles.KNEE)} testId="biomech-frame-knee" />
+              <Metric label={L('ТБС')} value={degText(frame.angles.HIP)} testId="biomech-frame-hip" />
+              <Metric label={L('Голеностоп')} value={degText(frame.angles.ANKLE)} testId="biomech-frame-ankle" />
               <Metric
-                label="L4–L5 момент"
-                value={`${fmtNum(frame.dynamics.l4l5.momentNm)} Н·м`}
+                label={L('L4–L5 момент')}
+                value={`${fmtNum(frame.dynamics.l4l5.momentNm)} ${L('Н·м')}`}
                 testId="biomech-frame-moment"
               />
               <Metric
-                label="Скорость грифа"
-                value={`${fmtNum(frame.barVyMps, 2)} м/с`}
+                label={L('Скорость грифа')}
+                value={`${fmtNum(frame.barVyMps, 2)} ${L('м/с')}`}
                 testId="biomech-frame-velocity"
               />
               <Metric
-                label="Вальгус / пятка"
-                value={`${fmtNum(frame.kneeValgusDeg, 1)}° / ${fmtNum(frame.heelLiftCm, 1)} см`}
+                label={L('Вальгус / пятка')}
+                value={`${fmtNum(frame.kneeValgusDeg, 1)}° / ${fmtNum(frame.heelLiftCm, 1)} ${L('см')}`}
                 testId="biomech-frame-valgus"
               />
             </>
           ) : (
             <>
               <div className="bv-metric bv-metric--empty">
-                <div className="bv-metric-label">Колено</div>
+                <div className="bv-metric-label">{L('Колено')}</div>
                 <div className="bv-metric-value">—</div>
               </div>
               <div className="bv-metric bv-metric--empty">
-                <div className="bv-metric-label">ТБС</div>
+                <div className="bv-metric-label">{L('ТБС')}</div>
                 <div className="bv-metric-value">—</div>
               </div>
               <div className="bv-metric bv-metric--empty">
-                <div className="bv-metric-label">Голеностоп</div>
+                <div className="bv-metric-label">{L('Голеностоп')}</div>
                 <div className="bv-metric-value">—</div>
               </div>
               <div className="bv-metric bv-metric--empty">
-                <div className="bv-metric-label">L4–L5 момент</div>
+                <div className="bv-metric-label">{L('L4–L5 момент')}</div>
                 <div className="bv-metric-value">—</div>
               </div>
               <div className="bv-metric bv-metric--empty">
-                <div className="bv-metric-label">Скорость грифа</div>
+                <div className="bv-metric-label">{L('Скорость грифа')}</div>
                 <div className="bv-metric-value">—</div>
               </div>
               <div className="bv-metric bv-metric--empty">
-                <div className="bv-metric-label">Вальгус / пятка</div>
+                <div className="bv-metric-label">{L('Вальгус / пятка')}</div>
                 <div className="bv-metric-value">—</div>
               </div>
             </>
@@ -2975,16 +3222,18 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       <div className="bv-secondary">
         <div className="bv-card" data-testid="biomech-dual-card">
           <div className="bv-card-head">
-            <div className="bv-kicker">Вторая проекция Side + Front (360°)</div>
+            <div className="bv-kicker">{L('Вторая проекция Side + Front (360°)')}</div>
             <span className="bv-chip">analyzeDualProjection</span>
           </div>
           <div className="bv-card-sub">
-            Прикрепите второе видео (вид спереди/сзади) к тому же подходу: движок объединит дефекты, валидность метрик и
-            итоговый балл.
+            {L(
+              'Прикрепите второе видео (вид спереди/сзади) к тому же подходу: движок объединит дефекты, валидность метрик и итоговый балл.',
+              'Attach a second video (front/back view) to the same set: the engine merges defects, metric validity and the final score.',
+            )}
           </div>
           <div className="bv-row" style={{ marginTop: 8 }}>
             <label className="bv-btn bv-file-btn">
-              🎥 Второе видео (спереди)
+              {L('🎥 Второе видео (спереди)')}
               <input
                 type="file"
                 accept="video/mp4,video/quicktime,video/*"
@@ -2998,7 +3247,12 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                   setFrontFileName(f.name);
                   setFrontResult(null);
                   setDualSummary(null);
-                  setDualMsg(`Второе видео: ${f.name}. Нажмите «Анализировать 2-ю проекцию».`);
+                  setDualMsg(
+                    L(
+                      `Второе видео: ${f.name}. Нажмите «Анализировать 2-ю проекцию».`,
+                      `Second video: ${f.name}. Press “Analyze 2nd projection”.`,
+                    ),
+                  );
                   try {
                     // Сброс input.value: повторный выбор того же файла снова триггерит change.
                     e.target.value = '';
@@ -3015,7 +3269,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
               onClick={runFrontAnalysis}
               data-testid="biomech-dual-analyze"
             >
-              🧭 Анализировать 2-ю проекцию
+              {L('🧭 Анализировать 2-ю проекцию')}
             </button>
             {frontUrl && (
               <video
@@ -3025,7 +3279,10 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                 playsInline
                 muted
                 className="bv-front-video"
-                aria-label={`Вторая проекция ${frontFileName || 'видео'}`}
+                aria-label={L(
+                  `Вторая проекция ${frontFileName || 'видео'}`,
+                  `Second projection ${frontFileName || 'video'}`,
+                )}
               />
             )}
           </div>
@@ -3041,9 +3298,9 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                 {[
                   ['Butt Wink', dualSummary.validity.buttWink],
                   ['Knee Valgus', dualSummary.validity.kneeValgus],
-                  ['L4–L5 моменты', dualSummary.validity.l4l5Moment],
+                  [L('L4–L5 моменты'), dualSummary.validity.l4l5Moment],
                   ['Bar Loop', dualSummary.validity.barLoop],
-                  ['Асимметрия', dualSummary.validity.bilateralAsymmetry],
+                  [L('Асимметрия'), dualSummary.validity.bilateralAsymmetry],
                   ['combined360', dualSummary.validity.combined360],
                 ].map(([label, value]) => (
                   <span key={label} className={validityClass(String(value))}>
@@ -3053,7 +3310,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
               </div>
               {dualSummary.defects.length > 0 && (
                 <div className="bv-dual-defects">
-                  Объединённые дефекты: {dualSummary.defects.map((d) => `${d.code} (${d.severity})`).join(' · ')}
+                  {L('Объединённые дефекты:')} {dualSummary.defects.map((d) => `${d.code} (${d.severity})`).join(' · ')}
                 </div>
               )}
             </div>
@@ -3062,13 +3319,14 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
 
         <div className="bv-card" data-testid="biomech-live-card">
           <div className="bv-card-head">
-            <div className="bv-kicker">Live VBT · камера и аудио-биофидбек</div>
+            <div className="bv-kicker">{L('Live VBT · камера и аудио-биофидбек')}</div>
             <span className="bv-chip">Thermal Guard · Light HUD</span>
           </div>
           <div className="bv-card-sub">
-            Живая съёмка: Pose Landmarker 30 FPS (троттлинг 20 FPS при нагреве/просадке), 3D-сцена приостановлена (Light
-            HUD), поверх кадра — чёткий оверлей: скелет 14 пар, углы суставов, ось и линия грифа по запястьям. Голосовые
-            подсказки концентрической скорости и отсечка Velocity Loss. Полностью на устройстве.
+            {L(
+              'Живая съёмка: Pose Landmarker 30 FPS (троттлинг 20 FPS при нагреве/просадке), 3D-сцена приостановлена (Light HUD), поверх кадра — чёткий оверлей: скелет 14 пар, углы суставов, ось и линия грифа по запястьям. Голосовые подсказки концентрической скорости и отсечка Velocity Loss. Полностью на устройстве.',
+              'Live capture: Pose Landmarker at 30 FPS (throttled to 20 FPS on heat/drop), 3D scene paused (Light HUD), a crisp overlay over the frame: 14-pair skeleton, joint angles, bar axis and line by the wrists. Voice cues for concentric speed and Velocity Loss cutoff. Fully on-device.',
+            )}
           </div>
           <div className="bv-row" style={{ marginTop: 8 }}>
             <button
@@ -3077,12 +3335,15 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
               onClick={liveActive ? stopLive : startLive}
               data-testid="biomech-live-toggle"
             >
-              {liveActive ? '⏹ Остановить Live' : '🎥 Live VBT (камера)'}
+              {liveActive ? L('⏹ Остановить Live') : L('🎥 Live VBT (камера)')}
             </button>
             <span className="bv-live-guard">
               {liveGuard
-                ? `Guard: ${liveGuard.inferenceFps} FPS · 3D ${liveGuard.render3dActive ? 'вкл' : 'пауза'} · ${liveGuard.reason}`
-                : 'Guard: ожидание сессии'}
+                ? L(
+                    `Guard: ${liveGuard.inferenceFps} FPS · 3D ${liveGuard.render3dActive ? 'вкл' : 'пауза'} · ${liveGuard.reason}`,
+                    `Guard: ${liveGuard.inferenceFps} FPS · 3D ${liveGuard.render3dActive ? 'on' : 'paused'} · ${liveGuard.reason}`,
+                  )
+                : L('Guard: ожидание сессии')}
             </span>
           </div>
           {liveMsg && (
@@ -3098,29 +3359,29 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
             className="bv-live-canvas"
             data-testid="biomech-live-canvas"
             role="img"
-            aria-label="Live VBT: кадр камеры с чётким оверлеем скелета, углов и оси грифа"
+            aria-label={L('Live VBT: кадр камеры с чётким оверлеем скелета, углов и оси грифа')}
             style={{ display: liveActive ? 'block' : 'none' }}
           />
           {liveActive && (
             <div className="bv-live-hud" data-testid="biomech-live-hud" role="status" aria-live="polite">
               <div className="bv-live-hud__grid">
                 <div className="bv-live-hud__cell">
-                  <span className="bv-live-hud__k">Скорость</span>
+                  <span className="bv-live-hud__k">{L('Скорость')}</span>
                   <b className="bv-live-hud__v" data-testid="biomech-live-speed">
-                    {liveInfo.vyMps.toFixed(2)} м/с
+                    {liveInfo.vyMps.toFixed(2)} {L('м/с')}
                   </b>
                 </div>
                 <div className="bv-live-hud__cell">
-                  <span className="bv-live-hud__k">Повтор</span>
+                  <span className="bv-live-hud__k">{L('Повтор')}</span>
                   <b className="bv-live-hud__v">{liveReps.length === 0 ? '—' : liveReps.length}</b>
                 </div>
                 <div className="bv-live-hud__cell">
                   <span className="bv-live-hud__k">MCV</span>
-                  <b className="bv-live-hud__v">{lastLiveRep ? `${lastLiveRep.mcvMps.toFixed(2)} м/с` : '—'}</b>
+                  <b className="bv-live-hud__v">{lastLiveRep ? `${lastLiveRep.mcvMps.toFixed(2)} ${L('м/с')}` : '—'}</b>
                 </div>
                 <div className="bv-live-hud__cell">
                   <span className="bv-live-hud__k">ROM</span>
-                  <b className="bv-live-hud__v">{lastLiveRep ? `${lastLiveRep.romCm.toFixed(0)} см` : '—'}</b>
+                  <b className="bv-live-hud__v">{lastLiveRep ? `${lastLiveRep.romCm.toFixed(0)} ${L('см')}` : '—'}</b>
                 </div>
               </div>
               <div
@@ -3129,12 +3390,13 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
               >
                 {liveInfo.cue ||
                   (liveInfo.stop
-                    ? 'ОТСЕЧКА: достигнут порог Velocity Loss'
-                    : 'Концентрическая скорость озвучивается в наушники')}
+                    ? L('ОТСЕЧКА: достигнут порог Velocity Loss')
+                    : L('Концентрическая скорость озвучивается в наушники'))}
               </div>
               <div className="bv-live-hud__meta">
-                {liveInfo.fps} FPS · thermal {liveInfo.thermal} · latency {liveInfo.latencyMs} мс · повторы:{' '}
-                {liveReps.length === 0 ? '—' : liveReps.map((r) => `${r.mcvMps.toFixed(2)} м/с`).join(' · ')}
+                {liveInfo.fps} FPS · thermal {liveInfo.thermal} · latency {liveInfo.latencyMs} {L('мс')} ·{' '}
+                {L('повторы:', 'reps:')}{' '}
+                {liveReps.length === 0 ? '—' : liveReps.map((r) => `${r.mcvMps.toFixed(2)} ${L('м/с')}`).join(' · ')}
               </div>
             </div>
           )}
@@ -3143,9 +3405,10 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
 
       <footer className="bv-footer">
         <div className="bv-footer-note" data-testid="biomech-video-disclaimer">
-          Скрининг по позе и CV-эвристикам (вальгус, отрыв пятки, Butt Wink, CoP, асимметрия) — модельная оценка, не
-          диагноз и не медицинская рекомендация. При боли или травме остановитесь и обратитесь к врачу. Видео и расчёт
-          остаются на устройстве (офлайн, без выгрузки).
+          {L(
+            'Скрининг по позе и CV-эвристикам (вальгус, отрыв пятки, Butt Wink, CoP, асимметрия) — модельная оценка, не диагноз и не медицинская рекомендация. При боли или травме остановитесь и обратитесь к врачу. Видео и расчёт остаются на устройстве (офлайн, без выгрузки).',
+            'Screening by pose and CV heuristics (valgus, heel lift, Butt Wink, CoP, asymmetry) is a model estimate, not a diagnosis and not medical advice. If you feel pain or have an injury, stop and consult a doctor. Video and computation stay on the device (offline, no upload).',
+          )}
         </div>
       </footer>
     </section>
@@ -3157,42 +3420,45 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
  * среднее и максимум модуля по 6 показателям (1 знак, °; «н/д» при null) + честная подпись.
  * Никаких порогов/вердиктов, WebGL/canvas не требует.
  */
-const FullBodyMetricsCard: React.FC<{ summary: CvFullBodySummary }> = ({ summary }) => (
-  <div className="bv-card bv-fullbody" data-testid="biomech-cv-full-body">
-    <div className="bv-card-title">Полное тело · описательные измерения (без вердикта)</div>
-    <div
-      className="bv-fb-grid"
-      role="table"
-      aria-label="Среднее и максимум модуля угла по 2D-точкам MediaPipe, градусы"
-    >
-      <div className="bv-fb-row bv-fb-row--head" role="row">
-        <span role="columnheader">Метрика</span>
-        <span role="columnheader">сред.</span>
-        <span role="columnheader">макс.</span>
+const FullBodyMetricsCard: React.FC<{ summary: CvFullBodySummary }> = ({ summary }) => {
+  const { L } = useBiomechT();
+  return (
+    <div className="bv-card bv-fullbody" data-testid="biomech-cv-full-body">
+      <div className="bv-card-title">{L('Полное тело · описательные измерения (без вердикта)')}</div>
+      <div
+        className="bv-fb-grid"
+        role="table"
+        aria-label={L('Среднее и максимум модуля угла по 2D-точкам MediaPipe, градусы')}
+      >
+        <div className="bv-fb-row bv-fb-row--head" role="row">
+          <span role="columnheader">{L('Метрика')}</span>
+          <span role="columnheader">{L('сред.')}</span>
+          <span role="columnheader">{L('макс.')}</span>
+        </div>
+        {FULL_BODY_ROWS.map(({ key, label }) => {
+          const mean = summary.meanAbs[key];
+          const max = summary.maxAbs[key];
+          return (
+            <div className="bv-fb-row" role="row" key={key} data-testid={`biomech-cv-fb-${key}`}>
+              <span className="bv-fb-label" role="rowheader">
+                {L(label)}
+              </span>
+              <span className={mean == null ? 'bv-fb-val bv-fb-val--na' : 'bv-fb-val'} role="cell">
+                {L(fullBodyDegText(mean))}
+              </span>
+              <span className={max == null ? 'bv-fb-val bv-fb-val--na' : 'bv-fb-val'} role="cell">
+                {L(fullBodyDegText(max))}
+              </span>
+            </div>
+          );
+        })}
       </div>
-      {FULL_BODY_ROWS.map(({ key, label }) => {
-        const mean = summary.meanAbs[key];
-        const max = summary.maxAbs[key];
-        return (
-          <div className="bv-fb-row" role="row" key={key} data-testid={`biomech-cv-fb-${key}`}>
-            <span className="bv-fb-label" role="rowheader">
-              {label}
-            </span>
-            <span className={mean == null ? 'bv-fb-val bv-fb-val--na' : 'bv-fb-val'} role="cell">
-              {fullBodyDegText(mean)}
-            </span>
-            <span className={max == null ? 'bv-fb-val bv-fb-val--na' : 'bv-fb-val'} role="cell">
-              {fullBodyDegText(max)}
-            </span>
-          </div>
-        );
-      })}
+      <div className="bv-note" data-testid="biomech-cv-full-body-note">
+        {summary.noteRu}
+      </div>
     </div>
-    <div className="bv-note" data-testid="biomech-cv-full-body-note">
-      {summary.noteRu}
-    </div>
-  </div>
-);
+  );
+};
 
 const ScoreBar: React.FC<{ label: string; value: number }> = ({ label, value }) => {
   const pct = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));

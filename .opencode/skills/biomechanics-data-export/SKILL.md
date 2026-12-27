@@ -204,13 +204,14 @@ sessions, reps, diary, golden, exerciseConfigs }`. `importBiomechBackup(json)`:
   `bp-export-json`/`bp-export-csv`, фиксированные имена `biomech-pose-result.json/.csv`, JSON-поля,
   CSV BOM/RFC-4180/кириллица/CRLF, native APK `saveTextFileApk` (имя/MIME/кириллица/BOM/CRLF, отказ/исключение),
   web — отложенный `revokeObjectURL` через `setTimeout(..., 0)` + ошибка `createObjectURL`, подсказки ракурсов).
-  - Итерация 13: `buildAnalysisTelemetryJson` включает `fullBodyMetrics` (`CvFullBodySummary`: `frames`, `meanAbs`, `maxAbs`,
-    `noteRu` — описательные метрики полного тела без порогов и вердикта; CSV-строки `CvTelemetryRow` не менялись).
-    Набор `test:biomechanics` — 23 файла / 450 тестов.
+  - Итерации 13–14: `buildAnalysisTelemetryJson` включает `fullBodyMetrics` (`CvFullBodySummary`: `frames`, `meanAbs`, `maxAbs`, `noteRu`),
+    а `CvTelemetryRow` несёт 6 покадровых полей `fullbody_*_deg` (number | null) — CSV-заголовок/строки: 15 прежних колонок + 6 в хвосте
+    (null → пустая ячейка), JSON `frames: telemetryRows` — те же поля; объективные метрики полного тела без порогов и вердикта.
+    Набор `test:biomechanics` — 23 файла / 460 тестов.
 
 ```bash
 npm run type-check
-npm run test:biomechanics          # 23 файла / 450 тестов (движок 11/265 + UI 12/185)
+npm run test:biomechanics          # 23 файла / 460 тестов (движок 11/266 + UI 12/194)
 npm run verify:biomechanics        # Rust CLI tools/he-verify: 58 prod-файлов + HQ-валидация (GLB 128/133, каталог 147/41, атрибуция, buf ≥20 + JSON-чанк 0x4E4F534A)
 npm run build:biomechanics-assets
 npx prettier --check <изменённые файлы>

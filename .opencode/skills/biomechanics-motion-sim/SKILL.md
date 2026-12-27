@@ -23,7 +23,7 @@ description: 'Строит интерактивную анатомическую
 > `src/data/biomechanics/motion-sim/step-up.spec.json` (зашагивание на тумбу, 8/8 регионов, 6 side-кривых,
 > 15 суставов/DOF, 26 пучков) и навык `biomechanics-clip-editor` (`clip-edit.ts`, секция «🎬 3D-ролик» в
 > лаборатории): высота тумбы, углы суставов (локоть/туловище/…), динамика/пауза, траектория таза, экспорт
-> видео/PNG/JSON. Актуальный прогон: `test:biomechanics` — 23 файла / 450 тестов.
+> видео/PNG/JSON. Актуальный прогон: `test:biomechanics` — 23 файла / 460 тестов.
 
 ## Когда применять
 
@@ -156,7 +156,7 @@ SHOULDER, ELBOW, WRIST`) и только для их **primary DOF**; остал
 (3D-ролик/clip), `barbell-back-squat.spec.json` (`barbell_back_squat_high_bar`), `barbell-bench-press.spec.json`
 (`barbell_bench_press_flat`), `barbell-deadlift.spec.json` (`barbell_deadlift_conventional`). `motion-specs.test.ts` (6)
 валидирует все 5 и симулирует их (35 суставов/107 пучков, PULL ≥0, детерминизм); углы новых спек — иллюстративная
-модель (assumptions/limitations, не измерение/не норма), UI-селектор пока только `straight-punch`.
+модель (assumptions/limitations, не измерение/не норма); в Motion Studio — селектор `motion-spec-select` (5 спек; дефолт `straight_punch_right`, `motion-spec-listbox`/`motion-spec-option-<slug>`/`motion-spec-title`, переключение пересчитывает кадры/фазы/пучки/сводки, EN `titleEn`).
 
 Заполни:
 
@@ -350,7 +350,7 @@ durationSec?, anthropometry?})` (по умолчанию шаг 5 → 21 кад�
   переднего ракурса, 6 measure — `neutral`/`criteria: []`/Δ>15° только предупреждение, `free`, аспект
   `PoseFrameSize` 1280×778, подсказка при `valueDeg === null`, подсказки ракурса `viewHintRu`/`poseViewHintRu`
   для front/back/side/free/measure, `no_person`, детерминизм).
-- UI-тесты (Vitest + jsdom, 12 файлов / 185): `biomechanics-i18n.test.tsx` (9: EN-словарь/переключение), `biomechanics-motion-sim.test.tsx` (26: счётчики 35/107/8 и
+- UI-тесты (Vitest + jsdom, 12 файлов / 194): `biomechanics-i18n.test.tsx` (9: EN-словарь/переключение), `biomechanics-motion-sim.test.tsx` (33: счётчики 35/107/8 и
   2D-проекция; slider/клик фазы; Play/Pause/cleanup; reduced-motion; 5 табов и Arrow/Home/End; выбор пучка/
   сустава; значение и бар `tensionNorm` окрашены по `tensionNorm` (не `activationNorm`); график и combobox
   без нативного select; тумблеры/зум; порог тяги; 3 ракурса; сегменты/ореолы/брюшко/выноска; compact ≤719px;
@@ -361,7 +361,7 @@ durationSec?, anthropometry?})` (по умолчанию шаг 5 → 21 кад�
   `anthropometry` 120 кг → массы/моменты ×1.5), `biomechanics-lab-hub.test.tsx` (12: 10 секций, режимы sim,
   32 упражнения, 3D fallback, демо/дневник/Custom Builder/таймлайн; таймер фазы только в `section === 'sim'`,
   сброс `immersive` при `exercise → fullbody`, 2-фото скан с таймаутом 10 с/`AbortSignal`/очисткой objectURL),
-  `biomechanics-video-studio.test.tsx` (24: + отмена при `active=false`, Split-Screen только на `scene3d`,
+  `biomechanics-video-studio.test.tsx` (27: + отмена при `active=false`, Split-Screen только на `scene3d`,
   `jumpToDefect` = PTS первого кадра + `timestampMs`, очистка live при раннем отказе, гонка burn-in),
   `biomechanics-poses-panel.test.tsx` (46: 9 кнопок `bp-pose-<id>`, measure-поза → `bp-measure-note` без
   критериев и с коленями/ТБС, `double_biceps_back` с пометкой переноса, экспорт `bp-export-json`/`bp-export-csv`
@@ -375,14 +375,14 @@ durationSec?, anthropometry?})` (по умолчанию шаг 5 → 21 кад�
   `resetDir`/pan; покрытие 107 пучков 92 mapped / 15 unmapped в 4 группах, `bundleIdsForGroupId`/
   `bundleIdsForAnatomyKey`, «Пучки движка (N)» `anatomy-selected-bundles`, `anatomy-bundle-coverage`;
   2 файловых теста — GLB 128/133/Meshopt/≤35 МБ, каталог 147/41/атрибуция CC BY 4.0).
-  Итого `test:biomechanics` — 23 файла / 450 тестов (движок 11/265 + UI 12/185; история 6/89 → 9/129 →
-  13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450). Последний прогон фиксирует lead в `docs/biomechanics-execution-report.md`.
+  Итого `test:biomechanics` — 23 файла / 460 тестов (движок 11/266 + UI 12/194; история 6/89 → 9/129 →
+  13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460). Последний прогон фиксирует lead в `docs/biomechanics-execution-report.md`.
 - Команды:
 
 ```bash
 node .opencode/skills/biomechanics-motion-sim/scripts/validate-motion-spec.mjs src/data/biomechanics/motion-sim/<slug>.json
 npm run type-check                 # tsgo --noEmit (fallback: type-check:tsc)
-npm run test:biomechanics          # 23 файла / 450 тестов (11 движок 265 + 12 UI 185), пул threads
+npm run test:biomechanics          # 23 файла / 460 тестов (11 движок 266 + 12 UI 194), пул threads
 npm run verify:biomechanics        # Rust CLI tools/he-verify (58 prod-файлов + HQ-валидация GLB/каталога/атрибуции)
 npm run verify:apk-design          # при UI/APK-правках
 npm run build                      # при UI/движке; exit 0 итерация 9 (✓ built in 8m 34s; sync-скрипты OK, PWA v1.0.3 precache 364 entries, 95235.63 KiB); прямой vite build тоже OK
@@ -397,7 +397,7 @@ git diff --check
 чужом `sync:exercise-media` (manifest v2 vs v1), блокер снят внешней сессией. `type-check:tests` — 3
 чужие ошибки в arm-тестах (`arm-variants.test.ts` 1, `arm-top-tier-residuals-2026-12-26.test.tsx` 2),
 наши файлы 0; `type-check` (tsgo) — exit 0; `test:biomechanics` — `Test Files 23 passed (23)`,
-`Tests 450 passed (450)`; `verify:biomechanics` / `verify:apk-design` — OK (58 prod + HQ-валидация);
+`Tests 460 passed (460)`; `verify:biomechanics` / `verify:apk-design` — OK (58 prod + HQ-валидация);
 валидатор `straight-punch` — OK. Для крупных изменений — независимый reviewer/verifier.
 
 ### 7. Отчёт
@@ -410,6 +410,8 @@ git diff --check
 
 - **Итерация 13:** RU/EN-слой `BiomechanicsI18n.ts` (263 ключа; MotionSim — табы/сводки/таймлайн/футер/aria, движковые `noteRu` остаются RU);
   CV-метрики полного тела в `BiomechanicsVideoPanel` (карточка `biomech-cv-full-body`) читают `CvAnalysisResult.fullBodyMetrics`.
+
+- **Итерация 14:** селектор библиотеки 5 FULL_BODY-спек в Motion Studio (`motion-spec-select`/`motion-spec-listbox`/`motion-spec-option-<slug>`/`motion-spec-title`; дефолт `straight_punch_right`; step-up — 7 фаз/26 пучков/12 суставов; переключение пересчитывает кадры/фазы/пучки/сводки; EN `titleEn`).
 
 ## Быстрые факты о модуле (для ориентира)
 
@@ -424,10 +426,10 @@ git diff --check
   `simulateFullBodyCurve` — `frames[]` (по умолчанию 21, UI 101), `peakJointAngleDeg`,
   `peakMuscleTensionNorm`, `jointCount`/`muscleCount`; `straight-punch` в кадре: 35 суставов, 107 пучков,
   `engineSupport 7/13`.
-- Замки: 23 тест-файла / 450 тестов (движок 11/265: clip-edit 15, core 17, cv 22, engine 34, extras 9,
-  full-body 50, full-body-rig 4, motion-specs 6, poses 49, review-fixes 20, video-whatif 39; UI 12/185: clip-editor 8,
-  biomechanics-i18n 9, lab-hub 21, media-library 8, motion-sim 26, open-anatomy 15, poses-panel 46, talktofit 7, talktofit-player 7,
-  video-studio 25, video-whatif 9, video-lab-hub 4; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450); guard — Rust CLI `tools/he-verify`
+- Замки: 23 тест-файла / 460 тестов (движок 11/266: clip-edit 15, core 17, cv 23, engine 34, extras 9,
+  full-body 50, full-body-rig 4, motion-specs 6, poses 49, review-fixes 20, video-whatif 39; UI 12/194: clip-editor 8,
+  biomechanics-i18n 9, lab-hub 21, media-library 8, motion-sim 33, open-anatomy 15, poses-panel 46, talktofit 7, talktofit-player 7,
+  video-studio 27, video-whatif 9, video-lab-hub 4; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460); guard — Rust CLI `tools/he-verify`
   (`npm run verify:biomechanics`, 58 prod-файлов: 35 TS движка (вкл. 4 файла `talktofit-player/`, `clip-edit.ts`, `video-whatif.ts`) включая `poses.ts`/`index.ts` + 16
   `Biomechanics*.tsx` + `BiomechanicsVideoOverlay.ts` + `BiomechanicsI18n.ts` + `src/data/biomechanics/open-anatomy-map.ts` +
   `thermal-native.ts` + 3 build-скрипта; HQ-валидация: `open-anatomy-male/female.glb` ≤35 МБ, glTF 2.0,

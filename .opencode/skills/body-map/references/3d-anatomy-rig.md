@@ -151,7 +151,7 @@ activationNorm?, tensionNorm?, role? }] }`; переопределяет Heatmap
 
 ```bash
 npm run build:biomechanics-assets   # пересобрать риг/манифест/каталог (manifest 35 bones, 107 bundles; anatomy 2.44 MB; equipment 0.04 MB; exercises 32); HQ open-anatomy-* НЕ пересобираются
-npm run test:biomechanics          # 23 файла / 450 тестов (движок 11/265 + UI 12/185: clip-editor 8, biomechanics-i18n 9, lab-hub 21, media-library 8, motion-sim 26, video-studio 25, poses-panel 46, open-anatomy 15, talktofit 7, talktofit-player 7, video-whatif 9, video-lab-hub 4; poses 49; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450)
+npm run test:biomechanics          # 23 файла / 460 тестов (движок 11/266 + UI 12/194: clip-editor 8, biomechanics-i18n 9, lab-hub 21, media-library 8, motion-sim 33, video-studio 27, poses-panel 46, open-anatomy 15, talktofit 7, talktofit-player 7, video-whatif 9, video-lab-hub 4; poses 49; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460)
 npm run verify:biomechanics        # Rust CLI tools/he-verify/src/biomechanics.rs: 58 prod-файлов + HQ-валидация; >=107 пучков, >=35 костей, >=107 muscle_*, >=35 суставов скина, 109 PBR с normalTexture, 3 текстуры, <=35 МБ, 0 primitive; HQ GLB 128/133 (buf >=20 + JSON-чанк 0x4E4F534A), каталог 147/41, атрибуция
 npm run type-check                 # tsgo --noEmit (OK)
 npm run verify:apk-design          # при UI/APK-правках (Rust CLI, OK)
@@ -173,8 +173,8 @@ QA-волна HQ-анатомии/студии (Chrome, 1440×900 и 390×844, d
 (`%TEMP%\biomech-camera-qa\*`): fake-camera 960×540, cyan/amber-пиксели, заглушка без позы; burn-in синтетика
 `video/webm` ~540 КБ / 4.2 с, 960×540; реальный mp4 `public/exercise-media/namnq/barbell-back-squat.mp4`
 (ассеты другой сессии, НЕ наши) проанализирован и записан; реальная Android-камера не проверялась.
-Проверки: `type-check` (tsgo) exit 0; `test:biomechanics` → `Test Files 23 passed (23)`, `Tests 450 passed
-(450)`; `verify:biomechanics` OK (58 prod + HQ-валидация); `verify:apk-design` OK; валидатор `straight-punch` OK;
+Проверки: `type-check` (tsgo) exit 0; `test:biomechanics` → `Test Files 23 passed (23)`, `Tests 460 passed
+(460)`; `verify:biomechanics` OK (58 prod + HQ-валидация); `verify:apk-design` OK; валидатор `straight-punch` OK;
 `type-check:tests` — 3 чужие ошибки в arm-тестах (`arm-variants.test.ts` 1,
 `arm-top-tier-residuals-2026-12-26.test.tsx` 2), наши файлы 0; `npm run build` → exit 0 после полировки P3
 (`✓ built in 8m 34s`, sync-скрипты OK, `PWA v1.0.3 generateSW precache 364 entries (95235.63 KiB)`); прямой vite build тоже OK. Ранее временно падал на чужом

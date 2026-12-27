@@ -115,6 +115,35 @@ import { getExerciseBySlug as getEx } from '../exercises';
 
 const ROOT = process.cwd();
 
+/** Минимальный RFC-4180-парсер строки CSV (кавычки/удвоенные кавычки) — для проверки колонок телеметрии. */
+function parseCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else if (ch === '"') {
+        quoted = false;
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      quoted = true;
+    } else if (ch === ',') {
+      out.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
 describe('exercise catalog & JSON schema (ТЗ 8.3, 10.1)', () => {
   it('bundles 24+ (32) deterministic offline configs, all valid', () => {
     const info = getBuiltinCatalogInfo();
@@ -880,11 +909,49 @@ describe('local store, closed-loop, sync, export and GLB contract (ТЗ 8, 7.6, 
     const squat = getExerciseBySlug('barbell_back_squat_high_bar')!;
     const analysis = makeAnalysis();
     const csv = buildTelemetryCsv(analysis);
-    expect(csv.split('\n')[0]).toContain('PTS_ms');
-    expect(csv.split('\n').length).toBeGreaterThan(10);
+    const csvLines = csv.split('\n');
+    const csvHeader = csvLines[0].split(',');
+    const fbCols = [
+      'fullbody_head_tilt_deg',
+      'fullbody_shoulder_tilt_deg',
+      'fullbody_pelvic_tilt_deg',
+      'fullbody_trunk_lateral_lean_deg',
+      'fullbody_knee_asymmetry_deg',
+      'fullbody_hip_asymmetry_deg',
+    ] as const;
+    expect(csvLines[0]).toContain('PTS_ms');
+    expect(csvHeader.slice(-6)).toEqual([...fbCols]);
+    expect(csvLines.length).toBe(analysis.telemetryRows.length + 1);
+    expect(csvLines.length).toBeGreaterThan(10);
+    for (let i = 0; i < analysis.telemetryRows.length; i++) {
+      const row = analysis.telemetryRows[i];
+      const cells = parseCsvLine(csvLines[i + 1]);
+      expect(cells.length).toBe(csvHeader.length);
+      const expectedTail = fbCols.map((k) => {
+        const v = row[k];
+        return typeof v === 'number' && Number.isFinite(v) ? String(v) : '';
+      });
+      expect(cells.slice(-6)).toEqual(expectedTail);
+      // Поля строки = покадровые метрики кадра (null, если нет данных).
+      const fb = analysis.frames[i].fullBodyMetrics!;
+      expect(row.fullbody_head_tilt_deg).toBe(fb.headTiltDeg);
+      expect(row.fullbody_shoulder_tilt_deg).toBe(fb.shoulderTiltDeg);
+      expect(row.fullbody_pelvic_tilt_deg).toBe(fb.pelvicTiltDeg);
+      expect(row.fullbody_trunk_lateral_lean_deg).toBe(fb.trunkLateralLeanDeg);
+      expect(row.fullbody_knee_asymmetry_deg).toBe(fb.kneeAsymmetryDeg);
+      expect(row.fullbody_hip_asymmetry_deg).toBe(fb.hipAsymmetryDeg);
+    }
     const json = JSON.parse(buildAnalysisTelemetryJson(analysis));
     expect(json.schema).toBe('biomechanics.telemetry.v1');
     expect(json.frames.length).toBe(analysis.frames.length);
+    for (const k of fbCols) {
+      const v = json.frames[0][k];
+      expect(v === null || (typeof v === 'number' && Number.isFinite(v))).toBe(true);
+      expect(v).toBe(analysis.telemetryRows[0][k]);
+    }
+    // Уши синтетического сагиттального силуэта совпадают → честный null; плечи — конечное число.
+    expect(json.frames[0].fullbody_head_tilt_deg).toBeNull();
+    expect(typeof json.frames[0].fullbody_shoulder_tilt_deg).toBe('number');
     expect(json.fullBodyMetrics.frames).toBeGreaterThan(0);
     expect(json.fullBodyMetrics.noteRu).toContain('не диагноз');
     expect(json.fullBodyMetrics.meanAbs).toHaveProperty('shoulderTiltDeg');

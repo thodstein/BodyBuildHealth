@@ -26,8 +26,8 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
   честный RU-fallback (EN не выдумывается). `docs/BB-AUTO-EXECUTION-REPORT-2026-12-21.md` фиксирует, что
   EN-локализация legacy-блоков ББ-авто исключалась пользователем — не выдавай RU-only код за RU/EN.
 - **Что уже RU/EN в биомеханике:**
-  - **EN-словарь итерации 13 (`src/ui/screens/TrainingScreen_parts/BiomechanicsI18n.ts` — prod-файл guard):**
-    `BIOMECH_EN_DICT` (263 ключа, ключ = точная RU-строка), `biomechT(locale, ru)` (RU → ru; EN → `BIOMECH_EN_DICT[ru] ?? ru` —
+  - **EN-словарь (итерации 13–14; `src/ui/screens/TrainingScreen_parts/BiomechanicsI18n.ts` — prod-файл guard):**
+    `BIOMECH_EN_DICT` (399 ключей: 263 итерации 13 + 136 итерации 14 (CV-студия); ключ = точная RU-строка), `biomechT(locale, ru)` (RU → ru; EN → `BIOMECH_EN_DICT[ru] ?? ru` —
     неизвестное остаётся RU), `useBiomechT()` → `{ locale, L(ru, en?) }`; реэкспорт `getLocale`/`pick`/`setLocale`/`useLocale`/`Locale`.
     Подключено: `BiomechanicsLabHub` (10 секций, дисциплины `BB/PL/WL`, шапка, режимы sim/видео-подрежимы, `⚙ Точки настройки`),
     `BiomechanicsMotionSim` (табы + `locale` в зависимостях `useMemo`, шапка/чипы, 4 сводки — заголовки/шапки таблиц/aria,
@@ -40,6 +40,7 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
     `biomechanics-i18n.test.tsx` (9: полнота словаря ≥100 ключей/непустой EN/≠RU/без кириллицы, `biomechT`/`useBiomechT`,
     живое переключение `setLocale(«en») → «ru»` на MotionSim/MediaLibrary/LabHub, вкл. вкладку «Пучки» без RU-утечек
     role/region/mode). Честно: это частичный EN — см. список RU-only ниже.
+  - **EN CV-студии (итерация 14, `BiomechanicsVideoPanel.tsx`):** словарь 263 → 399 ключей (+136); переведены шапка/тулбар/демо/статусы, 6 табов инспектора, Оценка/Дефекты/Метрики/3D Split-Screen/What-If/Данные, таймлайн, Live VBT, dual Side+Front, экспорт-кнопки, ручная правка, карточка `biomech-cv-full-body` (`н/д` → `n/a`), дисклеймер; `useBiomechT()` с `L`/`locale` в зависимостях; RU по умолчанию байт-в-байт. Остаётся RU: движковые `verdict`/`warnings`/`noteRu`/defect `message`/`cue`/`nameRu`, `BiomechanicsVideoStage`/`Overlay`/`3DView` и прочие панели. Тесты: `biomechanics-video-studio.test.tsx` 25 → 27 (+2: EN-оболочка/результат + возврат RU; движковые строки RU).
   - `src/data/biomechanics/exercises.json`: у всех 32 упражнений есть `name_ru` и `name_en`
     (32/32; `name_en?` в `ExerciseBiomechanicsConfig`, `types.ts`). UI при этом использует только `name_ru`.
   - `archetype.ts`: карточка архетипа содержит `titleRu` и `titleEn` (5 архетипов), но `summary` и
@@ -48,7 +49,7 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
 - **Что RU-only:**
   - `BiomechanicsLabHub.tsx`: EN-слой итерации 13 покрывает 10 секций/дисциплины BB/PL/WL/шапку/режимы sim и видео-подрежимы;
     зоны Safe Zone, кнопки/статусы и дата `toLocaleDateString('ru-RU')` — RU-only.
-  - `BiomechanicsVideoPanel.tsx` + `BiomechanicsVideoStage.tsx` + `BiomechanicsVideoOverlay.ts`: подписи/статусы/
+  - `BiomechanicsVideoStage.tsx` + `BiomechanicsVideoOverlay.ts` (VideoPanel — EN-слой итерации 14; движковые строки результата RU): подписи/статусы/
     ошибки и `aria-label` («Рабочий вес кг», «Кадр телеметрии», «Сдвиг грифа влево/вправо/вверх/вниз»), заглушка
     «Поза не распознана…», подписи углов Колено/ТБС/Голеностоп/Локоть/Плечо.
   - Motion Studio/«Анатомия»/«Позы»: `BiomechanicsMotionSim.tsx` (EN-слой итерации 13: табы/сводки/таймлайн/футер/aria; инспектор,
@@ -67,7 +68,7 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
     имена файлов `biomech-pose-result.json/.csv` и поля JSON-ключей — неизменяемые ID),
     `BiomechanicsFullBody3D`-подписи; EN-локализации этих панелей пока нет. Новые инструменты итерации 7
     (9 поз, экспорт JSON/CSV, подсказки ракурса) и полировки P3 — RU-only, EN-словарь не добавлялся.
-    `BiomechanicsVideoPanel.tsx` (вкл. карточку `biomech-cv-full-body` и её `noteRu`), `BiomechanicsVideoStage.tsx`,
+    `BiomechanicsVideoStage.tsx`,
     `BiomechanicsVideoOverlay.ts`, `BiomechanicsClipEditor.tsx`, `Biomechanics3DView.tsx`, `BiomechanicsOpenAnatomy3D.tsx`,
     `BiomechanicsAnatomyPanel.tsx`, `BiomechanicsPosesPanel.tsx`, `BiomechanicsTalkToFit3D.tsx`, `BiomechanicsArm*` — RU-only.
   - Тексты движка: `scoring.ts` (`message`, `cue`, `verdict`, `recommendations`), `disciplines.ts`
@@ -137,7 +138,7 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
   отображение — `toLocaleDateString('ru-RU' | 'en-US')`. Не используй `open`/`relative` без локали.
 - **Детерминизм:** не читай `localStorage`/локаль внутри чистых функций движка без явного параметра locale;
   форматирование и словарь — в UI/адаптере или в отдельном `*-en` модуле. `scoring.ts`/`safe-zone.ts`/`whatif.ts`
-  возвращают RU-строки — чтобы не ломать 450 существующих тестов (23 файла), добавляй EN-словарь/форматтер поверх
+  возвращают RU-строки — чтобы не ломать 460 существующих тестов (23 файла), добавляй EN-словарь/форматтер поверх
   или локализуй через `pick(locale, ruStr, enStr)` в UI-слое.
 
 ## Доступность и контраст
@@ -179,13 +180,13 @@ npx prettier --check <изменённые файлы>
 git diff --check
 ```
 
-- UI-тесты биомеханики (12 файлов / 185 тест): `src/ui/screens/TrainingScreen_parts/__tests__/`
-  `biomechanics-i18n.test.tsx` (9), `biomechanics-lab-hub.test.tsx` (21), `biomechanics-motion-sim.test.tsx` (26),
+- UI-тесты биомеханики (12 файлов / 194 тест): `src/ui/screens/TrainingScreen_parts/__tests__/`
+  `biomechanics-i18n.test.tsx` (9), `biomechanics-lab-hub.test.tsx` (21), `biomechanics-motion-sim.test.tsx` (33),
   `biomechanics-clip-editor.test.tsx` (8), `biomechanics-media-library.test.tsx` (8),
-  `biomechanics-video-studio.test.tsx` (25), `biomechanics-video-whatif.test.tsx` (9),
+  `biomechanics-video-studio.test.tsx` (27), `biomechanics-video-whatif.test.tsx` (9),
   `biomechanics-poses-panel.test.tsx` (46), `biomechanics-open-anatomy.test.tsx` (15),
   `biomechanics-talktofit.test.tsx` (7), `biomechanics-talktofit-player.test.tsx` (7),
-  `video-lab-hub.test.tsx` (4). История: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450
-  (движок 11/265 + UI 12/185).
+  `video-lab-hub.test.tsx` (4). История: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460
+  (движок 11/266 + UI 12/194).
 - Визуальный QA: 390×844 и 1440×900, RU и EN, light/dark/amoled — overflow/консоль/контраст.
 - Не коммить и не пушь без явной просьбы; не трогай чужие WIP-файлы и не переводи чужие экраны вне задачи.

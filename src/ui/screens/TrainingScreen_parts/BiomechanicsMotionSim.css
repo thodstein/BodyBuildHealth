@@ -170,6 +170,25 @@
   background: var(--bm-green-soft);
 }
 
+/* ── Селектор спецификации движения (библиотека MovementSimSpec) ──────── */
+
+.bm-spec-picker {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.bm-spec-picker .bm-field-label {
+  margin-bottom: 0;
+}
+
+.bm-spec-combo {
+  min-width: 0;
+}
+
 /* ── Табы-режимы ──────────────────────────────────────────────────────── */
 
 .bm-tabs {
@@ -1905,7 +1924,9 @@
 .bm-studio .bm-muscle-btn,
 .bm-studio .bm-joint-btn,
 .bm-studio .bm-phase-chip,
-.bm-studio .bm-view-btn {
+.bm-studio .bm-view-btn,
+.bm-studio .bm-spec-trigger,
+.bm-studio .bm-spec-option {
   min-height: 44px;
   min-width: 44px;
 }
@@ -1916,6 +1937,11 @@
   .bm-studio {
     padding: 10px;
     border-radius: 16px;
+  }
+
+  .bm-spec-picker {
+    flex-basis: 100%;
+    max-width: none;
   }
 
   .bm-tabs {

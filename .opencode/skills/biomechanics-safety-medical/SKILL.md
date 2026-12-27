@@ -156,7 +156,7 @@ description: 'Медицинские границы модуля биомеха�
 
 ```bash
 npm run type-check
-npm run test:biomechanics      # 23 файла / 450 тестов; engine.test.ts, review-fixes.test.ts, biomechanics-lab-hub.test.tsx, biomechanics-poses-panel.test.tsx (46)
+npm run test:biomechanics      # 23 файла / 460 тестов; engine.test.ts, review-fixes.test.ts, biomechanics-lab-hub.test.tsx, biomechanics-poses-panel.test.tsx (46)
 npm run verify:biomechanics
 npm run verify:apk-design      # при UI/APK-правках
 npx prettier --check <изменённые файлы>

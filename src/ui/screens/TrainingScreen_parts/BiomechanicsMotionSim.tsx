@@ -21,6 +21,7 @@
 import React, { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   FULL_BODY_JOINTS,
+  FULL_BODY_MUSCLES,
   getFullBodyCatalogStats,
   simulateFullBodyCurve,
   summarizeFullBodyDynamics,
@@ -34,7 +35,11 @@ import {
 import { heatmapColor } from '../../../engines/biomechanics/muscles';
 import { normalizeAnthropometry } from '../../../engines/biomechanics/anthropometry';
 import type { Anthropometry } from '../../../engines/biomechanics/types';
-import rawSpec from '../../../data/biomechanics/motion-sim/straight-punch.spec.json';
+import rawStraightPunchSpec from '../../../data/biomechanics/motion-sim/straight-punch.spec.json';
+import rawStepUpSpec from '../../../data/biomechanics/motion-sim/step-up.spec.json';
+import rawBarbellBackSquatSpec from '../../../data/biomechanics/motion-sim/barbell-back-squat.spec.json';
+import rawBarbellBenchPressSpec from '../../../data/biomechanics/motion-sim/barbell-bench-press.spec.json';
+import rawBarbellDeadliftSpec from '../../../data/biomechanics/motion-sim/barbell-deadlift.spec.json';
 import { representativeBundleIdForAnatomyKey, type AnatomySex } from '../../../data/biomechanics/open-anatomy-map';
 import { getProfile } from '../../../core/profile-manager';
 import { BiomechanicsFullBody3D, type FullBody3DLabel } from './BiomechanicsFullBody3D';
@@ -54,6 +59,10 @@ interface RawSimJoint {
   requiresEngineExtension?: boolean;
 }
 
+interface RawSimMuscle {
+  bundleId?: string;
+}
+
 interface RawSimSpec {
   id?: string;
   slug?: string;
@@ -66,6 +75,7 @@ interface RawSimSpec {
   pullOnly?: boolean;
   phases?: RawSimPhase[];
   joints?: RawSimJoint[];
+  muscles?: RawSimMuscle[];
   kineticChain?: string[];
   contacts?: Array<{ segment?: string; type?: string; side?: string }>;
   engineExtensions?: { joints?: string[]; dofs?: string[]; muscleBundles?: string[]; notes?: string };
@@ -73,23 +83,82 @@ interface RawSimSpec {
   limitations?: string[];
 }
 
-const RAW_SPEC = rawSpec as unknown as RawSimSpec;
-const MOTION_SPEC = rawSpec as unknown as FullBodyMotionSpec;
+interface MotionSpecEntry {
+  /** Стабильный slug спецификации (поле `slug` из JSON; он же в data-testid опций `motion-spec-option-<slug>`). */
+  slug: string;
+  spec: FullBodyMotionSpec;
+  raw: RawSimSpec;
+  titleRu: string;
+  titleEn: string;
+  phases: PhaseEntry[];
+  assumptions: string[];
+  limitations: string[];
+  kineticChain: string[];
+  supportedJoints: number;
+  extensionJoints: number;
+  /** Заявленные пучки в порядке кадра (FULL_BODY_MUSCLES) — первый активный для fallback выбора. */
+  activeMuscleIds: string[];
+  /** Заявленные суставы/DOF в порядке спецификации — первый заявленный для fallback выбора. */
+  jointRefs: Array<{ joint: string; dof: string | null }>;
+}
 
-const SPEC_PHASES: PhaseEntry[] = (RAW_SPEC.phases ?? [])
-  .filter((p) => p && typeof p.phasePct === 'number' && Number.isFinite(p.phasePct))
-  .map((p, i) => ({
-    id: String(p.id ?? `phase_${i}`),
-    label: String(p.labelRu ?? '').trim() || `Фаза ${i + 1}`,
-    phasePct: Math.max(0, Math.min(100, Number(p.phasePct))),
-  }));
+function buildSpecPhases(raw: RawSimSpec): PhaseEntry[] {
+  return (raw.phases ?? [])
+    .filter((p) => p && typeof p.phasePct === 'number' && Number.isFinite(p.phasePct))
+    .map((p, i) => ({
+      id: String(p.id ?? `phase_${i}`),
+      label: String(p.labelRu ?? '').trim() || `Фаза ${i + 1}`,
+      phasePct: Math.max(0, Math.min(100, Number(p.phasePct))),
+    }));
+}
 
-const SPEC_ASSUMPTIONS: string[] = Array.isArray(RAW_SPEC.assumptions) ? RAW_SPEC.assumptions.map(String) : [];
-const SPEC_LIMITATIONS: string[] = Array.isArray(RAW_SPEC.limitations) ? RAW_SPEC.limitations.map(String) : [];
-const SPEC_KINETIC_CHAIN: string[] = Array.isArray(RAW_SPEC.kineticChain) ? RAW_SPEC.kineticChain.map(String) : [];
-const SPEC_JOINTS: RawSimJoint[] = Array.isArray(RAW_SPEC.joints) ? RAW_SPEC.joints : [];
-const SPEC_SUPPORTED_JOINTS = SPEC_JOINTS.filter((j) => j && j.requiresEngineExtension !== true).length;
-const SPEC_EXTENSION_JOINTS = SPEC_JOINTS.filter((j) => j && j.requiresEngineExtension === true).length;
+function buildMotionSpecEntry(raw: RawSimSpec, fallbackSlug: string): MotionSpecEntry {
+  const rawJoints: RawSimJoint[] = Array.isArray(raw.joints) ? raw.joints : [];
+  const jointRefs = rawJoints
+    .filter((j) => j && typeof j.joint === 'string' && j.joint.trim().length > 0)
+    .map((j) => ({
+      joint: String(j.joint),
+      dof: typeof j.dof === 'string' && j.dof.trim().length > 0 ? String(j.dof) : null,
+    }));
+  const declaredIds = (Array.isArray(raw.muscles) ? raw.muscles : [])
+    .map((m) => (m && typeof m.bundleId === 'string' ? m.bundleId : ''))
+    .filter((id) => id.length > 0);
+  const declaredSet = new Set(declaredIds);
+  const catalogOrderedIds = FULL_BODY_MUSCLES.filter((m) => declaredSet.has(m.bundleId)).map((m) => m.bundleId);
+  const activeMuscleIds = catalogOrderedIds.length > 0 ? catalogOrderedIds : Array.from(declaredSet);
+  const slug = String(raw.slug ?? raw.id ?? fallbackSlug).trim() || fallbackSlug;
+  const titleRu = raw.titleRu || 'Движение полного тела';
+  return {
+    slug,
+    spec: raw as unknown as FullBodyMotionSpec,
+    raw,
+    titleRu,
+    titleEn: raw.titleEn || titleRu,
+    phases: buildSpecPhases(raw),
+    assumptions: Array.isArray(raw.assumptions) ? raw.assumptions.map(String) : [],
+    limitations: Array.isArray(raw.limitations) ? raw.limitations.map(String) : [],
+    kineticChain: Array.isArray(raw.kineticChain) ? raw.kineticChain.map(String) : [],
+    supportedJoints: rawJoints.filter((j) => j && j.requiresEngineExtension !== true).length,
+    extensionJoints: rawJoints.filter((j) => j && j.requiresEngineExtension === true).length,
+    activeMuscleIds,
+    jointRefs,
+  };
+}
+
+/**
+ * Библиотека MovementSimSpec для Motion Studio: 5 валидированных FULL_BODY-спек из
+ * `src/data/biomechanics/motion-sim/`. Дефолт — `straight-punch` (первый элемент, slug
+ * `straight_punch_right`): счётчики 35/107/8, 31 пучок, 6 фаз и все прежние сводки сохраняются.
+ */
+const MOTION_SPEC_LIBRARY: MotionSpecEntry[] = [
+  buildMotionSpecEntry(rawStraightPunchSpec as unknown as RawSimSpec, 'straight_punch_right'),
+  buildMotionSpecEntry(rawStepUpSpec as unknown as RawSimSpec, 'step_up_right'),
+  buildMotionSpecEntry(rawBarbellBackSquatSpec as unknown as RawSimSpec, 'barbell_back_squat_high_bar'),
+  buildMotionSpecEntry(rawBarbellBenchPressSpec as unknown as RawSimSpec, 'barbell_bench_press_flat'),
+  buildMotionSpecEntry(rawBarbellDeadliftSpec as unknown as RawSimSpec, 'barbell_deadlift_conventional'),
+];
+const DEFAULT_MOTION_SPEC_SLUG = MOTION_SPEC_LIBRARY[0]?.slug ?? 'straight_punch_right';
+const DEFAULT_MOTION_SPEC_ENTRY = MOTION_SPEC_LIBRARY[0];
 
 const CATALOG_FALLBACK = getFullBodyCatalogStats();
 const CATALOG_DOF_TOTAL = FULL_BODY_JOINTS.reduce((sum, j) => sum + j.dof.length, 0);
@@ -1072,7 +1141,13 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
   const curveListId = `bm-curve-list-${baseId}`;
   const curveLabelId = `bm-curve-label-${baseId}`;
   const curveValueId = `bm-curve-value-${baseId}`;
+  const specSelectId = `bm-spec-${baseId}`;
+  const specListId = `bm-spec-list-${baseId}`;
+  const specLabelId = `bm-spec-label-${baseId}`;
+  const specValueId = `bm-spec-value-${baseId}`;
 
+  const [specSlug, setSpecSlug] = useState<string>(DEFAULT_MOTION_SPEC_SLUG);
+  const [specOpen, setSpecOpen] = useState(false);
   const [phasePct, setPhasePct] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(0.5);
@@ -1108,6 +1183,14 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
   const curveComboRef = useRef<HTMLDivElement | null>(null);
   const curveTriggerRef = useRef<HTMLButtonElement | null>(null);
   const curveListRef = useRef<HTMLDivElement | null>(null);
+  const specComboRef = useRef<HTMLDivElement | null>(null);
+  const specTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const specListRef = useRef<HTMLDivElement | null>(null);
+
+  const specEntry = useMemo(
+    () => MOTION_SPEC_LIBRARY.find((e) => e.slug === specSlug) ?? DEFAULT_MOTION_SPEC_ENTRY,
+    [specSlug],
+  );
 
   // prefers-reduced-motion: авто-воспроизведение не запускаем; при явном Play шагаем дискретно.
   useEffect(() => {
@@ -1155,16 +1238,16 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
     [anthropometry],
   );
 
-  // Симуляция полного тела считается один раз в useMemo (детерминированно, без пересчётов в рендере).
+  // Симуляция полного тела считается один раз в useMemo на выбранную спецификацию (детерминированно, без пересчётов в рендере).
   const simulation = useMemo(() => {
     try {
-      // Шаг 1% совпадает со слайдером 0..100 и точными границами фаз спецификации (15/35/55/75%).
-      const curve = simulateFullBodyCurve(MOTION_SPEC, { stepPct: 1, anthropometry: resolvedAnthropometry });
+      // Шаг 1% совпадает со слайдером 0..100 и точными границами фаз спецификации.
+      const curve = simulateFullBodyCurve(specEntry.spec, { stepPct: 1, anthropometry: resolvedAnthropometry });
       return { curve, error: '' };
     } catch (e) {
       return { curve: null, error: e instanceof Error ? e.message : String(e) };
     }
-  }, [resolvedAnthropometry]);
+  }, [specEntry, resolvedAnthropometry]);
 
   const curve = simulation.curve;
   const frames: FullBodyFrame[] = useMemo(() => (curve && Array.isArray(curve.frames) ? curve.frames : []), [curve]);
@@ -1184,7 +1267,7 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
   }, [playing, speed, reducedMotion]);
 
   const phases: PhaseEntry[] = useMemo(() => {
-    if (SPEC_PHASES.length > 0) return SPEC_PHASES;
+    if (specEntry.phases.length > 0) return specEntry.phases;
     const out: PhaseEntry[] = [];
     for (const f of frames) {
       if (!out.length || out[out.length - 1].label !== f.phaseLabel) {
@@ -1196,7 +1279,7 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
       }
     }
     return out;
-  }, [frames]);
+  }, [specEntry, frames]);
 
   // Кадр по nearest из кривой (шаг 1%): границы фаз 15/35/55/75% попадают точно.
   const frameInfo = useMemo(() => {
@@ -1377,10 +1460,10 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
   }, [phases, frame, phasePct]);
 
   const coverage = useMemo(() => {
-    const list = listOf(frame?.bodyCoverage ?? RAW_SPEC.bodyCoverage);
+    const list = listOf(frame?.bodyCoverage ?? specEntry.raw.bodyCoverage);
     const total = sizeOf(frame?.catalog?.regions) || CATALOG_FALLBACK.regions || 8;
     return { list, total };
-  }, [frame]);
+  }, [frame, specEntry]);
 
   const catalogCounts = useMemo(() => {
     const joints = sizeOf(frame?.catalog?.joints) || CATALOG_FALLBACK.joints;
@@ -1402,17 +1485,19 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
       else supportedList.push(key);
     }
     return {
-      supportedCount: sizeOf(frame?.engineSupport?.supportedJoints) || supportedList.length || SPEC_SUPPORTED_JOINTS,
-      extensionCount: sizeOf(frame?.engineSupport?.extensionJoints) || extensionList.length || SPEC_EXTENSION_JOINTS,
+      supportedCount:
+        sizeOf(frame?.engineSupport?.supportedJoints) || supportedList.length || specEntry.supportedJoints,
+      extensionCount:
+        sizeOf(frame?.engineSupport?.extensionJoints) || extensionList.length || specEntry.extensionJoints,
       supportedList,
       extensionList,
     };
-  }, [frame]);
+  }, [frame, specEntry]);
 
   const contacts = useMemo(() => {
-    const raw = Array.isArray(frame?.contacts) ? (frame?.contacts as unknown[]) : (RAW_SPEC.contacts ?? []);
+    const raw = Array.isArray(frame?.contacts) ? (frame?.contacts as unknown[]) : (specEntry.raw.contacts ?? []);
     return raw.map(contactLabel).filter(Boolean);
-  }, [frame]);
+  }, [frame, specEntry]);
 
   const tabs = useMemo(
     () =>
@@ -1427,14 +1512,14 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
   );
 
   const modelNote = frame?.modelNote ? String(frame.modelNote) : '';
-  const modelScope = String(frame?.modelScope ?? RAW_SPEC.modelScope ?? 'FULL_BODY');
-  const pullOnly = RAW_SPEC.pullOnly === true;
-  const titleRu = RAW_SPEC.titleRu || 'Движение полного тела';
-  const sourceText = RAW_SPEC.sourceText || '';
+  const modelScope = String(frame?.modelScope ?? specEntry.raw.modelScope ?? 'FULL_BODY');
+  const pullOnly = specEntry.raw.pullOnly === true;
+  const specTitle = locale === 'en' ? specEntry.titleEn : specEntry.titleRu;
+  const sourceText = specEntry.raw.sourceText || '';
   const phaseLabel = frame?.phaseLabel ? String(frame.phaseLabel) : (phases[activePhaseIndex]?.label ?? '—');
   const tSec = frame && Number.isFinite(frame.tSec) ? Number(frame.tSec) : 0;
   const durationSec =
-    frame && Number.isFinite(frame.durationSec) ? Number(frame.durationSec) : Number(RAW_SPEC.durationSec) || 0;
+    frame && Number.isFinite(frame.durationSec) ? Number(frame.durationSec) : Number(specEntry.raw.durationSec) || 0;
 
   const selectedJointRow = useMemo(() => {
     if (!selectedJoint) return null;
@@ -1578,6 +1663,104 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
     return () => document.removeEventListener('pointerdown', onDocPointerDown);
   }, [curveOpen]);
 
+  // Смена спецификации движения: пересчёт кривой/кадров из выбранного спека, фаза сохраняется
+  // (clamp 0..100), выбор пучка/сустава/кривой адаптируется к новой спеке без падений.
+  const chooseSpec = (slug: string) => {
+    const next = MOTION_SPEC_LIBRARY.find((e) => e.slug === slug);
+    if (!next) return;
+    setSpecSlug(next.slug);
+    setSpecOpen(false);
+    setPhasePct((p) => Math.max(0, Math.min(100, Number.isFinite(p) ? p : 0)));
+    setSelectedMuscleId((cur) =>
+      next.activeMuscleIds.includes(cur) ? cur : (next.activeMuscleIds[0] ?? DEFAULT_MUSCLE_ID),
+    );
+    setSelectedJoint((cur) => {
+      if (!cur) return null;
+      const present = next.jointRefs.some((r) => r.joint === cur.joint && (cur.dof ? r.dof === cur.dof : true));
+      if (present) return cur;
+      const first = next.jointRefs[0];
+      return first ? { joint: first.joint, dof: first.dof } : null;
+    });
+    setCurveKey((cur) => {
+      if (!cur) return null;
+      return next.jointRefs.some((r) => r.dof !== null && `${r.joint}.${r.dof}` === cur) ? cur : null;
+    });
+    const trigger = specTriggerRef.current;
+    if (trigger) trigger.focus();
+  };
+  const onSpecTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSpecOpen(true);
+    } else if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+      e.preventDefault();
+      setSpecOpen((v) => !v);
+    } else if (e.key === 'Escape') {
+      setSpecOpen(false);
+    }
+  };
+  const onSpecListKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const list = specListRef.current;
+    if (!list) return;
+    const options = Array.from(list.querySelectorAll<HTMLButtonElement>('[role="option"]'));
+    if (options.length === 0) return;
+    const currentIndex = options.findIndex((o) => o === document.activeElement);
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+      e.preventDefault();
+      const target = currentIndex >= 0 ? options[currentIndex] : options[0];
+      const slug = target?.getAttribute('data-spec-slug');
+      if (slug) chooseSpec(slug);
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setSpecOpen(false);
+      const trigger = specTriggerRef.current;
+      if (trigger) trigger.focus();
+      return;
+    }
+    let next = currentIndex;
+    if (e.key === 'ArrowDown') next = currentIndex < 0 ? 0 : (currentIndex + 1) % options.length;
+    else if (e.key === 'ArrowUp')
+      next = currentIndex < 0 ? options.length - 1 : (currentIndex - 1 + options.length) % options.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = options.length - 1;
+    else return;
+    e.preventDefault();
+    const target = options[next];
+    if (target) target.focus();
+  };
+
+  // Кастомный combobox спецификации: фокус на активную опцию при открытии, закрытие по клику вне списка.
+  useEffect(() => {
+    if (!specOpen) return undefined;
+    const list = specListRef.current;
+    if (list) {
+      const active =
+        list.querySelector<HTMLButtonElement>('[role="option"][aria-selected="true"]') ??
+        list.querySelector<HTMLButtonElement>('[role="option"]');
+      if (active) active.focus();
+    }
+    const comboEl = specComboRef.current;
+    const onDocPointerDown = (e: PointerEvent) => {
+      const combo = specComboRef.current;
+      if (combo && e.target instanceof Node && !combo.contains(e.target)) setSpecOpen(false);
+    };
+    // Tab/уход фокуса за пределы combobox закрывает список (иначе aria-expanded остаётся true).
+    const onFocusOut = (e: FocusEvent) => {
+      const combo = specComboRef.current;
+      if (!combo) return;
+      const next = e.relatedTarget instanceof Node ? e.relatedTarget : null;
+      if (!next || !combo.contains(next)) setSpecOpen(false);
+    };
+    document.addEventListener('pointerdown', onDocPointerDown);
+    comboEl?.addEventListener('focusout', onFocusOut);
+    return () => {
+      document.removeEventListener('pointerdown', onDocPointerDown);
+      comboEl?.removeEventListener('focusout', onFocusOut);
+    };
+  }, [specOpen]);
+
   const panelProps = (id: TabId) =>
     ({
       role: 'tabpanel',
@@ -1630,7 +1813,7 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
       aria-label={L('Полное тело · Motion Studio (модельная оценка, не диагноз)')}
       className="bm-studio"
     >
-      {/* Шапка: хлебные крошки + чипы-метрики */}
+      {/* Шапка: хлебные крошки + селектор спецификации + чипы-метрики */}
       <header className="bm-head">
         <div className="bm-crumbs">
           <span className="bm-crumb-icon" aria-hidden="true">
@@ -1640,7 +1823,71 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
           <span className="bm-crumb-sep" aria-hidden="true">
             /
           </span>
-          <h2 className="bm-title">{titleRu}</h2>
+          <h2 className="bm-title" data-testid="motion-spec-title">
+            {specTitle}
+          </h2>
+        </div>
+        <div className="bm-spec-picker" data-testid="motion-spec-picker">
+          <div className="bm-field-label" id={specLabelId}>
+            {L('Спецификация движения', 'Movement specification')}
+          </div>
+          <div className="bm-combo bm-spec-combo" ref={specComboRef}>
+            <button
+              ref={specTriggerRef}
+              id={specSelectId}
+              type="button"
+              data-testid="motion-spec-select"
+              data-value={specEntry.slug}
+              className="bm-combo-trigger bm-spec-trigger"
+              role="combobox"
+              aria-haspopup="listbox"
+              aria-expanded={specOpen}
+              aria-controls={specListId}
+              aria-labelledby={`${specLabelId} ${specValueId}`}
+              title={L('Выбор движения', 'Choose movement')}
+              onClick={() => setSpecOpen((v) => !v)}
+              onKeyDown={onSpecTriggerKeyDown}
+            >
+              <span className="bm-combo-value" id={specValueId}>
+                {specTitle}
+              </span>
+              <span className="bm-combo-caret" aria-hidden="true">
+                ▾
+              </span>
+            </button>
+            {specOpen && (
+              <div
+                ref={specListRef}
+                id={specListId}
+                role="listbox"
+                aria-label={L('Выбор движения', 'Choose movement')}
+                aria-labelledby={specLabelId}
+                data-testid="motion-spec-listbox"
+                className="bm-combo-pop bm-spec-pop"
+                onKeyDown={onSpecListKeyDown}
+              >
+                {MOTION_SPEC_LIBRARY.map((entry) => {
+                  const on = entry.slug === specEntry.slug;
+                  return (
+                    <button
+                      key={entry.slug}
+                      type="button"
+                      role="option"
+                      aria-selected={on}
+                      data-testid={`motion-spec-option-${entry.slug}`}
+                      data-spec-slug={entry.slug}
+                      className={
+                        on ? 'bm-combo-option bm-spec-option bm-combo-option--on' : 'bm-combo-option bm-spec-option'
+                      }
+                      onClick={() => chooseSpec(entry.slug)}
+                    >
+                      {locale === 'en' ? entry.titleEn : entry.titleRu}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
         <div className="bm-chips" aria-label={L('Параметры модели движения')}>
           <span className="bm-chip bm-chip--cyan">{modelScope}</span>
@@ -3211,21 +3458,21 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                     extension: {engineSupport.extensionList.length ? engineSupport.extensionList.join(', ') : '—'}
                   </div>
                 </div>
-                {SPEC_ASSUMPTIONS.length > 0 && (
+                {specEntry.assumptions.length > 0 && (
                   <div className="bm-card">
                     <div className="bm-card-kicker">Допущения спецификации</div>
                     <ul className="bm-list">
-                      {SPEC_ASSUMPTIONS.map((a, i) => (
+                      {specEntry.assumptions.map((a, i) => (
                         <li key={i}>{a}</li>
                       ))}
                     </ul>
                   </div>
                 )}
-                {SPEC_LIMITATIONS.length > 0 && (
+                {specEntry.limitations.length > 0 && (
                   <div className="bm-card">
                     <div className="bm-card-kicker">Ограничения спецификации</div>
                     <ul className="bm-list">
-                      {SPEC_LIMITATIONS.map((lim, i) => (
+                      {specEntry.limitations.map((lim, i) => (
                         <li key={i}>{lim}</li>
                       ))}
                     </ul>
@@ -3233,7 +3480,9 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                 )}
                 <div className="bm-card">
                   <div className="bm-card-kicker">Кинематическая цепь и контакты</div>
-                  <div className="bm-chain">{SPEC_KINETIC_CHAIN.length ? SPEC_KINETIC_CHAIN.join(' → ') : '—'}</div>
+                  <div className="bm-chain">
+                    {specEntry.kineticChain.length ? specEntry.kineticChain.join(' → ') : '—'}
+                  </div>
                   {contacts.length > 0 && <p className="bm-note">Опора/контакт: {contacts.join('; ')}</p>}
                   {sourceText && <p className="bm-note">Описание: {sourceText}</p>}
                 </div>

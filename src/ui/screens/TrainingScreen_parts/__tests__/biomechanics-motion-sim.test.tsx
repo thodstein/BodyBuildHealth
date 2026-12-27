@@ -1,8 +1,9 @@
 import React from 'react';
-import { describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import * as THREE from 'three';
 import { BiomechanicsMotionSim } from '../BiomechanicsMotionSim';
+import { setLocale } from '../BiomechanicsI18n';
 import { computeFullBodyPose, FULLBODY_RIG_BONES } from '../BiomechanicsFullBody3D';
 import {
   FULL_BODY_REGIONS,
@@ -13,6 +14,8 @@ import {
   summarizeFullBodyKinematics,
 } from '../../../../engines/biomechanics/full-body';
 import rawSpec from '../../../../data/biomechanics/motion-sim/straight-punch.spec.json';
+import rawSquatSpec from '../../../../data/biomechanics/motion-sim/barbell-back-squat.spec.json';
+import rawStepUpSpec from '../../../../data/biomechanics/motion-sim/step-up.spec.json';
 import { normalizeAnthropometry } from '../../../../engines/biomechanics/anthropometry';
 import rawManifest from '../../../../data/biomechanics/anatomy-rig-manifest.json';
 
@@ -1226,5 +1229,310 @@ describe('BiomechanicsFullBody3D — поза 35 костей из FullBodyFrame
       expect(bonePose.quaternion.every((v) => Number.isFinite(v))).toBe(true);
       expect(Math.hypot(...bonePose.quaternion)).toBeCloseTo(1, 5);
     }
+  });
+});
+
+describe('BiomechanicsMotionSim — библиотека MovementSimSpec (селектор спецификации движения)', () => {
+  // slug — поле `slug` из JSON спеки; data-testid опций: motion-spec-option-<slug>.
+  const SPEC_SLUGS = [
+    'straight_punch_right',
+    'step_up_right',
+    'barbell_back_squat_high_bar',
+    'barbell_bench_press_flat',
+    'barbell_deadlift_conventional',
+  ] as const;
+  const STRAIGHT_PUNCH_TITLE = 'Прямой удар правой рукой (cross) — полная кинематическая цепь';
+  const SQUAT_TITLE = 'Приседание со штангой на спине (High-Bar) — полная кинематическая цепь';
+  const STEP_UP_TITLE = 'Зашагивание на тумбу правой ногой (высота 40 см) — полное тело';
+
+  const openSpecList = (): HTMLButtonElement => {
+    const trigger = screen.getByTestId('motion-spec-select') as HTMLButtonElement;
+    fireEvent.click(trigger);
+    return trigger;
+  };
+  const pickSpec = (slug: string): void => {
+    fireEvent.click(screen.getByTestId(`motion-spec-option-${slug}`));
+  };
+  const tabLabels = (container: HTMLElement): Array<string | null> =>
+    (Array.from(container.querySelectorAll('[role="tab"]')) as HTMLElement[]).map((t) => t.textContent);
+
+  beforeEach(() => {
+    setLocale('ru');
+  });
+  afterEach(() => {
+    cleanup();
+    setLocale('ru');
+  });
+
+  it('по умолчанию выбран straight-punch: combobox без нативного select, 5 опций библиотеки и titleRu в шапке', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    expect(container.querySelector('select')).toBeNull();
+    expect(screen.getByTestId('motion-spec-title').textContent).toBe(STRAIGHT_PUNCH_TITLE);
+
+    const trigger = screen.getByTestId('motion-spec-select') as HTMLButtonElement;
+    expect(trigger.tagName).toBe('BUTTON');
+    expect(trigger.getAttribute('role')).toBe('combobox');
+    expect(trigger.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.getAttribute('data-value')).toBe('straight_punch_right');
+    expect(trigger.textContent).toContain(STRAIGHT_PUNCH_TITLE);
+    expect(screen.getByTestId('motion-spec-picker').textContent).toContain('Спецификация движения');
+
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const listbox = screen.getByTestId('motion-spec-listbox');
+    expect(trigger.getAttribute('aria-controls')).toBe(listbox.id);
+    expect(listbox.getAttribute('role')).toBe('listbox');
+    expect(listbox.getAttribute('aria-label')).toBe('Выбор движения');
+    const options = Array.from(listbox.querySelectorAll('[role="option"]')) as HTMLButtonElement[];
+    expect(options.length).toBe(5);
+    expect(options.map((o) => o.getAttribute('data-testid'))).toEqual(
+      SPEC_SLUGS.map((slug) => `motion-spec-option-${slug}`),
+    );
+    expect(options.map((o) => o.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false', 'false']);
+    expect(options[0].textContent).toBe(STRAIGHT_PUNCH_TITLE);
+    // Фокус на активной опции; Escape закрывает и возвращает фокус на trigger.
+    expect(document.activeElement).toBe(options[0]);
+    fireEvent.keyDown(listbox, { key: 'Escape' });
+    expect(screen.queryByTestId('motion-spec-listbox')).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('переключает на barbell_back_squat_high_bar: title, фазы, счётчики вкладок и сводки пересчитываются', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    const trigger = openSpecList();
+    pickSpec('barbell_back_squat_high_bar');
+
+    expect(screen.queryByTestId('motion-spec-listbox')).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.getAttribute('data-value')).toBe('barbell_back_squat_high_bar');
+    expect(trigger.textContent).toContain(SQUAT_TITLE);
+    expect(screen.getByTestId('motion-spec-title').textContent).toBe(SQUAT_TITLE);
+
+    // Фазы приседания: те же 6 чипов, но другие границы и подписи.
+    const buttons = phaseButtons(container);
+    expect(buttons.length).toBe(6);
+    expect(buttons.map((b) => b.getAttribute('data-motion-phase-pct'))).toEqual(['0', '24', '42', '70', '88', '100']);
+    expect(buttons[0].textContent).toContain('Исходная стойка со штангой на спине');
+    expect(buttons[2].textContent).toContain('Нижняя точка (дно приседа)');
+
+    // Счётчики вкладок и списков из новой спеки: 40 пучков / 17 суставов (а не 31/20).
+    expect(tabLabels(container)).toEqual(['Сводка', 'Пучки (40)', 'Суставы (17)', 'Кривые', 'Методика']);
+    expect(container.querySelectorAll('[data-testid^="motion-muscle-"]').length).toBe(40);
+    expect(container.querySelectorAll('[data-testid^="motion-angle-"]').length).toBe(17);
+    expect(container.textContent).toMatch(/pullOnly = true/);
+
+    // Сводки пересчитаны движком для спеки приседания и конечны.
+    const squatSpec = rawSquatSpec as unknown as Parameters<typeof simulateFullBodyCurve>[0];
+    const curve = simulateFullBodyCurve(squatSpec, { stepPct: 1 });
+    const region0 = summarizeFullBodyFrame(curve.frames[0]);
+    const gravity = summarizeFullBodyGravity(curve.frames, undefined);
+    const dynamics = summarizeFullBodyDynamics(curve.frames, undefined);
+    const activeTotal = screen.getByTestId('motion-region-active-total').textContent ?? '';
+    expect(activeTotal).toContain(`${region0.activeTotal}/${region0.muscleTotal}`);
+    expect(activeTotal).toContain('Исходная стойка со штангой на спине');
+    expect(region0.muscleTotal).toBe(107);
+    expect(screen.getByTestId('motion-gravity-com').textContent).toContain(
+      `ΔE ${gravity.potentialEnergyRangeJ.toFixed(1)} Дж`,
+    );
+    const grf = screen.getByTestId('motion-dynamics-grf').textContent ?? '';
+    expect(grf).toContain(`пик вертикальной GRF ${dynamics.peakGrfVerticalN.toFixed(0)} Н`);
+    expect(grf).not.toMatch(/NaN|Infinity/);
+    expect(grf).toContain(`кадров ${curve.frames.length}`);
+    expect(screen.getByTestId('motion-kinematics-count').textContent).toContain(`кадров: ${curve.frames.length}`);
+    expect(container.querySelectorAll('[data-testid^="motion-region-row-"]').length).toBe(8);
+    expect(screen.getByTestId('motion-panel-summary').textContent ?? '').not.toMatch(/NaN|Infinity/);
+    expect(screen.getAllByTestId('motion-stage').length).toBe(1);
+    expect(container.querySelectorAll('canvas').length).toBe(0);
+  });
+
+  it('переключает на step-up (7 фаз, side-кривые, 26 пучков): таймлайн, таблица и сводки без падений', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    openSpecList();
+    pickSpec('step_up_right');
+
+    expect(screen.getByTestId('motion-spec-title').textContent).toBe(STEP_UP_TITLE);
+    const buttons = phaseButtons(container);
+    expect(buttons.length).toBe(7);
+    expect(buttons.map((b) => b.getAttribute('data-motion-phase-pct'))).toEqual([
+      '0',
+      '12',
+      '28',
+      '55',
+      '75',
+      '88',
+      '100',
+    ]);
+    expect(buttons[0].textContent).toContain('Стойка перед тумбой');
+    expect(buttons[6].textContent).toContain('Возврат в исходную стойку');
+    expect(screen.getByTestId('motion-timeline').querySelectorAll('[data-motion-phase-pct]').length).toBe(7);
+
+    expect(tabLabels(container)).toEqual(['Сводка', 'Пучки (26)', 'Суставы (12)', 'Кривые', 'Методика']);
+    expect(container.querySelectorAll('[data-testid^="motion-muscle-"]').length).toBe(26);
+    // Side-кривые: KNEE/HIP/ANKLE объединяют LEFT + RIGHT в одной строке таблицы.
+    expect(screen.getByTestId('motion-angle-KNEE-flexion_extension').textContent).toContain('LEFT + RIGHT');
+
+    const stepUpSpec = rawStepUpSpec as unknown as Parameters<typeof simulateFullBodyCurve>[0];
+    const curve = simulateFullBodyCurve(stepUpSpec, { stepPct: 1 });
+    const region0 = summarizeFullBodyFrame(curve.frames[0]);
+    const gravity = summarizeFullBodyGravity(curve.frames, undefined);
+    expect(screen.getByTestId('motion-region-active-total').textContent).toContain(
+      `${region0.activeTotal}/${region0.muscleTotal}`,
+    );
+    expect(screen.getByTestId('motion-gravity-com').textContent).toContain(
+      `ΔE ${gravity.potentialEnergyRangeJ.toFixed(1)} Дж`,
+    );
+    expect(screen.getByTestId('motion-panel-summary').textContent ?? '').not.toMatch(/NaN|Infinity/);
+    expect(screen.getByTestId('motion-dynamics-grf').textContent).not.toMatch(/NaN|Infinity/);
+    expect(container.querySelectorAll('[data-testid^="motion-kin-range-"]').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('[data-testid^="motion-region-row-"]').length).toBe(8);
+    expect(screen.getAllByTestId('motion-stage').length).toBe(1);
+    expect(container.querySelectorAll('canvas').length).toBe(0);
+  });
+
+  it('клавиатура селектора: Enter открывает, ArrowDown/Home/End двигают фокус, Enter выбирает, Escape закрывает', () => {
+    render(<BiomechanicsMotionSim />);
+    const trigger = screen.getByTestId('motion-spec-select') as HTMLButtonElement;
+    const option = (slug: string) => screen.getByTestId(`motion-spec-option-${slug}`) as HTMLButtonElement;
+
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const listbox = screen.getByTestId('motion-spec-listbox');
+    expect(document.activeElement).toBe(option('straight_punch_right'));
+
+    fireEvent.keyDown(listbox, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(option('step_up_right'));
+    fireEvent.keyDown(listbox, { key: 'End' });
+    expect(document.activeElement).toBe(option('barbell_deadlift_conventional'));
+    fireEvent.keyDown(listbox, { key: 'Home' });
+    expect(document.activeElement).toBe(option('straight_punch_right'));
+    fireEvent.keyDown(listbox, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(option('barbell_deadlift_conventional'));
+
+    // Escape закрывает список и возвращает фокус на trigger.
+    fireEvent.keyDown(listbox, { key: 'Escape' });
+    expect(screen.queryByTestId('motion-spec-listbox')).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+
+    // Повторно Enter → ArrowDown ×2 (step-up → squat) → Enter выбирает.
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    const listbox2 = screen.getByTestId('motion-spec-listbox');
+    fireEvent.keyDown(listbox2, { key: 'ArrowDown' });
+    fireEvent.keyDown(listbox2, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(option('barbell_back_squat_high_bar'));
+    fireEvent.keyDown(listbox2, { key: 'Enter' });
+    expect(screen.queryByTestId('motion-spec-listbox')).toBeNull();
+    expect(trigger.getAttribute('data-value')).toBe('barbell_back_squat_high_bar');
+    expect(screen.getByTestId('motion-spec-title').textContent).toBe(SQUAT_TITLE);
+    expect(document.activeElement).toBe(trigger);
+
+    // Space тоже открывает список; Escape закрывает.
+    fireEvent.keyDown(trigger, { key: ' ' });
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.keyDown(screen.getByTestId('motion-spec-listbox'), { key: 'Escape' });
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('возврат на straight-punch восстанавливает исходные счётчики/фазы/title; выбор пучка и сустава адаптируется', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    const trigger = openSpecList();
+    pickSpec('step_up_right');
+    expect(tabLabels(container)).toEqual(['Сводка', 'Пучки (26)', 'Суставы (12)', 'Кривые', 'Методика']);
+    expect(phaseButtons(container).length).toBe(7);
+
+    // Возврат на straight-punch: счётчики, фазы и title как при первом рендере.
+    openSpecList();
+    pickSpec('straight_punch_right');
+    expect(trigger.getAttribute('data-value')).toBe('straight_punch_right');
+    expect(screen.getByTestId('motion-spec-title').textContent).toBe(STRAIGHT_PUNCH_TITLE);
+    expect(tabLabels(container)).toEqual(['Сводка', 'Пучки (31)', 'Суставы (20)', 'Кривые', 'Методика']);
+    const buttons = phaseButtons(container);
+    expect(buttons.length).toBe(6);
+    expect(buttons[0].textContent).toContain('Стойка/защита');
+    expect(container.querySelectorAll('[data-testid^="motion-muscle-"]').length).toBe(31);
+    expect(container.querySelectorAll('[data-testid^="motion-angle-"]').length).toBe(20);
+
+    // Выбор пучка и сустава, которых нет в step-up: безопасный fallback на первый заявленный.
+    fireEvent.click(screen.getByTestId('motion-tab-muscles'));
+    fireEvent.click(screen.getByTestId('motion-muscle-triceps_brachii_lateralis'));
+    expect(screen.getByTestId('motion-selected-muscle').textContent).toContain('triceps_brachii_lateralis');
+    fireEvent.click(screen.getByTestId('motion-tab-joints'));
+    fireEvent.click(screen.getByTestId('motion-joint-btn-HIP-internal_external_rotation'));
+    expect(screen.getByTestId('motion-selected-joint').textContent).toContain('internal_external_rotation');
+
+    openSpecList();
+    pickSpec('step_up_right');
+    // triceps_brachii_lateralis не заявлен в step-up → первый активный пучок (rectus_femoris).
+    expect(screen.getByTestId('motion-selected-muscle').textContent).toContain('rectus_femoris');
+    // HIP.internal_external_rotation не заявлен в step-up → первый заявленный сустав (KNEE.flexion_extension).
+    const selectedJointText = screen.getByTestId('motion-selected-joint').textContent ?? '';
+    expect(selectedJointText).toContain('KNEE');
+    expect(selectedJointText).toContain('flexion_extension');
+    expect(container.querySelectorAll('[data-testid^="motion-muscle-"]').length).toBe(26);
+    expect(screen.getByTestId('motion-spec-title').textContent).toBe(STEP_UP_TITLE);
+  });
+
+  it('EN-локаль: header показывает titleEn (дефолт и выбранная спека), подписи/aria селектора латиницей', () => {
+    setLocale('en');
+    const { container, unmount } = render(<BiomechanicsMotionSim />);
+    expect(screen.getByTestId('motion-spec-title').textContent).toBe(
+      'Straight right punch (cross) — full-body kinetic chain',
+    );
+    const picker = screen.getByTestId('motion-spec-picker');
+    expect(picker.textContent).toContain('Movement specification');
+    expect(picker.textContent).not.toMatch(/[А-Яа-яЁё]/);
+    const trigger = screen.getByTestId('motion-spec-select') as HTMLButtonElement;
+    expect(trigger.getAttribute('title')).toBe('Choose movement');
+    expect(trigger.textContent).not.toMatch(/[А-Яа-яЁё]/);
+
+    fireEvent.click(trigger);
+    const listbox = screen.getByTestId('motion-spec-listbox');
+    expect(listbox.getAttribute('aria-label')).toBe('Choose movement');
+    const options = Array.from(listbox.querySelectorAll('[role="option"]')) as HTMLButtonElement[];
+    expect(options.length).toBe(5);
+    for (const opt of options) expect(opt.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('motion-spec-option-step_up_right').textContent).toBe(
+      'Step-up onto a box with the right leg (40 cm) — full body',
+    );
+
+    pickSpec('step_up_right');
+    expect(screen.getByTestId('motion-spec-title').textContent).toBe(
+      'Step-up onto a box with the right leg (40 cm) — full body',
+    );
+    expect(trigger.textContent).not.toMatch(/[А-Яа-яЁё]/);
+    expect(tabLabels(container)).toEqual(['Summary', 'Bundles (26)', 'Joints (12)', 'Curves', 'Method']);
+    unmount();
+    act(() => setLocale('ru'));
+  });
+
+  it('закрывается по клику вне и уходу фокуса (focusout); фаза сохраняется при смене спеки', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
+    // Слайдер фазы → 40%.
+    const slider = screen.getByTestId('motion-slider') as HTMLInputElement;
+    fireEvent.change(slider, { target: { value: '40' } });
+    expect((screen.getByTestId('motion-slider') as HTMLInputElement).value).toBe('40');
+
+    // Клик вне combobox (pointerdown) закрывает список.
+    const trigger = openSpecList();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.pointerDown(document.body);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('motion-spec-listbox')).toBeNull();
+
+    // Уход фокуса (focusout с relatedTarget вне контейнера) закрывает список.
+    openSpecList();
+    const focusedOption = document.activeElement as HTMLElement;
+    expect(focusedOption.getAttribute('role')).toBe('option');
+    fireEvent.focusOut(focusedOption, { relatedTarget: document.body });
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('motion-spec-listbox')).toBeNull();
+
+    // Выбор другой спеки сохраняет фазу 40%.
+    openSpecList();
+    pickSpec('step_up_right');
+    expect((screen.getByTestId('motion-slider') as HTMLInputElement).value).toBe('40');
+    expect(tabLabels(container)).toEqual(['Сводка', 'Пучки (26)', 'Суставы (12)', 'Кривые', 'Методика']);
   });
 });
