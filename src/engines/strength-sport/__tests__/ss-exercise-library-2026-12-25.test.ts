@@ -10,11 +10,11 @@ import {
 } from '../strength-sport-exercise-library.engine';
 
 describe('ss-exercise-library-2026-12-25: индекс библиотеки упражнений ТА/стронга', () => {
-  it('121 упражнение, уникальные id, биомеханика/целевые мышцы у 112', () => {
+  it('159 упражнений (121 + 38 TA-дополнений), уникальные id, биомеханика/целевые мышцы у 112', () => {
     const entries = buildExerciseLibrary();
-    expect(exerciseLibrarySize()).toBe(121);
-    expect(entries).toHaveLength(121);
-    expect(new Set(entries.map((e) => e.id)).size).toBe(121);
+    expect(exerciseLibrarySize()).toBe(159);
+    expect(entries).toHaveLength(159);
+    expect(new Set(entries.map((e) => e.id)).size).toBe(159);
     expect(entries.every((e) => e.name.length > 0 && e.group && e.family && e.pattern)).toBe(true);
     expect(entries.filter((e) => e.hasBiomech)).toHaveLength(112);
     expect(entries.filter((e) => e.hasTargetMuscle)).toHaveLength(112);
@@ -22,19 +22,19 @@ describe('ss-exercise-library-2026-12-25: индекс библиотеки уп
     expect(entries.some((e) => e.id === 'yoke_walk' && e.family === 'strongman')).toBe(true);
   });
 
-  it('фасеты групп и семейств покрывают все 121 упражнение', () => {
+  it('фасеты групп и семейств покрывают все 159 упражнений', () => {
     const groups = libraryGroupFacets();
     const families = libraryFamilyFacets();
-    expect(groups.reduce((a, g) => a + g.count, 0)).toBe(121);
-    expect(families.reduce((a, f) => a + f.count, 0)).toBe(121);
-    expect(groups.find((g) => g.id === 'legs')?.count).toBe(57);
+    expect(groups.reduce((a, g) => a + g.count, 0)).toBe(159);
+    expect(families.reduce((a, f) => a + f.count, 0)).toBe(159);
+    expect(groups.find((g) => g.id === 'legs')?.count).toBe(76);
     expect(families.find((f) => f.id === 'strongman')?.count).toBe(35);
     expect(families.map((f) => f.id).slice(0, 3)).toEqual(['classic', 'pull', 'squat']);
   });
 
   it('поиск по синонимам/ё→е/латинице и фильтры группы/семейства', () => {
     const entries = buildExerciseLibrary();
-    expect(searchExerciseLibraryIds('')).toHaveLength(121);
+    expect(searchExerciseLibraryIds('')).toHaveLength(159);
     expect(searchExerciseLibraryIds('йок')).toContain('yoke_walk');
     expect(searchExerciseLibraryIds('yoke')).toContain('yoke_walk');
     expect(searchExerciseLibraryIds('SNATCH')).toEqual(
@@ -43,13 +43,13 @@ describe('ss-exercise-library-2026-12-25: индекс библиотеки уп
     expect(filterExerciseLibrary(entries, { query: 'присед' }).map((e) => e.id)).toEqual(
       expect.arrayContaining(['back_squat', 'front_squat', 'squat']),
     );
-    expect(filterExerciseLibrary(entries, { group: 'legs' })).toHaveLength(57);
+    expect(filterExerciseLibrary(entries, { group: 'legs' })).toHaveLength(76);
     expect(filterExerciseLibrary(entries, { family: 'strongman' })).toHaveLength(35);
     expect(filterExerciseLibrary(entries, { group: 'legs', family: 'strongman' })).toHaveLength(18);
     expect(
       filterExerciseLibrary(entries, { query: 'йок', group: 'legs', family: 'strongman' }).map((e) => e.id),
     ).toEqual(['yoke_walk']);
-    expect(filterExerciseLibrary(entries, { query: '   ' })).toHaveLength(121);
+    expect(filterExerciseLibrary(entries, { query: '   ' })).toHaveLength(159);
     expect(filterExerciseLibrary(entries, { group: 'unknown-group' })).toEqual([]);
     expect(filterExerciseLibrary(entries, { family: 'unknown-family' })).toEqual([]);
     expect(filterExerciseLibrary(entries, { query: 'zzzzzz-no-such-exercise' })).toEqual([]);

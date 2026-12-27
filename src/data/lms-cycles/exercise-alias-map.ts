@@ -12,10 +12,10 @@
 /** Имя из LMS-шаблона (нормализованное) → catalog ID */
 export const EXERCISE_ALIAS_MAP: Record<string, string> = {
   // ─── Основные лифты (СРЦ-движения) ───
-  'присед': 'squat',
+  присед: 'squat',
   'присед на груди': 'front_squat',
   'приседания со штангой на груди': 'front_squat',
-  'приседание': 'squat',
+  приседание: 'squat',
   'присед в широкой постановке': 'hack_squat',
   'жим лежа': 'bench_bar',
   'жим средним хватом': 'bench_bar',
@@ -66,9 +66,9 @@ export const EXERCISE_ALIAS_MAP: Record<string, string> = {
   'тяга из ямы на прямых ногах (клас.)': 'rdl',
   'тяга из ямы на прямых ногах (клас)': 'rdl',
   'тяга сумо': 'sumo_dl',
-  'гиперэкстензия': 'back_extension',
-  'подтягивания': 'pullup',
-  'подтягивание': 'pullup',
+  гиперэкстензия: 'back_extension',
+  подтягивания: 'pullup',
+  подтягивание: 'pullup',
 
   // ─── Ноги ───
   'разгибания ног': 'leg_ext',
@@ -94,13 +94,13 @@ export const EXERCISE_ALIAS_MAP: Record<string, string> = {
   'махи гантелями в стороны': 'lateral_raise',
   'подъем гантелей в стороны': 'lateral_raise',
   'подъем гантели перед собой': 'front_raise_db',
-  'наклоны': 'good_morning',
+  наклоны: 'good_morning',
   'наклоны стоя': 'good_morning',
   'наклоны со штангой': 'good_morning',
 
   // ─── Прочее ───
   'пресс в тренажере (скручивания)': 'cable_crunch',
-  'кроссовер': 'cable_fly',
+  кроссовер: 'cable_fly',
   'кроссовер для груди, трицепс на блоке, лодочка': 'cable_fly',
   'концентрированный подъем': 'preacher_curl',
   'верхняя и нижняя тяги, пресс, гиперэкстензии': 'pulldown',
@@ -131,7 +131,7 @@ export const EXERCISE_ALIAS_MAP: Record<string, string> = {
   'присед до макс': 'squat',
   'присед негатив': 'squat',
   'присед легкий': 'squat',
-  'полуприсед': 'squat',
+  полуприсед: 'squat',
   'сгибания ног лежа': 'leg_curl',
   'разгибания ног сидя': 'leg_ext_v2',
   'болгарский сплит с гантелями': 'bulgarian_split',
@@ -149,7 +149,7 @@ export const EXERCISE_ALIAS_MAP: Record<string, string> = {
   'становая скоростная': 'deadlift',
   'тяга скоростная': 'deadlift',
   'тяга легкая': 'deadlift',
-  'дотяга': 'rack_pull',
+  дотяга: 'rack_pull',
   // Жим:
   'уступающий жим': 'bench_bar',
   'жим наклонный': 'incline_bar',
@@ -168,13 +168,21 @@ export const EXERCISE_ALIAS_MAP: Record<string, string> = {
   'жим стоя bbb': 'ohp',
   'дожим с бруска 10см': 'bench_bar',
   'дожим с бруска': 'bench_bar',
-  'жлшх': 'bench_bar',
+  жлшх: 'bench_bar',
   // Кор/спина/прочее:
   'скручивания на пресс': 'crunch',
   'разведение гантелей в наклоне': 'rear_delt_fly',
   'разведения гантелей': 'rear_delt_fly',
   'разводка лежа': 'fly_db',
   'подтягивания на перекладине': 'pullup',
+
+  // ─── Аудит доступности каталога (2026-12-27): имена шаблонов циклов ───
+  'присед та': 'squat',
+  'прыжки на box': 'box_jump',
+  выпрыгивания: 'jump_squat',
+  'сгибание обратным хватом': 'reverse_curl_cable',
+  'сгибания обратным хватом': 'reverse_curl_cable',
+  'жим-разводка': 'bench_db',
 };
 
 /** Resolve a template exercise name to a catalog ID. */

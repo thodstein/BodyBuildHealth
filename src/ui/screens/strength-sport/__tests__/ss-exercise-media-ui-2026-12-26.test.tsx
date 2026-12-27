@@ -249,7 +249,7 @@ describe('Библиотека: видео в карточке + фильтры 
     fireEvent.click(q(container, '[data-ss="library-equipment-all"] button')!);
 
     const safeF = libraryRestrictionFacets().find((f) => f.id === 'knee')!;
-    expect(safeF.count).toBeLessThan(121);
+    expect(safeF.count).toBeLessThan(159);
     fireEvent.click(q(container, '[data-ss="library-safe-knee"] button')!);
     expect(container.querySelectorAll('[data-ss="library-item"]')).toHaveLength(safeF.count);
     expect(filterExerciseLibrary(entries, { safeFor: 'knee' }).some((e) => e.id === 'back_squat')).toBe(false);
@@ -260,7 +260,7 @@ describe('Библиотека: видео в карточке + фильтры 
     expect(both).toBeLessThanOrEqual(kneeSafe);
     expect(q(container, '[data-ss="library-status"]')?.textContent).toContain('без осевой нагрузки');
     fireEvent.click(q(container, '[data-ss="library-reset"]')!);
-    expect(container.querySelectorAll('[data-ss="library-item"]')).toHaveLength(121);
+    expect(container.querySelectorAll('[data-ss="library-item"]')).toHaveLength(159);
   });
 
   it('выбор упражнения меняет видео в карточке: snatch → brick/snatch.mp4', () => {

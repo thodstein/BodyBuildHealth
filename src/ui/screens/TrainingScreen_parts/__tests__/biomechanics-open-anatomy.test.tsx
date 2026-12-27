@@ -554,14 +554,15 @@ describe('BiomechanicsAnatomyPanel — вкладка «Анатомия · 3D»
   });
 });
 
-describe('BiomechanicsLabHub — 7-я вкладка «Анатомия»', () => {
+describe('BiomechanicsLabHub — вкладка «Анатомия» (секция 7 из 9)', () => {
   beforeEach(() => {
     localStorage.clear();
   });
 
   it('открывает Anatomy panel и взаимоисключающе размонтирует Motion Studio (один WebGL-контекст)', () => {
     const { container } = render(<BiomechanicsLabHub />);
-    expect(container.querySelectorAll('[data-biomech-section]').length).toBe(7);
+    // 7 прежних секций + новые «Армрестлинг» и «Армлифтинг» = 9.
+    expect(container.querySelectorAll('[data-biomech-section]').length).toBe(9);
     expect(container.querySelector('[data-biomech-section="anatomy"]')?.textContent).toMatch(/Анатомия/);
     expect(screen.getByTestId('biomech-motion-sim')).toBeTruthy();
 

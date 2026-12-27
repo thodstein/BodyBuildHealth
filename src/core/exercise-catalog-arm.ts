@@ -47,11 +47,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'cupping' as any,
     canReplace: ['wrist_curl_belt', 'wrist_curl_db'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Предплечье на скамье, кисть свисает. Сгибание к себе.',
+    technique:
+      'Сядьте, предплечья положите на скамью ладонями вверх так, чтобы кисти свисали. Сгибайте кисти к себе, поднимая штангу, и медленно опускайте вниз. Предплечья остаются на опоре, локти не двигаются.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'База cup. 4x6-8 тяж + 2x15 памп.',
+    comments:
+      'Базовое упражнение для сгибателей кисти (cup). Работайте в полной амплитуде без рывков; при дискомфорте в запястье уменьшите вес.',
   },
   {
     id: 'wrist_curl_db',
@@ -68,11 +70,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'cupping' as any,
     canReplace: ['wrist_curl_bb'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Одной рукой, предплечье на колене.',
+    technique:
+      'Сядьте и положите предплечье на бедро ладонью вверх, гантель возьмите одной рукой. Сгибайте кисть к себе и опускайте под контролем, не отрывая предплечье. Повторите другой рукой, сохраняя одинаковую амплитуду.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Односторонний cup.',
+    comments:
+      'Односторонний cup с гантелью помогает выровнять силу предплечий. Не помогайте корпусом и не делайте резких рывков в нижней точке.',
   },
   {
     id: 'wrist_ext_bb',
@@ -89,11 +93,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'wrist_extension' as any,
     canReplace: ['wrist_ext_db'],
     cannotReplace: ['wrist_curl_bb'],
-    technique: 'Ладони вниз, разгибание к себе. High-rep на жжение.',
+    technique:
+      'Положите предплечья на скамью ладонями вниз, кисти свисают. Разгибайте кисти вверх, поднимая тыльную сторону ладони, и медленно опускайте. Двигайтесь в комфортной амплитуде, не отрывая предплечий.',
     pauseSeconds: 1,
     peakContraction: false,
     stretchPhase: false,
-    comments: 'Баланс flex/ext. High reps.',
+    comments:
+      'Упражнение для разгибателей кисти; используйте лёгкий вес и высокое число повторений. Это баланс для сгибателей и профилактика перегрузки локтя.',
   },
   {
     id: 'riser_lift',
@@ -110,11 +116,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'rising' as any,
     canReplace: ['plate_pinch_hold'],
     cannotReplace: ['wrist_curl_bb'],
-    technique: 'Вертикальная ручка, подъём за счёт пальцев (Devon Larratt).',
+    technique:
+      'Возьмите вертикальную ручку или ремень с фиксатором и поставьте локоть на опору. Поднимайте кисть вверх за счёт разгибателей пальцев, удерживая кисть ровно. Медленно вернитесь вниз, не поднимая плечо.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Rising — удержание над соперником.',
+    comments:
+      'Rising-работа на пальцы — ключевой вектор армрестлинга. Начинайте с лёгкого сопротивления и следите, чтобы кисть не проваливалась.',
   },
   {
     id: 'wrist_roller',
@@ -131,11 +139,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'cupping' as any,
     canReplace: ['wrist_curl_bb'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Накручивание веса вращением кистей. Вверх-вниз = 1 подход.',
+    technique:
+      'Возьмите валик с верёвкой и грузом и вытяните руки перед собой. Вращением кистей наматывайте верёвку на валик, поднимая груз, затем раскручивайте вниз контролируемо. Работают предплечья, плечи остаются неподвижными.',
     pauseSeconds: 0,
     peakContraction: false,
     stretchPhase: false,
-    comments: 'Олдскул для предплечий.',
+    comments:
+      'Классическое упражнение на выносливость предплечий. Не наклоняйте корпус и не бросайте груз; делайте паузы при сильном жжении.',
   },
   {
     id: 'ulnar_dev',
@@ -152,11 +162,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'ulnar_deviation' as any,
     canReplace: ['radial_dev'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Гантель вдоль тела, кисть к мизинцу.',
+    technique:
+      'Сядьте и положите предплечье на бедро ладонью вниз. Отклоняйте кисть в сторону мизинца, поднимая гантель, и медленно возвращайтесь в нейтральное положение. Движение идёт только в запястье, предплечье зафиксировано.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Ulnar deviation.',
+    comments:
+      'Локтевое отведение укрепляет локтевые девиаторы. Вес небольшой, амплитуда комфортная; при боли в запястье прекратите.',
   },
   {
     id: 'radial_dev',
@@ -173,11 +185,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'radial_deviation' as any,
     canReplace: ['ulnar_dev'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Кисть к большому пальцу.',
+    technique:
+      'Положите предплечье на бедро ладонью вниз, гантель держите одной рукой. Отклоняйте кисть в сторону большого пальца, поднимая гантель, и медленно опускайте. Локоть и предплечье остаются на месте.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Radial deviation.',
+    comments:
+      'Лучевое отведение нагружает лучевые девиаторы и помогает контролю кисти. Не используйте большой вес — важнее чистая траектория.',
   },
   {
     id: 'pronation_cable',
@@ -194,11 +208,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'pronation' as any,
     canReplace: ['pronation_sledge', 'pronation_strap'],
     cannotReplace: ['supination_cable', 'wrist_curl_bb'],
-    technique: 'Локоть 90 у корпуса, вращение внутрь. 5x5 heavy.',
+    technique:
+      'Встаньте боком к блоку, локоть согните под прямым углом и прижмите к корпусу. Вращайте предплечье внутрь (пронация) против сопротивления троса и медленно возвращайтесь. Плечо не поднимайте, корпус держите неподвижным.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Топролл. Не заменяет супинацию!',
+    comments:
+      'Пронация на блоке — базовый toproll-вектор. Не заменяет супинацию: тренируйте оба направления сбалансированно и без рывков.',
   },
   {
     id: 'pronation_sledge',
@@ -215,11 +231,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'pronation' as any,
     canReplace: ['pronation_cable'],
     cannotReplace: ['supination_cable'],
-    technique: 'Кувалда/рычаг, микро-амплитуда, фиксация.',
+    technique:
+      'Возьмите кувалду или рычаг за конец и поставьте локоть на опору. Выполняйте короткие контролируемые вращения предплечья внутрь в ограниченной амплитуде. Держите кисть стабильной и не помогайте корпусом.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Tendon density.',
+    comments:
+      'Пронация кувалдой — микроамплитудная работа на плотность связок и сухожилий. Начинайте с лёгкого рычага; при боли в локте уменьшите амплитуду.',
   },
   {
     id: 'pronation_pulses',
@@ -236,11 +254,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'pronation' as any,
     canReplace: ['pronation_cable'],
     cannotReplace: ['supination_cable'],
-    technique: 'Микро-диапазон, 15-20 пульсов.',
+    technique:
+      'Поставьте локоть на опору, предплечье зафиксируйте, кисть держите в нейтральном положении. Выполняйте короткие пульсирующие вращения внутрь в небольшом диапазоне. Работайте без рывков и следите за комфортом в локте.',
     pauseSeconds: 0,
     peakContraction: false,
     stretchPhase: false,
-    comments: 'Tendon conditioning.',
+    comments:
+      'Пульсы пронации — щадящая сухожильная подготовка. Это не силовое упражнение: небольшой вес и контроль важнее объёма.',
   },
   {
     id: 'pronation_strap',
@@ -257,11 +277,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'pronation' as any,
     canReplace: ['pronation_cable'],
     cannotReplace: ['supination_cable'],
-    technique: 'Ремень через кисть, вращение к столу.',
+    technique:
+      'Сядьте за стол, закрепите ремень на кисти и поставьте локоть на опору. Вращайте предплечье внутрь, как при движении на себя, преодолевая сопротивление. Возвращайтесь под контролем, не двигая плечом.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Специфика стола.',
+    comments:
+      'Пронация ремнём воспроизводит рабочую специфику стола. Следите за положением локтя и не допускайте резких движений.',
   },
   {
     id: 'supination_cable',
@@ -278,11 +300,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'supination' as any,
     canReplace: ['supination_hammer'],
     cannotReplace: ['pronation_cable', 'wrist_curl_bb'],
-    technique: 'Тяга локтя к бедру + супинация.',
+    technique:
+      'Встаньте боком к блоку, локоть согните под прямым углом и прижмите к корпусу. Разворачивайте предплечье наружу (супинация), одновременно подтягивая локоть к бедру. Медленно вернитесь в исходное положение, не наклоняя корпус.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Hook. Drag to hip.',
+    comments:
+      'Супинация на блоке тренирует hook-вектор. Не заменяет пронацию: работайте в обоих направлениях, вес подбирайте по контролю кисти.',
   },
   {
     id: 'supination_hammer',
@@ -299,11 +323,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'supination' as any,
     canReplace: ['supination_cable'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Молот, вращение наружу.',
+    technique:
+      'Сядьте, поставьте локоть на опору и возьмите молот или гантель за ручку. Разворачивайте предплечье наружу, поднимая кисть, и медленно возвращайтесь. Плечо остаётся неподвижным, движение идёт из предплечья.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Hook support.',
+    comments:
+      'Супинация молотком укрепляет супинаторы и готовит кисть к hook-борьбе. Вес лёгкий, амплитуда полная и контролируемая.',
   },
   {
     id: 'indian_clubs',
@@ -320,11 +346,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'pronation' as any,
     canReplace: ['pronation_cable', 'supination_cable'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Легкие булавы 5 lbs, high-rep.',
+    technique:
+      'Возьмите лёгкие булавы или гантели и выполните круговые движения с вращением предплечья внутрь и наружу. Работайте в комфортном темпе, сохраняя движение плавным и непрерывным. Плечи остаются опущенными, корпус неподвижен.',
     pauseSeconds: 0,
     peakContraction: false,
     stretchPhase: false,
-    comments: 'Balance + blood flow.',
+    comments:
+      'Индийские булавы развивают координацию, подвижность плеча и выносливость предплечий. Вес минимальный; следите за плавностью, а не за скоростью.',
   },
   {
     id: 'lever_top',
@@ -341,11 +369,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'pronation' as any,
     canReplace: ['pronation_cable'],
     cannotReplace: ['wrist_curl_bb'],
-    technique: 'Удержание рычага горизонтально.',
+    technique:
+      'Возьмите рычаг так, чтобы он располагался горизонтально, локоть зафиксируйте на опоре. Удерживайте снаряд в этом положении за счёт предплечья и кисти. Не позволяйте рычагу заваливаться и не поднимайте плечо.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Static hold.',
+    comments:
+      'Статическое удержание рычага тренирует пронаторы, супинаторы и стабильность запястья. Начинайте с лёгкого веса и коротких удержаний.',
   },
   {
     id: 'hammer_curl_thick',
@@ -362,11 +392,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'hammer_curl' as any,
     canReplace: ['hammer_belt', 'hammer_rope_cable'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Нейтральный хват, спина нейтрально как за столом.',
+    technique:
+      'Возьмите толстую гантель или накладки нейтральным хватом, локоть прижмите к корпусу. Сгибайте руку к плечу, удерживая кисть нейтрально, и медленно опускайте. Не разворачивайте корпус и не раскачивайте вес.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Hammer — брахиалис.',
+    comments:
+      'Молот с толстым грифом нагружает брахиалис и хват. Держите спину нейтральной и не гонитесь за весом — толстый гриф быстро утомляет предплечья.',
   },
   {
     id: 'hammer_belt',
@@ -383,11 +415,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'hammer_curl' as any,
     canReplace: ['hammer_curl_thick'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Ремень через фалангу, угол локтя <=120, кисть фиксирована.',
+    technique:
+      'Закрепите ремень на проксимальной фаланге и поставьте локоть на опору под комфортным углом. Сгибайте руку нейтральным хватом, удерживая кисть зафиксированной. Медленно опускайте снаряд, не разворачивая предплечье.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Кузнецов: фиксация кисти обязательна.',
+    comments:
+      'Молот через ремень на фалангу акцентирует брахиалис и кисть. Фиксация кисти обязательна; при дискомфорте в локте или на пальце уменьшите нагрузку.',
   },
   {
     id: 'reverse_ez_curl',
@@ -404,11 +438,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'hammer_curl' as any,
     canReplace: ['hammer_curl_thick'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Пронированный хват, строго.',
+    technique:
+      'Возьмите EZ-гриф обратным хватом (ладони вниз), локти прижмите к корпусу. Сгибайте руки к плечам, сохраняя пронированный хват, и медленно опускайте. Корпус неподвижен, без раскачки.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Двойной эффект — wrist ext.',
+    comments:
+      'Обратные сгибания нагружают брахиорадиалис и разгибатели запястья. Вес умеренный, движение строгое — не разворачивайте кисти.',
   },
   {
     id: 'incline_curl_db',
@@ -425,7 +461,8 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'bicep_curl' as any,
     canReplace: ['zottman_curl'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Плечо разогнуто назад на наклонной, супинация вверх.',
+    technique:
+      'Сядьте на наклонную скамью, руки с гантелями опустите вниз, плечо разогнуто назад. Сгибайте руки к плечам, не отрывая плечи от спинки и не раскачивая корпус. Опускайте медленно до растяжения бицепса, без рывка внизу.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
@@ -447,7 +484,8 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'bicep_curl' as any,
     canReplace: ['zottman_curl'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Плечо на подушке, пиковое сокращение без читинга.',
+    technique:
+      'Уложите плечо на подушку скамьи Скотта, локоть зафиксируйте. Сгибайте руку с гантелью к плечу, не отрывая локоть от опоры, и задержитесь в сокращении. Опускайте медленно, не разгибая локоть рывком.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
@@ -469,11 +507,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'hammer_curl' as any,
     canReplace: ['hammer_curl_thick'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Вверх супинация, вниз пронация.',
+    technique:
+      'Возьмите гантели хватом снизу и поднимите их к плечам, разворачивая ладони вверх. В верхней точке разверните кисти ладонями вниз и опускайте под контролем. Повторите, сохраняя локти у корпуса.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Бицепс + брахиорадиалис.',
+    comments:
+      'Сгибание Зоттмана сочетает бицепс и брахиорадиалис за счёт смены хвата. Вес умеренный, без раскачки корпусом.',
   },
   {
     id: 'preacher_hammer',
@@ -490,11 +530,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'hammer_curl' as any,
     canReplace: ['hammer_curl_thick'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Изолированно, без читинга.',
+    technique:
+      'Уложите плечо на подушку скамьи Скотта, гантель держите нейтральным хватом. Сгибайте руку к плечу без отрыва локтя и без помощи корпусом. Медленно опустите снаряд, сохраняя контроль.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Строгий молот.',
+    comments:
+      'Строгий молот на скамье Скотта изолирует брахиалис. Локоть зафиксирован; не берите большой вес, чтобы не срывать движение корпусом.',
   },
   {
     id: 'incline_hammer',
@@ -511,11 +553,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'hammer_curl' as any,
     canReplace: ['hammer_curl_thick'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Растянутая позиция.',
+    technique:
+      'Сядьте на наклонную скамью, руки с гантелями опустите вниз нейтральным хватом. Сгибайте руки к плечам, не отрывая плечи от спинки и не разворачивая кисти. Медленно опускайте до полного растяжения, без рывка.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Lengthened.',
+    comments:
+      'Молот на наклонной растягивает бицепс и брахиалис. Работайте с умеренным весом и контролируемым негативом.',
   },
   {
     id: 'side_press_cable',
@@ -532,11 +576,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'side_press' as any,
     canReplace: ['side_press_table'],
     cannotReplace: ['pronation_cable', 'wrist_curl_bb'],
-    technique: 'Локоть на подушке высота стола, давление перпендикулярно. Медленно! Humerus-risk.',
+    technique:
+      'Положите локоть на подушку на высоте стола, предплечье направьте вперёд. Выполняйте боковое давление против троса по вектору атаки в медленном контролируемом темпе. Не разворачивайте корпус и не поднимайте плечо.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Опасно — прогрессия <=10%/нед, RIR>=2.',
+    comments:
+      'Боковое давление на блоке — высокорискованное упражнение для плеча. Прогрессируйте постепенно, работайте с запасом и прекращайте при боли.',
   },
   {
     id: 'side_press_table',
@@ -553,11 +599,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'side_press' as any,
     canReplace: ['side_press_cable'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Упор в неподвижную перекладину 10с.',
+    technique:
+      'Поставьте локоть на опору на высоте стола, предплечье направьте вперёд. Упритесь в неподвижную перекладину или стену и удерживайте изометрическое давление. Держите корпус неподвижным и дышите ровно.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Изометрия безопаснее блока.',
+    comments:
+      'Изометрия у стола безопаснее динамики на блоке. Давите плавно, без рывка; при боли в плече или локте уменьшите усилие.',
   },
   {
     id: 'lat_drag_belt',
@@ -574,11 +622,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'back_drag' as any,
     canReplace: ['row_strap_hip', 'landmine_row_under'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Ремень вокруг запястья, тяга к себе как топролл старт.',
+    technique:
+      'Закрепите ремень на запястье и встаньте боком к блоку, локоть на опоре. Тяните предплечье к себе, как в старте топролла, работая широчайшей и предплечьем. Возвращайтесь под контролем, не разворачивая корпус.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Back pressure.',
+    comments:
+      'Тяга широчайших ремнём воспроизводит back pressure в армрестлинге. Держите локоть на опоре и не тяните только рукой.',
   },
   {
     id: 'row_strap_hip',
@@ -595,11 +645,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'back_drag' as any,
     canReplace: ['lat_drag_belt'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Рука к карману, локоть прижат.',
+    technique:
+      'Закрепите ремень на запястье и поставьте локоть на опору. Подтягивайте кисть к бедру, как при hook drag, сохраняя локоть прижатым. Вернитесь медленно, не разворачивая плечо и корпус.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Hook drag.',
+    comments:
+      'Тяга к бедру с ремнём тренирует hook drag и контроль предплечья. Двигайтесь контролируемо; при боли в локте уменьшите вес.',
   },
   {
     id: 'landmine_row_under',
@@ -616,11 +668,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'back_drag' as any,
     canReplace: ['lat_drag_belt'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Супинированный хват, микс тяж 5 + 12.',
+    technique:
+      'Встаньте над закреплённым грифом и возьмите его одной рукой супинированным хватом. Тяните гриф к поясу, сводя лопатку и удерживая корпус стабильным. Опустите под контролем и повторите другой рукой.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Rising back pressure.',
+    comments:
+      'Тяга лэндмайна супинированным хватом развивает широчайшую и back pressure. Держите спину нейтральной и не разворачивайте таз.',
   },
   {
     id: 'internal_rotation_band',
@@ -637,11 +691,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'shoulder_internal' as any,
     canReplace: ['external_rotation_band'],
     cannotReplace: ['side_press_cable'],
-    technique: 'High-rep 12-20, не в отказ.',
+    technique:
+      'Прижмите локоть к корпусу под прямым углом, резину закрепите сбоку. Медленно вращайте предплечье внутрь к животу, затем возвращайте под контролем. Плечо не поднимайте, вес лёгкий.',
     pauseSeconds: 1,
     peakContraction: false,
     stretchPhase: false,
-    comments: 'Защита плеча.',
+    comments:
+      'Внутренняя ротация на резине — профилактика и баланс ротаторов. Работайте с высоким числом повторений, не в отказ и без боли.',
   },
   {
     id: 'external_rotation_band',
@@ -658,11 +714,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'shoulder_internal' as any,
     canReplace: ['internal_rotation_band'],
     cannotReplace: ['side_press_cable'],
-    technique: 'High-rep, контроль.',
+    technique:
+      'Прижмите локоть к корпусу под прямым углом, резину закрепите сбоку. Медленно разворачивайте предплечье наружу, не отрывая локоть, и возвращайтесь под контролем. Плечо остаётся опущенным.',
     pauseSeconds: 1,
     peakContraction: false,
     stretchPhase: false,
-    comments: 'Антагонист.',
+    comments:
+      'Наружная ротация — антагонист внутренней и важна для здоровья плеча. Двигайтесь медленно, с лёгким сопротивлением и без боли.',
   },
   {
     id: 'table_pushdown_iso',
@@ -679,11 +737,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'side_press' as any,
     canReplace: ['side_press_cable'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Локоть на подушке, давление в неподвижный упор 10с макс.',
+    technique:
+      'Положите локоть на подушку на высоте стола и направьте предплечье вперёд. Давите в неподвижный упор по вектору бокового давления, удерживая усилие. Корпус и плечо неподвижны, дыхание ровное.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Isometric hold.',
+    comments:
+      'Изометрия у стола нагружает боковое давление и кисть без динамической травматизации. Начинайте с умеренного усилия и при боли прекращайте.',
   },
   {
     id: 'hook_drag_cable',
@@ -700,11 +760,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'back_drag' as any,
     canReplace: ['lat_drag_belt'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Супинация + тяга на себя.',
+    technique:
+      'Поставьте локоть на опору, возьмите рукоятку блока супинированным хватом. Одновременно супинируйте предплечье и тяните локоть к себе, как в hook drag. Вернитесь медленно, сохраняя контроль кисти и локтя.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Hook.',
+    comments:
+      'Hook drag на блоке тренирует супинаторы, брахиалис и drag-вектор. Не разворачивайте корпус; при дискомфорте в локте снизьте вес.',
   },
   {
     id: 'anti_rotation_hold',
@@ -721,11 +783,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'core_anchor' as any,
     canReplace: ['pallof_press_cable', 'anti_rot_band_press'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Трос тянет вбок, корпус квадрат.',
+    technique:
+      'Встаньте боком к блоку, стопы в разножке, рукоятку возьмите двумя руками перед грудью. Удерживайте корпус квадратом, сопротивляясь развороту троса, и дышите ровно. Таз не уводите в сторону, плечи опущены.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Якорь.',
+    comments:
+      'Антиротация в разножке тренирует кор-якорь для стойки за столом. Не позволяйте тросу развернуть вас; при необходимости уменьшите вес.',
   },
   {
     id: 'rolling_thunder',
@@ -742,11 +806,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_support' as any,
     canReplace: ['apollon_axle', 'farmer_walk_fat'],
     cannotReplace: ['plate_pinch_hold', 'coc_gripper'],
-    technique: '60мм вращающаяся, DOH, без лямок. Тяга одной рукой.',
+    technique:
+      'Возьмите вращающуюся ручку Rolling Thunder хватом сверху, без лямок. Поднимите снаряд и удерживайте, не давая ручке провернуться и выскользнуть. Опустите под контролем, не роняя на пол.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Support grip. WR 130.5кг.',
+    comments:
+      'Rolling Thunder развивает поддержку хвата на толстой вращающейся ручке. Начинайте с посильного веса; при онемении или боли в предплечье прекратите.',
   },
   {
     id: 'apollon_axle',
@@ -763,11 +829,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_support' as any,
     canReplace: ['rolling_thunder'],
     cannotReplace: ['plate_pinch_hold'],
-    technique: '51 мм (2″) DOH, без лямок/разнохвата. Вес меньше обычной тяги.',
+    technique:
+      'Возьмите толстый гриф (около 51 мм) хватом сверху, без лямок и разнохвата. Сделайте тягу с нейтральной спиной, удерживая гриф близко к ногам. Опустите снаряд под контролем и не отпускайте хват резко.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Axle. 1x/нед.',
+    comments:
+      'Тяга акселем сильно нагружает хват из-за толстого грифа. Вес ниже обычной становой; используйте умеренные объёмы и не работайте на пределе хвата.',
   },
   {
     id: 'saxon_bar',
@@ -784,11 +852,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_pinch' as any,
     canReplace: ['hub_pinch', 'plate_pinch_hold'],
     cannotReplace: ['rolling_thunder', 'coc_gripper'],
-    technique: 'Прямоугольник 3, двумя руками щипок.',
+    technique:
+      'Возьмите гриф Saxon Bar двумя руками щипковым хватом (большие пальцы сверху). Поднимите снаряд с нейтральной спиной и удерживайте, не давая ему выскользнуть. Опустите под контролем, не роняя на ноги.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Pinch.',
+    comments:
+      'Saxon Bar тренирует щипковый хват большого пальца против остальных. Начинайте с лёгкого веса и следите, чтобы запястья оставались стабильными.',
   },
   {
     id: 'hub_pinch',
@@ -805,11 +875,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_pinch' as any,
     canReplace: ['saxon_bar', 'plate_pinch_hold'],
     cannotReplace: ['rolling_thunder'],
-    technique: 'Щипок хаба, удержание.',
+    technique:
+      'Возьмите хаб IronMind или толстый диск щипком, большие пальцы сверху. Поднимите снаряд и удерживайте, не позволяя ему выскользнуть. Опустите под контролем, не роняя на пол.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Hub.',
+    comments:
+      'Щипок хаба — специализированная работа на хват пальцев и ладони. Начинайте с малого веса и коротких удержаний; при боли в пальцах прекратите.',
   },
   {
     id: 'plate_pinch_hold',
@@ -826,11 +898,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_pinch' as any,
     canReplace: ['hub_pinch', 'saxon_bar'],
     cannotReplace: ['rolling_thunder'],
-    technique: 'Два блина гладкими наружу, удержание 10-20с.',
+    technique:
+      'Возьмите два блина гладкими сторонами наружу и зажмите их пальцами и большим пальцем. Поднимите снаряд и удерживайте, не давая блинам разойтись. Опустите под контролем, не роняя на ноги.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Pinch endurance.',
+    comments:
+      'Удержание блинов щипком развивает выносливость хвата. Начинайте с лёгких блинов и коротких удержаний; при соскальзывании не форсируйте.',
   },
   {
     id: 'coc_gripper',
@@ -847,11 +921,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_crush' as any,
     canReplace: ['silver_bullet_hold'],
     cannotReplace: ['rolling_thunder', 'plate_pinch_hold'],
-    technique: 'Сжатие до касания ручек.',
+    technique:
+      'Возьмите эспандер CoC в рабочую руку, ручку установите в ладонь. Плавно сжимайте до касания ручек, удерживая запястье нейтральным, и медленно разжимайте. Не делайте резких рывков и не работайте до отказа.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Crush.',
+    comments:
+      'Эспандер тренирует crushing-хват. Подбирайте сопротивление под уровень силы и восстанавливайтесь между подходами; при боли в локте или кисти прекратите.',
   },
   {
     id: 'silver_bullet_hold',
@@ -868,11 +944,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_crush' as any,
     canReplace: ['coc_gripper'],
     cannotReplace: ['rolling_thunder'],
-    technique: 'Удержание эспандера с патроном.',
+    technique:
+      'Вставьте патрон Silver Bullet в эспандер и возьмите его сжатым на время. Удерживайте патрон пальцами, не давая эспандеру раскрыться, затем медленно отпустите. Контролируйте положение кисти и не переусердствуйте.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Crush hold.',
+    comments:
+      'Silver Bullet развивает crushing-выносливость хвата. Начинайте с лёгкого эспандера и коротких удержаний; при боли в пальцах остановитесь.',
   },
   {
     id: 'farmer_walk_fat',
@@ -889,11 +967,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_support' as any,
     canReplace: ['rolling_thunder'],
     cannotReplace: ['plate_pinch_hold'],
-    technique: '20-30м с толстыми ручками.',
+    technique:
+      'Возьмите тяжёлые гантели с толстыми ручками или накладками Fat Gripz. Выпрямитесь и идите короткими ровными шагами, удерживая снаряды по бокам. Не наклоняйтесь в стороны и не роняйте гантели до конца отрезка.',
     pauseSeconds: 0,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Support + ноги.',
+    comments:
+      'Фермерская ходьба с толстыми ручками нагружает хват, трапеции и ноги. Начинайте с умеренного веса и короткой дистанции; при потере хвата остановитесь.',
   },
   {
     id: 'fat_gripz_curl',
@@ -910,11 +990,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_support' as any,
     canReplace: ['farmer_walk_fat'],
     cannotReplace: ['plate_pinch_hold'],
-    technique: 'Любые сгибания с накладками.',
+    technique:
+      'Наденьте накладки Fat Gripz на гантели и возьмите их хватом снизу. Сгибайте руки к плечам, не разводя локти и не помогая корпусом. Медленно опускайте снаряд, сохраняя контроль хвата.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Дешёвый старт armlifting.',
+    comments:
+      'Толстые накладки увеличивают нагрузку на хват и бицепс. Это доступный старт в armlifting: вес берите ниже обычного, следите за запястьями.',
   },
   // === PRO expansion 20 (60 total) — towel/fatbar/pinch80/CoC levels/containment ===
   {
@@ -932,11 +1014,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_support' as any,
     canReplace: ['rolling_thunder', 'fat_bar_deadlift'],
     cannotReplace: ['coc_gripper', 'plate_pinch_hold'],
-    technique: 'Полотенце через перекладину, DOH, без лямок.',
+    technique:
+      'Перекиньте полотенце через перекладину и возьмитесь за его концы хватом сверху. Подтягивайтесь к перекладине, сгибая локти и сводя лопатки, без раскачки. Опускайтесь под контролем, не разжимая хват резко.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Crush + brachioradialis.',
+    comments:
+      'Подтягивания на полотенце нагружают хват, брахиорадиалис и широчайшие. Если не хватает силы, используйте резину или начинайте с виса.',
   },
   {
     id: 'fat_bar_deadlift',
@@ -953,11 +1037,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_support' as any,
     canReplace: ['rolling_thunder', 'apollon_axle'],
     cannotReplace: ['plate_pinch_hold', 'coc_gripper'],
-    technique: '50мм гриф, DOH, без лямок/разнохвата.',
+    technique:
+      'Возьмите толстый гриф (около 50 мм) хватом сверху, без лямок и разнохвата. Сделайте становую тягу с нейтральной спиной, удерживая гриф близко к ногам. Опустите под контролем, не теряя хват.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Axle lite.',
+    comments:
+      'Становая с толстым грифом — облегчённый вариант акселя. Вес ниже обычной тяги; следите за спиной и не работайте на пределе хвата.',
   },
   {
     id: 'pinch_block_80',
@@ -974,11 +1060,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_pinch' as any,
     canReplace: ['saxon_bar', 'hub_pinch'],
     cannotReplace: ['rolling_thunder', 'coc_gripper'],
-    technique: 'Деревянный блок 80мм, щипок двумя руками, тяга.',
+    technique:
+      'Возьмите деревянный блок 80 мм двумя руками щипковым хватом. Поднимите снаряд и удерживайте или выполните тягу, не давая блоку выскользнуть. Опустите под контролем, не роняя на пол.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Pinch 80 — замена Saxon при отсутствии.',
+    comments:
+      'Щипок блока 80 мм — продвинутая работа на большой палец. Начинайте с удержаний и лёгкого веса; при боли в пальцах или запястье прекратите.',
   },
   {
     id: 'excalibur_handle',
@@ -995,11 +1083,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_support' as any,
     canReplace: ['rolling_thunder'],
     cannotReplace: ['plate_pinch_hold'],
-    technique: 'Одна рука, 50мм вращающаяся, как RT но 50мм.',
+    technique:
+      'Возьмите вращающуюся ручку Excalibur одной рукой хватом сверху. Поднимите снаряд и удерживайте, не давая ручке провернуться, затем медленно опустите. Плечо и корпус остаются стабильными.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Excalibur.',
+    comments:
+      'Excalibur тренирует поддержку хвата на толстой вращающейся рукояти. Вес подбирайте по контролю хвата; не делайте резких рывков.',
   },
   {
     id: 'little_big_horn',
@@ -1016,11 +1106,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_pinch' as any,
     canReplace: ['hub_pinch', 'saxon_bar'],
     cannotReplace: ['rolling_thunder'],
-    technique: 'Конус 76→50мм, щипок, удержание.',
+    technique:
+      'Возьмите конус Little Big Horn щипковым хватом за широкую часть. Поднимите снаряд и удерживайте, не позволяя ему выскользнуть. Опустите под контролем, не роняя на ноги.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Horn pinch.',
+    comments:
+      'Конус нагружает щипковый хват и большой палец. Начинайте с лёгкого веса и коротких удержаний; при боли в пальцах прекратите.',
   },
   {
     id: 'coc_trainer',
@@ -1037,11 +1129,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_crush' as any,
     canReplace: ['coc_gripper'],
     cannotReplace: ['rolling_thunder', 'plate_pinch_hold'],
-    technique: 'Trainer 100lb, закрытие.',
+    technique:
+      'Возьмите эспандер CoC Trainer в рабочую руку, установите ручку в ладонь. Плавно сжимайте до касания ручек, удерживая запястье нейтральным, и медленно разжимайте. Не делайте резких рывков.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Crush lvl1.',
+    comments:
+      'CoC Trainer — стартовая ступень crushing-хвата. Освойте чистое закрытие и восстановление, прежде чем переходить к более жёстким эспандерам.',
   },
   {
     id: 'coc_no1',
@@ -1058,11 +1152,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_crush' as any,
     canReplace: ['coc_trainer', 'coc_no1_5'],
     cannotReplace: ['rolling_thunder'],
-    technique: 'No.1 140lb.',
+    technique:
+      'Возьмите эспандер CoC No.1 и установите ручку в ладонь. Плавно сжимайте до касания ручек, удерживая запястье нейтральным, и медленно разжимайте. Не работайте через боль и не делайте резких рывков.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Crush lvl2.',
+    comments:
+      'CoC No.1 — базовая ступень crushing-хвата. Тренируйте чистое закрытие и восстановление, без частых максимальных попыток.',
   },
   {
     id: 'coc_no1_5',
@@ -1079,11 +1175,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_crush' as any,
     canReplace: ['coc_no1', 'coc_no2'],
     cannotReplace: ['rolling_thunder'],
-    technique: 'No.1.5 167.5lb.',
+    technique:
+      'Возьмите эспандер CoC No.1.5 и установите ручку в ладонь. Плавно сжимайте до касания ручек, удерживая запястье нейтральным, и медленно разжимайте. Не допускайте резких рывков и боли в предплечье.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Crush lvl3.',
+    comments:
+      'CoC No.1.5 — промежуточная ступень после No.1. Переходите к ней после стабильного закрытия предыдущего уровня; восстанавливайтесь между подходами.',
   },
   {
     id: 'coc_no2',
@@ -1100,11 +1198,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_crush' as any,
     canReplace: ['coc_no1_5'],
     cannotReplace: ['rolling_thunder', 'plate_pinch_hold'],
-    technique: 'No.2 195lb, competitive.',
+    technique:
+      'Возьмите эспандер CoC No.2 и установите ручку в ладонь. Плавно сжимайте до касания ручек с полным контролем, затем медленно разжимайте. Запястье держите нейтральным, без рывков.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Crush lvl4 competitive.',
+    comments:
+      'CoC No.2 — серьёзная ступень crushing-хвата. Не гонитесь за частыми максимальными попытками; при боли в локте или кисти прекратите.',
   },
   {
     id: 'finger_containment_band',
@@ -1121,11 +1221,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'rising' as any,
     canReplace: ['riser_lift'],
     cannotReplace: ['wrist_curl_bb'],
-    technique: 'Резина вокруг пальцев, разведение против сопротивления.',
+    technique:
+      'Наденьте резиновое кольцо или петлю на пальцы и зафиксируйте кисть. Разводите пальцы против сопротивления резины, не позволяя им распахиваться, затем медленно вернитесь. Плечо и предплечье остаются неподвижными.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Containment — не распахивать пальцы.',
+    comments:
+      'Finger containment укрепляет мышцы, удерживающие пальцы от раскрытия. Это базовая защита в армрестлинге; работайте с лёгкой резиной и без боли.',
   },
   {
     id: 'wrist_curl_behind',
@@ -1142,11 +1244,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'cupping' as any,
     canReplace: ['wrist_curl_bb'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Стоя, штанга за спиной, кисти к себе.',
+    technique:
+      'Встаньте прямо и возьмите штангу за спиной хватом снизу. Сгибайте кисти к себе, поднимая штангу за спиной, и медленно опускайте. Корпус и предплечья неподвижны, движение идёт только в запястьях.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Behind-back cup (StrengthLog).',
+    comments:
+      'Сгибание кисти за спиной даёт другой угол нагрузки на сгибатели предплечья. Начинайте с лёгкого веса; при дискомфорте в плечах или запястьях прекратите.',
   },
   {
     id: 'hammer_rope_cable',
@@ -1163,11 +1267,12 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'hammer_curl' as any,
     canReplace: ['hammer_curl_thick'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Канат, нейтральный хват.',
+    technique:
+      'Закрепите канат на нижнем блоке и возьмите его нейтральным хватом. Сгибайте руки к плечам, удерживая кисти нейтрально и локти у корпуса. Медленно возвращайтесь, не раскачивая корпус.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Rope hammer.',
+    comments: 'Молот канатом на блоке нагружает брахиалис и предплечья. Локти зафиксированы у корпуса, вес умеренный.',
   },
   {
     id: 'reverse_curl_cable',
@@ -1184,11 +1289,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'hammer_curl' as any,
     canReplace: ['reverse_ez_curl'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Канат/прямая, пронированно.',
+    technique:
+      'Возьмите канат или прямую рукоятку на нижнем блоке обратным хватом. Сгибайте руки к плечам, сохраняя пронированный хват и локти у корпуса. Опускайте медленно, не разворачивая кисти.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Cable reverse.',
+    comments:
+      'Обратные сгибания на блоке нагружают брахиорадиалис и разгибатели запястья. Держите хват сверху и не помогайте корпусом.',
   },
   {
     id: 'side_belt_table',
@@ -1205,11 +1312,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'side_press' as any,
     canReplace: ['side_press_table', 'table_pushdown_iso'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Ремень на столе, вектор как в борьбе, не на блоке (чемпионы отказались от блока).',
+    technique:
+      'Закрепите ремень на локте или предплечье и поставьте локоть на стол. Давите вбок по вектору атаки, удерживая корпус и плечо неподвижными. Работайте медленно и контролируемо, без рывков.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Safe side — ремень, не блок.',
+    comments:
+      'Боковое давление ремнём на столе — более безопасный вариант, чем динамика на блоке. Начинайте с умеренного усилия и прекращайте при боли в плече.',
   },
   {
     id: 'cup_to_little',
@@ -1226,11 +1335,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'cupping' as any,
     canReplace: ['wrist_curl_belt'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Сгибание кисти с направлением к мизинцу (Kuznetsov РН).',
+    technique:
+      'Поставьте локоть на опору, предплечье зафиксируйте, кисть разверните к мизинцу. Сгибайте кисть в направлении мизинца против сопротивления и медленно возвращайтесь. Плечо не поднимайте, корпус неподвижен.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'РН to_little.',
+    comments:
+      'Cup к мизинцу — специфичный вектор сгибателей кисти в армрестлинге. Начинайте с лёгкого веса и следите за комфортом в запястье.',
   },
   {
     id: 'cup_to_thumb',
@@ -1247,11 +1358,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'cupping' as any,
     canReplace: ['wrist_curl_belt'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Сгибание кисти к большому пальцу (РН).',
+    technique:
+      'Поставьте локоть на опору, предплечье зафиксируйте, кисть разверните к большому пальцу. Сгибайте кисть в направлении большого пальца против сопротивления и медленно возвращайтесь. Плечо и корпус остаются неподвижными.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'РН to_thumb.',
+    comments:
+      'Cup к большому пальцу тренирует другой вектор сгибателей кисти. Вес умеренный; при боли в запястье уменьшите амплитуду или нагрузку.',
   },
   {
     id: 'pron_high_strap',
@@ -1268,11 +1381,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'pronation' as any,
     canReplace: ['pronation_cable'],
     cannotReplace: ['supination_cable'],
-    technique: 'Ремень, максимальная ротация, 5×5 heavy.',
+    technique:
+      'Закрепите ремень на кисти и поставьте локоть на опору под прямым углом. Вращайте предплечье внутрь с максимальным контролем, преодолевая сопротивление троса. Медленно вернитесь, не разворачивая плечо и корпус.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'High torque pron.',
+    comments:
+      'Пронация high-torque ремнём — продвинутая силовая работа для пронаторов. Прогрессируйте постепенно; при боли в локте прекратите.',
   },
   {
     id: 'sup_high_strap',
@@ -1289,11 +1404,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'supination' as any,
     canReplace: ['supination_cable'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Ремень, наружу, hook.',
+    technique:
+      'Закрепите ремень на кисти и поставьте локоть на опору под прямым углом. Разворачивайте предплечье наружу с контролем, преодолевая сопротивление троса. Медленно вернитесь, не поднимая плечо и не разворачивая корпус.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'High torque sup.',
+    comments:
+      'Супинация high-torque ремнём укрепляет супинаторы для hook-борьбы. Начинайте с умеренной нагрузки; при боли в локте или плече прекратите.',
   },
   {
     id: 'ulnar_dev_heavy',
@@ -1310,11 +1427,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'ulnar_deviation' as any,
     canReplace: ['ulnar_dev'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Тяжёлая гантель, к мизинцу, 6-8 повт.',
+    technique:
+      'Сядьте и положите предплечье на бедро ладонью вниз, гантель возьмите одной рукой. Отклоняйте кисть в сторону мизинца с контролем, затем медленно возвращайтесь. Предплечье и локоть остаются на опоре.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Ulnar heavy.',
+    comments:
+      'Тяжёлое локтевое отведение укрепляет локтевые девиаторы. Не используйте вес, который ломает технику; при боли в запястье уменьшите нагрузку.',
   },
   {
     id: 'radial_dev_heavy',
@@ -1331,11 +1450,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'radial_deviation' as any,
     canReplace: ['radial_dev'],
     cannotReplace: ['pronation_cable'],
-    technique: 'К большому, тяж.',
+    technique:
+      'Положите предплечье на бедро ладонью вниз и возьмите гантель одной рукой. Отклоняйте кисть в сторону большого пальца, поднимая гантель, и медленно опускайте. Локоть и предплечье неподвижны.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Radial heavy.',
+    comments:
+      'Тяжёлое лучевое отведение нагружает лучевые девиаторы. Вес умеренный, движение контролируемое; при боли в запястье прекратите.',
   },
   // === ArmliftingUSA expansion 12 (72 total) — Raptor/Crush/Clock/Inch/Flask etc (GripSport 2025) ===
   {
@@ -1353,11 +1474,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_pinch' as any,
     canReplace: ['saxon_bar', 'pinch_block_80'],
     cannotReplace: ['rolling_thunder'],
-    technique: '2" блок, щипок 2 руки, DOH.',
+    technique:
+      'Возьмите снаряд Country Crush 2″ двумя руками щипковым хватом сверху. Поднимите его и удерживайте, не давая выскользнуть, затем опустите под контролем. Держите запястья нейтральными и не раскачивайте снаряд.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Country Crush 2" — WR Saxon 133кг.',
+    comments:
+      'Country Crush 2″ тренирует щипковый хват двумя руками. Начинайте с посильного веса и коротких удержаний; при боли в пальцах уменьшите нагрузку.',
   },
   {
     id: 'country_crush_3',
@@ -1374,11 +1497,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_pinch' as any,
     canReplace: ['country_crush_2', 'saxon_bar'],
     cannotReplace: ['rolling_thunder', 'coc_gripper'],
-    technique: '3" блок, широкий щипок.',
+    technique:
+      'Возьмите широкий снаряд Monster Crush 3″ двумя руками щипковым хватом. Поднимите его и удерживайте, не позволяя раскрыться пальцам, затем опустите под контролем. Запястья остаются нейтральными.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Monster Crush 3".',
+    comments:
+      'Monster Crush 3″ — продвинутый широкий щипок. Переходите к нему после стабильной работы на меньшем диаметре и не работайте через боль.',
   },
   {
     id: 'grandfather_clock',
@@ -1395,11 +1520,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_support' as any,
     canReplace: ['rolling_thunder', 'apollon_axle'],
     cannotReplace: ['plate_pinch_hold'],
-    technique: 'Вертикальная труба, DOH, без вращения.',
+    technique:
+      'Возьмите вертикальную трубу Grandfather Clock хватом сверху, без вращения. Поднимите снаряд и удерживайте, сохраняя плечо стабильным и корпус ровным. Опустите под контролем, не роняя на пол.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Grandfather Clock.',
+    comments:
+      'Grandfather Clock развивает поддержку хвата на вертикальной трубе. Вес подбирайте по контролю хвата; при онемении пальцев прекратите.',
   },
   {
     id: 'raptor_3',
@@ -1416,11 +1543,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_support' as any,
     canReplace: ['rolling_thunder', 'grandfather_clock'],
     cannotReplace: ['plate_pinch_hold'],
-    technique: '3" Raptor, DOH, толстый.',
+    technique:
+      'Возьмите толстый снаряд Raptor 3″ хватом сверху, без лямок. Поднимите его и удерживайте, не давая снаряду провернуться, затем опустите под контролем. Корпус и плечи остаются стабильными.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Raptor 3".',
+    comments:
+      'Raptor 3″ — толстый хват для armlifting-направления. Начинайте с умеренного веса; при боли в предплечье или кисти снизьте нагрузку.',
   },
   {
     id: 'inch_dumbbell',
@@ -1437,11 +1566,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_support' as any,
     canReplace: ['rolling_thunder', 'fat_bar_deadlift'],
     cannotReplace: ['plate_pinch_hold', 'coc_gripper'],
-    technique: '78кг гантель 2 3/8", одна рука, без лямок, контроль 1с.',
+    technique:
+      'Возьмите тяжёлую гантель Thomas Inch за толстую ручку хватом сверху, без лямок. Поднимите её и удерживайте короткое время, не давая провернуться, затем опустите под контролем. Плечо не поднимайте, корпус держите ровным.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Inch — классика.',
+    comments:
+      'Thomas Inch Dumbbell — классика поддержки хвата на толстой вращающейся ручке. Начинайте с посильного веса; при онемении или боли прекратите.',
   },
   {
     id: 'wrist_wrench_60',
@@ -1458,11 +1589,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_support' as any,
     canReplace: ['rolling_thunder', 'raptor_3'],
     cannotReplace: ['plate_pinch_hold'],
-    technique: 'Вращающаяся 60мм, как RT.',
+    technique:
+      'Возьмите вращающуюся ручку Wrist Wrench 60 мм хватом сверху. Поднимите снаряд и удерживайте, не давая ручке провернуться, затем медленно опустите. Плечо стабильно, корпус неподвижен.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Wrist Wrench.',
+    comments:
+      'Wrist Wrench нагружает хват и стабильность запястья. Вес подбирайте по контролю; не делайте резких рывков.',
   },
   {
     id: 'euro_pinch_2h',
@@ -1479,11 +1612,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_pinch' as any,
     canReplace: ['saxon_bar', 'country_crush_2'],
     cannotReplace: ['rolling_thunder'],
-    technique: 'Две руки щипок евро-пластин.',
+    technique:
+      'Возьмите пластины Euro Pinch двумя руками щипковым хватом. Поднимите снаряд и удерживайте, не позволяя пластинам разойтись, затем опустите под контролем. Запястья нейтральны, корпус стабилен.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Euro 2H.',
+    comments:
+      'Euro Pinch 2H — стандартизированная работа на щипковый хват двумя руками. Начинайте с лёгкого веса и коротких удержаний.',
   },
   {
     id: 'blockbuster_pinch',
@@ -1500,11 +1635,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_pinch' as any,
     canReplace: ['pinch_block_80', 'euro_pinch_2h'],
     cannotReplace: ['rolling_thunder'],
-    technique: 'Блок 2 3/8", щипок.',
+    technique:
+      'Возьмите блок Blockbuster щипковым хватом (большой палец сверху). Поднимите его и удерживайте, не давая выскользнуть, затем опустите под контролем. Плечо и запястье остаются стабильными.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Blockbuster.',
+    comments:
+      'Blockbuster Pinch — специализированный снаряд для щипкового хвата. Начинайте с умеренного веса; при боли в пальцах прекратите.',
   },
   {
     id: 'anvil_hub',
@@ -1521,11 +1658,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_pinch' as any,
     canReplace: ['hub_pinch', 'little_big_horn'],
     cannotReplace: ['rolling_thunder'],
-    technique: 'Наковальня щипок, hub-вариант.',
+    technique:
+      'Возьмите наковальню-хаб Anvil щипковым хватом. Поднимите снаряд и удерживайте, не позволяя ему выскользнуть, затем медленно опустите. Запястье держите нейтральным, корпус стабильным.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Anvil.',
+    comments:
+      'Anvil Hub — вариант щипкового снаряда для большого пальца. Вес подбирайте по контролю хвата; не роняйте снаряд на ноги.',
   },
   {
     id: 'flask_1h',
@@ -1542,11 +1681,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_support' as any,
     canReplace: ['rolling_thunder', 'inch_dumbbell'],
     cannotReplace: ['plate_pinch_hold'],
-    technique: 'Одной рукой Flask, вращающаяся.',
+    technique:
+      'Возьмите снаряд The Flask одной рукой хватом сверху. Поднимите его и удерживайте, не давая вращаться и выскользнуть, затем опустите под контролем. Плечо и корпус остаются стабильными.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Flask 1H.',
+    comments:
+      'The Flask 1H — односторонний support-снаряд для хвата. Начинайте с посильного веса и следите за предплечьем; при онемении прекратите.',
   },
   {
     id: 'napalm_handle_60',
@@ -1563,11 +1704,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_support' as any,
     canReplace: ['rolling_thunder', 'wrist_wrench_60'],
     cannotReplace: ['plate_pinch_hold'],
-    technique: '60мм rolling, thumbless опц.',
+    technique:
+      'Возьмите вращающуюся ручку Napalm Nightmare 60 мм хватом сверху или без большого пальца. Поднимите снаряд и удерживайте, контролируя вращение ручки, затем опустите под контролем. Плечо не поднимайте.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Napalm 60мм.',
+    comments:
+      'Napalm Nightmare 60 мм — вариант rolling-хвата. Вес подбирайте по контролю; при боли в предплечье или кисти уменьшите нагрузку.',
   },
   {
     id: 'sledge_choke',
@@ -1584,11 +1727,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'pronation' as any,
     canReplace: ['pronation_sledge', 'lever_top'],
     cannotReplace: ['supination_cable'],
-    technique: 'Кувалда хват у конца, удержание горизонтально (choke).',
+    technique:
+      'Возьмите кувалду у конца рукояти хватом сверху и поднимите её горизонтально. Удерживайте снаряд в этом положении за счёт предплечья и кисти, не помогая плечом. Опустите под контролем, не роняя.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Sledge Choke.',
+    comments:
+      'Sledge Hammer Choke — статическая работа на пронаторы и хват. Начинайте с лёгкой кувалды и коротких удержаний; при боли в локте прекратите.',
   },
   // === PRO-PLAN expansion 18 (90 total) — закрытие пробелов аудита: kingsmove (0),
   // разгибатели (было 1), rising (было 2), side/press (было 4, 2 статики), hook,
@@ -1613,7 +1758,8 @@ export const ARM_EXERCISES: Exercise[] = [
     pauseSeconds: 1,
     peakContraction: false,
     stretchPhase: false,
-    comments: 'Односторонний ext — баланс flex/ext и профилактика локтя.',
+    comments:
+      'Одностороннее разгибание кисти с гантелью балансирует сгибатели и разгибатели и разгружает локоть. Работайте лёгким весом в высоком числе повторений.',
   },
   {
     id: 'wrist_ext_band',
@@ -1630,11 +1776,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'wrist_extension' as any,
     canReplace: ['wrist_ext_bb', 'wrist_ext_db'],
     cannotReplace: ['wrist_curl_bb'],
-    technique: 'Резина под стопой, разгибание с контролем 2с.',
+    technique:
+      'Закрепите резину под стопой и положите предплечье на бедро ладонью вниз. Разгибайте кисть против сопротивления резины в контролируемом темпе и медленно возвращайтесь. Предплечье остаётся на опоре.',
     pauseSeconds: 1,
     peakContraction: false,
     stretchPhase: false,
-    comments: 'Домашний экстензорный минимум (ежедневно, не в отказ).',
+    comments:
+      'Домашний вариант для разгибателей кисти: лёгкая резина и высокое число повторений без отказа. При боли в локте уменьшите нагрузку.',
   },
   {
     id: 'kingsmove_wrist_back',
@@ -1677,7 +1825,8 @@ export const ARM_EXERCISES: Exercise[] = [
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Изометрия kingsmove — безопаснее блока при боли локтя.',
+    comments:
+      'Изометрия kingsmove тренирует удержание разогнутой кисти и плеча без нагрузки на блок. Это более щадящий вариант при чувствительном локте; держите кисть ровно.',
   },
   {
     id: 'riser_lift_db',
@@ -1698,7 +1847,8 @@ export const ARM_EXERCISES: Exercise[] = [
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Rising без ремня — доступный вариант (StrengthLog).',
+    comments:
+      'Rising с гантелью — доступный вариант без специального ремня. Поднимайте вес за счёт разгибателей пальцев, не разворачивая плечо и не поднимая его.',
   },
   {
     id: 'rising_hold_iso',
@@ -1719,7 +1869,8 @@ export const ARM_EXERCISES: Exercise[] = [
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Rising-статика: держать линию на старте.',
+    comments:
+      'Статическое удержание rising тренирует положение кисти над локтем на старте. Резина должна давать умеренное сопротивление; следите, чтобы кисть не проваливалась.',
   },
   {
     id: 'finger_containment_hold',
@@ -1761,7 +1912,8 @@ export const ARM_EXERCISES: Exercise[] = [
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Хук-специфика: изоляция сгибателя + супинация.',
+    comments:
+      'Хук-сгибание на скамье Скотта изолирует сгибатель и супинаторы в положении, близком к крюку на столе. Локоть зафиксирован, движение плавное, без помощи корпусом.',
   },
   {
     id: 'hook_hold_iso',
@@ -1778,11 +1930,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'supination' as any,
     canReplace: ['supination_cable', 'scott_hook_curl'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Резина, супинация + тяга к бедру, удержание 15–20с.',
+    technique:
+      'Закрепите резину сбоку и уложите локоть на опору. Супинируйте предплечье и удерживайте кисть в положении тяги к бедру, сопротивляясь резине. Корпус и плечо неподвижны, дыхание ровное.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Hook drag-статика без напарника.',
+    comments:
+      'Хук-изометрия готовит кисть и супинаторы к drag-движению. Давите плавно и без боли; при дискомфорте в локте уменьшите сопротивление.',
   },
   {
     id: 'side_press_db_bench',
@@ -1845,7 +1999,8 @@ export const ARM_EXERCISES: Exercise[] = [
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Back pressure без френда: вектор тяги как в топролл-старте.',
+    comments:
+      'Тяга в позиции стола воспроизводит вектор back pressure для топролл-старта. Локоть на опоре, тяните к бедру с супинацией и не разворачивайте плечо.',
   },
   {
     id: 'back_hold_table_iso',
@@ -1862,11 +2017,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'back_drag' as any,
     canReplace: ['row_strap_hip', 'back_pressure_low_row'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Резина зафиксирована, тяга к себе, удержание 15–25с.',
+    technique:
+      'Закрепите резину впереди и возьмите её супинированным хватом. Тяните к себе и удерживайте положение с локтем у корпуса, сопротивляясь резине. Корпус остаётся квадратом, плечо не разворачивается.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Back-статика — держать локоть у корпуса.',
+    comments:
+      'Статическое удержание back-pressure укрепляет широчайшие и контроль локтя. Начинайте с лёгкой резины; не задерживайте дыхание.',
   },
   {
     id: 'machine_wrist_curl',
@@ -1887,7 +2044,8 @@ export const ARM_EXERCISES: Exercise[] = [
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Зальный вариант cup без свободного веса (для новичков).',
+    comments:
+      'Сгибание кисти в тренажёре — зальный вариант cup для новичков. Работайте в полной амплитуде с умеренным весом и без рывков.',
   },
   {
     id: 'machine_reverse_curl',
@@ -1904,11 +2062,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'hammer_curl' as any,
     canReplace: ['reverse_curl_cable', 'reverse_ez_curl'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Пронированный хват, 12–15, без раскачки.',
+    technique:
+      'Сядьте в тренажёр для сгибаний и возьмите рукоятки пронированным хватом. Сгибайте руки, не отрывая локти от подушек и не раскачивая корпус. Медленно возвращайтесь вниз, сохраняя контроль.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Ext + брахиорадиалис, доступно в любом зале.',
+    comments:
+      'Обратные сгибания в тренажёре нагружают брахиорадиалис и разгибатели запястья. Доступный вариант в любом зале; вес умеренный.',
   },
   {
     id: 'press_chain_pushdown',
@@ -1929,7 +2089,8 @@ export const ARM_EXERCISES: Exercise[] = [
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Press-сила = трицепс + боковое давление (Акимов/школа).',
+    comments:
+      'Разгибание по вектору давления связывает работу трицепса и бокового давления. Локоть на подушке, движение контролируемое; не используйте чрезмерный вес.',
   },
   {
     id: 'kettlebell_hold',
@@ -1946,11 +2107,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_support' as any,
     canReplace: ['farmer_walk_fat', 'plate_pinch_hold'],
     cannotReplace: ['coc_gripper'],
-    technique: 'Гиря за ручку, удержание 30–60с, плечо расслаблено.',
+    technique:
+      'Возьмите гирю за ручку хватом сверху, плечо расслабьте и опустите. Удерживайте снаряд, не давая ему выскользнуть, и дышите ровно. Опустите гирю под контролем, не роняя на пол.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Support-удержание без спецснаряда (гиря есть в любом зале).',
+    comments:
+      'Удержание гири за ручку тренирует поддержку хвата без специального снаряда. Начинайте с лёгкой гири и коротких удержаний; при онемении прекратите.',
   },
   {
     id: 'bodyweight_dead_hang',
@@ -1971,7 +2134,8 @@ export const ARM_EXERCISES: Exercise[] = [
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Bodyweight support-endurance — нулевой инвентарь.',
+    comments:
+      'Вис на полотенце тренирует выносливость хвата без дополнительного инвентаря. Держите плечо активным и не проваливайтесь; при боли в плече или кисти прекратите.',
   },
   {
     id: 'thumb_opposition_band',
@@ -1992,7 +2156,8 @@ export const ARM_EXERCISES: Exercise[] = [
     pauseSeconds: 1,
     peakContraction: false,
     stretchPhase: true,
-    comments: 'Мобильность сустава для щипковых снарядов.',
+    comments:
+      'Оппозиция и отведение большого пальца с резинкой развивают подвижность сустава для щипковых снарядов. Работайте в комфортной амплитуде, без боли.',
   },
   ...ARM_EXERCISE_EXPANSION,
 ];

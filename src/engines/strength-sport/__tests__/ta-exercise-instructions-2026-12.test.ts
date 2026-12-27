@@ -14,12 +14,12 @@ const VALID_LEVELS = ['high', 'moderate', 'low', 'very_low', 'expert', 'heuristi
 describe('инструкции по упражнениям ТА/стронга (2026-12)', () => {
   const unionIds = Array.from(new Set([...Object.keys(SS_EX_META), ...exerciseWhyIds()])).sort();
 
-  it('покрывает union SS_EX_META и exercise-why (≥ SS_EX_META keys, ~110–130)', () => {
+  it('покрывает union SS_EX_META и exercise-why (≥ SS_EX_META keys, 159 с TA-дополнениями)', () => {
     const ids = listInstructionIds();
     expect(ids.length).toBeGreaterThanOrEqual(Object.keys(SS_EX_META).length);
     expect(ids).toEqual(unionIds);
     expect(ids.length).toBeGreaterThanOrEqual(90);
-    expect(ids.length).toBeLessThanOrEqual(130);
+    expect(ids.length).toBeLessThanOrEqual(160);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of Object.keys(SS_EX_META)) expect(isKnownInstructionId(id)).toBe(true);
     for (const id of exerciseWhyIds()) expect(isKnownInstructionId(id)).toBe(true);

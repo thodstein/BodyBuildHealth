@@ -30,6 +30,8 @@ import {
   TechniqueDetail,
   calcTechniqueScore,
   getRiskColor,
+  broadGroupOf,
+  equipmentListOf,
 } from './ExerciseLabShared';
 import { getLabResistanceProfile } from '../../../engines/lab-exercise-profile.engine';
 import { readLabAthleteCtx, readLabPlanBundle, diagnoseLabWithPlan, useLabRefresh } from './lab-athlete-ctx';
@@ -132,7 +134,7 @@ const CompareTab: React.FC<{ initialId1: string; initialId2: string }> = ({ init
       <div style={{ flex: 1, minWidth: 200, ...CARD, border: `1px solid ${color}33` }}>
         <div style={{ fontSize: 13, fontWeight: 700, color, marginBottom: 6 }}>{ex.name}</div>
         <div style={{ fontSize: 10, color: DIM, marginBottom: 8 }}>
-          {TYPE_RU[ex.type]} · {EQUIP_RU[ex.equipment]} ·{' '}
+          {TYPE_RU[ex.type]} · {equipmentListOf(ex).map((eq) => EQUIP_RU[eq] || eq).join('/') || '—'} ·{' '}
           {ex.difficulty === 'beginner' ? 'Новичок' : ex.difficulty === 'advanced' ? 'Продвинутый' : 'Средний'}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
@@ -231,7 +233,7 @@ const CompareTab: React.FC<{ initialId1: string; initialId2: string }> = ({ init
           options={allExs.map((e) => ({
             id: e.id,
             label: e.name,
-            desc: `${GROUP_RU[e.group] || e.group} · ${TYPE_RU[e.type] || e.type}`,
+            desc: `${GROUP_RU[broadGroupOf(e.group)] || e.group} · ${TYPE_RU[e.type] || e.type}`,
           }))}
           hint="Первое"
           onChange={(v) => setId1(v)}
@@ -242,7 +244,7 @@ const CompareTab: React.FC<{ initialId1: string; initialId2: string }> = ({ init
           options={allExs.map((e) => ({
             id: e.id,
             label: e.name,
-            desc: `${GROUP_RU[e.group] || e.group} · ${TYPE_RU[e.type] || e.type}`,
+            desc: `${GROUP_RU[broadGroupOf(e.group)] || e.group} · ${TYPE_RU[e.type] || e.type}`,
           }))}
           hint="Второе"
           onChange={(v) => setId2(v)}

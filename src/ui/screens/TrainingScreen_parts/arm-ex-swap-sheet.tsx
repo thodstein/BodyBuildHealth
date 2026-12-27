@@ -30,6 +30,8 @@ export function ArmExSwapSheet(props: {
   const [onlyAllowedEquip, setOnlyAllowedEquip] = useState<boolean>(
     Array.isArray(props.equipment) && props.equipment.length > 0,
   );
+  const [visibleLimit, setVisibleLimit] = useState(60);
+  const resetLimit = () => setVisibleLimit(60);
 
   const candidates = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -69,8 +71,7 @@ export function ArmExSwapSheet(props: {
         if (ex.id === props.currentExerciseId) score -= 100;
         return { ex, score };
       })
-      .sort((a, b) => b.score - a.score || a.ex.name.localeCompare(b.ex.name))
-      .slice(0, 60);
+      .sort((a, b) => b.score - a.score || a.ex.name.localeCompare(b.ex.name));
   }, [query, muscleFilter, onlyAllowedEquip, props.equipment, props.targetMuscle, props.currentExerciseId, props.technique, props.level, props.avoidAxialLoad]);
 
   return (
@@ -79,7 +80,10 @@ export function ArmExSwapSheet(props: {
         <input
           className="av2-input"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            resetLimit();
+          }}
           placeholder="Поиск: пронация, молот, пинч, блок…"
           aria-label="Поиск упражнения"
         />
@@ -88,17 +92,23 @@ export function ArmExSwapSheet(props: {
             type="button"
             className="av2-chip"
             aria-pressed={muscleFilter === 'all'}
-            onClick={() => setMuscleFilter('all')}
+            onClick={() => {
+              setMuscleFilter('all');
+              resetLimit();
+            }}
           >
             Все ({ARM_EXERCISES.length})
           </button>
-          {ARM_MUSCLES.slice(0, 8).map((m) => (
+          {ARM_MUSCLES.map((m) => (
             <button
               key={m}
               type="button"
               className="av2-chip"
               aria-pressed={muscleFilter === m}
-              onClick={() => setMuscleFilter(muscleFilter === m ? 'all' : m)}
+              onClick={() => {
+                setMuscleFilter(muscleFilter === m ? 'all' : m);
+                resetLimit();
+              }}
             >
               {ARM_MUSCLE_RU[m] || m}
             </button>
@@ -110,7 +120,10 @@ export function ArmExSwapSheet(props: {
               type="button"
               className="av2-chip"
               aria-pressed={onlyAllowedEquip}
-              onClick={() => setOnlyAllowedEquip((v) => !v)}
+              onClick={() => {
+                setOnlyAllowedEquip((v) => !v);
+                resetLimit();
+              }}
             >
               Только мой инвентарь
             </button>
@@ -120,7 +133,8 @@ export function ArmExSwapSheet(props: {
           {candidates.length === 0 ? (
             <p className="av2-sub">Ничего не найдено. Сбросьте фильтр или поиск.</p>
           ) : (
-            candidates.map(({ ex }) => {
+            <>
+              {candidates.slice(0, visibleLimit).map(({ ex }) => {
               const why = armExerciseWhy(ex.id);
               const isCur = ex.id === props.currentExerciseId;
               return (
@@ -153,7 +167,18 @@ export function ArmExSwapSheet(props: {
                   </p>
                 </button>
               );
-            })
+            })}
+              {candidates.length > visibleLimit ? (
+                <button
+                  type="button"
+                  className="av2-btn av2-btn-ghost"
+                  data-arm="v2-swap-show-more"
+                  onClick={() => setVisibleLimit((v) => v + 60)}
+                >
+                  Показать ещё ({candidates.length - visibleLimit})
+                </button>
+              ) : null}
+            </>
           )}
         </div>
       </div>

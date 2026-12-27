@@ -18,6 +18,7 @@ import {
   SUBREGION_DEFS,
   calcTechniqueScore,
   getRiskColor,
+  broadGroupOf,
 } from './ExerciseLabShared';
 import { getLabResistanceProfile, groupSubregionCoverage } from '../../../engines/lab-exercise-profile.engine';
 import { rankSubstitutesByDelta } from '../../../engines/lab-exercise-correction.engine';
@@ -55,7 +56,7 @@ const ProSubstituteTab: React.FC<{ selectedId?: string | null }> = ({ selectedId
     if (selectedId) {
       const ex = EXERCISE_CATALOG_FULL.find((e) => e.id === selectedId);
       if (ex) {
-        setProGroup(ex.group);
+        setProGroup(broadGroupOf(ex.group));
         setSubExId(selectedId);
       }
     }
@@ -80,7 +81,7 @@ const ProSubstituteTab: React.FC<{ selectedId?: string | null }> = ({ selectedId
 
   const groupExercises = useMemo(
     () =>
-      EXERCISE_CATALOG_FULL.filter((e) => e.group === proGroup)
+      EXERCISE_CATALOG_FULL.filter((e) => broadGroupOf(e.group) === proGroup)
         .map((ex) => {
           const lab = getLabResistanceProfile({ id: ex.id, name: ex.name });
           const injuries = (labCtx?.injuries || [])
@@ -199,7 +200,9 @@ const ProSubstituteTab: React.FC<{ selectedId?: string | null }> = ({ selectedId
     // P2: явные canReplace-связи записей FULL (TA/SS-дополнения, другие группы).
     for (const r of explicitCatalogReplacements(subEx)) push(r.id, r.name, DIRECT_SUB_REASON);
     if (opts.length === 0) {
-      EXERCISE_CATALOG_FULL.filter((c) => c.group === subEx.group && c.id !== subEx.id && canReplace(subEx.id, c.id))
+      EXERCISE_CATALOG_FULL.filter(
+        (c) => broadGroupOf(c.group) === broadGroupOf(subEx.group) && c.id !== subEx.id && canReplace(subEx.id, c.id),
+      )
         .slice(0, 8)
         .forEach((c) => push(c.id, c.name, 'Альтернатива той же группы'));
     }
@@ -232,7 +235,7 @@ const ProSubstituteTab: React.FC<{ selectedId?: string | null }> = ({ selectedId
       list.push(e);
     };
     for (const e of EXERCISE_CATALOG_FULL) {
-      if (e.group === subEx.group) push(e);
+      if (broadGroupOf(e.group) === broadGroupOf(subEx.group)) push(e);
     }
     // P2: явные canReplace-кандидаты FULL (могут быть из другой группы) — после базового порядка.
     for (const e of explicitCatalogReplacements(subEx)) push(e);
@@ -307,7 +310,10 @@ const ProSubstituteTab: React.FC<{ selectedId?: string | null }> = ({ selectedId
         <PopupSelect
           label="Упражнение для замены"
           value={subExId}
-          options={EXERCISE_CATALOG_FULL.filter((e) => e.group === proGroup).map((e) => ({ id: e.id, label: e.name }))}
+          options={EXERCISE_CATALOG_FULL.filter((e) => broadGroupOf(e.group) === proGroup).map((e) => ({
+            id: e.id,
+            label: e.name,
+          }))}
           hint="Выберите"
           onChange={(v) => setSubExId(v)}
         />

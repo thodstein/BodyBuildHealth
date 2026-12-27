@@ -70,8 +70,8 @@ function equipmentValues(eq: unknown): string[] {
 }
 
 describe('волна 14: целостность каталога SS (121 id)', () => {
-  it('union = 121 id; каждый резолвится getExerciseByIdFull и имеет полные метаданные', () => {
-    expect(UNION_IDS.length).toBe(121);
+  it('union = 159 id (121 + 38 TA-дополнений); каждый резолвится getExerciseByIdFull и имеет полные метаданные', () => {
+    expect(UNION_IDS.length).toBe(159);
     for (const id of UNION_IDS) {
       const ex = getExerciseByIdFull(id) as any;
       expect(ex, id).toBeTruthy();
@@ -189,7 +189,7 @@ describe('волна 14: целостность каталога SS (121 id)', (
     }
   });
 
-  it('getExerciseInstructions 121/121: не generic, steps≥2, cues/mistakes≥1, профиль и SS_TECHNIQUE непустые', () => {
+  it('getExerciseInstructions 159/159: не generic, steps≥2, cues/mistakes≥1, профиль и SS_TECHNIQUE непустые', () => {
     for (const id of UNION_IDS) {
       const instr = getExerciseInstructions(id);
       expect(instr, id).not.toBeNull();

@@ -109,9 +109,9 @@ const PLAN = makePlan([
 ]);
 
 describe('exerciseWhy: полнота контент-слоя', () => {
-  it('все ключи SS_EX_META и id из SS_CYCLES покрыты, поля непустые, id = 121', () => {
+  it('все ключи SS_EX_META и id из SS_CYCLES покрыты, поля непустые, id = 159', () => {
     const ids = allIds();
-    expect(ids.length).toBe(121);
+    expect(ids.length).toBe(159);
     const missing: string[] = [];
     const incomplete: string[] = [];
     for (const id of ids) {

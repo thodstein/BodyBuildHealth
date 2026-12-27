@@ -4,7 +4,7 @@
  *  Каталог — drawer выбора, а не вкладка. Все вычисления через единый контекст.
  */
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
-import { ACCENT, DIM, LabMode } from './ExerciseLabShared';
+import { ACCENT, DIM, LabMode, broadGroupOf, equipmentListOf } from './ExerciseLabShared';
 import PrescriptionTab from './ExerciseLabPrescription';
 import TechniqueTab from './ExerciseLabTechnique';
 import CompareTab from './ExerciseLabCompare';
@@ -13,7 +13,7 @@ import ExerciseLabCatalog from './ExerciseLabCatalog';
 import { readLabAthleteCtx, readLabPlanAudit, useLabRefresh } from './lab-athlete-ctx';
 import { buildLabExportHtml, buildLabExportCsv, collectLabExportDiagnoses } from '../../../engines/lab-exercise-export.engine';
 import { loadLabPlanFromStorage } from '../../../engines/lab-plan-exercise-audit.engine';
-import { EXERCISE_CATALOG, getExerciseById } from '../../../core/exercise-catalog';
+import { EXERCISE_CATALOG_FULL, getExerciseByIdFull } from '../../../core/exercise-catalog';
 import { isCapacitorNative } from '../../../core/app-platform';
 import { saveTextFile } from '../../../core/native-bridge';
 import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
@@ -32,7 +32,7 @@ function loadLabSelected(): string | null {
   try {
     const j = JSON.parse(localStorage.getItem(LAB_STORE_KEY) || 'null');
     if (typeof j?.selectedId !== 'string') return null;
-    return getExerciseById(j.selectedId) ? j.selectedId : null;
+    return getExerciseByIdFull(j.selectedId) ? j.selectedId : null;
   } catch {
     return null;
   }
@@ -57,13 +57,14 @@ const ExerciseLabMerged: React.FC<{
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [smartSwapMode, setSmartSwapMode] = useState<'none' | 'shoulder' | 'knee' | 'spine' | 'dumbbells' | 'no_machine'>('none');
 
-  const selectedEx = useMemo(() => (selectedId ? getExerciseById(selectedId) : undefined), [selectedId]);
+  const selectedEx = useMemo(() => (selectedId ? getExerciseByIdFull(selectedId) : undefined), [selectedId]);
 
   const smartSwapResults = useMemo(() => {
     if (smartSwapMode === 'none' || !selectedEx) return [];
-    const pool = EXERCISE_CATALOG.filter((e) => e.id !== selectedEx.id && e.group === selectedEx.group);
+    const selGroup = broadGroupOf(selectedEx.group);
+    const pool = EXERCISE_CATALOG_FULL.filter((e) => e.id !== selectedEx.id && broadGroupOf(e.group) === selGroup);
     const matches = pool.filter((e) => {
-      const equip = String((e as any).equipment || '').toLowerCase();
+      const equip = equipmentListOf(e).join(' ').toLowerCase();
       const name = String(e.name || '').toLowerCase();
       if (smartSwapMode === 'dumbbells') return equip.includes('dumbbell') || equip.includes('гантел') || name.includes('гантел');
       if (smartSwapMode === 'no_machine') return !equip.includes('machine') && !equip.includes('cable') && !equip.includes('тренаж');

@@ -2,6 +2,44 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BiomechanicsLabHub } from '../BiomechanicsLabHub';
+import {
+  ARM_WRESTLING_DISCLAIMER,
+  ARM_WRESTLING_LEVERS,
+  ARM_WRESTLING_SAFETY,
+  ARM_WRESTLING_TECHNIQUES,
+  ARM_WRESTLING_VECTORS,
+} from '../../../../data/arm-biomechanics-wrestling';
+import {
+  ARMLIFT_CATEGORY_RU,
+  ARMLIFT_DISCLAIMER,
+  ARMLIFT_DISCIPLINES,
+  ARMLIFT_GRIP_TYPES,
+  ARMLIFT_SAFETY,
+  armliftMuscleRu,
+} from '../../../../data/arm-biomechanics-armlift';
+import {
+  ARM_BIOMECH,
+  isValidAngleForArmWeakPoint,
+  type ArmWeakPoint,
+} from '../../../../engines/arm/arm-biomechanics.engine';
+import { ARM_TECHNIQUE_DRILLS } from '../../../../engines/arm/arm-technique-curriculum.engine';
+import { HUMERUS_CHECKS } from '../../../../engines/arm/arm-humerus-checklist.engine';
+import { ARM_MUSCLE_RU } from '../../../../engines/arm/arm-types';
+import { ARM_TECH_RU } from '../arm-labels-ru';
+import { getArmExerciseById } from '../../../../core/exercise-catalog-arm';
+import {
+  platformIsInternal,
+  platformWrFor,
+  platformWrKnown,
+  planAttempts,
+  scorePlatform,
+} from '../../../../engines/arm/arm-platform.engine';
+import { ARMLIFT_FAILURES } from '../../../../engines/arm/armlift-failure-modes.engine';
+import { attemptTimelineFor } from '../../../../engines/arm/armlift-attempt-timeline.engine';
+import { estimateGripMax } from '../../../../engines/arm/arm-grip.engine';
+import { assessArmliftHand, holdCurveFor } from '../../../../engines/arm/armlift-hand.engine';
+import { assessArmliftConditions } from '../../../../engines/arm/armlift-conditions.engine';
+import { ARMLIFT_LEVEL_RU, benchmarkFarmerHold } from '../../../../engines/arm/armlift-benchmarks.engine';
 
 // В jsdom нет WebGL — 3D-вьюпорт обязан деградировать в диагностику без процедурных примитивов.
 vi.mock('three', async () => {
@@ -92,7 +130,7 @@ describe('BiomechanicsLabHub — новый инструмент «Интелл�
     vi.unstubAllGlobals();
   });
 
-  it('renders the new tool with discipline switch, 7 sections, 32 exercises and one active sim mode at a time', () => {
+  it('renders the new tool with discipline switch, 9 sections, 32 exercises and one active sim mode at a time', () => {
     const { container } = render(<BiomechanicsLabHub />);
     expect(screen.getByTestId('biomechanics-lab-hub')).toBeTruthy();
     // 3 дисциплины
@@ -100,10 +138,13 @@ describe('BiomechanicsLabHub — новый инструмент «Интелл�
       const btn = container.querySelector(`[data-biomech-discipline="${d}"]`) as HTMLButtonElement;
       expect(btn).not.toBeNull();
     }
-    // 7 секций (добавлена вкладка «Анатомия · 3D»)
-    for (const s of ['sim', 'video', 'poses', 'anatomy', 'diary', 'optimize', 'match']) {
+    // 9 секций: 7 прежних + «Армрестлинг» и «Армлифтинг».
+    for (const s of ['sim', 'video', 'poses', 'anatomy', 'diary', 'optimize', 'match', 'wrestling', 'armlift']) {
       expect(container.querySelector(`[data-biomech-section="${s}"]`)).not.toBeNull();
     }
+    expect(container.querySelectorAll('[data-biomech-section]').length).toBe(9);
+    expect(container.querySelector('[data-biomech-section="wrestling"]')?.textContent).toMatch(/Армрестлинг/);
+    expect(container.querySelector('[data-biomech-section="armlift"]')?.textContent).toMatch(/Армлифтинг/);
     // 32 упражнения в каталоге-селекторе
     const exButtons = container.querySelectorAll('[data-biomech-exercise]');
     expect(exButtons.length).toBe(32);
@@ -454,6 +495,391 @@ describe('BiomechanicsLabHub — новый инструмент «Интелл�
       await Promise.resolve();
     });
     expect(revokeUrlSpy).toHaveBeenCalledWith('blob:scan-2');
+  });
+});
+
+describe('ARM-биомеханика — данные вкладок «Армрестлинг» и «Армлифтинг»', () => {
+  it('армрестлинг: техники/векторы/слабые точки/дриллы/упражнения согласованы с ARM-движками', () => {
+    expect(ARM_WRESTLING_TECHNIQUES.map((t) => t.id)).toEqual(['hook', 'toproll', 'press']);
+    expect(ARM_WRESTLING_VECTORS.map((v) => v.id).sort()).toEqual(
+      [
+        'back_pressure',
+        'cup',
+        'finger_containment',
+        'pronation',
+        'rising',
+        'side_pressure',
+        'supination',
+        'wrist_extension',
+      ].sort(),
+    );
+    for (const t of ARM_WRESTLING_TECHNIQUES) {
+      expect(ARM_TECH_RU[t.id], t.id).toBeTruthy();
+      expect(t.summaryRu.length).toBeGreaterThan(30);
+      expect(t.vectors.length).toBeGreaterThan(0);
+      for (const v of t.vectors)
+        expect(
+          ARM_WRESTLING_VECTORS.some((x) => x.id === v),
+          v,
+        ).toBe(true);
+      for (const m of t.muscles) expect(ARM_MUSCLE_RU[m], m).toBeTruthy();
+      for (const wp of t.weakPoints) {
+        expect(ARM_BIOMECH[wp], wp).toBeTruthy();
+        const [lo, hi] = ARM_BIOMECH[wp].angleRangeDeg;
+        expect(isValidAngleForArmWeakPoint(wp, Math.floor((lo + hi) / 2)), wp).toBe(true);
+        for (const exId of ARM_BIOMECH[wp].corrections) {
+          expect(getArmExerciseById(exId), `${wp}: ${exId}`).toBeTruthy();
+        }
+      }
+      for (const d of t.drillIds)
+        expect(
+          ARM_TECHNIQUE_DRILLS.some((x) => x.id === d),
+          d,
+        ).toBe(true);
+    }
+    for (const v of ARM_WRESTLING_VECTORS) {
+      expect(v.cuesRu.length).toBeGreaterThan(0);
+      expect(v.mistakesRu.length).toBeGreaterThan(0);
+      for (const m of v.muscles) expect(ARM_MUSCLE_RU[m], `${v.id}: ${m}`).toBeTruthy();
+      for (const wp of v.weakPoints) expect(ARM_BIOMECH[wp], `${v.id}: ${wp}`).toBeTruthy();
+      expect(
+        ARM_WRESTLING_TECHNIQUES.some((t) => t.vectors.includes(v.id)),
+        `vector ${v.id} unused`,
+      ).toBe(true);
+    }
+    // Все 12 мёртвых точек ARM_BIOMECH покрыты техниками.
+    const covered = new Set(ARM_WRESTLING_TECHNIQUES.flatMap((t) => t.weakPoints));
+    expect(covered.size).toBe(Object.keys(ARM_BIOMECH).length);
+    // Каждое упражнение из всех corrections существует в ARM-каталоге.
+    for (const wp of Object.keys(ARM_BIOMECH) as ArmWeakPoint[]) {
+      for (const exId of ARM_BIOMECH[wp].corrections) {
+        expect(getArmExerciseById(exId), `${wp}: ${exId}`).toBeTruthy();
+      }
+    }
+    for (const n of [...ARM_WRESTLING_LEVERS, ...ARM_WRESTLING_SAFETY]) {
+      expect(n.titleRu.length).toBeGreaterThan(3);
+      expect(n.detailRu.length).toBeGreaterThan(30);
+      expect(n.sourceRu.length).toBeGreaterThan(3);
+      expect(`${n.titleRu} ${n.detailRu} ${n.cueRu} ${n.sourceRu}`).not.toMatch(/https?:\/\//i);
+    }
+    expect(ARM_WRESTLING_DISCLAIMER).toMatch(/не медицинский диагноз/);
+  });
+
+  it('армлифтинг: дисциплины/хваты/мышцы/упражнения валидны, форматы без движка честно пишут «нет данных»', () => {
+    const ids = ARMLIFT_DISCIPLINES.map((d) => d.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const need of [
+      'rolling_thunder',
+      'saxon_bar',
+      'apollon_axle',
+      'thick_bar_deadlift',
+      'wrist_roller',
+      'rim_lift',
+      'two_hand_pinch',
+      'stub',
+    ]) {
+      expect(ids, need).toContain(need);
+    }
+    for (const d of ARMLIFT_DISCIPLINES) {
+      expect(ARMLIFT_CATEGORY_RU[d.category], `${d.id}: category`).toBeTruthy();
+      expect(d.summaryRu.length, `${d.id}: summary`).toBeGreaterThan(20);
+      expect(d.muscles.length, `${d.id}: muscles`).toBeGreaterThan(0);
+      for (const m of d.muscles) expect(armliftMuscleRu(m), `${d.id}: ${m}`).not.toBe(m);
+      expect(d.catalogExerciseIds.length, `${d.id}: catalog`).toBeGreaterThan(0);
+      for (const exId of d.catalogExerciseIds) {
+        expect(getArmExerciseById(exId), `${d.id}: ${exId}`).toBeTruthy();
+      }
+      if (d.engineId) {
+        expect(ARMLIFT_FAILURES[d.engineId], `${d.id}: engineId ${d.engineId}`).toBeTruthy();
+        expect(attemptTimelineFor(d.engineId).length, `${d.id}: timeline`).toBeGreaterThan(1);
+      } else {
+        expect(d.cuesRu && d.cuesRu.length, `${d.id}: cues`).toBeGreaterThan(0);
+        expect(d.mistakesRu && d.mistakesRu.length, `${d.id}: mistakes`).toBeGreaterThan(0);
+      }
+    }
+    // Форматы без движковых правил/норматива: wrist roller, rim lift, stub.
+    expect(
+      ARMLIFT_DISCIPLINES.filter((d) => !d.engineId)
+        .map((d) => d.id)
+        .sort(),
+    ).toEqual(['rim_lift', 'stub', 'wrist_roller']);
+    for (const id of ['wrist_roller', 'rim_lift', 'stub']) {
+      expect(ARMLIFT_DISCIPLINES.find((d) => d.id === id)!.summaryRu, id).toMatch(/нет данных/);
+    }
+    // Шкалы: RT — IronMind WR, Saxon — внутренний ориентир (не WR).
+    expect(platformWrKnown('rolling_thunder')).toBe(true);
+    expect(platformIsInternal('rolling_thunder')).toBe(false);
+    expect(platformWrKnown('saxon_bar')).toBe(true);
+    expect(platformIsInternal('saxon_bar')).toBe(true);
+    // 4 семейства хватов и мышцы резолвятся.
+    expect(ARMLIFT_GRIP_TYPES.map((g) => g.id)).toEqual(['support', 'pinch', 'crush', 'wrist']);
+    for (const g of ARMLIFT_GRIP_TYPES) {
+      expect(g.cuesRu.length).toBeGreaterThan(0);
+      expect(g.mistakesRu.length).toBeGreaterThan(0);
+      for (const m of g.muscles) expect(armliftMuscleRu(m), `${g.id}: ${m}`).not.toBe(m);
+    }
+    for (const s of ARMLIFT_SAFETY) {
+      expect(s.titleRu.length).toBeGreaterThan(3);
+      expect(s.detailRu.length).toBeGreaterThan(30);
+      expect(s.sourceRu.length).toBeGreaterThan(3);
+      expect(`${s.titleRu} ${s.detailRu} ${s.cueRu} ${s.sourceRu}`).not.toMatch(/https?:\/\//i);
+    }
+    expect(ARMLIFT_DISCLAIMER).toMatch(/не медицинский диагноз/);
+  });
+});
+
+describe('BiomechanicsLabHub — вкладки «Армрестлинг» и «Армлифтинг» (lazy, offline, a11y)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('«Армрестлинг»: техники, векторы и мышцы, слабые точки, углы и humerus-чек-лист', async () => {
+    const { container } = render(<BiomechanicsLabHub />);
+    const tab = container.querySelector('[data-biomech-section="wrestling"]') as HTMLButtonElement;
+    expect(tab).not.toBeNull();
+    fireEvent.click(tab);
+    expect(tab.getAttribute('aria-pressed')).toBe('true');
+
+    const panel = await screen.findByTestId('biomech-armwrestling-panel', undefined, { timeout: 10000 });
+    expect(screen.queryByTestId('biomech-motion-sim')).toBeNull();
+    expect(panel.textContent).toMatch(/АРМРЕСТЛИНГ/);
+    expect(container.querySelector('[data-biomech-section="sim"]')?.getAttribute('aria-pressed')).toBe('false');
+
+    // Техники hook / toproll / press; по умолчанию hook.
+    const hook = screen.getByTestId('armw-technique-hook');
+    expect(hook.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('armw-technique-toproll').getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByTestId('armw-technique-press').getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByTestId('armw-technique-detail').textContent).toContain('Крюк (hook)');
+    expect(screen.getByTestId('armw-drill-hook_entry')).toBeTruthy();
+
+    // 8 векторов и мышцы (из ARM_MUSCLE_RU).
+    const vectorsCard = screen.getByTestId('armw-vectors-card').textContent ?? '';
+    for (const id of [
+      'cup',
+      'pronation',
+      'supination',
+      'rising',
+      'wrist_extension',
+      'side_pressure',
+      'back_pressure',
+      'finger_containment',
+    ]) {
+      expect(screen.getByTestId(`armw-vector-${id}`), id).toBeTruthy();
+    }
+    for (const needle of [
+      'Cupping',
+      'Pronation',
+      'Supination',
+      'Rising',
+      'Wrist extension',
+      'Side pressure',
+      'Back pressure',
+    ]) {
+      expect(vectorsCard).toContain(needle);
+    }
+    expect(vectorsCard).toContain(ARM_MUSCLE_RU.pronators);
+    expect(vectorsCard).toContain(ARM_MUSCLE_RU.wrist_flexors);
+    expect(vectorsCard).toContain(ARM_MUSCLE_RU.back_pressure);
+
+    // Переключение техники: toproll → наружный рычаг + дрилл toproll; press → боковое давление.
+    fireEvent.click(screen.getByTestId('armw-technique-toproll'));
+    expect(screen.getByTestId('armw-technique-toproll').getAttribute('aria-pressed')).toBe('true');
+    expect(hook.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByTestId('armw-technique-detail').textContent).toMatch(/Верх \(toproll\)/);
+    expect(screen.getByTestId('armw-technique-detail').textContent).toMatch(/наружный рычаг/i);
+    expect(screen.getByTestId('armw-drill-toproll')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('armw-technique-press'));
+    expect(screen.getByTestId('armw-technique-detail').textContent).toMatch(/Пресс \(press\)/);
+    expect(screen.getByTestId('armw-technique-detail').textContent).toMatch(/боковое давление/i);
+    expect(screen.getByTestId('armw-drill-press')).toBeTruthy();
+
+    // 12 слабых точек из ARM_BIOMECH с углами и упражнениями каталога.
+    for (const wp of Object.keys(ARM_BIOMECH)) {
+      expect(screen.getByTestId(`armw-wp-${wp}`), wp).toBeTruthy();
+    }
+    fireEvent.click(screen.getByTestId('armw-wp-pron_open'));
+    expect(screen.getByTestId('armw-wp-pron_open').getAttribute('aria-pressed')).toBe('true');
+    const wpDetail = screen.getByTestId('armw-wp-detail').textContent ?? '';
+    expect(wpDetail).toContain(ARM_BIOMECH.pron_open.label);
+    expect(wpDetail).toContain(`${ARM_BIOMECH.pron_open.angleRangeDeg[0]}–${ARM_BIOMECH.pron_open.angleRangeDeg[1]}°`);
+    expect(wpDetail).toContain(getArmExerciseById('pronation_cable')!.name);
+    expect(wpDetail).toMatch(/не норматив|Практика/);
+
+    // Быстрый чек углов: 60° кисти вне 0–20° для cup_start; 100° локтя в 80–110° для sup_drag.
+    fireEvent.change(screen.getByTestId('armw-angle-wrist'), { target: { value: '60' } });
+    expect(screen.getByTestId('armw-angle-result-cup_start').textContent).toMatch(/вне/);
+    fireEvent.change(screen.getByTestId('armw-angle-elbow'), { target: { value: '100' } });
+    expect(screen.getByTestId('armw-angle-result-sup_drag').textContent).toMatch(/в диапазоне/);
+    fireEvent.click(screen.getByTestId('armw-angle-reset'));
+    expect(screen.queryByTestId('armw-angle-results')).toBeNull();
+
+    // Чек-лист humerus: 5 пунктов × 2 кнопки; все «Ок» → 5/5; «Проблема» по оси → стоп.
+    expect(screen.getByTestId('armw-humerus-checklist').querySelectorAll('button').length).toBe(
+      HUMERUS_CHECKS.length * 2,
+    );
+    for (const c of HUMERUS_CHECKS) fireEvent.click(screen.getByTestId(`armw-humerus-${c.id}-pass`));
+    expect(screen.getByTestId('armw-humerus-status').textContent).toMatch(/Чек-лист пройден: 5\/5/);
+    fireEvent.click(screen.getByTestId('armw-humerus-axis-fail'));
+    expect(screen.getByTestId('armw-humerus-status').textContent).toMatch(/стоп/i);
+    expect(screen.getByTestId('armw-humerus-status').textContent).toContain(HUMERUS_CHECKS[0].label);
+
+    // Профилактика (без диагнозов) и дисклеймер.
+    for (const item of ARM_WRESTLING_SAFETY) {
+      expect(screen.getByTestId(`armw-safety-${item.id}`).textContent).toContain(item.titleRu);
+    }
+    expect(screen.getByTestId('armw-lever-axis').textContent).toContain('PMID 42204597');
+    expect(screen.getByTestId('armw-disclaimer').textContent).toContain(ARM_WRESTLING_DISCLAIMER);
+
+    // Доступность/APK: все кнопки и поля ≥44px, нет select/checkbox/ссылок/внешних URL.
+    for (const el of Array.from(panel.querySelectorAll('button, input'))) {
+      expect(parseFloat((el as HTMLElement).style.minHeight), el.outerHTML.slice(0, 90)).toBeGreaterThanOrEqual(44);
+    }
+    for (const el of Array.from(panel.querySelectorAll('button[aria-pressed]'))) {
+      expect(el.getAttribute('aria-pressed')).toMatch(/^(true|false)$/);
+    }
+    expect(panel.querySelector('a')).toBeNull();
+    expect(panel.querySelector('select')).toBeNull();
+    expect(panel.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(panel.innerHTML).not.toMatch(/https?:\/\//i);
+    expect(panel.textContent).not.toMatch(/Math\.random|TODO|FIXME/);
+  });
+
+  it('«Армлифтинг»: дисциплины, WR/ориентир, фазы и фолы, калькулятор, рука, условия', async () => {
+    const { container } = render(<BiomechanicsLabHub />);
+    const tab = container.querySelector('[data-biomech-section="armlift"]') as HTMLButtonElement;
+    expect(tab).not.toBeNull();
+    fireEvent.click(tab);
+    expect(tab.getAttribute('aria-pressed')).toBe('true');
+
+    const panel = await screen.findByTestId('biomech-armlifting-panel', undefined, { timeout: 10000 });
+    expect(screen.queryByTestId('biomech-motion-sim')).toBeNull();
+    expect(panel.textContent).toMatch(/АРМЛИФТИНГ/);
+
+    // Все дисциплины — кнопки с aria-pressed; по умолчанию Rolling Thunder.
+    for (const d of ARMLIFT_DISCIPLINES) expect(screen.getByTestId(`armlift-disc-${d.id}`), d.id).toBeTruthy();
+    expect(screen.getByTestId('armlift-disc-rolling_thunder').getAttribute('aria-pressed')).toBe('true');
+
+    // Rolling Thunder: WR 130.5/77.2 из канона, правила, фазы, фолы.
+    const refText = screen.getByTestId('armlift-reference').textContent ?? '';
+    expect(refText).toContain(String(platformWrFor('rolling_thunder', 'male')));
+    expect(refText).toContain(String(platformWrFor('rolling_thunder', 'female')));
+    expect(refText).toMatch(/WR/);
+    expect(refText).toMatch(/Мировой рекорд/);
+    expect(screen.getByTestId('armlift-rule').textContent).toMatch(/Хват:/);
+    expect(screen.getByTestId('armlift-phase-off_floor').textContent).toMatch(/Отрыв/);
+    expect(screen.getByTestId('armlift-fault-thumbless').textContent).toMatch(/thumbless/i);
+    expect(screen.getByTestId('armlift-muscle-finger_flexors').textContent).toMatch(/Сгибатели пальцев/);
+
+    // Saxon Bar: внутренний ориентир (не WR).
+    fireEvent.click(screen.getByTestId('armlift-disc-saxon_bar'));
+    expect(screen.getByTestId('armlift-disc-saxon_bar').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('armlift-disc-rolling_thunder').getAttribute('aria-pressed')).toBe('false');
+    const saxonRef = screen.getByTestId('armlift-reference').textContent ?? '';
+    expect(saxonRef).toContain(String(platformWrFor('saxon_bar', 'male')));
+    expect(saxonRef).toMatch(/ориентир/i);
+    expect(saxonRef).toMatch(/не мировой рекорд/i);
+
+    // Rim Lift: движка/норматива нет — честное «нет данных».
+    fireEvent.click(screen.getByTestId('armlift-disc-rim_lift'));
+    expect(screen.getByTestId('armlift-reference').textContent).toMatch(/нет данных/);
+    expect(screen.getByTestId('armlift-disc-detail').textContent).toMatch(/нет данных/);
+    expect(screen.getByTestId('armlift-disc-detail').textContent).toContain(getArmExerciseById('plate_pinch_1h')!.name);
+
+    // Калькулятор на Rolling Thunder: 1ПМ по удержанию, % WR, попытки, кривая удержания, уровень.
+    fireEvent.click(screen.getByTestId('armlift-disc-rolling_thunder'));
+    fireEvent.change(screen.getByTestId('armlift-calc-weight'), { target: { value: '60' } });
+    fireEvent.change(screen.getByTestId('armlift-calc-hold'), { target: { value: '10' } });
+    const expected1rm = estimateGripMax(60, 10, 'rolling_thunder');
+    expect(screen.getByTestId('armlift-calc-1rm').textContent).toContain(`${expected1rm} кг`);
+    const expectedLevel = benchmarkFarmerHold(10);
+    expect(expectedLevel).toBe('beginner');
+    expect(screen.getByTestId('armlift-calc-level').textContent).toContain(ARMLIFT_LEVEL_RU[expectedLevel!]);
+    const expectedPct = scorePlatform({
+      implement: 'rolling_thunder',
+      sex: 'male',
+      attempts: [{ attempt: 1, weightKg: 60, success: true }],
+    }).wrPct;
+    expect(screen.getByTestId('armlift-calc-pct').textContent).toContain(`${expectedPct}%`);
+    expect(screen.getByTestId('armlift-calc-pct').textContent).toMatch(/WR/);
+
+    fireEvent.change(screen.getByTestId('armlift-calc-target'), { target: { value: '100' } });
+    const expectedAttempts = planAttempts(100);
+    expect(expectedAttempts).toEqual([90, 96, 102]);
+    expect(screen.getByTestId('armlift-calc-attempts').textContent).toContain(`${expectedAttempts.join(' / ')} кг`);
+
+    fireEvent.change(screen.getByTestId('armlift-calc-subhold'), { target: { value: '60' } });
+    expect(screen.getByTestId('armlift-calc-curve').textContent).toContain(holdCurveFor(10, 60)!.note);
+
+    // Рука: размах 18 см → текстовая поправка assessArmliftHand (не штраф к %WR).
+    fireEvent.change(screen.getByTestId('armlift-hand-span'), { target: { value: '18' } });
+    expect(screen.getByTestId('armlift-hand-note').textContent).toContain(
+      assessArmliftHand({ implement: 'rolling_thunder', spanCm: 18 }).handNote,
+    );
+
+    // Условия замера: Saxon чистый → в зачёт; «диски не калиброваны» → тренировочный.
+    fireEvent.click(screen.getByTestId('armlift-disc-saxon_bar'));
+    expect(screen.getByTestId('armlift-conditions').textContent).toMatch(/чистые/i);
+    fireEvent.click(screen.getByTestId('armlift-cond-uncalibrated'));
+    expect(screen.getByTestId('armlift-cond-uncalibrated').getAttribute('aria-pressed')).toBe('true');
+    const cond = assessArmliftConditions({ implement: 'saxon_bar', uncalibratedPlates: true });
+    expect(cond.trainingOnly).toBe(true);
+    expect(screen.getByTestId('armlift-conditions').textContent).toContain(cond.conditionsNote);
+    fireEvent.click(screen.getByTestId('armlift-cond-chalk'));
+    expect(screen.getByTestId('armlift-cond-chalk').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByTestId('armlift-cond-cold'));
+    expect(screen.getByTestId('armlift-cond-cold').getAttribute('aria-pressed')).toBe('true');
+
+    // Версия Rolling Thunder: по умолчанию «не знаю» → замер тренировочный; V3 переключается.
+    fireEvent.click(screen.getByTestId('armlift-disc-rolling_thunder'));
+    expect(screen.getByTestId('armlift-rt-unknown').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByTestId('armlift-rt-v3'));
+    expect(screen.getByTestId('armlift-rt-v3').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('armlift-rt-unknown').getAttribute('aria-pressed')).toBe('false');
+
+    // Хваты/мышцы предплечья, ключевые дисциплины, профилактика и дисклеймер.
+    for (const g of ARMLIFT_GRIP_TYPES) expect(screen.getByTestId(`armlift-grip-${g.id}`), g.id).toBeTruthy();
+    for (const needle of ['Rolling Thunder', 'Apollon Axle', 'Saxon Bar', 'Wrist Roller', 'Rim Lift', 'Stub']) {
+      expect(panel.textContent).toContain(needle);
+    }
+    for (const s of ARMLIFT_SAFETY) {
+      expect(screen.getByTestId(`armlift-safety-${s.id}`).textContent).toContain(s.titleRu);
+    }
+    expect(screen.getByTestId('armlift-lms-rules').textContent).toMatch(/60с|минут/i);
+    expect(screen.getByTestId('armlift-disclaimer').textContent).toContain(ARMLIFT_DISCLAIMER);
+
+    // Доступность/APK: все кнопки и поля ≥44px, нет select/checkbox/ссылок/внешних URL.
+    for (const el of Array.from(panel.querySelectorAll('button, input'))) {
+      expect(parseFloat((el as HTMLElement).style.minHeight), el.outerHTML.slice(0, 90)).toBeGreaterThanOrEqual(44);
+    }
+    expect(panel.querySelector('a')).toBeNull();
+    expect(panel.querySelector('select')).toBeNull();
+    expect(panel.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(panel.innerHTML).not.toMatch(/https?:\/\//i);
+    expect(panel.textContent).not.toMatch(/Math\.random|TODO|FIXME/);
+  });
+
+  it('вкладки взаимоисключающие: армрестлинг ↔ армлифтинг ↔ симулятор размонтируют друг друга', async () => {
+    const { container } = render(<BiomechanicsLabHub />);
+    fireEvent.click(container.querySelector('[data-biomech-section="wrestling"]')!);
+    await screen.findByTestId('biomech-armwrestling-panel', undefined, { timeout: 10000 });
+    expect(screen.queryByTestId('biomech-motion-sim')).toBeNull();
+    expect(screen.queryByTestId('biomech-armlifting-panel')).toBeNull();
+
+    fireEvent.click(container.querySelector('[data-biomech-section="armlift"]')!);
+    await screen.findByTestId('biomech-armlifting-panel', undefined, { timeout: 10000 });
+    expect(screen.queryByTestId('biomech-armwrestling-panel')).toBeNull();
+    expect(screen.queryByTestId('biomech-motion-sim')).toBeNull();
+
+    fireEvent.click(container.querySelector('[data-biomech-section="sim"]')!);
+    expect(screen.getByTestId('biomech-motion-sim')).toBeTruthy();
+    expect(screen.queryByTestId('biomech-armlifting-panel')).toBeNull();
+    expect(screen.queryByTestId('biomech-armwrestling-panel')).toBeNull();
   });
 });
 

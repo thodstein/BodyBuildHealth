@@ -152,4 +152,128 @@ describe('ExerciseMedia (основной каталог): видео namnq / 2 
     expect(caption).toContain('не эталон техники');
     expect(container.innerHTML).not.toMatch(/https?:\/\//);
   });
+
+  it('musclewiki: MP4 1280×720, data-kind=musclewiki, подпись MuscleWiki + watermark + «не эталон техники»', () => {
+    const { container } = render(<ExerciseMedia exerciseId="bench_spoto" exerciseName="Жим Спото" />);
+    expect(q(container, '[data-bb="exercise-media"]')?.getAttribute('data-kind')).toBe('musclewiki');
+    const v = q<HTMLVideoElement>(container, '[data-bb="exercise-media-video"]')!;
+    expect(v.getAttribute('src')).toBe('/exercise-catalog-media/musclewiki/barbell-spoto-press-side.mp4');
+    expect(v.muted).toBe(true);
+    expect(v.loop).toBe(true);
+    expect(v.getAttribute('preload')).toBe('none');
+    expect(v.getAttribute('width')).toBe('1280');
+    expect(v.getAttribute('height')).toBe('720');
+    expect(v.getAttribute('aria-label')).toContain('Видео-демонстрация');
+    const caption = q(container, '[data-bb="exercise-media-caption"]')?.textContent || '';
+    expect(caption).toContain('MuscleWiki');
+    expect(caption).toContain('watermark');
+    expect(caption).toContain('не эталон техники');
+    expect(container.innerHTML).not.toMatch(/https?:\/\//);
+  });
+
+  it('wger: MP4 1920×1080, data-kind=wger, подпись wger + CC BY-SA 4.0 + «не эталон техники»', () => {
+    const { container } = render(<ExerciseMedia exerciseId="leg_press_wide" exerciseName="Жим ногами широко" />);
+    expect(q(container, '[data-bb="exercise-media"]')?.getAttribute('data-kind')).toBe('wger');
+    const v = q<HTMLVideoElement>(container, '[data-bb="exercise-media-video"]')!;
+    expect(v.getAttribute('src')).toBe('/exercise-catalog-media/wger/leg-presses-wide.mp4');
+    expect(v.getAttribute('width')).toBe('1920');
+    expect(v.getAttribute('height')).toBe('1080');
+    expect(v.muted).toBe(true);
+    expect(v.getAttribute('preload')).toBe('none');
+    const caption = q(container, '[data-bb="exercise-media-caption"]')?.textContent || '';
+    expect(caption).toContain('wger.de');
+    expect(caption).toContain('CC BY-SA 4.0');
+    expect(caption).toContain('Goulart');
+    expect(caption).toContain('не эталон техники');
+    expect(container.innerHTML).not.toMatch(/https?:\/\//);
+  });
+
+  it('jefit: GIF-анимация через <img loading=lazy decoding=async>, data-kind=jefit, подпись JEFIT + note', () => {
+    const { container } = render(<ExerciseMedia exerciseId="pancake_stretch" exerciseName="Растяжка блин" />);
+    expect(q(container, '[data-bb="exercise-media"]')?.getAttribute('data-kind')).toBe('jefit');
+    expect(q(container, '[data-bb="exercise-media-video"]')).toBeNull();
+    const img = q<HTMLImageElement>(container, '[data-bb="exercise-media-image"]')!;
+    expect(img.getAttribute('src')).toBe('/exercise-catalog-media/jefit/956.gif');
+    expect(img.getAttribute('loading')).toBe('lazy');
+    expect(img.getAttribute('decoding')).toBe('async');
+    expect(img.getAttribute('width')).toBe('960');
+    expect(img.getAttribute('height')).toBe('540');
+    expect(img.getAttribute('alt')).toContain('GIF-анимация');
+    expect(img.getAttribute('alt')).toContain('Растяжка блин');
+    const caption = q(container, '[data-bb="exercise-media-caption"]')?.textContent || '';
+    expect(caption).toContain('JEFIT');
+    expect(caption).toContain('Straddle Stretch');
+    expect(caption).not.toContain('базовая демонстрация');
+    expect(caption).toContain('не эталон техники');
+    expect(container.innerHTML).not.toMatch(/https?:\/\//);
+  });
+
+  it('oed: 2D-анимация WebP через <img loading=lazy>, data-kind=oed, подпись Open Exercises Dataset + CC BY 4.0', () => {
+    const { container } = render(<ExerciseMedia exerciseId="spider_pushup" exerciseName="Отжимания Человек-паук" />);
+    expect(q(container, '[data-bb="exercise-media"]')?.getAttribute('data-kind')).toBe('oed');
+    const img = q<HTMLImageElement>(container, '[data-bb="exercise-media-image"]')!;
+    expect(img.getAttribute('src')).toBe('/exercise-catalog-media/oed/spiderman-push-up.webp');
+    expect(img.getAttribute('loading')).toBe('lazy');
+    expect(img.getAttribute('decoding')).toBe('async');
+    expect(img.getAttribute('width')).toBe('512');
+    expect(img.getAttribute('height')).toBe('384');
+    expect(img.getAttribute('alt')).toContain('2D-анимация');
+    const caption = q(container, '[data-bb="exercise-media-caption"]')?.textContent || '';
+    expect(caption).toContain('Open Exercises Dataset');
+    expect(caption).toContain('CC BY 4.0');
+    expect(caption).toContain('не эталон техники');
+    expect(container.innerHTML).not.toMatch(/https?:\/\//);
+  });
+
+  it('вариант musclewiki: подпись показывает «базовая демонстрация» и note', () => {
+    const { container } = render(<ExerciseMedia exerciseId="db_hex_press" />);
+    expect(q(container, '[data-bb="exercise-media"]')?.getAttribute('data-kind')).toBe('musclewiki');
+    const caption = q(container, '[data-bb="exercise-media-caption"]')?.textContent || '';
+    expect(caption).toContain('базовая демонстрация');
+    expect(caption).toContain('squeeze press');
+    expect(caption).toContain('watermark');
+    expect(caption).toContain('не эталон техники');
+  });
+
+  it('clip: новый фрагмент (Bilibili) — подпись с тайтлом/атрибуцией/watermark', () => {
+    const { container } = render(<ExerciseMedia exerciseId="squat_ssb" />);
+    expect(q(container, '[data-bb="exercise-media"]')?.getAttribute('data-kind')).toBe('clip');
+    const v = q<HTMLVideoElement>(container, '[data-bb="exercise-media-video"]')!;
+    expect(v.getAttribute('src')).toBe('/exercise-catalog-media/clip/squat_ssb_bili.mp4');
+    expect(v.getAttribute('width')).toBe('720');
+    expect(v.getAttribute('height')).toBe('720');
+    const caption = q(container, '[data-bb="exercise-media-caption"]')?.textContent || '';
+    expect(caption).toContain('Bilibili');
+    expect(caption).toContain('安全杆深蹲');
+    expect(caption).toContain('watermark');
+    expect(caption).toContain('не эталон техники');
+    expect(container.innerHTML).not.toMatch(/https?:\/\//);
+  });
+
+  it('clip с variant/note и clip с note без variant: подпись показывает нюанс', () => {
+    const variant = render(<ExerciseMedia exerciseId="bridge_walkout" />);
+    const cap1 = q(variant.container, '[data-bb="exercise-media-caption"]')?.textContent || '';
+    expect(cap1).toContain('базовая демонстрация');
+    expect(cap1).toContain('фитболе');
+    expect(cap1).toContain('не эталон техники');
+    variant.unmount();
+    const plainNote = render(<ExerciseMedia exerciseId="floor_tricep_extension" />);
+    const cap2 = q(plainNote.container, '[data-bb="exercise-media-caption"]')?.textContent || '';
+    expect(cap2).toContain('источник ниже 720p');
+    expect(cap2).not.toContain('базовая демонстрация');
+    expect(cap2).toContain('не эталон техники');
+  });
+
+  it('ошибка анимации (jefit/oed) → SVG-fallback; смена упражнения сбрасывает ошибку', () => {
+    const { container, rerender } = render(<ExerciseMedia exerciseId="pancake_stretch" />);
+    fireEvent.error(q<HTMLImageElement>(container, '[data-bb="exercise-media-image"]')!);
+    expect(q(container, '[data-bb="exercise-media-fallback"]')).toBeTruthy();
+    expect(container.querySelector('svg[data-bb="exercise-illustration"]')).toBeTruthy();
+    expect(q(container, '[data-bb="exercise-media-caption"]')).toBeNull();
+    rerender(<ExerciseMedia exerciseId="spider_pushup" />);
+    expect(q(container, '[data-bb="exercise-media-fallback"]')).toBeNull();
+    expect(q<HTMLImageElement>(container, '[data-bb="exercise-media-image"]')?.getAttribute('src')).toBe(
+      '/exercise-catalog-media/oed/spiderman-push-up.webp',
+    );
+  });
 });

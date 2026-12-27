@@ -91,9 +91,9 @@ describe('W2D: Exercise Lab покрытие SS-id (алиасы на сущес
     }
   });
 
-  it('покрытие выросло: biomech/targetMuscle 112/121 (было 31/22) и каждый не-null — из записи БД', () => {
+  it('покрытие выросло: biomech/targetMuscle 112/159 (было 31/22) и каждый не-null — из записи БД', () => {
     const ids = listInstructionIds();
-    expect(ids.length).toBe(121);
+    expect(ids.length).toBe(159);
 
     const bioCovered: string[] = [];
     const targetCovered: string[] = [];
@@ -134,11 +134,52 @@ describe('W2D: Exercise Lab покрытие SS-id (алиасы на сущес
       'pause_snatch',
       'high_hang_snatch',
     ];
+    // 38 TA-дополнений (аудит 2026-12-27): в справочниках bio/target для них записей нет — честные null.
+    const taSupplementNew = [
+      'segment_snatch',
+      'slow_pull_snatch',
+      'snatch_liftoff',
+      'tall_snatch',
+      'drop_snatch',
+      'nofeet_snatch',
+      'dip_snatch',
+      'snatch_deadlift',
+      'hip_snatch',
+      'clean_segment',
+      'high_hang_clean',
+      'hang_clean_knee',
+      'tall_clean',
+      'front_rack_hold',
+      'clean_shrug',
+      'push_jerk_pause',
+      'double_pause_jerk',
+      'jerk_balance',
+      'tall_jerk',
+      'jerk_support',
+      'jerk_split_measure',
+      'oh_lunge',
+      'split_pause',
+      'heaving_balance',
+      'snatch_push_press',
+      'sots_press',
+      'overhead_hold',
+      'pin_press_high',
+      'z_press',
+      'single_arm_press',
+      'klokov_press',
+      'tspine_ext',
+      'dead_bug_oh',
+      'pallof_hold',
+      'pause_below_knee_pull',
+      'snatch_pause_knee',
+      'clean_volume_pull',
+      'catch_series_ta',
+    ];
     expect(ids.filter((id) => getExerciseInstructions(id)!.biomech === null).sort()).toEqual(
-      [...snatchFamily, 'box_jump'].sort(),
+      [...snatchFamily, 'box_jump', ...taSupplementNew].sort(),
     );
     expect(ids.filter((id) => getExerciseInstructions(id)!.targetMuscle === null).sort()).toEqual(
-      [...snatchFamily, 'plate_pinch'].sort(),
+      [...snatchFamily, 'plate_pinch', ...taSupplementNew].sort(),
     );
   });
 
@@ -206,7 +247,7 @@ describe('W2D: Exercise Lab покрытие SS-id (алиасы на сущес
     expect(hasReason).toBe(true);
   });
 
-  it('C-5 backward-compat: у всех 121 id alternatives непусты и совпадают с alternativeDetails; generic — пусто', () => {
+  it('C-5 backward-compat: у всех 159 id alternatives непусты и совпадают с alternativeDetails; generic — пусто', () => {
     for (const id of listInstructionIds()) {
       const instr = getExerciseInstructions(id)!;
       expect(instr.alternatives.length, `${id}: alternatives`).toBeGreaterThanOrEqual(1);

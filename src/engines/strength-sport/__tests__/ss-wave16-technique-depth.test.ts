@@ -60,10 +60,10 @@ function expectedBiomechPayload(bio: ExerciseBio) {
 }
 
 describe('глубина карточки техники ТА/стронга (2026-12, волна 16)', () => {
-  it('каталог = 121 id (union SS_EX_META и exercise-why), не generic, базовые поля непустые', () => {
+  it('каталог = 159 id (union SS_EX_META и exercise-why), не generic, базовые поля непустые', () => {
     const ids = listInstructionIds();
     const unionIds = Array.from(new Set([...Object.keys(SS_EX_META), ...exerciseWhyIds()])).sort();
-    expect(ids.length).toBe(121);
+    expect(ids.length).toBe(159);
     expect(ids).toEqual(unionIds);
     for (const id of ids) {
       const instr = getExerciseInstructions(id);
@@ -96,7 +96,7 @@ describe('глубина карточки техники ТА/стронга (20
     }
   });
 
-  it('biomech/targetMuscle для всех 121 id точно совпадают со справочниками; нет записи → null', () => {
+  it('biomech/targetMuscle для всех 159 id точно совпадают со справочниками; нет записи → null', () => {
     const ids = listInstructionIds();
     const expectedBioIds = ids.filter((id) => expectedBioId(id) !== null);
     const expectedTargetIds = ids.filter((id) => expectedTarget(id) !== undefined);

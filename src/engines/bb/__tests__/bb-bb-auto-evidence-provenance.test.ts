@@ -135,9 +135,17 @@ describe('D-02: глубина каталога — ratchet + честный fal
     expect(cov.effectiveComments).toBe(cov.total);
     expect(cov.effectiveSubstitutes).toBe(cov.total);
     expect(cov.targetMuscles).toBe(cov.total);
-    const derived = EXERCISE_CATALOG.find((e: any) => !String(e.comments || '').trim());
-    expect(derived, 'нужна хотя бы одна запись без comments для проверки fallback').toBeTruthy();
-    expect(exerciseCatalogComment(derived as any)).toMatch(/нет данных|Тип:/);
+    // 2026-12-27: comments теперь есть у всех 681 — fallback проверяем на копии записи без comments.
+    const probe = { ...(EXERCISE_CATALOG[0] as any) };
+    delete probe.comments;
+    const savedIdx = EXERCISE_CATALOG_FULL.findIndex((e) => e.id === probe.id);
+    const savedFull = EXERCISE_CATALOG_FULL[savedIdx];
+    EXERCISE_CATALOG_FULL[savedIdx] = probe;
+    try {
+      expect(exerciseCatalogComment(probe)).toMatch(/нет данных|Тип:/);
+    } finally {
+      EXERCISE_CATALOG_FULL[savedIdx] = savedFull;
+    }
     const missing: string[] = [];
     for (const e of EXERCISE_CATALOG_FULL) {
       if (!getExerciseBio(e.id)) missing.push(`bio:${e.id}`);
@@ -252,7 +260,18 @@ describe('M-02: провенанс и детерминизм', () => {
               focus: 'chest',
               warmup: '',
               cooldown: '',
-              exercises: [{ name: 'Жим штанги лёжа', sets: 3, reps: '8', rpe: 7, rir: 2, restSec: 150, notes: '', progression: '' }],
+              exercises: [
+                {
+                  name: 'Жим штанги лёжа',
+                  sets: 3,
+                  reps: '8',
+                  rpe: 7,
+                  rir: 2,
+                  restSec: 150,
+                  notes: '',
+                  progression: '',
+                },
+              ],
             },
             {
               day: 2,
@@ -260,7 +279,9 @@ describe('M-02: провенанс и детерминизм', () => {
               focus: 'legs',
               warmup: '',
               cooldown: '',
-              exercises: [{ name: 'Гакк-присед', sets: 3, reps: '10', rpe: 7, rir: 2, restSec: 150, notes: '', progression: '' }],
+              exercises: [
+                { name: 'Гакк-присед', sets: 3, reps: '10', rpe: 7, rir: 2, restSec: 150, notes: '', progression: '' },
+              ],
             },
           ],
         },

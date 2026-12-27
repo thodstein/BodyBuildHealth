@@ -43,22 +43,31 @@ describe('P2-данные: RPE/T-суффиксы имён в резолвере
   });
 
   it('все alias-значения указывают на существующие записи каталога', () => {
-    const ids = new Set(EXERCISE_CATALOG.map(e => e.id));
-    const missing = [...new Set(Object.values(EXERCISE_ALIAS_MAP).filter(id => !ids.has(id)))];
+    const ids = new Set(EXERCISE_CATALOG.map((e) => e.id));
+    const missing = [...new Set(Object.values(EXERCISE_ALIAS_MAP).filter((id) => !ids.has(id)))];
     expect(missing).toEqual([]);
   });
 });
 
 describe('P2-данные: exercise-id-mapping без мёртвых ключей', () => {
   it('каждый ключ EXERCISE_ID_MAP существует в итоговом каталоге (keep-first дедуп)', () => {
-    const ids = new Set(EXERCISE_CATALOG.map(e => e.id));
-    const dead = Object.keys(EXERCISE_ID_MAP).filter(k => !ids.has(k));
+    const ids = new Set(EXERCISE_CATALOG.map((e) => e.id));
+    const dead = Object.keys(EXERCISE_ID_MAP).filter((k) => !ids.has(k));
     // Было 57 мёртвых ключей (вытесненные дубли имён + никогда не существовавшие id).
     expect(dead).toEqual([]);
   });
 
   it('вытесненные дубли не вернулись в маппинг', () => {
-    for (const k of ['ohp_bar', 'lateral_raise_v2', 'plank_v2', 'seated_leg_extension', 'glute_bridge_barbell', 'ohp_seated_db', 'leg_raise_hanging', 'reverse_curl_cable_v2']) {
+    for (const k of [
+      'ohp_bar',
+      'lateral_raise_v2',
+      'plank_v2',
+      'seated_leg_extension',
+      'glute_bridge_barbell',
+      'ohp_seated_db',
+      'leg_raise_hanging',
+      'reverse_curl_cable_v2',
+    ]) {
       expect(EXERCISE_ID_MAP[k], k).toBeUndefined();
     }
   });
@@ -66,14 +75,14 @@ describe('P2-данные: exercise-id-mapping без мёртвых ключе�
 
 describe('P2-данные: LMS_EXERCISES merge с каталогом (§3.0)', () => {
   it('xlsm-шум удалён (псевдо-упражнения не считаются пулом)', () => {
-    const names = LMS_EXERCISES.map(e => e.name);
+    const names = LMS_EXERCISES.map((e) => e.name);
     for (const noise of ['1050-68', 'ОФП', 'Тяжелая', 'Упражнение комплекса', 'Опциональная тяга']) {
       expect(names, noise).not.toContain(noise);
     }
   });
 
   it('каждая запись несёт реальный catalogId итогового каталога (без выдуманных)', () => {
-    const ids = new Set(EXERCISE_CATALOG.map(e => e.id));
+    const ids = new Set(EXERCISE_CATALOG.map((e) => e.id));
     expect(LMS_EXERCISES.length).toBeGreaterThanOrEqual(70);
     for (const e of LMS_EXERCISES) {
       expect(e.catalogId, e.name).toBeTruthy();
@@ -93,9 +102,15 @@ describe('P2-данные: гард pct > 1.1 (проходки источник
     const out: { cycle: string; name: string; pct: number }[] = [];
     for (const c of LMS_CYCLES) {
       const layouts = c.weeks && c.weeks.length > 0 ? c.weeks : [c.week1];
-      layouts.forEach(days => days.forEach(d => d.exercises.forEach(ex => ex.sets.forEach(s => {
-        if (s.pct > limit) out.push({ cycle: c.meta.id, name: ex.name, pct: s.pct });
-      }))));
+      layouts.forEach((days) =>
+        days.forEach((d) =>
+          d.exercises.forEach((ex) =>
+            ex.sets.forEach((s) => {
+              if (s.pct > limit) out.push({ cycle: c.meta.id, name: ex.name, pct: s.pct });
+            }),
+          ),
+        ),
+      );
     }
     return out;
   }
@@ -107,10 +122,12 @@ describe('P2-данные: гард pct > 1.1 (проходки источник
   });
 
   it('buildLMSPlan НЕ клампит проходки — >110% остаются в плане', () => {
-    const c = LMS_CYCLES.find(x => x.meta.id === 'src2-sistemy-1i2');
+    const c = LMS_CYCLES.find((x) => x.meta.id === 'src2-sistemy-1i2');
     expect(c, 'цикл src2-sistemy-1i2').toBeTruthy();
     const plan = buildLMSPlan({ template: c as never, pmMap: {}, fallbackPm: 100, faithful: true });
-    const maxPct = Math.max(...plan.weeks.flatMap(w => w.days.flatMap(d => d.exercises.flatMap(e => e.workSets.map(s => s.pct)))));
+    const maxPct = Math.max(
+      ...plan.weeks.flatMap((w) => w.days.flatMap((d) => d.exercises.flatMap((e) => e.workSets.map((s) => s.pct)))),
+    );
     expect(maxPct).toBeGreaterThan(1.1);
     expect(maxPct).toBeLessThanOrEqual(1.3);
   });
@@ -124,7 +141,7 @@ describe('P2-данные: гард pct > 1.1 (проходки источник
 
 /** Клон первого PL-цикла (deep-frozen реестр не мутируем — JSON-копия). */
 function LCM_CYCLE_01(): SRCycleTemplate {
-  const c = LMS_CYCLES.find(x => x.meta.id === 'cycle-01');
+  const c = LMS_CYCLES.find((x) => x.meta.id === 'cycle-01');
   expect(c, 'cycle-01').toBeTruthy();
   return JSON.parse(JSON.stringify(c)) as SRCycleTemplate;
 }
@@ -137,15 +154,18 @@ describe('P2-данные: wave-2 имён циклов (§10.3)', () => {
    */
   const EXPECTED_UNRESOLVED = [
     // arm-циклы (целевой каталог — exercise-catalog-arm, не main):
-    'Иммитация верха', 'Боковой нажим', 'Отведение СБ', 'Приведение к плечу', 'Кисть РР', 'Пронация СБ',
-    // WL-цикл (ТА):
-    'Присед ТА',
+    'Иммитация верха',
+    'Боковой нажим',
+    'Отведение СБ',
+    'Приведение к плечу',
+    'Кисть РР',
+    'Пронация СБ',
     // псевдо-строки источника (не упражнения):
-    'Опциональная тяга (см. инстр)', 'Опциональная тяга', 'Тест: проходка до макс', 'Отдых', 'Тест: проходка',
-    // неоднозначные без каталожного эквивалента:
-    'Сгибания обратным хватом', 'Сгибание обратным хватом', 'Жим-разводка',
-    // плиометрика без записи в каталоге:
-    'Прыжки на box', 'Выпрыгивания',
+    'Опциональная тяга (см. инстр)',
+    'Опциональная тяга',
+    'Тест: проходка до макс',
+    'Отдых',
+    'Тест: проходка',
   ];
 
   it('падежи/DE/BBB/разговорные имена резолвятся (было — null)', () => {
@@ -158,6 +178,13 @@ describe('P2-данные: wave-2 имён циклов (§10.3)', () => {
     expect(findCatalogExerciseByLabel('Жим лежа BBB')?.id).toBe('bench_bar');
     expect(findCatalogExerciseByLabel('Становая тяга скоростная')?.id).toBe('deadlift');
     expect(findCatalogExerciseByLabel('Дожим с бруска 10см')?.id).toBe('bench_bar');
+    // аудит доступности 2026-12-27: 6 реальных имён получили алиасы
+    expect(findCatalogExerciseByLabel('Присед ТА')?.id).toBe('squat');
+    expect(findCatalogExerciseByLabel('Прыжки на box')?.id).toBe('box_jump');
+    expect(findCatalogExerciseByLabel('Выпрыгивания')?.id).toBe('jump_squat');
+    expect(findCatalogExerciseByLabel('Сгибание обратным хватом')?.id).toBe('reverse_curl_cable');
+    expect(findCatalogExerciseByLabel('Сгибания обратным хватом')?.id).toBe('reverse_curl_cable');
+    expect(findCatalogExerciseByLabel('Жим-разводка')?.id).toBe('bench_db');
   });
 
   it('parenthetical-нотация: alias-фолбэк ядра (ME/примечания)', () => {
@@ -172,7 +199,7 @@ describe('P2-данные: wave-2 имён циклов (§10.3)', () => {
       const layouts = c.weeks && c.weeks.length > 0 ? c.weeks : [c.week1];
       for (const days of layouts) for (const d of days) for (const ex of d.exercises) names.add(ex.name);
     }
-    const unresolved = [...names].filter(n => !findCatalogExerciseByLabel(n)).sort();
+    const unresolved = [...names].filter((n) => !findCatalogExerciseByLabel(n)).sort();
     expect(unresolved).toEqual([...EXPECTED_UNRESOLVED].sort());
   });
 });

@@ -362,7 +362,7 @@ describe('W7B UI: поля входа TP-B-02/08', () => {
       expect(ex.getAttribute('aria-label')).toBeTruthy();
       expect(fav.getAttribute('aria-label')).toBeTruthy();
       expect(ex.getAttribute('placeholder') || '').toContain('back_squat');
-      expect(q(container, '[data-ss="excluded-exercises-hint"]')?.textContent || '').toContain('121 id');
+      expect(q(container, '[data-ss="excluded-exercises-hint"]')?.textContent || '').toContain('159 id');
       fireEvent.change(ex, { target: { value: ' Back_Squat, SNATCH_PULL  back_squat ' } });
       fireEvent.change(fav, { target: { value: 'hang_snatch,power_snatch' } });
       await waitFor(() => {

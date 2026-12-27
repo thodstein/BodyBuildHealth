@@ -5620,8 +5620,8 @@ export const StrengthSportConstructor: React.FC = () => {
                 style={{ fontSize: 12, color: TEXT_2, opacity: 0.86, lineHeight: 1.45 }}
               >
                 {L(
-                  'id из каталога SS (121 id); исключённые не попадут в план',
-                  'ids from the SS catalog (121 ids); excluded exercises will not enter the plan',
+                  'id из каталога SS (159 id); исключённые не попадут в план',
+                  'ids from the SS catalog (159 ids); excluded exercises will not enter the plan',
                 )}
               </div>
               <Field
@@ -5648,8 +5648,8 @@ export const StrengthSportConstructor: React.FC = () => {
                 style={{ fontSize: 12, color: TEXT_2, opacity: 0.86, lineHeight: 1.45 }}
               >
                 {L(
-                  'id из каталога SS (121 id); предпочтительные получают приоритет в выборе, если доступны',
-                  'ids from the SS catalog (121 ids); preferred exercises get priority in selection when available',
+                  'id из каталога SS (159 id); предпочтительные получают приоритет в выборе, если доступны',
+                  'ids from the SS catalog (159 ids); preferred exercises get priority in selection when available',
                 )}
               </div>
               {(excludedExercises.length > 0 || favoriteExercises.length > 0) && (

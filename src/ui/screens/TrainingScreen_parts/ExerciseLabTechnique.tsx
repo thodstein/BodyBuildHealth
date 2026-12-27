@@ -31,6 +31,8 @@ import {
   EQUIP_RU,
   SUBREGION_DEFS,
   SUB_REGION_COLORS,
+  broadGroupOf,
+  equipmentListOf,
   TechniqueDetail,
   calcTechniqueScore,
   getRiskColor,
@@ -120,7 +122,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
   const [group, setGroup] = useState(() => {
     if (selectedId) {
       const found = EXERCISE_CATALOG_FULL.find((e) => e.id === selectedId);
-      if (found) return found.group;
+      if (found) return broadGroupOf(found.group);
     }
     return 'chest';
   });
@@ -128,7 +130,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
     if (selectedId) {
       const found = EXERCISE_CATALOG_FULL.find((e) => e.id === selectedId);
       if (found) {
-        setGroup(found.group);
+        setGroup(broadGroupOf(found.group));
         setExpandedEx(selectedId);
       }
     }
@@ -151,7 +153,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
   const [filterJoint, setFilterJoint] = useState('all');
 
   const equipmentOptions = useMemo(() => {
-    const set = new Set(EXERCISE_CATALOG_FULL.map((e) => e.equipment));
+    const set = new Set(EXERCISE_CATALOG_FULL.flatMap((e) => equipmentListOf(e)));
     return ['all', ...Array.from(set).sort()];
   }, []);
   useEffect(() => {
@@ -182,7 +184,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
 
   const subregions = SUBREGION_DEFS[group] || [];
   const groupedExercises = useMemo(() => {
-    const allGroupExs = EXERCISE_CATALOG_FULL.filter((e) => e.group === group);
+    const allGroupExs = EXERCISE_CATALOG_FULL.filter((e) => broadGroupOf(e.group) === group);
     return subregions
       .map((sr) => ({
         ...sr,
@@ -215,14 +217,14 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
   }, [group, subregions]);
 
   const flatList = useMemo(() => {
-    let list = EXERCISE_CATALOG_FULL.filter((e) => e.group === group);
+    let list = EXERCISE_CATALOG_FULL.filter((e) => broadGroupOf(e.group) === group);
     if (search.trim()) {
       const s = search.toLowerCase();
       list = list.filter((e) => e.name.toLowerCase().includes(s) || (e.targetMuscle || '').toLowerCase().includes(s));
     }
     if (filterType !== 'all') list = list.filter((e) => e.type === filterType);
     if (filterDiff !== 'all') list = list.filter((e) => e.difficulty === filterDiff);
-    if (filterEquip !== 'all') list = list.filter((e) => e.equipment === filterEquip);
+    if (filterEquip !== 'all') list = list.filter((e) => equipmentListOf(e).includes(filterEquip));
     if (filterJoint !== 'all')
       list = list.filter((e) => {
         const bio = getExerciseBio(e.id);
@@ -250,7 +252,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
     });
   }, [group, search, filterType, filterDiff, filterEquip, filterJoint, showFavOnly, favorites]);
 
-  const totalInGroup = EXERCISE_CATALOG_FULL.filter((e) => e.group === group).length;
+  const totalInGroup = EXERCISE_CATALOG_FULL.filter((e) => broadGroupOf(e.group) === group).length;
   const totalCategorized = groupedExercises.reduce((s, sr) => s + sr.exercises.length, 0);
 
   const renderExHeader = (ex: any, score: any, bio: any, isFav: boolean, safety: any) => (
@@ -717,7 +719,11 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                             <div id={printId} style={{ display: 'none' }}>
                               <h2>{ex.name}</h2>
                               <p>
-                                <b>Тип:</b> {TYPE_RU[ex.type]} · <b>Оборудование:</b> {EQUIP_RU[ex.equipment]} ·{' '}
+                                <b>Тип:</b> {TYPE_RU[ex.type]} · <b>Оборудование:</b>{' '}
+        {equipmentListOf(ex)
+          .map((eq) => EQUIP_RU[eq] || eq)
+          .join('/') || '—'}{' '}
+        ·{' '}
                                 <b>Сложность:</b> {score.label} ({score.total}/100)
                               </p>
                               {technique ? (
@@ -919,7 +925,11 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                     <div id={printId} style={{ display: 'none' }}>
                       <h2>{ex.name}</h2>
                       <p>
-                        <b>Тип:</b> {TYPE_RU[ex.type]} · <b>Оборудование:</b> {EQUIP_RU[ex.equipment]} ·{' '}
+                        <b>Тип:</b> {TYPE_RU[ex.type]} · <b>Оборудование:</b>{' '}
+        {equipmentListOf(ex)
+          .map((eq) => EQUIP_RU[eq] || eq)
+          .join('/') || '—'}{' '}
+        ·{' '}
                         <b>Сложность:</b> {score.label} ({score.total}/100)
                       </p>
                       {technique ? (

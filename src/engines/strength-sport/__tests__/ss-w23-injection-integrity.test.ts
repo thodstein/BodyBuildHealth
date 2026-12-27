@@ -183,9 +183,9 @@ describe('W1C: инъекции финализатора имеют канон �
     expect(getExerciseMeta('dead_hang')!.name).toBe('Вис на турнике');
   });
 
-  it('KNOWN_IDS = 121: listInstructionIds включает plate_pinch/dead_hang, инструкции не generic', () => {
+  it('KNOWN_IDS = 159: listInstructionIds включает plate_pinch/dead_hang, инструкции не generic', () => {
     const ids = listInstructionIds();
-    expect(ids.length).toBe(121);
+    expect(ids.length).toBe(159);
     expect(ids).toContain('plate_pinch');
     expect(ids).toContain('dead_hang');
     for (const id of ['plate_pinch', 'dead_hang']) {

@@ -26,6 +26,7 @@ import {
   SUBREGION_DEFS,
   calcTechniqueScore,
   getRiskColor,
+  broadGroupOf,
 } from './ExerciseLabShared';
 import { calculatePlates } from '../../../engines/gym-competition.engine';
 import { copyOrShareText } from '../../../core/apk-share';
@@ -132,7 +133,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
   }, [exId, profile]);
 
   const exList = useMemo(() => {
-    let list = group === 'all' ? EXERCISE_CATALOG_FULL : EXERCISE_CATALOG_FULL.filter((e) => e.group === group);
+    let list = group === 'all' ? EXERCISE_CATALOG_FULL : EXERCISE_CATALOG_FULL.filter((e) => broadGroupOf(e.group) === group);
     if (region !== 'all') list = list.filter((e) => getExerciseRegion(e.id, e.group) === region);
     return list;
   }, [group, region]);
@@ -158,7 +159,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
   }, [group]);
 
   useEffect(() => {
-    const exs = EXERCISE_CATALOG_FULL.filter((e) => e.group === genGroup).slice(0, genCount * 2);
+    const exs = EXERCISE_CATALOG_FULL.filter((e) => broadGroupOf(e.group) === genGroup).slice(0, genCount * 2);
     const scored = exs.map((e: any) => {
       const p = calcExercisePrescription(e, genGoal, genLevel, false, false, 1);
       let score = 0;
@@ -531,7 +532,9 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
   // а не по выдуманной арифметике score*7 на эвристике.
   const exerciseRanking = useMemo(() => {
     if (!ex) return null;
-    const groupExs = EXERCISE_CATALOG_FULL.filter((e) => e.group === ex.group && e.id !== ex.id).slice(0, 15);
+    const groupExs = EXERCISE_CATALOG_FULL.filter(
+    (e) => broadGroupOf(e.group) === broadGroupOf(ex.group) && e.id !== ex.id,
+  ).slice(0, 15);
     const scored = groupExs
       .map((e) => {
         try {
@@ -745,7 +748,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                     cursor: 'pointer',
                   }}
                   onClick={() => {
-                    setGroup(r.group);
+                    setGroup(broadGroupOf(r.group));
                     setExId(EXERCISE_CATALOG_FULL.find((e) => e.name === r.name)?.id || '');
                     setGoal(r.rir <= 2 ? 'strength' : r.rir <= 4 ? 'hypertrophy' : 'endurance');
                   }}
@@ -818,7 +821,11 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
         <PopupSelect
           label="Упражнение"
           value={exId}
-          options={exList.map((e) => ({ id: e.id, label: e.name, desc: `${e.group} · ${TYPE_RU[e.type] || e.type}` }))}
+          options={exList.map((e) => ({
+            id: e.id,
+            label: e.name,
+            desc: `${GROUP_RU[broadGroupOf(e.group)] || e.group} · ${TYPE_RU[e.type] || e.type}`,
+          }))}
           hint="Поиск"
           onChange={(v) => setExId(v)}
         />
@@ -1151,7 +1158,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                             onClick={() => {
                               const found = EXERCISE_CATALOG_FULL.find((e) => e.id === h.exId);
                               if (found) {
-                                setGroup(found.group);
+                                setGroup(broadGroupOf(found.group));
                                 setExId(found.id);
                               }
                             }}
@@ -2039,7 +2046,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                   onClick={() => {
                     const found = EXERCISE_CATALOG_FULL.find((e) => e.name === s.name);
                     if (found) {
-                      setGroup(found.group);
+                      setGroup(broadGroupOf(found.group));
                       setExId(found.id);
                       setGoal(s.goal);
                       setWeek(s.week);

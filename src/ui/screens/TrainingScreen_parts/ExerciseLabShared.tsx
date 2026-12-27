@@ -58,6 +58,11 @@ export const secTitle: React.CSSProperties = {
 export const chipRow: React.CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 };
 
 export const GROUPS = ['all', 'chest', 'back', 'legs', 'shoulders', 'arms', 'core'] as const;
+/** Нормализация группы каталога к broad-группе UI: triceps → arms, calves → legs. */
+export const broadGroupOf = (g?: string | null): string => (g === 'triceps' ? 'arms' : g === 'calves' ? 'legs' : (g ?? ''));
+/** Инвентарь упражнения: после слияния дублей имён equipment может быть массивом. */
+export const equipmentListOf = (e: { equipment?: unknown }): string[] =>
+  Array.isArray(e.equipment) ? e.equipment.map(String) : e.equipment ? [String(e.equipment)] : [];
 export const GROUP_RU: Record<string, string> = {
   all: 'Все группы',
   chest: 'Грудь',
@@ -66,6 +71,8 @@ export const GROUP_RU: Record<string, string> = {
   shoulders: 'Плечи',
   arms: 'Руки',
   core: 'Кор',
+  triceps: 'Руки',
+  calves: 'Ноги',
 };
 export const GROUP_ICON: Record<string, string> = {
   chest: '🏋️',
@@ -87,6 +94,9 @@ export const EQUIP_RU: Record<string, string> = {
   smith: 'Смит',
   plate: 'Блин',
   suspension: 'Петли',
+  rope: 'Канат',
+  other: 'Снаряд',
+  grip_tool: 'Хват-снаряд',
 };
 export const JOINT_RU: Record<string, string> = {
   knee: 'Колено',
@@ -264,7 +274,8 @@ const REGION_KEYWORDS: Record<string, Array<[string, RegExp]>> = {
 
 export function getExerciseRegion(exId: string, group: string): string {
   if (group === 'all') return 'all';
-  const valid = new Set((REGION_MAP[group] ?? []).map((r) => r.id));
+  const broad = broadGroupOf(group);
+  const valid = new Set((REGION_MAP[broad] ?? []).map((r) => r.id));
   if (valid.size === 0) return 'all';
   try {
     const tm = getTargetMuscleForExercise(exId);
@@ -279,7 +290,7 @@ export function getExerciseRegion(exId: string, group: string): string {
   }
   const ex = EXERCISE_CATALOG_FULL.find((e) => e.id === exId);
   const text = `${ex?.name ?? ''} ${ex?.targetMuscle ?? ''}`.toLowerCase();
-  for (const [region, re] of REGION_KEYWORDS[group] ?? []) {
+  for (const [region, re] of REGION_KEYWORDS[broad] ?? []) {
     if (valid.has(region) && re.test(text)) return region;
   }
   return 'all';

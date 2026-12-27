@@ -21,20 +21,20 @@ afterEach(() => {
 const q = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string): T | null =>
   root.querySelector(sel) as T | null;
 
-describe('StrengthExerciseLibraryScreen: библиотека 121 упражнения', () => {
-  it('показывает все 121 упражнение, поиск «йок» находит yoke_walk и карточку с техникой/альтернативами', () => {
+describe('StrengthExerciseLibraryScreen: библиотека 159 упражнений', () => {
+  it('показывает все 159 упражнений, поиск «йок» находит yoke_walk и карточку с техникой/альтернативами', () => {
     const onBack = vi.fn();
     const { container } = render(<StrengthExerciseLibraryScreen onBack={onBack} />);
     expect(q(container, '[data-ss="exercise-library"]')).toBeTruthy();
-    expect(container.querySelectorAll('[data-ss="library-item"]')).toHaveLength(121);
-    expect(q(container, '[data-ss="library-status"]')?.textContent).toContain('Все упражнения: 121');
+    expect(container.querySelectorAll('[data-ss="library-item"]')).toHaveLength(159);
+    expect(q(container, '[data-ss="library-status"]')?.textContent).toContain('Все упражнения: 159');
     expect(q(container, '[data-ss="library-detail-name"]')?.textContent).toBeTruthy();
 
     const search = q<HTMLInputElement>(container, '[data-ss="library-search"]')!;
     fireEvent.change(search, { target: { value: 'йок' } });
     expect(container.querySelectorAll('[data-ss="library-item"]')).toHaveLength(1);
     expect(q(container, '[data-ss="library-item"]')?.getAttribute('data-ex-id')).toBe('yoke_walk');
-    expect(q(container, '[data-ss="library-status"]')?.textContent).toContain('Найдено: 1 из 121');
+    expect(q(container, '[data-ss="library-status"]')?.textContent).toContain('Найдено: 1 из 159');
     expect(q(container, '[data-ss="library-detail-name"]')?.textContent).toContain('Йок');
     expect(q(container, '[data-ss="library-detail-steps"]')?.textContent?.length).toBeGreaterThan(10);
     expect(q(container, '[data-ss="library-detail-alts"]')?.textContent?.length).toBeGreaterThan(5);
@@ -61,8 +61,8 @@ describe('StrengthExerciseLibraryScreen: библиотека 121 упражне
 
     fireEvent.click(q(container, '[data-ss="library-empty-reset"]')!);
     expect(search.value).toBe('');
-    expect(container.querySelectorAll('[data-ss="library-item"]')).toHaveLength(121);
-    expect(q(container, '[data-ss="library-status"]')?.textContent).toContain('Все упражнения: 121');
+    expect(container.querySelectorAll('[data-ss="library-item"]')).toHaveLength(159);
+    expect(q(container, '[data-ss="library-status"]')?.textContent).toContain('Все упражнения: 159');
   });
 
   it('выбор упражнения из списка меняет карточку и aria-pressed', () => {

@@ -3,15 +3,13 @@ import './library-zone.css';
 import { EXERCISE_CATALOG_FULL } from '../../../core/exercise-catalog';
 import { getExerciseBio } from '../../../data/exercise-biomechanics-db';
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
-import { GROUP_RU, GROUP_ICON, EQUIP_RU, BodyMapSVG, muscleToRegion } from './ExerciseLabShared';
+import { GROUP_RU, GROUP_ICON, EQUIP_RU, BodyMapSVG, muscleToRegion, broadGroupOf, equipmentListOf } from './ExerciseLabShared';
 import { getLabResistanceProfile } from '../../../engines/lab-exercise-profile.engine';
 import { ExerciseMedia } from './ExerciseMedia';
 import { readLabAthleteCtx, readLabPlanBundle, diagnoseLabWithPlan, useLabRefresh } from './lab-athlete-ctx';
 import type { Exercise } from '../../../core/types';
 
 const MUSCLE_GROUPS = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core'] as const;
-/** Нормализация группы каталога: triceps → arms, calves → legs; остальные как есть. */
-const broadGroupOf = (g?: string | null): string => (g === 'triceps' ? 'arms' : g === 'calves' ? 'legs' : (g ?? ''));
 const DIFF_RU: Record<string, string> = { beginner: 'Начальное', intermediate: 'Среднее', advanced: 'Продвинутое' };
 const EQUIP_ICON: Record<string, string> = {
   barbell: '🏋️',
@@ -70,10 +68,6 @@ const CATEGORY_RU: Record<string, string> = {
 
 const RISK_COLOR: Record<string, string> = { low: '#22c55e', medium: '#f59e0b', high: '#ef4444' };
 const LOAD_COLOR: Record<string, string> = { low: '#22c55e', medium: '#f59e0b', high: '#ef4444' };
-
-/** Инвентарь упражнения: после слияния дублей в каталоге equipment может быть массивом. */
-const equipmentListOf = (e: { equipment?: unknown }): string[] =>
-  Array.isArray(e.equipment) ? e.equipment.map(String) : e.equipment ? [String(e.equipment)] : [];
 
 const ExerciseLabCatalog: React.FC<{
   onSelectExercise?: (ex: Exercise) => void;
@@ -213,14 +207,9 @@ const ExerciseLabCatalog: React.FC<{
   ];
   const equipOptions = [
     { id: 'all', label: 'Весь инвентарь' },
-    { id: 'barbell', label: 'Штанга' },
-    { id: 'dumbbell', label: 'Гантели' },
-    { id: 'machine', label: 'Тренажёр' },
-    { id: 'cable', label: 'Блок' },
-    { id: 'bodyweight', label: 'Вес тела' },
-    { id: 'kettlebell', label: 'Гиря' },
-    { id: 'band', label: 'Резина' },
-    { id: 'smith', label: 'Смит' },
+    ...Array.from(new Set(EXERCISE_CATALOG_FULL.flatMap((e) => equipmentListOf(e))))
+      .sort()
+      .map((eq) => ({ id: eq, label: EQUIP_RU[eq] || eq })),
   ];
   const diffOptions = [
     { id: 'all', label: 'Любая сложность' },
@@ -249,8 +238,8 @@ const ExerciseLabCatalog: React.FC<{
     <div className="train-exlabcatalog lib-exlab">
       <div className="lib-title">🏋️ Каталог упражнений</div>
       <div className="lib-intro">
-        Полный каталог упражнений (~500+) с фильтрами, биомеханикой, техникой и распределением нагрузки. Кликните по
-        упражнению для полной информации.
+        Полный каталог упражнений ({EXERCISE_CATALOG_FULL.length}) с фильтрами, биомеханикой, техникой и
+        распределением нагрузки. Кликните по упражнению для полной информации.
       </div>
 
       {/* Поиск всегда виден: фильтры по умолчанию свёрнуты */}

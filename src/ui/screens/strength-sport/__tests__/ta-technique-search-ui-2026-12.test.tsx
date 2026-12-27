@@ -87,7 +87,7 @@ describe('карточка техники: поиск среди 121 упраж�
     const status = container.querySelector('[data-ss="technique-search-status"]') as HTMLElement;
     expect(status).toBeTruthy();
     expect(status.getAttribute('role')).toBe('status');
-    expect(status.textContent || '').toContain('121');
+    expect(status.textContent || '').toContain('159');
 
     // fallback без плана — рывок
     const snatch = getExerciseInstructions('snatch')!;
@@ -110,7 +110,7 @@ describe('карточка техники: поиск среди 121 упраж�
     expect(container.querySelector('[data-ss="technique-search-results"]')).toBeTruthy();
     expect(container.querySelector('[data-ss="technique-all-results"]')).toBeTruthy();
     expect(container.querySelector('[data-ss="technique-search-status"]')?.textContent).toBe(
-      `Найдено ${snatchResults.length} из 121`,
+      `Найдено ${snatchResults.length} из 159`,
     );
     for (const btn of Array.from(container.querySelectorAll('[data-ss="technique-result"]')) as HTMLElement[]) {
       expect(btn.tagName).toBe('BUTTON');
@@ -121,7 +121,7 @@ describe('карточка техники: поиск среди 121 упраж�
     typeQuery(container, 'присед');
     const squatResults = resultIds(container);
     expect(squatResults).toEqual(expect.arrayContaining(['back_squat', 'front_squat', 'pause_squat']));
-    expect(container.querySelector('[data-ss="technique-search-status"]')?.textContent).toContain('из 121');
+    expect(container.querySelector('[data-ss="technique-search-status"]')?.textContent).toContain('из 159');
 
     typeQuery(container, 'йок');
     const yokeResults = resultIds(container);
@@ -256,8 +256,8 @@ describe('карточка техники: поиск среди 121 упраж�
     for (const hook of profileHooks()) expect(container.querySelector(`[data-ss="${hook}"]`), hook).toBeNull();
   });
 
-  it('каталог поиска — 121 id, выдача поиска не выходит за пределы каталога', () => {
-    expect(listInstructionIds().length).toBe(121);
+  it('каталог поиска — 159 id, выдача поиска не выходит за пределы каталога', () => {
+    expect(listInstructionIds().length).toBe(159);
     const { container } = render(<StrengthTechniqueCard />);
     openCard();
     typeQuery(container, 'присед');

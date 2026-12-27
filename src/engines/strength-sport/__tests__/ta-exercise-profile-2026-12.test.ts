@@ -21,9 +21,9 @@ const PROFILE_FIELDS = ['stretch', 'peak', 'mmc', 'tempo', 'order', 'progression
 describe('профиль техники 121 упражнения ТА/стронга (2026-12)', () => {
   const unionIds = Array.from(new Set([...Object.keys(SS_EX_META), ...exerciseWhyIds()])).sort();
 
-  it('каталог = 121 id, у всех непустые stretch/peak/mmc/tempo/order/progression, mmc честный ориентир', () => {
+  it('каталог = 159 id, у всех непустые stretch/peak/mmc/tempo/order/progression, mmc честный ориентир', () => {
     const ids = listInstructionIds();
-    expect(ids.length).toBe(121);
+    expect(ids.length).toBe(159);
     expect(ids).toEqual(unionIds);
     for (const id of ids) {
       const instr = getExerciseInstructions(id);
@@ -129,13 +129,13 @@ describe('профиль техники 121 упражнения ТА/строн
     expect(text).not.toMatch(/PMID/i);
   });
 
-  it('listAllInstructionSummaries: 121 запись в стабильном порядке, копии не мутируют источник', () => {
+  it('listAllInstructionSummaries: 159 записей в стабильном порядке, копии не мутируют источник', () => {
     const a = listAllInstructionSummaries();
     const b = listAllInstructionSummaries();
-    expect(a.length).toBe(121);
+    expect(a.length).toBe(159);
     expect(a).toEqual(b);
     expect(a.map((s) => s.id)).toEqual(listInstructionIds());
-    expect(new Set(a.map((s) => s.id)).size).toBe(121);
+    expect(new Set(a.map((s) => s.id)).size).toBe(159);
     for (const s of a) {
       for (const f of ['id', 'name', 'pattern', 'group'] as const) {
         expect(String(s[f] || '').trim().length, `${s.id}.${f}`).toBeGreaterThan(0);
@@ -235,7 +235,7 @@ describe('searchInstructionIds: поиск по 121 инструкции', () =>
     expect(three).toEqual(broad.slice(0, 3));
     const huge = searchInstructionIds('р', { limit: 1000 });
     expect(huge.length).toBeGreaterThanOrEqual(broad.length);
-    expect(huge.length).toBeLessThanOrEqual(121);
+    expect(huge.length).toBeLessThanOrEqual(159);
     expect(new Set(huge).size).toBe(huge.length);
     // отрицательный/дробный лимит не ломает выдачу
     expect(searchInstructionIds('р', { limit: -5 })).toEqual([]);

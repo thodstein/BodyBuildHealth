@@ -99,6 +99,14 @@ import { BiomechanicsVideoPanel } from './BiomechanicsVideoPanel';
 import { BiomechanicsMotionSim } from './BiomechanicsMotionSim';
 import { BiomechanicsPosesPanel } from './BiomechanicsPosesPanel';
 import { BiomechanicsAnatomyPanel } from './BiomechanicsAnatomyPanel';
+
+// Вкладки «Армрестлинг» и «Армлифтинг» — ленивые чанки: грузятся только при открытии секции (офлайн, без сети).
+const BiomechanicsArmwrestlingPanel = React.lazy(() =>
+  import('./BiomechanicsArmwrestlingPanel').then((m) => ({ default: m.BiomechanicsArmwrestlingPanel })),
+);
+const BiomechanicsArmliftingPanel = React.lazy(() =>
+  import('./BiomechanicsArmliftingPanel').then((m) => ({ default: m.BiomechanicsArmliftingPanel })),
+);
 import type {
   Anthropometry,
   DisciplineProfile,
@@ -108,7 +116,7 @@ import type {
   RehabRestrictions,
 } from '../../../engines/biomechanics/types';
 
-type SectionId = 'sim' | 'video' | 'poses' | 'anatomy' | 'diary' | 'optimize' | 'match';
+type SectionId = 'sim' | 'video' | 'poses' | 'anatomy' | 'diary' | 'optimize' | 'match' | 'wrestling' | 'armlift';
 
 interface FullscreenDocument extends Document {
   webkitFullscreenElement?: Element | null;
@@ -199,6 +207,8 @@ const SECTIONS: Array<{ id: SectionId; label: string; icon: string }> = [
   { id: 'diary', label: 'Дневник', icon: '📓' },
   { id: 'optimize', label: 'What-If · Safe Zone', icon: '🎯' },
   { id: 'match', label: 'Матчмейкер · Архетип', icon: '🧬' },
+  { id: 'wrestling', label: 'Армрестлинг', icon: '🤼' },
+  { id: 'armlift', label: 'Армлифтинг', icon: '🏋️' },
 ];
 
 const DISCIPLINES: Array<{ id: DisciplineProfile; label: string }> = [
@@ -2628,6 +2638,32 @@ export const BiomechanicsLabHub: React.FC = () => {
             )}
           </div>
         </>
+      )}
+
+      {/* ══════════════════ СЕКЦИЯ: АРМРЕСТЛИНГ ══════════════════ */}
+      {section === 'wrestling' && (
+        <React.Suspense
+          fallback={
+            <div style={SMALL} data-testid="biomech-arm-lazy-fallback">
+              Загрузка раздела «Армрестлинг»…
+            </div>
+          }
+        >
+          <BiomechanicsArmwrestlingPanel />
+        </React.Suspense>
+      )}
+
+      {/* ══════════════════ СЕКЦИЯ: АРМЛИФТИНГ ══════════════════ */}
+      {section === 'armlift' && (
+        <React.Suspense
+          fallback={
+            <div style={SMALL} data-testid="biomech-arm-lazy-fallback">
+              Загрузка раздела «Армлифтинг»…
+            </div>
+          }
+        >
+          <BiomechanicsArmliftingPanel sex={anthropometry.sex} />
+        </React.Suspense>
       )}
     </div>
   );

@@ -150,11 +150,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'decline_push',
     canReplace: ['decline_bar', 'dips_chest'],
     cannotReplace: ['fly_db', 'pec_deck'],
-    technique: 'Сведение гантель вверху. Гантели к низу груди.',
+    technique:
+      'Лягте на скамью с отрицательным уклоном, гантели держите над грудью. Опускайте их к нижней части груди, слегка сводя в верхней точке. Выжимайте вверх без разведения локтей слишком широко и не отбивайтесь от груди.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Низ груди с лучшей амплитудой чем штанга.',
+    comments:
+      'Наклон вниз смещает акцент на нижнюю часть груди, а гантели дают большую амплитуду, чем штанга. Следите, чтобы корпус был надёжно зафиксирован на скамье.',
   },
   {
     id: 'fly_db',
@@ -345,11 +347,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'vertical_pull',
     canReplace: ['pullup', 'chinup', 'pulldown'],
     cannotReplace: ['seated_row', 'face_pull'],
-    technique: 'Ладони друг к другу. Тяга локтями. Меньше стресса на плечи.',
+    technique:
+      'Повисните на нейтральной перекладине или параллельных рукоятках ладонями друг к другу. Тянитесь вверх, сводя лопатки и ведя локти вниз, пока подбородок не окажется у перекладины. Опускайтесь под контролем до полного выпрямления рук.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Самый безопасный вариант для плеч. Хорошо работает брахиалис.',
+    comments:
+      'Нейтральный хват создаёт меньше стресса для плеч и хорошо нагружает широчайшие и брахиалис. Не раскачивайтесь и не тяните подбородок вперёд через силу.',
   },
   {
     id: 'pulldown',
@@ -388,11 +392,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'vertical_pull',
     canReplace: ['pulldown', 'chinup'],
     cannotReplace: ['seated_row', 'face_pull'],
-    technique: 'Хват на ширине плеч обратный. Тяга грудью к рукоятке.',
+    technique:
+      'Сядьте за верхний блок, возьмите рукоятку обратным хватом на ширине плеч. Тяните гриф к груди, отводя локти вниз и назад и слегка разворачивая грудь к рукоятке. Верните рукоятку медленно, сохраняя контроль и не выключая широчайшие.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Больше бицепса. Альтернатива подтягиваниям обратным хватом.',
+    comments:
+      'Обратный хват увеличивает вклад бицепса и нижней части широчайших. Это доступная альтернатива подтягиваниям обратным хватом, если пока не хватает силы.',
   },
   {
     id: 'row_bar',
@@ -602,11 +608,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['squat', 'front_squat', 'hack_squat'],
     cannotReplace: ['leg_ext', 'calf_raise'],
-    technique: 'ССБ на плечах. Хват на ручках. Корпус слегка наклонен. Глубокий присед.',
+    technique:
+      'Встаньте под ССБ-гриф, ухватитесь за ручки по бокам и сведите лопатки. Приседайте глубоко, слегка наклонив корпус вперёд и разводя колени по носкам. Поднимайтесь, толкаясь всей стопой; не отрывайте пятки и не горбите спину.',
     pauseSeconds: 2,
     peakContraction: false,
     stretchPhase: true,
-    comments: 'Отлично при травмах плеч/запястий. Больше работы мышц-стабилизаторов чем в гакке.',
+    comments:
+      'Подушка и ручки ССБ снимают нагрузку с плеч и запястий, а смещённый центр тяжести усиливает работу разгибателей спины — хороший вариант при дискомфорте в плече с классическим грифом.',
   },
   {
     id: 'leg_press',
@@ -666,11 +674,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'hinge',
     canReplace: ['rdl', 'good_morning'],
     cannotReplace: ['leg_curl', 'leg_ext'],
-    technique: 'Гантели вдоль ног. Таз назад. Растяжение бицепса бедра.',
+    technique:
+      'Возьмите гантели в руки, ноги на ширине таза, колени чуть согнуты. Отведите таз назад, опуская гантели вдоль ног, пока не почувствуете растяжение задней поверхности бедра. Вернитесь вверх разгибанием бёдер, не округляя спину и не переразгибаясь в пояснице.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
-    comments: 'Альтернатива RDL со штангой при проблемах с хватом.',
+    comments:
+      'Румынская тяга с гантелями — альтернатива RDL со штангой при ограничениях хвата. Держите гантели близко к ногам и не превращайте движение в присед.',
   },
   {
     id: 'good_morning',
@@ -750,11 +760,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'lunge',
     canReplace: ['lunge', 'bulgarian_split'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Шаг вперёд, глубокий присед, шаг следующей ногой. Без пауз.',
+    technique:
+      'Возьмите гантели и сделайте шаг вперёд, опускаясь в выпад. Контролируемо оттолкнитесь передней ногой и сразу шагните другой, не делая пауз внизу. Держите корпус вертикально, а колени по носкам.',
     pauseSeconds: 0,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Динамическая версия выпадов. Больше кардио-нагрузки.',
+    comments:
+      'Ходьба выпадами добавляет кардио-нагрузку и динамику к силовой работе ног. Если равновесие теряется, сокращайте шаг и делайте паузу между выпадами.',
   },
   {
     id: 'leg_ext',
@@ -835,11 +847,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_legs_ham',
     canReplace: ['leg_curl', 'leg_curl_seated'],
     cannotReplace: ['rdl', 'deadlift'],
-    technique: 'По одной ноге. Полное сгибание, пиковое сокращение.',
+    technique:
+      'Встаньте к тренажёру, валик расположите под голенью или бедром одной ноги. Сгибайте ногу, подтягивая пятку к ягодице, и задержитесь в пиковом сокращении. Опускайте ногу медленно, не раскачивая таз и не отрывая опорную стопу.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Односторонняя работа. Устраняет дисбаланс.',
+    comments:
+      'Односторонняя работа помогает устранить дисбаланс между ногами. Держите таз неподвижным и не помогайте корпусом.',
   },
   {
     id: 'calf_raise',
@@ -922,11 +936,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'glute_squat',
     canReplace: ['hip_thrust'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Таз вверх, сокращение ягодиц. Удержание 2 сек.',
+    technique:
+      'Лягте на спину, колени согните, стопы поставьте на пол на ширине таза. Поднимите таз за счёт ягодиц, сжимая их в верхней точке. Задержитесь на секунду и опуститесь контролируемо, не прогибая поясницу.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Начальный вариант для новичков перед hip thrust.',
+    comments:
+      'Ягодичный мост — базовое упражнение для новичков перед hip thrust. Работайте ягодицами, а не поясницей, и не разводите колени в стороны.',
   },
   {
     id: 'b_stance_hip_thrust',
@@ -1161,11 +1177,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'vertical_push',
     canReplace: ['ohp', 'db_press'],
     cannotReplace: ['lateral_raise', 'rear_delt_fly'],
-    technique: 'Сидя с упором. Меньше стабилизации = больше изоляция.',
+    technique:
+      'Сядьте на скамью со спинкой, возьмите штангу на уровне ключиц. Выжмите её вверх, сохраняя корпус вертикальным и не прогибаясь в пояснице. Опустите штангу контролируемо к плечам, не расслабляя кор.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Сидя убирает ноги из движения. Чище изоляция дельт.',
+    comments:
+      'Жим сидя убирает помощь ног и даёт более чистую работу дельт. Спинка должна поддерживать поясницу; вес берите умеренный, чтобы не выталкивать гриф через прогиб.',
   },
   {
     id: 'push_press',
@@ -1182,11 +1200,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'vertical_push',
     canReplace: ['ohp', 'db_press'],
     cannotReplace: ['lateral_raise', 'rear_delt_fly'],
-    technique: 'Толчок ногами + жим. Больше вес. Для силового цикла.',
+    technique:
+      'Возьмите штангу на грудь, сделайте короткий подсед и мощно вытолкните её ногами вверх. Дожмите штангу руками и зафиксируйте над головой, не прогибаясь. Опустите на грудь под контролем и повторите.',
     pauseSeconds: 0,
     peakContraction: false,
     stretchPhase: false,
-    comments: 'Силовой вариант OHP. Ноги помогают. Только для продвинутых!',
+    comments:
+      'Жимовой швунг — силовой вариант жима стоя с помощью ног. Только для подготовленных: освойте жим стоя и подсед, следите за нейтральной поясницей.',
   },
   {
     id: 'lateral_raise',
@@ -1267,11 +1287,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_shoulders',
     canReplace: ['rear_delt_fly', 'face_pull'],
     cannotReplace: ['ohp', 'lateral_raise'],
-    technique: 'Грудь на подушке. Разведение назад. Сведение лопаток.',
+    technique:
+      'Сядьте лицом к тренажёру, грудь уложите на подушку. Возьмите рукоятки и разведите руки назад, сводя лопатки и работая задней дельтой. Верните рукоятки медленно, не ударяя вес и не поднимая плечи.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Безопаснее для поясницы чем махи в наклоне.',
+    comments:
+      'Тренажёр фиксирует корпус и снижает нагрузку на поясницу по сравнению с махами в наклоне. Не тяните локтями слишком далеко — движение должно идти плечами.',
   },
   {
     id: 'upright_row',
@@ -1395,11 +1417,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_arms',
     canReplace: ['incline_db_curl', 'spider_curl'],
     cannotReplace: ['curl_bar', 'hammer_curl', 'tricep_push'],
-    technique: 'Подмышки на скамью. Полное растяжение внизу. Без читинга!',
+    technique:
+      'Уложите подмышки на подушку скамьи Скотта, локти зафиксируйте. Опустите штангу до полного растяжения бицепса, затем согните руки, не отрывая локти от опоры. Опускайте снаряд медленно, без читинга корпусом.',
     pauseSeconds: 2,
     peakContraction: false,
     stretchPhase: true,
-    comments: 'Максимальное растяжение бицепса. Чистая изоляция без читинга.',
+    comments:
+      'Скамья Скотта даёт максимальное растяжение бицепса и чистую изоляцию. Не разгибайте локти рывком внизу — контролируйте негатив и берите умеренный вес.',
   },
   {
     id: 'incline_db_curl',
@@ -1521,11 +1545,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_arms',
     canReplace: ['dips_tricep', 'tricep_push'],
     cannotReplace: ['curl_bar', 'cable_curl', 'hammer_curl'],
-    technique: 'Хват на ширине плеч. Локти вдоль тела. Гриф к низу груди.',
+    technique:
+      'Лягте на скамью и возьмите штангу узким хватом на ширине плеч. Опускайте гриф к нижней части груди, прижимая локти к корпусу. Выжимайте вверх мощно, не разводя локти и не отбивая гриф от груди.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Компаунд для трицепса. Альтернатива французскому жиму, но больше грудь.',
+    comments:
+      'Узкий жим лёжа — базовое движение для трицепса с участием груди. Держите локти ближе к телу и не разворачивайте кисти наружу через силу.',
   },
   {
     id: 'tricep_cable',
@@ -1795,11 +1821,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'core_rot',
     canReplace: ['cable_woodchop', 'pallof_press'],
     cannotReplace: ['plank', 'cable_crunch', 'hanging_leg'],
-    technique: 'С весом. Вращение плечами, не руками. Фиксированный таз.',
+    technique:
+      'Сядьте на пол, колени согните и слегка оторвите стопы или поставьте их на пол. Отклоните корпус назад и поворачивайте плечи из стороны в сторону, удерживая таз на месте. Не тяните вес только руками — работает корпус.',
     pauseSeconds: 0,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Косые мышцы. Не заменяет флексию пресса.',
+    comments:
+      'Русский твист нагружает косые мышцы и учит контролю таза. Не заменяет сгибания пресса; при боли в пояснице уменьшите амплитуду или выполняйте без веса.',
   },
   {
     id: 'pallof_press',
@@ -1896,11 +1924,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'wrist_curl',
     canReplace: ['wrist_curl'],
     cannotReplace: ['curl_bar', 'hammer_curl'],
-    technique: 'Одной рукой. Предплечье на бедре. Полная амплитуда кистью.',
+    technique:
+      'Сядьте, положите предплечье на бедро ладонью вверх, гантель возьмите одной рукой. Сгибайте кисть вверх и опускайте вниз в полной амплитуде, работая только запястьем. Локоть и предплечье остаются неподвижными.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Односторонняя работа, лучше для баланса.',
+    comments:
+      'Односторонняя работа с гантелью выравнивает силу предплечий. Не помогайте корпусом и не делайте резких рывков в крайних точках.',
   },
   {
     id: 'wrist_curl_reverse',
@@ -1916,11 +1946,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'wrist_ext',
     canReplace: ['wrist_curl_reverse_db'],
     cannotReplace: ['curl_bar', 'wrist_curl'],
-    technique: 'Хват снизу. Разгибание кисти вверх. Предплечья прижаты.',
+    technique:
+      'Положите предплечья на бедро или скамью хватом сверху. Разгибайте кисть вверх, поднимая тыльную сторону ладони, и медленно опускайте вниз. Двигайтесь в комфортной амплитуде, не отрывая предплечий.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Укрепляет разгибатели — важно для пронации и контроля в армрестлинге.',
+    comments:
+      'Разгибание кисти обратным хватом укрепляет разгибатели предплечья. Это важно для контроля кисти и профилактики перегрузки локтя; берите лёгкий вес.',
   },
   {
     id: 'pronation_dumbbell',
@@ -1936,11 +1968,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'pronation',
     canReplace: ['pronation_cable'],
     cannotReplace: ['wrist_curl', 'curl_bar'],
-    technique: 'Гантель за один конец. Локоть прижат. Вращение предплечья внутрь (пронация). Контроль!',
+    technique:
+      'Возьмите гантель за один конец, опустите предплечье на бедро или скамью и прижмите локоть к корпусу. Плавно вращайте предплечье внутрь (пронация), удерживая кисть контролируемо. В верхней точке сделайте короткую паузу и вернитесь без рывка.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Специфичное упражнение для армрестлинга. Пронация — ключевое движение в крюке.',
+    comments:
+      'Прикладное движение для армрестлинга: укрепляет пронаторы и учит контролю кисти в крюке. Работайте с умеренным весом — резкие вращения создают лишнюю нагрузку на локоть.',
   },
   {
     id: 'sledgehammer_lever',
@@ -1956,11 +1990,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'lever',
     canReplace: ['pronation_dumbbell'],
     cannotReplace: ['wrist_curl', 'curl_bar'],
-    technique: 'Держите гантель за один конец. Поднимайте кистью вверх-вперёд. Удержание 2 сек.',
+    technique:
+      'Возьмите гантель или молот за один конец так, чтобы длинная часть была сверху. Прижмите локоть к корпусу и поднимайте кисть вверх-вперёд за счёт предплечья. Задержитесь в верхней точке и опускайте медленно, не помогая корпусом.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Продвинутое упражнение для рычага в армрестлинге. Развивает силу хвата и запястья.',
+    comments:
+      'Продвинутое рычаговое движение для силы кисти и пронаторов в армрестлинге. Начинайте с лёгкого веса: длинный рычаг резко увеличивает нагрузку на запястье и локоть.',
   },
   {
     id: 'hub_pinch',
@@ -1976,11 +2012,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'grip',
     canReplace: ['plate_pinch', 'farmer_walk'],
     cannotReplace: ['wrist_curl', 'curl_bar'],
-    technique: 'Две блины вместе. Зажимайте пальцами. Удержание 15-30 сек.',
+    technique:
+      'Возьмите два блина вместе или хаб-тренажёр и зажмите пальцами и большим пальцем. Поднимите снаряд и удерживайте, не позволяя ему выскользнуть. Опустите под контролем, не роняя на пол.',
     pauseSeconds: 0,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Специфичный для армрестлинга хват — укрепляет пальцы и ладонь.',
+    comments:
+      'Щипковый хват на хабе специфичен для армрестлинга и гриф-спорта: он укрепляет пальцы и ладонь. Начинайте с малого веса и коротких удержаний.',
   },
   {
     id: 'farmer_walk',
@@ -2128,6 +2166,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['bench_bar', 'bench_db'],
     cannotReplace: ['cable_fly', 'fly_db', 'pec_deck'],
     technique: 'Гриф строго вертикально. Без стабилизации — чистая изоляция груди. Лопатки сведены.',
+    comments:
+      'Смит убирает стабилизацию и позволяет сосредоточиться на груди. Следите, чтобы гриф двигался без отскока, а лопатки оставались сведёнными.',
   },
   {
     id: 'bench_closegrip',
@@ -2145,6 +2185,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['bench_bar'],
     cannotReplace: ['fly_db', 'pec_deck'],
     technique: 'Хват на ширине плеч, локти вдоль тела. Опускайте на нижнюю часть груди.',
+    comments:
+      'Узкий жим — компаунд для трицепса и внутренней груди. Локти держите ближе к корпусу, а хват — комфортным для запястий.',
   },
   {
     id: 'bench_reverse',
@@ -2162,6 +2204,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['incline_bar'],
     cannotReplace: ['fly_db', 'cable_fly'],
     technique: 'Хват снизу на ширине плеч. Локти вдоль тела. Мощная работа верхней части груди.',
+    comments:
+      'Обратный хват смещает акцент на верх груди и трицепс, но требует контроля плеча. Начинайте с лёгкого веса и обязательно страхуйте гриф.',
   },
   {
     id: 'bench_floor',
@@ -2179,6 +2223,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['bench_bar'],
     cannotReplace: ['fly_db', 'cable_fly'],
     technique: 'Лёжа на полу, ноги прямые. Локти касаются пола — пауза 1 сек. Без моста.',
+    comments:
+      'Жим с пола ограничивает амплитуду и защищает плечи, убирая отбив. Хороший вариант при дискомфорте в передней дельте или без скамьи.',
   },
   {
     id: 'bench_board',
@@ -2214,6 +2260,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['bench_bar'],
     cannotReplace: ['fly_db', 'pec_deck'],
     technique: 'Штанга на упорах на уровне груди. Старт с мёртвой точки без инерции. Мощный взрыв.',
+    comments:
+      'Старт с упоров убирает инерцию и тренирует мёртвую точку. Убедитесь, что упоры надёжны, и не выталкивайте штангу через прогиб.',
   },
   {
     id: 'bench_spoto',
@@ -2230,7 +2278,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['bench_bar'],
     cannotReplace: ['fly_db', 'cable_fly'],
-    technique: 'Опускание с паузой 2 сек в 2-3 см от груди. Без касания. Развивает контроль.',
+    technique:
+      'Лягте так, чтобы гриф в нижней точке останавливался в нескольких сантиметрах от груди. Сведите лопатки, опускайте штангу под контролем и задержитесь над грудью на паузу, не касаясь её. Выжмите вверх без раскачки и не теряя положения лопаток.',
+    comments:
+      'Жим Спото убирает отбив и учит контролировать нижнюю фазу — полезен для силы в мёртвой точке и стабильности плеча. Вес берите ниже рабочего, чтобы пауза выполнялась без провала.',
   },
   {
     id: 'bench_bands',
@@ -2247,7 +2298,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['bench_bar'],
     cannotReplace: ['fly_db', 'pec_deck'],
-    technique: 'Ленты дают возрастающее сопротивление. Мощный взрыв в начале, максимальное усилие вверху.',
+    technique:
+      'Закрепите резиновые ленты на стойках так, чтобы они натягивались кверху. Сведите лопатки и опускайте штангу контролируемо, сохраняя натяжение лент. Вверх выжимайте мощно — сопротивление растёт по мере выпрямления рук.',
+    comments:
+      'Ленты добавляют возрастающее сопротивление и акцент на верхнюю фазу жима. Следите, чтобы ленты не тянули гриф в сторону: гриф должен двигаться строго в одной плоскости.',
   },
   {
     id: 'bench_chains',
@@ -2265,6 +2319,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['bench_bar'],
     cannotReplace: ['fly_db', 'cable_fly'],
     technique: 'Цепи подвешены на гриф. Вес растёт к lockout. Для развития силы в верхней фазе.',
+    comments:
+      'Цепи увеличивают нагрузку кверху и учат дожимать в верхней фазе. Следите за балансом грифа и не сбрасывайте вес рывком.',
   },
   {
     id: 'dumbbell_press_floor',
@@ -2281,7 +2337,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['bench_db'],
     cannotReplace: ['fly_db', 'cable_fly'],
-    technique: 'Локти на полу = пауза. Исключает отбив. Безопасно для плеч.',
+    technique:
+      'Лягте на пол, гантели держите над грудью, локти направьте под углом к корпусу. Опускайте снаряды, пока локти не коснутся пола, сделайте короткую паузу. Выжимайте вверх без отбива и не выпячивая поясницу.',
+    comments:
+      'Жим с пола ограничивает амплитуду и защищает плечи, убирая отбив. Хороший вариант, если нет скамьи или нужна щадящая нагрузка на плечевой сустав.',
   },
   {
     id: 'db_svend_press',
@@ -2299,6 +2358,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['fly_db', 'pec_deck'],
     cannotReplace: ['bench_bar', 'dips_chest'],
     technique: 'Зажмите блин между ладонями. Выжимайте вперёд. Постоянное сжатие груди.',
+    comments:
+      'Свенд-жим даёт сильное жжение во внутренней части груди за счёт постоянного сжатия. Вес минимальный — это изоляция и контроль, а не рекорд.',
   },
   {
     id: 'db_hex_press',
@@ -2315,7 +2376,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['bench_db'],
     cannotReplace: ['cable_fly', 'pec_deck'],
-    technique: 'Гантели прижаты друг к другу. Выжимайте вверх, удерживая контакт. Внутренняя часть груди.',
+    technique:
+      'Лягте на скамью и прижмите гантели друг к другу над грудью, ладони внутрь. Опускайте их вместе к середине груди, удерживая контакт между гантелями. Выжимайте вверх, не разводя снаряды и сохраняя давление ладоней друг к другу.',
+    comments:
+      'Контакт гантелей поддерживает напряжение во внутренней части груди и трицепсе. Это не изоляция: движение остаётся жимовым, поэтому умеренный вес важнее максимального.',
   },
   {
     id: 'cable_sv_press',
@@ -2333,6 +2397,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['fly_db', 'cable_fly'],
     cannotReplace: ['bench_bar', 'dips_chest'],
     technique: 'Трос на уровне груди. Жим вперёд одной рукой. Исправляет дисбаланс.',
+    comments:
+      'Односторонний жим в кроссовере помогает выровнять силу сторон. Держите корпус неподвижным и не разворачивайте плечо назад.',
   },
   {
     id: 'cable_fly_mid',
@@ -2350,6 +2416,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['fly_db', 'cable_fly', 'pec_deck'],
     cannotReplace: ['bench_bar', 'dips_chest'],
     technique: 'Тросы на уровне плеч. Сведение перед собой. Постоянное натяжение.',
+    comments:
+      'Сведение на среднем уровне хорошо нагружает центр груди на всей амплитуде. Не превращайте движение в жим: локти остаются слегка согнутыми.',
   },
   {
     id: 'cable_fly_incline',
@@ -2366,6 +2434,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['cable_fly_low'],
     cannotReplace: ['bench_bar', 'dips_chest'],
     technique: 'Скамья 30°. Сведение снизу вверх. Акцент на верхнюю часть груди.',
+    comments:
+      'Сведение снизу вверх на наклонной акцентирует верх груди, но требует контроля плеча. Работайте без рывков и в комфортной амплитуде.',
   },
   {
     id: 'machine_chest_press',
@@ -2383,6 +2453,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['bench_bar', 'bench_db'],
     cannotReplace: ['fly_db', 'cable_fly', 'pec_deck'],
     technique: 'Спина прижата. Выжимайте до почти полного выпрямления. Не блокируйте локти.',
+    comments:
+      'Жим в тренажёре — безопасный старт для новичка. Не блокируйте локти жёстко и возвращайте рукоятки под контролем.',
   },
   {
     id: 'machine_incline_press',
@@ -2400,6 +2472,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['incline_bar', 'incline_db'],
     cannotReplace: ['fly_db', 'cable_fly'],
     technique: 'Угол спинки ~30°. Плавный жим без рывков. Контроль негативной фазы.',
+    comments:
+      'Наклонный тренажёр стабильно нагружает верх груди. Контролируйте негативную фазу и не отрывайте спину от спинки.',
   },
   {
     id: 'machine_decline_press',
@@ -2416,7 +2490,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'decline_push',
     canReplace: ['decline_bar', 'dips_chest'],
     cannotReplace: ['fly_db', 'pec_deck'],
-    technique: 'Спинка опущена на -10-15°. Жим от нижней части груди.',
+    technique:
+      'Сядьте в тренажёр со спинкой, наклонённой вниз, рукоятки возьмите на уровне нижней части груди. Выжимайте вперёд-вверх, сводя руки по траектории тренажёра. Возвращайтесь медленно, не отрывая спину от спинки.',
+    comments:
+      'Тренажёр с отрицательным наклоном стабильно нагружает нижнюю часть груди. Держите лопатки сведёнными и не блокируйте локти жёстко в конечной точке.',
   },
   {
     id: 'machine_converging_press',
@@ -2433,7 +2510,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['bench_bar', 'machine_chest_press'],
     cannotReplace: ['fly_db', 'pec_deck'],
-    technique: 'Руки движутся по дуге. Сведение в конечной точке + жим.',
+    technique:
+      'Сядьте в тренажёр, прижмите спину и сведите лопатки, рукоятки возьмите на уровне груди. Выжимайте вперёд по дуге, сводя руки в конечной точке. Верните рукоятки под контролем, не давая весу упасть и не отрывая спину от спинки.',
+    comments:
+      'Конвергентная траектория даёт безопасный жим для новичка: нагрузка идёт по дуге и сведению. Держите локти чуть ниже плеч и не блокируйте их жёстко в конце.',
   },
   {
     id: 'smith_incline',
@@ -2451,6 +2531,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['incline_bar', 'incline_db'],
     cannotReplace: ['fly_db', 'cable_fly'],
     technique: 'Угол 30°. Вертикальное движение. Контроль негативной фазы 2-3 сек.',
+    comments:
+      'Жим в Смите на наклонной даёт вертикальную траекторию и меньше стабилизации. Медленный негатив усиливает контроль, но не берите лишний вес.',
   },
   {
     id: 'smith_decline',
@@ -2468,6 +2550,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['decline_bar', 'dips_chest'],
     cannotReplace: ['fly_db', 'cable_fly'],
     technique: 'Угол -15°. Плавный жим. Исключает stabilisation — чистая грудь.',
+    comments:
+      'Смит с отрицательным наклоном акцентирует низ груди. Следите за фиксацией корпуса и не блокируйте локти рывком.',
   },
   {
     id: 'pushup',
@@ -2485,6 +2569,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['bench_bar', 'bench_db'],
     cannotReplace: ['fly_db', 'pec_deck'],
     technique: 'Руки чуть шире плеч. Тело ровное планкой. Локти под 45°. Грудь к полу.',
+    comments:
+      'Базовые отжимания тренируют грудь, трицепс и стабильность корпуса. Держите тело одной линией, а локти — под комфортным углом к корпусу.',
   },
   {
     id: 'pushup_decline',
@@ -2501,7 +2587,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'incline_push',
     canReplace: ['incline_bar'],
     cannotReplace: ['fly_db', 'pec_deck'],
-    technique: 'Ноги на скамье. Руки на полу. Акцент на верх груди.',
+    technique:
+      'Поставьте ноги на скамью или тумбу, руки на пол чуть шире плеч. Опускайтесь грудью к полу, сохраняя корпус прямой и не проваливая поясницу. Выжмитесь вверх, чувствуя работу верхней части груди и плеч.',
+    comments:
+      'Ноги выше головы смещают акцент на верх груди и переднюю дельту. Чем выше опора, тем сложнее; при прогибе в пояснице уменьшите высоту.',
   },
   {
     id: 'pushup_incline',
@@ -2519,6 +2608,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['decline_bar'],
     cannotReplace: ['fly_db', 'pec_deck'],
     technique: 'Руки на скамье, ноги на полу. Облегчённый вариант для начинающих.',
+    comments:
+      'Отжимания с руками выше — облегчённый вариант для начинающих. Нагрузка меньше на плечи и запястья, хорошо для обучения технике.',
   },
   {
     id: 'pushup_diamond',
@@ -2536,6 +2627,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['bench_closegrip'],
     cannotReplace: ['bench_bar', 'fly_db'],
     technique: 'Руки вместе, большие и указательные пальцы образуют ромб. Локти вдоль тела.',
+    comments:
+      'Алмазные отжимания смещают нагрузку на трицепс. Если запястья устают, поставьте руки на небольшие упоры или выполняйте с колен.',
   },
   {
     id: 'pushup_wide',
@@ -2553,6 +2646,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['bench_bar'],
     cannotReplace: ['fly_db', 'pec_deck'],
     technique: 'Хват в 1.5-2 раза шире плеч. Локти в стороны. Растяжение груди.',
+    comments:
+      'Широкие отжимания сильнее растягивают грудь и нагружают внешнюю часть. Не разводите локти слишком широко и не прогибайте поясницу.',
   },
   {
     id: 'pushup_ring',
@@ -2570,6 +2665,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['bench_db'],
     cannotReplace: ['fly_db', 'pec_deck'],
     technique: 'Кольца на ширине плеч. Глубокое опускание. Сведение вверху. Нестабильность = больше стабилизаторов.',
+    comments:
+      'Отжимания на кольцах требуют стабильности плеч и кора. Держите кольца близко к корпусу и начинайте с короткой амплитуды.',
   },
   {
     id: 'pushup_banded',
@@ -2586,7 +2683,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['bench_bar'],
     cannotReplace: ['fly_db', 'pec_deck'],
-    technique: 'Резина за спиной, концы в руках. Возрастающее сопротивление.',
+    technique:
+      'Накиньте резину на спину и зажмите её концы ладонями под плечами. Из планки опуститесь грудью к полу, сохраняя корпус прямой. Выжмитесь вверх против натяжения ленты, не прогибая поясницу и не разводя локти слишком широко.',
+    comments:
+      'Резина увеличивает сопротивление в верхней фазе и добавляет нагрузку без лишнего веса на поясницу. Корпус держите одной линией — не поднимайте таз раньше груди.',
   },
   {
     id: 'pushup_plyo',
@@ -2604,6 +2704,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['bench_bar'],
     cannotReplace: ['fly_db', 'pec_deck'],
     technique: 'Мощный толчок, отрыв рук от пола. Хлопок. Мягкое приземление на руки.',
+    comments:
+      'Плиометрические отжимания развивают взрывную силу груди. Приземляйтесь мягко на руки, а при усталости переходите на обычные отжимания.',
   },
   {
     id: 'pushup_deficit',
@@ -2620,7 +2722,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['bench_db'],
     cannotReplace: ['fly_db', 'pec_deck'],
-    technique: 'Руки на платформах/блинах. Глубже чем обычные. Растяжение груди.',
+    technique:
+      'Поставьте ладони на устойчивые платформы или блины, тело вытяните в линию. Опускайтесь ниже уровня опоры, растягивая грудные мышцы, затем выжмитесь вверх без прогиба в пояснице. Если плечо или запястье некомфортно — уменьшите высоту опоры.',
+    comments:
+      'Дефицит увеличивает амплитуду и растяжение груди. Важно не терять контроль корпуса в нижней точке: глубина должна быть комфортной, а не «во что бы то ни стало».',
   },
   {
     id: 'incline_fly_db',
@@ -2637,6 +2742,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['cable_fly_low', 'incline_fly_cable'],
     cannotReplace: ['bench_bar', 'incline_bar'],
     technique: 'Угол 30°. Разводка с сохранением угла в локтях. Сведение вверху с паузой.',
+    comments:
+      'Разводка на наклонной акцентирует верх груди и растяжение. Не опускайте гантели слишком глубоко и держите локти слегка согнутыми.',
   },
   {
     id: 'incline_fly_cable',
@@ -2652,7 +2759,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'chest_iso_upper',
     canReplace: ['incline_fly_db', 'cable_fly_low'],
     cannotReplace: ['incline_bar', 'bench_bar'],
-    technique: 'Скамья 30° между блоками. Сведение снизу вверх. Постоянное натяжение.',
+    technique:
+      'Лягте на скамью с наклоном около 30° между блоками и возьмите рукоятки. Сводите руки снизу вверх над грудью, сохраняя небольшое сгибание локтей и постоянное натяжение тросов. Вернитесь в разведённое положение под контролем, не давая плечам уходить вперёд.',
+    comments:
+      'Кроссовер на наклонной сохраняет натяжение в верхней части груди. Двигайтесь плавно и не поднимайте плечи к ушам.',
   },
   {
     id: 'decline_fly_db',
@@ -2669,7 +2779,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_chest',
     canReplace: ['fly_db', 'cable_fly'],
     cannotReplace: ['bench_bar', 'dips_chest'],
-    technique: 'Угол -15°. Разводка как обычно. Сведение вверху.',
+    technique:
+      'Лягте на скамью с отрицательным наклоном, гантели держите над грудью ладонями внутрь. Разведите руки в стороны по дуге, слегка согнув локти, до комфортного растяжения. Сведите гантели обратно, не выпрямляя локти в замок.',
+    comments:
+      'Разводка на наклонной вниз акцентирует нижнюю часть груди. Не опускайте руки слишком глубоко и не берите тяжёлые гантели — здесь важна амплитуда и контроль.',
   },
   {
     id: 'single_arm_cable_press',
@@ -2687,6 +2800,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['bench_db'],
     cannotReplace: ['fly_db', 'pec_deck'],
     technique: 'Трос на уровне груди. Жим вперёд одной рукой. Исправляет асимметрию.',
+    comments:
+      'Односторонний жим в кроссовере помогает выровнять асимметрию. Не поворачивайте корпус и держите лопатку стабильной.',
   },
 
   // ══ СПИНА — ДОПОЛНИТЕЛЬНЫЕ ══
@@ -2706,6 +2821,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['deadlift', 'rdl'],
     cannotReplace: ['pulldown', 'seated_row'],
     technique: 'Колени чуть согнуты. Таз назад. Спина прямая. Растяжение бицепса бедра внизу. Не касайтесь пола.',
+    comments:
+      'Румынская тяга нагружает заднюю цепь и учит тянуть бёдрами. Гриф держите близко к ногам и не округляйте поясницу.',
   },
   {
     id: 'deadlift_deficit',
@@ -2723,6 +2840,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['deadlift'],
     cannotReplace: ['pulldown', 'seated_row'],
     technique: 'Стоя на платформе 2-5 см. Увеличенная амплитуда. Развивает силу со старта.',
+    comments:
+      'Становая с дефицитом развивает силу старта с пола. Дефицит небольшой; при потере нейтральной спины уменьшите высоту или вес.',
   },
   {
     id: 'deadlift_snatch_grip',
@@ -2740,6 +2859,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['deadlift'],
     cannotReplace: ['pulldown', 'seated_row'],
     technique: 'Широкий хват. Увеличенная амплитуда. Акцент на верхнюю часть спины.',
+    comments:
+      'Рывковый хват увеличивает амплитуду и нагрузку на верх спины. Требует мобильности плеч: при дискомфорте сузьте хват.',
   },
   {
     id: 'rdl_v2',
@@ -2757,6 +2878,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['deadlift', 'deadlift_romanian'],
     cannotReplace: ['pulldown', 'seated_row'],
     technique: 'Колени почти прямые. Таз назад. Опускание до растяжения бицепса бедра. Спина прямая.',
+    comments:
+      'Мёртвая тяга на прямых ногах растягивает бицепс бедра и ягодицы. Основное движение — отведение таза назад, а не наклон спиной.',
   },
   {
     id: 'good_morning_v2',
@@ -2774,6 +2897,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['deadlift_romanian'],
     cannotReplace: ['pulldown', 'seated_row'],
     technique: 'Штанга на плечах. Таз назад, наклон до параллели. Спина прямая! Не круглите!',
+    comments:
+      'Наклоны со штангой нагружают разгибатели спины и заднюю цепь. Вес умеренный, спина остаётся прямой на всей амплитуде.',
   },
   {
     id: 'good_morning_seated',
@@ -2790,6 +2915,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['back_ext'],
     cannotReplace: ['deadlift', 'rdl'],
     technique: 'Сидя на скамье, штанга на плечах. Наклон вперёд. Изолирует разгибатели без участия ног.',
+    comments:
+      'Наклоны сидя изолируют разгибатели спины без помощи ног. Работайте в комфортной амплитуде и не округляйте поясницу.',
   },
   {
     id: 'back_extension',
@@ -2806,6 +2933,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['good_morning_seated'],
     cannotReplace: ['deadlift', 'pulldown'],
     technique: 'Валик ниже тазовых костей. Медленный подъём до прямой линии. Не переразгибайте!',
+    comments:
+      'Гиперэкстензия укрепляет разгибатели спины и ягодицы. Не переразгибайтесь в верхней точке и двигайтесь плавно.',
   },
   {
     id: 'back_ext_weighted',
@@ -2822,6 +2951,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['back_extension'],
     cannotReplace: ['deadlift', 'pulldown'],
     technique: 'Блин или гантель к груди. Контролируемый подъём. Не переразгибайте спину.',
+    comments:
+      'Гиперэкстензия с весом повышает нагрузку на разгибатели. Начинайте с лёгкого блина и не запрокидывайтесь назад.',
   },
   {
     id: 'reverse_hyper',
@@ -2838,6 +2969,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['back_ext_weighted'],
     cannotReplace: ['deadlift', 'pulldown'],
     technique: 'Торс на платформе, ноги свисают. Подъём ног до параллели. Декомпрессия позвоночника.',
+    comments:
+      'Обратная гиперэкстензия нагружает ягодицы и заднюю цепь. Держите корпус стабильным и не делайте резких махов ногами.',
   },
   {
     id: 'pullup_weighted',
@@ -2855,6 +2988,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['pullup', 'pulldown'],
     cannotReplace: ['seated_row', 'face_pull'],
     technique: 'Пояс с блином или гантель между ног. Полная амплитуда. Без раскачки.',
+    comments:
+      'Подтягивания с отягощением — силовой вариант для продвинутых. Двигайтесь без раскачки; если не хватает силы, вернитесь к помощи резины.',
   },
   {
     id: 'pullup_wide',
@@ -2871,7 +3006,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'vertical_pull',
     canReplace: ['pullup', 'pulldown_wide'],
     cannotReplace: ['seated_row', 'face_pull'],
-    technique: 'Хват шире плеч на 25-30 см. Тяга к груди, не за голову!',
+    technique:
+      'Повисните на перекладине хватом шире плеч. Тянитесь грудью к перекладине, сводя лопатки и ведя локти вниз, а не за голову. Опускайтесь под контролем до полного выпрямления рук, без раскачки.',
+    comments:
+      'Широкий хват усиливает нагрузку на широчайшие и требует хорошей подвижности плеч. Если не получается чисто, используйте резину или тягу верхнего блока.',
   },
   {
     id: 'pulldown_wide',
@@ -2888,7 +3026,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'vertical_pull',
     canReplace: ['pullup_wide', 'pulldown'],
     cannotReplace: ['seated_row', 'face_pull'],
-    technique: 'Широкий хват. Тяга к верхней части груди. Сведение лопаток.',
+    technique:
+      'Сядьте за блок, возьмите рукоятку широким хватом. Тяните её к верхней части груди, сводя лопатки и опуская локти вниз. Верните рукоятку медленно, сохраняя натяжение и не раскачивая корпус.',
+    comments:
+      'Широкий хват в тяге верхнего блока смещает акцент на ширину широчайших. Не тяните за голову и не используйте инерцию корпуса.',
   },
   {
     id: 'pulldown_vbar',
@@ -2905,7 +3046,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'vertical_pull',
     canReplace: ['pulldown', 'chinup'],
     cannotReplace: ['seated_row', 'face_pull'],
-    technique: 'V-рукоять. Тяга к груди. Нейтральный хват. Локти вниз.',
+    technique:
+      'Прикрепите V-рукоять к верхнему блоку и сядьте, упираясь бёдрами в фиксаторы. Тяните рукоять к груди, сводя локти вниз и назад. Медленно верните её вверх, не разгибая руки рывком.',
+    comments:
+      'Нейтральный хват V-рукоятью нагружает нижнюю часть широчайших и бицепс. Держите корпус вертикально и не отклоняйтесь назад через силу.',
   },
   {
     id: 'pulldown_single',
@@ -2923,6 +3067,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['pulldown'],
     cannotReplace: ['seated_row', 'face_pull'],
     technique: 'Трос в одной руке. Тяга к плечу. Исправляет асимметрию. Лучшая связь мозг-мышца.',
+    comments:
+      'Тяга верхнего блока одной рукой увеличивает амплитуду и связь с широчайшей. Не разворачивайте корпус и тяните локтем вниз.',
   },
   {
     id: 'row_pendlay',
@@ -2940,6 +3086,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['row_bar', 'row_tbar'],
     cannotReplace: ['pulldown', 'face_pull'],
     technique: 'Спина параллельно полу. Старт с пола на каждом повторении. Взрывная тяга. Опускание на пол.',
+    comments:
+      'Тяга Пендлэя выполняется взрывно с пола на каждом повторе. Требует жёсткого кора и нейтральной спины; не превращайте её в раскачку.',
   },
   {
     id: 'row_meadows',
@@ -2957,6 +3105,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['row_db'],
     cannotReplace: ['pulldown', 'face_pull'],
     technique: 'Гриф в углу или в соте. Тяга одной рукой к бедру. Отличная связь мозг-мышца.',
+    comments:
+      'Тяга Мэдоуса даёт глубокую амплитуду для широчайшей и задней дельты. Держите таз ровно и не округляйте поясницу.',
   },
   {
     id: 'row_chest_supported',
@@ -2973,7 +3123,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_pull',
     canReplace: ['row_bar', 'row_tbar', 'seated_row'],
     cannotReplace: ['pulldown', 'face_pull'],
-    technique: 'Грудь на подушке. Исключает читинг. Чистая работа спины.',
+    technique:
+      'Сядьте или встаньте у тренажёра, прижмите грудь к подушке. Возьмите рукоятки и тяните их к корпусу, сводя лопатки. Верните руки медленно, исключая помощь корпусом и читинг.',
+    comments:
+      'Упор грудью изолирует спину и снимает нагрузку с поясницы. Не поднимайте голову и не отрывайте грудь от подушки в верхней точке.',
   },
   {
     id: 'row_machine_high',
@@ -2991,6 +3144,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['seated_row'],
     cannotReplace: ['pulldown', 'face_pull'],
     technique: 'Платформенный тренажёр. Тяга к животу. Разные хваты = разный акцент.',
+    comments:
+      'Тяга в тренажёре с верхним хватом стабильно нагружает центр спины. Не отрывайте грудь от подушки и сводите лопатки.',
   },
   {
     id: 'row_inverted',
@@ -3008,6 +3163,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['row_bar', 'seated_row'],
     cannotReplace: ['pulldown', 'deadlift'],
     technique: 'Перекладина на уровне пояса. Пятки на полу. Грудь к перекладине.',
+    comments:
+      'Австралийские подтягивания — доступная горизонтальная тяга. Чем горизонтальнее тело, тем тяжелее; держите корпус прямым.',
   },
   {
     id: 'row_cable_high',
@@ -3025,6 +3182,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['face_pull', 'rear_delt_fly'],
     cannotReplace: ['row_bar', 'pulldown'],
     technique: 'Трос на уровне лица. Тяга к лицу, разворот кистей. Сведение лопаток.',
+    comments:
+      'Тяга верхнего блока к лицу нагружает заднюю дельту и ромбовидные. Локти держите высоко и не наклоняйтесь назад.',
   },
   {
     id: 'rear_delt_fly_v2',
@@ -3042,6 +3201,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['face_pull'],
     cannotReplace: ['row_bar', 'pulldown'],
     technique: 'Наклон 45°. Разведение в стороны. Сведение лопаток. Не махи, а контролируемое движение.',
+    comments:
+      'Разведение в наклоне акцентирует заднюю дельту. Берите лёгкие гантели и выполняйте движение медленно, без рывков корпусом.',
   },
   {
     id: 'rear_delt_fly_cable',
@@ -3058,7 +3219,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_shoulders',
     canReplace: ['face_pull', 'rear_delt_fly'],
     cannotReplace: ['row_bar', 'pulldown'],
-    technique: 'Тросы скрещены. Разведение в стороны. Постоянное натяжение.',
+    technique:
+      'Встаньте между блоками, скрестите тросы перед собой и возьмите рукоятки. Разведите руки в стороны назад, сводя лопатки и работая задней дельтой. Вернитесь медленно, сохраняя натяжение тросов.',
+    comments:
+      'Скрещенные тросы дают постоянное натяжение в задней дельте. Держите локти чуть согнутыми и не превращайте движение в тягу корпусом.',
   },
   {
     id: 'shrug_bar',
@@ -3075,6 +3239,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['shrug_db'],
     cannotReplace: ['deadlift', 'row_bar'],
     technique: 'Тяга вверх плечами. Не вращайте плечами! Движение строго вверх-вниз. Задержка вверху.',
+    comments:
+      'Шраги со штангой нагружают верхние трапеции. Поднимайте плечи строго вверх, без вращения и без помощи корпуса.',
   },
   {
     id: 'shrug_db',
@@ -3091,6 +3257,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['shrug_bar'],
     cannotReplace: ['deadlift', 'row_bar'],
     technique: 'Гантели вдоль тела. Тяга плечами вверх. Задержка 1-2 сек. Больше ROM чем со штангой.',
+    comments:
+      'Шраги с гантелями дают большую амплитуду, чем со штангой. Задержитесь вверху и опускайте плечи под контролем.',
   },
   {
     id: 'shrug_behind',
@@ -3106,7 +3274,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'trap_iso',
     canReplace: ['shrug_bar'],
     cannotReplace: ['deadlift', 'row_bar'],
-    technique: 'Штанга за спиной. Тяга плечами вверх. Другой угол нагрузки.',
+    technique:
+      'Возьмите штангу за спиной на уровне бёдер, хват чуть шире плеч. Поднимайте плечи вверх, поднимая штангу, и опускайте их медленно. Не вращайте плечами и не наклоняйте корпус.',
+    comments:
+      'Шраги за спиной меняют угол нагрузки на трапеции и помогают удержать плечи назад. Держите спину прямой и не используйте рывок.',
   },
   {
     id: 'shrug_cable',
@@ -3123,6 +3294,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['shrug_db'],
     cannotReplace: ['deadlift', 'row_bar'],
     technique: 'Нижний блок, трос между ног. Тяга плечами вверх. Постоянное натяжение.',
+    comments:
+      'Шраги на блоке сохраняют постоянное натяжение в трапециях. Держите корпус вертикально и не раскачивайте вес.',
   },
   {
     id: 'deadlift_trapbar',
@@ -3140,6 +3313,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['deadlift', 'sumo_dl'],
     cannotReplace: ['pulldown', 'seated_row'],
     technique: 'Руки по бокам. Центр тяжести на средней линии. Безопаснее для поясницы.',
+    comments:
+      'Трап-гриф смещает центр тяжести ближе к середине стопы и мягче для поясницы. Следите за нейтральной спиной и мощным разгибанием ног.',
   },
   {
     id: 'rack_pull',
@@ -3157,6 +3332,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['deadlift'],
     cannotReplace: ['pulldown', 'seated_row'],
     technique: 'Штанга на упорах на уровне колен. Укороченная амплитуда. Работа над lockout. Огромные веса.',
+    comments:
+      'Тяга с плинтов тренирует верхнюю часть становой и lockout. Вес может быть большим, но спина остаётся прямой, а гриф — у ног.',
   },
   {
     id: 'lat_pushdown',
@@ -3174,6 +3351,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['straight_pull'],
     cannotReplace: ['deadlift', 'row_bar'],
     technique: 'Стоя, трос сверху. Тяга прямыми руками вниз до касания бёдер. Без движения плечами.',
+    comments:
+      'Жим вниз на широчайшие изолирует спину при неподвижных плечах. Двигайтесь прямыми руками и не раскачивайте корпус.',
   },
 
   // ══ НОГИ — ДОПОЛНИТЕЛЬНЫЕ ══
@@ -3193,6 +3372,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['squat_bar', 'squat_back'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Штанга на передних дельтах. Локти вперёд и вверх! Торс вертикально.',
+    comments:
+      'Фронтальный присед смещает нагрузку на квадрицепс и требует вертикального корпуса. Держите локти высоко и не давайте грифу съезжать вперёд.',
   },
   {
     id: 'squat_zercher',
@@ -3209,7 +3390,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['squat_bar', 'front_squat'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Штанга в сгибах локтей. Корпус вертикально. Жёсткий кор.',
+    technique:
+      'Возьмите штангу в сгибы локтей, прижмите её к груди и выпрямитесь. Приседайте с вертикальным корпусом, колени разводите по носкам. Поднимайтесь через всю стопу, удерживая штангу близко к телу и не прогибаясь.',
+    comments:
+      'Присед Зерчера сильно нагружает кор и квадрицепс, но требует защиты локтей. Держите гриф высоко и начинайте с умеренного веса; при боли в локтях или спине прекратите.',
   },
   {
     id: 'squat_split',
@@ -3226,7 +3410,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['squat_bar', 'lunge'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Одна нога вперёд, одна назад. Вертикальное опускание. Не наклоняйте корпус.',
+    technique:
+      'Встаньте в широкую разножку: одна нога впереди, другая сзади, стопы на одной линии. Опускайте корпус строго вертикально, сгибая оба колена, и не наклоняйтесь вперёд. Поднимитесь через переднюю стопу, сохраняя равновесие и ровный корпус.',
+    comments:
+      'Сплит-присед учит контролю колена и таза в односторонней стойке. Сначала освойте вес тела, затем добавляйте гантели, не увеличивая наклон корпуса.',
   },
   {
     id: 'bulgarian_split_squat',
@@ -3244,6 +3431,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['squat_bar', 'squat_split'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Задняя нога на скамье. Переднее колено не выходит за носок. Вертикально вниз.',
+    comments:
+      'Болгарский сплит-присед нагружает ногу односторонне и учит равновесию. Держите переднее колено над стопой и не заваливайте таз.',
   },
   {
     id: 'bulgarian_split_db',
@@ -3260,7 +3449,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['squat_bar', 'bulgarian_split_squat'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Гантели в руках. Спина прямая. Контролируемое опускание.',
+    technique:
+      'Поставьте заднюю ногу на скамью, гантели опустите в руки. Опускайтесь на передней ноге, сохраняя прямую спину и колено над стопой. Вернитесь вверх через переднюю стопу, не заваливая таз.',
+    comments:
+      'Болгарский сплит с гантелями нагружает квадрицепс и ягодицу односторонне. Держите корпус слегка наклонённым вперёд и не отрывайте пятку передней ноги.',
   },
   {
     id: 'sissy_squat',
@@ -3278,6 +3470,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['leg_ext'],
     cannotReplace: ['squat_bar', 'leg_press'],
     technique: 'Колени вперёд, пятки поднимаются. Изоляция квадрицепсов. Используйте опору.',
+    comments:
+      'Сисси-присед изолирует квадрицепс, но создаёт нагрузку на колено. Используйте опору и начинайте с небольшой амплитуды; при боли прекратите.',
   },
   {
     id: 'lunge_walking',
@@ -3294,6 +3488,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['squat_bar', 'lunge'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Шаг вперёд, оба колена 90°. Отталкивание передней ногой. Следите за коленом.',
+    comments:
+      'Выпады шагом тренируют ноги и равновесие. Держите корпус вертикально и контролируйте колено передней ноги.',
   },
   {
     id: 'lunge_walking_db',
@@ -3309,7 +3505,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'lunge',
     canReplace: ['squat_bar', 'lunge_walking'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Гантели в руках. Контролируемый шаг. Не наклоняйтесь.',
+    technique:
+      'Возьмите гантели в руки и сделайте шаг вперёд. Опускайтесь в выпад под контролем, сохраняя корпус вертикально. Оттолкнитесь передней ногой и шагните другой, не наклоняясь вперёд и не заваливая колени.',
+    comments:
+      'Выпады шагом с гантелями тренируют ноги и равновесие. Делайте шаг достаточной длины; если колено заваливается внутрь, сократите амплитуду или вес.',
   },
   {
     id: 'lunge_reverse',
@@ -3325,7 +3524,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'lunge',
     canReplace: ['lunge_walking'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Шаг назад. Меньше стресса на колени. Больше ягодиц.',
+    technique:
+      'Встаньте ровно, сделайте шаг назад и опуститесь в выпад. Контролируемо вернитесь вверх через переднюю ногу, не наклоняя корпус сильно вперёд. Повторите другой ногой, держа колени по носкам.',
+    comments:
+      'Обратные выпады создают меньше нагрузки на колено и больше включают ягодицы. Держите равновесие и не отталкивайтесь задней ногой через силу.',
   },
   {
     id: 'lunge_reverse_db',
@@ -3342,6 +3544,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['lunge_reverse', 'lunge_walking_db'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Гантели в руках. Шаг назад. Медленное опускание (3 сек). Взрыв вверх.',
+    comments:
+      'Обратные выпады с гантелями дают больше нагрузки ягодицам и меньше коленям. Опускайтесь медленно и возвращайтесь через переднюю стопу.',
   },
   {
     id: 'lunge_lateral',
@@ -3358,6 +3562,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['lunge_walking'],
     cannotReplace: ['squat_bar', 'leg_press'],
     technique: 'Шаг в сторону, колено сгибается. Другая нога прямая. Таз назад.',
+    comments:
+      'Боковые выпады раскрывают приводящие и ягодицы. Отводите таз назад и не заваливайте колено опорной ноги внутрь.',
   },
   {
     id: 'step_up',
@@ -3374,6 +3580,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['lunge_walking', 'bulgarian_split_squat'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Платформа 30-50 см. Полная стопа на платформе. Отталкивание пяткой.',
+    comments:
+      'Зашагивания на платформу развивают ноги и равновесие. Ставьте всю стопу и поднимайтесь ногой на платформе, не отталкиваясь задней.',
   },
   {
     id: 'step_up_db',
@@ -3389,7 +3597,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'lunge',
     canReplace: ['step_up', 'lunge_walking_db'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Гантели в руках. Контролируемый подъём на платформу.',
+    technique:
+      'Возьмите гантели в руки и поставьте одну стопу на устойчивую платформу. Поднимитесь вверх за счёт ноги на платформе, не отталкиваясь задней ногой. Опуститесь под контролем и повторите, затем смените ногу.',
+    comments:
+      'Зашагивания с гантелями развивают ягодицы и квадрицепс одной ноги. Высота платформы должна позволять подниматься без завала колена и без рывка.',
   },
   {
     id: 'goblet_squat',
@@ -3407,6 +3618,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['squat_bar', 'front_squat'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Гантель/гиря у груди. Локти между колен. Грудь вперёд. Отличное обучение приседу.',
+    comments:
+      'Кубковый присед — отличный способ освоить глубокий присед. Держите снаряд у груди, корпус вертикально, пятки на полу.',
   },
   {
     id: 'leg_press_wide',
@@ -3422,7 +3635,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'press_compound',
     canReplace: ['leg_press'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Ноги широко, носки наружу. Акцент на внутреннюю поверхность бедра и ягодицы.',
+    technique:
+      'Поставьте стопы широко на платформу, носки слегка разверните наружу. Опускайте платформу до комфортного сгибания коленей, не отрывая поясницу от спинки. Выжимайте через всю стопу, разводя колени по носкам и не выпрямляя их рывком.',
+    comments:
+      'Широкая постановка смещает акцент на внутреннюю поверхность бедра и ягодицы. Не выпрямляйте колени до жёсткого замка и держите таз прижатым к сиденью.',
   },
   {
     id: 'leg_press_high',
@@ -3438,7 +3654,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'press_compound',
     canReplace: ['leg_press'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Ноги высоко на платформе. Больше ягодиц и бицепса бедра.',
+    technique:
+      'Поставьте стопы высоко на платформе, на ширине плеч, носки слегка врозь. Опускайте платформу под контролем, позволяя коленям уйти глубже, и выжимайте через пятки. Не отрывайте таз от спинки и не округляйте поясницу внизу.',
+    comments:
+      'Высокая постановка смещает нагрузку на ягодицы и бицепс бедра. Это вариант для задней цепи, но при отрыве таза он превращается в опасный жим — уменьшите вес.',
   },
   {
     id: 'leg_press_low',
@@ -3454,7 +3673,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'press_compound',
     canReplace: ['leg_press'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Ноги низко на платформе. Колени сильно сгибаются. Акцент на квадрицепсы.',
+    technique:
+      'Поставьте стопы низко на платформе, на ширине плеч. Опускайте платформу до глубокого сгибания коленей, сохраняя поясницу прижатой. Выжимайте через переднюю часть стопы, концентрируясь на квадрицепсе, и не сбрасывайте колени внутрь.',
+    comments:
+      'Низкая постановка даёт большую амплитуду и акцент на квадрицепс, но требует подвижности колена. При дискомфорте в коленях поднимите стопы чуть выше или уменьшите глубину.',
   },
   {
     id: 'leg_press_single',
@@ -3471,6 +3693,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['leg_press'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Одна нога на платформе. Исправляет дисбаланс. Меньше вес, больше контроль.',
+    comments:
+      'Жим одной ногой выравнивает силу и улучшает контроль. Не отрывайте таз от спинки и не блокируйте колено рывком.',
   },
   {
     id: 'hack_squat_v2',
@@ -3488,6 +3712,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Спина прижата к спинке. Пятки на ширине плеч. Глубокий присед.',
+    comments:
+      'Гакк-присед стабильно нагружает квадрицепс. Держите поясницу прижатой к спинке и не отрывайте пятки от платформы.',
   },
   {
     id: 'hack_squat_reverse',
@@ -3505,6 +3731,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['hack_squat'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Лицом к спинке. Больше нагрузки на нижнюю часть квадрицепсов.',
+    comments:
+      'Обратный гакк-присед меняет угол нагрузки на квадрицепс. Начинайте с лёгкого веса и следите за комфортом в коленях.',
   },
   {
     id: 'hack_squat_ham',
@@ -3568,6 +3796,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['squat_bar', 'front_squat'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Пояс с весом. Без нагрузки на позвоночник. Идеально при проблемах со спиной.',
+    comments:
+      'Присед в поясном тренажёре снимает осевую нагрузку с позвоночника. Подходит при ограничениях спины; следите за контролем коленей.',
   },
   {
     id: 'squat_smith',
@@ -3585,6 +3815,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Гриф на плечах. Ноги чуть вперёд. Вертикальное движение. Меньше stabilisation.',
+    comments:
+      'Присед в Смите даёт фиксированную траекторию и меньше стабилизации. Ставьте стопы чуть вперёд и не отрывайте их от пола.',
   },
   {
     id: 'leg_curl_seated_v2',
@@ -3602,6 +3834,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['leg_curl_lying'],
     cannotReplace: ['squat_bar', 'deadlift'],
     technique: 'Валик под коленями. Плавное сгибание. Контроль на всём протяжении.',
+    comments:
+      'Сгибание ног сидя изолирует бицепс бедра. Контролируйте движение на всей амплитуде и не сбрасывайте вес.',
   },
   {
     id: 'leg_curl_single',
@@ -3619,6 +3853,7 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['leg_curl_lying', 'leg_curl_seated'],
     cannotReplace: ['squat_bar', 'deadlift'],
     technique: 'Одна нога под валик. Сгибание одной ногой. Исправляет дисбаланс.',
+    comments: 'Одностороннее сгибание ног выравнивает силу бёдер. Держите таз неподвижным и работайте без рывков.',
   },
   {
     id: 'leg_ext_single',
@@ -3636,6 +3871,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['leg_ext'],
     cannotReplace: ['squat_bar', 'leg_press'],
     technique: 'Одна нога под валик. Контролируемое разгибание. Задержка вверху.',
+    comments:
+      'Разгибание одной ногой снимает дисбаланс квадрицепсов. Задержитесь вверху и опускайте медленно, не блокируя колено.',
   },
   {
     id: 'nordic_curl',
@@ -3653,6 +3890,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['leg_curl_lying', 'rdl'],
     cannotReplace: ['squat_bar', 'leg_press'],
     technique: 'Пятки закреплены. Медленное опускание (5+ сек). Отталкивание руками. Эксцентрический акцент.',
+    comments:
+      'Нордик-сгибание — тяжёлая эксцентрика для бицепса бедра. Используйте опору руками и сокращайте амплитуду при усталости.',
   },
   {
     id: 'glute_bridge_v2',
@@ -3668,7 +3907,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'glute_iso',
     canReplace: ['hip_thrust'],
     cannotReplace: ['squat_bar', 'deadlift'],
-    technique: 'Лёжа на спине. Подъём таза. Сжатие ягодиц вверху 2 сек.',
+    technique:
+      'Лягте на спину, колени согните, стопы на ширине таза. Поднимите таз, сжимая ягодицы, и задержитесь вверху. Опуститесь медленно, не расслабляя ягодицы и не прогибая поясницу.',
+    comments:
+      'Ягодичный мост на полу — изоляция ягодиц без оборудования. Работайте в комфортной амплитуде и не помогайте себе переразгибанием поясницы.',
   },
   {
     id: 'glute_bridge_barbell',
@@ -3685,6 +3927,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['hip_thrust'],
     cannotReplace: ['squat_bar', 'deadlift'],
     technique: 'Штанга на тазовых костях (с мягкой прокладкой). Мощное сжатие ягодиц.',
+    comments:
+      'Ягодичный мост со штангой нагружает ягодицы без осевой нагрузки. Используйте мягкую прокладку и не переразгибайте поясницу.',
   },
   {
     id: 'hip_thrust_barbell',
@@ -3701,6 +3945,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['glute_bridge_barbell'],
     cannotReplace: ['squat_bar', 'deadlift'],
     technique: 'Лопатки на скамье. Штанга на тазе. Мощный подъём таза. Сжатие ягодиц 2 сек вверху.',
+    comments:
+      'Хип-траст со штангой — сильное упражнение для ягодиц. Вверху сжимайте ягодицы и не запрокидывайте таз через поясницу.',
   },
   {
     id: 'hip_thrust_single',
@@ -3717,6 +3963,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['hip_thrust_barbell'],
     cannotReplace: ['squat_bar', 'deadlift'],
     technique: 'Одна нога прямая. Подъём таза. Исправляет дисбаланс и активирует отстающую сторону.',
+    comments:
+      'Ягодичный мост на одной ноге выравнивает силу и включает ягодицу. Держите таз ровным и не разворачивайте его в сторону.',
   },
   {
     id: 'abductor',
@@ -3733,6 +3981,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: ['squat_bar', 'leg_press'],
     technique: 'Разведение ног с паузой в крайней точке. Медленное сведение.',
+    comments:
+      'Отведение бедра в тренажёре нагружает среднюю ягодичную. Держите паузу в крайней точке и не раскачивайте вес.',
   },
   {
     id: 'adductor',
@@ -3749,6 +3999,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: ['squat_bar', 'leg_press'],
     technique: 'Сведение ног с паузой. Медленное разведение. Не перенапрягайтесь.',
+    comments:
+      'Приведение бедра в тренажёре нагружает приводящие мышцы. Работайте в комфортной амплитуде; резкое разведение может перегрузить пах.',
   },
   {
     id: 'calf_raise_standing',
@@ -3766,6 +4018,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['calf_raise'],
     cannotReplace: ['squat_bar', 'leg_press'],
     technique: 'Полная амплитуда. Растяжение внизу — сжатие вверху. Пауза 1 сек. вверху и 2 сек. внизу.',
+    comments:
+      'Подъём на носки стоя нагружает икроножные. Работайте в полной амплитуде с паузой вверху и внизу, без пружинящих отскоков.',
   },
   {
     id: 'calf_raise_seated_v2',
@@ -3783,6 +4037,7 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['calf_raise_standing'],
     cannotReplace: ['squat_bar', 'leg_press'],
     technique: 'Колени под валиками. Медленный подъём и опускание. Работает камбаловидная мышца.',
+    comments: 'Подъём на носки сидя смещает акцент на камбаловидную мышцу. Двигайтесь медленно и не сбрасывайте вес.',
   },
   {
     id: 'calf_raise_single',
@@ -3800,6 +4055,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['calf_raise_standing'],
     cannotReplace: ['squat_bar', 'leg_press'],
     technique: 'На краю ступеньки. Одна нога. Полная амплитуда. Можно с гантелью.',
+    comments:
+      'Подъём на носок одной ногой выравнивает силу икр. Держитесь за опору и выполняйте полную амплитуду без рывков.',
   },
   {
     id: 'calf_raise_donkey',
@@ -3816,7 +4073,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_calves',
     canReplace: ['calf_raise_standing'],
     cannotReplace: ['squat_bar', 'leg_press'],
-    technique: 'Наклон 90°. Пятки свисают. Лучшее растяжение икроножных.',
+    technique:
+      'Наклонитесь вперёд под тренажёр «осёл», поставьте переднюю часть стоп на подставку, пятки свисают. Поднимайтесь на носки максимально вверх, задержитесь и опуститесь медленно. Колени держите слегка согнутыми и не пружиньте.',
+    comments:
+      'Положение с наклоном даёт хорошее растяжение икроножных в нижней точке. Не делайте резких отскоков и работайте в полной амплитуде.',
   },
   {
     id: 'tibia_raise',
@@ -3834,6 +4094,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: ['squat_bar', 'leg_press'],
     technique: 'Пятки на краю. Подъём носков вверх. Профилактика шин-сплинта.',
+    comments:
+      'Подъём носков на себя укрепляет переднюю большеберцовую мышцу. Полезно для профилактики перегрузки голени; двигайтесь плавно.',
   },
   {
     id: 'pistol_squat',
@@ -3851,6 +4113,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['squat_bar', 'bulgarian_split_squat'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Одна нога вперёд прямая. Медленное опускание. Можно держаться за опору.',
+    comments:
+      'Пистолетик — продвинутое упражнение на баланс и силу одной ноги. Начинайте с опоры или с тумбы; не заваливайте колено внутрь.',
   },
   {
     id: 'wall_sit',
@@ -3867,7 +4131,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_legs_quad',
     canReplace: ['leg_ext'],
     cannotReplace: ['squat_bar', 'leg_press'],
-    technique: 'Спина к стене. Колени 90°. Удержание 30-120 секунд.',
+    technique:
+      'Прислонитесь спиной к стене и опуститесь в положение «стульчика»: бёдра параллельны полу, колени над стопами. Держите спину прижатой к стене, а ноги нагруженными. Удерживайте положение заданное время, дыша ровно.',
+    comments:
+      'Стульчик у стены — статическая нагрузка на квадрицепс. Не опускайте колени внутрь и не задерживайте дыхание; при боли в коленях поднимитесь выше.',
   },
   {
     id: 'curtsy_lunge',
@@ -3884,6 +4151,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['lunge_lateral'],
     cannotReplace: ['squat_bar', 'leg_press'],
     technique: 'Шаг назад и в сторону (за опорную ногу). Акцент на среднюю ягодичную.',
+    comments:
+      'Реверанс-выпады акцентируют ягодицы и приводящие. Держите таз ровно и не разворачивайте опорное колено внутрь.',
   },
 
   // ══ ПЛЕЧИ — ДОПОЛНИТЕЛЬНЫЕ ══
@@ -3934,6 +4203,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['ohp_db'],
     cannotReplace: ['lateral_raise', 'face_pull'],
     technique: 'Ладони к себе внизу, разворот наружу при жиме. Работают все три пучка.',
+    comments:
+      'Арнольд-жим включает все пучки дельты за счёт разворота кистей. Двигайтесь плавно и не выталкивайте вес через прогиб в пояснице.',
   },
   {
     id: 'ohp_behind_neck',
@@ -3950,6 +4221,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['ohp'],
     cannotReplace: ['lateral_raise', 'face_pull'],
     technique: 'Только если плечи здоровые! Штанга за голову. Ограниченная амплитуда.',
+    comments:
+      'Жим из-за головы — только для здоровых плеч и с ограниченной амплитудой. При любом дискомфорте замените на жим перед собой.',
   },
   {
     id: 'ohp_smith',
@@ -3966,6 +4239,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['ohp', 'ohp_seated_bar'],
     cannotReplace: ['lateral_raise', 'face_pull'],
     technique: 'Скамья под углом 85°. Вертикальное движение. Контроль на всём протяжении.',
+    comments:
+      'Жим в Смите сидя стабильно нагружает дельты. Держите спину прижатой к спинке и не блокируйте локти рывком.',
   },
   {
     id: 'lateral_raise_v2',
@@ -3999,7 +4274,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_shoulders',
     canReplace: ['lateral_raise'],
     cannotReplace: ['ohp'],
-    technique: 'Трос за спиной. Тяга через сторону. Постоянное натяжение.',
+    technique:
+      'Встаньте боком к нижнему блоку, трос пропустите перед ногами и возьмите рукоятку дальней рукой. Отводите руку в сторону до уровня плеча, ведя локтем. Опустите медленно, сохраняя натяжение и не раскачивая корпус.',
+    comments:
+      'Трос за спиной даёт постоянное натяжение в средней дельте. Держите плечо опущенным и не поднимайте руку выше уровня плеча.',
   },
   {
     id: 'lateral_raise_single',
@@ -4016,7 +4294,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_shoulders',
     canReplace: ['lateral_raise'],
     cannotReplace: ['ohp'],
-    technique: 'Держитесь за опору, наклон ~15°. Чистые махи без читинга.',
+    technique:
+      'Возьмитесь свободной рукой за опору, наклонитесь чуть вперёд. Отводите гантель в сторону до уровня плеча, ведя локтем и не пожимая плечом. Опускайте медленно и без рывка; повторите другой рукой.',
+    comments:
+      'Махи одной рукой с опорой убирают читинг и помогают прочувствовать среднюю дельту. Вес лёгкий, амплитуда точная.',
   },
   {
     id: 'front_raise_db',
@@ -4032,7 +4313,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'front_delt_iso',
     canReplace: ['ohp'],
     cannotReplace: ['lateral_raise'],
-    technique: 'Попеременные или вместе. Хват сверху. До уровня плеч.',
+    technique:
+      'Встаньте прямо, гантели держите перед бёдрами хватом сверху. Поднимайте их перед собой до уровня плеч поочерёдно или вместе, не раскачивая корпус. Опускайте медленно, сохраняя контроль.',
+    comments:
+      'Махи перед собой нагружают переднюю дельту. Не поднимайте руки выше плеч и не используйте инерцию поясницы.',
   },
   {
     id: 'front_raise_cable',
@@ -4049,6 +4333,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['front_raise_db'],
     cannotReplace: ['lateral_raise'],
     technique: 'Нижний блок. Тяга перед собой прямыми руками. Постоянное натяжение.',
+    comments:
+      'Махи перед собой на блоке сохраняют натяжение в передней дельте. Корпус неподвижен, вес умеренный, без раскачки.',
   },
   {
     id: 'front_raise_plate',
@@ -4064,7 +4350,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'front_delt_iso',
     canReplace: ['front_raise_db'],
     cannotReplace: ['lateral_raise'],
-    technique: 'Блин в руках. Подъём прямыми руками до уровня глаз.',
+    technique:
+      'Возьмите блин перед собой хватом с боков. Поднимайте его прямыми руками до уровня глаз или плеч, сохраняя корпус вертикально. Опускайте под контролем, не прогибаясь в пояснице.',
+    comments:
+      'Подъём блина перед собой нагружает переднюю дельту и кор. Не раскачивайте снаряд и не запрокидывайте голову.',
   },
   {
     id: 'upright_row_bar',
@@ -4099,6 +4388,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['upright_row_bar', 'lateral_raise'],
     cannotReplace: ['ohp'],
     technique: 'Нижний блок, EZ-рукоять. Тяга вдоль тела. Постоянное натяжение.',
+    comments:
+      'Тяга к подбородку на блоке нагружает среднюю дельту и трапеции. Не поднимайте локти выше плеч и следите за комфортом в плече.',
   },
   {
     id: 'rear_delt_machine_v2',
@@ -4115,7 +4406,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_shoulders',
     canReplace: ['face_pull', 'rear_delt_fly'],
     cannotReplace: ['ohp', 'lateral_raise'],
-    technique: 'Грудь к спинке. Разведение рук назад. Сведение лопаток.',
+    technique:
+      'Сядьте лицом к груди к спинке тренажёра «обратная бабочка». Возьмите рукоятки и разведите руки назад, сводя лопатки. Вернитесь медленно, не теряя напряжения в задней дельте.',
+    comments:
+      'Обратная бабочка — безопасный вариант для задней дельты с опорой корпуса. Не тяните локтями слишком далеко назад и не поднимайте плечи.',
   },
   {
     id: 'cable_facepull_rope',
@@ -4132,7 +4426,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_shoulders',
     canReplace: ['face_pull'],
     cannotReplace: ['ohp', 'lateral_raise'],
-    technique: 'Верёвочная рукоять. Тяга к лицу с разворотом кистей.',
+    technique:
+      'Закрепите верёвку на верхнем блоке и возьмите её хватом сверху. Тяните рукоятку к лицу, разворачивая кисти и разводя локти в стороны. Вернитесь медленно, сохраняя натяжение и не наклоняясь назад.',
+    comments:
+      'Тяга к лицу с верёвкой укрепляет заднюю дельту и ромбовидные, помогает осанке. Локти ведите высоко, а вес подбирайте так, чтобы корпус оставался неподвижным.',
   },
   {
     id: 'lateral_raise_machine',
@@ -4150,6 +4447,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['lateral_raise', 'lateral_raise_cable'],
     cannotReplace: ['ohp'],
     technique: 'Локти под валики. Разведение в стороны. Идеально для изоляции.',
+    comments:
+      'Махи в тренажёре изолируют среднюю дельту без читинга. Держите плечи опущенными и работайте в комфортной амплитуде.',
   },
   {
     id: 'six_ways',
@@ -4165,7 +4464,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'delt_iso',
     canReplace: ['lateral_raise', 'front_raise_db'],
     cannotReplace: ['ohp'],
-    technique: 'Гантели внизу. 6 движений: вперёд, в стороны, вверх. Без отдыха.',
+    technique:
+      'Возьмите лёгкие гантели и опустите руки вниз вдоль корпуса. Выполните шесть подъёмов без отдыха: вперёд, в стороны и вверх, сменяя направление и контролируя инерцию. Не раскачивайте корпус и держите плечи опущенными.',
+    comments:
+      'Шесть направлений за один подход загружают все пучки дельты и дают плотный метаболический стимул. Вес берите лёгкий — важна чистая траектория, а не амплитуда через раскачку.',
   },
   {
     id: 'bradford_press',
@@ -4182,6 +4484,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['ohp'],
     cannotReplace: ['lateral_raise'],
     technique: 'Жим от груди, опускание за голову, жим обратно. Укороченная амплитуда.',
+    comments:
+      'Жим Брэдфорда нагружает дельты в укороченной амплитуде. Требует мобильности плеч; при дискомфорте замените на обычный жим.',
   },
 
   // ══ РУКИ — БИЦЕПС ══
@@ -4200,6 +4504,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_db', 'curl_ez'],
     cannotReplace: ['bench_bar', 'ohp'],
     technique: 'Локти у корпуса. Без раскачки. Полная амплитуда. Пиковое сокращение вверху.',
+    comments:
+      'Сгибание рук со штангой стоя — базовое для бицепса. Локти у корпуса, без раскачки, с пиковым сокращением вверху.',
   },
   {
     id: 'curl_ez',
@@ -4216,6 +4522,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_bar', 'curl_db'],
     cannotReplace: ['bench_bar', 'ohp'],
     technique: 'EZ-гриф снижает нагрузку на запястья. Разный хват = разный акцент.',
+    comments:
+      'EZ-гриф снижает нагрузку на запястья по сравнению с прямым. Держите локти неподвижными и контролируйте негатив.',
   },
   {
     id: 'curl_db_standing',
@@ -4232,6 +4540,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_bar', 'curl_ez'],
     cannotReplace: ['bench_bar', 'ohp'],
     technique: 'Попеременные или одновременные. Супинация кисти. Задержка вверху 1 сек.',
+    comments:
+      'Сгибание рук с гантелями стоя позволяет развернуть кисть и включить бицепс. Не подбрасывайте вес корпусом.',
   },
   {
     id: 'curl_hammer',
@@ -4248,6 +4558,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_db_standing'],
     cannotReplace: ['bench_bar', 'ohp'],
     technique: 'Нейтральный хват (ладони друг к другу). Акцент на брахиалис и предплечья.',
+    comments:
+      'Молотковые сгибания с нейтральным хватом нагружают брахиалис и предплечья. Локти держите у корпуса, без раскачки.',
   },
   {
     id: 'curl_concentration',
@@ -4264,6 +4576,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_db_standing'],
     cannotReplace: ['bench_bar', 'ohp'],
     technique: 'Локоть у внутренней части бедра. Изолированное сгибание. Пиковое сокращение.',
+    comments:
+      'Концентрированный подъём изолирует бицепс и даёт пиковое сокращение. Локоть зафиксирован, корпус не помогает.',
   },
   {
     id: 'curl_incline',
@@ -4279,7 +4593,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'bicep_iso',
     canReplace: ['curl_db_standing'],
     cannotReplace: ['bench_bar', 'ohp'],
-    technique: 'Скамья 45°. Руки свисают — растяжение бицепса. Без рывков.',
+    technique:
+      'Сядьте на наклонную скамью, руки с гантелями опустите вниз. Сгибайте руки, не отрывая плечи от скамьи и не помогая корпусом. Опускайте медленно до полного растяжения бицепса, без рывков внизу.',
+    comments:
+      'Наклонная скамья растягивает бицепс в нижней точке. Работайте с умеренным весом: резкое разгибание в растянутой позиции перегружает локоть.',
   },
   {
     id: 'curl_spider',
@@ -4296,6 +4613,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_ez'],
     cannotReplace: ['bench_bar', 'ohp'],
     technique: 'Локти на подушке. Полная амплитуда. Не опускайте резко вниз!',
+    comments:
+      'Сгибание на скамье Скотта с EZ-грифом изолирует бицепс. Не опускайте снаряд резко вниз — контролируйте негатив.',
   },
   {
     id: 'curl_spider_db',
@@ -4312,6 +4631,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_spider'],
     cannotReplace: ['bench_bar', 'ohp'],
     technique: 'Одной рукой поочерёдно. Лучшая связь с мышцей. Исправляет дисбаланс.',
+    comments:
+      'Одностороннее сгибание на скамье Скотта улучшает связь с мышцей. Повторяйте поочерёдно и не разворачивайте корпус.',
   },
   {
     id: 'curl_cable',
@@ -4328,6 +4649,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_bar', 'curl_ez'],
     cannotReplace: ['bench_bar', 'ohp'],
     technique: 'Нижний блок, прямой или EZ гриф. Постоянное натяжение по всей амплитуде.',
+    comments:
+      'Сгибание на нижнем блоке сохраняет постоянное натяжение в бицепсе. Держите локти у корпуса и не отклоняйтесь назад.',
   },
   {
     id: 'curl_cable_high',
@@ -4344,6 +4667,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_db_standing'],
     cannotReplace: ['bench_bar', 'ohp'],
     technique: 'Стоя между двумя верхними блоками. Руки как двойной бицепс. Сгибание к голове.',
+    comments:
+      'Сгибание на верхнем блоке даёт пиковое сокращение бицепса. Руки двигаются к голове, корпус остаётся на месте.',
   },
   {
     id: 'curl_21s',
@@ -4360,6 +4685,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_bar', 'curl_ez'],
     cannotReplace: ['bench_bar', 'ohp'],
     technique: '7 повторений в нижней половине, 7 в верхней, 7 полных. Жёсткий пампинг!',
+    comments:
+      '21-е сгибание добивает бицепс за счёт высокого объёма и пампа. Вес лёгкий, амплитуда контролируемая; не гонитесь за числом подходов.',
   },
   {
     id: 'curl_reverse',
@@ -4376,6 +4703,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_hammer'],
     cannotReplace: ['bench_bar', 'curl_bar'],
     technique: 'Хват сверху. Локти у корпуса. Работает предплечье и брахирадиалис.',
+    comments:
+      'Обратное сгибание нагружает брахирадиалис и разгибатели предплечья. Хват сверху, вес умеренный, без раскачки корпусом.',
   },
   {
     id: 'curl_wrist',
@@ -4392,6 +4721,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: ['bench_bar', 'ohp'],
     technique: 'Предплечья на коленях. Только движение кистями вверх-вниз. Высокоповторка (15-20).',
+    comments:
+      'Сгибание запястий сидя развивает сгибатели предплечья. Двигаются только кисти; работает в высоком числе повторений.',
   },
   {
     id: 'curl_wrist_reverse',
@@ -4408,6 +4739,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: ['bench_bar', 'ohp'],
     technique: 'Предплечья на коленях, хват сверху. Разгибание кистей. Лёгкий вес!',
+    comments:
+      'Разгибание запястий со штангой укрепляет разгибатели. Берите лёгкий вес и не разгибайте кисти рывком — запястье легко перегрузить.',
   },
 
   // ══ РУКИ — ТРИЦЕПС ══
@@ -4428,6 +4761,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['dips_chest', 'bench_dips'],
     cannotReplace: ['fly_db', 'cable_fly'],
     technique: 'Локти вдоль тела. Без наклона. Вертикальное опускание. Чистый трицепс.',
+    comments:
+      'Отжимания на брусьях с вертикальным корпусом акцентируют трицепс. Опускайтесь в комфортной амплитуде; при боли в плече используйте гравитрон или резину.',
   },
   {
     id: 'bench_dips',
@@ -4446,6 +4781,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['dips_tricep'],
     cannotReplace: ['ohp', 'bench_bar'],
     technique: 'Руки на скамье сзади. Ноги на полу или на скамье. Опускание до 90° в локтях.',
+    comments:
+      'Обратные отжимания от скамьи — доступный вариант для трицепса. Держите локти назад и не проваливайте плечи вперёд; ноги можно согнуть для облегчения.',
   },
   {
     id: 'tricep_pushdown_rope',
@@ -4462,6 +4799,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['tricep_pushdown_bar'],
     cannotReplace: ['bench_bar', 'dips_tricep'],
     technique: 'Верёвочная рукоять. Разгибание с разворотом кистей наружу внизу.',
+    comments:
+      'Разгибание с верёвкой разворачивает кисти и акцентирует латеральную головку. Локти прижаты, без помощи корпусом.',
   },
   {
     id: 'tricep_pushdown_bar',
@@ -4478,6 +4817,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['tricep_pushdown_rope'],
     cannotReplace: ['bench_bar', 'dips_tricep'],
     technique: 'Локти у корпуса. Только движение предплечий. Не наклоняйтесь корпусом!',
+    comments:
+      'Разгибание с прямым грифом изолирует трицепс. Локти у корпуса, вес умеренный; не наклоняйтесь вперёд всем телом.',
   },
   {
     id: 'tricep_pushdown_single',
@@ -4494,6 +4835,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['tricep_pushdown_rope'],
     cannotReplace: ['bench_bar', 'dips_tricep'],
     technique: 'Обратный хват. Одна рука. Исправляет дисбаланс. Лучшая связь с мышцей.',
+    comments:
+      'Одностороннее разгибание на блоке выравнивает силу трицепсов. Держите локоть неподвижным и не разворачивайте корпус.',
   },
   {
     id: 'tricep_overhead_rope',
@@ -4510,6 +4853,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['french_press_bar'],
     cannotReplace: ['bench_bar', 'dips_tricep'],
     technique: 'Спиной к блоку. Руки над головой, разгибание. Акцент на длинную головку.',
+    comments:
+      'Французский жим на блоке растягивает длинную головку трицепса. Следите за локтями: они направлены вперёд и не разводятся широко.',
   },
   {
     id: 'french_press_bar',
@@ -4525,7 +4870,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'tricep_iso',
     canReplace: ['french_press_db'],
     cannotReplace: ['bench_bar', 'dips_tricep'],
-    technique: 'Штанга узким хватом. Опускание ко лбу. Локти зафиксированы.',
+    technique:
+      'Лягте на скамью, штангу возьмите узким хватом над головой. Сгибая локти, опускайте гриф ко лбу или за голову, держа локти на месте. Разогните руки, не разводя локти в стороны и не отбивая вес.',
+    comments:
+      'Французский жим лёжа акцентирует длинную головку трицепса. Держите локти уже плеч и опускайте гриф под контролем; при боли в локтях уменьшите амплитуду.',
   },
   {
     id: 'french_press_db',
@@ -4542,6 +4890,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['french_press_bar'],
     cannotReplace: ['bench_bar', 'dips_tricep'],
     technique: 'Гантель в руке. Разгибание над головой или лёжа. Локти неподвижны.',
+    comments:
+      'Французский жим с гантелью нагружает длинную головку трицепса. Держите локоть на месте и опускайте вес под контролем.',
   },
   {
     id: 'kickback_v2',
@@ -4558,6 +4908,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['tricep_pushdown_single'],
     cannotReplace: ['bench_bar', 'dips_tricep'],
     technique: 'Наклон 45°. Локоть зафиксирован. Разгибание до прямой руки. Задержка 1 сек.',
+    comments:
+      'Разгибание руки в наклоне изолирует трицепс. Зафиксируйте плечо и не используйте инерцию корпуса; задержитесь в верхней точке.',
   },
   {
     id: 'kickback_cable',
@@ -4573,7 +4925,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'tricep_iso',
     canReplace: ['kickback'],
     cannotReplace: ['bench_bar', 'dips_tricep'],
-    technique: 'Нижний блок. Наклон 45°. Постоянное натяжение.',
+    technique:
+      'Встаньте лицом к нижнему блоку, наклонитесь вперёд и прижмите локоть к корпусу. Разгибайте руку назад до полного выпрямления, чувствуя трицепс. Вернитесь медленно, не двигая плечом и корпусом.',
+    comments:
+      'Разгибание на блоке в наклоне даёт постоянное натяжение в трицепсе. Держите плечо неподвижным и не используйте инерцию корпуса.',
   },
   {
     id: 'skullcrusher',
@@ -4589,7 +4944,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'tricep_iso',
     canReplace: ['french_press_bar'],
     cannotReplace: ['bench_bar', 'dips_tricep'],
-    technique: 'Гриф ко лбу. Локти вертикально. Без разведения локтей!',
+    technique:
+      'Лягте на скамью, возьмите EZ-гриф узким хватом и поднимите над грудью. Сгибая локти, опускайте гриф ко лбу, удерживая локти на месте. Разогните руки вверх без разведения локтей и резкого выпрямления.',
+    comments:
+      'Разгибание EZ-грифа нагружает все головки трицепса. Держите локти вертикально; если они расходятся, уменьшите вес и амплитуду.',
   },
   {
     id: 'diamond_pushup',
@@ -4605,7 +4963,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'tricep_iso',
     canReplace: ['bench_dips', 'dips_tricep'],
     cannotReplace: ['bench_bar', 'ohp'],
-    technique: 'Руки вместе, пальцы образуют алмаз. Локти вдоль тела.',
+    technique:
+      'Примите упор лёжа, сведите кисти под грудью так, чтобы большие и указательные пальцы образовали ромб. Опускайтесь, прижимая локти к корпусу. Выжмитесь вверх, сохраняя прямое тело и не прогибая поясницу.',
+    comments:
+      'Алмазные отжимания смещают нагрузку на трицепс. Если запястья или локти устают, выполняйте вариант с колен или с опорой рук на платформу.',
   },
   {
     id: 'close_grip_bench',
@@ -4623,6 +4984,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['dips_tricep', 'bench_bar'],
     cannotReplace: ['cable_fly', 'fly_db'],
     technique: 'Хват на ширине плеч. Локти вдоль тела. Опускание на нижнюю часть груди.',
+    comments:
+      'Жим узким хватом — компаунд для трицепса и внутренней груди. Локти вдоль корпуса, хват комфортный для запястий.',
   },
 
   // ══ КОР — ДОПОЛНИТЕЛЬНЫЕ ══
@@ -4641,6 +5004,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: ['deadlift', 'squat_bar'],
     technique: 'Поясница прижата. Скручивание — не подъём корпуса! Грудью к тазу.',
+    comments:
+      'Скручивания на полу нагружают верхнюю часть пресса. Округляйте спину и подтягивайте грудную клетку к тазу, не тяните голову руками.',
   },
   {
     id: 'crunch_reverse',
@@ -4656,7 +5021,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'ab_iso',
     canReplace: ['crunch'],
     cannotReplace: ['deadlift', 'squat_bar'],
-    technique: 'Колени согнуты. Подъём таза скручиванием. Не махи ногами!',
+    technique:
+      'Лягте на спину, колени согните и поднимите. Подтяните колени к груди, скручивая таз и отрывая поясницу от пола. Опустите ноги медленно, не бросая их и не раскачивая корпус.',
+    comments:
+      'Обратные скручивания акцентируют нижнюю часть прямой мышцы живота. Двигайтесь тазом, а не махами ног; при дискомфорте в шее держите голову на полу.',
   },
   {
     id: 'crunch_bicycle',
@@ -4673,6 +5041,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['crunch'],
     cannotReplace: ['deadlift', 'squat_bar'],
     technique: 'Попеременное касание локтем колена. Противоположная нога выпрямляется.',
+    comments:
+      '«Велосипед» нагружает косые и прямую мышцу живота. Касание локтя и противоположного колена — медленно, без рывков и напряжения шеи.',
   },
   {
     id: 'leg_raise',
@@ -4690,6 +5060,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['crunch_reverse'],
     cannotReplace: ['deadlift', 'squat_bar'],
     technique: 'Поясница прижата к полу. Медленный подъём и опускание. Не отрывайте поясницу!',
+    comments:
+      'Подъём ног лёжа акцентирует нижний пресс. Держите поясницу прижатой к полу и опускайте ноги медленно, не бросая.',
   },
   {
     id: 'leg_raise_hanging',
@@ -4758,6 +5130,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['plank'],
     cannotReplace: ['deadlift', 'squat_bar'],
     technique: 'На локте. Тело прямое. Не провисайте таз. Начните с 20 секунд на сторону.',
+    comments:
+      'Боковая планка укрепляет косые и стабильность плеча. Держите тело одной линией, не проваливайте таз; начинайте с коротких удержаний.',
   },
   {
     id: 'russian_twist_v2',
@@ -4774,6 +5148,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['crunch_bicycle'],
     cannotReplace: ['deadlift', 'squat_bar'],
     technique: 'Сидя, ноги приподняты. Поворот корпуса в стороны. Можно с блином.',
+    comments:
+      'Скручивания сидя нагружают косые мышцы. Поворачивайте корпус, а не только руки; при боли в пояснице выполняйте без веса.',
   },
   {
     id: 'ab_wheel_v2',
@@ -4790,6 +5166,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['crunch'],
     cannotReplace: ['deadlift', 'squat_bar'],
     technique: 'Стоя на коленях. Выкатывание вперёд. Не прогибайте спину! Мощнейшее упражнение.',
+    comments:
+      'Ролик для пресса — сильное упражнение на антиэкстензию. Работайте в амплитуде, которую контролируете; при прогибе в пояснице остановитесь.',
   },
   {
     id: 'cable_crunch_v2',
@@ -4805,7 +5183,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'ab_iso',
     canReplace: ['crunch'],
     cannotReplace: ['deadlift', 'squat_bar'],
-    technique: 'Стоя на коленях. Скручивание вниз. Постоянное натяжение.',
+    technique:
+      'Встаньте на колени перед верхним блоком и возьмите верёвку у головы. Скручивайте корпус вниз, подтягивая локти к бёдрам и округляя спину, за счёт пресса. Возвращайтесь под контролем, не разгибаясь рывком и не уводя вес в руки.',
+    comments:
+      'Скручивания на блоке дают постоянное натяжение пресса. Двигайтесь позвоночником, а не тазом; вес подбирайте так, чтобы поясница не болела.',
   },
   {
     id: 'decline_crunch',
@@ -4822,6 +5203,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['crunch'],
     cannotReplace: ['deadlift', 'squat_bar'],
     technique: 'Угол 30-45°. Скручивание. Не отрывайте поясницу. Можно с блином.',
+    comments:
+      'Скручивания на наклонной скамье увеличивают амплитуду нагрузки на пресс. Не отрывайте поясницу и не тяните шею; вес добавляйте позже.',
   },
   {
     id: 'dead_bug_v2',
@@ -4838,6 +5221,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['plank'],
     cannotReplace: ['crunch'],
     technique: 'Лёжа на спине. Попеременное опускание руки и ноги. Поясница прижата.',
+    comments:
+      'Dead bug учит стабилизировать таз и поясницу. Двигайтесь медленно, прижимая поясницу к полу; не задерживайте дыхание.',
   },
   {
     id: 'bird_dog',
@@ -4854,6 +5239,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['dead_bug'],
     cannotReplace: ['deadlift'],
     technique: 'На четвереньках. Попеременное вытягивание руки и ноги. Баланс.',
+    comments:
+      'Bird dog улучшает координацию и стабильность корпуса. Вытягивайте руку и ногу без прогиба в пояснице и без разворота таза.',
   },
   {
     id: 'pallof_press_v2',
@@ -4870,6 +5257,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['plank_side'],
     cannotReplace: ['crunch', 'deadlift'],
     technique: 'Блок сбоку на уровне груди. Жим вперёд — сопротивление вращению.',
+    comments:
+      'Жим Паллофа тренирует антиротацию кора. Корпус остаётся квадратом, трос тянет вбок — не разворачивайтесь к блоку.',
   },
   {
     id: 'landmine_180',
@@ -4886,6 +5275,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['russian_twist'],
     cannotReplace: ['deadlift', 'squat_bar'],
     technique: 'Гриф в углу или лэндмайне. Повороты 180° с выпрямленными руками.',
+    comments:
+      'Лэндмайн-повороты развивают косые и вращательную мощность. Работайте корпусом и бёдрами, держите руки прямыми и спину нейтральной.',
   },
 
   // ══ ТЯЖЁЛАЯ АТЛЕТИКА ══
@@ -4904,6 +5295,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['deadlift', 'squat_bar'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Тяга + подрыв + подсед + приём. Требует техники! Начните с пустого грифа.',
+    comments:
+      'Power clean — соревновательное движение с высокой координацией. Начинайте с пустого грифа и осваивайте по фазам с тренером.',
   },
   {
     id: 'hang_clean',
@@ -4920,6 +5313,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['power_clean'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Старт выше колен (вис). Подрыв без первой тяги. Проще чем с пола.',
+    comments:
+      'Взятие с виса проще старта с пола и тренирует подрыв. Следите за нейтральной спиной и мягким приёмом штанги на грудь.',
   },
   {
     id: 'power_snatch',
@@ -4936,6 +5331,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['power_clean'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Широкий хват. Тяга + подрыв + приём над головой. Максимальная взрывная мощность.',
+    comments:
+      'Силовой рывок требует взрывной силы и техники. Вес умеренный, движение разбивайте на фазы; не работайте на усталости.',
   },
   {
     id: 'push_press_v2',
@@ -4952,6 +5349,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['ohp'],
     cannotReplace: ['lateral_raise'],
     technique: 'Подсед + толчок ногами + дожим руками. Больше веса чем в жиме стоя.',
+    comments:
+      'Жимовой толчок позволяет взять вес больше, чем жим стоя, используя ноги. Следите за нейтральной поясницей и контролем подседа.',
   },
   {
     id: 'push_jerk',
@@ -4968,6 +5367,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['push_press'],
     cannotReplace: ['lateral_raise'],
     technique: 'Подсед, толчок ногами, приём в полуприседе, вставание. Два подседа.',
+    comments:
+      'Толчок — олимпийское движение с двумя подседами. Начинайте с лёгкого веса и следите за вертикалью корпуса и фиксацией.',
   },
   {
     id: 'clean_pull_v2',
@@ -4984,6 +5385,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['deadlift'],
     cannotReplace: ['pulldown', 'seated_row'],
     technique: 'Тяга с подрывом без приёма на грудь. Развивает взрывную силу спины.',
+    comments:
+      'Толчковая тяга развивает взрывную силу спины и ног без приёма на грудь. Держите гриф близко к телу и спину нейтральной.',
   },
   {
     id: 'snatch_high_pull',
@@ -5000,6 +5403,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['clean_pull'],
     cannotReplace: ['pulldown', 'seated_row'],
     technique: 'Широкий хват. Мощная тяга с подрывом до уровня груди. Без приёма.',
+    comments:
+      'Высокая рывковая тяга тренирует подрыв и верх спины. Работайте с умеренным весом и не отклоняйтесь назад в финале.',
   },
   {
     id: 'kb_swing',
@@ -5017,6 +5422,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['rdl', 'good_morning'],
     cannotReplace: ['squat_bar', 'leg_press'],
     technique: 'Таз вперёд! Не руки поднимают гирю. Мах за счёт таза. Спина прямая.',
+    comments:
+      'Мах гирей — базовое упражнение на заднюю цепь. Движение идёт от таза, а не от рук; спина остаётся нейтральной.',
   },
   {
     id: 'kb_snatch',
@@ -5033,6 +5440,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['kb_swing'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Одной рукой. Мах + подрыв + фиксация над головой. Кардио и сила.',
+    comments:
+      'Рывок гири требует координации и крепкого хвата. Освойте мах и взятие отдельно, начинайте с лёгкой гири.',
   },
   {
     id: 'kb_clean',
@@ -5048,7 +5457,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'oly',
     canReplace: ['kb_swing'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Мах + взятие к плечу в одной руке. Попеременно.',
+    technique:
+      'Поставьте гирю перед собой, сделайте замах и подтяните её к плечу одной рукой. Держите гирю близко к корпусу и принимайте на расслабленную руку. Опустите под контролем и повторите другой рукой.',
+    comments:
+      'Взятие гири на грудь развивает взрывную силу и координацию. Освойте мах, не тяните гирю только рукой и следите за нейтральной спиной.',
   },
   {
     id: 'kb_tgu',
@@ -5065,6 +5477,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['plank'],
     cannotReplace: ['squat_bar', 'deadlift'],
     technique: 'Из положения лёжа с гирей вверху — встать и лечь обратно. 5 фаз. Медленно!',
+    comments:
+      'Турецкий подъём — медленное многофазное упражнение на стабильность плеча и кор. Двигайтесь по фазам, не спешите и не роняйте гирю.',
   },
 
   // ══ СТРОНГМЕН / ФУНКЦИОНАЛЬНЫЙ ТРЕНИНГ ══
@@ -5083,6 +5497,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['shrug_bar'],
     cannotReplace: ['squat_bar', 'leg_press'],
     technique: 'Две тяжёлые гантели/гири. Идите 20-50 метров. Спина прямая. Хват на пределе.',
+    comments:
+      'Прогулка фермера нагружает хват, трапеции и кор. Держите грудь вверх, шаг короткий; при потере осанки остановитесь.',
   },
   {
     id: 'yoke_walk',
@@ -5099,6 +5515,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['squat_bar', 'farmers_walk'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Коромысло на плечах. Короткие шаги. Спина прямая. Стабильность — ключ.',
+    comments:
+      'Ходьба с коромыслом — стронгмен-упражнение на всё тело. Короткие шаги, спина прямая, стабильность важнее скорости.',
   },
   {
     id: 'sled_push',
@@ -5115,6 +5533,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['leg_press'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Низкий старт. Мощный толчок. Короткие шаги. Отличное кондиционирование.',
+    comments:
+      'Толкание саней — кондиционная работа для ног и кор. Держите корпус под углом, шаг короткий, без рывков и потери техники.',
   },
   {
     id: 'sled_drag',
@@ -5130,7 +5550,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'strongman',
     canReplace: ['rdl', 'leg_curl'],
     cannotReplace: ['leg_ext'],
-    technique: 'Ходьба спиной вперёд или вперёд с тягой. Хват или пояс.',
+    technique:
+      'Закрепите канат или упряжь на санях. Идите спиной вперёд или лицом вперёд, переставляя ноги и удерживая корпус напряжённым. Не наклоняйтесь вперёд и не тяните только руками.',
+    comments:
+      'Тяга саней нагружает бицепс бедра и ягодицы при низком ударении. Держите шаг коротким и ровным; вес подбирайте по комфортной технике.',
   },
 
   // ══ РЕАБИЛИТАЦИЯ / ПРЕАБ ══
@@ -5150,6 +5573,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['face_pull'],
     cannotReplace: ['row_bar', 'deadlift'],
     technique: 'Резина перед собой. Разведение в стороны. Сведение лопаток. Отлично для разминки.',
+    comments:
+      'Разведение резины перед собой укрепляет заднюю дельту и ромбовидные. Отличная разминка для плеч; работайте без рывков.',
   },
   {
     id: 'band_facepull',
@@ -5167,6 +5592,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['face_pull', 'band_pullapart'],
     cannotReplace: ['row_bar', 'deadlift'],
     technique: 'Резина закреплена на уровне лица. Тяга к лицу с разворотом кистей.',
+    comments:
+      'Тяга резины к лицу укрепляет заднюю дельту и улучшает осанку. Локти высоко, кисти разворачиваются в конце движения.',
   },
   {
     id: 'band_walks',
@@ -5183,6 +5610,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['abductor'],
     cannotReplace: ['squat_bar', 'deadlift'],
     technique: 'Резина на щиколотках. Боковая ходьба. Активация ягодиц. Разминка перед ногами.',
+    comments:
+      'Ходьба с резиной активирует среднюю ягодичную. Делайте небольшие шаги в полуприседе, колени разведены, таз ровный.',
   },
   {
     id: 'clamshell',
@@ -5199,6 +5628,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['band_walks'],
     cannotReplace: ['squat_bar', 'deadlift'],
     technique: 'Лёжа на боку. Колени согнуты. Резина на бёдрах. Разведение коленей. Реабилитация.',
+    comments:
+      '«Раскладушка» включает среднюю ягодичную и стабилизирует таз. Двигайтесь медленно, не разворачивайте корпус назад.',
   },
   {
     id: 'thoracic_rotation',
@@ -5214,7 +5645,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'mobility',
     canReplace: [],
     cannotReplace: [],
-    technique: 'На четвереньках. Рука за голову. Ротация грудного отдела.',
+    technique:
+      'Встаньте на четвереньки, одну руку заведите за голову. Плавно разворачивайте грудь в сторону локтя, удерживая таз неподвижным. Задержитесь в комфортной амплитуде и вернитесь, затем повторите в другую сторону.',
+    comments:
+      'Ротация грудного отдела улучшает мобильность перед тренировками верха и кор. Двигайтесь медленно, не прогибайте поясницу и не давите через боль.',
   },
   {
     id: 'cat_cow',
@@ -5231,6 +5665,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: [],
     technique: 'Прогиб и округление спины. Плавно. Разминка/заминка позвоночника.',
+    comments:
+      'Кошка-корова — мягкая мобилизация позвоночника. Двигайтесь плавно в комфортной амплитуде, синхронизируя движение с дыханием.',
   },
   {
     id: 'hip_90_90',
@@ -5264,7 +5700,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'mobility',
     canReplace: [],
     cannotReplace: [],
-    technique: 'Резина натянута, сустав раскрывается. Для плеч, бёдер, голеностопа.',
+    technique:
+      'Закрепите резиновую ленту и расположите её так, чтобы она мягко тянула сустав в нужном направлении. Войдите в положение комфортного растяжения и дышите ровно, не доводя до боли. Двигайтесь медленно и не натягивайте ленту рывком.',
+    comments:
+      'Суставная тракция — подготовительное упражнение для мобильности плеча, бедра или голеностопа, а не силовое. Прекращайте при онемении или острой боли.',
   },
 
   // ══ КАРДИО / КОНДИЦИОНИРОВАНИЕ ══
@@ -5283,6 +5722,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: ['deadlift', 'squat_bar'],
     technique: 'Волны, удары, круги. 20-30 сек работы, 20-30 отдыха. Отличное кондиционирование.',
+    comments:
+      'Канаты дают интенсивную кардио-нагрузку на руки, плечи и кор. Работайте короткими интервалами и не задерживайте дыхание.',
   },
   {
     id: 'box_jump',
@@ -5300,6 +5741,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Мягкое приземление. Спрыгивание, не спускание. Тумба 50-75 см.',
+    comments:
+      'Прыжки на тумбу развивают взрывную силу ног. Приземляйтесь мягко, спрыгивайте с тумбы, не спускайтесь шагом; высоту подбирайте по силам.',
   },
   {
     id: 'depth_jump',
@@ -5315,7 +5758,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'plyo',
     canReplace: ['box_jump'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Шаг с высоты. При приземлении мгновенный прыжок вверх. Короткий контакт с полом.',
+    technique:
+      'Встаньте на невысокую устойчивую тумбу или бокс и сделайте короткий шаг вниз. Как только стопы коснулись пола, мгновенно выпрыгните вверх, минимизируя время контакта. Приземляйтесь мягко на всю стопу, сгибая колени и удерживая таз над ними.',
+    comments:
+      'Глубокий прыжок развивает реактивность и взрывную силу, но требует подготовленной стопы и колена. Начинайте с низкой высоты; качество короткого контакта важнее высоты прыжка.',
   },
   {
     id: 'burpee',
@@ -5333,6 +5779,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: [],
     technique: 'Присед + упор лёжа + отжимание + прыжок вверх. Полное упражнение.',
+    comments:
+      'Берпи — комплексное кардио-упражнение на всё тело. Выполняйте в контролируемом темпе и следите за нейтральной спиной в упоре.',
   },
   {
     id: 'mountain_climber',
@@ -5349,6 +5797,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['burpee'],
     cannotReplace: ['squat_bar', 'deadlift'],
     technique: 'В упоре лёжа. Попеременное подтягивание коленей к груди. Быстрый темп.',
+    comments:
+      '«Горный альпинист» сочетает кардио и стабильность кора. Держите таз на одном уровне и не поднимайте ягодицы высоко.',
   },
   {
     id: 'jump_squat',
@@ -5364,7 +5814,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'plyo',
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Глубокий присед + мощный прыжок. Мягкое приземление.',
+    technique:
+      'Встаньте на ширине плеч, присядьте в полуприсед или глубже. Мощно выпрыгните вверх, полностью разгибая ноги и помогая руками. Приземляйтесь мягко на всю стопу, сгибая колени и сохраняя равновесие.',
+    comments:
+      'Прыжки из приседа развивают взрывную силу ног и ягодиц. Приземление должно быть тихим; при боли в коленях уменьшите глубину приседа или прекратите.',
   },
   {
     id: 'skater_jump',
@@ -5380,7 +5833,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'cardio',
     canReplace: ['burpee'],
     cannotReplace: ['squat_bar', 'leg_press'],
-    technique: 'Прыжок в сторону + приземление на одну ногу. Попеременно.',
+    technique:
+      'Встаньте на одну ногу, слегка присядьте и прыгните в сторону. Приземлитесь на другую ногу, сгибая колено и удерживая равновесие, затем прыгните обратно. Держите колено над стопой и не заваливайте его внутрь.',
+    comments:
+      'Прыжки конькобежца тренируют боковую мощность и стабильность колена. Начинайте с коротких прыжков и мягкого приземления; не выполняйте на усталых ногах.',
   },
 
   // ═══════════════════════════════════
@@ -5404,6 +5860,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['bench_bar'],
     cannotReplace: ['fly_db', 'pec_deck'],
     technique: 'Хват на 2-3 ладони шире плеч. Укороченная амплитуда. Акцент на внешнюю часть груди.',
+    comments:
+      'Широкий жим акцентирует внешнюю часть груди, но повышает нагрузку на плечи. Умеренный вес и комфортная амплитуда важнее рекорда.',
   },
   {
     id: 'dumbbell_pullover',
@@ -5421,6 +5879,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['fly_db'],
     cannotReplace: ['bench_bar', 'dips_chest'],
     technique: 'Лёжа поперёк скамьи. Гантель над грудью. Опускание за голову с чуть согнутыми локтями. Растяжение.',
+    comments:
+      'Пуловер с гантелью растягивает грудь и широчайшие. Двигайтесь под контролем, не переразгибайте плечо и держите локти слегка согнутыми.',
   },
   {
     id: 'cable_iron_cross',
@@ -5438,6 +5898,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['fly_db', 'cable_fly'],
     cannotReplace: ['bench_bar'],
     technique: 'Обе руки отведены назад. Мощное сведение вперёд крест-накрест. Постоянное натяжение.',
+    comments:
+      'Железный крест даёт сильное сведение и постоянное натяжение груди. Работайте без рывков, корпус зафиксирован.',
   },
   {
     id: 'band_fly',
@@ -5455,6 +5917,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['fly_db'],
     cannotReplace: ['bench_bar'],
     technique: 'Резина за спиной. Сведение рук перед собой. Отлично для дома или разминки.',
+    comments:
+      'Разводка с резиной удобна для дома и разминки. Сводите руки перед собой под контролем, не разводя их за линию плеч.',
   },
   {
     id: 'squeeze_press',
@@ -5471,7 +5935,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['bench_db'],
     cannotReplace: ['fly_db', 'cable_fly'],
-    technique: 'Гантели сжаты вместе. Жим вверх сохраняя контакт. Максимальная активация внутренней части.',
+    technique:
+      'Лягте на скамью и прижмите гантели друг к другу над грудью. Опускайте снаряды к середине груди, непрерывно давя ладонями друг в друга. Выжимайте вверх, сохраняя сжатие и не разводя гантели в стороны.',
+    comments:
+      'Постоянное сжатие усиливает ощущение работы внутренней части груди, но не отменяет базовый жим. Не жертвуйте контролем и амплитудой ради максимального веса.',
   },
 
   // ══ СПИНА — ЕЩЁ ══
@@ -5490,7 +5957,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'vertical_pull',
     canReplace: ['pullup'],
     cannotReplace: ['seated_row'],
-    technique: 'Тяга к одной руке, вторая выпрямляется в сторону. Попеременно.',
+    technique:
+      'Возьмитесь за перекладину хватом шире плеч и подтягивайтесь к одной руке, выпрямляя другую в сторону. Задержитесь у верхней точки, чувствуя нагрузку на рабочей стороне, и опуститесь контролируемо. Повторите в другую сторону, не раскачивая корпус.',
+    comments:
+      'Подтягивания лучника — продвинутый односторонний вариант для широчайших и контроля лопаток. Если не хватает силы, выполняйте подтягивания с помощью резины или на гравитроне.',
   },
   {
     id: 'pullup_typewriter',
@@ -5508,6 +5978,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['pullup_archer'],
     cannotReplace: ['seated_row'],
     technique: 'Голова движется горизонтально от одной руки к другой. Ноги неподвижны.',
+    comments:
+      'Печатная машинка — продвинутый односторонний вариант подтягиваний. Требует силы и контроля; держите ноги неподвижно и не раскачивайтесь.',
   },
   {
     id: 'pulldown_behind',
@@ -5525,6 +5997,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['pulldown'],
     cannotReplace: ['row_bar', 'seated_row'],
     technique: 'Тяга широким хватом за голову. Только при хорошей мобильности плеч! Риск импинджмента.',
+    comments:
+      'Тяга за голову требует хорошей мобильности плеч и несёт риск импинджмента. Безопаснее выполнять тягу к груди; при тяге за голову не берите вес выше комфортного.',
   },
   {
     id: 'lat_pulldown_mag',
@@ -5542,6 +6016,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['pulldown'],
     cannotReplace: ['seated_row', 'face_pull'],
     technique: 'Специальная рукоять MAG. Нейтральный хват разной ширины. Эргономично для плеч.',
+    comments:
+      'Рукоять MAG grip эргономична для плеч и даёт нейтральный хват. Тяните к груди, не отклоняясь назад и не раскачивая вес.',
   },
   {
     id: 'row_seal',
@@ -5560,6 +6036,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     cannotReplace: ['pulldown'],
     technique:
       'Лёжа лицом вниз на высокой скамье. Гантели/штанга висят. Тяга к скамье. Чистая спина без нагрузки на поясницу.',
+    comments:
+      'Seal row изолирует спину без нагрузки на поясницу. Тяните вес к скамье, сводя лопатки; не отрывайте грудь от опоры.',
   },
   {
     id: 'row_cable_wide',
@@ -5576,7 +6054,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_pull',
     canReplace: ['seated_row'],
     cannotReplace: ['pulldown'],
-    technique: 'Широкий гриф. Тяга к животу. Акцент на ромбовидные.',
+    technique:
+      'Сядьте за горизонтальный блок, возьмите широкую рукоятку. Тяните её к животу, разводя локти в стороны и сводя лопатки. Верните рукоятку медленно, не наклоняясь вперёд и не раскачивая корпус.',
+    comments:
+      'Широкий хват в горизонтальной тяге смещает акцент на центр спины и ромбовидные. Держите корпус вертикально и не тяните вес руками без сведения лопаток.',
   },
   {
     id: 'row_cable_single',
@@ -5594,6 +6075,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['row_db'],
     cannotReplace: ['pulldown'],
     technique: 'Нижний блок. Тяга одной рукой к поясу. Разворот корпуса для лучшего сокращения.',
+    comments:
+      'Тяга блока одной рукой даёт большую амплитуду и контроль широчайшей. Разворот корпуса допустим, но без рывков и раскачки.',
   },
   {
     id: 'row_landmine',
@@ -5611,6 +6094,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['row_db', 'row_meadows'],
     cannotReplace: ['pulldown'],
     technique: 'Гриф в лэндмайне. Тяга одной рукой к бедру. Нейтральный хват.',
+    comments:
+      'Тяга лэндмайн одной рукой удобна для спины и плеча. Тяните гриф к бедру, сохраняя нейтральную спину и стабильный таз.',
   },
   {
     id: 'kelso_shrug',
@@ -5627,6 +6112,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['shrug_db'],
     cannotReplace: ['deadlift'],
     technique: 'Наклон 45°. Отведение лопаток назад + шраг. Акцент на среднюю часть трапеций.',
+    comments:
+      'Шраги Келсо нагружают среднюю трапецию и ромбовидные. Отводите лопатки назад и поднимайте плечи без рывков.',
   },
   {
     id: 'yates_row',
@@ -5644,6 +6131,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['row_bar'],
     cannotReplace: ['pulldown'],
     technique: 'Хват снизу, наклон ~60°. Тяга к низу живота. Меньше нагрузки на поясницу.',
+    comments:
+      'Тяга Йейтса обратным хватом смещает акцент на широчайшие и трапеции. Угол наклона умеренный, спина прямая, гриф тянется к низу живота.',
   },
   {
     id: 'pullover_bar',
@@ -5661,6 +6150,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['straight_pull', 'dumbbell_pullover'],
     cannotReplace: ['deadlift', 'row_bar'],
     technique: 'Лёжа на скамье. Штанга над грудью, опускание за голову с прямыми руками.',
+    comments:
+      'Пуловер со штангой растягивает широчайшие и грудь. Двигайтесь медленно, локти слегка согнуты; не перегружайте плечи большим весом.',
   },
   {
     id: 'chinup_weighted',
@@ -5698,7 +6189,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Гриф на задних дельтах. Больше наклона чем high bar. Для максимальных весов.',
+    technique:
+      'Положите гриф низко на задние дельты и сведите лопатки. Сядьте глубже, наклоняя корпус вперёд и отводя таз назад, колени разводите по носкам. Вставайте за счёт бёдер и спины, сохраняя жёсткий кор и нейтральную поясницу.',
+    comments:
+      'Низкий гриф увеличивает рычаг задней цепи и снижает требования к мобильности голеностопа. Нужны хорошая техника и крепкая спина; при боли в плече или пояснице вернитесь к высокому грифу.',
   },
   {
     id: 'squat_pause',
@@ -5715,7 +6209,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'В нижней точке пауза 2-3 секунды. Мощный подъём без отбива.',
+    technique:
+      'Со штангой на спине опуститесь в присед. В нижней точке сделайте паузу без отбива, сохраняя жёсткий кор и колени по носкам. Поднимитесь мощно и контролируемо, не теряя нейтральную спину.',
+    comments:
+      'Присед с паузой развивает силу из нижней точки и учит контролю глубины. Вес ниже рабочего; не садитесь глубже, чем позволяет техника.',
   },
   {
     id: 'squat_tempo',
@@ -5732,7 +6229,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: '5 сек опускание, 3 сек пауза внизу, взрыв вверх. Контроль и гипертрофия.',
+    technique:
+      'С грифом на спине опускайтесь медленно в течение нескольких секунд, затем сделайте паузу внизу. Вставайте мощно, но под контролем, не отбивая от дна. Корпус жёсткий, колени идут по носкам, пятки не отрываются от пола.',
+    comments:
+      'Темповой присед усиливает контроль и время под нагрузкой, хорошо подходит для гипертрофии. Вес снижайте: медленный негатив делает ту же нагрузку существенно тяжелее.',
   },
   {
     id: 'squat_anderson',
@@ -5749,7 +6249,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Штанга на упорах внизу. Старт с мёртвой точки. Развивает взрывную силу.',
+    technique:
+      'Установите штангу на низкие упоры и присядьте под неё до полного сгибания ног. Стартуйте без инерции, мощно выжимаясь вверх через всю стопу. Сделайте паузу на упорах между повторами и не «прыгайте» в начале движения.',
+    comments:
+      'Присед Андерсона убирает растяжение и учит стартовать из мёртвой точки. Это тяжёлое упражнение для продвинутых — начинайте с умеренных весов и страхуйте спину.',
   },
   {
     id: 'squat_box',
@@ -5767,6 +6270,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext'],
     technique: 'Ящик ниже параллели. Садитесь на ящик с контролем. Взрыв вверх.',
+    comments:
+      'Присед на ящик учит контролируемо садиться и взрывно вставать. Не отбивайтесь от ящика и держите колени по носкам.',
   },
   {
     id: 'squat_overhead',
@@ -5783,7 +6288,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext', 'leg_curl'],
-    technique: 'Штанга над головой. Мобильность плеч и таза обязательна.',
+    technique:
+      'Поднимите штангу над головой на прямые руки, локти зафиксированы. Приседайте глубоко, удерживая корпус вертикально и гриф над серединой стопы. Поднимайтесь через всю стопу, не теряя равновесия и не прогибаясь.',
+    comments:
+      'Оверхед-присед требует мобильности плеч, голеностопа и кор. Начинайте с пустого грифа; при ограничении подвижности работайте у стены или с резиной.',
   },
   {
     id: 'deadlift_stiff_leg',
@@ -5801,6 +6309,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['rdl', 'good_morning'],
     cannotReplace: ['leg_curl'],
     technique: 'Носки на платформе 2-5 см. Увеличенная амплитуда — лучшее растяжение.',
+    comments:
+      'Мёртвая тяга на прямых ногах с платформы усиливает растяжение бицепса бедра. Движение идёт от таза, спина остаётся прямой.',
   },
   {
     id: 'leg_curl_lying',
@@ -5818,6 +6328,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['leg_curl_seated'],
     cannotReplace: ['squat_bar', 'deadlift'],
     technique: 'Валик под ахиллом. Плавное сгибание. Не отрывайте таз от скамьи.',
+    comments:
+      'Классическое сгибание ног лёжа в тренажёре: изолирует бицепс бедра и удобно для постепенного увеличения нагрузки. Следите, чтобы таз не отрывался от скамьи, а колени разгибались полностью и под контролем.',
   },
   {
     id: 'leg_ext_v2',
@@ -5835,6 +6347,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['leg_ext_single'],
     cannotReplace: ['squat_bar', 'leg_press'],
     technique: 'Валик на голеностопе. Медленное разгибание. Задержка вверху 1-2 сек. Не блокируйте колени.',
+    comments:
+      'Разгибание ног сидя изолирует квадрицепс. Задержитесь вверху и не блокируйте колени рывком; контролируйте негатив.',
   },
   {
     id: 'calf_raise_v2',
@@ -5852,6 +6366,7 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['calf_raise_standing'],
     cannotReplace: ['squat_bar', 'leg_press'],
     technique: 'Плечи под валики. Полная амплитуда. Растяжение 2 сек внизу, сжатие 1 сек вверху.',
+    comments: 'Подъём на носки в тренажёре нагружает икроножные. Работайте в полной амплитуде с паузой вверху и внизу.',
   },
   {
     id: 'leg_press_v2',
@@ -5868,6 +6383,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Поясница прижата. Ноги на ширине плеч. Полная амплитуда без отрыва поясницы.',
+    comments:
+      'Жим ногами нагружает ноги без осевой нагрузки на спину. Держите поясницу прижатой, а колени не заваливайте внутрь.',
   },
   {
     id: 'donkey_calf_raise_v2',
@@ -5885,6 +6402,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['calf_raise_donkey'],
     cannotReplace: ['squat_bar'],
     technique: 'Наклон 90°, пятки свисают. Максимальное растяжение икроножных.',
+    comments:
+      'Ослиные подъёмы на носки дают глубокое растяжение икроножных. Двигайтесь без резких отскоков, в полной амплитуде.',
   },
   {
     id: 'sissy_squat_weighted',
@@ -5902,6 +6421,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['leg_ext'],
     cannotReplace: ['squat_bar'],
     technique: 'Блин/гантель у груди. Сисси-присед с отягощением. Только для продвинутых.',
+    comments:
+      'Сисси-присед с весом — продвинутая изоляция квадрицепса. Начинайте без отягощения; при боли в колене или недостатке контроля прекратите.',
   },
   {
     id: 'pendulum_squat',
@@ -5919,6 +6440,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['squat_bar', 'hack_squat'],
     cannotReplace: ['leg_ext'],
     technique: 'Платформа движется по дуге. Нет нагрузки на поясницу. Чистые квадрицепсы.',
+    comments:
+      'Пендулум-присед даёт дуговую траекторию и стабильную нагрузку на квадрицепс. Держите поясницу прижатой и не отрывайтесь от спинки.',
   },
   {
     id: 'sumo_squat',
@@ -5936,6 +6459,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext'],
     technique: 'Ноги широко, носки наружу. Гантель/гиря между ног. Глубокий присед.',
+    comments:
+      'Присед сумо с отягощением акцентирует приводящие и ягодицы. Колени разводите по носкам, корпус вертикально, пятки на полу.',
   },
   {
     id: 'lunge_forward',
@@ -5952,6 +6477,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['lunge_walking'],
     cannotReplace: ['leg_ext'],
     technique: 'Шаг вперёд, оба колена 90°. Возврат в исходное. Попеременно.',
+    comments:
+      'Выпады вперёд — базовое упражнение для ног и равновесия. Контролируйте опускание, колено передней ноги над стопой.',
   },
   {
     id: 'lunge_forward_db',
@@ -5967,7 +6494,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'lunge',
     canReplace: ['lunge_forward', 'lunge_walking_db'],
     cannotReplace: ['leg_ext'],
-    technique: 'Гантели в руках. Контролируемый шаг. Медленное опускание.',
+    technique:
+      'Возьмите гантели, сделайте шаг вперёд и медленно опуститесь в выпад. Держите корпус вертикально, а колено передней ноги по носку. Вернитесь вверх через переднюю стопу и повторите другой ногой.',
+    comments:
+      'Выпады вперёд с гантелями нагружают квадрицепс и ягодицы. Контролируйте опускание и не отталкивайтесь задней ногой; при дискомфорте в колене сократите амплитуду.',
   },
 
   // ══ ПЛЕЧИ — ЕЩЁ ══
@@ -6002,6 +6532,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['ohp', 'db_press'],
     cannotReplace: ['lateral_raise'],
     technique: 'Гантели на уровне плеч. Жим вверх. Немного больше стабилизации чем со штангой.',
+    comments:
+      'Жим гантелей стоя требует больше стабилизации, чем со штангой. Держите корпус жёстким и не прогибайтесь в пояснице.',
   },
   {
     id: 'lateral_raise_bent',
@@ -6018,7 +6550,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_shoulders',
     canReplace: ['lateral_raise', 'rear_delt_fly'],
     cannotReplace: ['ohp'],
-    technique: 'Наклон 30°. Махи вверх-в стороны ("Y"). Средняя + задняя дельты.',
+    technique:
+      'Наклонитесь вперёд с нейтральной спиной и опустите лёгкие гантели вниз. Разведите руки вверх и в стороны в форме буквы Y, ведя локтями и не пожимая плечами. Опускайте медленно, сохраняя напряжение в задней и средней дельте.',
+    comments:
+      'Подъёмы в наклоне по форме Y смещают акцент на среднюю и заднюю дельту. Берите лёгкий вес и не раскачивайте корпус — траектория важнее амплитуды.',
   },
   {
     id: 'lu_raise',
@@ -6035,7 +6570,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_shoulders',
     canReplace: ['lateral_raise', 'face_pull'],
     cannotReplace: ['ohp'],
-    technique: 'Взять гантели. Махи в стороны до уровня плеч, затем за спину (Lu raise). Комбинация.',
+    technique:
+      'Возьмите лёгкие гантели и поднимите руки в стороны до уровня плеч. Продолжите движение, уводя руки назад за спину в контролируемой дуге, затем вернитесь в исходное положение. Не выпрямляйте локти в замок и не прогибайте поясницу.',
+    comments:
+      'Lu raise объединяет боковые махи и работу задней дельты в одном движении. Вес минимальный: цель — контроль в крайних положениях, а не рекордная нагрузка.',
   },
   {
     id: 'cuban_press',
@@ -6052,6 +6590,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['face_pull'],
     cannotReplace: ['ohp'],
     technique: 'Тяга к подбородку → внешняя ротация → жим. 3 фазы. Профилактика плеча.',
+    comments:
+      'Кубинский жим — профилактика для ротаторной манжеты и дельт. Выполняйте с лёгкими гантелями, медленно и без боли.',
   },
   {
     id: 'hindu_pushup',
@@ -6067,7 +6607,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'vert_push',
     canReplace: ['ohp'],
     cannotReplace: ['lateral_raise'],
-    technique: 'Из "собаки мордой вниз" — нырок вперёд-вверх. Плиометрический элемент.',
+    technique:
+      'Начните из «собаки мордой вниз»: таз вверх, руки и ноги на полу. Плавно нырните грудью вперёд-вниз, прогибаясь в позвоночнике, затем вытолкнитесь обратно вверх. Двигайтесь без рывков и не проваливайте плечи.',
+    comments:
+      'Индийские отжимания сочетают мобильность плеча, грудного отдела и силовую работу. Выполняйте в комфортной амплитуде; при боли в плече или пояснице уменьшите глубину.',
   },
   {
     id: 'bent_arm_pullover_delt',
@@ -6084,6 +6627,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['front_raise_db'],
     cannotReplace: ['ohp'],
     technique: 'Лёжа, гантель над головой. Движение по дуге вверх. Изоляция передней дельты.',
+    comments:
+      'Пуловер на согнутых руках изолирует переднюю дельту. Двигайтесь плавно, не перегружайте плечо и не раскачивайте корпус.',
   },
   {
     id: 'cable_external_rotation',
@@ -6100,6 +6645,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['band_pullapart'],
     cannotReplace: ['ohp'],
     technique: 'Трос на уровне локтя. Локоть прижат к боку. Ротация кисти наружу. Профилактика.',
+    comments:
+      'Наружная ротация на блоке укрепляет ротаторную манжету. Локоть прижат к боку, вес лёгкий, движение медленное и контролируемое.',
   },
 
   // ══ РУКИ — ЕЩЁ ══
@@ -6117,7 +6664,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'bicep_iso',
     canReplace: ['curl_incline'],
     cannotReplace: ['curl_bar'],
-    technique: 'Скамья 45°. Максимальное растяжение бицепса внизу.',
+    technique:
+      'Сядьте на скамью с наклоном около 45°, возьмите гантели и опустите руки вниз. Сгибайте руки, не отрывая плечи от спинки и не раскачивая корпус. Опускайте медленно до полного растяжения бицепса.',
+    comments:
+      'Скамья 45° даёт хорошее растяжение длинной головки бицепса. Берите умеренный вес и избегайте резкого разгибания внизу.',
   },
   {
     id: 'curl_preacher',
@@ -6133,7 +6683,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'bicep_iso',
     canReplace: ['curl_spider'],
     cannotReplace: ['curl_bar'],
-    technique: 'Локти на подушке скамьи Ларри Скотта. Полная амплитуда.',
+    technique:
+      'Сядьте на скамью Скотта, локти зафиксируйте на подушке. Возьмите EZ-гриф хватом снизу и согните руки в полной амплитуде. Опустите гриф медленно, не разгибая локти рывком и не помогая корпусом.',
+    comments:
+      'Сгибание на скамье проповедника изолирует бицепс. Главное — контроль негатива; не сбрасывайте вес резко в нижней точке.',
   },
   {
     id: 'curl_wrist_db',
@@ -6150,6 +6703,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_wrist'],
     cannotReplace: ['curl_bar'],
     technique: 'Предплечье на скамье/колене. Сгибание кисти. Высокоповторка.',
+    comments:
+      'Сгибание запястий с гантелью нагружает сгибатели предплечья. Выполняйте в высоком числе повторений без рывков.',
   },
   {
     id: 'reverse_curl_cable',
@@ -6165,7 +6720,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'forearm_iso',
     canReplace: ['curl_reverse'],
     cannotReplace: ['curl_bar'],
-    technique: 'Прямой гриф, хват сверху. Постоянное натяжение.',
+    technique:
+      'Встаньте перед нижним блоком, возьмите прямую рукоятку хватом сверху. Согните руки, поднимая рукоятку к плечам, не разводя локти. Опускайте медленно, сохраняя натяжение троса.',
+    comments:
+      'Обратные сгибания на блоке нагружают брахирадиалис и предплечья. Держите хват сверху и не помогайте корпусом; вес берите умеренный.',
   },
   {
     id: 'wrist_roller',
@@ -6182,6 +6740,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_wrist'],
     cannotReplace: ['curl_bar'],
     technique: 'Валик с грузом на верёвке. Наматывание вращением запястий. Жжение гарантировано.',
+    comments:
+      'Наматывание верёвки на валик — интенсивная работа на предплечья. Вес умеренный; при жжении делайте паузу и не бросайте валик.',
   },
   {
     id: 'tow_hang',
@@ -6198,6 +6758,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['farmers_walk'],
     cannotReplace: ['curl_bar'],
     technique: 'Полотенце перекинуто через перекладину. Вис на полотенце. Хват на пределе.',
+    comments:
+      'Вис на полотенце через перекладину тренирует хват и предплечья. Начинайте с коротких удержаний; при боли в плечах или кистях прекратите.',
   },
   {
     id: 'tricep_kickback_cable',
@@ -6229,7 +6791,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'tricep_iso',
     canReplace: ['skullcrusher'],
     cannotReplace: ['dips_tricep'],
-    technique: 'Лёжа на скамье головой к блоку. Разгибание рук с верёвкой.',
+    technique:
+      'Лягте на скамью головой к блоку, возьмите верёвку или рукоятку над головой. Разгибайте руки вверх, удерживая локти на месте. Вернитесь под контролем, не разводя локти и не отбивая вес.',
+    comments:
+      'Разгибание на блоке лёжа даёт постоянное натяжение трицепсу. Следите за локтями: они должны оставаться направленными вперёд, а не в стороны.',
   },
   {
     id: 'tate_press',
@@ -6246,6 +6811,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['french_press_db'],
     cannotReplace: ['dips_tricep'],
     technique: 'Лёжа, гантели над грудью. Опускание к груди, локти в стороны.',
+    comments:
+      'Тейт-жим изолирует трицепс под необычным углом. Локти направляйте в стороны, вес умеренный; при дискомфорте в локте уменьшите амплитуду.',
   },
   {
     id: 'jm_press',
@@ -6262,6 +6829,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['close_grip_bench', 'skullcrusher'],
     cannotReplace: ['bench_bar'],
     technique: 'Гибрид жима узким хватом и французского жима. Гриф к шее-подбородку.',
+    comments:
+      'JM-жим — гибрид жима узким хватом и французского жима для трицепса. Требует контроля локтей; начинайте с лёгкого веса и страховки.',
   },
   {
     id: 'pinwheel_curl',
@@ -6278,6 +6847,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_hammer'],
     cannotReplace: ['curl_bar'],
     technique: 'Нейтральный хват. Подъём поперёк тела (diagonal). Уникальный угол.',
+    comments:
+      'Сгибание Pinwheel меняет угол нагрузки на брахиалис и бицепс. Поднимайте гантель поперёк тела без раскачки и наклона корпуса.',
   },
   {
     id: 'drag_curl',
@@ -6294,6 +6865,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_bar'],
     cannotReplace: ['curl_ez'],
     technique: 'Локти отведены назад. Гриф скользит вдоль тела. Акцент на длинную головку.',
+    comments:
+      'Драг-сгибание с отведёнными назад локтями акцентирует длинную головку бицепса. Гриф скользит вдоль тела, корпус неподвижен.',
   },
   {
     id: 'ring_bicep_curl',
@@ -6310,6 +6883,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_cable'],
     cannotReplace: ['curl_bar'],
     technique: 'Держась за кольца, сгибание рук. Нестабильность = больше активации.',
+    comments:
+      'Сгибание на кольцах добавляет нестабильность и активирует стабилизаторы. Держите локти на месте и не раскачивайтесь; начинайте с небольшого наклона.',
   },
   {
     id: 'ring_tricep_extension',
@@ -6325,7 +6900,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'tricep_iso',
     canReplace: ['dips_tricep'],
     cannotReplace: ['bench_bar'],
-    technique: 'Из положения планки на кольцах — разгибание рук к полной амплитуде.',
+    technique:
+      'Примите упор на кольцах или в планке на кольцах, локти направьте назад. Согните руки, опуская корпус под контролем, сохраняя жёсткий кор. Разогните локти до полного выпрямления, не разводя их в стороны.',
+    comments:
+      'Кольца добавляют нестабильность и требуют контроля плеча, поэтому нагрузка на трицепс выше, чем на брусьях. Держите кольца ближе к корпусу и не позволяйте им расходиться.',
   },
 
   // ══ КОР — ЕЩЁ ══
@@ -6344,6 +6922,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['cable_crunch'],
     cannotReplace: ['deadlift'],
     technique: 'На коленях перед верхним блоком. Скручивание вниз с верёвкой.',
+    comments:
+      'Скручивания на коленях у блока дают постоянное натяжение пресса. Двигайтесь позвоночником, а не тазом; вес подбирайте по контролю.',
   },
   {
     id: 'situp',
@@ -6359,7 +6939,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'ab_iso',
     canReplace: ['crunch'],
     cannotReplace: ['deadlift'],
-    technique: 'Полный подъём корпуса. Ноги закреплены. Не тяните шею!',
+    technique:
+      'Лягте на спину, колени согните, стопы зафиксируйте или поставьте на пол. Поднимите корпус к коленям за счёт пресса, не тяните шею руками. Опуститесь медленно, не бросая корпус на пол.',
+    comments:
+      'Подъём корпуса укрепляет прямую мышцу живота и сгибатели бедра. Не тяните голову вперёд и не делайте резких рывков; при боли в пояснице уменьшите амплитуду.',
   },
   {
     id: 'situp_weighted',
@@ -6375,7 +6958,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'ab_iso',
     canReplace: ['situp', 'crunch'],
     cannotReplace: ['deadlift'],
-    technique: 'Блин за головой или на груди. Полный подъём корпуса.',
+    technique:
+      'Лягте на спину, блин или гантель держите у груди или за головой. Поднимите корпус за счёт пресса, сохраняя шею нейтральной. Опуститесь медленно и не бросайте вес на пол.',
+    comments:
+      'Подъём корпуса с весом повышает нагрузку на пресс. Начинайте с лёгкого отягощения и контролируйте поясницу — не заменяйте работу пресса инерцией.',
   },
   {
     id: 'dragon_flag',
@@ -6392,6 +6978,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['ab_wheel'],
     cannotReplace: ['deadlift'],
     technique: 'Лёжа, хват за опору за головой. Подъём прямого тела. Опускание без прогиба. Легендарное упражнение!',
+    comments:
+      'Флаг дракона — продвинутое упражнение на весь кор. Начинайте с группировки и помощи ногами; поясница не должна прогибаться.',
   },
   {
     id: 'hollow_body_hold',
@@ -6408,6 +6996,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['plank'],
     cannotReplace: ['deadlift'],
     technique: 'Лёжа на спине. Руки и ноги прямые, оторваны от пола. Удержание 30-60 сек.',
+    comments:
+      'Удержание «лодочки» укрепляет глубокий кор и учит антиэкстензии. Если поясница отрывается, согните колени или уменьшите время удержания.',
   },
   {
     id: 'l_sit',
@@ -6423,7 +7013,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'core_stab',
     canReplace: ['leg_raise_hanging'],
     cannotReplace: ['crunch'],
-    technique: 'На брусьях или на полу. Ноги прямые перед собой. Удержание.',
+    technique:
+      'Упритесь руками в брусья или пол, выпрямите ноги перед собой. Поднимите таз и удерживайте тело в форме буквы L, сохраняя кор напряжённым. Опуститесь под контролем, не теряя плечи вниз.',
+    comments:
+      'L-сит — статическое упражнение на кор и сгибатели бедра. Начинайте с группировки или согнутых колен; при боли в плечах или запястьях используйте опору.',
   },
   {
     id: 'windshield_wiper',
@@ -6439,7 +7032,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'ab_iso',
     canReplace: ['russian_twist'],
     cannotReplace: ['deadlift'],
-    technique: 'Лёжа, руки в стороны. Ноги подняты вертикально. Опускание ног в стороны с контролем.',
+    technique:
+      'Лягте на спину, руки разведите в стороны для опоры, ноги поднимите вертикально. Опускайте прямые или слегка согнутые ноги в сторону, контролируя таз и поясницу. Вернитесь через центр и повторите в другую сторону без резких махов.',
+    comments:
+      '«Дворники» — продвинутая работа косых мышц и контроля таза. Если поясница отрывается от пола, уменьшите амплитуду или согните колени.',
   },
   {
     id: 'bear_crawl',
@@ -6456,6 +7052,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['plank'],
     cannotReplace: ['deadlift'],
     technique: 'На четвереньках, колени над полом. Ходьба вперёд-назад. Кор в напряжении.',
+    comments:
+      'Медвежья походка нагружает кор, плечи и координацию. Колени держите над полом, а спину ровной; двигайтесь без раскачки.',
   },
   {
     id: 'suitcase_carry',
@@ -6473,6 +7071,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['farmers_walk', 'pallof_press'],
     cannotReplace: ['deadlift'],
     technique: 'Одна тяжёлая гантель в руке. Ходьба с прямым корпусом. Анти-латеральное сгибание.',
+    comments:
+      'Чемоданная прогулка учит противостоять боковому наклону и укрепляет косые. Держите корпус ровным и не разворачивайте таз.',
   },
 
   // ══ ТЯЖЁЛАЯ АТЛЕТИКА — ЕЩЁ ══
@@ -6492,6 +7092,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['power_clean', 'push_jerk'],
     cannotReplace: ['leg_ext'],
     technique: 'Тяга + подрыв + подсед + толчок с груди в ножницы. Олимпийское двоеборье.',
+    comments:
+      'Толчок классический — сложное олимпийское двоеборье. Осваивайте с лёгким весом и тренером; не гонитесь за максимумом без техники.',
   },
   {
     id: 'snatch',
@@ -6509,6 +7111,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['power_snatch'],
     cannotReplace: ['leg_ext'],
     technique: 'Широкий хват. Тяга + подрыв + уход в сед + вставание над головой. Сложнейшее упражнение.',
+    comments:
+      'Рывок классический — сложнейшее соревновательное движение. Начинайте с пустого грифа, осваивайте фазы и работайте с тренером.',
   },
   {
     id: 'front_squat_clean_grip',
@@ -6526,6 +7130,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['front_squat'],
     cannotReplace: ['leg_ext'],
     technique: 'Штанга на передних дельтах, хват как в толчке. Вертикальный корпус.',
+    comments:
+      'Фронтальный присед с чистым хватом тренирует стойку для взятия на грудь. Локти высоко, корпус вертикально; при дискомфорте в плечах работайте со скрещёнными руками.',
   },
   {
     id: 'jerk_dip',
@@ -6542,6 +7148,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['push_press'],
     cannotReplace: ['leg_ext'],
     technique: 'Штанга на груди. Подсед 8-12 см. Вертикально! Тренировка фазы dip в толчке.',
+    comments:
+      'Подсед для толчка тренирует фазу dip и вертикальный драйв. Колени идут вперёд, корпус вертикален; вес умеренный, без прогиба в пояснице.',
   },
   {
     id: 'snatch_balance',
@@ -6558,6 +7166,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['overhead_squat'],
     cannotReplace: ['leg_ext'],
     technique: 'Штанга на плечах сзади. Подсед + жим в сед с фиксацией над головой.',
+    comments:
+      'Рывковый баланс развивает скорость ухода и стабильность над головой. Начинайте с лёгкого веса; следите за фиксацией рук и ровной спиной.',
   },
   {
     id: 'overhead_squat_v2',
@@ -6574,7 +7184,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext'],
-    technique: 'Штанга в рывковом хвате над головой. Присед с активным удержанием.',
+    technique:
+      'Поднимите штангу над головой на прямые руки и зафиксируйте локти. Приседайте глубоко, удерживая корпус вертикально и гриф над серединой стопы. Поднимайтесь через всю стопу, не теряя равновесия и не прогибаясь.',
+    comments:
+      'Оверхед-присед требует мобильности плеч, голеностопа и крепкого кора. Начинайте с пустого грифа и работайте у стены или с резиной, если не хватает подвижности.',
   },
   {
     id: 'kb_clean_and_press',
@@ -6590,7 +7203,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'oly',
     canReplace: ['kb_clean', 'push_press'],
     cannotReplace: ['leg_ext'],
-    technique: 'Мах + взятие к плечу + жим над головой. Кардио + сила + мобильность.',
+    technique:
+      'Поставьте гирю между стоп, сделайте замах тазом и подтяните гирю к плечу во взятии. Выжмите её над головой, выпрямляя руку и фиксируя корпус. Верните гирю к плечу и опустите под контролем, затем повторите другой рукой.',
+    comments:
+      'Взятие и жим гири — комплексное движение на силу, координацию и выносливость. Освойте технику маха и взятия по отдельности, прежде чем соединять их с жимом.',
   },
   {
     id: 'kb_goblet_squat',
@@ -6607,7 +7223,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['goblet_squat'],
     cannotReplace: ['leg_ext'],
-    technique: 'Гиря у груди. Локти между колен. Глубокий присед.',
+    technique:
+      'Возьмите гирю за ручки у груди, локти направьте вниз между колен. Приседайте глубоко, удерживая корпус вертикально и колени по носкам. Поднимайтесь через всю стопу, не давая гире утянуть корпус вперёд.',
+    comments:
+      'Кубковый присед с гирей — удобный вариант для освоения глубокого приседа. Держите снаряд у груди и не отрывайте пятки.',
   },
 
   // ══ СПИНА/ШЕЯ — СПЕЦИАЛЬНЫЕ ══
@@ -6626,6 +7245,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: ['deadlift'],
     technique: 'Лёжа на спине. Блин на лбу. Сгибание шеи вперёд. Лёгкий вес! 10-15 повторений.',
+    comments:
+      'Сгибание шеи с блином — деликатная изоляция мышц шеи. Используйте минимальный вес, двигайтесь медленно и прекращайте при любом дискомфорте.',
   },
   {
     id: 'neck_extension',
@@ -6642,6 +7263,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: ['deadlift'],
     technique: 'Лёжа на животе. Блин на затылке. Разгибание шеи. Лёгкий вес!',
+    comments:
+      'Разгибание шеи с блином нагружает задние мышцы шеи. Вес лёгкий, амплитуда небольшая; при боли или головокружении прекратите.',
   },
   {
     id: 'back_extension_roman',
@@ -6657,7 +7280,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'low_back_iso',
     canReplace: ['back_extension'],
     cannotReplace: ['deadlift'],
-    technique: 'Стопы закреплены. Наклон вперёд 90°. Медленный подъём.',
+    technique:
+      'Закрепите стопы на римском стуле, таз уложите на подушку. Наклонитесь вперёд с прямой спиной, затем медленно поднимите корпус до нейтрального положения. Не переразгибайтесь вверху и не бросайте тело вниз.',
+    comments:
+      'Гиперэкстензия на римском стуле нагружает разгибатели спины и ягодицы. Двигайтесь плавно и не запрокидывайтесь назад; при боли в пояснице уменьшите амплитуду.',
   },
   {
     id: 'banded_good_morning',
@@ -6674,6 +7300,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['good_morning'],
     cannotReplace: ['deadlift'],
     technique: 'Резина под ногами и на плечах. Наклоны как good morning. Без веса — безопасно.',
+    comments:
+      'Наклоны с резиной — безопасный вариант good morning без штанги. Держите спину прямой и двигайтесь за счёт таза, без рывков.',
   },
 
   // ══ РАСТЯЖКА И МОБИЛЬНОСТЬ ══
@@ -6692,6 +7320,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: ['ohp'],
     technique: 'Палка/резина широким хватом. Проведение над головой и за спину. Мобильность плечевого пояса.',
+    comments:
+      'Мобилизация плеч с палкой улучшает подвижность перед тренировкой. Двигайтесь медленно и только в безболезненной амплитуде; при боли уменьшите хват.',
   },
   {
     id: 'world_greatest_stretch',
@@ -6708,6 +7338,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: [],
     technique: 'Выпад + ротация грудного отдела. Разминка всего тела. 5 повторений на сторону.',
+    comments:
+      'Лучшая растяжка в мире сочетает выпад и ротацию грудного отдела. Выполняйте плавно, не форсируйте глубину и дышите ровно.',
   },
   {
     id: 'couch_stretch',
@@ -6723,7 +7355,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'mobility',
     canReplace: [],
     cannotReplace: [],
-    technique: 'Колено у стены, стопа на стене. Таз вперёд. Глубокая растяжка сгибателей бедра.',
+    technique:
+      'Встаньте в выпад у стены: заднее колено у стены, стопа поднята на стену. Плавно подайте таз вперёд, ощущая растяжение квадрицепса и сгибателя бедра. Дышите ровно и не прогибайте поясницу — держите корпус вертикально.',
+    comments:
+      'Растяжка у стены хорошо раскрывает сгибатель бедра и квадрицепс после сидячей работы. Начинайте с близкого к стене колена и не давите через боль.',
   },
   {
     id: 'pancake_stretch',
@@ -6739,7 +7374,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'mobility',
     canReplace: [],
     cannotReplace: [],
-    technique: 'Сидя, ноги широко в стороны. Наклон вперёд. Для поперечного шпагата.',
+    technique:
+      'Сядьте на пол, разведите прямые ноги широко в стороны. Наклоняйтесь вперёд от таза с прямой спиной, пока не почувствуете растяжение внутренней поверхности бедра. Не тянитесь головой к полу и не сгибайте колени рывком.',
+    comments:
+      '«Блин» развивает подвижность приводящих и таза, полезен для широких приседов. Опускайтесь постепенно, при необходимости опираясь руками о пол.',
   },
   {
     id: 'frog_stretch',
@@ -6756,6 +7394,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: [],
     technique: 'На четвереньках, колени широко. Таз назад. Растяжка внутренней поверхности бедра.',
+    comments:
+      '«Лягушка» раскрывает приводящие и тазобедренный сустав. Опускайтесь постепенно и не давите через боль; колени должны оставаться комфортными.',
   },
   {
     id: 'thoracic_extension',
@@ -6772,6 +7412,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: [],
     technique: 'Валик под лопатками. Прогиб назад. Мобилизация грудного отдела для приседа и жима.',
+    comments:
+      'Разгибание на валике мобилизует грудной отдел для приседа и жима. Не запрокидывайте голову и не прогибайте поясницу через силу.',
   },
   {
     id: 'dead_hang',
@@ -6788,6 +7430,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: [],
     technique: 'Простой вис. Декомпрессия позвоночника. Растяжка широчайших. 30-60 секунд.',
+    comments:
+      'Вис на турнике разгружает позвоночник и растягивает широчайшие. Держитесь расслабленно, дышите ровно; при боли в плечах сократите время.',
   },
 
   // ══ КАРДИО И КОНДИЦИОНИРОВАНИЕ — ЕЩЁ ══
@@ -6806,6 +7450,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: [],
     technique: 'Ноги → спина → руки при тяге, обратный порядок при возврате. 500м/1000м спринты.',
+    comments:
+      'Гребной тренажёр нагружает спину, ноги и руки. Держите последовательность ноги → спина → руки и не округляйте поясницу в конце гребка.',
   },
   {
     id: 'assault_bike',
@@ -6822,6 +7468,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: [],
     technique: 'Руки и ноги работают одновременно. 10-20 калорий спринт. Самый жёсткий кардиотренажёр.',
+    comments:
+      'Ассаулт-байк — интенсивная кардио-работа на всё тело. Работайте короткими интервалами и следите за дыханием; при головокружении остановитесь.',
   },
   {
     id: 'ski_erg',
@@ -6838,6 +7486,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: [],
     technique: 'Тяга вниз двумя руками. Как лыжные палки. Интервалы 250-500м.',
+    comments:
+      'Лыжный тренажёр нагружает плечи, кор и спину. Тяните рукоятки за счёт корпуса и не прогибайтесь в пояснице.',
   },
   {
     id: 'jump_rope',
@@ -6855,6 +7505,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: [],
     cannotReplace: [],
     technique: 'Мягкое приземление на носки. Запястья, не плечи. 1-3 минуты.',
+    comments:
+      'Прыжки на скакалке тренируют икры и выносливость. Приземляйтесь мягко на носки, вращайте скакалку запястьями и начинайте с коротких серий.',
   },
   {
     id: 'sprint',
@@ -6870,7 +7522,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'cardio',
     canReplace: [],
     cannotReplace: [],
-    technique: 'Максимальное ускорение. 30-100 метров. Полное восстановление между забегами.',
+    technique:
+      'Разомнитесь и встаньте в стартовое положение. Ускорьтесь на короткой дистанции с мощным отталкиванием и активной работой рук, затем постепенно замедляйтесь. Между забегами отдыхайте до хорошего восстановления и не выполняйте спринт на усталости.',
+    comments:
+      'Спринт развивает взрывную силу и скорость, но требует разогрева и свежих мышц. Начинайте с коротких отрезков и ровной поверхности, не превращайте спринт в тест на выносливость.',
   },
   {
     id: 'sled_push_sprint',
@@ -6886,7 +7541,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'strongman',
     canReplace: ['sled_push'],
     cannotReplace: ['leg_ext'],
-    technique: 'Лёгкий вес. Спринт 20-30 метров. Развитие ускорения.',
+    technique:
+      'Возьмите рукоятки саней с небольшим весом. Упритесь и толкайте сани вперёд мощными короткими шагами, сохраняя корпус под углом и нейтральную спину. Не выпрямляйте ноги рывком и держите вес умеренным.',
+    comments:
+      'Спринт с санями развивает ускорение и мощность ног. Начинайте с лёгкого веса; техника шага и ровный темп важнее максимальной нагрузки.',
   },
   {
     id: 'prowler_push',
@@ -6903,6 +7561,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['sled_push'],
     cannotReplace: ['leg_ext'],
     technique: 'Толкание платформы с высокими ручками. Короткие мощные шаги. 20-40 метров.',
+    comments:
+      'Толкание платформы развивает ноги и кондицию. Держите корпус под углом, шаг короткий и мощный; вес подбирайте по технике.',
   },
   {
     id: 'tire_flip',
@@ -6919,6 +7579,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['deadlift'],
     cannotReplace: ['leg_ext'],
     technique: 'Присед с хватом снизу. Взрыв + толчок коленом + переворот. Стронгмен-классика.',
+    comments:
+      'Переворот покрышки — стронгмен-упражнение на всё тело. Приседайте с прямой спиной, толкайте покрышку коленом и не работайте на усталости.',
   },
   {
     id: 'stone_lift',
@@ -6935,6 +7597,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['deadlift'],
     cannotReplace: ['leg_ext'],
     technique: 'Обхват камня руками. Подъём на платформу через колени. Максимальная сила корпуса.',
+    comments:
+      'Подъём камня на платформу требует силы хвата, спины и ног. Начинайте с лёгкого камня и страхуйте спину; не округляйте поясницу.',
   },
 
   // ══ ПЛИОМЕТРИКА — ЕЩЁ ══
@@ -6953,6 +7617,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['box_jump'],
     cannotReplace: ['leg_ext'],
     technique: 'Глубокий присед + мощный прыжок вперёд. Мягкое приземление. Измеряйте прогресс.',
+    comments:
+      'Прыжок в длину развивает взрывную силу ног. Приземляйтесь мягко на обе стопы и не выполняйте на усталых ногах.',
   },
   {
     id: 'lateral_bound',
@@ -6968,7 +7634,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'plyo',
     canReplace: ['skater_jump'],
     cannotReplace: ['leg_ext'],
-    technique: 'Прыжок вбок с одной ноги на другую. Контроль приземления.',
+    technique:
+      'Встаньте на одну ногу и прыгните вбок, отталкиваясь этой ногой. Приземлитесь на другую ногу, сгибая колено и удерживая равновесие. Повторите прыжок обратно, не заваливая колени внутрь.',
+    comments:
+      'Боковые прыжки тренируют приводящие, ягодицы и контроль колена. Приземляйтесь мягко и начинайте с коротких прыжков; не делайте длинных серий на усталости.',
   },
   {
     id: 'tuck_jump',
@@ -6985,6 +7654,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['jump_squat'],
     cannotReplace: ['leg_ext'],
     technique: 'Вертикальный прыжок с подтягиванием коленей к груди. Мгновенное отталкивание после приземления.',
+    comments:
+      'Прыжок с группировкой тренирует взрывную силу и координацию. Приземляйтесь мягко и не выполняйте длинных серий без восстановления.',
   },
 
   // ══ ПРЕДПЛЕЧЬЯ/ХВАТ ══
@@ -7003,6 +7674,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['tow_hang'],
     cannotReplace: ['curl_bar'],
     technique: 'Зажмите два блина между большим и остальными пальцами. Удержание. Сила хвата.',
+    comments:
+      'Щипковый хват блинов укрепляет пальцы и ладонь. Начинайте с лёгкого веса и коротких удержаний; не роняйте блины на ноги.',
   },
   {
     id: 'deadlift_hold',
@@ -7018,7 +7691,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'forearm_iso',
     canReplace: ['plate_pinch'],
     cannotReplace: ['deadlift'],
-    technique: 'Поднимите штангу в замок. Удерживайте 10-30 секунд. Без лямок!',
+    technique:
+      'Снимите штангу со стоек или с пола и выпрямитесь в замок. Держите гриф хватом без лямок, плечи опущены, корпус жёсткий. Удерживайте снаряд до усталости хвата, затем аккуратно опустите на пол.',
+    comments:
+      'Статическое удержание тренирует силу хвата и устойчивость корпуса. Не выпрямляйте спину рывком и не сутультесь под весом — вес подбирайте по хвату.',
   },
   {
     id: 'wrist_curl_db_v3',
@@ -7034,7 +7710,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'forearm_iso',
     canReplace: ['curl_wrist'],
     cannotReplace: ['curl_bar'],
-    technique: 'Предплечье на бедре. Сгибание кисти. 15-20 повторений.',
+    technique:
+      'Сядьте, предплечье положите на бедро ладонью вверх. Сгибайте кисть вверх с гантелью, затем медленно опускайте вниз. Предплечье остаётся неподвижным, амплитуда полная и без рывков.',
+    comments:
+      'Сгибание запястий сидя развивает сгибатели предплечья. Работайте с умеренным весом и высоким числом повторений, если цель — выносливость хвата.',
   },
   {
     id: 'wrist_extension_db',
@@ -7050,7 +7729,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'forearm_iso',
     canReplace: ['curl_wrist_reverse'],
     cannotReplace: ['curl_bar'],
-    technique: 'Предплечье на бедре, хват сверху. Разгибание кисти.',
+    technique:
+      'Сядьте, предплечье положите на бедро ладонью вниз. Разгибайте кисть вверх с гантелью, поднимая тыльную сторону ладони. Опускайте медленно, не поднимая предплечье с опоры.',
+    comments:
+      'Разгибание запястий с гантелью укрепляет разгибатели предплечья. Вес лёгкий, движение контролируемое — это профилактика перегрузки локтя.',
   },
 
   // ══ ФУНКЦИОНАЛЬНЫЙ ТРЕНИНГ — ЕЩЁ ══
@@ -7070,6 +7752,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['row_inverted', 'seated_row'],
     cannotReplace: ['pulldown'],
     technique: 'Угол тела определяет нагрузку. Чем горизонтальнее — тем тяжелее. Тяга к груди.',
+    comments:
+      'Тяга на петлях нагружает спину и руки. Чем горизонтальнее тело, тем тяжелее; держите корпус прямым и не проваливайте плечи.',
   },
   {
     id: 'trx_chest_press',
@@ -7087,6 +7771,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['pushup_ring'],
     cannotReplace: ['bench_bar'],
     technique: 'Наклон вперёд. Жим на петлях. Нестабильность активирует стабилизаторы.',
+    comments:
+      'Жим на петлях включает стабилизаторы груди и плеч. Наклон регулирует нагрузку; не прогибайте поясницу и держите корпус одной линией.',
   },
   {
     id: 'trx_pike',
@@ -7103,6 +7789,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['ohp'],
     cannotReplace: ['bench_bar'],
     technique: 'Из планки на петлях — подъём таза вверх как в pike. Жим плечами вниз головой.',
+    comments:
+      'Складка на петлях нагружает плечи и кор. Поднимайте таз вверх за счёт плеч, держите ноги прямыми и не проваливайте поясницу.',
   },
   {
     id: 'trx_hamstring_curl',
@@ -7120,6 +7808,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['leg_curl_lying'],
     cannotReplace: ['squat_bar'],
     technique: 'Лёжа на спине, пятки в петлях. Подтягивание пяток к тазу. Без нагрузки на станок.',
+    comments:
+      'Сгибание на петлях изолирует бицепс бедра. Подтягивайте пятки к тазу без прогиба в пояснице; при судорогах сократите амплитуду.',
   },
   {
     id: 'med_ball_slam',
@@ -7136,6 +7826,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['battle_ropes'],
     cannotReplace: ['deadlift'],
     technique: 'Медбол над головой. Мощный бросок в пол. Ловите отскок. Повторяйте.',
+    comments:
+      'Бросок медбола в пол развивает мощность кора и плеч. Бросайте мяч корпусом, а не только руками, и мягко ловите отскок.',
   },
   {
     id: 'med_ball_throw',
@@ -7151,7 +7843,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'cardio',
     canReplace: ['russian_twist'],
     cannotReplace: ['deadlift'],
-    technique: 'Боком к стене. Вращательный бросок. Атлетическая ротация.',
+    technique:
+      'Встаньте боком к стене, ноги на ширине плеч, медбол держите у бедра. Сделайте быстрый поворот корпусом и бросьте мяч в стену за счёт бёдер и косых. Поймайте отскок и сразу повторите в другую сторону, контролируя таз.',
+    comments:
+      'Вращательный бросок развивает мощность косых мышц и плечевого пояса. Двигайтесь за счёт корпуса, а не только рук, и не позволяйте пояснице прогибаться.',
   },
   {
     id: 'sandbag_squat',
@@ -7168,7 +7863,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext'],
-    technique: 'Мешок на плечах или в руках. Нестабильный вес = больше кора.',
+    technique:
+      'Поднимите мешок на плечи или прижмите к груди, ноги на ширине плеч. Приседайте под контролем, удерживая корпус вертикально и не давая мешку сползти. Поднимайтесь через всю стопу, напрягая кор для стабилизации.',
+    comments:
+      'Нестабильный вес мешка нагружает кор и спину сильнее штанги. Начинайте с лёгкого мешка и следите, чтобы он не смещал вас вперёд.',
   },
   {
     id: 'sandbag_shoulder',
@@ -7184,7 +7882,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'strongman',
     canReplace: ['stone_lift'],
     cannotReplace: ['leg_ext'],
-    technique: 'Мешок на полу. Взрывной заброс на плечо. Мощь и координация.',
+    technique:
+      'Возьмите мешок с пола за края, присядьте и подтяните его к животу. Взрывным движением бёдер и корпуса забросьте мешок на плечо, помогая руками. Зафиксируйте снаряд на плече, затем контролируемо верните на пол.',
+    comments:
+      'Заброс мешка на плечо — стронгмен-упражнение на мощность и координацию. Требует разогретой спины и хорошего хвата; при усталости корпуса остановитесь.',
   },
   {
     id: 'zercher_carry',
@@ -7200,7 +7901,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'strongman',
     canReplace: ['farmers_walk'],
     cannotReplace: ['leg_ext'],
-    technique: 'Штанга в локтевых сгибах. Ходьба. Невероятная нагрузка на кор.',
+    technique:
+      'Поднимите штангу в сгибы локтей или возьмите её с упоров на уровне пояса. Выпрямитесь, прижмите локти к корпусу и идите короткими шагами. Держите грудь вверх, не наклоняйтесь вперёд и не прогибайте поясницу.',
+    comments:
+      'Переноска Зерчера серьёзно нагружает кор и сгибатели локтей. Используйте защиту локтей и начинайте с умеренного веса; при дискомфорте в спине прекратите.',
   },
   {
     id: 'husafell_carry',
@@ -7217,7 +7921,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'carry',
     canReplace: ['sandbag_carry', 'frame_carry'],
     cannotReplace: ['leg_ext'],
-    technique: 'Камень/мешок Хусафелл на груди. Обхват снизу, ходьба 30-40м. Грудь к снаряду.',
+    technique:
+      'Поднимите Хусафелл к груди, обхватив его снизу руками. Прижмите снаряд к груди, выпрямитесь и идите короткими ровными шагами. Держите грудь вверх и не давайте снаряду сползать вниз.',
+    comments:
+      'Переноска Хусафелл сочетает нагрузку на кор, грудь и хват. Не садитесь под снаряд и не делайте длинные шаги — стабильность важнее скорости.',
   },
   {
     id: 'frame_carry',
@@ -7235,6 +7942,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['farmers_walk', 'yoke_walk'],
     cannotReplace: ['leg_ext'],
     technique: 'Рама с ручками по бокам. Тяжёлый фермер с рамой. Ходьба 20м.',
+    comments:
+      'Переноска рамы нагружает хват, трапеции и кор. Идите короткими шагами с прямой спиной; при потере хвата остановитесь.',
   },
   {
     id: 'sandbag_load',
@@ -7252,6 +7961,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['atlas_stone_load', 'stone_lift'],
     cannotReplace: ['leg_ext'],
     technique: 'Мешок с пола через колени на платформу 120-140см. Взрыв разгибанием.',
+    comments:
+      'Загрузка мешка на платформу — стронгмен-упражнение на всё тело. Поднимайте мешок через колени и не округляйте спину; начинайте с лёгкого веса.',
   },
   {
     id: 'keg_toss',
@@ -7268,7 +7979,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'hinge',
     canReplace: ['sandbag_shoulder'],
     cannotReplace: ['leg_ext'],
-    technique: 'Бочка за спину через планку 3-4м. Взрыв бёдрами.',
+    technique:
+      'Возьмите бочку за ручки или обхватите её, присядьте с прямой спиной. Взрывно разогните бёдра и корпус, выбрасывая бочку вверх и за себя через планку. Работайте тазом и ногами, а не только руками.',
+    comments:
+      'Бросок бочки развивает взрывную силу задней цепи и плеч. Нужны разогрев и свободное пространство; следите, чтобы бочка не упала рядом с вами.',
   },
   {
     id: 'car_deadlift_18',
@@ -7286,6 +8000,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['deadlift', 'axle_deadlift'],
     cannotReplace: ['leg_ext'],
     technique: 'Рама-рычаг 18″ высота, ручки сбоку. Квад-доминант, спина вертикально.',
+    comments:
+      'Автодедлифт — квад-доминантная тяга с рычагом рамы. Держите спину нейтральной и тяните ровно вверх; вес подбирайте по технике.',
   },
   {
     id: 'axle_press',
@@ -7302,7 +8018,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'vertical_push',
     canReplace: ['log_press', 'ohp'],
     cannotReplace: ['lateral_raise'],
-    technique: 'Толстый гриф (50мм) без вращения. Заброс + жим/толчок. Хват шире.',
+    technique:
+      'Возьмите толстый гриф шире плеч и поднимите его на грудь. Выжмите штангу над головой, удерживая корпус жёстким и не прогибаясь в пояснице. Опустите на грудь под контролем, не отпуская хват.',
+    comments:
+      'Аксель не вращается в руках и увеличивает нагрузку на хват и плечи. Это тяжёлое упражнение: освойте подъём на грудь и жим с умеренным весом, используйте страховку.',
   },
 
   // ══ НОВЫЕ УПРАЖНЕНИЯ (Фаза 6) ══
@@ -7322,6 +8041,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['bench_bar'],
     cannotReplace: ['fly_db'],
     technique: 'Гриф к основанию шеи (не касаясь!). Увеличенная амплитуда. Рискованно! Только опытным.',
+    comments:
+      'Жим к шее — рискованное упражнение с увеличенной амплитудой. Только для опытных и при здоровых плечах; используйте страховку и лёгкий вес.',
   },
   {
     id: 'cable_decline_fly',
@@ -7338,7 +8059,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_chest',
     canReplace: ['decline_fly_db', 'cable_fly'],
     cannotReplace: ['bench_bar'],
-    technique: 'Скамья -15° между блоками. Сведение снизу. Акцент на низ груди.',
+    technique:
+      'Лягте на скамью с отрицательным наклоном между блоками, возьмите рукоятки. Сводите руки по дуге над нижней частью груди, сохраняя небольшое сгибание в локтях. Вернитесь под контролем, не давая тросам утянуть руки за голову.',
+    comments:
+      'Сведение на наклонной вниз акцентирует нижнюю часть груди и держит постоянное натяжение. Не превращайте движение в жим: локти остаются чуть согнутыми.',
   },
   {
     id: 'machine_fly',
@@ -7355,7 +8079,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_chest',
     canReplace: ['pec_deck', 'fly_db'],
     cannotReplace: ['bench_bar'],
-    technique: 'Руки на подушках. Плавное сведение. Удержание 1-2 сек.',
+    technique:
+      'Сядьте в тренажёр «бабочка», руки уложите на подушки или возьмите рукоятки. Плавно сведите руки перед грудью и задержитесь в сокращении. Вернитесь в разведённое положение под контролем, не роняя вес.',
+    comments:
+      'Сведение в тренажёре изолирует грудь и безопасно для новичков. Держите спину прижатой к спинке и не выпячивайте плечи вперёд.',
   },
   {
     id: 'bench_floor_db',
@@ -7391,7 +8118,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['pushup'],
     cannotReplace: ['bench_bar'],
-    technique: 'Партнёр давит на спину при подъёме. Переменное сопротивление.',
+    technique:
+      'Примите упор лёжа на прямых руках, корпус одной линией. Партнёр плавно давит на спину или лопатки, пока вы опускаетесь, и усиливает сопротивление на подъёме. Выжимайтесь без прогиба в пояснице и не опускайте голову.',
+    comments:
+      'Переменное сопротивление партнёра усиливает верхнюю фазу отжиманий. Договаривайтесь о плавном давлении без резких толчков, чтобы не потерять контроль корпуса.',
   },
   {
     id: 'one_arm_pushup',
@@ -7408,7 +8138,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['pushup'],
     cannotReplace: ['bench_bar'],
-    technique: 'Ноги широко. Одна рука за спиной. Медленное опускание.',
+    technique:
+      'Примите упор лёжа на одной руке, ноги расставьте широко для опоры. Опускайтесь медленно, направляя локоть назад, и выжмитесь вверх без прогиба в пояснице. При необходимости используйте опору или начинайте с негативов.',
+    comments:
+      'Отжимания на одной руке — продвинутое упражнение на грудь, кор и баланс. Осваивайте постепенно; при боли в плече или запястье вернитесь к обычным отжиманиям.',
   },
   {
     id: 'spider_pushup',
@@ -7425,7 +8158,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['pushup'],
     cannotReplace: ['bench_bar'],
-    technique: 'При опускании колено тянется к локтю. Попеременно. Кор в работе.',
+    technique:
+      'Примите упор лёжа, руки под плечами. Опускаясь, подтяните колено к локтю с той же стороны, затем верните ногу и выжмитесь вверх. Повторяйте попеременно, удерживая таз на одном уровне и не раскачиваясь.',
+    comments:
+      '«Человек-паук» добавляет к отжиманиям работу косых мышц и контроль таза. Если корпус начинает прогибаться, уменьшите амплитуду движения коленом.',
   },
   {
     id: 'incline_bench_cable_fly',
@@ -7441,7 +8177,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'chest_iso_upper',
     canReplace: ['incline_fly_cable'],
     cannotReplace: ['incline_bar'],
-    technique: 'Скамья 30° между блоками. Сведение снизу вверх. Постоянное натяжение.',
+    technique:
+      'Установите скамью под углом около 30° между блоками и возьмите рукоятки. Сводите руки перед собой по дуге снизу вверх, чувствуя работу верхней части груди и не разводя локти в стороны. Опускайте руки медленно, сохраняя контроль и натяжение.',
+    comments:
+      'Кроссовер на наклонной скамье акцентирует верх груди. Сводите руки снизу вверх под контролем, не перегружая плечо.',
   },
   {
     id: 'landmine_press_chest',
@@ -7458,7 +8197,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'incline_push',
     canReplace: ['incline_bar'],
     cannotReplace: ['fly_db'],
-    technique: 'Гриф в лэндмайне. На коленях. Жим вперёд-вверх. Безопасно для плеч.',
+    technique:
+      'Встаньте на колени рядом с закреплённым грифом, возьмите его одной рукой у плеча. Выжмите гриф вперёд-вверх по диагонали, разгибая руку и не разворачивая корпус. Верните под контролем и повторите другой рукой.',
+    comments:
+      'Лэндмайн-жим на коленях — щадящий вариант жима для плеча: гриф движется по дуге. Держите корпус вертикально и не выталкивайте вес через поясницу.',
   },
   {
     id: 'dumbbell_crossover',
@@ -7475,7 +8217,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_chest',
     canReplace: ['fly_db', 'cable_fly'],
     cannotReplace: ['bench_bar'],
-    technique: 'Лёжа. Гантели над грудью. Сведение (не опускание!). Имитация кроссовера.',
+    technique:
+      'Лягте на скамью, гантели поднимите над грудью ладонями внутрь. Сводите руки над грудью, сохраняя небольшое сгибание локтей, и не опускайте вес в разводку. В верхней точке сделайте паузу, чувствуя сокращение груди.',
+    comments:
+      'Сведение гантелей над грудью имитирует кроссовер и акцентирует внутреннюю часть груди. Не гонитесь за весом: короткая амплитуда требует контроля.',
   },
   {
     id: 'ring_dip',
@@ -7494,6 +8239,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['dips_chest'],
     cannotReplace: ['fly_db'],
     technique: 'Кольца на ширине плеч. Глубокое опускание. Нестабильность = больше стабилизаторов.',
+    comments:
+      'Отжимания на кольцах сильно нагружают грудь и трицепс. Держите кольца близко к корпусу и начинайте с короткой амплитуды.',
   },
   {
     id: 'db_pullover_cross_bench',
@@ -7511,6 +8258,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['dumbbell_pullover'],
     cannotReplace: ['bench_bar', 'deadlift'],
     technique: 'Плечи на скамье, таз в воздухе. Гантель над грудью. Опускание за голову.',
+    comments:
+      'Пуловер поперёк скамьи растягивает грудь и широчайшие. Держите таз стабильным и опускайте гантель под контролем, не перегружая плечи.',
   },
   {
     id: 'staggered_pushup',
@@ -7527,7 +8276,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['pushup'],
     cannotReplace: ['bench_bar'],
-    technique: 'Одна рука выше другой. Акцент на правую/левую сторону попеременно.',
+    technique:
+      'Примите упор лёжа, поставив одну руку чуть выше или впереди другой. Опускайтесь грудью к полу под контролем, сохраняя корпус ровным. Выжмитесь вверх и поменяйте положение рук для акцента на другую сторону.',
+    comments:
+      'Смещение рук создаёт одностороннюю нагрузку на грудь и трицепс. Держите таз неподвижно, чтобы смещение не превращалось в перекос корпуса.',
   },
   {
     id: 'squat_bar',
@@ -7545,6 +8297,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['front_squat', 'hack_squat'],
     cannotReplace: ['leg_ext', 'leg_curl'],
     technique: 'Гриф на трапециях. Грудь вперёд, спина прямая. Глубина — таз ниже параллели. Кор в напряжении.',
+    comments:
+      'Присед со штангой на спине — базовое силовое упражнение. Держите спину нейтральной, колени по носкам; глубину осваивайте постепенно.',
   },
   {
     id: 'squat_back',
@@ -7562,6 +8316,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext'],
     technique: 'Гриф на верхних трапециях. Вертикальная спина. Атлетический присед.',
+    comments:
+      'Альтернативный вариант приседа со штангой на спине. Следите за вертикальным корпусом и контролем коленей, не гонитесь за глубиной в ущерб технике.',
   },
   {
     id: 'lunges_db',
@@ -7578,6 +8334,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['lunge_forward_db', 'lunge_walking_db'],
     cannotReplace: ['leg_ext'],
     technique: 'Гантели в руках. Выпад на месте попеременно. Медленное опускание.',
+    comments:
+      'Выпады с гантелями на месте нагружают ноги и равновесие. Держите корпус вертикально, опускайтесь под контролем и не заваливайте колено внутрь.',
   },
   {
     id: 'lunge_curtsy',
@@ -7633,6 +8391,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['lunge_lateral'],
     cannotReplace: ['leg_ext'],
     technique: 'Глубокий присед на одной ноге в сторону. Вторая нога прямая.',
+    comments:
+      'Казачий присед развивает мобильность таза и силу приводящих. Опускайтесь в комфортной амплитуде, держите пятку опорной ноги на полу.',
   },
   {
     id: 'shrimp_squat',
@@ -7650,6 +8410,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['pistol_squat'],
     cannotReplace: ['leg_ext'],
     technique: 'Одна нога согнута за спиной, рука держит стопу. Присед на одной ноге.',
+    comments:
+      '«Креветка» — продвинутый присед на одной ноге. Начинайте с опоры и держите колено над стопой; при боли в колене уменьшите глубину.',
   },
   {
     id: 'smith_split_squat',
@@ -7665,7 +8427,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'lunge',
     canReplace: ['bulgarian_split_squat'],
     cannotReplace: ['leg_ext'],
-    technique: 'Гриф на плечах. Ноги в разножке. Вертикальное движение.',
+    technique:
+      'Встаньте в разножку под гриф Смита, гриф на плечах. Опускайтесь вертикально, сгибая переднее колено и сохраняя заднюю ногу вытянутой. Поднимитесь через переднюю стопу, не заваливая колено внутрь.',
+    comments:
+      'Сплит-присед в Смите стабилизирует траекторию и подходит для освоения техники. Следите за глубиной и не берите слишком большой вес.',
   },
   {
     id: 'db_press_arnold',
@@ -7700,7 +8465,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_shoulders',
     canReplace: ['lateral_raise_bent'],
     cannotReplace: ['ohp'],
-    technique: 'Нижний блок за спиной. Наклон и мах в сторону-назад.',
+    technique:
+      'Встаньте к нижнему блоку за спиной, возьмите рукоятку дальней рукой. Наклонитесь вперёд и отведите руку в сторону-назад, ведя локтем. Опустите медленно, не разворачивая корпус.',
+    comments:
+      'Махи в наклоне на блоке нагружают заднюю и среднюю дельту. Держите корпус неподвижным и работайте лёгким весом с чистой траекторией.',
   },
   {
     id: 'cable_rear_delt',
@@ -7717,7 +8485,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_shoulders',
     canReplace: ['rear_delt_fly_cable'],
     cannotReplace: ['ohp'],
-    technique: 'Трос на уровне груди. Разведение одной рукой поперёк тела.',
+    technique:
+      'Встаньте боком к блоку, возьмите рукоятку одной рукой и вытяните руку перед собой. Отведите руку в сторону и чуть назад, ведя локтем и сводя лопатку. Вернитесь медленно, не разворачивая корпус.',
+    comments:
+      'Разведение одной рукой на блоке даёт постоянное натяжение в задней дельте. Корпус зафиксирован, вес умеренный — иначе движение уйдёт в корпус и трапецию.',
   },
   {
     id: 'scarecrow_press',
@@ -7734,6 +8505,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['cuban_press'],
     cannotReplace: ['ohp'],
     technique: 'Руки в стороны, согнуты 90°. Вращение + жим вверх. Как пугало.',
+    comments:
+      '«Пугало-жим» тренирует ротаторную манжету и среднюю дельту. Выполняйте медленно с лёгкими гантелями, без боли в плече.',
   },
   {
     id: 'landmine_press_shoulder',
@@ -7750,6 +8523,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['ohp'],
     cannotReplace: ['lateral_raise'],
     technique: 'Гриф в лэндмайне. Жим одной рукой вперёд-вверх. Безопасно для плеч.',
+    comments:
+      'Лэндмайн-жим одной рукой мягче для плеча, чем вертикальный жим. Держите корпус вертикально и не выталкивайте вес поясницей.',
   },
   {
     id: 'shoulder_tap_pushup',
@@ -7766,7 +8541,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['pushup'],
     cannotReplace: ['bench_bar'],
-    technique: 'В верхней точке — касание плеча противоположной рукой. Стабильность кора.',
+    technique:
+      'Примите упор лёжа на прямых руках, стопы шире плеч. Коснитесь противоположного плеча одной рукой, затем верните её на пол и поменяйте сторону. Держите таз неподвижным и не раскачивайте корпус.',
+    comments:
+      'Касание плеча тренирует антиротацию и стабильность плечевого пояса в планке. Если таз начинает вращаться, расставьте стопы шире или выполняйте касание с колен.',
   },
   {
     id: 'incline_curls',
@@ -7782,7 +8560,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'bicep_iso',
     canReplace: ['curl_incline'],
     cannotReplace: ['curl_bar'],
-    technique: 'Скамья 30-45°. Руки свисают. Максимальное растяжение.',
+    technique:
+      'Сядьте на наклонную скамью, руки с гантелями опустите вниз. Сгибайте руки, прижимая плечи к спинке и не помогая корпусом. Опускайте медленно до полного растяжения бицепса.',
+    comments:
+      'Сгибания на наклонной скамье акцентируют длинную головку бицепса. Не разгибайте локти рывком и используйте умеренный вес.',
   },
   {
     id: 'zottman_curl',
@@ -7799,6 +8580,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_db_standing'],
     cannotReplace: ['curl_bar'],
     technique: 'Подъём ладонями вверх, опускание ладонями вниз. Бицепс + брахиалис.',
+    comments:
+      'Сгибание Зоттмана сочетает подъём ладонями вверх и опускание ладонями вниз. Работают бицепс и предплечья; вес умеренный, без раскачки.',
   },
   {
     id: 'lat_pulldown',
@@ -7815,7 +8598,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'vertical_pull',
     canReplace: ['pulldown_single'],
     cannotReplace: ['row_bar'],
-    technique: 'Одной рукой. Лучшая амплитуда и связь мозг-мышца.',
+    technique:
+      'Сядьте за верхний блок и возьмите рукоятку одной рукой. Тяните её к плечу или груди, опуская локоть вдоль корпуса и чувствуя широчайшую. Вернитесь медленно, контролируя амплитуду.',
+    comments:
+      'Тяга одной рукой увеличивает амплитуду и улучшает связь с широчайшей. Держите корпус стабильным и не разворачивайте плечо слишком сильно.',
   },
   {
     id: 'sled_reverse_drag',
@@ -7831,7 +8617,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'strongman',
     canReplace: ['sled_drag'],
     cannotReplace: ['leg_ext'],
-    technique: 'Тяга саней идя задом. Отличная реабилитация коленей.',
+    technique:
+      'Прицепите упряжь или возьмите канат и идите назад, переставляя ноги. Тяните сани за собой, удерживая корпус вертикальным и толкаясь стопами. Не наклоняйтесь вперёд и не делайте резких рывков.',
+    comments:
+      'Тяга саней задом нагружает квадрицепс и часто используется для щадящей работы коленей. Вес умеренный, шаг контролируемый; при боли прекратите.',
   },
   {
     id: 'sandbag_carry',
@@ -7867,7 +8656,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'hinge',
     canReplace: ['deadlift'],
     cannotReplace: ['pulldown'],
-    technique: 'Гиря сбоку. Тяга с сохранением прямого корпуса. Анти-латеральное сгибание.',
+    technique:
+      'Поставьте гирю сбоку от себя, ноги на ширине плеч. Наклонитесь с прямой спиной и возьмите гирю одной рукой, затем выпрямитесь, удерживая корпус ровно и не наклоняясь в сторону. Опустите снаряд под контролем и повторите другой рукой.',
+    comments:
+      'Чемоданная становая с гирей учит противостоять боковому наклону и укрепляет косые. Держите плечи на одной линии и не разворачивайте таз.',
   },
   {
     id: 'walking_lunge_v2',
@@ -7883,7 +8675,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'lunge',
     canReplace: ['lunge_walking'],
     cannotReplace: ['leg_ext'],
-    technique: 'Шаг вперёд длинным выпадом, смена ног на ходу.',
+    technique:
+      'Сделайте широкий шаг вперёд и опуститесь в выпад. Оттолкнитесь передней стопой и сразу шагните другой ногой, сохраняя равновесие. Держите корпус вертикально и колени по носкам.',
+    comments:
+      'Выпады ходьбой без веса — базовое упражнение для новичков. Если равновесие теряется, делайте паузу между шагами и сокращайте амплитуду.',
   },
   {
     id: 'walking_lunge_db',
@@ -7917,7 +8712,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'vert_push',
     canReplace: ['db_press'],
     cannotReplace: ['lateral_raise'],
-    technique: 'Гиря в rack position. Жим строго вверх. Кор напряжён.',
+    technique:
+      'Возьмите гирю к плечу в стойку, локоть прижмите к корпусу. Выжмите гирю строго вверх, не прогибаясь в пояснице и не наклоняясь в сторону. Опустите под контролем и повторите другой рукой.',
+    comments:
+      'Жим гири одной рукой требует стабильности корпуса и плеча. Держите дно гири направленным вверх и не выталкивайте её через поясницу.',
   },
   {
     id: 'db_bent_row',
@@ -7934,7 +8732,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_pull',
     canReplace: ['row_bar'],
     cannotReplace: ['pulldown'],
-    technique: 'Наклон 45°. Тяга двух гантелей к поясу. Сведение лопаток.',
+    technique:
+      'Возьмите две гантели, наклонитесь вперёд примерно под 45°, колени слегка согнуты. Тяните гантели к поясу, сводя лопатки и сохраняя спину прямой. Опустите под контролем, не округляя поясницу.',
+    comments:
+      'Тяга двух гантелей в наклоне нагружает широчайшие и ромбовидные. Держите шею нейтральной и не раскачивайте корпус.',
   },
   {
     id: 'single_leg_glute_bridge',
@@ -7967,6 +8768,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['glute_bridge'],
     cannotReplace: ['squat_bar'],
     technique: 'Резина на бёдрах. Разведение коленей при подъёме. Активация средней ягодичной.',
+    comments:
+      'Ягодичный мост с резиной на бёдрах активирует среднюю ягодичную. Разводите колени против натяжения и не прогибайте поясницу.',
   },
   {
     id: 'bridge_walkout',
@@ -7982,7 +8785,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'glute_iso',
     canReplace: ['glute_bridge'],
     cannotReplace: ['squat_bar'],
-    technique: 'Мост на лопатках. Вышагивание ногами вперёд сохраняя таз поднятым. Жжение!',
+    technique:
+      'Лягте на спину, поднимите таз в ягодичный мост на лопатках. Не опуская таз, переступайте ногами вперёд, сокращая расстояние до плеч, затем шагайте обратно. Держите поясницу и бёдра в одной линии, не прогибаясь.',
+    comments:
+      'Вышагивание в мосту увеличивает время под нагрузкой в ягодицах и бицепсе бедра. Если таз проседает, сокращайте шаг и работайте в меньшей амплитуде.',
   },
   {
     id: 'tricep_bench_dip',
@@ -8019,7 +8825,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'bicep_iso',
     canReplace: ['curl_spider_db'],
     cannotReplace: ['curl_bar'],
-    technique: 'Одной рукой поочерёдно. Пиковое сокращение вверху.',
+    technique:
+      'Сядьте на скамью Скотта и уложите руку на подушку, взяв гантель. Сгибайте руку к плечу, не отрывая локоть, и задержитесь в верхней точке. Опускайте медленно, затем повторите другой рукой.',
+    comments:
+      'Сгибание на скамье Скотта с гантелью даёт пиковое сокращение и изоляцию. Не сбрасывайте вес и не разгибайте локоть рывком.',
   },
   {
     id: 'bayesian_curl',
@@ -8036,6 +8845,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_incline'],
     cannotReplace: ['curl_bar'],
     technique: 'Спиной к высокому блоку. Сгибание с растяжением за спиной. Огромный pump.',
+    comments:
+      'Байесовское сгибание на блоке растягивает длинную головку бицепса. Держите плечо неподвижным и контролируйте движение без рывков.',
   },
   {
     id: 'waiter_curl',
@@ -8051,7 +8862,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'bicep_iso',
     canReplace: ['curl_db_standing'],
     cannotReplace: ['curl_bar'],
-    technique: 'Гантель как поднос (ладонь вверх). Локти отведены назад.',
+    technique:
+      'Возьмите гантель за основание так, чтобы ладонь смотрела вверх, как поднос. Прижмите локоть к корпусу или отведите чуть назад и сгибайте руку, не наклоняя корпус. Опускайте медленно, удерживая ладонь открытой вверх.',
+    comments:
+      'Хват «официант» смещает акцент на длинную головку бицепса и требует контроля кисти. Вес берите умеренный, чтобы запястье не заваливалось.',
   },
   {
     id: 'floor_tricep_extension',
@@ -8067,7 +8881,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'tricep_iso',
     canReplace: ['french_press_bar'],
     cannotReplace: ['dips_tricep'],
-    technique: 'Лёжа на полу. Штанга на прямых руках, опускание за голову до касания.',
+    technique:
+      'Лягте на пол, возьмите штангу или гантели над грудью на прямые руки. Сгибая только локти, опускайте снаряд за голову до лёгкого касания пола. Разогните руки, удерживая локти на месте и не выпячивая живот.',
+    comments:
+      'Французский жим с пола ограничивает амплитуду и защищает локти от чрезмерного сгибания. Держите локти уже плеч и не разводите их в стороны.',
   },
   {
     id: 'waiters_walk',
@@ -8084,7 +8901,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'strongman',
     canReplace: ['farmers_walk'],
     cannotReplace: ['leg_ext'],
-    technique: 'Одна гантель над головой. Ходьба с прямой рукой. Стабильность плеча.',
+    technique:
+      'Поднимите одну гантель над головой на прямую руку, ладонью вверх. Идите короткими шагами, удерживая руку вертикально и не наклоняясь в сторону. Поменяйте руку после отрезка, сохраняя напряжённый кор.',
+    comments:
+      'Прогулка официанта тренирует стабильность плеча, кор и хват. Начинайте с лёгкой гантели и коротких дистанций; при потере контроля остановитесь.',
   },
   {
     id: 'bottom_up_kb_press',
@@ -8100,7 +8920,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'vert_push',
     canReplace: ['kb_press'],
     cannotReplace: ['lateral_raise'],
-    technique: 'Гиря перевёрнута (ручка вниз). Жим вверх. Нестабильность = больше стабилизаторов.',
+    technique:
+      'Возьмите гирю за ручку так, чтобы дно смотрело вверх. Поднимите её к плечу и выжмите над головой, удерживая дно строго вверх. Опустите под контролем, не давая гире завалиться в сторону.',
+    comments:
+      'Перевёрнутая гиря создаёт нестабильность и включает стабилизаторы плеча и предплечья. Начинайте с лёгкого веса: задача — удержать вертикаль, а не выжать максимум.',
   },
   {
     id: 'bottom_up_carry',
@@ -8135,7 +8958,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'hinge',
     canReplace: ['deadlift'],
     cannotReplace: ['pulldown'],
-    technique: 'Пауза 2-3 сек на уровне ниже колен. Убирает инерцию. Развивает силу со старта.',
+    technique:
+      'Сделайте становую тягу, остановив штангу чуть ниже коленей. Удерживайте позицию с паузой, сохраняя спину нейтральной и гриф близко к ногам. Затем мощно продолжите тягу до выпрямления, без рывка и потери положения.',
+    comments:
+      'Пауза ниже коленей убирает инерцию и развивает силу старта. Вес снижайте относительно обычной становой и не позволяйте спине округляться во время паузы.',
   },
   {
     id: 'copenhagen_plank',
@@ -8153,6 +8979,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['plank_side'],
     cannotReplace: ['deadlift'],
     technique: 'Боковая планка с верхней ногой на скамье. Адская нагрузка на приводящие.',
+    comments:
+      'Копенгагенская планка мощно нагружает приводящие и кор. Начинайте с коротких удержаний и меньшей опоры; при боли в паху прекратите.',
   },
   {
     id: 'banded_squat',
@@ -8169,7 +8997,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext'],
-    technique: 'Резина на коленях. Разведение коленей против сопротивления. Активация ягодиц.',
+    technique:
+      'Наденьте резиновую петлю на колени выше суставов и встаньте на ширине плеч. Приседайте, активно разводя колени против натяжения ленты и удерживая стопы на полу. Поднимайтесь, сохраняя контроль коленей и нейтральный таз.',
+    comments:
+      'Резина на коленях тренирует отведение бёдер и активирует среднюю ягодицу. Это больше активация и техника, чем силовое упражнение: вес подбирайте умеренный.',
   },
   {
     id: 'half_kneeling_landmine_press',
@@ -8185,7 +9016,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'vert_push',
     canReplace: ['landmine_press_shoulder'],
     cannotReplace: ['lateral_raise'],
-    technique: 'На одном колене. Жим одной рукой. Нестабильность = кор в работе.',
+    technique:
+      'Встаньте на одно колено рядом с закреплённым грифом, вторую ногу поставьте вперёд. Возьмите гриф одной рукой у плеча и выжмите его вверх-вперёд по диагонали. Вернитесь под контролем, не заваливая корпус и не прогибаясь в пояснице.',
+    comments:
+      'Половинчатая стойка на колене включает кор и ягодицу опорной ноги. Жим идёт по дуге лэндмайна и мягче для плеча, чем вертикальный жим.',
   },
   {
     id: 'dumbbell_snatch',
@@ -8202,6 +9036,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['kb_snatch'],
     cannotReplace: ['leg_ext'],
     technique: 'Одной рукой. Тяга + подрыв + фиксация над головой. Взрывная мощность.',
+    comments:
+      'Рывок гантели одной рукой развивает взрывную силу и координацию. Освойте мах и жим отдельно, начинайте с лёгкой гантели.',
   },
   {
     id: 'reverse_hyper_machine',
@@ -8217,7 +9053,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'low_back_iso',
     canReplace: ['reverse_hyper'],
     cannotReplace: ['deadlift'],
-    technique: 'Торс на платформе, ноги под валиком. Подъём ног.',
+    technique:
+      'Уложите верхнюю часть корпуса на подушку тренажёра, ноги закрепите под валиком. Поднимайте ноги назад за счёт ягодиц и разгибателей, не переразгибаясь. Опустите под контролем, не расслабляя корпус.',
+    comments:
+      'Обратная гиперэкстензия в тренажёре нагружает ягодицы и разгибатели спины. Двигайтесь плавно; при дискомфорте в пояснице уменьшите амплитуду или вес.',
   },
   {
     id: 'straight_arm_pulldown',
@@ -8254,7 +9093,9 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_legs_ham',
     canReplace: ['leg_curl_lying'],
     cannotReplace: ['squat_bar'],
-    technique: 'Валик на ахиллах. Плавное сгибание. Без отрыва таза.',
+    technique:
+      'Лягте на живот, валик тренажёра расположите над ахиллами. Сгибайте ноги к ягодицам, не отрывая таз от скамьи. Опускайте под контролем, полностью разгибая колени без рывка.',
+    comments: 'Сгибание ног лёжа изолирует бицепс бедра. Держите таз прижатым к скамье и не помогайте поясницей.',
   },
   {
     id: 'seated_leg_curl',
@@ -8271,7 +9112,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_legs_ham',
     canReplace: ['leg_curl_seated'],
     cannotReplace: ['squat_bar'],
-    technique: 'Валик под коленями. Сгибание ног с задержкой.',
+    technique:
+      'Сядьте в тренажёр, валик расположите под коленями или над ахиллами. Сгибайте ноги к себе, задержитесь в сокращении и медленно разогните. Спинку держите прижатой, не раскачиваясь.',
+    comments:
+      'Сгибание ног сидя нагружает бицепс бедра в согнутом положении бедра. Контролируйте негатив и не сбрасывайте вес в нижней точке.',
   },
   {
     id: 'seated_leg_extension',
@@ -8324,7 +9168,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_legs_quad',
     canReplace: ['leg_ext_single'],
     cannotReplace: ['squat_bar'],
-    technique: 'Валик на одной ноге. Попеременное разгибание.',
+    technique:
+      'Сядьте в тренажёр для разгибания ног и поставьте валик на одну ногу. Разгибайте ногу до полного выпрямления, задержитесь и медленно опустите. Не отрывайте таз и не помогайте корпусом; повторите другой ногой.',
+    comments:
+      'Одностороннее разгибание выравнивает силу квадрицепсов. Не блокируйте колено рывком и используйте умеренный вес.',
   },
   {
     id: 'standing_calf',
@@ -8341,7 +9188,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_calves',
     canReplace: ['calf_raise_single'],
     cannotReplace: ['squat_bar'],
-    technique: 'На краю ступеньки. Вес тела. Полная амплитуда.',
+    technique:
+      'Встаньте носками на край ступеньки или платформы, пятки свисают. Поднимитесь на носки максимально вверх и медленно опуститесь в растяжение. Держите корпус вертикально и не пружиньте.',
+    comments:
+      'Подъём на носки стоя с весом тела тренирует икроножные. Работайте в полной амплитуде; для усложнения позже добавьте гантели или опору на одну ногу.',
   },
   {
     id: 'seated_calf',
@@ -8378,6 +9228,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['crunch'],
     cannotReplace: ['deadlift'],
     technique: 'Валик на груди. Скручивание. Удобно для прогрессивной нагрузки.',
+    comments:
+      'Скручивания в тренажёре удобны для прогрессивной нагрузки пресса. Двигайтесь за счёт пресса, не тяните голову и не перегружайте поясницу.',
   },
   {
     id: 'medicine_ball_chop',
@@ -8393,7 +9245,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'ab_iso',
     canReplace: ['russian_twist', 'med_ball_slam'],
     cannotReplace: ['deadlift'],
-    technique: 'Медбол над правым плечом. Рубка по диагонали к левому бедру. Попеременно.',
+    technique:
+      'Встаньте боком к стене или партнёру, медбол держите над одним плечом. Быстрым движением корпуса «рубите» по диагонали к противоположному бедру, поворачивая бёдра и стопы. Вернитесь в исходное положение под контролем и повторите в другую сторону.',
+    comments:
+      'Рубка с медболом развивает косые мышцы и мощность вращения. Работайте корпусом и бёдрами, а не только руками, и не округляйте поясницу.',
   },
 
   // ═══ БАТЧ 3: +46 упражнений (→ 500+) ═══
@@ -8411,7 +9266,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'plyo',
     canReplace: ['box_jump'],
     cannotReplace: ['leg_ext'],
-    technique: 'Прыжок вверх с касанием стены на максимуме. Приземление мягкое на носки.',
+    technique:
+      'Встаньте лицом к стене на расстоянии вытянутой руки, слегка присядьте. Выпрыгните вверх, касаясь стены одной или двумя руками на максимальной высоте. Приземляйтесь мягко на носки, сгибая колени и удерживая равновесие.',
+    comments:
+      'Прыжок к стене даёт ориентир по высоте и развивает взрывную силу ног. Приземление должно быть тихим и контролируемым; при боли в коленях уменьшите высоту.',
   },
   {
     id: 'jump_lunge',
@@ -8428,6 +9286,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['jump_squat'],
     cannotReplace: ['leg_ext'],
     technique: 'Выпад + прыжок со сменой ног в воздухе. Мягкое приземление в выпад.',
+    comments:
+      'Прыжок с выпадом развивает взрывную силу ног. Приземляйтесь мягко в выпад и держите колено над стопой; не выполняйте на усталости.',
   },
   {
     id: 'clap_pushup',
@@ -8444,6 +9304,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['pushup_plyo'],
     cannotReplace: ['fly_db'],
     technique: 'Мощный толчок + хлопок + приём. Мягкие локти при приземлении.',
+    comments:
+      'Отжимания с хлопком — плиометрическое упражнение на взрывную силу. Приземляйтесь мягко на слегка согнутые руки; при боли в запястьях прекратите.',
   },
   {
     id: 'broad_jump_banded',
@@ -8459,7 +9321,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'plyo',
     canReplace: ['broad_jump'],
     cannotReplace: ['leg_ext'],
-    technique: 'Резина на поясе + сопротивление. Мощный прыжок вперёд.',
+    technique:
+      'Наденьте резину на пояс и закрепите её сзади или попросите партнёра создать натяжение. Сделайте замах руками и мощно прыгните вперёд, отталкиваясь ногами. Приземляйтесь на обе стопы, сгибая колени и сохраняя равновесие.',
+    comments:
+      'Резина добавляет сопротивление в прыжке в длину и усиливает взрывную работу бёдер. Приземляйтесь мягко и не выполняйте прыжок на усталых ногах.',
   },
   {
     id: 'depth_jump_lateral',
@@ -8475,7 +9340,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'plyo',
     canReplace: ['depth_jump', 'skater_jump'],
     cannotReplace: ['leg_ext'],
-    technique: 'Шаг с высоты вбок + взрывной прыжок в сторону.',
+    technique:
+      'Встаньте на невысокую тумбу и шагните с неё вбок. Сразу приземлитесь на одну ногу и мощно оттолкнитесь в сторону, сокращая контакт с полом. Приземляйтесь мягко, держа колено над стопой и не заваливая его внутрь.',
+    comments:
+      'Боковой depth jump развивает реактивность и стабильность колена во фронтальной плоскости. Начинайте с минимальной высоты и ограничьтесь короткими сериями.',
   },
   {
     id: 'squat_jump_banded',
@@ -8491,7 +9359,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'plyo',
     canReplace: ['jump_squat'],
     cannotReplace: ['leg_ext'],
-    technique: 'Резина на коленях. Присед + мощный прыжок против сопротивления.',
+    technique:
+      'Наденьте резину на колени или бёдра, встаньте на ширине плеч. Присядьте и мощно выпрыгните вверх, преодолевая сопротивление и разводя колени. Приземляйтесь мягко, сразу переходя в следующий присед без потери равновесия.',
+    comments:
+      'Резина меняет прыжковую нагрузку и учит контролировать колени в полёте. Держите приземление тихим; при усталости прекращайте серию.',
   },
   {
     id: 'handstand_pushup',
@@ -8508,6 +9379,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['ohp'],
     cannotReplace: ['lateral_raise'],
     technique: 'Стойка на руках у стены. Опускание головой к полу. Локти в стороны 45°.',
+    comments:
+      'Отжимания в стойке на руках требуют силы плеч и баланса. Начинайте у стены, с ограниченной амплитуды и страховки; не прогибайте поясницу.',
   },
   {
     id: 'muscle_up',
@@ -8526,6 +9399,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['pullup', 'dips_chest'],
     cannotReplace: ['seated_row'],
     technique: 'Подтягивание + переход через перекладину + отжимание. Фальшхват облегчает.',
+    comments:
+      'Выход силой на перекладине — продвинутое упражнение. Осваивайте переход и фальшхват постепенно; не делайте рывков без разогрева.',
   },
   {
     id: 'skin_the_cat',
@@ -8541,7 +9416,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'mobility',
     canReplace: [],
     cannotReplace: ['deadlift'],
-    technique: 'Вис → подъём ног → проход между рук → вис сзади. Мобильность плеч.',
+    technique:
+      'Повисните на кольцах или перекладине, подтяните колени к груди и проведите ноги между рук. Продолжайте вращение назад, пока не окажетесь в висе сзади в растяжке. Возвращайтесь обратно медленно, контролируя плечи на каждом этапе.',
+    comments:
+      'Выход в вис сзади развивает мобильность плеч и контроль лопаток. Это продвинутое движение: выполняйте с помощью страховки и не форсируйте амплитуду.',
   },
   {
     id: 'front_lever_tuck',
@@ -8558,7 +9436,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'core_stab',
     canReplace: ['pullup'],
     cannotReplace: ['seated_row'],
-    technique: 'Колени к груди. Тело параллельно полу. Удержание.',
+    technique:
+      'Повисните на перекладине и подтяните колени к груди. Отведите плечи назад и поднимите корпус так, чтобы спина была параллельна полу. Удерживайте положение за счёт широчайших и кора, не раскачиваясь.',
+    comments:
+      'Фронтальный вис в группировке — продвинутая работа широчайших и кора. Начинайте с коротких удержаний и используйте помощь резины или партнёра.',
   },
   {
     id: 'back_lever_tuck',
@@ -8574,7 +9455,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'core_stab',
     canReplace: ['plank'],
     cannotReplace: ['deadlift'],
-    technique: 'Спина параллельно полу. Колени к груди. Удержание.',
+    technique:
+      'Повисните на перекладине и подтяните колени к груди. Отведите плечи назад и поднимите таз так, чтобы спина оказалась примерно параллельно полу. Удерживайте положение за счёт плеч и корпуса, не раскачиваясь.',
+    comments:
+      'Задний вис в группировке требует сильных широчайших и контроля корпуса. Начинайте с коротких удержаний и используйте помощь партнёра или резины.',
   },
   {
     id: 'planche_tuck',
@@ -8590,7 +9474,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'core_stab',
     canReplace: ['pushup'],
     cannotReplace: ['fly_db'],
-    technique: 'Колени к груди. Тело в горизонте на руках. Удержание.',
+    technique:
+      'Встаньте в упор на прямых руках, наклоните корпус вперёд и оторвите ноги от пола, подтягивая колени к груди. Удерживайте тело в горизонте на руках, сохраняя округлую спину и сведённые лопатки. Опустите ноги под контролем, не теряя баланса.',
+    comments:
+      'Горизонт в группировке — продвинутая работа плеч, груди и кора. Осваивайте постепенно с сопротивлением резины или у стены и не допускайте боли в запястьях.',
   },
   {
     id: 'l_sit_rings',
@@ -8607,6 +9494,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['l_sit'],
     cannotReplace: ['crunch'],
     technique: 'Кольца. Ноги прямые перед собой. Удержание за счёт кора и трицепса.',
+    comments:
+      'L-сит на кольцах нагружает кор и трицепс. Держите плечи опущенными и ноги прямыми; начинайте с группировки или согнутых колен.',
   },
   {
     id: 'rope_climb',
@@ -8623,7 +9512,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'strongman',
     canReplace: ['pullup'],
     cannotReplace: ['seated_row'],
-    technique: 'Без ног для продвинутых. С ногами для начинающих.',
+    technique:
+      'Возьмитесь за канат руками и подтянитесь вверх. Для начала можно помогать ногами, зажимая канат между стоп. Опускайтесь под контролем, не скользя вниз на руках.',
+    comments:
+      'Лазание по канату развивает широчайшие, хват и координацию. Начинайте с ног и коротких подъёмов; при боли в плечах или кистях прекратите.',
   },
   {
     id: 'band_squat',
@@ -8640,7 +9532,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext'],
-    technique: 'Резина под ногами и на плечах. Присед с сопротивлением.',
+    technique:
+      'Встаньте на резину ногами, концы накиньте на плечи или удерживайте у груди. Приседайте под контролем, преодолевая сопротивление, и поднимайтесь через всю стопу. Держите колени по носкам и не наклоняйте корпус вперёд.',
+    comments:
+      'Присед с резиной — домашний вариант нагрузки на квадрицепс и ягодицы. Сопротивление растёт кверху; следите, чтобы лента не соскальзывала и не тянула в сторону.',
   },
   {
     id: 'band_ohp',
@@ -8657,6 +9552,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['ohp'],
     cannotReplace: ['lateral_raise'],
     technique: 'Резина под ногами. Жим вверх двух концов резины. Возрастающее сопротивление.',
+    comments:
+      'Жим с резиной стоя — домашний вариант для дельт. Сопротивление растёт кверху; держите корпус жёстким и не прогибайтесь.',
   },
   {
     id: 'band_row',
@@ -8673,7 +9570,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_pull',
     canReplace: ['seated_row'],
     cannotReplace: ['pulldown'],
-    technique: 'Резина закреплена. Тяга к животу. Сведение лопаток.',
+    technique:
+      'Закрепите резину впереди на уровне груди и возьмите концы. Сядьте или встаньте, выпрямив корпус, и тяните рукоятки к животу, сводя лопатки. Вернитесь медленно, удерживая натяжение ленты и не сутулясь.',
+    comments:
+      'Тяга резины — доступный вариант горизонтальной тяги для дома. Локти ведите назад, а не в стороны, и не раскачивайте корпус.',
   },
   {
     id: 'band_tricep',
@@ -8690,6 +9590,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['tricep_pushdown_bar'],
     cannotReplace: ['dips_tricep'],
     technique: 'Резина закреплена сверху. Разгибание рук вниз. Локти неподвижны.',
+    comments:
+      'Разгибание рук с резиной изолирует трицепс. Локти неподвижны, вес ленты подбирайте по контролю движения.',
   },
   {
     id: 'band_curl',
@@ -8705,7 +9607,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'bicep_iso',
     canReplace: ['curl_cable'],
     cannotReplace: ['curl_bar'],
-    technique: 'Резина под ногами. Сгибание рук. Постоянное натяжение.',
+    technique:
+      'Встаньте на резину ногами, концы возьмите в руки хватом снизу. Сгибайте руки к плечам, не разводя локти и не помогая корпусом. Опускайте медленно, сохраняя натяжение ленты.',
+    comments:
+      'Сгибание рук с резиной удобно для дома и даёт нарастающее сопротивление. Держите локти у корпуса и не делайте рывков.',
   },
   {
     id: 'band_leg_curl',
@@ -8722,7 +9627,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_legs_ham',
     canReplace: ['leg_curl_lying'],
     cannotReplace: ['squat_bar'],
-    technique: 'Лёжа на животе. Резина на щиколотках. Сгибание ног.',
+    technique:
+      'Лягте на живот, закрепите резину впереди и наденьте петлю на щиколотки. Сгибайте ноги к ягодицам, преодолевая натяжение резины. Опускайте медленно, не отрывая таз от пола.',
+    comments:
+      'Сгибание ног с резиной нагружает бицепс бедра без тренажёра. Держите таз прижатым и не помогайте поясницей.',
   },
   {
     id: 'smith_row',
@@ -8740,6 +9648,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['row_bar'],
     cannotReplace: ['pulldown'],
     technique: 'Гриф в Смите. Наклон 45°. Тяга к животу. Фиксированная траектория.',
+    comments:
+      'Тяга в Смите с фиксированной траекторией нагружает спину. Наклон умеренный, спина прямая, гриф тянется к животу без рывков.',
   },
   {
     id: 'smith_rdl',
@@ -8757,6 +9667,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['rdl'],
     cannotReplace: ['leg_ext'],
     technique: 'Гриф на уровне бёдер. Таз назад. Опускание с прямыми коленями.',
+    comments:
+      'Румынская тяга в Смите стабилизирует траекторию. Отводите таз назад, держите спину прямой и не блокируйте колени до боли.',
   },
   {
     id: 'cable_hip_adduction',
@@ -8772,7 +9684,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'leg_iso',
     canReplace: ['adductor'],
     cannotReplace: ['squat_bar'],
-    technique: 'Нижний блок, трос на щиколотке. Приведение ноги к опорной.',
+    technique:
+      'Встаньте боком к нижнему блоку, манжету закрепите на щиколотке дальней ноги. Приводите ногу к опорной, сохраняя корпус вертикально. Вернитесь медленно, не раскачивая таз.',
+    comments:
+      'Приведение бедра на блоке нагружает приводящие мышцы. Держите корпус неподвижным и не заваливайте опорное колено внутрь.',
   },
   {
     id: 'cable_hip_abduction',
@@ -8788,7 +9703,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'glute_iso',
     canReplace: ['abductor'],
     cannotReplace: ['squat_bar'],
-    technique: 'Нижний блок, трос на щиколотке. Отведение ноги в сторону.',
+    technique:
+      'Встаньте боком к нижнему блоку, манжету наденьте на щиколотку наружной ноги. Отводите ногу в сторону, не разворачивая таз и не наклоняясь корпусом. Вернитесь медленно, сохраняя натяжение.',
+    comments:
+      'Отведение бедра на блоке нагружает среднюю ягодичную мышцу. Работайте лёгким весом и держите таз стабильным.',
   },
   {
     id: 'cable_wood_chop',
@@ -8804,7 +9722,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'ab_iso',
     canReplace: ['medicine_ball_chop'],
     cannotReplace: ['crunch'],
-    technique: 'Трос сверху. Рубка по диагонали вниз. Ротация корпуса.',
+    technique:
+      'Встаньте боком к верхнему блоку и возьмите рукоятку двумя руками. Тяните её по диагонали вниз через корпус, поворачивая бёдра и стопы. Вернитесь под контролем и повторите в другую сторону, не округляя спину.',
+    comments:
+      'Рубка дров на блоке развивает косые мышцы и мощность вращения. Двигайтесь корпусом, а не только руками, и держите спину нейтральной.',
   },
   {
     id: 'cable_rotation',
@@ -8820,7 +9741,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'ab_iso',
     canReplace: ['russian_twist'],
     cannotReplace: ['crunch'],
-    technique: 'Боком к нижнему блоку. Ротация корпуса с прямыми руками.',
+    technique:
+      'Встаньте боком к нижнему блоку, возьмите рукоятку двумя руками и вытяните руки перед собой. Поворачивайте корпус и бёдра от блока, удерживая руки прямыми. Вернитесь медленно под контролем и повторите в другую сторону.',
+    comments:
+      'Ротация на блоке тренирует косые мышцы и контроль таза. Не тяните вес только руками и не разворачивайте колени через силу.',
   },
   {
     id: 'cable_pullover_rope',
@@ -8837,7 +9761,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_back',
     canReplace: ['straight_pull'],
     cannotReplace: ['deadlift'],
-    technique: 'Верхний блок, верёвка. Тяга прямыми руками за голову.',
+    technique:
+      'Встаньте лицом к верхнему блоку, возьмите верёвку и наклонитесь вперёд. Тяните верёвку к бёдрам прямыми руками, работая широчайшими. Вернитесь медленно, сохраняя натяжение и не округляя спину.',
+    comments:
+      'Пуловер на блоке изолирует широчайшие и растягивает их в верхней точке. Держите локти чуть согнутыми и не тяните вес руками.',
   },
   {
     id: 'kb_halo',
@@ -8853,7 +9780,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'mobility',
     canReplace: [],
     cannotReplace: ['ohp'],
-    technique: 'Гиря вокруг головы по кругу. Мобилизация плечевого пояса.',
+    technique:
+      'Возьмите гирю за рога перед грудью. Медленно проведите её по кругу вокруг головы, разворачивая плечи и удерживая корпус неподвижным. Повторите в обратную сторону, не задевая голову и не заламывая шею.',
+    comments:
+      '«Ореол» с гирей мобилизует плечевой пояс и разогревает дельты. Вес лёгкий; выполняйте медленно, особенно если есть ограничения в плече.',
   },
   {
     id: 'kb_dead_snatch',
@@ -8869,7 +9799,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'oly',
     canReplace: ['kb_snatch'],
     cannotReplace: ['leg_ext'],
-    technique: 'Старт с пола. Мощный подрыв + фиксация над головой. Без маха.',
+    technique:
+      'Поставьте гирю перед собой, сделайте замах и поднимите её от пола мощным разгибанием бёдер. Когда гиря выйдет на уровень груди, быстро поднырните под неё кистью и зафиксируйте над головой. Опустите снаряд контролируемо и повторите другой рукой.',
+    comments:
+      'Рывок гири с пола требует координации и крепкого хвата. Освойте мах и взятие отдельно, начинайте с лёгкой гири и не гонитесь за темпом.',
   },
   {
     id: 'kb_windmill',
@@ -8886,6 +9819,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['russian_twist'],
     cannotReplace: ['crunch'],
     technique: 'Гиря над головой. Наклон в сторону с прямой рукой. Мобильность таза.',
+    comments:
+      '«Мельница» с гирей развивает мобильность таза и плеч. Двигайтесь медленно, удерживая гирю над головой и не прогибая поясницу.',
   },
   {
     id: 'kb_double_swing',
@@ -8902,7 +9837,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'hinge',
     canReplace: ['kb_swing'],
     cannotReplace: ['squat_bar'],
-    technique: 'Две гири между ног. Мощный мах за счёт таза. Больше нагрузки.',
+    technique:
+      'Поставьте две гири между ног и возьмите их хватом сверху. Сделайте замах назад, затем мощно разогните бёдра и вытолкните гири вперёд до уровня груди. Опустите их по дуге между ног, сохраняя жёсткий кор и нейтральную спину.',
+    comments:
+      'Двойной мах даёт высокую нагрузку на заднюю цепь и кор, но требует хорошей техники. Начинайте с лёгких гирь и следите, чтобы движение шло бёдрами, а не поясницей.',
   },
   {
     id: 'kb_double_clean',
@@ -8918,7 +9856,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'oly',
     canReplace: ['kb_clean'],
     cannotReplace: ['leg_ext'],
-    technique: 'Две гири. Мах + взятие к плечам одновременно.',
+    technique:
+      'Поставьте две гири перед собой, сделайте замах и подтяните их к плечам одновременно. Держите гири близко к корпусу и принимайте на расслабленные руки. Опустите под контролем, не теряя нейтральную спину.',
+    comments:
+      'Взятие двух гирь на грудь развивает взрывную силу и координацию. Освойте одну гирю, затем добавляйте вторую; вес умеренный.',
   },
   {
     id: 'kb_rack_squat',
@@ -8935,7 +9876,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['front_squat'],
     cannotReplace: ['leg_ext'],
-    technique: 'Гиря в rack position. Глубокий присед. Спина вертикально.',
+    technique:
+      'Поднимите гирю к плечу в стойку, прижав её к корпусу и удерживая локоть близко. Приседайте глубоко с вертикальной спиной, колени разводите по носкам. Поднимайтесь через всю стопу, не давая гире смещаться вперёд.',
+    comments:
+      'Присед с гирей в стойке нагружает квадрицепс и кор в одностороннем положении. При дискомфорте в плече держите гирю ниже или используйте лёгкий вес.',
   },
   {
     id: 'hollow_rock',
@@ -8951,7 +9895,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'core_stab',
     canReplace: ['hollow_body_hold'],
     cannotReplace: ['deadlift'],
-    technique: 'Из лодочки — качание вперёд-назад. Поясница прижата.',
+    technique:
+      'Лягте на спину и поднимите лопатки и ноги, образуя «лодочку» с прижатой поясницей. Покачивайтесь вперёд-назад за счёт пресса, не разрывая линию корпуса. Двигайтесь с небольшой амплитудой и не прогибайте поясницу.',
+    comments:
+      '«Лодочка» с качанием нагружает глубокий кор и учит антиэкстензии. Если поясница отрывается, согните колени или уменьшите амплитуду.',
   },
   {
     id: 'v_up',
@@ -8967,7 +9914,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'ab_iso',
     canReplace: ['crunch'],
     cannotReplace: ['deadlift'],
-    technique: 'Одновременный подъём рук и ног к центру. Складка в форме V.',
+    technique:
+      'Лягте на спину, руки вытяните за голову, ноги прямые. Одновременно поднимите руки и ноги, складываясь в форме буквы V, и потянитесь к стопам. Опуститесь под контролем, не бросая ноги и не отрывая поясницу рывком.',
+    comments:
+      'V-складка нагружает прямую мышцу живота и сгибатели бедра. Если поясница болит, уменьшите амплитуду или согните колени.',
   },
   {
     id: 'flutter_kick',
@@ -8984,6 +9934,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['leg_raise'],
     cannotReplace: ['deadlift'],
     technique: 'Лёжа на спине. Попеременное опускание прямых ног. Поясница прижата.',
+    comments:
+      '«Ножницы» нагружают нижний пресс. Поясница прижата к полу, ноги опускаются не слишком низко; двигайтесь без рывков.',
   },
   {
     id: 'plank_walkout',
@@ -9000,7 +9952,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'core_stab',
     canReplace: ['plank'],
     cannotReplace: ['deadlift'],
-    technique: 'Из планки — вышагивание руками вперёд до предела и обратно.',
+    technique:
+      'Начните из планки на прямых руках, корпус одной линией. Поочерёдно переставляйте руки вперёд, уходя в более длинную планку, затем шагайте обратно к стопам. Держите поясницу нейтральной и не проваливайте плечи.',
+    comments:
+      'Шагающая планка усиливает антиэкстензию кора и плечевой пояс. Ограничьте шаг, если чувствуете прогиб в пояснице или теряете контроль таза.',
   },
   {
     id: 'donkey_kick',
@@ -9017,6 +9972,7 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['glute_bridge'],
     cannotReplace: ['squat_bar'],
     technique: 'На четвереньках. Подъём согнутой ноги вверх пяткой в потолок.',
+    comments: '«Ослиный удар» активирует ягодицы. Держите таз ровно и поднимайте согнутую ногу без прогиба в пояснице.',
   },
   {
     id: 'fire_hydrant',
@@ -9033,6 +9989,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['clamshell'],
     cannotReplace: ['squat_bar'],
     technique: 'На четвереньках. Отведение согнутой ноги в сторону. Как собака у гидранта.',
+    comments:
+      '«Пожарный гидрант» укрепляет среднюю ягодичную. Отводите согнутую ногу в сторону, не разворачивая таз и не раскачиваясь.',
   },
   {
     id: 'spiderman_plank',
@@ -9049,7 +10007,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'core_stab',
     canReplace: ['plank'],
     cannotReplace: ['deadlift'],
-    technique: 'Из планки — колено к локтю снаружи. Попеременно.',
+    technique:
+      'Примите планку на прямых руках, корпус одной линией. Поочерёдно подтягивайте колено к локтю с внешней стороны, не поднимая таз и не разворачивая корпус. Возвращайте ногу под контролем и дышите ровно.',
+    comments:
+      'Планка «человек-паук» добавляет к антиэкстензии работу косых и тазобедренного сустава. Делайте движение медленно, без раскачки и прогиба поясницы.',
   },
   {
     id: 'plank_jack',
@@ -9066,7 +10027,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'cardio',
     canReplace: ['plank'],
     cannotReplace: ['deadlift'],
-    technique: 'Из планки — прыжки ногами врозь-вместе. Корпус неподвижен.',
+    technique:
+      'Встаньте в планку на прямых руках, стопы вместе. Прыжком разведите ноги в стороны, затем верните обратно, удерживая верх корпуса неподвижным. Приземляйтесь мягко и не поднимайте таз выше линии тела.',
+    comments:
+      'Прыжки в планке сочетают статическую стабильность кора с кардио-нагрузкой. Если поясница прогибается или плечи проваливаются, замедлите темп или перейдите на шаг ногами.',
   },
   {
     id: 'y_t_w_l',
@@ -9082,7 +10046,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'mobility',
     canReplace: ['band_pullapart'],
     cannotReplace: ['deadlift'],
-    technique: 'Лёжа на животе. 4 позиции рук: Y-T-W-L. Сведение лопаток. Реабилитация.',
+    technique:
+      'Лягте на живот, лоб опустите на пол или небольшое возвышение. Поочерёдно поднимайте руки в формах Y, T, W и L, сводя лопатки и не отрывая грудь чрезмерно. Задерживайтесь в верхней точке и опускайте руки контролируемо.',
+    comments:
+      'Комплекс Y-T-W-L — профилактика для плеча и осанки: укрепляет ромбовидные и нижнюю трапецию. Работайте без рывков и не заламывайте шею.',
   },
   {
     id: 'prone_cobra',
@@ -9098,7 +10065,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'mobility',
     canReplace: ['back_extension'],
     cannotReplace: ['deadlift'],
-    technique: 'Лёжа на животе. Руки вдоль тела. Подъём грудной клетки. Без рук.',
+    technique:
+      'Лягте на живот, руки вдоль корпуса или под плечами. Плавно поднимите грудную клетку за счёт разгибания спины, опираясь руками по необходимости. Задержитесь в комфортной амплитуде и опуститесь медленно, не запрокидывая голову.',
+    comments:
+      'Кобра мягко разгибает позвоночник и раскрывает грудь после сидячей работы. Не давите на поясницу и не поднимайте ноги силой; двигайтесь в комфортном диапазоне.',
   },
   {
     id: 'wall_slide',
@@ -9114,7 +10084,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'mobility',
     canReplace: [],
     cannotReplace: ['ohp'],
-    technique: 'Спина к стене. Руки скользят вверх по стене. Без отрыва поясницы.',
+    technique:
+      'Встаньте спиной к стене, сохраняя контакт поясницы и затылка. Поднимите руки так, чтобы локти и кисти скользили по стене, разводя лопатки вверх. Верните руки вниз, не отрывая поясницу от стены и не пожимая плечами.',
+    comments:
+      'Скольжение по стене улучшает мобильность плеч и работу нижней трапеции. Двигайтесь медленно; если поясница отрывается, уменьшите амплитуду.',
   },
   {
     id: 'scaption',
@@ -9131,6 +10104,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['lateral_raise'],
     cannotReplace: ['ohp'],
     technique: 'Подъём гантелей под 30° (scaption plane). Большой палец вверх. Без боли.',
+    comments:
+      'Диагональный подъём в плоскости лопатки безопаснее боковых махов. Большой палец вверх, вес лёгкий, без боли в плече.',
   },
   {
     id: 'banded_serratus',
@@ -9146,7 +10121,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'mobility',
     canReplace: [],
     cannotReplace: ['bench_bar'],
-    technique: 'Резина за спиной. Выталкивание рук вперёд с округлением лопаток.',
+    technique:
+      'Закрепите резину за спиной, возьмите концы и вытяните руки вперёд на уровне груди. Тянитесь руками вперёд, округляя лопатки и чувствуя работу под них, затем вернитесь под контролем. Не прогибайте поясницу и держите плечи опущенными.',
+    comments:
+      'Упражнение активирует переднюю зубчатую мышцу и улучшает контроль лопатки. Движение небольшое и точное: вес ленты подбирайте так, чтобы не терять положение корпуса.',
   },
 
   // ═══ БАТЧ 4: +25 упражнений ── Итого 500+ ═══
@@ -9164,7 +10142,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'vert_push',
     canReplace: ['ohp'],
     cannotReplace: ['lateral_raise'],
-    technique: 'Ноги на скамье. Таз вверх. Отжимания головой к полу.',
+    technique:
+      'Поставьте ноги на скамью или тумбу и примите положение с поднятым тазом. Опускайте голову к полу между руками, сгибая локти назад, затем выжмитесь вверх. Не проваливайте голову и сохраняйте ровную линию спины.',
+    comments:
+      'Pike-отжимания с возвышения смещают нагрузку на дельты и готовят к вертикальному жиму. Если плечи устали, уменьшите высоту опоры или выполните обычные pike-отжимания.',
   },
   {
     id: 'ring_fly',
@@ -9181,7 +10162,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_chest',
     canReplace: ['fly_db'],
     cannotReplace: ['bench_bar'],
-    technique: 'Кольца. Разводка в стороны. Глубокое растяжение внизу.',
+    technique:
+      'Примите упор на кольцах, тело прямое. Разведите руки в стороны по дуге, слегка согнув локти, до комфортного растяжения груди. Сведите кольца обратно, сохраняя жёсткий кор и не проваливая плечи.',
+    comments:
+      'Разводка на кольцах даёт глубокое растяжение груди и требует контроля плеча. Это продвинутое упражнение: начните с короткой амплитуды и лёгкого наклона.',
   },
   {
     id: 'ring_tricep_dip',
@@ -9199,7 +10183,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'dip_push',
     canReplace: ['dips_tricep'],
     cannotReplace: ['bench_bar'],
-    technique: 'Кольца узко. Локти строго назад. Вертикальное опускание.',
+    technique:
+      'Примите упор на кольцах, кольца расположите близко друг к другу. Опускайтесь вертикально, направляя локти строго назад и не разводя их. Выжмитесь вверх, сохраняя корпус прямым и кольца у корпуса.',
+    comments:
+      'Отжимания на кольцах усиливают нагрузку на трицепс за счёт нестабильности. Держите кольца близко; при боли в плечах уменьшите глубину.',
   },
   {
     id: 'ring_pullup',
@@ -9218,6 +10205,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['pullup', 'pullup_neutral'],
     cannotReplace: ['seated_row'],
     technique: 'Кольца. Нейтральный хват. Свободное движение без нагрузки на запястья.',
+    comments:
+      'Подтягивания на кольцах свободнее для запястий и плеч. Держите корпус стабильным, тянитесь грудью вверх без раскачки.',
   },
   {
     id: 'ring_row',
@@ -9234,7 +10223,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_pull',
     canReplace: ['row_inverted'],
     cannotReplace: ['pulldown'],
-    technique: 'Ноги на полу. Тяга к кольцам. Угол тела = нагрузка.',
+    technique:
+      'Возьмитесь за кольца, ноги поставьте на пол и отклонитесь назад. Тянитесь грудью к кольцам, сводя лопатки и сгибая локти. Опуститесь контролируемо, регулируя нагрузку углом тела.',
+    comments:
+      'Тяга на кольцах подходит от новичка до продвинутого: чем горизонтальнее тело, тем тяжелее. Держите корпус прямым и не проваливайте плечи.',
   },
   {
     id: 'ring_bicep_curl_v2',
@@ -9251,6 +10243,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_cable'],
     cannotReplace: ['curl_bar'],
     technique: 'Из позиции планки на кольцах — сгибание рук. Бицепс + стабилизация.',
+    comments:
+      'Сгибание на кольцах из планки добавляет нестабильность и нагрузку на стабилизаторы. Держите корпус жёстким, локти на месте.',
   },
   {
     id: 'cable_hip_thrust',
@@ -9266,7 +10260,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'glute_iso',
     canReplace: ['hip_thrust_barbell'],
     cannotReplace: ['squat_bar'],
-    technique: 'Нижний блок, трос между ног. Мост с постоянным натяжением.',
+    technique:
+      'Закрепите трос низко и расположитесь так, чтобы рукоятка проходила между ног у бёдер. Лягте верхней частью спины на скамью и поднимите таз вверх, разгибая бёдра и сжимая ягодицы. Опустите таз под контролем, не давая тросу утянуть бёдра вниз.',
+    comments:
+      'Мост на блоке держит постоянное натяжение в ягодицах на всей амплитуде. В верхней точке не переразгибайте поясницу — работайте тазом и ягодицами.',
   },
   {
     id: 'single_leg_press',
@@ -9301,7 +10298,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'hinge',
     canReplace: ['rdl_db'],
     cannotReplace: ['leg_ext'],
-    technique: 'Одна нога назад для баланса. Таз назад. Спина прямая.',
+    technique:
+      'Встаньте на одну ногу, гантель держите в руке, вторую ногу отведите назад. Наклоняйтесь вперёд с прямой спиной, отводя таз назад, пока не почувствуете растяжение бицепса бедра. Вернитесь вверх, сохраняя баланс и нейтральную спину.',
+    comments:
+      'Мёртвая тяга на одной ноге развивает заднюю цепь и равновесие. Держите таз ровно и не округляйте поясницу; при необходимости опирайтесь рукой о стену.',
   },
   {
     id: 'plank_side_leg_lift',
@@ -9318,7 +10318,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'core_stab',
     canReplace: ['plank_side'],
     cannotReplace: ['deadlift'],
-    technique: 'Боковая планка + подъём верхней ноги. Стабильность + ягодицы.',
+    technique:
+      'Встаньте в боковую планку на предплечье, корпус одной линией. Поднимите верхнюю ногу в сторону и вверх, не разворачивая таз и не проваливая поясницу. Опустите ногу под контролем и повторите, затем смените сторону.',
+    comments:
+      'Боковая планка с подъёмом ноги тренирует косые мышцы и среднюю ягодицу. Держите опорное плечо над локтем и не заваливайте корпус вперёд.',
   },
   {
     id: 'swiss_ball_crunch',
@@ -9335,6 +10338,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['crunch'],
     cannotReplace: ['deadlift'],
     technique: 'Поясница на мяче. Скручивание грудью к тазу. Больше амплитуда.',
+    comments:
+      'Скручивания на фитболе увеличивают амплитуду и включают стабилизаторы. Не тяните голову и не раскачивайтесь на мяче.',
   },
   {
     id: 'swiss_ball_hamstring_curl',
@@ -9352,6 +10357,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['leg_curl_lying'],
     cannotReplace: ['squat_bar'],
     technique: 'Лёжа, пятки на мяче. Подтягивание мяча к тазу. Нестабильность = больше активации.',
+    comments:
+      'Сгибание на фитболе нагружает бицепс бедра и стабилизаторы. Подтягивайте мяч к тазу, не прогибая поясницу и не отрывая таз.',
   },
   {
     id: 'swiss_ball_jackknife',
@@ -9367,7 +10374,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'ab_iso',
     canReplace: ['ab_wheel'],
     cannotReplace: ['deadlift'],
-    technique: 'Ноги на мяче, руки на полу. Подтягивание коленей к груди.',
+    technique:
+      'Примите планку на прямых руках, голени положите на фитбол. Подтяните колени к груди, прокатывая мяч вперёд, затем медленно верните ноги назад. Не прогибайте поясницу и держите плечи над кистями.',
+    comments:
+      'Складка на фитболе включает кор и сгибатели бедра, а мяч добавляет нестабильность. Если мяч уводит таз вверх, работайте в меньшей амплитуде.',
   },
   {
     id: 'landmine_rotation',
@@ -9384,6 +10394,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['landmine_180'],
     cannotReplace: ['deadlift'],
     technique: 'Гриф в лэндмайне. Ротация с прямыми руками по дуге. Косые горят.',
+    comments:
+      'Лэндмайн-ротация развивает косые мышцы и мощность вращения. Работайте корпусом и бёдрами, держите руки прямыми и спину нейтральной.',
   },
   {
     id: 'landmine_squat',
@@ -9400,7 +10412,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['goblet_squat'],
     cannotReplace: ['leg_ext'],
-    technique: 'Гриф в лэндмайне. Присед с весом от груди. Без нагрузки на спину.',
+    technique:
+      'Удерживайте конец закреплённого грифа у груди двумя руками. Приседайте с вертикальным корпусом, вес направлен от груди, колени идут по носкам. Поднимайтесь через всю стопу, сохраняя жёсткий кор и нейтральную спину.',
+    comments:
+      'Лэндмайн-присед даёт осевую нагрузку мягче штанги и подходит новичкам. Держите гриф близко к груди, чтобы он не тянул корпус вперёд.',
   },
   {
     id: 'landmine_deadlift',
@@ -9417,7 +10432,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'hinge',
     canReplace: ['deadlift'],
     cannotReplace: ['pulldown'],
-    technique: 'Гриф в лэндмайне. Тяга с пола. Меньше нагрузки на поясницу.',
+    technique:
+      'Встаньте боком к закреплённому грифу, возьмите его конец одной или двумя руками. Наклонитесь с прямой спиной и поднимите гриф за счёт разгибания бёдер. Опустите его под контролем, не округляя поясницу.',
+    comments:
+      'Лэндмайн-становая нагружает заднюю цепь под углом и мягче для поясницы, чем классическая тяга. Держите гриф близко к телу и не тяните его руками.',
   },
   {
     id: 'kb_bent_press',
@@ -9434,6 +10452,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['kb_press'],
     cannotReplace: ['lateral_raise'],
     technique: 'Гиря на плече. Наклон в сторону + выпрямление руки. Уникальная мобильность.',
+    comments:
+      'Наклонный жим гири — сложное движение на плечи и мобильность. Осваивайте с лёгкой гирей и медленно; не форсируйте наклон.',
   },
   {
     id: 'kb_figure_eight',
@@ -9450,6 +10470,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['kb_swing'],
     cannotReplace: ['leg_ext'],
     technique: 'Гиря вокруг ног восьмёркой. Передача из руки в руку. Кардио + координация.',
+    comments:
+      '«Восьмёрка» с гирей тренирует координацию и выносливость. Держите спину прямой и не гонитесь за темпом в ущерб технике.',
   },
   {
     id: 'kb_single_leg_rdl',
@@ -9466,7 +10488,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'hinge',
     canReplace: ['single_leg_rdl'],
     cannotReplace: ['leg_ext'],
-    technique: 'Гиря в противоположной руке. Таз назад. Баланс и сила.',
+    technique:
+      'Возьмите гирю в руку, противоположную опорной ноге. Наклоняйтесь вперёд, отводя свободную ногу назад и удерживая спину прямой. Вернитесь вверх за счёт ягодицы и бицепса бедра, не теряя баланс.',
+    comments:
+      'Румынская тяга с гирей на одной ноге тренирует заднюю цепь и стабильность таза. Держите гирю близко к ноге и не разворачивайте таз.',
   },
   {
     id: 'bear_complex',
@@ -9482,7 +10507,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'oly',
     canReplace: ['power_clean'],
     cannotReplace: ['leg_ext'],
-    technique: '5 повторений без отпускания грифа: тяга→взятие→фронтальный присед→жим→задний присед→жим.',
+    technique:
+      'Сделайте комплекс без отпускания грифа: становая, взятие на грудь, фронтальный присед, жим, задний присед и жим. Переходите между движениями плавно, сохраняя жёсткий кор. Не гонитесь за весом — контролируйте каждое положение.',
+    comments:
+      '«Медведь» — высокозатратный комплекс на всё тело и выносливость. Освойте каждое движение по отдельности, начинайте с лёгкого веса и делайте паузы при потере техники.',
   },
   {
     id: 'cable_tricep_kickback',
@@ -9498,7 +10526,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     substitutionGroup: 'tricep_iso',
     canReplace: ['kickback_cable'],
     cannotReplace: ['dips_tricep'],
-    technique: 'Нижний блок. Наклон 45°. Разгибание одной руки.',
+    technique:
+      'Встаньте лицом к нижнему блоку и наклонитесь вперёд, локоть прижмите к корпусу. Разгибайте руку назад до полного выпрямления, чувствуя трицепс. Вернитесь медленно, не двигая плечом и корпусом; повторите другой рукой.',
+    comments:
+      'Разгибание на блоке одной рукой даёт изолированную нагрузку на трицепс. Держите локоть неподвижным и не используйте инерцию.',
   },
   {
     id: 'bench_wide_db',
@@ -9515,7 +10546,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['bench_db'],
     cannotReplace: ['fly_db'],
-    technique: 'Гантели разводятся шире чем обычно. Акцент на внешнюю часть.',
+    technique:
+      'Лягте на скамью и разведите гантели шире обычного хвата. Опускайте их к груди под контролем, не разводя локти слишком широко, затем выжимайте вверх. Сводите гантели только за счёт амплитуды, а не резким движением.',
+    comments:
+      'Более широкий хват смещает акцент на внешнюю часть груди, но увеличивает нагрузку на плечо. Используйте умеренный вес и не опускайте гантели ниже комфортного уровня.',
   },
   {
     id: 'reverse_curl_cable_v2',
@@ -9549,6 +10583,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['rear_delt_fly'],
     cannotReplace: ['ohp'],
     technique: 'Сидя, наклон 45°. Разведение в стороны. Убирает инерцию тела.',
+    comments:
+      'Разводка сидя в наклоне убирает инерцию и изолирует заднюю дельту. Вес лёгкий, движение медленное, без раскачки.',
   },
   {
     id: 'banded_bench',
@@ -9585,6 +10621,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['incline_db_press'],
     cannotReplace: ['fly_db'],
     technique: 'Гриф в углу. Тяга к груди одной рукой. Здоровье плечевого сустава.',
+    comments:
+      'Жим лэндмайна в грудь одной рукой дружелюбен к плечу. Держите корпус стабильным и выжимайте по диагонали без рывков.',
   },
   {
     id: 'cable_crossover_low_high',
@@ -9601,7 +10639,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_chest',
     canReplace: ['cable_fly'],
     cannotReplace: ['bench_bar'],
-    technique: 'Тросы снизу. Сведение вверх. Акцент на верхнюю часть груди.',
+    technique:
+      'Встаньте между нижними блоками и возьмите рукоятки. Сводите руки вверх перед грудью по дуге, сохраняя небольшое сгибание локтей. Вернитесь под контролем, не давая тросам развести руки слишком далеко.',
+    comments:
+      'Кроссовер снизу-вверх акцентирует верхнюю часть груди. Держите корпус вертикально и не превращайте движение в жим.',
   },
   // Спина
   {
@@ -9619,7 +10660,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_pull',
     canReplace: ['row_db'],
     cannotReplace: ['pulldown'],
-    technique: 'Тяжёлая гантель. Без строгой техники. Читинг разрешён. Мощная тяга.',
+    technique:
+      'Возьмите тяжёлую гантель одной рукой, упритесь другой рукой и ногой в скамью. Тяните гантель к поясу мощным движением, допуская контролируемый читинг корпусом. Опускайте снаряд под контролем и не теряйте нейтральную спину.',
+    comments:
+      'Тяга Крока — проходка на тяжёлом весе для широчайших и трапеций. Читинг допустим, но поясница остаётся ровной; если спина округляется, снизьте вес.',
   },
   {
     id: 'batwing_row',
@@ -9636,7 +10680,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_pull',
     canReplace: ['row_chest_supported'],
     cannotReplace: ['pulldown'],
-    technique: 'Гантели на скамье под углом 45°. Изометрическая задержка вверху 2 сек.',
+    technique:
+      'Лягте грудью на наклонную скамью и возьмите гантели. Тяните их к рёбрам, сводя лопатки, и задержитесь в верхней точке. Опускайте гантели медленно, не теряя напряжение в верхней части спины.',
+    comments:
+      'Тяга «летучая мышь» с изометрией вверху хорошо укрепляет ромбовидные и среднюю трапецию. Не поднимайте голову и не помогайте корпусом.',
   },
   {
     id: 'tbar_row_v2',
@@ -9653,7 +10700,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_pull',
     canReplace: ['row_bar'],
     cannotReplace: ['pulldown'],
-    technique: 'Гриф между ног. Тяга к груди. Грудь фиксирована.',
+    technique:
+      'Встаньте над грифом Т-грифа, колени слегка согнуты, таз отведён назад. Тяните гриф к груди или животу, сводя лопатки и удерживая спину прямой. Опустите вес под контролем, не округляя поясницу.',
+    comments:
+      'Тяга Т-грифа нагружает широчайшие и ромбовидные. Грудь держите раскрытой, а корпус фиксированным; не используйте резкий рывок.',
   },
   // Ноги
   {
@@ -9671,7 +10721,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['squat'],
     cannotReplace: ['leg_curl'],
-    technique: 'Гриф сзади на тросе. Вертикальный корпус. Акцент на квадрицепс.',
+    technique:
+      'Присядьте, удерживая закреплённый сзади трос или резину на уровне рук. Корпус держите вертикально, колени разводите по носкам, таз отводите назад. Поднимайтесь через всю стопу, не наклоняясь вперёд и не отрывая пятки.',
+    comments:
+      'Испанские приседания дают вертикальную нагрузку на квадрицепс без штанги на плечах. Держите натяжение троса постоянным и не позволяйте ему тянуть вас назад.',
   },
   {
     id: 'reverse_nordic_curl',
@@ -9688,7 +10741,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_legs_quad',
     canReplace: ['sissy_squat'],
     cannotReplace: ['leg_curl'],
-    technique: 'Колени на полу. Наклон назад. Растяжение квадрицепса.',
+    technique:
+      'Встаньте на колени на мягкую опору, зафиксируйте стопы или голени. Медленно наклоняйте корпус назад, сдерживая падение квадрицепсом, удерживая прямую линию от колен до головы. Вернитесь вперёд за счёт квадрицепса, не прогибаясь в пояснице.',
+    comments:
+      'Обратное скандинавское сгибание тренирует квадрицепс в растянутой позиции эксцентрически. Это тяжёлое упражнение: используйте опору руками и сокращайте амплитуду при усталости.',
   },
   {
     id: 'single_leg_rdl_v2',
@@ -9706,6 +10762,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['rdl'],
     cannotReplace: ['leg_curl'],
     technique: 'Одна нога. Гантель в той же руке. Таз назад. Баланс + растяжение.',
+    comments:
+      'Румынская тяга на одной ноге развивает баланс и заднюю цепь. Держите таз ровно, спину прямой и не теряйте равновесие; при необходимости опирайтесь о стену.',
   },
   {
     id: 'cable_pull_through',
@@ -9723,6 +10781,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['hip_thrust'],
     cannotReplace: ['leg_curl'],
     technique: 'Нижний блок. Трос между ног. Таз вперёд. Без осевой нагрузки.',
+    comments:
+      'Тяга троса между ног нагружает ягодицы без осевой нагрузки. Движение идёт от таза, руки только удерживают трос; не наклоняйтесь вперёд.',
   },
   {
     id: 'tibialis_raise_weighted',
@@ -9740,6 +10800,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['tibialis_raise'],
     cannotReplace: ['calf_raise'],
     technique: 'Гантель на носке. Подъём стопы вверх. Профилактика шинсплинта.',
+    comments:
+      'Подъём стопы с весом укрепляет переднюю большеберцовую мышцу. Двигайтесь медленно в полной амплитуде; при боли в голени уменьшите вес.',
   },
   // Плечи
   {
@@ -9757,7 +10819,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_shoulders',
     canReplace: ['lateral_raise'],
     cannotReplace: ['ohp'],
-    technique: 'Трос сзади. Отведение в сторону. Растянутая стартовая позиция.',
+    technique:
+      'Встаньте боком к блоку и возьмите рукоятку рукой, которая находится дальше от тренажёра. Заведите руку за спину и отводите её в сторону, чувствуя растяжение средней дельты в начале. Вернитесь медленно, не разворачивая корпус.',
+    comments:
+      'Старт из-за спины даёт среднюю дельту в растянутой позиции на всём диапазоне. Корпус зафиксирован, вес умеренный, локоть слегка согнут.',
   },
   {
     id: 'leaning_lateral_raise',
@@ -9775,6 +10840,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['lateral_raise'],
     cannotReplace: ['ohp'],
     technique: 'Боком к стене. Наклон от стены. Строгое отведение без инерции.',
+    comments:
+      'Отведение с наклоном у стены убирает инерцию и изолирует среднюю дельту. Вес лёгкий, движение строгое, без раскачки.',
   },
   {
     id: 'prone_iyt_raise',
@@ -9791,7 +10858,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_shoulders',
     canReplace: ['rear_delt_fly'],
     cannotReplace: ['ohp'],
-    technique: 'Лёжа на скамье 45°. Подъём в форме Y-T-Л. Здоровье плеча.',
+    technique:
+      'Лягте грудью на наклонную скамью, гантели возьмите легкие. Поднимайте руки в формах Y, T и L, сводя лопатки и не пожимая плечами. Опускайте медленно и не разгибайте шею через силу.',
+    comments:
+      'YTЛ лёжа на скамье укрепляет заднюю дельту и нижнюю трапецию, это профилактика для плеча. Работайте с минимальным весом и чистой траекторией.',
   },
   {
     id: 'band_pull_apart_v2',
@@ -9808,7 +10878,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_shoulders',
     canReplace: ['band_facepull'],
     cannotReplace: ['ohp'],
-    technique: 'Резина перед собой. Разведение в стороны. Сведение лопаток.',
+    technique:
+      'Возьмите резину перед собой хватом на ширине плеч. Разведите руки в стороны, сводя лопатки, и задержитесь в конце. Вернитесь медленно, сохраняя натяжение ленты и не пожимая плечами.',
+    comments:
+      'Разведение резины укрепляет заднюю дельту и ромбовидные. Это упражнение для осанки и разминки плеч; делайте его без рывков.',
   },
   // Руки
   {
@@ -9827,6 +10900,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['hammer_curl'],
     cannotReplace: ['curl_bar'],
     technique: 'Гантель одной руки. Поперёк корпуса. Акцент на брахирадиалис.',
+    comments:
+      'Молоток через корпус акцентирует брахирадиалис. Двигайтесь контролируемо и не разворачивайте плечо слишком сильно.',
   },
   {
     id: 'spider_curl_barbell',
@@ -9844,6 +10919,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['spider_curl'],
     cannotReplace: ['curl_bar'],
     technique: 'Лёжа на скамье лицом вниз. Штанга снизу. Пиковое сокращение бицепса.',
+    comments:
+      'Паучье сгибание со штангой даёт пиковое сокращение бицепса. Лёжа на скамье лицом вниз, не раскачивайте вес и не отрывайте грудь.',
   },
   {
     id: 'overhead_tricep_db_both',
@@ -9861,6 +10938,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['overhead_tricep'],
     cannotReplace: ['pushdown'],
     technique: 'Одна гантель двумя руками. За голову. Растяжение длинной головки.',
+    comments:
+      'Французский жим двумя руками растягивает длинную головку трицепса. Держите локти направленными вперёд и опускайте вес под контролем.',
   },
   {
     id: 'tricep_pushdown_vbar',
@@ -9899,7 +10978,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'core',
     canReplace: ['ab_wheel'],
     cannotReplace: ['crunch'],
-    technique: 'Колесо у ног. Откат вперёд. Продвинутая версия.',
+    technique:
+      'Встаньте в упор на коленях, поставив колесо для пресса у ног. Медленно катите колесо вперёд, сохраняя поясницу нейтральной и напряжённый кор. Верните колесо назад за счёт пресса, не прогибая спину.',
+    comments:
+      'Колесо с упором на ноги — продвинутый вариант роллаута с большим рычагом. Если поясница прогибается, сократите амплитуду или вернитесь к варианту с колен.',
   },
   {
     id: 'dragon_flag_v2',
@@ -9917,6 +10999,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['leg_raise'],
     cannotReplace: ['crunch'],
     technique: 'За скамью. Тело вверх. Медленное опускание. Брюс Ли упражнение.',
+    comments:
+      'Флаг дракона — продвинутая изометрия на весь кор. Начинайте с группировки и помощи ногами; не прогибайте поясницу.',
   },
   {
     id: 'cable_woodchop',
@@ -9934,6 +11018,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['russian_twist'],
     cannotReplace: ['crunch'],
     technique: 'Верхний блок. Рубящее движение сверху-вниз. Вращение корпуса.',
+    comments:
+      'Дровосек на блоке развивает косые мышцы. Работайте корпусом и бёдрами, а не только руками, и держите спину нейтральной.',
   },
   {
     id: 'pallof_press_v3',
@@ -9950,7 +11036,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'anti_rotation',
     canReplace: ['plank'],
     cannotReplace: ['crunch'],
-    technique: 'Блок сбоку. Выжимание вперёд. Удержание от вращения.',
+    technique:
+      'Встаньте боком к блоку, возьмите рукоятку двумя руками перед грудью. Выжмите руки вперёд, удерживая корпус от вращения, и задержитесь. Верните рукоятку к груди под контролем; повторите в другую сторону.',
+    comments:
+      'Паллоф-пресс развивает антиротацию и стабильность корпуса. Таз и плечи остаются на одной линии, трос тянет вбок — не позволяйте ему развернуть вас.',
   },
   {
     id: 'farmer_walk_v2',
@@ -9967,7 +11056,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'carry',
     canReplace: ['farmer_walk'],
     cannotReplace: ['crunch'],
-    technique: 'Тяжёлые гантели. Ходьба 20-50м. Хват + кор + осанка.',
+    technique:
+      'Возьмите тяжёлые гантели в обе руки и выпрямитесь. Идите короткими ровными шагами, держа грудь вверх и плечи назад. Не наклоняйтесь в стороны и не роняйте снаряды до конца отрезка.',
+    comments:
+      'Фермерская ходьба нагружает хват, трапеции, кор и осанку. Начинайте с посильного веса; при потере хвата или осанки остановитесь.',
   },
 
   // ═══ BB-гранулярные изоляторы (головки мышц — для специализации) ═══
@@ -9987,6 +11079,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['cable_fly', 'pec_deck'],
     cannotReplace: ['bench_bar'],
     technique: 'Тросы сверху, сведение вниз-вперёд к низу груди. Пиковое сокращение 1с.',
+    comments:
+      'Сведение с верхних блоков акцентирует ключичную часть груди. Двигайтесь по дуге вниз-вперёд, не поднимая плечи к ушам.',
   },
   {
     id: 'bb_cable_mid',
@@ -10042,6 +11136,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['lateral_raise'],
     cannotReplace: ['ohp'],
     technique: 'Махи до уровня плеч, пауза 1с наверху, медленный негатив 2с.',
+    comments:
+      'Махи с задержкой вверху усиливают среднюю дельту. Медленный негатив и лёгкий вес важнее амплитуды через раскачку.',
   },
   {
     id: 'bb_rear_cable',
@@ -10058,7 +11154,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_shoulders',
     canReplace: ['face_pull'],
     cannotReplace: ['ohp'],
-    technique: 'Трос на уровне плеч, отведение назад, локоть чуть согнут.',
+    technique:
+      'Встаньте боком к блоку, трос возьмите рукой на уровне плеча. Отведите руку назад, держа локоть чуть согнутым и сводя лопатку. Вернитесь медленно, не разворачивая корпус.',
+    comments:
+      'Отведение на заднюю дельту в кроссовере изолирует задний пучок. Держите плечо опущенным и не тяните вес корпусом.',
   },
   {
     id: 'bb_front_raise',
@@ -10095,6 +11194,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['overhead_ext'],
     cannotReplace: ['curl_bar'],
     technique: 'Гантель над головой, локти к голове, растяжение длинной головки.',
+    comments:
+      'Французский жим над головой растягивает длинную головку трицепса. Локти держите близко к голове, вес опускайте под контролем.',
   },
   {
     id: 'bb_triceps_lateral',
@@ -10111,7 +11212,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_arms',
     canReplace: ['pushdown'],
     cannotReplace: ['curl_bar'],
-    technique: 'Канат, разведение концов внизу, пиковое сокращение 1с.',
+    technique:
+      'Возьмите канатную рукоятку на верхнем блоке, локти прижмите к корпусу. Разгибайте руки вниз, разводя концы каната в стороны в конечной точке. Задержитесь в сокращении и медленно вернитесь вверх.',
+    comments:
+      'Разгибание с канатом акцентирует латеральную головку трицепса за счёт разведения концов. Локти остаются неподвижными у корпуса.',
   },
   {
     id: 'bb_triceps_medial',
@@ -10128,7 +11232,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'isolation_arms',
     canReplace: ['pushdown'],
     cannotReplace: ['curl_bar'],
-    technique: 'Прямая рукоять обратным хватом, локти прижаты.',
+    technique:
+      'Возьмите прямую рукоятку на верхнем блоке обратным хватом. Прижмите локти к корпусу и разгибайте руки вниз до полного выпрямления. Вернитесь медленно, не разводя локти и не наклоняясь вперёд.',
+    comments:
+      'Разгибание обратным хватом смещает акцент на медиальную головку трицепса. Вес умеренный: запястья и локти испытывают дополнительную нагрузку.',
   },
   {
     id: 'bb_biceps_long',
@@ -10146,6 +11253,8 @@ export const EXERCISE_CATALOG: Exercise[] = [
     canReplace: ['curl_bar'],
     cannotReplace: ['pushdown'],
     technique: 'Скамья 60°, локоть позади корпуса — растяжение длинной головки.',
+    comments:
+      'Подъём гантели на наклонной с локтем позади корпуса растягивает длинную головку бицепса. Не разгибайте локоть рывком и не раскачивайте корпус.',
   },
   {
     id: 'bb_biceps_short',
@@ -10223,11 +11332,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'squat',
     canReplace: ['squat_bar'],
     cannotReplace: ['leg_ext'],
-    technique: '2-3 паузы в амплитуде. Контроль позиции в переходе. Слабый срыв теряет скорость.',
+    technique:
+      'Сделайте присед со штангой на спине, но сделайте одну или несколько коротких остановок в амплитуде. Удерживайте позицию без потери скорости, затем завершите подъём мощно. Колени и стопы стабильны, спина нейтральна на всём пути.',
     pauseSeconds: 2,
     peakContraction: false,
     stretchPhase: false,
-    comments: 'ПЛ-коррекция середины амплитуды: остановки тренируют удержание позиции.',
+    comments:
+      'ПЛ-коррекция середины амплитуды: остановки тренируют удержание позиции и силу в переходе. Вес выбирайте так, чтобы остановка выполнялась без провала и потери темпа.',
   },
   {
     id: 'pl_speed_bench',
@@ -10244,11 +11355,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['bench_bar'],
     cannotReplace: ['cable_fly'],
-    technique: '50-60% ПМ, максимальная скорость вверх. 3-5 повторов, без отказа.',
+    technique:
+      'Возьмите рабочий вес ниже обычного — примерно 50-60% от максимума. Опускайте штангу под контролем, затем выжимайте вверх с максимальной скоростью без потери техники. Делайте короткие серии без отказа и полностью отдыхайте между ними.',
     pauseSeconds: 0,
     peakContraction: false,
     stretchPhase: false,
-    comments: 'ПЛ-коррекция скорости (динамический метод): мощность в переходе.',
+    comments:
+      'ПЛ-коррекция скорости (динамический метод): мощность в переходе важнее объёма. Следите за скоростью грифа; если она падает, прекращайте серию.',
   },
   {
     id: 'pl_block_press',
@@ -10286,11 +11399,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['bench_bar'],
     cannotReplace: ['cable_fly'],
-    technique: 'Штанга на упорах. Жим с мёртвой точки без отбива.',
+    technique:
+      'Установите штангу на упоры на уровне груди и лягте под неё. Снимите гриф с упоров и выжмите вверх без отбива, стартуя из мёртвой точки. Опустите на упоры под контролем и повторите.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'ПЛ-коррекция локаута: старт с мёртвой точки + дожим.',
+    comments:
+      'ПЛ-коррекция локаута: старт с мёртвой точки и дожим без инерции. Вес ниже соревновательного, упоры должны быть надёжно зафиксированы.',
   },
   {
     id: 'pl_bench_stop',
@@ -10307,11 +11422,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['bench_bar'],
     cannotReplace: ['cable_fly'],
-    technique: '2-3 паузы в амплитуде. Удержание позиции в переходе.',
+    technique:
+      'Опускайте штангу в жиме лёжа и сделайте одну или несколько коротких остановок в амплитуде. Удерживайте гриф в позиции без рывков, сохраняя сведённые лопатки. Выжмите вверх без потери контроля и не отбивайте от груди.',
     pauseSeconds: 2,
     peakContraction: false,
     stretchPhase: false,
-    comments: 'ПЛ-коррекция середины жима: удержание позиции в переходе.',
+    comments:
+      'ПЛ-коррекция середины жима: удержание позиции в переходе. Используйте вес ниже соревновательного, чтобы пауза была чистой и без потери техники.',
   },
   {
     id: 'pl_bench_pause',
@@ -10350,11 +11467,13 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['bench_bar'],
     cannotReplace: ['cable_fly'],
-    technique: 'Хват чуть уже обычного. Мощность в средней фазе.',
+    technique:
+      'Лягте на скамью и возьмите штангу хватом чуть уже обычного. Опускайте гриф к середине груди под контролем и выжимайте вверх мощно, сохраняя сведённые лопатки. Не разводите локти слишком широко и не отбивайте гриф.',
     pauseSeconds: 1,
     peakContraction: false,
     stretchPhase: false,
-    comments: 'ПЛ-коррекция середины: средний хват для мощности в переходе.',
+    comments:
+      'ПЛ-коррекция середины: средний хват для мощности в переходе. Следите за положением локтей и не жертвуйте техникой ради веса.',
   },
   {
     id: 'bench_larsen',
@@ -10371,8 +11490,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'horizontal_push',
     canReplace: ['bench_bar'],
     cannotReplace: ['fly_db', 'pec_deck'],
-    technique: 'Жим лёжа без моста, ноги на скамье или на полу. Строгая техника, акцент на грудь.',
-    comments: 'Ларсен-пресс: убирает мост и leg drive, изолирует грудь и трицепс.',
+    technique:
+      'Лягте на скамью без жёсткого моста, ноги опустите на пол или на скамью. Сведите лопатки и опускайте штангу к груди под контролем. Выжмите вверх строго, убирая толчок ногами и мост — акцент на грудь и трицепс.',
+    comments:
+      'Жим Ларсена убирает мост и толчок ногами, изолирует грудь и трицепс. Вес берите ниже обычного жима: строгая техника важнее рекорда.',
   },
   {
     id: 'pl_squat_pause',
@@ -10407,8 +11528,10 @@ export const EXERCISE_CATALOG: Exercise[] = [
     movementPattern: 'hinge',
     canReplace: ['deadlift'],
     cannotReplace: ['pulldown', 'seated_row'],
-    technique: 'Тяга с паузой 2-3с ниже колен. Удержание позиции. Без рывка.',
-    comments: 'Паузная тяга: развивает силу в переходной фазе и учит удержанию спины.',
+    technique:
+      'Начните становую тягу и сделайте паузу чуть ниже коленей. Удерживайте позицию с нейтральной спиной и грифом у ног, не расслабляя кор. Затем мощно завершите тягу до полного выпрямления без рывка.',
+    comments:
+      'Паузная тяга развивает силу в переходной фазе и учит удержанию спины. Вес снижайте, чтобы во время паузы не округлялась поясница.',
   },
 ];
 

@@ -3,9 +3,11 @@
  * (Exercise Lab, карточки упражнений BB-плана).
  *
  * Приоритет источников (один на упражнение):
- *   1) namnq — локальное MP4-демо (CC0-1.0, AI-синтетика, без водяных знаков);
- *   2) photos — 2 кадра WebP «старт → финиш» из LibreFit (AI-generated, «as is»);
- *   3) fallback — статичная SVG-схема BbExerciseIllustration (зона мышц).
+ *   1) видео — локальное MP4-демо: namnq (CC0-1.0), talktofit/brick (3D, 720×720),
+ *      musclewiki (реальная съёмка, watermark MUSCLEWIKI), wger (CC BY-SA 4.0), clip (реальный фрагмент);
+ *   2) анимации — JEFIT GIF 960×540 или OED 2D-анимация 512×384 (WebP/GIF) через <img loading="lazy">;
+ *   3) photos — 2 кадра WebP «старт → финиш» из LibreFit (AI-generated, «as is»);
+ *   4) fallback — статичная SVG-схема BbExerciseIllustration (зона мышц).
  * Видео монтируется лениво (IntersectionObserver; без IO — сразу), muted/loop/playsInline,
  * preload="none"; при ошибке загрузки — fallback на SVG. Для упражнений из 3D-каталога
  * биомеханики — чип «3D-разбор» (deep-link на вкладку biomechanics_lab).
@@ -157,21 +159,34 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({
     </button>
   ) : null;
 
-  if ((ref.kind === 'namnq' || ref.kind === 'talktofit' || ref.kind === 'brick' || ref.kind === 'clip') && ref.video) {
+  const variantNote = ref.note ? (ref.variant ? ` · базовая демонстрация: ${ref.note}` : ` · ${ref.note}`) : '';
+
+  const isVideoKind =
+    ref.kind === 'namnq' ||
+    ref.kind === 'talktofit' ||
+    ref.kind === 'brick' ||
+    ref.kind === 'clip' ||
+    ref.kind === 'musclewiki' ||
+    ref.kind === 'wger';
+
+  if (isVideoKind && ref.video) {
     const is3d = ref.kind === 'talktofit' || ref.kind === 'brick';
     const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[ref.video];
     const videoSrc = `${EXERCISE_CATALOG_MEDIA_BASE}/${ref.video}`;
     const width = meta?.width || 720;
     const height = meta?.height || 720;
-    const variantNote = ref.variant && ref.note ? ` · базовая демонстрация: ${ref.note}` : '';
     const caption =
       ref.kind === 'talktofit'
         ? `3D-анимация · TalkToFit 3D Exercises (MIT) · 720×720${variantNote} · не эталон техники`
         : ref.kind === 'brick'
           ? `3D-анимация · Brick (brickgym.app) · 720×720${variantNote} · не эталон техники`
-          : ref.kind === 'clip'
-            ? `${meta?.attribution || 'Реальный видеофрагмент'}${variantNote} · не эталон техники`
-            : `Видео-демонстрация · namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated)${variantNote} · не эталон техники`;
+          : ref.kind === 'musclewiki'
+            ? `Видео-демонстрация · MuscleWiki (musclewiki.com, © MuscleWiki; watermark «MUSCLEWIKI» сохранён; ${width}×${height})${variantNote} · не эталон техники`
+            : ref.kind === 'wger'
+              ? `Видео-демонстрация · wger.de (CC BY-SA 4.0, автор Goulart; без watermark)${variantNote} · не эталон техники`
+              : ref.kind === 'clip'
+                ? `${meta?.attribution || 'Реальный видеофрагмент'}${variantNote} · не эталон техники`
+                : `Видео-демонстрация · namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated)${variantNote} · не эталон техники`;
     return (
       <div data-bb="exercise-media" data-kind={ref.kind} data-ex-id={id}>
         <div ref={wrapRef} style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
@@ -218,6 +233,55 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({
               </div>
             ))}
           {failed && <div data-bb="exercise-media-fallback">{fallback}</div>}
+          {!hideCaption && !failed && (
+            <div
+              data-bb="exercise-media-caption"
+              style={{ fontSize: 11, lineHeight: 1.45, color: 'var(--text-muted, rgba(255,255,255,0.6))' }}
+            >
+              {caption}
+            </div>
+          )}
+          {threeDChip}
+        </div>
+      </div>
+    );
+  }
+
+  if ((ref.kind === 'jefit' || ref.kind === 'oed') && ref.image) {
+    const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[ref.image];
+    const imageSrc = `${EXERCISE_CATALOG_MEDIA_BASE}/${ref.image}`;
+    const width = meta?.width || (ref.kind === 'oed' ? 512 : 960);
+    const height = meta?.height || (ref.kind === 'oed' ? 384 : 540);
+    const isGif = ref.kind === 'jefit' || /\.gif$/i.test(ref.image);
+    const kindLabel = isGif ? 'GIF-анимация' : '2D-анимация';
+    const caption =
+      ref.kind === 'jefit'
+        ? `GIF-анимация · JEFIT (jefit.com, © JEFIT; personal use; без watermark; ${width}×${height})${variantNote} · не эталон техники`
+        : `2D-анимация · Open Exercises Dataset (laurentwu/open-exercises-dataset, CC BY 4.0; ${width}×${height})${variantNote} · не эталон техники`;
+    return (
+      <div data-bb="exercise-media" data-kind={ref.kind} data-ex-id={id}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
+          {failed ? (
+            <div data-bb="exercise-media-fallback">{fallback}</div>
+          ) : (
+            <img
+              key={id}
+              data-bb="exercise-media-image"
+              src={imageSrc}
+              width={width}
+              height={height}
+              loading="lazy"
+              decoding="async"
+              alt={`${kindLabel}: ${altName}`}
+              style={{
+                ...boxStyle,
+                aspectRatio: `${width} / ${height}`,
+                objectFit: 'contain',
+                background: '#0b1120',
+              }}
+              onError={() => setFailed(true)}
+            />
+          )}
           {!hideCaption && !failed && (
             <div
               data-bb="exercise-media-caption"
