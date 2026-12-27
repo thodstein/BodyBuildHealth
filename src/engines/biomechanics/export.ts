@@ -49,6 +49,8 @@ export function buildAnalysisTelemetryJson(result: CvAnalysisResult): string {
       bilateral: result.bilateral,
       cop: result.cop,
       occlusion: result.occlusion,
+      // Описательные метрики полного тела (итерация 13): сводка mean/max |°|, без порогов/вердикта.
+      fullBodyMetrics: result.fullBodyMetrics,
       warnings: result.warnings,
       frames: result.telemetryRows,
     },

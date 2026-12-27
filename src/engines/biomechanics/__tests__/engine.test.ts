@@ -22,7 +22,13 @@ import {
   validateExerciseConfig,
 } from '../exercises';
 import { simulateExercise, simulateExerciseCurve, barTrajectoryCm } from '../simulator';
-import { buildCoachVerdict, computeTechniqueScore, detectTechniqueDefects, scoringWeightsFor } from '../scoring';
+import {
+  buildCoachVerdict,
+  computeTechniqueScore,
+  detectTechniqueDefects,
+  scoringWeightsFor,
+  targetJointForJoint,
+} from '../scoring';
 import {
   analyzeWeightliftingLift,
   classifyTurnaround,
@@ -43,7 +49,13 @@ import {
   stimulatingReps,
 } from '../vbt';
 import { optimizeWhatIf } from '../whatif';
-import { evaluateSafeZoneFrames, resolveSafeZoneLimits, clampMobilityForRehab } from '../safe-zone';
+import {
+  evaluateFullBodySafeZone,
+  evaluateSafeZoneFrames,
+  resolveSafeZoneLimits,
+  clampMobilityForRehab,
+} from '../safe-zone';
+import { FULL_BODY_JOINT_IDS } from '../full-body';
 import { buildArchetypeCard, measureFromPose, scanTwoPhotos } from '../archetype';
 import { rankExercisesForTarget, estimatedWorkingLoadKg } from '../matchmaker';
 import {
@@ -873,6 +885,10 @@ describe('local store, closed-loop, sync, export and GLB contract (ТЗ 8, 7.6, 
     const json = JSON.parse(buildAnalysisTelemetryJson(analysis));
     expect(json.schema).toBe('biomechanics.telemetry.v1');
     expect(json.frames.length).toBe(analysis.frames.length);
+    expect(json.fullBodyMetrics.frames).toBeGreaterThan(0);
+    expect(json.fullBodyMetrics.noteRu).toContain('не диагноз');
+    expect(json.fullBodyMetrics.meanAbs).toHaveProperty('shoulderTiltDeg');
+    expect(json.fullBodyMetrics.maxAbs).toHaveProperty('kneeAsymmetryDeg');
     const summary = buildSummaryFromAnalysis(analysis, squat);
     const svg = buildReportSvg(summary);
     expect(svg).toContain('<svg');
@@ -968,5 +984,334 @@ describe('local store, closed-loop, sync, export and GLB contract (ТЗ 8, 7.6, 
     // Повреждённый контейнер.
     expect(validateAnatomyGlb(new Uint8Array([1, 2, 3])).valid).toBe(false);
     expect(readGlbSummary(glb)?.validContainer).toBe(true);
+  });
+});
+
+describe('full-body Safe Zone adapter (honest unassessed joints, no invented limits)', () => {
+  it('handles empty frames: passed, no flags, all 35 catalog joints unassessed', () => {
+    const res = evaluateFullBodySafeZone([], { zones: ['KNEE', 'L4_L5'], active: true });
+    expect(res.passed).toBe(true);
+    expect(res.flags).toEqual([]);
+    expect(res.worstPhase).toBeNull();
+    expect(res.assessedJoints).toEqual([]);
+    expect(res.unassessedJoints).toHaveLength(35);
+    expect(res.unassessedJoints).toEqual([...FULL_BODY_JOINT_IDS]);
+  });
+
+  it('noteRu honestly marks unassessed joints as not a PASS and not a diagnosis', () => {
+    const res = evaluateFullBodySafeZone([], null);
+    expect(res.noteRu).toMatch(/unassessed/);
+    expect(res.noteRu).toMatch(/не PASS/);
+    expect(res.noteRu).toMatch(/не диагноз/);
+    expect(res.noteRu).toMatch(/Safe Zone/);
+  });
+
+  it('evaluates only sourced limits: knee flexion/valgus, heel lift, L4-L5 shear, PFJ', () => {
+    const pfZone = { zones: ['PATELLOFEMORAL' as const], active: true };
+    // KNEE=85 → сгибание 95° не превышает лимит 95° (PATELLOFEMORAL) → без флага.
+    const ok = evaluateFullBodySafeZone([{ phasePct: 50, jointAngles: { KNEE: 85 } }], pfZone);
+    expect(ok.passed).toBe(true);
+    expect(ok.flags).toEqual([]);
+    expect(ok.assessedJoints).toEqual(['KNEE']);
+    // KNEE=80 → сгибание 100° > 95° → KNEE_FLEXION.
+    const flex = evaluateFullBodySafeZone([{ phasePct: 50, jointAngles: { KNEE: 80 } }], pfZone);
+    expect(flex.passed).toBe(false);
+    expect(flex.flags[0].codes).toContain('KNEE_FLEXION');
+    expect(flex.flags[0].kneeFlexionDeg).toBe(100);
+    // KNEE=160 → сгибание 20° → без флага; KNEE>180 (переразгибание) → сгибание 0.
+    const ext = evaluateFullBodySafeZone([{ phasePct: 50, jointAngles: { KNEE: 160 } }], pfZone);
+    expect(ext.flags).toEqual([]);
+    expect(ext.passed).toBe(true);
+    const hyper = evaluateFullBodySafeZone([{ phasePct: 50, jointAngles: { KNEE: 200 } }], pfZone);
+    expect(hyper.flags).toEqual([]);
+    expect(hyper.passed).toBe(true);
+    // Без KNEE → без флага и KNEE не в assessedJoints.
+    const missing = evaluateFullBodySafeZone([{ phasePct: 50, shearN: 10 }], pfZone);
+    expect(missing.flags).toEqual([]);
+    expect(missing.assessedJoints).not.toContain('KNEE');
+    // Вальгус 12° (и отрицательный знак) → KNEE_VALGUS; KNEE оценивается и по kneeValgusDeg.
+    const valgus = evaluateFullBodySafeZone([{ phasePct: 30, kneeValgusDeg: 12 }], { zones: ['KNEE'], active: true });
+    expect(valgus.flags[0].codes).toContain('KNEE_VALGUS');
+    expect(valgus.assessedJoints).toContain('KNEE');
+    const negValgus = evaluateFullBodySafeZone([{ phasePct: 30, kneeValgusDeg: -12 }], {
+      zones: ['KNEE'],
+      active: true,
+    });
+    expect(negValgus.flags[0].codes).toContain('KNEE_VALGUS');
+    // Пятка 2.5 см → HEEL_LIFT; оценён только ANKLE.
+    const heel = evaluateFullBodySafeZone([{ phasePct: 40, heelLiftCm: 2.5 }], { zones: ['KNEE'], active: true });
+    expect(heel.flags[0].codes).toContain('HEEL_LIFT');
+    expect(heel.assessedJoints).toEqual(['ANKLE']);
+    // Сдвиг 1300 Н в зоне L4_L5 (лимит 1200 Н) → L4_L5_SHEAR; оценён только LUMBAR_L4_L5.
+    const shear = evaluateFullBodySafeZone([{ phasePct: 50, shearN: 1300 }], { zones: ['L4_L5'], active: true });
+    expect(shear.flags[0].codes).toContain('L4_L5_SHEAR');
+    expect(shear.assessedJoints).toEqual(['LUMBAR_L4_L5']);
+    // PFJ 3600 Н > 3500 Н (зона KNEE) → PFJ_LOAD; оценён PATELLOFEMORAL.
+    const pfj = evaluateFullBodySafeZone([{ phasePct: 50, pfjN: 3600 }], { zones: ['KNEE'], active: true });
+    expect(pfj.flags[0].codes).toContain('PFJ_LOAD');
+    expect(pfj.assessedJoints).toEqual(['PATELLOFEMORAL']);
+    // baseLimits перекрывает дефолт (вальгус 12° при лимите 15° не флагуется, при дефолте 5° — флагуется).
+    const valgusDefault = evaluateFullBodySafeZone([{ phasePct: 30, kneeValgusDeg: 12 }], {
+      zones: ['KNEE'],
+      active: true,
+    });
+    expect(valgusDefault.flags[0].codes).toContain('KNEE_VALGUS');
+    const valgusOverride = evaluateFullBodySafeZone(
+      [{ phasePct: 30, kneeValgusDeg: 12 }],
+      { zones: ['KNEE'], active: true },
+      { maxKneeValgusDeg: 15 },
+    );
+    expect(valgusOverride.flags).toEqual([]);
+    // Пользовательский лимит компрессии не ослабляет базу (Math.min): 8000 при дефолте 6000 → 6000;
+    // baseLimits 2000 + ограничение 5000 → 2000 (а не 5000).
+    const compDefault = evaluateFullBodySafeZone([{ phasePct: 50, compressionN: 6500 }], {
+      zones: [],
+      active: true,
+      maxCompressionRehabN: 8000,
+    });
+    expect(compDefault.limits.maxCompressionRehabN).toBe(6000);
+    expect(compDefault.flags[0].codes).toContain('L4_L5_COMPRESSION');
+    const compBase = evaluateFullBodySafeZone(
+      [{ phasePct: 50, compressionN: 2500 }],
+      { zones: [], active: true, maxCompressionRehabN: 5000 },
+      { maxCompressionRehabN: 2000 },
+    );
+    expect(compBase.limits.maxCompressionRehabN).toBe(2000);
+    expect(compBase.flags[0].codes).toContain('L4_L5_COMPRESSION');
+  });
+
+  it('keeps legacy active semantics: explicit active:false wins over zones, undefined follows zones', () => {
+    const hardOff = evaluateFullBodySafeZone(
+      [{ phasePct: 50, jointAngles: { KNEE: 60 }, heelLiftCm: 4, shearN: 5000, pfjN: 9000, kneeValgusDeg: 20 }],
+      { zones: [], active: false },
+    );
+    expect(hardOff.active).toBe(false);
+    expect(hardOff.flags).toEqual([]);
+    expect(hardOff.passed).toBe(true);
+    // Safe Zone выключен → лимиты не применялись: никто не «оценён» (не PASS), все 35 — unassessed.
+    expect(hardOff.assessedJoints).toEqual([]);
+    expect(hardOff.unassessedJoints).toHaveLength(35);
+    const zoneButOff = evaluateFullBodySafeZone([{ phasePct: 50, jointAngles: { KNEE: 60 }, shearN: 5000 }], {
+      zones: ['L4_L5'],
+      active: false,
+    });
+    expect(zoneButOff.active).toBe(false);
+    expect(zoneButOff.flags).toEqual([]);
+    expect(zoneButOff.assessedJoints).toEqual([]);
+    expect(zoneButOff.unassessedJoints).toEqual([...FULL_BODY_JOINT_IDS]);
+    // active не задан, но zones непустые → активно (как в legacy).
+    const zonesImplyActive = evaluateFullBodySafeZone([{ phasePct: 50, jointAngles: { KNEE: 70 } }], {
+      zones: ['KNEE'],
+    });
+    expect(zonesImplyActive.active).toBe(true);
+    expect(zonesImplyActive.flags[0].codes).toContain('KNEE_FLEXION');
+  });
+
+  it('partitions the 35-joint catalog into assessed/unassessed without inventing limits', () => {
+    const res = evaluateFullBodySafeZone(
+      [
+        { phasePct: 50, jointAngles: { KNEE: 90, THORACIC_SPINE: 20, WRIST: 150 } },
+        { phasePct: 75, shearN: 800 },
+      ],
+      { zones: ['KNEE', 'L4_L5'], active: true },
+    );
+    // THORACIC_SPINE/WRIST не имеют лимитов Safe Zone → остаются unassessed даже при переданных углах.
+    expect(res.assessedJoints).toEqual(['LUMBAR_L4_L5', 'KNEE']);
+    expect(res.unassessedJoints).toContain('THORACIC_SPINE');
+    expect(res.unassessedJoints).toContain('WRIST');
+    expect(res.assessedJoints).not.toContain('THORACIC_SPINE');
+    expect(res.assessedJoints).not.toContain('WRIST');
+    // Разбиение каталога: без пересечений, объединение = все 35 id в порядке каталога.
+    expect(res.assessedJoints.length + res.unassessedJoints.length).toBe(35);
+    expect(new Set([...res.assessedJoints, ...res.unassessedJoints]).size).toBe(35);
+    expect(new Set<string>([...res.assessedJoints, ...res.unassessedJoints])).toEqual(
+      new Set<string>(FULL_BODY_JOINT_IDS),
+    );
+    const order = Array.from(FULL_BODY_JOINT_IDS);
+    const assessedOrder = res.assessedJoints.map((j) => order.indexOf(j));
+    expect(assessedOrder).toEqual([...assessedOrder].sort((a, b) => a - b));
+    const unassessedOrder = res.unassessedJoints.map((j) => order.indexOf(j));
+    expect(unassessedOrder).toEqual([...unassessedOrder].sort((a, b) => a - b));
+  });
+
+  it('is deterministic, does not mutate inputs and never throws on bad data', () => {
+    const frames = [
+      {
+        phasePct: 50,
+        jointAngles: { KNEE: 80 },
+        shearN: 1300,
+        compressionN: 5600,
+        kneeValgusDeg: -12,
+        heelLiftCm: 2.5,
+        pfjN: 3600,
+      },
+      { phasePct: 100, jointAngles: { KNEE: 175 } },
+    ];
+    const snapshot = JSON.stringify(frames);
+    const restrictions = { zones: ['L4_L5', 'KNEE'] as Array<'L4_L5' | 'KNEE'>, active: true };
+    const first = evaluateFullBodySafeZone(frames, restrictions);
+    const second = evaluateFullBodySafeZone(frames, restrictions);
+    expect(second).toEqual(first);
+    expect(first.flags.length).toBeGreaterThan(0);
+    expect(JSON.stringify(frames)).toBe(snapshot);
+    // Битые/нечисловые значения не бросают и не дают ложных флагов.
+    const bad = evaluateFullBodySafeZone(
+      [
+        {
+          phasePct: Number.NaN,
+          jointAngles: { KNEE: Number.NaN },
+          shearN: Number.POSITIVE_INFINITY,
+          kneeValgusDeg: Number.NaN,
+          heelLiftCm: Number.NEGATIVE_INFINITY,
+          pfjN: Number.NaN,
+        },
+      ],
+      { zones: ['L4_L5', 'KNEE'], active: true },
+    );
+    expect(bad.flags).toEqual([]);
+    expect(bad.assessedJoints).toEqual([]);
+    expect(bad.unassessedJoints).toHaveLength(35);
+  });
+});
+
+describe('scoring with full-body jointAngles (ROM via targetJointForJoint)', () => {
+  const squat = getExerciseBySlug('barbell_back_squat_high_bar')!;
+  const bench = getExerciseBySlug('barbell_bench_press_flat')!;
+  const flatSamples = [
+    {
+      phasePct: 0,
+      barDriftCm: 0.5,
+      barVyMps: -0.2,
+      kneeDeg: 170,
+      hipDeg: 170,
+      ankleDeg: 105,
+      lumbarDeg: 176,
+      kneeMomentNm: 40,
+      hipMomentNm: 30,
+    },
+    {
+      phasePct: 50,
+      barDriftCm: 1.0,
+      barVyMps: 0,
+      kneeDeg: 70,
+      hipDeg: 75,
+      ankleDeg: 85,
+      lumbarDeg: 172,
+      kneeMomentNm: 220,
+      hipMomentNm: 180,
+    },
+    {
+      phasePct: 100,
+      barDriftCm: 0.4,
+      barVyMps: 0.25,
+      kneeDeg: 172,
+      hipDeg: 168,
+      ankleDeg: 106,
+      lumbarDeg: 177,
+      kneeMomentNm: 35,
+      hipMomentNm: 25,
+    },
+  ];
+
+  it('targetJointForJoint prefers jointAngles map, falls back to legacy fields and resolves any catalog joint', () => {
+    // Карта jointAngles имеет приоритет над плоским kneeDeg.
+    expect(
+      targetJointForJoint('KNEE', [
+        { phasePct: 0, barDriftCm: 0, barVyMps: 0, kneeDeg: 160, jointAngles: { KNEE: 120 } },
+      ]),
+    ).toBe(120);
+    // Без карты — прежнее поведение: min по кадрам.
+    expect(
+      targetJointForJoint('KNEE', [
+        { phasePct: 0, barDriftCm: 0, barVyMps: 0, kneeDeg: 160 },
+        { phasePct: 50, barDriftCm: 0, barVyMps: 0, kneeDeg: 95 },
+      ]),
+    ).toBe(95);
+    // WRIST отсутствует среди legacy-полей → без карты null, с картой резолвится.
+    expect(targetJointForJoint('WRIST', [{ phasePct: 50, barDriftCm: 0, barVyMps: 0 }])).toBeNull();
+    expect(
+      targetJointForJoint('WRIST', [
+        { phasePct: 0, barDriftCm: 0, barVyMps: 0 },
+        { phasePct: 50, barDriftCm: 0, barVyMps: 0, jointAngles: { WRIST: 165 } },
+      ]),
+    ).toBe(165);
+    // Любой сустав каталога полного тела (THORACIC_SPINE), min по кадрам карты.
+    expect(
+      targetJointForJoint('THORACIC_SPINE', [
+        { phasePct: 0, barDriftCm: 0, barVyMps: 0, jointAngles: { THORACIC_SPINE: 30 } },
+        { phasePct: 50, barDriftCm: 0, barVyMps: 0, jointAngles: { THORACIC_SPINE: 12 } },
+      ]),
+    ).toBe(12);
+    // Нет конечных данных — null (NaN игнорируется).
+    expect(
+      targetJointForJoint('THORACIC_SPINE', [
+        { phasePct: 50, barDriftCm: 0, barVyMps: 0, jointAngles: { THORACIC_SPINE: Number.NaN } },
+      ]),
+    ).toBeNull();
+    expect(targetJointForJoint('ANKLE', [])).toBeNull();
+  });
+
+  it('computeTechniqueScore without jointAngles keeps the known deterministic score/verdict', () => {
+    const a = computeTechniqueScore(squat, flatSamples, { discipline: 'BODYBUILDING' });
+    const b = computeTechniqueScore(squat, flatSamples, { discipline: 'BODYBUILDING' });
+    expect(b).toEqual(a);
+    expect(a.components.rom).toBeCloseTo(81.4, 1);
+    expect(a.total).toBeCloseTo(96.3, 1);
+    expect(a.grade).toBe('A');
+    expect(a.defects).toEqual([]);
+    expect(a.verdict.plus.length).toBeGreaterThan(5);
+    expect(a.verdict.loss.length).toBeGreaterThan(5);
+    expect(a.verdict.cue.length).toBeGreaterThan(5);
+  });
+
+  it('computeTechniqueScore with jointAngles overrides flat fields and changes ROM consistently', () => {
+    const flat = computeTechniqueScore(squat, flatSamples, { discipline: 'BODYBUILDING' });
+    const mappedSamples = flatSamples.map((s) => ({
+      ...s,
+      jointAngles: { ANKLE: 115, KNEE: 175, HIP: 175, LUMBAR_L4_L5: 178 },
+    }));
+    const mapped = computeTechniqueScore(squat, mappedSamples, { discipline: 'BODYBUILDING' });
+    expect(Number.isFinite(mapped.total)).toBe(true);
+    expect(mapped.total).toBeGreaterThanOrEqual(0);
+    expect(mapped.total).toBeLessThanOrEqual(100);
+    expect(['A', 'B', 'C', 'D']).toContain(mapped.grade);
+    // Почти прямые углы из карты → глубокий дефицит ROM (низкий балл), плоские поля не участвуют.
+    expect(mapped.components.rom).toBeCloseTo(2.9, 1);
+    expect(mapped.components.rom).toBeLessThan(flat.components.rom);
+    expect(mapped.total).toBeLessThan(flat.total);
+    expect(mapped.components.safety).toBe(flat.components.safety);
+  });
+
+  it('ROM resolves WRIST via jointAngles for every active_joints entry (bench press)', () => {
+    const base = [
+      { phasePct: 0, barDriftCm: 0.3, barVyMps: -0.2, shoulderDeg: 120, elbowDeg: 150 },
+      { phasePct: 50, barDriftCm: 0.6, barVyMps: 0, shoulderDeg: 80, elbowDeg: 95 },
+      { phasePct: 100, barDriftCm: 0.3, barVyMps: 0.2, shoulderDeg: 120, elbowDeg: 150 },
+    ];
+    expect(bench.active_joints.map((j) => j.joint)).toContain('WRIST');
+    const withoutMap = computeTechniqueScore(bench, base, { discipline: 'BODYBUILDING' });
+    const neutralWrist = computeTechniqueScore(
+      bench,
+      base.map((s) => ({ ...s, jointAngles: { WRIST: 150 } })),
+      { discipline: 'BODYBUILDING' },
+    );
+    const overextendedWrist = computeTechniqueScore(
+      bench,
+      base.map((s) => ({ ...s, jointAngles: { WRIST: 195 } })),
+      { discipline: 'BODYBUILDING' },
+    );
+    // WRIST=150 ≤ target 180 → полный балл за сустав → ROM выше, чем без WRIST (раньше сустав пропускался).
+    expect(withoutMap.components.rom).toBeCloseTo(79.1, 1);
+    expect(neutralWrist.components.rom).toBeCloseTo(86.1, 1);
+    expect(neutralWrist.components.rom).toBeGreaterThan(withoutMap.components.rom);
+    // WRIST=195 > target 180 → дефицит 15° при шкале 15° → 0 за сустав → ROM ниже.
+    expect(overextendedWrist.components.rom).toBeCloseTo(52.7, 1);
+    expect(overextendedWrist.components.rom).toBeLessThan(withoutMap.components.rom);
+    for (const res of [withoutMap, neutralWrist, overextendedWrist]) {
+      expect(Number.isFinite(res.total)).toBe(true);
+      expect(res.total).toBeGreaterThanOrEqual(0);
+      expect(res.total).toBeLessThanOrEqual(100);
+      expect(['A', 'B', 'C', 'D']).toContain(res.grade);
+    }
   });
 });

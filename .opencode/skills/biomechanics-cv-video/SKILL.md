@@ -32,7 +32,7 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
   `GET Range: bytes=0-0` (без `HEAD`), и только при их отсутствии откатывается на CDN версии 1.0.1. Для строгого офлайна не удаляй `public/mediapipe` (`npm run sync-mediapipe-assets`). Синхронизация
   опциональна и по умолчанию выключена; видео не выгружается (`videoBackupEnabled: false`), отправляются только JSON-метаданные ≤30 КБ UTF-8 на подход. Сеть для анализа не требуется.
 - **R3 (детерминизм/чистота):** `synthetic-tracks.ts` без случайных величин; одинаковые кадры и опции дают одинаковый результат (`resetCvPipelineCaches()` вызывается в начале `analyzeVideoSamples`).
-  Guard — Rust CLI `tools/he-verify/src/biomechanics.rs` (`npm run verify:biomechanics`, 57 prod-файла: 35 TS
+  Guard — Rust CLI `tools/he-verify/src/biomechanics.rs` (`npm run verify:biomechanics`, 58 prod-файлов: 35 TS
   движка (вкл. 4 файла `talktofit-player/`, `clip-edit.ts`, `video-whatif.ts`) включая `poses.ts`/`index.ts` + 16 `Biomechanics*.tsx` + `BiomechanicsVideoOverlay.ts` +
   `src/data/biomechanics/open-anatomy-map.ts` + `thermal-native.ts` + 3 build-скрипта) —
   запрещает `Math.random()`, маркеры незавершённости и нереализованные исключения в проверяемом
@@ -185,7 +185,7 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
   CV-пайплайне, `mapRawLandmarks` и пустой результат `sampleVideoWithWorldLandmarks`.
 - `review-fixes.test.ts` (20): накопление ручных дельт на wrist-fallback, уверенность LK на плоском/диске, Good Morning через world-углы, Safe Zone по CV-телеметрии, координаты/ROM clamp ретаргетинга,
   фронтальная асимметрия и исключение сагиттального ROM, LVP, UTF-8 лимит 30 КБ/OTA-откат, GLB-раскладка.
-- `biomechanics-video-studio.test.tsx` (24): студийная оболочка (крошки/чипы/пустая сцена/disabled-таймлайн),
+- `biomechanics-video-studio.test.tsx` (25): студийная оболочка (крошки/чипы/пустая сцена/disabled-таймлайн),
   табы/roving tabindex/Arrow/Home/End, демо Butt Wink, скраббинг/шаг/переход к дефекту (`jumpToDefect`:
   PTS первого кадра + `timestampMs`, подпись «+мс от начала разбора»), ручная правка/дневник/CSV+PDF,
   Split-Screen fallback и монтирование 3D только на `scene3d`, reduced-motion, честная пустая сцена,
@@ -194,16 +194,32 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
   `recordBurnInCanvas` и отмена при скрытии, `active=false` отменяет анализ файла/второй проекции и burn-in
   (сброс `busy/progress`, поздние промисы игнорируются, objectURL сохраняются), сброс `input.value`
   (основное видео и вторая проекция), гонка burn-in (UI обновляет только актуальный `ctrl`).
-- `biomechanics-lab-hub.test.tsx` (12), `biomechanics-motion-sim.test.tsx` (26), `biomechanics-poses-panel.test.tsx`
+- `biomechanics-lab-hub.test.tsx` (21), `biomechanics-motion-sim.test.tsx` (26), `biomechanics-poses-panel.test.tsx`
   (46), `biomechanics-open-anatomy.test.tsx` (15: + 2 файловых теста GLB 128/133, каталог 147/41, атрибуция, покрытие 92/15),
-  `biomechanics-talktofit.test.tsx` (7), `biomechanics-talktofit-player.test.tsx` (7) — остальные UI-тесты. Итого **21 файл / 417 тестов** (движок
-  10/242 + UI 11/175); история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417. Последний прогон фиксирует lead в
+  `biomechanics-talktofit.test.tsx` (7), `biomechanics-talktofit-player.test.tsx` (7) — остальные UI-тесты. Итого **23 файла / 450 тестов** (движок
+  11/265 + UI 12/185); история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450. Последний прогон фиксирует lead в
   `docs/biomechanics-execution-report.md`.
+
+### 6a. CV-метрики полного тела (итерация 13, описательные — без вердикта)
+
+- `cv-pipeline.ts`: `computeCvFullBodyMetrics(landmarks, angles?, frameSize?)` → `CvFullBodyMetrics`: `headTiltDeg`
+  (уши 7–8 к горизонтали), `shoulderTiltDeg` (плечи 11–12), `pelvicTiltDeg` (таз 23–24), `trunkLateralLeanDeg`
+  (mid-shoulder → mid-hip к вертикали), `kneeAsymmetryDeg`/`hipAsymmetryDeg` = |L−R| по сырым 2D-углам обеих сторон кадра
+  (пайплайн передаёт `left2d`/`right2d`, world-проекция в асимметрию не подмешивается); знак документирован (+ — правый
+  ориентир ниже), 2 знака; `null` при невидимых точках (visibility < 0.5: для колена 23/25/27 и 24/26/28, для ТБС 11/23/25
+  и 12/24/26) или вырожденной линии; аспект-коррекция при `frameSize`; без порогов и вердикта.
+- `CvTelemetryFrame.fullBodyMetrics?: CvFullBodyMetrics` (опционально — старый JSON совместим);
+  `CvAnalysisResult.fullBodyMetrics: CvFullBodySummary { frames, meanAbs, maxAbs, noteRu }` (`summarizeCvFullBodyMetrics`,
+  mean/max по |значениям|, `null` без данных; `noteRu` «Без порогов и вердикта, не диагноз»);
+  `buildAnalysisTelemetryJson` (`export.ts`) включает `fullBodyMetrics`.
+- UI `BiomechanicsVideoPanel.tsx`: карточка `biomech-cv-full-body` (6 строк mean/max, `н/д` при null,
+  `biomech-cv-full-body-note`) в блоке результата; стили `.bv-fullbody`/`.bv-fb-*` на токенах, 390px-safe.
+- Тесты: `cv.test.ts` 15 → 22 (+7), `biomechanics-video-studio.test.tsx` 24 → 25 (+1).
 
 ```bash
 npm run type-check             # tsgo --noEmit (OK)
-npm run test:biomechanics      # 21 файл / 417 тестов (10 движок 242 + 11 UI 175), пул threads, 8 GB heap
-npm run verify:biomechanics    # Rust CLI tools/he-verify: 57 prod-файла, без Math.random/маркеров, каталог/GLB/манифест + HQ-валидация
+npm run test:biomechanics      # 23 файла / 450 тестов (11 движок 265 + 12 UI 185), пул threads, 8 GB heap
+npm run verify:biomechanics    # Rust CLI tools/he-verify: 58 prod-файлов, без Math.random/маркеров, каталог/GLB/манифест + HQ-валидация
 npm run verify:apk-design      # при UI/APK-правках (Rust CLI)
 npm run sync-mediapipe-assets  # синхронизировать public/mediapipe (также в postinstall/build)
 npm run build                  # при UI/движке; exit 0 итерация 9 (✓ built in 8m 34s; sync-скрипты OK, PWA v1.0.3 precache 364 entries, 95235.63 KiB); прямой vite build тоже OK (ранее падал на sync:exercise-media, блокер снят)

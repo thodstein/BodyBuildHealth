@@ -3,8 +3,9 @@
  * безопасных порогов, подсветка опасных фаз и рекомендации в границах реабилитации.
  */
 import { clamp } from './kinematics';
+import { FULL_BODY_JOINT_IDS } from './full-body';
 import type { SimulationCurve, SimulationFrame } from './simulator';
-import type { ExerciseBiomechanicsConfig, MobilityLimits, RehabRestrictions } from './types';
+import type { ExerciseBiomechanicsConfig, FullBodyJointKey, MobilityLimits, RehabRestrictions } from './types';
 
 export interface SafeZoneLimits {
   maxShearForceRehabN: number;
@@ -60,16 +61,8 @@ export const DEFAULT_SAFE_ZONE_LIMITS: SafeZoneLimits = {
   maxPfjRehabN: 3500,
 };
 
-/** Ужесточает лимиты по активным зонам патологий. */
-export function resolveSafeZoneLimits(
-  exercise: ExerciseBiomechanicsConfig,
-  restrictions?: RehabRestrictions | null,
-): SafeZoneLimits {
-  const base: SafeZoneLimits = {
-    ...DEFAULT_SAFE_ZONE_LIMITS,
-    maxShearForceRehabN: exercise.rehab_safe_limits.max_shear_force_rehab_newtons,
-    maxKneeFlexionRehabDeg: exercise.rehab_safe_limits.max_knee_flexion_rehab_deg,
-  };
+/** Применяет пользовательские лимиты и ужесточение по активным зонам патологий к базе. */
+function applyRehabRestrictionsToLimits(base: SafeZoneLimits, restrictions?: RehabRestrictions | null): SafeZoneLimits {
   if (!restrictions) return base;
   const limits = { ...base };
   if (restrictions.maxShearForceRehabN != null)
@@ -78,7 +71,11 @@ export function resolveSafeZoneLimits(
       clamp(restrictions.maxShearForceRehabN, 400, 1800),
     );
   if (restrictions.maxCompressionRehabN != null)
-    limits.maxCompressionRehabN = clamp(restrictions.maxCompressionRehabN, 1500, 8000);
+    // Как и остальные пользовательские лимиты, не ослабляет базу (Math.min): зажим 1500–8000 и ужесточение.
+    limits.maxCompressionRehabN = Math.min(
+      limits.maxCompressionRehabN,
+      clamp(restrictions.maxCompressionRehabN, 1500, 8000),
+    );
   if (restrictions.maxKneeFlexionRehabDeg != null)
     limits.maxKneeFlexionRehabDeg = Math.min(
       limits.maxKneeFlexionRehabDeg,
@@ -98,6 +95,19 @@ export function resolveSafeZoneLimits(
     limits.maxPfjRehabN = Math.min(limits.maxPfjRehabN, 3500);
   }
   return limits;
+}
+
+/** Ужесточает лимиты по активным зонам патологий. */
+export function resolveSafeZoneLimits(
+  exercise: ExerciseBiomechanicsConfig,
+  restrictions?: RehabRestrictions | null,
+): SafeZoneLimits {
+  const base: SafeZoneLimits = {
+    ...DEFAULT_SAFE_ZONE_LIMITS,
+    maxShearForceRehabN: exercise.rehab_safe_limits.max_shear_force_rehab_newtons,
+    maxKneeFlexionRehabDeg: exercise.rehab_safe_limits.max_knee_flexion_rehab_deg,
+  };
+  return applyRehabRestrictionsToLimits(base, restrictions);
 }
 
 /** Ядро оценки Safe Zone по унифицированным сэмплам (симулятор + CV-телеметрия). */
@@ -231,6 +241,111 @@ export function evaluateSafeZoneTelemetry(
     };
   });
   return evaluateSafeZoneSamples(samples, limits, active, zones);
+}
+
+/**
+ * Кадр полного тела для Safe Zone. Углы — в конвенции включённого угла каталога/спецификаций
+ * полного тела (`KNEE` 180° = прямая нога, как в `step-up.spec.json` / `straight-punch.spec.json`).
+ */
+export interface FullBodySafeZoneFrame {
+  phasePct: number;
+  /** Углы суставов полного тела (включённый угол: KNEE 180 = разогнуто, меньше = сгибание). */
+  jointAngles?: Partial<Record<FullBodyJointKey, number>>;
+  /** Сдвиг L4–L5, Н (если посчитан). */
+  shearN?: number;
+  /** Компрессия L4–L5, Н (если посчитана). */
+  compressionN?: number;
+  /** Нагрузка на пателлофеморальный сустав, Н (если посчитана). */
+  pfjN?: number;
+  /** Вальгус колена, градусы (знак игнорируется). */
+  kneeValgusDeg?: number;
+  /** Отрыв пятки, см. */
+  heelLiftCm?: number;
+}
+
+export interface FullBodySafeZoneResult extends SafeZoneEvaluation {
+  /** Суставы, для которых в кадрах были данные и применены лимиты (в порядке каталога). */
+  assessedJoints: FullBodyJointKey[];
+  /** Остальные суставы каталога полного тела: порогов нет, это не PASS. */
+  unassessedJoints: FullBodyJointKey[];
+  /** Честная пометка о границах оценки (скрининг, не диагноз). */
+  noteRu: string;
+}
+
+const FULL_BODY_SAFE_ZONE_NOTE_RU =
+  'Safe Zone полного тела: оценены только суставы с заданными лимитами (колено — сгибание/вальгус, голеностоп — отрыв пятки, L4–L5/PFJ — при наличии сил); остальные суставы каталога помечены unassessed (порогов нет, это не PASS). Скрининг, не диагноз.';
+
+function isFiniteNumber(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+function finiteOr(v: unknown, fallback: number): number {
+  return isFiniteNumber(v) ? v : fallback;
+}
+
+/** База DEFAULT_SAFE_ZONE_LIMITS + валидные конечные перекрытия из baseLimits (без конфига упражнения). */
+function baseSafeZoneLimitsWithOverrides(baseLimits?: Partial<SafeZoneLimits> | null): SafeZoneLimits {
+  const merged: SafeZoneLimits = { ...DEFAULT_SAFE_ZONE_LIMITS };
+  if (baseLimits) {
+    for (const key of Object.keys(DEFAULT_SAFE_ZONE_LIMITS) as Array<keyof SafeZoneLimits>) {
+      const v = baseLimits[key];
+      if (typeof v === 'number' && Number.isFinite(v)) merged[key] = v;
+    }
+  }
+  return merged;
+}
+
+/**
+ * Safe Zone по кадрам полного тела. Конвенция углов — включённый угол каталога/спецификаций
+ * полного тела (`KNEE` 180° = разогнуто), поэтому сгибание колена = `max(0, 180 − jointAngles.KNEE)`
+ * — та же конвенция, что в `evaluateSafeZoneTelemetry`. Лимиты: `DEFAULT_SAFE_ZONE_LIMITS` +
+ * `baseLimits`, затем пользовательские ограничения и ужесточение по зонам (как в `resolveSafeZoneLimits`).
+ * Оцениваются ТОЛЬКО суставы с существующими лимитами: колено (сгибание/вальгус), голеностоп
+ * (отрыв пятки), L4–L5 (сдвиг/компрессия), пателлофеморальный сустав (PFJ). Остальные суставы
+ * каталога (35 id) перечислены в `unassessedJoints` — порогов для них нет, это не PASS.
+ * При `active=false` (Safe Zone выключен) лимиты не применялись: `assessedJoints` пуст, все 35 id — в
+ * `unassessedJoints`. Скрининг, не диагноз. Не бросает на пустых/битых данных.
+ */
+export function evaluateFullBodySafeZone(
+  frames: FullBodySafeZoneFrame[],
+  restrictions?: RehabRestrictions | null,
+  baseLimits?: Partial<SafeZoneLimits> | null,
+): FullBodySafeZoneResult {
+  const list: FullBodySafeZoneFrame[] = Array.isArray(frames) ? frames : [];
+  const active = !!(restrictions && (restrictions.active ?? (restrictions.zones?.length ?? 0) > 0));
+  const zones = restrictions?.zones ?? [];
+  const limits = applyRehabRestrictionsToLimits(baseSafeZoneLimitsWithOverrides(baseLimits), restrictions);
+  const assessed = new Set<FullBodyJointKey>();
+  const samples: SafeZoneSample[] = list.map((f) => {
+    const frame: Partial<FullBodySafeZoneFrame> = f ?? {};
+    const angles = frame.jointAngles;
+    const knee = angles?.KNEE;
+    if (isFiniteNumber(knee)) assessed.add('KNEE');
+    if (isFiniteNumber(frame.kneeValgusDeg)) assessed.add('KNEE');
+    if (isFiniteNumber(frame.heelLiftCm)) assessed.add('ANKLE');
+    if (isFiniteNumber(frame.shearN) || isFiniteNumber(frame.compressionN)) assessed.add('LUMBAR_L4_L5');
+    if (isFiniteNumber(frame.pfjN)) assessed.add('PATELLOFEMORAL');
+    return {
+      phasePct: finiteOr(frame.phasePct, 0),
+      shearN: finiteOr(frame.shearN, 0),
+      compressionN: finiteOr(frame.compressionN, 0),
+      kneeFlexionDeg: isFiniteNumber(knee) ? Math.max(0, 180 - knee) : 0,
+      pfjN: finiteOr(frame.pfjN, 0),
+      kneeValgusDeg: isFiniteNumber(frame.kneeValgusDeg) ? Math.abs(frame.kneeValgusDeg) : undefined,
+      heelLiftCm: isFiniteNumber(frame.heelLiftCm) ? frame.heelLiftCm : undefined,
+    };
+  });
+  const evaluation = evaluateSafeZoneSamples(samples, limits, active, zones);
+  const catalog = FULL_BODY_JOINT_IDS as readonly FullBodyJointKey[];
+  // Safe Zone выключен → лимиты не применялись, никто не оценён (не PASS).
+  const assessedJoints = active ? catalog.filter((j) => assessed.has(j)) : [];
+  const unassessedJoints = active ? catalog.filter((j) => !assessed.has(j)) : [...catalog];
+  return {
+    ...evaluation,
+    assessedJoints,
+    unassessedJoints,
+    noteRu: FULL_BODY_SAFE_ZONE_NOTE_RU,
+  };
 }
 
 function severity(f: SafeZonePhaseFlag): number {

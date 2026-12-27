@@ -125,6 +125,24 @@ description: 'Оценка техники 0–100 и её компоненты/�
   `evaluateSafeZoneFrames` — по кадрам симулятора, `evaluateSafeZoneTelemetry` добавляет вальгус/пятку из CV;
   `passed = flags.length === 0`. `clampMobilityForRehab`: при `PATELLOFEMORAL`/`KNEE` — `hipFlexionMaxDeg ≤ 100°`.
 
+## Полное тело (итерация 13): честный адаптер без выдуманных порогов
+
+- `safe-zone.ts`: `evaluateFullBodySafeZone(frames, restrictions?, baseLimits?)` → `SafeZoneEvaluation & { assessedJoints, unassessedJoints, noteRu }`.
+  `FullBodySafeZoneFrame { phasePct, jointAngles?, shearN?, compressionN?, pfjN?, kneeValgusDeg?, heelLiftCm? }`; `jointAngles` —
+  включённый угол каталога/спеков (`KNEE` 180° = разогнуто), сгибание = `max(0, 180 − KNEE)` (как `evaluateSafeZoneTelemetry`).
+  Лимиты: `DEFAULT_SAFE_ZONE_LIMITS` + `baseLimits`, затем `applyRehabRestrictionsToLimits` (та же логика зон, что `resolveSafeZoneLimits`).
+  Оцениваются ТОЛЬКО суставы с заданными лимитами при наличии данных в кадрах: `KNEE` (сгибание/вальгус), `ANKLE` (отрыв пятки),
+  `LUMBAR_L4_L5` (сдвиг/компрессия), `PATELLOFEMORAL` (PFJ); остальные id каталога → `unassessedJoints` (порогов нет, это не PASS),
+  `noteRu` «Скрининг, не диагноз». При `active=false` (Safe Zone выключен) лимиты не применялись: `assessedJoints` пуст,
+  все 35 id — в `unassessedJoints`. Пользовательский лимит компрессии, как и остальные, не ослабляет базу (`Math.min`).
+  Пустые/битые входы не бросают.
+- `scoring.ts`: `TechniqueSample.jointAngles?: Partial<Record<FullBodyJointKey, number>>` (включённый угол);
+  `targetJointForJoint(joint, samples)` (экспорт) — сначала конечное `jointAngles[joint]` (работает `WRIST` и любой из 35 id), иначе
+  прежний legacy-переключатель; агрегация `Math.min` по сэмплам; ROM-компонент перебирает `exercise.active_joints` через него.
+  Без `jointAngles` поведение идентично прежнему; новых весов/дефектов/порогов нет.
+- Границы: пороговые/скоринговые модели 0–100 и Safe Zone-лимиты для 28 суставов без источников не выдумывать; CV-метрики полного
+  тела (`computeCvFullBodyMetrics`/`summarizeCvFullBodyMetrics`) — описательные, без порогов и вердикта.
+
 ## Правила изменения весов и порогов
 
 1. Найди, где число: конфиг упражнения (`exercises.json` ← `scripts/build-biomechanics-exercises.mjs`) или
@@ -155,7 +173,7 @@ description: 'Оценка техники 0–100 и её компоненты/�
 
 ```bash
 npm run type-check
-npm run test:biomechanics        # 21 файл, 417 тестов (10 движок 242 + 11 UI 175; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417)
+npm run test:biomechanics        # 23 файла, 450 тестов (11 движок 265 + 12 UI 185; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450)
 npm run verify:biomechanics      # guard R1/R3/R5, каталог/GLB
 npm run build:biomechanics-assets # при изменении exercises.json/генератора
 npm run verify:apk-design && npm run build # при правках UI

@@ -1444,6 +1444,69 @@
   color: var(--bv-amber);
 }
 
+/* Полное тело · описательные измерения (без вердикта): компактная таблица сред./макс. */
+.bv-fullbody {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bv-fb-grid {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bv-fb-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(48px, auto) minmax(48px, auto);
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+  padding: 3px 0;
+  border-top: 1px solid var(--bv-line);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.bv-fb-row:first-child {
+  border-top: 0;
+}
+
+.bv-fb-row--head {
+  padding: 0 0 2px;
+  font-family: var(--bv-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bv-dim);
+}
+
+.bv-fb-row--head span:nth-child(n + 2) {
+  text-align: right;
+}
+
+.bv-fb-label {
+  min-width: 0;
+  color: var(--bv-muted);
+  overflow-wrap: anywhere;
+}
+
+.bv-fb-val {
+  min-width: 0;
+  text-align: right;
+  font-family: var(--bv-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--bv-text);
+  white-space: nowrap;
+}
+
+.bv-fb-val--na {
+  color: var(--bv-dim);
+  font-weight: 600;
+}
+
 .bv-mt {
   margin-top: 8px;
 }

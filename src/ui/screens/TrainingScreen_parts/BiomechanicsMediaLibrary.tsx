@@ -23,6 +23,7 @@ import { EXERCISE_CATALOG_FULL } from '../../../core/exercise-catalog';
 import { EXERCISE_BIOMECH_3D_MAP } from '../../../data/exercise-biomech-3d-map';
 import { ExerciseMedia } from './ExerciseMedia';
 import { dispatchTrainingOpenTab } from './training-open-tab';
+import { useBiomechT, type Locale } from './BiomechanicsI18n';
 import './BiomechanicsMediaLibrary.css';
 
 export const MEDIA_LIBRARY_FAV_KEY = 'he_biomech_media_favs_v1';
@@ -130,6 +131,15 @@ function formatBytes(n: number): string {
   return `${Math.max(1, Math.round(n / 1024))} КБ`;
 }
 
+/** EN-вариант строки метаданных (МБ/КБ/с → MB/KB/s); RU-ветка возвращает строку байт-в-байт. */
+function localizeMediaMetaLine(line: string, locale: Locale): string {
+  if (locale !== 'en' || !line) return line;
+  return line
+    .replace(/ МБ(?=$| · )/g, ' MB')
+    .replace(/ КБ(?=$| · )/g, ' KB')
+    .replace(/(^| · )(\d+(?:\.\d+)?) с(?=$| · )/g, '$1$2 s');
+}
+
 /** Строка метаданных ассета из EXERCISE_CATALOG_MEDIA_ASSET_METADATA: разрешение · длительность · вес. */
 export function mediaMetaLine(ref: CatalogExerciseMediaRef): string {
   const key = assetKeyOf(ref);
@@ -217,6 +227,7 @@ export interface BiomechanicsMediaLibraryProps {
 }
 
 export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> = ({ className, onOpen3D }) => {
+  const { locale, L } = useBiomechT();
   const [query, setQuery] = useState('');
   const [kindFilter, setKindFilter] = useState<MediaLibraryKindFilter>('all');
   const [muscleFilter, setMuscleFilter] = useState<string>('all');
@@ -296,19 +307,21 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
     <section
       data-testid="biomech-media-library"
       className={`bm-media-root${className ? ` ${className}` : ''}`}
-      aria-label="Медиатека упражнений биомеханики"
+      aria-label={L('Медиатека упражнений биомеханики')}
     >
       <div className="bm-media-head">
         <div className="bm-media-head-text">
-          <div className="bm-media-eyebrow">МЕДИАТЕКА · ОФЛАЙН</div>
-          <h3 className="bm-media-title">Медиатека упражнений</h3>
+          <div className="bm-media-eyebrow">{L('МЕДИАТЕКА · ОФЛАЙН')}</div>
+          <h3 className="bm-media-title">{L('Медиатека упражнений')}</h3>
           <p className="bm-media-desc">
-            Демонстрации техники из каталога ({MEDIA_LIBRARY_ITEMS.length} упражнений): видео, анимации и фото. Файлы
-            хранятся локально, без внешних ссылок. Материалы — ориентир, не эталон техники.
+            {L(
+              `Демонстрации техники из каталога (${MEDIA_LIBRARY_ITEMS.length} упражнений): видео, анимации и фото. Файлы хранятся локально, без внешних ссылок. Материалы — ориентир, не эталон техники.`,
+              `Technique demos from the catalog (${MEDIA_LIBRARY_ITEMS.length} exercises): video, animations and photos. Files are stored locally, with no external links. Materials are a guide, not a technique gold standard.`,
+            )}
           </p>
         </div>
         <div className="bm-media-count" data-testid="biomech-media-count" aria-live="polite">
-          {filtered.length} из {MEDIA_LIBRARY_ITEMS.length}
+          {filtered.length} {L('из')} {MEDIA_LIBRARY_ITEMS.length}
         </div>
       </div>
 
@@ -320,8 +333,8 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
           className="bm-media-search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Поиск по названию (RU / EN)…"
-          aria-label="Поиск упражнения по названию"
+          placeholder={L('Поиск по названию (RU / EN)…')}
+          aria-label={L('Поиск упражнения по названию')}
           style={{ minHeight: 44 }}
         />
         <button
@@ -332,13 +345,13 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
           style={{ minHeight: 44 }}
           onClick={() => setOnlyFav((v) => !v)}
         >
-          ★ Только избранное ({favSet.size})
+          {L(`★ Только избранное (${favSet.size})`, `★ Favorites only (${favSet.size})`)}
         </button>
       </div>
 
       <div className="bm-media-filter-row">
         <span id="bm-media-kind-label" className="bm-media-filter-label">
-          Тип
+          {L('Тип')}
         </span>
         <div
           className="bm-media-pills"
@@ -356,7 +369,7 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
               style={{ minHeight: 44 }}
               onClick={() => setKindFilter(k.id)}
             >
-              {k.label}
+              {L(k.label)}
             </button>
           ))}
         </div>
@@ -364,7 +377,7 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
 
       <div className="bm-media-filter-row">
         <span id="bm-media-muscle-label" className="bm-media-filter-label">
-          Мышцы
+          {L('Мышцы')}
         </span>
         <div
           className="bm-media-pills"
@@ -380,7 +393,7 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
             style={{ minHeight: 44 }}
             onClick={() => setMuscleFilter('all')}
           >
-            Все группы
+            {L('Все группы')}
           </button>
           {MUSCLE_GROUPS.map((g) => (
             <button
@@ -392,7 +405,7 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
               style={{ minHeight: 44 }}
               onClick={() => setMuscleFilter(g.id)}
             >
-              {g.label}
+              {L(g.label)}
             </button>
           ))}
         </div>
@@ -402,10 +415,12 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
         <section
           className="bm-media-compare"
           data-testid="biomech-media-compare-panel"
-          aria-label="Сравнение упражнений"
+          aria-label={L('Сравнение упражнений')}
         >
           <div className="bm-media-compare-head">
-            <div className="bm-media-compare-title">Сравнение упражнений ({compareItems.length} из 2)</div>
+            <div className="bm-media-compare-title">
+              {L('Сравнение упражнений')} ({compareItems.length} {L('из')} 2)
+            </div>
             <button
               type="button"
               data-testid="biomech-media-compare-reset"
@@ -413,7 +428,7 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
               style={{ minHeight: 44 }}
               onClick={() => setCompareIds([])}
             >
-              Сбросить сравнение
+              {L('Сбросить сравнение')}
             </button>
           </div>
           <div className="bm-media-compare-grid">
@@ -426,13 +441,19 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
               >
                 <div className="bm-media-card-title">{it.name}</div>
                 <div className="bm-media-badges">
-                  <span className="bm-media-badge">{it.kindLabel}</span>
-                  <span className="bm-media-badge">{it.groupRu}</span>
-                  {it.biomechSlug ? <span className="bm-media-badge bm-media-badge--accent">3D-разбор</span> : null}
+                  <span className="bm-media-badge">{L(it.kindLabel)}</span>
+                  <span className="bm-media-badge">{L(it.groupRu)}</span>
+                  {it.biomechSlug ? (
+                    <span className="bm-media-badge bm-media-badge--accent">{L('3D-разбор')}</span>
+                  ) : null}
                 </div>
                 <ExerciseMedia exerciseId={it.id} exerciseName={it.name} muscle={it.group} />
-                {it.targetMuscle ? <div className="bm-media-target">Цель: {it.targetMuscle}</div> : null}
-                {it.metaLine ? <div className="bm-media-meta">{it.metaLine}</div> : null}
+                {it.targetMuscle ? (
+                  <div className="bm-media-target">
+                    {L('Цель:')} {it.targetMuscle}
+                  </div>
+                ) : null}
+                {it.metaLine ? <div className="bm-media-meta">{localizeMediaMetaLine(it.metaLine, locale)}</div> : null}
                 <div className="bm-media-actions">
                   <button
                     type="button"
@@ -441,7 +462,7 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
                     style={{ minHeight: 44 }}
                     onClick={() => toggleCompare(it.id)}
                   >
-                    ✕ Убрать
+                    {L('✕ Убрать')}
                   </button>
                   {it.biomechSlug && (
                     <button
@@ -451,7 +472,7 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
                       style={{ minHeight: 44 }}
                       onClick={() => it.biomechSlug && openExercise3D(it.biomechSlug)}
                     >
-                      🧬 3D-разбор
+                      {L('🧬 3D-разбор')}
                     </button>
                   )}
                 </div>
@@ -459,7 +480,7 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
             ))}
             {compareItems.length < 2 && (
               <div className="bm-media-compare-col bm-media-compare-placeholder">
-                Выберите второе упражнение кнопкой «Сравнить» на карточке — оно появится рядом.
+                {L('Выберите второе упражнение кнопкой «Сравнить» на карточке — оно появится рядом.')}
               </div>
             )}
           </div>
@@ -469,12 +490,15 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
       {filtered.length === 0 ? (
         <div data-testid="biomech-media-empty" className="bm-media-empty" role="status">
           <div className="bm-media-empty-title">
-            {emptyBecauseFavorites ? 'В избранном пока пусто' : 'Ничего не найдено'}
+            {emptyBecauseFavorites ? L('В избранном пока пусто') : L('Ничего не найдено')}
           </div>
           <div className="bm-media-empty-text">
             {emptyBecauseFavorites
-              ? 'Нажмите ☆ «В избранное» на карточке упражнения — оно появится здесь.'
-              : `Измените запрос или сбросьте фильтры — в каталоге ${MEDIA_LIBRARY_ITEMS.length} упражнений с медиа.`}
+              ? L('Нажмите ☆ «В избранное» на карточке упражнения — оно появится здесь.')
+              : L(
+                  `Измените запрос или сбросьте фильтры — в каталоге ${MEDIA_LIBRARY_ITEMS.length} упражнений с медиа.`,
+                  `Change the query or reset the filters — the catalog has ${MEDIA_LIBRARY_ITEMS.length} exercises with media.`,
+                )}
           </div>
           {hasActiveFilters && (
             <button
@@ -484,7 +508,7 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
               style={{ minHeight: 44 }}
               onClick={resetFilters}
             >
-              Сбросить фильтры
+              {L('Сбросить фильтры')}
             </button>
           )}
         </div>
@@ -504,51 +528,62 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
                 <div className="bm-media-card-head">
                   <h4 className="bm-media-card-title">{it.name}</h4>
                   <div className="bm-media-badges">
-                    <span className="bm-media-badge">{it.kindLabel}</span>
-                    <span className="bm-media-badge">{it.groupRu}</span>
-                    {it.biomechSlug ? <span className="bm-media-badge bm-media-badge--accent">3D-разбор</span> : null}
+                    <span className="bm-media-badge">{L(it.kindLabel)}</span>
+                    <span className="bm-media-badge">{L(it.groupRu)}</span>
+                    {it.biomechSlug ? (
+                      <span className="bm-media-badge bm-media-badge--accent">{L('3D-разбор')}</span>
+                    ) : null}
                   </div>
                   {it.targetMuscle ? <div className="bm-media-target">{it.targetMuscle}</div> : null}
                 </div>
                 <div className="bm-media-card-media">
                   <ExerciseMedia exerciseId={it.id} exerciseName={it.name} muscle={it.group} />
                 </div>
-                {it.metaLine ? <div className="bm-media-meta">{it.metaLine}</div> : null}
+                {it.metaLine ? <div className="bm-media-meta">{localizeMediaMetaLine(it.metaLine, locale)}</div> : null}
                 <div className="bm-media-actions">
                   <button
                     type="button"
                     data-testid={`biomech-media-fav-${it.id}`}
                     aria-pressed={isFav}
-                    aria-label={isFav ? `Убрать «${it.name}» из избранного` : `Добавить «${it.name}» в избранное`}
+                    aria-label={
+                      isFav
+                        ? L(`Убрать «${it.name}» из избранного`, `Remove “${it.name}” from favorites`)
+                        : L(`Добавить «${it.name}» в избранное`, `Add “${it.name}” to favorites`)
+                    }
                     className="bm-media-pill"
                     style={{ minHeight: 44 }}
                     onClick={() => toggleFav(it.id)}
                   >
-                    {isFav ? '★ В избранном' : '☆ В избранное'}
+                    {isFav ? L('★ В избранном') : L('☆ В избранное')}
                   </button>
                   <button
                     type="button"
                     data-testid={`biomech-media-compare-${it.id}`}
                     aria-pressed={isCompared}
                     aria-label={
-                      isCompared ? `Убрать «${it.name}» из сравнения` : `Сравнить «${it.name}» с другим упражнением`
+                      isCompared
+                        ? L(`Убрать «${it.name}» из сравнения`, `Remove “${it.name}” from comparison`)
+                        : L(`Сравнить «${it.name}» с другим упражнением`, `Compare “${it.name}” with another exercise`)
                     }
                     className="bm-media-pill"
                     style={{ minHeight: 44 }}
                     onClick={() => toggleCompare(it.id)}
                   >
-                    {isCompared ? '✓ В сравнении' : '⇄ Сравнить'}
+                    {isCompared ? L('✓ В сравнении') : L('⇄ Сравнить')}
                   </button>
                   {it.biomechSlug && (
                     <button
                       type="button"
                       data-testid={`biomech-media-open-3d-${it.id}`}
-                      aria-label={`Открыть 3D-разбор упражнения «${it.name}»`}
+                      aria-label={L(
+                        `Открыть 3D-разбор упражнения «${it.name}»`,
+                        `Open the 3D breakdown of exercise “${it.name}”`,
+                      )}
                       className="bm-media-pill bm-media-pill--accent"
                       style={{ minHeight: 44 }}
                       onClick={() => it.biomechSlug && openExercise3D(it.biomechSlug)}
                     >
-                      🧬 Открыть 3D-разбор
+                      {L('🧬 Открыть 3D-разбор')}
                     </button>
                   )}
                 </div>
@@ -567,7 +602,10 @@ export const BiomechanicsMediaLibrary: React.FC<BiomechanicsMediaLibraryProps> =
             style={{ minHeight: 44 }}
             onClick={showMore}
           >
-            Показать ещё ({Math.min(PAGE_SIZE, remaining)} из {remaining})
+            {L(
+              `Показать ещё (${Math.min(PAGE_SIZE, remaining)} из ${remaining})`,
+              `Show more (${Math.min(PAGE_SIZE, remaining)} of ${remaining})`,
+            )}
           </button>
         </div>
       )}

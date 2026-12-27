@@ -3,7 +3,7 @@
  * дефектов, детерминированный «Вердикт тренера» из 3 пунктов и рекомендации.
  */
 import { clamp } from './kinematics';
-import type { DisciplineProfile, ExerciseBiomechanicsConfig, JointKey } from './types';
+import type { DisciplineProfile, ExerciseBiomechanicsConfig, FullBodyJointKey } from './types';
 
 export type DefectCode =
   | 'BUTT_WINK'
@@ -67,6 +67,11 @@ export interface TechniqueSample {
   asymmetryPct?: number;
   /** Индивидуальная активация целевого пучка, 0..1. */
   targetActivation?: number;
+  /**
+   * Углы суставов полного тела (35 id каталога) в конвенции включённого угла, как в спеках/кадрах
+   * full-body (KNEE 180° = разогнуто). Имеет приоритет над legacy-полями kneeDeg/hipDeg/… для ROM.
+   */
+  jointAngles?: Partial<Record<FullBodyJointKey, number>>;
 }
 
 export interface ScoreTempoInput {
@@ -410,23 +415,32 @@ export function detectTechniqueDefects(
   return defects;
 }
 
-function targetJointForJoint(joint: JointKey, samples: TechniqueSample[]): number | null {
+function legacyJointAngle(s: TechniqueSample, joint: FullBodyJointKey): number | undefined {
+  return joint === 'KNEE'
+    ? s.kneeDeg
+    : joint === 'HIP'
+      ? s.hipDeg
+      : joint === 'ANKLE'
+        ? s.ankleDeg
+        : joint === 'SHOULDER'
+          ? s.shoulderDeg
+          : joint === 'ELBOW'
+            ? s.elbowDeg
+            : joint === 'LUMBAR_L4_L5'
+              ? s.lumbarDeg
+              : undefined;
+}
+
+/**
+ * Достигнутый угол сустава (min по сэмплам, включённый угол). Сначала берётся конечное значение
+ * `jointAngles[joint]` (карта полного тела — работает для WRIST и любых 35 id каталога), иначе —
+ * прежний legacy-переключатель по плоским полям. Без `jointAngles` поведение идентично прежнему.
+ */
+export function targetJointForJoint(joint: FullBodyJointKey, samples: TechniqueSample[]): number | null {
   const values: number[] = [];
   for (const s of samples) {
-    const v =
-      joint === 'KNEE'
-        ? s.kneeDeg
-        : joint === 'HIP'
-          ? s.hipDeg
-          : joint === 'ANKLE'
-            ? s.ankleDeg
-            : joint === 'SHOULDER'
-              ? s.shoulderDeg
-              : joint === 'ELBOW'
-                ? s.elbowDeg
-                : joint === 'LUMBAR_L4_L5'
-                  ? s.lumbarDeg
-                  : undefined;
+    const mapped = s.jointAngles?.[joint];
+    const v = typeof mapped === 'number' && Number.isFinite(mapped) ? mapped : legacyJointAngle(s, joint);
     if (typeof v === 'number' && Number.isFinite(v)) values.push(v);
   }
   return values.length ? Math.min(...values) : null;

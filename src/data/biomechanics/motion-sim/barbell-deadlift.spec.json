@@ -1,0 +1,723 @@
+{
+  "schemaVersion": 1,
+  "id": "motion_barbell_deadlift_conventional_001",
+  "slug": "barbell_deadlift_conventional",
+  "titleRu": "Становая тяга штанги классическая (Conventional Deadlift) — полная кинематическая цепь",
+  "titleEn": "Conventional barbell deadlift — full-body kinetic chain",
+  "sourceText": "Классическая становая тяга со штангой: старт в наклоне с хватом за гриф на полу, отрыв штанги от пола разгибанием ног, проводка грифа вдоль голеней и бёдер разгибанием таза и коленей, локаут с выпрямленным корпусом, контролируемое опускание штанги обратно на пол; спина, лопатки и хват стабилизируются, мышцы только тянут.",
+  "status": "example",
+  "modelScope": "FULL_BODY",
+  "bodyCoverage": ["head_neck", "trunk", "pelvis", "shoulder_girdle", "upper_limb", "hand", "lower_limb", "foot"],
+  "discipline": "POWERLIFTING",
+  "plane": "SAGITTAL",
+  "primaryPlane": "SAGITTAL",
+  "durationSec": 4.5,
+  "pullOnly": true,
+  "phases": [
+    { "id": "setup", "labelRu": "Старт: штанга на полу у голеней", "phasePct": 0 },
+    { "id": "break", "labelRu": "Отрыв штанги от пола", "phasePct": 18 },
+    { "id": "pull", "labelRu": "Проводка по ногам", "phasePct": 52 },
+    { "id": "lockout", "labelRu": "Локаут", "phasePct": 76 },
+    { "id": "lower", "labelRu": "Опускание под контролем", "phasePct": 92 },
+    { "id": "return", "labelRu": "Возврат к старту (штанга на полу)", "phasePct": 100 }
+  ],
+  "timeline": {
+    "durationSec": 4.5,
+    "playPause": true,
+    "scrub": true,
+    "jointAngleHud": true,
+    "phaseLabels": true
+  },
+  "kineticChain": [
+    "feet",
+    "ankles",
+    "knees",
+    "hips",
+    "pelvis",
+    "lumbar_spine",
+    "thoracic_spine",
+    "shoulder_girdle",
+    "shoulders",
+    "elbows",
+    "hands",
+    "barbell"
+  ],
+  "contacts": [
+    { "segment": "foot_plant", "type": "ground", "side": "BILATERAL" },
+    { "segment": "hand_on_bar", "type": "load", "side": "BILATERAL" }
+  ],
+  "joints": [
+    {
+      "joint": "ANKLE",
+      "dof": "dorsiflexion_plantarflexion",
+      "role": "ankle_angle_setup_and_pull",
+      "minDeg": 60,
+      "maxDeg": 130,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          { "phasePct": 0, "deg": 100 },
+          { "phasePct": 18, "deg": 102 },
+          { "phasePct": 52, "deg": 108 },
+          { "phasePct": 76, "deg": 110 },
+          { "phasePct": 92, "deg": 104 },
+          { "phasePct": 100, "deg": 100 }
+        ]
+      }
+    },
+    {
+      "joint": "KNEE",
+      "dof": "flexion_extension",
+      "role": "knee_flexion_extension_start_and_pull",
+      "minDeg": 60,
+      "maxDeg": 180,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          { "phasePct": 0, "deg": 124 },
+          { "phasePct": 18, "deg": 128 },
+          { "phasePct": 36, "deg": 142 },
+          { "phasePct": 52, "deg": 158 },
+          { "phasePct": 76, "deg": 174 },
+          { "phasePct": 92, "deg": 150 },
+          { "phasePct": 100, "deg": 124 }
+        ]
+      }
+    },
+    {
+      "joint": "HIP",
+      "dof": "flexion_extension",
+      "role": "hip_hinge_flexion_extension_drive",
+      "minDeg": 45,
+      "maxDeg": 185,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          { "phasePct": 0, "deg": 76 },
+          { "phasePct": 18, "deg": 84 },
+          { "phasePct": 36, "deg": 108 },
+          { "phasePct": 52, "deg": 135 },
+          { "phasePct": 76, "deg": 172 },
+          { "phasePct": 92, "deg": 120 },
+          { "phasePct": 100, "deg": 76 }
+        ]
+      }
+    },
+    {
+      "joint": "LUMBAR_L4_L5",
+      "dof": "flexion_extension",
+      "role": "lumbar_neutral_stability",
+      "minDeg": 150,
+      "maxDeg": 185,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          { "phasePct": 0, "deg": 166 },
+          { "phasePct": 18, "deg": 168 },
+          { "phasePct": 52, "deg": 174 },
+          { "phasePct": 76, "deg": 178 },
+          { "phasePct": 92, "deg": 172 },
+          { "phasePct": 100, "deg": 166 }
+        ]
+      }
+    },
+    {
+      "joint": "THORACIC_SPINE",
+      "dof": "flexion_extension",
+      "role": "thoracic_brace_stability",
+      "minDeg": -20,
+      "maxDeg": 45,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          { "phasePct": 0, "deg": 6 },
+          { "phasePct": 18, "deg": 8 },
+          { "phasePct": 52, "deg": 6 },
+          { "phasePct": 76, "deg": 2 },
+          { "phasePct": 92, "deg": 6 },
+          { "phasePct": 100, "deg": 6 }
+        ]
+      }
+    },
+    {
+      "joint": "CERVICAL_SPINE",
+      "dof": "flexion_extension",
+      "role": "gaze_forward_stabilization",
+      "minDeg": -20,
+      "maxDeg": 40,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          { "phasePct": 0, "deg": 2 },
+          { "phasePct": 18, "deg": 4 },
+          { "phasePct": 52, "deg": 2 },
+          { "phasePct": 76, "deg": 0 },
+          { "phasePct": 92, "deg": 2 },
+          { "phasePct": 100, "deg": 2 }
+        ]
+      }
+    },
+    {
+      "joint": "SACROILIAC",
+      "dof": "nutation_counternutation",
+      "role": "pelvic_load_transfer",
+      "minDeg": -10,
+      "maxDeg": 10,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          { "phasePct": 0, "deg": 2 },
+          { "phasePct": 18, "deg": 3 },
+          { "phasePct": 52, "deg": 2 },
+          { "phasePct": 76, "deg": 1 },
+          { "phasePct": 92, "deg": 2 },
+          { "phasePct": 100, "deg": 2 }
+        ]
+      }
+    },
+    {
+      "joint": "SCAPULOTHORACIC",
+      "dof": "protraction_retraction",
+      "role": "scapular_stability_under_load",
+      "minDeg": -10,
+      "maxDeg": 35,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          { "phasePct": 0, "deg": 4 },
+          { "phasePct": 36, "deg": 5 },
+          { "phasePct": 52, "deg": 4 },
+          { "phasePct": 76, "deg": 3 },
+          { "phasePct": 92, "deg": 5 },
+          { "phasePct": 100, "deg": 4 }
+        ]
+      }
+    },
+    {
+      "joint": "SHOULDER",
+      "dof": "flexion_extension",
+      "role": "shoulder_arm_hang_extension",
+      "minDeg": -10,
+      "maxDeg": 130,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          { "phasePct": 0, "deg": 48 },
+          { "phasePct": 18, "deg": 44 },
+          { "phasePct": 36, "deg": 34 },
+          { "phasePct": 52, "deg": 22 },
+          { "phasePct": 76, "deg": 8 },
+          { "phasePct": 92, "deg": 34 },
+          { "phasePct": 100, "deg": 48 }
+        ]
+      }
+    },
+    {
+      "joint": "ELBOW",
+      "dof": "flexion_extension",
+      "role": "elbow_extended_arm_hang",
+      "minDeg": 0,
+      "maxDeg": 180,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          { "phasePct": 0, "deg": 172 },
+          { "phasePct": 18, "deg": 170 },
+          { "phasePct": 52, "deg": 168 },
+          { "phasePct": 76, "deg": 172 },
+          { "phasePct": 92, "deg": 170 },
+          { "phasePct": 100, "deg": 172 }
+        ]
+      }
+    },
+    {
+      "joint": "WRIST",
+      "dof": "flexion_extension",
+      "role": "wrist_neutral_grip",
+      "minDeg": -30,
+      "maxDeg": 30,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          { "phasePct": 0, "deg": 4 },
+          { "phasePct": 18, "deg": 6 },
+          { "phasePct": 52, "deg": 4 },
+          { "phasePct": 76, "deg": 2 },
+          { "phasePct": 92, "deg": 5 },
+          { "phasePct": 100, "deg": 4 }
+        ]
+      }
+    },
+    {
+      "joint": "FINGER_MCP",
+      "dof": "flexion_extension",
+      "role": "grip_isometric_hook_flexion",
+      "minDeg": 40,
+      "maxDeg": 100,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          { "phasePct": 0, "deg": 90 },
+          { "phasePct": 18, "deg": 92 },
+          { "phasePct": 52, "deg": 90 },
+          { "phasePct": 76, "deg": 88 },
+          { "phasePct": 92, "deg": 89 },
+          { "phasePct": 100, "deg": 90 }
+        ]
+      }
+    },
+    {
+      "joint": "FINGER_PIP",
+      "dof": "flexion_extension",
+      "role": "grip_isometric_hook_flexion",
+      "minDeg": 40,
+      "maxDeg": 105,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          { "phasePct": 0, "deg": 95 },
+          { "phasePct": 18, "deg": 97 },
+          { "phasePct": 52, "deg": 95 },
+          { "phasePct": 76, "deg": 93 },
+          { "phasePct": 92, "deg": 94 },
+          { "phasePct": 100, "deg": 95 }
+        ]
+      }
+    },
+    {
+      "joint": "MTP",
+      "dof": "flexion_extension",
+      "role": "toe_pressure_start_and_pull",
+      "minDeg": -20,
+      "maxDeg": 70,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          { "phasePct": 0, "deg": 6 },
+          { "phasePct": 18, "deg": 8 },
+          { "phasePct": 52, "deg": 5 },
+          { "phasePct": 76, "deg": 2 },
+          { "phasePct": 92, "deg": 5 },
+          { "phasePct": 100, "deg": 6 }
+        ]
+      }
+    },
+    {
+      "joint": "SUBTALAR",
+      "dof": "inversion_eversion",
+      "role": "foot_stability_model",
+      "minDeg": -15,
+      "maxDeg": 15,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          { "phasePct": 0, "deg": 1 },
+          { "phasePct": 18, "deg": 2 },
+          { "phasePct": 52, "deg": 1 },
+          { "phasePct": 76, "deg": 0 },
+          { "phasePct": 92, "deg": 1 },
+          { "phasePct": 100, "deg": 1 }
+        ]
+      }
+    }
+  ],
+  "engineExtensions": {
+    "joints": [
+      "THORACIC_SPINE",
+      "CERVICAL_SPINE",
+      "SACROILIAC",
+      "SCAPULOTHORACIC",
+      "FINGER_MCP",
+      "FINGER_PIP",
+      "MTP",
+      "SUBTALAR"
+    ],
+    "dofs": [],
+    "muscleBundles": [
+      "iliopsoas",
+      "multifidus",
+      "transversus_abdominis",
+      "quadratus_lumborum",
+      "rectus_abdominis",
+      "external_oblique",
+      "gluteus_minimus",
+      "piriformis",
+      "tensor_fasciae_latae",
+      "adductor_longus",
+      "tibialis_posterior",
+      "fibularis_longus",
+      "longus_colli",
+      "levator_scapulae",
+      "rhomboid_major",
+      "flexor_digitorum_superficialis",
+      "extensor_carpi_ulnaris"
+    ],
+    "notes": "Физическое ядро (обратная динамика) поддерживает 7 legacy-суставов и их основные DOF/34 пучка; слой полного тела full-body.ts даёт кинематику 35 суставов и нормированную модельную оценку 107 пучков (0..1, PULL, не Ньютоны). Перечисленные суставы/DOF/пучки — честная пометка requiresEngineExtension: до расширения физического ядра/каталога и тестов это спецификация и упрощённая модельная демонстрация, а не готовая 3D-динамика."
+  },
+  "muscles": [
+    {
+      "bundleId": "gluteus_maximus_superior",
+      "role": "agonist",
+      "joints": ["HIP"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "разгибание бедра в локауте"
+    },
+    {
+      "bundleId": "gluteus_maximus_inferior",
+      "role": "agonist",
+      "joints": ["HIP"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "разгибание бедра в локауте"
+    },
+    {
+      "bundleId": "gluteus_medius",
+      "role": "stabilizer",
+      "joints": ["HIP"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "стабилизация таза/бедра (модельная роль)"
+    },
+    {
+      "bundleId": "adductor_magnus",
+      "role": "synergist",
+      "joints": ["HIP"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "синергист разгибания бедра и стабилизации таза"
+    },
+    {
+      "bundleId": "biceps_femoris_longum",
+      "role": "agonist",
+      "joints": ["HIP", "KNEE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "разгибание бедра, контроль сгибания колена"
+    },
+    {
+      "bundleId": "semitendinosus_semimembranosus",
+      "role": "agonist",
+      "joints": ["HIP", "KNEE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "разгибание бедра, контроль сгибания колена"
+    },
+    {
+      "bundleId": "vastus_lateralis",
+      "role": "synergist",
+      "joints": ["KNEE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "разгибание колена на отрыве/проводке"
+    },
+    {
+      "bundleId": "vastus_medialis",
+      "role": "synergist",
+      "joints": ["KNEE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "разгибание колена, стабилизация надколенника"
+    },
+    {
+      "bundleId": "rectus_femoris",
+      "role": "synergist",
+      "joints": ["KNEE", "HIP"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "разгибание колена и контроль сгибания бедра (модельная роль)"
+    },
+    {
+      "bundleId": "erector_spinae_lumbar",
+      "role": "stabilizer",
+      "joints": ["LUMBAR_L4_L5"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "удержание нейтральной поясницы под нагрузкой"
+    },
+    {
+      "bundleId": "erector_spinae_thoracicus",
+      "role": "stabilizer",
+      "joints": ["LUMBAR_L4_L5"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "стабилизация корпуса (модельная привязка к L4–L5)"
+    },
+    {
+      "bundleId": "latissimus_dorsi_superior",
+      "role": "stabilizer",
+      "joints": ["SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "удержание штанги близко к телу, стабилизация плеча"
+    },
+    {
+      "bundleId": "latissimus_dorsi_inferior",
+      "role": "stabilizer",
+      "joints": ["SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "стабилизация плечевого пояса"
+    },
+    {
+      "bundleId": "trapezius_upper",
+      "role": "stabilizer",
+      "joints": ["SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "стабилизация плечевого пояса"
+    },
+    {
+      "bundleId": "trapezius_middle",
+      "role": "stabilizer",
+      "joints": ["SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "стабилизация/ретракция лопатки"
+    },
+    {
+      "bundleId": "trapezius_lower",
+      "role": "stabilizer",
+      "joints": ["SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "депрессия/стабилизация лопатки"
+    },
+    {
+      "bundleId": "deltoideus_posterior",
+      "role": "stabilizer",
+      "joints": ["SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "стабилизация плечевого сустава"
+    },
+    {
+      "bundleId": "triceps_brachii_longum",
+      "role": "stabilizer",
+      "joints": ["ELBOW", "SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "изометрическое удержание прямого локтя"
+    },
+    {
+      "bundleId": "triceps_brachii_lateralis",
+      "role": "stabilizer",
+      "joints": ["ELBOW"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "изометрическое удержание прямого локтя"
+    },
+    {
+      "bundleId": "biceps_brachii_longum",
+      "role": "stabilizer",
+      "joints": ["ELBOW", "SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "изометрическое удержание локтя/плеча"
+    },
+    {
+      "bundleId": "gastrocnemius_medialis",
+      "role": "stabilizer",
+      "joints": ["ANKLE", "KNEE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "стабилизация голеностопа и колена"
+    },
+    {
+      "bundleId": "gastrocnemius_lateralis",
+      "role": "stabilizer",
+      "joints": ["ANKLE", "KNEE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "стабилизация голеностопа"
+    },
+    {
+      "bundleId": "soleus",
+      "role": "stabilizer",
+      "joints": ["ANKLE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "стабилизация голеностопа (модельная роль)"
+    },
+    {
+      "bundleId": "tibialis_anterior",
+      "role": "stabilizer",
+      "joints": ["ANKLE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "note": "контроль положения голеностопа/стопы"
+    },
+    {
+      "bundleId": "iliopsoas",
+      "role": "antagonist",
+      "joints": ["HIP", "LUMBAR_L4_L5"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "сгибание бедра и контроль наклона таза (антагонист разгибания)"
+    },
+    {
+      "bundleId": "multifidus",
+      "role": "stabilizer",
+      "joints": ["LUMBAR_L4_L5"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "сегментарная стабилизация поясницы"
+    },
+    {
+      "bundleId": "transversus_abdominis",
+      "role": "stabilizer",
+      "joints": ["LUMBAR_L4_L5", "SACROILIAC"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "внутрибрюшное давление и стабилизация корпуса"
+    },
+    {
+      "bundleId": "quadratus_lumborum",
+      "role": "stabilizer",
+      "joints": ["LUMBAR_L4_L5", "SACROILIAC"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "стабилизация поясницы и таза (модельная роль)"
+    },
+    {
+      "bundleId": "rectus_abdominis",
+      "role": "stabilizer",
+      "joints": ["LUMBAR_L4_L5", "THORACIC_SPINE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "стабилизация корпуса (модельная роль)"
+    },
+    {
+      "bundleId": "external_oblique",
+      "role": "stabilizer",
+      "joints": ["THORACIC_SPINE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "стабилизация корпуса под нагрузкой"
+    },
+    {
+      "bundleId": "gluteus_minimus",
+      "role": "stabilizer",
+      "joints": ["HIP"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "стабилизация тазобедренного сустава"
+    },
+    {
+      "bundleId": "piriformis",
+      "role": "stabilizer",
+      "joints": ["HIP", "SACROILIAC"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "глубокая ротация и стабилизация тазобедренного сустава"
+    },
+    {
+      "bundleId": "tensor_fasciae_latae",
+      "role": "synergist",
+      "joints": ["HIP", "KNEE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "стабилизация таза и колена (модельная роль)"
+    },
+    {
+      "bundleId": "adductor_longus",
+      "role": "synergist",
+      "joints": ["HIP"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "синергист разгибания бедра (модельная роль)"
+    },
+    {
+      "bundleId": "tibialis_posterior",
+      "role": "stabilizer",
+      "joints": ["ANKLE", "SUBTALAR"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "поддержка свода и стабилизация стопы"
+    },
+    {
+      "bundleId": "fibularis_longus",
+      "role": "stabilizer",
+      "joints": ["ANKLE", "SUBTALAR"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "стабилизация стопы (эверсия, модельная роль)"
+    },
+    {
+      "bundleId": "longus_colli",
+      "role": "stabilizer",
+      "joints": ["CERVICAL_SPINE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "стабилизация шейного отдела"
+    },
+    {
+      "bundleId": "levator_scapulae",
+      "role": "stabilizer",
+      "joints": ["SCAPULOTHORACIC", "CERVICAL_SPINE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "стабилизация лопатки и шеи"
+    },
+    {
+      "bundleId": "rhomboid_major",
+      "role": "stabilizer",
+      "joints": ["SCAPULOTHORACIC"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "ретракция/стабилизация лопатки на тяге"
+    },
+    {
+      "bundleId": "flexor_digitorum_superficialis",
+      "role": "stabilizer",
+      "joints": ["WRIST", "FINGER_MCP", "FINGER_PIP"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "изометрический хват грифа"
+    },
+    {
+      "bundleId": "extensor_carpi_ulnaris",
+      "role": "stabilizer",
+      "joints": ["WRIST"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE",
+      "requiresEngineExtension": true,
+      "note": "стабилизация запястья при хвате"
+    }
+  ],
+  "assumptions": [
+    "Углы суставов — иллюстративная биомеханическая модель для демонстрации фаз становой тяги, а не измерение, не физиологическая норма и не норматив техники; minDeg/maxDeg — границы модели для валидатора, а не клинические нормы ROM.",
+    "Модель сагиттальная (основная плоскость — SAGITTAL) и упрощённая: траектория грифа вдоль голеней, реальная нагрузка на штангу (внешний вес, силы/силомер) и смешанный хват не моделируются; tensionNorm/activationNorm — безразмерная модельная оценка 0..1, не Ньютоны и не физиологическая сила.",
+    "Фазы 0–52% — старт, отрыв и проводка, 52–76% — локаут, 76–100% — опускание и возврат к старту; кривые заданы иллюстративными ключами в процентах фазы. Мышцы только тянут (PULL, tensionSign NONNEGATIVE): ни одна мышца не толкает, штанга поднимается за счёт разгибания ног/таза при внешней нагрузке.",
+    "Спека покрывает все 8 регионов тела (голова/шея, корпус, таз, плечевой пояс, верхняя конечность, кисть, нижняя конечность, стопа), включая стабилизацию шеи, лопаток, кисти и стопы."
+  ],
+  "limitations": [
+    "Текущее физическое ядро поддерживает 7 legacy-суставов (ANKLE, KNEE, HIP, LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST) и их основные DOF; THORACIC_SPINE, CERVICAL_SPINE, SACROILIAC, SCAPULOTHORACIC, FINGER_MCP, FINGER_PIP, MTP и SUBTALAR объявлены как engineExtensions — для них доступна кинематико-нормированная модель полного тела, а не полная обратная динамика.",
+    "Полный 3D-перенос сил, контактная задача стопа–пол, отрыв штанги от пола и её изгиб не моделируются; 2D-проекция сагиттальной плоскости — приближение.",
+    "Спека не является инструкцией по технике, тренировочным нормативом или медицинской рекомендацией; при боли или травме — обращение к специалисту. Незаявленные мышцы и DOF (например, тонкая настройка кисти/стопы) требуют отдельного расширения каталога и проверяемых источников."
+  ],
+  "viewer": {
+    "cameraPresets": ["SAGITTAL_LEFT", "FRONTAL", "THREE_QUARTER", "POSTERIOR"],
+    "layers": ["skin", "superficial", "deep", "skeleton"],
+    "heatmap": true,
+    "pullVectors": true,
+    "ghostOverlay": true,
+    "trajectory": true
+  }
+}

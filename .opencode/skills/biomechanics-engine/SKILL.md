@@ -97,9 +97,9 @@ UI-поток (фото/камера/демо, MediaPipe `detectForVideo` с м�
   `tools/he-verify/src/biomechanics.rs`, `scripts/verify-biomechanics-guards.mjs` — тонкий алиас)
   проверяет: 0 Python файлов; в production-модуле (`src/engines/biomechanics/**` кроме `__tests__`,
   все `Biomechanics*.tsx` включая MotionSim/OpenAnatomy3D/AnatomyPanel/PosesPanel/VideoPanel/VideoStage,
-  `BiomechanicsVideoOverlay.ts`, `src/data/biomechanics/open-anatomy-map.ts`, `src/core/thermal-native.ts`,
+  `BiomechanicsVideoOverlay.ts`, `BiomechanicsI18n.ts`, `src/data/biomechanics/open-anatomy-map.ts`, `src/core/thermal-native.ts`,
   `scripts/*biomech*` кроме самого guard) нет `Math.random()`, `TODO`,
-  `FIXME`, `NotImplementedError`; ≥21 файл модуля (сейчас **57 prod-файла**: 35 TS движка (вкл. 4 файла `talktofit-player/`, `clip-edit.ts`, `video-whatif.ts`) включая
+  `FIXME`, `NotImplementedError`; ≥21 файл модуля (сейчас **58 prod-файлов**: 35 TS движка (вкл. 4 файла `talktofit-player/`, `clip-edit.ts`, `video-whatif.ts`) включая
   `poses.ts`/`index.ts` + 16 `Biomechanics*.tsx` + `BiomechanicsVideoOverlay.ts` + `open-anatomy-map.ts` +
   `thermal-native.ts` + 3 build-скрипта); каталог ≥24 упражнений (сейчас
   32); манифест ≥107 пучков и ≥35 костей, все имена манифеста есть в GLB; риг-GLB — валидный glTF 2.0
@@ -110,7 +110,24 @@ UI-поток (фото/камера/демо, MediaPipe `detectForVideo` с м�
   (существуют, ≤35 МБ, glTF 2.0, `buf.len() ≥ 20` + JSON-чанк `0x4E4F534A`, `meshes ≥120` — фактически 128/133,
   `extensionsUsed` содержит `EXT_meshopt_compression` и `KHR_mesh_quantization`), `open-anatomy-catalog.json` (≥147, `system=="muscles"`
   ≥41, непустые уникальные `key`), `OPEN_ANATOMY_ATTRIBUTION.md` (`CC BY 4.0`, `BodyParts3D`, `MakeHuman`).
-  Состав/вывод guard не менялись (57 prod + HQ).
+  Состав вырос до 58 prod в итерации 13 (+`BiomechanicsI18n.ts`); HQ-валидация прежняя.
+
+## Итерация 13 — P1-слой полного тела (честные границы)
+
+- `safe-zone.ts`: `evaluateFullBodySafeZone(frames, restrictions?, baseLimits?)` (`FullBodySafeZoneFrame`,
+  `FullBodySafeZoneResult`): оценивает только суставы с заданными лимитами — `KNEE` (сгибание = `max(0, 180 − KNEE)`/вальгус),
+  `ANKLE` (отрыв пятки), `LUMBAR_L4_L5` (сдвиг/компрессия), `PATELLOFEMORAL` (PFJ); `assessedJoints`/`unassessedJoints` —
+  раздел 35 id каталога (`FULL_BODY_JOINT_IDS`), остальные порогов не имеют (не PASS), `noteRu` «Скрининг, не диагноз»;
+  `applyRehabRestrictionsToLimits` выделен из `resolveSafeZoneLimits` (поведение прежнее).
+- `scoring.ts`: `TechniqueSample.jointAngles?: Partial<Record<FullBodyJointKey, number>>`; `targetJointForJoint` (экспорт) —
+  конечное `jointAngles[joint]` (работает `WRIST` и любой из 35 id), иначе legacy-поле; агрегация `Math.min`; ROM перебирает
+  `exercise.active_joints` через него; без новых порогов/весов/дефектов.
+- `cv-pipeline.ts`: `computeCvFullBodyMetrics`/`summarizeCvFullBodyMetrics`/`CV_FULL_BODY_NOTE_RU`, `CvFullBodyMetrics`/
+  `CvFullBodyAbsMetrics`/`CvFullBodySummary`, `CvTelemetryFrame.fullBodyMetrics?`, `CvAnalysisResult.fullBodyMetrics`;
+  `export.ts` `buildAnalysisTelemetryJson` включает `fullBodyMetrics` (CSV-строки без изменений).
+- `src/data/biomechanics/motion-sim/`: библиотека 5 FULL_BODY-спек (`straight-punch`, `step-up`, `barbell-back-squat`,
+  `barbell-bench-press`, `barbell-deadlift`) + `motion-specs.test.ts` (6: валидация/симуляция/детерминизм).
+- UI-словарь `BiomechanicsI18n.ts` (263 ключа, RU по умолчанию не изменился) — см. `biomechanics-i18n`.
 
 ## Детерминизм
 
@@ -251,7 +268,7 @@ legacy), `JointKey = FullBodyJointKey` (совместимый алиас; 7 leg
   по умолчанию HQ Open Anatomy 3D, опционально «Кинематика», SVG-фолбэк, табы/инспектор/график).
 - `biomechanics-cv-video` — `detectForVideo` для кадров, видео-студия/`BiomechanicsVideoOverlay` (чёткие
   линии live/burn-in 960×540); `biomechanics-3d-ui` — 10 секций, Motion Studio, «Позы», «Анатомия», HUD;
-  `biomechanics-testing-qa` — 21 файл/417 тестов, tsgo, guard-блокеры.
+  `biomechanics-testing-qa` — 23 файла/450 тестов, tsgo, guard-блокеры.
 - `body-map` и `body-map/references/3d-anatomy-rig.md` — риг, манифест, HQ Open Anatomy 3D (147/41,
   CC BY 4.0), слои, лицензии, GLB.
 - `docs/biomechanics-execution-report.md`, `docs/biomechanics_integration_plan.md`,
@@ -261,8 +278,8 @@ legacy), `JointKey = FullBodyJointKey` (совместимый алиас; 7 leg
 
 ```bash
 npm run type-check                 # tsgo --noEmit (fallback: type-check:tsc)
-npm run test:biomechanics          # 21 файл / 417 тестов (движок 10/242 + UI 11/175)
-npm run verify:biomechanics        # Rust CLI tools/he-verify: guard R1/R3 + ассеты/каталог/GLB + HQ-валидация (57 prod-файла)
+npm run test:biomechanics          # 23 файла / 450 тестов (движок 11/265 + UI 12/185)
+npm run verify:biomechanics        # Rust CLI tools/he-verify: guard R1/R3 + ассеты/каталог/GLB + HQ-валидация (58 prod-файлов)
 npm run build:biomechanics-assets  # пересобрать GLB, манифест, exercises.json
 npm run verify:apk-design          # при UI/APK-правках (Rust CLI)
 npx prettier --check <изменённые файлы>
@@ -282,18 +299,18 @@ node .opencode/skills/biomechanics-motion-sim/scripts/validate-motion-spec.mjs <
   HQ-анатомия: `open-anatomy-male.glb` 7.61 МБ (128 мешей) / `open-anatomy-female.glb` 8.13 МБ (133 меша)
   (Meshopt/quantization, ~1.03 млн треуг., 128 (male) / 133 (female) мешей, 147 структур, 41 группа мышц,
   статическая поза, CC BY 4.0; GLB/каталог/атрибуция проверяются guard и 2 файловыми тестами).
-- Тесты: движок — `clip-edit.test.ts` (15), `core.test.ts` (17), `cv.test.ts` (15), `engine.test.ts` (24),
-  `extras.test.ts` (9), `full-body.test.ts` (50), `full-body-rig.test.ts` (4), `poses.test.ts` (49),
-  `review-fixes.test.ts` (20), `video-whatif.test.ts` (39) = 242; UI — `biomechanics-lab-hub` (21),
-  `biomechanics-motion-sim` (26), `biomechanics-video-studio` (24), `biomechanics-poses-panel` (46),
+- Тесты: движок — `clip-edit.test.ts` (15), `core.test.ts` (17), `cv.test.ts` (22), `engine.test.ts` (34),
+  `extras.test.ts` (9), `full-body.test.ts` (50), `full-body-rig.test.ts` (4), `motion-specs.test.ts` (6), `poses.test.ts` (49),
+  `review-fixes.test.ts` (20), `video-whatif.test.ts` (39) = 265; UI — `biomechanics-i18n` (9), `biomechanics-lab-hub` (21),
+  `biomechanics-motion-sim` (26), `biomechanics-video-studio` (25), `biomechanics-poses-panel` (46),
   `biomechanics-open-anatomy` (15), `biomechanics-talktofit` (7), `biomechanics-talktofit-player` (7),
   `biomechanics-clip-editor` (8), `biomechanics-media-library` (8), `biomechanics-video-whatif` (9),
-  `video-lab-hub` (4) = 175; итого 21 файл / 417 тестов
-  (история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417).
+  `video-lab-hub` (4) = 185; итого 23 файла / 450 тестов
+  (история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450).
 - Ограничения: HQ-анатомия статична (поза не анимируется; анимация фаз — только в опциональном режиме
   «Кинематика» на синтетическом риге); маппинг Heatmap групповой 41 vs 107 (часть proposed-групп без
   меша); ~1.03M треугольников — FPS/RAM на GPU/Android не измерялись; full-body слой — кинематика/норм.
-  оценка, не полная физика; `Biomechanics3DView` упражнения по-прежнему на legacy `SimulationFrame`. Живой 3D-анимация упражнений — `talktofit-player/` (MIT, 4 файла, динамический import; итерация 10), guard — 57 prod-файлов.
+  оценка, не полная физика; `Biomechanics3DView` упражнения по-прежнему на legacy `SimulationFrame`. Живой 3D-анимация упражнений — `talktofit-player/` (MIT, 4 файла, динамический import; итерация 10), guard — 58 prod-файлов.
   Общий `type-check:tests` красный из-за 3 чужих ошибок в arm-тестах, не из-за биомеханики; `npm run build` → exit 0
   (итерация 9: `✓ built in 8m 34s`, sync-скрипты OK, PWA 364 entries, 95235.63 KiB; итерация 7, на тот момент: `3m 11s`,
   PWA 353 entries, 94618.85 KiB); прямой `vite build` тоже OK. Ранее временно
@@ -324,7 +341,7 @@ Gradle, NDK/C++20, Filament, MediaPipe Tasks Android; в этом репозит
   `public/mediapipe`) и тесты работают без сети; сеть — только опциональный `sync.ts`.
 - **R3 — без заглушек/псевдо-физики/примитивов:** запрещены `Math.random()`, фиктивные коэффициенты,
   захардкоженные углы и primitive-меши вместо анатомии; расчёты — детерминированные уравнения;
-  guard ловит `TODO`/`FIXME`/`NotImplementedError`/`Math.random(` (57 prod-файлов на 27.12.2026).
+  guard ловит `TODO`/`FIXME`/`NotImplementedError`/`Math.random(` (58 prod-файлов на 27.12.2026).
 - **R4 — безопасная интеграция:** ядро изолировано (без DOM/React), существующие маршруты/схемы не
   ломаются; UI подключается последним минимальным диффом.
 - **R5 — production-grade 3D:** Three.js 0.160.1 WebGL2 PBR + реальные `.glb`: риг

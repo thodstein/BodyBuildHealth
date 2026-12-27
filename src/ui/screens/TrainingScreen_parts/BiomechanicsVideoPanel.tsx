@@ -21,6 +21,8 @@ import {
   type CvAnalysisResult,
   type CvAnalysisOptions,
   type CvFrameInput,
+  type CvFullBodyMetrics,
+  type CvFullBodySummary,
 } from '../../../engines/biomechanics/cv-pipeline';
 import { getExerciseCatalog, getExerciseBySlug } from '../../../engines/biomechanics/exercises';
 import {
@@ -177,6 +179,21 @@ function degText(v: unknown): string {
 
 function fmtNum(v: unknown, digits = 0): string {
   return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(digits) : '—';
+}
+
+/** Строки карточки «Полное тело · описательные измерения (без вердикта)». */
+const FULL_BODY_ROWS: Array<{ key: keyof CvFullBodyMetrics; label: string }> = [
+  { key: 'headTiltDeg', label: 'наклон головы' },
+  { key: 'shoulderTiltDeg', label: 'наклон плеч' },
+  { key: 'pelvicTiltDeg', label: 'наклон таза' },
+  { key: 'trunkLateralLeanDeg', label: 'боковой наклон корпуса' },
+  { key: 'kneeAsymmetryDeg', label: 'асимметрия коленей' },
+  { key: 'hipAsymmetryDeg', label: 'асимметрия ТБС' },
+];
+
+/** Градусы с 1 знаком после запятой; null/нечисло → честное «н/д» (без выдуманных нулей). */
+function fullBodyDegText(v: number | null | undefined): string {
+  return typeof v === 'number' && Number.isFinite(v) ? `${v.toFixed(1)}°` : 'н/д';
 }
 
 function liftForSlug(slug: string): Lift {
@@ -2049,6 +2066,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
 
   const cursorPct = frameCount > 1 ? (safeIdx / (frameCount - 1)) * 100 : 0;
   const lastLiveRep = liveReps.length ? liveReps[liveReps.length - 1] : null;
+  // Описательные метрики полного тела: только при наличии результата анализа (иначе null → карточка скрыта).
+  const fullBodySummary = result?.fullBodyMetrics ?? null;
 
   return (
     <section
@@ -2339,6 +2358,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                       </b>
                     </div>
                   </div>
+
+                  {fullBodySummary && <FullBodyMetricsCard summary={fullBodySummary} />}
 
                   {result.warnings.length > 0 && (
                     <div className="bv-warn-list">
@@ -3130,6 +3151,48 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     </section>
   );
 };
+
+/**
+ * Компактная карточка «Полное тело · описательные измерения (без вердикта)»:
+ * среднее и максимум модуля по 6 показателям (1 знак, °; «н/д» при null) + честная подпись.
+ * Никаких порогов/вердиктов, WebGL/canvas не требует.
+ */
+const FullBodyMetricsCard: React.FC<{ summary: CvFullBodySummary }> = ({ summary }) => (
+  <div className="bv-card bv-fullbody" data-testid="biomech-cv-full-body">
+    <div className="bv-card-title">Полное тело · описательные измерения (без вердикта)</div>
+    <div
+      className="bv-fb-grid"
+      role="table"
+      aria-label="Среднее и максимум модуля угла по 2D-точкам MediaPipe, градусы"
+    >
+      <div className="bv-fb-row bv-fb-row--head" role="row">
+        <span role="columnheader">Метрика</span>
+        <span role="columnheader">сред.</span>
+        <span role="columnheader">макс.</span>
+      </div>
+      {FULL_BODY_ROWS.map(({ key, label }) => {
+        const mean = summary.meanAbs[key];
+        const max = summary.maxAbs[key];
+        return (
+          <div className="bv-fb-row" role="row" key={key} data-testid={`biomech-cv-fb-${key}`}>
+            <span className="bv-fb-label" role="rowheader">
+              {label}
+            </span>
+            <span className={mean == null ? 'bv-fb-val bv-fb-val--na' : 'bv-fb-val'} role="cell">
+              {fullBodyDegText(mean)}
+            </span>
+            <span className={max == null ? 'bv-fb-val bv-fb-val--na' : 'bv-fb-val'} role="cell">
+              {fullBodyDegText(max)}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+    <div className="bv-note" data-testid="biomech-cv-full-body-note">
+      {summary.noteRu}
+    </div>
+  </div>
+);
 
 const ScoreBar: React.FC<{ label: string; value: number }> = ({ label, value }) => {
   const pct = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));

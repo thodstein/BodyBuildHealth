@@ -102,6 +102,7 @@ import { BiomechanicsPosesPanel } from './BiomechanicsPosesPanel';
 import { BiomechanicsAnatomyPanel } from './BiomechanicsAnatomyPanel';
 import { VideoLabHub } from './VideoLabHub';
 import { BiomechanicsMediaLibrary } from './BiomechanicsMediaLibrary';
+import { useBiomechT } from './BiomechanicsI18n';
 
 // Вкладки «Армрестлинг» и «Армлифтинг» — ленивые чанки: грузятся только при открытии секции (офлайн, без сети).
 const BiomechanicsArmwrestlingPanel = React.lazy(() =>
@@ -329,6 +330,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
   initialSection = 'sim',
   initialVideoMode = 'cv',
 }) => {
+  const { L } = useBiomechT();
   // ── Глобальные настройки инструмента ──
   const [discipline, setDiscipline] = useState<DisciplineProfile>('BODYBUILDING');
   const [section, setSection] = useState<SectionId>(initialSection);
@@ -1192,15 +1194,15 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
         >
           <div>
             <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--text, #f8fafc)' }}>
-              🧬 Биомеханика · пучки мышц · видеоанализ
+              {L('🧬 Биомеханика · пучки мышц · видеоанализ')}
             </div>
             <div style={SMALL}>
-              Offline-First · 32 упражнения · 3D-анатомия (147 структур / 41 группа мышц) · CV на устройстве ·{' '}
-              {anthropometry.heightCm} см / {anthropometry.bodyWeightKg} кг /{' '}
-              {anthropometry.sex === 'FEMALE' ? 'Ж' : 'М'}
+              Offline-First · {L('32 упражнения')} · {L('3D-анатомия (147 структур / 41 группа мышц)')} ·{' '}
+              {L('CV на устройстве')} · {anthropometry.heightCm} {L('см')} / {anthropometry.bodyWeightKg} {L('кг')} /{' '}
+              {anthropometry.sex === 'FEMALE' ? L('Ж') : L('М')}
             </div>
           </div>
-          <div style={{ ...ROW, gap: 4 }} role="group" aria-label="Профиль дисциплины">
+          <div style={{ ...ROW, gap: 4 }} role="group" aria-label={L('Профиль дисциплины')}>
             {DISCIPLINES.map((d) => (
               <button
                 key={d.id}
@@ -1210,7 +1212,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                 style={discipline === d.id ? BTN_ON : BTN}
                 onClick={() => setDiscipline(d.id)}
               >
-                {d.label}
+                {L(d.label)}
               </button>
             ))}
           </div>
@@ -1237,7 +1239,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
             style={{ ...(section === s.id ? BTN_ON : BTN), whiteSpace: 'nowrap', flex: '0 0 auto' }}
             onClick={() => selectTab(s.id)}
           >
-            {s.icon} {s.label}
+            {s.icon} {L(s.label)}
           </button>
         ))}
       </div>
@@ -1248,10 +1250,10 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
           {/* Режим симулятора: один WebGL-компонент активен одновременно (переключение → unmount → dispose) */}
           <div style={CARD} data-testid="biomech-sim-mode-card">
             <div style={{ ...ROW, justifyContent: 'space-between', marginBottom: 6 }}>
-              <div style={H}>Режим симулятора</div>
-              <div style={SMALL}>Один активный WebGL-контекст · переключение освобождает GPU-ресурсы</div>
+              <div style={H}>{L('Режим симулятора')}</div>
+              <div style={SMALL}>{L('Один активный WebGL-контекст · переключение освобождает GPU-ресурсы')}</div>
             </div>
-            <div style={ROW} role="group" aria-label="Режим симулятора">
+            <div style={ROW} role="group" aria-label={L('Режим симулятора')}>
               <button
                 type="button"
                 data-testid="biomech-sim-mode-fullbody"
@@ -1259,7 +1261,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                 style={simMode === 'fullbody' ? BTN_ON : BTN}
                 onClick={() => changeSimMode('fullbody')}
               >
-                Полное тело · Motion Studio
+                {L('Полное тело · Motion Studio')}
               </button>
               <button
                 type="button"
@@ -1268,7 +1270,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                 style={simMode === 'exercise' ? BTN_ON : BTN}
                 onClick={() => changeSimMode('exercise')}
               >
-                Упражнение · 3D-симулятор
+                {L('Упражнение · 3D-симулятор')}
               </button>
               <button
                 type="button"
@@ -1276,13 +1278,17 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                 aria-pressed={showSetup}
                 onClick={() => setShowSetup((v) => !v)}
               >
-                ⚙ Точки настройки
+                {L('⚙ Точки настройки')}
               </button>
             </div>
             <div style={{ ...SMALL, marginTop: 6 }}>
               {simMode === 'fullbody'
-                ? '3D-анатомия · HD: 147 структур / 41 группа мышц, Heatmap по группам из FullBodyFrame; «Кинематика» — прежняя риггированная схема anatomy_athlete.glb. Анатомическая справка, не диагноз. 3D-вьюер упражнения не смонтирован — один WebGL-контекст.'
-                : '3D-вьюер упражнения: anatomy_athlete.glb (35 костей / 107 пучков), Heatmap, силы/GRF, траектория, Ghost и слои. Motion Studio размонтирован — один WebGL-контекст. Источник 3D переключается на «3D-анимацию упражнения» (офлайн, живая анимация по ключевым позам).'}
+                ? L(
+                    '3D-анатомия · HD: 147 структур / 41 группа мышц, Heatmap по группам из FullBodyFrame; «Кинематика» — прежняя риггированная схема anatomy_athlete.glb. Анатомическая справка, не диагноз. 3D-вьюер упражнения не смонтирован — один WebGL-контекст.',
+                  )
+                : L(
+                    '3D-вьюер упражнения: anatomy_athlete.glb (35 костей / 107 пучков), Heatmap, силы/GRF, траектория, Ghost и слои. Motion Studio размонтирован — один WebGL-контекст. Источник 3D переключается на «3D-анимацию упражнения» (офлайн, живая анимация по ключевым позам).',
+                  )}
             </div>
           </div>
 
@@ -2113,10 +2119,10 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
       {section === 'video' && (
         <div style={CARD} data-testid="biomech-video-mode-card">
           <div style={{ ...ROW, justifyContent: 'space-between', marginBottom: 6 }}>
-            <div style={H}>Видео-раздел · подрежим</div>
-            <div style={SMALL}>Один активный видео-инструмент · переключение не сбрасывает CV-студию</div>
+            <div style={H}>{L('Видео-раздел · подрежим')}</div>
+            <div style={SMALL}>{L('Один активный видео-инструмент · переключение не сбрасывает CV-студию')}</div>
           </div>
-          <div style={ROW} role="group" aria-label="Подрежим видео-раздела">
+          <div style={ROW} role="group" aria-label={L('Подрежим видео-раздела')}>
             <button
               type="button"
               data-testid="biomech-video-mode-cv"
@@ -2124,7 +2130,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
               style={videoMode === 'cv' ? BTN_ON : BTN}
               onClick={() => setVideoMode('cv')}
             >
-              🎥 CV-студия (моё видео)
+              {L('🎥 CV-студия (моё видео)')}
             </button>
             <button
               type="button"
@@ -2133,7 +2139,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
               style={videoMode === 'lab' ? BTN_ON : BTN}
               onClick={() => setVideoMode('lab')}
             >
-              📹 Видео-лаборатория PRO
+              {L('📹 Видео-лаборатория PRO')}
             </button>
             <button
               type="button"
@@ -2142,15 +2148,21 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
               style={videoMode === 'media' ? BTN_ON : BTN}
               onClick={() => setVideoMode('media')}
             >
-              🎞 Медиатека упражнений
+              {L('🎞 Медиатека упражнений')}
             </button>
           </div>
           <div style={{ ...SMALL, marginTop: 6 }}>
             {videoMode === 'cv'
-              ? 'CV-студия: своё видео (MP4/MOV) или синтетическое демо, on-device анализ, дефекты, VBT, Split-Screen и экспорт.'
+              ? L(
+                  'CV-студия: своё видео (MP4/MOV) или синтетическое демо, on-device анализ, дефекты, VBT, Split-Screen и экспорт.',
+                )
               : videoMode === 'lab'
-                ? 'Видео-лаборатория PRO: 8 видов спорта, единый VideoAnalysisStage, синхронизация результатов с профильными хабами и архив разборов.'
-                : 'Медиатека упражнений: офлайн-демонстрации из каталога (видео, анимации, фото), поиск, избранное, сравнение и 3D-разбор.'}
+                ? L(
+                    'Видео-лаборатория PRO: 8 видов спорта, единый VideoAnalysisStage, синхронизация результатов с профильными хабами и архив разборов.',
+                  )
+                : L(
+                    'Медиатека упражнений: офлайн-демонстрации из каталога (видео, анимации, фото), поиск, избранное, сравнение и 3D-разбор.',
+                  )}
           </div>
         </div>
       )}

@@ -148,11 +148,15 @@ description: 'Медицинские границы модуля биомеха�
 - `biomechanics-engine` — инварианты `safe-zone.ts`/`scoring.ts`; `biomechanics-scoring-rehab` —
   веса/дефекты/What-If; `biomechanics-cv-video` — CV-эвристики и их границы.
 
+- **Полное тело (итерация 13):** `evaluateFullBodySafeZone` оценивает только суставы с существующими лимитами
+  (колено/голеностоп/L4–L5/PFJ при наличии сил); остальные id каталога — `unassessedJoints` (порогов нет, не PASS), `noteRu`
+  «Скрининг, не диагноз»; CV-метрики полного тела (`computeCvFullBodyMetrics`) — описательные, без порогов и вердикта.
+
 ## Проверки и ревью
 
 ```bash
 npm run type-check
-npm run test:biomechanics      # 21 файл / 417 тестов; engine.test.ts, review-fixes.test.ts, biomechanics-lab-hub.test.tsx, biomechanics-poses-panel.test.tsx (46)
+npm run test:biomechanics      # 23 файла / 450 тестов; engine.test.ts, review-fixes.test.ts, biomechanics-lab-hub.test.tsx, biomechanics-poses-panel.test.tsx (46)
 npm run verify:biomechanics
 npm run verify:apk-design      # при UI/APK-правках
 npx prettier --check <изменённые файлы>

@@ -2,14 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   analyzeVideoSamples,
   applyManualCorrection,
+  computeCvFullBodyMetrics,
   cubicSplineInterpolate,
   planeValidityMatrix,
   resetCvPipelineCaches,
   selectSubjectRoi,
   smartSetDetector,
+  summarizeCvFullBodyMetrics,
   telemetryCsvHeader,
   telemetryRowsToCsv,
+  type CvFullBodyMetrics,
 } from '../cv-pipeline';
+import type { PoseLandmark } from '../types';
 import {
   KalmanFilter2D,
   detectHoughCircles,
@@ -31,6 +35,7 @@ import {
   makeDiscImageData,
 } from '../synthetic-tracks';
 import { getExerciseBySlug } from '../exercises';
+import { computeJointAngles } from '../kinematics';
 import { defaultAnthropometry } from '../anthropometry';
 import { analyzeVbt } from '../vbt';
 
@@ -360,5 +365,287 @@ describe('Video analysis pipeline: synthetic tracks (DoD-8/9/10)', () => {
     });
     expect(res.warnings.some((w) => w.includes('запястий'))).toBe(true);
     expect(res.frames.length).toBe(frames.length);
+  });
+});
+
+describe('CV full-body descriptive metrics (2D MediaPipe-33, без порогов/вердикта)', () => {
+  /** Симметричный нейтральный силуэт: уши/плечи/ТБС на одной горизонтали. */
+  const neutralFullBody = (): PoseLandmark[] => {
+    const lm: PoseLandmark[] = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.99 }));
+    const set = (i: number, x: number, y: number, visibility = 0.99) => {
+      lm[i] = { x, y, z: 0, visibility, presence: visibility };
+    };
+    set(7, 0.45, 0.15); // LEFT_EAR
+    set(8, 0.55, 0.15); // RIGHT_EAR
+    set(11, 0.4, 0.3); // LEFT_SHOULDER
+    set(12, 0.6, 0.3); // RIGHT_SHOULDER
+    set(23, 0.44, 0.55); // LEFT_HIP
+    set(24, 0.56, 0.55); // RIGHT_HIP
+    return lm;
+  };
+
+  const allNull: CvFullBodyMetrics = {
+    headTiltDeg: null,
+    shoulderTiltDeg: null,
+    pelvicTiltDeg: null,
+    trunkLateralLeanDeg: null,
+    kneeAsymmetryDeg: null,
+    hipAsymmetryDeg: null,
+  };
+
+  it('symmetric neutral landmarks → zero tilts and zero knee/hip asymmetry', () => {
+    const m = computeCvFullBodyMetrics(neutralFullBody(), {
+      left: { kneeDeg: 170, hipDeg: 120 },
+      right: { kneeDeg: 170, hipDeg: 120 },
+    });
+    expect(m).toEqual({
+      headTiltDeg: 0,
+      shoulderTiltDeg: 0,
+      pelvicTiltDeg: 0,
+      trunkLateralLeanDeg: 0,
+      kneeAsymmetryDeg: 0,
+      hipAsymmetryDeg: 0,
+    });
+  });
+
+  it('tilted shoulder by known dy → signed atan2 degrees (normalized and aspect-corrected)', () => {
+    const lm = neutralFullBody();
+    lm[12] = { ...lm[12], y: lm[12].y + 0.02 }; // правое плечо ниже левого (y вниз)
+    const m = computeCvFullBodyMetrics(lm);
+    const expected = (Math.atan2(0.02, 0.2) * 180) / Math.PI; // dx = 0.6 − 0.4 = 0.2
+    expect(m.shoulderTiltDeg).toBeCloseTo(expected, 1);
+    expect(m.shoulderTiltDeg!).toBeGreaterThan(0); // положительный = правый ориентир ниже левого
+    expect(m.headTiltDeg).toBe(0);
+    expect(m.pelvicTiltDeg).toBe(0);
+
+    // Aspect-corrected угол в пиксельных пропорциях кадра 640×480.
+    const mAspect = computeCvFullBodyMetrics(lm, undefined, { width: 640, height: 480 });
+    const expectedAspect = (Math.atan2(0.02 * 480, 0.2 * 640) * 180) / Math.PI;
+    expect(mAspect.shoulderTiltDeg).toBeCloseTo(expectedAspect, 1);
+    expect(mAspect.shoulderTiltDeg!).toBeLessThan(m.shoulderTiltDeg!);
+
+    // Отрицательный знак, когда правый ориентир выше левого.
+    const up = neutralFullBody();
+    up[12] = { ...up[12], y: up[12].y - 0.02 };
+    expect(computeCvFullBodyMetrics(up).shoulderTiltDeg!).toBeCloseTo(-expected, 1);
+
+    // Нормализация к (−90°, 90°]: переставленные L/R не дают |угол| > 90°.
+    const mirrored = neutralFullBody();
+    mirrored[11] = { ...mirrored[11], x: 0.6 };
+    mirrored[12] = { ...mirrored[12], x: 0.4, y: 0.32 };
+    const mm = computeCvFullBodyMetrics(mirrored);
+    expect(mm.shoulderTiltDeg!).toBeGreaterThan(-90);
+    expect(mm.shoulderTiltDeg!).toBeLessThan(90);
+    expect(mm.shoulderTiltDeg!).toBeCloseTo(-expected, 1);
+  });
+
+  it('trunk lateral lean for a known lean: mid-shoulder→mid-hip vs vertical, sign documented', () => {
+    const lm = neutralFullBody();
+    // Плечи сдвинуты вправо на 0.05: mid-shoulder x=0.55, mid-hip x=0.50.
+    lm[11] = { ...lm[11], x: 0.45 };
+    lm[12] = { ...lm[12], x: 0.65 };
+    const m = computeCvFullBodyMetrics(lm);
+    // dx = midHip.x − midShoulder.x = −0.05; dy = midHip.y − midShoulder.y = 0.25 (y вниз).
+    const expected = (Math.atan2(-0.05, 0.25) * 180) / Math.PI;
+    expect(m.trunkLateralLeanDeg).toBeCloseTo(expected, 1);
+    expect(m.trunkLateralLeanDeg!).toBeLessThan(0); // таз левее плеч → корпус наклонён вправо
+
+    // Таз правее плеч → положительный знак.
+    const hipsRight = neutralFullBody();
+    hipsRight[23] = { ...hipsRight[23], x: 0.49 };
+    hipsRight[24] = { ...hipsRight[24], x: 0.61 };
+    const m2 = computeCvFullBodyMetrics(hipsRight);
+    const expected2 = (Math.atan2(0.05, 0.25) * 180) / Math.PI;
+    expect(m2.trunkLateralLeanDeg).toBeCloseTo(expected2, 1);
+    expect(m2.trunkLateralLeanDeg!).toBeGreaterThan(0);
+
+    // Aspect-corrected для 640×480.
+    const mAspect = computeCvFullBodyMetrics(lm, undefined, { width: 640, height: 480 });
+    const expectedAspect = (Math.atan2(-0.05 * 640, 0.25 * 480) * 180) / Math.PI;
+    expect(mAspect.trunkLateralLeanDeg).toBeCloseTo(expectedAspect, 1);
+  });
+
+  it('missing/unreliable landmarks → affected metrics null, others computed; all unusable → all null', () => {
+    // Скрытое левое ухо (visibility 0.2 < 0.5 — существующее правило пайплайна) → только headTilt null.
+    const lm = neutralFullBody();
+    lm[7] = { ...lm[7], visibility: 0.2 };
+    const withAngles = computeCvFullBodyMetrics(lm, {
+      left: { kneeDeg: 170, hipDeg: 120 },
+      right: { kneeDeg: 150, hipDeg: 110 },
+    });
+    expect(withAngles.headTiltDeg).toBeNull();
+    expect(withAngles.shoulderTiltDeg).toBe(0);
+    expect(withAngles.pelvicTiltDeg).toBe(0);
+    expect(withAngles.trunkLateralLeanDeg).toBe(0);
+    expect(withAngles.kneeAsymmetryDeg).toBe(20);
+    expect(withAngles.hipAsymmetryDeg).toBe(10);
+
+    // Отсутствующее правое плечо → shoulderTilt и trunkLateralLean null, остальное считается.
+    const missing = neutralFullBody() as Array<PoseLandmark | undefined>;
+    missing[12] = undefined;
+    const m2 = computeCvFullBodyMetrics(missing, { left: { kneeDeg: 170 }, right: { kneeDeg: 170 } });
+    expect(m2.shoulderTiltDeg).toBeNull();
+    expect(m2.trunkLateralLeanDeg).toBeNull(); // mid-shoulder требует оба плеча
+    expect(m2.headTiltDeg).toBe(0);
+    expect(m2.pelvicTiltDeg).toBe(0);
+    expect(m2.kneeAsymmetryDeg).toBe(0);
+    expect(m2.hipAsymmetryDeg).toBeNull(); // углы ТБС не заданы
+
+    // Нечисловые координаты → null, без исключения.
+    const bad = neutralFullBody();
+    bad[11] = { ...bad[11], x: NaN };
+    bad[23] = { ...bad[23], y: Infinity };
+    const mBad = computeCvFullBodyMetrics(bad, { left: { kneeDeg: NaN }, right: { kneeDeg: 160 } });
+    expect(mBad.shoulderTiltDeg).toBeNull();
+    expect(mBad.pelvicTiltDeg).toBeNull();
+    expect(mBad.trunkLateralLeanDeg).toBeNull();
+    expect(mBad.headTiltDeg).toBe(0);
+    expect(mBad.kneeAsymmetryDeg).toBeNull();
+
+    // Невидимая точка (visibility < 0.5, как в пайплайне) → асимметрия этого сустава null:
+    // скрытый левый голеностоп (27) обнуляет асимметрию коленей, ТБС (11,23,25 / 12,24,26 видимы) считается.
+    const occ = neutralFullBody();
+    occ[27] = { ...occ[27], visibility: 0.1 };
+    const mOcc = computeCvFullBodyMetrics(occ, {
+      left: { kneeDeg: 170, hipDeg: 120 },
+      right: { kneeDeg: 150, hipDeg: 110 },
+    });
+    expect(mOcc.kneeAsymmetryDeg).toBeNull();
+    expect(mOcc.hipAsymmetryDeg).toBe(10);
+
+    // Все точки не видны / отсутствуют / пустой массив → все метрики null, без исключения.
+    const hidden = neutralFullBody().map((l) => ({ ...l, visibility: 0 }));
+    expect(computeCvFullBodyMetrics(hidden, null)).toEqual(allNull);
+    expect(computeCvFullBodyMetrics(undefined, null)).toEqual(allNull);
+    expect(computeCvFullBodyMetrics([], undefined)).toEqual(allNull);
+  });
+
+  it('is deterministic and never mutates inputs', () => {
+    const lm = neutralFullBody();
+    lm[12] = { ...lm[12], y: lm[12].y + 0.015 };
+    const angles = { left: { kneeDeg: 170, hipDeg: 120 }, right: { kneeDeg: 165, hipDeg: 118 } };
+    const frame = { width: 1280, height: 720 };
+    const lmSnapshot = JSON.stringify(lm);
+    const anglesSnapshot = JSON.stringify(angles);
+    const a = computeCvFullBodyMetrics(lm, angles, frame);
+    const b = computeCvFullBodyMetrics(lm, angles, frame);
+    expect(b).toEqual(a);
+    expect(JSON.stringify(lm)).toBe(lmSnapshot);
+    expect(JSON.stringify(angles)).toBe(anglesSnapshot);
+    expect(frame).toEqual({ width: 1280, height: 720 });
+  });
+
+  it('summarizeCvFullBodyMetrics: |value| mean/max, null for metrics without finite samples, honest note', () => {
+    const summary = summarizeCvFullBodyMetrics([
+      { ...allNull, headTiltDeg: 2, shoulderTiltDeg: -3, trunkLateralLeanDeg: 1, kneeAsymmetryDeg: 4 },
+      { ...allNull, headTiltDeg: -4, shoulderTiltDeg: 5, trunkLateralLeanDeg: -3 },
+    ]);
+    expect(summary.frames).toBe(2);
+    expect(summary.meanAbs.headTiltDeg).toBe(3);
+    expect(summary.maxAbs.headTiltDeg).toBe(4);
+    expect(summary.meanAbs.shoulderTiltDeg).toBe(4);
+    expect(summary.maxAbs.shoulderTiltDeg).toBe(5);
+    expect(summary.meanAbs.trunkLateralLeanDeg).toBe(2);
+    expect(summary.maxAbs.trunkLateralLeanDeg).toBe(3);
+    expect(summary.meanAbs.kneeAsymmetryDeg).toBe(4);
+    expect(summary.maxAbs.kneeAsymmetryDeg).toBe(4);
+    expect(summary.meanAbs.pelvicTiltDeg).toBeNull();
+    expect(summary.maxAbs.pelvicTiltDeg).toBeNull();
+    expect(summary.meanAbs.hipAsymmetryDeg).toBeNull();
+    expect(summary.maxAbs.hipAsymmetryDeg).toBeNull();
+    expect(summary.noteRu).toMatch(/MediaPipe/);
+    expect(summary.noteRu).toMatch(/без порогов/i);
+    expect(summary.noteRu).toMatch(/не диагноз/);
+
+    // Нет ни одного конечного наблюдения → frames 0 и все null.
+    const none = summarizeCvFullBodyMetrics([allNull, null, undefined]);
+    expect(none.frames).toBe(0);
+    expect(none.meanAbs).toEqual(allNull);
+    expect(none.maxAbs).toEqual(allNull);
+    expect(summarizeCvFullBodyMetrics(undefined).meanAbs).toEqual(allNull);
+  });
+
+  it('pipeline: tilted shoulders fill per-frame fullBodyMetrics and result.fullBodyMetrics summary; no landmarks → nulls', () => {
+    resetCvPipelineCaches();
+    const track = generateSquatTrack({ variant: 'ideal', durationMs: 2000, fps: 10 });
+    const dy = 0.002; // правое плечо ниже левого на 0.002 норм. ед.
+    const tilted = track.frames.map((f) => ({
+      ...f,
+      landmarks: (f.landmarks ?? []).map((l, idx) => (idx === 12 ? { ...l, y: l.y + dy } : { ...l })),
+    }));
+    const res = analyzeVideoSamples(tilted, {
+      exercise: SQUAT,
+      anthropometry: ANTHRO,
+      loadKg: 100,
+      discipline: 'BODYBUILDING',
+      plane: 'SAGITTAL',
+      calibration: { mode: 'height', pixelHeight: 400 },
+      side: 'LEFT',
+    });
+    expect(res.frames.length).toBe(tilted.length);
+    for (const fr of res.frames) expect(fr.fullBodyMetrics).toBeTruthy();
+    const first = res.frames[0].fullBodyMetrics!;
+    const direct = computeCvFullBodyMetrics(tilted[0].landmarks, undefined, {
+      width: tilted[0].width,
+      height: tilted[0].height,
+    });
+    expect(first.shoulderTiltDeg).not.toBeNull();
+    expect(first.shoulderTiltDeg).toBe(direct.shoulderTiltDeg);
+    expect(first.shoulderTiltDeg!).toBeGreaterThan(0);
+    expect(first.pelvicTiltDeg).toBe(0);
+
+    // Сводка: среднее/максимум модуля по кадрам с метриками.
+    const s = res.fullBodyMetrics;
+    expect(s.frames).toBe(tilted.length);
+    expect(s.meanAbs.shoulderTiltDeg).toBeCloseTo(Math.abs(first.shoulderTiltDeg!), 2);
+    expect(s.maxAbs.shoulderTiltDeg).toBeCloseTo(Math.abs(first.shoulderTiltDeg!), 2);
+    expect(s.meanAbs.shoulderTiltDeg).toBeGreaterThan(0);
+    expect(s.meanAbs.pelvicTiltDeg).toBe(0);
+    expect(s.maxAbs.pelvicTiltDeg).toBe(0);
+    // Асимметрия L/R — из сырых 2D-углов обеих сторон (одна система координат, без смешения с world-проекцией):
+    // совпадает с прямым расчётом по 2D-углам кадра; конечные неотрицательные значения, максимум ≥ среднего.
+    const w0 = tilted[0].width;
+    const h0 = tilted[0].height;
+    const ang2d = {
+      left: computeJointAngles(tilted[0].landmarks!, 'LEFT', { width: w0, height: h0 }),
+      right: computeJointAngles(tilted[0].landmarks!, 'RIGHT', { width: w0, height: h0 }),
+    };
+    const directAsym = computeCvFullBodyMetrics(tilted[0].landmarks, ang2d, { width: w0, height: h0 });
+    expect(first.kneeAsymmetryDeg).toBe(directAsym.kneeAsymmetryDeg);
+    expect(first.hipAsymmetryDeg).toBe(directAsym.hipAsymmetryDeg);
+    expect(s.meanAbs.kneeAsymmetryDeg).not.toBeNull();
+    expect(s.meanAbs.kneeAsymmetryDeg!).toBeGreaterThanOrEqual(0);
+    expect(s.maxAbs.kneeAsymmetryDeg!).toBeGreaterThanOrEqual(s.meanAbs.kneeAsymmetryDeg!);
+    expect(s.meanAbs.hipAsymmetryDeg).not.toBeNull();
+    expect(s.maxAbs.hipAsymmetryDeg!).toBeGreaterThanOrEqual(s.meanAbs.hipAsymmetryDeg!);
+    // В синтетическом сагиттальном треке уши совпадают (вырожденная линия) → честный null.
+    expect(s.meanAbs.headTiltDeg).toBeNull();
+    expect(s.maxAbs.headTiltDeg).toBeNull();
+    expect(s.noteRu).toMatch(/MediaPipe/);
+    expect(s.noteRu).toMatch(/без порогов/i);
+    expect(s.noteRu).toMatch(/не диагноз/);
+
+    // Кадры без landmark-данных: покадрово null, сводка честно null (без выдуманных углов).
+    resetCvPipelineCaches();
+    const noPose = track.frames.slice(0, 5).map((f) => ({
+      tMs: f.tMs,
+      width: f.width,
+      height: f.height,
+      barPx: f.barPx,
+    }));
+    const resNoPose = analyzeVideoSamples(noPose, {
+      exercise: SQUAT,
+      anthropometry: ANTHRO,
+      loadKg: 100,
+      discipline: 'BODYBUILDING',
+      calibration: { mode: 'height', pixelHeight: 400 },
+    });
+    expect(resNoPose.frames.every((fr) => fr.fullBodyMetrics && fr.fullBodyMetrics.shoulderTiltDeg === null)).toBe(
+      true,
+    );
+    expect(resNoPose.fullBodyMetrics.frames).toBe(0);
+    expect(resNoPose.fullBodyMetrics.meanAbs).toEqual(allNull);
+    expect(resNoPose.fullBodyMetrics.maxAbs).toEqual(allNull);
+    expect(resNoPose.fullBodyMetrics.noteRu).toMatch(/не диагноз/);
   });
 });

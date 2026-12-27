@@ -617,6 +617,80 @@ describe('BiomechanicsVideoPanel — «Моё видео · Биомеханич
     expect(angles.textContent).toMatch(/ТБС \d+°/);
     expect(angles.querySelectorAll('rect.bv-scene-angle-box').length).toBeGreaterThan(0);
   });
+
+  it('full-body descriptive metrics card: six rows with mean/max 1-decimal °, honest note, «н/д» when metrics are null', async () => {
+    const keys = [
+      'headTiltDeg',
+      'shoulderTiltDeg',
+      'pelvicTiltDeg',
+      'trunkLateralLeanDeg',
+      'kneeAsymmetryDeg',
+      'hipAsymmetryDeg',
+    ];
+    const props = buildProps();
+    render(<BiomechanicsVideoPanel {...props} />);
+    // До анализа карточки нет (та же привязка к результату, что у соседних блоков).
+    expect(screen.queryByTestId('biomech-cv-full-body')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('biomech-video-demo-wink'));
+    await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+    const play = screen.getByTestId('biomech-video-play');
+    if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+
+    const card = screen.getByTestId('biomech-cv-full-body');
+    expect(card.textContent).toContain('Полное тело · описательные измерения (без вердикта)');
+    for (const label of [
+      'наклон головы',
+      'наклон плеч',
+      'наклон таза',
+      'боковой наклон корпуса',
+      'асимметрия коленей',
+      'асимметрия ТБС',
+    ]) {
+      expect(card.textContent).toContain(label);
+    }
+    // В синтетическом сагиттальном демо уши совпадают (вырожденная линия) → честное «н/д»;
+    // остальные измеренные строки показывают среднее и максимум модуля с 1 знаком и °.
+    expect(screen.getByTestId('biomech-cv-fb-headTiltDeg').textContent).toContain('н/д');
+    for (const key of keys.filter((k) => k !== 'headTiltDeg')) {
+      const row = screen.getByTestId(`biomech-cv-fb-${key}`);
+      expect(row.textContent).not.toMatch(/н\/д/);
+      // Ровно два значения (сред. и макс.) вида «0.0°».
+      expect(row.textContent?.match(/-?\d+\.\d°/g)?.length).toBe(2);
+    }
+    // Симметричные плечи синтетического демо → 0.0° и в среднем, и в максимуме.
+    expect(screen.getByTestId('biomech-cv-fb-shoulderTiltDeg').textContent).toMatch(/0\.0°.*0\.0°/);
+    const note = screen.getByTestId('biomech-cv-full-body-note').textContent ?? '';
+    expect(note).toMatch(/MediaPipe/);
+    expect(note).toMatch(/без порогов/i);
+    expect(note).toMatch(/не диагноз/);
+
+    // Кадры без landmark-данных: сводка честно показывает «н/д» во всех шести строках и не выдумывает углы.
+    try {
+      videoCaptureMock.sample = vi.fn(async () => ({
+        frames: [
+          { tMs: 0, width: 640, height: 480, barPx: { x: 320, y: 240, confidence: 0.9 } },
+          { tMs: 100, width: 640, height: 480, barPx: { x: 320, y: 240, confidence: 0.9 } },
+          { tMs: 200, width: 640, height: 480, barPx: { x: 320, y: 240, confidence: 0.9 } },
+        ],
+        width: 640,
+        height: 480,
+        sampled: 3,
+        total: 3,
+      }));
+      attachFile(screen.getByTestId('biomech-video-file') as HTMLInputElement, 'no-pose.mp4');
+      fireEvent.click(screen.getByTestId('biomech-video-analyze'));
+      await waitFor(() => expect(screen.getByTestId('biomech-cv-full-body')).toBeTruthy(), { timeout: 10000 });
+      for (const key of keys) {
+        const rowText = screen.getByTestId(`biomech-cv-fb-${key}`).textContent ?? '';
+        expect(rowText.match(/н\/д/g)?.length).toBe(2);
+        expect(rowText).not.toMatch(/\d/);
+      }
+      expect(screen.getByTestId('biomech-cv-full-body-note').textContent).toMatch(/не диагноз/);
+    } finally {
+      videoCaptureMock.sample = null;
+    }
+  });
 });
 
 describe('BiomechanicsVideoOverlay — чистый чёткий оверлей (скелет/углы/подложка)', () => {

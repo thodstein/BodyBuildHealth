@@ -20,6 +20,7 @@ import {
   type WhatIfMuscleRow,
   type WhatIfScope,
 } from '../../../engines/biomechanics/video-whatif';
+import { biomechT, useBiomechT, type Locale } from './BiomechanicsI18n';
 import './BiomechanicsVideoWhatIfPanel.css';
 
 /** Числовые поля VideoWhatIfEdits (всё, кроме массива узлов сплайна и булева флага замкнутой цепи). */
@@ -182,15 +183,16 @@ function signed(v: number, digits = 1): string {
   return `${r > 0 ? '+' : '−'}${Math.abs(r).toFixed(digits)}`;
 }
 
-function fmtParamValue(def: ParamDef, value: number): string {
+function fmtParamValue(def: ParamDef, value: number, locale: Locale): string {
   const v = Number.isFinite(value) ? value : 0;
   if (def.unit === '×') return `×${v.toFixed(2)}`;
+  const unit = biomechT(locale, def.unit);
   const sep = def.unit === '°' || def.unit === '%' ? '' : ' ';
   if (def.absolute) {
     const pow = 10 ** def.digits;
-    return `${Math.round(v * pow) / pow}${sep}${def.unit}`;
+    return `${Math.round(v * pow) / pow}${sep}${unit}`;
   }
-  return `${signed(v, def.digits)}${sep}${def.unit}`;
+  return `${signed(v, def.digits)}${sep}${unit}`;
 }
 
 function fmtNum1(v: number | null | undefined): string {
@@ -202,6 +204,7 @@ function fmtSigned1(v: number | null | undefined): string {
 }
 
 const MuscleRow: React.FC<{ row: WhatIfMuscleRow; maxPct: number; testId: string }> = ({ row, maxPct, testId }) => {
+  const { L } = useBiomechT();
   const denom = Math.max(1, maxPct);
   const beforeW = Math.max(0, Math.min(100, (row.beforePct / denom) * 100));
   const afterW = Math.max(0, Math.min(100, (row.afterPct / denom) * 100));
@@ -218,13 +221,17 @@ const MuscleRow: React.FC<{ row: WhatIfMuscleRow; maxPct: number; testId: string
           {row.nameRu}
           <em>{row.groupRu}</em>
         </span>
-        <span className="bv-whatif-muscle-delta">{fmtSigned1(row.deltaPct)} п.п.</span>
+        <span className="bv-whatif-muscle-delta">
+          {fmtSigned1(row.deltaPct)} {L('п.п.')}
+        </span>
       </div>
       <div className="bv-whatif-muscle-vals">
         <span>
-          Было {row.beforePct.toFixed(1)}% → Стало {row.afterPct.toFixed(1)}%
+          {L('Было')} {row.beforePct.toFixed(1)}% → {L('Стало')} {row.afterPct.toFixed(1)}%
         </span>
-        <span>{fmtSigned1(row.deltaNm)} Н·м</span>
+        <span>
+          {fmtSigned1(row.deltaNm)} {L('Н·м')}
+        </span>
       </div>
       <div className="bv-whatif-muscle-bars" aria-hidden="true">
         <div className="bv-whatif-track">
@@ -260,6 +267,7 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
   totalFrames,
   exerciseName,
 }) => {
+  const { locale, L } = useBiomechT();
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const presets = whatIfPresets();
   const maxPct = result.muscles.length
@@ -271,35 +279,38 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
   const closedChainOn = edits.closedChainIk === true;
   const closedChain = result.closedChain;
   const ikInfo = closedChain.enabled
-    ? `Two-Bone IK: руки ${closedChain.armsSolved} · ноги ${closedChain.legsSolved} · невязка ${closedChain.residualCm.toFixed(1)} см${closedChain.reachClamped ? ' · цель вне досягаемости (упор в длину звеньев)' : ''}`
+    ? L(
+        `Two-Bone IK: руки ${closedChain.armsSolved} · ноги ${closedChain.legsSolved} · невязка ${closedChain.residualCm.toFixed(1)} см${closedChain.reachClamped ? ' · цель вне досягаемости (упор в длину звеньев)' : ''}`,
+        `Two-Bone IK: arms ${closedChain.armsSolved} · legs ${closedChain.legsSolved} · residual ${closedChain.residualCm.toFixed(1)} cm${closedChain.reachClamped ? ' · target out of reach (limited by limb length)' : ''}`,
+      )
     : closedChainOn
-      ? 'Two-Bone IK: не применяется на этом кадре (недостаточно точек или вне области действия правки)'
-      : 'Two-Bone IK выключена';
+      ? L('Two-Bone IK: не применяется на этом кадре (недостаточно точек или вне области действия правки)')
+      : L('Two-Bone IK выключена');
 
   return (
     <section
       className="bv-whatif"
       data-testid="whatif-panel"
       data-feasible={result.feasible ? 'true' : 'false'}
-      aria-label="Правка техники What-If: факт → правка (модельная 2D-оценка, не диагноз)"
+      aria-label={L('Правка техники What-If: факт → правка (модельная 2D-оценка, не диагноз)')}
     >
       {/* ── Сводка «Факт → Правка» ── */}
       <div className="bv-whatif-card bv-whatif-head">
         <div className="bv-whatif-head-row">
-          <span className="bv-chip bv-chip--amber bv-whatif-badge">Факт → Правка</span>
+          <span className="bv-chip bv-chip--amber bv-whatif-badge">{L('Факт → Правка')}</span>
           <span className="bv-whatif-count" data-testid="whatif-edit-count">
-            Правок: {result.editCount}
+            {L('Правок:')} {result.editCount}
           </span>
           <span className="bv-chip bv-chip--cyan">
             {result.scope === 'frame'
-              ? `кадр ${frameIndex + 1}/${totalFrames}`
+              ? L(`кадр ${frameIndex + 1}/${totalFrames}`, `frame ${frameIndex + 1}/${totalFrames}`)
               : result.scope === 'phase'
-                ? `фаза · вес ${result.weight.toFixed(2)}`
-                : 'весь подход'}
+                ? L(`фаза · вес ${result.weight.toFixed(2)}`, `phase · weight ${result.weight.toFixed(2)}`)
+                : L('весь подход')}
           </span>
         </div>
         <div className="bv-whatif-exercise">
-          {exerciseName} · кадр {frameIndex + 1}/{totalFrames} · {result.schema}
+          {exerciseName} · {L('кадр')} {frameIndex + 1}/{totalFrames} · {result.schema}
         </div>
         <div className="bv-whatif-summary" data-testid="whatif-summary">
           {result.summaryRu}
@@ -309,7 +320,10 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
         </div>
         {result.romClamped.length > 0 && (
           <div className="bv-whatif-rom" data-testid="whatif-rom-clamp" role="status">
-            ⚠ ROM-ограничение: {result.romClamped.join(', ')} — правка ограничена анатомическим диапазоном сустава.
+            {L(
+              `⚠ ROM-ограничение: ${result.romClamped.join(', ')} — правка ограничена анатомическим диапазоном сустава.`,
+              `⚠ ROM limit: ${result.romClamped.join(', ')} — the edit is limited by the joint's anatomical range.`,
+            )}
           </div>
         )}
       </div>
@@ -324,7 +338,7 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
             disabled={!canUndo}
             onClick={onUndo}
           >
-            ↶ Отменить
+            {L('↶ Отменить')}
           </button>
           <button
             type="button"
@@ -333,7 +347,7 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
             disabled={!canRedo}
             onClick={onRedo}
           >
-            ↷ Повторить
+            {L('↷ Повторить')}
           </button>
           <button
             type="button"
@@ -342,11 +356,11 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
             disabled={!result.edited && !canUndo && !canRedo}
             onClick={onReset}
           >
-            ⟲ Сбросить к факту
+            {L('⟲ Сбросить к факту')}
           </button>
         </div>
 
-        <div className="bv-whatif-scopes" role="group" aria-label="Охват правки (Gaussian blending)">
+        <div className="bv-whatif-scopes" role="group" aria-label={L('Охват правки (Gaussian blending)')}>
           {SCOPES.map((s) => (
             <button
               key={s.id}
@@ -356,7 +370,7 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
               aria-pressed={scope === s.id}
               onClick={() => onScope(s.id)}
             >
-              {s.label}
+              {L(s.label)}
             </button>
           ))}
         </div>
@@ -367,21 +381,24 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
             className="bv-whatif-btn bv-whatif-btn--ghost bv-whatif-toggle"
             data-testid="whatif-closed-chain"
             aria-pressed={closedChainOn}
-            aria-label="Замкнутая цепь (Two-Bone IK): кисти на грифе, стопы на полу — длины звеньев сохраняются; правки ТБС/колена/стопы пересчитываются IK"
+            aria-label={L(
+              'Замкнутая цепь (Two-Bone IK): кисти на грифе, стопы на полу — длины звеньев сохраняются; правки ТБС/колена/стопы пересчитываются IK',
+            )}
             onClick={() => onChange({ ...edits, closedChainIk: !closedChainOn })}
           >
-            Замкнутая цепь (Two-Bone IK)
+            {L('Замкнутая цепь (Two-Bone IK)')}
           </button>
           <div className="bv-whatif-hint">
-            кисти на грифе, стопы на полу — длины звеньев сохраняются; правки ТБС/колена/стопы в 2D пересчитываются IK к
-            опорной стопе (могут нейтрализоваться — используйте постановку/сдвиг таза)
+            {L(
+              'кисти на грифе, стопы на полу — длины звеньев сохраняются; правки ТБС/колена/стопы в 2D пересчитываются IK к опорной стопе (могут нейтрализоваться — используйте постановку/сдвиг таза)',
+            )}
           </div>
           <div className="bv-whatif-sub" data-testid="whatif-ik-info" role="status" aria-live="polite">
             {ikInfo}
           </div>
         </div>
 
-        <div className="bv-whatif-presets" role="group" aria-label="Пресеты правки техники">
+        <div className="bv-whatif-presets" role="group" aria-label={L('Пресеты правки техники')}>
           {presets.map((p) => (
             <button
               key={p.id}
@@ -405,7 +422,7 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
             disabled={!canSave}
             onClick={onExportJson}
           >
-            ⬇ Экспорт JSON (ориентир)
+            {L('⬇ Экспорт JSON (ориентир)')}
           </button>
           <button
             type="button"
@@ -414,7 +431,7 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
             disabled={!canSave}
             onClick={onSaveCue}
           >
-            ★ Сохранить как целевой ориентир
+            {L('★ Сохранить как целевой ориентир')}
           </button>
         </div>
         <div className="bv-whatif-cue-status" data-testid="whatif-cue-status" role="status" aria-live="polite">
@@ -424,22 +441,28 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
 
       {/* ── Быстрые кнопки ± для ключевых суставов (дубль drag-хэндлов сцены) ── */}
       <div className="bv-whatif-card">
-        <div className="bv-whatif-card-title">Ключевые суставы · шаг {QUICK_NUDGE_STEP}°</div>
-        <div className="bv-whatif-nudges" role="group" aria-label="Быстрая правка суставов">
+        <div className="bv-whatif-card-title">
+          {L(`Ключевые суставы · шаг ${QUICK_NUDGE_STEP}°`, `Key joints · step ${QUICK_NUDGE_STEP}°`)}
+        </div>
+        <div className="bv-whatif-nudges" role="group" aria-label={L('Быстрая правка суставов')}>
           {QUICK_NUDGES.map((q) => {
             const lim = limitsOf(q.param);
             const value = edits[q.param];
+            const qLabel = L(q.label);
             return (
               <div key={q.id} className="bv-whatif-nudge">
                 <span className="bv-whatif-nudge-label">
-                  {q.label} <b>{fmtParamValue(PARAMS.find((p) => p.key === q.param) as ParamDef, value)}</b>
+                  {qLabel} <b>{fmtParamValue(PARAMS.find((p) => p.key === q.param) as ParamDef, value, locale)}</b>
                 </span>
                 <div className="bv-whatif-nudge-btns">
                   <button
                     type="button"
                     className="bv-whatif-btn bv-whatif-btn--ghost bv-whatif-step"
                     data-testid={`whatif-nudge-${q.id}-minus`}
-                    aria-label={`${q.label}: разогнуть на ${QUICK_NUDGE_STEP}°`}
+                    aria-label={L(
+                      `${q.label}: разогнуть на ${QUICK_NUDGE_STEP}°`,
+                      `${qLabel}: extend by ${QUICK_NUDGE_STEP}°`,
+                    )}
                     disabled={value <= lim[0]}
                     onClick={() => onNudge(q.param, -QUICK_NUDGE_STEP)}
                   >
@@ -449,7 +472,10 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
                     type="button"
                     className="bv-whatif-btn bv-whatif-btn--amber bv-whatif-step"
                     data-testid={`whatif-nudge-${q.id}-plus`}
-                    aria-label={`${q.label}: согнуть на ${QUICK_NUDGE_STEP}°`}
+                    aria-label={L(
+                      `${q.label}: согнуть на ${QUICK_NUDGE_STEP}°`,
+                      `${qLabel}: flex by ${QUICK_NUDGE_STEP}°`,
+                    )}
                     disabled={value >= lim[1]}
                     onClick={() => onNudge(q.param, QUICK_NUDGE_STEP)}
                   >
@@ -471,7 +497,7 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
         const defs = PARAMS.filter((p) => p.group === group);
         return (
           <section key={group} className="bv-whatif-card">
-            <div className="bv-whatif-card-title">{GROUP_TITLE[group]}</div>
+            <div className="bv-whatif-card-title">{L(GROUP_TITLE[group])}</div>
             <div className="bv-whatif-rows">
               {defs.map((def) => {
                 const lim = limitsOf(def.key);
@@ -486,7 +512,7 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
                         {def.label}
                       </label>
                       <span className="bv-whatif-row-val" data-testid={`whatif-val-${def.key}`}>
-                        {fmtParamValue(def, value)}
+                        {fmtParamValue(def, value, locale)}
                       </span>
                     </div>
                     <div className="bv-whatif-row-ctl">
@@ -631,7 +657,7 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
       {/* ── MuscleDeltaList: топ-4 и полная таблица ── */}
       <section className="bv-whatif-card">
         <div className="bv-whatif-card-title bv-whatif-card-title--split">
-          <span>Пучки · факт → правка</span>
+          <span>{L('Пучки · факт → правка')}</span>
           {result.muscles.length > 0 && (
             <button
               type="button"
@@ -640,14 +666,17 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
               aria-expanded={showAllMuscles}
               onClick={onToggleAll}
             >
-              {showAllMuscles ? `Свернуть (${result.muscles.length})` : `Все пучки (${result.muscles.length})`}
+              {showAllMuscles
+                ? L(`Свернуть (${result.muscles.length})`, `Collapse (${result.muscles.length})`)
+                : L(`Все пучки (${result.muscles.length})`, `All bundles (${result.muscles.length})`)}
             </button>
           )}
         </div>
         {result.muscles.length === 0 ? (
           <div className="bv-whatif-none" data-testid="whatif-no-data">
-            Нет данных по пучкам: на кадре недостаточно видимых точек позы (нужно ≥20 точек MediaPipe) — числа не
-            выдумываются.
+            {L(
+              'Нет данных по пучкам: на кадре недостаточно видимых точек позы (нужно ≥20 точек MediaPipe) — числа не выдумываются.',
+            )}
           </div>
         ) : (
           <>
@@ -660,15 +689,18 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
               <div className="bv-whatif-table-wrap">
                 <table className="bv-whatif-table" data-testid="whatif-muscle-table">
                   <caption className="bv-whatif-caption">
-                    Все пучки ({result.muscles.length}) · доли Σ = 100%, Н·м — модельный статический момент
+                    {L(
+                      `Все пучки (${result.muscles.length}) · доли Σ = 100%, Н·м — модельный статический момент`,
+                      `All bundles (${result.muscles.length}) · shares Σ = 100%, N·m — model static moment`,
+                    )}
                   </caption>
                   <thead>
                     <tr>
-                      <th scope="col">Пучок</th>
-                      <th scope="col">Было, %</th>
-                      <th scope="col">Стало, %</th>
-                      <th scope="col">Δ, п.п.</th>
-                      <th scope="col">Δ, Н·м</th>
+                      <th scope="col">{L('Пучок')}</th>
+                      <th scope="col">{L('Было, %')}</th>
+                      <th scope="col">{L('Стало, %')}</th>
+                      <th scope="col">{L('Δ, п.п.')}</th>
+                      <th scope="col">{L('Δ, Н·м')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -698,20 +730,22 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
 
       {/* ── ErrorDiff: снятые и новые ошибки по единым порогам ── */}
       <section className="bv-whatif-card">
-        <div className="bv-whatif-card-title">ErrorDiff · ошибки по порогам</div>
+        <div className="bv-whatif-card-title">{L('ErrorDiff · ошибки по порогам')}</div>
         <div className="bv-whatif-errors">
           {result.errors.resolved.length > 0 && (
             <div className="bv-whatif-error-group" data-testid="whatif-resolved">
-              <div className="bv-whatif-sub">Снято правкой</div>
+              <div className="bv-whatif-sub">{L('Снято правкой')}</div>
               {result.errors.resolved.map((e) => (
                 <div
                   key={e.code}
                   className="bv-whatif-error-badge bv-whatif-error-badge--ok"
                   data-testid={`whatif-resolved-${e.code}`}
                 >
-                  <b>Устранено: {e.labelRu}</b>
+                  <b>
+                    {L('Устранено:')} {e.labelRu}
+                  </b>
                   <span>
-                    {fmtSigned1(e.factValue)} → {fmtSigned1(e.editedValue)} · порог {e.thresholdRu}
+                    {fmtSigned1(e.factValue)} → {fmtSigned1(e.editedValue)} · {L('порог')} {e.thresholdRu}
                   </span>
                 </div>
               ))}
@@ -719,16 +753,18 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
           )}
           {result.errors.introduced.length > 0 && (
             <div className="bv-whatif-error-group" data-testid="whatif-introduced">
-              <div className="bv-whatif-sub">Новые ошибки / риски</div>
+              <div className="bv-whatif-sub">{L('Новые ошибки / риски')}</div>
               {result.errors.introduced.map((e) => (
                 <div
                   key={e.code}
                   className="bv-whatif-error-badge bv-whatif-error-badge--bad"
                   data-testid={`whatif-introduced-${e.code}`}
                 >
-                  <b>Новая ошибка: {e.labelRu}</b>
+                  <b>
+                    {L('Новая ошибка:')} {e.labelRu}
+                  </b>
                   <span>
-                    {fmtSigned1(e.factValue)} → {fmtSigned1(e.editedValue)} · порог {e.thresholdRu}
+                    {fmtSigned1(e.factValue)} → {fmtSigned1(e.editedValue)} · {L('порог')} {e.thresholdRu}
                   </span>
                 </div>
               ))}
@@ -737,8 +773,11 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
           {result.errors.resolved.length === 0 && result.errors.introduced.length === 0 && (
             <div className="bv-whatif-none" data-testid="whatif-errors-none">
               {result.editCount === 0
-                ? 'Правок нет — ErrorDiff не активен: ошибки факта и правки совпадают.'
-                : `ErrorDiff: снятых или новых ошибок нет (активных на факте: ${result.errors.activeFact.length}, после правки: ${result.errors.activeEdited.length}).`}
+                ? L('Правок нет — ErrorDiff не активен: ошибки факта и правки совпадают.')
+                : L(
+                    `ErrorDiff: снятых или новых ошибок нет (активных на факте: ${result.errors.activeFact.length}, после правки: ${result.errors.activeEdited.length}).`,
+                    `ErrorDiff: no resolved or new errors (active on fact: ${result.errors.activeFact.length}, after edit: ${result.errors.activeEdited.length}).`,
+                  )}
             </div>
           )}
         </div>
@@ -746,26 +785,28 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
 
       {/* ── Моменты суставов (топ-6 по |Δ|) ── */}
       <section className="bv-whatif-card">
-        <div className="bv-whatif-card-title">Моменты суставов · факт → правка (топ-6 по |Δ|)</div>
+        <div className="bv-whatif-card-title">{L('Моменты суставов · факт → правка (топ-6 по |Δ|)')}</div>
         <div className="bv-whatif-table-wrap" data-testid="whatif-joint-moments">
           {topJoints.length === 0 ? (
-            <div className="bv-whatif-none">Нет данных по моментам суставов на кадре — числа не выдумываются.</div>
+            <div className="bv-whatif-none">
+              {L('Нет данных по моментам суставов на кадре — числа не выдумываются.')}
+            </div>
           ) : (
             <table className="bv-whatif-table">
               <thead>
                 <tr>
-                  <th scope="col">Сустав</th>
-                  <th scope="col">Факт, Н·м</th>
-                  <th scope="col">Правка, Н·м</th>
-                  <th scope="col">Δ, Н·м</th>
+                  <th scope="col">{L('Сустав')}</th>
+                  <th scope="col">{L('Факт, Н·м')}</th>
+                  <th scope="col">{L('Правка, Н·м')}</th>
+                  <th scope="col">{L('Δ, Н·м')}</th>
                 </tr>
               </thead>
               <tbody>
                 {topJoints.map((j) => (
                   <tr key={`${j.joint}-${j.side}`} data-testid={`whatif-joint-row-${j.joint}-${j.side}`}>
                     <td>
-                      {JOINT_RU[j.joint] ?? j.joint}
-                      {j.side !== 'BILATERAL' ? ` · ${SIDE_RU[j.side] ?? j.side}` : ''}
+                      {L(JOINT_RU[j.joint] ?? j.joint)}
+                      {j.side !== 'BILATERAL' ? ` · ${L(SIDE_RU[j.side] ?? j.side)}` : ''}
                     </td>
                     <td>{fmtNum1(j.momentFactNm)}</td>
                     <td>{fmtNum1(j.momentEditedNm)}</td>
@@ -780,40 +821,48 @@ export const BiomechanicsVideoWhatIfPanel: React.FC<BiomechanicsVideoWhatIfPanel
 
       {/* ── Параметры повтора ── */}
       <section className="bv-whatif-card">
-        <div className="bv-whatif-card-title">Параметры повтора</div>
+        <div className="bv-whatif-card-title">{L('Параметры повтора')}</div>
         <div className="bv-whatif-params" data-testid="whatif-parameters">
           <div>
-            <span>Вес грифа</span>
-            <b>{fmtNum1(result.parameters.barWeightKg)} кг</b>
+            <span>{L('Вес грифа')}</span>
+            <b>
+              {fmtNum1(result.parameters.barWeightKg)} {L('кг')}
+            </b>
           </div>
           <div>
-            <span>Хват</span>
+            <span>{L('Хват')}</span>
             <b>×{result.parameters.gripWidthRatio.toFixed(2)}</b>
           </div>
           <div>
-            <span>Скамья</span>
+            <span>{L('Скамья')}</span>
             <b>{Math.round(result.parameters.benchAngleDeg)}°</b>
           </div>
           <div>
-            <span>Темп</span>
-            <b>{fmtNum1(result.parameters.tempoSec)} с</b>
+            <span>{L('Темп')}</span>
+            <b>
+              {fmtNum1(result.parameters.tempoSec)} {L('с')}
+            </b>
           </div>
           <div>
-            <span>Пауза</span>
-            <b>{fmtNum1(result.parameters.pauseSec)} с</b>
+            <span>{L('Пауза')}</span>
+            <b>
+              {fmtNum1(result.parameters.pauseSec)} {L('с')}
+            </b>
           </div>
           <div>
             <span>TUT</span>
-            <b>{fmtNum1(result.parameters.timeUnderTensionSec)} с</b>
+            <b>
+              {fmtNum1(result.parameters.timeUnderTensionSec)} {L('с')}
+            </b>
           </div>
           <div>
             <span>ROM</span>
             <b>{Math.round(result.parameters.romPct)}%</b>
           </div>
           <div>
-            <span>Смещение грифа</span>
+            <span>{L('Смещение грифа')}</span>
             <b>
-              {signed(result.parameters.barOffsetCm.x, 1)} / {signed(result.parameters.barOffsetCm.y, 1)} см
+              {signed(result.parameters.barOffsetCm.x, 1)} / {signed(result.parameters.barOffsetCm.y, 1)} {L('см')}
             </b>
           </div>
         </div>

@@ -4,7 +4,8 @@
  *  (проекция world_landmarks на сагиттальную плоскость) → калибровка px→см →
  *  гибридный трекер снаряда (или внешний трек) → Savitzky–Golay → VBT →
  *  углы/вальгус/пятка/Butt Wink → обратная динамика → активация пучков →
- *  дефекты/оценка/вердикт, CoP, асимметрия L/R, Smart Set Detector, Subject Lock ROI.
+ *  дефекты/оценка/вердикт, CoP, асимметрия L/R, Smart Set Detector, Subject Lock ROI;
+ *  описательные метрики полного тела по 2D MediaPipe-33 (наклоны/асимметрия, без порогов и вердикта).
  */
 import {
   GRAVITY,
@@ -116,6 +117,50 @@ export interface CvAnalysisOptions {
 
 export type FrameSource = 'MEDIAPIPE' | 'SYNTHETIC' | 'MANUAL';
 
+/**
+ * Описательные геометрические метрики полного тела по 2D-точкам MediaPipe-33 на кадре.
+ * Только измерения — без порогов, вердикта и диагноза; null = точки не видны/недостоверны
+ * (visibility < 0.5 — существующее правило пайплайна) либо линия вырождена.
+ *
+ * Конвенция знака (landmark.x вправо, landmark.y вниз; градусы, округление до 2 знаков):
+ *  - headTiltDeg — линия L-ухо(7) → R-ухо(8) к горизонтали, диапазон (−90°, 90°];
+ *    shoulderTiltDeg — L-плечо(11) → R-плечо(12); pelvicTiltDeg — L-ТБС(23) → R-ТБС(24).
+ *    Положительный знак = линия опускается вправо (правый ориентир ниже левого, когда правый правее левого).
+ *  - trunkLateralLeanDeg — линия mid-shoulder(11,12) → mid-hip(23,24) к вертикали, диапазон (−90°, 90°];
+ *    положительный = mid-hip правее mid-shoulder (таз смещён вправо, корпус наклонён влево в кадре).
+ *  - kneeAsymmetryDeg / hipAsymmetryDeg — |L − R| уже посчитанных углов колена/ТБС кадра (>= 0).
+ */
+export interface CvFullBodyMetrics {
+  headTiltDeg: number | null;
+  shoulderTiltDeg: number | null;
+  pelvicTiltDeg: number | null;
+  trunkLateralLeanDeg: number | null;
+  kneeAsymmetryDeg: number | null;
+  hipAsymmetryDeg: number | null;
+}
+
+/** Среднее/максимум модуля |value| по каждому описательному показателю (null — нет конечных наблюдений). */
+export interface CvFullBodyAbsMetrics {
+  headTiltDeg: number | null;
+  shoulderTiltDeg: number | null;
+  pelvicTiltDeg: number | null;
+  trunkLateralLeanDeg: number | null;
+  kneeAsymmetryDeg: number | null;
+  hipAsymmetryDeg: number | null;
+}
+
+/** Сводка описательных метрик полного тела по проанализированным кадрам (без порогов и вердикта). */
+export interface CvFullBodySummary {
+  /** Число проанализированных кадров, давших хотя бы одну конечную метрику. */
+  frames: number;
+  /** Среднее |value| по каждому показателю (null — не было конечных наблюдений). */
+  meanAbs: CvFullBodyAbsMetrics;
+  /** Максимум |value| по каждому показателю (null — не было конечных наблюдений). */
+  maxAbs: CvFullBodyAbsMetrics;
+  /** Честная поясняющая подпись (без порогов/вердикта). */
+  noteRu: string;
+}
+
 export interface CvTelemetryFrame {
   tMs: number;
   dtMs: number;
@@ -143,6 +188,8 @@ export interface CvTelemetryFrame {
     quaternions: Record<string, Quat>;
     rootOffset: { x: number; y: number; z: number };
   };
+  /** Описательные метрики полного тела по 2D-точкам MediaPipe на кадре (без порогов/вердикта). */
+  fullBodyMetrics?: CvFullBodyMetrics;
 }
 
 export interface CvAnalysisResult {
@@ -176,6 +223,8 @@ export interface CvAnalysisResult {
   oneRmEstimateMethod?: 'LVP' | 'VELOCITY_SINGLE' | 'NONE';
   /** Оценка Safe Zone по видео-телеметрии (при включённом rehabActive). */
   safeZone?: SafeZoneEvaluation;
+  /** Описательные метрики полного тела за сет (среднее/максимум модуля; без порогов и вердикта). */
+  fullBodyMetrics: CvFullBodySummary;
 }
 
 export interface CvTelemetryRow {
@@ -536,6 +585,196 @@ function smoothLandmarks(frames: CvFrameInput[]): PoseLandmark[][] {
   return out;
 }
 
+// ── Описательные метрики полного тела (2D MediaPipe-33, без порогов/вердикта) ──
+
+/** Честная подпись сводки: только измерения по 2D-точкам, без порогов и вердикта. */
+export const CV_FULL_BODY_NOTE_RU =
+  'Описательные измерения по 2D-точкам MediaPipe (33 точки): наклон головы, плеч и таза, боковой наклон корпуса, ' +
+  'асимметрия коленей и ТБС. Без порогов и вердикта, не диагноз; null/н/д — точки не видны. ' +
+  '2D-углы зависят от ракурса камеры.';
+
+/** Существующий порог visibility пайплайна (reconstructOccludedPoses/smoothLandmarks) — не новый порог. */
+const FULL_BODY_VIS_MIN = 0.5;
+
+const FULL_BODY_METRIC_KEYS = [
+  'headTiltDeg',
+  'shoulderTiltDeg',
+  'pelvicTiltDeg',
+  'trunkLateralLeanDeg',
+  'kneeAsymmetryDeg',
+  'hipAsymmetryDeg',
+] as const;
+
+type CvFullBodyMetricKey = (typeof FULL_BODY_METRIC_KEYS)[number];
+
+/** Углы кадра для асимметрии L/R (достаточно kneeDeg/hipDeg обеих сторон). */
+export interface CvFullBodyAnglesInput {
+  left?: Partial<Pick<JointAngles, 'kneeDeg' | 'hipDeg'>> | null;
+  right?: Partial<Pick<JointAngles, 'kneeDeg' | 'hipDeg'>> | null;
+}
+
+/** Размер кадра для перевода нормированных координат в пиксельные пропорции (aspect-corrected углы). */
+export interface CvFullBodyFrameSize {
+  width?: number;
+  height?: number;
+}
+
+/**
+ * Чистая функция: описательные метрики полного тела по кадру (2D MediaPipe-33).
+ * landmark.x вправо, landmark.y вниз (нормированные 0..1); точка с visibility < 0.5 (как в пайплайне),
+ * отсутствующая или с нечисловыми координатами → null для затрагиваемых метрик. frameSize (если задан)
+ * переводит нормированные координаты в пиксельные пропорции кадра (как computeJointAngles); без него —
+ * плоскость нормированных координат 1:1. Асимметрии L/R (`kneeAsymmetryDeg`/`hipAsymmetryDeg`) считаются
+ * только по 2D-углам обеих сторон (одна система координат — пайплайн передаёт сырые 2D-углы, не смешивая
+ * их с world-проекцией) и только когда ориентиры сустава видимы (visibility ≥ 0.5), иначе null.
+ * Никогда не бросает и не мутирует входы; детерминирована.
+ */
+export function computeCvFullBodyMetrics(
+  landmarks: readonly (PoseLandmark | null | undefined)[] | null | undefined,
+  angles?: CvFullBodyAnglesInput | null,
+  frameSize?: CvFullBodyFrameSize | null,
+): CvFullBodyMetrics {
+  const arr = Array.isArray(landmarks) ? landmarks : [];
+  const w =
+    typeof frameSize?.width === 'number' && Number.isFinite(frameSize.width) && frameSize.width > 0
+      ? frameSize.width
+      : 1;
+  const h =
+    typeof frameSize?.height === 'number' && Number.isFinite(frameSize.height) && frameSize.height > 0
+      ? frameSize.height
+      : 1;
+  const roundMetric = (v: number): number | null => {
+    if (!Number.isFinite(v)) return null;
+    const r = Math.round(v * 100) / 100;
+    if (!Number.isFinite(r)) return null;
+    return r === 0 ? 0 : r;
+  };
+  const pt = (idx: number): Vec2 | null => {
+    const l = arr[idx];
+    if (!l) return null;
+    if (typeof l.x !== 'number' || typeof l.y !== 'number' || !Number.isFinite(l.x) || !Number.isFinite(l.y))
+      return null;
+    const vis = typeof l.visibility === 'number' ? l.visibility : 1;
+    if (!(vis >= FULL_BODY_VIS_MIN)) return null;
+    return { x: l.x * w, y: l.y * h };
+  };
+  /** Угол линии a→b к горизонтали, нормализованный к (−90°, 90°]; + = линия опускается вправо (y вниз). */
+  const tiltDeg = (a: Vec2 | null, b: Vec2 | null): number | null => {
+    if (!a || !b) return null;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return null;
+    if (Math.hypot(dx, dy) < 1e-9) return null;
+    let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+    if (deg > 90) deg -= 180;
+    else if (deg <= -90) deg += 180;
+    return roundMetric(deg);
+  };
+  const mid = (a: Vec2 | null, b: Vec2 | null): Vec2 | null =>
+    a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null;
+  const asym = (a: unknown, b: unknown): number | null =>
+    typeof a === 'number' && typeof b === 'number' && Number.isFinite(a) && Number.isFinite(b)
+      ? roundMetric(Math.abs(a - b))
+      : null;
+  /** Ориентир сустава видим (то же правило visibility ≥ 0.5, что у pt). */
+  const visible = (idx: number): boolean => pt(idx) !== null;
+
+  const leftShoulder = pt(11);
+  const rightShoulder = pt(12);
+  const leftHip = pt(23);
+  const rightHip = pt(24);
+  const midShoulder = mid(leftShoulder, rightShoulder);
+  const midHip = mid(leftHip, rightHip);
+
+  let trunkLateralLeanDeg: number | null = null;
+  if (midShoulder && midHip) {
+    const dx = midHip.x - midShoulder.x;
+    const dy = midHip.y - midShoulder.y; // y вниз: > 0, когда таз ниже плеч
+    if (Number.isFinite(dx) && Number.isFinite(dy) && Math.hypot(dx, dy) >= 1e-9) {
+      let deg = (Math.atan2(dx, dy) * 180) / Math.PI;
+      if (deg > 90) deg -= 180;
+      else if (deg <= -90) deg += 180;
+      trunkLateralLeanDeg = roundMetric(deg);
+    }
+  }
+
+  // Асимметрии L/R — только когда ориентиры сустава видимы (visibility ≥ 0.5):
+  // колено (ТБС-колено-голеностоп 23/25/27 | 24/26/28), ТБС (плечо-ТБС-колено 11/23/25 | 12/24/26).
+  const kneeLeft = visible(23) && visible(25) && visible(27) ? angles?.left?.kneeDeg : undefined;
+  const kneeRight = visible(24) && visible(26) && visible(28) ? angles?.right?.kneeDeg : undefined;
+  const hipLeft = visible(11) && visible(23) && visible(25) ? angles?.left?.hipDeg : undefined;
+  const hipRight = visible(12) && visible(24) && visible(26) ? angles?.right?.hipDeg : undefined;
+
+  return {
+    headTiltDeg: tiltDeg(pt(7), pt(8)),
+    shoulderTiltDeg: tiltDeg(leftShoulder, rightShoulder),
+    pelvicTiltDeg: tiltDeg(leftHip, rightHip),
+    trunkLateralLeanDeg,
+    kneeAsymmetryDeg: asym(kneeLeft, kneeRight),
+    hipAsymmetryDeg: asym(hipLeft, hipRight),
+  };
+}
+
+/**
+ * Агрегирует покадровые описательные метрики полного тела: meanAbs/maxAbs — среднее и максимум
+ * модуля |value| по конечным наблюдениям (null — наблюдений не было); frames — число кадров,
+ * давших хотя бы одну конечную метрику.
+ */
+export function summarizeCvFullBodyMetrics(
+  frames: ReadonlyArray<CvFullBodyMetrics | null | undefined> | null | undefined,
+): CvFullBodySummary {
+  const sums: Record<CvFullBodyMetricKey, number> = {
+    headTiltDeg: 0,
+    shoulderTiltDeg: 0,
+    pelvicTiltDeg: 0,
+    trunkLateralLeanDeg: 0,
+    kneeAsymmetryDeg: 0,
+    hipAsymmetryDeg: 0,
+  };
+  const counts: Record<CvFullBodyMetricKey, number> = {
+    headTiltDeg: 0,
+    shoulderTiltDeg: 0,
+    pelvicTiltDeg: 0,
+    trunkLateralLeanDeg: 0,
+    kneeAsymmetryDeg: 0,
+    hipAsymmetryDeg: 0,
+  };
+  const maxs: Record<CvFullBodyMetricKey, number | null> = {
+    headTiltDeg: null,
+    shoulderTiltDeg: null,
+    pelvicTiltDeg: null,
+    trunkLateralLeanDeg: null,
+    kneeAsymmetryDeg: null,
+    hipAsymmetryDeg: null,
+  };
+  let contributing = 0;
+  const list = Array.isArray(frames) ? frames : [];
+  for (const m of list) {
+    if (!m || typeof m !== 'object') continue;
+    let any = false;
+    for (const k of FULL_BODY_METRIC_KEYS) {
+      const v = m[k];
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        const av = Math.abs(v);
+        sums[k] += av;
+        counts[k] += 1;
+        const prevMax = maxs[k];
+        maxs[k] = prevMax == null || av > prevMax ? av : prevMax;
+        any = true;
+      }
+    }
+    if (any) contributing += 1;
+  }
+  const meanAbs = {} as CvFullBodyAbsMetrics;
+  const maxAbs = {} as CvFullBodyAbsMetrics;
+  for (const k of FULL_BODY_METRIC_KEYS) {
+    meanAbs[k] = counts[k] > 0 ? round2(sums[k] / counts[k]) : null;
+    const mx = maxs[k];
+    maxAbs[k] = mx != null ? round2(mx) : null;
+  }
+  return { frames: contributing, meanAbs, maxAbs, noteRu: CV_FULL_BODY_NOTE_RU };
+}
+
 // ── Главный конвейер ────────────────────────────────────────────────────
 
 export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisOptions): CvAnalysisResult {
@@ -824,12 +1063,19 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
   for (const f of vbt.frames) vbtFrameByT.set(f.tMs, { vy: f.vyMps, ay: f.ayMps2, power: f.powerW });
 
   // Предрасчёт углов по всем кадрам.
-  const computedAngles: Array<{ left: JointAngles; right: JointAngles } | null> = patchedFrames.map((f, i) => {
+  const computedAngles: Array<{
+    left: JointAngles;
+    right: JointAngles;
+    left2d: JointAngles;
+    right2d: JointAngles;
+  } | null> = patchedFrames.map((f, i) => {
     const lm = resolvedLandmarks[i] ?? f.landmarks;
     if (!lm || lm.length < 33) return null;
     // Aspect-corrected 2D углы (пиксельные пропорции кадра).
-    let left = computeJointAngles(lm, 'LEFT', { width: f.width, height: f.height });
-    let right = computeJointAngles(lm, 'RIGHT', { width: f.width, height: f.height });
+    const left2d = computeJointAngles(lm, 'LEFT', { width: f.width, height: f.height });
+    const right2d = computeJointAngles(lm, 'RIGHT', { width: f.width, height: f.height });
+    let left = left2d;
+    let right = right2d;
     // Коррекция ракурса и перспективы: для сагиттальной/диагональной съёмки берём
     // углы из проекции world_landmarks на истинную сагиттальную плоскость (метры).
     const worldPoints = sagittalWorld[i];
@@ -845,7 +1091,7 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
       if (detectedSide === 'LEFT') left = wa;
       else right = wa;
     }
-    return { left, right };
+    return { left, right, left2d, right2d };
   });
 
   const kneeFlexTargetDeg = (() => {
@@ -857,6 +1103,12 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
     const f = patchedFrames[i];
     const lm = resolvedLandmarks[i] ?? f.landmarks;
     const ang = computedAngles[i];
+    // Описательные метрики полного тела: 2D-точки MediaPipe кадра + сырые 2D-углы L/R
+    // (одна система координат для асимметрии; world-проекция в асимметрию не подмешивается).
+    const fullBodyFrameMetrics = computeCvFullBodyMetrics(lm, ang ? { left: ang.left2d, right: ang.right2d } : null, {
+      width: f.width,
+      height: f.height,
+    });
     const side = detectedSide;
     const sideAngles = ang ? (side === 'LEFT' ? ang.left : ang.right) : null;
     const kneeDeg = sideAngles?.kneeDeg ?? NaN;
@@ -1229,6 +1481,7 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
       source: hasPose ? 'MEDIAPIPE' : 'SYNTHETIC',
       manualEdited: manualApplied[i],
       retarget,
+      fullBodyMetrics: fullBodyFrameMetrics,
     });
     // Сохраняем кэши предыдущих точек/скоростей/углов.
     prevPointsCache = {
@@ -1497,6 +1750,7 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
     oneRmEstimateKg: estimates.oneRmKg,
     oneRmEstimateMethod: estimates.method,
     safeZone,
+    fullBodyMetrics: summarizeCvFullBodyMetrics(telemetry.map((fr) => fr.fullBodyMetrics)),
   };
 }
 
