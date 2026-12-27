@@ -213,7 +213,7 @@ describe('BiomechanicsLabHub — новый инструмент «Интелл�
     expect(screen.getByText(/⚙ Точки настройки/)).toBeTruthy();
   });
 
-  it('переключает источник 3D упражнения: наш симулятор ↔ 3D-анимация TalkToFit (один WebGL-контекст)', async () => {
+  it('переключает источник 3D упражнения: наш симулятор ↔ 3D-анимация (один WebGL-контекст)', async () => {
     render(<BiomechanicsLabHub />);
     fireEvent.click(screen.getByTestId('biomech-sim-mode-exercise'));
     expect(screen.getByTestId('biomech-3d-fallback')).toBeTruthy();
@@ -226,15 +226,17 @@ describe('BiomechanicsLabHub — новый инструмент «Интелл�
     fireEvent.click(screen.getByTestId('biomech-fullscreen'));
     expect(screen.getByTestId('biomechanics-lab-hub').style.position).toBe('fixed');
 
-    // Переключение на 3D-анимацию TalkToFit: наш 3D-вьюер размонтирован (один WebGL), ленивый чанк грузится.
-    fireEvent.click(screen.getByTestId('biomech-3d-source-talktofit'));
+    // Переключение на 3D-анимацию упражнения: наш 3D-вьюер размонтирован (один WebGL), ленивый чанк грузится.
+    const tfBtn = screen.getByTestId('biomech-3d-source-talktofit');
+    expect(tfBtn.textContent).toContain('3D-анимация');
+    fireEvent.click(tfBtn);
     expect(screen.getByTestId('biomechanics-lab-hub').style.position).not.toBe('fixed');
     expect(screen.getByTestId('biomech-3d-source-talktofit').getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByTestId('biomech-3d-fallback')).toBeNull();
     await waitFor(() => expect(screen.getByTestId('talktofit-panel')).toBeTruthy(), { timeout: 8000 });
-    // В jsdom WebGL недоступен → честный fallback внутри панели, атрибуция и подпись соответствия.
+    // В jsdom WebGL недоступен → честный fallback внутри панели, нейтральная подпись и соответствие.
     await waitFor(() => expect(screen.getByTestId('talktofit-fallback')).toBeTruthy(), { timeout: 8000 });
-    expect(screen.getByTestId('talktofit-attribution').textContent).toMatch(/TalkToFit 3D Exercises/);
+    expect(screen.getByTestId('talktofit-attribution').textContent).toMatch(/не эталон техники и не диагноз/);
     expect(screen.getByTestId('talktofit-match-note').textContent).toMatch(/точное|Близкий паттерн/);
     expect(screen.queryByTestId('talktofit-canvas')).toBeNull();
 
@@ -251,7 +253,7 @@ describe('BiomechanicsLabHub — новый инструмент «Интелл�
     expect(screen.getByTestId('biomech-poses-panel')).toBeTruthy();
     expect(screen.getByText(/Разбор позы/)).toBeTruthy();
     expect(screen.getAllByText(/не судейская оценка/).length).toBeGreaterThan(0);
-    // Новая 7-я секция «Анатомия · 3D»: Open Anatomy (в jsdom WebGL недоступен → честный fallback).
+    // Новая 7-я секция «Анатомия · 3D»: 3D-анатомия (в jsdom WebGL недоступен → честный fallback).
     fireEvent.click(container.querySelector('[data-biomech-section="anatomy"]')!);
     expect(screen.getByTestId('biomech-anatomy-panel')).toBeTruthy();
     expect(screen.getByText(/АНАТОМИЯ · 3D/)).toBeTruthy();

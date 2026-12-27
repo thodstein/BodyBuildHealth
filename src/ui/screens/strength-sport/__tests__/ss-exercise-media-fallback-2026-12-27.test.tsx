@@ -13,7 +13,7 @@ const q = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string): 
   root.querySelector(sel) as T | null;
 
 describe('ExerciseMedia fallback из основного каталога: 38 упражнений ТА (2026-12-27)', () => {
-  it('clip (heaving_balance): видео из /exercise-catalog-media/clip, data-fallback=catalog, Rutube-атрибуция и note', () => {
+  it('clip (heaving_balance): видео из /exercise-catalog-media/clip, data-fallback=catalog, обобщённая подпись', () => {
     const { container } = render(<ExerciseMedia exerciseId="heaving_balance" exerciseName="Heaving Balance" />);
     const root = q(container, '[data-ss="exercise-media"]')!;
     expect(root.getAttribute('data-kind')).toBe('clip');
@@ -38,15 +38,13 @@ describe('ExerciseMedia fallback из основного каталога: 38 у
 
     const caption = q(container, '[data-ss="exercise-media-caption"]')?.textContent || '';
     expect(caption).toContain('Видеофрагмент (реальная съёмка)');
-    expect(caption).toContain('Rutube:');
-    expect(caption).toContain('The Curiosity Corner');
-    expect(caption).toContain('854×480');
+    expect(caption).not.toMatch(/Rutube|The Curiosity Corner|https?:/i);
     expect(caption).not.toContain('базовая демонстрация');
     expect(caption).toContain('не эталон техники');
     expect(container.innerHTML).not.toMatch(/https?:\/\//);
   });
 
-  it('talktofit (z_press): 3D-анимация 720×720 из /exercise-catalog-media/talktofit, MIT', () => {
+  it('talktofit (z_press): 3D-анимация 720×720 из /exercise-catalog-media/talktofit, обобщённая подпись', () => {
     const { container } = render(<ExerciseMedia exerciseId="z_press" exerciseName="Z-жим" />);
     const root = q(container, '[data-ss="exercise-media"]')!;
     expect(root.getAttribute('data-kind')).toBe('talktofit');
@@ -62,8 +60,7 @@ describe('ExerciseMedia fallback из основного каталога: 38 у
 
     const caption = q(container, '[data-ss="exercise-media-caption"]')?.textContent || '';
     expect(caption).toContain('3D-анимация упражнения');
-    expect(caption).toContain('TalkToFit 3D Exercises');
-    expect(caption).toContain('MIT');
+    expect(caption).not.toMatch(/TalkToFit|MIT|https?:/i);
     expect(caption).toContain('не эталон техники');
     expect(caption).not.toContain('базовая демонстрация');
     expect(container.innerHTML).not.toMatch(/https?:\/\//);
@@ -81,7 +78,7 @@ describe('ExerciseMedia fallback из основного каталога: 38 у
     expect(cv.getAttribute('height')).toBe('720');
     const clipCaption = q(clip.container, '[data-ss="exercise-media-caption"]')?.textContent || '';
     expect(clipCaption).toContain('Видеофрагмент (реальная съёмка)');
-    expect(clipCaption).toContain('Rutube:');
+    expect(clipCaption).not.toMatch(/Rutube|https?:/i);
     expect(clipCaption).toContain('базовая демонстрация');
     expect(clipCaption).toContain('push jerk без паузы в подседе');
     expect(clipCaption).toContain('не эталон техники');
@@ -99,14 +96,15 @@ describe('ExerciseMedia fallback из основного каталога: 38 у
     expect(bv.getAttribute('height')).toBe('720');
     expect(bv.getAttribute('aria-label')).toContain('3D-анимация упражнения');
     const brickCaption = q(brick.container, '[data-ss="exercise-media-caption"]')?.textContent || '';
-    expect(brickCaption).toContain('Brick — brickgym.app');
+    expect(brickCaption).toContain('3D-анимация упражнения');
+    expect(brickCaption).not.toMatch(/Brick|brickgym|https?:/i);
     expect(brickCaption).toContain('базовая демонстрация');
     expect(brickCaption).toContain('высота упоров варьируется');
     expect(brickCaption).toContain('не эталон техники');
     expect(brick.container.innerHTML).not.toMatch(/https?:\/\//);
   });
 
-  it('musclewiki (pallof_hold): 1280×720, «Видео-демонстрация (реальная съёмка)» + MuscleWiki + note', () => {
+  it('musclewiki (pallof_hold): 1280×720, «Видео-демонстрация (реальная съёмка)» + обобщённая подпись', () => {
     const { container } = render(<ExerciseMedia exerciseId="pallof_hold" exerciseName="Палоф-холд" />);
     const root = q(container, '[data-ss="exercise-media"]')!;
     expect(root.getAttribute('data-kind')).toBe('musclewiki');
@@ -122,15 +120,14 @@ describe('ExerciseMedia fallback из основного каталога: 38 у
 
     const caption = q(container, '[data-ss="exercise-media-caption"]')?.textContent || '';
     expect(caption).toContain('Видео-демонстрация (реальная съёмка)');
-    expect(caption).toContain('MuscleWiki');
-    expect(caption).toContain('watermark MUSCLEWIKI');
+    expect(caption).not.toMatch(/MuscleWiki|watermark|https?:/i);
     expect(caption).toContain('базовая демонстрация');
     expect(caption).toContain('динамический Pallof Press');
     expect(caption).toContain('не эталон техники');
     expect(container.innerHTML).not.toMatch(/https?:\/\//);
   });
 
-  it('photos (clean_shrug): 2 кадра WebP «старт → финиш», lazy/async, LibreFit-атрибуция', () => {
+  it('photos (clean_shrug): 2 кадра WebP «старт → финиш», lazy/async, обобщённая подпись', () => {
     const { container } = render(<ExerciseMedia exerciseId="clean_shrug" exerciseName="Шрага в взятии" />);
     const root = q(container, '[data-ss="exercise-media"]')!;
     expect(root.getAttribute('data-kind')).toBe('photos');
@@ -156,8 +153,7 @@ describe('ExerciseMedia fallback из основного каталога: 38 у
 
     const caption = q(container, '[data-ss="exercise-media-caption"]')?.textContent || '';
     expect(caption).toContain('2 кадра (старт → финиш)');
-    expect(caption).toContain('LibreFitOrg/LibreFit');
-    expect(caption).toContain('AI-generated frames, as is');
+    expect(caption).not.toMatch(/LibreFit|AI-generated|https?:/i);
     expect(caption).toContain('не эталон техники');
     expect(container.innerHTML).not.toMatch(/https?:\/\//);
   });
@@ -189,7 +185,10 @@ describe('ExerciseMedia fallback из основного каталога: 38 у
     expect(v.getAttribute('src')).toBe('/exercise-catalog-media/clip/tall_snatch_rt.mp4');
     expect(v.getAttribute('width')).toBe('1280');
     expect(v.getAttribute('height')).toBe('720');
-    expect(q(container, '[data-ss="exercise-media-caption"]')?.textContent).toContain('How To: Tall Snatch');
+    expect(q(container, '[data-ss="exercise-media-caption"]')?.textContent).toContain(
+      'Видеофрагмент (реальная съёмка)',
+    );
+    expect(q(container, '[data-ss="exercise-media-caption"]')?.textContent).not.toMatch(/Rutube|How To|https?:/i);
     cleanup();
 
     const photos = render(<ExerciseMedia exerciseId="jerk_balance" exerciseName="Jerk Balance" />);
@@ -214,7 +213,8 @@ describe('ExerciseMedia fallback из основного каталога: 38 у
     expect(v.getAttribute('src')).toBe('/exercise-media/namnq/barbell-back-squat.mp4');
     expect(v.getAttribute('poster')).toBe('/exercise-media/posters/back_squat.webp');
     const caption = q(container, '[data-ss="exercise-media-caption"]')?.textContent || '';
-    expect(caption).toContain('CC0-1.0');
+    expect(caption).toContain('Видео-демонстрация');
+    expect(caption).not.toMatch(/CC0|namnq|https?:/i);
     expect(caption).toContain('не эталон техники');
   });
 });

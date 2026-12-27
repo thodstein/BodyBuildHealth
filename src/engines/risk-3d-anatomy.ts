@@ -240,8 +240,7 @@ export const REFERENCE_ORGAN_CENTERS: Record<'male' | 'female', Record<string, [
   },
 };
 
-export const ORGAN_PACK_ATTRIBUTION =
-  'Анатомия: open-anatomy-3d (CC BY 4.0) — BodyParts3D (DBCLS, CC BY 4.0), HRA/HuBMAP 3D Reference Organs (CC BY 4.0), тело female — MakeHuman (CC0).';
+export const ORGAN_PACK_ATTRIBUTION = '3D-анатомическая модель; анатомическая справка, не диагноз.';
 
 /** Все ключи органов, которые вообще есть в паках (для распознавания мешей). */
 export function isKnownOrganKey(key: string): boolean {

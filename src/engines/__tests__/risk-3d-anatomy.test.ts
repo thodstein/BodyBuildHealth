@@ -5,6 +5,7 @@ import {
   BODYBUILDER_HEIGHT_UNITS,
   ORGAN_COLORS,
   ORGAN_PACKS,
+  ORGAN_PACK_ATTRIBUTION,
   ORGAN_SYSTEM,
   REFERENCE_ORGAN_CENTERS,
   RISK_SYSTEM_IDS,
@@ -78,6 +79,13 @@ describe('анатомические данные 3D-рисков', () => {
     expect(systemHotspotLabel('reproductive', 'female')).toBe('Яичники');
     expect(systemHotspotLabel('reproductive', 'male')).toBe('Простата');
     expect(systemHotspotLabel('cns', 'male')).toBe('Мозг');
+  });
+
+  it('подпись анатомической модели нейтральна (без названий источников и лицензий)', () => {
+    expect(ORGAN_PACK_ATTRIBUTION).toMatch(/не диагноз/);
+    expect(ORGAN_PACK_ATTRIBUTION).not.toMatch(
+      /open-anatomy-3d|Open Anatomy|BodyParts3D|DBCLS|HuBMAP|MakeHuman|CC BY|CC0/i,
+    );
   });
 
   it('resolveOrganKey понимает имена мешей/узлов из GLB', () => {

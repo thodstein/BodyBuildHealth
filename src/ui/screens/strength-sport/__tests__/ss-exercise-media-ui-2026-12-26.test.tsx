@@ -18,8 +18,12 @@ afterEach(() => {
 const q = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string): T | null =>
   root.querySelector(sel) as T | null;
 
+// В видимой подписи не должно быть названий источников/платформ/авторов/лицензий.
+const SOURCE_NAME_RE =
+  /TalkToFit|Brick|brickgym|MuscleWiki|wger|Goulart|namnq|CC0|MIT|CC BY|LibreFit|JEFIT|Open Exercises|Rutube|VK Video|Koklyaev|Internet Archive|Manhood Stone|Bilibili|Odysee|watermark|лиценз|licensed/i;
+
 describe('ExerciseMedia: видео/3D-анимация для каждого упражнения (namnq / brick / talktofit / clip)', () => {
-  it('namnq: локальный mp4 + постер, muted/loop/playsInline, подпись CC0 + «не эталон»', () => {
+  it('namnq: локальный mp4 + постер, muted/loop/playsInline, обобщённая подпись + «не эталон»', () => {
     const { container } = render(<ExerciseMedia exerciseId="back_squat" exerciseName="Присед со штангой" />);
     expect(q(container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('namnq');
     const v = q<HTMLVideoElement>(container, '[data-ss="exercise-media-video"]')!;
@@ -32,12 +36,13 @@ describe('ExerciseMedia: видео/3D-анимация для каждого у
     expect(v.getAttribute('preload')).toBe('metadata');
     expect(v.getAttribute('aria-label')).toContain('Видео-демонстрация');
     expect(v.getAttribute('aria-label')).toContain('Присед со штангой');
-    expect(q(container, '[data-ss="exercise-media-caption"]')?.textContent).toContain('CC0-1.0');
-    expect(q(container, '[data-ss="exercise-media-caption"]')?.textContent).toContain('не эталон');
+    const caption = q(container, '[data-ss="exercise-media-caption"]')?.textContent || '';
+    expect(caption).toBe('Видео-демонстрация · не эталон техники');
+    expect(caption).not.toMatch(SOURCE_NAME_RE);
     expect(container.innerHTML).not.toMatch(/https?:\/\//);
   });
 
-  it('brick: чистая 3D-анимация (pin_press), 720×720, подпись Brick + no watermark, без «Видео-демонстрация»', () => {
+  it('brick: чистая 3D-анимация (pin_press), 720×720, обобщённая подпись, без «Видео-демонстрация»', () => {
     const { container } = render(<ExerciseMedia exerciseId="pin_press" exerciseName="Жим с пинов" />);
     expect(q(container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('brick');
     const v = q<HTMLVideoElement>(container, '[data-ss="exercise-media-video"]')!;
@@ -50,14 +55,11 @@ describe('ExerciseMedia: видео/3D-анимация для каждого у
     expect(v.getAttribute('aria-label')).toContain('3D-анимация упражнения');
     expect(v.getAttribute('aria-label')).not.toContain('Видео-демонстрация');
     const caption = q(container, '[data-ss="exercise-media-caption"]')?.textContent || '';
-    expect(caption).toContain('3D-анимация упражнения');
-    expect(caption).toContain('Brick — brickgym.app');
-    expect(caption).toContain('no watermark');
-    expect(caption).not.toContain('MoveKit');
-    expect(caption).toContain('не эталон');
+    expect(caption).toBe('3D-анимация упражнения · не эталон техники');
+    expect(caption).not.toMatch(SOURCE_NAME_RE);
   });
 
-  it('talktofit: 3D-анимация MIT (clean_and_jerk), 720×720, подпись TalkToFit + MIT, без watermark', () => {
+  it('talktofit: 3D-анимация (clean_and_jerk), 720×720, обобщённая подпись без источника', () => {
     const { container } = render(<ExerciseMedia exerciseId="clean_and_jerk" exerciseName="Толчок классический" />);
     expect(q(container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('talktofit');
     const v = q<HTMLVideoElement>(container, '[data-ss="exercise-media-video"]')!;
@@ -70,15 +72,11 @@ describe('ExerciseMedia: видео/3D-анимация для каждого у
     expect(v.getAttribute('aria-label')).toContain('3D-анимация упражнения');
     expect(v.getAttribute('aria-label')).not.toContain('Видео-демонстрация');
     const caption = q(container, '[data-ss="exercise-media-caption"]')?.textContent || '';
-    expect(caption).toContain('3D-анимация упражнения');
-    expect(caption).toContain('TalkToFit 3D Exercises');
-    expect(caption).toContain('MIT');
-    expect(caption).toContain('no watermark');
-    expect(caption).not.toContain('MoveKit');
-    expect(caption).toContain('не эталон');
+    expect(caption).toBe('3D-анимация упражнения · не эталон техники');
+    expect(caption).not.toMatch(SOURCE_NAME_RE);
   });
 
-  it('clip: реальный видеофрагмент (conan_wheel), 854×480, подпись «реальная съёмка» + Rutube-атрибуция', () => {
+  it('clip: реальный видеофрагмент (conan_wheel), 854×480, обобщённая подпись «реальная съёмка»', () => {
     const { container } = render(<ExerciseMedia exerciseId="conan_wheel" exerciseName="Колесо Конана" />);
     expect(q(container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('clip');
     const v = q<HTMLVideoElement>(container, '[data-ss="exercise-media-video"]')!;
@@ -91,14 +89,12 @@ describe('ExerciseMedia: видео/3D-анимация для каждого у
     expect(v.getAttribute('aria-label')).toContain('Видеофрагмент (реальная съёмка)');
     expect(v.getAttribute('aria-label')).not.toContain('3D-анимация');
     const caption = q(container, '[data-ss="exercise-media-caption"]')?.textContent || '';
-    expect(caption).toContain('Видеофрагмент (реальная съёмка)');
-    expect(caption).toContain('Rutube:');
-    expect(caption).toContain('реальный фрагмент');
+    expect(caption).toBe('Видеофрагмент (реальная съёмка) · не эталон техники');
     expect(caption).not.toContain('3D-анимация');
-    expect(caption).toContain('не эталон');
+    expect(caption).not.toMatch(SOURCE_NAME_RE);
   });
 
-  it('clip: keg_toss (VK Video, WSM 2010, 1280×720) и широкий IA-клип atlas_stone_over_bar (1280×540)', () => {
+  it('clip: keg_toss (WSM 2010, 1280×720) и широкий клип atlas_stone_over_bar (1280×540)', () => {
     const keg = render(<ExerciseMedia exerciseId="keg_toss" exerciseName="Бросок бочки" />);
     expect(q(keg.container, '[data-ss="exercise-media"]')?.getAttribute('data-kind')).toBe('clip');
     expect(q(keg.container, '[data-ss="exercise-media"]')?.getAttribute('data-variant')).toBe('false');
@@ -109,11 +105,9 @@ describe('ExerciseMedia: видео/3D-анимация для каждого у
     expect(kv.getAttribute('height')).toBe('720');
     expect(kv.getAttribute('aria-label')).toContain('Видеофрагмент (реальная съёмка)');
     const kc = q(keg.container, '[data-ss="exercise-media-caption"]')?.textContent || '';
-    expect(kc).toContain('Видеофрагмент (реальная съёмка)');
-    expect(kc).toContain('VK Video:');
-    expect(kc).toContain('Mikhail Koklyaev');
-    expect(kc).toContain('реальный фрагмент');
+    expect(kc).toBe('Видеофрагмент (реальная съёмка) · не эталон техники');
     expect(kc).not.toContain('3D-анимация');
+    expect(kc).not.toMatch(SOURCE_NAME_RE);
     cleanup();
 
     const overbar = render(<ExerciseMedia exerciseId="atlas_stone_over_bar" exerciseName="Камень через планку" />);
@@ -125,10 +119,9 @@ describe('ExerciseMedia: видео/3D-анимация для каждого у
     expect(ov.getAttribute('width')).toBe('1280');
     expect(ov.getAttribute('height')).toBe('540');
     const oc = q(overbar.container, '[data-ss="exercise-media-caption"]')?.textContent || '';
-    expect(oc).toContain('Internet Archive:');
-    expect(oc).toContain('Manhood Stone');
-    expect(oc).toContain('реальный фрагмент');
+    expect(oc).toBe('Видеофрагмент (реальная съёмка) · не эталон техники');
     expect(oc).not.toContain('3D-анимация');
+    expect(oc).not.toMatch(SOURCE_NAME_RE);
   });
 
   it('variant-пояснения RU + EN (noteEn); неизвестный id → null', () => {
@@ -142,7 +135,10 @@ describe('ExerciseMedia: видео/3D-анимация для каждого у
     const ruCaption = q(ru.container, '[data-ss="exercise-media-caption"]')?.textContent || '';
     expect(ruCaption).toContain('базовая демонстрация');
     expect(ruCaption).toContain('загрузка бочки');
-    expect(ruCaption).toContain('VK Video:');
+    expect(ruCaption).toBe(
+      'Видеофрагмент (реальная съёмка) · базовая демонстрация: загрузка бочки (база: подъём и бросок кеги через планку) · не эталон техники',
+    );
+    expect(ruCaption).not.toMatch(SOURCE_NAME_RE);
     cleanup();
 
     const exactOverBar = render(<ExerciseMedia exerciseId="keg_over_bar" />);
@@ -156,6 +152,7 @@ describe('ExerciseMedia: видео/3D-анимация для каждого у
     expect(enCaption).toContain('not a technique standard');
     expect(enCaption).toContain('base demonstration: barbell push press (axle base)');
     expect(enCaption).not.toContain('жимовой');
+    expect(enCaption).not.toMatch(SOURCE_NAME_RE);
     expect(q(en.container, '[data-ss="exercise-media-video"]')?.getAttribute('aria-label')).toContain(
       '3D exercise animation',
     );

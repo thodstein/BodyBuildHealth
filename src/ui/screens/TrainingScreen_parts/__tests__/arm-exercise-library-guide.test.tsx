@@ -120,17 +120,34 @@ describe('ArmExerciseLibraryV2: ex-guide и видео-описание (RU-де
     expect(PLACEHOLDER_RE.test(videoNode.textContent || '')).toBe(false);
   });
 
-  it('лицензированное демо (wrist_curl_bb) показывает бейдж «лицензированное демо» и описание демо', () => {
+  it('видео-демонстрация (biceps_curl_barbell) показывает бейдж «видео-демонстрация» и описание демо', () => {
     const { container } = render(<ArmExerciseLibraryV2 onBack={() => {}} />);
     const dialog = openExercise(container, 'Сгибание рук со штангой');
     const videoNode = dialog.querySelector('[data-arm="guide-video-description"]') as HTMLElement;
     const g = armExerciseGuide('biceps_curl_barbell', 'ru')!;
     expect(g.video.kind).toBe('licensed');
-    expect(norm(videoNode)).toContain('лицензированное демо');
+    expect(norm(videoNode)).toContain('видео-демонстрация');
     expect(videoNode.textContent).toContain(g.video.title);
     expect(videoNode.textContent).toContain(g.video.description);
-    expect(g.video.description).toMatch(/Лицензированное демо/);
-    expect(norm(videoNode.querySelector('[data-arm="guide-video-disclaimer"]'))).toMatch(/лицензированного источника/);
+    expect(g.video.description).toMatch(/Видео-демонстрация/);
+    expect(g.video.description).toContain('движение');
+    const disclaimer = norm(videoNode.querySelector('[data-arm="guide-video-disclaimer"]'));
+    expect(disclaimer).toMatch(/не медицинская рекомендация/);
+    expect(disclaimer).not.toMatch(/лиценз|TalkToFit|namnq|MIT|CC0/i);
+    expect(norm(videoNode)).not.toMatch(/TalkToFit|namnq|MIT|CC0|лиценз/i);
+  });
+
+  it('3D-анимация (wrist_curl_bb) показывает бейдж «3D-анимация» и заголовок «3D-анимация упражнения»', () => {
+    const { container } = render(<ArmExerciseLibraryV2 onBack={() => {}} />);
+    const dialog = openExercise(container, 'Сгибание кисти со штангой');
+    const videoNode = dialog.querySelector('[data-arm="guide-video-description"]') as HTMLElement;
+    const g = armExerciseGuide('wrist_curl_bb', 'ru')!;
+    expect(g.video.kind).toBe('licensed');
+    expect(g.video.title).toContain('3D-анимация упражнения');
+    expect(norm(videoNode)).toContain('3D-анимация');
+    expect(videoNode.textContent).toContain(g.video.title);
+    expect(videoNode.textContent).not.toMatch(/видео-демонстрация/i);
+    expect(videoNode.textContent).not.toMatch(/TalkToFit|namnq|MIT|CC0|лиценз/i);
   });
 });
 
@@ -181,7 +198,7 @@ describe('ArmExerciseLibraryV2: реактивный EN-гайд и видео-�
     expect(screen.getByRole('button', { name: 'Понятно' })).toBeTruthy();
   });
 
-  it('лицензированное демо переключает бейдж на «licensed demo» и EN-описание', () => {
+  it('видео-демонстрация переключает бейдж на «video demonstration» и EN-описание', () => {
     const { container } = render(<ArmExerciseLibraryV2 onBack={() => {}} />);
     openExercise(container, 'Сгибание рук со штангой');
     act(() => setLocale('en'));
@@ -189,16 +206,20 @@ describe('ArmExerciseLibraryV2: реактивный EN-гайд и видео-�
       const dialog = screen.getByRole('dialog');
       const videoNode = dialog.querySelector('[data-arm="guide-video-description"]') as HTMLElement;
       const gEn = armExerciseGuide('biceps_curl_barbell', 'en')!;
-      expect(norm(videoNode)).toContain('licensed demo');
+      expect(norm(videoNode)).toContain('video demonstration');
       expect(videoNode.textContent).toContain(gEn.video.title);
       expect(videoNode.textContent).toContain(gEn.video.description);
       expect(norm(videoNode.querySelector('[data-arm="guide-video-watch"]'))).toContain(gEn.video.whatToWatch[0]);
+      expect(norm(videoNode.querySelector('[data-arm="guide-video-disclaimer"]'))).toMatch(
+        /not individual coaching or medical advice/i,
+      );
+      expect(norm(videoNode)).not.toMatch(/TalkToFit|namnq|MIT|CC0|licensed|лиценз/i);
       expect(CYR_RE.test(videoNode.textContent || '')).toBe(false);
     } finally {
       act(() => setLocale('ru'));
     }
     expect(norm(screen.getByRole('dialog').querySelector('[data-arm="guide-video-description"]'))).toContain(
-      'лицензированное демо',
+      'видео-демонстрация',
     );
   });
 });

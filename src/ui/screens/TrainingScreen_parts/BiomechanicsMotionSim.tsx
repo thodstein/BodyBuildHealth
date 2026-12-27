@@ -1594,11 +1594,11 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
 
   // Сцена: HD Open Anatomy (webgl-hq) / кинематическая схема (webgl-3d) / честный SVG-фолбэк.
   const sceneKind = scene3dFailed ? 'svg-fallback' : sceneMode === 'hq' ? 'webgl-hq' : 'webgl-3d';
-  const sceneKicker = scene3dFailed ? '2D FALLBACK' : sceneMode === 'hq' ? 'OPEN ANATOMY 3D · HD' : 'КИНЕМАТИКА 3D';
+  const sceneKicker = scene3dFailed ? '2D FALLBACK' : sceneMode === 'hq' ? '3D-АНАТОМИЯ · HD' : 'КИНЕМАТИКА 3D';
   const sceneNote = scene3dFailed
     ? 'Проекция модели, не медицинская диагностика · схематическая 2D-проекция; это не 3D-рендер; 3D-риг 35 костей/107 пучков — в Biomechanics3DView.'
     : sceneMode === 'hq'
-      ? 'Open Anatomy 3D (BodyParts3D/DBCLS, HuBMAP, MakeHuman; CC BY 4.0): 147 структур / 41 группа мышц; Heatmap по группам из кадров FullBodyFrame; анатомическая поза статична · модельная оценка, не медицинская диагностика.'
+      ? '3D-анатомия · HD (147 структур / 41 группа мышц): Heatmap по группам из кадров FullBodyFrame; анатомическая поза статична · анатомическая справка, не диагноз; модельная оценка, не медицинская диагностика.'
       : 'Кинематическая схема: риггированный anatomy_athlete.glb (35 костей / 107 пучков), поза из FullBodyFrame, линии тяги PULL; модельная оценка, не медицинская диагностика.';
 
   return (
@@ -1701,7 +1701,7 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                         className={sceneMode === 'hq' ? 'bm-view-btn bm-view-btn--on' : 'bm-view-btn'}
                         data-testid="motion-stage-hq"
                         aria-pressed={sceneMode === 'hq'}
-                        title="HD Open Anatomy 3D: 147 структур · 41 группа мышц (open-anatomy-3d, CC BY 4.0)"
+                        title="3D-анатомия · HD: 147 структур · 41 группа мышц; анатомическая справка, не диагноз"
                         onClick={() => changeSceneMode('hq')}
                       >
                         HD Анатомия
@@ -3057,11 +3057,10 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                       мышц нет; обратное движение — вращение суставов, антагонист, инерция или внешняя сила.
                     </li>
                     <li>
-                      Основная сцена — HD-анатомия Open Anatomy 3D (open-anatomy-3d, CC BY 4.0: BodyParts3D/DBCLS,
-                      HuBMAP, MakeHuman): 147 структур каталога, 41 группа мышц, скелет/кожа/органы/сосуды/нервы;
-                      анатомическая поза статична (не анимируется). Heatmap — по группам мышц из
-                      activationNorm/tensionNorm кадров FullBodyFrame: 107 пучков агрегируются в 41 группу (L/R-группы
-                      получают одну активацию; группы без отдельного меша не подсвечиваются).
+                      Основная сцена — 3D-анатомия · HD: 147 структур каталога, 41 группа мышц,
+                      скелет/кожа/органы/сосуды/нервы; анатомическая поза статична (не анимируется). Heatmap — по
+                      группам мышц из activationNorm/tensionNorm кадров FullBodyFrame: 107 пучков агрегируются в 41
+                      группу (L/R-группы получают одну активацию; группы без отдельного меша не подсвечиваются).
                     </li>
                     <li>
                       Режим «Кинематика» — упрощённая риггированная схема anatomy_athlete.glb (35 костей / 107 пучков),

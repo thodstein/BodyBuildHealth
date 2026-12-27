@@ -13,7 +13,7 @@
  * (LibreFit) или GIF/2D-анимация (jefit/oed); корневой узел получает data-fallback="catalog".
  * Видео монтируется лениво (IntersectionObserver, в средах без IO — сразу), muted/loop/playsInline,
  * poster — постер-кадр; при prefers-reduced-motion автозапуск отключается.
- * Подпись всегда указывает источник/лицензию, тип материала и «не эталон техники»;
+ * Подпись обобщённая: тип материала, variant-нюанс и «не эталон техники» (без названий источников);
  * variant=true — базовая/вариантная демонстрация, а не точная копия упражнения.
  * Внешних URL нет: только локальные /exercise-media/... и /exercise-catalog-media/... из сгенерированного public.
  */
@@ -130,7 +130,7 @@ function renderCatalogFallback({
     const aspectRatio = `${width} / ${height}`;
     const videoSrc = `${EXERCISE_CATALOG_MEDIA_BASE}/${videoRel}`;
     const kindLabel = catalogKindLabel(catalogRef.kind, L);
-    const caption = `${kindLabel} · ${catalogMeta.attribution}${captionSuffix}`;
+    const caption = `${kindLabel}${captionSuffix}`;
 
     return (
       <div {...rootProps}>
@@ -189,8 +189,7 @@ function renderCatalogFallback({
     const photos = catalogRef.photos;
     const metas = photos.map((photoRel) => EXERCISE_CATALOG_MEDIA_ASSET_METADATA[photoRel] || null);
     if (metas.some((m) => !m)) return null;
-    const attribution = metas[0]!.attribution;
-    const caption = `${catalogKindLabel('photos', L)} · ${attribution}${captionSuffix}`;
+    const caption = `${catalogKindLabel('photos', L)}${captionSuffix}`;
 
     return (
       <div {...rootProps}>
@@ -246,7 +245,7 @@ function renderCatalogFallback({
     const width = catalogMeta.width || (catalogRef.kind === 'oed' ? 512 : 960);
     const height = catalogMeta.height || (catalogRef.kind === 'oed' ? 384 : 540);
     const kindLabel = catalogKindLabel(catalogRef.kind, L);
-    const caption = `${kindLabel} · ${catalogMeta.attribution}${captionSuffix}`;
+    const caption = `${kindLabel}${captionSuffix}`;
 
     return (
       <div {...rootProps}>
@@ -367,7 +366,7 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({ exerciseId, exerci
     ref.variant && ref.note
       ? ` · ${L('базовая демонстрация', 'base demonstration')}: ${L(ref.note, ref.noteEn || ref.note)}`
       : '';
-  const caption = `${kindLabel} · ${meta.attribution}${variantNote} · ${L('не эталон техники', 'not a technique standard')}`;
+  const caption = `${kindLabel}${variantNote} · ${L('не эталон техники', 'not a technique standard')}`;
   const videoAriaLabel =
     ref.kind === 'namnq'
       ? L(`Видео-демонстрация: ${altName}`, `Video demonstration: ${altName}`)

@@ -629,7 +629,7 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
           clearModel();
           currentSex = null;
           controller.dispose();
-          notifyUnavailable(`не удалось загрузить локальную модель open-anatomy-${nextSex}.glb`);
+          notifyUnavailable('не удалось загрузить локальную 3D-модель');
         },
       );
     };
@@ -958,12 +958,12 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
       aria-label={
         unavailable
           ? undefined
-          : `3D-анатомия Open Anatomy 3D (${sex === 'female' ? 'женская' : 'мужская'} модель): скелет, 41 группа мышц, кожа, органы; анатомическая справка, не диагноз`
+          : `3D-анатомия (${sex === 'female' ? 'женская' : 'мужская'} модель): скелет, 41 группа мышц, кожа, органы; анатомическая справка, не диагноз`
       }
     >
       {unavailable ? (
         <div className="oa-fallback" data-testid="open-anatomy-fallback" role="status">
-          <div className="oa-fallback-kicker">OPEN ANATOMY 3D НЕДОСТУПНА</div>
+          <div className="oa-fallback-kicker">3D-АНАТОМИЯ НЕДОСТУПНА</div>
           <p className="oa-fallback-text">
             Качественная 3D-анатомия не загружена: {unavailable}. 3D-сцена отключена; модель не подменяется примитивами
             — доступны список мышц и карточка (вкладка «Анатомия»).
@@ -978,7 +978,7 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
           <span className="oa-corner oa-corner--bl" aria-hidden="true" />
           <span className="oa-corner oa-corner--br" aria-hidden="true" />
           <div className="oa-badge" aria-hidden="true">
-            Open Anatomy 3D · BodyParts3D / HuBMAP · CC BY 4.0
+            3D-анатомия · 147 структур / 41 группа мышц
           </div>
           {status === 'loading' && (
             <div className="oa-loading" data-testid="open-anatomy-loading" role="status">

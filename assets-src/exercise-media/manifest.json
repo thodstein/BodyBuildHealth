@@ -2536,8 +2536,8 @@
    "height": 480
   },
   "clip/atlas_stone_stoltman.mp4": {
-   "bytes": 1185774,
-   "sha256": "8ba2b3520271b66ef035c0605ce9bb40f979760db7db37d7067d0f4dfa2b5eeb",
+   "bytes": 1015130,
+   "sha256": "ba7fb597e52e1badaf0be4e5990dd2ea58a0e8dac22fe3d2773c04c3698ab391",
    "kind": "clip",
    "bundle": true,
    "sourceRef": "04eb07257838ff6181e73db6ff661715 @ 6.2–14.7 с",
@@ -2550,8 +2550,8 @@
    "durationSec": 8.5
   },
   "clip/atlas_stone_stoltman.webp": {
-   "bytes": 9092,
-   "sha256": "d1a0336da20d635c7574e67c67b091fc3069281d2774d343e3cf1e8258f04905",
+   "bytes": 11378,
+   "sha256": "74d90982a9c5c21d766cfa304079c862c0b34d3bcd887937e9a73e8c9bdf8e8f",
    "kind": "poster",
    "bundle": true,
    "sourceRef": "04eb07257838ff6181e73db6ff661715 @ 6.2–14.7 с",
@@ -2577,8 +2577,8 @@
    "durationSec": 8
   },
   "clip/car_deadlift_scl.webp": {
-   "bytes": 26392,
-   "sha256": "da77197af1781987c6b43bc2357c1ee329e9fb89cfb7cf6555cda7a96c1b92a8",
+   "bytes": 27686,
+   "sha256": "fc95908d501513a127a24e8fcd1941f383b1cff28737d85925b156e14da5354c",
    "kind": "poster",
    "bundle": true,
    "sourceRef": "188432fd3eb0bdeab153b24aaa19093f @ 18–26 с",
@@ -2604,8 +2604,8 @@
    "durationSec": 7.96
   },
   "clip/car_deadlift_side_scl.webp": {
-   "bytes": 24478,
-   "sha256": "e89166f34991976762c8d1e9385620a9be22bcaa237aacb189a688d4405443b4",
+   "bytes": 29898,
+   "sha256": "5546b7457ae97205300aa2f799d5c235718807b626f7e0cd07c6578eb838d0a0",
    "kind": "poster",
    "bundle": true,
    "sourceRef": "188432fd3eb0bdeab153b24aaa19093f @ 37.5–45.5 с",
@@ -2617,8 +2617,8 @@
    "height": 270
   },
   "clip/circus_db_romanchuk.mp4": {
-   "bytes": 737139,
-   "sha256": "92fc20993c3697fad5f35840434493f23184a096d4144f2d82c88c7db21cfc01",
+   "bytes": 602672,
+   "sha256": "54c633c92f98c91bb35462350837ca33cd3b33d8d0d7d701337522350c220ed5",
    "kind": "clip",
    "bundle": true,
    "sourceRef": "1ffee405cda54a79fcff9a68d9b8d5ea @ 8.5–16.5 с",
@@ -2631,8 +2631,8 @@
    "durationSec": 8
   },
   "clip/circus_db_romanchuk.webp": {
-   "bytes": 16510,
-   "sha256": "7af68f0aa9be92b7903e897009f9350deaae16d3145949eb59f963b5c00f9752",
+   "bytes": 21672,
+   "sha256": "b3b3c8c326fdc842683fd5c9e6c40f6af7481a5f1b25a02194e4e046c7bcd5cb",
    "kind": "poster",
    "bundle": true,
    "sourceRef": "1ffee405cda54a79fcff9a68d9b8d5ea @ 8.5–16.5 с",
@@ -2644,8 +2644,8 @@
    "height": 360
   },
   "clip/conan_wheel_esm.mp4": {
-   "bytes": 1117801,
-   "sha256": "32f60afdb9d8eeca8ce22588df11f953bd280952989c0a6775c3b4e4f58f6e1f",
+   "bytes": 1049029,
+   "sha256": "d11d25b813bea6ea8d2619684952f186f59d2ef5fdfbc2e87a28dbad52225120",
    "kind": "clip",
    "bundle": true,
    "sourceRef": "cf0a3eff80535cd5b2ea52124b8fd815 @ 21.5–29.5 с",
@@ -2658,8 +2658,8 @@
    "durationSec": 7.96
   },
   "clip/conan_wheel_esm.webp": {
-   "bytes": 23256,
-   "sha256": "dce9d74dfe3d837fc3cc6dd269d664506d078bc39675f3971b2340c4c100fdbe",
+   "bytes": 15086,
+   "sha256": "b01b26882062863712fdc5ff537369af8fa3950727d809eb20aab7d0feb1bd8b",
    "kind": "poster",
    "bundle": true,
    "sourceRef": "cf0a3eff80535cd5b2ea52124b8fd815 @ 21.5–29.5 с",
@@ -2671,8 +2671,8 @@
    "height": 270
   },
   "clip/koklyaev_keg_toss_vk.mp4": {
-   "bytes": 2972094,
-   "sha256": "3371527e1e03b7787b083d2dbcf2b0277302ce96d06d52053ff74ecaadd92688",
+   "bytes": 2800914,
+   "sha256": "18238430e627d897a963d3fc73976b5cfe162b8e2f38bec70a4430822d5d5728",
    "kind": "clip",
    "bundle": true,
    "sourceRef": "216800283_456242496 @ 56.0–65.05 с",
@@ -2685,8 +2685,8 @@
    "durationSec": 9.08
   },
   "clip/koklyaev_keg_toss_vk.webp": {
-   "bytes": 3764,
-   "sha256": "f92cb40ed8487f081d2d1d08553fc764f66d0b124888aa9e518dbf01b969363c",
+   "bytes": 18866,
+   "sha256": "4be033a5bcf10a5bad510d1a42d2d9590dd403189af0839478b3ece13e59f872",
    "kind": "poster",
    "bundle": true,
    "sourceRef": "216800283_456242496 @ 56.0–65.05 с",
@@ -2712,8 +2712,8 @@
    "durationSec": 7.01
   },
   "clip/manhood_stone_overbar_ia.webp": {
-   "bytes": 13556,
-   "sha256": "15ff94ffeb1136ca053b6afd4d2d7d9989bab9326753848b3637ad5aaec1ddbb",
+   "bytes": 14514,
+   "sha256": "2cbacf4ca1047164cbd57b5d54058f57055ac7979ed4d807ab83990a2b475f5f",
    "kind": "poster",
    "bundle": true,
    "sourceRef": "archive.org:2017ArnoldStrongmanClassicWeightOverBar4K @ 35.5–42.5 с",
@@ -2739,8 +2739,8 @@
    "durationSec": 8.6
   },
   "clip/stone_shoulder_asc_ia.webp": {
-   "bytes": 10880,
-   "sha256": "a1522d4a750dcc861f0e47564dde91c78ad2798513315a41fb89016b3517aa3f",
+   "bytes": 12956,
+   "sha256": "5fb755e50056d257840660e978e869684f8e67af9f91c71a184d6bfa9f2df7ac",
    "kind": "poster",
    "bundle": true,
    "sourceRef": "archive.org:2024-03-02-10-25-22 @ 5:16:27–5:16:36 (18987–18996 с стрима)",
@@ -2752,8 +2752,8 @@
    "height": 270
   },
   "clip/truck_pull_tula.mp4": {
-   "bytes": 1473273,
-   "sha256": "a5a0d04062a9872040c0f8e15c99bc6f52bd0180d6296ee76df9dcb07f1be58e",
+   "bytes": 1207333,
+   "sha256": "716f102702e90a9e64603ab6b5168b83fde962b7cc32a61d1a9a6901ef66a550",
    "kind": "clip",
    "bundle": true,
    "sourceRef": "f60df6d8a18b0b621dbacefc220370f0 @ 6.5–14.5 с",
@@ -2766,8 +2766,8 @@
    "durationSec": 7.96
   },
   "clip/truck_pull_tula.webp": {
-   "bytes": 13874,
-   "sha256": "f04a741a087bd30990a8cbe5fdbb2f67945ec1ffd50024982e200c69fdc1c807",
+   "bytes": 17318,
+   "sha256": "9502879b7fc820015e4f0f985c4d00d16f71c8e506f41867676fff8856142804",
    "kind": "poster",
    "bundle": true,
    "sourceRef": "f60df6d8a18b0b621dbacefc220370f0 @ 6.5–14.5 с",

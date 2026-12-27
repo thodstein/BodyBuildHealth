@@ -8,7 +8,7 @@
  *  - cues, mistakes, safety (честное правило «боль → стоп/врач», юниоры — под наблюдением);
  *  - alternatives (локализованные названия из canReplace/той же семьи),
  *    progression/regression, evidence/sources (PMID/DOI сохраняются из why-слоя);
- *  - video: описание лицензированного демо (20 exact) или локальной
+ *  - video: описание демо-ролика (20 exact) или локальной
  *    технической анимации-схемы (147), фазы, whatToWatch, честный disclaimer.
  *
  * Источники контента — только существующие слои проекта: каталог ARM
@@ -2119,20 +2119,17 @@ function buildVideo(ctx: GuideContext, steps: string[], cues: string[], copy: Gr
   ).slice(0, 4);
 
   if (licensedKind) {
-    const srcRu =
-      licensedKind === 'talktofit'
-        ? '3D-анимация TalkToFit 3D, лицензия MIT'
-        : 'AI-синтетическое демо namnq, лицензия CC0-1.0';
-    const srcEn =
-      licensedKind === 'talktofit' ? 'TalkToFit 3D animation, MIT license' : 'namnq AI-synthetic demo, CC0-1.0 license';
+    const is3d = licensedKind === 'talktofit';
+    const demoRu = is3d ? '3D-анимация упражнения' : 'Видео-демонстрация';
+    const demoEn = is3d ? '3D exercise animation' : 'Video demonstration';
     const watchText = watchBase.slice(0, 2).join('; ');
-    const title = en ? `Licensed demo: "${name}"` : `Лицензированное демо: «${name}»`;
+    const title = en ? `${demoEn}: "${name}"` : `${demoRu}: «${name}»`;
     const description = en
-      ? `The licensed demo (${srcEn}) shows the movement of "${name}" for ${target} with the implement: ${equipment}. Watch the key points: ${watchText}. This clip demonstrates the general movement pattern, not individual range of motion.`
-      : `Лицензированное демо (${srcRu}) показывает движение «${name}» на зону «${target}» со снарядом: ${equipment}. Смотрите на ключевые точки: ${watchText}. Ролик демонстрирует общую схему движения, а не индивидуальную амплитуду.`;
+      ? `${demoEn} shows the movement of "${name}" for ${target} with the implement: ${equipment}. Watch the key points: ${watchText}. This clip demonstrates the general movement pattern, not individual range of motion.`
+      : `${demoRu} показывает движение «${name}» на зону «${target}» со снарядом: ${equipment}. Смотрите на ключевые точки: ${watchText}. Ролик демонстрирует общую схему движения, а не индивидуальную амплитуду.`;
     const disclaimer = en
-      ? 'Licensed demo: movement footage from a licensed source, not individual coaching or medical advice.'
-      : 'Лицензированное демо: запись движения из лицензированного источника, не индивидуальная техника и не медицинская рекомендация.';
+      ? 'Movement demonstration: not individual coaching or medical advice.'
+      : 'Демонстрация движения: это не индивидуальная техника и не медицинская рекомендация.';
     return { kind, title, description, chapters, whatToWatch, disclaimer };
   }
 

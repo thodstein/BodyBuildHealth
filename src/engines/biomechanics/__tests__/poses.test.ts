@@ -217,13 +217,14 @@ describe('poses.ts — formatPoseAngleRu и определения', () => {
       expect(def.criteriaSummaryRu.length).toBeGreaterThan(0);
       expect(def.criteriaSummaryRu.join(' ')).not.toMatch(/\d/);
     }
-    expect(BODYBUILDING_POSES_SOURCE_NOTE).toMatch(/BODYBUILDING-POSES-DETECTION/);
+    expect(BODYBUILDING_POSES_SOURCE_NOTE).toMatch(/референсного прототипа/);
     expect(BODYBUILDING_POSES_SOURCE_NOTE).toMatch(/не судейские нормы/);
     expect(BODYBUILDING_POSES_SOURCE_NOTE).toMatch(/не медицинские нормативы/);
-    expect(BODYBUILDING_POSES_SOURCE_NOTE).toMatch(/перенесены с переднего ракурса прототипа на задний/);
+    expect(BODYBUILDING_POSES_SOURCE_NOTE).toMatch(/перенесены с переднего ракурса на задний/);
     expect(BODYBUILDING_POSES_SOURCE_NOTE).toMatch(/не судейская оценка/);
     expect(BODYBUILDING_POSES_SOURCE_NOTE).toMatch(/измерения без калиброванных ориентиров и без вердикта/);
     expect(BODYBUILDING_POSES_SOURCE_NOTE).not.toMatch(/https?:\/\//i);
+    expect(BODYBUILDING_POSES_SOURCE_NOTE).not.toMatch(/BODYBUILDING-POSES-DETECTION|guilhermegobbo|github/i);
     expect(DOUBLE_BICEPS_FRONT_REFERENCE).toMatchObject({
       elbowMinDeg: 60,
       elbowMaxDeg: 110,

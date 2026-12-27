@@ -411,18 +411,18 @@ async function run() {
           );
         }
       };
-      // brick: чистая 3D-анимация 720×720 без watermark — yoke_walk
+      // brick: чистая 3D-анимация 720×720 — yoke_walk (подпись обобщённая, без названий источников)
       await expectMedia(
         'yoke_walk',
         'brick',
         '/exercise-media/brick/yoke_walk.mp4',
         '/exercise-media/brick/yoke_walk.webp',
-        /3D-анимация упражнения.*Brick — brickgym\.app.*no watermark/,
+        /^3D-анимация упражнения · не эталон техники$/,
       );
       if (!/Йок/.test(detailText) || !/Техника по шагам/.test(detailText)) {
         throw new Error('Библиотека: карточка yoke_walk без техники');
       }
-      // back_squat (namnq, CC0 AI-демо) + brick squat/pin_press + talktofit split_jerk + clip conan_wheel + clip variant keg_load
+      // back_squat (namnq) + brick squat/pin_press + talktofit split_jerk + clip conan_wheel + clip variant keg_load
       await page.locator('[data-ss="library-search"]').first().fill('присед');
       await page.locator('[data-ss="library-item"][data-ex-id="back_squat"]').first().click();
       await expectMedia(
@@ -430,7 +430,7 @@ async function run() {
         'namnq',
         '/exercise-media/namnq/barbell-back-squat.mp4',
         '/exercise-media/posters/back_squat.webp',
-        /CC0-1\.0/,
+        /^Видео-демонстрация · не эталон техники$/,
       );
       await page.locator('[data-ss="library-item"][data-ex-id="squat"]').first().click();
       await expectMedia(
@@ -438,7 +438,7 @@ async function run() {
         'brick',
         '/exercise-media/brick/barbell_squat.mp4',
         '/exercise-media/brick/barbell_squat.webp',
-        /3D-анимация упражнения.*Brick — brickgym\.app/,
+        /^3D-анимация упражнения · не эталон техники$/,
       );
       await page.locator('[data-ss="library-search"]').first().fill('пинов');
       await page.locator('[data-ss="library-item"][data-ex-id="pin_press"]').first().click();
@@ -447,9 +447,9 @@ async function run() {
         'brick',
         '/exercise-media/brick/pin_presses.mp4',
         '/exercise-media/brick/pin_presses.webp',
-        /3D-анимация упражнения.*Brick — brickgym\.app/,
+        /^3D-анимация упражнения · не эталон техники$/,
       );
-      // talktofit: 3D-анимация MIT (бывший MoveKit) — split_jerk
+      // talktofit: 3D-анимация — split_jerk
       await page.locator('[data-ss="library-search"]').first().fill('ножницы');
       await page.locator('[data-ss="library-item"][data-ex-id="split_jerk"]').first().click();
       await expectMedia(
@@ -457,7 +457,7 @@ async function run() {
         'talktofit',
         '/exercise-media/talktofit/split-jerk.mp4',
         '/exercise-media/talktofit/split-jerk.webp',
-        /3D-анимация упражнения.*TalkToFit.*MIT/,
+        /^3D-анимация упражнения · не эталон техники$/,
       );
       // clip: реальный видеофрагмент соревнований — conan_wheel
       await page.locator('[data-ss="library-search"]').first().fill('конана');
@@ -467,9 +467,9 @@ async function run() {
         'clip',
         '/exercise-media/clip/conan_wheel_esm.mp4',
         '/exercise-media/clip/conan_wheel_esm.webp',
-        /Видеофрагмент \(реальная съёмка\).*Rutube:.*Conan's Wheel.*реальный фрагмент/,
+        /^Видеофрагмент \(реальная съёмка\) · не эталон техники$/,
       );
-      // clip variant: бросок бочки WSM 2010 (VK Video, 1280×720) — база для загрузки бочки keg_load
+      // clip variant: бросок бочки WSM 2010 (1280×720) — база для загрузки бочки keg_load
       await page.locator('[data-ss="library-search"]').first().fill('платформу');
       await page.locator('[data-ss="library-item"][data-ex-id="keg_load"]').first().click();
       await expectMedia(
@@ -477,9 +477,9 @@ async function run() {
         'clip',
         '/exercise-media/clip/koklyaev_keg_toss_vk.mp4',
         '/exercise-media/clip/koklyaev_keg_toss_vk.webp',
-        /Видеофрагмент \(реальная съёмка\).*VK Video:.*Koklyaev.*реальный фрагмент.*базовая демонстрация.*бочк/,
+        /^Видеофрагмент \(реальная съёмка\) · базовая демонстрация: загрузка бочки.* · не эталон техники$/,
       );
-      // clip: широкий Internet Archive клип — atlas_stone_over_bar (Manhood Stone)
+      // clip: широкий клип — atlas_stone_over_bar
       await page.locator('[data-ss="library-search"]').first().fill('камень через');
       await page.locator('[data-ss="library-item"][data-ex-id="atlas_stone_over_bar"]').first().click();
       await expectMedia(
@@ -487,7 +487,7 @@ async function run() {
         'clip',
         '/exercise-media/clip/manhood_stone_overbar_ia.mp4',
         '/exercise-media/clip/manhood_stone_overbar_ia.webp',
-        /Видеофрагмент \(реальная съёмка\).*Internet Archive:.*Manhood Stone.*реальный фрагмент/,
+        /^Видеофрагмент \(реальная съёмка\) · не эталон техники$/,
       );
       await assertNoMobileOverflow(page, 'library-media');
       await page.locator('[data-ss="library-back"]').first().click();

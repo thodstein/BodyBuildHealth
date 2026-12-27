@@ -6,7 +6,11 @@ import { ArmExerciseMedia } from '../arm-exercise-media';
 import { ArmExerciseLibraryV2 } from '../arm-exercise-library-v2';
 import { ARM_EXERCISE_MEDIA_MAP } from '../../../../data/exercise-arm-media';
 
-describe('ArmExerciseMedia: точное лицензированное демо или техническая анимация (P1-5)', () => {
+// В видимом тексте/aria не должно быть названий источников/платформ/лицензий.
+const SOURCE_NAME_RE =
+  /TalkToFit|Brick|brickgym|MuscleWiki|wger|Goulart|namnq|CC0|MIT|CC BY|LibreFit|JEFIT|Open Exercises|Rutube|VK Video|Internet Archive|Bilibili|Odysee|watermark|лиценз|licensed/i;
+
+describe('ArmExerciseMedia: видео-демонстрация или техническая анимация (P1-5)', () => {
   beforeEach(() => {
     cleanup();
     act(() => setLocale('ru'));
@@ -16,17 +20,21 @@ describe('ArmExerciseMedia: точное лицензированное демо
     cleanup();
   });
 
-  it('licensed-демо: два постера, бейдж «лицензированное демо», видео по кнопке', () => {
-    const { container } = render(<ArmExerciseMedia exerciseId="wrist_curl_bb" />);
+  it('видео-демонстрация: два постера, бейдж «видео-демонстрация», видео по кнопке', () => {
+    const { container } = render(<ArmExerciseMedia exerciseId="wrist_curl_db" />);
     const root = container.querySelector('[data-arm="arm-exercise-media"]')!;
     expect(root.getAttribute('data-source-type')).toBe('licensed');
-    expect(root.textContent).toContain('Лицензированное видео-демо');
-    expect(root.textContent).toContain('лицензированное демо (точное)');
+    expect(root.textContent).toContain('Видео-демонстрация');
+    expect(root.textContent).toContain('видео-демонстрация');
+    expect(root.textContent).not.toContain('Тип:');
+    expect(root.textContent).not.toMatch(/источник:|лицензия:/);
+    expect(root.textContent).not.toMatch(SOURCE_NAME_RE);
     const imgs = root.querySelectorAll('img');
     expect(imgs.length).toBe(2);
     for (const img of Array.from(imgs)) {
       expect(img.getAttribute('src')).toMatch(/^\/exercise-arm-media\/posters\//);
       expect(img.getAttribute('alt')).toMatch(/демо, кадр/);
+      expect(img.getAttribute('alt')).not.toMatch(SOURCE_NAME_RE);
     }
     expect(container.querySelector('[data-arm="arm-media-source-note"]')).toBeNull();
     expect(container.querySelector('[data-arm="arm-media-video"]')).toBeNull();
@@ -35,9 +43,31 @@ describe('ArmExerciseMedia: точное лицензированное демо
     expect(video).toBeTruthy();
     expect(video.getAttribute('src')).toMatch(/^\/exercise-catalog-media\//);
     expect(video.getAttribute('poster')).toMatch(/^\/exercise-arm-media\/posters\//);
-    expect(video.getAttribute('aria-label')).toMatch(/лицензированное демо/);
+    expect(video.getAttribute('aria-label')).toMatch(/видео-демонстрация/);
+    expect(video.getAttribute('aria-label')).not.toMatch(SOURCE_NAME_RE);
     fireEvent.click(screen.getByRole('button', { name: 'Скрыть видео' }));
     expect(container.querySelector('[data-arm="arm-media-video"]')).toBeNull();
+  });
+
+  it('3D-анимация (kind talktofit): заголовок «3D-анимация упражнения» и бейдж «3D-анимация», RU/EN', () => {
+    const { container, rerender } = render(<ArmExerciseMedia exerciseId="wrist_curl_bb" />);
+    const root = container.querySelector('[data-arm="arm-exercise-media"]')!;
+    expect(root.getAttribute('data-source-type')).toBe('licensed');
+    expect(root.textContent).toContain('3D-анимация упражнения');
+    expect(root.textContent).toContain('3D-анимация');
+    expect(root.textContent).not.toMatch(/видео-демонстрация/i);
+    expect(root.textContent).not.toMatch(SOURCE_NAME_RE);
+    fireEvent.click(screen.getByRole('button', { name: 'Показать видео-демо' }));
+    const video = container.querySelector('[data-arm="arm-media-video"]') as HTMLVideoElement;
+    expect(video).toBeTruthy();
+    expect(video.getAttribute('aria-label')).toMatch(/3D-анимация/);
+    expect(video.getAttribute('aria-label')).not.toMatch(SOURCE_NAME_RE);
+    act(() => setLocale('en'));
+    rerender(<ArmExerciseMedia exerciseId="wrist_curl_bb" />);
+    expect(container.textContent).toContain('3D exercise animation');
+    expect(container.textContent).toContain('3D animation');
+    expect(container.textContent).not.toMatch(/video demonstration/i);
+    expect(container.textContent).not.toMatch(SOURCE_NAME_RE);
   });
 
   it('tech_animation: собственная анимация-схема, честная пометка RU/EN, без «variant»', () => {
@@ -60,7 +90,8 @@ describe('ArmExerciseMedia: точное лицензированное демо
     const noteEn = container.querySelector('[data-arm="arm-media-source-note"]')?.textContent || '';
     expect(noteEn).toContain('not live footage');
     expect(container.textContent).toContain('Hide video');
-    expect(container.textContent).toContain('local technical animation');
+    expect(container.textContent).not.toMatch(SOURCE_NAME_RE);
+    expect(container.textContent).not.toMatch(/source:|license:/);
     expect(container.textContent).not.toMatch(/[А-Яа-яЁё]/);
   });
 

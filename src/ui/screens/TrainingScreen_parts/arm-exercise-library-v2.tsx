@@ -27,6 +27,7 @@ import {
 } from './arm-labels-ru';
 import { ArmBadge, ArmEmptyState, ArmSheet } from './arm-ui-states';
 import { ArmExerciseMedia } from './arm-exercise-media';
+import { ARM_EXERCISE_MEDIA_MAP } from '../../../data/exercise-arm-media';
 
 interface ExerciseRow {
   ex: Exercise;
@@ -299,7 +300,12 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
                   <span className="av2-label">{t('Видео-описание', 'Video description')}</span>
                   <ArmBadge tone={selected.guide.video.kind === 'licensed' ? 'ok' : 'info'}>
                     {selected.guide.video.kind === 'licensed'
-                      ? t('лицензированное демо', 'licensed demo')
+                      ? (() => {
+                          const demoKind = ARM_EXERCISE_MEDIA_MAP[selected.ex.id]?.kind;
+                          return demoKind === 'talktofit' || demoKind === 'brick'
+                            ? t('3D-анимация', '3D animation')
+                            : t('видео-демонстрация', 'video demonstration');
+                        })()
                       : t('техническая анимация', 'technical animation')}
                   </ArmBadge>
                 </div>

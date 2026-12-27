@@ -64,7 +64,7 @@ const BUNDLE_COVERAGE_TEXT = (() => {
   return (
     `Покрытие пучков движка: ${coverage.mappedBundles} из ${coverage.totalBundles} на ${ANATOMY_MUSCLE_KEYS.length} группе мышц; ` +
     `${coverage.unmappedBundles} пучков в ${coverage.unmappedGroups.length} группах без отдельного меша (${unmappedGroupIds}): ` +
-    'в open-anatomy-3d для них нет меша — на 3D не подсвечиваются и в список пучков этой вкладки не входят.'
+    'в 3D-модели для них нет меша — на 3D не подсвечиваются и в список пучков этой вкладки не входят.'
   );
 })();
 
@@ -121,7 +121,7 @@ export const BiomechanicsAnatomyPanel: React.FC<BiomechanicsAnatomyPanelProps> =
     <section
       className={rootClass}
       data-testid="biomech-anatomy-panel"
-      aria-label="Анатомия · 3D Open Anatomy (анатомическая справка, не диагноз)"
+      aria-label="Анатомия · 3D (анатомическая справка, не диагноз)"
     >
       <header className="an-head">
         <div className="an-head-main">
@@ -133,7 +133,7 @@ export const BiomechanicsAnatomyPanel: React.FC<BiomechanicsAnatomyPanelProps> =
             <span className="an-sep" aria-hidden="true">
               /
             </span>
-            <h2 className="an-title">Open Anatomy 3D</h2>
+            <h2 className="an-title">3D-анатомия</h2>
           </div>
           <p className="an-sub">
             Качественная анатомическая 3D-модель: {OPEN_ANATOMY_STATS.structures} структур ·{' '}
@@ -141,7 +141,6 @@ export const BiomechanicsAnatomyPanel: React.FC<BiomechanicsAnatomyPanelProps> =
           </p>
         </div>
         <div className="an-chips" aria-label="Параметры модели">
-          <span className="an-chip an-chip--cyan">CC BY 4.0</span>
           <span className="an-chip">статичная поза</span>
           <span className="an-chip an-chip--green">слоёв: {visibleLayerCount}/6</span>
         </div>
@@ -362,7 +361,7 @@ export const BiomechanicsAnatomyPanel: React.FC<BiomechanicsAnatomyPanelProps> =
                 Снять выбор
               </button>
             </div>
-            <div className="an-list" role="group" aria-label="Мышцы open-anatomy (русские подписи)">
+            <div className="an-list" role="group" aria-label="Мышцы 3D-анатомии (русские подписи)">
               {ANATOMY_MUSCLE_KEYS.map((key) => {
                 const on = selectedKey === key;
                 return (
@@ -386,8 +385,7 @@ export const BiomechanicsAnatomyPanel: React.FC<BiomechanicsAnatomyPanelProps> =
 
       <footer className="an-foot">
         <p className="an-attr" data-testid="anatomy-attribution">
-          Анатомия: {OPEN_ANATOMY_ATTRIBUTION_RU}. {OPEN_ANATOMY_DISCLAIMER_RU} Изменения: объединение и децимация мешей
-          (open-anatomy-3d). Модель не для диагностики и клинических решений.
+          {OPEN_ANATOMY_ATTRIBUTION_RU}. {OPEN_ANATOMY_DISCLAIMER_RU} Модель не для диагностики и клинических решений.
         </p>
         <p className="an-attr" data-testid="anatomy-bundle-coverage">
           {BUNDLE_COVERAGE_TEXT}

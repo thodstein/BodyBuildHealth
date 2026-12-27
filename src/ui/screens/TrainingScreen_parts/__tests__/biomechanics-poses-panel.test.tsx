@@ -221,9 +221,10 @@ describe('BiomechanicsPosesPanel — разметка, тексты и гран�
     expect(disclaimer).toContain('обратитесь к врачу');
 
     const source = screen.getByTestId('bp-source-note').textContent ?? '';
-    expect(source).toContain('BODYBUILDING-POSES-DETECTION');
+    expect(source).toContain('референсного прототипа');
     expect(source).toContain('не судейские нормы');
     expect(source).toContain('скрининговая эвристика');
+    expect(source).not.toMatch(/BODYBUILDING-POSES-DETECTION|guilhermegobbo|github|https?:\/\//i);
 
     // Пустая сцена: подсказка и плейсхолдер вердикта.
     expect(screen.getByTestId('bp-stage-empty').textContent).toContain('Загрузите фото или включите камеру');
@@ -1149,8 +1150,9 @@ describe('BiomechanicsPosesPanel — экспорт результата JSON/CS
     expect(payload.criteria[0].severity).toBe('ok');
     expect(payload.warningsRu).toEqual([]);
     expect(payload.tipsRu.length).toBeGreaterThan(0);
-    expect(payload.sourceNoteRu).toContain('BODYBUILDING-POSES-DETECTION');
+    expect(payload.sourceNoteRu).toContain('референсного прототипа');
     expect(payload.sourceNoteRu).toContain('не судейская оценка');
+    expect(payload.sourceNoteRu).not.toMatch(/BODYBUILDING-POSES-DETECTION|guilhermegobbo|github/i);
     expect(payload.disclaimerRu).toContain('не судейская оценка');
     expect(payload.disclaimerRu).toContain('не медицинская диагностика');
   });

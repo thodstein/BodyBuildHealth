@@ -1643,8 +1643,8 @@
    "ref": "912",
    "image": "jefit/912.gif",
    "variant": true,
-   "note": "JEFIT High Snatch — высокая стойка (high hang)",
-   "noteEn": "JEFIT High Snatch (high hang variant)"
+   "note": "высокая стойка (high hang)",
+   "noteEn": "high hang variant"
   },
   "hindu_pushup": {
    "kind": "musclewiki",
@@ -2294,8 +2294,8 @@
    "ref": "1270",
    "image": "jefit/1270.gif",
    "variant": true,
-   "note": "JEFIT Machine Inner Chest Press — сведение в конечной точке; дуга не декларирована",
-   "noteEn": "JEFIT Machine Inner Chest Press — converges at lockout; arc not specified"
+   "note": "сведение в конечной точке; дуга не декларирована",
+   "noteEn": "converges at lockout; arc not specified"
   },
   "machine_decline_press": {
    "kind": "talktofit",
@@ -2571,8 +2571,8 @@
    "ref": "barbell-pin-press",
    "video": "brick/barbell-pin-press.mp4",
    "variant": true,
-   "note": "высота упоров варьируется (Brick pin press)",
-   "noteEn": "pin height varies (Brick pin press)"
+   "note": "высота упоров варьируется",
+   "noteEn": "pin height varies"
   },
   "pinwheel_curl": {
    "kind": "talktofit",
@@ -3634,8 +3634,8 @@
    "ref": "staggered_pushup_bili",
    "video": "clip/staggered_pushup_bili.mp4",
    "variant": true,
-   "note": "offset push-up (одна рука на возвышении; близкий вариант), Bilibili отдаёт 360P",
-   "noteEn": "offset push-up (one hand elevated; close variant), Bilibili serves 360P"
+   "note": "offset push-up (одна рука на возвышении; близкий вариант)",
+   "noteEn": "offset push-up (one hand elevated; close variant)"
   },
   "standing_calf": {
    "kind": "namnq",
@@ -4021,8 +4021,8 @@
    "kind": "clip",
    "ref": "y_t_w_l_bili",
    "video": "clip/y_t_w_l_bili.mp4",
-   "note": "Bilibili отдаёт 360P (выше качество без входа недоступно)",
-   "noteEn": "Bilibili serves 360P (higher quality requires login)"
+   "note": "YTWL (вариация)",
+   "noteEn": "YTWL (variant)"
   },
   "yates_row": {
    "kind": "talktofit",
@@ -4190,8 +4190,8 @@
    "attribution": "Brick — brickgym.app (3D exercise animation; no watermark)"
   },
   "clip/axle_press_rt.mp4": {
-   "bytes": 347626,
-   "sha256": "8e65eb4eff4570c4625aa24fa8160e5276648a21a1e023c67ee286b98602e90d",
+   "bytes": 365242,
+   "sha256": "f9f569a1bb0071177340459ed986767f983414aceb38333a0197bd1188b0b28a",
    "kind": "clip",
    "width": 854,
    "height": 480,
@@ -4203,8 +4203,8 @@
    "attribution": "Rutube: «Жим акселя 100х10 2015-04-21» — Тренировки для силы и гибкости (реальный фрагмент 34–42 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/back_lever_tuck_bili.mp4": {
-   "bytes": 951415,
-   "sha256": "c84ea9fe52c2ca4b02e081032650de048b6364ef180853427f51627b96f51135",
+   "bytes": 1027354,
+   "sha256": "bf323bdd19401eac3d289eff81b7a0f010e7f92a97b8bea5efba5b35c6d92e20",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4216,8 +4216,8 @@
    "attribution": "Bilibili: «【街健动作库】不用练就能会的神技：团身后水平 好用但是大部分人觉得很简单» (реальный фрагмент 86–94 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/banded_distraction_bili.mp4": {
-   "bytes": 733393,
-   "sha256": "766ad0e781c9f491c1fa183c3f637943a64a5e0181e8df35845bfbd2afd16e59",
+   "bytes": 768974,
+   "sha256": "4dc9c3250e710aa17b374a72629f3f8aae81b19973f3a4782f58b17873e48812",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4229,8 +4229,8 @@
    "attribution": "Bilibili: «Banded Hip Distraction» — 干啥啥不行学啥啥不会 (реальный фрагмент 41–48.0 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/batwing_row_bili.mp4": {
-   "bytes": 464329,
-   "sha256": "6df608b3c0c3fcd5912454b0b543da85ea748aa2a4dc4234501f663466c907fd",
+   "bytes": 472793,
+   "sha256": "ed8848d486a61eab2387553fbc93102ae67b058d433997d9b051071136f0b437",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4242,8 +4242,8 @@
    "attribution": "Bilibili: «上斜板哑铃划船 Chest Supported Incline Dumbbell Row» — 春红体能教练; watermark OPEX Exercise Library (реальный фрагмент 0.6–11.2 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/bear_complex_bili.mp4": {
-   "bytes": 1994099,
-   "sha256": "592a6bb4a080e41e5bceae32fc32e13afc456dc169619070237739e6121e9c37",
+   "bytes": 1999021,
+   "sha256": "d08326b6cdcb8c6afb1bfc947f9056941ea4f73cc9663b01ba2678ed5f920c39",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4255,8 +4255,8 @@
    "attribution": "Bilibili: «4种杠铃复合训练 增肌燃脂皆可用 | 中文字幕 | MikeRashid | DYGREAT» — DYGREAT; watermark DYGREAT (реальный фрагмент 338–348 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/behind_neck_jerk_ok.mp4": {
-   "bytes": 1692582,
-   "sha256": "bbd4c6b360342d07c4294f74bc33a9521f2a0b636e8dde3b2fb2597f1f5a3661",
+   "bytes": 1708513,
+   "sha256": "4d48824c851aecca275b727f84bfc9b853482377bfb980d5127c4cdc7f26d53f",
    "kind": "clip",
    "width": 1080,
    "height": 1080,
@@ -4268,8 +4268,8 @@
    "attribution": "OK.ru: «толчок из-за головы 55 на 3 раза» (реальный фрагмент 8–16 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/bridge_walkout_bili.mp4": {
-   "bytes": 800237,
-   "sha256": "c1156145e1c5f20a7930ea6f6e2dd3a037810d3a0f5518542f5da8245a9adc17",
+   "bytes": 881249,
+   "sha256": "9f7c055fa45d6bce0813be74eb63e537661d820bc0ca4dd10269a96d4927e5df",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4281,8 +4281,8 @@
    "attribution": "Bilibili: «臀桥行走» (реальный фрагмент 46–54.0 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/broad_jump_banded_rt.mp4": {
-   "bytes": 588854,
-   "sha256": "94fd22f1c29c34bb8f8f32753f87181b386f1aa3927f4b80309192b10a90cb17",
+   "bytes": 638971,
+   "sha256": "658acb54ce29976c73d70191cffc918be83fc889b4120847fdda903b2e93037a",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4307,8 +4307,8 @@
    "attribution": "Rutube: «Ягодичный мост в блоке» — usova_pro_sport (реальный фрагмент 10–18 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/car_deadlift_side_scl.mp4": {
-   "bytes": 1737599,
-   "sha256": "c82e6918fe80960e554b6824984824991945fd97885cae2c8c34ed5c5997f4a1",
+   "bytes": 1531396,
+   "sha256": "db53506922681af341eadcf58d9ab818019b53a7c7cc6134911f449e9e0c4dcf",
    "kind": "clip",
    "width": 854,
    "height": 480,
@@ -4320,8 +4320,8 @@
    "attribution": "Rutube: «Российский этап Strongman Champion League «Богатыри мира» в Петрозаводске» — Смартфоны для всех (реальный фрагмент 37.5–45.5 с, без звука; атрибуция сохранена)"
   },
   "clip/circus_db_medley_bili.mp4": {
-   "bytes": 1206354,
-   "sha256": "89396f5ff9a1836c61c5169b75cd13432cb3554a9302398dce2f248433394f98",
+   "bytes": 1441289,
+   "sha256": "7663d14cdfe347a3000285ad2d4fb39b2161c1ede3417757f0cec65bd7b500aa",
    "kind": "clip",
    "width": 720,
    "height": 1280,
@@ -4333,8 +4333,8 @@
    "attribution": "Bilibili: «现役国服第一，历史国服第一，马戏团哑铃上举» (реальный фрагмент 25–33 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/clean_segment_bili.mp4": {
-   "bytes": 375659,
-   "sha256": "051e8768eb92d0b70244d79b13e9d9a1ae86f6670cf143fa5c807a434e8fc924",
+   "bytes": 346954,
+   "sha256": "9805d5fac07443d438fbe60bf44da1b843690a93b1a3823224ea606265a5b56d",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4346,8 +4346,8 @@
    "attribution": "Bilibili: «翻站、实力翻站、翻站组合、三阶段翻站-教学视频» — 大力士终结版; watermark CrossFit 中国 (реальный фрагмент 93.2–101 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/clean_volume_pull_rt.mp4": {
-   "bytes": 522037,
-   "sha256": "340f75011677797c19706f53a90ca5bd614ec5d4d309c8e0f487307c4bdf7180",
+   "bytes": 672330,
+   "sha256": "6f308aeff9a4eb07eaaa5fe77e71a23f2d082ccde6e56d203d2681ab6f351ad2",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4359,8 +4359,8 @@
    "attribution": "Rutube: «Clean PULL / weightlifting» — Спортивный Фрагмент (реальный фрагмент 24–32.0 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/curl_21s_bili.mp4": {
-   "bytes": 2629470,
-   "sha256": "066373ba35752047b38b5625dc11fff8728ebdc4b161decb43ce0e8c07ef65ba",
+   "bytes": 2281015,
+   "sha256": "369acb473ae18b41b7f86e9d65adc36b952e39ad29036ab9c417a6e0393e7678",
    "kind": "clip",
    "width": 1016,
    "height": 720,
@@ -4372,8 +4372,8 @@
    "attribution": "Bilibili: «挑战21响礼炮轰炸二头肌！» — Rockywu健美圈 (реальный фрагмент 52–62 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/dead_bug_oh_rt.mp4": {
-   "bytes": 517994,
-   "sha256": "e330803bc6f83e3291737370270986110a3ab889a3185314d8e30fa995c9d3fc",
+   "bytes": 556458,
+   "sha256": "166e194bdaa3337c2ca0b89cc00aa7ccd898fc4ba3c329eb0d8fe5c58605b437",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4385,8 +4385,8 @@
    "attribution": "Rutube: «Мертвый жук с резиной на прямых руках из-за головы (динамика ногами)» — Евгений Богачёв || evotraining (реальный фрагмент 4–12 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/deadlift_hold_rt.mp4": {
-   "bytes": 194891,
-   "sha256": "fe339c38de3f976b071a9a96f2db70f3b3c7f26703a4cf4f044dbc6dc5059f7a",
+   "bytes": 196843,
+   "sha256": "ee9dfaf88a6aed8f611f7aaaa744969b798f45c72ec4fe402e066e1eea65c7d8",
    "kind": "clip",
    "width": 270,
    "height": 480,
@@ -4411,8 +4411,8 @@
    "attribution": "Rutube: «Рывок из ямы ENG SUB/ Deficit Snatch» — Фитнес для всех возрастов (реальный фрагмент 36–44.0 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/depth_jump_lateral_bili.mp4": {
-   "bytes": 455955,
-   "sha256": "4eccfd0c843f8225e48c467a9366d45c013afab677b0949e1e1296ba83c58c3e",
+   "bytes": 430871,
+   "sha256": "5fe039b4b90971dbcaf7e7c11d5129307b68842b04d5c0b5b1eaba49fd58b04c",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4424,8 +4424,8 @@
    "attribution": "Bilibili: «5-4 侧向单腿箱式跳» — 创客小D (реальный фрагмент 6–14 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/drop_snatch_rt.mp4": {
-   "bytes": 497177,
-   "sha256": "ede2d0336534e9c0540b4bb0d81532e24c68d4bb01d5ed166843a067d214f8b7",
+   "bytes": 571793,
+   "sha256": "17a2aa6e4dcf9caef6950afc7bbe382f1a30b1439faaa73fa21fc8bf2ea9a406",
    "kind": "clip",
    "width": 854,
    "height": 480,
@@ -4437,8 +4437,8 @@
    "attribution": "Rutube: «Snatch high pull to overhead+Drop Snatch 110 lb (Протяжка рывковая+уходы 50 кг.)» — Электро-Туризм (реальный фрагмент 6–14.0 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/floor_tricep_extension_rt.mp4": {
-   "bytes": 861706,
-   "sha256": "f75852b3499e259264fc4db034ec9dea2cd5855b3bd232da925331726aeb466b",
+   "bytes": 995303,
+   "sha256": "43119b5683db564ded7344d58a6c2f227c17a3e91cc0c18a70feee0e488da592",
    "kind": "clip",
    "width": 1280,
    "height": 592,
@@ -4463,8 +4463,8 @@
    "attribution": "Rutube: «FRONT LEVER: 2. Tuck front lever (Передний вис в группировке)» — INSPIRE тренируйся с умом (реальный фрагмент 18–27 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/front_rack_hold_bili.mp4": {
-   "bytes": 397664,
-   "sha256": "9c265bff68d0512d03984d1da71fb7bb2e0d98aa9cb9c3b17f762de22863b767",
+   "bytes": 384994,
+   "sha256": "4ea1c5c5bbbf8ac94101dd0430244f5f0f67090b331ca738cafaffde466f4aff",
    "kind": "clip",
    "width": 480,
    "height": 854,
@@ -4489,8 +4489,8 @@
    "attribution": "Rutube: «Фронтальный присед с паузой внизу на 2 сек. 100 на 3» — Числовая игра (реальный фрагмент 3–11.0 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/hack_squat_ham_bili.mp4": {
-   "bytes": 387549,
-   "sha256": "9eadc0de11b2ba368ca42bbb6e7f45bec8fef57ad541d9a7d83c7e9e5b812fa2",
+   "bytes": 446645,
+   "sha256": "3c415d56bbe67e40cf68cfc03cdfdc72639bf8de5b2b4d4117140c2c9a7dc743",
    "kind": "clip",
    "width": 720,
    "height": 1280,
@@ -4502,8 +4502,8 @@
    "attribution": "Bilibili: «哈克翘臀不粗腿｜哈克详解，看这一篇就够了» (реальный фрагмент 430–438 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/heaving_balance_rt.mp4": {
-   "bytes": 387423,
-   "sha256": "139503fa488bf1462d91954415a582d3a672d37859b5b37f4508bb2b6d9947df",
+   "bytes": 434230,
+   "sha256": "5134c9869118d343464babe712286f585e4371373f45dd6e0042ef0ab3a3de7d",
    "kind": "clip",
    "width": 854,
    "height": 480,
@@ -4541,8 +4541,8 @@
    "attribution": "OK.ru: «Рывок от бёдер .работа на технику.» (реальный фрагмент 42–50 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/kb_suitcase_deadlift_bili.mp4": {
-   "bytes": 555944,
-   "sha256": "5bea329fff793e7d891b904204d43ab710f79ffdcbb6b8985a6b44c7a84c7264",
+   "bytes": 612614,
+   "sha256": "da14527752a9b935d866c8f3e4db175fad8eca486fda532859e4a3969a39eba6",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4554,8 +4554,8 @@
    "attribution": "Bilibili: «单臂壶铃硬拉» (реальный фрагмент 4–12.0 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/klokov_press_rt.mp4": {
-   "bytes": 525219,
-   "sha256": "bece01ce8fb8a4e1b71b1a9b11ae3801c2107c48b904be1aa6494a0f1eff078b",
+   "bytes": 541332,
+   "sha256": "28436dc8edd4c99360a8848ff3691bd7bd885b3d7abf2534775359645f9abfa1",
    "kind": "clip",
    "width": 576,
    "height": 720,
@@ -4567,8 +4567,8 @@
    "attribution": "Rutube: «Дмитрий Клоков, жим из-за головы рывковым хватом, 152,5 кг» — Тренировки на Золотую Медаль (реальный фрагмент 2–10 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/koklyaev_keg_toss_vk.mp4": {
-   "bytes": 2972094,
-   "sha256": "3371527e1e03b7787b083d2dbcf2b0277302ce96d06d52053ff74ecaadd92688",
+   "bytes": 2325717,
+   "sha256": "c2f134668fac52cff57a7459d7bb53a744405f87fae46dea8c43d292b988825d",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4580,8 +4580,8 @@
    "attribution": "VK Video: «2010 Keg Toss- Mikhail Koklyaev - World's Strongest Man» — Gevorg Vardanyan (VK Video) (реальный фрагмент 56.0–65.05 с, без звука; атрибуция сохранена)"
   },
   "clip/kroc_row_bili.mp4": {
-   "bytes": 828403,
-   "sha256": "95a844cd04d0ea4fc7bddbf02d0a8479aef432cb37457f0e77d3d0560f8960f0",
+   "bytes": 904844,
+   "sha256": "8af1522372cb95acb59b8484f493b300934926c91abc84f76bdf4c89efc37a63",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4593,8 +4593,8 @@
    "attribution": "Bilibili: «【Bodybuilding.com】Kroc划船发明者教你练背» — --XHJ--; watermark Bodybuilding.com (реальный фрагмент 628–634 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/l_sit_rings_bili.mp4": {
-   "bytes": 1306145,
-   "sha256": "e9124ea0c06ffdc65c39a217172c129d788f6748a8aa389c19ad314ed055ca3c",
+   "bytes": 1268797,
+   "sha256": "945cf335a36a2d00e15ac5c7ef1f24d6bb3581155186d60d97e6cc2c3c830d6d",
    "kind": "clip",
    "width": 720,
    "height": 1280,
@@ -4632,8 +4632,8 @@
    "attribution": "Rutube: «жим ногами низкая постановка ног» — Спортивный Компонент (реальный фрагмент 30–38 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/low_block_clean_bili.mp4": {
-   "bytes": 1144714,
-   "sha256": "825fcff527dd73972d049499f103dad87ea2bed6bf126b6af7d2827070712b14",
+   "bytes": 1224306,
+   "sha256": "9dfbfe936ad510b9ff782dfa32566baca728a207703336534700b3ff12a7d3ca",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4645,8 +4645,8 @@
    "attribution": "Bilibili: «垫铃高翻110kg» (реальный фрагмент 36–44.0 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/lu_raise_rt.mp4": {
-   "bytes": 353222,
-   "sha256": "8ff5536250a02816115f3b80b3d095e890a8d8ef22ae2bf1d8f6b3be1f84683b",
+   "bytes": 415158,
+   "sha256": "3050f10988c5a746a2702f7dac03f0901e9daa09dfffa9adcfe2b016a374d3eb",
    "kind": "clip",
    "width": 640,
    "height": 360,
@@ -4658,8 +4658,8 @@
    "attribution": "Rutube: «Lu Raises» — Звездный стиль (реальный фрагмент 0–10.0 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/manhood_stone_overbar_ia.mp4": {
-   "bytes": 1052453,
-   "sha256": "55c987c2fde3d56438731b4559f34a1f448b5fc99090f2fdfbfbe394b7f3be5c",
+   "bytes": 948027,
+   "sha256": "129c83f8ae3f85c98838d51146e85ab9207ac22af3cb5b6eec56abb7ce2ae845",
    "kind": "clip",
    "width": 1280,
    "height": 540,
@@ -4671,8 +4671,8 @@
    "attribution": "Internet Archive: «2017 Arnold Strongman Classic — Manhood Stone (Rogue Record Breakers)» — Internet Archive (archive.org/details/2017ArnoldStrongmanClassicWeightOverBar4K) (реальный фрагмент 35.5–42.5 с, без звука; атрибуция сохранена)"
   },
   "clip/muscle_clean_rt.mp4": {
-   "bytes": 302597,
-   "sha256": "32bf5c2671c1eca6abf7b3469cba8db5a3eb059d5ba3adb62b3e99a551e376ea",
+   "bytes": 294352,
+   "sha256": "fe476f5d6618613e00c344c97a39e722206c04b5fc9106e3e65e818b277cbf77",
    "kind": "clip",
    "width": 854,
    "height": 480,
@@ -4697,8 +4697,8 @@
    "attribution": "OK.ru: «Тяга до колен с паузой 190 16.03.2019» (реальный фрагмент 2–10 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/pause_pull_rt.mp4": {
-   "bytes": 525323,
-   "sha256": "7878125560aa4fcb971c91e368e46ff7ec9ff2cc6bdb8f54d6fb9de5ae7a8689",
+   "bytes": 563880,
+   "sha256": "189a2dacba9ed0ad808a91adff5fd36b5e234a7240f1dbf3f11c6f6e5bf8f607",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4710,8 +4710,8 @@
    "attribution": "Rutube: «Рывковая тяга с паузой у колена» — Paused snatch pull» (реальный фрагмент 4–12 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/pause_snatch_ok.mp4": {
-   "bytes": 402742,
-   "sha256": "85cf503af1f089e3da2cf24989b3861e77b539ed66df73c545efef532864bcb4",
+   "bytes": 424907,
+   "sha256": "7204b90ced728f53f4a3d7825dc605a09070a182620a9dd56eaed597336f5dd1",
    "kind": "clip",
    "width": 480,
    "height": 480,
@@ -4723,8 +4723,8 @@
    "attribution": "OK.ru: «Дмитрий Клоков Рывок с паузой - 200 кг !!!» (реальный фрагмент 2–10 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/pl_bench_stop_rt.mp4": {
-   "bytes": 874219,
-   "sha256": "45f14c856dee875232c66ca37b31f9a1ee708dab21e93ec38232e056e3a0cf5b",
+   "bytes": 991103,
+   "sha256": "75bf70c96973bba669422424da3ed4bca614a78d01bd15c1580e6d4f13907da2",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4775,8 +4775,8 @@
    "attribution": "Rutube: «Боковая планка с подъемом ноги EfimovTRANING4» — EfimovTRANING4 (реальный фрагмент 40–48.0 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/plank_walkout_rt.mp4": {
-   "bytes": 645575,
-   "sha256": "7fdc6a619d561e0f302c297f346ac79a43b845788ecf8a74a2a54946c6043443",
+   "bytes": 649583,
+   "sha256": "6ccfab52b06d99eeb77a2da973e3b441b111dbf689f04cffd8d2fb0e8cafc0c3",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4788,8 +4788,8 @@
    "attribution": "Rutube: «Шагающая планка» — Живи! Тренировки дома (реальный фрагмент 3–11 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/prone_iyt_raise_bili.mp4": {
-   "bytes": 585969,
-   "sha256": "9f8fe2e241a16f65b5edda2be40d41163e63ea2749b96625c89d355db32cbe88",
+   "bytes": 697258,
+   "sha256": "6def4964484ac670ee1e6906564d8666ea12ccda5896f87407cf8be5a41c58b9",
    "kind": "clip",
    "width": 720,
    "height": 1280,
@@ -4827,8 +4827,8 @@
    "attribution": "Rutube: «Typewriter pull ups» — Эрик Мамлеев (реальный фрагмент 8–17 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/resistance_pushup_ok.mp4": {
-   "bytes": 648609,
-   "sha256": "1c0879ad2c1f099ccb3c47a951d46af8f71101511d067468198a044f1b26d053",
+   "bytes": 783382,
+   "sha256": "7f51adaa6dde08fa7e60619eb3bbc3e68e03c91902eb2ab3b15587d9207e23fb",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4879,8 +4879,8 @@
    "attribution": "Rutube: «Бросок сэндбэга через голову: техника выполнения» — ТВОЙ ТРЕНЕР: энциклопедия фитнеса (реальный фрагмент 114–122 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/segment_snatch_bili.mp4": {
-   "bytes": 542381,
-   "sha256": "bc3711c944794c5a953ef88003a375322e6d14943070bd9fa4218ee35de7649b",
+   "bytes": 513285,
+   "sha256": "ddd4f37c8c80993631b2ddc7a5995568168b1a9a5140d50b71d11b0cb3d6a326",
    "kind": "clip",
    "width": 720,
    "height": 1142,
@@ -4905,8 +4905,8 @@
    "attribution": "Rutube: «трюк с кувалдой 10 кг 22 lbs sledgehammer man lever» — Домашние инновации: технологии и умные помощники (реальный фрагмент 40–48.0 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/snatch_pause_knee_ok.mp4": {
-   "bytes": 720252,
-   "sha256": "2ef8d72aafdcddc47d48efd8b857f89f8cca48dd51d57c9fdf74f341f604e82b",
+   "bytes": 878831,
+   "sha256": "d5502a8ba2d7d5654283a226a37697b74fb1eeecdd3d260757df9769ad637831",
    "kind": "clip",
    "width": 720,
    "height": 720,
@@ -4918,8 +4918,8 @@
    "attribution": "OK.ru: «Дмитрий Клоков рывок с паузой - 170 кг» (реальный фрагмент 2–10 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/snatch_push_press_ok.mp4": {
-   "bytes": 2364083,
-   "sha256": "2a74c252e960b0e59456e22afe030b2d8b9b03229b4c113a6f754de18c2ffdd1",
+   "bytes": 2294066,
+   "sha256": "0375cbbd8e9d334f96e76e9b9610b13c50b6baed6c31079133a0b7c76d8bb719",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4944,8 +4944,8 @@
    "attribution": "Rutube: «Жим Соца (базовая и облегченная версии) / Sots press» — Быстрые упражнения для укрепления спины и пресса (реальный фрагмент 16–24 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/spiderman_plank_rt.mp4": {
-   "bytes": 538259,
-   "sha256": "3eb788b79bba5c296ccfd0f29c4f3625b9535f6b709e1002cbfc4982af32bc57",
+   "bytes": 583340,
+   "sha256": "c7df5f4e81cd06c6e225c0bb947ed43f11ac655ce263e74fafc005080e16a6f3",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -4970,8 +4970,8 @@
    "attribution": "Rutube: «Присед Андерсона» — Евгений Богачёв || evotraining (реальный фрагмент 40–48 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/squat_ssb_bili.mp4": {
-   "bytes": 902597,
-   "sha256": "489a73e874726ac0d9d5f54cf054446da9903a591235bcc1edc3b50f58e6a8a9",
+   "bytes": 844366,
+   "sha256": "34f3e40a8d2604f5fef25164badd8d6547682f7d8c56b46690039401a888e0e6",
    "kind": "clip",
    "width": 720,
    "height": 720,
@@ -4983,8 +4983,8 @@
    "attribution": "Bilibili: «安全杆深蹲 SSB Squat» — 抬杠俱乐部 (реальный фрагмент 37–45.0 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/squat_tempo_bili.mp4": {
-   "bytes": 630845,
-   "sha256": "f6d8facae5edfcf3cc2e8cdaa94375499a07e1e107f07fdf746dec0d97d07c6d",
+   "bytes": 661710,
+   "sha256": "2f876f0c5e2c8f34a2ce3ca73d2b1ab9e8f97e71e539529fa9bcbe9d4e12c517",
    "kind": "clip",
    "width": 640,
    "height": 1280,
@@ -4996,8 +4996,8 @@
    "attribution": "Bilibili: «Agata｜Tempo Squat 学习一下» (реальный фрагмент 4–12 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/staggered_pushup_bili.mp4": {
-   "bytes": 235633,
-   "sha256": "0662e09821d61f87e55c1c620356ff5846696f73a7495ca5cc311df1a2f5942c",
+   "bytes": 235960,
+   "sha256": "0e1e358448d5396c5bc2bcd2928dc89599000afb3c4f6d01b534b0e58c4e0b98",
    "kind": "clip",
    "width": 640,
    "height": 360,
@@ -5009,8 +5009,8 @@
    "attribution": "Bilibili: «单侧垫高俯卧撑 Offset Push Up» — 火星Marszhhx (реальный фрагмент 8–16 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/stone_shoulder_asc_ia.mp4": {
-   "bytes": 1175955,
-   "sha256": "93d33f35c14c1633bb18dc468febd0d0d6199f23f076b4c9a5af9ab72ab9f34b",
+   "bytes": 1124429,
+   "sha256": "7d50519f93abe8c188d56adcc5a48636284df6acfd610fb9cccab4fa9a2ae73c",
    "kind": "clip",
    "width": 960,
    "height": 540,
@@ -5022,8 +5022,8 @@
    "attribution": "Internet Archive: «2024 ARNOLD STRONGMAN CLASSIC DAY 2 FULL EVENT — Event 5 Stone Medley» — Internet Archive (archive.org/details/2024-03-02-10-25-22) (реальный фрагмент 5:16:27–5:16:36 (18987–18996 с стрима), без звука; атрибуция сохранена)"
   },
   "clip/tall_clean_bili.mp4": {
-   "bytes": 846028,
-   "sha256": "6f9492454c3ffa488c285044eb56f87c61de21570d2561ea4c0843ccfdfa1259",
+   "bytes": 858980,
+   "sha256": "10b5aab55c9bd1e958e7c9429b18b85ae6c9a8358ed93ea7461ca60dd9678f99",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -5035,8 +5035,8 @@
    "attribution": "Bilibili: «直腿翻有效提升的高翻下翻，出肘速度发力路线！» (реальный фрагмент 33–41 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/tall_jerk_rt.mp4": {
-   "bytes": 342315,
-   "sha256": "685042dac9cbc204c6a9e4234e0ae49fc5767f81c89bfdd0956f9a66415cddc7",
+   "bytes": 411826,
+   "sha256": "3a88eb2d8ea8d7074fd8a6d8a5dac0a2f433f90ff260296c762866abbc292728",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -5048,8 +5048,8 @@
    "attribution": "Rutube: «Tall jerk» — Healthy Hustle (реальный фрагмент 8–16.0 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/tall_snatch_rt.mp4": {
-   "bytes": 1794049,
-   "sha256": "3159df1e1dc3e20801ff7c296be06f1ddd4c388e566f25e81715144a2c8b0605",
+   "bytes": 2123191,
+   "sha256": "16989b562b697d8ea6f75775fa58c170ca664161e94466db41fb15b9c39f62d0",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -5061,8 +5061,8 @@
    "attribution": "Rutube: «How To: Tall Snatch» — Hot Sports News Now (реальный фрагмент 76–84 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/tempo_squat_bili.mp4": {
-   "bytes": 837501,
-   "sha256": "e84c12fc81eddca47fc4f25191c9c07addecfa7c506833e33b1cd5ff21e2f729",
+   "bytes": 881733,
+   "sha256": "1456fe05d7aa8cce60863ce310d9abf929fbca4fbf68784a8237080707b21040",
    "kind": "clip",
    "width": 720,
    "height": 1280,
@@ -5074,8 +5074,8 @@
    "attribution": "Bilibili: «Tempo Squat 得宝深蹲» (реальный фрагмент 14–22 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/truck_pull_tula.mp4": {
-   "bytes": 1473273,
-   "sha256": "a5a0d04062a9872040c0f8e15c99bc6f52bd0180d6296ee76df9dcb07f1be58e",
+   "bytes": 1256006,
+   "sha256": "af5e4c557402bd7e24c6a1ad04df86d3502b27f8c13acda006cc0bfec06f3f85",
    "kind": "clip",
    "width": 848,
    "height": 480,
@@ -5087,8 +5087,8 @@
    "attribution": "Rutube: «Силачи-экстремалы протащили на себе 15-тонную фуру» — телеканал «Первый Тульский» (реальный фрагмент 6.5–14.5 с, без звука; атрибуция сохранена)"
   },
   "clip/viking_press_rt.mp4": {
-   "bytes": 695400,
-   "sha256": "d9e00b3c937f992980fa51648b004e52f4d9ef339789570ef40f8be52543ba32",
+   "bytes": 716893,
+   "sha256": "f1f851939a97062fcec9996346c2b5581860741c3657fd061b0c7acaaab39fae",
    "kind": "clip",
    "width": 640,
    "height": 360,
@@ -5100,8 +5100,8 @@
    "attribution": "Rutube: «Жим Викинга .Жим в тренажере стоя.120-140-160 кг» — Тренировки ЗОЖ: путь к гармонии (реальный фрагмент 16–24.0 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/wall_jump_bili.mp4": {
-   "bytes": 510802,
-   "sha256": "01da7d6e421e63cf7675bb80193496acce4ef98826042c1cdf1d81fe03b3b8f7",
+   "bytes": 504192,
+   "sha256": "e1965617b29f1a1eff6862082a6ba8a1883201f9828f4843b03320c2eaff0fd2",
    "kind": "clip",
    "width": 720,
    "height": 1280,
@@ -5113,8 +5113,8 @@
    "attribution": "Bilibili: «平时可以选择多练习侧面摸墙» — 公考体测前教练 (реальный фрагмент 0.8–6.5 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/wall_slide_bili.mp4": {
-   "bytes": 473558,
-   "sha256": "d26058b7410479e5cb64d9afd135116eeee4982eb1d4c16bdb0308567182580a",
+   "bytes": 485607,
+   "sha256": "c155f862a53708b69dcf9928e794357e15b1b9f866d930c2165739f72cd71c7a",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -5126,8 +5126,8 @@
    "attribution": "Bilibili: «Wall Slide» — 寅目 (реальный фрагмент 13–21 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/well_squat_rt.mp4": {
-   "bytes": 186215,
-   "sha256": "f796bafbdf656e1ba6344247603d649848ea7fb149cf618c45d8073eceb83645",
+   "bytes": 188081,
+   "sha256": "72c1293243a1264e6131060d725dc90893eadfb5ae02d74be8f252905d71e31c",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -5230,8 +5230,8 @@
    "attribution": "JEFIT — jefit.com (exercise 956; © JEFIT; personal use; без watermark)"
   },
   "musclewiki/band-band-bench-press-front.mp4": {
-   "bytes": 229915,
-   "sha256": "b8fe59a53597c38cd861fac37b14c611114183f3003a546aaaffaba04b54ec69",
+   "bytes": 267997,
+   "sha256": "5907c4191708b636690eef2d194c5fbf7bdcf9a41bde2c3c85d6ae1138075be6",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5243,8 +5243,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/band-band-pull-apart-front.mp4": {
-   "bytes": 338740,
-   "sha256": "5af136097b8368b2ff06f5e1693bef6b42399eb3b6bbd77e93d6aa8b39c4a336",
+   "bytes": 318581,
+   "sha256": "7118d9b0a11b53851ef88bfdd8eb6869b113d63d56618cf2cf2d88245cae66d1",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5256,8 +5256,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/band-band-row-front.mp4": {
-   "bytes": 505947,
-   "sha256": "0f375abe8e50e7198a90e280188c5fb1db00537f265a32b0f7f21e235494ff20",
+   "bytes": 595891,
+   "sha256": "2a118662c55bde1f8dc990ba50ed7aa9095dc1634c7c5c12da806f2c1bbb7bc7",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5269,8 +5269,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/band-band-spanish-squat-side.mp4": {
-   "bytes": 595414,
-   "sha256": "bc14f3d10f17d166b2c00596a77af5534b891c0cb369c5fa7e76c9f03baff7d0",
+   "bytes": 544135,
+   "sha256": "1028242d545dcf8fdbfdd3d0551395f68d028205e4abb1110f002fdd0a73e2bf",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5282,8 +5282,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/band-mini-band-jump-squat-front.mp4": {
-   "bytes": 510956,
-   "sha256": "b10d75e9d0be756e16dabfe74f7e4674d652debf9879191f1307bad96f4cd6da",
+   "bytes": 619150,
+   "sha256": "a2ad77aca0257ead21ac156dcc56dae939e8e2751df7a62d5a60da1ed7945923",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5295,8 +5295,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/band-mini-band-squat-front.mp4": {
-   "bytes": 429573,
-   "sha256": "d7d4b0ad62da3c36d52c1ec4f3565dc7e3d866d9e5e107d7e503ba65a00b7d84",
+   "bytes": 505085,
+   "sha256": "feb3aa5f70fc81daded6047426485dde238991f7aa61be5adee7d59c84f7441a",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5308,8 +5308,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/band-mini-band-tricep-pushdown-side.mp4": {
-   "bytes": 146309,
-   "sha256": "38f3d4d601365cb0950a7ba394781d46eec5e8af1a8bc330a178f566d3594648",
+   "bytes": 175192,
+   "sha256": "db4b13336cba3612fed02c649329de1f51444c06cdfdc860a94e99b83539b9c0",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5321,8 +5321,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/band-pushup-side.mp4": {
-   "bytes": 712883,
-   "sha256": "c7a28959a337187516a6fd860db4f3985077221c64480b20df1fa126bf36e83e",
+   "bytes": 1575942,
+   "sha256": "eb21701c234a8637488f2f5c35585e1fb176952024ceede137b70b1144e6ca1f",
    "kind": "musclewiki",
    "width": 1920,
    "height": 1080,
@@ -5334,8 +5334,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/barbell-barbell-conventional-pause-deadlift-side.mp4": {
-   "bytes": 851449,
-   "sha256": "e51e904752af1187bf9a0d208fef49e3b7d87f5776b72d29bfff82b58d7fa862",
+   "bytes": 831697,
+   "sha256": "11c16dd51d498b8bc332305de1b822e2819a447a58c21902865bfeb9146a4efc",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5347,8 +5347,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/barbell-barbell-high-pull-side.mp4": {
-   "bytes": 511960,
-   "sha256": "2dbff73db8e2161f1b2453cc3addad320da5fec2a7f77f4edeadeef039d67a77",
+   "bytes": 604208,
+   "sha256": "1abc97896bd3f160a5beda568ebbe6cab7a0bb617427ca09c94790f513c8ec02",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5360,8 +5360,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/barbell-barbell-low-bar-squat-side.mp4": {
-   "bytes": 473903,
-   "sha256": "022af5dee8289bdc1638cb598da68ca2da867d91a6402d838e47f4abd7ac36db",
+   "bytes": 491735,
+   "sha256": "69b73a0c66188867314d4aa7b03ca5588a3b11b90f753d4bdb19348dd3bac666",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5373,8 +5373,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/barbell-barbell-split-jerk-front.mp4": {
-   "bytes": 453517,
-   "sha256": "edf57a85c15d399340526bf6b0676f3b1ca66bff371198a8da39ba47a014a01d",
+   "bytes": 551045,
+   "sha256": "1db1a4d0c9ef133d10daeaeb3c36b7d4bda90109979f78fa66609b042721d278",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5386,8 +5386,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/barbell-landmine-half-kneeling-single-arm-overhead-press-front.mp4": {
-   "bytes": 750237,
-   "sha256": "f3c13d1892febc617fc6f5de6ce1058fefdf6489f0a246a4fa388496edb5e2f0",
+   "bytes": 912605,
+   "sha256": "ebadbd8a48d014641f6c3a723509015e8f32dd76a48a14c29ee5c74623a5c691",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5399,8 +5399,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/barbell-landmine-kneeling-overhead-press-side.mp4": {
-   "bytes": 740315,
-   "sha256": "affca8e47497d0c4baa782370c35de15ca9a88405340b71fdc897f2e0b5c9edf",
+   "bytes": 904523,
+   "sha256": "c8a0ec8a829adb361e2e20e4be719e48659426a3a01b9f38cb64dcf6a4ff31ed",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5412,8 +5412,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/barbell-landmine-romanian-deadlift-front.mp4": {
-   "bytes": 958274,
-   "sha256": "4c65a52936efcbd5879e04364326c07221de4fb2f68901342f379abfbab0f246",
+   "bytes": 1191691,
+   "sha256": "fa15ba588141fd5fd0627eed6263ec39b6b02c60a6dad6090c62e5aee250a950",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5425,8 +5425,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/barbell-landmine-squat-side.mp4": {
-   "bytes": 1086452,
-   "sha256": "8bb992907f598453deea6e34a281def69f2d2f0bca4f99e0d690f7881135a290",
+   "bytes": 1270251,
+   "sha256": "eba733781ec214fbc91194b877b8d3b1239aa8222422e73f667095bc7edfec85",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5438,8 +5438,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/barbell-larsen-bench-press-side.mp4": {
-   "bytes": 1250775,
-   "sha256": "945fdf89c7dbefa031fe7e98845a856f5f59f696a30112877afb622390fa64da",
+   "bytes": 1470448,
+   "sha256": "9ccd8a5f94ed0ad3d1d9d74b94383b79b2df9b0865f1a9dd254ba198f6ed5684",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5451,8 +5451,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/barbell-snatch-grip-romanian-deadlift-side.mp4": {
-   "bytes": 1006434,
-   "sha256": "3adf1e09a228167044a272cb969c70b77fd2a44c1d20beed945cf1157ecbc613",
+   "bytes": 1181436,
+   "sha256": "5f0cc40a918d6b39cbb41779dbac5d4cab9f79ee4e76b4d7d7212451cfa71a29",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5464,8 +5464,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/barbell-spoto-press-side.mp4": {
-   "bytes": 1136269,
-   "sha256": "abff763a7d77e66c4b12dfdf14f8eaa1b3ac2ba3b48b7ac5f56815a64084e84c",
+   "bytes": 1372798,
+   "sha256": "69403e2264b7bf77074adf7505171088b6b151e42b94ada4be45f79b209cd510",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5477,8 +5477,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/bodyweight-bodyweight-clapping-push-up-front.mp4": {
-   "bytes": 1033519,
-   "sha256": "0305d4f0980c3431495fa3f947f4b2e4bef379cb0fc35b6d4ebe43adf40962d1",
+   "bytes": 1224496,
+   "sha256": "5dc2764e76bc2eb7b687b368e5aa8a4a71e978282c9bdad27781d9ad7e226bcf",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5490,8 +5490,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/bodyweight-bodyweight-hindu-pushup-front.mp4": {
-   "bytes": 1069688,
-   "sha256": "57a97e6e16a3bad9cd23ac26c4fae04dfb5932149797f8369b880a3b6c605080",
+   "bytes": 1246686,
+   "sha256": "bd2e973737ba301edcb61be6aad28b5b275e79e49c5691bdec3e522bb5bfced7",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5503,8 +5503,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/bodyweight-bodyweight-plank-jack-side.mp4": {
-   "bytes": 488500,
-   "sha256": "5bad71e6b9f4d14598c60fa29e07cd86a5edd6de7ef1464175fddfb88f2b92da",
+   "bytes": 564005,
+   "sha256": "66c73c8492830601a91da1dd17a33d2576599aa0e0ddd6a71bf5a22a9cba65cf",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5516,8 +5516,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/bodyweight-bodyweight-shoulder-taps-front.mp4": {
-   "bytes": 580541,
-   "sha256": "c74fc8d2136f23339d691cb174b27b4ac5f97ab09095004e8ce1ce250ab58748",
+   "bytes": 693426,
+   "sha256": "d4bbfd1e1916c7c00d96fba30cb940b2c3a7852e61e2d0a3bf0dc47c8405bde4",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5529,8 +5529,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/bodyweight-depth-jump-side.mp4": {
-   "bytes": 1745753,
-   "sha256": "746bf92320250807b7a13e5b8a9837f1a6f2028bfdb96218c06c6468f7ae6fd4",
+   "bytes": 2055576,
+   "sha256": "9e326d002bb502d2aa35cf391e6d05405b3b50f2bad08479eaad6376e4dcc33c",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5542,8 +5542,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/bodyweight-elevated-pike-press-side.mp4": {
-   "bytes": 590443,
-   "sha256": "776affb3df933ced24811e17ec179b3e8ef3788d9abaf53cc39a0331d1be485e",
+   "bytes": 693742,
+   "sha256": "2dffffce6e2512a46689c0c67679fdbaf8ecc84aae8848bceed3110b5c88adc2",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5555,8 +5555,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/bodyweight-ring-pull-up-front.mp4": {
-   "bytes": 503922,
-   "sha256": "2b335992c8ef9d04c421ab45ee3f74116f10c0428c906f56b356232bb6d50686",
+   "bytes": 468501,
+   "sha256": "48d999cdef2e663ec5d2c5e04ac5b0788e134813e976dbc811fbc95e87800f37",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5568,8 +5568,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/bodyweight-ring-standing-chest-fly-front.mp4": {
-   "bytes": 712003,
-   "sha256": "0b02b7f4c1c1c4f5fc178e1ffff814f24ed5190662aeebcbb3857ed0c9ebb229",
+   "bytes": 911879,
+   "sha256": "1b804078b4e19fbd1ddb29f0b0d312bafc9c302d2facc4e54dd1bee9954d6a10",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5581,8 +5581,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/bodyweight-split-squat-side.mp4": {
-   "bytes": 944442,
-   "sha256": "8e81cd94c89f530f68af9087acdbe3d105a2da595b9f6a6376314b05af02c088",
+   "bytes": 1107991,
+   "sha256": "db072e7cd99f903c852c5a1e4db34ca5c489b114da80fe299c6aac6f68d11540",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5594,8 +5594,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/bodyweight-stability-ball-pike-front.mp4": {
-   "bytes": 644779,
-   "sha256": "bf52888073be667142bfe2313a60fee4517af76e41c72b1941aa150c88a2f4f3",
+   "bytes": 616552,
+   "sha256": "cfa59cc13cf341a3cd87df1b7e801e47090a900edb22e82d13f20a90ed8ee02a",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5607,8 +5607,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/bodyweight-windshield-wiper-side.mp4": {
-   "bytes": 653345,
-   "sha256": "cd61a07bbed70e71bfc6d8456cc0f3e20299f876c2552be71f4771888b9d1b6f",
+   "bytes": 799749,
+   "sha256": "018c78380306ac4c97e155850661a722ee63dc4ae1b1c6c96d5fb047889ceb2d",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5620,8 +5620,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/cables-cable-behind-the-back-lateral-raise-front.mp4": {
-   "bytes": 277594,
-   "sha256": "43747364e4de653cf44a7c00fd433b98ab4253097e417fb72b458fef7d800945",
+   "bytes": 331259,
+   "sha256": "3469bb1e361b7ed0cdbe1bc6b86036cafdcfe913050af129019c0767838c8c9c",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5633,8 +5633,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/cables-cable-decline-bench-chest-fly-side.mp4": {
-   "bytes": 1027064,
-   "sha256": "2a47214eeace382b5e55e5c70bb091b3bdbeb5a1b885d197a847f8d71ca1c39b",
+   "bytes": 919503,
+   "sha256": "b193174e3a895c1e4bceaf064caf1ee9b702a343a1f866c7ffc8c98970ff4d3a",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5646,8 +5646,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/cables-cable-high-single-arm-rear-delt-fly-side.mp4": {
-   "bytes": 388443,
-   "sha256": "a2f180a107823526953f55573ba6906653073116e896096242c428b7a957ed1a",
+   "bytes": 448542,
+   "sha256": "87ea77b1e9285bef579347d0acff4f410c590592d04d5b2311262970f95d1aa1",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5659,8 +5659,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/cables-cable-pallof-press-front.mp4": {
-   "bytes": 294440,
-   "sha256": "f072cc45b0c85eb10ecd46b9bfac8c033a987ff63cefc220784f1716526458e1",
+   "bytes": 336783,
+   "sha256": "42343b6009625fb71cca818621c54cae4d434e2030b2f182d2b0c2a64151fcac",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5672,8 +5672,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/cables-cable-tricep-kickback-front.mp4": {
-   "bytes": 454937,
-   "sha256": "98ab4efd85eba15333d0c5f13d3ef4b71cdee1d845761ccdbb7db4679d509810",
+   "bytes": 548830,
+   "sha256": "53320bf0835005eace29c91a4e910eae49aa3ecf49bc8f2f4ae97a4db3a55cb1",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5685,8 +5685,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/dumbbell-bench-press-front.mp4": {
-   "bytes": 565584,
-   "sha256": "c47c5e5985c9f2e2ef2fef5e1973051129851c1d5d9bd3a5304adf0a5564e92b",
+   "bytes": 636236,
+   "sha256": "73ea78b5201c0752e7d6eda13f47e8e3d6d2098548f17f4bcb53028537cd2d73",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5698,8 +5698,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/dumbbell-squeeze-press-front.mp4": {
-   "bytes": 537790,
-   "sha256": "d92b7c39ed1ca290a6799da8be429e81457e3359ac547b234dba97560efd8cd0",
+   "bytes": 605441,
+   "sha256": "f5cb1a185159e3d9256cf068ff1c296dd41a1f4264d794f78a48123f0a2b4a44",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5711,8 +5711,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/dumbbell-squeeze-press-side.mp4": {
-   "bytes": 679874,
-   "sha256": "0353104c5cb3f5daf47ca3d8c66c328f7ea5bcb5669d01df284adcc284034407",
+   "bytes": 781412,
+   "sha256": "a6af7d3b0d196efe2ace41c0d1f25565da14bb5917b16e5d19b21f3161e09203",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5724,8 +5724,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/dumbbells-dumbbell-six-way-lateral-raise-side.mp4": {
-   "bytes": 495343,
-   "sha256": "062e84f41aec8b9c7e11d005846eaacda79df12804f73d61ddf0e5a4f47ef61e",
+   "bytes": 580639,
+   "sha256": "04de8fbd1855c08e9fce88d6020c1e98245371f661cf1b04f6607f9311d891f3",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5737,8 +5737,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/kettlebells-kettlebell-bottoms-up-single-arm-overhead-press-side.mp4": {
-   "bytes": 431339,
-   "sha256": "21c9e821c9eae71bca80a99ba068a9229b4056d85ee66918a1dd719a13df86b4",
+   "bytes": 516413,
+   "sha256": "445ca3a5751d69aba2077189a8707d162b96155f0afad7f96cfd6b24402b5e5f",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5750,8 +5750,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/kettlebells-kettlebell-double-swing-side.mp4": {
-   "bytes": 613205,
-   "sha256": "c6cca4991a58816c7d22f6b74ea65de631adef3ded5c733818dfaa1af42e9691",
+   "bytes": 966590,
+   "sha256": "f0a6222a5a95a1568b8dc97788040da83f699825c588f4062386966096b839c7",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5763,8 +5763,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/kettlebells-kettlebell-front-rack-squat-front.mp4": {
-   "bytes": 537328,
-   "sha256": "4d68d6e639658096348e21ebb3544c61183a84717c1a9371c55cec409e144297",
+   "bytes": 645476,
+   "sha256": "4bf51f131e59d698a85f9b4ec6dbf8d64b3b9e27033626308eda3aa5af7850b9",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5776,8 +5776,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/kettlebells-kettlebell-single-arm-clean-and-press-side.mp4": {
-   "bytes": 536913,
-   "sha256": "ee398b536e0a090d519d19ec6d23a54f965060585c9030491f98ebd17c727ce3",
+   "bytes": 627426,
+   "sha256": "c516fd5fb67cdbaef346b89d21515a9a6e546404bb0c8a817c6c88175da5f60a",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5789,8 +5789,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/kettlebells-single-arm-snatch-side.mp4": {
-   "bytes": 327113,
-   "sha256": "a5f8cf951f1f9cc3c844882dcdaa8e79ddf713a8c73736cd9898491dccc1c828",
+   "bytes": 390339,
+   "sha256": "3e1ab38f7c3af6635f3f60510bdd7747492d5604761227560e0658dee6318264",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5802,8 +5802,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/medicine-ball-wood-chopper-side.mp4": {
-   "bytes": 961298,
-   "sha256": "e112c74ae1153ce26d61429ed4758902a5b8354b4b95103a67b8d56eed93252c",
+   "bytes": 1128731,
+   "sha256": "d1ccdaa1104f8b3ef8e9ed11005e68e389847f06e3a316445c84716625b96bd7",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5815,8 +5815,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/plate-deficit-pushup-side.mp4": {
-   "bytes": 1345070,
-   "sha256": "21322a2596972a93256ace2e252a44ecbce71d8e8a868f5039d0a1997d916780",
+   "bytes": 1586475,
+   "sha256": "4c078f6833f2b09a900697c57ff762edd2c1e0860ec0168b0802b31c63cbfab3",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5828,8 +5828,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/plate-overhead-walking-lunge-front.mp4": {
-   "bytes": 669445,
-   "sha256": "bb27851c600c83c5811787d600d5563bb6eb8c7a2b73f25423cd31d30d928ed4",
+   "bytes": 790816,
+   "sha256": "903b08df79fd633898cfce1d07dff3592eac0c65fbe7bd411c5b61a7faa98787",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5841,8 +5841,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/plate-situp-front.mp4": {
-   "bytes": 2013942,
-   "sha256": "dcb9a999b8a028a0fba530f04162211217590813a10de10b21ec4d904175654c",
+   "bytes": 2370487,
+   "sha256": "617f7fcf977ed9879914b9b299b5df20fa440c30f0d66fa2e4d213320ee4b6c2",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5854,8 +5854,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/plate-weighted-chin-ups-front.mp4": {
-   "bytes": 664857,
-   "sha256": "be454628071aa8416e94a81f2091b8e248a75b8b172071a68fe807afe7a2e7e8",
+   "bytes": 607926,
+   "sha256": "0383549fece3f988b51885e1c421ea7cdcc6d70b2041d76e86644ea36affa45c",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5867,8 +5867,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/recovery-wrist-supinations-pronations-side.mp4": {
-   "bytes": 495740,
-   "sha256": "c6f0cede25a4df839ccf8cc1a4bfd9f18266375658d5beca00989192db6799c7",
+   "bytes": 448045,
+   "sha256": "1c4bd91ef908c7be7e4e0d946496737e3775ad2a904994d29565cf7faaa36a18",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -5880,8 +5880,8 @@
    "attribution": "MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)"
   },
   "musclewiki/yoga-cobra-pose-front.mp4": {
-   "bytes": 7941765,
-   "sha256": "34cff1506c64a477b809b7ff6de4d74c574625b74a57b7577aa016589c315c62",
+   "bytes": 9370257,
+   "sha256": "eae078dc2b5e447894323aa595c795f4f06fbd363e30d7b0789a4d5fe6cd5ea4",
    "kind": "musclewiki",
    "width": 1280,
    "height": 720,
@@ -13792,8 +13792,8 @@
    "attribution": "Rutube: «Paradiso CrossFit - Hollow Rock Demo» — Спортивные Достижения (реальный фрагмент 0–6.8 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/double_pause_jerk_rt.mp4": {
-   "bytes": 2278674,
-   "sha256": "fb4c2a99b4c70cd67b3183c2b53a220a959584a133a2a5983cc01c8088029edf",
+   "bytes": 1799069,
+   "sha256": "160b3bc91a82197b3f3096c850aff9aaeb2a5d0c3d42ab78d6aa167fc061580b",
    "kind": "clip",
    "width": 1280,
    "height": 720,
@@ -13805,8 +13805,8 @@
    "attribution": "Rutube: «Толчок с груди с паузой в подседе и ножницах» — Евгений Богачёв | evotraining (реальный фрагмент 1.2–11.8 с, без звука; атрибуция и watermark/логотип CrossFit Sitges сохранены)"
   },
   "clip/lat_pulldown_mag_ody.mp4": {
-   "bytes": 1096645,
-   "sha256": "88c310ffff54394ad96ffb83b4f12f31b2d307369ed5bbcb4f34730c9d749789",
+   "bytes": 932746,
+   "sha256": "2d76fe44a737ac35cd44e1d2b7d5cab4a4d695eae5d3e51797c07a9745ca8dfb",
    "kind": "clip",
    "width": 720,
    "height": 900,
@@ -13815,7 +13815,7 @@
    "sourceUrl": "https://odysee.com/$/stream/MAG%E3%81%A8%E3%81%84%E3%81%86%E3%82%AF%E3%82%99%E3%83%AA%E3%83%83%E3%83%95%E3%82%9A%E3%82%92%E4%BD%BF%E3%81%A3%E3%81%A6%E3%83%A9%E3%83%83%E3%83%88%E3%83%95%E3%82%9A%E3%83%AB%E3%82%BF%E3%82%99%E3%82%A6%E3%83%B3/d8205c08497f613436c5e23bdf9bc149b5aef987",
    "sourceRef": "d8205c08497f613436c5e23bdf9bc149b5aef987 @ 4.5–14.5 с",
    "license": "Odysee — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
-   "attribution": "Odysee: «Lat pulldown using MAG grip» — @genkiworkout (реальный фрагмент 4.5–14.5 с, без звука; атрибуция и watermark/логотип источника сохранены)"
+   "attribution": "Odysee: «Lat pulldown using MAG grip» — @genkiworkout (реальный фрагмент 4.5–14.5 с, без звука; атрибуция сохранена)"
   }
  }
 }

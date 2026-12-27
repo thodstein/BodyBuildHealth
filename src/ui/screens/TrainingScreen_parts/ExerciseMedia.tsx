@@ -2,12 +2,12 @@
  * ExerciseMedia.tsx — демонстрация техники для основного каталога тренировок
  * (Exercise Lab, карточки упражнений BB-плана).
  *
- * Приоритет источников (один на упражнение):
- *   1) видео — локальное MP4-демо: namnq (CC0-1.0), talktofit/brick (3D, 720×720),
- *      musclewiki (реальная съёмка, watermark MUSCLEWIKI), wger (CC BY-SA 4.0), clip (реальный фрагмент);
- *   2) анимации — JEFIT GIF 960×540 или OED 2D-анимация 512×384 (WebP/GIF) через <img loading="lazy">;
- *   3) photos — 2 кадра WebP «старт → финиш» из LibreFit (AI-generated, «as is»);
+ * Приоритет медиа (одно на упражнение):
+ *   1) видео — локальное MP4-демо: 3D-анимация, видео-демонстрация или реальный фрагмент;
+ *   2) анимации — GIF-анимация или 2D-анимация (WebP/GIF) через <img loading="lazy">;
+ *   3) photos — 2 кадра WebP «старт → финиш»;
  *   4) fallback — статичная SVG-схема BbExerciseIllustration (зона мышц).
+ * Подпись обобщённая: только тип материала, вариант-нюанс и «не эталон техники» (без названий источников).
  * Видео монтируется лениво (IntersectionObserver; без IO — сразу), muted/loop/playsInline,
  * preload="none"; при ошибке загрузки — fallback на SVG. Для упражнений из 3D-каталога
  * биомеханики — чип «3D-разбор» (deep-link на вкладку biomechanics_lab).
@@ -175,18 +175,7 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({
     const videoSrc = `${EXERCISE_CATALOG_MEDIA_BASE}/${ref.video}`;
     const width = meta?.width || 720;
     const height = meta?.height || 720;
-    const caption =
-      ref.kind === 'talktofit'
-        ? `3D-анимация · TalkToFit 3D Exercises (MIT) · 720×720${variantNote} · не эталон техники`
-        : ref.kind === 'brick'
-          ? `3D-анимация · Brick (brickgym.app) · 720×720${variantNote} · не эталон техники`
-          : ref.kind === 'musclewiki'
-            ? `Видео-демонстрация · MuscleWiki (musclewiki.com, © MuscleWiki; watermark «MUSCLEWIKI» сохранён; ${width}×${height})${variantNote} · не эталон техники`
-            : ref.kind === 'wger'
-              ? `Видео-демонстрация · wger.de (CC BY-SA 4.0, автор Goulart; без watermark)${variantNote} · не эталон техники`
-              : ref.kind === 'clip'
-                ? `${meta?.attribution || 'Реальный видеофрагмент'}${variantNote} · не эталон техники`
-                : `Видео-демонстрация · namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated)${variantNote} · не эталон техники`;
+    const caption = `${is3d ? '3D-анимация' : 'Видео-демонстрация'}${variantNote} · не эталон техники`;
     return (
       <div data-bb="exercise-media" data-kind={ref.kind} data-ex-id={id}>
         <div ref={wrapRef} style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
@@ -254,10 +243,7 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({
     const height = meta?.height || (ref.kind === 'oed' ? 384 : 540);
     const isGif = ref.kind === 'jefit' || /\.gif$/i.test(ref.image);
     const kindLabel = isGif ? 'GIF-анимация' : '2D-анимация';
-    const caption =
-      ref.kind === 'jefit'
-        ? `GIF-анимация · JEFIT (jefit.com, © JEFIT; personal use; без watermark; ${width}×${height})${variantNote} · не эталон техники`
-        : `2D-анимация · Open Exercises Dataset (laurentwu/open-exercises-dataset, CC BY 4.0; ${width}×${height})${variantNote} · не эталон техники`;
+    const caption = `${kindLabel}${variantNote} · не эталон техники`;
     return (
       <div data-bb="exercise-media" data-kind={ref.kind} data-ex-id={id}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
@@ -302,7 +288,7 @@ export const ExerciseMedia: React.FC<ExerciseMediaProps> = ({
     const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[current];
     const width = meta?.width || 16;
     const height = meta?.height || 9;
-    const caption = '2 кадра (старт → финиш) · LibreFit (AI-generated, as is) · не эталон техники';
+    const caption = '2 кадра (старт → финиш) · не эталон техники';
     return (
       <div data-bb="exercise-media" data-kind="photos" data-ex-id={id} data-frames={String(list.length)}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>

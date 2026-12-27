@@ -105,8 +105,11 @@ describe('open-anatomy-map — каталог, русские подписи и 
     expect(anatomySystemRu('skeleton')).toBe('Скелет');
     expect(anatomySystemRu('vessels')).toBe('Сосуды');
 
-    expect(OPEN_ANATOMY_ATTRIBUTION_RU).toBe('BodyParts3D (DBCLS), HuBMAP, MakeHuman; open-anatomy-3d, CC BY 4.0');
+    expect(OPEN_ANATOMY_ATTRIBUTION_RU).toBe('3D-анатомическая модель (локальные ассеты, офлайн)');
     expect(OPEN_ANATOMY_ATTRIBUTION_RU).not.toMatch(/https?:\/\//);
+    expect(OPEN_ANATOMY_ATTRIBUTION_RU).not.toMatch(
+      /Open Anatomy|open-anatomy-3d|BodyParts3D|DBCLS|HuBMAP|MakeHuman|CC BY/i,
+    );
   });
 
   it('мапит groupId движка ↔ ключи open-anatomy и честно оставляет непокрытые группы пустыми', () => {
@@ -384,7 +387,9 @@ describe('BiomechanicsOpenAnatomy3D — честный fallback без WebGL', (
     expect(onUnavailable).toHaveBeenCalledTimes(1);
     expect(typeof onUnavailable.mock.calls[0][0]).toBe('string');
     const fallbackText = screen.getByTestId('open-anatomy-fallback').textContent ?? '';
+    expect(fallbackText).toContain('3D-АНАТОМИЯ НЕДОСТУПНА');
     expect(fallbackText).toMatch(/Качественная 3D-анатомия не загружена/);
+    expect(fallbackText).not.toMatch(/Open Anatomy|BodyParts3D|HuBMAP|CC BY/i);
     expect(fallbackText).toMatch(/3D-сцена отключена/);
     expect(fallbackText).toMatch(/не подменяется примитивами/);
     expect(fallbackText).toMatch(/список мышц и карточка/);
@@ -411,7 +416,7 @@ describe('BiomechanicsAnatomyPanel — вкладка «Анатомия · 3D»
     const { container } = render(<BiomechanicsAnatomyPanel />);
     expect(screen.getByTestId('biomech-anatomy-panel')).toBeTruthy();
     expect(screen.getByText(/АНАТОМИЯ · 3D/)).toBeTruthy();
-    expect(screen.getByText(/Open Anatomy 3D/)).toBeTruthy();
+    expect(screen.getByText('3D-анатомия')).toBeTruthy();
     // Модель статична: чип «статичная поза» (не «статистика позы»).
     expect(screen.getByText('статичная поза')).toBeTruthy();
     expect(screen.queryByText('статистика позы')).toBeNull();
@@ -498,10 +503,13 @@ describe('BiomechanicsAnatomyPanel — вкладка «Анатомия · 3D»
     expect(screen.getByTestId('anatomy-model-info').textContent).toMatch(/3D-модель недоступна/);
     expect(screen.getAllByText(/не подменяется примитивами/i).length).toBeGreaterThan(0);
 
-    // Атрибуция и дисклеймер — текстом, без внешних URL и нативных контролов.
+    // Нейтральная подпись и дисклеймер — текстом, без внешних URL, названий источников и нативных контролов.
     const attr = screen.getByTestId('anatomy-attribution').textContent ?? '';
-    expect(attr).toContain('BodyParts3D (DBCLS), HuBMAP, MakeHuman; open-anatomy-3d, CC BY 4.0');
+    expect(attr).toContain('3D-анатомическая модель (локальные ассеты, офлайн)');
     expect(attr).toMatch(/не диагноз/);
+    expect(container.textContent ?? '').not.toMatch(
+      /Open Anatomy|open-anatomy-3d|BodyParts3D|DBCLS|HuBMAP|MakeHuman|CC BY 4\.0/i,
+    );
     expect(container.querySelector('select')).toBeNull();
     expect(container.querySelector('input[type="checkbox"]')).toBeNull();
     expect(container.innerHTML).not.toMatch(/https?:\/\//i);
@@ -572,7 +580,10 @@ describe('BiomechanicsLabHub — вкладка «Анатомия» (секци
     expect(container.querySelectorAll('[data-testid^="anatomy-muscle-"]').length).toBe(41);
     expect(screen.getByTestId('anatomy-muscle-quadriceps_l').textContent).toMatch(/Квадрицепс/);
     expect(screen.getByTestId('anatomy-attribution').textContent).toContain(
-      'BodyParts3D (DBCLS), HuBMAP, MakeHuman; open-anatomy-3d, CC BY 4.0',
+      '3D-анатомическая модель (локальные ассеты, офлайн)',
+    );
+    expect(container.textContent ?? '').not.toMatch(
+      /Open Anatomy|open-anatomy-3d|BodyParts3D|DBCLS|HuBMAP|MakeHuman|CC BY 4\.0/i,
     );
 
     fireEvent.click(container.querySelector('[data-biomech-section="sim"]')!);

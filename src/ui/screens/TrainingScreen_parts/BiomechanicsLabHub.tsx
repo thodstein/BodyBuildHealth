@@ -1195,7 +1195,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
               🧬 Биомеханика · пучки мышц · видеоанализ
             </div>
             <div style={SMALL}>
-              Offline-First · 32 упражнения · Open Anatomy 3D (147 структур / 41 группа мышц) · CV на устройстве ·{' '}
+              Offline-First · 32 упражнения · 3D-анатомия (147 структур / 41 группа мышц) · CV на устройстве ·{' '}
               {anthropometry.heightCm} см / {anthropometry.bodyWeightKg} кг /{' '}
               {anthropometry.sex === 'FEMALE' ? 'Ж' : 'М'}
             </div>
@@ -1281,8 +1281,8 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
             </div>
             <div style={{ ...SMALL, marginTop: 6 }}>
               {simMode === 'fullbody'
-                ? 'HD Open Anatomy 3D: 147 структур / 41 группа мышц (open-anatomy-3d, CC BY 4.0), Heatmap по группам из FullBodyFrame; «Кинематика» — прежняя риггированная схема anatomy_athlete.glb. 3D-вьюер упражнения не смонтирован — один WebGL-контекст.'
-                : '3D-вьюер упражнения: anatomy_athlete.glb (35 костей / 107 пучков), Heatmap, силы/GRF, траектория, Ghost и слои. Motion Studio размонтирован — один WebGL-контекст. Источник 3D переключается на «3D-анимацию TalkToFit» (MIT, офлайн, живая анимация по ключевым позам).'}
+                ? '3D-анатомия · HD: 147 структур / 41 группа мышц, Heatmap по группам из FullBodyFrame; «Кинематика» — прежняя риггированная схема anatomy_athlete.glb. Анатомическая справка, не диагноз. 3D-вьюер упражнения не смонтирован — один WebGL-контекст.'
+                : '3D-вьюер упражнения: anatomy_athlete.glb (35 костей / 107 пучков), Heatmap, силы/GRF, траектория, Ghost и слои. Motion Studio размонтирован — один WebGL-контекст. Источник 3D переключается на «3D-анимацию упражнения» (офлайн, живая анимация по ключевым позам).'}
             </div>
           </div>
 
@@ -1321,7 +1321,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     style={exercise3dSource === 'talktofit' ? BTN_ON : BTN}
                     onClick={() => changeExercise3dSource('talktofit')}
                   >
-                    🧊 3D-анимация TalkToFit
+                    🧊 3D-анимация
                   </button>
                   <span style={SMALL}>один WebGL-контекст: переключение размонтирует другой вид</span>
                 </div>
@@ -1350,7 +1350,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                   <React.Suspense
                     fallback={
                       <div style={SMALL} data-testid="talktofit-lazy-fallback">
-                        Загрузка 3D-анимации TalkToFit…
+                        Загрузка 3D-анимации…
                       </div>
                     }
                   >

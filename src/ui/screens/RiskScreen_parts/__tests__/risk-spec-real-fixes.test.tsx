@@ -211,5 +211,8 @@ describe('RiskSpecMethod: 3D-вкладка с бодибилдером и ор�
     expect(container.textContent).toContain('Матка и яичники');
     expect(container.textContent).toContain('Все органы');
     expect(container.querySelector('[data-risk3d="fallback"]')).toBeTruthy();
+    expect(container.textContent ?? '').not.toMatch(
+      /open-anatomy-3d|Open Anatomy|BodyParts3D|DBCLS|HuBMAP|MakeHuman|CC BY/i,
+    );
   });
 });

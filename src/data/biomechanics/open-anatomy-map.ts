@@ -196,8 +196,8 @@ const BUNDLES_BY_GROUP: Readonly<Record<string, readonly string[]>> = (() => {
   return out;
 })();
 
-/** Короткая атрибуция (текстом, без внешних URL) — для UI и доков. */
-export const OPEN_ANATOMY_ATTRIBUTION_RU = 'BodyParts3D (DBCLS), HuBMAP, MakeHuman; open-anatomy-3d, CC BY 4.0';
+/** Нейтральная подпись 3D-модели для UI (без внешних URL и названий источников). */
+export const OPEN_ANATOMY_ATTRIBUTION_RU = '3D-анатомическая модель (локальные ассеты, офлайн)';
 
 /** Дисклеймер анатомической справки (не диагноз). */
 export const OPEN_ANATOMY_DISCLAIMER_RU =

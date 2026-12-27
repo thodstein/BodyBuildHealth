@@ -599,10 +599,10 @@ describe('BiomechanicsMotionSim — полное тело (35 суставов /
     }
   });
 
-  it('defaults to the HD Open Anatomy scene with HQ / Kinematic switch (jsdom degrades to SVG fallback)', () => {
-    render(<BiomechanicsMotionSim />);
+  it('defaults to the 3D anatomy HD scene with HQ / Kinematic switch (jsdom degrades to SVG fallback)', () => {
+    const { container } = render(<BiomechanicsMotionSim />);
     const stage = screen.getByTestId('motion-stage');
-    // Дефолт — HD Open Anatomy; в jsdom WebGL недоступен → честный SVG-фолбэк (не подменяем примитивами).
+    // Дефолт — 3D-анатомия · HD; в jsdom WebGL недоступен → честный SVG-фолбэк (не подменяем примитивами).
     expect(stage.getAttribute('data-scene-mode')).toBe('hq');
     expect(stage.getAttribute('data-scene')).toBe('svg-fallback');
     expect(screen.queryByTestId('open-anatomy-3d')).toBeNull();
@@ -615,6 +615,12 @@ describe('BiomechanicsMotionSim — полное тело (35 суставов /
     expect(kin.getAttribute('aria-pressed')).toBe('false');
     expect(hq.textContent).toContain('HD Анатомия');
     expect(kin.textContent).toContain('Кинематика');
+    const hqTitle = hq.getAttribute('title') ?? '';
+    expect(hqTitle).toContain('3D-анатомия');
+    expect(hqTitle).not.toMatch(/Open Anatomy|open-anatomy-3d|BodyParts3D|DBCLS|HuBMAP|MakeHuman|CC BY/i);
+    expect(container.textContent ?? '').not.toMatch(
+      /Open Anatomy|open-anatomy-3d|BodyParts3D|DBCLS|HuBMAP|MakeHuman|CC BY 4\.0|TalkToFit/i,
+    );
 
     // «Кинематика» монтирует прежнюю риггированную схему (в jsdom она тоже деградирует в fallback).
     fireEvent.click(kin);

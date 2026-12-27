@@ -227,7 +227,7 @@ describe('BiomechanicsTalkToFit3D — UI 3D-анимации и честный f
     const { container } = render(<BiomechanicsTalkToFit3D slug="barbell_bench_press_flat" phasePct={50} />);
     expect(screen.getByTestId('talktofit-panel')).toBeTruthy();
     expect(screen.getByTestId('talktofit-panel').getAttribute('aria-label')).toMatch(/не эталон техники/);
-    expect(screen.getByText(/3D-анимация TalkToFit/)).toBeTruthy();
+    expect(screen.getByText(/3D-анимация упражнения ·/)).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('talktofit-fallback')).toBeTruthy(), { timeout: 5000 });
     expect(screen.getByTestId('talktofit-fallback').textContent).toMatch(/WebGL недоступен/);
     expect(screen.getByTestId('talktofit-fallback').textContent).toMatch(/честный fallback/);
@@ -239,11 +239,11 @@ describe('BiomechanicsTalkToFit3D — UI 3D-анимации и честный f
     expect(screen.getByTestId('talktofit-match-note').textContent).toMatch(/не измерение/);
     expect(screen.getByTestId('talktofit-form-note').textContent).toMatch(/не оценка техники и не диагноз/);
     const attr = screen.getByTestId('talktofit-attribution').textContent ?? '';
-    expect(attr).toContain('TalkToFit 3D Exercises');
-    expect(attr).toContain('gym3d');
+    expect(attr).toMatch(/3D-анимация упражнения/);
     expect(attr).toMatch(/не эталон техники и не диагноз/);
-    expect(attr).toContain('MIT');
+    expect(attr).not.toMatch(/TalkToFit|gym3d|cihataykas|devteamdrew|\bMIT\b|лиценз|license/i);
     expect(attr).not.toMatch(/https?:\/\//);
+    expect(container.textContent ?? '').not.toMatch(/Open Anatomy|TalkToFit|gym3d|cihataykas|devteamdrew|\bMIT\b/i);
     // Ошибки формы и мышцы — кнопки ≥44px (стили .bm-tf-btn), не <select>.
     expect(container.querySelector('select')).toBeNull();
     expect(screen.getByTestId('talktofit-form-good').getAttribute('aria-pressed')).toBe('true');
@@ -269,13 +269,16 @@ describe('BiomechanicsTalkToFit3D — UI 3D-анимации и честный f
   });
 
   it('для упражнения без маппинга показывает честное сообщение и не рисует canvas', () => {
-    const { container } = render(<BiomechanicsTalkToFit3D slug="not_in_talktofit" />);
-    expect(screen.getByTestId('talktofit-unavailable').textContent).toMatch(/нет 3D-анимации TalkToFit/);
+    const { container } = render(<BiomechanicsTalkToFit3D slug="not_mapped_exercise" />);
+    expect(screen.getByTestId('talktofit-unavailable').textContent).toMatch(/нет 3D-анимации/);
     expect(screen.getByTestId('talktofit-unavailable').textContent).toMatch(/не подмена похожим клипом/);
     expect(screen.getByTestId('talktofit-unavailable').textContent).toMatch(/Наш 3D-симулятор/);
     expect(container.querySelector('canvas')).toBeNull();
     expect(screen.queryByTestId('talktofit-canvas')).toBeNull();
     expect(screen.queryByTestId('talktofit-fallback')).toBeNull();
-    expect(screen.getByTestId('talktofit-attribution').textContent).toContain('TalkToFit 3D Exercises');
+    const attr = screen.getByTestId('talktofit-attribution').textContent ?? '';
+    expect(attr).toMatch(/не эталон техники и не диагноз/);
+    expect(attr).not.toMatch(/TalkToFit|gym3d|cihataykas|devteamdrew|\bMIT\b/i);
+    expect(container.textContent ?? '').not.toMatch(/Open Anatomy|TalkToFit|gym3d|cihataykas|devteamdrew|\bMIT\b/i);
   });
 });

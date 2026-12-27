@@ -355,7 +355,7 @@ describe('armExerciseGuide: ручной сэмпл 8 упражнений по 
   });
 });
 
-describe('armExerciseGuide: видео-описание (20 лицензированных демо / 147 анимаций-схем)', () => {
+describe('armExerciseGuide: видео-описание (20 демо-роликов / 147 анимаций-схем)', () => {
   it('kind: ровно 20 licensed (exact) и 147 tech_animation в RU и EN', () => {
     for (const loc of ['ru', 'en'] as const) {
       const licensed = ARM_EXERCISES.map((e) => e.id)
@@ -405,19 +405,19 @@ describe('armExerciseGuide: видео-описание (20 лицензиров
     }
   });
 
-  it('licensed: описание лицензированного демо со снарядом и именем, без выдуманных отличий ролика', () => {
+  it('licensed: описание видео-демонстрации со снарядом и именем, без выдуманных отличий ролика', () => {
     for (const id of LICENSED_IDS) {
       const ru = armExerciseGuide(id, 'ru')!;
       const en = armExerciseGuide(id, 'en')!;
       expect(ru.video.kind).toBe('licensed');
       expect(en.video.kind).toBe('licensed');
-      expect(ru.video.title).toContain('Лицензированное демо');
-      expect(en.video.title).toContain('Licensed demo');
+      expect(ru.video.title).toMatch(/Видео-демонстрация|3D-анимация упражнения/);
+      expect(en.video.title).toMatch(/Video demonstration|3D exercise animation/);
       expect(ru.video.title).toContain(ru.name);
       expect(en.video.title).toContain(en.name);
-      expect(ru.video.description).toMatch(/Лицензированное демо/);
+      expect(ru.video.description).toMatch(/Видео-демонстрация|3D-анимация упражнения/);
       expect(ru.video.description).toContain(ru.name);
-      expect(en.video.description).toMatch(/licensed demo/i);
+      expect(en.video.description).toMatch(/Video demonstration|3D exercise animation/i);
       expect(en.video.description).toContain(en.name);
       expect(ru.video.chapters.map((c) => c.label)).toEqual([
         'Исходное положение',
@@ -431,13 +431,30 @@ describe('armExerciseGuide: видео-описание (20 лицензиров
         'Lock / peak',
         'Return',
       ]);
-      expect(ru.video.disclaimer).toMatch(/лицензированного источника/i);
       expect(ru.video.disclaimer).toMatch(/не индивидуальная техника и не медицинская рекомендация/i);
       expect(ru.video.disclaimer).not.toContain('не видео-съёмка');
-      expect(en.video.disclaimer).toMatch(/licensed source/i);
+      expect(en.video.disclaimer).toMatch(/not individual coaching or medical advice/i);
       expect(en.video.disclaimer).not.toContain('not video footage');
       expect(ru.video.whatToWatch.length).toBeGreaterThanOrEqual(2);
       expect(en.video.whatToWatch.length).toBeGreaterThanOrEqual(2);
+      expect(`${ru.video.title} ${ru.video.description} ${ru.video.disclaimer}`).not.toMatch(
+        /TalkToFit|namnq|\bMIT\b|CC0|лиценз|licensed|AI-синтет/i,
+      );
+      expect(`${en.video.title} ${en.video.description} ${en.video.disclaimer}`).not.toMatch(
+        /TalkToFit|namnq|\bMIT\b|CC0|licensed|AI-synthetic/i,
+      );
+    }
+  });
+
+  it('во всех видео-описаниях (167×RU/EN) нет названий источников/платформ/лицензий', () => {
+    const SOURCE_CREDIT_RE =
+      /TalkToFit|namnq|Brick|brickgym|MuscleWiki|wger|JEFIT|LibreFit|Open Exercises|\bMIT\b|CC0|CC BY|лиценз|licensed/i;
+    for (const ex of ARM_EXERCISES) {
+      for (const loc of ['ru', 'en'] as const) {
+        const v = armExerciseGuide(ex.id, loc)!.video;
+        const hay = [v.title, v.description, v.disclaimer, ...v.whatToWatch].join(' ');
+        expect(hay, `${ex.id}:${loc}`).not.toMatch(SOURCE_CREDIT_RE);
+      }
     }
   });
 

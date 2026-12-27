@@ -211,7 +211,9 @@ describe('BiomechanicsTalkToFit3D — плеер, фаза, форма, мышц
     await waitFor(() => expect(screen.getByTestId('talktofit-fallback')).toBeTruthy());
     const fallback = screen.getByTestId('talktofit-fallback');
     expect(fallback.textContent).toMatch(/не загрузилась/);
-    expect(fallback.textContent).toMatch(/сеть недоступна/);
+    expect(fallback.textContent).toMatch(/локальный клип недоступен/);
+    // Сырой текст ошибки (URL/имя клипа/имя чанка) в UI не выводится.
+    expect(fallback.textContent).not.toMatch(/сеть недоступна|talktofit|clips\/|https?:\/\//i);
     expect(fallback.textContent).not.toMatch(/WebGL недоступен/);
     expect(fallback.textContent).toMatch(/честный fallback/);
     expect(screen.getByTestId('talktofit-canvas')).toBeTruthy();
@@ -227,11 +229,11 @@ describe('BiomechanicsTalkToFit3D — плеер, фаза, форма, мышц
     expect(screen.getByTestId('talktofit-frame-label').textContent).toContain(`кадр ${MID + 1} / ${FRAMES} · фаза 50%`);
   });
 
-  it('load() вернул false → error-fallback «клип не загружен» и освобождение плеера', async () => {
+  it('load() вернул false → error-fallback «локальный клип недоступен» и освобождение плеера', async () => {
     fake.failLoad = 'false';
     render(<BiomechanicsTalkToFit3D slug={SLUG} phasePct={0} />);
     await waitFor(() => expect(screen.getByTestId('talktofit-fallback')).toBeTruthy());
-    expect(screen.getByTestId('talktofit-fallback').textContent).toMatch(/клип не загружен/);
+    expect(screen.getByTestId('talktofit-fallback').textContent).toMatch(/локальный клип недоступен/);
     expect(screen.getByTestId('talktofit-fallback').textContent).not.toMatch(/WebGL недоступен/);
     expect(fake.instances[0].disposed).toBe(1);
     expect(screen.getByTestId('talktofit-retry')).toBeTruthy();
