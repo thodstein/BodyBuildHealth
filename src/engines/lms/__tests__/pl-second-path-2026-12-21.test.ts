@@ -348,10 +348,19 @@ describe('оценка длительности и сводка', () => {
   });
 
   it('нерезолвленные имена не проходят жёсткие ограничения молча', () => {
+    // cycle-07 содержит «Опциональную тягу» — имя без каталога обязано блокировать ограничения.
+    const withUnresolved = getCycleById('cycle-07')!;
+    const denied = checkPLTemplateConstraints(withUnresolved, { blockedPatterns: ['squat'] });
+    expect(denied.ok).toBe(false);
+    expect(denied.reasons.join(' ')).toContain('не найдено в каталоге');
+  });
+
+  it('алиасы 2026-12-27: имена golovinsky-8 резолвятся и ловят запрещённый паттерн', () => {
     const golovinsky = getCycleById('golovinsky-8')!;
     const denied = checkPLTemplateConstraints(golovinsky, { blockedPatterns: ['squat'] });
     expect(denied.ok).toBe(false);
-    expect(denied.reasons.join(' ')).toContain('не найдено в каталоге');
+    expect(denied.reasons.join(' ')).toContain('запрещённый паттерн «squat»');
+    expect(denied.reasons.join(' ')).not.toContain('не найдено в каталоге');
   });
 
   it('mockMeet: длина плана и провенанс совпадают с календарём, mock отражён в сводке', () => {

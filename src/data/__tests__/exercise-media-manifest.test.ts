@@ -10,15 +10,21 @@ import {
   EXERCISE_MEDIA_BUNDLE_POSTER_COUNT,
   EXERCISE_MEDIA_BUNDLE_VIDEO_COUNT,
 } from '../exercise-media-bundle';
+import { EXERCISE_CATALOG_MEDIA_ASSET_METADATA, EXERCISE_CATALOG_MEDIA_MAP } from '../exercise-catalog-media';
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 const SRC = path.join(ROOT, 'assets-src', 'exercise-media');
+const CATALOG_SRC = path.join(ROOT, 'assets-src', 'exercise-catalog-media');
 
-describe('exercise-media: 121 упражнение ТА/стронга обеспечено локальным видео/3D-анимацией', () => {
-  it('карта покрывает ровно 121 id: 28 namnq + 61 brick + 19 talktofit + 13 clip', () => {
+describe('exercise-media: 121 упражнение ТА/стронга + 38 fallback из каталога (итого 159)', () => {
+  it('STRENGTH_EXERCISE_MEDIA_MAP покрывает ровно 121 id (28 namnq + 61 brick + 19 talktofit + 13 clip) — подмножество 159', () => {
     const ids = listAllInstructionSummaries().map((s) => s.id);
+    expect(ids).toHaveLength(159);
+    expect(new Set(ids).size).toBe(159);
     expect(STRENGTH_EXERCISE_MEDIA_TOTAL).toBe(121);
-    expect(Object.keys(STRENGTH_EXERCISE_MEDIA_MAP).sort()).toEqual(ids.slice().sort());
+    const mapIds = Object.keys(STRENGTH_EXERCISE_MEDIA_MAP);
+    expect(mapIds).toHaveLength(121);
+    for (const id of mapIds) expect(ids, `${id}: нет в listAllInstructionSummaries()`).toContain(id);
 
     const refs = Object.entries(STRENGTH_EXERCISE_MEDIA_MAP);
     expect(refs.filter(([, r]) => r.kind === 'namnq')).toHaveLength(28);
@@ -184,6 +190,104 @@ describe('exercise-media: 121 упражнение ТА/стронга обес�
     expect(Object.values(STRENGTH_EXERCISE_MEDIA_MAP).some((r) => (r as { kind: string }).kind === 'gymvisual')).toBe(
       false,
     );
+  });
+
+  it('остальные 38 из 159 покрыты fallback-медиа EXERCISE_CATALOG_MEDIA_MAP; ассеты валидны на диске', () => {
+    const ids = listAllInstructionSummaries().map((s) => s.id);
+    const fallbackIds = ids.filter((id) => !STRENGTH_EXERCISE_MEDIA_MAP[id]).sort();
+    expect(fallbackIds).toEqual(
+      [
+        'catch_series_ta',
+        'clean_segment',
+        'clean_shrug',
+        'clean_volume_pull',
+        'dead_bug_oh',
+        'dip_snatch',
+        'double_pause_jerk',
+        'drop_snatch',
+        'front_rack_hold',
+        'hang_clean_knee',
+        'heaving_balance',
+        'high_hang_clean',
+        'hip_snatch',
+        'jerk_balance',
+        'jerk_split_measure',
+        'jerk_support',
+        'klokov_press',
+        'nofeet_snatch',
+        'oh_lunge',
+        'overhead_hold',
+        'pallof_hold',
+        'pause_below_knee_pull',
+        'pin_press_high',
+        'push_jerk_pause',
+        'segment_snatch',
+        'single_arm_press',
+        'slow_pull_snatch',
+        'snatch_deadlift',
+        'snatch_liftoff',
+        'snatch_pause_knee',
+        'snatch_push_press',
+        'sots_press',
+        'split_pause',
+        'tall_clean',
+        'tall_jerk',
+        'tall_snatch',
+        'tspine_ext',
+        'z_press',
+      ].sort(),
+    );
+    expect(fallbackIds).toHaveLength(38);
+
+    const byKind: Record<string, number> = {};
+    for (const id of fallbackIds) {
+      const ref = EXERCISE_CATALOG_MEDIA_MAP[id];
+      expect(ref, `${id}: нет в EXERCISE_CATALOG_MEDIA_MAP`).toBeTruthy();
+      byKind[ref.kind] = (byKind[ref.kind] || 0) + 1;
+      if (ref.variant) {
+        expect(ref.note, `${id}: variant без note`).toBeTruthy();
+        expect(ref.noteEn, `${id}: variant без noteEn`).toBeTruthy();
+      }
+      if (ref.kind === 'photos') {
+        expect(ref.photos?.length, `${id}: должно быть 2 кадра`).toBe(2);
+        for (const photoRel of ref.photos || []) {
+          const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[photoRel];
+          expect(meta, `${id}: нет метаданных ${photoRel}`).toBeTruthy();
+          expect(meta.bytes, photoRel).toBeGreaterThan(0);
+          expect(meta.sha256, photoRel).toMatch(/^[0-9a-f]{64}$/);
+          expect(meta.attribution.length, photoRel).toBeGreaterThan(10);
+          const file = path.join(CATALOG_SRC, photoRel);
+          expect(fs.existsSync(file), `${id}: нет файла ${photoRel}`).toBe(true);
+          expect(fs.statSync(file).size, photoRel).toBe(meta.bytes);
+        }
+      } else if (ref.kind === 'jefit' || ref.kind === 'oed') {
+        expect(ref.image, `${id}: нет image`).toBeTruthy();
+        const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[ref.image!];
+        expect(meta, `${id}: нет метаданных ${ref.image}`).toBeTruthy();
+        expect(meta.bytes, ref.image!).toBeGreaterThan(0);
+        expect(meta.sha256, ref.image!).toMatch(/^[0-9a-f]{64}$/);
+        expect(meta.attribution.length, ref.image!).toBeGreaterThan(10);
+        const file = path.join(CATALOG_SRC, ref.image!);
+        expect(fs.existsSync(file), `${id}: нет файла ${ref.image}`).toBe(true);
+        expect(fs.statSync(file).size, ref.image!).toBe(meta.bytes);
+      } else {
+        expect(ref.video, `${id}: нет video`).toBeTruthy();
+        const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[ref.video!];
+        expect(meta, `${id}: нет метаданных ${ref.video}`).toBeTruthy();
+        expect(meta.bytes, ref.video!).toBeGreaterThan(0);
+        expect(meta.sha256, ref.video!).toMatch(/^[0-9a-f]{64}$/);
+        expect(meta.attribution.length, ref.video!).toBeGreaterThan(10);
+        expect(meta.width, ref.video!).toBeGreaterThan(0);
+        expect(meta.height, ref.video!).toBeGreaterThan(0);
+        const file = path.join(CATALOG_SRC, ref.video!);
+        expect(fs.existsSync(file), `${id}: нет файла ${ref.video}`).toBe(true);
+        expect(fs.statSync(file).size, ref.video!).toBe(meta.bytes);
+      }
+    }
+    expect(byKind).toEqual({ talktofit: 13, clip: 18, musclewiki: 3, photos: 3, brick: 1 });
+
+    const covered = ids.filter((id) => STRENGTH_EXERCISE_MEDIA_MAP[id] || EXERCISE_CATALOG_MEDIA_MAP[id]);
+    expect(covered).toHaveLength(159);
   });
 
   it('файлы в assets-src существуют: байты/sha256/сигнатуры MP4 и WebP; бандл 183 файла', () => {
