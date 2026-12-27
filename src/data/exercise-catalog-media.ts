@@ -316,6 +316,16 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     attribution:
       'Bilibili: «5-4 侧向单腿箱式跳» — 创客小D (реальный фрагмент 6–14 с, без звука; атрибуция и watermark/логотип источника сохранены)',
   },
+  'clip/double_pause_jerk_rt.mp4': {
+    bytes: 2278674,
+    sha256: 'fb4c2a99b4c70cd67b3183c2b53a220a959584a133a2a5983cc01c8088029edf',
+    kind: 'clip',
+    width: 1280,
+    height: 720,
+    durationSec: 10.6,
+    attribution:
+      'Rutube: «Толчок с груди с паузой в подседе и ножницах» — Евгений Богачёв | evotraining (реальный фрагмент 1.2–11.8 с, без звука; атрибуция и watermark/логотип CrossFit Sitges сохранены)',
+  },
   'clip/drop_snatch_rt.mp4': {
     bytes: 497177,
     sha256: 'ede2d0336534e9c0540b4bb0d81532e24c68d4bb01d5ed166843a067d214f8b7',
@@ -406,25 +416,15 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     attribution:
       'OK.ru: «Рывок от бёдер .работа на технику.» (реальный фрагмент 42–50 с, без звука; атрибуция и watermark/логотип источника сохранены)',
   },
-  'clip/hollow_rock_bili.mp4': {
-    bytes: 184224,
-    sha256: '60794a6da78918e640c662d78a6c41d3ae6f6348b76f2362870e53324b5eeb00',
+  'clip/hollow_rock_rt.mp4': {
+    bytes: 3683541,
+    sha256: 'e8fef7f487c3cf822819bb98e92f2e6b5e3bafef6d85e50bfe605a481e2c38bc',
     kind: 'clip',
-    width: 852,
-    height: 480,
-    durationSec: 8,
+    width: 1920,
+    height: 1080,
+    durationSec: 6.8,
     attribution:
-      'Bilibili: «crossfit官方动作分解 自制字幕38 hollow rock» — 嬉皮笑恋; watermark CrossFit (реальный фрагмент 19–27 с, без звука; атрибуция и watermark/логотип источника сохранены)',
-  },
-  'clip/jerk_support_bili.mp4': {
-    bytes: 2905746,
-    sha256: '1ef01e9449eeda3df064cb998a79e56616c2b2fb0f4129c6d1a999989ed4aa3f',
-    kind: 'clip',
-    width: 1080,
-    height: 1920,
-    durationSec: 6.4,
-    attribution:
-      'Bilibili: «暂停挺训练（暂停挺是箭步挺的降阶动作）» — 刀锋举重 (реальный фрагмент 0.4–6.8 с, без звука; атрибуция и watermark/логотип источника сохранены)',
+      'Rutube: «Paradiso CrossFit - Hollow Rock Demo» — Спортивные Достижения (реальный фрагмент 0–6.8 с, без звука; атрибуция и watermark/логотип источника сохранены)',
   },
   'clip/kb_suitcase_deadlift_bili.mp4': {
     bytes: 555944,
@@ -7638,14 +7638,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     ref: 'quadruped-bent-knee-hip-extension',
     video: 'talktofit/quadruped-bent-knee-hip-extension.mp4',
   },
-  double_pause_jerk: {
-    kind: 'talktofit',
-    ref: 'split-jerk',
-    video: 'talktofit/split-jerk.mp4',
-    variant: true,
-    note: 'толчок в ножницы без пауз (база)',
-    noteEn: 'split jerk without pauses (base)',
-  },
+  double_pause_jerk: { kind: 'clip', ref: 'double_pause_jerk_rt', video: 'clip/double_pause_jerk_rt.mp4' },
   drag_curl: { kind: 'photos', ref: 'Drag_Curl', photos: ['photos/drag_curl/0.webp', 'photos/drag_curl/1.webp'] },
   dragon_flag: { kind: 'talktofit', ref: 'bench-dragon-flag', video: 'talktofit/bench-dragon-flag.mp4' },
   dragon_flag_v2: { kind: 'talktofit', ref: 'bench-dragon-flag', video: 'talktofit/bench-dragon-flag.mp4' },
@@ -7849,7 +7842,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     video: 'talktofit/single-leg-glute-bridge.mp4',
   },
   hollow_body_hold: { kind: 'talktofit', ref: 'hollow-body-hold', video: 'talktofit/hollow-body-hold.mp4' },
-  hollow_rock: { kind: 'clip', ref: 'hollow_rock_bili', video: 'clip/hollow_rock_bili.mp4' },
+  hollow_rock: { kind: 'clip', ref: 'hollow_rock_rt', video: 'clip/hollow_rock_rt.mp4' },
   hub_pinch: { kind: 'brick', ref: 'plate-pinch-hold', video: 'brick/plate-pinch-hold.mp4' },
   husafell_carry: {
     kind: 'brick',
@@ -7911,11 +7904,11 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
   },
   jerk_support: {
     kind: 'clip',
-    ref: 'jerk_support_bili',
-    video: 'clip/jerk_support_bili.mp4',
+    ref: 'double_pause_jerk_rt',
+    video: 'clip/double_pause_jerk_rt.mp4',
     variant: true,
-    note: 'вертикальное видео 1080×1920; pause jerk с удержанием в ножницах (база для стойки)',
-    noteEn: 'vertical video 1080x1920; paused split jerk (base for jerk support)',
+    note: 'пауза в ножницах в толчке ~2–3 с (база для изометрического удержания)',
+    noteEn: 'split hold during a paused jerk ~2-3 s (base for the isometric support hold)',
   },
   jm_press: { kind: 'photos', ref: 'JM_Press', photos: ['photos/jm_press/0.webp', 'photos/jm_press/1.webp'] },
   jump_lunge: { kind: 'photos', ref: 'Split_Squats', photos: ['photos/jump_lunge/0.webp', 'photos/jump_lunge/1.webp'] },

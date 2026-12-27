@@ -1278,12 +1278,9 @@
    "video": "talktofit/quadruped-bent-knee-hip-extension.mp4"
   },
   "double_pause_jerk": {
-   "kind": "talktofit",
-   "ref": "split-jerk",
-   "video": "talktofit/split-jerk.mp4",
-   "variant": true,
-   "note": "толчок в ножницы без пауз (база)",
-   "noteEn": "split jerk without pauses (base)"
+   "kind": "clip",
+   "ref": "double_pause_jerk_rt",
+   "video": "clip/double_pause_jerk_rt.mp4"
   },
   "drag_curl": {
    "kind": "photos",
@@ -1696,8 +1693,8 @@
   },
   "hollow_rock": {
    "kind": "clip",
-   "ref": "hollow_rock_bili",
-   "video": "clip/hollow_rock_bili.mp4"
+   "ref": "hollow_rock_rt",
+   "video": "clip/hollow_rock_rt.mp4"
   },
   "hub_pinch": {
    "kind": "brick",
@@ -1795,11 +1792,11 @@
   },
   "jerk_support": {
    "kind": "clip",
-   "ref": "jerk_support_bili",
-   "video": "clip/jerk_support_bili.mp4",
+   "ref": "double_pause_jerk_rt",
+   "video": "clip/double_pause_jerk_rt.mp4",
    "variant": true,
-   "note": "вертикальное видео 1080×1920; pause jerk с удержанием в ножницах (база для стойки)",
-   "noteEn": "vertical video 1080x1920; paused split jerk (base for jerk support)"
+   "note": "пауза в ножницах в толчке ~2–3 с (база для изометрического удержания)",
+   "noteEn": "split hold during a paused jerk ~2-3 s (base for the isometric support hold)"
   },
   "jm_press": {
    "kind": "photos",
@@ -4543,32 +4540,6 @@
    "sourceRef": "4314105942 @ 42–50 с",
    "license": "OK.ru — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
    "attribution": "OK.ru: «Рывок от бёдер .работа на технику.» (реальный фрагмент 42–50 с, без звука; атрибуция и watermark/логотип источника сохранены)"
-  },
-  "clip/hollow_rock_bili.mp4": {
-   "bytes": 184224,
-   "sha256": "60794a6da78918e640c662d78a6c41d3ae6f6348b76f2362870e53324b5eeb00",
-   "kind": "clip",
-   "width": 852,
-   "height": 480,
-   "durationSec": 8,
-   "bundle": true,
-   "sourceUrl": "https://www.bilibili.com/video/BV1ys411574F",
-   "sourceRef": "BV1ys411574F @ 19–27 с",
-   "license": "Bilibili — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
-   "attribution": "Bilibili: «crossfit官方动作分解 自制字幕38 hollow rock» — 嬉皮笑恋; watermark CrossFit (реальный фрагмент 19–27 с, без звука; атрибуция и watermark/логотип источника сохранены)"
-  },
-  "clip/jerk_support_bili.mp4": {
-   "bytes": 2905746,
-   "sha256": "1ef01e9449eeda3df064cb998a79e56616c2b2fb0f4129c6d1a999989ed4aa3f",
-   "kind": "clip",
-   "width": 1080,
-   "height": 1920,
-   "durationSec": 6.4,
-   "bundle": true,
-   "sourceUrl": "https://www.bilibili.com/video/BV1NZ4F6mEdy",
-   "sourceRef": "BV1NZ4F6mEdy @ 0.4–6.8 с",
-   "license": "Bilibili — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
-   "attribution": "Bilibili: «暂停挺训练（暂停挺是箭步挺的降阶动作）» — 刀锋举重 (реальный фрагмент 0.4–6.8 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/kb_suitcase_deadlift_bili.mp4": {
    "bytes": 555944,
@@ -13820,6 +13791,32 @@
    "sourceRef": "136dda3ae164b89850770ee35fa98aaf @ 0.15–9.15 с",
    "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
    "attribution": "Rutube: «Толчковый швунг со штангой/ Push Jerk» — Trenda Coach (реальный фрагмент 0.15–9.15 с, без звука; атрибуция и watermark/логотип источника сохранены)"
+  },
+  "clip/hollow_rock_rt.mp4": {
+   "bytes": 3683541,
+   "sha256": "e8fef7f487c3cf822819bb98e92f2e6b5e3bafef6d85e50bfe605a481e2c38bc",
+   "kind": "clip",
+   "width": 1920,
+   "height": 1080,
+   "durationSec": 6.8,
+   "bundle": true,
+   "sourceUrl": "https://rutube.ru/video/3b0c6afb453c2d5ead729aa81b54b19a/",
+   "sourceRef": "3b0c6afb453c2d5ead729aa81b54b19a @ 0–6.8 с",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «Paradiso CrossFit - Hollow Rock Demo» — Спортивные Достижения (реальный фрагмент 0–6.8 с, без звука; атрибуция и watermark/логотип источника сохранены)"
+  },
+  "clip/double_pause_jerk_rt.mp4": {
+   "bytes": 2278674,
+   "sha256": "fb4c2a99b4c70cd67b3183c2b53a220a959584a133a2a5983cc01c8088029edf",
+   "kind": "clip",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 10.6,
+   "bundle": true,
+   "sourceUrl": "https://rutube.ru/video/824d507c9de14b448b46389995365636/",
+   "sourceRef": "824d507c9de14b448b46389995365636 @ 1.2–11.8 с",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «Толчок с груди с паузой в подседе и ножницах» — Евгений Богачёв | evotraining (реальный фрагмент 1.2–11.8 с, без звука; атрибуция и watermark/логотип CrossFit Sitges сохранены)"
   }
  }
 }
