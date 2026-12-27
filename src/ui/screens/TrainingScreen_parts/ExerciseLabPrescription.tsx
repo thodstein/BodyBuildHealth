@@ -134,7 +134,8 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
   }, [exId, profile]);
 
   const exList = useMemo(() => {
-    let list = group === 'all' ? EXERCISE_LAB_CATALOG : EXERCISE_LAB_CATALOG.filter((e) => broadGroupOf(e.group) === group);
+    let list =
+      group === 'all' ? EXERCISE_LAB_CATALOG : EXERCISE_LAB_CATALOG.filter((e) => broadGroupOf(e.group) === group);
     if (region !== 'all') list = list.filter((e) => getExerciseRegion(e.id, e.group) === region);
     return list;
   }, [group, region]);
@@ -534,8 +535,8 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
   const exerciseRanking = useMemo(() => {
     if (!ex) return null;
     const groupExs = EXERCISE_LAB_CATALOG.filter(
-    (e) => broadGroupOf(e.group) === broadGroupOf(ex.group) && e.id !== ex.id,
-  ).slice(0, 15);
+      (e) => broadGroupOf(e.group) === broadGroupOf(ex.group) && e.id !== ex.id,
+    ).slice(0, 15);
     const scored = groupExs
       .map((e) => {
         try {
@@ -872,7 +873,8 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
 
       {/* Toggles */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-        <button type="button"
+        <button
+          type="button"
           onClick={() => setWeakToggle((v) => !v)}
           style={{
             padding: '6px 12px',
@@ -1068,7 +1070,8 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                         ⚠ {labCorrections[0].beginnerNote}
                       </div>
                     )}
-                    <button type="button"
+                    <button
+                      type="button"
                       onClick={() => applyLabCorrection(labCorrections[0])}
                       style={{
                         marginTop: 6,
@@ -1088,7 +1091,8 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                     </button>
                   </div>
                   {labCorrections.length > 1 && (
-                    <button type="button"
+                    <button
+                      type="button"
                       onClick={() => setLabShowAll((v) => !v)}
                       style={{
                         marginTop: 6,
@@ -1126,7 +1130,8 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                             Δ на плане: {labDeltas.get(i + 1)}
                           </div>
                         )}
-                        <button type="button"
+                        <button
+                          type="button"
                           onClick={() => applyLabCorrection(a)}
                           style={{
                             marginTop: 4,
@@ -1154,7 +1159,8 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                       </summary>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
                         {labHistory.map((h) => (
-                          <button type="button"
+                          <button
+                            type="button"
                             key={h.exId}
                             onClick={() => {
                               const found = getLabExerciseById(h.exId);
@@ -1499,7 +1505,8 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                   style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}
                 >
                   <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT }}>🧮 1RM — консенсус 7 формул</div>
-                  <button type="button"
+                  <button
+                    type="button"
                     onClick={() => setShow1RMTable((v) => !v)}
                     style={{
                       padding: '3px 8px',
@@ -1644,7 +1651,8 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                 <div style={{ display: 'flex', gap: 6, marginBottom: 6, alignItems: 'center' }}>
                   <span style={{ fontSize: 10, color: DIM }}>Гриф</span>
                   {[15, 20].map((w) => (
-                    <button type="button"
+                    <button
+                      type="button"
                       key={w}
                       onClick={() => setPlateBar(w)}
                       style={{
@@ -1977,7 +1985,8 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
 
           {ex && presc && (
             <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-              <button type="button"
+              <button
+                type="button"
                 onClick={saveCalc}
                 style={{
                   padding: '6px 12px',
@@ -1992,7 +2001,8 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
               >
                 💾 Сохранить расчёт
               </button>
-              <button type="button"
+              <button
+                type="button"
                 onClick={exportText}
                 style={{
                   padding: '6px 12px',
@@ -2007,7 +2017,8 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
               >
                 📋 Копировать отчёт
               </button>
-              <button type="button"
+              <button
+                type="button"
                 onClick={() => setHistoryOpen((v) => !v)}
                 style={{
                   padding: '6px 12px',
@@ -2059,7 +2070,8 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                   <span style={{ color: DIM }}>
                     {s.date} · {s.sets}×{s.reps} · RIR {s.rir} · {s.weight} кг
                   </span>
-                  <button type="button"
+                  <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       try {

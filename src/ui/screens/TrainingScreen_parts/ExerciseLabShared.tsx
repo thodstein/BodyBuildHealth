@@ -19,11 +19,7 @@ import { forceVector, lengthenedPartials } from '../../../engines/pro/exercise-p
 import { getTargetMuscleForExercise } from '../../../data/target-muscle-db';
 import { getMappedIds } from '../../../data/exercise-id-mapping';
 import type { Exercise } from '../../../core/types';
-import {
-  SUBREGION_DEFS,
-  calcTechniqueScore,
-  type TechniqueScore,
-} from '../../../engines/pro/exercise-lab-core';
+import { SUBREGION_DEFS, calcTechniqueScore, type TechniqueScore } from '../../../engines/pro/exercise-lab-core';
 export { SUBREGION_DEFS, calcTechniqueScore, type TechniqueScore };
 
 // ════════════════════ SHARED CONSTANTS ════════════════════
@@ -59,7 +55,8 @@ export const chipRow: React.CSSProperties = { display: 'flex', flexWrap: 'wrap',
 
 export const GROUPS = ['all', 'chest', 'back', 'legs', 'shoulders', 'arms', 'core'] as const;
 /** Нормализация группы каталога к broad-группе UI: triceps → arms, calves → legs. */
-export const broadGroupOf = (g?: string | null): string => (g === 'triceps' ? 'arms' : g === 'calves' ? 'legs' : (g ?? ''));
+export const broadGroupOf = (g?: string | null): string =>
+  g === 'triceps' ? 'arms' : g === 'calves' ? 'legs' : (g ?? '');
 /** Инвентарь упражнения: после слияния дублей имён equipment может быть массивом. */
 export const equipmentListOf = (e: { equipment?: unknown }): string[] =>
   Array.isArray(e.equipment) ? e.equipment.map(String) : e.equipment ? [String(e.equipment)] : [];

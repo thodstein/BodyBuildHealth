@@ -134,8 +134,11 @@ const CompareTab: React.FC<{ initialId1: string; initialId2: string }> = ({ init
       <div style={{ flex: 1, minWidth: 200, ...CARD, border: `1px solid ${color}33` }}>
         <div style={{ fontSize: 13, fontWeight: 700, color, marginBottom: 6 }}>{ex.name}</div>
         <div style={{ fontSize: 10, color: DIM, marginBottom: 8 }}>
-          {TYPE_RU[ex.type]} · {equipmentListOf(ex).map((eq) => EQUIP_RU[eq] || eq).join('/') || '—'} ·{' '}
-          {ex.difficulty === 'beginner' ? 'Новичок' : ex.difficulty === 'advanced' ? 'Продвинутый' : 'Средний'}
+          {TYPE_RU[ex.type]} ·{' '}
+          {equipmentListOf(ex)
+            .map((eq) => EQUIP_RU[eq] || eq)
+            .join('/') || '—'}{' '}
+          · {ex.difficulty === 'beginner' ? 'Новичок' : ex.difficulty === 'advanced' ? 'Продвинутый' : 'Средний'}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <div

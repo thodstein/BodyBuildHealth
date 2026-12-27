@@ -9,7 +9,15 @@ import {
 } from '../../../core/exercise-catalog-lab';
 import { getExerciseBio } from '../../../data/exercise-biomechanics-db';
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
-import { GROUP_RU, GROUP_ICON, EQUIP_RU, BodyMapSVG, muscleToRegion, broadGroupOf, equipmentListOf } from './ExerciseLabShared';
+import {
+  GROUP_RU,
+  GROUP_ICON,
+  EQUIP_RU,
+  BodyMapSVG,
+  muscleToRegion,
+  broadGroupOf,
+  equipmentListOf,
+} from './ExerciseLabShared';
 import { getLabResistanceProfile } from '../../../engines/lab-exercise-profile.engine';
 import { ExerciseMedia } from './ExerciseMedia';
 import { readLabAthleteCtx, readLabPlanBundle, diagnoseLabWithPlan, useLabRefresh } from './lab-athlete-ctx';
@@ -297,9 +305,9 @@ const ExerciseLabCatalog: React.FC<{
     <div className="train-exlabcatalog lib-exlab">
       <div className="lib-title">🏋️ Каталог упражнений</div>
       <div className="lib-intro">
-        Полный каталог упражнений ({EXERCISE_LAB_CATALOG.length}) с фильтрами, биомеханикой, техникой и
-        распределением нагрузки. Включая армрестлинг и армлифтинг (ARM-only: {ARM_ONLY_LAB_IDS.size}). Кликните по
-        упражнению для полной информации.
+        Полный каталог упражнений ({EXERCISE_LAB_CATALOG.length}) с фильтрами, биомеханикой, техникой и распределением
+        нагрузки. Включая армрестлинг и армлифтинг (ARM-only: {ARM_ONLY_LAB_IDS.size}). Кликните по упражнению для
+        полной информации.
       </div>
 
       {/* Поиск всегда виден: фильтры по умолчанию свёрнуты */}
