@@ -2,7 +2,7 @@
 
 **Дата:** 27.12.2026 · **Статус:** дополнение к действующему ТЗ и плану, не замена.
 **Действующее ТЗ:** `docs/Модуль биомеханики, пучков мышц и видеоанализа (BodyBuildHealth).md`
-(154 437 Б, 1040 строк). **Новые источники:** `docs/1/` (3 файла, см. §2).
+(160 653 Б, 1096 строк: 1040 строк исходного ТЗ + §12 аддендума). **Новые источники:** `docs/1/` (3 файла, см. §2).
 
 ---
 
@@ -64,7 +64,7 @@
 `@gltf-transform/cli` + `gltf-validator`, `detekt`/`ktlint`/JaCoCo, Android MediaExtractor/MediaCodec/
 Media3 Transformer/Scoped Storage, MediaPipe Tasks Android native. Замены — в §3 и §4.
 
-> **Примечание о версиях:** действующее ТЗ в `docs/` (1040 строк) — более ранняя редакция, чем
+> **Примечание о версиях:** действующее ТЗ в `docs/` (1040 строк до §12; 1096 после) — более ранняя редакция, чем
 > `docs/1` ТЗ (1130 строк): в `docs/1` добавлен §2.0 с 5 навыками/стеком и DoD-11, исправлена
 > нумерация DoD-9/10. Аддендум фиксирует дельту, не переписывая действующее ТЗ (в него добавлен
 > только раздел `## 12. Аддендум 27.12.2026 (docs/1, итерация 11)` со ссылкой сюда).
@@ -292,7 +292,7 @@ Media3 Transformer/Scoped Storage, MediaPipe Tasks Android native. Замены 
 - [x] `video-whatif.ts`: API (экспорт из `index.ts`; см. `biomechanics-whatif-editor`), экспорт в `index.ts`, 0 `Math.random`/`TODO`/`FIXME`/`NotImplementedError`.
 - [x] `video-whatif.test.ts` (или эквивалент): жим (локти 80°→50°, кисть 40°→нейтраль), присед (Butt Wink/вальгус/пятка), тяга (локти/грудной отдел), неизменность `OriginalTrack`, плавность Gaussian (≤1 мм между кадрами), детерминизм, 0 нарушений ROM (`romClamped`), Σ `relativeSharePct` = 100.0±0.1, пресеты, round-trip `biomechanics.whatif.v1`, бенчмарк 100 drag ≤16 мс/кадр.
 - [x] UI «Править технику (What-If)» в `BiomechanicsVideoPanel`/`Stage`/`Overlay` (+ тест в `biomechanics-video-studio.test.tsx`): манипуляторы, Ghost, панель «Факт → Правка» (топ-4 + полная таблица), ErrorDiff, Undo/Redo/сброс, «Сохранить как целевой ориентир», сохранение `edited_track_delta_json`/`is_target_cue`, пустое состояние `feasible: false`.
-- [x] `npm run type-check` — зелёный; `npm run type-check:tests` — известные чужие arm-WIP ошибки фиксируются отдельно (не биомеханика).
+- [x] `npm run type-check` — зелёный; `npm run type-check:tests` — все файлы биомеханики 0 ошибок (вкл. исправленные `biomechanics-clip-editor.test.tsx` и `biomechanics-talktofit-player.test.tsx`), общий exit 1 только из-за чужих тестов вне биомеханики (`cloud-kv-pull-timeout`, `risk-course-drug`, `manual-audit-export-volume-2026-12-27`, `exercise-lab-arm-catalog-2026-12-27`).
 - [x] `npm run test:biomechanics` — зелёный (21 файл / 393 теста, passed; pretest собирает TalkToFit-ассеты).
 - [x] `npm run verify:biomechanics` — зелёный: 0 Python; 57 prod-файлов без маркеров/`Math.random(`; каталог 32; манифест 35/107; GLB/HQ валидны; CC BY 4.0.
 - [x] `npm run verify:apk-design` — зелёный (UI-правки).
@@ -319,13 +319,21 @@ Media3 Transformer/Scoped Storage, MediaPipe Tasks Android native. Замены 
 `cargo test --manifest-path tools/he-verify/Cargo.toml` → 26 passed (17 `biomechanics` + 9 `desktop_ci`);
 прямой `vite build` exit 0 (`PWA v1.0.3 generateSW precache 385 entries (97394.06 KiB)`); QA `biomech-wave11-qa`
 (390×844 / 1440×900) exit 0, `QA_ISSUES=[]`; изолированный worktree застейдженного дерева — `type-check` 0,
-21/393 passed, `verify:biomechanics`/`verify:apk-design` OK. Полный `npm run build` на момент прогона упирается
-в чужой WIP-блокер `sync:exercise-media` (`clip/circus_db_romanchuk.mp4`: 976132 != 737139 — внешняя сессия,
-не наши файлы); сам `vite build` зелёный. Ревью: #1 fix-first (все P1/P2 исправлены), #2 — P2 (радиус зоны
+21/393 passed, `verify:biomechanics`/`verify:apk-design` OK. **Финальный чистый worktree HEAD `e63246b41`
+(до этого коммита с тип-фиксами):** полный `npm run build` — exit 0 (`✓ built in 1m 22s`; sync OK:
+exercise-media 183 файла / 32.12 MiB, exercise-catalog-media 773 файла / 204.96 MiB,
+biomechanics-talktofit 104 файла / 15.03 MiB; PWA 384 entries / 97418.35 KiB). `npm run type-check:tests`
+в рабочем дереве с двумя тип-фиксами (этот коммит) — все файлы биомеханики 0 ошибок (исправлены
+`biomechanics-clip-editor.test.tsx` — типизированный `shareMock`, `biomechanics-talktofit-player.test.tsx` —
+`FakePlayerInstance`), общий exit 1 только из-за чужих тестов вне биомеханики (`cloud-kv-pull-timeout`,
+`risk-course-drug`, `manual-audit-export-volume-2026-12-27`, `exercise-lab-arm-catalog-2026-12-27`).
+Ревью: #1 fix-first (все P1/P2 исправлены), #2 — P2 (радиус зоны
 хэндла < 44 CSS px на телефоне) исправлен, #3 — P2 закрыт, новых P0/P1/P2 нет. Независимый verifier
 (чистый checkout застейдженного индекса) — **PASS**: `type-check` 0, `test:biomechanics` 21/393 passed,
 `verify:biomechanics` OK (57 prod), `verify:apk-design` OK, `git diff --cached --check` чист вне `docs/1/*.md`
-(исходники verbatim), остатков TODO/FIXME/console/пустых catch нет.
+(исходники verbatim), остатков TODO/FIXME/console/пустых catch нет. Финальный QA на этой полной сборке
+(390×844 / 1440×900) — exit 0, `QA_ISSUES=[]` (10 секций, заголовок `Open Anatomy 3D` из HEAD, 3 подрежима
+video, медиатека 681, What-If 32 range/11 пресетов/6 хэндлов, `Факт → Правка: локоть 19° → 14° (−5.0°)`).
 
 ---
 

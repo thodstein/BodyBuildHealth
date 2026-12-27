@@ -13,10 +13,26 @@ interface TfEntry {
 
 const MAP = rawMap as unknown as { exercises: Record<string, TfEntry> };
 
+// Тип инстанса фейкового плеера — чтобы тесты не теряли типы в `.every((frame) => …)`/`.some(([m, wrong]) => …)`.
+interface FakePlayerInstance {
+  canvas: HTMLCanvasElement;
+  options: { data: string; onFrame?: (next: number) => void };
+  frames: number;
+  fps: number;
+  speed: number;
+  running: boolean;
+  disposed: number;
+  pauseCalls: number;
+  loadCalls: Array<[string, string, number[]]>;
+  seekCalls: number[];
+  compareCalls: Array<[unknown, boolean | undefined]>;
+  selectCalls: number[];
+}
+
 // Фейковый плеер TalkToFit: проверяем жизненный цикл, синхрон фазы, compare/select и обработку ошибок
 // без WebGL (jsdom). Реальный плеер и его WebGL-fallback проверяются в biomechanics-talktofit.test.tsx.
 const fake = vi.hoisted(() => ({
-  instances: [] as any[],
+  instances: [] as FakePlayerInstance[],
   failLoad: '' as '' | 'throw' | 'false',
   framesByClip: {} as Record<string, number>,
 }));

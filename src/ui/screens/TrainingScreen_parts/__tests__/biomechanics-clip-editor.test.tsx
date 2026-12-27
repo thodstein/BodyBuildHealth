@@ -23,7 +23,7 @@ vi.mock('three', async () => {
   };
 });
 
-const shareMock = vi.hoisted(() => vi.fn(async () => true));
+const shareMock = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => true));
 vi.mock('../../../../engines/biomechanics/export', async (importOriginal) => {
   const actual = await importOriginal<any>();
   return {
