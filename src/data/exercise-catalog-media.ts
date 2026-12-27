@@ -476,6 +476,16 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     attribution:
       'Bilibili: «吊环L支撑。吊环锻炼核心力量！» — 健身的美发师Edward (реальный фрагмент 4–13 с, без звука; атрибуция и watermark/логотип источника сохранены)',
   },
+  'clip/lat_pulldown_mag_ody.mp4': {
+    bytes: 1096645,
+    sha256: '88c310ffff54394ad96ffb83b4f12f31b2d307369ed5bbcb4f34730c9d749789',
+    kind: 'clip',
+    width: 720,
+    height: 900,
+    durationSec: 10.07,
+    attribution:
+      'Odysee: «Lat pulldown using MAG grip» — @genkiworkout (реальный фрагмент 4.5–14.5 с, без звука; атрибуция и watermark/логотип источника сохранены)',
+  },
   'clip/leg_press_high_rt.mp4': {
     bytes: 935111,
     sha256: 'fd92e4f7e92de69d3c3f3961998fd67a25f3ca4f9a7a28af3a32f6e7583a43f5',
@@ -1365,15 +1375,6 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     width: 1280,
     height: 720,
     durationSec: 5.18,
-    attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
-  },
-  'musclewiki/machine-neutral-pulldown-front.mp4': {
-    bytes: 1351594,
-    sha256: 'fadc56cf77922351b09a759647357f2f9b49695ca5cab079c13fb92ae0140961',
-    kind: 'musclewiki',
-    width: 1280,
-    height: 720,
-    durationSec: 18,
     attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
   },
   'musclewiki/medicine-ball-wood-chopper-side.mp4': {
@@ -8057,12 +8058,11 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     photos: ['photos/lat_pulldown/0.webp', 'photos/lat_pulldown/1.webp'],
   },
   lat_pulldown_mag: {
-    kind: 'musclewiki',
-    ref: 'machine-neutral-pulldown-front',
-    video: 'musclewiki/machine-neutral-pulldown-front.mp4',
-    variant: true,
-    note: 'нейтральный хват двумя ручками (MAG grip — нейтральная рукоять)',
-    noteEn: 'neutral-grip pulldown with two handles (MAG grip is a neutral handle)',
+    kind: 'clip',
+    ref: 'lat_pulldown_mag_ody',
+    video: 'clip/lat_pulldown_mag_ody.mp4',
+    note: 'вертикальное видео 720×900',
+    noteEn: 'vertical video 720x900',
   },
   lat_pushdown: {
     kind: 'photos',

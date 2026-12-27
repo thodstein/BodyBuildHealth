@@ -9,8 +9,8 @@
 
 | Область | Факт |
 |---|---|
-| Медиа основного каталога | **681/681** упражнений, **773** ассета, **204.96 MiB** (старт: 512/681) |
-| Вариантов (`variant: true` + `note`/`noteEn`) | **40** (было 51; 8 точных замен в волне 7, 2 — в волне 8, 1 — в волне 9; апгрейды качества/ориентации) |
+| Медиа основного каталога | **681/681** упражнений, **773** ассета, **204.72 MiB** (старт: 512/681) |
+| Вариантов (`variant: true` + `note`/`noteEn`) | **39** (было 51; 8 точных замен в волне 7, 2 — в волне 8, 1 — в волне 9, 1 — в волне 10; апгрейды качества/ориентации) |
 | Описания FULL (681) | `technique` min **101**, avg **184.7**, `<100` — **0**, дублей — 0, пустых `comments` — 0 (avg 124.6) |
 | Описания ARM (167) | `technique` min **100**, avg **187.3**, `<100` — **0**, дублей — 0, пустых `comments` — 0 (avg 130.3) |
 | Exercise Lab | **843** упражнения = 681 основной + 162 ARM-only (ARM 167, пересечение 5 id), фильтр источника, бейдж ARM |
@@ -53,12 +53,15 @@ jefit 5, wger 2 → **681**.
   **1920×1080** (Rutube/Paradiso CrossFit, 6.8 с), `jerk_support` верт. 1080×1920 → гориз. **1280×720** (общий
   ассет, variant с уточнённым note); +2 clip, −2 неиспользуемых → **773 ассета / 204.96 MiB**, вариантов **40**.
   Отчёт: `docs/TRAINING-CATALOG-MEDIA-WAVE9-2026-12-27.md`.
+- **волна 10** (28.12 00:15, запуск 27.12 20:15): **1 точная замена** — `lat_pulldown_mag` (Odysee @genkiworkout,
+  «Lat pulldown using MAG grip», 720×900 верт., 10.07 с; снят `variant`, оставлен `note` про вертикальное видео);
+  −1 неиспользуемый `musclewiki/machine-neutral-pulldown-front.mp4`, +1 clip → **773 ассета / 204.72 MiB**,
+  вариантов **39**, MuscleWiki 54 → 53. Отчёт: `docs/TRAINING-CATALOG-MEDIA-WAVE10-2026-12-27.md`.
 
-Оставшиеся 9 целевых `variant: true` (честные базовые демонстрации с `note`/`noteEn`, точных ≥480p не найдено):
-`lat_pulldown_mag` (найдено точное MAG-демо на Odysee, но odycdn не отдаёт файл), `bench_wide_db`,
-`depth_jump_lateral`, `push_jerk_pause` (точный pause jerk есть только в VK без анонимного плеера), `jerk_support`,
-`snatch_liftoff`, `dip_snatch`, `split_pause`, `catch_series_ta` (плюс 31 вариант прошлых волн = 40) — что именно
-искали и почему не заменили, см. таблицы в `TRAINING-CATALOG-MEDIA-WAVE7/8/9-2026-12-27.md`.
+Оставшиеся 8 целевых `variant: true` (честные базовые демонстрации с `note`/`noteEn`, точных ≥480p не найдено):
+`bench_wide_db`, `depth_jump_lateral`, `push_jerk_pause` (точный pause jerk есть только в VK без анонимного
+плеера), `jerk_support`, `snatch_liftoff`, `dip_snatch`, `split_pause`, `catch_series_ta` (плюс 31 вариант прошлых
+волн = 39) — что именно искали и почему не заменили, см. таблицы в `TRAINING-CATALOG-MEDIA-WAVE7/8/9-2026-12-27.md`.
 
 ## 2. Описания упражнений
 
@@ -158,17 +161,19 @@ headless, `vite preview` из `dist`): `REPORT_OK=true` на 390×844 и 1440×9
 
 ## 5. Что осталось / риски
 
-- **41 `variant: true`** всего, из них **10 целевых** после волны 8 (`lat_pulldown_mag`, `bench_wide_db`,
-  `depth_jump_lateral`, `push_jerk_pause`, `jerk_support`, `snatch_liftoff`, `dip_snatch`, `double_pause_jerk`,
-  `split_pause`, `catch_series_ta`) — честные базовые демонстрации с RU/EN-`note`, не 1:1; точных видео ≥480p
-  не нашлось (Bilibili/Rutube/OK/Dailymotion/Internet Archive/Vimeo/VK/Yandex Video; YouTube и Piped/Invidious/
-  cobalt из среды недоступны — подробности в `TRAINING-CATALOG-MEDIA-WAVE8-2026-12-27.md`).
-- `hollow_rock` (852×480), `l_sit_rings` (верт. 720×1280) — в допуске ≥480p, у вертикального `note`;
-  `bent_arm_pullover_delt` обновлён до 1280×720. Логотипы/титры источников сохранены.
-- **APK измерен в CI** (`android-apk.yml` workflow_dispatch, publish=false, run 52066923952): signed release job ✓,
-  artifact `he-release-apk` 431.13 МБ (411.16 MiB) → сам APK ≈ **432–433 MiB** (по коэффициенту v3.0.54
-  290.25 МБ APK / 275.82 МБ артефакт), рост к v3.0.54 (276.80 MiB) ≈ **+56%** из-за медиа-бандла 202 MiB;
-  debug-APK job упал на Maven 429 (инфраструктура). Релиз не публиковался (v3.0.54 остаётся latest).
+- **39 `variant: true`** всего, из них **8 целевых** после волны 10 (`bench_wide_db`, `depth_jump_lateral`,
+  `push_jerk_pause`, `jerk_support`, `snatch_liftoff`, `dip_snatch`, `split_pause`, `catch_series_ta`) — честные
+  базовые демонстрации с RU/EN-`note`, не 1:1; точных видео ≥480p не нашлось (Bilibili/Rutube/OK/Dailymotion/
+  Internet Archive/Vimeo/VK/Odysee/Yandex Video; YouTube и Piped/Invidious/cobalt из среды недоступны —
+  подробности в `TRAINING-CATALOG-MEDIA-WAVE8/9-2026-12-27.md`).
+- `l_sit_rings` (верт. 720×1280) — в допуске ≥480p, `note` про вертикальное видео; `hollow_rock` обновлён до
+  1920×1080, `bent_arm_pullover_delt` — до 1280×720, `lat_pulldown_mag` — точное MAG-демо 720×900. Логотипы/титры
+  источников сохранены.
+- **APK измерен в CI** (`android-apk.yml` workflow_dispatch, publish=false, run 52106929464, 27.12 22:14):
+  prepare ✓, build (debug APK) ✓ — Maven 429 на этот раз не повторился, release ✓, publish skipped. Артефакты:
+  `he-release-apk` 434 045 740 Б (413.94 MiB zip) → сам APK ≈ **436 MiB** (по коэффициенту v3.0.54 290.25 МБ APK /
+  275.82 МБ артефакт), `he-release-aab` 434 303 754 Б, `he-debug-apk` 447 547 117 Б, `he-web-bundle` 414 677 891 Б;
+  рост к v3.0.54 (276.80 MiB) ≈ **+57%** из-за медиа-бандла ~205 MiB; релиз не публиковался (v3.0.54 — latest).
   Локально APK не собрать (нет java/gradle/ANDROID_HOME); `android/app/src/main/assets/public` (gitignored) обновляет
   CI через `npm run build:native`.
 - Prettier: 5 legacy-файлов Exercise Lab и `exercise-catalog-ta-supplement.ts` отформатированы (`ac88c2a9c`,
@@ -188,4 +193,5 @@ headless, `vite preview` из `dist`): `REPORT_OK=true` на 390×844 и 1440×9
 замен, 772 файла / 199.96 MiB) · `ec83e9e5c` (bb-тесты: P2-7 на push_pull_2, мок isDesktopApp) · `6326a062c`
 (ранжирование поиска add-exercise) · `3e1083668` (9 TA/SS supplement technique) · `dbbe399ad` (CI fix: byKind
 SS-fallback после волны 7) · `ac88c2a9c` (prettier Exercise Lab + supplement) · `bde56b2be` (волна 8: 2 точные
-замены + 2 апгрейда, 773 файла / 202.22 MiB) · `ad20aecf2` (этот отчёт).
+замены + 2 апгрейда, 773 файла / 202.22 MiB) · `ad20aecf2` (этот отчёт) · `109cbdad7` (волна 9: точный
+double_pause_jerk + 2 апгрейда, 204.96 MiB, вариант 40).

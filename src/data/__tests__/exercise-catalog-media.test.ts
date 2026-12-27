@@ -157,9 +157,9 @@ describe('exercise-catalog-media: медиа основного каталога
     }
   });
 
-  it('MuscleWiki: 54 видео ≥1280×720, watermark MUSCLEWIKI в атрибуции, все файлы используются', () => {
+  it('MuscleWiki: 53 видео ≥1280×720, watermark MUSCLEWIKI в атрибуции, все файлы используются', () => {
     const exercises = Object.entries(EXERCISE_CATALOG_MEDIA_MAP).filter(([, r]) => r.kind === 'musclewiki');
-    expect(exercises.length).toBe(54);
+    expect(exercises.length).toBe(53);
     const assets = Object.entries(EXERCISE_CATALOG_MEDIA_ASSET_METADATA).filter(([, m]) => m.kind === 'musclewiki');
     expect(assets.length).toBeGreaterThanOrEqual(40);
     const used = new Set(exercises.map(([, r]) => r.video!));
