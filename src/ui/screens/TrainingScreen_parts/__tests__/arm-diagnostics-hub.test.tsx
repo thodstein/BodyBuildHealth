@@ -12,7 +12,9 @@ beforeEach(() => {
 /** Кнопка таба из ряда .ad-steps[data-arm="hub-tabs"] — по aria-label.
  * Нужен вместо getByText: подписи табов встречаются и в карточках контента. */
 const tabBtn = (re: RegExp): HTMLButtonElement =>
-  Array.from(document.querySelectorAll<HTMLButtonElement>('[data-arm="hub-tabs"] button')).find((b) => re.test(b.textContent || ''))!;
+  Array.from(document.querySelectorAll<HTMLButtonElement>('[data-arm="hub-tabs"] button')).find((b) =>
+    re.test(b.textContent || ''),
+  )!;
 
 describe('ArmDiagnosticsHub PRO', () => {
   it('рендерит заголовок и 4 подвкладки', () => {
@@ -114,7 +116,8 @@ describe('ArmDiagnosticsHub PRO', () => {
       'utf-8',
     );
     for (const src of [pick, corr]) {
-      expect(src).toContain('rgba(59,130,246,0.16)');
+      // Синий язык ТА: либо исторический литерал, либо токен --ad-c-blue-strong-rgb (arm-hub-pick).
+      expect(src).toMatch(/rgba\(59,130,246,0\.16\)|--ad-c-blue-strong-rgb/);
       expect(src).not.toContain('245,158,11');
     }
   });

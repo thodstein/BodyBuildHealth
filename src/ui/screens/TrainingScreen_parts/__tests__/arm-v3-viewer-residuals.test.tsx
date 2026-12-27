@@ -131,7 +131,14 @@ describe('ArmPlanViewerV2 residuals: почему / источники / как 
     expect(dialog.textContent).toContain('Отдых');
     expect(dialog.textContent).toContain(inst!.rest);
     expect(dialog.textContent).toContain(inst!.tempo);
-    expect(dialog.textContent).toContain(`(${inst!.evidence})`);
+    // Сырой ключ доказательности больше не показывается в скобках — только человекочитаемая подпись.
+    const evidenceRu: Record<string, string> = {
+      practice: 'практика (с PMID/DOI)',
+      heuristic: 'эвристика',
+      project_method: 'методика проекта',
+    };
+    expect(dialog.textContent).toContain(evidenceRu[inst!.evidence] || 'методика (без PMID/DOI)');
+    expect(dialog.textContent).not.toContain(`(${inst!.evidence})`);
     expect(dialog.textContent).toContain(inst!.source);
   });
 });

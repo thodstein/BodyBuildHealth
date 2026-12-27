@@ -26,8 +26,8 @@ export function ArmPickBlock({
         marginTop: 6,
         padding: '6px 8px',
         borderRadius: 10,
-        background: 'rgba(59,130,246,0.06)',
-        border: '1px solid rgba(59,130,246,0.16)',
+        background: 'rgba(var(--ad-c-blue-strong-rgb), 0.06)',
+        border: '1px solid rgba(var(--ad-c-blue-strong-rgb), 0.16)',
       }}
     >
       <div className="ad-muted" style={{ fontWeight: 700 }}>
@@ -57,9 +57,9 @@ export function ArmPickBlock({
               textAlign: 'left',
               color: 'var(--ad-text)',
               background: sel
-                ? 'linear-gradient(135deg, rgba(59,130,246,0.16), rgba(168,85,247,0.06))'
-                : 'rgba(255,255,255,0.03)',
-              border: sel ? '2px solid rgba(59,130,246,0.65)' : '1px solid var(--ad-edge)',
+                ? 'linear-gradient(135deg, rgba(var(--ad-c-blue-strong-rgb), 0.16), rgba(var(--ad-c-purple-rgb), 0.06))'
+                : 'var(--ad-bg3)',
+              border: sel ? '2px solid rgba(var(--ad-c-blue-strong-rgb), 0.65)' : '1px solid var(--ad-edge)',
             }}
           >
             <span
@@ -68,8 +68,8 @@ export function ArmPickBlock({
                 minWidth: 32,
                 minHeight: 32,
                 borderRadius: 8,
-                border: '1px solid rgba(59,130,246,0.4)',
-                background: sel ? 'rgba(59,130,246,0.25)' : 'transparent',
+                border: '1px solid rgba(var(--ad-c-blue-strong-rgb), 0.4)',
+                background: sel ? 'rgba(var(--ad-c-blue-strong-rgb), 0.25)' : 'transparent',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

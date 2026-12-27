@@ -44,11 +44,12 @@ function checkinTrendNoteEn(note: string): string {
   if (m) return `Weight is stuck (${m[1]} kg vs target ${m[2]}): −0.1…−0.7%/wk for a weight cut.`;
   m = /^Вес растёт \(([+-]?[\d.]+) кг\): до старта нужен дефицит, не профицит\.$/.exec(note);
   if (m) return `Weight is rising (${m[1]} kg): a deficit is needed before the meet, not a surplus.`;
-  m = /^Темп −([\d.]+)%\/нед быстрее 0\.75% — риск силы и сухожилий, добавьте ккал\.$/.exec(note);
-  if (m) return `Rate −${m[1]}%/wk is faster than 0.75% — risk to strength and tendons, add calories.`;
-  m = /^Сгонка (−?[\d.]+)%\/нед — в целевом коридоре\.$/.exec(note);
+  m = /^Темп −(-?[\d.]+)%\/нед быстрее 0\.75% — риск силы и сухожилий, добавьте ккал\.$/.exec(note);
+  if (m)
+    return `Rate −${m[1].replace(/^-/, '')}%/wk is faster than 0.75% — risk to strength and tendons, add calories.`;
+  m = /^Сгонка ([−-]?[\d.]+)%\/нед — в целевом коридоре\.$/.exec(note);
   if (m) return `Cut ${m[1]}%/wk — within the target range.`;
-  m = /^Вес меняется (−?[\d.]+)%\/нед — быстрее 0\.9%\/нед, проверьте питание\/воду\.$/.exec(note);
+  m = /^Вес меняется ([−-]?[\d.]+)%\/нед — быстрее 0\.9%\/нед, проверьте питание\/воду\.$/.exec(note);
   if (m) return `Weight is changing ${m[1]}%/wk — faster than 0.9%/wk, check nutrition/water.`;
   m = /^Вес ([+-]?[\d.]+) кг за (\d+) нед — ровный тренд\.$/.exec(note);
   if (m) return `Weight ${m[1]} kg over ${m[2]} wk — steady trend.`;
@@ -60,7 +61,7 @@ function checkinTrendNoteEn(note: string): string {
   if (m) return `Elbow pain ${m[1]}/10 — control is normal.`;
   m = /^Энергия ([\d.]+)\/10 — проверьте сон\/ккал, объём под контроль\.$/.exec(note);
   if (m) return `Energy ${m[1]}/10 — check sleep/calories, keep volume in check.`;
-  return note;
+  return /[А-Яа-яЁё]/.test(note) ? 'Check-in trend updated — review the recent check-ins.' : note;
 }
 
 /**
@@ -484,7 +485,8 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
                 <ul className="av2-list">
                   {ARM_PAIN_CLOSED_LOOP_SOURCES.map((s) => (
                     <li key={s.id} className="av2-hint">
-                      <strong>{s.citation}</strong> — {s.note}
+                      <strong>{locale === 'en' ? s.citationEn || s.citation : s.citation}</strong> —{' '}
+                      {locale === 'en' ? s.noteEn : s.note}
                     </li>
                   ))}
                 </ul>

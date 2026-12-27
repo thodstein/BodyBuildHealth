@@ -173,3 +173,32 @@
   (3 чанка); `npm run type-check` EXIT 0; `--check` медиа OK (20 licensed / 147 tech); prettier clean;
   `verify:apk-design`/`verify:apk-ci` OK; production Vite build EXIT 0; `arm-auto-smoke` PASS;
   `arm-auto-visual` PASS (`%TEMP%\arm-auto-visual-JMnQl1`). Подробно — `docs/ARM-EXERCISE-CATALOG-MEDIA-2026-12-27.md`.
+
+## 11. Волна 27.12.2026 (вечер): P2-1/P2-4 закрыты, подсказка техники + сильные стороны, EN-хвосты
+
+Подробно — `docs/ARM-TOP-TIER-WAVE-2026-12-27-EVENING.md`; статус в роадмапе — §10.
+
+- **P2-1 (локальный контур):** `arm-backup-merge.engine.ts` (entity-level слияние `arm-backup` со Storage
+  через `mergeArmSyncState`, 6 видов сущностей, dry-run по умолчанию, health-consent, откат) + UI в
+  `ArmBackupRestoreCard`; 26 + 7 тестов (по ревью: оба ключа плана, заметки как health-вид, схлопывание
+  недель, legacy-варианты, строгий ISO, неполный откат).
+- **P2-4:** `arm-recovery-evidence.engine.ts` (5 тем, 11 источников PMID+DOI, без дозировок и назначений) +
+  вкладка «Восстановление и питание» в `ArmKnowledgeHub`; 14 + 7 тестов.
+- **Техника/сильные стороны/подсказка техники:** `strongPoints` в builder (×0.9 поддерживающий объём,
+  слабая зона приоритетнее), `arm-technique-advisor.engine.ts` (hook/toproll/press по профилю, прозрачные
+  баллы 0–100, `recommended: null` при нехватке данных, границы «модель проекта, не РКИ»), UI-карточка с
+  «Применить» и чипами слабых/сильных зон в Обычном мастере и Pro → Данные; 20 + 10 + 5 + 4 тестов
+  (по ревью: нормализация алиасов, балл текущей техники в `keep_current`, строгие числа, мёртвые точки
+  из моста, снятие пересечений weak/strong, `he_arm_plan_built_at` — дата `YYYY-MM-DD`).
+- **EN-хвосты:** planner v2, viewer v2 + swap sheet, knowledge hub (оболочка), check-in (noteEn, шаблоны
+  тренда), annual model/timeline (`warningsEn`), все карточки `arm-v3-tools`; убраны сырые enum/ID
+  (`armReadyPrograms`, `adapt`, raw id в alt, оборудование/сложность замен).
+- **Гигиена:** 11 пустых `catch {}` → комментарии; `ArmHeatmap` 18 мышц; токены в `arm-hub-pick`.
+- **P2-2:** честный блокер + черновик SQL/RLS/RPC в `docs/ARM-SERVER-ROLES-RLS-PLAN-2026-12-27.md` (не применено).
+  **P2-3/P2-5** — внешние блокеры (3D-модель руки; доп. языки/комьюнити).
+- **Проверки:** движок 196 файлов / 2837 тестов passed (4 чанка); UI 119 файлов / 996 тестов passed (4 чанка) +
+  media 4; `npm run type-check` — EXIT 0, ошибок 0 по всему проекту (в середине волны чужой WIP
+  `src/engines/biomechanics/clip-edit.ts` временно давал 3 чужие ошибки, в ARM-файлах — 0); prettier clean;
+  `verify:apk-design`/`verify:apk-ci` OK; `git diff --check` по нашим путям OK; production Vite build EXIT 0
+  на `--max-old-space-size=6144` (PWA precache 386 entries, 97.49 MiB; на 4096 — heap-OOM после роста кодовой
+  базы); `arm-auto-smoke` PASS; `arm-auto-visual` PASS (78 PNG, `%TEMP%\arm-auto-visual-Iwo0ld`).

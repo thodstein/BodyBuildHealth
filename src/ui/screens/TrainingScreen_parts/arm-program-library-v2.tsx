@@ -389,7 +389,7 @@ export function ArmProgramLibraryV2(props: {
         props.onToast?.(
           t(
             `Программа «${compiledTitle}» собрана (${adaptMode === 'faithful' ? 'точно' : 'адаптировано'}).`,
-            `Program "${compiledTitle}" compiled (${adaptMode === 'faithful' ? 'faithful' : 'adapted'}).`,
+            `Program "${compiledTitle}" compiled (${adaptMode === 'faithful' ? 'as written' : 'adapted'}).`,
           ),
         );
       } else {
@@ -417,10 +417,7 @@ export function ArmProgramLibraryV2(props: {
     return (
       <div data-arm="v2-library">
         <ArmNotice tone="info">
-          {t(
-            'Готовые программы отключены флагом (armReadyPrograms).',
-            'Ready-made programs are disabled by feature flag (armReadyPrograms).',
-          )}
+          {t('Готовые программы отключены в настройках.', 'Ready-made programs are disabled in settings.')}
         </ArmNotice>
       </div>
     );
@@ -749,7 +746,7 @@ export function ArmProgramLibraryV2(props: {
             ) : null}
             {diff.length ? (
               <ArmNotice tone="info">
-                {t('Изменения (adapt)', 'Changes (adapted)')}:{' '}
+                {t('Изменения (адаптация)', 'Changes (adapted)')}:{' '}
                 {diff
                   .map((d: any) =>
                     typeof d === 'string'

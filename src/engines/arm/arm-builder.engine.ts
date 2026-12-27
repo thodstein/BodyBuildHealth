@@ -29,7 +29,12 @@ import { computeArmRecoveryMult, sessionLimitsForArm, perExerciseCap, computeNut
 import { ARM_EXERCISES } from '../../core/exercise-catalog-arm';
 import { localIsoDate, parseLocalIsoDate, isIsoDate } from '../../core/local-date';
 import { classifyPed } from '../../data/ped-potency-table';
-import { buildArmSchedule, specializationMrvFactor, specForWeek } from './arm-specialization.engine';
+import {
+  buildArmSchedule,
+  normalizeArmMuscle,
+  specializationMrvFactor,
+  specForWeek,
+} from './arm-specialization.engine';
 import { adaptForPEDs } from '../bb/bb-ped-adaptation.engine';
 import { tableWeekKind, tableTimeSummary } from './arm-table.engine';
 import {
@@ -970,8 +975,20 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     selectionWarningKeys.add(key);
     selectionWarnings.push(text);
   };
-  const weakPoints = (input.weakPoints || []).map((s) => s.toLowerCase());
-  const focusGroup = input.focusGroup ? input.focusGroup.toLowerCase() : undefined;
+  // Нормализуем алиасы (cup_medial → wrist_flexors, пробелы/регистр), чтобы приоритет
+  // weak/focus действовал и для legacy-ключей из диагностики/старых планов.
+  const weakPoints = (input.weakPoints || []).map((s) => normalizeArmMuscle(String(s ?? ''))).filter(Boolean);
+  const weakPointSet = new Set(weakPoints);
+  // Сильные стороны: только канонические мышцы и не пересекаются со слабыми зонами
+  // (слабая зона приоритетнее — безопасность важнее «поддержки»).
+  const strongPoints = Array.from(
+    new Set(
+      (input.strongPoints || [])
+        .map((s) => normalizeArmMuscle(String(s ?? '')))
+        .filter((m) => (ARM_MUSCLES as readonly string[]).includes(m) && !weakPointSet.has(m)),
+    ),
+  );
+  const focusGroup = input.focusGroup ? normalizeArmMuscle(String(input.focusGroup)) : undefined;
   // P2: выбранный снаряд платформы (gripImplement) — приоритет в пулах хвата (иначе undefined).
   const implementBias = (() => {
     try {
@@ -1213,7 +1230,9 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   const tendonMultGlobal = level === 'beginner' ? 0.7 : level === 'intermediate' ? 0.85 : 1;
   // Seeded RNG для детерминизма (как BB planner-carb-periodization he_planner_gen_salt)
   const seedBase = hashString(
-    `${discipline}|${technique}|${level}|${goal}|${pattern.id}|${weeks}|${(input.weakPoints || []).join(',')}|${focusGroup || ''}`,
+    `${discipline}|${technique}|${level}|${goal}|${pattern.id}|${weeks}|${(input.weakPoints || []).join(',')}|${focusGroup || ''}${
+      strongPoints.length ? `|strong:${strongPoints.join(',')}` : ''
+    }`,
   );
   const rng = seededRng(seedBase);
   // PRO-5 G3: распил correctionPct (legacy — фолбэк обоих новых полей).
@@ -1327,15 +1346,18 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   const mrvByMuscle: Record<string, number> = {};
   // Спец-фактор, запечённый в MRV. В баланс-неделях он снимается точечно (см. цикл недель).
   const planSpecFactor: Record<string, number> = {};
+  const specTargetsAll = specSchedule.blocks.flatMap((b) => b.targets);
+  // Сильные зоны получают поддерживающий объём ×0.9 (если не weak/focus/цель спец-блока):
+  // восстановление уходит на слабые зоны. Вход необязательный — без strongPoints поведение прежнее.
+  const strongSupportMuscles: string[] = [];
   for (const m of ARM_MUSCLES) {
     const base = getArmLandmarks(level, m).mrv;
-    const specFactor = specializationMrvFactor(
-      m,
-      specSchedule.blocks.flatMap((b) => b.targets),
-      weakPoints,
-      focusGroup,
-    );
+    const specFactor = specializationMrvFactor(m, specTargetsAll, weakPoints, focusGroup);
     planSpecFactor[m] = specFactor;
+    const isStrongSupport =
+      strongPoints.includes(m) && !weakPoints.includes(m) && m !== focusGroup && !specTargetsAll.includes(m);
+    const strongFactor = isStrongSupport ? 0.9 : 1;
+    if (isStrongSupport) strongSupportMuscles.push(m);
     // Техника-спец ×1.3 (hook/toproll/press) — доминирующие мышцы получают +30%
     let techFactor = 1;
     const tLow = technique.toLowerCase();
@@ -1350,7 +1372,16 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     // Tendon-мульт: для сухожильных — отдельный tendonMultGlobal, для остальных 1
     const tendonFactor = isTendonMuscle(m) ? tendonMultGlobal : 1;
     let mrv =
-      base * pedMult * recoveryMult * labMult * nutritionMult * tendonFactor * specFactor * techFactor * acwrMult;
+      base *
+      pedMult *
+      recoveryMult *
+      labMult *
+      nutritionMult *
+      tendonFactor *
+      specFactor *
+      techFactor *
+      strongFactor *
+      acwrMult;
     // TendonCap 1.2× жёстко ограничивает pedMult для сухожилий
     if (isTendonMuscle(m)) {
       const tendonCapMrv = Math.round(
@@ -2704,6 +2735,11 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     }, цель: ${(ARM_GOAL_LABEL as Record<string, string>)[goal] || goal}, уровень: ${ARM_BUILDER_LEVEL_RU[level] || level}`,
   );
   rationale.push(`Сплит: ${pattern.name} (${pattern.sessionsPerRotation}x/${pattern.rotationDays}дн)`);
+  if (strongSupportMuscles.length > 0) {
+    rationale.push(
+      `Сильные зоны (${strongSupportMuscles.map((m) => ARM_MUSCLE_RU[m] || m).join(', ')}) — поддерживающий объём ×0.9: приоритет слабым зонам.`,
+    );
+  }
   rationale.push(
     `Периодизация: ${Object.entries(phaseMap)
       .map(([wk, ph]) => `Н${wk}:${ARM_BUILDER_PHASE_RU[String(ph)] || String(ph)}`)

@@ -274,3 +274,54 @@
   (`overflow/console/tap checks OK`, скриншоты `%TEMP%\arm-auto-visual-JMnQl1`).
 - Медиа-файлы: 147 mp4 (avg 77 КБ, min 46 / max 111 КБ) + 294 WebP tech + 40 постеров licensed =
   17.63 МБ в `public/exercise-arm-media` (без дублирования видео каталога).
+
+## 10. Волна 27.12.2026 (вечер): P2-1 в локальном контуре, P2-4 (источники), подсказка техники + сильные стороны, EN-хвосты
+
+Подробный отчёт — `docs/ARM-TOP-TIER-WAVE-2026-12-27-EVENING.md`.
+
+- **P2-1 (применение `arm-sync-merge`):** `arm-backup-merge.engine.ts` — entity-level слияние файла
+  `arm-backup` с текущим Storage (6 видов сущностей, LWW, date-only → T00:00:00Z, health-consent,
+  предпросмотр по умолчанию, капы хранения, откат при ошибке) + UI «Слияние с другим устройством по
+  сущностям (LWW)» в `ArmBackupRestoreCard` (proTab `backup`); 26 тестов движка + 7 UI. По ревью: план
+  пишется в оба ключа (`he_arm_plan_saved` + `he_arm_last_plan`, читается и обёртка `{plan}`), `built_at`
+  обновляется при том же payload; заметки — health-вид (согласие ARM на устройстве); чек-ины/решения по
+  боли схлопываются по неделе; legacy-варианты читаются; строгий ISO; неполный откат сообщается.
+- **P2-4 (восстановление с источниками, без дозировок):** `arm-recovery-evidence.engine.ts` — 5 тем
+  (сон, энергодиступность/REDs, состав тела, белок, плечо в армрестлинге) и 11 источников PMID+DOI
+  (Walsh 2021, Milewski 2014, Charest 2020, Mountjoy 2023 IOC REDs, Torstveit 2023, Stellingwerff 2023
+  REDs CAT2, Delany 2025, Jäger 2017, Thomas 2016, Aragon 2026, Öğümsöğütlü 2026); вкладка
+  «Восстановление и питание» в `ArmKnowledgeHub` (RU/EN, поиск); 14 + 7 тестов.
+- **Подсказка техники и сильные стороны:** `strongPoints?` в `ArmBuilderInput` (поддерживающий объём ×0.9,
+  приоритет слабым зонам; реестр входов обновлён; дефолтные планы не меняются); `arm-technique-advisor.engine.ts`
+  (hook/toproll/press по слабым/сильным зонам, мёртвым точкам, профилю силы по хватам, травмам и текущей
+  технике; баллы 0–100, причины RU/EN, `recommended: null` без данных/явного перевеса, границы «не РКИ»);
+  UI-карточка с «Применить» и чипами зон в Обычном мастере и Pro → Данные; 20 + 10 + 5 + 4 тестов.
+  Техника уже влияла на программу (приоритет упражнений, MRV ×1.3, рабочие углы, RIR, курикулум) — теперь
+  к этому добавлены сильные стороны и рекомендация техники. По ревью: нормализация алиасов
+  (`normalizeArmMuscle`) для weak/strong/focus, балл текущей техники в `keep_current`, строгие числа,
+  мёртвые точки из моста диагностики, снятие пересечений weak/strong в `patch`/bridge,
+  `he_arm_plan_built_at` — локальная дата `YYYY-MM-DD` (было `Date.now()`).
+- **EN-хвосты:** планировщик v2 (весь видимый UI, опции, подсказки, aria), viewer v2 + swap sheet
+  (locale в вызовы движков, человекочитаемые подписи вместо сырых ключей), knowledge hub (оболочка),
+  check-in (`noteEn` источников + исправленные EN-шаблоны тренда), annual model/timeline (`warningsEn`,
+  W-недели, ISO-дата), все три карточки `arm-v3-tools`; убраны сырые `armReadyPrograms`/`adapt`, raw id в
+  alt медиа и оборудование/сложность в пикере замен `ArmAutoConstructor`.
+- **Гигиена:** 11 пустых `catch {}` в 9 движках → объясняющие комментарии; `ArmHeatmap` на 18 мышцах
+  (`ARM_MUSCLES`, раньше 12); токены темы в `arm-hub-pick`.
+- **P2-2:** `docs/ARM-SERVER-ROLES-RLS-PLAN-2026-12-27.md` — честный блокер (нет доступа к Supabase) +
+  черновик SQL/RLS/RPC и инструкция ручного деплоя (не применено).
+- **P2-3 / P2-5:** без изменений (внешние/отдельные блокеры: 3D-модель руки; доп. языки/комьюнити).
+
+### Проверки волны (27.12.2026, вечер)
+- ARM-движок (threads, 4 чанка по 49 файлов): **196 файлов / 2837 тестов passed** (764 + 748 + 750 + 575).
+- ARM UI (threads, 4 чанка 30/30/30/29): **119 файлов / 996 тестов passed** (334 + 224 + 216 + 222);
+  `exercise-arm-media.test.ts` — 4 passed.
+- `npm run type-check` (tsgo) — **EXIT 0, ошибок 0** по всему проекту (в середине волны чужой WIP
+  `src/engines/biomechanics/clip-edit.ts` временно давал 3 чужие ошибки; в ARM-файлах ошибок не было;
+  к концу волны чужая сессия его починила). `npx prettier --check` — clean; `verify:apk-design` /
+  `verify:apk-ci` — OK; `git diff --check` по нашим путям — exit 0.
+- Production Vite build (direct, без sync-скриптов) — **EXIT 0**: на `--max-old-space-size=6144`
+  (PWA precache 386 entries, 97.49 MiB; на 4096 после роста кодовой базы — heap-OOM);
+  `node e2e/arm-auto-smoke.mjs` — **PASS** (`home/library/detail/fast/plan/why/analysis/export/pro/ped/backup-merge-preview`);
+  `node e2e/arm-auto-visual.mjs` — **PASS** (`overflow/console/tap checks OK`, 78 PNG в
+  `%TEMP%\arm-auto-visual-Iwo0ld`, +12 новых: `knowledge-recovery`, `standard-zones-advisor`).

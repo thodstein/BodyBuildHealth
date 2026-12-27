@@ -5,7 +5,7 @@ import { ArmHeatmap, colorFor } from '../ArmHeatmap';
 import { buildArmPlan } from '../../../../engines/arm/arm-builder.engine';
 import { finalizeArmPlan } from '../../../../engines/arm/arm-finalize.engine';
 import { getArmLandmarks } from '../../../../engines/arm/arm-volume-landmarks.engine';
-import { ARM_MUSCLE_RU } from '../../../../engines/arm/arm-types';
+import { ARM_MUSCLES, ARM_MUSCLE_RU } from '../../../../engines/arm/arm-types';
 import { ruCount, RU_SETS } from '../../../../engines/ru-plural';
 
 describe('ArmHeatmap', () => {
@@ -62,7 +62,9 @@ describe('ArmHeatmap — клавиатура и a11y', () => {
   it('aria-label: мышца/неделя/значение/статус по-русски, без сырых id', () => {
     const { container } = render(<ArmHeatmap plan={heatmapPlan()} />);
     const cells = Array.from(container.querySelectorAll('rect[role="button"]'));
-    expect(cells).toHaveLength(24);
+    // Тепловая карта покрывает все 18 мышц ARM_MUSCLES (раньше было 12 — сеты 6 мышц терялись).
+    expect(cells).toHaveLength(ARM_MUSCLES.length * 2);
+    expect(ARM_MUSCLES.length).toBe(18);
     const lm = getArmLandmarks('intermediate', 'wrist_flexors');
     const mevLabel = cellOf(container, 0, 0).getAttribute('aria-label') || '';
     expect(mevLabel).toContain(ARM_MUSCLE_RU.wrist_flexors);
@@ -123,16 +125,17 @@ describe('ArmHeatmap — клавиатура и a11y', () => {
     expect(tabbableCells(container)[0]).toBe(cellOf(container, 0, 1));
 
     // Первая ячейка + влево → последняя строка; последняя ячейка + вправо → первая строка.
+    const lastRow = ARM_MUSCLES.length - 1;
     fireEvent.keyDown(cellOf(container, 0, 0), { key: 'ArrowLeft' });
-    expect(tabbableCells(container)[0]).toBe(cellOf(container, 11, 1));
-    fireEvent.keyDown(cellOf(container, 11, 1), { key: 'ArrowRight' });
+    expect(tabbableCells(container)[0]).toBe(cellOf(container, lastRow, 1));
+    fireEvent.keyDown(cellOf(container, lastRow, 1), { key: 'ArrowRight' });
     expect(tabbableCells(container)[0]).toBe(cellOf(container, 0, 0));
 
     // Вниз/вверх: вертикальный цикл.
-    fireEvent.keyDown(cellOf(container, 11, 0), { key: 'ArrowDown' });
+    fireEvent.keyDown(cellOf(container, lastRow, 0), { key: 'ArrowDown' });
     expect(tabbableCells(container)[0]).toBe(cellOf(container, 0, 0));
     fireEvent.keyDown(cellOf(container, 0, 0), { key: 'ArrowUp' });
-    expect(tabbableCells(container)[0]).toBe(cellOf(container, 11, 0));
+    expect(tabbableCells(container)[0]).toBe(cellOf(container, lastRow, 0));
 
     // Home/End — в пределах текущей строки; Ctrl+Home/End — края сетки.
     fireEvent.keyDown(cellOf(container, 5, 1), { key: 'Home' });
@@ -142,7 +145,7 @@ describe('ArmHeatmap — клавиатура и a11y', () => {
     fireEvent.keyDown(cellOf(container, 5, 1), { key: 'Home', ctrlKey: true });
     expect(tabbableCells(container)[0]).toBe(cellOf(container, 0, 0));
     fireEvent.keyDown(cellOf(container, 0, 0), { key: 'End', ctrlKey: true });
-    expect(tabbableCells(container)[0]).toBe(cellOf(container, 11, 1));
+    expect(tabbableCells(container)[0]).toBe(cellOf(container, ARM_MUSCLES.length - 1, 1));
   });
 
   it('Enter/Space и клик активируют ячейку; фокус видим (stroke, не transparent)', () => {

@@ -113,6 +113,12 @@ export const ARM_INPUT_REGISTRY: Record<string, ArmInputFieldSpec> = make([
     effect: 'Слабые точки повышают MRV/приоритет и корректируются упражнениями.',
     fields: ['weakPoints'],
   },
+  {
+    stage: 'volume',
+    effect:
+      'Сильные стороны получают поддерживающий объём ×0.9 (если не слабая зона/фокус/спец-блок) — приоритет слабым зонам; учитываются в подсказке техники.',
+    fields: ['strongPoints'],
+  },
   { stage: 'volume', effect: 'Фокус-группа усиливает целевой акцент в объёме и выборе.', fields: ['focusGroup'] },
   {
     stage: 'periodization',
@@ -575,6 +581,7 @@ const STANDARD_FIELDS = new Set([
   'gripFocus',
   'workMax',
   'weakPoints',
+  'strongPoints',
   'focusGroup',
   'specialization',
   'injuries',
@@ -639,6 +646,7 @@ export const ARM_BUILDER_INPUT_FIELDS: string[] = [
   'gripImplement',
   'workMax',
   'weakPoints',
+  'strongPoints',
   'focusGroup',
   'specialization',
   'specializationSchedule',

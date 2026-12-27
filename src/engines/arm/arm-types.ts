@@ -180,6 +180,8 @@ export interface ArmBuilderInput {
   gripImplement?: ArmImplement;
   workMax?: Record<string, number>;
   weakPoints?: string[];
+  /** Сильные стороны (ключи ARM_MUSCLES): поддерживающий объём ×0.9, приоритет слабым зонам. */
+  strongPoints?: string[];
   focusGroup?: string;
   specialization?: boolean;
   specializationSchedule?: ArmSpecializationBlock[];

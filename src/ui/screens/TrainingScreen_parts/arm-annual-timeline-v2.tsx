@@ -182,24 +182,32 @@ export function ArmAnnualTimelineV2(props: {
         </ArmNotice>
       ) : null}
       {model.warnings.length ? (
-        <ArmNotice tone="warn">{model.warnings.map((w) => annualWarningText(w, locale)).join(' · ')}</ArmNotice>
+        <ArmNotice tone="warn">
+          {model.warnings
+            .map((w, i) => (locale === 'en' ? model.warningsEn?.[i] || annualWarningText(w, locale) : w))
+            .join(' · ')}
+        </ArmNotice>
       ) : null}
       <div className="av2-card">
         <h3 className="av2-card-title">{t('Таймлайн', 'Timeline')}</h3>
         <div className="av2-weeks" role="list" aria-label={t('Недели годового плана', 'Annual plan weeks')}>
-          {model.weeks.map((w) => (
-            <div
-              key={w.week}
-              role="listitem"
-              className="av2-week-btn"
-              title={`Н${w.week}: ${armRu(ARM_PHASE_RU, w.phase)}${w.dateIso ? ` · ${formatArmIsoDateRu(w.dateIso)}` : ''}${w.peak ? ` · ${t('пик', 'peak')} ${w.peak.name}` : ''}`}
-              style={{ cursor: 'default' }}
-            >
-              <span>Н{w.week}</span>
-              <span>{annualPhaseShort(w.phase, t)}</span>
-              {w.peak ? <span>🏁{w.peak.priority}</span> : null}
-            </div>
-          ))}
+          {model.weeks.map((w) => {
+            const weekLabel = t(`Н${w.week}`, `W${w.week}`);
+            const dateLabel = w.dateIso ? (locale === 'en' ? w.dateIso : formatArmIsoDateRu(w.dateIso)) : '';
+            return (
+              <div
+                key={w.week}
+                role="listitem"
+                className="av2-week-btn"
+                title={`${weekLabel}: ${armRu(ARM_PHASE_RU, w.phase)}${dateLabel ? ` · ${dateLabel}` : ''}${w.peak ? ` · ${t('пик', 'peak')} ${w.peak.name}` : ''}`}
+                style={{ cursor: 'default' }}
+              >
+                <span>{weekLabel}</span>
+                <span>{annualPhaseShort(w.phase, t)}</span>
+                {w.peak ? <span>🏁{w.peak.priority}</span> : null}
+              </div>
+            );
+          })}
         </div>
         <div className="av2-row" style={{ marginTop: 8 }}>
           <ArmBadge tone="ok">{t('база', 'base')}</ArmBadge>

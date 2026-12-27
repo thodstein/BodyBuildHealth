@@ -113,7 +113,11 @@ export function rankCorrectionsForArm(point: ArmWeakPoint, ctx: ArmRankCtx = {})
       reasons.push('мобильная');
     }
     // асимметрия → унилатеральные (гантель/одна рука в имени)
-    if (ctx.asymPct != null && ctx.asymPct >= 7 && /dumbbell|one|single|одн/i.test(String((cat as any)?.equipment || '') + ' ' + name)) {
+    if (
+      ctx.asymPct != null &&
+      ctx.asymPct >= 7 &&
+      /dumbbell|one|single|одн/i.test(String((cat as any)?.equipment || '') + ' ' + name)
+    ) {
       score += 5;
       reasons.push('унилатеральная');
     }
@@ -125,7 +129,14 @@ export function rankCorrectionsForArm(point: ArmWeakPoint, ctx: ArmRankCtx = {})
     // P2+P6: фаза срыва — приоритет точке, чинящей фазу (fixesPhase канон §3.1)
     const fp = String(ctx.failurePoint || '').toLowerCase();
     const fixes = (corr as any).fixesPhase;
-    if (fp && Array.isArray(fixes) && fixes.map(String).map((s: string) => s.toLowerCase()).includes(fp)) {
+    if (
+      fp &&
+      Array.isArray(fixes) &&
+      fixes
+        .map(String)
+        .map((s: string) => s.toLowerCase())
+        .includes(fp)
+    ) {
       score += 6;
       reasons.push('чинит фазу срыва');
     }
@@ -150,7 +161,9 @@ export function rankCorrectionsForArm(point: ArmWeakPoint, ctx: ArmRankCtx = {})
           score += 6;
           reasons.push('VBT-предупреждение — удержание');
         }
-      } catch { /* noop — без VBT ранжир как раньше */ }
+      } catch {
+        /* некритичный fallback: VBT-порог недоступен → ранжируем без VBT-надбавок */
+      }
     }
     // PRO-2: мало стола — бонус table-роли (StrengthLog/GripStrength: table-time решает)
     if (ctx.tableTimeMin != null && Number.isFinite(Number(ctx.tableTimeMin)) && Number(ctx.tableTimeMin) < 20) {
@@ -182,7 +195,12 @@ export function rankCorrectionsForArm(point: ArmWeakPoint, ctx: ArmRankCtx = {})
     // Теперь оба бонуса считаются от одного канона `fixesPhase`.
     const mp = String(ctx.matchPhase || '').toLowerCase();
     if (mp === 'setup' || mp === 'readygo' || mp === 'start' || mp === 'mid' || mp === 'pin') {
-      if (fixes.map(String).map((s: string) => s.toLowerCase()).includes(mp)) {
+      if (
+        fixes
+          .map(String)
+          .map((s: string) => s.toLowerCase())
+          .includes(mp)
+      ) {
         score += 4;
         reasons.push('точка слабой фазы');
       }

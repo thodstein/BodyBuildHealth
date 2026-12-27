@@ -21,33 +21,46 @@ export interface ArmAcwrResult {
 }
 
 export function isTendonSession(exercises: Array<{ muscle: string }>): boolean {
-  return exercises.some(e => isArmTendonMuscle(e.muscle));
+  return exercises.some((e) => isArmTendonMuscle(e.muscle));
 }
 
-export function calcTendonAcwr(plan?: ArmPlan, srpeSessions?: Array<{ date: string; sRpe: number; minutes?: number; durationMin?: number; exercises?: any[] }>): { ratio: number } | null {
+export function calcTendonAcwr(
+  plan?: ArmPlan,
+  srpeSessions?: Array<{ date: string; sRpe: number; minutes?: number; durationMin?: number; exercises?: any[] }>,
+): { ratio: number } | null {
   if (!srpeSessions || srpeSessions.length < 3) return null;
-  const norm = srpeSessions.map(s => ({ ...s, durationMin: (s as any).durationMin ?? (s as any).minutes ?? 60, sRPE: (s as any).sRpe ?? (s as any).sRPE }));
-  const tendonLoads = toDailyLoads(norm.filter(s => {
-    if (!(s as any).exercises) return true;
-    return isTendonSession((s as any).exercises);
-  }) as any);
+  const norm = srpeSessions.map((s) => ({
+    ...s,
+    durationMin: (s as any).durationMin ?? (s as any).minutes ?? 60,
+    sRPE: (s as any).sRpe ?? (s as any).sRPE,
+  }));
+  const tendonLoads = toDailyLoads(
+    norm.filter((s) => {
+      if (!(s as any).exercises) return true;
+      return isTendonSession((s as any).exercises);
+    }) as any,
+  );
   if (tendonLoads.length < 5) return null;
   const r = acuteChronicRatio(tendonLoads as any);
   return { ratio: Math.round(r.ratio * 100) / 100 };
 }
 
 export function buildArmAcwr(input: ArmAcwrInput): ArmAcwrResult {
-  const daily = toDailyLoads(input.sessions.map(s => ({ date: s.dateIso, sRPE: s.sRpe, durationMin: s.durationMin } as any)) as any);
-  const overallRaw = daily.length >= 2 ? acuteChronicRatio(daily as any) : { ratio: 1 } as any;
+  const daily = toDailyLoads(
+    input.sessions.map((s) => ({ date: s.dateIso, sRPE: s.sRpe, durationMin: s.durationMin }) as any) as any,
+  );
+  const overallRaw = daily.length >= 2 ? acuteChronicRatio(daily as any) : ({ ratio: 1 } as any);
   const overall = { ratio: Math.round(overallRaw.ratio * 100) / 100 };
-  const tendonSessions = input.sessions.filter(s => s.isTendon);
-  const tendonDaily = toDailyLoads(tendonSessions.map(s => ({ date: s.dateIso, sRPE: s.sRpe, durationMin: s.durationMin } as any)) as any);
+  const tendonSessions = input.sessions.filter((s) => s.isTendon);
+  const tendonDaily = toDailyLoads(
+    tendonSessions.map((s) => ({ date: s.dateIso, sRPE: s.sRpe, durationMin: s.durationMin }) as any) as any,
+  );
   let tendon: ArmAcwrResult['tendon'] = null;
   if (tendonDaily.length >= 5) {
     const tr = acuteChronicRatio(tendonDaily as any);
     tendon = { ratio: Math.round(tr.ratio * 100) / 100 };
   }
-  const tableCount = input.sessions.filter(s => s.isTable).length;
+  const tableCount = input.sessions.filter((s) => s.isTable).length;
   const tablePct = input.sessions.length ? Math.round((tableCount / input.sessions.length) * 100) : 0;
   const advice: string[] = [];
   advice.push(`ACWR ${overall.ratio} — факт`);
@@ -75,7 +88,14 @@ export interface ArmMuscleAcwr {
 
 export interface ArmAcwrDaySession {
   date: string;
-  exercises: Array<{ muscleGroup?: string; muscle?: string; exerciseName?: string; name?: string; exerciseId?: string; sets: Array<unknown> }>;
+  exercises: Array<{
+    muscleGroup?: string;
+    muscle?: string;
+    exerciseName?: string;
+    name?: string;
+    exerciseId?: string;
+    sets: Array<unknown>;
+  }>;
 }
 
 function dayNum(iso: string): number {
@@ -83,14 +103,27 @@ function dayNum(iso: string): number {
   return Number.isFinite(t) ? Math.floor(t / 86400000) : NaN;
 }
 
-function muscleOf(ex: { muscleGroup?: string; muscle?: string; exerciseName?: string; name?: string; exerciseId?: string }): string | null {
-  const direct = String((ex as any)?.muscleGroup || (ex as any)?.muscle || '').toLowerCase().trim();
+function muscleOf(ex: {
+  muscleGroup?: string;
+  muscle?: string;
+  exerciseName?: string;
+  name?: string;
+  exerciseId?: string;
+}): string | null {
+  const direct = String((ex as any)?.muscleGroup || (ex as any)?.muscle || '')
+    .toLowerCase()
+    .trim();
   if (direct) return direct;
   // Аудит 2026-10 было→стало: живые писатели дневника (DiaryRecordingForm/ExecutionZone/
   // QuickEntry) пишут только имя/id, `hub-diary` оставляет muscleGroup=undefined →
   // canonicalizeArmMuscle(null) → continue → per-muscle ACWR был ПУСТ ВСЕГДА (фича D2 мертва).
   // Единый экстрактор с `armMuscleOfExercise` (тот же, что у diary-weak-detection).
-  try { return armMuscleOfExercise(ex as any); } catch { return null; }
+  try {
+    return armMuscleOfExercise(ex as any);
+  } catch {
+    /* некритичный fallback: экстрактор мышцы не разобрал упражнение → мышца не определена (null) */
+    return null;
+  }
 }
 
 export function armAcwrZoneFor(ratio: number | null): ArmAcwrZone {
@@ -122,11 +155,16 @@ export function armDailyLoadsByMuscle(sessions: ArmAcwrDaySession[], referenceIs
         out[m][age] += cnt;
       }
     }
-  } catch { /* noop */ }
+  } catch {
+    /* некритичный fallback: битые данные дневника → возвращаем уже накопленные нагрузки */
+  }
   return out;
 }
 
-export function computeArmPerMuscleACWR(sessions: ArmAcwrDaySession[], referenceIso?: string): Record<string, ArmMuscleAcwr> {
+export function computeArmPerMuscleACWR(
+  sessions: ArmAcwrDaySession[],
+  referenceIso?: string,
+): Record<string, ArmMuscleAcwr> {
   const out: Record<string, ArmMuscleAcwr> = {};
   const rawRef = String(referenceIso ?? '').slice(0, 10);
   const refIso = isIsoDate(rawRef) ? rawRef : localIsoDate();

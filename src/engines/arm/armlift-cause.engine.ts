@@ -13,8 +13,14 @@
 
 import { localIsoDate } from '../../core/local-date';
 import {
-  PINCH_WEAK_SEC, PINCH_MID_SEC, FARMER_WEAK_SEC, FARMER_MID_SEC,
-  COC_WEAK_LEVEL, SILVER_WEAK_SEC, SILVER_MID_SEC, ASYM_EVIDENCE_PCT,
+  PINCH_WEAK_SEC,
+  PINCH_MID_SEC,
+  FARMER_WEAK_SEC,
+  FARMER_MID_SEC,
+  COC_WEAK_LEVEL,
+  SILVER_WEAK_SEC,
+  SILVER_MID_SEC,
+  ASYM_EVIDENCE_PCT,
 } from './armlift-benchmarks.engine';
 import { isPinchImplement } from './armlift-failure-modes.engine';
 import { ARMLIFT_DIAG_CAUSE_RU } from './armlift-diagnosis.engine';
@@ -138,7 +144,8 @@ export function countGripSessions(
 ): number | null {
   try {
     if (!Array.isArray(log)) return null;
-    const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - days);
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - days);
     // 26.10.2026: локальная дата (UTC-срез сдвигал окно на сутки в UTC+X)
     const cut = localIsoDate(cutoff);
     const impl = String(implement || '');
@@ -153,13 +160,21 @@ export function countGripSessions(
       n++;
     }
     return n;
-  } catch { return null; }
+  } catch {
+    /* некритичный fallback: битый журнал/даты → нет данных (null), хват-сессии не учитываются */
+    return null;
+  }
 }
 
 export function diagnoseArmliftCause(i: ArmliftCauseInput): ArmliftCauseResult {
   const ev: string[] = [];
   const scores: Record<Exclude<ArmliftCause, 'pain'>, number> = {
-    technique: 0, max_strength: 0, endurance: 0, volume: 0, mobility: 0, fatigue: 0,
+    technique: 0,
+    max_strength: 0,
+    endurance: 0,
+    volume: 0,
+    mobility: 0,
+    fatigue: 0,
   };
   const faults = Array.isArray(i.faultIds) ? i.faultIds.filter(Boolean) : [];
   const fp = String(i.failurePoint || '');
@@ -172,7 +187,8 @@ export function diagnoseArmliftCause(i: ArmliftCauseInput): ArmliftCauseResult {
   // PAIN — гейт, не скоринг.
   if (i.pain || i.elbowPain) {
     return {
-      cause: 'pain', confidence: 0.95,
+      cause: 'pain',
+      confidence: 0.95,
       evidence: [i.pain ? 'Боль отмечена в диагностике' : 'Боль в локте/запястье при хвате'],
       fix: FIX_TEXT.pain,
     };
@@ -182,61 +198,111 @@ export function diagnoseArmliftCause(i: ArmliftCauseInput): ArmliftCauseResult {
     // D21: thumbWebPain без skinTear — щипок запрещён, но pinch-контекст в evidence.
     if (i.thumbWebPain && !i.skinTear) {
       return {
-        cause: 'pain', confidence: 0.9,
+        cause: 'pain',
+        confidence: 0.9,
         evidence: ['Болит перепонка большого — щипок запрещён (перепонка)'],
         fix: 'Перепонка: пауза щипка + тейп большого; support без боли — можно; экстензия лёгкая',
       };
     }
     return {
-      cause: 'pain', confidence: 0.9,
-      evidence: [i.skinTear ? 'Сорвана мозоль/кожа — щипок запрещён до заживления' : 'Болит перепонка большого — щипок запрещён'],
+      cause: 'pain',
+      confidence: 0.9,
+      evidence: [
+        i.skinTear ? 'Сорвана мозоль/кожа — щипок запрещён до заживления' : 'Болит перепонка большого — щипок запрещён',
+      ],
       fix: 'Кожа: пауза щипка до заживления + крем/тейп; support без боли — можно; экстензия лёгкая',
     };
   }
 
   // TECHNIQUE: фолы из чек-листа правил; срыв на локауте при силе = тоже техника.
-  if (faults.length >= 2) { scores.technique += 0.6; ev.push(`Фолы техники: ${faults.length} (${faults.slice(0, 2).join(', ')})`); }
-  else if (faults.length === 1) { scores.technique += 0.3; ev.push(`Фол техники: ${faults[0]}`); }
+  if (faults.length >= 2) {
+    scores.technique += 0.6;
+    ev.push(`Фолы техники: ${faults.length} (${faults.slice(0, 2).join(', ')})`);
+  } else if (faults.length === 1) {
+    scores.technique += 0.3;
+    ev.push(`Фол техники: ${faults[0]}`);
+  }
   if (fp === 'lockout' && pinch != null && pinch >= 15 && farmer != null && farmer >= 30) {
-    scores.technique += 0.3; ev.push('Сила холдов есть, падает стойка 1с — техника локаута');
+    scores.technique += 0.3;
+    ev.push('Сила холдов есть, падает стойка 1с — техника локаута');
   }
 
   // MAX_STRENGTH: срыв внизу + короткие холды + слабый crush.
-  if (fp === 'off_floor' || fp === 'close_fail') { scores.max_strength += 0.45; ev.push('Срыв внизу/не закрыл — пик силы'); }
-  if (pinch != null && pinch < PINCH_WEAK_SEC) { scores.max_strength += 0.35; ev.push(`Pinch-hold ${pinch}с < ${PINCH_WEAK_SEC}с`); }
-  if (farmer != null && farmer < FARMER_WEAK_SEC) { scores.max_strength += 0.25; ev.push(`Farmer-hold ${farmer}с < ${FARMER_WEAK_SEC}с`); }
+  if (fp === 'off_floor' || fp === 'close_fail') {
+    scores.max_strength += 0.45;
+    ev.push('Срыв внизу/не закрыл — пик силы');
+  }
+  if (pinch != null && pinch < PINCH_WEAK_SEC) {
+    scores.max_strength += 0.35;
+    ev.push(`Pinch-hold ${pinch}с < ${PINCH_WEAK_SEC}с`);
+  }
+  if (farmer != null && farmer < FARMER_WEAK_SEC) {
+    scores.max_strength += 0.25;
+    ev.push(`Farmer-hold ${farmer}с < ${FARMER_WEAK_SEC}с`);
+  }
   // D21: per-hand щипок в evidence — если обе руки заполнены, указываем слабую.
   const pinchL = num((i as any).pinchL);
   const pinchR = num((i as any).pinchR);
   const asym = num((i as any).asymmetryPct);
   if (pinchL != null && pinchR != null && asym != null && asym >= ASYM_EVIDENCE_PCT) {
-    const weak = pinchL < pinchR ? `левая ${pinchL}кг слабее правой ${pinchR}кг` : `правая ${pinchR}кг слабее левой ${pinchL}кг`;
+    const weak =
+      pinchL < pinchR ? `левая ${pinchL}кг слабее правой ${pinchR}кг` : `правая ${pinchR}кг слабее левой ${pinchL}кг`;
     // Техника/асимметрия — не сила, поэтому evidence, без очков (асимметрия уже скорит).
     ev.push(`Щипок по рукам: ${weak} (асимметрия ${asym}%)`);
   }
   const coc = num(i.cocLevel);
-  if (coc != null && coc < COC_WEAK_LEVEL) { scores.max_strength += 0.35; ev.push(`CoC №${coc} < №${COC_WEAK_LEVEL} — crush-пик`); }
+  if (coc != null && coc < COC_WEAK_LEVEL) {
+    scores.max_strength += 0.35;
+    ev.push(`CoC №${coc} < №${COC_WEAK_LEVEL} — crush-пик`);
+  }
   const silv = num(i.silverSec);
   const grip = i.silverGripper ? ` (№${i.silverGripper})` : '';
-  if (silv != null && silv < SILVER_WEAK_SEC) { scores.endurance += 0.3; ev.push(`Silver-hold ${silv}с${grip} < ${SILVER_WEAK_SEC}с — crush-выносливость`); }
-  else if (silv != null && silv >= SILVER_WEAK_SEC && silv < SILVER_MID_SEC) { scores.endurance += 0.15; ev.push(`Silver-hold ${silv}с${grip} — середина`); }
+  if (silv != null && silv < SILVER_WEAK_SEC) {
+    scores.endurance += 0.3;
+    ev.push(`Silver-hold ${silv}с${grip} < ${SILVER_WEAK_SEC}с — crush-выносливость`);
+  } else if (silv != null && silv >= SILVER_WEAK_SEC && silv < SILVER_MID_SEC) {
+    scores.endurance += 0.15;
+    ev.push(`Silver-hold ${silv}с${grip} — середина`);
+  }
 
   // ENDURANCE: срыв в удержании/середине при живом старте.
-  if (fp === 'hold_long' || fp === 'mid') { scores.endurance += 0.45; ev.push('Держит старт, плывёт дальше — выносливость'); }
-  if (fp === 'hold_short' && pinch != null && pinch >= PINCH_WEAK_SEC) { scores.endurance += 0.25; ev.push('Пик есть, холд короткий — перевод в endurance'); }
-  if (pinch != null && pinch >= PINCH_WEAK_SEC && pinch < PINCH_MID_SEC) { scores.endurance += 0.2; ev.push(`Pinch-hold ${pinch}с — середина`); }
-  if (farmer != null && farmer >= FARMER_WEAK_SEC && farmer < FARMER_MID_SEC) { scores.endurance += 0.2; ev.push(`Farmer-hold ${farmer}с — середина`); }
+  if (fp === 'hold_long' || fp === 'mid') {
+    scores.endurance += 0.45;
+    ev.push('Держит старт, плывёт дальше — выносливость');
+  }
+  if (fp === 'hold_short' && pinch != null && pinch >= PINCH_WEAK_SEC) {
+    scores.endurance += 0.25;
+    ev.push('Пик есть, холд короткий — перевод в endurance');
+  }
+  if (pinch != null && pinch >= PINCH_WEAK_SEC && pinch < PINCH_MID_SEC) {
+    scores.endurance += 0.2;
+    ev.push(`Pinch-hold ${pinch}с — середина`);
+  }
+  if (farmer != null && farmer >= FARMER_WEAK_SEC && farmer < FARMER_MID_SEC) {
+    scores.endurance += 0.2;
+    ev.push(`Farmer-hold ${farmer}с — середина`);
+  }
 
   // VOLUME: редкие сессии + стоящий тренд при редкости.
-  if (sess28 != null && sess28 <= 2) { scores.volume += 0.5; ev.push(`Хват-сессий за 28д: ${sess28} (норма 8–12)`); }
-  else if (sess28 != null && sess28 <= 5) { scores.volume += 0.3; ev.push(`Хват-сессий за 28д: ${sess28} — ниже нормы`); }
-  if (freq != null && freq < 2) { scores.volume += 0.3; ev.push(`Частота ${freq}×/нед < 2`); }
+  if (sess28 != null && sess28 <= 2) {
+    scores.volume += 0.5;
+    ev.push(`Хват-сессий за 28д: ${sess28} (норма 8–12)`);
+  } else if (sess28 != null && sess28 <= 5) {
+    scores.volume += 0.3;
+    ev.push(`Хват-сессий за 28д: ${sess28} — ниже нормы`);
+  }
+  if (freq != null && freq < 2) {
+    scores.volume += 0.3;
+    ev.push(`Частота ${freq}×/нед < 2`);
+  }
   if (trend != null && trend <= 1 && (sess28 == null || sess28 <= 5)) {
-    scores.volume += 0.2; ev.push(`Тренд ${trend}% стоит при низком объёме`);
+    scores.volume += 0.2;
+    ev.push(`Тренд ${trend}% стоит при низком объёме`);
   }
   // Тренд стоит ПРИ объёме — это уже техника, не объём (классика PL/BB).
   if (trend != null && trend <= 1 && sess28 != null && sess28 >= 8) {
-    scores.technique += 0.35; ev.push(`Тренд ${trend}% стоит при объёме — угол/техника`);
+    scores.technique += 0.35;
+    ev.push(`Тренд ${trend}% стоит при объёме — угол/техника`);
   }
 
   // D10 E3: баланс сгибатели/разгибатели (норма 1.0–1.3, >1.5 — значимо).
@@ -251,40 +317,73 @@ export function diagnoseArmliftCause(i: ArmliftCauseInput): ArmliftCauseResult {
 
   // MOBILITY: явные ограничения под снаряд.
   const pinchImpl = isPinchImplement(String(i.implement || ''));
-  if (pinchImpl && i.thumbStiff) { scores.mobility += 0.55; ev.push('Большой жёсткий на щипковом снаряде'); }
-  if (i.wristExtLimited || i.wristFlexLimited) { scores.mobility += 0.45; ev.push('Ограничение запястья режет позицию'); }
+  if (pinchImpl && i.thumbStiff) {
+    scores.mobility += 0.55;
+    ev.push('Большой жёсткий на щипковом снаряде');
+  }
+  if (i.wristExtLimited || i.wristFlexLimited) {
+    scores.mobility += 0.45;
+    ev.push('Ограничение запястья режет позицию');
+  }
   // D13: измеренные ROM-провалы бьют сильнее toggles.
   const fails = Array.isArray(i.mobilityFails) ? i.mobilityFails.filter(Boolean) : [];
   if (fails.length) {
     scores.mobility += Math.min(0.7, 0.4 + 0.15 * fails.length);
     ev.push(`ROM-провал: ${fails.join(', ')} — ретест через 2 нед`);
   }
-  if (i.wristExtWeak) { scores.max_strength += 0.25; ev.push('Слабая экстензия — теряет позицию под весом'); }
+  if (i.wristExtWeak) {
+    scores.max_strength += 0.25;
+    ev.push('Слабая экстензия — теряет позицию под весом');
+  }
 
   // PRO-6 M4: холд-кривая — пара «макс vs 70%» различает пик и базу (одиночный холд этого не умеет).
-  const hc = i.holdCurve && typeof i.holdCurve === 'object' ? i.holdCurve as { curve: string; ratio: number; note: string } : null;
+  const hc =
+    i.holdCurve && typeof i.holdCurve === 'object'
+      ? (i.holdCurve as { curve: string; ratio: number; note: string })
+      : null;
   if (hc && typeof hc.note === 'string' && hc.note) {
-    if (hc.curve === 'peak_gap') { scores.max_strength += 0.3; ev.push(`Холд-кривая: ${hc.note}`); }
-    else if (hc.curve === 'endurance_gap') { scores.endurance += 0.3; ev.push(`Холд-кривая: ${hc.note}`); }
-    else if (hc.curve === 'both_low') { scores.volume += 0.3; ev.push(`Холд-кривая: ${hc.note}`); }
-    else ev.push(`Холд-кривая: ${hc.note}`);
+    if (hc.curve === 'peak_gap') {
+      scores.max_strength += 0.3;
+      ev.push(`Холд-кривая: ${hc.note}`);
+    } else if (hc.curve === 'endurance_gap') {
+      scores.endurance += 0.3;
+      ev.push(`Холд-кривая: ${hc.note}`);
+    } else if (hc.curve === 'both_low') {
+      scores.volume += 0.3;
+      ev.push(`Холд-кривая: ${hc.note}`);
+    } else ev.push(`Холд-кривая: ${hc.note}`);
   }
 
   // D14: системная нагрузка по sRPE (тот же движок, что у арм-хаба, свой вход).
-  if (i.acwrZone === 'dangerous') { scores.fatigue += 0.4; ev.push('ACWR dangerous — системный перегруз'); }
-  else if (i.acwrZone === 'caution') { scores.fatigue += 0.2; ev.push('ACWR caution'); }
+  if (i.acwrZone === 'dangerous') {
+    scores.fatigue += 0.4;
+    ev.push('ACWR dangerous — системный перегруз');
+  } else if (i.acwrZone === 'caution') {
+    scores.fatigue += 0.2;
+    ev.push('ACWR caution');
+  }
 
   // FATIGUE: частота выше восстановления + падающий тренд при объёме.
-  if (freq != null && freq >= 5) { scores.fatigue += 0.4; ev.push(`Частота ${freq}×/нед — сухожилия не успевают (8–12 нед адаптация)`); }
-  if (trend != null && trend < -3 && sess28 != null && sess28 >= 8) {
-    scores.fatigue += 0.4; ev.push(`Тренд ${trend}% падает при объёме — недовосстановление`);
+  if (freq != null && freq >= 5) {
+    scores.fatigue += 0.4;
+    ev.push(`Частота ${freq}×/нед — сухожилия не успевают (8–12 нед адаптация)`);
   }
-  if (i.hipHingePoor && fp === 'lockout') { scores.technique += 0.2; ev.push('Слабый hinge роняет локаут'); }
+  if (trend != null && trend < -3 && sess28 != null && sess28 >= 8) {
+    scores.fatigue += 0.4;
+    ev.push(`Тренд ${trend}% падает при объёме — недовосстановление`);
+  }
+  if (i.hipHingePoor && fp === 'lockout') {
+    scores.technique += 0.2;
+    ev.push('Слабый hinge роняет локаут');
+  }
 
   let cause = 'volume' as Exclude<ArmliftCause, 'pain'>;
   let best = -1;
   for (const k of Object.keys(scores) as Array<Exclude<ArmliftCause, 'pain'>>) {
-    if (scores[k] > best) { best = scores[k]; cause = k; }
+    if (scores[k] > best) {
+      best = scores[k];
+      cause = k;
+    }
   }
   const confidence = CLAMP01(best > 0 ? Math.min(0.9, 0.35 + best) : 0.35);
   if (ev.length === 0) ev.push('Данных мало — старт с объёма 2×/нед и чистой техники');

@@ -103,6 +103,12 @@ export * from './arm-weight-cut-guard.engine';
 export * from './arm-force-profile.engine';
 export * from './arm-pain-feedback.engine';
 export * from './arm-sync-merge.engine';
+// P2-1 (локальный контур): entity-level слияние ARM-бэкапа с текущим Storage
+export * from './arm-backup-merge.engine';
+// P2-4: доказательный слой восстановления (сон/REDs/состав тела/белок/плечо)
+export * from './arm-recovery-evidence.engine';
+// Подсказка техники по слабым/сильным зонам, мёртвым точкам, профилю силы и травмам
+export * from './arm-technique-advisor.engine';
 export * from './arm-sim-apply.engine';
 export * from './arm-table-inject.engine';
 export * from './arm-grip-protocol.engine';

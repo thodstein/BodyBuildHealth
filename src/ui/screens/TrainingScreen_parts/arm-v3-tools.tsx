@@ -35,6 +35,14 @@ import {
   type ArmBackupSummary,
 } from '../../../engines/arm/arm-backup.engine';
 import { migrateArmStorage } from '../../../engines/arm/arm-storage-migrations';
+import {
+  ARM_BACKUP_MERGE_KIND_LABELS_EN,
+  ARM_BACKUP_MERGE_KIND_LABELS_RU,
+  mergeArmBackupEntities,
+  summarizeArmBackupEntityMerge,
+  type ArmBackupEntityMergeResult,
+} from '../../../engines/arm/arm-backup-merge.engine';
+import { useLocale } from '../../../data/interactions-labels';
 import { ArmNotice } from './arm-ui-states';
 
 type OutcomeLabel = ReturnType<typeof shareOutcomeLabel>;
@@ -45,6 +53,9 @@ export function ArmCoachWorkspaceCard(props: {
   onToast?: (msg: string) => void;
   onOpenPlan?: (plan: ArmPlan) => void;
 }) {
+  const locale = useLocale();
+  const en = locale === 'en';
+  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
   const [ws, setWs] = useState<ArmCoachWorkspace>(() => loadArmCoachWorkspace());
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
@@ -64,7 +75,8 @@ export function ArmCoachWorkspaceCard(props: {
   const commit = (next: ArmCoachWorkspace, message?: string) => {
     setWs(next);
     const res = saveArmCoachWorkspace(next);
-    if (!res.ok) setMsg(res.error || 'Не удалось сохранить коуч-воркспейс.');
+    if (!res.ok)
+      setMsg(en ? 'Could not save the coach workspace.' : res.error || 'Не удалось сохранить коуч-воркспейс.');
     else if (message) setMsg(message);
   };
 
@@ -80,24 +92,24 @@ export function ArmCoachWorkspaceCard(props: {
       new Date().toISOString(),
     );
     if (res.error) {
-      setMsg(res.error);
+      setMsg(en ? 'Could not add the athlete: check the name and try again.' : res.error);
       return;
     }
     setName('');
     setAge('');
     setNote('');
     setSex('');
-    commit(res.workspace, `Атлет добавлен: ${res.athlete?.name}.`);
+    commit(res.workspace, t(`Атлет добавлен: ${res.athlete?.name}.`, `Athlete added: ${res.athlete?.name}.`));
   };
 
   const attach = () => {
     if (!props.plan) {
-      setMsg('Нет собранного плана для привязки.');
+      setMsg(t('Нет собранного плана для привязки.', 'No built plan to attach.'));
       return;
     }
     const athleteId = ws.activeAthleteId || ws.athletes[0]?.id;
     if (!athleteId) {
-      setMsg('Сначала добавьте атлета.');
+      setMsg(t('Сначала добавьте атлета.', 'Add an athlete first.'));
       return;
     }
     const res = attachArmPlanToCoach(
@@ -106,11 +118,17 @@ export function ArmCoachWorkspaceCard(props: {
       new Date().toISOString(),
     );
     if (res.error) {
-      setMsg(res.error);
+      setMsg(en ? 'Could not attach the plan: check the data and try again.' : res.error);
       return;
     }
     setPlanTitle('');
-    commit(res.workspace, `План привязан к атлету (${res.entry?.weeks} нед, ${res.entry?.totalSets} сетов).`);
+    commit(
+      res.workspace,
+      t(
+        `План привязан к атлету (${res.entry?.weeks} нед, ${res.entry?.totalSets} сетов).`,
+        `Plan attached to the athlete (${res.entry?.weeks} wk, ${res.entry?.totalSets} sets).`,
+      ),
+    );
   };
 
   const startEdit = (athlete: ArmCoachWorkspace['athletes'][number]) => {
@@ -125,7 +143,7 @@ export function ArmCoachWorkspaceCard(props: {
   const saveEdit = (athleteId: string) => {
     const trimmedName = editName.trim();
     if (!trimmedName) {
-      setMsg('Имя атлета не может быть пустым.');
+      setMsg(t('Имя атлета не может быть пустым.', 'Athlete name cannot be empty.'));
       return;
     }
     const patch: Record<string, unknown> = {
@@ -138,18 +156,18 @@ export function ArmCoachWorkspaceCard(props: {
     (patch as any).sex = editSex || null;
     const next = updateArmCoachAthlete(ws, athleteId, patch as any, new Date().toISOString());
     setEditingId(null);
-    commit(next, 'Данные атлета обновлены.');
+    commit(next, t('Данные атлета обновлены.', 'Athlete data updated.'));
   };
 
   const exportReport = async () => {
     if (!props.plan) {
-      setMsg('Нет плана для отчёта.');
+      setMsg(t('Нет плана для отчёта.', 'No plan for the report.'));
       return;
     }
     const athlete = ws.athletes.find((a) => a.id === ws.activeAthleteId) || ws.athletes[0];
     const md = buildArmCoachReportMd(props.plan, { todayIso: localIsoDate(), athleteName: athlete?.name });
     const out = await saveTextFileApk(`arm-coach-report-${localIsoDate()}.md`, md, 'text/markdown;charset=utf-8');
-    setMsg(`Отчёт тренера: ${shareOutcomeLabel(out)}.`);
+    setMsg(`${t('Отчёт тренера', 'Coach report')}: ${shareOutcomeLabel(out, locale)}.`);
   };
 
   const saveWorkspace = async () => {
@@ -158,31 +176,33 @@ export function ArmCoachWorkspaceCard(props: {
       exportArmCoachWorkspaceJson(ws),
       'application/json',
     );
-    setMsg(`Коуч-воркспейс сохранён: ${shareOutcomeLabel(out)}.`);
+    setMsg(`${t('Коуч-воркспейс сохранён', 'Coach workspace saved')}: ${shareOutcomeLabel(out, locale)}.`);
   };
 
   return (
     <div data-arm="v3-coach-workspace">
       <div className="av2-card">
-        <h3 className="av2-card-title">Коуч-воркспейс (локально)</h3>
+        <h3 className="av2-card-title">{t('Коуч-воркспейс (локально)', 'Coach workspace (local)')}</h3>
         <p className="av2-sub">
-          Несколько атлетов, привязанные планы и отчёт тренера. Данные хранятся только на устройстве; облако/права —
-          отдельный внешний контур.
+          {t(
+            'Несколько атлетов, привязанные планы и отчёт тренера. Данные хранятся только на устройстве; облако/права — отдельный внешний контур.',
+            'Multiple athletes, attached plans and a coach report. Data is stored on this device only; cloud/access rights are a separate external contour.',
+          )}
         </p>
         {msg ? <ArmNotice tone="info">{msg}</ArmNotice> : null}
         <div className="av2-grid3">
           <label className="av2-field">
-            <span className="av2-label">Имя атлета</span>
+            <span className="av2-label">{t('Имя атлета', 'Athlete name')}</span>
             <input
               className="av2-input"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Иван"
-              aria-label="Имя атлета"
+              placeholder={t('Иван', 'Ivan')}
+              aria-label={t('Имя атлета', 'Athlete name')}
             />
           </label>
           <label className="av2-field">
-            <span className="av2-label">Возраст (необязательно)</span>
+            <span className="av2-label">{t('Возраст (необязательно)', 'Age (optional)')}</span>
             <input
               className="av2-input"
               inputMode="numeric"
@@ -191,7 +211,7 @@ export function ArmCoachWorkspaceCard(props: {
             />
           </label>
           <label className="av2-field">
-            <span className="av2-label">Пол (необязательно)</span>
+            <span className="av2-label">{t('Пол (необязательно)', 'Sex (optional)')}</span>
             <div className="av2-row">
               <button
                 type="button"
@@ -199,7 +219,7 @@ export function ArmCoachWorkspaceCard(props: {
                 aria-pressed={sex === 'male'}
                 onClick={() => setSex(sex === 'male' ? '' : 'male')}
               >
-                М
+                {t('М', 'M')}
               </button>
               <button
                 type="button"
@@ -207,34 +227,34 @@ export function ArmCoachWorkspaceCard(props: {
                 aria-pressed={sex === 'female'}
                 onClick={() => setSex(sex === 'female' ? '' : 'female')}
               >
-                Ж
+                {t('Ж', 'F')}
               </button>
             </div>
           </label>
         </div>
         <label className="av2-field" style={{ marginTop: 8 }}>
-          <span className="av2-label">Заметка тренера</span>
+          <span className="av2-label">{t('Заметка тренера', 'Coach note')}</span>
           <input
             className="av2-input"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Стиль, слабые места, травмы…"
+            placeholder={t('Стиль, слабые места, травмы…', 'Style, weaknesses, injuries…')}
           />
         </label>
         <div className="av2-row" style={{ marginTop: 8 }}>
           <button type="button" className="av2-btn av2-btn-primary" onClick={add}>
-            Добавить атлета
+            {t('Добавить атлета', 'Add athlete')}
           </button>
           <button type="button" className="av2-btn" onClick={saveWorkspace}>
-            Сохранить воркспейс JSON
+            {t('Сохранить воркспейс JSON', 'Save workspace JSON')}
           </button>
         </div>
       </div>
 
       <div className="av2-card">
-        <h3 className="av2-card-title">Атлеты и планы</h3>
+        <h3 className="av2-card-title">{t('Атлеты и планы', 'Athletes and plans')}</h3>
         {ws.athletes.length === 0 ? (
-          <p className="av2-sub">Атлетов пока нет — добавьте первого.</p>
+          <p className="av2-sub">{t('Атлетов пока нет — добавьте первого.', 'No athletes yet — add the first one.')}</p>
         ) : (
           <div className="av2-stack">
             {summary.athletes.map((row) => {
@@ -245,7 +265,11 @@ export function ArmCoachWorkspaceCard(props: {
                   <div className="av2-row av2-row-between">
                     <div>
                       <strong>{row.athlete.name}</strong> <span className="av2-sub">{row.summaryLines[0]}</span>
-                      {row.athlete.note ? <p className="av2-sub">Заметка: {row.athlete.note}</p> : null}
+                      {row.athlete.note ? (
+                        <p className="av2-sub">
+                          {t('Заметка:', 'Note:')} {row.athlete.note}
+                        </p>
+                      ) : null}
                     </div>
                     <div className="av2-actions">
                       <button
@@ -254,24 +278,27 @@ export function ArmCoachWorkspaceCard(props: {
                         aria-pressed={active}
                         onClick={() => commit(setActiveArmCoachAthlete(ws, row.athlete.id))}
                       >
-                        {active ? 'Активный' : 'Сделать активным'}
+                        {active ? t('Активный', 'Active') : t('Сделать активным', 'Make active')}
                       </button>
                       <button
                         type="button"
                         className="av2-btn av2-btn-ghost"
                         onClick={() => (editingId === row.athlete.id ? setEditingId(null) : startEdit(row.athlete))}
                       >
-                        {editingId === row.athlete.id ? 'Отмена' : 'Редактировать'}
+                        {editingId === row.athlete.id ? t('Отмена', 'Cancel') : t('Редактировать', 'Edit')}
                       </button>
                       <button
                         type="button"
                         className="av2-btn av2-btn-danger"
                         onClick={() => {
                           if (editingId === row.athlete.id) setEditingId(null);
-                          commit(removeArmCoachAthlete(ws, row.athlete.id), 'Атлет и его планы удалены.');
+                          commit(
+                            removeArmCoachAthlete(ws, row.athlete.id),
+                            t('Атлет и его планы удалены.', 'Athlete and their plans deleted.'),
+                          );
                         }}
                       >
-                        Удалить
+                        {t('Удалить', 'Delete')}
                       </button>
                     </div>
                   </div>
@@ -279,66 +306,66 @@ export function ArmCoachWorkspaceCard(props: {
                     <div style={{ marginTop: 8 }} data-arm="v3-coach-athlete-edit">
                       <div className="av2-grid3">
                         <label className="av2-field">
-                          <span className="av2-label">Имя атлета</span>
+                          <span className="av2-label">{t('Имя атлета', 'Athlete name')}</span>
                           <input
                             className="av2-input"
                             value={editName}
                             onChange={(e) => setEditName(e.target.value)}
-                            aria-label="Имя атлета (редактирование)"
+                            aria-label={t('Имя атлета (редактирование)', 'Athlete name (editing)')}
                           />
                         </label>
                         <label className="av2-field">
-                          <span className="av2-label">Возраст (необязательно)</span>
+                          <span className="av2-label">{t('Возраст (необязательно)', 'Age (optional)')}</span>
                           <input
                             className="av2-input"
                             inputMode="numeric"
                             value={editAge}
                             onChange={(e) => setEditAge(e.target.value.replace(/[^\d]/g, ''))}
-                            aria-label="Возраст (редактирование)"
+                            aria-label={t('Возраст (редактирование)', 'Age (editing)')}
                           />
                         </label>
                         <label className="av2-field">
-                          <span className="av2-label">Пол (необязательно)</span>
+                          <span className="av2-label">{t('Пол (необязательно)', 'Sex (optional)')}</span>
                           <div className="av2-row">
                             <button
                               type="button"
                               className="av2-chip"
                               aria-pressed={editSex === 'male'}
-                              aria-label="Пол: мужской"
+                              aria-label={t('Пол: мужской', 'Sex: male')}
                               onClick={() => setEditSex((prev) => (prev === 'male' ? '' : 'male'))}
                             >
-                              М
+                              {t('М', 'M')}
                             </button>
                             <button
                               type="button"
                               className="av2-chip"
                               aria-pressed={editSex === 'female'}
-                              aria-label="Пол: женский"
+                              aria-label={t('Пол: женский', 'Sex: female')}
                               onClick={() => setEditSex((prev) => (prev === 'female' ? '' : 'female'))}
                             >
-                              Ж
+                              {t('Ж', 'F')}
                             </button>
                           </div>
                         </label>
                       </div>
                       <label className="av2-field" style={{ marginTop: 8 }}>
-                        <span className="av2-label">Заметка тренера</span>
+                        <span className="av2-label">{t('Заметка тренера', 'Coach note')}</span>
                         <input
                           className="av2-input"
                           value={editNote}
                           onChange={(e) => setEditNote(e.target.value)}
-                          placeholder="Стиль, слабые места, травмы…"
-                          aria-label="Заметка тренера (редактирование)"
+                          placeholder={t('Стиль, слабые места, травмы…', 'Style, weaknesses, injuries…')}
+                          aria-label={t('Заметка тренера (редактирование)', 'Coach note (editing)')}
                         />
                       </label>
                       <label className="av2-field" style={{ marginTop: 8 }}>
-                        <span className="av2-label">Уровень (необязательно)</span>
+                        <span className="av2-label">{t('Уровень (необязательно)', 'Level (optional)')}</span>
                         <input
                           className="av2-input"
                           value={editLevel}
                           onChange={(e) => setEditLevel(e.target.value)}
                           placeholder="novice / intermediate / pro"
-                          aria-label="Уровень (редактирование)"
+                          aria-label={t('Уровень (редактирование)', 'Level (editing)')}
                         />
                       </label>
                       <div className="av2-row" style={{ marginTop: 8 }}>
@@ -347,7 +374,7 @@ export function ArmCoachWorkspaceCard(props: {
                           className="av2-btn av2-btn-primary"
                           onClick={() => saveEdit(row.athlete.id)}
                         >
-                          Сохранить атлета
+                          {t('Сохранить атлета', 'Save athlete')}
                         </button>
                       </div>
                     </div>
@@ -364,7 +391,11 @@ export function ArmCoachWorkspaceCard(props: {
                           <div>
                             <strong>{entry.title}</strong>{' '}
                             <span className="av2-sub">
-                              {entry.weeks} нед · {entry.totalSets} сетов · {entry.savedAt}
+                              {t(
+                                `${entry.weeks} нед · ${entry.totalSets} сетов`,
+                                `${entry.weeks} wk · ${entry.totalSets} sets`,
+                              )}{' '}
+                              · {entry.savedAt}
                             </span>
                           </div>
                           <div className="av2-actions">
@@ -374,15 +405,17 @@ export function ArmCoachWorkspaceCard(props: {
                                 className="av2-btn"
                                 onClick={() => props.onOpenPlan?.(JSON.parse(JSON.stringify(entry.plan)) as ArmPlan)}
                               >
-                                Открыть
+                                {t('Открыть', 'Open')}
                               </button>
                             ) : null}
                             <button
                               type="button"
                               className="av2-btn av2-btn-danger"
-                              onClick={() => commit(removeArmCoachPlan(ws, entry.id), 'План удалён.')}
+                              onClick={() =>
+                                commit(removeArmCoachPlan(ws, entry.id), t('План удалён.', 'Plan deleted.'))
+                              }
                             >
-                              Удалить
+                              {t('Удалить', 'Delete')}
                             </button>
                           </div>
                         </div>
@@ -390,7 +423,7 @@ export function ArmCoachWorkspaceCard(props: {
                     </div>
                   ) : (
                     <p className="av2-sub" style={{ marginTop: 6 }}>
-                      Планов пока нет.
+                      {t('Планов пока нет.', 'No plans yet.')}
                     </p>
                   )}
                 </div>
@@ -399,12 +432,14 @@ export function ArmCoachWorkspaceCard(props: {
           </div>
         )}
         <label className="av2-field" style={{ marginTop: 8 }}>
-          <span className="av2-label">Название плана для привязки (необязательно)</span>
+          <span className="av2-label">
+            {t('Название плана для привязки (необязательно)', 'Plan name for attaching (optional)')}
+          </span>
           <input
             className="av2-input"
             value={planTitle}
             onChange={(e) => setPlanTitle(e.target.value)}
-            placeholder="План к старту"
+            placeholder={t('План к старту', 'Plan for the start')}
           />
         </label>
         <div className="av2-row" style={{ marginTop: 8 }}>
@@ -414,36 +449,44 @@ export function ArmCoachWorkspaceCard(props: {
             onClick={attach}
             disabled={!props.plan || ws.athletes.length === 0}
           >
-            Привязать текущий план
+            {t('Привязать текущий план', 'Attach current plan')}
           </button>
           <button type="button" className="av2-btn" onClick={exportReport} disabled={!props.plan}>
-            Отчёт тренера (MD)
+            {t('Отчёт тренера (MD)', 'Coach report (MD)')}
           </button>
         </div>
         <details style={{ marginTop: 10 }}>
-          <summary className="av2-cap">Импорт коуч-воркспейса из JSON</summary>
+          <summary className="av2-cap">
+            {t('Импорт коуч-воркспейса из JSON', 'Import coach workspace from JSON')}
+          </summary>
           <textarea
             className="av2-textarea"
             value={importText}
             onChange={(e) => setImportText(e.target.value)}
-            aria-label="JSON коуч-воркспейса"
+            aria-label={t('JSON коуч-воркспейса', 'Coach workspace JSON')}
           />
           <button
             type="button"
             className="av2-btn"
             onClick={() => {
               const res = importArmCoachWorkspaceJson(importText);
-              if (!res.ok) setMsg(res.error || 'Не удалось импортировать.');
+              if (!res.ok)
+                setMsg(
+                  en ? 'Import failed: the coach workspace JSON is invalid.' : res.error || 'Не удалось импортировать.',
+                );
               else {
                 setImportText('');
                 commit(
                   mergeArmCoachWorkspaces(ws, res.workspace),
-                  'Коуч-воркспейс импортирован (слияние с текущим, существующие данные сохранены).',
+                  t(
+                    'Коуч-воркспейс импортирован (слияние с текущим, существующие данные сохранены).',
+                    'Coach workspace imported (merged with the current one, existing data kept).',
+                  ),
                 );
               }
             }}
           >
-            Импортировать
+            {t('Импортировать', 'Import')}
           </button>
         </details>
       </div>
@@ -453,6 +496,9 @@ export function ArmCoachWorkspaceCard(props: {
 
 /** ARM-R26: импорт протокола соревнований (текст/JSON + OCR изображения/PDF через существующий пайплайн). */
 export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }) {
+  const locale = useLocale();
+  const en = locale === 'en';
+  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
   const [text, setText] = useState('');
   const [sex, setSex] = useState<'male' | 'female'>('male');
   const [implement, setImplement] = useState('');
@@ -468,7 +514,13 @@ export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }
     const p = parseArmProtocolText(text, { sex, implement: implement || undefined, dateIso: dateIso || undefined });
     setPreview(p);
     setSaved(false);
-    setMsg(p.result.errors.length ? `Ошибки: ${p.result.errors.slice(0, 3).join('; ')}` : null);
+    setMsg(
+      p.result.errors.length
+        ? en
+          ? `Parse errors: ${p.result.errors.length} — fix the source text.`
+          : `Ошибки: ${p.result.errors.slice(0, 3).join('; ')}`
+        : null,
+    );
   };
 
   const handleFile = async (file: File | null) => {
@@ -484,7 +536,11 @@ export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }
         const p = parseArmProtocolText(raw, { sex, implement: implement || undefined, dateIso: dateIso || undefined });
         setPreview(p);
         setMsg(
-          p.result.errors.length ? `Ошибки: ${p.result.errors.slice(0, 3).join('; ')}` : 'Текстовый файл прочитан.',
+          p.result.errors.length
+            ? en
+              ? `Parse errors: ${p.result.errors.length} — fix the source text (text file read).`
+              : `Ошибки: ${p.result.errors.slice(0, 3).join('; ')}`
+            : t('Текстовый файл прочитан.', 'Text file read.'),
         );
         return;
       }
@@ -497,16 +553,26 @@ export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }
       });
       const raw = String(res?.text || res?.rawText || '');
       if (!raw.trim()) {
-        setMsg('OCR/PDF не вернул текст — проверьте файл или вставьте протокол вручную.');
+        setMsg(
+          t(
+            'OCR/PDF не вернул текст — проверьте файл или вставьте протокол вручную.',
+            'OCR/PDF returned no text — check the file or paste the protocol manually.',
+          ),
+        );
         setPreview(null);
         return;
       }
       setText(raw);
       const p = parseArmProtocolOcrText(raw, { sex, implement: implement || undefined, dateIso: dateIso || undefined });
       setPreview(p);
-      setMsg(`Файл распознан (${Math.round(Number(res?.confidence || 0) * 100)}%). Проверьте цифры перед сохранением.`);
+      setMsg(
+        `${t('Файл распознан', 'File recognized')} (${Math.round(Number(res?.confidence || 0) * 100)}%). ${t(
+          'Проверьте цифры перед сохранением.',
+          'Verify the numbers before saving.',
+        )}`,
+      );
     } catch (e: any) {
-      setMsg(`Не удалось обработать файл: ${String(e?.message || e)}`);
+      setMsg(`${t('Не удалось обработать файл', 'Could not process the file')}: ${String(e?.message || e)}`);
     } finally {
       setBusy(false);
       setOcrProgress(null);
@@ -516,84 +582,128 @@ export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }
   const saveToPlatform = () => {
     if (!preview || saved) return;
     if (preview.result.errors.length || preview.result.entries.length === 0) {
-      setMsg('Исправьте ошибки разбора: сохранять нечего.');
+      setMsg(t('Исправьте ошибки разбора: сохранять нечего.', 'Fix the parsing errors: nothing to save.'));
       return;
     }
     if (!armConsentGranted()) {
-      setMsg('Нужно согласие ARM на health-данные, чтобы писать в журнал платформы.');
+      setMsg(
+        t(
+          'Нужно согласие ARM на health-данные, чтобы писать в журнал платформы.',
+          'ARM consent for health data is required to write to the platform log.',
+        ),
+      );
       return;
     }
     try {
       const res = importArmProtocolToPlatformDetailed(preview, sex);
       const total = preview.result.entries.length;
       if (res.savedCount === 0) {
-        setMsg('Журнал платформы не обновлён (хранилище недоступно или запись отклонена).');
+        setMsg(
+          t(
+            'Журнал платформы не обновлён (хранилище недоступно или запись отклонена).',
+            'Platform log was not updated (storage unavailable or write rejected).',
+          ),
+        );
         return;
       }
       if (!res.ok) {
         // Частичная запись: не выдаём за полный успех и блокируем повтор, чтобы не плодить дубли.
         setSaved(true);
         setMsg(
-          `Сохранено частично: ${res.savedCount}/${total} попыток (сбой Storage). Проверьте журнал платформы; повторная запись отключена.`,
+          t(
+            `Сохранено частично: ${res.savedCount}/${total} попыток (сбой Storage). Проверьте журнал платформы; повторная запись отключена.`,
+            `Partially saved: ${res.savedCount}/${total} attempts (Storage failure). Check the platform log; repeat save is disabled.`,
+          ),
         );
         return;
       }
       setSaved(true);
       setMsg(
         res.added >= total
-          ? `Сохранено в журнал платформы: добавлено записей ${res.added}.`
-          : `Сохранено в журнал платформы: попыток ${total} (лимит 52 — старые записи вытеснены).`,
+          ? t(
+              `Сохранено в журнал платформы: добавлено записей ${res.added}.`,
+              `Saved to the platform log: ${res.added} entries added.`,
+            )
+          : t(
+              `Сохранено в журнал платформы: попыток ${total} (лимит 52 — старые записи вытеснены).`,
+              `Saved to the platform log: ${total} attempts (52-entry cap — oldest entries evicted).`,
+            ),
       );
-      props.onToast?.('Протокол сохранён в журнал платформы.');
+      props.onToast?.(t('Протокол сохранён в журнал платформы.', 'Protocol saved to the platform log.'));
     } catch (e: any) {
-      setMsg(`Не удалось сохранить: ${String(e?.message || e)}`);
+      setMsg(`${t('Не удалось сохранить', 'Could not save')}: ${String(e?.message || e)}`);
     }
   };
 
-  const lines = armProtocolPreviewLines(preview);
+  // В EN не показываем RU-строки движка (`armProtocolPreviewLines`): только структурная сводка цифр.
+  const previewLines = (() => {
+    if (!preview) return [] as string[];
+    if (!en) return armProtocolPreviewLines(preview);
+    const r = preview.result;
+    const out = [`Source: ${preview.source}; implement: ${r.implement || '—'}; date: ${r.dateIso || '—'}.`];
+    if (r.entries.length) {
+      out.push(
+        `Attempts: ${r.entries.length}; best: ${r.bestKg} kg; total: ${r.totalKg} kg${
+          r.wrPct ? `; ${r.wrPct}% WR` : ''
+        }.`,
+      );
+    }
+    const issues = (r.warnings?.length || 0) + (r.errors?.length || 0);
+    if (issues > 0) out.push(`Warnings/errors: ${issues} (technical details are shown in the Russian locale).`);
+    return out;
+  })();
   return (
     <div data-arm="v3-protocol-import">
       <div className="av2-card">
-        <h3 className="av2-card-title">Импорт протокола соревнований (OCR/PDF/текст)</h3>
+        <h3 className="av2-card-title">
+          {t('Импорт протокола соревнований (OCR/PDF/текст)', 'Competition protocol import (OCR/PDF/text)')}
+        </h3>
         <p className="av2-sub">
-          Вставьте текст/CSV/JSON протокола или загрузите фото/PDF. Распознавание использует существующий OCR/PDF
-          пайплайн; результат — черновик, проверьте попытки перед сохранением. Новые данные не выдумываются.
+          {t(
+            'Вставьте текст/CSV/JSON протокола или загрузите фото/PDF. Распознавание использует существующий OCR/PDF пайплайн; результат — черновик, проверьте попытки перед сохранением. Новые данные не выдумываются.',
+            'Paste the protocol text/CSV/JSON or upload a photo/PDF. Recognition uses the existing OCR/PDF pipeline; the result is a draft, verify attempts before saving. No new data is invented.',
+          )}
         </p>
-        {msg ? <ArmNotice tone={/ошибк|не удалось/i.test(msg) ? 'warn' : 'info'}>{msg}</ArmNotice> : null}
+        {msg ? (
+          <ArmNotice tone={/ошибк|не удалось|error|failed|could not/i.test(msg) ? 'warn' : 'info'}>{msg}</ArmNotice>
+        ) : null}
         <div className="av2-row" style={{ marginBottom: 8 }}>
           <button type="button" className="av2-chip" aria-pressed={sex === 'male'} onClick={() => setSex('male')}>
-            Мужской зачёт
+            {t('Мужской зачёт', "Men's division")}
           </button>
           <button type="button" className="av2-chip" aria-pressed={sex === 'female'} onClick={() => setSex('female')}>
-            Женский зачёт
+            {t('Женский зачёт', "Women's division")}
           </button>
           <input
             className="av2-input"
             style={{ flex: '1 1 130px' }}
             value={implement}
             onChange={(e) => setImplement(e.target.value)}
-            placeholder="Снаряд (необяз.): rt/axle/pinch…"
-            aria-label="Снаряд"
+            placeholder={t('Снаряд (необяз.): rt/axle/pinch…', 'Implement (optional): rt/axle/pinch…')}
+            aria-label={t('Снаряд', 'Implement')}
           />
           <input
             className="av2-input"
             style={{ flex: '0 1 130px' }}
             value={dateIso}
             onChange={(e) => setDateIso(e.target.value.trim())}
-            placeholder="Дата YYYY-MM-DD"
-            aria-label="Дата протокола"
+            placeholder={t('Дата YYYY-MM-DD', 'Date YYYY-MM-DD')}
+            aria-label={t('Дата протокола', 'Protocol date')}
           />
         </div>
         <textarea
           className="av2-textarea"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={'1; 60; взял\n2; 65; не взял\nили JSON {"implement":"rt","attempts":[…]}'}
-          aria-label="Текст протокола"
+          placeholder={t(
+            '1; 60; взял\n2; 65; не взял\nили JSON {"implement":"rt","attempts":[…]}',
+            '1; 60; lifted\n2; 65; missed\nor JSON {"implement":"rt","attempts":[…]}',
+          )}
+          aria-label={t('Текст протокола', 'Protocol text')}
         />
         <div className="av2-row" style={{ marginTop: 8 }}>
           <button type="button" className="av2-btn av2-btn-primary" onClick={parse} disabled={!text.trim()}>
-            Разобрать текст
+            {t('Разобрать текст', 'Parse text')}
           </button>
           <input
             ref={fileRef}
@@ -604,30 +714,32 @@ export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }
               e.currentTarget.value = '';
             }}
             style={{ display: 'none' }}
-            aria-label="Файл протокола"
+            aria-label={t('Файл протокола', 'Protocol file')}
           />
           <button type="button" className="av2-btn" onClick={() => fileRef.current?.click()} disabled={busy}>
-            {busy ? 'Распознаём…' : 'Файл: фото/PDF/текст'}
+            {busy ? t('Распознаём…', 'Recognizing…') : t('Файл: фото/PDF/текст', 'File: photo/PDF/text')}
           </button>
           <button type="button" className="av2-btn av2-btn-ghost" onClick={() => setText('')}>
-            Очистить
+            {t('Очистить', 'Clear')}
           </button>
         </div>
         {ocrProgress != null ? (
-          <div className="av2-bar-track" style={{ marginTop: 8 }} aria-label="Прогресс OCR">
+          <div className="av2-bar-track" style={{ marginTop: 8 }} aria-label={t('Прогресс OCR', 'OCR progress')}>
             <div className="av2-bar-fill" style={{ width: `${Math.round(ocrProgress * 100)}%` }} />
           </div>
         ) : null}
         {preview ? (
           <div className="av2-notice" style={{ marginTop: 10 }}>
-            <strong>Предпросмотр:</strong>
+            <strong>{t('Предпросмотр:', 'Preview:')}</strong>
             <ul>
-              {lines.map((l, i) => (
+              {previewLines.map((l, i) => (
                 <li key={i}>{l}</li>
               ))}
             </ul>
             <button type="button" className="av2-btn av2-btn-primary" onClick={saveToPlatform} disabled={saved}>
-              {saved ? 'Сохранено в журнал платформы' : 'Сохранить в журнал платформы'}
+              {saved
+                ? t('Сохранено в журнал платформы', 'Saved to the platform log')
+                : t('Сохранить в журнал платформы', 'Save to the platform log')}
             </button>
           </div>
         ) : null}
@@ -638,6 +750,16 @@ export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }
 
 /** ARM-R27 (локальная часть): бэкап/восстановление ARM-данных. */
 export function ArmBackupRestoreCard() {
+  const locale = useLocale();
+  const en = locale === 'en';
+  const t = (ru: string, enText: string) => (en ? enText : ru);
+  const kindLabels = en ? ARM_BACKUP_MERGE_KIND_LABELS_EN : ARM_BACKUP_MERGE_KIND_LABELS_RU;
+  const resolutionLabels: Record<string, string> = {
+    local: t('побеждает локальная запись', 'local record wins'),
+    remote: t('побеждает запись из бэкапа', 'backup record wins'),
+    removed: t('удалено надгробием', 'removed by tombstone'),
+    both_kept: t('сохранены обе', 'both kept'),
+  };
   const [backupText, setBackupText] = useState('');
   const [summary, setSummary] = useState<ArmBackupSummary | null>(null);
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
@@ -645,6 +767,8 @@ export function ArmBackupRestoreCard() {
   const [msg, setMsg] = useState<string | null>(null);
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudInfo, setCloudInfo] = useState<string | null>(null);
+  const [entityConsent, setEntityConsent] = useState(false);
+  const [entityMerge, setEntityMerge] = useState<ArmBackupEntityMergeResult | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const cloudSync = async () => {
@@ -653,13 +777,19 @@ export function ArmBackupRestoreCard() {
       const kv = await import('../../../core/cloud-kv');
       if (!kv.isKvCloudConfigured()) {
         setCloudInfo(
-          'Облако не настроено в этой сборке (VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY) — используйте локальный бэкап.',
+          t(
+            'Облако не настроено в этой сборке (VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY) — используйте локальный бэкап.',
+            'Cloud is not configured in this build (VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY) — use the local backup.',
+          ),
         );
         return;
       }
       if (!kv.isKvSyncEnabled()) {
         setCloudInfo(
-          'Облачная синхронизация включается после входа (Telegram/аккаунт) в профиле. Ключи ARM лежат в he_* и уедут автоматически после входа.',
+          t(
+            'Облачная синхронизация включается после входа (Telegram/аккаунт) в профиле. Ключи ARM лежат в he_* и уедут автоматически после входа.',
+            'Cloud sync is enabled after signing in (Telegram/account) in the profile. ARM keys live in he_* and are uploaded automatically after sign-in.',
+          ),
         );
         return;
       }
@@ -690,14 +820,14 @@ export function ArmBackupRestoreCard() {
       const changed = await kv.syncKvNow();
       const st = kv.getKvSyncState();
       const statusLabel: Record<string, string> = {
-        idle: 'ожидание',
-        syncing: 'синхронизация',
-        synced: 'синхронизировано',
-        error: 'ошибка',
-        offline: 'офлайн',
-        disabled: 'выключено',
-        ready: 'готово',
-        pending: 'в очереди',
+        idle: t('ожидание', 'idle'),
+        syncing: t('синхронизация', 'syncing'),
+        synced: t('синхронизировано', 'synced'),
+        error: t('ошибка', 'error'),
+        offline: t('офлайн', 'offline'),
+        disabled: t('выключено', 'disabled'),
+        ready: t('готово', 'ready'),
+        pending: t('в очереди', 'pending'),
       };
       if (changed > 0) {
         try {
@@ -707,15 +837,22 @@ export function ArmBackupRestoreCard() {
           /* событие не критично */
         }
       }
+      const lastSync = st.lastSyncAt ? new Date(st.lastSyncAt).toLocaleString(en ? 'en-US' : 'ru-RU') : '';
       setCloudInfo(
-        `Синхронизация ARM: ключей отмечено ${keys.length}${
-          skippedHealth > 0 ? ` (health-ключи не отправлены без согласия ARM: ${skippedHealth})` : ''
-        }; получено изменений ${changed}; статус: ${statusLabel[String(st.status)] || 'состояние обновлено'}${
-          st.lastSyncAt ? `, последняя синхронизация ${new Date(st.lastSyncAt).toLocaleString()}` : ''
-        }.`,
+        en
+          ? `ARM sync: keys marked ${keys.length}${
+              skippedHealth > 0 ? ` (health keys not sent without ARM consent: ${skippedHealth})` : ''
+            }; changes received ${changed}; status: ${statusLabel[String(st.status)] || 'state updated'}${
+              lastSync ? `, last sync ${lastSync}` : ''
+            }.`
+          : `Синхронизация ARM: ключей отмечено ${keys.length}${
+              skippedHealth > 0 ? ` (health-ключи не отправлены без согласия ARM: ${skippedHealth})` : ''
+            }; получено изменений ${changed}; статус: ${statusLabel[String(st.status)] || 'состояние обновлено'}${
+              lastSync ? `, последняя синхронизация ${lastSync}` : ''
+            }.`,
       );
     } catch (e: any) {
-      setCloudInfo(`Ошибка синхронизации: ${String(e?.message || e)}`);
+      setCloudInfo(`${t('Ошибка синхронизации', 'Sync error')}: ${String(e?.message || e)}`);
     } finally {
       setCloudBusy(false);
     }
@@ -727,6 +864,7 @@ export function ArmBackupRestoreCard() {
     });
     const json = JSON.stringify(backup, null, 2);
     setBackupText(json);
+    setEntityMerge(null);
     setSummary({
       ok: true,
       format: backup.format,
@@ -739,7 +877,12 @@ export function ArmBackupRestoreCard() {
       warnings,
     });
     const out = await saveTextFileApk(`arm-backup-${localIsoDate()}.json`, json, 'application/json');
-    setMsg(`Бэкап создан (ключей: ${backup.meta?.count || 0}); сохранение: ${shareOutcomeLabel(out)}.`);
+    setMsg(
+      t(
+        `Бэкап создан (ключей: ${backup.meta?.count || 0}); сохранение: ${shareOutcomeLabel(out, locale)}.`,
+        `Backup created (keys: ${backup.meta?.count || 0}); saved: ${shareOutcomeLabel(out, locale)}.`,
+      ),
+    );
   };
 
   const parseOnly = () => {
@@ -747,8 +890,13 @@ export function ArmBackupRestoreCard() {
     setSummary(parsed.summary);
     setMsg(
       parsed.ok
-        ? `Бэкап корректен: ключей ${parsed.summary.entriesCount}.`
-        : `Ошибки: ${parsed.summary.errors.join('; ')}`,
+        ? t(
+            `Бэкап корректен: ключей ${parsed.summary.entriesCount}.`,
+            `Backup is valid: keys ${parsed.summary.entriesCount}.`,
+          )
+        : en
+          ? `Invalid backup: ${parsed.summary.errors.length} error(s); technical details are shown in the Russian locale.`
+          : `Ошибки: ${parsed.summary.errors.join('; ')}`,
     );
   };
 
@@ -756,16 +904,29 @@ export function ArmBackupRestoreCard() {
     if (mode === 'replace' && !replaceConfirm) {
       // Двухшаговое подтверждение деструктивной замены ARM-ключей.
       setReplaceConfirm(true);
-      setMsg('Подтвердите замену ARM-данных: нажмите кнопку ещё раз (текущие ARM-ключи будут удалены).');
+      setMsg(
+        t(
+          'Подтвердите замену ARM-данных: нажмите кнопку ещё раз (текущие ARM-ключи будут удалены).',
+          'Confirm replacing ARM data: press the button again (current ARM keys will be deleted).',
+        ),
+      );
       return;
     }
     const res = restoreArmBackup(backupText, { mode });
     setReplaceConfirm(false);
+    setEntityMerge(null);
     setSummary(res);
     setMsg(
       res.ok
-        ? `Восстановлено ключей: ${res.entriesCount} (${mode}${res.warnings.length ? `; ${res.warnings[0]}` : ''}).`
-        : `Ошибки: ${res.errors.join('; ')}`,
+        ? t(
+            `Восстановлено ключей: ${res.entriesCount} (${mode}${res.warnings.length ? `; ${res.warnings[0]}` : ''}).`,
+            `Restored keys: ${res.entriesCount} (${mode === 'merge' ? 'merge' : 'replace'}${
+              res.warnings.length ? `; warning: ${res.warnings.length}` : ''
+            }).`,
+          )
+        : en
+          ? `Restore failed: ${res.errors.length} error(s); technical details are shown in the Russian locale.`
+          : `Ошибки: ${res.errors.join('; ')}`,
     );
     if (res.ok) {
       try {
@@ -786,27 +947,63 @@ export function ArmBackupRestoreCard() {
     }
   };
 
+  // health-виды пишутся/сливаются только при локальном согласии ARM на устройстве:
+  // без него загрузчики (`loadArmCheckins`/`loadArmAnnotations`/…) всё равно вернут [].
+  const entityHealthConsent = () => entityConsent && armConsentGranted();
+
+  const previewEntityMerge = () => {
+    const res = mergeArmBackupEntities(backupText, { healthConsent: entityHealthConsent(), apply: false });
+    setEntityMerge(res);
+    setMsg(summarizeArmBackupEntityMerge(res, en ? 'en' : 'ru'));
+  };
+
+  const applyEntityMerge = () => {
+    const res = mergeArmBackupEntities(backupText, { healthConsent: entityHealthConsent(), apply: true });
+    setEntityMerge(res);
+    setMsg(summarizeArmBackupEntityMerge(res, en ? 'en' : 'ru'));
+    if (res.ok && res.applied) {
+      try {
+        migrateArmStorage();
+      } catch {
+        /* миграция не критична для сообщения */
+      }
+      try {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('he-arm-plan-saved'));
+          window.dispatchEvent(new Event('he-arm-storage-restored'));
+        }
+      } catch {
+        /* события не критичны для результата слияния */
+      }
+    }
+  };
+
   return (
     <div data-arm="v3-backup">
       <div className="av2-card">
-        <h3 className="av2-card-title">Бэкап и восстановление ARM-данных</h3>
+        <h3 className="av2-card-title">{t('Бэкап и восстановление ARM-данных', 'ARM data backup and restore')}</h3>
         <p className="av2-sub">
-          Локальный офлайн-бэкап только ключей ARM (`he_arm_*`, а также `he_pl_runtime` для track=arm). Данные других
-          треков не затрагиваются. Облачный синк требует внешнего аккаунта/бэкенда и недоступен без авторизации —
-          используйте локальный бэкап.
+          {t(
+            'Локальный офлайн-бэкап только ключей ARM (`he_arm_*`, а также `he_pl_runtime` для track=arm). Данные других треков не затрагиваются. Облачный синк требует внешнего аккаунта/бэкенда и недоступен без авторизации — используйте локальный бэкап.',
+            'Local offline backup of ARM keys only (`he_arm_*`, plus `he_pl_runtime` for track=arm). Other tracks are not touched. Cloud sync needs an external account/backend and is unavailable without sign-in — use the local backup.',
+          )}
         </p>
-        {msg ? <ArmNotice tone={/ошибк/i.test(msg) ? 'warn' : 'info'}>{msg}</ArmNotice> : null}
+        {msg ? (
+          <ArmNotice tone={/ошибк|error|failed|не выполнено/i.test(msg) ? 'warn' : 'info'}>{msg}</ArmNotice>
+        ) : null}
         <div className="av2-row">
           <button type="button" className="av2-btn av2-btn-primary" onClick={make}>
-            Создать бэкап
+            {t('Создать бэкап', 'Create backup')}
           </button>
           <button type="button" className="av2-btn" onClick={parseOnly} disabled={!backupText.trim()}>
-            Проверить JSON
+            {t('Проверить JSON', 'Validate JSON')}
           </button>
           <button type="button" className="av2-btn" onClick={restore} disabled={!backupText.trim()}>
             {mode === 'replace' && replaceConfirm
-              ? 'Подтвердить замену ARM'
-              : `Восстановить (${mode === 'merge' ? 'объединить' : 'заменить ARM'})`}
+              ? t('Подтвердить замену ARM', 'Confirm ARM replacement')
+              : mode === 'merge'
+                ? t('Восстановить (объединить)', 'Restore (merge)')
+                : t('Восстановить (заменить ARM)', 'Restore (replace ARM)')}
           </button>
           <button
             type="button"
@@ -817,7 +1014,7 @@ export function ArmBackupRestoreCard() {
               setReplaceConfirm(false);
             }}
           >
-            Объединить
+            {t('Объединить', 'Merge')}
           </button>
           <button
             type="button"
@@ -828,14 +1025,14 @@ export function ArmBackupRestoreCard() {
               setReplaceConfirm(false);
             }}
           >
-            Заменить
+            {t('Заменить', 'Replace')}
           </button>
           <input
             ref={fileRef}
             type="file"
             accept=".json,application/json"
             style={{ display: 'none' }}
-            aria-label="Файл бэкапа"
+            aria-label={t('Файл бэкапа', 'Backup file')}
             onChange={async (e) => {
               const input = e.currentTarget as HTMLInputElement;
               const f = input.files?.[0];
@@ -845,34 +1042,58 @@ export function ArmBackupRestoreCard() {
               input.value = '';
               try {
                 setBackupText(await f.text());
-                setMsg('Файл бэкапа загружен — проверьте и восстановите.');
+                setEntityMerge(null);
+                setMsg(
+                  t(
+                    'Файл бэкапа загружен — проверьте и восстановите или слейте по сущностям.',
+                    'Backup file loaded — validate and restore, or merge entity by entity.',
+                  ),
+                );
               } catch (err: any) {
-                setMsg(`Не удалось прочитать файл: ${String(err?.message || err)}`);
+                setMsg(`${t('Не удалось прочитать файл', 'Could not read the file')}: ${String(err?.message || err)}`);
               }
             }}
           />
           <button type="button" className="av2-btn" onClick={() => fileRef.current?.click()}>
-            Открыть файл бэкапа
+            {t('Открыть файл бэкапа', 'Open backup file')}
           </button>
         </div>
         <textarea
           className="av2-textarea"
           style={{ marginTop: 8, minHeight: 140 }}
           value={backupText}
-          onChange={(e) => setBackupText(e.target.value)}
-          placeholder="JSON бэкапа (или создайте кнопкой выше)"
-          aria-label="JSON бэкапа ARM"
+          onChange={(e) => {
+            setBackupText(e.target.value);
+            setEntityMerge(null);
+          }}
+          placeholder={t('JSON бэкапа (или создайте кнопкой выше)', 'Backup JSON (or create it with the button above)')}
+          aria-label={t('JSON бэкапа ARM', 'ARM backup JSON')}
         />
-        <p className="av2-sub">Ключей ARM сейчас: {listArmBackupKeys().length}.</p>
+        <p className="av2-sub">
+          {t('Ключей ARM сейчас', 'ARM keys now')}: {listArmBackupKeys().length}.
+        </p>
         {summary ? (
           <div className="av2-notice">
-            <strong>Сводка:</strong> {summary.ok ? 'успешно' : 'ошибка'}; записей: {summary.entriesCount}; байт:{' '}
-            {summary.bytes}
-            {summary.warnings.length ? `; предупреждения: ${summary.warnings.slice(0, 3).join(' ')}` : ''}
-            {summary.errors.length ? `; ошибки: ${summary.errors.slice(0, 3).join(' ')}` : ''}
+            <strong>{t('Сводка', 'Summary')}:</strong> {summary.ok ? t('успешно', 'ok') : t('ошибка', 'error')};{' '}
+            {t('записей', 'entries')}: {summary.entriesCount}; {t('байт', 'bytes')}: {summary.bytes}
+            {summary.warnings.length
+              ? en
+                ? `; ${t('предупреждений', 'warnings')}: ${summary.warnings.length}`
+                : `; предупреждения: ${summary.warnings.slice(0, 3).join(' ')}`
+              : ''}
+            {summary.errors.length
+              ? en
+                ? `; errors: ${summary.errors.length} (technical details are shown in the Russian locale)`
+                : `; ошибки: ${summary.errors.slice(0, 3).join(' ')}`
+              : ''}
             {summary.keys.length ? (
               <details style={{ marginTop: 6 }}>
-                <summary className="av2-cap">Технические ключи в бэкапе ({summary.keys.length})</summary>
+                <summary className="av2-cap">
+                  {t(
+                    `Технические ключи в бэкапе (${summary.keys.length})`,
+                    `Technical keys in the backup (${summary.keys.length})`,
+                  )}
+                </summary>
                 <span className="av2-hint">
                   {summary.keys.slice(0, 12).join(', ')}
                   {summary.keys.length > 12 ? '…' : ''}
@@ -882,22 +1103,166 @@ export function ArmBackupRestoreCard() {
           </div>
         ) : null}
         <details>
-          <summary className="av2-cap">Что попадает в бэкап</summary>
+          <summary className="av2-cap">{t('Что попадает в бэкап', 'What goes into the backup')}</summary>
           <p className="av2-sub">
-            ARM-планы, варианты, замеры, чек-ины, аннотации, настройки/флаги, платформенный журнал и runtime ARM-недели.
-            Медицинские данные других модулей не включаются.
+            {t(
+              'ARM-планы, варианты, замеры, чек-ины, аннотации, настройки/флаги, платформенный журнал и runtime ARM-недели. Медицинские данные других модулей не включаются.',
+              'ARM plans, variants, measurements, check-ins, annotations, settings/flags, platform log and the ARM week runtime. Medical data of other modules is not included.',
+            )}
           </p>
         </details>
       </div>
-      <div className="av2-card" data-arm="v3-cloud-sync">
-        <h3 className="av2-card-title">Облачная синхронизация ARM (cloud-kv)</h3>
+
+      <div className="av2-card" data-arm="v3-backup-entity-merge">
+        <h3 className="av2-card-title">
+          {t('Слияние с другим устройством по сущностям (LWW)', 'Entity-level merge with another device (LWW)')}
+        </h3>
         <p className="av2-sub">
-          Ключи ARM (`he_arm_*`) уже входят в общий cloud-kv и синхронизируются после входа в аккаунт
-          (Telegram/профиль). Конфликты — по ключу (last-write-wins), без слияния планов и без медиа. Эта кнопка — явная
-          выгрузка/загрузка ARM-ключей сейчас.
+          {t(
+            'Файл бэкапа раскладывается на сущности (план, варианты, заметки, чек-ины, решения по боли, профиль силы) и сливается с текущим устройством по времени записи; при равном времени — детерминированный tie-break. Сначала предпросмотр: Storage не меняется до кнопки «Применить».',
+            'The backup file is split into entities (plan, variants, notes, check-ins, pain decisions, force profile) and merged with this device by modification time; ties are broken deterministically. Preview first: storage is not changed until you press "Apply".',
+          )}
+        </p>
+        <div className="av2-row">
+          <button
+            type="button"
+            className="av2-chip"
+            aria-pressed={entityConsent}
+            data-arm="v3-backup-merge-consent"
+            onClick={() => {
+              setEntityConsent((v) => !v);
+              setEntityMerge(null);
+            }}
+          >
+            {t(
+              'Согласие на health-данные (заметки, чек-ины, боль, профиль силы)',
+              'Consent for health data (notes, check-ins, pain, force profile)',
+            )}
+          </button>
+          {entityConsent && !armConsentGranted() ? (
+            <span className="av2-hint" data-arm="v3-backup-merge-consent-hint">
+              {t(
+                'Согласие ARM на устройстве не выдано — health-виды не будут слиты. Включите согласие ARM в профиле/чек-ине.',
+                'ARM consent is not granted on this device — health kinds will not be merged. Enable ARM consent in the profile/check-in.',
+              )}
+            </span>
+          ) : null}
+        </div>
+        <div className="av2-row" style={{ marginTop: 8 }}>
+          <button
+            type="button"
+            className="av2-btn"
+            data-arm="v3-backup-merge-preview"
+            onClick={previewEntityMerge}
+            disabled={!backupText.trim()}
+          >
+            {t('Предпросмотр слияния по сущностям', 'Preview entity merge')}
+          </button>
+          <button
+            type="button"
+            className="av2-btn av2-btn-primary"
+            data-arm="v3-backup-merge-apply"
+            onClick={applyEntityMerge}
+            disabled={!backupText.trim()}
+          >
+            {t('Применить слияние по сущностям', 'Apply entity merge')}
+          </button>
+        </div>
+        {entityMerge ? (
+          <div className="av2-notice" data-arm="v3-backup-merge-result" role="status" style={{ marginTop: 8 }}>
+            <strong>
+              {entityMerge.ok
+                ? entityMerge.applied
+                  ? t('Слияние применено', 'Merge applied')
+                  : t('Предпросмотр (Storage не изменён)', 'Preview (storage unchanged)')
+                : t('Слияние не выполнено', 'Merge failed')}
+            </strong>
+            <ul className="av2-list">
+              {entityMerge.kinds.map((k) => (
+                <li key={k.kind} className="av2-hint">
+                  {kindLabels[k.kind]}: {t('локально', 'local')} {k.localCount} · {t('в бэкапе', 'in backup')}{' '}
+                  {k.remoteCount} · {t('итого', 'merged')} {k.mergedCount}
+                  {k.conflicts > 0 ? ` · ${t('конфликтов', 'conflicts')} ${k.conflicts}` : ''}
+                  {k.changed
+                    ? entityMerge.applied
+                      ? ` · ${t('обновлено', 'updated')}`
+                      : ` · ${t('будет обновлено', 'will be updated')}`
+                    : ''}
+                </li>
+              ))}
+            </ul>
+            {entityMerge.conflicts.length > 0 ? (
+              <details>
+                <summary className="av2-cap">
+                  {t(`Конфликты (${entityMerge.conflicts.length})`, `Conflicts (${entityMerge.conflicts.length})`)}
+                </summary>
+                <ul className="av2-list">
+                  {entityMerge.conflicts.slice(0, 8).map((c) => (
+                    <li key={`${c.kind}:${c.id}`} className="av2-hint">
+                      {kindLabels[c.kind as keyof typeof kindLabels] || t('неизвестный вид', 'unknown kind')} · {c.id}:{' '}
+                      {resolutionLabels[c.resolution] || t('разрешено детерминированно', 'resolved deterministically')}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+            {entityMerge.warnings.length > 0 ? (
+              en ? (
+                <p className="av2-hint" style={{ marginBottom: 0 }}>
+                  {`Warnings: ${entityMerge.warnings.length}. Technical details are shown in the Russian locale.`}
+                </p>
+              ) : (
+                <details>
+                  <summary className="av2-cap">Предупреждения ({entityMerge.warnings.length})</summary>
+                  <ul className="av2-list">
+                    {entityMerge.warnings.slice(0, 8).map((w, i) => (
+                      <li key={i} className="av2-hint">
+                        {w}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )
+            ) : null}
+            {entityMerge.errors.length > 0 ? (
+              en ? (
+                <p className="av2-hint" style={{ marginBottom: 0 }}>
+                  {`Errors: ${entityMerge.errors.length}. Technical details are shown in the Russian locale.`}
+                </p>
+              ) : (
+                <ul className="av2-list">
+                  {entityMerge.errors.map((e, i) => (
+                    <li key={i} className="av2-hint">
+                      {e}
+                    </li>
+                  ))}
+                </ul>
+              )
+            ) : null}
+            {entityMerge.healthSkipped ? (
+              <p className="av2-hint" style={{ marginBottom: 0 }}>
+                {t(
+                  'Health-виды не сливаются без согласия выше — включите переключатель согласия и повторите.',
+                  'Health kinds are not merged without the consent toggle above — enable it and repeat.',
+                )}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      <div className="av2-card" data-arm="v3-cloud-sync">
+        <h3 className="av2-card-title">{t('Облачная синхронизация ARM (cloud-kv)', 'ARM cloud sync (cloud-kv)')}</h3>
+        <p className="av2-sub">
+          {t(
+            'Ключи ARM (`he_arm_*`) уже входят в общий cloud-kv и синхронизируются после входа в аккаунт (Telegram/профиль). Конфликты — по ключу (last-write-wins), без слияния планов и без медиа. Эта кнопка — явная выгрузка/загрузка ARM-ключей сейчас.',
+            'ARM keys (`he_arm_*`) are part of the shared cloud-kv and sync after signing in (Telegram/profile). Conflicts are resolved per key (last-write-wins), without merging plans and without media. This button explicitly uploads/downloads ARM keys now.',
+          )}
         </p>
         {cloudInfo ? (
-          <ArmNotice tone={/ошибк|не настроено/i.test(cloudInfo) ? 'warn' : 'info'}>{cloudInfo}</ArmNotice>
+          <ArmNotice tone={/ошибк|не настроено|error|not configured/i.test(cloudInfo) ? 'warn' : 'info'}>
+            {cloudInfo}
+          </ArmNotice>
         ) : null}
         <div className="av2-row">
           <button
@@ -906,7 +1271,7 @@ export function ArmBackupRestoreCard() {
             onClick={() => void cloudSync()}
             disabled={cloudBusy}
           >
-            {cloudBusy ? 'Синхронизация…' : 'Синхронизировать ARM сейчас'}
+            {cloudBusy ? t('Синхронизация…', 'Syncing…') : t('Синхронизировать ARM сейчас', 'Sync ARM now')}
           </button>
         </div>
       </div>

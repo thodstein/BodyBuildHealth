@@ -67,6 +67,12 @@ export const ARM_VOLUME_HINT_RU: Record<string, string> = {
   mrv: 'Максимальный восстановимый объём — для опытных и при хорошем восстановлении.',
 };
 
+export const ARM_VOLUME_HINT_EN: Record<string, string> = {
+  mev: 'Minimum effective volume — start with low fatigue and room for recovery.',
+  mav: 'Working base — balance of stimulus and recovery, suitable for most.',
+  mrv: 'Maximum recoverable volume — for experienced athletes with good recovery.',
+};
+
 export const ARM_LOAD_STRATEGY_RU: Record<string, string> = {
   auto: 'Авто',
   linear: 'Линейная',
@@ -83,6 +89,15 @@ export const ARM_LOAD_STRATEGY_HINT_RU: Record<string, string> = {
   wave: 'Волнообразная нагрузка: тяжёлые и лёгкие недели чередуются.',
   mixed_weekly: 'Внутри недели разные качества: сила, скорость/старт, техника, объём.',
   rpe_based: 'Нагрузка корректируется по RIR/RPE и самочувствию.',
+};
+
+export const ARM_LOAD_STRATEGY_HINT_EN: Record<string, string> = {
+  auto: 'The engine picks progression based on goal, level and plan phase.',
+  linear: 'Steady load increase from week to week.',
+  double_progression: 'Reps increase within the range first, then weight.',
+  wave: 'Wave-like loading: heavy and light weeks alternate.',
+  mixed_weekly: 'Different qualities within the week: strength, speed/start, technique, volume.',
+  rpe_based: 'Load is adjusted by RIR/RPE and how you feel.',
 };
 
 export const ARM_RAMP_RU: Record<string, string> = {
@@ -321,7 +336,7 @@ export function armLoadKindRu(kind: unknown): string {
 
 /** Человекочитаемая нагрузка из спецификации готовой программы (`load`). */
 export function armReadyLoadText(load: any): string {
-  if (!load || typeof load !== 'object') return 'по ощущениям';
+  if (!load || typeof load !== 'object') return armT('по ощущениям', 'by feel');
   const kind = String(load.kind || '').trim();
   const value = Number(load.value);
   const hasVal = Number.isFinite(value) && value > 0;
@@ -393,7 +408,7 @@ export function armImplementsRu(list: unknown): string {
 
 /** Список противопоказаний готовой программы по-русски. */
 export function armContraindicationsRu(list: unknown): string {
-  if (!Array.isArray(list) || !list.length) return 'нет';
+  if (!Array.isArray(list) || !list.length) return armT('нет', 'none');
   return list.map((x) => armRu(ARM_CONTRAINDICATION_RU, x)).join(', ');
 }
 
@@ -434,6 +449,7 @@ EN_BY_MAP.set(ARM_EQUIP_PROFILE_RU, {
   travel: 'Travel / minimal',
 });
 EN_BY_MAP.set(ARM_VOLUME_RU, { mev: 'MEV (minimum)', mav: 'MAV (base)', mrv: 'MRV (maximum)' });
+EN_BY_MAP.set(ARM_VOLUME_HINT_RU, ARM_VOLUME_HINT_EN);
 EN_BY_MAP.set(ARM_LOAD_STRATEGY_RU, {
   auto: 'Auto',
   linear: 'Linear',
@@ -442,6 +458,7 @@ EN_BY_MAP.set(ARM_LOAD_STRATEGY_RU, {
   mixed_weekly: 'Mixed qualities',
   rpe_based: 'RIR / RPE',
 });
+EN_BY_MAP.set(ARM_LOAD_STRATEGY_HINT_RU, ARM_LOAD_STRATEGY_HINT_EN);
 EN_BY_MAP.set(ARM_RAMP_RU, { standard: 'Standard ramp-in', preloaded: 'Preloaded', flat: 'Even start' });
 EN_BY_MAP.set(ARM_PHASE_RU, {
   accumulation: 'Accumulation',

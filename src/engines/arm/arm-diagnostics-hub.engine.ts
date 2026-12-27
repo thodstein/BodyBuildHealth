@@ -324,7 +324,9 @@ export function buildArmDiagnosticsReport(input: {
         level: input.level,
       });
     }
-  } catch {}
+  } catch {
+    /* некритичный fallback: сбой расчёта scoreArm → отчёт диагностики без блока scoring */
+  }
   // angle validation для detailed.
   // Аудит 2026-10 было→стало: здесь была ВТОРАЯ копия строковой эвристики сустава, и
   // `rising_top` (radial deviation) не матчил ни одну ветку — точка молча пропускалась.

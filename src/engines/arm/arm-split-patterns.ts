@@ -400,4 +400,6 @@ export function validateArmSplitPatterns(): string[] {
 try {
   const errs = validateArmSplitPatterns();
   if (errs.length > 0) console.warn(`[arm-split-patterns] Инвариант нарушен:\n` + errs.join('\n'));
-} catch {}
+} catch {
+  /* некритичный guard: проверка инвариантов на импорте не должна ронять загрузку каталога паттернов */
+}

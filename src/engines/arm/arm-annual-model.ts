@@ -42,6 +42,8 @@ export interface ArmAnnualModel {
   blocks: ArmAnnualBlock[];
   peaks: Array<{ week: number; priority: 'A' | 'B' | 'C'; name: string; dateIso?: string }>;
   warnings: string[];
+  /** EN-эквивалент warnings (по индексу) для i18n (RU-дефолт не меняется). */
+  warningsEn?: string[];
   rationale: string[];
   /** EN-эквивалент rationale для i18n (RU-дефолт не меняется). */
   rationaleEn?: string[];
@@ -78,6 +80,7 @@ export function buildArmAnnualTimeline(input: {
   const deloadEvery = Math.max(3, Math.min(8, Math.round(Number(input.deloadEvery) || 4)));
   const blockWeeks = Math.max(2, Math.min(12, Math.round(Number(input.blockWeeks) || 4)));
   const warnings: string[] = [];
+  const warningsEn: string[] = [];
   const peaks = (Array.isArray(input.peaks) ? input.peaks : [])
     .filter((p) => p && Number.isFinite(Number(p.week)))
     .map((p) => {
@@ -85,6 +88,7 @@ export function buildArmAnnualTimeline(input: {
       const week = Math.max(1, Math.min(totalWeeks, rawWeek));
       if (rawWeek !== week) {
         warnings.push(`Пик «${p.name || rawWeek}»: неделя ${rawWeek} вне 1–${totalWeeks} — приведена к ${week}.`);
+        warningsEn.push(`Peak "${p.name || rawWeek}": week ${rawWeek} outside 1–${totalWeeks} — clamped to ${week}.`);
       }
       const rawPriority = String((p as any).priority ?? '')
         .trim()
@@ -97,11 +101,14 @@ export function buildArmAnnualTimeline(input: {
         !['A', 'B', 'C'].includes(rawPriority)
       ) {
         warnings.push(`Пик «${p.name || week}»: приоритет «${String((p as any).priority)}» не A/B/C — принят B.`);
+        warningsEn.push(`Peak "${p.name || week}": priority "${String((p as any).priority)}" is not A/B/C — set to B.`);
       }
       // Окно тейпера: A — 3 нед, B — 2, C — 1 (как в существующем WAF-подходе, практика).
       const lead = priority === 'A' ? 3 : priority === 'B' ? 2 : 1;
-      if (week - lead + 1 < 1)
+      if (week - lead + 1 < 1) {
         warnings.push(`Пик «${p.name || week}»: окно тейпера (${lead} нед) выходит за старт плана — усечено.`);
+        warningsEn.push(`Peak "${p.name || week}": taper window (${lead} weeks) crosses the plan start — trimmed.`);
+      }
       return {
         week,
         priority,
@@ -111,8 +118,10 @@ export function buildArmAnnualTimeline(input: {
       };
     })
     .sort((a, b) => a.week - b.week || a.priority.localeCompare(b.priority));
-  if (input.startDate && !parseIsoDate(input.startDate))
+  if (input.startDate && !parseIsoDate(input.startDate)) {
     warnings.push('Дата старта некорректна (нужен YYYY-MM-DD) — даты не рассчитаны.');
+    warningsEn.push('Start date is invalid (YYYY-MM-DD required) — dates were not calculated.');
+  }
 
   const phaseAt = (w: number): ArmAnnualWeek['phase'] => {
     const peak = peaks.find((p) => p.week === w);
@@ -204,6 +213,7 @@ export function buildArmAnnualTimeline(input: {
     blocks,
     peaks,
     warnings,
+    warningsEn,
     rationale,
     rationaleEn,
   };

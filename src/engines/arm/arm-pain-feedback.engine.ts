@@ -94,7 +94,10 @@ export const ARM_PAIN_RED_FLAGS: ArmPainRedFlag[] = [
 export interface ArmPainClosedLoopSource {
   id: string;
   citation: string;
+  /** EN-эквивалент citation, если RU-строка не читается в EN (опционально). */
+  citationEn?: string;
   note: string;
+  noteEn: string;
 }
 
 export const ARM_PAIN_CLOSED_LOOP_SOURCES: ArmPainClosedLoopSource[] = [
@@ -102,21 +105,28 @@ export const ARM_PAIN_CLOSED_LOOP_SOURCES: ArmPainClosedLoopSource[] = [
     id: 'melkonyan_2026',
     citation: 'Melkonyan 2026, PMID 42741895, doi:10.23736/S0022-4707.26.18112-2',
     note: '46 соревнующихся (armwrestling): локоть 54.3%, плечо 23.9%, кисть 13.0%; hook–локоть OR 2.5 (95% CI 1.1–5.8), exploratory, опрос без клинической верификации — не диагноз.',
+    noteEn:
+      '46 competitive armwrestlers (armwrestling): elbow 54.3%, shoulder 23.9%, hand 13.0%; hook–elbow OR 2.5 (95% CI 1.1–5.8), exploratory, survey without clinical verification — not a diagnosis.',
   },
   {
     id: 'ogumsogutlu_2026',
     citation: 'Öğümsöğütlü 2026, PMID 42204597',
     note: '74 травмы vs 74 контроля; защитная зона/ось — видеоанализ, Level 4 (наблюдательное, не причинность).',
+    noteEn:
+      '74 injuries vs 74 controls; protective zone/axis — video analysis, Level 4 (observational, not causation).',
   },
   {
     id: 'silbernagel_pmm',
     citation: 'Silbernagel pain-monitoring model — PMC9528703; AJSM 2007; JOSPT 2015',
     note: 'Правило ≤5/10 во время и <5 на следующее утро; ночная/резкая боль — стоп-нагрузка (как в arm-pain-monitor).',
+    noteEn: 'Rule ≤5/10 during and <5 the next morning; night/sharp pain — stop loading (as in arm-pain-monitor).',
   },
   {
     id: 'two_week_practice',
     citation: 'Практика/эвристика проекта (не РКИ)',
+    citationEn: 'Project practice/heuristic (not an RCT)',
     note: 'Порог «2 недели ≥4/10» — практика/эвристика проекта, не РКИ.',
+    noteEn: 'The “2 weeks ≥4/10” threshold is project practice/heuristic, not an RCT.',
   },
 ];
 

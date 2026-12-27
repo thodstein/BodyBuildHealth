@@ -287,7 +287,9 @@ function weightForExercise(exId: string, workMax: Record<string, number>, intens
         const v = Number((workMax as Record<string, number>)[m]);
         if (Number.isFinite(v) && v > 0) return Math.round(v * intensityPct * 2) / 2;
       }
-    } catch {}
+    } catch {
+      /* некритичный fallback: ошибка lookup ARM_BIOMECH/workMax по точке → вес по эвристике exId ниже */
+    }
   }
   const low = exId.toLowerCase();
   // 28.11.2026: `workMax.default` (масса тела из старого UI) больше не фолбэк —

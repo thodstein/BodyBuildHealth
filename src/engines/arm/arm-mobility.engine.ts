@@ -63,7 +63,9 @@ function mergeArmMobility(restrictions: string[], remove = false): string[] {
     const raw = JSON.parse(localStorage.getItem('he_profile_v2') || '{}');
     rawHealth = raw?.health || {};
     rawTraining = raw?.training || {};
-  } catch {}
+  } catch {
+    /* некритичный fallback: битый/недоступный JSON he_profile_v2 → legacy-поля health/training пустые */
+  }
   const legacyHealth: any = { ...rawHealth, ...((profile as any).health || {}) };
   const legacyTraining: any = { ...rawTraining, ...((profile as any).training || {}) };
   const keys = new Set(['wrist', 'forearm', 'elbow']);
@@ -149,7 +151,9 @@ export function clearArmMobilityFromProfile(restrictions: string[] = ['wrist', '
       const raw = JSON.parse(localStorage.getItem('he_profile_v2') || '{}');
       rawHealth = raw?.health || {};
       rawTraining = raw?.training || {};
-    } catch {}
+    } catch {
+      /* некритичный fallback: битый/недоступный JSON he_profile_v2 → legacy-поля health/training пустые */
+    }
     const legacyHealth: any = { ...rawHealth, ...((profile as any).health || {}) };
     const legacyTraining: any = { ...rawTraining, ...((profile as any).training || {}) };
     const remove = new Set(restrictions.map((value) => String(value).trim()).filter(Boolean));
@@ -164,5 +168,7 @@ export function clearArmMobilityFromProfile(restrictions: string[] = ['wrist', '
         training: { ...training, mobilityRestrictions: clean(training.mobilityRestrictions) },
       },
     });
-  } catch {}
+  } catch {
+    /* некритичный fallback: ошибка чтения/записи профиля при очистке мобильности — best-effort, не роняем UI */
+  }
 }

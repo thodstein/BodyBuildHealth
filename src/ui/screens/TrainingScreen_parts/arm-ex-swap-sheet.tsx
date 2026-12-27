@@ -1,5 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
+import { useLocale } from '../../../data/interactions-labels';
+import { ARM_MUSCLE_EN } from '../../../data/arm-programs-en';
+import { armExerciseName, armExerciseTargetMuscle } from '../../../engines/arm/arm-exercises-en';
 import { ARM_MUSCLES, ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
 import { armExerciseWhy } from '../../../engines/arm/arm-exercise-why';
 import { armEquipmentAllows } from '../../../engines/arm/arm-builder.engine';
@@ -8,6 +11,36 @@ import { ARM_EQUIP_RU, armRu } from './arm-labels-ru';
 import { ArmBadge, ArmSheet } from './arm-ui-states';
 
 export type ArmCatalogExercise = (typeof ARM_EXERCISES)[number];
+
+const SWAP_TITLE_EN: Record<string, string> = {
+  'Выбор / замена упражнения': 'Exercise picker / substitution',
+  'Добавить упражнение': 'Add exercise',
+  'Замена упражнения': 'Swap exercise',
+  'Выберите упражнение для калибровки': 'Choose exercise for calibration',
+  'Выберите упражнение в плато': 'Choose exercise for a plateau',
+};
+
+function swapTitle(title: string | undefined, locale: 'ru' | 'en'): string {
+  if (locale !== 'en') return title || 'Выбор / замена упражнения';
+  if (!title) return 'Exercise picker / substitution';
+  if (SWAP_TITLE_EN[title]) return SWAP_TITLE_EN[title];
+  return /[А-Яа-яЁё]/.test(title) ? 'Exercise picker / substitution' : title;
+}
+
+function muscleLabel(muscle: unknown, locale: 'ru' | 'en'): string {
+  const key = String(muscle ?? '').trim();
+  if (!key) return locale === 'en' ? 'muscle' : 'мышца';
+  const hit = locale === 'en' ? ARM_MUSCLE_EN[key] || ARM_MUSCLE_RU[key] : ARM_MUSCLE_RU[key] || ARM_MUSCLE_EN[key];
+  return hit || key.replace(/_/g, ' ');
+}
+
+function equipLabel(equipment: unknown, locale: 'ru' | 'en'): string {
+  const key = String(equipment ?? '').trim();
+  if (!key) return locale === 'en' ? 'equipment' : 'инвентарь';
+  const localized = armRu(ARM_EQUIP_RU, key, '');
+  if (localized && localized !== key) return localized;
+  return key.replace(/_/g, ' ');
+}
 
 /**
  * Поисковая шторка выбора / замены упражнения ARM (все 167 упражнений каталога).
@@ -25,6 +58,8 @@ export function ArmExSwapSheet(props: {
   onSelect: (ex: ArmCatalogExercise) => void;
   onClose: () => void;
 }) {
+  const locale = useLocale();
+  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
   const [query, setQuery] = useState('');
   const [muscleFilter, setMuscleFilter] = useState<string>('all');
   const [onlyAllowedEquip, setOnlyAllowedEquip] = useState<boolean>(
@@ -39,7 +74,10 @@ export function ArmExSwapSheet(props: {
     const equipList = onlyAllowedEquip && Array.isArray(props.equipment) ? props.equipment : [];
     const list = ARM_EXERCISES.filter((ex) => {
       if (q) {
-        const hay = `${ex.name} ${ex.id} ${ex.targetMuscle || ''} ${ex.equipment || ''} ${ex.substitutionGroup || ''}`.toLowerCase();
+        const en = armExerciseName(ex.id, 'en');
+        const enTarget = armExerciseTargetMuscle(ex.id, 'en');
+        const hay =
+          `${ex.name} ${ex.id} ${ex.targetMuscle || ''} ${ex.equipment || ''} ${ex.substitutionGroup || ''} ${en} ${enTarget} ${equipLabel(ex.equipment, locale)}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       if (muscleFilter !== 'all') {
@@ -65,17 +103,34 @@ export function ArmExSwapSheet(props: {
       .map((ex) => {
         let score = scoreArmExerciseCandidate(ex, opts);
         const sg = String(ex.substitutionGroup || '').toLowerCase();
-        if (targetLow && (sg.includes(targetLow.split('_')[0]) || String(ex.targetMuscle || '').toLowerCase().includes(targetLow))) {
+        if (
+          targetLow &&
+          (sg.includes(targetLow.split('_')[0]) ||
+            String(ex.targetMuscle || '')
+              .toLowerCase()
+              .includes(targetLow))
+        ) {
           score += 50;
         }
         if (ex.id === props.currentExerciseId) score -= 100;
         return { ex, score };
       })
       .sort((a, b) => b.score - a.score || a.ex.name.localeCompare(b.ex.name));
-  }, [query, muscleFilter, onlyAllowedEquip, props.equipment, props.targetMuscle, props.currentExerciseId, props.technique, props.level, props.avoidAxialLoad]);
+  }, [
+    query,
+    muscleFilter,
+    onlyAllowedEquip,
+    props.equipment,
+    props.targetMuscle,
+    props.currentExerciseId,
+    props.technique,
+    props.level,
+    props.avoidAxialLoad,
+    locale,
+  ]);
 
   return (
-    <ArmSheet open={props.open} title={props.title || 'Выбор / замена упражнения'} onClose={props.onClose}>
+    <ArmSheet open={props.open} title={swapTitle(props.title, locale)} onClose={props.onClose}>
       <div className="av2-stack" data-arm="v2-swap-sheet">
         <input
           className="av2-input"
@@ -84,8 +139,8 @@ export function ArmExSwapSheet(props: {
             setQuery(e.target.value);
             resetLimit();
           }}
-          placeholder="Поиск: пронация, молот, пинч, блок…"
-          aria-label="Поиск упражнения"
+          placeholder={t('Поиск: пронация, молот, пинч, блок…', 'Search: pronation, hammer, pinch, cable…')}
+          aria-label={t('Поиск упражнения', 'Exercise search')}
         />
         <div className="av2-row" style={{ flexWrap: 'wrap' }}>
           <button
@@ -97,7 +152,7 @@ export function ArmExSwapSheet(props: {
               resetLimit();
             }}
           >
-            Все ({ARM_EXERCISES.length})
+            {t('Все', 'All')} ({ARM_EXERCISES.length})
           </button>
           {ARM_MUSCLES.map((m) => (
             <button
@@ -110,7 +165,7 @@ export function ArmExSwapSheet(props: {
                 resetLimit();
               }}
             >
-              {ARM_MUSCLE_RU[m] || m}
+              {muscleLabel(m, locale)}
             </button>
           ))}
         </div>
@@ -125,49 +180,53 @@ export function ArmExSwapSheet(props: {
                 resetLimit();
               }}
             >
-              Только мой инвентарь
+              {t('Только мой инвентарь', 'Only my equipment')}
             </button>
           </div>
         ) : null}
         <div style={{ maxHeight: '52vh', overflow: 'auto', display: 'grid', gap: 6 }}>
           {candidates.length === 0 ? (
-            <p className="av2-sub">Ничего не найдено. Сбросьте фильтр или поиск.</p>
+            <p className="av2-sub">
+              {t('Ничего не найдено. Сбросьте фильтр или поиск.', 'Nothing found. Reset the filter or search.')}
+            </p>
           ) : (
             <>
               {candidates.slice(0, visibleLimit).map(({ ex }) => {
-              const why = armExerciseWhy(ex.id);
-              const isCur = ex.id === props.currentExerciseId;
-              return (
-                <button
-                  key={ex.id}
-                  type="button"
-                  className="av2-card av2-card-tight"
-                  style={{
-                    textAlign: 'left',
-                    width: '100%',
-                    minHeight: 48,
-                    cursor: 'pointer',
-                    marginBottom: 0,
-                  }}
-                  onClick={() => {
-                    props.onSelect(ex);
-                    props.onClose();
-                  }}
-                >
-                  <div className="av2-row av2-row-between">
-                    <strong>{ex.name}</strong>
-                    <div className="av2-row">
-                      {isCur ? <ArmBadge tone="info">текущее</ArmBadge> : null}
-                      <ArmBadge>{armRu(ARM_EQUIP_RU, ex.equipment, 'инвентарь')}</ArmBadge>
-                      {ex.difficulty === 'advanced' ? <ArmBadge tone="warn">про</ArmBadge> : null}
+                const why = armExerciseWhy(ex.id, locale);
+                const isCur = ex.id === props.currentExerciseId;
+                const name = armExerciseName(ex.id, locale) || ex.name;
+                const targetMuscle = armExerciseTargetMuscle(ex.id, locale) || ex.targetMuscle || 'ARM';
+                return (
+                  <button
+                    key={ex.id}
+                    type="button"
+                    className="av2-card av2-card-tight"
+                    style={{
+                      textAlign: 'left',
+                      width: '100%',
+                      minHeight: 48,
+                      cursor: 'pointer',
+                      marginBottom: 0,
+                    }}
+                    onClick={() => {
+                      props.onSelect(ex);
+                      props.onClose();
+                    }}
+                  >
+                    <div className="av2-row av2-row-between">
+                      <strong>{name}</strong>
+                      <div className="av2-row">
+                        {isCur ? <ArmBadge tone="info">{t('текущее', 'current')}</ArmBadge> : null}
+                        <ArmBadge>{equipLabel(ex.equipment, locale)}</ArmBadge>
+                        {ex.difficulty === 'advanced' ? <ArmBadge tone="warn">{t('про', 'advanced')}</ArmBadge> : null}
+                      </div>
                     </div>
-                  </div>
-                  <p className="av2-sub" style={{ marginTop: 4 }}>
-                    {ex.targetMuscle || 'ARM'} · {why?.what ? String(why.what).slice(0, 72) : 'Каталог ARM'}
-                  </p>
-                </button>
-              );
-            })}
+                    <p className="av2-sub" style={{ marginTop: 4 }}>
+                      {targetMuscle} · {why?.what ? String(why.what).slice(0, 72) : t('Каталог ARM', 'ARM catalog')}
+                    </p>
+                  </button>
+                );
+              })}
               {candidates.length > visibleLimit ? (
                 <button
                   type="button"
@@ -175,7 +234,7 @@ export function ArmExSwapSheet(props: {
                   data-arm="v2-swap-show-more"
                   onClick={() => setVisibleLimit((v) => v + 60)}
                 >
-                  Показать ещё ({candidates.length - visibleLimit})
+                  {t('Показать ещё', 'Show more')} ({candidates.length - visibleLimit})
                 </button>
               ) : null}
             </>

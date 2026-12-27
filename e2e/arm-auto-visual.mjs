@@ -163,7 +163,26 @@ async function main() {
           await page.getByRole('tab', { name: /Глоссарий/ }).click();
           await page.waitForTimeout(150);
           await shot('knowledge-glossary');
+          await page.locator('[data-arm="knowledge-tab-recovery"]').click();
+          await page.locator('[data-arm="recovery-panel"]').waitFor({ state: 'visible', timeout: 10000 });
+          await page.waitForTimeout(150);
+          await shot('knowledge-recovery');
           await page.keyboard.press('Escape');
+          // Обычный мастер: шаг 2 — слабые/сильные зоны и подсказка техники (P2 feature)
+          await page.locator('[data-arm="v2-mode-switch"] button', { hasText: 'Обычный' }).click();
+          await page.locator('[data-arm="v2-path-data"]').click();
+          await page.locator('[data-arm="v2-standard"]').waitFor({ state: 'visible', timeout: 10000 });
+          await page.getByRole('button', { name: 'Далее', exact: true }).click();
+          await page.locator('[data-arm="technique-advisor"]').waitFor({ state: 'visible', timeout: 10000 });
+          await page.locator('[data-arm="rule-strong-chip"][data-muscle="pronators"]').click();
+          await page.locator('[data-arm="rule-strong-chip"][data-muscle="risers"]').click();
+          const advisorRec = await page.locator('[data-arm="technique-advisor"]').getAttribute('data-recommended');
+          if (advisorRec !== 'toproll') {
+            issues.push(`${tag}/standard-advisor: expected data-recommended=toproll, got ${advisorRec}`);
+          }
+          await shot('standard-zones-advisor', true);
+          await page.getByRole('button', { name: '← На главную' }).first().click();
+          await page.locator('[data-arm="v2-home"]').waitFor({ state: 'visible' });
           // План
           await page.locator('[data-arm="v2-mode-switch"] button', { hasText: 'Быстрый' }).click();
           await page.locator('[data-arm="v2-path-data"]').click();

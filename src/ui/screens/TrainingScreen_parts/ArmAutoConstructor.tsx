@@ -153,6 +153,7 @@ import { recommendArmPedMethodology, ARM_PED_HONESTY_DISCLAIMER } from '../../..
 import { ArmProgramLibraryPicker } from './ArmProgramLibraryPicker';
 import { ArmProgramLibraryScreen } from './ArmProgramLibraryScreen';
 import { matchPhaseRu } from './arm-hub-shared';
+import { ARM_EQUIP_RU, ARM_EXERCISE_DIFFICULTY_RU } from './arm-labels-ru';
 import { ArmTechniqueCard } from './ArmTechniqueCard';
 import { ArmGripCard } from './ArmGripCard';
 import { ArmHeatmap } from './ArmHeatmap';
@@ -7547,7 +7548,11 @@ export function ArmAutoConstructor() {
                                                   id: c.id,
                                                   label:
                                                     c.fallback && c.equipment
-                                                      ? `${c.name} · ${c.equipment}${c.difficulty ? ` · ${c.difficulty}` : ''}`
+                                                      ? `${c.name} · ${ARM_EQUIP_RU[c.equipment] || c.equipment}${
+                                                          c.difficulty
+                                                            ? ` · ${ARM_EXERCISE_DIFFICULTY_RU[c.difficulty] || c.difficulty}`
+                                                            : ''
+                                                        }`
                                                       : c.name,
                                                 })),
                                               ]}
@@ -7576,7 +7581,13 @@ export function ArmAutoConstructor() {
                                               .slice(0, 4)
                                               .map(
                                                 (c) =>
-                                                  `${c.name}${c.equipment ? ` · ${c.equipment}` : ''}${c.difficulty ? ` · ${c.difficulty}` : ''}`,
+                                                  `${c.name}${
+                                                    c.equipment ? ` · ${ARM_EQUIP_RU[c.equipment] || c.equipment}` : ''
+                                                  }${
+                                                    c.difficulty
+                                                      ? ` · ${ARM_EXERCISE_DIFFICULTY_RU[c.difficulty] || c.difficulty}`
+                                                      : ''
+                                                  }`,
                                               )
                                               .join(' | ')}
                                           </div>

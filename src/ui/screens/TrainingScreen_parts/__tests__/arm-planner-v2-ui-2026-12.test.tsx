@@ -88,6 +88,10 @@ describe('ArmPlannerV2 home / modes / library', () => {
     await vi.waitFor(() => {
       expect(container.querySelector('[data-arm="v2-plan-viewer"]')).toBeTruthy();
     });
+    // якорь недели 1 пишется локальной датой (YYYY-MM-DD), а не epoch-ms; оба ключа плана синхронны
+    expect(localStorage.getItem('he_arm_plan_built_at')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(localStorage.getItem('he_arm_last_plan')).toBeTruthy();
+    expect(localStorage.getItem('he_arm_plan_saved')).toBeTruthy();
   });
 });
 

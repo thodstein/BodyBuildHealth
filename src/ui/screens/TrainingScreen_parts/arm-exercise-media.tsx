@@ -8,6 +8,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocale } from '../../../data/interactions-labels';
 import { armExerciseMediaFor, type ArmExerciseMediaRef } from '../../../data/exercise-arm-media';
+import { armExerciseName } from '../../../engines/arm/arm-exercises-en';
 import { ArmBadge } from './arm-ui-states';
 
 const KIND_LABEL: Record<string, { ru: string; en: string }> = {
@@ -78,6 +79,7 @@ export function ArmExerciseMedia(props: { exerciseId: string; compact?: boolean 
   }, [inView, props.compact, props.exerciseId]);
 
   if (!media) return null;
+  const exerciseName = armExerciseName(props.exerciseId, locale) || props.exerciseId;
 
   if (props.compact) {
     const photo = media.photos[0];
@@ -139,8 +141,8 @@ export function ArmExerciseMedia(props: { exerciseId: string; compact?: boolean 
                   className="av2-media-photo"
                   src={src}
                   alt={t(
-                    `${props.exerciseId}: демо, кадр ${idx + 1} — ${photoLabels[idx]}`,
-                    `${props.exerciseId}: demo, frame ${idx + 1} — ${photoLabels[idx]}`,
+                    `${exerciseName}: демо, кадр ${idx + 1} — ${photoLabels[idx]}`,
+                    `${exerciseName}: demo, frame ${idx + 1} — ${photoLabels[idx]}`,
                   )}
                   loading="lazy"
                   decoding="async"
@@ -186,8 +188,8 @@ export function ArmExerciseMedia(props: { exerciseId: string; compact?: boolean 
             muted
             preload="metadata"
             aria-label={t(
-              `${props.exerciseId}: видео-демо (${sourceBadge(media, 'ru')})`,
-              `${props.exerciseId}: video demo (${sourceBadge(media, 'en')})`,
+              `${exerciseName}: видео-демо (${sourceBadge(media, 'ru')})`,
+              `${exerciseName}: video demo (${sourceBadge(media, 'en')})`,
             )}
             onError={() => setVideoFailed(true)}
           />

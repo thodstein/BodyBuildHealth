@@ -26,11 +26,17 @@ export function readArmliftMovementPack(): string[] {
     const raw = localStorage.getItem(ARMLIFT_MOVEMENT_PACK_KEY);
     const j = raw ? JSON.parse(raw) : null;
     const mv = j && typeof j === 'object' ? (j as Record<string, unknown>).movement : null;
-    const lines = mv && typeof mv === 'object' && Array.isArray((mv as Record<string, unknown>).lines)
-      ? ((mv as Record<string, unknown>).lines as unknown[]).filter((x): x is string => typeof x === 'string' && x.trim() !== '').slice(0, 8)
-      : [];
+    const lines =
+      mv && typeof mv === 'object' && Array.isArray((mv as Record<string, unknown>).lines)
+        ? ((mv as Record<string, unknown>).lines as unknown[])
+            .filter((x): x is string => typeof x === 'string' && x.trim() !== '')
+            .slice(0, 8)
+        : [];
     return lines;
-  } catch { return []; }
+  } catch {
+    /* некритичный fallback: нет/битый персист-пак движения → пустые строки */
+    return [];
+  }
 }
 
 const str = (v: unknown): string | null => {
@@ -72,8 +78,10 @@ export function armliftMovementFlashLines(al: unknown): ArmliftMovementLines {
   const pain = str(a.diagPainNote);
   if (pain) {
     // painStop потребляется здесь же: стоп-строка с ⛔ видна в линии моста.
-    if (pain.startsWith('Стоп:')) { painStop = true; lines.push(`⛔ ${pain}`); }
-    else lines.push(pain);
+    if (pain.startsWith('Стоп:')) {
+      painStop = true;
+      lines.push(`⛔ ${pain}`);
+    } else lines.push(pain);
   }
   return { lines, painStop };
 }

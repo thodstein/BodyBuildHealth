@@ -49,7 +49,9 @@ export function saveForceTrials(trials: ArmForceTrial[]): void {
   if (!armConsentGranted()) return;
   try {
     localStorage.setItem(TRIALS_KEY, JSON.stringify(trials.slice(-300)));
-  } catch {}
+  } catch {
+    /* запись не критична: квота/недоступный localStorage — проба не сохранится между сессиями, ошибка не всплывает */
+  }
 }
 export function addForceTrial(t: ArmForceTrial): void {
   // Дата пробы обязательна: «сегодня» из часов здесь не выдумываем (детерминизм).

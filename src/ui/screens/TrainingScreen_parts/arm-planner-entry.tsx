@@ -1,6 +1,7 @@
 import React, { Suspense, useState } from 'react';
 import { ArmPlannerV2 } from './arm-planner-v2';
 import { isArmFeatureEnabled } from '../../../engines/arm/arm-feature-flags';
+import { useLocale } from '../../../data/interactions-labels';
 import { ArmLoading } from './arm-ui-states';
 
 const LazyArmAutoConstructor = React.lazy(() =>
@@ -13,16 +14,20 @@ const LazyArmAutoConstructor = React.lazy(() =>
  * классический конструктор подгружается лениво по кнопке (не раздувает бандл v2).
  */
 export function ArmPlannerEntry(props: { onExit?: () => void }) {
+  const locale = useLocale();
+  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
   const [legacy, setLegacy] = useState(() => !isArmFeatureEnabled('armPlannerV2'));
   if (legacy) {
     return (
       <div data-arm="legacy-constructor">
         <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
           <button type="button" className="ath-btn ath-btn--ghost" onClick={() => setLegacy(false)}>
-            ← Новый ARM-планировщик
+            {t('← Новый ARM-планировщик', '← New ARM planner')}
           </button>
         </div>
-        <Suspense fallback={<ArmLoading text="Загрузка классического конструктора…" />}>
+        <Suspense
+          fallback={<ArmLoading text={t('Загрузка классического конструктора…', 'Loading classic constructor…')} />}
+        >
           <LazyArmAutoConstructor />
         </Suspense>
       </div>

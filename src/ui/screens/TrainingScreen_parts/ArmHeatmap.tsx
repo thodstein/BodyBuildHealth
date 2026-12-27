@@ -1,29 +1,14 @@
 /**
  * ArmHeatmap.tsx — тепловая карта для арм-плана (PRO).
- * Зеркало MesoHeatmap.tsx, но для 8 ключевых арм-групп.
+ * Зеркало MesoHeatmap.tsx, но для всех ARM_MUSCLES (18 групп, канон движка).
  * Редизайн на arm-design-system; логика и строки 1-в-1.
  */
 import React, { useMemo, useState } from 'react';
 import { getArmLandmarks } from '../../../engines/arm/arm-volume-landmarks.engine';
 import type { ArmPlan } from '../../../engines/arm/arm-types';
-import { ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
+import { ARM_MUSCLES, ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
 import { AdCard } from './arm-design-system';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
-
-const ARM_MUSCLES = [
-  'wrist_flexors',
-  'pronators',
-  'supinators',
-  'brachialis',
-  'risers',
-  'grip_support',
-  'grip_pinch',
-  'grip_crush',
-  'thumb',
-  'side_pressure',
-  'back_pressure',
-  'shoulder_stab',
-] as const;
 
 /** Цвет ячейки: ровно MAV — ещё оптимум (канон volumeStatusOf), поэтому
  *  амбер начинается только выше MAV, а не с MAV включительно. */
@@ -37,7 +22,7 @@ export function colorFor(sets: number, lm: { mev: number; mav: number; mrv: numb
 
 export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => void }> = ({ plan, onToast }) => {
   const [hoverCell, setHoverCell] = useState<{ m: string; w: number } | null>(null);
-  // Roving tabindex: в Tab-порядке ровно одна ячейка (иначе 12×52 = 624 остановки),
+  // Roving tabindex: в Tab-порядке ровно одна ячейка (иначе 18×52 = 936 остановок),
   // фокус переезжает стрелками/Home/End и остаётся на последней активной ячейке.
   const [focusCell, setFocusCell] = useState<{ mi: number; wi: number } | null>(null);
 
@@ -251,7 +236,7 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
                           x={labelW + cellW * (wi + 0.5)}
                           y={14 + cellH * mi + cellH * 0.65}
                           fontSize="8"
-                          fill={sets > 0 ? 'var(--ad-text)' : 'rgba(255,255,255,0.25)'}
+                          fill={sets > 0 ? 'var(--ad-text)' : 'var(--ad-faint)'}
                           textAnchor="middle"
                           pointerEvents="none"
                         >

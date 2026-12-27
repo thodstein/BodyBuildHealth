@@ -120,15 +120,46 @@ async function run() {
     await page.locator('[data-arm="v2-mode-switch"] button', { hasText: 'Про' }).click();
     await page.locator('[data-arm="v2-path-data"]').click();
     await page.locator('[data-arm="v2-pro"]').waitFor({ state: 'visible' });
+    // Pro → данные: блок зон и подсказка техники (слабые/сильные зоны + рекомендация hook/toproll/press)
+    await page.locator('[data-arm="technique-advisor"]').waitFor({ state: 'visible', timeout: 10000 });
     await page.getByRole('tab', { name: 'ПЭД' }).click();
     await page.locator('[data-arm="v2-ped-console"]').waitFor({ state: 'visible' });
     const pedText = await page.locator('[data-arm="v2-ped-console"]').innerText();
     if (!/не медицинская рекомендация/i.test(pedText)) throw new Error('PED console missing disclaimer');
 
+    // PRO → Бэкап: предпросмотр entity-слияния бэкапа (P2-1, без записи в Storage)
+    await page.getByRole('tab', { name: 'Бэкап' }).click();
+    await page.locator('[data-arm="v3-backup"]').waitFor({ state: 'visible', timeout: 10000 });
+    const backupJson = JSON.stringify({
+      format: 'arm-backup',
+      version: 1,
+      exportedAt: '2026-12-27T10:00:00Z',
+      entries: {
+        // Вариант плана — non-health вид: предпросмотр покажет изменение без согласия на health-данные.
+        he_arm_plan_variants_v2: JSON.stringify([
+          {
+            id: 'e2e_v1',
+            name: 'E2E variant',
+            sets: 12,
+            week: 1,
+            savedAtIso: '2026-12-27',
+            plan: { pattern: 'e2e', weeks: [], rationale: [], rotationMuscleVolume: {} },
+          },
+        ]),
+      },
+    });
+    await page.locator('textarea[aria-label="JSON бэкапа ARM"]').fill(backupJson);
+    await page.locator('[data-arm="v3-backup-merge-preview"]').click();
+    await page.locator('[data-arm="v3-backup-merge-result"]').waitFor({ state: 'visible', timeout: 10000 });
+    const mergeText = await page.locator('[data-arm="v3-backup-merge-result"]').innerText();
+    if (!/Предпросмотр/.test(mergeText)) throw new Error('entity merge preview missing result');
+    if (!/варианты/.test(mergeText)) throw new Error('entity merge preview missing variants kind');
+    if (!/будет обновлено/.test(mergeText)) throw new Error('entity merge preview missing change marker');
+
     const overflow1 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (overflow1 > 1) throw new Error(`horizontal overflow in PRO: ${overflow1}px`);
     if (errors.length) throw new Error(`console/page errors:\n${errors.slice(0, 8).join('\n')}`);
-    console.log('[e2e:arm] PASS: home/library/detail/fast/plan/why/analysis/export/pro/ped');
+    console.log('[e2e:arm] PASS: home/library/detail/fast/plan/why/analysis/export/pro/ped/backup-merge-preview');
   } finally {
     await browser?.close().catch(() => {});
     if (server) {
