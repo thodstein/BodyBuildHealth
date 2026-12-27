@@ -10,6 +10,8 @@
 import { DRUG_CLASSES, type DrugInput, type TzSpecInput } from './risk-engine-tz-spec';
 import { DRUG_DB } from '../data/support-db';
 import { resolvePedAlias } from '../data/ped-alias-map';
+import { weeklyDose } from './pharma-frequency';
+import { courseSignature } from './tz-snapshot';
 import type { CourseEntry } from '../core/types';
 
 export type CourseDrugClass = 'aas' | 'gh' | 'insulin' | 'thermo' | 'thyroid' | 'glp1' | 'sarm' | 'pct';
@@ -27,6 +29,49 @@ export function classifyCourseDrug(substanceId: string): {
   const drugClass = (rawClass in DRUG_CLASSES ? rawClass : 'aas') as CourseDrugClass;
   const form = entry?.form === 'oral' ? 'oral' : 'inject';
   return { drugClass, form: form as 'inject' | 'oral', canon: canon || 'unknown' };
+}
+
+const WEEKLY_TZ_CLASSES = new Set(['aas', 'glp1']);
+
+/**
+ * Каноническая доза строки курса для TZ-модели (`getDoseFactor`):
+ * AAS/GLP-1 ждут мг/нед, GH/инсулин/термо/тиреоид/SARM/ПКТ — суточную дозу
+ * (МЕ/сут, мкг/сут, мг/сут). Строка без `doseUnit` и `frequency`
+ * (легаси-снапшоты/фикстуры) уже задана в единицах класса — возвращается
+ * сырая `doseValue`; иначе недельная `weeklyDose` (fallback raw, если
+ * единица/частота дали 0), а не-AAS/GLP-1 делятся на 7.
+ */
+export function courseEntryTzDose(
+  doseValue: number | string | null | undefined,
+  doseUnit: string | null | undefined,
+  frequency: number | string | null | undefined,
+  drugClass: string,
+): number {
+  const raw = Number(doseValue);
+  if (!Number.isFinite(raw) || raw <= 0) return 0;
+  const hasUnit = typeof doseUnit === 'string' && doseUnit.trim() !== '';
+  const hasFreq =
+    frequency !== undefined &&
+    frequency !== null &&
+    String(frequency).trim() !== '' &&
+    !(typeof frequency === 'number' && frequency <= 0);
+  if (!hasUnit && !hasFreq) return raw;
+  const weeklyRaw = weeklyDose(raw, doseUnit ?? undefined, frequency ?? undefined);
+  const weekly = Number.isFinite(weeklyRaw) && weeklyRaw > 0 ? weeklyRaw : raw;
+  const cls = String(drugClass || '').toLowerCase();
+  return WEEKLY_TZ_CLASSES.has(cls) ? weekly : weekly / 7;
+}
+
+/**
+ * Подпись снапшота по фактическому списку смоделированных препаратов
+ * (`courseToTzDrugs` / `buildTzInput(...).drugs`): канонический id + доза.
+ * Тот же формат, что `courseSignature`, чтобы «Риски» и калькулятор
+ * подписывали снапшот одной формулой; пустой список → ''.
+ */
+export function tzDrugListSignature(
+  drugs: ReadonlyArray<{ drugName?: string; dose?: number }> | null | undefined,
+): string {
+  return courseSignature((drugs || []).map((d) => ({ id: d?.drugName || '', dose: Number(d?.dose) || 0 })));
 }
 
 /** Старт окна: undefined остаётся undefined (движок трактует его как неделю 1). */
@@ -47,7 +92,9 @@ function mergeEnd(a?: number, b?: number): number | undefined {
 
 /**
  * Препараты курса → `DrugInput[]` для `calculateTzSpecRisk` / таймлайна.
- * Нулевые и нечисловые дозы пропускаются (не подменяются «средними»).
+ * Нулевые и нечисловые дозы пропускаются (не подменяются «средними»);
+ * доза приводится к единицам класса (`courseEntryTzDose`), а не сырым
+ * `doseValue`.
  *
  * Разбитый курс (`test_enan 1–8` + `test_enan 9–16`) или дубли строк одного
  * вещества склеиваются в одну запись: движок суммирует вклад каждого элемента
@@ -61,9 +108,10 @@ export function courseToTzDrugs(course: readonly CourseEntry[] | null | undefine
   if (!course || course.length === 0) return [];
   const byName = new Map<string, DrugInput>();
   for (const c of course) {
-    const dose = Number(c?.doseValue);
-    if (!Number.isFinite(dose) || dose <= 0) continue;
+    const rawDose = Number(c?.doseValue);
+    if (!Number.isFinite(rawDose) || rawDose <= 0) continue;
     const m = classifyCourseDrug(c.substanceId || '');
+    const dose = courseEntryTzDose(rawDose, c.doseUnit, c.frequency, m.drugClass);
     const prev = byName.get(m.canon);
     if (!prev) {
       byName.set(m.canon, {

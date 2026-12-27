@@ -1875,31 +1875,51 @@ export function buildTzInput(state: CalculatorState, supportSubs: string[]): TzS
   const fp = currentLabSlice(state.labs);
   const labValues = labValuesForEngine(fp, state.profile?.sex, state.profile?.age);
   const firstDrug = drugs[0];
-  // Genetics
+  // Genetics: канонические ключи TZ (+ необязательные comt/agtr1/nos3/esr1 из профиля)
+  const g: any = state.genetics;
   const genetics = state.genetics
     ? {
-        cyp19a1: state.genetics.cyp19a1,
-        srd5a2: state.genetics.srd5a2,
-        mthfr: state.genetics.mthfr,
-        ar: state.genetics.arSensitivity,
+        cyp19a1: g.cyp19a1,
+        srd5a2: g.srd5a2,
+        mthfr: g.mthfr,
+        ar: g.arSensitivity,
+        ...(g.comt ? { comt: g.comt } : {}),
+        ...(g.agtr1 ? { agtr1: g.agtr1 } : {}),
+        ...(g.nos3 ? { nos3: g.nos3 } : {}),
+        ...(g.esr1 ? { esr1: g.esr1 } : {}),
       }
     : undefined;
-  // Nutrition
-  const n = state.nutrition;
+  // Nutrition: канонические поля UnifiedSettings главнее легаси-полей; без них —
+  // прежний легаси-фолбэк. Флаг `omega3: false` — явный отказ, без него и без
+  // omega3G штраф +5% не начисляем (дефолт профиля 1.5, а не 0.5).
+  const num = (v: unknown): number | undefined => {
+    if (v === null || v === undefined) return undefined;
+    if (typeof v === 'string' && v.trim() === '') return undefined;
+    const x = Number(v);
+    return Number.isFinite(x) ? x : undefined;
+  };
+  const n = state.nutrition as any;
+  const weight = num(state.profile?.weight);
   const nutrition = n
-    ? {
-        proteinPerKg:
-          n.proteinGPerKg || (n.proteinG && state.profile?.weight ? n.proteinG / state.profile.weight : 1.8),
-        fiberG: n.fiberG || 25,
-        omega3G: n.omega3 ? 1.5 : 0.5,
-        sodiumG: (n.sodiumMg || 3000) / 1000,
-        potassiumG: (n.potassiumMg || 3000) / 1000,
-        waterL: n.waterL || 2,
-        calories: n.calories || 2500,
-      }
+    ? (() => {
+        const proteinG = num(n.proteinG);
+        const proteinLegacy = num(n.proteinGPerKg)
+          ?? (proteinG !== undefined && weight && weight > 0 ? proteinG / weight : undefined);
+        const sodiumMg = num(n.sodiumMg);
+        const potassiumMg = num(n.potassiumMg);
+        return {
+          proteinPerKg: num(n.proteinPerKg) ?? proteinLegacy ?? 1.8,
+          fiberG: num(n.fiberG) ?? 25,
+          omega3G: num(n.omega3G) ?? (n.omega3 === false ? 0.5 : 1.5),
+          sodiumG: num(n.sodiumG) ?? (sodiumMg !== undefined && sodiumMg > 0 ? sodiumMg / 1000 : 3.5),
+          potassiumG: num(n.potassiumG) ?? (potassiumMg !== undefined && potassiumMg > 0 ? potassiumMg / 1000 : 3.0),
+          waterL: num(n.waterL) ?? 2,
+          calories: num(n.calories) ?? 2500,
+        };
+      })()
     : undefined;
-  // Training
-  const p = state.profile;
+  // Training: канон settings.training.* главнее легаси-полей профиля.
+  const p: any = state.profile;
   const phaseMap: Record<string, PhaseKey> = {
     course: 'course',
     bridge: 'bridge',
@@ -1909,10 +1929,12 @@ export function buildTzInput(state: CalculatorState, supportSubs: string[]): TzS
     base: 'trt',
   };
   const phaseKey = phaseMap[state.pharma?.phase || 'course'] || 'course';
+  const days = num(p?.daysPerWeek) ?? num(p?.workoutsPerWeek);
+  const minutes = num(p?.minutesPerSession) ?? num(p?.avgWorkoutMinutes);
   const training = p
     ? {
-        hasHIIT: (p.workoutsPerWeek || 3) >= 4,
-        weeklyMinutes: (p.workoutsPerWeek || 3) * (p.avgWorkoutMinutes || 60),
+        hasHIIT: (days ?? 3) >= 4,
+        weeklyMinutes: (days ?? 3) * (minutes ?? 60),
         volumeTonnes: 8000,
         lissMinutesPerWeek: 60,
       }

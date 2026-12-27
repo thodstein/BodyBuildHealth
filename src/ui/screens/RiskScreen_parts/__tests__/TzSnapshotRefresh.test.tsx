@@ -22,7 +22,7 @@ vi.mock('../../../../core/data-link', () => ({
 }));
 
 import { RiskSpecMethod } from '../RiskSpecMethod';
-import { courseSignature } from '../../../../engines/tz-snapshot';
+import { courseToTzDrugs, tzDrugListSignature } from '../../../../engines/risk-course-drug';
 
 const SNAP_INPUT = {
   drugClass: 'aas',
@@ -73,25 +73,47 @@ describe('RiskSpecMethod snapshot refresh', () => {
 
   it('3. пустой курс — подписанный снапшот старого состава отвергается', () => {
     mockCourse = [];
-    const sig = courseSignature([{ id: 'test_enan', dose: 500 }]);
+    const sig = tzDrugListSignature([{ drugName: 'test_enan', dose: 500 }]);
     localStorage.setItem('he_calc_tz_input', JSON.stringify({ input: SNAP_INPUT, ts: Date.now(), sig }));
     const { container } = render(<RiskSpecMethod />);
     expect(container.textContent).not.toContain('Цифры идентичны калькулятору');
   });
 
-  it('4. подпись считается как в Calc.mapper: доза × частота (2x/wk → 500)', () => {
+  it('4. подпись — каноническая TZ-доза courseToTzDrugs (250 мг 2x/wk → 500), сырая не принимается', () => {
     mockCourse = [{ substanceId: 'test_enan', doseValue: 250, frequency: '2x/wk', startWeek: 1, endWeek: 12 }];
-    // Calc.mapper подписывает doseMgWeek = 250 × 2 = 500 — снапшот должен приняться.
-    const goodSig = courseSignature([{ id: 'test_enan', dose: 500 }]);
+    // Канон AAS: 250 мг × 2/нед = 500 мг/нед — подпись по фактическому списку модели.
+    expect(courseToTzDrugs(mockCourse as any)[0].dose).toBe(500);
+    const goodSig = tzDrugListSignature(courseToTzDrugs(mockCourse as any));
     localStorage.setItem('he_calc_tz_input', JSON.stringify({ input: SNAP_INPUT, ts: Date.now(), sig: goodSig }));
     const first = render(<RiskSpecMethod />);
     expect(first.container.textContent).toContain('Цифры идентичны калькулятору');
     cleanup();
 
     // Старая (сырая) подпись по doseValue=250 больше не принимается.
-    const rawSig = courseSignature([{ id: 'test_enan', dose: 250 }]);
+    const rawSig = tzDrugListSignature([{ drugName: 'test_enan', dose: 250 }]);
     localStorage.setItem('he_calc_tz_input', JSON.stringify({ input: SNAP_INPUT, ts: Date.now(), sig: rawSig }));
     const second = render(<RiskSpecMethod />);
     expect(second.container.textContent).not.toContain('Цифры идентичны калькулятору');
+  });
+
+  it('5. GLP-1 в курсе: подпись калькулятора без GLP-1 отвергается (живая ветка)', () => {
+    mockCourse = [
+      { substanceId: 'test_enan', doseValue: 500, doseUnit: 'mg/wk', frequency: '1x/wk', startWeek: 1, endWeek: 12 },
+      { substanceId: 'semaglutide', doseValue: 1, doseUnit: 'mg/wk', frequency: '1x/wk', startWeek: 1, endWeek: 12 },
+    ];
+    // Калькулятор моделирует только AAS-строки (GLP-1 в deriveCourseLinkPatch не попадает),
+    // а живой расчёт «Рисков» — оба препарата: подписи не совпадают → снапшот отвергнут.
+    const calcSig = tzDrugListSignature([{ drugName: 'test_enan', dose: 500 }]);
+    localStorage.setItem('he_calc_tz_input', JSON.stringify({ input: SNAP_INPUT, ts: Date.now(), sig: calcSig }));
+    const { container } = render(<RiskSpecMethod />);
+    expect(container.textContent).not.toContain('Цифры идентичны калькулятору');
+  });
+
+  it('6. только GLP-1: подписанный снапшот чужого состава отвергается', () => {
+    mockCourse = [{ substanceId: 'semaglutide', doseValue: 1, doseUnit: 'mg/wk', frequency: '1x/wk', startWeek: 1, endWeek: 12 }];
+    const staleSig = tzDrugListSignature([{ drugName: 'test_enan', dose: 500 }]);
+    localStorage.setItem('he_calc_tz_input', JSON.stringify({ input: SNAP_INPUT, ts: Date.now(), sig: staleSig }));
+    const { container } = render(<RiskSpecMethod />);
+    expect(container.textContent).not.toContain('Цифры идентичны калькулятору');
   });
 });

@@ -60,6 +60,34 @@ describe('Д12: единый маппер курса', () => {
     expect(patch!.doses.ghIU).toBeGreaterThan(0);
   });
 
+  it('deriveCourseLinkPatch: единицы/частота по классу (AAS мг/нед, GH/клен/T3 — в сутки)', () => {
+    const patch = deriveCourseLinkPatch([
+      { substanceId: 'test_enan', doseValue: 500, doseUnit: 'mg/wk', frequency: '2x/wk', startWeek: 1, endWeek: 12 },
+      { substanceId: 'test_enan', doseValue: 250, doseUnit: 'mg', frequency: '2x/wk', startWeek: 13, endWeek: 16 },
+      { substanceId: 'somatropin', doseValue: 4, doseUnit: 'IU', frequency: 'daily', startWeek: 1, endWeek: 12 },
+      { substanceId: 'somatropin', doseValue: 28, doseUnit: 'IU/wk', frequency: '1x/wk', startWeek: 13, endWeek: 16 },
+      { substanceId: 'clenbuterol', doseValue: 80, doseUnit: 'mcg', frequency: 'daily', startWeek: 1, endWeek: 8 },
+      { substanceId: 't3', doseValue: 50, doseUnit: 'mcg', frequency: 'daily', startWeek: 1, endWeek: 8 },
+      { substanceId: 'deca', doseValue: 300, startWeek: 1, endWeek: 12 },
+    ] as never);
+    expect(patch).toBeTruthy();
+    const rows = patch!.aas;
+    // mg/wk — уже недельная: 2x/wk не удваивает.
+    expect(rows.find(a => a.id === 'test_enan' && a.startWeek === 1)!.doseMgWeek).toBe(500);
+    // mg + 2x/wk → 500 мг/нед.
+    expect(rows.find(a => a.id === 'test_enan' && a.startWeek === 13)!.doseMgWeek).toBe(500);
+    // GH — суточные МЕ: 4 IU daily и 28 IU/wk → 4/сут (а не 28).
+    const ghRows = rows.filter(a => a.id === 'somatropin');
+    expect(ghRows.map(a => a.doseMgWeek)).toEqual([4, 4]);
+    expect(patch!.doses.ghIU).toBe(8);
+    expect(rows.find(a => a.id === 'clenbuterol')!.doseMgWeek).toBe(80);
+    expect(patch!.doses.clenMcg).toBe(80);
+    expect(rows.find(a => a.id === 't3')!.doseMgWeek).toBe(50);
+    expect(patch!.doses.t3Mcg).toBe(50);
+    // Легаси-строка без doseUnit/frequency — сырая доза.
+    expect(rows.find(a => a.id === 'deca')!.doseMgWeek).toBe(300);
+  });
+
   it('пустой/битый список → null', () => {
     expect(deriveCourseLinkPatch([])).toBeNull();
     expect(deriveCourseLinkPatch(undefined)).toBeNull();

@@ -164,6 +164,24 @@ describe('LabCompareLabel: цвет по направлению маркера',
     expect(h).not.toMatch(/color:(#22c55e|rgb\(34,\s*197,\s*94\))/);
   });
 
+  it('HGB рост 140 → 170 — предупреждение (не зелёный), падение — зелёный', () => {
+    const up = markup({ code: 'HGB', value: 140 }, { code: 'HGB', value: 170 });
+    expect(up).toContain('data-lab-compare="↑"');
+    expect(up).toMatch(/color:(#ef4444|rgb\(239,\s*68,\s*68\))/);
+    expect(up).not.toMatch(/color:(#22c55e|rgb\(34,\s*197,\s*94\))/);
+    const down = markup({ code: 'HGB', value: 170 }, { code: 'HGB', value: 140 });
+    expect(down).toContain('data-lab-compare="↓"');
+    expect(down).toMatch(/color:(#22c55e|rgb\(34,\s*197,\s*94\))/);
+    expect(down).not.toMatch(/color:(#ef4444|rgb\(239,\s*68,\s*68\))/);
+  });
+
+  it('HGB по имени Hemoglobin — то же направление (рост не зелёный)', () => {
+    const h = markup({ code: 'Hemoglobin', value: 140 }, { code: 'Hemoglobin', value: 170 });
+    expect(h).toContain('data-lab-compare="↑"');
+    expect(h).toMatch(/color:(#ef4444|rgb\(239,\s*68,\s*68\))/);
+    expect(h).not.toMatch(/color:(#22c55e|rgb\(34,\s*197,\s*94\))/);
+  });
+
   it('АЛТ: рост — красный, снижение — зелёный (направление высоко-плохого)', () => {
     const up = markup({ code: 'ALT', value: 30 }, { code: 'ALT', value: 80 });
     expect(up).toContain('data-lab-compare="↑"');

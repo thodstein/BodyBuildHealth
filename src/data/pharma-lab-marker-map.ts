@@ -15,6 +15,11 @@ export const PHARMA_LAB_MARKERS: Record<string, string[]> = {
   test_undec: ['TT','FT','E2','LH','FSH','SHBG','DHT','HCT','HGB','RBC','LDL','HDL','PSA','NT_PROBNP'],
   test_suspension: ['TT','FT','E2','LH','FSH','DHT','HCT'],
   test_mix:  ['TT','FT','E2','LH','FSH','SHBG','HCT','LDL','HDL','PSA','NT_PROBNP'],
+  // Канонические id PHARMA_DB → те же списки маркеров, что у легаси-ключей
+  // (`test_mix` → sustanon, `test_suspension` → test_susp), иначе на курсе
+  // sustanon/test_susp причинность маркеров терялась.
+  sustanon:  ['TT','FT','E2','LH','FSH','SHBG','HCT','LDL','HDL','PSA','NT_PROBNP'],
+  test_susp: ['TT','FT','E2','LH','FSH','DHT','HCT'],
 
   // ── AAS: 19-Nor ──
   tren_a:   ['LDL','HDL','PRL','ALT','AST','GGT','LH','FSH','HCT','CORTISOL','SHBG','NT_PROBNP','D_DIMER','K','SODIUM'],
@@ -76,9 +81,12 @@ export const PHARMA_LAB_MARKERS: Record<string, string[]> = {
 
   // ── PCT / Ancillaries ──
   clomi:    ['LH','FSH','TT','E2','CORTISOL'],
+  clomiphene: ['LH','FSH','TT','E2','CORTISOL'],
   enclomiphene: ['LH','FSH','TT','E2','SHBG'],
   tamox:    ['LH','FSH','TT','E2','HDL','DHT'],
+  tamoxifen: ['LH','FSH','TT','E2','HDL','DHT'],
   anastro:  ['E2','TT','LH','FSH','HDL'],
+  anastrozole: ['E2','TT','LH','FSH','HDL'],
   letrozole: ['E2','TT','LH','FSH','HDL'],
   exemestane: ['E2','TT','LH','FSH','HDL'],
   hcg:      ['TT','E2','LH','FSH'],

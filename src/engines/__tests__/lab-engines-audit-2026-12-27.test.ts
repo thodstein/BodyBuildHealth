@@ -13,7 +13,8 @@ import { analyzeLabDrugCorrelation } from '../lab-pharma-correlation.engine';
 import { getLabDiary, importLabsToDiary, syncLabsToDiary } from '../lab-diary.engine';
 import { computeOverdueSystems } from '../labs-overdue';
 import { interpretLabs } from '../lab-analysis.engine';
-import { getActiveDrugTriggers } from '../labs-schedule.engine';
+import { getActiveDrugTriggers, getDrugSpecificLabs } from '../labs-schedule.engine';
+import { getPharmaLabMarkers } from '../../data/pharma-lab-marker-map';
 
 const lab = (code: string, value: number, unit = ''): LabPoint =>
   ({ id: `${code}-${value}`, code, name: code, value, unit, date: '2026-12-20', phase: 'mid' }) as LabPoint;
@@ -92,6 +93,47 @@ describe('lab-pharma: canonical phase handling', () => {
     );
     expect(alert?.actualStatus).toBe('high');
     expect(alert?.drugCause).toContain('winny');
+  });
+});
+
+describe('lab-pharma/labs-schedule: канонические id PHARMA_DB (sustanon/test_susp/tamoxifen/clomiphene/anastrozole)', () => {
+  it('sustanon + HCT 50 on_cycle → HCT alert с причиной sustanon, без «неизвестный препарат»', () => {
+    for (const id of ['sustanon', 'sustanon_250', 'test_susp', 'test_suspension']) {
+      const alert = analyzeLabDrugCorrelation([lab('HCT', 50, '%')], [course(id)], 'on_cycle', 'male').find(
+        (a) => a.marker === 'HCT',
+      );
+      expect(alert, id).toBeTruthy();
+      expect(alert?.actualStatus, id).toBe('high');
+      expect(alert?.drugCause, id).toContain(id);
+      expect(alert?.drugCause, id).not.toContain('неизвестный препарат');
+      expect(alert?.severity, id).not.toBe('low');
+    }
+  });
+
+  it('tamoxifen/clomiphene/anastrozole дают те же маркеры и причинность, что легаси-ключи', () => {
+    expect(getPharmaLabMarkers('sustanon')).toEqual(getPharmaLabMarkers('test_mix'));
+    expect(getPharmaLabMarkers('test_susp')).toEqual(getPharmaLabMarkers('test_suspension'));
+    expect(getPharmaLabMarkers('tamoxifen')).toEqual(getPharmaLabMarkers('tamox'));
+    expect(getPharmaLabMarkers('clomiphene')).toEqual(getPharmaLabMarkers('clomi'));
+    expect(getPharmaLabMarkers('anastrozole')).toEqual(getPharmaLabMarkers('anastro'));
+
+    const tamoxAlert = analyzeLabDrugCorrelation([lab('HDL', 0.5, 'mmol/L')], [course('tamoxifen')], 'on_cycle', 'male').find(
+      (a) => a.marker === 'HDL',
+    );
+    expect(tamoxAlert?.actualStatus).toBe('low');
+    expect(tamoxAlert?.drugCause).toContain('tamoxifen');
+
+    const clomiAlert = analyzeLabDrugCorrelation([lab('LH', 0.2, 'mIU/mL')], [course('clomiphene')], 'on_cycle', 'male').find(
+      (a) => a.marker === 'LH',
+    );
+    expect(clomiAlert?.actualStatus).toBe('low');
+    expect(clomiAlert?.drugCause).toContain('clomiphene');
+
+    const anastroAlert = analyzeLabDrugCorrelation([lab('E2', 80, 'pg/mL')], [course('anastrozole')], 'on_cycle', 'male').find(
+      (a) => a.marker === 'E2',
+    );
+    expect(anastroAlert?.actualStatus).toBe('high');
+    expect(anastroAlert?.drugCause).toContain('anastrozole');
   });
 });
 
@@ -229,6 +271,25 @@ describe('labs-schedule: триггеры oral_17aa/testosterone и алиасы
       const testTriggers = triggers.filter((t) => t.substanceClass === 'testosterone');
       expect(testTriggers.length, id).toBe(3);
       expect(testTriggers.map((t) => t.triggerPD).sort()).toEqual(['aromatization', 'hct_impact', 'lipid_impact']);
+    }
+  });
+
+  it('tamoxifen/clomiphene → pct_serm; anastrozole/letrozole → pct_aromatase (печень/ось + DEXA)', () => {
+    for (const id of ['tamoxifen', 'clomiphene', 'tamox', 'clomi']) {
+      const serm = getActiveDrugTriggers(entries(id)).find((t) => t.substanceClass === 'pct_serm');
+      expect(serm, id).toBeTruthy();
+      for (const l of ['ALT', 'AST', 'GGT', 'LH', 'FSH', 'TT', 'E2']) expect(serm!.extraLabs, id).toContain(l);
+      const labs = getDrugSpecificLabs(entries(id));
+      expect(labs.labs, id).toEqual(expect.arrayContaining(['ALT', 'LH', 'FSH']));
+    }
+    for (const id of ['anastrozole', 'anastro', 'letrozole']) {
+      const ai = getActiveDrugTriggers(entries(id)).find((t) => t.substanceClass === 'pct_aromatase');
+      expect(ai, id).toBeTruthy();
+      expect(ai!.extraDiagnostics, id).toContain('dexa');
+      for (const l of ['E2', 'TT', 'SHBG', 'B12', 'FOL', 'CA', 'ALP']) expect(ai!.extraLabs, id).toContain(l);
+      const labs = getDrugSpecificLabs(entries(id));
+      expect(labs.diagnostics, id).toContain('dexa');
+      expect(labs.labs, id).toContain('ALP');
     }
   });
 });

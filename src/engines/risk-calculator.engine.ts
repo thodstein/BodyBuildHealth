@@ -35,7 +35,8 @@
 import { PHARMA_DB } from '../core/pharma-database';
 import { resolvePedAlias } from '../data/ped-alias-map';
 import { ucumInfo } from '../core/constants';
-import { mapToUcumCode, normalizeLabMeasurement } from '../core/labs-mapping';
+import { mapToUcumCode, readLabInUnit } from '../core/labs-mapping';
+import { boundProvesSide } from '../core/lab-bound';
 import type { LabPoint, RiskEntry } from '../core/types';
 
 export interface RiskScoreResult {
@@ -104,11 +105,20 @@ export function calculateRiskScore(substanceIds: string[], labs: LabPoint[] = []
     const unit = String(lab.unit || '').trim();
     // Без единицы значение уже в каноне склада (prefUnit); старый порог
     // `value > 100` удалён — он был бессмысленным для мг/дл, нмоль/л и т.п.
-    const normalized = unit ? normalizeLabMeasurement(code, value, unit).value : value;
-    if (!Number.isFinite(normalized)) continue;
-    const high = Number.isFinite(info.uln) && normalized > info.uln;
-    const low = Number.isFinite(info.lln) && normalized < info.lln;
-    if (!high && !low) continue;
+    // С единицей — только пересчёт в единицу нормы (`readLabInUnit`): несовместимую
+    // величину (КФК-МВ нг/мл против нормы Е/л) не сравниваем с чужим порогом.
+    const normalized = unit ? readLabInUnit(code, value, unit, info.prefUnit || '') : value;
+    if (normalized === null || !Number.isFinite(normalized)) continue;
+    // Граница бланка («>5», «<0.5») доказывает только одну сторону (`boundProvesSide`):
+    // недоказанная сторона — не отклонение и не штраф.
+    const side = boundProvesSide(
+      lab.bound,
+      normalized,
+      Number.isFinite(info.lln) ? info.lln : undefined,
+      Number.isFinite(info.uln) ? info.uln : undefined,
+    );
+    if (!side) continue;
+    const high = side === 'high';
     const arrow = high ? '↑' : '↓';
     flags.push(`${code} ${arrow} (${normalized} ${info.prefUnit || ''})`.trim());
     activeRisks.push({

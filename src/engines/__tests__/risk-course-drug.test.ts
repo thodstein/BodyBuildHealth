@@ -8,9 +8,17 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { classifyCourseDrug, courseProfileModifiers, courseToTzDrugs, readSupportIds } from '../risk-course-drug';
+import {
+  classifyCourseDrug,
+  courseEntryTzDose,
+  courseProfileModifiers,
+  courseToTzDrugs,
+  readSupportIds,
+  tzDrugListSignature,
+} from '../risk-course-drug';
 import { buildTzInputCore } from '../support-plan/engine-helpers';
 import { calculateTzSpecRisk } from '../risk-engine-tz-spec';
+import { courseSignature } from '../tz-snapshot';
 import type { CourseEntry } from '../../core/types';
 
 const course = (substanceId: string, doseValue: unknown, startWeek = 1, endWeek = 12): CourseEntry =>
@@ -22,6 +30,15 @@ const course = (substanceId: string, doseValue: unknown, startWeek = 1, endWeek 
     frequency: '2x/wk',
     startWeek,
     endWeek,
+  }) as unknown as CourseEntry;
+
+const row = (substanceId: string, extra: Partial<CourseEntry>): CourseEntry =>
+  ({
+    id: substanceId,
+    substanceId,
+    startWeek: 1,
+    endWeek: 12,
+    ...extra,
   }) as unknown as CourseEntry;
 
 describe('risk-course-drug: классификация и полный список препаратов', () => {
@@ -46,10 +63,11 @@ describe('risk-course-drug: классификация и полный спис�
       course('unknown_xyz', 25),
     ]);
     expect(drugs.map((d) => d.drugName)).toEqual(['test_enan', 'deca', 'unknown_xyz']);
+    // `course()` задаёт mg + 2x/wk: 300 мг × 2 = 600 мг/нед (канон TZ для AAS).
     expect(drugs[1]).toMatchObject({
       drugClass: 'aas',
       form: 'inject',
-      dose: 300,
+      dose: 600,
       startWeek: 4,
       endWeek: 12,
     });
@@ -66,11 +84,11 @@ describe('risk-course-drug: классификация и полный спис�
       course('deca', 300, 1, 12),
     ]);
     expect(split.map((d) => d.drugName)).toEqual(['test_enan', 'deca']);
-    expect(split[0]).toMatchObject({ dose: 500, startWeek: 1, endWeek: 16 });
+    expect(split[0]).toMatchObject({ dose: 1000, startWeek: 1, endWeek: 16 });
 
     const dupes = courseToTzDrugs([course('test_enan', 500, 1, 12), course('test_enan', 500, 1, 12)]);
     expect(dupes).toHaveLength(1);
-    expect(dupes[0]).toMatchObject({ dose: 500, startWeek: 1, endWeek: 12 });
+    expect(dupes[0]).toMatchObject({ dose: 1000, startWeek: 1, endWeek: 12 });
 
     // Открытый конец (endWeek undefined = «до конца курса») поглощает явный.
     const open = courseToTzDrugs([
@@ -144,6 +162,53 @@ describe('risk-course-drug: классификация и полный спис�
     );
     expect(fromSplit.drugs).toHaveLength(1);
     expect(fromSplit.combinations).toBe(1);
+  });
+
+  it('courseEntryTzDose: AAS/GLP-1 — недельная доза, остальные классы — суточная', () => {
+    // AAS/GLP-1 ждут мг/нед (getDoseFactor): частота/единица сводятся к неделе.
+    expect(courseEntryTzDose(500, 'mg/wk', '2x/wk', 'aas')).toBe(500);
+    expect(courseEntryTzDose(250, 'mg', '2x/wk', 'aas')).toBe(500);
+    expect(courseEntryTzDose(30, 'mg/d', 'daily', 'aas')).toBe(210);
+    expect(courseEntryTzDose(1, 'mg/wk', '1x/wk', 'glp1')).toBe(1);
+    // GH/инсулин/термо/тиреоид/SARM/ПКТ ждут суточную дозу.
+    expect(courseEntryTzDose(4, 'IU', 'daily', 'gh')).toBe(4);
+    expect(courseEntryTzDose(28, 'IU/wk', '1x/wk', 'gh')).toBe(4);
+    expect(courseEntryTzDose(10, 'mg/d', 'daily', 'sarm')).toBe(10);
+    expect(courseEntryTzDose(80, 'mcg', 'daily', 'thermo')).toBe(80);
+    expect(courseEntryTzDose(50, 'mcg/d', '1x/d', 'thyroid')).toBe(50);
+    expect(courseEntryTzDose(10, 'IU', 'daily', 'insulin')).toBe(10);
+    expect(courseEntryTzDose(20, 'mg', 'daily', 'pct')).toBe(20);
+    // Легаси-строка без doseUnit и frequency — уже в единицах класса.
+    expect(courseEntryTzDose(500, undefined, undefined, 'aas')).toBe(500);
+    expect(courseEntryTzDose(4, undefined, undefined, 'gh')).toBe(4);
+    expect(courseEntryTzDose(4, '', '', 'gh')).toBe(4);
+    expect(courseEntryTzDose(0, 'mg', 'daily', 'aas')).toBe(0);
+    expect(courseEntryTzDose(NaN, 'mg', 'daily', 'aas')).toBe(0);
+  });
+
+  it('courseToTzDrugs: doseUnit/frequency учитываются по классу, легаси — сырая доза', () => {
+    const drugs = courseToTzDrugs([
+      row('test_enan', { doseValue: 250, doseUnit: 'mg', frequency: '2x/wk' }),
+      row('semaglutide', { doseValue: 1, doseUnit: 'mg/wk', frequency: '1x/wk' }),
+      row('ostarine', { doseValue: 10, doseUnit: 'mg/d', frequency: 'daily' }),
+      row('hgh', { doseValue: 4, doseUnit: 'IU', frequency: 'daily' }),
+    ]);
+    expect(drugs.map((d) => [d.drugName, d.dose])).toEqual([
+      ['test_enan', 500],
+      ['semaglutide', 1],
+      ['ostarine', 10],
+      ['hgh', 4],
+    ]);
+    const legacy = courseToTzDrugs([row('deca', { doseValue: 300 })]);
+    expect(legacy[0]).toMatchObject({ drugClass: 'aas', dose: 300 });
+  });
+
+  it('tzDrugListSignature: подпись по фактическому списку модели (канон + доза), пустой → ""', () => {
+    const drugs = courseToTzDrugs([course('test_enan', 250, 1, 12)]);
+    expect(drugs[0].dose).toBe(500);
+    expect(tzDrugListSignature(drugs)).toBe(courseSignature([{ id: 'test_enan', dose: 500 }]));
+    expect(tzDrugListSignature([])).toBe('');
+    expect(tzDrugListSignature(undefined)).toBe('');
   });
 
   it('readSupportIds: вещества + процедуры в нижнем регистре; битый/missing → []', () => {

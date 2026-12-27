@@ -4,6 +4,8 @@ import type { LabPoint } from '../../core/types';
 
 const lab = (code: string, value: number, unit: string): LabPoint =>
   ({ id: `${code}-${value}`, code, name: code, value, unit, date: '2026-12-27', phase: 'course' }) as LabPoint;
+const bounded = (code: string, value: number, unit: string, bound: '<' | '>'): LabPoint =>
+  ({ ...lab(code, value, unit), id: `${code}-${value}-${bound}`, bound }) as LabPoint;
 
 describe('risk-calculator.engine (legacy HealthDiary score) на канонических данных', () => {
   it('tren_acet + test_enan дают ненулевой totalRisk и score < 100', () => {
@@ -45,5 +47,35 @@ describe('risk-calculator.engine (legacy HealthDiary score) на канонич�
     // ALT 80 Ед/л выше ULN 40.
     const alt = calculateRiskScore([], [lab('ALT', 80, 'U/L')]);
     expect(alt.risks.map((x) => x.id)).toContain('ALT');
+  });
+
+  it('несовместимая единица (КФК-МВ 100 нг/мл против нормы Е/л) не даёт ложного высокого риска', () => {
+    const r = calculateRiskScore([], [lab('CK_MB', 100, 'ng/mL')]);
+    expect(r.flags).toEqual([]);
+    expect(r.risks).toEqual([]);
+    expect(r.score).toBe(100);
+  });
+
+  it('граница «>5» у TT не доказывает низкое: флага ↓ и штрафа нет', () => {
+    const r = calculateRiskScore([], [bounded('TT', 5, 'ng/dL', '>')]);
+    expect(r.flags).toEqual([]);
+    expect(r.risks).toEqual([]);
+    expect(r.score).toBe(100);
+  });
+
+  it('доказанная граница считается: TT «>1000» — высокий, TT «<5» — низкий', () => {
+    const high = calculateRiskScore([], [bounded('TT', 1000, 'ng/dL', '>')]);
+    expect(high.risks.map((x) => x.id)).toContain('TT');
+    expect(high.flags.some((f) => f.includes('TT ↑'))).toBe(true);
+    const low = calculateRiskScore([], [bounded('TT', 5, 'ng/dL', '<')]);
+    expect(low.risks.map((x) => x.id)).toContain('TT');
+    expect(low.flags.some((f) => f.includes('TT ↓'))).toBe(true);
+  });
+
+  it('без единицы значение читается как prefUnit (точное отклонение по-прежнему видно)', () => {
+    const r = calculateRiskScore([], [lab('ALT', 80, '')]);
+    expect(r.risks.map((x) => x.id)).toContain('ALT');
+    expect(r.flags.some((f) => f.includes('ALT ↑'))).toBe(true);
+    expect(r.score).toBeLessThan(100);
   });
 });

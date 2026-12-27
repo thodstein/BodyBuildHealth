@@ -424,14 +424,18 @@ export function analyzeClinicalRisks(input: ClinicalAnalysisInput): ClinicalAnal
   const yellowCount = results.filter(r => r.alertLevel === 1).length;
   const drugOnlyCount = results.filter(r => r.markersUsed.length === 0).length;
   const unreadCount = markersUnread.length;
+  // Непрочитанные маркеры (единица другой величины) — не «в норме» и не теряются,
+  // когда уже есть красные/оранжевые/жёлтые находки: хвост дописывается в каждую
+  // ветвь summary, иначе оценка выглядит полной.
+  const unreadNote = unreadCount > 0 ? ` ${unreadCount} маркеров не прочитано.` : '';
   const summary = criticalCount > 0
-    ? `🔴 ${ruAdjCount(criticalCount, RU_ADJ_CRITICAL_M, RU_RISKS)}, ${highCount} повышенных${yellowCount > 0 ? `, ${yellowCount} в жёлтой зоне` : ''}. ${drugOnlyCount > 0 ? `${drugOnlyCount} — оценка по препаратам (без анализов).` : ''} Требуется внимание.`
+    ? `🔴 ${ruAdjCount(criticalCount, RU_ADJ_CRITICAL_M, RU_RISKS)}, ${highCount} повышенных${yellowCount > 0 ? `, ${yellowCount} в жёлтой зоне` : ''}. ${drugOnlyCount > 0 ? `${drugOnlyCount} — оценка по препаратам (без анализов).` : ''} Требуется внимание.${unreadNote}`
     : highCount > 0
-      ? `🟡 ${ruAdjCount(highCount, RU_ADJ_HIGH, RU_RISKS)}${yellowCount > 0 ? `, ${yellowCount} в жёлтой зоне` : ''}. ${drugOnlyCount > 0 ? `${drugOnlyCount} — по препаратам.` : ''} Рекомендуется коррекция.`
+      ? `🟡 ${ruAdjCount(highCount, RU_ADJ_HIGH, RU_RISKS)}${yellowCount > 0 ? `, ${yellowCount} в жёлтой зоне` : ''}. ${drugOnlyCount > 0 ? `${drugOnlyCount} — по препаратам.` : ''} Рекомендуется коррекция.${unreadNote}`
       : yellowCount > 0
-        ? `🟡 Жёлтая зона (20–50%): ${yellowCount} ${ruForm(yellowCount, RU_RISKS)} — мониторинг.${drugOnlyCount > 0 ? ` ${drugOnlyCount} — по препаратам.` : ''}`
+        ? `🟡 Жёлтая зона (20–50%): ${yellowCount} ${ruForm(yellowCount, RU_RISKS)} — мониторинг.${drugOnlyCount > 0 ? ` ${drugOnlyCount} — по препаратам.` : ''}${unreadNote}`
         : drugOnlyCount > 0
-          ? `📋 ${drugOnlyCount} патологий оценено по препаратам. Сдайте анализы для точного прогноза.${unreadCount > 0 ? ` ${unreadCount} маркеров не прочитано.` : ''}`
+          ? `📋 ${drugOnlyCount} патологий оценено по препаратам. Сдайте анализы для точного прогноза.${unreadNote}`
           : results.length === 0
             ? (unreadCount > 0
               ? `⚠️ ${unreadCount} маркеров не прочитано в единице реестра — оценка не выполнена.`

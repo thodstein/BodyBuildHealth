@@ -3,7 +3,6 @@
 import React, { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { calculateTzSpecRisk, calculateTzSpecRiskTimeline, DRUG_CLASSES, mechanismCoverageOf, riskLabCoverage, RISK_LAB_MARKERS, LAB_COVERAGE_BASE, LAB_COVERAGE_STEP, type TzSpecInput, type TzSpecResult, type TzSpecOrganResult, type TzSpecMechanismResult } from '../../../engines/risk-engine-tz-spec';
 import { courseDurationWeeks } from '../../../engines/risk-course-duration';
-import { deriveCourseLinkPatch } from '../Calculator/calc-course-link';
 import { buildTzInputCore, flatLabUnit, readFlatLabs } from '../../../engines/support-plan/engine-helpers';
 // Проход 169: одно имя анализа — мост «легаси-имя/подпись поля → код склада» (движок и верификация).
 import { canonicalLabValues, LEGACY_LAB_CODES } from '../../../engines/lab-code-bridge';
@@ -11,7 +10,7 @@ import { useDataLink } from '../../../core/data-link';
 import { ucumInfo } from '../../../core/constants';
 import { getRiskColor } from '../../../core/utils/risk-colors';
 import { PHARMA_DB } from '../../../core/pharma-database';
-import { courseSignature, readCalcSnapshot as readCalcSnapshotShared } from '../../../engines/tz-snapshot';
+import { readCalcSnapshot as readCalcSnapshotShared } from '../../../engines/tz-snapshot';
 import { RiskVerificationList } from './RiskVerificationList';
 
 const TZRisk3DModel = lazy(() => import('./TZRisk3DModel').then((m) => ({ default: m.TZRisk3DModel })));
@@ -42,7 +41,7 @@ const riskLabel = (pct: number): string => {
   return 'Очень высокий';
 };
 
-import { classifyCourseDrug, courseToTzDrugs, courseProfileModifiers, readSupportIds } from '../../../engines/risk-course-drug';
+import { classifyCourseDrug, courseToTzDrugs, courseProfileModifiers, readSupportIds, tzDrugListSignature } from '../../../engines/risk-course-drug';
 export { classifyCourseDrug };
 
 const CARD: React.CSSProperties = {
@@ -172,14 +171,14 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
   courseRef.current = course;
   const readCalcSnapshot = (): TzSpecInput | null => {
     const cur = courseRef.current;
-    // Подпись — ТОЙ ЖЕ формулой, что пишет Calc.mapper: он подписывает
-    // state.pharma.aas = deriveCourseLinkPatch(course) (doseMgWeek = доза × частота,
-    // только классы AAS/EXTRA). Раньше здесь был сырой doseValue и весь курс —
-    // при частоте > 1 или GLP-1 подпись не совпадала, и снапшот всегда мимо.
-    const aas = cur.length > 0 ? (deriveCourseLinkPatch(cur as any)?.aas || []) : [];
+    // Подпись — по фактическому списку смоделированных препаратов
+    // (`courseToTzDrugs`), той же формулой, что пишет Calc.mapper из
+    // `buildTzInput(...).drugs`: снапшот принимается, только когда набор и
+    // канонические дозы модели совпадают с живым курсом. GLP-1/неизвестные
+    // строки, которых нет в модели калькулятора, дают несовпадение подписи.
     // Пустой курс → подпись "" (не undefined): снапшот старого состава
     // отвергается, а не принимается «без проверки».
-    const sig = courseSignature(aas.map(a => ({ id: a.id, dose: a.doseMgWeek })));
+    const sig = tzDrugListSignature(courseToTzDrugs(cur));
     return readCalcSnapshotShared(sig);
   };
   // NOTE: state + storage/focus, а не useMemo([]): калькулятор может сохранить

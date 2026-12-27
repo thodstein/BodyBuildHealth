@@ -18,6 +18,21 @@ describe('clinical-analyzer: summary не говорит «в норме» пр�
     expect(out.summary).toMatch(/Жёлтая зона|мониторинг/i);
   });
 
+  it('жёлтая зона + непрочитанный маркер: summary не теряет счётчик непрочитанных', () => {
+    const out = run({
+      markers: [
+        { code: 'ALT', value: 100, unit: 'U/L' },
+        { code: 'DHT', value: 500, unit: '10⁹/л' },
+      ],
+      tWeeks: 4,
+    });
+    expect(out.results.some((r) => r.alertLevel === 1)).toBe(true);
+    expect(out.markersUnread.map((u) => u.code)).toContain('DHT');
+    expect(out.summary).toMatch(/Жёлтая зона|мониторинг/i);
+    expect(out.summary).toContain('не прочитано');
+    expect(out.summary).toMatch(/1\s+маркер/);
+  });
+
   it('непрочитанные маркеры — не «в норме», а честное предупреждение', () => {
     const out = run({ markers: [{ code: 'DHT', value: 500, unit: '10⁹/л' }] });
     expect(out.markersUnread).toHaveLength(1);

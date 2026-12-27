@@ -15,6 +15,7 @@ import {
 } from './engine-helpers';
 import { evaluateRecommendations } from '../recommendation-engine';
 import { calculateTzSpecRisk, calculateTzSpecRiskTimeline, mechanismCoverageOf, getCategoryLabel, type TzSpecInput, type TzSpecResult } from '../risk-engine-tz-spec';
+import { courseProfileModifiers, profileGeneticsToTz } from '../risk-course-drug';
 import { SUPPLEMENTS_DB } from '../../data/support-db/supplements';
 import { PHARMACY_DB } from '../../data/support-db/pharmacy-db';
 import { getSupportMechIndex } from '../../data/support-db/mech-map';
@@ -1089,6 +1090,178 @@ export function nutritionDiaryTotalsToday(): {
   }
 }
 
+function finiteNumber(v: unknown): number | undefined {
+  if (v === null || v === undefined) return undefined;
+  if (typeof v === 'string' && v.trim() === '') return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+const CANONICAL_NUTRITION_KEYS = ['proteinPerKg', 'fiberG', 'omega3G', 'sodiumG', 'potassiumG', 'waterL', 'calories'] as const;
+const NUTRITION_CANON_ONLY_KEYS = ['proteinPerKg', 'omega3G', 'sodiumG', 'potassiumG'] as const;
+
+/** Легаси-поле питания → каноническое значение (для старых сохранений). */
+function legacyNutritionValue(n: any, key: typeof CANONICAL_NUTRITION_KEYS[number], weight?: number): number | undefined {
+  if (!n || typeof n !== 'object') return undefined;
+  const direct = finiteNumber(n[key]);
+  if (direct !== undefined) return direct;
+  if (key === 'proteinPerKg') {
+    const perKg = finiteNumber(n.proteinGPerKg);
+    if (perKg !== undefined) return perKg;
+    const grams = finiteNumber(n.proteinG);
+    return grams !== undefined && weight && weight > 0 ? grams / weight : undefined;
+  }
+  if (key === 'omega3G') return n.omega3 === false ? 0.5 : n.omega3 === true ? 1.5 : undefined;
+  if (key === 'sodiumG') {
+    const mg = finiteNumber(n.sodiumMg);
+    return mg !== undefined && mg > 0 ? mg / 1000 : undefined;
+  }
+  if (key === 'potassiumG') {
+    const mg = finiteNumber(n.potassiumMg);
+    return mg !== undefined && mg > 0 ? mg / 1000 : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Генотипы профиля/сохранения → канон калькулятора и TZ.
+ * Сырые генотипы (`MTHFR:'TT'`, `COMT:'Met/Met'`, `AGTR1:'CC'`, `NOS3:'TT'`,
+ * `ESR1:'PvuII+'`) раньше копировались как есть, а `geneticBoost` TZ ждёт
+ * `mthfr:'c677t'`/`comt:'slow'`/`agtr1:'high'`/`nos3:'low'`/`esr1:'high'`.
+ * Верхнюю ступень берём из `profileGeneticsToTz` (единый канон с «Рисками»/
+ * «Анализами»); гетерозиготы/норма не завышаются до верхней ступени.
+ */
+function mapProfileGenetics(src: any, saved?: any): any {
+  const s = src && typeof src === 'object' ? src : {};
+  const prev = saved && typeof saved === 'object' ? saved : {};
+  const tz = profileGeneticsToTz({ health: { genetics: s } }) || {};
+  const rawMthfr = s.MTHFR ?? s.mthfr;
+  const rawCyp = s.CYP19A1 ?? s.cyp19a1;
+  const rawSrd = s.SRD5A2 ?? s.srd5a2;
+  const rawAr = s.AR ?? s.ar ?? s.arSensitivity;
+  const prevMthfr = prev.MTHFR ?? prev.mthfr;
+  const prevCyp = prev.CYP19A1 ?? prev.cyp19a1;
+  const prevSrd = prev.SRD5A2 ?? prev.srd5a2;
+  const prevAr = prev.AR ?? prev.ar ?? prev.arSensitivity;
+
+  const mapMthfr = (raw: unknown): 'c677t' | 'normal' | 'unknown' => {
+    if (typeof raw !== 'string' || !raw) return 'unknown';
+    if (raw === 'TT' || raw === 'c677t') return 'c677t';
+    if (raw === 'CC' || raw === 'CT' || raw === 'normal') return 'normal';
+    return 'unknown';
+  };
+  const mapCyp = (raw: unknown): 'high' | 'normal' | 'unknown' => {
+    if (typeof raw !== 'string' || !raw) return 'unknown';
+    if (raw === 'high') return 'high';
+    if (raw === 'normal' || raw === 'low') return 'normal';
+    return 'unknown';
+  };
+  const mapSrd = (raw: unknown): 'hypersensitive' | 'normal' | 'unknown' => {
+    if (typeof raw !== 'string' || !raw) return 'unknown';
+    if (raw === 'hypersensitive') return 'hypersensitive';
+    if (raw === 'normal') return 'normal';
+    return 'unknown';
+  };
+  const mapAr = (raw: unknown): 'high' | 'normal' | 'low' | 'unknown' => {
+    if (typeof raw !== 'string' || !raw) return 'unknown';
+    if (raw === 'high' || raw === 'normal' || raw === 'low') return raw;
+    return 'unknown';
+  };
+
+  const out: any = {
+    cyp19a1: mapCyp(rawCyp ?? (prevCyp !== 'unknown' ? prevCyp : undefined)),
+    srd5a2: mapSrd(rawSrd ?? (prevSrd !== 'unknown' ? prevSrd : undefined)),
+    arSensitivity: mapAr(rawAr ?? (prevAr !== 'unknown' ? prevAr : undefined)),
+    mthfr: mapMthfr(rawMthfr ?? (prevMthfr !== 'unknown' ? prevMthfr : undefined)),
+    // HFE (гемохроматоз) — из профиля health.genetics (свободная карта маркеров)
+    hfe: (typeof (s.HFE ?? s.hfe) === 'string' && (s.HFE ?? s.hfe)) || (typeof (prev.hfe) === 'string' && prev.hfe) || 'unknown',
+  };
+  if (tz.cyp19a1 === 'high') out.cyp19a1 = 'high';
+  if (tz.srd5a2 === 'hypersensitive') out.srd5a2 = 'hypersensitive';
+  if (tz.mthfr === 'c677t') out.mthfr = 'c677t';
+  if (tz.ar === 'high') out.arSensitivity = 'high';
+  if (tz.comt) out.comt = tz.comt;
+  if (tz.agtr1) out.agtr1 = tz.agtr1;
+  if (tz.nos3) out.nos3 = tz.nos3;
+  if (tz.esr1) out.esr1 = tz.esr1;
+  return out;
+}
+
+const LAB_SLICE_KEYS = ['preCourse', 'midCourse', 'postPCT', 'fullPanel'] as const;
+
+/** Есть ли в срезе анализов хотя бы одно непустое значение. */
+function labSliceHasValues(slice: any): boolean {
+  if (!slice || typeof slice !== 'object') return false;
+  for (const [key, panel] of Object.entries(slice)) {
+    if (key === 'date' || key === 'units' || !panel || typeof panel !== 'object') continue;
+    for (const v of Object.values(panel as Record<string, unknown>)) {
+      if (v === null || v === undefined) continue;
+      if (typeof v === 'string' && v.trim() === '') continue;
+      return true;
+    }
+  }
+  return false;
+}
+
+function labsHaveValues(labs: any): boolean {
+  if (!labs || typeof labs !== 'object') return false;
+  return LAB_SLICE_KEYS.some((k) => labSliceHasValues(labs[k]));
+}
+
+/**
+ * Сохранённые значения калькулятора главнее (это явные правки пользователя),
+ * но пустые панели/маркеры дополняем сводкой профиля (канонические единицы уже
+ * применены адаптером). Маркер, уже присутствующий в сохранённом бланке под
+ * другим написанием (`Total T` vs `TT`), не дублируем.
+ */
+function mergeMissingProfileLabs(
+  savedLabs: any,
+  profileFullPanel: any,
+  sex: 'male' | 'female',
+  age?: number,
+): any {
+  const savedSlices = LAB_SLICE_KEYS.map((k) => savedLabs?.[k]).filter((sl) => labSliceHasValues(sl));
+  if (savedSlices.length === 0) return savedLabs;
+  const savedKeys = new Set<string>();
+  const savedRawKeys = new Set<string>();
+  for (const sl of savedSlices) {
+    for (const k of Object.keys(labValuesForEngine(sl, sex, age))) savedKeys.add(k);
+    for (const [pk, panel] of Object.entries(sl as Record<string, any>)) {
+      if (pk === 'date' || pk === 'units' || !panel || typeof panel !== 'object') continue;
+      for (const m of Object.keys(panel)) savedRawKeys.add(m.toUpperCase());
+    }
+  }
+  const targetKey: (typeof LAB_SLICE_KEYS)[number] =
+    labSliceHasValues(savedLabs?.fullPanel) ? 'fullPanel'
+      : labSliceHasValues(savedLabs?.midCourse) ? 'midCourse'
+        : labSliceHasValues(savedLabs?.preCourse) ? 'preCourse'
+          : 'postPCT';
+  const target = { ...(savedLabs?.[targetKey] || {}) } as Record<string, any>;
+  const source = (profileFullPanel?.panelBiochem || {}) as Record<string, string>;
+  const sourceUnits = (profileFullPanel?.units?.panelBiochem || {}) as Record<string, string>;
+  const biochem = target.panelBiochem && typeof target.panelBiochem === 'object'
+    ? { ...target.panelBiochem } as Record<string, string>
+    : {} as Record<string, string>;
+  let changed = false;
+  for (const [code, value] of Object.entries(source)) {
+    if (value === null || value === undefined || value === '') continue;
+    if (savedRawKeys.has(code.toUpperCase())) continue;
+    const probe: any = { panelBiochem: { [code]: String(value) } };
+    if (sourceUnits[code]) probe.units = { panelBiochem: { [code]: sourceUnits[code] } };
+    const probeKeys = Object.keys(labValuesForEngine(probe, sex, age));
+    if (probeKeys.some((k) => savedKeys.has(k))) continue;
+    biochem[code] = String(value);
+    changed = true;
+    if (sourceUnits[code]) {
+      const units = { ...(target.units || {}) };
+      units.panelBiochem = { ...(units.panelBiochem || {}), [code]: sourceUnits[code] };
+      target.units = units;
+    }
+  }
+  if (changed) target.panelBiochem = biochem;
+  return changed ? { ...savedLabs, [targetKey]: target } : savedLabs;
+}
+
 export function hydrateState(): Partial<CalculatorState> {
   const result: Partial<CalculatorState> = {};
   try {
@@ -1111,7 +1284,16 @@ export function hydrateState(): Partial<CalculatorState> {
       if (s.epicrisis) result.epicrisis = s.epicrisis;
       if (s.injection) result.injection = s.injection;
       if (s.journal) result.journal = s.journal;
-      if (s.labs) result.labs = s.labs;
+      // Автосейв калькулятора пишет объект `labs` с пустыми панелями — такой
+      // «сохранённый» бланк не должен перекрывать сводку профиля (`settings.labs.summary`).
+      // Пустые срезы обнуляем, иначе `currentLabSlice` выбирает пустой fullPanel.
+      if (s.labs && labsHaveValues(s.labs)) {
+        const cleaned: any = { preCourse: null, midCourse: null, postPCT: null, fullPanel: null };
+        for (const k of LAB_SLICE_KEYS) {
+          if (labSliceHasValues(s.labs[k])) cleaned[k] = s.labs[k];
+        }
+        result.labs = cleaned;
+      }
       // Опции подбора (opt-in): без восстановления опции умирали при каждом перемонте
       if (s.options) result.options = s.options;
     }
@@ -1252,18 +1434,48 @@ export function hydrateState(): Partial<CalculatorState> {
       }
       // ── Genetics ──
       // Генетика хранится в settings.health.genetics (FLAT_TO_NESTED: genetics →
-      // health.genetics). Раньше читалось s.genetics — ключа нет, поэтому
-      // механизм-модель ВСЕГДА работала с 'unknown' (P1 аудита).
+      // health.genetics). Сырые генотипы приводим к канону TZ (`profileGeneticsToTz`),
+      // а не копируем строками: иначе MTHFR 'TT' не срабатывал как 'c677t'.
+      // Сохранённый дефолт калькулятора не должен глушить генетику профиля.
       const geneticsSrc = health.genetics || s.genetics;
-      if (geneticsSrc && !result.genetics) {
-        result.genetics = {
-          cyp19a1: geneticsSrc.CYP19A1 || geneticsSrc.cyp19a1 || 'unknown',
-          srd5a2: geneticsSrc.SRD5A2 || geneticsSrc.srd5a2 || 'unknown',
-          arSensitivity: geneticsSrc.AR || geneticsSrc.ar || 'unknown',
-          mthfr: geneticsSrc.MTHFR || geneticsSrc.mthfr || 'unknown',
-          // HFE (гемохроматоз) — из профиля health.genetics (свободная карта маркеров)
-          hfe: geneticsSrc.HFE || geneticsSrc.hfe || 'unknown',
+      if (geneticsSrc && typeof geneticsSrc === 'object') {
+        result.genetics = mapProfileGenetics(geneticsSrc, result.genetics);
+      }
+      // ── Nutrition: канон UnifiedSettings (settings.nutrition/lifestyle) ──
+      // Автосейв калькулятора хранит легаси-поля (proteinGPerKg, omega3:boolean,
+      // sodiumMg, potassiumMg) и их дефолты перекрывали профиль: калькулятор и план
+      // поддержки считали питание не по тем числам, что «Риски»/«Анализы»
+      // (`courseProfileModifiers`). Канонические поля кладём из профиля; явные
+      // не-легаси значения сохранённого состояния не перетираем.
+      {
+        const weight = finiteNumber(result.profile?.weight);
+        const profileMods = courseProfileModifiers(s);
+        const profileNutrition = profileMods.nutrition ?? {
+          proteinPerKg: 1.8,
+          fiberG: 25,
+          omega3G: 1.5,
+          sodiumG: 3.5,
+          potassiumG: 3.0,
+          waterL: finiteNumber(lifestyle.dailyWaterLiters) ?? 2,
+          calories: 2500,
         };
+        const savedNut = result.nutrition && typeof result.nutrition === 'object'
+          ? result.nutrition as any
+          : null;
+        if (!savedNut) {
+          result.nutrition = { ...profileNutrition } as any;
+        } else {
+          const savedIsCanonical = NUTRITION_CANON_ONLY_KEYS.some((k) => finiteNumber(savedNut[k]) !== undefined);
+          const merged = { ...savedNut };
+          for (const key of CANONICAL_NUTRITION_KEYS) {
+            // Явные канонические правки калькулятора сохраняем; легаси-форму
+            // (proteinGPerKg/omega3:boolean/sodiumMg/…) заполняем каноном профиля.
+            merged[key] = savedIsCanonical
+              ? (finiteNumber(merged[key]) ?? legacyNutritionValue(savedNut, key, weight) ?? profileNutrition[key])
+              : profileNutrition[key];
+          }
+          result.nutrition = merged as any;
+        }
       }
       // ── Принятые добавки (опция «учёт рациона») ──
       const profileSupps = Array.isArray(s.nutrition?.currentSupplements) ? s.nutrition.currentSupplements : [];
@@ -1298,7 +1510,7 @@ export function hydrateState(): Partial<CalculatorState> {
       // 600 нмоль/л. Приводим записи тем же читателем плоского списка (`readFlatLabs`)
       // и передаём каноническую единицу в `fullPanel.units`, чтобы `labSliceToValues`
       // не угадывал её по величине (E2 500 пг/мл не превращался в 136).
-      if (!result.labs && s.labs && s.labs.summary) {
+      if (s.labs && s.labs.summary) {
         const summary = s.labs.summary || {};
         const entries: Array<{ code: string; value: number; unit?: string }> = [];
         for (const [k, v] of Object.entries(summary)) {
@@ -1318,13 +1530,25 @@ export function hydrateState(): Partial<CalculatorState> {
           if (unit) panelUnits[code] = unit;
         }
         if (Object.keys(flatPanel).length > 0) {
-          result.labs = {
-            preCourse: null, midCourse: null, postPCT: null,
-            fullPanel: {
-              panelBiochem: flatPanel,
-              ...(Object.keys(panelUnits).length > 0 ? { units: { panelBiochem: panelUnits } } : {}),
-            } as any,
+          const profileFullPanel: any = {
+            panelBiochem: flatPanel,
+            ...(Object.keys(panelUnits).length > 0 ? { units: { panelBiochem: panelUnits } } : {}),
           };
+          if (result.labs) {
+            // Сохранённые значения калькулятора главнее; пустые панели/маркеры
+            // дополняем свежей сводкой профиля (единицы уже канонические).
+            result.labs = mergeMissingProfileLabs(
+              result.labs,
+              profileFullPanel,
+              result.profile?.sex === 'female' ? 'female' : 'male',
+              result.profile?.age,
+            ) as any;
+          } else {
+            result.labs = {
+              preCourse: null, midCourse: null, postPCT: null,
+              fullPanel: profileFullPanel,
+            } as any;
+          }
         }
       }
     }
@@ -1487,6 +1711,12 @@ export function hydrateState(): Partial<CalculatorState> {
         omega3: false, sodiumMg: 3500, potassiumMg: 4500, saltIntake: 'normal',
       } as any;
     }
+  }
+
+  // Сохранённая/профильная генетика могла прийти сырыми генотипами (MTHFR:'TT',
+  // SRD5A2:'LL' из старых сохранений) — приводим к канону TZ в одном месте.
+  if (result.genetics && typeof result.genetics === 'object') {
+    result.genetics = mapProfileGenetics(result.genetics, result.genetics) as any;
   }
 
   return result;

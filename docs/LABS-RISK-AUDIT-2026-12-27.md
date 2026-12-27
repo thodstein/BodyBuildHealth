@@ -127,6 +127,8 @@
 | `npm run type-check` (`tsgo --noEmit`) | exit 0 |
 | vitest: риск/клиника/V7/поддержка/Risk UI (57 файлов, single-fork) | `Test Files 57 passed (57)`, `Tests 500 passed (500)` (полный набор `RiskScreen_parts/__tests__`, риск/клиника/V7/support-тесты движков и UI, `tz-risk-card-derived`, `useV7Risk-stable-deps`) |
 | независимый verifier (43 файла, single-fork) | `Test Files 43 passed (43)`, `Tests 300 passed (300)`; `npm run type-check` exit 0; guard-проверки OK; `git diff --cached --check` чисто; в добавленных строках нет TODO/FIXME/console.log/@ts-ignore |
+| vitest после follow-up по ревью (фильтр `risk tz- v7- support- clinical-analyzer mdss compliance report-unproven lab-engines calc-p2-dedup tz-risk-card labs-unit-normalized labs-canonical`, single-fork) | `Test Files 175 passed (175)`, `Tests 2101 passed (2101)` |
+| `npm run type-check` после follow-up | exit 0 |
 | vitest: лаборатории/поддержка/MDSS/Compliance (фильтр `lab- labs- mdss compliance report-unproven`, single-fork) | `Test Files 2 failed (8 tests)` — оба файла `lab-providers-blanks` / `lab-apk-all-providers` (устаревшие ожидания латинского id); после приведения к `LAB_PROVIDER_LABELS` — оба `passed (8)`; остальные 158 файлов / 1982 теста — passed |
 | `npm run verify:apk-design` | `[check-apk-markers] OK: all APK design markers in place.` |
 | `npm run verify:apk-ci` | `[check-apk-workflow] OK: гейты по env, пути keystore совпадают с gradle.` |
@@ -134,7 +136,52 @@
 | `node e2e/risk-3d-visual.mjs` (preview dist) | `OK: risk 3D visual QA passed` (390×844 dark/light/amoled + 1440×900 dark/light; слои/ракурсы/зум; выноски скрыты и `tabIndex=-1` в «Мышцах»/«Скелете», видимы и `tabIndex=0` в «Органах»; выноски сердца/печени/мозга в границах сцены; скриншоты `%TEMP%/risk3d-2712-final`) |
 | `git diff --check` по нашим файлам | чисто |
 
-## 5. Остаточные риски / осознанно не менялось
+## 5. Follow-up по ревью (27.12.2026, после первого прохода)
+
+Ревьюер первого пакета нашёл 1 P1, 2 P2 и 4 P3; всё закрыто отдельным follow-up:
+
+- **P1 — дозировка курса и подпись снапшота**: `courseToTzDrugs` брал сырой
+  `doseValue`, а калькулятор (`deriveCourseLinkPatch`) — `doseValue × frequency`
+  без учёта `doseUnit` (`mg/wk` + `2x/wk` удваивало дозу, `daily` → ×1). Введён
+  единый `courseEntryTzDose` в `risk-course-drug.ts` на каноническом
+  `weeklyDose` (`pharma-frequency`): AAS/GLP-1 — мг/нед, GH/инсулин/термо/
+  тиреоид/SARM/ПКТ — суточная доза (`weekly/7`), легаси-строка без unit и
+  frequency остаётся сырой. `deriveCourseLinkPatch` считает `doseMgWeek` и
+  `doses.ghIU/insulinIU/igfMcg/clenMcg/t3Mcg` тем же хелпером. Подпись снапшота
+  теперь — `tzDrugListSignature` по фактическому списку смоделированных
+  препаратов: `RiskSpecMethod` подписывает `courseToTzDrugs(course)`, `Calc.mapper`
+  — `buildTzInput(...).drugs`; любой GLP-1/неизвестный препарат, которого нет в
+  модели калькулятора, даёт несовпадение и снапшот отвергается (живая ветка).
+  Тесты: `risk-course-drug.test.ts` (+3: канон единиц/частоты по классам, GH,
+  legacy), `TzSnapshotRefresh.test.tsx` (+2: GLP-1+AAS и GLP-1-only),
+  `calc-p2-dedup.test.tsx` (+1), `risk-spec-honesty.test.tsx` (подпись — канон).
+- **P2 — модификаторы профиля в калькуляторе/поддержке**: `hydrateState`
+  заполняет канонические поля питания из `settings.nutrition`/`lifestyle.dailyWaterLiters`
+  (явные не-легаси правки сохранения сохраняются) и мапит генотипы профиля в TZ-ключи
+  (`mthfr:'c677t'`, `comt:'slow'`, `agtr1:'high'`, `nos3:'low'`, `esr1:'high'`,
+  `srd5a2:'hypersensitive'`); `buildTzInput` читает `proteinPerKg/fiberG/omega3G/
+  sodiumG/potassiumG/waterL` с легаси-фолбэком (без штрафа омега-3 при отсутствии
+  значения), тренировки — из `daysPerWeek/minutesPerSession`, генетику — полным
+  TZ-набором. Тест `support-profile-modifiers-parity.test.ts` (9).
+- **P2 — адаптер анализов профиля пропускался при сохранённом `he_autocalc_state.labs`**:
+  пустой/placeholder объект сохранения теперь отбрасывается и читается
+  `settings.labs.summary` (канонические единицы, включая `TT 600 нг/дл → 20.8 нмоль/л`);
+  при реальных сохранённых значениях сводка профиля добирает только отсутствующие
+  маркеры, не перетирая правки пользователя.
+- **P2 — канонические id в лабораторных/фарма-картах**: `sustanon` (= `test_mix`),
+  `test_susp` (= `test_suspension`), `tamoxifen` (= `tamox`), `clomiphene` (= `clomi`),
+  `anastrozole` (= `anastro`) в `PHARMA_LAB_MARKERS`; триггеры `labs-schedule`
+  дополнены `tamoxifen`/`clomiphene` (pct_serm), `anastrozole` (pct_aromatase),
+  `cabergoline` (pct_dopamine). Тесты в `lab-engines-audit-2026-12-27.test.ts`.
+- **P3**: `calculateRiskScore` пересчитывает единицы через `readLabInUnit`
+  (несопоставимые пропускает) и учитывает `boundProvesSide` (непроведённая граница
+  `TT >5` больше не даёт «низко»); `clinical-analyzer` добавляет «N маркеров не
+  прочитано» во все ветки сводки; `HGB` в `lab-marker-map` исправлен на
+  `higherIsWorse:true` (рост HGB в OCR-сравнении снова предупреждение, не зелёный).
+  Тесты: `risk-calculator-legacy-score.test.ts` (+4), `clinical-analyzer-regressions.test.ts`
+  (+1), `lab-engines-audit-2026-12-27.test.ts` (+3), `labs-unit-normalized-status.test.tsx` (+2).
+
+## 6. Остаточные риски / осознанно не менялось
 
 - **`compliance-engine.ts`**: `active19NorPenalty` вычисляется, но не применяется;
   `ComplianceInput.genetics` приходит ключами профиля (`COMT`, `MTHFR`, …), а

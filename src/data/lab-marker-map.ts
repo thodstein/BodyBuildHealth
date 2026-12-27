@@ -65,7 +65,10 @@ export const LAB_MARKER_MAP: LabMarkerMap[] = [
   // ─── HEMATOLOGY / Blood ───
   { marker:'HCT', name:'Гематокрит', organ:'BLOOD', system:'hematologic', mechanisms:['PLATELET_AGGREGATION_INHIBITION','FIBRINOLYSIS','ERYTHROPOIESIS'], higherIsWorse:true, defaultValue:48, unit:'%', correctionIds:['serrapeptase','nattokinase','naringin','lumbrokinase'] },
   { marker:'Hemoglobin', name:'Гемоглобин', organ:'BLOOD', system:'hematologic', mechanisms:['PLATELET_AGGREGATION_INHIBITION','HEMOGLOBIN_SYNTHESIS'], higherIsWorse:true, defaultValue:170, unit:'г/л', correctionIds:['serrapeptase','nattokinase','aspirin'] },
-  { marker:'HGB', name:'Гемоглобин (UCUM)', organ:'BLOOD', system:'hematologic', mechanisms:['HEMOGLOBIN_SYNTHESIS','IRON_METABOLISM'], higherIsWorse:false, defaultValue:130, unit:'г/л', correctionIds:['iron_supplement','folate','vitamin_b12'] },
+  // Направление — как у `Hemoglobin` и шкалы `HGB_THRESHOLDS`/`LAB_TIERS.HEMOGLOBIN`:
+  // рост гемоглобина — плохо (полицитемия). Раньше здесь стояло higherIsWorse:false,
+  // и рост HGB 140 → 170 в «было → стало» красился зелёным.
+  { marker:'HGB', name:'Гемоглобин (UCUM)', organ:'BLOOD', system:'hematologic', mechanisms:['HEMOGLOBIN_SYNTHESIS','IRON_METABOLISM'], higherIsWorse:true, defaultValue:130, unit:'г/л', correctionIds:['iron_supplement','folate','vitamin_b12'] },
   { marker:'RBC', name:'Эритроциты', organ:'BLOOD', system:'hematologic', mechanisms:['HEMOGLOBIN_SYNTHESIS','ERYTHROPOIESIS'], higherIsWorse:true, defaultValue:5.5, unit:'10^12/л', correctionIds:['serrapeptase','nattokinase','aspirin'] },
   { marker:'PLT', name:'Тромбоциты', organ:'BLOOD', system:'hematologic', mechanisms:['PLATELET_AGGREGATION_INHIBITION','ANTICOAGULANT'], higherIsWorse:true, defaultValue:400, unit:'10^9/л', correctionIds:['aspirin','omega3','nattokinase'] },
   { marker:'WBC', name:'Лейкоциты', organ:'BLOOD', system:'hematologic', mechanisms:['IMMUNE_MODULATION','ANTIINFLAMMATORY'], higherIsWorse:true, defaultValue:9.0, unit:'10^9/л', correctionIds:['vitamin_d3','zinc_sup','probiotic'] },

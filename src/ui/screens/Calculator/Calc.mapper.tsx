@@ -4,7 +4,8 @@ import { buildTzInput } from '../../../engines/support-plan/engine-helpers';
 import { FT_MALE_BAND } from '../../../engines/lab-norms.engine';
 import { ruCount, RU_ELEMENTS, RU_STACKS, RU_SUPPLEMENTS } from '../../../engines/ru-plural';
 import { calculateTzSpecRisk, mechanismCoverageOf, MG_DEFICIT_STEPS, type TzSpecResult } from '../../../engines/risk-engine-tz-spec';
-import { courseSignature, writeCalcSnapshot, SUPPORT_RISK_KEY } from '../../../engines/tz-snapshot';
+import { writeCalcSnapshot, SUPPORT_RISK_KEY } from '../../../engines/tz-snapshot';
+import { tzDrugListSignature } from '../../../engines/risk-course-drug';
 import { getAdministrationRules } from '../../../data/administration-rules-db';
 import { PREANALYTIC_EFFECTS_DB, ASSAY_INTERFERENCE_DB } from '../../../data/assay-interference-db';
 import { findSeparationRules } from '../../../data/separation-timing-db';
@@ -1137,9 +1138,6 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
   //    «Риски» не покажет цифры от старого курса после его изменения.
   useEffect(() => {
     if (!finalRec || !tzFinalRisk) return;
-    const sig = courseSignature(
-      state.pharma.aas.map(a => ({ id: a.id, dose: Number(a.doseMgWeek) || 0 })),
-    );
     const inp = buildTzInput(state, [
       ...finalRec.subs.map(s => s.substanceId),
       ...(finalRec.procedures || [])
@@ -1147,6 +1145,10 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
         .map(p => p.id),
     ]);
     if (!inp) return;
+    // Подпись — по фактическим препаратам модели, как в «Рисках»:
+    // `pharma.aas` не содержит GLP-1/неизвестных строк курса, и их смена
+    // должна отвергать снапшот, а не выдавать старые цифры за живые.
+    const sig = tzDrugListSignature(inp.drugs || []);
     writeCalcSnapshot(inp, sig);
     try {
       localStorage.setItem(SUPPORT_RISK_KEY, JSON.stringify({

@@ -12,8 +12,8 @@ import { render, fireEvent } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { RISK_LAB_MARKERS } from '../../../../engines/risk-engine-tz-spec';
-import { writeCalcSnapshot, courseSignature } from '../../../../engines/tz-snapshot';
-import { deriveCourseLinkPatch } from '../../Calculator/calc-course-link';
+import { writeCalcSnapshot } from '../../../../engines/tz-snapshot';
+import { courseToTzDrugs, tzDrugListSignature } from '../../../../engines/risk-course-drug';
 
 const courseBox: { current: any[] } = { current: [] };
 const labsBox: { current: any[] } = { current: [] };
@@ -29,9 +29,8 @@ vi.mock('../../../../core/data-link', () => ({
 import { RiskSpecMethod } from '../RiskSpecMethod';
 
 const KNOWN = { id: '1', substanceId: 'test_enan', doseValue: 500, frequency: '2x/wk', startWeek: 1, endWeek: 12 };
-// Подпись — той же формулой, что пишет Calc.mapper (doseMgWeek = доза × частота).
-const knownSignature = () =>
-  courseSignature((deriveCourseLinkPatch([KNOWN] as any)?.aas || []).map((a) => ({ id: a.id, dose: a.doseMgWeek })));
+// Подпись — по фактическому списку модели (канон + TZ-доза), как в Calc.mapper.
+const knownSignature = () => tzDrugListSignature(courseToTzDrugs([KNOWN] as any));
 const UNKNOWN = {
   id: '2',
   substanceId: 'unknown_peptide_xyz',

@@ -2,10 +2,12 @@
 // Раньше логика была продублирована в AutoCalculator (эффект монтирования и «Фарма курс»);
 // чистая функция покрыта юнит-тестами, оба пути дают одинаковый патч.
 import { PHARMA_DB } from '../../../core/pharma-database';
+import { classifyCourseDrug, courseEntryTzDose } from '../../../engines/risk-course-drug';
 
 export interface CourseLinkedEntry {
   substanceId: string;
   doseValue?: number | string;
+  doseUnit?: string;
   frequency?: number | string;
   startWeek?: number;
   endWeek?: number;
@@ -64,7 +66,10 @@ export function courseFrequency(value: unknown): number {
 
 /**
  * Единый маппер курса. null — нет валидных записей (пустой/битый список).
- * Доза AAS — мг/нед (доза × частота); недели клампятся ≥1 (UI и так не даёт start≥end).
+ * Доза — каноническая TZ-доза строки (`courseEntryTzDose`): недельная для
+ * AAS/GLP-1, суточная для GH/инсулина/клёна/T3/SARM/ПКТ; легаси-строка без
+ * единицы и частоты остаётся сырой. Недели клампятся ≥1 (UI и так не даёт
+ * start≥end).
  */
 export function deriveCourseLinkPatch(courseLinked: CourseLinkedEntry[] | undefined | null): CourseLinkPatch | null {
   if (!Array.isArray(courseLinked) || courseLinked.length === 0) return null;
@@ -75,13 +80,16 @@ export function deriveCourseLinkPatch(courseLinked: CourseLinkedEntry[] | undefi
       if (ph?.class && AAS_CLASSES.includes(ph.class)) return true;
       return EXTRA_IDS.has(c.substanceId.toLowerCase());
     })
-    .map(c => ({
-      id: c.substanceId,
-      doseMgWeek: (Number(c.doseValue) || 0) * courseFrequency(c.frequency),
-      weeks: Math.max(1, (Number(c.endWeek) || 12) - (Number(c.startWeek) || 0)),
-      startWeek: Number(c.startWeek) || 1,
-      endWeek: Number(c.endWeek) || 12,
-    }));
+    .map(c => {
+      const cls = classifyCourseDrug(c.substanceId).drugClass;
+      return {
+        id: c.substanceId,
+        doseMgWeek: courseEntryTzDose(c.doseValue, c.doseUnit, c.frequency, cls),
+        weeks: Math.max(1, (Number(c.endWeek) || 12) - (Number(c.startWeek) || 0)),
+        startWeek: Number(c.startWeek) || 1,
+        endWeek: Number(c.endWeek) || 12,
+      };
+    });
   if (linkedAas.length === 0) return null;
 
   const ids = new Set(courseLinked.map(c => c.substanceId));
@@ -99,13 +107,16 @@ export function deriveCourseLinkPatch(courseLinked: CourseLinkedEntry[] | undefi
 
   let ghIU = 0, insulinIU = 0, igfMcg = 0, clenMcg = 0, t3Mcg = 0;
   for (const c of courseLinked) {
-    const dose = Number(c.doseValue) || 0;
     const id = c.substanceId;
-    if (id === 'somatropin' || id === 'hgh' || id === 'gh') ghIU += dose;
-    if (INSULIN_IDS.includes(id)) insulinIU += dose;
-    if (id === 'igf1_lr3' || id === 'igf1_des') igfMcg += dose;
-    if (id === 'clenbuterol' || id === 'clen') clenMcg += dose;
-    if (id === 't3' || id === 'liothyronine') t3Mcg += dose;
+    const m = classifyCourseDrug(id);
+    // Тот же канон, что в `buildTzInput` (флаги/дозы попадают в модель как
+    // отдельные препараты): суточная доза строки для своего класса.
+    const day = courseEntryTzDose(c.doseValue, c.doseUnit, c.frequency, m.drugClass);
+    if (m.canon === 'hgh' || id === 'somatropin' || id === 'hgh' || id === 'gh') ghIU += day;
+    if (m.drugClass === 'insulin' || INSULIN_IDS.includes(id)) insulinIU += day;
+    if (m.canon === 'igf1_lr3' || m.canon === 'igf1_des' || id === 'igf1_lr3' || id === 'igf1_des') igfMcg += day;
+    if (m.canon === 'clenbuterol' || id === 'clenbuterol' || id === 'clen') clenMcg += day;
+    if (m.canon === 't3' || id === 't3' || id === 'liothyronine') t3Mcg += day;
   }
 
   return { aas: linkedAas, flags, doses: { ghIU, insulinIU, igfMcg, clenMcg, t3Mcg } };

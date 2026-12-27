@@ -137,7 +137,7 @@ export const DRUG_LAB_TRIGGERS: DrugLabTrigger[] = [
   },
   {
     substanceClass: 'pct_aromatase',
-    substanceIds: ['anastro', 'letrozole'],
+    substanceIds: ['anastro', 'anastrozole', 'letrozole'],
     triggerPD: 'aromatization',
     pdThreshold: -0.9,
     extraLabs: ['E2', 'TT', 'SHBG', 'B12', 'FOL', 'CA', 'ALP'],
@@ -147,7 +147,7 @@ export const DRUG_LAB_TRIGGERS: DrugLabTrigger[] = [
   },
   {
     substanceClass: 'pct_serm',
-    substanceIds: ['clomi', 'tamox'],
+    substanceIds: ['clomi', 'clomiphene', 'tamox', 'tamoxifen'],
     triggerPD: 'hepatotoxicity',
     pdThreshold: 0,
     extraLabs: ['ALT', 'AST', 'GGT', 'LH', 'FSH', 'TT', 'E2'],
@@ -167,7 +167,7 @@ export const DRUG_LAB_TRIGGERS: DrugLabTrigger[] = [
   },
   {
     substanceClass: 'pct_dopamine',
-    substanceIds: ['caberg', 'bromocriptine'],
+    substanceIds: ['caberg', 'cabergoline', 'bromocriptine'],
     triggerPD: 'neuro_toxicity',
     pdThreshold: 0.1,
     extraLabs: ['PRL', 'TSH', 'FT4'],
