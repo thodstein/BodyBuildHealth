@@ -41,7 +41,7 @@ describe('Wave 7 — Quality Dashboard, Exports, Plan Management & Cleanup', () 
   it('auditPlanExercises detects tempoSpec and excludes warmupActivator exercises', () => {
     const plan = basePlan();
     const s0 = plan.weeks[0].sessions[0];
-    const workEx = s0.exercises.find(e => !(e as any).warmupActivator)!;
+    const workEx = s0.exercises.find((e) => !(e as any).warmupActivator)!;
     expect(workEx).toBeTruthy();
 
     (workEx as any).tempoSpec = '3-1-1-0';
@@ -100,16 +100,16 @@ describe('Wave 7 — Quality Dashboard, Exports, Plan Management & Cleanup', () 
   it('compareBBVariants reports added/removed exercises and avg weight delta per week', () => {
     const planA = basePlan();
     const planB = structuredClone(planA);
-    const workEx = planB.weeks[0].sessions[0].exercises.find(e => !(e as any).warmupActivator)!;
+    const workEx = planB.weeks[0].sessions[0].exercises.find((e) => !(e as any).warmupActivator)!;
     workEx.name = 'Новое тестовое упражнение';
-    workEx.workSets = workEx.workSets.map(ws => ({ ...ws, weight: (ws.weight || 50) + 30 }));
+    workEx.workSets = workEx.workSets.map((ws) => ({ ...ws, weight: (ws.weight || 50) + 30 }));
 
     const diff = compareBBVariants(planA, planB);
     expect(diff.length).toBeGreaterThan(0);
     const w1 = diff[0];
     expect(w1.changes).toBeGreaterThan(0);
-    expect(w1.detail.some(d => d.includes('Новое тестовое упражнение'))).toBe(true);
-    expect(w1.detail.some(d => d.includes('Ср. вес'))).toBe(true);
+    expect(w1.detail.some((d) => d.includes('Новое тестовое упражнение'))).toBe(true);
+    expect(w1.detail.some((d) => d.includes('Ср. вес'))).toBe(true);
   });
 
   it('PlanExportCard fixes Толкай/Тяни typo and renders TXT save button', () => {
@@ -131,7 +131,35 @@ describe('Wave 7 — Quality Dashboard, Exports, Plan Management & Cleanup', () 
 
   it('bb-plans-store supports renameBBPlanVariant and exposes QuotaExceededError cleanly', () => {
     const plan = basePlan();
-    const saved = saveBBPlanVariant('Вариант А', plan, { patternId: 'upper_lower_4', patternName: 'Upper/Lower', level: 'intermediate', goal: 'mass', weeks: 4, volumeGoal: 'mav', peds: [], weakPoints: [], focusGroup: '', intensityTechnique: 'none', loadStrategy: 'double_progression', autoDeload: false, deloadType: 'pump', planMode: 'auto' }, { totalSets: 60, avgRir: 2, sessionsPerWeek: 4, muscleCount: 8, mrvMult: 1, qualityScore: 85, phases: ['accumulation'] });
+    const saved = saveBBPlanVariant(
+      'Вариант А',
+      plan,
+      {
+        patternId: 'upper_lower_4',
+        patternName: 'Upper/Lower',
+        level: 'intermediate',
+        goal: 'mass',
+        weeks: 4,
+        volumeGoal: 'mav',
+        peds: [],
+        weakPoints: [],
+        focusGroup: '',
+        intensityTechnique: 'none',
+        loadStrategy: 'double_progression',
+        autoDeload: false,
+        deloadType: 'pump',
+        planMode: 'auto',
+      },
+      {
+        totalSets: 60,
+        avgRir: 2,
+        sessionsPerWeek: 4,
+        muscleCount: 8,
+        mrvMult: 1,
+        qualityScore: 85,
+        phases: ['accumulation'],
+      },
+    );
     expect(saved.length).toBe(1);
     const renamed = renameBBPlanVariant(saved[0].id, 'Вариант Про');
     expect(renamed[0].name).toBe('Вариант Про');
@@ -152,11 +180,11 @@ describe('Wave 7 — Quality Dashboard, Exports, Plan Management & Cleanup', () 
 
   it('buildBBPlanReportText ignores trailing deload when computing progression summary & formats reps accurately', () => {
     const plan = basePlan();
-    const w1Ex = plan.weeks[0].sessions[0].exercises.find(e => e.role === 'primary' && !(e as any).warmupActivator)!;
+    const w1Ex = plan.weeks[0].sessions[0].exercises.find((e) => e.role === 'primary' && !(e as any).warmupActivator)!;
     const wLast = plan.weeks[plan.weeks.length - 1];
     (wLast as any).phase = 'deload';
     (wLast as any).deload = true;
-    const wLastEx = wLast.sessions[0].exercises.find(e => e.name === w1Ex.name);
+    const wLastEx = wLast.sessions[0].exercises.find((e) => e.name === w1Ex.name);
     if (wLastEx && wLastEx.workSets?.[0]) wLastEx.workSets[0].weight = 10; // deload weight drop
     const text = buildBBPlanReportText(plan);
     expect(text).not.toMatch(/↓ ~8\d%/);
@@ -184,18 +212,28 @@ describe('Wave 7 — Quality Dashboard, Exports, Plan Management & Cleanup', () 
   it('calculatePlanSafetyScore evaluates frequency per working week instead of summing days across weeks', () => {
     const singleFreqPlan: any = {
       pattern: { id: 'bro_1', name: 'LowFreq', sessionsPerRotation: 1 },
-      weeks: [1, 2, 3, 4].map(w => ({
+      weeks: [1, 2, 3, 4].map((w) => ({
         week: w,
         phase: 'accumulation',
-        sessions: [{
-          day: w, // different weekday number per week!
-          character: 'сред',
-          exercises: [{ name: 'Сгибания на бицепс', muscle: 'biceps', sets: 3, rir: 2, workSets: [{ reps: 10, weight: 30, rir: 2 }] }],
-        }],
+        sessions: [
+          {
+            day: w, // different weekday number per week!
+            character: 'сред',
+            exercises: [
+              {
+                name: 'Сгибания на бицепс',
+                muscle: 'biceps',
+                sets: 3,
+                rir: 2,
+                workSets: [{ reps: 10, weight: 30, rir: 2 }],
+              },
+            ],
+          },
+        ],
       })),
     };
     const score = calculatePlanSafetyScore(singleFreqPlan);
-    const bicepsFreq = score.details!.frequencyDetails.find(f => f.muscle === 'biceps');
+    const bicepsFreq = score.details!.frequencyDetails.find((f) => f.muscle === 'biceps');
     expect(bicepsFreq).toBeDefined();
     expect(bicepsFreq!.days).toBe(1);
     expect(bicepsFreq!.violation).toBe(true);
@@ -207,6 +245,8 @@ describe('Wave 7 — Quality Dashboard, Exports, Plan Management & Cleanup', () 
     vi.doMock('../../../core/app-platform', () => ({
       isCapacitorNative: () => true,
       isNativeApp: () => true,
+      isDesktopApp: () => false,
+      isWebApp: () => false,
     }));
     vi.doMock('@capacitor/filesystem', () => ({
       Directory: { Documents: 'DOCUMENTS', Cache: 'CACHE', Data: 'DATA' },
@@ -232,7 +272,7 @@ describe('Wave 7 — Quality Dashboard, Exports, Plan Management & Cleanup', () 
     const bridge = await import('../../../core/native-bridge');
     const ok = await bridge.saveTextFile('test-plan.json', '{"hello":"мир"}');
     expect(ok).toBe(true);
-    expect(writeCalls.some(c => c.encoding === 'utf8' && c.directory === 'CACHE')).toBe(true);
+    expect(writeCalls.some((c) => c.encoding === 'utf8' && c.directory === 'CACHE')).toBe(true);
     expect(shareCalls.length).toBe(1);
     expect(shareCalls[0].url).toContain('test-plan.json');
     vi.resetModules();

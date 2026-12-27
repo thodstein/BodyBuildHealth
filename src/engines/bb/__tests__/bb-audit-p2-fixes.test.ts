@@ -61,14 +61,29 @@ describe('P2-6: отчёт качества переживает план без
 describe('P2-5: пустой weeklyVolume не даёт «-Infinity» в тексте валидатора', () => {
   it('сообщение target_volume_deficit остаётся читаемым', () => {
     const plan: any = {
-      weeks: [{ week: 1, sessions: [{ day: 1, exercises: [{ muscle: 'forearms', name: 'Сгибание запястий', sets: 3, rir: 2 }] }] }],
+      weeks: [
+        {
+          week: 1,
+          sessions: [{ day: 1, exercises: [{ muscle: 'forearms', name: 'Сгибание запястий', sets: 3, rir: 2 }] }],
+        },
+      ],
       volumeTargets: {
-        forearms: { muscle: 'forearms', frequency: 2, mev: 6, mav: 10, mrv: 14, targetSets: 6, minSetsPerSession: 2, maxSetsPerSession: 4, rationale: [] },
+        forearms: {
+          muscle: 'forearms',
+          frequency: 2,
+          mev: 6,
+          mav: 10,
+          mrv: 14,
+          targetSets: 6,
+          minSetsPerSession: 2,
+          maxSetsPerSession: 4,
+          rationale: [],
+        },
       },
       weeklyVolume: {},
     };
     const result = validateBBPlan(plan, { level: 'intermediate' });
-    const deficit = result.issues.filter(i => i.code === 'target_volume_deficit');
+    const deficit = result.issues.filter((i) => i.code === 'target_volume_deficit');
     expect(deficit.length).toBeGreaterThan(0);
     for (const issue of deficit) {
       expect(issue.message).not.toMatch(/Infinity|NaN/);
@@ -77,11 +92,18 @@ describe('P2-5: пустой weeklyVolume не даёт «-Infinity» в тек�
 });
 
 describe('P2-1 (финализация): головки дельт делят общий лимит «плечи»', () => {
-  const ex = (muscle: string, name: string, weight: number) => ({
-    muscle, name, exerciseName: name, role: 'accessory' as const, character: 'памп' as const,
-    sets: 3, repsRange: [12, 15] as [number, number], rir: 2,
-    workSets: [{ reps: 12, rir: 2, weight }],
-  } as any);
+  const ex = (muscle: string, name: string, weight: number) =>
+    ({
+      muscle,
+      name,
+      exerciseName: name,
+      role: 'accessory' as const,
+      character: 'памп' as const,
+      sets: 3,
+      repsRange: [12, 15] as [number, number],
+      rir: 2,
+      workSets: [{ reps: 12, rir: 2, weight }],
+    }) as any;
 
   it('шесть упражнений на дельты (2 головки × 2 + 2 «плечи») срезаются до общего капа', () => {
     const list = [
@@ -98,9 +120,7 @@ describe('P2-1 (финализация): головки дельт делят о
   });
 
   it('свой лимит на головку сохранён (не больше 2 на delt_mid)', () => {
-    const list = [
-      ex('delt_mid', 'Махи 1', 10), ex('delt_mid', 'Махи 2', 9), ex('delt_mid', 'Махи 3', 8),
-    ];
+    const list = [ex('delt_mid', 'Махи 1', 10), ex('delt_mid', 'Махи 2', 9), ex('delt_mid', 'Махи 3', 8)];
     const kept = capExercisesPerMuscle(list);
     expect(kept.filter((e: any) => e.muscle === 'delt_mid')).toHaveLength(2);
   });
@@ -118,10 +138,11 @@ describe('P2-2: добивка дельт не выходит за лимит у
 
 describe('P2-1 (ядро): auto-MEV-feeder не добивает разгрузочные недели', () => {
   const isDeload = (w: any) => String(w?.phase || '').toLowerCase() === 'deload' || !!w?.deload;
-  const feedersOf = (weeks: any[]) => weeks
-    .flatMap((w: any) => w.sessions || [])
-    .flatMap((s: any) => s.exercises || [])
-    .filter((e: any) => /auto-mev-feeder/i.test(String(e.comment || '')));
+  const feedersOf = (weeks: any[]) =>
+    weeks
+      .flatMap((w: any) => w.sessions || [])
+      .flatMap((s: any) => s.exercises || [])
+      .filter((e: any) => /auto-mev-feeder/i.test(String(e.comment || '')));
 
   it('в deload-неделе нет feeder-упражнений, в рабочих неделях — есть', () => {
     const plan = buildBBPlan(makeInput({ patternId: 'bro_5', weeks: 8 })) as any;
@@ -138,8 +159,10 @@ describe('P2-1 (ядро): auto-MEV-feeder не добивает разгруз�
 // не-enhanced уровне понижается до 'standard' — значит и добивка мышц дня
 // (гарантия рук по дню) должна работать, как в обычном плане.
 describe('P2-2 (ядро): понижённая схема объёма не выключает добивку мышц дня', () => {
-  const shape = (plan: any) => (plan.weeks || []).map((w: any) => (w.sessions || []).map((s: any) =>
-    (s.exercises || []).map((e: any) => `${e.muscle}|${e.name}|${e.sets}`)));
+  const shape = (plan: any) =>
+    (plan.weeks || []).map((w: any) =>
+      (w.sessions || []).map((s: any) => (s.exercises || []).map((e: any) => `${e.muscle}|${e.name}|${e.sets}`)),
+    );
 
   it('fst7 при intermediate понижается до standard и даёт тот же состав, что явный standard', () => {
     const downgraded = buildBBPlan(makeInput({ volumeScheme: 'fst7', weeks: 4 })) as any;
@@ -156,25 +179,42 @@ describe('P2-2 (ядро): понижённая схема объёма не в�
 // а прогрессия/cap-adjust считают его от workMax.
 describe('P2-3 (ядро): эксцентрика не выводит вес за рабочий максимум', () => {
   const WM: Record<string, number> = {
-    chest: 100, back: 120, quads: 140, hamstrings: 100, glutes: 120, shoulders: 70,
-    biceps: 50, triceps: 60, forearms: 35, calves: 80, abs: 40,
+    chest: 100,
+    back: 120,
+    quads: 140,
+    hamstrings: 100,
+    glutes: 120,
+    shoulders: 70,
+    biceps: 50,
+    triceps: 60,
+    forearms: 35,
+    calves: 80,
+    abs: 40,
   };
 
   for (const patternId of ['bro_5', 'upper_lower_4']) {
     it(`${patternId}: ни один primary не тяжелее workMax мышцы при eccentricMult 1.5`, () => {
-      const plan = buildBBPlan(makeInput({
-        patternId, weeks: 12, level: 'enhanced', trainingYears: 4, eccentricMult: 1.5,
-      })) as any;
+      const plan = buildBBPlan(
+        makeInput({
+          patternId,
+          weeks: 12,
+          level: 'enhanced',
+          trainingYears: 4,
+          eccentricMult: 1.5,
+        }),
+      ) as any;
       const over: string[] = [];
       let maxRatio = 0;
-      for (const w of plan.weeks) for (const s of w.sessions) for (const e of s.exercises) {
-        if (e.role !== 'primary') continue;
-        const wm = WM[e.muscle];
-        if (!wm) continue;
-        const wt = Number(e.workSets?.[0]?.weight ?? 0);
-        maxRatio = Math.max(maxRatio, wt / wm);
-        if (wt > wm + 0.001) over.push(`w${w.week} ${e.muscle} ${e.name}: ${wt} > ${wm}`);
-      }
+      for (const w of plan.weeks)
+        for (const s of w.sessions)
+          for (const e of s.exercises) {
+            if (e.role !== 'primary') continue;
+            const wm = WM[e.muscle];
+            if (!wm) continue;
+            const wt = Number(e.workSets?.[0]?.weight ?? 0);
+            maxRatio = Math.max(maxRatio, wt / wm);
+            if (wt > wm + 0.001) over.push(`w${w.week} ${e.muscle} ${e.name}: ${wt} > ${wm}`);
+          }
       expect(over).toEqual([]);
       // Надбавка реально применялась: без неё вес держится ~0.6-0.75 от максимума.
       expect(maxRatio).toBeGreaterThan(0.95);
@@ -201,8 +241,14 @@ describe('P2-4 (ядро): макроцикл обновляет фазу нед
   it('фаза каждой недели соответствует своему блоку', () => {
     const p = applied();
     expect(p.weeks.map((w: any) => w.phase)).toEqual([
-      'accumulation', 'accumulation', 'accumulation', 'accumulation',
-      'peaking', 'peaking', 'peaking', 'deload',
+      'accumulation',
+      'accumulation',
+      'accumulation',
+      'accumulation',
+      'peaking',
+      'peaking',
+      'peaking',
+      'deload',
     ]);
     expect(p.weeks[7].deload).toBe(true);
   });
@@ -228,7 +274,10 @@ describe('P2-4 (ядро): макроцикл обновляет фазу нед
 describe('P2-7 (ядро): auto-MEV-feeder добивает точно и по своей неделе', () => {
   it('не перебирает MEV и считает разрыв по каждой неделе', () => {
     const plan = buildBBPlan(makeInput({ patternId: 'bro_5', weeks: 8 })) as any;
-    const groups = new Map<string, { muscle: string; week: number; before: number; mev: number; sets: number; added: number }>();
+    const groups = new Map<
+      string,
+      { muscle: string; week: number; before: number; mev: number; sets: number; added: number }
+    >();
     for (const w of plan.weeks) {
       for (const e of (w.sessions || []).flatMap((s: any) => s.exercises || [])) {
         if (!/Auto-MEV-feeder/i.test(String(e.comment || ''))) continue;
@@ -242,7 +291,10 @@ describe('P2-7 (ядро): auto-MEV-feeder добивает точно и по �
         const key = `${w.week}|${muscle}`;
         const g = groups.get(key) || { muscle, week: Number(w.week), before: -1, mev: -1, sets: 0, added: 0 };
         const mm = /недельный объём (\d+) < MEV (\d+)/.exec(String(e.comment));
-        if (mm) { g.before = Number(mm[1]); g.mev = Number(mm[2]); }
+        if (mm) {
+          g.before = Number(mm[1]);
+          g.mev = Number(mm[2]);
+        }
         g.sets += Number(e.sets) || 0;
         // Сеты, которые добавил САМ фидер, — из его комментария («N×15-20»).
         // `e.sets` для этой инварианты не годится: поздние проходы (минимумы
@@ -259,22 +311,27 @@ describe('P2-7 (ядро): auto-MEV-feeder добивает точно и по �
     for (const g of list) {
       expect(g.mev, `MEV в комментарии фидера ${g.muscle}/w${g.week}`).toBeGreaterThan(0);
       expect(g.added, `фидер не пишет число сетов ${g.muscle}/w${g.week}`).toBeGreaterThan(0);
-      expect(g.before + g.added, `${g.muscle} w${g.week}: ${g.before}+${g.added} vs MEV ${g.mev}`)
-        .toBeLessThanOrEqual(g.mev);
+      expect(g.before + g.added, `${g.muscle} w${g.week}: ${g.before}+${g.added} vs MEV ${g.mev}`).toBeLessThanOrEqual(
+        g.mev,
+      );
     }
     // Если бы разрыв брался из первой недели, число фидер-сетов было бы одинаковым
     // во всех неделях мезо (проверяем на сплите с разными разрывами по неделям).
-    const ulPlan = buildBBPlan(makeInput({ patternId: 'upper_lower_4', weeks: 8 })) as any;
+    // 2026-12-27: после наполнения `comments` в каталоге выбор упражнений для
+    // upper_lower_4 изменился и разрывы по неделям совпали (все фидеры по 2 сета);
+    // инвариант проверяем на push_pull_2 — там разрывы по неделям по-прежнему разные.
+    const ppPlan = buildBBPlan(makeInput({ patternId: 'push_pull_2', weeks: 8 })) as any;
     const byMuscle = new Map<string, Set<number>>();
-    for (const w of ulPlan.weeks || []) {
-      for (const s of w.sessions || []) for (const e of s.exercises || []) {
-        if (!/Auto-MEV-feeder/i.test(String(e.comment || ''))) continue;
-        const st = byMuscle.get(e.muscle) || new Set<number>();
-        st.add(Number(e.sets) || 0);
-        byMuscle.set(e.muscle, st);
-      }
+    for (const w of ppPlan.weeks || []) {
+      for (const s of w.sessions || [])
+        for (const e of s.exercises || []) {
+          if (!/Auto-MEV-feeder/i.test(String(e.comment || ''))) continue;
+          const st = byMuscle.get(e.muscle) || new Set<number>();
+          st.add(Number(e.sets) || 0);
+          byMuscle.set(e.muscle, st);
+        }
     }
-    expect([...byMuscle.values()].some(s => s.size > 1)).toBe(true);
+    expect([...byMuscle.values()].some((s) => s.size > 1)).toBe(true);
   });
 });
 
@@ -297,11 +354,11 @@ describe('P2-9 (ядро): лабораторные предупреждения
 
   it('при сниженном MRV и предупреждения, и строка коррекции на месте и не дублируются', () => {
     const plan = buildBBPlan(makeInput({ labMrvMultiplier: 0.85, labWarnings: LAB, labIntensityNote: NOTE })) as any;
-    const lines = ((plan.rationale || []) as string[]);
+    const lines = (plan.rationale || []) as string[];
     const text = lines.join('\n');
     expect(text).toContain('Лабораторная коррекция: MRV ×0.85');
-    expect(lines.filter(l => l.includes(LAB[0])).length).toBe(1);
-    expect(lines.filter(l => l.includes('Интенсивность:')).length).toBe(1);
+    expect(lines.filter((l) => l.includes(LAB[0])).length).toBe(1);
+    expect(lines.filter((l) => l.includes('Интенсивность:')).length).toBe(1);
   });
 });
 
@@ -334,7 +391,9 @@ describe('P2-7 (финализация): финальный кап/порядо�
             for (const e of working) {
               const m = String(e.muscle);
               if (m !== last && seen.has(m)) {
-                throw new Error(`${patternId} нед.${w.week} ${s.sessionTag}: мышца ${m} разорвана (порядок: ${working.map((x: any) => x.muscle).join(',')})`);
+                throw new Error(
+                  `${patternId} нед.${w.week} ${s.sessionTag}: мышца ${m} разорвана (порядок: ${working.map((x: any) => x.muscle).join(',')})`,
+                );
               }
               seen.add(m);
               last = m;
@@ -351,11 +410,25 @@ describe('P2-7 (финализация): финальный кап/порядо�
 // (двойная добивка), а средняя/задняя дельта не имели своего минимума. Теперь головка
 // определяется по ИМЕНИ упражнения (bbShoulderHeadOf) и добивается до своего MEV.
 describe('P2-8 (ядро): добивка плеч идёт по ГОЛОВКАМ и только в свободное место дня', () => {
-  const WM = { chest: 100, back: 120, shoulders: 60, biceps: 50, triceps: 60, quads: 140, hamstrings: 100, glutes: 140, calves: 80, abs: 60, traps: 80, forearms: 40 };
+  const WM = {
+    chest: 100,
+    back: 120,
+    shoulders: 60,
+    biceps: 50,
+    triceps: 60,
+    quads: 140,
+    hamstrings: 100,
+    glutes: 140,
+    calves: 80,
+    abs: 60,
+    traps: 80,
+    forearms: 40,
+  };
   const PED = { pedDoses: { AAS: 500 }, courseIntensity: 'moderate' as const };
-  const feedersFor = (plan: any, target: RegExp) => (plan.weeks || [])
-    .flatMap((w: any) => (w.sessions || []).flatMap((s: any) => (s.exercises || [])))
-    .filter((e: any) => /Auto-MEV-feeder/i.test(String(e.comment || '')) && target.test(String(e.comment || '')));
+  const feedersFor = (plan: any, target: RegExp) =>
+    (plan.weeks || [])
+      .flatMap((w: any) => (w.sessions || []).flatMap((s: any) => s.exercises || []))
+      .filter((e: any) => /Auto-MEV-feeder/i.test(String(e.comment || '')) && target.test(String(e.comment || '')));
 
   it('ppl_6: группа «плечи» накормлена пучками — группового фидера нет, добита головка', () => {
     const p: any = buildBBPlan(makeInput({ patternId: 'ppl_6', level: 'intermediate', weeks: 1 }));
@@ -385,7 +458,15 @@ describe('P2-8 (ядро): добивка плеч идёт по ГОЛОВКА�
   });
 
   it('upper_lower_4 enhanced: в переполненный день добивка головки не входит', () => {
-    const p: any = buildBBPlan({ patternId: 'upper_lower_4', level: 'enhanced', trainingYears: 6, goal: 'mass', weeks: 1, workMax: WM, ...PED });
+    const p: any = buildBBPlan({
+      patternId: 'upper_lower_4',
+      level: 'enhanced',
+      trainingYears: 6,
+      goal: 'mass',
+      weeks: 1,
+      workMax: WM,
+      ...PED,
+    });
     // Дни Upper заполнены (15 упражнений / 37 сетов, кап группы плеч занят): добивка
     // головки не входит — иначе её 2 сета вытесняли чужую работу (замер при собственной
     // метке головки: пресс 13→10, спина 35→31, guard-бюджет 79→85).
@@ -404,35 +485,53 @@ describe('P2-3 (валидация): safety-ремонт не зависит о�
   const EQ = ['dumbbell', 'machine', 'cable', 'bodyweight'];
   const planWithBarbell = (): any => ({
     pattern: {} as any,
-    weeks: [{
-      week: 1,
-      sessions: [{
-        day: 1, weekOffset: 1, character: 'тяж', sessionTag: 'Upper',
-        exercises: [
+    weeks: [
+      {
+        week: 1,
+        sessions: [
           {
-            muscle: 'chest', name: 'Жим штанги лёжа', role: 'primary', character: 'тяж',
-            sets: 4, repsRange: [6, 8], rir: 2,
-            workSets: Array.from({ length: 4 }, () => ({ reps: 8, rir: 2, weight: 80 })),
-          },
-          {
-            muscle: 'back', name: 'Тяга штанги в наклоне', role: 'accessory', character: 'тяж',
-            sets: 3, repsRange: [8, 10], rir: 2,
-            workSets: Array.from({ length: 3 }, () => ({ reps: 10, rir: 2, weight: 60 })),
+            day: 1,
+            weekOffset: 1,
+            character: 'тяж',
+            sessionTag: 'Upper',
+            exercises: [
+              {
+                muscle: 'chest',
+                name: 'Жим штанги лёжа',
+                role: 'primary',
+                character: 'тяж',
+                sets: 4,
+                repsRange: [6, 8],
+                rir: 2,
+                workSets: Array.from({ length: 4 }, () => ({ reps: 8, rir: 2, weight: 80 })),
+              },
+              {
+                muscle: 'back',
+                name: 'Тяга штанги в наклоне',
+                role: 'accessory',
+                character: 'тяж',
+                sets: 3,
+                repsRange: [8, 10],
+                rir: 2,
+                workSets: Array.from({ length: 3 }, () => ({ reps: 10, rir: 2, weight: 60 })),
+              },
+            ],
           },
         ],
-      }],
-    }],
-    rotationMuscleVolume: {}, rationale: [],
+      },
+    ],
+    rotationMuscleVolume: {},
+    rationale: [],
   });
 
   for (const reorder of [true, false]) {
     it(`штанга без оборудования заменяется доступным вариантом (reorder=${reorder})`, () => {
       const result: any = finalizeBBPlan(planWithBarbell(), { equipment: EQ, level: 'intermediate', reorder });
       const exs: any[] = result.weeks[0].sessions[0].exercises;
-      const barbell = exs.filter(e => /штанг|barbell|гриф/i.test(String(e.name || '')));
+      const barbell = exs.filter((e) => /штанг|barbell|гриф/i.test(String(e.name || '')));
       expect(barbell, 'упражнения со штангой остались в плане').toHaveLength(0);
       // Ремонт прошёл именно штатным проходом, а не побочной заменой.
-      expect(exs.some(e => /Safety repair/.test(String(e.comment || '')))).toBe(true);
+      expect(exs.some((e) => /Safety repair/.test(String(e.comment || '')))).toBe(true);
       const errors = (result.validation?.issues || []).filter((i: any) => i.level === 'error').map((i: any) => i.code);
       expect(errors).not.toContain('equipment_restriction_violation');
     });
