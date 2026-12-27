@@ -341,13 +341,15 @@ export function runTimeSeriesSimulation(
 
       // Step organ state with damage/recovery
       const newState = {
+        // noiseCV — коэффициент вариации шума: амплитуда sigma·noiseCV (0 — без шума).
         acute: Math.max(0, Math.min(1,
           prev.acute + (dmg.acute - params.rBase * prev.acute) * dt +
-          (noiseCV > 0 ? sampleNormal() * params.sigma * Math.sqrt(dt) : 0)
+          (noiseCV > 0 ? sampleNormal() * params.sigma * noiseCV * Math.sqrt(dt) : 0)
         )),
+        // Хроническое восстановление пропорционально состоянию (rBase·S), а не (1−S).
         chronic: Math.max(0, Math.min(1,
-          prev.chronic + (dmg.chronic - params.rBase * (1 - prev.chronic)) * dt +
-          (noiseCV > 0 ? sampleNormal() * params.sigma * 0.5 * Math.sqrt(dt) : 0)
+          prev.chronic + (dmg.chronic - params.rBase * prev.chronic) * dt +
+          (noiseCV > 0 ? sampleNormal() * params.sigma * noiseCV * 0.5 * Math.sqrt(dt) : 0)
         )),
         fibrosis: Math.max(0, prev.fibrosis + 0.05 * dmg.chronic * dt),
         composite: 0, cumRisk: 0, hazard: 0, pEvent: 0,
@@ -435,7 +437,9 @@ export function runMonteCarlo(input: MCScenarioInput): MCScenarioResult[] {
         concentrations[subId] = pkResult.concentrations;
       }
     }
-    const ts = runTimeSeriesSimulation(perturbedInput, pkResults, days, 1, 0);
+    // noiseCV>0 включает шум органной динамики (амплитуда sigma·noiseScale) в каждом сценарии:
+    // неопределённость МК охватывает и органные траектории, не только входные z и PK.
+    const ts = runTimeSeriesSimulation(perturbedInput, pkResults, days, 1, noiseScale);
     const stazhMult = stazhChronicMultiplier(organInput.Stazh_life, organInput.Stazh_cont, organInput.Inflamm_core);
     const organKeys = Object.keys(ts.organStates);
     const organCumRisks: Record<string, number> = {};

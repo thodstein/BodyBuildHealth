@@ -36,12 +36,12 @@ function writeTodayWaterMl(todayIso: string, nextMl: number): void {
 }
 
 const NUTRITION_FACTOR_LABELS: Record<string, { label: string; desc: string; good: boolean }> = {
-  renal_protein: { label: '🫘 Белок → Почки', desc: 'Слишком высокий белок усиливает нагрузку при почечных рисках', good: false },
-  cardio_fiber: { label: '❤️ Клетчатка → Сердце', desc: 'Низкая клетчатка ухудшает липидный профиль и кардиориск', good: false },
+  renal_protein: { label: '🫘 Белок → Почки', desc: 'Слишком высокий белок повышает нагрузку в модели почек (эвристика)', good: false },
+  cardio_fiber: { label: '❤️ Клетчатка → Сердце', desc: 'Низкая клетчатка ухудшает липидный профиль (множитель индекса модели)', good: false },
   cardio_omega3: { label: '🐟 Омега-3 → Сердце', desc: 'Достаточный EPA/DHA снижает воспаление и триглицериды', good: true },
   neuro_omega3: { label: '🧠 Омега-3 → Нервная система', desc: 'DHA поддерживает нейромембраны и восстановление', good: true },
   cardio_sodium: { label: '🧂 Натрий → Давление', desc: 'Избыточный натрий повышает нагрузку на давление', good: false },
-  cardio_potassium: { label: '🥔 Калий → Давление', desc: 'Достаточный калий смягчает натрий-зависимый кардиориск', good: true },
+  cardio_potassium: { label: '🥔 Калий → Давление', desc: 'Достаточный калий смягчает натрий-зависимую нагрузку (множитель индекса модели)', good: true },
 };
 
 export const NutritionOverview: React.FC<{
@@ -441,9 +441,9 @@ export const NutritionOverview: React.FC<{
 
       {/* V7 Nutrition Risk Factors */}
       <div className="card" style={{ marginBottom: 12 }}>
-        <h3 style={{ margin: '0 0 8px 0' }}>🔬 Влияние питания на риски (V7)</h3>
+        <h3 style={{ margin: '0 0 8px 0' }}>🔬 Влияние питания на индекс V7 (эвристика)</h3>
         <p style={{ fontSize: 11, color: 'var(--text-dim)', margin: '0 0 10px 0' }}>
-          Как ваши параметры питания влияют на риск-расчёт в V7 движке. Коэффициент выше 1.0 = усиление риска, ниже 1.0 = снижение.
+          Множитель питания в механистической модели V7 (усл. ед. индекса, не вероятность и не диагноз). Коэффициент выше 1.0 повышает индекс модели, ниже 1.0 — снижает.
         </p>
         <div style={{ display: 'grid', gap: 6 }}>
           {Object.entries(v7Factors).map(([key, factor]) => {

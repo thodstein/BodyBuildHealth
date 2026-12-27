@@ -76,10 +76,9 @@ export interface V7RiskInput {
   sex?: 'male' | 'female';
 }
 
+/** Детерминированная сводка органа без синтетических квантилей (реальные p5/p95 — только у МК в MCAggregateResult). */
 export interface V7OrganSummary {
   meanS: number;
-  p5S: number;
-  p95S: number;
   meanCumRisk: number;
   meanPEvent: number;
   acute: number;
@@ -446,8 +445,6 @@ export function runV7Simulation(input: V7RiskInput): V7RiskResult {
     const orgFibrosis = nSteady > 0 ? Math.min(1, (sumFibrosis / nSteady) * ORGAN_CALIBRATION) : 0;
     organSummary[key] = {
       meanS: orgMean,
-      p5S: orgMean * 0.85,
-      p95S: Math.min(1, orgMean * 1.15),
       meanCumRisk: nSteady > 0 ? sumCumRisk / nSteady : 0,
       meanPEvent: nSteady > 0 ? sumPEvent / nSteady : 0,
       acute: orgAcute,

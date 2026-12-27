@@ -31,7 +31,7 @@ const resultWith = (unmodeledDrugs: string[]) =>
   }) as any;
 
 describe('V7RiskDisplay: неучтённые вещества', () => {
-  it('показывает role=alert с названием вещества и предупреждением «риск не рассчитан»', () => {
+  it('показывает role=alert с названием вещества и предупреждением «индекс не рассчитан»', () => {
     const { getByRole } = render(
       <V7RiskDisplay result={resultWith(['trest_acet'])} organWeek={0} onWeekChange={() => {}} />,
     );
@@ -39,6 +39,8 @@ describe('V7RiskDisplay: неучтённые вещества', () => {
     expect(alert.textContent).toContain('Не учтено в модели V7');
     expect(alert.textContent).toContain(PHARMA_DB.trest_acet.name);
     expect(alert.textContent).toContain('не рассчитан');
+    expect(alert.textContent).toContain('в индекс V7');
+    expect(alert.textContent).not.toMatch(/риск/i);
   });
 
   it('без unmodeledDrugs баннера нет', () => {
@@ -48,7 +50,7 @@ describe('V7RiskDisplay: неучтённые вещества', () => {
 
   it('сводные экраны RiskScreen (лендинг МК и «Другие методы») тоже рендерят баннер', () => {
     const src = readFileSync(resolve(process.cwd(), 'src/ui/screens/RiskScreen.tsx'), 'utf8');
-    expect(src).toContain("import { V7RiskDisplay, V7UnmodeledBanner } from './RiskScreen_parts/V7RiskDisplay'");
+    expect(src).toMatch(/import \{[^}]*\bV7RiskDisplay\b[^}]*\bV7UnmodeledBanner\b[^}]*\} from '\.\/RiskScreen_parts\/V7RiskDisplay'/);
     expect((src.match(/<V7UnmodeledBanner /g) || []).length).toBeGreaterThanOrEqual(2);
     expect(src).toContain('v7Result?.matrix');
   });

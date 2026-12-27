@@ -1,7 +1,8 @@
 /**
  * V7OrganMechanisms.test.tsx — guard: механизмы органа в V7RiskDisplay
  * (organSummary.*.mechanisms — массив Object.values, idx 0-based) не должны
- * сдвигаться на 1: первый механизм с P_net 0.2 → 20% и свой название.
+ * сдвигаться на 1: первый механизм с P_net 0.2 → 20 усл. ед. и своё название.
+ * V7 — эвристический индекс в усл. ед., значения не показываются в процентах.
  */
 import { describe, expect, it, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
@@ -37,13 +38,16 @@ const RESULT = {
 } as any;
 
 describe('V7RiskDisplay organ mechanisms', () => {
-  it('первый и второй механизмы показываются с правильными именами и процентами', () => {
+  it('первый и второй механизмы показываются с правильными именами и значениями в усл. ед.', () => {
     const { container, getByText } = render(<V7RiskDisplay result={RESULT} organWeek={0} onWeekChange={() => {}} />);
     fireEvent.click(getByText(/Сердце/));
-    const txt = container.textContent ?? '';
+    const organ = container.querySelector('[data-v7-organ="heart"]');
+    expect(organ).toBeTruthy();
+    const txt = organ?.textContent ?? '';
     expect(txt).toContain(MECHANISM_NAMES.cardio[1]);
     expect(txt).toContain(MECHANISM_NAMES.cardio[2]);
-    expect(txt).toContain('20%');
-    expect(txt).toContain('40%');
+    expect(txt).toContain('сырой 30 · с поддержкой 20 усл. ед.');
+    expect(txt).toContain('сырой 50 · с поддержкой 40 усл. ед.');
+    expect(txt).not.toContain('%');
   });
 });

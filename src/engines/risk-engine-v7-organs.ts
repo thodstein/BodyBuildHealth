@@ -480,6 +480,11 @@ export interface AllOrgansResult {
   reproductive: OrganModuleResult;
 }
 
+/**
+ * Веса механизмов УРОВНЯ 1 — агрегация damage внутри органной simulation-модели.
+ * Это отдельная таблица от MECH_WEIGHTS матрицы (уровень 2, другая структура
+ * механизмов): не объединять и не путать.
+ */
 export function computeAllOrgans(inp: OrganInput): AllOrgansResult {
   return {
     heart:          makeResult('heart','Сердце',HEART_P,computeHeart(inp),{1:0.15,2:0.15,3:0.10,4:0.12,5:0.13,6:0.12,7:0.23}),

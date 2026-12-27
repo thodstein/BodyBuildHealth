@@ -79,8 +79,6 @@ export interface V7SimulationResult {
   meanPEvent: number;
   organSummary: Record<string, {
     meanS: number;
-    p5S: number;
-    p95S: number;
     meanCumRisk: number;
     meanPEvent: number;
     acute: number;
@@ -211,7 +209,9 @@ export function stepOrganChronic(
   sigma: number,
   z: number
 ): number {
-  const recovery = rChronic * (1 - stateChronic);
+  // Пропорциональный распад от текущего состояния: rChronic·s. Прежняя форма
+  // rChronic·(1−s) при малом s прибавляла «восстановление», а при s=1 не давала распада.
+  const recovery = rChronic * stateChronic;
   const noise = sigma * z;
   return Math.max(0, Math.min(1, stateChronic + (damageChronic - recovery) + noise));
 }
@@ -286,7 +286,7 @@ export const DEFAULT_MC_CONFIG: MCRunConfig = {
   nScenarios: 50,
   nDays: 84,            // 12 weeks
   dt: 1,
-  noiseCV: 0.10,
+  noiseCV: 0.15,
 };
 
 // --- 8. Lab Factor with trends ---
@@ -387,11 +387,16 @@ export function adaptiveRecovery(
 
 // --- 13. Global Risk Aggregation ---
 
-/** Единые веса органов V7 (детерминированный расчёт, недельный график, Монте-Карло). */
+/**
+ * Единые веса органов V7 (детерминированный расчёт, недельный график, Монте-Карло).
+ * Нормировано к сумме 1.00: musculoskeletal 0.05→0.06 и neuro_toxicity 0.12→0.13
+ * (к прежней сумме 0.98). Это эвристическое распределение исследовательского
+ * индекса, а не вероятности.
+ */
 export const V7_ORGAN_WEIGHTS: Record<string, number> = {
   heart: 0.14, vessels: 0.09, liver: 0.14, kidney: 0.09,
   blood: 0.05, endocrine: 0.08, metabolic: 0.07, ghigf: 0.04,
-  ins_axis: 0.06, musculoskeletal: 0.05, neuro_toxicity: 0.12, reproductive: 0.05,
+  ins_axis: 0.06, musculoskeletal: 0.06, neuro_toxicity: 0.13, reproductive: 0.05,
 };
 /** Калибровка кумулятивного organ-риска (одинаковая в детерминированном и MC расчётах). */
 export const V7_ORGAN_CALIBRATION = 3.0;
@@ -564,6 +569,19 @@ export const MODE_MULTIPLIERS: Record<ProtocolMode, Record<string, Record<number
   },
 };
 
+// Имена систем в матрице (cardio/hepatic/renal/blood) отличаются от ключей
+// MODE_MULTIPLIERS (heart/liver/kidney/hematologic): алиасы применяют те же
+// множители режима, что и органный слой. Нет записи (например, musculoskeletal
+// в таблице режимов не описан) → нейтральный множитель 1.0.
+const MODE_SYSTEM_ALIAS: Record<string, string> = {
+  cardio: 'heart',
+  hepatic: 'liver',
+  renal: 'kidney',
+  blood: 'hematologic',
+};
+
 export function getModeMultiplier(mode: ProtocolMode, organ: string, mechIdx: number): number {
-  return MODE_MULTIPLIERS[mode]?.[organ]?.[mechIdx] ?? 1.0;
+  const direct = MODE_MULTIPLIERS[mode]?.[organ];
+  const table = direct ?? MODE_MULTIPLIERS[mode]?.[MODE_SYSTEM_ALIAS[organ] ?? organ];
+  return table?.[mechIdx] ?? 1.0;
 }

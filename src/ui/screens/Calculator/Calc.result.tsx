@@ -21,6 +21,7 @@ export function RiskBar({ label, icon, value }: { label: string; icon: string; v
   </div>;
 }
 
+/** Индекс системной модели V7: значения — усл. ед. эвристики (не %, без клинической шкалы). */
 export function MechanismView({ sys }: { sys: SystemRisk }) {
   const [open, setOpen] = useState(false);
   const hasTzData = sys.mechanisms.some(m => m.mechId !== undefined);
@@ -31,7 +32,7 @@ export function MechanismView({ sys }: { sys: SystemRisk }) {
     <div onClick={() => setOpen(!open)} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', padding: '4px 0' }}>
       {tzBadge}
       <span style={{ fontSize: 10, fontWeight: 600 }}>{sys.icon} {sys.label}</span>
-      <span style={{ marginLeft: 'auto', fontSize: 9, fontWeight: 800, color: sys.rawScore >= 60 ? '#ef4444' : sys.rawScore >= 30 ? '#fbbf24' : '#22c55e' }}>{sys.rawScore}% → {sys.afterSupport}%</span>
+      <span style={{ marginLeft: 'auto', fontSize: 9, fontWeight: 800, color: 'var(--text, #f8fafc)', fontVariantNumeric: 'tabular-nums' }}>{sys.rawScore} → {sys.afterSupport} усл. ед.</span>
       <span style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>{open ? '▲' : '▼'}</span>
     </div>
     {open && <div style={{ paddingLeft: 12 }}>{sys.mechanisms.map(m => {
@@ -41,7 +42,7 @@ export function MechanismView({ sys }: { sys: SystemRisk }) {
           <div style={{ width: 4, height: 4, borderRadius: '50%', background: m.active ? '#fbbf24' : 'rgba(255,255,255,0.15)' }} />
           <span style={{ flex: 1 }}>{m.name}</span>
           {m.mechId && <span style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>{m.mechId}</span>}
-          <span style={{ color: m.contribution > 30 ? '#ef4444' : '#fbbf24' }}>{m.contribution}%</span>
+          <span style={{ color: 'var(--text-dim, rgba(248,250,252,0.68))', fontVariantNumeric: 'tabular-nums' }}>{m.contribution} усл. ед.</span>
         </div>
         {hasTzData && m.mechId && <div style={{ paddingLeft: 8, marginTop: 1, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {m.weight !== undefined && <span style={{ color: '#818cf8' }}>w={m.weight}</span>}

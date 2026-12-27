@@ -19,7 +19,8 @@ import { RiskOverview } from './RiskScreen_parts/RiskOverview';
 import { loadRiskHistory, saveRiskHistory, riskHistoryDate } from './RiskScreen_parts/risk-history';
 
 import { RiskDetails } from './RiskScreen_parts/RiskDetails';
-import { V7RiskDisplay, V7UnmodeledBanner } from './RiskScreen_parts/V7RiskDisplay';
+import { V7RiskDisplay, V7UnmodeledBanner, V7_MODEL_DISCLAIMER } from './RiskScreen_parts/V7RiskDisplay';
+import { ClinicalRiskScores } from './RiskScreen_parts/ClinicalRiskScores';
 import { WeeklyRiskChart } from './RiskScreen_parts/WeeklyRiskChart';
 import { RiskInfo } from './RiskScreen_parts/RiskInfo';
 import { runMDSS, type MDSSInput, type MDSSOutput, type BiomarkerInput } from '../../engines/mdss-engine';
@@ -75,7 +76,7 @@ const TAB_LABELS: Record<string, string> = {
   overview: '📊 Обзор',
   dynamics: '📈 Динамика',
   mechanisms: '⚙️ Механизмы',
-  v7: '🧬 V7',
+  v7: '🧪 Индекс V7',
   mdss: '🏥 MDSS',
   compliance: '✅ Комплаенс',
   clinical: '🩺 Клиника',
@@ -704,14 +705,14 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
     switch (subTab) {
       case 'overview': return <RiskOverview riskResult={riskResult} globalNoLabs={globalNoLabs} noLabsSystems={noLabsSystems} labRiskContributions={effectiveLabContrib} riskHistory={riskHistory} aggregatedRisk={aggregatedRisk} weeklyDynamics={weeklyDynamics} sex={profileSex} femaleThresholds={femaleThresholds} femaleDoseIndex={femaleLayer.doseIndex} onOpenWomenTab={onNavigate ? () => onNavigate('support-women') : undefined} mechanismCoverage={supportCalcHonesty?.mechanismCoverage} />;
       case 'mechanisms': return <RiskDetails riskResult={riskResult} labRiskContributions={effectiveLabContrib} isSyntheticLab={isSyntheticLab} />;
-      case 'v7': return v7Result ? <V7RiskDisplay result={v7Result} organWeek={organWeek} onWeekChange={setOrganWeek} mcEnabled={mcEnabled} onToggleMC={toggleMC} /> : <div style={{ textAlign: 'center', padding: 40, color: 'var(--text, #f8fafc)' }}>Загрузка V7...</div>;
+      case 'v7': return v7Result ? <><ClinicalRiskScores /><V7RiskDisplay result={v7Result} organWeek={organWeek} onWeekChange={setOrganWeek} mcEnabled={mcEnabled} onToggleMC={toggleMC} /></> : <div style={{ textAlign: 'center', padding: 40, color: 'var(--text, #f8fafc)' }}>Загрузка V7...</div>;
 
       case 'dynamics': return weeklyDynamics ? <WeeklyRiskChart dynamics={weeklyDynamics} selectedWeek={selectedWeek} onWeekSelect={setSelectedWeek} mode={weekMode} onModeChange={setWeekMode} /> : <div style={{ textAlign:'center', padding:40, color: 'var(--text, #f8fafc)' }}>Нет данных для динамики</div>;
       case 'info': return <RiskInfo />;
       case 'reports': return renderRiskReports();
       case 'mdss': return <MDSSRiskDisplay />;
       case 'compliance': return <ComplianceDisplay />;
-      case 'clinical': return <ClinicalRiskDisplay />;
+      case 'clinical': return <><ClinicalRiskScores /><ClinicalRiskDisplay /></>;
       case 'labs_risks': return <LabsRisksTab />;
       default: return <RiskOverview riskResult={riskResult} globalNoLabs={globalNoLabs} noLabsSystems={noLabsSystems} labRiskContributions={effectiveLabContrib} riskHistory={riskHistory} aggregatedRisk={aggregatedRisk} sex={profileSex} femaleThresholds={femaleThresholds} femaleDoseIndex={femaleLayer.doseIndex} onOpenWomenTab={onNavigate ? () => onNavigate('support-women') : undefined} mechanismCoverage={supportCalcHonesty?.mechanismCoverage} />;
     }
@@ -722,7 +723,7 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
 
   const SUBTAB_LABELS: Record<string, string> = {
     overview: '📊 Обзор', dynamics: '📈 Динамика', mechanisms: '⚙️ Механизмы',
-    v7: '🧬 Монте Карло', mdss: '🏥 MDSS',
+    v7: '🧪 Индекс V7', mdss: '🏥 MDSS',
     compliance: '✅ Комплаенс', clinical: '🩺 Клиника', info: 'ℹ️ Инфо',
     labs_risks: '🩸 Анализы', reports: '📄 Отчёты',
     main: '📋 Главная',
@@ -998,25 +999,27 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
     // Main page: MC toggle + 4 nav cards
     if (mcPage === 'main') {
       const mcCards = [
-        { key:'organs', icon:'layers' as NativeIconName, title:'Органы и Матрицы', desc:'Матрица рисков по органам и системам с временным срезом', color:'#8b5cf6' },
-        { key:'dynamics', icon:'chart' as NativeIconName, title:'Динамика', desc:'Временной ряд рисков по дням на 12 недель', color:'#3b82f6' },
-        { key:'sensitivity', icon:'target' as NativeIconName, title:'Чувствительность', desc:'Анализ чувствительности к параметрам образа жизни', color:'#f97316' },
+        { key:'organs', icon:'layers' as NativeIconName, title:'Органы и матрица', desc:'Состояние органов, матрица механизмов и временной срез — условные единицы модели (эвристика)', color:'#8b5cf6' },
+        { key:'dynamics', icon:'chart' as NativeIconName, title:'Динамика', desc:'Временной ряд индекса по дням на 12 недель (эвристика)', color:'#3b82f6' },
+        { key:'sensitivity', icon:'target' as NativeIconName, title:'Чувствительность', desc:'Чувствительность индекса к параметрам образа жизни (эвристика)', color:'#f97316' },
         { key:'pk', icon:'pill' as NativeIconName, title:'Фармакокинетика', desc:'PK/PD симуляция концентрации препаратов', color:'#22c55e' },
       ];
       return (
         <div className="risk-mc">
+          <ClinicalRiskScores />
           {/* MC Toggle card */}
           <div className="card risk-overall" style={{ marginBottom:10, padding:16, textAlign:'center', borderRadius: 'var(--ath-radius, 14px)',
             background:'rgba(139,92,246,0.08)', border:'1px solid rgba(139,92,246,0.28)', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' }}>
-            <div style={{ fontSize:15, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:10 }}>🎲 Монте Карло (V7)</div>
+            <div style={{ fontSize:15, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:6 }}>🧪 Индекс V7 (исследовательская эвристика)</div>
+            <div style={{ fontSize:11, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginBottom:10, lineHeight:1.5 }}>{V7_MODEL_DISCLAIMER}</div>
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:10, marginBottom:10 }}>
               <div style={{ padding:'12px 8px', borderRadius:14, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
-                <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', fontWeight:700 }}>Без поддержки</div>
-                <div style={{ fontSize:28, fontWeight:900, color:getRiskColor(v7Result.globalRiskRaw), marginTop:4 }}>{Math.round(v7Result.globalRiskRaw)}%</div>
+                <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', fontWeight:700 }}>Сырой индекс</div>
+                <div style={{ fontSize:24, fontWeight:900, color:'var(--text, #f8fafc)', marginTop:4 }}>{Math.round(v7Result.globalRiskRaw)} <span style={{ fontSize:12, fontWeight:600 }}>усл. ед.</span></div>
               </div>
               <div style={{ padding:'12px 8px', borderRadius:14, background:'var(--surface-subtle, rgba(255,255,255,0.045))', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
-                <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', fontWeight:700 }}>С поддержкой</div>
-                <div style={{ fontSize:28, fontWeight:900, color:getRiskColor(v7Result.globalRiskNet), marginTop:4 }}>{Math.round(v7Result.globalRiskNet)}%</div>
+                <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', fontWeight:700 }}>Индекс с поддержкой</div>
+                <div style={{ fontSize:24, fontWeight:900, color:'var(--text, #f8fafc)', marginTop:4 }}>{Math.round(v7Result.globalRiskNet)} <span style={{ fontSize:12, fontWeight:600 }}>усл. ед.</span></div>
               </div>
             </div>
             <button onClick={toggleMC} style={{
@@ -1026,7 +1029,7 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
               color: 'var(--text, #f8fafc)',
               boxShadow:mcEnabled?'none':'none',
               transition:'all 0.3s',
-            }}>{mcEnabled ? '✅ MC включён' : '▶ Включить Монте Карло'}</button>
+            }}>{mcEnabled ? '✅ Монте-Карло: вкл (разброс индекса)' : '▶ Монте-Карло (разброс индекса)'}</button>
           </div>
 
           <V7UnmodeledBanner drugs={v7Unmodeled} style={{ marginBottom: 10 }} />
@@ -1090,7 +1093,7 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
             <div className="risk-hero-cards native-fade-up" style={{ display:'flex', flexDirection:'column', gap:8 }}>
               {[
                 { id: 'tz_spec', icon: 'layers' as NativeIconName, title: 'Механизм-ориентированная', desc: '6 систем · 28 механизмов · полуколичественная шкала · верификация анализами.', color: '#8b5cf6' },
-                { id: 'calculations', icon: 'cpu' as NativeIconName, title: 'Другие методы расчёта', desc: 'Вероятностная, Монте-Карло V7, MDSS, клиника — все модели в одном месте.', color: '#22c55e' },
+                { id: 'calculations', icon: 'cpu' as NativeIconName, title: 'Другие методы расчёта', desc: 'Клинические шкалы, вероятностная модель, индекс V7 (эвристика), MDSS — в одном месте.', color: '#22c55e' },
                 { id: 'info', icon: 'message' as NativeIconName, title: 'Общая информация', desc: 'Формулы, механизмы, пороги препаратов и справочные данные.', color: '#a855f7' },
               ].map((card, ci) => (
                 <div key={card.id} role="button" tabIndex={0} onClick={() => { if (card.id === 'calculations') resetCalcNav(); setMainTab(card.id as any); setSubTab(card.id === 'info' ? 'info' : card.id === 'tz_spec' ? 'overview' : 'overview'); }} onKeyDown={e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); (e.currentTarget as HTMLDivElement).click(); }}} onMouseEnter={e=>{ (e.currentTarget as HTMLDivElement).style.borderColor=`${card.color}55`; }} onMouseLeave={e=>{ (e.currentTarget as HTMLDivElement).style.borderColor='var(--border-subtle, rgba(255,255,255,0.08))'; }} className="risk-hero-card native-fade-up" data-id={card.id} style={{ animationDelay: `${ci * 55}ms`, display:'flex', alignItems:'center', gap:12, padding:'12px 14px', minHeight:64, borderRadius:'var(--ath-radius, 14px)', cursor:'pointer', textAlign:'left', width:'100%', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))', background:'var(--surface-1, #12161d)', transition:'border-color 0.15s ease, background-color 0.15s ease' }}>
@@ -1136,7 +1139,7 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
             <div className="risk-calc-hero" style={{ padding:14, borderRadius: 'var(--ath-radius, 14px)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', background:'var(--surface-1, #12161d)' }}>
               <div style={{ position:'relative' }}>
               <div style={{ fontSize:15, fontWeight:800, color: 'var(--text, #f8fafc)', marginBottom:2, textAlign:'center' }}>Другие методы расчёта</div>
-              <div style={{ fontSize:12, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginBottom:10, textAlign:'center', lineHeight:1.4 }}>Вероятностная · Монте-Карло · MDSS · Клиника — выбери модель</div>
+              <div style={{ fontSize:12, color: 'var(--text-dim, rgba(248,250,252,0.68))', marginBottom:10, textAlign:'center', lineHeight:1.4 }}>Клинические шкалы · Вероятностная · Индекс V7 (эвристика) · MDSS · Клиника</div>
               {/* Summary card */}
               <div className="risk-overall" style={{ marginTop: 6, padding: 16, borderRadius: 'var(--ath-radius, 14px)', background: 'var(--surface-1, #12161d)', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' }}>
                 <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)', marginBottom: 10, textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
@@ -1144,21 +1147,21 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {[
-                    { label: 'Вероятностная', icon: 'file' as NativeIconName, net: Math.round(riskResult?.overallNet ?? 0), raw: Math.round(riskResult?.overallRaw ?? 0), color: '#22c55e' },
-                    { label: 'Монте-Карло', icon: 'cpu' as NativeIconName, net: v7Result ? Math.round(v7Result.globalRiskNet) : null, raw: v7Result ? Math.round(v7Result.globalRiskRaw) : null, color: '#8b5cf6' },
-                    { label: 'MDSS', icon: 'heart' as NativeIconName, net: mdssResult ? Math.round(mdssResult.overallMaxRisk) : null, raw: null, color: '#f97316' },
+                    { label: 'Вероятностная', icon: 'file' as NativeIconName, net: Math.round(riskResult?.overallNet ?? 0), raw: Math.round(riskResult?.overallRaw ?? 0), color: '#22c55e', heuristic: false },
+                    { label: 'Индекс V7 (усл. ед.)', icon: 'cpu' as NativeIconName, net: v7Result ? Math.round(v7Result.globalRiskNet) : null, raw: v7Result ? Math.round(v7Result.globalRiskRaw) : null, color: '#94a3b8', heuristic: true },
+                    { label: 'MDSS', icon: 'heart' as NativeIconName, net: mdssResult ? Math.round(mdssResult.overallMaxRisk) : null, raw: null, color: '#f97316', heuristic: false },
                   ].map((item, i) => (
                     <div key={i} style={{
                       flex: '1 1 30%', minWidth: 140, textAlign: 'center', padding: '12px 8px', borderRadius: 14,
                       background: item.color + '12', border: `1px solid ${item.color}30`,
                     }}>
                       <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}><NativeIcon name={item.icon} size={12} /> {item.label}</div>
-                      <div style={{ fontSize: 24, fontWeight: 900, color: item.net != null ? getRiskColor(item.net) : 'var(--text, #f8fafc)', display:'flex', alignItems:'center', justifyContent:'center', gap:4, marginTop:4 }}>
-                        <span>{item.net != null ? `${item.net}%` : '—'}</span>
+                      <div style={{ fontSize: item.heuristic ? 18 : 24, fontWeight: 900, color: item.heuristic ? 'var(--text, #f8fafc)' : (item.net != null ? getRiskColor(item.net) : 'var(--text, #f8fafc)'), display:'flex', alignItems:'center', justifyContent:'center', gap:4, marginTop:4, flexWrap:'wrap' }}>
+                        <span>{item.net != null ? `${item.net}${item.heuristic ? ' усл. ед.' : '%'}` : '—'}</span>
                         <span style={{ fontSize:14, color: 'var(--text, #f8fafc)', fontWeight:400 }}>/</span>
-                        <span style={{ fontSize:18, color: item.raw != null ? getRiskColor(item.raw) : 'var(--text, #f8fafc)' }}>{item.raw != null ? `${item.raw}%` : '—'}</span>
+                        <span style={{ fontSize: item.heuristic ? 14 : 18, color: item.heuristic ? 'var(--text, #f8fafc)' : (item.raw != null ? getRiskColor(item.raw) : 'var(--text, #f8fafc)') }}>{item.raw != null ? `${item.raw}${item.heuristic ? ' усл. ед.' : '%'}` : '—'}</span>
                       </div>
-                      <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop: 2 }}>с поддержкой / без</div>
+                      <div style={{ fontSize: 11, color: 'var(--text, #f8fafc)', marginTop: 2 }}>{item.heuristic ? 'с поддержкой / сырой · эвристика' : 'с поддержкой / без'}</div>
                     </div>
                   ))}
                 </div>
@@ -1169,7 +1172,7 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
               <div className="risk-navcards" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
                 {[
                   { id: 'basic', icon: 'file' as NativeIconName, title: 'Вероятностная модель', desc: 'Мультипликативная вероятностная модель риска. Обзор, динамика, механизмы.', color: '#22c55e', subs: 'Обзор • Динамика • Механизмы' },
-                  { id: 'montecarlo', icon: 'cpu' as NativeIconName, title: 'Монте Карло (V7)', desc: 'Органы, матрица рисков, временной ряд, чувствительность, фармакокинетика.', color: '#8b5cf6', subs: '5 подвкладок' },
+                  { id: 'montecarlo', icon: 'cpu' as NativeIconName, title: 'Клиническая оценка и индекс V7', desc: 'Доказательные клинические шкалы + исследовательский индекс V7 (эвристика, не вероятность).', color: '#8b5cf6', subs: 'Клинические шкалы • 5 подвкладок модели' },
                   { id: 'mdss', icon: 'heart' as NativeIconName, title: 'MDSS', desc: 'Medical Decision Support System — Hill+MC+Sigmoid модель прогнозирования.', color: '#f97316', subs: '' },
                   { id: 'clinical', icon: 'cross' as NativeIconName, title: 'Клиника', desc: 'Комплаенс, клинические риски и анализы.', color: '#3b82f6', subs: 'Комплаенс • Патологии • Анализы' },
                 ].map(card => (

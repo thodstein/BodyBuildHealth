@@ -1,0 +1,914 @@
+/**
+ * clinical-risk-scores.ts — клинический слой оценки рисков (Phase 1
+ * медицинского решения, docs/RISK-V7-MEDICAL-EVIDENCE-2026-12-27.md).
+ *
+ * Что это: только проверяемые клинические блоки по каноническим лабораторным
+ * порогам приложения и опубликованным данным — без «вероятностей события» и
+ * синтетических процентов:
+ *  - ССЗ-контекст (популяционные данные ААС + факторы риска по канонам);
+ *  - печень: FIB-4 (`calcFIB4`) + флаг 17α-оральных ААС;
+ *  - почки: eGFR + UACR → heat map KDIGO 2024;
+ *  - гематокрит: `HCT_THRESHOLDS`/`HCT_STEPS`;
+ *  - HPG-ось: TT/LH/FSH по `getLabNorm`.
+ *
+ * Правила:
+ *  - каждый порог берётся из существующего канона (`getLabNorm`,
+ *    `HCT_THRESHOLDS`, `HCT_STEPS`, `calcFIB4`, `classifyAlbuminuria`,
+ *    `gfrCategoryOf`, `UACR_MG_MMOL_TO_MG_G`, `LDL_FLAG_STEPS`, `TG_FLAG_STEPS`,
+ *    `HDL_LOW`) или из источников, названных в docs/RISK-V7-MEDICAL-EVIDENCE;
+ *  - нет данных → статус `unknown` и честное «нет данных», а не «норма»;
+ *  - никаких NaN/Infinity в выходе; модуль чистый (без UI/React), детерминированный.
+ */
+import { TT_NMOL_TO_NG_DL, UACR_MG_MMOL_TO_MG_G } from '../core/constants';
+import { calcFIB4 } from '../core/metabolic-constants';
+import { mapToUcumCode } from '../core/labs-mapping';
+import { getLabNorm, HCT_STEPS, HCT_THRESHOLDS, HDL_LOW, LDL_FLAG_STEPS, TG_FLAG_STEPS } from './lab-norms.engine';
+import { readFlatLabs } from './lab-flat';
+import { canonicalLabValues } from './lab-code-bridge';
+import { PHARMA_DB } from '../core/pharma-database';
+import { resolvePedAlias } from '../data/ped-alias-map';
+import { ORAL_17ALPHA_IDS } from '../data/ped-potency-table';
+import {
+  ckdEpi2021,
+  classifyAlbuminuria,
+  gfrCategoryOf,
+  type AlbuminuriaCategory,
+  type GfrCategory,
+} from './protein-kidney-tolerance.engine';
+
+export type ClinicalRiskStatus = 'ok' | 'attention' | 'high' | 'unknown';
+export type ClinicalRiskBlockId = 'cvd' | 'hepatic' | 'renal' | 'hematocrit' | 'hpg';
+
+export interface ClinicalRiskBlock {
+  id: ClinicalRiskBlockId;
+  title: string;
+  status: ClinicalRiskStatus;
+  /** Краткое значение блока (FIB-4, Gx · Ay · риск, HCT %, TT…); нет — если данных нет. */
+  value?: string;
+  summary: string;
+  details: string[];
+  evidence: string[];
+}
+
+export interface ClinicalRiskResult {
+  blocks: ClinicalRiskBlock[];
+  disclaimer: string;
+  sources: string[];
+}
+
+export interface ClinicalLabInput {
+  code?: string;
+  name?: string;
+  value?: number;
+  unit?: string;
+  bound?: '<' | '>' | string;
+  date?: string;
+}
+
+export interface ClinicalCourseInput {
+  substanceId?: string;
+  [key: string]: unknown;
+}
+
+export interface ClinicalRiskInput {
+  labs: ClinicalLabInput[];
+  age?: number;
+  sex?: 'male' | 'female';
+  course?: ClinicalCourseInput[];
+}
+
+export const CLINICAL_RISK_DISCLAIMER =
+  'Клинические шкалы — ориентиры на основе канонических лабораторных порогов и опубликованных данных; это не диагноз, не назначение и не замена врачу. У пользователей ААС валидированных прогнозных шкал нет; при отклонениях обратитесь к врачу.';
+
+/**
+ * Источники блока (PMID/DOI — из docs/RISK-V7-MEDICAL-EVIDENCE-2026-12-27.md;
+ * DOI проверены Crossref на дату документа).
+ */
+export const CLINICAL_RISK_SOURCES: readonly string[] = [
+  'Windfeld-Mathiasen et al. Circulation 2025;151(12):828-834. PMID 39945117. DOI 10.1161/CIRCULATIONAHA.124.071117',
+  'SCORE2 (ESC 2021). Eur Heart J 2021;42:2439-2454. PMID 34120177. DOI 10.1093/eurheartj/ehab309',
+  'PREVENT (AHA 2023). Circulation 2023;148:1982-2000. PMID 37947094. DOI 10.1161/CIR.0000000000001191',
+  'Niedfeldt. Curr Sports Med Rep 2018;17(3):97-102. PMID 29521706. DOI 10.1249/JSR.0000000000000467',
+  'LiverTox: Androgenic Steroids (NCBI Bookshelf). PMID 31644236',
+  'FIB-4 accuracy. Clin Gastroenterol Hepatol 2022;20(11):2525-2533. PMID 34971806. DOI 10.1016/j.cgh.2021.12.034',
+  'KDIGO 2024 CKD guideline. Kidney Int 2024;105(4S):S117-S314. PMID 38490803. DOI 10.1016/j.kint.2023.10.018',
+  'KDIGO heat map external validation. Blood Adv 2025. PMID 40829106',
+  'Ory et al. J Urol 2022;207(6):1295-1301. PMID 35050717. DOI 10.1097/JU.0000000000002437',
+  'Camilleri et al. Res Pract Thromb Haemost 2023;7(7):102215. PMID 38077826. DOI 10.1016/j.rpth.2023.102215',
+  'Endocrine Society 2018. J Clin Endocrinol Metab. PMID 29562364. DOI 10.1210/jc.2018-00229',
+  'AUA 2018. J Urol. PMID 29601923. DOI 10.1016/j.juro.2018.03.115',
+  'Vilar Neto et al. Andrologia 2021;53(7):e14062. PMID 33887077. DOI 10.1111/and.14062',
+  'Wenker et al. Asian J Androl 2016. PMID 26908067. DOI 10.4103/1008-682X.173938',
+  'Coward et al. Fertil Steril 2014. PMID 24636400. DOI 10.1016/j.fertnstert.2014.02.002',
+];
+
+/**
+ * Пороги FIB-4 — как в существующем приложении (MetabolicHub: <1.30 низкий,
+ * 1.30–2.67 серая зона, >2.67 высокий; ориентир, не диагноз — PMID 34971806).
+ */
+const FIB4_LOW_BELOW = 1.3;
+const FIB4_HIGH_ABOVE = 2.67;
+
+type KnownSex = 'male' | 'female';
+
+/** Конечное число из входа (NaN/Infinity/нечисло → undefined). */
+function finiteNumber(v: unknown): number | undefined {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
+  if (typeof v === 'string' && v.trim() !== '') {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : undefined;
+  }
+  return undefined;
+}
+
+function numText(v: number, digits = 1): string {
+  if (!Number.isFinite(v)) return '—';
+  const k = 10 ** digits;
+  return String(Math.round(v * k) / k);
+}
+
+function positive(values: Record<string, number>, code: string): number | undefined {
+  const v = values[code];
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined;
+}
+
+function nonNegative(values: Record<string, number>, code: string): number | undefined {
+  const v = values[code];
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined;
+}
+
+function knownSex(sex: ClinicalRiskInput['sex']): KnownSex {
+  return sex === 'female' ? 'female' : 'male';
+}
+
+/**
+ * Последняя запись по каждому каноническому коду (строка даты; запись без даты
+ * считается самой старой, при равных датах побеждает более поздняя в массиве),
+ * затем единицы приводятся к «плоскому миру» каноном (`readFlatLabs`:
+ * единица бланка главнее догадки, непереводимые записи не идут в расчёт) и
+ * имена — к кодам склада (`canonicalLabValues`).
+ */
+function readCanonicalLabs(labs: ClinicalLabInput[] | undefined): Record<string, number> {
+  if (!Array.isArray(labs) || labs.length === 0) return {};
+  const latest = new Map<string, { code: string; value: number; unit?: string; date: string }>();
+  for (const raw of labs) {
+    if (!raw || typeof raw !== 'object') continue;
+    const sourceCode = String(raw.code ?? raw.name ?? '').trim();
+    if (!sourceCode) continue;
+    const code = mapToUcumCode(sourceCode).trim().toUpperCase();
+    if (!code) continue;
+    const value = finiteNumber(raw.value);
+    if (value === undefined) continue;
+    const date = typeof raw.date === 'string' ? raw.date : '';
+    const prev = latest.get(code);
+    if (!prev || date >= prev.date) {
+      latest.set(code, { code, value, unit: raw.unit == null ? undefined : String(raw.unit), date });
+    }
+  }
+  if (latest.size === 0) return {};
+  const flat = readFlatLabs(
+    Array.from(latest.values()).map((entry) => ({ code: entry.code, value: entry.value, unit: entry.unit })),
+  );
+  return canonicalLabValues(flat.values);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 1. Сердечно-сосудистый контекст (ААС): популяционные данные + факторы риска
+// ─────────────────────────────────────────────────────────────────────────────
+
+const CVD_POPULATION_DETAIL =
+  'популяционные данные, не индивидуальный прогноз (когорта пользователей ААС, Circulation 2025, PMID 39945117): aHR острый ИМ 3.00 (1.67–5.39), кардиомиопатия 8.90 (4.99–15.88), ВТЭ 2.42 (1.54–3.80), сердечная недостаточность 3.63 (2.01–6.55).';
+
+const CVD_SCORE_DETAIL =
+  'SCORE2/PREVENT не рассчитаны: коэффициенты официальных моделей ESC/AHA не встроены в офлайн-сборку; используйте официальный калькулятор (не валидированы у пользователей ААС).';
+
+const CVD_EVIDENCE: string[] = [
+  'Windfeld-Mathiasen et al., Circulation 2025;151(12):828-834, PMID 39945117, DOI 10.1161/CIRCULATIONAHA.124.071117: национальная когорта 1189 пользователей ААС vs 59 450 контролей, среднее наблюдение 11 лет; aHR: острый ИМ 3.00 (1.67–5.39), ЧКВ/АКШ 2.95 (1.68–5.18), ВТЭ 2.42 (1.54–3.80), аритмии 2.26 (1.53–3.32), кардиомиопатия 8.90 (4.99–15.88), сердечная недостаточность 3.63 (2.01–6.55).',
+  'SCORE2: Eur Heart J 2021;42:2439-2454, PMID 34120177, DOI 10.1093/eurheartj/ehab309; PREVENT: Circulation 2023;148:1982-2000, PMID 37947094, DOI 10.1161/CIR.0000000000001191 — официальные модели не валидированы у пользователей ААС.',
+];
+
+type FactorStatus = 'ok' | 'attention' | 'high';
+
+interface RiskFactorAssessment {
+  code: string;
+  status: FactorStatus;
+  line: string;
+}
+
+const FACTOR_LABEL_RU: Record<string, string> = {
+  LDL: 'ЛПНП',
+  HDL: 'ЛПВП',
+  TG: 'ТГ',
+  GLU: 'глюкоза',
+  HBA1C: 'HbA1c',
+};
+
+/** Ожидаемые факторы ССЗ-риска блока `cvd`: `ok` — только когда измерены все. */
+const CVD_FACTOR_ORDER = ['LDL', 'HDL', 'TG', 'GLU', 'HBA1C'] as const;
+
+/**
+ * Факторы ССЗ-риска по каноническим нормам (`getLabNorm`) и каноническим
+ * ступеням липидов (`LDL_FLAG_STEPS` 3.0/4.0/5.0, `TG_FLAG_STEPS` 1.7/2.3,
+ * `HDL_LOW` ♂1.0/♀1.2 — lab-norms.engine.ts). Своих порогов здесь нет.
+ */
+function assessCvdRiskFactors(values: Record<string, number>, sex: KnownSex): RiskFactorAssessment[] {
+  const out: RiskFactorAssessment[] = [];
+
+  const ldl = positive(values, 'LDL');
+  const ldlNorm = getLabNorm('LDL', sex);
+  if (ldl !== undefined && ldlNorm) {
+    let status: FactorStatus = 'ok';
+    let note = `в пределах нормы (${numText(ldlNorm.lln, 1)}–${numText(ldlNorm.uln, 1)} ммоль/л)`;
+    if (ldl > ldlNorm.uln) {
+      if (ldl >= LDL_FLAG_STEPS.moderate) {
+        status = 'high';
+        note = `≥${numText(LDL_FLAG_STEPS.moderate, 1)} ммоль/л — выраженное повышение (ВГН ${numText(ldlNorm.uln, 1)})`;
+      } else {
+        status = 'attention';
+        note = `выше ВГН ${numText(ldlNorm.uln, 1)} ммоль/л, но <${numText(LDL_FLAG_STEPS.moderate, 1)} (пограничное повышение)`;
+      }
+    } else if (ldl < ldlNorm.lln) {
+      note = `ниже референсного минимума ${numText(ldlNorm.lln, 1)} ммоль/л (низкий ЛПНП не является фактором ССЗ-риска)`;
+    }
+    out.push({ code: 'LDL', status, line: `ЛПНП ${numText(ldl, 2)} ммоль/л — ${note}.` });
+  }
+
+  const hdl = positive(values, 'HDL');
+  const hdlNorm = getLabNorm('HDL', sex);
+  if (hdl !== undefined && hdlNorm) {
+    const lowCut = HDL_LOW[sex];
+    let status: FactorStatus = 'ok';
+    let note = `≥${numText(lowCut, 1)} ммоль/л (не низкий)`;
+    if (hdl < hdlNorm.lln) {
+      status = 'high';
+      note = `ниже нижней границы нормы ${numText(hdlNorm.lln, 1)} ммоль/л (низкий ЛПВП)`;
+    } else if (hdl < lowCut) {
+      status = 'attention';
+      note = `выше лабораторной нижней границы ${numText(hdlNorm.lln, 1)}, но ниже кардио-цели ${numText(lowCut, 1)} ммоль/л`;
+    }
+    out.push({ code: 'HDL', status, line: `ЛПВП ${numText(hdl, 2)} ммоль/л — ${note}.` });
+  }
+
+  const tg = positive(values, 'TG');
+  const tgNorm = getLabNorm('TG', sex);
+  if (tg !== undefined && tgNorm) {
+    let status: FactorStatus = 'ok';
+    let note = `в пределах нормы (${numText(tgNorm.lln, 1)}–${numText(tgNorm.uln, 1)} ммоль/л)`;
+    if (tg > tgNorm.uln) {
+      if (tg >= TG_FLAG_STEPS.high) {
+        status = 'high';
+        note = `≥${numText(TG_FLAG_STEPS.high, 1)} ммоль/л — высокие (ВГН ${numText(tgNorm.uln, 1)})`;
+      } else {
+        status = 'attention';
+        note = `выше ВГН ${numText(tgNorm.uln, 1)} ммоль/л, но <${numText(TG_FLAG_STEPS.high, 1)} (пограничное повышение)`;
+      }
+    }
+    out.push({ code: 'TG', status, line: `Триглицериды ${numText(tg, 2)} ммоль/л — ${note}.` });
+  }
+
+  const glu = positive(values, 'GLU');
+  const gluNorm = getLabNorm('GLU', sex);
+  if (glu !== undefined && gluNorm) {
+    let status: FactorStatus = 'ok';
+    let note = `в пределах нормы (${numText(gluNorm.lln, 1)}–${numText(gluNorm.uln, 1)} ммоль/л)`;
+    if (glu > gluNorm.uln) {
+      status = 'high';
+      note = `выше ВГН ${numText(gluNorm.uln, 1)} ммоль/л`;
+    } else if (glu < gluNorm.lln) {
+      status = 'attention';
+      note = `ниже нижней границы ${numText(gluNorm.lln, 1)} ммоль/л (проверьте; не фактор ССЗ-риска)`;
+    }
+    out.push({ code: 'GLU', status, line: `Глюкоза ${numText(glu, 2)} ммоль/л — ${note}.` });
+  }
+
+  const hba1c = positive(values, 'HBA1C');
+  const hba1cNorm = getLabNorm('HBA1C', sex);
+  if (hba1c !== undefined && hba1cNorm) {
+    let status: FactorStatus = 'ok';
+    let note = `в пределах нормы (${numText(hba1cNorm.lln, 1)}–${numText(hba1cNorm.uln, 1)} %)`;
+    if (hba1c > hba1cNorm.uln) {
+      status = 'high';
+      note = `выше ВГН ${numText(hba1cNorm.uln, 1)} %`;
+    } else if (hba1c < hba1cNorm.lln) {
+      status = 'attention';
+      note = `ниже нижней границы ${numText(hba1cNorm.lln, 1)} %`;
+    }
+    out.push({ code: 'HBA1C', status, line: `HbA1c ${numText(hba1c, 1)} % — ${note}.` });
+  }
+
+  return out;
+}
+
+function buildCvdBlock(values: Record<string, number>, sex: ClinicalRiskInput['sex']): ClinicalRiskBlock {
+  const sexKey = knownSex(sex);
+  const factors = assessCvdRiskFactors(values, sexKey);
+  const details: string[] = [CVD_POPULATION_DETAIL, CVD_SCORE_DETAIL];
+  if (sex !== 'male' && sex !== 'female') {
+    details.push('Пол не указан — нормы ЛПВП/липидов взяты по мужскому ряду (канон приложения).');
+  }
+  const measured = new Set(factors.map((f) => f.code));
+  const missing = CVD_FACTOR_ORDER.filter((code) => !measured.has(code));
+  const missingText = missing.map((code) => FACTOR_LABEL_RU[code] ?? code).join(', ');
+  const base = {
+    id: 'cvd' as const,
+    title: 'Сердечно-сосудистый контекст (ААС)',
+    value: 'SCORE2/PREVENT: нет данных',
+    evidence: CVD_EVIDENCE,
+  };
+
+  if (factors.length === 0) {
+    details.push('Факторы ССЗ-риска (ЛПНП, ЛПВП, ТГ, глюкоза, HbA1c): нет данных.');
+    return {
+      ...base,
+      status: 'unknown',
+      summary:
+        'популяционные данные, не индивидуальный прогноз; факторы ССЗ-риска (ЛПНП, ЛПВП, ТГ, глюкоза, HbA1c): нет данных; SCORE2/PREVENT не рассчитаны.',
+      details,
+    };
+  }
+
+  for (const factor of factors) details.push(factor.line);
+
+  const abnormal = factors.filter((f) => f.status !== 'ok');
+  let status: ClinicalRiskStatus;
+  let summary: string;
+  if (abnormal.length > 0) {
+    status = abnormal.some((f) => f.status === 'high') ? 'high' : 'attention';
+    summary = `популяционные данные, не индивидуальный прогноз; факторы ССЗ-риска по канону с отклонениями (${abnormal
+      .map((f) => FACTOR_LABEL_RU[f.code] ?? f.code)
+      .join(', ')}); SCORE2/PREVENT не рассчитаны.`;
+  } else if (missing.length > 0) {
+    // Часть факторов не измерена → «нет данных», а не «в норме» (правило модуля).
+    status = 'unknown';
+    details.push(`Измеренные факторы ССЗ-риска в пределах нормы; нет данных: ${missingText}.`);
+    summary = `популяционные данные, не индивидуальный прогноз; измеренные факторы ССЗ-риска в пределах нормы, но нет данных: ${missingText}; SCORE2/PREVENT не рассчитаны.`;
+  } else {
+    status = 'ok';
+    summary =
+      'популяционные данные, не индивидуальный прогноз; факторы ССЗ-риска по канону в пределах нормы; SCORE2/PREVENT не рассчитаны.';
+  }
+
+  return { ...base, status, summary, details };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2. Печень: FIB-4 + 17α-оральные ААС
+// ─────────────────────────────────────────────────────────────────────────────
+
+const HEPATIC_BASE_DETAILS: string[] = [
+  'FIB-4 — ориентир, не диагноз; в общей популяции низкая точность скрининга (Clin Gastroenterol Hepatol 2022, PMID 34971806).',
+  '17α-алкилированные оральные ААС гепатотоксичны: холестаз, пелиоз, опухоли (Niedfeldt, Curr Sports Med Rep 2018, PMID 29521706).',
+];
+
+const HEPATIC_EVIDENCE: string[] = [
+  'Clin Gastroenterol Hepatol 2022;20(11):2525-2533, PMID 34971806, DOI 10.1016/j.cgh.2021.12.034 — FIB-4: низкая точность скрининга фиброза в общей популяции; ориентир, не диагноз.',
+  'Niedfeldt, Curr Sports Med Rep 2018;17(3):97-102, PMID 29521706, DOI 10.1249/JSR.0000000000000467 — 17α-алкилированные оральные ААС: холестаз, пелиоз, опухоли.',
+  'LiverTox: Androgenic Steroids (NCBI Bookshelf), PMID 31644236 — холестатическое поражение печени; при длительном применении ассоциация с гепатоцеллюлярной карциномой, аденомой, пелиозом.',
+];
+
+/**
+ * Оральные 17α-алкилированные ААС курса по канону приложения: id приводится
+ * `resolvePedAlias`; препарат считается 17α-оральным, если его класс в
+ * `PHARMA_DB` — `oral_17aa` (ORAL_17AA_SUBS) или канонический id входит в
+ * `ORAL_17ALPHA_IDS` (список для гепаториска, ped-potency-table). Не-17α оралы
+ * (местеролон/провирон, метенолона ацетат) не флагуются, как и инъекции.
+ */
+function oral17AlphaNames(course: ClinicalCourseInput[] | undefined): string[] {
+  const names: string[] = [];
+  if (!Array.isArray(course)) return names;
+  for (const entry of course) {
+    if (!entry || typeof entry !== 'object') continue;
+    const raw = typeof entry.substanceId === 'string' ? entry.substanceId.trim().toLowerCase() : '';
+    if (!raw) continue;
+    const canon = resolvePedAlias(raw) || raw;
+    const sub = PHARMA_DB[canon];
+    if (sub?.class !== 'oral_17aa' && !ORAL_17ALPHA_IDS.has(canon) && !ORAL_17ALPHA_IDS.has(raw)) continue;
+    const name = sub?.name ?? canon;
+    if (!names.includes(name)) names.push(name);
+  }
+  return names;
+}
+
+function buildHepaticBlock(
+  values: Record<string, number>,
+  age: number | undefined,
+  course: ClinicalCourseInput[] | undefined,
+): ClinicalRiskBlock {
+  const ast = positive(values, 'AST');
+  const alt = positive(values, 'ALT');
+  const plt = positive(values, 'PLT');
+  const ageOk = finiteNumber(age);
+  const validAge = ageOk !== undefined && ageOk > 0 ? ageOk : undefined;
+
+  const fib4 =
+    validAge !== undefined && ast !== undefined && alt !== undefined && plt !== undefined
+      ? calcFIB4(validAge, ast, alt, plt)
+      : null;
+
+  const oralNames = oral17AlphaNames(course);
+  const hasOral = oralNames.length > 0;
+
+  const details = [...HEPATIC_BASE_DETAILS];
+  if (hasOral) details.push(`В курсе оральный ААС (17α-алкилированный): ${oralNames.join(', ')}.`);
+
+  if (fib4 === null || !Number.isFinite(fib4)) {
+    details.push('Нет данных для FIB-4: нужны возраст, АСТ, АЛТ и тромбоциты (PLT).');
+    return {
+      id: 'hepatic',
+      title: 'Печень и 17α-оральные ААС',
+      status: hasOral ? 'attention' : 'unknown',
+      summary: hasOral
+        ? 'в курсе оральный ААС (17α-алкилированный); нет данных для FIB-4 (нужны возраст, АСТ, АЛТ, тромбоциты).'
+        : 'нет данных для FIB-4 (нужны возраст, АСТ, АЛТ, тромбоциты).',
+      details,
+      evidence: HEPATIC_EVIDENCE,
+    };
+  }
+
+  const fib4Text = fib4.toFixed(2);
+  const value = `FIB-4 ${fib4Text}`;
+  let status: ClinicalRiskStatus;
+  let summary: string;
+
+  if (fib4 < FIB4_LOW_BELOW) {
+    status = hasOral ? 'attention' : 'ok';
+    summary = hasOral
+      ? `FIB-4 ${fib4Text} < ${FIB4_LOW_BELOW} (низкая категория), но в курсе оральный 17α-ААС: контроль печени.`
+      : `FIB-4 ${fib4Text} < ${FIB4_LOW_BELOW} — низкая категория; ориентир, не диагноз.`;
+    details.push(
+      `FIB-4 ${fib4Text} < ${FIB4_LOW_BELOW}: низкая категория; в общей популяции фиброз редок, поэтому точность скрининга ограничена.`,
+    );
+  } else if (fib4 <= FIB4_HIGH_ABOVE) {
+    status = 'attention';
+    summary = `FIB-4 ${fib4Text} — неопределённая зона (${FIB4_LOW_BELOW}–${FIB4_HIGH_ABOVE}); ориентир, не диагноз.`;
+    details.push(
+      `FIB-4 ${fib4Text} в зоне ${FIB4_LOW_BELOW}–${FIB4_HIGH_ABOVE}: неопределённый результат — интерпретация врачом, при необходимости повтор/уточнение.`,
+    );
+  } else {
+    status = 'high';
+    summary = `FIB-4 ${fib4Text} > ${FIB4_HIGH_ABOVE} — выше порога; требуется оценка врача.`;
+    details.push(
+      `FIB-4 ${fib4Text} > ${FIB4_HIGH_ABOVE}: высокий порог шкалы — требуется оценка врачом (гепатолог); шкала не диагноз.`,
+    );
+  }
+
+  details.push(
+    `Расчёт FIB-4: возраст ${numText(validAge!, 0)}, АСТ ${numText(ast!, 1)} Ед/л, АЛТ ${numText(alt!, 1)} Ед/л, тромбоциты ${numText(plt!, 1)} ×10⁹/л.`,
+  );
+
+  return {
+    id: 'hepatic',
+    title: 'Печень и 17α-оральные ААС',
+    status,
+    value,
+    summary,
+    details,
+    evidence: HEPATIC_EVIDENCE,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3. Почки: KDIGO 2024 heat map (eGFR × UACR)
+// ─────────────────────────────────────────────────────────────────────────────
+
+type RenalRisk = 'low' | 'moderate' | 'high' | 'very_high';
+
+const KIDNEY_RISK_LABEL: Record<RenalRisk, string> = {
+  low: 'низкий',
+  moderate: 'умеренный',
+  high: 'высокий',
+  very_high: 'очень высокий',
+};
+
+const KIDNEY_RISK_STATUS: Record<RenalRisk, ClinicalRiskStatus> = {
+  low: 'ok',
+  moderate: 'attention',
+  high: 'high',
+  very_high: 'high',
+};
+
+const RISK_ORDER: RenalRisk[] = ['low', 'moderate', 'high', 'very_high'];
+const GFR_ORDER: Array<Exclude<GfrCategory, 'unknown'>> = ['G1', 'G2', 'G3a', 'G3b', 'G4', 'G5'];
+const ALB_ORDER: Array<Exclude<AlbuminuriaCategory, 'unknown'>> = ['A1', 'A2', 'A3'];
+
+/**
+ * KDIGO 2024 heat map (Kidney Int 2024;105(4S):S117–S314, PMID 38490803):
+ * строки — категории СКФ G1–G5, столбцы — альбуминурия A1–A3.
+ */
+const KDIGO_HEAT_MAP: Record<
+  Exclude<GfrCategory, 'unknown'>,
+  Record<Exclude<AlbuminuriaCategory, 'unknown'>, RenalRisk>
+> = {
+  G1: { A1: 'low', A2: 'moderate', A3: 'high' },
+  G2: { A1: 'low', A2: 'moderate', A3: 'high' },
+  G3a: { A1: 'moderate', A2: 'high', A3: 'very_high' },
+  G3b: { A1: 'high', A2: 'high', A3: 'very_high' },
+  G4: { A1: 'very_high', A2: 'very_high', A3: 'very_high' },
+  G5: { A1: 'very_high', A2: 'very_high', A3: 'very_high' },
+};
+
+function minRenalRisk(risks: RenalRisk[]): RenalRisk | undefined {
+  if (risks.length === 0) return undefined;
+  return risks.reduce((a, b) => (RISK_ORDER.indexOf(a) <= RISK_ORDER.indexOf(b) ? a : b));
+}
+
+const RENAL_NOTE = 'не валидировано у пользователей ААС; при отсутствии UACR/eGFR — нет данных (не «норма»).';
+
+const RENAL_EVIDENCE: string[] = [
+  'KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of CKD, Kidney Int 2024;105(4S):S117–S314, PMID 38490803, DOI 10.1016/j.kint.2023.10.018 — категории G1–G5 и A1–A3, heat map риска.',
+  'Прогностичность heat map KDIGO: Blood Adv 2025, PMID 40829106; для пользователей ААС внешняя валидация отсутствует.',
+];
+
+function buildRenalBlock(
+  values: Record<string, number>,
+  age: number | undefined,
+  sex: ClinicalRiskInput['sex'],
+): ClinicalRiskBlock {
+  const sexKey = knownSex(sex);
+  const ageOk = finiteNumber(age);
+  const validAge = ageOk !== undefined && ageOk > 0 ? ageOk : undefined;
+
+  const measuredEgfr = positive(values, 'EGFR');
+  const creatinine = positive(values, 'CREATININE');
+
+  let egfr: number | undefined;
+  let egfrNote: string | undefined;
+  if (measuredEgfr !== undefined) {
+    egfr = measuredEgfr;
+    egfrNote = `eGFR ${numText(measuredEgfr, 1)} мл/мин/1.73 м² взят из анализа (EGFR).`;
+  } else if (creatinine !== undefined && validAge !== undefined) {
+    const computed = ckdEpi2021(creatinine, validAge, sexKey);
+    if (Number.isFinite(computed) && computed > 0) {
+      egfr = computed;
+      const sexLabel = sex === 'female' ? '♀' : sex === 'male' ? '♂' : '♂ (пол не указан — мужской путь)';
+      egfrNote = `eGFR ${numText(computed, 1)} мл/мин/1.73 м² рассчитан по CKD-EPI 2021 (креатинин ${numText(creatinine, 1)} мкмоль/л, возраст ${numText(validAge, 0)}, ${sexLabel}).`;
+    }
+  }
+
+  const gfrCat: GfrCategory = egfr !== undefined ? gfrCategoryOf(egfr) : 'unknown';
+
+  const uacr = nonNegative(values, 'UACR');
+  let albCat: AlbuminuriaCategory = 'unknown';
+  let uacrMmol: number | undefined;
+  if (uacr !== undefined) {
+    uacrMmol = uacr / UACR_MG_MMOL_TO_MG_G;
+    albCat = classifyAlbuminuria(uacrMmol);
+  }
+
+  const details: string[] = [];
+  if (egfrNote) details.push(egfrNote);
+  if (uacr !== undefined && uacrMmol !== undefined) {
+    details.push(
+      `UACR ${numText(uacr, 1)} мг/г = ${numText(uacrMmol, 2)} мг/ммоль → категория альбуминурии ${albCat}.`,
+    );
+  } else {
+    details.push('UACR — нет данных: категория альбуминурии (A1–A3) неизвестна.');
+  }
+  if (egfr === undefined) details.push('eGFR — нет данных: категория СКФ (G1–G5) неизвестна.');
+  details.push(RENAL_NOTE);
+
+  const base = { id: 'renal' as const, title: 'Почки (KDIGO 2024)', details, evidence: RENAL_EVIDENCE };
+
+  // Обе категории известны → категория риска по heat map.
+  if (gfrCat !== 'unknown' && albCat !== 'unknown') {
+    const risk = KDIGO_HEAT_MAP[gfrCat][albCat];
+    const status = KIDNEY_RISK_STATUS[risk];
+    const value = `${gfrCat} · ${albCat} · риск ${KIDNEY_RISK_LABEL[risk]}`;
+    return {
+      ...base,
+      status,
+      value,
+      summary: `${value} (KDIGO 2024; не валидировано у пользователей ААС).`,
+    };
+  }
+
+  // Только СКФ известна.
+  if (gfrCat !== 'unknown') {
+    const gfr: Exclude<GfrCategory, 'unknown'> = gfrCat;
+    if (gfr === 'G1' || gfr === 'G2') {
+      return {
+        ...base,
+        status: 'unknown',
+        value: `${gfr} · A? · нет данных`,
+        summary: `СКФ ${numText(egfr!, 1)} мл/мин/1.73 м² (${gfr}); нет данных: добавьте UACR.`,
+      };
+    }
+    const worst = minRenalRisk(ALB_ORDER.map((a) => KDIGO_HEAT_MAP[gfr][a]));
+    const risk = worst ?? 'moderate';
+    const status: ClinicalRiskStatus = risk === 'low' ? 'attention' : KIDNEY_RISK_STATUS[risk];
+    return {
+      ...base,
+      status,
+      value: `${gfr} · A? · риск ≥ ${KIDNEY_RISK_LABEL[risk]}`,
+      summary: `СКФ ${numText(egfr!, 1)} мл/мин/1.73 м² (${gfr}); UACR — нет данных, риск не ниже «${KIDNEY_RISK_LABEL[risk]}».`,
+    };
+  }
+
+  // Только альбуминурия известна.
+  if (albCat !== 'unknown') {
+    const alb: Exclude<AlbuminuriaCategory, 'unknown'> = albCat;
+    if (alb === 'A1') {
+      return {
+        ...base,
+        status: 'unknown',
+        value: 'G? · A1 · нет данных',
+        summary: 'альбуминурия A1; eGFR — нет данных, категория G неизвестна.',
+      };
+    }
+    const worst = minRenalRisk(GFR_ORDER.map((g) => KDIGO_HEAT_MAP[g][alb]));
+    const risk = worst ?? 'moderate';
+    const status: ClinicalRiskStatus = risk === 'low' ? 'attention' : KIDNEY_RISK_STATUS[risk];
+    return {
+      ...base,
+      status,
+      value: `G? · ${alb} · риск ≥ ${KIDNEY_RISK_LABEL[risk]}`,
+      summary: `альбуминурия ${alb}; eGFR — нет данных, риск не ниже «${KIDNEY_RISK_LABEL[risk]}».`,
+    };
+  }
+
+  // Нет ни eGFR, ни UACR.
+  return {
+    ...base,
+    status: 'unknown',
+    value: 'G? · A? · нет данных',
+    summary: 'нет данных: нужны eGFR (или креатинин + возраст) и UACR.',
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 4. Гематокрит / эритроцитоз
+// ─────────────────────────────────────────────────────────────────────────────
+
+const HEMATOCRIT_EVIDENCE: string[] = [
+  'Популяционные данные ТЗТ (не ААС-когорта; внешняя валидация у пользователей ААС отсутствует): Hct ≥52% на терапии тестостероном ассоциирован с MACE/ВТЭ за 1 год: OR 1.35 (1.13–1.61) (J Urol 2022, PMID 35050717). DOI 10.1097/JU.0000000000002437 — Ory et al., J Urol 2022;207(6):1295-1301.',
+  'в HAARLEM короткий курс ААС менял факторы свёртывания, но общий баланс не был явно прокоагулянтным и всё обратилось через 3 мес (Res Pract Thromb Haemost 2023, PMID 38077826). DOI 10.1016/j.rpth.2023.102215 — Camilleri et al., 7(7):102215.',
+  'это не вероятность тромбоза; обсудите с врачом.',
+  'Мониторинг Hct при терапии тестостероном: Endocrine Society 2018 (PMID 29562364, DOI 10.1210/jc.2018-00229); AUA 2018 (PMID 29601923, DOI 10.1016/j.juro.2018.03.115).',
+];
+
+function buildHematocritBlock(values: Record<string, number>, sex: ClinicalRiskInput['sex']): ClinicalRiskBlock {
+  const sexKey = knownSex(sex);
+  const thresholds = HCT_THRESHOLDS[sexKey];
+  const steps = HCT_STEPS[sexKey];
+  const erythrocytosis = thresholds.erythrocytosis;
+  const block = thresholds.block;
+  const severe = steps[2];
+
+  const details: string[] = [];
+  if (sex !== 'male' && sex !== 'female') {
+    details.push('Пол не указан — пороги HCT взяты по мужскому ряду (канон приложения).');
+  }
+  details.push(
+    `Пороги HCT (${sexKey === 'male' ? '♂' : '♀'}, HCT_THRESHOLDS/HCT_STEPS): эритроцитоз ≥${erythrocytosis}%, коррекция/флеботомия ≥${block}%, выраженный ≥${severe}%.`,
+  );
+  details.push('Данные Hct ≥52% — популяционные ТЗТ (не ААС-когорта); внешней валидации у пользователей ААС нет.');
+
+  const hct = positive(values, 'HCT');
+  if (hct === undefined) {
+    return {
+      id: 'hematocrit',
+      title: 'Гематокрит / эритроцитоз',
+      status: 'unknown',
+      summary: 'нет данных',
+      details: ['HCT не введён — оценка по каноническим порогам невозможна.', ...details],
+      evidence: HEMATOCRIT_EVIDENCE,
+    };
+  }
+
+  let status: ClinicalRiskStatus;
+  let summary: string;
+  let line: string;
+  if (hct < erythrocytosis) {
+    status = 'ok';
+    summary = `в пределах порога эритроцитоза (порог ${erythrocytosis}%)`;
+    line = `HCT ${numText(hct, 1)}% < ${erythrocytosis}% — в пределах порога эритроцитоза.`;
+  } else if (hct < block) {
+    status = 'attention';
+    summary = `эритроцитоз (порог ${erythrocytosis}%)`;
+    line = `HCT ${numText(hct, 1)}% ≥ ${erythrocytosis}% (порог эритроцитоза), но < ${block}% (порог коррекции).`;
+  } else if (hct < severe) {
+    status = 'high';
+    summary = `порог коррекции/флеботомии (${block}%)`;
+    line = `HCT ${numText(hct, 1)}% ≥ ${block}% — порог коррекции/флеботомии (Endocrine Society / AUA).`;
+  } else {
+    status = 'high';
+    summary = 'выраженный эритроцитоз';
+    line = `HCT ${numText(hct, 1)}% ≥ ${severe}% (порог коррекции + 4 п.п., HCT_STEPS) — выраженный эритроцитоз.`;
+  }
+  details.push(line);
+  details.push('это не вероятность тромбоза; обсудите с врачом.');
+
+  return {
+    id: 'hematocrit',
+    title: 'Гематокрит / эритроцитоз',
+    status,
+    value: `${numText(hct, 1)}%`,
+    summary,
+    details,
+    evidence: HEMATOCRIT_EVIDENCE,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 5. Гормоны (HPG-ось): TT / LH / FSH
+// ─────────────────────────────────────────────────────────────────────────────
+
+const HPG_EVIDENCE: string[] = [
+  'Vilar Neto et al., Andrologia 2021;53(7):e14062, PMID 33887077, DOI 10.1111/and.14062 — систематический обзор 179 случаев: у 168 гипогонадизм связан с ААС; из 38 с известным исходом полное восстановление лишь у 4 (2 на терапии).',
+  'Wenker et al., Asian J Androl 2016, PMID 26908067, DOI 10.4103/1008-682X.173938 — спонтанное восстановление сперматогенеза возможно при достаточном времени, но часть пациентов не восстанавливается.',
+  'Coward et al., Fertil Steril 2014, PMID 24636400, DOI 10.1016/j.fertnstert.2014.02.002 — ААС-индуцированный гипогонадизм зависит от дозы, длительности и типа ААС.',
+];
+
+function buildHpgBlock(values: Record<string, number>, sex: ClinicalRiskInput['sex']): ClinicalRiskBlock {
+  const ttNorm = getLabNorm('TT', sex);
+  const lhNorm = getLabNorm('LH', sex);
+  const fshNorm = getLabNorm('FSH', sex);
+
+  const ttNmol = positive(values, 'TT');
+  const lh = nonNegative(values, 'LH');
+  const fsh = nonNegative(values, 'FSH');
+
+  const details: string[] = ['не диагноз, интерпретация врачом (эндокринолог).'];
+  if (sex !== 'male' && sex !== 'female') {
+    details.push('Пол не указан — нормы взяты по мужскому ряду (канон приложения).');
+  }
+  if (sex === 'female') {
+    details.push(
+      'Женские границы ЛГ/ФСГ в каноне не заданы отдельно — используются общие границы; интерпретация врачом.',
+    );
+  }
+
+  const hasLh = lh !== undefined;
+  const hasFsh = fsh !== undefined;
+
+  if (ttNmol === undefined || !ttNorm) {
+    details.push('Общий тестостерон (TT) не введён или некорректен — интерпретация HPG-оси невозможна.');
+    if (hasLh || hasFsh) details.push('ЛГ/ФСГ без общего тестостерона не классифицируют ось.');
+    return {
+      id: 'hpg',
+      title: 'Гормоны (HPG-ось)',
+      status: 'unknown',
+      summary: 'нет данных',
+      details,
+      evidence: HPG_EVIDENCE,
+    };
+  }
+
+  // Канон: TT в «плоском мире» — нмоль/л; `getLabNorm('TT', sex)` — нг/дл.
+  const ttLlnNmol = ttNorm.lln / TT_NMOL_TO_NG_DL;
+  const ttUlnNmol = ttNorm.uln / TT_NMOL_TO_NG_DL;
+  const sexMark = sex === 'female' ? '♀' : sex === 'male' ? '♂' : '♂ (пол не указан)';
+  const units: string[] = [`TT ${numText(ttNmol, 1)} нмоль/л`];
+  if (hasLh) units.push(`ЛГ ${numText(lh!, 1)} mIU/mL`);
+  if (hasFsh) units.push(`ФСГ ${numText(fsh!, 1)} mIU/mL`);
+  const value = units.join(' · ');
+
+  details.push(
+    `Тестостерон общий ${numText(ttNmol, 1)} нмоль/л; норма (${sexMark}): ${numText(ttLlnNmol, 2)}–${numText(ttUlnNmol, 2)} нмоль/л (getLabNorm('TT', ${sex ?? 'male'})).`,
+  );
+
+  const lhUln = lhNorm?.uln;
+  const fshUln = fshNorm?.uln;
+  const lhElevated = hasLh && lhUln !== undefined && lh! > lhUln;
+  const fshElevated = hasFsh && fshUln !== undefined && fsh! > fshUln;
+
+  if (hasLh) {
+    details.push(
+      `ЛГ ${numText(lh!, 1)} mIU/mL — ${
+        lhUln === undefined
+          ? 'ВГН не найден'
+          : lhElevated
+            ? `выше ВГН ${numText(lhUln, 1)} mIU/mL`
+            : `не выше ВГН ${numText(lhUln, 1)} mIU/mL`
+      }.`,
+    );
+  } else {
+    details.push('ЛГ — нет данных.');
+  }
+  if (hasFsh) {
+    details.push(
+      `ФСГ ${numText(fsh!, 1)} mIU/mL — ${
+        fshUln === undefined
+          ? 'ВГН не найден'
+          : fshElevated
+            ? `выше ВГН ${numText(fshUln, 1)} mIU/mL`
+            : `не выше ВГН ${numText(fshUln, 1)} mIU/mL`
+      }.`,
+    );
+  } else {
+    details.push('ФСГ — нет данных.');
+  }
+
+  if (ttNmol > ttUlnNmol) {
+    return {
+      id: 'hpg',
+      title: 'Гормоны (HPG-ось)',
+      status: 'attention',
+      value,
+      summary: 'тестостерон выше верхней границы нормы (по канону).',
+      details,
+      evidence: HPG_EVIDENCE,
+    };
+  }
+
+  if (ttNmol >= ttLlnNmol) {
+    return {
+      id: 'hpg',
+      title: 'Гормоны (HPG-ось)',
+      status: 'ok',
+      value,
+      summary: 'тестостерон в пределах нормы (по канону).',
+      details,
+      evidence: HPG_EVIDENCE,
+    };
+  }
+
+  // TT ниже нижней границы.
+  if (!hasLh && !hasFsh) {
+    details.push('Для различения первичного и вторичного гипогонадизма нужны ЛГ и ФСГ.');
+    return {
+      id: 'hpg',
+      title: 'Гормоны (HPG-ось)',
+      status: 'attention',
+      value,
+      summary: 'низкий тестостерон; ЛГ/ФСГ — нет данных, паттерн не определить.',
+      details,
+      evidence: HPG_EVIDENCE,
+    };
+  }
+
+  if (lhElevated || fshElevated) {
+    details.push(
+      'Повышенные ЛГ и/или ФСГ на фоне низкого тестостерона: паттерн первичного (гипергонадотропного) гипогонадизма — требуется эндокринолог.',
+    );
+    return {
+      id: 'hpg',
+      title: 'Гормоны (HPG-ось)',
+      status: 'high',
+      value,
+      summary: 'паттерн первичного гипогонадизма — требуется эндокринолог.',
+      details,
+      evidence: HPG_EVIDENCE,
+    };
+  }
+
+  if (!hasLh || !hasFsh) {
+    const absent = !hasLh ? 'ЛГ' : 'ФСГ';
+    details.push(
+      `Для паттерна нужны оба показателя: ${absent} — нет данных; повышение гонадотропинов без него не исключено.`,
+    );
+    return {
+      id: 'hpg',
+      title: 'Гормоны (HPG-ось)',
+      status: 'attention',
+      value,
+      summary: `низкий тестостерон; паттерн не определить: нет данных ${absent}.`,
+      details,
+      evidence: HPG_EVIDENCE,
+    };
+  }
+
+  details.push(
+    'Низкий/не повышенный ЛГ и ФСГ на фоне низкого тестостерона: паттерн вторичного (гипогонадотропного) гипогонадизма; на фоне ААС/ПКТ восстановление может занимать месяцы и быть неполным.',
+  );
+  return {
+    id: 'hpg',
+    title: 'Гормоны (HPG-ось)',
+    status: 'attention',
+    value,
+    summary:
+      'паттерн вторичного (гипогонадотропного) гипогонадизма — характерен для подавления оси ААС/ПКТ; восстановление может занимать месяцы и быть неполным.',
+    details,
+    evidence: HPG_EVIDENCE,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Публичный вход
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Клиническая оценка по канонам приложения и опубликованным данным.
+ *
+ * Возвращает 5 блоков в фиксированном порядке: cvd, hepatic, renal, hematocrit, hpg.
+ * Никаких «процентов риска» и синтетических вероятностей; отсутствие данных —
+ * `status: 'unknown'` и «нет данных».
+ */
+export function evaluateClinicalRiskScores(input: ClinicalRiskInput): ClinicalRiskResult {
+  const values = readCanonicalLabs(input?.labs);
+  const age = finiteNumber(input?.age);
+  const sex: ClinicalRiskInput['sex'] = input?.sex === 'male' || input?.sex === 'female' ? input.sex : undefined;
+  const course = Array.isArray(input?.course) ? input.course : [];
+
+  return {
+    blocks: [
+      buildCvdBlock(values, sex),
+      buildHepaticBlock(values, age, course),
+      buildRenalBlock(values, age, sex),
+      buildHematocritBlock(values, sex),
+      buildHpgBlock(values, sex),
+    ],
+    disclaimer: CLINICAL_RISK_DISCLAIMER,
+    sources: [...CLINICAL_RISK_SOURCES],
+  };
+}

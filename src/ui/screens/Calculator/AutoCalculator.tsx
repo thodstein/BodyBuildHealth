@@ -1005,11 +1005,12 @@ export const AutoCalculator: React.FC<AutoCalculatorProps> = ({ onApply, embedde
           <div style={{ marginTop: 6 }}>
             {/* Ветка старой системной модели (V7): механизм-модель ТЗ-28 не дала
                 органов (нет препаратов с известными механизмами). Без подписи
-                такие проценты читались как результат основной модели. */}
+                такие числа читались как результат основной модели. */}
             <div style={{ fontSize: 9, color: '#fbbf24', paddingLeft: 4, marginBottom: 3 }}>
-              ⚠ Механизм-модель недоступна — показана системная модель V7 (не сверена с 28 механизмами)
+              ⚠ Механизм-модель недоступна — показана старая системная модель (усл. ед. эвристики, не вероятность и не сверена с 28 механизмами)
             </div>
-            <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text)', marginBottom: 4, paddingLeft: 4 }}>📊 Риск (V7): {result.overallRiskBefore}% → <span style={{ color: '#00e68a' }}>{result.overallRiskAfter}%</span></div>
+            <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text)', marginBottom: 2, paddingLeft: 4 }}>📊 Системный индекс (усл. ед., эвристика): {result.overallRiskBefore} → <span style={{ color: 'var(--text, #f8fafc)' }}>{result.overallRiskAfter}</span></div>
+            <div data-system-disclaimer style={{ fontSize: 9, color: 'var(--text-dim, rgba(248,250,252,0.68))', paddingLeft: 4, marginBottom: 4, lineHeight: 1.45 }}>Системный индекс — эвристика (усл. ед. 0–100), не вероятность события, не диагноз и не медицинская рекомендация; не валидирована. Не заменяет врача и анализы.</div>
             {result.risk.systems.filter(s => s.rawScore > 0).map(sys =>
               <div key={sys.id} style={{ ...GLASS, padding: '4px 10px', marginBottom: 3 }}>
                 <MechanismView sys={sys} />
