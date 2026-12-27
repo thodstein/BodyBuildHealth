@@ -1915,3 +1915,174 @@ describe('summarizeFullBodyKinematics — описательные метрик�
     expect(collectNumbers(summary).every((n) => Number.isFinite(n))).toBe(true);
   });
 });
+
+describe('side-кривые (асимметричные LEFT/RIGHT) в FullBodyMotionSpec', () => {
+  function asymmetricSpec(): FullBodyMotionSpec {
+    const spec = buildSpec();
+    spec.joints = spec.joints.filter((j) => j.joint !== 'KNEE');
+    spec.joints.push(
+      {
+        joint: 'KNEE',
+        dof: 'flexion_extension',
+        minDeg: 40,
+        maxDeg: 180,
+        requiresEngineExtension: false,
+        side: 'LEFT',
+        curve: { startDeg: 170, bottomDeg: 120, endDeg: 170 },
+      },
+      {
+        joint: 'KNEE',
+        dof: 'flexion_extension',
+        minDeg: 40,
+        maxDeg: 180,
+        requiresEngineExtension: false,
+        side: 'RIGHT',
+        curve: { startDeg: 170, bottomDeg: 70, endDeg: 170 },
+      },
+    );
+    return spec;
+  }
+
+  it('валидатор принимает side-кривые парных суставов, симуляция даёт разные углы LEFT/RIGHT', () => {
+    const spec = asymmetricSpec();
+    const v = validateFullBodyMotionSpec(spec);
+    expect(v.errors).toEqual([]);
+    expect(v.valid).toBe(true);
+
+    const frame = simulateFullBodyMotion(spec, 50);
+    const kneeL = frame.joints.find((j) => j.joint === 'KNEE' && j.side === 'LEFT');
+    const kneeR = frame.joints.find((j) => j.joint === 'KNEE' && j.side === 'RIGHT');
+    expect(kneeL?.specified).toBe(true);
+    expect(kneeR?.specified).toBe(true);
+    expect(kneeL?.angleDeg).toBe(120);
+    expect(kneeR?.angleDeg).toBe(70);
+    // Разная ротация колена → разные позиции голеностопа LEFT/RIGHT; все 35 суставов в кадре.
+    const ankleL = frame.joints.find((j) => j.joint === 'ANKLE' && j.side === 'LEFT')!;
+    const ankleR = frame.joints.find((j) => j.joint === 'ANKLE' && j.side === 'RIGHT')!;
+    const posDiff = Math.hypot(
+      ankleL.position.x - ankleR.position.x,
+      ankleL.position.y - ankleR.position.y,
+      ankleL.position.z - ankleR.position.z,
+    );
+    expect(posDiff).toBeGreaterThan(0.01);
+    expect(new Set(frame.joints.map((j) => j.joint)).size).toBe(35);
+    expect(collectNumbers(frame).every((n) => Number.isFinite(n))).toBe(true);
+  });
+
+  it('side-кривая перекрывает general только для своей стороны', () => {
+    const spec = buildSpec(); // general KNEE: 170 → 110 → 170
+    spec.joints.push({
+      joint: 'KNEE',
+      dof: 'flexion_extension',
+      minDeg: 40,
+      maxDeg: 180,
+      requiresEngineExtension: false,
+      side: 'RIGHT',
+      curve: { startDeg: 170, bottomDeg: 60, endDeg: 170 },
+    });
+    const v = validateFullBodyMotionSpec(spec);
+    expect(v.errors).toEqual([]);
+    const frame = simulateFullBodyMotion(spec, 50);
+    const kneeL = frame.joints.find((j) => j.joint === 'KNEE' && j.side === 'LEFT')!;
+    const kneeR = frame.joints.find((j) => j.joint === 'KNEE' && j.side === 'RIGHT')!;
+    expect(kneeL.angleDeg).toBe(110);
+    expect(kneeR.angleDeg).toBe(60);
+    // На старте обе стороны совпадают с general (170).
+    const start = simulateFullBodyMotion(spec, 0);
+    expect(start.joints.find((j) => j.joint === 'KNEE' && j.side === 'LEFT')?.angleDeg).toBe(170);
+    expect(start.joints.find((j) => j.joint === 'KNEE' && j.side === 'RIGHT')?.angleDeg).toBe(170);
+  });
+
+  it('side только для LEFT: RIGHT остаётся specified:false, 35 уникальных суставов сохранены', () => {
+    const spec = buildSpec();
+    spec.joints = spec.joints.filter((j) => j.joint !== 'KNEE');
+    spec.joints.push({
+      joint: 'KNEE',
+      dof: 'flexion_extension',
+      minDeg: 40,
+      maxDeg: 180,
+      requiresEngineExtension: false,
+      side: 'LEFT',
+      curve: { startDeg: 170, bottomDeg: 95, endDeg: 170 },
+    });
+    expect(validateFullBodyMotionSpec(spec).valid).toBe(true);
+    const frame = simulateFullBodyMotion(spec, 50);
+    const kneeL = frame.joints.find((j) => j.joint === 'KNEE' && j.side === 'LEFT')!;
+    const kneeR = frame.joints.find((j) => j.joint === 'KNEE' && j.side === 'RIGHT')!;
+    expect(kneeL.specified).toBe(true);
+    expect(kneeL.angleDeg).toBe(95);
+    expect(kneeR.specified).toBe(false);
+    expect(kneeR.angleDeg).toBe(0);
+    expect(new Set(frame.joints.map((j) => j.joint)).size).toBe(35);
+  });
+
+  it('side-кривая на не-основном DOF: отсутствующая сторона получает specified:false с тем же DOF', () => {
+    const spec = buildSpec();
+    spec.engineExtensions = {
+      ...(spec.engineExtensions ?? {}),
+      dofs: [...(spec.engineExtensions?.dofs ?? []), 'WRIST.radial_ulnar_deviation'],
+    };
+    spec.joints.push({
+      joint: 'WRIST',
+      dof: 'radial_ulnar_deviation',
+      side: 'LEFT',
+      minDeg: -30,
+      maxDeg: 30,
+      requiresEngineExtension: true,
+      curve: {
+        keys: [
+          { phasePct: 0, deg: 0 },
+          { phasePct: 50, deg: 20 },
+          { phasePct: 100, deg: 0 },
+        ],
+      },
+    });
+    expect(validateFullBodyMotionSpec(spec).errors).toEqual([]);
+    const frame = simulateFullBodyMotion(spec, 50);
+    const devL = frame.joints.find(
+      (j) => j.joint === 'WRIST' && j.side === 'LEFT' && j.dof === 'radial_ulnar_deviation',
+    );
+    const devR = frame.joints.find(
+      (j) => j.joint === 'WRIST' && j.side === 'RIGHT' && j.dof === 'radial_ulnar_deviation',
+    );
+    expect(devL?.specified).toBe(true);
+    expect(devL?.angleDeg).toBe(20);
+    expect(devR?.specified).toBe(false);
+    expect(devR?.angleDeg).toBe(0);
+    // general-кривая flexion_extension остаётся указанной для обеих сторон.
+    expect(
+      frame.joints.find((j) => j.joint === 'WRIST' && j.side === 'LEFT' && j.dof === 'flexion_extension')?.specified,
+    ).toBe(true);
+    expect(
+      frame.joints.find((j) => j.joint === 'WRIST' && j.side === 'RIGHT' && j.dof === 'flexion_extension')?.specified,
+    ).toBe(true);
+    expect(new Set(frame.joints.map((j) => j.joint)).size).toBe(35);
+  });
+
+  it('валидатор ловит неверное значение side и side у срединного сустава', () => {
+    const bad = buildSpec() as unknown as { joints: Array<Record<string, unknown>> };
+    bad.joints.push({
+      joint: 'ELBOW',
+      dof: 'flexion_extension',
+      side: 'MIDDLE',
+      requiresEngineExtension: false,
+      curve: { startDeg: 120, bottomDeg: 90, endDeg: 120 },
+    });
+    bad.joints.push({
+      joint: 'THORACIC_SPINE',
+      dof: 'axial_rotation',
+      side: 'LEFT',
+      requiresEngineExtension: true,
+      curve: {
+        keys: [
+          { phasePct: 0, deg: 0 },
+          { phasePct: 100, deg: 22 },
+        ],
+      },
+    });
+    const res = validateFullBodyMotionSpec(bad);
+    expect(res.valid).toBe(false);
+    expect(res.errors.some((e) => e.includes('ELBOW.side'))).toBe(true);
+    expect(res.errors.some((e) => e.includes('THORACIC_SPINE.side'))).toBe(true);
+  });
+});

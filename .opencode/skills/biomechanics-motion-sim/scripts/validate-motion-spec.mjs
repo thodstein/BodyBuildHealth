@@ -242,7 +242,15 @@ if (!Array.isArray(spec.joints) || spec.joints.length < 1) {
         `joints[${i}] ${name}.dof=${dof}: нет в каталоге (${(meta.dof || []).map((d) => d.id).join(', ') || 'нет данных'})`,
       );
 
-    const key = `${name}.${dof}`;
+    let curveSide = '';
+    if (j.side !== undefined) {
+      if (j.side !== 'LEFT' && j.side !== 'RIGHT') fail(`joints[${i}] ${name}.side: допустимо LEFT | RIGHT`);
+      else if (meta && meta.side !== 'bilateral')
+        fail(`joints[${i}] ${name}.side: только для парных (bilateral) суставов`);
+      else curveSide = j.side;
+    }
+
+    const key = `${name}.${dof}${curveSide ? `.${curveSide}` : ''}`;
     if (declaredKeys.has(key)) fail(`joints: дубликат ${key}`);
     declaredJoints.add(name);
     declaredKeys.add(key);
@@ -257,8 +265,10 @@ if (!Array.isArray(spec.joints) || spec.joints.length < 1) {
           fail(`joints[${i}] ${key}: сустав не в JointKey и не объявлен в engineExtensions.joints`);
         usedExtensionJoints.add(name);
       } else {
-        if (!extDofSet.has(key)) fail(`joints[${i}] ${key}: не-основной DOF не объявлен в engineExtensions.dofs`);
-        usedExtensionDofs.add(key);
+        // engineExtensions.dofs адресует DOF без стороны: `JOINT.dof`.
+        const dofKey = `${name}.${dof}`;
+        if (!extDofSet.has(dofKey)) fail(`joints[${i}] ${key}: не-основной DOF не объявлен в engineExtensions.dofs`);
+        usedExtensionDofs.add(dofKey);
       }
     } else {
       supportedCount++;

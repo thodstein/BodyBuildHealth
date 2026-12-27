@@ -9,6 +9,20 @@ description: 'Тестирование модуля биомеханики BodyB
 GLB + UI), синтетические данные вместо реальных видео, визуальный и APK/эмуляторный QA и то, какие
 падения здесь ожидаемы. Порогов «на глаз» не выдумываем: измерения и цели берём из кода/отчёта.
 
+> **27.12.2026 — актуальный контур:** `test:biomechanics` = **17 файлов / 343 теста** (9 движок / 194:
+> core 17, engine 24, cv 15, extras 8, review-fixes 20, full-body 42, full-body-rig 4, poses 49, **clip-edit 15**;
+> 8 UI / 149: lab-hub 18, motion-sim 24, **clip-editor 8**, video-studio 24, poses-panel 46, open-anatomy 15,
+> talktofit 7, talktofit-player 7). `package.json` `test:biomechanics` включает
+> `biomechanics-clip-editor.test.tsx`; в `biomechanics-lab-hub.test.tsx` и `biomechanics-open-anatomy.test.tsx`
+> ожидается **10 секций** (`clip` — «3D-ролик»). `verify:biomechanics` — **54 prod-файла** (guard сам включает
+> новые `clip-edit.ts` / `BiomechanicsClipEditor.tsx`; буквальный `Math.random(` в комментариях тоже ловится).
+> `biomechanics-video-studio.test.tsx` под параллельной нагрузкой изредка флакует по `waitFor` (1 с) — перепроверяй
+> точечно. Экспорт видео в jsdom не проверяется (нет WebGL/MediaRecorder) — только честные отказы и HUD-композит
+> на fake ctx; реальная запись проверена браузерным QA (Playwright + headless Chromium/SwiftShader): WebM и PNG
+> скачиваются, но на физическом Android ещё нет. Ловушка: `preferredVideoMime` с аудио-кодеком
+> (`…,mp4a.40.2`) на video-only `captureStream` даёт пустой blob — в `recordBurnInVideo` только видео-кандидаты
+> и перебор при пустом blob.
+
 ## Когда применять
 
 - Добавил/меняешь код в `src/engines/biomechanics/**` (включая `poses.ts`, `full-body.ts`),

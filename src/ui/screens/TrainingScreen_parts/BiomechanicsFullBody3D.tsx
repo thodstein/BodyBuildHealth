@@ -45,6 +45,32 @@ export interface FullBody3DLabel {
   anchor?: 'left' | 'right' | 'center';
 }
 
+export interface FullBody3DEquipmentBox {
+  /** Высота тумбы (оборудование, не анатомия), см. */
+  heightCm: number;
+  widthCm?: number;
+  depthCm?: number;
+  /** Центр тумбы по оси «вперёд» (frame.x → model z), см. */
+  forwardCm?: number;
+}
+
+/** Императивный API сцены для покадрового экспорта (видео/PNG) без React-перерисовок. */
+export interface FullBody3DSceneApi {
+  isReady(): boolean;
+  /**
+   * Синхронно ставит позу и сдвиг корня (координаты модели, метры) и рисует кадр.
+   * `exportSize` временно задаёт размер рендера (например 1280×720) — после экспорта вызвать `resetViewport()`.
+   */
+  renderFrame(
+    frame: FullBodyFrame,
+    rootOffset?: [number, number, number] | null,
+    exportSize?: { width: number; height: number } | null,
+  ): void;
+  /** Возвращает размер/аспект сцены к контейнеру после экспортного рендера. */
+  resetViewport(): void;
+  getCanvas(): HTMLCanvasElement | null;
+}
+
 export interface BiomechanicsFullBody3DProps {
   frame: FullBodyFrame;
   view: FullBodyViewMode;
@@ -65,6 +91,18 @@ export interface BiomechanicsFullBody3DProps {
   onSelectBundle?: (bundleId: string) => void;
   /** WebGL/GLB недоступны: Motion Studio обязан показать честный 2D-фолбэк. */
   onUnavailable?: () => void;
+  /** Тумба/платформа как оборудование сцены (не анатомия): высота/ширина/глубина/перенос, см. */
+  equipmentBox?: FullBody3DEquipmentBox | null;
+  /** Сдвиг модели в метрах в координатах модели (x — в стороны, y — вверх, z — вперёд). */
+  rootOffset?: [number, number, number] | null;
+  /** preserveDrawingBuffer для экспорта кадров из canvas (видео/PNG). */
+  capture?: boolean;
+  /** Императивный API сцены (renderFrame/getCanvas) для экспорта; null при dispose. */
+  onSceneReady?: (api: FullBody3DSceneApi | null) => void;
+  /** Текст бейджа сцены (по умолчанию — анатомия Motion Studio). */
+  badgeText?: string;
+  /** Текст подсказки сцены (по умолчанию — подсказка Motion Studio). */
+  hintText?: string;
 }
 
 // ── Риг: rest-позиции и родители из манифеста (public/biomechanics/anatomy_rig_manifest.json) ──
@@ -680,7 +718,7 @@ interface PullLineEntry {
 }
 
 interface SceneController {
-  applyVisuals: () => void;
+  applyVisuals: (overrideFrame?: FullBodyFrame, overrideRoot?: [number, number, number] | null) => void;
   applyCamera: (view: FullBodyViewMode, zoom: number, fitNonce: number) => void;
   setActive: (active: boolean) => void;
   dispose: () => void;
@@ -746,7 +784,12 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+        powerPreference: 'high-performance',
+        preserveDrawingBuffer: propsRef.current.capture === true,
+      });
     } catch {
       notifyUnavailable();
       return undefined;
@@ -825,10 +868,59 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
     controls.maxPolarAngle = Math.PI * 0.96;
     controls.target.set(...FULLBODY_CAMERA_PRESETS.oblique.target);
     camera.position.set(...FULLBODY_CAMERA_PRESETS.oblique.pos);
+    controls.enabled = propsRef.current.active !== false;
     controls.update();
 
     const root = new THREE.Group();
     scene.add(root);
+
+    // Тумба/платформа как оборудование сцены (не анатомия): куб + рёбра + верхняя пластина.
+    // Размеры и перенос задаются пропом equipmentBox (см → метры), по умолчанию скрыта.
+    const equipmentBoxGroup = new THREE.Group();
+    equipmentBoxGroup.visible = false;
+    scene.add(equipmentBoxGroup);
+    const boxUnitGeom = new THREE.BoxGeometry(1, 1, 1);
+    const boxBodyMat = new THREE.MeshStandardMaterial({
+      color: '#243550',
+      roughness: 0.72,
+      metalness: 0.08,
+      emissive: '#0b1a2e',
+      emissiveIntensity: 0.35,
+    });
+    const boxTopMat = new THREE.MeshStandardMaterial({
+      color: '#38bdf8',
+      roughness: 0.5,
+      metalness: 0.1,
+      emissive: '#38bdf8',
+      emissiveIntensity: 0.35,
+    });
+    const boxEdgeMat = new THREE.LineBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.65 });
+    const boxBodyMesh = new THREE.Mesh(boxUnitGeom, boxBodyMat);
+    const boxTopMesh = new THREE.Mesh(boxUnitGeom, boxTopMat);
+    const boxEdgesLines = new THREE.LineSegments(new THREE.EdgesGeometry(boxUnitGeom), boxEdgeMat);
+    equipmentBoxGroup.add(boxBodyMesh, boxTopMesh, boxEdgesLines);
+
+    const applyEquipmentBox = (box: FullBody3DEquipmentBox | null | undefined) => {
+      const heightCm = Number.isFinite(box?.heightCm) ? Number(box?.heightCm) : 0;
+      if (!box || heightCm <= 0) {
+        equipmentBoxGroup.visible = false;
+        return;
+      }
+      const heightM = Math.max(0.05, Math.min(2.2, heightCm / 100));
+      const widthCm = Number.isFinite(box.widthCm) ? Number(box.widthCm) : 60;
+      const depthCm = Number.isFinite(box.depthCm) ? Number(box.depthCm) : 45;
+      const forwardCm = Number.isFinite(box.forwardCm) ? Number(box.forwardCm) : 0;
+      const widthM = Math.max(0.2, Math.min(2, widthCm / 100));
+      const depthM = Math.max(0.2, Math.min(2, depthCm / 100));
+      const forwardM = Math.max(-2, Math.min(2, forwardCm / 100));
+      boxBodyMesh.scale.set(widthM, heightM, depthM);
+      boxBodyMesh.position.set(0, heightM / 2, forwardM);
+      boxEdgesLines.scale.copy(boxBodyMesh.scale);
+      boxEdgesLines.position.copy(boxBodyMesh.position);
+      boxTopMesh.scale.set(widthM, 0.012, depthM);
+      boxTopMesh.position.set(0, heightM + 0.006, forwardM);
+      equipmentBoxGroup.visible = true;
+    };
 
     const pullGroup = new THREE.Group();
     pullGroup.renderOrder = 3;
@@ -939,6 +1031,26 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
 
     let lastView: FullBodyViewMode | null = null;
     let lastFitNonce = -1;
+
+    // Сдвиг корня (траектория таза) применяется и к оверлеям (ЦМ, линии тяги, маркер, подписи),
+    // и к камере — иначе маркеры «отстают» от тела, а высокий подъём выходит из кадра.
+    const appliedRootShift = new THREE.Vector3(0, 0, 0);
+    const rootShiftVec = new THREE.Vector3(0, 0, 0);
+    const shiftCameraByRoot = (next: THREE.Vector3) => {
+      const dx = next.x - appliedRootShift.x;
+      const dy = next.y - appliedRootShift.y;
+      const dz = next.z - appliedRootShift.z;
+      if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < 1e-5) return;
+      camera.position.x += dx;
+      camera.position.y += dy;
+      camera.position.z += dz;
+      controls.target.x += dx;
+      controls.target.y += dy;
+      controls.target.z += dz;
+      controls.update();
+      camera.updateMatrixWorld();
+      appliedRootShift.copy(next);
+    };
 
     type LabelLayoutItem = { el: HTMLDivElement; px: number; py: number; anchor: string; width: number };
     const labelLayout: LabelLayoutItem[] = [];
@@ -1101,9 +1213,21 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
       return entry;
     };
 
-    const applyVisuals = () => {
+    const applyVisuals = (overrideFrame?: FullBodyFrame, overrideRoot?: [number, number, number] | null) => {
       const current = propsRef.current;
-      const frame = current.frame;
+      const frame = overrideFrame ?? current.frame;
+
+      // 0) Корневой сдвиг модели (траектория таза клипа) и тумба-оборудование.
+      const rawRoot = overrideRoot !== undefined ? overrideRoot : current.rootOffset;
+      if (rawRoot && rawRoot.length === 3 && rawRoot.every((v) => Number.isFinite(v))) {
+        root.position.set(rawRoot[0], rawRoot[1], rawRoot[2]);
+        rootShiftVec.set(rawRoot[0], rawRoot[1], rawRoot[2]);
+      } else {
+        root.position.set(0, 0, 0);
+        rootShiftVec.set(0, 0, 0);
+      }
+      shiftCameraByRoot(rootShiftVec);
+      applyEquipmentBox(current.equipmentBox);
 
       // 1) Поза 35 костей из кадра.
       if (modelReadyFlag) {
@@ -1174,14 +1298,19 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
         const visible = current.showPull && (isSelected || tension >= threshold);
         entry.line.visible = visible;
         const posAttr = entry.geom.getAttribute('position') as THREE.BufferAttribute;
-        posAttr.setXYZ(0, insertion.x, insertion.y, insertion.z);
-        posAttr.setXYZ(1, origin.x, origin.y, origin.z);
+        posAttr.setXYZ(0, insertion.x + rootShiftVec.x, insertion.y + rootShiftVec.y, insertion.z + rootShiftVec.z);
+        posAttr.setXYZ(1, origin.x + rootShiftVec.x, origin.y + rootShiftVec.y, origin.z + rootShiftVec.z);
         posAttr.needsUpdate = true;
         if (isSelected) {
           entry.mat.color.set(SELECTED_AMBER_HEX);
           entry.mat.opacity = 1;
           entry.mat.blending = THREE.NormalBlending;
-          if (visible) selectedSegment = { from: insertion.clone(), to: origin.clone() };
+          if (visible) {
+            selectedSegment = {
+              from: insertion.clone().add(rootShiftVec),
+              to: origin.clone().add(rootShiftVec),
+            };
+          }
         } else {
           entry.mat.color.set(heatmapColor(clamp01(m.activationNorm)));
           entry.mat.opacity = 0.28 + 0.55 * tension;
@@ -1198,7 +1327,7 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
       // 4) ЦМ.
       const com = toModelVector(frame.centerOfMass);
       if (com) {
-        comGroup.position.set(com.x, com.y, com.z);
+        comGroup.position.set(com.x + rootShiftVec.x, com.y + rootShiftVec.y, com.z + rootShiftVec.z);
         comGroup.visible = current.showCom;
       } else {
         comGroup.visible = false;
@@ -1211,7 +1340,7 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
         const jointPos = getJointPosition(index, selectedJointName, 'ANY');
         if (jointPos) {
           const attr = jointMarkerGeom.getAttribute('position') as THREE.BufferAttribute;
-          attr.setXYZ(0, jointPos.x, jointPos.y, jointPos.z);
+          attr.setXYZ(0, jointPos.x + rootShiftVec.x, jointPos.y + rootShiftVec.y, jointPos.z + rootShiftVec.z);
           attr.needsUpdate = true;
           jointMarker.visible = true;
         } else {
@@ -1227,7 +1356,7 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
       // 7) Точки HTML-подписей (проецируются в rAF).
       labelPoints.clear();
       const computed = computeLabelPoints(frame, current.labels ?? []);
-      for (const [id, p] of computed) labelPoints.set(id, p);
+      for (const [id, p] of computed) labelPoints.set(id, p.add(rootShiftVec));
       updateLabels();
       updateRibbon();
     };
@@ -1238,8 +1367,16 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
       lastView = view;
       lastFitNonce = fitNonce;
       if (reset) {
-        camera.position.set(preset.pos[0], preset.pos[1], preset.pos[2]);
-        controls.target.set(preset.target[0], preset.target[1], preset.target[2]);
+        camera.position.set(
+          preset.pos[0] + appliedRootShift.x,
+          preset.pos[1] + appliedRootShift.y,
+          preset.pos[2] + appliedRootShift.z,
+        );
+        controls.target.set(
+          preset.target[0] + appliedRootShift.x,
+          preset.target[1] + appliedRootShift.y,
+          preset.target[2] + appliedRootShift.z,
+        );
       }
       const offset = camera.position.clone().sub(controls.target);
       if (offset.lengthSq() < 1e-8) {
@@ -1262,6 +1399,8 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
       applyCamera,
       setActive: (active: boolean) => {
         activeProp = active;
+        // Пауза/экспорт также выключает орбиту, чтобы камера не уехала в записываемом кадре.
+        controls.enabled = active;
         syncLoop();
       },
       dispose: () => {
@@ -1314,10 +1453,31 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
         }
         if (canvas.parentElement === mount) mount.removeChild(canvas);
         if (stateRef.current === controllerRef) stateRef.current = null;
+        propsRef.current.onSceneReady?.(null);
       },
     };
     const controllerRef: SceneController = state;
     stateRef.current = state;
+
+    // Императивный API для покадрового экспорта (видео/PNG): поза + сдвиг корня + немедленный рендер.
+    const sceneApi: FullBody3DSceneApi = {
+      isReady: () => modelReadyFlag && !disposed,
+      renderFrame: (frameArg, rootArg, exportSize) => {
+        if (disposed) return;
+        if (exportSize && exportSize.width > 0 && exportSize.height > 0) {
+          renderer.setSize(exportSize.width, exportSize.height, false);
+          camera.aspect = exportSize.width / exportSize.height;
+          camera.updateProjectionMatrix();
+        }
+        applyVisuals(frameArg, rootArg ?? null);
+        renderer.render(scene, camera);
+      },
+      resetViewport: () => {
+        if (!disposed) resize();
+      },
+      getCanvas: () => (disposed ? null : canvas),
+    };
+    propsRef.current.onSceneReady?.(sceneApi);
 
     const resize = () => {
       if (disposed) return;
@@ -1480,6 +1640,8 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
     props.showGrid,
     props.threshold,
     props.labels,
+    props.equipmentBox,
+    props.rootOffset,
     modelReady,
   ]);
 
@@ -1510,10 +1672,10 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
       ))}
       <div className="bm-3d-badge" aria-hidden="true">
         <span className="bm-3d-badge-dot" />
-        3D-анатомия · WebGL2 PBR · 35 костей / 107 пучков
+        {props.badgeText ?? '3D-анатомия · WebGL2 PBR · 35 костей / 107 пучков'}
       </div>
       <div className="bm-3d-hint" aria-hidden="true">
-        Клик по мышце — выбрать пучок · перетаскивание — орбита · колесо — масштаб
+        {props.hintText ?? 'Клик по мышце — выбрать пучок · перетаскивание — орбита · колесо — масштаб'}
       </div>
       {!modelReady && (
         <div className="bm-3d-loading" data-testid="motion-3d-loading">

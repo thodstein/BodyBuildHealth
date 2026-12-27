@@ -9,6 +9,15 @@ description: '3D-вьюер и UX «Биомеханика-лаборатори�
 `BiomechanicsMotionSim.tsx` + `BiomechanicsMotionSim.css` (полное тело 35/107: 5 табов, сцена HQ Open Anatomy 3D по умолчанию / «Кинематика» / SVG-фолбэк, инспектор, график), HQ-компоненты (`BiomechanicsOpenAnatomy3D`, `BiomechanicsFullBody3D`, `BiomechanicsAnatomyPanel`), вкладки «Позы» (`BiomechanicsPosesPanel`), «Видео» (`BiomechanicsVideoPanel` + `BiomechanicsVideoStage` + `BiomechanicsVideoOverlay` + `BiomechanicsVideoStudio.css`) и WebGL-сцену `Biomechanics3DView.tsx` для упражнения (Three.js 0.160.1, риггированный `.glb`, Heatmap,
 слои, силы, Ghost, камеры, HUD-оверлеи, FPS, пауза и освобождение GPU-ресурсов). UI строится на токенах темы/scoped CSS, тап-таргетах ≥44px, `aria-*`, safe-area, без процедурных примитивов вместо анатомии.
 
+> **27.12.2026 — 10 секций и «3D-ролик»:** в `BiomechanicsLabHub` добавлена секция `clip` («🎬 3D-ролик»,
+> `data-biomech-section="clip"`, `BiomechanicsClipEditor.tsx/.css`, scoped `.bce-*`) — параметрический редактор
+> 3D-клипа: тумба-оборудование (`equipmentBox`), углы локтя/туловища/ТБС/колена/голеностопа, динамика/пауза,
+> траектория таза (`rootOffset`), пресеты, экспорт видео 1280×720 (MediaRecorder + 2D-композит с HUD) / PNG / JSON.
+> Секции взаимоисключающие (один WebGL). `BiomechanicsFullBody3D` получил пропы `equipmentBox`, `rootOffset`,
+> `capture`, `onSceneReady` (императивный `renderFrame/getCanvas`), `badgeText`, `hintText`. Тест-иды и контракт —
+> в навыке `biomechanics-clip-editor`; `test:biomechanics` — 17 файлов / 343 теста (обновлены проверки 9→10 секций
+> в `biomechanics-lab-hub.test.tsx` и `biomechanics-open-anatomy.test.tsx`).
+
 ## Когда применять
 
 - Правки `src/ui/screens/TrainingScreen_parts/`: `BiomechanicsLabHub.tsx`, `BiomechanicsMotionSim.tsx` (+ `.css`), `BiomechanicsOpenAnatomy3D.tsx` (+ `.css`), `BiomechanicsFullBody3D.tsx`, `BiomechanicsAnatomyPanel.tsx` (+ `.css`), `BiomechanicsPosesPanel.tsx` (+ `.css`), `Biomechanics3DView.tsx`, `BiomechanicsVideoPanel.tsx`, `BiomechanicsVideoStage.tsx`, `BiomechanicsVideoOverlay.ts`, `BiomechanicsVideoStudio.css`; их тестов.

@@ -27,3 +27,4 @@ export * from './closed-loop';
 export * from './video-capture';
 export * from './full-body';
 export * from './poses';
+export * from './clip-edit';

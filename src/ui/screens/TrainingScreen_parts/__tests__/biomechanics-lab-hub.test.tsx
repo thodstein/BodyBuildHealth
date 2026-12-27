@@ -130,7 +130,7 @@ describe('BiomechanicsLabHub — новый инструмент «Интелл�
     vi.unstubAllGlobals();
   });
 
-  it('renders the new tool with discipline switch, 9 sections, 32 exercises and one active sim mode at a time', () => {
+  it('renders the new tool with discipline switch, 10 sections, 32 exercises and one active sim mode at a time', () => {
     const { container } = render(<BiomechanicsLabHub />);
     expect(screen.getByTestId('biomechanics-lab-hub')).toBeTruthy();
     // 3 дисциплины
@@ -138,13 +138,25 @@ describe('BiomechanicsLabHub — новый инструмент «Интелл�
       const btn = container.querySelector(`[data-biomech-discipline="${d}"]`) as HTMLButtonElement;
       expect(btn).not.toBeNull();
     }
-    // 9 секций: 7 прежних + «Армрестлинг» и «Армлифтинг».
-    for (const s of ['sim', 'video', 'poses', 'anatomy', 'diary', 'optimize', 'match', 'wrestling', 'armlift']) {
+    // 10 секций: 7 прежних + «3D-ролик» + «Армрестлинг» и «Армлифтинг».
+    for (const s of [
+      'sim',
+      'video',
+      'clip',
+      'poses',
+      'anatomy',
+      'diary',
+      'optimize',
+      'match',
+      'wrestling',
+      'armlift',
+    ]) {
       expect(container.querySelector(`[data-biomech-section="${s}"]`)).not.toBeNull();
     }
-    expect(container.querySelectorAll('[data-biomech-section]').length).toBe(9);
+    expect(container.querySelectorAll('[data-biomech-section]').length).toBe(10);
     expect(container.querySelector('[data-biomech-section="wrestling"]')?.textContent).toMatch(/Армрестлинг/);
     expect(container.querySelector('[data-biomech-section="armlift"]')?.textContent).toMatch(/Армлифтинг/);
+    expect(container.querySelector('[data-biomech-section="clip"]')?.textContent).toMatch(/3D-ролик/);
     // 32 упражнения в каталоге-селекторе
     const exButtons = container.querySelectorAll('[data-biomech-exercise]');
     expect(exButtons.length).toBe(32);
@@ -862,6 +874,20 @@ describe('BiomechanicsLabHub — вкладки «Армрестлинг» и «
     expect(panel.querySelector('input[type="checkbox"]')).toBeNull();
     expect(panel.innerHTML).not.toMatch(/https?:\/\//i);
     expect(panel.textContent).not.toMatch(/Math\.random|TODO|FIXME/);
+  });
+
+  it('секция «3D-ролик» монтирует редактор клипа и размонтирует Motion Studio (один WebGL)', () => {
+    const { container } = render(<BiomechanicsLabHub />);
+    expect(screen.getByTestId('biomech-motion-sim')).toBeTruthy();
+    fireEvent.click(container.querySelector('[data-biomech-section="clip"]')!);
+    expect(screen.getByTestId('biomech-clip-editor')).toBeTruthy();
+    expect(screen.queryByTestId('biomech-motion-sim')).toBeNull();
+    // jsdom без WebGL: честный fallback, параметры и HUD доступны.
+    expect(screen.getByTestId('biomech-clip-3d-fallback')).toBeTruthy();
+    expect(screen.getByTestId('clip-hud-elbow')).toBeTruthy();
+    fireEvent.click(container.querySelector('[data-biomech-section="sim"]')!);
+    expect(screen.getByTestId('biomech-motion-sim')).toBeTruthy();
+    expect(screen.queryByTestId('biomech-clip-editor')).toBeNull();
   });
 
   it('вкладки взаимоисключающие: армрестлинг ↔ армлифтинг ↔ симулятор размонтируют друг друга', async () => {

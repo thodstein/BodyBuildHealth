@@ -453,17 +453,22 @@ function wrapText(text: string, maxChars: number): string[] {
   return lines;
 }
 
+/**
+ * Кандидаты MIME для локальной записи canvas. Только видео-кодеки (без аудио): связка
+ * `video/mp4;codecs=avc1…,mp4a…` на video-only потоке в Chromium/WebView создаёт пустой файл.
+ */
+const VIDEO_MIME_CANDIDATES = [
+  'video/mp4;codecs=avc1.42E01E',
+  'video/mp4',
+  'video/webm;codecs=vp9',
+  'video/webm;codecs=vp8',
+  'video/webm',
+] as const;
+
 /** Предпочитаемый MIME для локального видеоэкспорта (mp4, если поддерживается WebView/браузером). */
 export function preferredVideoMime(): string {
   if (typeof MediaRecorder === 'undefined') return 'video/webm';
-  const candidates = [
-    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-    'video/mp4',
-    'video/webm;codecs=vp9,opus',
-    'video/webm;codecs=vp8,opus',
-    'video/webm',
-  ];
-  for (const c of candidates) {
+  for (const c of VIDEO_MIME_CANDIDATES) {
     try {
       if (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(c)) return c;
     } catch {
@@ -473,27 +478,29 @@ export function preferredVideoMime(): string {
   return 'video/webm';
 }
 
-/**
- * Локальный burn-in видеоэкспорт (canvas.captureStream + MediaRecorder): оверлей
- * отрисовывается на каждом кадре через переданную функцию; аудио опционально.
- * Возвращает Blob или null, если платформа не поддерживает запись (честный fallback).
- */
-export async function recordBurnInVideo(
+function videoMimeSupported(mime: string): boolean {
+  try {
+    return typeof MediaRecorder.isTypeSupported !== 'function' || MediaRecorder.isTypeSupported(mime);
+  } catch {
+    return false;
+  }
+}
+
+/** Одна попытка записи canvas в выбранном MIME; пустой blob возвращается вызывающему для перебора. */
+function recordCanvasOnce(
   canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
   drawFrame: (ctx: CanvasRenderingContext2D, timeMs: number) => void,
+  mime: string | null,
   opts?: { durationMs?: number; fps?: number; audioTracks?: MediaStreamTrack[] },
 ): Promise<{ blob: Blob; mime: string; durationMs: number } | null> {
-  if (typeof MediaRecorder === 'undefined' || typeof canvas.captureStream !== 'function') return null;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  const mime = preferredVideoMime();
   const fps = opts?.fps ?? 30;
   const durationMs = Math.max(1, opts?.durationMs ?? 3000);
   let stream: MediaStream;
   try {
     stream = canvas.captureStream(fps);
   } catch {
-    return null;
+    return Promise.resolve(null);
   }
   // Останавливаем только собственные видеодорожки canvas; внешние аудиодорожки — собственность вызывающего.
   const ownTracks = stream.getVideoTracks();
@@ -509,20 +516,16 @@ export async function recordBurnInVideo(
   const chunks: BlobPart[] = [];
   let recorder: MediaRecorder;
   try {
-    recorder = new MediaRecorder(stream, { mimeType: mime });
+    recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
   } catch {
-    try {
-      recorder = new MediaRecorder(stream);
-    } catch {
-      ownTracks.forEach((t) => {
-        try {
-          t.stop();
-        } catch {
-          /* ignore */
-        }
-      });
-      return null;
-    }
+    ownTracks.forEach((t) => {
+      try {
+        t.stop();
+      } catch {
+        /* ignore */
+      }
+    });
+    return Promise.resolve(null);
   }
   return new Promise((resolve) => {
     let settled = false;
@@ -551,11 +554,8 @@ export async function recordBurnInVideo(
       if (e.data && e.data.size > 0) chunks.push(e.data);
     };
     recorder.onstop = () => {
-      finish({
-        blob: new Blob(chunks, { type: recorder.mimeType || mime }),
-        mime: recorder.mimeType || mime,
-        durationMs,
-      });
+      const usedMime = recorder.mimeType || mime || 'video/webm';
+      finish({ blob: new Blob(chunks, { type: usedMime }), mime: usedMime, durationMs });
     };
     recorder.onerror = () => {
       try {
@@ -593,6 +593,32 @@ export async function recordBurnInVideo(
     };
     tick();
   });
+}
+
+/**
+ * Локальный burn-in видеоэкспорт (canvas.captureStream + MediaRecorder): оверлей
+ * отрисовывается на каждом кадре через переданную функцию; аудио опционально.
+ * Перебирает видео-MIME-кандидаты и отбраковывает пустой blob (например, mp4-кодек с
+ * отсутствующей аудиодорожкой) → эмпирически рабочий контейнер. Возвращает Blob или null,
+ * если платформа не поддерживает запись (честный fallback).
+ */
+export async function recordBurnInVideo(
+  canvas: HTMLCanvasElement,
+  drawFrame: (ctx: CanvasRenderingContext2D, timeMs: number) => void,
+  opts?: { durationMs?: number; fps?: number; audioTracks?: MediaStreamTrack[] },
+): Promise<{ blob: Blob; mime: string; durationMs: number } | null> {
+  if (typeof MediaRecorder === 'undefined' || typeof canvas.captureStream !== 'function') return null;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const mimes: string[] = VIDEO_MIME_CANDIDATES.filter((m) => videoMimeSupported(m));
+  if (!mimes.length) mimes.push(preferredVideoMime());
+  for (const mime of mimes) {
+    const res = await recordCanvasOnce(canvas, ctx, drawFrame, mime, opts);
+    if (res && res.blob && res.blob.size > 0) return res;
+  }
+  // Последняя попытка: без явного mime — конструктор выберет контейнер сам.
+  const fallback = await recordCanvasOnce(canvas, ctx, drawFrame, null, opts);
+  return fallback && fallback.blob && fallback.blob.size > 0 ? fallback : null;
 }
 
 /** Отрисовка оверлея телеметрии на кадре (burn-in / экспорт PNG-кадра). */

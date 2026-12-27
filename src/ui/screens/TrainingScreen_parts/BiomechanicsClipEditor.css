@@ -1,0 +1,344 @@
+/* BiomechanicsClipEditor.css — scoped-стили «3D-ролик · редактор клипа» (тёмный blueprint в любой теме). */
+
+.bce-root {
+  --bce-bg: #050b16;
+  --bce-panel: rgba(11, 20, 36, 0.86);
+  --bce-line: rgba(125, 211, 252, 0.16);
+  --bce-text: #f8fafc;
+  --bce-muted: #94a3b8;
+  --bce-accent: #38bdf8;
+  --bce-accent-2: #00e68a;
+  --bce-warn: #fbbf24;
+  color: var(--bce-text);
+  background: linear-gradient(180deg, #071224 0%, #050b16 100%);
+  border: 1px solid var(--bce-line);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-x: hidden;
+}
+
+.bce-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bce-eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bce-accent);
+  font-weight: 800;
+}
+
+.bce-title {
+  margin: 2px 0 4px;
+  font-size: 17px;
+  line-height: 1.25;
+}
+
+.bce-desc {
+  margin: 0;
+  font-size: 12px;
+  color: var(--bce-muted);
+}
+
+.bce-chips,
+.bce-templates,
+.bce-transport,
+.bce-view-row,
+.bce-joint-btns,
+.bce-presets,
+.bce-phase-chips,
+.bce-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.bce-chip {
+  border: 1px solid var(--bce-line);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e2e8f0;
+  background: rgba(5, 11, 22, 0.55);
+  font-variant-numeric: tabular-nums;
+}
+
+.bce-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.bce-stage-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bce-controls {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bce-stage {
+  position: relative;
+  border: 1px solid var(--bce-line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--bce-bg);
+  height: clamp(330px, 48vh, 460px);
+}
+
+.bce-stage .bm-3d-stage {
+  height: 100%;
+  min-height: 0;
+  border-radius: 14px;
+}
+
+.bce-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 20px;
+  text-align: center;
+  color: #cbd5e1;
+  font-size: 12px;
+  background: radial-gradient(ellipse at 50% 40%, rgba(56, 189, 248, 0.12), rgba(5, 11, 22, 0.96) 72%);
+}
+
+.bce-fallback strong {
+  color: var(--bce-accent);
+  font-size: 14px;
+}
+
+.bce-stage-tag {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 4;
+  pointer-events: none;
+  border: 1px solid var(--bce-line);
+  background: rgba(5, 11, 22, 0.8);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--bce-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.bce-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--bce-line);
+  background: rgba(15, 23, 42, 0.82);
+  color: var(--bce-text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.bce-btn--sm {
+  padding: 6px 10px;
+  font-size: 11px;
+}
+
+.bce-btn--on {
+  border-color: var(--bce-accent);
+  color: var(--bce-accent);
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+}
+
+.bce-btn--primary {
+  border-color: var(--bce-accent-2);
+  background: linear-gradient(180deg, #34f5a5 0%, #00c97a 100%);
+  color: #04150d;
+}
+
+.bce-btn:hover:not(:disabled) {
+  border-color: var(--bce-accent);
+}
+
+.bce-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.bce-btn:focus-visible,
+.bce-range:focus-visible {
+  outline: 2px solid var(--bce-accent);
+  outline-offset: 2px;
+}
+
+.bce-card {
+  border: 1px solid var(--bce-line);
+  background: var(--bce-panel);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bce-card-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--bce-accent);
+  letter-spacing: 0.02em;
+}
+
+.bce-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--bce-muted);
+}
+
+.bce-label b {
+  color: var(--bce-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.bce-range {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--bce-accent);
+  cursor: pointer;
+}
+
+.bce-live {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--bce-accent);
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+}
+
+.bce-hud-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  border: 1px solid var(--bce-line);
+  border-radius: 12px;
+  background: rgba(5, 11, 22, 0.6);
+  font-size: 12px;
+}
+
+.bce-hud-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bce-hud-list span {
+  color: var(--bce-muted);
+  overflow-wrap: anywhere;
+}
+
+.bce-hud-list b {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bce-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bce-kpis span {
+  border: 1px solid var(--bce-line);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+}
+
+.bce-ranges,
+.bce-warnings {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 11px;
+  color: var(--bce-muted);
+  display: grid;
+  gap: 2px;
+}
+
+.bce-warnings {
+  color: var(--bce-warn);
+}
+
+.bce-note {
+  font-size: 11px;
+  color: var(--bce-muted);
+  line-height: 1.45;
+}
+
+.bce-note-inline {
+  color: var(--bce-warn);
+}
+
+@media (min-width: 720px) {
+  .bce-head {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+}
+
+@media (min-width: 980px) {
+  .bce-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+    align-items: start;
+  }
+}
+
+@media (max-width: 420px) {
+  .bce-hud-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bce-live {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bce-root *,
+  .bce-root *::before,
+  .bce-root *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

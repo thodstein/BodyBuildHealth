@@ -9,6 +9,12 @@ description: 'Хранение, синхронизация и экспорт м�
 в `src/engines/biomechanics/`, плюс мост `src/core/apk-share.ts`. Правила: Offline-First (R2),
 атомарность записей, валидация входов, отсутствие сети по умолчанию и честная деградация.
 
+> **27.12.2026 — экспорт 3D-клипа:** `BiomechanicsClipEditor` (секция `clip`) экспортирует проект JSON
+> (`buildClipProjectJson` → `biomech-clip-<slug>.json`, схема `biomechanics.clip.v1`), PNG-кадр 1280×720 и видео
+> 1280×720 / 30 FPS через `recordBurnInVideo` (canvas.captureStream + MediaRecorder, mp4→webm) + `shareBiomechFile`;
+> `drawClipOverlay`/`drawClipExportFrame` рисуют HUD на 2D-композите. Без WebGL/MediaRecorder — честные сообщения,
+> файл не подменяется. Контракт/лимиты — навык `biomechanics-clip-editor`.
+
 ## Когда применять
 
 - Меняешь localStorage-ключи/записи, `saveAnalysisSession`, дневник, Golden Reference, backup/restore.

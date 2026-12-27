@@ -177,6 +177,12 @@ export interface FullBodyJointCurve {
   minDeg?: number;
   maxDeg?: number;
   requiresEngineExtension?: boolean;
+  /**
+   * Необязательная сторона для парного сустава (`LEFT`/`RIGHT`): позволяет задать асимметричные
+   * кривые (зашагивание, выпад, жим одной рукой). Без `side` кривая применяется к обеим сторонам;
+   * side-кривая перекрывает общую кривую того же DOF только для своей стороны.
+   */
+  side?: 'LEFT' | 'RIGHT';
   curve: FullBodyCurveSpec;
 }
 
@@ -614,6 +620,7 @@ interface EvaluatedCurve {
   spec: FullBodyJointCurve;
   joint: FullBodyJointDef;
   dofId: string;
+  side?: 'LEFT' | 'RIGHT';
   plane: FullBodyDofDef['plane'];
   points: CurvePoint[];
   phasePct: number;
@@ -681,6 +688,7 @@ function prepareEvaluatedCurves(spec: FullBodyMotionSpec, phasePct: number, dura
       spec: c,
       joint: meta,
       dofId,
+      ...(c.side === 'LEFT' || c.side === 'RIGHT' ? { side: c.side } : {}),
       plane: dofDef?.plane ?? meta.dof[0]?.plane ?? 'SAGITTAL',
       points,
       phasePct,
@@ -691,6 +699,18 @@ function prepareEvaluatedCurves(spec: FullBodyMotionSpec, phasePct: number, dura
     });
   }
   return out;
+}
+
+/**
+ * Кривые сустава, применимые к стороне: general-кривые (без side) действуют на обе стороны,
+ * side-кривые перекрывают general того же DOF только для своей стороны.
+ */
+function applicableCurves(evals: readonly EvaluatedCurve[] | undefined, side: FrameSide): EvaluatedCurve[] {
+  if (!evals || !evals.length) return [];
+  const specific = evals.filter((e) => e.side === side);
+  if (!specific.length) return evals.filter((e) => !e.side);
+  const overridden = new Set(specific.map((e) => e.dofId));
+  return [...evals.filter((e) => !e.side && !overridden.has(e.dofId)), ...specific];
 }
 
 function jointOwnRotation(list: readonly EvaluatedCurve[], side: FrameSide): Mat3 {
@@ -722,7 +742,7 @@ function resolveAllTransforms(
     const effSide: FrameSide = meta.side === 'midline' ? 'MIDLINE' : side === 'MIDLINE' ? 'RIGHT' : side;
     const cached = cache.get(jointId)?.[effSide];
     if (cached) return cached;
-    const own = jointOwnRotation(evalsByJoint.get(jointId) ?? [], effSide);
+    const own = jointOwnRotation(applicableCurves(evalsByJoint.get(jointId), effSide), effSide);
     const cycleKey = `${jointId}:${effSide}`;
     if (visiting.has(cycleKey)) return { position: restOf(jointId, effSide), rot: own };
     visiting.add(cycleKey);
@@ -1081,22 +1101,32 @@ function buildFullBodyFrame(
     transforms.get(id)?.[side]?.position ?? restPosition(id, side, dims);
 
   // 1. Суставы: по записи на каждую объявленную кривую (LEFT/RIGHT для парных, MIDLINE для срединных)
-  //    + нулевые записи (specified:false) для всех остальных суставов каталога → 35 уникальных ID.
+  //    + нулевые записи (specified:false) для всех остальных суставов/сторон каталога → 35 уникальных ID.
+  //    Side-кривые (`side: LEFT|RIGHT`) дают паре разные углы; general-кривая — обеим сторонам.
   const frameJoints: FullBodyJointFrame[] = [];
   const declaredJointIds = new Set<string>();
-  for (const ev of evals) declaredJointIds.add(ev.joint.id);
-
+  const declaredPairs = new Map<string, { joint: FullBodyJointDef; dofId: string; list: EvaluatedCurve[] }>();
   for (const ev of evals) {
-    for (const side of sidesOf(ev.joint)) {
+    const pairKey = `${ev.joint.id}\u0000${ev.dofId}`;
+    const pair = declaredPairs.get(pairKey);
+    if (pair) pair.list.push(ev);
+    else declaredPairs.set(pairKey, { joint: ev.joint, dofId: ev.dofId, list: [ev] });
+  }
+  for (const pair of declaredPairs.values()) {
+    declaredJointIds.add(pair.joint.id);
+    for (const side of sidesOf(pair.joint)) {
+      const applicable = applicableCurves(pair.list, side);
+      const primary = applicable[0];
+      // Сторона без применимой кривой остаётся в кадре с specified:false и DOF объявленной пары.
       frameJoints.push({
-        joint: ev.joint.id,
-        dof: ev.dofId,
+        joint: pair.joint.id,
+        dof: pair.dofId,
         side,
-        region: ev.joint.region,
-        angleDeg: ev.angleDeg,
-        position: finiteVec(posOf(ev.joint.id, side)),
-        extension: ev.spec.requiresEngineExtension === true,
-        specified: true,
+        region: pair.joint.region,
+        angleDeg: primary ? primary.angleDeg : 0,
+        position: finiteVec(posOf(pair.joint.id, side)),
+        extension: primary ? primary.spec.requiresEngineExtension === true : false,
+        specified: Boolean(primary),
       });
     }
   }
@@ -1447,7 +1477,17 @@ function validateInto(spec: unknown, fail: (msg: string) => void): void {
         fail(`joints[${i}] ${name}.dof=${dofId}: нет в каталоге (${meta.dof.map((d) => d.id).join(', ')})`);
         return;
       }
-      const key = `${name}.${dofId}`;
+      let curveSide: 'LEFT' | 'RIGHT' | undefined;
+      if (raw.side !== undefined) {
+        if (raw.side !== 'LEFT' && raw.side !== 'RIGHT') {
+          fail(`joints[${i}] ${name}.side: допустимо LEFT | RIGHT`);
+        } else if (meta.side !== 'bilateral') {
+          fail(`joints[${i}] ${name}.side: только для парных (bilateral) суставов`);
+        } else {
+          curveSide = raw.side;
+        }
+      }
+      const key = `${name}.${dofId}${curveSide ? `.${curveSide}` : ''}`;
       if (declaredKeys.has(key)) fail(`joints: дубликат ${key}`);
       declaredKeys.add(key);
 
@@ -1461,7 +1501,9 @@ function validateInto(spec: unknown, fail: (msg: string) => void): void {
       if (!enginePrimary) {
         if (raw.requiresEngineExtension !== true) fail(`joints[${i}] ${key}: требует requiresEngineExtension: true`);
         if (meta.engine.supported === true) {
-          if (!extDofSet.has(key)) fail(`joints[${i}] ${key}: не-основной DOF не объявлен в engineExtensions.dofs`);
+          // engineExtensions.dofs адресует DOF без стороны: `JOINT.dof`.
+          if (!extDofSet.has(`${name}.${dofId}`))
+            fail(`joints[${i}] ${key}: не-основной DOF не объявлен в engineExtensions.dofs`);
         } else if (!extJointSet.has(name)) {
           fail(`joints[${i}] ${key}: сустав не поддержан движком и не объявлен в engineExtensions.joints`);
         }

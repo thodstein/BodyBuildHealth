@@ -97,6 +97,7 @@ const BiomechanicsTalkToFit3D = React.lazy(() =>
 );
 import { BiomechanicsVideoPanel } from './BiomechanicsVideoPanel';
 import { BiomechanicsMotionSim } from './BiomechanicsMotionSim';
+import { BiomechanicsClipEditor } from './BiomechanicsClipEditor';
 import { BiomechanicsPosesPanel } from './BiomechanicsPosesPanel';
 import { BiomechanicsAnatomyPanel } from './BiomechanicsAnatomyPanel';
 
@@ -116,7 +117,8 @@ import type {
   RehabRestrictions,
 } from '../../../engines/biomechanics/types';
 
-type SectionId = 'sim' | 'video' | 'poses' | 'anatomy' | 'diary' | 'optimize' | 'match' | 'wrestling' | 'armlift';
+type SectionId =
+  'sim' | 'video' | 'clip' | 'poses' | 'anatomy' | 'diary' | 'optimize' | 'match' | 'wrestling' | 'armlift';
 
 interface FullscreenDocument extends Document {
   webkitFullscreenElement?: Element | null;
@@ -202,6 +204,7 @@ function loadImageWithTimeout(
 const SECTIONS: Array<{ id: SectionId; label: string; icon: string }> = [
   { id: 'sim', label: '3D-симулятор', icon: '🧊' },
   { id: 'video', label: 'Моё видео', icon: '🎥' },
+  { id: 'clip', label: '3D-ролик', icon: '🎬' },
   { id: 'poses', label: 'Позы · бодибилдинг', icon: '💪' },
   { id: 'anatomy', label: 'Анатомия', icon: '🫀' },
   { id: 'diary', label: 'Дневник', icon: '📓' },
@@ -2091,6 +2094,9 @@ export const BiomechanicsLabHub: React.FC = () => {
           onSaved={() => refreshDiary()}
         />
       </div>
+
+      {/* ══════════════════ СЕКЦИЯ: 3D-РОЛИК · РЕДАКТОР КЛИПА ══════════════════ */}
+      {section === 'clip' && <BiomechanicsClipEditor active={section === 'clip'} anthropometry={anthropometry} />}
 
       {/* ══════════════════ СЕКЦИЯ: ПОЗЫ · БОДИБИЛДИНГ ══════════════════ */}
       {section === 'poses' && <BiomechanicsPosesPanel active={section === 'poses'} />}

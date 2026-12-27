@@ -561,8 +561,8 @@ describe('BiomechanicsLabHub — вкладка «Анатомия» (секци
 
   it('открывает Anatomy panel и взаимоисключающе размонтирует Motion Studio (один WebGL-контекст)', () => {
     const { container } = render(<BiomechanicsLabHub />);
-    // 7 прежних секций + новые «Армрестлинг» и «Армлифтинг» = 9.
-    expect(container.querySelectorAll('[data-biomech-section]').length).toBe(9);
+    // 9 прежних секций + новая «3D-ролик» (редактор клипа) = 10.
+    expect(container.querySelectorAll('[data-biomech-section]').length).toBe(10);
     expect(container.querySelector('[data-biomech-section="anatomy"]')?.textContent).toMatch(/Анатомия/);
     expect(screen.getByTestId('biomech-motion-sim')).toBeTruthy();
 

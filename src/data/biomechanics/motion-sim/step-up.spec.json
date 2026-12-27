@@ -1,0 +1,874 @@
+{
+  "schemaVersion": 1,
+  "id": "motion_step_up_right_001",
+  "slug": "step_up_right",
+  "titleRu": "Зашагивание на тумбу правой ногой (высота 40 см) — полное тело",
+  "titleEn": "Step-up onto a box with the right leg (40 cm) — full body",
+  "sourceText": "Зашагивание на тумбу высотой 40 см правой ногой из стойки: перенос правой стопы на тумбу, постановка, подъём разгибанием правой ноги с наклоном корпуса, верхняя точка — стойка на тумбе, затем сход и возврат в исходную стойку. Асимметрия сторон задана side-кривыми LEFT/RIGHT.",
+  "status": "example",
+  "modelScope": "FULL_BODY",
+  "bodyCoverage": ["head_neck", "trunk", "pelvis", "shoulder_girdle", "upper_limb", "hand", "lower_limb", "foot"],
+  "discipline": "GENERAL",
+  "plane": "SAGITTAL",
+  "primaryPlane": "SAGITTAL",
+  "durationSec": 3.2,
+  "pullOnly": true,
+  "phases": [
+    {
+      "id": "stand",
+      "labelRu": "Стойка перед тумбой",
+      "phasePct": 0
+    },
+    {
+      "id": "lift",
+      "labelRu": "Перенос правой стопы",
+      "phasePct": 12
+    },
+    {
+      "id": "plant",
+      "labelRu": "Постановка стопы на тумбу",
+      "phasePct": 28
+    },
+    {
+      "id": "drive",
+      "labelRu": "Подъём · разгибание опорной ноги",
+      "phasePct": 55
+    },
+    {
+      "id": "top",
+      "labelRu": "Верхняя точка · стойка на тумбе",
+      "phasePct": 75
+    },
+    {
+      "id": "stepdown",
+      "labelRu": "Сход с тумбы",
+      "phasePct": 88
+    },
+    {
+      "id": "return",
+      "labelRu": "Возврат в исходную стойку",
+      "phasePct": 100
+    }
+  ],
+  "timeline": {
+    "durationSec": 3.2,
+    "playPause": true,
+    "scrub": true,
+    "jointAngleHud": true,
+    "phaseLabels": true
+  },
+  "kineticChain": [
+    "right_foot",
+    "right_ankle",
+    "right_knee",
+    "right_hip",
+    "pelvis",
+    "lumbar_spine",
+    "thoracic_spine",
+    "shoulder",
+    "elbow",
+    "hand"
+  ],
+  "contacts": [
+    {
+      "segment": "right_foot",
+      "type": "box",
+      "side": "RIGHT"
+    },
+    {
+      "segment": "left_foot",
+      "type": "ground",
+      "side": "LEFT"
+    },
+    {
+      "segment": "pelvis",
+      "type": "support"
+    }
+  ],
+  "joints": [
+    {
+      "joint": "KNEE",
+      "dof": "flexion_extension",
+      "side": "RIGHT",
+      "role": "lead_leg_knee_flexion_extension",
+      "minDeg": 40,
+      "maxDeg": 180,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 170
+          },
+          {
+            "phasePct": 14,
+            "deg": 95
+          },
+          {
+            "phasePct": 28,
+            "deg": 88
+          },
+          {
+            "phasePct": 50,
+            "deg": 126
+          },
+          {
+            "phasePct": 65,
+            "deg": 158
+          },
+          {
+            "phasePct": 75,
+            "deg": 170
+          },
+          {
+            "phasePct": 88,
+            "deg": 120
+          },
+          {
+            "phasePct": 100,
+            "deg": 170
+          }
+        ]
+      }
+    },
+    {
+      "joint": "KNEE",
+      "dof": "flexion_extension",
+      "side": "LEFT",
+      "role": "trail_leg_knee_flexion_extension",
+      "minDeg": 40,
+      "maxDeg": 180,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 170
+          },
+          {
+            "phasePct": 45,
+            "deg": 168
+          },
+          {
+            "phasePct": 60,
+            "deg": 150
+          },
+          {
+            "phasePct": 72,
+            "deg": 92
+          },
+          {
+            "phasePct": 80,
+            "deg": 165
+          },
+          {
+            "phasePct": 88,
+            "deg": 168
+          },
+          {
+            "phasePct": 100,
+            "deg": 170
+          }
+        ]
+      }
+    },
+    {
+      "joint": "HIP",
+      "dof": "flexion_extension",
+      "side": "RIGHT",
+      "role": "lead_leg_hip_flexion_extension",
+      "minDeg": 60,
+      "maxDeg": 185,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 170
+          },
+          {
+            "phasePct": 14,
+            "deg": 130
+          },
+          {
+            "phasePct": 28,
+            "deg": 124
+          },
+          {
+            "phasePct": 50,
+            "deg": 148
+          },
+          {
+            "phasePct": 65,
+            "deg": 160
+          },
+          {
+            "phasePct": 75,
+            "deg": 170
+          },
+          {
+            "phasePct": 88,
+            "deg": 138
+          },
+          {
+            "phasePct": 100,
+            "deg": 170
+          }
+        ]
+      }
+    },
+    {
+      "joint": "HIP",
+      "dof": "flexion_extension",
+      "side": "LEFT",
+      "role": "trail_leg_hip_flexion_extension",
+      "minDeg": 60,
+      "maxDeg": 185,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 170
+          },
+          {
+            "phasePct": 45,
+            "deg": 168
+          },
+          {
+            "phasePct": 60,
+            "deg": 154
+          },
+          {
+            "phasePct": 72,
+            "deg": 118
+          },
+          {
+            "phasePct": 80,
+            "deg": 166
+          },
+          {
+            "phasePct": 88,
+            "deg": 168
+          },
+          {
+            "phasePct": 100,
+            "deg": 170
+          }
+        ]
+      }
+    },
+    {
+      "joint": "ANKLE",
+      "dof": "dorsiflexion_plantarflexion",
+      "side": "RIGHT",
+      "role": "lead_ankle_dorsiflexion_plantarflexion",
+      "minDeg": 70,
+      "maxDeg": 130,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 110
+          },
+          {
+            "phasePct": 14,
+            "deg": 102
+          },
+          {
+            "phasePct": 28,
+            "deg": 97
+          },
+          {
+            "phasePct": 50,
+            "deg": 112
+          },
+          {
+            "phasePct": 65,
+            "deg": 114
+          },
+          {
+            "phasePct": 75,
+            "deg": 112
+          },
+          {
+            "phasePct": 88,
+            "deg": 103
+          },
+          {
+            "phasePct": 100,
+            "deg": 110
+          }
+        ]
+      }
+    },
+    {
+      "joint": "ANKLE",
+      "dof": "dorsiflexion_plantarflexion",
+      "side": "LEFT",
+      "role": "trail_ankle_dorsiflexion_plantarflexion",
+      "minDeg": 70,
+      "maxDeg": 130,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 110
+          },
+          {
+            "phasePct": 45,
+            "deg": 108
+          },
+          {
+            "phasePct": 60,
+            "deg": 102
+          },
+          {
+            "phasePct": 72,
+            "deg": 98
+          },
+          {
+            "phasePct": 80,
+            "deg": 110
+          },
+          {
+            "phasePct": 100,
+            "deg": 110
+          }
+        ]
+      }
+    },
+    {
+      "joint": "LUMBAR_L4_L5",
+      "dof": "flexion_extension",
+      "role": "trunk_stiffness",
+      "minDeg": 150,
+      "maxDeg": 185,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 175
+          },
+          {
+            "phasePct": 28,
+            "deg": 170
+          },
+          {
+            "phasePct": 50,
+            "deg": 166
+          },
+          {
+            "phasePct": 75,
+            "deg": 174
+          },
+          {
+            "phasePct": 100,
+            "deg": 175
+          }
+        ]
+      }
+    },
+    {
+      "joint": "THORACIC_SPINE",
+      "dof": "flexion_extension",
+      "role": "trunk_forward_lean",
+      "minDeg": -20,
+      "maxDeg": 45,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 0
+          },
+          {
+            "phasePct": 14,
+            "deg": 6
+          },
+          {
+            "phasePct": 28,
+            "deg": 12
+          },
+          {
+            "phasePct": 50,
+            "deg": 16
+          },
+          {
+            "phasePct": 65,
+            "deg": 10
+          },
+          {
+            "phasePct": 75,
+            "deg": 4
+          },
+          {
+            "phasePct": 100,
+            "deg": 0
+          }
+        ]
+      }
+    },
+    {
+      "joint": "CERVICAL_SPINE",
+      "dof": "flexion_extension",
+      "role": "gaze_stabilization",
+      "minDeg": -20,
+      "maxDeg": 40,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 0
+          },
+          {
+            "phasePct": 28,
+            "deg": 4
+          },
+          {
+            "phasePct": 50,
+            "deg": 2
+          },
+          {
+            "phasePct": 75,
+            "deg": 0
+          },
+          {
+            "phasePct": 100,
+            "deg": 0
+          }
+        ]
+      }
+    },
+    {
+      "joint": "SACROILIAC",
+      "dof": "nutation_counternutation",
+      "role": "pelvis_load_transfer",
+      "minDeg": -10,
+      "maxDeg": 10,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 0
+          },
+          {
+            "phasePct": 28,
+            "deg": 2
+          },
+          {
+            "phasePct": 50,
+            "deg": 4
+          },
+          {
+            "phasePct": 75,
+            "deg": 1
+          },
+          {
+            "phasePct": 100,
+            "deg": 0
+          }
+        ]
+      }
+    },
+    {
+      "joint": "SCAPULOTHORACIC",
+      "dof": "protraction_retraction",
+      "role": "scapular_balance",
+      "minDeg": -10,
+      "maxDeg": 35,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 0
+          },
+          {
+            "phasePct": 28,
+            "deg": 6
+          },
+          {
+            "phasePct": 50,
+            "deg": 8
+          },
+          {
+            "phasePct": 75,
+            "deg": 2
+          },
+          {
+            "phasePct": 100,
+            "deg": 0
+          }
+        ]
+      }
+    },
+    {
+      "joint": "SHOULDER",
+      "dof": "flexion_extension",
+      "role": "arm_swing_for_balance",
+      "minDeg": -20,
+      "maxDeg": 150,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 0
+          },
+          {
+            "phasePct": 14,
+            "deg": 12
+          },
+          {
+            "phasePct": 28,
+            "deg": 20
+          },
+          {
+            "phasePct": 50,
+            "deg": 10
+          },
+          {
+            "phasePct": 65,
+            "deg": 4
+          },
+          {
+            "phasePct": 75,
+            "deg": 0
+          },
+          {
+            "phasePct": 100,
+            "deg": 0
+          }
+        ]
+      }
+    },
+    {
+      "joint": "ELBOW",
+      "dof": "flexion_extension",
+      "role": "elbow_soft_bend",
+      "minDeg": 0,
+      "maxDeg": 180,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 165
+          },
+          {
+            "phasePct": 14,
+            "deg": 152
+          },
+          {
+            "phasePct": 28,
+            "deg": 142
+          },
+          {
+            "phasePct": 50,
+            "deg": 155
+          },
+          {
+            "phasePct": 65,
+            "deg": 162
+          },
+          {
+            "phasePct": 75,
+            "deg": 165
+          },
+          {
+            "phasePct": 100,
+            "deg": 165
+          }
+        ]
+      }
+    },
+    {
+      "joint": "WRIST",
+      "dof": "flexion_extension",
+      "role": "wrist_neutral",
+      "minDeg": -30,
+      "maxDeg": 60,
+      "requiresEngineExtension": false,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 0
+          },
+          {
+            "phasePct": 28,
+            "deg": 6
+          },
+          {
+            "phasePct": 50,
+            "deg": 2
+          },
+          {
+            "phasePct": 100,
+            "deg": 0
+          }
+        ]
+      }
+    },
+    {
+      "joint": "MTP",
+      "dof": "flexion_extension",
+      "role": "toe_rocker",
+      "minDeg": -20,
+      "maxDeg": 70,
+      "requiresEngineExtension": true,
+      "curve": {
+        "keys": [
+          {
+            "phasePct": 0,
+            "deg": 0
+          },
+          {
+            "phasePct": 28,
+            "deg": 14
+          },
+          {
+            "phasePct": 50,
+            "deg": 6
+          },
+          {
+            "phasePct": 80,
+            "deg": 18
+          },
+          {
+            "phasePct": 100,
+            "deg": 0
+          }
+        ]
+      }
+    }
+  ],
+  "engineExtensions": {
+    "joints": ["CERVICAL_SPINE", "THORACIC_SPINE", "SACROILIAC", "SCAPULOTHORACIC", "MTP"],
+    "dofs": [],
+    "muscleBundles": [
+      "iliopsoas",
+      "gluteus_minimus",
+      "tensor_fasciae_latae",
+      "rhomboid_major",
+      "brachioradialis",
+      "flexor_carpi_radialis",
+      "longus_colli",
+      "levator_scapulae"
+    ],
+    "notes": "Side-кривые LEFT/RIGHT для парных суставов — расширение формата спецификации (full-body.ts, итерация редактора 3D-роликов). 7 основных DOF поддержаны движком, остальные суставы/пучки — кинематико-нормированный слой full-body.ts (не полная физика ОД)."
+  },
+  "muscles": [
+    {
+      "bundleId": "gluteus_maximus_superior",
+      "role": "agonist",
+      "joints": ["HIP"],
+      "note": "разгибание и стабилизация ТБС опорной ноги (модельная роль)",
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "gluteus_maximus_inferior",
+      "role": "agonist",
+      "joints": ["HIP"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "gluteus_medius",
+      "role": "stabilizer",
+      "joints": ["HIP"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "rectus_femoris",
+      "role": "agonist",
+      "joints": ["KNEE", "HIP"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "vastus_lateralis",
+      "role": "agonist",
+      "joints": ["KNEE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "vastus_medialis",
+      "role": "agonist",
+      "joints": ["KNEE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "biceps_femoris_longum",
+      "role": "antagonist",
+      "joints": ["HIP", "KNEE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "semitendinosus_semimembranosus",
+      "role": "antagonist",
+      "joints": ["HIP", "KNEE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "gastrocnemius_medialis",
+      "role": "synergist",
+      "joints": ["ANKLE", "KNEE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "gastrocnemius_lateralis",
+      "role": "synergist",
+      "joints": ["ANKLE", "KNEE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "soleus",
+      "role": "agonist",
+      "joints": ["ANKLE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "tibialis_anterior",
+      "role": "synergist",
+      "joints": ["ANKLE"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "erector_spinae_lumbar",
+      "role": "stabilizer",
+      "joints": ["LUMBAR_L4_L5"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "erector_spinae_thoracicus",
+      "role": "stabilizer",
+      "joints": ["LUMBAR_L4_L5"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "deltoideus_anterior",
+      "role": "stabilizer",
+      "joints": ["SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "trapezius_upper",
+      "role": "stabilizer",
+      "joints": ["SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "biceps_brachii_longum",
+      "role": "synergist",
+      "joints": ["ELBOW", "SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "triceps_brachii_longum",
+      "role": "stabilizer",
+      "joints": ["ELBOW", "SHOULDER"],
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "iliopsoas",
+      "role": "synergist",
+      "joints": ["HIP", "LUMBAR_L4_L5"],
+      "requiresEngineExtension": true,
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "gluteus_minimus",
+      "role": "stabilizer",
+      "joints": ["HIP"],
+      "requiresEngineExtension": true,
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "tensor_fasciae_latae",
+      "role": "synergist",
+      "joints": ["HIP", "KNEE"],
+      "requiresEngineExtension": true,
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "rhomboid_major",
+      "role": "synergist",
+      "joints": ["SCAPULOTHORACIC"],
+      "requiresEngineExtension": true,
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "brachioradialis",
+      "role": "synergist",
+      "joints": ["ELBOW"],
+      "requiresEngineExtension": true,
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "flexor_carpi_radialis",
+      "role": "stabilizer",
+      "joints": ["WRIST"],
+      "requiresEngineExtension": true,
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "longus_colli",
+      "role": "stabilizer",
+      "joints": ["CERVICAL_SPINE"],
+      "requiresEngineExtension": true,
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    },
+    {
+      "bundleId": "levator_scapulae",
+      "role": "stabilizer",
+      "joints": ["SCAPULOTHORACIC", "CERVICAL_SPINE"],
+      "requiresEngineExtension": true,
+      "lineOfAction": "PULL",
+      "tensionSign": "NONNEGATIVE"
+    }
+  ],
+  "assumptions": [
+    "Демонстрационная модель зашагивания на тумбу правой ногой для редактора 3D-роликов; углы, фазы и активации — иллюстративные модельные значения, не норматив техники и не медицинская рекомендация.",
+    "Высота тумбы по умолчанию 40 см; кинематика строится в сагиттальной плоскости, перенос таза (rootOffset) задаётся слоем клипа и не входит в физическое ядро 7 суставов.",
+    "minDeg/maxDeg — границы модели для валидатора и редактора, а не клинические нормы ROM; асимметрия LEFT/RIGHT задаётся side-кривыми."
+  ],
+  "limitations": [
+    "Кинематико-нормированный слой: tensionNorm/activationNorm — безразмерная оценка 0..1 (не Ньютоны); полная обратная динамика для 28 суставов/73 proposed не реализована.",
+    "Перенос таза и положение тумбы — модельная траектория корня в слое клипа; модель не решает контактную задачу стопа–тумба."
+  ],
+  "viewer": {
+    "defaultScene": "kinematics",
+    "heatmap": true,
+    "showTrajectory": true
+  }
+}

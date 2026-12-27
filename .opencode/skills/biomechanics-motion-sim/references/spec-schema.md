@@ -70,6 +70,12 @@ Heatmap по 41 группе из `FullBodyFrame`), опционально «К�
   `dorsiflexion_plantarflexion`, `pronation_supination` и т.д.
 - `curve` — `{startDeg, bottomDeg, endDeg}` (как `JointCurve`) либо `{ keys: [{ phasePct, deg }] }`
   (0…100, по возрастанию, ≥2 точек). Значения конечные, |deg| ≤ 360, внутри `minDeg..maxDeg`.
+- `side` (необязательно, `"LEFT" | "RIGHT"`) — асимметричная кривая для парного (`bilateral`) сустава
+  (зашагивание, выпад, жим одной рукой и т.п.). Без `side` кривая применяется к обеим сторонам; side-кривая
+  перекрывает general-кривую того же DOF **только для своей стороны**. Сторона без применимой кривой остаётся
+  в кадре с `specified: false` и DOF объявленной пары. Дубликат ключа `JOINT.DOF.SIDE` и `side` у срединного
+  сустава — ошибка; `engineExtensions.dofs` по-прежнему адресует DOF без стороны (`"JOINT.dof"`). Пример:
+  `step-up.spec.json` (KNEE/HIP/ANKLE × LEFT/RIGHT).
 - **Статус движка:**
   - Физическое ядро (обратная динамика) поддерживает 7 legacy primary DOF:
     `ANKLE.dorsiflexion_plantarflexion`, `KNEE.flexion_extension`, `HIP.flexion_extension`,
