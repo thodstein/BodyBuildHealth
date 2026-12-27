@@ -189,6 +189,8 @@ export interface PreventInput {
    * модели full; вне США обычно отсутствует → в модель идёт член «Missing SDI».
    */
   sdiDecile?: number;
+  /** Установленные ССЗ — критерий исключения (модель для первичной профилактики). */
+  establishedCvd?: boolean;
 }
 
 export type PreventModel = 'base' | 'hba1c' | 'uacr' | 'full';
@@ -264,6 +266,15 @@ export function computePrevent(input: PreventInput | null | undefined): PreventR
   const smoking = typeof input?.smoking === 'boolean' ? input.smoking : undefined;
   const egfr = finite(input?.egfr);
   const bmi = finite(input?.bmi);
+
+  // 0. Установленные ССЗ — критерий исключения (модель для первичной профилактики).
+  if (input?.establishedCvd === true) {
+    return {
+      status: 'unavailable',
+      missing: [],
+      reason: 'PREVENT не применим при установленных ССЗ (модель для первичной профилактики)',
+    };
+  }
 
   // 1. Возраст вне 30–79 — явная причина, не «нет данных».
   if (age !== undefined && (age < PREVENT_RANGE.ageMin || age > PREVENT_RANGE.ageMax)) {

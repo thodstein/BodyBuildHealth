@@ -18,14 +18,19 @@ import {
   CLINICAL_RISK_DISCLAIMER,
   CLINICAL_RISK_SOURCES,
   SCORE2_CATEGORY_LABEL,
+  SCORE2_DM_CATEGORY_LABEL,
   classifyScore2Category,
+  classifyScore2DiabetesCategory,
   computeScore2,
+  computeScore2Diabetes,
   evaluateClinicalRiskScores,
+  ngspToIfccMmolMol,
   type ClinicalRiskBlock,
   type ClinicalRiskBlockId,
   type ClinicalRiskInput,
   type ClinicalRiskResult,
   type Score2Category,
+  type Score2DiabetesCategory,
   type Score2Region,
 } from '../clinical-risk-scores';
 import { calcFIB4 } from '../../core/metabolic-constants';
@@ -1140,12 +1145,12 @@ describe('clinical-risk-scores: SCORE2 — критерии исключения
     { code: 'HDL', value: 1.3, unit: 'mmol/L' },
   ];
 
-  it('диабет → unavailable с причиной (SCORE2-Diabetes не встроена), без процента', () => {
+  it('диабет → SCORE2 не применима (отдельная модель SCORE2-Diabetes), в блоке cvd — строка SCORE2-Diabetes', () => {
     const res = computeScore2({ ...example, diabetes: true });
     expect(res.status).toBe('unavailable');
     if (res.status === 'unavailable') {
       expect(res.missing).toEqual([]);
-      expect(res.reason).toContain('диабет');
+      expect(res.reason).toContain('диабете');
       expect(res.reason).toContain('SCORE2-Diabetes');
     }
     const cvd = blockOf(
@@ -1160,7 +1165,9 @@ describe('clinical-risk-scores: SCORE2 — критерии исключения
       'cvd',
     );
     expect(cvd.value).toBe('SCORE2/PREVENT: нет данных');
-    expect(cvd.details.join('\n')).toContain('SCORE2 не рассчитан: SCORE2 не применима при диабете');
+    expect(cvd.details.join('\n')).toContain(
+      'SCORE2-Diabetes не рассчитана: нет данных (возраст диагностики диабета, HbA1c, eGFR).',
+    );
   });
 
   it('установленные ССЗ → unavailable с причиной (модель первичной профилактики)', () => {
@@ -1495,5 +1502,239 @@ describe('clinical-risk-scores: PREVENT (10 и 30 лет, общее ССЗ)', (
     expect(ev).toContain('PMID 34120185');
     expect(ev).toContain('PMID 37947085');
     expect(blockOf(run([]), 'cvd').details.join('\n')).not.toMatch(/не встроен/i);
+  });
+
+  it('установленные ССЗ → PREVENT не применим (причина), даже при полных входах', () => {
+    const res = computePrevent({ ...base, sex: 'female', establishedCvd: true });
+    expect(res.status).toBe('unavailable');
+    if (res.status === 'unavailable') {
+      expect(res.missing).toEqual([]);
+      expect(res.reason).toContain('установленных ССЗ');
+      expect(res.reason).toContain('первичной профилактики');
+    }
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SCORE2-Diabetes (ESC 2023): Eur Heart J 2023;44(28):2544-2556 (PMID 37247330,
+// DOI 10.1093/eurheartj/ehad260); категории — 2023 ESC Guidelines для СД
+// (PMID 37622663, DOI 10.1093/eurheartj/ehad192); 16 значений из Structured
+// Graphical Abstract статьи сверены с RiskScorescvd 0.4.0 (MIT).
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('clinical-risk-scores: SCORE2-Diabetes (40–69 лет, СД 2 типа)', () => {
+  /** HbA1c в % (NGSP), соответствующая значению IFCC в ммоль/моль. */
+  const hba1cPctFor = (mmolMol: number): number => 0.09148 * mmolMol + 2.152;
+  const baseDm = {
+    age: 60,
+    sex: 'male' as const,
+    smoker: false,
+    sbp: 140,
+    totalChol: 5.5,
+    hdl: 1.3,
+    diabetes: true,
+    diabetesAge: 60,
+    hba1cPct: hba1cPctFor(50),
+    egfr: 90,
+  };
+
+  it('ngspToIfccMmolMol: IFCC–NGSP master equation (7.0% ≈ 53 ммоль/моль, 6.5% ≈ 48)', () => {
+    expect(ngspToIfccMmolMol(0.09148 * 50 + 2.152)).toBeCloseTo(50, 9);
+    expect(Math.round(ngspToIfccMmolMol(7.0))).toBe(53);
+    expect(Math.round(ngspToIfccMmolMol(6.5))).toBe(48);
+  });
+
+  it('16 значений Structured Graphical Abstract: 4 региона × пол × 2 профиля', () => {
+    const first = [
+      ['low', 'male', 8.4, 'moderate'],
+      ['low', 'female', 6.1, 'moderate'],
+      ['moderate', 'male', 11.0, 'high'],
+      ['moderate', 'female', 7.6, 'moderate'],
+      ['high', 'male', 12.5, 'high'],
+      ['high', 'female', 11.1, 'high'],
+      ['very_high', 'male', 20.3, 'very_high'],
+      ['very_high', 'female', 20.6, 'very_high'],
+    ] as const;
+    const second = [
+      ['low', 'male', 12.9, 'high'],
+      ['low', 'female', 9.8, 'moderate'],
+      ['moderate', 'male', 17.2, 'high'],
+      ['moderate', 'female', 12.7, 'high'],
+      ['high', 'male', 21.0, 'very_high'],
+      ['high', 'female', 20.4, 'very_high'],
+      ['very_high', 'male', 31.2, 'very_high'],
+      ['very_high', 'female', 34.0, 'very_high'],
+    ] as const;
+    for (const [region, sex, expected, category] of first) {
+      const res = computeScore2Diabetes({ ...baseDm, region, sex });
+      expect(res.status, `${region}/${sex}`).toBe('ok');
+      if (res.status !== 'ok') throw new Error('unreachable');
+      expect(res.riskPct, `${region}/${sex}`).toBe(expected);
+      expect(res.category, `${region}/${sex}`).toBe(category);
+    }
+    for (const [region, sex, expected, category] of second) {
+      const res = computeScore2Diabetes({
+        ...baseDm,
+        region,
+        sex,
+        diabetesAge: 50,
+        hba1cPct: hba1cPctFor(70),
+        egfr: 60,
+      });
+      expect(res.status, `${region}/${sex} #2`).toBe('ok');
+      if (res.status !== 'ok') throw new Error('unreachable');
+      expect(res.riskPct, `${region}/${sex} #2`).toBe(expected);
+      expect(res.category, `${region}/${sex} #2`).toBe(category);
+    }
+  });
+
+  it('категории 2023 ESC для СД: <5 низкий, 5–<10 умеренный, 10–<20 высокий, ≥20 очень высокий', () => {
+    const cases: Array<[number, Score2DiabetesCategory]> = [
+      [4.9, 'low'],
+      [5.0, 'moderate'],
+      [9.9, 'moderate'],
+      [10.0, 'high'],
+      [19.9, 'high'],
+      [20.0, 'very_high'],
+    ];
+    for (const [pct, cat] of cases) expect(classifyScore2DiabetesCategory(pct), String(pct)).toBe(cat);
+    expect(SCORE2_DM_CATEGORY_LABEL).toEqual({
+      low: 'низкий риск',
+      moderate: 'умеренный риск',
+      high: 'высокий риск',
+      very_high: 'очень высокий риск',
+    });
+  });
+
+  it('исключения: без диабета, установленные ССЗ, возраст вне 40–69, диагностика позже текущего возраста', () => {
+    const noDm = computeScore2Diabetes({ ...baseDm, region: 'low', diabetes: false });
+    expect(noDm.status).toBe('unavailable');
+    if (noDm.status === 'unavailable') expect(noDm.reason).toContain('только при сахарном диабете 2 типа');
+
+    const cvd = computeScore2Diabetes({ ...baseDm, region: 'low', establishedCvd: true });
+    expect(cvd.status).toBe('unavailable');
+    if (cvd.status === 'unavailable') expect(cvd.reason).toContain('установленных ССЗ');
+
+    for (const age of [39, 70]) {
+      const res = computeScore2Diabetes({ ...baseDm, region: 'low', age });
+      expect(res.status, String(age)).toBe('unavailable');
+      if (res.status === 'unavailable') {
+        expect(res.missing).toEqual([]);
+        expect(res.reason).toContain('40–69');
+      }
+    }
+    const badDmAge = computeScore2Diabetes({ ...baseDm, region: 'low', diabetesAge: 65 });
+    expect(badDmAge.status).toBe('unavailable');
+    if (badDmAge.status === 'unavailable') expect(badDmAge.reason).toContain('возраст диагностики диабета');
+  });
+
+  it('пропуски → missing списком; ОХС ≤ ЛПВП и HbA1c вне диапазона → причина', () => {
+    const empty = computeScore2Diabetes({ diabetes: true });
+    expect(empty.status).toBe('unavailable');
+    if (empty.status === 'unavailable') {
+      expect(empty.missing).toEqual([
+        'возраст 40–69',
+        'пол',
+        'статус курения',
+        'САД',
+        'общий холестерин (ОХС)',
+        'ЛПВП',
+        'регион риска SCORE2',
+        'возраст диагностики диабета',
+        'HbA1c',
+        'eGFR',
+      ]);
+      expect(empty.reason).toContain('нет данных');
+    }
+    const badLipids = computeScore2Diabetes({ ...baseDm, region: 'low', totalChol: 1.2, hdl: 1.3 });
+    expect(badLipids.status).toBe('unavailable');
+    if (badLipids.status === 'unavailable') expect(badLipids.reason).toContain('ЛПВП');
+    const badHba1c = computeScore2Diabetes({ ...baseDm, region: 'low', hba1cPct: 2.0 });
+    expect(badHba1c.status).toBe('unavailable');
+    if (badHba1c.status === 'unavailable') expect(badHba1c.reason).toContain('HbA1c');
+  });
+
+  it('никогда не возвращает NaN/Infinity', () => {
+    const inputs: Array<Parameters<typeof computeScore2Diabetes>[0]> = [
+      { ...baseDm, region: 'low', age: 40, egfr: 15, hba1cPct: 3 },
+      { ...baseDm, region: 'very_high', age: 69, sbp: 260, egfr: 140, hba1cPct: 18 },
+      { diabetes: true, age: Number.NaN, sex: 'female', region: 'low' },
+    ];
+    for (const input of inputs) {
+      const res = computeScore2Diabetes(input);
+      expect(JSON.stringify(res)).not.toMatch(/NaN|Infinity/);
+      if (res.status === 'ok') {
+        expect(res.riskPct).toBeGreaterThan(0);
+        expect(res.riskPct).toBeLessThanOrEqual(100);
+      }
+    }
+  });
+
+  it('интеграция: 60 ♂, СД 2 типа, возраст диагностики 60, HbA1c 50 ммоль/моль, eGFR 90, moderate → «SCORE2-Diabetes 11.0% · высокий риск» (статус high: HbA1c выше ВГН)', () => {
+    const cvd = blockOf(
+      run(
+        [
+          { code: 'CHOL', value: 5.5, unit: 'mmol/L' },
+          { code: 'HDL', value: 1.3, unit: 'mmol/L' },
+          { code: 'HbA1c', value: hba1cPctFor(50), unit: '%' },
+          { code: 'EGFR', value: 90, unit: 'mL/min' },
+        ],
+        {
+          age: 60,
+          sex: 'male',
+          smoker: false,
+          sbp: 140,
+          score2Region: 'moderate',
+          diabetes: true,
+          diabetesAge: 60,
+        },
+      ),
+      'cvd',
+    );
+    expect(cvd.value).toBe('SCORE2-Diabetes 11.0% · высокий риск');
+    // HbA1c 50 ммоль/моль ≈ 6.7% выше ВГН канона → фактор high, статус блока high.
+    expect(cvd.status).toBe('high');
+    const details = cvd.details.join('\n');
+    expect(details).toContain('Входные данные SCORE2-Diabetes:');
+    expect(details).toContain('диабет 2 типа да (возраст диагностики 60)');
+    expect(details).toContain('= 50 ммоль/моль');
+    expect(details).toContain('eGFR 90 мл/мин/1.73 м²');
+    expect(details).toContain('SCORE2-Diabetes — популяционная оценка ESC 2023');
+    expect(cvd.summary).toContain('SCORE2-Diabetes: 11.0% (высокий риск; не валидирована у пользователей ААС)');
+  });
+
+  it('интеграция: 60 ♀, диагностика в 50, HbA1c 70 ммоль/моль, eGFR 60, low → 9.8% · умеренный риск (статус high: HbA1c выше ВГН)', () => {
+    const cvd = blockOf(
+      run(
+        [
+          { code: 'CHOL', value: 5.5, unit: 'mmol/L' },
+          { code: 'HDL', value: 1.3, unit: 'mmol/L' },
+          { code: 'HbA1c', value: hba1cPctFor(70), unit: '%' },
+          { code: 'EGFR', value: 60, unit: 'mL/min' },
+        ],
+        {
+          age: 60,
+          sex: 'female',
+          smoker: false,
+          sbp: 140,
+          score2Region: 'low',
+          diabetes: true,
+          diabetesAge: 50,
+        },
+      ),
+      'cvd',
+    );
+    expect(cvd.value).toBe('SCORE2-Diabetes 9.8% · умеренный риск');
+    expect(cvd.status).toBe('high');
+  });
+
+  it('CLINICAL_RISK_SOURCES: SCORE2-Diabetes и 2023 ESC Guidelines для СД (PMID/DOI) и IFCC–NGSP', () => {
+    const src = CLINICAL_RISK_SOURCES.join('\n');
+    expect(src).toContain('37247330');
+    expect(src).toContain('10.1093/eurheartj/ehad260');
+    expect(src).toContain('37622663');
+    expect(src).toContain('10.1093/eurheartj/ehad192');
+    expect(src).toContain('14709644');
+    expect(src).toContain('10.1161/CIR.0000000000001491');
   });
 });

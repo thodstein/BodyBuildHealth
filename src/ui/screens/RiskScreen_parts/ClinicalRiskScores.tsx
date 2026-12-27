@@ -4,13 +4,14 @@
  * KDIGO 2024, гематокрит, HPG-ось) из `evaluateClinicalRiskScores`.
  *
  * Результаты — только отображение; интерактивны 4 селекта входов SCORE2 /
- * SCORE2-OP / PREVENT (регион ESC 2021, курение сейчас, терапия АГ, статины;
- * САД — среднее за 7 дней из дневника АД, ОХС/ЛПВП/HbA1c/UACR — из анализов,
- * ИМТ — из профиля рост/вес). Предпочтения пользователя — в localStorage
- * `he_score2_prefs_v1`. Данные — из `useDataLink()` (`labs`,
+ * SCORE2-OP / PREVENT (регион ESC 2021, курение сейчас, терапия АГ, статины)
+ * и при диабете в профиле — числовое поле «Возраст диагностики диабета»
+ * (SCORE2-Diabetes). САД — среднее за 7 дней из дневника АД, ОХС/ЛПВП/HbA1c/UACR
+ * — из анализов, ИМТ — из профиля рост/вес. Предпочтения пользователя — в
+ * localStorage `he_score2_prefs_v1`. Данные — из `useDataLink()` (`labs`,
  * `profile.settings.personal.age/sex/height/weight`, `profile.settings.lifestyle.smoke`,
- * `course`). Токены — CSS-переменные с фолбэками; на 390×844 карточки
- * переносятся в столбец (flex-wrap + minWidth: 0 + word-break).
+ * `profile.settings.health`, `course`). Токены — CSS-переменные с фолбэками; на
+ * 390×844 карточки переносятся в столбец (flex-wrap + minWidth: 0 + word-break).
  */
 import React, { useMemo, useState } from 'react';
 import { useDataLink } from '../../../core/data-link';
@@ -85,6 +86,8 @@ interface Score2Prefs {
   bpTx?: boolean | null;
   /** Приём статинов (для PREVENT); `null` — явно «не указано». */
   statin?: boolean | null;
+  /** Возраст диагностики диабета (для SCORE2-Diabetes); `null` — не указан. */
+  dmAge?: number | null;
 }
 
 const SCORE2_PREFS_KEY = 'he_score2_prefs_v1';
@@ -111,6 +114,9 @@ function parseScore2Prefs(raw: string | null): Score2Prefs {
   if (typeof record.smoker === 'boolean' || record.smoker === null) prefs.smoker = record.smoker;
   if (typeof record.bpTx === 'boolean' || record.bpTx === null) prefs.bpTx = record.bpTx;
   if (typeof record.statin === 'boolean' || record.statin === null) prefs.statin = record.statin;
+  if (record.dmAge === null) prefs.dmAge = null;
+  else if (typeof record.dmAge === 'number' && Number.isFinite(record.dmAge) && record.dmAge > 0)
+    prefs.dmAge = record.dmAge;
   return prefs;
 }
 
@@ -311,6 +317,14 @@ export const ClinicalRiskScores: React.FC = () => {
     updatePrefs({ statin: raw === 'yes' ? true : raw === 'no' ? false : null });
   };
 
+  /** Возраст диагностики диабета (SCORE2-Diabetes): пусто/некорректно → null («не указан»). */
+  const dmAge = prefs.dmAge === null || prefs.dmAge === undefined ? undefined : prefs.dmAge;
+  const onDmAgeChange = (raw: string): void => {
+    const trimmed = raw.trim();
+    const n = Number(trimmed);
+    updatePrefs({ dmAge: trimmed === '' || !Number.isFinite(n) || n <= 0 ? null : n });
+  };
+
   /** САД для SCORE2 — среднее систолическое за 7 дней из дневника АД (localStorage). */
   const sbp = useMemo(() => {
     try {
@@ -344,8 +358,9 @@ export const ClinicalRiskScores: React.FC = () => {
         bmi,
         bpTreat,
         statin,
+        diabetesAge: dmAge,
       }),
-    [labs, age, sex, courseInput, smoker, sbp, score2Region, diabetes, establishedCvd, bmi, bpTreat, statin],
+    [labs, age, sex, courseInput, smoker, sbp, score2Region, diabetes, establishedCvd, bmi, bpTreat, statin, dmAge],
   );
 
   return (
@@ -474,7 +489,8 @@ export const ClinicalRiskScores: React.FC = () => {
           <span>
             САД — среднее АД за 7 дней (дневник АД); ОХС и ЛПВП — из анализов; ИМТ — из профиля (рост/вес), eGFR — из
             анализов или CKD-EPI 2021. SCORE2: 40–69 лет без ССЗ и диабета, не валидирована у пользователей ААС;
-            SCORE2-OP — с 70 лет; PREVENT — 30–79 лет.
+            SCORE2-OP — с 70 лет; PREVENT — 30–79 лет. При СД 2 типа 40–69 лет — SCORE2-Diabetes: укажите возраст
+            диагностики диабета (HbA1c и eGFR — из анализов).
           </span>
           <span data-score2-sbp="">{sbp !== undefined ? `САД: ${sbp} мм рт. ст.` : 'САД: нет данных'}</span>
           <span data-prevent-bmi="">
@@ -482,6 +498,45 @@ export const ClinicalRiskScores: React.FC = () => {
           </span>
         </div>
       </div>
+
+      {diabetes ? (
+        <div
+          data-score2dm-inputs=""
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'flex-end',
+            gap: '8px 10px',
+            minWidth: 0,
+            boxSizing: 'border-box',
+            padding: '10px 12px',
+            borderRadius: 'var(--ath-radius, 14px)',
+            background: 'var(--surface-2, #181d26)',
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+          }}
+        >
+          <label style={SCORE2_FIELD_STYLE}>
+            Возраст диагностики диабета
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={age}
+              step={1}
+              aria-label="Возраст диагностики диабета"
+              value={dmAge ?? ''}
+              onChange={(e) => onDmAgeChange(e.target.value)}
+              style={SCORE2_SELECT_STYLE}
+            />
+          </label>
+          <div style={SCORE2_HINT_STYLE}>
+            <span>
+              SCORE2-Diabetes (ESC 2023): 40–69 лет с СД 2 типа без установленных ССЗ; нужны возраст диагностики
+              диабета, HbA1c и eGFR. Не валидирована у пользователей ААС.
+            </span>
+          </div>
+        </div>
+      ) : null}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 10, minWidth: 0 }}>
         {result.blocks.map((block) => (

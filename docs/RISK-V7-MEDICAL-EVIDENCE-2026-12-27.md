@@ -420,6 +420,11 @@ HR 0,96 (0,78–1,17), не хуже плацебо, но чаще фибрил�
 - PMID 34120185 — SCORE2-OP risk prediction algorithms. Eur Heart J 2021;42:2455-2467. DOI 10.1093/eurheartj/ehab312 (70+; Supplementary Methods Table 3; сверено с dvicencio/RiskScorescvd 0.4.0 — 10 примеров)
 - PMID 37947094 — Circulation 2023;148(24):1982-2004 (PREVENT, AHA Scientific Statement). DOI 10.1161/CIR.0000000000001191
 - PMID 37947085 — Khan SS et al. Development and Validation of the American Heart Association's PREVENT Equations. Circulation 2024;149(6):430-449. DOI 10.1161/CIRCULATIONAHA.123.067626 (коэффициенты сверены с preventr 0.12.2, MIT)
+- Correction to: Development and Validation of the American Heart Association's PREVENT Equations. Circulation 2026-10-27. DOI 10.1161/CIR.0000000000001491 (поправка HbA1c-коэффициентов; сверено через Crossref)
+- PMID 37247330 — SCORE2-Diabetes Working Group. SCORE2-Diabetes: 10-year cardiovascular risk estimation in type 2 diabetes in Europe. Eur Heart J 2023;44(28):2544-2556. DOI 10.1093/eurheartj/ehad260 (Structured Graphical Abstract; сверено с RiskScorescvd 0.4.0 — 16 значений)
+- PMID 37622663 — 2023 ESC Guidelines for the management of cardiovascular disease in patients with diabetes. Eur Heart J 2023;44(39):4043-4140. DOI 10.1093/eurheartj/ehad192 (категории риска SCORE2-Diabetes <5 / 5–<10 / 10–<20 / ≥20 %)
+- PMID 14709644 — Hoelzel W et al. IFCC reference system for measurement of hemoglobin A1c in human blood… Clin Chem 2004;50(1):166-174. DOI 10.1373/clinchem.2003.024802 (IFCC–NGSP master equation)
+- PMID 18539643 — Statistical methods for monitoring the relationship between the IFCC reference measurement procedure for HbA1c and the DCMs. Clin Chem 2008;54(8):1379-1385. DOI 10.1373/clinchem.2008.103556 (NGSP = 0.09148 × IFCC + 2.152)
 - PMID 34971806 — Clin Gastroenterol Hepatol 2022;20(11) (FIB-4 accuracy). DOI 10.1016/j.cgh.2021.12.034
 - PMID 25569120 — BMJ 2015;350:g7594 (TRIPOD). DOI 10.1136/bmj.g7594
 - PMID 30596875 — Ann Intern Med 2019;170:51-58 (PROBAST). DOI 10.7326/M18-1376
@@ -502,8 +507,8 @@ HR 0,96 (0,78–1,17), не хуже плацебо, но чаще фибрил�
 - `src/engines/clinical-risk-scores.ts`: `computeScore2` для 40–69 считает SCORE2,
   для 70+ — **SCORE2-OP** (коэффициенты Supplementary Methods Table 3; сверено с
   `RiskScorescvd` 0.4.0 и 10 значениями 18.6/15.2/13.3/6.1/23.9/20.0/29.2/19.0/
-  40.8/46.2%); диабет для 70+ — предиктор (флаг обязателен), для <70 — прежний
-  критерий исключения (SCORE2-Diabetes не встроена); категории ESC 2021 для 70+:
+  40.8/46.2%); диабет для 70+ — предиктор (флаг обязателен), для <70 — отдельная
+  модель SCORE2-Diabetes (Phase 4); категории ESC 2021 для 70+:
   <7.5% низкий–умеренный, 7.5–<15% высокий, ≥15% очень высокий; установленные
   ССЗ — критерий исключения обеих моделей.
 - `src/engines/prevent-equations.ts` (новый): `computePrevent` — PREVENT 10 и 30
@@ -512,22 +517,50 @@ HR 0,96 (0,78–1,17), не хуже плацебо, но чаще фибрил�
   диабет, курение, eGFR 15–140, ИМТ 18.5–39.9; HbA1c 4.5–15% и UACR
   0.1–25000 мг/г расширяют модель (base / +HbA1c / +UACR / full); SDI по ZIP
   США недоступен → в full член «Missing SDI» = 1 (публичная модель это
-  предусматривает; тестовый вход `sdiDecile` позволяет проверить и путь с SDI).
+  предусматривает; тестовый вход `sdiDecile` позволяет проверить и путь с SDI);
+  установленные ССЗ — критерий исключения (первичная профилактика).
   Коэффициенты — Circulation 2023;148(24):1982-2004 (PMID 37947094) и
   Circulation 2024;149(6):430-449 (PMID 37947085), сверены с `preventr` 0.12.2
-  (MIT, включая erratum 2026-10-14 для HbA1c) и 16 тестовыми значениями total
-  CVD 10y/30y (♀ 0.147/0.530 base, 0.181/0.557 +HbA1c 9.2%, 0.181/0.565
-  +UACR 92, 0.181/0.539 full; ♂ 0.163/0.514, 0.185/0.525, 0.195/0.535,
-  0.185/0.509).
+  (MIT, включая поправку HbA1c — erratum Circulation 2026-10-27, DOI
+  10.1161/CIR.0000000000001491) и 16 тестовыми значениями total CVD 10y/30y
+  (♀ 0.147/0.530 base, 0.181/0.557 +HbA1c 9.2%, 0.181/0.565 +UACR 92,
+  0.181/0.539 full; ♂ 0.163/0.514, 0.185/0.525, 0.195/0.535, 0.185/0.509).
 - Блок `cvd`: PREVENT — справочно (value, если SCORE2 не рассчитана; детали и
   summary всегда), статус блока он не меняет (категорий PREVENT в каноне
   приложения нет); eGFR для PREVENT — `EGFR` или CKD-EPI 2021 по креатинину;
   ИМТ — из профиля (рост/вес). UI: 4 селекта входов (добавлены «Терапия АГ» и
   «Статины», хранятся в `he_score2_prefs_v1`, `null` — явное «не указано»);
   строка ИМТ в подсказке (`data-prevent-bmi`).
-- Тесты: `clinical-risk-scores.test.ts` 90 (SCORE2 40–69, SCORE2-OP 10 примеров,
-  PREVENT 16 значений + диапазоны/пропуски/интеграция), `ClinicalRiskScores.test.tsx`
-  19 (4 селекта, ИМТ, PREVENT, SCORE2-OP).
+- Тесты: `clinical-risk-scores.test.ts` (SCORE2 40–69, SCORE2-OP 10 примеров,
+  PREVENT 16 значений + диапазоны/пропуски/интеграция),
+  `ClinicalRiskScores.test.tsx` (4 селекта, ИМТ, PREVENT, SCORE2-OP).
+
+### Phase 4 — SCORE2-Diabetes (ESC 2023), 2026-12-28
+- `src/engines/clinical-risk-scores.ts`: `computeScore2Diabetes` — 10-летний риск
+  ССЗ при СД 2 типа, 40–69 лет, без установленных ССЗ; входы: пол, курение, САД,
+  ОХС, ЛПВП, регион риска SCORE2, возраст диагностики диабета, HbA1c (%), eGFR;
+  HbA1c переводится в ммоль/моль по IFCC–NGSP master equation
+  (`ngspToIfccMmolMol`: NGSP = 0.09148 × IFCC + 2.152; Clin Chem 2004;50:166-174,
+  PMID 14709644; Clin Chem 2008;54:1379-1385, PMID 18539643). Коэффициенты —
+  Eur Heart J 2023;44(28):2544-2556 (PMID 37247330, DOI 10.1093/eurheartj/ehad260),
+  сверены с `RiskScorescvd` 0.4.0 и 16 значениями Structured Graphical Abstract
+  (8.4/6.1/11.0/7.6/12.5/11.1/20.3/20.6/12.9/9.8/17.2/12.7/21.0/20.4/31.2/34.0 %);
+  категории 2023 ESC Guidelines для СД (PMID 37622663, DOI
+  10.1093/eurheartj/ehad192): <5% низкий, 5–<10% умеренный, 10–<20% высокий,
+  ≥20% очень высокий (статус блока: низкий/умеренный → ok, высокий → attention,
+  очень высокий → high); не применима без СД 2 типа, при установленных ССЗ, вне
+  40–69 лет, при возрасте диагностики больше текущего возраста; пропуски →
+  «нет данных (возраст диагностики диабета, HbA1c, eGFR, …)».
+- Блок `cvd`: 40–69 с `health.contraindications.diabetes === true` → ветка
+  SCORE2-Diabetes (value «SCORE2-Diabetes X% · категория», строка входов с HbA1c
+  в % и ммоль/моль, eGFR, возраст диагностики, оговорка); 70+ → SCORE2-OP (как в
+  Phase 3); иначе SCORE2. UI: при диабете в профиле — числовое поле «Возраст
+  диагностики диабета» (`data-score2dm-inputs`, `aria-label` совпадает с
+  подписью; значение в `he_score2_prefs_v1.dmAge`, очистка → `null`).
+- Тесты: `clinical-risk-scores.test.ts` (+10: 16 значений SGA, категории,
+  исключения, пропуски, NaN-инвариант, 2 интеграции, источники),
+  `ClinicalRiskScores.test.tsx` (+1: поле возраста диагностики и результат
+  SCORE2-Diabetes; обновлён тест диабета в профиле).
 
 ### Проверки
 - `npm run type-check`; целевые прогоны Vitest (`v7-*`, `clinical-risk-scores`,

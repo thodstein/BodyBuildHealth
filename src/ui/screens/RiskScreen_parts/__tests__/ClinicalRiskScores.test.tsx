@@ -468,7 +468,10 @@ describe('ClinicalRiskScores: входы SCORE2 (регион ESC, курени�
     };
     const diabetes = render(<ClinicalRiskScores />);
     expect(card(diabetes.container, 'cvd').textContent).toContain('SCORE2/PREVENT: нет данных');
-    expect(card(diabetes.container, 'cvd').textContent).toContain('при диабете');
+    expect(card(diabetes.container, 'cvd').textContent).toContain('SCORE2-Diabetes не рассчитана');
+    expect(card(diabetes.container, 'cvd').textContent).toContain('возраст диагностики диабета');
+    // При диабете появляется поле возраста диагностики (одно числовое поле).
+    expect(diabetes.container.querySelector('input[aria-label="Возраст диагностики диабета"]')).not.toBeNull();
     diabetes.unmount();
 
     linked.current = {
@@ -538,6 +541,53 @@ describe('ClinicalRiskScores: входы SCORE2 (регион ESC, курени�
       bpTx: null,
       statin: false,
     });
+    expect(card(container, 'cvd').textContent).toContain('SCORE2/PREVENT: нет данных');
+  });
+
+  it('SCORE2-Diabetes: диабет 2 типа в профиле + поле возраста диагностики → «SCORE2-Diabetes 11.0% · высокий риск»; значение в he_score2_prefs_v1', () => {
+    const hba1cPct = 0.09148 * 50 + 2.152;
+    linked.current = {
+      labs: [
+        { code: 'CHOL', value: 5.5, unit: 'mmol/L', date: '2026-09-01' },
+        { code: 'HDL', value: 1.3, unit: 'mmol/L', date: '2026-09-01' },
+        { code: 'HbA1c', value: hba1cPct, unit: '%', date: '2026-09-01' },
+        { code: 'EGFR', value: 90, unit: 'mL/min', date: '2026-09-01' },
+      ],
+      course: [],
+      profile: {
+        settings: {
+          personal: { age: 60, sex: 'male' },
+          health: { contraindications: { diabetes: true, cvd: false }, previousCVD: false },
+        },
+      },
+    };
+    bpAvg.current = { systolic: 140, diastolic: 90, hr: 70 };
+    const { container } = render(<ClinicalRiskScores />);
+    const dmBox = container.querySelector('[data-score2dm-inputs]') as HTMLElement | null;
+    expect(dmBox).not.toBeNull();
+    const dmInput = container.querySelector('input[aria-label="Возраст диагностики диабета"]') as HTMLInputElement;
+    expect(dmInput).not.toBeNull();
+    expect(dmInput.value).toBe('');
+    // Без возраста диагностики — «нет данных», без процента.
+    expect(card(container, 'cvd').textContent).toContain('SCORE2/PREVENT: нет данных');
+    expect(card(container, 'cvd').textContent).toContain('возраст диагностики диабета');
+
+    fireEvent.change(regionSelect(container), { target: { value: 'moderate' } });
+    fireEvent.change(smokerSelect(container), { target: { value: 'no' } });
+    fireEvent.change(dmInput, { target: { value: '60' } });
+    const cvd = card(container, 'cvd');
+    expect(cvd.textContent).toContain('SCORE2-Diabetes 11.0%');
+    expect(cvd.textContent).toContain('высокий риск');
+    expect(cvd.textContent).toContain('диабет 2 типа да (возраст диагностики 60)');
+    expect(JSON.parse(localStorage.getItem(SCORE2_PREFS_KEY) || 'null')).toEqual({
+      region: 'moderate',
+      smoker: false,
+      dmAge: 60,
+    });
+
+    // Очистка поля → null и снова «нет данных».
+    fireEvent.change(dmInput, { target: { value: '' } });
+    expect(JSON.parse(localStorage.getItem(SCORE2_PREFS_KEY) || 'null')).toMatchObject({ dmAge: null });
     expect(card(container, 'cvd').textContent).toContain('SCORE2/PREVENT: нет данных');
   });
 
