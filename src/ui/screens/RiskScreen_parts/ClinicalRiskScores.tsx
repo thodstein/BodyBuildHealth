@@ -3,11 +3,12 @@
  * «Риски»: 5 блоков доказательного слоя (ССЗ-контекст, печень/FIB-4, почки
  * KDIGO 2024, гематокрит, HPG-ось) из `evaluateClinicalRiskScores`.
  *
- * Результаты — только отображение; интерактивны ровно 2 селекта входов SCORE2
- * (регион ESC 2021 и курение сейчас; САД — среднее за 7 дней из дневника АД,
- * ОХС/ЛПВП — из анализов). Предпочтения пользователя — в localStorage
+ * Результаты — только отображение; интерактивны 4 селекта входов SCORE2 /
+ * SCORE2-OP / PREVENT (регион ESC 2021, курение сейчас, терапия АГ, статины;
+ * САД — среднее за 7 дней из дневника АД, ОХС/ЛПВП/HbA1c/UACR — из анализов,
+ * ИМТ — из профиля рост/вес). Предпочтения пользователя — в localStorage
  * `he_score2_prefs_v1`. Данные — из `useDataLink()` (`labs`,
- * `profile.settings.personal.age/sex`, `profile.settings.lifestyle.smoke`,
+ * `profile.settings.personal.age/sex/height/weight`, `profile.settings.lifestyle.smoke`,
  * `course`). Токены — CSS-переменные с фолбэками; на 390×844 карточки
  * переносятся в столбец (flex-wrap + minWidth: 0 + word-break).
  */
@@ -80,6 +81,10 @@ interface Score2Prefs {
   region?: Score2Region;
   /** `null` — пользователь явно вернул «не указано», чтобы профиль не подставлялся обратно. */
   smoker?: boolean | null;
+  /** Терапия АГ (для PREVENT); `null` — явно «не указано». */
+  bpTx?: boolean | null;
+  /** Приём статинов (для PREVENT); `null` — явно «не указано». */
+  statin?: boolean | null;
 }
 
 const SCORE2_PREFS_KEY = 'he_score2_prefs_v1';
@@ -104,6 +109,8 @@ function parseScore2Prefs(raw: string | null): Score2Prefs {
   const prefs: Score2Prefs = {};
   if (isScore2Region(record.region)) prefs.region = record.region;
   if (typeof record.smoker === 'boolean' || record.smoker === null) prefs.smoker = record.smoker;
+  if (typeof record.bpTx === 'boolean' || record.bpTx === null) prefs.bpTx = record.bpTx;
+  if (typeof record.statin === 'boolean' || record.statin === null) prefs.statin = record.statin;
   return prefs;
 }
 
@@ -250,10 +257,24 @@ export const ClinicalRiskScores: React.FC = () => {
   const sex = personal?.sex === 'female' ? 'female' : personal?.sex === 'male' ? 'male' : undefined;
   /** Профиль: только строгое `true` — дефолтный `false` не считается явным «не курю». */
   const profileSmoke = linked?.profile?.settings?.lifestyle?.smoke === true;
-  /** Флаги профиля: диабет и установленные ССЗ — критерии исключения SCORE2 (ESC 2021). */
+  /** Флаги профиля: диабет и установленные ССЗ — критерии исключения SCORE2 (ESC 2021); для SCORE2-OP/PREVENT диабет — предиктор. */
   const health = linked?.profile?.settings?.health;
   const diabetes = health?.contraindications?.diabetes === true;
   const establishedCvd = health?.contraindications?.cvd === true || health?.previousCVD === true;
+  /** ИМТ из профиля (рост/вес) — вход PREVENT; нет валидных значений → нет данных. */
+  const heightCm =
+    typeof personal?.height === 'number' && Number.isFinite(personal.height) && personal.height > 0
+      ? personal.height
+      : undefined;
+  const weightKg =
+    typeof personal?.weight === 'number' && Number.isFinite(personal.weight) && personal.weight > 0
+      ? personal.weight
+      : undefined;
+  const bmi = useMemo(() => {
+    if (heightCm === undefined || weightKg === undefined) return undefined;
+    const value = weightKg / (heightCm / 100) ** 2;
+    return Number.isFinite(value) && value > 0 ? Math.round(value * 10) / 10 : undefined;
+  }, [heightCm, weightKg]);
 
   const [prefs, setPrefs] = useState<Score2Prefs>(readScore2Prefs);
 
@@ -262,6 +283,11 @@ export const ClinicalRiskScores: React.FC = () => {
   const smoker =
     prefs.smoker === null ? undefined : prefs.smoker !== undefined ? prefs.smoker : profileSmoke ? true : undefined;
   const smokerValue = smoker === true ? 'yes' : smoker === false ? 'no' : '';
+  // Терапия АГ и статины: профиль их не хранит — только явный выбор пользователя (null — «не указано»).
+  const bpTreat = prefs.bpTx === true ? true : prefs.bpTx === false ? false : undefined;
+  const statin = prefs.statin === true ? true : prefs.statin === false ? false : undefined;
+  const bpTreatValue = bpTreat === true ? 'yes' : bpTreat === false ? 'no' : '';
+  const statinValue = statin === true ? 'yes' : statin === false ? 'no' : '';
 
   const updatePrefs = (patch: Partial<Score2Prefs>): void => {
     const next: Score2Prefs = { ...prefs, ...patch };
@@ -275,6 +301,14 @@ export const ClinicalRiskScores: React.FC = () => {
 
   const onSmokerChange = (raw: string): void => {
     updatePrefs({ smoker: raw === 'yes' ? true : raw === 'no' ? false : null });
+  };
+
+  const onBpTxChange = (raw: string): void => {
+    updatePrefs({ bpTx: raw === 'yes' ? true : raw === 'no' ? false : null });
+  };
+
+  const onStatinChange = (raw: string): void => {
+    updatePrefs({ statin: raw === 'yes' ? true : raw === 'no' ? false : null });
   };
 
   /** САД для SCORE2 — среднее систолическое за 7 дней из дневника АД (localStorage). */
@@ -307,8 +341,11 @@ export const ClinicalRiskScores: React.FC = () => {
         score2Region,
         diabetes,
         establishedCvd,
+        bmi,
+        bpTreat,
+        statin,
       }),
-    [labs, age, sex, courseInput, smoker, sbp, score2Region, diabetes, establishedCvd],
+    [labs, age, sex, courseInput, smoker, sbp, score2Region, diabetes, establishedCvd, bmi, bpTreat, statin],
   );
 
   return (
@@ -405,12 +442,44 @@ export const ClinicalRiskScores: React.FC = () => {
           </select>
         </label>
 
+        <label style={SCORE2_FIELD_STYLE}>
+          Терапия АГ
+          <select
+            aria-label="Терапия АГ"
+            value={bpTreatValue}
+            onChange={(e) => onBpTxChange(e.target.value)}
+            style={SCORE2_SELECT_STYLE}
+          >
+            <option value="">не указано</option>
+            <option value="no">нет</option>
+            <option value="yes">да</option>
+          </select>
+        </label>
+
+        <label style={SCORE2_FIELD_STYLE}>
+          Статины
+          <select
+            aria-label="Статины"
+            value={statinValue}
+            onChange={(e) => onStatinChange(e.target.value)}
+            style={SCORE2_SELECT_STYLE}
+          >
+            <option value="">не указано</option>
+            <option value="no">нет</option>
+            <option value="yes">да</option>
+          </select>
+        </label>
+
         <div style={SCORE2_HINT_STYLE}>
           <span>
-            САД — среднее АД за 7 дней (дневник АД); ОХС и ЛПВП — из анализов. SCORE2: 40–69 лет без ССЗ и диабета, не
-            валидирована у пользователей ААС.
+            САД — среднее АД за 7 дней (дневник АД); ОХС и ЛПВП — из анализов; ИМТ — из профиля (рост/вес), eGFR — из
+            анализов или CKD-EPI 2021. SCORE2: 40–69 лет без ССЗ и диабета, не валидирована у пользователей ААС;
+            SCORE2-OP — с 70 лет; PREVENT — 30–79 лет.
           </span>
           <span data-score2-sbp="">{sbp !== undefined ? `САД: ${sbp} мм рт. ст.` : 'САД: нет данных'}</span>
+          <span data-prevent-bmi="">
+            {bmi !== undefined ? `ИМТ: ${bmi} кг/м²` : 'ИМТ: нет данных (укажите рост и вес в профиле)'}
+          </span>
         </div>
       </div>
 

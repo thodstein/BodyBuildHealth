@@ -6,7 +6,9 @@
  * порогам приложения и опубликованным данным — без «вероятностей события» и
  * синтетических процентов:
  *  - ССЗ-контекст (популяционные данные ААС + факторы риска по канонам +
- *    официальный SCORE2 ESC 2021 — 10-летний риск ССЗ, возраст 40–69);
+ *    официальный SCORE2 ESC 2021 — 10-летний риск ССЗ, возраст 40–69 —
+ *    и SCORE2-OP для 70+; PREVENT AHA 2023/2024 — 10- и 30-летний риск
+ *    общего ССЗ, возраст 30–79);
  *  - печень: FIB-4 (`calcFIB4`) + флаг 17α-оральных ААС;
  *  - почки: eGFR + UACR → heat map KDIGO 2024;
  *  - гематокрит: `HCT_THRESHOLDS`/`HCT_STEPS`;
@@ -36,6 +38,7 @@ import {
   type AlbuminuriaCategory,
   type GfrCategory,
 } from './protein-kidney-tolerance.engine';
+import { PREVENT_MODEL_LABEL, computePrevent } from './prevent-equations';
 
 export type ClinicalRiskStatus = 'ok' | 'attention' | 'high' | 'unknown';
 export type ClinicalRiskBlockId = 'cvd' | 'hepatic' | 'renal' | 'hematocrit' | 'hpg';
@@ -84,10 +87,16 @@ export interface ClinicalRiskInput {
   sbp?: number;
   /** Регион риска SCORE2 (ESC 2021). */
   score2Region?: Score2Region;
-  /** Диабет в профиле — SCORE2 не применима (критерий исключения ESC 2021). */
+  /** Диабет в профиле: SCORE2 (<70) не применима, SCORE2-OP (70+) и PREVENT — предиктор. */
   diabetes?: boolean;
-  /** Установленные ССЗ в профиле — SCORE2 не применима (вторичная профилактика). */
+  /** Установленные ССЗ в профиле — SCORE2/SCORE2-OP не применимы (вторичная профилактика). */
   establishedCvd?: boolean;
+  /** ИМТ, кг/м² (для PREVENT; из профиля рост/вес). */
+  bmi?: number;
+  /** Терапия артериальной гипертензии (для PREVENT). */
+  bpTreat?: boolean;
+  /** Приём статинов (для PREVENT). */
+  statin?: boolean;
 }
 
 export const CLINICAL_RISK_DISCLAIMER =
@@ -101,8 +110,9 @@ export const CLINICAL_RISK_SOURCES: readonly string[] = [
   'Windfeld-Mathiasen et al. Circulation 2025;151(12):828-834. PMID 39945117. DOI 10.1161/CIRCULATIONAHA.124.071117',
   'SCORE2 (ESC 2021). Eur Heart J 2021;42:2439-2454. PMID 34120177. DOI 10.1093/eurheartj/ehab309',
   '2021 ESC Guidelines on cardiovascular disease prevention in clinical practice. Eur Heart J 2021;42:3227-3337. PMID 34458905. DOI 10.1093/eurheartj/ehab484 — категории риска SCORE2 (низкий–умеренный / высокий / очень высокий)',
-  'SCORE2-OP (70+). Eur Heart J 2021;42:2455-2467. PMID 34120185. DOI 10.1093/eurheartj/ehab312 — не встроена',
-  'PREVENT (AHA 2023). Circulation 2023;148:1982-2000. PMID 37947094. DOI 10.1161/CIR.0000000000001191',
+  'SCORE2-OP (70+). Eur Heart J 2021;42:2455-2467. PMID 34120185. DOI 10.1093/eurheartj/ehab312',
+  'PREVENT (AHA 2023). Circulation 2023;148(24):1982-2004. PMID 37947094. DOI 10.1161/CIR.0000000000001191',
+  'PREVENT equations (AHA 2024). Circulation 2024;149(6):430-449. PMID 37947085. DOI 10.1161/CIRCULATIONAHA.123.067626',
   'Niedfeldt. Curr Sports Med Rep 2018;17(3):97-102. PMID 29521706. DOI 10.1249/JSR.0000000000000467',
   'LiverTox: Androgenic Steroids (NCBI Bookshelf). PMID 31644236',
   'FIB-4 accuracy. Clin Gastroenterol Hepatol 2022;20(11):2525-2533. PMID 34971806. DOI 10.1016/j.cgh.2021.12.034',
@@ -229,15 +239,16 @@ const SCORE2_REGION_LABEL: Record<Score2Region, string> = {
   very_high: 'очень высокий',
 };
 
-/** Подписи обязательных входов SCORE2 для сообщения «нет данных». */
+/** Подписи обязательных входов SCORE2 / SCORE2-OP для сообщения «нет данных». */
 const SCORE2_FIELD_LABEL = {
-  age: 'возраст 40–69',
+  age: 'возраст 40 и старше',
   sex: 'пол',
   smoker: 'статус курения',
   sbp: 'САД',
   totalChol: 'общий холестерин (ОХС)',
   hdl: 'ЛПВП',
   region: 'регион риска SCORE2',
+  diabetes: 'диабет (да/нет)',
 } as const;
 
 /**
@@ -291,27 +302,79 @@ const SCORE2_RECALIBRATION: Record<Score2Region, Record<KnownSex, readonly [numb
 const SCORE2_REGIONS: readonly Score2Region[] = ['low', 'moderate', 'high', 'very_high'];
 
 /**
- * Категории риска SCORE2 по ESC 2021 (Visseren et al., Eur Heart J
+ * Коэффициенты SCORE2-OP (70 лет и старше; диабет — предиктор модели, в отличие
+ * от SCORE2). Источник: SCORE2-OP working group, Eur Heart J 2021;42(25):2455-2467,
+ * PMID 34120185, DOI 10.1093/eurheartj/ehab312 (Supplementary Methods Table 3);
+ * сверено с открытой реализацией dvicencio/RiskScorescvd 0.4.0
+ * (R/11_SCORE2_func.R, MIT) и 10 её валидационными примерами (18.6 / 15.2 /
+ * 13.3 / 6.1 / 23.9 / 20.0 / 29.2 / 19.0 / 40.8 / 46.2 %).
+ * Формула: p0 = 1 − s0^exp(LP + offset), затем региональная рекалибровка (a, b).
+ */
+const SCORE2_OP_COEF = {
+  male: {
+    ageC: 0.0634,
+    dm: 0.4245,
+    smoke: 0.3524,
+    sbp: 0.0094,
+    tc: 0.085,
+    hdl: -0.3564,
+    ageDm: -0.0174,
+    ageSmoke: -0.0247,
+    ageSbp: -0.0005,
+    ageTc: 0.0073,
+    ageHdl: 0.0091,
+    s0: 0.7576,
+    offset: -0.0929,
+  },
+  female: {
+    ageC: 0.0789,
+    dm: 0.601,
+    smoke: 0.4921,
+    sbp: 0.0102,
+    tc: 0.0605,
+    hdl: -0.304,
+    ageDm: -0.0107,
+    ageSmoke: -0.0255,
+    ageSbp: -0.0004,
+    ageTc: -0.0009,
+    ageHdl: 0.0154,
+    s0: 0.8082,
+    offset: -0.229,
+  },
+} as const;
+
+/** Региональная рекалибровка SCORE2-OP (70+): пары (a, b) — Supplementary Methods Table 3. */
+const SCORE2_OP_RECALIBRATION: Record<Score2Region, Record<KnownSex, readonly [number, number]>> = {
+  low: { male: [-0.34, 1.19], female: [-0.52, 1.01] },
+  moderate: { male: [0.01, 1.25], female: [-0.1, 1.1] },
+  high: { male: [0.08, 1.15], female: [0.38, 1.09] },
+  very_high: { male: [0.05, 0.7], female: [0.38, 0.69] },
+};
+
+/**
+ * Категории риска SCORE2 / SCORE2-OP по ESC 2021 (Visseren et al., Eur Heart J
  * 2021;42(34):3227-3337, PMID 34458905, DOI 10.1093/eurheartj/ehab484):
  *  - возраст <50 лет: <2.5% низкий–умеренный, 2.5–<7.5% высокий, ≥7.5% очень высокий;
- *  - возраст 50–69 лет: <5% низкий–умеренный, 5–<10% высокий, ≥10% очень высокий.
+ *  - возраст 50–69 лет: <5% низкий–умеренный, 5–<10% высокий, ≥10% очень высокий;
+ *  - возраст 70 лет и старше (SCORE2-OP): <7.5% низкий–умеренный, 7.5–<15% высокий, ≥15% очень высокий.
  * Категория ставится по округлённому до 0,1% риску, чтобы показанное значение и
  * категория не противоречили.
  */
 export function classifyScore2Category(age: number, riskPct: number): Score2Category {
-  const lowCut = age < 50 ? 2.5 : 5;
-  const highCut = age < 50 ? 7.5 : 10;
+  const lowCut = age < 50 ? 2.5 : age < 70 ? 5 : 7.5;
+  const highCut = age < 50 ? 7.5 : age < 70 ? 10 : 15;
   if (riskPct < lowCut) return 'low_to_moderate';
   if (riskPct < highCut) return 'high';
   return 'very_high';
 }
 
 /**
- * SCORE2 (ESC 2021): 10-летний риск фатального + нефатального ССЗ.
- * Применим к возрасту 40–69 лет без диабета и установленных ССЗ (флаги
- * `diabetes`/`establishedCvd` из профиля дают unavailable с причиной).
- * SCORE2-OP (70+) не встроен. Никогда не возвращает NaN/Infinity; риск
- * округляется до 0,1%.
+ * SCORE2 (40–69 лет) и SCORE2-OP (70 лет и старше) по ESC 2021: 10-летний риск
+ * фатального + нефатального ССЗ. Установленные ССЗ — критерий исключения обеих
+ * моделей; диабет — критерий исключения SCORE2 (<70, SCORE2-Diabetes не встроена),
+ * но предиктор SCORE2-OP (для 70+ требуется явный флаг `diabetes`). Вне
+ * диапазонов и при пропусках — unavailable с причиной/списком. Никогда не
+ * возвращает NaN/Infinity; риск округляется до 0,1%.
  */
 export function computeScore2(input: Score2Input): Score2Result {
   const age = finiteNumber(input?.age);
@@ -326,31 +389,32 @@ export function computeScore2(input: Score2Input): Score2Result {
     typeof regionRaw === 'string' && (SCORE2_REGIONS as readonly string[]).includes(regionRaw)
       ? (regionRaw as Score2Region)
       : undefined;
+  const isOp = age !== undefined && age >= 70;
 
-  // 0. Диабет и установленные ССЗ — критерии исключения SCORE2 (ESC 2021):
-  // модель для первичной профилактики у людей без диабета и ССЗ.
-  if (input?.diabetes === true) {
+  // 0. Установленные ССЗ — критерий исключения (первичная профилактика, ESC 2021).
+  if (input?.establishedCvd === true) {
+    return {
+      status: 'unavailable',
+      missing: [],
+      reason: 'SCORE2/SCORE2-OP не применимы при установленных ССЗ (модель для первичной профилактики, ESC 2021)',
+    };
+  }
+  // Диабет: для SCORE2 (<70) — критерий исключения; для SCORE2-OP (70+) — предиктор.
+  if (input?.diabetes === true && !isOp) {
     return {
       status: 'unavailable',
       missing: [],
       reason: 'SCORE2 не применима при диабете (критерий исключения ESC 2021; SCORE2-Diabetes не встроена)',
     };
   }
-  if (input?.establishedCvd === true) {
+
+  // 1. Возраст < 40 — явная причина: ниже 40 лет ни SCORE2, ни SCORE2-OP не применимы.
+  if (age !== undefined && age < 40) {
     return {
       status: 'unavailable',
       missing: [],
-      reason: 'SCORE2 не применима при установленных ССЗ (модель для первичной профилактики, ESC 2021)',
+      reason: `возраст ${numText(age, 1)} — SCORE2 применим к возрасту 40–69 лет, SCORE2-OP — 70 лет и старше`,
     };
-  }
-
-  // 1. Возраст вне 40–69 — не «нет данных», а явная причина (SCORE2-OP не встроен).
-  if (age !== undefined && (age < 40 || age >= 70)) {
-    const reason =
-      age < 40
-        ? `возраст ${numText(age, 1)} — SCORE2 применим только к возрасту 40–69 лет`
-        : `возраст ${numText(age, 1)} — SCORE2-OP для 70 лет и старше не встроен`;
-    return { status: 'unavailable', missing: [], reason };
   }
 
   // 2. САД вне правдоподобного диапазона 60–260 мм рт. ст. — не считаем.
@@ -371,6 +435,8 @@ export function computeScore2(input: Score2Input): Score2Result {
   if (totalChol === undefined || totalChol <= 0) missing.push(SCORE2_FIELD_LABEL.totalChol);
   if (hdl === undefined || hdl <= 0) missing.push(SCORE2_FIELD_LABEL.hdl);
   if (region === undefined) missing.push(SCORE2_FIELD_LABEL.region);
+  // Для SCORE2-OP (70+) диабет — предиктор модели, флаг обязателен (нет догадок).
+  if (isOp && typeof input?.diabetes !== 'boolean') missing.push(SCORE2_FIELD_LABEL.diabetes);
   if (
     missing.length > 0 ||
     age === undefined ||
@@ -393,29 +459,53 @@ export function computeScore2(input: Score2Input): Score2Result {
     };
   }
 
-  // 5. Линейный предиктор (центрированные переменные модели SCORE2).
-  const ca = (age - 60) / 5;
-  const cs = (sbp - 120) / 20;
-  const ct = totalChol - 6;
-  const ch = (hdl - 1.3) / 0.5;
+  // 5. Линейный предиктор и региональная рекалибровка.
   const smoke = smoker ? 1 : 0;
-  const c = SCORE2_COEF[sex];
-  const lp =
-    c.age * ca +
-    c.smoke * smoke +
-    c.sbp * cs +
-    c.tc * ct +
-    c.hdl * ch +
-    c.ageSmoke * ca * smoke +
-    c.ageSbp * ca * cs +
-    c.ageTc * ca * ct +
-    c.ageHdl * ca * ch;
-
-  // 6. Нокалиброванный риск p0 = 1 − S0^exp(LP), затем региональная рекалибровка.
-  const p0 = 1 - c.s0 ** Math.exp(lp);
-  const [a, b] = SCORE2_RECALIBRATION[region][sex];
-  const risk = 1 - Math.exp(-Math.exp(a + b * Math.log(-Math.log(1 - p0))));
-  const riskRawPct = risk * 100;
+  let riskRawPct: number;
+  if (isOp) {
+    const dm = input?.diabetes === true ? 1 : 0;
+    const c = SCORE2_OP_COEF[sex];
+    const ageC = age - 73;
+    const sbpC = sbp - 150;
+    const tcC = totalChol - 6;
+    const hdlC = hdl - 1.4;
+    const lp =
+      c.ageC * ageC +
+      c.dm * dm +
+      c.smoke * smoke +
+      c.sbp * sbpC +
+      c.tc * tcC +
+      c.hdl * hdlC +
+      c.ageDm * ageC * dm +
+      c.ageSmoke * ageC * smoke +
+      c.ageSbp * ageC * sbpC +
+      c.ageTc * ageC * tcC +
+      c.ageHdl * ageC * hdlC;
+    const p0 = 1 - c.s0 ** Math.exp(lp + c.offset);
+    const [a, b] = SCORE2_OP_RECALIBRATION[region][sex];
+    riskRawPct = (1 - Math.exp(-Math.exp(a + b * Math.log(-Math.log(1 - p0))))) * 100;
+  } else {
+    // Линейный предиктор (центрированные переменные модели SCORE2 40–69).
+    const ca = (age - 60) / 5;
+    const cs = (sbp - 120) / 20;
+    const ct = totalChol - 6;
+    const ch = (hdl - 1.3) / 0.5;
+    const c = SCORE2_COEF[sex];
+    const lp =
+      c.age * ca +
+      c.smoke * smoke +
+      c.sbp * cs +
+      c.tc * ct +
+      c.hdl * ch +
+      c.ageSmoke * ca * smoke +
+      c.ageSbp * ca * cs +
+      c.ageTc * ca * ct +
+      c.ageHdl * ca * ch;
+    // Нокалиброванный риск p0 = 1 − S0^exp(LP), затем региональная рекалибровка.
+    const p0 = 1 - c.s0 ** Math.exp(lp);
+    const [a, b] = SCORE2_RECALIBRATION[region][sex];
+    riskRawPct = (1 - Math.exp(-Math.exp(a + b * Math.log(-Math.log(1 - p0))))) * 100;
+  }
   if (!Number.isFinite(riskRawPct)) {
     return { status: 'unavailable', missing: [], reason: 'расчёт риска дал некорректное значение' };
   }
@@ -431,14 +521,21 @@ const CVD_POPULATION_DETAIL =
   'популяционные данные, не индивидуальный прогноз (когорта пользователей ААС, Circulation 2025, PMID 39945117): aHR острый ИМ 3.00 (1.67–5.39), кардиомиопатия 8.90 (4.99–15.88), ВТЭ 2.42 (1.54–3.80), сердечная недостаточность 3.63 (2.01–6.55).';
 
 const CVD_SCORE_DETAIL =
-  'SCORE2/PREVENT не рассчитаны: SCORE2 требует возраст 40–69, пол, статус курения, САД, ОХС, ЛПВП и регион риска; PREVENT не встроен (нет коэффициентов AHA в офлайн-сборке); не валидированы у пользователей ААС.';
+  'SCORE2/PREVENT не рассчитаны: SCORE2 требует возраст 40–69 (SCORE2-OP — 70+), пол, статус курения, САД, ОХС, ЛПВП и регион риска; PREVENT — возраст 30–79, пол, САД, терапию АГ, ОХС, ЛПВП, статины, диабет, курение, eGFR и ИМТ; не валидированы у пользователей ААС.';
 
 const SCORE2_CAVEAT_DETAIL =
-  'SCORE2 — популяционная оценка ESC 2021; не валидирована у пользователей ААС; применима к 40–69 годам без ССЗ и диабета; PREVENT не встроен (нет коэффициентов AHA в офлайн-сборке).';
+  'SCORE2 — популяционная оценка ESC 2021; не валидирована у пользователей ААС; применима к 40–69 годам без ССЗ и диабета.';
+
+const SCORE2_OP_CAVEAT_DETAIL =
+  'SCORE2-OP — популяционная оценка ESC 2021 для 70 лет и старше (диабет — предиктор модели); не валидирована у пользователей ААС; не применима при установленных ССЗ.';
+
+const PREVENT_CAVEAT_DETAIL =
+  'PREVENT — популяционная оценка AHA 2023/2024 (10 и 30 лет, общее ССЗ = ASCVD + сердечная недостаточность); не валидирована у пользователей ААС; SDI (индекс социальной депривации по ZIP США) недоступен — в модели full учтён член «Missing SDI»; PREVENT не применим при возрасте <30 и >79 лет.';
 
 const CVD_EVIDENCE: string[] = [
   'Windfeld-Mathiasen et al., Circulation 2025;151(12):828-834, PMID 39945117, DOI 10.1161/CIRCULATIONAHA.124.071117: национальная когорта 1189 пользователей ААС vs 59 450 контролей, среднее наблюдение 11 лет; aHR: острый ИМ 3.00 (1.67–5.39), ЧКВ/АКШ 2.95 (1.68–5.18), ВТЭ 2.42 (1.54–3.80), аритмии 2.26 (1.53–3.32), кардиомиопатия 8.90 (4.99–15.88), сердечная недостаточность 3.63 (2.01–6.55).',
-  'SCORE2: Eur Heart J 2021;42:2439-2454, PMID 34120177, DOI 10.1093/eurheartj/ehab309; PREVENT: Circulation 2023;148:1982-2000, PMID 37947094, DOI 10.1161/CIR.0000000000001191 — официальные модели не валидированы у пользователей ААС.',
+  'SCORE2: Eur Heart J 2021;42:2439-2454, PMID 34120177, DOI 10.1093/eurheartj/ehab309; SCORE2-OP (70+): Eur Heart J 2021;42:2455-2467, PMID 34120185, DOI 10.1093/eurheartj/ehab312 — официальные модели ESC 2021, не валидированы у пользователей ААС.',
+  'PREVENT: Circulation 2023;148(24):1982-2004, PMID 37947094, DOI 10.1161/CIR.0000000000001191; уравнения: Circulation 2024;149(6):430-449, PMID 37947085, DOI 10.1161/CIRCULATIONAHA.123.067626 — официальные модели AHA, не валидированы у пользователей ААС.',
   '2021 ESC Guidelines on cardiovascular disease prevention in clinical practice. Eur Heart J 2021;42:3227-3337. PMID 34458905. DOI 10.1093/eurheartj/ehab484 — категории риска SCORE2.',
 ];
 
@@ -562,9 +659,30 @@ interface CvdScore2Context {
   region?: Score2Region;
   diabetes?: boolean;
   establishedCvd?: boolean;
+  bmi?: number;
+  bpTreat?: boolean;
+  statin?: boolean;
 }
 
 const FACTOR_SEVERITY: Record<FactorStatus, number> = { ok: 0, attention: 1, high: 2 };
+
+function sentence(text: string): string {
+  return /[.!?]$/.test(text) ? text : `${text}.`;
+}
+
+/** eGFR для PREVENT: измеренный (EGFR) или CKD-EPI 2021 по креатинину (как в блоке почек). */
+function egfrForPrevent(
+  values: Record<string, number>,
+  age: number | undefined,
+  sex: ClinicalRiskInput['sex'],
+): number | undefined {
+  const measured = positive(values, 'EGFR');
+  if (measured !== undefined) return measured;
+  const creatinine = positive(values, 'CREATININE');
+  if (creatinine === undefined || age === undefined || !(age > 0)) return undefined;
+  const computed = ckdEpi2021(creatinine, age, knownSex(sex));
+  return Number.isFinite(computed) && computed > 0 ? computed : undefined;
+}
 
 function buildCvdBlock(values: Record<string, number>, ctx: CvdScore2Context): ClinicalRiskBlock {
   const sex = ctx.sex;
@@ -572,6 +690,9 @@ function buildCvdBlock(values: Record<string, number>, ctx: CvdScore2Context): C
   const factors = assessCvdRiskFactors(values, sexKey);
   const totalChol = positive(values, 'CHOL');
   const hdl = positive(values, 'HDL');
+  const isOp = ctx.age !== undefined && ctx.age >= 70;
+  const scoreLabel = isOp ? 'SCORE2-OP' : 'SCORE2';
+  const egfr = egfrForPrevent(values, ctx.age, sex);
   const score2 = computeScore2({
     age: ctx.age,
     sex: sex === 'male' || sex === 'female' ? sex : undefined,
@@ -583,6 +704,21 @@ function buildCvdBlock(values: Record<string, number>, ctx: CvdScore2Context): C
     diabetes: ctx.diabetes,
     establishedCvd: ctx.establishedCvd,
   });
+  const prevent = computePrevent({
+    age: ctx.age,
+    sex: sex === 'male' || sex === 'female' ? sex : undefined,
+    sbp: ctx.sbp,
+    bpTreat: ctx.bpTreat,
+    totalCholMmol: totalChol,
+    hdlMmol: hdl,
+    statin: ctx.statin,
+    diabetes: ctx.diabetes,
+    smoking: ctx.smoker,
+    egfr,
+    bmi: ctx.bmi,
+    hba1cPct: positive(values, 'HBA1C'),
+    uacrMgG: nonNegative(values, 'UACR'),
+  });
 
   const details: string[] = [CVD_POPULATION_DETAIL];
   let value = 'SCORE2/PREVENT: нет данных';
@@ -591,20 +727,41 @@ function buildCvdBlock(values: Record<string, number>, ctx: CvdScore2Context): C
   if (score2.status === 'ok') {
     riskText = score2.riskPct.toFixed(1);
     categoryLabel = SCORE2_CATEGORY_LABEL[score2.category];
-    value = `SCORE2 ${riskText}% · ${categoryLabel}`;
+    value = `${scoreLabel} ${riskText}% · ${categoryLabel}`;
     details.push(
-      `Входные данные SCORE2: возраст ${numText(ctx.age!, 1)}, пол ${sex === 'female' ? '♀' : '♂'}, курение ${
+      `Входные данные ${scoreLabel}: возраст ${numText(ctx.age!, 1)}, пол ${sex === 'female' ? '♀' : '♂'}, курение ${
         ctx.smoker ? 'да' : 'нет'
-      }, САД ${numText(ctx.sbp!, 0)} мм рт. ст., ОХС ${numText(totalChol!, 1)} ммоль/л, ЛПВП ${numText(
-        hdl!,
+      }${isOp ? `, диабет ${ctx.diabetes ? 'да' : 'нет'}` : ''}, САД ${numText(ctx.sbp!, 0)} мм рт. ст., ОХС ${numText(
+        totalChol!,
         1,
-      )} ммоль/л, регион риска ${SCORE2_REGION_LABEL[ctx.region!]}.`,
+      )} ммоль/л, ЛПВП ${numText(hdl!, 1)} ммоль/л, регион риска ${SCORE2_REGION_LABEL[ctx.region!]}.`,
     );
-    details.push(SCORE2_CAVEAT_DETAIL);
+    details.push(isOp ? SCORE2_OP_CAVEAT_DETAIL : SCORE2_CAVEAT_DETAIL);
   } else {
-    details.push(CVD_SCORE_DETAIL);
-    details.push(`SCORE2 не рассчитан: ${/\.$/.test(score2.reason) ? score2.reason : `${score2.reason}.`}`);
+    details.push(`${scoreLabel} не рассчитан: ${sentence(score2.reason)}`);
   }
+  if (prevent.status === 'ok') {
+    const p10 = prevent.risk10Pct.toFixed(1);
+    const p30 = prevent.risk30Pct.toFixed(1);
+    details.push(
+      `PREVENT (${PREVENT_MODEL_LABEL[prevent.model]}): 10-летний риск общего ССЗ ${p10}%, 30-летний — ${p30}%. Входы: возраст ${numText(
+        ctx.age!,
+        1,
+      )}, пол ${sex === 'female' ? '♀' : '♂'}, САД ${numText(ctx.sbp!, 0)} мм рт. ст. (терапия АГ ${
+        ctx.bpTreat ? 'да' : 'нет'
+      }), ОХС ${numText(totalChol!, 1)} ммоль/л, ЛПВП ${numText(hdl!, 1)} ммоль/л, статины ${
+        ctx.statin ? 'да' : 'нет'
+      }, диабет ${ctx.diabetes ? 'да' : 'нет'}, курение ${ctx.smoker ? 'да' : 'нет'}, eGFR ${numText(
+        egfr ?? Number.NaN,
+        1,
+      )} мл/мин/1.73 м², ИМТ ${numText(ctx.bmi!, 1)} кг/м².`,
+    );
+    details.push(PREVENT_CAVEAT_DETAIL);
+    if (score2.status !== 'ok') value = `PREVENT 10 лет ${p10}% · 30 лет ${p30}%`;
+  } else {
+    details.push(`PREVENT не рассчитан: ${sentence(prevent.reason)}`);
+  }
+  if (score2.status !== 'ok' && prevent.status !== 'ok') details.push(CVD_SCORE_DETAIL);
   if (sex !== 'male' && sex !== 'female') {
     details.push('Пол не указан — нормы ЛПВП/липидов взяты по мужскому ряду (канон приложения).');
   }
@@ -622,7 +779,8 @@ function buildCvdBlock(values: Record<string, number>, ctx: CvdScore2Context): C
   // статус блока: низкий–умеренный → ok, высокий → attention, очень высокий →
   // high. При неполных факторах (unknown) SCORE2 может повысить статус, но не
   // делает блок «в норме»; иначе — max(факторы, SCORE2). Без SCORE2 — прежняя
-  // логика статуса по факторам.
+  // логика статуса по факторам. PREVENT — справочно: категорий/порогов PREVENT
+  // в каноне приложения нет, статус он не меняет.
   const score2Status: FactorStatus | undefined =
     score2.status === 'ok'
       ? score2.category === 'very_high'
@@ -639,10 +797,20 @@ function buildCvdBlock(values: Record<string, number>, ctx: CvdScore2Context): C
     const max = Math.max(FACTOR_SEVERITY[factorStatus], FACTOR_SEVERITY[score2Status]);
     return max === 2 ? 'high' : max === 1 ? 'attention' : 'ok';
   };
+  const score2Part =
+    score2.status === 'ok' ? `${scoreLabel}: ${riskText}% (${categoryLabel}; не валидирована у пользователей ААС)` : '';
+  const preventPart =
+    prevent.status === 'ok'
+      ? `PREVENT: 10 лет ${prevent.risk10Pct.toFixed(1)}%, 30 лет ${prevent.risk30Pct.toFixed(1)}% (не валидирована у пользователей ААС)`
+      : '';
   const score2Suffix =
-    score2.status === 'ok'
-      ? `SCORE2: ${riskText}% (${categoryLabel}; не валидирована у пользователей ААС); PREVENT не встроен.`
-      : 'SCORE2/PREVENT не рассчитаны.';
+    score2Part && preventPart
+      ? `${score2Part}; ${preventPart}.`
+      : score2Part
+        ? `${score2Part}; PREVENT не рассчитан.`
+        : preventPart
+          ? `${scoreLabel} не рассчитана; ${preventPart}.`
+          : 'SCORE2/PREVENT не рассчитаны.';
 
   if (factors.length === 0) {
     details.push('Факторы ССЗ-риска (ЛПНП, ЛПВП, ТГ, глюкоза, HbA1c): нет данных.');
@@ -1217,8 +1385,10 @@ function buildHpgBlock(values: Record<string, number>, sex: ClinicalRiskInput['s
  * Клиническая оценка по канонам приложения и опубликованным данным.
  *
  * Возвращает 5 блоков в фиксированном порядке: cvd, hepatic, renal, hematocrit, hpg.
- * В блоке cvd SCORE2 (ESC 2021) считается, когда даны возраст 40–69, пол,
- * курение, САД, ОХС, ЛПВП и регион риска; PREVENT не встроен. Остальные
+ * В блоке cvd SCORE2 (ESC 2021) считается для 40–69 лет, SCORE2-OP — для 70+
+ * (нужны пол, курение, САД, ОХС, ЛПВП, регион риска; для 70+ также флаг диабета),
+ * PREVENT (AHA 2023/2024) — для 30–79 лет при наличии САД, терапии АГ, ОХС, ЛПВП,
+ * статинов, диабета, курения, eGFR и ИМТ (HbA1c/UACR расширяют модель). Остальные
  * проценты — только опубликованные шкалы; отсутствие данных —
  * `status: 'unknown'` и «нет данных».
  */
@@ -1239,6 +1409,9 @@ export function evaluateClinicalRiskScores(input: ClinicalRiskInput): ClinicalRi
         region: input?.score2Region,
         diabetes: input?.diabetes,
         establishedCvd: input?.establishedCvd,
+        bmi: finiteNumber(input?.bmi),
+        bpTreat: typeof input?.bpTreat === 'boolean' ? input.bpTreat : undefined,
+        statin: typeof input?.statin === 'boolean' ? input.statin : undefined,
       }),
       buildHepaticBlock(values, age, course),
       buildRenalBlock(values, age, sex),

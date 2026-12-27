@@ -29,6 +29,7 @@ import {
   type Score2Region,
 } from '../clinical-risk-scores';
 import { calcFIB4 } from '../../core/metabolic-constants';
+import { computePrevent } from '../prevent-equations';
 
 type Lab = NonNullable<ClinicalRiskInput['labs']>[number];
 
@@ -747,22 +748,23 @@ describe('clinical-risk-scores: SCORE2 (computeScore2, рабочие приме
     }
   });
 
-  it('возраст 39 и 70 → unavailable с явной причиной (не missing); 40 и 69 считаются', () => {
+  it('возраст 39 → unavailable (ниже 40); 40 и 69 считаются; 70 → SCORE2-OP (нужен флаг диабета)', () => {
     const age39 = computeScore2({ ...example, sex: 'male', region: 'low', age: 39 });
     expect(age39.status).toBe('unavailable');
     if (age39.status === 'unavailable') {
       expect(age39.missing).toEqual([]);
       expect(age39.reason).toContain('40–69');
-      expect(age39.reason).not.toContain('SCORE2-OP');
+      expect(age39.reason).toContain('SCORE2-OP');
     }
 
-    const age70 = computeScore2({ ...example, sex: 'male', region: 'low', age: 70 });
-    expect(age70.status).toBe('unavailable');
-    if (age70.status === 'unavailable') {
-      expect(age70.missing).toEqual([]);
-      expect(age70.reason).toContain('70');
-      expect(age70.reason).toContain('SCORE2-OP');
+    // 70+ — SCORE2-OP: диабет становится предиктором модели, без явного флага — «нет данных».
+    const age70NoFlag = computeScore2({ ...example, sex: 'male', region: 'low', age: 70 });
+    expect(age70NoFlag.status).toBe('unavailable');
+    if (age70NoFlag.status === 'unavailable') {
+      expect(age70NoFlag.missing).toEqual(['диабет (да/нет)']);
     }
+    const age70 = computeScore2({ ...example, sex: 'male', region: 'low', age: 70, diabetes: false });
+    expect(age70.status).toBe('ok');
 
     const age69 = computeScore2({ ...example, sex: 'male', region: 'low', age: 69 });
     expect(age69.status).toBe('ok');
@@ -778,7 +780,7 @@ describe('clinical-risk-scores: SCORE2 (computeScore2, рабочие приме
     expect(res.status).toBe('unavailable');
     if (res.status === 'unavailable') {
       expect(res.missing).toEqual([
-        'возраст 40–69',
+        'возраст 40 и старше',
         'пол',
         'статус курения',
         'САД',
@@ -962,12 +964,12 @@ describe('clinical-risk-scores: cvd + SCORE2 (интеграция)', () => {
     expect(details).toContain('SCORE2 — популяционная оценка ESC 2021');
     expect(details).toContain('не валидирована у пользователей ААС');
     expect(details).toContain('применима к 40–69 годам без ССЗ и диабета');
-    expect(details).toContain('PREVENT не встроен');
+    expect(details).toContain('PREVENT не рассчитан: нет данных (');
     expect(details).not.toContain('SCORE2/PREVENT не рассчитаны');
     expect(details).not.toContain('SCORE2 не рассчитан:');
 
     expect(cvd.summary).toContain(
-      'SCORE2: 5.9% (высокий риск; не валидирована у пользователей ААС); PREVENT не встроен.',
+      'SCORE2: 5.9% (высокий риск; не валидирована у пользователей ААС); PREVENT не рассчитан.',
     );
     expect(cvd.summary).not.toContain('SCORE2/PREVENT не рассчитаны');
   });
@@ -1003,7 +1005,7 @@ describe('clinical-risk-scores: cvd + SCORE2 (интеграция)', () => {
     expect(low.value).toBe('SCORE2 0.5% · низкий–умеренный риск');
     expect(low.status).toBe('ok');
     expect(low.summary).toContain(
-      'SCORE2: 0.5% (низкий–умеренный риск; не валидирована у пользователей ААС); PREVENT не встроен.',
+      'SCORE2: 0.5% (низкий–умеренный риск; не валидирована у пользователей ААС); PREVENT не рассчитан.',
     );
 
     const moderate = blockOf(
@@ -1070,7 +1072,7 @@ describe('clinical-risk-scores: cvd + SCORE2 (интеграция)', () => {
     );
   });
 
-  it('возраст 70 → причина SCORE2-OP; возраст 30 → вне диапазона 40–69', () => {
+  it('возраст 70 → SCORE2-OP (нет флага диабета → причина); возраст 30 → вне диапазона 40–69/70+', () => {
     const age70 = blockOf(
       run(score2Labs, { age: 70, sex: 'male', smoker: true, sbp: 140, score2Region: 'low' }),
       'cvd',
@@ -1078,9 +1080,7 @@ describe('clinical-risk-scores: cvd + SCORE2 (интеграция)', () => {
     expect(age70.value).toBe('SCORE2/PREVENT: нет данных');
     expect(age70.status).toBe('unknown');
     expect(age70.summary).toContain('SCORE2/PREVENT не рассчитаны.');
-    expect(age70.details.join('\n')).toContain(
-      'SCORE2 не рассчитан: возраст 70 — SCORE2-OP для 70 лет и старше не встроен.',
-    );
+    expect(age70.details.join('\n')).toContain('SCORE2-OP не рассчитан: нет данных (диабет (да/нет)).');
 
     const age30 = blockOf(
       run(score2Labs, { age: 30, sex: 'male', smoker: true, sbp: 140, score2Region: 'low' }),
@@ -1088,7 +1088,7 @@ describe('clinical-risk-scores: cvd + SCORE2 (интеграция)', () => {
     );
     expect(age30.value).toBe('SCORE2/PREVENT: нет данных');
     expect(age30.details.join('\n')).toContain(
-      'SCORE2 не рассчитан: возраст 30 — SCORE2 применим только к возрасту 40–69 лет.',
+      'SCORE2 не рассчитан: возраст 30 — SCORE2 применим к возрасту 40–69 лет, SCORE2-OP — 70 лет и старше.',
     );
   });
 
@@ -1182,7 +1182,9 @@ describe('clinical-risk-scores: SCORE2 — критерии исключения
       'cvd',
     );
     expect(cvd.value).toBe('SCORE2/PREVENT: нет данных');
-    expect(cvd.details.join('\n')).toContain('SCORE2 не рассчитан: SCORE2 не применима при установленных ССЗ');
+    expect(cvd.details.join('\n')).toContain(
+      'SCORE2 не рассчитан: SCORE2/SCORE2-OP не применимы при установленных ССЗ',
+    );
   });
 
   it('архивная запись анализа (archived: true) не участвует в расчёте', () => {
@@ -1236,5 +1238,262 @@ describe('clinical-risk-scores: SCORE2 — критерии исключения
       high: 'высокий риск',
       very_high: 'очень высокий риск',
     });
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SCORE2-OP (70+): SCORE2-OP working group, Eur Heart J 2021;42(25):2455-2467,
+// PMID 34120185, DOI 10.1093/eurheartj/ehab312 (Supplementary Methods Table 3);
+// сверено с dvicencio/RiskScorescvd 0.4.0 (MIT) — 10 примеров.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('clinical-risk-scores: SCORE2-OP (70+, диабет — предиктор)', () => {
+  const cases: Array<[Score2Region, 'male' | 'female', boolean, number, number, number, number, Score2Category]> = [
+    ['low', 'male', true, 140, 5.5, 1.3, 18.6, 'very_high'],
+    ['low', 'female', true, 140, 5.5, 1.3, 15.2, 'very_high'],
+    ['low', 'male', false, 140, 5.5, 1.3, 13.3, 'high'],
+    ['low', 'female', false, 110, 5, 2, 6.1, 'low_to_moderate'],
+    ['moderate', 'male', true, 140, 5.5, 1.3, 23.9, 'very_high'],
+    ['moderate', 'female', true, 140, 5.5, 1.3, 20.0, 'very_high'],
+    ['high', 'male', true, 140, 6, 1.3, 29.2, 'very_high'],
+    ['high', 'female', true, 110, 5, 2, 19.0, 'very_high'],
+    ['very_high', 'male', true, 140, 6, 1.3, 40.8, 'very_high'],
+    ['very_high', 'female', true, 140, 6, 1.3, 46.2, 'very_high'],
+  ];
+
+  it('10 примеров Supplementary Methods Table 3 / ESC-калькулятора (75 лет)', () => {
+    for (const [region, sex, smoker, sbp, totalChol, hdl, expected, category] of cases) {
+      const res = computeScore2({ age: 75, sex, smoker, sbp, totalChol, hdl, region, diabetes: false });
+      expect(res.status, `${region}/${sex}`).toBe('ok');
+      if (res.status !== 'ok') throw new Error('unreachable');
+      expect(res.riskPct, `${region}/${sex}`).toBe(expected);
+      expect(res.category, `${region}/${sex}`).toBe(category);
+    }
+  });
+
+  it('диабет в 75 лет — предиктор SCORE2-OP (риск выше), а в 50 лет — критерий исключения SCORE2', () => {
+    const base = {
+      age: 75,
+      sex: 'male' as const,
+      smoker: true,
+      sbp: 140,
+      totalChol: 5.5,
+      hdl: 1.3,
+      region: 'low' as const,
+    };
+    const noDm = computeScore2({ ...base, diabetes: false });
+    const dm = computeScore2({ ...base, diabetes: true });
+    expect(noDm.status).toBe('ok');
+    expect(dm.status).toBe('ok');
+    if (noDm.status === 'ok' && dm.status === 'ok') expect(dm.riskPct).toBeGreaterThan(noDm.riskPct);
+
+    const youngDm = computeScore2({ ...base, age: 50, diabetes: true });
+    expect(youngDm.status).toBe('unavailable');
+    if (youngDm.status === 'unavailable') expect(youngDm.reason).toContain('SCORE2-Diabetes');
+  });
+
+  it('classifyScore2Category: 70+ границы 7.5 / 15 (ESC 2021)', () => {
+    expect(classifyScore2Category(70, 7.4)).toBe('low_to_moderate');
+    expect(classifyScore2Category(70, 7.5)).toBe('high');
+    expect(classifyScore2Category(70, 14.9)).toBe('high');
+    expect(classifyScore2Category(70, 15.0)).toBe('very_high');
+    expect(classifyScore2Category(89, 7.5)).toBe('high');
+  });
+
+  it('интеграция: 75 ♂ low, курит, САД 140, ОХС 5.5, ЛПВП 1.3, диабет false → «SCORE2-OP 18.6% · очень высокий риск», статус high', () => {
+    const cvd = blockOf(
+      run(
+        [
+          { code: 'CHOL', value: 5.5, unit: 'mmol/L' },
+          { code: 'HDL', value: 1.3, unit: 'mmol/L' },
+        ],
+        { age: 75, sex: 'male', smoker: true, sbp: 140, score2Region: 'low', diabetes: false },
+      ),
+      'cvd',
+    );
+    expect(cvd.value).toBe('SCORE2-OP 18.6% · очень высокий риск');
+    expect(cvd.status).toBe('high');
+    const details = cvd.details.join('\n');
+    expect(details).toContain('Входные данные SCORE2-OP:');
+    expect(details).toContain('диабет нет');
+    expect(details).toContain('SCORE2-OP — популяционная оценка ESC 2021 для 70 лет и старше');
+    expect(cvd.summary).toContain('SCORE2-OP: 18.6% (очень высокий риск; не валидирована у пользователей ААС)');
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PREVENT (AHA 2023/2024): Circulation 2023;148(24):1982-2004 (PMID 37947094),
+// Circulation 2024;149(6):430-449 (PMID 37947085); коэффициенты сверены с
+// preventr 0.12.2 (MIT) и её тестовыми значениями total CVD 10y/30y.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('clinical-risk-scores: PREVENT (10 и 30 лет, общее ССЗ)', () => {
+  // Входы теста preventr `estimate_risk_partial`: 50 лет, САД 160 (на терапии),
+  // ОХС 200 мг/дл = 5.172 ммоль/л, ЛПВП 45 мг/дл = 1.1637 ммоль/л, без статинов,
+  // диабет, не курит, eGFR 90, ИМТ 35.
+  const base = {
+    age: 50,
+    sbp: 160,
+    bpTreat: true,
+    totalCholMmol: 200 * 0.02586,
+    hdlMmol: 45 * 0.02586,
+    statin: false,
+    diabetes: true,
+    smoking: false,
+    egfr: 90,
+    bmi: 35,
+  };
+
+  it('валидационные значения preventr: base / +HbA1c / +UACR / full (♀ и ♂; 10 и 30 лет)', () => {
+    const expected: Array<
+      ['male' | 'female', Partial<typeof base>, 'base' | 'hba1c' | 'uacr' | 'full', number, number]
+    > = [
+      ['female', {}, 'base', 14.7, 53.0],
+      ['female', { hba1cPct: 9.2 }, 'hba1c', 18.1, 55.7],
+      ['female', { uacrMgG: 92 }, 'uacr', 18.1, 56.5],
+      ['female', { hba1cPct: 9.2, uacrMgG: 92, sdiDecile: 3 }, 'full', 18.1, 53.9],
+      ['male', {}, 'base', 16.3, 51.4],
+      ['male', { hba1cPct: 9.2 }, 'hba1c', 18.5, 52.5],
+      ['male', { uacrMgG: 92 }, 'uacr', 19.5, 53.5],
+      ['male', { hba1cPct: 9.2, uacrMgG: 92, sdiDecile: 3 }, 'full', 18.5, 50.9],
+    ];
+    for (const [sex, extra, model, r10, r30] of expected) {
+      const res = computePrevent({ ...base, sex, ...extra });
+      expect(res.status, `${sex}/${model}`).toBe('ok');
+      if (res.status !== 'ok') throw new Error('unreachable');
+      expect(res.model, `${sex}/${model}`).toBe(model);
+      expect(res.risk10Pct, `${sex}/${model}`).toBe(r10);
+      expect(res.risk30Pct, `${sex}/${model}`).toBe(r30);
+    }
+  });
+
+  it('оба маркера без SDI → full с членом «Missing SDI»; маркеры вне диапазона игнорируются (base)', () => {
+    const fullNoSdi = computePrevent({ ...base, sex: 'female', hba1cPct: 9.2, uacrMgG: 92 });
+    expect(fullNoSdi.status).toBe('ok');
+    if (fullNoSdi.status === 'ok') {
+      expect(fullNoSdi.model).toBe('full');
+      expect(fullNoSdi.risk10Pct).toBe(20.9);
+      expect(fullNoSdi.risk30Pct).toBe(57.8);
+    }
+    const ignored = computePrevent({ ...base, sex: 'female', hba1cPct: 20, uacrMgG: 0 });
+    expect(ignored.status).toBe('ok');
+    if (ignored.status === 'ok') expect(ignored.model).toBe('base');
+  });
+
+  it('вне диапазонов 30–79 лет и входов — unavailable с причиной; пропуски — списком', () => {
+    const young = computePrevent({ ...base, age: 29, sex: 'female' });
+    expect(young.status).toBe('unavailable');
+    if (young.status === 'unavailable') {
+      expect(young.missing).toEqual([]);
+      expect(young.reason).toContain('30–79');
+    }
+    const old = computePrevent({ ...base, age: 80, sex: 'female' });
+    expect(old.status).toBe('unavailable');
+    if (old.status === 'unavailable') expect(old.reason).toContain('30–79');
+
+    const sbpBad = computePrevent({ ...base, sbp: 181, sex: 'female' });
+    expect(sbpBad.status).toBe('unavailable');
+    if (sbpBad.status === 'unavailable') expect(sbpBad.reason).toContain('90–180');
+
+    const empty = computePrevent({});
+    expect(empty.status).toBe('unavailable');
+    if (empty.status === 'unavailable') {
+      expect(empty.missing).toEqual([
+        'возраст 30–79',
+        'пол',
+        'САД',
+        'терапия АГ',
+        'общий холестерин (ОХС)',
+        'ЛПВП',
+        'статины',
+        'диабет',
+        'статус курения',
+        'eGFR',
+        'ИМТ',
+      ]);
+    }
+
+    const badLipids = computePrevent({ ...base, sex: 'female', totalCholMmol: 1.0, hdlMmol: 1.2 });
+    expect(badLipids.status).toBe('unavailable');
+    if (badLipids.status === 'unavailable') expect(badLipids.reason).toContain('ОХС');
+  });
+
+  it('интеграция: 55 ♂ без ССЗ-шкал, но с полными входами PREVENT → value «PREVENT 10 лет …», детали и статус по факторам', () => {
+    const labs: Lab[] = [
+      { code: 'CHOL', value: 5.0, unit: 'mmol/L' },
+      { code: 'HDL', value: 1.2, unit: 'mmol/L' },
+      { code: 'EGFR', value: 90, unit: 'mL/min' },
+    ];
+    const cvd = blockOf(
+      run(labs, {
+        age: 55,
+        sex: 'male',
+        smoker: false,
+        sbp: 130,
+        diabetes: false,
+        bmi: 25,
+        bpTreat: false,
+        statin: false,
+      }),
+      'cvd',
+    );
+    expect(cvd.value).toBe('PREVENT 10 лет 4.8% · 30 лет 25.2%');
+    const details = cvd.details.join('\n');
+    expect(details).toContain('PREVENT (базовая): 10-летний риск общего ССЗ 4.8%, 30-летний — 25.2%.');
+    expect(details).toContain('терапия АГ нет');
+    expect(details).toContain('eGFR 90 мл/мин/1.73 м²');
+    expect(details).toContain('ИМТ 25 кг/м²');
+    expect(details).toContain('PREVENT — популяционная оценка AHA 2023/2024');
+    // SCORE2 без региона/статуса курения не рассчитан; статус — по факторам (ЛПВП в норме, остальные — нет данных).
+    expect(cvd.status).toBe('unknown');
+    expect(cvd.summary).toContain(
+      'SCORE2 не рассчитана; PREVENT: 10 лет 4.8%, 30 лет 25.2% (не валидирована у пользователей ААС).',
+    );
+  });
+
+  it('интеграция: SCORE2 и PREVENT одновременно; HbA1c и UACR расширяют модель до full', () => {
+    const labs: Lab[] = [
+      { code: 'CHOL', value: 5.5, unit: 'mmol/L' },
+      { code: 'LDL', value: 2.5, unit: 'mmol/L' },
+      { code: 'HDL', value: 1.3, unit: 'mmol/L' },
+      { code: 'TG', value: 1.0, unit: 'mmol/L' },
+      { code: 'GLU', value: 5.0, unit: 'mmol/L' },
+      { code: 'HbA1c', value: 5.2, unit: '%' },
+      { code: 'EGFR', value: 100, unit: 'mL/min' },
+      { code: 'UACR', value: 10, unit: 'мг/г' },
+    ];
+    const cvd = blockOf(
+      run(labs, {
+        age: 50,
+        sex: 'male',
+        smoker: true,
+        sbp: 140,
+        score2Region: 'low',
+        diabetes: false,
+        bmi: 26,
+        bpTreat: false,
+        statin: false,
+      }),
+      'cvd',
+    );
+    expect(cvd.value).toBe('SCORE2 5.9% · высокий риск');
+    expect(cvd.status).toBe('attention');
+    const details = cvd.details.join('\n');
+    expect(details).toContain('PREVENT (+HbA1c +UACR)');
+    expect(details).toContain('10-летний риск общего ССЗ');
+    expect(cvd.summary).toContain('SCORE2: 5.9% (высокий риск; не валидирована у пользователей ААС); PREVENT: 10 лет ');
+  });
+
+  it('CLINICAL_RISK_SOURCES и CVD_EVIDENCE: SCORE2-OP и PREVENT (PMID/DOI) без «не встроен»', () => {
+    const src = CLINICAL_RISK_SOURCES.join('\n');
+    expect(src).not.toMatch(/не встроен/i);
+    expect(src).toContain('34120185');
+    expect(src).toContain('37947094');
+    expect(src).toContain('37947085');
+    expect(src).toContain('10.1161/CIRCULATIONAHA.123.067626');
+    const ev = blockOf(run([]), 'cvd').evidence.join('\n');
+    expect(ev).toContain('PMID 34120185');
+    expect(ev).toContain('PMID 37947085');
+    expect(blockOf(run([]), 'cvd').details.join('\n')).not.toMatch(/не встроен/i);
   });
 });

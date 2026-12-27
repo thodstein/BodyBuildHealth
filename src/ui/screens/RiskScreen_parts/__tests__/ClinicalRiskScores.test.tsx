@@ -89,11 +89,13 @@ describe('ClinicalRiskScores: шапка и дисклеймер', () => {
     expect(note!.textContent).toContain('не диагноз, не назначение и не замена врачу');
     expect(note!.textContent).toContain('У пользователей ААС валидированных прогнозных шкал нет');
 
-    // Результаты — только отображение: интерактивны ровно 2 селекта входов SCORE2.
+    // Результаты — только отображение: интерактивны ровно 4 селекта входов SCORE2/SCORE2-OP/PREVENT.
     const selects = container.querySelectorAll('select');
-    expect(selects).toHaveLength(2);
+    expect(selects).toHaveLength(4);
     expect(container.querySelector('select[aria-label="Регион риска SCORE2"]')).not.toBeNull();
     expect(container.querySelector('select[aria-label="Курение сейчас"]')).not.toBeNull();
+    expect(container.querySelector('select[aria-label="Терапия АГ"]')).not.toBeNull();
+    expect(container.querySelector('select[aria-label="Статины"]')).not.toBeNull();
     expect(container.querySelector('button, input, textarea, a')).toBeNull();
   });
 
@@ -279,9 +281,15 @@ describe('ClinicalRiskScores: входы SCORE2 (регион ESC, курени�
       ['yes', 'да'],
     ]);
 
-    expect(inputs!.textContent).toContain('САД — среднее АД за 7 дней (дневник АД); ОХС и ЛПВП — из анализов.');
-    expect(inputs!.textContent).toContain('40–69 лет без ССЗ и диабета, не валидирована у пользователей ААС.');
+    expect(inputs!.textContent).toContain(
+      'САД — среднее АД за 7 дней (дневник АД); ОХС и ЛПВП — из анализов; ИМТ — из профиля (рост/вес), eGFR — из анализов или CKD-EPI 2021.',
+    );
+    expect(inputs!.textContent).toContain(
+      'SCORE2: 40–69 лет без ССЗ и диабета, не валидирована у пользователей ААС; SCORE2-OP — с 70 лет; PREVENT — 30–79 лет.',
+    );
+    expect(inputs!.textContent).toContain('SCORE2-OP — с 70 лет; PREVENT — 30–79 лет.');
     expect(inputs!.textContent).toContain('САД: нет данных');
+    expect(inputs!.textContent).toContain('ИМТ: нет данных (укажите рост и вес в профиле)');
 
     const cvd = card(container, 'cvd');
     expect(cvd.textContent).toContain('SCORE2/PREVENT: нет данных');
@@ -484,8 +492,77 @@ describe('ClinicalRiskScores: входы SCORE2 (регион ESC, курени�
     expect(src).toMatch(/SCORE2_SELECT_STYLE[\s\S]*?minHeight:\s*44/);
     expect(src).toContain('aria-label="Регион риска SCORE2"');
     expect(src).toContain('aria-label="Курение сейчас"');
+    expect(src).toContain('aria-label="Терапия АГ"');
+    expect(src).toContain('aria-label="Статины"');
     expect(src).not.toContain('Курение для SCORE2');
     expect(src).toContain('SCORE2: 40–69 лет без ССЗ и диабета');
+  });
+
+  it('PREVENT: ИМТ из профиля (рост/вес), EGFR, терапия АГ и статины → PREVENT в карточке cvd; выборы в he_score2_prefs_v1', () => {
+    linked.current = {
+      labs: [
+        { code: 'CHOL', value: 5.0, unit: 'mmol/L', date: '2026-09-01' },
+        { code: 'HDL', value: 1.2, unit: 'mmol/L', date: '2026-09-01' },
+        { code: 'EGFR', value: 90, unit: 'mL/min', date: '2026-09-01' },
+      ],
+      course: [],
+      profile: { settings: { personal: { age: 55, sex: 'male', height: 175, weight: 76.6 } } },
+    };
+    bpAvg.current = { systolic: 130, diastolic: 80, hr: 70 };
+    const { container } = render(<ClinicalRiskScores />);
+    const inputs = container.querySelector('[data-score2-inputs]') as HTMLElement;
+    expect(inputs.querySelector('[data-prevent-bmi]')!.textContent).toBe('ИМТ: 25 кг/м²');
+    // Регион/курение/терапия АГ/статины не указаны → PREVENT не рассчитан (нет догадок).
+    expect(card(container, 'cvd').textContent).toContain('SCORE2/PREVENT: нет данных');
+
+    const selectByLabel = (label: string): HTMLSelectElement =>
+      container.querySelector(`select[aria-label="${label}"]`) as HTMLSelectElement;
+    fireEvent.change(selectByLabel('Курение сейчас'), { target: { value: 'no' } });
+    fireEvent.change(selectByLabel('Терапия АГ'), { target: { value: 'no' } });
+    fireEvent.change(selectByLabel('Статины'), { target: { value: 'no' } });
+
+    const cvd = card(container, 'cvd');
+    expect(cvd.textContent).toContain('PREVENT 10 лет 4.8% · 30 лет 25.2%');
+    expect(cvd.textContent).toContain('PREVENT (базовая)');
+    expect(cvd.textContent).toContain('ИМТ 25 кг/м²');
+    expect(JSON.parse(localStorage.getItem(SCORE2_PREFS_KEY) || 'null')).toEqual({
+      smoker: false,
+      bpTx: false,
+      statin: false,
+    });
+
+    // Явный сброс терапии АГ в «не указано» → null и PREVENT снова не рассчитан.
+    fireEvent.change(selectByLabel('Терапия АГ'), { target: { value: '' } });
+    expect(JSON.parse(localStorage.getItem(SCORE2_PREFS_KEY) || 'null')).toEqual({
+      smoker: false,
+      bpTx: null,
+      statin: false,
+    });
+    expect(card(container, 'cvd').textContent).toContain('SCORE2/PREVENT: нет данных');
+  });
+
+  it('SCORE2-OP: 75 ♂, регион low, курение «да», диабет false из профиля → SCORE2-OP 13.3% (high)', () => {
+    linked.current = {
+      labs: [
+        { code: 'CHOL', value: 5.5, unit: 'mmol/L', date: '2026-09-01' },
+        { code: 'HDL', value: 1.3, unit: 'mmol/L', date: '2026-09-01' },
+      ],
+      course: [],
+      profile: {
+        settings: {
+          personal: { age: 75, sex: 'male' },
+          health: { contraindications: { diabetes: false, cvd: false }, previousCVD: false },
+        },
+      },
+    };
+    bpAvg.current = { systolic: 140, diastolic: 90, hr: 70 };
+    const { container } = render(<ClinicalRiskScores />);
+    fireEvent.change(regionSelect(container), { target: { value: 'low' } });
+    fireEvent.change(smokerSelect(container), { target: { value: 'no' } });
+    const cvd = card(container, 'cvd');
+    expect(cvd.textContent).toContain('SCORE2-OP 13.3%');
+    expect(cvd.textContent).toContain('высокий риск');
+    expect(cvd.textContent).toContain('диабет нет');
   });
 });
 
