@@ -455,8 +455,8 @@
   },
   "bent_arm_pullover_delt": {
    "kind": "clip",
-   "ref": "bent_arm_pullover_bili",
-   "video": "clip/bent_arm_pullover_bili.mp4"
+   "ref": "bent_arm_pullover_fps",
+   "video": "clip/bent_arm_pullover_fps.mp4"
   },
   "bird_dog": {
    "kind": "photos",
@@ -483,12 +483,9 @@
    ]
   },
   "bottom_up_carry": {
-   "kind": "talktofit",
-   "ref": "kettlebell-farmers-carry",
-   "video": "talktofit/kettlebell-farmers-carry.mp4",
-   "variant": true,
-   "note": "переноска двух гирь в опущенных руках (база; без переворота донышком вверх)",
-   "noteEn": "two-kettlebell farmer carry (base; bottoms-up position not shown)"
+   "kind": "clip",
+   "ref": "bottom_up_carry_rt",
+   "video": "clip/bottom_up_carry_rt.mp4"
   },
   "bottom_up_kb_press": {
    "kind": "musclewiki",
@@ -2387,12 +2384,9 @@
    ]
   },
   "nofeet_snatch": {
-   "kind": "talktofit",
-   "ref": "barbell-snatch",
-   "video": "talktofit/barbell-snatch.mp4",
-   "variant": true,
-   "note": "рывок с обычной работой ног (у нас без отрыва пяток)",
-   "noteEn": "standard snatch with foot lift (catalog: no-feet snatch)"
+   "kind": "clip",
+   "ref": "nofeet_snatch_rt",
+   "video": "clip/nofeet_snatch_rt.mp4"
   },
   "nordic_curl": {
    "kind": "namnq",
@@ -2827,11 +2821,11 @@
   },
   "push_jerk_pause": {
    "kind": "clip",
-   "ref": "push_jerk_pause_bili",
-   "video": "clip/push_jerk_pause_bili.mp4",
+   "ref": "push_jerk_rt",
+   "video": "clip/push_jerk_rt.mp4",
    "variant": true,
-   "note": "вертикальное видео 720×1280; push jerk без паузы в подседе (у нас с паузой)",
-   "noteEn": "vertical video 720x1280; push jerk without dip pause (catalog: paused push jerk)"
+   "note": "push jerk без паузы в подседе (у нас с паузой)",
+   "noteEn": "push jerk without dip pause (catalog: paused push jerk)"
   },
   "push_press": {
    "kind": "photos",
@@ -4277,19 +4271,6 @@
    "license": "OK.ru — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
    "attribution": "OK.ru: «толчок из-за головы 55 на 3 раза» (реальный фрагмент 8–16 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
-  "clip/bent_arm_pullover_bili.mp4": {
-   "bytes": 701433,
-   "sha256": "e65ce87d3c5af03d6d39ff4b0dbc0a5c1344166ebd3e05fc5c51ff257a95e388",
-   "kind": "clip",
-   "width": 852,
-   "height": 480,
-   "durationSec": 8.96,
-   "bundle": true,
-   "sourceUrl": "https://www.bilibili.com/video/BV1dr4y1K7E2",
-   "sourceRef": "BV1dr4y1K7E2 @ 13.5–22.5 с",
-   "license": "Bilibili — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
-   "attribution": "Bilibili: «哑铃仰卧屈臂上拉» — 教练陈小超 (реальный фрагмент 13.5–22.5 с, без звука; атрибуция и watermark/логотип источника сохранены)"
-  },
   "clip/bridge_walkout_bili.mp4": {
    "bytes": 800237,
    "sha256": "c1156145e1c5f20a7930ea6f6e2dd3a037810d3a0f5518542f5da8245a9adc17",
@@ -4874,19 +4855,6 @@
    "sourceRef": "e4b7e05e4f71b97d150f2b4dbadb6546 @ 8–17 с",
    "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
    "attribution": "Rutube: «Typewriter pull ups» — Эрик Мамлеев (реальный фрагмент 8–17 с, без звука; атрибуция и watermark/логотип источника сохранены)"
-  },
-  "clip/push_jerk_pause_bili.mp4": {
-   "bytes": 1084613,
-   "sha256": "dbef1b453952c10bc518a18b67d461fde1b5205cbab21044b1a0d1c3c1862566",
-   "kind": "clip",
-   "width": 720,
-   "height": 1280,
-   "durationSec": 8,
-   "bundle": true,
-   "sourceUrl": "https://www.bilibili.com/video/BV1WeNDenEV9",
-   "sourceRef": "BV1WeNDenEV9 @ 5–13 с",
-   "license": "Bilibili — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
-   "attribution": "Bilibili: «莉莉上挺第一节 Push Jerk / 半挺» — MoMo举重CrossFit (реальный фрагмент 5–13 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   },
   "clip/resistance_pushup_ok.mp4": {
    "bytes": 648609,
@@ -12447,19 +12415,6 @@
    "license": "MIT",
    "attribution": "TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)"
   },
-  "talktofit/kettlebell-farmers-carry.mp4": {
-   "bytes": 142040,
-   "sha256": "cdd249228d13153b9121ae3f2a130042187bcb03e73e4286f01513986d0b12bd",
-   "kind": "talktofit",
-   "width": 720,
-   "height": 720,
-   "durationSec": 2.8,
-   "bundle": true,
-   "sourceUrl": "https://raw.githubusercontent.com/cihataykas/talktofit-3d-exercises/main/data/clips/kettlebell-farmers-carry-male.bin",
-   "sourceRef": "kettlebell-farmers-carry-male.bin",
-   "license": "MIT",
-   "attribution": "TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)"
-  },
   "talktofit/kettlebell-goblet-squat.mp4": {
    "bytes": 157999,
    "sha256": "bd0789549d1459b3247a72f17c399e67ec7d15d7e7fcae8cd2bf878f2f6b7fdb",
@@ -13813,6 +13768,58 @@
    "sourceRef": "wger:909 (reverse-nordic-curl)",
    "license": "CC BY-SA 4.0 (wger.de, автор Goulart)",
    "attribution": "wger.de — «Reverse Nordic Curl» (автор Goulart; CC BY-SA 4.0; без watermark)"
+  },
+  "clip/bottom_up_carry_rt.mp4": {
+   "bytes": 1034302,
+   "sha256": "47f5e1a08883cef2022ddf8266935f935f596769def8da5150f1af8a9e2a4d6b",
+   "kind": "clip",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 8.63,
+   "bundle": true,
+   "sourceUrl": "https://rutube.ru/video/94ca7d3c16b1144cae5e0aa2e79c79f0/",
+   "sourceRef": "94ca7d3c16b1144cae5e0aa2e79c79f0 @ 0.2–8.8 с",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «Ходьба с гирей над головой дном вверх/ OH bottom up KB walk» — Trenda Coach (реальный фрагмент 0.2–8.8 с, без звука; атрибуция и watermark/логотип источника сохранены)"
+  },
+  "clip/bent_arm_pullover_fps.mp4": {
+   "bytes": 1668807,
+   "sha256": "8e21a4c57243707fbfa8607f1f113d0331719d1a7f87726fdb66bb49c23142a8",
+   "kind": "clip",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 10.47,
+   "bundle": true,
+   "sourceUrl": "https://rutube.ru/video/8c13ceb65a21e80beae8bc0fbc86f27d/",
+   "sourceRef": "8c13ceb65a21e80beae8bc0fbc86f27d @ 1.2–11.6 с",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «Bent-Arm Dumbbell Pullover | FitProSport» — Спортивные Тренировки и Упражнения для Подготовки к Марафону (реальный фрагмент 1.2–11.6 с, без звука; атрибуция и watermark/логотип FitProSport сохранены)"
+  },
+  "clip/nofeet_snatch_rt.mp4": {
+   "bytes": 952207,
+   "sha256": "42dca82d2bff0f8e17cab67670241ac951ef64ff1a7084ee3a0a8d93a3cf124f",
+   "kind": "clip",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 6.6,
+   "bundle": true,
+   "sourceUrl": "https://rutube.ru/video/61b9ae7498758ada2b9ce161a09f1f2d/",
+   "sourceRef": "61b9ae7498758ada2b9ce161a09f1f2d @ 53.4–60.0 с",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «Рывок без разброса ног ENG SUB/ Snatch without moving feet» — Тренировки для совершенства (Алексей Семилетов) (реальный фрагмент 53.4–60.0 с, без звука; атрибуция и watermark/логотип источника сохранены)"
+  },
+  "clip/push_jerk_rt.mp4": {
+   "bytes": 650643,
+   "sha256": "e5ba7e0bf780bf932d257bb661e2d3bb6bc9eb2b8c0285ba07737d93697ab552",
+   "kind": "clip",
+   "width": 1280,
+   "height": 720,
+   "durationSec": 9,
+   "bundle": true,
+   "sourceUrl": "https://rutube.ru/video/136dda3ae164b89850770ee35fa98aaf/",
+   "sourceRef": "136dda3ae164b89850770ee35fa98aaf @ 0.15–9.15 с",
+   "license": "Rutube — реальный видеофрагмент (личное использование, без звука; атрибуция сохранена)",
+   "attribution": "Rutube: «Толчковый швунг со штангой/ Push Jerk» — Trenda Coach (реальный фрагмент 0.15–9.15 с, без звука; атрибуция и watermark/логотип источника сохранены)"
   }
  }
 }

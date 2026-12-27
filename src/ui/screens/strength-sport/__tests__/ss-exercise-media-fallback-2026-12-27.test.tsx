@@ -76,12 +76,12 @@ describe('ExerciseMedia fallback из основного каталога: 38 у
     expect(clipRoot.getAttribute('data-fallback')).toBe('catalog');
     expect(clipRoot.getAttribute('data-variant')).toBe('true');
     const cv = q<HTMLVideoElement>(clip.container, '[data-ss="exercise-media-video"]')!;
-    expect(cv.getAttribute('src')).toBe('/exercise-catalog-media/clip/push_jerk_pause_bili.mp4');
-    expect(cv.getAttribute('width')).toBe('720');
-    expect(cv.getAttribute('height')).toBe('1280');
+    expect(cv.getAttribute('src')).toBe('/exercise-catalog-media/clip/push_jerk_rt.mp4');
+    expect(cv.getAttribute('width')).toBe('1280');
+    expect(cv.getAttribute('height')).toBe('720');
     const clipCaption = q(clip.container, '[data-ss="exercise-media-caption"]')?.textContent || '';
     expect(clipCaption).toContain('Видеофрагмент (реальная съёмка)');
-    expect(clipCaption).toContain('Bilibili:');
+    expect(clipCaption).toContain('Rutube:');
     expect(clipCaption).toContain('базовая демонстрация');
     expect(clipCaption).toContain('push jerk без паузы в подседе');
     expect(clipCaption).toContain('не эталон техники');
@@ -170,7 +170,7 @@ describe('ExerciseMedia fallback из основного каталога: 38 у
     const caption = q(container, '[data-ss="exercise-media-caption"]')?.textContent || '';
     expect(caption).toContain('Video clip (real footage)');
     expect(caption).toContain('base demonstration');
-    expect(caption).toContain('vertical video 720x1280; push jerk without dip pause');
+    expect(caption).toContain('push jerk without dip pause (catalog: paused push jerk)');
     expect(caption).toContain('not a technique standard');
     expect(caption).not.toContain('не эталон');
   });
