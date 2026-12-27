@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { localIsoDate } from '../../../core/local-date';
 import { EXERCISE_CATALOG_FULL } from '../../../core/exercise-catalog';
+import { EXERCISE_LAB_CATALOG, getLabExerciseById } from '../../../core/exercise-catalog-lab';
 import { calcExercisePrescription } from '../../../engines/training.engine';
 import { mesocyclePhaseForWeek } from '../../../engines/rir-matrix.engine';
 import { calculateRepDuration, parseTempo } from '../../../engines/rep-tempo.engine';
@@ -120,7 +121,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
     const s = (profile as any)?.settings || {};
     const baseline = s?.strengthBaselines?.[exId];
     const byEx = s?.training?.workMaxByExercise?.[exId];
-    const cat = EXERCISE_CATALOG_FULL.find((e) => e.id === exId);
+    const cat = getLabExerciseById(exId);
     const byMuscle = cat ? s?.training?.workMax?.[cat.group] : undefined;
     const found = [baseline, byEx, byMuscle].find((v) => Number(v) > 0);
     if (found != null) {
@@ -133,12 +134,12 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
   }, [exId, profile]);
 
   const exList = useMemo(() => {
-    let list = group === 'all' ? EXERCISE_CATALOG_FULL : EXERCISE_CATALOG_FULL.filter((e) => broadGroupOf(e.group) === group);
+    let list = group === 'all' ? EXERCISE_LAB_CATALOG : EXERCISE_LAB_CATALOG.filter((e) => broadGroupOf(e.group) === group);
     if (region !== 'all') list = list.filter((e) => getExerciseRegion(e.id, e.group) === region);
     return list;
   }, [group, region]);
 
-  const ex = useMemo(() => EXERCISE_CATALOG_FULL.find((e) => e.id === exId), [exId]);
+  const ex = useMemo(() => getLabExerciseById(exId), [exId]);
   const presc = useMemo(() => {
     if (!ex) return null;
     try {
@@ -532,7 +533,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
   // а не по выдуманной арифметике score*7 на эвристике.
   const exerciseRanking = useMemo(() => {
     if (!ex) return null;
-    const groupExs = EXERCISE_CATALOG_FULL.filter(
+    const groupExs = EXERCISE_LAB_CATALOG.filter(
     (e) => broadGroupOf(e.group) === broadGroupOf(ex.group) && e.id !== ex.id,
   ).slice(0, 15);
     const scored = groupExs
@@ -749,7 +750,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                   }}
                   onClick={() => {
                     setGroup(broadGroupOf(r.group));
-                    setExId(EXERCISE_CATALOG_FULL.find((e) => e.name === r.name)?.id || '');
+                    setExId(EXERCISE_LAB_CATALOG.find((e) => e.name === r.name)?.id || '');
                     setGoal(r.rir <= 2 ? 'strength' : r.rir <= 4 ? 'hypertrophy' : 'endurance');
                   }}
                 >
@@ -1156,7 +1157,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                           <button type="button"
                             key={h.exId}
                             onClick={() => {
-                              const found = EXERCISE_CATALOG_FULL.find((e) => e.id === h.exId);
+                              const found = getLabExerciseById(h.exId);
                               if (found) {
                                 setGroup(broadGroupOf(found.group));
                                 setExId(found.id);
@@ -2044,7 +2045,7 @@ const PrescriptionTab: React.FC<{ selectedId?: string | null; onSelectExercise?:
                     cursor: 'pointer',
                   }}
                   onClick={() => {
-                    const found = EXERCISE_CATALOG_FULL.find((e) => e.name === s.name);
+                    const found = EXERCISE_LAB_CATALOG.find((e) => e.name === s.name);
                     if (found) {
                       setGroup(broadGroupOf(found.group));
                       setExId(found.id);

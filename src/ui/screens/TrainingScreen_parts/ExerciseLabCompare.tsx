@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { EXERCISE_CATALOG_FULL } from '../../../core/exercise-catalog';
+import { EXERCISE_LAB_CATALOG, getLabExerciseById } from '../../../core/exercise-catalog-lab';
 import { calcExercisePrescription } from '../../../engines/training.engine';
 import { getExerciseBio } from '../../../data/exercise-biomechanics-db';
 import {
@@ -43,9 +43,9 @@ const CompareTab: React.FC<{ initialId1: string; initialId2: string }> = ({ init
   const [goal, setGoal] = useState('hypertrophy');
   const [level, setLevel] = useState<'beginner' | 'intermediate' | 'advanced'>('intermediate');
 
-  const ex1 = useMemo(() => EXERCISE_CATALOG_FULL.find((e) => e.id === id1), [id1]);
-  const ex2 = useMemo(() => EXERCISE_CATALOG_FULL.find((e) => e.id === id2), [id2]);
-  const allExs = EXERCISE_CATALOG_FULL;
+  const ex1 = useMemo(() => getLabExerciseById(id1), [id1]);
+  const ex2 = useMemo(() => getLabExerciseById(id2), [id2]);
+  const allExs = EXERCISE_LAB_CATALOG;
 
   useEffect(() => {
     if (!profile) return;

@@ -3,7 +3,14 @@
  *  selectedId → подсвечивает выбранное упражнение в таблице.
  */
 import React, { useMemo, useState } from 'react';
-import { EXERCISE_CATALOG_FULL, canReplace, getExerciseByIdFull, getSubstitutes } from '../../../core/exercise-catalog';
+import { getSubstitutes } from '../../../core/exercise-catalog';
+import {
+  EXERCISE_LAB_CATALOG,
+  canLabReplace,
+  getLabExerciseById,
+  getLabSubstitutes,
+  isArmOnlyLabExercise,
+} from '../../../core/exercise-catalog-lab';
 import type { Exercise } from '../../../core/types';
 import { assessSafety } from '../../../engines/movement-engines';
 import { forceVector, lengthenedPartials } from '../../../engines/pro/exercise-prescription.engine';
@@ -37,12 +44,12 @@ function explicitCatalogReplacements(subEx: Exercise): Exercise[] {
   const add = (id: string) => {
     if (seen.has(id)) return;
     seen.add(id);
-    if (!canReplace(subEx.id, id)) return;
-    const r = getExerciseByIdFull(id);
+    if (!canLabReplace(subEx.id, id)) return;
+    const r = getLabExerciseById(id);
     if (r) out.push(r);
   };
   for (const id of subEx.canReplace ?? []) add(id);
-  for (const e of EXERCISE_CATALOG_FULL) {
+  for (const e of EXERCISE_LAB_CATALOG) {
     if (e.id !== subEx.id && e.canReplace?.includes(subEx.id)) add(e.id);
   }
   return out;
@@ -54,7 +61,7 @@ const ProSubstituteTab: React.FC<{ selectedId?: string | null }> = ({ selectedId
   // синхронизация если выбрано в шаге 1/2
   React.useEffect(() => {
     if (selectedId) {
-      const ex = EXERCISE_CATALOG_FULL.find((e) => e.id === selectedId);
+      const ex = getLabExerciseById(selectedId);
       if (ex) {
         setProGroup(broadGroupOf(ex.group));
         setSubExId(selectedId);
@@ -81,7 +88,7 @@ const ProSubstituteTab: React.FC<{ selectedId?: string | null }> = ({ selectedId
 
   const groupExercises = useMemo(
     () =>
-      EXERCISE_CATALOG_FULL.filter((e) => broadGroupOf(e.group) === proGroup)
+      EXERCISE_LAB_CATALOG.filter((e) => broadGroupOf(e.group) === proGroup)
         .map((ex) => {
           const lab = getLabResistanceProfile({ id: ex.id, name: ex.name });
           const injuries = (labCtx?.injuries || [])
@@ -179,10 +186,10 @@ const ProSubstituteTab: React.FC<{ selectedId?: string | null }> = ({ selectedId
   }, [proGroup, groupExercises]);
 
   // — Замена —
-  const subEx = useMemo(() => EXERCISE_CATALOG_FULL.find((e) => e.id === subExId), [subExId]);
+  const subEx = useMemo(() => getLabExerciseById(subExId), [subExId]);
   const subs = useMemo(() => {
     if (!subEx) return [];
-    const sub = getSubstitutes(subEx.id);
+    const sub = isArmOnlyLabExercise(subEx) ? getLabSubstitutes(subEx.id) : getSubstitutes(subEx.id);
     const opts: Array<{ id: string; name: string; reason: string }> = [];
     const seen = new Set<string>([subEx.id]);
     const push = (id: string, name: string, reason: string) => {
@@ -192,16 +199,17 @@ const ProSubstituteTab: React.FC<{ selectedId?: string | null }> = ({ selectedId
     };
     if (sub) {
       for (const s of sub.substitutes) {
-        if (!canReplace(subEx.id, s.id)) continue;
-        const r = getExerciseByIdFull(s.id);
+        if (!canLabReplace(subEx.id, s.id)) continue;
+        const r = getLabExerciseById(s.id);
         push(s.id, r?.name || s.id, s.reason);
       }
     }
-    // P2: явные canReplace-связи записей FULL (TA/SS-дополнения, другие группы).
+    // P2: явные canReplace-связи записей FULL/ARM-каталога (TA/SS-дополнения, другие группы).
     for (const r of explicitCatalogReplacements(subEx)) push(r.id, r.name, DIRECT_SUB_REASON);
     if (opts.length === 0) {
-      EXERCISE_CATALOG_FULL.filter(
-        (c) => broadGroupOf(c.group) === broadGroupOf(subEx.group) && c.id !== subEx.id && canReplace(subEx.id, c.id),
+      EXERCISE_LAB_CATALOG.filter(
+        (c) =>
+          broadGroupOf(c.group) === broadGroupOf(subEx.group) && c.id !== subEx.id && canLabReplace(subEx.id, c.id),
       )
         .slice(0, 8)
         .forEach((c) => push(c.id, c.name, 'Альтернатива той же группы'));
@@ -215,12 +223,12 @@ const ProSubstituteTab: React.FC<{ selectedId?: string | null }> = ({ selectedId
     const push = (id: string, reason: string) => {
       if (seen.has(id)) return;
       seen.add(id);
-      const fex = getExerciseByIdFull(id);
+      const fex = getLabExerciseById(id);
       out.push({ id, name: fex?.name || id, reason });
     };
-    const raw = getSubstitutes(subEx.id)?.forbidden ?? [];
+    const raw = (isArmOnlyLabExercise(subEx) ? getLabSubstitutes(subEx.id) : getSubstitutes(subEx.id))?.forbidden ?? [];
     for (const f of raw) push(f.id, f.reason);
-    // cannotReplace записей FULL — явный запрет (в т.ч. у TA/SS-дополнений).
+    // cannotReplace записей FULL/ARM — явный запрет (в т.ч. у TA/SS-дополнений).
     for (const id of subEx.cannotReplace ?? []) push(id, 'Запрещено для этого упражнения');
     return out;
   }, [subEx]);
@@ -234,7 +242,7 @@ const ProSubstituteTab: React.FC<{ selectedId?: string | null }> = ({ selectedId
       seen.add(e.id);
       list.push(e);
     };
-    for (const e of EXERCISE_CATALOG_FULL) {
+    for (const e of EXERCISE_LAB_CATALOG) {
       if (broadGroupOf(e.group) === broadGroupOf(subEx.group)) push(e);
     }
     // P2: явные canReplace-кандидаты FULL (могут быть из другой группы) — после базового порядка.
@@ -261,14 +269,14 @@ const ProSubstituteTab: React.FC<{ selectedId?: string | null }> = ({ selectedId
   const groupRanked = useMemo(() => {
     if (!subEx) return { order: subExList, deltas: new Map<string, string | null>() };
     try {
-      const ok = subExList.filter((e) => e.id !== subEx.id && canReplace(subEx.id, e.id));
+      const ok = subExList.filter((e) => e.id !== subEx.id && canLabReplace(subEx.id, e.id));
       const ranked = rankSubstitutesByDelta(
         labBundle?.plan ?? null,
         subEx.id,
         ok.map((e) => ({ id: e.id, name: e.name, reason: '' })),
       );
       const deltas = new Map<string, string | null>(ranked.map((r) => [r.id, r.deltaSummary]));
-      const rest = subExList.filter((e) => e.id === subEx.id || !canReplace(subEx.id, e.id));
+      const rest = subExList.filter((e) => e.id === subEx.id || !canLabReplace(subEx.id, e.id));
       const byId = new Map(subExList.map((e) => [e.id, e]));
       const ordered = [...ranked.map((r) => byId.get(r.id)!).filter(Boolean), ...rest];
       return { order: ordered, deltas };
@@ -310,7 +318,7 @@ const ProSubstituteTab: React.FC<{ selectedId?: string | null }> = ({ selectedId
         <PopupSelect
           label="Упражнение для замены"
           value={subExId}
-          options={EXERCISE_CATALOG_FULL.filter((e) => broadGroupOf(e.group) === proGroup).map((e) => ({
+          options={EXERCISE_LAB_CATALOG.filter((e) => broadGroupOf(e.group) === proGroup).map((e) => ({
             id: e.id,
             label: e.name,
           }))}
@@ -320,9 +328,7 @@ const ProSubstituteTab: React.FC<{ selectedId?: string | null }> = ({ selectedId
       </div>
       {selectedId && (
         <div style={{ fontSize: 10, color: DIM, marginBottom: 8 }}>
-          Выбрано в Шаге 1:{' '}
-          <b style={{ color: ACCENT }}>{EXERCISE_CATALOG_FULL.find((e) => e.id === selectedId)?.name}</b> —
-          синхронизировано.
+          Выбрано в Шаге 1: <b style={{ color: ACCENT }}>{getLabExerciseById(selectedId)?.name}</b> — синхронизировано.
         </div>
       )}
 
@@ -547,7 +553,7 @@ const ProSubstituteTab: React.FC<{ selectedId?: string | null }> = ({ selectedId
                 .filter((e) => e.id !== subEx.id)
                 .slice(0, 10)
                 .map((e) => {
-                  const ok = canReplace(subEx.id, e.id);
+                  const ok = canLabReplace(subEx.id, e.id);
                   const delta = groupRanked.deltas.get(e.id);
                   return (
                     <div

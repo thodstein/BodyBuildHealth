@@ -1,6 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import './library-zone.css';
-import { EXERCISE_CATALOG_FULL } from '../../../core/exercise-catalog';
+import {
+  ARM_ONLY_LAB_IDS,
+  EXERCISE_LAB_CATALOG,
+  LAB_MAIN_COUNT,
+  getLabExerciseById,
+  isArmOnlyLabExercise,
+} from '../../../core/exercise-catalog-lab';
 import { getExerciseBio } from '../../../data/exercise-biomechanics-db';
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
 import { GROUP_RU, GROUP_ICON, EQUIP_RU, BodyMapSVG, muscleToRegion, broadGroupOf, equipmentListOf } from './ExerciseLabShared';
@@ -47,6 +53,24 @@ const PATTERN_RU: Record<string, string> = {
   dorsiflexion: 'Разгибание стопы',
   spinal_flexion: 'Сгибание позвоночника',
   spinal_extension: 'Разгибание позвоночника',
+  // ARM-паттерны (армрестлинг / армлифтинг)
+  cupping: 'Сгибание кисти (cup)',
+  wrist_extension: 'Разгибание кисти',
+  rising: 'Rising (подъём)',
+  ulnar_deviation: 'Локтевое отклонение',
+  radial_deviation: 'Лучевое отклонение',
+  pronation: 'Пронация',
+  supination: 'Супинация',
+  hammer_curl: 'Молотковый сгиб',
+  bicep_curl: 'Сгибание на бицепс',
+  side_press: 'Боковой жим',
+  back_drag: 'Back-drag (тяга)',
+  shoulder_internal: 'Внутренняя ротация плеча',
+  core_anchor: 'Якорь кором',
+  grip_support: 'Удержание хвата',
+  grip_pinch: 'Щипковый хват',
+  grip_crush: 'Сжимающий хват (crush)',
+  legs_anchor: 'Якорь ногами',
 };
 
 const TORQUE_RU: Record<string, string> = {
@@ -74,6 +98,7 @@ const ExerciseLabCatalog: React.FC<{
 }> = ({ onSelectExercise }) => {
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('all');
+  const [source, setSource] = useState<'all' | 'main' | 'arm'>('all');
   const [type, setType] = useState('all');
   const [equipment, setEquipment] = useState('all');
   const [difficulty, setDifficulty] = useState('all');
@@ -83,7 +108,9 @@ const ExerciseLabCatalog: React.FC<{
   const [showFilters, setShowFilters] = useState(false);
 
   const filtered = useMemo(() => {
-    let list = EXERCISE_CATALOG_FULL;
+    let list = EXERCISE_LAB_CATALOG;
+    if (source === 'main') list = list.filter((e) => !isArmOnlyLabExercise(e));
+    if (source === 'arm') list = list.filter((e) => isArmOnlyLabExercise(e));
     if (group !== 'all') list = list.filter((e) => broadGroupOf(e.group) === group);
     if (type !== 'all') list = list.filter((e) => e.type === type);
     if (equipment !== 'all') list = list.filter((e) => equipmentListOf(e).includes(equipment));
@@ -98,7 +125,7 @@ const ExerciseLabCatalog: React.FC<{
       );
     }
     return list;
-  }, [search, group, type, equipment, difficulty]);
+  }, [search, group, source, type, equipment, difficulty]);
 
   // Epic F: контекст атлета (дешево — один раз на фильтры) + тик против staleness.
   const labTick = useLabRefresh();
@@ -108,16 +135,16 @@ const ExerciseLabCatalog: React.FC<{
     } catch {
       return null;
     }
-  }, [search, group, type, equipment, difficulty, labTick]);
+  }, [search, group, source, type, equipment, difficulty, labTick]);
   const labBundle = useMemo(() => {
     try {
       return labCtx ? readLabPlanBundle(labCtx) : null;
     } catch {
       return null;
     }
-  }, [labCtx, search, group, type, equipment, difficulty, labTick]);
+  }, [labCtx, search, group, source, type, equipment, difficulty, labTick]);
 
-  const selectedEx = useMemo(() => EXERCISE_CATALOG_FULL.find((e) => e.id === selectedId), [selectedId]);
+  const selectedEx = useMemo(() => (selectedId ? getLabExerciseById(selectedId) : undefined), [selectedId]);
   const selectedBio = useMemo(() => (selectedId ? getExerciseBio(selectedId) : null), [selectedId]);
   // 🗺 Карта работающих мышц (primary/secondary → регионы тела).
   const primaryRegions = useMemo(
@@ -135,8 +162,8 @@ const ExerciseLabCatalog: React.FC<{
     [selectedBio],
   );
   const visibleList = useMemo(
-    () => filtered.slice(0, group !== 'all' ? filtered.length : visible),
-    [filtered, group, visible],
+    () => filtered.slice(0, group !== 'all' || source === 'arm' ? filtered.length : visible),
+    [filtered, group, source, visible],
   );
 
   // Epic F + добивка 6 + добивка-2 п.1: SFR/профиль — всегда; диагноз-чип с
@@ -180,25 +207,55 @@ const ExerciseLabCatalog: React.FC<{
   // Счётчики по группам: сразу видно, что в «Груди» не 3-4 упражнения, а десятки.
   const groupCounts = useMemo(() => {
     const m: Record<string, number> = {};
-    for (const e of EXERCISE_CATALOG_FULL) {
+    for (const e of EXERCISE_LAB_CATALOG) {
       const g = broadGroupOf(e.group);
       if (g) m[g] = (m[g] ?? 0) + 1;
     }
     return m;
   }, []);
   const groupOptions = [
-    { id: 'all', label: `Все группы (${EXERCISE_CATALOG_FULL.length})` },
+    { id: 'all', label: `Все группы (${EXERCISE_LAB_CATALOG.length})` },
     ...MUSCLE_GROUPS.map((g) => ({ id: g, label: `${GROUP_RU[g]} (${groupCounts[g] ?? 0})` })),
   ];
   // Быстрые чипы групп мышц: та же группа, что и в PopupSelect «Группа» (одно состояние group).
   const groupChips = [
-    { id: 'all', label: 'Все', count: EXERCISE_CATALOG_FULL.length, icon: '' },
+    { id: 'all', label: 'Все', count: EXERCISE_LAB_CATALOG.length, icon: '' },
     ...MUSCLE_GROUPS.map((g) => ({
       id: g as string,
       label: GROUP_RU[g] ?? g,
       count: groupCounts[g] ?? 0,
       icon: GROUP_ICON[g] ?? '',
     })),
+  ];
+  // Фильтр источника: основной каталог (FULL, 681) / ARM-only (армрестлинг и армлифтинг).
+  const sourceChips: Array<{
+    id: 'all' | 'main' | 'arm';
+    label: string;
+    count: number;
+    icon: string;
+    aria: string;
+  }> = [
+    {
+      id: 'all',
+      label: 'Все',
+      count: EXERCISE_LAB_CATALOG.length,
+      icon: '📚',
+      aria: `Все (${EXERCISE_LAB_CATALOG.length})`,
+    },
+    {
+      id: 'main',
+      label: 'Основной каталог',
+      count: LAB_MAIN_COUNT,
+      icon: '🏋️',
+      aria: `Основной каталог (${LAB_MAIN_COUNT})`,
+    },
+    {
+      id: 'arm',
+      label: 'Армрестлинг и армлифтинг (ARM-only)',
+      count: ARM_ONLY_LAB_IDS.size,
+      icon: '🤼',
+      aria: 'Армрестлинг и армлифтинг (ARM-only)',
+    },
   ];
   const typeOptions = [
     { id: 'all', label: 'Все типы' },
@@ -207,7 +264,7 @@ const ExerciseLabCatalog: React.FC<{
   ];
   const equipOptions = [
     { id: 'all', label: 'Весь инвентарь' },
-    ...Array.from(new Set(EXERCISE_CATALOG_FULL.flatMap((e) => equipmentListOf(e))))
+    ...Array.from(new Set(EXERCISE_LAB_CATALOG.flatMap((e) => equipmentListOf(e))))
       .sort()
       .map((eq) => ({ id: eq, label: EQUIP_RU[eq] || eq })),
   ];
@@ -222,12 +279,14 @@ const ExerciseLabCatalog: React.FC<{
   const activeFilters =
     (search.trim() ? 1 : 0) +
     (group !== 'all' ? 1 : 0) +
+    (source !== 'all' ? 1 : 0) +
     (type !== 'all' ? 1 : 0) +
     (equipment !== 'all' ? 1 : 0) +
     (difficulty !== 'all' ? 1 : 0);
   const resetFilters = () => {
     setSearch('');
     setGroup('all');
+    setSource('all');
     setType('all');
     setEquipment('all');
     setDifficulty('all');
@@ -238,8 +297,9 @@ const ExerciseLabCatalog: React.FC<{
     <div className="train-exlabcatalog lib-exlab">
       <div className="lib-title">🏋️ Каталог упражнений</div>
       <div className="lib-intro">
-        Полный каталог упражнений ({EXERCISE_CATALOG_FULL.length}) с фильтрами, биомеханикой, техникой и
-        распределением нагрузки. Кликните по упражнению для полной информации.
+        Полный каталог упражнений ({EXERCISE_LAB_CATALOG.length}) с фильтрами, биомеханикой, техникой и
+        распределением нагрузки. Включая армрестлинг и армлифтинг (ARM-only: {ARM_ONLY_LAB_IDS.size}). Кликните по
+        упражнению для полной информации.
       </div>
 
       {/* Поиск всегда виден: фильтры по умолчанию свёрнуты */}
@@ -269,6 +329,36 @@ const ExerciseLabCatalog: React.FC<{
               style={{ minHeight: 44 }}
               onClick={() => {
                 setGroup(chip.id);
+                filterReset();
+              }}
+            >
+              {chip.icon && (
+                <span className="lib-gchip-icon" aria-hidden="true">
+                  {chip.icon}
+                </span>
+              )}
+              <span className="lib-gchip-label">{chip.label}</span>
+              <span className="lib-gchip-count">{chip.count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Фильтр источника: основной каталог / ARM-only */}
+      <div className="lib-gchips" role="group" aria-label="Фильтр по источнику каталога" data-testid="lab-source-chips">
+        {sourceChips.map((chip) => {
+          const active = source === chip.id;
+          return (
+            <button
+              key={chip.id}
+              type="button"
+              className="lib-gchip"
+              data-testid={`lab-source-chip-${chip.id}`}
+              aria-pressed={active}
+              aria-label={chip.aria}
+              style={{ minHeight: 44 }}
+              onClick={() => {
+                setSource(chip.id);
                 filterReset();
               }}
             >
@@ -387,6 +477,11 @@ const ExerciseLabCatalog: React.FC<{
                       {equipIcon} {eqs.map((x) => EQUIP_RU[x] || x).join('/') || '—'}
                     </span>
                     <span className="lib-badge">{GROUP_RU[broadGroupOf(ex.group)] ?? ex.group ?? ''}</span>
+                    {isArmOnlyLabExercise(ex) && (
+                      <span className="lib-badge lib-badge-violet" data-arm-badge="true">
+                        🤼 ARM
+                      </span>
+                    )}
                     <span
                       className={`lib-badge ${
                         ex.jointStress === 'high'
@@ -687,7 +782,7 @@ const ExerciseLabCatalog: React.FC<{
                           <b>🔄 Замены (биомех):</b>{' '}
                           {bio.substitutions
                             .map((s) => {
-                              const rep = EXERCISE_CATALOG_FULL.find((e) => e.id === s);
+                              const rep = getLabExerciseById(s);
                               return rep ? rep.name : s;
                             })
                             .join(', ')}
@@ -701,7 +796,7 @@ const ExerciseLabCatalog: React.FC<{
                     <div className="lib-exbadges">
                       <span className="lib-badge">✅ Можно заменить:</span>
                       {ex.canReplace.map((r) => {
-                        const rep = EXERCISE_CATALOG_FULL.find((e) => e.id === r);
+                        const rep = getLabExerciseById(r);
                         return rep ? (
                           <span key={r} className="lib-badge lib-badge-accent">
                             {rep.name}
@@ -716,7 +811,7 @@ const ExerciseLabCatalog: React.FC<{
                     <div className="lib-exbadges">
                       <span className="lib-badge">🚫 Нельзя заменять:</span>
                       {ex.cannotReplace.map((r) => {
-                        const rep = EXERCISE_CATALOG_FULL.find((e) => e.id === r);
+                        const rep = getLabExerciseById(r);
                         return rep ? (
                           <span key={r} className="lib-badge lib-badge-danger">
                             {rep.name}
@@ -770,7 +865,7 @@ const ExerciseLabCatalog: React.FC<{
             <div className="lib-empty-title">Упражнения не найдены</div>
             <div>
               Ничего не совпало с поиском или фильтрами. Измените запрос или сбросьте фильтры — в каталоге{' '}
-              {EXERCISE_CATALOG_FULL.length} упражнений.
+              {EXERCISE_LAB_CATALOG.length} упражнений.
             </div>
             <button type="button" className="lib-btn lib-btn-ghost lib-btn-sm" onClick={resetFilters}>
               ✕ Сбросить фильтры

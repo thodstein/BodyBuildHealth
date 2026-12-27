@@ -3,7 +3,7 @@
  * Файл оставлен только ради smoke-теста `rest-hooks-native` — новые вызовы запрещены.
  */
 import React, { useMemo, useState } from 'react';
-import { EXERCISE_CATALOG_FULL } from '../../../core/exercise-catalog';
+import { EXERCISE_LAB_CATALOG } from '../../../core/exercise-catalog-lab';
 import { assessSafety } from '../../../engines/movement-engines';
 import { forceVector, lengthenedPartials } from '../../../engines/pro/exercise-prescription.engine';
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
@@ -27,7 +27,7 @@ const ProAnalysisTab: React.FC = () => {
 
   const groupExercises = useMemo(
     () =>
-      EXERCISE_CATALOG_FULL.filter((e) => e.group === proGroup)
+      EXERCISE_LAB_CATALOG.filter((e) => e.group === proGroup)
         .map((ex) => ({
           exercise: ex,
           rp: getResistanceProfile(ex),

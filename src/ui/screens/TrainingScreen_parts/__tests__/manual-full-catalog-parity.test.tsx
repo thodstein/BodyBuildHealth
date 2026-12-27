@@ -10,7 +10,8 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { EXERCISE_CATALOG, EXERCISE_CATALOG_FULL, getExerciseByIdFull } from '../../../../core/exercise-catalog';
-import { REGION_MAP, getExerciseRegion } from '../ExerciseLabShared';
+import { EXERCISE_LAB_CATALOG } from '../../../../core/exercise-catalog-lab';
+import { REGION_MAP, broadGroupOf, getExerciseRegion } from '../ExerciseLabShared';
 import {
   QUICK_ADD_GROUP_KEYS,
   QUICK_GROUP_BUCKETS,
@@ -200,10 +201,11 @@ describe('FULL-каталог: вкладки лаборатории наход�
     });
   });
 
-  it('Шаг 2 (TechniqueTab): список группы показывает supplement и счётчик FULL', () => {
+  it('Шаг 2 (TechniqueTab): список группы показывает supplement и счётчик объединённого каталога', () => {
     const sup = EXERCISE_CATALOG_FULL.find((e) => e.id === 'ab_rollout');
     expect(sup).toBeTruthy();
-    const totalInGroup = EXERCISE_CATALOG_FULL.filter((e) => e.group === sup!.group).length;
+    // 2026-12-27: TechniqueTab считает по объединённому каталогу (FULL + ARM-only) в broad-группе.
+    const totalInGroup = EXERCISE_LAB_CATALOG.filter((e) => broadGroupOf(e.group) === broadGroupOf(sup!.group)).length;
     const { container } = render(<TechniqueTab selectedId={sup!.id} />);
     fireEvent.click(screen.getByText(/Списком/));
     expect(screen.getAllByText(sup!.name).length).toBeGreaterThan(0);

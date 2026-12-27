@@ -13,7 +13,7 @@ import ExerciseLabCatalog from './ExerciseLabCatalog';
 import { readLabAthleteCtx, readLabPlanAudit, useLabRefresh } from './lab-athlete-ctx';
 import { buildLabExportHtml, buildLabExportCsv, collectLabExportDiagnoses } from '../../../engines/lab-exercise-export.engine';
 import { loadLabPlanFromStorage } from '../../../engines/lab-plan-exercise-audit.engine';
-import { EXERCISE_CATALOG_FULL, getExerciseByIdFull } from '../../../core/exercise-catalog';
+import { EXERCISE_LAB_CATALOG, getLabExerciseById } from '../../../core/exercise-catalog-lab';
 import { isCapacitorNative } from '../../../core/app-platform';
 import { saveTextFile } from '../../../core/native-bridge';
 import { notifyIntelUpdated } from '../../../engines/pro/intel-signals.engine';
@@ -32,7 +32,7 @@ function loadLabSelected(): string | null {
   try {
     const j = JSON.parse(localStorage.getItem(LAB_STORE_KEY) || 'null');
     if (typeof j?.selectedId !== 'string') return null;
-    return getExerciseByIdFull(j.selectedId) ? j.selectedId : null;
+    return getLabExerciseById(j.selectedId) ? j.selectedId : null;
   } catch {
     return null;
   }
@@ -57,12 +57,12 @@ const ExerciseLabMerged: React.FC<{
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [smartSwapMode, setSmartSwapMode] = useState<'none' | 'shoulder' | 'knee' | 'spine' | 'dumbbells' | 'no_machine'>('none');
 
-  const selectedEx = useMemo(() => (selectedId ? getExerciseByIdFull(selectedId) : undefined), [selectedId]);
+  const selectedEx = useMemo(() => (selectedId ? getLabExerciseById(selectedId) : undefined), [selectedId]);
 
   const smartSwapResults = useMemo(() => {
     if (smartSwapMode === 'none' || !selectedEx) return [];
     const selGroup = broadGroupOf(selectedEx.group);
-    const pool = EXERCISE_CATALOG_FULL.filter((e) => e.id !== selectedEx.id && broadGroupOf(e.group) === selGroup);
+    const pool = EXERCISE_LAB_CATALOG.filter((e) => e.id !== selectedEx.id && broadGroupOf(e.group) === selGroup);
     const matches = pool.filter((e) => {
       const equip = equipmentListOf(e).join(' ').toLowerCase();
       const name = String(e.name || '').toLowerCase();

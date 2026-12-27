@@ -9,6 +9,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { EXERCISE_CATALOG_FULL, getSubstitutesFull } from '../../../../core/exercise-catalog';
+import { EXERCISE_LAB_CATALOG } from '../../../../core/exercise-catalog-lab';
 import { ARM_EXERCISES } from '../../../../core/exercise-catalog-arm';
 import { getExerciseBio } from '../../../../data/exercise-biomechanics-db';
 import { getTargetMuscleForExerciseFull } from '../../../../data/target-muscle-db';
@@ -79,7 +80,8 @@ describe('2026-12-27: Exercise Lab покрывает все 681 упражне�
 
   it('triceps-упражнение доступно в broad-группе «Руки» в TechniqueTab (Списком)', () => {
     const tricepsEx = FULL.find((e) => e.group === 'triceps')!;
-    const armsTotal = FULL.filter((e) => broadGroupOf(e.group) === 'arms').length;
+    // 2026-12-27: TechniqueTab считает по объединённому каталогу (FULL + ARM-only).
+    const armsTotal = EXERCISE_LAB_CATALOG.filter((e) => broadGroupOf(e.group) === 'arms').length;
     const { container } = render(<TechniqueTab selectedId={tricepsEx.id} />);
     fireEvent.click(screen.getByText(/Списком/));
     expect(screen.getAllByText(tricepsEx.name).length).toBeGreaterThan(0);
@@ -89,7 +91,7 @@ describe('2026-12-27: Exercise Lab покрывает все 681 упражне�
 
   it('calves-упражнение доступно в broad-группе «Ноги» в TechniqueTab (Списком)', () => {
     const calvesEx = FULL.find((e) => e.group === 'calves')!;
-    const legsTotal = FULL.filter((e) => broadGroupOf(e.group) === 'legs').length;
+    const legsTotal = EXERCISE_LAB_CATALOG.filter((e) => broadGroupOf(e.group) === 'legs').length;
     const { container } = render(<TechniqueTab selectedId={calvesEx.id} />);
     fireEvent.click(screen.getByText(/Списком/));
     expect(screen.getAllByText(calvesEx.name).length).toBeGreaterThan(0);

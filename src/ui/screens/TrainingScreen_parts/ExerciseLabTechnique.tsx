@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { EXERCISE_CATALOG_FULL, getExerciseByIdFull, getSubstitutes } from '../../../core/exercise-catalog';
+import { EXERCISE_LAB_CATALOG, getLabExerciseById } from '../../../core/exercise-catalog-lab';
 import { getExerciseBio } from '../../../data/exercise-biomechanics-db';
 import {
   getTechnique,
@@ -121,14 +121,14 @@ interface TechniqueTabProps {
 const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selectedId }) => {
   const [group, setGroup] = useState(() => {
     if (selectedId) {
-      const found = EXERCISE_CATALOG_FULL.find((e) => e.id === selectedId);
+      const found = getLabExerciseById(selectedId);
       if (found) return broadGroupOf(found.group);
     }
     return 'chest';
   });
   useEffect(() => {
     if (selectedId) {
-      const found = EXERCISE_CATALOG_FULL.find((e) => e.id === selectedId);
+      const found = getLabExerciseById(selectedId);
       if (found) {
         setGroup(broadGroupOf(found.group));
         setExpandedEx(selectedId);
@@ -153,7 +153,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
   const [filterJoint, setFilterJoint] = useState('all');
 
   const equipmentOptions = useMemo(() => {
-    const set = new Set(EXERCISE_CATALOG_FULL.flatMap((e) => equipmentListOf(e)));
+    const set = new Set(EXERCISE_LAB_CATALOG.flatMap((e) => equipmentListOf(e)));
     return ['all', ...Array.from(set).sort()];
   }, []);
   useEffect(() => {
@@ -184,7 +184,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
 
   const subregions = SUBREGION_DEFS[group] || [];
   const groupedExercises = useMemo(() => {
-    const allGroupExs = EXERCISE_CATALOG_FULL.filter((e) => broadGroupOf(e.group) === group);
+    const allGroupExs = EXERCISE_LAB_CATALOG.filter((e) => broadGroupOf(e.group) === group);
     return subregions
       .map((sr) => ({
         ...sr,
@@ -217,7 +217,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
   }, [group, subregions]);
 
   const flatList = useMemo(() => {
-    let list = EXERCISE_CATALOG_FULL.filter((e) => broadGroupOf(e.group) === group);
+    let list = EXERCISE_LAB_CATALOG.filter((e) => broadGroupOf(e.group) === group);
     if (search.trim()) {
       const s = search.toLowerCase();
       list = list.filter((e) => e.name.toLowerCase().includes(s) || (e.targetMuscle || '').toLowerCase().includes(s));
@@ -252,7 +252,7 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
     });
   }, [group, search, filterType, filterDiff, filterEquip, filterJoint, showFavOnly, favorites]);
 
-  const totalInGroup = EXERCISE_CATALOG_FULL.filter((e) => broadGroupOf(e.group) === group).length;
+  const totalInGroup = EXERCISE_LAB_CATALOG.filter((e) => broadGroupOf(e.group) === group).length;
   const totalCategorized = groupedExercises.reduce((s, sr) => s + sr.exercises.length, 0);
 
   const renderExHeader = (ex: any, score: any, bio: any, isFav: boolean, safety: any) => (
@@ -720,11 +720,10 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                               <h2>{ex.name}</h2>
                               <p>
                                 <b>Тип:</b> {TYPE_RU[ex.type]} · <b>Оборудование:</b>{' '}
-        {equipmentListOf(ex)
-          .map((eq) => EQUIP_RU[eq] || eq)
-          .join('/') || '—'}{' '}
-        ·{' '}
-                                <b>Сложность:</b> {score.label} ({score.total}/100)
+                                {equipmentListOf(ex)
+                                  .map((eq) => EQUIP_RU[eq] || eq)
+                                  .join('/') || '—'}{' '}
+                                · <b>Сложность:</b> {score.label} ({score.total}/100)
                               </p>
                               {technique ? (
                                 <>
@@ -926,11 +925,10 @@ const TechniqueTab: React.FC<TechniqueTabProps> = ({ onSelectForCompare, selecte
                       <h2>{ex.name}</h2>
                       <p>
                         <b>Тип:</b> {TYPE_RU[ex.type]} · <b>Оборудование:</b>{' '}
-        {equipmentListOf(ex)
-          .map((eq) => EQUIP_RU[eq] || eq)
-          .join('/') || '—'}{' '}
-        ·{' '}
-                        <b>Сложность:</b> {score.label} ({score.total}/100)
+                        {equipmentListOf(ex)
+                          .map((eq) => EQUIP_RU[eq] || eq)
+                          .join('/') || '—'}{' '}
+                        · <b>Сложность:</b> {score.label} ({score.total}/100)
                       </p>
                       {technique ? (
                         <>
