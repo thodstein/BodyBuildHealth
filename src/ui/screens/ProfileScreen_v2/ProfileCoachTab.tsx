@@ -122,6 +122,7 @@ import {
 import { authenticateWithBiometrics, isBiometricAvailable } from '../../../core/native-bridge';
 import {
   COACH_NOTES_KEY,
+  COACH_NOTES_HISTORY_KEY,
   COACH_NOTE_FOLDERS_KEY,
   COACH_NOTE_LOCK_KEY,
   addCoachNote,
@@ -532,7 +533,11 @@ const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
       ? '1px solid transparent'
       : `1px solid ${tone === 'danger' ? 'rgba(239,68,68,0.45)' : 'var(--border-strong, rgba(255,255,255,0.16))'}`,
   color:
-    tone === 'primary' ? 'var(--accent-contrast, #04222a)' : tone === 'danger' ? '#fca5a5' : 'var(--text-secondary, rgba(248,250,252,0.82))',
+    tone === 'primary'
+      ? 'var(--accent-contrast, #04222a)'
+      : tone === 'danger'
+        ? '#fca5a5'
+        : 'var(--text-secondary, rgba(248,250,252,0.82))',
   background:
     tone === 'primary'
       ? 'var(--accent-gradient, linear-gradient(135deg, #34d399, #22c55e))'
@@ -2046,6 +2051,7 @@ export const ProfileCoachTab: React.FC<{
     // пространства атлетов.
     const backupKeys = [
       COACH_NOTES_KEY,
+      COACH_NOTES_HISTORY_KEY,
       COACH_NOTE_FOLDERS_KEY,
       COACH_NOTE_LOCK_KEY,
       COACH_PLANNER_KEY,
@@ -2157,6 +2163,20 @@ export const ProfileCoachTab: React.FC<{
         key: COACH_NOTE_FOLDERS_KEY,
         label: L('папки заметок', 'note folders'),
         write: () => writeCoachNoteFoldersChecked(storage, emptyCoachNoteFolders()),
+      },
+      {
+        // История версий хранит копии текстов заметок (в т.ч. имена папок
+        // и людей) — после «забыли всех» снимаем ключ с проверкой чтения.
+        key: COACH_NOTES_HISTORY_KEY,
+        label: L('история заметок', 'note history'),
+        write: () => {
+          try {
+            if (typeof storage.removeItem === 'function') storage.removeItem(COACH_NOTES_HISTORY_KEY);
+            return typeof storage.getItem !== 'function' || storage.getItem(COACH_NOTES_HISTORY_KEY) === null;
+          } catch {
+            return false;
+          }
+        },
       },
       {
         // PIN-замок заметок — устройственный ключ; после «забыли всех» заметок
@@ -2635,7 +2655,16 @@ export const ProfileCoachTab: React.FC<{
         data-coach="locked"
         style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: 10 }}
       >
-        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text, #f8fafc)', display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div
+          style={{
+            fontSize: 14,
+            fontWeight: 800,
+            color: 'var(--text, #f8fafc)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
           <span aria-hidden="true" style={{ display: 'inline-flex', color: ACCENT }}>
             <NativeIcon name="sliders" size={15} />
           </span>
@@ -2774,7 +2803,14 @@ export const ProfileCoachTab: React.FC<{
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div
-              style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--text, #f8fafc)', display: 'flex', alignItems: 'center', gap: 8 }}
+              style={{
+                fontSize: 14.5,
+                fontWeight: 800,
+                color: 'var(--text, #f8fafc)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}
             >
               <span aria-hidden="true" style={{ display: 'inline-flex', color: ACCENT }}>
                 <NativeIcon name="award" size={15} />
@@ -3395,7 +3431,9 @@ export const ProfileCoachTab: React.FC<{
                         lineHeight: 1.4,
                       }}
                     >
-                      <span style={{ fontWeight: 800, color: 'var(--text, #f8fafc)', flexShrink: 0 }}>{item.athleteName}</span>
+                      <span style={{ fontWeight: 800, color: 'var(--text, #f8fafc)', flexShrink: 0 }}>
+                        {item.athleteName}
+                      </span>
                       <span style={{ color: colors.textMuted }}>{item.text}</span>
                     </button>
                   ))}
@@ -3760,7 +3798,8 @@ export const ProfileCoachTab: React.FC<{
                             padding: '3px 8px',
                             borderRadius: 'var(--ath-radius-sm, 10px)',
                             color: a.status === 'archived' ? 'var(--text-dim, rgba(248,250,252,0.68))' : '#fde68a',
-                            background: a.status === 'archived' ? 'var(--surface-2, #181d26)' : 'rgba(253,230,138,0.12)',
+                            background:
+                              a.status === 'archived' ? 'var(--surface-2, #181d26)' : 'rgba(253,230,138,0.12)',
                             border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           }}
                         >
@@ -3776,7 +3815,14 @@ export const ProfileCoachTab: React.FC<{
                     </div>
                     <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 3 }}>{meta.join(' · ')}</div>
                     {(a.direction || a.goal) && (
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary, rgba(248,250,252,0.82))', marginTop: 5, lineHeight: 1.45 }}>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: 'var(--text-secondary, rgba(248,250,252,0.82))',
+                          marginTop: 5,
+                          lineHeight: 1.45,
+                        }}
+                      >
                         {a.direction}
                         {a.direction && a.goal ? ' · ' : ''}
                         {a.goal}
@@ -4259,7 +4305,9 @@ export const ProfileCoachTab: React.FC<{
           <div style={cardStyle} data-coach="programs">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 140 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{L('Мои программы')}</div>
+                <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+                  {L('Мои программы')}
+                </div>
                 <div style={{ fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.45 }}>
                   {programs.items.length
                     ? pickText(
@@ -4636,7 +4684,9 @@ export const ProfileCoachTab: React.FC<{
                       background: 'var(--surface-2, #181d26)',
                     }}
                   >
-                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', wordBreak: 'break-word' }}>
+                    <div
+                      style={{ fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', wordBreak: 'break-word' }}
+                    >
                       {s.label}
                     </div>
                     <div
@@ -4774,7 +4824,11 @@ export const ProfileCoachTab: React.FC<{
                     background: 'rgba(239,68,68,0.06)',
                   }}
                 >
-                  <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text, #f8fafc)', wordBreak: 'break-all' }}>{id}</div>
+                  <div
+                    style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text, #f8fafc)', wordBreak: 'break-all' }}
+                  >
+                    {id}
+                  </div>
                   <div style={{ fontSize: 10.5, color: colors.textMuted, marginTop: 4, lineHeight: 1.45 }}>
                     {L('база есть, записи в реестре нет', 'database exists, no registry entry')}
                   </div>

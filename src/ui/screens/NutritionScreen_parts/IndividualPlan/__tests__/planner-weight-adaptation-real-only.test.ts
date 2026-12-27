@@ -22,6 +22,11 @@ describe('B17: синтетические записи веса не питаю�
     expect(src).not.toMatch(/setWeightLogWeek\(\s*weightLogEntries\s*\.filter/);
   });
 
+  it('запись канонического веса ловит отказ квоты/архива (без unhandled rejection)', () => {
+    const src = readFileSync(join(__dirname, '..', 'IndividualPlanContext.tsx'), 'utf8');
+    expect(src).toMatch(/void saveWeightLog\(\[\.\.\.byDate\.values\(\)\]\)\.catch\(/);
+  });
+
   it('сид из 3 записей не даёт серию для тренда', () => {
     const seed = [
       { date: '2026-10-27', weight: 95, synthetic: true },
@@ -65,10 +70,12 @@ describe('B17: синтетические записи веса не питаю�
   });
 
   it('synthetic:false (или отсутствие флага) считается реальной записью', () => {
-    expect(realWeightSeries([
-      { date: '2026-10-01', weight: 95, synthetic: false },
-      { date: '2026-10-02', weight: 94 },
-    ])).toEqual([95, 94]);
+    expect(
+      realWeightSeries([
+        { date: '2026-10-01', weight: 95, synthetic: false },
+        { date: '2026-10-02', weight: 94 },
+      ]),
+    ).toEqual([95, 94]);
   });
 
   it('пустой/битый вход не бросает', () => {

@@ -357,9 +357,10 @@ describe('ProfileCoachTab: «Забыть всех атлетов»', () => {
     expect(notify.cancelDue).not.toHaveBeenCalled();
     expect(notify.sync).not.toHaveBeenCalled();
   });
-  it('forgetAll чистит реестр папок заметок вместе с заметками', async () => {
+  it('forgetAll чистит реестр папок заметок и историю версий вместе с заметками', async () => {
     seed(['Атлет']);
     notify.master = false;
+    localStorage.setItem('he_coach_notes_history_v1', JSON.stringify({ version: 1, notes: { n1: [] } }));
     localStorage.setItem(
       'he_coach_notes_folders',
       JSON.stringify({
@@ -383,6 +384,7 @@ describe('ProfileCoachTab: «Забыть всех атлетов»', () => {
     };
     expect(folders.items).toEqual([]);
     expect(readCoachNoteFolders(localStorage).items).toHaveLength(0);
+    expect(localStorage.getItem('he_coach_notes_history_v1')).toBeNull();
   });
 
   it('квота на задачах после очистки папок: реестр папок восстановлен откатом', async () => {
@@ -404,6 +406,11 @@ describe('ProfileCoachTab: «Забыть всех атлетов»', () => {
     );
     const notesRaw = localStorage.getItem(COACH_NOTES_KEY);
     const foldersRaw = localStorage.getItem(COACH_NOTE_FOLDERS_KEY);
+    const historyRaw = JSON.stringify({
+      version: 1,
+      notes: { n1: [{ at: '2026-11-01T10:00:00.000Z', title: 'Старая' }] },
+    });
+    localStorage.setItem('he_coach_notes_history_v1', historyRaw);
 
     const { container } = render(<ProfileCoachTab />);
     fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
@@ -420,6 +427,7 @@ describe('ProfileCoachTab: «Забыть всех атлетов»', () => {
     }
     expect(localStorage.getItem(COACH_NOTES_KEY)).toBe(notesRaw);
     expect(localStorage.getItem(COACH_NOTE_FOLDERS_KEY)).toBe(foldersRaw);
+    expect(localStorage.getItem('he_coach_notes_history_v1')).toBe(historyRaw);
     expect(readCoachNotes(localStorage).items).toHaveLength(1);
     expect(readCoachNoteFolders(localStorage).items).toHaveLength(1);
   });
