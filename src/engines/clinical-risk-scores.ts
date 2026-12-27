@@ -376,10 +376,11 @@ export function classifyScore2Category(age: number, riskPct: number): Score2Cate
 /**
  * SCORE2 (40–69 лет) и SCORE2-OP (70 лет и старше) по ESC 2021: 10-летний риск
  * фатального + нефатального ССЗ. Установленные ССЗ — критерий исключения обеих
- * моделей; диабет — критерий исключения SCORE2 (<70, SCORE2-Diabetes не встроена),
- * но предиктор SCORE2-OP (для 70+ требуется явный флаг `diabetes`). Вне
- * диапазонов и при пропусках — unavailable с причиной/списком. Никогда не
- * возвращает NaN/Infinity; риск округляется до 0,1%.
+ * моделей; диабет — критерий исключения SCORE2 (<70; для СД 2 типа 40–69 лет —
+ * отдельная модель `computeScore2Diabetes`), но предиктор SCORE2-OP (для 70+
+ * требуется явный флаг `diabetes`). Вне диапазонов и при пропусках —
+ * unavailable с причиной/списком. Никогда не возвращает NaN/Infinity; риск
+ * округляется до 0,1%.
  */
 export function computeScore2(input: Score2Input): Score2Result {
   const age = finiteNumber(input?.age);
