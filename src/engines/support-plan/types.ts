@@ -418,6 +418,12 @@ export interface CalculatorResult {
   risk: { systems: SystemRisk[]; overallRaw: number; overallAfterSupport: number; timestamp: string };
   schedule: ScheduleItem[];
   selectedSubstances: string[];
+  /**
+   * Процедуры, включённые в расчёт «с поддержкой» (id из PROCEDURE_DB:
+   * `erythrocytapheresis` / `phlebotomy`). UI пишет их в `he_support_risk.procedures`,
+   * чтобы вкладка «Риски» и карточка анализов считали тот же состав поддержки.
+   */
+  procedures?: string[];
   jointSubs?: string[];
   neuroSubs?: string[];
   synergyIdsUsed: SynergyId[];

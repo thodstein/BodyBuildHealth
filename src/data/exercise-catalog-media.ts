@@ -216,6 +216,16 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     attribution:
       'Rutube: «Clean PULL / weightlifting» — Спортивный Фрагмент (реальный фрагмент 24–32.0 с, без звука; атрибуция и watermark/логотип источника сохранены)',
   },
+  'clip/curl_21s_bili.mp4': {
+    bytes: 2629470,
+    sha256: '066373ba35752047b38b5625dc11fff8728ebdc4b161decb43ce0e8c07ef65ba',
+    kind: 'clip',
+    width: 1016,
+    height: 720,
+    durationSec: 10,
+    attribution:
+      'Bilibili: «挑战21响礼炮轰炸二头肌！» — Rockywu健美圈 (реальный фрагмент 52–62 с, без звука; атрибуция и watermark/логотип источника сохранены)',
+  },
   'clip/dead_bug_oh_rt.mp4': {
     bytes: 517994,
     sha256: 'e330803bc6f83e3291737370270986110a3ab889a3185314d8e30fa995c9d3fc',
@@ -246,6 +256,16 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     attribution:
       'Rutube: «Рывок из ямы ENG SUB/ Deficit Snatch» — Фитнес для всех возрастов (реальный фрагмент 36–44.0 с, без звука; атрибуция и watermark/логотип источника сохранены)',
   },
+  'clip/depth_jump_lateral_bili.mp4': {
+    bytes: 455955,
+    sha256: '4eccfd0c843f8225e48c467a9366d45c013afab677b0949e1e1296ba83c58c3e',
+    kind: 'clip',
+    width: 1280,
+    height: 720,
+    durationSec: 8,
+    attribution:
+      'Bilibili: «5-4 侧向单腿箱式跳» — 创客小D (реальный фрагмент 6–14 с, без звука; атрибуция и watermark/логотип источника сохранены)',
+  },
   'clip/drop_snatch_rt.mp4': {
     bytes: 497177,
     sha256: 'ede2d0336534e9c0540b4bb0d81532e24c68d4bb01d5ed166843a067d214f8b7',
@@ -265,6 +285,16 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     durationSec: 8,
     attribution:
       'Rutube: «Французский жим со штангой лёжа на полу , упор штанги с пола» — ЗОЖ-тренировки: энергия и активность (реальный фрагмент 8–16 с, без звука; атрибуция и watermark/логотип источника сохранены)',
+  },
+  'clip/front_lever_tuck_rt.mp4': {
+    bytes: 1839525,
+    sha256: '819dbba1c4dd9e0bca03c407809d01c83818a312ef77be07689cfa9879729c0f',
+    kind: 'clip',
+    width: 1920,
+    height: 1080,
+    durationSec: 9,
+    attribution:
+      'Rutube: «FRONT LEVER: 2. Tuck front lever (Передний вис в группировке)» — INSPIRE тренируйся с умом (реальный фрагмент 18–27 с, без звука; атрибуция и watermark/логотип источника сохранены)',
   },
   'clip/front_rack_hold_bili.mp4': {
     bytes: 397664,
@@ -325,6 +355,16 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     durationSec: 8,
     attribution:
       'OK.ru: «Рывок от бёдер .работа на технику.» (реальный фрагмент 42–50 с, без звука; атрибуция и watermark/логотип источника сохранены)',
+  },
+  'clip/jerk_support_bili.mp4': {
+    bytes: 2905746,
+    sha256: '1ef01e9449eeda3df064cb998a79e56616c2b2fb0f4129c6d1a999989ed4aa3f',
+    kind: 'clip',
+    width: 1080,
+    height: 1920,
+    durationSec: 6.4,
+    attribution:
+      'Bilibili: «暂停挺训练（暂停挺是箭步挺的降阶动作）» — 刀锋举重 (реальный фрагмент 0.4–6.8 с, без звука; атрибуция и watermark/логотип источника сохранены)',
   },
   'clip/kb_suitcase_deadlift_bili.mp4': {
     bytes: 555944,
@@ -516,6 +556,26 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     attribution:
       'Rutube: «Подтягивания лучника» — Спорт с большой буквы (реальный фрагмент 22–30 с, без звука; атрибуция и watermark/логотип источника сохранены)',
   },
+  'clip/pullup_typewriter_rt.mp4': {
+    bytes: 6890658,
+    sha256: 'd0179172e40eba4e7559b587fb09af7f85cacd3de844b0aa86b656e3ab7953f3',
+    kind: 'clip',
+    width: 1920,
+    height: 1080,
+    durationSec: 9.02,
+    attribution:
+      'Rutube: «Typewriter pull ups» — Эрик Мамлеев (реальный фрагмент 8–17 с, без звука; атрибуция и watermark/логотип источника сохранены)',
+  },
+  'clip/push_jerk_pause_bili.mp4': {
+    bytes: 1084613,
+    sha256: 'dbef1b453952c10bc518a18b67d461fde1b5205cbab21044b1a0d1c3c1862566',
+    kind: 'clip',
+    width: 720,
+    height: 1280,
+    durationSec: 8,
+    attribution:
+      'Bilibili: «莉莉上挺第一节 Push Jerk / 半挺» — MoMo举重CrossFit (реальный фрагмент 5–13 с, без звука; атрибуция и watermark/логотип источника сохранены)',
+  },
   'clip/resistance_pushup_ok.mp4': {
     bytes: 648609,
     sha256: '1c0879ad2c1f099ccb3c47a951d46af8f71101511d067468198a044f1b26d053',
@@ -555,6 +615,16 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     durationSec: 8,
     attribution:
       'Rutube: «Бросок сэндбэга через голову: техника выполнения» — ТВОЙ ТРЕНЕР: энциклопедия фитнеса (реальный фрагмент 114–122 с, без звука; атрибуция и watermark/логотип источника сохранены)',
+  },
+  'clip/segment_snatch_bili.mp4': {
+    bytes: 542381,
+    sha256: 'bc3711c944794c5a953ef88003a375322e6d14943070bd9fa4218ee35de7649b',
+    kind: 'clip',
+    width: 720,
+    height: 1142,
+    durationSec: 7,
+    attribution:
+      'Bilibili: «永世经典，克洛科夫暂停抓200公斤» — huzhuuuu; watermark weightlifting7777 (реальный фрагмент 0.6–7.6 с, без звука; атрибуция и watermark/логотип источника сохранены)',
   },
   'clip/sledgehammer_lever_rt.mp4': {
     bytes: 361432,
@@ -716,6 +786,16 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     attribution:
       'Rutube: «Жим Викинга .Жим в тренажере стоя.120-140-160 кг» — Тренировки ЗОЖ: путь к гармонии (реальный фрагмент 16–24.0 с, без звука; атрибуция и watermark/логотип источника сохранены)',
   },
+  'clip/wall_jump_bili.mp4': {
+    bytes: 510802,
+    sha256: '01da7d6e421e63cf7675bb80193496acce4ef98826042c1cdf1d81fe03b3b8f7',
+    kind: 'clip',
+    width: 720,
+    height: 1280,
+    durationSec: 5.7,
+    attribution:
+      'Bilibili: «平时可以选择多练习侧面摸墙» — 公考体测前教练 (реальный фрагмент 0.8–6.5 с, без звука; атрибуция и watermark/логотип источника сохранены)',
+  },
   'clip/wall_slide_bili.mp4': {
     bytes: 473558,
     sha256: 'd26058b7410479e5cb64d9afd135116eeee4982eb1d4c16bdb0308567182580a',
@@ -765,6 +845,15 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     durationSec: 2,
     attribution: 'JEFIT — jefit.com (exercise 1270; © JEFIT; personal use; без watermark)',
   },
+  'jefit/226.gif': {
+    bytes: 335988,
+    sha256: '5098cb0b2bf0777c468d39dda801ed5bcd284907e6e554436f030fb562ad79e1',
+    kind: 'jefit',
+    width: 960,
+    height: 540,
+    durationSec: 2,
+    attribution: 'JEFIT — jefit.com (exercise 226; © JEFIT; personal use; без watermark)',
+  },
   'jefit/34.gif': {
     bytes: 161967,
     sha256: '2f6203b40d2142e0a8564a47886154b5c1271233314c0e0e37066e9fd61a32bb',
@@ -773,6 +862,15 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     height: 540,
     durationSec: 2,
     attribution: 'JEFIT — jefit.com (exercise 34; © JEFIT; personal use; без watermark)',
+  },
+  'jefit/90.gif': {
+    bytes: 183554,
+    sha256: 'c57ab0e1caa1d378715af17b441b62ce6462bc208e53a011aba5eb33095cdba6',
+    kind: 'jefit',
+    width: 960,
+    height: 540,
+    durationSec: 2,
+    attribution: 'JEFIT — jefit.com (exercise 90; © JEFIT; personal use; без watermark)',
   },
   'jefit/912.gif': {
     bytes: 212355,
@@ -844,6 +942,15 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     width: 1280,
     height: 720,
     durationSec: 6.35,
+    attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
+  },
+  'musclewiki/band-mini-band-tricep-pushdown-side.mp4': {
+    bytes: 146309,
+    sha256: '38f3d4d601365cb0950a7ba394781d46eec5e8af1a8bc330a178f566d3594648',
+    kind: 'musclewiki',
+    width: 1280,
+    height: 720,
+    durationSec: 3.88,
     attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
   },
   'musclewiki/band-pushup-side.mp4': {
@@ -954,6 +1061,15 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     durationSec: 10.58,
     attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
   },
+  'musclewiki/bodyweight-bodyweight-clapping-push-up-front.mp4': {
+    bytes: 1033519,
+    sha256: '0305d4f0980c3431495fa3f947f4b2e4bef379cb0fc35b6d4ebe43adf40962d1',
+    kind: 'musclewiki',
+    width: 1280,
+    height: 720,
+    durationSec: 6.12,
+    attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
+  },
   'musclewiki/bodyweight-bodyweight-hindu-pushup-front.mp4': {
     bytes: 1069688,
     sha256: '57a97e6e16a3bad9cd23ac26c4fae04dfb5932149797f8369b880a3b6c605080',
@@ -997,6 +1113,24 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     width: 1280,
     height: 720,
     durationSec: 6.95,
+    attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
+  },
+  'musclewiki/bodyweight-ring-pull-up-front.mp4': {
+    bytes: 503922,
+    sha256: '2b335992c8ef9d04c421ab45ee3f74116f10c0428c906f56b356232bb6d50686',
+    kind: 'musclewiki',
+    width: 1280,
+    height: 720,
+    durationSec: 6.02,
+    attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
+  },
+  'musclewiki/bodyweight-ring-standing-chest-fly-front.mp4': {
+    bytes: 712003,
+    sha256: '0b02b7f4c1c1c4f5fc178e1ffff814f24ed5190662aeebcbb3857ed0c9ebb229',
+    kind: 'musclewiki',
+    width: 1280,
+    height: 720,
+    durationSec: 8.28,
     attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
   },
   'musclewiki/bodyweight-split-squat-side.mp4': {
@@ -1060,6 +1194,24 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     width: 1280,
     height: 720,
     durationSec: 5.17,
+    attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
+  },
+  'musclewiki/cables-cable-tricep-kickback-front.mp4': {
+    bytes: 454937,
+    sha256: '98ab4efd85eba15333d0c5f13d3ef4b71cdee1d845761ccdbb7db4679d509810',
+    kind: 'musclewiki',
+    width: 1280,
+    height: 720,
+    durationSec: 6.68,
+    attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
+  },
+  'musclewiki/dumbbell-bench-press-front.mp4': {
+    bytes: 565584,
+    sha256: 'c47c5e5985c9f2e2ef2fef5e1973051129851c1d5d9bd3a5304adf0a5564e92b',
+    kind: 'musclewiki',
+    width: 1280,
+    height: 720,
+    durationSec: 9.92,
     attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
   },
   'musclewiki/dumbbell-squeeze-press-front.mp4': {
@@ -1134,6 +1286,15 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     durationSec: 5.18,
     attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
   },
+  'musclewiki/machine-neutral-pulldown-front.mp4': {
+    bytes: 1351594,
+    sha256: 'fadc56cf77922351b09a759647357f2f9b49695ca5cab079c13fb92ae0140961',
+    kind: 'musclewiki',
+    width: 1280,
+    height: 720,
+    durationSec: 18,
+    attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
+  },
   'musclewiki/medicine-ball-wood-chopper-side.mp4': {
     bytes: 961298,
     sha256: 'e112c74ae1153ce26d61429ed4758902a5b8354b4b95103a67b8d56eed93252c',
@@ -1159,6 +1320,15 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     width: 1280,
     height: 720,
     durationSec: 7.15,
+    attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
+  },
+  'musclewiki/plate-situp-front.mp4': {
+    bytes: 2013942,
+    sha256: 'dcb9a999b8a028a0fba530f04162211217590813a10de10b21ec4d904175654c',
+    kind: 'musclewiki',
+    width: 1280,
+    height: 720,
+    durationSec: 14.35,
     attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
   },
   'musclewiki/recovery-wrist-supinations-pronations-side.mp4': {
@@ -4626,6 +4796,26 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     attribution:
       'TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)',
   },
+  'talktofit/barbell-clean-and-jerk.mp4': {
+    bytes: 428654,
+    sha256: '44a430b4c0472c375512be87872566f216e789463817fac602e8e8408a3d5027',
+    kind: 'talktofit',
+    width: 720,
+    height: 720,
+    durationSec: 8.93,
+    attribution:
+      'TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)',
+  },
+  'talktofit/barbell-clean-and-press.mp4': {
+    bytes: 333887,
+    sha256: '1f1d7b3ba99562015193e6cb7f09e2e454e55d7b9338eb1cfe721e327b21426c',
+    kind: 'talktofit',
+    width: 720,
+    height: 720,
+    durationSec: 7.47,
+    attribution:
+      'TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)',
+  },
   'talktofit/barbell-close-grip-bench-press.mp4': {
     bytes: 110773,
     sha256: 'd2e8412cf6aba2298778df3762c27ba4bbc5883add65231160fd4198f8d42202',
@@ -4723,6 +4913,16 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     width: 720,
     height: 720,
     durationSec: 3.4,
+    attribution:
+      'TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)',
+  },
+  'talktofit/barbell-snatch.mp4': {
+    bytes: 317683,
+    sha256: 'e4b7ddf77b115f75769a4ecd13d6f68c63942e847466fca4410ecce4cad0b36c',
+    kind: 'talktofit',
+    width: 720,
+    height: 720,
+    durationSec: 6.33,
     attribution:
       'TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)',
   },
@@ -5109,6 +5309,16 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
   'talktofit/cable-seated-single-arm-row.mp4': {
     bytes: 94615,
     sha256: '08cd574766875547bf38825dc9863d5150f37f6f01cb019ec90a4f741fd56a36',
+    kind: 'talktofit',
+    width: 720,
+    height: 720,
+    durationSec: 3.2,
+    attribution:
+      'TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)',
+  },
+  'talktofit/cable-standing-low-to-high-wood-chopper.mp4': {
+    bytes: 136674,
+    sha256: 'a1ee1a4d1518ad5afee89b72f50c0c7d1ea33baf56f1b5efff91ce90505bda95',
     kind: 'talktofit',
     width: 720,
     height: 720,
@@ -5663,6 +5873,16 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     width: 720,
     height: 720,
     durationSec: 0.57,
+    attribution:
+      'TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)',
+  },
+  'talktofit/kettlebell-farmers-carry.mp4': {
+    bytes: 142040,
+    sha256: 'cdd249228d13153b9121ae3f2a130042187bcb03e73e4286f01513986d0b12bd',
+    kind: 'talktofit',
+    width: 720,
+    height: 720,
+    durationSec: 2.8,
     attribution:
       'TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)',
   },
@@ -6705,7 +6925,7 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     attribution: 'wger.de — «Reverse Nordic Curl» (автор Goulart; CC BY-SA 4.0; без watermark)',
   },
 };
-export const EXERCISE_CATALOG_MEDIA_TOTAL = 647;
+export const EXERCISE_CATALOG_MEDIA_TOTAL = 681;
 export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef> = {
   ab_rollout: { kind: 'namnq', ref: 'abdominal-barbell-rollouts', video: 'namnq/abdominal-barbell-rollouts.mp4' },
   ab_rollout_feet: { kind: 'oed', ref: 'ab-wheel-standing-rollout', image: 'oed/ab-wheel-standing-rollout.webp' },
@@ -6790,6 +7010,11 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
   },
   band_row: { kind: 'musclewiki', ref: 'band-band-row-front', video: 'musclewiki/band-band-row-front.mp4' },
   band_squat: { kind: 'talktofit', ref: 'band-squat', video: 'talktofit/band-squat.mp4' },
+  band_tricep: {
+    kind: 'musclewiki',
+    ref: 'band-mini-band-tricep-pushdown-side',
+    video: 'musclewiki/band-mini-band-tricep-pushdown-side.mp4',
+  },
   band_walks: { kind: 'talktofit', ref: 'banded-monster-walk', video: 'talktofit/banded-monster-walk.mp4' },
   banded_distraction: { kind: 'clip', ref: 'banded_distraction_bili', video: 'clip/banded_distraction_bili.mp4' },
   banded_glute_bridge: { kind: 'talktofit', ref: 'band-glute-bridge', video: 'talktofit/band-glute-bridge.mp4' },
@@ -6801,6 +7026,14 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     video: 'musclewiki/band-mini-band-squat-front.mp4',
   },
   battle_ropes: { kind: 'talktofit', ref: 'battle-ropes', video: 'talktofit/battle-ropes.mp4' },
+  batwing_row: {
+    kind: 'talktofit',
+    ref: 'seal-row',
+    video: 'talktofit/seal-row.mp4',
+    variant: true,
+    note: 'seal row лёжа грудью на скамье (у нас наклонная скамья и изометрия вверху)',
+    noteEn: 'seal row chest-supported on flat bench (catalog: incline bench with top isometric)',
+  },
   bayesian_curl: { kind: 'talktofit', ref: 'bayesian-curl', video: 'talktofit/bayesian-curl.mp4' },
   bb_biceps_long: { kind: 'talktofit', ref: 'dumbbell-incline-curl', video: 'talktofit/dumbbell-incline-curl.mp4' },
   bb_biceps_short: { kind: 'talktofit', ref: 'ez-bar-preacher-curl', video: 'talktofit/ez-bar-preacher-curl.mp4' },
@@ -6825,6 +7058,14 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     kind: 'talktofit',
     ref: 'reverse-grip-tricep-pushdown',
     video: 'talktofit/reverse-grip-tricep-pushdown.mp4',
+  },
+  bear_complex: {
+    kind: 'talktofit',
+    ref: 'barbell-clean-and-press',
+    video: 'talktofit/barbell-clean-and-press.mp4',
+    variant: true,
+    note: 'взятие на грудь и жим (база; комплекс «Медведь»: становая → взятие → фронт-присед → жим → задний присед → жим)',
+    noteEn: 'clean and press (base; Bear Complex: deadlift → clean → front squat → press → back squat → press)',
   },
   bear_crawl: { kind: 'talktofit', ref: 'bear-crawl', video: 'talktofit/bear-crawl.mp4' },
   behind_neck_jerk: { kind: 'clip', ref: 'behind_neck_jerk_ok', video: 'clip/behind_neck_jerk_ok.mp4' },
@@ -6879,10 +7120,26 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     ref: 'barbell-spoto-press-side',
     video: 'musclewiki/barbell-spoto-press-side.mp4',
   },
+  bench_wide_db: {
+    kind: 'musclewiki',
+    ref: 'dumbbell-bench-press-front',
+    video: 'musclewiki/dumbbell-bench-press-front.mp4',
+    variant: true,
+    note: 'жим гантелей стандартным хватом (у нас шире)',
+    noteEn: 'standard-grip dumbbell bench press (catalog: wider grip)',
+  },
   bench_wide_grip: {
     kind: 'talktofit',
     ref: 'wide-grip-barbell-bench-press',
     video: 'talktofit/wide-grip-barbell-bench-press.mp4',
+  },
+  bent_arm_pullover_delt: {
+    kind: 'talktofit',
+    ref: 'dumbbell-pullover',
+    video: 'talktofit/dumbbell-pullover.mp4',
+    variant: true,
+    note: 'пуловер с гантелью лёжа (база для акцента на согнутые руки/дельты)',
+    noteEn: 'lying dumbbell pullover (base for bent-arm/delt focus)',
   },
   bird_dog: { kind: 'photos', ref: 'Bird_Dog', photos: ['photos/bird_dog/0.webp', 'photos/bird_dog/1.webp'] },
   block_clean: {
@@ -6894,6 +7151,14 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     kind: 'photos',
     ref: 'Snatch_from_Blocks',
     photos: ['photos/block_snatch/0.webp', 'photos/block_snatch/1.webp'],
+  },
+  bottom_up_carry: {
+    kind: 'talktofit',
+    ref: 'kettlebell-farmers-carry',
+    video: 'talktofit/kettlebell-farmers-carry.mp4',
+    variant: true,
+    note: 'переноска двух гирь в опущенных руках (база; без переворота донышком вверх)',
+    noteEn: 'two-kettlebell farmer carry (base; bottoms-up position not shown)',
   },
   bottom_up_kb_press: {
     kind: 'musclewiki',
@@ -6998,10 +7263,20 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     note: 'блок сверху (в каталоге — уровень груди)',
     noteEn: 'high pulley (catalog: chest level)',
   },
+  cable_rotation: {
+    kind: 'talktofit',
+    ref: 'cable-standing-low-to-high-wood-chopper',
+    video: 'talktofit/cable-standing-low-to-high-wood-chopper.mp4',
+  },
   cable_sv_press: {
     kind: 'talktofit',
     ref: 'cable-standing-single-arm-chest-press',
     video: 'talktofit/cable-standing-single-arm-chest-press.mp4',
+  },
+  cable_tricep_kickback: {
+    kind: 'musclewiki',
+    ref: 'cables-cable-tricep-kickback-front',
+    video: 'musclewiki/cables-cable-tricep-kickback-front.mp4',
   },
   cable_wood_chop: { kind: 'namnq', ref: 'low-wood-chop', video: 'namnq/low-wood-chop.mp4' },
   cable_woodchop: {
@@ -7052,7 +7327,23 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
   },
   car_deadlift_side: { kind: 'clip', ref: 'car_deadlift_side_scl', video: 'clip/car_deadlift_side_scl.mp4' },
   cat_cow: { kind: 'talktofit', ref: 'cat-camel', video: 'talktofit/cat-camel.mp4' },
+  catch_series_ta: {
+    kind: 'talktofit',
+    ref: 'barbell-clean-and-jerk',
+    video: 'talktofit/barbell-clean-and-jerk.mp4',
+    variant: true,
+    note: 'взятие и толчок (база для серии приёмов)',
+    noteEn: 'clean and jerk (base for catch series)',
+  },
   chinup: { kind: 'namnq', ref: 'chin-up', video: 'namnq/chin-up.mp4' },
+  chinup_weighted: {
+    kind: 'talktofit',
+    ref: 'weighted-pull-ups',
+    video: 'talktofit/weighted-pull-ups.mp4',
+    variant: true,
+    note: 'подтягивания с весом прямым хватом (у нас обратный)',
+    noteEn: 'weighted pull-ups with overhand grip (catalog: reverse/chin-up grip)',
+  },
   circus_db_medley: {
     kind: 'clip',
     ref: 'circus_db_medley_bili',
@@ -7067,6 +7358,11 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     photos: ['photos/circus_db_press/0.webp', 'photos/circus_db_press/1.webp'],
   },
   clamshell: { kind: 'talktofit', ref: 'banded-clamshell', video: 'talktofit/banded-clamshell.mp4' },
+  clap_pushup: {
+    kind: 'musclewiki',
+    ref: 'bodyweight-bodyweight-clapping-push-up-front',
+    video: 'musclewiki/bodyweight-bodyweight-clapping-push-up-front.mp4',
+  },
   clean_and_jerk: {
     kind: 'photos',
     ref: 'Clean_and_Jerk',
@@ -7084,6 +7380,14 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
   },
   clean_pull: { kind: 'photos', ref: 'Clean_Pull', photos: ['photos/clean_pull/0.webp', 'photos/clean_pull/1.webp'] },
   clean_pull_v2: { kind: 'brick', ref: 'barbell-clean-pull', video: 'brick/barbell-clean-pull.mp4' },
+  clean_segment: {
+    kind: 'talktofit',
+    ref: 'hang-clean',
+    video: 'talktofit/hang-clean.mp4',
+    variant: true,
+    note: 'взятие с виса (база; у нас сегментное взятие с паузами)',
+    noteEn: 'hang clean (base; catalog: segment clean with pauses)',
+  },
   clean_shrug: {
     kind: 'photos',
     ref: 'Clean_Shrug',
@@ -7118,6 +7422,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     ref: 'Cuban_Press',
     photos: ['photos/cuban_press/0.webp', 'photos/cuban_press/1.webp'],
   },
+  curl_21s: { kind: 'clip', ref: 'curl_21s_bili', video: 'clip/curl_21s_bili.mp4' },
   curl_bar: { kind: 'namnq', ref: 'standing-barbell-curl', video: 'namnq/standing-barbell-curl.mp4' },
   curl_bar_v2: { kind: 'talktofit', ref: 'barbell-curl', video: 'talktofit/barbell-curl.mp4' },
   curl_cable: { kind: 'talktofit', ref: 'cable-bar-curl', video: 'talktofit/cable-bar-curl.mp4' },
@@ -7270,7 +7575,23 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     ref: 'bodyweight-depth-jump-side',
     video: 'musclewiki/bodyweight-depth-jump-side.mp4',
   },
+  depth_jump_lateral: {
+    kind: 'clip',
+    ref: 'depth_jump_lateral_bili',
+    video: 'clip/depth_jump_lateral_bili.mp4',
+    variant: true,
+    note: 'латеральные прыжки на тумбу одной ногой (у нас спрыгивание с тумбы вбок)',
+    noteEn: 'lateral single-leg box jumps onto box (catalog: lateral depth jump off box)',
+  },
   diamond_pushup: { kind: 'talktofit', ref: 'diamond-push-ups', video: 'talktofit/diamond-push-ups.mp4' },
+  dip_snatch: {
+    kind: 'talktofit',
+    ref: 'barbell-snatch',
+    video: 'talktofit/barbell-snatch.mp4',
+    variant: true,
+    note: 'рывок с пола (у нас из подседа/dip, без удара бёдрами)',
+    noteEn: 'snatch from floor (catalog: dip snatch, no hip contact)',
+  },
   dips_chest: { kind: 'namnq', ref: 'chest-dip', video: 'namnq/chest-dip.mp4' },
   dips_tricep: { kind: 'namnq', ref: 'weighted-tricep-dips', video: 'namnq/weighted-tricep-dips.mp4' },
   dips_tricep_v2: { kind: 'talktofit', ref: 'parallel-bar-dips', video: 'talktofit/parallel-bar-dips.mp4' },
@@ -7284,6 +7605,14 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     kind: 'talktofit',
     ref: 'quadruped-bent-knee-hip-extension',
     video: 'talktofit/quadruped-bent-knee-hip-extension.mp4',
+  },
+  double_pause_jerk: {
+    kind: 'talktofit',
+    ref: 'split-jerk',
+    video: 'talktofit/split-jerk.mp4',
+    variant: true,
+    note: 'толчок в ножницы без пауз (база)',
+    noteEn: 'split jerk without pauses (base)',
   },
   drag_curl: { kind: 'photos', ref: 'Drag_Curl', photos: ['photos/drag_curl/0.webp', 'photos/drag_curl/1.webp'] },
   dragon_flag: { kind: 'talktofit', ref: 'bench-dragon-flag', video: 'talktofit/bench-dragon-flag.mp4' },
@@ -7376,6 +7705,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     photos: ['photos/french_press_db/0.webp', 'photos/french_press_db/1.webp'],
   },
   frog_stretch: { kind: 'namnq', ref: 'rocking-frog-stretch', video: 'namnq/rocking-frog-stretch.mp4' },
+  front_lever_tuck: { kind: 'clip', ref: 'front_lever_tuck_rt', video: 'clip/front_lever_tuck_rt.mp4' },
   front_rack_carry: { kind: 'oed', ref: 'kettlebell-rack-carry', image: 'oed/kettlebell-rack-carry.webp' },
   front_rack_hold: {
     kind: 'clip',
@@ -7487,6 +7817,15 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     video: 'talktofit/single-leg-glute-bridge.mp4',
   },
   hollow_body_hold: { kind: 'talktofit', ref: 'hollow-body-hold', video: 'talktofit/hollow-body-hold.mp4' },
+  hollow_rock: {
+    kind: 'talktofit',
+    ref: 'hollow-body-hold',
+    video: 'talktofit/hollow-body-hold.mp4',
+    variant: true,
+    note: 'статическое удержание «лодочка» (у нас с качанием)',
+    noteEn: 'static hollow body hold (catalog: rocking)',
+  },
+  hub_pinch: { kind: 'brick', ref: 'plate-pinch-hold', video: 'brick/plate-pinch-hold.mp4' },
   husafell_carry: {
     kind: 'brick',
     ref: 'dumbbell-suitcase-carry',
@@ -7544,6 +7883,14 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     variant: true,
     note: 'базовые ножницы толчка (замер не показан)',
     noteEn: 'barbell split jerk (measurement drill not shown)',
+  },
+  jerk_support: {
+    kind: 'clip',
+    ref: 'jerk_support_bili',
+    video: 'clip/jerk_support_bili.mp4',
+    variant: true,
+    note: 'вертикальное видео 1080×1920; pause jerk с удержанием в ножницах (база для стойки)',
+    noteEn: 'vertical video 1080x1920; paused split jerk (base for jerk support)',
   },
   jm_press: { kind: 'photos', ref: 'JM_Press', photos: ['photos/jm_press/0.webp', 'photos/jm_press/1.webp'] },
   jump_lunge: { kind: 'photos', ref: 'Split_Squats', photos: ['photos/jump_lunge/0.webp', 'photos/jump_lunge/1.webp'] },
@@ -7634,7 +7981,23 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     noteEn: '576x720 (source below 720p)',
   },
   knee_raise: { kind: 'talktofit', ref: 'hanging-knee-raises', video: 'talktofit/hanging-knee-raises.mp4' },
+  kroc_row: {
+    kind: 'jefit',
+    ref: '90',
+    image: 'jefit/90.gif',
+    variant: true,
+    note: 'тяга гантели одной рукой с опорой на скамью (база для тяги Крока; без читинга)',
+    noteEn: 'single-arm dumbbell row supported on bench (base for Kroc row; no cheating)',
+  },
   l_sit: { kind: 'talktofit', ref: 'l-sit-hold-parallel-bars', video: 'talktofit/l-sit-hold-parallel-bars.mp4' },
+  l_sit_rings: {
+    kind: 'talktofit',
+    ref: 'l-sit-hold-parallel-bars',
+    video: 'talktofit/l-sit-hold-parallel-bars.mp4',
+    variant: true,
+    note: 'L-сит на брусьях (у нас кольца)',
+    noteEn: 'L-sit on parallel bars (catalog: rings)',
+  },
   landmine_180: {
     kind: 'photos',
     ref: 'Landmine_180s',
@@ -7682,6 +8045,14 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     kind: 'photos',
     ref: 'One_Arm_Lat_Pulldown',
     photos: ['photos/lat_pulldown/0.webp', 'photos/lat_pulldown/1.webp'],
+  },
+  lat_pulldown_mag: {
+    kind: 'musclewiki',
+    ref: 'machine-neutral-pulldown-front',
+    video: 'musclewiki/machine-neutral-pulldown-front.mp4',
+    variant: true,
+    note: 'нейтральный хват двумя ручками (MAG grip — нейтральная рукоять)',
+    noteEn: 'neutral-grip pulldown with two handles (MAG grip is a neutral handle)',
   },
   lat_pushdown: {
     kind: 'photos',
@@ -7851,6 +8222,14 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     kind: 'photos',
     ref: 'Lying_Face_Up_Plate_Neck_Resistance',
     photos: ['photos/neck_flexion/0.webp', 'photos/neck_flexion/1.webp'],
+  },
+  nofeet_snatch: {
+    kind: 'talktofit',
+    ref: 'barbell-snatch',
+    video: 'talktofit/barbell-snatch.mp4',
+    variant: true,
+    note: 'рывок с обычной работой ног (у нас без отрыва пяток)',
+    noteEn: 'standard snatch with foot lift (catalog: no-feet snatch)',
   },
   nordic_curl: { kind: 'namnq', ref: 'nordic-hamstring-curl', video: 'namnq/nordic-hamstring-curl.mp4' },
   oh_lunge: {
@@ -8094,9 +8473,18 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
   pullup: { kind: 'photos', ref: 'Pullups', photos: ['photos/pullup/0.webp', 'photos/pullup/1.webp'] },
   pullup_archer: { kind: 'clip', ref: 'pullup_archer_rt', video: 'clip/pullup_archer_rt.mp4' },
   pullup_neutral: { kind: 'talktofit', ref: 'neutral-grip-pull-up', video: 'talktofit/neutral-grip-pull-up.mp4' },
+  pullup_typewriter: { kind: 'clip', ref: 'pullup_typewriter_rt', video: 'clip/pullup_typewriter_rt.mp4' },
   pullup_weighted: { kind: 'talktofit', ref: 'weighted-pull-ups', video: 'talktofit/weighted-pull-ups.mp4' },
   pullup_wide: { kind: 'namnq', ref: 'wide-grip-pull-up', video: 'namnq/wide-grip-pull-up.mp4' },
   push_jerk: { kind: 'talktofit', ref: 'push-jerk', video: 'talktofit/push-jerk.mp4' },
+  push_jerk_pause: {
+    kind: 'clip',
+    ref: 'push_jerk_pause_bili',
+    video: 'clip/push_jerk_pause_bili.mp4',
+    variant: true,
+    note: 'вертикальное видео 720×1280; push jerk без паузы в подседе (у нас с паузой)',
+    noteEn: 'vertical video 720x1280; push jerk without dip pause (catalog: paused push jerk)',
+  },
   push_press: { kind: 'photos', ref: 'Push_Press', photos: ['photos/push_press/0.webp', 'photos/push_press/1.webp'] },
   push_press_jerk: {
     kind: 'photos',
@@ -8175,6 +8563,16 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     video: 'talktofit/suspension-inverted-biceps-curl.mp4',
   },
   ring_dip: { kind: 'photos', ref: 'Ring_Dips', photos: ['photos/ring_dip/0.webp', 'photos/ring_dip/1.webp'] },
+  ring_fly: {
+    kind: 'musclewiki',
+    ref: 'bodyweight-ring-standing-chest-fly-front',
+    video: 'musclewiki/bodyweight-ring-standing-chest-fly-front.mp4',
+  },
+  ring_pullup: {
+    kind: 'musclewiki',
+    ref: 'bodyweight-ring-pull-up-front',
+    video: 'musclewiki/bodyweight-ring-pull-up-front.mp4',
+  },
   ring_row: { kind: 'photos', ref: 'Horizontal_Row', photos: ['photos/ring_row/0.webp', 'photos/ring_row/1.webp'] },
   ring_tricep_dip: {
     kind: 'photos',
@@ -8270,6 +8668,13 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
   seated_calf: { kind: 'talktofit', ref: 'seated-calf-raise', video: 'talktofit/seated-calf-raise.mp4' },
   seated_leg_curl: { kind: 'namnq', ref: 'seated-leg-curl', video: 'namnq/seated-leg-curl.mp4' },
   seated_row: { kind: 'namnq', ref: 'seated-cable-row', video: 'namnq/seated-cable-row.mp4' },
+  segment_snatch: {
+    kind: 'clip',
+    ref: 'segment_snatch_bili',
+    video: 'clip/segment_snatch_bili.mp4',
+    note: 'вертикальное видео 720×1142',
+    noteEn: 'vertical video 720x1142',
+  },
   shield_carry: {
     kind: 'brick',
     ref: 'dumbbell-farmers-walk',
@@ -8334,6 +8739,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     photos: ['photos/sissy_squat_weighted/0.webp', 'photos/sissy_squat_weighted/1.webp'],
   },
   situp: { kind: 'namnq', ref: 'sit-up', video: 'namnq/sit-up.mp4' },
+  situp_weighted: { kind: 'musclewiki', ref: 'plate-situp-front', video: 'musclewiki/plate-situp-front.mp4' },
   six_ways: {
     kind: 'musclewiki',
     ref: 'dumbbells-dumbbell-six-way-lateral-raise-side',
@@ -8411,6 +8817,14 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     video: 'musclewiki/barbell-snatch-grip-romanian-deadlift-side.mp4',
   },
   snatch_high_pull: { kind: 'talktofit', ref: 'snatch-grip-high-pull', video: 'talktofit/snatch-grip-high-pull.mp4' },
+  snatch_liftoff: {
+    kind: 'talktofit',
+    ref: 'snatch-pull',
+    video: 'talktofit/snatch-pull.mp4',
+    variant: true,
+    note: 'рывковая тяга с пола (база; у нас только отрыв до колена)',
+    noteEn: 'full snatch pull (base; catalog: liftoff to knee only)',
+  },
   snatch_pause_knee: { kind: 'clip', ref: 'snatch_pause_knee_ok', video: 'clip/snatch_pause_knee_ok.mp4' },
   snatch_pull: {
     kind: 'photos',
@@ -8441,6 +8855,14 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
   spider_pushup: { kind: 'oed', ref: 'spiderman-push-up', image: 'oed/spiderman-push-up.webp' },
   spiderman_plank: { kind: 'clip', ref: 'spiderman_plank_rt', video: 'clip/spiderman_plank_rt.mp4' },
   split_jerk: { kind: 'photos', ref: 'Split_Jerk', photos: ['photos/split_jerk/0.webp', 'photos/split_jerk/1.webp'] },
+  split_pause: {
+    kind: 'talktofit',
+    ref: 'barbell-split-squat',
+    video: 'talktofit/barbell-split-squat.mp4',
+    variant: true,
+    note: 'сплит-присед со штангой (база; у нас пауза 2 с в нижней точке)',
+    noteEn: 'barbell split squat (base; catalog: 2 s pause at bottom)',
+  },
   split_squat: { kind: 'talktofit', ref: 'barbell-split-squat', video: 'talktofit/barbell-split-squat.mp4' },
   sprint: { kind: 'oed', ref: 'sprint', image: 'oed/sprint.webp' },
   squat: { kind: 'namnq', ref: 'barbell-back-squat', video: 'namnq/barbell-back-squat.mp4' },
@@ -8563,6 +8985,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
   tow_hang: { kind: 'talktofit', ref: 'towel-hang', video: 'talktofit/towel-hang.mp4' },
   tricep_bench_dip: { kind: 'talktofit', ref: 'bench-dips', video: 'talktofit/bench-dips.mp4' },
   tricep_cable: { kind: 'talktofit', ref: 'cable-rope-pushdown', video: 'talktofit/cable-rope-pushdown.mp4' },
+  tricep_extension_bar: { kind: 'jefit', ref: '226', image: 'jefit/226.gif' },
   tricep_overhead_rope: {
     kind: 'talktofit',
     ref: 'cable-rope-overhead-tricep-extension',
@@ -8628,6 +9051,13 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     video: 'talktofit/dumbbell-walking-lunges.mp4',
   },
   walking_lunge_v2: { kind: 'talktofit', ref: 'walking-lunge', video: 'talktofit/walking-lunge.mp4' },
+  wall_jump: {
+    kind: 'clip',
+    ref: 'wall_jump_bili',
+    video: 'clip/wall_jump_bili.mp4',
+    note: 'вертикальное видео 720×1280',
+    noteEn: 'vertical video 720x1280',
+  },
   wall_sit: { kind: 'photos', ref: 'Wall_Sit', photos: ['photos/wall_sit/0.webp', 'photos/wall_sit/1.webp'] },
   wall_slide: { kind: 'clip', ref: 'wall_slide_bili', video: 'clip/wall_slide_bili.mp4' },
   well_squat: { kind: 'clip', ref: 'well_squat_rt', video: 'clip/well_squat_rt.mp4' },

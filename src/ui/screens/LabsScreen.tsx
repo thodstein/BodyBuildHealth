@@ -26,6 +26,7 @@ import { buildTzInputCore } from '../../engines/support-plan/engine-helpers';
 import { courseToTzDrugs, courseProfileModifiers, readSupportIds } from '../../engines/risk-course-drug';
 import { courseDurationWeeks } from '../../engines/risk-course-duration';
 import { canonicalLabValues } from '../../engines/lab-code-bridge';
+import { readFlatLabs } from '../../engines/lab-flat';
 import { db } from '../../core/db';
 import { LabsResults } from './LabsScreen_parts/LabsResults';
 import { LabsSchedule } from './LabsScreen_parts/LabsSchedule';
@@ -42,7 +43,7 @@ import { recognizeFoodPhoto } from '../../engines/food-vision.engine';
 import { applyLabsSummaryToProfile } from '../../core/labs-profile-sync';
 import { getProfile, updateProfile } from '../../core/profile-manager';
 import { PopupNumber, PopupBool, PopupSelect } from '../components/PopupXxx';
-import { normalizedRatio, normalizeLabMeasurement, ratioPercentLabel, resolveLabMarker } from '../../core/labs-mapping';
+import { normalizedRatio, normalizeLabMeasurement, ratioPercentLabel, resolveLabMarker, sameLabUnit } from '../../core/labs-mapping';
 import { labValueLabel } from '../../core/lab-value-label';
 // Проход 155: ручной ввод значения — тем же чтением, что и расчёт (`labFieldEntry`:
 // число + знак границы), иначе «>1000» либо отвергался, либо становился точным 1000.
@@ -50,7 +51,6 @@ import { labFieldEntry, labFieldUnreadReason } from '../../engines/support-plan/
 // Проход 157: дата по умолчанию — местная дата бланка, а не UTC-срез момента ввода.
 import { todayLabDate } from './LabsScreen_parts/lab-entry-date';
 import { computeMarkerDeviations, type MarkerRiskSummary } from './LabsScreen_parts/lab-marker-risks';
-import { getLabNorm } from '../../engines/lab-norms.engine';
 import { computeLabTrends, getTrendColor, getTrendIcon, getTrendInsights, exportTrendsToCSV, type LabTrend } from '../../engines/lab-trend.engine';
 import { getCorrectionIds, getMarkerMap } from '../../data/lab-marker-map';
 // Проход 208: границы нормы можно взять из пресета лаборатории или из бланка.
@@ -94,8 +94,24 @@ export function getGlobalNoLabs(): boolean {
 export function setGlobalNoLabs(v: boolean) {
   try { localStorage.setItem(NO_LABS_KEY, String(v)); } catch {}
 }
+// Стабильный снимок: `getNoLabsSystems()` читают в 2-секундном опросе (RiskScreen),
+// и новый массив на каждый вызов перерисовывал экран, даже когда в localStorage
+// ничего не менялось. Пока строка склада та же — отдаём тот же массив; пустой
+// список (и недоступное хранилище) — одна константа.
+const EMPTY_NO_LABS_SYSTEMS: string[] = [];
+let noLabsSystemsRaw: string | null = null;
+let noLabsSystemsCache: string[] = EMPTY_NO_LABS_SYSTEMS;
 export function getNoLabsSystems(): string[] {
-  try { return JSON.parse(localStorage.getItem(NO_LABS_SYSTEMS_KEY) || '[]'); } catch { return []; }
+  try {
+    const raw = localStorage.getItem(NO_LABS_SYSTEMS_KEY) || '[]';
+    if (raw === noLabsSystemsRaw) return noLabsSystemsCache;
+    const parsed = JSON.parse(raw);
+    noLabsSystemsRaw = raw;
+    noLabsSystemsCache = Array.isArray(parsed) ? parsed : EMPTY_NO_LABS_SYSTEMS;
+    return noLabsSystemsCache;
+  } catch {
+    return EMPTY_NO_LABS_SYSTEMS;
+  }
 }
 export function setNoLabsSystems(systems: string[]) {
   try { localStorage.setItem(NO_LABS_SYSTEMS_KEY, JSON.stringify(systems)); } catch {}
@@ -117,6 +133,9 @@ const PROFILE_PHASE_TO_LABS_PHASE: Record<string, string> = {
   post_pct: 'post_pct',
   fertility: 'post_pct',
 };
+
+const sameStringArray = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((v, i) => v === b[i]);
 
 const sysLabels: Record<string, string> = {
   cardio: 'Сердечно-сосудистая', hepatic: 'Печень', renal: 'Почки',
@@ -207,6 +226,47 @@ const LAB_SUB_TABS: { id: LabSubTab; label: string; icon: NativeIconName }[] = [
 
 type LabSubTab = 'hero' | 'overview' | 'current' | 'catalog' | 'journal' | 'trends';
 
+/**
+ * Вердикты для отчёта/копии/CSV — по каждой записи склада, а не по коду
+ * маркера. Раньше `Map<code, string>` перезаписывался циклами
+ * `markerDeviations` → `unknown` → `normalCodes`, и нормальная запись того же
+ * кода (ALT 30 янв после ALT 80 мар) давала для обеих строк «в норме».
+ * Правило одно — `computeMarkerDeviations`; здесь только раскладка его итога
+ * на конкретную запись (значение, единица, граница, дата — её собственные).
+ */
+export interface LabReportVerdictSource {
+  code: string;
+  value: number;
+  unit?: string;
+  bound?: '<' | '>';
+  refLow?: number;
+  refHigh?: number;
+}
+
+export function computeLabReportVerdicts(
+  labs: LabReportVerdictSource[],
+  sex: 'male' | 'female',
+): { verdicts: string[]; unprovenCount: number; deviationCount: number } {
+  const verdicts: string[] = [];
+  let unprovenCount = 0;
+  let deviationCount = 0;
+  for (const lab of labs) {
+    const summary = computeMarkerDeviations([lab], sex);
+    if (summary.markerDeviations.length > 0) {
+      deviationCount += summary.markerDeviations.length;
+      verdicts.push(summary.markerDeviations[0].side === 'high' ? 'выше нормы' : 'ниже нормы');
+    } else if (summary.unknownCount > 0) {
+      unprovenCount += summary.unknownCount;
+      verdicts.push('без вывода');
+    } else if (summary.normalCount > 0) {
+      verdicts.push('в норме');
+    } else {
+      verdicts.push('');
+    }
+  }
+  return { verdicts, unprovenCount, deviationCount };
+}
+
 export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab }) => {
   const linked = useDataLink();
   const profilePhase = (linked.profile?.settings as any)?.pharma?.phase || '';
@@ -222,7 +282,10 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
   // и калькулятора; обновляется по storage/focus, а не только при монтировании.
   const [riskSupportIds, setRiskSupportIds] = useState<string[]>(() => readSupportIds());
   useEffect(() => {
-    const reloadSupport = () => setRiskSupportIds(readSupportIds());
+    const reloadSupport = () => setRiskSupportIds(prev => {
+      const next = readSupportIds();
+      return sameStringArray(prev, next) ? prev : next;
+    });
     window.addEventListener('storage', reloadSupport);
     window.addEventListener('focus', reloadSupport);
     return () => {
@@ -541,8 +604,12 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
 
   const labPharmaAlerts = useMemo(() => {
     if (!hasLabs || linked.course.length === 0) return [];
-    return analyzeLabDrugCorrelation(currentLabs, linked.course, (linked.profile?.settings as any)?.pharma?.phase || 'on_cycle', profileSex === 'female' ? 'female' : undefined);
-  }, [hasLabs, currentLabs, linked.course, profileSex]);
+    // Фаза профиля (`course`/`bridge`/`post_pct`/`fertility`) → фаза движка
+    // корреляции (`on_cycle`/`pct`/...): движок ветвится по `on_cycle`/`pct`,
+    // поэтому сырое `course` не сужало пороги «на курсе».
+    const labsPhase = PROFILE_PHASE_TO_LABS_PHASE[profilePhase] || 'on_cycle';
+    return analyzeLabDrugCorrelation(currentLabs, linked.course, labsPhase, profileSex === 'female' ? 'female' : undefined);
+  }, [hasLabs, currentLabs, linked.course, profilePhase, profileSex]);
 
   // ── Механизм-ориентированная модель (ТЗ) — данные из фазы ──
   // лаб. значения: code → number (единый источник для движка и вкладки верификации,
@@ -550,12 +617,11 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
   // Проход 169: имена приводит тот же мост, что и движок (`canonicalLabValues`).
   // Своей таблицы алиасов больше нет: иначе карточка и вкладка расходились по коду.
   const tzLabValues = useMemo<Record<string, number>>(() => {
-    const m: Record<string, number> = {};
-    for (const l of currentLabs) {
-      const c = l.code?.toUpperCase();
-      if (c && typeof l.value === 'number' && isFinite(l.value)) m[c] = l.value;
-    }
-    return canonicalLabValues(m);
+    // Тот же путь чтения, что у «Рисков» (`RiskSpecMethod`): единица бланка →
+    // единица расчёта (`readFlatLabs`), затем имена → коды склада. Раньше сюда
+    // шло сырое `l.value`: TT 600 нг/дл читался как 600 нмоль/л и карточка ТЗ
+    // расходилась с вкладкой «Риски»/верификацией.
+    return canonicalLabValues(readFlatLabs(currentLabs).values);
   }, [currentLabs]);
 
   const tzSpecResult = useMemo<TzSpecResult | null>(() => {
@@ -966,15 +1032,11 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
   // Проход 154: вердикт для копии/CSV/архива считается по тем же записям, что
   // печатаются (весь склад, а не текущий срез), и тем же единственным модулем
   // отклонений — своей копии правила здесь нет.
-  const reportVerdicts = useMemo(() => {
-    const summary = computeMarkerDeviations((labs || []) as any, profileSex as 'male' | 'female');
-    const map = new Map<string, string>();
-    for (const d of summary.markerDeviations) map.set(d.code.toLowerCase(), d.side === 'high' ? 'выше нормы' : 'ниже нормы');
-    for (const u of summary.unknown) map.set(u.code.toLowerCase(), 'без вывода');
-    for (const code of summary.normalCodes) map.set(code.toLowerCase(), 'в норме');
-    return { map, unprovenCount: summary.unknownCount, deviationCount: summary.markerDeviations.length };
-  }, [labs, profileSex]);
-  const labVerdict = (code: string): string => reportVerdicts.map.get(String(code).toLowerCase()) ?? '';
+  const reportVerdicts = useMemo(
+    () => computeLabReportVerdicts(labs || [], profileSex as 'male' | 'female'),
+    [labs, profileSex],
+  );
+  const labVerdict = (index: number): string => reportVerdicts.verdicts[index] ?? '';
 
   const sysColors: Record<string, string> = {
     hepatic: '#22c55e', renal: '#3b82f6', endocrine: '#a855f7',
@@ -1454,21 +1516,28 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                     const info = ucumInfo(code);
                     const isSubmitted = submittedCodes.has(code.toUpperCase());
                     const latest = currentLabs.find(l => l.code.toUpperCase() === code.toUpperCase());
-                    // Л8: статус по женским границам при sex=female (без sex — UCUM 1-в-1).
-                    const norm = getLabNorm(code, profileSex as 'male' | 'female');
-                    const refUln = norm?.uln ?? info?.uln;
-                    const refLln = norm?.lln ?? info?.lln;
-                    const isHigh = latest && info ? (latest.value * (info.coeff || 1)) > (refUln ?? Infinity) : false;
-                    const isLow = latest && info ? (latest.value * (info.coeff || 1)) < (refLln ?? -Infinity) : false;
+                    // Статус чипа — тем же правилом, что список отклонений: единица
+                    // бланка пересчитывается (`normalizeLabMeasurement`), границы —
+                    // `getLabNorm(code, sex)`/бланка, знак границы («<150») решает
+                    // `boundProvesSide`. Сырое `value * info.coeff` давало HGB 150 г/л
+                    // 1500 > 170 и «↑ Гемоглобин» при норме.
+                    const chipSummary = latest
+                      ? computeMarkerDeviations([latest], profileSex as 'male' | 'female')
+                      : null;
+                    const chipSide = chipSummary?.markerDeviations[0]?.side;
+                    const isHigh = chipSide === 'high';
+                    const isLow = chipSide === 'low';
+                    const isUnknown = !!latest && !chipSide && (chipSummary?.unknownCount ?? 0) > 0;
+                    const chipStatus = !isSubmitted ? 'none' : isHigh ? 'high' : isLow ? 'low' : isUnknown ? 'unknown' : 'normal';
                     return (
-                      <button key={code} onClick={() => { setInputCode(code); setInputUnit(info?.prefUnit || ''); setShowLabInput(true); }} style={{
+                      <button key={code} data-lab-chip={code} data-lab-chip-status={chipStatus} onClick={() => { setInputCode(code); setInputUnit(info?.prefUnit || ''); setShowLabInput(true); }} style={{
                         padding:'8px 12px', borderRadius:12, fontSize:12, cursor:'pointer', transition:'all 0.15s', minHeight:48,
-                        background: isSubmitted ? (isHigh ? 'rgba(239,68,68,0.14)' : isLow ? 'rgba(249,115,22,0.14)' : 'rgba(var(--labs-accent-rgb, 0,230,138),0.10)') : 'var(--surface-2, #181d26)',
-                        border: isSubmitted ? (isHigh ? '1px solid rgba(239,68,68,0.35)' : isLow ? '1px solid rgba(249,115,22,0.35)' : '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.22)') : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-                        color: isSubmitted ? (isHigh ? '#ef4444' : isLow ? '#f97316' : 'var(--accent)') : 'var(--text, #f8fafc)',
+                        background: isSubmitted ? (isHigh ? 'rgba(239,68,68,0.14)' : isLow ? 'rgba(249,115,22,0.14)' : isUnknown ? 'var(--surface-2, #181d26)' : 'rgba(var(--labs-accent-rgb, 0,230,138),0.10)') : 'var(--surface-2, #181d26)',
+                        border: isSubmitted ? (isHigh ? '1px solid rgba(239,68,68,0.35)' : isLow ? '1px solid rgba(249,115,22,0.35)' : isUnknown ? '1px solid var(--border-subtle, rgba(255,255,255,0.08))' : '1px solid rgba(var(--labs-accent-rgb, 0,230,138),0.22)') : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                        color: isSubmitted ? (isHigh ? '#ef4444' : isLow ? '#f97316' : isUnknown ? 'var(--text-dim, rgba(248,250,252,0.68))' : 'var(--accent)') : 'var(--text, #f8fafc)',
                         fontWeight: isSubmitted ? 800 : 600,
                       }}>
-                        {isSubmitted ? (isHigh ? '↑' : isLow ? '↓' : '✓') : '○'} {info?.name || code}
+                        {isSubmitted ? (isHigh ? '↑' : isLow ? '↓' : isUnknown ? '?' : '✓') : '○'} {info?.name || code}
                         {latest && <span style={{ marginLeft:4, fontWeight:800 }}>{labValueLabel(latest.value, latest.bound)}</span>}
                       </button>
                     );
@@ -1606,7 +1675,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                     // Проход 154: знак границы едет в архив — иначе сохранённый
                     // отчёт печатал «1000» вместо «>1000» (точное измерение,
                     // которого в бланке не было).
-                    labs: (labs || []).map((l: any) => ({ code: l.code, name: l.name || l.code, value: l.value, unit: l.unit, date: l.date, bound: l.bound, verdict: labVerdict(l.code) })),
+                    labs: (labs || []).map((l: any, index: number) => ({ code: l.code, name: l.name || l.code, value: l.value, unit: l.unit, date: l.date, bound: l.bound, verdict: labVerdict(index) })),
                     totalMarkers: labs.length,
                     abnormalCount: reportVerdicts.deviationCount,
                     unprovenCount: reportVerdicts.unprovenCount,
@@ -1642,14 +1711,14 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                   <div style={{ fontSize:11, color: 'var(--text, #f8fafc)', textAlign:'center', marginTop:8 }}>Сохранено в архив. Доступно в Профиле → Отчёты.</div>
                   <div style={{ display:'flex', gap:8, marginTop:10, flexWrap:'wrap' }}>
                     <button onClick={() => {
-                      const txt = `Анализы ${localIsoDate()} · ${ruCount(labs.length, RU_MARKERS)} (${reportVerdicts.deviationCount} с откл.${reportVerdicts.unprovenCount > 0 ? `, ${reportVerdicts.unprovenCount} без вывода` : ''})\n` + labs.map((l: any) => {
-                        const verdict = labVerdict(l.code);
+                      const txt = `Анализы ${localIsoDate()} · ${ruCount(labs.length, RU_MARKERS)} (${reportVerdicts.deviationCount} с откл.${reportVerdicts.unprovenCount > 0 ? `, ${reportVerdicts.unprovenCount} без вывода` : ''})\n` + labs.map((l: any, index: number) => {
+                        const verdict = labVerdict(index);
                         return `${l.name || l.code}: ${labValueLabel(l.value, l.bound)} ${l.unit || ''} (${l.date || ''})${verdict ? ` — ${verdict}` : ''}`;
                       }).join('\n');
                       void copyOrShareText(txt, 'Анализы').then(o => flashShare(shareOutcomeLabel(o)));
                     }} style={{ flex:1, minHeight:48, padding:'10px 14px', borderRadius:12, cursor:'pointer', fontWeight:800, fontSize:12, background:'rgba(59,130,246,0.12)', border:'1px solid rgba(59,130,246,0.30)', color: 'var(--text, #f8fafc)' }}>📋 Копия / Share</button>
                     <button onClick={() => {
-                      const csv = 'code;name;value;unit;date;verdict\n' + labs.map((l: any) => `${l.code};${(l.name || l.code).replace(/;/g, ',')};${labValueLabel(l.value, l.bound)};${l.unit || ''};${l.date || ''};${labVerdict(l.code)}`).join('\n');
+                      const csv = 'code;name;value;unit;date;verdict\n' + labs.map((l: any, index: number) => `${l.code};${(l.name || l.code).replace(/;/g, ',')};${labValueLabel(l.value, l.bound)};${l.unit || ''};${l.date || ''};${labVerdict(index)}`).join('\n');
                       void saveCsvApk(`labs-${localIsoDate()}.csv`, csv).then(o => flashShare(shareOutcomeLabel(o)));
                     }} style={{ flex:1, minHeight:48, padding:'10px 14px', borderRadius:12, cursor:'pointer', fontWeight:800, fontSize:12, background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)' }}>📥 CSV</button>
                   </div>
@@ -2751,8 +2820,31 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
                       lab.refLow !== undefined || lab.refHigh !== undefined ? { low: lab.refLow, high: lab.refHigh } : undefined,
                     );
                     const ratioLabel = ratioPercentLabel(dynamicRatio, lab.bound);
-                    const existing = labs.find(l => l.code.toUpperCase() === lab.code.toUpperCase());
-                    const compareLabel = existing ? <LabCompareLabel existing={existing} next={lab} /> : null;
+                    // Сравнение — с ПОСЛЕДНЕЙ записью того же маркера (не первой попавшейся)
+                    // и в одной единице: иначе «было → стало» сравнивало нг/дл с нмоль/л.
+                    const sameCodeLabs = labs.filter(l => l.code.toUpperCase() === lab.code.toUpperCase());
+                    const existing = sameCodeLabs.length > 0
+                      ? sameCodeLabs.reduce((acc, cur) => ((cur.date || '') > (acc.date || '') ? cur : acc))
+                      : undefined;
+                    let compareLabel: React.ReactNode = null;
+                    if (existing) {
+                      const exUnit = String(existing.unit || '').trim();
+                      const nextUnit = String(lab.unit || '').trim();
+                      if (!exUnit || !nextUnit || sameLabUnit(exUnit, nextUnit)) {
+                        compareLabel = <LabCompareLabel existing={existing} next={lab} />;
+                      } else {
+                        const exNorm = normalizeLabMeasurement(existing.code || lab.code, existing.value, exUnit);
+                        const nextNorm = normalizeLabMeasurement(lab.code, lab.value, nextUnit);
+                        if (exNorm.unit === nextNorm.unit && Number.isFinite(exNorm.value) && Number.isFinite(nextNorm.value)) {
+                          compareLabel = (
+                            <LabCompareLabel
+                              existing={{ ...existing, value: exNorm.value }}
+                              next={{ ...lab, value: nextNorm.value }}
+                            />
+                          );
+                        }
+                      }
+                    }
                     const unitConverted = lab.rawUnit && lab.rawValue !== undefined && lab.rawUnit.trim().toLowerCase() !== lab.unit.trim().toLowerCase() && Math.abs(lab.rawValue - lab.value) > 0.01;
                     const isEditing = editingOcrCode === lab.code;
                     const refLabel = lab.refLow !== undefined && lab.refHigh !== undefined

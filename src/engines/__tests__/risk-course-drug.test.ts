@@ -156,23 +156,60 @@ describe('risk-course-drug: классификация и полный спис�
     expect(readSupportIds('')).toEqual([]);
   });
 
-  it('courseProfileModifiers: та же арифметика тренировок/питания, что в «Рисках»', () => {
+  it('courseProfileModifiers: канон UnifiedSettings (training/nutrition/health.genetics) + легаси-фолбэк', () => {
+    // Реальная схема профиля: training.daysPerWeek/minutesPerSession,
+    // nutrition.proteinPerKg/omega3G/sodiumG/potassiumG, health.genetics (генотипы).
     const mods = courseProfileModifiers({
-      lifestyle: { workoutsPerWeek: 5, avgWorkoutMinutes: 50 },
-      nutrition: { proteinGPerKg: 2, fiberG: 30, omega3: true, sodiumMg: 4000 },
-      genetics: { cyp3a4: 'poor' },
+      training: { daysPerWeek: 5, minutesPerSession: 50 },
+      nutrition: {
+        proteinPerKg: 2,
+        fiberG: 30,
+        omega3G: 1.2,
+        sodiumG: 4,
+        potassiumG: 3.5,
+        currentSupplements: [],
+      },
+      lifestyle: { dailyWaterLiters: 3.2 },
+      health: { genetics: { COMT: 'Met/Met', MTHFR: 'TT', AGTR1: 'CC', NOS3: 'TT', ESR1: 'PvuII+' } },
     });
     expect(mods.training).toMatchObject({ hasHIIT: true, weeklyMinutes: 250, volumeTonnes: 8000 });
     expect(mods.nutrition).toMatchObject({
       proteinPerKg: 2,
       fiberG: 30,
-      omega3G: 1.5,
+      omega3G: 1.2,
       sodiumG: 4,
-      potassiumG: 3,
-      waterL: 2,
+      potassiumG: 3.5,
+      waterL: 3.2,
       calories: 2500,
     });
-    expect(mods.genetics).toEqual({ cyp3a4: 'poor' });
+    expect(mods.genetics).toEqual({
+      comt: 'slow',
+      mthfr: 'c677t',
+      agtr1: 'high',
+      nos3: 'low',
+      esr1: 'high',
+    });
+
+    // Дефолты профиля не дают штрафных множителей: omega3G 1.5, а не 0.5.
+    const defaults = courseProfileModifiers({
+      training: { daysPerWeek: 3, minutesPerSession: 60 },
+      nutrition: { proteinPerKg: 1.8, fiberG: 25, omega3G: 1.5, sodiumG: 3.5, potassiumG: 3.0 },
+      health: { genetics: { MTHFR: 'CC', COMT: 'Val/Val', AGTR1: 'AA', NOS3: 'GG' } },
+    });
+    expect(defaults.nutrition?.omega3G).toBe(1.5);
+    expect(defaults.nutrition?.proteinPerKg).toBe(1.8);
+    expect(defaults.training).toMatchObject({ hasHIIT: false, weeklyMinutes: 180 });
+    expect(defaults.genetics).toBeUndefined();
+
+    // Легаси-ключи (старые профили) продолжают читаться.
+    const legacy = courseProfileModifiers({
+      lifestyle: { workoutsPerWeek: 5, avgWorkoutMinutes: 50 },
+      nutrition: { proteinGPerKg: 2, fiberG: 30, omega3: true, sodiumMg: 4000 },
+      genetics: { cyp3a4: 'poor' },
+    });
+    expect(legacy.training).toMatchObject({ hasHIIT: true, weeklyMinutes: 250 });
+    expect(legacy.nutrition).toMatchObject({ proteinPerKg: 2, fiberG: 30, omega3G: 1.5, sodiumG: 4 });
+    expect(legacy.genetics).toBeUndefined();
     expect(courseProfileModifiers({})).toEqual({
       training: undefined,
       nutrition: undefined,

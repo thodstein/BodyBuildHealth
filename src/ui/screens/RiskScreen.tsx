@@ -45,6 +45,11 @@ import { NativeIcon, type NativeIconName } from '../native/NativeIcons';
 import { isNativeApp } from '../../core/app-platform';
 import { copyOrShareText, saveTextFileApk, shareOutcomeLabel } from '../../core/apk-share';
 
+/** Генетика профиля: схема хранит в settings.health.genetics; старое settings.genetics — фолбэк. */
+function readProfileGenetics(settings: any): Record<string, any> {
+  return (settings?.health?.genetics ?? settings?.genetics ?? {}) as Record<string, any>;
+}
+
 /** RiskHeroStats — нетто/брутто риск в hero, ТОЛЬКО APK (isNativeApp гейт). */
 const RiskHeroStats: React.FC<{ net: number | null; raw: number | null }> = ({ net, raw }) => {
   const level = net === null ? 'нет данных' : net < 25 ? 'низкий' : net < 50 ? 'умеренный' : net < 75 ? 'высокий' : 'критический';
@@ -124,6 +129,11 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
   const [calcPage, setCalcPage] = useState<'hero' | 'basic' | 'montecarlo' | 'mdss' | 'clinical'>('hero');
   const [basicPage, setBasicPage] = useState<'main' | 'dynamics' | 'mechanisms' | 'key_risks' | 'history'>('main');
   const [mcPage, setMcPage] = useState<'main' | 'organs' | 'dynamics' | 'sensitivity' | 'pk'>('main');
+  const resetCalcNav = () => {
+    setCalcPage('hero');
+    setBasicPage('main');
+    setMcPage('main');
+  };
   const [tick, setTick] = useState(0);
   const [selectedWeek, setSelectedWeek] = useState<number | null>(null);
   const [weekMode, setWeekMode] = useState<'week' | 'average'>('average');
@@ -153,8 +163,7 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
   const weeklyDynamics = useMemo<WeeklyRiskDynamics | null>(() => {
     if (!linked.profile || !linked.activeDrugs) return null;
     const ps = linked.profile.settings as any;
-    // Схема профиля хранит генетику в health.genetics; старое settings.genetics — фолбэк.
-    const genetics = ps.health?.genetics ?? ps.genetics ?? {};
+    const genetics = readProfileGenetics(ps);
     return calculateWeeklyRiskDynamics(
       {
         genetics,
@@ -224,8 +233,12 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
   // Listen for labs screen changes
   useEffect(() => {
     const interval = setInterval(() => {
-      setGlobalNoLabsState(getGlobalNoLabs());
-      setNoLabsSystemsState(getNoLabsSystems());
+      const nextGlobal = getGlobalNoLabs();
+      setGlobalNoLabsState(prev => (prev === nextGlobal ? prev : nextGlobal));
+      setNoLabsSystemsState(prev => {
+        const next = getNoLabsSystems();
+        return prev.length === next.length && prev.every((v, i) => v === next[i]) ? prev : next;
+      });
     }, 2000);
     return () => clearInterval(interval);
   }, []);
@@ -280,7 +293,7 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
       const tzResult: TZRiskResult = calculateTZRisk({
         course: linked.course || [],
         labs: linked.labs || [],
-        genetics: (s.genetics || {}) as any,
+        genetics: readProfileGenetics(s),
         nutrition: {
           proteinPerKg: (s.weight || 80) > 0 ? ((s.nutritionFactor ?? 0.8) * 160) / (s.weight || 80) : 1.8,
           fiberG: 25, omega3G: 1.5, sodiumG: 3, potassiumG: 3, waterL: 2, calories: 2500,
@@ -522,14 +535,13 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
       const weeksSinceLab = labDates[0]
         ? Math.max(0, (Date.now() - new Date(labDates[0]).getTime()) / (7 * 24 * 3600 * 1000))
         : 52;
+      const geneticsMap = readProfileGenetics(linked.profile?.settings);
       return runMDSS({
         markers,
         tWeeks: Math.max(1, weeks),
         weeksSinceLab,
-        genetics: Object.keys(
-          (linked.profile?.settings as any)?.health?.genetics ?? linked.profile?.settings?.genetics ?? {},
-        )
-          .filter((k) => !!(((linked.profile?.settings as any)?.health?.genetics ?? linked.profile?.settings?.genetics) as any)?.[k])
+        genetics: Object.keys(geneticsMap)
+          .filter((k) => !!geneticsMap[k])
           .slice(0, 3),
       });
     } catch { return null; }
@@ -1081,7 +1093,7 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
                 { id: 'calculations', icon: 'cpu' as NativeIconName, title: 'Другие методы расчёта', desc: 'Вероятностная, Монте-Карло V7, MDSS, клиника — все модели в одном месте.', color: '#22c55e' },
                 { id: 'info', icon: 'message' as NativeIconName, title: 'Общая информация', desc: 'Формулы, механизмы, пороги препаратов и справочные данные.', color: '#a855f7' },
               ].map((card, ci) => (
-                <div key={card.id} role="button" tabIndex={0} onClick={() => { setMainTab(card.id as any); setSubTab(card.id === 'info' ? 'info' : card.id === 'tz_spec' ? 'overview' : 'overview'); }} onKeyDown={e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); (e.currentTarget as HTMLDivElement).click(); }}} onMouseEnter={e=>{ (e.currentTarget as HTMLDivElement).style.borderColor=`${card.color}55`; }} onMouseLeave={e=>{ (e.currentTarget as HTMLDivElement).style.borderColor='var(--border-subtle, rgba(255,255,255,0.08))'; }} className="risk-hero-card native-fade-up" data-id={card.id} style={{ animationDelay: `${ci * 55}ms`, display:'flex', alignItems:'center', gap:12, padding:'12px 14px', minHeight:64, borderRadius:'var(--ath-radius, 14px)', cursor:'pointer', textAlign:'left', width:'100%', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))', background:'var(--surface-1, #12161d)', transition:'border-color 0.15s ease, background-color 0.15s ease' }}>
+                <div key={card.id} role="button" tabIndex={0} onClick={() => { if (card.id === 'calculations') resetCalcNav(); setMainTab(card.id as any); setSubTab(card.id === 'info' ? 'info' : card.id === 'tz_spec' ? 'overview' : 'overview'); }} onKeyDown={e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); (e.currentTarget as HTMLDivElement).click(); }}} onMouseEnter={e=>{ (e.currentTarget as HTMLDivElement).style.borderColor=`${card.color}55`; }} onMouseLeave={e=>{ (e.currentTarget as HTMLDivElement).style.borderColor='var(--border-subtle, rgba(255,255,255,0.08))'; }} className="risk-hero-card native-fade-up" data-id={card.id} style={{ animationDelay: `${ci * 55}ms`, display:'flex', alignItems:'center', gap:12, padding:'12px 14px', minHeight:64, borderRadius:'var(--ath-radius, 14px)', cursor:'pointer', textAlign:'left', width:'100%', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow:'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))', background:'var(--surface-1, #12161d)', transition:'border-color 0.15s ease, background-color 0.15s ease' }}>
                   <div style={{ width:40, height:40, borderRadius:'var(--ath-radius-sm, 10px)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, background:`${card.color}22`, border:`1px solid ${card.color}28`, color: card.color, position:'relative' }}><NativeIcon name={card.icon} size={19} /></div>
                   <div style={{ flex:1, minWidth:0 }}>
                     <div style={{ fontSize:13, fontWeight:800, marginBottom:2, color: 'var(--text, #f8fafc)', letterSpacing:'-0.2px', lineHeight:1.2 }}>{card.title}</div>
@@ -1099,7 +1111,7 @@ export const RiskScreen: React.FC<{ initialSubTab?: string; onNavigate?: (screen
       {/* ─── TOP NAV BAR — APK PRO: 56px, тач 44px, белый текст ─── */}
       {mainTab !== 'hero' && (
         <div className="risk-topnav" style={{ position: 'static', top:0, zIndex:20, background:'var(--surface-1, #12161d)', borderBottom:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', display:'flex', alignItems:'center', gap:10, padding:'8px 12px', flexShrink:0, minHeight:56 }}>
-          <button onClick={() => setMainTab('hero')} aria-label="Назад к обзору рисков" style={{ minHeight:48, padding:'10px 14px', cursor:'pointer', fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', background:'var(--surface-2, #181d26)', borderRadius:'var(--ath-radius-sm, 10px)', display:'flex', alignItems:'center', gap:6 }}>← Обзор</button>
+          <button onClick={() => { resetCalcNav(); setMainTab('hero'); }} aria-label="Назад к обзору рисков" style={{ minHeight:48, padding:'10px 14px', cursor:'pointer', fontSize:13, fontWeight:800, color: 'var(--text, #f8fafc)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', background:'var(--surface-2, #181d26)', borderRadius:'var(--ath-radius-sm, 10px)', display:'flex', alignItems:'center', gap:6 }}>← Обзор</button>
           <div style={{ width:1, height:24, background:'var(--border-subtle, rgba(255,255,255,0.08))', flexShrink:0 }} />
           <div style={{ display:'flex', alignItems:'center', gap:10, flex:1, minWidth:0 }}>
             <span style={{ width:40, height:40, borderRadius:'var(--ath-radius-sm, 10px)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, background: mainTab==='tz_spec'?'rgba(139,92,246,0.16)':'rgba(34,197,94,0.16)', border:`1px solid ${mainTab==='tz_spec'?'rgba(139,92,246,0.28)':'rgba(34,197,94,0.28)'}`, color: mainTab==='tz_spec' ? '#a78bfa' : mainTab==='info' ? '#c4b5fd' : '#4ade80' }}>{mainTab==='tz_spec'? <NativeIcon name="layers" size={18} /> : mainTab==='info' ? <NativeIcon name="message" size={18} /> : <NativeIcon name="cpu" size={18} />}</span>
@@ -1279,8 +1291,8 @@ export const MDSSRiskDisplay: React.FC = () => {
 
   // Auto-fill genetics from profile (dep, а не []: профиль тоже приезжает позже)
   useEffect(() => {
-    const s = linked.profile?.settings;
-    const genMap = Object.keys(s?.genetics || {}).filter(k => !!(s?.genetics as any)?.[k]);
+    const g = readProfileGenetics(linked.profile?.settings);
+    const genMap = Object.keys(g).filter(k => !!g[k]);
     if (genMap.length > 0) setGenetics(genMap);
   }, [linked.profile]);
 
@@ -1336,7 +1348,7 @@ export const MDSSRiskDisplay: React.FC = () => {
       {!autoRun ? (
         <div className="card" style={{ marginBottom: 12, padding:16, textAlign: 'center', borderRadius: 'var(--ath-radius, 14px)', background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
           <p style={{ fontSize: 13, color: 'var(--text, #f8fafc)', marginBottom: 12, lineHeight:1.5 }}>
-            Нажмите кнопку для запуска анализа. Можно без ввода данных — использует консервативные значения.
+            Нажмите кнопку для запуска анализа. Нужны распознанные анализы — без них расчёт не выполняется.
           </p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap:'wrap' }}>
             {/* Авто-режим включает эффект по autoRun: setTimeout захватил бы handleRun
@@ -1376,16 +1388,13 @@ export const MDSSRiskDisplay: React.FC = () => {
               background: 'var(--surface-2, #181d26)', color: 'var(--text, #f8fafc)', fontSize: 13, fontWeight:800,
             }}>Выкл авто</button>
           </div>
-          {linked.labs?.length === 0 && (
-            <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginTop: 8, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.24)', borderRadius:10, padding:'8px 10px' }}>⚠ Без анализов — консервативные оценки. Введите данные для точного прогноза.</div>
-          )}
           {linked.labs?.length > 0 && (
             <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', marginTop: 8 }}>✅ Использовано {linked.labs.length} анализов из вашего профиля</div>
           )}
         </div>
       )}
 
-      {autoRun && mdssNoData && (
+      {mdssNoData && (
         <div className="card" style={{ marginBottom: 12, padding: 14, borderRadius: 14, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.28)', fontSize: 13, fontWeight: 700, color: 'var(--text, #f8fafc)', lineHeight: 1.5 }}>
           ⚠️ Нет данных для расчёта MDSS: добавьте распознанные анализы в раздел «Анализы». Расчёт по выдуманным значениям не выполняется.
         </div>
@@ -1505,7 +1514,7 @@ export const ComplianceDisplay: React.FC = () => {
   useEffect(() => { setCycleStart(courseStartDate); }, [courseStartDate]);
 
   const genetics = useMemo(() => {
-    const g = (s?.genetics as Record<string, boolean | string>) || {};
+    const g = readProfileGenetics(s);
     return Object.keys(g).filter(k => !!g[k]);
   }, [s]);
 
@@ -1682,7 +1691,8 @@ const ClinicalRiskDisplay: React.FC = () => {
 
       const compounds = course.map(c => (c.substanceId||'').toLowerCase());
       const markers = labs.map(l => ({ code: l.code || l.name, value: l.value, unit: l.unit }));
-      const genetics = Object.keys(s?.genetics || {}).filter(k => !!(s?.genetics as any)?.[k]);
+      const clinicalGenetics = readProfileGenetics(s);
+      const genetics = Object.keys(clinicalGenetics).filter(k => !!clinicalGenetics[k]);
       const labDates = labs.map(l => l.date).filter(Boolean).sort().reverse();
       const weeksSinceLab = labDates[0] ? (Date.now() - new Date(labDates[0]).getTime()) / (7 * 24 * 3600 * 1000) : 52;
       const tWeeks = course.length > 0 ? courseDurationWeeks(course) : 4;

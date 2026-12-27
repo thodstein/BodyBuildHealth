@@ -324,10 +324,22 @@ async function main() {
           if (modeStats.colors < 12 || modeStats.nonBg < 20) {
             issues.push(`${tag}: слой ${mode} пуст (colors=${modeStats.colors}, nonBg=${modeStats.nonBg})`);
           }
+          const hotspotsHidden = await page.evaluate(() => {
+            const hs = Array.from(document.querySelectorAll('[data-organ-hotspot]'));
+            return (
+              hs.length > 0 && hs.every((el) => getComputedStyle(el).visibility === 'hidden' && el.tabIndex === -1)
+            );
+          });
+          if (!hotspotsHidden) issues.push(`${tag}: в слое ${mode} выноски органов не скрыты/доступны с клавиатуры`);
           console.log(`[${tag}] layer=${mode} colors=${modeStats.colors} nonBg=${modeStats.nonBg}`);
         }
         await page.locator('[data-layer-mode="organs"]').click({ timeout: 10000 });
         await page.waitForTimeout(500);
+        const hotspotsShown = await page.evaluate(() => {
+          const hs = Array.from(document.querySelectorAll('[data-organ-hotspot]'));
+          return hs.length >= 6 && hs.every((el) => getComputedStyle(el).visibility === 'visible' && el.tabIndex === 0);
+        });
+        if (!hotspotsShown) issues.push(`${tag}: после возврата к «Органы» выноски не показаны`);
         for (const v of ['front', 'side', 'back', 'oblique']) {
           const vb = page.locator(`[data-risk3d-view="${v}"]`);
           await vb.scrollIntoViewIfNeeded().catch(() => {});

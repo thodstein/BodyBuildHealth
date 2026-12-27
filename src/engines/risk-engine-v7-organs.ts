@@ -387,8 +387,8 @@ function computeNeuroTox(i: OrganInput): MechanismDamage[] {
   };
   const md=i.mode;
   const SC=hillTox(i.Stazh_cont,TX);
-  // M1: AR neuromodulation
-  const d1=dm(0.5*i.PRL_z+0.3*i.AR_eff+0.2*i.Stim_core, m[1].k,m[1].EC50,m[1].n,md,'neuro_toxicity',1);
+  // M1: AR neuromodulation + direct chemical neurotoxicity (Neurotox_chem)
+  const d1=dm(0.5*i.PRL_z+0.3*i.AR_eff+0.2*i.Stim_core+i.Neurotox_chem, m[1].k,m[1].EC50,m[1].n,md,'neuro_toxicity',1);
   // M2: Glutamate excitotoxicity
   const d2=dm(0.5*i.Glu_z+0.3*i.Stim_core+0.2*i.IRz, m[2].k,m[2].EC50,m[2].n,md,'neuro_toxicity',2);
   // M3: GABA dysregulation

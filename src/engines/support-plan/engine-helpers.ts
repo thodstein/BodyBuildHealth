@@ -1795,7 +1795,19 @@ export function buildTzInput(state: CalculatorState, supportSubs: string[]): TzS
   ) => {
     if (!Number.isFinite(dose) || dose <= 0) return;
     const canon = resolvePedAlias(drugName);
-    if (drugs.some((d) => resolvePedAlias(d.drugName) === canon)) return;
+    const existing = drugs.find((d) => resolvePedAlias(d.drugName) === canon);
+    if (existing) {
+      // Разбитый курс и дубли строк одного вещества склеиваются в одну запись, как в
+      // `courseToTzDrugs`: доза — максимум (не занижаем риск), старт — min определённых,
+      // конец — max определённых; открытый конец (`undefined`) поглощает явный.
+      existing.dose = Math.max(existing.dose, dose);
+      if (existing.startWeek == null) existing.startWeek = startWeek;
+      else if (startWeek != null) existing.startWeek = Math.min(existing.startWeek, startWeek);
+      if (existing.endWeek != null) {
+        existing.endWeek = endWeek == null ? undefined : Math.max(existing.endWeek, endWeek);
+      }
+      return;
+    }
     const dbEntry = DRUG_DB[canon];
     const form = dbEntry?.form === 'oral' ? ('oral' as const) : ('inject' as const);
     drugs.push({

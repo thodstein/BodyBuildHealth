@@ -69,6 +69,38 @@ const SPERM_MARKERS: Record<string, { name: string; range: string; unit: string 
   SPERM_DFI: { name: 'DFI (фрагментация ДНК)', range: '<15', unit: '%' },
 };
 
+/**
+ * Диапазон спермограммы: `a-b` (обе границы, включительно), `≥N` (нижняя),
+ * `<N` (верхняя). Пустое/«—»/неразобранное — `null` (статус нейтральный).
+ * Раньше `parseFloat('7.2-8.0')` давал только 7.2, и pH 8.5/9.0 был зелёным.
+ */
+export function parseSpermRange(range: string): { low?: number; high?: number } | null {
+  const text = String(range ?? '').trim();
+  if (!text || text === '—' || text === '-') return null;
+  const num = (v: string): number | null => {
+    const n = Number(v.replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+  };
+  const interval = text.match(/^(-?\d+(?:[.,]\d+)?)\s*[-–]\s*(-?\d+(?:[.,]\d+)?)$/);
+  if (interval) {
+    const low = num(interval[1]);
+    const high = num(interval[2]);
+    if (low === null || high === null || low > high) return null;
+    return { low, high };
+  }
+  const ge = text.match(/^(?:≥|>=|>)\s*(-?\d+(?:[.,]\d+)?)$/);
+  if (ge) {
+    const low = num(ge[1]);
+    return low === null ? null : { low };
+  }
+  const lt = text.match(/^(?:≤|<=|<)\s*(-?\d+(?:[.,]\d+)?)$/);
+  if (lt) {
+    const high = num(lt[1]);
+    return high === null ? null : { high };
+  }
+  return null;
+}
+
 const SYSTEM_GROUPS: Record<string, { label: string; icon: string; color: string; codes: string[] }> = {
   hepatic: { label: 'Печень', icon: '🫁', color: '#f59e0b', codes: ['ALT','AST','GGT','ALP','BIL','DBIL','ALB','TP','LDH','BILIRUBIN_DIRECT','BILIRUBIN_INDIRECT','CHOLINESTERASE','BILE_ACIDS','AMMONIA','LACTATE'] },
   cardio: { label: 'ССС', icon: '❤️', color: '#ef4444', codes: ['LDL','HDL','TG','APO_B','APO_A1','LP_A','CRP','CK','CK_MB','TROPONIN','TROPONIN_I','NT_PROBNP','BNP','BP_SYSTOLIC','BP_DIASTOLIC','HR','ENDOTHELIN1','NO_MARKER','HOMOCYSTEINE'] },
@@ -245,13 +277,19 @@ export const UnifiedLabPanel: React.FC<UnifiedLabPanelProps> = ({ hidePhase, hid
     if (!ucum) {
       const sperm = SPERM_MARKERS[code];
       if (!sperm) return null;
-      const r = parseFloat(sperm.range.replace(/[≥<>=]/g, ''));
-      if (isNaN(r)) return null;
+      const bounds = parseSpermRange(sperm.range);
+      if (!bounds) return null;
       if (entry.bound) return '#94a3b8';
-      if (code === 'SPERM_MAR' || code === 'SPERM_LEUK' || code === 'SPERM_DFI') {
-        return n > r ? '#ef4444' : '#22c55e';
+      if (bounds.low !== undefined && bounds.high !== undefined) {
+        return n >= bounds.low && n <= bounds.high ? '#22c55e' : '#ef4444';
       }
-      return n < r ? '#ef4444' : '#22c55e';
+      if (bounds.low !== undefined) {
+        return n < bounds.low ? '#ef4444' : '#22c55e';
+      }
+      if (bounds.high !== undefined) {
+        return n > bounds.high ? '#ef4444' : '#22c55e';
+      }
+      return null;
     }
     if (entry.bound) {
       const side = boundProvesSide(entry.bound, n, ucum.lln, ucum.uln);

@@ -115,29 +115,88 @@ export interface TzProfileModifiers {
   genetics?: TzSpecInput['genetics'];
 }
 
+function finiteNum(v: unknown): number | undefined {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : undefined;
+}
+
 /**
- * Модификаторы профиля (тренировки/питание/генетика) для TZ-входа — тот же
- * расчёт, что в «Рисках» и калькуляторе; без профиля поля не задаются.
+ * Генотипы профиля (`settings.health.genetics`: COMT `Met/Met`, MTHFR `TT`,
+ * AGTR1 `CC`, NOS3 `TT`, ESR1 `PvuII+`) → ключи механизм-модели TZ.
+ * Ступени взяты из канона репозитория (`GENETIC_MULTIPLIERS` / `GENETIC_TABLE`):
+ * берём только генотип верхней ступени, чтобы не завышать риск гетерозиготами.
+ * SRD5A2 не мапим: V7 и TZ трактуют его активность в разные стороны — без
+ * однозначного канона вклад не подставляем.
+ */
+export function profileGeneticsToTz(prof: any): TzSpecInput['genetics'] {
+  const src = prof?.health?.genetics ?? prof?.genetics;
+  if (!src || typeof src !== 'object') return undefined;
+  const out: NonNullable<TzSpecInput['genetics']> = {};
+  const comt = src.COMT ?? src.comt;
+  if (comt === 'Met/Met' || comt === 'slow') out.comt = 'slow';
+  const mthfr = src.MTHFR ?? src.mthfr;
+  if (mthfr === 'TT' || mthfr === 'c677t') out.mthfr = 'c677t';
+  const agtr1 = src.AGTR1 ?? src.agtr1;
+  if (agtr1 === 'CC' || agtr1 === 'high') out.agtr1 = 'high';
+  const nos3 = src.NOS3 ?? src.nos3;
+  if (nos3 === 'TT' || nos3 === 'low') out.nos3 = 'low';
+  const esr1 = src.ESR1 ?? src.esr1;
+  if (esr1 === 'PvuII+' || esr1 === 'high') out.esr1 = 'high';
+  const cyp19a1 = src.CYP19A1 ?? src.cyp19a1;
+  if (cyp19a1 === 'high') out.cyp19a1 = 'high';
+  const srd5a2 = src.SRD5A2 ?? src.srd5a2;
+  if (srd5a2 === 'hypersensitive') out.srd5a2 = 'hypersensitive';
+  const ar = src.AR ?? src.ar;
+  if (ar === 'high') out.ar = 'high';
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/**
+ * Модификаторы профиля (тренировки/питание/генетика) для TZ-входа — из
+ * канонической схемы `UnifiedSettings` (`training.daysPerWeek/minutesPerSession`,
+ * `nutrition.proteinPerKg/fiberG/omega3G/sodiumG/potassiumG`,
+ * `health.genetics`) с фолбэком на легаси-ключи (`workoutsPerWeek`,
+ * `proteinGPerKg`, `omega3`). Отсутствующие поля берут значения профиля по
+ * умолчанию, а не штрафные (старый `omega3 ? 1.5 : 0.5` давал +5% всем, у кого
+ * булев флаг не стоял). Без профиля поля не задаются.
  */
 export function courseProfileModifiers(prof: any): TzProfileModifiers {
-  const training = prof?.lifestyle
-    ? {
-        hasHIIT: (prof.lifestyle.workoutsPerWeek || 3) >= 4,
-        weeklyMinutes: (prof.lifestyle.workoutsPerWeek || 3) * (prof.lifestyle.avgWorkoutMinutes || 60),
-        volumeTonnes: 8000,
-        lissMinutesPerWeek: 60,
-      }
-    : undefined;
-  const nutrition = prof?.nutrition
-    ? {
-        proteinPerKg: prof.nutrition.proteinGPerKg || 1.8,
-        fiberG: prof.nutrition.fiberG || 25,
-        omega3G: prof.nutrition.omega3 ? 1.5 : 0.5,
-        sodiumG: (prof.nutrition.sodiumMg || 3000) / 1000,
-        potassiumG: (prof.nutrition.potassiumMg || 3000) / 1000,
-        waterL: prof.nutrition.waterL || 2,
-        calories: prof.nutrition.calories || 2500,
-      }
-    : undefined;
-  return { training, nutrition, genetics: prof?.genetics };
+  if (!prof) return {};
+  const days =
+    finiteNum(prof?.training?.daysPerWeek) ??
+    finiteNum(prof?.lifestyle?.workoutsPerWeek) ??
+    finiteNum(prof?.workoutsPerWeek);
+  const minutes =
+    finiteNum(prof?.training?.minutesPerSession) ??
+    finiteNum(prof?.lifestyle?.avgWorkoutMinutes) ??
+    finiteNum(prof?.avgWorkoutMinutes);
+  let training: TzProfileModifiers['training'];
+  if (days !== undefined || minutes !== undefined) {
+    const d = days ?? 3;
+    const m = minutes ?? 60;
+    training = { hasHIIT: d >= 4, weeklyMinutes: d * m, volumeTonnes: 8000, lissMinutesPerWeek: 60 };
+  }
+  const n = prof?.nutrition;
+  let nutrition: TzProfileModifiers['nutrition'];
+  if (n && typeof n === 'object') {
+    const proteinPerKg = finiteNum(n.proteinPerKg) ?? finiteNum(n.proteinGPerKg) ?? 1.8;
+    const fiberG = finiteNum(n.fiberG) ?? 25;
+    const omega3G = finiteNum(n.omega3G) ?? (n.omega3 === false ? 0.5 : 1.5);
+    const sodiumMg = finiteNum(n.sodiumMg);
+    const potassiumMg = finiteNum(n.potassiumMg);
+    const sodiumG = finiteNum(n.sodiumG) ?? (sodiumMg && sodiumMg > 0 ? sodiumMg / 1000 : 3.5);
+    const potassiumG = finiteNum(n.potassiumG) ?? (potassiumMg && potassiumMg > 0 ? potassiumMg / 1000 : 3.0);
+    const waterL = finiteNum(prof?.lifestyle?.dailyWaterLiters) ?? finiteNum(n.waterL) ?? 2;
+    const calories = finiteNum(n.calories) ?? 2500;
+    nutrition = {
+      proteinPerKg,
+      fiberG,
+      omega3G,
+      sodiumG,
+      potassiumG,
+      waterL,
+      calories,
+    };
+  }
+  return { training, nutrition, genetics: profileGeneticsToTz(prof) };
 }

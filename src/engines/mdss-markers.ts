@@ -5,7 +5,7 @@
  * чего значение тестостерона/ТТГ/ЛПВП попадало в чужой орган.
  */
 import { ucumInfo } from '../core/constants';
-import { normalizeLabMeasurement } from '../core/labs-mapping';
+import { mapToUcumCode, normalizeLabMeasurement } from '../core/labs-mapping';
 import type { BiomarkerInput } from './mdss-engine';
 
 interface MdssMarkerSpec {
@@ -15,12 +15,21 @@ interface MdssMarkerSpec {
   ec50?: number;
   /** true — риск при низком значении (Hill inverted) */
   inverted?: boolean;
+  /** канонический код UCUM_MAP для алиаса (BILIRUBIN → BIL) */
+  ucumCode?: string;
 }
 
 const MDSS_MARKER_SPECS: Record<string, MdssMarkerSpec> = {
   ALT: { name: 'ALT', ec50: 50 },
   AST: { name: 'AST', ec50: 45 },
   GGT: { name: 'GGT', ec50: 60 },
+  ALP: { name: 'ALP' },
+  BIL: { name: 'Bilirubin_Total' },
+  BILIRUBIN: { name: 'Bilirubin_Total', ucumCode: 'BIL' },
+  DBIL: { name: 'Bilirubin_Direct' },
+  BILE_ACIDS: { name: 'Bile_Acids' },
+  CK_18: { name: 'CK-18' },
+  GLDH: { name: 'GLDH' },
   CREATININE: { name: 'Creatinine', ec50: 120 },
   CYSTATIN_C: { name: 'Cystatin_C', ec50: 1.2 },
   UACR: { name: 'UACR', ec50: 30 },
@@ -97,17 +106,26 @@ export function buildMdssMarkers(labs: MdssMarkerLab[]): BiomarkerInput[] {
   for (const lab of labs) {
     const raw = String(lab.code || lab.name || '').trim();
     if (!raw) continue;
-    const key = codeKey(raw);
-    const spec = MDSS_MARKER_SPECS[key];
+    let key = codeKey(raw);
+    let spec = MDSS_MARKER_SPECS[key];
+    if (!spec) {
+      // Склад/реестр могут прислать длинное имя (Bilirubin_Total, CK-18) —
+      // сводим его к канону UCUM_MAP тем же мостом, что и парсеры.
+      const mapped = codeKey(mapToUcumCode(raw));
+      if (mapped !== key && MDSS_MARKER_SPECS[mapped]) {
+        key = mapped;
+        spec = MDSS_MARKER_SPECS[mapped];
+      }
+    }
     if (!spec) continue;
-    const info = ucumInfo(key === 'HBA1C' ? 'HbA1c' : key) as
-      { prefUnit?: string; uln?: number; lln?: number; coeff?: number } | undefined;
+    const ucumCode = spec.ucumCode ?? (key === 'HBA1C' ? 'HbA1c' : key);
+    const info = ucumInfo(ucumCode) as { prefUnit?: string; uln?: number; lln?: number; coeff?: number } | undefined;
     let value = Number(lab.value);
     if (!Number.isFinite(value)) continue;
     const unit = String(lab.unit || '').trim();
     if (unit && info?.prefUnit) {
       try {
-        const norm = normalizeLabMeasurement(key === 'HBA1C' ? 'HbA1c' : key, value, unit);
+        const norm = normalizeLabMeasurement(ucumCode, value, unit);
         if (Number.isFinite(norm.value)) value = norm.value;
       } catch {
         /* оставляем как есть */

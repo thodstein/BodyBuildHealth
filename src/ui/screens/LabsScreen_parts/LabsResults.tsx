@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import type { LabPoint } from '../../../core/types';
 import { ucumInfo } from '../../../core/constants';
+import { normalizeLabMeasurement, readLabInUnit, convertToUnit, sameLabUnit } from '../../../core/labs-mapping';
 import { getLabNorm, FEMALE_HORMONE_ULN, FEMALE_LABS_TAB_NOTE } from '../../../engines/lab-norms.engine';
 import { labValueLabel } from '../../../core/lab-value-label';
 // Проход 164: граница бланка («>1000») — не измерение; сторону отклонения
@@ -60,11 +61,38 @@ function statusFromRef(
   lab: LabPoint,
   low: number | undefined,
   high: number | undefined,
+  value: number = lab.value,
 ): 'normal' | 'high' | 'low' | 'unknown' {
-  const side = boundProvesSide(lab.bound as LabBound | undefined, lab.value, low, high);
+  if (!Number.isFinite(value)) return 'unknown';
+  const side = boundProvesSide(lab.bound as LabBound | undefined, value, low, high);
   if (side) return side;
   if (lab.bound) return 'unknown';
   return 'normal';
+}
+
+/**
+ * Число бланка в единице коридора. LabPoint хранит то, что ввели/распознали,
+ * а норма (getLabNorm) и фазовые бэнды — в своей единице. Без пересчёта
+ * прогестерон 10 нмоль/л сравнивался с лютеиновыми 5–20 нг/мл и читался
+ * нормой, а HGB 15 г/дл — с границами 130–170 г/л и читался низким.
+ * null — величины разные или единица не читается: сравнения нет, вердикт
+ * «без вывода», а не ложные «выше/ниже».
+ */
+function valueInCorridorUnit(lab: LabPoint, targetUnit?: string): number | null {
+  if (!Number.isFinite(lab.value)) return null;
+  const from = String(lab.unit || '').trim();
+  const to = String(targetUnit || '').trim();
+  if (!from || !to || sameLabUnit(from, to)) return lab.value;
+  const read = readLabInUnit(lab.code, lab.value, from, to);
+  if (read === null) return null;
+  // readLabInUnit намеренно отдаёт число как есть, если единица не разобрана
+  // («балл», «—»). Для вердикта это не доказанный пересчёт.
+  const measured = normalizeLabMeasurement(lab.code, lab.value, from);
+  if (!sameLabUnit(measured.unit, from)) {
+    if (sameLabUnit(measured.unit, to)) return read;
+    return convertToUnit(lab.code, measured.value, measured.unit, to) === null ? null : read;
+  }
+  return convertToUnit(lab.code, lab.value, from, to) === null ? null : read;
 }
 
 function getLabStatus(lab: LabPoint, sex?: 'male' | 'female', cycle?: CycleState | null): 'normal' | 'high' | 'low' | 'unknown' {
@@ -81,13 +109,21 @@ function getLabStatus(lab: LabPoint, sex?: 'male' | 'female', cycle?: CycleState
     // Низ E2 — красная граница 30, а не низ коридора: в менструальную фазу он
     // физиологически низкий, а «<30» — уже дефицит.
     const lowCut = ph.marker === 'E2' ? FEMALE_HORMONE_ULN.E2.low : ph.low;
-    return statusFromRef(lab, lowCut, ph.high);
+    const value = valueInCorridorUnit(lab, ph.unit);
+    if (value === null) return 'unknown';
+    return statusFromRef(lab, lowCut, ph.high, value);
   }
   const norm = getLabNorm(lab.code, sex);
-  if (norm) return statusFromRef(lab, norm.lln, norm.uln);
+  if (norm) {
+    const value = valueInCorridorUnit(lab, norm.unit);
+    if (value === null) return 'unknown';
+    return statusFromRef(lab, norm.lln, norm.uln, value);
+  }
   const info = ucumInfo(lab.code);
   if (!info) return 'unknown';
-  return statusFromRef(lab, info.lln, info.uln);
+  const value = valueInCorridorUnit(lab, info.prefUnit);
+  if (value === null) return 'unknown';
+  return statusFromRef(lab, info.lln, info.uln, value);
 }
 
 function formatBlankRefLabel(lab: LabPoint): string {

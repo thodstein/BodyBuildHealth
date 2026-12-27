@@ -12,6 +12,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { processUploadedFile } from '../ocr-engine';
+import { LAB_PROVIDER_LABELS } from '../lab-providers';
 
 const blankFile = (text: string, name: string) => new File([text], name, { type: 'text/plain' });
 
@@ -98,7 +99,7 @@ describe('бланки лабораторий: текст → каноничес
     expect(labs.get('GLU')).toMatchObject({ value: 5.8, unit: 'mmol/L', refLow: 4.1, refHigh: 5.9 });
     expect(labs.get('CREATININE')).toMatchObject({ value: 88, unit: 'umol/L', refLow: 74, refHigh: 110 });
     expect(labs.get('HbA1c')).toMatchObject({ value: 5.4, unit: '%' });
-    expect(result.warnings.join(' ')).toContain('Распознан бланк: helix');
+    expect(result.warnings.join(' ')).toContain(`Распознан бланк: ${LAB_PROVIDER_LABELS.helix}`);
   });
 
   it('ИНВИТРО: OCR-микс кириллицы/латиницы не ломает коды и референсы', async () => {
@@ -114,7 +115,7 @@ describe('бланки лабораторий: текст → каноничес
     expect(labs.get('CREATININE')).toMatchObject({ value: 92, unit: 'umol/L', refLow: 62, refHigh: 106 });
     // «2,I» — значение прочитано, единица осталась канонической.
     expect(labs.get('TSH')?.unit).toBe('mIU/L');
-    expect(result.warnings.join(' ')).toContain('Распознан бланк: invitro');
+    expect(result.warnings.join(' ')).toContain(`Распознан бланк: ${LAB_PROVIDER_LABELS.invitro}`);
   });
 
   it('Гемотест: латиница в бренде и в «Кaлий» не мешает маркерам', async () => {
@@ -127,7 +128,7 @@ describe('бланки лабораторий: текст → каноничес
     expect(labs.get('GLU')).toMatchObject({ value: 5.1, unit: 'mmol/L', refLow: 3.9, refHigh: 5.5 });
     expect(labs.get('K')).toMatchObject({ value: 4.8, unit: 'mmol/L', refLow: 3.5, refHigh: 5.1 });
     expect(labs.get('HGB')).toMatchObject({ value: 148, unit: 'g/L' });
-    expect(result.warnings.join(' ')).toContain('Распознан бланк: gemotest');
+    expect(result.warnings.join(' ')).toContain(`Распознан бланк: ${LAB_PROVIDER_LABELS.gemotest}`);
   });
 
   it('КДЛ: ALL-CAPS бланк даёт те же канонические коды', async () => {
@@ -139,6 +140,6 @@ describe('бланки лабораторий: текст → каноничес
     expect(labs.get('ALT')).toMatchObject({ value: 48, unit: 'U/L', refHigh: 41, isAbnormal: true });
     expect(labs.get('GLU')).toMatchObject({ value: 5.6, unit: 'mmol/L', refLow: 3.9, refHigh: 5.5 });
     expect(labs.get('CREATININE')).toMatchObject({ value: 98, unit: 'umol/L', refLow: 62, refHigh: 106 });
-    expect(result.warnings.join(' ')).toContain('Распознан бланк: kdl');
+    expect(result.warnings.join(' ')).toContain(`Распознан бланк: ${LAB_PROVIDER_LABELS.kdl}`);
   });
 });

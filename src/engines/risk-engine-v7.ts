@@ -20,7 +20,7 @@ import {
   type OrganInput,
 } from './risk-engine-v7-organs';
 import {
-  computeV7Matrix, type MatrixInput, type MatrixResult, LAB_REFERENCES, RISK_SYSTEMS_V7, getLabReference,
+  computeV7Matrix, normalizeV7Course, type MatrixInput, type MatrixResult, LAB_REFERENCES, RISK_SYSTEMS_V7, getLabReference,
 } from './risk-engine-v7-matrix';
 import {
   stazhChronicMultiplier, computeInterOrganDamage, lifestyleRecoveryFactors,
@@ -151,7 +151,7 @@ function buildOrganInput(input: V7RiskInput): OrganInput {
   const Coag_core = Fibz + lastLabZ('D_dimer');
 
   // Compute receptor activations from drugs using PK simulation
-  let AR_eff = 0, ER_eff = 0, IGF1R_eff = 0, IR_eff = 0, C_GH = 0;
+  let AR_eff = 0, ER_eff = 0, IGF1R_eff = 0, IR_eff = 0, C_GH = 0, GHSR_eff = 0;
   let C_AAS_oral = 0;
   for (const entry of input.course) {
     const sub = PHARMA_DB[resolvePedAlias(entry.substanceId)];
@@ -164,6 +164,13 @@ function buildOrganInput(input: V7RiskInput): OrganInput {
     ER_eff += (pd.aromatization ?? 0) * doseRatio * 0.5;
     IGF1R_eff += (pd.lipid_impact ?? 0) * doseRatio * 0.1;
     IR_eff += (pd.hct_impact ?? 0) * doseRatio * 0.05;
+    // GH/IGF-ось: тот же weeklyDose/ec50-масштаб, что у остальных осей V7.
+    // Раньше C_GH был объявлен, но не заполнялся → GH/IGF-орган и STAT были 0.
+    const ghIgfClass = sub.class === 'gh' || sub.class === 'peptide_ghrh'
+      || sub.class === 'peptide_ghrp' || sub.class === 'igf1' || sub.class === 'mgf';
+    if (ghIgfClass) C_GH += doseRatio;
+    const ghActivityClass = sub.class === 'gh' || sub.class === 'peptide_ghrh' || sub.class === 'peptide_ghrp';
+    if (ghActivityClass) GHSR_eff += doseRatio;
     // Oral AAS contribution to hepatotoxicity
     const oralSubs = ['oxandrolone', 'stanozolol', 'oxymetholone', 'methandienone'];
     if (oralSubs.includes(sub.id) || (sub.route && sub.route.includes('oral'))) {
@@ -172,6 +179,8 @@ function buildOrganInput(input: V7RiskInput): OrganInput {
   }
   AR_eff = Math.min(3, AR_eff);
   ER_eff = Math.min(2, ER_eff);
+  C_GH = Math.min(3, C_GH);
+  GHSR_eff = Math.min(3, GHSR_eff);
   const mTOR = 0.4 * AR_eff + 0.4 * IGF1R_eff + 0.2 * C_GH;
 
   const PRLz = lastLabZ('Prolactin');
@@ -221,17 +230,22 @@ function buildOrganInput(input: V7RiskInput): OrganInput {
   const Creatz_abs = lastLab('Creatinine') ?? 0;
   const Proteinuria_z = lastLabZ('Proteinuria');
   const Lipid_met_val = TGz - lastLabZ('HDL') + Waist_z;
+  // Proteinz — z-шкала белка относительно 2.0 г/кг (центр канонического
+  // диапазона 1.6–2.4 г/кг; дефолт core/nutrition-v2-data). Плюс = белка
+  // достаточно (защита ОДА: dm(-Proteinz)), минус = дефицит.
+  const ppk = Number(input.nutrition?.proteinPerKg);
+  const Proteinz = Number.isFinite(ppk) ? (ppk - 2.0) / 0.4 : 0;
 
   return {
     BPz, Hctz, Viscz, LVHz, NaH2O, Athero, IRz, TGz,
-    HDLz: lastLabZ('HDL'), Proteinz: 0,
+    HDLz: lastLabZ('HDL'), Proteinz,
     GHIGFcore: IGF1R_eff + C_GH, C_AAS_oral,
     Alcohol_core: (input.alcoholPerWeek ?? 0) * 0.05,
     ALTz: lastLabZ('ALT'), ASTz: lastLabZ('AST'),
     GGTz: lastLabZ('GGT'), ALPz: lastLabZ('ALP'), Bilirubinz: lastLabZ('Bilirubin'),
     eGFRz: lastLabZ('eGFR'), Creatininez: lastLabZ('Creatinine'),
     Proteinuria_z: Proteinuria_z,
-    AR_eff, ER_eff, IGF1R_eff, GHSR_eff: 0, IR_eff, mTOR, C_GH, STAT,
+    AR_eff, ER_eff, IGF1R_eff, GHSR_eff, IR_eff, mTOR, C_GH, STAT,
     Inflamm_core: Inflamm_core || 0, Oxid_core: Oxid_core || 0,
     Stim_core, Dep_core, Psycho_core: Psycho_core || 0,
     Smoke_core: input.smoke ? 0.5 : 0, Coag_core: Coag_core || 0,
@@ -329,11 +343,14 @@ function runPKForCourse(course: CourseEntry[], days: number): {
 // ============================================================
 
 export function runV7Simulation(input: V7RiskInput): V7RiskResult {
-  const organInput = buildOrganInput(input);
+  // Склеиваем разбитые/дублирующиеся строки курса до матрицы, PK и органов:
+  // 250 мг/нед (нед. 1–8) + 250 мг/нед (нед. 9–16) = 250 мг/нед, а не 500.
+  const normalizedInput: V7RiskInput = { ...input, course: normalizeV7Course(input.course) };
+  const organInput = buildOrganInput(normalizedInput);
   const days = input.simulationDays ?? 84; // 12 weeks default
 
   // 1. Run PK for all drugs
-  const pkResult = runPKForCourse(input.course, days);
+  const pkResult = runPKForCourse(normalizedInput.course, days);
 
   // 2. Run time-series simulation (daily organ stepping with PK)
   // Детерминированный режим без random-шума (шум только в Монте-Карло).
@@ -395,7 +412,7 @@ export function runV7Simulation(input: V7RiskInput): V7RiskResult {
 
   // 4. Compute matrix
   const matrixInput: MatrixInput = {
-    labs: input.labs, course: input.course, genetics: input.genetics,
+    labs: input.labs, course: normalizedInput.course, genetics: input.genetics,
     nutrition: input.nutrition, training: input.training,
     mode: input.mode, stazhWeeks: input.stazhWeeks, continuousWeeks: input.continuousWeeks,
     sex: input.sex,

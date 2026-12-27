@@ -118,7 +118,8 @@ describe('Ж4: проводка пола в lab-pharma (guard исходнико
 
   it('LabsScreen и labs-indices: женские нормы включены через profileSex/sex', () => {
     const labs = read('src/ui/screens/LabsScreen.tsx');
-    expect(labs).toContain("analyzeLabDrugCorrelation(currentLabs, linked.course, (linked.profile?.settings as any)?.pharma?.phase || 'on_cycle', profileSex === 'female' ? 'female' : undefined)");
+    expect(labs).toContain("const labsPhase = PROFILE_PHASE_TO_LABS_PHASE[profilePhase] || 'on_cycle';");
+    expect(labs).toContain("analyzeLabDrugCorrelation(currentLabs, linked.course, labsPhase, profileSex === 'female' ? 'female' : undefined)");
     expect(labs).toContain('computeLabIndexDetails(currentLabs, profileSex');
     const indices = read('src/engines/labs-indices.engine.ts');
     expect(indices).toContain('normalizedRatio(point.code, point.value, point.unit, undefined, sex)');

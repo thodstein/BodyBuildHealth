@@ -27,6 +27,7 @@ vi.mock('tesseract.js', () => ({
 }));
 
 import { processUploadedFile } from '../ocr-engine';
+import { LAB_PROVIDER_LABELS } from '../lab-providers';
 
 const PROVIDERS = [
   {
@@ -107,7 +108,9 @@ describe('АПК-оффлайн: бланки Хеликс, ИНВИТРО, Ге
       });
       for (const lab of result.labs) expect(lab.unit, `${lab.code}: пустая единица`).toBeTruthy();
       expect(result.warnings.join(' ')).toMatch(/оффлайн/i);
-      expect(result.warnings.join(' ')).toContain(`Распознан бланк: ${provider}`);
+      expect(result.warnings.join(' ')).toContain(
+        `Распознан бланк: ${LAB_PROVIDER_LABELS[provider as keyof typeof LAB_PROVIDER_LABELS]}`,
+      );
     },
   );
 });

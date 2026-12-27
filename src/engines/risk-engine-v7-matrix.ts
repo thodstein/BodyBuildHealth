@@ -1086,6 +1086,44 @@ function computeLabFactorForMech(labs: LabPoint[], system: string, mechIdx: numb
   return Math.max(0.5, Math.min(3.0, factor));
 }
 
+/**
+ * Нормализация курса для V7: разбитые/дублирующиеся строки одного вещества
+ * (канонический id) склеиваются в одну — максимальная недельная доза,
+ * окно [min start; max end], открытый конец (`endWeek` undefined) поглощает
+ * явный. Та же семантика, что `courseToTzDrugs`, но с учётом `weeklyDose`
+ * и сохранением doseUnit/frequency, иначе матрица/PK/органы V7 считали
+ * `250 мг/нед × 2 строки` как 500 мг/нед.
+ */
+export function normalizeV7Course(course: readonly CourseEntry[] | null | undefined): CourseEntry[] {
+  if (!course || course.length === 0) return [];
+  const mergeStart = (a?: number, b?: number): number | undefined => {
+    if (a == null) return b;
+    if (b == null) return a;
+    return Math.min(a, b);
+  };
+  const mergeEnd = (a?: number, b?: number): number | undefined => {
+    if (a == null || b == null) return undefined;
+    return Math.max(a, b);
+  };
+  const byCanon = new Map<string, { entry: CourseEntry; weekly: number }>();
+  for (const row of course) {
+    if (!row || !row.substanceId) continue;
+    const canon = resolvePedAlias(row.substanceId) || String(row.substanceId);
+    const weekly = weeklyDose(row.doseValue ?? 0, row.doseUnit, row.frequency);
+    const prev = byCanon.get(canon);
+    if (!prev) {
+      byCanon.set(canon, { entry: { ...row, substanceId: canon }, weekly });
+      continue;
+    }
+    const startWeek = mergeStart(prev.entry.startWeek, row.startWeek);
+    const endWeek = mergeEnd(prev.entry.endWeek, row.endWeek) as number;
+    const base = weekly > prev.weekly ? row : prev.entry;
+    prev.entry = { ...base, substanceId: canon, startWeek: startWeek as number, endWeek };
+    prev.weekly = Math.max(prev.weekly, weekly);
+  }
+  return [...byCanon.values()].map((v) => v.entry);
+}
+
 function computeDrugContributions(
   course: CourseEntry[],
   sex: ('male' | 'female') | undefined,
@@ -1181,7 +1219,8 @@ function computeTrainingFactor(training: MatrixInput['training'], system: string
 export function computeV7Matrix(input: MatrixInput, supportIds: string[] = []): MatrixResult {
   const systems: Record<string, SystemRisk> = {};
   const unmodeledDrugs: string[] = [];
-  const drugContribs = computeDrugContributions(input.course, input.sex, unmodeledDrugs);
+  const course = normalizeV7Course(input.course);
+  const drugContribs = computeDrugContributions(course, input.sex, unmodeledDrugs);
   // Канонические коды склада (HCT/GLU/EGFR/TT/PRL/…) → внутренние имена/единицы V7.
   const modelLabs = normalizeV7Labs(input.labs ?? []);
 

@@ -1,7 +1,6 @@
 // ── ПОЛНЫЙ ДВИЖОК РАСЧЁТА РИСКА (ТЗ разделы 5-19) ──
 // R = Σ(w × m × E × U × Π(1−k*))
 import { DRUG_DB, STACK_DB, TZ_MECH_LABELS, TZ_SYSTEM_LABELS, TZ_SYSTEM_ICONS, TzDrugEntry } from '../data/support-db';
-import { drugActiveWeeks } from './risk-course-duration';
 import { getSupportMechIndex, getSupportMechs, canonSupportId, isSupportSubstanceId, DERIVED_SOURCE } from '../data/support-db/mech-map';
 import { resolvePedAlias } from '../data/ped-alias-map';
 import { HCT_THRESHOLDS, HCT_STEPS, HGB_STEPS, RBC_STEPS, LFT_ULN, LFT_STAGE_ULN, GGT_ULN, GGT_STAGE_ULN, UA_STAGE_ULN,
@@ -1027,11 +1026,20 @@ export function calculateTzSpecRisk(input: TzSpecInput): TzSpecResult {
         const mechWeight=drugEntry?.mechanismWeights?.[mech.id]||0;
         if(mechWeight===0) continue; // Drug doesn't target this mechanism — skip
         const D_i=getDoseFactor(drug.dose,drug.drugClass)*(drugEntry?.doseModifier||1.0)*phaseDoseMultiplier;
-        // Per-drug duration (timeline: drug B started week 6, now week 8 → 2 weeks, not 8)
+        // Per-drug duration (timeline: drug B started week 6, now week 8 → 2 weeks, not 8).
+        // Хвост без endWeek идёт до конца курса (`input.duration`), а не до 12 нед.
+        // из `drugActiveWeeks`; явный endWeek обрезается длительностью курса — как
+        // `Math.min(input.duration, w)` в таймлайне на последней неделе курса.
+        const courseWeeks = duration || 12;
+        const sw = Number.isFinite(Number(drug.startWeek)) && Number(drug.startWeek) >= 1
+          ? Math.floor(Number(drug.startWeek)) : 1;
+        const ewRaw = Number.isFinite(Number(drug.endWeek)) && Number(drug.endWeek) > 0
+          ? Math.floor(Number(drug.endWeek)) : courseWeeks;
+        const ew = Math.min(ewRaw, courseWeeks);
         const drugDuration =
           drug.effDuration ??
           (drug.startWeek !== undefined || drug.endWeek !== undefined
-            ? drugActiveWeeks(drug.startWeek, drug.endWeek)
+            ? Math.max(1, ew - sw + 1)
             : duration);
         const T_drug=getDurationFactor(drugDuration);
         const m_i=getMiFromLab(mech.id,labValues,D_i,mechWeight,drug.dose,input.sex);
@@ -1147,7 +1155,10 @@ export function calculateTzSpecRisk(input: TzSpecInput): TzSpecResult {
     ? organResults.reduce((s,o)=>s+o.verification,0)/organResults.length
     : 0;
 
+  const overallCatKey=overallAfter<25?'low':overallAfter<50?'moderate':overallAfter<75?'high':'very_high';
   const highOrgans=organResults.filter(o=>o.afterPercent>=50);
+  const topOrgan=organResults.reduce((best,o)=>o.afterPercent>best.afterPercent?o:best,organResults[0]);
+  const systemsNormal=overallCatKey==='low' && (topOrgan?.afterPercent ?? 0) < 25;
   const suppIDs=[...supportLookup.keys()];
   const drugNames=drugEntries.map(d=>`${d.drugName} ${d.dose}${d.drugClass==='aas'?'мг':''}`).join(' + ');
   const riskStatus: 'ok'|'partial'|'no_data' =
@@ -1160,7 +1171,11 @@ export function calculateTzSpecRisk(input: TzSpecInput): TzSpecResult {
     'Формула механизма: R = w × m × E × U × Π(1−k*) — вклад каждого ПРЕПАРАТА суммируется (Σ).',
     'Агрегация: RSS (евклидова норма) — механизмы комбинируются НЕ суммой (√ΣR²), системы усредняются арифметически.',
     suppIDs.length>0?`Поддержка (${suppIDs.length}): ${suppIDs.join(', ')}.`:'Поддержка не выбрана.',
-    highOrgans.length>0?`Наибольший риск: ${highOrgans.map(o=>`${o.icon} ${o.name} (${o.afterPercent}%)`).join(', ')}.`:'Все системы в норме.',
+    systemsNormal
+      ?(riskStatus==='no_data'?'Нет данных для оценки систем: препараты не смоделированы.':'Все системы в норме.')
+      :highOrgans.length>0
+        ?`Наибольший риск: ${highOrgans.map(o=>`${o.icon} ${o.name} (${o.afterPercent}%)`).join(', ')}.`
+        :`Наибольший риск: ${topOrgan.icon} ${topOrgan.name} (${topOrgan.afterPercent}%) — умеренная зона.`,
     floors.length>0?`Якорные пороги анализов: ${floors.map(f=>f.label).join('; ')}.`:'',
     riskStatus!=='ok'?`ВНИМАНИЕ: не смоделированы препараты — ${unmodeledDrugs.join(', ')}. Их вклад в риск принят за 0, цифры занижены.`:'',
     unmappedSupport.length>0
@@ -1188,7 +1203,7 @@ export function calculateTzSpecRisk(input: TzSpecInput): TzSpecResult {
   return{
     organs:organResults,
     overallRaw,overallAfter,
-    overallCategory:getCategoryLabel(overallAfter<25?'low':overallAfter<50?'moderate':overallAfter<75?'high':'very_high'),
+    overallCategory:getCategoryLabel(overallCatKey),
     k_protect_overall:overallK,d_cov:labCoverage,u_i:U_i,
     supportCount:suppIDs.length,explanation,
     overallVerification,

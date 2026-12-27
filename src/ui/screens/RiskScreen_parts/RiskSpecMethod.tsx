@@ -1,8 +1,9 @@
 // Механизм-ориентированная модель риска — UI (качественное оформление)
 // Данные курса → из linked.course (Фарма), анализы → из linked.labs, поддержка → из калькулятора
-import React, { lazy, Suspense, useState, useEffect, useMemo } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { calculateTzSpecRisk, calculateTzSpecRiskTimeline, DRUG_CLASSES, mechanismCoverageOf, riskLabCoverage, RISK_LAB_MARKERS, LAB_COVERAGE_BASE, LAB_COVERAGE_STEP, type TzSpecInput, type TzSpecResult, type TzSpecOrganResult, type TzSpecMechanismResult } from '../../../engines/risk-engine-tz-spec';
 import { courseDurationWeeks } from '../../../engines/risk-course-duration';
+import { deriveCourseLinkPatch } from '../Calculator/calc-course-link';
 import { buildTzInputCore, flatLabUnit, readFlatLabs } from '../../../engines/support-plan/engine-helpers';
 // Проход 169: одно имя анализа — мост «легаси-имя/подпись поля → код склада» (движок и верификация).
 import { canonicalLabValues, LEGACY_LAB_CODES } from '../../../engines/lab-code-bridge';
@@ -164,12 +165,21 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
   // ЕДИНЫЙ строитель входа (buildTzInputCore) с калькулятором поддержки: та же
   // нормализация анализов, тот же phase-множитель, те же nutrition/training.
   // Если калькулятор открыт — его snapshot (he_calc_tz_input) даёт полную идентичность.
+  // Свежий курс для reload: эффект подписок не должен замыкаться на первый
+  // рендер (useDataLink грузит курс из IndexedDB асинхронно — на холодном старте
+  // первый course=[] давал sig=undefined и принимал любой старый снапшот).
+  const courseRef = useRef(course);
+  courseRef.current = course;
   const readCalcSnapshot = (): TzSpecInput | null => {
-    // Подпись текущего курса: снапшот от ДРУГОГО состава/недели отвергается,
-    // иначе вкладка «Риски» показывала цифры старого курса до 24 часов.
-    const sig = course.length > 0
-      ? courseSignature(course.map(c => ({ id: c.substanceId || '', dose: c.doseValue || 0 })))
-      : undefined;
+    const cur = courseRef.current;
+    // Подпись — ТОЙ ЖЕ формулой, что пишет Calc.mapper: он подписывает
+    // state.pharma.aas = deriveCourseLinkPatch(course) (doseMgWeek = доза × частота,
+    // только классы AAS/EXTRA). Раньше здесь был сырой doseValue и весь курс —
+    // при частоте > 1 или GLP-1 подпись не совпадала, и снапшот всегда мимо.
+    const aas = cur.length > 0 ? (deriveCourseLinkPatch(cur as any)?.aas || []) : [];
+    // Пустой курс → подпись "" (не undefined): снапшот старого состава
+    // отвергается, а не принимается «без проверки».
+    const sig = courseSignature(aas.map(a => ({ id: a.id, dose: a.doseMgWeek })));
     return readCalcSnapshotShared(sig);
   };
   // NOTE: state + storage/focus, а не useMemo([]): калькулятор может сохранить
@@ -178,13 +188,15 @@ export const RiskSpecMethod: React.FC<{ subTab?: string }> = ({ subTab }) => {
   const [calcSnapshot, setCalcSnapshot] = useState<TzSpecInput | null>(() => readCalcSnapshot());
   useEffect(() => {
     const reload = () => setCalcSnapshot(readCalcSnapshot());
+    // Курс мог догрузиться после первого рендера — перепроверяем подпись сразу.
+    reload();
     window.addEventListener('storage', reload);
     window.addEventListener('focus', reload);
     return () => {
       window.removeEventListener('storage', reload);
       window.removeEventListener('focus', reload);
     };
-  }, []);
+  }, [course]);
   const buildInputs = useMemo((): TzSpecInput | null => {
     // Ревью P2-1: «Без анализов» обязан работать и в ветке снапшота. Раньше
     // кнопка меняла только вид, а модель продолжала считать по анализам

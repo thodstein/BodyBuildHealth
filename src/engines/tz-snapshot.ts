@@ -30,9 +30,13 @@ export interface DrugSignatureEntry {
  * препаратов, а не от того же курса на другой неделе.
  */
 export function courseSignature(drugs: DrugSignatureEntry[]): string {
-  const normalized = [...new Set(drugs
-    .map((d) => `${resolvePedAlias(String(d.id || ''))}:${Math.round((Number(d.dose) || 0) * 100) / 100}`)
-    .filter((s) => !s.startsWith(':')))];
+  const normalized = [
+    ...new Set(
+      drugs
+        .map((d) => `${resolvePedAlias(String(d.id || ''))}:${Math.round((Number(d.dose) || 0) * 100) / 100}`)
+        .filter((s) => !s.startsWith(':')),
+    ),
+  ];
   return normalized.sort().join('|');
 }
 
@@ -62,8 +66,20 @@ export function readCalcSnapshot(expectedSig?: string): TzSpecInput | null {
     const d = JSON.parse(raw) as Partial<CalcSnapshot>;
     if (!d?.input) return null;
     if (Date.now() - (d.ts || 0) > SNAPSHOT_TTL_MS) return null;
-    // Старый формат (без sig) — принимаем; новый — только при совпадении курса.
-    if (d.sig && expectedSig && d.sig !== expectedSig) return null;
+    // expectedSig === undefined — вызывающий не проверяет принадлежность
+    // (обратная совместимость API). Пустая строка '' = курс пуст: подпись
+    // не может совпасть, а старый формат без sig подтвердить нечем — отвергаем.
+    if (expectedSig !== undefined) {
+      if (d.sig) {
+        // Новый формат: подпись обязана совпасть с текущим курсом; без курса
+        // (sig пусто) не показываем риск старого состава до 24 часов.
+        if (!expectedSig || d.sig !== expectedSig) return null;
+      } else if (!expectedSig) {
+        // Старый формат без sig: при наличии курса принимаем (совместимость),
+        // но без курса подтвердить принадлежность нечем — не показываем.
+        return null;
+      }
+    }
     const input = { ...(d.input as TzSpecInput) };
     // Проход 207: покрытие — производная от `labValues`, а не хранимое поле.
     // Снапшот, записанный до смены формулы, отдавал своё `labCoverage`, и карточка

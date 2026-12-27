@@ -1,6 +1,9 @@
 import { LabPoint, CourseEntry } from '../core/types';
 import { UCUM_MAP } from '../core/constants';
+import { readLabInUnit } from '../core/labs-mapping';
+import { boundProvesSide } from '../core/lab-bound';
 import { PHARMA_LAB_MARKERS } from '../data/pharma-lab-marker-map';
+import { resolvePedAlias } from '../data/ped-alias-map';
 import { PHARMA_DB, PHARMA_CLASSES } from '../core/pharma-database';
 import { FEMALE_HORMONE_ULN, FEMALE_HORMONE_ULN_READ, FEMALE_LAB_BOUNDS, FT_STEPS, getLabNorm } from './lab-norms.engine';
 
@@ -134,6 +137,22 @@ function getDrugMarkerEffect(drugId: string, marker: string): { effect: 'up' | '
   return { effect: 'up', severity: 0.5 };
 }
 
+function canonicalCorrelationPhase(phase: string): string {
+  const p = String(phase || '').trim().toLowerCase();
+  if (p === 'course' || p === 'on_cycle' || p === 'on-cycle' || p === 'on_course' || p === 'on-course' || p === 'cycle') return 'on_cycle';
+  if (p === 'pct') return 'pct';
+  if (p === 'bridge' || p === 'cruise') return 'bridge';
+  if (p === 'post_pct' || p === 'post-pct' || p === 'postpct') return 'post_pct';
+  if (p === 'fertility' || p === 'fertility_pct' || p === 'fertility-pct') return 'fertility';
+  if (p === 'baseline' || p === 'base') return 'baseline';
+  if (p.includes('fertility')) return 'fertility';
+  if (p.includes('post_pct') || p.includes('post-pct')) return 'post_pct';
+  if (p.includes('bridge')) return 'bridge';
+  if (p.includes('pct')) return 'pct';
+  if (p.includes('course') || p.includes('on_cycle') || p.includes('on-cycle') || p.includes('cycle')) return 'on_cycle';
+  return p;
+}
+
 export function analyzeLabDrugCorrelation(
   labs: LabPoint[],
   course: CourseEntry[],
@@ -141,21 +160,26 @@ export function analyzeLabDrugCorrelation(
   sex?: 'male' | 'female'
 ): LabDrugAlert[] {
   const alerts: LabDrugAlert[] = [];
-  // Только активные по фазе: on_cycle — в курсе, pct — недавно оконченные, иначе все
+  const phase = canonicalCorrelationPhase(currentPhase);
+  // Только активные по фазе: on_cycle — в курсе, pct — недавно оконченные (до 4 нед.), иначе — незавершённые.
   const activeDrugs = course.filter(c => {
-    if (currentPhase === 'on_cycle') return c.endWeek >= 0 && c.startWeek <= 52;
-    if (currentPhase === 'pct') return c.endWeek >= -4;
-    return c.endWeek >= 0;
+    if (phase === 'on_cycle') return c.endWeek >= 0 && c.startWeek <= 52;
+    if (phase === 'pct') return c.endWeek >= -4;
+    return c.endWeek >= 0 && (c.startWeek ?? 0) <= 52;
   });
 
   Object.entries(UCUM_MAP).forEach(([marker, meta]) => {
     const markerLabs = labs.filter(l => l.code.toUpperCase() === marker.toUpperCase()).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     if (!markerLabs.length) return;
 
-    const latest = markerLabs[0].value;
+    const latestPoint = markerLabs[0];
+    // Единица записи может отличаться от единицы нормы каталога (`meta.prefUnit`):
+    // 30 нмоль/л тестостерона — это 865 нг/дл, а не «низко»; 15 г/дл HGB — 150 г/л.
+    const latest = readLabInUnit(marker, latestPoint.value, latestPoint.unit || '', meta.prefUnit || '');
+    if (latest === null) return; // величину пересчитать нечем — не судим (иначе ложный алерт)
     // На курсе — сужаем верхнюю границу для HCT/ALT/E2, в ПКТ — нижнюю для LH/TT
-    const isOnCycleCrit = currentPhase === 'on_cycle' && ['HCT','HGB','RBC','ALT','AST','E2','LDL','CHOL'].includes(marker);
-    const isPctCrit = currentPhase === 'pct' && ['LH','FSH','TT','FT','SHBG'].includes(marker);
+    const isOnCycleCrit = phase === 'on_cycle' && ['HCT','HGB','RBC','ALT','AST','E2','LDL','CHOL'].includes(marker);
+    const isPctCrit = phase === 'pct' && ['LH','FSH','TT','FT','SHBG'].includes(marker);
     // Ж4: женские верхние границы (без sex — прежняя мужская шкала байт-в-байт).
     const femaleUln = sex === 'female' ? FEMALE_LAB_ULN[marker] : undefined;
     const uln = (femaleUln ?? meta.uln) * (isOnCycleCrit ? 0.95 : 1);
@@ -168,18 +192,30 @@ export function analyzeLabDrugCorrelation(
 
     activeDrugs.forEach(d => {
       // Только явная связь из PHARMA_LAB_MARKERS — иначе засоряется причинность (любой ААС → любой маркер)
-      const markerList = PHARMA_LAB_MARKERS[d.substanceId];
+      const drugId = resolvePedAlias(d.substanceId || '');
+      const markerList = PHARMA_LAB_MARKERS[drugId] || PHARMA_LAB_MARKERS[d.substanceId];
       if (markerList && markerList.includes(marker)) {
         impactingDrugs.push(d.substanceId);
-        const ef = getDrugMarkerEffect(d.substanceId, marker);
+        const ef = getDrugMarkerEffect(drugId, marker);
         maxSeverity = Math.max(maxSeverity, ef.severity);
         effects.push(`${d.substanceId}:${ef.effect}`);
       }
     });
 
-    const isHigh = latest > uln;
-    const isLow = latest < lln;
-    const status = isHigh ? 'high' : isLow ? 'low' : 'normal';
+    // Граница бланка («<5», «>1000») доказывает только одну сторону; если сторону
+    // не доказала — вывода нет, а не зелёная норма или ложное отклонение.
+    let status: 'high' | 'low' | 'normal';
+    if (latestPoint.bound) {
+      const side = boundProvesSide(latestPoint.bound, latest, lln, uln);
+      if (!side) return;
+      status = side;
+    } else {
+      const isHigh = latest > uln;
+      const isLow = latest < lln;
+      status = isHigh ? 'high' : isLow ? 'low' : 'normal';
+    }
+    const isHigh = status === 'high';
+    const isLow = status === 'low';
 
     if (status !== 'normal') {
       let rec = 'Мониторинг и контроль динамики.';

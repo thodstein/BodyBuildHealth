@@ -62,7 +62,7 @@ export function runSupportUnified(state: CalculatorState): PlanResult {
     return {
       substances: [], dosages: {}, schedule: [], systems: {}, mechanisms: [],
       coveragePercent: 0, synergyComment: '', monitoring: [], specialInstructions: [],
-      riskDynamics: [], overallRiskBefore: 50, overallRiskAfter: 50,
+      riskDynamics: [], overallRiskBefore: 0, overallRiskAfter: 0, riskStatus: 'no_data',
       labFindings: [], labFlagOverrides: [], uncoveredMechanisms: [], coverageGaps: [], weekScale: 1,
       stackRecommendations: [], conflicts: [], riskBreakdown: {},
       dietCoverageNotes: [], dietCoverage: [],

@@ -22,12 +22,14 @@ vi.mock('../../../../core/data-link', () => ({
 }));
 
 let analyzeCalls = 0;
+let capturedArgs: any = null;
 vi.mock('../../../../engines/compliance-engine', async (importOriginal) => {
   const mod: any = await importOriginal();
   return {
     ...mod,
     analyzeWithCompliance: (args: any) => {
       analyzeCalls++;
+      capturedArgs = args;
       return mod.analyzeWithCompliance(args);
     },
   };
@@ -37,6 +39,8 @@ import { ComplianceDisplay } from '../../RiskScreen';
 
 afterEach(() => {
   cleanup();
+  delete (stableProfile.settings as any).health;
+  delete (stableProfile.settings as any).genetics;
 });
 
 describe('ComplianceDisplay auto-recalc', () => {
@@ -91,5 +95,15 @@ describe('ComplianceDisplay auto-recalc', () => {
     expect(txt).not.toContain('NaN');
     expect(txt).toContain('нет анализов');
     expect(txt).toContain('—');
+  });
+});
+
+describe('ComplianceDisplay: генетика из health.genetics', () => {
+  it('5. читает settings.health.genetics (схема), а не только старое settings.genetics', () => {
+    mockLabs = [{ code: 'ALT', name: 'ALT', value: 30, unit: 'U/L', date: '2026-08-01' }];
+    (stableProfile.settings as any).genetics = { MTHFR: 'TT' };
+    (stableProfile.settings as any).health = { genetics: { COMT: 'Val/Val', MTHFR: false } };
+    render(<ComplianceDisplay />);
+    expect(capturedArgs?.genetics).toEqual(['COMT']);
   });
 });

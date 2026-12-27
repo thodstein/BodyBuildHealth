@@ -13,6 +13,8 @@ import { localIsoDate, localIsoDateOffset } from '../core/local-date';
 import { boundProvesSide, type LabBound } from '../core/lab-bound';
 // Проход 161: нормы для вердикта дневника — из единственного резолвера.
 import { getLabNorm } from './lab-norms.engine';
+import { mapToUcumCode, readLabInUnit } from '../core/labs-mapping';
+import { ucumInfo } from '../core/constants';
 
 export interface LabDiaryEntry {
   date: string;           // YYYY-MM-DD
@@ -312,6 +314,29 @@ export function getLabDiarySummary(diary: LabDiaryEntry[], days: number = 30): {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
+function lookupDiaryNorm(
+  markerNorms: Record<string, { uln?: number; lln?: number }>,
+  code: string,
+): { uln?: number; lln?: number } {
+  if (!markerNorms) return {};
+  const raw = String(code || '');
+  if (markerNorms[raw]) return markerNorms[raw];
+  const upper = raw.toUpperCase();
+  if (markerNorms[upper]) return markerNorms[upper];
+  const canon = mapToUcumCode(raw);
+  if (markerNorms[canon]) return markerNorms[canon];
+  const canonUpper = canon.toUpperCase();
+  if (markerNorms[canonUpper]) return markerNorms[canonUpper];
+  const lower = raw.toLowerCase();
+  const hit = Object.keys(markerNorms).find((k) => k.trim().toLowerCase() === lower);
+  return hit ? markerNorms[hit] : {};
+}
+
+function diaryNormUnit(code: string): string {
+  const canon = mapToUcumCode(String(code || ''));
+  return getLabNorm(code)?.unit || getLabNorm(canon)?.unit || ucumInfo(canon)?.prefUnit || '';
+}
+
 /** Импортировать результаты из IndexedDB LabPoint[] в дневник */
 export function importLabsToDiary(
   labs: Array<{
@@ -342,23 +367,65 @@ export function importLabsToDiary(
       byDate.set(lab.date, { date: lab.date, markers: [], totalMarkers: 0, abnormalCount: 0 });
     }
     const day = byDate.get(lab.date)!;
-    const norm = markerNorms[lab.code] || {};
-    // Поддерживаем как двустороннюю пару бланка (`refLow` + `refHigh`), так и
-    // односторонние референсы РФ (`<41`, `<5.0`, `>1.0`). Перевёрнутый интервал отбрасывается.
+    const code = lab.code || '';
+    const norm = lookupDiaryNorm(markerNorms, code);
+    // Этап E7: пара бланка главнее каталога, но только если это реальная пара
+    // чисел (`refLow < refHigh`). Одна граница или перевёрнутый интервал не
+    // применяются — остаётся каталог (см. `lab-blank-mirror.test.ts`).
     const hasBlankLow = typeof lab.refLow === 'number' && Number.isFinite(lab.refLow);
     const hasBlankHigh = typeof lab.refHigh === 'number' && Number.isFinite(lab.refHigh);
     const blankPair = hasBlankLow && hasBlankHigh && (lab.refLow as number) < (lab.refHigh as number);
-    const blankSingle = (hasBlankLow && !hasBlankHigh) || (!hasBlankLow && hasBlankHigh);
-    const useBlank = blankPair || blankSingle;
-    const lln = blankPair ? lab.refLow : hasBlankLow ? lab.refLow : norm.lln;
-    const uln = blankPair ? lab.refHigh : hasBlankHigh ? lab.refHigh : norm.uln;
+    const hasCatalogNorm =
+      (norm.lln !== undefined && Number.isFinite(norm.lln)) ||
+      (norm.uln !== undefined && Number.isFinite(norm.uln));
+    let value = lab.value;
+    let unit = lab.unit || '';
+    let lln: number | undefined;
+    let uln: number | undefined;
     // Проход 142: вердикт «в норме» — только если он доказан (см. diaryRangeVerdict).
-    const inRange = diaryRangeVerdict(lab.value, lln, uln, lab.bound);
+    let inRange: boolean | undefined;
+
+    if (blankPair) {
+      // Пара бланка уже в единице записи — сравниваем как записано.
+      lln = lab.refLow;
+      uln = lab.refHigh;
+      inRange = diaryRangeVerdict(value, lln, uln, lab.bound);
+    } else if (hasCatalogNorm) {
+      // Канон единицы нормы — `prefUnit` каталога (`getLabNorm`), а значение в дневнике
+      // может быть в другой единице бланка: 90 мг/дл глюкозы — это 4.995 ммоль/л.
+      const targetUnit = diaryNormUnit(code);
+      let readValue = value;
+      let readUnit = unit;
+      let convertedOk = true;
+      if (unit && targetUnit) {
+        const read = readLabInUnit(code, value, unit, targetUnit);
+        if (read === null) convertedOk = false;
+        else {
+          readValue = read;
+          readUnit = targetUnit;
+        }
+      }
+      if (convertedOk) {
+        value = readValue;
+        unit = readUnit;
+        lln = norm.lln;
+        uln = norm.uln;
+        inRange = diaryRangeVerdict(value, lln, uln, lab.bound);
+      } else {
+        // Величину пересчитать нечем — норму не применяем, а не судим число в чужой шкале.
+        lln = undefined;
+        uln = undefined;
+        inRange = undefined;
+      }
+    } else {
+      inRange = diaryRangeVerdict(value, undefined, undefined, lab.bound);
+    }
+
     const marker: LabDiaryMarker = {
       code: lab.code, name: lab.name || lab.code,
-      value: lab.value, unit: lab.unit || '',
+      value, unit,
       lln, uln, bound: lab.bound, inRange,
-      normSource: useBlank ? 'blank' : 'catalog',
+      normSource: blankPair ? 'blank' : 'catalog',
       ...(lab.refSource ? { refSource: lab.refSource } : {}),
       ...(lab.rawValue !== undefined ? { rawValue: lab.rawValue } : {}),
       ...(lab.rawUnit ? { rawUnit: lab.rawUnit } : {}),
@@ -425,9 +492,10 @@ export function syncLabsToDiary(
   if (list.length > 0) {
     const markerNorms: Record<string, { uln?: number; lln?: number }> = {};
     for (const lab of list) {
-      const key = (lab.code || '').toUpperCase();
-      if (markerNorms[key]) continue;
-      const norm = getLabNorm(key, sex);
+      const key = (lab.code || '').trim().toUpperCase();
+      if (!key || markerNorms[key]) continue;
+      const canon = mapToUcumCode(key);
+      const norm = getLabNorm(key, sex) ?? getLabNorm(canon, sex);
       markerNorms[key] = norm ? { lln: norm.lln, uln: norm.uln } : { lln: undefined, uln: undefined };
     }
     importLabsToDiary(list, markerNorms);

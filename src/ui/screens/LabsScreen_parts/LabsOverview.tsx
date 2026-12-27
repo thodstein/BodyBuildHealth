@@ -2,6 +2,7 @@ import React from 'react';
 import type { LabPoint } from '../../../core/types';
 import { ruCount, RU_MARKERS } from '../../../engines/ru-plural';
 import { UCUM_MAP } from '../../../core/constants';
+import { normalizeLabMeasurement, readLabInUnit, convertToUnit, sameLabUnit } from '../../../core/labs-mapping';
 import { getLabNorm, FEMALE_LABS_TAB_NOTE } from '../../../engines/lab-norms.engine';
 import { labValueLabel } from '../../../core/lab-value-label';
 // Проход 164: граница бланка («>1000») — не «норма». Сторону отклонения
@@ -15,13 +16,38 @@ Object.entries(UCUM_MAP).forEach(([code, info]) => {
   LAB_RANGES[code] = { min: info.lln, max: info.uln, name: info.name, unit: info.prefUnit };
 });
 
+/**
+ * Число бланка в единице нормы (та же логика, что в строке результатов и
+ * computeMarkerDeviations): HGB 15 г/дл не сравнивается с 130–170 г/л,
+ * TT 20 нмоль/л — с 300–1000 нг/дл. null — величины разные или единица не
+ * читается: сравнения нет, запись уходит в «без вывода».
+ */
+function valueInCorridorUnit(lab: LabPoint, targetUnit?: string): number | null {
+  if (!Number.isFinite(lab.value)) return null;
+  const from = String(lab.unit || '').trim();
+  const to = String(targetUnit || '').trim();
+  if (!from || !to || sameLabUnit(from, to)) return lab.value;
+  const read = readLabInUnit(lab.code, lab.value, from, to);
+  if (read === null) return null;
+  // readLabInUnit отдаёт исходное число и для неразобранной единицы — для
+  // вердикта это не доказанный пересчёт.
+  const measured = normalizeLabMeasurement(lab.code, lab.value, from);
+  if (!sameLabUnit(measured.unit, from)) {
+    if (sameLabUnit(measured.unit, to)) return read;
+    return convertToUnit(lab.code, measured.value, measured.unit, to) === null ? null : read;
+  }
+  return convertToUnit(lab.code, lab.value, from, to) === null ? null : read;
+}
+
 function getLabStatus(lab: LabPoint, sex?: 'male' | 'female'): 'normal' | 'high' | 'low' | 'unknown' {
   const ref = labRef(lab, sex);
   if (!ref) return 'unknown';
+  const value = valueInCorridorUnit(lab, ref.unit);
+  if (value === null) return 'unknown';
   // Проход 164: сторону доказывает `boundProvesSide`; запись с границей, которая
   // сторону не доказала («>5» при верхней границе 400), — «без вывода», а не
   // «в норме»: истинное значение может быть и выше нормы.
-  const side = boundProvesSide(lab.bound as LabBound | undefined, lab.value, ref.low, ref.high);
+  const side = boundProvesSide(lab.bound as LabBound | undefined, value, ref.low, ref.high);
   if (side) return side;
   if (lab.bound) return 'unknown';
   return 'normal';

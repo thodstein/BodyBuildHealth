@@ -1156,8 +1156,10 @@ export const SupportScreen: React.FC<{
         monitoring: [],
         specialInstructions: [],
         riskDynamics: [],
-        overallRiskBefore: 50,
-        overallRiskAfter: 50,
+        // Честность: сбой расчёта — риск не рассчитан, а не выдуманные 50/50.
+        overallRiskBefore: 0,
+        overallRiskAfter: 0,
+        riskStatus: 'no_data',
         labFindings: [],
         labFlagOverrides: [],
         uncoveredMechanisms: [],
@@ -1371,14 +1373,15 @@ export const SupportScreen: React.FC<{
       } catch (e) {
         console.error('calculateSupportTZ in calcSupport threw:', e);
         tzResult = {
-          risk: { systems: [], overallRaw: 50, overallAfterSupport: 50, timestamp: new Date().toISOString() },
+          risk: { systems: [], overallRaw: 0, overallAfterSupport: 0, timestamp: new Date().toISOString() },
           schedule: [],
           selectedSubstances: [],
           synergyIdsUsed: [],
           titrationApplied: {},
           labDeltas: [],
-          overallRiskBefore: 50,
-          overallRiskAfter: 50,
+          overallRiskBefore: 0,
+          overallRiskAfter: 0,
+          riskStatus: 'no_data',
           contraindicationAlerts: [],
           negativeBlocks: [],
           comparisonBeforeAfter: [],
@@ -1554,6 +1557,9 @@ export const SupportScreen: React.FC<{
             riskAfterSupport: calcResultData.riskAfterSupport,
             systemSupport: calcResultData.systemSupport,
             subs: actualSubs,
+            // Процедуры (эритроцитаферез/флеботомия) — тот же контракт, что у Calc.mapper:
+            // без них вкладка «Риски»/карточка анализов теряли процедурное снижение HCT.
+            procedures: tzResult.procedures || [],
             riskStatus: tzResult.riskStatus,
             unmodeledDrugs: tzResult.unmodeledDrugs,
             // Тот же контракт полей, что пишет Calc.mapper: без unmappedSupport

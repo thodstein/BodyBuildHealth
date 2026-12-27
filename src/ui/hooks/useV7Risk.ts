@@ -11,10 +11,20 @@ import { courseDurationWeeks } from '../../engines/risk-course-duration';
 import { useDataLink } from '../../core/data-link';
 import { getGlobalNoLabs, getNoLabsSystems } from '../screens/LabsScreen';
 
+/** Стабильный ключ массива систем без анализов для useMemo-deps: getNoLabsSystems() возвращает новый массив на каждый вызов. */
+export function noLabSystemsStableKey(systems: readonly string[] | null | undefined): string {
+  return Array.isArray(systems) ? [...systems].sort().join('\u0000') : '';
+}
+
 export function useV7Risk(): { v7Result: V7RiskResult | null; legacyResult: RiskResult | null } {
   const linked = useDataLink();
   const globalNoLabs = getGlobalNoLabs();
-  const noLabSystems = getNoLabsSystems();
+  const noLabSystemsRaw = getNoLabsSystems();
+  const noLabSystemsKey = noLabSystemsStableKey(noLabSystemsRaw);
+  const noLabSystems = useMemo(
+    () => (Array.isArray(noLabSystemsRaw) ? noLabSystemsRaw : []),
+    [noLabSystemsKey]
+  );
 
   const v7Result = useMemo<V7RiskResult | null>(() => {
     if (!linked.profile) return null;

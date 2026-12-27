@@ -91,3 +91,19 @@ describe('RiskOverview support coverage', () => {
     expect(container.textContent).not.toContain('Механизмы риска');
   });
 });
+
+describe('RiskOverview section identity', () => {
+  it('6. Section не перемонтируется при перерисовке (компонент вынесен на модульный уровень)', () => {
+    const props = {
+      riskResult: mockResult({ cardio: 0.8 }),
+      globalNoLabs: false,
+      noLabsSystems: [],
+      labRiskContributions: null,
+    };
+    const { container, rerender } = render(<RiskOverview {...props} />);
+    const firstHeader = container.querySelector('.risk-overview button');
+    expect(firstHeader).not.toBeNull();
+    rerender(<RiskOverview {...props} />);
+    expect(container.querySelector('.risk-overview button')).toBe(firstHeader);
+  });
+});

@@ -18,7 +18,10 @@ describe('покрытие анализами в карточке «Анализ
 
   it('покрытие считается функцией модели, а не своей формулой', () => {
     const src = labsScreenSrc();
-    expect(src).toContain('riskLabCoverage(');
+    // Покрытие считает сам движок внутри buildTzInputCore (riskLabCoverage(labs)) —
+    // своей копии в экране нет.
+    expect(src).toContain('buildTzInputCore(');
+    expect(src).not.toContain('riskLabCoverage(');
     expect(src).toContain("from '../../engines/risk-engine-tz-spec'");
     // Прежняя формула доли рукописного списка: p / t4.length
     expect(src).not.toMatch(/\bp\s*\/\s*t4\b/);

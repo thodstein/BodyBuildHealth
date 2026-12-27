@@ -37,6 +37,24 @@ const SYSTEM_LABELS: Record<string, string> = {
   prostate: 'Простата', skin: 'Кожа'
 };
 
+const Section: React.FC<{
+  id: string;
+  icon: NativeIconName;
+  title: string;
+  open: boolean;
+  onToggle: (id: string) => void;
+  children: React.ReactNode;
+}> = ({ id, icon, title, open, onToggle, children }) => (
+  <div style={{ padding:0, overflow:'hidden', marginBottom:12, borderRadius: 'var(--ath-radius, 14px)', background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' }}>
+    <button onClick={() => onToggle(id)} aria-expanded={open} style={{ display:'flex', alignItems:'center', gap:10, width:'100%', minHeight:56, padding:'13px 14px', cursor:'pointer', textAlign:'left', background: open?'var(--surface-subtle, rgba(255,255,255,0.045))':'transparent', border:'none', color: 'var(--text, #f8fafc)', fontSize:14, fontWeight:800, borderBottom: open?'1px solid rgba(255,255,255,0.07)':'none' }}>
+      <span style={{ width:32, height:32, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', transition:'transform 0.2s', transform: open?'rotate(90deg)':'rotate(0deg)', flexShrink:0 }}><NativeIcon name="chevronRight" size={13} /></span>
+      <span style={{ display:'inline-flex', color: 'var(--text, #f8fafc)' }}><NativeIcon name={icon} size={17} /></span> {title}
+      <span style={{ marginLeft:'auto', fontSize:13, minWidth:32, height:32, display:'flex', alignItems:'center', justifyContent:'center', padding:'0 10px', borderRadius:999, background: open?'rgba(0,230,138,0.12)':'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', fontWeight:800 }}>{open?'−':'+'}</span>
+    </button>
+    {open && <div style={{ padding:'14px 12px 14px' }}>{children}</div>}
+  </div>
+);
+
 interface LabRiskContribution { systemContributions: Record<string, number>; totalRisk: number; }
 
 export const RiskOverview: React.FC<{
@@ -98,21 +116,10 @@ export const RiskOverview: React.FC<{
     return RECOMMENDATIONS_DB.filter(r => Object.values(sysMap).includes(r.recId)).slice(0, 6);
   }, [riskResult.systemBreakdown]);
 
-  const Section: React.FC<{ id: string; icon: NativeIconName; title: string; children: React.ReactNode; defaultOpen?: boolean }> = ({ id, icon, title, children }) => (
-    <div style={{ padding:0, overflow:'hidden', marginBottom:12, borderRadius: 'var(--ath-radius, 14px)', background:'var(--surface-1, #12161d)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', boxShadow: 'var(--ath-shadow-card, 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 24px rgba(0,0,0,0.28))' }}>
-      <button onClick={() => toggle(id)} aria-expanded={!!showSections[id]} style={{ display:'flex', alignItems:'center', gap:10, width:'100%', minHeight:56, padding:'13px 14px', cursor:'pointer', textAlign:'left', background: showSections[id]?'var(--surface-subtle, rgba(255,255,255,0.045))':'transparent', border:'none', color: 'var(--text, #f8fafc)', fontSize:14, fontWeight:800, borderBottom: showSections[id]?'1px solid rgba(255,255,255,0.07)':'none' }}>
-        <span style={{ width:32, height:32, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background:'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', transition:'transform 0.2s', transform: showSections[id]?'rotate(90deg)':'rotate(0deg)', flexShrink:0 }}><NativeIcon name="chevronRight" size={13} /></span>
-        <span style={{ display:'inline-flex', color: 'var(--text, #f8fafc)' }}><NativeIcon name={icon} size={17} /></span> {title}
-        <span style={{ marginLeft:'auto', fontSize:13, minWidth:32, height:32, display:'flex', alignItems:'center', justifyContent:'center', padding:'0 10px', borderRadius:999, background: showSections[id]?'rgba(0,230,138,0.12)':'var(--surface-2, #181d26)', border:'1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)', fontWeight:800 }}>{showSections[id]?'−':'+'}</span>
-      </button>
-      {showSections[id] && <div style={{ padding:'14px 12px 14px' }}>{children}</div>}
-    </div>
-  );
-
   return (
     <div className="risk-overview">
       {/* Overall Risk + Penalty — APK PRO */}
-      <Section id="overall" icon="chart" title="Общий риск">
+      <Section id="overall" icon="chart" title="Общий риск" open={!!showSections.overall} onToggle={toggle}>
         <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(100px, 1fr))', gap:8 }}>
           {[
             { label:'Raw', val:Math.round(overallRaw), color:getRiskColor(overallRaw) },
@@ -142,7 +149,7 @@ export const RiskOverview: React.FC<{
 
       {/* Dynamics */}
       {weeklyDynamics && (
-        <Section id="dynamics" icon="trendingDown" title="Динамика по неделям">
+        <Section id="dynamics" icon="trendingDown" title="Динамика по неделям" open={!!showSections.dynamics} onToggle={toggle}>
           <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:10 }}>
             <span style={{ fontSize:12, fontWeight:700, color: 'var(--text, #f8fafc)', whiteSpace:'nowrap' }}>
               {chartWeek != null ? `Неделя ${chartWeek+1}` : 'Все недели'}
@@ -158,7 +165,7 @@ export const RiskOverview: React.FC<{
       )}
 
       {/* System Risks */}
-      <Section id="systems" icon="heart" title="Риски по системам">
+      <Section id="systems" icon="heart" title="Риски по системам" open={!!showSections.systems} onToggle={toggle}>
         <div style={{ display:'grid', gap:8 }}>
           {ALL_RISK_SYSTEMS.map(sys => {
             const bd = riskResult.systemBreakdown[sys];
@@ -182,7 +189,7 @@ export const RiskOverview: React.FC<{
 
       {/* Key Risks */}
       {relevantRisks.length > 0 && (
-        <Section id="key" icon="zap" title="Ключевые риски">
+        <Section id="key" icon="zap" title="Ключевые риски" open={!!showSections.key} onToggle={toggle}>
           <div style={{ display:'grid', gap:8 }}>
             {relevantRisks.map((risk: any) => {
               const lc = risk.levels?.includes('HIGH') ? '#ef4444' : risk.levels?.includes('MEDIUM') ? '#eab308' : '#22c55e';
@@ -202,7 +209,7 @@ export const RiskOverview: React.FC<{
 
       {/* Sources */}
       {aggregatedRisk && (
-        <Section id="sources" icon="search" title="Источники рисков">
+        <Section id="sources" icon="search" title="Источники рисков" open={!!showSections.sources} onToggle={toggle}>
           <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:8 }}>
             {[
               { label:'💊 Фарма', val:Math.round(aggregatedRisk.pharma.overallNet) },
@@ -220,7 +227,7 @@ export const RiskOverview: React.FC<{
       )}
 
       {/* Support Coverage — How support reduces risk per system */}
-      <Section id="support_coverage" icon="shield" title="Снижение риска поддержкой">
+      <Section id="support_coverage" icon="shield" title="Снижение риска поддержкой" open={!!showSections.support_coverage} onToggle={toggle}>
         <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginBottom:8, lineHeight:1.5 }}>Доля снижённого риска по системам — не доля закрытых механизмов (она ниже)</div>
         {mechanismCoverage && mechanismCoverage.total > 0 && (
           <div style={{
@@ -262,7 +269,7 @@ export const RiskOverview: React.FC<{
 
       {/* Recommendations */}
       {!hideRecs && (
-      <Section id="recs" icon="check" title="Рекомендации">
+      <Section id="recs" icon="check" title="Рекомендации" open={!!showSections.recs} onToggle={toggle}>
         {recommendations.length > 0 ? (
           <div style={{ display:'grid', gap:8 }}>
             {recommendations.map((rec: any, i: number) => {
@@ -292,7 +299,7 @@ export const RiskOverview: React.FC<{
 
       {/* History */}
       {riskHistory && riskHistory.length > 0 && (
-        <Section id="history" icon="clock" title="История рисков">
+        <Section id="history" icon="clock" title="История рисков" open={!!showSections.history} onToggle={toggle}>
           <div style={{ display:'flex', alignItems:'flex-end', gap:4, height:80, padding:'0 4px' }}>
             {(() => { const arr = riskHistory.slice(-12); return arr.map((h, i) => (
               <div key={i} style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', alignItems:'center', gap:3 }}>
@@ -306,7 +313,7 @@ export const RiskOverview: React.FC<{
       )}
 
       {/* Drug Thresholds */}
-      <Section id="thresholds" icon="pill" title={sex === 'female' ? '♀ Пороги препаратов (женские)' : 'Пороги препаратов'}>
+      <Section id="thresholds" icon="pill" title={sex === 'female' ? '♀ Пороги препаратов (женские)' : 'Пороги препаратов'} open={!!showSections.thresholds} onToggle={toggle}>
         {sex === 'female' && femaleThresholds && femaleThresholds.length > 0 ? (
           <>
             <div data-female-thresholds="badge" style={{ fontSize:12, color: 'var(--text, #f8fafc)', marginBottom:10, lineHeight:1.5, padding:'10px 12px', borderRadius:12, background:'rgba(244,114,182,0.06)', border:'1px solid rgba(244,114,182,0.18)' }}>

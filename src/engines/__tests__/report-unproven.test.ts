@@ -145,8 +145,8 @@ describe('проход 154: копия, CSV и архив называют ве�
   const src = readFileSync(resolve(process.cwd(), 'src/ui/screens/LabsScreen.tsx'), 'utf8');
 
   it('вердикт берётся из единственного модуля отклонений, а не своей копией', () => {
-    expect(src).toContain('computeMarkerDeviations((labs || [])');
-    expect(src).toContain('for (const u of summary.unknown)');
+    expect(src).toContain('computeMarkerDeviations([lab], sex)');
+    expect(src).toContain('computeLabReportVerdicts(labs || [], profileSex');
     expect(src).not.toContain('const unknownCount = labRisks?.unknownCount');
   });
 
@@ -156,7 +156,7 @@ describe('проход 154: копия, CSV и архив называют ве�
   });
 
   it('архив хранит знак границы и вердикт записи', () => {
-    expect(src).toContain('bound: l.bound, verdict: labVerdict(l.code)');
+    expect(src).toContain('bound: l.bound, verdict: labVerdict(index)');
     expect(src).toContain('r.unprovenCount');
   });
 });

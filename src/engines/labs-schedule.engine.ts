@@ -1,5 +1,6 @@
 import { PHARMA_DB } from '../core/pharma-database';
 import { REQUIRED_LABS_PER_PHASE, REQUIRED_DIAGNOSTICS_PER_PHASE } from '../core/constants';
+import { resolvePedAlias } from '../data/ped-alias-map';
 import type { CourseEntry } from '../core/types';
 
 export interface LabScheduleItem {
@@ -26,7 +27,7 @@ export interface DrugLabTrigger {
 export const DRUG_LAB_TRIGGERS: DrugLabTrigger[] = [
   {
     substanceClass: 'oral_17aa',
-    substanceIds: ['methand', 'oxan', 'stan', 'trena', 'halo'],
+    substanceIds: ['methand', 'oxan', 'stan', 'trena', 'halo', 'anadrol', 'superdrol'],
     triggerPD: 'hepatotoxicity',
     pdThreshold: 1.5,
     extraLabs: ['ALT', 'AST', 'GGT', 'ALB', 'TP', 'BIL', 'DBIL', 'ALP'],
@@ -66,7 +67,7 @@ export const DRUG_LAB_TRIGGERS: DrugLabTrigger[] = [
   },
   {
     substanceClass: 'testosterone',
-    substanceIds: ['test_prop', 'test_enan', 'test_cyp', 'test_undec'],
+    substanceIds: ['test_prop', 'test_enan', 'test_cyp', 'test_undec', 'sustanon', 'test_susp'],
     triggerPD: 'hct_impact',
     pdThreshold: 3.0,
     extraLabs: ['HCT', 'HGB', 'RBC', 'PLT', 'WBC'],
@@ -76,7 +77,7 @@ export const DRUG_LAB_TRIGGERS: DrugLabTrigger[] = [
   },
   {
     substanceClass: 'testosterone',
-    substanceIds: ['test_prop', 'test_enan', 'test_cyp', 'test_undec'],
+    substanceIds: ['test_prop', 'test_enan', 'test_cyp', 'test_undec', 'sustanon', 'test_susp'],
     triggerPD: 'aromatization',
     pdThreshold: 0.8,
     extraLabs: ['E2', 'SHBG', 'PRL'],
@@ -86,7 +87,7 @@ export const DRUG_LAB_TRIGGERS: DrugLabTrigger[] = [
   },
   {
     substanceClass: 'testosterone',
-    substanceIds: ['test_prop', 'test_enan', 'test_cyp', 'test_undec'],
+    substanceIds: ['test_prop', 'test_enan', 'test_cyp', 'test_undec', 'sustanon', 'test_susp'],
     triggerPD: 'lipid_impact',
     pdThreshold: -0.2,
     extraLabs: ['LDL', 'HDL', 'TG'],
@@ -184,13 +185,15 @@ export interface PhaseLabScheduleInput {
 }
 
 export function getActiveDrugTriggers(courseEntries: CourseEntry[]): DrugLabTrigger[] {
-  const activeIds = new Set(courseEntries.map(c => c.substanceId));
+  // Алиасы (sustanon_250, winny, oxymetholone, dbol…) сводим к каноническим id
+  // pharma-db до сравнения со списками триггеров.
+  const activeIds = new Set(courseEntries.map(c => resolvePedAlias(c?.substanceId || '')));
   const triggered: DrugLabTrigger[] = [];
 
   for (const trigger of DRUG_LAB_TRIGGERS) {
-    const match = trigger.substanceIds.some(id => activeIds.has(id));
-    if (!match) continue;
-    const substance = PHARMA_DB[trigger.substanceIds.find(id => activeIds.has(id)) ?? ''];
+    const matchedId = trigger.substanceIds.find(id => activeIds.has(resolvePedAlias(id)));
+    if (!matchedId) continue;
+    const substance = PHARMA_DB[resolvePedAlias(matchedId)];
     if (!substance) {
       triggered.push(trigger);
       continue;

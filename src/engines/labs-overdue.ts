@@ -5,6 +5,8 @@
 
 import { REQUIRED_LABS_PER_PHASE } from '../core/constants';
 import { LAB_MARKER_MAP } from '../data/lab-marker-map';
+import { canonicalLabValues } from './lab-code-bridge';
+import { labValuesForEngine } from './support-plan/mapper-ctx';
 
 export type OverdueSystemId =
   | 'hepatic'
@@ -43,26 +45,10 @@ const SYSTEM_META: Record<OverdueSystemId, SystemMeta> = {
   inflammatory: { icon: '🔥', name: 'Воспаление',   color: '#f97316' },
 };
 
-const PANEL_KEYS = [
-  'panelBiochem', 'panelSex', 'panelHematology', 'panelThyroid',
-  'panelLipid', 'panelIron', 'panelVitamin', 'panelCardiac',
-  'panelCoagulation', 'panelInflammatory', 'panelAdrenal',
-  'panelMineral', 'panelTumor', 'panelUrinalysis',
-] as const;
-
-const MARKER_RENAME: Record<string, string> = {
-  'Total T': 'TESTOSTERONE', 'Free T': 'FREE_TESTOSTERONE', 'E2': 'ESTRADIOL',
-  'Bilirubin': 'BILIRUBIN', 'Uric acid': 'URIC_ACID', 'HCT': 'HEMATOCRIT',
-  'Hemoglobin': 'HEMOGLOBIN', 'Total Cholesterol': 'TOTAL_CHOLESTEROL',
-  'Triglycerides': 'TRIGLYCERIDES', 'T3 free': 'T3_FREE', 'T4 free': 'T4_FREE',
-  'Anti-TPO': 'ANTI_TPO', 'Anti-TG': 'ANTI_TG', 'Vitamin D (25-OH)': 'VITAMIN_D',
-  'Transferrin Sat': 'TRANSFERRIN_SAT', 'CK-MB': 'CK_MB', 'D-dimer': 'D_DIMER',
-  'IL-6': 'IL_6', 'TNF-alpha': 'TNF_ALPHA', 'DHEA-S': 'DHEA_S', '3a-ADG': '3A_ADG',
-  'PSA total': 'PSA_TOTAL', 'PSA free': 'PSA_FREE', 'CA-125': 'CA_125', 'Lp(a)': 'LP_A',
-};
-
 export interface LabSliceLike {
   date?: string;
+  /** Единицы бланка (как в LabSlice) — если есть, значение читается в них. */
+  units?: Record<string, Record<string, string>>;
   panelBiochem?: Record<string, string>;
   panelSex?: Record<string, string>;
   panelHematology?: Record<string, string>;
@@ -112,7 +98,7 @@ function resolvePhaseKey(phase?: string): keyof typeof REQUIRED_LABS_PER_PHASE {
   if (p === 'bridge') return 'bridge';
   if (p === 'pct') return 'pct';
   if (p === 'post_pct') return 'post_pct';
-  if (p === 'base' || p === 'trt') return 'baseline';
+  if (p === 'baseline' || p === 'base' || p === 'trt') return 'baseline';
   if (p.includes('fertility')) return 'fertility';
   return 'on_cycle';
 }
@@ -120,16 +106,15 @@ function resolvePhaseKey(phase?: string): keyof typeof REQUIRED_LABS_PER_PHASE {
 function extractSubmittedMarkers(fp: LabSliceLike | null | undefined): Set<string> {
   const out = new Set<string>();
   if (!fp) return out;
-  for (const pk of PANEL_KEYS) {
-    const panel = (fp as any)[pk] as Record<string, string> | undefined;
-    if (!panel) continue;
-    for (const [marker, val] of Object.entries(panel)) {
-      if (!val) continue;
-      const num = parseFloat(val);
-      if (isNaN(num)) continue;
-      const rename = MARKER_RENAME[marker] || marker.toUpperCase().replace(/\s+/g, '_');
-      out.add(rename);
-    }
+  // Имена полей бланка («HCT», «Hemoglobin», «Total T», «Glucose»…) читаем тем же
+  // путём, что расчёт и экран «Анализы»: `labFieldNumber` понимает «<5» и «5,2»,
+  // `readLabValue` — единицы, `labValuesForEngine` добавляет производные (HOMA/СКФ)
+  // и мост написаний к кодам склада/UCUM («HCT», «HGB», «TT», «GLU»…).
+  const values = labValuesForEngine(fp as any);
+  const canonical = canonicalLabValues(values);
+  for (const key of Object.keys(canonical)) {
+    out.add(key.toUpperCase());
+    out.add(key);
   }
   return out;
 }

@@ -144,7 +144,7 @@ export const WeeklyRiskChart: React.FC<Props> = ({ dynamics, selectedWeek, onWee
           {data.length > 0 ? `${data.length}` : ''}
         </span>
       </div>
-      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'0 2px', marginTop:2, minHeight:28 }}>
+      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'0 2px', marginTop:2, minHeight:44 }}>
         {data.slice(0, Math.min(7, data.length)).map((d, i) => {
           // NOTE: короткий курс (<7 нед): точка на каждую неделю. Раньше формула
           // round((len-1)*i/6) давала дубли (при 3 неделях — [0,0,1]) и последняя
@@ -154,8 +154,10 @@ export const WeeklyRiskChart: React.FC<Props> = ({ dynamics, selectedWeek, onWee
             <span key={i} role="button" tabIndex={0} aria-label={`Неделя ${data[idx] ? data[idx].week : idx + 1}`}
               onClick={() => { onWeekSelect(idx); setHoverWeek(null); }}
               onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onWeekSelect(idx); setHoverWeek(null); } }} style={{
-              width:10, height:10, borderRadius:'50%', cursor:'pointer', flexShrink:0,
-              background: safeWeek === idx ? 'var(--accent)' : 'rgba(255,255,255,0.12)',
+              width:44, height:44, borderRadius:'50%', cursor:'pointer', flexShrink:0,
+              background: safeWeek === idx
+                ? 'radial-gradient(circle, var(--accent) 0 5px, transparent 5.5px)'
+                : 'radial-gradient(circle, rgba(255,255,255,0.12) 0 5px, transparent 5.5px)',
               boxShadow: safeWeek === idx ? 'none' : 'none',
               transition:'all 0.2s',
             }} />

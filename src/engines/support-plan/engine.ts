@@ -35,8 +35,11 @@ import {
   LFT_ULN, LFT_STAGE_ULN, GGT_ULN, GGT_STAGE_ULN, CREATININE_ULN, HCT_STEPS,
   CREATININE_FLAG_STEP,
   LDL_FLAG_STEPS, TG_FLAG_STEPS, BILIRUBIN_FLAG_STEPS, HDL_LOW,
+  getLabNorm, FEMALE_HORMONE_ULN_READ,
 } from '../lab-norms.engine';
 import { localIsoDate } from '../../core/local-date';
+import { readFlatLabs, flatLabUnit } from '../lab-flat';
+import { labStorageCode } from '../../core/lab-storage-code';
 
 const AUTO_DOCTOR_ONLY = new Set([
   'warfarin', 'enoxaparin', 'sulodexide', 'lumbrokinase',
@@ -82,7 +85,11 @@ export function calculateSupportTZ(state: CalculatorState): CalculatorResult {
     // а 300 мМЕ/л (14 нг/мл) читались как 300 нг/мл — то есть как «подтверждён».
     const isFem = state.profile?.sex === 'female';
     const prlValue = labValuesForEngine(currentLabSlice(state.labs), state.profile?.sex, state.profile?.age)['PROLACTIN'];
-    const prlGateUln = isFem ? 30 : 25;
+    // Женский ВГН пролактина — канон резолвера норм (`FEMALE_HORMONE_ULN_READ.PRL.high`,
+    // 37.7 нг/мл), а не литерал 30: 33 нг/мл у женщины — норма, не гиперпролактинемия.
+    const prlGateUln = isFem
+      ? (getLabNorm('PRL', 'female')?.uln ?? FEMALE_HORMONE_ULN_READ.PRL.high)
+      : 25;
     const hasConfirmedPrl = prlValue !== undefined && prlValue > prlGateUln;
     if (!hasConfirmedPrl && !state.pharma.hasCaber) {
       used.add('cabergoline');
@@ -895,6 +902,7 @@ export function calculateSupportTZ(state: CalculatorState): CalculatorResult {
     const result: CalculatorResult = {
       risk: { systems: [], overallRaw, overallAfterSupport, timestamp: new Date().toISOString() },
       schedule, selectedSubstances: substances,
+      procedures: procedureIds.length > 0 ? procedureIds : undefined,
       jointSubs: jointSubs.length > 0 ? jointSubs : undefined,
       neuroSubs: neuroSubs.length > 0 ? neuroSubs : undefined,
       synergyIdsUsed: synergyIds,
@@ -959,11 +967,14 @@ export function calculateSupportTZ(state: CalculatorState): CalculatorResult {
     return result;
   } catch (err: any) {
     console.error('calculateSupportTZ error:', err);
+    // Честность: при сбое движка не показываем выдуманные 50% → 35% —
+    // риск не рассчитан (riskStatus='no_data'), причина в contraindicationAlerts/error.
     const fallback: CalculatorResult = {
-      risk: { systems: [], overallRaw: 50, overallAfterSupport: 35, timestamp: new Date().toISOString() },
+      risk: { systems: [], overallRaw: 0, overallAfterSupport: 0, timestamp: new Date().toISOString() },
       schedule: [], selectedSubstances: [],
       synergyIdsUsed: [], titrationApplied: {}, labDeltas: [],
-      overallRiskBefore: 50, overallRiskAfter: 35,
+      overallRiskBefore: 0, overallRiskAfter: 0,
+      riskStatus: 'no_data',
       contraindicationAlerts: [`Ошибка движка: ${err?.message || 'Неизвестная'}`],
       negativeBlocks: [],
       comparisonBeforeAfter: [],
@@ -1281,18 +1292,38 @@ export function hydrateState(): Partial<CalculatorState> {
         };
       }
       // ── Labs: из labs.summary → плоский record (адаптер) ──
+      // Сводка профиля хранит код склада и единицу (`{ value, unit, date }`), а
+      // движок читает коды в единицах расчёта (`flatLabUnit`): TT — нмоль/л, GLU —
+      // ммоль/л, HGB — г/л. Раньше единица отбрасывалась, и TT 600 нг/дл читался как
+      // 600 нмоль/л. Приводим записи тем же читателем плоского списка (`readFlatLabs`)
+      // и передаём каноническую единицу в `fullPanel.units`, чтобы `labSliceToValues`
+      // не угадывал её по величине (E2 500 пг/мл не превращался в 136).
       if (!result.labs && s.labs && s.labs.summary) {
         const summary = s.labs.summary || {};
-        const flatPanel: Record<string, string> = {};
+        const entries: Array<{ code: string; value: number; unit?: string }> = [];
         for (const [k, v] of Object.entries(summary)) {
-          if (v && typeof v === 'object' && (v as any).value != null) {
-            flatPanel[k] = String((v as any).value);
-          }
+          if (!v || typeof v !== 'object' || (v as any).value == null) continue;
+          const value = Number((v as any).value);
+          if (!Number.isFinite(value)) continue;
+          const rawUnit = (v as any).unit != null ? String((v as any).unit).trim() : '';
+          const code = labStorageCode(k) || k;
+          entries.push({ code, value, unit: rawUnit || undefined });
+        }
+        const flat = readFlatLabs(entries);
+        const flatPanel: Record<string, string> = {};
+        const panelUnits: Record<string, string> = {};
+        for (const [code, value] of Object.entries(flat.values)) {
+          flatPanel[code] = String(value);
+          const unit = flatLabUnit(code);
+          if (unit) panelUnits[code] = unit;
         }
         if (Object.keys(flatPanel).length > 0) {
           result.labs = {
             preCourse: null, midCourse: null, postPCT: null,
-            fullPanel: { panelBiochem: flatPanel } as any,
+            fullPanel: {
+              panelBiochem: flatPanel,
+              ...(Object.keys(panelUnits).length > 0 ? { units: { panelBiochem: panelUnits } } : {}),
+            } as any,
           };
         }
       }

@@ -13,9 +13,10 @@ import {
   CLINICAL_PATHOLOGIES, CLINICAL_MARKERS, COMPOUND_RISK_MAP, SYSTEM_GROUPS,
   type ClinicalPathology, type CompoundRiskMapping,
 } from '../data/clinical-pathology-db';
-import { ruAdjCount, RU_ADJ_CRITICAL_M, RU_ADJ_HIGH, RU_RISKS } from './ru-plural';
+import { ruAdjCount, ruForm, RU_ADJ_CRITICAL_M, RU_ADJ_HIGH, RU_RISKS } from './ru-plural';
 import { readLabInUnit } from '../core/labs-mapping';
 import { labStorageCode } from '../core/lab-storage-code';
+import { resolvePedAlias } from '../data/ped-alias-map';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Types
@@ -149,20 +150,59 @@ function stratify(pct: number): { status: string; alertLevel: number } {
 // Compound name normalization (match PHARMA_DB → COMPOUND_RISK_MAP)
 // ═══════════════════════════════════════════════════════════════════════════
 
+/**
+ * Канонические id PHARMA_DB → профиль COMPOUND_RISK_MAP.
+ * Явная таблица вместо подстрочных эвристик: `trena` — это туринабол
+ * (17α-орал), а не тренболон; `sustanon`/`test_susp` — тестостерон;
+ * `winny` (алиас → `stan`) — станозолол; `anadrol`/`superdrol`/`prim_enan`
+ * сохраняют прежние ближайшие профили (дианобол/метилтриенолон/мастерон).
+ * Столбцы профилей берутся из существующего COMPOUND_RISK_MAP без новых
+ * клинических записей.
+ */
+const CANONICAL_COMPOUND_PROFILE: Record<string, string> = {
+  // Тестостерон и смеси эфиров
+  test_prop: 'testosterone', test_enan: 'testosterone', test_cyp: 'testosterone',
+  test_undec: 'testosterone', test_susp: 'testosterone', sustanon: 'testosterone',
+  // Тренболоны
+  tren_acet: 'trenbolone', tren_enan: 'trenbolone', tren_hex: 'trenbolone',
+  // 19-нор (нандролон/трестолон)
+  npp: 'nandrolone', deca: 'nandrolone', trest_acet: 'nandrolone', trest_enan: 'nandrolone',
+  // Болденон
+  bold_undec: 'boldenone',
+  // Примоболан/метенолон — ближайший профиль (как и раньше: masteron)
+  prim_enan: 'masteron', methenolone_acetate: 'masteron',
+  // Дростанолон/провирон
+  drostanolone_prop: 'masteron', drostanolone_enan: 'masteron', mesterolone: 'masteron',
+  // 17α-оралы: trena = туринабол (17α-алкилированный орал, профиль dianabol, НЕ trenbolone)
+  methand: 'dianabol', trena: 'dianabol', anadrol: 'dianabol',
+  superdrol: 'methyltrienolone',
+  stan: 'stanozolol', oxan: 'oxandrolone', halo: 'halotestin',
+  // Гормон роста / пептиды / инсулин / IGF-1
+  hgh: 'growth_hormone',
+  ins_short: 'insulin', ins_long: 'insulin', ins_aspart: 'insulin', ins_detemir: 'insulin',
+  ghrp6: 'peptides_ghrp', ipamorelin: 'peptides_ghrp',
+  cjc1295: 'peptides_ghrh', mk677: 'peptides_ghrh',
+  igf1_lr3: 'igf1', igf1_des: 'igf1',
+};
+
 function normalizeCompoundName(name: string): string {
   if (!name) return '';
   const n = name.toLowerCase().trim();
   // Direct matches in COMPOUND_RISK_MAP
   if (COMPOUND_RISK_MAP[n]) return n;
-  // PHARMA_DB ester IDs → generic names
-  if (n.includes('test')) return 'testosterone';
-  if (n.includes('tren')) return 'trenbolone';
+  // Canonical PHARMA_DB id сначала через единый резолвер алиасов
+  const canonical = resolvePedAlias(name);
+  if (COMPOUND_RISK_MAP[canonical]) return canonical;
+  if (CANONICAL_COMPOUND_PROFILE[canonical]) return CANONICAL_COMPOUND_PROFILE[canonical];
+  // Free-text / легаси-имена, которых нет в alias-map (старые снапшоты)
+  if (n.includes('test') || n.includes('sust') || n.includes('omnadren')) return 'testosterone';
+  if (n.includes('tren') && !n.includes('trena') && !n.includes('turinabol')) return 'trenbolone';
   if (n === 'npp' || n === 'deca' || n.includes('nandrolone')) return 'nandrolone';
   if (n.includes('bold') || n === 'eq') return 'boldenone';
   if (n.includes('drostanolone') || n.includes('masteron')) return 'masteron';
   if (n.includes('prim') || n.includes('methenolone')) return 'masteron'; // closest match
   if (n === 'methand' || n.includes('dianabol') || n === 'dbol' || n === 'trena' || n.includes('turinabol')) return 'dianabol';
-  if (n.includes('stan') || n.includes('winstrol')) return 'stanozolol';
+  if (n.includes('stan') || n.includes('winstrol') || n.includes('winny')) return 'stanozolol';
   if (n.includes('oxan') || n.includes('anavar')) return 'oxandrolone';
   if (n.includes('anadrol') || n.includes('oxymetholone')) return 'dianabol'; // closest
   if (n === 'halo' || n.includes('halotestin') || n.includes('fluoxymesterone')) return 'halotestin';
@@ -378,17 +418,27 @@ export function analyzeClinicalRisks(input: ClinicalAnalysisInput): ClinicalAnal
   }
   const markersMissing = [...allLabMarkers].filter(m => !markerCodes.has(labStorageCode(m))).sort();
 
-  // Summary
+  // Summary: жёлтая зона (alertLevel 1, 20–50%) — тоже отклонение, а не «в норме».
   const criticalCount = results.filter(r => r.alertLevel >= 3).length;
   const highCount = results.filter(r => r.alertLevel === 2).length;
+  const yellowCount = results.filter(r => r.alertLevel === 1).length;
   const drugOnlyCount = results.filter(r => r.markersUsed.length === 0).length;
+  const unreadCount = markersUnread.length;
   const summary = criticalCount > 0
-    ? `🔴 ${ruAdjCount(criticalCount, RU_ADJ_CRITICAL_M, RU_RISKS)}, ${highCount} повышенных. ${drugOnlyCount > 0 ? `${drugOnlyCount} — оценка по препаратам (без анализов).` : ''} Требуется внимание.`
+    ? `🔴 ${ruAdjCount(criticalCount, RU_ADJ_CRITICAL_M, RU_RISKS)}, ${highCount} повышенных${yellowCount > 0 ? `, ${yellowCount} в жёлтой зоне` : ''}. ${drugOnlyCount > 0 ? `${drugOnlyCount} — оценка по препаратам (без анализов).` : ''} Требуется внимание.`
     : highCount > 0
-      ? `🟡 ${ruAdjCount(highCount, RU_ADJ_HIGH, RU_RISKS)}. ${drugOnlyCount > 0 ? `${drugOnlyCount} — по препаратам.` : ''} Рекомендуется коррекция.`
-      : drugOnlyCount > 0
-        ? `📋 ${drugOnlyCount} патологий оценено по препаратам. Сдайте анализы для точного прогноза.`
-        : `✅ Все показатели в норме.`;
+      ? `🟡 ${ruAdjCount(highCount, RU_ADJ_HIGH, RU_RISKS)}${yellowCount > 0 ? `, ${yellowCount} в жёлтой зоне` : ''}. ${drugOnlyCount > 0 ? `${drugOnlyCount} — по препаратам.` : ''} Рекомендуется коррекция.`
+      : yellowCount > 0
+        ? `🟡 Жёлтая зона (20–50%): ${yellowCount} ${ruForm(yellowCount, RU_RISKS)} — мониторинг.${drugOnlyCount > 0 ? ` ${drugOnlyCount} — по препаратам.` : ''}`
+        : drugOnlyCount > 0
+          ? `📋 ${drugOnlyCount} патологий оценено по препаратам. Сдайте анализы для точного прогноза.${unreadCount > 0 ? ` ${unreadCount} маркеров не прочитано.` : ''}`
+          : results.length === 0
+            ? (unreadCount > 0
+              ? `⚠️ ${unreadCount} маркеров не прочитано в единице реестра — оценка не выполнена.`
+              : '📋 Нет данных для оценки: сдайте анализы.')
+            : unreadCount > 0
+              ? `⚠️ Отклонений по прочитанным маркерам не выявлено, но ${unreadCount} маркеров не прочитано — оценка неполная.`
+              : `✅ Все показатели в норме.`;
 
   return {
     results,

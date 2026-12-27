@@ -4,6 +4,8 @@
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { RiskDetails } from '../RiskDetails';
 import type { RiskResult } from '../../../../core/types';
 
@@ -101,5 +103,13 @@ describe('RiskDetails expand-all', () => {
     expect(getAllByText('⚙️ Механизмы').length).toBe(1);
     fireEvent.click(getByLabelText('Печень'));
     expect(getAllByText('⚙️ Механизмы').length).toBe(2);
+  });
+});
+
+describe('RiskDetails: удалён мёртвый блок вкладчиков-препаратов', () => {
+  it('не читает несуществующее поле systems у PHARMA_DB (ветка всегда была пустой)', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/ui/screens/RiskScreen_parts/RiskDetails.tsx'), 'utf8');
+    expect(src).not.toContain('PHARMA_DB');
+    expect(src).not.toContain('.systems?.includes');
   });
 });

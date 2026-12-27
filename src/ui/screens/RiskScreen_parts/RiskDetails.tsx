@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { SYSTEM_MECHANISMS } from '../../../core/system-mechanisms';
 import { SYSTEM_INFO, SYSTEM_INFO_ALL, MECHANISM_INFO, SYSTEM_ORGANS } from '../../../core/risk-info';
-import { PHARMA_DB } from '../../../core/pharma-database';
 import { RISK_SYSTEMS, ALL_RISK_SYSTEMS } from '../../../core/constants';
 import type { RiskResult } from '../../../core/types';
 import { getRiskColor } from '../../../core/utils/risk-colors';
@@ -61,21 +60,6 @@ export const RiskDetails: React.FC<{
     }
     return g;
   }, []);
-
-  // Map system to contributing drugs
-  const contributorMap = React.useMemo(() => {
-    const map: Record<string, string[]> = {};
-    for (const sys of ALL_RISK_SYSTEMS) {
-      const bd = riskResult.systemBreakdown[sys];
-      if (!bd || bd.net <= 5) continue;
-      const drugs: string[] = [];
-      for (const [id, entry] of Object.entries(PHARMA_DB)) {
-        if ((entry as any).systems?.includes?.(sys)) drugs.push(id);
-      }
-      if (drugs.length > 0) map[sys] = drugs.slice(0, 5);
-    }
-    return map;
-  }, [riskResult.systemBreakdown]);
 
   const allOpen = CORE_SYSTEMS.every(s => expanded.has(s));
   return (
@@ -183,17 +167,6 @@ export const RiskDetails: React.FC<{
                   <div style={{ fontSize:12, color: 'var(--text, #f8fafc)', fontWeight:600, marginBottom:8 }}>
                     Лаб. вклад: {Math.round(labRiskContributions.systemContributions?.[coreSys] || 0)}%
                     {isSyntheticLab && <span style={{ marginLeft:6, color: 'var(--text, #f8fafc)', fontWeight:800 }}>⚠️ штраф</span>}
-                  </div>
-                )}
-
-                {/* Contributing drugs */}
-                {contributorMap[coreSys] && contributorMap[coreSys].length > 0 && (
-                  <div style={{ display:'flex', flexWrap:'wrap', gap:6, marginBottom:8 }}>
-                    {(contributorMap[coreSys] || []).map(id => (
-                      <span key={id} style={{ fontSize:11, fontWeight:700, padding:'5px 10px', borderRadius:999, background:'rgba(249,115,22,0.10)', border:'1px solid rgba(249,115,22,0.22)', color: 'var(--text, #f8fafc)' }}>
-                        {(PHARMA_DB as any)[id]?.name || id}
-                      </span>
-                    ))}
                   </div>
                 )}
 

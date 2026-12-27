@@ -10,6 +10,7 @@ import {
 } from './lab-norms.engine';
 import { phaseHormoneBand, phaseUnionBand, type CycleState } from './female-cycle-phase.engine';
 import { labMechanismIndex } from './lab-index-model';
+import { flatLabUnit } from './lab-flat';
 import { POTASSIUM_ACTION } from '../data/potassium-action-thresholds';
 
 export interface LabInterpretation {
@@ -404,7 +405,12 @@ function findLabPoint(labs: LabPoint[], code: string): LabRead | null {
   // поэтому без пересчёта «600 нг/дл» тестостерона читалось как 600 нмоль/л, а
   // пролактин «15 нг/мл» — как 15 мЕд/л. Проход 84: если единицу разобрать не
   // удалось, у E2 остаётся честный перевод пмоль/л.
-  const targetUnit = REFERENCE_RANGES[code]?.unit || '';
+  // Прогестерон (лютеиновая фаза) вне REFERENCE_RANGES, но его фазовая шкала —
+  // в нг/мл: без целевой единицы 10 нмоль/л (3.14 нг/мл) сравнивались с порогом 5
+  // как «норма» вместо низкого. Единица — из общего канона (`flatLabUnit`).
+  const targetUnit =
+    REFERENCE_RANGES[code]?.unit ||
+    (code === 'PROGESTERONE' || code === 'PROG' ? flatLabUnit(code) : '');
   const converted = convertToUnit(code, lab.value, lab.unit || '', targetUnit);
   const blank = { refLow: lab.refLow, refHigh: lab.refHigh, unit: lab.unit || '' };
   // Пересчёт единицы — умножение на положительный коэффициент: знак границы

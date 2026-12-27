@@ -8,7 +8,7 @@
  * посчитанный по ТЗ-таблице.
  */
 import { describe, it, expect, afterEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, fireEvent } from '@testing-library/react';
 import { TzRiskCard } from '../TzRiskCard';
 import type { TzSpecResult } from '../../../../engines/risk-engine-tz-spec';
 
@@ -108,5 +108,49 @@ describe('TzRiskCard: покрытие механизмов отдельно о�
   it('нет механизмов риска (например, no_data) — строки нет', () => {
     const { container } = render(<TzRiskCard tz={makeTz({ riskStatus: 'no_data' })} before={0} after={0} />);
     expect(container.textContent).not.toContain('Механизмы:');
+  });
+});
+
+describe('TzRiskCard: RSS-формула, доступность органа и цвет прогресса', () => {
+  const organ = (extra: Record<string, unknown> = {}) => ({
+    id: 'cardio', label: 'Сердце', name: 'Сердце', icon: '❤️',
+    maxRaw: 100, rawScore: 10, rawPercent: 10, afterScore: 5, afterPercent: 5, k_protect: 50,
+    mechanisms: [], ...extra,
+  });
+
+  it('формула называет агрегацию RSS (√Σp²), а не union', () => {
+    const { container } = render(<TzRiskCard tz={makeTz()} before={40} after={30} />);
+    expect(container.textContent).toContain('RSS (√Σp²)');
+    expect(container.textContent).not.toContain('union');
+  });
+
+  it('заголовок органа — <button type="button"> с aria-expanded и тач-зоной ≥44px', () => {
+    const { container } = render(
+      <TzRiskCard tz={makeTz({ organs: [organ() as any] })} before={40} after={10} />,
+    );
+    const btn = Array.from(container.querySelectorAll('button')).find((b) =>
+      (b.textContent || '').includes('Сердце'),
+    ) as HTMLButtonElement | undefined;
+    expect(btn).toBeTruthy();
+    expect(btn!.getAttribute('type')).toBe('button');
+    expect(btn!.getAttribute('aria-expanded')).toBe('false');
+    expect(parseFloat(btn!.style.minHeight)).toBeGreaterThanOrEqual(44);
+    fireEvent.click(btn!);
+    expect(btn!.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('полоса прогресса красится по шкале риска: высокий риск — красный, не всегда зелёный', () => {
+    const { container } = render(<TzRiskCard tz={makeTz()} before={90} after={80} />);
+    const bar = container.querySelector('[data-tz-risk-progress="after"]') as HTMLElement | null;
+    expect(bar).not.toBeNull();
+    expect(bar!.style.background).toMatch(/239,\s*68,\s*68|ef4444/i);
+    expect(bar!.style.background).not.toMatch(/34,\s*197,\s*94|22c55e/i);
+  });
+
+  it('низкий риск — зелёный (шкала 25/50/75)', () => {
+    const { container } = render(<TzRiskCard tz={makeTz()} before={20} after={10} />);
+    const bar = container.querySelector('[data-tz-risk-progress="after"]') as HTMLElement | null;
+    expect(bar).not.toBeNull();
+    expect(bar!.style.background).toMatch(/34,\s*197,\s*94|22c55e/i);
   });
 });

@@ -101,4 +101,24 @@ describe('MDSSRiskDisplay late data', () => {
       ).toBe('COMT_slow');
     });
   });
+
+  it('4. генетика из settings.health.genetics (схема профиля) подхватывается', async () => {
+    mockProfile = { settings: { health: { genetics: { COMT: 'Val/Val', MTHFR: false } } } };
+    const { container } = render(<MDSSRiskDisplay />);
+    runAnalysis(container);
+    await waitFor(() => {
+      expect(container.querySelector('input[type="text"]')).not.toBeNull();
+    });
+    expect(
+      (container.querySelector('input[type="text"]') as HTMLInputElement).value,
+    ).toBe('COMT');
+  });
+
+  it('5. без анализов не обещает консервативные значения и показывает предупреждение', () => {
+    const { container, getByText } = render(<MDSSRiskDisplay />);
+    expect(container.textContent).toContain('Нужны распознанные анализы — без них расчёт не выполняется.');
+    expect(container.textContent).not.toContain('консерватив');
+    fireEvent.click(getByText('Запустить один раз'));
+    expect(container.textContent).toContain('Нет данных для расчёта MDSS');
+  });
 });

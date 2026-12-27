@@ -52,7 +52,7 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
         <span style={{ width: 3, height: 14, borderRadius: 2, background: ACCENT, display: 'inline-block' }} />
         Интегральный риск
         <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', fontFamily: 'monospace', marginLeft: 'auto' }}>
-          R = &Sigma;(w &times; m &times; E &times; U &times; &Pi;(1&minus;k*)) &middot; union
+          R = Σ(w × m × E × U × Π(1−k*)) · RSS (√Σp²)
         </span>
       </div>
 
@@ -158,9 +158,9 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
       {/* ── Progress bar ── */}
       {!noData && (
       <div style={{ height: 6, background: 'var(--surface-2, #181d26)', borderRadius: 3, overflow: 'hidden', marginBottom: 8 }}>
-        <div style={{
+        <div data-tz-risk-progress="after" style={{
           height: '100%', borderRadius: 3,
-          background: `#22c55e`,
+          background: riskColor(after),
           width: `${Math.min(100, after)}%`,
           transition: 'width 0.6s ease',
         }} />
@@ -214,9 +214,9 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
             background: sc.bg,
           }}>
             {/* Header */}
-            <div onClick={() => setExpandedOrgan(isExpanded ? null : organ.id)} style={{
-              display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px',
-              cursor: 'pointer', userSelect: 'none',
+            <button type="button" aria-expanded={isExpanded} onClick={() => setExpandedOrgan(isExpanded ? null : organ.id)} style={{
+              display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', width: '100%', minHeight: 44,
+              cursor: 'pointer', userSelect: 'none', background: 'transparent', border: 'none', textAlign: 'left', color: 'inherit', font: 'inherit',
             }}>
               <span style={{ fontSize: 16 }}>{organ.icon}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -241,7 +241,7 @@ export const TzRiskCard: React.FC<Props> = ({ tz, before, after, peakWeek }) => 
               <span style={{ fontSize: 9, color:'rgba(255,255,255,0.72)', marginLeft: 1 }}>
                 {isExpanded ? '\u25B2' : '\u25BC'}
               </span>
-            </div>
+            </button>
 
             {/* Progress bar */}
             <div style={{ height: 2, background: 'rgba(0,0,0,0.2)', margin: '0 10px', borderRadius: 1, overflow: 'hidden' }}>

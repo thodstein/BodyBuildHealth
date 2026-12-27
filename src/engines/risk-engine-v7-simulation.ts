@@ -21,6 +21,8 @@ import {
   computeV7Matrix, type MatrixInput, type MatrixResult, LAB_REFERENCES,
 } from './risk-engine-v7-matrix';
 import { stazhChronicMultiplier } from './risk-engine-v7-extensions';
+import { PHARMA_DB } from '../core/pharma-database';
+import { resolvePedAlias } from '../data/ped-alias-map';
 
 // ============================================================
 // Default Receptor Parameters
@@ -106,12 +108,36 @@ export interface ReceptorSimulationResult {
   AKT: number[];  MAPK: number[];  mTOR: number[];  STAT: number[];
 }
 
+export interface ReceptorExposures {
+  AR: number[]; ER: number[]; IR: number[]; IGF1R: number[]; GHSR: number[];
+}
+
 export function simulateReceptorsAndSignaling(
   concentrations: number[],
   receptorParams: Record<string, ReceptorParams> = RECEPTOR_DEFAULTS,
   signalingParams: Record<string, SignalingParams> = SIGNALING_DEFAULTS
 ): ReceptorSimulationResult {
-  const T = concentrations.length;
+  // Совместимый вход «одна суммарная концентрация»: прежние фиксированные множители.
+  // В runTimeSeriesSimulation используется PD-взвешивание по веществам
+  // (simulateReceptorsFromExposures), чтобы нулевая аффинность не активировала рецептор.
+  return simulateReceptorsFromExposures({
+    AR: concentrations,
+    ER: concentrations.map((c) => c * 0.3),
+    IR: concentrations.map((c) => c * 0.05),
+    IGF1R: concentrations.map((c) => c * 0.1),
+    GHSR: concentrations.map((c) => c * 0.02),
+  }, receptorParams, signalingParams);
+}
+
+export function simulateReceptorsFromExposures(
+  exposures: ReceptorExposures,
+  receptorParams: Record<string, ReceptorParams> = RECEPTOR_DEFAULTS,
+  signalingParams: Record<string, SignalingParams> = SIGNALING_DEFAULTS
+): ReceptorSimulationResult {
+  const T = Math.max(
+    exposures.AR.length, exposures.ER.length, exposures.IR.length,
+    exposures.IGF1R.length, exposures.GHSR.length
+  );
   const AR_eff: number[] = [], ER_eff: number[] = [], IR_eff: number[] = [];
   const IGF1R_eff: number[] = [], GHSR_eff: number[] = [];
   const AKT: number[] = [], MAPK: number[] = [], mTOR: number[] = [], STAT: number[] = [];
@@ -120,12 +146,11 @@ export function simulateReceptorsAndSignaling(
   let aktVal = 0, mapkVal = 0, mtorVal = 0, statVal = 0;
 
   for (let t = 0; t < T; t++) {
-    const C = concentrations[t] ?? 0;
-    const AR_act = hillActivation(C, receptorParams.AR);
-    const ER_act = hillActivation(C * 0.3, receptorParams.ER);
-    const IR_act = hillActivation(C * 0.05, receptorParams.IR);
-    const IGF1R_act = hillActivation(C * 0.1, receptorParams.IGF1R);
-    const GHSR_act = hillActivation(C * 0.02, receptorParams.GHSR);
+    const AR_act = hillActivation(exposures.AR[t] ?? 0, receptorParams.AR);
+    const ER_act = hillActivation(exposures.ER[t] ?? 0, receptorParams.ER);
+    const IR_act = hillActivation(exposures.IR[t] ?? 0, receptorParams.IR);
+    const IGF1R_act = hillActivation(exposures.IGF1R[t] ?? 0, receptorParams.IGF1R);
+    const GHSR_act = hillActivation(exposures.GHSR[t] ?? 0, receptorParams.GHSR);
 
     AR_sens = stepSensitivity(AR_sens, AR_act, receptorParams.AR);
     ER_sens = stepSensitivity(ER_sens, ER_act, receptorParams.ER);
@@ -150,6 +175,57 @@ export function simulateReceptorsAndSignaling(
   }
 
   return { AR_eff, ER_eff, IR_eff, IGF1R_eff, GHSR_eff, AKT, MAPK, mTOR, STAT };
+}
+
+interface ReceptorAffinity { AR: number; ER: number; IR: number; IGF1R: number; GHSR: number; }
+
+/**
+ * Аффинности рецепторов одного вещества из канонической PHARMA_DB/pd:
+ * AR/ER — напрямую pd; IR — тот же pd.hct_impact*0.05, что в buildOrganInput;
+ * IGF1R — прямой агонист класса igf1 либо положительная часть pd.lipid_impact*0.1;
+ * GHSR — только GH-ось (gh/peptide_ghrh/peptide_ghrp), не любое вещество.
+ */
+function receptorAffinitiesFor(subId: string): ReceptorAffinity {
+  const sub = PHARMA_DB[resolvePedAlias(subId)] ?? PHARMA_DB[subId];
+  if (!sub) return { AR: 0, ER: 0, IR: 0, IGF1R: 0, GHSR: 0 };
+  const pd = (sub.pd ?? {}) as unknown as Record<string, number>;
+  const isGhAxis = sub.class === 'gh' || sub.class === 'peptide_ghrh' || sub.class === 'peptide_ghrp';
+  return {
+    AR: Math.max(0, pd.AR_affinity ?? 0),
+    ER: Math.max(0, pd.aromatization ?? 0),
+    IR: Math.max(0, (pd.hct_impact ?? 0) * 0.05),
+    IGF1R: sub.class === 'igf1' ? 1 : Math.max(0, (pd.lipid_impact ?? 0) * 0.1),
+    GHSR: isGhAxis ? 1 : 0,
+  };
+}
+
+function buildReceptorExposures(
+  pkResults: Record<string, PKSimulationResult>,
+  days: number
+): ReceptorExposures {
+  const exposures: ReceptorExposures = { AR: [], ER: [], IR: [], IGF1R: [], GHSR: [] };
+  const drugs = Object.entries(pkResults).map(([subId, result]) => ({
+    result,
+    aff: receptorAffinitiesFor(subId),
+  }));
+  for (let t = 0; t < days; t++) {
+    let ar = 0, er = 0, ir = 0, igf = 0, ghsr = 0;
+    for (const { result, aff } of drugs) {
+      const c = result.concentrations[t] ?? 0;
+      if (c <= 0) continue;
+      ar += c * aff.AR;
+      er += c * aff.ER;
+      ir += c * aff.IR;
+      igf += c * aff.IGF1R;
+      ghsr += c * aff.GHSR;
+    }
+    exposures.AR.push(ar);
+    exposures.ER.push(er);
+    exposures.IR.push(ir);
+    exposures.IGF1R.push(igf);
+    exposures.GHSR.push(ghsr);
+  }
+  return exposures;
 }
 
 // ============================================================
@@ -193,19 +269,15 @@ export function runTimeSeriesSimulation(
     pkTimeSeries[subId] = result.concentrations;
   }
 
-  // Receptor simulation using combined PK concentrations
+  // Receptor simulation: per-drug PK × PD-аффинности (PHARMA_DB), а не сумма
+  // концентраций с фиксированными множителями — иначе анастрозол/HGH/оксандролон
+  // действовали одинаково, а GHSR активировался не-GH веществами.
   let receptorTS: ReceptorSimulationResult | null = null;
-  const pkList = Object.values(pkResults);
-  if (pkList.length > 0) {
+  if (Object.keys(pkResults).length > 0) {
     // Только при реальных PK-данных: иначе массив нулей делал receptorTS
     // не-null и затирал organInput.AR_eff/ER_eff/… (фолбэк без PK не работал).
-    const combinedConc: number[] = [];
-    for (let t = 0; t < days; t++) {
-      let totalConc = 0;
-      for (const result of pkList) totalConc += result.concentrations[t] ?? 0;
-      combinedConc.push(totalConc);
-    }
-    receptorTS = simulateReceptorsAndSignaling(combinedConc);
+    const exposures = buildReceptorExposures(pkResults, days);
+    receptorTS = simulateReceptorsFromExposures(exposures);
   }
 
   // Organ weights for global risk (единая таблица V7_ORGAN_WEIGHTS)
@@ -223,9 +295,10 @@ export function runTimeSeriesSimulation(
     const erEff = receptorTS?.ER_eff[t] ?? organInput.ER_eff;
     const irEff = receptorTS?.IR_eff[t] ?? organInput.IR_eff;
     const igf1rEff = receptorTS?.IGF1R_eff[t] ?? organInput.IGF1R_eff;
+    const ghsrEff = receptorTS?.GHSR_eff[t] ?? organInput.GHSR_eff;
     const mTOR = receptorTS?.mTOR[t] ?? organInput.mTOR;
     const gh = organInput.C_GH;
-    const stat = receptorTS?.STAT[t] ?? organInput.STAT;
+    const stat = Math.max(receptorTS?.STAT[t] ?? 0, organInput.STAT);
 
     // Update drug concentrations
     const concsToday: Record<string, number> = {};
@@ -240,6 +313,7 @@ export function runTimeSeriesSimulation(
       ER_eff: erEff,
       IR_eff: irEff,
       IGF1R_eff: igf1rEff,
+      GHSR_eff: ghsrEff,
       mTOR: mTOR,
       C_GH: gh,
       STAT: stat,
