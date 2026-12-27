@@ -3,13 +3,17 @@
  * «Риски»: 5 блоков доказательного слоя (ССЗ-контекст, печень/FIB-4, почки
  * KDIGO 2024, гематокрит, HPG-ось) из `evaluateClinicalRiskScores`.
  *
- * Только отображение: никаких «процентов риска» и интерактивных действий.
- * Данные — из `useDataLink()` (`labs`, `profile.settings.personal.age/sex`,
+ * Результаты — только отображение; интерактивны ровно 2 селекта входов SCORE2
+ * (регион ESC 2021 и курение сейчас; САД — среднее за 7 дней из дневника АД,
+ * ОХС/ЛПВП — из анализов). Предпочтения пользователя — в localStorage
+ * `he_score2_prefs_v1`. Данные — из `useDataLink()` (`labs`,
+ * `profile.settings.personal.age/sex`, `profile.settings.lifestyle.smoke`,
  * `course`). Токены — CSS-переменные с фолбэками; на 390×844 карточки
  * переносятся в столбец (flex-wrap + minWidth: 0 + word-break).
  */
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useDataLink } from '../../../core/data-link';
+import { getAvgBp } from '../../../core/bp-hr-data';
 import {
   evaluateClinicalRiskScores,
   type ClinicalRiskBlock,
@@ -67,6 +71,97 @@ const CARD_STYLE: React.CSSProperties = {
 };
 
 const DIM_TEXT = 'var(--text-dim, rgba(248,250,252,0.68))';
+
+/* ── Входы SCORE2 (регион ESC 2021, курение сейчас) ── */
+
+type Score2Region = 'low' | 'moderate' | 'high' | 'very_high';
+
+interface Score2Prefs {
+  region?: Score2Region;
+  /** `null` — пользователь явно вернул «не указано», чтобы профиль не подставлялся обратно. */
+  smoker?: boolean | null;
+}
+
+const SCORE2_PREFS_KEY = 'he_score2_prefs_v1';
+const SCORE2_REGION_VALUES: readonly Score2Region[] = ['low', 'moderate', 'high', 'very_high'];
+
+function isScore2Region(value: unknown): value is Score2Region {
+  return typeof value === 'string' && (SCORE2_REGION_VALUES as readonly string[]).includes(value);
+}
+
+/** Разбор локальных предпочтений SCORE2: битый JSON/чужие типы → пустые предпочтения. */
+function parseScore2Prefs(raw: string | null): Score2Prefs {
+  if (!raw) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    // Битый JSON в localStorage — игнорируем сохранённые предпочтения, не роняем экран.
+    return {};
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+  const record = parsed as Record<string, unknown>;
+  const prefs: Score2Prefs = {};
+  if (isScore2Region(record.region)) prefs.region = record.region;
+  if (typeof record.smoker === 'boolean' || record.smoker === null) prefs.smoker = record.smoker;
+  return prefs;
+}
+
+/** Чтение предпочтений SCORE2 (localStorage недоступен → пусто, без догадок). */
+function readScore2Prefs(): Score2Prefs {
+  try {
+    return parseScore2Prefs(localStorage.getItem(SCORE2_PREFS_KEY));
+  } catch {
+    // localStorage недоступен (приватный режим/WebView) — работаем без сохранённых предпочтений.
+    return {};
+  }
+}
+
+/** Сохранение предпочтений SCORE2; сбой записи не ломает экран (выбор живёт в состоянии до перезагрузки). */
+function writeScore2Prefs(prefs: Score2Prefs): void {
+  try {
+    localStorage.setItem(SCORE2_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // Квота/запрет записи в localStorage — предпочтение действует только до перезагрузки экрана.
+  }
+}
+
+const SCORE2_FIELD_STYLE: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+  flex: '1 1 170px',
+  minWidth: 0,
+  fontSize: 12,
+  lineHeight: 1.4,
+  color: DIM_TEXT,
+};
+
+const SCORE2_SELECT_STYLE: React.CSSProperties = {
+  boxSizing: 'border-box',
+  width: '100%',
+  minWidth: 0,
+  minHeight: 44,
+  padding: '8px 10px',
+  borderRadius: 'var(--ath-radius, 14px)',
+  background: 'var(--surface-2, #181d26)',
+  color: 'var(--text, #f8fafc)',
+  border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+  fontSize: 13,
+  lineHeight: 1.3,
+};
+
+const SCORE2_HINT_STYLE: React.CSSProperties = {
+  flexBasis: '100%',
+  minWidth: 0,
+  display: 'grid',
+  gap: 2,
+  fontSize: 11,
+  lineHeight: 1.45,
+  color: DIM_TEXT,
+  overflowWrap: 'anywhere',
+  wordBreak: 'break-word',
+};
 
 const ClinicalRiskCard: React.FC<{ block: ClinicalRiskBlock }> = ({ block }) => {
   const palette = STATUS_PALETTE[block.status] ?? STATUS_PALETTE.unknown;
@@ -153,6 +248,46 @@ export const ClinicalRiskScores: React.FC = () => {
   const personal = linked?.profile?.settings?.personal;
   const age = typeof personal?.age === 'number' ? personal.age : undefined;
   const sex = personal?.sex === 'female' ? 'female' : personal?.sex === 'male' ? 'male' : undefined;
+  /** Профиль: только строгое `true` — дефолтный `false` не считается явным «не курю». */
+  const profileSmoke = linked?.profile?.settings?.lifestyle?.smoke === true;
+  /** Флаги профиля: диабет и установленные ССЗ — критерии исключения SCORE2 (ESC 2021). */
+  const health = linked?.profile?.settings?.health;
+  const diabetes = health?.contraindications?.diabetes === true;
+  const establishedCvd = health?.contraindications?.cvd === true || health?.previousCVD === true;
+
+  const [prefs, setPrefs] = useState<Score2Prefs>(readScore2Prefs);
+
+  const score2Region = prefs.region;
+  // `prefs.smoker === null` — пользователь явно снял выбор, профиль не подставляем обратно.
+  const smoker =
+    prefs.smoker === null ? undefined : prefs.smoker !== undefined ? prefs.smoker : profileSmoke ? true : undefined;
+  const smokerValue = smoker === true ? 'yes' : smoker === false ? 'no' : '';
+
+  const updatePrefs = (patch: Partial<Score2Prefs>): void => {
+    const next: Score2Prefs = { ...prefs, ...patch };
+    setPrefs(next);
+    writeScore2Prefs(next);
+  };
+
+  const onRegionChange = (raw: string): void => {
+    updatePrefs({ region: isScore2Region(raw) ? raw : undefined });
+  };
+
+  const onSmokerChange = (raw: string): void => {
+    updatePrefs({ smoker: raw === 'yes' ? true : raw === 'no' ? false : null });
+  };
+
+  /** САД для SCORE2 — среднее систолическое за 7 дней из дневника АД (localStorage). */
+  const sbp = useMemo(() => {
+    try {
+      const avg = getAvgBp(7);
+      const systolic = avg?.systolic;
+      return typeof systolic === 'number' && Number.isFinite(systolic) && systolic > 0 ? systolic : undefined;
+    } catch {
+      // Дневник АД недоступен/повреждён — считаем, что САД нет (не подставляем суррогат).
+      return undefined;
+    }
+  }, []);
 
   /** Вход движка курса — только `substanceId` (остальные поля строки не читаются). */
   const courseInput = useMemo(
@@ -161,8 +296,19 @@ export const ClinicalRiskScores: React.FC = () => {
   );
 
   const result = useMemo(
-    () => evaluateClinicalRiskScores({ labs, age, sex, course: courseInput }),
-    [labs, age, sex, courseInput],
+    () =>
+      evaluateClinicalRiskScores({
+        labs,
+        age,
+        sex,
+        course: courseInput,
+        smoker,
+        sbp,
+        score2Region,
+        diabetes,
+        establishedCvd,
+      }),
+    [labs, age, sex, courseInput, smoker, sbp, score2Region, diabetes, establishedCvd],
   );
 
   return (
@@ -213,6 +359,60 @@ export const ClinicalRiskScores: React.FC = () => {
       >
         {result.disclaimer}
       </p>
+
+      <div
+        data-score2-inputs=""
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'flex-end',
+          gap: '8px 10px',
+          minWidth: 0,
+          boxSizing: 'border-box',
+          padding: '10px 12px',
+          borderRadius: 'var(--ath-radius, 14px)',
+          background: 'var(--surface-2, #181d26)',
+          border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+        }}
+      >
+        <label style={SCORE2_FIELD_STYLE}>
+          Регион риска SCORE2 (ESC 2021)
+          <select
+            aria-label="Регион риска SCORE2"
+            value={score2Region ?? ''}
+            onChange={(e) => onRegionChange(e.target.value)}
+            style={SCORE2_SELECT_STYLE}
+          >
+            <option value="">не указан</option>
+            <option value="low">низкий</option>
+            <option value="moderate">умеренный</option>
+            <option value="high">высокий</option>
+            <option value="very_high">очень высокий</option>
+          </select>
+        </label>
+
+        <label style={SCORE2_FIELD_STYLE}>
+          Курение сейчас
+          <select
+            aria-label="Курение сейчас"
+            value={smokerValue}
+            onChange={(e) => onSmokerChange(e.target.value)}
+            style={SCORE2_SELECT_STYLE}
+          >
+            <option value="">не указано</option>
+            <option value="no">нет</option>
+            <option value="yes">да</option>
+          </select>
+        </label>
+
+        <div style={SCORE2_HINT_STYLE}>
+          <span>
+            САД — среднее АД за 7 дней (дневник АД); ОХС и ЛПВП — из анализов. SCORE2: 40–69 лет без ССЗ и диабета, не
+            валидирована у пользователей ААС.
+          </span>
+          <span data-score2-sbp="">{sbp !== undefined ? `САД: ${sbp} мм рт. ст.` : 'САД: нет данных'}</span>
+        </div>
+      </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 10, minWidth: 0 }}>
         {result.blocks.map((block) => (

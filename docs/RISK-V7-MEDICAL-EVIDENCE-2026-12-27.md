@@ -411,6 +411,8 @@ HR 0,96 (0,78–1,17), не хуже плацебо, но чаще фибрил�
 - PMID 40829106 — Blood Adv 2025 (KDIGO heat map, SCD cohort)
 - PMID 42868053 — Kidney360 2026 (Klinrisk external validation)
 - PMID 34120177 — Eur Heart J 2021;42:2439-2454 (SCORE2). DOI 10.1093/eurheartj/ehab309
+- PMID 34458905 — 2021 ESC Guidelines on cardiovascular disease prevention in clinical practice. Eur Heart J 2021;42:3227-3337. DOI 10.1093/eurheartj/ehab484 (категории риска SCORE2)
+- PMID 34120185 — SCORE2-OP risk prediction algorithms. Eur Heart J 2021;42:2455-2467. DOI 10.1093/eurheartj/ehab312 (70+; не встроен)
 - PMID 37947094 — Circulation 2023;148:1982-2000 (PREVENT). DOI 10.1161/CIR.0000000000001191
 - PMID 34971806 — Clin Gastroenterol Hepatol 2022;20(11) (FIB-4 accuracy). DOI 10.1016/j.cgh.2021.12.034
 - PMID 25569120 — BMJ 2015;350:g7594 (TRIPOD). DOI 10.1136/bmj.g7594
@@ -441,10 +443,23 @@ HR 0,96 (0,78–1,17), не хуже плацебо, но чаще фибрил�
 
 ### Phase 1 — клинический слой с проверяемыми шкалами
 - `src/engines/clinical-risk-scores.ts` — `evaluateClinicalRiskScores`: блоки
-  `cvd` (популяционные aHR Circulation 2025 + честное «SCORE2/PREVENT не
-  рассчитаны»; `ok` — только когда измерены все 5 факторов LDL/HDL/TG/GLU/HbA1c;
-  частичные данные без отклонений → «нет данных» со списком недостающих, при
-  отклонении — статус по отклонению), `hepatic` (FIB-4 через `calcFIB4`,
+  `cvd` (популяционные aHR Circulation 2025; **SCORE2 ESC 2021** считается при
+  наличии возраста 40–69, пола, статуса курения, САД, ОХС и ЛПВП (канонические
+  ммоль/л) и выбранного региона риска ESC (низкий/умеренный/высокий/очень
+  высокий) — коэффициенты Supplementary Material p. 9 Eur Heart J 2021;42:2439-2454
+  (PMID 34120177), сверены с 4 примерами из абстракта (5.9/14.0/4.2/13.7%,
+  тесты) и двумя независимыми открытыми реализациями (`RiskScorescvd`,
+  `score2pexa`); категории риска ESC 2021 — «низкий–умеренный» (<2.5% до 50 лет /
+  <5% 50–69), «высокий» (2.5–<7.5% / 5–<10%), «очень высокий» (≥7.5% / ≥10%)
+  (PMID 34458905); диабет и установленные ССЗ в профиле → «не рассчитана» с
+  причиной; архивные (`archived: true`) анализы не учитываются; без входов —
+  «SCORE2/PREVENT не рассчитаны» + причина; SCORE2-OP (70+, PMID 34120185) и
+  PREVENT не встроены; `ok` — только когда измерены все 5 факторов
+  LDL/HDL/TG/GLU/HbA1c; частичные данные без отклонений → «нет данных» со списком
+  недостающих (SCORE2 «низкий–умеренный» не делает блок «в норме»), при
+  отклонении — статус по отклонению; статус `cvd`: категория SCORE2
+  «низкий–умеренный» → ok, «высокий» → attention, «очень высокий» → high,
+  max(факторы, категория SCORE2)), `hepatic` (FIB-4 через `calcFIB4`,
   флаг 17α-орального ААС по канону `PHARMA_DB` class `oral_17aa` /
   `ORAL_17ALPHA_IDS` через `resolvePedAlias` — не-17α оралы и инъекции не
   флагуются), `renal` (eGFR `EGFR`/`ckdEpi2021` + UACR → heat-map KDIGO 2024),
@@ -458,7 +473,10 @@ HR 0,96 (0,78–1,17), не хуже плацебо, но чаще фибрил�
 - `src/ui/screens/RiskScreen_parts/ClinicalRiskScores.tsx` — карточки 5 блоков
   (`data-clinical-score`, `data-clinical-status`), дисклеймер
   `data-clinical-disclaimer`; подключён в `RiskScreen.tsx` на вкладках «Индекс
-  V7», «Клиника» и на лендинге Монте-Карло (над V7).
+  V7», «Клиника» и на лендинге Монте-Карло (над V7). Для SCORE2 — блок входов
+  `data-score2-inputs`: 2 селекта (регион риска ESC 2021, курение сейчас;
+  хранятся в localStorage `he_score2_prefs_v1`), САД — среднее за 7 дней из
+  дневника АД (`getAvgBp(7)`), ОХС/ЛПВП — из анализов.
 
 ### Phase 2 — внутренняя целостность V7 + модель-карта
 - `src/engines/risk-engine-v7-core.ts`: хроническое восстановление `rChronic·s`;

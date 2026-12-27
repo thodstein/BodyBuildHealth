@@ -9,17 +9,24 @@
  *  - KDIGO heat map G×A, пересчёт UACR мг/ммоль → мг/г, CKD-EPI 2021 фолбэк;
  *  - HCT по `HCT_THRESHOLDS`/`HCT_STEPS` для ♂/♀;
  *  - HPG-ось: TT/LH/FSH → вторичный/первичный паттерн;
+ *  - SCORE2 (ESC 2021, PMID 34120177): рабочие примеры абстракта, регионы,
+ *    границы категорий ESC 2021 (PMID 34458905), недоступность без NaN;
  *  - «нет данных» вместо «нормы», последняя запись по дате, без NaN/Infinity.
  */
 import { describe, expect, it } from 'vitest';
 import {
   CLINICAL_RISK_DISCLAIMER,
   CLINICAL_RISK_SOURCES,
+  SCORE2_CATEGORY_LABEL,
+  classifyScore2Category,
+  computeScore2,
   evaluateClinicalRiskScores,
   type ClinicalRiskBlock,
   type ClinicalRiskBlockId,
   type ClinicalRiskInput,
   type ClinicalRiskResult,
+  type Score2Category,
+  type Score2Region,
 } from '../clinical-risk-scores';
 import { calcFIB4 } from '../../core/metabolic-constants';
 
@@ -694,5 +701,540 @@ describe('clinical-risk-scores: последняя запись по дате и
     expect(blockOf(res, 'hepatic').status).toBe('unknown');
     expect(blockOf(res, 'renal').status).toBe('unknown');
     expect(blockOf(res, 'hematocrit').status).toBe('high');
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SCORE2 (ESC 2021): SCORE2 working group, Eur Heart J 2021;42(25):2439-2454,
+// PMID 34120177, DOI 10.1093/eurheartj/ehab309; категории — Visseren et al.,
+// 2021 ESC Guidelines, Eur Heart J 2021;42(34):3227-3337, PMID 34458905,
+// DOI 10.1093/eurheartj/ehab484.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('clinical-risk-scores: SCORE2 (computeScore2, рабочие примеры и регионы)', () => {
+  // Пример из абстракта: 50-летний курильщик, САД 140, ОХС 5.5, ЛПВП 1.3 ммоль/л.
+  const example = { age: 50, smoker: true, sbp: 140, totalChol: 5.5, hdl: 1.3 } as const;
+
+  it('4 рабочих примера из абстракта SCORE2 (точность ±0.05 п.п.) и категории ESC 2021', () => {
+    const cases: Array<['male' | 'female', Score2Region, number, Score2Category]> = [
+      ['male', 'low', 5.9, 'high'],
+      ['male', 'very_high', 14.0, 'very_high'],
+      ['female', 'low', 4.2, 'low_to_moderate'],
+      ['female', 'very_high', 13.7, 'very_high'],
+    ];
+    for (const [sex, region, expected, category] of cases) {
+      const res = computeScore2({ ...example, sex, region });
+      expect(res.status, `${sex}/${region}`).toBe('ok');
+      if (res.status !== 'ok') throw new Error('unreachable');
+      expect(Math.abs(res.riskPct - expected), `${sex}/${region}`).toBeLessThanOrEqual(0.05);
+      expect(res.riskPct, `${sex}/${region}`).toBe(expected);
+      expect(res.category, `${sex}/${region}`).toBe(category);
+      expect(JSON.stringify(res)).not.toMatch(/NaN|Infinity/);
+    }
+  });
+
+  it('все 8 пар пол×регион (таблица рекалибровки SCORE2) дают согласованные значения', () => {
+    const table: Record<'male' | 'female', Record<Score2Region, number>> = {
+      male: { low: 5.9, moderate: 7.6, high: 8.1, very_high: 14.0 },
+      female: { low: 4.2, moderate: 5.1, high: 6.9, very_high: 13.7 },
+    };
+    for (const sex of ['male', 'female'] as const) {
+      for (const region of ['low', 'moderate', 'high', 'very_high'] as const) {
+        const res = computeScore2({ ...example, sex, region });
+        expect(res.status, `${sex}/${region}`).toBe('ok');
+        if (res.status === 'ok') expect(res.riskPct, `${sex}/${region}`).toBe(table[sex][region]);
+      }
+    }
+  });
+
+  it('возраст 39 и 70 → unavailable с явной причиной (не missing); 40 и 69 считаются', () => {
+    const age39 = computeScore2({ ...example, sex: 'male', region: 'low', age: 39 });
+    expect(age39.status).toBe('unavailable');
+    if (age39.status === 'unavailable') {
+      expect(age39.missing).toEqual([]);
+      expect(age39.reason).toContain('40–69');
+      expect(age39.reason).not.toContain('SCORE2-OP');
+    }
+
+    const age70 = computeScore2({ ...example, sex: 'male', region: 'low', age: 70 });
+    expect(age70.status).toBe('unavailable');
+    if (age70.status === 'unavailable') {
+      expect(age70.missing).toEqual([]);
+      expect(age70.reason).toContain('70');
+      expect(age70.reason).toContain('SCORE2-OP');
+    }
+
+    const age69 = computeScore2({ ...example, sex: 'male', region: 'low', age: 69 });
+    expect(age69.status).toBe('ok');
+    if (age69.status === 'ok') {
+      expect(Number.isFinite(age69.riskPct)).toBe(true);
+      expect(age69.category).toBe('very_high');
+    }
+    expect(computeScore2({ ...example, sex: 'male', region: 'low', age: 40 }).status).toBe('ok');
+  });
+
+  it('без входов → unavailable, missing: русские подписи всех 7 полей в фиксированном порядке', () => {
+    const res = computeScore2({});
+    expect(res.status).toBe('unavailable');
+    if (res.status === 'unavailable') {
+      expect(res.missing).toEqual([
+        'возраст 40–69',
+        'пол',
+        'статус курения',
+        'САД',
+        'общий холестерин (ОХС)',
+        'ЛПВП',
+        'регион риска SCORE2',
+      ]);
+      expect(res.reason).toContain('нет данных');
+      for (const label of res.missing) expect(res.reason).toContain(label);
+    }
+  });
+
+  it('частичные пропуски: регион / курение / пол / САД / ОХС / ЛПВП', () => {
+    const cases: Array<[Parameters<typeof computeScore2>[0], string]> = [
+      [{ ...example, sex: 'male' }, 'регион риска SCORE2'],
+      [{ age: 50, sex: 'male', sbp: 140, totalChol: 5.5, hdl: 1.3, region: 'low' }, 'статус курения'],
+      [{ age: 50, smoker: true, sbp: 140, totalChol: 5.5, hdl: 1.3, region: 'low' }, 'пол'],
+      [{ age: 50, sex: 'male', smoker: true, totalChol: 5.5, hdl: 1.3, region: 'low' }, 'САД'],
+      [{ age: 50, sex: 'male', smoker: true, sbp: 140, hdl: 1.3, region: 'low' }, 'общий холестерин (ОХС)'],
+      [{ age: 50, sex: 'male', smoker: true, sbp: 140, totalChol: 5.5, region: 'low' }, 'ЛПВП'],
+    ];
+    for (const [input, label] of cases) {
+      const res = computeScore2(input);
+      expect(res.status, label).toBe('unavailable');
+      if (res.status === 'unavailable') {
+        expect(res.missing, label).toEqual([label]);
+        expect(res.reason, label).toContain(label);
+      }
+    }
+  });
+
+  it('САД вне 60–260 → unavailable с причиной; границы 60 и 260 считаются', () => {
+    for (const sbp of [59, 261, 0, -120]) {
+      const res = computeScore2({ ...example, sex: 'male', region: 'low', sbp });
+      expect(res.status, String(sbp)).toBe('unavailable');
+      if (res.status === 'unavailable') {
+        expect(res.missing, String(sbp)).toEqual([]);
+        expect(res.reason, String(sbp)).toContain('САД');
+        expect(res.reason, String(sbp)).toContain('60–260');
+      }
+    }
+    for (const sbp of [60, 260]) {
+      expect(computeScore2({ ...example, sex: 'male', region: 'low', sbp }).status, String(sbp)).toBe('ok');
+    }
+  });
+
+  it('ОХС/ЛПВП: нечисловые или ≤0 → missing; ОХС ≤ ЛПВП → unavailable с причиной', () => {
+    const invalidCases: Array<[Parameters<typeof computeScore2>[0], string]> = [
+      [{ ...example, sex: 'male', region: 'low', totalChol: 0 }, 'общий холестерин (ОХС)'],
+      [{ ...example, sex: 'male', region: 'low', totalChol: -3 }, 'общий холестерин (ОХС)'],
+      [{ ...example, sex: 'male', region: 'low', totalChol: Number.NaN }, 'общий холестерин (ОХС)'],
+      [{ ...example, sex: 'male', region: 'low', hdl: -1 }, 'ЛПВП'],
+      [{ ...example, sex: 'male', region: 'low', hdl: Number.POSITIVE_INFINITY }, 'ЛПВП'],
+    ];
+    for (const [input, label] of invalidCases) {
+      const res = computeScore2(input);
+      expect(res.status, label).toBe('unavailable');
+      if (res.status === 'unavailable') expect(res.missing, label).toEqual([label]);
+    }
+
+    for (const [totalChol, hdl] of [
+      [1.3, 1.3],
+      [1.0, 1.3],
+      [5.5, 5.5],
+    ]) {
+      const res = computeScore2({ ...example, sex: 'male', region: 'low', totalChol, hdl });
+      expect(res.status, `${totalChol}/${hdl}`).toBe('unavailable');
+      if (res.status === 'unavailable') {
+        expect(res.missing, `${totalChol}/${hdl}`).toEqual([]);
+        expect(res.reason, `${totalChol}/${hdl}`).toContain('ОХС');
+        expect(res.reason, `${totalChol}/${hdl}`).toContain('ЛПВП');
+      }
+    }
+  });
+
+  it('никогда не возвращает NaN/Infinity (включая крайние и битые входы)', () => {
+    const inputs: Array<Parameters<typeof computeScore2>[0]> = [
+      { ...example, sex: 'male', region: 'low', age: 69, sbp: 260, totalChol: 50, hdl: 0.1 },
+      { ...example, sex: 'female', region: 'very_high', age: 40, sbp: 60, totalChol: 0.2, hdl: 0.1 },
+      { ...example, sex: 'male', region: 'high', age: 55, sbp: 120, totalChol: 1000, hdl: 0.5 },
+      { ...example, sex: 'female', region: 'moderate', age: 65, sbp: 200, totalChol: 3, hdl: 2.9 },
+      {
+        age: Number.NaN,
+        sex: 'male',
+        smoker: false,
+        sbp: Number.NaN,
+        totalChol: Number.NaN,
+        hdl: Number.NaN,
+        region: 'low',
+      },
+    ];
+    for (const input of inputs) {
+      const res = computeScore2(input);
+      expect(JSON.stringify(res)).not.toMatch(/NaN|Infinity/);
+      if (res.status === 'ok') {
+        expect(Number.isFinite(res.riskPct)).toBe(true);
+        expect(res.riskPct).toBeGreaterThan(0);
+        expect(res.riskPct).toBeLessThanOrEqual(100);
+      } else {
+        expect(Array.isArray(res.missing)).toBe(true);
+        expect(res.reason.length).toBeGreaterThan(0);
+        expect(res.reason).not.toMatch(/NaN|Infinity/);
+      }
+    }
+  });
+
+  it('classifyScore2Category: границы ESC 2021 (низкий–умеренный / высокий / очень высокий)', () => {
+    // 50–69 лет: <5% низкий–умеренный, 5–<10% высокий, ≥10% очень высокий.
+    expect(classifyScore2Category(50, 4.9)).toBe('low_to_moderate');
+    expect(classifyScore2Category(50, 5.0)).toBe('high');
+    expect(classifyScore2Category(50, 9.9)).toBe('high');
+    expect(classifyScore2Category(50, 10.0)).toBe('very_high');
+    expect(classifyScore2Category(69, 5.0)).toBe('high');
+    // <50 лет: <2.5% низкий–умеренный, 2.5–<7.5% высокий, ≥7.5% очень высокий.
+    expect(classifyScore2Category(49, 2.4)).toBe('low_to_moderate');
+    expect(classifyScore2Category(49, 2.5)).toBe('high');
+    expect(classifyScore2Category(49, 7.4)).toBe('high');
+    expect(classifyScore2Category(49, 7.5)).toBe('very_high');
+    expect(classifyScore2Category(40, 2.5)).toBe('high');
+  });
+
+  it('границы категорий через computeScore2: 4.9 vs 5.0 (50 лет) и 7.4 vs 7.5 (<50 лет)', () => {
+    // 50 лет, ♂, low, не курит: 4.9% → низкий–умеренный; 5.0% → высокий.
+    expect(
+      computeScore2({ age: 50, sex: 'male', smoker: false, sbp: 160, totalChol: 6.0, hdl: 1.2, region: 'low' }),
+    ).toEqual({ status: 'ok', riskPct: 4.9, category: 'low_to_moderate' });
+    expect(
+      computeScore2({ age: 50, sex: 'male', smoker: false, sbp: 140, totalChol: 7.0, hdl: 1.0, region: 'low' }),
+    ).toEqual({ status: 'ok', riskPct: 5.0, category: 'high' });
+    // 49 лет, ♂, low, курит: 7.4% → высокий; 7.5% → очень высокий.
+    expect(
+      computeScore2({ age: 49, sex: 'male', smoker: true, sbp: 150, totalChol: 6.5, hdl: 1.3, region: 'low' }),
+    ).toEqual({ status: 'ok', riskPct: 7.4, category: 'high' });
+    expect(
+      computeScore2({ age: 49, sex: 'male', smoker: true, sbp: 140, totalChol: 7.0, hdl: 1.2, region: 'low' }),
+    ).toEqual({ status: 'ok', riskPct: 7.5, category: 'very_high' });
+  });
+});
+
+describe('clinical-risk-scores: cvd + SCORE2 (интеграция)', () => {
+  const score2Labs: Lab[] = [
+    { code: 'CHOL', value: 5.5, unit: 'mmol/L' },
+    { code: 'HDL', value: 1.3, unit: 'mmol/L' },
+  ];
+  const normalFactorLabs: Lab[] = [
+    { code: 'CHOL', value: 5.5, unit: 'mmol/L' },
+    { code: 'LDL', value: 2.5, unit: 'mmol/L' },
+    { code: 'HDL', value: 1.3, unit: 'mmol/L' },
+    { code: 'TG', value: 1.0, unit: 'mmol/L' },
+    { code: 'GLU', value: 5.0, unit: 'mmol/L' },
+    { code: 'HbA1c', value: 5.2, unit: '%' },
+  ];
+  // Низкий риск для ♀ 40 лет: CHOL 4.0, HDL 1.6, САД 110, не курит, регион low → 0.5%.
+  const lowBase = { age: 40, sex: 'female' as const, smoker: false, sbp: 110, score2Region: 'low' as const };
+  const lowLabs: Lab[] = [
+    { code: 'CHOL', value: 4.0, unit: 'mmol/L' },
+    { code: 'LDL', value: 2.5, unit: 'mmol/L' },
+    { code: 'HDL', value: 1.6, unit: 'mmol/L' },
+    { code: 'TG', value: 1.0, unit: 'mmol/L' },
+    { code: 'GLU', value: 5.0, unit: 'mmol/L' },
+    { code: 'HbA1c', value: 5.2, unit: '%' },
+  ];
+
+  it('рабочий пример ♂ 50 low: value «SCORE2 5.9% · высокий риск», входы + оговорка, статус attention', () => {
+    const cvd = blockOf(run(score2Labs, { age: 50, sex: 'male', smoker: true, sbp: 140, score2Region: 'low' }), 'cvd');
+    expect(cvd.value).toBe('SCORE2 5.9% · высокий риск');
+    expect(cvd.value?.startsWith('SCORE2 5.9%')).toBe(true);
+    expect(cvd.value).toContain('высокий риск');
+    // Факторы: только ЛПВП в норме, остальные не измерены → unknown уступает SCORE2 (high → attention).
+    expect(cvd.status).toBe('attention');
+
+    const details = cvd.details.join('\n');
+    expect(details).toContain('Входные данные SCORE2');
+    expect(details).toContain('возраст 50');
+    expect(details).toContain('пол ♂');
+    expect(details).toContain('курение да');
+    expect(details).toContain('САД 140 мм рт. ст.');
+    expect(details).toContain('ОХС 5.5 ммоль/л');
+    expect(details).toContain('ЛПВП 1.3 ммоль/л');
+    expect(details).toContain('регион риска низкий');
+    expect(details).toContain('SCORE2 — популяционная оценка ESC 2021');
+    expect(details).toContain('не валидирована у пользователей ААС');
+    expect(details).toContain('применима к 40–69 годам без ССЗ и диабета');
+    expect(details).toContain('PREVENT не встроен');
+    expect(details).not.toContain('SCORE2/PREVENT не рассчитаны');
+    expect(details).not.toContain('SCORE2 не рассчитан:');
+
+    expect(cvd.summary).toContain(
+      'SCORE2: 5.9% (высокий риск; не валидирована у пользователей ААС); PREVENT не встроен.',
+    );
+    expect(cvd.summary).not.toContain('SCORE2/PREVENT не рассчитаны');
+  });
+
+  it('♀ 50 very_high → «SCORE2 13.7% · очень высокий риск» (high); ♀ 50 low → «SCORE2 4.2% · низкий–умеренный риск» (статус unknown при неполных факторах)', () => {
+    const femaleVeryHigh = blockOf(
+      run(score2Labs, { age: 50, sex: 'female', smoker: true, sbp: 140, score2Region: 'very_high' }),
+      'cvd',
+    );
+    expect(femaleVeryHigh.value).toBe('SCORE2 13.7% · очень высокий риск');
+    expect(femaleVeryHigh.status).toBe('high');
+
+    const femaleLow = blockOf(
+      run(score2Labs, { age: 50, sex: 'female', smoker: true, sbp: 140, score2Region: 'low' }),
+      'cvd',
+    );
+    expect(femaleLow.value).toBe('SCORE2 4.2% · низкий–умеренный риск');
+    // Частичные факторы (unknown): низкий–умеренный SCORE2 не делает блок «в норме».
+    expect(femaleLow.status).toBe('unknown');
+  });
+
+  it('♂ 50 very_high → «SCORE2 14.0% · очень высокий риск» (high)', () => {
+    const cvd = blockOf(
+      run(score2Labs, { age: 50, sex: 'male', smoker: true, sbp: 140, score2Region: 'very_high' }),
+      'cvd',
+    );
+    expect(cvd.value).toBe('SCORE2 14.0% · очень высокий риск');
+    expect(cvd.status).toBe('high');
+  });
+
+  it('статус: все 5 нормальных факторов + SCORE2 низкий–умеренный → ok; высокий → attention; очень высокий → high', () => {
+    const low = blockOf(run(lowLabs, lowBase), 'cvd');
+    expect(low.value).toBe('SCORE2 0.5% · низкий–умеренный риск');
+    expect(low.status).toBe('ok');
+    expect(low.summary).toContain(
+      'SCORE2: 0.5% (низкий–умеренный риск; не валидирована у пользователей ААС); PREVENT не встроен.',
+    );
+
+    const moderate = blockOf(
+      run(normalFactorLabs, { age: 50, sex: 'male', smoker: true, sbp: 140, score2Region: 'low' }),
+      'cvd',
+    );
+    expect(moderate.value).toBe('SCORE2 5.9% · высокий риск');
+    expect(moderate.status).toBe('attention');
+
+    const high = blockOf(
+      run(normalFactorLabs, { age: 50, sex: 'male', smoker: true, sbp: 140, score2Region: 'very_high' }),
+      'cvd',
+    );
+    expect(high.value).toBe('SCORE2 14.0% · очень высокий риск');
+    expect(high.status).toBe('high');
+  });
+
+  it('статус: факторы attention/high не понижаются при SCORE2 низкий–умеренный (max)', () => {
+    const replaceLdl = (value: number): Lab[] => [
+      ...lowLabs.filter((l) => l.code !== 'LDL'),
+      { code: 'LDL', value, unit: 'mmol/L' },
+    ];
+    const attention = blockOf(run(replaceLdl(3.5), lowBase), 'cvd');
+    expect(attention.value).toBe('SCORE2 0.5% · низкий–умеренный риск');
+    expect(attention.status).toBe('attention');
+
+    const high = blockOf(run(replaceLdl(4.2), lowBase), 'cvd');
+    expect(high.value).toBe('SCORE2 0.5% · низкий–умеренный риск');
+    expect(high.status).toBe('high');
+  });
+
+  it('CHOL/ЛПВП в мг/дл пересчитываются каноном (212.7 / 50.3 мг/дл ≈ 5.5 / 1.3 ммоль/л) → 5.9%', () => {
+    const cvd = blockOf(
+      run(
+        [
+          { code: 'CHOL', value: 212.7, unit: 'mg/dL' },
+          { code: 'HDL', value: 50.3, unit: 'mg/dL' },
+        ],
+        { age: 50, sex: 'male', smoker: true, sbp: 140, score2Region: 'low' },
+      ),
+      'cvd',
+    );
+    expect(cvd.value).toBe('SCORE2 5.9% · высокий риск');
+    expect(cvd.status).toBe('attention');
+  });
+
+  it('SCORE2 не рассчитан (нет курения/САД/региона/ОХС/ЛПВП): прежний текст и статус + строка причины', () => {
+    const cvd = blockOf(run([], { age: 50, sex: 'male' }), 'cvd');
+    expect(cvd.value).toBe('SCORE2/PREVENT: нет данных');
+    expect(cvd.status).toBe('unknown');
+    expect(cvd.summary).toContain('SCORE2/PREVENT не рассчитаны.');
+
+    const details = cvd.details.join('\n');
+    expect(details).toContain('SCORE2 не рассчитан: нет данных (');
+    expect(details).toContain('статус курения');
+    expect(details).toContain('САД');
+    expect(details).toContain('общий холестерин (ОХС)');
+    expect(details).toContain('ЛПВП');
+    expect(details).toContain('регион риска SCORE2');
+    // Возраст и пол заданы — их в строке причины нет.
+    const reasonLine = cvd.details.find((d) => d.startsWith('SCORE2 не рассчитан:')) ?? '';
+    expect(reasonLine).toBe(
+      'SCORE2 не рассчитан: нет данных (статус курения, САД, общий холестерин (ОХС), ЛПВП, регион риска SCORE2).',
+    );
+  });
+
+  it('возраст 70 → причина SCORE2-OP; возраст 30 → вне диапазона 40–69', () => {
+    const age70 = blockOf(
+      run(score2Labs, { age: 70, sex: 'male', smoker: true, sbp: 140, score2Region: 'low' }),
+      'cvd',
+    );
+    expect(age70.value).toBe('SCORE2/PREVENT: нет данных');
+    expect(age70.status).toBe('unknown');
+    expect(age70.summary).toContain('SCORE2/PREVENT не рассчитаны.');
+    expect(age70.details.join('\n')).toContain(
+      'SCORE2 не рассчитан: возраст 70 — SCORE2-OP для 70 лет и старше не встроен.',
+    );
+
+    const age30 = blockOf(
+      run(score2Labs, { age: 30, sex: 'male', smoker: true, sbp: 140, score2Region: 'low' }),
+      'cvd',
+    );
+    expect(age30.value).toBe('SCORE2/PREVENT: нет данных');
+    expect(age30.details.join('\n')).toContain(
+      'SCORE2 не рассчитан: возраст 30 — SCORE2 применим только к возрасту 40–69 лет.',
+    );
+  });
+
+  it('САД 300 → причина вне диапазона 60–260, без процента в value', () => {
+    const cvd = blockOf(run(score2Labs, { age: 50, sex: 'male', smoker: true, sbp: 300, score2Region: 'low' }), 'cvd');
+    expect(cvd.value).toBe('SCORE2/PREVENT: нет данных');
+    expect(cvd.value).not.toContain('%');
+    expect(cvd.details.join('\n')).toContain(
+      'SCORE2 не рассчитан: САД 300 мм рт. ст. вне допустимого диапазона 60–260.',
+    );
+  });
+
+  it('факторы в норме, но нет данных для SCORE2 → статус по факторам остаётся ok', () => {
+    const cvd = blockOf(run(normalFactorLabs, { age: 50, sex: 'male' }), 'cvd');
+    expect(cvd.value).toBe('SCORE2/PREVENT: нет данных');
+    expect(cvd.status).toBe('ok');
+    expect(cvd.summary).toContain('факторы ССЗ-риска по канону в пределах нормы');
+    expect(cvd.summary).toContain('SCORE2/PREVENT не рассчитаны.');
+    const details = cvd.details.join('\n');
+    expect(details).toContain('SCORE2 не рассчитан: нет данных (');
+    expect(details).toContain('статус курения');
+    expect(details).toContain('САД');
+    expect(details).toContain('регион риска SCORE2');
+    expect(details).not.toContain('общий холестерин (ОХС)');
+  });
+
+  it('CVD_EVIDENCE: строка рекомендаций ESC 2021 (PMID 34458905, DOI 10.1093/eurheartj/ehab484) + прежние SCORE2/PREVENT', () => {
+    const ev = blockOf(run([]), 'cvd').evidence.join('\n');
+    expect(ev).toContain(
+      '2021 ESC Guidelines on cardiovascular disease prevention in clinical practice. Eur Heart J 2021;42:3227-3337. PMID 34458905. DOI 10.1093/eurheartj/ehab484 — категории риска SCORE2.',
+    );
+    expect(ev).toContain('PMID 34120177');
+    expect(ev).toContain('PMID 37947094');
+  });
+});
+
+describe('clinical-risk-scores: SCORE2 — критерии исключения, архивные анализы, источники', () => {
+  const example = {
+    age: 50,
+    sex: 'male' as const,
+    smoker: true,
+    sbp: 140,
+    totalChol: 5.5,
+    hdl: 1.3,
+    region: 'low' as const,
+  };
+  const fullLabs: Lab[] = [
+    { code: 'CHOL', value: 5.5, unit: 'mmol/L' },
+    { code: 'HDL', value: 1.3, unit: 'mmol/L' },
+  ];
+
+  it('диабет → unavailable с причиной (SCORE2-Diabetes не встроена), без процента', () => {
+    const res = computeScore2({ ...example, diabetes: true });
+    expect(res.status).toBe('unavailable');
+    if (res.status === 'unavailable') {
+      expect(res.missing).toEqual([]);
+      expect(res.reason).toContain('диабет');
+      expect(res.reason).toContain('SCORE2-Diabetes');
+    }
+    const cvd = blockOf(
+      run(fullLabs, {
+        age: 50,
+        sex: 'male',
+        smoker: true,
+        sbp: 140,
+        score2Region: 'low',
+        diabetes: true,
+      }),
+      'cvd',
+    );
+    expect(cvd.value).toBe('SCORE2/PREVENT: нет данных');
+    expect(cvd.details.join('\n')).toContain('SCORE2 не рассчитан: SCORE2 не применима при диабете');
+  });
+
+  it('установленные ССЗ → unavailable с причиной (модель первичной профилактики)', () => {
+    const res = computeScore2({ ...example, establishedCvd: true });
+    expect(res.status).toBe('unavailable');
+    if (res.status === 'unavailable') {
+      expect(res.reason).toContain('установленных ССЗ');
+      expect(res.reason).toContain('первичной профилактики');
+    }
+    const cvd = blockOf(
+      run(fullLabs, {
+        age: 50,
+        sex: 'male',
+        smoker: true,
+        sbp: 140,
+        score2Region: 'low',
+        establishedCvd: true,
+      }),
+      'cvd',
+    );
+    expect(cvd.value).toBe('SCORE2/PREVENT: нет данных');
+    expect(cvd.details.join('\n')).toContain('SCORE2 не рассчитан: SCORE2 не применима при установленных ССЗ');
+  });
+
+  it('архивная запись анализа (archived: true) не участвует в расчёте', () => {
+    const archivedNewer: Lab[] = [
+      { code: 'CHOL', value: 7.9, unit: 'mmol/L', date: '2026-12-20', archived: true },
+      { code: 'HDL', value: 0.7, unit: 'mmol/L', date: '2026-12-20', archived: true },
+      { code: 'CHOL', value: 5.5, unit: 'mmol/L', date: '2026-01-10' },
+      { code: 'HDL', value: 1.3, unit: 'mmol/L', date: '2026-01-10' },
+    ];
+    const cvd = blockOf(
+      run(archivedNewer, { age: 50, sex: 'male', smoker: true, sbp: 140, score2Region: 'low' }),
+      'cvd',
+    );
+    expect(cvd.value).toBe('SCORE2 5.9% · высокий риск');
+
+    // Только архивные записи → данных нет, SCORE2 не рассчитан.
+    const onlyArchived: Lab[] = [
+      { code: 'CHOL', value: 5.5, unit: 'mmol/L', date: '2026-12-20', archived: true },
+      { code: 'HDL', value: 1.3, unit: 'mmol/L', date: '2026-12-20', archived: true },
+    ];
+    const empty = blockOf(
+      run(onlyArchived, { age: 50, sex: 'male', smoker: true, sbp: 140, score2Region: 'low' }),
+      'cvd',
+    );
+    expect(empty.value).toBe('SCORE2/PREVENT: нет данных');
+  });
+
+  it('некорректные типы входа в рантайме (регион/курение/пол) → unavailable, не падение', () => {
+    const badRegion = computeScore2({ ...example, region: 'bogus' as unknown as 'low' });
+    expect(badRegion.status).toBe('unavailable');
+    if (badRegion.status === 'unavailable') expect(badRegion.reason).toContain('регион риска SCORE2');
+    const badSmoker = computeScore2({ ...example, smoker: 'yes' as unknown as boolean });
+    expect(badSmoker.status).toBe('unavailable');
+    if (badSmoker.status === 'unavailable') expect(badSmoker.reason).toContain('статус курения');
+    const badSex = computeScore2({ ...example, sex: 'other' as unknown as 'male' });
+    expect(badSex.status).toBe('unavailable');
+  });
+
+  it('CLINICAL_RISK_SOURCES содержит ESC 2021 guideline (PMID 34458905) и SCORE2-OP (PMID 34120185)', () => {
+    const joined = CLINICAL_RISK_SOURCES.join('\n');
+    expect(joined).toContain('34458905');
+    expect(joined).toContain('10.1093/eurheartj/ehab484');
+    expect(joined).toContain('34120185');
+    expect(joined).toContain('10.1093/eurheartj/ehab312');
+    expect(joined).toContain('категории риска SCORE2');
+  });
+
+  it('SCORE2_CATEGORY_LABEL: названия категорий по ESC 2021', () => {
+    expect(SCORE2_CATEGORY_LABEL).toEqual({
+      low_to_moderate: 'низкий–умеренный риск',
+      high: 'высокий риск',
+      very_high: 'очень высокий риск',
+    });
   });
 });

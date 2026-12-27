@@ -3,9 +3,13 @@
  * 5 карточек с data-clinical-score / data-clinical-status, дисклеймер,
  * evidence-строки; пустые анализы → «нет данных» (cvd всё равно показывает
  * популяционный контекст), нормальные → «в норме», unmount чистый.
+ * Входы SCORE2 (2 селекта: регион ESC и курение сейчас), САД из дневника АД
+ * (мок `getAvgBp`), персистентность prefs в localStorage `he_score2_prefs_v1`.
  */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 
 interface LinkedBox {
   labs: any[];
@@ -21,6 +25,9 @@ const linked: { current: LinkedBox } = {
   },
 };
 
+const bpAvg: { current: { systolic: number; diastolic: number; hr: number } | null } = { current: null };
+const bpThrow = { current: false };
+
 vi.mock('../../../../core/data-link', () => ({
   useDataLink: () => ({
     labs: linked.current.labs,
@@ -29,7 +36,16 @@ vi.mock('../../../../core/data-link', () => ({
   }),
 }));
 
+vi.mock('../../../../core/bp-hr-data', () => ({
+  getAvgBp: () => {
+    if (bpThrow.current) throw new Error('bp diary unavailable');
+    return bpAvg.current;
+  },
+}));
+
 import { ClinicalRiskScores, clinicalStatusLabel } from '../ClinicalRiskScores';
+
+const SCORE2_PREFS_KEY = 'he_score2_prefs_v1';
 
 const card = (container: HTMLElement, id: string): HTMLElement => {
   const el = container.querySelector(`[data-clinical-score="${id}"]`) as HTMLElement | null;
@@ -50,10 +66,14 @@ beforeEach(() => {
     course: [],
     profile: profile(50, 'male'),
   };
+  bpAvg.current = null;
+  bpThrow.current = false;
+  localStorage.removeItem(SCORE2_PREFS_KEY);
 });
 
 afterEach(() => {
   cleanup();
+  localStorage.removeItem(SCORE2_PREFS_KEY);
 });
 
 describe('ClinicalRiskScores: шапка и дисклеймер', () => {
@@ -69,8 +89,12 @@ describe('ClinicalRiskScores: шапка и дисклеймер', () => {
     expect(note!.textContent).toContain('не диагноз, не назначение и не замена врачу');
     expect(note!.textContent).toContain('У пользователей ААС валидированных прогнозных шкал нет');
 
-    // Только отображение: никаких интерактивных контролов.
-    expect(container.querySelector('button, select, input, textarea, a')).toBeNull();
+    // Результаты — только отображение: интерактивны ровно 2 селекта входов SCORE2.
+    const selects = container.querySelectorAll('select');
+    expect(selects).toHaveLength(2);
+    expect(container.querySelector('select[aria-label="Регион риска SCORE2"]')).not.toBeNull();
+    expect(container.querySelector('select[aria-label="Курение сейчас"]')).not.toBeNull();
+    expect(container.querySelector('button, input, textarea, a')).toBeNull();
   });
 
   it('clinicalStatusLabel: все 4 статуса', () => {
@@ -218,6 +242,250 @@ describe('ClinicalRiskScores: нормальные анализы → «в но�
     expect(card(container, 'renal').textContent).toContain('G1 · A1 · риск низкий');
     expect(card(container, 'hematocrit').textContent).toContain('45%');
     expect(card(container, 'hpg').textContent).toContain('тестостерон в пределах нормы (по канону)');
+  });
+});
+
+describe('ClinicalRiskScores: входы SCORE2 (регион ESC, курение, САД)', () => {
+  const regionSelect = (container: HTMLElement): HTMLSelectElement =>
+    container.querySelector('select[aria-label="Регион риска SCORE2"]') as HTMLSelectElement;
+  const smokerSelect = (container: HTMLElement): HTMLSelectElement =>
+    container.querySelector('select[aria-label="Курение сейчас"]') as HTMLSelectElement;
+
+  it('пустые prefs + lifestyle.smoke:false → SCORE2 не рассчитан, селекты «не указан»/«не указано»', () => {
+    linked.current = {
+      labs: [],
+      course: [],
+      profile: { settings: { personal: { age: 50, sex: 'male' }, lifestyle: { smoke: false } } },
+    };
+    const { container } = render(<ClinicalRiskScores />);
+    const inputs = container.querySelector('[data-score2-inputs]') as HTMLElement | null;
+    expect(inputs).not.toBeNull();
+    // Ряд входов — сразу после дисклеймера и до карточек.
+    expect(container.querySelector('[data-clinical-disclaimer]')!.nextElementSibling).toBe(inputs);
+    expect(inputs!.compareDocumentPosition(cards(container)[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    expect(regionSelect(container).value).toBe('');
+    expect(smokerSelect(container).value).toBe('');
+    expect(Array.from(regionSelect(container).options).map((o) => [o.value, o.textContent])).toEqual([
+      ['', 'не указан'],
+      ['low', 'низкий'],
+      ['moderate', 'умеренный'],
+      ['high', 'высокий'],
+      ['very_high', 'очень высокий'],
+    ]);
+    expect(Array.from(smokerSelect(container).options).map((o) => [o.value, o.textContent])).toEqual([
+      ['', 'не указано'],
+      ['no', 'нет'],
+      ['yes', 'да'],
+    ]);
+
+    expect(inputs!.textContent).toContain('САД — среднее АД за 7 дней (дневник АД); ОХС и ЛПВП — из анализов.');
+    expect(inputs!.textContent).toContain('40–69 лет без ССЗ и диабета, не валидирована у пользователей ААС.');
+    expect(inputs!.textContent).toContain('САД: нет данных');
+
+    const cvd = card(container, 'cvd');
+    expect(cvd.textContent).toContain('SCORE2/PREVENT: нет данных');
+    expect(cvd.textContent).not.toContain('SCORE2 5.9%');
+  });
+
+  it('lifestyle.smoke:true в профиле → селект курения «да»; регион не задан → SCORE2 не рассчитан', () => {
+    linked.current = {
+      labs: [],
+      course: [],
+      profile: { settings: { personal: { age: 50, sex: 'male' }, lifestyle: { smoke: true } } },
+    };
+    const { container } = render(<ClinicalRiskScores />);
+    expect(smokerSelect(container).value).toBe('yes');
+    expect(regionSelect(container).value).toBe('');
+    expect(card(container, 'cvd').textContent).toContain('SCORE2/PREVENT: нет данных');
+  });
+
+  it('50 ♂, ОХС 5.5 и ЛПВП 1.3 ммоль/л, САД 140: low + «да» → SCORE2 5.9% / высокий риск; very_high → ~14% / очень высокий риск', () => {
+    linked.current = {
+      labs: [
+        { code: 'CHOL', value: 5.5, unit: 'mmol/L', date: '2026-09-01' },
+        { code: 'HDL', value: 1.3, unit: 'mmol/L', date: '2026-09-01' },
+      ],
+      course: [],
+      profile: profile(50, 'male'),
+    };
+    bpAvg.current = { systolic: 140, diastolic: 90, hr: 70 };
+    const { container } = render(<ClinicalRiskScores />);
+    const inputs = container.querySelector('[data-score2-inputs]') as HTMLElement;
+    expect(inputs.textContent).toContain('САД: 140 мм рт. ст.');
+    expect(card(container, 'cvd').textContent).toContain('SCORE2/PREVENT: нет данных');
+
+    const region = regionSelect(container);
+    const smoker = smokerSelect(container);
+    fireEvent.change(region, { target: { value: 'low' } });
+    fireEvent.change(smoker, { target: { value: 'yes' } });
+
+    const cvdLow = card(container, 'cvd').textContent || '';
+    expect(cvdLow).toContain('SCORE2 5.9%');
+    expect(cvdLow).toContain('высокий риск');
+    expect(JSON.parse(localStorage.getItem(SCORE2_PREFS_KEY) || 'null')).toEqual({ region: 'low', smoker: true });
+
+    fireEvent.change(region, { target: { value: 'very_high' } });
+    const cvdHigh = card(container, 'cvd').textContent || '';
+    expect(cvdHigh).toMatch(/SCORE2 1[34]\.\d%/);
+    expect(cvdHigh).toContain('очень высокий риск');
+    expect(JSON.parse(localStorage.getItem(SCORE2_PREFS_KEY) || 'null')).toEqual({
+      region: 'very_high',
+      smoker: true,
+    });
+  });
+
+  it('выбор курения «нет» сохраняет smoker:false; регион и выбор читаются из localStorage после перемонтирования', () => {
+    linked.current = {
+      labs: [],
+      course: [],
+      profile: { settings: { personal: { age: 50, sex: 'male' }, lifestyle: { smoke: true } } },
+    };
+    const first = render(<ClinicalRiskScores />);
+    expect(smokerSelect(first.container).value).toBe('yes');
+    fireEvent.change(smokerSelect(first.container), { target: { value: 'no' } });
+    fireEvent.change(regionSelect(first.container), { target: { value: 'moderate' } });
+    expect(JSON.parse(localStorage.getItem(SCORE2_PREFS_KEY) || 'null')).toEqual({
+      region: 'moderate',
+      smoker: false,
+    });
+    first.unmount();
+
+    const second = render(<ClinicalRiskScores />);
+    expect(smokerSelect(second.container).value).toBe('no');
+    expect(regionSelect(second.container).value).toBe('moderate');
+  });
+
+  it('сброс курения в «не указано» сохраняет null и не подставляет профиль обратно', () => {
+    linked.current = {
+      labs: [
+        { code: 'CHOL', value: 5.5, unit: 'mmol/L', date: '2026-09-01' },
+        { code: 'HDL', value: 1.3, unit: 'mmol/L', date: '2026-09-01' },
+      ],
+      course: [],
+      profile: { settings: { personal: { age: 50, sex: 'male' }, lifestyle: { smoke: true } } },
+    };
+    bpAvg.current = { systolic: 140, diastolic: 90, hr: 70 };
+    const { container } = render(<ClinicalRiskScores />);
+    expect(smokerSelect(container).value).toBe('yes');
+    fireEvent.change(regionSelect(container), { target: { value: 'low' } });
+    expect(card(container, 'cvd').textContent).toContain('SCORE2 5.9%');
+
+    fireEvent.change(smokerSelect(container), { target: { value: '' } });
+    expect(smokerSelect(container).value).toBe('');
+    expect(JSON.parse(localStorage.getItem(SCORE2_PREFS_KEY) || 'null')).toEqual({ region: 'low', smoker: null });
+    expect(card(container, 'cvd').textContent).toContain('SCORE2/PREVENT: нет данных');
+    expect(card(container, 'cvd').textContent).not.toContain('SCORE2 5.9%');
+  });
+
+  it('битый JSON в localStorage he_score2_prefs_v1 игнорируется (селекты пустые)', () => {
+    localStorage.setItem(SCORE2_PREFS_KEY, '{not json');
+    const { container } = render(<ClinicalRiskScores />);
+    expect(regionSelect(container).value).toBe('');
+    expect(smokerSelect(container).value).toBe('');
+  });
+
+  it('getAvgBp бросает → «САД: нет данных», SCORE2 не рассчитан без падения', () => {
+    bpThrow.current = true;
+    linked.current = {
+      labs: [
+        { code: 'CHOL', value: 5.5, unit: 'mmol/L', date: '2026-09-01' },
+        { code: 'HDL', value: 1.3, unit: 'mmol/L', date: '2026-09-01' },
+      ],
+      course: [],
+      profile: profile(50, 'male'),
+    };
+    const { container } = render(<ClinicalRiskScores />);
+    expect(container.querySelector('[data-score2-sbp]')!.textContent).toBe('САД: нет данных');
+    fireEvent.change(regionSelect(container), { target: { value: 'low' } });
+    fireEvent.change(smokerSelect(container), { target: { value: 'yes' } });
+    expect(card(container, 'cvd').textContent).toContain('SCORE2/PREVENT: нет данных');
+    expect(card(container, 'cvd').textContent).not.toContain('SCORE2 5.9%');
+  });
+
+  it('САД вне диапазона 60–260 (мок 300) → SCORE2 не рассчитан, причина в карточке', () => {
+    linked.current = {
+      labs: [
+        { code: 'CHOL', value: 5.5, unit: 'mmol/L', date: '2026-09-01' },
+        { code: 'HDL', value: 1.3, unit: 'mmol/L', date: '2026-09-01' },
+      ],
+      course: [],
+      profile: profile(50, 'male'),
+    };
+    bpAvg.current = { systolic: 300, diastolic: 90, hr: 70 };
+    const { container } = render(<ClinicalRiskScores />);
+    fireEvent.change(regionSelect(container), { target: { value: 'low' } });
+    fireEvent.change(smokerSelect(container), { target: { value: 'yes' } });
+    const cvd = card(container, 'cvd');
+    expect(cvd.textContent).toContain('SCORE2/PREVENT: нет данных');
+    expect(cvd.textContent).not.toContain('SCORE2 5.9%');
+    expect(cvd.textContent).toContain('вне допустимого диапазона 60–260');
+  });
+
+  it('сохранённый smoker:null переживает перемонтирование (профиль smoke:true не подставляется)', () => {
+    localStorage.setItem(SCORE2_PREFS_KEY, JSON.stringify({ region: 'low', smoker: null }));
+    linked.current = {
+      labs: [
+        { code: 'CHOL', value: 5.5, unit: 'mmol/L', date: '2026-09-01' },
+        { code: 'HDL', value: 1.3, unit: 'mmol/L', date: '2026-09-01' },
+      ],
+      course: [],
+      profile: { settings: { personal: { age: 50, sex: 'male' }, lifestyle: { smoke: true } } },
+    };
+    bpAvg.current = { systolic: 140, diastolic: 90, hr: 70 };
+    const { container } = render(<ClinicalRiskScores />);
+    expect(smokerSelect(container).value).toBe('');
+    expect(regionSelect(container).value).toBe('low');
+    expect(card(container, 'cvd').textContent).toContain('SCORE2/PREVENT: нет данных');
+  });
+
+  it('диабет или установленные ССЗ в профиле → SCORE2 не рассчитывается (причина в карточке)', () => {
+    const labs = [
+      { code: 'CHOL', value: 5.5, unit: 'mmol/L', date: '2026-09-01' },
+      { code: 'HDL', value: 1.3, unit: 'mmol/L', date: '2026-09-01' },
+    ];
+    bpAvg.current = { systolic: 140, diastolic: 90, hr: 70 };
+    localStorage.setItem(SCORE2_PREFS_KEY, JSON.stringify({ region: 'low', smoker: true }));
+
+    linked.current = {
+      labs,
+      course: [],
+      profile: {
+        settings: {
+          personal: { age: 55, sex: 'male' },
+          lifestyle: { smoke: false },
+          health: { contraindications: { diabetes: true, cvd: false }, previousCVD: false },
+        },
+      },
+    };
+    const diabetes = render(<ClinicalRiskScores />);
+    expect(card(diabetes.container, 'cvd').textContent).toContain('SCORE2/PREVENT: нет данных');
+    expect(card(diabetes.container, 'cvd').textContent).toContain('при диабете');
+    diabetes.unmount();
+
+    linked.current = {
+      labs,
+      course: [],
+      profile: {
+        settings: {
+          personal: { age: 55, sex: 'male' },
+          lifestyle: { smoke: false },
+          health: { contraindications: { diabetes: false, cvd: false }, previousCVD: true },
+        },
+      },
+    };
+    const cvdHist = render(<ClinicalRiskScores />);
+    expect(card(cvdHist.container, 'cvd').textContent).toContain('SCORE2/PREVENT: нет данных');
+    expect(card(cvdHist.container, 'cvd').textContent).toContain('при установленных ССЗ');
+  });
+
+  it('источник: селекты SCORE2 minHeight 44, aria-label совпадает с видимой подписью', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/ui/screens/RiskScreen_parts/ClinicalRiskScores.tsx'), 'utf8');
+    expect(src).toMatch(/SCORE2_SELECT_STYLE[\s\S]*?minHeight:\s*44/);
+    expect(src).toContain('aria-label="Регион риска SCORE2"');
+    expect(src).toContain('aria-label="Курение сейчас"');
+    expect(src).not.toContain('Курение для SCORE2');
+    expect(src).toContain('SCORE2: 40–69 лет без ССЗ и диабета');
   });
 });
 
