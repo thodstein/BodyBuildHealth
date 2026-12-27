@@ -162,9 +162,21 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
         if !main_tsx.contains("if (platform === 'desktop')") {
             ctx.fail("src/main.tsx: styles-desktop.css не под гейтом platform === 'desktop'");
         }
+        if !main_tsx.contains("import('./core/desktop-shell')") {
+            ctx.fail("src/main.tsx: нет динамического import('./core/desktop-shell')");
+        }
+        if main_tsx.contains("from './core/desktop-shell'")
+            || main_tsx.contains("import './core/desktop-shell'")
+        {
+            ctx.fail("src/main.tsx: desktop-shell импортирован статически (попадёт в APK/iOS/web)");
+        }
     }
 
     for (rel, label) in [
+        (
+            "src/core/desktop-shell.ts",
+            "Windows-оболочка сворачиваемой навигации",
+        ),
         ("src/styles-desktop.css", "desktop-стили экранов"),
         ("desktop/main.cjs", "main-процесс Electron"),
         ("desktop/preload.cjs", "preload с мостом window.heDesktop"),
@@ -193,6 +205,8 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "he:schedule-recurring-notification",
             "he:print-html",
             "he:download-update",
+            "he:toggle-nav",
+            "CmdOrCtrl+B",
             "setPermissionRequestHandler",
         ] {
             if !main_js.contains(needle) {
@@ -216,6 +230,7 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "scheduleRecurringNotification",
             "downloadAndInstallUpdate",
             "onCheckUpdates",
+            "onToggleNav",
         ] {
             if !preload.contains(needle) {
                 ctx.fail(format!("desktop/preload.cjs: нет «{needle}»"));
@@ -455,6 +470,7 @@ mod tests {
             ".github/workflows/windows-build.yml",
             "src/styles-desktop.css",
             "src/main.tsx",
+            "src/core/desktop-shell.ts",
             "desktop/main.cjs",
             "desktop/preload.cjs",
             "desktop/schedule.cjs",
@@ -533,6 +549,26 @@ mod tests {
         assert!(
             fails.iter().any(|f| f.contains("статически")),
             "expected static import failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn desktop_shell_static_import_fails() {
+        let dir = windows_fixture();
+        let main = dir.join("src/main.tsx");
+        let text = fs::read_to_string(&main).expect("read");
+        fs::write(
+            main,
+            format!("{text}\nimport {{ initDesktopShell }} from './core/desktop-shell';\n"),
+        )
+        .expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails
+                .iter()
+                .any(|f| f.contains("desktop-shell импортирован статически")),
+            "expected static desktop-shell import failure, got {fails:#?}"
         );
     }
 

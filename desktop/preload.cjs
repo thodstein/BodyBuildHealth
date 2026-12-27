@@ -90,4 +90,5 @@ contextBridge.exposeInMainWorld('heDesktop', {
   downloadAndInstallUpdate: (url) => ipcRenderer.invoke('he:download-update', { url: String(url ?? '') }),
   onUpdateProgress: (callback) => subscribe('he:update-progress', callback),
   onCheckUpdates: (callback) => subscribe('he:menu-check-updates', callback),
+  onToggleNav: (callback) => subscribe('he:toggle-nav', callback),
 });

@@ -10,6 +10,7 @@ import {
   desktopInfoSync,
   desktopNotify,
   desktopOnCheckUpdates,
+  desktopOnToggleNav,
   desktopOnUpdateProgress,
   desktopPrintHtml,
   desktopSaveBinaryFile,
@@ -57,6 +58,7 @@ function installDesktopApi(overrides: Record<string, unknown> = {}) {
     downloadAndInstallUpdate: vi.fn(async () => ({ ok: true, path: 'C:/tmp/setup.exe' })),
     onUpdateProgress: vi.fn(() => vi.fn()),
     onCheckUpdates: vi.fn(() => vi.fn()),
+    onToggleNav: vi.fn(() => vi.fn()),
     ...overrides,
   };
   (window as unknown as { heDesktop?: unknown }).heDesktop = api;
@@ -84,6 +86,7 @@ describe('desktop-bridge без моста (web/APK/iOS)', () => {
     expect(await desktopPrintHtml('<p>x</p>')).toEqual({ printed: false, error: 'desktop-bridge-unavailable' });
     expect(desktopOnUpdateProgress(() => {})()).toBeUndefined();
     expect(desktopOnCheckUpdates(() => {})()).toBeUndefined();
+    expect(desktopOnToggleNav(() => {})()).toBeUndefined();
   });
 });
 
@@ -150,19 +153,26 @@ describe('desktop-bridge с мостом', () => {
   it('6. подписки на прогресс обновления и меню возвращают unsubscribe', () => {
     const offProgress = vi.fn();
     const offCheck = vi.fn();
+    const offNav = vi.fn();
     const api = installDesktopApi({
       onUpdateProgress: vi.fn(() => offProgress),
       onCheckUpdates: vi.fn(() => offCheck),
+      onToggleNav: vi.fn(() => offNav),
     });
     const progressCb = vi.fn();
     const checkCb = vi.fn();
+    const navCb = vi.fn();
     const off1 = desktopOnUpdateProgress(progressCb);
     const off2 = desktopOnCheckUpdates(checkCb);
+    const off3 = desktopOnToggleNav(navCb);
     expect(api.onUpdateProgress).toHaveBeenCalledWith(progressCb);
     expect(api.onCheckUpdates).toHaveBeenCalledWith(checkCb);
+    expect(api.onToggleNav).toHaveBeenCalledWith(navCb);
     off1();
     off2();
+    off3();
     expect(offProgress).toHaveBeenCalledTimes(1);
     expect(offCheck).toHaveBeenCalledTimes(1);
+    expect(offNav).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,0 +1,141 @@
+/**
+ * desktop-shell.ts — Windows-only (Electron) оболочка: сворачиваемая
+ * глобальная навигация слева.
+ *
+ * Динамически импортируется из main.tsx только при platform === 'desktop'
+ * (APK/iOS/web этот чанк не загружают). Создаёт кнопку .desktop-nav-toggle
+ * вне React-дерева (#app), переключает класс
+ * html.app-desktop.app-desktop-nav-collapsed и запоминает выбор в
+ * localStorage; горячая клавиша Ctrl+B приходит из нативного меню «Вид»
+ * через preload (window.heDesktop.onToggleNav → IPC he:toggle-nav).
+ */
+
+import { desktopOnToggleNav } from './desktop-bridge';
+
+export const DESKTOP_NAV_STORAGE_KEY = 'he_desktop_nav_collapsed_v1';
+export const DESKTOP_NAV_COLLAPSED_CLASS = 'app-desktop-nav-collapsed';
+export const DESKTOP_NAV_ID = 'desktop-global-nav';
+export const DESKTOP_NAV_TOGGLE_ID = 'desktop-nav-toggle';
+
+const TOGGLE_SVG =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+  '<path d="M12.5 6 6.5 12l6 6"/><path d="M18.5 6 12.5 12l6 6"/></svg>';
+
+function rootElement(): HTMLElement | null {
+  try {
+    return typeof document === 'undefined' ? null : document.documentElement;
+  } catch {
+    return null;
+  }
+}
+
+/** Текущее состояние панели (класс на <html>). */
+export function isDesktopNavCollapsed(): boolean {
+  return Boolean(rootElement()?.classList.contains(DESKTOP_NAV_COLLAPSED_CLASS));
+}
+
+function readStoredCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(DESKTOP_NAV_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function storeCollapsed(collapsed: boolean): void {
+  try {
+    window.localStorage.setItem(DESKTOP_NAV_STORAGE_KEY, collapsed ? '1' : '0');
+  } catch {
+    /* localStorage недоступен/переполнен — состояние живёт до перезапуска */
+  }
+}
+
+function syncToggleButton(button: HTMLButtonElement | null, collapsed: boolean): void {
+  if (!button) return;
+  const label = collapsed ? 'Развернуть боковую панель' : 'Свернуть боковую панель';
+  button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  button.setAttribute('aria-label', label);
+  button.setAttribute('title', `${label} (Ctrl+B)`);
+}
+
+/** Установить состояние панели; persist=true сохраняет выбор в localStorage. */
+export function setDesktopNavCollapsed(collapsed: boolean, persist = true): boolean {
+  const root = rootElement();
+  if (!root) return collapsed;
+  root.classList.toggle(DESKTOP_NAV_COLLAPSED_CLASS, collapsed);
+  const button = document.getElementById(DESKTOP_NAV_TOGGLE_ID) as HTMLButtonElement | null;
+  syncToggleButton(button, collapsed);
+  if (persist) storeCollapsed(collapsed);
+  return collapsed;
+}
+
+/** Переключить панель (с сохранением выбора). */
+export function toggleDesktopNav(persist = true): boolean {
+  return setDesktopNavCollapsed(!isDesktopNavCollapsed(), persist);
+}
+
+/**
+ * Инициализация оболочки: раннее применение сохранённого состояния до
+ * первого рендера, кнопка-переключатель и подписка на нативное меню.
+ * Возвращает функцию очистки (используется в тестах).
+ */
+export function initDesktopShell(): () => void {
+  if (typeof document === 'undefined' || !document.documentElement) return () => {};
+  const root = document.documentElement;
+  let button = document.getElementById(DESKTOP_NAV_TOGGLE_ID) as HTMLButtonElement | null;
+  if (!button) {
+    button = document.createElement('button');
+    button.type = 'button';
+    button.id = DESKTOP_NAV_TOGGLE_ID;
+    button.className = 'desktop-nav-toggle';
+    button.setAttribute('aria-controls', DESKTOP_NAV_ID);
+    button.setAttribute('aria-keyshortcuts', 'Control+B');
+    button.innerHTML = TOGGLE_SVG;
+    (document.body || root).appendChild(button);
+  }
+
+  const initial = readStoredCollapsed();
+  root.classList.toggle(DESKTOP_NAV_COLLAPSED_CLASS, initial);
+  syncToggleButton(button, initial);
+
+  const onClick = () => {
+    toggleDesktopNav();
+  };
+  button.addEventListener('click', onClick);
+
+  const offMenu = desktopOnToggleNav(() => {
+    toggleDesktopNav();
+  });
+
+  // React монтирует nav.tabs уже после bootstrap: один раз проставляем id и
+  // title (подсказки в свёрнутом иконочном рельсе), затем отключаем наблюдатель.
+  let observer: MutationObserver | null = null;
+  const decorateNav = (): boolean => {
+    const nav = document.querySelector('nav.tabs');
+    if (!nav) return false;
+    if (nav.id !== DESKTOP_NAV_ID) nav.id = DESKTOP_NAV_ID;
+    nav.querySelectorAll<HTMLElement>('.nav-btn').forEach((item) => {
+      const label = item.getAttribute('aria-label');
+      if (label && item.getAttribute('title') !== label) item.setAttribute('title', label);
+    });
+    return true;
+  };
+  if (!decorateNav() && typeof MutationObserver !== 'undefined') {
+    const host = document.getElementById('app') || document.body;
+    observer = new MutationObserver(() => {
+      if (decorateNav()) {
+        observer?.disconnect();
+        observer = null;
+      }
+    });
+    observer.observe(host, { childList: true, subtree: true });
+  }
+
+  return () => {
+    button?.removeEventListener('click', onClick);
+    button?.remove();
+    observer?.disconnect();
+    observer = null;
+    offMenu();
+  };
+}

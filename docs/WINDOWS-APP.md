@@ -115,6 +115,17 @@ Windows — отдельная платформа `desktop`.
   `transform: translateZ(0)`, поэтому все внутренние `position: fixed`
   экраны/оверлеи приложения автоматически живут в контентной области справа
   от сайдбара, а не перекрывают его.
+- **Сворачиваемая навигация (только Windows)**: кнопка `.desktop-nav-toggle`
+  вверху справа (или «Вид → Свернуть / развернуть навигацию», `Ctrl+B`)
+  сжимает сайдбар в иконочный рельс 64px — контентная область сразу
+  расширяется на +160px (при 1440px: 1216 → 1376px), подписи скрываются,
+  остаются иконки с `title`/`aria-label`, бейдж-точки; повторный клик/`Ctrl+B`
+  возвращает панель. Выбор запоминается в `localStorage`
+  (`he_desktop_nav_collapsed_v1`). Логика — в отдельном desktop-only чанке
+  `src/core/desktop-shell.ts` (динамический импорт из `main.tsx` только при
+  `platform === 'desktop'`), кнопка создаётся вне React-дерева; пункт меню
+  шлёт IPC `he:toggle-nav` через `window.heDesktop.onToggleNav`. При ширине
+  окна < 900px кнопка скрыта, работает штатный мобильный нижний док.
 - **Hero-экраны всех разделов** (Тренинг, Питание, Лаборатория, Риски,
   Фарма, Поддержка, Главная, Профиль): полноразмерный постер вынесен
   отдельным слоем справа (`object-fit: contain`, высота `calc(100% - 32px)`,
@@ -155,7 +166,7 @@ Windows — отдельная платформа `desktop`.
   лабораторные бланки, 3D/WebGL (Three.js), биомеханика, все планировщики;
 - уведомления и напоминания (заметки/задачи/тренер, ежедневные/еженедельные)
   через main-процесс — работают, **пока приложение запущено** (в том числе
-  свёрнуто в трей/на панель задач; `backgroundThrottling: false`);
+  свёрнуто на панель задач; `backgroundThrottling: false`);
 - обновления: при старте (раз в сутки) и по «Справка → Проверить обновления»
   приложение смотрит GitHub Releases, берёт ассет `windowsUrl`
   (`HealthEngine-Setup-*-windows-x64.exe`), скачивает установщик с прогрессом
@@ -175,10 +186,21 @@ Windows — отдельная платформа `desktop`.
   main-процесса; мобильные движки ББ-авто/TA/единоборств и дневника поддержки,
   завязанные на Capacitor LocalNotifications напрямую, на Windows ведут себя
   как web-превью (честный статус в UI, без фоновой доставки).
-- **Биометрия.** Используется WebAuthn-фолбэк (как в web); Windows Hello
-  сработает, только если платформенный аутентификатор доступен для origin
-  `app://healthengine.local`. Гарантировать это нельзя — при недоступности
-  вход по биометрии честно недоступен.
+- **Блокировка входа и биометрия.** Экран блокировки (`NativeAppLock`) и
+  карточка биометрии включаются только в APK (`isNativeApp()`), на Windows они
+  не активны. WebAuthn-фолбэк есть в `native-bridge`, но для `app://`-origin
+  Windows Hello не гарантирован.
+- **Только мобильные функции (на Windows отключены/ведут себя как web).**
+  Health Connect/HealthKit (`@capgo/capacitor-health`), импорт веса в
+  здоровье, виджеты рабочего стола и их синк, FCM-пуш-токены, нативный
+  MLKit-сканер штрихкодов, нативная запись видео подхода, нативный
+  оффлайн-диктофон HeSpeech (остаётся Web Speech API, если доступен),
+  тактильная отдача, аппаратная кнопка «Назад» и свайпы вкладок,
+  `LiveUpdate` OTA и Service Worker/PWA-установка (Electron обновляется
+  установщиком); каналы напоминаний ББ-авто/силовых/единоборств и дневника
+  поддержки на Capacitor LocalNotifications работают как web-превью.
+- **Wake Lock.** Экран во время тренировки не блокируется от засыпания
+  (`useWakeLock` — только Capacitor).
 - **Камера.** Съёмка идёт через системный файловый диалог (`<input type=file>`);
   отдельного окна веб-камеры для записи видео подхода нет.
 - **Видео/PDF-ссылки** открываются в системном браузере; встроенные
@@ -331,8 +353,9 @@ file:// в `openExternal` и отсутствие `pageerror`; делает ск
 ## 8. Файлы этой волны
 
 - `desktop/main.cjs`, `desktop/preload.cjs`, `desktop/schedule.cjs`, `desktop/build/icon.{ico,png}`;
-- `src/styles-desktop.css` (desktop-only чанк), правки `src/main.tsx`
-  (динамический импорт только для `platform === 'desktop'`);
+- `src/styles-desktop.css` (desktop-only чанк), `src/core/desktop-shell.ts`
+  (desktop-only чанк сворачиваемой навигации), правки `src/main.tsx`
+  (динамические импорты только для `platform === 'desktop'`);
 - `electron-builder.cjs`, `scripts/build-windows.mjs`, `scripts/build-windows-icon.mjs`;
 - `.github/workflows/windows-build.yml`; правки `.github/workflows/ios-build.yml`,
   `.github/workflows/ci.yml`;
@@ -342,6 +365,7 @@ file:// в `openExternal` и отсутствие `pageerror`; делает ск
   `src/main.tsx`, `vite.config.ts`, `src/ui/native/DesktopUpdateBanner.tsx`,
   `src/styles*` не менялись (desktop использует web-тему);
 - тесты: `src/core/__tests__/desktop-bridge.test.ts`,
+  `src/core/__tests__/desktop-shell.test.ts`,
   `src/core/__tests__/native-bridge-desktop.test.ts`,
   `src/ui/__tests__/desktop-update-banner.test.tsx`, дополнения в
   `app-platform.test.ts` и `app-updater.test.ts`;

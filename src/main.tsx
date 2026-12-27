@@ -353,6 +353,14 @@ async function bootstrap() {
       console.warn('desktop CSS load failed:', e);
     }
     bootStamp('desktop-css-ok');
+    // Сворачиваемая боковая навигация (кнопка + Ctrl+B из меню «Вид») —
+    // отдельный desktop-only чанк, APK/iOS/web его не импортируют.
+    try {
+      const { initDesktopShell } = await withTimeout(import('./core/desktop-shell'), 5000, 'desktop-shell');
+      initDesktopShell();
+    } catch (e) {
+      console.warn('desktop shell init failed:', e);
+    }
   }
   // Тема APK (dark/amoled/light): внутри — гейт на native, в TG/web no-op.
   try {

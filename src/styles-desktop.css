@@ -1101,6 +1101,118 @@ html.app-desktop
   }
 }
 
+/* --- Сворачиваемая глобальная навигация (только Windows) ---
+ * Кнопку .desktop-nav-toggle создаёт src/core/desktop-shell.ts только при
+ * platform === 'desktop'. Клик/пункт меню «Вид» (Ctrl+B) переключает
+ * html.app-desktop.app-desktop-nav-collapsed: сайдбар 224/240px сжимается
+ * в иконочный рельс 64px, контентная область занимает освободившуюся ширину.
+ * Выбор запоминается в localStorage (he_desktop_nav_collapsed_v1). */
+html.app-desktop {
+  --desktop-nav-rail-w: 64px;
+}
+html.app-desktop.app-desktop-nav-collapsed {
+  --desktop-nav-w: var(--desktop-nav-rail-w);
+}
+html.app-desktop .desktop-nav-toggle {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  html.app-desktop .desktop-nav-toggle {
+    position: fixed !important;
+    top: 16px;
+    left: calc(var(--desktop-nav-w) - 42px);
+    z-index: 430;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+    border-radius: 10px;
+    background: rgba(15, 23, 36, 0.82);
+    color: var(--text-dim, rgba(248, 250, 252, 0.72));
+    cursor: pointer;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    transition:
+      left 0.18s ease,
+      background-color 0.15s ease,
+      color 0.15s ease,
+      border-color 0.15s ease;
+  }
+  html.app-desktop .desktop-nav-toggle:hover {
+    color: var(--text, #f8fafc);
+    border-color: var(--accent-line, rgba(0, 230, 138, 0.45));
+    background: rgba(20, 32, 48, 0.96);
+  }
+  html.app-desktop .desktop-nav-toggle:active {
+    transform: scale(0.95);
+  }
+  html.app-desktop .desktop-nav-toggle svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+    transition: transform 0.18s ease;
+  }
+  html.app-desktop.app-desktop-nav-collapsed .desktop-nav-toggle {
+    left: calc(var(--desktop-nav-rail-w) / 2 - 16px);
+  }
+  html.app-desktop.app-desktop-nav-collapsed .desktop-nav-toggle svg {
+    transform: scaleX(-1);
+  }
+
+  html.app-desktop .tabs {
+    transition:
+      width 0.18s ease,
+      padding 0.18s ease;
+  }
+  html.app-desktop main {
+    transition: margin-left 0.18s ease;
+  }
+
+  /* Свёрнутый режим: только иконки, подсказка — title на кнопке. */
+  html.app-desktop.app-desktop-nav-collapsed .tabs {
+    width: var(--desktop-nav-rail-w) !important;
+    padding: 64px 8px 14px !important;
+    align-items: center !important;
+    gap: 6px !important;
+  }
+  html.app-desktop.app-desktop-nav-collapsed .tabs::before,
+  html.app-desktop.app-desktop-nav-collapsed .tabs::after {
+    display: none !important;
+  }
+  html.app-desktop.app-desktop-nav-collapsed .tabs .nav-btn {
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 0 !important;
+    width: 48px !important;
+    min-width: 48px !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    padding: 0 !important;
+    border-radius: 14px !important;
+  }
+  html.app-desktop.app-desktop-nav-collapsed .tabs .nav-btn span {
+    display: none !important;
+  }
+  html.app-desktop.app-desktop-nav-collapsed .tabs .nav-btn svg {
+    width: 22px !important;
+    height: 22px !important;
+    flex: 0 0 22px !important;
+  }
+  html.app-desktop.app-desktop-nav-collapsed
+    .tabs
+    .nav-btn[data-badge]:not([data-badge='']):not([data-badge='0'])::before {
+    top: 6px !important;
+    right: 6px !important;
+    transform: none !important;
+  }
+}
+
 /* --- Очень широкие мониторы: чуть больше воздуха, без растягивания строк --- */
 @media (min-width: 1500px) {
   html.app-desktop {
@@ -1111,8 +1223,14 @@ html.app-desktop
   }
 }
 
-/* Пользователь просит уменьшить движение — убираем hover-подъёмы. */
+/* Пользователь просит уменьшить движение — убираем hover-подъёмы и анимации. */
 @media (prefers-reduced-motion: reduce) {
+  html.app-desktop .tabs,
+  html.app-desktop main,
+  html.app-desktop .desktop-nav-toggle,
+  html.app-desktop .desktop-nav-toggle svg {
+    transition: none !important;
+  }
   html.app-desktop
     :is(
       .training-hero-zone,

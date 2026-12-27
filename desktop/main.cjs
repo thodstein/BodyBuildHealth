@@ -736,6 +736,16 @@ function buildMenu() {
     {
       label: t('Вид', 'View'),
       submenu: [
+        {
+          label: t('Свернуть / развернуть навигацию', 'Toggle navigation sidebar'),
+          accelerator: 'CmdOrCtrl+B',
+          click: () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('he:toggle-nav');
+            }
+          },
+        },
+        { type: 'separator' },
         { label: t('Обновить', 'Reload'), role: 'reload' },
         { label: t('Во весь экран', 'Toggle fullscreen'), role: 'togglefullscreen' },
         { type: 'separator' },

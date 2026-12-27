@@ -133,6 +133,87 @@ try {
   );
   check(layout?.overflow === false, 'нет горизонтального переполнения окна');
 
+  // Сворачиваемая навигация: кнопка .desktop-nav-toggle сжимает сайдбар в
+  // иконочный рельс 64px и расширяет контент; состояние сохраняется.
+  const toggled = await window.evaluate(() => {
+    const btn = document.querySelector('.desktop-nav-toggle');
+    if (!btn) return null;
+    const main = document.querySelector('main');
+    const tabs = document.querySelector('.tabs');
+    const before = {
+      sidebarW: Math.round(tabs.getBoundingClientRect().width),
+      mainW: Math.round(main.getBoundingClientRect().width),
+      expanded: btn.getAttribute('aria-expanded'),
+      controls: btn.getAttribute('aria-controls'),
+      navId: document.querySelector('nav.tabs')?.id || '',
+      titles: Array.from(document.querySelectorAll('.nav-btn')).every((b) => Boolean(b.getAttribute('title'))),
+    };
+    btn.click();
+    return before;
+  });
+  await window.waitForTimeout(350);
+  const collapsed = await window.evaluate(() => {
+    const btn = document.querySelector('.desktop-nav-toggle');
+    const main = document.querySelector('main');
+    const tabs = document.querySelector('.tabs');
+    const span = document.querySelector('.tabs .nav-btn span');
+    return {
+      sidebarW: Math.round(tabs.getBoundingClientRect().width),
+      mainX: Math.round(main.getBoundingClientRect().x),
+      mainW: Math.round(main.getBoundingClientRect().width),
+      expanded: btn?.getAttribute('aria-expanded'),
+      classOn: document.documentElement.classList.contains('app-desktop-nav-collapsed'),
+      stored: localStorage.getItem('he_desktop_nav_collapsed_v1'),
+      spanDisplay: span ? getComputedStyle(span).display : '',
+      overflow: document.documentElement.scrollWidth > innerWidth,
+    };
+  });
+  check(
+    toggled?.expanded === 'true' &&
+      toggled?.controls === 'desktop-global-nav' &&
+      toggled?.navId === 'desktop-global-nav' &&
+      toggled?.titles === true,
+    `кнопка сворачивания навигации и aria/title (${JSON.stringify(toggled)})`,
+  );
+  check(
+    collapsed.sidebarW >= 56 &&
+      collapsed.sidebarW <= 72 &&
+      Math.abs(collapsed.mainX - collapsed.sidebarW) <= 2 &&
+      collapsed.mainW > (toggled?.mainW ?? 0) &&
+      collapsed.expanded === 'false' &&
+      collapsed.classOn === true &&
+      collapsed.stored === '1' &&
+      collapsed.spanDisplay === 'none' &&
+      collapsed.overflow === false,
+    `свёрнутый рельс 64px и расширение контента (${JSON.stringify(collapsed)})`,
+  );
+  // Нативное меню «Вид → Свернуть/развернуть навигацию» (Ctrl+B) шлёт he:toggle-nav.
+  const menuToggled = await app.evaluate(({ Menu }) => {
+    const menu = Menu.getApplicationMenu();
+    if (!menu) return false;
+    for (const top of menu.items) {
+      const item = top.submenu?.items.find((i) => /навигац|navigation/i.test(i.label || ''));
+      if (item) {
+        item.click();
+        return true;
+      }
+    }
+    return false;
+  });
+  await window.waitForTimeout(350);
+  const afterMenu = await window.evaluate(() => ({
+    sidebarW: Math.round(document.querySelector('.tabs')?.getBoundingClientRect().width || 0),
+    expanded: document.querySelector('.desktop-nav-toggle')?.getAttribute('aria-expanded'),
+    stored: localStorage.getItem('he_desktop_nav_collapsed_v1'),
+  }));
+  check(
+    menuToggled === true &&
+      afterMenu.sidebarW >= (toggled?.sidebarW ?? 220) - 1 &&
+      afterMenu.expanded === 'true' &&
+      afterMenu.stored === '0',
+    `меню «Вид» переключает навигацию (${JSON.stringify(afterMenu)})`,
+  );
+
   // Сохранение текста через системный диалог (showSaveDialog подменяем в main).
   await app.evaluate(({ dialog }, targetPath) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: targetPath });

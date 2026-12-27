@@ -76,6 +76,7 @@ export interface DesktopApi {
   downloadAndInstallUpdate(url: string): Promise<DesktopUpdateResult>;
   onUpdateProgress(callback: (progress: DesktopUpdateProgress) => void): () => void;
   onCheckUpdates(callback: () => void): () => void;
+  onToggleNav?(callback: () => void): () => void;
 }
 
 declare global {
@@ -276,6 +277,18 @@ export function desktopOnCheckUpdates(callback: () => void): () => void {
   if (!api?.onCheckUpdates) return () => {};
   try {
     const off = api.onCheckUpdates(callback);
+    return typeof off === 'function' ? off : () => {};
+  } catch {
+    return () => {};
+  }
+}
+
+/** Нативное меню «Вид → Свернуть/развернуть навигацию» (Ctrl+B). */
+export function desktopOnToggleNav(callback: () => void): () => void {
+  const api = readApi();
+  if (!api?.onToggleNav) return () => {};
+  try {
+    const off = api.onToggleNav(callback);
     return typeof off === 'function' ? off : () => {};
   } catch {
     return () => {};
