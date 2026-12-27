@@ -137,11 +137,11 @@ APK получает фоновые напоминания через систе
    whitelist скриптов/доков сборки (`he-verify.mjs`, `sync-exercise-media.mjs`,
    `build-exercise-media-data.mjs`, `sync-exercise-catalog-media.mjs`,
    `build-exercise-catalog-media-data.mjs`, `build-biomechanics-talktofit.mjs`,
-   `FORMAT.md`/`PROVENANCE.md` talktofit), а `vercel-build` heap поднят до 6144:
-   сборка проходит postinstall/media/talktofit и доходит до `vite build`, но
-   падает OOM контейнера Vercel (`SIGKILL`; ограничение build-машины/размера
-   бандла, локальный `npm run build` с 8192 проходит). Env уже заданы и
-   применятся при успешной сборке Vercel.
+   `FORMAT.md`/`PROVENANCE.md` talktofit), а `vercel-build` heap поднимался до
+   6144/5120 (пробовали оба значения): сборка проходит postinstall/media/talktofit
+   и доходит до `vite build`, но падает OOM контейнера Vercel (`SIGKILL`;
+   ограничение build-машины/размера бандла, локальный `npm run build` с 8192
+   проходит). Env уже заданы и применятся при успешной сборке Vercel.
 7. **Трафик web push:** `syncWebPushJobs` (`src/core/web-push.ts`)
    дедуплицирует идентичный payload: подпись `clean` в
    `he_web_push_sync_sig_v1`, окно 1 минута, scope по token+endpoint+URL;

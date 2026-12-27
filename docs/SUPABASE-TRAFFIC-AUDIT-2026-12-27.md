@@ -299,8 +299,8 @@ localStorage, наружу ничего не пишется):
    *(Supabase-часть выполнена 2026-12-27; остаётся только необязательная
    delta-RPC v2.)*
 8. Vercel-сборка production после фиксов `.vercelignore` доходит до `vite build`,
-   но падает OOM контейнера Vercel (`SIGKILL`, heap `vercel-build` 6144); это
-   ограничение памяти build-машины/размера бандла, не Supabase. Vercel env
+   но падает OOM контейнера Vercel (`SIGKILL`, heap `vercel-build` 6144/5120 —
+   пробовали оба); это ограничение памяти build-машины/размера бандла, не Supabase. Vercel env
    (`VITE_WEB_PUSH_PUBLIC_KEY`, `VITE_PROFILE_PRIVACY_SERVER=1`) уже заданы и
    применятся при успешной сборке; локальный `npm run build` проходит.
 
