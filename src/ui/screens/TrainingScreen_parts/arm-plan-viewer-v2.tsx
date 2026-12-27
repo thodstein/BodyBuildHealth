@@ -29,7 +29,6 @@ import { armLivePainSummary, loadArmLivePain } from '../../../engines/arm/arm-li
 import { ArmExSwapSheet, type ArmCatalogExercise } from './arm-ex-swap-sheet';
 import { ArmHeatmap } from './ArmHeatmap';
 import {
-  ARM_CHARACTER_RU,
   ARM_DISC_RU,
   ARM_GOAL_RU,
   ARM_LEVEL_RU,
@@ -1212,7 +1211,11 @@ export function ArmPlanViewerV2(props: {
       props.onToast?.(msg);
       return;
     }
-    const warn = res.warnings.length ? ` (${res.warnings.join('; ')})` : '';
+    const warn = res.warnings.length
+      ? locale === 'en'
+        ? ` (warnings: ${res.warnings.length}; details are shown in the Russian locale)`
+        : ` (${res.warnings.join('; ')})`
+      : '';
     if (res.kind === 'variant' && res.variant) {
       const v = res.variant;
       const merged = [...variants.filter((x) => x.id !== v.id), v];
@@ -1260,13 +1263,21 @@ export function ArmPlanViewerV2(props: {
           );
         }
       }
+      // EN: предупреждения движка (res.warnings) — RU-строки, поэтому в EN сообщении только
+      // их количество с пометкой про русскую локаль; локальные заметки (notes imported/…) — как есть.
+      const engineWarnCount = res.warnings.length;
+      const localNotes = extraWarnings.slice(engineWarnCount);
+      const warnTextEn = [
+        engineWarnCount ? `warnings: ${engineWarnCount} (details are shown in the Russian locale)` : '',
+        ...localNotes,
+      ]
+        .filter(Boolean)
+        .join('; ');
       const msg = t(
         `План импортирован: ${res.plan.weeks.length} нед, снимок пересчитан${
           extraWarnings.length ? ` (${extraWarnings.join('; ')})` : ''
         }.`,
-        `Plan imported: ${res.plan.weeks.length} wk, snapshot recalculated${
-          extraWarnings.length ? ` (${extraWarnings.join('; ')})` : ''
-        }.`,
+        `Plan imported: ${res.plan.weeks.length} wk, snapshot recalculated${warnTextEn ? ` (${warnTextEn})` : ''}.`,
       );
       setImportMsg(msg);
       props.onToast?.(msg);
@@ -1335,43 +1346,62 @@ export function ArmPlanViewerV2(props: {
       ) : null}
       {plan.validation && plan.validation.errors?.length ? (
         <ArmNotice tone="danger">
-          {t('Проверка плана:', 'Plan check:')} {plan.validation.errors.join('; ')}
+          {t('Проверка плана:', 'Plan check:')}{' '}
+          {locale === 'en'
+            ? `errors: ${plan.validation.errors.length} (details are shown in the Russian locale)`
+            : plan.validation.errors.join('; ')}
         </ArmNotice>
       ) : null}
       {(plan.validation as any)?.warnings?.length ? (
         <ArmNotice tone="warn">
-          <div>{String(((plan.validation as any).warnings as string[])[0])}</div>
-          {((plan.validation as any).warnings as string[]).length > 1 ? (
-            <details>
-              <summary>
-                {t('Ещё предупреждений:', 'More warnings:')}{' '}
-                {((plan.validation as any).warnings as string[]).length - 1}
-              </summary>
-              <ul className="av2-list">
-                {((plan.validation as any).warnings as string[]).slice(1).map((w, i) => (
-                  <li key={i}>{w}</li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
+          {locale === 'en' ? (
+            <div>
+              {`Warnings: ${((plan.validation as any).warnings as string[]).length} (details are shown in the Russian locale)`}
+            </div>
+          ) : (
+            <>
+              <div>{String(((plan.validation as any).warnings as string[])[0])}</div>
+              {((plan.validation as any).warnings as string[]).length > 1 ? (
+                <details>
+                  <summary>
+                    {t('Ещё предупреждений:', 'More warnings:')}{' '}
+                    {((plan.validation as any).warnings as string[]).length - 1}
+                  </summary>
+                  <ul className="av2-list">
+                    {((plan.validation as any).warnings as string[]).slice(1).map((w, i) => (
+                      <li key={i}>{w}</li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+            </>
+          )}
         </ArmNotice>
       ) : null}
       {Array.isArray((plan as any).safetyWarnings) && (plan as any).safetyWarnings.length ? (
         <ArmNotice tone="warn">
-          <div>{String(((plan as any).safetyWarnings as string[])[0])}</div>
-          {((plan as any).safetyWarnings as string[]).length > 1 ? (
-            <details>
-              <summary>
-                {t('Ещё по безопасности:', 'More safety notes:')}{' '}
-                {((plan as any).safetyWarnings as string[]).length - 1}
-              </summary>
-              <ul className="av2-list">
-                {((plan as any).safetyWarnings as string[]).slice(1, 8).map((w, i) => (
-                  <li key={i}>{String(w)}</li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
+          {locale === 'en' ? (
+            <div>
+              {`Safety notes: ${((plan as any).safetyWarnings as string[]).length} (details are shown in the Russian locale)`}
+            </div>
+          ) : (
+            <>
+              <div>{String(((plan as any).safetyWarnings as string[])[0])}</div>
+              {((plan as any).safetyWarnings as string[]).length > 1 ? (
+                <details>
+                  <summary>
+                    {t('Ещё по безопасности:', 'More safety notes:')}{' '}
+                    {((plan as any).safetyWarnings as string[]).length - 1}
+                  </summary>
+                  <ul className="av2-list">
+                    {((plan as any).safetyWarnings as string[]).slice(1, 8).map((w, i) => (
+                      <li key={i}>{String(w)}</li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+            </>
+          )}
         </ArmNotice>
       ) : null}
       {/* Верхний баннер: прогресс, сводка, качество, боль и замкнутый цикл */}

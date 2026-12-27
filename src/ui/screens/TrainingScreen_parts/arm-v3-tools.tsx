@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ArmPlan } from '../../../engines/arm/arm-types';
 import { localIsoDate } from '../../../core/local-date';
 import { saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
@@ -640,7 +640,23 @@ export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }
     if (!preview) return [] as string[];
     if (!en) return armProtocolPreviewLines(preview);
     const r = preview.result;
-    const out = [`Source: ${preview.source}; implement: ${r.implement || '—'}; date: ${r.dateIso || '—'}.`];
+    const sourceEn =
+      preview.source === 'json'
+        ? 'JSON'
+        : preview.source === 'csv'
+          ? 'CSV'
+          : preview.source === 'ocr'
+            ? 'OCR/PDF'
+            : 'text';
+    const implementEn = r.implement
+      ? (
+          { rolling_thunder: 'Rolling Thunder', axle: "Apollon's Axle", apollon_axle: "Apollon's Axle" } as Record<
+            string,
+            string
+          >
+        )[r.implement] || r.implement.replace(/_/g, ' ')
+      : '—';
+    const out = [`Source: ${sourceEn}; implement: ${implementEn}; date: ${r.dateIso || '—'}.`];
     if (r.entries.length) {
       out.push(
         `Attempts: ${r.entries.length}; best: ${r.bestKg} kg; total: ${r.totalKg} kg${

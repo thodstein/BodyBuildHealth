@@ -3,6 +3,10 @@
 Статус: **не применено** (нет доступа к живому Supabase-проекту и credentials в этой среде).
 Документ фиксирует: что уже работает без серверных изменений, что именно является внешним
 блокером и какой безопасный контур можно развернуть вручную, когда появится доступ к проекту.
+Обновление 28.12.2026: локальный состав клуба с ролями-метками реализован (`arm-club-roster.engine.ts`
++ карточка «Клуб и состав (локально)»), черновик SQL перенесён в
+`supabase/drafts/20261228_arm_club_roles.draft.sql` (вне `supabase/migrations/`, не применяется
+автоматически). Серверные роли/RLS/RBAC по-прежнему **не развёрнуты** — внешний блокер.
 
 ## 1. Что уже есть в репозитории (работает без новой миграции)
 
@@ -34,86 +38,51 @@
   недоступен (в `docs/AGENTS-MEMORY.md` зафиксировано, что push с этой машины падает; миграции
   применяются вручную через SQL Editor или `npx supabase@2.117.0 db query --linked --project-ref …`).
 - Любая «заглушка» ролей на клиенте (localStorage-флаг «я тренер») не является защитой: RLS должен
-  проверяться на сервере. Поэтому клиентских заглушек ролей не добавляли.
+  проверяться на сервере. Поэтому клиентских «заглушек доступа» не добавляли: локальный ростер
+  (28.12.2026, `he_arm_club_roster_v1`, proTab «Тренер») хранит роли `owner | coach | athlete | viewer`
+  только как **метки состава** для учёта и обмена файлами (CSV/JSON/текст, импорт-слияние), не влияет
+  на права и не открывает чужие данные; в дисклеймере карточки это прямо написано. Участник может
+  ссылаться на атлета локального коуч-воркспейса (`athleteId`), профиль не дублируется.
 
 ## 3. Безопасный контур для ручного развёртывания (ЧЕРНОВИК, не применять без ревью)
 
-> Внимание: SQL ниже **не проверен на живом проекте** (нет доступа). Он не добавлен в
+> Внимание: SQL **не проверен на живом проекте** (нет доступа). Он не добавлен в
 > `supabase/migrations/`, чтобы не сработал автоматически при следующем `db push`. Перед
 > применением: ревью безопасности, проверка на тестовом проекте, затем применение вручную.
+> Канонический (но всё ещё не применённый) черновик 28.12.2026 лежит в
+> `supabase/drafts/20261228_arm_club_roles.draft.sql` (модель, RLS, гранты,
+> `arm_club_accept_invite(p_code)` и `arm_club_members_list()`); статические проверки —
+> `src/engines/arm/__tests__/arm-club-roles-sql-draft.test.ts`.
+>
+> Ранний inline-SQL сниппет удалён из этого документа, чтобы его случайно не применили: он не
+> содержал `revoke all on table`, грантов только на `select`, `arm_club_members_list` и защиты
+> роли `owner`.
 
 Модель: одна таблица членства `arm_club_members` (клуб + sync-токен участника + роль) и таблица
 приглашений `arm_club_invites` (одноразовый код, TTL). Доступ к данным остаётся в `user_kv`:
 участник читает только свои строки `user_kv`, а «клубный» обмен идёт через серверную функцию,
 которая проверяет членство и роль (без прямого RLS-доступа к чужим `user_kv`).
 
-```sql
--- ЧЕРНОВИК (не применён). Требует ревью и проверки на тестовом проекте.
-create table if not exists arm_club_members (
-  club_id text not null,
-  member_token text not null,          -- sync-токен участника (tk_...), как id в user_kv
-  role text not null check (role in ('owner', 'coach', 'athlete', 'viewer')),
-  display_name text not null default '',
-  joined_at timestamptz not null default now(),
-  primary key (club_id, member_token)
-);
+Ключевые правила черновика (после ревью 28.12.2026):
 
-create table if not exists arm_club_invites (
-  code text primary key,               -- одноразовый инвайт-код (генерируется сервером)
-  club_id text not null,
-  role text not null check (role in ('coach', 'athlete', 'viewer')),
-  created_by_token text not null,
-  expires_at timestamptz not null,
-  used_by_token text
-);
-
-alter table arm_club_members enable row level security;
-alter table arm_club_invites enable row level security;
-
--- Участник видит только свои членства; запись — только через security definer RPC.
-drop policy if exists "arm_club_members_self_read" on arm_club_members;
-create policy "arm_club_members_self_read" on arm_club_members for select
-  using (member_token = coalesce(current_setting('request.headers', true)::jsonb->>'x-user-token', ''));
-
--- Инвайты не читаются напрямую (только через RPC активации).
--- Ниже — пример RPC активации инвайта; проверка владельца клуба для создания инвайта опущена
--- до ревью (нужна отдельная функция create_arm_club_invite с проверкой role='owner').
-create or replace function arm_club_accept_invite(p_token text, p_code text)
-returns text
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_invite arm_club_invites%rowtype;
-begin
-  if p_token is null or length(p_token) < 8 or p_token !~ '^tk_' then
-    raise exception 'invalid token';
-  end if;
-  select * into v_invite from arm_club_invites where code = p_code for update;
-  if not found or v_invite.used_by_token is not null or v_invite.expires_at < now() then
-    raise exception 'invite is invalid or expired';
-  end if;
-  insert into arm_club_members(club_id, member_token, role)
-  values (v_invite.club_id, p_token, v_invite.role)
-  on conflict (club_id, member_token) do update set role = excluded.role;
-  update arm_club_invites set used_by_token = p_token where code = p_code;
-  return v_invite.club_id;
-end;
-$$;
-
-revoke all on function arm_club_accept_invite(text, text) from public;
-grant execute on function arm_club_accept_invite(text, text) to anon, authenticated;
-```
+- личность вызывающего берётся **только** из заголовка `x-user-token` (как в `revoke_link_code`
+  из `supabase/migrations/20261220_link_codes_rls_hardening.sql`), токен не принимается
+  параметром RPC — подставить чужой bearer нельзя;
+- `arm_club_members_list()` возвращает `club_id, role, display_name, joined_at` и **не**
+  возвращает `member_token` других участников (токен — bearer для `user_kv`);
+- `arm_club_accept_invite(p_code)` — одноразовость под `for update`, срок, защита роли `owner`;
+- обе таблицы под RLS, `revoke all on table`, `grant select` только на `arm_club_members`,
+  точечные `revoke all on function ... from public` + `grant execute ... to anon, authenticated`.
 
 ### Порядок ручного развёртывания (когда появится доступ)
 
 1. Ревью SQL (роли/инвайты/RPC), проверка на тестовом проекте; отдельно — функция создания
-   инвайта с проверкой `role='owner'` и функция `arm_club_members_list` только для участников клуба.
+   инвайта с проверкой `role='owner'` (в черновике её ещё нет).
 2. Применить вручную: `npx supabase@2.117.0 db query --linked --project-ref <ref> --file <sql>` либо
    SQL Editor в дашборде.
-3. Только после этого добавлять клиентский UI клубов/ролей (сейчас его нет, и он не может быть
-   «включён» без сервера).
+3. Только после этого подключать серверные роли к клиенту: локальная карточка состава
+   (`arm-club-roster-card.tsx`) уже есть, но она не является контролем доступа и не заменяет
+   серверные RLS/RPC; «включение» прав без сервера невозможно.
 4. Проверить: чужой токен не читает `arm_club_members`; просроченный/использованный инвайт
    отклоняется; RLS не отдаёт чужие строки `user_kv` (существующий контур `kv_self_all`).
 
@@ -121,5 +90,8 @@ grant execute on function arm_club_accept_invite(text, text) to anon, authentica
 
 - Локально: обмен планами/бэкапами/отчётами между устройствами и людьми работает через файлы
   (JSON-бэкап + entity-слияние, отчёт MD, CSV/ICS/print) и общий `cloud-kv` после входа в аккаунт.
+  Плюс локальный состав клуба с ролями-метками (CSV/JSON/текст + импорт-слияние) — учёт и передача
+  списка, без прав доступа.
 - Клубы/роли на сервере и ARM-специфичные RLS-политики — **не реализованы** (внешний блокер, нет
-  доступа к проекту). См. также `docs/ARM-PLANNER-TOP-TIER-ROADMAP-2026-12-26.md` §9 (P2-2).
+  доступа к проекту). См. также `docs/ARM-PLANNER-TOP-TIER-ROADMAP-2026-12-26.md` §9 (P2-2) и
+  `docs/ARM-TOP-TIER-WAVE-2026-12-28-MORNING.md`.

@@ -70,6 +70,95 @@ export interface BiomechanicsOpenAnatomy3DProps {
   onUnavailable?: (reason: string) => void;
   onReady?: (info: OpenAnatomyReadyInfo) => void;
   className?: string;
+  /**
+   * Whitelist ключей каталога: если задан массив, все меши вне набора скрываются
+   * (скелет/мышцы/прочее) и не участвуют в raycast. `null`/`undefined` — как раньше (все слои).
+   */
+  visibleKeys?: readonly string[] | null;
+  /**
+   * Дополнительные ключи для amber-подсветки (объединение с selectedAnatomyKey/selectedBundleId);
+   * при наличии выбора остальные мышцы затемняются как раньше.
+   */
+  highlightedAnatomyKeys?: readonly string[] | null;
+  /** Центр фокуса камеры (метры модели); `null`/`undefined` — прежняя цель (полный рост). */
+  focusTarget?: readonly [number, number, number] | null;
+  /** Дистанция камеры в focus-режиме (по умолчанию 0.9 м); лимиты орбиты 0.2..3 м. */
+  focusDistance?: number | null;
+  /** Override текста бейджа сцены (по умолчанию прежняя строка). */
+  badgeTitle?: string;
+  /** Override подсказки управления (по умолчанию прежняя строка). */
+  hintText?: string;
+  /** Override текста fallback без WebGL; `{reason}` подставляется причиной недоступности. */
+  fallbackText?: string;
+  /** Override kicker-строки fallback (по умолчанию «3D-АНАТОМИЯ НЕДОСТУПНА»). */
+  fallbackKicker?: string;
+  /**
+   * Язык служебных строк сцены (aria-label, загрузка, ready-пилюля, подсказка, hover-подписи).
+   * По умолчанию 'ru' — прежние строки без изменений.
+   */
+  locale?: OpenAnatomyLocale;
+}
+
+export type OpenAnatomyLocale = 'ru' | 'en';
+
+/**
+ * Служебные строки сцены для RU/EN (чистая таблица — покрывается юнит-тестами без WebGL).
+ * Явные пропсы badgeTitle/hintText/fallbackText/fallbackKicker имеют приоритет.
+ */
+export const OPEN_ANATOMY_CHROME_TEXT: Record<
+  OpenAnatomyLocale,
+  {
+    aria: (sex: AnatomySex) => string;
+    loading: string;
+    ready: (meshes: number, tris: number) => string;
+    hint: string;
+    badge: string;
+    fallbackKicker: string;
+    /** Причина недоступности для fallback: RU — как есть, EN — перевод известных причин без кириллицы. */
+    reason: (raw: string) => string;
+    fallbackDefault: (reason: string) => string;
+  }
+> = {
+  ru: {
+    aria: (sex) =>
+      `3D-анатомия (${sex === 'female' ? 'женская' : 'мужская'} модель): скелет, 41 группа мышц, кожа, органы; анатомическая справка, не диагноз`,
+    loading: 'Загрузка анатомической 3D-модели…',
+    ready: (meshes, tris) => `${meshes} мешей · ${formatTris(tris, 'ru')} треуг.`,
+    hint: 'Клик по мышце — выбор · перетаскивание — орбита · колесо — масштаб',
+    badge: '3D-анатомия · 147 структур / 41 группа мышц',
+    fallbackKicker: '3D-АНАТОМИЯ НЕДОСТУПНА',
+    reason: (raw) => raw,
+    fallbackDefault: (reason) =>
+      `Качественная 3D-анатомия не загружена: ${reason}. 3D-сцена отключена; модель не подменяется примитивами — доступны список мышц и карточка (вкладка «Анатомия»).`,
+  },
+  en: {
+    aria: (sex) =>
+      `3D anatomy (${sex === 'female' ? 'female' : 'male'} model): skeleton, 41 muscle groups, skin, organs; reference anatomy, not a diagnosis`,
+    loading: 'Loading the anatomy 3D model…',
+    ready: (meshes, tris) => `${meshes} meshes · ${formatTris(tris, 'en')} tris`,
+    hint: 'Click a muscle to select · drag to orbit · wheel to zoom',
+    badge: '3D anatomy · 147 structures / 41 muscle groups',
+    fallbackKicker: '3D ANATOMY UNAVAILABLE',
+    reason: (raw) => {
+      const known: Record<string, string> = {
+        'WebGL недоступен в этой среде': 'WebGL is not available in this environment',
+        'WebGL-контекст недоступен': 'WebGL context is unavailable',
+        'не удалось загрузить локальную 3D-модель': 'could not load the local 3D model',
+      };
+      if (known[raw]) return known[raw];
+      // Неизвестная причина с кириллицей не должна протекать в EN-fallback.
+      if (/[А-Яа-яЁё]/.test(raw)) return 'the 3D scene is unavailable';
+      return raw;
+    },
+    fallbackDefault: (reason) =>
+      `Qualitative 3D anatomy was not loaded: ${reason}. The 3D scene is off; the model is not replaced by primitives — the muscle list and card are available (Anatomy tab).`,
+  },
+};
+
+/** Подпись структуры для hover/лейблов: RU — anatomiaLabelRu, EN — label каталога. */
+function openAnatomyDisplayLabel(key: string, locale: OpenAnatomyLocale | undefined): string {
+  if (locale === 'en') return anatomyStructure(key)?.label || anatomyLabelRu(key);
+  return anatomyLabelRu(key);
 }
 
 const MAX_DPR = 1.75;
@@ -129,10 +218,12 @@ function resolveAnatomyKey(rawName: string): string | null {
   return null;
 }
 
-function formatTris(tris: number): string {
+function formatTris(tris: number, locale: OpenAnatomyLocale = 'ru'): string {
   if (!Number.isFinite(tris) || tris <= 0) return '—';
-  if (tris >= 1_000_000) return `${(tris / 1_000_000).toFixed(2)} млн`;
-  return `${Math.round(tris / 1000)} тыс.`;
+  if (tris >= 1_000_000) {
+    return locale === 'en' ? `${(tris / 1_000_000).toFixed(2)}M` : `${(tris / 1_000_000).toFixed(2)} млн`;
+  }
+  return locale === 'en' ? `${Math.round(tris / 1000)}k` : `${Math.round(tris / 1000)} тыс.`;
 }
 
 function makeMaterialFor(structure: OpenAnatomyStructure): THREE.MeshStandardMaterial {
@@ -268,7 +359,17 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
     zoom,
     fitNonce,
     active,
+    visibleKeys,
+    highlightedAnatomyKeys,
+    focusTarget,
+    focusDistance,
+    badgeTitle,
+    hintText,
+    fallbackText,
+    fallbackKicker,
   } = props;
+  const uiLocale: OpenAnatomyLocale = props.locale === 'en' ? 'en' : 'ru';
+  const uiText = OPEN_ANATOMY_CHROME_TEXT[uiLocale];
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -286,6 +387,18 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
     () => selectedAnatomyKeys({ selectedAnatomyKey, selectedBundleId }),
     [selectedAnatomyKey, selectedBundleId],
   );
+  const highlightedKeys = useMemo(
+    () =>
+      Array.isArray(highlightedAnatomyKeys)
+        ? highlightedAnatomyKeys.filter((key): key is string => typeof key === 'string' && key.length > 0)
+        : [],
+    [highlightedAnatomyKeys],
+  );
+  const displayKeys = useMemo(() => {
+    const out = [...selectedKeys];
+    for (const key of highlightedKeys) if (!out.includes(key)) out.push(key);
+    return out;
+  }, [selectedKeys, highlightedKeys]);
 
   // ── Один раз на монтирование: renderer, сцена, свет, сетка, GLB, rAF, raycast, dispose ──
   useEffect(() => {
@@ -397,8 +510,25 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
     let lastView: OpenAnatomyView | null = null;
     let lastFitNonce = -1;
     let lastZoom = 1;
+    let lastFocusSig: string | null = null;
     const targetVec = new THREE.Vector3(0, TARGET_Y, 0);
     const presetDir = new THREE.Vector3();
+
+    interface FocusSpec {
+      x: number;
+      y: number;
+      z: number;
+      dist: number;
+    }
+
+    const readFocus = (p: BiomechanicsOpenAnatomy3DProps): FocusSpec | null => {
+      const ft = p.focusTarget;
+      if (!Array.isArray(ft) || ft.length !== 3) return null;
+      const [x, y, z] = ft;
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return null;
+      const rawDist = typeof p.focusDistance === 'number' && Number.isFinite(p.focusDistance) ? p.focusDistance : 0.9;
+      return { x, y, z, dist: Math.max(0.2, Math.min(6, rawDist)) };
+    };
 
     const applyCamera = () => {
       const p = propsRef.current;
@@ -406,10 +536,25 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
       const z = clampNum(p.zoom ?? 1, 1, 2.2);
       const fit = typeof p.fitNonce === 'number' && Number.isFinite(p.fitNonce) ? p.fitNonce : 0;
       const preset = VIEW_PRESETS[viewMode] ?? VIEW_PRESETS.oblique;
-      const resetDir = viewMode !== lastView || fit !== lastFitNonce;
-      const dist = Math.max(controls.minDistance, Math.min(controls.maxDistance, preset.dist / z));
+      const focus = readFocus(p);
+      const focusSig = focus ? `${focus.x},${focus.y},${focus.z},${focus.dist}` : null;
+      const focusChanged = focusSig !== lastFocusSig;
+      if (focus) {
+        // Focus-режим (например, 3D-анатомия руки): цель — переданная точка, лимиты орбиты под масштаб части тела.
+        controls.minDistance = 0.2;
+        controls.maxDistance = 3;
+        targetVec.set(focus.x, focus.y, focus.z);
+      } else {
+        // Полный рост (прежнее поведение): прежние цель и лимиты орбиты.
+        controls.minDistance = 1.1;
+        controls.maxDistance = 7.5;
+        targetVec.set(0, TARGET_Y, 0);
+      }
+      const baseDist = focus ? focus.dist : preset.dist;
+      const resetDir = viewMode !== lastView || fit !== lastFitNonce || focusChanged;
+      const dist = Math.max(controls.minDistance, Math.min(controls.maxDistance, baseDist / z));
       if (resetDir) {
-        // Орбиту к центру модели возвращаем только при смене ракурса/Fit; при обычных обновлениях
+        // Орбиту к центру модели возвращаем только при смене ракурса/Fit/focus; при обычных обновлениях
         // (heatmap, выбор мышцы, слои, зум) пользовательский pan/центр орбиты сохраняется.
         controls.target.copy(targetVec);
         presetDir.set(preset.dir[0], preset.dir[1], preset.dir[2]);
@@ -426,6 +571,7 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
       lastView = viewMode;
       lastFitNonce = fit;
       lastZoom = z;
+      lastFocusSig = focusSig;
       controls.update();
       needsRender = true;
     };
@@ -513,10 +659,17 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
         selectedBundleId: p.selectedBundleId,
       });
       const selectedSet = new Set(selection);
+      if (Array.isArray(p.highlightedAnatomyKeys)) {
+        for (const key of p.highlightedAnatomyKeys) {
+          if (typeof key === 'string' && key) selectedSet.add(key);
+        }
+      }
       const hasSelection = selectedSet.size > 0;
+      const visibleFilter = Array.isArray(p.visibleKeys) ? new Set(p.visibleKeys) : null;
 
       for (const entry of entries.values()) {
-        entry.mesh.visible = layers[entry.system] ?? false;
+        const layerOn = layers[entry.system] ?? false;
+        entry.mesh.visible = layerOn && (visibleFilter ? visibleFilter.has(entry.key) : true);
         if (!entry.isMuscle) continue;
         const material = entry.material;
         const act = activation ? clamp01(activation[entry.key] ?? 0) : 0;
@@ -686,7 +839,7 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
           return;
         }
         const rect = stage.getBoundingClientRect();
-        el.textContent = anatomyLabelRu(key);
+        el.textContent = openAnatomyDisplayLabel(key, propsRef.current.locale);
         el.hidden = false;
         const left = Math.max(4, Math.min(viewWidth - 170, clientX - rect.left + 12));
         const top = Math.max(4, Math.min(viewHeight - 34, clientY - rect.top - 30));
@@ -937,6 +1090,10 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
     view,
     zoom,
     fitNonce,
+    visibleKeys,
+    highlightedAnatomyKeys,
+    focusTarget,
+    focusDistance,
   ]);
 
   useEffect(() => {
@@ -944,6 +1101,12 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
   }, [active]);
 
   const rootClass = props.className ? `oa-viewer ${props.className}` : 'oa-viewer';
+  const fallbackMessage = unavailable
+    ? (() => {
+        const reason = uiText.reason(unavailable);
+        return fallbackText ? fallbackText.replace('{reason}', reason) : uiText.fallbackDefault(reason);
+      })()
+    : '';
 
   return (
     <div
@@ -955,19 +1118,12 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
       data-view={view ?? 'oblique'}
       data-anatomy-layer="open-anatomy-3d"
       role={unavailable ? undefined : 'img'}
-      aria-label={
-        unavailable
-          ? undefined
-          : `3D-анатомия (${sex === 'female' ? 'женская' : 'мужская'} модель): скелет, 41 группа мышц, кожа, органы; анатомическая справка, не диагноз`
-      }
+      aria-label={unavailable ? undefined : uiText.aria(sex)}
     >
       {unavailable ? (
         <div className="oa-fallback" data-testid="open-anatomy-fallback" role="status">
-          <div className="oa-fallback-kicker">3D-АНАТОМИЯ НЕДОСТУПНА</div>
-          <p className="oa-fallback-text">
-            Качественная 3D-анатомия не загружена: {unavailable}. 3D-сцена отключена; модель не подменяется примитивами
-            — доступны список мышц и карточка (вкладка «Анатомия»).
-          </p>
+          <div className="oa-fallback-kicker">{fallbackKicker ?? uiText.fallbackKicker}</div>
+          <p className="oa-fallback-text">{fallbackMessage}</p>
         </div>
       ) : (
         <>
@@ -978,27 +1134,27 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
           <span className="oa-corner oa-corner--bl" aria-hidden="true" />
           <span className="oa-corner oa-corner--br" aria-hidden="true" />
           <div className="oa-badge" aria-hidden="true">
-            3D-анатомия · 147 структур / 41 группа мышц
+            {badgeTitle ?? uiText.badge}
           </div>
           {status === 'loading' && (
             <div className="oa-loading" data-testid="open-anatomy-loading" role="status">
-              <span className="oa-spinner" aria-hidden="true" /> Загрузка анатомической 3D-модели…
+              <span className="oa-spinner" aria-hidden="true" /> {uiText.loading}
             </div>
           )}
           {status === 'ready' && modelInfo && (
             <div className="oa-ready-pill" data-testid="open-anatomy-ready">
-              {modelInfo.meshes} мешей · {formatTris(modelInfo.tris)} треуг.
+              {uiText.ready(modelInfo.meshes, modelInfo.tris)}
             </div>
           )}
           {status === 'ready' && (
             <div className="oa-hint" aria-hidden="true">
-              Клик по мышце — выбор · перетаскивание — орбита · колесо — масштаб
+              {hintText ?? uiText.hint}
             </div>
           )}
           <div ref={hoverRef} className="oa-hover" data-testid="open-anatomy-hover" hidden />
-          {showLabels && status === 'ready' && selectedKeys.length > 0 && (
+          {showLabels && status === 'ready' && displayKeys.length > 0 && (
             <div className="oa-labels" aria-hidden="true">
-              {selectedKeys.map((key) => (
+              {displayKeys.map((key) => (
                 <div
                   key={key}
                   ref={(el) => {
@@ -1008,7 +1164,7 @@ export const BiomechanicsOpenAnatomy3D: React.FC<BiomechanicsOpenAnatomy3DProps>
                   className="oa-label"
                   data-testid={`open-anatomy-label-${key}`}
                 >
-                  {anatomyLabelRu(key)}
+                  {openAnatomyDisplayLabel(key, uiLocale)}
                 </div>
               ))}
             </div>

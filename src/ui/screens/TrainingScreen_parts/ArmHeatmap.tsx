@@ -7,6 +7,8 @@ import React, { useMemo, useState } from 'react';
 import { getArmLandmarks } from '../../../engines/arm/arm-volume-landmarks.engine';
 import type { ArmPlan } from '../../../engines/arm/arm-types';
 import { ARM_MUSCLES, ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
+import { ARM_MUSCLE_EN } from '../../../data/arm-programs-en';
+import { useLocale } from '../../../data/interactions-labels';
 import { AdCard } from './arm-design-system';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 
@@ -21,6 +23,9 @@ export function colorFor(sets: number, lm: { mev: number; mav: number; mrv: numb
 }
 
 export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => void }> = ({ plan, onToast }) => {
+  const locale = useLocale();
+  const en = locale === 'en';
+  const t = (ru: string, enText: string) => (en ? enText : ru);
   const [hoverCell, setHoverCell] = useState<{ m: string; w: number } | null>(null);
   // Roving tabindex: в Tab-порядке ровно одна ячейка (иначе 18×52 = 936 остановок),
   // фокус переезжает стрелками/Home/End и остаётся на последней активной ячейке.
@@ -64,20 +69,22 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
   // сотни остановок). role="img" у svg делал бы ячейки презентационными для
   // скринридера. Ячейка — momentary action (toast), не переключатель, поэтому
   // aria-pressed не ставим (ложный toggle для скринридера).
-  const muscleLabelRu = (m: string): string => ARM_MUSCLE_RU[m] || 'Мышца';
+  const muscleLabel = (m: string): string => (en ? ARM_MUSCLE_EN[m] || 'Muscle' : ARM_MUSCLE_RU[m] || 'Мышца');
+  const setsLabel = (sets: number): string => (en ? `${sets} ${sets === 1 ? 'set' : 'sets'}` : ruCount(sets, RU_SETS));
   const statusFor = (sets: number, lm: { mev: number; mav: number; mrv: number } | undefined): string => {
-    if (!lm) return 'нет ориентира';
-    if (sets <= 0) return 'нет объёма';
-    if (sets > lm.mrv) return 'выше MRV';
+    if (!lm) return t('нет ориентира', 'no landmark');
+    if (sets <= 0) return t('нет объёма', 'no volume');
+    if (sets > lm.mrv) return t('выше MRV', 'above MRV');
     if (sets > lm.mav) return 'MAV→MRV';
     if (sets >= lm.mev) return 'MEV→MAV';
-    return 'ниже MEV';
+    return t('ниже MEV', 'below MEV');
   };
   const describeCell = (m: string, wi: number): string => {
     const sets = grid[m]?.[wi] ?? 0;
     const lm = lmByMuscle[m];
     const status = statusFor(sets, lm);
-    return `${muscleLabelRu(m)}, нед ${wi + 1}: ${ruCount(sets, RU_SETS)}, ${status}${lm ? ` (MEV ${lm.mev}, MRV ${lm.mrv})` : ''}`;
+    const week = t(`нед ${wi + 1}`, `week ${wi + 1}`);
+    return `${muscleLabel(m)}, ${week}: ${setsLabel(sets)}, ${status}${lm ? ` (MEV ${lm.mev}, MRV ${lm.mrv})` : ''}`;
   };
   const showCell = (m: string, wi: number) => onToast?.(describeCell(m, wi));
   const firstFocus = (() => {
@@ -149,13 +156,13 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
   return (
     <div className="train-armheatmap ath-scope">
       <AdCard>
-        <div className="ad-sec-t">🔥 Тепловая карта — арм</div>
+        <div className="ad-sec-t">{t('🔥 Тепловая карта — арм', '🔥 Muscle volume heatmap — arm')}</div>
         <div className="ad-muted">
-          {weeks} нед × {ARM_MUSCLES.length} групп
+          {t(`${weeks} нед × ${ARM_MUSCLES.length} групп`, `${weeks} wk × ${ARM_MUSCLES.length} groups`)}
         </div>
         <div className="ad-row" data-arm="heat-legend">
           <span className="ad-tag" data-hm="low">
-            ниже MEV
+            {t('ниже MEV', 'below MEV')}
           </span>
           <span className="ad-tag" data-hm="mev">
             MEV→MAV
@@ -164,17 +171,25 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
             MAV→MRV
           </span>
           <span className="ad-tag" data-hm="over">
-            выше MRV
+            {t('выше MRV', 'above MRV')}
           </span>
         </div>
-        <div className="ad-muted">Клик — детали. Боковое давление: низкий MRV (плечо). Сухожилия: лимит по уровню.</div>
+        <div className="ad-muted">
+          {t(
+            'Клик — детали. Боковое давление: низкий MRV (плечо). Сухожилия: лимит по уровню.',
+            'Tap a cell for details. Side pressure: low MRV (shoulder). Tendons: limit by level.',
+          )}
+        </div>
         <div className="ad-heat">
           <svg
             width={svgW}
             height={svgH}
             viewBox={`0 0 ${svgW} ${svgH}`}
             role="group"
-            aria-label="Тепловая карта объёма арм-групп по неделям"
+            aria-label={t(
+              'Тепловая карта объёма арм-групп по неделям',
+              'Muscle volume heatmap of arm muscle groups by weeks',
+            )}
           >
             {Array.from({ length: weeks }, (_, wi) => (
               <text
@@ -199,7 +214,7 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
                     fill="var(--text-light, var(--ad-dim))"
                     textAnchor="end"
                   >
-                    {muscleLabelRu(m)}
+                    {muscleLabel(m)}
                   </text>
                   {Array.from({ length: weeks }, (_, wi) => {
                     const sets = grid[m]?.[wi] ?? 0;
@@ -252,8 +267,8 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
         </div>
         {hoverCell && (
           <div className="ad-muted ad-code">
-            {muscleLabelRu(hoverCell.m)} · нед {hoverCell.w + 1}:{' '}
-            {ruCount(grid[hoverCell.m]?.[hoverCell.w] ?? 0, RU_SETS)}
+            {muscleLabel(hoverCell.m)} · {t(`нед ${hoverCell.w + 1}`, `week ${hoverCell.w + 1}`)}:{' '}
+            {setsLabel(grid[hoverCell.m]?.[hoverCell.w] ?? 0)}
             {lmByMuscle[hoverCell.m] &&
               ` (MEV ${lmByMuscle[hoverCell.m]!.mev} MAV ${lmByMuscle[hoverCell.m]!.mav} MRV ${lmByMuscle[hoverCell.m]!.mrv})`}
           </div>

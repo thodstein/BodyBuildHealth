@@ -156,10 +156,48 @@ async function run() {
     if (!/варианты/.test(mergeText)) throw new Error('entity merge preview missing variants kind');
     if (!/будет обновлено/.test(mergeText)) throw new Error('entity merge preview missing change marker');
 
+    // PRO → Тренер: локальный состав клуба и роли-метки (P2-2)
+    await page.getByRole('tab', { name: 'Тренер' }).click();
+    await page.locator('[data-arm="v3-coach-workspace"]').waitFor({ state: 'visible', timeout: 10000 });
+    await page.locator('[data-arm="v3-club-roster"]').waitFor({ state: 'visible', timeout: 10000 });
+    const clubRoot = '[data-arm="v3-club-roster"]';
+    await page.locator(`${clubRoot} input[aria-label="Имя участника"]`).fill('E2E Участник');
+    await page.locator('[data-arm="v3-club-add-role"][data-role="coach"]').click();
+    await page.locator('[data-arm="v3-club-add"]').click();
+    await page.locator('[data-arm="v3-club-member"]').first().waitFor({ state: 'visible', timeout: 10000 });
+    const clubText = (await page.locator(clubRoot).innerText()).replace(/\s+/g, ' ');
+    if (!/E2E Участник/.test(clubText)) throw new Error('club roster: member not added');
+    if (!/тренер: 1/.test(clubText)) throw new Error('club roster: role counts missing');
+    if (!/не контроль доступа/i.test(clubText)) throw new Error('club roster: disclaimer missing');
+    // Импорт JSON со слиянием: новый участник добавляется, локальный остаётся
+    const clubImport = JSON.stringify({
+      format: 'arm-club-roster',
+      version: 1,
+      clubName: 'E2E Club',
+      members: [
+        {
+          id: 'e2e_guest',
+          name: 'E2E Guest',
+          role: 'athlete',
+          createdAt: '2026-12-28T08:00:00Z',
+          updatedAt: '2026-12-28T08:00:00Z',
+        },
+      ],
+    });
+    await page.locator(`${clubRoot} details summary`).click();
+    await page.locator(`${clubRoot} textarea[aria-label="JSON состава клуба"]`).fill(clubImport);
+    await page.locator('[data-arm="v3-club-import"]').click();
+    const clubText2 = (await page.locator(clubRoot).innerText()).replace(/\s+/g, ' ');
+    if (!/E2E Guest/.test(clubText2) || !/E2E Участник/.test(clubText2)) {
+      throw new Error('club roster: merge import failed');
+    }
+
     const overflow1 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (overflow1 > 1) throw new Error(`horizontal overflow in PRO: ${overflow1}px`);
     if (errors.length) throw new Error(`console/page errors:\n${errors.slice(0, 8).join('\n')}`);
-    console.log('[e2e:arm] PASS: home/library/detail/fast/plan/why/analysis/export/pro/ped/backup-merge-preview');
+    console.log(
+      '[e2e:arm] PASS: home/library/detail/fast/plan/why/analysis/export/pro/ped/backup-merge-preview/club-roster',
+    );
   } finally {
     await browser?.close().catch(() => {});
     if (server) {

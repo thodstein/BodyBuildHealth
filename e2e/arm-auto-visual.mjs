@@ -93,6 +93,16 @@ async function main() {
         }
       });
       for (const theme of THEMES) {
+        // Чистим локальный состав клуба между темами, чтобы на скриншотах не копились участники.
+        await page
+          .evaluate(() => {
+            try {
+              localStorage.removeItem('he_arm_club_roster_v1');
+            } catch {
+              /* ignore */
+            }
+          })
+          .catch(() => {});
         await openArm(page);
         await page.addStyleTag({
           content:
@@ -202,6 +212,23 @@ async function main() {
           await page.waitForTimeout(200);
           await shot('why-sheet');
           await page.keyboard.press('Escape');
+          // PRO → Тренер: локальный состав клуба (P2-2) + ПЭД-сводка
+          await page.getByRole('button', { name: /Назад/i }).first().click();
+          await page
+            .getByRole('button', { name: /На главную/i })
+            .first()
+            .click();
+          await page.locator('[data-arm="v2-mode-switch"] button', { hasText: 'Про' }).click();
+          await page.locator('[data-arm="v2-path-data"]').click();
+          await page.locator('[data-arm="v2-pro"]').waitFor({ state: 'visible', timeout: 10000 });
+          await page.locator('[data-arm="v2-pro"]').getByRole('tab', { name: 'Тренер' }).click();
+          await page.locator('[data-arm="v3-club-roster"]').waitFor({ state: 'visible', timeout: 10000 });
+          await page.locator('[data-arm="v3-club-roster"] input[aria-label="Имя участника"]').fill('Участник');
+          await page.locator('[data-arm="v3-club-add-role"][data-role="coach"]').click();
+          await page.locator('[data-arm="v3-club-add"]').click();
+          await page.locator('[data-arm="v3-club-member"]').first().waitFor({ state: 'visible', timeout: 10000 });
+          await page.waitForTimeout(200);
+          await shot('pro-coach-club', true);
         }
       }
       await context.close();

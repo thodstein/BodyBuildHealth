@@ -405,6 +405,33 @@ describe('BiomechanicsOpenAnatomy3D — честный fallback без WebGL', (
     expect(screen.getByTestId('open-anatomy-fallback')).toBeTruthy();
     expect(onUnavailable).toHaveBeenCalledTimes(1);
   });
+
+  it('обратная совместимость новых опциональных пропсов: fallbackText override и дефолты без пропсов прежние', () => {
+    const { unmount } = render(
+      <BiomechanicsOpenAnatomy3D
+        sex="male"
+        visibleKeys={['humerus_r', 'forearm_muscles_r']}
+        highlightedAnatomyKeys={['forearm_muscles_r']}
+        focusTarget={[0, 1, 0]}
+        focusDistance={0.9}
+        badgeTitle="Badge"
+        hintText="Hint"
+        fallbackText="3D-анатомия руки недоступна: {reason}"
+      />,
+    );
+    const overridden = screen.getByTestId('open-anatomy-fallback').textContent ?? '';
+    expect(overridden).toContain('3D-анатомия руки недоступна:');
+    expect(overridden).not.toContain('{reason}');
+    expect(overridden).not.toContain('Качественная 3D-анатомия не загружена');
+    expect(overridden).toContain('3D-АНАТОМИЯ НЕДОСТУПНА');
+    unmount();
+
+    render(<BiomechanicsOpenAnatomy3D sex="male" />);
+    const defaults = screen.getByTestId('open-anatomy-fallback').textContent ?? '';
+    expect(defaults).toContain('Качественная 3D-анатомия не загружена');
+    expect(defaults).toContain('3D-сцена отключена');
+    expect(defaults).toContain('не подменяется примитивами');
+  });
 });
 
 describe('BiomechanicsAnatomyPanel — вкладка «Анатомия · 3D»', () => {

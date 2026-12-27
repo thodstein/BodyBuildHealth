@@ -220,7 +220,8 @@ describe('ArmDiagnosticsHub: wave 9 — «📋 Рекомендации ARM»', 
     expect(behind!.getAttribute('data-section')).toBe('technique');
     expect(behind!.getAttribute('data-severity')).toBe('warn');
     expect(behind!.textContent).toContain('Пронация');
-    expect(behind!.textContent).toContain('arm-set-feedback');
+    expect(behind!.textContent).toContain('обратная связь по подходам');
+    expect(behind!.textContent).not.toContain('arm-set-feedback');
 
     const techSection = document.querySelector('[data-arm="rec-section"][data-section="technique"]') as HTMLElement;
     expect(techSection).not.toBeNull();
@@ -247,7 +248,8 @@ describe('ArmDiagnosticsHub: wave 9 — «📋 Рекомендации ARM»', 
     expect(red!.getAttribute('data-priority')).toBe('1');
     expect(red!.textContent).toContain('Готовность красная');
     expect(red!.textContent).toContain('Сон 4');
-    expect(red!.textContent).toContain('arm-readiness');
+    expect(red!.textContent).toContain('источник: готовность');
+    expect(red!.textContent).not.toContain('arm-readiness');
     // stop-пункт первый по сортировке
     expect(recItems()[0].getAttribute('data-rec-id')).toBe('readiness-red');
     // остальные пробелы данных остаются честными info-пунктами
@@ -267,7 +269,8 @@ describe('ArmDiagnosticsHub: wave 9 — «📋 Рекомендации ARM»', 
     expect(eligibility!.getAttribute('data-section')).toBe('plan');
     expect(eligibility!.getAttribute('data-severity')).toBe('warn');
     expect(eligibility!.textContent).toContain('WAF');
-    expect(eligibility!.textContent).toContain('arm-waf-2026');
+    expect(eligibility!.textContent).toContain('источник: WAF 2026');
+    expect(eligibility!.textContent).not.toContain('arm-waf-2026');
     expect(recItem('waf-multi-entry')).not.toBeNull();
   });
 

@@ -1,0 +1,65 @@
+/* BiomechanicsArmAnatomy3D.css — scoped .bia-* для карточки «3D-анатомия руки».
+ * Только раскладка: цвета/границы/кнопки берутся из токенов темы и общих стилей ARM-панели. */
+
+.bia-card {
+  display: block;
+}
+
+.bia-head {
+  margin-bottom: 8px;
+}
+
+.bia-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.bia-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.bia-chip-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.bia-stage {
+  margin-top: 4px;
+}
+
+.bia-groups {
+  margin-top: 10px;
+}
+
+.bia-groups-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bia-group-chip {
+  white-space: normal;
+}
+
+.bia-torso,
+.bia-picked,
+.bia-note {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 719px) {
+  .bia-row,
+  .bia-chip-row {
+    gap: 4px;
+  }
+}

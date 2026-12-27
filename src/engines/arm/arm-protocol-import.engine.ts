@@ -395,7 +395,15 @@ export function armProtocolPreviewLines(preview: ArmProtocolImportPreview | null
   if (!preview) return [];
   const r = preview.result;
   const lines: string[] = [];
-  lines.push(`Источник: ${preview.source}; снаряд: ${r.implement || '—'}; дата: ${r.dateIso || '—'}.`);
+  const sourceRu =
+    preview.source === 'json'
+      ? 'JSON'
+      : preview.source === 'csv'
+        ? 'CSV'
+        : preview.source === 'ocr'
+          ? 'OCR/PDF'
+          : 'текст';
+  lines.push(`Источник: ${sourceRu}; снаряд: ${r.implement || '—'}; дата: ${r.dateIso || '—'}.`);
   if (r.entries.length) {
     lines.push(
       `Попытки: ${r.entries.map((e) => `${e.attempt}) ${e.weightKg} кг ${e.success ? '✓' : '✗'}`).join(', ')}.`,

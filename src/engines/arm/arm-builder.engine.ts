@@ -1371,36 +1371,55 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     else if (tLow === 'press' && ['side_pressure', 'shoulder_stab', 'core_anchor'].includes(m)) techFactor = 1.3;
     // Tendon-мульт: для сухожильных — отдельный tendonMultGlobal, для остальных 1
     const tendonFactor = isTendonMuscle(m) ? tendonMultGlobal : 1;
-    let mrv =
-      base *
-      pedMult *
-      recoveryMult *
-      labMult *
-      nutritionMult *
-      tendonFactor *
-      specFactor *
-      techFactor *
-      strongFactor *
-      acwrMult;
-    // TendonCap 1.2× жёстко ограничивает pedMult для сухожилий
-    if (isTendonMuscle(m)) {
-      const tendonCapMrv = Math.round(
-        base * TENDON_CAP * recoveryMult * labMult * nutritionMult * tendonFactor * specFactor * techFactor,
-      );
-      mrv = Math.min(mrv, tendonCapMrv);
+    const computeMrv = (strongMult: number): number => {
+      let v =
+        base *
+        pedMult *
+        recoveryMult *
+        labMult *
+        nutritionMult *
+        tendonFactor *
+        specFactor *
+        techFactor *
+        strongMult *
+        acwrMult;
+      // TendonCap 1.2× жёстко ограничивает pedMult для сухожилий
+      if (isTendonMuscle(m)) {
+        const tendonCapMrv = Math.round(
+          base *
+            TENDON_CAP *
+            recoveryMult *
+            labMult *
+            nutritionMult *
+            tendonFactor *
+            specFactor *
+            techFactor *
+            strongMult,
+        );
+        v = Math.min(v, tendonCapMrv);
+      }
+      if (m === 'side_pressure' && input.enableHumerusGuard !== false) {
+        v = Math.min(v, base * 1.2 * strongMult); // humerus cap
+      }
+      // Grip раздельно: support/pinch/crush не взаимозаменяемы — cap по gripFocus
+      if (m.startsWith('grip_') && input.gripFocus) {
+        const gf = (input.gripFocus as string).toLowerCase();
+        if (gf === 'support' && m === 'grip_support') v = Math.round(v * 1.15);
+        else if (gf === 'pinch' && m === 'grip_pinch') v = Math.round(v * 1.15);
+        else if (gf === 'crush' && m === 'grip_crush') v = Math.round(v * 1.15);
+        else if (gf !== 'support' && m === 'grip_support' && input.discipline !== 'hybrid') v = Math.round(v * 0.85);
+      }
+      return Math.max(3, Math.round(v));
+    };
+    const mrvFull = computeMrv(strongFactor);
+    if (isStrongSupport) {
+      // Поддерживающий объём ×0.9 не должен «съедаться» округлением при малых MRV (≤5):
+      // гарантируем сильной зоне хотя бы на 1 подход меньше, но не ниже пола 3.
+      const mrvPlain = computeMrv(1);
+      mrvByMuscle[m] = Math.min(mrvFull, Math.max(3, mrvPlain - 1));
+    } else {
+      mrvByMuscle[m] = mrvFull;
     }
-    if (m === 'side_pressure' && input.enableHumerusGuard !== false) {
-      mrv = Math.min(mrv, base * 1.2); // humerus cap
-    }
-    // Grip раздельно: support/pinch/crush не взаимозаменяемы — cap по gripFocus
-    if (m.startsWith('grip_') && input.gripFocus) {
-      const gf = (input.gripFocus as string).toLowerCase();
-      if (gf === 'support' && m === 'grip_support') mrv = Math.round(mrv * 1.15);
-      else if (gf === 'pinch' && m === 'grip_pinch') mrv = Math.round(mrv * 1.15);
-      else if (gf === 'crush' && m === 'grip_crush') mrv = Math.round(mrv * 1.15);
-      else if (gf !== 'support' && m === 'grip_support' && input.discipline !== 'hybrid') mrv = Math.round(mrv * 0.85);
-    }
-    mrvByMuscle[m] = Math.max(3, Math.round(mrv));
   }
 
   // Frequency per muscle (from pattern)

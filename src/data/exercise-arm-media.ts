@@ -141,14 +141,6 @@ export const ARM_EXERCISE_MEDIA_SOURCES: Record<
       'TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)',
     license: 'MIT',
   },
-  reverse_curl_cable: {
-    kind: 'talktofit',
-    ref: 'cable-bar-reverse-grip-curl',
-    video: '/exercise-catalog-media/talktofit/cable-bar-reverse-grip-curl.mp4',
-    attribution:
-      'TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)',
-    license: 'MIT',
-  },
   tow_hang: {
     kind: 'talktofit',
     ref: 'towel-hang',
@@ -156,13 +148,6 @@ export const ARM_EXERCISE_MEDIA_SOURCES: Record<
     attribution:
       'TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)',
     license: 'MIT',
-  },
-  wrist_curl_db: {
-    kind: 'namnq',
-    ref: 'dumbbell-wrist-curl',
-    video: '/exercise-catalog-media/namnq/dumbbell-wrist-curl.mp4',
-    attribution: 'namnq/workout-free-videos v2.2.0 (CC0-1.0, AI-generated demo)',
-    license: 'CC0-1.0',
   },
   wrist_curl_v2: {
     kind: 'talktofit',

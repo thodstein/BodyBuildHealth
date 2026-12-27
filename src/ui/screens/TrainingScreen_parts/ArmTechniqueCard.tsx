@@ -3,7 +3,7 @@
  * Выбираешь где проваливаешься — получаешь рекомендации в слабые зоны.
  * Редизайн на arm-design-system; логика и строки 1-в-1.
  */
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { diagnoseArmWeakPoint } from '../../../engines/arm/arm-weakpoint.engine';
 import { armConsentGranted } from '../../../engines/arm/arm-consent';
 import { ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
@@ -28,7 +28,9 @@ export function ArmTechniqueCard({
         const j = JSON.parse(raw);
         if (j && typeof j === 'object' && !Array.isArray(j)) return j;
       }
-    } catch {}
+    } catch {
+      /* некорректный JSON или недоступный Storage — работаем с пустым профилем */
+    }
     return {};
   });
   const [technique, setTechnique] = useState<string>('balanced');

@@ -6,7 +6,7 @@
  * техника) с прозрачными причинами и честными границами (модель проекта, не РКИ).
  * Кнопка «Применить» вызывает onApply(technique) — планировщик ставит технику в форму.
  */
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { useLocale } from '../../../data/interactions-labels';
 import {
   armTechniqueRecommendationApplyLabel,

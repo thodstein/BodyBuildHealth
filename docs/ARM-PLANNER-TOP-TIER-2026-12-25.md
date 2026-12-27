@@ -202,3 +202,27 @@
   `verify:apk-design`/`verify:apk-ci` OK; `git diff --check` по нашим путям OK; production Vite build EXIT 0
   на `--max-old-space-size=6144` (PWA precache 386 entries, 97.49 MiB; на 4096 — heap-OOM после роста кодовой
   базы); `arm-auto-smoke` PASS; `arm-auto-visual` PASS (78 PNG, `%TEMP%\arm-auto-visual-Iwo0ld`).
+
+## Итоги волны 28.12.2026 (утро)
+
+- **P2-2 локальный контур:** `arm-club-roster.engine.ts` (`he_arm_club_roster_v1`, роли — локальные метки
+  состава, не access control) + карточка «Клуб и состав (локально)» в Pro → Тренер + черновик SQL
+  `supabase/drafts/20261228_arm_club_roles.draft.sql` (вне `migrations/`, не применён) + статический
+  SQL-тест. Серверные роли/RLS — внешний блокер (нет доступа к Supabase).
+- **P2-3 3D-анатомия руки:** `src/data/biomechanics/arm-anatomy-map.ts`, обратно совместимые пропсы
+  `BiomechanicsOpenAnatomy3D`, `BiomechanicsArmAnatomy3D` и сегмент «Справочник | 3D-анатомия» в
+  `BiomechanicsArmwrestlingPanel` (lazy, один WebGL); реальные open-anatomy GLB офлайн, подсветка на
+  уровне групп (отдельных мешей бицепса/брахиалиса/пронатора в ассете нет); `e2e/arm-3d-visual.mjs`.
+- **EN-срез:** `ArmHeatmap` (RU/EN), `armPedHonestyLineEn`/`armPedSummaryEn`/`armPedSafetyFlags(ctx, locale)`
+  + EN-режим `arm-ped-ui`, EN-баннер `libraryMeta.warnings` (количество).
+- **Гигиена/ревью:** `strongPoints` ×0.9 при MRV ≤5; сырые id в `ArmDiagnosticsHub` → ярлыки; ярлыки
+  источника пробы и замеров; чистка импортов; дедуп `exercise-arm-media.ts`; e2e smoke/visual покрыли
+  клуб-ростер.
+- **Правки по ревью:** SQL-черновик (токен только из `x-user-token`, список без `member_token`),
+  EN-строки 3D-сцены/причины fallback, живой список атлетов и ошибка Storage в карточке клуба,
+  EN-остатки в viewer/панели/снаряде, устойчивость e2e.
+- **Проверки:** движок 198 файлов / 2878 тестов passed; UI 122 файла / 1031 тест passed + biomechanics
+  (16 + 21, ранее +42 motion-sim/i18n) + media 4; `type-check` EXIT 0; prettier clean; guards OK;
+  Vite build EXIT 0 (heap 6144, PWA 389 entries, 97 904.09 KiB); `arm-auto-smoke` PASS;
+  `arm-auto-visual` PASS (84 PNG); `arm-3d-visual` PASS (20 PNG). Подробно —
+  `docs/ARM-TOP-TIER-WAVE-2026-12-28-MORNING.md`.

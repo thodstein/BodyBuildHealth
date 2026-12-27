@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   buildArmPedContext,
   applyArmPedContext,
   armPedHonestyLine,
+  armPedHonestyLineEn,
   armPedSafetyFlags,
   armPedSummaryRu,
+  armPedSummaryEn,
 } from '../../../engines/arm/arm-ped-context.engine';
 import { matchPharmaSubstance } from '../../../engines/arm/arm-pharma-bridge';
 import { useLocale } from '../../../data/interactions-labels';
@@ -51,6 +53,23 @@ const PED_RULE_EN: Record<string, string> = {
   'arm_ped:course_intensity:heavy': 'intensity: high',
 };
 
+const SOURCE_TITLE_EN: Record<string, string> = {
+  waf_anti_doping: 'WAF Anti-Doping — prohibited substances (WAF refers to the current WADA Prohibited List)',
+};
+
+const CYRILLIC_RE = /[А-Яа-яЁё]/;
+
+/** Заголовок источника: RU — как в движке; EN — без кириллицы (известный WAF-источник или EN-заголовок). */
+function sourceLabel(src: any, locale: 'ru' | 'en'): string {
+  const label = String(src?.label ?? '').trim();
+  const title = String(src?.title ?? '').trim();
+  if (locale !== 'en') return label || title || 'Источник';
+  if (label) return CYRILLIC_RE.test(label) ? 'Source' : label;
+  if (src?.id && SOURCE_TITLE_EN[src.id]) return SOURCE_TITLE_EN[src.id];
+  if (title && !CYRILLIC_RE.test(title)) return title;
+  return 'Source';
+}
+
 function pedRuleLabel(rule: string, locale: 'ru' | 'en' = 'ru'): string {
   const key = String(rule || '');
   const en = locale === 'en';
@@ -83,6 +102,8 @@ export interface ArmPedUiPatch {
 }
 
 function useArmPedState(props: { ageYears?: number; sex?: string; initial?: Partial<ArmPedUiPatch> }) {
+  const locale = useLocale();
+  const en = locale === 'en';
   const [status, setStatus] = useState<PedStatus>((props.initial?.pedStatus as PedStatus) || 'none');
   const [phase, setPhase] = useState<PedPhase>((props.initial?.pharmaPhase as PedPhase) || 'off');
   const [intensity, setIntensity] = useState<'mild' | 'moderate' | 'heavy' | ''>(
@@ -105,18 +126,21 @@ function useArmPedState(props: { ageYears?: number; sex?: string; initial?: Part
       }),
     [status, phase, substances, intensity, props.ageYears, props.sex],
   );
-  const flags = useMemo(() => armPedSafetyFlags(ctx), [ctx]);
-  const summary = useMemo(() => armPedSummaryRu(ctx), [ctx]);
-  const honesty = useMemo(() => armPedHonestyLine(ctx), [ctx]);
+  const flags = useMemo(() => armPedSafetyFlags(ctx, en ? 'en' : 'ru'), [ctx, en]);
+  const summary = useMemo(() => (en ? armPedSummaryEn(ctx) : armPedSummaryRu(ctx)), [ctx, en]);
+  const honesty = useMemo(() => (en ? armPedHonestyLineEn(ctx) : armPedHonestyLine(ctx)), [ctx, en]);
 
   const addSubstance = () => {
     const raw = query.trim();
     if (!raw) return;
     const m = matchPharmaSubstance(raw);
-    setSubstances((prev) => [
-      ...prev,
-      { name: m.matched ? m.displayName : raw, class: m.class, matched: m.matched, id: m.id },
-    ]);
+    // В EN-режиме не показываем русское displayName из PHARMA_DB, если пользователь ввёл латиницу.
+    const displayName = m.matched
+      ? en && CYRILLIC_RE.test(m.displayName) && !CYRILLIC_RE.test(raw)
+        ? raw
+        : m.displayName
+      : raw;
+    setSubstances((prev) => [...prev, { name: displayName, class: m.class, matched: m.matched, id: m.id }]);
     setQuery('');
   };
 
@@ -451,7 +475,7 @@ export function ArmPedConsole(props: {
             <ul className="av2-cap">
               {s.ctx.sources.map((src: any, i: number) => (
                 <li key={i}>
-                  {src.label || src.title || t('Источник', 'Source')}
+                  {sourceLabel(src, locale)}
                   {src.pmid ? ` · PMID ${src.pmid}` : ''}
                   {src.doi ? ` · DOI ${src.doi}` : ''}
                   {src.url ? ` · ${src.url}` : ''}

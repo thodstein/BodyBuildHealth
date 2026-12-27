@@ -132,6 +132,40 @@ const ARM_PED_INTERACTION_WARNING =
 const ARM_PED_AGE_GATE_WARNING =
   'Возраст до 18 лет: ПЭД-контекст недоступен; план строится без ПЭД-допущений. Обсудите с тренером/врачом.';
 
+/* EN-зеркала предупреждений (RU-дефолт выше не меняется). */
+const ARM_PED_CARDIO_WARNING_EN =
+  'AAS/PEDs are associated with cardiovascular risks (myocardial hypertrophy, fibrosis, arrhythmias, risk of sudden cardiac death; Baranov 2026, PMID 42881983). If you experience shortness of breath, chest pain or palpitations, stop training and consult a doctor.';
+
+const ARM_PED_PCT_WARNING_EN =
+  'PCT phase (recovery): do not increase training volume; focus on how you feel, sleep, pain and your doctor recommendations. The planner does not prescribe PCT drugs or protocols.';
+
+const ARM_PED_FEMALE_WARNING_EN =
+  'Female profile and PEDs: risk of virilization and other side effects — discuss with a doctor; the existing female safety module does not authorize drug use.';
+
+const ARM_PED_INTERACTION_WARNING_EN =
+  'Possible interaction between substances in the pharma context (pharma-interactions module) — discuss with a doctor; this is not a pharmaceutical check or a prescription.';
+
+const ARM_PED_AGE_GATE_WARNING_EN =
+  'Under 18: PED context is unavailable; the plan is built without PED assumptions. Discuss with a coach/doctor.';
+
+const ARM_PED_UNKNOWN_SUBSTANCE_WARNING_EN =
+  'Unrecognized/unsupported substances present — PED multipliers are not applied (×1.00); check the name and class in the pharma database.';
+
+const ARM_PED_FEMALE_RISK_FALLBACK_EN =
+  'Female-specific risks flagged — discuss with a doctor; details are shown in the Russian locale.';
+
+const ARM_PED_HONESTY_BASE_EN =
+  'This is information and training context (a heuristic), not medical advice: the ARM planner does not prescribe drugs or calculate dosages; do not start, change or stop use without a doctor; AAS and other PEDs are off-label and carry risks, including cardiovascular ones (Baranov 2026, PMID 42881983); check the current WADA Prohibited List and WAF/WADA rules (WAF Anti-Doping) before starting (harm reduction, off-label).';
+
+const CYRILLIC_RE = /[А-Яа-яЁё]/;
+
+/** Склеивает строки, только если в них нет кириллицы (иначе пусто). */
+function cyrillicFreeJoined(parts: string[]): string {
+  const clean = parts.map((p) => (typeof p === 'string' ? p.trim() : '')).filter((p) => p.length > 0);
+  if (clean.length === 0) return '';
+  return clean.some((p) => CYRILLIC_RE.test(p)) ? '' : clean.join(' ');
+}
+
 function isPedClass(cls: unknown): cls is 'AAS' | 'insulin' | 'MGF' | 'IGF1' | 'GH' {
   return typeof cls === 'string' && PED_CLASS_SET.has(cls);
 }
@@ -634,8 +668,9 @@ export interface ArmPedSafetyFlag {
 }
 
 /** Метаданные флагов/предупреждений безопасности по контексту (без доз). */
-export function armPedSafetyFlags(ctx?: ArmPedContext | null): ArmPedSafetyFlag[] {
+export function armPedSafetyFlags(ctx?: ArmPedContext | null, locale: 'ru' | 'en' = 'ru'): ArmPedSafetyFlag[] {
   if (!ctx || typeof ctx !== 'object') return [];
+  const en = locale === 'en';
   const set = new Set<ArmMedicalFlag>();
   if (Array.isArray(ctx.medicalFlags)) {
     for (const f of ctx.medicalFlags) if (MEDICAL_FLAG_ORDER.includes(f)) set.add(f);
@@ -661,22 +696,33 @@ export function armPedSafetyFlags(ctx?: ArmPedContext | null): ArmPedSafetyFlag[
   for (const id of MEDICAL_FLAG_ORDER) {
     if (!set.has(id)) continue;
     if (id === 'age_gate') {
-      out.push({ id, severity: 'warning', message: ARM_PED_AGE_GATE_WARNING, sourceIds: [] });
+      out.push({
+        id,
+        severity: 'warning',
+        message: en ? ARM_PED_AGE_GATE_WARNING_EN : ARM_PED_AGE_GATE_WARNING,
+        sourceIds: [],
+      });
     } else if (id === 'unknown_substance') {
       out.push({
         id,
         severity: 'warning',
-        message:
-          'Есть нераспознанные/неподдерживаемые вещества — PED-множители не применяются (×1.00); проверьте название и класс в фарма-базе.',
+        message: en
+          ? ARM_PED_UNKNOWN_SUBSTANCE_WARNING_EN
+          : 'Есть нераспознанные/неподдерживаемые вещества — PED-множители не применяются (×1.00); проверьте название и класс в фарма-базе.',
         sourceIds: [],
       });
     } else if (id === 'pct_recovery') {
-      out.push({ id, severity: 'warning', message: ARM_PED_PCT_WARNING, sourceIds: [] });
+      out.push({
+        id,
+        severity: 'warning',
+        message: en ? ARM_PED_PCT_WARNING_EN : ARM_PED_PCT_WARNING,
+        sourceIds: [],
+      });
     } else if (id === 'cardio_warning') {
       out.push({
         id,
         severity: 'critical',
-        message: ARM_PED_CARDIO_WARNING,
+        message: en ? ARM_PED_CARDIO_WARNING_EN : ARM_PED_CARDIO_WARNING,
         sourceIds: ['baranov_2026'],
       });
     } else if (id === 'female_risk') {
@@ -685,7 +731,14 @@ export function armPedSafetyFlags(ctx?: ArmPedContext | null): ArmPedSafetyFlag[
         ...(Array.isArray(f?.flags) ? f!.flags : []),
         ...(Array.isArray(f?.redFlags) ? f!.redFlags : []),
       ].filter((x): x is string => typeof x === 'string' && x.trim().length > 0);
-      const message = parts.length > 0 ? parts.join(' ') : ARM_PED_FEMALE_WARNING;
+      // В EN-режиме не выводим сырой русский текст движка femaleSafety:
+      // используем строки, только если они уже без кириллицы, иначе честный EN-фолбэк.
+      const joined = cyrillicFreeJoined(parts);
+      const message = en
+        ? joined || (parts.length === 0 ? ARM_PED_FEMALE_WARNING_EN : ARM_PED_FEMALE_RISK_FALLBACK_EN)
+        : parts.length > 0
+          ? parts.join(' ')
+          : ARM_PED_FEMALE_WARNING;
       out.push({
         id,
         severity: f?.virilizationRisk === 'high' ? 'critical' : 'warning',
@@ -693,7 +746,12 @@ export function armPedSafetyFlags(ctx?: ArmPedContext | null): ArmPedSafetyFlag[
         sourceIds: [],
       });
     } else if (id === 'interaction') {
-      out.push({ id, severity: 'warning', message: ARM_PED_INTERACTION_WARNING, sourceIds: [] });
+      out.push({
+        id,
+        severity: 'warning',
+        message: en ? ARM_PED_INTERACTION_WARNING_EN : ARM_PED_INTERACTION_WARNING,
+        sourceIds: [],
+      });
     }
   }
   return out;
@@ -736,4 +794,51 @@ export function armPedSummaryRu(ctx?: ArmPedContext | null): string {
       ? `; флаги: ${ctx.medicalFlags.map((f) => flagRu[String(f)] || 'медицинский флаг').join(', ')}`
       : '';
   return `ПЭД-контекст: фаза ${phaseRu[ctx.phase] ?? 'не указана'}; веществ: ${subs.length} (распознано ${matched})${flags}.`;
+}
+
+/** Единая строка честности/дисклеймер (EN-зеркало `armPedHonestyLine`, без кириллицы). */
+export function armPedHonestyLineEn(ctx?: ArmPedContext | null): string {
+  if (ctx && ctx.ageGatePassed === false) {
+    return `Under 18: PED context is unavailable; discuss with a specialist. ${ARM_PED_HONESTY_BASE_EN}`;
+  }
+  return ARM_PED_HONESTY_BASE_EN;
+}
+
+/** Короткая сводка контекста (EN-зеркало `armPedSummaryRu`, без доз). */
+export function armPedSummaryEn(ctx?: ArmPedContext | null): string {
+  if (!ctx || typeof ctx !== 'object') {
+    return 'PED context not provided — plan without PED assumptions.';
+  }
+  if (ctx.ageGatePassed === false) {
+    return 'Under 18 — PED context is unavailable; plan without PED assumptions.';
+  }
+  if (ctx.status === 'none') {
+    return 'PED context: no drugs taken — plan without PED assumptions.';
+  }
+  if (ctx.status === 'declined') {
+    return 'PED context not provided (prefers not to answer) — plan without PED assumptions; you can change the answer in the profile.';
+  }
+  const phaseEn: Record<ArmPharmaPhase, string> = {
+    off: 'off-cycle',
+    on_course: 'on cycle',
+    cruise: 'cruise/bridge',
+    trt: 'TRT',
+    pct: 'PCT (recovery)',
+    unknown: 'not specified',
+  };
+  const flagEn: Record<string, string> = {
+    age_gate: '18+ age',
+    unknown_substance: 'unknown substance',
+    pct_recovery: 'PCT recovery',
+    cardio_warning: 'cardio risk',
+    female_risk: 'female risk',
+    interaction: 'interactions',
+  };
+  const subs = Array.isArray(ctx.substances) ? ctx.substances : [];
+  const matched = subs.filter((s) => s && s.matched).length;
+  const flags =
+    Array.isArray(ctx.medicalFlags) && ctx.medicalFlags.length > 0
+      ? `; flags: ${ctx.medicalFlags.map((f) => flagEn[String(f)] || 'medical flag').join(', ')}`
+      : '';
+  return `PED context: phase ${phaseEn[ctx.phase] ?? 'not specified'}; substances: ${subs.length} (recognized ${matched})${flags}.`;
 }

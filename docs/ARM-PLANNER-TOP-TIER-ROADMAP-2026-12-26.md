@@ -325,3 +325,43 @@
   `node e2e/arm-auto-smoke.mjs` — **PASS** (`home/library/detail/fast/plan/why/analysis/export/pro/ped/backup-merge-preview`);
   `node e2e/arm-auto-visual.mjs` — **PASS** (`overflow/console/tap checks OK`, 78 PNG в
   `%TEMP%\arm-auto-visual-Iwo0ld`, +12 новых: `knowledge-recovery`, `standard-zones-advisor`).
+
+## Волна 28.12.2026 (утро) — P2-2 локальный клуб/состав, P2-3 3D-анатомия руки, EN-срез, гигиена
+
+- **P2-2 (локальный контур):** `arm-club-roster.engine.ts` (`he_arm_club_roster_v1`, роли
+  `owner|coach|athlete|viewer` — только метки состава, НЕ access control; cap 100; JSON export/import
+  `arm-club-roster`; merge без перетирания локальных; CSV с анти-формулами) + карточка «Клуб и состав
+  (локально)» в Pro → Тренер (`arm-club-roster-card.tsx`, привязка к атлетам коуч-воркспейса, экспорт
+  JSON/CSV/текст, импорт-слияние); черновик SQL вынесен в `supabase/drafts/20261228_arm_club_roles.draft.sql`
+  (вне `migrations/`, не применяется) + статический тест. Серверные роли/RLS/RPC — внешний блокер
+  (нет доступа к Supabase); см. `docs/ARM-SERVER-ROLES-RLS-PLAN-2026-12-27.md`.
+- **P2-3 (3D-анатомия руки, офлайн):** `src/data/biomechanics/arm-anatomy-map.ts` (маппинг 18 `ARM_MUSCLES`
+  на группы open-anatomy, `armTechniqueAnatomyKeys`, `armAnatomyVisibleKeys`, `armAnatomyFocus`),
+  обратно совместимые пропсы `BiomechanicsOpenAnatomy3D` (`visibleKeys`, `highlightedAnatomyKeys`,
+  `focusTarget/focusDistance`, `badgeTitle/hintText/fallbackText/fallbackKicker`), новый
+  `BiomechanicsArmAnatomy3D` (техника hook/toproll/press, сторона, пол, честная гранулярность) и
+  сегмент «Справочник | 3D-анатомия» в `BiomechanicsArmwrestlingPanel` (lazy, один WebGL, dispose);
+  `e2e/arm-3d-visual.mjs`. Отдельных мешей бицепса/брахиалиса/пронатора в ассете нет — подсветка на
+  уровне групп; `core_anchor`/торс — текстовая пометка.
+- **EN-срез:** `ArmHeatmap` полностью RU/EN (RU-дефолт дословно); `armPedHonestyLineEn` /
+  `armPedSummaryEn` / `armPedSafetyFlags(ctx, locale)` и EN-выбор в `arm-ped-ui`; EN-баннер
+  `libraryMeta.warnings` (количество) в `arm-planner-v2`.
+- **Гигиена/ревью:** `strongPoints` ×0.9 больше не съедается округлением при MRV ≤5 (сравнение с
+  расчётом без strong-фактора, tendon/humerus cap учитывают множитель); сырые id в
+  `ArmDiagnosticsHub` (слабые точки → `ARM_BIOMECH.label`, источники рекомендаций → `REC_SOURCE_RU`),
+  человеческие ярлыки источника пробы (`JSON|CSV|OCR/PDF|текст`) и подписей замеров; удалён
+  неиспользуемый импорт и лишние default-импорты `React`; убраны дубли ключей в
+  `exercise-arm-media.ts`; e2e smoke/visual расширены клуб-ростером (`club-roster`, `pro-coach-club`).
+- **Правки по ревью (fix-first):** SQL-черновик — личность вызывающего только из `x-user-token`,
+  RPC без `p_token`, `arm_club_members_list()` не возвращает `member_token`; 3D-сцена — служебные
+  строки RU/EN (`OPEN_ANATOMY_CHROME_TEXT`, `locale`), EN-fallback с причиной; карточка клуба —
+  живой список атлетов, ошибка Storage при переименовании показывается; EN-остатки в
+  `arm-plan-viewer-v2` (количество + пометка про русскую локаль), подписи снаряда/pанели; надёжность
+  e2e (ожидание загрузки до fallback-проверки, ошибки canvas в issues, очистка состава между темами).
+- **Проверки:** движок 198 файлов / 2878 тестов passed (5 чанков по 40); UI 122 файла / 1031 тест
+  passed (16+16 / 32 / 32 / 26) + biomechanics 16+21 (+42 motion-sim/i18n) + media 4; `type-check`
+  EXIT 0; prettier clean; `verify:apk-design` / `verify:apk-ci` / `verify:biomechanics` OK;
+  `git diff --check` 0; production Vite build EXIT 0 на heap 6144 (PWA precache 389 entries,
+  97 904.09 KiB); `arm-auto-smoke` PASS (с `club-roster`); `arm-auto-visual` PASS (84 PNG, +6
+  `pro-coach-club`); `arm-3d-visual` PASS (5 прогонов, 20 PNG). Подробно —
+  `docs/ARM-TOP-TIER-WAVE-2026-12-28-MORNING.md`.

@@ -6,6 +6,8 @@ import { buildArmPlan } from '../../../../engines/arm/arm-builder.engine';
 import { finalizeArmPlan } from '../../../../engines/arm/arm-finalize.engine';
 import { getArmLandmarks } from '../../../../engines/arm/arm-volume-landmarks.engine';
 import { ARM_MUSCLES, ARM_MUSCLE_RU } from '../../../../engines/arm/arm-types';
+import { ARM_MUSCLE_EN } from '../../../../data/arm-programs-en';
+import { setLocale } from '../../../../data/interactions-labels';
 import { ruCount, RU_SETS } from '../../../../engines/ru-plural';
 
 describe('ArmHeatmap', () => {
@@ -164,5 +166,64 @@ describe('ArmHeatmap — клавиатура и a11y', () => {
     expect(onToast).toHaveBeenCalledTimes(3);
     expect(onToast.mock.calls[0][0]).toContain('нед 1');
     expect(onToast.mock.calls[0][0]).toContain('MEV→MAV');
+  });
+});
+
+describe('ArmHeatmap — EN-локализация', () => {
+  it('EN: заголовок, легенда, aria-label ячеек и onToast без кириллицы', () => {
+    try {
+      act(() => setLocale('en'));
+      const onToast = vi.fn();
+      const { container } = render(<ArmHeatmap plan={heatmapPlan()} onToast={onToast} />);
+      const text = container.textContent || '';
+      expect(text).not.toMatch(/[А-Яа-яЁё]/);
+      expect(text).toContain('Muscle volume heatmap');
+      expect(text).toContain('below MEV');
+      expect(text).toContain('above MRV');
+      expect(text).toContain('MEV→MAV');
+      expect(text).toContain('MAV→MRV');
+      const svg = container.querySelector('svg')!;
+      expect(svg.getAttribute('aria-label') || '').toContain('Muscle volume heatmap');
+      expect(svg.getAttribute('aria-label') || '').not.toMatch(/[А-Яа-яЁё]/);
+
+      const lm = getArmLandmarks('intermediate', 'wrist_flexors');
+      const mevLabel = cellOf(container, 0, 0).getAttribute('aria-label') || '';
+      expect(mevLabel).toContain(ARM_MUSCLE_EN.wrist_flexors);
+      expect(mevLabel).toContain('week 1');
+      expect(mevLabel).toContain(`${lm.mev} sets`);
+      expect(mevLabel).toContain('MEV→MAV');
+      expect(mevLabel).toContain(`MEV ${lm.mev}`);
+      expect(mevLabel).toContain(`MRV ${lm.mrv}`);
+      expect(mevLabel).not.toMatch(/[А-Яа-яЁё]/);
+      const zeroLabel = cellOf(container, 0, 1).getAttribute('aria-label') || '';
+      expect(zeroLabel).toContain('week 2');
+      expect(zeroLabel).toContain('0 sets');
+      expect(zeroLabel).toContain('no volume');
+      expect(zeroLabel).not.toMatch(/[А-Яа-яЁё]/);
+      for (const cell of Array.from(container.querySelectorAll('rect[role="button"]'))) {
+        expect(cell.getAttribute('aria-label') || '').not.toMatch(/[А-Яа-яЁё]/);
+      }
+
+      // Один подход — "1 set" (EN-плюрализация).
+      const oneSetPlan: any = {
+        level: 'intermediate',
+        weeks: [{ week: 1, sessions: [{ exercises: [{ muscle: 'wrist_flexors', sets: 1 }] }] }],
+      };
+      const one = render(<ArmHeatmap plan={oneSetPlan} />);
+      const oneLabel = cellOf(one.container, 0, 0).getAttribute('aria-label') || '';
+      expect(oneLabel).toContain('1 set,');
+      expect(oneLabel).toContain('below MEV');
+      one.unmount();
+
+      fireEvent.keyDown(cellOf(container, 0, 0), { key: 'Enter' });
+      fireEvent.click(cellOf(container, 0, 0));
+      expect(onToast).toHaveBeenCalledTimes(2);
+      expect(String(onToast.mock.calls[0][0])).toContain('week 1');
+      expect(String(onToast.mock.calls[0][0])).toMatch(/MEV→MAV/);
+      expect(String(onToast.mock.calls[0][0])).not.toMatch(/[А-Яа-яЁё]/);
+      expect(String(onToast.mock.calls[1][0])).not.toMatch(/[А-Яа-яЁё]/);
+    } finally {
+      act(() => setLocale('ru'));
+    }
   });
 });

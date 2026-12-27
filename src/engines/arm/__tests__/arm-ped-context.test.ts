@@ -13,7 +13,9 @@ import {
   ARM_PED_CHECKED_AT,
   ARM_PED_SOURCES,
   armPedHonestyLine,
+  armPedHonestyLineEn,
   armPedSafetyFlags,
+  armPedSummaryEn,
   armPedSummaryRu,
   buildArmPedContext,
   type ArmPharmaPhase,
@@ -435,5 +437,262 @@ describe('armPedHonestyLine / armPedSummaryRu', () => {
     expect(summary).not.toContain('on_course');
     expect(summary).not.toMatch(/мг\/нед|мг\b/);
     expect(armPedSummaryRu(null)).toContain('без ПЭД-допущений');
+  });
+});
+
+describe('EN-зеркала PED-текстов: armPedHonestyLineEn / armPedSummaryEn / armPedSafetyFlags(ctx, "en")', () => {
+  const CYRILLIC = /[А-Яа-яЁё]/;
+
+  it('armPedHonestyLineEn: те же смыслы/оговорки, включая age gate, без кириллицы', () => {
+    const line = armPedHonestyLineEn();
+    expect(line).not.toMatch(CYRILLIC);
+    for (const phrase of [
+      'not medical advice',
+      'doctor',
+      'off-label',
+      'WADA',
+      'WAF',
+      'heuristic',
+      '42881983',
+      'harm reduction',
+    ]) {
+      expect(line).toContain(phrase);
+    }
+    const ageCtx: ArmPedContext = buildArmPedContext({
+      status: 'declared',
+      phase: 'on_course',
+      ageYears: 16,
+      updatedAt: FIXED,
+    });
+    expect(ageCtx.ageGatePassed).toBe(false);
+    const ageLine = armPedHonestyLineEn(ageCtx);
+    expect(ageLine).not.toMatch(CYRILLIC);
+    expect(ageLine).toContain('Under 18');
+    expect(ageLine).toContain('not medical advice');
+    expect(armPedHonestyLine(ageCtx)).toContain('Возраст до 18 лет');
+    expect(armPedHonestyLineEn(null)).toBe(armPedHonestyLineEn());
+  });
+
+  it('armPedSummaryEn: все ветки и те же числа, без кириллицы', () => {
+    expect(armPedSummaryEn(null)).toBe('PED context not provided — plan without PED assumptions.');
+    expect(armPedSummaryEn(undefined)).not.toMatch(CYRILLIC);
+
+    const none = buildArmPedContext({ updatedAt: FIXED });
+    const declined = buildArmPedContext({ status: 'declined', updatedAt: FIXED });
+    const minor = buildArmPedContext({ status: 'declared', phase: 'on_course', ageYears: 16, updatedAt: FIXED });
+    for (const [ctx, expected] of [
+      [none, 'no drugs taken'],
+      [declined, 'prefers not to answer'],
+      [minor, 'Under 18'],
+    ] as const) {
+      const en = armPedSummaryEn(ctx);
+      expect(en).not.toMatch(CYRILLIC);
+      expect(en).toContain(expected);
+      expect(en).toContain('without PED assumptions');
+    }
+
+    const phaseExpected: Array<[ArmPharmaPhase, string]> = [
+      ['off', 'off-cycle'],
+      ['on_course', 'on cycle'],
+      ['cruise', 'cruise/bridge'],
+      ['trt', 'TRT'],
+      ['pct', 'PCT (recovery)'],
+      ['unknown', 'not specified'],
+    ];
+    for (const [phase, label] of phaseExpected) {
+      const ctx = buildArmPedContext({
+        status: 'declared',
+        phase,
+        ageYears: 25,
+        substances: [{ name: 'test_enan', dose: 500 }],
+        updatedAt: FIXED,
+      });
+      const en = armPedSummaryEn(ctx);
+      expect(en).not.toMatch(CYRILLIC);
+      expect(en).toContain(label);
+      expect(en).toContain('phase ');
+      expect(en).not.toContain('arm_ped:');
+      expect(en).not.toContain('on_course');
+    }
+
+    const active = buildArmPedContext({
+      status: 'declared',
+      phase: 'on_course',
+      ageYears: 25,
+      substances: [{ name: 'test_enan', dose: 500 }],
+      updatedAt: FIXED,
+    });
+    const enActive = armPedSummaryEn(active);
+    const ruActive = armPedSummaryRu(active);
+    expect(enActive).not.toMatch(CYRILLIC);
+    expect(enActive).toContain('substances: 1 (recognized 1)');
+    expect(enActive).toContain('flags: cardio risk');
+    expect(ruActive).toContain('веществ: 1 (распознано 1)');
+    expect(enActive).not.toMatch(/мг|mg\/wk/);
+
+    const unknown = buildArmPedContext({
+      status: 'declared',
+      phase: 'on_course',
+      ageYears: 25,
+      substances: [{ name: 'mystery_peptide_xyz', dose: 10 }],
+      updatedAt: FIXED,
+    });
+    const enUnknown = armPedSummaryEn(unknown);
+    expect(enUnknown).not.toMatch(CYRILLIC);
+    expect(enUnknown).toContain('substances: 1 (recognized 0)');
+    expect(enUnknown).toContain('unknown substance');
+    expect(armPedSummaryRu(unknown)).toContain('неизвестное вещество');
+
+    const pct = buildArmPedContext({
+      status: 'declared',
+      phase: 'pct',
+      ageYears: 25,
+      substances: [{ name: 'test_enan', dose: 500 }],
+      updatedAt: FIXED,
+    });
+    expect(armPedSummaryEn(pct)).toContain('PCT (recovery)');
+    expect(armPedSummaryEn(pct)).toContain('PCT recovery');
+
+    const female = buildArmPedContext({
+      status: 'declared',
+      phase: 'on_course',
+      ageYears: 26,
+      female: true,
+      substances: [{ name: 'test_enan', dose: 250 }],
+      updatedAt: FIXED,
+    });
+    const enFemale = armPedSummaryEn(female);
+    expect(enFemale).not.toMatch(CYRILLIC);
+    expect(enFemale).toContain('female risk');
+    expect(enFemale).toContain('cardio risk');
+
+    const interaction = buildArmPedContext({
+      status: 'declared',
+      phase: 'on_course',
+      ageYears: 25,
+      substances: [
+        { name: 'tren_acet', dose: 200 },
+        { name: 'deca', dose: 200 },
+      ],
+      updatedAt: FIXED,
+    });
+    const enInteraction = armPedSummaryEn(interaction);
+    expect(enInteraction).not.toMatch(CYRILLIC);
+    expect(enInteraction).toContain('interactions');
+    expect(enInteraction).toContain('substances: 2 (recognized 2)');
+
+    // Неизвестный флаг не даёт кириллицы и не роняет сводку.
+    const customFlag = { ...active, medicalFlags: ['age_gate' as const, 'weird' as never] };
+    const enCustom = armPedSummaryEn(customFlag);
+    expect(enCustom).not.toMatch(CYRILLIC);
+    expect(enCustom).toContain('18+ age');
+    expect(enCustom).toContain('medical flag');
+  });
+
+  it('armPedSafetyFlags: locale=en — те же id/severity/sourceIds, message без кириллицы во всех 6 ветках', () => {
+    const contexts: ArmPedContext[] = [
+      buildArmPedContext({
+        status: 'declared',
+        phase: 'on_course',
+        ageYears: 16,
+        substances: [{ name: 'test_enan', dose: 500 }],
+        updatedAt: FIXED,
+      }),
+      buildArmPedContext({
+        status: 'declared',
+        phase: 'on_course',
+        ageYears: 25,
+        substances: [{ name: 'mystery_peptide_xyz', dose: 10 }],
+        updatedAt: FIXED,
+      }),
+      buildArmPedContext({
+        status: 'declared',
+        phase: 'pct',
+        ageYears: 25,
+        substances: [{ name: 'test_enan', dose: 500 }],
+        updatedAt: FIXED,
+      }),
+      buildArmPedContext({
+        status: 'declared',
+        phase: 'on_course',
+        ageYears: 25,
+        substances: [{ name: 'test_enan', dose: 500 }],
+        updatedAt: FIXED,
+      }),
+      buildArmPedContext({
+        status: 'declared',
+        phase: 'on_course',
+        ageYears: 26,
+        female: true,
+        substances: [{ name: 'test_enan', dose: 250 }],
+        updatedAt: FIXED,
+      }),
+      buildArmPedContext({
+        status: 'declared',
+        phase: 'on_course',
+        ageYears: 25,
+        substances: [
+          { name: 'tren_acet', dose: 200 },
+          { name: 'deca', dose: 200 },
+        ],
+        updatedAt: FIXED,
+      }),
+    ];
+    const seen = new Set<string>();
+    for (const ctx of contexts) {
+      const ru = armPedSafetyFlags(ctx);
+      const ruExplicit = armPedSafetyFlags(ctx, 'ru');
+      const en = armPedSafetyFlags(ctx, 'en');
+      // Обратная совместимость: без locale === RU-версии дословно.
+      expect(ruExplicit).toEqual(ru);
+      expect(en.map((f) => f.id)).toEqual(ru.map((f) => f.id));
+      expect(en.map((f) => f.severity)).toEqual(ru.map((f) => f.severity));
+      expect(en.map((f) => f.sourceIds)).toEqual(ru.map((f) => f.sourceIds));
+      for (let i = 0; i < en.length; i++) {
+        expect(en[i].message).not.toMatch(CYRILLIC);
+        expect(en[i].message.length).toBeGreaterThan(0);
+        expect(ru[i].message).toMatch(CYRILLIC);
+        seen.add(en[i].id);
+      }
+    }
+    expect(Array.from(seen).sort()).toEqual(
+      ['age_gate', 'cardio_warning', 'female_risk', 'interaction', 'pct_recovery', 'unknown_substance'].sort(),
+    );
+
+    // female_risk EN: сырой русский текст femaleSafety не выводится, используется честный EN-фолбэк.
+    const femaleCtx = contexts[4];
+    const enFemale = armPedSafetyFlags(femaleCtx, 'en').find((f) => f.id === 'female_risk')!;
+    expect(enFemale.message).toContain('Female-specific risks flagged');
+    expect(enFemale.message).not.toMatch(CYRILLIC);
+    expect(enFemale.sourceIds).toEqual([]);
+
+    // Если в femaleSafety есть английские строки — они используются.
+    const enPrepared: ArmPedContext = {
+      ...femaleCtx,
+      femaleSafety: {
+        applicable: true,
+        flags: ['Female-specific note (EN).'],
+        redFlags: [],
+        virilizationRisk: 'moderate',
+      },
+    };
+    const enPreparedFlags = armPedSafetyFlags(enPrepared, 'en');
+    const femalePrepared = enPreparedFlags.find((f) => f.id === 'female_risk')!;
+    expect(femalePrepared.message).toBe('Female-specific note (EN).');
+    expect(femalePrepared.severity).toBe('warning');
+
+    // Пустой femaleSafety без строк — EN-предупреждение, не сырой RU.
+    const emptyFemale: ArmPedContext = {
+      ...femaleCtx,
+      femaleSafety: { applicable: true, flags: [], redFlags: [], virilizationRisk: 'moderate' },
+    };
+    const emptyFlag = armPedSafetyFlags(emptyFemale, 'en').find((f) => f.id === 'female_risk')!;
+    expect(emptyFlag.message).not.toMatch(CYRILLIC);
+    expect(emptyFlag.message).toBe(
+      'Female profile and PEDs: risk of virilization and other side effects — discuss with a doctor; the existing female safety module does not authorize drug use.',
+    );
+
+    expect(armPedSafetyFlags(null, 'en')).toEqual([]);
+    expect(armPedSafetyFlags(undefined, 'ru')).toEqual([]);
   });
 });

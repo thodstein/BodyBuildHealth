@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
 import { useLocale } from '../../../data/interactions-labels';
 import { ARM_MUSCLE_EN } from '../../../data/arm-programs-en';

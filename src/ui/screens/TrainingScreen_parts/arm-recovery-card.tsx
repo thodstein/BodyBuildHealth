@@ -5,7 +5,7 @@
  * только проверенные источники (PMID/DOI) и честные границы. Приложение не
  * назначает калории/граммы/добавки и не ставит диагноз. RU/EN через useLocale.
  */
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLocale } from '../../../data/interactions-labels';
 import {
   ARM_RECOVERY_DISCLAIMER,

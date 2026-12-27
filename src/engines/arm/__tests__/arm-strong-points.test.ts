@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { buildArmPlan } from '../arm-builder.engine';
 import { finalizeArmPlan } from '../arm-finalize.engine';
 import { recommendArmTechnique } from '../arm-technique-advisor.engine';
-import type { ArmBuilderInput } from '../arm-types';
+import { ARM_MUSCLES, type ArmBuilderInput } from '../arm-types';
+import { ARM_TENDON_MUSCLES } from '../arm-tendon-sets.engine';
 
 const BASE: ArmBuilderInput = {
   discipline: 'armwrestling',
@@ -56,6 +57,48 @@ describe('ARM builder: strongPoints (сильные стороны)', () => {
     expect(rationale).toMatch(/Пронаторы|pronators/i);
     // нетронутые мышцы не изменились
     expect(mrvOf(withStrong, 'brachialis')).toBe(mrvOf(base, 'brachialis'));
+  });
+
+  it('малые MRV (≤5) тоже снижаются: ×0.9 не съедается округлением (в т.ч. при lab-множителе)', () => {
+    for (const patch of [
+      { labMrvMultiplier: 0.6 },
+      { level: 'beginner', labMrvMultiplier: 0.6 },
+    ] as Partial<ArmBuilderInput>[]) {
+      const base = build({ ...patch });
+      const strong = build({ ...patch, strongPoints: [...ARM_MUSCLES] });
+      let low = 0;
+      for (const m of ARM_MUSCLES) {
+        const b = mrvOf(base, m);
+        const s = mrvOf(strong, m);
+        if (b === undefined || s === undefined) continue;
+        if (b > 3) expect(s, `${m}: ${b} → ${s}`).toBeLessThan(b);
+        else expect(s, m).toBe(3);
+        if (b <= 5) low++;
+      }
+      expect(low).toBeGreaterThan(0);
+    }
+  });
+
+  it('strongPoints: tendon-cap, humerus-cap и gripFocus не блокируют ×0.9', () => {
+    const tendon = [...ARM_TENDON_MUSCLES];
+    expect(tendon.length).toBeGreaterThan(0);
+    const base = build({});
+    const strong = build({ strongPoints: tendon });
+    for (const m of tendon) {
+      const b = mrvOf(base, m);
+      const s = mrvOf(strong, m);
+      if (b === undefined || s === undefined) continue;
+      if (b > 3) expect(s, `tendon ${m}: ${b} → ${s}`).toBeLessThan(b);
+      else expect(s, m).toBe(3);
+    }
+    // side_pressure под humerus-cap (base × 1.2) тоже снижается у сильной зоны.
+    const spBase = mrvOf(base, 'side_pressure');
+    const spStrong = mrvOf(build({ strongPoints: ['side_pressure'] }), 'side_pressure');
+    if (spBase > 3) expect(spStrong, `side_pressure: ${spBase} → ${spStrong}`).toBeLessThan(spBase);
+    // gripFocus (×1.15) + strong ×0.9: сильная зона ниже той же с gripFocus без strongPoints.
+    const gBase = mrvOf(build({ gripFocus: 'crush' }), 'grip_crush');
+    const gStrong = mrvOf(build({ gripFocus: 'crush', strongPoints: ['grip_crush'] }), 'grip_crush');
+    if (gBase > 3) expect(gStrong, `grip_crush: ${gBase} → ${gStrong}`).toBeLessThan(gBase);
   });
 
   it('слабая зона приоритетнее сильной: одна и та же мышца не получает ×0.9', () => {

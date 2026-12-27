@@ -285,6 +285,9 @@ describe('ARM protocol import', () => {
     expect(p.result.bestKg).toBe(60);
     const lines = armProtocolPreviewLines(p);
     expect(lines.join(' ')).toContain('rolling_thunder');
+    // источник показывается человеческим ярлыком, а не сырым enum движка
+    expect(lines[0]).toContain('Источник: текст;');
+    expect(lines[0]).not.toContain('Источник: text');
   });
 
   it('parses JSON and OCR text with review flag; saves to platform only on confirmed valid result', () => {

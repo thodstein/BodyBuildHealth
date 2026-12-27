@@ -478,6 +478,25 @@ const PAIN_VERDICT_RU: Record<string, string> = {
   stop: 'стоп-нагрузка',
 };
 
+/** Человеческие подписи слабых точек (вместо сырых id движка в тостах/подписях). */
+function armWeakPointLabel(wp: string): string {
+  return ARM_BIOMECH[wp as ArmWeakPoint]?.label || wp;
+}
+
+/** Человеческие подписи источников рекомендаций (вместо сырых id `arm-*`). */
+const REC_SOURCE_RU: Record<string, string> = {
+  'arm-acwr': 'нагрузка (ACWR)',
+  'arm-pain-monitor': 'монитор боли',
+  'arm-plan-score': 'оценка плана',
+  'arm-readiness': 'готовность',
+  'arm-recommendations': 'рекомендации',
+  'arm-set-feedback': 'обратная связь по подходам',
+  'arm-waf-2026': 'WAF 2026',
+  'waf-approx': 'WAF (приблизительно)',
+  'waf-eligibility': 'WAF (допуск)',
+  'waf-multi-entry': 'WAF (несколько попыток)',
+};
+
 export const ArmDiagnosticsHub: React.FC = () => {
   const [state, setState] = useState<ArmDiagState>(loadDiagnosticsState);
   const [consent, setConsentState] = useState<boolean>(armConsentGranted);
@@ -510,11 +529,13 @@ export const ArmDiagnosticsHub: React.FC = () => {
       const sx = p?.sex ?? p?.settings?.sex;
       setState((prev) => {
         const nextBw = !prev.bwKg && Number.isFinite(bw) && bw > 0 ? String(bw) : prev.bwKg;
-        const nextSex = (!prev.sex && (sx === 'male' || sx === 'female') ? sx : prev.sex);
+        const nextSex = !prev.sex && (sx === 'male' || sx === 'female') ? sx : prev.sex;
         if (nextBw === prev.bwKg && nextSex === prev.sex) return prev;
         return { ...prev, bwKg: nextBw, sex: nextSex };
       });
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }, []);
   const [humerusTick, setHumerusTick] = useState(0);
   const [humerusAxisOkState, setHumerusAxisOkState] = useState<boolean | null>(null);
@@ -1219,20 +1240,17 @@ export const ArmDiagnosticsHub: React.FC = () => {
     ],
   );
 
-  const angles = useMemo(
-    () => {
-      const e = parseFloat(state.elbowDeg);
-      const fr = parseFloat(state.forearmDeg);
-      const wr = parseFloat(state.wristDeg);
-      return estimateArmAngles({
-        elbowDeg: Number.isFinite(e) ? e : 110,
-        forearmDeg: Number.isFinite(fr) ? fr : 90,
-        wristDeg: Number.isFinite(wr) ? wr : 10,
-        direction: state.direction,
-      });
-    },
-    [state.elbowDeg, state.forearmDeg, state.wristDeg, state.direction],
-  );
+  const angles = useMemo(() => {
+    const e = parseFloat(state.elbowDeg);
+    const fr = parseFloat(state.forearmDeg);
+    const wr = parseFloat(state.wristDeg);
+    return estimateArmAngles({
+      elbowDeg: Number.isFinite(e) ? e : 110,
+      forearmDeg: Number.isFinite(fr) ? fr : 90,
+      wristDeg: Number.isFinite(wr) ? wr : 10,
+      direction: state.direction,
+    });
+  }, [state.elbowDeg, state.forearmDeg, state.wristDeg, state.direction]);
 
   const angleValid = useMemo(() => validateArmAngles(angles), [angles]);
   const recAngles = useMemo(() => recommendAnglesForTechnique(state.technique), [state.technique]);
@@ -1387,9 +1405,10 @@ export const ArmDiagnosticsHub: React.FC = () => {
   // tendon/table из реального builtPlan (he_arm_plan_saved || he_arm_last_plan) — факт, иначе честный null
   const derivedTendon = useMemo(() => {
     try {
-      const raw = typeof localStorage !== 'undefined'
-        ? localStorage.getItem('he_arm_plan_saved') || localStorage.getItem('he_arm_last_plan')
-        : null;
+      const raw =
+        typeof localStorage !== 'undefined'
+          ? localStorage.getItem('he_arm_plan_saved') || localStorage.getItem('he_arm_last_plan')
+          : null;
       if (raw) {
         const parsed = JSON.parse(raw);
         const weeks: any[] = parsed?.plan?.weeks || parsed?.weeks || [];
@@ -1416,9 +1435,10 @@ export const ArmDiagnosticsHub: React.FC = () => {
 
   const derivedTable = useMemo(() => {
     try {
-      const raw = typeof localStorage !== 'undefined'
-        ? localStorage.getItem('he_arm_plan_saved') || localStorage.getItem('he_arm_last_plan')
-        : null;
+      const raw =
+        typeof localStorage !== 'undefined'
+          ? localStorage.getItem('he_arm_plan_saved') || localStorage.getItem('he_arm_last_plan')
+          : null;
       if (raw) {
         const parsed = JSON.parse(raw);
         const weeks: any[] = parsed?.plan?.weeks || parsed?.weeks || [];
@@ -3008,7 +3028,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
     }
     // PRO-3 P6: 4-я точка вслух (раньше slice молча отбрасывал)
     if (!state.weakPoints.includes(wp) && state.weakPoints.length >= 3) {
-      setToast(`Взяты первые 3 (${state.weakPoints.join(', ')}) — ${wp} вне топ-3: убери одну точку, чтобы добавить`);
+      setToast(
+        `Взяты первые 3 (${state.weakPoints.map(armWeakPointLabel).join(', ')}) — ${armWeakPointLabel(wp)} вне топ-3: убери одну точку, чтобы добавить`,
+      );
       setTimeout(() => setToast(''), 3000);
       return;
     }
@@ -3199,11 +3221,17 @@ export const ArmDiagnosticsHub: React.FC = () => {
     } catch {}
     applyToPlanner({
       kind: 'weakpoints',
-      label: `Арм диагностика: ${weakPoints && weakPoints.length ? weakPoints.join(',') : toApply.join(',')}`,
+      label: `Арм диагностика: ${
+        weakPoints && weakPoints.length
+          ? weakPoints.map(armWeakPointLabel).join(', ')
+          : toApply.map((g: any) => ARM_MUSCLE_RU[g as any] || g).join(', ')
+      }`,
       data: payload,
       source: 'intellectual',
     });
-    const label = hasPoints ? weakPoints!.join(', ') : toApply.map((g: any) => ARM_MUSCLE_RU[g as any] || g).join(', ');
+    const label = hasPoints
+      ? weakPoints!.map(armWeakPointLabel).join(', ')
+      : toApply.map((g: any) => ARM_MUSCLE_RU[g as any] || g).join(', ');
     setToast(
       `✓ Применено в Арм-конструктор: ${label} ${hasPoints ? `(${ruCount((diag as any).biomechCards?.length || 0, RU_CORRECTIONS)})` : ''}`,
     );
@@ -3240,7 +3268,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
       });
     }
     setForceHistoryTick((x) => x + 1);
-    setToast(`✓ Сохранено ${ruCount(dynamicTrials.filter((t: any) => !t.hand).length, ['проба', 'пробы', 'проб'])} в историю (avg/max/min график)`);
+    setToast(
+      `✓ Сохранено ${ruCount(dynamicTrials.filter((t: any) => !t.hand).length, ['проба', 'пробы', 'проб'])} в историю (avg/max/min график)`,
+    );
     setTimeout(() => setToast(''), 2500);
   };
 
@@ -3429,10 +3459,18 @@ export const ArmDiagnosticsHub: React.FC = () => {
 
   const onResetDynamic = () => {
     const s = {
-      fingerKg: '', fingerMs: '', fingerT05Ms: '',
-      hammerKg: '', hammerMs: '', hammerT05Ms: '',
-      hookKg: '', hookMs: '', hookT05Ms: '',
-      cupKg: '', cupMs: '', cupT05Ms: '',
+      fingerKg: '',
+      fingerMs: '',
+      fingerT05Ms: '',
+      hammerKg: '',
+      hammerMs: '',
+      hammerT05Ms: '',
+      hookKg: '',
+      hookMs: '',
+      hookT05Ms: '',
+      cupKg: '',
+      cupMs: '',
+      cupT05Ms: '',
     };
     setState((prev) => ({ ...prev, ...s }));
   };
@@ -3807,7 +3845,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
                         <AdBanner tone={tone}>
                           <div>{item.text}</div>
                           <div className="ad-muted" data-arm="rec-source">
-                            источник: {item.source}
+                            источник: {REC_SOURCE_RU[item.source] || item.source}
                           </div>
                         </AdBanner>
                       </div>

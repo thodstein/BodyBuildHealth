@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { ArmBuilderInput } from '../../../engines/arm/arm-types';
 import { ARM_MUSCLES, ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
 import {
@@ -127,7 +127,9 @@ export function ArmRecalibrateCard(props: {
       const facts: ArmWeightFactRow[] = [];
       for (const sess of sessions || []) {
         for (const ex of sess?.exercises || []) {
-          const exName = String(ex?.name || '').toLowerCase().trim();
+          const exName = String(ex?.name || '')
+            .toLowerCase()
+            .trim();
           const matchedId = ex?.exerciseId || nameToId.get(exName);
           if (!matchedId) continue;
           let bestW = 0;
@@ -168,7 +170,11 @@ export function ArmRecalibrateCard(props: {
         return;
       }
       props.onApplyBench?.(bench);
-      setInfo(`Подтянуты замеры: ${Object.keys(bench).join(', ')}.`);
+      setInfo(
+        `Подтянуты замеры: ${Object.keys(bench)
+          .map((k) => (ARM_MEASUREMENT_LABEL as Record<string, string>)[k] || k)
+          .join(', ')}.`,
+      );
     } catch {
       setInfo('Не удалось прочитать профиль замеров.');
     }
@@ -355,9 +361,7 @@ export function ArmMevV2Card(props: {
 }
 
 /** ARM-R16: подбор замены при плато. */
-export function ArmPlateauCard(props: {
-  onApplySwap?: (fromId: string, toId: string, toName: string) => void;
-}) {
+export function ArmPlateauCard(props: { onApplySwap?: (fromId: string, toId: string, toName: string) => void }) {
   const [exerciseId, setExerciseId] = useState(ARM_EXERCISES[0]?.id || 'wrist_curl_belt');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [stalled, setStalled] = useState('3');

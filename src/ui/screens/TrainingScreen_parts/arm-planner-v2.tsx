@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './arm-design.css';
 import './arm-design-v2.css';
 import type { ArmBuilderInput, ArmPlan } from '../../../engines/arm/arm-types';
@@ -38,6 +38,7 @@ import { ArmPedCard, ArmPedConsole, type ArmPedUiPatch } from './arm-ped-ui';
 import { ArmPlanViewerV2 } from './arm-plan-viewer-v2';
 import { ArmProgramLibraryV2 } from './arm-program-library-v2';
 import { ArmBackupRestoreCard, ArmCoachWorkspaceCard, ArmProtocolImportCard } from './arm-v3-tools';
+import { ArmClubRosterCard } from './arm-club-roster-card';
 import { ArmMeasurementsCard, ArmMevV2Card, ArmPlateauCard, ArmRecalibrateCard } from './arm-advanced-cards';
 import { ArmCheckinCard } from './arm-checkin-card';
 import { ArmForceProfileCard } from './arm-force-profile-card';
@@ -2549,25 +2550,28 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
         />
       ) : null}
       {proTab === 'coach' ? (
-        <ArmCoachWorkspaceCard
-          plan={activePlan}
-          onToast={flash}
-          onOpenPlan={(p) => {
-            // Просмотр плана атлета не должен молча заменять активный сохранённый план.
-            setPlan(p);
-            setStandaloneActive(true);
-            setPlanOrigin('pro');
-            setPlanOpenWeek(undefined);
-            setLibraryMeta(null);
-            setScreen('plan');
-            flash(
-              t(
-                'План атлета открыт как предпросмотр. Основной сохранённый план не изменён.',
-                'Athlete plan opened as a preview. The main saved plan was not changed.',
-              ),
-            );
-          }}
-        />
+        <>
+          <ArmCoachWorkspaceCard
+            plan={activePlan}
+            onToast={flash}
+            onOpenPlan={(p) => {
+              // Просмотр плана атлета не должен молча заменять активный сохранённый план.
+              setPlan(p);
+              setStandaloneActive(true);
+              setPlanOrigin('pro');
+              setPlanOpenWeek(undefined);
+              setLibraryMeta(null);
+              setScreen('plan');
+              flash(
+                t(
+                  'План атлета открыт как предпросмотр. Основной сохранённый план не изменён.',
+                  'Athlete plan opened as a preview. The main saved plan was not changed.',
+                ),
+              );
+            }}
+          />
+          <ArmClubRosterCard onToast={flash} />
+        </>
       ) : null}
       {proTab === 'import' ? <ArmProtocolImportCard onToast={flash} /> : null}
       {proTab === 'backup' ? <ArmBackupRestoreCard /> : null}
@@ -2681,7 +2685,11 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                 <div className="av2-row av2-row-between">
                   <span>
                     {locale === 'en' ? 'Program adaptation: ' : 'Адаптация программы: '}
-                    {libraryMeta.warnings.slice(0, 2).join('; ')}
+                    {locale === 'en'
+                      ? libraryMeta.warnings.length
+                        ? `warnings: ${libraryMeta.warnings.length} (technical details are shown in the Russian locale)`
+                        : ''
+                      : libraryMeta.warnings.slice(0, 2).join('; ')}
                     {libraryMeta.diff.length
                       ? locale === 'en'
                         ? ` (changes: ${libraryMeta.diff.length})`
