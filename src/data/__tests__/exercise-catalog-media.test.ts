@@ -177,21 +177,23 @@ describe('exercise-catalog-media: медиа основного каталога
     }
   });
 
-  it('wger: 2 видео 1920×1080, CC BY-SA 4.0, автор Goulart', () => {
+  it('wger: 2 видео 1280×720 (локальный transcode из 1920×1080), CC BY-SA 4.0, автор Goulart', () => {
     const exercises = Object.entries(EXERCISE_CATALOG_MEDIA_MAP).filter(([, r]) => r.kind === 'wger');
     expect(exercises.map(([id]) => id).sort()).toEqual(['leg_press_wide', 'reverse_nordic_curl']);
     for (const [id, r] of exercises) {
       expect(r.video, id).toBe(`wger/${r.ref}.mp4`);
       const meta = EXERCISE_CATALOG_MEDIA_ASSET_METADATA[r.video!];
       expect(meta.kind).toBe('wger');
-      expect(meta.width).toBe(1920);
-      expect(meta.height).toBe(1080);
+      expect(meta.width).toBe(1280);
+      expect(meta.height).toBe(720);
       expect(meta.durationSec).toBeGreaterThan(15);
       expect(meta.attribution).toMatch(/Goulart/);
       expect(meta.attribution).toMatch(/CC BY-SA 4\.0/);
       const m = MANIFEST.assets[r.video!];
       expect(m.sourceUrl).toMatch(/^https:\/\/wger\.de\/media\/exercise-video\//);
       expect(m.license).toMatch(/CC BY-SA 4\.0/);
+      expect(m.transcoded).toBe(true);
+      expect(m.bytes).toBeLessThan(8 * 1024 * 1024);
     }
   });
 

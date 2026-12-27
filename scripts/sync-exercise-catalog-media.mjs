@@ -12,7 +12,8 @@
  *   --check         проверяет манифест, SHA256SUMS, файлы/хэши/сигнатуры, сирот, внешние URL в TS-данных
  *                   и соответствие сгенерированных TS/SHA (build-exercise-catalog-media-data.mjs --check);
  *   --pull-upstream докачивает отсутствующие/битые ассеты с sourceUrl (видео/анимации — как есть; фото LibreFit —
- *                   скачивание + ресайз max-side 560 WebP q72; clip/talktofit — локальные, не докачиваются) и сверяет sha256.
+ *                   скачивание + ресайз max-side 560 WebP q72; clip/talktofit и transcoded (локальный transcode
+ *                   тяжёлых исходников, например wger 1080p → 720p) — локальные, не докачиваются) и сверяет sha256.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -161,6 +162,7 @@ function checkManifest(m) {
     if (!ASSET_KINDS.has(a.kind)) errors.push(`asset ${rel}: kind ${a.kind}`);
     else if (!rel.startsWith(`${KIND_DIR[a.kind]}/`)) errors.push(`asset ${rel}: путь не соответствует kind ${a.kind}`);
     if (typeof a.bundle !== 'boolean') errors.push(`asset ${rel}: bundle не boolean`);
+    if (a.transcoded !== undefined && a.transcoded !== true) errors.push(`asset ${rel}: transcoded должен быть true`);
     for (const k of ['bytes', 'sha256', 'sourceRef', 'license', 'attribution', 'sourceUrl']) {
       if (a[k] === undefined || a[k] === '') errors.push(`asset ${rel}: нет поля ${k}`);
     }
@@ -310,6 +312,13 @@ async function pullUpstream(m) {
       failed++;
       console.error(
         `[exercise-catalog-media] ${rel}: ${a.kind === 'talktofit' ? 'TalkToFit-клип рендерится локально (ttf-render)' : 'clip — локальный видеофрагмент (Rutube/Bilibili/OK/VK Video/IA)'} — положите файл в assets-src/exercise-catalog-media`,
+      );
+      continue;
+    }
+    if (a.transcoded === true) {
+      failed++;
+      console.error(
+        `[exercise-catalog-media] ${rel}: локальный transcode (исходник с sourceUrl ужат локально, sha256 манифеста — от transcode-файла) — положите файл в assets-src/exercise-catalog-media`,
       );
       continue;
     }

@@ -171,13 +171,13 @@ describe('ExerciseMedia (основной каталог): видео namnq / 2 
     expect(container.innerHTML).not.toMatch(/https?:\/\//);
   });
 
-  it('wger: MP4 1920×1080, data-kind=wger, подпись wger + CC BY-SA 4.0 + «не эталон техники»', () => {
+  it('wger: MP4 1280×720 (transcode), data-kind=wger, подпись wger + CC BY-SA 4.0 + «не эталон техники»', () => {
     const { container } = render(<ExerciseMedia exerciseId="leg_press_wide" exerciseName="Жим ногами широко" />);
     expect(q(container, '[data-bb="exercise-media"]')?.getAttribute('data-kind')).toBe('wger');
     const v = q<HTMLVideoElement>(container, '[data-bb="exercise-media-video"]')!;
     expect(v.getAttribute('src')).toBe('/exercise-catalog-media/wger/leg-presses-wide.mp4');
-    expect(v.getAttribute('width')).toBe('1920');
-    expect(v.getAttribute('height')).toBe('1080');
+    expect(v.getAttribute('width')).toBe('1280');
+    expect(v.getAttribute('height')).toBe('720');
     expect(v.muted).toBe(true);
     expect(v.getAttribute('preload')).toBe('none');
     const caption = q(container, '[data-bb="exercise-media-caption"]')?.textContent || '';

@@ -117,3 +117,13 @@ git diff --check -- <изменённые файлы> — чисто
   - `talktofit/kettlebell-farmers-carry.mp4`, `talktofit/cable-standing-low-to-high-wood-chopper.mp4`, `talktofit/barbell-clean-and-press.mp4`, `talktofit/barbell-snatch.mp4`, `talktofit/barbell-clean-and-jerk.mp4`.
 - `docs/TRAINING-CATALOG-MEDIA-WAVE6-2026-12-27.md` — этот отчёт.
 - Сгенерировано скриптом (не коммитится): `public/exercise-catalog-media/` (766 файлов, 210.37 MiB).
+
+## Дополнение (27.12, после волны 6): вес бандла и wger-транскод
+
+- wger-оригиналы (2 файла, 1920×1080, 60 fps, 25.64 MiB) перекодированы локально в **1280×720 H.264 30 fps без звука**: `leg-presses-wide.mp4` 13 174 519 → 5 439 541 Б, `reverse-nordic-curl.mp4` 13 720 259 → 4 531 717 Б (итого 25.64 → 9.97 MiB, **−15.67 MiB**).
+- **Бандл: 766 файлов / 194.23 MiB** (было 210.37 MiB). Покрытие по-прежнему **681/681**.
+- В манифесте у обоих ассетов `transcoded: true`, обновлены `bytes`/`sha256`/`width`/`height`/`durationSec`, `sources.wger.note`; лицензия (CC BY-SA 4.0, Goulart), атрибуция и `sourceUrl` сохранены.
+- `sync-exercise-catalog-media.mjs`: `--check` валидирует `transcoded === true`; `--pull-upstream` не докачивает transcoded-ассеты (как `clip`/`talktofit`) — при отсутствии файла просит положить его в `assets-src`.
+- Тесты: `exercise-catalog-media.test.ts` (wger 1280×720, `transcoded: true`, файл < 8 MiB), `bb-exercise-media.test.tsx` (width/height 1280×720) — 26/26 passed.
+- Проверки: `build-exercise-catalog-media-data --check` OK (766 ассетов, 681 упражнений), `sync --check` OK (766 файлов 194.23 MiB, внешних URL 0, TS/SHA синхронны), `--pull-upstream` → `докачано 0, уже на месте 766, ошибок 0`, `npm run type-check` exit 0, prettier OK.
+- Изменённые файлы: `assets-src/exercise-catalog-media/manifest.json`, `SHA256SUMS`, `wger/*.mp4`, `src/data/exercise-catalog-media.ts`, `scripts/sync-exercise-catalog-media.mjs`, `src/data/__tests__/exercise-catalog-media.test.ts`, `src/ui/screens/TrainingScreen_parts/__tests__/bb-exercise-media.test.tsx`.

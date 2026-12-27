@@ -27,7 +27,7 @@
   "wger": {
    "url": "https://wger.de/",
    "license": "CC BY-SA 4.0 (автор Goulart)",
-   "note": "реальные MP4 1920×1080 (wger exercise video); без watermark"
+   "note": "реальные MP4 (wger exercise video): исходники 1920×1080 → локальный transcode 1280×720 H.264 30 fps без звука; без watermark"
   },
   "jefit": {
    "url": "https://www.jefit.com/exercises/",
@@ -13731,26 +13731,28 @@
    "attribution": "TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)"
   },
   "wger/leg-presses-wide.mp4": {
-   "bytes": 13174519,
-   "sha256": "344baf30a8ababf870f2360f7408a00fd91f5dafdfad2aee3165567ab1daf6ad",
+   "bytes": 5439541,
+   "sha256": "0545b52641f5a14e1e8e8a278f475681048c7483b0e11606d844bdbe42c22e05",
    "kind": "wger",
-   "width": 1920,
-   "height": 1080,
-   "durationSec": 21.52,
+   "width": 1280,
+   "height": 720,
+   "durationSec": 21.57,
    "bundle": true,
+   "transcoded": true,
    "sourceUrl": "https://wger.de/media/exercise-video/374/4f1ab810-83fd-44c7-9587-71b569781102.mp4",
    "sourceRef": "wger:374 (leg-presses-wide)",
    "license": "CC BY-SA 4.0 (wger.de, автор Goulart)",
    "attribution": "wger.de — «Leg Presses (wide)» (автор Goulart; CC BY-SA 4.0; без watermark)"
   },
   "wger/reverse-nordic-curl.mp4": {
-   "bytes": 13720259,
-   "sha256": "fbb33cd70ff1c398c8aaa91712ab230d25d4b4d31bf460c1a3e5cc91ed5c0850",
+   "bytes": 4531717,
+   "sha256": "362d7102abd14cb51ccd128fb3a0e33402cffd072d9b520b4b471ac7f024b5d0",
    "kind": "wger",
-   "width": 1920,
-   "height": 1080,
-   "durationSec": 23.62,
+   "width": 1280,
+   "height": 720,
+   "durationSec": 23.67,
    "bundle": true,
+   "transcoded": true,
    "sourceUrl": "https://wger.de/media/exercise-video/909/2ba309a0-451a-4cd5-bc4e-72c075ab70b2.mp4",
    "sourceRef": "wger:909 (reverse-nordic-curl)",
    "license": "CC BY-SA 4.0 (wger.de, автор Goulart)",
