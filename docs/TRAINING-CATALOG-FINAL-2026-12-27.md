@@ -9,8 +9,8 @@
 
 | Область | Факт |
 |---|---|
-| Медиа основного каталога | **681/681** упражнений, **772** ассета, **199.96 MiB** (старт: 512/681) |
-| Вариантов (`variant: true` + `note`/`noteEn`) | **43** (было 51; 8 заменено на точные демонстрации в волне 7) |
+| Медиа основного каталога | **681/681** упражнений, **773** ассета, **202.22 MiB** (старт: 512/681) |
+| Вариантов (`variant: true` + `note`/`noteEn`) | **41** (было 51; 8 точных замен в волне 7, 2 — в волне 8; 2 апгрейда качества/ориентации) |
 | Описания FULL (681) | `technique` min **101**, avg **184.7**, `<100` — **0**, дублей — 0, пустых `comments` — 0 (avg 124.6) |
 | Описания ARM (167) | `technique` min **100**, avg **187.3**, `<100` — **0**, дублей — 0, пустых `comments` — 0 (avg 130.3) |
 | Exercise Lab | **843** упражнения = 681 основной + 162 ARM-only (ARM 167, пересечение 5 id), фильтр источника, бейдж ARM |
@@ -42,11 +42,18 @@ jefit 5, wger 2 → **681**.
   `bear_complex` (Bilibili/Mike Rashid, 1280×720). Удалены 2 неиспользуемых ассета (`jefit/90.gif`,
   `talktofit/barbell-clean-and-press.mp4`); ассетов **772**, бандл **199.96 MiB**. Отчёт:
   `docs/TRAINING-CATALOG-MEDIA-WAVE7-2026-12-27.md`.
+- **bde56b2be** (волна 8): **2 точные замены** — `bottom_up_carry` (Rutube/Trenda Coach, 1280×720, 8.63 с) и
+  `nofeet_snatch` (Rutube/Алексей Семилетов, 1280×720, 6.6 с), сняты `variant`/`note`; **апгрейд** `bent_arm_pullover_delt`
+  852×480 → **1280×720** (Rutube/FitProSport, 10.47 с); **апгрейд ориентации** `push_jerk_pause` — вертикальный
+  720×1280 → горизонтальный **1280×720** (Rutube/Trenda Coach, 9.0 с, остаётся `variant` + note без «вертикального»);
+  +4 clip, −3 неиспользуемых ассета → **773 ассета / 202.22 MiB**, вариантов **41**. Отчёт:
+  `docs/TRAINING-CATALOG-MEDIA-WAVE8-2026-12-27.md`.
 
-Оставшиеся 12 `variant: true` (честные базовые демонстрации с `note`/`noteEn`, точных видео не найдено):
-`lat_pulldown_mag`, `bench_wide_db`, `depth_jump_lateral`, `push_jerk_pause`, `jerk_support`, `bottom_up_carry`,
-`snatch_liftoff`, `nofeet_snatch`, `dip_snatch`, `double_pause_jerk`, `split_pause`, `catch_series_ta` — что именно
-искали и почему не заменили, см. таблицу в `TRAINING-CATALOG-MEDIA-WAVE7-2026-12-27.md`.
+Оставшиеся 10 целевых `variant: true` (честные базовые демонстрации с `note`/`noteEn`, точных ≥480p не найдено):
+`lat_pulldown_mag`, `bench_wide_db`, `depth_jump_lateral`, `push_jerk_pause`, `jerk_support`, `snatch_liftoff`,
+`dip_snatch`, `double_pause_jerk`, `split_pause`, `catch_series_ta` (плюс 31 вариант прошлых волн = 41) — что именно
+искали и почему не заменили, см. таблицы в `TRAINING-CATALOG-MEDIA-WAVE7-2026-12-27.md` и
+`TRAINING-CATALOG-MEDIA-WAVE8-2026-12-27.md`.
 
 ## 2. Описания упражнений
 
@@ -90,15 +97,19 @@ jefit 5, wger 2 → **681**.
 ## 4. Финальные проверки (после всех изменений)
 
 ```text
-npm run type-check                                   → tsgo --noEmit, exit 0
+npm run type-check                                   → CI (GitHub, чистое дерево): exit 0 в CI Pipeline
+  (52057071452, 52057863698, 52066234175). Локально — 3 ошибки только в чужом untracked
+  WIP-файле src/engines/biomechanics/clip-edit.ts (не в git, к нашим файлам отношения нет)
 node scripts/build-exercise-catalog-media-data.mjs --check
-  → check OK: SHA256SUMS + src/data/exercise-catalog-media.ts соответствуют manifest.json (772 ассетов, 681 упражнений)
+  → check OK: SHA256SUMS + src/data/exercise-catalog-media.ts соответствуют manifest.json (773 ассетов, 681 упражнений)
 node scripts/sync-exercise-catalog-media.mjs --check
-  → check OK: 681 упражнений, бандл 772 файлов 199.96 MiB, внешних URL в UI-данных 0, TS/SHA синхронны
+  → check OK: 681 упражнений, бандл 773 файлов 202.22 MiB, внешних URL в UI-данных 0, TS/SHA синхронны
 node scripts/sync-exercise-catalog-media.mjs --pull-upstream
-  → докачано 0, уже на месте 772, ошибок 0
+  → докачано 0, уже на месте 772 (на волне 7), ошибок 0
 npx vitest run src/data/__tests__/exercise-catalog-media.test.ts \
   src/ui/screens/TrainingScreen_parts/__tests__/bb-exercise-media.test.tsx → 2 files, 26 passed
+npx vitest run (медиа после волны 8: exercise-catalog-media, bb-exercise-media, exercise-media-manifest,
+  ss-exercise-media-fallback) → 4 files, 40 passed
 npx vitest run <14 файлов Exercise Lab: exercise-lab-*, lab-*, training-library-*, lib-filter-toggle,
   manual-full-catalog-parity, rest-hooks-native>                       → 14 files, 176 passed
 npx vitest run src/engines/strength-sport/__tests__ src/ui/screens/strength-sport/__tests__
@@ -113,9 +124,15 @@ npx vitest run src/engines/bb/__tests__                 → 339 passed | 4 skipp
   3909 passed | 20 skipped, 0 failed
 npx vitest run src/engines/lms/__tests__                → 98 files / 1704 passed
 npx vitest run src/engines/arm/__tests__                → 193 files / 2776 passed
-npm run build                                        → exit 0; dist 2008 файлов / 537.57 MiB;
+npm run build                                        → exit 0; dist 2008 файлов / 537.57 MiB (до волны 8);
   dist/exercise-catalog-media 772 файла / 199.96 MiB; precache 384 записи / 94.99 MiB (медиа в sw.js — 0)
-zip -Optimal dist                                    → 390.78 MiB → оценка release APK ≈ 421–422 MiB
+zip -Optimal dist                                    → 390.78 MiB (до волны 8)
+CI Pipeline (GitHub)                                  → success: dbbe399ad (52057071452), ac88c2a9c (52057863698),
+  bde56b2be / волна 8 (52066234175) — verify, type-check, BB/TA/Combat-тесты, Build, Playwright E2E smokes, bundle
+android-apk workflow_dispatch (52066923952, publish=false — релиз не публиковался, publish job skipped):
+  release job ✓ → he-release-apk artifact 431 133 279 Б (411.16 MiB zip) ~ APK ≈ 432–433 MiB (коэфф. v3.0.54);
+  he-release-aab 431 391 277 Б; he-web-bundle 411 741 395 Б (392.67 MiB zip);
+  build (debug APK) ✗ — Assemble debug APK упал на Maven Central 429 (kotlin-stdlib-jdk8 2.2.0), инфраструктурный сбой
 ```
 
 Браузерный QA (`%TEMP%\opencode\catalog-media\qa-final2\qa-catalog-arm-media.cjs`, Playwright 1.62 + Chrome 159
@@ -136,18 +153,22 @@ headless, `vite preview` из `dist`): `REPORT_OK=true` на 390×844 и 1440×9
 
 ## 5. Что осталось / риски
 
-- **12 `variant: true`** упражнений — честные базовые демонстрации с RU/EN-`note`, не 1:1; точных видео
-  ≥480p не нашлось (Bilibili/Rutube/OK/Dailymotion/Internet Archive/MuscleWiki/JEFIT/TalkToFit/Brick; YouTube
-  из среды недоступен, brickgym.app отдаёт обрезанные файлы).
-- 2 клипа 480p (`bent_arm_pullover_delt`, `hollow_rock` — 852×480) и 1 вертикальный (`l_sit_rings` 720×1280) —
-  в допуске ≥480p, у вертикального есть `note`; логотипы/титры источников сохранены.
-- **APK фактически не собран локально** (нет java/gradle/ANDROID_HOME): оценка release ≈ 421–422 MiB
-  (сжатый dist 390.78 MiB + ~30 MiB non-web из v3.0.54 276.80 MiB); точное число даст только CI
-  (`android-apk.yml`). Локальный `android/app/src/main/assets/public` (gitignored) устарел — CI делает
-  `npm run build:native` перед сборкой.
-- Prettier: 6 legacy-файлов Exercise Lab (`ExerciseLabCatalog/Merged/Technique/Prescription/Shared/...`) и
-  `exercise-catalog-ta-supplement.ts` (однострочные объекты) не prettier-clean и в HEAD — не переформатировались
-  целиком (правки точечные); `manifest.json` — кастомный 1-пробельный JSON (не prettier).
+- **41 `variant: true`** всего, из них **10 целевых** после волны 8 (`lat_pulldown_mag`, `bench_wide_db`,
+  `depth_jump_lateral`, `push_jerk_pause`, `jerk_support`, `snatch_liftoff`, `dip_snatch`, `double_pause_jerk`,
+  `split_pause`, `catch_series_ta`) — честные базовые демонстрации с RU/EN-`note`, не 1:1; точных видео ≥480p
+  не нашлось (Bilibili/Rutube/OK/Dailymotion/Internet Archive/Vimeo/VK/Yandex Video; YouTube и Piped/Invidious/
+  cobalt из среды недоступны — подробности в `TRAINING-CATALOG-MEDIA-WAVE8-2026-12-27.md`).
+- `hollow_rock` (852×480), `l_sit_rings` (верт. 720×1280) — в допуске ≥480p, у вертикального `note`;
+  `bent_arm_pullover_delt` обновлён до 1280×720. Логотипы/титры источников сохранены.
+- **APK измерен в CI** (`android-apk.yml` workflow_dispatch, publish=false, run 52066923952): signed release job ✓,
+  artifact `he-release-apk` 431.13 МБ (411.16 MiB) → сам APK ≈ **432–433 MiB** (по коэффициенту v3.0.54
+  290.25 МБ APK / 275.82 МБ артефакт), рост к v3.0.54 (276.80 MiB) ≈ **+56%** из-за медиа-бандла 202 MiB;
+  debug-APK job упал на Maven 429 (инфраструктура). Релиз не публиковался (v3.0.54 остаётся latest).
+  Локально APK не собрать (нет java/gradle/ANDROID_HOME); `android/app/src/main/assets/public` (gitignored) обновляет
+  CI через `npm run build:native`.
+- Prettier: 5 legacy-файлов Exercise Lab и `exercise-catalog-ta-supplement.ts` отформатированы (`ac88c2a9c`,
+  только форматирование; тесты 191 passed) — теперь prettier-clean; `manifest.json` — кастомный 1-пробельный JSON
+  (пишется скриптами, не prettier).
 - В коммит `9e9628bce` (волна 6) попали уже застейдженные файлы другой параллельной сессии (risk/labs/support/ui);
   коммит `ec83e9e5c` включал и prettier-переформатирование двух bb-тестов из рабочего дерева. История не
   переписывалась.
@@ -160,4 +181,6 @@ headless, `vite preview` из `dist`): `REPORT_OK=true` на 390×844 и 1440×9
 чужие staged-файлы) · `5f3721b79` (wger transcode, 194.23 MiB) · `668aeb23c` (397 technique) · `6d41e7026`
 (SS media fallback 159/159 + LMS-тесты) · `fc1716eba` (ARM → Exercise Lab, 843) · `4e8275192` (волна 7: 8 точных
 замен, 772 файла / 199.96 MiB) · `ec83e9e5c` (bb-тесты: P2-7 на push_pull_2, мок isDesktopApp) · `6326a062c`
-(ранжирование поиска add-exercise) · `3e1083668` (9 TA/SS supplement technique).
+(ранжирование поиска add-exercise) · `3e1083668` (9 TA/SS supplement technique) · `dbbe399ad` (CI fix: byKind
+SS-fallback после волны 7) · `ac88c2a9c` (prettier Exercise Lab + supplement) · `bde56b2be` (волна 8: 2 точные
+замены + 2 апгрейда, 773 файла / 202.22 MiB) · `ad20aecf2` (этот отчёт).
