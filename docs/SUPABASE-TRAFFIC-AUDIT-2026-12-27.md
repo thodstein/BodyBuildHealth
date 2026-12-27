@@ -18,14 +18,16 @@
 | `rpc/user_kv_sync` с `p_known_version = md5('')` | `200`, **61 байт**: `{"same": true, "version": "d41d8cd98f00b204e9800998ecf8427e"}` |
 | `user_kv?select=key&id=eq.tk_000…` | `200`, `[]` (RLS по `x-user-token` работает) |
 | `rpc/claim_link_code` с кодом `000-000` | `200`, `[]` (харденинг `link_codes` применён) |
-| `rpc/profile_privacy_state` | `404 PGRST202` — миграция `20261221_profile_privacy.sql` не применена |
-| `rpc/web_push_register` | `404 PGRST202` — миграция `20261221_web_push.sql` не применена |
-| `functions/v1/push-dispatch` | `404 NOT_FOUND` — функция не задеплоена |
+| `rpc/profile_privacy_state` (после деплоя) | `200` `{"level":"private",...}` (миграция применена) |
+| `rpc/web_push_register` / `web_push_sync_jobs` / `web_push_unregister` | `204` / `200 1` / `200 1` (миграция применена; строки убраны) |
+| `functions/v1/push-dispatch` | без auth `401`, без/с неверным `x-push-secret` `403`, с секретом `200 {"ok":true,"due":0,...}` |
 
 Вывод: delta-RPC и `link_codes`-харденинг живы, поэтому основной сценарий
-`cloud-kv` в steady-state стоит ~61 байт на проверку версии. `web_push`/
-`profile_privacy`/`push-dispatch` по-прежнему требуют шага владельца
-(`docs/WEB-PUSH-AND-PRIVACY.md`), VAPID/`VITE_WEB_PUSH_PUBLIC_KEY` в окружении нет.
+`cloud-kv` в steady-state стоит ~61 байт на проверку версии. 2026-12-27
+доприменены `20261221_web_push.sql` (исправлен `web_push_due`), `20261221_profile_privacy.sql`,
+`20261227_web_push_cron.sql`; задеплоена `push-dispatch`, настроены VAPID/секреты,
+pg_cron/pg_net и минутный cron; env проброшены в Vercel и workflows
+(подробно — `docs/WEB-PUSH-AND-PRIVACY.md`, §3).
 
 ## 2. Что ещё гоняло одни и те же данные (найдено)
 
@@ -281,8 +283,8 @@ localStorage, наружу ничего не пишется):
 4. Web push дедуп: если другое устройство того же аккаунта очистило задания на
    сервере, это устройство с тем же payload может пропустить повторную загрузку
    до истечения окна 1 минута (scope привязан к token/endpoint/URL; серверного
-   etag/версии заданий в текущей миграции нет). Серверные миграции web push всё
-   ещё не задеплоены (404), поэтому в текущем окружении ветка не активна.
+   etag/версии заданий в текущей миграции нет). Миграции и функция задеплоены
+   2026-12-27; cron раз в минуту вызывает `push-dispatch` (Vault-секреты).
 5. Кэш каталога штрихкодов — только в памяти сессии (после перезагрузки первый
    запрос снова в сеть; лимиты 200/40, откат часов и инвалидация после save
    учтены; узкая гонка «поиск стартовал до save и завершился после» ограничена
@@ -295,17 +297,19 @@ localStorage, наружу ничего не пишется):
    функций может применить только владелец. Клиентские правки совместимы и с
    применённой `user_kv_sync`, и с проектом без неё (откат на метаданные).
 
-## 7. Что сделать владельцу
+## 7. Что осталось владельцу
 
-1. Снять/поднять лимиты egress при необходимости и следить за Usage → Egress.
-2. Применить `supabase/migrations/20261221_web_push.sql` и
-   `20261221_profile_privacy.sql`, задеплоить `supabase/functions/push-dispatch`,
-   задать VAPID/секреты/cron и `VITE_WEB_PUSH_PUBLIC_KEY` (и
-   `VITE_PROFILE_PRIVACY_SERVER=1` при включении friends/public).
-3. (Опционально, следующий шаг по трафику) SQL-миграция с дельта-RPC v2:
+1. Следить за Supabase Usage → Egress и Edge Function Invocations (cron раз в
+   минуту ≈ 43 тыс. вызовов/мес; при необходимости увеличить интервал в
+   `20261227_web_push_cron.sql`).
+2. (Опционально, следующий шаг по трафику) SQL-миграция с дельта-RPC v2:
    возвращать для известной версии только изменившиеся ключи и/или принимать
    подтверждение версии после собственного push — тогда манифест перестанет
    скачиваться после каждой локальной записи.
+3. Ротация секретов по мере необходимости — процедура в
+   `docs/WEB-PUSH-AND-PRIVACY.md` §3 (VAPID/`PUSH_DISPATCH_SECRET`/Vault/cron).
 4. Проверить в Supabase Logs/Usage, что после обновления клиента
    `user_kv` запросы с `select=*` в steady-state отсутствуют (только первый
    pull и редкие полные снимки при >40 изменённых ключах).
+5. Пересобрать APK/iOS/Windows на следующем релизе, чтобы friends/public и
+   web push env попали в бинарники (workflows уже пробрасывают переменные).

@@ -117,6 +117,8 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_CRYPTO_KEY: ${{ secrets.VITE_CRYPTO_KEY }}
+          VITE_WEB_PUSH_PUBLIC_KEY: ${{ vars.VITE_WEB_PUSH_PUBLIC_KEY }}
+          VITE_PROFILE_PRIVACY_SERVER: '1'
         run: |
           for v in VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY VITE_CRYPTO_KEY; do
             if [ -z "${!v}" ]; then
@@ -147,6 +149,8 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_CRYPTO_KEY: ${{ secrets.VITE_CRYPTO_KEY }}
+          VITE_WEB_PUSH_PUBLIC_KEY: ${{ vars.VITE_WEB_PUSH_PUBLIC_KEY }}
+          VITE_PROFILE_PRIVACY_SERVER: '1'
           VITE_FOOD_VISION_URL: ${{ secrets.VITE_FOOD_VISION_URL || 'https://body-build-health.vercel.app/api/food-vision' }}
         run: npm run build:ios
 

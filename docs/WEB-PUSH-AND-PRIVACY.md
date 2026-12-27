@@ -90,48 +90,76 @@ APK получает фоновые напоминания через систе
    (облачная синхронизация отправит ключ в `user_kv`); остальные данные профиля
    наружу не отдаются.
 
-## 3. Блокеры (проверено 2026-12-27)
+## 3. Статус деплоя (2026-12-27): применено и задеплоено
 
-- **История:** 2026-12-20 проект `dbdavxlgbextipxpdibk.supabase.co` отвечал
-  `HTTP 402 exceed_egress_quota`; владелец снял ограничение и применил
-  `20261220_link_codes_rls_hardening.sql` + `20261220_user_kv_delta_sync.sql`.
-  Проверено 2026-12-27 (поддельный токен `tk_000…`, без записи в прод):
-  - `rpc/claim_link_code` с кодом `000-000` → `200 []` (харденинг `link_codes`
-    работает: прямой SELECT закрыт, RPC атомарен);
-  - `rpc/user_kv_sync` с `p_known_version = md5('')` → `200` и 61 байт
-    `{"same": true, "version": "d41d8cd98f00b204e9800998ecf8427e"}` (дельта-RPC
-    применён и в steady-state дешёвый);
-  - `user_kv?select=key&id=eq.tk_000…` → `200 []` (RLS по `x-user-token`).
-- **Ещё не применено (404 на 2026-12-27):** `rpc/profile_privacy_state` →
-  `404 PGRST202` (`20261221_profile_privacy.sql`), `rpc/web_push_register` →
-  `404 PGRST202` (`20261221_web_push.sql`), `functions/v1/push-dispatch` →
-  `404 NOT_FOUND`. Эти миграции/деплой остаются шагом владельца.
-- В репозитории/окружении нет `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN`
-  или `SUPABASE_DB_URL` и нет Supabase CLI — только `VITE_SUPABASE_URL` +
-  `VITE_SUPABASE_ANON_KEY` (и app-админ логин/пароль, не DDL-доступ). Anon-ключ
-  не может выполнять DDL.
-- Нет VAPID-ключей и задеплоенной Edge Function/cron; поэтому `WebPushCard`
-  показывает «недоступны» с причиной, а `push-dispatch` при вызове без секретов
-  вернёт `503 push_not_configured`.
-- **Трафик web push:** `syncWebPushJobs` (`src/core/web-push.ts`) теперь
-  дедуплицирует идентичный payload: подпись массива `clean` хранится в
-  `he_web_push_sync_sig_v1` (`WEB_PUSH_SYNC_SIG_KEY`) и в течение 1 минуты
-  (`WEB_PUSH_SYNC_MIN_INTERVAL_MS`) повторный RPC не отправляется; подпись
-  привязана к токену, endpoint и URL проекта (`scope`), очищается при
-  включении/выключении, успешном `clearWebPushJobs` и в тестовом сбросе. Сами
-  prefs подписки (`he_web_push_v1`) и подпись исключены из облачной
-  синхронизации (`EXCLUDED_KEYS` в `cloud-kv.ts`) как свойство устройства.
-  Это не заменяет серверные миграции, но убирает повторную загрузку одних и
-  тех же 200 заданий на каждый возврат вкладки/правку расписания; аудит
-  остального трафика — `docs/SUPABASE-TRAFFIC-AUDIT-2026-12-27.md`.
+**История:** 2026-12-20 проект `dbdavxlgbextipxpdibk.supabase.co` отвечал
+`HTTP 402 exceed_egress_quota`; позже ограничение снято, применены
+`20261220_link_codes_rls_hardening.sql` и `20261220_user_kv_delta_sync.sql`
+(проверено: `claim_link_code` → `200 []`, `user_kv_sync` → `200`, 61 байт
+`same:true` в steady-state, RLS `user_kv` по `x-user-token`).
 
-### Что сделать владельцу
+**Выполнено 2026-12-27 (CLI `npx supabase@2.117.0`, Management API):**
 
-1. В Supabase (SQL Editor) выполнить `20261221_web_push.sql` и
-   `20261221_profile_privacy.sql` (при чистом проекте — `bootstrap.sql` +
-   миграции; `20261220_*` уже применены).
-2. Задеплоить `supabase/functions/push-dispatch`, задать VAPID-секреты, cron.
-3. Прописать `VITE_WEB_PUSH_PUBLIC_KEY` (public) и при необходимости
-   `VITE_PROFILE_PRIVACY_SERVER=1` в окружении сборки/APK workflow и пересобрать.
-4. Следить за Supabase Usage → Egress; аудит остаточного трафика и клиентские
-   фиксы — `docs/SUPABASE-TRAFFIC-AUDIT-2026-12-27.md`.
+1. Применены миграции: `20261221_web_push.sql` (с исправлением
+   `web_push_due`: колонки `j.at_ms`/`j.sent_at` квалифицированы — иначе
+   PL/pgSQL выходной параметр `at_ms` давал runtime-ошибку `42702 column
+   reference "at_ms" is ambiguous`), `20261221_profile_privacy.sql`,
+   `20261227_web_push_cron.sql`. В БД подтверждены таблицы
+   `web_push_subscriptions`, `web_push_jobs`, `profile_privacy`,
+   `profile_friends` и все 11 RPC (`web_push_*`, `profile_*`).
+2. Установлены расширения `pg_cron 1.6.4`, `pg_net 0.20.4`. В Vault записаны
+   `push_dispatch_secret` и `push_dispatch_anon_key` (сами значения в репозитории
+   не хранятся). Cron-задача `push-dispatch-every-minute` (`* * * * *`, active)
+   вызывает `net.http_post` на функцию с Bearer-anon и `x-push-secret`.
+   Подтверждено: `cron.job_run_details` — 0 неуспешных, `net._http_response` —
+   HTTP 200 `{"ok":true,"due":0,"sent":0,"failed":0,"ackFailed":0}` каждую минуту.
+3. Сгенерированы VAPID-ключи (`web-push@3.6.7`). В секретах Edge Function:
+   `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT=mailto:<admin из
+   .env>`, `PUSH_DISPATCH_SECRET` (64-hex, значение только в секретах/Vault).
+   `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` уже были в секретах проекта.
+4. Задеплоена `supabase/functions/push-dispatch` (временный workdir с пустым
+   `.env` из-за BOM корневого `.env`; `--use-api`): `ACTIVE`, version 1,
+   `verify_jwt=true`. Смоук: без Authorization → `401
+   UNAUTHORIZED_NO_AUTH_HEADER`; с anon-JWT без/с неверным `x-push-secret` →
+   `403 forbidden`; с верным секретом → `200 {"ok":true,"due":0,...}`.
+5. Смоук RPC (поддельные токены `tk_aaa…`/`tk_bbb…`, затем полная уборка строк):
+   `profile_privacy_state/set`, `profile_friend_request/respond`,
+   `profile_can_view` (false→true), `profile_public_card`, `web_push_register`
+   (204), `web_push_sync_jobs` (200, 1), `web_push_unregister` (200, 1),
+   `web_push_due` с anon → `401 permission denied`. После уборки:
+   `privacy_left=friends_left=subs_left=jobs_left=0`.
+6. Клиентские env: в Vercel добавлены `VITE_WEB_PUSH_PUBLIC_KEY` и
+   `VITE_PROFILE_PRIVACY_SERVER=1` (Production/Preview/Development); в GitHub
+   создана переменная `VITE_WEB_PUSH_PUBLIC_KEY`; workflows
+   `android-apk.yml`, `ios-build.yml`, `windows-build.yml` пробрасывают
+   `VITE_WEB_PUSH_PUBLIC_KEY: ${{ vars.VITE_WEB_PUSH_PUBLIC_KEY }}` и
+   `VITE_PROFILE_PRIVACY_SERVER: '1'` в build-шаги. `.vercelignore` дополнен
+   whitelist скриптов сборки (`he-verify.mjs`, `sync-exercise-media.mjs`,
+   `build-exercise-media-data.mjs`, `sync-exercise-catalog-media.mjs`,
+   `build-exercise-catalog-media-data.mjs`, `build-biomechanics-talktofit.mjs`) —
+   без этого Vercel-деплой падал в `postinstall` на `scripts/he-verify.mjs`
+   (файл исключался `scripts/*`).
+7. **Трафик web push:** `syncWebPushJobs` (`src/core/web-push.ts`)
+   дедуплицирует идентичный payload: подпись `clean` в
+   `he_web_push_sync_sig_v1`, окно 1 минута, scope по token+endpoint+URL;
+   очистка при enable/disable/clear/reset. `he_web_push_v1` и подпись исключены
+   из облачной синхронизации (`EXCLUDED_KEYS` в `cloud-kv.ts`).
+
+### Обслуживание и остаток
+
+1. Ротация секретов: `PUSH_DISPATCH_SECRET` — обновить секрет функции, Vault
+   `push_dispatch_secret` и cron-задачу (`20261227_web_push_cron.sql` идемпотентно
+   пересоздаёт её из Vault); `VAPID_*` — обновить секреты функции и публичный
+   ключ в Vercel env + GitHub variable; после смены VAPID клиентам нужно
+   переподписаться (старые PushManager-подписки станут невалидны).
+2. Cron идёт раз в минуту (~43 тыс. вызовов Edge Function в месяц) — следить за
+   Usage/Edge Function Invocations и Egress; при необходимости интервал можно
+   увеличить в `20261227_web_push_cron.sql`.
+3. `.env*` в репозитории не редактировались (правило репо); для локального
+   запуска web push/приватности задавать env процессами:
+   `VITE_WEB_PUSH_PUBLIC_KEY` и `VITE_PROFILE_PRIVACY_SERVER=1`.
+4. Следующая сборка APK/iOS/Windows получит новые env из workflows; уже
+   собранные бинарники нужно пересобрать для friends/public UI (web/TG
+   обновляется деплоем Vercel).
+5. Аудит остального трафика и клиентские фиксы —
+   `docs/SUPABASE-TRAFFIC-AUDIT-2026-12-27.md`.

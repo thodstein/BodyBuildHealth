@@ -209,7 +209,10 @@ declare
   v_limit integer := greatest(1, least(coalesce(p_limit, 100), 500));
 begin
   -- Протухшие задания старше 10 минут не отправляем пачкой после паузы.
-  delete from public.web_push_jobs where sent_at is null and at_ms < v_now_ms - 600000;
+  -- Колонки квалифицированы: выходные параметры (at_ms и др.) в PL/pgSQL
+  -- видны как переменные и без алиаса дают «column reference is ambiguous».
+  delete from public.web_push_jobs j
+    where j.sent_at is null and j.at_ms < v_now_ms - 600000;
   -- Атомарный захват: FOR UPDATE SKIP LOCKED + claimed_until (2 минуты),
   -- поэтому параллельные cron-вызовы не отправят одно задание дважды.
   return query

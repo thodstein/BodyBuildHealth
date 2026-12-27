@@ -22,6 +22,9 @@ describe('SQL-каркас web push и приватности (статичес�
     expect(webPushSql).toContain("left(p_token, 3) <> 'tk_'");
     expect(webPushSql).toContain('web_push_sync_jobs(p_token text, p_jobs jsonb)');
     expect(webPushSql).toContain('web_push_register(');
+    // Регресс: в web_push_due выходной параметр at_ms конфликтует с колонкой без алиаса.
+    expect(webPushSql).not.toMatch(/where sent_at is null and at_ms\s*</);
+    expect(webPushSql).toContain('where j.sent_at is null and j.at_ms < v_now_ms - 600000');
   });
 
   it('profile_privacy: RLS deny-all, friends/public через ACL, публичная карточка только по can_view', () => {
@@ -35,6 +38,17 @@ describe('SQL-каркас web push и приватности (статичес�
     expect(privacySql).toContain("kv.key = 'he_public_profile_v1'");
     expect(privacySql).toContain('security definer');
     expect(privacySql).not.toContain('grant all on table public.profile_friends');
+  });
+
+  it('cron push-dispatch: pg_cron/pg_net и Vault-секреты без литералов секретов', () => {
+    const cronSql = read('supabase/migrations/20261227_web_push_cron.sql');
+    expect(cronSql).toContain('create extension if not exists pg_cron');
+    expect(cronSql).toContain('create extension if not exists pg_net');
+    expect(cronSql).toContain("'push-dispatch-every-minute'");
+    expect(cronSql).toContain("'* * * * *'");
+    expect(cronSql).toContain('vault.decrypted_secrets');
+    expect(cronSql).toContain("name = 'push_dispatch_secret'");
+    expect(cronSql).toContain("name = 'push_dispatch_anon_key'");
   });
 
   it('push-dispatch: честный 503 без VAPID, VAPID через env, отправка и ack', () => {

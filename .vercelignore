@@ -22,5 +22,11 @@ test_dir
 scripts/*
 !scripts/sync-ocr-assets.mjs
 !scripts/sync-mediapipe-assets.mjs
+!scripts/he-verify.mjs
+!scripts/sync-exercise-media.mjs
+!scripts/build-exercise-media-data.mjs
+!scripts/sync-exercise-catalog-media.mjs
+!scripts/build-exercise-catalog-media-data.mjs
+!scripts/build-biomechanics-talktofit.mjs
 supabase
 *.md
