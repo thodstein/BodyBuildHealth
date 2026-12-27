@@ -284,7 +284,8 @@ describe('exercise-media: 121 упражнение ТА/стронга + 38 fall
         expect(fs.statSync(file).size, ref.video!).toBe(meta.bytes);
       }
     }
-    expect(byKind).toEqual({ talktofit: 13, clip: 18, musclewiki: 3, photos: 3, brick: 1 });
+    // 2026-12-27 (волна 7): batwing_row перешёл с talktofit на точный clip (OPEX) → talktofit 12, clip 19.
+    expect(byKind).toEqual({ talktofit: 12, clip: 19, musclewiki: 3, photos: 3, brick: 1 });
 
     const covered = ids.filter((id) => STRENGTH_EXERCISE_MEDIA_MAP[id] || EXERCISE_CATALOG_MEDIA_MAP[id]);
     expect(covered).toHaveLength(159);
