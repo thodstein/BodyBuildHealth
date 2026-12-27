@@ -20,6 +20,8 @@ interface DayMealsListProps {
   onRepeatYesterday?: () => void;
   /** Открыть полноэкранное добавление еды прямо из пустого дня. */
   onAddFood?: () => void;
+  /** Голосовой ввод еды из пустого дня (тап → лист с уже слушающим микрофоном). */
+  onVoiceAdd?: () => void;
   /** Быстрый переход в добавление еды с выбранным приёмом пищи. */
   onAddToMeal?: (meal: string) => void;
   userWeightKg?: number;
@@ -41,6 +43,7 @@ export const DayMealsList: React.FC<DayMealsListProps> = ({
   onCancelCopy,
   onRepeatYesterday,
   onAddFood,
+  onVoiceAdd,
   onAddToMeal,
   userWeightKg,
   userAge,
@@ -83,7 +86,7 @@ export const DayMealsList: React.FC<DayMealsListProps> = ({
         )}
         <div style={{ fontSize: 13, color: '#fff', marginBottom: 6, fontWeight: 700 }}>Пока пусто — начните день</div>
         <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', marginBottom: 14, lineHeight: 1.5 }}>
-          Добавьте завтрак, обед или перекус — поиск, штрихкод, фото чека или план
+          Добавьте завтрак, обед или перекус — голосом, поиском, штрихкодом, фото или из плана
         </div>
         {onAddFood && (
           <button
@@ -129,12 +132,47 @@ export const DayMealsList: React.FC<DayMealsListProps> = ({
             ↩ Как вчера
           </button>
         )}
+        {onVoiceAdd && (
+          <button
+            className="day-empty-cta nd-empty-voice"
+            onClick={onVoiceAdd}
+            aria-label="Сказать голосом"
+            style={{
+              background: 'rgba(96,165,250,0.14)',
+              color: '#93c5fd',
+              border: '1px solid rgba(96,165,250,0.35)',
+              boxShadow: 'none',
+              padding: '12px 22px',
+              borderRadius: 15,
+              fontSize: 13,
+              fontWeight: 800,
+              cursor: 'pointer',
+              minHeight: 48,
+              marginBottom: 8,
+            }}
+          >
+            🎤 Сказать голосом
+          </button>
+        )}
         {isNativeApp() && (
           <button className="day-empty-cta" onClick={onImportFromPlan} aria-label="Импорт из плана">
             📥 Импорт из плана
           </button>
         )}
         <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <span
+            style={{
+              fontSize: 9,
+              padding: '4px 8px',
+              borderRadius: 8,
+              background: 'rgba(96,165,250,0.1)',
+              border: '1px solid rgba(96,165,250,0.24)',
+              color: '#93c5fd',
+              fontWeight: 700,
+            }}
+          >
+            🎤 Голос
+          </span>
           <span
             style={{
               fontSize: 9,

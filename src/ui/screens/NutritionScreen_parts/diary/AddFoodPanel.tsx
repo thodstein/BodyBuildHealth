@@ -44,6 +44,7 @@ import { per100Food } from './food-basis';
 import { copyOrShareText } from '../../../../core/apk-share';
 import { startDictation, openMicrophoneSettings, type DictationSession } from '../../../../engines/note-speech';
 import { normalizeVoiceFoodText } from './voice-food-text';
+import { VoiceFoodPanel, type VoiceOutcome } from './VoiceFoodPanel';
 
 interface AddFoodPanelProps {
   foodSearch: string;
@@ -130,6 +131,11 @@ interface AddFoodPanelProps {
   onOpenLabelManual?: () => void;
   /** Показать уведомление в дневнике. */
   onToast?: (msg: string) => void;
+  /** Голосовой ввод еды: панель открыта, разбор живой фразы, закрытие. */
+  voiceOpen?: boolean;
+  onToggleVoice?: () => void;
+  onCloseVoice?: () => void;
+  onVoiceUtterance?: (raw: string) => VoiceOutcome;
 }
 
 const fmt = (v: number) => Math.round((v || 0) * 10) / 10;
@@ -228,6 +234,10 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
   onDeleteMealPreset,
   onOpenLabelManual,
   onToast,
+  voiceOpen,
+  onToggleVoice,
+  onCloseVoice,
+  onVoiceUtterance,
 }) => {
   // АПК: системная камера/галерея вместо сырого file-input (в WebView он
   // открывается через раз). Перехват клика по плитке «Фото».
@@ -835,7 +845,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
   useEffect(() => {
     const prev = prevParsedCount.current;
     prevParsedCount.current = parsedItems.length;
-    if (prev === 0 && parsedItems.length > 0 && !hasQuery) {
+    if (prev === 0 && parsedItems.length > 0 && !hasQuery && !voiceOpen) {
       const el = queueRef.current;
       if (el && typeof el.scrollIntoView === 'function') {
         try {
@@ -845,7 +855,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
         }
       }
     }
-  }, [parsedItems.length, hasQuery]);
+  }, [parsedItems.length, hasQuery, voiceOpen]);
 
   // Открыли «Текст» — сразу показываем панель вставки.
   useEffect(() => {
@@ -1128,6 +1138,32 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               minHeight: 48,
             }}
           />
+          {onVoiceUtterance && onToggleVoice && (
+            <button
+              type="button"
+              onClick={onToggleVoice}
+              aria-label="Открыть голосовой ввод"
+              aria-pressed={!!voiceOpen}
+              title="Сказать голосом"
+              className="nd-search-voice"
+              style={{
+                width: 48,
+                height: 48,
+                flexShrink: 0,
+                borderRadius: 12,
+                border: `1px solid ${voiceOpen ? 'rgba(96,165,250,0.45)' : 'rgba(96,165,250,0.28)'}`,
+                background: voiceOpen ? 'rgba(96,165,250,0.2)' : 'rgba(96,165,250,0.1)',
+                color: '#93c5fd',
+                cursor: 'pointer',
+                fontSize: 18,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <span aria-hidden>🎤</span>
+            </button>
+          )}
           {foodSearch && (
             <button
               onClick={() => onFoodSearchChange('')}
@@ -1190,7 +1226,9 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   alignItems: 'center',
                   gap: 5,
                   flexShrink: 0,
-                  background: isActive ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'var(--surface-2, #181d26)',
+                  background: isActive
+                    ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+                    : 'var(--surface-2, #181d26)',
                   border: isActive ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.07)',
                   color: isActive ? '#000' : '#fff',
                   fontWeight: isActive ? 800 : 500,
@@ -1335,6 +1373,27 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
           >
             {ocrHint}
           </div>
+        )}
+
+        {/* Голосовой ввод еды: первый класс, живёт рядом с очередью */}
+        {voiceOpen && onVoiceUtterance && (
+          <VoiceFoodPanel
+            autoStart
+            onClose={() => (onCloseVoice ? onCloseVoice() : onToggleVoice?.())}
+            mealType={mealType}
+            queueCount={parsedItems.length}
+            queueKcal={queueKcal}
+            onSaveAll={onSaveItems}
+            onUtterance={onVoiceUtterance}
+            onOpenTextFallback={() => {
+              onCloseVoice?.();
+              onShowOCR();
+            }}
+            onSearchFallback={(query) => {
+              onCloseVoice?.();
+              onFoodSearchChange(query);
+            }}
+          />
         )}
 
         {/* Тост «добавлено» — чтобы «＋» ощущалось как действие, а не «ничего» */}
@@ -3158,6 +3217,27 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
         {/* ── Инструменты и быстрые действия (когда поиск пуст) ── */}
         {!hasQuery && (
           <>
+            {!voiceOpen && onVoiceUtterance && onToggleVoice && (
+              <button
+                type="button"
+                onClick={onToggleVoice}
+                aria-label="Сказать голосом"
+                aria-expanded={false}
+                className="nd-voice-cta"
+                style={{ width: '100%' }}
+              >
+                <span className="nd-voice-cta-ico" aria-hidden>
+                  🎤
+                </span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span className="nd-voice-cta-title">Сказать голосом</span>
+                  <span className="nd-voice-cta-sub">«Курица двести грамм» → КБЖУ и очередь · можно «в обед…»</span>
+                </span>
+                <span className="nd-voice-cta-go" aria-hidden>
+                  Начать
+                </span>
+              </button>
+            )}
             <div className="nd-tools" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
               <button
                 type="button"
@@ -3305,7 +3385,10 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               >
                 {(() => {
                   const allIds = Object.keys(RU_RETAIL_STORES) as RuRetailStoreId[];
-                  return [...favStores.filter((id) => allIds.includes(id)), ...allIds.filter((id) => !favStores.includes(id))];
+                  return [
+                    ...favStores.filter((id) => allIds.includes(id)),
+                    ...allIds.filter((id) => !favStores.includes(id)),
+                  ];
                 })().map((sid) => {
                   const st = RU_RETAIL_STORES[sid];
                   const active = browseStore === sid;
@@ -4320,7 +4403,9 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                   padding: '10px',
                   borderRadius: 10,
                   border: 'none',
-                  background: parsedItems.length ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'rgba(255,255,255,0.06)',
+                  background: parsedItems.length
+                    ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+                    : 'rgba(255,255,255,0.06)',
                   color: parsedItems.length ? '#000' : 'rgba(255,255,255,0.4)',
                   fontSize: 11,
                   fontWeight: 800,
@@ -4376,7 +4461,12 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
         {showCustomFood && (
           <div
             className="nd-cfood-panel"
-            style={{ padding: 12, borderRadius: 14, background: 'var(--surface-2, #181d26)', border: '1px solid rgba(139,92,246,0.15)' }}
+            style={{
+              padding: 12,
+              borderRadius: 14,
+              background: 'var(--surface-2, #181d26)',
+              border: '1px solid rgba(139,92,246,0.15)',
+            }}
           >
             <input
               value={customFoodName}

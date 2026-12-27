@@ -14846,7 +14846,6 @@ html.app-native .tp-herobody {
   padding-bottom: calc(var(--nav-height, 76px) + env(safe-area-inset-bottom) + 84px) !important;
 }
 
-
 /* --- 123. PROFILE HERO COMPACT (2026-12) ---
  * Компактная главная профиля: 4 раздела сеткой 2x2 и 6 быстрых переходов 3x2
  * помещаются на экран телефона (360x640) без прокрутки. Перекрываем старые
@@ -14906,10 +14905,9 @@ html.app-native .pf-hero-grid .pf-hero-card {
 }
 
 /* Profile planner detail dialog: APK WebView env(bottom) is often 0, gesture/nav bar needs 28px fallback. */
-html.app-native [data-planner="detail-backdrop"] {
+html.app-native [data-planner='detail-backdrop'] {
   --planner-safe-bottom-min: 28px;
 }
-
 
 /* --- 124. COMBAT TWO-PATH, MODES, WHY & READY LIBRARY (2026-12-21) ---
  * Two planner paths (ready programs / data-driven), modes Fast/Normal/Pro,
@@ -15200,7 +15198,6 @@ html.app-native .combat-constructor .cb-ready-weeks-preview {
   }
 }
 
-
 /* 116. NO FLOATING HEADERS - Athletic Precision (mobile ergonomics).
    Все верхние панели/шапки остаются в потоке: никаких sticky/fixed шапок. */
 html.app-native .profile-jump-row,
@@ -15269,7 +15266,8 @@ html.app-native .app *::after {
 /* 116c. DOCKED TABS - safe-area fallback for Android WebView (env may be 0). */
 html.app-native nav.tabs {
   height: calc(var(--nav-height, 76px) + max(env(safe-area-inset-bottom, 0px), 28px)) !important;
-  padding: 6px max(env(safe-area-inset-right, 0px), 8px) max(env(safe-area-inset-bottom, 0px), 28px) max(env(safe-area-inset-left, 0px), 8px) !important;
+  padding: 6px max(env(safe-area-inset-right, 0px), 8px) max(env(safe-area-inset-bottom, 0px), 28px)
+    max(env(safe-area-inset-left, 0px), 8px) !important;
   border-radius: 20px 20px 0 0 !important;
   background: var(--surface-1) !important;
   border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
@@ -15343,4 +15341,49 @@ html.app-native ::-webkit-scrollbar {
 }
 html.app-native * {
   scrollbar-width: none !important;
+}
+
+/* === 126. NUTRITION VOICE FOOD (web parity + APK tokens) === */
+html.app-native .nd-voice {
+  background: linear-gradient(160deg, rgba(96, 165, 250, 0.16), rgba(24, 24, 27, 0.92));
+  border-color: rgba(96, 165, 250, 0.3) !important;
+}
+html.app-native .nd-voice-mic {
+  background: linear-gradient(135deg, #3b82f6, var(--accent, #3b82f6)) !important;
+  color: var(--accent-contrast, #06281c) !important;
+}
+html.app-native .nd-voice[data-voice-state='listening'] .nd-voice-mic {
+  background: linear-gradient(135deg, #ef4444, #f97316) !important;
+  color: #fff !important;
+}
+html.app-native .nd-voice-cta {
+  border-color: rgba(96, 165, 250, 0.34) !important;
+  background: linear-gradient(135deg, rgba(96, 165, 250, 0.18), rgba(0, 230, 138, 0.07)) !important;
+  min-height: 68px;
+}
+html.app-native .nd-voice-cta-ico {
+  background: linear-gradient(135deg, var(--accent, #3b82f6), #3b82f6) !important;
+  color: var(--accent-contrast, #06281c) !important;
+}
+html.app-native .nd-voice-cta-title {
+  color: var(--text, #fff);
+}
+html.app-native .nd-voice-save {
+  background: var(--accent-gradient, linear-gradient(135deg, #3b82f6, var(--accent, #3b82f6))) !important;
+  color: var(--accent-contrast, #06281c) !important;
+}
+@media (max-width: 380px) {
+  html.app-native .nd-voice-cta-go {
+    display: none !important;
+  }
+  html.app-native .nd-voice-cta-sub {
+    font-size: 9px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.app-native .nd-voice,
+  html.app-native .nd-voice-cta {
+    animation: none !important;
+    transition: none !important;
+  }
 }

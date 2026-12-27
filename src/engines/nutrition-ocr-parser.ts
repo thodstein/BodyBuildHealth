@@ -461,6 +461,27 @@ function matchRussianFood(text: string): string | null {
   return null;
 }
 
+/**
+ * Канонический продукт по точному алиасу («гречневая каша» → buckwheat,
+ * «куриная грудка» → chicken_breast). undefined — алиаса нет.
+ * Нужен голосовому разбору: алиасы точные, в отличие от нестрогого scanFoods,
+ * который на падежах («сметана» → «Тан») цепляет чужие продукты по подстроке.
+ */
+export function resolveFoodAlias(name: string): FoodItem | undefined {
+  const norm = normalizeFoodText(name);
+  if (!norm) return undefined;
+  const aliases = { ...RUSSIAN_FOOD_NAMES, ...ENGLISH_FOOD_NAMES };
+  // Только вся фраза целиком: иначе «протеин» внутри «протеиновый батончик»
+  // подменял батончик порошком, «молоко» — «кофе с молоком», а «яйцо» —
+  // «омлет из 2 яиц».
+  for (const [alias, id] of Object.entries(aliases).sort(([left], [right]) => right.length - left.length)) {
+    if (normalizeFoodText(alias) !== norm) continue;
+    const food = FOOD_DB.find((item) => item.id === id);
+    if (food) return food;
+  }
+  return undefined;
+}
+
 function normalizeFoodText(text: string): string {
   const latinToCyrillic: Record<string, string> = {
     'A': 'а', 'a': 'а',

@@ -126,6 +126,7 @@ export const SOURCE_LABEL_RU: Record<string, string> = {
   off: '🔢 штрихкод',
   label_photo: '🏷 этикетка',
   ocr: '🔤 OCR-текст',
+  voice: '🎤 голос',
   vision: '📷 фото',
   manual: '✍ вручную',
   plan: '📋 план',

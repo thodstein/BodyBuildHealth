@@ -28,6 +28,8 @@ import { MacroSummary } from './diary/MacroSummary';
 import { fiberTargetG } from '../../../core/fiber-target';
 import { MealCard } from './diary/MealCard';
 import { AddFoodPanel } from './diary/AddFoodPanel';
+import { parseVoiceFoodUtterance } from './diary/voice-food-parser';
+import type { VoiceOutcome } from './diary/VoiceFoodPanel';
 import { DayMealsList } from './diary/DayMealsList';
 import { QualityInsights } from './diary/QualityInsights';
 import { WeekView } from './diary/WeekView';
@@ -99,6 +101,7 @@ export const NutritionDiary: React.FC<{
     return () => window.removeEventListener('he-nutrition-diary-tab', openAdd);
   }, []);
   const [showOCR, setShowOCR] = useState(false);
+  const [showVoice, setShowVoice] = useState(false);
   const [showBarcode, setShowBarcode] = useState(false);
 
   // Состояние разбито по хукам diary/hooks/* (структурный разрез, поведение 1-в-1)
@@ -153,6 +156,8 @@ export const NutritionDiary: React.FC<{
     handleDirectAdd,
     handleBarcodeProduct,
     fillQueuedMicros,
+    convertVoiceMeals,
+    appendParsedItems,
     handleOcrFileUpload,
     handleOCR,
     saveItemsToDiary,
@@ -479,9 +484,53 @@ export const NutritionDiary: React.FC<{
 
   const closeAddSheet = useCallback(() => {
     setTab('day');
+    setShowVoice(false);
     // Новый заход в лист — с чистым поиском; набранная очередь (черновик) остаётся.
     setFoodSearch('');
   }, [setFoodSearch]);
+
+  /**
+   * Голосовая фраза → позиции очереди + автопереключение приёма пищи.
+   * Разбор чистый (voice-food-parser), конвертация — тем же путём, что OCR:
+   * позиции попадают в общую очередь, где их можно поправить и сохранить.
+   */
+  const handleVoiceUtterance = useCallback(
+    (raw: string): VoiceOutcome => {
+      const parsed = parseVoiceFoodUtterance(raw);
+      if (parsed.mealType) setMealType(parsed.mealType);
+      const converted = parsed.items.length
+        ? convertVoiceMeals([{ mealType: parsed.mealType || mealType || 'Приём пищи', items: parsed.items }])
+        : [];
+      if (converted.length) appendParsedItems(converted);
+      return {
+        raw: parsed.raw,
+        normalized: parsed.normalized,
+        mealType: parsed.mealType,
+        items: converted.map((it) => {
+          const grams = Number(it.qty) || 100;
+          return {
+            name: it.name,
+            grams,
+            kcal: Math.round(((Number(it.kcal) || 0) * grams) / 100),
+          };
+        }),
+        unresolved: parsed.unresolved,
+      };
+    },
+    [setMealType, convertVoiceMeals, appendParsedItems, mealType],
+  );
+
+  /** Дневник → «Еда голосом»: один тап открывает лист и сразу слушает. */
+  const openVoiceFromDay = useCallback(() => {
+    setFoodSearch('');
+    setShowOCR(false);
+    setShowVoice(true);
+    setTab('add');
+  }, [setFoodSearch]);
+
+  useEffect(() => {
+    if (tab !== 'add' && showVoice) setShowVoice(false);
+  }, [tab, showVoice]);
 
   // Панель камеры этикетки рендерится внутри листа «Добавить». Открыть её
   // можно и снаружи (виджет «Фото» → событие из NutritionScreen), поэтому
@@ -498,6 +547,7 @@ export const NutritionDiary: React.FC<{
   // «назад» из добавления еды выбрасывала на главную вкладку.
   useAndroidBackHandler(
     tab === 'add' ||
+      showVoice ||
       !!editItem ||
       quickMacroOpen ||
       historySearchOpen ||
@@ -547,6 +597,10 @@ export const NutritionDiary: React.FC<{
         closeLabelScan();
         return;
       }
+      if (showVoice) {
+        setShowVoice(false);
+        return;
+      }
       if (showOCR) {
         setShowOCR(false);
         return;
@@ -568,6 +622,10 @@ export const NutritionDiary: React.FC<{
         closeLabelScan();
         return;
       }
+      if (showVoice) {
+        setShowVoice(false);
+        return;
+      }
       if (showOCR) {
         setShowOCR(false);
         return;
@@ -576,7 +634,7 @@ export const NutritionDiary: React.FC<{
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [tab, showBarcode, labelOpen, showOCR, closeLabelScan, closeAddSheet]);
+  }, [tab, showBarcode, labelOpen, showVoice, showOCR, closeLabelScan, closeAddSheet]);
 
   // Пока лист открыт, фоновая страница не должна «резиниться» под ним.
   React.useEffect(() => {
@@ -815,7 +873,7 @@ export const NutritionDiary: React.FC<{
       <ModernHero
         icon="📓"
         title="Дневник питания"
-        subtitle="Учёт приёмов, КБЖУ, микронутриенты и качество — с OCR, штрихкодом и аналитикой. Все данные локально."
+        subtitle="Учёт приёмов, КБЖУ, микронутриенты и качество — голосом, с OCR, штрихкодом и аналитикой. Все данные локально."
         count={Object.keys(diaryData).length}
         stats={[
           { k: 'Дней', v: Object.keys(diaryData).length, sub: 'записей', col: '#00e68a', bg: 'rgba(0,230,138,0.08)' },
@@ -910,7 +968,8 @@ export const NutritionDiary: React.FC<{
               alignItems: 'center',
               justifyContent: 'center',
               gap: 3,
-              border: tab === t.key ? `1px solid ${t.color}66` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+              border:
+                tab === t.key ? `1px solid ${t.color}66` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
               background: tab === t.key ? `${t.color}1a` : 'var(--surface-2, #181d26)',
               color: tab === t.key ? t.color : 'var(--text-secondary, rgba(248,250,252,0.82))',
               minHeight: 56,
@@ -1010,6 +1069,28 @@ export const NutritionDiary: React.FC<{
 
       {tab === 'day' && (
         <div className="nd-day-quick-bio" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+          {/* Голосовой ввод — один тап из дневника: лист открывается уже слушающим */}
+          <button
+            type="button"
+            onClick={openVoiceFromDay}
+            aria-label="Сказать, что съел голосом"
+            className="nd-voice-cta nd-voice-day-cta"
+            style={{ width: '100%' }}
+          >
+            <span className="nd-voice-cta-ico" aria-hidden>
+              🎤
+            </span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span className="nd-voice-cta-title">Еда голосом</span>
+              <span className="nd-voice-cta-sub">
+                Скажите: «курица двести грамм» — разберу в КБЖУ и добавлю в дневник
+              </span>
+            </span>
+            <span className="nd-voice-cta-go" aria-hidden>
+              Сказать
+            </span>
+          </button>
+
           {/* Быстрый трекер воды за выбранный день */}
           <div
             className="nd-water-card"
@@ -1206,7 +1287,9 @@ export const NutritionDiary: React.FC<{
                           padding: '6px 10px',
                           minHeight: 44,
                           borderRadius: 10,
-                          border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                          border: active
+                            ? '1px solid rgba(0,230,138,0.45)'
+                            : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           background: active ? 'rgba(0,230,138,0.16)' : 'var(--surface-2, #181d26)',
                           color: active ? '#00e68a' : 'rgba(255,255,255,0.78)',
                           fontSize: 11,
@@ -1575,14 +1658,14 @@ export const NutritionDiary: React.FC<{
                 border: `1px solid ${parsedItems.length > 0 ? 'rgba(0,230,138,0.25)' : 'rgba(255,255,255,0.08)'}`,
               }}
             >
-              {parsedItems.length > 0 ? `${parsedItems.length} в очереди` : 'поиск'}
+              {parsedItems.length > 0 ? `${parsedItems.length} в очереди` : showVoice ? '🎤 голос' : 'поиск'}
             </span>
           </div>
           <DiarySection
             id="add"
             icon="🔍"
             title="Добавление"
-            sub="поиск · штрихкод · фото · очередь"
+            sub="голос · поиск · штрихкод · фото · очередь"
             color="#00e68a"
             count={parsedItems.length > 0 ? `${parsedItems.length} в очереди` : null}
             fill
@@ -1602,7 +1685,10 @@ export const NutritionDiary: React.FC<{
               customMealInput={customMealInput}
               onCustomMealInputChange={setCustomMealInput}
               onAddCustomMeal={addCustomMeal}
-              onShowBarcode={() => setShowBarcode(true)}
+              onShowBarcode={() => {
+                setShowVoice(false);
+                setShowBarcode(true);
+              }}
               onCloseBarcode={() => setShowBarcode(false)}
               showBarcode={showBarcode}
               onBarcodeProduct={handleBarcodeProduct}
@@ -1614,7 +1700,10 @@ export const NutritionDiary: React.FC<{
               labelDraft={labelDraft}
               labelRawText={labelRawText}
               labelBarcodeLoading={labelBarcodeLoading}
-              onOpenLabelScan={openLabelScan}
+              onOpenLabelScan={() => {
+                setShowVoice(false);
+                openLabelScan();
+              }}
               onCloseLabelScan={closeLabelScan}
               onLabelCamera={handleLabelCamera}
               onLabelGallery={handleLabelGallery}
@@ -1622,11 +1711,28 @@ export const NutritionDiary: React.FC<{
               onLabelSaveToBase={handleLabelSaveToBase}
               onLabelAddToDiary={handleLabelAddToDiary}
               onLabelBarcodeScan={handleLabelBarcodeScan}
-              onOcrFile={handleOcrFileUpload}
+              onOcrFile={(file) => {
+                setShowVoice(false);
+                handleOcrFileUpload(file);
+              }}
               ocrFileLoading={ocrFileLoading}
               ocrProgress={ocrProgress}
-              onShowOCR={() => setShowOCR(!showOCR)}
+              onShowOCR={() => {
+                setShowVoice(false);
+                setShowOCR(!showOCR);
+              }}
               showOCR={showOCR}
+              voiceOpen={showVoice}
+              onToggleVoice={() => {
+                if (showVoice) {
+                  setShowVoice(false);
+                } else {
+                  setShowOCR(false);
+                  setShowVoice(true);
+                }
+              }}
+              onCloseVoice={() => setShowVoice(false)}
+              onVoiceUtterance={handleVoiceUtterance}
               ocrText={ocrText}
               onOcrTextChange={setOcrText}
               onOcrSubmit={handleOCR}
@@ -1650,6 +1756,7 @@ export const NutritionDiary: React.FC<{
                 // Распознанное должно быть ВИДНО: уводим на «День», иначе кажется,
                 // что кнопка ничего не добавила (очередь просто исчезла).
                 setShowOCR(false);
+                setShowVoice(false);
                 scrollToMealsAfterSave.current = true;
                 closeAddSheet();
               }}
@@ -2124,6 +2231,7 @@ export const NutritionDiary: React.FC<{
               onCancelCopy={() => setCopySource(null)}
               onRepeatYesterday={repeatPreviousDay}
               onAddFood={() => setTab('add')}
+              onVoiceAdd={openVoiceFromDay}
               onAddToMeal={handleAddToMeal}
               userWeightKg={userProfileData.weightKg}
               userAge={userProfileData.age}
@@ -2524,7 +2632,9 @@ export const NutritionDiary: React.FC<{
                           padding: '6px 10px',
                           minHeight: 44,
                           borderRadius: 10,
-                          border: active ? '1px solid rgba(0,230,138,0.45)' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                          border: active
+                            ? '1px solid rgba(0,230,138,0.45)'
+                            : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                           background: active ? 'rgba(0,230,138,0.14)' : 'var(--surface-2, #181d26)',
                           color: active ? '#00e68a' : 'rgba(255,255,255,0.8)',
                           fontSize: 11,

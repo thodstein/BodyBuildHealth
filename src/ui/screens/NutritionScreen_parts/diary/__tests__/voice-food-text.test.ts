@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseNutritionText } from '../../../../../engines/nutrition-ocr-parser';
-import { normalizeVoiceFoodText, parseRussianNumeral } from '../voice-food-text';
+import { normalizeVoiceFoodText, parseRussianNumeral, splitVoiceFoodSegments } from '../voice-food-text';
 
 const itemsOf = (voicePhrase: string) =>
   parseNutritionText(normalizeVoiceFoodText(voicePhrase)).flatMap((m) => m.items) as any[];
@@ -43,6 +43,21 @@ describe('voice-food-text: нормализация фразы', () => {
     expect(normalizeVoiceFoodText('два белка')).toBe('2 белка');
     expect(normalizeVoiceFoodText('пять сто грамм')).toBe('пять сто г');
     expect(normalizeVoiceFoodText('')).toBe('');
+  });
+
+  it('домашние меры: ложки, стаканы, половина, «с половиной», родительный падеж', () => {
+    expect(normalizeVoiceFoodText('две столовые ложки оливкового масла')).toBe('30 г оливкового масла');
+    expect(normalizeVoiceFoodText('чайная ложка сахара')).toBe('5 г сахара');
+    expect(normalizeVoiceFoodText('2 столовые ложки масла')).toBe('30 г масла');
+    expect(normalizeVoiceFoodText('2 стакана молока')).toBe('400 мл молока');
+    expect(normalizeVoiceFoodText('половина банана')).toBe('0,5 банана');
+    expect(normalizeVoiceFoodText('два с половиной яйца')).toBe('2,5 яйца');
+    expect(normalizeVoiceFoodText('омлет из трёх яиц')).toBe('омлет из 3 яиц');
+  });
+
+  it('запятая внутри десятичной дроби не делит фразу на блюда', () => {
+    expect(splitVoiceFoodSegments('0,5 банана и 2,5 яйца')).toEqual(['0,5 банана', '2,5 яйца']);
+    expect(splitVoiceFoodSegments('курица 200 г, гречка 100 г')).toEqual(['курица 200 г', 'гречка 100 г']);
   });
 });
 

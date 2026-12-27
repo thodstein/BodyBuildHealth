@@ -307,6 +307,7 @@ export function useDiaryQueue({
         }>;
       }[],
       usdaFallback?: FoodItemLike[],
+      source: 'ocr' | 'voice' = 'ocr',
     ) => {
       return meals
         .flatMap((m) =>
@@ -329,7 +330,7 @@ export function useDiaryQueue({
               foodId: item.foodId,
               micros: item.micros,
               confidence: item.confidence,
-              source: 'ocr',
+              source,
             };
             if (result.foodId == null && catalogFood?.id) result.foodId = catalogFood.id;
             if (!result.category && catalogFood?.category) result.category = catalogFood.category;
@@ -359,6 +360,21 @@ export function useDiaryQueue({
       ),
     [],
   );
+
+  /**
+   * Голосовые позиции → очередь дневника (источник `voice`, чтобы в приёме
+   * пищи было видно «🎤 голос»). Голос добавляет, а не заменяет очередь:
+   * несколько фраз подряд и ручной поиск сосуществуют.
+   */
+  const convertVoiceMeals = useCallback(
+    (meals: Parameters<typeof convertOCRItems>[0]) => convertOCRItems(meals, usdaFoods, 'voice'),
+    [convertOCRItems, usdaFoods],
+  );
+
+  const appendParsedItems = useCallback((items: DiaryItem[]) => {
+    if (!items.length) return;
+    setParsedItems((prev) => [...prev, ...items]);
+  }, []);
 
   const handleOcrFileUpload = useCallback(
     async (file: File) => {
@@ -796,6 +812,8 @@ export function useDiaryQueue({
     handleDirectAdd,
     handleBarcodeProduct,
     fillQueuedMicros,
+    convertVoiceMeals,
+    appendParsedItems,
     handleOcrFileUpload,
     handleOCR,
     saveItemsToDiary,
