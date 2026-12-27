@@ -64,8 +64,9 @@ ClipEditState (templateId, equipment, joints[], dynamics, trajectory)
 ### Формулы/правила (не менять без тестов)
 
 - **Тумба** → `stepUpGeometryForHeight(cm, anthropometry)`: `h = Lt·(1−cos α) + Ls·(1−cos(α−β))` (бедро/голень из
-  `normalizeAnthropometry`); подбор α от `35+0.35·h_cm` шагом 2° до β ≤ 145°; иначе fallback (линейная оценка,
-  `reachable:false`). Кривые KNEE/HIP/ANKLE масштабируются как `start + (deg−start)·factor` (factor = flex(h)/flex(40),
+  `normalizeAnthropometry`); подбор α от `35+0.35·h_cm` шагом 2° до β ≤ 145°; иначе **предельный монотонный ориентир**
+  `hip=130°, knee=145°`, `reachable:false` + warning из `resolveClip` (сгибание не падает с ростом высоты).
+  Кривые KNEE/HIP/ANKLE масштабируются как `start + (deg−start)·factor` (factor = flex(h)/flex(40),
   **антропометрия профиля** передаётся в `resolveClip(edit, anthropometry)`), с clamp по `minDeg/maxDeg`.
   Анкл-фактор = `1 + 0.5·(kneeFactor−1)`. Это **модельная геометрия**, не норматив техники.
 - **Правка сустава**: для каждого key `weight = |deg−start| / maxDev`; `newDeg = start + (deg−start)·amplitudeScale +
@@ -186,7 +187,9 @@ git diff --check
   Android/GPU FPS/битрейт ещё не измерялись. `recordBurnInVideo` пишет в реальном времени (rAF/performance.now).
 - 3D-экспорт = WebGL-canvas в 2D-композит (cover) — 1280×720; если пропорции сцены не 16:9, края обрезаются.
 - Тумба — `BoxGeometry`-оборудование, не GLB; контакт «стопа–тумба» не решается; `riseFactor` — модельный.
-- `stepUpGeometryForHeight` за пределами ~65 см → `reachable:false` (линейная оценка).
+- `stepUpGeometryForHeight`: предел зависит от антропометрии (≈60–75 см); выше — `reachable:false`, предельный
+  монотонный ориентир (hip 130°, knee 145°) и warning `resolveClip`; у профилей ≥ ~190 см дефолтный перенос 50 см
+  меньше `minStepUpForwardCm` → автоподъём с предупреждением (это честно, не баг).
 - FPS/RAM/Thermal на физическом Android не измерялись.
 
 ## Связанные файлы

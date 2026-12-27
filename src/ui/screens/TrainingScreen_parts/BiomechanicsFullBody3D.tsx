@@ -825,7 +825,10 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
     const pmrem = new THREE.PMREMGenerator(renderer);
     let envRT: THREE.WebGLRenderTarget | null = null;
     try {
-      envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+      const envScene = new RoomEnvironment();
+      envRT = pmrem.fromScene(envScene, 0.04);
+      // PMREM уже отрендерен в render target — геометрии/материалы окружения освобождаем сразу.
+      disposeObjectTree(envScene);
       scene.environment = envRT.texture;
     } catch {
       envRT = null;

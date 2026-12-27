@@ -499,8 +499,9 @@ export function stepUpGeometryForHeight(
     hip += 2;
   }
   if (!Number.isFinite(knee)) {
-    hip = clamp(40 + 0.6 * box, 40, 120);
-    knee = clamp(40 + 1.1 * box, 50, 145);
+    // Выше предела 2-звенной модели — предельный монотонный ориентир (не уменьшается с ростом высоты).
+    hip = 130;
+    knee = 145;
     reachable = false;
   }
   return {
@@ -510,7 +511,7 @@ export function stepUpGeometryForHeight(
     reachable,
     noteRu: reachable
       ? 'Модельная геометрия 2-звенного рычага (бедро/голень из антропометрии): ориентир сгибания для подъёма стопы на высоту тумбы; не норматив техники и не клиническая норма ROM.'
-      : 'Высота тумбы выше возможностей упрощённой 2-звенной модели без переноса таза — показана линейная модельная оценка (иллюстративно).',
+      : 'Высота тумбы выше предела упрощённой 2-звенной модели без переноса таза — показан предельный монотонный ориентир (иллюстративно).',
   };
 }
 
@@ -763,6 +764,11 @@ export function resolveClip(
   if (template.hasBox) {
     const base = stepUpGeometryForHeight(STEP_UP_BASE_BOX_CM, anth);
     const target = stepUpGeometryForHeight(edit.equipment.heightCm, anth);
+    if (!target.reachable) {
+      warnings.push(
+        'Высота тумбы выше предела упрощённой 2-звенной модели: сгибание показано по предельному ориентиру (модельно).',
+      );
+    }
     const hipFactor = clamp(target.hipFlexionDeg / Math.max(1, base.hipFlexionDeg), 0.55, 1.7);
     const kneeFactor = clamp(target.kneeFlexionDeg / Math.max(1, base.kneeFlexionDeg), 0.55, 1.7);
     const ankleFactor = clamp(1 + 0.5 * (kneeFactor - 1), 0.6, 1.5);

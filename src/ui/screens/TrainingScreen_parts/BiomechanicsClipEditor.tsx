@@ -536,7 +536,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
 
   const geomNote = geometry
     ? `Модельный ориентир: сгибание ТБС ≈ ${geometry.hipFlexionDeg}°, колено ≈ ${geometry.kneeFlexionDeg}°${
-        geometry.reachable ? '' : ' (упрощённая линейная оценка)'
+        geometry.reachable ? '' : ' (предельный ориентир 2-звенной модели)'
       }. ${geometry.noteRu}`
     : '';
 

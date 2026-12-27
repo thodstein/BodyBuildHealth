@@ -80,7 +80,27 @@ describe('clip-edit: зашагивание на тумбу (полное тел
     expect(g60.kneeFlexionDeg).toBeGreaterThan(g40.kneeFlexionDeg);
     expect(g40.kneeFlexionDeg).toBeGreaterThan(g20.kneeFlexionDeg);
     expect(g90.reachable).toBe(false);
-    expect(g90.noteRu).toMatch(/линейная/);
+    expect(g90.noteRu).toMatch(/предельн/);
+    expect(g90.hipFlexionDeg).toBe(130);
+    expect(g90.kneeFlexionDeg).toBe(145);
+    // Монотонность: рост высоты не уменьшает ориентир сгибания (в т.ч. за пределом 2-звенной модели).
+    for (let h = 20; h <= 90; h += 5) {
+      const a = stepUpGeometryForHeight(h);
+      const b = stepUpGeometryForHeight(h + 5);
+      expect(b.hipFlexionDeg).toBeGreaterThanOrEqual(a.hipFlexionDeg);
+      expect(b.kneeFlexionDeg).toBeGreaterThanOrEqual(a.kneeFlexionDeg);
+    }
+    // Профиль 150 см: 60→65 см без падения сгибания (раньше линейный fallback давал провал).
+    const short60 = stepUpGeometryForHeight(60, { heightCm: 150 });
+    const short65 = stepUpGeometryForHeight(65, { heightCm: 150 });
+    expect(short60.reachable).toBe(true);
+    expect(short65.reachable).toBe(false);
+    expect(short65.hipFlexionDeg).toBeGreaterThanOrEqual(short60.hipFlexionDeg);
+    expect(short65.kneeFlexionDeg).toBeGreaterThanOrEqual(short60.kneeFlexionDeg);
+    // resolveClip честно предупреждает о предельном ориентире.
+    const high = resolveClip(stepUpWith({ equipment: { ...defaultClipEdit('step_up').equipment, heightCm: 90 } }));
+    expect(high.warnings.some((w) => w.includes('предел'))).toBe(true);
+    expect(validateFullBodyMotionSpec(high.spec).errors).toEqual([]);
     expect(g40.noteRu).toMatch(/не норматив/);
     expect(stepUpGeometryForHeight(40)).toEqual(g40);
 
