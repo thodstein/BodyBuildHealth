@@ -30,3 +30,5 @@ scripts/*
 !scripts/build-biomechanics-talktofit.mjs
 supabase
 *.md
+!assets-src/biomechanics/talktofit/FORMAT.md
+!assets-src/biomechanics/talktofit/PROVENANCE.md
