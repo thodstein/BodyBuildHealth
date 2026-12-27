@@ -38,10 +38,15 @@ import {
   cancelLocalNotification,
   cancelScheduledReminders,
   cancelScheduledRemindersStrict,
+  deleteSetVideoFile,
   getDeviceInfo,
   haptics,
+  isVideoCaptureSupported,
   loadNativeJsonBackup,
   notifyLocal,
+  playSetVideo,
+  recordSetVideo,
+  resolvePlayableVideoUrl,
   restAlarmStatus,
   saveNativeJsonBackup,
   saveTextFile,
@@ -51,12 +56,28 @@ import {
   shareText,
 } from '../native-bridge';
 
+function resetDesktopMedia(): void {
+  try {
+    delete (window as unknown as { MediaRecorder?: unknown }).MediaRecorder;
+  } catch {
+    /* ignore */
+  }
+  try {
+    delete (navigator as unknown as { mediaDevices?: unknown }).mediaDevices;
+  } catch {
+    /* ignore */
+  }
+  document.querySelectorAll('[data-he-desktop-recorder],[data-he-desktop-player]').forEach((el) => el.remove());
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  resetDesktopMedia();
 });
 
 afterEach(() => {
   vi.clearAllMocks();
+  resetDesktopMedia();
 });
 
 describe('native-bridge на Windows desktop', () => {
@@ -127,5 +148,132 @@ describe('native-bridge на Windows desktop', () => {
   it('4. haptics — no-op, shareText — false (фолбэк на буфер обмена)', async () => {
     await expect(haptics('heavy')).resolves.toBeUndefined();
     await expect(shareText({ title: 'T', text: 'B' })).resolves.toBe(false);
+  });
+
+  it('5. запись видео на desktop доступна только при getUserMedia + MediaRecorder', () => {
+    expect(isVideoCaptureSupported()).toBe(false);
+
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn() },
+    });
+    expect(isVideoCaptureSupported()).toBe(false);
+
+    (window as unknown as { MediaRecorder?: unknown }).MediaRecorder = class {};
+    expect(isVideoCaptureSupported()).toBe(true);
+  });
+
+  it('6. recordSetVideo пишет через getUserMedia + MediaRecorder и возвращает blob-URL', async () => {
+    const stopTrack = vi.fn();
+    const fakeStream = { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream;
+    const getUserMedia = vi.fn(async () => fakeStream);
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia },
+    });
+    const instances: Array<{ state: string; options?: MediaRecorderOptions }> = [];
+    class FakeMediaRecorder {
+      static isTypeSupported = vi.fn(() => true);
+      state = 'inactive';
+      mimeType = 'video/webm';
+      ondataavailable: ((event: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(
+        public stream: MediaStream,
+        public options?: MediaRecorderOptions,
+      ) {
+        instances.push(this);
+      }
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({ data: new Blob(['video-bytes'], { type: 'video/webm' }) });
+        this.onstop?.();
+      }
+    }
+    (window as unknown as { MediaRecorder?: unknown }).MediaRecorder = FakeMediaRecorder;
+
+    const pending = recordSetVideo();
+    await vi.waitFor(() => expect(document.querySelector('[data-he-desktop-recorder]')).not.toBeNull());
+    expect(getUserMedia).toHaveBeenCalledWith(expect.objectContaining({ audio: false }));
+    expect(instances).toHaveLength(1);
+    expect(instances[0].state).toBe('recording');
+
+    (document.querySelector('[data-he-desktop-recorder-stop]') as HTMLElement).click();
+    const result = await pending;
+    expect(result?.uri).toMatch(/^blob:/);
+    expect(stopTrack).toHaveBeenCalled();
+    expect(document.querySelector('[data-he-desktop-recorder]')).toBeNull();
+  });
+
+  it('7. recordSetVideo: отмена и отказ камеры дают null без зависшего оверлея', async () => {
+    const stopTrack = vi.fn();
+    const fakeStream = { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream;
+    const getUserMedia = vi.fn(async () => fakeStream);
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia },
+    });
+    class FakeMediaRecorder {
+      state = 'inactive';
+      ondataavailable: ((event: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        this.onstop?.();
+      }
+    }
+    (window as unknown as { MediaRecorder?: unknown }).MediaRecorder = FakeMediaRecorder;
+
+    const cancelled = recordSetVideo();
+    await vi.waitFor(() => expect(document.querySelector('[data-he-desktop-recorder]')).not.toBeNull());
+    (document.querySelector('[data-he-desktop-recorder-cancel]') as HTMLElement).click();
+    await expect(cancelled).resolves.toBeNull();
+    expect(stopTrack).toHaveBeenCalled();
+    expect(document.querySelector('[data-he-desktop-recorder]')).toBeNull();
+
+    getUserMedia.mockRejectedValueOnce(new Error('Permission denied'));
+    await expect(recordSetVideo()).resolves.toBeNull();
+    expect(document.querySelector('[data-he-desktop-recorder]')).toBeNull();
+  });
+
+  it('8. playSetVideo/resolvePlayableVideoUrl принимают blob:/data: на desktop', async () => {
+    const blobUrl = 'blob:app://healthengine.local/video-1';
+    const dataUrl = 'data:video/webm;base64,AAAA';
+    await expect(resolvePlayableVideoUrl(blobUrl)).resolves.toBe(blobUrl);
+    await expect(resolvePlayableVideoUrl(dataUrl)).resolves.toBe(dataUrl);
+    await expect(resolvePlayableVideoUrl('file:///C:/secret.mp4')).resolves.toBeNull();
+
+    const pending = playSetVideo(blobUrl);
+    await vi.waitFor(() => expect(document.querySelector('[data-he-desktop-player]')).not.toBeNull());
+    const video = document.querySelector('[data-he-desktop-player-video]') as HTMLVideoElement;
+    expect(video.getAttribute('src')).toBe(blobUrl);
+    video.dispatchEvent(new Event('loadedmetadata'));
+    await expect(pending).resolves.toBe(true);
+    (document.querySelector('[data-he-desktop-player-close]') as HTMLElement).click();
+    expect(document.querySelector('[data-he-desktop-player]')).toBeNull();
+
+    // Битый blob-URL: ошибка загрузки → false и плеер закрыт.
+    const broken = playSetVideo('blob:app://healthengine.local/dead');
+    await vi.waitFor(() => expect(document.querySelector('[data-he-desktop-player]')).not.toBeNull());
+    const brokenVideo = document.querySelector('[data-he-desktop-player-video]') as HTMLVideoElement;
+    brokenVideo.dispatchEvent(new Event('error'));
+    await expect(broken).resolves.toBe(false);
+    expect(document.querySelector('[data-he-desktop-player]')).toBeNull();
+  });
+
+  it('9. deleteSetVideoFile освобождает blob-URL на desktop', async () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    await expect(deleteSetVideoFile('blob:app://healthengine.local/video-1')).resolves.toBe(true);
+    expect(revoke).toHaveBeenCalledWith('blob:app://healthengine.local/video-1');
+    await expect(deleteSetVideoFile('file:///a.mp4')).resolves.toBe(false);
+    revoke.mockRestore();
   });
 });

@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../app-platform', () => ({
   isNativeApp: () => false,
+  isDesktopApp: () => false,
 }));
 
 const fetchMock = vi.fn();

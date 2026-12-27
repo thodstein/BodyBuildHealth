@@ -12,7 +12,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import type { Lift } from '../../../engines/lms/weakpoint-pl';
-import { isNativeApp } from '../../../core/app-platform';
+import { isDesktopApp, isNativeApp } from '../../../core/app-platform';
 import { copyOrShareText, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { releaseVideoElement } from '../../../engines/cv/video-frame-sampler';
 import { registerBackInterceptor } from '../../../core/native-bridge';
@@ -124,6 +124,8 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
   const stageVideoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileUrlRef = useRef<string | null>(null);
+  const camStartingRef = useRef(false);
+  const camRequestRef = useRef(0);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [stage, setStage] = useState<Stage>(null);
   const [error, setError] = useState<string | null>(null);
@@ -133,6 +135,7 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
   const [isTg, setIsTg] = useState(false);
   const [shareMsg, setShareMsg] = useState<string | null>(null);
   const [isNative, setIsNative] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [manualVelocity, setManualVelocity] = useState('');
   const [manualElbow, setManualElbow] = useState('');
@@ -143,6 +146,7 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
   useEffect(() => {
     try { setIsTg(!!(window as any).Telegram?.WebApp); } catch { setIsTg(false); }
     try { setIsNative(isNativeApp()); } catch { setIsNative(false); }
+    try { setIsDesktop(isDesktopApp()); } catch { setIsDesktop(false); }
     const on = () => setIsOnline(true);
     const off = () => setIsOnline(false);
     window.addEventListener('online', on);
@@ -150,6 +154,7 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
     return () => {
       window.removeEventListener('online', on);
       window.removeEventListener('offline', off);
+      camRequestRef.current += 1;
       streamRef.current?.getTracks().forEach(t => t.stop());
       if (fileUrlRef.current) { try { URL.revokeObjectURL(fileUrlRef.current); } catch {} }
     };
@@ -188,6 +193,8 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
   };
 
   const closeStage = () => {
+    camRequestRef.current += 1;
+    camStartingRef.current = false;
     if (stage?.kind === 'live') stopTracks();
     setStage(null);
   };
@@ -201,14 +208,24 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
   }, [stage]);
 
   const startCam = async () => {
+    if (camStartingRef.current || streamRef.current) return;
+    camStartingRef.current = true;
+    const requestId = ++camRequestRef.current;
     setError(null);
     try {
       const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+      if (requestId !== camRequestRef.current) {
+        s.getTracks().forEach(t => t.stop());
+        return;
+      }
       streamRef.current = s;
       setStream(s);
       setStage({ kind: 'live' });
     } catch (e: any) {
-      setError(e?.message || 'Камера отклонена. Используйте кнопку камеры телефона — надёжно в АПК.');
+      if (requestId !== camRequestRef.current) return;
+      setError(isDesktop ? 'Камера недоступна. Разрешите камеру в Windows или выберите видеофайл.' : e?.message || 'Камера отклонена. Используйте кнопку камеры телефона — надёжно в АПК.');
+    } finally {
+      if (requestId === camRequestRef.current) camStartingRef.current = false;
     }
   };
 
@@ -317,7 +334,7 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
       <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT }}>📹 Видео-анализ · {g.title}</div>
       {!isOnline && <div style={{ marginTop: 4, fontSize: 10, color: '#fbbf24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)', padding: '4px 6px', borderRadius: 6 }}>Офлайн-режим: локальный CV BlazePose работает без интернета.</div>}
       <div style={{ fontSize: 10, color: DIM, marginTop: 2, lineHeight: 1.4 }}>
-        {isNative ? 'АПК: съёмка идёт системной камерой телефона, видео откроется на весь экран.' : isTg ? 'Telegram Mini App — камера по клику, HTTPS.' : 'Браузер — камера по клику.'} {g.cam}
+        {isNative ? 'АПК: съёмка идёт системной камерой телефона, видео откроется на весь экран.' : isDesktop ? 'Windows: камера по клику, видеофайл — из проводника; разбор идёт локально.' : isTg ? 'Telegram Mini App — камера по клику, HTTPS.' : 'Браузер — камера по клику.'} {g.cam}
       </div>
 
       {/* ГИД */}
@@ -356,7 +373,7 @@ export const VideoCaptureCard: React.FC<{ lift: Lift; shoulderWidthCm?: number; 
               ? <button data-vc="live" aria-label="Включить живую камеру" disabled={analyzing} onClick={startCam} style={labelBtn('rgba(56,189,248,0.15)', 'rgba(56,189,248,0.3)', ACCENT)}>📹 Включить камеру</button>
               : <button data-vc="stop" aria-label="Остановить камеру" onClick={closeStage} style={labelBtn('rgba(239,68,68,0.12)', 'rgba(239,68,68,0.3)', '#f87171')}>⏹ Стоп</button>}
             <label data-vc="file" aria-label="Выбрать видеофайл" style={labelBtn('rgba(56,189,248,0.1)', 'rgba(56,189,248,0.3)', ACCENT)}>
-              📁 Выбрать файл (надёжно в Telegram)
+              {isDesktop ? '📁 Выбрать видеофайл' : '📁 Выбрать файл (надёжно в Telegram)'}
               <input type="file" accept="video/*" capture="environment" aria-label="Видеофайл подхода" style={{ display: 'none' }} onChange={e => { handleFile(e.target.files?.[0] ?? null); e.target.value = ''; }} disabled={analyzing} />
             </label>
           </>

@@ -67,18 +67,20 @@ describe('labs-apk-loader', () => {
     }
   });
 
-  it('4. АПК-фикс Sep 2026: нативный таймаут 200с (оффлайн-OCR не убивается на 30с)', async () => {
+  it('4. АПК/desktop: локальный таймаут 200с (оффлайн-OCR не убивается на 30с), web — 60с', async () => {
     const fs = await import('fs');
     const path = await import('path');
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'ui', 'screens', 'LabsScreen.tsx'), 'utf-8');
-    // Нативный путь ждёт до 200с: бюджет распознавания — 150с (старт воркера
-    // до 85с + проходы), плюс запас на медленный WebView. Таймаут UI 120с
-    // обрывал уже идущее распознавание и выглядел как «движок не запустился».
+    // Нативный и desktop путь ждут до 200с: бюджет распознавания — 150с
+    // (старт воркера до 85с + проходы), плюс запас на медленный WebView.
+    // Таймаут UI 120с обрывал уже идущее распознавание и выглядел как
+    // «движок не запустился». Desktop (app://) тоже без серверных ./api.
     expect(src).toContain('200000');
-    // Web-ветка — 60с: серверный lab-OCR (PSM + доп. проходы) бывает дольше
-    // 30с (коммит ff30ccb9d). Нативный таймаут 200000 остаётся главным.
-    expect(src).toContain('isNativeApp() ? 200000 : 60000');
-    expect(src).toContain("isNativeApp() ? '200с' : '60с'");
+    expect(src).toContain('isNativeApp()');
+    expect(src).toContain('isDesktopApp()');
+    expect(src).toContain('const localOcr = nativeApp || desktopApp;');
+    expect(src).toContain('localOcr ? 200000 : 60000');
+    expect(src).toContain("localOcr ? '200с' : '60с'");
   });
 
   it('5. АПК-фикс Sep 2026: фото идёт через dataUrlToFileAsync (без atob-OOM)', async () => {

@@ -9,7 +9,7 @@ import {
   rememberScannedProduct,
   type BarcodeLookupHit,
 } from '../../engines/barcode-lookup.engine';
-import { isCapacitorNative } from '../../core/app-platform';
+import { isCapacitorNative, isDesktopApp } from '../../core/app-platform';
 import { saveOrUpdateCustomFood } from '../../engines/meal-custom-food';
 
 interface Props {
@@ -38,6 +38,15 @@ const SCANNER_ID = 'barcode-scanner-region';
 const GTIN_LENGTHS = new Set([8, 12, 13, 14]);
 const RECENT_KEY = 'he_barcode_recent_v1';
 const RECENT_CAP = 8;
+
+/** Есть ли живой видеопоток для html5-qrcode (Windows desktop / web). */
+function hasLiveCameraSupport(): boolean {
+  try {
+    return typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function';
+  } catch {
+    return false;
+  }
+}
 
 interface RecentScan {
   barcode: string;
@@ -131,9 +140,7 @@ const ModernCreateFood: React.FC<{
   const [fiber, setFiber] = useState('');
   const [saving, setSaving] = useState(false);
   const kcalValue = parseNumberField(kcal, 0);
-  const macroKcal = Math.round(
-    parseNumberField(p, 0) * 4 + parseNumberField(f, 0) * 9 + parseNumberField(c, 0) * 4,
-  );
+  const macroKcal = Math.round(parseNumberField(p, 0) * 4 + parseNumberField(f, 0) * 9 + parseNumberField(c, 0) * 4);
   const effectiveKcal = kcalValue > 0 ? kcalValue : macroKcal;
   const canSave = name.trim().length >= 2 && effectiveKcal > 0;
   const handleSave = async () => {
@@ -402,7 +409,9 @@ export const BarcodeScanner: React.FC<Props> = ({
   quickAddLabel,
   onPortionRequest,
 }) => {
-  const [mode, setMode] = useState<'scan' | 'manual' | 'search'>(() => (isCapacitorNative() ? 'scan' : 'manual'));
+  const [mode, setMode] = useState<'scan' | 'manual' | 'search'>(() =>
+    isCapacitorNative() || (isDesktopApp() && hasLiveCameraSupport()) ? 'scan' : 'manual',
+  );
   const [barcode, setBarcode] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
@@ -589,9 +598,10 @@ export const BarcodeScanner: React.FC<Props> = ({
 
   // АПК: системная камера (Capacitor Camera → системный диалог) + декод фото
   // через scanFile. Запасной путь, когда нативный MLKit недоступен
-  // (нет Play Services / отказано в фоне). Кода 1-в-1 дальше.
+  // (нет Play Services / отказано в фоне). Desktop: выбор фото + scanFile.
+  // Кода 1-в-1 дальше.
   const handlePhotoScan = useCallback(async () => {
-    if (!isCapacitorNative()) return;
+    if (!isCapacitorNative() && !isDesktopApp()) return;
     setPhotoLoading(true);
     setError('');
     setScanNotice('');
@@ -651,13 +661,19 @@ export const BarcodeScanner: React.FC<Props> = ({
           }
         }
         setError(
-          'Штрихкод на фото не распознан. Попробуйте нативный сканер выше (точнее) или поднесите ближе при хорошем свете, или введите цифры вручную.',
+          isCapacitorNative()
+            ? 'Штрихкод на фото не распознан. Попробуйте нативный сканер выше (точнее) или поднесите ближе при хорошем свете, или введите цифры вручную.'
+            : 'Штрихкод на фото не распознан. Выберите более чёткое фото или введите цифры вручную.',
         );
       } finally {
         holder.remove();
       }
     } catch {
-      setError('Не удалось открыть камеру. Введите штрихкод вручную.');
+      setError(
+        isCapacitorNative()
+          ? 'Не удалось открыть камеру. Введите штрихкод вручную.'
+          : 'Не удалось открыть фото. Введите штрихкод вручную.',
+      );
     } finally {
       setPhotoLoading(false);
     }
@@ -710,11 +726,14 @@ export const BarcodeScanner: React.FC<Props> = ({
       setError(
         isCapacitorNative()
           ? 'Живой видеопоток недоступен в WebView. Используйте нативный сканер выше — он работает всегда.'
-          : 'Не удалось запустить камеру. Введите штрихкод вручную.',
+          : isDesktopApp()
+            ? 'Не удалось запустить камеру. Выберите фото со штрихкодом ниже или введите цифры вручную.'
+            : 'Не удалось запустить камеру. Введите штрихкод вручную.',
       );
       // АПК: остаёмся в режиме камеры — там нативный сканер и фото-запасной.
+      // Desktop: тоже остаёмся в режиме камеры, чтобы была доступна кнопка фото.
       // На web/TG живого стрима нет вовсе — уводим на ручной ввод.
-      if (!isCapacitorNative()) setMode('manual');
+      if (!isCapacitorNative() && !isDesktopApp()) setMode('manual');
     }
   }, [stopScanner, handleBarcodeLookup]);
 
@@ -769,7 +788,7 @@ export const BarcodeScanner: React.FC<Props> = ({
         setMode('manual');
         return;
       }
-      if (isCapacitorNative()) {
+      if (isCapacitorNative() || isDesktopApp()) {
         if (mode === 'scan') void startScanner();
         else setMode('scan');
       } else if (mode === 'scan') {
@@ -1358,16 +1377,20 @@ export const BarcodeScanner: React.FC<Props> = ({
           <p style={{ color: 'var(--text-light)', fontSize: 12, textAlign: 'center', marginTop: 8 }}>
             Наведите камеру на штрихкод. Автоматическое распознавание EAN-13/EAN-8.
           </p>
-          {isCapacitorNative() && (
+          {(isCapacitorNative() || isDesktopApp()) && (
             <button
               type="button"
               onClick={() => void handlePhotoScan()}
               disabled={photoLoading}
               className="nd-scanphoto"
-              aria-label="Снять штрихкод камерой"
+              aria-label={isCapacitorNative() ? 'Снять штрихкод камерой' : 'Выбрать фото со штрихкодом'}
               style={{ ...btnStyle, width: '100%', marginTop: 4, opacity: photoLoading ? 0.6 : 1 }}
             >
-              {photoLoading ? '⏳ Распознаём фото…' : '📷 Снять камерой (фото-запасной)'}
+              {photoLoading
+                ? '⏳ Распознаём фото…'
+                : isCapacitorNative()
+                  ? '📷 Снять камерой (фото-запасной)'
+                  : '📁 Выбрать фото со штрихкодом'}
             </button>
           )}
         </div>

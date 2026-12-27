@@ -102,7 +102,7 @@ const NutritionCharts = lazy(() =>
 );
 import { generateNutritionReport, MICRO_LABELS, NutritionReport } from '../../engines/nutrition-report.engine';
 import { shareOrCopyText, printPlanHtml } from './NutritionScreen_parts/IndividualPlan/planner-day-print';
-import { isNativeApp } from '../../core/app-platform';
+import { isDesktopApp, isNativeApp } from '../../core/app-platform';
 import { getNutritionV2Data } from '../../core/nutrition-v2-data';
 import { loadCustomFoods, customFoodToFoodItem, loadCustomTargets } from '../../engines/meal-custom-food';
 import { getQualityLabel } from '../../engines/nutrition-quality.engine';
@@ -8039,7 +8039,7 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
               </span>
             </div>
           </div>
-          {isNativeApp() && (
+          {(isNativeApp() || isDesktopApp()) && (
             <button
               onClick={() => setScanOpen(true)}
               aria-label="Сканировать штрихкод"
@@ -8309,7 +8309,7 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
           </div>
         </div>
       )}
-      {isNativeApp() && scanOpen && (
+      {(isNativeApp() || isDesktopApp()) && scanOpen && (
         <BarcodeScanner
           onProductFound={(p, grams) => onScanProduct(p, grams)}
           // «＋ В очередь»: пишем в перекус, но карточку не закрываем — второй

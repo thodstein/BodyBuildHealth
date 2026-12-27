@@ -4,7 +4,8 @@
  * Порядок выбора честный и предсказуемый:
  *  1. нативный плагин APK (системные SpeechRecognizer/TextToSpeech) — он есть
  *     там, где web-API отсутствует, то есть в WebView;
- *  2. web-API (Chrome/Telegram) — как раньше;
+ *  2. web-API (Chrome/Telegram, а в Windows desktop — `speechSynthesis` для
+ *     озвучки; диктовка только при наличии SpeechRecognition) — как раньше;
  *  3. ничего — тогда UI говорит словами, что здесь недоступно.
  *
  * UI не должен знать, кто именно отвёл звук: он получает текст кусками и

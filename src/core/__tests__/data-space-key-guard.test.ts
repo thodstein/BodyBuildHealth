@@ -47,6 +47,9 @@ const KNOWN_DEVICE_LITERALS = new Set<string>([
   'he_note_media_key_v1',
   'he_notify_prefs_v1',
   'he_notify_due_ids_v1',
+  'he_desktop_lock_v1',
+  'he_desktop_lock_throttle_v1',
+  'he_desktop_nav_collapsed_v1',
 ]);
 
 /**

@@ -5,8 +5,10 @@
  * `qtyGrams` (дневник сам умножает на qty/100). Если это сломать, дневник
  * завысит калории в qty/100 раз — тест ловит именно это.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  FOOD_VISION_PATH,
+  isFoodVisionAvailable,
   mapFoodPayloadToMeals,
   mapLabPayload,
   mapLabelPayloadToMeals,
@@ -14,7 +16,9 @@ import {
   recognizeFoodOrLabel,
   recognizeFoodPhoto,
   resetFoodVisionCache,
+  resolveFoodVisionEndpoint,
 } from '../food-vision.engine';
+import { resetAppPlatformCache } from '../../core/app-platform';
 import { findFood } from '../nutrition-ocr-parser';
 
 const jsonResponse = (body: unknown, status = 200) =>
@@ -437,5 +441,62 @@ describe('выбор режима и бюджет', () => {
     });
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(result.ok).toBe(false);
+  });
+});
+
+describe('resolveFoodVisionEndpoint: Windows desktop', () => {
+  const w = window as unknown as { heDesktop?: unknown };
+
+  beforeEach(() => {
+    delete w.heDesktop;
+    vi.unstubAllEnvs();
+    resetAppPlatformCache();
+    resetFoodVisionCache();
+  });
+
+  afterEach(() => {
+    delete w.heDesktop;
+    vi.unstubAllEnvs();
+    resetAppPlatformCache();
+  });
+
+  it('web остаётся на относительном /api/food-vision', () => {
+    vi.stubEnv('VITE_FOOD_VISION_URL', '');
+    expect(resolveFoodVisionEndpoint()).toBe(FOOD_VISION_PATH);
+  });
+
+  it('desktop не возвращает относительный /api (app:// 404), а берёт абсолютный URL', () => {
+    w.heDesktop = { isDesktop: true };
+    vi.stubEnv('VITE_FOOD_VISION_URL', '');
+    resetAppPlatformCache();
+    expect(resolveFoodVisionEndpoint()).toBe('https://body-build-health.vercel.app/api/food-vision');
+    expect(isFoodVisionAvailable()).toBe(true);
+  });
+
+  it('desktop: VITE_FOOD_VISION_URL важнее дефолтного адреса, хвостовой слэш снимается', () => {
+    w.heDesktop = { isDesktop: true };
+    vi.stubEnv('VITE_FOOD_VISION_URL', 'https://proxy.example/vision/');
+    resetAppPlatformCache();
+    expect(resolveFoodVisionEndpoint()).toBe('https://proxy.example/vision');
+  });
+
+  it('desktop: запрос без endpoint уходит на абсолютный URL, а не на app://', async () => {
+    w.heDesktop = { isDesktop: true };
+    vi.stubEnv('VITE_FOOD_VISION_URL', '');
+    resetAppPlatformCache();
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({
+        ok: true,
+        purpose: 'food',
+        payload: { dish: 'курица', items: [{ name: 'Курица', grams: 100, confidence: 0.9 }] },
+      }),
+    );
+    const result = await recognizeFoodPhoto(new File([], 'plate.jpg', { type: 'image/jpeg' }), {
+      imageBase64: 'AAAA',
+      fetchImpl: fetchImpl as any,
+      noCache: true,
+    });
+    expect(result.ok).toBe(true);
+    expect(String((fetchImpl.mock.calls[0] as any)[0])).toBe('https://body-build-health.vercel.app/api/food-vision');
   });
 });

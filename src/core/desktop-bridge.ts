@@ -44,6 +44,12 @@ export interface DesktopUpdateProgress {
   percent: number;
 }
 
+/** Настройки Windows-оболочки (хранятся в userData/desktop-settings.json). */
+export interface DesktopSettings {
+  closeToTray: boolean;
+  startAtLogin: boolean;
+}
+
 export interface DesktopRecurringSpec {
   id: number;
   title: string;
@@ -77,6 +83,10 @@ export interface DesktopApi {
   onUpdateProgress(callback: (progress: DesktopUpdateProgress) => void): () => void;
   onCheckUpdates(callback: () => void): () => void;
   onToggleNav?(callback: () => void): () => void;
+  getDesktopSettings?(): Promise<DesktopSettings | null>;
+  setDesktopSettings?(patch: Partial<DesktopSettings>): Promise<DesktopSettings | null>;
+  setWakeLock?(active: boolean): Promise<boolean>;
+  onWindowVisibility?(callback: (state: 'visible' | 'hidden') => void): () => void;
 }
 
 declare global {
@@ -289,6 +299,57 @@ export function desktopOnToggleNav(callback: () => void): () => void {
   if (!api?.onToggleNav) return () => {};
   try {
     const off = api.onToggleNav(callback);
+    return typeof off === 'function' ? off : () => {};
+  } catch {
+    return () => {};
+  }
+}
+
+/** Настройки Windows-оболочки: трей и автозапуск. */
+export async function desktopGetSettings(): Promise<DesktopSettings | null> {
+  const api = readApi();
+  if (!api?.getDesktopSettings) return null;
+  try {
+    const res = await api.getDesktopSettings();
+    return res && typeof res === 'object' ? res : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function desktopSetSettings(patch: Partial<DesktopSettings>): Promise<DesktopSettings | null> {
+  const api = readApi();
+  if (!api?.setDesktopSettings) return null;
+  try {
+    const res = await api.setDesktopSettings(patch);
+    return res && typeof res === 'object' ? res : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Экран не гаснет на время активной тренировки (Electron powerSaveBlocker). */
+export async function desktopSetWakeLock(active: boolean): Promise<boolean> {
+  const api = readApi();
+  if (!api?.setWakeLock) return false;
+  try {
+    return (await api.setWakeLock(active === true)) === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * События скрытия/возврата окна из main-процесса (при backgroundThrottling:false
+ * Page Visibility API не меняет visibilityState в трее).
+ */
+export function desktopOnWindowVisibility(callback: (state: 'visible' | 'hidden') => void): () => void {
+  const api = readApi();
+  if (!api?.onWindowVisibility) return () => {};
+  try {
+    const off = api.onWindowVisibility((state) => {
+      callback(state === 'hidden' ? 'hidden' : 'visible');
+    });
     return typeof off === 'function' ? off : () => {};
   } catch {
     return () => {};

@@ -16,7 +16,9 @@ import { clearProfileDiaryStorage } from './profile-reset';
 import { normalizeProfileUnits } from '../../../core/profile-units';
 import { AccordionSection, FieldRow, PopupValueEditor, colors, withAlpha } from './ui';
 import { NativeIcon } from '../../native/NativeIcons';
-import { isNativeApp } from '../../../core/app-platform';
+import { isDesktopApp, isNativeApp } from '../../../core/app-platform';
+import { DesktopWindowsCard } from '../../desktop/DesktopWindowsCard';
+import { DesktopSecurityCard } from '../../desktop/DesktopSecurityCard';
 import { ruCount, RU_ENTRIES, RU_SETTINGS } from '../../../engines/ru-plural';
 import { WidgetsSetupCard } from '../../../ui/native/WidgetsSetupCard';
 import { localIsoDate } from '../../../core/local-date';
@@ -53,6 +55,8 @@ const SETTINGS_SECTION_ALIASES: Record<string, string> = {
   import: 'export',
   reset: 'reset',
   apk: 'apk',
+  windows: 'windows',
+  desktop: 'windows',
   sync: 'sync',
 };
 
@@ -1530,6 +1534,28 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
             <BiometrySetupCard />
             <NativeFeaturesCard />
             <UpdateCheckCard />
+          </div>
+        </AccordionSection>
+      )}
+
+      {/* 4.4 — только Windows desktop: трей, автозапуск, блокировка входа.
+          В APK/iOS/web и Telegram Mini App этот раздел не рендерится. */}
+      {isDesktopApp() && (
+        <AccordionSection
+          title={pick(locale, '4.4 Windows · система', '4.4 Windows · system')}
+          subtitle={pick(
+            locale,
+            'Трей и автозапуск, блокировка входа (PIN / Windows Hello)',
+            'Tray and autostart, app lock (PIN / Windows Hello)',
+          )}
+          icon={<NativeIcon name="shield" size={20} />}
+          color={colors.primary}
+          id="profile-settings-windows"
+          defaultOpen={openSection === 'windows'}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <DesktopWindowsCard />
+            <DesktopSecurityCard />
           </div>
         </AccordionSection>
       )}

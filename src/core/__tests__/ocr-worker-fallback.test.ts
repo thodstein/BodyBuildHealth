@@ -16,6 +16,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('../app-platform', () => ({
   isNativeApp: () => true,
   isCapacitorNative: () => true,
+  isDesktopApp: () => false,
 }));
 
 const createWorker = vi.fn();
@@ -26,12 +27,16 @@ import { resetOcrLangProbeCache } from '../../engines/ocr-assets';
 
 const okWorker = () => ({
   setParameters: async () => {},
-  recognize: async () => ({ data: { text: 'АЛТ 42 Е/л 0-41\nКреатинин 88 мкмоль/л 62-106\nГлюкоза 5,1 ммоль/л 4,1-5,9' } }),
+  recognize: async () => ({
+    data: { text: 'АЛТ 42 Е/л 0-41\nКреатинин 88 мкмоль/л 62-106\nГлюкоза 5,1 ммоль/л 4,1-5,9' },
+  }),
   terminate: async () => {},
 });
 
 describe('АПК: запасные механизмы запуска воркера OCR', () => {
-  beforeEach(() => { createWorker.mockReset(); });
+  beforeEach(() => {
+    createWorker.mockReset();
+  });
 
   it('при отказе Blob-воркера пробует прямой URL и доходит до маркеров', async () => {
     createWorker.mockImplementation(async (...args: any[]) => {

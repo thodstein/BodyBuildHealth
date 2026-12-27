@@ -16,8 +16,18 @@ import { adaptLabMeasurementAndRef, type ReferenceContext } from './lab-referenc
 import { db } from './db';
 import { notifyDataChange } from './data-link';
 import { formatDate } from './utils/date-utils';
-import { isNativeApp } from './app-platform';
+import { isDesktopApp, isNativeApp } from './app-platform';
 import type { LabPoint } from './types';
+
+/** Windows desktop (Electron): локальный хост без серверных ./api/*. */
+function isDesktopHost(): boolean {
+  try {
+    return isDesktopApp() === true;
+  } catch {
+    // Частичные моки app-platform в тестах могут не отдавать isDesktopApp.
+    return false;
+  }
+}
 
 /**
  * Robust file-as-text reader. Uses Blob.text() when available (modern browsers),
@@ -100,7 +110,11 @@ export async function prepareImageForServer(
     Promise.race([promise, new Promise<T>((_, reject) => setTimeout(() => reject(new Error(message)), ms))]);
 
   const encodeCanvas = async (canvas: HTMLCanvasElement): Promise<Blob | null> =>
-    withTimeout(new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', jpegQuality)), 10_000, 'image encode timeout');
+    withTimeout(
+      new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', jpegQuality)),
+      10_000,
+      'image encode timeout',
+    );
 
   try {
     // Декодируем БЕЗ resize-хинтов: createImageBitmap с парой
@@ -282,12 +296,7 @@ function mergeParsedResults(
   const hasExplicitRef = (code: string): boolean => {
     const t = tableByCode.get(code);
     const p = providerByCode.get(code);
-    return (
-      t?.refLow !== undefined ||
-      t?.refHigh !== undefined ||
-      p?.refLow !== undefined ||
-      p?.refHigh !== undefined
-    );
+    return t?.refLow !== undefined || t?.refHigh !== undefined || p?.refLow !== undefined || p?.refHigh !== undefined;
   };
   for (const [primary, secondary] of DIVERGENT_OCR_PAIRS) {
     const hasPrimary = tableByCode.has(primary) || providerByCode.has(primary);
@@ -354,9 +363,7 @@ function mergeParsedResults(
     });
     if (adapted.decimalShiftWarning) warnings.push(adapted.decimalShiftWarning);
     if (adapted.unitIncompatible) {
-      warnings.push(
-        `Несовместимые единицы для ${adapted.name}: бланк в «${adapted.rawUnit}» — проверьте вручную.`,
-      );
+      warnings.push(`Несовместимые единицы для ${adapted.name}: бланк в «${adapted.rawUnit}» — проверьте вручную.`);
     }
 
     const result: ParsedLabValue = {
@@ -409,7 +416,10 @@ function collectUnmatchedNumericLines(rawText: string, labs: ParsedLabValue[]): 
     if (/^(?:тел\.?|8\s*800|\d{6}|инн|огрн|гост|лиценз|сертификат|стр\.|страница|печать|дата)/i.test(line)) continue;
     if (matchedRaws.has(line.toLowerCase())) continue;
     // Пропускаем уже распознанные строки по наличию числа рядом с известной единицей
-    const hasLabUnit = /(?:ммоль|мкмоль|нмоль|пмоль|мкг|мг|нг|пг|мкме|мед|ме|ед|е|г|мл|л|%|мм\/ч|фл|сек|x10\*?\d+|10\^?\d+|ng|pg|mg|ug|mmol|umol|nmol|pmol|u\/l|g\/l)/i.test(line);
+    const hasLabUnit =
+      /(?:ммоль|мкмоль|нмоль|пмоль|мкг|мг|нг|пг|мкме|мед|ме|ед|е|г|мл|л|%|мм\/ч|фл|сек|x10\*?\d+|10\^?\d+|ng|pg|mg|ug|mmol|umol|nmol|pmol|u\/l|g\/l)/i.test(
+        line,
+      );
     if (!hasLabUnit) continue;
     if ([...matchedRaws].some((r) => r.includes(line.toLowerCase().slice(0, 18)))) continue;
     out.push(line);
@@ -585,7 +595,10 @@ export function finalizeLabCandidates(labs: ParsedLabValue[], warnings?: string[
       // Неизвестный маркер без единицы раньше исчезал молча. Не подставляем
       // норму/единицу от себя, но говорим пользователю, что строка не
       // сопоставлена с каталогом и её нужно проверить вручную.
-      const label = String(lab.name || lab.code || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      const label = String(lab.name || lab.code || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80);
       if (label.length >= 2) warnings?.push(`Показатель «${label}» не сопоставлен с каталогом — проверьте вручную.`);
       continue;
     }
@@ -784,9 +797,11 @@ let lastOcrBootStage = '';
 export async function describeOcrFailure(error?: unknown): Promise<string> {
   const lines: string[] = [];
   try {
-    const { isNativeApp } = await import('./app-platform');
+    const { isNativeApp: checkNative } = await import('./app-platform');
+    const nativeNow = checkNative();
+    const desktopNow = !nativeNow && isDesktopHost();
     lines.push(
-      `platform: ${isNativeApp() ? 'native' : 'web'} | online: ${typeof navigator === 'undefined' ? '?' : navigator.onLine ? 'yes' : 'no'}`,
+      `platform: ${nativeNow ? 'native' : desktopNow ? 'desktop' : 'web'} | online: ${typeof navigator === 'undefined' ? '?' : navigator.onLine ? 'yes' : 'no'}`,
     );
   } catch {
     /* ignore */
@@ -829,14 +844,14 @@ export async function describeOcrFailure(error?: unknown): Promise<string> {
  */
 async function openOcrWorker(
   Tesseract: any,
-  cfg: { nativeApp: boolean; budgetMs: number; logger: (m: any) => void },
+  cfg: { nativeLike: boolean; budgetMs: number; logger: (m: any) => void },
 ): Promise<{
   worker: any;
   used: { workerPath: string; corePath: string; langPath?: string; gzip: boolean; blobWorker: boolean };
 }> {
   const { tesseractWorkerAttempts } = await import('../engines/ocr-assets');
   const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
-  const attempts = await tesseractWorkerAttempts({ nativeLike: cfg.nativeApp, online });
+  const attempts = await tesseractWorkerAttempts({ nativeLike: cfg.nativeLike, online });
   if (attempts.length === 0) {
     // Встроенных моделей нет, а сети тоже — поднимать воркер бессмысленно.
     // Раньше это стоило 80с ожидания и сообщало «движок не запустился» без
@@ -980,6 +995,7 @@ export async function recognizeImageTextOffline(
   purpose: 'labs' | 'nutrition' = 'nutrition',
 ): Promise<string> {
   const fnStart = Date.now();
+  const deadlineMs = fnStart + Math.max(1_000, timeoutMs);
   const report = (fraction: number) => {
     try {
       onProgress?.(Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : 0)));
@@ -1017,13 +1033,17 @@ export async function recognizeImageTextOffline(
   const progressWindow = { base: 0, span: 1 };
   let worker: any;
   try {
-    const nativeApp = isNativeApp();
+    // APK и Windows desktop — локальный хост без серверных ./api/*: ядро
+    // выбираем явно (-lstm) и пробуем local-direct запасным механизмом.
+    const nativeLike = isNativeApp() || isDesktopHost();
     // Бюджет на запуск воркера: на первом запуске в АПК это компиляция wasm
     // (3.4 МБ) + загрузка двух языковых моделей (5.6 МБ). Дальше модели уже
     // в кэше IndexedDB, и тот же путь проходится за секунды.
-    const bootBudgetMs = Math.min(Math.max(Math.round(timeoutMs * 0.55), 45_000), 85_000);
+    const remainingForBoot = deadlineMs - Date.now();
+    if (remainingForBoot <= 0) throw new Error('превышено время оффлайн-распознавания');
+    const bootBudgetMs = Math.min(Math.max(Math.round(remainingForBoot * 0.55), 5_000), 85_000, remainingForBoot);
     const boot = await openOcrWorker(Tesseract, {
-      nativeApp,
+      nativeLike,
       budgetMs: bootBudgetMs,
       logger: (m: any) => {
         if (m?.status === 'recognizing text' && typeof m?.progress === 'number') {
@@ -1064,7 +1084,7 @@ export async function recognizeImageTextOffline(
       // Остаток общего бюджета распознавания. Опциональные проходы (PSM-4,
       // отдельный английский воркер, PSM-11) выполняются только если на них
       // реально хватает времени: иначе телефон упирался в таймаут UI.
-      const recDeadline = Date.now() + Math.max(20_000, timeoutMs - (Date.now() - fnStart));
+      const recDeadline = deadlineMs;
       const timeLeft = () => recDeadline - Date.now();
       // Бюджет nutrition-проходов по вариантам кадра: остаток времени
       // резервируем разреженному проходу, чтобы уложиться в timeoutMs.
@@ -1147,7 +1167,8 @@ export async function recognizeImageTextOffline(
       report(1);
       if (purpose === 'labs') {
         const mergedCandidate = `${best}\n${sparseText}`;
-        if (labOcrCandidateQuality(mergedCandidate).labCount > labOcrCandidateQuality(best).labCount) return mergedCandidate;
+        if (labOcrCandidateQuality(mergedCandidate).labCount > labOcrCandidateQuality(best).labCount)
+          return mergedCandidate;
         if (labOcrCandidateQuality(sparseText).score > labOcrCandidateQuality(best).score) return sparseText;
         return best;
       }
@@ -1155,12 +1176,27 @@ export async function recognizeImageTextOffline(
       // дневнике две позиции с разными ккал (см. mergeNutritionOcrPasses).
       return mergeNutritionOcrPasses(best, sparseText);
     })();
-    return await Promise.race([
-      run,
-      new Promise<string>((_, reject) =>
-        setTimeout(() => reject(new Error('превышено время оффлайн-распознавания')), timeoutMs),
-      ),
-    ]);
+    const remainingMs = deadlineMs - Date.now();
+    if (remainingMs <= 0) throw new Error('превышено время оффлайн-распознавания');
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    try {
+      return await Promise.race([
+        run,
+        new Promise<string>((_, reject) => {
+          timeoutId = setTimeout(() => {
+            // Не оставляем воркер Tesseract работать после таймаута UI.
+            try {
+              void worker?.terminate?.();
+            } catch {
+              /* ignore */
+            }
+            reject(new Error('превышено время оффлайн-распознавания'));
+          }, remainingMs);
+        }),
+      ]);
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
   } finally {
     try {
       await worker.terminate();
@@ -1228,10 +1264,10 @@ export async function processUploadedFile(
       // Android WebView may expose FileReader but not Blob/File.arrayBuffer().
       // Keep PDF import on the same compatibility path as scanned-PDF OCR.
       const arrayBuffer = await readFileAsArrayBuffer(file);
-      // АПК: серверных ./api/* в нативном WebView нет — сразу локальный путь
+      // АПК и Windows desktop: серверных ./api/* нет — сразу локальный путь
       // (текстовый слой pdfjs + локальный tesseract по страницам). Серверный
       // OCR здесь только для Telegram-mobile, где бэкенд рядом.
-      if (!isNativeApp() && isMobileClient()) {
+      if (!isNativeApp() && !isDesktopHost() && isMobileClient()) {
         const ocrText = await serverOcrScannedPdf(file);
         rawText = ocrText;
         const parsedAll = parseLabTextAllWays(rawText, 'server-tesseract', ctx);
@@ -1242,7 +1278,17 @@ export async function processUploadedFile(
         warnings.push('PDF обработан на сервере для Telegram Mobile.');
         warnings.push(...parsedAll.warnings);
         confidence = labs.length > 0 ? 0.85 : 0.3;
-        return { text: rawText, labs, meals, source, confidence, warnings, date: formDate, provider: detectedProvider, unmatchedLines };
+        return {
+          text: rawText,
+          labs,
+          meals,
+          source,
+          confidence,
+          warnings,
+          date: formDate,
+          provider: detectedProvider,
+          unmatchedLines,
+        };
       }
       let result;
       try {
@@ -1313,14 +1359,16 @@ export async function processUploadedFile(
     source = 'image';
     try {
       let serverResult: { text: string; meals?: ParsedMeal[] };
-      // АПК: серверного OCR здесь нет в принципе — ./api/* резолвятся
-      // в https://localhost/api/* и всегда падают. Поэтому только честный
+      // APK и Windows desktop: серверного OCR здесь нет в принципе — ./api/*
+      // под capacitor:// / app:// недоступны. Поэтому только честный
       // локальный результат сразу, без 70 секунд ожидания двух таймаутов.
-      if (isNativeApp()) {
+      const nativeHost = isNativeApp();
+      const desktopHost = !nativeHost && isDesktopHost();
+      if (nativeHost || desktopHost) {
         try {
-          // Бюджет АПК: первый запуск платит за компиляцию wasm и языковые
-          // модели; на повторных прогонах модели уже в кэше. Лабы гоняют
-          // несколько проходов, поэтому им нужен запас больше.
+          // Бюджет локального хоста: первый запуск платит за компиляцию wasm и
+          // языковые модели; на повторных прогонах модели уже в кэше. Лабы
+          // гоняют несколько проходов, поэтому им нужен запас больше.
           const offlineBudgetMs = opts?.purpose === 'labs' ? 150_000 : 120_000;
           const offlineText = await recognizeImageTextOffline(
             file,
@@ -1329,7 +1377,11 @@ export async function processUploadedFile(
             opts?.purpose ?? 'nutrition',
           );
           if (offlineText.trim().length > 2) {
-            warnings.push('Фото распознано оффлайн на устройстве (АПК-режим).');
+            warnings.push(
+              nativeHost
+                ? 'Фото распознано оффлайн на устройстве (АПК-режим).'
+                : 'Фото распознано оффлайн на устройстве (локальный OCR).',
+            );
             serverResult = { text: offlineText };
             rawText = offlineText;
           } else {
@@ -1401,7 +1453,12 @@ export async function processUploadedFile(
       }
 
       if (rawText.trim().length > 2) {
-        let parsedAll: ReturnType<typeof parseLabTextAllWays> = { labs: [], provider: 'unknown', warnings: [], unmatchedLines: [] };
+        let parsedAll: ReturnType<typeof parseLabTextAllWays> = {
+          labs: [],
+          provider: 'unknown',
+          warnings: [],
+          unmatchedLines: [],
+        };
         try {
           parsedAll = parseLabTextAllWays(rawText, 'tesseract.js', ctx);
           formDate = parsedAll.date;
@@ -1412,7 +1469,8 @@ export async function processUploadedFile(
         }
         labs = finalizeLabCandidates(parsedAll.labs, warnings);
         const providerName = parsedAll.provider;
-        if (providerName !== 'unknown') warnings.push(`Распознан бланк: ${LAB_PROVIDER_LABELS[providerName] || providerName}`);
+        if (providerName !== 'unknown')
+          warnings.push(`Распознан бланк: ${LAB_PROVIDER_LABELS[providerName] || providerName}`);
 
         warnings.push(...parsedAll.warnings);
 
@@ -1460,7 +1518,8 @@ export async function processUploadedFile(
       const providerName = parsedAll.provider;
       warnings.push(...parsedAll.warnings);
 
-      if (providerName !== 'unknown') warnings.push(`Распознан бланк: ${LAB_PROVIDER_LABELS[providerName] || providerName}`);
+      if (providerName !== 'unknown')
+        warnings.push(`Распознан бланк: ${LAB_PROVIDER_LABELS[providerName] || providerName}`);
 
       meals = parseNutritionText(rawText);
 
@@ -1470,7 +1529,17 @@ export async function processUploadedFile(
     }
   }
 
-  return { text: rawText, labs, meals, source, confidence, warnings, date: formDate, provider: detectedProvider, unmatchedLines };
+  return {
+    text: rawText,
+    labs,
+    meals,
+    source,
+    confidence,
+    warnings,
+    date: formDate,
+    provider: detectedProvider,
+    unmatchedLines,
+  };
 }
 
 /**

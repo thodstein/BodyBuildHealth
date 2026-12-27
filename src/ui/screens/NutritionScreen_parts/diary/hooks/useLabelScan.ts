@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { processUploadedFile } from '../../../../../core/ocr-engine';
-import { isCapacitorNative } from '../../../../../core/app-platform';
+import { isCapacitorNative, isDesktopApp } from '../../../../../core/app-platform';
 import {
   parseNutritionLabel,
   labelToCustomFood,
@@ -41,6 +41,45 @@ function dataUrlToFile(uri: string, format: string): Promise<File> {
     if (!blob) blob = await (await fetch(uri)).blob();
     return new File([blob], `label.${format || 'jpg'}`, { type: blob.type || 'image/jpeg' });
   })();
+}
+
+type DesktopBarcodePhotoResult = { status: 'scanned'; code: string } | { status: 'cancelled' } | { status: 'failed' };
+
+/** Desktop: выбрать фото штрихкода и декодировать через Html5Qrcode.scanFile. */
+async function scanDesktopBarcodePhoto(): Promise<DesktopBarcodePhotoResult> {
+  if (typeof document === 'undefined') return { status: 'failed' };
+  try {
+    const { pickBarcodePhoto } = await import('../../../../../core/native-bridge');
+    const photo = await pickBarcodePhoto();
+    if (!photo) return { status: 'cancelled' };
+    const file = await dataUrlToFile(photo.uri, photo.format);
+    const holder = document.createElement('div');
+    const holderId = `label-barcode-decode-${Date.now()}`;
+    holder.id = holderId;
+    holder.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;';
+    (document.body || document.documentElement).appendChild(holder);
+    try {
+      const { Html5Qrcode } = await import('html5-qrcode');
+      const decoder = new Html5Qrcode(holderId);
+      try {
+        const decoded = await decoder.scanFile(file, false);
+        const code = String(decoded ?? '').replace(/\D/g, '');
+        return code.length >= 8 ? { status: 'scanned', code } : { status: 'failed' };
+      } catch {
+        return { status: 'failed' };
+      } finally {
+        try {
+          await decoder.clear();
+        } catch {
+          /* ignore */
+        }
+      }
+    } finally {
+      holder.remove();
+    }
+  } catch {
+    return { status: 'failed' };
+  }
 }
 
 function buildDraft(parsed: ParsedNutritionLabel): LabelDraftInternal {
@@ -174,11 +213,12 @@ export function useLabelScan({ showToast, onAddToQueue }: Options) {
         }
         setHint('Распознаём этикетку…');
         const file = await dataUrlToFile(photo.uri, photo.format);
-        const native = isCapacitorNative();
-        // Веб: серверный OCR (2 эндпоинта × 35 с) + офлайн-фолбэк (90 с) = до
-        // ~160 с. Прежние 55 с обрывали распознавание на живом сервере, и
-        // пользователь видел «таймаут» вместо готового результата.
-        const timeoutMs = native ? 140_000 : 170_000;
+        const native = isCapacitorNative() || isDesktopApp();
+        // APK: локальный офлайн-OCR, 140 с. Desktop и веб: 170 с — запас на
+        // серверный OCR (2 эндпоинта × 35 с) и офлайн-фолбэк (90 с); на
+        // desktop серверные ./api недоступны, остаётся локальный OCR.
+        const timeoutMs = isCapacitorNative() ? 140_000 : 170_000;
+        const timeoutSec = Math.round(timeoutMs / 1000);
         const result = await Promise.race([
           processUploadedFile(file, {
             purpose: 'nutrition',
@@ -194,9 +234,9 @@ export function useLabelScan({ showToast, onAddToQueue }: Options) {
               () =>
                 reject(
                   new Error(
-                    native
-                      ? 'Распознавание не ответило за 140 секунд. Сфотографируйте только блок «Пищевая ценность» при хорошем свете.'
-                      : 'Распознавание не ответило за 170 секунд. Сфотографируйте только блок «Пищевая ценность» при хорошем свете или сделайте снимок меньшего размера.',
+                    `Распознавание не ответило за ${timeoutSec} секунд. Сфотографируйте только блок «Пищевая ценность» при хорошем свете${
+                      native ? '.' : ' или сделайте снимок меньшего размера.'
+                    }`,
                   ),
                 ),
               timeoutMs,
@@ -279,6 +319,17 @@ export function useLabelScan({ showToast, onAddToQueue }: Options) {
     setBarcodeLoading(true);
     setError('');
     try {
+      if (isDesktopApp()) {
+        // Desktop: нативного MLKit нет — не тупик, а выбор фото + scanFile.
+        const desktopOutcome = await scanDesktopBarcodePhoto();
+        if (desktopOutcome.status === 'scanned') {
+          setDraft((prev) => (prev ? { ...prev, barcode: desktopOutcome.code } : prev));
+          showToast('📷 Штрихкод считан — нажмите «Обновить в базе», чтобы привязать его');
+        } else if (desktopOutcome.status === 'failed') {
+          setError('Штрихкод на фото не распознан. Выберите более чёткое фото или введите цифры вручную.');
+        }
+        return;
+      }
       const { scanNativeBarcode } = await import('../../../../../core/native-bridge');
       const outcome = await scanNativeBarcode();
       if (outcome.status === 'scanned') {

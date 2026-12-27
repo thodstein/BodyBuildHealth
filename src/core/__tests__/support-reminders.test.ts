@@ -7,12 +7,14 @@ import type { DailyReminder } from '../native-bridge';
 
 const nativeMock = vi.hoisted(() => ({
   isNative: vi.fn(() => false),
+  isDesktop: vi.fn(() => false),
   scheduleDailyReminders: vi.fn(async (_items: DailyReminder[]) => 2),
   cancelScheduledReminders: vi.fn(async () => undefined),
 }));
 
 vi.mock('../app-platform', () => ({
   isNativeApp: nativeMock.isNative,
+  isDesktopApp: nativeMock.isDesktop,
 }));
 
 vi.mock('../native-bridge', () => ({
@@ -50,6 +52,7 @@ describe('support-reminders: настройки и слоты', () => {
   beforeEach(() => {
     localStorage.clear();
     nativeMock.isNative.mockReturnValue(false);
+    nativeMock.isDesktop.mockReturnValue(false);
     nativeMock.scheduleDailyReminders.mockClear();
     nativeMock.scheduleDailyReminders.mockResolvedValue(2);
     nativeMock.cancelScheduledReminders.mockClear();
@@ -115,6 +118,73 @@ describe('support-reminders: настройки и слоты', () => {
     nativeMock.scheduleDailyReminders.mockResolvedValue(0);
     const denied = await syncSupportDiaryNativeReminders(enabledSettings);
     expect(denied).toEqual({ native: true, scheduled: 0, error: 'permission' });
+  });
+
+  it('syncSupportDiaryNativeReminders: Windows desktop (isDesktopApp) планирует напоминания', async () => {
+    // APK-флаг выключен, desktop-флаг включён: гейт не должен блокировать Windows.
+    nativeMock.isNative.mockReturnValue(false);
+    nativeMock.isDesktop.mockReturnValue(true);
+    const desktop = await syncSupportDiaryNativeReminders(enabledSettings);
+    expect(desktop).toEqual({ native: true, scheduled: 2 });
+    expect(nativeMock.cancelScheduledReminders).toHaveBeenCalledWith(SUPPORT_REMINDER_IDS);
+    expect(nativeMock.scheduleDailyReminders).toHaveBeenCalledWith([
+      { id: 43000, hour: 8, minute: 0, title: 'BodyBuildHealth', body: 'Пора принять БАДы!' },
+      { id: 43001, hour: 20, minute: 30, title: 'BodyBuildHealth', body: 'Напоминание: пора принять БАДы!' },
+    ]);
+  });
+
+  it('Windows desktop: идёт через desktop-ветку native-bridge (desktopScheduleRecurringNotification)', async () => {
+    // Изолированная загрузка реального native-bridge с desktop-мостом вместо APK-плагина.
+    vi.resetModules();
+    vi.doUnmock('../native-bridge');
+    const desktopCancel = vi.fn(async () => true);
+    const desktopRecurring = vi.fn(async () => true);
+    vi.doMock('../desktop-bridge', async (importOriginal) => {
+      const actual = await importOriginal<Record<string, unknown>>();
+      return {
+        ...actual,
+        desktopCancelNotifications: desktopCancel,
+        desktopScheduleRecurringNotification: desktopRecurring,
+      };
+    });
+    vi.doMock('../app-platform', () => ({
+      isNativeApp: () => false,
+      isDesktopApp: () => true,
+      isCapacitorNative: () => false,
+    }));
+    try {
+      const mod = await import('../support-reminders');
+      const res = await mod.syncSupportDiaryNativeReminders(enabledSettings);
+      expect(res).toEqual({ native: true, scheduled: 2 });
+      expect(desktopCancel).toHaveBeenCalledWith([43000, 43001, 43002, 43003, 43004, 43005]);
+      expect(desktopRecurring).toHaveBeenNthCalledWith(1, {
+        id: 43000,
+        title: 'BodyBuildHealth',
+        body: 'Пора принять БАДы!',
+        repeat: 'daily',
+        hour: 8,
+        minute: 0,
+      });
+      expect(desktopRecurring).toHaveBeenNthCalledWith(2, {
+        id: 43001,
+        title: 'BodyBuildHealth',
+        body: 'Напоминание: пора принять БАДы!',
+        repeat: 'daily',
+        hour: 20,
+        minute: 30,
+      });
+    } finally {
+      vi.doUnmock('../desktop-bridge');
+      vi.doMock('../app-platform', () => ({
+        isNativeApp: nativeMock.isNative,
+        isDesktopApp: nativeMock.isDesktop,
+      }));
+      vi.doMock('../native-bridge', () => ({
+        scheduleDailyReminders: nativeMock.scheduleDailyReminders,
+        cancelScheduledReminders: nativeMock.cancelScheduledReminders,
+      }));
+      vi.resetModules();
+    }
   });
 });
 

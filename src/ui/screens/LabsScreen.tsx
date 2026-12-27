@@ -56,7 +56,7 @@ import { getCorrectionIds, getMarkerMap } from '../../data/lab-marker-map';
 // Проход 208: границы нормы можно взять из пресета лаборатории или из бланка.
 import { LAB_SOURCES, labsWithPresets, labPreset, presetForEntry, blankRange, refSourceLabel, type LabId } from '../../data/lab-reference-presets';
 import { SYSTEM_INFO_ALL } from '../../core/risk-info';
-import { isNativeApp } from '../../core/app-platform';
+import { isDesktopApp, isNativeApp } from '../../core/app-platform';
 import { ensureLabsApkStyles } from './LabsScreen_parts/labs-apk-loader';
 import { dataUrlToFile, dataUrlToFileAsync, saveCsvApk, printHtmlApk, copyOrShareText, shareOutcomeLabel } from '../../core/apk-share';
 
@@ -773,9 +773,17 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
       // пользователь видел "Таймаут" и считал, что "не работает".
       // Бюджет распознавания в АПК — 150с (движок + проходы), таймаут UI
       // должен быть больше, иначе телефон обрывает уже начатое распознавание.
-      // В web серверный lab-OCR (PSM + доп. проходы) тоже бывает дольше 30с.
-      const ocrTimeoutMs = isNativeApp() ? 200000 : 60000;
-      const ocrTimeoutLabel = isNativeApp() ? '200с' : '60с';
+      // Windows desktop тоже считает локальный OCR (серверных ./api под app://
+      // нет) — тот же запас 200с. В web серверный lab-OCR (PSM + доп. проходы)
+      // тоже бывает дольше 30с, но там остаются 60с.
+      const nativeApp = isNativeApp();
+      const desktopApp = !nativeApp && isDesktopApp();
+      const localOcr = nativeApp || desktopApp;
+      const ocrTimeoutMs = localOcr ? 200000 : 60000;
+      const ocrTimeoutLabel = localOcr ? '200с' : '60с';
+      const timeoutNote = desktopApp
+        ? 'Первое распознавание может занять до 2 минут — попробуйте ещё раз (модели уже закэшированы).'
+        : 'На телефоне первое распознавание может занять до 2 минут — попробуйте ещё раз (модели уже закэшированы).';
       // purpose: 'labs' — включает лабовые проходы оффлайн-OCR фото в АПК
       // (PSM-4 плотной таблицы, английский проход для латинских аббревиатур
       // HbA1c/TSH/ALT, выбор прохода по числу распознанных маркеров) и
@@ -787,7 +795,7 @@ export const LabsScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab
           onProgress: (p) => setOcrProgress(p),
           context: { sex: profileSex as 'male' | 'female', age: profileAge, cyclePhase: cyclePhase?.phase },
         }),
-        new Promise((_, rej) => setTimeout(() => rej(new Error(`Таймаут обработки файла (${ocrTimeoutLabel}). На телефоне первое распознавание может занять до 2 минут — попробуйте ещё раз (модели уже закэшированы).`)), ocrTimeoutMs)),
+        new Promise((_, rej) => setTimeout(() => rej(new Error(`Таймаут обработки файла (${ocrTimeoutLabel}). ${timeoutNote}`)), ocrTimeoutMs)),
       ]);
       if (requestId !== ocrRequestRef.current) return;
       setOcrResult(result);

@@ -1,0 +1,518 @@
+/**
+ * desktop-lock.ts — блокировка Windows-приложения (Electron) локальным PIN
+ * и опциональным Windows Hello (WebAuthn через native-bridge).
+ *
+ * ЗАЧЕМ. Ноутбук/ПК может остаться открытым без присмотра. PIN защищает экран
+ * приложения от «взял посмотреть» и не претендует на шифрование данных: файлы
+ * на диске по-прежнему доступны тому, у кого есть доступ к системе.
+ *
+ * КАК ХРАНИМ:
+ *  • ключ `he_desktop_lock_v1` — свойство устройства (в data-space.ts он
+ *    device-level, поэтому не переключается вместе с атлетом и не уезжает в
+ *    облако);
+ *  • вместо PIN хранится только PBKDF2-SHA256 (WebCrypto), соль и число
+ *    итераций — открытого PIN в localStorage нет;
+ *  • Windows Hello — необязательный дополнительный фактор: флаг `hello:true`
+ *    сохраняется только после успешной регистрации/проверки WebAuthn-ключа;
+ *  • после 5 неверных попыток — пауза 30 секунд (счётчик живёт в памяти
+ *    процесса, а не в localStorage, и сбрасывается при смене/выключении PIN).
+ *
+ * ЧЕСТНАЯ ГРАНИЦА: без WebCrypto (`crypto.subtle`) PIN не сохраняется — мы не
+ * подменяем его слабым хэшем и не пишем открытый текст. Windows Hello зависит
+ * от поддержки WebAuthn платформенным аутентификатором (в `app://`-origin
+ * Electron может быть недоступен); в этом случае вход по PIN продолжает
+ * работать, а UI честно говорит, что Hello недоступен.
+ */
+
+import { authenticateWithBiometrics, disableBiometrics, isBiometricAvailable } from './native-bridge';
+
+export const DESKTOP_LOCK_KEY = 'he_desktop_lock_v1';
+export const DESKTOP_LOCK_STORAGE_KEY = DESKTOP_LOCK_KEY;
+export const DESKTOP_LOCK_THROTTLE_KEY = 'he_desktop_lock_throttle_v1';
+export const DESKTOP_LOCK_VERSION = 1;
+export const DESKTOP_PIN_ALGO = 'PBKDF2-SHA256' as const;
+export const DESKTOP_PIN_MIN = 4;
+export const DESKTOP_PIN_MAX = 8;
+export const DESKTOP_PIN_ITERATIONS = 100_000;
+export const DESKTOP_PIN_MAX_ATTEMPTS = 5;
+export const DESKTOP_PIN_COOLDOWN_MS = 30_000;
+
+/** Защита от испорченного/поддельного числа итераций (не продуктовый лимит). */
+const MIN_ITERATIONS = 1;
+const MAX_ITERATIONS = 1_000_000;
+
+export type DesktopPinAlgo = typeof DESKTOP_PIN_ALGO;
+
+export interface DesktopPinRecord {
+  salt: string;
+  hash: string;
+  iterations: number;
+  algo: DesktopPinAlgo;
+}
+
+export interface DesktopLockSettings {
+  version: 1;
+  enabled: boolean;
+  pin: DesktopPinRecord | null;
+  hello: boolean;
+  updatedAt: string;
+}
+
+export type DesktopPinError = 'short' | 'long' | 'nondigit' | 'weak-storage' | 'storage' | null;
+export type DesktopHelloError = 'no-pin' | 'unavailable' | 'failed' | null;
+
+export interface DesktopPinVerifyResult {
+  ok: boolean;
+  /** true — идёт пауза после серии неверных попыток (или она только что началась). */
+  locked: boolean;
+  /** Синоним `locked` в терминах coach-lock (совместимость с UI-паттерном). */
+  throttled: boolean;
+  /** Сколько ещё ждать (мс); 0 — можно пробовать. */
+  remainingMs: number;
+  /** Сколько попыток осталось до паузы. */
+  attemptsLeft: number;
+  remainingAttempts: number;
+}
+
+export interface DesktopPinSetResult {
+  ok: boolean;
+  error: DesktopPinError;
+  settings: DesktopLockSettings;
+}
+
+export interface DesktopHelloResult {
+  ok: boolean;
+  error: DesktopHelloError;
+  settings: DesktopLockSettings;
+}
+
+interface LockStorage {
+  getItem?: (key: string) => string | null;
+  setItem?: (key: string, value: string) => void;
+  removeItem?: (key: string) => void;
+}
+
+function defaultStorage(): LockStorage | null {
+  try {
+    return typeof localStorage !== 'undefined' ? (localStorage as unknown as LockStorage) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function emptyDesktopLock(): DesktopLockSettings {
+  return { version: 1, enabled: false, pin: null, hello: false, updatedAt: '' };
+}
+
+export function desktopPinPolicyError(pin: string): DesktopPinError {
+  if (typeof pin !== 'string' || !/^\d+$/.test(pin)) return 'nondigit';
+  if (pin.length < DESKTOP_PIN_MIN) return 'short';
+  if (pin.length > DESKTOP_PIN_MAX) return 'long';
+  return null;
+}
+
+export function desktopPinPolicyErrorText(error: DesktopPinError): string {
+  switch (error) {
+    case 'short':
+      return `PIN короче ${DESKTOP_PIN_MIN} цифр — такой подбирается слишком легко.`;
+    case 'long':
+      return `PIN длиннее ${DESKTOP_PIN_MAX} цифр — запомнить сложно, а защита та же.`;
+    case 'nondigit':
+      return 'PIN — только цифры (0–9).';
+    case 'weak-storage':
+      return 'На этом устройстве недоступен WebCrypto — PIN нельзя сохранить безопасно.';
+    case 'storage':
+      return 'Не удалось сохранить настройку в хранилище. Освободите место и повторите.';
+    default:
+      return '';
+  }
+}
+
+const hex = (bytes: Uint8Array): string =>
+  Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+
+function subtleCrypto(): SubtleCrypto | null {
+  try {
+    const c = globalThis.crypto;
+    if (!c || !c.subtle) return null;
+    if (typeof c.subtle.importKey !== 'function' || typeof c.subtle.deriveBits !== 'function') return null;
+    return c.subtle;
+  } catch {
+    return null;
+  }
+}
+
+function randomSalt(): string {
+  try {
+    const arr = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(arr);
+    return hex(arr);
+  } catch {
+    return '';
+  }
+}
+
+async function derivePinHash(pin: string, salt: string, iterations: number): Promise<string | null> {
+  const subtle = subtleCrypto();
+  if (!subtle) return null;
+  try {
+    const enc = new TextEncoder();
+    const key = await subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
+    const bits = await subtle.deriveBits(
+      { name: 'PBKDF2', salt: enc.encode(salt), iterations, hash: 'SHA-256' },
+      key,
+      256,
+    );
+    return hex(new Uint8Array(bits));
+  } catch {
+    return null;
+  }
+}
+
+/** Сравнение без раннего выхода по длине/символам. */
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function normalizePin(raw: unknown): DesktopPinRecord | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Partial<DesktopPinRecord>;
+  if (r.algo !== DESKTOP_PIN_ALGO) return null;
+  const salt = typeof r.salt === 'string' ? r.salt : '';
+  const hash = typeof r.hash === 'string' ? r.hash : '';
+  const iterations = Number(r.iterations);
+  if (!salt || !hash) return null;
+  if (!Number.isInteger(iterations) || iterations < MIN_ITERATIONS || iterations > MAX_ITERATIONS) return null;
+  return { salt, hash, iterations, algo: DESKTOP_PIN_ALGO };
+}
+
+/** Терпимый разбор: битый JSON/чужая версия/неполный PIN → выключенный замок. */
+export function parseDesktopLock(raw: string | null | undefined): DesktopLockSettings {
+  if (!raw) return emptyDesktopLock();
+  try {
+    const parsed = JSON.parse(raw) as Partial<DesktopLockSettings> | null;
+    if (!parsed || typeof parsed !== 'object' || parsed.version !== DESKTOP_LOCK_VERSION) {
+      return emptyDesktopLock();
+    }
+    const pin = normalizePin(parsed.pin);
+    const enabled = parsed.enabled === true && pin !== null;
+    return {
+      version: 1,
+      enabled,
+      pin,
+      hello: enabled && parsed.hello === true,
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+    };
+  } catch {
+    return emptyDesktopLock();
+  }
+}
+
+export function loadDesktopLock(storage: LockStorage | null = defaultStorage()): DesktopLockSettings {
+  if (!storage || typeof storage.getItem !== 'function') return emptyDesktopLock();
+  try {
+    return parseDesktopLock(storage.getItem(DESKTOP_LOCK_KEY));
+  } catch {
+    return emptyDesktopLock();
+  }
+}
+
+/** Сохранить настройку. true — запись реально прошла (ошибку хранилища UI должен показать). */
+export function saveDesktopLock(
+  settings: DesktopLockSettings,
+  storage: LockStorage | null = defaultStorage(),
+): boolean {
+  if (!storage || typeof storage.setItem !== 'function') return false;
+  try {
+    storage.setItem(DESKTOP_LOCK_KEY, JSON.stringify(settings));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function isDesktopLockEnabled(storage: LockStorage | null = defaultStorage()): boolean {
+  const settings = loadDesktopLock(storage);
+  return settings.enabled === true && settings.pin !== null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Throttle неверных попыток (переживает Reload/перезапуск)            */
+/* ------------------------------------------------------------------ */
+
+interface DesktopThrottleState {
+  failed: number;
+  lockedUntil: number;
+}
+
+let failedAttempts = 0;
+let lockedUntilMs = 0;
+
+function normalizeThrottle(raw: unknown): DesktopThrottleState {
+  if (!raw || typeof raw !== 'object') return { failed: 0, lockedUntil: 0 };
+  const r = raw as { failed?: unknown; lockedUntil?: unknown };
+  const failed =
+    typeof r.failed === 'number' && Number.isFinite(r.failed)
+      ? Math.max(0, Math.min(DESKTOP_PIN_MAX_ATTEMPTS, Math.trunc(r.failed)))
+      : 0;
+  const lockedUntil =
+    typeof r.lockedUntil === 'number' && Number.isFinite(r.lockedUntil) ? Math.max(0, Math.trunc(r.lockedUntil)) : 0;
+  return { failed, lockedUntil };
+}
+
+function readThrottle(storage: LockStorage | null = defaultStorage()): DesktopThrottleState {
+  if (storage && typeof storage.getItem === 'function') {
+    try {
+      const raw = storage.getItem(DESKTOP_LOCK_THROTTLE_KEY);
+      if (raw) return normalizeThrottle(JSON.parse(raw));
+    } catch {
+      /* битый JSON — падаем в память процесса */
+    }
+  }
+  return normalizeThrottle({ failed: failedAttempts, lockedUntil: lockedUntilMs });
+}
+
+function writeThrottle(state: DesktopThrottleState, storage: LockStorage | null = defaultStorage()): void {
+  const next = normalizeThrottle(state);
+  failedAttempts = next.failed;
+  lockedUntilMs = next.lockedUntil;
+  if (!storage) return;
+  try {
+    if (next.failed === 0 && next.lockedUntil === 0) {
+      storage.removeItem?.(DESKTOP_LOCK_THROTTLE_KEY);
+    } else {
+      storage.setItem?.(DESKTOP_LOCK_THROTTLE_KEY, JSON.stringify(next));
+    }
+  } catch {
+    /* хранилище недоступно — остаётся память процесса */
+  }
+}
+
+export function resetDesktopPinThrottle(storage: LockStorage | null = defaultStorage()): void {
+  failedAttempts = 0;
+  lockedUntilMs = 0;
+  try {
+    storage?.removeItem?.(DESKTOP_LOCK_THROTTLE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Текущее состояние паузы (для UI/тестов); 0 мс — можно пробовать. */
+export function getDesktopPinLockout(
+  nowMs: number = Date.now(),
+  storage: LockStorage | null = defaultStorage(),
+): { locked: boolean; remainingMs: number } {
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const state = readThrottle(storage);
+  const remainingMs = Math.max(0, state.lockedUntil - now);
+  return { locked: remainingMs > 0, remainingMs };
+}
+
+function lockedResult(remainingMs: number): DesktopPinVerifyResult {
+  return {
+    ok: false,
+    locked: true,
+    throttled: true,
+    remainingMs,
+    attemptsLeft: 0,
+    remainingAttempts: 0,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* PIN: установка / проверка / снятие                                   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Задать или сменить PIN (4–8 цифр). Включает блокировку. Открытый PIN не
+ * сохраняется — только соль и PBKDF2-SHA256-хэш в WebCrypto.
+ */
+export async function setDesktopPin(
+  pin: string,
+  opts: { now?: string; storage?: LockStorage | null } = {},
+): Promise<DesktopPinSetResult> {
+  const storage = opts.storage === undefined ? defaultStorage() : opts.storage;
+  const current = loadDesktopLock(storage);
+  const policy = desktopPinPolicyError(pin);
+  if (policy) return { ok: false, error: policy, settings: current };
+  if (!subtleCrypto()) return { ok: false, error: 'weak-storage', settings: current };
+  const salt = randomSalt();
+  if (!salt) return { ok: false, error: 'weak-storage', settings: current };
+  const hash = await derivePinHash(pin, salt, DESKTOP_PIN_ITERATIONS);
+  if (!hash) return { ok: false, error: 'weak-storage', settings: current };
+  const next: DesktopLockSettings = {
+    version: 1,
+    enabled: true,
+    pin: { salt, hash, iterations: DESKTOP_PIN_ITERATIONS, algo: DESKTOP_PIN_ALGO },
+    // Windows Hello — дополнение к PIN: если он уже подключён, смена PIN его сохраняет.
+    hello: current.enabled && current.pin !== null && current.hello === true,
+    updatedAt: opts.now ?? new Date().toISOString(),
+  };
+  if (!saveDesktopLock(next, storage)) return { ok: false, error: 'storage', settings: current };
+  resetDesktopPinThrottle(storage);
+  return { ok: true, error: null, settings: next };
+}
+
+/**
+ * Проверить PIN с паузой после 5 неверных попыток подряд (30 с). Счётчик и
+ * пауза живут только в памяти: перезапуск приложения их сбрасывает, а
+ * localStorage не хранит ни попыток, ни открытого PIN.
+ */
+export async function verifyDesktopPin(
+  pin: string,
+  nowMs: number = Date.now(),
+  storage: LockStorage | null = defaultStorage(),
+): Promise<DesktopPinVerifyResult> {
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const settings = loadDesktopLock(storage);
+  const record = settings.enabled ? settings.pin : null;
+  let state = readThrottle(storage);
+  if (state.lockedUntil > 0 && state.lockedUntil <= now) {
+    state = { failed: 0, lockedUntil: 0 };
+    writeThrottle(state, storage);
+  }
+  if (!record) {
+    resetDesktopPinThrottle(storage);
+    return {
+      ok: false,
+      locked: false,
+      throttled: false,
+      remainingMs: 0,
+      attemptsLeft: DESKTOP_PIN_MAX_ATTEMPTS,
+      remainingAttempts: DESKTOP_PIN_MAX_ATTEMPTS,
+    };
+  }
+  const waitMs = Math.max(0, state.lockedUntil - now);
+  if (waitMs > 0) return lockedResult(waitMs);
+  // Некорректный формат не проверяем криптографией и не тратим попытку.
+  if (desktopPinPolicyError(pin)) {
+    const left = Math.max(0, DESKTOP_PIN_MAX_ATTEMPTS - state.failed);
+    return {
+      ok: false,
+      locked: false,
+      throttled: false,
+      remainingMs: 0,
+      attemptsLeft: left,
+      remainingAttempts: left,
+    };
+  }
+  const derived = await derivePinHash(pin, record.salt, record.iterations);
+  const ok = derived !== null && safeEqual(derived, record.hash);
+  if (ok) {
+    writeThrottle({ failed: 0, lockedUntil: 0 }, storage);
+    return {
+      ok: true,
+      locked: false,
+      throttled: false,
+      remainingMs: 0,
+      attemptsLeft: DESKTOP_PIN_MAX_ATTEMPTS,
+      remainingAttempts: DESKTOP_PIN_MAX_ATTEMPTS,
+    };
+  }
+  state = { failed: state.failed + 1, lockedUntil: 0 };
+  if (state.failed >= DESKTOP_PIN_MAX_ATTEMPTS) {
+    const lockedState = { failed: 0, lockedUntil: now + DESKTOP_PIN_COOLDOWN_MS };
+    writeThrottle(lockedState, storage);
+    return lockedResult(DESKTOP_PIN_COOLDOWN_MS);
+  }
+  writeThrottle(state, storage);
+  const left = DESKTOP_PIN_MAX_ATTEMPTS - state.failed;
+  return {
+    ok: false,
+    locked: false,
+    throttled: false,
+    remainingMs: 0,
+    attemptsLeft: left,
+    remainingAttempts: left,
+  };
+}
+
+export interface DesktopDisableResult {
+  ok: boolean;
+  settings: DesktopLockSettings;
+}
+
+/** Выключить блокировку: снять PIN, Windows Hello и WebAuthn-ключ. */
+export function disableDesktopLock(opts: { now?: string; storage?: LockStorage | null } = {}): DesktopDisableResult {
+  const storage = opts.storage === undefined ? defaultStorage() : opts.storage;
+  const current = loadDesktopLock(storage);
+  const next: DesktopLockSettings = {
+    version: 1,
+    enabled: false,
+    pin: null,
+    hello: false,
+    updatedAt: opts.now ?? new Date().toISOString(),
+  };
+  // Сначала фиксируем отключение: если запись не удалась, старый замок и
+  // WebAuthn-ключ должны остаться согласованными.
+  if (!saveDesktopLock(next, storage)) return { ok: false, settings: current };
+  try {
+    disableBiometrics();
+  } catch {
+    /* ключ мог не существовать — снятие замка важнее */
+  }
+  resetDesktopPinThrottle(storage);
+  return { ok: true, settings: next };
+}
+
+/* ------------------------------------------------------------------ */
+/* Windows Hello (необязательно, поверх native-bridge WebAuthn)         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Включить/выключить Windows Hello.
+ * Включение честно проверяет доступность платформенного аутентификатора и
+ * спрашивает подтверждение; `hello:true` сохраняется ТОЛЬКО после успеха.
+ * Ошибка/недоступность Hello никогда не выключает и не блокирует PIN.
+ */
+export async function setDesktopHello(
+  on: boolean,
+  opts: { now?: string; storage?: LockStorage | null } = {},
+): Promise<DesktopHelloResult> {
+  const storage = opts.storage === undefined ? defaultStorage() : opts.storage;
+  const settings = loadDesktopLock(storage);
+  const now = opts.now ?? new Date().toISOString();
+  if (!on) {
+    try {
+      disableBiometrics();
+    } catch {
+      /* ключа могло не быть */
+    }
+    const next: DesktopLockSettings = { ...settings, hello: false, updatedAt: now };
+    if (!saveDesktopLock(next, storage)) return { ok: false, error: 'failed', settings };
+    return { ok: true, error: null, settings: next };
+  }
+  if (!settings.enabled || !settings.pin) return { ok: false, error: 'no-pin', settings };
+  let available = false;
+  try {
+    available = await isBiometricAvailable();
+  } catch {
+    available = false;
+  }
+  if (!available) return { ok: false, error: 'unavailable', settings };
+  let confirmed = false;
+  try {
+    confirmed = await authenticateWithBiometrics('Подключение Windows Hello для Health Engine');
+  } catch {
+    confirmed = false;
+  }
+  if (!confirmed) return { ok: false, error: 'failed', settings };
+  const next: DesktopLockSettings = { ...settings, hello: true, updatedAt: now };
+  if (!saveDesktopLock(next, storage)) return { ok: false, error: 'failed', settings };
+  return { ok: true, error: null, settings: next };
+}
+
+/* Псевдонимы по коротким именам контракта (load/save/isEnabled/setPin/verifyPin/disable/setHello). */
+export const load = loadDesktopLock;
+export const save = saveDesktopLock;
+export const isEnabled = isDesktopLockEnabled;
+export const setPin = setDesktopPin;
+export const verifyPin = verifyDesktopPin;
+export const disable = disableDesktopLock;
+export const setHello = setDesktopHello;

@@ -27,13 +27,17 @@ import { playSetVideo } from '../../../../core/native-bridge';
 const D = '2026-11-03';
 
 const renderBtn = (notes: string[] = []) =>
-  render(<PLSetVideoButton date={D} exercise="Присед" setNumber={2} onNote={m => notes.push(m)} />);
+  render(<PLSetVideoButton date={D} exercise="Присед" setNumber={2} onNote={(m) => notes.push(m)} />);
 
 describe('PLSetVideoButton', () => {
   beforeEach(() => {
     native.supported = false;
     native.record = null;
-    try { localStorage.removeItem(PL_SET_VIDEO_KEY); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem(PL_SET_VIDEO_KEY);
+    } catch {
+      /* ignore */
+    }
     vi.clearAllMocks();
   });
 
@@ -93,5 +97,18 @@ describe('PLSetVideoButton', () => {
     render(<PLSetVideoButton date={D} exercise="Присед" setNumber={2} />);
     const records = document.querySelectorAll('[data-pl="set-video-record"]');
     expect(records.length).toBeGreaterThan(0);
+  });
+
+  it('blob-URL (Windows desktop): запись привязывается к подходу и открывается плеером', async () => {
+    native.supported = true;
+    native.record = { uri: 'blob:app://healthengine.local/set-2' };
+    const notes: string[] = [];
+    renderBtn(notes);
+    fireEvent.click(document.querySelector('[data-pl="set-video-record"]') as HTMLElement);
+    fireEvent.click(await screen.findByText('🎥 видео'));
+    expect(playSetVideo).toHaveBeenCalledWith('blob:app://healthengine.local/set-2');
+    const store = parseSetVideoStore(localStorage.getItem(PL_SET_VIDEO_KEY));
+    expect(findSetVideo(store, D, 'Присед', 2)?.uri).toBe('blob:app://healthengine.local/set-2');
+    expect(notes.join(' ')).toMatch(/привязано к подходу 2/);
   });
 });

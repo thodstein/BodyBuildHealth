@@ -18,6 +18,8 @@ import {
   isVoiceRecordingSupported,
   readDictationChunk,
   recordingMime,
+  speakText,
+  stopSpeaking,
   voiceRecordingUnavailableReason,
 } from '../note-media.engine';
 
@@ -71,7 +73,9 @@ describe('диктовка (речь в текст)', () => {
         [{ transcript: ' беречь' }, {}],
       ] as unknown as ArrayLike<ArrayLike<{ transcript?: string }> & { isFinal?: boolean }>,
     };
-    (event.results as unknown as Array<{ isFinal?: boolean }>)[1] = Object.assign([{ transcript: 'колено' }], { isFinal: true });
+    (event.results as unknown as Array<{ isFinal?: boolean }>)[1] = Object.assign([{ transcript: 'колено' }], {
+      isFinal: true,
+    });
     const chunk = readDictationChunk(event);
     expect(chunk.text).toBe('колено беречь');
     expect(chunk.final).toBe(true);
@@ -132,6 +136,38 @@ describe('озвучка', () => {
     delete w.speechSynthesis;
     delete w.SpeechSynthesisUtterance;
     expect(isSpeechOutputSupported()).toBe(false);
+  });
+
+  it('speechSynthesis + SpeechSynthesisUtterance есть → web-озвучка доступна (desktop)', () => {
+    const w = window as unknown as {
+      speechSynthesis?: { speak: (u: unknown) => void; cancel: () => void };
+      SpeechSynthesisUtterance?: unknown;
+    };
+    const spoken: any[] = [];
+    let cancelled = 0;
+    w.speechSynthesis = {
+      speak: (u: any) => spoken.push(u),
+      cancel: () => {
+        cancelled += 1;
+      },
+    };
+    w.SpeechSynthesisUtterance = function Utterance(this: any, text: string) {
+      this.text = text;
+      this.lang = '';
+      this.rate = 1;
+    };
+    try {
+      expect(isSpeechOutputSupported()).toBe(true);
+      expect(speakText('Привет', { lang: 'ru-RU' })).toBe(true);
+      expect(spoken).toHaveLength(1);
+      expect(spoken[0]).toMatchObject({ text: 'Привет', lang: 'ru-RU' });
+      expect(cancelled).toBeGreaterThan(0);
+      stopSpeaking();
+      expect(cancelled).toBeGreaterThan(1);
+    } finally {
+      delete w.speechSynthesis;
+      delete w.SpeechSynthesisUtterance;
+    }
   });
 });
 

@@ -177,6 +177,27 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "src/core/desktop-shell.ts",
             "Windows-оболочка сворачиваемой навигации",
         ),
+        (
+            "src/core/desktop-lock.ts",
+            "Windows-блокировка входа (PIN/Hello)",
+        ),
+        (
+            "src/ui/desktop/DesktopWindowsCard.tsx",
+            "карточка настроек трея/автозапуска",
+        ),
+        (
+            "src/ui/desktop/DesktopSecurityCard.tsx",
+            "карточка безопасности Windows",
+        ),
+        (
+            "src/ui/desktop/DesktopAppLock.tsx",
+            "экран блокировки Windows",
+        ),
+        (
+            "desktop/reminder-store.cjs",
+            "хранилище напоминаний Windows",
+        ),
+        ("desktop/desktop-settings.cjs", "настройки Windows-оболочки"),
         ("src/styles-desktop.css", "desktop-стили экранов"),
         ("desktop/main.cjs", "main-процесс Electron"),
         ("desktop/preload.cjs", "preload с мостом window.heDesktop"),
@@ -207,6 +228,16 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "he:download-update",
             "he:toggle-nav",
             "CmdOrCtrl+B",
+            "he:get-desktop-settings",
+            "he:set-desktop-settings",
+            "he:set-wake-lock",
+            "he:window-visibility",
+            "reminder-store.cjs",
+            "desktop-settings.cjs",
+            "scheduled-notifications.json",
+            "powerSaveBlocker",
+            "setLoginItemSettings",
+            "new Tray",
             "setPermissionRequestHandler",
         ] {
             if !main_js.contains(needle) {
@@ -231,6 +262,10 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "downloadAndInstallUpdate",
             "onCheckUpdates",
             "onToggleNav",
+            "getDesktopSettings",
+            "setDesktopSettings",
+            "setWakeLock",
+            "onWindowVisibility",
         ] {
             if !preload.contains(needle) {
                 ctx.fail(format!("desktop/preload.cjs: нет «{needle}»"));
@@ -252,6 +287,8 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "desktop/main.cjs",
             "desktop/preload.cjs",
             "desktop/schedule.cjs",
+            "desktop/reminder-store.cjs",
+            "desktop/desktop-settings.cjs",
             "!node_modules/**/*",
         ] {
             if !builder.contains(needle) {
@@ -471,9 +508,15 @@ mod tests {
             "src/styles-desktop.css",
             "src/main.tsx",
             "src/core/desktop-shell.ts",
+            "src/core/desktop-lock.ts",
+            "src/ui/desktop/DesktopWindowsCard.tsx",
+            "src/ui/desktop/DesktopSecurityCard.tsx",
+            "src/ui/desktop/DesktopAppLock.tsx",
             "desktop/main.cjs",
             "desktop/preload.cjs",
             "desktop/schedule.cjs",
+            "desktop/reminder-store.cjs",
+            "desktop/desktop-settings.cjs",
             "desktop/build/icon.ico",
             "desktop/build/icon.png",
             "electron-builder.cjs",

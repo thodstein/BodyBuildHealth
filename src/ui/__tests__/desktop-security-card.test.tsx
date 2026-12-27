@@ -1,0 +1,205 @@
+/**
+ * desktop-security-card.test.tsx — карточка настроек блокировки Windows:
+ * статус, включение/смена/выключение PIN, доступность Windows Hello,
+ * честные ошибки и неизменность поведения вне desktop (компонент → null).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+const platformMocks = vi.hoisted(() => ({
+  isDesktopApp: vi.fn(() => true),
+}));
+
+const bridgeMocks = vi.hoisted(() => ({
+  isBiometricAvailable: vi.fn(async () => true),
+  authenticateWithBiometrics: vi.fn(async () => true),
+  disableBiometrics: vi.fn(),
+}));
+
+vi.mock('../../core/app-platform', () => platformMocks);
+vi.mock('../../core/native-bridge', () => bridgeMocks);
+
+import { DesktopSecurityCard } from '../desktop/DesktopSecurityCard';
+import {
+  isDesktopLockEnabled,
+  loadDesktopLock,
+  resetDesktopPinThrottle,
+  setDesktopHello,
+  setDesktopPin,
+  verifyDesktopPin,
+} from '../../core/desktop-lock';
+
+beforeEach(() => {
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
+  resetDesktopPinThrottle();
+  platformMocks.isDesktopApp.mockReset().mockReturnValue(true);
+  bridgeMocks.isBiometricAvailable.mockReset().mockResolvedValue(true);
+  bridgeMocks.authenticateWithBiometrics.mockReset().mockResolvedValue(true);
+  bridgeMocks.disableBiometrics.mockReset();
+});
+
+afterEach(() => {
+  cleanup();
+  resetDesktopPinThrottle();
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
+});
+
+function statusText(container: HTMLElement): string {
+  return container.querySelector('[data-desktop="lock-status"]')?.textContent || '';
+}
+
+describe('DesktopSecurityCard: платформа и статус', () => {
+  it('вне desktop возвращает null', () => {
+    platformMocks.isDesktopApp.mockReturnValue(false);
+    const { container } = render(<DesktopSecurityCard />);
+    expect(container.firstChild).toBeNull();
+  });
+
+  it('показывает выключенную блокировку и включает PIN с проверкой политики', async () => {
+    bridgeMocks.isBiometricAvailable.mockResolvedValue(false);
+    const { container } = render(<DesktopSecurityCard />);
+    expect(statusText(container)).toContain('Блокировка выключена');
+    expect(statusText(container)).toContain('PIN: не установлен');
+    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: недоступен'));
+    expect(screen.getByText(/Windows Hello недоступен/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Включить блокировку' }));
+    const newInput = screen.getByLabelText('PIN (4–8 цифр)') as HTMLInputElement;
+    const confirmInput = screen.getByLabelText('Повторите PIN') as HTMLInputElement;
+
+    // Короткий PIN отклоняется политикой.
+    fireEvent.change(newInput, { target: { value: '12' } });
+    fireEvent.change(confirmInput, { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Включить' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('короче 4 цифр');
+    expect(isDesktopLockEnabled()).toBe(false);
+
+    // Несовпадение подтверждения.
+    fireEvent.change(newInput, { target: { value: '2468' } });
+    fireEvent.change(confirmInput, { target: { value: '2469' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Включить' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('не совпадают');
+
+    fireEvent.change(confirmInput, { target: { value: '2468' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Включить' }));
+    await waitFor(() => expect(statusText(container)).toContain('Блокировка включена'));
+    expect(statusText(container)).toContain('PIN: установлен');
+    expect(isDesktopLockEnabled()).toBe(true);
+    const raw = localStorage.getItem('he_desktop_lock_v1') || '';
+    expect(raw).not.toContain('2468');
+    expect(loadDesktopLock().pin?.algo).toBe('PBKDF2-SHA256');
+    expect((await verifyDesktopPin('2468')).ok).toBe(true);
+  });
+});
+
+describe('DesktopSecurityCard: смена и выключение PIN', () => {
+  it('смена PIN требует текущий PIN и затем заменяет его', async () => {
+    await setDesktopPin('1234');
+    // availability true, чтобы не зависеть от таймингов проверки
+    const { container } = render(<DesktopSecurityCard />);
+    expect(statusText(container)).toContain('Блокировка включена');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Изменить PIN' }));
+    fireEvent.change(screen.getByLabelText('Текущий PIN'), { target: { value: '0000' } });
+    fireEvent.change(screen.getByLabelText('Новый PIN (4–8 цифр)'), { target: { value: '5678' } });
+    fireEvent.change(screen.getByLabelText('Повторите PIN'), { target: { value: '5678' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить PIN' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Неверный PIN');
+    expect((await verifyDesktopPin('1234')).ok).toBe(true);
+
+    fireEvent.change(screen.getByLabelText('Текущий PIN'), { target: { value: '1234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить PIN' }));
+    expect(await screen.findByText('PIN изменён.')).toBeTruthy();
+    expect((await verifyDesktopPin('1234')).ok).toBe(false);
+    expect((await verifyDesktopPin('5678')).ok).toBe(true);
+  });
+
+  it('выключение требует текущий PIN, снимает PIN/Hello и вызывает disableBiometrics', async () => {
+    await setDesktopPin('1234');
+    expect((await setDesktopHello(true)).ok).toBe(true);
+    const { container } = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: подключён'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Выключить блокировку' }));
+    fireEvent.change(screen.getByLabelText('Текущий PIN'), { target: { value: '0000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить выключение' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Неверный PIN');
+    expect(isDesktopLockEnabled()).toBe(true);
+
+    fireEvent.change(screen.getByLabelText('Текущий PIN'), { target: { value: '1234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить выключение' }));
+    await waitFor(() => expect(statusText(container)).toContain('Блокировка выключена'));
+    expect(statusText(container)).toContain('PIN: не установлен');
+    expect(isDesktopLockEnabled()).toBe(false);
+    expect(loadDesktopLock().pin).toBeNull();
+    expect(loadDesktopLock().hello).toBe(false);
+    expect(bridgeMocks.disableBiometrics).toHaveBeenCalled();
+  });
+});
+
+describe('DesktopSecurityCard: Windows Hello', () => {
+  it('без PIN кнопка подключения недоступна и объясняет почему', async () => {
+    const { container } = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: не подключён'));
+    expect(screen.getByText(/Сначала включите PIN/)).toBeTruthy();
+    const btn = screen.getByRole('button', { name: 'Подключить Windows Hello' }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+  });
+
+  it('доступный Hello: подключение после подтверждения, затем отключение', async () => {
+    await setDesktopPin('1234');
+    const { container } = render(<DesktopSecurityCard />);
+    const connect = (await screen.findByRole('button', {
+      name: 'Подключить Windows Hello',
+    })) as HTMLButtonElement;
+    await waitFor(() => expect(connect.disabled).toBe(false));
+    fireEvent.click(connect);
+    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: подключён'));
+    expect(bridgeMocks.isBiometricAvailable).toHaveBeenCalled();
+    expect(bridgeMocks.authenticateWithBiometrics).toHaveBeenCalledTimes(1);
+    expect(loadDesktopLock().hello).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Отключить Windows Hello' }));
+    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: не подключён'));
+    expect(loadDesktopLock().hello).toBe(false);
+    expect(bridgeMocks.disableBiometrics).toHaveBeenCalled();
+  });
+
+  it('неудача/отмена WebAuthn показывает честную ошибку и не ломает PIN', async () => {
+    await setDesktopPin('1234');
+    bridgeMocks.authenticateWithBiometrics.mockResolvedValue(false);
+    const { container } = render(<DesktopSecurityCard />);
+    const connect = (await screen.findByRole('button', {
+      name: 'Подключить Windows Hello',
+    })) as HTMLButtonElement;
+    await waitFor(() => expect(connect.disabled).toBe(false));
+    fireEvent.click(connect);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Windows Hello не подтверждён');
+    expect(alert.textContent).toContain('Вход по PIN продолжает работать');
+    expect(loadDesktopLock().hello).toBe(false);
+    expect(statusText(container)).toContain('Блокировка включена');
+    expect((await verifyDesktopPin('1234')).ok).toBe(true);
+  });
+
+  it('недоступный Hello показывает честный текст и не даёт кнопку-обманку', async () => {
+    await setDesktopPin('1234');
+    bridgeMocks.isBiometricAvailable.mockResolvedValue(false);
+    const { container } = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: недоступен'));
+    expect(screen.getByText(/Windows Hello недоступен на этом устройстве/)).toBeTruthy();
+    const btn = screen.getByRole('button', { name: 'Подключить Windows Hello' }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    expect(loadDesktopLock().hello).toBe(false);
+    expect(isDesktopLockEnabled()).toBe(true);
+    expect((await verifyDesktopPin('1234')).ok).toBe(true);
+  });
+});

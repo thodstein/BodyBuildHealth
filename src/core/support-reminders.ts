@@ -5,8 +5,9 @@
  * времена слотов приёма), пропущенные сегодня напоминания (для честного
  * баннера «при следующем открытии»), атомарное сохранение настроек.
  * Планирование:
- *  • APK — системные ежедневные LocalNotifications через native-bridge
- *    (работают в фоне, свои id 43000..43005, не конфликтуют с 41000/42000);
+ *  • APK и Windows desktop — системные ежедневные напоминания через
+ *    native-bridge (APK — LocalNotifications, desktop — планировщик main;
+ *    свои id 43000..43005, не конфликтуют с 41000/42000);
  *  • web/TG — таймеры в открытом приложении + web push (если включён и
  *    доступен) + баннер о пропущенном напоминании при следующем открытии.
  *
@@ -15,7 +16,7 @@
  * пользователем ЧЧ:ММ; пустое поле = слот выключен; никаких «за 30 минут до еды»
  * из каталожного текста не выводим.
  */
-import { isNativeApp } from './app-platform';
+import { isDesktopApp, isNativeApp } from './app-platform';
 import { cancelScheduledReminders, scheduleDailyReminders, type DailyReminder } from './native-bridge';
 import type { WebPushJob } from './web-push';
 import { SUPPORT_DOSE_SLOT_IDS, type SupportDoseSlotId } from './support-diary-units';
@@ -220,13 +221,15 @@ export interface NativeSupportScheduleResult {
 }
 
 /**
- * Синхронизировать системные ежедневные напоминания APK (id 43000..43005).
- * Всегда снимает старые id, затем ставит активные слоты; вне native — no-op.
+ * Синхронизировать системные ежедневные напоминания (id 43000..43005):
+ * APK — LocalNotifications, Windows desktop — планировщик main-процесса
+ * (обе ветки внутри native-bridge). Вне native/desktop — no-op.
+ * Всегда снимает старые id, затем ставит активные слоты.
  */
 export async function syncSupportDiaryNativeReminders(
   settings: SupReminderSettings,
 ): Promise<NativeSupportScheduleResult> {
-  const native = isNativeApp();
+  const native = isNativeApp() || isDesktopApp();
   if (!native) return { native: false, scheduled: 0 };
   try {
     await cancelScheduledReminders([...SUPPORT_REMINDER_IDS]);

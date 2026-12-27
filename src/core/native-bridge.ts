@@ -784,38 +784,433 @@ export async function pickBarcodePhoto(): Promise<PickedPhoto | null> {
 /**
  * Доступна ли запись видео. В вебе `Camera.recordVideo` не поддерживается —
  * UI обязан сказать это прямо, а не показывать кнопку, которая «ничего не делает».
+ * Windows desktop пишет через getUserMedia + MediaRecorder, если API доступны.
  */
 export function isVideoCaptureSupported(): boolean {
-  return isCapacitorNative();
+  if (isCapacitorNative()) return true;
+  return isDesktopApp() && hasDesktopMediaCapture();
 }
 
 export interface PickedVideo {
-  /** Постоянный URI в памяти приложения (native) или blob-URL (web, до перезагрузки). */
+  /** Постоянный URI в памяти приложения (native) или blob-URL (web/desktop, до перезагрузки). */
   uri: string;
 }
 
-/**
- * Записать видео подхода камерой устройства. Только APK.
- * `isPersistent: true` — ссылку сохраняем между запусками приложения;
- * `saveToGallery: false` — ролик техники не обязан валяться в галерее.
- */
-export async function recordSetVideo(): Promise<PickedVideo | null> {
-  if (!isCapacitorNative()) return null;
+/** Есть ли в окружении камера и MediaRecorder (Windows Electron). */
+function hasDesktopMediaCapture(): boolean {
   try {
-    const { Camera } = (await import('@capacitor/camera')) as unknown as {
-      Camera: { recordVideo?: (o: Record<string, unknown>) => Promise<{ uri?: string }> };
-    };
-    if (!Camera?.recordVideo) return null;
-    const res = await Camera.recordVideo({ saveToGallery: false, isPersistent: true, includeMetadata: true });
-    const uri = String(res?.uri ?? '');
-    return uri ? { uri } : null;
+    if (typeof navigator === 'undefined' || typeof navigator.mediaDevices?.getUserMedia !== 'function') {
+      return false;
+    }
+    const scope = typeof window !== 'undefined' ? window : globalThis;
+    return typeof (scope as unknown as { MediaRecorder?: unknown }).MediaRecorder === 'function';
+  } catch {
+    return false;
+  }
+}
+
+function desktopMediaRecorderCtor(): typeof MediaRecorder | null {
+  try {
+    const scope = typeof window !== 'undefined' ? window : globalThis;
+    const ctor = (scope as unknown as { MediaRecorder?: typeof MediaRecorder }).MediaRecorder;
+    return typeof ctor === 'function' ? ctor : null;
   } catch {
     return null;
   }
 }
 
+function pickRecorderMimeType(Recorder: typeof MediaRecorder): string | undefined {
+  try {
+    if (typeof Recorder.isTypeSupported !== 'function') return undefined;
+    for (const type of ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']) {
+      try {
+        if (Recorder.isTypeSupported(type)) return type;
+      } catch {
+        /* пробуем следующий */
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return undefined;
+}
+
+function appendDesktopOverlay(idAttr: string, label: string): HTMLDivElement {
+  const overlay = document.createElement('div');
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', label);
+  overlay.setAttribute(idAttr, '1');
+  overlay.style.cssText = [
+    'position:fixed',
+    'inset:0',
+    'z-index:9999',
+    'display:flex',
+    'flex-direction:column',
+    'align-items:center',
+    'justify-content:center',
+    'gap:12px',
+    'padding:16px',
+    'box-sizing:border-box',
+    'background:rgba(5,11,22,0.92)',
+    'color:#f8fafc',
+    'font-family:system-ui,-apple-system,Segoe UI,sans-serif',
+  ].join(';');
+  (document.body || document.documentElement).appendChild(overlay);
+  return overlay;
+}
+
+function desktopOverlayButton(text: string, primary: boolean): HTMLButtonElement {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = text;
+  btn.style.cssText = [
+    'min-height:44px',
+    'padding:10px 18px',
+    'border-radius:12px',
+    'font-size:13px',
+    'font-weight:800',
+    'cursor:pointer',
+    primary ? 'border:none' : 'border:1px solid rgba(255,255,255,0.2)',
+    primary ? 'background:linear-gradient(135deg,#ef4444,#dc2626)' : 'background:rgba(255,255,255,0.06)',
+    primary ? 'color:#fff' : 'color:#f8fafc',
+  ].join(';');
+  return btn;
+}
+
 /**
- * Воспроизвести видео подхода: native — системный плеер, web — новая вкладка.
+ * Запись подхода в Windows desktop: getUserMedia + MediaRecorder.
+ * Показывает превью с кнопками «Остановить и сохранить» / «Отмена» и
+ * возвращает blob-URL (живёт до перезагрузки страницы, как веб-контракт).
+ */
+function recordDesktopSetVideo(): Promise<PickedVideo | null> {
+  if (typeof document === 'undefined' || typeof navigator === 'undefined') return Promise.resolve(null);
+  const Recorder = desktopMediaRecorderCtor();
+  if (!Recorder || !hasDesktopMediaCapture()) return Promise.resolve(null);
+  let streamPromise: Promise<MediaStream>;
+  try {
+    streamPromise = navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false,
+    });
+  } catch {
+    return Promise.resolve(null);
+  }
+  return streamPromise
+    .then(
+      (stream) =>
+        new Promise<PickedVideo | null>((resolve) => {
+          let done = false;
+          let cancelled = false;
+          let stopRequested = false;
+          let recorder: MediaRecorder | null = null;
+          let overlay: HTMLDivElement | null = null;
+          let statusEl: HTMLDivElement | null = null;
+          let timerId: ReturnType<typeof setInterval> | null = null;
+          let keyHandler: ((event: KeyboardEvent) => void) | null = null;
+          const chunks: Blob[] = [];
+          const startedAt = Date.now();
+
+          const finish = (result: PickedVideo | null) => {
+            if (done) return;
+            done = true;
+            if (timerId !== null) {
+              clearInterval(timerId);
+              timerId = null;
+            }
+            if (keyHandler) {
+              try {
+                document.removeEventListener('keydown', keyHandler);
+              } catch {
+                /* ignore */
+              }
+              keyHandler = null;
+            }
+            if (recorder) {
+              try {
+                recorder.ondataavailable = null;
+                recorder.onstop = null;
+                recorder.onerror = null;
+              } catch {
+                /* ignore */
+              }
+              recorder = null;
+            }
+            try {
+              stream.getTracks().forEach((track) => track.stop());
+            } catch {
+              /* ignore */
+            }
+            try {
+              overlay?.remove();
+            } catch {
+              /* ignore */
+            }
+            overlay = null;
+            resolve(result);
+          };
+
+          const cancel = () => {
+            if (done) return;
+            cancelled = true;
+            stopRequested = true;
+            try {
+              if (recorder && recorder.state !== 'inactive') recorder.stop();
+            } catch {
+              /* ignore */
+            }
+            finish(null);
+          };
+
+          const requestStop = () => {
+            if (done || stopRequested) return;
+            stopRequested = true;
+            try {
+              if (recorder && recorder.state !== 'inactive') {
+                recorder.stop();
+                return;
+              }
+            } catch {
+              /* ниже — завершаем без файла */
+            }
+            finish(null);
+          };
+
+          try {
+            overlay = appendDesktopOverlay('data-he-desktop-recorder', 'Запись видео подхода');
+            const card = document.createElement('div');
+            card.style.cssText =
+              'width:min(720px,100%);display:flex;flex-direction:column;align-items:stretch;gap:10px';
+
+            const title = document.createElement('div');
+            title.textContent = '🎥 Запись видео подхода';
+            title.style.cssText = 'font-size:14px;font-weight:800;color:#f8fafc';
+
+            const preview = document.createElement('video');
+            preview.muted = true;
+            preview.autoplay = true;
+            preview.playsInline = true;
+            preview.style.cssText = 'width:100%;max-height:60vh;border-radius:12px;background:#000;object-fit:contain';
+            try {
+              preview.srcObject = stream;
+            } catch {
+              /* превью не критично для записи */
+            }
+
+            statusEl = document.createElement('div');
+            statusEl.setAttribute('role', 'status');
+            statusEl.textContent = 'Идёт запись… 00:00';
+            statusEl.style.cssText = 'font-size:12px;color:#fca5a5;text-align:center';
+
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex;gap:8px;justify-content:center;flex-wrap:wrap';
+
+            const stopBtn = desktopOverlayButton('⏹ Остановить и сохранить', true);
+            stopBtn.setAttribute('data-he-desktop-recorder-stop', '1');
+            stopBtn.setAttribute('aria-label', 'Остановить запись и сохранить видео');
+            stopBtn.addEventListener('click', requestStop);
+
+            const cancelBtn = desktopOverlayButton('✕ Отмена', false);
+            cancelBtn.setAttribute('data-he-desktop-recorder-cancel', '1');
+            cancelBtn.setAttribute('aria-label', 'Отменить запись видео');
+            cancelBtn.addEventListener('click', cancel);
+
+            row.appendChild(stopBtn);
+            row.appendChild(cancelBtn);
+            card.appendChild(title);
+            card.appendChild(preview);
+            card.appendChild(statusEl);
+            card.appendChild(row);
+            overlay.appendChild(card);
+
+            keyHandler = (event: KeyboardEvent) => {
+              if (event.key === 'Escape') cancel();
+            };
+            document.addEventListener('keydown', keyHandler);
+
+            const mimeType = pickRecorderMimeType(Recorder);
+            recorder = new Recorder(stream, mimeType ? { mimeType } : undefined);
+            recorder.ondataavailable = (event: BlobEvent) => {
+              try {
+                if (event.data && event.data.size > 0) chunks.push(event.data);
+              } catch {
+                /* ignore */
+              }
+            };
+            recorder.onerror = () => finish(null);
+            recorder.onstop = () => {
+              if (cancelled || done) {
+                finish(null);
+                return;
+              }
+              try {
+                const type = (recorder && recorder.mimeType) || chunks[0]?.type || mimeType || 'video/webm';
+                const blob = new Blob(chunks, { type });
+                if (!blob.size) {
+                  finish(null);
+                  return;
+                }
+                const url = URL.createObjectURL(blob);
+                finish(url ? { uri: url } : null);
+              } catch {
+                finish(null);
+              }
+            };
+            recorder.start();
+            timerId = setInterval(() => {
+              const elapsed = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+              if (statusEl) {
+                const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
+                const ss = String(elapsed % 60).padStart(2, '0');
+                statusEl.textContent = `Идёт запись… ${mm}:${ss}`;
+              }
+            }, 500);
+          } catch {
+            finish(null);
+          }
+        }),
+    )
+    .catch(() => null);
+}
+
+/**
+ * Проигрывание blob:/data: видео подхода на Windows desktop в модальном плеере
+ * (window.open для таких URL блокируется Electron-обработчиком новых окон).
+ * true — метаданные загрузились и плеер открыт; false — ссылка битая/не загрузилась.
+ */
+function openDesktopVideoPlayer(uri: string): Promise<boolean> {
+  if (typeof document === 'undefined' || !document.body) return Promise.resolve(false);
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    let ready = false;
+    let overlay: HTMLDivElement | null = null;
+    let video: HTMLVideoElement | null = null;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+
+    const settle = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      resolve(ok);
+    };
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closePlayer(true);
+    };
+
+    const closePlayer = (result: boolean) => {
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      try {
+        document.removeEventListener('keydown', onKey);
+      } catch {
+        /* ignore */
+      }
+      try {
+        video?.removeAttribute('src');
+      } catch {
+        /* ignore */
+      }
+      try {
+        overlay?.remove();
+      } catch {
+        /* ignore */
+      }
+      video = null;
+      overlay = null;
+      settle(result);
+    };
+
+    try {
+      overlay = document.createElement('div');
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.setAttribute('aria-label', 'Видео подхода');
+      overlay.setAttribute('data-he-desktop-player', '1');
+      overlay.style.cssText = [
+        'position:fixed',
+        'inset:0',
+        'z-index:9999',
+        'display:flex',
+        'flex-direction:column',
+        'background:#000',
+        'color:#f8fafc',
+        'font-family:system-ui,-apple-system,Segoe UI,sans-serif',
+      ].join(';');
+
+      const bar = document.createElement('div');
+      bar.style.cssText = 'display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(0,0,0,0.85)';
+      const heading = document.createElement('div');
+      heading.textContent = '🎥 Видео подхода';
+      heading.style.cssText = 'flex:1;min-width:0;font-size:13px;font-weight:800';
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.textContent = '✕';
+      closeBtn.setAttribute('aria-label', 'Закрыть видео');
+      closeBtn.setAttribute('data-he-desktop-player-close', '1');
+      closeBtn.style.cssText =
+        'width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-size:16px;font-weight:800;cursor:pointer';
+      closeBtn.addEventListener('click', () => closePlayer(true));
+      bar.appendChild(heading);
+      bar.appendChild(closeBtn);
+
+      const v = document.createElement('video');
+      v.controls = true;
+      v.autoplay = true;
+      v.muted = true;
+      v.playsInline = true;
+      v.setAttribute('data-he-desktop-player-video', '1');
+      v.style.cssText = 'flex:1;min-height:0;width:100%;height:100%;object-fit:contain;background:#000';
+      v.addEventListener('loadedmetadata', () => {
+        ready = true;
+        settle(true);
+      });
+      v.addEventListener('error', () => closePlayer(false));
+      v.src = uri;
+      if (settled) return;
+
+      overlay.appendChild(bar);
+      overlay.appendChild(v);
+      document.body.appendChild(overlay);
+      video = v;
+      document.addEventListener('keydown', onKey);
+      timerId = setTimeout(() => {
+        if (!ready) closePlayer(false);
+      }, 6000);
+    } catch {
+      closePlayer(false);
+    }
+  });
+}
+
+/**
+ * Записать видео подхода камерой устройства. APK — Capacitor Camera; Windows
+ * desktop — getUserMedia + MediaRecorder (blob-URL до перезагрузки).
+ * `isPersistent: true` — ссылку сохраняем между запусками приложения (APK);
+ * `saveToGallery: false` — ролик техники не обязан валяться в галерее.
+ */
+export async function recordSetVideo(): Promise<PickedVideo | null> {
+  if (isCapacitorNative()) {
+    try {
+      const { Camera } = (await import('@capacitor/camera')) as unknown as {
+        Camera: { recordVideo?: (o: Record<string, unknown>) => Promise<{ uri?: string }> };
+      };
+      if (!Camera?.recordVideo) return null;
+      const res = await Camera.recordVideo({ saveToGallery: false, isPersistent: true, includeMetadata: true });
+      const uri = String(res?.uri ?? '');
+      return uri ? { uri } : null;
+    } catch {
+      return null;
+    }
+  }
+  if (isDesktopApp()) return recordDesktopSetVideo();
+  return null;
+}
+
+/**
+ * Воспроизвести видео подхода: native — системный плеер, desktop — модальный
+ * плеер для blob:/data: (иначе внешнее окно), web — новая вкладка.
  * Возвращает false, если URI пустой/недоступен (ссылка протухла — файл удалён).
  */
 export async function playSetVideo(uri: string): Promise<boolean> {
@@ -830,6 +1225,14 @@ export async function playSetVideo(uri: string): Promise<boolean> {
       await Camera.playVideo({ uri: clean });
       return true;
     }
+    if (isDesktopApp()) {
+      if (/^(?:blob:|data:)/i.test(clean)) return await openDesktopVideoPlayer(clean);
+      if (/^https?:/i.test(clean)) {
+        window.open(clean, '_blank', 'noopener');
+        return true;
+      }
+      return false;
+    }
     window.open(clean, '_blank', 'noopener');
     return true;
   } catch {
@@ -839,8 +1242,9 @@ export async function playSetVideo(uri: string): Promise<boolean> {
 
 /**
  * Преобразует сохранённый URI видео подхода в воспроизводимый WebView/браузерный URL.
- * На web возвращает null для локальных Android-путей (`content://`, `file://`),
- * чтобы плеер не пытался загрузить недоступный URI.
+ * blob:/data: (запись desktop/веб) возвращаются как есть; на web локальные
+ * Android-пути (`content://`, `file://`) дают null, чтобы плеер не пытался
+ * загрузить недоступный URI.
  */
 export async function resolvePlayableVideoUrl(uri: string): Promise<string | null> {
   const clean = String(uri ?? '').trim();
@@ -861,10 +1265,21 @@ export async function resolvePlayableVideoUrl(uri: string): Promise<string | nul
 }
 
 /**
- * Лучшая попытка удалить файл видео подхода (только APK). Не бросает:
- * ссылку мы убираем в любом случае, а «файл остался» — не повод ронять плеер.
+ * Лучшая попытка удалить файл видео подхода (APK — файл, desktop — blob-URL).
+ * Не бросает: ссылку мы убираем в любом случае, а «файл остался» — не повод
+ * ронять плеер.
  */
 export async function deleteSetVideoFile(uri: string): Promise<boolean> {
+  if (isDesktopApp()) {
+    const clean = String(uri ?? '').trim();
+    if (!/^blob:/i.test(clean)) return false;
+    try {
+      URL.revokeObjectURL(clean);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   if (!isCapacitorNative() || !uri) return false;
   try {
     const { Filesystem, Directory } = await import('@capacitor/filesystem');

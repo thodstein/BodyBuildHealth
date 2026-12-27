@@ -7,16 +7,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   desktopCancelNotifications,
   desktopGetInfo,
+  desktopGetSettings,
   desktopInfoSync,
   desktopNotify,
   desktopOnCheckUpdates,
   desktopOnToggleNav,
   desktopOnUpdateProgress,
+  desktopOnWindowVisibility,
   desktopPrintHtml,
   desktopSaveBinaryFile,
   desktopSaveTextFile,
   desktopScheduleNotification,
   desktopScheduleRecurringNotification,
+  desktopSetSettings,
+  desktopSetWakeLock,
   getDesktopApi,
   hasDesktopApi,
   isDesktopShell,
@@ -59,6 +63,14 @@ function installDesktopApi(overrides: Record<string, unknown> = {}) {
     onUpdateProgress: vi.fn(() => vi.fn()),
     onCheckUpdates: vi.fn(() => vi.fn()),
     onToggleNav: vi.fn(() => vi.fn()),
+    getDesktopSettings: vi.fn(async () => ({ closeToTray: true, startAtLogin: false })),
+    setDesktopSettings: vi.fn(async (patch: Record<string, unknown>) => ({
+      closeToTray: true,
+      startAtLogin: false,
+      ...patch,
+    })),
+    setWakeLock: vi.fn(async (active: boolean) => active === true),
+    onWindowVisibility: vi.fn(() => vi.fn()),
     ...overrides,
   };
   (window as unknown as { heDesktop?: unknown }).heDesktop = api;
@@ -87,6 +99,10 @@ describe('desktop-bridge без моста (web/APK/iOS)', () => {
     expect(desktopOnUpdateProgress(() => {})()).toBeUndefined();
     expect(desktopOnCheckUpdates(() => {})()).toBeUndefined();
     expect(desktopOnToggleNav(() => {})()).toBeUndefined();
+    expect(desktopOnWindowVisibility(() => {})()).toBeUndefined();
+    expect(await desktopGetSettings()).toBeNull();
+    expect(await desktopSetSettings({ closeToTray: false })).toBeNull();
+    expect(await desktopSetWakeLock(true)).toBe(false);
   });
 });
 
@@ -174,5 +190,29 @@ describe('desktop-bridge с мостом', () => {
     expect(offProgress).toHaveBeenCalledTimes(1);
     expect(offCheck).toHaveBeenCalledTimes(1);
     expect(offNav).toHaveBeenCalledTimes(1);
+  });
+
+  it('7. настройки/трей, wake lock и события видимости окна', async () => {
+    const offVisibility = vi.fn();
+    const api = installDesktopApi({
+      onWindowVisibility: vi.fn(() => offVisibility),
+    });
+    expect(await desktopGetSettings()).toEqual({ closeToTray: true, startAtLogin: false });
+    expect(await desktopSetSettings({ closeToTray: false })).toEqual({ closeToTray: false, startAtLogin: false });
+    expect(api.setDesktopSettings).toHaveBeenCalledWith({ closeToTray: false });
+    expect(await desktopSetWakeLock(true)).toBe(true);
+    expect(await desktopSetWakeLock(false)).toBe(false);
+    expect(api.setWakeLock).toHaveBeenNthCalledWith(1, true);
+    expect(api.setWakeLock).toHaveBeenNthCalledWith(2, false);
+    const states: string[] = [];
+    const off = desktopOnWindowVisibility((state) => states.push(state));
+    expect(api.onWindowVisibility).toHaveBeenCalledTimes(1);
+    const handler = (api.onWindowVisibility as unknown as { mock: { calls: [(s: string) => void][] } }).mock
+      .calls[0][0];
+    handler('hidden');
+    handler('visible');
+    expect(states).toEqual(['hidden', 'visible']);
+    off();
+    expect(offVisibility).toHaveBeenCalledTimes(1);
   });
 });

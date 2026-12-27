@@ -1,0 +1,140 @@
+/**
+ * desktop-windows-card.test.tsx — карточка настроек Windows-версии:
+ * загрузка через desktopGetSettings(), переключатели role=switch с aria-checked,
+ * сохранение патча через desktopSetSettings(patch), состояния загрузки/ошибки
+ * и безопасное поведение без моста (null).
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-library/react';
+import React from 'react';
+
+const bridge = vi.hoisted(() => ({
+  desktopGetSettings: vi.fn(),
+  desktopSetSettings: vi.fn(),
+}));
+
+vi.mock('../../core/desktop-bridge', () => bridge);
+
+import { DesktopWindowsCard } from '../desktop/DesktopWindowsCard';
+
+const CLOSE_LABEL = 'Сворачивать в трей при закрытии';
+const LOGIN_LABEL = 'Запускать при входе в Windows';
+
+beforeEach(() => {
+  bridge.desktopGetSettings.mockReset();
+  bridge.desktopSetSettings.mockReset();
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('DesktopWindowsCard', () => {
+  it('1. загружает настройки и рисует переключатели с aria-checked и заметкой о трее', async () => {
+    bridge.desktopGetSettings.mockResolvedValue({ closeToTray: true, startAtLogin: false });
+    render(<DesktopWindowsCard />);
+    const card = screen.getByTestId('desktop-windows-card');
+    expect(card.getAttribute('aria-labelledby')).toBe('desktop-windows-card-title');
+    expect(screen.getByRole('heading', { name: 'Windows-версия' })).not.toBeNull();
+
+    const closeSwitch = screen.getByRole('switch', { name: CLOSE_LABEL }) as HTMLButtonElement;
+    const loginSwitch = screen.getByRole('switch', { name: LOGIN_LABEL }) as HTMLButtonElement;
+    await waitFor(() => expect(closeSwitch.disabled).toBe(false));
+    expect(closeSwitch.getAttribute('aria-checked')).toBe('true');
+    expect(loginSwitch.getAttribute('aria-checked')).toBe('false');
+    expect(loginSwitch.disabled).toBe(false);
+    expect(bridge.desktopGetSettings).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/пока приложение находится в трее/)).not.toBeNull();
+  });
+
+  it('2. пока настройки грузятся — статус загрузки и переключатели disabled', async () => {
+    let resolveLoad: (value: unknown) => void = () => {};
+    bridge.desktopGetSettings.mockReturnValue(
+      new Promise((resolve) => {
+        resolveLoad = resolve;
+      }),
+    );
+    render(<DesktopWindowsCard />);
+    expect(screen.getByRole('status').textContent).toContain('Загрузка настроек');
+    const closeSwitch = screen.getByRole('switch', { name: CLOSE_LABEL }) as HTMLButtonElement;
+    expect(closeSwitch.disabled).toBe(true);
+    expect(closeSwitch.getAttribute('aria-checked')).toBe('true');
+
+    await act(async () => {
+      resolveLoad({ closeToTray: true, startAtLogin: true });
+    });
+    await waitFor(() => expect(closeSwitch.disabled).toBe(false));
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('switch', { name: LOGIN_LABEL }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('3. клик по переключателю вызывает desktopSetSettings с патчем, блокирует на время сохранения и применяет ответ', async () => {
+    bridge.desktopGetSettings.mockResolvedValue({ closeToTray: true, startAtLogin: false });
+    let resolveSave: (value: unknown) => void = () => {};
+    bridge.desktopSetSettings.mockReturnValue(
+      new Promise((resolve) => {
+        resolveSave = resolve;
+      }),
+    );
+    render(<DesktopWindowsCard />);
+    const closeSwitch = screen.getByRole('switch', { name: CLOSE_LABEL }) as HTMLButtonElement;
+    await waitFor(() => expect(closeSwitch.disabled).toBe(false));
+
+    fireEvent.click(closeSwitch);
+    expect(bridge.desktopSetSettings).toHaveBeenCalledWith({ closeToTray: false });
+    expect(closeSwitch.disabled).toBe(true);
+    expect(closeSwitch.getAttribute('aria-checked')).toBe('true');
+
+    await act(async () => {
+      resolveSave({ closeToTray: false, startAtLogin: false });
+    });
+    await waitFor(() => expect(closeSwitch.disabled).toBe(false));
+    expect(closeSwitch.getAttribute('aria-checked')).toBe('false');
+
+    bridge.desktopSetSettings.mockResolvedValue({ closeToTray: false, startAtLogin: true });
+    const loginSwitch = screen.getByRole('switch', { name: LOGIN_LABEL }) as HTMLButtonElement;
+    fireEvent.click(loginSwitch);
+    expect(bridge.desktopSetSettings).toHaveBeenLastCalledWith({ startAtLogin: true });
+    await waitFor(() => expect(loginSwitch.getAttribute('aria-checked')).toBe('true'));
+    expect(loginSwitch.disabled).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('4. boolean true от моста применяет переключение, false/ошибка — показывает alert и не меняет значение', async () => {
+    bridge.desktopGetSettings.mockResolvedValue({ closeToTray: true, startAtLogin: false });
+    bridge.desktopSetSettings.mockResolvedValueOnce(true);
+    render(<DesktopWindowsCard />);
+    const closeSwitch = screen.getByRole('switch', { name: CLOSE_LABEL }) as HTMLButtonElement;
+    await waitFor(() => expect(closeSwitch.disabled).toBe(false));
+    fireEvent.click(closeSwitch);
+    await waitFor(() => expect(closeSwitch.getAttribute('aria-checked')).toBe('false'));
+    expect(closeSwitch.disabled).toBe(false);
+
+    bridge.desktopSetSettings.mockRejectedValueOnce(new Error('ipc failed'));
+    fireEvent.click(closeSwitch);
+    expect(await screen.findByRole('alert')).not.toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('Не удалось сохранить');
+    await waitFor(() => expect(closeSwitch.disabled).toBe(false));
+    expect(closeSwitch.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('5. null от desktopGetSettings (нет моста) — безопасное недоступное состояние без вызовов set', async () => {
+    bridge.desktopGetSettings.mockResolvedValue(null);
+    render(<DesktopWindowsCard />);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('недоступны'));
+    const closeSwitch = screen.getByRole('switch', { name: CLOSE_LABEL }) as HTMLButtonElement;
+    expect(closeSwitch.disabled).toBe(true);
+    fireEvent.click(closeSwitch);
+    expect(bridge.desktopSetSettings).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('6. исключение при загрузке — alert и disabled-переключатели, без падения', async () => {
+    bridge.desktopGetSettings.mockRejectedValue(new Error('bridge down'));
+    render(<DesktopWindowsCard />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Не удалось загрузить');
+    expect(screen.getByRole('status').textContent).toContain('недоступны');
+    expect((screen.getByRole('switch', { name: CLOSE_LABEL }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});

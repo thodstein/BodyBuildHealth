@@ -23,6 +23,7 @@ import {
   recordSetVideo,
   resolvePlayableVideoUrl,
 } from '../../../core/native-bridge';
+import { isDesktopApp } from '../../../core/app-platform';
 import { hapticImpact } from '../../../core/telegram';
 import { VideoAnalysisStage } from '../TrainingScreen_parts/VideoAnalysisStage';
 import type { Lift } from '../../../engines/lms/weakpoint-pl';
@@ -85,7 +86,7 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
   const onRecord = async () => {
     if (busy) return;
     if (!isVideoCaptureSupported()) {
-      onNote?.('🎥 Запись видео доступна в приложении (APK). В браузере ролик не сохранится — откройте тренировку в приложении.');
+      onNote?.(isDesktopApp() ? '🎥 Запись видео недоступна: не найдена камера или MediaRecorder.' : '🎥 Запись видео доступна в приложении (APK). В браузере ролик не сохранится — откройте тренировку в приложении.');
       return;
     }
     setBusy(true);
@@ -99,7 +100,7 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
         return { store: next, removed: replacedUri };
       });
       hapticImpact('light');
-      onNote?.(`🎥 Видео привязано к подходу ${setNumber} · ${exercise}. Ссылка хранится в приложении.`);
+      onNote?.(`🎥 Видео привязано к подходу ${setNumber} · ${exercise}. ${isDesktopApp() ? 'Ссылка действует до перезапуска приложения.' : 'Ссылка хранится в приложении.'}`);
     } finally {
       setBusy(false);
     }

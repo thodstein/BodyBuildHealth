@@ -8,7 +8,7 @@ import {
 } from '../../../../../engines/nutrition-ocr-parser';
 import { processUploadedFile } from '../../../../../core/ocr-engine';
 import { isFoodVisionAvailable, recognizeFoodOrLabel } from '../../../../../engines/food-vision.engine';
-import { isCapacitorNative } from '../../../../../core/app-platform';
+import { isCapacitorNative, isDesktopApp } from '../../../../../core/app-platform';
 import { FOOD_DB } from '../../../../../core/nutrition-database';
 import { addFiberMicros } from '../../../../../core/nutrition-micros';
 import { type DiaryItem, type FoodItemLike } from '../../types';
@@ -54,6 +54,24 @@ const scaleMicros = (
   }
   return Object.keys(out).length > 0 ? out : undefined;
 };
+
+export interface DiaryOcrTimeouts {
+  raceMs: number;
+  backupMs: number;
+  hardMs: number;
+}
+
+/**
+ * Таймауты гонки распознавания фото в дневнике:
+ * web — серверный OCR + офлайн-фолбэк (как раньше 45/50/55с);
+ * APK — локальный tesseract (120/130/140с);
+ * Windows desktop — тот же локальный tesseract без серверных ./api (150/160/170с).
+ */
+export function diaryOcrTimeouts(platform: 'web' | 'native' | 'desktop'): DiaryOcrTimeouts {
+  if (platform === 'native') return { raceMs: 120_000, backupMs: 130_000, hardMs: 140_000 };
+  if (platform === 'desktop') return { raceMs: 150_000, backupMs: 160_000, hardMs: 170_000 };
+  return { raceMs: 45_000, backupMs: 50_000, hardMs: 55_000 };
+}
 
 export function useDiaryQueue({
   diaryData,
@@ -397,12 +415,13 @@ export function useDiaryQueue({
       }
       let backup: number | undefined;
       let hard: number | undefined;
-      // АПК: серверный OCR недоступен, работает оффлайн-tesseract (до ~90с) —
-      // таймауты гонки шире, иначе оффлайн-путь внутри processUploadedFile убивается раньше.
+      // АПК и Windows desktop: серверный OCR недоступен, работает локальный
+      // tesseract — таймауты гонки шире, иначе оффлайн-путь внутри
+      // processUploadedFile убивается раньше, чем успевает ответить.
       const nativeOcr = isCapacitorNative();
-      const raceMs = nativeOcr ? 120_000 : 45_000;
-      const backupMs = nativeOcr ? 130_000 : 50_000;
-      const hardMs = nativeOcr ? 140_000 : 55_000;
+      const desktopOcr = !nativeOcr && isDesktopApp();
+      const ocrPlatform = nativeOcr ? 'native' : desktopOcr ? 'desktop' : 'web';
+      const { raceMs, backupMs, hardMs } = diaryOcrTimeouts(ocrPlatform);
       const backupPromise = new Promise<never>((_, reject) => {
         backup = window.setTimeout(
           () =>
@@ -410,7 +429,9 @@ export function useDiaryQueue({
               new Error(
                 nativeOcr
                   ? 'Превышено время ожидания (120с). Попробуйте фото меньше/чётче.'
-                  : 'Превышено время ожидания (50с). Попробуйте скриншот экрана вместо фото камеры.',
+                  : desktopOcr
+                    ? 'Превышено время ожидания (160с). Попробуйте фото меньше/чётче.'
+                    : 'Превышено время ожидания (50с). Попробуйте скриншот экрана вместо фото камеры.',
               ),
             ) as any,
           backupMs,
@@ -424,7 +445,9 @@ export function useDiaryQueue({
             (prev as any) ||
             (nativeOcr
               ? 'Зависло на телефоне. Попробуйте фото при хорошем свете или вставьте текст вручную через «Текст».'
-              : 'Зависло на телефоне. Попробуйте кнопку «Фото/файл» → выберите скриншот из галереи (не «Камера»).'),
+              : desktopOcr
+                ? 'Зависло. Попробуйте фото при хорошем свете или вставьте текст вручную через «Текст».'
+                : 'Зависло на телефоне. Попробуйте кнопку «Фото/файл» → выберите скриншот из галереи (не «Камера»).'),
         );
       }, hardMs) as any;
       let lastPct = -1;
@@ -463,7 +486,9 @@ export function useDiaryQueue({
                   new Error(
                     nativeOcr
                       ? 'Оффлайн-распознавание не ответило за 120 секунд.'
-                      : 'Мобильный OCR не ответил за 45 секунд. Проверьте интернет и попробуйте скриншот меньшего размера.',
+                      : desktopOcr
+                        ? 'Оффлайн-распознавание не ответило за 150 секунд.'
+                        : 'Мобильный OCR не ответил за 45 секунд. Проверьте интернет и попробуйте скриншот меньшего размера.',
                   ),
                 ),
               raceMs,

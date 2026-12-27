@@ -14,12 +14,13 @@
  * получится двойной пересчёт.
  *
  * Эндпоинт: `/api/food-vision` в web/Vercel. В APK (Capacitor) относительный
- * `/api` резолвится в `https://localhost` и падает — там нужен абсолютный
- * `VITE_FOOD_VISION_URL`; без него движок честно говорит «выключено», и
- * приложение остаётся на офлайн-OCR.
+ * `/api` резолвится в `https://localhost`, а в Windows desktop (Electron,
+ * `app://`) — в `app://...`, и оба падают. Там нужен абсолютный URL:
+ * `VITE_FOOD_VISION_URL` или дефолтный продовый адрес; без них движок честно
+ * говорит «не настроено», и приложение остаётся на офлайн-OCR.
  */
 import { prepareImageForServer, readFileAsArrayBuffer } from '../core/ocr-engine';
-import { isCapacitorNative } from '../core/app-platform';
+import { isCapacitorNative, isDesktopApp } from '../core/app-platform';
 import {
   fillMissingMicros,
   findFood,
@@ -47,8 +48,9 @@ import {
 export const FOOD_VISION_PATH = '/api/food-vision';
 
 /**
- * Продовый деплой для APK. В Capacitor относительный `/api` резолвится в
- * `https://localhost`, поэтому без явного адреса vision не работал бы вовсе.
+ * Продовый деплой для APK и Windows desktop. В Capacitor относительный `/api`
+ * резолвится в `https://localhost`, в Electron (app://) — в `app://...`,
+ * поэтому без явного адреса vision не работал бы вовсе.
  * Абсолютный URL можно переопределить при сборке через VITE_FOOD_VISION_URL.
  */
 const DEFAULT_NATIVE_VISION_URL = 'https://body-build-health.vercel.app/api/food-vision';
@@ -69,8 +71,9 @@ export function resetFoodVisionCache(): void {
 }
 
 /**
- * Адрес эндпоинта: явный `VITE_FOOD_VISION_URL` (АПК), иначе `/api/food-vision`
- * в web. `undefined` = vision недоступен в этом окружении.
+ * Адрес эндпоинта: явный `VITE_FOOD_VISION_URL` (АПК/desktop), иначе
+ * абсолютный продовый URL в APK/desktop или `/api/food-vision` в web.
+ * `undefined` = vision недоступен в этом окружении.
  */
 export function resolveFoodVisionEndpoint(): string | undefined {
   let configured = '';
@@ -84,8 +87,18 @@ export function resolveFoodVisionEndpoint(): string | undefined {
     configured = '';
   }
   if (configured) return configured.replace(/\/+$/, '');
-  if (isCapacitorNative()) return DEFAULT_NATIVE_VISION_URL;
+  if (isCapacitorNative() || isDesktopHost()) return DEFAULT_NATIVE_VISION_URL;
   return FOOD_VISION_PATH;
+}
+
+/** Windows desktop не может ходить в относительный `/api` под app://. */
+function isDesktopHost(): boolean {
+  try {
+    return isDesktopApp() === true;
+  } catch {
+    // Частичные моки app-platform в тестах могут не отдавать isDesktopApp.
+    return false;
+  }
 }
 
 export function isFoodVisionAvailable(): boolean {
@@ -193,7 +206,8 @@ export function mapFoodPayloadToMeals(payload: FoodVisionFoodPayload): {
         const c = round1(Math.max(0, Math.min(100, rawC)));
         const computedKcal = Math.round(p * 4 + f * 9 + c * 4);
         const clampedKcal = Math.round(Math.max(0, Math.min(950, rawKcal > 0 ? rawKcal : computedKcal)));
-        const wasClamped = rawP > 100 || rawF > 100 || rawC > 100 || rawKcal > 950 || rawP < 0 || rawF < 0 || rawC < 0 || rawKcal < 0;
+        const wasClamped =
+          rawP > 100 || rawF > 100 || rawC > 100 || rawKcal > 950 || rawP < 0 || rawF < 0 || rawC < 0 || rawKcal < 0;
         pushUnique(
           warnings,
           wasClamped
@@ -496,7 +510,7 @@ export async function recognizeFoodPhoto(
   const endpoint = options.endpoint || resolveFoodVisionEndpoint();
   if (!endpoint) {
     return failure(
-      'AI-распознавание в этом окружении не настроено: задайте VITE_FOOD_VISION_URL при сборке APK.',
+      'AI-распознавание в этом окружении не настроено: задайте VITE_FOOD_VISION_URL при сборке APK/desktop.',
       [],
       'no_provider',
     );

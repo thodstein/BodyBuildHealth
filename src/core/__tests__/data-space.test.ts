@@ -82,6 +82,10 @@ describe('классификация ключей', () => {
       // биометрия — замок ТЕЛЕФОНА, а не настройка атлета (см. data-space.ts)
       'he_biometry_enabled',
       'he_biometry_lock',
+      // Windows-версия: замок приложения и вид боковой навигации — свойства ПК
+      'he_desktop_lock_v1',
+      'he_desktop_lock_throttle_v1',
+      'he_desktop_nav_collapsed_v1',
     ]) {
       expect(isDeviceLevelKey(k), k).toBe(true);
     }
@@ -130,6 +134,9 @@ describe('преобразование ключей', () => {
     const sid = athleteSpaceId('a1');
     expect(toPhysicalKey(sid, 'he_coach_mode')).toBe('he_coach_mode');
     expect(toPhysicalKey(sid, 'he_sync_meta_v1')).toBe('he_sync_meta_v1');
+    expect(toPhysicalKey(sid, 'he_desktop_lock_v1')).toBe('he_desktop_lock_v1');
+    expect(toPhysicalKey(sid, 'he_desktop_lock_throttle_v1')).toBe('he_desktop_lock_throttle_v1');
+    expect(toPhysicalKey(sid, 'he_desktop_nav_collapsed_v1')).toBe('he_desktop_nav_collapsed_v1');
   });
 
   it('id пространства стабилен и разводит похожие id атлетов', () => {
@@ -182,7 +189,7 @@ describe('реестр пространств', () => {
     });
     const reg = parseRegistry(raw);
     expect(reg.active).toBe(HOME_SPACE_ID); // активного нет в списке → home
-    expect(reg.spaces.map(s => s.id)).toEqual([HOME_SPACE_ID, 'asp_a_1']);
+    expect(reg.spaces.map((s) => s.id)).toEqual([HOME_SPACE_ID, 'asp_a_1']);
   });
 
   it('реестр переживает roundtrip сериализации', () => {
@@ -209,7 +216,10 @@ describe('реестр пространств', () => {
     const spaces = [
       { id: HOME_SPACE_ID, athleteId: null, label: 'Мои данные', createdAt: '2026-01-01' },
       ...Array.from({ length: MAX_REGISTRY_SPACES + 20 }, (_, i) => ({
-        id: `asp_a${i}`, athleteId: `a${i}`, label: `A${i}`, createdAt: '2026-01-01',
+        id: `asp_a${i}`,
+        athleteId: `a${i}`,
+        label: `A${i}`,
+        createdAt: '2026-01-01',
       })),
     ];
     const back = parseRegistry(JSON.stringify({ version: 1, active: HOME_SPACE_ID, spaces }));
@@ -220,7 +230,7 @@ describe('реестр пространств', () => {
     const id = athleteSpaceId('a1');
     let reg = upsertSpace(emptyRegistry(), { id, athleteId: 'a1', label: 'Иван' }).registry;
     reg = upsertSpace(reg, { id, athleteId: 'a1', label: 'Иван П.' }).registry;
-    expect(reg.spaces.filter(s => s.id === id)).toHaveLength(1);
+    expect(reg.spaces.filter((s) => s.id === id)).toHaveLength(1);
     expect(findSpace(reg, id)?.label).toBe('Иван П.');
   });
 
@@ -292,7 +302,7 @@ describe('хранилище с активным пространством', ()
     const phys = toPhysicalKey(athleteSpaceId('a1'), 'he_weight_diary');
     store().setItem(phys, '[1,2]');
     expect(raw.getItem(phys)).toBe('[1,2]');
-    expect(rawKeys(raw).filter(k => k.includes('he_ath_'))).toHaveLength(1);
+    expect(rawKeys(raw).filter((k) => k.includes('he_ath_'))).toHaveLength(1);
     expect(store().getItem('he_weight_diary')).toBe('[1,2]');
   });
 
@@ -366,7 +376,8 @@ describe('сырой доступ и удаление данных атлета'
     expect(spaceUsage(raw, a1)).toEqual({ keys: 2, bytes: 6 });
   });
 
-  it('clearSpaceData удаляет только пространство атлета', () => {    const a1 = athleteSpaceId('a1');
+  it('clearSpaceData удаляет только пространство атлета', () => {
+    const a1 = athleteSpaceId('a1');
     const a2 = athleteSpaceId('a2');
     const raw = makeRaw({
       he_profile_v2: 'home',
@@ -405,7 +416,7 @@ describe('сырой доступ и удаление данных атлета'
     const a1 = athleteSpaceId('a1');
     const reg = upsertSpace(emptyRegistry(), { id: a1, athleteId: 'a1', label: 'Иван' }).registry;
     const touched = touchSpaceOpened(reg, a1, '2026-11-04T10:00:00.000Z');
-    expect(touched.spaces.find(s => s.id === a1)?.lastOpenedAt).toBe('2026-11-04T10:00:00.000Z');
+    expect(touched.spaces.find((s) => s.id === a1)?.lastOpenedAt).toBe('2026-11-04T10:00:00.000Z');
     // неизвестное пространство и home — без изменений (не создаём записей на ходу)
     expect(touchSpaceOpened(reg, athleteSpaceId('zzz'), '2026-11-04T10:00:00.000Z')).toBe(reg);
     expect(touchSpaceOpened(reg, HOME_SPACE_ID, '2026-11-04T10:00:00.000Z')).toBe(reg);
@@ -421,12 +432,13 @@ describe('сырой доступ и удаление данных атлета'
     reg = upsertSpace(reg, { id: a3, athleteId: 'a3' }).registry;
     reg = touchSpaceOpened(reg, a1, '2026-11-01T10:00:00.000Z');
     reg = touchSpaceOpened(reg, a2, '2026-11-04T10:00:00.000Z');
-    expect(athleteSpacesByRecent(reg).map(s => s.id)).toEqual([a2, a1, a3]);
+    expect(athleteSpacesByRecent(reg).map((s) => s.id)).toEqual([a2, a1, a3]);
     // home в списке атлетов не появляется
-    expect(athleteSpacesByRecent(reg).some(s => s.id === HOME_SPACE_ID)).toBe(false);
+    expect(athleteSpacesByRecent(reg).some((s) => s.id === HOME_SPACE_ID)).toBe(false);
   });
 
-  it('clearAllDeviceStorage чистит ВСЕ пространства (аварийный сброс)', () => {    const a1 = athleteSpaceId('a1');
+  it('clearAllDeviceStorage чистит ВСЕ пространства (аварийный сброс)', () => {
+    const a1 = athleteSpaceId('a1');
     const raw = makeRaw({
       he_profile_v2: 'home',
       he_coach_mode: 'x',
@@ -523,13 +535,15 @@ describe('установка шва (как в приложении)', () => {
     const { window: win, raw } = makeWin();
     const api = installDataSpaceStorage(win)!;
     const sid = athleteSpaceId('a1');
-    api.writeRegistry(setActiveSpace(upsertSpace(emptyRegistry(), { id: sid, athleteId: 'a1', label: 'Иван' }).registry, sid));
+    api.writeRegistry(
+      setActiveSpace(upsertSpace(emptyRegistry(), { id: sid, athleteId: 'a1', label: 'Иван' }).registry, sid),
+    );
 
     const saved = raw.getItem(DATA_SPACE_KEY);
     expect(saved).toBeTruthy();
     const reg = parseRegistry(saved);
     expect(reg.active).toBe(sid);
-    expect(reg.spaces.map(s => s.label)).toContain('Иван');
+    expect(reg.spaces.map((s) => s.label)).toContain('Иван');
   });
 
   it('повторная установка не создаёт второй шов (иначе двойной префикс)', () => {
@@ -566,9 +580,7 @@ describe('установка шва (как в приложении)', () => {
     win.sessionStorage.setItem('he_draft_weight', '{"kg":82}');
 
     const sid = athleteSpaceId('a1');
-    api.writeRegistry(
-      setActiveSpace(upsertSpace(emptyRegistry(), { id: sid, athleteId: 'a1' }).registry, sid),
-    );
+    api.writeRegistry(setActiveSpace(upsertSpace(emptyRegistry(), { id: sid, athleteId: 'a1' }).registry, sid));
 
     // У атлета чужого черновика не видно — иначе его цифры попали бы в его дневник.
     expect(win.sessionStorage.getItem('he_draft_weight')).toBeNull();
@@ -590,10 +602,8 @@ describe('установка шва (как в приложении)', () => {
     const other = athleteSpaceId('a2');
     api.writeRegistry(
       setActiveSpace(
-        upsertSpace(
-          upsertSpace(emptyRegistry(), { id: sid, athleteId: 'a1' }).registry,
-          { id: other, athleteId: 'a2' },
-        ).registry,
+        upsertSpace(upsertSpace(emptyRegistry(), { id: sid, athleteId: 'a1' }).registry, { id: other, athleteId: 'a2' })
+          .registry,
         sid,
       ),
     );

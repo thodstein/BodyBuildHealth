@@ -150,7 +150,45 @@ Windows — отдельная платформа `desktop`.
   web-раскладка, чтобы окно можно было использовать и в узком виде.
 - **APK и iOS не затронуты**: их разметка/контент не менялись, мобильные
   стили (`styles-native*.css`) не переопределяются — desktop-правила не
-  попадают в их бандлы и не матчятся без класса `html.app-desktop`.
+  попадают в их бандлы и не матчатся без класса `html.app-desktop`.
+
+### 2.2. Windows-расширения (desktop-only)
+
+- **Трей, автозапуск, сохранение напоминаний.** `desktop/main.cjs` создаёт
+  `Tray` (иконка, «Открыть», «Проверить обновления», чекбоксы трея/автозапуска,
+  «Выход»); крестик при `closeToTray=true` (по умолчанию) прячет окно в трей,
+  приложение продолжает работать. Настройки — `userData/desktop-settings.json`
+  (IPC `he:get-desktop-settings`/`he:set-desktop-settings`), карточка
+  «Windows-версия» в «Профиль → Настройки → 4.4 Windows · система». Автозапуск —
+  `app.setLoginItemSettings` (`--autostart` стартует свёрнутым в трей; в тестовом
+  профиле `HE_DESKTOP_USER_DATA` реестр не трогается). Запланированные
+  напоминания атомарно пишутся в `userData/scheduled-notifications.json`
+  (разовые/ежедневные/еженедельные) и восстанавливаются при запуске
+  (`desktop/reminder-store.cjs`: прошедшие разовые отбрасываются, повторяющиеся
+  переносятся на следующий срок).
+- **Wake Lock.** `useNativeWakeLock` на desktop через IPC `he:set-wake-lock`
+  включает Electron `powerSaveBlocker` (`prevent-display-sleep`) на время
+  активной тренировки/таймера и отпускает при остановке/сворачивании.
+- **Камера/штрихкоды/видео.** `getUserMedia` + `MediaRecorder` для записи видео
+  подхода (blob-URL живёт до перезапуска приложения и играется встроенным
+  плеером), `BarcodeScanner` на desktop открывается в режиме камеры, фото/файл
+  штрихкода декодируется `Html5Qrcode.scanFile`; кнопка сканера в «Питании»
+  доступна и на desktop. Нативный MLKit остаётся только в APK.
+- **Локальный OCR.** На `app://` серверные `./api/ocr-*` не вызываются: desktop
+  идёт в локальный Tesseract (`nativeLike`, `-lstm`, local-direct), таймауты
+  UI — 150/160/170 с (дневник) и 200 с (лаборатория), подписи без «АПК».
+  Food Vision на desktop использует абсолютный `VITE_FOOD_VISION_URL` (или
+  Vercel-URL), а не относительный `/api/food-vision`.
+- **Блокировка входа.** PIN 4–8 цифр хранится только как PBKDF2-SHA256 (WebCrypto,
+  100k итераций, соль) в `he_desktop_lock_v1` (device-level); после 5 ошибок —
+  пауза 30 с. Экран `DesktopAppLock` показывается при старте и после возврата
+  окна; Windows Hello — опциональная кнопка через WebAuthn (`native-bridge`),
+  сохраняется только после успешной проверки. Если `app://`/система не
+  поддерживают платформенный аутентификатор, UI честно сообщает об этом, PIN
+  продолжает работать. Карточка «Безопасность входа (Windows)» — там же, в
+  разделе 4.4 Windows · система.
+- **Речь.** Озвучка — web `speechSynthesis` (голоса Windows, если установлены);
+  распознавание речи (диктовка) в Electron недоступно и честно сообщает об этом.
 
 ## 3. Паритет с Android/iOS и честные ограничения
 
@@ -162,11 +200,13 @@ Windows — отдельная платформа `desktop`.
 - импорт CSV/XLSX/JSON/PDF/фото (системные файловые диалоги Chromium),
   экспорт CSV/JSON/HTML/PNG/PDF (CSV/JSON/HTML/PNG — через диалог сохранения
   или загрузку Chromium; HTML-печать/PDF — системный диалог печати);
-- OCR (Tesseract WASM локально), фото/этикетки/штрихкоды по изображению,
-  лабораторные бланки, 3D/WebGL (Three.js), биомеханика, все планировщики;
+- OCR (Tesseract WASM локально, без серверных `./api/ocr-*`), фото/этикетки/
+  штрихкоды по изображению и камере, лабораторные бланки, 3D/WebGL (Three.js),
+  биомеханика, все планировщики;
 - уведомления и напоминания (заметки/задачи/тренер, ежедневные/еженедельные)
   через main-процесс — работают, **пока приложение запущено** (в том числе
-  свёрнуто на панель задач; `backgroundThrottling: false`);
+  свёрнуто в трей/на панель задач; `backgroundThrottling: false`); расписание
+  сохраняется в `userData/scheduled-notifications.json` и переживает перезапуск;
 - обновления: при старте (раз в сутки) и по «Справка → Проверить обновления»
   приложение смотрит GitHub Releases, берёт ассет `windowsUrl`
   (`HealthEngine-Setup-*-windows-x64.exe`), скачивает установщик с прогрессом
@@ -176,33 +216,39 @@ Windows — отдельная платформа `desktop`.
 
 - **Фон после закрытия приложения.** В отличие от Android/iOS (системный
   планировщик), на Windows напоминания не сработают, если приложение полностью
-  закрыто; для фоновых напоминаний окно должно быть запущено (можно свернуть).
+  закрыто («Выход» в трее/меню). Для фоновых напоминаний окно должно быть
+  запущено — в трее, в том числе через автозапуск `--autostart`; расписание при
+  этом не теряется после перезапуска.
 - **Мобильные интеграции.** Health Connect/HealthKit (`@capgo/capacitor-health`),
-  нативный MLKit-сканер, виджеты рабочего стола, `LiveUpdate` OTA-бандлы и
-  пуш-токены — только мобильные платформы. На Windows остаются веб-сценарии:
-  выбор фото/файла, ручной ввод/поиск штрихкода, синк и установщик обновлений.
+  виджеты рабочего стола, `LiveUpdate` OTA-бандлы и пуш-токены — только мобильные
+  платформы. На Windows остаются веб-сценарии: выбор фото/файла, камера через
+  `getUserMedia`, синк и установщик обновлений.
 - **Часть каналов напоминаний.** Ядро уведомлений (заметки/задачи/тренер,
-  параметры, курс) и расписания `native-bridge` работают через планировщик
-  main-процесса; мобильные движки ББ-авто/TA/единоборств и дневника поддержки,
-  завязанные на Capacitor LocalNotifications напрямую, на Windows ведут себя
-  как web-превью (честный статус в UI, без фоновой доставки).
-- **Блокировка входа и биометрия.** Экран блокировки (`NativeAppLock`) и
-  карточка биометрии включаются только в APK (`isNativeApp()`), на Windows они
-  не активны. WebAuthn-фолбэк есть в `native-bridge`, но для `app://`-origin
-  Windows Hello не гарантирован.
+  параметры, курс), расписания `native-bridge` и дневник поддержки работают через
+  планировщик main-процесса; мобильные движки ББ-авто/TA/единоборств, завязанные
+  на Capacitor LocalNotifications напрямую, на Windows ведут себя как web-превью
+  (честный статус в UI, без фоновой доставки).
+- **Блокировка входа.** На Windows работает desktop-замок с PIN и опциональным
+  Windows Hello (WebAuthn). PIN защищает экран приложения, но не шифрует файлы на
+  диске; счётчик ошибок и пауза 30 с хранятся в `he_desktop_lock_throttle_v1`
+  (переживают Reload/перезапуск). При недоступности платформенного
+  аутентификатора на `app://` остаётся PIN; замок перекрывает все модалки
+  (портал в `body`, z-index выше приложения) и повторно включается после
+  скрытия/сворачивания окна. APK-экран `NativeAppLock` и карточка биометрии APK
+  не менялись.
 - **Только мобильные функции (на Windows отключены/ведут себя как web).**
-  Health Connect/HealthKit (`@capgo/capacitor-health`), импорт веса в
-  здоровье, виджеты рабочего стола и их синк, FCM-пуш-токены, нативный
-  MLKit-сканер штрихкодов, нативная запись видео подхода, нативный
-  оффлайн-диктофон HeSpeech (остаётся Web Speech API, если доступен),
-  тактильная отдача, аппаратная кнопка «Назад» и свайпы вкладок,
+  Health Connect/HealthKit (`@capgo/capacitor-health`), импорт веса в здоровье,
+  виджеты рабочего стола и их синк, FCM-пуш-токены, нативный MLKit-сканер
+  штрихкодов, нативный оффлайн-диктофон HeSpeech (остаётся Web Speech API, если
+  доступен), тактильная отдача, аппаратная кнопка «Назад» и свайпы вкладок,
   `LiveUpdate` OTA и Service Worker/PWA-установка (Electron обновляется
-  установщиком); каналы напоминаний ББ-авто/силовых/единоборств и дневника
-  поддержки на Capacitor LocalNotifications работают как web-превью.
-- **Wake Lock.** Экран во время тренировки не блокируется от засыпания
-  (`useWakeLock` — только Capacitor).
-- **Камера.** Съёмка идёт через системный файловый диалог (`<input type=file>`);
-  отдельного окна веб-камеры для записи видео подхода нет.
+  установщиком). Web/TG/APK-стили (`styles.css`, `styles-native*.css` и т.д.)
+  не менялись — Windows-стили живут в отдельном `styles-desktop.css`.
+- **Камера и видео подхода.** На Windows работают веб-камера (`getUserMedia`) и
+  запись через `MediaRecorder`; записанное видео — blob-URL и живёт до
+  перезапуска приложения (после перезапуска ссылка устаревает, запись нужно
+  повторить). Фото — через файл/системный диалог; нативной системной камеры
+  телефона и MLKit нет.
 - **Видео/PDF-ссылки** открываются в системном браузере; встроенные
   PDF-просмотрщики продолжают работать локально.
 
@@ -356,19 +402,46 @@ file:// в `openExternal` и отсутствие `pageerror`; делает ск
 - `src/styles-desktop.css` (desktop-only чанк), `src/core/desktop-shell.ts`
   (desktop-only чанк сворачиваемой навигации), правки `src/main.tsx`
   (динамические импорты только для `platform === 'desktop'`);
+- `desktop/reminder-store.cjs`, `desktop/desktop-settings.cjs` (трей, автозапуск,
+  персист напоминаний); `src/core/desktop-lock.ts`, `src/ui/desktop/*`
+  (блокировка PIN/Windows Hello, карточки «Windows-версия» и «Безопасность
+  входа»); правки `src/App.tsx`, `src/core/data-space.ts`,
+  `src/ui/screens/ProfileScreen_v2/ProfileSettingsTab.tsx`,
+  `src/ui/native/useWakeLock.ts`, `src/core/support-reminders.ts`;
+- Windows-камера/OCR: `src/core/native-bridge.ts` (видео desktop),
+  `src/ui/components/BarcodeScanner.tsx`, `src/ui/screens/NutritionScreen.tsx`,
+  `useLabelScan.ts`, `PLSetVideoButton.tsx`, `VideoCaptureCard.tsx`,
+  `src/core/ocr-engine.ts`, `src/engines/food-vision.engine.ts`,
+  `useDiaryQueue.ts`, `src/ui/screens/LabsScreen.tsx`;
 - `electron-builder.cjs`, `scripts/build-windows.mjs`, `scripts/build-windows-icon.mjs`;
 - `.github/workflows/windows-build.yml`; правки `.github/workflows/ios-build.yml`,
   `.github/workflows/ci.yml`;
 - `src/core/desktop-bridge.ts`, `src/core/app-platform.ts`, `src/core/app-config.ts`,
   `src/core/native-bridge.ts`, `src/core/apk-share.ts`, `src/core/notifications.ts`,
   `src/core/app-updater.ts`, `src/core/pwa-manager.ts`, `src/core/service-worker.ts`,
-  `src/main.tsx`, `vite.config.ts`, `src/ui/native/DesktopUpdateBanner.tsx`,
-  `src/styles*` не менялись (desktop использует web-тему);
+  `src/main.tsx`, `vite.config.ts`, `src/ui/native/DesktopUpdateBanner.tsx`;
+  web/TG/APK-стили (`styles.css`, `styles-native*.css`) не менялись — только
+  `src/styles-desktop.css`;
 - тесты: `src/core/__tests__/desktop-bridge.test.ts`,
   `src/core/__tests__/desktop-shell.test.ts`,
+  `src/core/__tests__/desktop-lock.test.ts`,
+  `src/core/__tests__/desktop-stores.test.ts`,
+  `src/core/__tests__/desktop-ocr-offline.test.ts`,
+  `src/core/__tests__/desktop-ocr-pdf.test.ts`,
   `src/core/__tests__/native-bridge-desktop.test.ts`,
-  `src/ui/__tests__/desktop-update-banner.test.tsx`, дополнения в
-  `app-platform.test.ts` и `app-updater.test.ts`;
+  `src/ui/__tests__/desktop-app-lock.test.tsx`,
+  `src/ui/__tests__/desktop-security-card.test.tsx`,
+  `src/ui/__tests__/desktop-windows-card.test.tsx`,
+  `src/ui/__tests__/wake-lock-native.test.tsx`,
+  `src/ui/__tests__/desktop-update-banner.test.tsx`,
+  `src/ui/components/__tests__/barcode-scanner-desktop.test.tsx`,
+  `src/ui/__tests__/barcode-nutrition-desktop.test.tsx`,
+  `src/ui/screens/ProfileScreen_v2/__tests__/profile-settings-desktop.test.tsx`,
+  `src/ui/screens/TrainingScreen_parts/__tests__/video-capture-card-desktop.test.tsx`,
+  дополнения в `app-platform.test.ts`, `app-updater.test.ts`,
+  `native-bridge-desktop.test.ts`, `support-reminders.test.ts`,
+  `note-speech.test.ts`, `food-vision-engine.test.ts`,
+  `data-space*.test.ts`;
 - `e2e/windows-desktop-smoke.mjs`;
 - `ios/App/App/App.entitlements`, `ios/App/App/Info.plist`,
   `ios/App/App.xcodeproj/project.pbxproj`, `docs/IOS-APP.md`;

@@ -15,7 +15,9 @@ import { CoachCornerButton } from './ui/CoachCornerButton';
 import { rememberScreen, restoreScreen } from './core/space-return';
 import { KvSyncButton } from './ui/KvSyncButton';
 import { setLocale, useLocale } from './data/interactions-labels';
-import { isNativeApp } from './core/app-platform';
+import { isNativeApp, isDesktopApp } from './core/app-platform';
+import { desktopOnWindowVisibility } from './core/desktop-bridge';
+import { isDesktopLockEnabled } from './core/desktop-lock';
 import {
   setupNativeBackButton,
   runBackInterceptors,
@@ -85,6 +87,9 @@ const CoachScreen = lazyScreen(SCREEN_LOADERS.coach, 'CoachScreen');
 const CalendarScreen = lazyScreen(SCREEN_LOADERS.calendar, 'CalendarScreen');
 const NotesScreen = lazyScreen(SCREEN_LOADERS.notes, 'NotesScreen');
 const JournalScreen = lazyScreen(SCREEN_LOADERS.journal, 'JournalScreen');
+
+/** Экран блокировки Windows-версии — отдельный desktop-only чанк (APK/iOS/web его не грузят). */
+const DesktopAppLock = React.lazy(() => import('./ui/desktop/DesktopAppLock'));
 
 const prefetchScreen = (tab: string) => {
   const loader = (SCREEN_LOADERS as Record<string, (() => Promise<any>) | undefined>)[tab];
@@ -514,8 +519,16 @@ export default function App() {
   const [fabHidden, setFabHidden] = useState(false);
   const [initialized, setInitialized] = useState(false);
   const [screenKey, setScreenKey] = useState(0);
-  // Блок входа по биометрии — ТОЛЬКО APK (флаги he_biometry_* из BiometrySetupCard).
-  const [appLocked, setAppLocked] = useState(false);
+  // Блокировка входа: APK — биометрия (he_biometry_*), Windows — PIN/Hello
+  // (he_desktop_lock_v1). На desktop стартовое состояние считается синхронно
+  // до первого кадра, чтобы содержимое не мелькало до появления оверлея.
+  const [appLocked, setAppLocked] = useState(() => {
+    try {
+      return isDesktopApp() && isDesktopLockEnabled();
+    } catch {
+      return false;
+    }
+  });
   // Живые бейджи навбара — только APK: в TG data-badge не выставляется вообще.
   const [navBadges, setNavBadges] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -599,6 +612,32 @@ export default function App() {
   }, [initialized, tab]);
 
   useEffect(() => {
+    if (isDesktopApp()) {
+      let alive = true;
+      const check = () => {
+        try {
+          if (alive) setAppLocked(isDesktopLockEnabled());
+        } catch {
+          /* без блокировки при любой ошибке */
+        }
+      };
+      // Проверка на монтировании, при возврате в окно после сворачивания и
+      // после скрытия/показа окна из main-процесса (visibilitychange в Electron
+      // с backgroundThrottling:false не срабатывает).
+      check();
+      const onVis = () => {
+        if (document.visibilityState === 'visible') check();
+      };
+      const offWindowVisibility = desktopOnWindowVisibility((state) => {
+        if (state === 'visible') check();
+      });
+      document.addEventListener('visibilitychange', onVis);
+      return () => {
+        alive = false;
+        offWindowVisibility();
+        document.removeEventListener('visibilitychange', onVis);
+      };
+    }
     if (!isNativeApp()) return;
     let alive = true;
     const check = async () => {
@@ -1269,7 +1308,25 @@ export default function App() {
       </main>
       <ToastContainer />
       <KvUpdateBanner />
-      {appLocked && <NativeAppLock onUnlocked={() => setAppLocked(false)} />}
+      {appLocked && !isDesktopApp() && <NativeAppLock onUnlocked={() => setAppLocked(false)} />}
+      {appLocked && isDesktopApp() && (
+        <Suspense
+          fallback={
+            <div
+              data-desktop="lock-fallback"
+              aria-hidden="true"
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 2147483000,
+                background: '#050b16',
+              }}
+            />
+          }
+        >
+          <DesktopAppLock onUnlocked={() => setAppLocked(false)} />
+        </Suspense>
+      )}
       {/* FAB быстрой записи «＋»: вода, тренировка, приём пищи, Календарь,
           Заметки, Журнал. Доступен на обеих платформах (стили — в styles-native
           для APK и в styles.css для web/TG). */}

@@ -98,6 +98,12 @@ const DEVICE_LEVEL_KEYS: ReadonlySet<string> = new Set([
   // момент, когда телефон передают другому человеку.
   'he_biometry_enabled',
   'he_biometry_lock',
+  // Windows-версия: PIN/Windows Hello и свёрнутая боковая навигация — тоже
+  // свойства устройства, а не атлета. Замок обязан одинаково работать во всех
+  // пространствах, а вид оболочки не должен меняться при переключении.
+  'he_desktop_lock_v1',
+  'he_desktop_lock_throttle_v1',
+  'he_desktop_nav_collapsed_v1',
 ]);
 
 export interface DataSpaceRecord {

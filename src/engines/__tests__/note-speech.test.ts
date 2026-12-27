@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   native: false,
+  desktop: false,
   recognition: false,
   synthesis: false,
   subs: {} as Record<string, Array<(data: unknown) => void>>,
@@ -20,6 +21,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock('../../core/app-platform', () => ({
   isCapacitorNative: () => h.native,
+  isDesktopApp: () => h.desktop,
 }));
 
 vi.mock('@capacitor/core', () => ({
@@ -70,6 +72,7 @@ const emit = (event: string, data: unknown) => {
 
 beforeEach(() => {
   h.native = false;
+  h.desktop = false;
   h.recognition = false;
   h.synthesis = false;
   h.subs = {};
@@ -189,6 +192,56 @@ describe('выбор движка', () => {
     const support = await speechSupport();
     expect(support.speak).toBe('web');
     expect(support.dictation).toBe('none');
+  });
+
+  it('Windows desktop: speechSynthesis есть → озвучка web, диктовка честно none без SpeechRecognition', async () => {
+    h.native = false;
+    h.desktop = true;
+    __resetNativeSpeechForTests();
+    const w = window as unknown as {
+      SpeechRecognition?: unknown;
+      webkitSpeechRecognition?: unknown;
+      SpeechSynthesisUtterance?: unknown;
+      speechSynthesis?: { speak: (u: unknown) => void; cancel: () => void };
+    };
+    delete w.SpeechRecognition;
+    delete w.webkitSpeechRecognition;
+    const spoken: string[] = [];
+    let cancelled = 0;
+    w.speechSynthesis = {
+      speak: (u: any) => spoken.push(u.text),
+      cancel: () => {
+        cancelled += 1;
+      },
+    };
+    w.SpeechSynthesisUtterance = function Utterance(this: any, text: string) {
+      this.text = text;
+      this.lang = '';
+      this.rate = 1;
+    };
+    try {
+      expect(speechSupportSync()).toEqual({ dictation: 'none', speak: 'web' });
+      expect(await speechSupport()).toEqual({ dictation: 'none', speak: 'web' });
+      expect(await speakTextBest('Заметка вслух')).toBe(true);
+      expect(spoken).toEqual(['Заметка вслух']);
+      expect(cancelled).toBeGreaterThan(0);
+      expect(await startDictation({ onText: () => {}, onError: () => {}, onEnd: () => {} })).toBeNull();
+    } finally {
+      delete w.speechSynthesis;
+      delete w.SpeechSynthesisUtterance;
+    }
+  });
+
+  it('Windows desktop без speechSynthesis: озвучка честно none, а не падение', async () => {
+    h.native = false;
+    h.desktop = true;
+    __resetNativeSpeechForTests();
+    const w = window as unknown as { SpeechSynthesisUtterance?: unknown; speechSynthesis?: unknown };
+    delete w.speechSynthesis;
+    delete w.SpeechSynthesisUtterance;
+    expect(speechSupportSync().speak).toBe('none');
+    expect((await speechSupport()).speak).toBe('none');
+    expect(await speakTextBest('Заметка')).toBe(false);
   });
 
   it('нативный отказ микрофона объясняется словами', async () => {

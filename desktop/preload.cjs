@@ -91,4 +91,12 @@ contextBridge.exposeInMainWorld('heDesktop', {
   onUpdateProgress: (callback) => subscribe('he:update-progress', callback),
   onCheckUpdates: (callback) => subscribe('he:menu-check-updates', callback),
   onToggleNav: (callback) => subscribe('he:toggle-nav', callback),
+  getDesktopSettings: () => ipcRenderer.invoke('he:get-desktop-settings'),
+  setDesktopSettings: (patch) =>
+    ipcRenderer.invoke(
+      'he:set-desktop-settings',
+      patch && typeof patch === 'object' ? { closeToTray: patch.closeToTray, startAtLogin: patch.startAtLogin } : {},
+    ),
+  setWakeLock: (active) => ipcRenderer.invoke('he:set-wake-lock', { active: active === true }),
+  onWindowVisibility: (callback) => subscribe('he:window-visibility', callback),
 });

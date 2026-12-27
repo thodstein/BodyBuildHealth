@@ -214,6 +214,76 @@ try {
     `меню «Вид» переключает навигацию (${JSON.stringify(afterMenu)})`,
   );
 
+  // Настройки Windows-оболочки: трей и автозапуск (в тестовом профиле main не пишет реестр).
+  const settingsRoundTrip = await window.evaluate(async () => {
+    const initial = await window.heDesktop.getDesktopSettings();
+    const off = await window.heDesktop.setDesktopSettings({ closeToTray: false });
+    const on = await window.heDesktop.setDesktopSettings({ closeToTray: true });
+    const loginOn = await window.heDesktop.setDesktopSettings({ startAtLogin: true });
+    const loginOff = await window.heDesktop.setDesktopSettings({ startAtLogin: false });
+    const after = await window.heDesktop.getDesktopSettings();
+    return { initial, off, on, loginOn, loginOff, after };
+  });
+  let settingsDisk = null;
+  try {
+    settingsDisk = JSON.parse(readFileSync(join(userDataDir, 'desktop-settings.json'), 'utf8'));
+  } catch {
+    /* файл мог не записаться — проверит check ниже */
+  }
+  check(
+    settingsRoundTrip.initial?.closeToTray === true &&
+      settingsRoundTrip.initial?.startAtLogin === false &&
+      settingsRoundTrip.off?.closeToTray === false &&
+      settingsRoundTrip.on?.closeToTray === true &&
+      settingsRoundTrip.loginOn?.startAtLogin === true &&
+      settingsRoundTrip.loginOff?.startAtLogin === false &&
+      settingsRoundTrip.after?.closeToTray === true &&
+      settingsRoundTrip.after?.startAtLogin === false &&
+      settingsDisk?.version === 1 &&
+      settingsDisk?.closeToTray === true &&
+      settingsDisk?.startAtLogin === false,
+    `настройки трея/автозапуска и desktop-settings.json (${JSON.stringify(settingsDisk)})`,
+  );
+
+  // Закрытие окна при closeToTray=true прячет окно в трей, процесс живёт.
+  const closedToTray = await app.evaluate(async ({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (!win) return null;
+    win.close();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return {
+      count: BrowserWindow.getAllWindows().length,
+      visible: win.isVisible(),
+      destroyed: win.isDestroyed(),
+    };
+  });
+  check(
+    closedToTray?.count === 1 && closedToTray.destroyed === false && closedToTray.visible === false,
+    `закрытие окна сворачивает в трей (${JSON.stringify(closedToTray)})`,
+  );
+  await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (win) {
+      win.show();
+      win.focus();
+    }
+  });
+  await window.waitForTimeout(250);
+  const shownAgain = await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    return { visible: win ? win.isVisible() : false };
+  });
+  check(shownAgain.visible === true, 'окно из трея показывается снова');
+
+  // Wake Lock (powerSaveBlocker): включение/идемпотентность/выключение.
+  const wake = await window.evaluate(async () => {
+    const a = await window.heDesktop.setWakeLock(true);
+    const b = await window.heDesktop.setWakeLock(true);
+    const c = await window.heDesktop.setWakeLock(false);
+    return { a, b, c };
+  });
+  check(wake.a === true && wake.b === true && wake.c === false, `powerSaveBlocker wake lock (${JSON.stringify(wake)})`);
+
   // Сохранение текста через системный диалог (showSaveDialog подменяем в main).
   await app.evaluate(({ dialog }, targetPath) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: targetPath });
@@ -257,18 +327,58 @@ try {
       minute: 30,
       weekday: 2,
     });
-    const cancelled = await window.heDesktop.cancelNotifications([4242, 4243, 4244]);
     const past = await window.heDesktop.scheduleNotification(4245, 'Smoke', 'Past', Date.now() - 1000);
-    return { once, daily, weekly, cancelled, past };
+    return { once, daily, weekly, past };
   });
   check(
     scheduled.once === true && scheduled.daily === true && scheduled.weekly === true,
     'планировщик: разовые/ежедневные/еженедельные',
   );
-  check(scheduled.cancelled === true && scheduled.past === false, 'планировщик: отмена и отказ для прошлого времени');
+  check(scheduled.past === false, 'планировщик: отказ для прошлого времени');
+  let remindersDisk = null;
+  try {
+    remindersDisk = JSON.parse(readFileSync(join(userDataDir, 'scheduled-notifications.json'), 'utf8'));
+  } catch {
+    /* отсутствие файла поймает check ниже */
+  }
+  const reminderItems = Array.isArray(remindersDisk?.items) ? remindersDisk.items : [];
+  check(
+    reminderItems.length === 3 &&
+      reminderItems.some((i) => i.id === 4242 && i.kind === 'once' && i.title === 'Smoke' && Number.isFinite(i.atMs)) &&
+      reminderItems.some(
+        (i) => i.id === 4243 && i.kind === 'recurring' && i.repeat === 'daily' && i.hour === 9 && i.minute === 30,
+      ) &&
+      reminderItems.some(
+        (i) => i.id === 4244 && i.kind === 'recurring' && i.repeat === 'weekly' && i.weekday === 2 && i.minute === 30,
+      ),
+    `напоминания сохранены в scheduled-notifications.json (${reminderItems.length})`,
+  );
+  const cancelledReminders = await window.evaluate(() => window.heDesktop.cancelNotifications([4242, 4243, 4244]));
+  let remindersAfterCancel = null;
+  try {
+    remindersAfterCancel = JSON.parse(readFileSync(join(userDataDir, 'scheduled-notifications.json'), 'utf8'));
+  } catch {
+    /* отсутствие файла поймает check ниже */
+  }
+  const remainingReminders = Array.isArray(remindersAfterCancel?.items) ? remindersAfterCancel.items.length : -1;
+  check(
+    cancelledReminders === true && remainingReminders === 0,
+    `отмена напоминаний очищает файл (${remainingReminders})`,
+  );
 
   const openExtRejected = await window.evaluate(() => window.heDesktop.openExternal('file:///C:/Windows/win.ini'));
   check(openExtRejected === false, 'openExternal отклоняет не-http(s) схемы');
+  const badUpdate = await window.evaluate(async () => {
+    const a = await window.heDesktop.downloadAndInstallUpdate('https://example.com/evil.exe');
+    const b = await window.heDesktop.downloadAndInstallUpdate(
+      'https://github.com/someone/other/releases/download/v1/HealthEngine-Setup-1.0.0-windows-x64.exe',
+    );
+    return { a, b };
+  });
+  check(
+    badUpdate.a?.ok === false && badUpdate.b?.ok === false,
+    `загрузка обновления отклоняет чужой URL (${JSON.stringify([badUpdate.a?.ok, badUpdate.b?.ok])})`,
+  );
 
   // Скриншот окна для визуального QA.
   await window.screenshot({ path: screenshotPath });
@@ -276,6 +386,116 @@ try {
 
   const size = await window.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
   check(size.w >= 400 && size.h >= 500, `окно отрисовано (${size.w}x${size.h})`);
+
+  // Runtime-пробы Windows-возможностей: WebAuthn/Windows Hello и Windows-голоса TTS.
+  const platformProbe = await window.evaluate(async () => {
+    let helloAvailable = false;
+    try {
+      const pk = window.PublicKeyCredential;
+      if (pk && typeof pk.isUserVerifyingPlatformAuthenticatorAvailable === 'function') {
+        helloAvailable = (await pk.isUserVerifyingPlatformAuthenticatorAvailable()) === true;
+      }
+    } catch {
+      helloAvailable = false;
+    }
+    let synth = false;
+    let voices = 0;
+    try {
+      synth = typeof window.speechSynthesis !== 'undefined';
+      voices = synth ? window.speechSynthesis.getVoices().length : 0;
+    } catch {
+      synth = false;
+      voices = 0;
+    }
+    return { helloAvailable, synth, voices };
+  });
+  console.log('[windows-desktop-smoke] platform probe', JSON.stringify(platformProbe));
+
+  // Блокировка Windows: seed localStorage с PBKDF2-хэшем PIN → reload → замок → неверный/верный PIN.
+  await window.evaluate(async () => {
+    const pin = '2468';
+    const salt = '00112233445566778899aabbccddeeff';
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', salt: enc.encode(salt), iterations: 100000, hash: 'SHA-256' },
+      key,
+      256,
+    );
+    const hash = Array.from(new Uint8Array(bits))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    localStorage.setItem(
+      'he_desktop_lock_v1',
+      JSON.stringify({
+        version: 1,
+        enabled: true,
+        pin: { salt, hash, iterations: 100000, algo: 'PBKDF2-SHA256' },
+        hello: false,
+        updatedAt: new Date().toISOString(),
+      }),
+    );
+  });
+  await window.reload({ waitUntil: 'domcontentloaded' });
+  await window
+    .waitForFunction(() => Boolean(document.querySelector('[data-desktop="app-lock"]')), null, { timeout: 60000 })
+    .catch(() => {});
+  const lockState = await window.evaluate(() => ({
+    visible: Boolean(document.querySelector('[data-desktop="app-lock"]')),
+    input: Boolean(document.querySelector('[data-desktop="lock-pin"]')),
+    hello: Boolean(document.querySelector('[data-desktop="lock-hello"]')),
+  }));
+  check(
+    lockState.visible === true && lockState.input === true && lockState.hello === false,
+    `замок Windows показан при старте (${JSON.stringify(lockState)})`,
+  );
+  if (lockState.visible && lockState.input) {
+    await window.fill('[data-desktop="lock-pin"]', '0000');
+    await window.click('[data-desktop="lock-submit"]');
+    await window.waitForTimeout(400);
+    const wrongMsg = await window.evaluate(
+      () => document.querySelector('[data-desktop="lock-message"]')?.textContent || '',
+    );
+    check(/Неверный PIN/.test(wrongMsg), `неверный PIN отклонён (${wrongMsg.slice(0, 80)})`);
+    await window.fill('[data-desktop="lock-pin"]', '2468');
+    await window.click('[data-desktop="lock-submit"]');
+    await window
+      .waitForFunction(() => !document.querySelector('[data-desktop="app-lock"]'), null, { timeout: 15000 })
+      .catch(() => {});
+    const unlocked = await window.evaluate(() => ({
+      locked: Boolean(document.querySelector('[data-desktop="app-lock"]')),
+    }));
+    check(unlocked.locked === false, 'верный PIN разблокирует приложение');
+    // Скрытие/возврат окна (трей/сворачивание) снова включает замок: в Electron с
+    // backgroundThrottling:false visibilitychange не срабатывает — шлём событие из main.
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0];
+      if (win) win.hide();
+    });
+    await window.waitForTimeout(300);
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0];
+      if (win) {
+        win.show();
+        win.focus();
+      }
+    });
+    await window
+      .waitForFunction(() => Boolean(document.querySelector('[data-desktop="app-lock"]')), null, { timeout: 15000 })
+      .catch(() => {});
+    const reLocked = await window.evaluate(() => ({
+      locked: Boolean(document.querySelector('[data-desktop="app-lock"]')),
+    }));
+    check(reLocked.locked === true, 'замок повторно включается после скрытия/возврата окна');
+    if (reLocked.locked) {
+      await window.fill('[data-desktop="lock-pin"]', '2468');
+      await window.click('[data-desktop="lock-submit"]');
+      await window
+        .waitForFunction(() => !document.querySelector('[data-desktop="app-lock"]'), null, { timeout: 15000 })
+        .catch(() => {});
+    }
+    await window.evaluate(() => localStorage.removeItem('he_desktop_lock_v1'));
+  }
 
   console.log('[windows-desktop-smoke] console errors:', consoleErrors.length);
   for (const line of consoleErrors.slice(0, 20)) console.log('  console.error:', line.slice(0, 300));

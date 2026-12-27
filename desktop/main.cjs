@@ -19,9 +19,12 @@ const {
   BrowserWindow,
   Menu,
   Notification,
+  Tray,
   dialog,
   ipcMain,
+  nativeImage,
   net,
+  powerSaveBlocker,
   protocol,
   screen,
   session,
@@ -33,6 +36,16 @@ const path = require('node:path');
 const os = require('node:os');
 const { Readable } = require('node:stream');
 const { nextOccurrence } = require('./schedule.cjs');
+const {
+  loadEntries: loadReminderEntries,
+  saveEntries: saveReminderEntries,
+  planRestore: planReminderRestore,
+} = require('./reminder-store.cjs');
+const {
+  AUTOSTART_FLAG,
+  loadSettings: loadDesktopSettingsFile,
+  saveSettings: saveDesktopSettingsFile,
+} = require('./desktop-settings.cjs');
 
 const APP_ID = 'com.healthengine.app';
 const APP_NAME = 'Health Engine';
@@ -135,7 +148,14 @@ const CONTENT_SECURITY_POLICY = [
 ].join('; ');
 
 let mainWindow = null;
+let tray = null;
 let updateDownloadInFlight = false;
+let desktopSettings = null;
+let isQuitting = false;
+let wakeLockBlockerId = null;
+let wakeLockWanted = false;
+const startedFromAutostart = process.argv.includes(AUTOSTART_FLAG);
+const isTestProfile = Boolean(process.env.HE_DESKTOP_USER_DATA);
 
 /* ------------------------------------------------------------------ */
 /* app:// protocol: отдаём dist/ с MIME, Range и защитой от traversal   */
@@ -324,6 +344,149 @@ function focusMainWindow() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Настройки оболочки, трей и автозапуск                               */
+/* ------------------------------------------------------------------ */
+
+function desktopSettingsPath() {
+  return path.join(app.getPath('userData'), 'desktop-settings.json');
+}
+
+function remindersStorePath() {
+  return path.join(app.getPath('userData'), 'scheduled-notifications.json');
+}
+
+function getDesktopSettings() {
+  if (!desktopSettings) desktopSettings = loadDesktopSettingsFile(desktopSettingsPath());
+  return desktopSettings;
+}
+
+function applyLoginItemSettings(settings) {
+  // В тестовом профиле (HE_DESKTOP_USER_DATA) и dev не трогаем реестр автозапуска.
+  if (isTestProfile || !app.isPackaged) return;
+  try {
+    app.setLoginItemSettings({
+      openAtLogin: settings.startAtLogin === true,
+      path: process.execPath,
+      args: settings.startAtLogin === true ? [AUTOSTART_FLAG] : [],
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
+function rebuildTrayMenu() {
+  if (!tray || tray.isDestroyed()) return;
+  const isRu = (app.getLocale() || '').toLowerCase().startsWith('ru');
+  const t = (ru, en) => (isRu ? ru : en);
+  const settings = getDesktopSettings();
+  const menu = Menu.buildFromTemplate([
+    {
+      label: t('Открыть Health Engine', 'Open Health Engine'),
+      click: focusMainWindow,
+    },
+    {
+      label: t('Проверить обновления', 'Check for updates'),
+      click: () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send(MENU_CHECK_UPDATES);
+        }
+      },
+    },
+    { type: 'separator' },
+    {
+      label: t('Сворачивать в трей при закрытии', 'Close to tray'),
+      type: 'checkbox',
+      checked: settings.closeToTray === true,
+      click: (item) => updateDesktopSettings({ closeToTray: item.checked === true }),
+    },
+    {
+      label: t('Запускать при входе в Windows', 'Start with Windows'),
+      type: 'checkbox',
+      checked: settings.startAtLogin === true,
+      click: (item) => updateDesktopSettings({ startAtLogin: item.checked === true }),
+    },
+    { type: 'separator' },
+    {
+      label: t('Выход', 'Exit'),
+      click: () => {
+        isQuitting = true;
+        app.quit();
+      },
+    },
+  ]);
+  tray.setContextMenu(menu);
+}
+
+function createTray() {
+  if (tray && !tray.isDestroyed()) return;
+  const source = iconPath();
+  if (!source) return;
+  try {
+    const image = nativeImage.createFromPath(source);
+    if (image.isEmpty()) return;
+    const trayImage = image.resize({ width: 16, height: 16 });
+    tray = new Tray(trayImage.isEmpty() ? image : trayImage);
+    tray.setToolTip(APP_NAME);
+    rebuildTrayMenu();
+    tray.on('click', focusMainWindow);
+    tray.on('double-click', focusMainWindow);
+  } catch {
+    tray = null;
+  }
+}
+
+function updateDesktopSettings(patch) {
+  desktopSettings = saveDesktopSettingsFile(desktopSettingsPath(), patch && typeof patch === 'object' ? patch : {});
+  applyLoginItemSettings(desktopSettings);
+  rebuildTrayMenu();
+  return desktopSettings;
+}
+
+/* ------------------------------------------------------------------ */
+/* Wake Lock: экран не гаснет во время активной тренировки            */
+/* ------------------------------------------------------------------ */
+
+function stopWakeLockBlocker() {
+  if (wakeLockBlockerId !== null) {
+    try {
+      if (powerSaveBlocker.isStarted(wakeLockBlockerId)) powerSaveBlocker.stop(wakeLockBlockerId);
+    } catch {
+      /* ignore */
+    }
+    wakeLockBlockerId = null;
+  }
+  return false;
+}
+
+function startWakeLockBlocker() {
+  try {
+    if (wakeLockBlockerId !== null && powerSaveBlocker.isStarted(wakeLockBlockerId)) return true;
+    wakeLockBlockerId = powerSaveBlocker.start('prevent-display-sleep');
+    return powerSaveBlocker.isStarted(wakeLockBlockerId);
+  } catch {
+    wakeLockBlockerId = null;
+    return false;
+  }
+}
+
+/** Держим блокировку сна, только пока окно видимо и тренировка активна. */
+function syncWakeLockBlocker() {
+  const visible = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible());
+  if (wakeLockWanted && visible) return startWakeLockBlocker();
+  return stopWakeLockBlocker();
+}
+
+function setWakeLock(active) {
+  wakeLockWanted = active === true;
+  return syncWakeLockBlocker();
+}
+
+function resetWakeLockState() {
+  wakeLockWanted = false;
+  stopWakeLockBlocker();
+}
+
+/* ------------------------------------------------------------------ */
 /* Уведомления и отложенные/повторяющиеся напоминания                  */
 /* ------------------------------------------------------------------ */
 
@@ -355,13 +518,38 @@ function clearScheduled(id) {
   scheduledNotifications.delete(id);
 }
 
+function persistReminders() {
+  const entries = [];
+  for (const [id, entry] of scheduledNotifications) {
+    if (entry.kind === 'once') {
+      entries.push({
+        id,
+        kind: 'once',
+        title: entry.title,
+        body: entry.body,
+        atMs: entry.atMs,
+        createdAt: entry.createdAt,
+      });
+    } else if (entry.kind === 'recurring') {
+      entries.push({
+        id,
+        kind: 'recurring',
+        title: entry.title,
+        body: entry.body,
+        ...entry.spec,
+        createdAt: entry.createdAt,
+      });
+    }
+  }
+  saveReminderEntries(remindersStorePath(), entries);
+}
+
 function armAt(id, atMs, onFire) {
   const entry = scheduledNotifications.get(id);
   if (!entry) return;
   if (entry.timer) clearTimeout(entry.timer);
   const remaining = atMs - Date.now();
   if (remaining <= 0) {
-    scheduledNotifications.delete(id);
     try {
       onFire();
     } catch {
@@ -372,23 +560,47 @@ function armAt(id, atMs, onFire) {
   entry.timer = setTimeout(() => armAt(id, atMs, onFire), Math.min(remaining, MAX_TIMER_DELAY));
 }
 
+function armRecurring(id, atMs) {
+  const current = scheduledNotifications.get(id);
+  if (!current || current.kind !== 'recurring') return;
+  armAt(id, atMs, () => {
+    const live = scheduledNotifications.get(id);
+    if (!live || live.kind !== 'recurring') return;
+    showNotification(live.title, live.body);
+    const next = nextOccurrence(Date.now(), live.spec);
+    if (next) armRecurring(id, next);
+  });
+}
+
 function scheduleOneShot(id, title, body, atMs) {
   if (!Number.isInteger(id) || id < 0) return false;
   if (!Number.isFinite(atMs)) return false;
-  clearScheduled(id);
   const now = Date.now();
   if (atMs <= now) return false;
   const safeTitle = cleanText(title, 200) || APP_NAME;
   const safeBody = cleanText(body, 1000);
-  scheduledNotifications.set(id, { timer: null, kind: 'once' });
-  armAt(id, atMs, () => showNotification(safeTitle, safeBody));
+  clearScheduled(id);
+  scheduledNotifications.set(id, {
+    timer: null,
+    kind: 'once',
+    title: safeTitle,
+    body: safeBody,
+    atMs,
+    createdAt: now,
+  });
+  armAt(id, atMs, () => {
+    const live = scheduledNotifications.get(id);
+    if (live && live.kind === 'once') scheduledNotifications.delete(id);
+    showNotification(safeTitle, safeBody);
+    persistReminders();
+  });
+  persistReminders();
   return true;
 }
 
 function scheduleRecurring(id, spec) {
   if (!Number.isInteger(id) || id < 0) return false;
   if (spec?.repeat !== 'daily' && spec?.repeat !== 'weekly') return false;
-  clearScheduled(id);
   const title = cleanText(spec.title, 200) || APP_NAME;
   const body = cleanText(spec.body, 1000);
   const baseSpec = {
@@ -399,22 +611,65 @@ function scheduleRecurring(id, spec) {
   };
   const firstAt = nextOccurrence(Date.now(), baseSpec);
   if (!firstAt) return false;
-  const armRecurring = (atMs) => {
-    const current = scheduledNotifications.get(id);
-    if (!current) return;
-    armAt(id, atMs, () => {
-      showNotification(title, body);
-      // Повторяющееся напоминание не удалено при выстреле — переносим на следующий срок.
-      if (scheduledNotifications.get(id) === undefined) {
-        scheduledNotifications.set(id, { timer: null, kind: 'recurring', spec: baseSpec });
-      }
-      const next = nextOccurrence(Date.now(), baseSpec);
-      if (next) armRecurring(next);
-    });
-  };
-  scheduledNotifications.set(id, { timer: null, kind: 'recurring', spec: baseSpec });
-  armRecurring(firstAt);
+  clearScheduled(id);
+  scheduledNotifications.set(id, {
+    timer: null,
+    kind: 'recurring',
+    title,
+    body,
+    spec: baseSpec,
+    createdAt: Date.now(),
+  });
+  armRecurring(id, firstAt);
+  persistReminders();
   return true;
+}
+
+function restorePersistedReminders() {
+  const entries = loadReminderEntries(remindersStorePath());
+  if (!entries.length) return;
+  const plan = planReminderRestore(entries, Date.now(), nextOccurrence);
+  for (const item of plan.recurring) {
+    if (!Number.isInteger(item.id) || item.id < 0) continue;
+    const title = cleanText(item.title, 200) || APP_NAME;
+    const body = cleanText(item.body, 1000);
+    const baseSpec = {
+      repeat: item.repeat,
+      hour: item.hour,
+      minute: item.minute,
+      weekday: item.weekday,
+    };
+    scheduledNotifications.set(item.id, {
+      timer: null,
+      kind: 'recurring',
+      title,
+      body,
+      spec: baseSpec,
+      createdAt: Number.isFinite(item.createdAt) ? item.createdAt : Date.now(),
+    });
+    armRecurring(item.id, item.nextAt);
+  }
+  for (const item of plan.once) {
+    if (!Number.isInteger(item.id) || item.id < 0) continue;
+    const title = cleanText(item.title, 200) || APP_NAME;
+    const body = cleanText(item.body, 1000);
+    scheduledNotifications.set(item.id, {
+      timer: null,
+      kind: 'once',
+      title,
+      body,
+      atMs: item.fireAt,
+      createdAt: Number.isFinite(item.createdAt) ? item.createdAt : Date.now(),
+    });
+    armAt(item.id, item.fireAt, () => {
+      const live = scheduledNotifications.get(item.id);
+      if (live && live.kind === 'once') scheduledNotifications.delete(item.id);
+      showNotification(title, body);
+      persistReminders();
+    });
+  }
+  // Убираем с диска истёкшие/битые записи, оставляя актуальные.
+  persistReminders();
 }
 
 /* ------------------------------------------------------------------ */
@@ -513,8 +768,13 @@ function registerIpc() {
       const id = Number(rawId);
       if (Number.isInteger(id)) clearScheduled(id);
     }
+    persistReminders();
     return true;
   });
+
+  ipcMain.handle('he:get-desktop-settings', () => getDesktopSettings());
+  ipcMain.handle('he:set-desktop-settings', (_event, patch) => updateDesktopSettings(patch));
+  ipcMain.handle('he:set-wake-lock', (_event, payload) => setWakeLock(payload?.active === true));
 
   ipcMain.handle('he:print-html', async (_event, payload) => {
     const html = typeof payload?.html === 'string' ? payload.html : '';
@@ -597,7 +857,9 @@ function registerIpc() {
 
   ipcMain.handle('he:download-update', async (event, payload) => {
     const url = typeof payload?.url === 'string' ? payload.url.trim() : '';
-    if (!/^https:\/\//i.test(url)) return { ok: false, error: 'Разрешены только https-ссылки' };
+    if (!isAllowedUpdateUrl(url)) {
+      return { ok: false, error: 'Разрешены только установщики Health Engine из GitHub Releases' };
+    }
     if (!app.isPackaged) {
       try {
         await shell.openExternal(url);
@@ -612,6 +874,14 @@ function registerIpc() {
       const response = await net.fetch(url, { redirect: 'follow' });
       if (!response.ok || !response.body) {
         return { ok: false, error: `Сервер обновлений ответил HTTP ${response.status}` };
+      }
+      try {
+        const finalUrl = new URL(response.url || url);
+        if (finalUrl.protocol !== 'https:' || !isAllowedReleaseAssetHost(finalUrl.hostname)) {
+          return { ok: false, error: 'Редирект обновления на недоверенный хост отклонён' };
+        }
+      } catch {
+        return { ok: false, error: 'Некорректный адрес обновления' };
       }
       const total = Number(response.headers.get('content-length') || 0);
       let rawName = 'HealthEngine-Setup.exe';
@@ -684,6 +954,7 @@ function registerIpc() {
       if (openError) return { ok: false, error: openError };
       // Установщик должен заменить файлы приложения — закрываемся после его запуска.
       setTimeout(() => {
+        isQuitting = true;
         try {
           if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
         } catch {
@@ -853,6 +1124,27 @@ function openExternalSafe(url) {
   return true;
 }
 
+/** Ссылка на обновление — только установщик Health Engine из GitHub Releases. */
+function isAllowedUpdateUrl(raw) {
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:' || url.hostname !== 'github.com') return false;
+    if (!url.pathname.startsWith('/thodstein/BodyBuildHealth/releases/download/')) return false;
+    const base = path.posix.basename(url.pathname);
+    return /^HealthEngine-Setup-[A-Za-z0-9._-]+\.exe$/i.test(base);
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedReleaseAssetHost(hostname) {
+  return (
+    hostname === 'github.com' ||
+    hostname === 'objects.githubusercontent.com' ||
+    hostname.endsWith('.githubusercontent.com')
+  );
+}
+
 function configureSession() {
   const allowedPermissions = new Set(['notifications', 'media', 'fullscreen', 'clipboard-read']);
   session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
@@ -905,12 +1197,49 @@ function createWindow() {
   mainWindow.on('move', scheduleSave);
   mainWindow.on('maximize', scheduleSave);
   mainWindow.on('unmaximize', scheduleSave);
-  mainWindow.on('close', () => saveWindowState(mainWindow));
+  mainWindow.on('close', (event) => {
+    saveWindowState(mainWindow);
+    if (!isQuitting && getDesktopSettings().closeToTray === true && tray && !tray.isDestroyed()) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
   mainWindow.once('ready-to-show', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    // Автозапуск при входе в Windows: стартуем свёрнутыми в трей.
+    if (startedFromAutostart && getDesktopSettings().closeToTray === true && tray && !tray.isDestroyed()) return;
+    mainWindow.show();
   });
 
   const wc = mainWindow.webContents;
+  wc.on('destroyed', () => {
+    resetWakeLockState();
+  });
+  const notifyWindowVisibility = (state) => {
+    try {
+      if (!wc.isDestroyed()) wc.send('he:window-visibility', state);
+    } catch {
+      /* окно уже закрывается */
+    }
+  };
+  // backgroundThrottling:false держит visibilityState='visible' даже в трее,
+  // поэтому о скрытии/возврате окна сообщаем из main-процесса.
+  mainWindow.on('hide', () => {
+    syncWakeLockBlocker();
+    notifyWindowVisibility('hidden');
+  });
+  mainWindow.on('minimize', () => {
+    syncWakeLockBlocker();
+    notifyWindowVisibility('hidden');
+  });
+  mainWindow.on('show', () => {
+    syncWakeLockBlocker();
+    notifyWindowVisibility('visible');
+  });
+  mainWindow.on('restore', () => {
+    syncWakeLockBlocker();
+    notifyWindowVisibility('visible');
+  });
   wc.setWindowOpenHandler(({ url }) => {
     const target = String(url || '');
     if (target === '' || target === 'about:blank' || target.startsWith(`${APP_ORIGIN}/`) || target === APP_ORIGIN) {
@@ -952,13 +1281,20 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', focusMainWindow);
+  app.on('before-quit', () => {
+    isQuitting = true;
+  });
 
   app.whenReady().then(async () => {
     protocol.handle(APP_SCHEME, serveAppProtocol);
     configureSession();
     registerIpc();
     buildMenu();
+    desktopSettings = loadDesktopSettingsFile(desktopSettingsPath());
+    applyLoginItemSettings(desktopSettings);
+    createTray();
     createWindow();
+    restorePersistedReminders();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -966,7 +1302,6 @@ if (!gotLock) {
   });
 
   app.on('window-all-closed', () => {
-    for (const id of Array.from(scheduledNotifications.keys())) clearScheduled(id);
     if (process.platform !== 'darwin') app.quit();
   });
 }

@@ -29,6 +29,8 @@ module.exports = {
     'desktop/main.cjs',
     'desktop/preload.cjs',
     'desktop/schedule.cjs',
+    'desktop/reminder-store.cjs',
+    'desktop/desktop-settings.cjs',
     'desktop/build/icon.png',
     'package.json',
     '!node_modules/**/*',
