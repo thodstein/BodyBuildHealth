@@ -298,14 +298,23 @@ export function searchAddableExercisesSS(
   if (!q) return ADDABLE_CATALOG.slice(0, max).map((entry) => toAddableOptionSS(entry, ctx));
   const tokens = q.split(' ').filter(Boolean);
   if (tokens.length === 0) return ADDABLE_CATALOG.slice(0, max).map((entry) => toAddableOptionSS(entry, ctx));
-  const out: AddableExerciseOptionSS[] = [];
-  for (const entry of ADDABLE_CATALOG) {
-    if (tokens.every((t) => entry.hay.includes(t))) {
-      out.push(toAddableOptionSS(entry, ctx));
-      if (out.length >= max) break;
-    }
+  // 2026-12-27: среди совпадений сначала точные id/имя и префиксы, затем подстроки —
+  // иначе на 159 упражнениях запрос «snatch» терял само упражнение snatch за списком *_snatch (лимит 12).
+  const ranked: Array<{ entry: (typeof ADDABLE_CATALOG)[number]; rank: number; order: number }> = [];
+  for (let i = 0; i < ADDABLE_CATALOG.length; i++) {
+    const entry = ADDABLE_CATALOG[i];
+    if (!tokens.every((t) => entry.hay.includes(t))) continue;
+    const idSpace = entry.id.replace(/_/g, ' ');
+    const nameNorm = normalizeSearchTextSS(entry.name);
+    let rank = 4;
+    if (entry.id === q || idSpace === q || nameNorm === q) rank = 0;
+    else if (entry.id.startsWith(q) || idSpace.startsWith(q)) rank = 1;
+    else if (nameNorm.startsWith(q)) rank = 2;
+    else if (entry.hay.startsWith(q)) rank = 3;
+    ranked.push({ entry, rank, order: i });
   }
-  return out;
+  ranked.sort((a, b) => a.rank - b.rank || a.order - b.order);
+  return ranked.slice(0, max).map(({ entry }) => toAddableOptionSS(entry, ctx));
 }
 
 /**
