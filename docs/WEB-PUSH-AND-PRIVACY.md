@@ -134,11 +134,14 @@ APK получает фоновые напоминания через систе
    `android-apk.yml`, `ios-build.yml`, `windows-build.yml` пробрасывают
    `VITE_WEB_PUSH_PUBLIC_KEY: ${{ vars.VITE_WEB_PUSH_PUBLIC_KEY }}` и
    `VITE_PROFILE_PRIVACY_SERVER: '1'` в build-шаги. `.vercelignore` дополнен
-   whitelist скриптов сборки (`he-verify.mjs`, `sync-exercise-media.mjs`,
+   whitelist скриптов/доков сборки (`he-verify.mjs`, `sync-exercise-media.mjs`,
    `build-exercise-media-data.mjs`, `sync-exercise-catalog-media.mjs`,
-   `build-exercise-catalog-media-data.mjs`, `build-biomechanics-talktofit.mjs`) —
-   без этого Vercel-деплой падал в `postinstall` на `scripts/he-verify.mjs`
-   (файл исключался `scripts/*`).
+   `build-exercise-catalog-media-data.mjs`, `build-biomechanics-talktofit.mjs`,
+   `FORMAT.md`/`PROVENANCE.md` talktofit), а `vercel-build` heap поднят до 6144:
+   сборка проходит postinstall/media/talktofit и доходит до `vite build`, но
+   падает OOM контейнера Vercel (`SIGKILL`; ограничение build-машины/размера
+   бандла, локальный `npm run build` с 8192 проходит). Env уже заданы и
+   применятся при успешной сборке Vercel.
 7. **Трафик web push:** `syncWebPushJobs` (`src/core/web-push.ts`)
    дедуплицирует идентичный payload: подпись `clean` в
    `he_web_push_sync_sig_v1`, окно 1 минута, scope по token+endpoint+URL;
