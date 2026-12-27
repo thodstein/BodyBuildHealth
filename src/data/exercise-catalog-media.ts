@@ -146,6 +146,26 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     attribution:
       'Bilibili: «Banded Hip Distraction» — 干啥啥不行学啥啥不会 (реальный фрагмент 41–48.0 с, без звука; атрибуция и watermark/логотип источника сохранены)',
   },
+  'clip/batwing_row_bili.mp4': {
+    bytes: 464329,
+    sha256: '6df608b3c0c3fcd5912454b0b543da85ea748aa2a4dc4234501f663466c907fd',
+    kind: 'clip',
+    width: 1280,
+    height: 720,
+    durationSec: 10.59,
+    attribution:
+      'Bilibili: «上斜板哑铃划船 Chest Supported Incline Dumbbell Row» — 春红体能教练; watermark OPEX Exercise Library (реальный фрагмент 0.6–11.2 с, без звука; атрибуция и watermark/логотип источника сохранены)',
+  },
+  'clip/bear_complex_bili.mp4': {
+    bytes: 1994099,
+    sha256: '592a6bb4a080e41e5bceae32fc32e13afc456dc169619070237739e6121e9c37',
+    kind: 'clip',
+    width: 1280,
+    height: 720,
+    durationSec: 10.01,
+    attribution:
+      'Bilibili: «4种杠铃复合训练 增肌燃脂皆可用 | 中文字幕 | MikeRashid | DYGREAT» — DYGREAT; watermark DYGREAT (реальный фрагмент 338–348 с, без звука; атрибуция и watermark/логотип источника сохранены)',
+  },
   'clip/behind_neck_jerk_ok.mp4': {
     bytes: 1692582,
     sha256: 'bbd4c6b360342d07c4294f74bc33a9521f2a0b636e8dde3b2fb2597f1f5a3661',
@@ -155,6 +175,16 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     durationSec: 8,
     attribution:
       'OK.ru: «толчок из-за головы 55 на 3 раза» (реальный фрагмент 8–16 с, без звука; атрибуция и watermark/логотип источника сохранены)',
+  },
+  'clip/bent_arm_pullover_bili.mp4': {
+    bytes: 701433,
+    sha256: 'e65ce87d3c5af03d6d39ff4b0dbc0a5c1344166ebd3e05fc5c51ff257a95e388',
+    kind: 'clip',
+    width: 852,
+    height: 480,
+    durationSec: 8.96,
+    attribution:
+      'Bilibili: «哑铃仰卧屈臂上拉» — 教练陈小超 (реальный фрагмент 13.5–22.5 с, без звука; атрибуция и watermark/логотип источника сохранены)',
   },
   'clip/bridge_walkout_bili.mp4': {
     bytes: 800237,
@@ -205,6 +235,16 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     durationSec: 8,
     attribution:
       'Bilibili: «现役国服第一，历史国服第一，马戏团哑铃上举» (реальный фрагмент 25–33 с, без звука; атрибуция и watermark/логотип источника сохранены)',
+  },
+  'clip/clean_segment_bili.mp4': {
+    bytes: 375659,
+    sha256: '051e8768eb92d0b70244d79b13e9d9a1ae86f6670cf143fa5c807a434e8fc924',
+    kind: 'clip',
+    width: 1280,
+    height: 720,
+    durationSec: 7.77,
+    attribution:
+      'Bilibili: «翻站、实力翻站、翻站组合、三阶段翻站-教学视频» — 大力士终结版; watermark CrossFit 中国 (реальный фрагмент 93.2–101 с, без звука; атрибуция и watermark/логотип источника сохранены)',
   },
   'clip/clean_volume_pull_rt.mp4': {
     bytes: 522037,
@@ -356,6 +396,16 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     attribution:
       'OK.ru: «Рывок от бёдер .работа на технику.» (реальный фрагмент 42–50 с, без звука; атрибуция и watermark/логотип источника сохранены)',
   },
+  'clip/hollow_rock_bili.mp4': {
+    bytes: 184224,
+    sha256: '60794a6da78918e640c662d78a6c41d3ae6f6348b76f2362870e53324b5eeb00',
+    kind: 'clip',
+    width: 852,
+    height: 480,
+    durationSec: 8,
+    attribution:
+      'Bilibili: «crossfit官方动作分解 自制字幕38 hollow rock» — 嬉皮笑恋; watermark CrossFit (реальный фрагмент 19–27 с, без звука; атрибуция и watermark/логотип источника сохранены)',
+  },
   'clip/jerk_support_bili.mp4': {
     bytes: 2905746,
     sha256: '1ef01e9449eeda3df064cb998a79e56616c2b2fb0f4129c6d1a999989ed4aa3f',
@@ -395,6 +445,26 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     durationSec: 9.08,
     attribution:
       "VK Video: «2010 Keg Toss- Mikhail Koklyaev - World's Strongest Man» — Gevorg Vardanyan (VK Video) (реальный фрагмент 56.0–65.05 с, без звука; атрибуция сохранена)",
+  },
+  'clip/kroc_row_bili.mp4': {
+    bytes: 828403,
+    sha256: '95a844cd04d0ea4fc7bddbf02d0a8479aef432cb37457f0e77d3d0560f8960f0',
+    kind: 'clip',
+    width: 1280,
+    height: 720,
+    durationSec: 6.01,
+    attribution:
+      'Bilibili: «【Bodybuilding.com】Kroc划船发明者教你练背» — --XHJ--; watermark Bodybuilding.com (реальный фрагмент 628–634 с, без звука; атрибуция и watermark/логотип источника сохранены)',
+  },
+  'clip/l_sit_rings_bili.mp4': {
+    bytes: 1306145,
+    sha256: 'e9124ea0c06ffdc65c39a217172c129d788f6748a8aa389c19ad314ed055ca3c',
+    kind: 'clip',
+    width: 720,
+    height: 1280,
+    durationSec: 9,
+    attribution:
+      'Bilibili: «吊环L支撑。吊环锻炼核心力量！» — 健身的美发师Edward (реальный фрагмент 4–13 с, без звука; атрибуция и watermark/логотип источника сохранены)',
   },
   'clip/leg_press_high_rt.mp4': {
     bytes: 935111,
@@ -863,15 +933,6 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     durationSec: 2,
     attribution: 'JEFIT — jefit.com (exercise 34; © JEFIT; personal use; без watermark)',
   },
-  'jefit/90.gif': {
-    bytes: 183554,
-    sha256: 'c57ab0e1caa1d378715af17b441b62ce6462bc208e53a011aba5eb33095cdba6',
-    kind: 'jefit',
-    width: 960,
-    height: 540,
-    durationSec: 2,
-    attribution: 'JEFIT — jefit.com (exercise 90; © JEFIT; personal use; без watermark)',
-  },
   'jefit/912.gif': {
     bytes: 212355,
     sha256: 'c8d2889756efe39da0596809f0d4402146322b07bcb74926144979673bce9d45',
@@ -1329,6 +1390,15 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     width: 1280,
     height: 720,
     durationSec: 14.35,
+    attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
+  },
+  'musclewiki/plate-weighted-chin-ups-front.mp4': {
+    bytes: 664857,
+    sha256: 'be454628071aa8416e94a81f2091b8e248a75b8b172071a68fe807afe7a2e7e8',
+    kind: 'musclewiki',
+    width: 1280,
+    height: 720,
+    durationSec: 8.72,
     attribution: 'MuscleWiki — musclewiki.com (© MuscleWiki; watermark MUSCLEWIKI; personal use)',
   },
   'musclewiki/recovery-wrist-supinations-pronations-side.mp4': {
@@ -4806,16 +4876,6 @@ export const EXERCISE_CATALOG_MEDIA_ASSET_METADATA: Record<string, CatalogExerci
     attribution:
       'TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)',
   },
-  'talktofit/barbell-clean-and-press.mp4': {
-    bytes: 333887,
-    sha256: '1f1d7b3ba99562015193e6cb7f09e2e454e55d7b9338eb1cfe721e327b21426c',
-    kind: 'talktofit',
-    width: 720,
-    height: 720,
-    durationSec: 7.47,
-    attribution:
-      'TalkToFit 3D Exercises (MIT) — cihataykas/talktofit-3d-exercises, 3D-анимация 720×720 (локальный рендер)',
-  },
   'talktofit/barbell-close-grip-bench-press.mp4': {
     bytes: 110773,
     sha256: 'd2e8412cf6aba2298778df3762c27ba4bbc5883add65231160fd4198f8d42202',
@@ -7026,14 +7086,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     video: 'musclewiki/band-mini-band-squat-front.mp4',
   },
   battle_ropes: { kind: 'talktofit', ref: 'battle-ropes', video: 'talktofit/battle-ropes.mp4' },
-  batwing_row: {
-    kind: 'talktofit',
-    ref: 'seal-row',
-    video: 'talktofit/seal-row.mp4',
-    variant: true,
-    note: 'seal row лёжа грудью на скамье (у нас наклонная скамья и изометрия вверху)',
-    noteEn: 'seal row chest-supported on flat bench (catalog: incline bench with top isometric)',
-  },
+  batwing_row: { kind: 'clip', ref: 'batwing_row_bili', video: 'clip/batwing_row_bili.mp4' },
   bayesian_curl: { kind: 'talktofit', ref: 'bayesian-curl', video: 'talktofit/bayesian-curl.mp4' },
   bb_biceps_long: { kind: 'talktofit', ref: 'dumbbell-incline-curl', video: 'talktofit/dumbbell-incline-curl.mp4' },
   bb_biceps_short: { kind: 'talktofit', ref: 'ez-bar-preacher-curl', video: 'talktofit/ez-bar-preacher-curl.mp4' },
@@ -7059,14 +7112,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     ref: 'reverse-grip-tricep-pushdown',
     video: 'talktofit/reverse-grip-tricep-pushdown.mp4',
   },
-  bear_complex: {
-    kind: 'talktofit',
-    ref: 'barbell-clean-and-press',
-    video: 'talktofit/barbell-clean-and-press.mp4',
-    variant: true,
-    note: 'взятие на грудь и жим (база; комплекс «Медведь»: становая → взятие → фронт-присед → жим → задний присед → жим)',
-    noteEn: 'clean and press (base; Bear Complex: deadlift → clean → front squat → press → back squat → press)',
-  },
+  bear_complex: { kind: 'clip', ref: 'bear_complex_bili', video: 'clip/bear_complex_bili.mp4' },
   bear_crawl: { kind: 'talktofit', ref: 'bear-crawl', video: 'talktofit/bear-crawl.mp4' },
   behind_neck_jerk: { kind: 'clip', ref: 'behind_neck_jerk_ok', video: 'clip/behind_neck_jerk_ok.mp4' },
   bench_bands: {
@@ -7133,14 +7179,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     ref: 'wide-grip-barbell-bench-press',
     video: 'talktofit/wide-grip-barbell-bench-press.mp4',
   },
-  bent_arm_pullover_delt: {
-    kind: 'talktofit',
-    ref: 'dumbbell-pullover',
-    video: 'talktofit/dumbbell-pullover.mp4',
-    variant: true,
-    note: 'пуловер с гантелью лёжа (база для акцента на согнутые руки/дельты)',
-    noteEn: 'lying dumbbell pullover (base for bent-arm/delt focus)',
-  },
+  bent_arm_pullover_delt: { kind: 'clip', ref: 'bent_arm_pullover_bili', video: 'clip/bent_arm_pullover_bili.mp4' },
   bird_dog: { kind: 'photos', ref: 'Bird_Dog', photos: ['photos/bird_dog/0.webp', 'photos/bird_dog/1.webp'] },
   block_clean: {
     kind: 'photos',
@@ -7337,12 +7376,9 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
   },
   chinup: { kind: 'namnq', ref: 'chin-up', video: 'namnq/chin-up.mp4' },
   chinup_weighted: {
-    kind: 'talktofit',
-    ref: 'weighted-pull-ups',
-    video: 'talktofit/weighted-pull-ups.mp4',
-    variant: true,
-    note: 'подтягивания с весом прямым хватом (у нас обратный)',
-    noteEn: 'weighted pull-ups with overhand grip (catalog: reverse/chin-up grip)',
+    kind: 'musclewiki',
+    ref: 'plate-weighted-chin-ups-front',
+    video: 'musclewiki/plate-weighted-chin-ups-front.mp4',
   },
   circus_db_medley: {
     kind: 'clip',
@@ -7380,14 +7416,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
   },
   clean_pull: { kind: 'photos', ref: 'Clean_Pull', photos: ['photos/clean_pull/0.webp', 'photos/clean_pull/1.webp'] },
   clean_pull_v2: { kind: 'brick', ref: 'barbell-clean-pull', video: 'brick/barbell-clean-pull.mp4' },
-  clean_segment: {
-    kind: 'talktofit',
-    ref: 'hang-clean',
-    video: 'talktofit/hang-clean.mp4',
-    variant: true,
-    note: 'взятие с виса (база; у нас сегментное взятие с паузами)',
-    noteEn: 'hang clean (base; catalog: segment clean with pauses)',
-  },
+  clean_segment: { kind: 'clip', ref: 'clean_segment_bili', video: 'clip/clean_segment_bili.mp4' },
   clean_shrug: {
     kind: 'photos',
     ref: 'Clean_Shrug',
@@ -7817,14 +7846,7 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     video: 'talktofit/single-leg-glute-bridge.mp4',
   },
   hollow_body_hold: { kind: 'talktofit', ref: 'hollow-body-hold', video: 'talktofit/hollow-body-hold.mp4' },
-  hollow_rock: {
-    kind: 'talktofit',
-    ref: 'hollow-body-hold',
-    video: 'talktofit/hollow-body-hold.mp4',
-    variant: true,
-    note: 'статическое удержание «лодочка» (у нас с качанием)',
-    noteEn: 'static hollow body hold (catalog: rocking)',
-  },
+  hollow_rock: { kind: 'clip', ref: 'hollow_rock_bili', video: 'clip/hollow_rock_bili.mp4' },
   hub_pinch: { kind: 'brick', ref: 'plate-pinch-hold', video: 'brick/plate-pinch-hold.mp4' },
   husafell_carry: {
     kind: 'brick',
@@ -7981,22 +8003,14 @@ export const EXERCISE_CATALOG_MEDIA_MAP: Record<string, CatalogExerciseMediaRef>
     noteEn: '576x720 (source below 720p)',
   },
   knee_raise: { kind: 'talktofit', ref: 'hanging-knee-raises', video: 'talktofit/hanging-knee-raises.mp4' },
-  kroc_row: {
-    kind: 'jefit',
-    ref: '90',
-    image: 'jefit/90.gif',
-    variant: true,
-    note: 'тяга гантели одной рукой с опорой на скамью (база для тяги Крока; без читинга)',
-    noteEn: 'single-arm dumbbell row supported on bench (base for Kroc row; no cheating)',
-  },
+  kroc_row: { kind: 'clip', ref: 'kroc_row_bili', video: 'clip/kroc_row_bili.mp4' },
   l_sit: { kind: 'talktofit', ref: 'l-sit-hold-parallel-bars', video: 'talktofit/l-sit-hold-parallel-bars.mp4' },
   l_sit_rings: {
-    kind: 'talktofit',
-    ref: 'l-sit-hold-parallel-bars',
-    video: 'talktofit/l-sit-hold-parallel-bars.mp4',
-    variant: true,
-    note: 'L-сит на брусьях (у нас кольца)',
-    noteEn: 'L-sit on parallel bars (catalog: rings)',
+    kind: 'clip',
+    ref: 'l_sit_rings_bili',
+    video: 'clip/l_sit_rings_bili.mp4',
+    note: 'вертикальное видео 720×1280',
+    noteEn: 'vertical video 720x1280',
   },
   landmine_180: {
     kind: 'photos',

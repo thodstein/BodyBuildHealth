@@ -157,9 +157,9 @@ describe('exercise-catalog-media: медиа основного каталога
     }
   });
 
-  it('MuscleWiki: 53 видео ≥1280×720, watermark MUSCLEWIKI в атрибуции, все файлы используются', () => {
+  it('MuscleWiki: 54 видео ≥1280×720, watermark MUSCLEWIKI в атрибуции, все файлы используются', () => {
     const exercises = Object.entries(EXERCISE_CATALOG_MEDIA_MAP).filter(([, r]) => r.kind === 'musclewiki');
-    expect(exercises.length).toBe(53);
+    expect(exercises.length).toBe(54);
     const assets = Object.entries(EXERCISE_CATALOG_MEDIA_ASSET_METADATA).filter(([, m]) => m.kind === 'musclewiki');
     expect(assets.length).toBeGreaterThanOrEqual(40);
     const used = new Set(exercises.map(([, r]) => r.video!));
@@ -197,11 +197,11 @@ describe('exercise-catalog-media: медиа основного каталога
     }
   });
 
-  it('JEFIT: 6 GIF-анимаций 960×540 (4 кадра), подпись JEFIT, GIF-сигнатура на диске', () => {
+  it('JEFIT: 5 GIF-анимаций 960×540 (4 кадра), подпись JEFIT, GIF-сигнатура на диске', () => {
     const exercises = Object.entries(EXERCISE_CATALOG_MEDIA_MAP).filter(([, r]) => r.kind === 'jefit');
-    expect(exercises.length).toBe(6);
+    expect(exercises.length).toBe(5);
     const assets = Object.entries(EXERCISE_CATALOG_MEDIA_ASSET_METADATA).filter(([, m]) => m.kind === 'jefit');
-    expect(assets.length).toBe(6);
+    expect(assets.length).toBe(5);
     for (const [rel, meta] of assets) {
       expect(rel).toMatch(/^jefit\/\d+\.gif$/);
       expect(meta.width).toBe(960);
