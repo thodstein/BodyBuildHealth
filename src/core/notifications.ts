@@ -17,7 +17,8 @@
  */
 import { getProfile } from './profile-manager';
 import { isIsoDate, localIsoDate } from './local-date';
-import { isCapacitorNative } from './app-platform';
+import { isCapacitorNative, isDesktopApp } from './app-platform';
+import { desktopNotify } from './desktop-bridge';
 import { readCoachReminderSettings } from '../engines/coach/coach-reminders.engine';
 import { noteOccurrenceDates } from '../engines/coach/coach-notes.engine';
 
@@ -191,6 +192,12 @@ function mapCapPermission(v: unknown): NotifyPermission {
 }
 
 export async function getNotifyCapability(): Promise<NotifyCapability> {
+  if (isDesktopApp()) {
+    // Windows desktop: Electron Notification + планировщик в main-процессе
+    // (работает, пока приложение запущено, включая свёрнутое окно). Формат
+    // ответа как у native, чтобы общий планировщик использовал каналы id.
+    return { platform: 'native', permission: 'granted', supported: true, background: false };
+  }
   if (isCapacitorNative()) {
     try {
       const { LocalNotifications } = await import('@capacitor/local-notifications');
@@ -222,6 +229,7 @@ export async function getNotifyCapability(): Promise<NotifyCapability> {
 }
 
 export async function requestNotifyPermission(): Promise<NotifyPermission> {
+  if (isDesktopApp()) return 'granted'; // Windows не спрашивает разрешение у приложения
   if (isCapacitorNative()) {
     try {
       const { LocalNotifications } = await import('@capacitor/local-notifications');
@@ -256,6 +264,9 @@ export async function sendTestNotification(
   let permission = cap.permission;
   if (permission !== 'granted') permission = await requestNotifyPermission();
   if (permission !== 'granted') return false;
+  if (isDesktopApp()) {
+    return desktopNotify(title, body);
+  }
   if (cap.platform === 'native') {
     try {
       const { LocalNotifications } = await import('@capacitor/local-notifications');

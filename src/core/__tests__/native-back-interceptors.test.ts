@@ -24,6 +24,7 @@ vi.mock('@capacitor/app', () => ({
 vi.mock('../app-platform', () => ({
   isCapacitorNative: () => true,
   isNativeApp: () => true,
+  isDesktopApp: () => false,
 }));
 
 vi.mock('../telegram', () => ({ hapticImpact: vi.fn() }));
@@ -40,7 +41,7 @@ describe('APK back interceptors', () => {
     const closeSheet = vi.fn(() => true);
     await setupNativeBackButton(globalBack);
     const off = registerBackInterceptor(closeSheet);
-    const cb = listeners.find(l => l.event === 'backButton')!.cb;
+    const cb = listeners.find((l) => l.event === 'backButton')!.cb;
 
     cb();
     expect(closeSheet).toHaveBeenCalledTimes(1);
@@ -54,10 +55,19 @@ describe('APK back interceptors', () => {
 
   it('LIFO: последний зарегистрированный обрабатывает первым', async () => {
     const order: string[] = [];
-    await setupNativeBackButton(() => { order.push('global'); return true; });
-    const offA = registerBackInterceptor(() => { order.push('a'); return true; });
-    const offB = registerBackInterceptor(() => { order.push('b'); return true; });
-    const cb = listeners.find(l => l.event === 'backButton')!.cb;
+    await setupNativeBackButton(() => {
+      order.push('global');
+      return true;
+    });
+    const offA = registerBackInterceptor(() => {
+      order.push('a');
+      return true;
+    });
+    const offB = registerBackInterceptor(() => {
+      order.push('b');
+      return true;
+    });
+    const cb = listeners.find((l) => l.event === 'backButton')!.cb;
 
     cb();
     expect(order).toEqual(['b']);
@@ -73,7 +83,7 @@ describe('APK back interceptors', () => {
     const globalBack = vi.fn(() => true);
     await setupNativeBackButton(globalBack);
     registerBackInterceptor(() => false);
-    const cb = listeners.find(l => l.event === 'backButton')!.cb;
+    const cb = listeners.find((l) => l.event === 'backButton')!.cb;
 
     cb();
     expect(globalBack).toHaveBeenCalledTimes(1);

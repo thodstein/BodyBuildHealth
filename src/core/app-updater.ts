@@ -36,6 +36,9 @@ export interface UpdateRelease {
   /** id ассетов из GitHub REST — для резолва CDN без github.com. */
   apkAssetId?: number;
   bundleAssetId?: number;
+  /** Windows-установщик (.exe) для desktop-версии; есть только у релизов с Windows-сборкой. */
+  windowsUrl?: string;
+  windowsAssetId?: number;
 }
 
 export const UPDATE_STATE_KEY = 'he_app_update_v1';
@@ -139,6 +142,27 @@ export function pickBundleAsset(assets: unknown): UpdateAsset | null {
 
 export function pickBundleAssetUrl(assets: unknown): string | null {
   const asset = pickBundleAsset(assets);
+  return asset ? assetUrl(asset) : null;
+}
+
+/**
+ * Выбор Windows-установщика из ассетов релиза. Приоритет:
+ * NSIS Setup (exe) → любой .exe с windows/x64 в имени → первый .exe.
+ * Portable ZIP/APK/IPA и записи без URL отбрасываются.
+ */
+export function pickWindowsAsset(assets: unknown): UpdateAsset | null {
+  if (!Array.isArray(assets)) return null;
+  const exes = (assets as UpdateAsset[]).filter(
+    (a) => a && /\.exe($|\?)/i.test(a.name || '') && assetUrl(a).length > 0,
+  );
+  if (exes.length === 0) return null;
+  const setup = exes.filter((a) => /setup|installer/i.test(a.name || ''));
+  const win = (setup.length > 0 ? setup : exes).filter((a) => /windows|win32|win64|x64|amd64/i.test(a.name || ''));
+  return win[0] ?? setup[0] ?? exes[0];
+}
+
+export function pickWindowsAssetUrl(assets: unknown): string | null {
+  const asset = pickWindowsAsset(assets);
   return asset ? assetUrl(asset) : null;
 }
 
@@ -300,18 +324,28 @@ export function parseReleasePayload(payload: unknown): UpdateRelease | null {
   const version = parseVersionTag(String(inner.tag_name ?? inner.tag ?? inner.version ?? ''));
   if (!version) return null;
   const explicit = typeof inner.apkUrl === 'string' && inner.apkUrl ? inner.apkUrl : null;
+  const explicitWindows =
+    typeof inner.windowsUrl === 'string'
+      ? inner.windowsUrl
+      : typeof inner.desktopUrl === 'string'
+        ? inner.desktopUrl
+        : null;
   const apkAsset = pickApkAsset(inner.assets);
   const bundleAsset = pickBundleAsset(inner.assets);
+  const windowsAsset = pickWindowsAsset(inner.assets);
   const apkUrl = explicit ?? (apkAsset ? assetUrl(apkAsset) : null);
-  if (!apkUrl) return null;
+  const windowsUrl = explicitWindows ?? (windowsAsset ? assetUrl(windowsAsset) : null);
+  if (!apkUrl && !windowsUrl) return null;
   const notes = String(inner.body ?? inner.notes ?? inner.markdown ?? '').slice(0, 2000);
   return {
     version,
-    apkUrl,
+    apkUrl: apkUrl ?? '',
     bundleUrl: bundleAsset ? assetUrl(bundleAsset) : null,
     notes,
     ...(apkAsset && typeof apkAsset.id === 'number' ? { apkAssetId: apkAsset.id } : {}),
     ...(bundleAsset && typeof bundleAsset.id === 'number' ? { bundleAssetId: bundleAsset.id } : {}),
+    ...(windowsUrl ? { windowsUrl } : {}),
+    ...(windowsAsset && typeof windowsAsset.id === 'number' ? { windowsAssetId: windowsAsset.id } : {}),
   };
 }
 

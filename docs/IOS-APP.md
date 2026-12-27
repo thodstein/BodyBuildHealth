@@ -26,8 +26,13 @@ GitHub → **Actions** → **ios-build** → **Run workflow**:
 `…-ios-unsigned.ipa`) + `he-ios-dsyms` для символизации крашей. Пуш тега `v*`
 собирает iOS автоматически и сам прикладывает IPA к релизу.
 
-Шаг `Verify IPA payload` проверяет, что внутри IPA версия совпадает с тегом —
-несовпадение роняет сборку, а не уезжает молча в App Store Connect.
+Шаг `Verify IPA payload` проверяет, что внутри IPA bundle id и версия совпадают
+с тегом — несовпадение роняет сборку, а не уезжает молча в App Store Connect.
+Для подписанной сборки шаг `Verify signed IPA` дополнительно проверяет
+`codesign --verify --deep --strict`, `TeamIdentifier`, authority (Apple
+Distribution/Development), `application-identifier`, HealthKit-entitlement и
+совпадение встроенного профиля с импортированным (UUID/имя). Без зелёной
+проверки подписи IPA не публикуется.
 
 ## 2. Без секретов Apple — неподписанный IPA
 
@@ -73,14 +78,36 @@ Actions**:
 Как получить:
 
 - **App ID**: developer.apple.com → Identifiers → `com.healthengine.app`.
-- **Сертификат**: Certificates → `+` → Apple Distribution → скачать `.cer`,
-  импортировать в Keychain Access (Mac), экспортировать как `.p12` с паролем.
+  Включите capability **HealthKit** (приложение читает HRV/пульс/сон/шаги/вес
+  через `@capgo/capacitor-health`; без capability codesign/профиль не примут
+  entitlement `com.apple.developer.healthkit`).
+- **Сертификат**: Certificates → `+` → Apple Distribution (или Apple Development
+  для `debugging`) → скачать `.cer`, импортировать в Keychain Access (Mac),
+  экспортировать как `.p12` с паролем.
 - **Профиль**: Profiles → `+` → тип (App Store / Ad Hoc / Development) → этот
-  App ID и сертификат → скачать `.mobileprovision`.
+  App ID (с HealthKit) и сертификат → скачать `.mobileprovision`.
 - **base64**:
   - macOS: `base64 -i certificate.p12 | pbcopy`
   - Windows PowerShell:
     `[Convert]::ToBase64String([IO.File]::ReadAllBytes("certificate.p12")) | Set-Clipboard`
+
+Workflow (`Import signing certificate + profile`) до импорта проверяет, что
+профиль выпущен для `com.healthengine.app`, его TeamIdentifier совпадает с
+`IOS_TEAM_ID`, а в Entitlements есть `com.apple.developer.healthkit`; затем
+находит точное имя identity из `.p12` (`Apple Distribution: …` / `Apple
+Development: …`). Секреты подписи должны быть заданы все четыре
+(`IOS_CERTIFICATE_BASE64`, `IOS_CERTIFICATE_PASSWORD`,
+`IOS_PROVISIONING_PROFILE_BASE64`, `IOS_TEAM_ID`): частично заданные секреты
+роняют шаг `Detect signing mode` с понятной ошибкой, а не дают молча
+неподписанный IPA. HealthKit-описания (`NSHealthShareUsageDescription`,
+`NSHealthUpdateUsageDescription`) лежат в `ios/App/App/Info.plist`, сам
+entitlement — в `ios/App/App/App.entitlements`
+(`CODE_SIGN_ENTITLEMENTS` в `project.pbxproj`, Debug и Release); шаг
+`Verify HealthKit entitlement and usage descriptions` проверяет это до сборки.
+
+`ExportOptions.plist` собирается с `signingStyle=manual`,
+`manageAppVersionAndBuildNumber=false` (Xcode не переписывает `CFBundleVersion`
+вопреки тегу) и `destination=export`.
 
 `export_method` при подписанной сборке:
 
@@ -144,6 +171,11 @@ open App.xcworkspace       # Xcode: схема App → Product → Archive
 - **Push.** В проекте нет `aps-environment` entitlement и ключа APNs. Без них
   `PushNotifications` не получит токен — нужен Apple Developer + capability
   «Push Notifications» в `project.pbxproj` и профиль с push.
+- **HealthKit.** Включён в entitlements ради `@capgo/capacitor-health`;
+  подписанный профиль обязан включать HealthKit (workflow проверяет это заранее).
+  Внешний блокер: без секретов Apple (сертификат/профиль/Team ID) реальный
+  подписанный IPA собрать нельзя — до их добавления публикуется неподписанный
+  `.ipa` для Sideloadly/AltStore.
 - **Иконка.** Сейчас в `Assets.xcassets/AppIcon.appiconset` дефолтная иконка
   Capacitor. Для App Store нужна своя 1024×1024 PNG **без альфа-канала**.
 - **Виджеты и шорткаты** (Android-only слой в `android/`) на iOS отсутствуют.

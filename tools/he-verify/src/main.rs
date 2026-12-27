@@ -2,13 +2,14 @@ mod apk_markers;
 mod apk_workflow;
 mod biomechanics;
 mod bootstrap;
+mod desktop_ci;
 mod jslex;
 mod util;
 
 use std::path::PathBuf;
 
 fn usage() -> ! {
-    eprintln!("usage: he-verify <apk-design|biomechanics|apk-ci> [--root <dir>]");
+    eprintln!("usage: he-verify <apk-design|biomechanics|apk-ci|windows-ci|ios-ci> [--root <dir>]");
     std::process::exit(2);
 }
 
@@ -47,6 +48,8 @@ fn main() {
         "apk-design" => apk_markers::run(&base),
         "biomechanics" => biomechanics::run(&base),
         "apk-ci" => apk_workflow::run(&base),
+        "windows-ci" => desktop_ci::run_windows(&base),
+        "ios-ci" => desktop_ci::run_ios(&base),
         _ => usage(),
     };
     std::process::exit(code);

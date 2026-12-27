@@ -46,6 +46,7 @@ import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { AppUpdateBanner } from './ui/native/AppUpdateBanner';
+import { DesktopUpdateBanner } from './ui/native/DesktopUpdateBanner';
 
 function initTelegramWebApp() {
   const tg = (window as any).Telegram?.WebApp;
@@ -324,9 +325,9 @@ async function bootstrap() {
     console.warn('fixMobileViewport failed:', e);
   }
 
-  // Платформа запуска: native (APK) | telegram (Mini App) | web.
+  // Платформа запуска: native (APK/IPA) | desktop (Windows) | telegram (Mini App) | web.
   // Telegram-ветка ниже не меняется: в Mini App всё как раньше.
-  let platform: 'telegram' | 'native' | 'web' = 'web';
+  let platform: 'telegram' | 'native' | 'desktop' | 'web' = 'web';
   try {
     platform = applyPlatformAttributes();
   } catch (e) {
@@ -391,8 +392,10 @@ async function bootstrap() {
   }
 
   // PWA-баннер и ServiceWorker — только чистый web: в Telegram свой хром,
-  // в Capacitor WebView SW ненадёжен (там свои сплэш/статус-бар/пуши).
-  if (!isTg && platform !== 'native') {
+  // в Capacitor WebView и Electron-оболочке SW ненадёжен (там свои
+  // сплэш/статус-бар/пуши/обновления).
+  const nativeShell = platform === 'native' || platform === 'desktop';
+  if (!isTg && !nativeShell) {
     try {
       initPWA();
     } catch (e) {
@@ -400,9 +403,9 @@ async function bootstrap() {
     }
   }
 
-  // APK: чистим SW от старых сборок (авто-регистрация VitePWA вшивалась
+  // APK/desktop: чистим SW от старых сборок (авто-регистрация VitePWA вшивалась
   // в dist и вешала зелёный баннер поверх hero; новые сборки её не содержат).
-  if (platform === 'native') {
+  if (nativeShell) {
     try {
       navigator.serviceWorker
         ?.getRegistrations()
@@ -495,7 +498,7 @@ async function bootstrap() {
     console.warn('optimizeDBSpace failed:', e);
   }
 
-  if (!isTg && platform !== 'native') {
+  if (!isTg && !nativeShell) {
     try {
       registerSW();
     } catch (e) {
@@ -533,6 +536,7 @@ async function bootstrap() {
         <>
           <App />
           <AppUpdateBanner />
+          <DesktopUpdateBanner />
         </>,
       );
       // Первый рендер ушёл — гасим boot-watchdog из index.html.

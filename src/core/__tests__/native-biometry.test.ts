@@ -23,7 +23,11 @@ vi.mock('@capacitor/core', () => ({
   registerPlugin: () => plugin,
   Capacitor: { isPluginAvailable: () => true },
 }));
-vi.mock('../app-platform', () => ({ isCapacitorNative: () => true, isNativeApp: () => true }));
+vi.mock('../app-platform', () => ({
+  isCapacitorNative: () => true,
+  isNativeApp: () => true,
+  isDesktopApp: () => false,
+}));
 vi.mock('../telegram', () => ({ hapticImpact: vi.fn() }));
 
 import { authenticateWithBiometrics, disableBiometrics, isBiometricAvailable } from '../native-bridge';

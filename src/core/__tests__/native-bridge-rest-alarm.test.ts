@@ -19,7 +19,10 @@ async function load(opts: {
   openSettings?: () => Promise<boolean>;
 }) {
   vi.resetModules();
-  vi.doMock('../app-platform', () => ({ isCapacitorNative: () => opts.native }));
+  vi.doMock('../app-platform', () => ({
+    isCapacitorNative: () => opts.native,
+    isDesktopApp: () => false,
+  }));
   vi.doMock('@capacitor/local-notifications', () => ({
     LocalNotifications: {
       checkPermissions: async () => ({ display: opts.display ?? 'granted' }),

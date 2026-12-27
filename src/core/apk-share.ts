@@ -11,8 +11,9 @@
  * ничего не бросают наружу (возвращают 'shared' | 'copied' | 'saved' | 'failed').
  */
 
-import { isNativeApp } from './app-platform';
+import { isDesktopApp, isNativeApp } from './app-platform';
 import { shareText, saveTextFile } from './native-bridge';
+import { desktopPrintHtml, desktopSaveBinaryFile, desktopSaveTextFile } from './desktop-bridge';
 
 export type ApkShareOutcome = 'shared' | 'copied' | 'saved' | 'failed';
 
@@ -104,6 +105,14 @@ export async function saveTextFileApk(
 ): Promise<ApkShareOutcome> {
   const omitBom = /\.(ics|json)$/i.test(filename) || /text\/calendar|application\/json/i.test(mime);
   const payload = omitBom ? text.replace(/^\uFEFF/, '') : '\uFEFF' + text.replace(/^\uFEFF/, '');
+  if (isDesktopApp()) {
+    try {
+      const res = await desktopSaveTextFile(filename, payload);
+      return res.saved ? 'saved' : 'failed';
+    } catch {
+      return 'failed';
+    }
+  }
   if (isNativeApp()) {
     try {
       const ok = await saveTextFile(filename, payload);
@@ -149,6 +158,16 @@ export async function saveCsvApk(filename: string, csv: string): Promise<ApkShar
  * при блокировке попапа — шаринг текста.
  */
 export async function printHtmlApk(html: string, filename: string, fallbackText?: string): Promise<ApkShareOutcome> {
+  if (isDesktopApp()) {
+    try {
+      const res = await desktopPrintHtml(html);
+      if (res.printed) return 'saved';
+      if (fallbackText) return copyOrShareText(fallbackText);
+      return 'failed';
+    } catch {
+      return 'failed';
+    }
+  }
   if (isNativeApp()) {
     const name = filename.toLowerCase().endsWith('.html') ? filename : `${filename}.html`;
     try {
@@ -188,6 +207,21 @@ export async function printHtmlApk(html: string, filename: string, fallbackText?
  * web — классический <a download>. Ничего не бросает наружу.
  */
 export async function saveBlobApk(filename: string, blob: Blob): Promise<ApkShareOutcome> {
+  if (isDesktopApp()) {
+    try {
+      const dataUrl: string = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result || ''));
+        r.onerror = () => reject(new Error('read'));
+        r.readAsDataURL(blob);
+      });
+      const base64 = dataUrl.includes(',') ? dataUrl.slice(dataUrl.indexOf(',') + 1) : dataUrl;
+      const res = await desktopSaveBinaryFile(filename, base64);
+      return res.saved ? 'saved' : 'failed';
+    } catch {
+      return 'failed';
+    }
+  }
   if (isNativeApp()) {
     try {
       const dataUrl: string = await new Promise((resolve, reject) => {

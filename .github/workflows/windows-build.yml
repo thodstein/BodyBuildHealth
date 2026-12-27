@@ -1,0 +1,317 @@
+# Windows desktop — отдельная сборка Health Engine (Electron), как APK/iOS.
+#
+# Тот же web-билд dist/ (офлайн-ассеты, IndexedDB, OCR, 3D) + Electron-оболочка
+# desktop/: NSIS-установщик и portable ZIP для Windows 10/11 x64. Собирается на
+# windows-latest; локально — `npm run build:windows` (docs/WINDOWS-APP.md).
+#
+# Подпись (Authenticode): секреты WINDOWS_CERTIFICATE_BASE64 (.pfx в base64) и
+# WINDOWS_CERTIFICATE_PASSWORD. С ними electron-builder подписывает exe и
+# установщик (SHA-256 + RFC3161 timestamp), а job падает, если подпись не
+# прошла проверку Get-AuthenticodeSignature. Без секретов собирается
+# неподписанный установщик (с явным notice и пометкой в релизе).
+name: windows-build
+
+run-name: Windows ${{ inputs.version || github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Версия x.y.z (пусто = патч +1 от последнего релиза)'
+        required: false
+        default: ''
+      publish:
+        description: 'Приложить установщик к GitHub Release (по умолчанию да)'
+        type: boolean
+        default: true
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Версия считается тем же скриптом, что APK/iOS: package.json (источник
+  # version для Electron), тег релиза и имя установщика обязаны совпадать.
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      code: ${{ steps.version.outputs.code }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve Windows version
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+        run: node scripts/apk-version.mjs resolve --event "$GITHUB_EVENT_NAME" --ref "$GITHUB_REF" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    runs-on: windows-latest
+    timeout-minutes: 75
+    outputs:
+      signed: ${{ steps.signing.outputs.signed }}
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Guard cloud secrets
+        # Как в APK/iOS: без Supabase-ключей приложение собралось бы с
+        # «Облако не настроено». Лучше упасть с понятным текстом.
+        shell: bash
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_CRYPTO_KEY: ${{ secrets.VITE_CRYPTO_KEY }}
+        run: |
+          for v in VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY VITE_CRYPTO_KEY; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Секрет $v пуст — Windows-сборка будет без облака. Добавьте VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY / VITE_CRYPTO_KEY."
+              exit 1
+            fi
+          done
+
+      - name: Guard Windows signing secrets
+        # Секреты подписи должны идти парой: сертификат + пароль. Частично
+        # заданные секреты — явная ошибка, а не тихая неподписанная сборка.
+        shell: bash
+        run: |
+          if [ -n "$WINDOWS_CERTIFICATE_BASE64" ] && [ -z "$WINDOWS_CERTIFICATE_PASSWORD" ]; then
+            echo "::error::Задан WINDOWS_CERTIFICATE_BASE64, но пуст WINDOWS_CERTIFICATE_PASSWORD."
+            exit 1
+          fi
+          if [ -z "$WINDOWS_CERTIFICATE_BASE64" ] && [ -n "$WINDOWS_CERTIFICATE_PASSWORD" ]; then
+            echo "::error::Задан WINDOWS_CERTIFICATE_PASSWORD, но пуст WINDOWS_CERTIFICATE_BASE64."
+            exit 1
+          fi
+
+      - name: Prepare signing certificate
+        id: signing
+        shell: pwsh
+        run: |
+          if ($env:WINDOWS_CERTIFICATE_BASE64) {
+            $certPath = Join-Path $env:RUNNER_TEMP 'he-windows-signing.pfx'
+            [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64))
+            if (-not (Test-Path $certPath) -or (Get-Item $certPath).Length -lt 100) {
+              throw 'Сертификат подписи Windows пуст или повреждён (WINDOWS_CERTIFICATE_BASE64).'
+            }
+            "WINDOWS_SIGNING_PFX=$certPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            "WINDOWS_SIGNING=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            "signed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+            Write-Host 'Сертификат Windows подготовлен — сборка будет подписана (Authenticode).'
+          } else {
+            "WINDOWS_SIGNING=false" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            "signed=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+            Write-Host '::notice::Секреты подписи Windows не заданы — установщик будет неподписанным. Инструкция: docs/WINDOWS-APP.md §4.'
+          }
+
+      - name: Show toolchain
+        shell: bash
+        run: |
+          node -v
+          npm -v
+          # signtool из Windows SDK проверяем заранее: им же проверяем подпись.
+          where.exe signtool || echo "::warning::signtool не найден в PATH (проверка подписи использует Get-AuthenticodeSignature PowerShell)."
+
+      - name: Set version
+        run: node scripts/apk-version.mjs apply --version "${{ needs.prepare.outputs.version }}" --code "${{ needs.prepare.outputs.code }}"
+
+      - name: Build Windows installer (signed)
+        if: steps.signing.outputs.signed == 'true'
+        shell: pwsh
+        env:
+          WIN_CSC_LINK: ${{ runner.temp }}\he-windows-signing.pfx
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_CRYPTO_KEY: ${{ secrets.VITE_CRYPTO_KEY }}
+          VITE_FOOD_VISION_URL: ${{ secrets.VITE_FOOD_VISION_URL || 'https://body-build-health.vercel.app/api/food-vision' }}
+        run: npm run build:windows
+
+      - name: Build Windows installer (unsigned)
+        if: steps.signing.outputs.signed != 'true'
+        shell: pwsh
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_CRYPTO_KEY: ${{ secrets.VITE_CRYPTO_KEY }}
+          VITE_FOOD_VISION_URL: ${{ secrets.VITE_FOOD_VISION_URL || 'https://body-build-health.vercel.app/api/food-vision' }}
+        run: npm run build:windows
+
+      - name: Verify Windows artifacts and Authenticode signature
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $outDir = Join-Path $PWD 'dist-windows'
+          $setup = @(Get-ChildItem $outDir -Filter 'HealthEngine-Setup-*-windows-x64.exe' -File)
+          $zip = @(Get-ChildItem $outDir -Filter 'HealthEngine-*-windows-x64.zip' -File)
+          if ($setup.Count -eq 0) { throw 'Не найден NSIS-установщик HealthEngine-Setup-*-windows-x64.exe' }
+          if ($zip.Count -eq 0) { throw 'Не найден portable архив HealthEngine-*-windows-x64.zip' }
+          $expected = "$env:VERSION"
+          if ($setup[0].Name -notmatch [regex]::Escape($expected)) { throw "Версия установщика ($($setup[0].Name)) не совпадает с $expected" }
+          if ($env:WINDOWS_SIGNING -eq 'true' -or (Test-Path (Join-Path $outDir 'win-unpacked'))) {
+            $appExe = Join-Path $outDir 'win-unpacked\Health Engine.exe'
+            if (Test-Path $appExe) {
+              $files = @((Get-Item $appExe), $setup[0], $zip[0])
+            } else {
+              $files = @($setup[0], $zip[0])
+            }
+          } else {
+            $files = @($setup[0], $zip[0])
+          }
+          $signedMode = $env:WINDOWS_SIGNING -eq 'true'
+          foreach ($f in $files) {
+            if ($f.Extension -ne '.exe') {
+              Write-Host "$($f.Name): $([math]::Round($f.Length / 1MB, 1)) MB"
+              continue
+            }
+            $sig = Get-AuthenticodeSignature $f.FullName
+            Write-Host "$($f.Name): $([math]::Round($f.Length / 1MB, 1)) MB; статус подписи: $($sig.Status); subject: $($sig.SignerCertificate.Subject)"
+            if ($signedMode) {
+              if ($sig.Status -ne 'Valid') { throw "Подпись не валидна у $($f.Name): $($sig.Status) $($sig.StatusMessage)" }
+            } else {
+              if ($sig.Status -eq 'HashMismatch' -or $sig.Status -eq 'NotTrusted') { throw "Повреждённая/недоверенная подпись у $($f.Name): $($sig.Status)" }
+              Write-Host "  (неподписанная сборка — секреты сертификата не заданы)"
+            }
+          }
+          $lines = foreach ($f in @($setup[0], $zip[0])) {
+            $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($f.Name)"
+          }
+          $lines | Set-Content -Path (Join-Path $PWD 'SHA256SUMS-windows.txt') -Encoding ascii
+
+      - name: Run desktop smoke test
+        # Проверяем реальный Electron-запуск: предзагрузка/мост, сохранение файла
+        # через системный диалог, планировщик уведомлений, отсутствие pageerror.
+        # В CI шаг не валит релиз при отсутствии интерактивного десктопа у
+        # раннера, но результат виден в Summary/логах.
+        continue-on-error: true
+        shell: pwsh
+        env:
+          HE_DESKTOP_EXECUTABLE: ${{ github.workspace }}\dist-windows\win-unpacked\Health Engine.exe
+        run: node e2e/windows-desktop-smoke.mjs
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: he-windows-installer
+          path: dist-windows/HealthEngine-Setup-*-windows-x64.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload portable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: he-windows-portable
+          path: dist-windows/HealthEngine-*-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: he-windows-checksums
+          path: SHA256SUMS-windows.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Summary
+        if: always()
+        shell: pwsh
+        run: |
+          $signed = if ('${{ steps.signing.outputs.signed }}' -eq 'true') { 'подписано (Authenticode)' } else { 'без подписи (секреты сертификата не заданы)' }
+          @(
+            "### Windows $env:VERSION"
+            ""
+            "- Артефакты: ``he-windows-installer`` (NSIS Setup), ``he-windows-portable`` (ZIP), ``he-windows-checksums``."
+            "- Подпись: **$signed**."
+            "- Установка: запустить установщик или распаковать portable ZIP."
+          ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8
+
+  publish:
+    needs: [prepare, build]
+    if: ${{ needs.prepare.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download installer
+        uses: actions/download-artifact@v4
+        with:
+          name: he-windows-installer
+          path: ./artifacts
+
+      - name: Download portable ZIP
+        uses: actions/download-artifact@v4
+        with:
+          name: he-windows-portable
+          path: ./artifacts
+
+      - name: Download checksums
+        uses: actions/download-artifact@v4
+        with:
+          name: he-windows-checksums
+          path: ./artifacts
+
+      - name: Attach Windows artifacts to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          WINDOWS_SIGNED: ${{ needs.build.outputs.signed }}
+        run: |
+          set -euo pipefail
+          INSTALLER=$(ls ./artifacts/HealthEngine-Setup-*-windows-x64.exe | head -n 1)
+          ZIP=$(ls ./artifacts/HealthEngine-*-windows-x64.zip | head -n 1)
+          SUMS="./artifacts/SHA256SUMS-windows.txt"
+          test -n "$INSTALLER" && test -n "$ZIP" && test -f "$SUMS"
+          if [ "$WINDOWS_SIGNED" = "true" ]; then
+            SIGN_NOTE="Установщик подписан Authenticode (SHA-256, timestamp)."
+          else
+            SIGN_NOTE="Подпись Authenticode отсутствует (секреты сертификата не заданы) — Windows покажет предупреждение SmartScreen."
+          fi
+          FILES="$INSTALLER $ZIP $SUMS"
+          # Релиз мог создать android-apk из того же тега — ждём его до 6 минут,
+          # чтобы не плодить гонку gh release create.
+          for i in $(seq 1 36); do
+            if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+              # shellcheck disable=SC2086
+              gh release upload "$TAG" $FILES --clobber --repo "$GH_REPO"
+              echo "Windows-артефакты приложены к релизу $TAG"
+              exit 0
+            fi
+            sleep 10
+          done
+          # shellcheck disable=SC2086
+          gh release create "$TAG" $FILES \
+            --repo "$GH_REPO" \
+            --target "$GITHUB_SHA" \
+            --title "Health Engine $TAG" \
+            --notes "Windows $VERSION: установщик HealthEngine-Setup-$VERSION-windows-x64.exe и portable ZIP. $SIGN_NOTE Подробности: docs/WINDOWS-APP.md."
+          echo "Релиз $TAG создан с Windows-артефактами"

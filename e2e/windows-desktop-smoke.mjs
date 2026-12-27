@@ -1,0 +1,203 @@
+#!/usr/bin/env node
+/**
+ * windows-desktop-smoke.mjs — e2e-смоук Windows-версии (Electron) без ручного
+ * запуска: стартует desktop/main.cjs на собранном dist/, проверяет загрузку
+ * приложения, платформу desktop, мост window.heDesktop (сохранение файла
+ * через системный диалог, backup-хранилище, планировщик уведомлений) и
+ * отсутствие pageerror/критичных console-ошибок. Делает скриншот в temp.
+ *
+ * Запуск: npm run e2e:windows (нужен собранный dist/; в CI — после build).
+ * Для упакованного exe: HE_DESKTOP_EXECUTABLE=<path> npm run e2e:windows.
+ */
+import { _electron as electron } from 'playwright';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const runId = `${Date.now()}-${process.pid}`;
+const workDir = mkdtempSync(join(tmpdir(), 'he-desktop-smoke-'));
+const userDataDir = join(workDir, 'user-data');
+const savePath = join(workDir, 'smoke-report.txt');
+const screenshotPath = join(tmpdir(), `he-desktop-smoke-${runId}.png`);
+const failures = [];
+const consoleErrors = [];
+const pageErrors = [];
+
+function check(condition, message) {
+  if (condition) {
+    console.log(`  ok: ${message}`);
+  } else {
+    failures.push(message);
+    console.error(`  FAIL: ${message}`);
+  }
+}
+
+const executablePath = process.env.HE_DESKTOP_EXECUTABLE || undefined;
+if (!executablePath && !existsSync(join(root, 'dist', 'index.html'))) {
+  console.error('[windows-desktop-smoke] нет dist/index.html — сначала выполните npm run build');
+  process.exit(1);
+}
+
+let app;
+try {
+  console.log('[windows-desktop-smoke] launch', executablePath || 'electron .');
+  app = await electron.launch({
+    ...(executablePath ? { executablePath } : {}),
+    args: executablePath ? [] : ['.'],
+    cwd: root,
+    env: {
+      ...process.env,
+      HE_DESKTOP_USER_DATA: userDataDir,
+      ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
+      NODE_ENV: 'production',
+    },
+    timeout: 60000,
+  });
+  app.process().stderr?.on('data', (chunk) => {
+    const text = String(chunk).trim();
+    if (text) console.log('[electron stderr]', text);
+  });
+
+  const window = await app.firstWindow({ timeout: 60000 });
+  window.on('pageerror', (error) => pageErrors.push(String(error?.message || error)));
+  window.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+
+  // Даём приложению bootstrap (auth/DB/первый рендер) с запасом: ждём, пока
+  // уйдёт стартовый loading-screen и отрисуется реальный экран (not just loader).
+  await window.waitForFunction(
+    () => {
+      const app = document.getElementById('app');
+      if (!app) return false;
+      if (document.querySelector('.loading-screen')) return false;
+      return app.innerText.trim().length > 10;
+    },
+    null,
+    { timeout: 60000 },
+  );
+  await window.waitForTimeout(1500);
+
+  const meta = await window.evaluate(() => ({
+    platform: document.documentElement.dataset.platform,
+    htmlClass: document.documentElement.className,
+    hasDesktopBridge: Boolean(window.heDesktop?.isDesktop),
+    desktopVersion: String(window.heDesktop?.version || ''),
+    desktopPlatform: String(window.heDesktop?.platform || ''),
+    title: document.title,
+    bodyTextLength: document.body.innerText.trim().length,
+    appChildCount: document.getElementById('app')?.childElementCount || 0,
+  }));
+  console.log('[windows-desktop-smoke] meta', JSON.stringify(meta));
+  check(meta.hasDesktopBridge === true, 'preload выставил window.heDesktop.isDesktop');
+  check(meta.desktopPlatform === 'win32' || meta.desktopPlatform === process.platform, 'desktop platform = win32');
+  check(meta.desktopVersion === pkg.version, `версия desktop = package.json (${pkg.version})`);
+  check(meta.platform === 'desktop', 'data-platform=desktop');
+  check(meta.htmlClass.includes('app-desktop'), 'html.app-desktop выставлен');
+  check(!meta.htmlClass.includes('app-native'), 'Windows-версия не притворяется Capacitor-нативом');
+  check(meta.bodyTextLength > 10 && meta.appChildCount > 0, 'React-приложение отрендерилось');
+
+  const info = await window.evaluate(() => window.heDesktop.getInfo());
+  check(Boolean(info?.electron) && Boolean(info?.chrome), 'getInfo возвращает версии Electron/Chromium');
+
+  // Сохранение текста через системный диалог (showSaveDialog подменяем в main).
+  await app.evaluate(({ dialog }, targetPath) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: targetPath });
+  }, savePath);
+  const saved = await window.evaluate(() => window.heDesktop.saveTextFile('smoke-report.txt', 'he-desktop-smoke-ok'));
+  check(saved?.saved === true && saved?.path === savePath, 'saveTextFile: диалог/запись вернули saved=true');
+  check(
+    existsSync(savePath) && readFileSync(savePath, 'utf8') === 'he-desktop-smoke-ok',
+    'saveTextFile: файл реально записан',
+  );
+
+  await app.evaluate(({ dialog }) => {
+    dialog.showSaveDialog = async () => ({ canceled: true, filePath: '' });
+  });
+  const canceled = await window.evaluate(() => window.heDesktop.saveTextFile('cancel.txt', 'x'));
+  check(canceled?.saved === false && canceled?.canceled === true, 'saveTextFile: отмена диалога → canceled=true');
+
+  const backupRoundTrip = await window.evaluate(async () => {
+    const ok = await window.heDesktop.writeAppDataFile('smoke-backup.json', '{"ok":true}');
+    const text = await window.heDesktop.readAppDataFile('smoke-backup.json');
+    return { ok, text };
+  });
+  check(backupRoundTrip.ok === true && backupRoundTrip.text === '{"ok":true}', 'backup-хранилище write/read');
+
+  const scheduled = await window.evaluate(async () => {
+    const once = await window.heDesktop.scheduleNotification(4242, 'Smoke', 'Once', Date.now() + 3600000);
+    const daily = await window.heDesktop.scheduleRecurringNotification({
+      id: 4243,
+      title: 'Smoke',
+      body: 'Daily',
+      repeat: 'daily',
+      hour: 9,
+      minute: 30,
+    });
+    const weekly = await window.heDesktop.scheduleRecurringNotification({
+      id: 4244,
+      title: 'Smoke',
+      body: 'Weekly',
+      repeat: 'weekly',
+      hour: 9,
+      minute: 30,
+      weekday: 2,
+    });
+    const cancelled = await window.heDesktop.cancelNotifications([4242, 4243, 4244]);
+    const past = await window.heDesktop.scheduleNotification(4245, 'Smoke', 'Past', Date.now() - 1000);
+    return { once, daily, weekly, cancelled, past };
+  });
+  check(
+    scheduled.once === true && scheduled.daily === true && scheduled.weekly === true,
+    'планировщик: разовые/ежедневные/еженедельные',
+  );
+  check(scheduled.cancelled === true && scheduled.past === false, 'планировщик: отмена и отказ для прошлого времени');
+
+  const openExtRejected = await window.evaluate(() => window.heDesktop.openExternal('file:///C:/Windows/win.ini'));
+  check(openExtRejected === false, 'openExternal отклоняет не-http(s) схемы');
+
+  // Скриншот окна для визуального QA.
+  await window.screenshot({ path: screenshotPath });
+  console.log(`[windows-desktop-smoke] screenshot: ${screenshotPath}`);
+
+  const size = await window.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
+  check(size.w >= 400 && size.h >= 500, `окно отрисовано (${size.w}x${size.h})`);
+
+  console.log('[windows-desktop-smoke] console errors:', consoleErrors.length);
+  for (const line of consoleErrors.slice(0, 20)) console.log('  console.error:', line.slice(0, 300));
+  console.log('[windows-desktop-smoke] page errors:', pageErrors.length);
+  for (const line of pageErrors.slice(0, 20)) console.log('  pageerror:', line.slice(0, 300));
+
+  if (pageErrors.length > 0) failures.push(`pageerror: ${pageErrors.join(' | ')}`);
+  const criticalConsole = consoleErrors.filter(
+    (line) =>
+      !/Failed to load resource|net::ERR_|ERR_NAME_NOT_RESOLVED|telegram-web-app|WebSocket connection to .*supabase|Realtime/i.test(
+        line,
+      ),
+  );
+  if (criticalConsole.length > 0) failures.push(`console.error: ${criticalConsole.slice(0, 5).join(' | ')}`);
+} catch (error) {
+  failures.push(`исключение смоука: ${String(error?.stack || error)}`);
+  console.error(error);
+} finally {
+  try {
+    await app?.close();
+  } catch {
+    /* ignore */
+  }
+  try {
+    rmSync(workDir, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+}
+
+if (failures.length > 0) {
+  console.error(`[windows-desktop-smoke] FAIL (${failures.length}):`);
+  for (const f of failures) console.error('  -', f);
+  process.exit(1);
+}
+console.log('[windows-desktop-smoke] PASS');

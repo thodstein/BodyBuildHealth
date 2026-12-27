@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 vi.mock('../app-platform', () => ({
   isNativeApp: vi.fn(() => false),
   isCapacitorNative: vi.fn(() => false),
+  isDesktopApp: vi.fn(() => false),
 }));
 
 vi.mock('../native-bridge', () => ({

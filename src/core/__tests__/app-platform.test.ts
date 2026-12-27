@@ -38,11 +38,21 @@ function setCapacitorNative(native: boolean) {
   };
 }
 
+function setDesktop(desktop: boolean) {
+  const w = window as unknown as { heDesktop?: unknown };
+  if (!desktop) {
+    delete w.heDesktop;
+    return;
+  }
+  w.heDesktop = { isDesktop: true, version: '3.0.54', platform: 'win32' };
+}
+
 describe('app-platform detection', () => {
   beforeEach(async () => {
     vi.unstubAllEnvs();
     delete (window as unknown as { Telegram?: unknown }).Telegram;
     delete (window as unknown as { Capacitor?: unknown }).Capacitor;
+    delete (window as unknown as { heDesktop?: unknown }).heDesktop;
     window.location.hash = '';
     const { resetAppPlatformCache } = await import('../app-platform');
     resetAppPlatformCache();
@@ -55,8 +65,7 @@ describe('app-platform detection', () => {
   });
 
   it('1. обычный браузер без TG и Capacitor → web', async () => {
-    const { detectAppPlatform, isTelegramContext, isCapacitorNative } =
-      await import('../app-platform');
+    const { detectAppPlatform, isTelegramContext, isCapacitorNative } = await import('../app-platform');
     expect(isTelegramContext()).toBe(false);
     expect(isCapacitorNative()).toBe(false);
     expect(detectAppPlatform()).toBe('web');
@@ -64,18 +73,14 @@ describe('app-platform detection', () => {
 
   it('2. голый window.Telegram с пустым initData — НЕ telegram', async () => {
     setTelegram();
-    const { detectAppPlatform, isTelegramContext } = await import(
-      '../app-platform'
-    );
+    const { detectAppPlatform, isTelegramContext } = await import('../app-platform');
     expect(isTelegramContext()).toBe(false);
     expect(detectAppPlatform()).toBe('web');
   });
 
   it('3. Telegram с user → telegram', async () => {
     setTelegram(12345);
-    const { detectAppPlatform, getAppPlatform, isTelegramApp } = await import(
-      '../app-platform'
-    );
+    const { detectAppPlatform, getAppPlatform, isTelegramApp } = await import('../app-platform');
     expect(detectAppPlatform()).toBe('telegram');
     expect(getAppPlatform()).toBe('telegram');
     expect(isTelegramApp()).toBe(true);
@@ -122,10 +127,34 @@ describe('app-platform detection', () => {
     expect(getSyncIdentity()).toEqual({ kind: 'telegram', id: 'tg_777' });
   });
 
+  it('9a. Windows desktop (window.heDesktop) → desktop, не native', async () => {
+    setDesktop(true);
+    const { detectAppPlatform, isDesktopApp, isNativeApp, isCapacitorNative } = await import('../app-platform');
+    expect(detectAppPlatform()).toBe('desktop');
+    expect(isDesktopApp()).toBe(true);
+    expect(isNativeApp()).toBe(false);
+    expect(isCapacitorNative()).toBe(false);
+  });
+
+  it('9b. desktop приоритетнее Telegram и получает класс app-desktop', async () => {
+    setTelegram(12345);
+    setDesktop(true);
+    const { applyPlatformAttributes } = await import('../app-platform');
+    expect(applyPlatformAttributes()).toBe('desktop');
+    expect(document.documentElement.dataset.platform).toBe('desktop');
+    expect(document.documentElement.classList.contains('app-desktop')).toBe(true);
+    expect(document.documentElement.classList.contains('app-native')).toBe(false);
+    expect(document.documentElement.classList.contains('app-telegram')).toBe(false);
+  });
+
+  it('9c. VITE_APP_PLATFORM=desktop — оверрайд для CI-сборки Windows', async () => {
+    vi.stubEnv('VITE_APP_PLATFORM', 'desktop');
+    const { detectAppPlatform } = await import('../app-platform');
+    expect(detectAppPlatform()).toBe('desktop');
+  });
+
   it('10. getSyncIdentity: без TG — стабильный device id', async () => {
-    const { getSyncIdentity, getOrCreateDeviceId } = await import(
-      '../app-platform'
-    );
+    const { getSyncIdentity, getOrCreateDeviceId } = await import('../app-platform');
     const a = getSyncIdentity();
     expect(a.kind).toBe('device');
     expect(getOrCreateDeviceId()).toBe(a.id);
@@ -156,6 +185,20 @@ describe('app-config per-platform', () => {
     const cfg = getAppConfig('native');
     expect(cfg.platform).toBe('native');
     expect(cfg.authMode).toBe('local');
+    expect(cfg.themePreset).toBe('app-pro');
+    expect(cfg.features.push).toBe(true);
+    expect(cfg.features.biometry).toBe(true);
+    expect(cfg.features.cameraUpload).toBe(true);
+    expect(cfg.features.fileSharing).toBe(true);
+    expect(cfg.features.offlinePack).toBe(true);
+  });
+
+  it('12a. desktop-конфиг — локальный профиль и полный набор функций', async () => {
+    const { getAppConfig } = await import('../app-config');
+    const cfg = getAppConfig('desktop');
+    expect(cfg.platform).toBe('desktop');
+    expect(cfg.authMode).toBe('local');
+    expect(cfg.syncMode).toBe('device-local');
     expect(cfg.themePreset).toBe('app-pro');
     expect(cfg.features.push).toBe(true);
     expect(cfg.features.biometry).toBe(true);

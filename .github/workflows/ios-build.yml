@@ -150,13 +150,29 @@ jobs:
           VITE_FOOD_VISION_URL: ${{ secrets.VITE_FOOD_VISION_URL || 'https://body-build-health.vercel.app/api/food-vision' }}
         run: npm run build:ios
 
-      - name: Ensure HealthKit usage description in Info.plist
+      - name: Verify HealthKit entitlement and usage descriptions
+        # HealthKit-плагин требует capability + оба описания. Проверяем до
+        # подписи, чтобы не получить отказ codesign из-за отсутствующего ключа.
         run: |
+          set -euo pipefail
           PLIST="ios/App/App/Info.plist"
-          if [ -f "$PLIST" ]; then
-            /usr/libexec/PlistBuddy -c "Add :NSHealthShareUsageDescription string 'Чтение утреннего HRV, пульса покоя, сна и шагов для адаптации тренировочной нагрузки'" "$PLIST" 2>/dev/null || \
-            /usr/libexec/PlistBuddy -c "Set :NSHealthShareUsageDescription 'Чтение утреннего HRV, пульса покоя, сна и шагов для адаптации тренировочной нагрузки'" "$PLIST"
+          ENT="ios/App/App/App.entitlements"
+          test -f "$PLIST"
+          test -f "$ENT"
+          for key in NSHealthShareUsageDescription NSHealthUpdateUsageDescription; do
+            value=$(/usr/libexec/PlistBuddy -c "Print :$key" "$PLIST" 2>/dev/null || true)
+            if [ -z "$value" ]; then
+              echo "::error::В $PLIST нет $key (нужен для Apple Health)."
+              exit 1
+            fi
+          done
+          hk=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.healthkit' "$ENT" 2>/dev/null || true)
+          if [ "$hk" != "true" ]; then
+            echo "::error::В $ENT нет com.apple.developer.healthkit=true."
+            exit 1
           fi
+          grep -q 'CODE_SIGN_ENTITLEMENTS = App/App.entitlements;' ios/App/App.xcodeproj/project.pbxproj
+          echo "HealthKit: usage descriptions + entitlements на месте"
 
       # --- Подпись -----------------------------------------------------
       # Наличие секретов Apple решает режим: с ними — подписанный IPA
@@ -165,12 +181,21 @@ jobs:
       - name: Detect signing mode
         id: signing
         run: |
-          if [ -n "$IOS_CERTIFICATE_BASE64" ] && [ -n "$IOS_PROVISIONING_PROFILE_BASE64" ] && [ -n "$IOS_TEAM_ID" ]; then
+          set -euo pipefail
+          present=0
+          if [ -n "$IOS_CERTIFICATE_BASE64" ]; then present=$((present + 1)); fi
+          if [ -n "$IOS_CERTIFICATE_PASSWORD" ]; then present=$((present + 1)); fi
+          if [ -n "$IOS_PROVISIONING_PROFILE_BASE64" ]; then present=$((present + 1)); fi
+          if [ -n "$IOS_TEAM_ID" ]; then present=$((present + 1)); fi
+          if [ "$present" -eq 4 ]; then
             echo "signed=true" >> "$GITHUB_OUTPUT"
             echo "Режим: подписанная сборка (${EXPORT_METHOD})"
-          else
+          elif [ "$present" -eq 0 ]; then
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Секреты Apple не заданы — соберём неподписанный .ipa (Sideloadly/AltStore). Подписанный: docs/IOS-APP.md"
+          else
+            echo "::error::Секреты подписи iOS заданы частично ($present из 4). Нужны все: IOS_CERTIFICATE_BASE64, IOS_CERTIFICATE_PASSWORD, IOS_PROVISIONING_PROFILE_BASE64, IOS_TEAM_ID (docs/IOS-APP.md §3)."
+            exit 1
           fi
 
       # TestFlight требует app-store-connect профиль и ключ API — проверяем
@@ -202,6 +227,32 @@ jobs:
 
           echo "$IOS_CERTIFICATE_BASE64" | base64 --decode > "$CERT_PATH"
           echo "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+          test -s "$CERT_PATH"
+          test -s "$PROFILE_PATH"
+
+          # Разбираем профиль до импорта: bundle id, team и HealthKit- entitlement
+          # обязаны совпасть с нашим App ID и Team ID.
+          PROFILE_PLIST="$RUNNER_TEMP/profile.plist"
+          security cms -D -i "$PROFILE_PATH" > "$PROFILE_PLIST"
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$PROFILE_PLIST")
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print Name' "$PROFILE_PLIST")
+          PROFILE_TEAM=$(/usr/libexec/PlistBuddy -c 'Print TeamIdentifier:0' "$PROFILE_PLIST")
+          PROFILE_APP_ID=$(/usr/libexec/PlistBuddy -c 'Print Entitlements:application-identifier' "$PROFILE_PLIST")
+          case "$PROFILE_APP_ID" in
+            *."$BUNDLE_ID") ;;
+            *)
+              echo "::error::Профиль «$PROFILE_NAME» выпущен для $PROFILE_APP_ID, а не для $BUNDLE_ID."
+              exit 1
+              ;;
+          esac
+          if [ "$PROFILE_TEAM" != "$IOS_TEAM_ID" ]; then
+            echo "::error::Профиль «$PROFILE_NAME» принадлежит team $PROFILE_TEAM, а IOS_TEAM_ID=$IOS_TEAM_ID."
+            exit 1
+          fi
+          if ! /usr/libexec/PlistBuddy -c 'Print Entitlements:com.apple.developer.healthkit' "$PROFILE_PLIST" >/dev/null 2>&1; then
+            echo "::error::В профиле «$PROFILE_NAME» нет HealthKit. Включите HealthKit capability у App ID $BUNDLE_ID и пересоздайте профиль (docs/IOS-APP.md §3)."
+            exit 1
+          fi
 
           security create-keychain -p "$IOS_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
@@ -210,23 +261,35 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$IOS_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
 
+          # Точное имя identity из импортированного .p12 (с суффиксом team).
+          if [ "$EXPORT_METHOD" = "debugging" ]; then
+            IDENTITY_PREFIX="Apple Development"
+          else
+            IDENTITY_PREFIX="Apple Distribution"
+          fi
+          SIGNING_IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" \
+            | sed -n "s/.*\"\(${IDENTITY_PREFIX}[^\"]*\)\".*/\1/p" | head -n 1 || true)
+          if [ -z "$SIGNING_IDENTITY" ]; then
+            echo "::error::В .p12 нет сертификата «${IDENTITY_PREFIX}» для export_method=${EXPORT_METHOD}."
+            security find-identity -v -p codesigning "$KEYCHAIN_PATH" || true
+            exit 1
+          fi
+
           # Профиль должен лежать там, где его ищет xcodebuild.
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          PROFILE_UUID=$(security cms -D -i "$PROFILE_PATH" | /usr/libexec/PlistBuddy -c 'Print UUID' /dev/stdin)
-          PROFILE_NAME=$(security cms -D -i "$PROFILE_PATH" | /usr/libexec/PlistBuddy -c 'Print Name' /dev/stdin)
           cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
 
-          echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
-          echo "Импортирован профиль «$PROFILE_NAME» ($PROFILE_UUID), team $IOS_TEAM_ID"
+          {
+            echo "PROFILE_NAME=$PROFILE_NAME"
+            echo "PROFILE_UUID=$PROFILE_UUID"
+            echo "SIGNING_IDENTITY=$SIGNING_IDENTITY"
+          } >> "$GITHUB_ENV"
+          echo "Импортирован профиль «$PROFILE_NAME» ($PROFILE_UUID), team $IOS_TEAM_ID, identity «$SIGNING_IDENTITY»"
 
       - name: Archive (signed)
         if: steps.signing.outputs.signed == 'true'
         run: |
           set -euo pipefail
-          case "$EXPORT_METHOD" in
-            debugging) IDENTITY="Apple Development" ;;
-            *)         IDENTITY="Apple Distribution" ;;
-          esac
           xcodebuild -workspace ios/App/App.xcworkspace \
             -scheme App \
             -configuration Release \
@@ -236,8 +299,9 @@ jobs:
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
-            CODE_SIGN_IDENTITY="$IDENTITY" \
+            CODE_SIGN_IDENTITY="$SIGNING_IDENTITY" \
             PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+            CODE_SIGN_ENTITLEMENTS=App/App.entitlements \
             archive
 
       - name: Archive (unsigned)
@@ -271,7 +335,10 @@ jobs:
             printf '  <key>method</key><string>%s</string>\n' "$EXPORT_METHOD"
             printf '  <key>teamID</key><string>%s</string>\n' "$IOS_TEAM_ID"
             printf '%s\n' '  <key>signingStyle</key><string>manual</string>'
+            printf '%s\n' '  <key>destination</key><string>export</string>'
             printf '  <key>provisioningProfiles</key>\n  <dict><key>%s</key><string>%s</string></dict>\n' "$BUNDLE_ID" "$PROFILE_NAME"
+            # Не даём Xcode переписать CFBundleVersion: версия обязана совпасть с тегом.
+            printf '%s\n' '  <key>manageAppVersionAndBuildNumber</key><false/>'
             printf '%s\n' '  <key>uploadSymbols</key><true/>'
             printf '%s\n' '  <key>stripSwiftSymbols</key><true/>'
             printf '%s\n' '  <key>compileBitcode</key><false/>'
@@ -286,6 +353,55 @@ jobs:
           IPA=$(find "$RUNNER_TEMP/ipa" -name '*.ipa' -maxdepth 1 | head -n 1)
           test -n "$IPA"
           cp "$IPA" "HealthEngine-$VERSION-ios.ipa"
+
+      - name: Verify signed IPA
+        # Не отдаём «подписанный» IPA, пока codesign и вложенный профиль не
+        # подтвердят identity/team/entitlements. Ошибка здесь = релиз не уходит.
+        if: steps.signing.outputs.signed == 'true'
+        run: |
+          set -euo pipefail
+          IPA="HealthEngine-$VERSION-ios.ipa"
+          test -f "$IPA"
+          VERIFY_DIR="$RUNNER_TEMP/verify-signed"
+          rm -rf "$VERIFY_DIR"
+          mkdir -p "$VERIFY_DIR"
+          unzip -q "$IPA" -d "$VERIFY_DIR"
+          APP="$VERIFY_DIR/Payload/App.app"
+          test -d "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          SIGN_INFO=$(codesign -dv --verbose=4 "$APP" 2>&1)
+          echo "$SIGN_INFO" | grep -E '^(Identifier|TeamIdentifier|Authority)=' || true
+          echo "$SIGN_INFO" | grep -q "^Identifier=$BUNDLE_ID$"
+          echo "$SIGN_INFO" | grep -q "^TeamIdentifier=$IOS_TEAM_ID$"
+          if [ "$EXPORT_METHOD" = "debugging" ]; then
+            echo "$SIGN_INFO" | grep -q '^Authority=Apple Development'
+          else
+            echo "$SIGN_INFO" | grep -q '^Authority=Apple Distribution'
+          fi
+          ENTITLEMENTS="$VERIFY_DIR/entitlements.plist"
+          codesign -d --entitlements :- "$APP" > "$ENTITLEMENTS" 2>/dev/null
+          APP_ID_ENT=$(/usr/libexec/PlistBuddy -c 'Print application-identifier' "$ENTITLEMENTS" 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c 'Print com.apple.application-identifier' "$ENTITLEMENTS" 2>/dev/null || true)
+          case "$APP_ID_ENT" in
+            *."$BUNDLE_ID") ;;
+            *)
+              echo "::error::application-identifier в подписи ($APP_ID_ENT) не совпадает с $BUNDLE_ID."
+              exit 1
+              ;;
+          esac
+          HK_ENT=$(/usr/libexec/PlistBuddy -c 'Print com.apple.developer.healthkit' "$ENTITLEMENTS" 2>/dev/null || true)
+          if [ "$HK_ENT" != "true" ]; then
+            echo "::error::В подписи IPA нет com.apple.developer.healthkit=true — профиль без HealthKit."
+            exit 1
+          fi
+          test -f "$APP/embedded.mobileprovision"
+          security cms -D -i "$APP/embedded.mobileprovision" > "$VERIFY_DIR/embedded.plist"
+          EMBED_UUID=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$VERIFY_DIR/embedded.plist")
+          if [ "$EMBED_UUID" != "$PROFILE_UUID" ]; then
+            echo "::error::Встроенный профиль $EMBED_UUID, а импортирован $PROFILE_UUID."
+            exit 1
+          fi
+          echo "Подпись IPA подтверждена: «$SIGNING_IDENTITY», team $IOS_TEAM_ID, профиль «$PROFILE_NAME» ($PROFILE_UUID), HealthKit=true"
 
       - name: Pack unsigned IPA
         if: steps.signing.outputs.signed != 'true'
@@ -323,7 +439,9 @@ jobs:
           PLIST="$RUNNER_TEMP/verify/Payload/App.app/Info.plist"
           SHORT=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")
           BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")
-          echo "IPA внутри: $SHORT ($BUILD); ожидалось $VERSION ($BUILD_NUMBER)"
+          BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")
+          echo "IPA внутри: $BID $SHORT ($BUILD); ожидалось $BUNDLE_ID $VERSION ($BUILD_NUMBER)"
+          test "$BID" = "$BUNDLE_ID"
           test "$SHORT" = "$VERSION"
           test "$BUILD" = "$BUILD_NUMBER"
           ls -lh "$IPA"
@@ -348,7 +466,9 @@ jobs:
           IPA="HealthEngine-$VERSION-ios.ipa"
           test -f "$IPA"
           mkdir -p "$HOME/.appstoreconnect/private_keys"
+          chmod 700 "$HOME/.appstoreconnect" "$HOME/.appstoreconnect/private_keys"
           echo "$ASC_KEY_BASE64" | base64 --decode > "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
           xcrun altool --upload-app -f "$IPA" -t ios \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --verbose
 
@@ -368,7 +488,8 @@ jobs:
             echo "### iOS $VERSION ($BUILD_NUMBER)"
             echo ""
             if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
-              echo "- Подпись: **$EXPORT_METHOD** (team $IOS_TEAM_ID)"
+              echo "- Подпись: **$EXPORT_METHOD** (team $IOS_TEAM_ID, identity «$SIGNING_IDENTITY», профиль «$PROFILE_NAME»)"
+              echo "- Проверка: \`codesign --verify --deep --strict\`, совпадение team/bundle id/профиля/HealthKit — OK."
               echo "- Артефакт: \`he-ios-ipa\` → ставится на устройство из профиля / заливается в App Store Connect."
             else
               echo "- Подпись: **нет** (секреты Apple не заданы)"

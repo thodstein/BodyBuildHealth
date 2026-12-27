@@ -30,6 +30,8 @@ jobs:
         run: |
           npm run verify:apk-design
           npm run verify:apk-ci
+          npm run verify:windows-ci
+          npm run verify:ios-ci
       - name: Run BB-Auto PRO regression tests
         run: |
           npx vitest run \

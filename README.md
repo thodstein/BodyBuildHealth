@@ -6,7 +6,6 @@
 
 # Synopsis
 
-
 # Description
 
 Пороги анализов (ВГН, ступени печени, женские зоны) живут в одном месте —
@@ -17,10 +16,16 @@
 # Example
 
 # Install:
+
 `npm install health-engine-tz`
 
+# Сборки под платформы:
+
+- Android APK / iOS IPA: `docs/NATIVE-APP.md`, `docs/IOS-APP.md` (workflows `android-apk.yml`, `ios-build.yml`)
+- Windows 10/11 x64 (Electron installer + portable ZIP, подпись Authenticode): `docs/WINDOWS-APP.md` (`npm run build:windows`, workflow `windows-build.yml`)
+
 # Test:
+
 `npm test`
 
 #License:
-

@@ -3,6 +3,24 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 
+/**
+ * Desktop-сборка (Windows/Electron) не должна тянуть Telegram-скрипт из сети:
+ * в Electron-приложении Telegram-контекста нет, а внешний скрипт мешает
+ * офлайн-старту и CSP. В web/APK/iOS index.html не меняется.
+ */
+function desktopIndexPlugin() {
+  return {
+    name: 'he-desktop-index',
+    transformIndexHtml(html: string) {
+      if (process.env.VITE_APP_DESKTOP !== '1') return html;
+      return html.replace(
+        /[ \t]*<script[^>]*src="https:\/\/telegram\.org\/js\/telegram-web-app\.js"[^>]*><\/script>\r?\n?/i,
+        '',
+      );
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
   base: './',
   // Метка сборки: меняется при каждом `npm run build` (для диагностики —
@@ -15,9 +33,10 @@ export default defineConfig(({ command }) => ({
   },
   plugins: [
     react(),
+    desktopIndexPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
-      disable: command === 'serve',
+      disable: command === 'serve' || process.env.VITE_APP_DESKTOP === '1',
       // Авто-регистрация SW выключена всегда: единственный путь — явный
       // registerSW() из main.tsx (там гейты TG/web + OCR-рантайм).
       // Авто-инжект вшивался в dist в обход гейтов и вешал зелёный

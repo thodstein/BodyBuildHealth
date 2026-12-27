@@ -1,5 +1,8 @@
+import { hasDesktopApi } from './desktop-bridge';
+
 export async function registerSW() {
   if (import.meta.env?.DEV) return; // отключено в dev
+  if (hasDesktopApi()) return; // Windows desktop: SW не нужен, ассеты уже локальные
   if (!('serviceWorker' in navigator)) {
     return;
   }
@@ -38,7 +41,9 @@ export async function registerSW() {
             'color:#fff;font-size:12px;font-weight:600;cursor:pointer;border:1px solid rgba(0,230,138,0.3);' +
             'display:flex;align-items:center;gap:8px;animation:fadeSlideIn 0.3s ease;';
           toast.textContent = '🔄 Доступно обновление! Нажмите для перезагрузки';
-          toast.onclick = () => { newSW.postMessage({ type: 'SKIP_WAITING' }); };
+          toast.onclick = () => {
+            newSW.postMessage({ type: 'SKIP_WAITING' });
+          };
           document.body.appendChild(toast);
         }
       });

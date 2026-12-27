@@ -120,6 +120,20 @@ const PLATFORM_OVERRIDES: Record<AppPlatform, DeepPartial<AppConfig>> = {
     },
     native: { statusBarStyle: 'dark', statusBarColor: '#0a1628' },
   },
+  desktop: {
+    authMode: 'local',
+    syncMode: 'device-local',
+    themePreset: 'app-pro',
+    features: {
+      push: true,
+      biometry: true,
+      cameraUpload: true,
+      fileSharing: true,
+      offlinePack: true,
+      devMenu: false,
+    },
+    native: { statusBarStyle: 'dark', statusBarColor: '#0a1628' },
+  },
   web: {
     authMode: 'local',
     syncMode: 'device-local',
@@ -148,10 +162,7 @@ export function getAppConfig(platform: AppPlatform = getAppPlatform()): AppConfi
   const cfg = mergeConfig(BASE_CONFIG, override, platform);
   // Отладочное dev-меню — только по явному флагу сборки, никогда в проде по умолчанию.
   try {
-    if (
-      (import.meta as unknown as { env?: Record<string, string> })?.env
-        ?.VITE_APP_DEV_MENU === '1'
-    ) {
+    if ((import.meta as unknown as { env?: Record<string, string> })?.env?.VITE_APP_DEV_MENU === '1') {
       cfg.features.devMenu = true;
     }
   } catch {
@@ -167,6 +178,7 @@ export function getAppConfig(platform: AppPlatform = getAppPlatform()): AppConfi
 export function resolvePlatformModule<T>(mods: {
   telegram?: T;
   native?: T;
+  desktop?: T;
   web?: T;
   default?: T;
   platform?: AppPlatform;
@@ -176,7 +188,6 @@ export function resolvePlatformModule<T>(mods: {
   if (exact !== undefined) return exact;
   if (mods.default !== undefined) return mods.default;
   const fallback = mods.telegram ?? mods.native ?? mods.web;
-  if (fallback === undefined)
-    throw new Error('[app-config] resolvePlatformModule: no module provided');
+  if (fallback === undefined) throw new Error('[app-config] resolvePlatformModule: no module provided');
   return fallback;
 }

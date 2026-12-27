@@ -25,6 +25,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock('../app-platform', () => ({
   isCapacitorNative: () => h.native,
+  isDesktopApp: () => false,
 }));
 
 vi.mock('../native-bridge', () => ({

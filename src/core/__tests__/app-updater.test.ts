@@ -13,6 +13,8 @@ import {
   parseVersionTag,
   pickApkAssetUrl,
   pickBundleAssetUrl,
+  pickWindowsAsset,
+  pickWindowsAssetUrl,
   parseReleasePayload,
   readUpdateState,
   resolveDownloadUrls,
@@ -72,6 +74,51 @@ describe('pickApkAssetUrl', () => {
     expect(pickApkAssetUrl([])).toBeNull();
     expect(pickApkAssetUrl(null)).toBeNull();
     expect(pickApkAssetUrl([{ name: 'readme.md', browser_download_url: 'https://x/r' }])).toBeNull();
+  });
+});
+
+describe('pickWindowsAssetUrl (Windows desktop)', () => {
+  const assets = [
+    { name: 'HealthEngine-3.0.55-windows-x64.zip', browser_download_url: 'https://x/portable.zip' },
+    { name: 'app-release.apk', browser_download_url: 'https://x/release.apk' },
+    {
+      name: 'HealthEngine-Setup-3.0.55-windows-x64.exe',
+      browser_download_url: 'https://x/setup.exe',
+      id: 555,
+    },
+  ];
+
+  it('4a. приоритет NSIS Setup exe, zip/apk/ipa игнорируются', () => {
+    expect(pickWindowsAssetUrl(assets)).toBe('https://x/setup.exe');
+    expect(pickWindowsAsset(assets)?.id).toBe(555);
+    expect(pickWindowsAssetUrl([{ name: 'app-3.0.55.exe', browser_download_url: 'https://x/app.exe' }])).toBe(
+      'https://x/app.exe',
+    );
+    expect(pickWindowsAssetUrl([{ name: 'notes.txt', browser_download_url: 'https://x/n.txt' }])).toBeNull();
+    expect(pickWindowsAssetUrl([])).toBeNull();
+    expect(pickWindowsAssetUrl(null)).toBeNull();
+  });
+
+  it('4b. parseReleasePayload: windowsUrl + windowsAssetId рядом с APK', () => {
+    const rel = parseReleasePayload({
+      tag_name: 'v3.0.55',
+      assets,
+      body: 'Windows + Android',
+    });
+    expect(rel?.version).toBe('3.0.55');
+    expect(rel?.apkUrl).toBe('https://x/release.apk');
+    expect(rel?.windowsUrl).toBe('https://x/setup.exe');
+    expect(rel?.windowsAssetId).toBe(555);
+  });
+
+  it('4c. parseReleasePayload: релиз только с Windows-установщиком не теряется', () => {
+    const rel = parseReleasePayload({
+      tag_name: 'v3.0.55',
+      assets: [{ name: 'HealthEngine-Setup-3.0.55-windows-x64.exe', browser_download_url: 'https://x/setup.exe' }],
+    });
+    expect(rel).not.toBeNull();
+    expect(rel?.apkUrl).toBe('');
+    expect(rel?.windowsUrl).toBe('https://x/setup.exe');
   });
 });
 

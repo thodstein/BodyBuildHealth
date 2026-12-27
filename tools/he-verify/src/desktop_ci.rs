@@ -1,0 +1,509 @@
+//! Guards for the Windows desktop build (`windows-build.yml`) and iOS signing
+//! (`ios-build.yml`): pipeline, signing, verification and documents must stay
+//! wired the way docs/WINDOWS-APP.md / docs/IOS-APP.md promise.
+
+use crate::util::{js_re, Ctx};
+use std::fs;
+use std::path::Path;
+
+fn check_no_secrets_in_if(ctx: &mut Ctx, file: &str, text: &str) {
+    let re_secrets_if = js_re(r"^\s*if:.*secrets\.");
+    for (i, line) in text.split('\n').enumerate() {
+        if re_secrets_if.is_match(line) {
+            ctx.fail(format!("{file} L{}: secrets в if:", i + 1));
+        }
+        if line.contains('\t') {
+            ctx.fail(format!("{file} L{}: таб в YAML", i + 1));
+        }
+    }
+}
+
+fn must_have_re(ctx: &mut Ctx, file: &str, text: &str, pattern: &str, label: &str) {
+    if !js_re(pattern).is_match(text) {
+        ctx.fail(format!("{file}: {label}"));
+    }
+}
+
+pub fn windows_fails(root: &Path) -> Vec<String> {
+    let mut ctx = Ctx::new(root.to_path_buf());
+    let wf_rel = ".github/workflows/windows-build.yml";
+    let wf = match fs::read(root.join(wf_rel)) {
+        Ok(b) => String::from_utf8_lossy(&b).into_owned(),
+        Err(e) => {
+            ctx.fail(format!("не читается {wf_rel}: {e}"));
+            return ctx.fails;
+        }
+    };
+    check_no_secrets_in_if(&mut ctx, wf_rel, &wf);
+
+    for needle in [
+        "runs-on: windows-latest",
+        "workflow_dispatch:",
+        "tags:",
+        "Guard cloud secrets",
+        "Guard Windows signing secrets",
+        "WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}",
+        "WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}",
+        "WIN_CSC_LINK:",
+        "WIN_CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}",
+        "npm run build:windows",
+        "Get-AuthenticodeSignature",
+        "WINDOWS_SIGNING",
+        "scripts/apk-version.mjs resolve",
+        "scripts/apk-version.mjs apply",
+        "he-windows-installer",
+        "he-windows-portable",
+        "he-windows-checksums",
+        "SHA256SUMS-windows.txt",
+        "gh release create",
+        "--target \"$GITHUB_SHA\"",
+        "needs.build.outputs.signed",
+        "e2e/windows-desktop-smoke.mjs",
+    ] {
+        if !wf.contains(needle) {
+            ctx.fail(format!("windows-build.yml: нет «{needle}»"));
+        }
+    }
+    for var in [
+        "VITE_SUPABASE_URL",
+        "VITE_SUPABASE_ANON_KEY",
+        "VITE_CRYPTO_KEY",
+    ] {
+        let pat = format!(r"{var}:\s*\$\{{\{{\s*secrets\.{var}\s*\}}\}}");
+        if !js_re(&pat).is_match(&wf) {
+            ctx.fail(format!(
+                "windows-build.yml: не прокидывает {var} из secrets"
+            ));
+        }
+    }
+    must_have_re(
+        &mut ctx,
+        wf_rel,
+        &wf,
+        r"if:\s*(\$\{\{\s*)?steps\.signing\.outputs\.signed == 'true'\s*(\}\})?",
+        "build не разделён на signed/unsigned по сертификату",
+    );
+    must_have_re(
+        &mut ctx,
+        wf_rel,
+        &wf,
+        r"if:\s*\$\{\{\s*needs\.prepare\.outputs\.publish == 'true'\s*\}\}",
+        "publish не учитывает workflow_dispatch",
+    );
+    must_have_re(
+        &mut ctx,
+        wf_rel,
+        &wf,
+        r"if:\s*\$env:WINDOWS_CERTIFICATE_BASE64|if:\s*steps\.signing\.outputs\.signed",
+        "нет гейта подписи",
+    );
+    must_have_re(
+        &mut ctx,
+        wf_rel,
+        &wf,
+        r"if\s*\(\$sig\.Status -ne 'Valid'\)\s*\{\s*throw",
+        "verify-шаг не требует Valid Authenticode при включённой подписи",
+    );
+    must_have_re(
+        &mut ctx,
+        wf_rel,
+        &wf,
+        r#"gh release upload "\$TAG" \$FILES --clobber"#,
+        "publish не загружает Windows-артефакты в релиз",
+    );
+
+    for (rel, label) in [
+        ("desktop/main.cjs", "main-процесс Electron"),
+        ("desktop/preload.cjs", "preload с мостом window.heDesktop"),
+        ("desktop/schedule.cjs", "планировщик уведомлений"),
+        ("desktop/build/icon.ico", "иконка Windows ICO"),
+        ("desktop/build/icon.png", "иконка Windows PNG"),
+        ("electron-builder.cjs", "конфиг electron-builder"),
+        ("scripts/build-windows.mjs", "скрипт сборки Windows"),
+        ("scripts/build-windows-icon.mjs", "скрипт иконки Windows"),
+        ("e2e/windows-desktop-smoke.mjs", "e2e-смоук Windows"),
+        ("docs/WINDOWS-APP.md", "документация Windows-версии"),
+    ] {
+        ctx.must_exist(rel, label);
+    }
+
+    if let Some(main_js) = ctx.read("desktop/main.cjs") {
+        for needle in [
+            "protocol.registerSchemesAsPrivileged",
+            "protocol.handle",
+            "contextIsolation: true",
+            "nodeIntegration: false",
+            "sandbox: true",
+            "setWindowOpenHandler",
+            "he:save-file",
+            "he:schedule-notification",
+            "he:schedule-recurring-notification",
+            "he:print-html",
+            "he:download-update",
+            "setPermissionRequestHandler",
+        ] {
+            if !main_js.contains(needle) {
+                ctx.fail(format!("desktop/main.cjs: нет «{needle}»"));
+            }
+        }
+        if main_js.contains("nodeIntegration: true") || main_js.contains("contextIsolation: false")
+        {
+            ctx.fail("desktop/main.cjs: ослаблена изоляция renderer'а");
+        }
+        if !main_js.contains("CONTENT_SECURITY_POLICY") {
+            ctx.fail("desktop/main.cjs: нет CSP для app://");
+        }
+    }
+    if let Some(preload) = ctx.read("desktop/preload.cjs") {
+        for needle in [
+            "contextBridge.exposeInMainWorld('heDesktop'",
+            "isDesktop: true",
+            "saveTextFile",
+            "scheduleNotification",
+            "scheduleRecurringNotification",
+            "downloadAndInstallUpdate",
+            "onCheckUpdates",
+        ] {
+            if !preload.contains(needle) {
+                ctx.fail(format!("desktop/preload.cjs: нет «{needle}»"));
+            }
+        }
+        if preload.contains("nodeIntegration") || preload.contains("require('node:fs')") {
+            ctx.fail("desktop/preload.cjs: Node API не должны течь в renderer");
+        }
+    }
+    if let Some(builder) = ctx.read("electron-builder.cjs") {
+        for needle in [
+            "appId: 'com.healthengine.app'",
+            "nsis",
+            "HealthEngine-Setup-",
+            "HealthEngine-${version}-windows-${arch}.${ext}",
+            "signtoolOptions",
+            "signingHashAlgorithms: ['sha256']",
+            "rfc3161TimeStampServer",
+            "desktop/main.cjs",
+            "desktop/preload.cjs",
+            "desktop/schedule.cjs",
+            "!node_modules/**/*",
+        ] {
+            if !builder.contains(needle) {
+                ctx.fail(format!("electron-builder.cjs: нет «{needle}»"));
+            }
+        }
+        if builder.contains("certificatePassword:") || builder.contains("certificatePassword =") {
+            ctx.fail("electron-builder.cjs: пароль сертификата не должен храниться в конфиге");
+        }
+    }
+    if let Some(pkg) = ctx.read("package.json") {
+        for needle in [
+            "\"build:windows\"",
+            "\"build:windows:icon\"",
+            "\"e2e:windows\"",
+            "\"verify:windows-ci\"",
+            "\"verify:ios-ci\"",
+            "\"main\": \"desktop/main.cjs\"",
+        ] {
+            if !pkg.contains(needle) {
+                ctx.fail(format!("package.json: нет «{needle}»"));
+            }
+        }
+    }
+    if let Some(gi) = ctx.read(".gitignore") {
+        for pat in ["dist-windows/", "*.pfx"] {
+            if !gi.contains(pat) {
+                ctx.fail(format!(".gitignore без {pat}"));
+            }
+        }
+    }
+    if let Some(icon) = fs::metadata(root.join("desktop/build/icon.ico")).ok() {
+        if icon.len() < 1000 {
+            ctx.fail("desktop/build/icon.ico подозрительно мал");
+        }
+    }
+    ctx.fails
+}
+
+pub fn ios_signing_fails(root: &Path) -> Vec<String> {
+    let mut ctx = Ctx::new(root.to_path_buf());
+    let wf_rel = ".github/workflows/ios-build.yml";
+    let wf = match fs::read(root.join(wf_rel)) {
+        Ok(b) => String::from_utf8_lossy(&b).into_owned(),
+        Err(e) => {
+            ctx.fail(format!("не читается {wf_rel}: {e}"));
+            return ctx.fails;
+        }
+    };
+    check_no_secrets_in_if(&mut ctx, wf_rel, &wf);
+
+    for needle in [
+        "Detect signing mode",
+        "IOS_CERTIFICATE_PASSWORD",
+        "PROFILE_TEAM",
+        "Entitlements:com.apple.developer.healthkit",
+        "SIGNING_IDENTITY",
+        "security find-identity -v -p codesigning",
+        "Archive (signed)",
+        "CODE_SIGN_IDENTITY=\"$SIGNING_IDENTITY\"",
+        "CODE_SIGN_ENTITLEMENTS=App/App.entitlements",
+        "Verify signed IPA",
+        "codesign --verify --deep --strict",
+        "manageAppVersionAndBuildNumber</key><false/>",
+        "embedded.mobileprovision",
+        "Validate TestFlight inputs",
+        "chmod 600",
+        "xcrun altool --upload-app",
+        "Verify IPA payload",
+        "CFBundleIdentifier",
+        "Upload IPA",
+        "gh release upload",
+    ] {
+        if !wf.contains(needle) {
+            ctx.fail(format!("ios-build.yml: нет «{needle}»"));
+        }
+    }
+    if wf.contains("Ensure HealthKit usage description in Info.plist") {
+        ctx.fail(
+            "ios-build.yml: HealthKit-описания должны быть в Info.plist, а не дописываться на лету",
+        );
+    }
+    must_have_re(
+        &mut ctx,
+        wf_rel,
+        &wf,
+        r#"present"\s+-eq\s+4"#,
+        "Detect signing mode не требует все 4 секрета подписи",
+    );
+    must_have_re(
+        &mut ctx,
+        wf_rel,
+        &wf,
+        r"Секреты подписи iOS заданы частично",
+        "нет явной ошибки при частично заданных секретах",
+    );
+    must_have_re(
+        &mut ctx,
+        wf_rel,
+        &wf,
+        r"application-identifier",
+        "нет проверки application-identifier в профиле/подписи",
+    );
+
+    for (rel, label) in [
+        (
+            "ios/App/App/App.entitlements",
+            "entitlements iOS (HealthKit)",
+        ),
+        ("ios/App/App/Info.plist", "Info.plist iOS"),
+        ("docs/IOS-APP.md", "документация iOS"),
+    ] {
+        ctx.must_exist(rel, label);
+    }
+    if let Some(ent) = ctx.read("ios/App/App/App.entitlements") {
+        if !ent.contains("com.apple.developer.healthkit") || !ent.contains("<true/>") {
+            ctx.fail("App.entitlements: нет com.apple.developer.healthkit=true");
+        }
+    }
+    if let Some(plist) = ctx.read("ios/App/App/Info.plist") {
+        for key in [
+            "NSHealthShareUsageDescription",
+            "NSHealthUpdateUsageDescription",
+            "NSCameraUsageDescription",
+            "NSMicrophoneUsageDescription",
+        ] {
+            if !plist.contains(key) {
+                ctx.fail(format!("Info.plist: нет {key}"));
+            }
+        }
+        if !plist.contains("$(PRODUCT_BUNDLE_IDENTIFIER)")
+            || !plist.contains("$(MARKETING_VERSION)")
+        {
+            ctx.fail("Info.plist: версия/bundle id должны браться из build settings");
+        }
+    }
+    if let Some(pbx) = ctx.read("ios/App/App.xcodeproj/project.pbxproj") {
+        let count = pbx
+            .matches("CODE_SIGN_ENTITLEMENTS = App/App.entitlements;")
+            .count();
+        if count < 2 {
+            ctx.fail(format!(
+                "project.pbxproj: CODE_SIGN_ENTITLEMENTS указан {count} раз (ждали 2: Debug+Release)"
+            ));
+        }
+        if !pbx.contains("IPHONEOS_DEPLOYMENT_TARGET = 16.0;") {
+            ctx.fail("project.pbxproj: минимальная iOS должна остаться 16.0");
+        }
+    }
+    ctx.fails
+}
+
+pub fn run_windows(root: &Path) -> i32 {
+    let fails = windows_fails(root);
+    if fails.is_empty() {
+        println!("[windows-ci] OK: Windows workflow, подпись, оболочка и доки на месте.");
+        0
+    } else {
+        eprintln!("[windows-ci] FAIL:");
+        for f in fails {
+            eprintln!("  - {f}");
+        }
+        1
+    }
+}
+
+pub fn run_ios(root: &Path) -> i32 {
+    let fails = ios_signing_fails(root);
+    if fails.is_empty() {
+        println!("[ios-ci] OK: iOS-подпись, HealthKit entitlements и проверка IPA на месте.");
+        0
+    } else {
+        eprintln!("[ios-ci] FAIL:");
+        for f in fails {
+            eprintln!("  - {f}");
+        }
+        1
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn repo_root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .canonicalize()
+            .expect("repo root")
+    }
+
+    fn temp_fixture(rel_files: &[&str]) -> PathBuf {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir =
+            std::env::temp_dir().join(format!("he-verify-desktop-{}-{nonce}", std::process::id()));
+        let root = repo_root();
+        for rel in rel_files {
+            let src = root.join(rel);
+            let dst = dir.join(rel);
+            if let Some(parent) = dst.parent() {
+                fs::create_dir_all(parent).expect("mkdir");
+            }
+            fs::copy(&src, &dst).unwrap_or_else(|e| panic!("copy {}: {e}", src.display()));
+        }
+        dir
+    }
+
+    fn windows_fixture() -> PathBuf {
+        temp_fixture(&[
+            ".github/workflows/windows-build.yml",
+            "desktop/main.cjs",
+            "desktop/preload.cjs",
+            "desktop/schedule.cjs",
+            "desktop/build/icon.ico",
+            "desktop/build/icon.png",
+            "electron-builder.cjs",
+            "scripts/build-windows.mjs",
+            "scripts/build-windows-icon.mjs",
+            "e2e/windows-desktop-smoke.mjs",
+            "docs/WINDOWS-APP.md",
+            "package.json",
+            ".gitignore",
+        ])
+    }
+
+    fn ios_fixture() -> PathBuf {
+        temp_fixture(&[
+            ".github/workflows/ios-build.yml",
+            "ios/App/App/App.entitlements",
+            "ios/App/App/Info.plist",
+            "ios/App/App.xcodeproj/project.pbxproj",
+            "docs/IOS-APP.md",
+        ])
+    }
+
+    #[test]
+    fn windows_fixture_is_green() {
+        let dir = windows_fixture();
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(fails.is_empty(), "unexpected failures: {fails:#?}");
+    }
+
+    #[test]
+    fn windows_workflow_without_signature_verify_fails() {
+        let dir = windows_fixture();
+        let wf = dir.join(".github/workflows/windows-build.yml");
+        let text = fs::read_to_string(&wf).expect("read");
+        fs::write(
+            wf,
+            text.replace("Get-AuthenticodeSignature", "NoSignatureCheck"),
+        )
+        .expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails
+                .iter()
+                .any(|f| f.contains("Get-AuthenticodeSignature")),
+            "expected Authenticode failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn desktop_main_with_node_integration_fails() {
+        let dir = windows_fixture();
+        let main = dir.join("desktop/main.cjs");
+        let text = fs::read_to_string(&main).expect("read");
+        fs::write(main, format!("{text}\nnodeIntegration: true\n")).expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails
+                .iter()
+                .any(|f| f.contains("ослаблена изоляция") || f.contains("nodeIntegration")),
+            "expected isolation failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn ios_fixture_is_green() {
+        let dir = ios_fixture();
+        let fails = ios_signing_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(fails.is_empty(), "unexpected failures: {fails:#?}");
+    }
+
+    #[test]
+    fn ios_workflow_without_codesign_verify_fails() {
+        let dir = ios_fixture();
+        let wf = dir.join(".github/workflows/ios-build.yml");
+        let text = fs::read_to_string(&wf).expect("read");
+        fs::write(
+            wf,
+            text.replace("codesign --verify --deep --strict", "echo skipped"),
+        )
+        .expect("write");
+        let fails = ios_signing_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails.iter().any(|f| f.contains("codesign")),
+            "expected codesign failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn ios_missing_entitlements_file_fails() {
+        let dir = ios_fixture();
+        fs::remove_file(dir.join("ios/App/App/App.entitlements")).expect("remove");
+        let fails = ios_signing_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails.iter().any(|f| f.contains("App.entitlements")),
+            "expected entitlements failure, got {fails:#?}"
+        );
+    }
+}

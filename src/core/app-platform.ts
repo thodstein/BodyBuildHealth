@@ -1,25 +1,31 @@
 /**
  * app-platform.ts — единая точка определения платформы запуска.
  *
- * Один код, два артефакта:
+ * Один код, четыре артефакта:
  * - Telegram Mini App = текущий web-билд (dist/), открытый внутри Telegram WebView;
- * - APK = тот же dist/, обёрнутый Capacitor в нативный Android WebView.
+ * - APK = тот же dist/, обёрнутый Capacitor в нативный Android WebView;
+ * - IPA = тот же dist/ в WKWebView (Capacitor iOS);
+ * - Windows desktop = тот же dist/ в Electron-оболочке (desktop/).
  *
  * Порядок детекции (важен):
- * 1. native  — Capacitor WebView (window.Capacitor.isNativePlatform() === true).
- *    Проверяется ПЕРВЫМ: в APK может быть доступен и Telegram-скрипт, но
- *    нативом управляет Capacitor.
- * 2. telegram — строгий контекст Telegram: непустой initData ИЛИ initDataUnsafe.user
+ * 1. desktop — Electron-оболочка (preload выставляет window.heDesktop.isDesktop).
+ *    Проверяется до Capacitor: на Windows-сборке нет Capacitor-плагинов.
+ * 2. native  — Capacitor WebView (window.Capacitor.isNativePlatform() === true).
+ *    Проверяется раньше Telegram: в APK может быть доступен и Telegram-скрипт,
+ *    но нативом управляет Capacitor.
+ * 3. telegram — строгий контекст Telegram: непустой initData ИЛИ initDataUnsafe.user
  *    ИЛИ tgWebAppData в хэше. Намеренно НЕ считаем telegram'ом простое наличие
  *    window.Telegram (скрипт telegram-web-app.js подключён в index.html всегда и
  *    объект существует и в обычном браузере с пустым initData).
- * 3. web — всё остальное (браузер/PWA).
+ * 4. web — всё остальное (браузер/PWA).
  *
  * Сброс кэша resetAppPlatformCache() — только для тестов.
  */
 
+import { hasDesktopApi } from './desktop-bridge';
+
 /** Платформа запуска приложения. */
-export type AppPlatform = 'telegram' | 'native' | 'web';
+export type AppPlatform = 'telegram' | 'native' | 'desktop' | 'web';
 
 /** Идентичность для облачного синка: Telegram-аккаунт или стабильный id устройства (APK). */
 export interface SyncIdentity {
@@ -36,8 +42,7 @@ export function isCapacitorNative(): boolean {
     // APK/WebView могут не выставить window.Capacitor, но протокол выдаёт нативное окружение.
     if (/^file:|^capacitor:|^ionic:/i.test(window.location?.protocol || '')) return true;
     const cap = (window as unknown as { Capacitor?: unknown }).Capacitor as
-      | { isNativePlatform?: () => boolean; getPlatform?: () => string; platform?: string }
-      | undefined;
+      { isNativePlatform?: () => boolean; getPlatform?: () => string; platform?: string } | undefined;
     if (!cap) return false;
     if (typeof cap.isNativePlatform === 'function') {
       try {
@@ -46,8 +51,7 @@ export function isCapacitorNative(): boolean {
         /* fallthrough к platform-строке */
       }
     }
-    const plat =
-      typeof cap.getPlatform === 'function' ? cap.getPlatform() : cap.platform;
+    const plat = typeof cap.getPlatform === 'function' ? cap.getPlatform() : cap.platform;
     return plat === 'android' || plat === 'ios';
   } catch {
     return false;
@@ -61,10 +65,8 @@ export function isCapacitorNative(): boolean {
 export function isTelegramContext(): boolean {
   try {
     if (typeof window === 'undefined') return false;
-    const tg = (window as unknown as { Telegram?: { WebApp?: unknown } }).Telegram
-      ?.WebApp as
-      | { initData?: unknown; initDataUnsafe?: { user?: unknown } }
-      | undefined;
+    const tg = (window as unknown as { Telegram?: { WebApp?: unknown } }).Telegram?.WebApp as
+      { initData?: unknown; initDataUnsafe?: { user?: unknown } } | undefined;
     if (!tg) return false;
     if (typeof tg.initData === 'string' && tg.initData.length > 0) return true;
     if (tg.initDataUnsafe?.user) return true;
@@ -90,11 +92,11 @@ export function detectAppPlatform(): AppPlatform {
   // и оверрайд молча не работает — проверено прод-сборкой.
   try {
     const forced: string | undefined = import.meta.env.VITE_APP_PLATFORM;
-    if (forced === 'native' || forced === 'telegram' || forced === 'web')
-      return forced;
+    if (forced === 'native' || forced === 'telegram' || forced === 'web' || forced === 'desktop') return forced;
   } catch {
     /* ignore */
   }
+  if (hasDesktopApi()) return 'desktop';
   if (isCapacitorNative()) return 'native';
   if (isTelegramContext()) return 'telegram';
   return 'web';
@@ -119,6 +121,11 @@ export function isTelegramApp(): boolean {
   return getAppPlatform() === 'telegram';
 }
 
+/** Windows desktop (Electron-оболочка, desktop/main.cjs + preload). */
+export function isDesktopApp(): boolean {
+  return getAppPlatform() === 'desktop';
+}
+
 export function isWebApp(): boolean {
   return getAppPlatform() === 'web';
 }
@@ -132,7 +139,7 @@ export function applyPlatformAttributes(): AppPlatform {
   try {
     const root = document.documentElement;
     root.dataset.platform = p;
-    root.classList.remove('app-telegram', 'app-native', 'app-web');
+    root.classList.remove('app-telegram', 'app-native', 'app-desktop', 'app-web');
     root.classList.add(`app-${p}`);
   } catch {
     /* non-DOM окружение (тесты) */

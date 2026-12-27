@@ -11,9 +11,19 @@
  * fallback-ветки, ничего не перехватывая.
  */
 
-import { isCapacitorNative } from './app-platform';
+import { isCapacitorNative, isDesktopApp } from './app-platform';
 import { withTimeout } from './async-timeout';
 import { hapticImpact as tgHaptic } from './telegram';
+import {
+  desktopCancelNotifications,
+  desktopGetInfo,
+  desktopNotify,
+  desktopReadAppDataFile,
+  desktopSaveTextFile,
+  desktopScheduleNotification,
+  desktopScheduleRecurringNotification,
+  desktopWriteAppDataFile,
+} from './desktop-bridge';
 
 export type HapticKind = 'light' | 'medium' | 'heavy';
 
@@ -30,6 +40,7 @@ export interface DeviceInfo {
 
 /** Тактильный отклик: Capacitor Haptics → Telegram → navigator.vibrate. */
 export async function haptics(kind: HapticKind = 'light'): Promise<void> {
+  if (isDesktopApp()) return; // на Windows нет тактильного отклика
   if (isCapacitorNative()) {
     try {
       const { Haptics, ImpactStyle } = await import('@capacitor/haptics');
@@ -60,6 +71,7 @@ export async function haptics(kind: HapticKind = 'light'): Promise<void> {
 
 /** Локальное уведомление: Capacitor LocalNotifications → ServiceWorker → no-op. */
 export async function notifyLocal(title: string, body: string): Promise<boolean> {
+  if (isDesktopApp()) return desktopNotify(title, body);
   if (isCapacitorNative()) {
     try {
       const { LocalNotifications } = await import('@capacitor/local-notifications');
@@ -115,6 +127,11 @@ export async function scheduleLocalNotificationAt(
   body: string,
   atMs: number,
 ): Promise<boolean> {
+  if (isDesktopApp()) {
+    const when = Number(atMs);
+    if (!Number.isFinite(when) || when <= Date.now()) return false;
+    return desktopScheduleNotification(Math.trunc(id), title, body, when);
+  }
   if (!isCapacitorNative()) return false;
   const when = Number(atMs);
   if (!Number.isFinite(when) || when <= Date.now()) return false;
@@ -176,6 +193,7 @@ export type RestAlarmStatus = {
  * именно (уведомления выключены / сигнал может опоздать). Вне APK — unsupported.
  */
 export async function restAlarmStatus(): Promise<RestAlarmStatus> {
+  if (isDesktopApp()) return { permission: 'granted', exact: 'granted' };
   if (!isCapacitorNative()) return { permission: 'unsupported', exact: 'unknown' };
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
@@ -242,6 +260,7 @@ export async function openRestAlarmSettings(): Promise<boolean> {
 
 /** Снять ранее запланированное уведомление по id. Вне native — no-op false. */
 export async function cancelLocalNotification(id: number): Promise<boolean> {
+  if (isDesktopApp()) return desktopCancelNotifications([Math.trunc(id)]);
   if (!isCapacitorNative()) return false;
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
@@ -274,6 +293,23 @@ export function jsDayToCapacitorWeekday(jsDayMon0: number): number {
  * Возвращает число поставленных. Вне native — 0. Ошибки плагина — тихий 0.
  */
 export async function scheduleWeeklyReminders(items: WeeklyReminder[]): Promise<number> {
+  if (isDesktopApp()) {
+    if (items.length === 0) return 0;
+    let scheduled = 0;
+    for (const r of items) {
+      const ok = await desktopScheduleRecurringNotification({
+        id: Math.trunc(r.id),
+        title: r.title,
+        body: r.body,
+        repeat: 'weekly',
+        hour: r.hour,
+        minute: r.minute,
+        weekday: r.weekday,
+      });
+      if (ok) scheduled += 1;
+    }
+    return scheduled;
+  }
   if (!isCapacitorNative() || items.length === 0) return 0;
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
@@ -305,6 +341,11 @@ export async function scheduleWeeklyReminders(items: WeeklyReminder[]): Promise<
 
 /** Снять запланированные напоминания по id. Вне native — no-op. */
 export async function cancelScheduledReminders(ids: number[]): Promise<void> {
+  if (isDesktopApp()) {
+    if (ids.length === 0) return;
+    await desktopCancelNotifications(ids.map((id) => Math.trunc(id)));
+    return;
+  }
   if (!isCapacitorNative() || ids.length === 0) return;
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
@@ -321,6 +362,14 @@ export async function cancelScheduledReminders(ids: number[]): Promise<void> {
  * вызывающий может честно сообщить о неудачной отмене и сохранить tracked id.
  */
 export async function cancelScheduledRemindersStrict(ids: number[]): Promise<boolean> {
+  if (isDesktopApp()) {
+    if (ids.length === 0) return true;
+    try {
+      return await desktopCancelNotifications(ids.map((id) => Math.trunc(id)));
+    } catch {
+      return false;
+    }
+  }
   if (!isCapacitorNative() || ids.length === 0) return true;
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
@@ -344,6 +393,22 @@ export interface DailyReminder {
  * Возвращает число поставленных. Вне native — 0, ошибки плагина — тихий 0.
  */
 export async function scheduleDailyReminders(items: DailyReminder[]): Promise<number> {
+  if (isDesktopApp()) {
+    if (items.length === 0) return 0;
+    let scheduled = 0;
+    for (const r of items) {
+      const ok = await desktopScheduleRecurringNotification({
+        id: Math.trunc(r.id),
+        title: r.title,
+        body: r.body,
+        repeat: 'daily',
+        hour: r.hour,
+        minute: r.minute,
+      });
+      if (ok) scheduled += 1;
+    }
+    return scheduled;
+  }
   if (!isCapacitorNative() || items.length === 0) return 0;
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
@@ -412,6 +477,7 @@ export interface SharePayload {
 
 /** Поделиться: Capacitor Share → navigator.share → clipboard. */
 export async function shareText(payload: SharePayload): Promise<boolean> {
+  if (isDesktopApp()) return false; // shareText-фолбэк: буфер обмена / нативный диалог не нужен
   if (isCapacitorNative()) {
     try {
       const { Share } = await import('@capacitor/share');
@@ -453,6 +519,14 @@ export async function shareText(payload: SharePayload): Promise<boolean> {
  * Share через FileProvider (Documents или Cache fallback), web/telegram — <a download>.
  */
 export async function saveTextFile(filename: string, text: string): Promise<boolean> {
+  if (isDesktopApp()) {
+    try {
+      const res = await desktopSaveTextFile(filename, text);
+      return res.saved === true;
+    } catch {
+      return false;
+    }
+  }
   if (isCapacitorNative()) {
     try {
       const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
@@ -539,6 +613,7 @@ export async function saveTextFile(filename: string, text: string): Promise<bool
 
 /** Сохранить JSON-бэкап во внутреннее хранилище APK (Directory.Data, UTF-8). Вне APK — no-op. */
 export async function saveNativeJsonBackup(filename: string, data: unknown): Promise<boolean> {
+  if (isDesktopApp()) return desktopWriteAppDataFile(filename, JSON.stringify(data));
   if (!isCapacitorNative()) return false;
   try {
     const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
@@ -557,6 +632,15 @@ export async function saveNativeJsonBackup(filename: string, data: unknown): Pro
 
 /** Прочитать JSON-бэкап из внутреннего хранилища APK (Directory.Data, UTF-8). Вне APK — null. */
 export async function loadNativeJsonBackup<T = unknown>(filename: string): Promise<T | null> {
+  if (isDesktopApp()) {
+    try {
+      const text = await desktopReadAppDataFile(filename);
+      if (!text) return null;
+      return JSON.parse(text) as T;
+    } catch {
+      return null;
+    }
+  }
   if (!isCapacitorNative()) return null;
   try {
     const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
@@ -1014,6 +1098,15 @@ export async function getDeviceInfo(): Promise<DeviceInfo> {
     osVersion: '',
     appVersion: '',
   };
+  if (isDesktopApp()) {
+    const info = await desktopGetInfo();
+    return {
+      platform: info?.platform || 'win32',
+      model: 'Desktop',
+      osVersion: info?.osVersion || '',
+      appVersion: info?.version || '',
+    };
+  }
   if (!isCapacitorNative()) return fallback;
   // Версия APK критична для авто-обновления (сравнивается с тегом релиза),
   // поэтому читается отдельно: сбой Device.getId()/getInfo() не должен её терять.

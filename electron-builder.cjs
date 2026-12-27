@@ -1,0 +1,71 @@
+'use strict';
+
+/**
+ * electron-builder config для Windows-версии Health Engine.
+ *
+ * Тот же web-билд `dist/` (офлайн-ассеты, IndexedDB, OCR, 3D), что уходят в
+ * Telegram Mini App / APK / IPA, упакован в Electron-оболочку desktop/.
+ * Запуск: `npm run build:windows` (scripts/build-windows.mjs).
+ *
+ * Артефакты (dist-windows/):
+ *  • HealthEngine-Setup-<version>-windows-x64.exe — NSIS-установщик (ярлыки,
+ *    деинсталлятор, выбор папки);
+ *  • HealthEngine-<version>-windows-x64.zip — portable-архив.
+ *
+ * Подпись: WIN_CSC_LINK (путь/содержимое .pfx) + WIN_CSC_KEY_PASSWORD (или
+ * CSC_LINK/CSC_KEY_PASSWORD) — electron-builder подписывает exe/установщик
+ * signtool'ом (SHA-256, RFC3161 timestamp). Без переменных — неподписанная сборка.
+ */
+module.exports = {
+  appId: 'com.healthengine.app',
+  productName: 'Health Engine',
+  copyright: 'Health Engine',
+  directories: {
+    output: 'dist-windows',
+    buildResources: 'desktop/build',
+  },
+  files: [
+    'dist/**/*',
+    'desktop/main.cjs',
+    'desktop/preload.cjs',
+    'desktop/schedule.cjs',
+    'desktop/build/icon.png',
+    'package.json',
+    '!node_modules/**/*',
+  ],
+  extraMetadata: {
+    main: 'desktop/main.cjs',
+  },
+  asar: true,
+  compression: 'normal',
+  npmRebuild: false,
+  nodeGypRebuild: false,
+  buildDependenciesFromSource: false,
+  win: {
+    target: [
+      { target: 'nsis', arch: ['x64'] },
+      { target: 'zip', arch: ['x64'] },
+    ],
+    icon: 'desktop/build/icon.ico',
+    artifactName: 'HealthEngine-${version}-windows-${arch}.${ext}',
+    requestedExecutionLevel: 'asInvoker',
+    signtoolOptions: {
+      signingHashAlgorithms: ['sha256'],
+      rfc3161TimeStampServer: 'http://timestamp.digicert.com',
+      timeStampServer: 'http://timestamp.digicert.com',
+    },
+  },
+  nsis: {
+    oneClick: false,
+    perMachine: false,
+    allowElevation: true,
+    allowToChangeInstallationDirectory: true,
+    createDesktopShortcut: true,
+    createStartMenuShortcut: true,
+    shortcutName: 'Health Engine',
+    uninstallDisplayName: 'Health Engine',
+    deleteAppDataOnUninstall: false,
+    runAfterFinish: true,
+    artifactName: 'HealthEngine-Setup-${version}-windows-${arch}.${ext}',
+  },
+};

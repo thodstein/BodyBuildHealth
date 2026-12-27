@@ -79,6 +79,12 @@
 	<string>Микрофон используется для голосовых заметок к тренировке и приёмам пищи.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Датчики движения нужны для подсчёта активности и шагов.</string>
+	<!-- @capgo/capacitor-health (HealthKit): чтение HRV/пульса/сна/шагов/веса и
+	     запись веса из дневника. Требует capability HealthKit у App ID и профиля. -->
+	<key>NSHealthShareUsageDescription</key>
+	<string>Чтение утреннего HRV, пульса покоя, сна, шагов и веса для адаптации тренировочной нагрузки и дневника.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Запись веса тела из дневника приложения в Apple Health по вашему явному действию.</string>
 	<!-- Только HTTPS/WKWebView и WebCrypto: это освобождённое шифрование,
 	     вопрос экспортного соответствия в App Store Connect снимается. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
