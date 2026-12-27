@@ -103,6 +103,36 @@ try {
   const info = await window.evaluate(() => window.heDesktop.getInfo());
   check(Boolean(info?.electron) && Boolean(info?.chrome), 'getInfo возвращает версии Electron/Chromium');
 
+  // Desktop-раскладка: отдельный styles-desktop.css загружен только для desktop,
+  // сайдбар слева, контент справа, без горизонтального переполнения.
+  const layout = await window.evaluate(() => {
+    const tabs = document.querySelector('.tabs');
+    const main = document.querySelector('main');
+    if (!tabs || !main) return null;
+    const ts = getComputedStyle(tabs);
+    const tb = tabs.getBoundingClientRect();
+    const mb = main.getBoundingClientRect();
+    return {
+      sidebarW: Math.round(tb.width),
+      sidebarX: Math.round(tb.x),
+      sidebarPos: ts.position,
+      sidebarDir: ts.flexDirection,
+      mainX: Math.round(mb.x),
+      mainW: Math.round(mb.width),
+      overflow: document.documentElement.scrollWidth > innerWidth,
+    };
+  });
+  check(
+    layout?.sidebarPos === 'fixed' &&
+      layout?.sidebarDir === 'column' &&
+      layout?.sidebarX === 0 &&
+      layout?.sidebarW >= 220 &&
+      layout?.mainX >= 220 &&
+      layout?.mainW > 600,
+    `desktop-сайдбар и контентная область (${JSON.stringify(layout)})`,
+  );
+  check(layout?.overflow === false, 'нет горизонтального переполнения окна');
+
   // Сохранение текста через системный диалог (showSaveDialog подменяем в main).
   await app.evaluate(({ dialog }, targetPath) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: targetPath });

@@ -119,6 +119,9 @@ dist-windows/
 *.pfx
 windows-signing*
 *.p12
+*.mobileprovision
+*.p8
+.signing-local/
 
 .vercel
 

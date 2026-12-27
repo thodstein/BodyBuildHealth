@@ -24,6 +24,27 @@ fn must_have_re(ctx: &mut Ctx, file: &str, text: &str, pattern: &str, label: &st
     }
 }
 
+/// Селекторы верхнего уровня в styles-desktop.css обязаны быть под
+/// `html.app-desktop` (кроме @-правил). Возвращает список нарушителей.
+fn desktop_css_unscoped_selectors(css: &str) -> Vec<String> {
+    let stripped = js_re(r"(?s)/\*.*?\*/").replace_all(css, " ");
+    let mut bad = Vec::new();
+    let mut last = 0usize;
+    for (i, ch) in stripped.char_indices() {
+        if ch == '{' {
+            let sel = stripped[last..i].trim();
+            if !sel.is_empty() && !sel.starts_with('@') && !sel.starts_with("html.app-desktop") {
+                let brief: Vec<&str> = sel.split_whitespace().take(10).collect();
+                bad.push(brief.join(" "));
+            }
+            last = i + 1;
+        } else if ch == '}' {
+            last = i + 1;
+        }
+    }
+    bad
+}
+
 pub fn windows_fails(root: &Path) -> Vec<String> {
     let mut ctx = Ctx::new(root.to_path_buf());
     let wf_rel = ".github/workflows/windows-build.yml";
@@ -112,7 +133,39 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
         "publish не загружает Windows-артефакты в релиз",
     );
 
+    // Desktop-стили подключаются только для платформы desktop и не должны
+    // протекать в APK/iOS/web: все селекторы обязаны начинаться с html.app-desktop.
+    if let Some(desktop_css) = ctx.read("src/styles-desktop.css") {
+        for raw in ["#00e68a", "#c9f73a"] {
+            if desktop_css.to_lowercase().contains(raw) {
+                ctx.fail(format!("styles-desktop.css: сырой акцент {raw} вне var()"));
+            }
+        }
+        let unscoped = desktop_css_unscoped_selectors(&desktop_css);
+        if !unscoped.is_empty() {
+            ctx.fail(format!(
+                "styles-desktop.css: {} селектор(ов) без html.app-desktop — {}",
+                unscoped.len(),
+                unscoped.join(" | ")
+            ));
+        }
+    }
+    if let Some(main_tsx) = ctx.read("src/main.tsx") {
+        if !main_tsx.contains("import('./styles-desktop.css')") {
+            ctx.fail("src/main.tsx: нет динамического import('./styles-desktop.css')");
+        }
+        if main_tsx.contains("import './styles-desktop.css'") {
+            ctx.fail(
+                "src/main.tsx: styles-desktop.css импортирован статически (попадёт в APK/iOS/web)",
+            );
+        }
+        if !main_tsx.contains("if (platform === 'desktop')") {
+            ctx.fail("src/main.tsx: styles-desktop.css не под гейтом platform === 'desktop'");
+        }
+    }
+
     for (rel, label) in [
+        ("src/styles-desktop.css", "desktop-стили экранов"),
         ("desktop/main.cjs", "main-процесс Electron"),
         ("desktop/preload.cjs", "preload с мостом window.heDesktop"),
         ("desktop/schedule.cjs", "планировщик уведомлений"),
@@ -400,6 +453,8 @@ mod tests {
     fn windows_fixture() -> PathBuf {
         temp_fixture(&[
             ".github/workflows/windows-build.yml",
+            "src/styles-desktop.css",
+            "src/main.tsx",
             "desktop/main.cjs",
             "desktop/preload.cjs",
             "desktop/schedule.cjs",
@@ -450,6 +505,34 @@ mod tests {
                 .iter()
                 .any(|f| f.contains("Get-AuthenticodeSignature")),
             "expected Authenticode failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn desktop_css_unscoped_selector_fails() {
+        let dir = windows_fixture();
+        let css = dir.join("src/styles-desktop.css");
+        let text = fs::read_to_string(&css).expect("read");
+        fs::write(css, format!("{text}\n.card {{ color: red; }}\n")).expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails.iter().any(|f| f.contains("без html.app-desktop")),
+            "expected unscoped selector failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn desktop_css_static_import_fails() {
+        let dir = windows_fixture();
+        let main = dir.join("src/main.tsx");
+        let text = fs::read_to_string(&main).expect("read");
+        fs::write(main, format!("{text}\nimport './styles-desktop.css';\n")).expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails.iter().any(|f| f.contains("статически")),
+            "expected static import failure, got {fails:#?}"
         );
     }
 

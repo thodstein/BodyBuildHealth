@@ -1,0 +1,1140 @@
+/* ==========================================================================
+ * styles-desktop.css — ONLY Windows desktop (Electron, html.app-desktop).
+ *
+ * Подключается динамически из main.tsx только при platform === 'desktop'
+ * (Vite выносит файл в отдельный CSS-чанк). APK/iOS/web его не загружают,
+ * а каждый селектор здесь обязан начинаться с `html.app-desktop`, чтобы
+ * разметка и стили мобильных версий не менялись ни при каких условиях.
+ *
+ * Задача: адаптировать экраны под большое окно Windows 10/11 x64 —
+ * боковая навигация вместо нижнего дока, сетка hero-экранов в 2 колонки,
+ * ограниченная ширина контента, читаемая типографика, hover/focus и
+ * тонкие скроллбары. При ширине окна < 900px включается штатная
+ * мобильная раскладка web-версии (нижний док), чтобы окно можно было сузить.
+ * ========================================================================== */
+
+html.app-desktop {
+  --desktop-nav-w: 224px;
+  --desktop-content-max: 1240px;
+  --desktop-content-wide: 1320px;
+  --desktop-pad-x: 32px;
+  --desktop-hairline: var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+/* --- Базовые улучшения для мыши/клавиатуры (любая ширина окна) --- */
+html.app-desktop body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+html.app-desktop ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+html.app-desktop ::-webkit-scrollbar-track {
+  background: transparent;
+}
+html.app-desktop ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.26);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+html.app-desktop ::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.42);
+  background-clip: padding-box;
+}
+html.app-desktop :is(.screen, .nutrition-tabs-body, .labs-body, .risk-body) {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+}
+
+html.app-desktop :is(button, [role='button'], a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+html.app-desktop :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+  font-size: 14px !important;
+}
+
+/* Курсор-указатель и плавность для интерактивных карточек на десктопе. */
+html.app-desktop
+  :is(
+    .training-hero-zone,
+    .nutrition-hero-card,
+    .labs-hero-card,
+    .risk-hero-card,
+    .pharma-hero-card,
+    .support-hero-card,
+    .profile-hero-card
+  ) {
+  transition:
+    transform 0.16s ease,
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    box-shadow 0.16s ease !important;
+}
+html.app-desktop
+  :is(
+    .training-hero-zone,
+    .nutrition-hero-card,
+    .labs-hero-card,
+    .risk-hero-card,
+    .pharma-hero-card,
+    .support-hero-card,
+    .profile-hero-card
+  ):hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-line, rgba(0, 230, 138, 0.45)) !important;
+  background-color: var(--surface-2, #181d26) !important;
+}
+
+/* --- Layout ≥ 900px: боковая навигация + контентная область --- */
+@media (min-width: 900px) {
+  html.app-desktop .tabs {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: auto !important;
+    bottom: 0 !important;
+    width: var(--desktop-nav-w) !important;
+    height: 100dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 4px !important;
+    padding: 22px 14px 18px !important;
+    border: none !important;
+    border-right: 1px solid var(--desktop-hairline) !important;
+    border-radius: 0 !important;
+    background: linear-gradient(180deg, rgba(8, 14, 25, 0.98), rgba(5, 10, 18, 0.99)) !important;
+    box-shadow: 10px 0 34px rgba(0, 0, 0, 0.32) !important;
+    backdrop-filter: blur(26px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(26px) saturate(150%) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    z-index: 400 !important;
+  }
+
+  html.app-desktop .tabs::before {
+    content: 'HEALTH\A ENGINE';
+    white-space: pre;
+    display: block;
+    flex: 0 0 auto;
+    margin: 0 4px 14px;
+    padding: 4px 10px 18px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 13px;
+    line-height: 1.28;
+    font-weight: 900;
+    letter-spacing: 0.14em;
+    color: var(--accent);
+    text-shadow: 0 0 20px rgba(0, 230, 138, 0.28);
+  }
+
+  html.app-desktop .tabs::after {
+    content: 'Windows desktop';
+    display: block;
+    flex: 0 0 auto;
+    margin-top: auto;
+    padding: 14px 10px 2px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim, rgba(248, 250, 252, 0.55));
+  }
+
+  html.app-desktop .tabs .nav-btn {
+    flex: 0 0 auto !important;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px !important;
+    border-radius: 12px !important;
+    font-size: 13.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0 !important;
+    color: var(--text-dim, rgba(248, 250, 252, 0.68)) !important;
+    text-align: left;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease,
+      transform 0.12s ease !important;
+  }
+
+  html.app-desktop .tabs .nav-btn span {
+    display: inline-block !important;
+    font-size: 13.5px !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    letter-spacing: 0 !important;
+    max-width: none;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: nowrap;
+  }
+
+  html.app-desktop .tabs .nav-btn svg {
+    width: 20px !important;
+    height: 20px !important;
+    flex: 0 0 20px;
+    opacity: 0.9;
+  }
+
+  html.app-desktop .tabs .nav-btn:hover {
+    background: rgba(255, 255, 255, 0.06) !important;
+    color: var(--text, #f8fafc) !important;
+  }
+
+  html.app-desktop .tabs .nav-btn:active {
+    transform: scale(0.985) !important;
+  }
+
+  html.app-desktop .tabs .nav-btn.active {
+    color: var(--accent-contrast, #06281c) !important;
+    background: var(--accent-gradient) !important;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35) !important;
+    text-shadow: none !important;
+  }
+
+  html.app-desktop .tabs .nav-btn.active svg {
+    transform: none !important;
+    filter: none !important;
+    scale: 1 !important;
+    opacity: 1 !important;
+  }
+
+  html.app-desktop .tabs .nav-btn.active::after {
+    display: none !important;
+  }
+
+  html.app-desktop .tabs .nav-btn[data-badge]:not([data-badge='']):not([data-badge='0'])::before {
+    top: 50% !important;
+    right: 12px !important;
+    transform: translateY(-50%);
+    border-color: rgba(9, 18, 34, 0.95) !important;
+  }
+
+  /* main — containing block для fixed-экранов/оверлеев приложения: они
+     занимают ровно контентную область справа от сайдбара, а не всё окно. */
+  html.app-desktop main {
+    margin-left: var(--desktop-nav-w) !important;
+    transform: translateZ(0);
+    width: auto !important;
+    min-width: 0;
+  }
+
+  /* Глобальные переключатели sync/EN — переносим в правый верхний угол
+     контентной области, не под сайдбар. */
+  html.app-desktop main > div > div[style*='z-index: 1000'][style*='right: 8px'] {
+    top: 16px !important;
+    right: 20px !important;
+  }
+
+  html.app-desktop .native-fab-wrap {
+    right: 26px !important;
+    bottom: 24px !important;
+  }
+  html.app-desktop .native-fab {
+    width: 52px !important;
+    height: 52px !important;
+    font-size: 24px !important;
+  }
+
+  html.app-desktop .web-offline {
+    left: calc(var(--desktop-nav-w) + 20px) !important;
+    bottom: 20px !important;
+  }
+
+  /* ── Универсальная контентная обвязка экранов ───────────────────────── */
+  html.app-desktop
+    .screen:not(.dashboard):not(.labs):not(.risk):not(.pharma):not(.nutrition-tabs):not(.support-screen):not(
+      .training-screen
+    ) {
+    width: 100%;
+    max-width: var(--desktop-content-wide);
+    margin: 0 auto;
+    padding: 28px var(--desktop-pad-x) 48px;
+    box-sizing: border-box;
+  }
+
+  html.app-desktop .screen h2 {
+    font-size: 24px;
+    letter-spacing: -0.4px;
+  }
+  html.app-desktop .ath-micro-label {
+    font-size: 11px !important;
+    letter-spacing: 0.08em;
+  }
+
+  html.app-desktop .card {
+    padding: 18px 20px;
+  }
+
+  /* Карточки hero-экранов: читаемые заголовки/описания, без обрезки текста
+     двухстрочным clamp'ом (на широком экране места достаточно). */
+  html.app-desktop :is(.labs-hero-card, .risk-hero-card, .pharma-hero-card, .support-hero-card) {
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 100px !important;
+    padding: 16px 18px !important;
+    gap: 14px !important;
+    border-radius: 16px !important;
+    background: var(--surface-1, #12161d) !important;
+  }
+  html.app-desktop :is(.labs-hero-card, .risk-hero-card, .pharma-hero-card, .support-hero-card) > div:first-child {
+    width: 46px !important;
+    height: 46px !important;
+    border-radius: 13px !important;
+  }
+  html.app-desktop
+    :is(.labs-hero-card, .risk-hero-card, .pharma-hero-card, .support-hero-card)
+    > div:nth-child(2)
+    > div:first-child {
+    font-size: 15px !important;
+    line-height: 1.25 !important;
+    font-weight: 800 !important;
+    margin-bottom: 4px !important;
+  }
+  html.app-desktop
+    :is(.labs-hero-card, .risk-hero-card, .pharma-hero-card, .support-hero-card)
+    > div:nth-child(2)
+    > div:last-child {
+    display: block !important;
+    overflow: visible !important;
+    -webkit-line-clamp: unset !important;
+    -webkit-box-orient: initial !important;
+    font-size: 12.5px !important;
+    line-height: 1.45 !important;
+    color: var(--text-dim, rgba(248, 250, 252, 0.74)) !important;
+  }
+  html.app-desktop :is(.labs-hero-card, .risk-hero-card, .pharma-hero-card, .support-hero-card) > span:last-child {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 10px !important;
+  }
+
+  /* Training: hero-экран и контентные вкладки */
+  html.app-desktop .training-hero {
+    overflow-y: auto;
+  }
+  html.app-desktop .training-hero .tp-herobody {
+    display: grid !important;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr) !important;
+    align-content: center !important;
+    align-items: center !important;
+    column-gap: clamp(32px, 4vw, 56px) !important;
+    row-gap: 12px !important;
+    width: 100%;
+    max-width: var(--desktop-content-max);
+    margin: 0 auto;
+    padding: 64px var(--desktop-pad-x) 56px !important;
+    justify-content: initial !important;
+  }
+  html.app-desktop .training-hero .tp-herobody > h1 {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+    margin: 0 !important;
+  }
+  html.app-desktop .training-hero .tp-herobody > p {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    margin: 0 !important;
+    max-width: 470px;
+    font-size: 15.5px !important;
+    line-height: 1.55 !important;
+  }
+  html.app-desktop .training-hero .training-hero-stats {
+    grid-column: 1;
+  }
+  html.app-desktop .training-hero .training-hero-zones {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+  html.app-desktop .training-hero .training-hero-zone {
+    width: 100% !important;
+    min-height: 88px !important;
+    padding: 14px 16px !important;
+    gap: 13px !important;
+    border-radius: 16px !important;
+    background: var(--surface-1, #12161d) !important;
+  }
+  html.app-desktop .training-hero .training-hero-zone:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+  html.app-desktop .training-hero-title {
+    font-size: clamp(34px, 3.4vw, 48px) !important;
+    line-height: 1.04 !important;
+    font-weight: 900 !important;
+    letter-spacing: -0.035em !important;
+  }
+  html.app-desktop .training-hero-sub {
+    font-size: 15px !important;
+    line-height: 1.55 !important;
+    color: var(--text-secondary, rgba(248, 250, 252, 0.82)) !important;
+  }
+  html.app-desktop .training-hero-zone .tp-hicon {
+    width: 46px !important;
+    height: 46px !important;
+    border-radius: 13px !important;
+  }
+  html.app-desktop .training-hero-zone .tp-htitle {
+    font-size: 15px !important;
+    line-height: 1.2 !important;
+  }
+  html.app-desktop .training-hero-zone .tp-hsub {
+    font-size: 12.5px !important;
+    line-height: 1.45 !important;
+  }
+  html.app-desktop .training-hero-zone .tp-hchev {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 11px !important;
+  }
+
+  /* Общие заголовки hero-лендингов (Nutrition/Labs/Risk/Pharma/Support). */
+  html.app-desktop
+    :is(.nutrition-hero-title, .labs-hero-title, .risk-hero-title, .pharma-hero-title, .support-hero-title) {
+    font-size: clamp(34px, 3.4vw, 48px) !important;
+    line-height: 1.04 !important;
+    font-weight: 900 !important;
+    letter-spacing: -0.035em !important;
+    margin-bottom: 10px !important;
+  }
+  html.app-desktop :is(.nutrition-hero-sub, .labs-hero-sub, .risk-hero-sub, .pharma-hero-sub, .support-hero-sub) {
+    font-size: 15px !important;
+    line-height: 1.55 !important;
+    color: var(--text-secondary, rgba(248, 250, 252, 0.82)) !important;
+    max-width: 470px !important;
+  }
+
+  /* Nutrition hero */
+  html.app-desktop .nutrition-hero > div:last-child {
+    display: grid !important;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) !important;
+    align-content: center !important;
+    align-items: center !important;
+    column-gap: clamp(36px, 5vw, 72px) !important;
+    row-gap: 10px !important;
+    width: 100%;
+    max-width: var(--desktop-content-max);
+    margin: 0 auto;
+    padding: 64px var(--desktop-pad-x) 56px !important;
+    justify-content: initial !important;
+  }
+  html.app-desktop .nutrition-hero-title {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+    margin-bottom: 2px !important;
+  }
+  html.app-desktop .nutrition-hero-sub {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    margin-bottom: 6px !important;
+  }
+  html.app-desktop .nutrition-hero > div:last-child > div:nth-child(3) {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: start;
+    margin-bottom: 0 !important;
+    gap: 12px !important;
+  }
+  html.app-desktop .nutrition-hero-quick-btn {
+    min-height: 46px !important;
+    padding: 10px 18px !important;
+    font-size: 13px !important;
+    border-radius: 13px !important;
+  }
+  html.app-desktop .nutrition-hero > div:last-child > div:nth-child(3) > span {
+    font-size: 12.5px !important;
+  }
+  html.app-desktop .nutrition-hero-cards {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: center;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+  html.app-desktop .nutrition-hero-card {
+    width: 100% !important;
+    min-height: 100px !important;
+    padding: 16px !important;
+    border-radius: 16px !important;
+    background: var(--surface-1, #12161d) !important;
+    border: 1px solid var(--desktop-hairline) !important;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24) !important;
+  }
+  html.app-desktop .nutrition-hero-card > div:first-child {
+    width: 46px !important;
+    height: 46px !important;
+    border-radius: 13px !important;
+  }
+  html.app-desktop .nutrition-hero-card > div:nth-child(2) > div:first-child {
+    font-size: 15px !important;
+    margin-bottom: 3px !important;
+  }
+  html.app-desktop .nutrition-hero-card > div:nth-child(2) > div:last-child {
+    font-size: 12.5px !important;
+    color: var(--text-dim, rgba(248, 250, 252, 0.68)) !important;
+  }
+
+  /* Labs hero */
+  html.app-desktop .labs-hero > div:last-child {
+    max-width: var(--desktop-content-max) !important;
+    padding: 64px var(--desktop-pad-x) 56px !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) !important;
+    column-gap: clamp(36px, 5vw, 72px) !important;
+    align-items: center !important;
+    align-content: center !important;
+    justify-content: initial !important;
+  }
+  html.app-desktop .labs-hero > div:last-child > div:first-child {
+    margin-bottom: 0 !important;
+  }
+  html.app-desktop .labs-hero-cards {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+  html.app-desktop .labs-hero-card {
+    width: 100% !important;
+    min-height: 112px !important;
+    padding: 18px !important;
+    border-radius: 16px !important;
+  }
+  html.app-desktop .labs-hero-alert {
+    grid-column: 1 / -1;
+  }
+
+  /* Risk hero */
+  html.app-desktop .risk-hero > div:last-child {
+    display: grid !important;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) !important;
+    align-content: center !important;
+    align-items: center !important;
+    column-gap: clamp(36px, 5vw, 72px) !important;
+    row-gap: 10px !important;
+    width: 100%;
+    max-width: var(--desktop-content-max);
+    margin: 0 auto;
+    padding: 64px var(--desktop-pad-x) 56px !important;
+    overflow-y: visible !important;
+    justify-content: initial !important;
+  }
+  html.app-desktop .risk-hero > div:last-child > div:first-child {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+  }
+  html.app-desktop .risk-hero-cards {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+  html.app-desktop .risk-hero-card {
+    width: 100% !important;
+    min-height: 116px !important;
+    padding: 16px !important;
+    border-radius: 16px !important;
+  }
+  html.app-desktop .risk-hero-card:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+  html.app-desktop .risk-hero > div:last-child > div:last-child {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    text-align: left !important;
+    font-size: 11.5px !important;
+    line-height: 1.5 !important;
+    color: var(--text-dim, rgba(248, 250, 252, 0.68)) !important;
+  }
+
+  /* Pharma hero */
+  html.app-desktop .pharma-hero > div:last-child {
+    max-width: var(--desktop-content-max) !important;
+    margin: 0 auto !important;
+    padding: 64px var(--desktop-pad-x) 56px !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) !important;
+    column-gap: clamp(36px, 5vw, 72px) !important;
+    align-items: center !important;
+    align-content: center !important;
+    justify-content: initial !important;
+  }
+  html.app-desktop .pharma-hero > div:last-child > div:first-child {
+    margin-bottom: 0 !important;
+  }
+  html.app-desktop .pharma-hero-cards {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+  html.app-desktop .pharma-hero-card {
+    width: 100% !important;
+    min-height: 104px !important;
+    padding: 16px !important;
+    border-radius: 16px !important;
+  }
+  html.app-desktop .pharma-hero-quickstats {
+    gap: 12px !important;
+    margin-top: 4px;
+  }
+  html.app-desktop .pharma-hero-quickstats span {
+    font-size: 12px !important;
+  }
+
+  /* Support hero */
+  html.app-desktop .support-hero > div:last-child {
+    display: grid !important;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) !important;
+    align-content: center !important;
+    align-items: center !important;
+    column-gap: clamp(36px, 5vw, 72px) !important;
+    row-gap: 10px !important;
+    width: 100%;
+    max-width: var(--desktop-content-max);
+    margin: 0 auto;
+    padding: 64px var(--desktop-pad-x) 56px !important;
+    overflow-y: visible !important;
+    justify-content: initial !important;
+  }
+  html.app-desktop .support-hero > div:last-child > div:first-child {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+  }
+  html.app-desktop .support-hero > div:last-child > div:first-child > div:last-child span {
+    font-size: 11px !important;
+    padding: 4px 9px !important;
+  }
+  html.app-desktop .support-hero > div:last-child > div:first-child > div:first-child {
+    font-size: 11px !important;
+    padding: 5px 10px !important;
+  }
+  html.app-desktop .support-hero-cards {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    align-items: stretch;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+  html.app-desktop .support-hero-card {
+    width: 100% !important;
+    min-height: 100px !important;
+    padding: 16px !important;
+    border-radius: 16px !important;
+  }
+  html.app-desktop .support-hero-card:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+  html.app-desktop .support-hero > div:last-child > div:last-child {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    text-align: left !important;
+    font-size: 11.5px !important;
+    line-height: 1.5 !important;
+    color: var(--text-dim, rgba(248, 250, 252, 0.68)) !important;
+  }
+
+  /* Profile hero (вкладка «Профиль») */
+  html.app-desktop .profile-hero .pf-hero-body {
+    width: 100%;
+    max-width: var(--desktop-content-max);
+    margin: 0 auto;
+    padding: 56px var(--desktop-pad-x) 48px !important;
+    overflow-y: auto !important;
+    scrollbar-width: thin !important;
+  }
+  html.app-desktop .profile-hero .pf-hero-stack {
+    width: 100%;
+    max-width: 1040px;
+    margin: 0 auto !important;
+    gap: 14px !important;
+  }
+  html.app-desktop .profile-hero .pf-hero-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+  html.app-desktop .profile-hero-card {
+    min-height: 82px !important;
+    padding: 12px 14px !important;
+    border-radius: 16px !important;
+  }
+  html.app-desktop .profile-hero-name {
+    font-size: 26px !important;
+  }
+  html.app-desktop .profile-hero-cta {
+    width: auto !important;
+    min-width: 240px;
+    align-self: flex-start;
+    padding: 10px 20px !important;
+    margin-top: 10px !important;
+  }
+
+  /* Dashboard (Главная) */
+  html.app-desktop .screen.dashboard > div:last-child {
+    max-width: 1180px !important;
+    padding: 52px var(--desktop-pad-x) 56px !important;
+    gap: 20px !important;
+  }
+  html.app-desktop .screen.dashboard h1 {
+    font-size: clamp(40px, 4.2vw, 58px) !important;
+    line-height: 1.02 !important;
+  }
+  html.app-desktop .screen.dashboard header p {
+    font-size: 16px !important;
+    line-height: 1.55 !important;
+    max-width: 660px !important;
+  }
+  html.app-desktop .screen.dashboard .ath-micro-label {
+    font-size: 11.5px !important;
+    letter-spacing: 0.1em !important;
+  }
+  html.app-desktop .screen.dashboard main button,
+  html.app-desktop .screen.dashboard button {
+    min-height: 112px;
+  }
+
+  /* Support root */
+  html.app-desktop .screen.support-screen {
+    max-width: var(--desktop-content-wide) !important;
+    margin: 0 auto !important;
+    width: 100% !important;
+    padding: 28px var(--desktop-pad-x) 48px !important;
+    box-sizing: border-box;
+  }
+  html.app-desktop .screen.support-screen h2 {
+    font-size: 22px !important;
+  }
+  html.app-desktop .screen.support-screen h3 {
+    font-size: 16px !important;
+  }
+
+  /* Nutrition tabs/content */
+  html.app-desktop .screen.nutrition-tabs {
+    width: 100%;
+  }
+  html.app-desktop .nutrition-tabs-head {
+    padding: 12px 124px 12px var(--desktop-pad-x) !important;
+  }
+  html.app-desktop .nutrition-tabs-body {
+    width: 100%;
+    max-width: var(--desktop-content-wide);
+    margin: 0 auto;
+    padding: 20px var(--desktop-pad-x) 56px !important;
+    box-sizing: border-box;
+  }
+
+  /* Labs tabs/content */
+  html.app-desktop .labs-topnav {
+    padding: 12px 124px 12px var(--desktop-pad-x) !important;
+    min-height: 64px !important;
+  }
+  html.app-desktop .labs-body {
+    width: 100%;
+    max-width: var(--desktop-content-wide);
+    margin: 0 auto;
+    padding: 20px var(--desktop-pad-x) 96px !important;
+    box-sizing: border-box;
+  }
+  html.app-desktop .labs-bottomtabs {
+    left: 50% !important;
+    right: auto !important;
+    bottom: 18px !important;
+    transform: translateX(-50%);
+    width: auto !important;
+    max-width: calc(100% - 48px) !important;
+    border: 1px solid var(--desktop-hairline) !important;
+    border-radius: 16px !important;
+    padding: 8px 12px !important;
+    background: rgba(12, 18, 30, 0.94) !important;
+    backdrop-filter: blur(18px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42) !important;
+    overflow-x: auto !important;
+    z-index: 28 !important;
+  }
+
+  /* Risk tabs/content */
+  html.app-desktop .risk-topnav {
+    padding: 12px 124px 12px var(--desktop-pad-x) !important;
+    min-height: 64px !important;
+  }
+  html.app-desktop .risk-body {
+    padding: 20px var(--desktop-pad-x) 56px !important;
+  }
+  html.app-desktop .risk-body > div {
+    max-width: var(--desktop-content-wide);
+    margin: 0 auto;
+    padding: 0 !important;
+  }
+
+  /* Pharma tabs/content */
+  html.app-desktop .screen.pharma.pharma-inner {
+    width: 100%;
+    max-width: var(--desktop-content-wide);
+    margin: 0 auto;
+    padding: 0 var(--desktop-pad-x) 48px !important;
+    box-sizing: border-box;
+  }
+  html.app-desktop .pharma-head {
+    margin: 0 !important;
+    padding: 14px 124px 14px 0 !important;
+    min-height: 68px !important;
+    background: transparent !important;
+    border-bottom: 1px solid var(--desktop-hairline) !important;
+  }
+  html.app-desktop .pharma-subtabs {
+    margin: 0 0 14px !important;
+    padding: 12px 0 !important;
+    background: transparent !important;
+  }
+
+  /* Training subpages: ограничиваем ширину контентных блоков */
+  html.app-desktop .screen.training-screen {
+    width: 100%;
+  }
+  html.app-desktop .support-topbar {
+    padding-right: 124px !important;
+  }
+  /* Статьи (лендинг-список): комфортная длина строки на широком экране. */
+  html.app-desktop .screen.articles-list {
+    max-width: 1120px !important;
+    margin: 0 auto !important;
+    padding-left: var(--desktop-pad-x) !important;
+    padding-right: var(--desktop-pad-x) !important;
+    box-sizing: border-box;
+  }
+  html.app-desktop .tp-herobody,
+  html.app-desktop .tp-body,
+  html.app-desktop .tp-head {
+    width: 100%;
+  }
+  html.app-desktop .tp-head {
+    padding: 14px 124px 14px var(--desktop-pad-x) !important;
+    min-height: 64px !important;
+  }
+  html.app-desktop .tp-body {
+    max-width: var(--desktop-content-wide);
+    margin: 0 auto;
+    padding-left: var(--desktop-pad-x) !important;
+    padding-right: var(--desktop-pad-x) !important;
+    box-sizing: border-box;
+  }
+}
+
+/* --- Hero-экраны: полный постер отдельным слоем справа, контент сверху слева ---
+ * Картинки-постеры (9:16 / квадрат) показываются целиком через object-fit: contain
+ * в собственной правой колонке-слое; контент живёт в левой панели и выровнен
+ * по верху (не «висит посередине»). На главной русский заголовок скрыт — как в
+ * APK, заголовок берётся из самого постера (Anabolic Insight / More information…).
+ * Правила только для html.app-desktop, разметка и APK/iOS не меняются. */
+@media (min-width: 900px) {
+  html.app-desktop .training-hero {
+    --desktop-hero-bg: url('/training-hero.webp');
+  }
+  html.app-desktop .nutrition-hero {
+    --desktop-hero-bg: url('/nutrition-hero.webp');
+  }
+  html.app-desktop .labs-hero {
+    --desktop-hero-bg: url('/lab-hero.webp');
+  }
+  html.app-desktop .risk-hero {
+    --desktop-hero-bg: url('/risk-hero.webp');
+  }
+  html.app-desktop .support-hero {
+    --desktop-hero-bg: url('/support-hero.jpg');
+  }
+  html.app-desktop .pharma-hero {
+    --desktop-hero-bg: url('/pharma-hero.webp');
+  }
+  html.app-desktop .profile-hero {
+    --desktop-hero-bg: url('/profile-hero.webp');
+  }
+  html.app-desktop .screen.dashboard {
+    --desktop-hero-bg: url('/hero-main.webp');
+  }
+
+  html.app-desktop
+    :is(
+      .training-hero,
+      .nutrition-hero,
+      .labs-hero,
+      .risk-hero,
+      .support-hero,
+      .pharma-hero,
+      .profile-hero,
+      .screen.dashboard
+    ) {
+    background: var(--surface-canvas, #090b0f) !important;
+    overflow: hidden !important;
+    isolation: isolate;
+  }
+
+  /* Левая панель заполняется размытой копией того же постера — фон в тон
+     каждому блоку, без пустого чёрного поля слева (постер справа — целый). */
+  html.app-desktop
+    :is(
+      .training-hero,
+      .nutrition-hero,
+      .labs-hero,
+      .risk-hero,
+      .support-hero,
+      .pharma-hero,
+      .profile-hero,
+      .screen.dashboard
+    )::before {
+    content: '';
+    position: absolute;
+    inset: -70px;
+    z-index: 0;
+    background-image: var(--desktop-hero-bg, none);
+    background-size: cover;
+    background-position: center 38%;
+    background-repeat: no-repeat;
+    filter: blur(46px) saturate(1.22) brightness(0.84);
+    transform: scale(1.16);
+    opacity: 1;
+    pointer-events: none;
+  }
+
+  /* Полный постер — отдельный слой справа, без обрезки (contain). */
+  html.app-desktop
+    :is(.training-hero, .nutrition-hero, .labs-hero, .risk-hero, .pharma-hero, .profile-hero, .screen.dashboard)
+    > picture
+    > img,
+  html.app-desktop .support-hero > img {
+    position: absolute !important;
+    left: auto !important;
+    right: 22px !important;
+    top: 16px !important;
+    bottom: 16px !important;
+    width: 42% !important;
+    height: calc(100% - 32px) !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: contain !important;
+    object-position: center center !important;
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+    border-radius: 22px !important;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45) !important;
+    z-index: 1 !important;
+    pointer-events: none !important;
+  }
+
+  /* Затемнение только для левой контентной панели; постер не затемняется. */
+  html.app-desktop
+    :is(
+      .training-hero,
+      .nutrition-hero,
+      .labs-hero,
+      .risk-hero,
+      .support-hero,
+      .pharma-hero,
+      .profile-hero,
+      .screen.dashboard
+    )
+    > div:first-of-type {
+    z-index: 0 !important;
+    opacity: 1 !important;
+    background: linear-gradient(
+      90deg,
+      rgba(6, 10, 18, 0.8) 0%,
+      rgba(6, 10, 18, 0.64) 28%,
+      rgba(6, 10, 18, 0.38) 52%,
+      rgba(6, 10, 18, 0.12) 72%,
+      rgba(6, 10, 18, 0) 86%
+    ) !important;
+  }
+
+  /* Контентная панель: слева, сверху, с резервом под постер. */
+  html.app-desktop .training-hero .tp-herobody,
+  html.app-desktop .nutrition-hero > div:last-child,
+  html.app-desktop .labs-hero > div:last-child,
+  html.app-desktop .risk-hero > div:last-child,
+  html.app-desktop .pharma-hero > div:last-child,
+  html.app-desktop .support-hero > div:last-child,
+  html.app-desktop .profile-hero .pf-hero-body,
+  html.app-desktop .screen.dashboard > div:last-child {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-start !important;
+    align-items: stretch !important;
+    align-content: initial !important;
+    gap: 14px !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 46px calc(42% + 52px) 36px 32px !important;
+    box-sizing: border-box !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    scrollbar-width: thin !important;
+    background: transparent !important;
+    position: relative !important;
+    z-index: 2 !important;
+  }
+
+  html.app-desktop .training-hero .tp-herobody > h1,
+  html.app-desktop .nutrition-hero-title,
+  html.app-desktop .labs-hero-title,
+  html.app-desktop .risk-hero-title,
+  html.app-desktop .pharma-hero-title,
+  html.app-desktop .support-hero-title {
+    margin: 0 !important;
+    font-size: clamp(32px, 3.2vw, 44px) !important;
+    line-height: 1.04 !important;
+  }
+
+  html.app-desktop .training-hero .tp-herobody > h1,
+  html.app-desktop .nutrition-hero-title,
+  html.app-desktop .labs-hero-title,
+  html.app-desktop .risk-hero-title,
+  html.app-desktop .pharma-hero-title,
+  html.app-desktop .support-hero-title {
+    align-self: flex-start;
+  }
+
+  html.app-desktop .training-hero .tp-herobody > p,
+  html.app-desktop .nutrition-hero-sub,
+  html.app-desktop .labs-hero-sub,
+  html.app-desktop .risk-hero-sub,
+  html.app-desktop .pharma-hero-sub,
+  html.app-desktop .support-hero-sub {
+    margin: 0 !important;
+    max-width: 560px !important;
+    font-size: 14.5px !important;
+    line-height: 1.5 !important;
+  }
+
+  /* Карточки разделов: сетка 2 колонки уже в левой панели. */
+  html.app-desktop .training-hero .training-hero-zones,
+  html.app-desktop .nutrition-hero-cards,
+  html.app-desktop .labs-hero-cards,
+  html.app-desktop .risk-hero-cards,
+  html.app-desktop .pharma-hero-cards,
+  html.app-desktop .support-hero-cards {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-self: stretch !important;
+    gap: 12px !important;
+    margin-top: 4px !important;
+  }
+
+  html.app-desktop .training-hero .training-hero-zone,
+  html.app-desktop .nutrition-hero-card,
+  html.app-desktop .labs-hero-card,
+  html.app-desktop .risk-hero-card,
+  html.app-desktop .pharma-hero-card,
+  html.app-desktop .support-hero-card {
+    min-height: 96px !important;
+  }
+
+  html.app-desktop .training-hero .training-hero-zone:nth-child(5),
+  html.app-desktop .labs-hero-alert,
+  html.app-desktop .risk-hero-card:nth-child(3),
+  html.app-desktop .support-hero-card:nth-child(3) {
+    grid-column: 1 / -1 !important;
+  }
+
+  /* Главная: русский заголовок/подзаголовок убран — заголовок как в APK
+     (Anabolic Insight / More information. Fewer mistakes. на самом постере). */
+  html.app-desktop .screen.dashboard > div:last-child > header h1,
+  html.app-desktop .screen.dashboard > div:last-child > header p {
+    display: none !important;
+  }
+  html.app-desktop .screen.dashboard > div:last-child > header {
+    gap: 0 !important;
+  }
+  html.app-desktop .screen.dashboard > div:last-child > header .ath-micro-label,
+  html.app-desktop .screen.dashboard > div:last-child > header > div:first-child {
+    margin: 0 !important;
+  }
+  html.app-desktop .screen.dashboard button {
+    min-height: 96px !important;
+  }
+
+  /* Профиль: hero-постер квадратный, контент слева в 2 колонки плиток. */
+  html.app-desktop .profile-hero .pf-hero-body {
+    padding-top: 40px !important;
+  }
+  html.app-desktop .profile-hero .pf-hero-stack {
+    max-width: 100% !important;
+    margin: 0 !important;
+    gap: 10px !important;
+  }
+  html.app-desktop .profile-hero .pf-hero-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  html.app-desktop .profile-hero-card {
+    min-height: 70px !important;
+  }
+}
+
+/* --- Очень широкие мониторы: чуть больше воздуха, без растягивания строк --- */
+@media (min-width: 1500px) {
+  html.app-desktop {
+    --desktop-nav-w: 240px;
+    --desktop-content-max: 1320px;
+    --desktop-content-wide: 1400px;
+    --desktop-pad-x: 40px;
+  }
+}
+
+/* Пользователь просит уменьшить движение — убираем hover-подъёмы. */
+@media (prefers-reduced-motion: reduce) {
+  html.app-desktop
+    :is(
+      .training-hero-zone,
+      .nutrition-hero-card,
+      .labs-hero-card,
+      .risk-hero-card,
+      .pharma-hero-card,
+      .support-hero-card,
+      .profile-hero-card
+    ) {
+    transition: none !important;
+  }
+  html.app-desktop
+    :is(
+      .training-hero-zone,
+      .nutrition-hero-card,
+      .labs-hero-card,
+      .risk-hero-card,
+      .pharma-hero-card,
+      .support-hero-card,
+      .profile-hero-card
+    ):hover {
+    transform: none !important;
+  }
+}

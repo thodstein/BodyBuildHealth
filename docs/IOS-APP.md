@@ -34,7 +34,18 @@ Distribution/Development), `application-identifier`, HealthKit-entitlement и
 совпадение встроенного профиля с импортированным (UUID/имя). Без зелёной
 проверки подписи IPA не публикуется.
 
-## 2. Без секретов Apple — неподписанный IPA
+## 2. Бесплатно без Apple Developer Program
+
+- **PWA (самый простой путь, 0 ₽):** открыть веб-версию приложения в Safari →
+  «Поделиться» → «На экран “Домой”». Работает офлайн как PWA, без Apple ID и
+  переподписок; HealthKit, нативные пуши и часть Capacitor-плагинов в PWA
+  недоступны (честные веб-фолбэки).
+- **Sideloadly / AltStore / SideStore с бесплатным Apple ID (0 ₽):** собрать
+  неподписанный IPA (§2.1 ниже) и подписать им на Windows через Sideloadly —
+  подпись живёт 7 дней, до 3 приложений, затем переподписать. Платный Apple
+  Developer нужен только для постоянной подписи/TestFlight/App Store.
+
+## 2.1. Без секретов Apple — неподписанный IPA
 
 Если секреты (§3) не заданы, workflow собирает **неподписанный** `.ipa`
 (`CODE_SIGNING_ALLOWED=NO`). Он не устанавливается напрямую, но это рабочий путь:
@@ -90,6 +101,14 @@ Actions**:
   - macOS: `base64 -i certificate.p12 | pbcopy`
   - Windows PowerShell:
     `[Convert]::ToBase64String([IO.File]::ReadAllBytes("certificate.p12")) | Set-Clipboard`
+
+Быстрая подготовка на Windows без Mac: `scripts\signing-setup.cmd` (меню) или
+`scripts\signing-setup.ps1 -Action ios-csr` (ключ + CSR через OpenSSL из Git
+for Windows) → загрузить CSR в Apple Developer → `-Action ios-p12`
+(`distribution.cer` → `ios-cert.p12`) → положить `ios-profile.mobileprovision`
+и `ios-team-id.txt` в `.signing-local/` → `-Action upload` (проверка профиля на
+bundle id/team/HealthKit, загрузка секретов через `gh secret set` и запуск
+сборок). Подробности — в шапке скрипта и в `docs/WINDOWS-APP.md` §4.
 
 Workflow (`Import signing certificate + profile`) до импорта проверяет, что
 профиль выпущен для `com.healthengine.app`, его TeamIdentifier совпадает с

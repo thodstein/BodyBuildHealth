@@ -347,6 +347,16 @@ async function bootstrap() {
     }
     bootStamp('native-css-ok');
   }
+  // Windows desktop: отдельный CSS-чанк только для `html.app-desktop`
+  // (APK/iOS/web его не грузят, их стили и контент не затрагиваются).
+  if (platform === 'desktop') {
+    try {
+      await withTimeout(import('./styles-desktop.css'), 5000, 'desktop-css');
+    } catch (e) {
+      console.warn('desktop CSS load failed:', e);
+    }
+    bootStamp('desktop-css-ok');
+  }
   // Тема APK (dark/amoled/light): внутри — гейт на native, в TG/web no-op.
   try {
     initApkAppearance();

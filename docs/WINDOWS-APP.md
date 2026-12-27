@@ -99,6 +99,48 @@ Windows — отдельная платформа `desktop`.
   обновления, о программе). Один экземпляр приложения; состояние и размер окна
   сохраняются в `%APPDATA%\Health Engine\window-state.json`.
 
+### 2.1. Оптимизация экранов под Windows (отдельно от APK/iOS)
+
+`src/styles-desktop.css` подключается динамически из `src/main.tsx` **только**
+при `platform === 'desktop'` (отдельный CSS-чанк Vite; APK/iOS/web его не
+загружают). Все селекторы обязаны начинаться с `html.app-desktop` — это
+проверяет `npm run verify:windows-ci` (Rust guard: нет нескоупленных правил,
+нет статического импорта в `main.tsx`, нет сырых accent-hex).
+
+Что меняется только в Windows-версии (при ширине окна ≥ 900px):
+
+- **Боковая навигация** 224px (240px на ≥ 1500px) вместо нижнего мобильного
+  дока: вертикальный список вкладок с брендом `HEALTH ENGINE` и подписью
+  `Windows desktop`, hover/active-состояния, бейджи; `main` получает
+  `transform: translateZ(0)`, поэтому все внутренние `position: fixed`
+  экраны/оверлеи приложения автоматически живут в контентной области справа
+  от сайдбара, а не перекрывают его.
+- **Hero-экраны всех разделов** (Тренинг, Питание, Лаборатория, Риски,
+  Фарма, Поддержка, Главная, Профиль): полноразмерный постер вынесен
+  отдельным слоем справа (`object-fit: contain`, высота `calc(100% - 32px)`,
+  ничего не обрезается — портретные 9:16 и квадрат видны целиком),
+  а левая часть страницы под контентом заполняется размытой копией того же
+  постера (`::before`, `background-size: cover`, blur 46px, затемняющий
+  градиент слева) — фон в тон каждому разделу, без пустого чёрного поля;
+  контент выровнен по верху (не «висит посередине»);
+  карточки разделов — сетка 2×N, крупная типографика `clamp(32–44px)`,
+  читаемые описания без обрезки clamp'ом, hover карточек. На главной русский
+  заголовок/подзаголовок скрыт: как в APK, заголовок — английский
+  `Anabolic Insight / More information. Fewer mistakes.` с самого постера
+  (`hero-main.webp`), плюс быстрый доступ.
+- **Контентные экраны**: ограничена ширина контента (1320–1400px) и заданы
+  отступы 28/32/40px; увеличены заголовки/микро-лейблы; подняты шрифты
+  полей ввода; тонкие скроллбары; обновлены `.labs-bottomtabs` (плавающий
+  док), верхние панели разделов (резерв справа под Sync/EN), `pharma-head`,
+  `nutrition-tabs-head/body`, `labs-body`, `risk-body`, support- и
+  training-контент, статьи.
+- **Нативное меню/хоткеи** (`Ctrl+C/V`, масштаб, полный экран, F5) остаются
+  из Electron; при сужении окна < 900px включается штатная мобильная
+  web-раскладка, чтобы окно можно было использовать и в узком виде.
+- **APK и iOS не затронуты**: их разметка/контент не менялись, мобильные
+  стили (`styles-native*.css`) не переопределяются — desktop-правила не
+  попадают в их бандлы и не матчятся без класса `html.app-desktop`.
+
 ## 3. Паритет с Android/iOS и честные ограничения
 
 Работает на Windows так же, как в web/APK (тот же `dist/`):
@@ -143,6 +185,30 @@ Windows — отдельная платформа `desktop`.
   PDF-просмотрщики продолжают работать локально.
 
 ## 4. Подпись Windows (Authenticode)
+
+### 4.0. Бесплатный вариант для личного ПК (без сертификата)
+
+Сертификат УЦ для личного использования не обязателен — Windows позволяет
+запускать приложение без подписи:
+
+- **Локальная сборка:** `npm run build:windows` → `dist-windows\win-unpacked\Health Engine.exe`
+  или установщик `dist-windows\HealthEngine-Setup-<версия>-windows-x64.exe`.
+  Файлы созданы на этом ПК (без Mark-of-the-Web) — SmartScreen не мешает;
+  можно установить: `dist-windows\HealthEngine-Setup-<версия>-windows-x64.exe /S`.
+- **Скачанный CI-артефакт/релиз:** снимите блокировку Интернета и запустите:
+  ```powershell
+  Get-ChildItem .\dist-windows -Recurse -File | Unblock-File
+  .\dist-windows\win-unpacked\Health Engine.exe
+  ```
+  Или один раз «Подробнее → Выполнить в любом случае» в окне SmartScreen.
+- **CI:** без секретов `WINDOWS_CERTIFICATE_*` workflow `windows-build.yml` уже
+  собирает и публикует неподписанный установщик + portable ZIP (в Release notes
+  явно пишется, что подпись отсутствует). Для работы ничего добавлять не нужно.
+- **iOS без Apple Developer:** PWA (Safari → «Поделиться» → «На экран “Домой”»)
+  или Sideloadly/AltStore с бесплатным Apple ID для unsigned IPA (см.
+  [IOS-APP.md](IOS-APP.md) §2).
+
+### 4.1. Платная доверенная подпись (если понадобится для других ПК/релиза)
 
 Нужен сертификат подписи кода (Code Signing, обычно EV/OV от доверенного УЦ)
 в формате `.pfx` с приватным ключом. Секреты GitHub (Settings → Secrets and
@@ -192,6 +258,19 @@ Get-AuthenticodeSignature dist-windows\HealthEngine-Setup-*-windows-x64.exe | Fo
 -Type CodeSigningCert`) годится только для проверки механики подписи — Windows
 не доверяет ему без ручного импорта в «Доверенные корневые центры», а CI-гейт
 `Valid` намеренно не пропустит такой релиз.
+
+**Где взять и как загрузить без ручной возни:** `scripts\signing-setup.cmd`
+(интерактивное меню) или `powershell -ExecutionPolicy Bypass -File
+scripts\signing-setup.ps1 -Action status|ios-csr|ios-p12|upload`. Скрипт кладёт
+файлы в `.signing-local/` (в `.gitignore`), через OpenSSL из Git for Windows
+генерирует ключ и CSR для Apple (Mac не нужен), собирает `ios-cert.p12` из
+`distribution.cer`, проверяет `.pfx`/`.p12`, bundle id/team/HealthKit в
+профиле, загружает секреты в GitHub (`gh secret set`) и по желанию запускает
+общий релиз (`android-apk` + `ios-build` + `windows-build` с `publish=true`).
+Windows-сертификат покупается у УЦ (Certum, SSL.com, DigiCert, Sectigo и др.)
+или в Microsoft Azure Trusted Signing; нужен экспортируемый `.pfx` (новые
+сертификаты с 2023 года часто выдают на токене/в облаке — тогда нужна
+облачная подпись, а не `WIN_CSC_LINK`).
 
 **Внешний блокер (честно):** в репозитории и в текущих секретах GitHub
 сертификата Windows нет, поэтому прямо сейчас workflow собирает и публикует
@@ -252,6 +331,8 @@ file:// в `openExternal` и отсутствие `pageerror`; делает ск
 ## 8. Файлы этой волны
 
 - `desktop/main.cjs`, `desktop/preload.cjs`, `desktop/schedule.cjs`, `desktop/build/icon.{ico,png}`;
+- `src/styles-desktop.css` (desktop-only чанк), правки `src/main.tsx`
+  (динамический импорт только для `platform === 'desktop'`);
 - `electron-builder.cjs`, `scripts/build-windows.mjs`, `scripts/build-windows-icon.mjs`;
 - `.github/workflows/windows-build.yml`; правки `.github/workflows/ios-build.yml`,
   `.github/workflows/ci.yml`;
