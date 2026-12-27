@@ -136,9 +136,6 @@ import TrainingIntelligenceDashboard from './TrainingScreen_parts/TrainingIntell
 /* lazy */ const BBDiagnosticsHub = React.lazy(() =>
   import('./TrainingScreen_parts/BBDiagnosticsHub').then((m) => ({ default: m.BBDiagnosticsHub })),
 );
-/* lazy */ const VideoLabHub = React.lazy(() =>
-  import('./TrainingScreen_parts/VideoLabHub').then((m) => ({ default: m.VideoLabHub })),
-);
 /* lazy */ const BiomechanicsLabHub = React.lazy(() =>
   import('./TrainingScreen_parts/BiomechanicsLabHub').then((m) => ({ default: m.BiomechanicsLabHub })),
 );
@@ -2713,8 +2710,9 @@ export const TrainingScreen: React.FC<{
                         </InfoErrorBoundary>
                       )}
                       {(effectiveTab as any) === 'video_lab_hub' && (
-                        <InfoErrorBoundary label="Видео-лаборатория PRO">
-                          <VideoLabHub />
+                        <InfoErrorBoundary label="Видео-лаборатория PRO · Биомеханика">
+                          {/* Единый хаб: старая вкладка video_lab_hub открывает «Биомеханику» сразу в секции «Моё видео» → «Видео-лаборатория PRO». */}
+                          <BiomechanicsLabHub initialSection="video" initialVideoMode="lab" />
                         </InfoErrorBoundary>
                       )}
                       {effectiveTab === 'biomechanics_lab' && (

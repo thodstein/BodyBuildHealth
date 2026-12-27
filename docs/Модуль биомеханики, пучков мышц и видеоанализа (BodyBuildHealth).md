@@ -1038,3 +1038,59 @@ v
 ## **10.6. Перекрёстные ссылки на тестирование и критерии приёмки DoD**
 
 Спецификация unit-тестов математического ядра для дисциплин ББ/ПЛ/ТА, требования к нативному генератору синтетических кинематических треков и критерии приёмки DoD-7, DoD-8, DoD-9 и DoD-10 консолидированы в плане разработки (Этап 1\) и единой таблице Definition of Done в **Разделе 9.2**.
+
+---
+
+## 12. Аддендум 27.12.2026 (docs/1, итерация 11)
+
+**Полный текст:** [docs/BIOMECHANICS-TZ-ADDENDUM-2026-12-27.md](BIOMECHANICS-TZ-ADDENDUM-2026-12-27.md) — «Аддендум к ТЗ по документам docs/1 (итерация 11)».
+
+Кратко:
+
+- **Статус:** аддендум **только дополняет** настоящее ТЗ и план и **не урезает** существующий
+  функционал, контент и ассеты (3D HQ Open Anatomy 3D + TalkToFit + `anatomy_athlete.glb` + редактор
+  «3D-ролик»; видео-студия CV/live/burn-in; 9 поз; анатомия 147/41 и 35/107; дневник/Closed-Loop/
+  What-If/Safe Zone/Rehab; матчмейкер; 2-фото скан; синк/экспорт; 32 упражнения; 107 пучков; RU).
+  Существующий текст разделов 1–10.6 не изменялся.
+- **Источники:** `docs/1/` — ТЗ (1130 строк), «Навыки (SKILL.md) и стек инструментов» (441 строка),
+  «Промт для AI-агента» (71 строка); из них взяты R1–R5, §2.0, §4–§7, §8.3 `error_rules`, §9 DoD-1..11,
+  §10 ББ/ПЛ/ТА. Kotlin/Gradle/NDK/Filament/SceneView MCP/gltf-validator/Media3 заменены под фактический
+  стек: TS/React/Three.js WebGL2 PBR/`@mediapipe/tasks-vision` WASM/Capacitor WebView/Rust `he-verify`.
+- **5 навыков (`.opencode/skills/`):** обновлён `biomechanics-engine` (аддендум «физическое ядро»);
+  созданы `biomechanics-whatif-editor` (Video What-If Studio), `biomechanics-3d-pipeline` (Three.js PBR,
+  манифест, GLB, Heatmap, Ghost, ретаргетинг, Asset Blocker), `biomechanics-stopgate` (5 этапов,
+  DoD-1..11, формат вердикта); обновлён `biomechanics-cv-video` (аддендум «on-device CV/VBT»).
+- **Video What-If Studio (§5.7, A1–A16):** движок `src/engines/biomechanics/video-whatif.ts`
+  (`VideoWhatIfEdits`, `emptyVideoWhatIfEdits`, `clampVideoWhatIfEdits`, `isWhatIfEdited`,
+  `temporalWeight`, `effectiveEditsAt`, `sampleBarPathNodes`, `computeVideoWhatIf`, `whatIfPresets`,
+  `applyWhatIfPreset`, `buildWhatIfTargetCueJson`, `parseWhatIfTargetCueJson`, схема
+  `biomechanics.whatif.v1`): 2-слойная модель `OriginalTrack` + правки по PTS/кадру, 2D-повороты с
+  сохранением длин и ROM Clamping, Gaussian Temporal Blending (σ = 0.25·T_phase; кадр/фаза/подход),
+  `MuscleDeltaList` (топ-4 + полная таблица, `Σ RelativeSharePct = 100.0%`, `±Δ%`, `±Δ Н·м`), `ErrorDiff`
+  (9 кодов по `WHATIF_ERROR_RULES`), ≤16 мс на `onDrag`; честно — модельная 2D-оценка (статические
+  моменты силы тяжести, не полная обратная динамика, не диагноз). UI-панель (`BiomechanicsVideoWhatIfPanel`,
+  вкладка «Правка (What-If)», ghost/6 drag-хэндлов) и тесты `video-whatif.test.ts` (28) +
+  `biomechanics-video-whatif.test.tsx` (7) — сделаны в итерации 11 (21 файл / 393 теста).
+- **Мат-ядро (§6):** de Leva 1996 M/F, Top-Down Newton–Euler (7 legacy-суставов/34 пучка), инвариант
+  L4–L5 (исключение нижних сегментов — DoD-9), 10 суставных комплексов (частично; полная ОД 28 новых
+  суставов/73 proposed — остаётся), активация пучков `Activation_k` / `RelativeSharePct` /
+  `geometry_modifiers`, единый источник порогов `error_rules` (§8.3) и `WHATIF_ERROR_RULES`,
+  дисциплины ББ/ПЛ/ТА.
+- **3D (§4) и CV/VBT (§5):** 3D-пайплайн — `biomechanics-3d-pipeline` (Heatmap 5 порогов `HEATMAP_STOPS`,
+  слои, Ghost, запрет primitive-мешей, бюджеты ≤35 МБ / RAM ≤350–400 МБ, Asset Blocker через
+  `npm run verify:biomechanics`); CV/VBT — `biomechanics-cv-video` (MediaPipe WASM, гибридный трекер,
+  PTS/VFR, One Euro + Savitzky–Golay, калибровка, Subject Lock/ROI, окклюзия, валидность/две проекции,
+  Smart Set Detector, Live VBT/ThermalGuard 30→20 FPS, бюджеты ≤250 МБ; Android-native замены честно
+  отмечены).
+- **DoD-1..DoD-11:** статусы сведены в аддендуме (PASS / частично / не применимо локально / в CI /
+  не измерено): PASS — DoD-2, DoD-7, DoD-10 (по тестам); частично — DoD-1 (архитектурно), DoD-4, DoD-6,
+  DoD-8, DoD-9; не применимо локально — DoD-3 (APK только CI `.github/workflows/android-apk.yml`),
+  DoD-5 (не измерено); DoD-11 — реализовано в итерации 11 (движок + UI + тесты, QA; FABRIK/полная ОД не входят).
+- **Расхождения и решения:** σ = 0.25·T_phase; Butt Wink 7/7.5/8° → 7.5° при колене > 100°; вальгус
+  4.5 см vs 5° → 5°; Good Morning 1.8 vs 1.75 → 1.75; дрейф грифа 4.5 см (дефект) vs 2.5 см RMS (скоринг);
+  залом кисти >40° (тест) vs порог 25°; elbow flare 30–90° / порог 75°; MediaPipe lite vs Full/Heavy;
+  2D-Калман vs 6-state; ракурс 25°/65° vs 15–45°; Room/SQLite → localStorage; `./gradlew` → CI + npm;
+  «24+» → 32 упражнения; 7 legacy/34 пучка vs 35/107 vs 147/41 — полный список в аддендуме §5.
+- **Чек-лист приёмки итерации 11** — в аддендуме §6 (навыки, `video-whatif.ts` + тесты/бенчмарк/UI,
+  `type-check`, `test:biomechanics`, `verify:biomechanics`, `verify:apk-design`, `cargo test he-verify`,
+  `npm run build`, браузерный QA 390×844/1440×900, APK только CI, `git status` без чужих WIP).

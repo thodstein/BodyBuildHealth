@@ -57,6 +57,21 @@ describe('VideoLabHub & VideoHubBridge', () => {
     window.removeEventListener('training-open-tab', onOpen);
   });
 
+  it('embedded-режим: скрывает дублирующую шапку, сохраняет video-lab-hub и единый stage', () => {
+    const { container, unmount } = render(<VideoLabHub embedded />);
+    const root = screen.getByTestId('video-lab-hub');
+    expect(root.getAttribute('data-embedded')).toBe('true');
+    expect(container.querySelectorAll('[data-testid="video-lab-stage"]').length).toBe(1);
+    expect(screen.getByTestId('video-lab-sports')).toBeTruthy();
+    expect(screen.queryByText(/Единый видео-инструмент для всех хабов/)).toBeNull();
+    unmount();
+
+    // Внешнее поведение по умолчанию (без embedded) не меняется — шапка на месте.
+    render(<VideoLabHub />);
+    expect(screen.getByTestId('video-lab-hub').getAttribute('data-embedded')).toBeNull();
+    expect(screen.getByText(/Единый видео-инструмент для всех хабов/)).toBeTruthy();
+  });
+
   it('publishes result to video hub store, legacy he_cv_reports, and notifies VideoHubLinkCard', () => {
     const onSync = vi.fn();
     render(

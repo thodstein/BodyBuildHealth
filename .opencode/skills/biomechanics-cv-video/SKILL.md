@@ -15,7 +15,7 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
 - «MediaPipe Pose», «33 точки», «world_landmarks», «локальные WASM в `public/mediapipe`», «калибровка px→см», «трекинг грифа/диска», «`detectForVideo` для кадров».
 - «Hough/Lucas–Kanade/Kalman/wrist fallback», «PTS/VFR», «One Euro», «окклюзия суставов», «Subject Lock», «Smart Set Detector», «CoP», «асимметрия L/R», «CSV-телеметрия».
 - «Live VBT», «камера в реальном времени», «ThermalGuard», «30→20 FPS», «голос/бипы», «HeSpeech», «вторая проекция / 360° отчёт Side+Front», «Split-Screen 3D», «ручная микрокоррекция», «burn-in видео».
-- «Видео-студия», «чёткие линии скелета», «двухслойный оверлей», «fake-camera QA», «960×540 burn-in», «5 табов инспектора».
+- «Видео-студия», «чёткие линии скелета», «двухслойный оверлей», «fake-camera QA», «960×540 burn-in», «6 табов инспектора».
 - Любые правки `cv-*.ts`, `live.ts`, `video-capture.ts`, `synthetic-tracks.ts`, `BiomechanicsVideoPanel.tsx`, `BiomechanicsVideoStage.tsx`, `BiomechanicsVideoOverlay.ts`,
   `BiomechanicsVideoStudio.css`, `src/engines/cv/{pose-engine,video-frame-sampler,mediapipe-assets}.ts`, `public/mediapipe/*`.
 
@@ -32,8 +32,8 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
   `GET Range: bytes=0-0` (без `HEAD`), и только при их отсутствии откатывается на CDN версии 1.0.1. Для строгого офлайна не удаляй `public/mediapipe` (`npm run sync-mediapipe-assets`). Синхронизация
   опциональна и по умолчанию выключена; видео не выгружается (`videoBackupEnabled: false`), отправляются только JSON-метаданные ≤30 КБ UTF-8 на подход. Сеть для анализа не требуется.
 - **R3 (детерминизм/чистота):** `synthetic-tracks.ts` без случайных величин; одинаковые кадры и опции дают одинаковый результат (`resetCvPipelineCaches()` вызывается в начале `analyzeVideoSamples`).
-  Guard — Rust CLI `tools/he-verify/src/biomechanics.rs` (`npm run verify:biomechanics`, 49 prod-файла: 33 TS
-  движка (вкл. 4 файла `talktofit-player/`) включая `poses.ts`/`index.ts` + 10 `Biomechanics*.tsx` + `BiomechanicsVideoOverlay.ts` +
+  Guard — Rust CLI `tools/he-verify/src/biomechanics.rs` (`npm run verify:biomechanics`, 57 prod-файла: 35 TS
+  движка (вкл. 4 файла `talktofit-player/`, `clip-edit.ts`, `video-whatif.ts`) включая `poses.ts`/`index.ts` + 16 `Biomechanics*.tsx` + `BiomechanicsVideoOverlay.ts` +
   `src/data/biomechanics/open-anatomy-map.ts` + `thermal-native.ts` + 3 build-скрипта) —
   запрещает `Math.random()`, маркеры незавершённости и нереализованные исключения в проверяемом
   production-модуле (включая CV-файлы, `BiomechanicsVideoPanel.tsx`, `BiomechanicsVideoStage.tsx`,
@@ -137,7 +137,7 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
 
 - UI переписан в студию (`BiomechanicsVideoStudio.css`): импорт основного и фронтального видео, анализ
   on-device (сначала `world_landmarks`, затем worker), демо-треки (эталонный присед, Butt Wink, фронтальный
-  вальгус 9 см, жим с паузой 0.5 с и с отбивом), 5 табов инспектора
+  вальгус 9 см, жим с паузой 0.5 с и с отбивом), 6 табов инспектора
   (`Оценка`/`Дефекты`/`Метрики`/`3D Split-Screen`/`Данные`; `role=tablist`, Arrow/Home/End,
   `biomech-video-tab-*`/`biomech-video-tabpanel-*`), сцена `BiomechanicsVideoStage`
   (`biomech-video-stage`/`biomech-scene-svg`: видео/синтетика, скелет/гриф/HUD, подписи углов), таймлайн
@@ -196,14 +196,14 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
   (основное видео и вторая проекция), гонка burn-in (UI обновляет только актуальный `ctrl`).
 - `biomechanics-lab-hub.test.tsx` (12), `biomechanics-motion-sim.test.tsx` (24), `biomechanics-poses-panel.test.tsx`
   (46), `biomechanics-open-anatomy.test.tsx` (15: + 2 файловых теста GLB 128/133, каталог 147/41, атрибуция, покрытие 92/15),
-  `biomechanics-talktofit.test.tsx` (7), `biomechanics-talktofit-player.test.tsx` (7) — остальные UI-тесты. Итого **15 файлов / 309 тестов** (движок
-  8/174 + UI 7/135); история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309. Последний прогон фиксирует lead в
+  `biomechanics-talktofit.test.tsx` (7), `biomechanics-talktofit-player.test.tsx` (7) — остальные UI-тесты. Итого **21 файл / 393 теста** (движок
+  10/222 + UI 11/171); история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393. Последний прогон фиксирует lead в
   `docs/biomechanics-execution-report.md`.
 
 ```bash
 npm run type-check             # tsgo --noEmit (OK)
-npm run test:biomechanics      # 15 файлов / 309 тестов (8 движок 174 + 7 UI 135), пул threads, 8 GB heap
-npm run verify:biomechanics    # Rust CLI tools/he-verify: 49 prod-файла, без Math.random/маркеров, каталог/GLB/манифест + HQ-валидация
+npm run test:biomechanics      # 21 файл / 393 теста (10 движок 222 + 11 UI 171), пул threads, 8 GB heap
+npm run verify:biomechanics    # Rust CLI tools/he-verify: 57 prod-файла, без Math.random/маркеров, каталог/GLB/манифест + HQ-валидация
 npm run verify:apk-design      # при UI/APK-правках (Rust CLI)
 npm run sync-mediapipe-assets  # синхронизировать public/mediapipe (также в postinstall/build)
 npm run build                  # при UI/движке; exit 0 итерация 9 (✓ built in 8m 34s; sync-скрипты OK, PWA v1.0.3 precache 364 entries, 95235.63 KiB); прямой vite build тоже OK (ранее падал на sync:exercise-media, блокер снят)
@@ -214,3 +214,208 @@ git diff --check
 Ссылки: `docs/biomechanics-execution-report.md`, `docs/biomechanics_integration_plan.md`,
 `docs/BIOMECHANICS-REFERENCES-QUALITY-AUDIT-2026-12-25.md`, `references` навыков `biomechanics-motion-sim` /
 `body-map/references/3d-anatomy-rig.md`.
+
+## Аддендум из docs/1 (27.12.2026): on-device CV/VBT
+
+Источник — `docs/1/` (ТЗ §5, §7.1–7.2, §9.2 DoD-5/8/9; навык `android-ondevice-cv-vbt`). Раздел
+**дополняет** существующий текст навыка, не заменяя его: ниже — сверка требований docs/1 с фактическим
+контуром репозитория (TS/WASM, 0 Python, офлайн). Для Android-native частей (MediaExtractor,
+Scoped Storage) явно указано, что заменено и что остаётся непроверенным на устройстве.
+
+### MediaPipe Pose WASM
+
+- **docs/1:** `com.google.mediapipe:tasks-vision:0.10+`, модели Full/Heavy, GPU/NNAPI → CPU XNNPACK.
+- **Репо:** `@mediapipe/tasks-vision@1.0.1` (WASM) в `src/engines/cv/pose-engine.ts`,
+  `PoseLandmarker` в `runningMode: 'VIDEO'`, `numPoses: 1`, пороги детекции/присутствия/трекинга 0.5,
+  `delegate: 'GPU'` → fallback `'CPU'`. Модель — `pose_landmarker_lite.task` (~5.5 МБ) + WASM в
+  `public/mediapipe` (локально, офлайн; `npm run sync-mediapipe-assets`; в web `mediapipe-assets.ts`
+  проверяет локальные файлы `GET Range: bytes=0-0`, CDN 1.0.1 — только fallback при отсутствии
+  локальных). Один экземпляр на приложение. Для кадров — `detectForVideo(canvas, nextPoseTimestampMs())`
+  с монотонным PTS; `detect()` — только fallback.
+- **Расхождение (честно):** Full/Heavy из docs/1 не подключены (бюджет APK/скорость); lite — осознанный
+  выбор. Если точность lite недостаточна — Heavy/Full подключать как опцию с замером времени и памяти,
+  не подменяя модель молча.
+
+### Гибридный детерминированный трекер снаряда (0 МБ весов)
+
+- `src/engines/biomechanics/cv-bar-tracker.ts`, `trackBarHybrid(frames, seed)`,
+  `mode: 'auto' | 'tap' | 'wrist_fallback'`:
+  - `auto` — `detectHoughCircles` (Sobel-грани, голосование по центрам, поддержка радиуса; `minRadius≈4%`,
+    `maxRadius≈20%` меньшей стороны, `edgeThreshold=60`, `voteThreshold=10`, до 3 пиков) + шаблон 11–41 px;
+  - `tap` — 1-Tap инициализация по точке (нормированные <1.5 или px), радиус по умолчанию `0.06·min(w,h)`;
+  - покадрово — `lucasKanadeTrackPoint` (окно 7, 4 итерации, `maxDisplacement ≥ 8 px` или 10% кадра,
+    `confidence` из обусловленности матрицы и минимального собственного значения) + ZNCC
+    `matchTemplateGray` каждый 3-й кадр (`score ≥ 0.45`, радиус поиска 10 px) + `KalmanFilter2D`
+    (постоянная скорость, `q=0.02`, `r=0.08`);
+  - окклюзия: `lostFrames > 3` и видны запястья → взвешенный по visibility центр `LEFT_WRIST` (15) /
+    `RIGHT_WRIST` (16), `confidence = 0.35 × wc.confidence`; `> 12` → удержание Калмана (`0.15`),
+    иначе `occluded: true` (`confidence 0.2`); источники `HOUGH|TAP|LK|TEMPLATE|KALMAN|WRIST`;
+  - в пайплайне: внешний `barPx` (прорехи кубическим сплайном) → гибридный трекер при наличии `gray`
+    → fallback на центр запястий (предупреждения «Диск не найден…» / «Трек грифа: fallback…»);
+    `barDeltaPx` — ручная дельта поверх автотрека (`source: "<AUTO>+MANUAL"`), `barPx` — жёсткий оверрайд.
+- **Расхождение:** docs/1 — 6-state Калман (`x,y,z,vx,vy,vz`) и Template Matching с автообновлением;
+  в репо — 2D-Калман (`x,y` + скорость) и ZNCC каждые 3 кадра с обновлением шаблона при уверенном
+  совпадении. 2D достаточно для плоскости видео; 3D-z не выдумывать.
+
+### PTS / VFR (запрет шага 1/30)
+
+- `video-capture.ts` хранит `tMs` кадра; `detectForVideo` получает монотонный `nextPoseTimestampMs()`;
+  `analyzeVideoSamples` сортирует кадры по `tMs`, всегда считает `dt_i = PTS_i − PTS_{i−1}` (никаких
+  констант `1/30` в VBT/фильтрах), обрезает подход до `maxDurationMs` (60 000 мс по умолчанию),
+  предупреждает о немонотонных PTS и VFR (`max dt / min dt > 1.5`), отдаёт
+  `frameTimestampsMode: 'PTS_VFR'`, `durationMs`, `medianFrameDtMs`, `meanFps`.
+- `world_landmarks` (метры, 3D) сохраняются в кадре (`sampleVideoWithWorldLandmarks` →
+  `mapRawLandmarks`, добивает до 33 точек; нет координат → `visibility: 0`; нет visibility → 0.9).
+- **Граница web/Capacitor:** в браузере источник — `currentTime`/таймстемпы `<video>` и монотонный
+  аллокатор, а не Android `MediaExtractor`; `rotationDegrees` в web обрабатывает декодер, отдельного
+  `rotationDegrees`-поля в репо нет. На Android-native это не проверялось; не заявлять чтение
+  контейнерных PTS.
+
+### Фильтрация: One Euro + Savitzky–Golay
+
+- `src/engines/biomechanics/filters.ts`: One Euro-подобное сглаживание (в `cv-pipeline`:
+  `smoothLandmarks`, `minCutoff 1.5 Гц`, `beta 0.02`, только `visibility ≥ 0.5`; в `live.ts` —
+  `minCutoff 1.2`, `beta 0.02`); `vbt.ts` — Savitzky–Golay (окно 7, полином 2) по фактическим PTS
+  для первых/вторых производных. Сырые разности `(x2 − x1) / dt` не используются.
+- `dtw.ts` — DTW и ресемплинг фаз для синхронизации с персональным эталоном (Golden Reference).
+
+### Калибровка px → см
+
+- `scaleFromDisc(diameterPx, 450|400|350)` → `source: DISC_450|DISC_400|DISC_350`;
+  `Scale_factor = 45.0 / Diameter_px` (см/пикс) — приоритет 1 (олимпийский блин 450 мм, предустановки
+  350/400/450).
+- Приоритет 2 — рост: `scaleFromHeight(heightCm, pixelHeight)`, высота силуэта = размах нос→лодыжка
+  ×1.06 по кадрам с позой. Приоритет 3 — отрезок: `scaleFromSegment(pixelLength, knownCm)`.
+- Нет данных → `cv-pipeline` берёт `heightCm / (height * 0.85)` с предупреждением «Калибровка
+  приближённая…»; `source === 'UNKNOWN'` при нулевом масштабе. Live — по высоте нос→нижайшая видимая
+  лодыжка, если `pixelHeight > 0.25 * dh`.
+
+### Subject Lock / ROI и окклюзия
+
+- `selectSubjectRoi(candidates, prev, frameW)`: IoU с прошлым ROI ≥ 0.2; на первом кадре — самый
+  центральный и крупный силуэт; потеря — предупреждение; `subjectLock.mode: 'auto' | 'roi'`.
+- Окклюзия: `visibility < 0.5` — узел исключается из входа обратной динамики и восстанавливается
+  кубическим сплайном (Catmull–Rom, `reconstructOccludedPoses`); кадр `occluded`, если скрыт любой из
+  `[11,12,23,24,25,26,27,28]`; при `> 40%` таких кадров — `massLoss` и предупреждение «данные не
+  штрафуются; переснимите ракурс/свет» (без ложных штрафов — DoD-8).
+- **Расхождение:** docs/1 — `OCCLUDED`-флаг и кинематическая экстраполяция смежными сегментами;
+  в репо — флаг `occluded` + сплайн; кинематическая связка по длинам сегментов отдельно не заявлена.
+
+### Матрица валидности ракурсов и двухпроекционная сессия
+
+- `cv-pipeline.ts`: `projectToSagittalPlane` (базис от глобальной вертикали, первый валидный кадр
+  задаёт азимут и сторону); `planeView`: явный `opts.plane` либо азимут `≤ 25°` → `SAGITTAL`,
+  `< 65°` → `DIAGONAL`, иначе `FRONTAL`. `planeValidityMatrix`: 15 сагиттальных + 7 фронтальных метрик +
+  `combined360`; значения `VALID` / `LOW_PRECISION` (диагональ) / `N/A` (физически недоступные метрики).
+- Двухпроекционная сессия: `analyzeDualProjection(side, front)` (`live.ts`) — `validity` для
+  `SIDE_FRONT`, дефекты обеих проекций, `combinedScore` = среднее оценок (до 0.1), `summary` 360°;
+  в `BiomechanicsVideoPanel` — импорт второй (фронтальной) проекции и карточка Side+Front.
+- **Расхождение:** docs/1 — коррекция ракурса 15–45° через 3D-проекцию `world_landmarks` и пороги
+  «диагональ 15–45°»; в репо — пороги азимута 25°/65° и `LOW_PRECISION` для диагонали. Порог 25°
+  шире 15° — не выдавать диагональ за высокоточную.
+
+### Smart Set Detector
+
+- `smartSetDetector(samples, { maxDurationMs = 60_000, trimMs = 250 })` (в `cv-pipeline.ts`): предпроход
+  с порогом скорости 0.08 норм.ед./с, замыкание пауз ≤ 4 сэмплов (~2 с при 1–2 FPS), длиннейший блок
+  движения, уверенность `min(0.98, 0.5 + moveRatio·0.5)`; без движения — весь ролик с уверенностью 0.2.
+- **Честно:** функция экспортируется и покрыта тестом, но в `BiomechanicsVideoPanel` **сейчас не
+  вызывается** — не заявлять её за активную автообрезку.
+
+### VBT-аналитика (ТЗ §7.1)
+
+- `vbt.ts` (`analyzeVbt`): One Euro по координатам → Savitzky–Golay производные по фактическим PTS;
+  повторы по нулевым переходам вертикальной скорости; `MCV`, `PCV`, длительности фаз (эксцентрика –
+  пауза – концентрика), `sticking point`, `Velocity Loss % = (MCV_first − MCV_last)/MCV_first·100`,
+  RIR, оценка 1ПМ (`estimateOneRmFromVelocity`: `LVP` при ≥2 точках load–velocity разминки, иначе
+  `VELOCITY_SINGLE`, иначе `NONE`; в результате `oneRmEstimateKg`/`oneRmEstimateMethod`).
+- Дефекты и таймлайн: `computeTechniqueScore` + `detectTechniqueDefects` (плоскость, дисциплина,
+  rehab-флаги, темп первого повтора: эксцентрика/концентрика/пауза/отбив); `jumpToDefect` в студии.
+
+### Live VBT, Thermal Guard 30→20 FPS и аудио
+
+- `live.ts`:
+  - `liveGuardState`: норма **30 FPS**; `MODERATE` и выше — **20 FPS**; `SEVERE/CRITICAL/SHUTDOWN` —
+    15 FPS; батарея `< 15%` без зарядки — `min(fps, 20)`; при `cameraActive` → `render3dActive: false`,
+    `lightweightHud: true`, `audioFeedbackEnabled` (кроме `SHUTDOWN`), `throttled: fps < 30`;
+  - нативный thermal: `src/core/thermal-native.ts` (`PowerManager.getCurrentThermalStatus`, API 29+,
+    `readThermalStatus` с таймаутом 400 мс; вне APK/jsdom → `null`) + латентностная эвристика
+    `thermalStatusFromLatency(baselineMs, emaMs)` (`MODERATE` при `ema > max(45, baseline·1.45)`,
+    `SEVERE` при `ema > max(70, baseline·2.0)`) + `mergeThermalStatus` (берёт более горячий статус);
+    опрос раз в секунду;
+  - `LiveVbtTracker`: One Euro (`minCutoff 1.2`, `beta 0.02`), `minVelocityMps 0.06`,
+    `minRepDurationMs 120`, фазы `IDLE → DESCENDING → ASCENDING`; на завершении повтора — MCV, ROM,
+    пауза, Velocity Loss (цель 20%), `cue`/`stop`; `buildLiveVbtCues` («0.64…» / «0.49 — стоп!»),
+    `planMetronomeCues` (метроном эксцентрики), `depthFeedbackCue` (880 Гц — глубина достигнута,
+    220 Гц — нет);
+  - голос: `speakCueQueue` — нативный `nativeSpeak` (плагин `HeSpeech`, `ru-RU`, rate 1.05), fallback
+    `window.speechSynthesis`; бипы — `AudioContext` создаётся синхронно в жесте пользователя и сразу
+    `resume()`;
+  - live-цикл панели: `getUserMedia({ video: { facingMode: 'environment', width: 1280, height: 720 },
+audio: false })`; canvas **960×540**, тот же `drawPoseOverlay`; 3D-сцена на время live
+    приостановлена (Light HUD; секции взаимоисключающие); `stopLive` отменяет rAF, останавливает
+    треки, закрывает `AudioContext`, чистит `srcObject`; ранний отказ запуска тоже закрывает
+    `AudioContext`/`srcObject`.
+- **Расхождение:** docs/1 говорит о паузе рендеринга **Filament** и `THERMAL_STATUS_MODERATE` → 30→20;
+  в репо 3D — Three.js (пауза через Light HUD/`render3dActive: false`), пороги liveGuard совпадают
+  (30→20 на MODERATE), плюс дополнительные уровни (SEVERE/CRITICAL/SHUTDOWN, батарея).
+- **Не проверено на устройстве:** реальный `ThermalGuard`/камера/30 FPS/голос — логика покрыта
+  тестами и fallback'ами, jsdom → `null`; fake-camera QA в браузере — без позы честная заглушка.
+
+### Память, Scoped Storage, бюджеты
+
+- **docs/1:** ≤ 250 МБ CV-декодер, ≤ 350–400 МБ с 3D-сценой; Android Scoped Storage
+  (`takePersistableUriPermission`); потоковое декодирование, один переиспользуемый Bitmap, даунскейл
+  640–720p.
+- **Репо:** сэмплер `maxDim 640`, `targetFps 15`, `maxFrames 180`; один экземпляр `PoseLandmarker`;
+  кадры с `landmarks`/`worldLandmarks` кэшируются в результате (повторный скраббинг — без повторного
+  запуска нейросетей, 60 FPS); video/objectURL освобождаются при unmount (`revokeObjectURL`),
+  `active=false` отменяет анализ/вторую проекцию/burn-in; файлы импортируются через `<input type=file>`
+  (web) и Capacitor в APK; экспорт — `shareBiomechFile`/`saveTextFileApk` (`biomechanics-data-export`).
+- **Честно:** persistable URI/Scoped Storage в Android-native смысле не реализованы (web File API +
+  Capacitor); пиковая RAM ≤250 МБ и ≤350–400 МБ на устройстве **не измерялась**; «потоковый декодер
+  Bitmap» заменён сэмплированием кадров `<video>`/canvas.
+
+### Маппинг docs/1 → файлы репозитория
+
+| Требование docs/1                           | Файл(ы) в репо                                                                                                                       | Статус                                         |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| MediaPipe Pose Landmarker WASM/GPU→CPU      | `src/engines/cv/pose-engine.ts`, `src/engines/cv/video-frame-sampler.ts`, `src/engines/cv/mediapipe-assets.ts`, `public/mediapipe/*` | есть (lite)                                    |
+| Гибридный трекер Hough/LK/ZNCC/Kalman/wrist | `src/engines/biomechanics/cv-bar-tracker.ts`                                                                                         | есть (2D Калман)                               |
+| PTS/VFR, запрет 1/30                        | `video-capture.ts`, `cv-pipeline.ts`, `vbt.ts`, `live.ts`                                                                            | есть (web-таймстемпы; не MediaExtractor)       |
+| One Euro + Savitzky–Golay + DTW             | `filters.ts`, `vbt.ts`, `cv-pipeline.ts`, `dtw.ts`                                                                                   | есть                                           |
+| Калибровка 45.0/Diameter_px (350/400/450)   | `cv-bar-tracker.ts` (`scaleFromDisc/Height/Segment`), `cv-pipeline.ts`                                                               | есть                                           |
+| Subject Lock / ROI                          | `cv-pipeline.ts` (`selectSubjectRoi`)                                                                                                | есть                                           |
+| Окклюзия visibility < 0.5                   | `cv-pipeline.ts` (`smoothLandmarks`, `reconstructOccludedPoses`, `massLoss`)                                                         | есть                                           |
+| Матрица валидности / Side+Front             | `planeValidityMatrix`, `analyzeDualProjection`, `BiomechanicsVideoPanel`                                                             | есть (порог 25°/65°)                           |
+| Smart Set Detector (1–2 FPS)                | `cv-pipeline.ts` `smartSetDetector`                                                                                                  | функция есть, в панели не подключена           |
+| VBT-аналитика (MCV/PCV/VL/RIR/1ПМ)          | `vbt.ts`                                                                                                                             | есть                                           |
+| Live VBT + аудио + Thermal Guard            | `live.ts`, `src/core/thermal-native.ts`, `BiomechanicsVideoPanel`                                                                    | есть (логика/тесты; устройство не проверялось) |
+| Память ≤250 МБ / Scoped Storage             | сэмплер 640/15/180, objectURL cleanup; Capacitor                                                                                     | частично; не измерялось                        |
+
+### DoD-5 / DoD-8 / DoD-9 (CV-часть) — статусы
+
+| ID        | Критерий                                                                                               | Факт в репо / статус                                                                                                                                             |
+| --------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **DoD-5** | 15 с 1080p@30 (450 кадров) ≤ 15–25 с                                                                   | На устройстве не измерялось; сэмплер по умолчанию 640 px/15 FPS/180 кадров — это не 450 кадров 1080p; честно «не измерено», бенчмарк на Android — открыт         |
+| **DoD-8** | Синтетика 30°, окклюзия, Subject Lock, гибридный трекер; Scoped Storage; RAM ≤250 МБ / ≤350–400 МБ     | Синтетические тесты (`cv.test.ts`: диагональ 30°, окклюзия, Subject Lock, трекер, wrist fallback) — PASS; RAM/Scoped Storage на устройстве — не проверено        |
+| **DoD-9** | PTS/VFR ≤ 1.5% на 30/60/120 FPS; ручная правка; CSV/JSON; 0 TODO/FIXME/NotImplementedError/Math.random | Ручная правка (`applyManualCorrection(WithFrames)`), CSV/JSON телеметрии, 0 маркеров (guard) — PASS; VFR-тест допускает vy <15% / ay <20% (цель 1.5% не закрыта) |
+
+### Расхождения docs/1 (CV) и принятые решения
+
+1. **Модель Pose:** Full/Heavy (docs/1) → `pose_landmarker_lite.task` (репо, бюджет/скорость); Heavy —
+   опция с замером, не подмена по умолчанию.
+2. **Калман:** 6-state x,y,z (docs/1) → 2D x,y,vx,vy (репо); z не выдумывается.
+3. **Ракурс:** 15–45° (docs/1) → пороги азимута 25°/65° + `LOW_PRECISION` на диагонали.
+4. **Smart Set Detector:** требуется автообрезка (docs/1) → функция есть и покрыта тестом, но в
+   `BiomechanicsVideoPanel` не вызывается; не выдавать за активную.
+5. **Scoped Storage/persistable URI:** Android-native (docs/1) → web File API/objectURL + Capacitor;
+   на устройстве не проверялось.
+6. **VFR ≤ 1.5%:** цель docs/1 → тест допускает 15%/20%; открытый пункт DoD-9.
+7. **Thermal Guard:** Filament/MediaPipe-native (docs/1) → Three.js/`@mediapipe/tasks-vision` WASM;
+   `liveGuardState` 30→20 на MODERATE сохранён, нативный `PowerManager` — через Capacitor-плагин
+   `thermal-native.ts` (в jsdom `null`).
+
+Связанные документы: `docs/BIOMECHANICS-TZ-ADDENDUM-2026-12-27.md`,
+`.opencode/skills/biomechanics-whatif-editor/SKILL.md` (Video What-If Studio поверх `OriginalTrack`),
+`.opencode/skills/biomechanics-stopgate/SKILL.md` (DoD-матрица).

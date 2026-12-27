@@ -290,8 +290,15 @@ describe('BiomechanicsVideoPanel — «Моё видео · Биомеханич
     const tablist = container.querySelector('[role="tablist"]') as HTMLElement | null;
     expect(tablist).not.toBeNull();
     const tabs = Array.from(container.querySelectorAll('[role="tab"]')) as HTMLButtonElement[];
-    expect(tabs.length).toBe(5);
-    expect(tabs.map((t) => t.textContent)).toEqual(['Оценка', 'Дефекты', 'Метрики', '3D Split-Screen', 'Данные']);
+    expect(tabs.length).toBe(6);
+    expect(tabs.map((t) => t.textContent)).toEqual([
+      'Оценка',
+      'Дефекты',
+      'Метрики',
+      '3D Split-Screen',
+      'Правка (What-If)',
+      'Данные',
+    ]);
 
     const scoreTab = screen.getByTestId('biomech-video-tab-score');
     const defectsTab = screen.getByTestId('biomech-video-tab-defects');
@@ -300,7 +307,7 @@ describe('BiomechanicsVideoPanel — «Моё видео · Биомеханич
     expect(scoreTab.getAttribute('tabindex')).toBe('0');
     expect(defectsTab.getAttribute('tabindex')).toBe('-1');
     const panels = Array.from(container.querySelectorAll('[role="tabpanel"]')) as HTMLElement[];
-    expect(panels.length).toBe(5);
+    expect(panels.length).toBe(6);
     expect(screen.getByTestId('biomech-video-tabpanel-score').hidden).toBe(false);
     expect(screen.getByTestId('biomech-video-tabpanel-defects').hidden).toBe(true);
 

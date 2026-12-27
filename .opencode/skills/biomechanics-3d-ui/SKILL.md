@@ -1,11 +1,11 @@
 ---
 name: biomechanics-3d-ui
-description: '3D-вьюер и UX «Биомеханика-лаборатории» BodyBuildHealth: BiomechanicsLabHub (7 секций sim/video/poses/anatomy/diary/optimize/match, дисциплины ББ/ПЛ/ТА, каталог 32 упражнений, Custom Builder, режимы sim fullbody/exercise, immersive/fullscreen, 2-фото скан), BiomechanicsMotionSim (Motion Studio полного тела 35/107: 5 табов, сцена — HQ Open Anatomy 3D по умолчанию / «Кинематика» / SVG-фолбэк, 3 ракурса, инспектор, график, таймлайн, scoped CSS .bm-*), BiomechanicsOpenAnatomy3D (open-anatomy-3d 147/41, Meshopt, CC BY 4.0), BiomechanicsAnatomyPanel (вкладка «Анатомия», 41 мышца, слои, M/F), BiomechanicsPosesPanel (вкладка «Позы · бодибилдинг»: 9 поз, измерения без вердикта, экспорт JSON/CSV), BiomechanicsVideoPanel + Stage/Overlay (видео-студия, чёткие линии live/burn-in 960×540), Biomechanics3DView (режим exercise: Three.js 0.160.1 WebGL2 PBR, anatomy_athlete.glb 35 костей/107 muscle_*, слои 0–3, Heatmap, raycast, силы/GRF/плечи/ЦМ, траектория, Ghost, камеры, retarget, FPS, HUD и selectedBundleId), связка с biomechanics-motion-sim и body-map; токены var(--...), 44px, safe-area, aria, prefers-reduced-motion, light/dark/amoled, APK-маркеры и verify:apk-design, визуальный QA 390×844/1440×900, производительность WebView/память. Используй, когда меняешь BiomechanicsLabHub.tsx, BiomechanicsMotionSim.tsx, BiomechanicsOpenAnatomy3D.tsx, BiomechanicsFullBody3D.tsx, BiomechanicsAnatomyPanel.tsx, BiomechanicsPosesPanel.tsx, BiomechanicsVideo*.tsx/.ts, Biomechanics3DView.tsx, 3D-вьюер/секции лаборатории/Motion Studio/HQ-анатомию/позы/видео-студию/слои/Heatmap/raycast/Ghost/камеры/rAF/dispose/токены/доступность/APK-вид или проводишь визуальный QA биомеханики.'
+description: '3D-вьюер и UX «Биомеханика-лаборатории» BodyBuildHealth: BiomechanicsLabHub (10 секций sim/video/clip/poses/anatomy/diary/optimize/match/wrestling/armlift; video — 3 подрежима CV-студия/Видео-лаборатория PRO/Медиатека, дисциплины ББ/ПЛ/ТА, каталог 32 упражнений, Custom Builder, режимы sim fullbody/exercise, immersive/fullscreen, 2-фото скан), BiomechanicsMotionSim (Motion Studio полного тела 35/107: 5 табов, сцена — HQ Open Anatomy 3D по умолчанию / «Кинематика» / SVG-фолбэк, 3 ракурса, инспектор, график, таймлайн, scoped CSS .bm-*), BiomechanicsOpenAnatomy3D (open-anatomy-3d 147/41, Meshopt, CC BY 4.0), BiomechanicsAnatomyPanel (вкладка «Анатомия», 41 мышца, слои, M/F), BiomechanicsPosesPanel (вкладка «Позы · бодибилдинг»: 9 поз, измерения без вердикта, экспорт JSON/CSV), BiomechanicsVideoPanel + Stage/Overlay (видео-студия: 6 вкладок, «Правка (What-If)» с ghost/6 drag-хэндлами, чёткие линии live/burn-in 960×540), BiomechanicsMediaLibrary (медиатека 681 упражнение, поиск/фильтры/избранное/сравнение), Biomechanics3DView (режим exercise: Three.js 0.160.1 WebGL2 PBR, anatomy_athlete.glb 35 костей/107 muscle_*, слои 0–3, Heatmap, raycast, силы/GRF/плечи/ЦМ, траектория, Ghost, камеры, retarget, FPS, HUD и selectedBundleId), связка с biomechanics-motion-sim и body-map; токены var(--...), 44px, safe-area, aria, prefers-reduced-motion, light/dark/amoled, APK-маркеры и verify:apk-design, визуальный QA 390×844/1440×900, производительность WebView/память. Используй, когда меняешь BiomechanicsLabHub.tsx, BiomechanicsMotionSim.tsx, BiomechanicsOpenAnatomy3D.tsx, BiomechanicsFullBody3D.tsx, BiomechanicsAnatomyPanel.tsx, BiomechanicsPosesPanel.tsx, BiomechanicsVideo*.tsx/.ts, BiomechanicsMediaLibrary.tsx, Biomechanics3DView.tsx, 3D-вьюер/секции лаборатории/Motion Studio/HQ-анатомию/позы/видео-студию/медиатеку/слои/Heatmap/raycast/Ghost/камеры/rAF/dispose/токены/доступность/APK-вид или проводишь визуальный QA биомеханики.'
 ---
 
 # Biomechanics 3D UI & Lab Hub: 3D-вьюер, секции лаборатории и UX
 
-Навык отвечает за 3D-вьюер и UX «Биомеханика-лаборатории»: оболочку `BiomechanicsLabHub.tsx` (7 секций: 3D-симулятор, Моё видео, Позы, Анатомия, Дневник, What-If, Матчмейкер; режимы `sim`: `fullbody`/`exercise`; управление фазой, каталог, Custom Builder, immersive, 2-фото скан), Motion Studio
+Навык отвечает за 3D-вьюер и UX «Биомеханика-лаборатории»: оболочку `BiomechanicsLabHub.tsx` (10 секций: 3D-симулятор, Моё видео (CV/Видео-лаборатория PRO/Медиатека), 3D-ролик, Позы, Анатомия, Дневник, What-If, Матчмейкер, Армрестлинг, Армлифтинг; режимы `sim`: `fullbody`/`exercise`; управление фазой, каталог, Custom Builder, immersive, 2-фото скан), Motion Studio
 `BiomechanicsMotionSim.tsx` + `BiomechanicsMotionSim.css` (полное тело 35/107: 5 табов, сцена HQ Open Anatomy 3D по умолчанию / «Кинематика» / SVG-фолбэк, инспектор, график), HQ-компоненты (`BiomechanicsOpenAnatomy3D`, `BiomechanicsFullBody3D`, `BiomechanicsAnatomyPanel`), вкладки «Позы» (`BiomechanicsPosesPanel`), «Видео» (`BiomechanicsVideoPanel` + `BiomechanicsVideoStage` + `BiomechanicsVideoOverlay` + `BiomechanicsVideoStudio.css`) и WebGL-сцену `Biomechanics3DView.tsx` для упражнения (Three.js 0.160.1, риггированный `.glb`, Heatmap,
 слои, силы, Ghost, камеры, HUD-оверлеи, FPS, пауза и освобождение GPU-ресурсов). UI строится на токенах темы/scoped CSS, тап-таргетах ≥44px, `aria-*`, safe-area, без процедурных примитивов вместо анатомии.
 
@@ -15,13 +15,13 @@ description: '3D-вьюер и UX «Биомеханика-лаборатори�
 > траектория таза (`rootOffset`), пресеты, экспорт видео 1280×720 (MediaRecorder + 2D-композит с HUD) / PNG / JSON.
 > Секции взаимоисключающие (один WebGL). `BiomechanicsFullBody3D` получил пропы `equipmentBox`, `rootOffset`,
 > `capture`, `onSceneReady` (императивный `renderFrame/getCanvas`), `badgeText`, `hintText`. Тест-иды и контракт —
-> в навыке `biomechanics-clip-editor`; `test:biomechanics` — 17 файлов / 343 теста (обновлены проверки 9→10 секций
+> в навыке `biomechanics-clip-editor`; `test:biomechanics` — 21 файл / 393 теста (обновлены проверки 9→10 секций
 > в `biomechanics-lab-hub.test.tsx` и `biomechanics-open-anatomy.test.tsx`).
 
 ## Когда применять
 
 - Правки `src/ui/screens/TrainingScreen_parts/`: `BiomechanicsLabHub.tsx`, `BiomechanicsMotionSim.tsx` (+ `.css`), `BiomechanicsOpenAnatomy3D.tsx` (+ `.css`), `BiomechanicsFullBody3D.tsx`, `BiomechanicsAnatomyPanel.tsx` (+ `.css`), `BiomechanicsPosesPanel.tsx` (+ `.css`), `Biomechanics3DView.tsx`, `BiomechanicsVideoPanel.tsx`, `BiomechanicsVideoStage.tsx`, `BiomechanicsVideoOverlay.ts`, `BiomechanicsVideoStudio.css`; их тестов.
-- Вопросы «как устроены 7 секций», «режимы sim fullbody/exercise», «фаза/play/speed», «каталог 32 упражнений», «Custom Builder», «immersive/fullscreen», «2-фото скан», «Motion Studio/табы/сцена/ракурсы/HQ Open Anatomy/Кинематика/инспектор/график/порог тяги», «вкладка Анатомия/слои/пол», «вкладка Позы/9 поз/измерения без вердикта/экспорт JSON/CSV/симметрия», «видео-студия/оверлей/burn-in», «3D HUD/selectedBundleId», «Heatmap/слои/raycast/Ghost/камеры/силы/FPS».
+- Вопросы «как устроены 10 секций», «режимы sim fullbody/exercise», «фаза/play/speed», «каталог 32 упражнений», «Custom Builder», «immersive/fullscreen», «2-фото скан», «Motion Studio/табы/сцена/ракурсы/HQ Open Anatomy/Кинематика/инспектор/график/порог тяги», «вкладка Анатомия/слои/пол», «вкладка Позы/9 поз/измерения без вердикта/экспорт JSON/CSV/симметрия», «видео-студия/оверлей/burn-in», «3D HUD/selectedBundleId», «Heatmap/слои/raycast/Ghost/камеры/силы/FPS».
 - «3D-вьюер тормозит/течёт память», «пауза rAF на скрытой секции», «dispose()», «WebView/APK-вид», «FPS-бейдж».
 - «Токены/44px/safe-area/aria/prefers-reduced-motion/light-dark-amoled», «verify:apk-design», «визуальный QA 390×844 и 1440×900».
 - Любые изменения связки `BiomechanicsLabHub` ↔ `Biomechanics3DView` ↔ `BiomechanicsVideoPanel` (Split-Screen).
@@ -39,14 +39,14 @@ description: '3D-вьюер и UX «Биомеханика-лаборатори�
   полное тело (`full-body.ts`) — кинематико-нормированный слой (0..1, PULL, не Ньютоны), это не медицинская диагностика. Motion Studio по умолчанию показывает **HQ Open Anatomy 3D** (статическая
   анатомическая поза: меняются Heatmap/выбор, не анимация по фазам; Heatmap групповой 41 vs 107), опционально — «Кинематика» (анимация синтетического рига 35/107 по фазам), без WebGL — SVG-фолбэк.
   `Biomechanics3DView` (режим `exercise`) ставит позу/силы упражнения из legacy `SimulationFrame` (`fullBodyFrame` — опциональный хук Heatmap, из Hub не передаётся; `selectedBundleId` передаётся для HUD).
-  HQ Open Anatomy — open-anatomy-3d, CC BY 4.0; атрибуция BodyParts3D/HuBMAP/MakeHuman обязательна (`OPEN_ANATOMY_ATTRIBUTION.md`); GLB/каталог/атрибуция проверяются guard (49 prod) и 2 файловыми тестами. Вкладка «Позы» — 9 поз: 2 reference с ориентирами прототипа (у `double_biceps_back` пороги явно перенесены с переднего ракурса; не судейская оценка), 6 measure без вердикта/без порогов, `free`; подсказки ракурса по выбранной позе (`viewHintRu`/`poseViewHintRu`); экспорт результата JSON/CSV локально (в APK — `saveTextFileApk`, на web — `Blob` + отложенный `revokeObjectURL`); «Анатомия» — справка, не диагноз.
+  HQ Open Anatomy — open-anatomy-3d, CC BY 4.0; атрибуция BodyParts3D/HuBMAP/MakeHuman обязательна (`OPEN_ANATOMY_ATTRIBUTION.md`); GLB/каталог/атрибуция проверяются guard (57 prod) и 2 файловыми тестами. Вкладка «Позы» — 9 поз: 2 reference с ориентирами прототипа (у `double_biceps_back` пороги явно перенесены с переднего ракурса; не судейская оценка), 6 measure без вердикта/без порогов, `free`; подсказки ракурса по выбранной позе (`viewHintRu`/`poseViewHintRu`); экспорт результата JSON/CSV локально (в APK — `saveTextFileApk`, на web — `Blob` + отложенный `revokeObjectURL`); «Анатомия» — справка, не диагноз.
 
 ## Точки входа и оболочка `BiomechanicsLabHub`
 
 - Вход: lazy-вкладка `biomechanics_lab` в `TrainingScreen.tsx` (deep-link `biomechanics`/`biomechanics_lab`), а также ленивый инструмент в `PlannerToolsPanel.tsx` (ПЛ/ББ). Заголовок: «🧬 Биомеханика ·
   пучки мышц · видеоанализ», строка «Offline-First · 32 упражнения · риггированная 3D-анатомия (.glb PBR) · CV на устройстве».
 - Дисциплины: `BODYBUILDING` (ББ), `POWERLIFTING` (ПЛ), `WEIGHTLIFTING` (ТА), переключатель `role="group"` с `aria-pressed`, `data-biomech-discipline`.
-- 7 секций (`data-biomech-section`, `aria-pressed`): `sim` «🧊 3D-симулятор», `video` «🎥 Моё видео», `poses` «💪 Позы · бодибилдинг»,
+- 10 секций (`data-biomech-section`, `aria-pressed`): `sim` «🧊 3D-симулятор», `video` «🎥 Моё видео», `poses` «💪 Позы · бодибилдинг»,
   `anatomy` «🫀 Анатомия», `diary` «📓 Дневник», `optimize` «🎯 What-If · Safe Zone», `match` «🧬 Матчмейкер · Архетип». При
   смене секции нативная fullscreen/immersive закрывается; секции взаимоисключающе монтируются (один WebGL-контекст).
 - В `sim` — переключатель режимов `fullbody` (Motion Studio) / `exercise` (3D-вьюер упражнения):
@@ -116,7 +116,7 @@ description: '3D-вьюер и UX «Биомеханика-лаборатори�
   `#EF4444`; тап по пучку в 3D или списке открывает `biomech-bundle-card` (сейчас/пик при угле/режим ECCENTRIC|CONCENTRIC|ISOMETRIC/вклад в момент/длина волокна/описание).
 - Секция `video`: **видео-студия** `BiomechanicsVideoPanel.tsx` + `BiomechanicsVideoStage.tsx` +
   `BiomechanicsVideoStudio.css` + `BiomechanicsVideoOverlay.ts` (скрытая секция не декодирует видео и не
-  держит live; см. `biomechanics-cv-video`): 5 табов инспектора (`Оценка`/`Дефекты`/`Метрики`/
+  держит live; см. `biomechanics-cv-video`): 6 табов инспектора (`Оценка`/`Дефекты`/`Метрики`/
   `3D Split-Screen`/`Данные`, `role=tablist`, `biomech-video-tab-*`/`biomech-video-tabpanel-*`), сцена
   `biomech-video-stage`/`biomech-scene-svg` (скелет/гриф/HUD), таймлайн `biomech-video-timeline` с
   дефектами/повторами/фазами, Play/Pause, демо, ручные правки, экспорт CSV/JSON/SVG/PDF/PNG/burn-in,
@@ -286,7 +286,7 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
 
 - Вьюпорты: **390×844** (мобильный/APK) и **1440×900** (десктоп); темы light/dark/amoled для UI-обвязки. Dev-сервер `http://127.0.0.1:3000` (`BROWSER=none`), скриншоты — в `%TEMP%`.
 - Сценарий: загрузка `anatomy_athlete.glb` (модель видна, fallback отсутствует), слои 0–3, Heatmap (переключение пучка и карточка), raycast по мышце, камера-пресеты, силы/GRF/плечи, траектория, Ghost,
-  фаза/play/speed, смена всех 7 секций без ошибок консоли и без overflow; Live/dual карточки без камеры деградируют текстом; в APK/FPS-бейдж не зависает на 0.
+  фаза/play/speed, смена всех 10 секций без ошибок консоли и без overflow; Live/dual карточки без камеры деградируют текстом; в APK/FPS-бейдж не зависает на 0.
 - QA-волна HQ-анатомии/студии (Chrome, 1440×900 и 390×844, dark/light/amoled; скриншоты
   `%TEMP%\biomech-oan-qa\*`): HQ-модель, фазы/Heatmap/выбор, «Кинематика», вкладка «Анатомия»
   (male+female, слои), overflow 0. Честные ограничения: HQ статична (поза не анимируется; Heatmap/выбор),
@@ -301,8 +301,8 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   fake-camera Chrome 960×540 (cyan/amber-пиксели, заглушка без позы), burn-in синтетика `video/webm` ~540 КБ /
   4.2 с, 960×540; реальный mp4 из `public/exercise-media/namnq/barbell-back-squat.mp4` (ассеты другой сессии,
   НЕ наши) проанализирован и записан. Реальная Android-камера/ThermalGuard/30 FPS не проверялись.
-- Проверки: `npm run type-check` (tsgo) — exit 0; `npm run test:biomechanics` → `Test Files 15 passed (15)`,
-  `Tests 309 passed (309)`; `verify:biomechanics` (OK, 49 prod + HQ-валидация) / `verify:apk-design` — OK; валидатор `straight-punch` —
+- Проверки: `npm run type-check` (tsgo) — exit 0; `npm run test:biomechanics` → `Test Files 21 passed (21)`,
+  `Tests 393 passed (393)`; `verify:biomechanics` (OK, 57 prod + HQ-валидация) / `verify:apk-design` — OK; валидатор `straight-punch` —
   OK; `type-check:tests` — 3 чужие ошибки в arm-тестах (`arm-variants.test.ts` 1,
   `arm-top-tier-residuals-2026-12-26.test.tsx` 2), наши файлы 0; `npm run build` → exit 0 после полировки P3
   (`✓ built in 8m 34s`, sync-скрипты OK, PWA v1.0.3 precache 364 entries, 95235.63 KiB); прямой
@@ -314,7 +314,7 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
 
 ## Тесты и команды
 
-- `src/ui/screens/TrainingScreen_parts/__tests__/biomechanics-lab-hub.test.tsx` (12): 7 секций, 3 дисциплины,
+- `src/ui/screens/TrainingScreen_parts/__tests__/biomechanics-lab-hub.test.tsx` (12): 10 секций, 3 дисциплины,
   32 упражнения, один активный sim-режим (Motion Studio / 3D-вьюер упражнения), Offline-First, 3D fallback
   в jsdom без примитивов, переключение секций (What-If/Safe Zone/Matchmaker/Archetype/Sync), демо Butt Wink →
   результат/дефект/ретаргетинг/Split-Screen/ручная правка/дневник/Closed-Loop `pri`+`volume`/CSV+PDF,
@@ -326,7 +326,7 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   `tensionNorm` окрашены по `tensionNorm` (не `activationNorm`); график и combobox без нативного select;
   тумблеры/зум; порог тяги; 3 ракурса; сегменты/ореолы/брюшко/выноска; compact ≤719px; бюджет узлов ≤380;
   HQ Open Anatomy по умолчанию + переключатель HQ/«Кинематика» (jsdom → SVG-фолбэк); `BiomechanicsFullBody3D`
-  (кватернионы 0/25/50/75/100%, поза Hips/конечностей/Chest); встраивание в Hub без изменения 7 секций;
+  (кватернионы 0/25/50/75/100%, поза Hips/конечностей/Chest); встраивание в Hub без изменения 10 секций;
   сводка 8 регионов `motion-region-summary` и гравитационная сводка `motion-gravity-summary` (12 строк Н·м,
   ΔE Дж, de Leva 1996, стабильность по фазе, проп `anthropometry` 120 кг → ×1.5).
 - `biomechanics-video-studio.test.tsx` (24): студийная оболочка, табы/roving tabindex/Arrow/Home/End, демо
@@ -349,14 +349,14 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   fallback «3D-сцена отключена; … список мышц и карточка», OrbitControls `resetDir`/pan; 2 файловых теста —
   GLB `open-anatomy-male/female.glb` (glTF 2.0, Meshopt/quantization, 128/133 меша, ≤35 МБ) и каталог
   147/41/уникальные ключи + атрибуция CC BY 4.0.
-- `biomechanics-lab-hub.test.tsx` мокает `three.WebGLRenderer` (jsdom без WebGL) — сцена обязана деградировать в `biomech-3d-fallback` без исключения; набор — 15 файлов / 309 тестов
-  (движок 8/174 + UI 7/135: lab-hub 12, motion-sim 24, video-studio 24, poses-panel 46, open-anatomy 15, talktofit 7, talktofit-player 7; poses 49;
-  история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309); `test:biomechanics` включает все 7 UI-файлов (+ `pretest:biomechanics` собирает ассеты TalkToFit).
+- `biomechanics-lab-hub.test.tsx` мокает `three.WebGLRenderer` (jsdom без WebGL) — сцена обязана деградировать в `biomech-3d-fallback` без исключения; набор — 21 файл / 393 теста
+  (движок 10/222 + UI 11/171: clip-editor 8, lab-hub 21, media-library 8, motion-sim 24, open-anatomy 15, poses-panel 46, talktofit 7, talktofit-player 7, video-studio 24, video-whatif 7, video-lab-hub 4; poses 49;
+  история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393); `test:biomechanics` включает все 11 UI-файлов (+ `pretest:biomechanics` собирает ассеты TalkToFit).
 
 ```bash
 npm run type-check             # tsgo --noEmit (OK)
-npm run test:biomechanics      # 15 файлов / 309 тестов (8 движок 174 + 7 UI 135), пул threads, 8 GB heap
-npm run verify:biomechanics    # Rust CLI tools/he-verify: 49 prod-файла + HQ-валидация, guard/GLB/манифест
+npm run test:biomechanics      # 21 файл / 393 теста (10 движок 222 + 11 UI 171), пул threads, 8 GB heap
+npm run verify:biomechanics    # Rust CLI tools/he-verify: 57 prod-файла + HQ-валидация, guard/GLB/манифест
 npm run verify:apk-design      # APK-маркеры, TAP-44, запрет select/checkbox (Rust CLI, OK)
 npm run build                  # Vite build; exit 0 итерация 9 (✓ built in 8m 34s; sync-скрипты OK, PWA v1.0.3 precache 364 entries, 95235.63 KiB); прямой vite build тоже OK
 npm run build:native           # build + cap sync android
@@ -380,7 +380,7 @@ git diff --check
 - Live-камера/ThermalGuard/голос и FPS/RAM (включая HQ ~1.03M треуг.) на физическом Android-устройстве не
   проверялись; fake-camera Chrome QA — 960×540, burn-in синтетика webm ~540 КБ/4.2 с; реальный GPU-замер —
   открыт. Эмулятор/SwiftShader: ~9 FPS полной сцены, 59–61 FPS вне области/split.
-- Coverage ≥85% инструментом покрытия не измерялся; 309 тестов (15 файлов: 8 движок 174 + 7 UI 135) покрывают
+- Coverage ≥85% инструментом покрытия не измерялся; 393 теста (21 файл: 10 движок 222 + 11 UI 171) покрывают
   ядро/CV/store/полное тело/позы/анатомию/видео/UI. Release APK/AAB и iOS-сборка — только через GitHub Actions (`.github/workflows/android-apk.yml`,
   `ios-build.yml`).
 

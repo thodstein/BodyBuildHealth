@@ -32,7 +32,7 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
     `recommendations` — только RU; `BiomechanicsLabHub` показывает `titleRu`.
   - `createCustomExercise` (`exercises.ts`): `name_ru` из ввода, `name_en = name_ru` (fallback, не перевод).
 - **Что RU-only:**
-  - `BiomechanicsLabHub.tsx`: все 7 секций («3D-симулятор», «Моё видео», «Позы · бодибилдинг», «Анатомия»,
+  - `BiomechanicsLabHub.tsx`: все 10 секций («3D-симулятор», «Моё видео», «3D-ролик», «Позы · бодибилдинг», «Анатомия»,
     «Дневник», «What-If · Safe Zone», «Матчмейкер · Архетип»), дисциплины «ББ/ПЛ/ТА», зоны Safe Zone,
     кнопки/статусы, дата `toLocaleDateString('ru-RU')`.
   - `BiomechanicsVideoPanel.tsx` + `BiomechanicsVideoStage.tsx` + `BiomechanicsVideoOverlay.ts`: подписи/статусы/
@@ -120,7 +120,7 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
   отображение — `toLocaleDateString('ru-RU' | 'en-US')`. Не используй `open`/`relative` без локали.
 - **Детерминизм:** не читай `localStorage`/локаль внутри чистых функций движка без явного параметра locale;
   форматирование и словарь — в UI/адаптере или в отдельном `*-en` модуле. `scoring.ts`/`safe-zone.ts`/`whatif.ts`
-  возвращают RU-строки — чтобы не ломать 309 существующих тестов (15 файлов), добавляй EN-словарь/форматтер поверх
+  возвращают RU-строки — чтобы не ломать 393 существующих теста (21 файл), добавляй EN-словарь/форматтер поверх
   или локализуй через `pick(locale, ruStr, enStr)` в UI-слое.
 
 ## Доступность и контраст
@@ -160,11 +160,13 @@ npx prettier --check <изменённые файлы>
 git diff --check
 ```
 
-- UI-тесты биомеханики (7 файлов / 135 тестов): `src/ui/screens/TrainingScreen_parts/__tests__/`
-  `biomechanics-lab-hub.test.tsx` (12), `biomechanics-motion-sim.test.tsx` (24),
-  `biomechanics-video-studio.test.tsx` (24), `biomechanics-poses-panel.test.tsx` (46),
-  `biomechanics-open-anatomy.test.tsx` (15), `biomechanics-talktofit.test.tsx` (7),
-  `biomechanics-talktofit-player.test.tsx` (7). История: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309
-  (движок 8/174 + UI 7/135).
+- UI-тесты биомеханики (11 файлов / 171 тест): `src/ui/screens/TrainingScreen_parts/__tests__/`
+  `biomechanics-lab-hub.test.tsx` (21), `biomechanics-motion-sim.test.tsx` (24),
+  `biomechanics-clip-editor.test.tsx` (8), `biomechanics-media-library.test.tsx` (8),
+  `biomechanics-video-studio.test.tsx` (24), `biomechanics-video-whatif.test.tsx` (7),
+  `biomechanics-poses-panel.test.tsx` (46), `biomechanics-open-anatomy.test.tsx` (15),
+  `biomechanics-talktofit.test.tsx` (7), `biomechanics-talktofit-player.test.tsx` (7),
+  `video-lab-hub.test.tsx` (4). История: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393
+  (движок 10/222 + UI 11/171).
 - Визуальный QA: 390×844 и 1440×900, RU и EN, light/dark/amoled — overflow/консоль/контраст.
 - Не коммить и не пушь без явной просьбы; не трогай чужие WIP-файлы и не переводи чужие экраны вне задачи.

@@ -1,12 +1,13 @@
 /**
  * BiomechanicsVideoPanel.tsx — «Моё видео · Биомеханический разбор» (ТЗ 5) в стиле Motion Studio:
  * on-device CV-студия: импорт MP4/MOV, демо-треки, сцена со скелетом/грифом и HUD, таймлайн-транспорт
- * с маркерами дефектов/повторов/фаз, инспектор с табами (Оценка / Дефекты / Метрики / 3D Split-Screen / Данные),
- * вторая проекция Side+Front (360°), Live VBT, ручная микрокоррекция, экспорт CSV/JSON/SVG/PDF/PNG и burn-in.
+ * с маркерами дефектов/повторов/фаз, инспектор с табами (Оценка / Дефекты / Метрики / 3D Split-Screen / Правка (What-If) / Данные),
+ * вторая проекция Side+Front (360°), Live VBT, ручная микрокоррекция, слой правок What-If «Факт → Правка» (OriginalTrack не изменяется),
+ * экспорт CSV/JSON/SVG/PDF/PNG и burn-in.
  *
  * Логика CV-пайплайна, пороги и движок не меняются — только раскладка/визуализация сцены и таймлайна.
  */
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   analyzeVideoWithWorker,
   getPoseLandmarker,
@@ -57,6 +58,18 @@ import { readThermalStatus } from '../../../core/thermal-native';
 import { planCompetitionAttempts } from '../../../engines/biomechanics/vbt';
 import { Biomechanics3DView } from './Biomechanics3DView';
 import { BiomechanicsVideoStage } from './BiomechanicsVideoStage';
+import { BiomechanicsVideoWhatIfPanel, type WhatIfEditNumericKey } from './BiomechanicsVideoWhatIfPanel';
+import {
+  applyWhatIfPreset,
+  buildWhatIfTargetCueJson,
+  clampVideoWhatIfEdits,
+  computeVideoWhatIf,
+  emptyVideoWhatIfEdits,
+  isWhatIfEdited,
+  type VideoWhatIfEdits,
+  type VideoWhatIfResult,
+  type WhatIfScope,
+} from '../../../engines/biomechanics/video-whatif';
 import { containFitRect, drawPoseOverlay, type OverlayChip, type OverlayPoint } from './BiomechanicsVideoOverlay';
 import type {
   Anthropometry,
@@ -82,15 +95,47 @@ export interface BiomechanicsVideoPanelProps {
   active?: boolean;
 }
 
-type InspectorTab = 'score' | 'defects' | 'metrics' | 'scene3d' | 'data';
+type InspectorTab = 'score' | 'defects' | 'metrics' | 'scene3d' | 'whatif' | 'data';
 
 const VIDEO_TABS: Array<{ id: InspectorTab; label: string }> = [
   { id: 'score', label: 'Оценка' },
   { id: 'defects', label: 'Дефекты' },
   { id: 'metrics', label: 'Метрики' },
   { id: 'scene3d', label: '3D Split-Screen' },
+  { id: 'whatif', label: 'Правка (What-If)' },
   { id: 'data', label: 'Данные' },
 ];
+
+/** Ключ localStorage для сохранённых целевых ориентиров What-If (массив ≤20 записей, устойчиво к битому JSON). */
+const WHATIF_CUES_STORAGE_KEY = 'he_biomech_whatif_cues_v1';
+
+interface WhatIfCueRecord {
+  id: string;
+  ts: number;
+  exerciseSlug: string;
+  scope: WhatIfScope;
+  anchorFrameIndex: number;
+  anchorTMs: number;
+  edits: VideoWhatIfEdits;
+  summaryRu: string;
+}
+
+function readStoredWhatIfCues(): WhatIfCueRecord[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(WHATIF_CUES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (x): x is WhatIfCueRecord => !!x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string',
+      )
+      .slice(0, 20);
+  } catch {
+    return [];
+  }
+}
 
 const COMP_LABEL: Record<string, string> = {
   trajectory: 'Траектория',
@@ -452,6 +497,17 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   const [playing, setPlaying] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [activeTab, setActiveTab] = useState<InspectorTab>('score');
+  // ── Video What-If Studio («Правка техники · Факт → Правка», ТЗ §5.7) ──
+  const [whatIfEdits, setWhatIfEdits] = useState<VideoWhatIfEdits>(() => emptyVideoWhatIfEdits());
+  const [whatIfPast, setWhatIfPast] = useState<VideoWhatIfEdits[]>([]);
+  const [whatIfFuture, setWhatIfFuture] = useState<VideoWhatIfEdits[]>([]);
+  const [whatIfScope, setWhatIfScope] = useState<WhatIfScope>('frame');
+  const [whatIfAnchorFrame, setWhatIfAnchorFrame] = useState<number | null>(null);
+  const [whatIfAnchorTms, setWhatIfAnchorTms] = useState<number | null>(null);
+  const [whatIfShowAll, setWhatIfShowAll] = useState(false);
+  const [whatIfCueStatus, setWhatIfCueStatus] = useState('');
+  const whatIfEditsRef = useRef<VideoWhatIfEdits>(whatIfEdits);
+  whatIfEditsRef.current = whatIfEdits;
   const [nudgeX, setNudgeX] = useState(0);
   const [nudgeY, setNudgeY] = useState(0);
   const [loadKg, setLoadKg] = useState(100);
@@ -553,6 +609,23 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       return undefined;
     }
   }, []);
+
+  // Смена упражнения сбрасывает слой правок What-If, историю и якорь (OriginalTrack нового упражнения — другой).
+  const prevExerciseSlugRef = useRef(exercise.slug);
+  useEffect(() => {
+    if (prevExerciseSlugRef.current === exercise.slug) return;
+    prevExerciseSlugRef.current = exercise.slug;
+    const base = emptyVideoWhatIfEdits();
+    whatIfEditsRef.current = base;
+    setWhatIfEdits(base);
+    setWhatIfPast([]);
+    setWhatIfFuture([]);
+    setWhatIfScope('frame');
+    setWhatIfAnchorFrame(null);
+    setWhatIfAnchorTms(null);
+    setWhatIfShowAll(false);
+    setWhatIfCueStatus('');
+  }, [exercise.slug]);
 
   const runAnalysis = useCallback(
     (
@@ -775,10 +848,11 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           'demo',
         );
       }
-      // Анимированное демо: автоплей, если пользователь не просил уменьшить движение.
-      setPlaying(!reducedMotion);
+      // Анимированное демо: автоплей, если пользователь не просил уменьшить движение;
+      // на вкладке «Правка (What-If)» — стоп-кадр (якорь правки не должен «уезжать» с кадра).
+      setPlaying(activeTab === 'whatif' ? false : !reducedMotion);
     },
-    [exercise, onExerciseChange, reducedMotion, runAnalysis],
+    [activeTab, exercise, onExerciseChange, reducedMotion, runAnalysis],
   );
 
   const stopLive = useCallback(() => {
@@ -1571,6 +1645,233 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
   const frameCount = result ? result.frames.length : 0;
   const safeIdx = frameCount ? Math.max(0, Math.min(frameCount - 1, frameIdx)) : 0;
   const frame = result && frameCount ? result.frames[safeIdx] : null;
+
+  // ── Video What-If: расчёт кадра и команды слоя правок ──
+  const whatIfActive = activeTab === 'whatif';
+
+  const whatIfResult = useMemo<VideoWhatIfResult | null>(() => {
+    if (!whatIfActive || !result || !frame || rawFrames.length === 0) return null;
+    const idx = Math.max(0, Math.min(rawFrames.length - 1, safeIdx));
+    const raw = rawFrames[idx];
+    const fw = raw && raw.width > 0 ? raw.width : 360;
+    const fh = raw && raw.height > 0 ? raw.height : 640;
+    const calibrated = result.calibration && result.calibration.cmPerPx > 0 ? result.calibration.cmPerPx : 0.25;
+    const durationMs = result.durationMs > 0 ? result.durationMs : 2400;
+    // T_phase ≈ длительность одного повтора (клип / число повторов VBT); без повторов — длительность клипа.
+    const repsCount = result.vbt?.reps?.length ?? 0;
+    const phaseDurationSec = Math.min(6, Math.max(0.8, durationMs / 1000 / Math.max(1, repsCount)));
+    try {
+      return computeVideoWhatIf({
+        frame: {
+          frameIndex: idx,
+          totalFrames: rawFrames.length,
+          tMs: raw?.tMs ?? frame.tMs,
+          phasePct: frame.phasePct ?? 0,
+          width: fw,
+          height: fh,
+          cmPerPx: calibrated,
+          barPx: raw?.barPx ?? null,
+          landmarks: raw?.landmarks ?? null,
+        },
+        edits: whatIfEdits,
+        scope: whatIfScope,
+        anchorFrameIndex: whatIfAnchorFrame ?? idx,
+        anchorTMs: whatIfAnchorTms ?? raw?.tMs ?? frame.tMs,
+        phaseDurationSec,
+        exerciseSlug: exercise.slug,
+        sex: anthropometry.sex === 'FEMALE' ? 'FEMALE' : 'MALE',
+        bodyMassKg: anthropometry.bodyWeightKg > 0 ? anthropometry.bodyWeightKg : 80,
+        loadKg: analyzedLoadKg > 0 ? analyzedLoadKg : 0,
+        plane: result.planeView,
+      });
+    } catch {
+      return null;
+    }
+  }, [
+    whatIfActive,
+    result,
+    frame,
+    rawFrames,
+    safeIdx,
+    whatIfEdits,
+    whatIfScope,
+    whatIfAnchorFrame,
+    whatIfAnchorTms,
+    exercise.slug,
+    anthropometry.sex,
+    anthropometry.bodyWeightKg,
+    analyzedLoadKg,
+  ]);
+
+  // What-If: правка идёт на стоп-кадре — вход на вкладку «Правка (What-If)» и любая правка ставят таймлайн на паузу,
+  // иначе при воспроизведении кадр уходит с якоря и охват «только этот кадр» сразу перестаёт применяться.
+  useEffect(() => {
+    if (activeTab === 'whatif') setPlaying(false);
+  }, [activeTab]);
+
+  const commitWhatIfEdits = useCallback(
+    (next: VideoWhatIfEdits) => {
+      const cur = whatIfEditsRef.current;
+      const clamped = clampVideoWhatIfEdits(next);
+      if (JSON.stringify(cur) === JSON.stringify(clamped)) return;
+      setPlaying(false);
+      const wasEdited = isWhatIfEdited(cur);
+      const nowEdited = isWhatIfEdited(clamped);
+      const tMs = frame?.tMs ?? rawFrames[safeIdx]?.tMs ?? 0;
+      if (!nowEdited) {
+        setWhatIfAnchorFrame(null);
+        setWhatIfAnchorTms(null);
+      } else if (whatIfScope === 'frame' || !wasEdited || whatIfAnchorFrame === null) {
+        // frame: якорь — текущий кадр правки; phase: якорь — кадр, на котором правку начали; set: не важен.
+        setWhatIfAnchorFrame(safeIdx);
+        setWhatIfAnchorTms(tMs);
+      }
+      setWhatIfPast((p) => [...p, cur].slice(-49));
+      setWhatIfFuture([]);
+      whatIfEditsRef.current = clamped;
+      setWhatIfEdits(clamped);
+    },
+    [frame, rawFrames, safeIdx, whatIfAnchorFrame, whatIfScope],
+  );
+
+  const undoWhatIf = useCallback(() => {
+    if (whatIfPast.length === 0) return;
+    const current = whatIfEditsRef.current;
+    const prev = whatIfPast[whatIfPast.length - 1];
+    setWhatIfPast((p) => p.slice(0, -1));
+    setWhatIfFuture((f) => [current, ...f].slice(0, 50));
+    whatIfEditsRef.current = prev;
+    setWhatIfEdits(prev);
+  }, [whatIfPast]);
+
+  const redoWhatIf = useCallback(() => {
+    if (whatIfFuture.length === 0) return;
+    const current = whatIfEditsRef.current;
+    const next = whatIfFuture[0];
+    setWhatIfFuture((f) => f.slice(1));
+    setWhatIfPast((p) => [...p, current].slice(-49));
+    whatIfEditsRef.current = next;
+    setWhatIfEdits(next);
+  }, [whatIfFuture]);
+
+  const resetWhatIf = useCallback(() => {
+    const base = emptyVideoWhatIfEdits();
+    whatIfEditsRef.current = base;
+    setWhatIfEdits(base);
+    setWhatIfPast([]);
+    setWhatIfFuture([]);
+    setWhatIfAnchorFrame(null);
+    setWhatIfAnchorTms(null);
+    setWhatIfCueStatus('');
+  }, []);
+
+  // Новый разбор/демо/ручная правка меняют трек (result) — слой What-If и якорь сбрасываем,
+  // чтобы правки от прошлого ролика не применялись к чужому PTS/кадру молча.
+  // useLayoutEffect — сброс до отрисовки кадра (без одного кадра со старыми правками на новом треке).
+  const lastWhatIfResultRef = useRef<typeof result>(null);
+  useLayoutEffect(() => {
+    if (!result) return;
+    if (lastWhatIfResultRef.current === result) return;
+    lastWhatIfResultRef.current = result;
+    resetWhatIf();
+  }, [result, resetWhatIf]);
+
+  const changeWhatIfScope = useCallback(
+    (nextScope: WhatIfScope) => {
+      setWhatIfScope(nextScope);
+      const tMs = frame?.tMs ?? rawFrames[safeIdx]?.tMs ?? 0;
+      if (nextScope === 'frame' || whatIfAnchorFrame === null) {
+        setWhatIfAnchorFrame(safeIdx);
+        setWhatIfAnchorTms(tMs);
+      }
+    },
+    [frame, rawFrames, safeIdx, whatIfAnchorFrame],
+  );
+
+  const applyWhatIfPresetById = useCallback(
+    (presetId: string) => {
+      commitWhatIfEdits(applyWhatIfPreset(whatIfEditsRef.current, presetId));
+    },
+    [commitWhatIfEdits],
+  );
+
+  const nudgeWhatIf = useCallback(
+    (param: WhatIfEditNumericKey, delta: number) => {
+      if (!Number.isFinite(delta)) return;
+      const cur = whatIfEditsRef.current;
+      const value = Number.isFinite(cur[param]) ? cur[param] : 0;
+      const next: VideoWhatIfEdits = { ...cur };
+      (next as unknown as Record<WhatIfEditNumericKey, number>)[param] = value + delta;
+      commitWhatIfEdits(next);
+    },
+    [commitWhatIfEdits],
+  );
+
+  const handleWhatIfJointDrag = useCallback(
+    (joint: 'elbow' | 'knee' | 'hip', _side: 'L' | 'R', deltaDeg: number) => {
+      if (!Number.isFinite(deltaDeg) || Math.abs(deltaDeg) < 0.05) return;
+      const key: WhatIfEditNumericKey =
+        joint === 'elbow' ? 'elbowFlexDeg' : joint === 'knee' ? 'kneeFlexDeg' : 'hipFlexDeg';
+      const cur = whatIfEditsRef.current;
+      const next: VideoWhatIfEdits = { ...cur };
+      (next as unknown as Record<WhatIfEditNumericKey, number>)[key] = cur[key] + deltaDeg;
+      commitWhatIfEdits(next);
+    },
+    [commitWhatIfEdits],
+  );
+
+  const exportWhatIfJson = useCallback(async () => {
+    if (!whatIfResult) return;
+    const tMs = frame?.tMs ?? rawFrames[safeIdx]?.tMs ?? 0;
+    const filename = `biomech-whatif-${exercise.slug}.json`;
+    try {
+      const json = buildWhatIfTargetCueJson({
+        edits: whatIfEditsRef.current,
+        scope: whatIfScope,
+        anchorFrameIndex: whatIfAnchorFrame ?? safeIdx,
+        anchorTMs: whatIfAnchorTms ?? tMs,
+        exerciseSlug: exercise.slug,
+        result: whatIfResult,
+      });
+      const ok = await shareBiomechFile(filename, json, 'application/json');
+      setWhatIfCueStatus(
+        ok
+          ? `JSON ориентира сохранён: ${filename}`
+          : `Не удалось сохранить ${filename} — проверьте доступ к файлам/Share.`,
+      );
+    } catch {
+      setWhatIfCueStatus(`Не удалось сохранить ${filename} — проверьте доступ к файлам/Share.`);
+    }
+  }, [exercise.slug, frame, rawFrames, safeIdx, whatIfAnchorFrame, whatIfAnchorTms, whatIfResult, whatIfScope]);
+
+  const saveWhatIfCue = useCallback(() => {
+    if (!whatIfResult) return;
+    const tMs = frame?.tMs ?? rawFrames[safeIdx]?.tMs ?? 0;
+    try {
+      if (typeof localStorage === 'undefined') {
+        setWhatIfCueStatus('Не удалось сохранить ориентир: localStorage недоступен.');
+        return;
+      }
+      const ts = Date.now();
+      const existing = readStoredWhatIfCues();
+      const record: WhatIfCueRecord = {
+        id: `cue-${ts}-${existing.length + 1}`,
+        ts,
+        exerciseSlug: exercise.slug,
+        scope: whatIfScope,
+        anchorFrameIndex: whatIfAnchorFrame ?? safeIdx,
+        anchorTMs: whatIfAnchorTms ?? tMs,
+        edits: clampVideoWhatIfEdits(whatIfEditsRef.current),
+        summaryRu: whatIfResult.summaryRu,
+      };
+      const next = [record, ...existing].slice(0, 20);
+      localStorage.setItem(WHATIF_CUES_STORAGE_KEY, JSON.stringify(next));
+      setWhatIfCueStatus(`Ориентир сохранён (${next.length})`);
+    } catch {
+      setWhatIfCueStatus('Не удалось сохранить ориентир: localStorage недоступен.');
+    }
+  }, [exercise.slug, frame, rawFrames, safeIdx, whatIfAnchorFrame, whatIfAnchorTms, whatIfResult, whatIfScope]);
+
   const topBundles = frame
     ? Object.entries(frame.activations)
         .sort((a, b) => b[1] - a[1])
@@ -1916,6 +2217,16 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           nudgeX={nudgeX}
           nudgeY={nudgeY}
           onRunDemo={runDemo}
+          whatIf={
+            result && rawFrames.length > 0
+              ? {
+                  active: whatIfActive,
+                  editedPose: whatIfResult?.editedPose ?? null,
+                  ghostPose: whatIfResult?.factPose ?? null,
+                  onJointDrag: handleWhatIfJointDrag,
+                }
+              : undefined
+          }
         />
 
         <aside className="bv-inspector" aria-label="Инспектор видеоразбора">
@@ -2267,6 +2578,39 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                 </div>
               ) : (
                 <div className="bv-empty">3D Split-Screen с ретаргетингом world_landmarks появится после анализа.</div>
+              )}
+            </div>
+
+            {/* ── Правка техники (What-If): факт → правка ── */}
+            <div {...panelProps('whatif')}>
+              {result && whatIfResult ? (
+                <BiomechanicsVideoWhatIfPanel
+                  result={whatIfResult}
+                  edits={whatIfEdits}
+                  scope={whatIfScope}
+                  onScope={changeWhatIfScope}
+                  onChange={commitWhatIfEdits}
+                  onUndo={undoWhatIf}
+                  onRedo={redoWhatIf}
+                  onReset={resetWhatIf}
+                  canUndo={whatIfPast.length > 0}
+                  canRedo={whatIfFuture.length > 0}
+                  onPreset={applyWhatIfPresetById}
+                  onNudge={nudgeWhatIf}
+                  onExportJson={exportWhatIfJson}
+                  onSaveCue={saveWhatIfCue}
+                  cueStatus={whatIfCueStatus}
+                  showAllMuscles={whatIfShowAll}
+                  onToggleAll={() => setWhatIfShowAll((v) => !v)}
+                  frameIndex={safeIdx}
+                  totalFrames={frameCount}
+                  exerciseName={exercise.name_ru}
+                />
+              ) : (
+                <div className="bv-empty" data-testid="biomech-video-whatif-empty">
+                  Правка техники (What-If) появится после анализа видео или демо-трека: фактические 33 точки кадра
+                  станут основой слоя «Факт → Правка», оригинальный трек не изменяется.
+                </div>
               )}
             </div>
 

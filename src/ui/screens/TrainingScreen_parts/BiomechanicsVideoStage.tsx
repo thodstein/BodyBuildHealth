@@ -7,12 +7,29 @@
  *
  * Только данные результата CV-пайплайна (result/rawFrames), без внешних URL/шрифтов/картинок.
  */
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { CvAnalysisResult, CvFrameInput, CvTelemetryFrame } from '../../../engines/biomechanics/cv-pipeline';
 import type { DetectedDefect } from '../../../engines/biomechanics/scoring';
+import type { WhatIfPosePoint } from '../../../engines/biomechanics/video-whatif';
 import { computeOverlayAngles } from './BiomechanicsVideoOverlay';
 
 export type VideoDemoVariant = 'ideal' | 'butt_wink' | 'frontal' | 'bench_pause';
+
+/** Суставы, доступные для drag-правки на сцене (сгибание/разгибание, + = сгибание). */
+export type WhatIfJointDragKind = 'elbow' | 'knee' | 'hip';
+
+export interface VideoWhatIfStageProps {
+  active: boolean;
+  /** Правленая поза (нормированные 0..1 координаты MediaPipe 33 точки) из computeVideoWhatIf. */
+  editedPose: WhatIfPosePoint[] | null;
+  /** Призрак фактической позы (OriginalTrack) для сравнения «Факт → Правка». */
+  ghostPose: WhatIfPosePoint[] | null;
+  /**
+   * Колбэк drag-хэндла: дельта сгибания в градусах, + = сгибание (угол сустава уменьшился),
+   * − = разгибание. Правка движка bilateral (применяется к обеим сторонам).
+   */
+  onJointDrag?: (joint: WhatIfJointDragKind, side: 'L' | 'R', deltaDeg: number) => void;
+}
 
 export interface BiomechanicsVideoStageProps {
   videoUrl: string | null;
@@ -30,6 +47,8 @@ export interface BiomechanicsVideoStageProps {
   nudgeX: number;
   nudgeY: number;
   onRunDemo: (variant: VideoDemoVariant) => void;
+  /** Video What-If: призрак факта, правленая поза и перетаскиваемые хэндлы (опционально). */
+  whatIf?: VideoWhatIfStageProps;
 }
 
 const SCENE_W = 640;
@@ -101,6 +120,98 @@ interface SceneGeometry {
 
 const clampScene = (v: number, lo: number, hi: number): number => (hi < lo ? lo : Math.min(hi, Math.max(lo, v)));
 
+/** Хэндлы суставов What-If: точка сустава B и соседние точки A/C для угла A–B–C. */
+const WHATIF_HANDLES: ReadonlyArray<{
+  joint: WhatIfJointDragKind;
+  side: 'L' | 'R';
+  jointIdx: number;
+  aIdx: number;
+  cIdx: number;
+  label: string;
+}> = [
+  { joint: 'elbow', side: 'L', jointIdx: 13, aIdx: 11, cIdx: 15, label: 'Локоть левый' },
+  { joint: 'elbow', side: 'R', jointIdx: 14, aIdx: 12, cIdx: 16, label: 'Локоть правый' },
+  { joint: 'knee', side: 'L', jointIdx: 25, aIdx: 23, cIdx: 27, label: 'Колено левое' },
+  { joint: 'knee', side: 'R', jointIdx: 26, aIdx: 24, cIdx: 28, label: 'Колено правое' },
+  { joint: 'hip', side: 'L', jointIdx: 23, aIdx: 11, cIdx: 25, label: 'ТБС левое' },
+  { joint: 'hip', side: 'R', jointIdx: 24, aIdx: 12, cIdx: 26, label: 'ТБС правое' },
+];
+
+function angleAtDeg(a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }): number {
+  const v1x = a.x - b.x;
+  const v1y = a.y - b.y;
+  const v2x = c.x - b.x;
+  const v2y = c.y - b.y;
+  const n1 = Math.hypot(v1x, v1y);
+  const n2 = Math.hypot(v2x, v2y);
+  if (n1 < 1e-9 || n2 < 1e-9) return 0;
+  const cos = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (n1 * n2)));
+  return (Math.acos(cos) * 180) / Math.PI;
+}
+
+/** Размеры кадра для What-If — те же fallback, что передаёт панель в computeVideoWhatIf. */
+function whatIfFrameDims(raw: CvFrameInput | undefined): { fw: number; fh: number } {
+  return {
+    fw: raw && raw.width > 0 ? raw.width : 360,
+    fh: raw && raw.height > 0 ? raw.height : 640,
+  };
+}
+
+/** Нормированная точка (0..1) позы What-If → координаты SVG-сцены (contain-fit кадра в viewBox). */
+function whatIfPointToScene(
+  pose: WhatIfPosePoint[] | null | undefined,
+  idx: number,
+  fw: number,
+  fh: number,
+): { x: number; y: number } | null {
+  const p = pose && pose.length >= 33 ? pose[idx] : undefined;
+  if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
+  if ((p.visibility ?? 1) < 0.5) return null;
+  const scale = Math.min(SCENE_W / fw, SCENE_H / fh);
+  const offX = (SCENE_W - fw * scale) / 2;
+  const offY = (SCENE_H - fh * scale) / 2;
+  return { x: offX + p.x * fw * scale, y: offY + p.y * fh * scale };
+}
+
+/** Координаты указателя (clientX/Y) → координаты viewBox SVG с учётом contain-fit (xMidYMid meet). */
+function clientToSceneCoords(svg: SVGSVGElement | null, clientX: number, clientY: number): { x: number; y: number } {
+  let left = 0;
+  let top = 0;
+  let rw = 0;
+  let rh = 0;
+  try {
+    const rect = svg?.getBoundingClientRect?.();
+    if (rect) {
+      left = rect.left;
+      top = rect.top;
+      rw = rect.width;
+      rh = rect.height;
+    }
+  } catch {
+    /* геометрия недоступна (jsdom) — координаты 1:1 с viewBox */
+  }
+  const vw = rw > 0 ? rw : SCENE_W;
+  const vh = rh > 0 ? rh : SCENE_H;
+  const scale = Math.min(vw / SCENE_W, vh / SCENE_H) || 1;
+  const offX = (vw - SCENE_W * scale) / 2;
+  const offY = (vh - SCENE_H * scale) / 2;
+  const cx = Number.isFinite(clientX) ? clientX : 0;
+  const cy = Number.isFinite(clientY) ? clientY : 0;
+  return { x: (cx - left - offX) / scale, y: (cy - top - offY) / scale };
+}
+
+interface WhatIfScenePt {
+  x: number;
+  y: number;
+  vis: boolean;
+}
+
+interface WhatIfSceneGeometry {
+  ghostLinks: Array<{ x1: number; y1: number; x2: number; y2: number }>;
+  editedLinks: Array<{ x1: number; y1: number; x2: number; y2: number }>;
+  handles: Array<{ key: string; joint: WhatIfJointDragKind; side: 'L' | 'R'; x: number; y: number; label: string }>;
+}
+
 export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
   videoUrl,
   fileName,
@@ -117,6 +228,7 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
   nudgeX,
   nudgeY,
   onRunDemo,
+  whatIf,
 }) => {
   const raw = rawFrames[frameIdx];
   const landmarks = raw?.landmarks;
@@ -207,6 +319,192 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
   }, [raw, rawFrames, nudgeX, nudgeY]);
 
   const hasScene = !!scene && (hasLandmarks || !!scene.bar);
+  // SVG сцены реально смонтирован (зависимость эффекта замера ширины: при result=null и повторном
+  // анализе узел пересоздаётся, а hasScene не меняется — наблюдатель обязан переподключиться).
+  const svgReady = !!(result && frame && scene && hasScene);
+
+  // ── Video What-If: призрак факта, правленая поза и drag-хэндлы суставов ──
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const whatIfDragRef = useRef<{ joint: WhatIfJointDragKind; side: 'L' | 'R'; pointerId?: number } | null>(null);
+  const [whatIfDragKey, setWhatIfDragKey] = useState<string | null>(null);
+  // Ширина сцены в CSS px: радиус зоны попадания хэндла считаем от неё (на телефоне ≥44 CSS px, viewBox 640×360).
+  const [stageWidth, setStageWidth] = useState(0);
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el) return undefined;
+    const measure = () => setStageWidth(el.clientWidth || 0);
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(measure);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [svgReady]);
+  const whatIfHitR = stageWidth > 0 ? Math.max(28, Math.min(46, Math.ceil((22 * SCENE_W) / stageWidth))) : 28;
+
+  // Сброс drag при уходе с активной What-If-сцены и при отпускании указателя вне хэндла (без «залипшего» drag).
+  useEffect(() => {
+    const endDrag = () => {
+      if (!whatIfDragRef.current) return;
+      whatIfDragRef.current = null;
+      setWhatIfDragKey(null);
+    };
+    if (!whatIf?.active) {
+      endDrag();
+      return undefined;
+    }
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+    return () => {
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
+    };
+  }, [whatIf?.active]);
+
+  const whatIfGeom = useMemo<WhatIfSceneGeometry | null>(() => {
+    if (!whatIf || !whatIf.active || !raw) return null;
+    const { fw, fh } = whatIfFrameDims(raw);
+    const scale = Math.min(SCENE_W / fw, SCENE_H / fh);
+    const offX = (SCENE_W - fw * scale) / 2;
+    const offY = (SCENE_H - fh * scale) / 2;
+    const mapPose = (pose: WhatIfPosePoint[] | null): WhatIfScenePt[] => {
+      if (!pose || pose.length < 33) return [];
+      const out: WhatIfScenePt[] = [];
+      for (let i = 0; i < 33; i += 1) {
+        const p = pose[i];
+        const ok = !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && (p.visibility ?? 1) >= 0.5;
+        out.push(
+          ok && p ? { x: offX + p.x * fw * scale, y: offY + p.y * fh * scale, vis: true } : { x: 0, y: 0, vis: false },
+        );
+      }
+      return out;
+    };
+    const linksOf = (pts: WhatIfScenePt[]): WhatIfSceneGeometry['ghostLinks'] => {
+      const links: WhatIfSceneGeometry['ghostLinks'] = [];
+      if (pts.length < 33) return links;
+      for (const [a, b] of POSE_LINKS) {
+        const p1 = pts[a];
+        const p2 = pts[b];
+        if (p1 && p2 && p1.vis && p2.vis) links.push({ x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y });
+      }
+      return links;
+    };
+    const editedPts = mapPose(whatIf.editedPose);
+    const ghostPts = mapPose(whatIf.ghostPose);
+    const handlePts = editedPts.some((p) => p.vis) ? editedPts : ghostPts;
+    const handles: WhatIfSceneGeometry['handles'] = [];
+    if (handlePts.length >= 33) {
+      for (const h of WHATIF_HANDLES) {
+        const p = handlePts[h.jointIdx];
+        if (p && p.vis) {
+          handles.push({ key: `${h.joint}-${h.side}`, joint: h.joint, side: h.side, x: p.x, y: p.y, label: h.label });
+        }
+      }
+    }
+    const ghostLinks = linksOf(ghostPts);
+    const editedLinks = linksOf(editedPts);
+    if (ghostLinks.length === 0 && editedLinks.length === 0 && handles.length === 0) return null;
+    return { ghostLinks, editedLinks, handles };
+  }, [whatIf, raw]);
+
+  const whatIfPosePoints = (): WhatIfPosePoint[] | null => {
+    if (!whatIf?.active) return null;
+    if (whatIf.editedPose && whatIf.editedPose.length >= 33) return whatIf.editedPose;
+    if (whatIf.ghostPose && whatIf.ghostPose.length >= 33) return whatIf.ghostPose;
+    return null;
+  };
+
+  const onWhatIfHandleDown = (joint: WhatIfJointDragKind, side: 'L' | 'R', e: React.PointerEvent<SVGElement>) => {
+    if (!whatIf?.active) return;
+    // Правый/средний клик мыши не начинает drag (контекстное меню/перетаскивание — не наша правка).
+    if (e.pointerType === 'mouse' && typeof e.button === 'number' && e.button !== 0) return;
+    const pose = whatIfPosePoints();
+    const h = WHATIF_HANDLES.find((x) => x.joint === joint && x.side === side);
+    if (!pose || !h) return;
+    const { fw, fh } = whatIfFrameDims(raw);
+    const a = whatIfPointToScene(pose, h.aIdx, fw, fh);
+    const b = whatIfPointToScene(pose, h.jointIdx, fw, fh);
+    const c = whatIfPointToScene(pose, h.cIdx, fw, fh);
+    if (!a || !b || !c) return;
+    whatIfDragRef.current = { joint, side, pointerId: typeof e.pointerId === 'number' ? e.pointerId : undefined };
+    setWhatIfDragKey(`${joint}-${side}`);
+    try {
+      // Фокус на хэндле — после drag клавиатура (←/→/Enter) продолжает работать с тем же суставом.
+      (e.currentTarget as SVGElement).focus?.();
+    } catch {
+      /* focus недоступен (jsdom) */
+    }
+    try {
+      const target = e.currentTarget as SVGElement & { setPointerCapture?: (id: number) => void };
+      if (typeof target.setPointerCapture === 'function' && typeof e.pointerId === 'number') {
+        target.setPointerCapture(e.pointerId);
+      }
+    } catch {
+      /* pointer capture недоступен (jsdom) — drag продолжается событиями на хэндле */
+    }
+    e.preventDefault();
+  };
+
+  const onWhatIfHandleMove = (e: React.PointerEvent<SVGElement>) => {
+    const drag = whatIfDragRef.current;
+    if (!drag || !whatIf?.active || !whatIf.onJointDrag) return;
+    // Отпущенная кнопка мыши (pointerType=mouse, buttons === 0) — drag завершён (touch/pen — по pointerup/cancel).
+    if (e.pointerType === 'mouse' && typeof e.buttons === 'number' && e.buttons === 0) {
+      whatIfDragRef.current = null;
+      setWhatIfDragKey(null);
+      return;
+    }
+    if (drag.pointerId !== undefined && typeof e.pointerId === 'number' && e.pointerId !== drag.pointerId) return;
+    const pose = whatIfPosePoints();
+    const h = WHATIF_HANDLES.find((x) => x.joint === drag.joint && x.side === drag.side);
+    if (!pose || !h) return;
+    const { fw, fh } = whatIfFrameDims(raw);
+    const a = whatIfPointToScene(pose, h.aIdx, fw, fh);
+    const b = whatIfPointToScene(pose, h.jointIdx, fw, fh);
+    const c = whatIfPointToScene(pose, h.cIdx, fw, fh);
+    if (!a || !b || !c) return;
+    const pointer = clientToSceneCoords(svgRef.current, e.clientX, e.clientY);
+    const currentAngle = angleAtDeg(a, b, c);
+    // Указатель задаёт желаемое положение сустава: угол A–pointer–C. Уменьшение угла = сгибание (+).
+    const desiredAngle = angleAtDeg(a, pointer, c);
+    let delta = currentAngle - desiredAngle;
+    if (!Number.isFinite(delta)) return;
+    delta = Math.max(-45, Math.min(45, delta));
+    delta = Math.round(delta * 10) / 10;
+    if (Math.abs(delta) < 0.2) return;
+    whatIf.onJointDrag(drag.joint, drag.side, delta);
+    e.preventDefault();
+  };
+
+  const onWhatIfHandleUp = (e: React.PointerEvent<SVGElement>) => {
+    if (!whatIfDragRef.current) return;
+    whatIfDragRef.current = null;
+    setWhatIfDragKey(null);
+    try {
+      const target = e.currentTarget as SVGElement & { releasePointerCapture?: (id: number) => void };
+      if (typeof target.releasePointerCapture === 'function' && typeof e.pointerId === 'number') {
+        target.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      /* pointer capture недоступен */
+    }
+  };
+
+  const onWhatIfHandleKey = (joint: WhatIfJointDragKind, side: 'L' | 'R', e: React.KeyboardEvent<SVGElement>) => {
+    if (!whatIf?.active || !whatIf.onJointDrag) return;
+    const step =
+      e.key === 'ArrowLeft' || e.key === 'ArrowDown'
+        ? -2
+        : e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar'
+          ? 2
+          : 0;
+    if (step === 0) return;
+    e.preventDefault();
+    // Клавиатура: ←/↓ — разгибание (−2°), →/↑ и Enter/Space — сгибание (+2°), доступно с Tab.
+    whatIf.onJointDrag(joint, side, step);
+  };
 
   return (
     <div
@@ -275,13 +573,17 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
           />
         )}
 
-        {result && frame && scene && hasScene && (
+        {/* В What-If внутри SVG живут интерактивные кнопки-хэндлы: role="img" скрыл бы их от скринридера. */}
+        {svgReady && (
           <svg
+            ref={svgRef}
             className="bv-overlay"
             viewBox={`0 0 ${SCENE_W} ${SCENE_H}`}
             preserveAspectRatio="xMidYMid meet"
-            role="img"
-            aria-label={`Сцена видеоразбора: кадр ${frameIdx + 1} из ${frameCount}, плоскость ${result.planeView}`}
+            role={whatIf?.active ? 'group' : 'img'}
+            aria-label={`Сцена видеоразбора: кадр ${frameIdx + 1} из ${frameCount}, плоскость ${result.planeView}${
+              whatIf?.active ? ', интерактивные хэндлы суставов' : ''
+            }`}
             data-testid="biomech-scene-svg"
           >
             {scene.floorY != null && (
@@ -379,6 +681,77 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
                       r={6}
                     />
                   </>
+                )}
+              </g>
+            )}
+            {whatIfGeom && (
+              <g className="bv-scene-whatif" data-testid="biomech-scene-whatif">
+                {whatIfGeom.ghostLinks.length > 0 && (
+                  <g className="bv-scene-whatif-ghost" data-testid="whatif-ghost-pose" aria-hidden="true">
+                    {whatIfGeom.ghostLinks.map((l, i) => (
+                      <line
+                        key={`wg${i}`}
+                        x1={l.x1.toFixed(1)}
+                        y1={l.y1.toFixed(1)}
+                        x2={l.x2.toFixed(1)}
+                        y2={l.y2.toFixed(1)}
+                      />
+                    ))}
+                  </g>
+                )}
+                {whatIfGeom.editedLinks.length > 0 && (
+                  <g className="bv-scene-whatif-edited" data-testid="whatif-edited-pose">
+                    {whatIfGeom.editedLinks.map((l, i) => (
+                      <line
+                        key={`we${i}`}
+                        x1={l.x1.toFixed(1)}
+                        y1={l.y1.toFixed(1)}
+                        x2={l.x2.toFixed(1)}
+                        y2={l.y2.toFixed(1)}
+                      />
+                    ))}
+                  </g>
+                )}
+                {whatIfGeom.handles.length > 0 && (
+                  <g className="bv-scene-whatif-handles" data-testid="whatif-handles">
+                    {whatIfGeom.handles.map((h) => (
+                      <g
+                        key={h.key}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`${h.label}: потяните хэндл или нажмите ←/→ (±2°) либо Enter/Space (+2°), чтобы изменить угол (факт → правка)`}
+                        style={{ cursor: 'grab', touchAction: 'none', pointerEvents: 'all' }}
+                        onPointerDown={(e) => onWhatIfHandleDown(h.joint, h.side, e)}
+                        onPointerMove={onWhatIfHandleMove}
+                        onPointerUp={onWhatIfHandleUp}
+                        onPointerCancel={onWhatIfHandleUp}
+                        onKeyDown={(e) => onWhatIfHandleKey(h.joint, h.side, e)}
+                      >
+                        <title>{`${h.label}: потяните, чтобы изменить угол (факт → правка); клавиши ←/→ — ±2°, Enter/Space — +2°`}</title>
+                        <circle
+                          className="bv-scene-whatif-handle-hit"
+                          data-whatif-hit={h.key}
+                          cx={h.x.toFixed(1)}
+                          cy={h.y.toFixed(1)}
+                          r={whatIfHitR}
+                          fill="transparent"
+                        />
+                        <circle
+                          className={
+                            whatIfDragKey === h.key
+                              ? 'bv-scene-whatif-handle bv-scene-whatif-handle--drag'
+                              : 'bv-scene-whatif-handle'
+                          }
+                          data-testid={`whatif-handle-${h.joint}-${h.side}`}
+                          data-whatif-joint={h.joint}
+                          data-whatif-side={h.side}
+                          cx={h.x.toFixed(1)}
+                          cy={h.y.toFixed(1)}
+                          r={10}
+                        />
+                      </g>
+                    ))}
+                  </g>
                 )}
               </g>
             )}

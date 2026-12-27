@@ -96,8 +96,8 @@ UI-поток (фото/камера/демо, MediaPipe `detectForVideo` с м�
   все `Biomechanics*.tsx` включая MotionSim/OpenAnatomy3D/AnatomyPanel/PosesPanel/VideoPanel/VideoStage,
   `BiomechanicsVideoOverlay.ts`, `src/data/biomechanics/open-anatomy-map.ts`, `src/core/thermal-native.ts`,
   `scripts/*biomech*` кроме самого guard) нет `Math.random()`, `TODO`,
-  `FIXME`, `NotImplementedError`; ≥15 файлов модуля (сейчас **49 prod-файла**: 33 TS движка (вкл. 4 файла `talktofit-player/`) включая
-  `poses.ts`/`index.ts` + 10 `Biomechanics*.tsx` + `BiomechanicsVideoOverlay.ts` + `open-anatomy-map.ts` +
+  `FIXME`, `NotImplementedError`; ≥21 файл модуля (сейчас **57 prod-файла**: 35 TS движка (вкл. 4 файла `talktofit-player/`, `clip-edit.ts`, `video-whatif.ts`) включая
+  `poses.ts`/`index.ts` + 16 `Biomechanics*.tsx` + `BiomechanicsVideoOverlay.ts` + `open-anatomy-map.ts` +
   `thermal-native.ts` + 3 build-скрипта); каталог ≥24 упражнений (сейчас
   32); манифест ≥107 пучков и ≥35 костей, все имена манифеста есть в GLB; риг-GLB — валидный glTF 2.0
   (заголовок `buf.len() ≥ 20` и JSON-чанк с типом `0x4E4F534A` — усилено в полировке P3, иначе паника на
@@ -107,7 +107,7 @@ UI-поток (фото/камера/демо, MediaPipe `detectForVideo` с м�
   (существуют, ≤35 МБ, glTF 2.0, `buf.len() ≥ 20` + JSON-чанк `0x4E4F534A`, `meshes ≥120` — фактически 128/133,
   `extensionsUsed` содержит `EXT_meshopt_compression` и `KHR_mesh_quantization`), `open-anatomy-catalog.json` (≥147, `system=="muscles"`
   ≥41, непустые уникальные `key`), `OPEN_ANATOMY_ATTRIBUTION.md` (`CC BY 4.0`, `BodyParts3D`, `MakeHuman`).
-  Состав/вывод guard не менялись (49 prod + HQ).
+  Состав/вывод guard не менялись (57 prod + HQ).
 
 ## Детерминизм
 
@@ -247,8 +247,8 @@ legacy), `JointKey = FullBodyJointKey` (совместимый алиас; 7 leg
   35 суставов/107 пучков, «мышца только тянет», таймлайн (`BiomechanicsMotionSim.tsx` — Motion Studio:
   по умолчанию HQ Open Anatomy 3D, опционально «Кинематика», SVG-фолбэк, табы/инспектор/график).
 - `biomechanics-cv-video` — `detectForVideo` для кадров, видео-студия/`BiomechanicsVideoOverlay` (чёткие
-  линии live/burn-in 960×540); `biomechanics-3d-ui` — 7 секций, Motion Studio, «Позы», «Анатомия», HUD;
-  `biomechanics-testing-qa` — 15 файлов/309 тестов, tsgo, guard-блокеры.
+  линии live/burn-in 960×540); `biomechanics-3d-ui` — 10 секций, Motion Studio, «Позы», «Анатомия», HUD;
+  `biomechanics-testing-qa` — 21 файл/393 теста, tsgo, guard-блокеры.
 - `body-map` и `body-map/references/3d-anatomy-rig.md` — риг, манифест, HQ Open Anatomy 3D (147/41,
   CC BY 4.0), слои, лицензии, GLB.
 - `docs/biomechanics-execution-report.md`, `docs/biomechanics_integration_plan.md`,
@@ -258,8 +258,8 @@ legacy), `JointKey = FullBodyJointKey` (совместимый алиас; 7 leg
 
 ```bash
 npm run type-check                 # tsgo --noEmit (fallback: type-check:tsc)
-npm run test:biomechanics          # 15 файлов / 309 тестов (движок 8/174 + UI 7/135)
-npm run verify:biomechanics        # Rust CLI tools/he-verify: guard R1/R3 + ассеты/каталог/GLB + HQ-валидация (49 prod-файла)
+npm run test:biomechanics          # 21 файл / 393 теста (движок 10/222 + UI 11/171)
+npm run verify:biomechanics        # Rust CLI tools/he-verify: guard R1/R3 + ассеты/каталог/GLB + HQ-валидация (57 prod-файла)
 npm run build:biomechanics-assets  # пересобрать GLB, манифест, exercises.json
 npm run verify:apk-design          # при UI/APK-правках (Rust CLI)
 npx prettier --check <изменённые файлы>
@@ -279,17 +279,247 @@ node .opencode/skills/biomechanics-motion-sim/scripts/validate-motion-spec.mjs <
   HQ-анатомия: `open-anatomy-male.glb` 7.61 МБ (128 мешей) / `open-anatomy-female.glb` 8.13 МБ (133 меша)
   (Meshopt/quantization, ~1.03 млн треуг., 128 (male) / 133 (female) мешей, 147 структур, 41 группа мышц,
   статическая поза, CC BY 4.0; GLB/каталог/атрибуция проверяются guard и 2 файловыми тестами).
-- Тесты: движок — `core.test.ts` (17), `engine.test.ts` (24), `cv.test.ts` (15), `extras.test.ts` (8),
-  `review-fixes.test.ts` (20), `full-body.test.ts` (37), `full-body-rig.test.ts` (4), `poses.test.ts` (49)
-  = 174; UI — `biomechanics-lab-hub` (12), `biomechanics-motion-sim` (24), `biomechanics-video-studio` (24),
-  `biomechanics-poses-panel` (46), `biomechanics-open-anatomy` (15), `biomechanics-talktofit` (7),
-  `biomechanics-talktofit-player` (7) = 135; итого 15 файлов / 309 тестов
-  (история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309).
+- Тесты: движок — `clip-edit.test.ts` (15), `core.test.ts` (17), `cv.test.ts` (15), `engine.test.ts` (24),
+  `extras.test.ts` (8), `full-body.test.ts` (42), `full-body-rig.test.ts` (4), `poses.test.ts` (49),
+  `review-fixes.test.ts` (20), `video-whatif.test.ts` (28) = 222; UI — `biomechanics-lab-hub` (21),
+  `biomechanics-motion-sim` (24), `biomechanics-video-studio` (24), `biomechanics-poses-panel` (46),
+  `biomechanics-open-anatomy` (15), `biomechanics-talktofit` (7), `biomechanics-talktofit-player` (7),
+  `biomechanics-clip-editor` (8), `biomechanics-media-library` (8), `biomechanics-video-whatif` (7),
+  `video-lab-hub` (4) = 171; итого 21 файл / 393 теста
+  (история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393).
 - Ограничения: HQ-анатомия статична (поза не анимируется; анимация фаз — только в опциональном режиме
   «Кинематика» на синтетическом риге); маппинг Heatmap групповой 41 vs 107 (часть proposed-групп без
   меша); ~1.03M треугольников — FPS/RAM на GPU/Android не измерялись; full-body слой — кинематика/норм.
-  оценка, не полная физика; `Biomechanics3DView` упражнения по-прежнему на legacy `SimulationFrame`. Живой 3D-анимация упражнений — `talktofit-player/` (MIT, 4 файла, динамический import; итерация 10), guard — 49 prod-файлов.
+  оценка, не полная физика; `Biomechanics3DView` упражнения по-прежнему на legacy `SimulationFrame`. Живой 3D-анимация упражнений — `talktofit-player/` (MIT, 4 файла, динамический import; итерация 10), guard — 57 prod-файлов.
   Общий `type-check:tests` красный из-за 3 чужих ошибок в arm-тестах, не из-за биомеханики; `npm run build` → exit 0
   (итерация 9: `✓ built in 8m 34s`, sync-скрипты OK, PWA 364 entries, 95235.63 KiB; итерация 7, на тот момент: `3m 11s`,
   PWA 353 entries, 94618.85 KiB); прямой `vite build` тоже OK. Ранее временно
   падал на чужом `sync:exercise-media` (manifest v2 vs v1), блокер снят внешней сессией — см. `biomechanics-testing-qa`.
+
+## Аддендум из docs/1 (27.12.2026): физическое ядро
+
+Источник — `docs/1/` (3 файла: ТЗ на 1130 строк, промт на 71 строку, «Навыки (SKILL.md) и стек
+инструментов» на 441 строку). В docs/1 стек нативный Android: Kotlin `:core:biomechanics-engine`,
+Gradle, NDK/C++20, Filament, MediaPipe Tasks Android; в этом репозитории ядро — **TS-модули
+`src/engines/biomechanics/*`** (React/WebGL2/Canvas, Capacitor WebView, офлайн, 0 Python), а Rust
+`he-verify` — только guard. Этот аддендум **только дополняет** существующий текст навыка; маппинг
+5 навыков docs/1:
+
+| docs/1 навык                    | В репозитории                                          |
+| ------------------------------- | ------------------------------------------------------ |
+| `biomechanics-physics-engine`   | этот навык `biomechanics-engine` (аддендум ниже)       |
+| `interactive-video-pose-editor` | `.opencode/skills/biomechanics-whatif-editor/SKILL.md` |
+| `filament-3d-anatomy-pipeline`  | `.opencode/skills/biomechanics-3d-pipeline/SKILL.md`   |
+| `android-ondevice-cv-vbt`       | `biomechanics-cv-video` (аддендум от 27.12.2026)       |
+| `android-quality-stopgate`      | `.opencode/skills/biomechanics-stopgate/SKILL.md`      |
+
+### R1–R5 из docs/1 (адаптировано)
+
+- **R1 — 0 Python:** ни `.py`/`.pyc`/`.ipynb` в репозитории; расчёты, тесты, генераторы и guard — TS/Node
+  и Rust (`tools/he-verify`); проверяется `npm run verify:biomechanics` (`0 Python files`).
+- **R2 — Offline-First:** ядро, симулятор, ассеты (`public/models`, `public/biomechanics`,
+  `public/mediapipe`) и тесты работают без сети; сеть — только опциональный `sync.ts`.
+- **R3 — без заглушек/псевдо-физики/примитивов:** запрещены `Math.random()`, фиктивные коэффициенты,
+  захардкоженные углы и primitive-меши вместо анатомии; расчёты — детерминированные уравнения;
+  guard ловит `TODO`/`FIXME`/`NotImplementedError`/`Math.random(` (57 prod-файлов на 27.12.2026).
+- **R4 — безопасная интеграция:** ядро изолировано (без DOM/React), существующие маршруты/схемы не
+  ломаются; UI подключается последним минимальным диффом.
+- **R5 — production-grade 3D:** Three.js 0.160.1 WebGL2 PBR + реальные `.glb`: риг
+  `anatomy_athlete.glb` (35 костей/107 `muscle_*`/109 sub-mesh) и HQ `open-anatomy-{male,female}.glb`
+  (147 структур/41 группа, CC BY 4.0); генераторы — Node, без Python.
+
+### Антропометрия de Leva (M/F)
+
+- `src/engines/biomechanics/anthropometry.ts`: `DE_LEVA_BODY: Record<Sex, …>` — раздельные таблицы масс
+  сегментов для `MALE` и `FEMALE` (de Leva 1996, Tables 1–2, нормировано на 100% массы тела; женские
+  доли нормированы делителем 99.59 → 1.00412), `normalizedBodyFractions(sex)`, `segmentMassKg`,
+  `segmentInertiaKgM2`, `segmentCom` (`comRatio` одинаков по полу, различаются массовые доли),
+  `defaultAnthropometry({ sex, heightCm, bodyWeightKg, … })`, `normalizeAnthropometry`,
+  `computeCenterOfMass`, `weightedCom`, `comBalanceOffsetCm`.
+- Константы: `GRAVITY = 9.80665` м/с²; `MUSCLE_SPECIFIC_TENSION_N_PER_CM2 = 30` (PCSA → максимальная
+  изометрическая сила); длины сегментов калибруются по росту и габаритам снаряда (диск 450 мм).
+- `sex: Sex = 'MALE' | 'FEMALE'` приходит из профиля/антропометрии и передаётся в `simulator`,
+  `inverse-dynamics`, `video-whatif.ts` (`sex?: Sex`, по умолчанию `MALE`).
+
+### Top-Down рекурсивная обратная динамика Ньютона–Эйлера
+
+Формулы docs/1 (баланс сил/моментов на сегменте `i`):
+
+```
+F_i = m_i · a_i − F_ext,i + F_{i+1}
+M_i = I_i · α_i + (r_com,i × m_i · a_i) + (r_joint,i+1 × F_{i+1}) + M_{i+1} − (r_ext,i × F_ext,i)
+```
+
+и внешний момент сустава `j` (ТЗ §6.2):
+
+```
+M_j = m_bar·(g + a_bar_y)·d_perp_bar + Σ_{k ∈ Above(j)} [ m_seg_k·(g + a_seg_y_k)·d_perp_k + I_k·α_k ]
+```
+
+где `Above(j)` — строго сегменты проксимальнее/выше сустава `j` по цепи
+`снаряд → кисть/запястье → локоть → плечо (GH) → лопаточно-грудной → шея C1–C7 → грудь T1–T12 →
+поясница L4–L5/L5–S1 → таз/ТБС → колено → голеностоп/стопа`.
+
+- **Реализация в репо:** `src/engines/biomechanics/inverse-dynamics.ts` — Top-Down
+  (`segmentChainLevel`, `isSegmentAbove`), порядок суставов
+  `ANKLE < KNEE < HIP < LUMBAR_L4_L5 < SHOULDER < ELBOW < WRIST`; `computeInverseDynamics`,
+  `analyticJointMoment`, `computeKneeJointForces`, `barWhipCorrectionCm`.
+- **Инвариант L4–L5 (DoD-9):** момент `LUMBAR_L4_L5` считается только по сегментам выше L4–L5
+  (грудная часть туловища, руки, голова, снаряд); массы бёдер, голеней и стоп **исключены**; момент
+  колена не зависит от стопы. Зафиксировано `isSegmentAbove`/`segmentChainLevel` и тестами
+  (`engine.test.ts`, `review-fixes.test.ts`). Тот же инвариант продублирован в `video-whatif.ts`
+  (`ALL_UPPER_SEGMENTS` без ног для `HIP`/`LUMBAR`).
+- **Внешняя сила:** свободный вес — `m·(g + a_y)` вертикально; трос/рычаг — натяжение вдоль
+  unit-вектора тяги, плечо `|r × u|`; bar whip — только при весе ≥ 160 кг и типе грифа не
+  `STIFF_POWER_BAR` (3–8 см, `barWhipCorrectionCm`: 0.10/0.12 см на кг сверх 160 для
+  `DEADLIFT_WHIP_BAR`/`WL_OLYMPIC_BAR`); наколенники — упругая помощь в глубокой флексии.
+- **Спинальные нагрузки (§6.2):**
+  `F_compression = (m_upper_body + m_bar)·(g + a_bar_y)·sin(θ_trunk) + F_erector_muscle`,
+  `F_erector_muscle = M_L4L5 / d_erector_internal` (`ERECTOR_INTERNAL_ARM_M = 0.05` м),
+  `F_shear = (m_upper_body + m_bar)·(g + a_bar_y)·cos(θ_trunk)`; пояс (`equipment.belt`) даёт
+  `beltReliefPct = 12.5` (docs/1: 10–15%); `l4l5CompressionN`/`l4l5ShearN` — в `InverseDynamicsResult`.
+- **Колено (§6.2 п.4):** `computeKneeJointForces` — `PFJ = 2·F_quad·sin(угол_сухожилия/2)` и
+  тибиофеморальный сдвиг (ACL/PCL-нагрузка через угол квадрицепса/хамстрингов); наколенники/бинты
+  снижают сдвиг в глубокой флексии.
+- **Честные границы:** полная обратная динамика с инерцией/угловыми ускорениями реализована для
+  **7 legacy-суставов** (ANKLE, KNEE, HIP, LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST) и 34 пучков;
+  `full-body.ts` — кинематико-нормированный слой (35 суставов/107 пучков, `activationNorm` 0..1, не
+  Ньютоны) + `summarizeFullBodyGravity` (статические моменты силы тяжести `M = Σ m·g·(x_com − x_joint)`
+  для 12 суставов, без инерции/внешнего веса); `video-whatif.ts` — статические моменты силы тяжести
+  на кадре (de Leva M/F + снаряд), **не** полная ОД. Не выдавать одно за другое.
+
+### 10 суставных комплексов Full-Body: требование docs/1 → состояние в репо
+
+| #   | Комплекс (docs/1)                     | Требование (кратко)                                                                                 | В репозитории                                                                                                                                                                                                                                                                                                                     | Статус                                    |
+| --- | ------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| 1   | Запястье (`WRIST`)                    | `wrist_extension_deg`, лучевая/локтевая девиация, залом кисти                                       | legacy-момент `WRIST` в `inverse-dynamics.ts`; `video-whatif.ts`: `wristDeviationLeft/Right`, ошибка `wrist_extension` > 25°; ROM-клампа кисти в `WHATIF_JOINT_ROM_DEG` нет                                                                                                                                                       | частично (What-If + legacy-момент)        |
+| 2   | Локоть (`ELBOW`)                      | сгибание/разгибание, ROM                                                                            | legacy-момент `ELBOW`; `WHATIF_JOINT_ROM_DEG.ELBOW 5–180`; `video-whatif` `elbowFlexDeg`; `kinematics` `ELBOW 0–180`                                                                                                                                                                                                              | есть в legacy-модели / What-If            |
+| 3   | Плечевой (`SHOULDER`/GH)              | `shoulder_abduction_deg`, `forearm_stack_error_deg`, импинджмент > 75–80°                           | legacy-момент `SHOULDER`; `video-whatif`: `elbowFlareDeg`, `forearmStackDeg`, ошибки `elbow_flare_impingement` (> 75°) и `forearm_stack` (> 12°); 3D-ОД плеча с внутренней/наружной ротацией — нет                                                                                                                                | частично (What-If-модель + legacy)        |
+| 4   | Лопаточно-грудной (`SCAPULOTHORACIC`) | ретракция/протракция, элевация/депрессия, шраг, ритм 2:1                                            | сустав есть в каталоге `full-body.ts` и маппинге (`SCAPULOTHORACIC`); расчёта ритма 2:1/шрага и `scapular_elevation_max_cm` (3.0 см) нет                                                                                                                                                                                          | остаётся (`requiresEngineExtension`)      |
+| 5   | Шейный отдел (`C1–C7`)                | наклон головы, гиперэкстензия, Forward Head Posture                                                 | сустав в каталоге тел; `video-whatif`: `cervicalDeltaDeg`, ошибка `cervical_hyperextension` > 20°; полной ОД/момента нет                                                                                                                                                                                                          | кинематика/What-If; ОД остаётся           |
+| 6   | Грудной отдел (`T1–T12`)              | кифоз/разгибание, компенсации в тягах/жиме стоя                                                     | сустав в каталоге; `video-whatif`: `thoracicDeltaDeg`, ошибка `thoracic_kyphosis` > 10°; полной ОД нет                                                                                                                                                                                                                            | кинематика/What-If; ОД остаётся           |
+| 7   | Поясничный (`L4–L5`/`L5–S1`)          | компрессия/сдвиг, IAP/пояс, erector                                                                 | legacy `LUMBAR_L4_L5`: моменты, `l4l5CompressionN`/`l4l5ShearN`, пояс 12.5%, erector 0.05 м, `EXCESSIVE_SHEAR`/`EXCESSIVE_COMPRESSION` в `scoring.ts`; `L5–S1` — каталог/кинематика, отдельной физики нет                                                                                                                         | есть для L4–L5 (legacy); L5–S1 — остаётся |
+| 8   | Таз и ТБС (3D)                        | APT/PPT (Butt Wink), hip shift, Trendelenburg, FAI, ротация бедра                                   | legacy-момент `HIP`; `WHATIF` `pelvicTiltDeg`/`hipShiftCm`, ошибки `butt_wink` (7.5° при колене > 100°) и `pelvic_tilt` (10°); 3D-ротация бедра/Trendelenburg/FAI не реализованы                                                                                                                                                  | частично; Trendelenburg/FAI — остаётся    |
+| 9   | Колено (`KNEE`)                       | PFJ, тибиофеморальный сдвиг (ACL/PCL), вальгус/варус, бинты                                         | legacy-момент `KNEE` + `computeKneeJointForces` (PFJ, tibiofemoral shear, sleeves); `video-whatif`: `kneeFlexDeg`, `kneeValgusDeg`, ошибка `knee_valgus` > 5°; `scoring` `KNEE_VALGUS` (> 5°, cm→deg ×1.1), `HEEL_LIFT`                                                                                                           | есть (legacy) + What-If                   |
+| 10  | Голеностоп и стопа 3D                 | дорсифлексия/подошвенное, ахилл (gastro/soleus), пронация/супинация, отрыв пятки/носка, CoP 6 точек | legacy-момент `ANKLE`; CoP в `simulator.ts` (`cop`: `heelLoadPct`/`toeLoadPct`, проекция) и `cv-pipeline` (`toeDiveWarning`); `video-whatif`: `ankleFlexDeg`, `heelLiftCm`, ошибка `heel_lift` > 1.5 см; раздельного момента ахилла gastro/soleus и 6-точечного CoP нет; `ankle_pronation_max_deg` (8°) в `ErrorRules` не заведён | частично; ахилл/6-точечный CoP — остаётся |
+
+- **Kinetic Chain Leak Detection** (восходящий/нисходящий/стержневой каскады, ТЗ §6.2 п.10) — как
+  отдельный причинно-следственный детектор **не реализован**; `scoring.ts` фиксирует симптомы
+  (`LATERAL_ASYMMETRY`, `BUTT_WINK`, `KNEE_VALGUS`…), What-If показывает `resolved`/`introduced`.
+  Не называть эвристики каскадным анализом; расширение — с тестами и пометкой в спеке.
+- **CoP Foot Balance:** в репо — `cop` по линии пятка–носок (`xCm`, `alongFootPct`, `heelLoadPct`,
+  `toeLoadPct`), а не 6-точечная модель docs/1 (пятка/1-я/5-я плюсневая на каждой ноге).
+
+### Активация пучков, `RelativeSharePct`, `geometry_modifiers`
+
+Формулы docs/1:
+
+```
+Activation_k = [ M_j · ( PCSA_k · MA_k(θ) · FL_k(θ) · G_k(geometry) )
+               / Σ_m ( PCSA_m · MA_m(θ) · FL_m(θ) · G_m(geometry) ) ] / MaxIsometricForce_k
+RelativeShare_k(t) = ( Activation_k(t) · PCSA_k ) / Σ_m ( Activation_m(t) · PCSA_m ) · 100%
+```
+
+- `Activation_k` клиппируется в `[0.0, 1.0]`; `Σ_m RelativeSharePct = 100.0% ± 0.1` в каждый момент;
+  список автосортируется «Больше → Меньше»; для двусуставных (прямая бедра, хамстринги) — парадокс
+  Ломбарда (учёт смежного сустава через `biarticular_flag` в `exercises.json`; отдельного терма
+  парадокса в legacy-формуле нет — не заявлять).
+- **В репо (`muscles.ts`):** `MUSCLE_CATALOG` (34 пучка, `engine: existing`), `momentArmAt`,
+  `normalizedFiberLength`, `forceLengthFactor`, `geometryMultiplier`/`geometryStateFromEquipment`,
+  `computeMuscleActivations` → `activation` (0..1) + `normLength`; `buildBundleCard`,
+  `bundleVisibleInLayer`, `HEATMAP_STOPS`/`heatmapColor`.
+- **`geometry_modifiers`** (`types.ts`/`exercises.json`): `stance_width`, `foot_flare_deg`,
+  `grip_width`, `bench_incline_deg`, `forearm_rotation` (+ `elbow_abduction_deg` в docs/1 §8.3);
+  в `video-whatif.ts` — `geometryModifiers(edits, pattern, flare)`: ширина стойки (`adductor_magnus`
+  ×1.25/×0.85), разворот носков 0..45° (`gluteus_maximus_inferior` 0.9→1.15), наклон скамьи/хват/
+  ротация/флэр локтей — множители спроса пучков (модельные, не физиологические).
+- **`RelativeSharePct`:** в legacy `computeMuscleActivations` доли не отдаются; реализовано в
+  `video-whatif.ts` для **32 пучков `WHATIF_MUSCLES`** (`shares` с подгонкой остатка к 100.0%,
+  `beforePct`/`afterPct`/`deltaPct`, `topMuscles` топ-4); в `full-body.ts` — `activationNorm` 0..1
+  (нормированная модельная оценка 107 пучков, не PCSA-взвешенная доля).
+- **`BottomToTopProfile`** (Нижняя 0–33% / Середина 34–66% / Верхняя 67–100%, `rom_curve_points` с
+  шагом 2–5%, `peak_pct`, `peak_angle_deg`, `deltaFromBaselinePct`): в legacy `simulateExerciseCurve`
+  есть `muscleSummaries` (`peakActivation`, `peakPhasePct`, `peakAngleDeg`, `modeAtPeak`,
+  `meanActivation`, `effectiveTutSec`, `stretchTimeSec`) — зонной разбивки и `rom_curve_points` в
+  ядре нет; в `video-whatif.ts` — дельты «факт → правка» на кадре. Зонный профиль/кривые Bottom→Top
+  для What-If UI — остаётся (если UI считает по кадрам `computeVideoWhatIf`, не выдумывать числа вне
+  ядра).
+
+### Единый источник порогов (`error_rules` ТЗ §8.3)
+
+Полный список §8.3 (14 порогов): `butt_wink_delta_deg 7.5`, `bar_drift_max_cm 4.5`,
+`heel_lift_max_cm 1.5`, `good_morning_hip_rise_ratio 1.75`, `knee_valgus_max_deg 5.0`,
+`elbow_flare_max_deg 75.0`, `forearm_stack_max_deg 12.0`, `max_shear_force_newtons 1800.0`,
+`thoracic_kyphosis_max_delta_deg 10.0`, `cervical_hyperextension_max_deg 20.0`,
+`scapular_elevation_max_cm 3.0`, `wrist_extension_max_deg 25.0`, `pelvic_tilt_max_delta_deg 10.0`,
+`ankle_pronation_max_deg 8.0`; плюс `rehab_safe_limits.max_shear_force_rehab_newtons 1200.0`,
+`max_knee_flexion_rehab_deg 95.0`, WL `max_bar_loop_cm 6.0`.
+
+- **Сейчас в репо:** `ErrorRules` (`types.ts`) и `exercises.json` (`error_rules`) содержат 6–7 полей
+  (`butt_wink_delta_deg 7.5`, `bar_drift_max_cm 4.5`, `heel_lift_max_cm 1.5`,
+  `good_morning_hip_rise_ratio 1.75`, `knee_valgus_max_deg 5.0`, `max_shear_force_newtons 1800`,
+  опц. `max_shear_force_rehab_newtons`); `video-whatif.ts` `WHATIF_ERROR_RULES` — 9 полей ErrorDiff
+  (`butt_wink 7.5`, `heel_lift 1.5`, `elbow_flare 75`, `forearm_stack 12`, `wrist_extension 25`,
+  `knee_valgus 5`, `thoracic_kyphosis 10`, `pelvic_tilt 10`, `cervical_hyperextension 20`).
+- **Правило:** единый источник — `error_rules` из ТЗ §8.3 (JSON `exercises.json` → `ErrorRules`) и
+  `WHATIF_ERROR_RULES` для ErrorDiff; не плодить третьи копии порогов в UI/скоринге/тестах. При
+  расширении `ErrorRules` (добавить `elbow_flare_max_deg`, `forearm_stack_max_deg`,
+  `wrist_extension_max_deg`, `thoracic_kyphosis_max_delta_deg`, `pelvic_tilt_max_delta_deg`,
+  `cervical_hyperextension_max_deg`, `scapular_elevation_max_cm`, `ankle_pronation_max_deg`) —
+  синхронно обновить `types.ts`, `scripts/build-biomechanics-exercises.mjs` → `exercises.json`,
+  `video-whatif.ts` (`WHATIF_ERROR_RULES`), `scoring.ts` и тесты. Не менять пороги «на глаз».
+- **Расхождения docs/1 и принятые решения** (детали — в `docs/BIOMECHANICS-TZ-ADDENDUM-2026-12-27.md`):
+  Butt Wink 7° (§7.2) / 7.5° (§8.3) / 8° (§6.4) → **7.5°** при колене > 100°; вальгус 4.5 см (§7.2)
+  vs 5° (§8.3/§6.4) → **5°** (`knee_valgus_max_deg`, в `scoring.ts` перевод `см × 1.1`); Good Morning
+  1.8 vs 1.75 → **1.75**; залом кисти «> 40°» в тесте навыка vs порог **25°**; elbow flare
+  «> 75–80°» → **75°**, диапазон управления 30–90°; дрейф грифа: RMS-допуск 2.5 см (§6.4, штраф
+  скоринга) и порог дефекта 4.5 см (§8.3; WL `bar_loop` 6.0 см) — разные величины, не путать.
+
+### Профили дисциплин ББ / ПЛ / ТА (ТЗ §10)
+
+| Профиль                 | Требование docs/1                                                                                                                                                                                                   | В репозитории                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **ББ** (§10.2)          | SMH (Stretch-Mediated Hypertrophy), пауза vs отбив (SSC/bounce), Momentum Ratio, Effective TUT (коридор 2–4 с, порог Activation ≥ 0.45), `Lengthened Partials`, SFR, Stimulating Reps, векторы троса/блока          | `bb_profile` в `exercises.json` (`target_eccentric_sec`, `min_pause_stretch_ms`, `bounce_accel_threshold_mps2`, `smh_fiber_length_threshold`, `max_momentum_ratio_pct`, `supports_lengthened_partials`); `disciplines.ts`/`vbt.ts`/`scoring.ts` (`BOUNCE`, `UNCONTROLLED_ECCENTRIC`, `effectiveTutSec`/`stretchTimeSec`), SMH (`computeSmhIndex`), кабельные векторы в `inverse-dynamics`                                                                         |
+| **ПЛ** (§10.3)          | виртуальный судья IPF/WRPF/ФПР (глубина, пауза ≥ 0.5 с при ≤ 0.02 м/с, фиксация, hitching/ramping, двойное движение), диагностика мёртвой точки, Leverage Maximizer, LVP/1ПМ дня, офлайн аудио-команды              | `pl_profile` (`federation_ruleset`, `require_parallel_depth`, `min_bench_pause_ms`, `max_pause_velocity_mps`, `detect_hitching_or_ramping`, `enable_audio_commands`); `disciplines.ts` (виртуальный судья/фазы), `vbt.ts` (MCV/PCV/VL/RIR, LVP `estimateOneRmFromVelocity`, `planCompetitionAttempts`), `scoring.ts` (`NO_PARALLEL_DEPTH`, `PAUSE_TOO_SHORT`, `HITCHING`); офлайн аудио-симулятор судейских команд — **не реализован** (проверить при расширении) |
+| **ТА** (§10.4)          | 5 фаз рывка/взятия (тяга → обвод колен → подрыв → уход → фиксация), Bar Loop, Scoop/двойное сгибание, early arm bend > 15°, stripper pull, Turnover/Catch Drop, мощность Вт/кг, Split Jerk Dip/Drive, Press-Out IWF | `wl_profile` (`bar_path_mode: S_CURVE`, `max_bar_loop_cm 6.0`, `early_arm_bend_max_deg 15.0`, `max_catch_drop_cm 12.0`, `detect_press_out_iwf`); `disciplines.ts` (фазы ТА), `scoring.ts` (`BAR_LOOP`, `CATCH_DROP`, `PRESS_OUT`, `EARLY_ARM_BEND`), мощность в `vbt.ts`/`simulator` (Вт, Вт/кг)                                                                                                                                                                  |
+| **Общее** (§10.1/§10.5) | переключатель ББ/ПЛ/ТА мгновенно меняет веса/правила/метрики/What-If; `bb_profile`/`pl_profile`/`wl_profile`/`rehab_safe_limits` в JSON; каталог 24+                                                                | `getExerciseCatalog()` 32 упражнения; `disciplines.ts` (`DISCIPLINE_PROFILES`), `scoringWeightsFor(profile)`; JSON уже содержит `bb_profile`/`pl_profile`/`wl_profile`/`rehab_safe_limits`/`what_if_knobs`; переключение без сети                                                                                                                                                                                                                                 |
+
+### Что уже реализовано vs остаётся
+
+**Реализовано (подтверждено кодом/тестами/guard на 27.12.2026):**
+
+- de Leva 1996 M/F (`anthropometry.ts`), Winter/de Leva массы/ЦМ/инерция, `GRAVITY`, PCSA-напряжение.
+- Top-Down Newton–Euler для 7 legacy-суставов/34 пучков (`inverse-dynamics.ts`, `muscles.ts`,
+  `simulator.ts`): моменты, L4–L5 compression/shear, erector 0.05 м, пояс 12.5%, bar whip ≥160 кг,
+  наколенники, PFJ и тибиофеморальный сдвиг, трос/рычаг, CoP (пятка/носок).
+- Инвариант L4–L5 (DoD-9) и независимость колена от стопы — тесты.
+- Синтетические 33-точечные треки без Python (`synthetic-tracks.ts`), VBT (MCV/PCV/VL/RIR/LVP/1ПМ),
+  профили ББ/ПЛ/ТА и скоринг 0–100 + «Вердикт тренера» из 3 пунктов (`scoring.ts`), 9 поз
+  бодибилдинга (`poses.ts`), What-If оптимизатор симулятора (`whatif.ts`), Safe Zone/Rehab
+  (`safe-zone.ts`), Matchmaker (`matchmaker.ts`), Closed-Loop (`closed-loop.ts`), 2-фото/архетип
+  (`archetype.ts`), 32 упражнения (`exercises.json`).
+- Слой полного тела `full-body.ts`: 35 суставов/8 регионов/107 пучков (кинематика, PULL-only,
+  `FullBodyFrame`/`FullBodyCurve`, нормированная оценка 0..1, `summarizeFullBodyGravity` —
+  статические моменты 12 суставов).
+- `video-whatif.ts` (итерация 11): 2-слойная модель, ROM clamp, Gaussian blending, статические
+  моменты de Leva M/F, 32 пучка с `Σ RelativeSharePct = 100.0%`, 9 кодов ErrorDiff, пресеты,
+  JSON `biomechanics.whatif.v1`.
+
+**Остаётся / не заявлять как готовое:**
+
+- Полная обратная динамика с инерцией/угловыми ускорениями для 28 новых суставов/73 proposed
+  (сейчас — кинематико-нормированный слой `full-body.ts`, не Ньютоны).
+- Полные 10 суставных комплексов: лопаточно-грудной ритм 2:1 и шраг; полная ОД шейного/грудного;
+  L5–S1 отдельно; Trendelenburg/FAI/ротация бедра 3D; ахилл gastro/soleus раздельно; 6-точечный CoP;
+  `scapular_elevation_max_cm`/`ankle_pronation_max_deg` в `ErrorRules`.
+- Kinetic Chain Leak Detection (восходящий/нисходящий/стержневой каскады).
+- `BottomToTopProfile` / `rom_curve_points` / `deltaFromBaselinePct` в ядре и What-If UI;
+  `RelativeSharePct` в legacy-симуляции (сейчас — What-If 32 пучка и `activationNorm` full-body).
+- Полный набор 14 порогов §8.3 в одном `ErrorRules`; офлайн аудио-симулятор судейских команд ПЛ.
+- Покрытие строк ≥ 85% (JaCoCo-отчёт не настроен; не заявлять PASS по DoD-6); FPS/RAM на Android;
+  UI/тесты/бенчмарк `onDrag` ≤ 16 мс для этапа 4 (`biomechanics-whatif-editor`, `biomechanics-stopgate`).
+
+При расширении ядра: если сустав/DOF/пучок не имеет физики — `requiresEngineExtension: true` в
+спецификации движения (`biomechanics-motion-sim`), не выдавать каталог за готовую физику; новые
+пороги — только из `error_rules`/docs/1 или с явной пометкой «модельная оценка»; см.
+`docs/BIOMECHANICS-TZ-ADDENDUM-2026-12-27.md`.

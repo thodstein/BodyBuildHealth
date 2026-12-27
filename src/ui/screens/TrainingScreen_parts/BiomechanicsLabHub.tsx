@@ -100,6 +100,8 @@ import { BiomechanicsMotionSim } from './BiomechanicsMotionSim';
 import { BiomechanicsClipEditor } from './BiomechanicsClipEditor';
 import { BiomechanicsPosesPanel } from './BiomechanicsPosesPanel';
 import { BiomechanicsAnatomyPanel } from './BiomechanicsAnatomyPanel';
+import { VideoLabHub } from './VideoLabHub';
+import { BiomechanicsMediaLibrary } from './BiomechanicsMediaLibrary';
 
 // Вкладки «Армрестлинг» и «Армлифтинг» — ленивые чанки: грузятся только при открытии секции (офлайн, без сети).
 const BiomechanicsArmwrestlingPanel = React.lazy(() =>
@@ -117,8 +119,18 @@ import type {
   RehabRestrictions,
 } from '../../../engines/biomechanics/types';
 
-type SectionId =
+export type SectionId =
   'sim' | 'video' | 'clip' | 'poses' | 'anatomy' | 'diary' | 'optimize' | 'match' | 'wrestling' | 'armlift';
+
+/** Подрежимы секции «Моё видео»: CV-студия (своё видео), Видео-лаборатория PRO, Медиатека упражнений. */
+export type BiomechanicsVideoMode = 'cv' | 'lab' | 'media';
+
+export interface BiomechanicsLabHubProps {
+  /** Начальная секция (deep-link из TrainingScreen: video_lab_hub → video). */
+  initialSection?: SectionId;
+  /** Начальный подрежим видео-секции (video_lab_hub → lab). */
+  initialVideoMode?: BiomechanicsVideoMode;
+}
 
 interface FullscreenDocument extends Document {
   webkitFullscreenElement?: Element | null;
@@ -313,10 +325,14 @@ const SLIDER_LABEL: React.CSSProperties = {
   color: 'var(--text-muted, #94a3b8)',
 };
 
-export const BiomechanicsLabHub: React.FC = () => {
+export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
+  initialSection = 'sim',
+  initialVideoMode = 'cv',
+}) => {
   // ── Глобальные настройки инструмента ──
   const [discipline, setDiscipline] = useState<DisciplineProfile>('BODYBUILDING');
-  const [section, setSection] = useState<SectionId>('sim');
+  const [section, setSection] = useState<SectionId>(initialSection);
+  const [videoMode, setVideoMode] = useState<BiomechanicsVideoMode>(initialVideoMode);
   const [anthropometry, setAnthropometry] = useState<Anthropometry>(() => initialAnthropometry());
   const [mobility, setMobility] = useState<MobilityLimits>(() => initialMobility());
   const [rehab, setRehab] = useState<RehabRestrictions>(() => initialRehab());
@@ -1117,6 +1133,17 @@ export const BiomechanicsLabHub: React.FC = () => {
       }
     },
     [exitNativeFullscreen, refreshDiary],
+  );
+
+  /** Переход из медиатеки к 3D-разбору выбранного упражнения (секция sim, режим «Упражнение · 3D-симулятор»). */
+  const openExercise3D = useCallback(
+    (slug: string) => {
+      if (getExerciseBySlug(slug) != null) setExerciseSlug(slug);
+      setExercise3dSource('own');
+      changeSimMode('exercise');
+      selectTab('sim');
+    },
+    [changeSimMode, selectTab],
   );
 
   const groupedCatalog = useMemo(() => {
@@ -2083,17 +2110,72 @@ export const BiomechanicsLabHub: React.FC = () => {
       )}
 
       {/* ══════════════════ СЕКЦИЯ: МОЁ ВИДЕО ══════════════════ */}
-      <div style={{ display: section === 'video' ? 'block' : 'none' }}>
+      {section === 'video' && (
+        <div style={CARD} data-testid="biomech-video-mode-card">
+          <div style={{ ...ROW, justifyContent: 'space-between', marginBottom: 6 }}>
+            <div style={H}>Видео-раздел · подрежим</div>
+            <div style={SMALL}>Один активный видео-инструмент · переключение не сбрасывает CV-студию</div>
+          </div>
+          <div style={ROW} role="group" aria-label="Подрежим видео-раздела">
+            <button
+              type="button"
+              data-testid="biomech-video-mode-cv"
+              aria-pressed={videoMode === 'cv'}
+              style={videoMode === 'cv' ? BTN_ON : BTN}
+              onClick={() => setVideoMode('cv')}
+            >
+              🎥 CV-студия (моё видео)
+            </button>
+            <button
+              type="button"
+              data-testid="biomech-video-mode-lab"
+              aria-pressed={videoMode === 'lab'}
+              style={videoMode === 'lab' ? BTN_ON : BTN}
+              onClick={() => setVideoMode('lab')}
+            >
+              📹 Видео-лаборатория PRO
+            </button>
+            <button
+              type="button"
+              data-testid="biomech-video-mode-media"
+              aria-pressed={videoMode === 'media'}
+              style={videoMode === 'media' ? BTN_ON : BTN}
+              onClick={() => setVideoMode('media')}
+            >
+              🎞 Медиатека упражнений
+            </button>
+          </div>
+          <div style={{ ...SMALL, marginTop: 6 }}>
+            {videoMode === 'cv'
+              ? 'CV-студия: своё видео (MP4/MOV) или синтетическое демо, on-device анализ, дефекты, VBT, Split-Screen и экспорт.'
+              : videoMode === 'lab'
+                ? 'Видео-лаборатория PRO: 8 видов спорта, единый VideoAnalysisStage, синхронизация результатов с профильными хабами и архив разборов.'
+                : 'Медиатека упражнений: офлайн-демонстрации из каталога (видео, анимации, фото), поиск, избранное, сравнение и 3D-разбор.'}
+          </div>
+        </div>
+      )}
+
+      {/* CV-студия остаётся смонтированной (display:none), active только в своём подрежиме. */}
+      <div
+        data-testid="biomech-video-cv-wrap"
+        style={{ display: section === 'video' && videoMode === 'cv' ? 'block' : 'none' }}
+      >
         <BiomechanicsVideoPanel
           anthropometry={anthropometry}
           discipline={discipline}
           exercise={exercise}
           rehab={rehab}
-          active={section === 'video'}
+          active={section === 'video' && videoMode === 'cv'}
           onExerciseChange={(slug) => setExerciseSlug(slug)}
           onSaved={() => refreshDiary()}
         />
       </div>
+
+      {/* Видео-лаборатория PRO (бывший video_lab_hub) — монтируется только в подрежиме lab. */}
+      {section === 'video' && videoMode === 'lab' && <VideoLabHub embedded />}
+
+      {/* Медиатека упражнений — монтируется только в подрежиме media. */}
+      {section === 'video' && videoMode === 'media' && <BiomechanicsMediaLibrary onOpen3D={openExercise3D} />}
 
       {/* ══════════════════ СЕКЦИЯ: 3D-РОЛИК · РЕДАКТОР КЛИПА ══════════════════ */}
       {section === 'clip' && <BiomechanicsClipEditor active={section === 'clip'} anthropometry={anthropometry} />}

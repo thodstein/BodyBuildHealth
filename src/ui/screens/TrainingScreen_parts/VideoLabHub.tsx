@@ -220,7 +220,15 @@ function buildStrongmanAngleRows(m: PoseMetrics): string[] {
   return rows;
 }
 
-export const VideoLabHub: React.FC = () => {
+export interface VideoLabHubProps {
+  /**
+   * Встроен в единый хаб «Биомеханика» (секция «Моё видео» → подрежим «Видео-лаборатория PRO»):
+   * не дублирует заголовок/описание (они уже в переключателе подрежимов хаба); кнопка возврата сохраняется.
+   */
+  embedded?: boolean;
+}
+
+export const VideoLabHub: React.FC<VideoLabHubProps> = ({ embedded = false }) => {
   const [returnTarget, setReturnTarget] = useState<{ tab: string; label: string } | null>(null);
   const [sport, setSport] = useState<VideoHubSport>('pl');
   const [selectedLift, setSelectedLift] = useState<string>('squat');
@@ -392,41 +400,47 @@ export const VideoLabHub: React.FC = () => {
 
   const defaultRet = SPORT_DEFAULT_RETURN[sport];
 
+  const returnButton = returnTarget ? (
+    <button
+      type="button"
+      data-testid="video-lab-return"
+      onClick={() => dispatchTrainingOpenTab({ tab: returnTarget.tab })}
+      style={{ ...PILL_ACTIVE, minHeight: 44 }}
+    >
+      ← Вернуться в {returnTarget.label}
+    </button>
+  ) : null;
+
   return (
     <div
       data-testid="video-lab-hub"
       className="ath-scope"
+      data-embedded={embedded ? 'true' : undefined}
       style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
     >
-      {/* Шапка */}
-      <div style={{ ...CARD, display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--text, #f8fafc)' }}>
-              📹 Видео-лаборатория PRO
+      {/* Шапка (в embedded-режиме заголовок уже есть в переключателе подрежимов хаба — не дублируем) */}
+      {!embedded && (
+        <div style={{ ...CARD, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}
+          >
+            <div>
+              <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--text, #f8fafc)' }}>
+                📹 Видео-лаборатория PRO
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-dim, rgba(248,250,252,0.72))', marginTop: 2 }}>
+                Единый видео-инструмент для всех хабов: скелет BlazePose, дуги углов, отвес, ZNCC-трек блина, ЦМ/баланс,
+                VBT e1RM, сравнение и экспорт.
+              </div>
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--text-dim, rgba(248,250,252,0.72))', marginTop: 2 }}>
-              Единый видео-инструмент для всех хабов: скелет BlazePose, дуги углов, отвес, ZNCC-трек блина, ЦМ/баланс, VBT e1RM, сравнение и экспорт.
-            </div>
+            {returnButton}
           </div>
-          {returnTarget && (
-            <button
-              type="button"
-              data-testid="video-lab-return"
-              onClick={() => dispatchTrainingOpenTab({ tab: returnTarget.tab })}
-              style={{ ...PILL_ACTIVE, minHeight: 44 }}
-            >
-              ← Вернуться в {returnTarget.label}
-            </button>
-          )}
         </div>
-      </div>
+      )}
+      {embedded && returnButton && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{returnButton}</div>}
 
       {/* 1. Выбор вида спорта / режима */}
-      <div
-        data-testid="video-lab-sports"
-        style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}
-      >
+      <div data-testid="video-lab-sports" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
         {SPORTS.map((s) => (
           <button
             key={s.id}
