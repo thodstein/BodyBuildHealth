@@ -26,7 +26,8 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'cupping' as any,
     canReplace: ['wrist_curl_bb', 'wrist_curl_db'],
     cannotReplace: ['pronation_cable', 'side_press_cable'],
-    technique: 'Ремень через проксимальную фалангу указательного пальца. Кисть не проваливается — фиксация.',
+    technique:
+      'Проденьте ремень блока через проксимальную фалангу указательного пальца. Сгибайте кисть к себе, не давая ей проваливаться, и фиксируйте вверху. Локоть держите под углом <=120 без отрыва предплечья.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
@@ -807,7 +808,7 @@ export const ARM_EXERCISES: Exercise[] = [
     canReplace: ['apollon_axle', 'farmer_walk_fat'],
     cannotReplace: ['plate_pinch_hold', 'coc_gripper'],
     technique:
-      'Возьмите вращающуюся ручку Rolling Thunder хватом сверху, без лямок. Поднимите снаряд и удерживайте, не давая ручке провернуться и выскользнуть. Опустите под контролем, не роняя на пол.',
+      'Возьмите вращающуюся ручку Rolling Thunder хватом сверху (DOH), без лямок. Поднимите снаряд и удерживайте, не давая ручке провернуться и выскользнуть. Опустите под контролем, не роняя на пол.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
@@ -1754,7 +1755,8 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'wrist_extension' as any,
     canReplace: ['wrist_ext_bb', 'wrist_ext_band'],
     cannotReplace: ['wrist_curl_bb'],
-    technique: 'Предплечье на скамье, ладонь вниз, разгибание к себе. 12–20 повторов.',
+    technique:
+      'Положите предплечье на скамью ладонью вниз и возьмите гантель. Разгибайте кисть вверх и медленно опускайте, выполняя 12–20 повторов. Работайте лёгким весом без рывков и не отрывайте предплечье.',
     pauseSeconds: 1,
     peakContraction: false,
     stretchPhase: false,
@@ -1821,7 +1823,8 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'wrist_extension' as any,
     canReplace: ['kingsmove_wrist_back'],
     cannotReplace: ['wrist_curl_bb'],
-    technique: 'Удержание разогнутой кисти против резины 20–30с, локоть на подушке.',
+    technique:
+      'Закрепите резину с тягой кисти в разгибание и поставьте локоть на подушку. Удерживайте разогнутую кисть 20–30 секунд, не проваливая её. Плечо не поднимайте; при боли в локте уменьшите натяжение.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
@@ -1843,7 +1846,8 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'rising' as any,
     canReplace: ['riser_lift', 'rising_hold_iso'],
     cannotReplace: ['wrist_curl_bb'],
-    technique: 'Гантель за головку, подъём за счёт разгибателей пальцев, кисть ровно.',
+    technique:
+      'Возьмите гантель за головку и поднимите кисть вверх за счёт разгибателей пальцев. Держите кисть ровно, не разворачивая и не поднимая плечо. Опускайте вес под контролем, без рывков.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
@@ -1865,7 +1869,8 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'rising' as any,
     canReplace: ['riser_lift', 'riser_lift_db'],
     cannotReplace: ['wrist_curl_bb'],
-    technique: 'Резина на пальцы, удержание 20–30с, кисть над уровнем локтя.',
+    technique:
+      'Накиньте резину на пальцы и поднимите кисть выше уровня локтя. Удерживайте положение 20–30 секунд с умеренным сопротивлением. Следите, чтобы кисть не проваливалась, а плечо оставалось опущенным.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
@@ -1887,11 +1892,13 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'rising' as any,
     canReplace: ['finger_containment_band'],
     cannotReplace: ['wrist_curl_bb'],
-    technique: 'Резина раскрывает пальцы, удержание 15–25с закрытыми пальцами (не распахивать).',
+    technique:
+      'Закрепите петлю из резины так, чтобы она раскрывала пальцы. Удерживайте пальцы сомкнутыми 15–25 секунд, не давая им распахнуться. Начинайте с лёгкой резины и не работайте через боль в пальцах.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
-    comments: 'Containment: не дать оппоненту распахнуть пальцы — база обороны.',
+    comments:
+      'Containment — база обороны: не дать оппоненту распахнуть пальцы. Держите пальцы сомкнутыми за счёт собственной силы; при усталости уменьшите сопротивление резины.',
   },
   {
     id: 'scott_hook_curl',
@@ -1908,7 +1915,8 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'supination' as any,
     canReplace: ['supination_cable', 'hook_hold_iso'],
     cannotReplace: ['pronation_cable'],
-    technique: 'EZ/штанга, супинированный хват, тяга к плечу — угол как в крюке на столе.',
+    technique:
+      'Сядьте за скамью Скотта и возьмите EZ-гриф супинированным хватом. Сгибайте руки к плечу, фиксируя локоть на подушке в положении, близком к крюку на столе. Не помогайте корпусом и опускайте вес медленно.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
@@ -1953,7 +1961,8 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'side_press' as any,
     canReplace: ['side_press_cable', 'side_belt_table'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Локоть на скамье на высоте стола, жим гантели вбок по вектору атаки. Медленно, RIR≥2.',
+    technique:
+      'Поставьте локоть на скамью на высоте стола и возьмите гантель. Жмите вбок по вектору атаки медленно, оставляя RIR не ниже 2. Не выталкивайте плечо рывком и контролируйте возврат.',
     pauseSeconds: 2,
     peakContraction: true,
     stretchPhase: false,
@@ -1974,7 +1983,8 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'side_press' as any,
     canReplace: ['side_press_table', 'table_pushdown_iso'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Удержание 8–12с в стартовом векторе, вес умеренный (не максимальный).',
+    technique:
+      'Встаньте так, чтобы блок тянул руку вбок, и поставьте локоть в рабочее положение. Удерживайте стартовый вектор 8–12 секунд с умеренным, не максимальным весом. Дышите ровно и не разворачивайте корпус.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: false,
@@ -1995,7 +2005,8 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'back_drag' as any,
     canReplace: ['row_strap_hip', 'landmine_row_under'],
     cannotReplace: ['side_press_cable'],
-    technique: 'Сидя у низкого блока, ремень через запястье, тяга к бедру с супинацией — вектор back pressure.',
+    technique:
+      'Сядьте у нижнего блока и закрепите ремень через запястье. Тяните к бедру с супинацией, воспроизводя вектор back pressure, и зафиксируйтесь на мгновение. Локоть держите на опоре и не разворачивайте плечо.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
@@ -2040,7 +2051,8 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'cupping' as any,
     canReplace: ['wrist_curl_db', 'wrist_curl_bb'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Тренажёр для предплечий (или блок с упором), полный диапазон, 12–15.',
+    technique:
+      'Сядьте в тренажёр для предплечий и положите предплечье на подушку. Сгибайте кисть в полной амплитуде, выполняя 12–15 повторов. Не отрывайте предплечье и не используйте рывки; вес умеренный.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: true,
@@ -2085,7 +2097,8 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'side_press' as any,
     canReplace: ['side_belt_table', 'side_press_db_bench'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Блок на уровне стола, локоть фиксирован, разгибание по вектору давления (трицепс-пуш).',
+    technique:
+      'Встаньте у блока на уровне стола и зафиксируйте локоть на опоре. Разгибайте руку по вектору давления, связывая работу трицепса с боковым давлением. Двигайтесь контролируемо и не берите чрезмерный вес.',
     pauseSeconds: 1,
     peakContraction: true,
     stretchPhase: false,
@@ -2130,7 +2143,8 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_support' as any,
     canReplace: ['towel_pullup', 'farmer_walk_fat'],
     cannotReplace: ['plate_pinch_hold'],
-    technique: 'Полотенце на перекладине, вис 20–40с, хват закрывается (не соскальзывать).',
+    technique:
+      'Перекиньте полотенце через перекладину и повисните на нём хватом. Удерживайтесь 20–40 секунд, не давая хвату соскальзывать. Плечи держите активными; при боли в плече или кисти прекратите.',
     pauseSeconds: 3,
     peakContraction: true,
     stretchPhase: true,
@@ -2152,7 +2166,8 @@ export const ARM_EXERCISES: Exercise[] = [
     movementPattern: 'grip_pinch' as any,
     canReplace: ['cup_to_thumb'],
     cannotReplace: ['pronation_cable'],
-    technique: 'Мягкое отведение с резинкой, полная амплитуда, контроль пальца.',
+    technique:
+      'Накиньте мягкую резинку на большой палец и отведите его в сторону. Выполняйте движение в комфортной полной амплитуде, контролируя палец. Не форсируйте и прекращайте при боли в суставе.',
     pauseSeconds: 1,
     peakContraction: false,
     stretchPhase: true,
