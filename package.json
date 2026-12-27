@@ -20,7 +20,7 @@
     "cap:add-android": "npx cap add android",
     "cap:add-ios": "npx cap add ios --packagemanager CocoaPods",
     "cap:open": "npx cap open android",
-    "vercel-build": "npm run sync-ocr-assets && npm run sync-mediapipe-assets && npm run sync:exercise-media && npm run sync:exercise-catalog-media && node scripts/build-biomechanics-talktofit.mjs && node --max-old-space-size=6144 ./node_modules/vite/bin/vite.js build",
+    "vercel-build": "npm run sync-ocr-assets && npm run sync-mediapipe-assets && npm run sync:exercise-media && npm run sync:exercise-catalog-media && node scripts/build-biomechanics-talktofit.mjs && node --max-old-space-size=5120 ./node_modules/vite/bin/vite.js build",
     "type-check": "tsgo --noEmit",
     "type-check:api": "tsgo --noEmit -p tsconfig.api.json",
     "type-check:tests": "tsgo --noEmit -p tsconfig.tests.json",
