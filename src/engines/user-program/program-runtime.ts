@@ -27,6 +27,7 @@
  */
 import type { ProgramDirection } from './user-program.types';
 import type {
+  HybridProgramBody,
   PLExercise,
   PLProgramBody,
   PLWeek,
@@ -39,6 +40,8 @@ import { getProgramBlockingIssue, getReferencedCycle, isCatalogBodyweightExercis
 import { isBodyweightExercise } from '../movement-pattern';
 import { expandCycleWeeks, lmsCycleToSchedule, lmsDefaultDayOfWeek } from '../lms/lms-to-pl';
 import { getCycleById } from '../../data/lms-cycles/lms-cycle-index';
+import type { SRCycleTemplate } from '../../data/lms-cycles/lms-types';
+import { hybridPlDowBySession, hybridPlEmbeddedInBbWeeks } from '../manual-constructor/hybrid-export.shared';
 import { isIsoDate, localIsoDate } from '../../core/local-date';
 
 /* ───────────────────────── Контракт payload'а ───────────────────────── */
@@ -586,18 +589,14 @@ function runtimeDaysFromPlWeek(
 
 /* ───────────────────────── ПЛ (LMS-цикл) ───────────────────────── */
 
-function runtimeDaysFromLmsCycle(program: UserProgram, weekNumber: number): RuntimeDay[] {
-  const pl = program.pl;
-  if (!pl?.sourceCycleId || !getReferencedCycle(program)) return [];
-
-  const dayOfWeekBySession: Record<number, number> = {};
-  for (const entry of pl.schedule ?? []) {
-    if (Number.isInteger(entry?.sessionIdx) && Number.isInteger(entry?.dayOfWeek)) {
-      dayOfWeekBySession[entry.sessionIdx] = entry.dayOfWeek;
-    }
-  }
-
-  const scheduled = lmsCycleToSchedule(pl.sourceCycleId, pl.workMax ?? {}, dayOfWeekBySession, weekNumber);
+function runtimeDaysFromCycleSchedule(
+  cycleId: string,
+  workMax: { squat?: number; bench?: number; dead?: number },
+  dayOfWeekBySession: Record<number, number>,
+  weekNumber: number,
+  cycleWeek: number,
+): RuntimeDay[] {
+  const scheduled = lmsCycleToSchedule(cycleId, workMax, dayOfWeekBySession, cycleWeek);
   return scheduled.map((day, index) => {
     // `lmsCycleToSchedule` для сессий без своего дня берёт канон тренировочных дней
     // (Пн·Ср·Пт…), а не индекс подряд — повторяем ту же логику, чтобы дата дня
@@ -640,6 +639,65 @@ function runtimeDaysFromLmsCycle(program: UserProgram, weekNumber: number): Runt
   });
 }
 
+function runtimeDaysFromLmsCycle(program: UserProgram, weekNumber: number): RuntimeDay[] {
+  const pl = program.pl;
+  if (!pl?.sourceCycleId || !getReferencedCycle(program)) return [];
+
+  const dayOfWeekBySession: Record<number, number> = {};
+  for (const entry of pl.schedule ?? []) {
+    if (Number.isInteger(entry?.sessionIdx) && Number.isInteger(entry?.dayOfWeek)) {
+      dayOfWeekBySession[entry.sessionIdx] = entry.dayOfWeek;
+    }
+  }
+
+  return runtimeDaysFromCycleSchedule(pl.sourceCycleId, pl.workMax ?? {}, dayOfWeekBySession, weekNumber, weekNumber);
+}
+
+/**
+ * Hybrid форма (2): дни ПЛ-части из LMS-цикла `plRef.sourceCycleId`
+ * (недели сверх раскладки повторяют цикл по кругу, как ICS/CSV/PDF/HTML).
+ */
+function runtimeDaysFromHybridCycle(
+  program: UserProgram,
+  hybrid: HybridProgramBody,
+  cycle: SRCycleTemplate,
+  weekNumber: number,
+): RuntimeDay[] {
+  const cycleId = hybrid.plRef?.sourceCycleId;
+  if (!cycleId) return [];
+  const cycleWeeks = Math.max(1, expandCycleWeeks(cycle).length || cycle.meta.weeks || 1);
+  const cycleWeek = ((weekNumber - 1) % cycleWeeks) + 1;
+  const wm = hybrid.workMax;
+  const dowBySession = hybridPlDowBySession(
+    hybrid,
+    cycle.meta.sessionsPerWeek ?? program.meta.daysPerWeek ?? 3,
+    weekNumber,
+  );
+  // hybrid.workMax называет становую «deadlift», lmsCycleToSchedule ждёт «dead».
+  return runtimeDaysFromCycleSchedule(
+    cycleId,
+    { squat: wm?.squat, bench: wm?.bench, dead: wm?.deadlift },
+    dowBySession,
+    weekNumber,
+    cycleWeek,
+  );
+}
+
+/**
+ * Hybrid форма (2): ББ-дни недели + ПЛ-дни цикла. Порядок — по `dayOfWeek`
+ * (без валидного дня недели — в конец); при равенстве ББ раньше ПЛ (стабильно).
+ */
+function mergeHybridWeekDays(bbDays: RuntimeDay[], plDays: RuntimeDay[]): RuntimeDay[] {
+  return [...bbDays, ...plDays]
+    .map((day, index) => ({ day, index }))
+    .sort((a, b) => {
+      const da = validDayOfWeek(a.day.dayOfWeek) ?? 7;
+      const db = validDayOfWeek(b.day.dayOfWeek) ?? 7;
+      return da === db ? a.index - b.index : da - db;
+    })
+    .map((entry) => entry.day);
+}
+
 /* ───────────────────────── Источник недель ───────────────────────── */
 
 function userWeeksOf(program: UserProgram): UserWeek[] {
@@ -667,6 +725,47 @@ function lmsWeeksCount(cycleId: string): number {
   // «Нед 12» могла бы показывать содержимое недели 4.
   const weeks = Number.isFinite(declared) && declared > 0 ? declared : available;
   return Math.max(0, Math.min(52, available > 0 ? Math.min(weeks, available) : weeks));
+}
+
+/**
+ * Hybrid форма (2): явный `weeksOverride` главнее, fallback — available-канон
+ * LMS-цикла (meta.weeks в пределах раскладки), как в program-counts/экспорте.
+ */
+function hybridCycleWeeksCount(hybrid: HybridProgramBody, program: UserProgram, cycle: SRCycleTemplate): number {
+  const available = expandCycleWeeks(cycle).length;
+  const declared = Math.max(1, cycle.meta.weeks || program.meta.weeks || 4);
+  const fallback = available > 0 ? Math.min(declared, available) : declared;
+  const override = hybrid.weeksOverride;
+  return typeof override === 'number' && Number.isFinite(override) && override > 0
+    ? Math.max(1, Math.min(52, Math.round(override)))
+    : Math.max(1, Math.min(52, fallback));
+}
+
+/**
+ * Hybrid форма (2): `bbWeeks` несут только ББ-дни, ПЛ-часть живёт в LMS-цикле
+ * `plRef.sourceCycleId`. Форма 1 (embedded) и программы без цикла — undefined.
+ */
+function hybridForm2Cycle(program: UserProgram): SRCycleTemplate | undefined {
+  const hybrid = program.hybrid;
+  if (!hybrid) return undefined;
+  if (hybridPlEmbeddedInBbWeeks(hybrid)) return undefined;
+  const cycleId = hybrid.plRef?.sourceCycleId;
+  if (!cycleId) return undefined;
+  return getCycleById(cycleId);
+}
+
+/**
+ * Hybrid форма (2) с пустыми bbWeeks: публикуется из цикла только при выбранных
+ * ПЛ-сессиях (`sessionIndices`), иначе пустой стартер `createBlank('hybrid')`
+ * отдал бы «программу» из цикла-заглушки.
+ */
+function hybridEmptyBbCycle(program: UserProgram): SRCycleTemplate | undefined {
+  const hybrid = program.hybrid;
+  if (!hybrid) return undefined;
+  const bbWeeks = Array.isArray(hybrid.bbWeeks) ? hybrid.bbWeeks : [];
+  if (bbWeeks.length > 0) return undefined;
+  if ((hybrid.plRef?.sessionIndices?.length ?? 0) <= 0) return undefined;
+  return hybridForm2Cycle(program);
 }
 
 function trackOf(direction: ProgramDirection | undefined): RuntimePayload['track'] {
@@ -714,6 +813,22 @@ export function availableWeeks(program: UserProgram): number {
     if (pl.sourceCycleId && getReferencedCycle(program)) return lmsWeeksCount(pl.sourceCycleId);
     return pl.customWeeks?.length ?? 0;
   }
+  if (direction === 'hybrid') {
+    const hybrid = program.hybrid;
+    const bbWeeks = Array.isArray(hybrid?.bbWeeks) ? hybrid.bbWeeks : [];
+    if (bbWeeks.length > 0) {
+      // Форма (2) с непустыми bbWeeks: недель = max(ББ-недели, недели цикла),
+      // как считают program-counts и экспорт (ПЛ-дни не теряются).
+      const cycle = hybridForm2Cycle(program);
+      if (hybrid && cycle) return Math.max(bbWeeks.length, hybridCycleWeeksCount(hybrid, program, cycle));
+      return bbWeeks.length;
+    }
+    // Форма (2) с пустыми bbWeeks: недель столько же, сколько считает
+    // program-counts/экспорт, иначе «К выполнению» отказывал NO_WEEKS_REASON.
+    const cycle = hybridEmptyBbCycle(program);
+    if (hybrid && cycle) return hybridCycleWeeksCount(hybrid, program, cycle);
+    return 0;
+  }
   return userWeeksOf(program).length;
 }
 
@@ -751,11 +866,22 @@ export function buildManualRuntimePayload(
       days = customWeek ? runtimeDaysFromPlWeek(customWeek, week, pl.workMax) : [];
     }
   } else {
-    const bodyWeek = pickWeek(userWeeksOf(program), week);
-    // Формат боя — метаданные боевого направления: в ББ/АРМ/ПЛ поля нет.
-    const fightSimLine = direction === 'combat' ? fightSimLineForWeek(program, week) : undefined;
-    const fightSimDays = direction === 'combat' ? fightSimDaysForWeek(program, week) : undefined;
-    days = bodyWeek ? runtimeDaysFromUserWeek(bodyWeek, week, { fightSimLine, fightSimDays }) : [];
+    const hybrid = direction === 'hybrid' ? program.hybrid : undefined;
+    const form2Cycle = hybrid ? hybridForm2Cycle(program) : undefined;
+    if (hybrid && form2Cycle) {
+      // Форма (2): ББ-дни недели + ПЛ-дни цикла (недели сверх раскладки цикла
+      // повторяют его по кругу — это делает runtimeDaysFromHybridCycle).
+      const bodyWeek = pickWeek(userWeeksOf(program), week);
+      const bbDays = bodyWeek ? runtimeDaysFromUserWeek(bodyWeek, week) : [];
+      const plDays = runtimeDaysFromHybridCycle(program, hybrid, form2Cycle, week);
+      days = mergeHybridWeekDays(bbDays, plDays);
+    } else {
+      const bodyWeek = pickWeek(userWeeksOf(program), week);
+      // Формат боя — метаданные боевого направления: в ББ/АРМ/ПЛ поля нет.
+      const fightSimLine = direction === 'combat' ? fightSimLineForWeek(program, week) : undefined;
+      const fightSimDays = direction === 'combat' ? fightSimDaysForWeek(program, week) : undefined;
+      days = bodyWeek ? runtimeDaysFromUserWeek(bodyWeek, week, { fightSimLine, fightSimDays }) : [];
+    }
   }
   if (days.length === 0) return { ok: false, reason: EMPTY_WEEK_REASON };
   // Неделя без единого рабочего подхода (пустой стартер/один разминочный активатор)

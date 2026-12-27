@@ -210,3 +210,33 @@ git diff --check
 - После TypeScript-правок — `npm run type-check`; после поведения — целевые тесты; после UI/APK-разметки —
   `verify:apk-design`; e2e-смоук — `npm run e2e:manual`.
 - APK-пункты — по навыку `android-emulator`; Release — только `.github/workflows/android-apk.yml`/`ios-build.yml`.
+
+---
+
+## 6. Аудит 27.12.2026 (06:30, /max) — 15 находок закрыто
+
+Read-only аудит HEAD `390827bbb` (сессия `ses_d7c042899ffe1KQUggGZ0yy5Yn`) + ревью/верификация 27.12.2026.
+Закрыты все 15 находок (P1 №1, P2 №2–10, P3 №11–15) и P2/P3 ревьюера — подробно в
+`docs/MANUAL-PLANNER-AUDIT-2026-12-16.md` §17:
+
+1. Клон 8-дневных программ библиотеки (`split_8day_advanced`, `women_glutes_8day`) снова сохраняем: `daysPerWeek` clamp 1..7,
+   rest-сессии пустые (не блоки с 0 подходов), `phase` из канона.
+2. Hybrid-сплит в редакторе валидируется по ББ-дням (`hybridBbDays`), а не по сумме ПЛ+ББ.
+3. Авто-заполнение hybrid после `powerbuilding4` держит 4 ПЛ + 2 ББ = 6 дней (не 7).
+4. HTML/PDF-экспорт экранирует все интерполяции; `week.week`/`meta.cycleLength` валидируются (легаси без `week` не ломается).
+5. Hybrid форма 2 публикуется: пустые `bbWeeks` — из цикла (blank-стартер без `sessionIndices` не публикуется);
+   непустые `bbWeeks` — объединённые ББ+ПЛ дни недели.
+6. Замена упражнения в плеере обновляет `token` sidecar `he_pl_runtime_src` — авто-переход недель жив.
+7. «VBT→кг» получает имя упражнения блока (bench/deadlift-профиль).
+8. `%1RM = 0` / скорость `0` = «не задано» в экспорте (CSV/XLSX/HTML) и импорте — round-trip больше не ломается.
+9. Deload BB-билдера не применяется дважды (`deloadApplied`), RIR +2 только при первом применении.
+10. JSON тренеру и volume summary непустые для custom-PL и LMS PL.
+11. PL «Итог»: «Упражнений» считает упражнения (а не дни) для custom-PL/LMS/hybrid.
+12. `ProgramStrengthScore` не показывает `NaN/100` при неделе без сессий.
+13. «Копировать RIR/темп/отдых/холд с 1-го» копирует и `rir`.
+14. Hybrid CTA «пустая ББ-часть» ставит дни по `trainingDayForIndex` и верное число ББ-дней.
+15. Тач-цели «?»/dismiss/CTA/PL-хелперов подняты до 44px.
+
+Проверки: `npm run type-check` (tsgo) — exit 0; `npm run test:manual` — 260 файлов / 3670 тестов, exit 0; новые
+регрессионные тесты (5 файлов, 68 тестов) — passed; prettier — чисто; `verify:apk-design`/`verify:apk-ci` — OK;
+`npm run build` — exit 0; `E2E_USE_DIST=1 npm run e2e:manual` — OK; `reviewer` + `verifier` (PASS).

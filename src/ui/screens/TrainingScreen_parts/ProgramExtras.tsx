@@ -242,6 +242,8 @@ export const ProgramStrengthScore: React.FC<{ program: UserProgram; dir: string 
     );
     const totalBlocks = weeks.reduce((s, w) => s + w.sessions.reduce((s2, ses) => s2 + ses.blocks.length, 0), 0);
     const totalSessions = weeks.reduce((s, w) => s + w.sessions.length, 0);
+    // Без тренировок exercisesScore = 0/0 → NaN в overall: неделю без сессий не оцениваем.
+    if (totalSessions <= 0) return null;
     const uniqueMuscles = new Set<string>();
     weeks.forEach((w) => w.sessions.forEach((s) => s.blocks.forEach((b) => b.muscle && uniqueMuscles.add(b.muscle))));
     const deloadCount = weeks.filter((w) => w.deload).length;
@@ -250,7 +252,7 @@ export const ProgramStrengthScore: React.FC<{ program: UserProgram; dir: string 
     const volumeScore = Math.min(100, Math.round((totalSets / (weeks.length * 18)) * 100)); // 18 сетов/нед = 100%
     const diversityScore = Math.min(100, Math.round((uniqueMuscles.size / 6) * 100));
     const sessionsScore = Math.min(100, Math.round((totalSessions / (weeks.length * 4)) * 100)); // 4 сессии/нед = 100%
-    const exercisesScore = Math.min(100, Math.round((totalBlocks / (totalSessions * 4)) * 100)); // 4 упр/сессию = 100%
+    const exercisesScore = totalBlocks > 0 ? Math.min(100, Math.round((totalBlocks / (totalSessions * 4)) * 100)) : 0; // 4 упр/сессию = 100%
     const periodizationScore = deloadCount > 0 ? 100 : Math.round((1 - 1 / weeks.length) * 100);
 
     const overall = Math.round(

@@ -571,10 +571,10 @@ export const ManualHeader: React.FC<{
             onClick={() => setInfoOpen((v) => !v)}
             style={{
               flexShrink: 0,
-              width: 32,
-              height: 32,
-              minWidth: 32,
-              minHeight: 32,
+              width: 44,
+              height: 44,
+              minWidth: 44,
+              minHeight: 44,
               padding: 0,
               borderRadius: 999,
               border: `1px solid ${ACCENT_BORDER}`,

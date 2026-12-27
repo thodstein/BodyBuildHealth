@@ -1688,3 +1688,47 @@ npm run type-check   # полный tsc; при нехватке памяти �
   `npm run type-check` — exit 0 (0 ошибок); `prettier --check` — чисто; `verify:apk-design` — OK; `git diff --check`
   — чисто; web Playwright: в визарде шага 2 видны новые селекты «Сплит программы», «Фокус тренировки», «Стратегия
   прогрессии», «Цель объёма» (по умолчанию «Авто»), `pageerror` — 0.
+
+## 17. Аудит 27.12.2026 (06:30, /max): закрытие 15 находок и P2/P3 ревью
+
+Read-only аудит HEAD `390827bbb` (сессия `ses_d7c042899ffe1KQUggGZ0yy5Yn`) дал 15 находок по ручному
+планировщику. Все закрыты одним заходом 27.12.2026: 5 воркстримов волны 1 + 3 фикс-воркстрима волны 2
+после `reviewer` (P2-1/P2-2 и P3) + правки лида по замечаниям `verifier`. Чужие зоны не тронуты.
+
+| № | Находка | Что сделано |
+|---|---|---|
+| 1 (P1) | Клон 8-дневных программ библиотеки несохраняем: `daysPerWeek` 8 → `BAD_DAYS`, rest-день `sets: 0` → `BLOCK_EMPTY_SETS`, `phase: 'Rest-pause'` не из канона | `program-store.ts`: `cloneFromLibrary` — `daysPerWeek` по числу сессий недели с clamp 1..7; rest-сессии остаются пустыми (блоки `sets<=0` не создаются); `normalizePhase` для библиотечных фаз; clamp RIR 0..5; cap 52 нед; скелет-неделя для источника без недель. Клон всей `buildManualLibraryPrograms()` валиден и сохраняется |
+| 2 (P2) | Hybrid: сплит валидировался по общему числу дней, а не по ББ-дням | `manual-plan-params.ts`: `hybridBbDays(program)`; `ProgramEditorView.tsx` — `metaSplitReason`/`metaSplitOptions`/CTA по `hybridBbDays` |
+| 3 (P2) | Hybrid: авто-заполнение после quick-template `powerbuilding4` раздувало дни 6→7 | `auto-fill-draft.ts`: `hybridDraftDays` (ББ-дни из `hybridBbDays`, ПЛ — из `plRef.sessionIndices`), `resolveHybridBbSplitPattern`, `fitHybridBbWeeksToDays`, синк `meta.daysPerWeek`/`meta.weeks`; `ProgramManagerPanel.tsx`: quick-template hybrid использует те же helper-ы; `ManualProgramWizard.tsx`: превью hybrid подбирает сплит так же |
+| 4 (P2) | HTML/PDF-экспорт: `w.week`/`meta.cycleLength` без экранирования; валидация их не покрывала | `manual-export-pro.engine.ts`: `escHtml(unknown)`, экранирование всех интерполяций; `ProgramEditorView.tsx`: `escapeHtml` в `buildPrintedProgramHtml`; `program-store.ts`: `BAD_WEEK_NUMBER` (присутствующее невалидное `week`), `BAD_CYCLE_LENGTH` (5–9), проверка в `hasUserProgramShape` (legacy без `week` разрешён) |
+| 5 (P2) | Hybrid форма 2 с пустыми `bbWeeks` считался/экспортировался, но «К выполнению» отказывал `NO_WEEKS_REASON`; (ревью P2-2) форма 2 с непустыми `bbWeeks` публиковала только ББ-дни | `program-runtime.ts`: `hybridForm2Cycle` (нужен `sessionIndices.length > 0` — blank-стартер не публикуется), `availableWeeks = max(bbWeeks.length, hybridCycleWeeksCount)`, `mergeHybridWeekDays` (ББ-дни недели + ПЛ-дни цикла, сортировка по `dayOfWeek`) |
+| 6 (P2) | Замена упражнения в плеере сбрасывала `he_pl_runtime_src.token` → авто-переход недель выключался | `plan-exercise-replace.ts`: после замены обновляет только `token` в существующем валидном sidecar (`runtimeToken(nextRaw)`), sidecar не создаёт |
+| 7 (P2) | «VBT→кг» передавал мышечную группу вместо имени упражнения | `ProgramEditorComponents.tsx`: `SetEditor` получает `exerciseName` блока → `suggestWeightFromVelocity(exerciseName || muscle || 'squat', ...)` |
+| 8 (P2) | `%1RM = 0` / скорость `0` экспортировались как `0`, но импорт их отвергал | `manual-export-pro.engine.ts`: 0/нечисло → пустая ячейка (CSV/XLSX/HTML/печать, без `@0%`/`0м/с`); `manual-import.ts`: 0 = «не задано», отрицательные/вне диапазона — ошибка; `manual-import.test.ts` обновлён (0 ≠ ошибка, 160 — ошибка) |
+| 9 (P2/P3) | Авто-заполненные BB-планы дважды применяли deload | `program-store.ts`: `weekFromBuild` ставит `deloadApplied: true` deload-неделям билдера; `manual-phase.engine.ts`: RIR +2 и слайс подходов — только если протокол ещё не применён |
+| 10 (P2/P3) | JSON тренеру / volume summary пустые для custom-PL и LMS PL | `manual-export-pro.engine.ts`: `customPlUserWeeks` fallback в `buildProgramJsonForCoach`/`tableWeeks`; `manual-volume.engine.ts`: `analyzeManualVolume` понимает `program.pl` (LMS-цикл и customWeeks) |
+| 11 (P3) | PL «Итог»: «Упражнений» показывало дни (`schedule.length`) | `program-counts.ts`: `programExerciseCount` (custom-PL — упражнения `customWeeks`, LMS — развёрнутый цикл, hybrid — ББ+ПЛ); `ProgramManagerPanel.tsx` использует его |
+| 12 (P3) | `ProgramStrengthScore` → `NaN/100` при неделе без сессий | `ProgramExtras.tsx`: при `totalSessions <= 0` компонент возвращает `null`; guard `totalBlocks > 0` |
+| 13 (P3) | «Копировать RIR/темп/отдых/холд с 1-го» не копировало RIR | `ProgramEditorComponents.tsx`: в патч добавлен `rir: f.rir` |
+| 14 (P3) | Hybrid CTA «пустая ББ-часть» ставил дни подряд и неверное число ББ-дней | `ProgramEditorView.tsx`: `bbDays = hybridBbDays(program)`, `dayOfWeek: trainingDayForIndex(si)`, `.slice(0, bbDays)`, явный `weeksOverride` |
+| 15 (P3) | Кнопки «?»/dismiss/PL-хелперы ниже 44px | `ManualUI.tsx` («?» 44×44), `ProgramEditorComponents.tsx` (ПЛ-шаблоны, «Заполнить пустые», ротация — 44), `ProgramEditorView.tsx` (dismiss, CTA, профиль, «Сохранить» — 44) |
+
+Дополнительно по ревью: `applyWholeMacrocycle` для hybrid берёт `hybridBbDays` и синкает `weeksOverride`/`meta.weeks`/
+`meta.daysPerWeek` (`sessionIndices: []` → fallback `hybridDaySplit`); `applyHybridDraft` синкает `meta.daysPerWeek`/`meta.weeks`;
+`weeksOverride` валидируется одинаково (finite > 0 → round → clamp 1..52, иначе fallback) в runtime/counts/редакторе/экспорте/объёме;
+`escHtml` безопасен к `undefined`; legacy-недели без поля `week` проходят `hasUserProgramShape`/`normalizeUserProgram`/бэкап
+(отсутствие `week` в проверке последовательности = `index + 1`).
+
+Регрессионные тесты (новые файлы): `src/engines/user-program/__tests__/manual-audit-clone-deload-2026-12-27.test.ts` (28),
+`src/ui/screens/TrainingScreen_parts/__tests__/manual-audit-hybrid-2026-12-27.test.tsx` (15),
+`src/engines/manual-constructor/__tests__/manual-audit-export-volume-2026-12-27.test.ts` (11),
+`src/core/__tests__/plan-exercise-replace-token-2026-12-27.test.ts` (3),
+`src/ui/screens/TrainingScreen_parts/__tests__/manual-audit-editor-components-2026-12-27.test.tsx` (11).
+
+Проверки 27.12.2026: `npm run type-check` (tsgo) — exit 0; `npm run test:manual` — **260 файлов / 3670 тестов, exit 0**;
+новые файлы + `manual-import` + `original-program-parser` + `plan-exercise-replace` — passed; `npx prettier --check` по 23 файлам —
+чисто; `npm run verify:apk-design` / `verify:apk-ci` — OK; `git diff --check` — чисто; `npm run build` — exit 0;
+`E2E_USE_DIST=1 npm run e2e:manual` — OK, 0 page/React errors. `reviewer`: P0/P1 нет, 2 P2 + 7 P3 закрыты волной 2.
+`verifier`: PASS по 9 пунктам. Полный `npm test` на общем дереве содержит чужие предсуществующие падения
+(labs/OCR, urine-panel, support hub-dose-point, strength-sport ta-wave3-ui, profile-planner-user-lists,
+metabolic-dark-palette, movement-diagnostics-apk, cardio-user-flow) — не наши, не чинились.

@@ -81,3 +81,80 @@ export function programCounts(program: UserProgram | null | undefined): ProgramC
   }
   return { weeks: 0, sessions: 0 };
 }
+
+/** Упражнения LMS-цикла за `totalWeeks` недель (сверх раскладки — повтор по кругу). */
+function cycleExercisesTotal(cycle: SRCycleTemplate, totalWeeks: number): number {
+  const expanded = expandCycleWeeks(cycle);
+  if (expanded.length === 0 || totalWeeks <= 0) return 0;
+  const perWeek = expanded.map((days) =>
+    days.reduce((sum, day) => sum + (Array.isArray(day?.exercises) ? day.exercises.length : 0), 0),
+  );
+  const perCycle = perWeek.reduce((sum, n) => sum + n, 0);
+  const fullCycles = Math.floor(totalWeeks / perWeek.length);
+  const rest = totalWeeks % perWeek.length;
+  let total = perCycle * fullCycles;
+  for (let i = 0; i < rest; i += 1) total += perWeek[i] ?? 0;
+  return total;
+}
+
+/** Упражнения ПЛ-части по LMS-циклу; null — валидного цикла нет (нужен customWeeks-фолбэк). */
+function lmsCycleExercises(
+  cycleId: string | null | undefined,
+  program: UserProgram,
+  weeksOverride?: number,
+): number | null {
+  const meta = cycleMeta(cycleId);
+  if (!meta) return null;
+  const override =
+    typeof weeksOverride === 'number' && Number.isFinite(weeksOverride) && weeksOverride > 0
+      ? Math.max(1, Math.min(52, Math.round(weeksOverride)))
+      : Math.max(1, Math.min(52, cycleFallbackWeeks(meta.cycle, program)));
+  return cycleExercisesTotal(meta.cycle, override);
+}
+
+/**
+ * Число упражнений программы (не дней): ББ/ARM/COMBAT — блоки по неделям,
+ * PL — упражнения customWeeks или развёрнутого LMS-цикла, hybrid — ББ + ПЛ части
+ * (у embedded-гибрида ПЛ-дни уже внутри bbWeeks — цикл не добавляем).
+ */
+export function programExerciseCount(program: UserProgram | null | undefined): number {
+  if (!program || typeof program !== 'object') return 0;
+  const bodyWeeks = program.bb?.weeks ?? program.arm?.weeks ?? program.combat?.weeks;
+  if (Array.isArray(bodyWeeks) && bodyWeeks.length) {
+    return bodyWeeks.reduce(
+      (sum, week) =>
+        sum +
+        (week.sessions ?? []).reduce(
+          (s, session) => s + (Array.isArray(session?.blocks) ? session.blocks.length : 0),
+          0,
+        ),
+      0,
+    );
+  }
+  if (program.hybrid) {
+    const hybrid = program.hybrid;
+    const bbWeeks = Array.isArray(hybrid.bbWeeks) ? hybrid.bbWeeks : [];
+    const bbCount = bbWeeks.reduce(
+      (sum, week) =>
+        sum +
+        (week.sessions ?? []).reduce(
+          (s, session) => s + (Array.isArray(session?.blocks) ? session.blocks.length : 0),
+          0,
+        ),
+      0,
+    );
+    if (hybridPlEmbeddedInBbWeeks(hybrid)) return bbCount;
+    return bbCount + (lmsCycleExercises(hybrid.plRef?.sourceCycleId, program, hybrid.weeksOverride) ?? 0);
+  }
+  const pl = program.pl;
+  if (pl) {
+    const lmsCount = lmsCycleExercises(pl.sourceCycleId, program);
+    if (lmsCount != null) return lmsCount;
+    const customWeeks = Array.isArray(pl.customWeeks) ? pl.customWeeks : [];
+    return customWeeks.reduce(
+      (sum, week) => sum + (week.days ?? []).reduce((s, day) => s + (day.exercises?.length ?? 0), 0),
+      0,
+    );
+  }
+  return 0;
+}

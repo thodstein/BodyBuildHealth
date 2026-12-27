@@ -15,7 +15,15 @@ import {
   computeBBWeeklyBudget,
   IGNORE_BUDGET_MUSCLES,
 } from '../bb/bb-volume.engine';
-import type { UserProgram, UserWeek, UserSession, UserBlock, UserSet, Phase } from '../user-program/user-program.types';
+import type {
+  UserProgram,
+  UserWeek,
+  UserSession,
+  UserBlock,
+  UserSet,
+  Phase,
+  PLWeek,
+} from '../user-program/user-program.types';
 import type { SRCycleTemplate } from '../../data/lms-cycles/lms-types';
 import { getCycleById } from '../../data/lms-cycles/lms-cycle-index';
 import { lmsCycleToSchedule, expandCycleWeeks, lmsDefaultDayOfWeek } from '../lms/lms-to-pl';
@@ -388,11 +396,16 @@ function hybridWeeksForVolume(program: UserProgram): UserWeek[] {
   const cycle = getCycleById(cycleId);
   if (!cycle) return bbWeeks;
   // available-канон: meta.weeks доверяем только в пределах раскладки цикла;
-  // явный weeksOverride не клампим к раскладке. Тот же расчёт, что в экспорте/PDF/ICS.
+  // явный weeksOverride (>0, finite) не клампим к раскладке (round, потолок 1..52),
+  // 0/NaN/отрицательный — fallback, тот же расчёт, что в экспорте/PDF/ICS/program-runtime.
   const available = expandCycleWeeks(cycle).length;
   const declared = Math.max(1, cycle.meta.weeks || program.meta.weeks || 4);
   const fallback = available > 0 ? Math.min(declared, available) : declared;
-  const totalWeeks = Math.max(1, Math.min(52, hybrid.weeksOverride ?? fallback));
+  const override = hybrid.weeksOverride;
+  const totalWeeks =
+    typeof override === 'number' && Number.isFinite(override) && override > 0
+      ? Math.max(1, Math.min(52, Math.round(override)))
+      : Math.max(1, Math.min(52, fallback));
   const wm = hybrid.workMax;
   const plWeeks = lmsCycleToVolumeWeeks(
     cycleId,
@@ -423,6 +436,92 @@ function hybridWeeksForVolume(program: UserProgram): UserWeek[] {
   });
 }
 
+/** ПЛ-мышца упражнения custom-цикла: явная muscle, иначе lift (как в quality/экспорте). */
+const PL_LIFT_TO_MUSCLE: Record<string, string> = { squat: 'legs', bench: 'chest', dead: 'back' };
+
+function plExerciseMuscleKey(ex: { muscle?: unknown; lift?: unknown }): string | undefined {
+  const rawMuscle = typeof ex?.muscle === 'string' ? ex.muscle.trim() : '';
+  const lift = typeof ex?.lift === 'string' ? ex.lift.trim().toLowerCase() : '';
+  const raw = rawMuscle || PL_LIFT_TO_MUSCLE[lift] || '';
+  if (!raw) return undefined;
+  const mapped = lmsGroupToMuscleKey(raw) ?? normMuscle(raw);
+  return mapped && mapped !== 'other' ? mapped : undefined;
+}
+
+/** Custom-ПЛ недели → UserWeek[] для объёма: дни → сессии, упражнения → блоки,
+ *  `PLSet.sets` разворачивается в N UserSet (подходы), группы маппятся в BB-мышцы. */
+function customPlWeeksForVolume(weeks: PLWeek[]): UserWeek[] {
+  const out: UserWeek[] = [];
+  for (const w of weeks) {
+    const sessions: UserSession[] = [];
+    (w.days ?? []).forEach((d, di) => {
+      const blocks: UserBlock[] = [];
+      (d.exercises ?? []).forEach((ex, ei) => {
+        const muscle = plExerciseMuscleKey(ex);
+        if (!muscle) return;
+        const sets: UserSet[] = [];
+        for (const st of ex.sets ?? []) {
+          const count = Math.max(1, Math.trunc(Number(st?.sets)) || 1);
+          for (let i = 0; i < count; i++) {
+            const set: UserSet = { reps: st.reps };
+            if (typeof st.rir === 'number' && Number.isFinite(st.rir)) set.rir = st.rir;
+            if (typeof st.pct === 'number' && Number.isFinite(st.pct) && st.pct > 0) set.pctOf1RM = st.pct;
+            sets.push(set);
+          }
+        }
+        if (sets.length === 0) return;
+        blocks.push({
+          id: `pl-w${w.week}-d${di}-b${ei}`,
+          type: 'compound',
+          exerciseName: ex.name || ex.lift || muscle,
+          muscle,
+          role: 'primary',
+          sets,
+        });
+      });
+      if (blocks.length === 0) return;
+      sessions.push({
+        id: `pl-w${w.week}-d${di}`,
+        name: d.name || `День ${di + 1}`,
+        focus: '',
+        ...(typeof d.dayOfWeek === 'number' ? { dayOfWeek: d.dayOfWeek } : {}),
+        blocks,
+      });
+    });
+    if (sessions.length === 0) continue;
+    out.push({
+      week: w.week,
+      phase: w.phase,
+      deload: w.deload,
+      ...(w.deloadApplied !== undefined ? { deloadApplied: w.deloadApplied } : {}),
+      sessions,
+    });
+  }
+  return out;
+}
+
+/**
+ * Недели ПЛ-программы для объёма:
+ *  - реальная LMS-ссылка (цикл найден): недели цикла с маппингом групп ПР/ЖМ/ТГ
+ *    в BB-мышцы (тот же available-канон числа недель, что в экспорте/качестве);
+ *  - custom-ПЛ / протухшая ссылка: `customWeeks` (зеркалит fallback экспорта).
+ */
+function plWeeksForVolume(program: UserProgram): UserWeek[] {
+  const pl = program.pl;
+  if (!pl) return [];
+  const cycleId = pl.sourceCycleId;
+  const cycle = cycleId ? getCycleById(cycleId) : undefined;
+  if (cycle && cycleId) {
+    const available = expandCycleWeeks(cycle).length;
+    const declared = Math.max(1, cycle.meta.weeks || program.meta.weeks || 4);
+    const totalWeeks = Math.max(1, Math.min(52, available > 0 ? Math.min(declared, available) : declared));
+    const dowBySession: Record<number, number> = {};
+    for (const s of pl.schedule ?? []) dowBySession[s.sessionIdx] = s.dayOfWeek;
+    return lmsCycleToVolumeWeeks(cycleId, cycle, pl.workMax ?? {}, dowBySession, totalWeeks);
+  }
+  return customPlWeeksForVolume(pl.customWeeks ?? []);
+}
+
 /**
  * Главный анализатор объёма ручного плана.
  * Считает effective (direct + indirect) per-head, чекает капы.
@@ -451,6 +550,7 @@ export function analyzeManualVolume(
     program.arm?.weeks ??
     program.combat?.weeks ??
     (program.hybrid ? hybridWeeksForVolume(program) : undefined) ??
+    (program.pl ? plWeeksForVolume(program) : undefined) ??
     [];
   const weeklyBudget = computeBBWeeklyBudget({
     onCourse: opts?.onCourse,

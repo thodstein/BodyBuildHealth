@@ -7,6 +7,7 @@
  * запись ОТКЛАДЫВАЕТСЯ в `he_pl_replace_pending_v1`, чтобы не переписать план
  * под идущей тренировкой; применяется после финиша/закрытия сессии.
  */
+import { readPlanRuntimeSource, runtimeToken, writePlanRuntimeSource } from '../engines/user-program/plan-auto-advance';
 import { notifyPlRuntimeSaved, PL_RUNTIME_KEY } from './pl-runtime-events';
 
 export const PLAN_REPLACE_PENDING_KEY = 'he_pl_replace_pending_v1';
@@ -117,7 +118,14 @@ export function applyPendingPlanReplaceIfIdle(): boolean {
     const runtime = JSON.parse(raw);
     const { payload, changed } = replaceExerciseInPlanPayload(runtime, pending.fromName, pending.pick);
     if (changed > 0) {
-      localStorage.setItem(PL_RUNTIME_KEY, JSON.stringify(payload));
+      const nextRaw = JSON.stringify(payload);
+      localStorage.setItem(PL_RUNTIME_KEY, nextRaw);
+      // Замена меняет payload, но не программу/неделю: обновляем отпечаток в
+      // sidecar, иначе syncPlanWeek сочтёт план чужим и отключит авто-переход.
+      const source = readPlanRuntimeSource();
+      if (source) {
+        writePlanRuntimeSource({ ...source, token: runtimeToken(nextRaw) });
+      }
       notifyPlRuntimeSaved();
     }
     localStorage.removeItem(PLAN_REPLACE_PENDING_KEY);

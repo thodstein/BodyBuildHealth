@@ -8,18 +8,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { SET_TEMPLATES, GROUP_RU, ALL_GROUPS } from './program-types';
-import {
-  ACCENT,
-  ACCENT_LINE,
-  BTN,
-  BTN_GHOST,
-  CARD,
-  DIM,
-  DIM_STRONG,
-  IN,
-  SMALL,
-  panelStyle,
-} from './ManualUI';
+import { ACCENT, ACCENT_LINE, BTN, BTN_GHOST, CARD, DIM, DIM_STRONG, IN, SMALL, panelStyle } from './ManualUI';
 import { UI_METRICS } from './training-ui';
 import { useConfirmDialog } from './ConfirmDialog';
 import { createBlank, getReferencedCycle, userWeekToBBPlan } from '../../../engines/user-program/program-store';
@@ -888,7 +877,9 @@ export const RirWaveControl: React.FC<{
       {open && (
         <div data-testid="rir-wave-panel" style={{ ...CARD, padding: 10, borderLeft: '3px solid #a78bfa' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)', flex: 1 }}>≈ RIR-волна по неделям</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)', flex: 1 }}>
+              ≈ RIR-волна по неделям
+            </span>
             <button
               type="button"
               aria-label="Закрыть RIR-волну"
@@ -1933,9 +1924,9 @@ const BBEditor: React.FC<{
           }}
         >
           <span style={{ fontWeight: 700, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>Канон расписания:</span>{' '}
-          <span style={{ color: 'var(--warning, #f59e0b)' }}>⭐</span> — рекомендованный порядок по умолчанию (Пн → Ср → Пт → Вт → Чт →
-          Сб → Вс), поэтому 3д — Пн·Ср·Пт, 4д — Пн·Ср·Пт·Вт, 5д — Пн·Ср·Пт·Вт·Чт. Любой день 0-6 можно поставить
-          вручную.
+          <span style={{ color: 'var(--warning, #f59e0b)' }}>⭐</span> — рекомендованный порядок по умолчанию (Пн → Ср →
+          Пт → Вт → Чт → Сб → Вс), поэтому 3д — Пн·Ср·Пт, 4д — Пн·Ср·Пт·Вт, 5д — Пн·Ср·Пт·Вт·Чт. Любой день 0-6 можно
+          поставить вручную.
         </div>
       )}
       {body.weeks.length > 0 && <RirWaveControl weeks={body.weeks} level={level} onApply={setWeeks} />}
@@ -2537,7 +2528,9 @@ const BBEditor: React.FC<{
                 return (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                     <div style={{ width: 3, height: 22, borderRadius: 2, background: pc, flexShrink: 0 }} />
-                    <span style={{ fontSize: 13, fontWeight: 850, color: 'var(--text, #f8fafc)', letterSpacing: -0.15 }}>
+                    <span
+                      style={{ fontSize: 13, fontWeight: 850, color: 'var(--text, #f8fafc)', letterSpacing: -0.15 }}
+                    >
                       Неделя {w.week}
                     </span>
                     {prog > 0 && (
@@ -2972,7 +2965,9 @@ const BBEditor: React.FC<{
           <span style={{ fontSize: 18, color: '#60a5fa' }}>＋</span>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1 }}>
             <span style={{ fontSize: 12, fontWeight: 800, color: '#60a5fa' }}>Пустая неделя</span>
-            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>accumulation · 1 клик</span>
+            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
+              accumulation · 1 клик
+            </span>
           </div>
         </button>
         <button
@@ -2996,7 +2991,9 @@ const BBEditor: React.FC<{
           <span style={{ fontSize: 18, color: 'var(--accent, #00e68a)' }}>⧉</span>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1 }}>
             <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>Копия +2.5%</span>
-            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>прогрессия веса · умно</span>
+            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
+              прогрессия веса · умно
+            </span>
           </div>
         </button>
       </div>
@@ -3228,7 +3225,9 @@ const SessionListInner: React.FC<{
           >
             🗓
           </div>
-          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>Неделя пуста — 1 клик до старта</div>
+          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+            Неделя пуста — 1 клик до старта
+          </div>
           <div style={{ fontSize: 10, color: DIM, lineHeight: 1.5 }}>
             Выберите шаблон — интеллект уже учёл слабые группы и оборудование. Фиолетовые — приоритет +10%.
           </div>
@@ -3435,7 +3434,9 @@ const SessionListInner: React.FC<{
                     }}
                   >
                     {s.name || 'Без названия'}{' '}
-                    <span style={{ fontWeight: 400, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}>· {s.blocks.length} упр.</span>
+                    <span style={{ fontWeight: 400, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}>
+                      · {s.blocks.length} упр.
+                    </span>
                   </div>
                 </div>
               </div>
@@ -3600,7 +3601,9 @@ const SessionListInner: React.FC<{
                   background: 'rgba(96,165,250,0.06)',
                 }}
               >
-                <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>Копировать в:</span>
+                <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
+                  Копировать в:
+                </span>
                 {(weekTargets ?? []).map((target) => (
                   <button
                     key={target.index}
@@ -3891,8 +3894,12 @@ const SessionListInner: React.FC<{
         >
           <span style={{ fontSize: 18 }}>＋</span>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>Добавить тренировочный день</span>
-            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>пустой день — назначьте Пн–Вс и фокус</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>
+              Добавить тренировочный день
+            </span>
+            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
+              пустой день — назначьте Пн–Вс и фокус
+            </span>
           </div>
         </button>
         {atSessionLimit && (
@@ -3920,7 +3927,9 @@ const SessionListInner: React.FC<{
             >
               <span style={{ fontSize: 16 }}>{t.icon}</span>
               <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{t.label}</span>
-              <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>{t.blocks.length} упр. · готово</span>
+              <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
+                {t.blocks.length} упр. · готово
+              </span>
             </button>
           ))}
         </div>
@@ -4547,7 +4556,10 @@ const BlockList: React.FC<{
             >
               1
             </span>
-            <span className="editor-empty-exercises__title" style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+            <span
+              className="editor-empty-exercises__title"
+              style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}
+            >
               Шаг 1 — выберите группу мышц
             </span>
             <span
@@ -4568,10 +4580,10 @@ const BlockList: React.FC<{
             style={{ fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.5, marginTop: 6 }}
           >
             Выберите карточку — покажем упражнения под ваш зал, уровень и травмы.{' '}
-            <span style={{ color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}>Фиолетовые — слабые (+10%).</span> Далее:{' '}
-            <span style={{ color: 'var(--text, #f8fafc)', fontWeight: 700 }}>Шаг 2</span> — выберите упражнение,{' '}
-            <span style={{ color: 'var(--text, #f8fafc)', fontWeight: 700 }}>Шаг 3</span> — настройте подходы. Или «⚡ Заполнить пустые»
-            — весь день за 1 клик.
+            <span style={{ color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}>Фиолетовые — слабые (+10%).</span>{' '}
+            Далее: <span style={{ color: 'var(--text, #f8fafc)', fontWeight: 700 }}>Шаг 2</span> — выберите упражнение,{' '}
+            <span style={{ color: 'var(--text, #f8fafc)', fontWeight: 700 }}>Шаг 3</span> — настройте подходы. Или «⚡
+            Заполнить пустые» — весь день за 1 клик.
           </div>
           <div className="editor-card-grid">
             {(() => {
@@ -4903,7 +4915,9 @@ const BlockList: React.FC<{
             <span>УПРАЖНЕНИЯ</span>
             <span>{blocks.length} шт.</span>
             {selected.size > 0 && (
-              <span style={{ marginLeft: 8, fontSize: 10, color: 'var(--accent, #00e68a)' }}>выделено {selected.size}</span>
+              <span style={{ marginLeft: 8, fontSize: 10, color: 'var(--accent, #00e68a)' }}>
+                выделено {selected.size}
+              </span>
             )}
           </div>
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', padding: '4px 0' }}>
@@ -5677,6 +5691,7 @@ const BlockList: React.FC<{
             sets={b.sets}
             onChange={(sets) => updateBlock(bi, { sets })}
             muscle={b.muscle}
+            exerciseName={b.exerciseName}
             workMax={(loadTrainingProfile().workMax ?? {}) as Record<string, number>}
           />
 
@@ -5751,7 +5766,8 @@ const BlockList: React.FC<{
                     <span style={{ fontSize: 10, color: '#22c55e', fontWeight: 750 }}>⏱</span>
                     <span style={{ fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))' }}>
                       темп <b style={{ color: 'var(--text, #f8fafc)' }}>{spec.notation}</b> · отдых{' '}
-                      <b style={{ color: 'var(--text, #f8fafc)' }}>{rest}s</b> · TUT <b style={{ color: 'var(--text, #f8fafc)' }}>~{tut}s</b>
+                      <b style={{ color: 'var(--text, #f8fafc)' }}>{rest}s</b> · TUT{' '}
+                      <b style={{ color: 'var(--text, #f8fafc)' }}>~{tut}s</b>
                     </span>
                     <button
                       style={{
@@ -5822,7 +5838,9 @@ const BlockList: React.FC<{
                   border: '1px solid rgba(167,139,250,0.2)',
                 }}
               >
-                <span style={{ fontSize: 11, color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}>⊕ Суперсет с:</span>
+                <span style={{ fontSize: 11, color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}>
+                  ⊕ Суперсет с:
+                </span>
                 <ExerciseLabPicker
                   value={blocks.find((bl) => bl.id === b.supersetWith)?.exerciseName || ''}
                   muscle={b.muscle}
@@ -5995,7 +6013,9 @@ const BlockList: React.FC<{
           <span style={{ fontSize: 16 }}>＋</span>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.1 }}>
             <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>Упражнение</span>
-            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>база/изоляция + сеты</span>
+            <span style={{ fontSize: 10, color: 'var(--text-muted, rgba(248,250,252,0.58))' }}>
+              база/изоляция + сеты
+            </span>
           </div>
         </button>
         <button
@@ -6103,8 +6123,9 @@ const SetEditor: React.FC<{
   sets: UserSet[];
   onChange: (s: UserSet[]) => void;
   muscle?: string;
+  exerciseName?: string;
   workMax?: Record<string, number>;
-}> = ({ sets, onChange, muscle, workMax }) => {
+}> = ({ sets, onChange, muscle, exerciseName, workMax }) => {
   const { confirm } = useConfirmDialog();
   // Узкий экран (APK 412dp): строка подхода собирается в 4-колоночную сетку
   // (правила — в EDITOR_DENSITY_CSS, ProgramEditorView). Значение display дублируем
@@ -6186,7 +6207,9 @@ const SetEditor: React.FC<{
     if (!s || !velocityMs || !weight) return;
     const reps = typeof s.reps === 'number' ? s.reps : 8;
     const rir = typeof s.rir === 'number' ? s.rir : 2;
-    const res = suggestWeightFromVelocity(muscle || 'squat', velocityMs, weight, { reps, rir });
+    // VBT-профиль лифта (bench/deadlift/squat-fallback) определяется по имени упражнения,
+    // а не по мышечной группе: «chest»/«legs» всегда давали squat-профиль.
+    const res = suggestWeightFromVelocity(exerciseName || muscle || 'squat', velocityMs, weight, { reps, rir });
     if (res) {
       upd(setIdx, { weight: res.suggested, weightMode: 'velocity' });
       // Модель переведена в м/с — переключаем и видимый инпут.
@@ -6366,6 +6389,7 @@ const SetEditor: React.FC<{
                 onChange(
                   sets.map((s) => ({
                     ...s,
+                    rir: f.rir,
                     tempo: f.tempo,
                     restSec: f.restSec,
                     holdSeconds: f.holdSeconds,
@@ -7007,7 +7031,9 @@ const SetEditor: React.FC<{
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-purple, #a78bfa)' }}>📋 Шаблоны сетов</span>
+          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-purple, #a78bfa)' }}>
+            📋 Шаблоны сетов
+          </span>
           <span style={{ fontSize: 10, color: DIM }}>карточки — 1 клик применит</span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 6 }}>
@@ -7145,7 +7171,9 @@ const PLSetEditor: React.FC<{
                 style={{ ...IN, padding: '5px 7px', fontSize: 11, width: 56, minHeight: 44 }}
                 onCommit={(pct) => updSet(i, { pct })}
               />
-              {w != null && <span style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}>→ {w}кг</span>}
+              {w != null && (
+                <span style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}>→ {w}кг</span>
+              )}
               <span style={{ fontSize: 10, color: DIM }}>×</span>
               <NumericDraftInput
                 ariaLabel="Повторения"
@@ -8062,7 +8090,9 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
           gap: 6,
         }}
       >
-        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>⚡ Быстрый старт ПЛ — шаблоны дней</div>
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>
+          ⚡ Быстрый старт ПЛ — шаблоны дней
+        </div>
         <div style={{ fontSize: 10, color: DIM }}>
           Добавьте день из шаблона в первую неделю (или заполните пустые дни 1 кликом).
         </div>
@@ -8097,7 +8127,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                 ...BTN_GHOST,
                 padding: '6px 10px',
                 fontSize: 11,
-                minHeight: 36,
+                minHeight: 44,
                 borderColor: 'rgba(167,139,250,0.25)',
                 color: 'var(--accent-purple, #a78bfa)',
                 ...(firstWeekFull ? { opacity: 0.45, cursor: 'not-allowed' } : {}),
@@ -8140,7 +8170,9 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                 border: '1px dashed rgba(167,139,250,0.3)',
               }}
             >
-              <span style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}>⚡ Пустые дни — 1 клик</span>
+              <span style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', fontWeight: 700 }}>
+                ⚡ Пустые дни — 1 клик
+              </span>
               <span style={{ fontSize: 10, color: DIM, flex: '1 1 180px' }}>
                 Заполнит каждый пустой день базовым шаблоном (Присед/Жим/Тяга)
               </span>
@@ -8150,7 +8182,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                   ...BTN,
                   padding: '6px 12px',
                   fontSize: 11,
-                  minHeight: 32,
+                  minHeight: 44,
                   background: 'var(--accent-purple, #a78bfa)',
                   color: 'var(--text, #f8fafc)',
                 }}
@@ -8166,7 +8198,9 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
       {/* Слабые точки ПЛ — диагностика по движениям */}
       <div style={{ ...CARD, padding: 10, borderLeft: '2px solid #ef4444' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--danger, #ef4444)' }}>🎯 Слабые точки ПЛ-движений</div>
+          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--danger, #ef4444)' }}>
+            🎯 Слабые точки ПЛ-движений
+          </div>
           <span style={{ fontSize: 10, color: DIM }}>{weakWeek ? `→ Неделя ${weakWeek.week}` : '→ нет недель'}</span>
         </div>
         {weakWeek && weakDays.length > 0 ? (
@@ -8932,7 +8966,9 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                 >
                   <span style={{ fontSize: 14, color: 'var(--accent-purple, #a78bfa)' }}>＋</span>
                   <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-purple, #a78bfa)' }}>День</span>
-                  <span style={{ fontSize: 10, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}>Пн–Вс + фокус</span>
+                  <span style={{ fontSize: 10, color: 'var(--text-faint, rgba(248,250,252,0.48))' }}>
+                    Пн–Вс + фокус
+                  </span>
                 </button>
                 {/* Быстрое добавление упражнений из каталога в выбранный день недели */}
                 <div
@@ -9096,7 +9132,9 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                                   color: 'var(--text, #f8fafc)',
                                 }}
                               >
-                                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent, #00e68a)' }}>+ {ex.name}</span>
+                                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent, #00e68a)' }}>
+                                  + {ex.name}
+                                </span>
                                 <span style={{ fontSize: 10, color: DIM }}>
                                   {ex.type === 'compound'
                                     ? '🏋️ База'
@@ -9251,7 +9289,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                               border: '1px solid rgba(245,158,11,0.25)',
                               color: 'var(--warning, #f59e0b)',
                               fontWeight: 600,
-                              minHeight: 32,
+                              minHeight: 44,
                             }}
                           >
                             {s.exercise.name}

@@ -21,12 +21,15 @@ import { SPLIT_PATTERNS } from '../../../engines/bb/bb-split-patterns';
 import { useOriginalPrograms } from './useOriginalPrograms';
 import { buildManualLibraryPrograms } from './manual-library-sources';
 import {
+  fitHybridBbWeeksToDays,
   hybridDaySplit,
   isValidFocusGroup,
   isValidIntensityTechnique,
+  resolveHybridBbSplitPattern,
   resolveSplitPatternForPlan,
 } from './manual-plan-params';
 import { getReferencedCycle } from '../../../engines/user-program/program-store';
+import { programExerciseCount } from './program-counts';
 import { removeCheckpointsForProgram } from './checkpoints';
 import { clearHistoryFor } from './hooks/program-undo-history';
 import { cleanupEvictedPrograms, evictedNote } from './eviction-cleanup';
@@ -602,7 +605,20 @@ const ManualOnboarding: React.FC<ManualOnboardingProps> = ({
           }}
         >
           <span style={{ fontSize: 16, flexShrink: 0 }}>👋</span>
-          <span style={{ fontSize: 12.5, fontWeight: 900, color: 'var(--text, #f8fafc)', flex: '1 1 auto', minWidth: 0, lineHeight: 1.2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+          <span
+            style={{
+              fontSize: 12.5,
+              fontWeight: 900,
+              color: 'var(--text, #f8fafc)',
+              flex: '1 1 auto',
+              minWidth: 0,
+              lineHeight: 1.2,
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+            }}
+          >
             Как работает ручной конструктор
           </span>
           <span style={{ fontSize: 10, color: DIM, whiteSpace: 'nowrap', flexShrink: 0 }}>3 шага · 1 мин</span>
@@ -1205,12 +1221,12 @@ export async function buildQuickTemplateProgram(tpl: QuickTemplate, prof: Traini
       days: bbDays,
       weeks: tpl.weeks,
       prof,
-      splitPattern: resolveSplitPatternForPlan(tpl.splitPattern, bbDays, tpl.level),
+      splitPattern: resolveHybridBbSplitPattern(tpl.splitPattern, bbDays, tpl.level),
       trainingFocus: tpl.trainingFocus,
       loadStrategy: tpl.loadStrategy,
       volumeGoal: tpl.volumeGoal,
     });
-    bbWeeks = bbUserProg.bb?.weeks ?? [];
+    bbWeeks = fitHybridBbWeeksToDays(bbUserProg.bb?.weeks ?? [], bbDays);
   } catch {
     bbWeeks = [];
   }
@@ -2359,23 +2375,7 @@ export const ProgramManagerPanel: React.FC = () => {
             }
           })()
         : null;
-    const combatWeeks = dir === 'combat' ? p.combat?.weeks : undefined;
-    const totalExercises =
-      dir === 'bb' && p.bb?.weeks
-        ? p.bb.weeks.reduce((s, w) => s + w.sessions.reduce((ss, sess) => ss + sess.blocks.length, 0), 0)
-        : combatWeeks
-          ? combatWeeks.reduce(
-              (s, w) => s + (w.sessions ?? []).reduce((ss, sess) => ss + (sess.blocks?.length ?? 0), 0),
-              0,
-            )
-          : dir === 'pl' && p.pl
-            ? p.pl.schedule.length
-            : dir === 'arm' && p.arm
-              ? p.arm.weeks.reduce((s, w) => s + w.sessions.reduce((ss, sess) => ss + sess.blocks.length, 0), 0)
-              : (p.hybrid?.bbWeeks ?? []).reduce(
-                  (s, w) => s + (w.sessions ?? []).reduce((ss, sess) => ss + (sess.blocks ?? []).length, 0),
-                  0,
-                );
+    const totalExercises = programExerciseCount(p);
     const overMrv = (bbMetrics?.perMuscle ?? []).filter((m) => m.status === 'exceeding_mrv').length;
     const belowMev = (bbMetrics?.perMuscle ?? []).filter((m) => m.status === 'below_mev').length;
     return { issues, errCount, warnCount, quality, qualityThrew, bbMetrics, totalExercises, overMrv, belowMev };
@@ -2388,7 +2388,10 @@ export const ProgramManagerPanel: React.FC = () => {
     const { issues, errCount, warnCount, quality, qualityThrew, bbMetrics, totalExercises, overMrv, belowMev } =
       finalSummary;
     return (
-      <div className="manual-constructor manual-final ath-scope" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div
+        className="manual-constructor manual-final ath-scope"
+        style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+      >
         {/* Сводка программы */}
         <div style={{ ...CARD, padding: 12, borderLeft: `3px solid ${DIR_COLOR[dir]}` }}>
           <div
@@ -3164,7 +3167,11 @@ export const ProgramManagerPanel: React.FC = () => {
 
   if (programs.length === 0) {
     return (
-      <div ref={rootRef} className="manual-constructor ath-scope" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div
+        ref={rootRef}
+        className="manual-constructor ath-scope"
+        style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+      >
         <ManualStickyTop innerRef={stickyHeadRef}>
           <ManualHeader
             title="✋ Ручной конструктор"
@@ -3303,7 +3310,16 @@ export const ProgramManagerPanel: React.FC = () => {
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent, #00e68a)', flex: 1, minWidth: 0, ...ONE_LINE }}>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 800,
+                    color: 'var(--accent, #00e68a)',
+                    flex: 1,
+                    minWidth: 0,
+                    ...ONE_LINE,
+                  }}
+                >
                   🚀 Быстрый старт
                 </span>
                 <span style={{ fontSize: 10, color: DIM, whiteSpace: 'nowrap' }}>
@@ -3496,7 +3512,11 @@ export const ProgramManagerPanel: React.FC = () => {
   // bulk-selection:end
 
   return (
-    <div ref={rootRef} className="manual-constructor ath-scope" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div
+      ref={rootRef}
+      className="manual-constructor ath-scope"
+      style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+    >
       <ManualStickyTop innerRef={stickyHeadRef}>
         <ManualHeader
           title="✋ Ручной конструктор"
@@ -3582,7 +3602,16 @@ export const ProgramManagerPanel: React.FC = () => {
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-              <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent, #00e68a)', flex: 1, minWidth: 0, ...ONE_LINE }}>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 800,
+                  color: 'var(--accent, #00e68a)',
+                  flex: 1,
+                  minWidth: 0,
+                  ...ONE_LINE,
+                }}
+              >
                 🚀 Быстрый старт
               </span>
               {quickGridVisible && !hasActiveQuickFilters && (
@@ -4574,7 +4603,11 @@ export const ProgramManagerPanel: React.FC = () => {
                     style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '2px 0', fontSize: 11 }}
                   >
                     <span style={{ color: DIM_STRONG, minWidth: 50 }}>{GROUP_RU[m] ?? m}</span>
-                    <span style={{ color: 'var(--accent, #00e68a)', fontWeight: 700, minWidth: 28, textAlign: 'right' }}>{va}</span>
+                    <span
+                      style={{ color: 'var(--accent, #00e68a)', fontWeight: 700, minWidth: 28, textAlign: 'right' }}
+                    >
+                      {va}
+                    </span>
                     <span
                       style={{
                         color: delta > 0 ? '#22c55e' : delta < 0 ? '#ef4444' : DIM,
@@ -4585,7 +4618,16 @@ export const ProgramManagerPanel: React.FC = () => {
                     >
                       {delta > 0 ? '+' + delta : delta === 0 ? '0' : delta}
                     </span>
-                    <span style={{ color: 'var(--accent-purple, #a78bfa)', fontWeight: 700, minWidth: 28, textAlign: 'right' }}>{vb}</span>
+                    <span
+                      style={{
+                        color: 'var(--accent-purple, #a78bfa)',
+                        fontWeight: 700,
+                        minWidth: 28,
+                        textAlign: 'right',
+                      }}
+                    >
+                      {vb}
+                    </span>
                   </div>
                 );
               })}

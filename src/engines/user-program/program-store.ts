@@ -519,13 +519,51 @@ function hasUsableReps(reps: unknown): boolean {
   return false;
 }
 
+/** Фазы недели UserProgram (канонический набор). */
+const CANONICAL_PHASES: readonly Phase[] = ['accumulation', 'intensification', 'deload', 'peaking'];
+
+/** Номер недели: целое положительное число (1-based). */
+function isValidWeekNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
+}
+
+/** Длина микроцикла (тип CycleLength: 5-9). */
+function isValidCycleLength(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 5 && value <= 9;
+}
+
+/** Привести фазу из библиотеки/билдера к каноническому Phase (в данных встречаются 'Rest-pause', 'Адаптация' и пр.). */
+function normalizePhase(raw: unknown): Phase {
+  const value = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  const direct = CANONICAL_PHASES.find((phase) => phase === value);
+  if (direct) return direct;
+  if (/deload|разгруз|делоад/.test(value)) return 'deload';
+  if (/peak|пик/.test(value)) return 'peaking';
+  if (/intens|интенс|rest.?pause|силов/.test(value)) return 'intensification';
+  return 'accumulation';
+}
+
 function pushWeekSequenceIssues(
   issues: ValidationIssue[],
   weeks: Array<{ week?: unknown }> | undefined,
   label: string,
 ): void {
   if (!Array.isArray(weeks) || weeks.length === 0) return;
-  const numbers = weeks.map((week) => Number(week?.week));
+  for (const week of weeks) {
+    const rawWeek = week?.week;
+    // Отсутствие поля — legacy-неделя (runtime ищет её по позиции weeks[week-1]);
+    // любое присутствующее значение обязано быть целым положительным числом.
+    if (rawWeek !== undefined && !isValidWeekNumber(rawWeek)) {
+      issues.push({
+        level: 'error',
+        code: 'BAD_WEEK_NUMBER',
+        message: `${label}: номер недели должен быть целым положительным числом (сейчас ${String(rawWeek)})`,
+      });
+    }
+  }
+  // Отсутствующее поле week — legacy-неделя: при проверке последовательности
+  // считаем её номером по позиции (index + 1), иначе legacy получал ложный WEEK_NUMBERS.
+  const numbers = weeks.map((week, index) => (week?.week === undefined ? index + 1 : Number(week?.week)));
   const sequential = numbers.every((value, index) => Number.isInteger(value) && value === index + 1);
   if (sequential) return;
   const shown = weeks
@@ -671,6 +709,14 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
   if (meta.weeks < 1 || meta.weeks > 52) {
     issues.push({ level: 'error', code: 'BAD_WEEKS', message: `Недель должно быть от 1 до 52 (сейчас ${meta.weeks})` });
   }
+  const metaCycleLength = (meta as { cycleLength?: unknown }).cycleLength;
+  if (metaCycleLength !== undefined && !isValidCycleLength(metaCycleLength)) {
+    issues.push({
+      level: 'error',
+      code: 'BAD_CYCLE_LENGTH',
+      message: `cycleLength должен быть целым числом 5-9 (сейчас ${String(metaCycleLength)})`,
+    });
+  }
 
   // 2. Проверка ББ — пик по неделям (не сумма всех недель)
   if (dir === 'bb' && program.bb) {
@@ -788,14 +834,6 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
         level: 'info',
         code: 'DAYS_MISMATCH',
         message: `meta.daysPerWeek=${meta.daysPerWeek}, но в неделе ${ruCount(bb.weeks[0].sessions.length, RU_SESSIONS)}. Нажмите «Дней/нед» чтобы синхронизировать.`,
-      });
-    }
-    // cycleLength 5-9
-    if ((meta as any).cycleLength && ![5, 6, 7, 8, 9].includes((meta as any).cycleLength)) {
-      issues.push({
-        level: 'warning',
-        code: 'BAD_CYCLE_LENGTH',
-        message: `cycleLength должен быть 5-9 (сейчас ${(meta as any).cycleLength})`,
       });
     }
   }
@@ -1010,6 +1048,7 @@ function hasUserProgramShape(value: unknown): value is UserProgram {
   if (!['bb', 'pl', 'hybrid', 'arm', 'combat'].includes(meta.direction)) return false;
   if (!Number.isInteger(meta.daysPerWeek) || meta.daysPerWeek < 1 || meta.daysPerWeek > 7) return false;
   if (!Number.isInteger(meta.weeks) || meta.weeks < 1 || meta.weeks > 52) return false;
+  if (meta.cycleLength !== undefined && !isValidCycleLength(meta.cycleLength)) return false;
   if (meta.direction === 'combat') {
     return (
       !!candidate.combat &&
@@ -1017,6 +1056,7 @@ function hasUserProgramShape(value: unknown): value is UserProgram {
       candidate.combat.weeks.every(
         (week) =>
           !!week &&
+          (week.week === undefined || isValidWeekNumber(week.week)) &&
           Array.isArray(week.sessions) &&
           new Set(week.sessions.map((session) => session?.id)).size === week.sessions.length &&
           week.sessions.every(
@@ -1043,6 +1083,7 @@ function hasUserProgramShape(value: unknown): value is UserProgram {
       candidate.arm.weeks.every(
         (week) =>
           !!week &&
+          (week.week === undefined || isValidWeekNumber(week.week)) &&
           Array.isArray(week.sessions) &&
           new Set(week.sessions.map((session) => session?.id)).size === week.sessions.length &&
           week.sessions.every(
@@ -1069,6 +1110,7 @@ function hasUserProgramShape(value: unknown): value is UserProgram {
       candidate.bb.weeks.every(
         (week) =>
           !!week &&
+          (week.week === undefined || isValidWeekNumber(week.week)) &&
           Array.isArray(week.sessions) &&
           new Set(week.sessions.map((session) => session?.id)).size === week.sessions.length &&
           week.sessions.every(
@@ -1127,6 +1169,7 @@ function hasUserProgramShape(value: unknown): value is UserProgram {
     candidate.hybrid.bbWeeks.every(
       (week) =>
         !!week &&
+        (week.week === undefined || isValidWeekNumber(week.week)) &&
         Array.isArray(week.sessions) &&
         new Set(week.sessions.map((session) => session?.id)).size === week.sessions.length &&
         week.sessions.every(
@@ -1396,9 +1439,9 @@ function libraryReps(raw: unknown): number | string {
 export function cloneFromLibrary(program: FullProgram): UserProgram {
   const sourceWeeks = Array.isArray(program.weeks) ? program.weeks : [];
   const declaredWeeks = Math.trunc(Number(program.durationWeeks));
-  const targetWeeks = Math.max(
-    sourceWeeks.length,
-    Number.isFinite(declaredWeeks) && declaredWeeks > 0 ? Math.min(52, declaredWeeks) : 0,
+  const targetWeeks = Math.min(
+    52,
+    Math.max(sourceWeeks.length, Number.isFinite(declaredWeeks) && declaredWeeks > 0 ? declaredWeeks : 0),
   );
   const weeks: UserWeek[] = [];
   for (let index = 0; index < targetWeeks; index += 1) {
@@ -1408,6 +1451,17 @@ export function cloneFromLibrary(program: FullProgram): UserProgram {
     // только неделя 1 при durationWeeks 8/12); номера недель — 1..N подряд.
     weeks.push(weekFromLibrary(template, index, index + 1));
   }
+  if (weeks.length === 0) {
+    // Источник без описанных недель (например, ещё не распарсенный исходный файл):
+    // отдаём сохраняемый скелет из одной пустой недели, а не meta.weeks=0.
+    weeks.push({ week: 1, phase: 'accumulation', deload: false, sessions: [] });
+  }
+  // Дней в неделю — по числу сессий первой недели с днями (rest-дни остаются
+  // пустыми сессиями); clamp 1..7 — валидатор не принимает 8/9.
+  const sessionDays = weeks.find((w) => w.sessions.length > 0)?.sessions.length;
+  const declaredDays = Number(program.daysPerWeek);
+  const fallbackDays = Number.isFinite(declaredDays) && declaredDays > 0 ? Math.round(declaredDays) : 1;
+  const daysPerWeek = Math.max(1, Math.min(7, sessionDays ?? fallbackDays));
   const microcycle = microcycleFromLibrary(program);
   const body: BBProgramBody = {
     direction: 'bb',
@@ -1422,7 +1476,7 @@ export function cloneFromLibrary(program: FullProgram): UserProgram {
     author: program.author,
     goal: program.goal,
     level: program.level,
-    daysPerWeek: program.daysPerWeek,
+    daysPerWeek,
     weeks: weeks.length,
     direction: 'bb',
     source: 'cloned_library',
@@ -1433,11 +1487,12 @@ export function cloneFromLibrary(program: FullProgram): UserProgram {
 }
 
 function weekFromLibrary(w: ProgramWeek, wi: number, weekNumber?: number): UserWeek {
-  const phase = (w.phase as Phase) ?? 'accumulation';
+  const phase = normalizePhase(w.phase);
   return {
     week: weekNumber ?? w.week ?? wi + 1,
     phase,
-    deload: !!w.deload,
+    deload: !!w.deload || phase === 'deload',
+    // Rest-дни сохраняем пустыми сессиями: длина недели равна исходному циклу.
     sessions: (w.days ?? []).map((d, di) => sessionFromLibrary(d, di)),
   };
 }
@@ -1447,17 +1502,25 @@ function sessionFromLibrary(d: ProgramDay, di: number): UserSession {
     id: newId('ses'),
     name: d.name ?? `День ${d.day ?? di + 1}`,
     focus: d.focus ?? '',
-    blocks: (d.exercises ?? []).map((e, ei) => blockFromLibrary(e, ei, d)),
+    blocks: (d.exercises ?? [])
+      .map((e, ei) => blockFromLibrary(e, ei, d))
+      .filter((block): block is UserBlock => block !== null),
     warmup: d.warmup,
     cooldown: d.cooldown,
   };
 }
 
-function blockFromLibrary(e: ProgramDay['exercises'][number], ei: number, day?: ProgramDay): UserBlock {
+function blockFromLibrary(e: ProgramDay['exercises'][number], ei: number, day?: ProgramDay): UserBlock | null {
+  const setCount = typeof e.sets === 'number' && Number.isFinite(e.sets) ? Math.trunc(e.sets) : 0;
+  // Rest-день/служебная строка с sets:0 — не блок (иначе BLOCK_EMPTY_SETS).
+  if (setCount <= 0) return null;
   const reps = libraryReps(e.reps);
-  const sets: UserSet[] = Array.from({ length: e.sets ?? 0 }, () => ({
+  // RIR в библиотеке встречается вне шкалы 0-5 (кардио/мобилити 6-7) — clamp к канону.
+  const rawRir = typeof e.rir === 'number' && Number.isFinite(e.rir) ? e.rir : 2;
+  const rir = Math.max(0, Math.min(5, rawRir));
+  const sets: UserSet[] = Array.from({ length: setCount }, () => ({
     reps,
-    rir: e.rir ?? 2,
+    rir,
     restSec: e.restSec,
     note: e.notes,
   }));
@@ -1636,12 +1699,17 @@ function phaseFromWeek(week: number, totalWeeks: number): Phase {
 function weekFromBuild(w: BBWeek, totalWeeks: number, original?: FullProgram): UserWeek {
   // Приоритет: originalProgram.weeks[w.week - 1] (если есть) — точные phase/deload.
   const origWeek = original?.weeks?.[w.week - 1];
-  const phase: Phase = (origWeek?.phase as Phase) ?? phaseFromWeek(w.week, totalWeeks);
-  const deload = origWeek ? !!origWeek.deload : Boolean(w.deload || w.phase === 'deload');
+  const phase: Phase = origWeek ? normalizePhase(origWeek.phase) : phaseFromWeek(w.week, totalWeeks);
+  const deload = origWeek
+    ? Boolean(origWeek.deload) || normalizePhase(origWeek.phase) === 'deload'
+    : Boolean(w.deload || w.phase === 'deload');
   return {
     week: w.week,
     phase,
     deload,
+    // Билдер уже снизил объём делод-недели (ramp 0.6 × phaseVol): помечаем протокол
+    // применённым, чтобы applyPhaseModulation не резал подходы/RIR второй раз.
+    ...(deload ? { deloadApplied: true } : {}),
     sessions: (w.sessions ?? []).map((s, si) => sessionFromBuild(s, si)),
   };
 }

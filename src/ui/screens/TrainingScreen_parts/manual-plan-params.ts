@@ -4,6 +4,7 @@
  */
 import { SPLIT_PATTERNS, type SplitPattern } from '../../../engines/bb/bb-split-patterns';
 import { INTENSITY_TECHNIQUES, type IntensityTechnique } from '../../../engines/bb/bb-autocoach.engine';
+import type { UserProgram, UserWeek } from '../../../engines/user-program/user-program.types';
 
 const INTENSITY_TECHNIQUE_IDS = Object.keys(INTENSITY_TECHNIQUES) as IntensityTechnique[];
 
@@ -26,6 +27,27 @@ export function hybridDaySplit(days: number): { plDays: number; bbDays: number }
   // Сумма ПЛ- и ББ-дней не должна превышать 7 тренировок в неделю (d=6 давало 4+4=8).
   const bbDays = Math.max(1, Math.min(d - 2, 7 - plDays));
   return { plDays, bbDays };
+}
+
+/**
+ * Фактическое число ББ-дней hybrid-программы: сессии сохранённой ББ-части
+ * (`hybrid.bbWeeks`, максимум по неделям), а при пустых `bbWeeks` —
+ * `hybridDaySplit(days).bbDays`. У hybrid `meta.daysPerWeek` — суммарные
+ * ПЛ+ББ дни, поэтому как basis сплита/авто-заполнения не годится.
+ */
+export function hybridBbDays(program: Pick<UserProgram, 'meta' | 'hybrid'>, fallbackDays?: number): number {
+  const weeks = Array.isArray(program.hybrid?.bbWeeks) ? program.hybrid.bbWeeks : [];
+  let maxSessions = 0;
+  for (const week of weeks) {
+    const count = Array.isArray(week?.sessions) ? week.sessions.length : 0;
+    if (count > maxSessions) maxSessions = count;
+  }
+  if (maxSessions > 0) return maxSessions;
+  const days =
+    typeof fallbackDays === 'number' && Number.isFinite(fallbackDays) && fallbackDays > 0
+      ? fallbackDays
+      : Number(program.meta?.daysPerWeek) || 4;
+  return hybridDaySplit(days).bbDays;
 }
 
 /** Паттерн сплита с таким id существует и совместим с числом дней (и уровнем, если задан). */
@@ -58,6 +80,42 @@ export function resolveSplitPatternForPlan(
   const id = splitPattern ? String(splitPattern) : '';
   if (!id) return undefined;
   return isSplitPatternCompatible(id, daysPerWeek, level) ? id : undefined;
+}
+
+/**
+ * Сплит ББ-части hybrid: явный совместимый splitPattern, иначе (когда сплит не
+ * выбран) — совместимый паттерн с ровно `bbDays` сессиями, чтобы ББ-билдер не
+ * подменил запрошенные дни (для days=2 селектор выбирал 3-дневный сплит).
+ * Явный несовместимый паттерн по-прежнему отбрасывается (авто-подбор движка).
+ */
+export function resolveHybridBbSplitPattern(
+  splitPattern: string | undefined | null,
+  bbDays: number,
+  level?: string,
+): string | undefined {
+  const raw = splitPattern ? String(splitPattern).trim() : '';
+  const explicit = resolveSplitPatternForPlan(raw, bbDays, level);
+  if (explicit) return explicit;
+  if (raw) return undefined;
+  const compat = (SPLIT_PATTERNS as SplitPattern[]).filter(
+    (p) =>
+      p.direction !== 'strength' && p.sessionsPerRotation === bbDays && isSplitPatternCompatible(p.id, bbDays, level),
+  );
+  if (compat.length === 0) return undefined;
+  // FullBody предпочтителен: день покрывает всё тело (важно при усечении до ББ-дней).
+  return (compat.find((p) => /fullbody/i.test(p.id)) ?? compat[0]).id;
+}
+
+/**
+ * Привести недели ББ-части hybrid к числу ББ-дней: ББ-билдер может вернуть
+ * сплит шире запрошенного (для 1 ББ-дня подходящего паттерна нет).
+ */
+export function fitHybridBbWeeksToDays(weeks: UserWeek[], bbDays: number): UserWeek[] {
+  const limit = Math.max(1, Math.min(7, Math.round(bbDays) || 1));
+  return weeks.map((week) => {
+    const sessions = Array.isArray(week.sessions) ? week.sessions : [];
+    return sessions.length > limit ? { ...week, sessions: sessions.slice(0, limit) } : week;
+  });
 }
 
 /** Whitelist техник интенсивности: только id из канонического реестра движка. */

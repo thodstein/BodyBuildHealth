@@ -5,7 +5,7 @@
  * экспорт одного микроцикла, защита от формул (csvEscape), per-set details (kg/pct/velocity, tempo, superset).
  */
 
-import type { Phase, PLWeek, UserProgram, UserWeek } from '../user-program/user-program.types';
+import type { Phase, PLWeek, UserProgram, UserSet, UserWeek } from '../user-program/user-program.types';
 import { getReferencedCycle } from '../user-program/program-store';
 import { getCycleById } from '../../data/lms-cycles/lms-cycle-index';
 import { lmsCycleToSchedule, expandCycleWeeks, lmsDefaultDayOfWeek } from '../lms/lms-to-pl';
@@ -126,8 +126,12 @@ function effectiveSetTechniques(set: { technique?: unknown; techniques?: unknown
   return out;
 }
 
-function escHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function escHtml(s: unknown): string {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 /** %1RM до 2 знаков: 0.725 → 72.5, а не 73 (округление до целого теряло волны 72.5/77.5). */
@@ -242,11 +246,16 @@ function hybridMergedUserWeeks(program: UserProgram): UserWeek[] {
   const cycle = getCycleById(cycleId);
   if (!cycle) return bbWeeks;
   // available-канон: meta.weeks доверяем только в пределах раскладки цикла;
-  // явный weeksOverride не клампим к раскладке (только общий потолок 1..52).
+  // явный weeksOverride (>0, finite) не клампим к раскладке (round, потолок 1..52),
+  // 0/NaN/отрицательный — fallback, как в program-runtime/program-counts.
   const available = expandCycleWeeks(cycle).length;
   const declared = Math.max(1, cycle.meta.weeks || program.meta.weeks || 4);
   const fallback = available > 0 ? Math.min(declared, available) : declared;
-  const totalWeeks = Math.max(1, Math.min(52, hybrid.weeksOverride ?? fallback));
+  const override = hybrid.weeksOverride;
+  const totalWeeks =
+    typeof override === 'number' && Number.isFinite(override) && override > 0
+      ? Math.max(1, Math.min(52, Math.round(override)))
+      : Math.max(1, Math.min(52, fallback));
   const wm = hybrid.workMax;
   // hybrid.workMax называет становую «deadlift», lmsCycleToSchedule ждёт «dead».
   const plWeeks = lmsCycleUserWeeks(
@@ -303,6 +312,46 @@ function tableWeeks(program: UserProgram): UserWeek[] {
 function customPlWeeks(program: UserProgram): PLWeek[] {
   if (program.pl?.sourceCycleId && getReferencedCycle(program)) return [];
   return program.pl?.customWeeks ?? [];
+}
+
+const PL_LIFT_TO_MUSCLE: Record<string, string> = { squat: 'legs', bench: 'chest', dead: 'back' };
+
+/** Custom-ПЛ недели → UserWeek[] для JSON тренеру: дни → сессии, упражнения → блоки,
+ *  `PLSet.sets` разворачивается в N UserSet (как в CSV-импорте и неделях LMS-цикла). */
+function customPlUserWeeks(weeks: PLWeek[]): UserWeek[] {
+  return weeks.map((w) => ({
+    week: w.week,
+    phase: w.phase,
+    deload: w.deload,
+    ...(w.deloadApplied !== undefined ? { deloadApplied: w.deloadApplied } : {}),
+    sessions: (w.days ?? []).map((d, di) => ({
+      id: `pl-w${w.week}-d${di}`,
+      name: d.name,
+      focus: '',
+      ...(typeof d.dayOfWeek === 'number' ? { dayOfWeek: d.dayOfWeek } : {}),
+      blocks: (d.exercises ?? []).map((e, ei) => {
+        const lift = (e.lift || '').toLowerCase();
+        const sets: UserSet[] = (e.sets ?? []).flatMap((st) => {
+          const count = Math.max(1, Math.trunc(Number(st?.sets)) || 1);
+          return Array.from({ length: count }, () => {
+            const set: UserSet = { reps: st.reps };
+            if (typeof st.rir === 'number' && Number.isFinite(st.rir)) set.rir = st.rir;
+            if (typeof st.pct === 'number' && Number.isFinite(st.pct) && st.pct > 0) set.pctOf1RM = st.pct;
+            return set;
+          });
+        });
+        return {
+          id: `pl-w${w.week}-d${di}-b${ei}`,
+          type: 'compound' as const,
+          role: 'primary' as const,
+          exerciseName: e.name || e.lift,
+          muscle: e.muscle || PL_LIFT_TO_MUSCLE[lift] || e.lift || 'other',
+          sets,
+          ...(typeof e.note === 'string' && e.note.trim() ? { note: e.note, comment: e.note } : {}),
+        };
+      }),
+    })),
+  }));
 }
 
 /**
@@ -417,8 +466,11 @@ function bbTableRows(weeks: UserWeek[]): TableRow[] {
       for (const b of s.blocks) {
         if (!b.exerciseName) continue;
         for (const st of b.sets) {
-          const pct = typeof (st as any).pctOf1RM === 'number' ? pctToPercent((st as any).pctOf1RM) : '';
-          const vel = typeof (st as any).velocityMs === 'number' ? (st as any).velocityMs : '';
+          // 0/нечисло = «не задано»: пустая ячейка, иначе импорт отвергал экспорт (0 вне 1–150 / > 0).
+          const rawPct = (st as any).pctOf1RM;
+          const pct = typeof rawPct === 'number' && Number.isFinite(rawPct) && rawPct > 0 ? pctToPercent(rawPct) : '';
+          const rawVel = (st as any).velocityMs;
+          const vel = typeof rawVel === 'number' && Number.isFinite(rawVel) && rawVel > 0 ? rawVel : '';
           const hold =
             typeof st.holdSeconds === 'number' && Number.isFinite(st.holdSeconds) && st.holdSeconds > 0
               ? st.holdSeconds
@@ -486,7 +538,7 @@ function plTableRows(weeks: PLWeek[], opts?: { week?: number }): TableRow[] {
             reps: st.reps,
             rir: st.rir ?? '',
             weight: '',
-            pct: typeof st.pct === 'number' ? pctToPercent(st.pct) : '',
+            pct: typeof st.pct === 'number' && Number.isFinite(st.pct) && st.pct > 0 ? pctToPercent(st.pct) : '',
             velocity: '',
             tempo: '',
             rest: '',
@@ -640,10 +692,12 @@ export function buildProgramJsonForCoach(program: UserProgram, level?: string): 
   } catch {
     /* ignore */
   }
+  const tableWeeksForJson = exportTableWeeks(program);
   const payload = {
     meta: program.meta,
-    /** Развёрнутые недели любого направления (bb/arm/combat/PL LMS/hybrid merged). */
-    weeks: exportTableWeeks(program),
+    /** Развёрнутые недели любого направления (bb/arm/combat/PL LMS/hybrid merged)
+     *  + fallback custom-PL (CSV/XLSX/HTML печатают его через plTableRows). */
+    weeks: tableWeeksForJson.length > 0 ? tableWeeksForJson : customPlUserWeeks(customPlWeeks(program)),
     bb: program.bb
       ? { weeks: program.bb.weeks, progression: program.bb.progression, constraints: program.bb.constraints }
       : undefined,
@@ -694,7 +748,7 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
         const lm = useCalibration ? manualLandmarksFor(lvl, m, cal) : getVolumeLandmarks(lvl, m);
         const peak = Math.round(ana.peakEffective[m] || 0);
         const status = lm ? (peak > lm.mrv ? '🔴' : peak >= lm.mav ? '🟡' : peak >= lm.mev ? '🟢' : '🔵') : '';
-        return `<tr><td>${escHtml(MUSCLE_LABEL_RU[m] ?? m)}</td><td>${peak}</td><td>${lm ? `${lm.mev}/${lm.mav}/${lm.mrv}` : '-'}</td><td>${status}</td></tr>`;
+        return `<tr><td>${escHtml(MUSCLE_LABEL_RU[m] ?? m)}</td><td>${escHtml(String(peak))}</td><td>${escHtml(lm ? `${lm.mev}/${lm.mav}/${lm.mrv}` : '-')}</td><td>${escHtml(status)}</td></tr>`;
       })
       .join('');
   } catch {
@@ -721,9 +775,14 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
               const setsStr = b.sets
                 .map((st) => {
                   const wStr = typeof st.weight === 'number' ? `${st.weight}кг` : '';
+                  const rawPct = (st as any).pctOf1RM;
                   const pctStr =
-                    typeof (st as any).pctOf1RM === 'number' ? ` ${pctToPercent((st as any).pctOf1RM)}%` : '';
-                  const velStr = typeof (st as any).velocityMs === 'number' ? ` ${(st as any).velocityMs}м/с` : '';
+                    typeof rawPct === 'number' && Number.isFinite(rawPct) && rawPct > 0
+                      ? ` ${pctToPercent(rawPct)}%`
+                      : '';
+                  const rawVel = (st as any).velocityMs;
+                  const velStr =
+                    typeof rawVel === 'number' && Number.isFinite(rawVel) && rawVel > 0 ? ` ${rawVel}м/с` : '';
                   const tech = effectiveSetTechniques(st as any);
                   const techStr = tech.length ? ` [${tech.join(', ')}]` : '';
                   const holdSec = Number((st as any).holdSeconds);
@@ -748,7 +807,7 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
         })
         .join('');
       return `<section style="margin-bottom:18px;border:1px solid #e5e7eb;border-radius:8px;padding:12px">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="background:${bg};color:#fff;padding:4px 8px;border-radius:6px;font-size:12px">${escHtml(w.phase)}</span><strong>Неделя ${w.week}</strong>${deloadBadge} ${w.note ? `<span style="color:#6b7280;font-size:12px">${escHtml(w.note)}</span>` : ''}</div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="background:${bg};color:#fff;padding:4px 8px;border-radius:6px;font-size:12px">${escHtml(w.phase)}</span><strong>Неделя ${escHtml(String(w.week))}</strong>${deloadBadge} ${w.note ? `<span style="color:#6b7280;font-size:12px">${escHtml(w.note)}</span>` : ''}</div>
       ${sessHtml}
     </section>`;
     })
@@ -765,7 +824,13 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
                 const exHtml = d.exercises
                   .map((e) => {
                     const setsHtml = e.sets
-                      .map((s) => `${s.sets}×${s.reps} @${pctToPercent(s.pct)}% RIR${s.rir ?? ''}`)
+                      .map((s) => {
+                        const pctStr =
+                          typeof s.pct === 'number' && Number.isFinite(s.pct) && s.pct > 0
+                            ? ` @${pctToPercent(s.pct)}%`
+                            : '';
+                        return `${s.sets}×${s.reps}${pctStr} RIR${s.rir ?? ''}`;
+                      })
                       .join(' | ');
                     return `<tr><td>${escHtml(e.name)}</td><td>${escHtml(e.lift)}</td><td>${escHtml(setsHtml)}</td></tr>`;
                   })
@@ -773,7 +838,7 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
                 return `<h4>${escHtml(d.name)}</h4><table border="1" cellpadding="4" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#f9fafb"><th>Упражнение</th><th>Тип</th><th>Схема</th></tr></thead><tbody>${exHtml}</tbody></table>`;
               })
               .join('');
-            return `<section style="margin-bottom:18px;border:1px solid #e5e7eb;border-radius:8px;padding:12px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><strong>Неделя ${exportWeek}</strong> <span style="background:#6b7280;color:#fff;padding:4px 8px;border-radius:6px;font-size:12px">${escHtml(w.phase)}</span></div>${daysHtml}</section>`;
+            return `<section style="margin-bottom:18px;border:1px solid #e5e7eb;border-radius:8px;padding:12px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><strong>Неделя ${escHtml(String(exportWeek))}</strong> <span style="background:#6b7280;color:#fff;padding:4px 8px;border-radius:6px;font-size:12px">${escHtml(w.phase)}</span></div>${daysHtml}</section>`;
           })
           .join('')
       : '';
@@ -792,7 +857,7 @@ export function buildProgramPrintHtmlFile(program: UserProgram, level?: string, 
     @media print{body{padding:0} section{break-inside:avoid}}
     </style></head><body>
     <h1>${title}</h1>
-    <div class="meta">${escHtml(program.meta.goal)} · ${escHtml(program.meta.level)} · ${program.meta.daysPerWeek}д/нед · ${program.meta.weeks}нед · ${escHtml(program.meta.direction)} ${program.meta.cycleLength ? `· cycle ${program.meta.cycleLength}д` : ''} ${specializationList.length ? `· спец ${escHtml(specializationList.join(','))}` : ''}</div>
+    <div class="meta">${escHtml(program.meta.goal)} · ${escHtml(program.meta.level)} · ${escHtml(String(program.meta.daysPerWeek))}д/нед · ${escHtml(String(program.meta.weeks))}нед · ${escHtml(program.meta.direction)} ${program.meta.cycleLength ? `· cycle ${escHtml(String(program.meta.cycleLength))}д` : ''} ${specializationList.length ? `· спец ${escHtml(specializationList.join(','))}` : ''}</div>
     ${metaParams.length ? `<div class="meta">${escHtml(metaParams.join(' · '))}</div>` : ''}
     ${metaNotes}
     ${volRows ? `<h3>Сводка объёма (effective, пик/нед)</h3><table border="1" cellpadding="4" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:#f9fafb"><th>Мышца</th><th>Пик</th><th>MEV/MAV/MRV</th><th></th></tr></thead><tbody>${volRows}</tbody></table>` : ''}

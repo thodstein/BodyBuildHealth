@@ -14,9 +14,11 @@ import { localIsoDate } from '../../../core/local-date';
 import type { TrainingProfile } from './training-profile';
 import { getStrengthLmsCycles, pickPlCycleForAutoFill, pickStrengthLmsCycle } from './manual-library-sources';
 import {
+  fitHybridBbWeeksToDays,
+  hybridBbDays,
   hybridDaySplit,
   isValidIntensityTechnique,
-  resolveSplitPatternForPlan,
+  resolveHybridBbSplitPattern,
   trainingDayForIndex,
 } from './manual-plan-params';
 
@@ -446,6 +448,8 @@ function applyHybridDraft(
 ): boolean {
   const { program, prof, update, showToast } = ctx;
   if (!program.hybrid) return false;
+  const plDays = foundCycle ? foundCycle.meta.sessionsPerWeek : 0;
+  const weeksOverride = bbWeeks.length > 0 ? bbWeeks.length : undefined;
   update({
     hybrid: {
       ...program.hybrid,
@@ -454,8 +458,15 @@ function applyHybridDraft(
         sessionIndices: foundCycle ? Array.from({ length: foundCycle.meta.sessionsPerWeek }, (_, i) => i) : [],
       },
       bbWeeks,
-      ...(bbWeeks.length > 0 ? { weeksOverride: bbWeeks.length } : {}),
+      ...(weeksOverride !== undefined ? { weeksOverride } : {}),
       workMax: { squat: prof.pmSquat ?? 120, bench: prof.pmBench ?? 100, deadlift: prof.pmDead ?? 140 },
+    },
+    // Синк meta с фактическими днями: всего = ПЛ-сессии цикла + ББ-дни
+    // (как в шаблоне и шапке редактора), недели — при weeksOverride.
+    meta: {
+      ...program.meta,
+      daysPerWeek: Math.max(1, Math.min(7, plDays + bbDays)),
+      ...(weeksOverride !== undefined ? { weeks: weeksOverride } : {}),
     },
   });
   if (foundCycle) showToast('⚡ Hybrid: ПЛ=' + foundCycle.meta.title + ' + ББ=' + bbDays + 'д/нед');
@@ -483,8 +494,9 @@ function hybridBBOptions(ctx: AutoFillCtx, bbDays: number): BBUserProgramOptions
     days: bbDays,
     weeks: Math.max(1, meta.weeks || 4),
     prof,
-    // Несовместимый с днями сплит не передаём — иначе движок молча меняет дни.
-    splitPattern: resolveSplitPatternForPlan(meta.splitPattern, bbDays, meta.level),
+    // Несовместимый с днями сплит не передаём — иначе движок молча меняет дни;
+    // при пустом выборе сплит подбирается ровно под ББ-дни (не шире).
+    splitPattern: resolveHybridBbSplitPattern(meta.splitPattern, bbDays, meta.level),
     trainingFocus: meta.trainingFocus,
     loadStrategy: normalizeLoadStrategy(meta.loadStrategy),
     volumeGoal: meta.volumeGoal,
@@ -498,16 +510,28 @@ function hybridBBOptions(ctx: AutoFillCtx, bbDays: number): BBUserProgramOptions
   };
 }
 
+/**
+ * Дни hybrid-части для авто-заполнения: ББ — фактическая ББ-часть сохранённой
+ * программы (bbWeeks), ПЛ — сохранённые sessionIndices цикла. Иначе после
+ * powerbuilder-шаблона (meta.daysPerWeek = ПЛ+ББ = 6) hybridDaySplit(6) давал
+ * 3 ББ-дня вместо 2 и раздувал неделю до 7 тренировок.
+ */
+function hybridDraftDays(program: UserProgram, days: number): { plDays: number; bbDays: number } {
+  const savedPlDays = program.hybrid?.plRef?.sessionIndices?.length ?? 0;
+  const plDays = savedPlDays > 0 ? savedPlDays : hybridDaySplit(days).plDays;
+  return { plDays, bbDays: hybridBbDays(program, days) };
+}
+
 /** Hybrid direction: PL from LMS + BB from bb-builder. */
 export function autoFillHybridDraft(ctx: AutoFillCtx): boolean {
   const { program, days } = ctx;
   if (!program.hybrid) return false;
-  const { plDays, bbDays } = hybridDaySplit(days);
+  const { plDays, bbDays } = hybridDraftDays(program, days);
   const foundCycle = pickStrengthLmsCycle(program.meta.level, plDays, program.meta.weeks || undefined);
   let bbWeeks: UserWeek[] = [];
   try {
     const bbUserProg = buildBBUserProgramFromProfile(hybridBBOptions(ctx, bbDays));
-    bbWeeks = bbUserProg.bb?.weeks ?? [];
+    bbWeeks = fitHybridBbWeeksToDays(bbUserProg.bb?.weeks ?? [], bbDays);
   } catch {
     bbWeeks = [];
   }
@@ -518,12 +542,12 @@ export function autoFillHybridDraft(ctx: AutoFillCtx): boolean {
 export async function autoFillHybridDraftAsync(ctx: AutoFillCtx): Promise<boolean> {
   const { program, days } = ctx;
   if (!program.hybrid) return false;
-  const { plDays, bbDays } = hybridDaySplit(days);
+  const { plDays, bbDays } = hybridDraftDays(program, days);
   const foundCycle = pickStrengthLmsCycle(program.meta.level, plDays, program.meta.weeks || undefined);
   let bbWeeks: UserWeek[] = [];
   try {
     const bbUserProg = await buildBBUserProgramFromProfileAsync(hybridBBOptions(ctx, bbDays));
-    bbWeeks = bbUserProg.bb?.weeks ?? [];
+    bbWeeks = fitHybridBbWeeksToDays(bbUserProg.bb?.weeks ?? [], bbDays);
   } catch {
     bbWeeks = [];
   }

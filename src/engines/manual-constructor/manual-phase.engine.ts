@@ -80,9 +80,9 @@ export function applyPhaseModulation(
               : rir,
           ),
         );
-        // Делод-неделя всегда несёт RIR протокола (+2) — и при первом применении, и
-        // при повторном вызове «Фазы» (иначе второй вызов откатывал RIR 5 → 3).
-        const setRir = deloadFlag ? Math.min(5, rirAdj + 2) : rirAdj;
+        // Делод-протокол (RIR +2) — только при первом применении; если неделя уже
+        // помечена deloadApplied (билдер/повторный вызов «Фазы»), RIR сетов сохраняем.
+        const deloadProtocolRir = deloadFlag && !deloadAlreadyApplied ? Math.min(5, rirAdj + 2) : rirAdj;
         // per-exercise tempo override (из bb-tempo-rest) / существующий tempoSpec блока.
         const blockTempo = typeof b.tempoSpec === 'string' && b.tempoSpec.trim() ? b.tempoSpec : phaseTempo;
         // warmup пирамида для compound тяж
@@ -101,9 +101,11 @@ export function applyPhaseModulation(
           const explicitRest = typeof st.restSec === 'number' && Number.isFinite(st.restSec) ? st.restSec : undefined;
           const compoundDefaultRest = b.character === 'тяж' ? 180 : b.character === 'памп' ? 60 : 120;
           const restSec = explicitRest ?? (isCompound ? Math.max(90, compoundDefaultRest) : 90);
+          const preservedDeloadRir =
+            deloadFlag && deloadAlreadyApplied && typeof st.rir === 'number' ? st.rir : deloadProtocolRir;
           return {
             ...st,
-            rir: setRir,
+            rir: preservedDeloadRir,
             tempo: setTempo,
             reps: nextReps,
             restSec,

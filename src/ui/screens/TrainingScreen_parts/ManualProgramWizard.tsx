@@ -20,6 +20,7 @@ import {
   isSplitPatternCompatible,
   isValidFocusGroup,
   isValidIntensityTechnique,
+  resolveHybridBbSplitPattern,
   resolveSplitPatternForPlan,
   splitOptionsFor,
 } from './manual-plan-params';
@@ -288,7 +289,12 @@ export const ManualProgramWizard: React.FC<Props> = ({
         // уровнем не уходит в движок (иначе движок молча меняет дни).
         // Spread через any: поля расширяет D1 в BBUserProgramOptions (auto-fill-draft.ts).
         const bbExtras: Record<string, unknown> = {};
-        const safeSplit = resolveSplitPatternForPlan(splitPattern, bbDaysOrDays, level);
+        // Превью hybrid идёт тем же подбором сплита, что и авто-заполнение (ровно bbDays),
+        // иначе для 2 ББ-дней превью показывало 3-дневный сплит.
+        const safeSplit =
+          direction === 'hybrid'
+            ? resolveHybridBbSplitPattern(splitPattern, bbDaysOrDays, level)
+            : resolveSplitPatternForPlan(splitPattern, bbDaysOrDays, level);
         if (safeSplit) bbExtras.splitPattern = safeSplit;
         if (trainingFocus) bbExtras.trainingFocus = trainingFocus;
         if (loadStrategy) bbExtras.loadStrategy = loadStrategy;
@@ -465,7 +471,9 @@ export const ManualProgramWizard: React.FC<Props> = ({
       </div>
       {effStep === 1 && (
         <div className="manual-wiz-dir" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 800 }}>Шаг 1 из 3: что вы тренируете?</div>
+          <div style={{ fontSize: 12, color: 'var(--text, #f8fafc)', fontWeight: 800 }}>
+            Шаг 1 из 3: что вы тренируете?
+          </div>
           <div style={{ fontSize: 10, color: DIM }}>
             Выберите основной тип программы. Его можно будет редактировать после создания.
           </div>
@@ -659,7 +667,13 @@ export const ManualProgramWizard: React.FC<Props> = ({
               specializationMode) && (
               <div
                 className="manual-wiz-bb-summary"
-                style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', display: 'flex', flexWrap: 'wrap', gap: 4 }}
+                style={{
+                  fontSize: 10,
+                  color: 'var(--accent-purple, #a78bfa)',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 4,
+                }}
               >
                 {effectiveSplitPattern && (
                   <span>
@@ -808,7 +822,13 @@ export const ManualProgramWizard: React.FC<Props> = ({
                   specializationMode) && (
                   <div
                     className="manual-wiz-preview-bb-params"
-                    style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', display: 'flex', flexWrap: 'wrap', gap: 4 }}
+                    style={{
+                      fontSize: 10,
+                      color: 'var(--accent-purple, #a78bfa)',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: 4,
+                    }}
                   >
                     {effectiveSplitPattern && (
                       <span>
@@ -837,7 +857,9 @@ export const ManualProgramWizard: React.FC<Props> = ({
               data-wiz-arm-preview="1"
               style={{ ...CARD, padding: 10, borderLeft: '3px solid #f59e0b' }}
             >
-              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--warning, #f59e0b)' }}>💪 Арм · {(preview as any).info}</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--warning, #f59e0b)' }}>
+                💪 Арм · {(preview as any).info}
+              </div>
               <div style={{ fontSize: 10, color: DIM, marginTop: 4 }}>
                 Создаётся редактируемый ARM-каркас: {(preview as any).weeks} нед × {(preview as any).days} дн/нед,
                 сессии. После создания можно перенести готовый годовой ARM-блок.
@@ -856,7 +878,9 @@ export const ManualProgramWizard: React.FC<Props> = ({
                 gap: 4,
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>🏆 ПЛ · {(preview as any).info}</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>
+                🏆 ПЛ · {(preview as any).info}
+              </div>
               {(preview as any).cycle ? (
                 <>
                   {(preview as any).cycle.meta.description && (
@@ -952,7 +976,9 @@ export const ManualProgramWizard: React.FC<Props> = ({
       style={{ ...CARD, padding: 10, borderLeft: '3px solid #a78bfa' }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-        <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>🪄 Визард — шаг {effStep} из 3</span>
+        <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>
+          🪄 Визард — шаг {effStep} из 3
+        </span>
         <button style={{ ...BTN_GHOST, minHeight: 44 }} onClick={onClose}>
           Отмена
         </button>

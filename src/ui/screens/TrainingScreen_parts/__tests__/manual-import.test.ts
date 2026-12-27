@@ -1615,14 +1615,19 @@ describe('краевые случаи импорта: имена, %1RM, неде
     }
   });
 
-  it('%1RM: 0 и 160 — ошибка диапазона 1–150', () => {
-    for (const pct of ['0', '160']) {
-      const result = parseProgramCsv([HEADER, csvRow({ pct })].join('\n'));
-      expect(result.ok, `pct=${pct}`).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toContain('Строка 2');
-        expect(result.error).toContain('1–150');
-      }
+  it('%1RM: 0 — «не задано» (старые экспорты писали 0), 160 — ошибка диапазона 1–150', () => {
+    const zero = parseProgramCsv([HEADER, csvRow({ pct: '0' })].join('\n'));
+    expect(zero.ok, zero.ok ? '' : zero.error).toBe(true);
+    if (zero.ok) {
+      const set = zero.program.bb!.weeks[0].sessions[0].blocks[0].sets[0];
+      expect(set.pctOf1RM).toBeUndefined();
+      expect(set.weightMode).not.toBe('pct');
+    }
+    const over = parseProgramCsv([HEADER, csvRow({ pct: '160' })].join('\n'));
+    expect(over.ok, 'pct=160').toBe(false);
+    if (!over.ok) {
+      expect(over.error).toContain('Строка 2');
+      expect(over.error).toContain('1–150');
     }
   });
 

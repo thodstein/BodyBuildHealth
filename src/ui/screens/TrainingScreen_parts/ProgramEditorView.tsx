@@ -135,6 +135,8 @@ import {
   FOCUS_GROUP_OPTIONS,
   SPECIALIZATION_MODE_OPTIONS,
   focusGroupLabelRu,
+  hybridBbDays,
+  hybridDaySplit,
   isSplitPatternCompatible,
   isValidFocusGroup,
   splitOptionsFor,
@@ -918,7 +920,7 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
   html.push('</style></head><body>');
   html.push(`<h1>${safeTitle}</h1>`);
   html.push(
-    `<div class="meta">Цель: ${escapeHtml(goalLabelOf(program.meta.goal))} · Уровень: ${escapeHtml(LEVEL_OPTS.find((l) => l.id === program.meta.level)?.label ?? program.meta.level)} · ${program.meta.daysPerWeek} дн/нед × ${program.meta.weeks} нед</div>`,
+    `<div class="meta">Цель: ${escapeHtml(goalLabelOf(program.meta.goal))} · Уровень: ${escapeHtml(LEVEL_OPTS.find((l) => l.id === program.meta.level)?.label ?? program.meta.level)} · ${escapeHtml(program.meta.daysPerWeek)} дн/нед × ${escapeHtml(program.meta.weeks)} нед</div>`,
   );
   const metaParams = printedMetaParams(program);
   if (metaParams.length > 0) {
@@ -936,7 +938,7 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
   if (weekBodyWeeks) {
     for (const w of weekBodyWeeks) {
       html.push(
-        `<h2>Неделя ${w.week} <span class="phase" style="background:${w.deload ? '#f59e0b20' : '#00e68a20'};color:${w.deload ? '#f59e0b' : '#00e68a'}">${escapeHtml(w.phase)}${w.deload ? ' · делод' : ''}</span></h2>`,
+        `<h2>Неделя ${escapeHtml(w.week)} <span class="phase" style="background:${w.deload ? '#f59e0b20' : '#00e68a20'};color:${w.deload ? '#f59e0b' : '#00e68a'}">${escapeHtml(w.phase)}${w.deload ? ' · делод' : ''}</span></h2>`,
       );
       if (w.note)
         html.push(
@@ -977,7 +979,7 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
       // Свой PL-цикл — таблицы как BB
       for (const w of program.pl.customWeeks) {
         html.push(
-          `<h2>Неделя ${w.week} <span class="phase" style="background:${w.deload ? '#f59e0b20' : '#a78bfa20'};color:${w.deload ? '#f59e0b' : '#a78bfa'}">${escapeHtml(w.phase)}${w.deload ? ' · делод' : ''}</span></h2>`,
+          `<h2>Неделя ${escapeHtml(w.week)} <span class="phase" style="background:${w.deload ? '#f59e0b20' : '#a78bfa20'};color:${w.deload ? '#f59e0b' : '#a78bfa'}">${escapeHtml(w.phase)}${w.deload ? ' · делод' : ''}</span></h2>`,
         );
         for (const d of w.days) {
           html.push(
@@ -1040,7 +1042,7 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
     );
     for (const w of program.hybrid.bbWeeks ?? []) {
       html.push(
-        `<h2>Неделя ${w.week} <span class="phase" style="background:${w.deload ? '#f59e0b20' : '#3b82f620'};color:${w.deload ? '#f59e0b' : '#3b82f6'}">${escapeHtml(w.phase)}${w.deload ? ' · делод' : ''}</span></h2>`,
+        `<h2>Неделя ${escapeHtml(w.week)} <span class="phase" style="background:${w.deload ? '#f59e0b20' : '#3b82f620'};color:${w.deload ? '#f59e0b' : '#3b82f6'}">${escapeHtml(w.phase)}${w.deload ? ' · делод' : ''}</span></h2>`,
       );
       if (w.note)
         html.push(
@@ -1085,7 +1087,11 @@ export function buildPrintedProgramHtml(program: UserProgram): string {
       const cycleAvailable = cycle ? expandCycleWeeks(cycle).length : 0;
       const declaredWeeks = Math.max(1, cycle?.meta.weeks || program.meta.weeks || 4);
       const fallbackWeeks = cycleAvailable > 0 ? Math.min(declaredWeeks, cycleAvailable) : declaredWeeks;
-      const totalWeeks = Math.max(1, Math.min(52, hybrid.weeksOverride ?? fallbackWeeks));
+      const override = hybrid.weeksOverride;
+      const totalWeeks =
+        typeof override === 'number' && Number.isFinite(override) && override > 0
+          ? Math.max(1, Math.min(52, Math.round(override)))
+          : Math.max(1, Math.min(52, fallbackWeeks));
       html.push(`<h2>ПЛ-часть (цикл ${escapeHtml(cycle?.meta.title || String(hybridCycleId))})</h2>`);
       html.push(
         `<div class="meta">ПМ: присед ${escapeHtml(wm?.squat ?? '-')} · жим ${escapeHtml(wm?.bench ?? '-')} · тяга ${escapeHtml(wm?.deadlift ?? '-')} кг</div>`,
@@ -1188,7 +1194,11 @@ export function buildEditorGuide(program: UserProgram): EditorGuideInfo {
       const cycleAvailable = expandCycleWeeks(cycle).length;
       const declaredWeeks = Math.max(1, cycle.meta.weeks || program.meta.weeks || 4);
       const fallbackWeeks = cycleAvailable > 0 ? Math.min(declaredWeeks, cycleAvailable) : declaredWeeks;
-      const cycleWeeks = Math.max(1, Math.min(52, hybrid.weeksOverride ?? fallbackWeeks));
+      const override = hybrid.weeksOverride;
+      const cycleWeeks =
+        typeof override === 'number' && Number.isFinite(override) && override > 0
+          ? Math.max(1, Math.min(52, Math.round(override)))
+          : Math.max(1, Math.min(52, fallbackWeeks));
       weeks = cycleWeeks;
       sessions = (cycle.meta.sessionsPerWeek || 0) * cycleWeeks;
     }
@@ -1820,22 +1830,24 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   const libraryPrograms = useMemo(() => editorLibraryPrograms(originalPrograms), [originalPrograms]);
   const plCycleList = useMemo(() => editorPlCycleList(), []);
   // Сплит ББ/hybrid: только совместимые с днями/уровнем паттерны + текущий
-  // несовместимый (явно помечен, meta не удаляем молча).
+  // несовместимый (явно помечен, meta не удаляем молча). У hybrid basis — фактические
+  // ББ-дни (bbWeeks), а не суммарные ПЛ+ББ дни meta.daysPerWeek.
+  const splitBasisDays = dir === 'hybrid' ? hybridBbDays(program) : program.meta.daysPerWeek;
   const metaSplitReason = useMemo(() => {
     const cur = program.meta.splitPattern;
-    if (!cur || isSplitPatternCompatible(cur, program.meta.daysPerWeek, program.meta.level)) return '';
+    if (!cur || isSplitPatternCompatible(cur, splitBasisDays, program.meta.level)) return '';
     const pat = SPLIT_PATTERNS.find((p) => p.id === cur);
     if (!pat) return `неизвестный сплит`;
-    if (pat.sessionsPerRotation !== program.meta.daysPerWeek) return `не для ${program.meta.daysPerWeek} дн`;
+    if (pat.sessionsPerRotation !== splitBasisDays) return `не для ${splitBasisDays} дн`;
     return `не для уровня ${program.meta.level}`;
-  }, [program.meta.splitPattern, program.meta.daysPerWeek, program.meta.level]);
+  }, [program.meta.splitPattern, splitBasisDays, program.meta.level]);
   const metaSplitOptions = useMemo(() => {
-    const opts = splitOptionsFor(program.meta.daysPerWeek, program.meta.level);
+    const opts = splitOptionsFor(splitBasisDays, program.meta.level);
     const cur = program.meta.splitPattern?.trim();
     if (!cur || opts.some((o) => o.id === cur)) return opts;
     const name = SPLIT_PATTERNS.find((p) => p.id === cur)?.name ?? cur;
     return [...opts, { id: cur, label: `⚠ ${name} (${metaSplitReason || 'несовместим'})` }];
-  }, [program.meta.daysPerWeek, program.meta.level, program.meta.splitPattern, metaSplitReason]);
+  }, [splitBasisDays, program.meta.level, program.meta.splitPattern, metaSplitReason]);
   // Блокирующие ошибки (commit() не сохранит программу) — показываем их в шаге «Недели»,
   // иначе пользователь видит только флеш на 2.2с и не понимает, почему сохранение не прошло.
   const blockingIssues = useMemo(() => programIssues.filter((i) => i.level === 'error'), [programIssues]);
@@ -1954,10 +1966,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       const personal = linked.profile?.settings?.personal;
       const lifestyle = linked.profile?.settings?.lifestyle;
       const bodyFat = personal?.bodyFat;
+      const bbDays = hybridBbDays(program);
       const options = {
         level: macroLevel,
         goal: dir === 'hybrid' ? 'hypertrophy' : program.meta.goal,
-        daysPerWeek: dir === 'hybrid' ? Math.max(1, program.meta.daysPerWeek - 3) : program.meta.daysPerWeek,
+        daysPerWeek: dir === 'hybrid' ? bbDays : program.meta.daysPerWeek,
         weakPoints: (tprofile.weakPoints ?? []) as string[],
         equipment: program.bb?.constraints?.equipment ?? [],
         trainingFocus: program.meta.trainingFocus,
@@ -1970,7 +1983,19 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       };
       const generated = macrocycleToBBProgram(source, options);
       if (dir === 'hybrid' && program.hybrid && generated.bb) {
-        update({ hybrid: { ...program.hybrid, bbWeeks: generated.bb.weeks } });
+        const bbWeeks = generated.bb.weeks;
+        // ПЛ-дни цикла + фактические ББ-дни (иначе 6-3=3 вместо 2 и HYBRID_WEEKS_MISMATCH).
+        // Пустой sessionIndices (стартер) — fallback на формулу hybridDaySplit, а не 0 ПЛ-дней.
+        const plSessionIndices = program.hybrid.plRef?.sessionIndices?.length ?? 0;
+        const plDays = plSessionIndices > 0 ? plSessionIndices : hybridDaySplit(program.meta.daysPerWeek).plDays;
+        update({
+          hybrid: { ...program.hybrid, bbWeeks, weeksOverride: bbWeeks.length },
+          meta: {
+            ...program.meta,
+            weeks: bbWeeks.length,
+            daysPerWeek: Math.max(1, Math.min(7, plDays + bbDays)),
+          },
+        });
         setEditorLibOpen(null);
       } else {
         replaceProgram(generated, `🗓 Макроцикл применён: ${source.totalWeeks} нед.`);
@@ -2947,8 +2972,12 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             minHeight: 44,
             borderRadius: 'var(--ath-radius-sm, 10px)',
             cursor: 'pointer',
-            background: showMore ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-subtle, rgba(255,255,255,0.045))',
-            border: showMore ? '1px solid var(--accent-line, rgba(0,230,138,0.45))' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            background: showMore
+              ? 'var(--accent-soft, rgba(0,230,138,0.14))'
+              : 'var(--surface-subtle, rgba(255,255,255,0.045))',
+            border: showMore
+              ? '1px solid var(--accent-line, rgba(0,230,138,0.45))'
+              : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
             color: showMore ? 'var(--accent, #00e68a)' : 'var(--text-dim, rgba(248,250,252,0.68))',
             fontSize: 16,
           }}
@@ -2989,8 +3018,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               color: 'var(--danger, #ff4757)',
               cursor: 'pointer',
               fontSize: 12,
-              minWidth: 32,
-              minHeight: 32,
+              width: 44,
+              height: 44,
+              minWidth: 44,
+              minHeight: 44,
             }}
           >
             ✕
@@ -3594,7 +3625,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 12, fontWeight: 850, color: 'var(--accent-purple, #a78bfa)' }}>👤 Профиль — сводка</span>
+              <span style={{ fontSize: 12, fontWeight: 850, color: 'var(--accent-purple, #a78bfa)' }}>
+                👤 Профиль — сводка
+              </span>
               <span
                 style={{
                   fontSize: 10,
@@ -3614,7 +3647,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   marginLeft: 'auto',
                   padding: '6px 12px',
                   fontSize: 11,
-                  minHeight: 34,
+                  minHeight: 44,
                   borderColor: 'rgba(167,139,250,0.35)',
                   color: 'var(--accent-purple, #a78bfa)',
                   background: 'rgba(167,139,250,0.10)',
@@ -4090,7 +4123,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                               ...BTN_GHOST,
                               padding: '4px 8px',
                               fontSize: 10,
-                              minHeight: 40,
+                              minHeight: 44,
                               marginLeft: 6,
                               borderColor: 'rgba(0,230,138,0.35)',
                               color: ACCENT,
@@ -4528,7 +4561,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                             ...BTN_GHOST,
                             padding: '6px 10px',
                             fontSize: 11,
-                            minHeight: 36,
+                            minHeight: 44,
                             borderColor: 'rgba(59,130,246,0.3)',
                             color: '#60a5fa',
                           }}
@@ -4551,7 +4584,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                             ...BTN_GHOST,
                             padding: '6px 10px',
                             fontSize: 11,
-                            minHeight: 36,
+                            minHeight: 44,
                             borderColor: 'rgba(239,68,68,0.3)',
                             color: 'var(--danger, #ef4444)',
                           }}
@@ -4593,7 +4626,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 </span>
                 <button
                   className="editor-inline-cta"
-                  style={{ ...BTN, padding: '6px 12px', fontSize: 11, minHeight: 32 }}
+                  style={{ ...BTN, padding: '6px 12px', fontSize: 11, minHeight: 44 }}
                   onClick={async () => {
                     const w = program.bb!.weeks;
                     const willDelete =
@@ -4979,7 +5012,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 11, fontWeight: 800, color: step.color }}>{step.title}</div>
-                  <div style={{ fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.4 }}>{step.desc}</div>
+                  <div style={{ fontSize: 10, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.4 }}>
+                    {step.desc}
+                  </div>
                 </div>
                 <button
                   onClick={step.action}
@@ -5008,7 +5043,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       {estep === 'weeks' && isPro && dir === 'bb' && program.bb && program.bb.weeks.length > 0 && (
         <>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>🛠 Методики для всей программы</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+              🛠 Методики для всей программы
+            </span>
             <span style={{ fontSize: 10, color: DIM }}>Интенсивные техники и схемы объёма — на диапазон недель</span>
           </div>
           <BulkApplyCard
@@ -5086,7 +5123,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>📚 Похожие из библиотеки</span>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>
+                    📚 Похожие из библиотеки
+                  </span>
                   <span style={{ fontSize: 10, color: DIM }}>умный подбор под цель·уровень·дни·зал — 1 клик</span>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 6 }}>
@@ -5122,7 +5161,14 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                       >
                         {score >= 5 ? '★' : ''} {score}/7
                       </span>
-                      <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)', paddingRight: 36 }}>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 800,
+                          color: 'var(--accent-purple, #a78bfa)',
+                          paddingRight: 36,
+                        }}
+                      >
                         {pr.name}
                       </span>
                       <span style={{ fontSize: 10, color: DIM }}>
@@ -5354,11 +5400,15 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                     );
                     return (
                       <div style={{ ...panelStyle('#f59e0b'), padding: 10 }}>
-                        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--warning, #f59e0b)', marginBottom: 4 }}>
+                        <div
+                          style={{ fontSize: 11, fontWeight: 800, color: 'var(--warning, #f59e0b)', marginBottom: 4 }}
+                        >
                           🧪 Лабораторная коррекция плана (MRV ×{labAdjust.mrvMultiplier.toFixed(2)})
                         </div>
                         {labAdjust.intensityNote && (
-                          <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>{labAdjust.intensityNote}</div>
+                          <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', marginBottom: 4 }}>
+                            {labAdjust.intensityNote}
+                          </div>
                         )}
                         {labAdjust.warnings.length > 0 && (
                           <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', lineHeight: 1.45 }}>
@@ -6190,7 +6240,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           {isPro && (
             <>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
-                <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>📈 Авто-периодизация</span>
+                <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+                  📈 Авто-периодизация
+                </span>
                 <span style={{ fontSize: 10, color: DIM }}>Распределить фазы по неделям в один клик</span>
               </div>
               <AutoPeriodizationPanel
@@ -6242,7 +6294,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 flexWrap: 'wrap',
               }}
             >
-              <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>👤 Профиль для качества</span>
+              <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)' }}>
+                👤 Профиль для качества
+              </span>
               <span style={{ fontSize: 10, color: DIM, flex: '1 1 200px' }}>
                 Веса, оборудование и травмы влияют на подбор упражнений — заполните в «Профессиональном» режиме →
                 Профиль
@@ -6253,7 +6307,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   ...BTN_GHOST,
                   padding: '6px 10px',
                   fontSize: 11,
-                  minHeight: 32,
+                  minHeight: 44,
                   borderColor: 'rgba(167,139,250,0.3)',
                   color: 'var(--accent-purple, #a78bfa)',
                 }}
@@ -6307,10 +6361,16 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               outline: 'none',
             }}
           >
-            <div id={exitTitleId} style={{ fontSize: 14, fontWeight: 800, color: 'var(--warning, #f59e0b)', marginBottom: 8 }}>
+            <div
+              id={exitTitleId}
+              style={{ fontSize: 14, fontWeight: 800, color: 'var(--warning, #f59e0b)', marginBottom: 8 }}
+            >
               ⚠ Несохранённые изменения
             </div>
-            <div id={exitMessageId} style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.5, marginBottom: 16 }}>
+            <div
+              id={exitMessageId}
+              style={{ fontSize: 12, color: 'var(--text, #f8fafc)', lineHeight: 1.5, marginBottom: 16 }}
+            >
               Есть несохранённые изменения. Сохранить перед выходом или выйти без сохранения?
             </div>
             {exitSaveFailed && (
@@ -6548,7 +6608,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
         (program.bb || program.arm || program.combat) && (
           <>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
-              <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>📋 Профиль и ограничения</span>
+              <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+                📋 Профиль и ограничения
+              </span>
               <span style={{ fontSize: 10, color: DIM }}>оборудование, травмы и настройки прогрессии</span>
             </div>
             <BBConstraintsPanel
@@ -6592,7 +6654,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
         !showTableView &&
         (dir === 'bb' || dir === 'pl' || dir === 'hybrid' || dir === 'arm' || dir === 'combat') && (
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>✏️ Редактор недель и дней</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+              ✏️ Редактор недель и дней
+            </span>
             <span style={{ fontSize: 10, color: DIM }}>Добавляйте дни, упражнения и настраивайте подходы</span>
           </div>
         )}
@@ -6695,13 +6759,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 </span>
                 <button
                   className="editor-inline-cta"
-                  style={{ ...BTN, padding: '6px 12px', fontSize: 11, minHeight: 32 }}
+                  style={{ ...BTN, padding: '6px 12px', fontSize: 11, minHeight: 44 }}
                   onClick={() => {
                     if (hasNoWeeks) {
-                      const bbDays = Math.max(
-                        1,
-                        (program.meta.daysPerWeek ?? 4) - (program.hybrid!.plRef?.sessionIndices?.length ?? 2),
-                      );
+                      const bbDays = hybridBbDays(program);
                       const weeks = Math.max(1, program.meta.weeks ?? 4);
                       const pattern =
                         SPLIT_PATTERNS.find(
@@ -6717,10 +6778,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                       }
                       const sessions = pattern.schedule
                         .filter((d) => d.kind === 'тренировка')
+                        .slice(0, bbDays)
                         .map((d, si) => ({
                           id: newId('ses'),
                           name: 'День ' + (si + 1),
-                          dayOfWeek: si as any,
+                          dayOfWeek: trainingDayForIndex(si),
                           focus: (d as any).sessionTag ?? '',
                           blocks: [] as any,
                         }));
@@ -6730,7 +6792,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                         deload: false,
                         sessions: sessions.map((s) => ({ ...s, id: newId('ses') })),
                       }));
-                      update({ hybrid: { ...program.hybrid!, bbWeeks } });
+                      update({ hybrid: { ...program.hybrid!, bbWeeks, weeksOverride: bbWeeks.length } });
                       showToast('⚡ ББ-часть создана: ' + weeks + ' нед × ' + bbDays + 'д — заполните упражнения ниже');
                     } else {
                       const prof = loadTrainingProfile();
@@ -6879,7 +6941,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             ...BTN_GHOST,
             padding: '8px 14px',
             fontSize: 11,
-            minHeight: 40,
+            minHeight: 44,
             borderColor: isDirty ? 'rgba(245,158,11,0.4)' : 'rgba(255,255,255,0.08)',
             color: isDirty ? '#f59e0b' : DIM,
           }}
