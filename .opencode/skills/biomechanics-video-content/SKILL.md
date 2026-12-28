@@ -174,7 +174,7 @@ npx prettier --check <изменённые файлы>
 git diff --check
 ```
 
-- **Итерация 17 (28.12.2026):** контент-медиа/ассеты не менялись; изменения биомеханики — HMR-ретаргет пальцы/пояс (48 aim-костей, 24/35, 11 не поддержаны), ROM 44/65, EN видео-студии (`biomechanics-cv-en.ts`) и Motion Studio (`biomechanics-motion-en.ts`), адаптация docs/2 — дополнение (профили, `cv-rep-analysis.ts`, карточка повторов, HUD, `showNumbers`; T-Bar Row — профиль видеоанализа, не 33-е упражнение каталога; What-If/нагрузка/мышцы сохранены), coverage (`test:biomechanics:coverage` — 89.04% (замер до WS-D: 15/331 и 32/606)/87.78% statements/lines; branches/functions <85%). Набор `test:biomechanics` — 33 файла / 640 тестов (16/351 + 17/289), guard 67 prod-файлов.
+- **Итерация 17 (28.12.2026):** контент-медиа/ассеты не менялись; изменения биомеханики — HMR-ретаргет пальцы/пояс (48 aim-костей, 24/35, 11 не поддержаны), ROM 44/65, EN видео-студии (`biomechanics-cv-en.ts`) и Motion Studio (`biomechanics-motion-en.ts`), адаптация docs/2 — дополнение (профили, `cv-rep-analysis.ts`, карточка повторов, HUD, `showNumbers`; T-Bar Row — профиль видеоанализа, не 33-е упражнение каталога; What-If/нагрузка/мышцы сохранены), coverage (`test:biomechanics:coverage` — 89.04% (замер до WS-D: 15/331 и 32/606)/87.78% statements/lines; branches/functions <85%). Набор `test:biomechanics` — 34 файла / 698 тестов (17/383 + 17/315), guard 67 prod-файлов.
 - Ручной/визуальный QA: fallback, lazy IO, reduced-motion, логотипы clip, вес `public/exercise-media`.
 - Ревью-чеклист: [ ] у каждого файла источник/статус/атрибуция/sha256; [ ] нет внешних URL в UI-данных;
   [ ] brick/talktofit без watermark 720×720; [ ] clip 480p+ с сохранёнными логотипами/подписью и
@@ -198,3 +198,8 @@ git diff --check
   `build-exercise-catalog-media-data --check` OK; media/UI/Speediance/каталог vitest 83 + 45 passed;
   `type-check` exit 0; `verify:apk-design` OK; `npm run build` exit 0 (1m43s, PWA 364 entries, 94981.43 KiB).
   Отчёт: `docs/TRAINING-CATALOG-MEDIA-EXPANSION-2026-12-26.md`.
+
+## Итерация 18 (29.12.2026)
+
+- Контент-медиа/ассеты в итерации 18 не менялись; EN-заголовок видео-студии берёт `name_en` упражнения каталога (`exerciseDisplayName`): QA EN `Barbell Back Squat (High-Bar)`, RU — `Приседания со штангой на спине (High-Bar)`.
+- **Счётчики/проверки итерации 18:** `test:biomechanics` — **34 файла / 698 тестов** (движок 17/383 + UI 17/315), `npm run type-check` — exit 0, `verify:biomechanics` — **67 prod-файлов** (без изменений), `verify:apk-design` — OK, `test:biomechanics:coverage` — Statements/Lines **90.29%** (51533/57073), Branches **80.28%** (10235/12749), Functions **85.76%** (1380/1609), exit 0 (функции ≥85%; branches <85% честно, без `v8 ignore`); build clean worktree — `✓ built in 1m 46s` промежуточная и финальная `✓ built in 11m 42s` при загруженной машине (PWA 393 entries / 98316.35 KiB); Chrome-QA RU/EN 390×844/1440×900 — `QA_ISSUES=0` (см. `docs/biomechanics-execution-report.md` §2).

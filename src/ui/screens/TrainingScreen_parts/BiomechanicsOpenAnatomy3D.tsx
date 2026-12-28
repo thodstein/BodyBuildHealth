@@ -28,6 +28,7 @@ import { heatmapColor } from '../../../engines/biomechanics/muscles';
 import type { FullBodyFrame } from '../../../engines/biomechanics/full-body';
 import {
   activationByAnatomyKey,
+  anatomyLabelEn,
   anatomyLabelRu,
   anatomyStructure,
   comToOpenAnatomyPosition,
@@ -145,7 +146,7 @@ export const OPEN_ANATOMY_CHROME_TEXT: Record<
         'WebGL-контекст недоступен': 'WebGL context is unavailable',
         'не удалось загрузить локальную 3D-модель': 'could not load the local 3D model',
       };
-      if (known[raw]) return known[raw];
+      if (Object.prototype.hasOwnProperty.call(known, raw)) return known[raw];
       // Неизвестная причина с кириллицей не должна протекать в EN-fallback.
       if (/[А-Яа-яЁё]/.test(raw)) return 'the 3D scene is unavailable';
       return raw;
@@ -155,9 +156,9 @@ export const OPEN_ANATOMY_CHROME_TEXT: Record<
   },
 };
 
-/** Подпись структуры для hover/лейблов: RU — anatomiaLabelRu, EN — label каталога. */
+/** Подпись структуры для hover/лейблов: RU — anatomyLabelRu, EN — anatomyLabelEn (единый источник open-anatomy-map). */
 function openAnatomyDisplayLabel(key: string, locale: OpenAnatomyLocale | undefined): string {
-  if (locale === 'en') return anatomyStructure(key)?.label || anatomyLabelRu(key);
+  if (locale === 'en') return anatomyLabelEn(key);
   return anatomyLabelRu(key);
 }
 

@@ -40,6 +40,9 @@ import { estimateGripMax } from '../../../../engines/arm/arm-grip.engine';
 import { assessArmliftHand, holdCurveFor } from '../../../../engines/arm/armlift-hand.engine';
 import { assessArmliftConditions } from '../../../../engines/arm/armlift-conditions.engine';
 import { ARMLIFT_LEVEL_RU, benchmarkFarmerHold } from '../../../../engines/arm/armlift-benchmarks.engine';
+import { getExerciseBySlug } from '../../../../engines/biomechanics/exercises';
+import { saveAnalysisSession } from '../../../../engines/biomechanics/store';
+import { setLocale } from '../../../../data/interactions-labels';
 
 // В jsdom нет WebGL — 3D-вьюпорт обязан деградировать в диагностику без процедурных примитивов.
 vi.mock('three', async () => {
@@ -128,6 +131,8 @@ describe('BiomechanicsLabHub — новый инструмент «Интелл�
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    setLocale('ru');
+    localStorage.clear();
   });
 
   it('renders the new tool with discipline switch, 10 sections, 32 exercises and one active sim mode at a time', () => {
@@ -509,6 +514,611 @@ describe('BiomechanicsLabHub — новый инструмент «Интелл�
       await Promise.resolve();
     });
     expect(revokeUrlSpy).toHaveBeenCalledWith('blob:scan-2');
+  });
+
+  it('«Точки настройки»: слайдеры, постановка/гриф/ротация/источник нагрузки/экипировка/бар и «Применить каблук»', () => {
+    const { container } = render(<BiomechanicsLabHub />);
+    fireEvent.click(screen.getByTestId('biomech-sim-mode-exercise'));
+
+    // Блок «Точки настройки» раскрыт по умолчанию; кнопка сворачивает и возвращает его.
+    expect(screen.getByText('Точки настройки и антропометрия')).toBeTruthy();
+    const setupToggle = screen.getByRole('button', { name: '⚙ Точки настройки' });
+    fireEvent.click(setupToggle);
+    expect(screen.queryByText('Точки настройки и антропометрия')).toBeNull();
+    fireEvent.click(setupToggle);
+    expect(screen.getByText('Точки настройки и антропометрия')).toBeTruthy();
+
+    const slider = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
+    const rowText = (input: HTMLInputElement) => input.parentElement?.textContent ?? '';
+
+    const load = slider('Вес снаряда');
+    fireEvent.change(load, { target: { value: '200' } });
+    expect(load.value).toBe('200');
+    expect(rowText(load)).toMatch(/200\s*кг/);
+
+    const heel = slider('Высота каблука');
+    fireEvent.change(heel, { target: { value: '2.5' } });
+    expect(heel.value).toBe('2.5');
+    expect(rowText(heel)).toMatch(/2\.5\s*см/);
+
+    const flare = slider('Угол носков');
+    fireEvent.change(flare, { target: { value: '30' } });
+    expect(rowText(flare)).toContain('30°');
+
+    const incline = slider('Наклон скамьи');
+    fireEvent.change(incline, { target: { value: '30' } });
+    expect(rowText(incline)).toContain('30°');
+
+    const grip = slider('Ширина хвата');
+    fireEvent.change(grip, { target: { value: '80' } });
+    expect(rowText(grip)).toContain('80 см');
+
+    const ankle = slider('Дорсифлексия');
+    fireEvent.change(ankle, { target: { value: '15' } });
+    expect(rowText(ankle)).toContain('15°');
+
+    const hip = slider('Сгибание ТБС');
+    fireEvent.change(hip, { target: { value: '130' } });
+    expect(rowText(hip)).toContain('130°');
+
+    const thoracic = slider('Мобильность грудного отдела');
+    fireEvent.change(thoracic, { target: { value: '155' } });
+    expect(rowText(thoracic)).toContain('155°');
+
+    // Постановка, гриф, ротация предплечья.
+    fireEvent.click(screen.getByRole('button', { name: 'Узкая' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Широкая' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Задние дельты (Low-Bar)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Супинация' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Пронация' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Нейтраль' }));
+
+    // Источник нагрузки: появление/скрытие точки ролика и пересчёт X/Y.
+    fireEvent.click(screen.getByRole('button', { name: 'Трос / блок' }));
+    expect(screen.getByText(/Точка ролика\/оси/)).toBeTruthy();
+    const pulleyX = slider('Ролик X');
+    const pulleyY = slider('Ролик Y');
+    fireEvent.change(pulleyX, { target: { value: '10' } });
+    fireEvent.change(pulleyY, { target: { value: '120' } });
+    expect(screen.getByText(/Точка ролика\/оси/).textContent).toContain('X 10, Y 120');
+    fireEvent.click(screen.getByRole('button', { name: 'Рычажный тренажёр' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Свободный вес' }));
+    expect(screen.queryByLabelText('Ролик X')).toBeNull();
+
+    // Экипировка: пояс снижает компрессию L4–L5; наколенники/лямки переключаются.
+    const metricValue = (label: string) => screen.getByText(label).parentElement?.textContent ?? '';
+    const compressionBefore = metricValue('L4–L5 компрессия');
+    fireEvent.click(screen.getByRole('button', { name: 'Тяжелоатлетический пояс' }));
+    const compressionAfter = metricValue('L4–L5 компрессия');
+    expect(compressionBefore).not.toBe(compressionAfter);
+    fireEvent.click(screen.getByRole('button', { name: 'Наколенники/бинты' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Кистевые лямки' }));
+
+    // Тип грифа: whip-поправка появляется на 200 кг и обнуляется на жёстком грифе.
+    const whipValue = () =>
+      (screen.getByText('Bar Whip поправка').parentElement?.textContent ?? '').replace('Bar Whip поправка', '').trim();
+    expect(whipValue()).toBe('0 см');
+    fireEvent.click(screen.getByRole('button', { name: 'Тяговый гриф (whip)' }));
+    expect(parseFloat(whipValue())).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Жёсткий пауэрлифтерский' }));
+    expect(whipValue()).toBe('0 см');
+    fireEvent.click(screen.getByRole('button', { name: 'Тяжелоатлетический' }));
+
+    // «Применить каблук»: IK-солвер показывает минимальный каблук и ставит его в слайдер (шаг 0.5 см).
+    const applyHeel = screen.getByRole('button', { name: /^Применить каблук/ });
+    const minHeel = parseFloat((applyHeel.textContent ?? '').replace(/^Применить каблук\s*/, ''));
+    expect(minHeel).toBeGreaterThan(0);
+    fireEvent.click(applyHeel);
+    const expectedHeel = Math.min(3.5, Math.max(0, Math.round(minHeel * 2) / 2));
+    expect(Number(heel.value)).toBe(expectedHeel);
+
+    // Сводка What-If отражает изменённые настройки (вес, каблук, постановка, гриф).
+    fireEvent.click(container.querySelector('[data-biomech-section="optimize"]')!);
+    const summary = screen.getByText(/Текущее:/).textContent ?? '';
+    expect(summary).toContain('вес 200 кг');
+    expect(summary).toContain(`каблук ${expectedHeel} см`);
+    expect(summary).toContain('постановка WIDE');
+    expect(summary).toContain('гриф LOW_BAR');
+  });
+
+  it('каталог упражнений: переключение, Heatmap → карточка пучка → «Закрыть», экспорт JSON и удаление пресета', async () => {
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:catalog-export');
+    const { container } = render(<BiomechanicsLabHub />);
+    fireEvent.click(screen.getByTestId('biomech-sim-mode-exercise'));
+
+    const squatBtn = container.querySelector(
+      '[data-biomech-exercise="barbell_back_squat_high_bar"]',
+    ) as HTMLButtonElement;
+    expect(squatBtn.getAttribute('aria-pressed')).toBe('true');
+    const benchBtn = container.querySelector('[data-biomech-exercise="barbell_bench_press_flat"]') as HTMLButtonElement;
+    fireEvent.click(benchBtn);
+    expect(benchBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(squatBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getAllByText(/Жим штанги лёжа/).length).toBeGreaterThan(0);
+
+    const deadBtn = container.querySelector('[data-biomech-exercise="conventional_deadlift"]') as HTMLButtonElement;
+    fireEvent.click(deadBtn);
+    expect(deadBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getAllByText(/Классическая становая тяга/).length).toBeGreaterThan(0);
+
+    // Heatmap пучков: выбор открывает карточку, «Закрыть» закрывает, смена упражнения сбрасывает выбор.
+    const bundleButtons = container.querySelectorAll('[data-biomech-bundle]');
+    expect(bundleButtons.length).toBeGreaterThan(0);
+    fireEvent.click(bundleButtons[0] as HTMLButtonElement);
+    const card = screen.getByTestId('biomech-bundle-card');
+    expect(card.textContent).toContain('Вклад в момент');
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
+    expect(screen.queryByTestId('biomech-bundle-card')).toBeNull();
+    fireEvent.click(bundleButtons[1] as HTMLButtonElement);
+    expect(screen.getByTestId('biomech-bundle-card')).toBeTruthy();
+    fireEvent.click(container.querySelector('[data-biomech-exercise="snatch"]')!);
+    expect(screen.queryByTestId('biomech-bundle-card')).toBeNull();
+
+    // Экспорт JSON каталога: shareBiomechFile формирует application/json-блоб и инициирует скачивание.
+    fireEvent.click(screen.getByTestId('biomech-catalog-export'));
+    await waitFor(() => expect(createUrl).toHaveBeenCalled());
+    const exported = createUrl.mock.calls.at(-1)?.[0] as Blob;
+    expect(exported.type).toBe('application/json');
+    expect(exported.size).toBeGreaterThan(100);
+    expect(anchorClick).toHaveBeenCalled();
+
+    // Конструктор: сохранение и удаление пользовательского пресета.
+    const nameInput = screen.getByLabelText('Название пресета') as HTMLInputElement;
+    fireEvent.change(nameInput, { target: { value: 'Тестовый пресет WS-E2' } });
+    fireEvent.click(screen.getByTestId('biomech-custom-save'));
+    expect(screen.getByText(/Пользовательский пресет сохранён локально/)).toBeTruthy();
+    expect(container.querySelectorAll('[data-biomech-exercise]').length).toBe(33);
+    fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+    expect(container.querySelectorAll('[data-biomech-exercise]').length).toBe(32);
+    expect(localStorage.getItem('he_biomech_custom_exercises_v1') ?? '').not.toContain('Тестовый пресет WS-E2');
+  });
+
+  it('exercise: фаза/скорость, Ghost, силы/траектория, режимы рендера, камера/слои и экспорт PDF/SVG', async () => {
+    const downloads: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      downloads.push(this.download);
+    });
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:sim-export');
+    const { container } = render(<BiomechanicsLabHub />);
+    fireEvent.click(screen.getByTestId('biomech-sim-mode-exercise'));
+    expect(screen.getByTestId('biomech-3d-fallback')).toBeTruthy();
+
+    // Фаза и скорость.
+    const phase = screen.getByTestId('biomech-phase') as HTMLInputElement;
+    fireEvent.click(screen.getByRole('button', { name: 'Яма 50%' }));
+    expect(Number(phase.value)).toBe(50);
+    fireEvent.click(screen.getByRole('button', { name: /−1%/ }));
+    expect(Number(phase.value)).toBe(49);
+    fireEvent.click(screen.getByRole('button', { name: /\+1%/ }));
+    expect(Number(phase.value)).toBe(50);
+    fireEvent.click(screen.getByRole('button', { name: '0.25x' }));
+    fireEvent.click(screen.getByRole('button', { name: '1x' }));
+
+    // Ghost: сначала пусто → «Призрак» выключен; фиксация позы А включает сравнение, очистка убирает.
+    const ghostToggle = screen.getByRole('button', { name: 'Призрак' }) as HTMLButtonElement;
+    expect(ghostToggle.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /Зафиксировать Позу А/ }));
+    expect(ghostToggle.disabled).toBe(false);
+    fireEvent.change(phase, { target: { value: '25' } });
+    expect(screen.getByText(/Ghost: Δ плеча ТБС/)).toBeTruthy();
+    fireEvent.click(ghostToggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Очистить призрак' }));
+    expect(screen.queryByRole('button', { name: 'Очистить призрак' })).toBeNull();
+    expect(ghostToggle.disabled).toBe(true);
+
+    // Силы / траектория и режимы рендера (aria-pressed).
+    fireEvent.click(screen.getByRole('button', { name: 'Силы' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Траектория' }));
+    const modeBtn = (name: string) => screen.getByRole('button', { name });
+    expect(modeBtn('Мышцы и пучки (PBR)').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(modeBtn('Комбинированный + силы'));
+    expect(modeBtn('Комбинированный + силы').getAttribute('aria-pressed')).toBe('true');
+    expect(modeBtn('Мышцы и пучки (PBR)').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(modeBtn('3D-скелет и суставы'));
+    expect(modeBtn('3D-скелет и суставы').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(modeBtn('CAD-схема'));
+    expect(modeBtn('CAD-схема').getAttribute('aria-pressed')).toBe('true');
+
+    // Пресеты камеры и слои (в jsdom без WebGL — переключение состояния без падения).
+    for (const preset of ['Фронтальная', '3/4', 'Сзади', 'Сагиттальная']) {
+      fireEvent.click(screen.getByRole('button', { name: preset }));
+    }
+    for (const layer of ['Кожа', 'Поверхностные', 'Глубокие', 'Скелет']) {
+      fireEvent.click(screen.getByRole('button', { name: layer }));
+    }
+
+    // Экспорт PDF и SVG профиля: формируются локальные файлы (blob + download), без ошибок.
+    fireEvent.click(screen.getByRole('button', { name: 'PDF профиль' }));
+    await waitFor(() => expect(screen.getByText(/Отчёт PDF сформирован локально/)).toBeTruthy(), {
+      timeout: 5000,
+    });
+    const pdfBlob = createUrl.mock.calls.at(-1)?.[0] as Blob;
+    expect(pdfBlob.type).toBe('application/pdf');
+    expect(pdfBlob.size).toBeGreaterThan(100);
+    expect(downloads).toContain('biomech_barbell_back_squat_high_bar_profile.pdf');
+
+    fireEvent.click(screen.getByRole('button', { name: 'SVG профиль' }));
+    await waitFor(() => expect(screen.getByText(/Отчёт SVG сформирован локально/)).toBeTruthy(), {
+      timeout: 5000,
+    });
+    const svgBlob = createUrl.mock.calls.at(-1)?.[0] as Blob;
+    expect(svgBlob.type).toBe('image/svg+xml');
+    expect(svgBlob.size).toBeGreaterThan(100);
+    expect(downloads).toContain('biomech_barbell_back_squat_high_bar_profile.svg');
+    expect(container.textContent).not.toMatch(/Ошибка экспорта/);
+  });
+
+  it('дневник/What-If/Safe Zone/матчмейкер: Golden, удаление, сравнение, синк, бэкап, what-if apply, лимиты и переход в симулятор', async () => {
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:backup-json');
+    const exercise = getExerciseBySlug('barbell_back_squat_high_bar')!;
+    expect(exercise).toBeTruthy();
+    const makeResult = (score: number) => ({
+      frames: [
+        { tMs: 0, phasePct: 0, barXCm: 0, barYCm: 0, angles: { KNEE: 95 }, activations: { quadriceps_femoris: 0.4 } },
+        {
+          tMs: 400,
+          phasePct: 50,
+          barXCm: 0.2,
+          barYCm: 1,
+          angles: { KNEE: 120 },
+          activations: { quadriceps_femoris: 0.85 },
+        },
+        {
+          tMs: 800,
+          phasePct: 100,
+          barXCm: 0.1,
+          barYCm: 0,
+          angles: { KNEE: 95 },
+          activations: { quadriceps_femoris: 0.3 },
+        },
+      ],
+      score: { total: score, components: { depth: 90 } },
+      defects: [],
+      vbt: {
+        meanConcentricVelocityMps: 0.45,
+        peakConcentricVelocityMps: 0.62,
+        velocityLossPct: 6,
+        estimated1RMKg: 120,
+        rirEstimate: 2,
+        reps: [
+          {
+            repIndex: 1,
+            startMs: 0,
+            bottomMs: 300,
+            endMs: 780,
+            eccentricMs: 300,
+            pauseBottomMs: 40,
+            concentricMs: 440,
+            mcvMps: 0.45,
+            pcvMps: 0.62,
+            peakPowerW: 350,
+            stickingPointPct: 35,
+            barDriftCm: 2.4,
+          },
+        ],
+      },
+      bilateral: { asymmetryPct: 4 },
+      cop: { heelPct: 45, toePct: 55 },
+      verdict: { plus: 'Глубина достаточная', loss: 'Темп ровный', cue: 'Держите корпус' },
+    });
+    const now = Date.now();
+    saveAnalysisSession({
+      result: makeResult(84) as any,
+      exercise,
+      videoLocalUri: 'demo://ws-e2-a',
+      plane: 'SAGITTAL',
+      discipline: 'BODYBUILDING',
+      loadWeightKg: 100,
+      createdAt: now - 10_000,
+      id: 'ws_e2_ses_a',
+    });
+    saveAnalysisSession({
+      result: makeResult(91) as any,
+      exercise,
+      videoLocalUri: 'demo://ws-e2-b',
+      plane: 'SAGITTAL',
+      discipline: 'BODYBUILDING',
+      loadWeightKg: 110,
+      createdAt: now - 2_000,
+      id: 'ws_e2_ses_b',
+    });
+
+    const { container } = render(<BiomechanicsLabHub initialSection="diary" />);
+    expect(screen.getByText(/Сессии биомеханики/).textContent).toContain('(2)');
+    expect(screen.getByRole('img', { name: 'Оценка техники по сессиям' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'MCV по сессиям, м/с' })).toBeTruthy();
+
+    // Сравнение «До / После» (DTW): обе кнопки выбирают сессии, появляется дельта.
+    fireEvent.click(screen.getByRole('button', { name: /^До:/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^После:/ }));
+    expect(screen.getByText(/Δ оценки/).textContent).toContain('+7');
+
+    // Golden Reference: закрепление, снятие, повторное закрепление и удаление сессии.
+    fireEvent.click(screen.getByTestId('biomech-golden-ws_e2_ses_a'));
+    expect(screen.getByText(/Подход закреплён как личный «Золотой эталон»/)).toBeTruthy();
+    expect(screen.getByText('ws_e2_ses_a')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Снять золотой эталон' }));
+    expect(screen.getByText('Золотой эталон снят.')).toBeTruthy();
+    expect(screen.getByText('не закреплён')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('biomech-golden-ws_e2_ses_a'));
+    fireEvent.click(screen.getByTestId('biomech-delete-ws_e2_ses_a'));
+    expect(screen.getByText(/Сессии биомеханики/).textContent).toContain('(1)');
+    expect(screen.queryByTestId('biomech-golden-ws_e2_ses_a')).toBeNull();
+    expect(screen.getByText(/Сессия удалена из локального дневника/)).toBeTruthy();
+
+    // Онлайн-слой: переключатели и локальная резервная копия JSON.
+    const syncToggle = () => screen.getByRole('button', { name: /Онлайн-слой:/ });
+    expect(syncToggle().textContent).toContain('ВЫКЛ');
+    fireEvent.click(syncToggle());
+    expect(screen.getByText(/Онлайн-слой включён/)).toBeTruthy();
+    expect(syncToggle().textContent).toContain('ВКЛ');
+    fireEvent.click(syncToggle());
+    expect(screen.getByText(/Онлайн-слой выключен/)).toBeTruthy();
+    const backupToggle = () => screen.getByRole('button', { name: /Видео-бэкап:/ });
+    expect(backupToggle().textContent).toContain('запрещён');
+    fireEvent.click(backupToggle());
+    expect(backupToggle().textContent).toContain('разрешён');
+    fireEvent.click(screen.getByRole('button', { name: 'Резервная копия JSON' }));
+    await waitFor(() => expect(createUrl).toHaveBeenCalled());
+    const backupBlob = createUrl.mock.calls.at(-1)?.[0] as Blob;
+    expect(backupBlob.type).toBe('application/json');
+    expect(backupBlob.size).toBeGreaterThan(50);
+    expect(anchorClick).toHaveBeenCalled();
+
+    // What-If: цели, запуск, применение лучшей конфигурации и Ghost.
+    fireEvent.click(container.querySelector('[data-biomech-section="optimize"]')!);
+    for (const goal of ['Максимум ягодичных', 'Минимум сдвига L4–L5', 'Разгрузить колено', 'Максимум мощности']) {
+      fireEvent.click(screen.getByRole('button', { name: goal }));
+    }
+    fireEvent.click(screen.getByTestId('biomech-whatif-run'));
+    await waitFor(() => expect(screen.getByTestId('biomech-whatif-result')).toBeTruthy(), { timeout: 10000 });
+    expect(screen.getByTestId('biomech-whatif-apply')).toBeTruthy();
+    expect((screen.getByTestId('biomech-whatif-result').textContent ?? '').length).toBeGreaterThan(10);
+    fireEvent.click(screen.getByTestId('biomech-whatif-apply'));
+    expect(screen.getByTestId('biomech-whatif-result').textContent).toContain('Лучшая конфигурация применена');
+
+    // Safe Zone: слайдеры лимитов и переключатели режима/зон.
+    const shearSlider = screen.getByLabelText('Предел сдвига Safe Zone') as HTMLInputElement;
+    fireEvent.change(shearSlider, { target: { value: '800' } });
+    expect(shearSlider.value).toBe('800');
+    expect(screen.getByText(/Активные лимиты/).textContent).toContain('сдвиг ≤ 800');
+    const kneeSlider = screen.getByLabelText('Предел сгибания колена') as HTMLInputElement;
+    fireEvent.change(kneeSlider, { target: { value: '80' } });
+    expect(kneeSlider.value).toBe('80');
+    expect(screen.getByText(/Активные лимиты/).textContent).toContain('сгибание колена ≤ 80');
+    const safeToggle = () => screen.getByRole('button', { name: /Режим Safe Zone:/ });
+    expect(safeToggle().textContent).toContain('ВЫКЛ');
+    fireEvent.click(safeToggle());
+    expect(safeToggle().textContent).toContain('ВКЛ');
+    fireEvent.click(screen.getByTestId('biomech-rehab-PATELLOFEMORAL'));
+    fireEvent.click(screen.getByTestId('biomech-rehab-KNEE'));
+
+    // Матчмейкер: смена целевого пучка и «Открыть в симуляторе» с Ghost после What-If.
+    fireEvent.click(container.querySelector('[data-biomech-section="match"]')!);
+    expect(screen.getByText(/Целевой пучок:/).textContent).toContain('Латеральная широкая мышца');
+    fireEvent.click(container.querySelector('[data-biomech-target="rectus_femoris"]')!);
+    expect(screen.getByText(/Целевой пучок:/).textContent).toContain('Прямая мышца бедра');
+    const openInSim = screen.getAllByRole('button', { name: 'Открыть в симуляторе' });
+    expect(openInSim.length).toBeGreaterThan(0);
+    fireEvent.click(openInSim[0]);
+    expect(container.querySelector('[data-biomech-section="sim"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('biomech-motion-sim')).toBeTruthy();
+    // Ghost, зафиксированный What-If, доступен в режиме упражнения.
+    fireEvent.click(screen.getByTestId('biomech-sim-mode-exercise'));
+    expect(screen.getByRole('button', { name: 'Очистить призрак' })).toBeTruthy();
+  });
+
+  it('EN экспорт профиля (SVG/PDF): английский отчёт без кириллицы; возврат RU — прежний русский профиль', async () => {
+    const downloads: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      downloads.push(this.download);
+    });
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:profile-en');
+    const readBlobText = async (blob: Blob): Promise<string> => {
+      if (typeof blob.text === 'function') return blob.text();
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result ?? ''));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(blob);
+      });
+    };
+    setLocale('en');
+    render(<BiomechanicsLabHub />);
+    fireEvent.click(screen.getByTestId('biomech-sim-mode-exercise'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'SVG profile' }));
+    await waitFor(() => expect(screen.getByText(/Report SVG generated locally \(offline\)/)).toBeTruthy(), {
+      timeout: 5000,
+    });
+    const svgBlobEn = createUrl.mock.calls.at(-1)?.[0] as Blob;
+    expect(svgBlobEn.type).toBe('image/svg+xml');
+    const svgEn = await readBlobText(svgBlobEn);
+    expect(svgEn).toContain('Biomechanics profile · Barbell Back Squat (High-Bar)');
+    expect(svgEn).toContain('Bodybuilding (BB)');
+    expect(svgEn).toContain('Coach verdict');
+    expect(svgEn).toMatch(/No obvious losses|Loss in the “|No critical defects found/);
+    expect(svgEn).not.toMatch(/[А-Яа-яЁё]/);
+    expect(downloads).toContain('biomech_barbell_back_squat_high_bar_profile.svg');
+
+    // PDF в EN строится из того же локализованного summary (ASCII-транслитерация): blob создан и скачан.
+    fireEvent.click(screen.getByRole('button', { name: 'PDF profile' }));
+    await waitFor(() => expect(screen.getByText(/Report PDF generated locally \(offline\)/)).toBeTruthy(), {
+      timeout: 5000,
+    });
+    const pdfBlobEn = createUrl.mock.calls.at(-1)?.[0] as Blob;
+    expect(pdfBlobEn.type).toBe('application/pdf');
+    expect(pdfBlobEn.size).toBeGreaterThan(100);
+    expect(downloads).toContain('biomech_barbell_back_squat_high_bar_profile.pdf');
+    const pdfEn = await readBlobText(pdfBlobEn);
+    expect(pdfEn).toContain('Biomechanics profile - Barbell Back Squat');
+
+    // Возврат RU: прежний заголовок/дисциплина/кириллица.
+    act(() => setLocale('ru'));
+    fireEvent.click(screen.getByRole('button', { name: 'SVG профиль' }));
+    await waitFor(() => expect(screen.getByText(/Отчёт SVG сформирован локально/)).toBeTruthy(), { timeout: 5000 });
+    const svgBlobRu = createUrl.mock.calls.at(-1)?.[0] as Blob;
+    const svgRu = await readBlobText(svgBlobRu);
+    expect(svgRu).toContain('Биомеханический профиль · Приседания со штангой на спине (High-Bar)');
+    expect(svgRu).toContain('BODYBUILDING');
+    expect(svgRu).toContain('Вердикт тренера');
+    expect(svgRu).toMatch(/[А-Яа-яЁё]/);
+    expect(svgRu).not.toContain('Biomechanics profile');
+  });
+
+  it('EN дневник/сравнение: name_en упражнения каталога в строках сессий и кнопках «До/После»; RU-возврат — name_ru', () => {
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const exercise = getExerciseBySlug('barbell_back_squat_high_bar')!;
+    expect(exercise.name_ru).toContain('Приседания');
+    expect(exercise.name_en).toBe('Barbell Back Squat (High-Bar)');
+    const makeResult = (score: number) => ({
+      frames: [
+        { tMs: 0, phasePct: 0, barXCm: 0, barYCm: 0, angles: { KNEE: 95 }, activations: { quadriceps_femoris: 0.4 } },
+        {
+          tMs: 400,
+          phasePct: 50,
+          barXCm: 0.2,
+          barYCm: 1,
+          angles: { KNEE: 120 },
+          activations: { quadriceps_femoris: 0.85 },
+        },
+        {
+          tMs: 800,
+          phasePct: 100,
+          barXCm: 0.1,
+          barYCm: 0,
+          angles: { KNEE: 95 },
+          activations: { quadriceps_femoris: 0.3 },
+        },
+      ],
+      score: { total: score, components: { depth: 90 } },
+      defects: [],
+      vbt: {
+        meanConcentricVelocityMps: 0.45,
+        peakConcentricVelocityMps: 0.62,
+        velocityLossPct: 6,
+        estimated1RMKg: 120,
+        rirEstimate: 2,
+        reps: [
+          {
+            repIndex: 1,
+            startMs: 0,
+            bottomMs: 300,
+            endMs: 780,
+            eccentricMs: 300,
+            pauseBottomMs: 40,
+            concentricMs: 440,
+            mcvMps: 0.45,
+            pcvMps: 0.62,
+            peakPowerW: 350,
+            stickingPointPct: 35,
+            barDriftCm: 2.4,
+          },
+        ],
+      },
+      bilateral: { asymmetryPct: 4 },
+      cop: { heelPct: 45, toePct: 55 },
+      verdict: { plus: 'Глубина достаточная', loss: 'Темп ровный', cue: 'Держите корпус' },
+    });
+    const now = Date.now();
+    saveAnalysisSession({
+      result: makeResult(84) as any,
+      exercise,
+      videoLocalUri: 'demo://ws-f-en-a',
+      plane: 'SAGITTAL',
+      discipline: 'BODYBUILDING',
+      loadWeightKg: 100,
+      createdAt: now - 10_000,
+      id: 'ws_f_en_a',
+    });
+    saveAnalysisSession({
+      result: makeResult(91) as any,
+      exercise,
+      videoLocalUri: 'demo://ws-f-en-b',
+      plane: 'SAGITTAL',
+      discipline: 'BODYBUILDING',
+      loadWeightKg: 110,
+      createdAt: now - 2_000,
+      id: 'ws_f_en_b',
+    });
+
+    setLocale('en');
+    render(<BiomechanicsLabHub initialSection="diary" />);
+    const hub = () => screen.getByTestId('biomechanics-lab-hub').textContent ?? '';
+    const textEn = hub();
+    expect(textEn).toContain('Barbell Back Squat (High-Bar)');
+    expect(textEn).not.toContain('Приседания со штангой на спине');
+    expect(screen.getByRole('button', { name: /^Before:/ }).textContent).toContain('Barbell Back Squat (High-Bar)');
+    expect(screen.getByRole('button', { name: /^After:/ }).textContent).toContain('Barbell Back Squat (High-Bar)');
+    fireEvent.click(screen.getByRole('button', { name: /^Before:/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^After:/ }));
+    expect(screen.getByText(/Δ score/).textContent).toContain('+7');
+
+    // Live-возврат RU: дневник и кнопки сравнения снова показывают name_ru (как сохранено).
+    act(() => setLocale('ru'));
+    const textRu = hub();
+    expect(textRu).toContain('Приседания со штангой на спине (High-Bar)');
+    expect(textRu).not.toContain('Barbell Back Squat (High-Bar)');
+    expect(screen.getByRole('button', { name: /^До:/ }).textContent).toContain(
+      'Приседания со штангой на спине (High-Bar)',
+    );
+    expect(screen.getByRole('button', { name: /^После:/ }).textContent).toContain(
+      'Приседания со штангой на спине (High-Bar)',
+    );
+    expect(screen.getByText(/Δ оценки/).textContent).toContain('+7');
+  });
+
+  it('EN дневник: custom/отсутствующий в каталоге exerciseId честно падает обратно на сохранённое имя', () => {
+    const exercise = getExerciseBySlug('barbell_back_squat_high_bar')!;
+    saveAnalysisSession({
+      result: {
+        frames: [
+          { tMs: 0, phasePct: 0, barXCm: 0, barYCm: 0, angles: { KNEE: 95 }, activations: { quadriceps_femoris: 0.4 } },
+          {
+            tMs: 400,
+            phasePct: 100,
+            barXCm: 0,
+            barYCm: 0,
+            angles: { KNEE: 120 },
+            activations: { quadriceps_femoris: 0.8 },
+          },
+        ],
+        score: { total: 80, components: { depth: 90 } },
+        defects: [],
+        vbt: {
+          meanConcentricVelocityMps: 0.45,
+          peakConcentricVelocityMps: 0.62,
+          velocityLossPct: 6,
+          estimated1RMKg: 120,
+          rirEstimate: 2,
+          reps: [],
+        },
+        bilateral: { asymmetryPct: 4 },
+        cop: { heelPct: 45, toePct: 55 },
+        verdict: { plus: 'Глубина достаточная', loss: 'Темп ровный', cue: 'Держите корпус' },
+      } as any,
+      exercise: {
+        ...exercise,
+        id: 'custom_unknown_preset_x',
+        slug: 'custom_unknown_preset_x',
+        name_ru: 'Мой кастомный пресет',
+      },
+      videoLocalUri: 'demo://ws-f-en-custom',
+      plane: 'SAGITTAL',
+      discipline: 'BODYBUILDING',
+      loadWeightKg: 90,
+      createdAt: Date.now() - 1_000,
+      id: 'ws_f_en_custom',
+    });
+
+    setLocale('en');
+    render(<BiomechanicsLabHub initialSection="diary" />);
+    const textEn = screen.getByTestId('biomechanics-lab-hub').textContent ?? '';
+    // Каталог не знает custom id → в строке дневника остаётся сохранённое имя (честный fallback, EN не выдумывается).
+    expect(textEn).toContain('Мой кастомный пресет ·');
+    expect(textEn).not.toContain('Barbell Back Squat (High-Bar) ·');
   });
 });
 

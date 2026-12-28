@@ -140,7 +140,7 @@ npx vitest run src/engines/lms/__tests__/cardio-import-provenance.test.ts src/en
 npx vitest run src/engines/__tests__/diary-csv-presets.test.ts src/engines/__tests__/workout-logger-import.test.ts
 npx vitest run src/ui/screens/TrainingScreen_parts/__tests__/cardio-import-fit-pro.test.tsx src/ui/screens/TrainingScreen_parts/__tests__/cardio-import-panel-sport.test.tsx
 npx vitest run src/ui/screens/TrainingScreen_parts/__tests__/diary-data-center.test.tsx src/ui/screens/TrainingScreen_parts/__tests__/diary-entry-helpers.test.tsx
-npm run test:biomechanics && npm run verify:biomechanics   # итерация 17: 33 файла / 640 тестов, guard 67 prod-файлов; coverage — test:biomechanics:coverage (89.04% (замер до WS-D: 15/331 и 32/606)/87.78% statements/lines; branches/functions <85%)
+npm run test:biomechanics && npm run verify:biomechanics   # итерация 17: 34 файла / 698 тестов, guard 67 prod-файлов; coverage — test:biomechanics:coverage (89.04% (замер до WS-D: 15/331 и 32/606)/87.78% statements/lines; branches/functions <85%)
 npm run verify:apk-design && npm run build   # при UI/APK-правках
 npx prettier --check <изменённые файлы>
 git diff --check
@@ -151,3 +151,8 @@ git diff --check
 - При изменении workflow/бэкапов — `npm run verify:apk-ci`; при изменении внешних источников — сверить
   коммит/тег/лицензию и обновить `docs/TRAINING-EXTERNAL-SOURCES-ANALYSIS-PLAN-2026-12-25.md` осознанно.
 - Не коммить и не пушь без явной просьбы; не трогай чужие WIP-файлы.
+
+## Итерация 18 (29.12.2026)
+
+- В итерации 18 интеграции/импорт/backup не менялись; LabHub-дневник/сравнение в EN использует `name_en` каталога (fallback сохранённое имя).
+- **Счётчики/проверки итерации 18:** `test:biomechanics` — **34 файла / 698 тестов** (движок 17/383 + UI 17/315), `npm run type-check` — exit 0, `verify:biomechanics` — **67 prod-файлов** (без изменений), `verify:apk-design` — OK, `test:biomechanics:coverage` — Statements/Lines **90.29%** (51533/57073), Branches **80.28%** (10235/12749), Functions **85.76%** (1380/1609), exit 0 (функции ≥85%; branches <85% честно, без `v8 ignore`); build clean worktree — `✓ built in 1m 46s` промежуточная и финальная `✓ built in 11m 42s` при загруженной машине (PWA 393 entries / 98316.35 KiB); Chrome-QA RU/EN 390×844/1440×900 — `QA_ISSUES=0` (см. `docs/biomechanics-execution-report.md` §2).

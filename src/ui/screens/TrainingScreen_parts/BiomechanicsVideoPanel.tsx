@@ -73,19 +73,23 @@ import { BiomechanicsVideoWhatIfPanel, type WhatIfEditNumericKey } from './Biome
 import { useBiomechT, type Locale } from './BiomechanicsI18n';
 // Общие EN-трансляторы движковых сообщений scoring.ts / safe-zone.ts (RU passthrough).
 import {
+  exerciseDisplayName,
   translateCoachVerdict,
   translateDefectCue,
   translateDefectMessage,
   translateSafeZone,
 } from './biomechanics-labhub-en';
-// EN-трансляторы движковых строк CV-студии (warnings/noteRu полного тела, occlusion, live-куи).
+// EN-трансляторы движковых строк CV-студии (warnings/noteRu полного тела, occlusion, live-куи, ошибки).
 import {
+  cvCalibrationNoteEn,
   cvFullBodyNoteEn,
   cvOcclusionMessageEn,
   liveCueSpeakLang,
   translateCvWarning,
   translateLiveCue,
+  translateVideoEngineError,
 } from './biomechanics-cv-en';
+import { localizeCvResultForExport } from './biomechanics-export-en';
 import {
   applyWhatIfPreset,
   buildWhatIfTargetCueJson,
@@ -295,25 +299,9 @@ function fullBodyDegText(v: number | null | undefined): string {
   return typeof v === 'number' && Number.isFinite(v) ? `${v.toFixed(1)}°` : 'н/д';
 }
 
-/** EN для `result.calibration.note` (простые шаблоны cv-bar-tracker.ts; неизвестное → RU-fallback). */
+/** EN для `result.calibration.note` (тонкий алиас `cvCalibrationNoteEn` из biomechanics-cv-en.ts). */
 export function videoCalibrationNoteEn(locale: Locale, note: string): string {
-  if (locale !== 'en') return note;
-  let m = /^Диск ([\d.]+) мм = ([\d.]+) см \/ ([\d.]+) px$/.exec(note);
-  if (m) return `Disc ${m[1]} mm = ${m[2]} cm / ${m[3]} px`;
-  m = /^Рост ([\d.]+) см \/ (\d+) px$/.exec(note);
-  if (m) return `Height ${m[1]} cm / ${m[2]} px`;
-  m = /^([\d.]+) см \/ ([\d.]+) px$/.exec(note);
-  if (m) return `${m[1]} cm / ${m[2]} px`;
-  if (note === 'Масштаб оценён по высоте кадра и росту (нет разметки)') {
-    return 'Scale estimated from frame height and body height (no markers)';
-  }
-  if (note === 'Нет калибровки: задайте диск, рост или отрезок') {
-    return 'No calibration: set a disc, height or segment';
-  }
-  if (note === 'Диаметр диска не измерен') return 'Disc diameter not measured';
-  if (note === 'Нет роста/высоты силуэта') return 'No height / silhouette height';
-  if (note === 'Не задан отрезок') return 'No segment set';
-  return note;
+  return cvCalibrationNoteEn(locale, note);
 }
 
 /** EN для `result.occlusion.message` (общий хелпер biomechanics-cv-en.ts; неизвестное → RU-fallback). */
@@ -845,7 +833,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           );
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        setStatusMsg(L(`Ошибка CV-анализа: ${msg}`, `CV analysis error: ${msg}`));
+        setStatusMsg(L(`Ошибка CV-анализа: ${msg}`, `CV analysis error: ${translateVideoEngineError(locale, msg)}`));
       }
     },
     [L, loadKg, locale, makeAnalysisOptions],
@@ -932,7 +920,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         setStatusMsg(
           L(
             `Ошибка анализа видео: ${msg}. Попробуйте ролик 3–15 с.`,
-            `Video analysis error: ${msg}. Try a 3–15 s clip.`,
+            `Video analysis error: ${translateVideoEngineError(locale, msg)}. Try a 3–15 s clip.`,
           ),
         );
       }
@@ -945,7 +933,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         setProgress(ctrl.signal.aborted ? 0 : 100);
       }
     }
-  }, [L, anthropometry.heightCm, exercise, fileName, runAnalysis, videoUrl]);
+  }, [L, anthropometry.heightCm, exercise, fileName, locale, runAnalysis, videoUrl]);
 
   /** Вторая проекция (спереди): Side + Front → 360° объединённый отчёт. */
   const runFrontAnalysis = useCallback(async () => {
@@ -1022,7 +1010,12 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     } catch (e) {
       if (!ctrl.signal.aborted) {
         const msg = e instanceof Error ? e.message : String(e);
-        setDualMsg(L(`Ошибка анализа второй проекции: ${msg}`, `Second projection analysis error: ${msg}`));
+        setDualMsg(
+          L(
+            `Ошибка анализа второй проекции: ${msg}`,
+            `Second projection analysis error: ${translateVideoEngineError(locale, msg)}`,
+          ),
+        );
       }
     } finally {
       if (frontAbortRef.current === ctrl) {
@@ -1554,7 +1547,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       setLiveMsg(
         L(
           `Не удалось запустить live-камеру: ${msg}. Разрешите доступ к камере или используйте импорт файла.`,
-          `Failed to start the live camera: ${msg}. Allow camera access or use file import.`,
+          `Failed to start the live camera: ${translateVideoEngineError(locale, msg)}. Allow camera access or use file import.`,
         ),
       );
     }
@@ -1582,9 +1575,23 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       );
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      setStatusMsg(L(`Не удалось применить правку: ${msg}`, `Failed to apply the edit: ${msg}`));
+      setStatusMsg(
+        L(`Не удалось применить правку: ${msg}`, `Failed to apply the edit: ${translateVideoEngineError(locale, msg)}`),
+      );
     }
-  }, [L, analyzedLoadKg, calibration, exercise, frameIdx, makeAnalysisOptions, nudgeX, nudgeY, rawFrames, result]);
+  }, [
+    L,
+    analyzedLoadKg,
+    calibration,
+    exercise,
+    frameIdx,
+    locale,
+    makeAnalysisOptions,
+    nudgeX,
+    nudgeY,
+    rawFrames,
+    result,
+  ]);
 
   const saveToDiary = useCallback(() => {
     if (!result) return;
@@ -1612,35 +1619,56 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       onSaved?.();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      setStatusMsg(L(`Ошибка сохранения: ${msg}`, `Save error: ${msg}`));
+      setStatusMsg(L(`Ошибка сохранения: ${msg}`, `Save error: ${translateVideoEngineError(locale, msg)}`));
     }
-  }, [L, analyzedLoadKg, discipline, exercise, fileName, frontFileName, frontResult, onSaved, result, videoUrl]);
+  }, [
+    L,
+    analyzedLoadKg,
+    discipline,
+    exercise,
+    fileName,
+    frontFileName,
+    frontResult,
+    locale,
+    onSaved,
+    result,
+    videoUrl,
+  ]);
 
   const exportReport = useCallback(
     async (kind: 'csv' | 'json' | 'svg' | 'pdf' | 'png') => {
       if (!result) return;
       setExportMsg('');
       try {
-        const summary = buildSummaryFromAnalysis(
-          result,
-          exercise,
-          discipline === 'BODYBUILDING'
-            ? 'Бодибилдинг (ББ)'
-            : discipline === 'POWERLIFTING'
-              ? 'Пауэрлифтинг (ПЛ)'
-              : 'Тяжёлая атлетика (ТА)',
-        );
+        const disciplineLabel =
+          locale === 'en'
+            ? discipline === 'BODYBUILDING'
+              ? 'Bodybuilding (BB)'
+              : discipline === 'POWERLIFTING'
+                ? 'Powerlifting (PL)'
+                : 'Weightlifting (WL)'
+            : discipline === 'BODYBUILDING'
+              ? 'Бодибилдинг (ББ)'
+              : discipline === 'POWERLIFTING'
+                ? 'Пауэрлифтинг (ПЛ)'
+                : 'Тяжёлая атлетика (ТА)';
+        const localizedResult = localizeCvResultForExport(result, locale);
+        const summary = buildSummaryFromAnalysis(localizedResult, exercise, disciplineLabel, locale);
         let ok = false;
         if (kind === 'csv')
           ok = await shareBiomechFile(`biomech_${exercise.slug}_telemetry.csv`, buildTelemetryCsv(result), 'text/csv');
         if (kind === 'json')
           ok = await shareBiomechFile(
             `biomech_${exercise.slug}_telemetry.json`,
-            buildAnalysisTelemetryJson(result),
+            buildAnalysisTelemetryJson(localizedResult),
             'application/json',
           );
         if (kind === 'svg')
-          ok = await shareBiomechFile(`biomech_${exercise.slug}_report.svg`, buildReportSvg(summary), 'image/svg+xml');
+          ok = await shareBiomechFile(
+            `biomech_${exercise.slug}_report.svg`,
+            buildReportSvg(summary, locale),
+            'image/svg+xml',
+          );
         if (kind === 'pdf')
           ok = await shareBiomechFile(
             `biomech_${exercise.slug}_report.pdf`,
@@ -1648,7 +1676,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
             'application/pdf',
           );
         if (kind === 'png') {
-          const dataUrl = await svgToPngDataUrl(buildReportSvg(summary));
+          const dataUrl = await svgToPngDataUrl(buildReportSvg(summary, locale));
           if (!dataUrl) {
             setExportMsg(
               L(
@@ -1686,10 +1714,10 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         );
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        setExportMsg(L(`Ошибка экспорта: ${msg}`, `Export error: ${msg}`));
+        setExportMsg(L(`Ошибка экспорта: ${msg}`, `Export error: ${translateVideoEngineError(locale, msg)}`));
       }
     },
-    [L, discipline, exercise, result],
+    [L, discipline, exercise, locale, result],
   );
 
   const exportBurnInVideo = useCallback(async () => {
@@ -1899,7 +1927,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         trail: barNorm ? trailNorm : null,
         floorY: floorNorm,
         status: {
-          title: L(`Биомеханика · ${exercise.name_ru}`, `Biomechanics · ${exercise.name_ru}`),
+          title: L(`Биомеханика · ${exercise.name_ru}`, `Biomechanics · ${exerciseDisplayName(locale, exercise)}`),
           detail: `${Math.round(result.score.total)}/100 (${result.score.grade}) · ${repText} · ${
             cur ? fmtNum(cur.barVyMps, 2) : '0.00'
           } ${L('м/с')}${cur && cur.occluded ? ` · ${L('окклюзия', 'occlusion')}` : ''}`,
@@ -1977,7 +2005,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
             'Video recorded, but the file could not be saved — check storage/Share access.',
           ),
     );
-  }, [L, exercise.name_ru, exercise.slug, locale, origin, rawFrames, result, videoUrl]);
+  }, [L, exercise.name_en, exercise.name_ru, exercise.slug, locale, origin, rawFrames, result, videoUrl]);
 
   const frameCount = result ? result.frames.length : 0;
   const safeIdx = frameCount ? Math.max(0, Math.min(frameCount - 1, frameIdx)) : 0;
@@ -2467,7 +2495,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
             </span>
             <span className="bv-crumb bv-crumb--alt">{L('БИОМЕХАНИЧЕСКИЙ РАЗБОР')}</span>
           </div>
-          <h2 className="bv-title">{exercise.name_ru}</h2>
+          <h2 className="bv-title">{exerciseDisplayName(locale, exercise)}</h2>
           <div className="bv-chips" aria-label={L('Параметры CV-анализа')}>
             <span className="bv-chip bv-chip--cyan">On-device CV</span>
             <span className="bv-chip">MediaPipe Pose</span>
@@ -3087,7 +3115,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                   onToggleAll={() => setWhatIfShowAll((v) => !v)}
                   frameIndex={safeIdx}
                   totalFrames={frameCount}
-                  exerciseName={exercise.name_ru}
+                  exerciseName={exerciseDisplayName(locale, exercise)}
                 />
               ) : (
                 <div className="bv-empty" data-testid="biomech-video-whatif-empty">

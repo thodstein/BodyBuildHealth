@@ -20,6 +20,11 @@ import type { SafeZoneEvaluation } from '../../../engines/biomechanics/safe-zone
 import type { ArchetypeCard } from '../../../engines/biomechanics/archetype';
 import type { MatchmakerResult, MatchmakerResultItem } from '../../../engines/biomechanics/matchmaker';
 
+/** Безопасное чтение только собственного ключа словаря (prototype-ключи не возвращают функцию). */
+function ownDict(dict: Record<string, string>, key: string): string | undefined {
+  return Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : undefined;
+}
+
 /** Единицы: RU-символ → EN-символ (для отображения в EN-ветке). */
 export function labhubUnit(locale: Locale, ruUnit: string): string {
   if (locale !== 'en') return ruUnit;
@@ -317,7 +322,7 @@ export const LABHUB_EN_DICT: Record<string, string> = {
 /** Статическая строка UI LabHub: RU — как есть, EN — из словаря (fallback — RU). */
 export function labhubT(locale: Locale, ru: string): string {
   if (locale !== 'en') return ru;
-  return LABHUB_EN_DICT[ru] ?? ru;
+  return ownDict(LABHUB_EN_DICT, ru) ?? ru;
 }
 
 /** Имя упражнения для UI: в EN — существующее `name_en` (fallback `name_ru`), в RU — `name_ru`. */
@@ -412,13 +417,13 @@ export const BUNDLE_INFO_EN: Record<string, string> = {
 /** EN-имя пучка по bundleId (fallback — nameRu движка). RU-ветка — nameRu байт-в-байт. */
 export function bundleDisplayName(locale: Locale, bundleId: string, nameRu: string): string {
   if (locale !== 'en') return nameRu;
-  return BUNDLE_NAME_EN[bundleId] ?? nameRu;
+  return ownDict(BUNDLE_NAME_EN, bundleId) ?? nameRu;
 }
 
 /** EN-описание пучка по bundleId (fallback — infoRu движка). */
 export function bundleDisplayInfo(locale: Locale, bundleId: string, infoRu: string): string {
   if (locale !== 'en') return infoRu;
-  return BUNDLE_INFO_EN[bundleId] ?? infoRu;
+  return ownDict(BUNDLE_INFO_EN, bundleId) ?? infoRu;
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -551,23 +556,27 @@ const DEFECT_MESSAGE_RULES: PatternRule[] = [
 /** EN-перевод текста сообщения дефекта (fallback — исходная строка). */
 export function translateDefectMessage(text: string, locale: Locale): string {
   if (locale !== 'en') return text;
-  const exact = DEFECT_MESSAGE_EXACT_EN[text];
+  const exact = ownDict(DEFECT_MESSAGE_EXACT_EN, text);
   if (exact) return exact;
   return translateByRules(text, DEFECT_MESSAGE_RULES) ?? text;
 }
 
 function translateCueRaw(text: string): string | null {
-  if (COMPONENT_CUE_EN[text]) return COMPONENT_CUE_EN[text];
-  if (DEFECT_CUE_EN[text]) return DEFECT_CUE_EN[text];
+  const component = ownDict(COMPONENT_CUE_EN, text);
+  if (component) return component;
+  const defect = ownDict(DEFECT_CUE_EN, text);
+  if (defect) return defect;
   const dyn = text.match(/^Контролируй опускание в коридоре (.+–.+) с$/);
   if (dyn) return `Control the lowering within ${dyn[1]} s`;
   // parenthetical из buildCoachVerdict передаёт cue в нижнем регистре
   const lower = text.charAt(0).toUpperCase() + text.slice(1);
-  if (COMPONENT_CUE_EN[lower]) return COMPONENT_CUE_EN[lower];
-  if (DEFECT_CUE_EN[lower]) return DEFECT_CUE_EN[lower];
+  const componentLower = ownDict(COMPONENT_CUE_EN, lower);
+  if (componentLower) return componentLower;
+  const defectLower = ownDict(DEFECT_CUE_EN, lower);
+  if (defectLower) return defectLower;
   const dynLower = text.match(/^контролируй опускание в коридоре (.+–.+) с$/);
   if (dynLower) return `Control the lowering within ${dynLower[1]} s`;
-  const lowerAll = SCRIPTED_CUE_LOWER_EN[text.toLowerCase()];
+  const lowerAll = ownDict(SCRIPTED_CUE_LOWER_EN, text.toLowerCase());
   if (lowerAll) return lowerAll;
   return null;
 }
@@ -603,10 +612,10 @@ const PLUS_EN: Record<string, string> = {
 function translatePlus(plus: string): string {
   const m = plus.match(/^(.*) \((\d+)\/100\)$/);
   if (m) {
-    const base = PLUS_EN[m[1]];
+    const base = ownDict(PLUS_EN, m[1]);
     return base ? `${base} (${m[2]}/100)` : plus;
   }
-  return PLUS_EN[plus] ?? plus;
+  return ownDict(PLUS_EN, plus) ?? plus;
 }
 
 function translateLoss(loss: string): string {
@@ -624,7 +633,7 @@ function translateLoss(loss: string): string {
   // 2) component loss
   const comp = loss.match(/^Потери в компоненте «(.+)»: (\d+)\/100$/);
   if (comp) {
-    const label = COMPONENT_LABEL_EN[comp[1]];
+    const label = ownDict(COMPONENT_LABEL_EN, comp[1]);
     if (label) return `Loss in the “${label}” component: ${comp[2]}/100`;
   }
   if (loss === 'Явных потерь нет — резерв в тонкой настройке техники и темпа')
@@ -658,7 +667,7 @@ const RECOMMENDATION_EXACT_EN: Record<string, string> = {
 /** EN-перевод одной строки `TechniqueScore.recommendations` (шаблон фазы/кью). */
 export function translateRecommendationLine(line: string, locale: Locale): string {
   if (locale !== 'en' || !line) return line;
-  const exact = RECOMMENDATION_EXACT_EN[line];
+  const exact = ownDict(RECOMMENDATION_EXACT_EN, line);
   if (exact) return exact;
   const withPhase = line.match(/^([\d.]+)%: (.*?)(?: \((\d+) мс\))?$/);
   if (withPhase) {
@@ -752,7 +761,7 @@ export function translateSafeZoneMessage(msg: string, locale: Locale): string {
 /** EN-перевод `SafeZoneEvaluation.advice[]`. */
 export function translateSafeZoneAdvice(advice: string, locale: Locale): string {
   if (locale !== 'en') return advice;
-  return SAFE_ZONE_ADVICE_EN[advice] ?? advice;
+  return ownDict(SAFE_ZONE_ADVICE_EN, advice) ?? advice;
 }
 
 const FULL_BODY_SAFE_ZONE_NOTE_RU =
@@ -810,7 +819,7 @@ const STANCE_EN: Record<string, string> = {
 const WHATIF_PART_RULES: PatternRule[] = [
   {
     re: /^Каблук ([\d.]+) см, постановка (.+), гриф (.+)$/,
-    en: (m) => `Heel ${m[1]} cm, stance ${STANCE_EN[m[2]] ?? m[2]}, bar ${m[3]}`,
+    en: (m) => `Heel ${m[1]} cm, stance ${ownDict(STANCE_EN, m[2]) ?? m[2]}, bar ${m[3]}`,
   },
   {
     re: /^момент L4–L5 (снизится|вырастет) на ([\d.]+) Н·м \(([+-]?[\d.]+)%\)$/,
@@ -877,7 +886,7 @@ export function translateWhatIfMessage(text: string, locale: Locale): string {
   if (locale !== 'en' || !text) return text;
   const rec = translateWhatIfRecommendation(text, 'en');
   if (rec !== text) return rec;
-  const exact = WHATIF_UI_EXACT_EN[text];
+  const exact = ownDict(WHATIF_UI_EXACT_EN, text);
   if (exact) return exact;
   const err = text.match(/^Не удалось выполнить оптимизацию: (.*)$/);
   if (err) return `Optimization failed: ${err[1]}`;
@@ -944,13 +953,13 @@ export function translateArchetype(card: ArchetypeCard, locale: Locale): Archety
   return {
     ...card,
     titleRu: (card.titleEn || card.titleRu || '').trim() ? card.titleEn || card.titleRu : card.titleRu,
-    summary: ARCHETYPE_SUMMARY_EN[card.archetypeId] ?? card.summary,
+    summary: ownDict(ARCHETYPE_SUMMARY_EN, card.archetypeId) ?? card.summary,
     recommendations: {
-      stanceWidth: ARCHETYPE_REC_EN[rec.stanceWidth] ?? rec.stanceWidth,
-      gripWidth: ARCHETYPE_REC_EN[rec.gripWidth] ?? rec.gripWidth,
-      shoes: ARCHETYPE_REC_EN[rec.shoes] ?? rec.shoes,
-      benchIncline: ARCHETYPE_REC_EN[rec.benchIncline] ?? rec.benchIncline,
-      olympicVariations: rec.olympicVariations.map((v) => ARCHETYPE_REC_EN[v] ?? v),
+      stanceWidth: ownDict(ARCHETYPE_REC_EN, rec.stanceWidth) ?? rec.stanceWidth,
+      gripWidth: ownDict(ARCHETYPE_REC_EN, rec.gripWidth) ?? rec.gripWidth,
+      shoes: ownDict(ARCHETYPE_REC_EN, rec.shoes) ?? rec.shoes,
+      benchIncline: ownDict(ARCHETYPE_REC_EN, rec.benchIncline) ?? rec.benchIncline,
+      olympicVariations: rec.olympicVariations.map((v) => ownDict(ARCHETYPE_REC_EN, v) ?? v),
     },
   };
 }
@@ -958,11 +967,11 @@ export function translateArchetype(card: ArchetypeCard, locale: Locale): Archety
 /** EN-перевод статуса 2-фото скана (`archetypeMsg` в LabHub). */
 export function translateArchetypeMessage(text: string, locale: Locale): string {
   if (locale !== 'en' || !text) return text;
-  const exact = ARCHETYPE_STATUS_EN[text];
+  const exact = ownDict(ARCHETYPE_STATUS_EN, text);
   if (exact) return exact;
   const m = text.match(/^Архетип: (.+?) · Ape Index (.+) \(([+-]?[\d.]+|[\d.]+) см\) · Femur\/Torso (.+)$/);
   if (m) {
-    const titleEn = ARCHETYPE_TITLE_RU_EN[m[1]] ?? m[1];
+    const titleEn = ownDict(ARCHETYPE_TITLE_RU_EN, m[1]) ?? m[1];
     return `Archetype: ${titleEn} · Ape Index ${m[2]} (${m[3]} cm) · Femur/Torso ${m[4]}`;
   }
   return text;
@@ -991,7 +1000,8 @@ const MATCH_STRING_EN: Record<string, string> = {
 /** EN-перевод строки matchmaker (note/preset/flag). */
 export function translateMatchmakerString(text: string, locale: Locale): string {
   if (locale !== 'en' || !text) return text;
-  if (MATCH_STRING_EN[text]) return MATCH_STRING_EN[text];
+  const matchExact = ownDict(MATCH_STRING_EN, text);
+  if (matchExact) return matchExact;
   if (text.startsWith('Фаза ')) return translateSafeZoneFlagMessage(text, 'en');
   if (text === 'В каталоге нет упражнений с этим пучком') return 'No exercises for this bundle in the catalog';
   const sz = text.match(
@@ -1028,7 +1038,7 @@ export function translateMatchmaker(m: MatchmakerResult, locale: Locale): Matchm
   return {
     ...m,
     note: translateMatchmakerString(m.note, 'en'),
-    targetNameRu: BUNDLE_NAME_EN[m.targetBundleId] ?? m.targetNameRu,
+    targetNameRu: ownDict(BUNDLE_NAME_EN, m.targetBundleId) ?? m.targetNameRu,
     results: m.results.map((r) => translateMatchmakerItem(r, 'en')),
   };
 }
@@ -1169,7 +1179,7 @@ const MESSAGE_RULES: PatternRule[] = [
  */
 export function translateLoopMessage(text: string, locale: Locale): string {
   if (locale !== 'en' || !text) return text;
-  const exact = UI_EXACT_EN[text];
+  const exact = ownDict(UI_EXACT_EN, text);
   if (exact) return exact;
   const line = translateByRules(text, LOOP_LINE_RULES);
   if (line != null) return line;
@@ -1196,5 +1206,5 @@ export function translateLabhubMessage(text: string, locale: Locale): string {
   if (archetype !== text) return archetype;
   const msg = translateByRules(text, MESSAGE_RULES);
   if (msg != null) return msg;
-  return UI_EXACT_EN[text] ?? LABHUB_EN_DICT[text] ?? text;
+  return ownDict(UI_EXACT_EN, text) ?? ownDict(LABHUB_EN_DICT, text) ?? text;
 }

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ARM_MUSCLES } from '../../../../engines/arm/arm-types';
 import { ARM_WRESTLING_TECHNIQUES } from '../../../../data/arm-biomechanics-wrestling';
-import { anatomyLabelRu, anatomyStructure } from '../../../../data/biomechanics/open-anatomy-map';
+import { anatomyLabelEn, anatomyLabelRu, anatomyStructure } from '../../../../data/biomechanics/open-anatomy-map';
 import {
   ARM_ANATOMY_BADGE_EN,
   ARM_ANATOMY_BADGE_RU,
@@ -244,14 +244,18 @@ describe('arm-anatomy-map — маппинг ARM-мышц на группы open
     expect(armAnatomyGroupLabel('forearm_muscles_r', 'ru')).toBe(anatomyLabelRu('forearm_muscles_r'));
     expect(armAnatomyGroupLabel('forearm_muscles_r', 'ru')).toMatch(/предплечья/i);
     expect(armAnatomyGroupLabel('forearm_muscles_r', 'ru')).toMatch(CYRILLIC_RE);
+    expect(armAnatomyGroupLabel('forearm_muscles_r', 'en')).toBe(anatomyLabelEn('forearm_muscles_r'));
     expect(armAnatomyGroupLabel('forearm_muscles_r', 'en')).toBe(anatomyStructure('forearm_muscles_r')!.label);
     expect(armAnatomyGroupLabel('forearm_muscles_r', 'en')).toMatch(/Forearm/i);
     expect(armAnatomyGroupLabel('forearm_muscles_r', 'en')).not.toMatch(CYRILLIC_RE);
     expect(armAnatomyGroupLabel('forearm_muscles_r', 'en')).not.toBe('forearm_muscles_r');
     expect(armAnatomyGroupLabel('abdominal_muscles', 'ru')).toBe('Мышцы живота');
+    expect(armAnatomyGroupLabel('abdominal_muscles', 'en')).toBe(anatomyLabelEn('abdominal_muscles'));
     expect(armAnatomyGroupLabel('abdominal_muscles', 'en')).not.toMatch(CYRILLIC_RE);
     expect(armAnatomyGroupLabel('unknown_key', 'ru')).toBe('unknown_key');
     expect(armAnatomyGroupLabel('unknown_key', 'en')).toBe('unknown_key');
+    expect(armAnatomyGroupLabel('toString', 'en')).toBe('toString');
+    expect(armAnatomyGroupLabel('__proto__', 'ru')).toBe('__proto__');
     expect(armAnatomyGroupLabel('', 'ru')).toBe('');
 
     // Все ключи техник × стороны имеют локализованные подписи без брендов.
@@ -324,6 +328,11 @@ describe('BiomechanicsOpenAnatomy3D — служебные строки сцен
     expect(en.reason('WebGL недоступен в этой среде')).toBe('WebGL is not available in this environment');
     expect(en.reason('не удалось загрузить локальную 3D-модель')).toBe('could not load the local 3D model');
     expect(en.reason('что-то русское')).not.toMatch(CYRILLIC_RE);
+    // Prototype-ключи не возвращают функции с прототипа (own-key lookup в known).
+    for (const bad of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(en.reason(bad), bad).toBe(bad);
+      expect(ru.reason(bad), bad).toBe(bad);
+    }
     for (const s of [
       en.aria('male'),
       en.aria('female'),

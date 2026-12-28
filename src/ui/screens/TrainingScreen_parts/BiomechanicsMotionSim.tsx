@@ -52,7 +52,13 @@ import { getProfile } from '../../../core/profile-manager';
 import { BiomechanicsFullBody3D, type FullBody3DLabel } from './BiomechanicsFullBody3D';
 import { BiomechanicsOpenAnatomy3D } from './BiomechanicsOpenAnatomy3D';
 import { biomechT, useBiomechT, type Locale } from './BiomechanicsI18n';
-import { motionEn, motionListEn, motionText } from './biomechanics-motion-en';
+import {
+  motionEn,
+  motionListEn,
+  motionMuscleNoteEn,
+  motionSimulationErrorEn,
+  motionText,
+} from './biomechanics-motion-en';
 import { formatMuscleSourceBlock } from './biomechanics-muscle-source';
 import './BiomechanicsMotionSim.css';
 
@@ -1965,7 +1971,13 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
 
       {simulation.error && (
         <div data-testid="motion-error" role="alert" className="bm-error">
-          {L('Не удалось построить симуляцию полного тела:')} {simulation.error}
+          {locale === 'en' ? (
+            <>Failed to build the full-body simulation: {motionSimulationErrorEn('en', simulation.error)}</>
+          ) : (
+            <>
+              {L('Не удалось построить симуляцию полного тела:')} {simulation.error}
+            </>
+          )}
         </div>
       )}
 
@@ -2553,6 +2565,7 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                     zoom={zoom}
                     fitNonce={fitNonce}
                     active
+                    locale={locale}
                     onPickAnatomyKey={handlePickAnatomyKey}
                     onUnavailable={handle3dUnavailable}
                   />
@@ -2734,7 +2747,9 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                       </div>
                     )}
                     <div className="bm-pull-callout">{L('PULL · тянет origin ← insertion · толкающих мышц нет')}</div>
-                    {selectedMuscle.note && <p className="bm-note">{selectedMuscle.note}</p>}
+                    {selectedMuscle.note && (
+                      <p className="bm-note">{motionMuscleNoteEn(locale, selectedMuscle.note)}</p>
+                    )}
                   </div>
                 ) : (
                   <div className="bm-empty">{L('Пучок не выбран.')}</div>

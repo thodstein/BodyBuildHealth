@@ -96,6 +96,50 @@ export function cvFullBodyNoteEn(locale: Locale, noteRu: string): string {
 }
 
 /**
+ * EN для `result.calibration.note` (простые шаблоны cv-bar-tracker.ts; неизвестное → RU-fallback).
+ * Общий хелпер: используется панелью (`videoCalibrationNoteEn`) и EN-экспортом JSON (`localizeCvResultForExport`).
+ */
+export function cvCalibrationNoteEn(locale: Locale, note: string): string {
+  if (locale !== 'en') return note;
+  let m = /^Диск ([\d.]+) мм = ([\d.]+) см \/ ([\d.]+) px$/.exec(note);
+  if (m) return `Disc ${m[1]} mm = ${m[2]} cm / ${m[3]} px`;
+  m = /^Рост ([\d.]+) см \/ (\d+) px$/.exec(note);
+  if (m) return `Height ${m[1]} cm / ${m[2]} px`;
+  m = /^([\d.]+) см \/ ([\d.]+) px$/.exec(note);
+  if (m) return `${m[1]} cm / ${m[2]} px`;
+  if (note === 'Масштаб оценён по высоте кадра и росту (нет разметки)') {
+    return 'Scale estimated from frame height and body height (no markers)';
+  }
+  if (note === 'Нет калибровки: задайте диск, рост или отрезок') {
+    return 'No calibration: set a disc, height or segment';
+  }
+  if (note === 'Диаметр диска не измерен') return 'Disc diameter not measured';
+  if (note === 'Нет роста/высоты силуэта') return 'No height / silhouette height';
+  if (note === 'Не задан отрезок') return 'No segment set';
+  return note;
+}
+
+/** Точные сообщения ошибок движка/store, всплывающие в catch-статусах панели. */
+const VIDEO_ENGINE_ERROR_EN: Record<string, string> = {
+  'Нет кадров для CV-анализа': 'No frames for CV analysis',
+  'Не удалось сохранить антропометрию: локальное хранилище недоступно или переполнено.':
+    'Failed to save anthropometry: local storage is unavailable or full.',
+  'Не удалось сохранить ограничения: локальное хранилище переполнено или недоступно.':
+    'Failed to save restrictions: local storage is full or unavailable.',
+  'persist failed': 'Failed to persist changes',
+};
+
+/**
+ * EN для сообщений ошибок движка/store в catch-статусах (`e.message`): известные точные строки →
+ * EN, неизвестное → исходная строка (честный RU-fallback). RU-локаль → passthrough байт-в-байт.
+ * Только собственные ключи словаря (`constructor`/`__proto__`/`toString` не переводятся).
+ */
+export function translateVideoEngineError(locale: Locale, msg: string): string {
+  if (locale !== 'en') return msg;
+  return Object.prototype.hasOwnProperty.call(VIDEO_ENGINE_ERROR_EN, msg) ? VIDEO_ENGINE_ERROR_EN[msg] : msg;
+}
+
+/**
  * EN для voice/live-куи `live.ts`:
  * - `LiveRepCue.spoken` («0.64…» / «0.49 — стоп!»),
  * - `LiveCuePlan.summary` («Отсечка по Velocity Loss …» / «… не достигнут — продолжай подход» / «Нет повторений…»),

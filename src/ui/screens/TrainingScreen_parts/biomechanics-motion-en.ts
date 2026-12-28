@@ -3,8 +3,9 @@
  * (`BiomechanicsMotionSim.tsx`, итерация 17).
  *
  * Покрывает статические строки сцены/легенды/«Методики»/«Заявленных пучков»/графика кривой,
- * которых нет в общем словаре `BiomechanicsI18n.ts` (общий словарь не меняется), и
- * локализацию EN-полей спецификаций (`sourceTextEn`/`assumptionsEn`/`limitationsEn`).
+ * которых нет в общем словаре `BiomechanicsI18n.ts` (общий словарь не меняется),
+ * локализацию EN-полей спецификаций (`sourceTextEn`/`assumptionsEn`/`limitationsEn`),
+ * данные `muscles[].note` 5 JSON-спек (`MOTION_MUSCLE_NOTE_EN`) и ошибку сборки симуляции.
  * Ключ — точная русская строка; EN — перевод; неизвестная строка/непереведённый элемент →
  * честный RU-fallback (EN не выдумывается). RU-ветка возвращает RU байт-в-байт.
  */
@@ -73,6 +74,171 @@ export const MOTION_EN_DICT: Record<string, string> = {
 };
 
 /**
+ * EN-переводы данных `muscles[].note` из 5 JSON-спек Motion Studio
+ * (`src/data/biomechanics/motion-sim/*.spec.json`): 115 уникальных RU-строк.
+ * Ключ — точная RU-строка; значение — смысловой перевод без новых фактов.
+ * Неизвестная строка → честный RU-fallback (см. `motionMuscleNoteEn`).
+ */
+export const MOTION_MUSCLE_NOTE_EN: Record<string, string> = {
+  'внутрибрюшное давление и стабилизация корпуса': 'intra-abdominal pressure and trunk stabilization',
+  'глубокая ротация и стабилизация тазобедренного сустава': 'deep hip rotation and hip joint stabilization',
+  'глубокая ротация/стабилизация тазобедренного сустава': 'deep hip rotation/stabilization of the hip joint',
+  'горизонтальная аддукция/внутренняя ротация плеча — тянет руку вперёд':
+    'horizontal adduction/internal rotation of the shoulder — pulls the arm forward',
+  'горизонтальная аддукция/сгибание плеча — жим вверх': 'horizontal adduction/shoulder flexion — pressing upward',
+  'горизонтальная аддукция/сгибание плеча — основной жим': 'horizontal adduction/shoulder flexion — primary press',
+  'двухсуставной разгибатель колена и сгибатель бедра (модельная роль)':
+    'biarticular knee extensor and hip flexor (model role)',
+  'двухсуставной разгибатель локтя и плеча': 'biarticular elbow and shoulder extensor',
+  'двухсуставной разгибатель локтя/плеча': 'biarticular elbow/shoulder extensor',
+  'депрессия/стабилизация лопатки': 'scapular depression/stabilization',
+  'изометрический хват грифа': 'isometric grip on the bar',
+  'изометрический хват/сгибание пальцев': 'isometric grip/finger flexion',
+  'изометрическое удержание локтя/плеча': 'isometric holding of the elbow/shoulder',
+  'изометрическое удержание прямого локтя': 'isometric holding of the straight elbow',
+  'изометрическое удержание согнутого локтя/плеча при хвате':
+    'isometric holding of the bent elbow/shoulder during the grip',
+  'контроль лопатки (депрессия/стабилизация)': 'scapular control (depression/stabilization)',
+  'контроль положения голеностопа/стопы': 'control of ankle/foot position',
+  'контроль положения лопатки под грифом': 'control of scapular position under the bar',
+  'контроль положения стопы на полу': 'control of foot position on the floor',
+  'контроль разгибания локтя (эксцентрика/стабилизация)': 'control of elbow extension (eccentric/stabilization)',
+  'контроль сгибания колена и наклона таза': 'control of knee flexion and pelvic tilt',
+  'контроль сгибания колена и наклона таза (эксцентрическая/стабилизирующая роль)':
+    'control of knee flexion and pelvic tilt (eccentric/stabilizing role)',
+  'контроль сгибания локтя': 'control of elbow flexion',
+  'контроль сгибания локтя/плеча (эксцентрика/стабилизация)':
+    'control of elbow/shoulder flexion (eccentric/stabilization)',
+  'контроль/стабилизация шеи и взгляда': 'neck and gaze control/stabilization',
+  'наружная ротация/стабилизация плеча': 'external rotation/shoulder stabilization',
+  'нижняя порция большой грудной, синергист жима': 'lower portion of the pectoralis major, press synergist',
+  'поддержка свода и инверсия стопы': 'arch support and foot inversion',
+  'поддержка свода и стабилизация стопы': 'arch support and foot stabilization',
+  'подошвенное сгибание голеностопа': 'ankle plantarflexion',
+  'подошвенное сгибание голеностопа, контроль сгибания колена': 'ankle plantarflexion, control of knee flexion',
+  'подошвенное сгибание и сгибание колена': 'plantarflexion and knee flexion',
+  'подошвенное сгибание, толчок задней ноги': 'plantarflexion, push of the rear leg',
+  'пронация предплечья для ориентации кулака': 'forearm pronation for fist orientation',
+  'протракция/стабилизация лопатки при выжимании': 'scapular protraction/stabilization during the press',
+  'разгибает локоть, сокращаясь; тянет предплечье к плечу':
+    'extends the elbow as it contracts; pulls the forearm toward the shoulder',
+  'разгибает/стабилизирует бедро, тянет таз вперёд': 'extends/stabilizes the hip, pulls the pelvis forward',
+  'разгибание бедра в локауте': 'hip extension at lockout',
+  'разгибание бедра, контроль сгибания колена': 'hip extension, control of knee flexion',
+  'разгибание бедра, подъём из нижней точки': 'hip extension, rising from the bottom position',
+  'разгибание и стабилизация ТБС опорной ноги (модельная роль)':
+    'hip extension and stabilization of the supporting leg (model role)',
+  'разгибание колена': 'knee extension',
+  'разгибание колена и контроль сгибания бедра (модельная роль)':
+    'knee extension and control of hip flexion (model role)',
+  'разгибание колена на отрыве/проводке': 'knee extension at the break off the floor / through the pull',
+  'разгибание колена, стабилизация надколенника': 'knee extension, patella stabilization',
+  'разгибание колена, стабилизация надколенника (модельная роль)': 'knee extension, patella stabilization (model role)',
+  'разгибание локтя': 'elbow extension',
+  'разгибание/стабилизация поясницы': 'lumbar extension/stabilization',
+  'разгибание/стабилизация поясницы под нагрузкой': 'lumbar extension/stabilization under load',
+  'ретракция лопатки': 'scapular retraction',
+  'ретракция лопатки на скамье': 'scapular retraction on the bench',
+  'ретракция лопатки, контроль протракции': 'scapular retraction, protraction control',
+  'ретракция/стабилизация лопатки': 'scapular retraction/stabilization',
+  'ретракция/стабилизация лопатки на тяге': 'scapular retraction/stabilization during the pull',
+  'ротаторная манжета, внутренняя ротация и стабилизация': 'rotator cuff, internal rotation and stabilization',
+  'ротаторная манжета, наружная ротация/стабилизация': 'rotator cuff, external rotation/stabilization',
+  'ротаторная манжета, стабилизация плеча': 'rotator cuff, shoulder stabilization',
+  'ротация/сгибание корпуса, тяга в сторону поворота': 'trunk rotation/flexion, pulling toward the turn',
+  'сгибание бедра и контроль наклона таза (антагонист разгибания)':
+    'hip flexion and pelvic tilt control (antagonist of hip extension)',
+  'сгибание бедра и контроль положения таза': 'hip flexion and pelvic position control',
+  'сгибание плеча вперёд/вверх': 'shoulder flexion forward/upward',
+  'сгибание/аддукция плеча (модельная роль)': 'shoulder flexion/adduction (model role)',
+  'сгибание/передний вынос плеча': 'shoulder flexion/forward raise',
+  'сегментарная стабилизация поясницы': 'segmental lumbar stabilization',
+  'синергист разгибания бедра (модельная роль)': 'synergist of hip extension (model role)',
+  'синергист разгибания бедра и стабилизации таза': 'synergist of hip extension and pelvis stabilization',
+  'синергист ротации корпуса и таза': 'synergist of trunk and pelvis rotation',
+  'синергист удержания локтя (модельная роль)': 'synergist of elbow holding (model role)',
+  'стабилизация бедра и таза': 'hip and pelvis stabilization',
+  'стабилизация голеностопа': 'ankle stabilization',
+  'стабилизация голеностопа (модельная роль)': 'ankle stabilization (model role)',
+  'стабилизация голеностопа и колена': 'ankle and knee stabilization',
+  'стабилизация голеностопа и контроль глубины (модельная роль)': 'ankle stabilization and depth control (model role)',
+  'стабилизация голеностопа, упор стопы': 'ankle stabilization, foot support',
+  'стабилизация грудного/поясничного отдела (модельная привязка к L4–L5)':
+    'thoracic/lumbar spine stabilization (model attachment to L4–L5)',
+  'стабилизация запястья при контакте': 'wrist stabilization at contact',
+  'стабилизация запястья при хвате': 'wrist stabilization during the grip',
+  'стабилизация и тяга плеча вниз/назад в фазе возврата':
+    'stabilization and pull of the shoulder down/back in the return phase',
+  'стабилизация колена опорной ноги (модельная роль)': 'stabilization of the knee of the supporting leg (model role)',
+  'стабилизация корпуса': 'trunk stabilization',
+  'стабилизация корпуса (модельная привязка к L4–L5)': 'trunk stabilization (model attachment to L4–L5)',
+  'стабилизация корпуса (модельная роль)': 'trunk stabilization (model role)',
+  'стабилизация корпуса на скамье (модельная привязка к L4–L5)':
+    'trunk stabilization on the bench (model attachment to L4–L5)',
+  'стабилизация корпуса под нагрузкой': 'trunk stabilization under load',
+  'стабилизация локтя и плеча при хвате': 'elbow and shoulder stabilization during the grip',
+  'стабилизация лопатки и шеи': 'scapula and neck stabilization',
+  'стабилизация лопатки и шеи под грифом': 'scapula and neck stabilization under the bar',
+  'стабилизация лопатки на скамье': 'scapular stabilization on the bench',
+  'стабилизация лопатки/плеча на скамье': 'scapula/shoulder stabilization on the bench',
+  'стабилизация лопаток под грифом': 'scapular stabilization under the bar',
+  'стабилизация плеча (модельная роль)': 'shoulder stabilization (model role)',
+  'стабилизация плеча и грифа (модельная роль)': 'shoulder and bar stabilization (model role)',
+  'стабилизация плечевого пояса': 'shoulder girdle stabilization',
+  'стабилизация плечевого сустава': 'glenohumeral joint stabilization',
+  'стабилизация плечевого сустава при удержании грифа': 'glenohumeral joint stabilization while holding the bar',
+  'стабилизация поясницы и таза (модельная роль)': 'lumbar spine and pelvis stabilization (model role)',
+  'стабилизация поясницы на скамье': 'lumbar stabilization on the bench',
+  'стабилизация стопы (эверсия, модельная роль)': 'foot stabilization (eversion, model role)',
+  'стабилизация стопы и эверсия': 'foot stabilization and eversion',
+  'стабилизация таза во фронтальной плоскости (модельная роль)':
+    'pelvis stabilization in the frontal plane (model role)',
+  'стабилизация таза и колена (модельная роль)': 'pelvis and knee stabilization (model role)',
+  'стабилизация таза, опора ног (модельная роль)': 'pelvis stabilization, leg support (model role)',
+  'стабилизация таза/бедра (модельная роль)': 'pelvis/hip stabilization (model role)',
+  'стабилизация таза/колена и сгибание бедра': 'pelvis/knee stabilization and hip flexion',
+  'стабилизация тазобедренного сустава': 'hip joint stabilization',
+  'стабилизация шейного отдела': 'cervical spine stabilization',
+  'стабилизация/ретракция лопатки': 'scapular stabilization/retraction',
+  'стабилизирует таз и бедро': 'stabilizes the pelvis and hip',
+  'тыльное сгибание и контроль положения голеностопа': 'dorsiflexion and ankle position control',
+  'тыльное сгибание, баланс голеностопа': 'dorsiflexion, ankle balance',
+  'тяга лопатки вперёд (протракция)': 'pulling the scapula forward (protraction)',
+  'удержание грифа на верхних трапециях': 'holding the bar on the upper trapezius',
+  'удержание нейтральной поясницы под нагрузкой': 'maintaining a neutral lumbar spine under load',
+  'удержание штанги близко к телу, стабилизация плеча': 'keeping the barbell close to the body, shoulder stabilization',
+  'удержание/стабилизация плеча и грифа над грудью': 'holding/stabilizing the shoulder and bar over the chest',
+};
+
+/** Суффикс, который `full-body.ts` дописывает proposed-пучкам к `muscles[].note`. */
+const PROPOSED_NOTE_SUFFIX_RU =
+  ' · нормированная модельная оценка (proposed-пучок вне MUSCLE_CATALOG; не физиологическая сила)';
+const PROPOSED_NOTE_SUFFIX_EN =
+  ' · normalized model estimate (proposed bundle outside MUSCLE_CATALOG; not a physiological force)';
+const PROPOSED_NOTE_BASE_RU =
+  'нормированная модельная оценка (proposed-пучок вне MUSCLE_CATALOG; не физиологическая сила)';
+const PROPOSED_NOTE_BASE_EN =
+  'normalized model estimate (proposed bundle outside MUSCLE_CATALOG; not a physiological force)';
+
+/**
+ * EN-перевод `muscles[].note` из спецификации Motion Studio.
+ * RU → исходная строка байт-в-байт; EN → перевод по словарю (только own-key), для proposed-суффикса
+ * (`full-body.ts`) — перевод базы + EN-суффикс; неизвестная строка/прототип-ключ → честный RU-fallback.
+ */
+export function motionMuscleNoteEn(locale: Locale, note: string): string {
+  if (locale !== 'en') return note;
+  if (typeof note !== 'string' || note.length === 0) return note;
+  if (note === PROPOSED_NOTE_BASE_RU) return PROPOSED_NOTE_BASE_EN;
+  if (note.endsWith(PROPOSED_NOTE_SUFFIX_RU)) {
+    const base = note.slice(0, note.length - PROPOSED_NOTE_SUFFIX_RU.length);
+    return Object.prototype.hasOwnProperty.call(MOTION_MUSCLE_NOTE_EN, base)
+      ? `${MOTION_MUSCLE_NOTE_EN[base]}${PROPOSED_NOTE_SUFFIX_EN}`
+      : note;
+  }
+  return Object.prototype.hasOwnProperty.call(MOTION_MUSCLE_NOTE_EN, note) ? MOTION_MUSCLE_NOTE_EN[note] : note;
+}
+
+/**
  * EN из словаря Motion Studio (fallback — исходный RU); RU — как есть.
  * Только собственные ключи словаря: `constructor`/`__proto__`/`toString` → RU-fallback, не функция.
  */
@@ -94,4 +260,19 @@ export function motionListEn(locale: Locale, ru: readonly string[], en?: readonl
     const tr = Array.isArray(en) ? en[i] : undefined;
     return typeof tr === 'string' && tr.trim().length > 0 ? tr : item;
   });
+}
+
+const CYRILLIC_RE = /[А-Яа-яЁё]/;
+
+/**
+ * EN-текст `simulation.error` Motion Studio. RU → исходная строка байт-в-байт;
+ * EN → сообщение без кириллицы как есть; русская ошибка (в т.ч. `FullBodyMotionSpec невалидна`)
+ * → короткое честное `invalid movement specification` без выдуманных подробностей.
+ */
+export function motionSimulationErrorEn(locale: Locale, message: string): string {
+  if (locale !== 'en') return message;
+  if (CYRILLIC_RE.test(message) || message.includes('FullBodyMotionSpec невалидна')) {
+    return 'invalid movement specification';
+  }
+  return message;
 }

@@ -453,7 +453,7 @@ anchorTMs, exerciseSlug, result })` → сохранить в сессии (`edi
 
 ```bash
 npm run type-check                 # tsgo --noEmit (fallback: type-check:tsc)
-npm run test:biomechanics          # 33 файла / 640 тестов (движок 16/351 + UI 17/289); includes video-whatif.test.ts (39) + biomechanics-video-whatif.test.tsx (9) + biomechanics-video-whatif-en.test.tsx (6)
+npm run test:biomechanics          # 34 файла / 698 тестов (движок 17/383 + UI 17/315); includes video-whatif.test.ts (39) + biomechanics-video-whatif.test.tsx (9) + biomechanics-video-whatif-en.test.tsx (6)
 npm run test:biomechanics:coverage # итерация 17: движок 89.04% (замер до WS-D: 15/331 и 32/606) statements/lines; полный набор 87.78% (branches/functions <85%)
 npm run verify:biomechanics        # he-verify biomechanics: 67 prod-файлов, 0 Python, без TODO/FIXME/NotImplementedError/Math.random (video-whatif.ts не менялся)
 npm run verify:apk-design          # при UI/APK-правках (Rust CLI)
@@ -464,3 +464,8 @@ git diff --check
 Ссылки: `docs/1/ТЗ … §5.7, §8.3, DoD-11`, `.opencode/skills/biomechanics-cv-video/SKILL.md`,
 `.opencode/skills/biomechanics-engine/SKILL.md`, `.opencode/skills/body-map/SKILL.md`,
 `docs/BIOMECHANICS-TZ-ADDENDUM-2026-12-27.md`.
+
+## Итерация 18 (29.12.2026)
+
+- Движок `video-whatif.ts` и `BiomechanicsVideoWhatIfPanel.tsx` в итерации 18 не менялись; EN-заголовок панели получает `exerciseDisplayName(locale, exercise)` (QA EN: `Edits: 0`, 32 строки таблицы пучков; RU: `Правок: 0`, 32 строки).
+- **Счётчики/проверки итерации 18:** `test:biomechanics` — **34 файла / 698 тестов** (движок 17/383 + UI 17/315), `npm run type-check` — exit 0, `verify:biomechanics` — **67 prod-файлов** (без изменений), `verify:apk-design` — OK, `test:biomechanics:coverage` — Statements/Lines **90.29%** (51533/57073), Branches **80.28%** (10235/12749), Functions **85.76%** (1380/1609), exit 0 (функции ≥85%; branches <85% честно, без `v8 ignore`); build clean worktree — `✓ built in 1m 46s` промежуточная и финальная `✓ built in 11m 42s` при загруженной машине (PWA 393 entries / 98316.35 KiB); Chrome-QA RU/EN 390×844/1440×900 — `QA_ISSUES=0` (см. `docs/biomechanics-execution-report.md` §2).

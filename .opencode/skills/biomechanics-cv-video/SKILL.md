@@ -190,7 +190,7 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
   CV-пайплайне, `mapRawLandmarks` и пустой результат `sampleVideoWithWorldLandmarks`.
 - `review-fixes.test.ts` (20): накопление ручных дельт на wrist-fallback, уверенность LK на плоском/диске, Good Morning через world-углы, Safe Zone по CV-телеметрии, координаты/ROM clamp ретаргетинга,
   фронтальная асимметрия и исключение сагиттального ROM, LVP, UTF-8 лимит 30 КБ/OTA-откат, GLB-раскладка.
-- `biomechanics-video-studio.test.tsx` (40): студийная оболочка (крошки/чипы/пустая сцена/disabled-таймлайн),
+- `biomechanics-video-studio.test.tsx` (43): студийная оболочка (крошки/чипы/пустая сцена/disabled-таймлайн),
   табы/roving tabindex/Arrow/Home/End, демо Butt Wink, скраббинг/шаг/переход к дефекту (`jumpToDefect`:
   PTS первого кадра + `timestampMs`, подпись «+мс от начала разбора»), ручная правка/дневник/CSV+PDF,
   Split-Screen fallback и монтирование 3D только на `scene3d`, reduced-motion, честная пустая сцена,
@@ -209,10 +209,10 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
   тайминги, чек-лист 0–100 (взвешенные правила, `na` не штрафует), статусы green/yellow/red, средний балл,
   `mainError`, cue RU/EN, `locateRepAtTime`, без профиля — `checks: []`, `score: null`, `status: 'na'`,
   иммутабельность/детерминизм.
-- `biomechanics-lab-hub.test.tsx` (21), `biomechanics-labhub-en.test.tsx` (20), `biomechanics-motion-sim.test.tsx` (40), `biomechanics-muscle-source.test.ts` (8), `biomechanics-poses-panel.test.tsx`
-  (50), `biomechanics-open-anatomy.test.tsx` (16: + 2 файловых теста GLB 128/133, каталог 147/41, атрибуция, покрытие 92/15),
-  `biomechanics-talktofit.test.tsx` (9), `biomechanics-talktofit-player.test.tsx` (7), `biomechanics-live-anatomy` (15), `biomechanics-video-whatif-en` (6), `biomechanics-3dview-en` (4), `biomechanics-i18n` (18) — остальные UI-тесты. Итого **33 файла / 640 тестов** (движок
-  16/351 + UI 17/289); история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606 → 33/640. Последний прогон фиксирует lead в
+- `biomechanics-lab-hub.test.tsx` (28), `biomechanics-labhub-en.test.tsx` (20), `biomechanics-motion-sim.test.tsx` (46), `biomechanics-muscle-source.test.ts` (8), `biomechanics-poses-panel.test.tsx`
+  (50), `biomechanics-open-anatomy.test.tsx` (18: + 2 файловых теста GLB 128/133, каталог 147/41, атрибуция, покрытие 92/15),
+  `biomechanics-talktofit.test.tsx` (9), `biomechanics-talktofit-player.test.tsx` (7), `biomechanics-live-anatomy` (15), `biomechanics-video-whatif-en` (6), `biomechanics-3dview-en` (4), `biomechanics-i18n` (18) — остальные UI-тесты. Итого **34 файла / 698 тестов** (движок
+  17/383 + UI 17/315); история: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606 → 33/640 → 34/698. Последний прогон фиксирует lead в
   `docs/biomechanics-execution-report.md`.
 
 ### 6a. CV-метрики полного тела (итерации 13–14, описательные — без вердикта)
@@ -323,7 +323,7 @@ description: 'On-device CV/видео-пайплайн биомеханики Bo
 
 ```bash
 npm run type-check             # tsgo --noEmit (OK)
-npm run test:biomechanics      # 33 файла / 640 тестов (движок 16/351 + UI 17/289), пул threads, 8 GB heap
+npm run test:biomechanics      # 34 файла / 698 тестов (движок 17/383 + UI 17/315), пул threads, 8 GB heap
 npm run verify:biomechanics    # Rust CLI tools/he-verify: 67 prod-файлов, без Math.random/маркеров, каталог/GLB/манифест + HQ-валидация + HMR
 npm run verify:apk-design      # при UI/APK-правках (Rust CLI)
 npm run sync-mediapipe-assets  # синхронизировать public/mediapipe (также в postinstall/build)
@@ -540,3 +540,10 @@ audio: false })`; canvas **960×540**, тот же `drawPoseOverlay`; 3D-сце�
 Связанные документы: `docs/BIOMECHANICS-TZ-ADDENDUM-2026-12-27.md`,
 `.opencode/skills/biomechanics-whatif-editor/SKILL.md` (Video What-If Studio поверх `OriginalTrack`),
 `.opencode/skills/biomechanics-stopgate/SKILL.md` (DoD-матрица).
+
+## Итерация 18 (29.12.2026)
+
+- EN-остатки видео-студии закрыты: `BiomechanicsVideoPanel.tsx` — `exerciseDisplayName(locale, exercise)` (`.bv-title`/burn-in/What-If/экспорт), `translateVideoEngineError` во всех 7 catch-статусах, EN-дисциплины, `localizeCvResultForExport` перед JSON/PDF/SVG/PNG.
+- Экспорт: `export.ts` — `locale` в `buildSummaryFromAnalysis`/`buildReportSvg` (RU-дефолт байт-в-байт), PDF-транслитерация `°`→` deg`, `±`, `−`, `→`, `²`, `³`, кавычки, `…`; новый `biomechanics-export-en.ts` (`localizeCvResultForExport`: verdict/defects/warnings/`occlusion.message`/`fullBodyMetrics.noteRu`/`calibration.note`/вложенный `score.{verdict,defects,recommendations}`, partial-guards); `biomechanics-cv-en.ts` — `translateVideoEngineError`, `cvCalibrationNoteEn` (алиас `videoCalibrationNoteEn`).
+- QA EN: JSON телеметрии `cyr:false` (`Height 175 cm / 400 px`, `Full target range at the bottom (99/100)`, recommendations 2, defects 2), SVG `cyr:false`/`Biomechanics analysis`, What-If 32 строки/`Edits: 0`; RU JSON/SVG — кириллица/`Биомеханический разбор`; `biomechanics-video-studio.test.tsx` 40 → 43, `engine.test.ts` 34 → 35.
+- **Счётчики/проверки итерации 18:** `test:biomechanics` — **34 файла / 698 тестов** (движок 17/383 + UI 17/315), `npm run type-check` — exit 0, `verify:biomechanics` — **67 prod-файлов** (без изменений), `verify:apk-design` — OK, `test:biomechanics:coverage` — Statements/Lines **90.29%** (51533/57073), Branches **80.28%** (10235/12749), Functions **85.76%** (1380/1609), exit 0 (функции ≥85%; branches <85% честно, без `v8 ignore`); build clean worktree — `✓ built in 1m 46s` промежуточная и финальная `✓ built in 11m 42s` при загруженной машине (PWA 393 entries / 98316.35 KiB); Chrome-QA RU/EN 390×844/1440×900 — `QA_ISSUES=0` (см. `docs/biomechanics-execution-report.md` §2).

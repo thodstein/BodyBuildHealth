@@ -160,7 +160,7 @@ dispose), `badgeText?`, `hintText?`. `applyVisuals(overrideFrame?, overrideRoot?
 
 ```bash
 npx tsgo --noEmit                                   # type-check (EXIT=0)
-npm run test:biomechanics                           # 33 файла / 640 тестов (движок 16/351 + UI 17/289; итерация 17 — ROM 44/65, HMR 48/24/11, EN Motion Studio/видео-студии, coverage)
+npm run test:biomechanics                           # 34 файла / 698 тестов (движок 17/383 + UI 17/315; итерация 17 — ROM 44/65, HMR 48/24/11, EN Motion Studio/видео-студии, coverage)
 npx vitest run src/engines/biomechanics/__tests__/clip-edit.test.ts
 npx vitest run src/ui/screens/TrainingScreen_parts/__tests__/biomechanics-clip-editor.test.tsx
 npm run verify:biomechanics                         # Rust guard (67 prod-файлов + GLB/HQ + HMR)
@@ -199,3 +199,8 @@ git diff --check
 `BiomechanicsLabHub.tsx` (секция `clip`), `src/engines/biomechanics/full-body.ts` (`side`), тесты
 `clip-edit.test.ts`, `full-body.test.ts`, `biomechanics-clip-editor.test.tsx`, `biomechanics-lab-hub.test.tsx`,
 `biomechanics-open-anatomy.test.tsx`, документ `docs/BIOMECHANICS-3D-VIDEO-TOOLKIT-2026-12-27.md`.
+
+## Итерация 18 (29.12.2026)
+
+- Редактор 3D-роликов (`clip-edit.ts`, `BiomechanicsClipEditor.tsx`) в итерации 18 не менялся; EN-скан секции `clip` — 0 кириллических слов.
+- **Счётчики/проверки итерации 18:** `test:biomechanics` — **34 файла / 698 тестов** (движок 17/383 + UI 17/315), `npm run type-check` — exit 0, `verify:biomechanics` — **67 prod-файлов** (без изменений), `verify:apk-design` — OK, `test:biomechanics:coverage` — Statements/Lines **90.29%** (51533/57073), Branches **80.28%** (10235/12749), Functions **85.76%** (1380/1609), exit 0 (функции ≥85%; branches <85% честно, без `v8 ignore`); build clean worktree — `✓ built in 1m 46s` промежуточная и финальная `✓ built in 11m 42s` при загруженной машине (PWA 393 entries / 98316.35 KiB); Chrome-QA RU/EN 390×844/1440×900 — `QA_ISSUES=0` (см. `docs/biomechanics-execution-report.md` §2).

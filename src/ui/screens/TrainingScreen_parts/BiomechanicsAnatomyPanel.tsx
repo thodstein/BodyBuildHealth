@@ -15,9 +15,10 @@
  *     честное покрытие 28/28 групп и 102/107 пучков + 5 пучков без меша в HMR; атрибуция HMR.
  *
  * RU/EN: собственные строки панели обёрнуты в `L(ru, en)` (`useBiomechT`), RU-ветка — прежние тексты;
- * в HQ-режиме EN берёт английские `label`/`category` каталога open-anatomy и локальные EN-подписи систем/
- * дисклеймера/покрытия; live-режим — `L(ru, en)` и live-словари. RU-подписи `open-anatomy-map` (`anatomyLabelRu`
- * и т.п.) сохранены байт-в-байт; `HMR_ATTRIBUTION` не переводится (честный остаток).
+ * в HQ-режиме EN берёт единый EN-источник `open-anatomy-map` (`anatomyLabelEn`/`anatomySystemEn`/
+ * `anatomyCategoryEn`, `OPEN_ANATOMY_ATTRIBUTION_EN`/`OPEN_ANATOMY_DISCLAIMER_EN`, покрытие); live-режим —
+ * `L(ru, en)` и live-словари. RU-подписи `open-anatomy-map` (`anatomyLabelRu` и т.п.) сохранены байт-в-байт;
+ * `HMR_ATTRIBUTION` не переводится (честный остаток).
  * Анатомическая справка; не диагноз.
  */
 import React, { useMemo, useState } from 'react';
@@ -37,13 +38,18 @@ import type { FullBodyMotionSpec } from '../../../engines/biomechanics/full-body
 import type { Anthropometry } from '../../../engines/biomechanics/types';
 import {
   ANATOMY_MUSCLE_KEYS,
+  OPEN_ANATOMY_ATTRIBUTION_EN,
   OPEN_ANATOMY_ATTRIBUTION_RU,
   OPEN_ANATOMY_BUNDLE_COVERAGE,
+  OPEN_ANATOMY_DISCLAIMER_EN,
   OPEN_ANATOMY_DISCLAIMER_RU,
   OPEN_ANATOMY_STATS,
+  anatomyCategoryEn,
   anatomyCategoryRu,
+  anatomyLabelEn,
   anatomyLabelRu,
   anatomyStructure,
+  anatomySystemEn,
   anatomySystemRu,
   bundleIdsForAnatomyKey,
   groupIdsForAnatomyKey,
@@ -56,7 +62,6 @@ import {
   HMR_CLIPS,
   HMR_COVERAGE,
   HMR_ENGINE_GROUP_IDS,
-  HMR_GROUP_TO_ENGINE_GROUPS,
   HMR_JOINT_COUNT,
   HMR_PALETTE,
   HMR_VERSION,
@@ -285,30 +290,6 @@ const BUNDLE_COVERAGE_TEXT_EN = (() => {
   );
 })();
 
-/** EN-подписи систем каталога (RU — `anatomySystemRu` из open-anatomy-map). */
-const ANATOMY_SYSTEM_LABELS_EN: Readonly<Record<string, string>> = {
-  skin: 'Skin',
-  skeleton: 'Skeleton',
-  muscles: 'Muscles',
-  organs: 'Organs',
-  vessels: 'Vessels',
-  nerves: 'Nerves',
-  joints: 'Joints (catalog anchors)',
-};
-
-const OPEN_ANATOMY_ATTRIBUTION_EN = '3D anatomical model (local assets, offline)';
-const OPEN_ANATOMY_DISCLAIMER_EN =
-  'Anatomical reference; not a diagnosis or medical recommendation. The model is for education and visualization.';
-
-function anatomyLabelEn(key: string): string {
-  return anatomyStructure(key)?.label ?? key;
-}
-
-function anatomySystemEn(system: string): string {
-  if (Object.prototype.hasOwnProperty.call(ANATOMY_SYSTEM_LABELS_EN, system)) return ANATOMY_SYSTEM_LABELS_EN[system];
-  return system;
-}
-
 const LIVE_COVERAGE_RU =
   `Live rig: ${HMR_COVERAGE.engineGroupsMapped}/${HMR_COVERAGE.engineGroupsTotal} групп движка, ` +
   `${HMR_COVERAGE.bundlesMapped}/${HMR_COVERAGE.bundlesTotal} пучков; без меша в HMR: ` +
@@ -382,7 +363,10 @@ export const BiomechanicsAnatomyPanel: React.FC<BiomechanicsAnatomyPanelProps> =
   );
   const liveSelectedGroupCells = useMemo(() => (liveGroupId ? hmrCellsForEngineGroup(liveGroupId) : []), [liveGroupId]);
   const liveSelectedGroupBundles = useMemo(
-    () => (liveGroupId ? (BUNDLES_BY_GROUP[liveGroupId] ?? []) : []),
+    () =>
+      liveGroupId && Object.prototype.hasOwnProperty.call(BUNDLES_BY_GROUP, liveGroupId)
+        ? BUNDLES_BY_GROUP[liveGroupId]
+        : [],
     [liveGroupId],
   );
   const livePickBundles = useMemo(() => (livePick ? bundleIdsForCell(livePick.cell) : []), [livePick]);
@@ -437,11 +421,13 @@ export const BiomechanicsAnatomyPanel: React.FC<BiomechanicsAnatomyPanelProps> =
 
   const clipLabel = (clip: string | null): string => {
     if (!clip) return L('Покой (rest)', 'Rest');
-    const meta = LIVE_CLIP_LABELS[clip];
+    const meta = Object.prototype.hasOwnProperty.call(LIVE_CLIP_LABELS, clip) ? LIVE_CLIP_LABELS[clip] : null;
     return meta ? `${locale === 'en' ? meta.en : meta.ru} · ${clip}` : clip;
   };
   const groupLabel = (groupId: string): string => {
-    const meta = LIVE_ENGINE_GROUP_LABELS[groupId];
+    const meta = Object.prototype.hasOwnProperty.call(LIVE_ENGINE_GROUP_LABELS, groupId)
+      ? LIVE_ENGINE_GROUP_LABELS[groupId]
+      : null;
     if (!meta) return groupId;
     return locale === 'en' ? meta.en : meta.ru;
   };
@@ -765,7 +751,9 @@ export const BiomechanicsAnatomyPanel: React.FC<BiomechanicsAnatomyPanelProps> =
                     <div>
                       <dt>{L('Категория', 'Category')}</dt>
                       <dd>
-                        {locale === 'en' ? selectedStructure.category : anatomyCategoryRu(selectedStructure.category)}
+                        {locale === 'en'
+                          ? anatomyCategoryEn(selectedStructure.category)
+                          : anatomyCategoryRu(selectedStructure.category)}
                       </dd>
                     </div>
                     <div>

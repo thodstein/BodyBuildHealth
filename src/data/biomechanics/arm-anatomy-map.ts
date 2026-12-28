@@ -13,7 +13,7 @@
  * относится к торсу (мышцы живота) и в 3D-руке не подсвечивается — помечается текстом.
  */
 import { ARM_WRESTLING_TECHNIQUES } from '../arm-biomechanics-wrestling';
-import { anatomyLabelRu, anatomyStructure, type AnatomySex } from './open-anatomy-map';
+import { anatomyLabelEn, anatomyLabelRu, anatomyStructure, type AnatomySex } from './open-anatomy-map';
 
 export type ArmAnatomySide = 'l' | 'r';
 
@@ -227,12 +227,9 @@ export function armAnatomyFocus(side: ArmAnatomySide, sex: AnatomySex): ArmAnato
   return { target, distance };
 }
 
-/** Подпись группы open-anatomy: RU из словаря приложения, EN из метки каталога. */
+/** Подпись группы open-anatomy: RU/EN из единого словаря open-anatomy-map (anatomyLabelRu/anatomyLabelEn). */
 export function armAnatomyGroupLabel(key: string, locale: 'ru' | 'en' = 'ru'): string {
   if (!key) return '';
-  if (locale === 'en') {
-    const structure = anatomyStructure(key);
-    return structure?.label || key;
-  }
+  if (locale === 'en') return anatomyLabelEn(key);
   return anatomyLabelRu(key);
 }

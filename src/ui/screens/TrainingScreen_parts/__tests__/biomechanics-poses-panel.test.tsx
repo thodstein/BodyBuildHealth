@@ -14,7 +14,13 @@ import React from 'react';
 import { BiomechanicsPosesPanel } from '../BiomechanicsPosesPanel';
 import { setLocale } from '../BiomechanicsI18n';
 import { POSES_EN_DICT, poseEn } from '../biomechanics-poses-en';
-import { POSE_DEFINITIONS, POSE_IDS, type PoseLandmarkLike } from '../../../../engines/biomechanics/poses';
+import {
+  POSE_DEFINITIONS,
+  POSE_IDS,
+  evaluateBodybuildingPose,
+  type BodybuildingPoseResult,
+  type PoseLandmarkLike,
+} from '../../../../engines/biomechanics/poses';
 
 const { detectMock, getPoseLandmarkerMock, saveTextFileApkMock, nativeFlag } = vi.hoisted(() => ({
   detectMock: vi.fn(),
@@ -1331,6 +1337,302 @@ describe('BiomechanicsPosesPanel — экспорт результата JSON/CS
     expect(clicks.length).toBe(0);
     expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
   });
+
+  it('EN «Экспорт JSON» (web): locale=en, EN-ключи/значения без кириллицы, старые RU-ключи отсутствуют', async () => {
+    const clicks = setupAnchorSpy();
+    render(<BiomechanicsPosesPanel />);
+    act(() => setLocale('en'));
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+      },
+      { timeout: 5000 },
+    );
+
+    fireEvent.click(screen.getByTestId('bp-export-json'));
+    expect(saveTextFileApkMock).not.toHaveBeenCalled();
+    expect(createUrlSpy).toHaveBeenCalledTimes(1);
+    const blob = createUrlSpy.mock.calls[0][0] as Blob;
+    expect(blob.type).toContain('application/json');
+    expect(clicks).toEqual([{ download: 'biomech-pose-result.json', href: 'blob:pose-1' }]);
+    expect(screen.getByTestId('bp-status').textContent).toContain(
+      'Download of biomech-pose-result.json started locally',
+    );
+    await waitFor(() => expect(revokeUrlSpy).toHaveBeenCalledWith('blob:pose-1'));
+
+    const raw = await readBlobText(blob);
+    expect(raw).not.toMatch(/[А-Яа-яЁё]/);
+    const payload = JSON.parse(raw);
+    expect(Object.keys(payload)).toEqual([
+      'locale',
+      'poseId',
+      'poseLabel',
+      'personFound',
+      'visibilityOk',
+      'verdict',
+      'headline',
+      'summary',
+      'angles',
+      'symmetry',
+      'criteria',
+      'warnings',
+      'tips',
+      'sourceNote',
+      'disclaimer',
+      'disclaimerSub',
+    ]);
+    expect(payload.locale).toBe('en');
+    expect(payload.poseId).toBe('double_biceps_front');
+    expect(payload.poseLabel).toBe('Front double biceps');
+    expect(payload.personFound).toBe(true);
+    expect(payload.visibilityOk).toBe(true);
+    expect(payload.verdict).toBe('good');
+    expect(payload.headline).toBe('Good');
+    expect(payload.summary).toBe(
+      'Front double biceps references met: elbows 90.0° and 95.0° (60–110°), shoulders 155.0° and 160.0° (≥140°), L/R difference ≤15° (app screening heuristic).',
+    );
+    expect(payload.angles.leftElbow).toBeCloseTo(90, 1);
+    expect(payload.angles.rightElbow).toBeCloseTo(95, 1);
+    expect(payload.angles.leftKnee).toBeNull();
+    expect(payload.symmetry.elbowDelta).toBeCloseTo(5, 1);
+    expect(payload.criteria.length).toBe(6);
+    const elbow = payload.criteria[0];
+    expect(Object.keys(elbow)).toEqual(['id', 'label', 'valueDeg', 'required', 'severity', 'passed', 'note']);
+    expect(elbow.id).toBe('elbow_left');
+    expect(elbow.label).toBe('Left elbow angle (shoulder–elbow–wrist)');
+    expect(elbow.valueDeg).toBeCloseTo(90, 1);
+    expect(elbow.required).toBe('60–110° (prototype reference)');
+    expect(elbow.severity).toBe('ok');
+    expect(elbow.passed).toBe(true);
+    expect(elbow.note).toBe('Left elbow angle is within the 60–110° reference.');
+    expect(payload.criteria[4].id).toBe('symmetry_elbow');
+    expect(payload.criteria[4].note).toBe('Elbow L/R difference 5.0° is within the ≤15° screening heuristic.');
+    expect(payload.warnings).toEqual([]);
+    expect(payload.tips).toEqual([
+      'References met — compare the frame with the reference and check symmetry in the next photo.',
+    ]);
+    expect(payload.sourceNote).toContain('Front double biceps references are taken from the reference prototype');
+    expect(payload.sourceNote).not.toMatch(/[А-Яа-яЁё]/);
+    expect(payload.disclaimer).toBe('Screening pose assessment, not a judging score and not medical diagnosis/advice.');
+    expect(payload.disclaimerSub).toContain('The photo is processed locally on the device');
+    for (const oldKey of [
+      'poseLabelRu',
+      'headlineRu',
+      'summaryRu',
+      'warningsRu',
+      'tipsRu',
+      'sourceNoteRu',
+      'disclaimerRu',
+      'disclaimerSubRu',
+    ]) {
+      expect(oldKey in payload, `старый RU-ключ ${oldKey}`).toBe(false);
+    }
+  });
+
+  it('EN «Экспорт JSON» (native, free поза): EN-поля без BOM и кириллицы', async () => {
+    nativeFlag.native = true;
+    saveTextFileApkMock.mockResolvedValue('saved');
+    render(<BiomechanicsPosesPanel />);
+    act(() => setLocale('en'));
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+      },
+      { timeout: 5000 },
+    );
+    fireEvent.click(screen.getByTestId('bp-pose-free'));
+    expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('neutral');
+    fireEvent.click(screen.getByTestId('bp-export-json'));
+    await waitFor(() => expect(saveTextFileApkMock).toHaveBeenCalledTimes(1));
+    const [filename, content, mime] = saveTextFileApkMock.mock.calls[0] as [string, string, string];
+    expect(filename).toBe('biomech-pose-result.json');
+    expect(mime).toBe('application/json;charset=utf-8');
+    expect(content.charCodeAt(0)).not.toBe(0xfeff);
+    expect(content).not.toMatch(/[А-Яа-яЁё]/);
+    const payload = JSON.parse(content);
+    expect(payload.locale).toBe('en');
+    expect(payload.poseId).toBe('free');
+    expect(payload.poseLabel).toBe('Free pose');
+    expect(payload.verdict).toBe('neutral');
+    expect(payload.headline).toBe('Measurements without a verdict');
+    expect(payload.summary).toBe(
+      'Free pose: measurements without a verdict. Angles calculated: 8 of 8 (elbows, shoulders, knees, hips); the L/R difference is shown in the table. Choose the “Front double biceps” pose to check against the references.',
+    );
+    expect(payload.criteria.length).toBe(12);
+    expect(payload.criteria[0].id).toBe('free_elbow_left');
+    expect(payload.criteria[0].label).toBe('Left elbow angle (shoulder–elbow–wrist)');
+    expect(payload.criteria[0].required).toBe('No reference: free pose');
+    expect(payload.criteria[0].note).toBe(
+      'Measurement without scoring: choose the “Front double biceps” pose to check against the references.',
+    );
+    const freeSym = payload.criteria.find((c: { id: string }) => c.id === 'free_symmetry_elbow');
+    expect(freeSym.required).toBe('No threshold: free pose');
+    expect(freeSym.note).toBe(
+      'The L/R difference is measured; in the free pose neither verdict nor threshold applies.',
+    );
+    expect(payload.warnings).toEqual([]);
+    expect(payload.tips).toEqual([
+      'Choose “Front double biceps” to check against the prototype references.',
+      'The free pose shows measurements only — no “good/fix” verdict is made.',
+      'Capture a full-body shot, any angle, in even lighting so that all key points are visible.',
+    ]);
+    expect(payload.sourceNote).not.toMatch(/[А-Яа-яЁё]/);
+    await waitFor(() => {
+      const status = screen.getByTestId('bp-status').textContent ?? '';
+      expect(status).toContain('biomech-pose-result.json');
+      expect(status).toContain('transferred/saved (APK)');
+    });
+  });
+
+  it('EN «Экспорт CSV» (native, measure поза): BOM/CRLF, английские разделы и подписи, без кириллицы', async () => {
+    nativeFlag.native = true;
+    saveTextFileApkMock.mockResolvedValue('saved');
+    render(<BiomechanicsPosesPanel />);
+    act(() => setLocale('en'));
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+      },
+      { timeout: 5000 },
+    );
+    fireEvent.click(screen.getByTestId('bp-pose-side_chest'));
+    fireEvent.click(screen.getByTestId('bp-export-csv'));
+    await waitFor(() => expect(saveTextFileApkMock).toHaveBeenCalledTimes(1));
+    const [filename, content, mime] = saveTextFileApkMock.mock.calls[0] as [string, string, string];
+    expect(filename).toBe('biomech-pose-result.csv');
+    expect(mime).toBe('text/csv;charset=utf-8');
+    expect(content.charCodeAt(0)).toBe(0xfeff);
+    expect(content).not.toMatch(/[А-Яа-яЁё]/);
+    const text = content.slice(1);
+    expect(text.startsWith('section,parameter,value\r\n')).toBe(true);
+    expect(text.endsWith('\r\n')).toBe(true);
+    expect(text).toContain('\r\npose,poseId,side_chest\r\n');
+    expect(text).toContain('\r\npose,label,Side chest\r\n');
+    expect(text).toContain('\r\nresult,verdict,neutral\r\n');
+    expect(text).toContain('\r\nresult,headline,Pose measurements (no verdict)\r\n');
+    expect(text).toContain(
+      '\r\nresult,summary,"Pose “Side chest”. References are not calibrated; measurements only, no scoring.',
+    );
+    expect(text).toContain('\r\nangle,leftElbow,90\r\n');
+    expect(text).toContain('\r\nangle,leftKnee,180\r\n');
+    expect(text).toContain('\r\nangle,leftHip,');
+    expect(text).toContain('\r\nsymmetry,elbowDelta,5\r\n');
+    expect(text).not.toContain('\r\ncriterion,');
+    expect(text).toContain(
+      '\r\ntip,1,"Pose “Side chest”: references are not calibrated — measurements only are shown, without a “good/fix” verdict."\r\n',
+    );
+    expect(text).toContain(
+      '\r\ntip,2,"Capture a full-body frame, from the side, in even lighting so that all key points are visible."\r\n',
+    );
+    expect(text).toContain(
+      '\r\nsource,sourceNote,"Front double biceps references are taken from the reference prototype',
+    );
+    expect(text).toContain(
+      '\r\ndisclaimer,disclaimer,"Screening pose assessment, not a judging score and not medical diagnosis/advice."\r\n',
+    );
+    expect(text).toContain(
+      '\r\ndisclaimer,disclaimerSub,"If you feel pain or have an injury, stop and consult a doctor.',
+    );
+    for (const ruSection of [
+      'раздел,',
+      'поза,',
+      'результат,',
+      'угол,',
+      'симметрия,',
+      'критерий,',
+      'предупреждение,',
+      'подсказка,',
+      'источник,',
+      'дисклеймер,',
+    ]) {
+      expect(content).not.toContain(ruSection);
+    }
+    await waitFor(() => {
+      const status = screen.getByTestId('bp-status').textContent ?? '';
+      expect(status).toContain('biomech-pose-result.csv');
+      expect(status).toContain('transferred/saved (APK)');
+    });
+  });
+
+  it('EN «Экспорт CSV» (web, double biceps с асимметрией): criterion/warning-строки EN, BOM/CRLF', async () => {
+    const clicks = setupAnchorSpy();
+    detectMock.mockResolvedValue({ landmarks: [makeLandmarks({ leftElbowDeg: 75, rightElbowDeg: 100 })] });
+    render(<BiomechanicsPosesPanel />);
+    act(() => setLocale('en'));
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+      },
+      { timeout: 5000 },
+    );
+    expect(screen.getByTestId('bp-verdict').textContent).toContain('Good · check symmetry');
+    fireEvent.click(screen.getByTestId('bp-export-csv'));
+    expect(createUrlSpy).toHaveBeenCalledTimes(1);
+    const blob = createUrlSpy.mock.calls[0][0] as Blob;
+    expect(clicks).toEqual([{ download: 'biomech-pose-result.csv', href: 'blob:pose-1' }]);
+    await waitFor(() => expect(revokeUrlSpy).toHaveBeenCalledWith('blob:pose-1'));
+    const bytes = await readBlobBytes(blob);
+    expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+    const content = (await readBlobText(blob)).replace(/^\uFEFF/, '');
+    expect(content).not.toMatch(/[А-Яа-яЁё]/);
+    expect(content).toContain('\r\nresult,headline,Good · check symmetry\r\n');
+    expect(content).toContain(
+      '\r\ncriterion,elbow_left,Left elbow angle (shoulder–elbow–wrist) | 75° | 60–110° (prototype reference) | ok | passed | Left elbow angle is within the 60–110° reference.\r\n',
+    );
+    expect(content).toContain(
+      '\r\ncriterion,symmetry_elbow,"L/R elbow symmetry (difference) | 25° | ≤15° (app screening heuristic) | warn | failed | Elbow L/R difference 25.0° is greater than 15° — check arm position symmetry (app screening heuristic, not a standard)."\r\n',
+    );
+    expect(content).toContain(
+      '\r\nwarning,1,"L/R symmetry exceeds 15° (elbows Δ 25.0°) — app screening heuristic, not a standard."\r\n',
+    );
+    expect(content).toContain(
+      '\r\ntip,1,Level the left and right sides: the difference is greater than 15° (screening heuristic).\r\n',
+    );
+    expect(content.split('\r\n').filter((line) => line.startsWith('criterion,'))).toHaveLength(6);
+    expect(content.split('\r\n').filter((line) => line.startsWith('warning,'))).toHaveLength(1);
+  });
+
+  it('возврат RU после EN: экспорт снова даёт прежние RU-ключи и кириллицу, без locale', async () => {
+    const clicks = setupAnchorSpy();
+    render(<BiomechanicsPosesPanel />);
+    act(() => setLocale('en'));
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+      },
+      { timeout: 5000 },
+    );
+    fireEvent.click(screen.getByTestId('bp-export-json'));
+    await waitFor(() => expect(revokeUrlSpy).toHaveBeenCalledWith('blob:pose-1'));
+
+    act(() => setLocale('ru'));
+    fireEvent.click(screen.getByTestId('bp-export-json'));
+    expect(createUrlSpy).toHaveBeenCalledTimes(2);
+    const blob = createUrlSpy.mock.calls[1][0] as Blob;
+    const raw = await readBlobText(blob);
+    expect(raw).toMatch(/[А-Яа-яЁё]/);
+    const payload = JSON.parse(raw);
+    expect('locale' in payload).toBe(false);
+    expect(payload.poseLabelRu).toBe('Двойной бицепс спереди');
+    expect(payload.headlineRu).toBe('Хорошо');
+    expect(payload.summaryRu).toContain('Ориентиры двойного бицепса спереди выполнены');
+    expect(payload.warningsRu).toEqual([]);
+    expect(payload.tipsRu).toContain(
+      'Ориентиры выполнены — сравните кадр с эталоном и проверьте симметрию на следующем фото.',
+    );
+    expect(payload.sourceNoteRu).toContain('референсного прототипа');
+    expect(payload.disclaimerRu).toContain('не судейская оценка');
+    expect(clicks).toEqual([
+      { download: 'biomech-pose-result.json', href: 'blob:pose-1' },
+      { download: 'biomech-pose-result.json', href: 'blob:pose-2' },
+    ]);
+    await waitFor(() => expect(revokeUrlSpy).toHaveBeenCalledWith('blob:pose-2'));
+  });
 });
 
 describe('BiomechanicsPosesPanel — RU/EN слой', () => {
@@ -1348,6 +1650,11 @@ describe('BiomechanicsPosesPanel — RU/EN слой', () => {
     expect(poseEn('ru', 'Хорошо')).toBe('Хорошо');
     expect(poseEn('en', 'Хорошо')).toBe('Good');
     expect(poseEn('en', 'неизвестная динамическая строка 12.3°')).toBe('неизвестная динамическая строка 12.3°');
+    // Только собственные ключи словаря: прототипные имена → строка, не функция.
+    expect(poseEn('en', 'constructor')).toBe('constructor');
+    expect(poseEn('en', '__proto__')).toBe('__proto__');
+    expect(poseEn('en', 'toString')).toBe('toString');
+    expect(typeof poseEn('en', 'constructor')).toBe('string');
     // Все 9 названий поз и подсказки ракурса движка покрыты словарём.
     for (const id of POSE_IDS) {
       expect(POSES_EN_DICT[POSE_DEFINITIONS[id].labelRu], `labelRu для ${id}`).toBeTruthy();
@@ -1412,7 +1719,7 @@ describe('BiomechanicsPosesPanel — RU/EN слой', () => {
     expect(screen.getByTestId('bp-disclaimer').textContent).toContain('Скрининговая оценка позы');
   });
 
-  it('EN после распознавания: вердикт/критерии/таблица EN, динамические строки движка честно остаются RU; возврат в RU', async () => {
+  it('EN после распознавания: вердикт/сводка/критерии/таблица без кириллицы; возврат в RU байт-в-байт', async () => {
     render(<BiomechanicsPosesPanel />);
     act(() => setLocale('en'));
     fireEvent.click(screen.getByTestId('bp-demo'));
@@ -1424,8 +1731,10 @@ describe('BiomechanicsPosesPanel — RU/EN слой', () => {
     expect(plate).toContain('VERDICT · REFERENCES MET');
     expect(plate).toContain('Good');
     expect(plate).not.toContain('Хорошо');
-    // Динамическая summary движка с числами остаётся RU (честная граница).
-    expect(plate).toMatch(/[А-Яа-яЁё]/);
+    // Динамическая summary движка с числами теперь переведена по шаблону (числа/° сохранены).
+    expect(plate).toContain(
+      'Front double biceps references met: elbows 90.0° and 95.0° (60–110°), shoulders 155.0° and 160.0° (≥140°), L/R difference ≤15° (app screening heuristic).',
+    );
     expect(screen.getByTestId('bp-status').textContent).toContain('Pose recognized');
     expect(screen.getByTestId('bp-status').textContent).toContain('on-device');
 
@@ -1437,9 +1746,11 @@ describe('BiomechanicsPosesPanel — RU/EN слой', () => {
     expect(elbow).toContain('90.0°');
     expect(elbow).toContain('Reference: 60–110° (prototype reference)');
     expect(elbow).toContain('passed');
+    expect(elbow).toContain('Left elbow angle is within the 60–110° reference.');
     expect(elbow).not.toContain('выполнено');
-    // Симметрийная заметка движка содержит измеренное число → RU-fallback.
-    expect(screen.getByTestId('bp-criterion-symmetry_elbow').textContent).toMatch(/[А-Яа-яЁё]/);
+    const symElbow = screen.getByTestId('bp-criterion-symmetry_elbow').textContent ?? '';
+    expect(symElbow).toContain('Elbow L/R difference 5.0° is within the ≤15° screening heuristic.');
+    expect(symElbow).not.toMatch(/[А-Яа-яЁё]/);
 
     expect(screen.getByTestId('bp-angle-label-leftElbow').textContent).toBe('Elbow L 90.0°');
     expect(screen.getByTestId('bp-angle-label-rightElbow').textContent).toBe('Elbow R 95.0°');
@@ -1449,13 +1760,290 @@ describe('BiomechanicsPosesPanel — RU/EN слой', () => {
     expect(screen.getByTestId('bp-tips').textContent).toContain(
       'References met — compare the frame with the reference',
     );
+    // В EN-ветке после распознавания на всей панели нет кириллицы.
+    expect(screen.getByTestId('biomech-poses-panel').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
 
-    // Переключение обратно в RU: статические подписи, вердикт и статус возвращаются (статус хранит обе локали).
+    // Переключение обратно в RU: строки движка возвращаются байт-в-байт.
     act(() => setLocale('ru'));
     expect(screen.getByTestId('bp-verdict').textContent).toContain('Хорошо');
+    expect(screen.getByTestId('bp-verdict').textContent).toContain(
+      'Ориентиры двойного бицепса спереди выполнены: локти 90.0° и 95.0° (60–110°), плечи 155.0° и 160.0° (≥140°), разница L/R ≤15° (скрининговая эвристика приложения).',
+    );
+    expect(screen.getByTestId('bp-criterion-elbow_left').textContent).toContain(
+      'Угол локтя слева в ориентире 60–110°.',
+    );
+    expect(screen.getByTestId('bp-criterion-symmetry_elbow').textContent).toContain(
+      'Разница локтей L/R 5.0° — в пределах скрининговой эвристики ≤15°.',
+    );
     expect(screen.getByTestId('bp-status').textContent).toContain('Поза распознана');
     expect(screen.getByTestId('bp-angle-label-leftElbow').textContent).toBe('Локоть Л 90.0°');
     expect(screen.getByTestId('bp-criteria').textContent).toContain('КРИТЕРИИ · ДВОЙНОЙ БИЦЕПС СПЕРЕДИ');
+    expect(screen.getByTestId('bp-tips').textContent).toContain(
+      'Ориентиры выполнены — сравните кадр с эталоном и проверьте симметрию на следующем фото.',
+    );
+  });
+
+  it('EN measure/free/no_person: сводка/подсказки/предупреждения движка переведены без кириллицы; возврат RU', async () => {
+    detectMock.mockResolvedValue({ landmarks: [makeLandmarks({ leftElbowDeg: 60, rightElbowDeg: 100 })] });
+    const first = render(<BiomechanicsPosesPanel />);
+    act(() => setLocale('en'));
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(() => expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good'), {
+      timeout: 5000,
+    });
+
+    fireEvent.click(screen.getByTestId('bp-pose-side_chest'));
+    expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('neutral');
+    expect(screen.getByTestId('bp-verdict').textContent).toContain(
+      'Pose “Side chest”. References are not calibrated; measurements only, no scoring.',
+    );
+    expect(screen.getByTestId('bp-measure-note').textContent).toContain('“Side chest”: measurements without a verdict');
+    expect(screen.getByTestId('bp-warnings').textContent).toContain(
+      'L/R difference exceeds 15° (elbows Δ 40.0°) — app screening heuristic, not a standard; no verdict is made.',
+    );
+    expect(screen.getByTestId('bp-tips').textContent).toContain(
+      'Pose “Side chest”: references are not calibrated — measurements only are shown, without a “good/fix” verdict.',
+    );
+    expect(screen.getByTestId('bp-tips').textContent).toContain(
+      'Capture a full-body frame, from the side, in even lighting so that all key points are visible.',
+    );
+    expect(screen.getByTestId('biomech-poses-panel').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+
+    fireEvent.click(screen.getByTestId('bp-pose-free'));
+    expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('neutral');
+    expect(screen.getByTestId('bp-verdict').textContent).toContain(
+      'Free pose: measurements without a verdict. Angles calculated: 8 of 8 (elbows, shoulders, knees, hips); the L/R difference is shown in the table.',
+    );
+    expect(screen.getByTestId('bp-tips').textContent).toContain(
+      'Capture a full-body shot, any angle, in even lighting so that all key points are visible.',
+    );
+    expect(screen.getByTestId('bp-tips').textContent).toContain(
+      'The free pose shows measurements only — no “good/fix” verdict is made.',
+    );
+    expect(screen.getByTestId('biomech-poses-panel').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+
+    act(() => setLocale('ru'));
+    expect(screen.getByTestId('bp-verdict').textContent).toContain(
+      'Свободная поза: измерения без вердикта. Рассчитано углов: 8 из 8 (локти, плечи, колени, ТБС)',
+    );
+    first.unmount();
+
+    // no_person в EN: динамические summary/tips движка без кириллицы.
+    detectMock.mockResolvedValue({ landmarks: [] });
+    render(<BiomechanicsPosesPanel />);
+    act(() => setLocale('en'));
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(() => expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('no_person'), {
+      timeout: 5000,
+    });
+    expect(screen.getByTestId('bp-verdict').textContent).toContain('Person not detected');
+    expect(screen.getByTestId('bp-verdict').textContent).toContain(
+      'Person not detected in the frame: key points (shoulders, elbows, wrists) were not recognized or are not visible.',
+    );
+    expect(screen.getByTestId('bp-tips').textContent).toContain(
+      'Upload a full-body photo, from the front (or any angle where the points are visible), in even lighting.',
+    );
+    expect(screen.getByTestId('bp-tips').textContent).toContain(
+      'Make sure the shoulders, elbows and wrists are not cropped by the frame edge and are fully visible.',
+    );
+    expect(screen.getByTestId('biomech-poses-panel').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+  });
+
+  it('pattern-переводы poses.ts: все динамические шаблоны → EN с теми же числами/°, RU passthrough', () => {
+    const cases: Array<[string, string]> = [
+      [
+        'Человек не найден на кадре: ключевые точки (плечи, локти, запястья) не распознаны или не видны. Вердикт не выносится — загрузите фото в полный рост, спереди (или произвольный ракурс, где видны точки), при ровном свете.',
+        'Person not detected in the frame: key points (shoulders, elbows, wrists) were not recognized or are not visible. No verdict is made — upload a full-body photo, from the front (or any angle where the points are visible), in even lighting.',
+      ],
+      [
+        'Человек не найден на кадре: часть ключевых точек (плечи, локти, запястья) не видна достаточно уверенно. Вердикт не выносится — загрузите фото в полный рост, сзади, при ровном свете.',
+        'Person not detected in the frame: some key points (shoulders, elbows, wrists) are not visible with enough confidence. No verdict is made — upload a full-body photo, from the back, in even lighting.',
+      ],
+      [
+        'Загрузите фото в полный рост, сбоку, при ровном свете.',
+        'Upload a full-body photo, from the side, in even lighting.',
+      ],
+      [
+        'Не видны или отсутствуют ключевые точки: левое плечо, правый локоть, левая лодыжка (порог visibility ≥ 0.5).',
+        'Key points are not visible or missing: left shoulder, right elbow, left ankle (visibility threshold ≥ 0.5).',
+      ],
+      [
+        'Не видны или отсутствуют ключевые точки: точка 17 (порог visibility ≥ 0.5).',
+        'Key points are not visible or missing: point 17 (visibility threshold ≥ 0.5).',
+      ],
+      [
+        'Не видны ключевые точки тела (порог visibility ≥ 0.5).',
+        'Body key points are not visible (visibility threshold ≥ 0.5).',
+      ],
+      [
+        'Точки видны, но углы не рассчитаны: пары точек вырождены (совпадают) или скрыты (порог visibility ≥ 0.5).',
+        'Points are visible, but angles were not calculated: point pairs are degenerate (coincide) or hidden (visibility threshold ≥ 0.5).',
+      ],
+      [
+        'Точки рук видны не полностью — часть углов рук не рассчитана (нужно visibility ≥ 0.5 для плеч, локтей и запястий).',
+        'Arm points are not fully visible — some arm angles were not calculated (visibility ≥ 0.5 is needed for shoulders, elbows and wrists).',
+      ],
+      [
+        'Точки ног видны не полностью — часть углов ног не рассчитана (нужно visibility ≥ 0.5 для бёдер, коленей и лодыжек).',
+        'Leg points are not fully visible — some leg angles were not calculated (visibility ≥ 0.5 is needed for hips, knees and ankles).',
+      ],
+      [
+        'Симметрия L/R выходит за 15° (локти Δ 25.0°, плечи Δ 20.0°) — скрининговая эвристика приложения, не норматив.',
+        'L/R symmetry exceeds 15° (elbows Δ 25.0°, shoulders Δ 20.0°) — app screening heuristic, not a standard.',
+      ],
+      [
+        'Разница L/R больше 15° (локти Δ 40.0°, плечи Δ 20.0°, колени Δ 18.0°, ТБС Δ 16.0°) — скрининговая эвристика приложения, не норматив; вердикт не выносится.',
+        'L/R difference exceeds 15° (elbows Δ 40.0°, shoulders Δ 20.0°, knees Δ 18.0°, hips Δ 16.0°) — app screening heuristic, not a standard; no verdict is made.',
+      ],
+      [
+        'Локоть слева слишком согнут: 40.0° < 60° — немного разогните руку к диапазону 60–110°.',
+        'Left elbow is too bent: 40.0° < 60° — straighten the arm slightly toward the 60–110° range.',
+      ],
+      [
+        'Локоть справа слишком разогнут: 130.0° > 110° — согните руку к диапазону 60–110°.',
+        'Right elbow is too straight: 130.0° > 110° — bend the arm toward the 60–110° range.',
+      ],
+      [
+        'Плечо справа раскрыто недостаточно: 120.0° < 140° — поднимите и отведите локоть, чтобы увеличить угол до 140° и выше.',
+        'Right shoulder is not open enough: 120.0° < 140° — raise and abduct the elbow to increase the angle to 140° and above.',
+      ],
+      [
+        'Разница локтей L/R 5.0° — в пределах скрининговой эвристики ≤15°.',
+        'Elbow L/R difference 5.0° is within the ≤15° screening heuristic.',
+      ],
+      [
+        'Разница плеч L/R 25.0° больше 15° — проверьте симметрию положения рук (скрининговая эвристика приложения, не норматив).',
+        'Shoulder L/R difference 25.0° is greater than 15° — check arm position symmetry (app screening heuristic, not a standard).',
+      ],
+      [
+        'Угол не рассчитан — проверьте кадр и видимость точек (локоть слева).',
+        'Angle not calculated — check the frame and point visibility (left elbow).',
+      ],
+      [
+        'Угол не рассчитан — проверьте кадр и видимость точек (плечо справа).',
+        'Angle not calculated — check the frame and point visibility (right shoulder).',
+      ],
+      [
+        'Разогните руку слева: угол локтя 44.0° меньше 60° (нужно 60–110°).',
+        'Straighten the left arm: elbow angle 44.0° is less than 60° (needed 60–110°).',
+      ],
+      [
+        'Согните руку справа: угол локтя 125.0° больше 110° (нужно 60–110°).',
+        'Bend the right arm: elbow angle 125.0° is greater than 110° (needed 60–110°).',
+      ],
+      [
+        'Раскройте плечо слева: угол 120.0° меньше 140° — поднимите локоть к уровню плеча.',
+        'Open the left shoulder: the angle 120.0° is less than 140° — raise the elbow to shoulder level.',
+      ],
+      [
+        'Выровняйте левую и правую стороны: разница больше 15° (скрининговая эвристика).',
+        'Level the left and right sides: the difference is greater than 15° (screening heuristic).',
+      ],
+      [
+        'Проверьте кадр в полный рост спереди при ровном свете — так углы определяются точнее.',
+        'Check the full-body frame from the front in even lighting — this makes angles more accurate.',
+      ],
+      [
+        'Проверьте кадр в полный рост сзади при ровном свете — так углы определяются точнее.',
+        'Check the full-body frame from the back in even lighting — this makes angles more accurate.',
+      ],
+      [
+        'Ориентиры двойного бицепса спереди выполнены: локти 90.0° и 95.0° (60–110°), плечи 155.0° и 160.0° (≥140°), разница L/R ≤15° (скрининговая эвристика приложения).',
+        'Front double biceps references met: elbows 90.0° and 95.0° (60–110°), shoulders 155.0° and 160.0° (≥140°), L/R difference ≤15° (app screening heuristic).',
+      ],
+      [
+        'Ориентиры двойного бицепса сзади выполнены (пороги перенесены с переднего ракурса прототипа на задний; не судейская оценка): локти 90.0° и 95.0° (60–110°), плечи 155.0° и 160.0° (≥140°), разница L/R ≤15° (скрининговая эвристика приложения).',
+        'Back double biceps references met (thresholds transferred from the prototype front view to the back; not a judging score): elbows 90.0° and 95.0° (60–110°), shoulders 155.0° and 160.0° (≥140°), L/R difference ≤15° (app screening heuristic).',
+      ],
+      [
+        'Углы локтей и плеч в ориентирах, но симметрия L/R выходит за 15° (локти Δ 25.0°). Проверьте симметрию положения рук — это скрининговая эвристика приложения, не норматив.',
+        'Elbow and shoulder angles are within the references, but L/R symmetry exceeds 15° (elbows Δ 25.0°). Check arm position symmetry — this is an app screening heuristic, not a standard.',
+      ],
+      [
+        'Углы локтей и плеч в ориентирах (пороги перенесены с переднего ракурса прототипа на задний; не судейская оценка), но симметрия L/R выходит за 15° (локти Δ 25.0°, плечи Δ 20.0°). Проверьте симметрию положения рук — это скрининговая эвристика приложения, не норматив.',
+        'Elbow and shoulder angles are within the references (thresholds transferred from the prototype front view to the back; not a judging score), but L/R symmetry exceeds 15° (elbows Δ 25.0°, shoulders Δ 20.0°). Check arm position symmetry — this is an app screening heuristic, not a standard.',
+      ],
+      [
+        'Есть отклонения от ориентиров: Угол локтя слева: 44.0° (нужно 60–110° (ориентир прототипа)); Угол плеча справа: 120.0° (нужно ≥140° (ориентир прототипа)).',
+        'There are deviations from the references: Left elbow angle: 44.0° (needed 60–110° (prototype reference)); Right shoulder angle: 120.0° (needed ≥140° (prototype reference)).',
+      ],
+      [
+        'Есть отклонения от ориентиров (пороги перенесены с переднего ракурса прототипа на задний; не судейская оценка): Угол локтя справа: 130.0° (нужно 60–110° (ориентир прототипа, перенесён с переднего ракурса на задний; не судейская оценка)). Также превышена симметрия L/R (скрининговая эвристика).',
+        'There are deviations from the references (thresholds transferred from the prototype front view to the back; not a judging score): Right elbow angle: 130.0° (needed 60–110° (prototype reference transferred from the front view to the back; not a judging score)). L/R symmetry is also exceeded (screening heuristic).',
+      ],
+      [
+        'Свободная поза: измерения без вердикта. Рассчитано углов: 8 из 8 (локти, плечи, колени, ТБС); разница L/R показана в таблице. Выберите позу «Двойной бицепс спереди» для проверки по ориентирам.',
+        'Free pose: measurements without a verdict. Angles calculated: 8 of 8 (elbows, shoulders, knees, hips); the L/R difference is shown in the table. Choose the “Front double biceps” pose to check against the references.',
+      ],
+      [
+        'Снимите в полный рост, произвольный ракурс, при ровном свете, чтобы все ключевые точки были видны.',
+        'Capture a full-body shot, any angle, in even lighting so that all key points are visible.',
+      ],
+      [
+        'Поза «Боковая грудь». Ориентиры не калиброваны; только измерения, без оценки. Рассчитано углов: 8 из 8 (локти, плечи, колени, ТБС); разница L/R показана в таблице. Порог симметрии ≤15° — скрининговая эвристика приложения, не вердикт и не норматив.',
+        'Pose “Side chest”. References are not calibrated; measurements only, no scoring. Angles calculated: 8 of 8 (elbows, shoulders, knees, hips); the L/R difference is shown in the table. The symmetry threshold ≤15° is an app screening heuristic, not a verdict and not a standard.',
+      ],
+      [
+        'Поза «Боковая грудь»: ориентиры не калиброваны — показываются только измерения, без вердикта «хорошо/исправить».',
+        'Pose “Side chest”: references are not calibrated — measurements only are shown, without a “good/fix” verdict.',
+      ],
+      [
+        'Снимите кадр в полный рост, сбоку, при ровном свете, чтобы все ключевые точки были видны.',
+        'Capture a full-body frame, from the side, in even lighting so that all key points are visible.',
+      ],
+      [
+        'Снимите кадр в полный рост, спереди (или произвольный ракурс, где видны точки), при ровном свете, чтобы все ключевые точки были видны.',
+        'Capture a full-body frame, from the front (or any angle where the points are visible), in even lighting so that all key points are visible.',
+      ],
+    ];
+    for (const [ru, en] of cases) {
+      expect(poseEn('ru', ru), `RU passthrough: ${ru}`).toBe(ru);
+      const got = poseEn('en', ru);
+      expect(got, `EN для «${ru}»`).toBe(en);
+      expect(got).not.toMatch(/[А-Яа-яЁё]/);
+      expect(got.match(/[0-9]+(?:\.[0-9]+)?/g) ?? [], `числа в «${ru}»`).toEqual(
+        ru.match(/[0-9]+(?:\.[0-9]+)?/g) ?? [],
+      );
+      expect((got.match(/°/g) ?? []).length, `° в «${ru}»`).toBe((ru.match(/°/g) ?? []).length);
+    }
+  });
+
+  it('EN-шаблоны из evaluateBodybuildingPose: все 9 поз в good/fix/асимметрии/no_person дают EN без кириллицы', () => {
+    const lowVisibility = makeLandmarks({ visibility: 0.1 });
+    const missingPoint = makeLandmarks();
+    missingPoint[11] = { ...missingPoint[11], visibility: 0.1 };
+    const partial = makeLandmarks();
+    partial[15] = { ...partial[15], visibility: 0.1 };
+    partial[25] = { ...partial[25], visibility: 0.1 };
+    const degenerate: PoseLandmarkLike[] = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.95 }));
+    const scenarios: Array<{ name: string; landmarks: PoseLandmarkLike[] }> = [
+      { name: 'good', landmarks: makeLandmarks() },
+      { name: 'asymmetry', landmarks: makeLandmarks({ leftElbowDeg: 60, rightElbowDeg: 100 }) },
+      { name: 'fail', landmarks: makeLandmarks({ leftElbowDeg: 40, rightElbowDeg: 130 }) },
+      { name: 'none', landmarks: [] },
+      { name: 'low-visibility', landmarks: lowVisibility },
+      { name: 'missing-point', landmarks: missingPoint },
+      { name: 'partial', landmarks: partial },
+      { name: 'degenerate', landmarks: degenerate },
+    ];
+    const collect = (r: BodybuildingPoseResult): string[] => [
+      r.headlineRu,
+      r.summaryRu,
+      ...r.warningsRu,
+      ...r.tipsRu,
+      ...r.criteria.flatMap((c) => [c.labelRu, c.requiredRu, c.noteRu]),
+    ];
+    for (const id of POSE_IDS) {
+      for (const scenario of scenarios) {
+        const res = evaluateBodybuildingPose(id, scenario.landmarks);
+        for (const str of collect(res)) {
+          const en = poseEn('en', str);
+          expect(en, `${id}/${scenario.name}: «${str}»`).not.toMatch(/[А-Яа-яЁё]/);
+          expect(en, `${id}/${scenario.name}: пустой EN для «${str}»`).toBeTruthy();
+          expect(en, `${id}/${scenario.name}: неизвестный шаблон «${str}»`).not.toBe(str);
+        }
+      }
+    }
   });
 
   it('EN measure/reference: пояснения без вердикта и пометка переноса порогов переведены, возврат в RU', () => {

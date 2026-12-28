@@ -277,7 +277,7 @@ Get-ChildItem -Recurse -Force -File -Include *.py,*.pyc,*.pyd,*.ipynb |
 ## Проверки
 
 ```bash
-npm run test:biomechanics        # 33 файла / 640 тестов (движок 16/351 + UI 17/289): full-body-rig, open-anatomy, motion-sim, talktofit, lab-hub…
+npm run test:biomechanics        # 34 файла / 698 тестов (движок 17/383 + UI 17/315): full-body-rig, open-anatomy, motion-sim, talktofit, lab-hub…
 npm run test:biomechanics:coverage # итерация 17: движок 89.04% (замер до WS-D: 15/331 и 32/606) statements/lines; полный набор 87.78% (branches/functions <85%)
 npm run verify:biomechanics      # Asset Blocker: 0 Python, 67 prod-файлов, 35/107, GLB/HQ + human-muscle-rig, CC BY 4.0
 npm run build:biomechanics-assets # пересобрать GLB/манифест/упражнения (при правках каталогов/генератора)
@@ -292,3 +292,9 @@ git diff --check
 `.opencode/skills/biomechanics-motion-sim/SKILL.md`, `.opencode/skills/biomechanics-anatomy-content/SKILL.md`,
 `.opencode/skills/biomechanics-stopgate/SKILL.md`, `docs/BIOMECHANICS-3D-VIDEO-TOOLKIT-2026-12-27.md`,
 `docs/BIOMECHANICS-TZ-ADDENDUM-2026-12-27.md`.
+
+## Итерация 18 (29.12.2026)
+
+- 3D-ассеты/манифест/риг в итерации 18 не менялись (35 костей / 107 пучков, open-anatomy 128/133, `human-muscle-rig` 118/118).
+- EN HQ-сцена Motion Studio: `BiomechanicsMotionSim` передаёт `locale={locale}` в `BiomechanicsOpenAnatomy3D` (раньше в EN текли RU badge/hint/ready-pill/fallback); EN-подписи — единый источник `open-anatomy-map` (`anatomyLabelEn`, `OPEN_ANATOMY_CHROME_TEXT.en`), `known[raw]` own-key.
+- **Счётчики/проверки итерации 18:** `test:biomechanics` — **34 файла / 698 тестов** (движок 17/383 + UI 17/315), `npm run type-check` — exit 0, `verify:biomechanics` — **67 prod-файлов** (без изменений), `verify:apk-design` — OK, `test:biomechanics:coverage` — Statements/Lines **90.29%** (51533/57073), Branches **80.28%** (10235/12749), Functions **85.76%** (1380/1609), exit 0 (функции ≥85%; branches <85% честно, без `v8 ignore`); build clean worktree — `✓ built in 1m 46s` промежуточная и финальная `✓ built in 11m 42s` при загруженной машине (PWA 393 entries / 98316.35 KiB); Chrome-QA RU/EN 390×844/1440×900 — `QA_ISSUES=0` (см. `docs/biomechanics-execution-report.md` §2).

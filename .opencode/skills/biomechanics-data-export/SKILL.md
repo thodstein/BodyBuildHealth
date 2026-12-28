@@ -207,12 +207,12 @@ sessions, reps, diary, golden, exerciseConfigs }`. `importBiomechBackup(json)`:
   - Итерации 13–14: `buildAnalysisTelemetryJson` включает `fullBodyMetrics` (`CvFullBodySummary`: `frames`, `meanAbs`, `maxAbs`, `noteRu`),
     а `CvTelemetryRow` несёт 6 покадровых полей `fullbody_*_deg` (number | null) — CSV-заголовок/строки: 15 прежних колонок + 6 в хвосте
     (null → пустая ячейка), JSON `frames: telemetryRows` — те же поля; объективные метрики полного тела без порогов и вердикта.
-    Набор `test:biomechanics` — 33 файла / 640 тестов (движок 16/351 + UI 17/289; итерация 17 — `cv-rep-analysis` 12, `hmr-retarget` 18, `rom-reference` 23, `full-body` 54, `biomechanics-motion-sim` 40, `biomechanics-i18n` 18, `biomechanics-video-studio` 40; история итерации 16 — `hmr-retarget` 14, `biomechanics-labhub-en` 20, `biomechanics-muscle-source` 8, `biomechanics-video-whatif-en` 6, `rom-reference` 22, `biomechanics-live-anatomy` 15, `biomechanics-motion-sim` 37, `biomechanics-video-studio` 34).
+    Набор `test:biomechanics` — 34 файла / 698 тестов (движок 17/383 + UI 17/315; итерация 17 — `cv-rep-analysis` 12, `hmr-retarget` 18, `rom-reference` 23, `full-body` 54, `biomechanics-motion-sim` 40, `biomechanics-i18n` 18, `biomechanics-video-studio` 40; история итерации 16 — `hmr-retarget` 14, `biomechanics-labhub-en` 20, `biomechanics-muscle-source` 8, `biomechanics-video-whatif-en` 6, `rom-reference` 22, `biomechanics-live-anatomy` 15, `biomechanics-motion-sim` 37, `biomechanics-video-studio` 34).
     Экспорт/хранение итерации 17: `export.ts`, `store.ts` не менялись; новые поля `identification`/`repAnalysis`/`hipXCm`/`hipYCm` — аддитивные в `CvAnalysisResult`/`CvTelemetryFrame`; экспортные отчёты CSV/JSON/SVG/PDF/PNG остаются RU (EN-остаток); JSON-экспорт What-If `biomechanics.whatif.v1` не менялся.
 
 ```bash
 npm run type-check
-npm run test:biomechanics          # 33 файла / 640 тестов (движок 16/351 + UI 17/289)
+npm run test:biomechanics          # 34 файла / 698 тестов (движок 17/383 + UI 17/315)
 npm run test:biomechanics:coverage # итерация 17: движок 89.04% (замер до WS-D: 15/331 и 32/606) statements/lines; полный набор 87.78% (branches/functions <85%)
 npm run verify:biomechanics        # Rust CLI tools/he-verify: 67 prod-файлов + HQ-валидация + HMR (GLB 128/133, каталог 147/41, атрибуция, buf ≥20 + JSON-чанк 0x4E4F534A)
 npm run build:biomechanics-assets
@@ -224,3 +224,10 @@ git diff --check
 mock-транспортом и по умолчанию выключен); `importBiomechBackup` не включает sync-настройки и
 кастомные пресеты вне таблицы `exerciseConfigs`; `pose_track_json` ограничен символами строки, а не
 байтами `Blob`.
+
+## Итерация 18 (29.12.2026)
+
+- `export.ts`: `buildSummaryFromAnalysis(result, exercise, discipline, locale='ru')` и `buildReportSvg(summary, locale='ru')` — EN title `Biomechanics analysis · <name_en>`, EN-подписи/единицы; RU-дефолт байт-в-байт (тест default = явный `ru`); PDF-транслитерация расширена (`°`→` deg`, `±`, `−`, `→`, `²`, `³`, кавычки, `…`).
+- `biomechanics-export-en.ts` (новый): `localizeCvResultForExport` для JSON-телеметрии (RU → тот же объект, EN без кириллицы; partial-guards).
+- LabHub EN-экспорт (профиль SVG/PDF, `diaryExerciseName`), «Позы» EN JSON/CSV (`section,parameter,value`, `passed/failed`, BOM+CRLF); QA подтвердил EN JSON/SVG `cyr:false`, RU — кириллицу.
+- **Счётчики/проверки итерации 18:** `test:biomechanics` — **34 файла / 698 тестов** (движок 17/383 + UI 17/315), `npm run type-check` — exit 0, `verify:biomechanics` — **67 prod-файлов** (без изменений), `verify:apk-design` — OK, `test:biomechanics:coverage` — Statements/Lines **90.29%** (51533/57073), Branches **80.28%** (10235/12749), Functions **85.76%** (1380/1609), exit 0 (функции ≥85%; branches <85% честно, без `v8 ignore`); build clean worktree — `✓ built in 1m 46s` промежуточная и финальная `✓ built in 11m 42s` при загруженной машине (PWA 393 entries / 98316.35 KiB); Chrome-QA RU/EN 390×844/1440×900 — `QA_ISSUES=0` (см. `docs/biomechanics-execution-report.md` §2).

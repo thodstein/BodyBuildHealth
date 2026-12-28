@@ -24,6 +24,7 @@ import {
   createCustomExercise,
   deleteCustomExercise,
   exportCatalogJson,
+  getExerciseById,
   getExerciseBySlug,
   getExerciseCatalog,
   loadCustomExercises,
@@ -111,6 +112,7 @@ import {
   labhubUnit,
   translateArchetype,
   translateCoachVerdict,
+  translateDefects,
   translateLabhubMessage,
   translateMatchmaker,
   translateSafeZone,
@@ -607,6 +609,15 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
   }, [ghostFrame, simFrame]);
 
   // ── Дневник / Loop ──
+  /** Имя упражнения в дневнике: EN — `name_en` каталога (fallback — сохранённое имя), RU — как сохранено. */
+  const diaryExerciseName = useCallback(
+    (e: BiomechDiaryEntry): string => {
+      if (locale !== 'en') return e.exerciseName;
+      const ex = getExerciseById(e.exerciseId) ?? getExerciseBySlug(e.exerciseId);
+      return ex ? exerciseDisplayName(locale, ex) : e.exerciseName;
+    },
+    [locale],
+  );
   const diaryEntries: BiomechDiaryEntry[] = useMemo(() => {
     void diaryVersion;
     try {
@@ -786,19 +797,31 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
   const exportSimulatorReport = useCallback(
     async (kind: 'pdf' | 'svg') => {
       try {
-        const heat = topBundles.slice(0, 8).map((b) => ({
-          name: getBundleDef(b.bundleId)?.nameRu ?? b.bundleId,
-          activationPct: Math.round(b.peakActivation * 100),
-          color: heatmapColor(b.peakActivation),
-        }));
+        const en = locale === 'en';
+        const exName = en ? exerciseDisplayName('en', exercise) : exercise.name_ru;
+        const reportDiscipline = en
+          ? discipline === 'BODYBUILDING'
+            ? 'Bodybuilding (BB)'
+            : discipline === 'POWERLIFTING'
+              ? 'Powerlifting (PL)'
+              : 'Weightlifting (WL)'
+          : discipline;
+        const heat = topBundles.slice(0, 8).map((b) => {
+          const nameRu = getBundleDef(b.bundleId)?.nameRu ?? b.bundleId;
+          return {
+            name: en ? bundleDisplayName('en', b.bundleId, nameRu) : nameRu,
+            activationPct: Math.round(b.peakActivation * 100),
+            color: heatmapColor(b.peakActivation),
+          };
+        });
         const summary: ReportSummary = {
-          title: `Биомеханический профиль · ${exercise.name_ru}`,
-          exerciseName: exercise.name_ru,
-          discipline,
+          title: en ? `Biomechanics profile · ${exName}` : `Биомеханический профиль · ${exercise.name_ru}`,
+          exerciseName: exName,
+          discipline: reportDiscipline,
           totalScore: simScore.total,
           grade: simScore.grade,
           components: simScore.components,
-          verdict: simScore.verdict,
+          verdict: en ? translateCoachVerdict(simScore.verdict, 'en') : simScore.verdict,
           vbt: {
             mcv: 0,
             pcv: curve.peakBarVelocityMps,
@@ -807,12 +830,20 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
             oneRmKg: loadKg,
             reps: 1,
           },
-          defects: simScore.defects.map((d) => ({ message: d.message, cue: d.cue, severity: d.severity })),
+          defects: (en ? translateDefects(simScore.defects, 'en') : simScore.defects).map((d) => ({
+            message: d.message,
+            cue: d.cue,
+            severity: d.severity,
+          })),
           muscleHeat: heat,
           generatedAt: Date.now(),
         };
         if (kind === 'svg')
-          await shareBiomechFile(`biomech_${exercise.slug}_profile.svg`, buildReportSvg(summary), 'image/svg+xml');
+          await shareBiomechFile(
+            `biomech_${exercise.slug}_profile.svg`,
+            buildReportSvg(summary, locale),
+            'image/svg+xml',
+          );
         else
           await shareBiomechFile(
             `biomech_${exercise.slug}_profile.pdf`,
@@ -824,7 +855,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
         setPdfMsg(`Ошибка экспорта: ${e instanceof Error ? e.message : String(e)}`);
       }
     },
-    [discipline, exercise.name_ru, exercise.slug, loadKg, simScore, topBundles, curve.peakBarVelocityMps],
+    [discipline, exercise, loadKg, locale, simScore, topBundles, curve.peakBarVelocityMps],
   );
 
   /** Выход из нативного fullscreen (если активен); безопасно для WebView без API. */
@@ -2400,8 +2431,9 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                   <div style={{ fontSize: 12, fontWeight: 700 }}>
-                    {e.exerciseName} · {new Date(e.createdAt).toLocaleDateString(locale === 'en' ? 'en-US' : 'ru-RU')} ·{' '}
-                    {e.loadKg} {u('кг')}
+                    {diaryExerciseName(e)} ·{' '}
+                    {new Date(e.createdAt).toLocaleDateString(locale === 'en' ? 'en-US' : 'ru-RU')} · {e.loadKg}{' '}
+                    {u('кг')}
                     {e.golden ? ` · ⭐ ${t('эталон')}` : ''}
                   </div>
                   <div
@@ -2450,14 +2482,14 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                   style={compareA ? BTN_ON : BTN}
                   onClick={() => setCompareA(diaryEntries[1]?.sessionId ?? '')}
                 >
-                  {t('До:')} {diaryEntries[1]?.exerciseName}
+                  {t('До:')} {diaryEntries[1] ? diaryExerciseName(diaryEntries[1]) : ''}
                 </button>
                 <button
                   type="button"
                   style={compareB ? BTN_ON : BTN}
                   onClick={() => setCompareB(diaryEntries[0]?.sessionId ?? '')}
                 >
-                  {t('После:')} {diaryEntries[0]?.exerciseName}
+                  {t('После:')} {diaryEntries[0] ? diaryExerciseName(diaryEntries[0]) : ''}
                 </button>
               </div>
               {comparison && (

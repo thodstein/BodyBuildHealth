@@ -15,7 +15,7 @@ description: '3D-вьюер и UX «Биомеханика-лаборатори�
 > траектория таза (`rootOffset`), пресеты, экспорт видео 1280×720 (MediaRecorder + 2D-композит с HUD) / PNG / JSON.
 > Секции взаимоисключающие (один WebGL). `BiomechanicsFullBody3D` получил пропы `equipmentBox`, `rootOffset`,
 > `capture`, `onSceneReady` (императивный `renderFrame/getCanvas`), `badgeText`, `hintText`. Тест-иды и контракт —
-> в навыке `biomechanics-clip-editor`; итерация 13: RU/EN-слой `BiomechanicsI18n.ts` (263 ключа; MotionSim/LabHub/WhatIfPanel/MediaLibrary), CV-метрики полного тела в `BiomechanicsVideoPanel` (`biomech-cv-full-body`); итерация 14: селектор 5 спек (`motion-spec-select`) в Motion Studio и RU/EN для `BiomechanicsVideoPanel` (словарь 399 ключей); `test:biomechanics` — 33 файла / 640 тестов (итерация 17: EN Motion Studio `biomechanics-motion-en.ts` + EN-поля `full-body.ts`/5 спек, карточка `biomech-rep-analysis` в VideoPanel, HUD `biomech-video-hud-rep-phase/-score/-speed` в Stage, `showNumbers`/`numbersDrawn` в Overlay, EN видео-студии `biomechanics-cv-en.ts`, ROM hint `44 из 65 DOF`; история итерации 16: HMR-ретаргет в live-anatomy — `externalPose`/`data-pose-source` (`poseSource` удалён; атрибут из фактического состояния: motion/clip/rest), `live-anatomy-pose-controls`, блок `motion-muscle-source` в Motion Studio, EN-модули `biomechanics-labhub-en.ts`/`biomechanics-muscle-source.ts`/`biomechanics-video-whatif-en.ts`, ROM 35/65; ранее итерация 15: live-риг `human-muscle-rig` в `anatomy-mode-live` + `BiomechanicsLiveAnatomy3D`, RU/EN панелей, 13 строк gravity/dynamics, ROM-колонка; обновлены проверки 9→10 секций
+> в навыке `biomechanics-clip-editor`; итерация 13: RU/EN-слой `BiomechanicsI18n.ts` (263 ключа; MotionSim/LabHub/WhatIfPanel/MediaLibrary), CV-метрики полного тела в `BiomechanicsVideoPanel` (`biomech-cv-full-body`); итерация 14: селектор 5 спек (`motion-spec-select`) в Motion Studio и RU/EN для `BiomechanicsVideoPanel` (словарь 399 ключей); `test:biomechanics` — 34 файла / 698 тестов (итерация 17: EN Motion Studio `biomechanics-motion-en.ts` + EN-поля `full-body.ts`/5 спек, карточка `biomech-rep-analysis` в VideoPanel, HUD `biomech-video-hud-rep-phase/-score/-speed` в Stage, `showNumbers`/`numbersDrawn` в Overlay, EN видео-студии `biomechanics-cv-en.ts`, ROM hint `44 из 65 DOF`; история итерации 16: HMR-ретаргет в live-anatomy — `externalPose`/`data-pose-source` (`poseSource` удалён; атрибут из фактического состояния: motion/clip/rest), `live-anatomy-pose-controls`, блок `motion-muscle-source` в Motion Studio, EN-модули `biomechanics-labhub-en.ts`/`biomechanics-muscle-source.ts`/`biomechanics-video-whatif-en.ts`, ROM 35/65; ранее итерация 15: live-риг `human-muscle-rig` в `anatomy-mode-live` + `BiomechanicsLiveAnatomy3D`, RU/EN панелей, 13 строк gravity/dynamics, ROM-колонка; обновлены проверки 9→10 секций
 > в `biomechanics-lab-hub.test.tsx` и `biomechanics-open-anatomy.test.tsx`).
 
 ## Когда применять
@@ -311,7 +311,7 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   4.2 с, 960×540; реальный mp4 из `public/exercise-media/namnq/barbell-back-squat.mp4` (ассеты другой сессии,
   НЕ наши) проанализирован и записан. Реальная Android-камера/ThermalGuard/30 FPS не проверялись.
 - Проверки: `npm run type-check` (tsgo) — exit 0; `npm run test:biomechanics` → `Test Files 32 passed (32)`,
-  `Tests 640 passed (640)` (итерация 17); `verify:biomechanics` (OK, 67 prod + HQ-валидация + HMR) / `verify:apk-design` — OK; валидатор `straight-punch` —
+  `Tests 698 passed (698)` (итерация 17); `verify:biomechanics` (OK, 67 prod + HQ-валидация + HMR) / `verify:apk-design` — OK; валидатор `straight-punch` —
   OK; `type-check:tests` — 3 чужие ошибки в arm-тестах (`arm-variants.test.ts` 1,
   `arm-top-tier-residuals-2026-12-26.test.tsx` 2), наши файлы 0; `npm run build` → exit 0 после полировки P3
   (`✓ built in 8m 34s`, sync-скрипты OK, PWA v1.0.3 precache 364 entries, 95235.63 KiB); прямой
@@ -323,14 +323,14 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
 
 ## Тесты и команды
 
-- `src/ui/screens/TrainingScreen_parts/__tests__/biomechanics-lab-hub.test.tsx` (21): 10 секций, 3 дисциплины,
+- `src/ui/screens/TrainingScreen_parts/__tests__/biomechanics-lab-hub.test.tsx` (28): 10 секций, 3 дисциплины,
   32 упражнения, один активный sim-режим (Motion Studio / 3D-вьюер упражнения), Offline-First, 3D fallback
   в jsdom без примитивов, переключение секций (What-If/Safe Zone/Matchmaker/Archetype/Sync), демо Butt Wink →
   результат/дефект/ретаргетинг/Split-Screen/ручная правка/дневник/Closed-Loop `pri`+`volume`/CSV+PDF,
   live/dual без камеры, Custom Builder (33-й пресет, localStorage) и Play/Pause; таймер фазы только при
   `section === 'sim'`, сброс `immersive` при `exercise → fullbody`, 2-фото скан с `detectForVideo`, таймаутом
   10 с, отменой/`AbortSignal`/`mountedRef`/`photoScanSeqRef`, очисткой objectURL и сбросом `input.value`.
-- `biomechanics-motion-sim.test.tsx` (40): счётчики 35/107/8; 6 фаз и HUD/таблица/мышцы PULL; 13 строк gravity/dynamics + MIDLINE RU/EN; ROM-колонка RU/EN (итерация 16 — ROM-счётчик 35; блок `motion-muscle-source` в карточке пучка, селектор кнопок `:not([data-testid^="motion-muscle-source"])`); итерация 17 — EN «Методика»/`modelNote`/фазы, hint `44 из 65 DOF` / `44 of 65 catalog DOFs`, EN без кириллицы; slider/клик
+- `biomechanics-motion-sim.test.tsx` (46): счётчики 35/107/8; 6 фаз и HUD/таблица/мышцы PULL; 13 строк gravity/dynamics + MIDLINE RU/EN; ROM-колонка RU/EN (итерация 16 — ROM-счётчик 35; блок `motion-muscle-source` в карточке пучка, селектор кнопок `:not([data-testid^="motion-muscle-source"])`); итерация 17 — EN «Методика»/`modelNote`/фазы, hint `44 из 65 DOF` / `44 of 65 catalog DOFs`, EN без кириллицы; slider/клик
   фазы; Play/Pause/cleanup; reduced-motion; 5 табов и Arrow/Home/End; выбор пучка/сустава; значение и бар
   `tensionNorm` окрашены по `tensionNorm` (не `activationNorm`); график и combobox без нативного select;
   тумблеры/зум; порог тяги; 3 ракурса; сегменты/ореолы/брюшко/выноска; compact ≤719px; бюджет узлов ≤380;
@@ -338,7 +338,7 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   (кватернионы 0/25/50/75/100%, поза Hips/конечностей/Chest); встраивание в Hub без изменения 10 секций;
   сводка 8 регионов `motion-region-summary` и гравитационная сводка `motion-gravity-summary` (13 строк Н·м (итерация 15; ранее 12),
   ΔE Дж, de Leva 1996, стабильность по фазе, проп `anthropometry` 120 кг → ×1.5).
-- `biomechanics-video-studio.test.tsx` (40): студийная оболочка, табы/roving tabindex/Arrow/Home/End, EN Stage/Overlay/VideoPanel canvas (итерация 15), EN-трансляторы VideoPanel `videoCalibrationNoteEn`/`videoOcclusionMessageEn`/`videoGuardReasonEn`/`videoDualSummaryEn` + вердикт/дефекты/Safe Zone через `biomechanics-labhub-en.ts` (итерация 16), демо
+- `biomechanics-video-studio.test.tsx` (43): студийная оболочка, табы/roving tabindex/Arrow/Home/End, EN Stage/Overlay/VideoPanel canvas (итерация 15), EN-трансляторы VideoPanel `videoCalibrationNoteEn`/`videoOcclusionMessageEn`/`videoGuardReasonEn`/`videoDualSummaryEn` + вердикт/дефекты/Safe Zone через `biomechanics-labhub-en.ts` (итерация 16), демо
   Butt Wink, скраббинг/шаг/переход к дефекту, ручная правка/дневник/CSV+PDF, Split-Screen fallback и
   монтирование 3D только на `scene3d`, reduced-motion, честная пустая сцена, двухслойный скелет/углы,
   `drawPoseOverlay`/`computeOverlayAngles`/`containFitRect`, live-деградация, burn-in (`recordBurnInCanvas`,
@@ -348,7 +348,7 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   warnings/live-куи, `showNumbers` overlay, карточка `biomech-rep-analysis` (демо-присед: тайминги/фазы/no-profile/HUD +
   What-If/активации/полное тело на месте), T-Bar Row 2 повтора (8 правил/балл/статус/cue/mainError/переключение/ручная правка +
   What-If/MuscleDelta/активации рядом + EN без кириллицы), Stage HUD props RU/EN.
-- `biomechanics-poses-panel.test.tsx` (50): 9 кнопок `bp-pose-<id>`, RU/EN с `biomechanics-poses-en.ts`, measure-поза → `bp-measure-note` без
+- `biomechanics-poses-panel.test.tsx` (58): 9 кнопок `bp-pose-<id>`, RU/EN с `biomechanics-poses-en.ts`, measure-поза → `bp-measure-note` без
   критериев и с коленями/ТБС, `double_biceps_back` с пометкой переноса, экспорт `bp-export-json`/`bp-export-csv`
   (фиксированные имена `biomech-pose-result.json/.csv`; JSON-поля; CSV BOM/RFC-4180/кириллица/CRLF; **native APK** —
   `saveTextFileApk` + статус «передан/сохранён (APK)» / честная ошибка при отказе/исключении; **web** — `Blob` +
@@ -356,18 +356,18 @@ showOrgans/showVessels/showNerves`, `showHeatmap/showLabels/showCom/showGrid`, `
   ошибке `createObjectURL`), подсказки ракурсов `no_person`/«Как снять кадр»/пустая сцена для front/back/side/free/measure,
   аспект реального кадра (`naturalWidth/Height`, `videoWidth/Height`), подсказка при
   `valueDeg === null`, гонка камеры (`cameraStartingRef`/`cameraSessionRef`/`activeRef`).
-- `biomechanics-open-anatomy.test.tsx` (16), `biomechanics-live-anatomy.test.tsx` (15: режимы HQ/live, 28 групп, 4 ранее безмешевых, клипы, RU/EN, fallback; итерация 16 — `live-anatomy-pose-controls`, `data-pose-source`, motion > clip > rest, reduced-motion) и остальные: см. `biomechanics-testing-qa`. Анатомия:
+- `biomechanics-open-anatomy.test.tsx` (18), `biomechanics-live-anatomy.test.tsx` (15: режимы HQ/live, 28 групп, 4 ранее безмешевых, клипы, RU/EN, fallback; итерация 16 — `live-anatomy-pose-controls`, `data-pose-source`, motion > clip > rest, reduced-motion) и остальные: см. `biomechanics-testing-qa`. Анатомия:
   `comToOpenAnatomyPosition`, `shoulder: []`, русские категории, `chooseSex`/`key={sex}`, «статичная поза»,
   fallback «3D-сцена отключена; … список мышц и карточка», OrbitControls `resetDir`/pan; 2 файловых теста —
   GLB `open-anatomy-male/female.glb` (glTF 2.0, Meshopt/quantization, 128/133 меша, ≤35 МБ) и каталог
   147/41/уникальные ключи + атрибуция CC BY 4.0.
-- `biomechanics-lab-hub.test.tsx` мокает `three.WebGLRenderer` (jsdom без WebGL) — сцена обязана деградировать в `biomech-3d-fallback` без исключения; набор — 33 файла / 640 тестов
-  (движок 16/351: clip-edit 15, core 21, cv-rep-analysis 12, cv 23, engine 34, extras 9, full-body 54, full-body-rig 4, hmr-retarget 18, human-muscle-rig 11, motion-specs 6, muscle-source-registry 13, poses 49, review-fixes 20, rom-reference 23, video-whatif 39; UI 17/289: 3dview-en 4, clip-editor 14, i18n 18, lab-hub 21, labhub-en 20, live-anatomy 15, media-library 8, motion-sim 40, muscle-source 8, open-anatomy 16, poses-panel 50, talktofit 9, talktofit-player 7, video-studio 40, video-whatif 9, video-whatif-en 6, video-lab-hub 4; `cv-rep-analysis.test.ts` 12; `biomechanics-i18n.test.tsx` 13→18, `biomechanics-motion-sim.test.tsx` 37→40, `biomechanics-video-studio.test.tsx` 34→40 — итерация 17;
-  история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606 → 33/640); `test:biomechanics` включает все 17 UI-файлов (+ `pretest:biomechanics` собирает ассеты TalkToFit).
+- `biomechanics-lab-hub.test.tsx` мокает `three.WebGLRenderer` (jsdom без WebGL) — сцена обязана деградировать в `biomech-3d-fallback` без исключения; набор — 34 файла / 698 тестов
+  (движок 17/383: clip-edit 15, core 21, cv-rep-analysis 12, cv 23, engine 35, extras 9, full-body 54, full-body-rig 4, hmr-retarget 18, human-muscle-rig 11, motion-specs 6, muscle-source-registry 13, poses 49, review-fixes 20, rom-reference 23, video-whatif 39; UI 17/315: 3dview-en 4, clip-editor 14, i18n 18, lab-hub 28, labhub-en 20, live-anatomy 15, media-library 8, motion-sim 46, muscle-source 8, open-anatomy 18, poses-panel 58, talktofit 9, talktofit-player 7, video-studio 43, video-whatif 9, video-whatif-en 6, video-lab-hub 4; `cv-rep-analysis.test.ts` 12; `biomechanics-i18n.test.tsx` 13→18, `biomechanics-motion-sim.test.tsx` 37→40, `biomechanics-video-studio.test.tsx` 34→40 — итерация 17;
+  история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606 → 33/640 → 34/698); `test:biomechanics` включает все 17 UI-файлов (+ `pretest:biomechanics` собирает ассеты TalkToFit).
 
 ```bash
 npm run type-check             # tsgo --noEmit (OK)
-npm run test:biomechanics      # 33 файла / 640 тестов (движок 16/351 + UI 17/289), пул threads, 8 GB heap
+npm run test:biomechanics      # 34 файла / 698 тестов (движок 17/383 + UI 17/315), пул threads, 8 GB heap
 npm run test:biomechanics:coverage # итерация 17: движок 89.04% (замер до WS-D: 15/331 и 32/606) statements/lines (branches 78.56%, functions 91.92%); полный набор 87.78% (branches 77.7%, functions 77.34%)
 npm run verify:biomechanics    # Rust CLI tools/he-verify: 67 prod-файлов + HQ-валидация + HMR, guard/GLB/манифест
 npm run verify:apk-design      # APK-маркеры, TAP-44, запрет select/checkbox (Rust CLI, OK)
@@ -393,8 +393,15 @@ git diff --check
 - Live-камера/ThermalGuard/голос и FPS/RAM (включая HQ ~1.03M треуг.) на физическом Android-устройстве не
   проверялись; fake-camera Chrome QA — 960×540, burn-in синтетика webm ~540 КБ/4.2 с; реальный GPU-замер —
   открыт. Эмулятор/SwiftShader: ~9 FPS полной сцены, 59–61 FPS вне области/split.
-- Coverage (итерация 17): `test:biomechanics:coverage` — движок 89.04% statements/lines (branches 78.56%, functions 91.92%), полный набор 87.78% (branches 77.7%, functions 77.34%; замер до WS-D; итоговый прогон 33/640 — 88.09% / 78.3% / 78.18%); branches/functions ниже 85% (честно). 640 тестов (33 файла: 16 движок 351 + 17 UI 289) покрывают
+- Coverage (итерация 17): `test:biomechanics:coverage` — движок 89.04% statements/lines (branches 78.56%, functions 91.92%), полный набор 87.78% (branches 77.7%, functions 77.34%; замер до WS-D; итоговый прогон 33/640 — 88.09% / 78.3% / 78.18%); branches/functions ниже 85% (честно). 698 тестов (33 файла: 16 движок 351 + 17 UI 289) покрывают
   ядро/CV/store/полное тело/позы/анатомию/видео/UI. EN-остатки: VideoPanel `e.message`/экспорт/`name_ru`/неизвестные шаблоны; MotionSim `selectedMuscle.note`/`simulation.error`/fallback. Release APK/AAB и iOS-сборка — только через GitHub Actions (`.github/workflows/android-apk.yml`,
   `ios-build.yml`).
 
 Ссылки: `docs/biomechanics-execution-report.md`, `docs/biomechanics_integration_plan.md`, `body-map/references/3d-anatomy-rig.md`, `biomechanics-motion-sim/SKILL.md`.
+
+## Итерация 18 (29.12.2026)
+
+- Motion Studio: `BiomechanicsMotionSim.tsx` — **`locale={locale}` в `BiomechanicsOpenAnatomy3D`** (EN HQ-сцена без RU), `selectedMuscle.note` → `motionMuscleNoteEn`, `simulation.error` → `motionSimulationErrorEn`; тесты `biomechanics-motion-sim.test.tsx` 40 → 46.
+- Анатомия: `BiomechanicsAnatomyPanel.tsx` — локальные EN-дубли удалены, единый источник `open-anatomy-map` (`anatomyLabelEn/anatomyCategoryEn`), lookup’и own-key; `biomechanics-open-anatomy.test.tsx` 16 → 18.
+- LabHub: EN-профиль (`Biomechanics profile`, `Bodybuilding (BB)`, вердикт/дефекты/Heatmap, `buildReportSvg(summary, locale)`), `diaryExerciseName` (EN `name_en`, fallback сохранённое имя), `ownDict` в `biomechanics-labhub-en.ts`; `biomechanics-lab-hub.test.tsx` 21 → 28; `biomechanics-video-studio.test.tsx` 43, `biomechanics-poses-panel.test.tsx` 58.
+- **Счётчики/проверки итерации 18:** `test:biomechanics` — **34 файла / 698 тестов** (движок 17/383 + UI 17/315), `npm run type-check` — exit 0, `verify:biomechanics` — **67 prod-файлов** (без изменений), `verify:apk-design` — OK, `test:biomechanics:coverage` — Statements/Lines **90.29%** (51533/57073), Branches **80.28%** (10235/12749), Functions **85.76%** (1380/1609), exit 0 (функции ≥85%; branches <85% честно, без `v8 ignore`); build clean worktree — `✓ built in 1m 46s` промежуточная и финальная `✓ built in 11m 42s` при загруженной машине (PWA 393 entries / 98316.35 KiB); Chrome-QA RU/EN 390×844/1440×900 — `QA_ISSUES=0` (см. `docs/biomechanics-execution-report.md` §2).

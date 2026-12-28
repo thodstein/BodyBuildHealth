@@ -81,13 +81,16 @@ export function buildSummaryFromAnalysis(
   result: CvAnalysisResult,
   exercise: ExerciseBiomechanicsConfig,
   disciplineLabel = 'Бодибилдинг',
+  locale: 'ru' | 'en' = 'ru',
 ): ReportSummary {
   const heat = new Map<string, number>();
   for (const f of result.frames)
     for (const [id, a] of Object.entries(f.activations)) heat.set(id, Math.max(heat.get(id) ?? 0, a));
+  const enName = (exercise.name_en ?? '').trim();
+  const exerciseName = locale === 'en' && enName.length ? enName : exercise.name_ru;
   return {
-    title: `Биомеханический разбор · ${exercise.name_ru}`,
-    exerciseName: exercise.name_ru,
+    title: locale === 'en' ? `Biomechanics analysis · ${exerciseName}` : `Биомеханический разбор · ${exercise.name_ru}`,
+    exerciseName,
     discipline: disciplineLabel,
     totalScore: result.score.total,
     grade: result.score.grade,
@@ -128,7 +131,8 @@ function radarPolygon(values: number[], cx: number, cy: number, radius: number):
 }
 
 /** SVG-инфографика отчёта (тёмный Dark Blueprint, радар, Heatmap, VBT, вердикт). */
-export function buildReportSvg(summary: ReportSummary): string {
+export function buildReportSvg(summary: ReportSummary, locale: 'ru' | 'en' = 'ru'): string {
+  const en = locale === 'en';
   const esc = (s: string) =>
     String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const comps = [
@@ -154,7 +158,20 @@ export function buildReportSvg(summary: ReportSummary): string {
             `<text x="330" y="${330 + i * 22}" fill="${d.severity === 'danger' ? '#EF4444' : '#F59E0B'}" font-size="12">• ${esc(d.message.slice(0, 46))}</text>`,
         )
         .join('')
-    : `<text x="330" y="330" fill="#22c55e" font-size="12">• Критических дефектов не найдено</text>`;
+    : `<text x="330" y="330" fill="#22c55e" font-size="12">• ${
+        en ? 'No critical defects found' : 'Критических дефектов не найдено'
+      }</text>`;
+  const summaryLine = en
+    ? `${summary.discipline} · Score ${summary.totalScore} (${summary.grade}) · MCV ${summary.vbt.mcv} m/s · VL ${summary.vbt.velocityLossPct}% · RIR ${summary.vbt.rir} · 1RM≈${summary.vbt.oneRmKg} kg`
+    : `${summary.discipline} · Балл ${summary.totalScore} (${summary.grade}) · MCV ${summary.vbt.mcv} м/с · VL ${summary.vbt.velocityLossPct}% · RIR ${summary.vbt.rir} · 1ПМ≈${summary.vbt.oneRmKg} кг`;
+  const radarLine1 = en
+    ? `Trajectory ${comps[0]} · Safety ${comps[1]}`
+    : `Траектория ${comps[0]} · Безопасность ${comps[1]}`;
+  const radarLine2 = en
+    ? `ROM ${comps[2]} · Load balance ${comps[3]} · Tempo ${comps[4]}`
+    : `Амплитуда ${comps[2]} · Баланс ${comps[3]} · Темп ${comps[4]}`;
+  const heatTitle = en ? 'Muscle Heatmap (peak, %)' : 'Heatmap пучков (пик, %)';
+  const verdictTitle = en ? 'Coach verdict' : 'Вердикт тренера';
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480">
   <rect width="800" height="480" fill="#0B0F19"/>
@@ -163,14 +180,14 @@ export function buildReportSvg(summary: ReportSummary): string {
     ${Array.from({ length: 10 }, (_, i) => `<line x1="0" y1="${i * 50}" x2="800" y2="${i * 50}"/>`).join('')}
   </g>
   <text x="24" y="34" fill="#00e68a" font-size="20" font-weight="700">${esc(summary.title)}</text>
-  <text x="24" y="54" fill="#94a3b8" font-size="12">${esc(summary.discipline)} · Балл ${summary.totalScore} (${summary.grade}) · MCV ${summary.vbt.mcv} м/с · VL ${summary.vbt.velocityLossPct}% · RIR ${summary.vbt.rir} · 1ПМ≈${summary.vbt.oneRmKg} кг</text>
+  <text x="24" y="54" fill="#94a3b8" font-size="12">${esc(summaryLine)}</text>
   <polygon points="${radarBg.map((p) => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#334155" stroke-width="1"/>
   <polygon points="${radar.map((p) => `${p.x},${p.y}`).join(' ')}" fill="rgba(0,230,138,0.18)" stroke="#00e68a" stroke-width="2"/>
-  <text x="150" y="280" text-anchor="middle" fill="#cbd5e1" font-size="11">Траектория ${comps[0]} · Безопасность ${comps[1]}</text>
-  <text x="150" y="296" text-anchor="middle" fill="#cbd5e1" font-size="11">Амплитуда ${comps[2]} · Баланс ${comps[3]} · Темп ${comps[4]}</text>
-  <text x="330" y="46" fill="#00e68a" font-size="14" font-weight="700">Heatmap пучков (пик, %)</text>
+  <text x="150" y="280" text-anchor="middle" fill="#cbd5e1" font-size="11">${radarLine1}</text>
+  <text x="150" y="296" text-anchor="middle" fill="#cbd5e1" font-size="11">${radarLine2}</text>
+  <text x="330" y="46" fill="#00e68a" font-size="14" font-weight="700">${heatTitle}</text>
   ${heatRows}
-  <text x="24" y="330" fill="#f8fafc" font-size="12" font-weight="700">Вердикт тренера</text>
+  <text x="24" y="330" fill="#f8fafc" font-size="12" font-weight="700">${verdictTitle}</text>
   <text x="24" y="350" fill="#22c55e" font-size="11">+ ${esc(summary.verdict.plus.slice(0, 52))}</text>
   <text x="24" y="368" fill="#F59E0B" font-size="11">! ${esc(summary.verdict.loss.slice(0, 52))}</text>
   <text x="24" y="386" fill="#38bdf8" font-size="11">→ ${esc(summary.verdict.cue.slice(0, 56))}</text>
@@ -284,6 +301,19 @@ function transliterate(text: string): string {
     '×': 'x',
     '≤': '<=',
     '≥': '>=',
+    '°': ' deg',
+    '±': '+/-',
+    '−': '-',
+    '→': '->',
+    '²': '2',
+    '³': '3',
+    '«': '"',
+    '»': '"',
+    '“': '"',
+    '”': '"',
+    '‘': "'",
+    '’': "'",
+    '…': '...',
     Δ: 'd',
   };
   let out = '';

@@ -158,7 +158,7 @@ description: 'Медицинские границы модуля биомеха�
 
 ```bash
 npm run type-check
-npm run test:biomechanics      # 33 файла / 640 тестов (движок 16/351 + UI 17/289); engine.test.ts, review-fixes.test.ts, biomechanics-lab-hub.test.tsx, biomechanics-poses-panel.test.tsx (50), rom-reference.test.ts (23), cv-rep-analysis.test.ts (12), biomechanics-video-studio.test.tsx (40)
+npm run test:biomechanics      # 34 файла / 698 тестов (движок 17/383 + UI 17/315); engine.test.ts, review-fixes.test.ts, biomechanics-lab-hub.test.tsx, biomechanics-poses-panel.test.tsx (50), rom-reference.test.ts (23), cv-rep-analysis.test.ts (12), biomechanics-video-studio.test.tsx (40)
 npm run verify:biomechanics    # 67 prod-файлов
 npm run verify:apk-design      # при UI/APK-правках
 npx prettier --check <изменённые файлы>
@@ -176,3 +176,8 @@ git diff --check
 - Ревью-чеклист: [ ] нет диагноза/лечения/дозировок; [ ] числа с источником или «модельная оценка»;
   [ ] дисклеймер RU/EN виден рядом с оценкой/Safe Zone; [ ] red flags ведут к остановке и врачу;
   [ ] неработающие зоны/пороги честно помечены; [ ] тесты/guard/Prettier зелёные.
+
+## Итерация 18 (29.12.2026)
+
+- Медицинские границы/скоринг/Safe Zone в итерации 18 не менялись; EN-вывод вердикта/дефектов/дисклеймеров в экспорте — через `localizeCvResultForExport`/`translateVideoEngineError`/`buildReportSvg(…, locale)` (RU байт-в-байт).
+- **Счётчики/проверки итерации 18:** `test:biomechanics` — **34 файла / 698 тестов** (движок 17/383 + UI 17/315), `npm run type-check` — exit 0, `verify:biomechanics` — **67 prod-файлов** (без изменений), `verify:apk-design` — OK, `test:biomechanics:coverage` — Statements/Lines **90.29%** (51533/57073), Branches **80.28%** (10235/12749), Functions **85.76%** (1380/1609), exit 0 (функции ≥85%; branches <85% честно, без `v8 ignore`); build clean worktree — `✓ built in 1m 46s` промежуточная и финальная `✓ built in 11m 42s` при загруженной машине (PWA 393 entries / 98316.35 KiB); Chrome-QA RU/EN 390×844/1440×900 — `QA_ISSUES=0` (см. `docs/biomechanics-execution-report.md` §2).

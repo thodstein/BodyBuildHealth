@@ -236,9 +236,9 @@ activationNorm?, tensionNorm?, role? }] }`; из Hub не передаётся),
    ~540 КБ / 4.2 с).
 3. Производительность 3D на программном SwiftShader эмулятора ~9 FPS при полной сцене; на GPU/в
    split-режиме 59–61 FPS. ~1.03M треуг. HQ-анатомии — FPS/RAM на физическом GPU/Android не измерялись.
-4. Покрытие (итерация 17): `test:biomechanics:coverage` — движок (15 файлов/331 тест, до WS-D) 89.04% statements/lines (branches 78.56%, functions 91.92%); полный набор (32 файла/606 тестов) 87.78% (branches 77.7%, functions 77.34%); branches/functions ниже 85% (честно). Тестовый набор — 33 файла / 640 тестов (движок 16/351: clip-edit 15, core 21, cv-rep-analysis 12, cv 23, engine 34, extras 9, full-body 54, full-body-rig 4, hmr-retarget 18, human-muscle-rig 11, motion-specs 6, muscle-source-registry 13, poses 49, review-fixes 20, rom-reference 23, video-whatif 39;
-   UI 17/289: 3dview-en 4, clip-editor 14, i18n 18, lab-hub 21, labhub-en 20, live-anatomy 15, media-library 8, motion-sim 40, muscle-source 8, open-anatomy 16, poses-panel 50, talktofit 9, talktofit-player 7, video-studio 40, video-whatif 9, video-whatif-en 6, video-lab-hub 4; последний прогон
-   фиксирует lead в отчёте; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606 → 33/640).
+4. Покрытие (итерация 17): `test:biomechanics:coverage` — движок (15 файлов/331 тест, до WS-D) 89.04% statements/lines (branches 78.56%, functions 91.92%); полный набор (32 файла/606 тестов) 87.78% (branches 77.7%, functions 77.34%); branches/functions ниже 85% (честно). Тестовый набор — 34 файла / 698 тестов (движок 17/383: clip-edit 15, core 21, cv-rep-analysis 12, cv 23, engine 35, extras 9, full-body 54, full-body-rig 4, hmr-retarget 18, human-muscle-rig 11, motion-specs 6, muscle-source-registry 13, poses 49, review-fixes 20, rom-reference 23, video-whatif 39;
+   UI 17/315: 3dview-en 4, clip-editor 14, i18n 18, lab-hub 28, labhub-en 20, live-anatomy 15, media-library 8, motion-sim 46, muscle-source 8, open-anatomy 18, poses-panel 58, talktofit 9, talktofit-player 7, video-studio 43, video-whatif 9, video-whatif-en 6, video-lab-hub 4; последний прогон
+   фиксирует lead в отчёте; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606 → 33/640 → 34/698).
 5. Релизная подпись APK/AAB и iOS-сборка — только через CI (`.github/workflows/android-apk.yml`,
    `ios-build.yml`), не локально.
 6. Guard (Rust CLI `tools/he-verify`, 67 prod-файлов: 39 TS движка (вкл. 4 файла `talktofit-player/`, `clip-edit.ts`, `video-whatif.ts`, `rom-reference.ts`, `muscle-source-registry.ts`, `hmr-retarget.ts`, `cv-rep-analysis.ts`) включая `poses.ts`/`index.ts` + 4 data `.ts` (`arm-anatomy-map.ts`, `arm-muscle-meshes.ts`, `human-muscle-rig-map.ts`, `open-anatomy-map.ts`) + 20 UI (18
@@ -264,7 +264,7 @@ activationNorm?, tensionNorm?, role? }] }`; из Hub не передаётся),
    адаптация docs/2 — дополнение (`video-analysis-profiles.json`, `cv-rep-analysis.ts`, карточка `biomech-rep-analysis`,
    HUD, `showNumbers`), пороги иллюстративны, What-If/`MuscleDeltaList`/ручная правка/Heatmap сохранены; coverage
    89.04% (замер до WS-D: 15/331 и 32/606) statements/lines (движок) / 87.78% (полный набор), branches/functions <85%.
-8. Проверки: `npm run test:biomechanics` → `Test Files 33 passed (33)`, `Tests 640 passed (640)`;
+8. Проверки: `npm run test:biomechanics` → `Test Files 34 passed (34)`, `Tests 698 passed (698)`;
    `npm run type-check` = `tsgo --noEmit` (exit 0); `npm run type-check:tests` — 3 чужие ошибки в
    arm-тестах (`arm-variants.test.ts` 1, `arm-top-tier-residuals-2026-12-26.test.tsx` 2), наши файлы 0;
    `npm run verify:biomechanics` / `verify:apk-design` — OK (67 prod + HQ-валидация + HMR); валидатор `straight-punch` — OK;
@@ -275,7 +275,7 @@ activationNorm?, tensionNorm?, role? }] }`; из Hub не передаётся),
 ## 6. Источники фактов
 
 - `docs/biomechanics-execution-report.md` (отчёт: стек, guard, APK, риски; тесты: итерация 2 — 89,
-  после UI-волны — 9/129, финально — 33 файла / 640 тестов; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606 → 33/640).
+  после UI-волны — 9/129, финально — 34 файла / 698 тестов; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606 → 33/640 → 34/698).
 - `docs/BIOMECHANICS-REFERENCES-QUALITY-AUDIT-2026-12-25.md` (аудит референсов: `DeekFit/DeekWeb` —
   Dart HTTP-клиент, не фитнес; `BODYBUILDING-POSES-DETECTION` — Python/CV-прототип; `workout-free`
   отклонён).

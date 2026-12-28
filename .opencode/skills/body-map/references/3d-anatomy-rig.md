@@ -178,7 +178,7 @@ activationNorm?, tensionNorm?, role? }] }`; переопределяет Heatmap
 
 ```bash
 npm run build:biomechanics-assets   # пересобрать риг/манифест/каталог (manifest 35 bones, 107 bundles; anatomy 2.44 MB; equipment 0.04 MB; exercises 32); HQ open-anatomy-* НЕ пересобираются
-npm run test:biomechanics          # 33 файла / 640 тестов (движок 16/351 + UI 17/289: clip-editor 14, biomechanics-i18n 18, lab-hub 21, labhub-en 20, live-anatomy 15, media-library 8, motion-sim 40, muscle-source 8, video-studio 40, poses-panel 50, open-anatomy 16, talktofit 9, talktofit-player 7, video-whatif 9, video-whatif-en 6, video-lab-hub 4, 3dview-en 4; cv-rep-analysis 12, poses 49, hmr-retarget 18, rom-reference 23; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606 → 33/640)
+npm run test:biomechanics          # 34 файла / 698 тестов (движок 17/383 + UI 17/315: clip-editor 14, biomechanics-i18n 18, lab-hub 28, labhub-en 20, live-anatomy 15, media-library 8, motion-sim 46, muscle-source 8, video-studio 43, poses-panel 58, open-anatomy 18, talktofit 9, talktofit-player 7, video-whatif 9, video-whatif-en 6, video-lab-hub 4, 3dview-en 4; cv-rep-analysis 12, poses 49, hmr-retarget 18, rom-reference 23; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606 → 33/640 → 34/698)
 npm run test:biomechanics:coverage # итерация 17: движок 89.04% (замер до WS-D: 15/331 и 32/606) statements/lines (branches 78.56%, functions 91.92%); полный набор 87.78% (branches 77.7%, functions 77.34%; branches/functions <85%)
 npm run verify:biomechanics        # Rust CLI tools/he-verify/src/biomechanics.rs: 67 prod-файлов + HQ-валидация + human-muscle-rig HMR; >=107 пучков, >=35 костей, >=107 muscle_*, >=35 суставов скина, 109 PBR с normalTexture, 3 текстуры, <=35 МБ, 0 primitive; HQ GLB 128/133 (buf >=20 + JSON-чанк 0x4E4F534A), каталог 147/41, атрибуция
 npm run type-check                 # tsgo --noEmit (OK)
@@ -201,8 +201,8 @@ QA-волна HQ-анатомии/студии (Chrome, 1440×900 и 390×844, d
 (`%TEMP%\biomech-camera-qa\*`): fake-camera 960×540, cyan/amber-пиксели, заглушка без позы; burn-in синтетика
 `video/webm` ~540 КБ / 4.2 с, 960×540; реальный mp4 `public/exercise-media/namnq/barbell-back-squat.mp4`
 (ассеты другой сессии, НЕ наши) проанализирован и записан; реальная Android-камера не проверялась.
-Проверки: `type-check` (tsgo) exit 0; `test:biomechanics` → `Test Files 33 passed (33)`, `Tests 640 passed
-(640)` (итерация 17; движок 16/351 + UI 17/289); `verify:biomechanics` OK (67 prod + HQ-валидация + HMR); `verify:apk-design` OK; валидатор `straight-punch` OK;
+Проверки: `type-check` (tsgo) exit 0; `test:biomechanics` → `Test Files 34 passed (34)`, `Tests 698 passed
+(698)` (итерация 17; движок 17/383 + UI 17/315); `verify:biomechanics` OK (67 prod + HQ-валидация + HMR); `verify:apk-design` OK; валидатор `straight-punch` OK;
 `type-check:tests` — 3 чужие ошибки в arm-тестах (`arm-variants.test.ts` 1,
 `arm-top-tier-residuals-2026-12-26.test.tsx` 2), наши файлы 0; `npm run build` → exit 0 после полировки P3
 (`✓ built in 8m 34s`, sync-скрипты OK, `PWA v1.0.3 generateSW precache 364 entries (95235.63 KiB)`); прямой vite build тоже OK. Ранее временно падал на чужом

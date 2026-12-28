@@ -181,7 +181,7 @@ description: 'Оценка техники 0–100 и её компоненты/�
 
 ```bash
 npm run type-check
-npm run test:biomechanics        # 33 файла, 640 тестов (движок 16/351 + UI 17/289; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606 → 33/640)
+npm run test:biomechanics        # 34 файла, 698 тестов (движок 17/383 + UI 17/315; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606 → 33/640 → 34/698)
 npm run test:biomechanics:coverage # итерация 17: движок 89.04% (замер до WS-D: 15/331 и 32/606) statements/lines; полный набор 87.78% (branches/functions <85%)
 npm run verify:biomechanics      # guard R1/R3/R5, каталог/GLB, 67 prod-файлов + HQ + HMR
 npm run build:biomechanics-assets # при изменении exercises.json/генератора
@@ -193,3 +193,8 @@ npx prettier --check <изменённые файлы> && git diff --check
   whatif/safe-zone/matchmaker/archetype, 20 регрессий в `review-fixes`). После правок движка/UI — независимый
   reviewer/verifier; не коммить и не пушь без явной просьбы. Связанные: `biomechanics-motion-sim`, `body-map`,
   `biomechanics-engine`, `biomechanics-testing-qa`, `biomechanics-data-export`.
+
+## Итерация 18 (29.12.2026)
+
+- `scoring.ts`/`safe-zone.ts`/`whatif.ts`/`matchmaker.ts`/`archetype.ts` в итерации 18 не менялись; EN-экспорт вердикта/дефектов/рекомендаций — `localizeCvResultForExport` (EN JSON/SVG без кириллицы), LabHub EN-профиль; QA EN JSON `score.verdict.plus: Full target range at the bottom (99/100)`.
+- **Счётчики/проверки итерации 18:** `test:biomechanics` — **34 файла / 698 тестов** (движок 17/383 + UI 17/315), `npm run type-check` — exit 0, `verify:biomechanics` — **67 prod-файлов** (без изменений), `verify:apk-design` — OK, `test:biomechanics:coverage` — Statements/Lines **90.29%** (51533/57073), Branches **80.28%** (10235/12749), Functions **85.76%** (1380/1609), exit 0 (функции ≥85%; branches <85% честно, без `v8 ignore`); build clean worktree — `✓ built in 1m 46s` промежуточная и финальная `✓ built in 11m 42s` при загруженной машине (PWA 393 entries / 98316.35 KiB); Chrome-QA RU/EN 390×844/1440×900 — `QA_ISSUES=0` (см. `docs/biomechanics-execution-report.md` §2).

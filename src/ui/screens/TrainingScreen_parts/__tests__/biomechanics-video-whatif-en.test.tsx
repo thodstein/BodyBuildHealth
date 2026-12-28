@@ -391,14 +391,16 @@ describe('BiomechanicsVideoWhatIfPanel — EN-ветка без кириллиц
     localStorage.clear();
   });
 
-  it('EN: вся панель What-If (сводка/примечание/пресеты/слайдеры/пучки/ошибки/параметры) без кириллицы, кроме имени упражнения (данные)', async () => {
+  it('EN: вся панель What-If (сводка/примечание/пресеты/слайдеры/пучки/ошибки/параметры) без кириллицы, включая имя упражнения (name_en)', async () => {
     localStorage.setItem('he_locale_v1', 'en');
     setLocale('en');
     const { props } = await openWhatIfDemoAtFrameZero();
 
-    // Имя упражнения — данные (name_ru), не переводится.
+    // Имя упражнения в EN — name_en (exerciseDisplayName), не name_ru.
+    expect(props.exercise.name_en).toBeTruthy();
     const exerciseBlock = screen.getByTestId('whatif-panel').querySelector('.bv-whatif-exercise');
-    expect(exerciseBlock?.textContent).toContain(props.exercise.name_ru);
+    expect(exerciseBlock?.textContent).toContain(props.exercise.name_en);
+    expect(exerciseBlock?.textContent).not.toContain(props.exercise.name_ru);
 
     expect(screen.getByTestId('whatif-summary').textContent).toMatch(/^No edits: actual frame values shown/);
     expect(screen.getByTestId('whatif-summary').textContent).not.toMatch(CYRILLIC);

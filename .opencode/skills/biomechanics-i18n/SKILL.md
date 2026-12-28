@@ -195,7 +195,7 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
   отображение — `toLocaleDateString('ru-RU' | 'en-US')`. Не используй `open`/`relative` без локали.
 - **Детерминизм:** не читай `localStorage`/локаль внутри чистых функций движка без явного параметра locale;
   форматирование и словарь — в UI/адаптере или в отдельном `*-en` модуле. `scoring.ts`/`safe-zone.ts`/`whatif.ts`
-  возвращают RU-строки — чтобы не ломать 640 существующих тестов (33 файла), добавляй EN-словарь/форматтер поверх
+  возвращают RU-строки — чтобы не ломать 698 существующих тестов (34 файла), добавляй EN-словарь/форматтер поверх
   или локализуй через `pick(locale, ruStr, enStr)` в UI-слое.
 
 ## Доступность и контраст
@@ -237,12 +237,19 @@ npx prettier --check <изменённые файлы>
 git diff --check
 ```
 
-- UI-тесты биомеханики (17 файлов / 289 тестов): `src/ui/screens/TrainingScreen_parts/__tests__/`
-  `biomechanics-3dview-en.test.tsx` (4), `biomechanics-clip-editor.test.tsx` (14), `biomechanics-i18n.test.tsx` (18; итерация 17 — +5 EN Motion Studio), `biomechanics-lab-hub.test.tsx` (21),
+- UI-тесты биомеханики (17 файлов / 315 тестов): `src/ui/screens/TrainingScreen_parts/__tests__/`
+  `biomechanics-3dview-en.test.tsx` (4), `biomechanics-clip-editor.test.tsx` (14), `biomechanics-i18n.test.tsx` (18; итерация 17 — +5 EN Motion Studio), `biomechanics-lab-hub.test.tsx` (28),
   `biomechanics-labhub-en.test.tsx` (20), `biomechanics-live-anatomy.test.tsx` (15), `biomechanics-media-library.test.tsx` (8), `biomechanics-motion-sim.test.tsx` (40; итерация 17 — EN Motion Studio/hint `44 из 65 DOF`),
-  `biomechanics-muscle-source.test.ts` (8), `biomechanics-open-anatomy.test.tsx` (16), `biomechanics-poses-panel.test.tsx` (50), `biomechanics-talktofit.test.tsx` (9),
+  `biomechanics-muscle-source.test.ts` (8), `biomechanics-open-anatomy.test.tsx` (18), `biomechanics-poses-panel.test.tsx` (58), `biomechanics-talktofit.test.tsx` (9),
   `biomechanics-talktofit-player.test.tsx` (7), `biomechanics-video-studio.test.tsx` (40; итерация 17 — EN видео-студии/шаблоны/карточка повторов), `biomechanics-video-whatif.test.tsx` (9),
   `biomechanics-video-whatif-en.test.tsx` (6), `video-lab-hub.test.tsx` (4). История: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606 → 33/640
-  (движок 16/351 + UI 17/289); guard 67 prod; coverage 89.04% (замер до WS-D: 15/331 и 32/606)/87.78% statements/lines (branches/functions <85%).
+  (движок 17/383 + UI 17/315); guard 67 prod; coverage 89.04% (замер до WS-D: 15/331 и 32/606)/87.78% statements/lines (branches/functions <85%).
 - Визуальный QA: 390×844 и 1440×900, RU и EN, light/dark/amoled — overflow/консоль/контраст.
 - Не коммить и не пушь без явной просьбы; не трогай чужие WIP-файлы и не переводи чужие экраны вне задачи.
+
+## Итерация 18 (29.12.2026)
+
+- **Закрыто в итерации 18 (RU/EN-остатки после 17):** VideoPanel/экспорт — `exerciseDisplayName(locale, exercise)` (`.bv-title`, burn-in, What-If, экспорт), `translateVideoEngineError` (7 catch-статусов), EN-дисциплины, `localizeCvResultForExport` (JSON), `buildSummaryFromAnalysis`/`buildReportSvg` с `locale`, PDF-транслитерация; Motion Studio — `MOTION_MUSCLE_NOTE_EN` (115 `note` 5 спек), `motionMuscleNoteEn`, `motionSimulationErrorEn`, `locale={locale}` в `BiomechanicsOpenAnatomy3D`; «Позы» — pattern-переводы динамических шаблонов `poses.ts` + EN JSON/CSV; HQ-анатомия — `ANATOMY_SYSTEM_LABELS_EN`/`ANATOMY_CATEGORY_LABELS_EN`/`ANATOMY_LABELS_EN` (7/12/41), атрибуция/дисклеймер, `anatomyLabelEn/anatomySystemEn/anatomyCategoryEn`; LabHub — EN-профиль/дневник (`diaryExerciseName`), `ownDict` в `biomechanics-labhub-en.ts`.
+- **Остаётся RU в EN (честно):** секция `wrestling` («Армрестлинг») — RU-контент данных `arm-biomechanics-wrestling.ts` (EN-скан: 40 уникальных кириллических слов; `armlift` — 0); неизвестные шаблоны переводчиков → RU-fallback; статусы VideoPanel, сохранённые в одной локали на момент события, не перерисовываются при live-смене языка; `buildSideBySideCompare`/`SYNC_EXPORT_NOTE` вне UI; HMR attribution EN-only.
+- **EN QA-свидетельства:** `motionEn.stage` — `3D anatomy · 147 structures / 41 muscle groups`, кириллицы нет; `anatomyEn` (attr/coverage/scene/card/card2/selectedName) — 0 кириллических слов; `videoEn.title` — `Barbell Back Squat (High-Bar)`; `exportJsonEn`/`exportSvgEn` — `cyr:false`; EN-скан: `clip`/`poses`/`optimize`/`match`/`diary`/`armlift` — 0 кириллических слов.
+- **Счётчики/проверки итерации 18:** `test:biomechanics` — **34 файла / 698 тестов** (движок 17/383 + UI 17/315), `npm run type-check` — exit 0, `verify:biomechanics` — **67 prod-файлов** (без изменений), `verify:apk-design` — OK, `test:biomechanics:coverage` — Statements/Lines **90.29%** (51533/57073), Branches **80.28%** (10235/12749), Functions **85.76%** (1380/1609), exit 0 (функции ≥85%; branches <85% честно, без `v8 ignore`); build clean worktree — `✓ built in 1m 46s` промежуточная и финальная `✓ built in 11m 42s` при загруженной машине (PWA 393 entries / 98316.35 KiB); Chrome-QA RU/EN 390×844/1440×900 — `QA_ISSUES=0` (см. `docs/biomechanics-execution-report.md` §2).

@@ -18,7 +18,9 @@ import {
   liveCueSpeakLang,
   translateCvWarning,
   translateLiveCue,
+  translateVideoEngineError,
 } from '../biomechanics-cv-en';
+import { localizeCvResultForExport } from '../biomechanics-export-en';
 import {
   computeOverlayAngles,
   containFitRect,
@@ -1547,8 +1549,10 @@ describe('BiomechanicsVideoPanel — RU/EN слой CV-студии', () => {
     expect(text).toContain('33 points');
     expect(text).not.toContain('МОЁ ВИДЕО');
     expect(text).not.toContain('БИОМЕХАНИЧЕСКИЙ РАЗБОР');
-    // Название упражнения — данные (name_ru), не переводится.
-    expect(text).toContain(props.exercise.name_ru);
+    // Название упражнения в EN — name_en (exerciseDisplayName), не name_ru.
+    expect(props.exercise.name_en).toBeTruthy();
+    expect(container.querySelector('.bv-title')?.textContent).toBe(props.exercise.name_en);
+    expect(text).not.toContain(props.exercise.name_ru);
 
     // Табы: EN-подписи, роли/id/data-testid прежние.
     const tabs = Array.from(container.querySelectorAll('[role="tab"]')) as HTMLButtonElement[];
@@ -2088,6 +2092,267 @@ describe('BiomechanicsVideoPanel — RU/EN слой CV-студии', () => {
         delete (HTMLCanvasElement.prototype as unknown as { captureStream?: unknown }).captureStream;
       else (HTMLCanvasElement.prototype as unknown as { captureStream: unknown }).captureStream = origCapture;
       HTMLCanvasElement.prototype.getContext = origGetCtx;
+    }
+  });
+
+  it('EN: translateVideoEngineError — известные ошибки движка/store → EN, RU passthrough, неизвестное и prototype-ключи → исходная строка', () => {
+    const cases: Array<[string, string]> = [
+      ['Нет кадров для CV-анализа', 'No frames for CV analysis'],
+      [
+        'Не удалось сохранить антропометрию: локальное хранилище недоступно или переполнено.',
+        'Failed to save anthropometry: local storage is unavailable or full.',
+      ],
+      [
+        'Не удалось сохранить ограничения: локальное хранилище переполнено или недоступно.',
+        'Failed to save restrictions: local storage is full or unavailable.',
+      ],
+      ['persist failed', 'Failed to persist changes'],
+    ];
+    for (const [ru, en] of cases) {
+      expect(translateVideoEngineError('ru', ru)).toBe(ru);
+      expect(translateVideoEngineError('en', ru)).toBe(en);
+      expect(translateVideoEngineError('en', ru)).not.toMatch(/[А-Яа-яЁё]/);
+    }
+    expect(translateVideoEngineError('ru', 'неизвестная ошибка')).toBe('неизвестная ошибка');
+    expect(translateVideoEngineError('en', 'неизвестная ошибка')).toBe('неизвестная ошибка');
+    for (const key of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+      expect(translateVideoEngineError('en', key)).toBe(key);
+    }
+  });
+
+  it('EN: localizeCvResultForExport — ru возвращает тот же объект; en переводит verdict/defects/warnings/occlusion/noteRu/calibration.note/score, остальные поля не меняет', () => {
+    const zeros = {
+      headTiltDeg: null,
+      shoulderTiltDeg: null,
+      pelvicTiltDeg: null,
+      trunkLateralLeanDeg: null,
+      kneeAsymmetryDeg: null,
+      hipAsymmetryDeg: null,
+    };
+    const ruVerdict = {
+      plus: 'Стабильная вертикальная траектория грифа',
+      loss: 'Явных потерь нет — резерв в тонкой настройке техники и темпа',
+      cue: 'Веди гриф строго над серединой стопы',
+    };
+    const ruDefect = {
+      code: 'BUTT_WINK',
+      severity: 'warning',
+      value: 12,
+      threshold: 10,
+      message: 'Клевок таза (Butt Wink): ротация поясницы 12° при сгибании колена >100°',
+      cue: 'Останови глубину до нейтрального таза или добавь мобильности ТБС/голеностопа',
+    };
+    const components = { trajectory: 80, safety: 70, rom: 90, loadDistribution: 85, tempo: 75 };
+    const weights = { trajectory: 15, safety: 20, rom: 20, loadDistribution: 25, tempo: 20 };
+    const base = {
+      verdict: ruVerdict,
+      defects: [ruDefect],
+      warnings: ['PTS не монотонен на 3 кадрах — использована сортировка по аппаратным меткам'],
+      occlusion: {
+        occludedFrames: 1,
+        totalFrames: 10,
+        massLoss: false,
+        message: 'Окклюзий ключевых суставов не обнаружено.',
+      },
+      fullBodyMetrics: { frames: 2, meanAbs: zeros, maxAbs: zeros, noteRu: CV_FULL_BODY_NOTE_RU },
+      frames: [],
+      score: {
+        total: 80,
+        grade: 'B',
+        components,
+        weights,
+        discipline: 'BODYBUILDING',
+        verdict: ruVerdict,
+        defects: [ruDefect],
+        recommendations: ['Увеличь целевую глубину (или проверь мобильность голеностопа/ТБС в Safe Zone)'],
+      },
+      calibration: { cmPerPx: 0.445, source: 'HEIGHT', note: 'Рост 178 см / 400 px' },
+      vbt: { reps: [] },
+    } as unknown as CvAnalysisResult;
+
+    // RU: тот же объект байт-в-байт.
+    expect(localizeCvResultForExport(base, 'ru')).toBe(base);
+
+    const en = localizeCvResultForExport(base, 'en');
+    expect(en).not.toBe(base);
+    expect(en.verdict.plus).toBe('Stable vertical bar path');
+    expect(en.verdict.loss).toBe('No obvious losses — reserve is in fine-tuning technique and tempo');
+    expect(en.verdict.cue).toBe('Keep the bar directly over the mid-foot');
+    expect(en.defects).toHaveLength(1);
+    expect(en.defects[0].message).toBe('Butt Wink: lumbar rotation 12° with knee flexion >100°');
+    expect(en.defects[0].cue).toBe('Stop depth at a neutral pelvis or add hip/ankle mobility');
+    expect(en.warnings[0]).toBe('PTS is non-monotonic on 3 frames — sorting by hardware timestamps used');
+    expect(en.occlusion.message).toBe('No key-joint occlusions detected.');
+    expect(en.fullBodyMetrics.noteRu).toBe(CV_FULL_BODY_NOTE_EN);
+    // calibration.note и вложенный score локализованы (score — новый объект).
+    expect(en.calibration).not.toBe(base.calibration);
+    expect(en.calibration.note).toBe('Height 178 cm / 400 px');
+    expect(en.calibration.cmPerPx).toBe(0.445);
+    expect(en.calibration.source).toBe('HEIGHT');
+    expect(en.score).not.toBe(base.score);
+    expect(en.score.verdict.plus).toBe('Stable vertical bar path');
+    expect(en.score.verdict.loss).toBe('No obvious losses — reserve is in fine-tuning technique and tempo');
+    expect(en.score.verdict.cue).toBe('Keep the bar directly over the mid-foot');
+    expect(en.score.defects).toHaveLength(1);
+    expect(en.score.defects[0].message).toBe('Butt Wink: lumbar rotation 12° with knee flexion >100°');
+    expect(en.score.defects[0].cue).toBe('Stop depth at a neutral pelvis or add hip/ankle mobility');
+    expect(en.score.recommendations).toEqual(['Increase target depth (or check ankle/hip mobility in Safe Zone)']);
+    expect(en.score.total).toBe(80);
+    expect(en.score.grade).toBe('B');
+    expect(en.score.components).toBe(base.score.components);
+    expect(en.score.weights).toBe(base.score.weights);
+    expect(en.score.discipline).toBe('BODYBUILDING');
+    for (const text of [
+      en.verdict.plus,
+      en.verdict.loss,
+      en.verdict.cue,
+      en.defects[0].message,
+      en.defects[0].cue,
+      en.warnings[0],
+      en.occlusion.message,
+      en.fullBodyMetrics.noteRu,
+      en.calibration.note,
+      en.score.verdict.plus,
+      en.score.verdict.loss,
+      en.score.verdict.cue,
+      en.score.defects[0].message,
+      en.score.defects[0].cue,
+      ...en.score.recommendations,
+    ]) {
+      expect(text).not.toMatch(/[А-Яа-яЁё]/);
+    }
+    // Остальные поля не подменяются (те же ссылки/значения), ключ схемы noteRu сохранён.
+    expect(en.frames).toBe(base.frames);
+    expect(en.vbt).toBe(base.vbt);
+    expect(en.fullBodyMetrics).toHaveProperty('noteRu');
+    expect(en.occlusion.occludedFrames).toBe(1);
+    expect(en.occlusion.totalFrames).toBe(10);
+    // Исходный RU-объект не мутирован.
+    expect(base.warnings[0]).toContain('PTS не монотонен');
+    expect(base.fullBodyMetrics.noteRu).toBe(CV_FULL_BODY_NOTE_RU);
+    expect(base.verdict.plus).toContain('Стабильная');
+    expect(base.calibration.note).toBe('Рост 178 см / 400 px');
+    expect(base.score.verdict.plus).toContain('Стабильная');
+    expect(base.score.defects[0].message).toContain('Клевок таза');
+    expect(base.score.recommendations[0]).toContain('Увеличь');
+
+    // Частичный score (`{ total: 80 }` без verdict/defects/recommendations) и отсутствие calibration не роняют.
+    const partial = { ...base, score: { total: 80 }, calibration: undefined } as unknown as CvAnalysisResult;
+    const partialEn = localizeCvResultForExport(partial, 'en');
+    expect(partialEn.score).toEqual({ total: 80 });
+    expect(partialEn.calibration).toBeUndefined();
+    const partialNoNote = localizeCvResultForExport(
+      { ...base, calibration: { cmPerPx: 0.4, source: 'UNKNOWN' } } as unknown as CvAnalysisResult,
+      'en',
+    );
+    expect(partialNoNote.calibration).toEqual({ cmPerPx: 0.4, source: 'UNKNOWN' });
+    // Неполный/legacy-объект без verdict/defects/warnings/occlusion/fullBodyMetrics не роняет экспорт.
+    const bare = { score: undefined, calibration: undefined } as unknown as CvAnalysisResult;
+    const bareEn = localizeCvResultForExport(bare, 'en');
+    expect(bareEn.verdict).toBeUndefined();
+    expect(bareEn.defects).toBeUndefined();
+    expect(bareEn.warnings).toBeUndefined();
+    expect(bareEn.occlusion).toBeUndefined();
+    expect(bareEn.fullBodyMetrics).toBeUndefined();
+  });
+
+  it('EN: экспорт JSON/SVG/PDF/CSV — EN-подписи/единицы и локализованные поля без кириллицы (CSV — технический)', async () => {
+    localStorage.setItem('he_locale_v1', 'en');
+    setLocale('en');
+    const captured: Array<{ filename: string; content: unknown; mime: string }> = [];
+    const origShare = exportMock.share;
+    exportMock.share = vi.fn(async (filename: string, content: unknown, mime: string) => {
+      captured.push({ filename, content, mime });
+      return true;
+    });
+    try {
+      const props = buildProps();
+      render(<BiomechanicsVideoPanel {...props} />);
+      fireEvent.click(screen.getByTestId('biomech-video-demo-wink'));
+      await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+      const play = screen.getByTestId('biomech-video-play');
+      if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+      fireEvent.click(screen.getByTestId('biomech-video-tab-data'));
+      for (const id of ['biomech-export-csv', 'biomech-export-json', 'biomech-export-svg', 'biomech-export-pdf']) {
+        fireEvent.click(screen.getByTestId(id));
+      }
+      await waitFor(() => expect(captured.length).toBe(4), { timeout: 10000 });
+
+      const bySuffix = (suffix: string) => {
+        const hit = captured.find((c) => c.filename.endsWith(suffix));
+        if (!hit) throw new Error(`missing export ${suffix}`);
+        return hit;
+      };
+
+      // CSV телеметрии — технические латинские заголовки/числа, без кириллицы.
+      const csv = bySuffix('_telemetry.csv');
+      expect(csv.mime).toBe('text/csv');
+      const csvText = String(csv.content);
+      expect(csvText).toContain('PTS_ms');
+      expect(csvText).not.toMatch(/[А-Яа-яЁё]/);
+
+      // JSON: схема прежняя; весь файл без кириллицы (включая score.* и calibration.note) — EN.
+      const jsonEntry = bySuffix('_telemetry.json');
+      expect(jsonEntry.mime).toBe('application/json');
+      const jsonText = String(jsonEntry.content);
+      const json = JSON.parse(jsonText);
+      expect(json.schema).toBe('biomechanics.telemetry.v1');
+      expect(jsonText).not.toMatch(/[А-Яа-яЁё]/);
+      expect(JSON.stringify(json)).not.toMatch(/[А-Яа-яЁё]/);
+      expect(json.fullBodyMetrics).toHaveProperty('noteRu');
+      expect(json.calibration.note).toContain('Height 178 cm / 400 px');
+      expect(json.calibration.note).not.toMatch(/[А-Яа-яЁё]/);
+      expect(json.verdict.plus.trim().length).toBeGreaterThan(1);
+      expect(json.verdict.plus).not.toMatch(/[А-Яа-яЁё]/);
+      expect(json.defects.length).toBeGreaterThan(0);
+      expect(Array.isArray(json.warnings)).toBe(true);
+      for (const w of json.warnings) expect(w).not.toMatch(/[А-Яа-яЁё]/);
+      for (const d of [...json.defects, ...json.score.defects]) {
+        expect(d.message).not.toMatch(/[А-Яа-яЁё]/);
+        expect(d.cue).not.toMatch(/[А-Яа-яЁё]/);
+      }
+      expect(json.score.verdict.plus.trim().length).toBeGreaterThan(1);
+      expect(json.score.verdict.plus).not.toMatch(/[А-Яа-яЁё]/);
+      expect(json.score.verdict.loss).not.toMatch(/[А-Яа-яЁё]/);
+      expect(json.score.verdict.cue).not.toMatch(/[А-Яа-яЁё]/);
+      expect(Array.isArray(json.score.recommendations)).toBe(true);
+      expect(json.score.recommendations.length).toBeGreaterThan(0);
+      for (const r of json.score.recommendations) expect(r).not.toMatch(/[А-Яа-яЁё]/);
+      expect(json.fullBodyMetrics.noteRu).toContain('Descriptive measurements from 2D MediaPipe points (33 points)');
+
+      // SVG отчёт: EN-заголовок/дисциплина/подписи/единицы, без кириллицы.
+      const svgEntry = bySuffix('_report.svg');
+      expect(svgEntry.mime).toBe('image/svg+xml');
+      const svg = String(svgEntry.content);
+      expect(svg).toContain(`Biomechanics analysis · ${props.exercise.name_en}`);
+      expect(svg).toContain('Bodybuilding (BB)');
+      expect(svg).toContain('Coach verdict');
+      expect(svg).toContain('Muscle Heatmap (peak, %)');
+      expect(svg).toContain('1RM≈');
+      expect(svg).toContain('m/s');
+      expect(svg).toContain('kg');
+      expect(svg).toContain('Score ');
+      expect(svg).not.toMatch(/[А-Яа-яЁё]/);
+      expect(svg).not.toContain('Биомеханический разбор');
+      expect(svg).not.toContain('Вердикт тренера');
+
+      // PDF: заголовки/метрики EN, кириллицы нет (транслитерация WinAnsi), EN-поля summary.
+      const pdfEntry = bySuffix('_report.pdf');
+      expect(pdfEntry.mime).toBe('application/pdf');
+      expect(pdfEntry.content).toBeInstanceOf(Uint8Array);
+      const pdfBytes = pdfEntry.content as Uint8Array;
+      const pdfText = Array.from(pdfBytes)
+        .map((b) => String.fromCharCode(b))
+        .join('');
+      expect(pdfText.startsWith('%PDF-1.4')).toBe(true);
+      expect(pdfText).toContain('Biomechanics analysis');
+      expect(pdfText).toContain('Bodybuilding \\(BB\\)');
+      expect(pdfText).toContain('Score:');
+      expect(pdfText).toContain('PLUS:');
+      expect(pdfText).toContain('CUE:');
+      expect(pdfText).not.toMatch(/[А-Яа-яЁё]/);
+    } finally {
+      exportMock.share = origShare;
     }
   });
 });

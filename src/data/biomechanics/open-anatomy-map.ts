@@ -47,6 +47,17 @@ export const ANATOMY_SYSTEM_LABELS_RU: Record<string, string> = {
   joints: 'Суставы (якоря каталога)',
 };
 
+/** Английские подписи систем (групп верхнего уровня GLB: skin/skeleton/muscles/organs/vessels/nerves/joints). */
+export const ANATOMY_SYSTEM_LABELS_EN: Readonly<Record<string, string>> = {
+  skin: 'Skin',
+  skeleton: 'Skeleton',
+  muscles: 'Muscles',
+  organs: 'Organs',
+  vessels: 'Vessels',
+  nerves: 'Nerves',
+  joints: 'Joints (catalog anchors)',
+};
+
 /** Русские подписи категорий каталога (поле `category` структур open-anatomy). */
 export const ANATOMY_CATEGORY_LABELS_RU: Readonly<Record<string, string>> = {
   Musculoskeletal: 'Опорно-двигательный аппарат',
@@ -61,6 +72,22 @@ export const ANATOMY_CATEGORY_LABELS_RU: Readonly<Record<string, string>> = {
   'Eye / Sensory': 'Органы зрения и сенсорные системы',
   'Immune / Lymphatic': 'Иммунная и лимфатическая система',
   Skin: 'Кожа',
+};
+
+/** Английские подписи категорий каталога (поле `category` структур open-anatomy). */
+export const ANATOMY_CATEGORY_LABELS_EN: Readonly<Record<string, string>> = {
+  Musculoskeletal: 'Musculoskeletal',
+  Cardiovascular: 'Cardiovascular',
+  Reproductive: 'Reproductive',
+  Respiratory: 'Respiratory',
+  Digestive: 'Digestive',
+  'Renal / Urinary': 'Renal / Urinary',
+  Neurological: 'Neurological',
+  Endocrine: 'Endocrine',
+  'Oral / ENT': 'Oral / ENT',
+  'Eye / Sensory': 'Eye / Sensory',
+  'Immune / Lymphatic': 'Immune / Lymphatic',
+  Skin: 'Skin',
 };
 
 /** Русские подписи 41 мышечной группы open-anatomy (L/R — сторона тела). */
@@ -106,6 +133,51 @@ export const ANATOMY_LABELS_RU: Readonly<Record<string, string>> = {
   trapezius_r: 'Трапециевидные (справа)',
   upper_arm_muscles_l: 'Мышцы плеча — бицепс/трицепс (слева)',
   upper_arm_muscles_r: 'Мышцы плеча — бицепс/трицепс (справа)',
+};
+
+/** Английские подписи 41 мышечной группы open-anatomy (английские метки каталога; L/R — сторона тела). */
+export const ANATOMY_LABELS_EN: Readonly<Record<string, string>> = {
+  abdominal_muscles: 'Abdominal Wall Muscles',
+  back_muscles_l: 'Back Muscles (L)',
+  back_muscles_r: 'Back Muscles (R)',
+  calf_l: 'Calf Muscles (L)',
+  calf_r: 'Calf Muscles (R)',
+  chest_muscles_l: 'Chest (Pectoral) Muscle (L)',
+  chest_muscles_r: 'Chest (Pectoral) Muscle (R)',
+  deltoid_l: 'Deltoid (Shoulder) (L)',
+  deltoid_r: 'Deltoid (Shoulder) (R)',
+  diaphragm: 'Diaphragm',
+  foot_muscles_l: 'Foot Muscles (L)',
+  foot_muscles_r: 'Foot Muscles (R)',
+  forearm_muscles_l: 'Forearm Muscles (L)',
+  forearm_muscles_r: 'Forearm Muscles (R)',
+  gluteal_l: 'Gluteal Muscles (L)',
+  gluteal_r: 'Gluteal Muscles (R)',
+  hamstrings_l: 'Hamstrings (Back Thigh) (L)',
+  hamstrings_r: 'Hamstrings (Back Thigh) (R)',
+  hand_muscles_l: 'Hand Muscles (L)',
+  hand_muscles_r: 'Hand Muscles (R)',
+  iliopsoas_l: 'Hip Flexor (Iliopsoas) (L)',
+  iliopsoas_r: 'Hip Flexor (Iliopsoas) (R)',
+  adductors_l: 'Inner Thigh (Adductors) (L)',
+  adductors_r: 'Inner Thigh (Adductors) (R)',
+  intercostals_l: 'Intercostal Muscles (L)',
+  intercostals_r: 'Intercostal Muscles (R)',
+  neck_muscles_l: 'Neck Muscles (L)',
+  neck_muscles_r: 'Neck Muscles (R)',
+  pelvic_floor: 'Pelvic Floor',
+  quadriceps_l: 'Quadriceps (Front Thigh) (L)',
+  quadriceps_r: 'Quadriceps (Front Thigh) (R)',
+  rotator_cuff_l: 'Rotator Cuff (L)',
+  rotator_cuff_r: 'Rotator Cuff (R)',
+  shin_muscles_l: 'Shin Muscles (L)',
+  shin_muscles_r: 'Shin Muscles (R)',
+  shoulder_muscles_l: 'Shoulder Girdle Muscles (L)',
+  shoulder_muscles_r: 'Shoulder Girdle Muscles (R)',
+  trapezius_l: 'Trapezius (L)',
+  trapezius_r: 'Trapezius (R)',
+  upper_arm_muscles_l: 'Upper Arm Muscles (L)',
+  upper_arm_muscles_r: 'Upper Arm Muscles (R)',
 };
 
 /** 41 ключ мышц каталога (порядок каталога: сначала срединные, затем парные). */
@@ -203,6 +275,13 @@ export const OPEN_ANATOMY_ATTRIBUTION_RU = '3D-анатомическая мод
 export const OPEN_ANATOMY_DISCLAIMER_RU =
   'Анатомическая справка; не диагноз и не медицинская рекомендация. Модель для образования и визуализации.';
 
+/** Нейтральная подпись 3D-модели для UI (EN; без внешних URL и названий источников). */
+export const OPEN_ANATOMY_ATTRIBUTION_EN = '3D anatomical model (local assets, offline)';
+
+/** Дисклеймер анатомической справки (EN; не диагноз). */
+export const OPEN_ANATOMY_DISCLAIMER_EN =
+  'Anatomical reference; not a diagnosis or medical recommendation. The model is for education and visualization.';
+
 /** Статистика каталога (для подписей UI, без вычислений в рендере). */
 export const OPEN_ANATOMY_STATS = {
   structures: OPEN_ANATOMY_CATALOG.length,
@@ -268,12 +347,37 @@ export function anatomyLabelRu(key: string): string {
 
 /** Русская подпись системы (skin/skeleton/muscles/organs/vessels/nerves/joints). */
 export function anatomySystemRu(system: string): string {
-  return ANATOMY_SYSTEM_LABELS_RU[system] ?? system;
+  if (Object.prototype.hasOwnProperty.call(ANATOMY_SYSTEM_LABELS_RU, system)) return ANATOMY_SYSTEM_LABELS_RU[system];
+  return system;
 }
 
 /** Русская подпись категории структуры; для неизвестной категории — оригинал каталога. */
 export function anatomyCategoryRu(category: string): string {
-  return ANATOMY_CATEGORY_LABELS_RU[category] ?? category;
+  if (Object.prototype.hasOwnProperty.call(ANATOMY_CATEGORY_LABELS_RU, category)) {
+    return ANATOMY_CATEGORY_LABELS_RU[category];
+  }
+  return category;
+}
+
+/** Английская подпись мышцы/структуры: словарь 41 группы → метка каталога → сам ключ. */
+export function anatomyLabelEn(key: string): string {
+  if (Object.prototype.hasOwnProperty.call(ANATOMY_LABELS_EN, key)) return ANATOMY_LABELS_EN[key];
+  if (Object.prototype.hasOwnProperty.call(OPEN_ANATOMY_BY_KEY, key)) return OPEN_ANATOMY_BY_KEY[key]?.label ?? key;
+  return key;
+}
+
+/** Английская подпись системы (skin/skeleton/muscles/organs/vessels/nerves/joints). */
+export function anatomySystemEn(system: string): string {
+  if (Object.prototype.hasOwnProperty.call(ANATOMY_SYSTEM_LABELS_EN, system)) return ANATOMY_SYSTEM_LABELS_EN[system];
+  return system;
+}
+
+/** Английская подпись категории структуры; для неизвестной категории — оригинал каталога. */
+export function anatomyCategoryEn(category: string): string {
+  if (Object.prototype.hasOwnProperty.call(ANATOMY_CATEGORY_LABELS_EN, category)) {
+    return ANATOMY_CATEGORY_LABELS_EN[category];
+  }
+  return category;
 }
 
 /**

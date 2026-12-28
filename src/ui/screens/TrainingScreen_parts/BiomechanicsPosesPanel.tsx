@@ -126,6 +126,33 @@ interface PoseExportPayload {
   disclaimerSubRu: string;
 }
 
+interface PoseExportPayloadEn {
+  locale: 'en';
+  poseId: BodybuildingPoseId;
+  poseLabel: string;
+  personFound: boolean;
+  visibilityOk: boolean;
+  verdict: BodybuildingPoseResult['verdict'];
+  headline: string;
+  summary: string;
+  angles: BodybuildingPoseResult['angles'];
+  symmetry: BodybuildingPoseResult['symmetry'];
+  criteria: Array<{
+    id: string;
+    label: string;
+    valueDeg: number | null;
+    required: string;
+    severity: PoseCriterionSeverity;
+    passed: boolean;
+    note: string;
+  }>;
+  warnings: string[];
+  tips: string[];
+  sourceNote: string;
+  disclaimer: string;
+  disclaimerSub: string;
+}
+
 function buildPoseExportPayload(result: BodybuildingPoseResult): PoseExportPayload {
   return {
     poseId: result.poseId,
@@ -146,8 +173,39 @@ function buildPoseExportPayload(result: BodybuildingPoseResult): PoseExportPaylo
   };
 }
 
-function buildPoseExportJson(result: BodybuildingPoseResult): string {
-  return JSON.stringify(buildPoseExportPayload(result), null, 2);
+/** EN-экспорт: те же измерения/порядок, что в RU, но ключи и значения на английском без кириллицы. */
+function buildPoseExportPayloadEn(result: BodybuildingPoseResult): PoseExportPayloadEn {
+  return {
+    locale: 'en',
+    poseId: result.poseId,
+    poseLabel: poseEn('en', POSE_DEFINITIONS[result.poseId]?.labelRu ?? result.poseId),
+    personFound: result.personFound,
+    visibilityOk: result.visibilityOk,
+    verdict: result.verdict,
+    headline: poseEn('en', result.headlineRu),
+    summary: poseEn('en', result.summaryRu),
+    angles: result.angles,
+    symmetry: result.symmetry,
+    criteria: result.criteria.map((c) => ({
+      id: c.id,
+      label: poseEn('en', c.labelRu),
+      valueDeg: c.valueDeg,
+      required: poseEn('en', c.requiredRu),
+      severity: c.severity,
+      passed: c.passed,
+      note: poseEn('en', c.noteRu),
+    })),
+    warnings: result.warningsRu.map((w) => poseEn('en', w)),
+    tips: result.tipsRu.map((t) => poseEn('en', t)),
+    sourceNote: poseEn('en', BODYBUILDING_POSES_SOURCE_NOTE),
+    disclaimer: POSE_DISCLAIMER_EN,
+    disclaimerSub: POSE_DISCLAIMER_SUB_EN,
+  };
+}
+
+function buildPoseExportJson(result: BodybuildingPoseResult, locale: Locale = 'ru'): string {
+  const payload = locale === 'en' ? buildPoseExportPayloadEn(result) : buildPoseExportPayload(result);
+  return JSON.stringify(payload, null, 2);
 }
 
 function escapeCsvField(value: string): string {
@@ -158,7 +216,7 @@ function csvNumber(value: number | null | undefined): string {
   return typeof value === 'number' && Number.isFinite(value) ? String(value) : '';
 }
 
-function buildPoseExportCsv(result: BodybuildingPoseResult): string {
+function buildPoseExportCsvRu(result: BodybuildingPoseResult): string {
   const payload = buildPoseExportPayload(result);
   const rows: string[][] = [
     ['раздел', 'параметр', 'значение'],
@@ -196,6 +254,50 @@ function buildPoseExportCsv(result: BodybuildingPoseResult): string {
   rows.push(['дисклеймер', 'disclaimerRu', payload.disclaimerRu]);
   rows.push(['дисклеймер', 'disclaimerSubRu', payload.disclaimerSubRu]);
   return `\uFEFF${rows.map((fields) => fields.map(escapeCsvField).join(',')).join('\r\n')}\r\n`;
+}
+
+function buildPoseExportCsvEn(result: BodybuildingPoseResult): string {
+  const payload = buildPoseExportPayloadEn(result);
+  const rows: string[][] = [
+    ['section', 'parameter', 'value'],
+    ['pose', 'poseId', payload.poseId],
+    ['pose', 'label', payload.poseLabel],
+    ['result', 'personFound', String(payload.personFound)],
+    ['result', 'visibilityOk', String(payload.visibilityOk)],
+    ['result', 'verdict', payload.verdict],
+    ['result', 'headline', payload.headline],
+    ['result', 'summary', payload.summary],
+    ['angle', 'leftElbow', csvNumber(payload.angles.leftElbow)],
+    ['angle', 'rightElbow', csvNumber(payload.angles.rightElbow)],
+    ['angle', 'leftShoulder', csvNumber(payload.angles.leftShoulder)],
+    ['angle', 'rightShoulder', csvNumber(payload.angles.rightShoulder)],
+    ['angle', 'leftKnee', csvNumber(payload.angles.leftKnee)],
+    ['angle', 'rightKnee', csvNumber(payload.angles.rightKnee)],
+    ['angle', 'leftHip', csvNumber(payload.angles.leftHip)],
+    ['angle', 'rightHip', csvNumber(payload.angles.rightHip)],
+    ['symmetry', 'elbowDelta', csvNumber(payload.symmetry.elbowDelta)],
+    ['symmetry', 'shoulderDelta', csvNumber(payload.symmetry.shoulderDelta)],
+    ['symmetry', 'kneeDelta', csvNumber(payload.symmetry.kneeDelta)],
+    ['symmetry', 'hipDelta', csvNumber(payload.symmetry.hipDelta)],
+  ];
+  for (const c of payload.criteria) {
+    const valueText = c.valueDeg === null ? '—' : `${csvNumber(c.valueDeg)}°`;
+    rows.push([
+      'criterion',
+      c.id,
+      `${c.label} | ${valueText} | ${c.required} | ${c.severity} | ${c.passed ? 'passed' : 'failed'} | ${c.note}`,
+    ]);
+  }
+  payload.warnings.forEach((w, i) => rows.push(['warning', String(i + 1), w]));
+  payload.tips.forEach((t, i) => rows.push(['tip', String(i + 1), t]));
+  rows.push(['source', 'sourceNote', payload.sourceNote]);
+  rows.push(['disclaimer', 'disclaimer', payload.disclaimer]);
+  rows.push(['disclaimer', 'disclaimerSub', payload.disclaimerSub]);
+  return `\uFEFF${rows.map((fields) => fields.map(escapeCsvField).join(',')).join('\r\n')}\r\n`;
+}
+
+function buildPoseExportCsv(result: BodybuildingPoseResult, locale: Locale = 'ru'): string {
+  return locale === 'en' ? buildPoseExportCsvEn(result) : buildPoseExportCsvRu(result);
 }
 
 type StatusTone = 'info' | 'busy' | 'error' | 'ok';
@@ -873,7 +975,7 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
       const mime = isJson ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8';
       let text: string;
       try {
-        text = isJson ? buildPoseExportJson(result) : buildPoseExportCsv(result);
+        text = isJson ? buildPoseExportJson(result, locale) : buildPoseExportCsv(result, locale);
       } catch {
         showStatus(
           'error',
@@ -978,7 +1080,7 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
         }
       }
     },
-    [result, showStatus],
+    [result, showStatus, locale],
   );
 
   const poseDef = POSE_DEFINITIONS[poseId];
@@ -1287,7 +1389,7 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
             <div className="bp-card-head">
               <span className="bp-kicker">{L('ЭКСПОРТ РЕЗУЛЬТАТА', 'RESULT EXPORT')}</span>
               <span className="bp-card-sub">
-                {L('Локально, без сети · JSON/CSV с кириллицей', 'Locally, offline · JSON/CSV with Cyrillic')}
+                {L('Локально, без сети · JSON/CSV с кириллицей', 'Locally, offline · JSON/CSV in English')}
               </span>
             </div>
             <div className="bp-export-actions">

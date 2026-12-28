@@ -975,6 +975,130 @@ describe('local store, closed-loop, sync, export and GLB contract (ТЗ 8, 7.6, 
     expect(typeof preferredVideoMime()).toBe('string');
   });
 
+  it('export summary/SVG: RU default identical to explicit ru; EN title/names/labels with no Cyrillic', () => {
+    const squat = getExerciseBySlug('barbell_back_squat_high_bar')!;
+    const analysis = makeAnalysis();
+
+    // RU: дефолт байт-в-байт равен явному 'ru' (без timestamp generatedAt).
+    const ruDefault = buildSummaryFromAnalysis(analysis, squat);
+    const ruExplicit = buildSummaryFromAnalysis(analysis, squat, 'Бодибилдинг', 'ru');
+    const { generatedAt: g1, ...ruFields } = ruDefault;
+    const { generatedAt: g2, ...ruFieldsExplicit } = ruExplicit;
+    expect(typeof g1).toBe('number');
+    expect(typeof g2).toBe('number');
+    expect(ruFields).toEqual(ruFieldsExplicit);
+    expect(ruDefault.title).toBe(`Биомеханический разбор · ${squat.name_ru}`);
+    expect(ruDefault.exerciseName).toBe(squat.name_ru);
+    const stripTs = (svg: string) => svg.replace(/Offline report · [^<]+/, 'Offline report · TS');
+    const ruSvg = buildReportSvg(ruDefault);
+    expect(stripTs(ruSvg)).toBe(stripTs(buildReportSvg(ruExplicit, 'ru')));
+    for (const marker of [
+      'Биомеханический разбор',
+      'Балл',
+      'м/с',
+      '1ПМ≈',
+      'кг',
+      'Траектория',
+      'Безопасность',
+      'Амплитуда',
+      'Баланс',
+      'Темп',
+      'Вердикт тренера',
+      'Heatmap пучков (пик, %)',
+    ]) {
+      expect(ruSvg).toContain(marker);
+    }
+
+    // EN: title/exerciseName из name_en; подписи/единицы SVG — EN, кириллицы нет.
+    const enResult = {
+      ...analysis,
+      verdict: { plus: 'Stable bar path (90/100)', loss: 'No obvious losses', cue: 'Keep a steady tempo' },
+      defects: [],
+    };
+    const enSummary = buildSummaryFromAnalysis(enResult, squat, 'Bodybuilding (BB)', 'en');
+    expect(enSummary.title).toBe(`Biomechanics analysis · ${squat.name_en}`);
+    expect(enSummary.exerciseName).toBe(squat.name_en);
+    expect(enSummary.discipline).toBe('Bodybuilding (BB)');
+    const enSvg = buildReportSvg(enSummary, 'en');
+    for (const marker of [
+      'Biomechanics analysis',
+      'Bodybuilding (BB)',
+      'Score ',
+      'm/s',
+      'kg',
+      '1RM≈',
+      'Trajectory',
+      'Safety',
+      'ROM',
+      'Load balance',
+      'Tempo',
+      'No critical defects found',
+      'Coach verdict',
+      'Muscle Heatmap (peak, %)',
+    ]) {
+      expect(enSvg).toContain(marker);
+    }
+    expect(enSvg).not.toMatch(/[А-Яа-яЁё]/);
+    expect(enSvg).not.toContain('Балл');
+
+    // EN с дефектами (EN-текст уже локализованного результата) — тоже без кириллицы.
+    const enSummaryDefects = buildSummaryFromAnalysis(
+      {
+        ...enResult,
+        defects: [
+          {
+            code: 'BUTT_WINK' as const,
+            severity: 'warning' as const,
+            value: 12,
+            threshold: 10,
+            message: 'Butt Wink: lumbar rotation 12° with knee flexion >100°',
+            cue: 'Stop depth at a neutral pelvis or add hip/ankle mobility',
+          },
+        ],
+      },
+      squat,
+      'Bodybuilding (BB)',
+      'en',
+    );
+    expect(enSummaryDefects.defects).toHaveLength(1);
+    const enSvgDefects = buildReportSvg(enSummaryDefects, 'en');
+    expect(enSvgDefects).toContain('Butt Wink');
+    expect(enSvgDefects).not.toContain('No critical defects found');
+    expect(enSvgDefects).not.toMatch(/[А-Яа-яЁё]/);
+    // PDF-транслитерация: градусы и типографские кавычки не превращаются в «?».
+    const enPdfDefects = Buffer.from(buildBiomechanicsPdf(enSummaryDefects)).toString('latin1');
+    expect(enPdfDefects).toContain('12 deg');
+    expect(enPdfDefects).not.toContain('12?');
+    const quotedSummary = buildSummaryFromAnalysis(
+      {
+        ...enResult,
+        verdict: {
+          plus: 'Stable bar path (90/100)',
+          loss: 'Loss in the “trajectory” component: 12/100',
+          cue: 'Keep a steady tempo',
+        },
+      },
+      squat,
+      'Bodybuilding (BB)',
+      'en',
+    );
+    const quotedPdf = Buffer.from(buildBiomechanicsPdf(quotedSummary)).toString('latin1');
+    expect(quotedPdf).toContain('Loss in the "trajectory" component');
+    expect(quotedPdf).not.toContain('?trajectory?');
+
+    // Fallback: пустой/пробельный/отсутствующий name_en → name_ru.
+    const fallbackBlank = buildSummaryFromAnalysis(analysis, { ...squat, name_en: '   ' }, 'Bodybuilding (BB)', 'en');
+    expect(fallbackBlank.exerciseName).toBe(squat.name_ru);
+    expect(fallbackBlank.title).toBe(`Biomechanics analysis · ${squat.name_ru}`);
+    const fallbackUndef = buildSummaryFromAnalysis(
+      analysis,
+      { ...squat, name_en: undefined },
+      'Bodybuilding (BB)',
+      'en',
+    );
+    expect(fallbackUndef.exerciseName).toBe(squat.name_ru);
+  });
+
   it('Thermal & Live Power Guard pauses 3D while camera live, throttles 30→20 FPS; live VBT cues; dual Side+Front 360 report (DoD-10)', async () => {
     const live = liveGuardState({ cameraActive: true, thermalStatus: 'NONE' });
     expect(live.render3dActive).toBe(false);

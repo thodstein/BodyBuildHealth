@@ -2,27 +2,35 @@ import React from 'react';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { FullBodyFrame } from '../../../../engines/biomechanics/full-body';
 import rawMuscles from '../../../../data/biomechanics/full-body-muscles.json';
 import {
+  ANATOMY_CATEGORY_LABELS_EN,
   ANATOMY_CATEGORY_LABELS_RU,
   ANATOMY_GROUP_TO_KEYS,
+  ANATOMY_LABELS_EN,
   ANATOMY_LABELS_RU,
   ANATOMY_MUSCLE_KEYS,
+  ANATOMY_SYSTEM_LABELS_EN,
   ANATOMY_SYSTEM_LABELS_RU,
   FULL_BODY_BUNDLE_IDS,
+  OPEN_ANATOMY_ATTRIBUTION_EN,
   OPEN_ANATOMY_ATTRIBUTION_RU,
   OPEN_ANATOMY_BUNDLE_COVERAGE,
   OPEN_ANATOMY_BY_KEY,
   OPEN_ANATOMY_CATALOG,
+  OPEN_ANATOMY_DISCLAIMER_EN,
   OPEN_ANATOMY_STATS,
   activationByAnatomyKey,
+  anatomyCategoryEn,
   anatomyCategoryRu,
   anatomyColor,
   anatomyKeysForGroupId,
+  anatomyLabelEn,
   anatomyLabelRu,
   anatomyStructure,
+  anatomySystemEn,
   anatomySystemOf,
   anatomySystemRu,
   bundleIdsForAnatomyKey,
@@ -36,6 +44,9 @@ import {
 import { BiomechanicsOpenAnatomy3D } from '../BiomechanicsOpenAnatomy3D';
 import { BiomechanicsAnatomyPanel } from '../BiomechanicsAnatomyPanel';
 import { BiomechanicsLabHub } from '../BiomechanicsLabHub';
+import { setLocale } from '../../../../data/interactions-labels';
+
+const CYRILLIC_RE = /[А-Яа-яЁё]/;
 
 // В jsdom нет WebGL: 3D-сцена open-anatomy обязана деградировать в честный fallback (без примитивов и внешних URL).
 vi.mock('three', async () => {
@@ -110,6 +121,70 @@ describe('open-anatomy-map — каталог, русские подписи и 
     expect(OPEN_ANATOMY_ATTRIBUTION_RU).not.toMatch(
       /Open Anatomy|open-anatomy-3d|BodyParts3D|DBCLS|HuBMAP|MakeHuman|CC BY/i,
     );
+  });
+
+  it('держит EN-словари и функции: 41 подпись, 7 систем, 12 категорий, prototype/unknown — безопасный fallback', () => {
+    expect(Object.keys(ANATOMY_SYSTEM_LABELS_EN).sort()).toEqual([
+      'joints',
+      'muscles',
+      'nerves',
+      'organs',
+      'skeleton',
+      'skin',
+      'vessels',
+    ]);
+    expect(ANATOMY_SYSTEM_LABELS_EN.muscles).toBe('Muscles');
+    expect(ANATOMY_SYSTEM_LABELS_EN.joints).toBe('Joints (catalog anchors)');
+    expect(anatomySystemEn('skeleton')).toBe('Skeleton');
+    expect(anatomySystemEn('vessels')).toBe('Vessels');
+    expect(anatomySystemEn('unknown_system')).toBe('unknown_system');
+    expect(anatomySystemEn('toString')).toBe('toString');
+
+    expect(Object.keys(ANATOMY_CATEGORY_LABELS_EN).length).toBe(12);
+    for (const category of Object.keys(ANATOMY_CATEGORY_LABELS_EN)) {
+      expect(ANATOMY_CATEGORY_LABELS_EN[category], category).not.toMatch(CYRILLIC_RE);
+      expect(anatomyCategoryEn(category)).toBe(category);
+    }
+    expect(anatomyCategoryEn('Unknown category')).toBe('Unknown category');
+    expect(anatomyCategoryEn('constructor')).toBe('constructor');
+
+    expect(Object.keys(ANATOMY_LABELS_EN).length).toBe(41);
+    for (const key of ANATOMY_MUSCLE_KEYS) {
+      const label = anatomyLabelEn(key);
+      expect(label, key).toBe(ANATOMY_LABELS_EN[key]);
+      expect(label.trim().length, key).toBeGreaterThan(0);
+      expect(label, key).not.toBe(key);
+      expect(label, key).not.toMatch(CYRILLIC_RE);
+    }
+    expect(anatomyLabelEn('quadriceps_l')).toContain('Quadriceps');
+    expect(anatomyLabelEn('abdominal_muscles')).toBe('Abdominal Wall Muscles');
+
+    for (const s of OPEN_ANATOMY_CATALOG) {
+      const systemEn = anatomySystemEn(s.system);
+      expect(systemEn, s.system).not.toBe(s.system);
+      expect(systemEn, s.system).not.toMatch(CYRILLIC_RE);
+      expect(anatomyCategoryEn(s.category), s.category).not.toMatch(CYRILLIC_RE);
+    }
+
+    // Fallback: для структур вне 41 группы — метка каталога, для неизвестного/служебного ключа — сам ключ.
+    expect(anatomyLabelEn('humerus_r')).toBe(OPEN_ANATOMY_BY_KEY.humerus_r.label);
+    expect(anatomyLabelEn('unknown_key')).toBe('unknown_key');
+    for (const bad of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) {
+      expect(anatomyLabelEn(bad), bad).toBe(bad);
+      expect(anatomySystemEn(bad), bad).toBe(bad);
+      expect(anatomyCategoryEn(bad), bad).toBe(bad);
+      expect(anatomyLabelRu(bad), bad).toBe(bad);
+      expect(anatomySystemRu(bad), bad).toBe(bad);
+      expect(anatomyCategoryRu(bad), bad).toBe(bad);
+    }
+
+    expect(OPEN_ANATOMY_ATTRIBUTION_EN).toBe('3D anatomical model (local assets, offline)');
+    for (const text of [OPEN_ANATOMY_ATTRIBUTION_EN, OPEN_ANATOMY_DISCLAIMER_EN]) {
+      expect(text).not.toMatch(CYRILLIC_RE);
+      expect(text).not.toMatch(/https?:\/\//);
+      expect(text).not.toMatch(/Open Anatomy|open-anatomy-3d|BodyParts3D|DBCLS|HuBMAP|MakeHuman|CC BY/i);
+    }
+    expect(OPEN_ANATOMY_DISCLAIMER_EN).toMatch(/not a diagnosis/);
   });
 
   it('мапит groupId движка ↔ ключи open-anatomy и честно оставляет непокрытые группы пустыми', () => {
@@ -586,6 +661,68 @@ describe('BiomechanicsAnatomyPanel — вкладка «Анатомия · 3D»
     expect(container.querySelector('[role="button"]')).toBeNull();
     expect(container.querySelector('a')).toBeNull();
     expect(container.innerHTML).not.toMatch(/https?:\/\//i);
+  });
+});
+
+describe('BiomechanicsAnatomyPanel — EN HQ через единый open-anatomy-map', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    act(() => {
+      setLocale('ru');
+    });
+  });
+  afterEach(() => {
+    act(() => {
+      setLocale('ru');
+    });
+  });
+
+  it('EN: 41 кнопка, карточка system/category, атрибуция/дисклеймер и fallback без кириллицы; RU возвращается', () => {
+    setLocale('en');
+    const { container } = render(<BiomechanicsAnatomyPanel />);
+    expect(screen.getByText('3D anatomy')).toBeTruthy();
+    expect(container.querySelectorAll('[data-testid^="anatomy-muscle-"]').length).toBe(41);
+    expect(screen.getByTestId('anatomy-muscle-quadriceps_l').textContent).toContain('Quadriceps (Front Thigh) (L)');
+    expect(screen.getByTestId('anatomy-muscle-abdominal_muscles').textContent).toContain('Abdominal Wall Muscles');
+
+    fireEvent.click(screen.getByTestId('anatomy-muscle-quadriceps_l'));
+    const card = screen.getByTestId('anatomy-selected-card').textContent ?? '';
+    expect(card).toContain('Quadriceps (Front Thigh) (L)');
+    expect(card).toContain('Muscles');
+    expect(card).toContain('Musculoskeletal');
+    expect(card).toContain('not a diagnosis');
+    expect(card).not.toMatch(CYRILLIC_RE);
+
+    const attr = screen.getByTestId('anatomy-attribution').textContent ?? '';
+    expect(attr).toContain(OPEN_ANATOMY_ATTRIBUTION_EN);
+    expect(attr).toContain(OPEN_ANATOMY_DISCLAIMER_EN);
+    expect(attr).not.toMatch(CYRILLIC_RE);
+
+    const fallback = screen.getByTestId('open-anatomy-fallback').textContent ?? '';
+    expect(fallback).toContain('3D ANATOMY UNAVAILABLE');
+    expect(fallback).toMatch(/WebGL is not available in this environment/);
+    expect(fallback).not.toMatch(CYRILLIC_RE);
+
+    fireEvent.click(screen.getByTestId('anatomy-muscle-diaphragm'));
+    const card2 = screen.getByTestId('anatomy-selected-card').textContent ?? '';
+    expect(card2).toContain('Diaphragm');
+    expect(card2).toContain('Respiratory');
+    expect(card2).toContain('thorax');
+    expect(card2).not.toMatch(CYRILLIC_RE);
+    expect(container.textContent ?? '').not.toMatch(CYRILLIC_RE);
+
+    act(() => {
+      setLocale('ru');
+    });
+    expect(screen.getByTestId('anatomy-muscle-quadriceps_l').textContent).toContain('Квадрицепс (левый)');
+    expect(screen.getByTestId('anatomy-selected-card').textContent).toContain('Дыхательная система');
+    expect(screen.getByTestId('anatomy-selected-card').textContent).toContain('Диафрагма');
+    expect(screen.getByTestId('anatomy-attribution').textContent).toContain(
+      '3D-анатомическая модель (локальные ассеты, офлайн)',
+    );
+    expect(screen.getByTestId('anatomy-attribution').textContent).toContain('не диагноз');
+    expect(screen.getByTestId('open-anatomy-fallback').textContent).toContain('3D-АНАТОМИЯ НЕДОСТУПНА');
+    expect(screen.getByTestId('anatomy-bundle-coverage').textContent).toContain('92 из 107');
   });
 });
 

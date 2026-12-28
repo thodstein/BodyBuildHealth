@@ -1,9 +1,12 @@
 import React from 'react';
+import fs from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import * as THREE from 'three';
 import { BiomechanicsMotionSim } from '../BiomechanicsMotionSim';
 import { setLocale } from '../BiomechanicsI18n';
+import { MOTION_MUSCLE_NOTE_EN, motionMuscleNoteEn, motionSimulationErrorEn } from '../biomechanics-motion-en';
 import { computeFullBodyPose, FULLBODY_RIG_BONES } from '../BiomechanicsFullBody3D';
 import {
   FULL_BODY_REGIONS,
@@ -31,6 +34,44 @@ vi.mock('three', async () => {
       constructor() {
         throw new Error('WebGL unavailable in jsdom');
       }
+    },
+  };
+});
+
+// Управляемый сбой движка только для UI-теста ветки simulation.error (по умолчанию false —
+// остальные тесты идут на реальном simulateFullBodyCurve; флаг сбрасывается в afterEach/finally).
+const fullBodySimMock = vi.hoisted(() => ({ throwOnSimulate: false }));
+
+vi.mock('../../../../engines/biomechanics/full-body', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../engines/biomechanics/full-body')>();
+  return {
+    ...actual,
+    simulateFullBodyCurve: (...args: Parameters<typeof actual.simulateFullBodyCurve>) => {
+      if (fullBodySimMock.throwOnSimulate) throw new Error('FullBodyMotionSpec невалидна: тест');
+      return actual.simulateFullBodyCurve(...args);
+    },
+  };
+});
+
+// Захват props.locale, которые Motion Studio передаёт в HQ-сцену BiomechanicsOpenAnatomy3D
+// (регрессия EN: без locale в EN оставались RU badge/hint/ready-pill/labels). По умолчанию
+// обёртка рендерит настоящий компонент (jsdom-фолбэк сохраняется), захват включается только в тесте.
+const openAnatomyCapture = vi.hoisted(() => ({ enabled: false, locales: [] as Array<string | undefined> }));
+
+vi.mock('../BiomechanicsOpenAnatomy3D', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../BiomechanicsOpenAnatomy3D')>();
+  const ReactMod = await import('react');
+  const ReactLib = (ReactMod.default ?? ReactMod) as typeof import('react');
+  return {
+    ...actual,
+    BiomechanicsOpenAnatomy3D: (props: Parameters<typeof actual.BiomechanicsOpenAnatomy3D>[0]) => {
+      if (!openAnatomyCapture.enabled) return ReactLib.createElement(actual.BiomechanicsOpenAnatomy3D, props);
+      openAnatomyCapture.locales.push(props.locale);
+      ReactLib.useEffect(() => {
+        props.onUnavailable?.('jsdom test unavailable');
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return null;
     },
   };
 });
@@ -1832,5 +1873,265 @@ describe('BiomechanicsMotionSim — RU/EN итерации 17 (методика,
     expect(container.querySelector('[data-testid="motion-panel-method"]')?.textContent ?? '').toContain(
       'Описание: Прямой удар правой рукой',
     );
+  });
+});
+
+const MOTION_SPEC_DIR = path.resolve(__dirname, '..', '..', '..', '..', 'data', 'biomechanics', 'motion-sim');
+const CYRILLIC_RE = /[А-Яа-яЁё]/;
+
+describe('BiomechanicsMotionSim — EN примечаний пучков, ошибок симуляции и 5 спек (итерация 18)', () => {
+  beforeEach(() => {
+    setLocale('ru');
+  });
+  afterEach(() => {
+    cleanup();
+    setLocale('ru');
+  });
+
+  it('MOTION_MUSCLE_NOTE_EN покрывает все ≥115 уникальных muscles[].note из 5 JSON-спек: EN без кириллицы, proposed-суффикс, RU passthrough, unknown/prototype → fallback', () => {
+    const files = fs.readdirSync(MOTION_SPEC_DIR).filter((f) => f.endsWith('.spec.json'));
+    expect(files.length).toBe(5);
+    const notes: string[] = [];
+    for (const file of files) {
+      const raw = JSON.parse(fs.readFileSync(path.join(MOTION_SPEC_DIR, file), 'utf8')) as {
+        muscles?: Array<{ note?: unknown }>;
+      };
+      for (const m of raw.muscles ?? []) {
+        if (typeof m.note === 'string' && m.note.trim()) notes.push(m.note);
+      }
+    }
+    const unique = Array.from(new Set(notes));
+    expect(unique.length).toBeGreaterThanOrEqual(115);
+    expect(Object.keys(MOTION_MUSCLE_NOTE_EN).length).toBe(115);
+
+    for (const note of unique) {
+      const en = motionMuscleNoteEn('en', note);
+      expect(en.trim().length).toBeGreaterThan(0);
+      expect(en).not.toMatch(CYRILLIC_RE);
+      expect(en).not.toBe(note);
+      // RU → исходная строка байт-в-байт.
+      expect(motionMuscleNoteEn('ru', note)).toBe(note);
+    }
+    for (const [ru, en] of Object.entries(MOTION_MUSCLE_NOTE_EN)) {
+      expect(ru).toMatch(CYRILLIC_RE);
+      expect(en.trim().length).toBeGreaterThan(0);
+      expect(en).not.toMatch(CYRILLIC_RE);
+      expect(motionMuscleNoteEn('en', ru)).toBe(en);
+    }
+
+    // Суффикс proposed-пучка из full-body.ts: переводится база + EN-суффикс.
+    const suffixRu = ' · нормированная модельная оценка (proposed-пучок вне MUSCLE_CATALOG; не физиологическая сила)';
+    const suffixEn = ' · normalized model estimate (proposed bundle outside MUSCLE_CATALOG; not a physiological force)';
+    const baseRu = 'глубокая ротация/стабилизация тазобедренного сустава';
+    const baseEn = motionMuscleNoteEn('en', baseRu);
+    expect(baseEn).not.toMatch(CYRILLIC_RE);
+    const proposedEn = motionMuscleNoteEn('en', `${baseRu}${suffixRu}`);
+    expect(proposedEn).toBe(`${baseEn}${suffixEn}`);
+    expect(proposedEn).not.toMatch(CYRILLIC_RE);
+    expect(motionMuscleNoteEn('ru', `${baseRu}${suffixRu}`)).toBe(`${baseRu}${suffixRu}`);
+    expect(motionMuscleNoteEn('en', suffixRu.slice(3))).toBe(suffixEn.slice(3));
+
+    // Неизвестная строка и prototype-ключи → честный RU-fallback (не функция/не undefined).
+    for (const unknown of ['неизвестное примечание', 'constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+      expect(motionMuscleNoteEn('en', unknown)).toBe(unknown);
+    }
+    // Неизвестная база с proposed-суффиксом → исходная строка целиком.
+    const unknownProposed = `неизвестная база${suffixRu}`;
+    expect(motionMuscleNoteEn('en', unknownProposed)).toBe(unknownProposed);
+  });
+
+  it('motionSimulationErrorEn: RU passthrough, EN для русской ошибки валидатора — короткое честное EN, латинская строка как есть', () => {
+    const ruValidator = 'FullBodyMotionSpec невалидна: muscles[0] test: нет такого пучка';
+    expect(motionSimulationErrorEn('ru', ruValidator)).toBe(ruValidator);
+    expect(motionSimulationErrorEn('ru', 'latin error as is')).toBe('latin error as is');
+
+    const enValidator = motionSimulationErrorEn('en', ruValidator);
+    expect(enValidator).toBe('invalid movement specification');
+    expect(enValidator).not.toMatch(CYRILLIC_RE);
+    expect(motionSimulationErrorEn('en', 'FullBodyMotionSpec невалидна')).toBe('invalid movement specification');
+    expect(motionSimulationErrorEn('en', 'какая-то русская ошибка')).toBe('invalid movement specification');
+
+    expect(motionSimulationErrorEn('en', 'curve is empty')).toBe('curve is empty');
+    expect(motionSimulationErrorEn('en', '')).toBe('');
+  });
+
+  it('EN: .bm-note выбранного пучка без кириллицы (existing и proposed с суффиксом), RU-возврат — исходная строка', () => {
+    setLocale('en');
+    const { unmount } = render(<BiomechanicsMotionSim />);
+    // Дефолтный пучок straight-punch — gluteus_maximus_superior (existing): перевод без proposed-суффикса.
+    const gluteNote = rawSpec.muscles.find((m) => m.bundleId === 'gluteus_maximus_superior')?.note ?? '';
+    expect(gluteNote.trim().length).toBeGreaterThan(0);
+    let card = screen.getByTestId('motion-selected-muscle');
+    let note = card.querySelector('.bm-note') as HTMLElement | null;
+    expect(note).not.toBeNull();
+    expect(note!.textContent).not.toMatch(CYRILLIC_RE);
+    expect(note!.textContent).toBe(motionMuscleNoteEn('en', gluteNote));
+    expect(note!.textContent).not.toContain('MUSCLE_CATALOG');
+
+    // proposed-пучок piriformis: перевод базы + EN-суффикс proposed.
+    fireEvent.click(screen.getByTestId('motion-muscle-piriformis'));
+    card = screen.getByTestId('motion-selected-muscle');
+    note = card.querySelector('.bm-note') as HTMLElement | null;
+    expect(note).not.toBeNull();
+    expect(note!.textContent).not.toMatch(CYRILLIC_RE);
+    expect(note!.textContent).toContain('deep hip rotation/stabilization of the hip joint');
+    expect(note!.textContent).toContain(
+      'normalized model estimate (proposed bundle outside MUSCLE_CATALOG; not a physiological force)',
+    );
+
+    // Возврат в RU показывает исходную RU-строку.
+    act(() => setLocale('ru'));
+    note = screen.getByTestId('motion-selected-muscle').querySelector('.bm-note') as HTMLElement | null;
+    expect(note).not.toBeNull();
+    expect(note!.textContent).toContain('глубокая ротация/стабилизация тазобедренного сустава');
+    expect(note!.textContent).toContain(
+      'нормированная модельная оценка (proposed-пучок вне MUSCLE_CATALOG; не физиологическая сила)',
+    );
+    unmount();
+  });
+
+  it('EN: все 5 спек библиотеки без кириллицы в titleEn/фазах/modelNote/phaseLabel/method и note пучков', () => {
+    setLocale('en');
+    const files = fs.readdirSync(MOTION_SPEC_DIR).filter((f) => f.endsWith('.spec.json'));
+    expect(files.length).toBe(5);
+    const { container } = render(<BiomechanicsMotionSim />);
+
+    for (const file of files) {
+      const raw = JSON.parse(fs.readFileSync(path.join(MOTION_SPEC_DIR, file), 'utf8')) as {
+        slug?: string;
+        titleEn?: string;
+        phases?: Array<{ id?: string; labelEn?: string }>;
+        muscles?: Array<{ bundleId?: string; note?: string }>;
+      };
+      expect(typeof raw.slug).toBe('string');
+      expect(typeof raw.titleEn === 'string' && raw.titleEn.trim().length > 0).toBe(true);
+      expect(raw.titleEn).not.toMatch(CYRILLIC_RE);
+      // В спеке все фазы имеют непустой labelEn без кириллицы.
+      expect((raw.phases ?? []).length).toBeGreaterThan(0);
+      for (const p of raw.phases ?? []) {
+        expect(typeof p.labelEn === 'string' && p.labelEn.trim().length > 0).toBe(true);
+        expect(p.labelEn).not.toMatch(CYRILLIC_RE);
+      }
+
+      // Движок: modelNoteEn и phaseLabelEn в каждом кадре; note всех пучков переводятся без кириллицы.
+      const spec = raw as unknown as Parameters<typeof simulateFullBodyCurve>[0];
+      const curve = simulateFullBodyCurve(spec, { stepPct: 5 });
+      expect(curve.frames.length).toBeGreaterThan(0);
+      for (const frame of curve.frames) {
+        expect(String(frame.modelNoteEn ?? '').length).toBeGreaterThan(0);
+        expect(String(frame.modelNoteEn ?? '')).not.toMatch(CYRILLIC_RE);
+        expect(String(frame.phaseLabelEn ?? '').length).toBeGreaterThan(0);
+        expect(String(frame.phaseLabelEn ?? '')).not.toMatch(CYRILLIC_RE);
+        for (const m of frame.muscles) {
+          if (m.note) {
+            const en = motionMuscleNoteEn('en', m.note);
+            expect(en.trim().length).toBeGreaterThan(0);
+            expect(en).not.toMatch(CYRILLIC_RE);
+          }
+        }
+      }
+
+      // UI: переключение на каждую спеку из библиотеки — title/фазы/modelNote/методика/note пучка без RU.
+      fireEvent.click(screen.getByTestId('motion-spec-select'));
+      fireEvent.click(screen.getByTestId(`motion-spec-option-${raw.slug}`));
+      const title = screen.getByTestId('motion-spec-title').textContent ?? '';
+      expect(title).toBe(raw.titleEn);
+      expect(title).not.toMatch(CYRILLIC_RE);
+      expect(screen.getByTestId('motion-phase').textContent ?? '').not.toMatch(CYRILLIC_RE);
+      expect(screen.getByTestId('motion-model-note').textContent ?? '').not.toMatch(CYRILLIC_RE);
+      expect(screen.getByTestId('motion-model-note').textContent ?? '').toContain('Deterministic 3D full-body model');
+      for (const btn of phaseButtons(container)) {
+        expect(btn.textContent ?? '').not.toMatch(CYRILLIC_RE);
+      }
+      expect(screen.getByTestId('motion-panel-method').textContent ?? '').not.toMatch(CYRILLIC_RE);
+      const note = screen.getByTestId('motion-selected-muscle').querySelector('.bm-note') as HTMLElement | null;
+      if (note) {
+        expect(note.textContent ?? '').not.toMatch(CYRILLIC_RE);
+        expect((note.textContent ?? '').trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+});
+
+describe('BiomechanicsMotionSim — ветка simulation.error (RU/EN)', () => {
+  const originalError = 'FullBodyMotionSpec невалидна: тест';
+
+  beforeEach(() => {
+    fullBodySimMock.throwOnSimulate = true;
+    setLocale('ru');
+  });
+  afterEach(() => {
+    fullBodySimMock.throwOnSimulate = false;
+    cleanup();
+    setLocale('ru');
+  });
+
+  it('EN: motion-error показывает английский шаблон и invalid movement specification без кириллицы; RU — прежний текст и исходное сообщение', () => {
+    try {
+      act(() => setLocale('en'));
+      render(<BiomechanicsMotionSim />);
+      const alert = screen.getByTestId('motion-error');
+      expect(alert.getAttribute('role')).toBe('alert');
+      const enText = alert.textContent ?? '';
+      expect(enText).toContain('Failed to build the full-body simulation:');
+      expect(enText).toContain('invalid movement specification');
+      expect(enText).not.toMatch(CYRILLIC_RE);
+      expect(enText).not.toContain('FullBodyMotionSpec невалидна');
+      expect(screen.queryByTestId('motion-empty')).toBeNull();
+
+      act(() => setLocale('ru'));
+      const ruText = screen.getByTestId('motion-error').textContent ?? '';
+      expect(ruText).toContain('Не удалось построить симуляцию полного тела:');
+      expect(ruText).toContain(originalError);
+    } finally {
+      fullBodySimMock.throwOnSimulate = false;
+      act(() => setLocale('ru'));
+    }
+  });
+});
+
+describe('BiomechanicsMotionSim — locale для HQ-сцены BiomechanicsOpenAnatomy3D (регрессия EN)', () => {
+  beforeEach(() => {
+    openAnatomyCapture.enabled = false;
+    openAnatomyCapture.locales = [];
+    setLocale('ru');
+  });
+  afterEach(() => {
+    openAnatomyCapture.enabled = false;
+    openAnatomyCapture.locales = [];
+    cleanup();
+    setLocale('ru');
+  });
+
+  it('RU по умолчанию → locale="ru"; EN → locale="en"; при захвате сцена деградирует в SVG-фолбэк как в jsdom', () => {
+    try {
+      openAnatomyCapture.enabled = true;
+
+      // RU (дефолт): Motion Studio передаёт locale="ru" в HQ-сцену.
+      openAnatomyCapture.locales = [];
+      const ruRender = render(<BiomechanicsMotionSim />);
+      expect(openAnatomyCapture.locales.length).toBeGreaterThan(0);
+      expect(openAnatomyCapture.locales[0]).toBe('ru');
+      expect(openAnatomyCapture.locales.every((l) => l === 'ru')).toBe(true);
+      // onUnavailable из захвата переводит родителя в честный SVG-фолбэк (как реальный jsdom-путь).
+      expect(screen.getByTestId('motion-stage').getAttribute('data-scene')).toBe('svg-fallback');
+      expect(screen.getByTestId('motion-svg')).toBeTruthy();
+      ruRender.unmount();
+      cleanup();
+
+      // EN: тот же компонент получает locale="en".
+      act(() => setLocale('en'));
+      openAnatomyCapture.locales = [];
+      render(<BiomechanicsMotionSim />);
+      expect(openAnatomyCapture.locales.length).toBeGreaterThan(0);
+      expect(openAnatomyCapture.locales[0]).toBe('en');
+      expect(openAnatomyCapture.locales.every((l) => l === 'en')).toBe(true);
+      expect(screen.getByTestId('motion-stage').getAttribute('data-scene')).toBe('svg-fallback');
+      expect(screen.getByTestId('motion-svg')).toBeTruthy();
+    } finally {
+      openAnatomyCapture.enabled = false;
+      openAnatomyCapture.locales = [];
+      act(() => setLocale('ru'));
+    }
   });
 });
