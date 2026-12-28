@@ -37,7 +37,7 @@ import { notifyPlRuntimeSaved } from '../../../core/pl-runtime-events';
 import { muscleLabel } from './bb-labels';
 import { buildPro2Meta } from './bb-hub-export';
 import { localIsoDate } from './diary-shared';
-import { scoreColor as bbScoreColor, BB_VERIFICATION_LABEL_RU } from '../../../engines/bb/bb-scoring.engine';
+import { BB_VERIFICATION_LABEL_RU } from '../../../engines/bb/bb-scoring.engine';
 import { buildBBDiagnosticsReport } from '../../../engines/bb/bb-diagnostics-hub.engine';
 import { buildBBDiagnosticsHtml, buildBBDiagnosticsCsv, downloadHtml, downloadCsv } from '../../../engines/bb/bb-diagnostics-export.engine';
 import { MUSCLE_LABEL_RU } from '../../../engines/volume-landmarks.engine';
@@ -102,6 +102,7 @@ import {
 import { useBbHubProfile } from './hooks/use-bb-hub-profile';
 import { useBbHubLive } from './hooks/use-bb-hub-live';
 import { useBbHubScreening } from './hooks/use-bb-hub-screening';
+import './bb-hub-lab.css';
 
 // Состояние/словари/хранилище — в `bb-hub-state.ts` (волна 3 плана хабов):
 // тип состояния, дефолты, миграции localStorage и RU-подписи движковых id.
@@ -110,10 +111,17 @@ import type { BBState, BBTab } from './bb-hub-state';
 export type { BBState, BBTab } from './bb-hub-state';
 export { pickPlanFromSaved } from './bb-hub-state';
 
-export const BBDiagnosticsHub: React.FC = () => {
+export interface BBDiagnosticsHubProps {
+  /** Стартовая внутренняя вкладка (deep-link из «Студии диагностики»); по умолчанию — «Слабые». */
+  initialTab?: BBTab;
+}
+
+export const BBDiagnosticsHub: React.FC<BBDiagnosticsHubProps> = ({ initialTab }) => {
   // Чтение + миграции хранилища — в `bb-hub-state.ts` (loadBbHubState), правила 1:1.
   const [state, setState] = useState<BBState>(loadBbHubState);
-  const [tab, setTab] = useState<BBTab>('weak');
+  const [tab, setTab] = useState<BBTab>(() =>
+    initialTab && TAB_DEFS.some((t) => t.id === initialTab) ? initialTab : 'weak',
+  );
   const [toast, setToast] = useState<string>('');
   /**
    * Скрининг «пройден» только после реального ввода. Дефолтные OHS-галочки все `true`
@@ -303,7 +311,13 @@ export const BBDiagnosticsHub: React.FC = () => {
     && !state.poseResults.front && !state.poseResults.side
     // Сохранённый план — это уже данные: хаб его аудирует (баланс/стимул/объём).
     && !savedPlan;
-  const sColor = noDataAtAll ? 'var(--text-muted, rgba(248,250,252,0.58))' : bbScoreColor(sLevel);
+  const sColor = noDataAtAll
+    ? 'var(--text-muted, rgba(248,250,252,0.58))'
+    : sLevel === 'critical'
+      ? 'var(--dl-danger, var(--danger))'
+      : sLevel === 'warn'
+        ? 'var(--dl-warn, var(--warning))'
+        : 'var(--dl-ok, var(--success))';
   const sLabel = noDataAtAll ? 'НЕТ ДАННЫХ' : sLevel === 'ok' ? 'ОК' : sLevel === 'warn' ? 'ВНИМАНИЕ' : 'КРИТИЧНО';
   // Фокус внимания: изоляция слабой зоны → внутренний, иначе внешний (нагрузка %1RM — в Анализе силы)
   const mmcAdvice = useMemo(() => {
@@ -1726,50 +1740,65 @@ export const BBDiagnosticsHub: React.FC = () => {
   };
 
   return (
-    <div className="train-bbdiag" data-bb="hub-root" style={{ padding: '6px 6px 12px', color: 'var(--text, #f8fafc)', maxWidth: 860, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div style={{ ...CARD, padding: '12px 12px 10px', margin: 0, background: 'var(--surface-1, #12161d)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-          <div style={{ width: 36, height: 36, borderRadius: 'var(--ath-radius-sm, 10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', color: 'var(--accent, #00e68a)', fontWeight: 900, fontSize: 16 }}>💪</div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--text, #f8fafc)', lineHeight: 1.1 }}>Движения ББ — диагностика</div>
-            <div style={{ fontSize: 10.5, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.35 }}>Скрининг + разбор упражнения + стимул-карта + пропорции. Нагрузка — ⚡ Интеллект, объём — 📐 Объём-хаб, суставы — 🦴 Ортопедия (здесь только ссылки).</div>
+    <div className="train-bbdiag bb-lab" data-bb="hub-root">
+      <header className="dl-hero bb-lab-hero">
+        <div className="dl-hero-top">
+          <div className="dl-hero-icon" aria-hidden="true">💪</div>
+          <div className="dl-hero-copy">
+            <div className="dl-eyebrow">ББ · ДВИЖЕНИЯ И ТЕХНИКА</div>
+            <h3 className="dl-title">Движения ББ — диагностика</h3>
+            <p className="dl-desc">Скрининг + разбор упражнения + стимул-карта + пропорции. Нагрузка — ⚡ Интеллект, объём — 📐 Объём-хаб, суставы — 🦴 Ортопедия (здесь только ссылки).</p>
           </div>
-          <div style={{ textAlign: 'center' }}>
-            <div
-              data-bb="score"
-              data-state={noDataAtAll ? 'nodata' : sLevel}
-              title={noDataAtAll ? 'Данных нет: скрининг не заполнен, замеров и дневника нет — балл не считается' : undefined}
-              style={{ width: 52, height: 52, borderRadius: 26, background: `conic-gradient(${sColor} ${noDataAtAll ? 0 : score}%, rgba(255,255,255,0.06) 0)`, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `2px solid ${noDataAtAll ? 'var(--text-muted, rgba(248,250,252,0.58))' : sColor}`, fontWeight: 900, color: noDataAtAll ? 'var(--text-muted, rgba(248,250,252,0.58))' : 'var(--text, #f8fafc)', fontSize: 14 }}
-            >{noDataAtAll ? '—' : score}</div>
-            <div
-              style={{ fontSize: 10, color: sColor, fontWeight: 700, marginTop: 2 }}
-              title={noDataAtAll
-                ? 'Пока нечего оценивать: сюда должны прийти скрининг, замеры или дневник'
-                : report.score.verificationMissing.length
-                  ? `Не подтверждено: ${report.score.verificationMissing.map(c => BB_VERIFICATION_LABEL_RU[c]).join(', ')}`
-                  : 'Все каналы данных подтверждены'}
-            >{sLabel} · пров. {report.score.verification > 0 ? `${Math.round(report.score.verification * 100)}%` : '—'}</div>
+          <div className="dl-hero-side">
+            <div className="dl-score bb-lab-gauge">
+              <div
+                data-bb="score"
+                data-state={noDataAtAll ? 'nodata' : sLevel}
+                title={noDataAtAll ? 'Данных нет: скрининг не заполнен, замеров и дневника нет — балл не считается' : undefined}
+                className="bb-lab-ring"
+                style={{
+                  background: `conic-gradient(${noDataAtAll ? 'var(--dl-line)' : sColor} ${noDataAtAll ? 0 : score}%, var(--dl-line) 0)`,
+                  borderColor: noDataAtAll ? 'var(--dl-line-strong)' : sColor,
+                  color: noDataAtAll ? 'var(--dl-muted)' : 'var(--dl-fg)',
+                }}
+              >
+                <span className="bb-lab-ring__val">{noDataAtAll ? '—' : score}</span>
+              </div>
+              <div
+                className="dl-score-sub bb-lab-ring__label"
+                style={{ color: noDataAtAll ? 'var(--dl-muted)' : sColor }}
+                title={noDataAtAll
+                  ? 'Пока нечего оценивать: сюда должны прийти скрининг, замеры или дневник'
+                  : report.score.verificationMissing.length
+                    ? `Не подтверждено: ${report.score.verificationMissing.map(c => BB_VERIFICATION_LABEL_RU[c]).join(', ')}`
+                    : 'Все каналы данных подтверждены'}
+              >{sLabel} · пров. {report.score.verification > 0 ? `${Math.round(report.score.verification * 100)}%` : '—'}</div>
+            </div>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 10, marginBottom: 8 }}>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)' }}>Драйвер: {moveDriver.driver === 'none' ? '—' : moveDriver.label}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #f8fafc)' }}>{report.weakMusclesCanonical.length ? ruCount(report.weakMusclesCanonical.length, ['слабая', 'слабые', 'слабых']) : 'баланс'}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: !report.symmetry.tested ? 'var(--surface-2, #181d26)' : report.symmetry.score < 70 ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: !report.symmetry.tested ? 'var(--text-muted, rgba(248,250,252,0.58))' : report.symmetry.score < 70 ? 'var(--danger, #ff4757)' : 'var(--accent, #00e68a)' }}>{report.symmetry.tested ? `Симметрия ${report.symmetry.score}` : 'Симметрия — нет замеров'}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: report.stimulus.noPlan ? 'var(--text-muted, rgba(248,250,252,0.58))' : 'var(--text, #f8fafc)' }}>{report.stimulus.noPlan ? 'Стимул — нет плана' : report.stimulus.scorePenalty ? `Стимул −${report.stimulus.scorePenalty}` : 'Стимул: порядок'}</span>
-          {planAudit && <span style={{ padding: '2px 8px', borderRadius: 20, background: planAudit.avgSfr != null && planAudit.avgSfr < 3.5 ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: planAudit.avgSfr != null && planAudit.avgSfr < 3.5 ? 'var(--danger, #ff4757)' : 'var(--accent, #00e68a)' }}>SFR {planAudit.avgSfr ?? '—'}</span>}
-          {planAudit && <span style={{ padding: '2px 8px', borderRadius: 20, background: planAudit.lengthenedRatio < 0.3 ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: planAudit.lengthenedRatio < 0.3 ? 'var(--danger, #ff4757)' : 'var(--accent, #00e68a)' }}>раст. {(planAudit.lengthenedRatio * 100).toFixed(0)}%</span>}
-          {report.score.floors.length > 0 && <span style={{ padding: '2px 8px', borderRadius: 20, background: 'var(--danger-soft, rgba(255,71,87,0.14))', border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))', color: 'var(--danger, #ff4757)' }}>порог: {report.score.floors[0]}</span>}
+
+        <div className="dl-chips bb-lab-chips" role="group" aria-label="Статус диагностики">
+          <span className="dl-chip">Драйвер: {moveDriver.driver === 'none' ? '—' : moveDriver.label}</span>
+          <span className={`dl-chip${report.weakMusclesCanonical.length ? ' dl-chip--accent' : ''}`}>{report.weakMusclesCanonical.length ? ruCount(report.weakMusclesCanonical.length, ['слабая', 'слабые', 'слабых']) : 'баланс'}</span>
+          <span className={`dl-chip${!report.symmetry.tested ? '' : report.symmetry.score < 70 ? ' dl-chip--danger' : ' dl-chip--accent'}`}>{report.symmetry.tested ? `Симметрия ${report.symmetry.score}` : 'Симметрия — нет замеров'}</span>
+          <span className={`dl-chip${report.stimulus.noPlan ? '' : report.stimulus.scorePenalty ? ' dl-chip--warn' : ' dl-chip--accent'}`}>{report.stimulus.noPlan ? 'Стимул — нет плана' : report.stimulus.scorePenalty ? `Стимул −${report.stimulus.scorePenalty}` : 'Стимул: порядок'}</span>
+          {planAudit && <span className={`dl-chip${planAudit.avgSfr != null && planAudit.avgSfr < 3.5 ? ' dl-chip--danger' : ' dl-chip--accent'}`}>SFR {planAudit.avgSfr ?? '—'}</span>}
+          {planAudit && <span className={`dl-chip${planAudit.lengthenedRatio < 0.3 ? ' dl-chip--danger' : ' dl-chip--accent'}`}>раст. {(planAudit.lengthenedRatio * 100).toFixed(0)}%</span>}
+          {report.score.floors.length > 0 && <span className="dl-chip dl-chip--danger">порог: {report.score.floors[0]}</span>}
         </div>
-        <div style={{ fontSize: 10, color: 'var(--text, #f8fafc)', background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 10, padding: '8px 10px', lineHeight: 1.45 }}>
-          Выбери слабые зоны + упражнение → разбор 12 признаков + «как дать в мышцу» → изменение эффекта. Кнопка <b style={{ color: 'var(--accent, #00e68a)' }}>«Применить в ББ-авто»</b> отправит зоны + технику/темп/замену в конструктор (стимул + растянутая позиция + рисунок движения).
+
+        <div className="dl-callout bb-lab-howto">
+          Выбери слабые зоны + упражнение → разбор 12 признаков + «как дать в мышцу» → изменение эффекта. Кнопка <b>«Применить в ББ-авто»</b> отправит зоны + технику/темп/замену в конструктор (стимул + растянутая позиция + рисунок движения).
         </div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, fontSize: 10 }}>
-          <span style={{ padding: '4px 8px', borderRadius: 999, background: enteredMeasures.length >= 3 ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--warn-soft, rgba(255,165,2,0.14))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: enteredMeasures.length >= 3 ? 'var(--accent, #00e68a)' : 'var(--warning, #ffa502)' }}>1.Замеры {enteredMeasures.length >= 3 ? '✓' : '→ Пропорции'}</span>
-          <span style={{ padding: '4px 8px', borderRadius: 999, background: diarySessions.length >= 4 ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--warn-soft, rgba(255,165,2,0.14))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: diarySessions.length >= 4 ? 'var(--accent, #00e68a)' : 'var(--warning, #ffa502)' }}>2.Дневник/план {diarySessions.length >= 4 ? `✓ ${diarySessions.length}` : '→ введи тренировки'}</span>
-          <span style={{ padding: '4px 8px', borderRadius: 999, background: report.weakZonesGranular.length ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: report.weakZonesGranular.length ? 'var(--accent, #00e68a)' : 'var(--text, #fff)' }}>3.Коррекция {report.weakZonesGranular.length ? `→ ${report.weakZonesGranular.map(weakRu).join(', ')}` : '— выбери зону'}</span>
+
+        <div className="dl-chips bb-lab-steps" role="group" aria-label="Этапы данных">
+          <span className={`dl-chip${enteredMeasures.length >= 3 ? ' dl-chip--accent' : ' dl-chip--warn'}`}>1.Замеры {enteredMeasures.length >= 3 ? '✓' : '→ Пропорции'}</span>
+          <span className={`dl-chip${diarySessions.length >= 4 ? ' dl-chip--accent' : ' dl-chip--warn'}`}>2.Дневник/план {diarySessions.length >= 4 ? `✓ ${diarySessions.length}` : '→ введи тренировки'}</span>
+          <span className={`dl-chip${report.weakZonesGranular.length ? ' dl-chip--accent' : ''}`}>3.Коррекция {report.weakZonesGranular.length ? `→ ${report.weakZonesGranular.map(weakRu).join(', ')}` : '— выбери зону'}</span>
         </div>
-        {toast && <div style={{ marginTop: 8, padding: '6px 10px', borderRadius: 8, background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))', color: 'var(--accent, #00e68a)', fontSize: 11 }}>{toast}</div>}
-      </div>
+
+        {toast && <div className="dl-callout dl-callout--accent bb-lab-toast" role="status" aria-live="polite">{toast}</div>}
+      </header>
 
       <BbNextActionsCard
         actions={nextActions.actions}
@@ -1778,193 +1807,209 @@ export const BBDiagnosticsHub: React.FC = () => {
         onGoTab={(id) => setTab(id as BBTab)}
       />
 
-      <div style={{ ...CARD, padding: 10, margin: 0 }} data-bb="tabs-card">
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }} data-bb="tabs-row">
-          {TAB_DEFS.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id as any)} aria-pressed={tab === t.id} data-bb="tab" data-active={tab === t.id ? '1' : '0'} style={{ minHeight: 44, padding: '8px 12px', borderRadius: 999, border: '1px solid', borderColor: tab === t.id ? 'var(--accent, #00e68a)' : 'var(--border-subtle, rgba(255,255,255,0.08))', background: tab === t.id ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', color: tab === t.id ? 'var(--accent, #00e68a)' : 'var(--text, #f8fafc)', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>
-              {t.icon} {t.label}
-            </button>
-          ))}
-          <button onClick={applyToConstructor} data-bb="apply-top" style={{ marginLeft: 'auto', minHeight: 44, padding: '10px 14px', borderRadius: 10, background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))', color: 'var(--accent-contrast, #06281c)', border: '1px solid transparent', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>→ В ББ-авто</button>
+      <div className="dl-panel bb-lab-workbench" data-bb="tabs-card">
+        <div className="bb-lab-tabbar">
+          <div className="dl-tabs bb-lab-tabs" data-bb="tabs-row">
+            {TAB_DEFS.map(t => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id as any)}
+                aria-pressed={tab === t.id}
+                data-bb="tab"
+                data-active={tab === t.id ? '1' : '0'}
+                className={`dl-tab${tab === t.id ? ' is-active' : ''}`}
+              >
+                {t.icon} {t.label}
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={applyToConstructor} data-bb="apply-top" className="dl-btn dl-btn--primary bb-lab-apply-top">→ В ББ-авто</button>
         </div>
 
-        {tab === 'weak' && (
-          <BbWeakTab
-            state={state}
-            setState={setState}
-            toggleWeak={toggleWeak}
-            bbPlan={bbPlan}
-            canonicalMuscle={canonicalMuscle}
-            chipStyle={chipStyle}
-            corrBlockLines={corrBlockLines}
-            corrDoseFlags={corrDoseFlags}
-            corrInPlanDropped={corrInPlanDropped}
-            correctiveDose={correctiveDose}
-            correctiveLoadFactor={correctiveLoadFactor}
-            correctiveTopByZone={correctiveTopByZone}
-            correctiveWeightHint={correctiveWeightHint}
-            diarySessions={diarySessions}
-            e1rmTrend={e1rmTrend}
-            handleAnnualApply={handleAnnualApply}
-            handleInjectToPlan={handleInjectToPlan}
-            handleRestoreSnapshot={handleRestoreSnapshot}
-            handleRollbackInject={handleRollbackInject}
-            handleSpecIcs={handleSpecIcs}
-            hasInjectPrev={hasInjectPrev}
-            headCoverage={headCoverage}
-            lastWeakHeads={lastWeakHeads}
-            lrDirection={lrDirection}
-            lrVerdicts={lrVerdicts}
-            mmcAdvice={mmcAdvice}
-            planHistory={planHistory}
-            profileWorkMax={profileWorkMax}
-            readiness={readiness}
-            redFlags={redFlags}
-            report={report}
-            returnActive={returnActive}
-            returnCriteria={returnCriteria}
-            returnToPlan={returnToPlan}
-            top3ByZone={top3ByZone}
-            weakCauses={weakCauses}
-            weakRu={weakRu}
-            GRANULAR_OPTS={GRANULAR_OPTS}
-            MUSCLE_LABEL_RU={MUSCLE_LABEL_RU}
-            LR_PHASE_ASYM_NOTE={LR_PHASE_ASYM_NOTE}
-          />
-        )}
+        <div className="bb-lab-body" data-tab={tab}>
+          {tab === 'weak' && (
+            <BbWeakTab
+              state={state}
+              setState={setState}
+              toggleWeak={toggleWeak}
+              bbPlan={bbPlan}
+              canonicalMuscle={canonicalMuscle}
+              chipStyle={chipStyle}
+              corrBlockLines={corrBlockLines}
+              corrDoseFlags={corrDoseFlags}
+              corrInPlanDropped={corrInPlanDropped}
+              correctiveDose={correctiveDose}
+              correctiveLoadFactor={correctiveLoadFactor}
+              correctiveTopByZone={correctiveTopByZone}
+              correctiveWeightHint={correctiveWeightHint}
+              diarySessions={diarySessions}
+              e1rmTrend={e1rmTrend}
+              handleAnnualApply={handleAnnualApply}
+              handleInjectToPlan={handleInjectToPlan}
+              handleRestoreSnapshot={handleRestoreSnapshot}
+              handleRollbackInject={handleRollbackInject}
+              handleSpecIcs={handleSpecIcs}
+              hasInjectPrev={hasInjectPrev}
+              headCoverage={headCoverage}
+              lastWeakHeads={lastWeakHeads}
+              lrDirection={lrDirection}
+              lrVerdicts={lrVerdicts}
+              mmcAdvice={mmcAdvice}
+              planHistory={planHistory}
+              profileWorkMax={profileWorkMax}
+              readiness={readiness}
+              redFlags={redFlags}
+              report={report}
+              returnActive={returnActive}
+              returnCriteria={returnCriteria}
+              returnToPlan={returnToPlan}
+              top3ByZone={top3ByZone}
+              weakCauses={weakCauses}
+              weakRu={weakRu}
+              GRANULAR_OPTS={GRANULAR_OPTS}
+              MUSCLE_LABEL_RU={MUSCLE_LABEL_RU}
+              LR_PHASE_ASYM_NOTE={LR_PHASE_ASYM_NOTE}
+            />
+          )}
 
-        {tab === 'symmetry' && (
-          <BbSymmetryTab
-            state={state}
-            setState={setState}
-            symmetry={report.symmetry}
-            mcCallum={mcCallum}
-            triadDev={triadDev}
-            measureHist={measureHist}
-            takeMeasureSnapshot={takeMeasureSnapshot}
-            measNum={measNum}
-            circRu={circRu}
-          />
-        )}
+          {tab === 'symmetry' && (
+            <BbSymmetryTab
+              state={state}
+              setState={setState}
+              symmetry={report.symmetry}
+              mcCallum={mcCallum}
+              triadDev={triadDev}
+              measureHist={measureHist}
+              takeMeasureSnapshot={takeMeasureSnapshot}
+              measNum={measNum}
+              circRu={circRu}
+            />
+          )}
 
-        {tab === 'exercise' && (
-          <BbExerciseTab
-            state={state}
-            setState={setState}
-            weakRu={weakRu}
-            LVP_LIFTS={LVP_LIFTS}
-            MUSCLE_LABEL_RU={MUSCLE_LABEL_RU}
-            asymMax={asymMax}
-            bbPlan={bbPlan}
-            buildExerciseInstructions={buildExerciseInstructions}
-            calcExerciseEffect={calcExerciseEffect}
-            clearLvp={clearLvp}
-            exPicker={exPicker}
-            exQuery={exQuery}
-            exerciseEffectScore={exerciseEffectScore}
-            exerciseLibrary={exerciseLibrary}
-            flagRu={flagRu}
-            handleApplyExerciseCorrection={handleApplyExerciseCorrection}
-            headsHitOf={headsHitOf}
-            libWeakHeads={libWeakHeads}
-            lvpLift={lvpLift}
-            lvpProfile={lvpProfile}
-            lvpSaved={lvpSaved}
-            lvpText={lvpText}
-            lvpWorkingRange={lvpWorkingRange}
-            planAudit={planAudit}
-            profileRu={profileRu}
-            report={report}
-            runLvp={runLvp}
-            selectWorstExercise={selectWorstExercise}
-            selectedCorrections={selectedCorrections}
-            selectedDiagnosis={selectedDiagnosis}
-            selectedExRaw={selectedExRaw}
-            selectedProf={selectedProf}
-            setExQuery={setExQuery}
-            setLvpLift={setLvpLift}
-            setLvpText={setLvpText}
-            simulateCorrection={simulateCorrection}
-            weakListRu={weakListRu}
-          />
-        )}
+          {tab === 'exercise' && (
+            <BbExerciseTab
+              state={state}
+              setState={setState}
+              weakRu={weakRu}
+              LVP_LIFTS={LVP_LIFTS}
+              MUSCLE_LABEL_RU={MUSCLE_LABEL_RU}
+              asymMax={asymMax}
+              bbPlan={bbPlan}
+              buildExerciseInstructions={buildExerciseInstructions}
+              calcExerciseEffect={calcExerciseEffect}
+              clearLvp={clearLvp}
+              exPicker={exPicker}
+              exQuery={exQuery}
+              exerciseEffectScore={exerciseEffectScore}
+              exerciseLibrary={exerciseLibrary}
+              flagRu={flagRu}
+              handleApplyExerciseCorrection={handleApplyExerciseCorrection}
+              headsHitOf={headsHitOf}
+              libWeakHeads={libWeakHeads}
+              lvpLift={lvpLift}
+              lvpProfile={lvpProfile}
+              lvpSaved={lvpSaved}
+              lvpText={lvpText}
+              lvpWorkingRange={lvpWorkingRange}
+              planAudit={planAudit}
+              profileRu={profileRu}
+              report={report}
+              runLvp={runLvp}
+              selectWorstExercise={selectWorstExercise}
+              selectedCorrections={selectedCorrections}
+              selectedDiagnosis={selectedDiagnosis}
+              selectedExRaw={selectedExRaw}
+              selectedProf={selectedProf}
+              setExQuery={setExQuery}
+              setLvpLift={setLvpLift}
+              setLvpText={setLvpText}
+              simulateCorrection={simulateCorrection}
+              weakListRu={weakListRu}
+            />
+          )}
 
-        {tab === 'stimulus' && (
-          <BbStimulusTab report={report} planAudit={planAudit} balance={balance} muscleLabelRu={MUSCLE_LABEL_RU} />
-        )}
+          {tab === 'stimulus' && (
+            <BbStimulusTab report={report} planAudit={planAudit} balance={balance} muscleLabelRu={MUSCLE_LABEL_RU} />
+          )}
 
-        {tab === 'volume' && (
-          <BbVolumeTab panel={vrPanel} effect={corrEffect} level={level} zoneLabel={weakRu} onGoScreen={goToScreen} />
-        )}
+          {tab === 'volume' && (
+            <BbVolumeTab panel={vrPanel} effect={corrEffect} level={level} zoneLabel={weakRu} onGoScreen={goToScreen} />
+          )}
 
-        {tab === 'screening' && (
-          <BbScreeningTab
-            state={state}
-            setState={setState}
-            setToast={setToast}
-            touchScreen={touchScreen}
-            ohs={ohs}
-            moveDriver={moveDriver}
-            singleLeg={singleLeg}
-            shoulderV={shoulderV}
-            rotV={rotV}
-            hingeV={hingeV}
-            loadedV={loadedV}
-            loadedHingeV={loadedHingeV}
-            ybtV={ybtV}
-            asymText={asymText}
-            driverSubs={driverSubs}
-            benchV={benchV}
-            painMon={painMon}
-            painJointTendon={painJointTendon}
-            nheV={nheV}
-            adductorV={adductorV}
-            erIrV={erIrV}
-            screenPriority={screenPriority}
-            screenHist={screenHist}
-            setScreenHist={setScreenHist}
-            screenCodes={screenCodes}
-            screenDelta={screenDelta}
-            teenGate={teenGate}
-            applyMobilityToProfile={applyMobilityToProfile}
-            trackedRu={trackedRu}
-            orthoSummary={orthoSummary}
-            orthoPrehab={orthoPrehab}
-            onGoOrtho={() => goToScreen('joints_ortho')}
-          />
-        )}
+          {tab === 'screening' && (
+            <BbScreeningTab
+              state={state}
+              setState={setState}
+              setToast={setToast}
+              touchScreen={touchScreen}
+              ohs={ohs}
+              moveDriver={moveDriver}
+              singleLeg={singleLeg}
+              shoulderV={shoulderV}
+              rotV={rotV}
+              hingeV={hingeV}
+              loadedV={loadedV}
+              loadedHingeV={loadedHingeV}
+              ybtV={ybtV}
+              asymText={asymText}
+              driverSubs={driverSubs}
+              benchV={benchV}
+              painMon={painMon}
+              painJointTendon={painJointTendon}
+              nheV={nheV}
+              adductorV={adductorV}
+              erIrV={erIrV}
+              screenPriority={screenPriority}
+              screenHist={screenHist}
+              setScreenHist={setScreenHist}
+              screenCodes={screenCodes}
+              screenDelta={screenDelta}
+              teenGate={teenGate}
+              applyMobilityToProfile={applyMobilityToProfile}
+              trackedRu={trackedRu}
+              orthoSummary={orthoSummary}
+              orthoPrehab={orthoPrehab}
+              onGoOrtho={() => goToScreen('joints_ortho')}
+            />
+          )}
+        </div>
       </div>
 
-      <div style={{ ...CARD, padding: 10, margin: 0, background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))' }} data-bb="footer">
-        <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginBottom: 6 }}>Выбрано: {weakListRu(report.weakZonesGranular) || '— баланс'} · оценка {noDataAtAll ? '—' : score} · пров. {report.score.verification > 0 ? `${Math.round(report.score.verification * 100)}%` : '—'} {report.score.floors.join(' · ')}</div>
-        <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginBottom: 6 }}>{report.findings.slice(0, 3).join(' · ') || '—'}</div>
-        {/* BB-D-39: тренд балла к предыдущему замеру (честно: без второго замера — «мало данных»). */}
-        <div data-bb="diag-history" style={{ fontSize: 10, color: diagTrend.delta == null ? 'var(--text-muted, rgba(248,250,252,0.58))' : diagTrend.delta > 0 ? 'var(--accent, #00e68a)' : diagTrend.delta < 0 ? 'var(--danger, #ff4757)' : 'var(--text-muted, rgba(248,250,252,0.58))', lineHeight: 1.5, marginBottom: 6 }}>
-          {diagTrend.text}
+      <footer className="dl-panel bb-lab-footer" data-bb="footer">
+        <div className="bb-lab-footer__head">
+          <div className="bb-lab-footer__summary">Выбрано: {weakListRu(report.weakZonesGranular) || '— баланс'} · оценка {noDataAtAll ? '—' : score} · пров. {report.score.verification > 0 ? `${Math.round(report.score.verification * 100)}%` : '—'} {report.score.floors.join(' · ')}</div>
+          <div className="bb-lab-footer__findings">{report.findings.slice(0, 3).join(' · ') || '—'}</div>
         </div>
+        {/* BB-D-39: тренд балла к предыдущему замеру (честно: без второго замера — «мало данных»). */}
+        <div
+          data-bb="diag-history"
+          data-trend={diagTrend.delta == null || diagTrend.delta === 0 ? 'flat' : diagTrend.delta > 0 ? 'up' : 'down'}
+          className="dl-callout bb-lab-history"
+        >{diagTrend.text}</div>
         {/* AUDIT 2026-11 (BB-D-38): ориентиры по возрасту/полу считались, но не показывались. */}
         {(teenNoteText || (femaleNotesShort && femaleNotesShort.length > 0)) && (
-          <div data-bb="sex-age-notes" style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', lineHeight: 1.5, marginBottom: 6 }}>
+          <div data-bb="sex-age-notes" className="dl-callout bb-lab-notes">
             {teenNoteText ? `🧒 ${teenNoteText}` : ''}
             {teenNoteText && femaleNotesShort && femaleNotesShort.length ? ' · ' : ''}
             {femaleNotesShort && femaleNotesShort.length ? `♀ ${femaleNotesShort.join(' · ')}` : ''}
           </div>
         )}
-        {sLevel === 'critical' && <div style={{ fontSize: 11, color: 'var(--danger, #ff4757)', background: 'var(--danger-soft, rgba(255,71,87,0.14))', border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))', borderRadius: 8, padding: '8px 10px', marginBottom: 6 }}>⚠️ Критично — урезание предельного объёма и коррекция до пика. Проверь присед-тест + объём.</div>}
+        {sLevel === 'critical' && <div className="dl-callout dl-callout--danger bb-lab-critical">⚠️ Критично — урезание предельного объёма и коррекция до пика. Проверь присед-тест + объём.</div>}
         {specBlock && (
-          <div style={{ marginBottom: 6, padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--surface-2, #181d26)', fontSize: 11, lineHeight: 1.5 }} data-bb="spec-block">
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4, flexWrap: 'wrap' }}>
-              <b style={{ color: 'var(--text, #fff)' }}>Спец-блок {specBlock.lengthWeeks} нед: {report.weakZonesGranular.map(weakRu).join(', ')}</b>
-              <span style={{ marginLeft: 'auto', minWidth: 150, flex: '0 1 170px' }}><BbNum label="Длина блока, нед (4–6)" value={state.specWeeks} onChange={(v) => setState(s => ({ ...s, specWeeks: v }))} placeholder="6" step={1} /></span>
-              <button onClick={() => setState(s => ({ ...s, showSpecBlock: !s.showSpecBlock }))} data-bb="spec-toggle" style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'var(--border-subtle, rgba(255,255,255,0.08))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #fff)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{state.showSpecBlock ? 'Скрыть' : 'Недели'}</button>
+          <div className="dl-card bb-lab-spec" data-bb="spec-block">
+            <div className="bb-lab-spec__head">
+              <b>Спец-блок {specBlock.lengthWeeks} нед: {report.weakZonesGranular.map(weakRu).join(', ')}</b>
+              <span className="bb-lab-spec__len"><BbNum label="Длина блока, нед (4–6)" value={state.specWeeks} onChange={(v) => setState(s => ({ ...s, specWeeks: v }))} placeholder="6" step={1} /></span>
+              <button type="button" onClick={() => setState(s => ({ ...s, showSpecBlock: !s.showSpecBlock }))} data-bb="spec-toggle" className="dl-btn bb-lab-spec__toggle">{state.showSpecBlock ? 'Скрыть' : 'Недели'}</button>
             </div>
-            <div style={{ color: 'var(--text, #fff)' }}>{specBlock.rationale.join(' · ')}</div>
-            {state.showSpecBlock && <div style={{ marginTop: 4, color: 'var(--text, #fff)' }}>{specBlock.weeks.slice(0, 8).map((w) => `Н${w.week}: ${Object.entries(w.targetSets).map(([k, v]) => `${MUSCLE_LABEL_RU[k] || k} ${v}`).join(', ')} ×${Object.entries(w.frequency).map(([, f]) => `${f}`).join('/')}/нед`).join(' · ')}</div>}
+            <div className="bb-lab-spec__why">{specBlock.rationale.join(' · ')}</div>
+            {state.showSpecBlock && <div className="bb-lab-spec__weeks">{specBlock.weeks.slice(0, 8).map((w) => `Н${w.week}: ${Object.entries(w.targetSets).map(([k, v]) => `${MUSCLE_LABEL_RU[k] || k} ${v}`).join(', ')} ×${Object.entries(w.frequency).map(([, f]) => `${f}`).join('/')}/нед`).join(' · ')}</div>}
           </div>
         )}
         {/* ROUND-10: превью моста — что реально уедет в конструктор (паритет с ТА/стронг/арм) */}
-        <div style={{ marginBottom: 6, padding: '8px 10px', borderRadius: 10, background: 'var(--info-soft, rgba(56,189,248,0.14))', border: '1px solid var(--info-soft, rgba(56,189,248,0.14))', fontSize: 11, lineHeight: 1.5 }} data-bb="bridge-preview">
-          <b style={{ color: 'var(--info, #38bdf8)' }}>📦 Что уедет в конструктор</b>
+        <div className="dl-card bb-lab-bridge" data-bb="bridge-preview">
+          <b className="bb-lab-bridge__title">📦 Что уедет в конструктор</b>
           {(() => {
             try {
               const lines: string[] = [];
@@ -1985,19 +2030,19 @@ export const BBDiagnosticsHub: React.FC = () => {
               if (corrBlockLines) lines.push(`Блок: ${corrBlockLines.block.summary}`);
               if (specBlock) lines.push(`Спец-блок: ${specBlock.lengthWeeks} нед, доноры ${specBlock.donors.map(weakRu).join(', ') || '—'}`);
               if (lrDirection?.length) lines.push(`Перекос: ${lrDirection.map((d) => String(d.text)).join(' · ')}`);
-              if (!lines.length) return <div style={{ color: 'var(--text, #fff)' }} data-bb="bridge-empty">Нечего отправлять — нет слабых зон/причин (баланс).</div>;
-              return <div style={{ color: 'var(--text, #fff)' }}>{lines.map((l, i) => <div key={i}>{l}</div>)}</div>;
+              if (!lines.length) return <div className="bb-lab-bridge__body" data-bb="bridge-empty">Нечего отправлять — нет слабых зон/причин (баланс).</div>;
+              return <div className="bb-lab-bridge__body">{lines.map((l, i) => <div key={i}>{l}</div>)}</div>;
             } catch { return null; }
           })()}
         </div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} data-bb="export-row">
-          <button onClick={applyToConstructor} data-bb="apply-bottom" style={{ flex: '2 1 200px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))', color: 'var(--accent-contrast, #06281c)', border: '1px solid transparent', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}>→ Применить в ББ-авто ({report.weakZonesGranular.map(weakRu).join(', ') || 'баланс'})</button>
-          <button onClick={handleExport} data-bb="export-html" style={{ flex: '1 1 120px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'var(--border-subtle, rgba(255,255,255,0.08))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>⤓ HTML</button>
-          <button onClick={handleExportPrint} data-bb="export-print" style={{ flex: '1 1 120px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'var(--border-subtle, rgba(255,255,255,0.08))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>🖨 Печать</button>
-          <button onClick={handleExportCsv} data-bb="export-csv" style={{ flex: '1 1 120px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'var(--border-subtle, rgba(255,255,255,0.08))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>📊 Таблица</button>
+        <div className="bb-lab-actions" data-bb="export-row">
+          <button type="button" onClick={applyToConstructor} data-bb="apply-bottom" className="dl-btn dl-btn--primary bb-lab-apply-bottom">→ Применить в ББ-авто ({report.weakZonesGranular.map(weakRu).join(', ') || 'баланс'})</button>
+          <button type="button" onClick={handleExport} data-bb="export-html" className="dl-btn bb-lab-export">⤓ HTML</button>
+          <button type="button" onClick={handleExportPrint} data-bb="export-print" className="dl-btn bb-lab-export">🖨 Печать</button>
+          <button type="button" onClick={handleExportCsv} data-bb="export-csv" className="dl-btn bb-lab-export">📊 Таблица</button>
         </div>
-        <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginTop: 6 }}>Объём: <b>📐 Объём-хаб</b> · Нагрузка: <b>⚡ Интеллект</b> · Суставы: <b>🦴 Суставы и ортопедия</b> · Сила: <b>🏋️ Анализ силы</b> — без дублей, только чтение.</div>
-      </div>
+        <div className="bb-lab-footer__note">Объём: <b>📐 Объём-хаб</b> · Нагрузка: <b>⚡ Интеллект</b> · Суставы: <b>🦴 Суставы и ортопедия</b> · Сила: <b>🏋️ Анализ силы</b> — без дублей, только чтение.</div>
+      </footer>
     </div>
   );
 };

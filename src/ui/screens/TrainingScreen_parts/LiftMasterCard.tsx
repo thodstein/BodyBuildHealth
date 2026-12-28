@@ -61,14 +61,24 @@ import { RIRCalibrationCard } from './RIRCalibrationCard';
 import MesoCorrectionCard from './MesoCorrectionCard';
 import type { TrainingProfile } from './training-profile';
 
-const ACCENT = '#00e68a';
-const DIM = '#ffffff';
+const ACCENT = 'var(--dl-accent, var(--accent))';
+const DIM = 'var(--dl-muted, var(--text-muted))';
+const FG = 'var(--dl-fg, var(--text))';
+const LINE = 'var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))';
+const PANEL = 'var(--dl-panel, var(--card-bg))';
+const PANEL2 = 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))';
+const ACCENT_SOFT = 'var(--dl-accent-soft, var(--accent-dim))';
+const ACCENT_LINE = 'var(--dl-accent-line, var(--accent-line))';
 
 const CARD: React.CSSProperties = {
-  padding: 12, borderRadius: 10, background: 'rgba(24,24,27,0.45)',
-  border: '1px solid rgba(255,255,255,0.08)', marginTop: 8,
+  padding: 12, borderRadius: 12, background: PANEL,
+  border: `1px solid ${LINE}`, marginTop: 8,
 };
-const btn: React.CSSProperties = { padding: '10px 12px', borderRadius: 7, cursor: 'pointer', fontSize: 11, fontWeight: 700, minHeight: 44 };
+const btn: React.CSSProperties = { padding: '10px 12px', borderRadius: 10, cursor: 'pointer', fontSize: 11, fontWeight: 700, minHeight: 44 };
+const LM_BTN_BASE: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, padding: '9px 13px', borderRadius: 12, cursor: 'pointer', fontSize: 11.5, fontWeight: 800, lineHeight: 1.2, textAlign: 'center' };
+const LM_BTN_SOFT: React.CSSProperties = { ...LM_BTN_BASE, border: `1px solid ${ACCENT_LINE}`, background: ACCENT_SOFT, color: ACCENT };
+const LM_BTN_GHOST: React.CSSProperties = { ...LM_BTN_BASE, border: `1px solid ${LINE}`, background: 'transparent', color: DIM };
+const LM_BTN_PLAIN: React.CSSProperties = { ...LM_BTN_BASE, border: `1px solid ${LINE}`, background: PANEL2, color: FG };
 
 // Точечные BB-упражнения секции «Слабые мышцы»: 12 изолятов по головкам (bb_*)
 // + 8 ПЛ-спецдвижений. Экспортировано для теста: каждый id обязан существовать
@@ -83,34 +93,34 @@ export const BB_GRANULAR_GROUPS: { id: string; label: string }[] = [
   {id:'squat_tempo', label:'Темповой присед'}, {id:'front_squat', label:'Фронтальный присед'},
   {id:'good_morning', label:'Гудморнинг (наклоны)'}, {id:'pl_bench_pause', label:'Жим с паузой (старт)'},
 ];
-// ── красивые сворачиваемые заголовки-карточки ──
-const collapsibleCard = (accent: string): React.CSSProperties => ({
-  ...CARD, padding: 0, overflow: 'hidden', borderLeft: `3px solid ${accent}`, borderRadius: 12,
+// ── сворачиваемые секции-«приборные панели» Blackline Lab ──
+const collapsibleCard = (_accent: string): React.CSSProperties => ({
+  padding: 0, overflow: 'hidden', borderRadius: 'var(--dl-radius, 12px)', marginTop: 8, scrollMarginTop: 64,
+  background: PANEL, border: `1px solid ${LINE}`,
 } as React.CSSProperties);
-const headerBtnStyle = (accent: string, isCollapsed: boolean): React.CSSProperties => ({
-  width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-  padding: '11px 12px', cursor: 'pointer', border: 'none', textAlign: 'left' as const,
+const headerBtnStyle = (_accent: string, isCollapsed: boolean): React.CSSProperties => ({
+  width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+  minHeight: 54, padding: '10px 12px', cursor: 'pointer', border: 'none', textAlign: 'left' as const,
   /* Шапка секции — обычный в потоке (раньше была sticky top:0 и наезжала на контент). */
   position: 'static',
-  background: isCollapsed
-    ? `linear-gradient(135deg, ${accent}14, rgba(255,255,255,0.02))`
-    : `linear-gradient(135deg, ${accent}22, ${accent}0F)`,
-  borderBottom: isCollapsed ? 'none' : `1px solid ${accent}22`,
-  transition: 'all 0.2s ease',
+  background: 'transparent',
+  borderBottom: isCollapsed ? 'none' : `1px solid ${LINE}`,
+  color: FG,
+  transition: 'background-color 0.15s ease',
 } as React.CSSProperties);
 
 const CATEGORY_COLOR: Record<LimiterCategory, { color: string; bg: string }> = {
-  speed_strength: { color: '#fbbf24', bg: 'rgba(251,191,36,0.12)' },
-  partial_amplitude: { color: '#60a5fa', bg: 'rgba(96,165,250,0.12)' },
+  speed_strength: { color: 'var(--dl-warn, var(--warning))', bg: 'rgba(251,191,36,0.12)' },
+  partial_amplitude: { color: 'var(--dl-accent, var(--accent))', bg: 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' },
   stabilization: { color: '#f97316', bg: 'rgba(249,115,22,0.12)' },
-  contraction_mode: { color: '#f472b6', bg: 'rgba(244,114,182,0.12)' },
-  limiter_hypertrophy: { color: '#4ade80', bg: 'rgba(74,222,128,0.12)' },
-  anthropometry: { color: '#a78bfa', bg: 'rgba(167,139,250,0.12)' },
-  start_specific: { color: '#22d3ee', bg: 'rgba(34,211,238,0.12)' },
-  grip_stiffness: { color: '#fb7185', bg: 'rgba(251,113,133,0.12)' },
-  coordination: { color: '#34d399', bg: 'rgba(52,211,153,0.12)' },
-  endurance_profile: { color: '#c084fc', bg: 'rgba(192,132,252,0.12)' },
-  technique_geometry: { color: '#38bdf8', bg: 'rgba(56,189,248,0.12)' },
+  contraction_mode: { color: 'var(--dl-accent, var(--accent))', bg: 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' },
+  limiter_hypertrophy: { color: 'var(--dl-ok, var(--success))', bg: 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' },
+  anthropometry: { color: 'var(--dl-accent, var(--accent))', bg: 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' },
+  start_specific: { color: 'var(--dl-accent, var(--accent))', bg: 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' },
+  grip_stiffness: { color: 'var(--dl-danger, var(--danger))', bg: 'rgba(251,113,133,0.12)' },
+  coordination: { color: 'var(--dl-ok, var(--success))', bg: 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' },
+  endurance_profile: { color: 'var(--dl-accent, var(--accent))', bg: 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' },
+  technique_geometry: { color: 'var(--dl-accent, var(--accent))', bg: 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' },
 };
 
 const LIFT_RU: Record<Lift, string> = {
@@ -736,15 +746,15 @@ const protocolText = (p: { sets:number; reps:number; pct:number; rir:number; tem
 };
 
 const ExerciseRow: React.FC<{ item: LimiterExerciseItem | any; selected:boolean; onToggle:()=>void; onAdd:()=>void; tag?:string }> = ({ item, selected, onToggle, onAdd, tag }) => (
-  <div style={{ display:'flex', alignItems:'center', gap:6, padding:'5px 6px', marginTop:3, borderRadius:6, background: selected?'rgba(0,230,138,0.1)':'rgba(255,255,255,0.02)', border: selected?'1px solid rgba(0,230,138,0.35)':'1px solid rgba(255,255,255,0.05)' }}>
-    <button type="button" onClick={onToggle} aria-label={selected ? `Убрать ${item.exercise.name}` : `Добавить ${item.exercise.name}`} aria-pressed={selected} style={{ minWidth:44, height:44, borderRadius:5, cursor:'pointer', border:'none', background: selected?ACCENT:'rgba(255,255,255,0.1)', color:selected?'#000':DIM, fontWeight:800, fontSize:14 }}>{selected?'✓':'＋'}</button>
+  <div style={{ display:'flex', alignItems:'center', gap:6, padding:'5px 6px', marginTop:3, borderRadius:6, background: selected?'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))':'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border: selected?'1px solid var(--dl-accent-line, var(--accent-line))':'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))' }}>
+    <button type="button" onClick={onToggle} aria-label={selected ? `Убрать ${item.exercise.name}` : `Добавить ${item.exercise.name}`} aria-pressed={selected} style={{ minWidth:44, height:44, borderRadius:5, cursor:'pointer', border:'none', background: selected?ACCENT:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:selected?'#000':DIM, fontWeight:800, fontSize:14 }}>{selected?'✓':'＋'}</button>
     <div style={{ flex:1, minWidth:0 }}>
-      <div style={{ fontSize:10, fontWeight:700, color:'#fff' }}>
-        {item.optimal?'⭐ ':''}{item.exercise.name} <span style={{ color:ACCENT, fontWeight:800 }}>{protocolText(item.protocol)}</span>{tag ? <span style={{ fontSize: 10, marginLeft:6, padding:'1px 5px', borderRadius:4, background:'rgba(56,189,248,0.15)', color:'#38bdf8', fontWeight:700 }}>{tag}</span> : null}
+      <div style={{ fontSize:10, fontWeight:700, color:'var(--dl-fg, var(--text))' }}>
+        {item.optimal?'⭐ ':''}{item.exercise.name} <span style={{ color:ACCENT, fontWeight:800 }}>{protocolText(item.protocol)}</span>{tag ? <span style={{ fontSize: 10, marginLeft:6, padding:'1px 5px', borderRadius:4, background:'var(--dl-accent-soft, var(--accent-dim))', color:'var(--dl-accent, var(--accent))', fontWeight:700 }}>{tag}</span> : null}
       </div>
       <div style={{ fontSize: 10, color:DIM, lineHeight:1.3, marginTop:1 }}>{item.rationale}</div>
     </div>
-    <button type="button" onClick={onAdd} style={{ ...btn, background:'rgba(0,230,138,0.12)', color:ACCENT, border:'1px solid rgba(0,230,138,0.25)' }}>➕</button>
+    <button type="button" onClick={onAdd} style={{ ...btn, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:ACCENT, border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>➕</button>
   </div>
 );
 
@@ -2005,40 +2015,49 @@ export const LiftMasterCard: React.FC<{
   }, [template, weakMuscleSubs]);
 
   return (
-    <div className="train-lift" style={{ padding:12, color:'#fff', maxWidth:760, margin:'0 auto' }}>
-      <div style={{ background:'linear-gradient(135deg,rgba(0,230,138,0.12),rgba(96,165,250,0.10))', border:'1px solid rgba(0,230,138,0.18)', borderRadius:14, padding:'14px 14px 12px', position:'relative', overflow:'hidden', marginBottom:8 }}>
-        <div style={{ position:'absolute', top:-18, right:-18, width:110, height:110, borderRadius:110, background:'radial-gradient(circle,rgba(0,230,138,0.14),transparent 70%)', pointerEvents:'none' }} />
-        <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4 }}>
-          <div style={{ width:34, height:34, borderRadius:10, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#00e68a,#00c853)', color:'#000', fontWeight:900, fontSize:16 }}>🏋️</div>
-          <div style={{ flex:1 }}>
-            <div style={{ fontSize:15, fontWeight:900, color:'#fff', lineHeight:1 }}>{LIFT_RU[lift]} — единый инструмент</div>
-            <div style={{ fontSize:10, color:'#fff', lineHeight:1.3, opacity:0.9 }}>13 блоков: безопасность → слабые мышцы → слабые точки → мёртвые точки → траектория → геометрия → VBT → видео → срывы → RIR → мезо → лимитеры → старт (+ антропометрия)</div>
+    <div className="train-lift lm-lab" style={{ padding: 10, color: FG }}>
+      {/* Лабораторная шапка: выбранное движение + счётчик 12 движений */}
+      <header className="dl-panel lm-head">
+        <div className="dl-hero-top lm-head__top">
+          <div className="dl-hero-icon lm-head__icon" aria-hidden="true">🏋️</div>
+          <div className="dl-hero-copy">
+            <div className="dl-eyebrow">ЕДИНЫЙ ИНСТРУМЕНТ</div>
+            <h3 className="dl-panel-title lm-head__title">{LIFT_RU[lift]} — единый инструмент</h3>
+            <p className="dl-panel-hint">13 блоков: безопасность → слабые мышцы → слабые точки → мёртвые точки → траектория → геометрия → VBT → видео → срывы → RIR → мезо → лимитеры → старт (+ антропометрия)</p>
           </div>
-          <span style={{ fontSize: 10, padding:'4px 8px', borderRadius:20, background:'rgba(0,230,138,0.12)', border:'1px solid rgba(0,230,138,0.22)', color:ACCENT, fontWeight:800, whiteSpace:'nowrap' }}>{Object.keys(LIFT_RU).length} движений</span>
+          <span className="dl-chip dl-chip--accent lm-head__count">{Object.keys(LIFT_RU).length} движений</span>
         </div>
-        <div style={{ fontSize:10, color:'#fff', background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.06)', borderRadius:10, padding:'8px 10px', lineHeight:1.45 }}>
-          Один экран — полный выбор по движению, <b style={{ color:ACCENT }}>видео</b> (BlazePose) и доп.движения. Выбери движение ниже — все блоки перестроятся.
-        </div>
-      </div>
-      <div style={{ padding:'7px 9px', borderRadius:8, background:'rgba(56,189,248,0.08)', border:'1px solid rgba(56,189,248,0.2)', fontSize:10, color:'#38bdf8', marginBottom:8 }}>
-        📐 Геометрия техники — {diag.limiter.techniqueGeometry.length} парам. для {LIFT_RU[lift]} · {diag.headerHint}
+        <p className="lm-head__hint">Один экран — полный выбор по движению, <b>видео</b> (BlazePose) и доп.движения. Выбери движение ниже — все блоки перестроятся.</p>
+      </header>
+      <div className="dl-callout lm-pairs">
+        <span aria-hidden="true">📐</span>
+        <span>Геометрия техники — <b>{diag.limiter.techniqueGeometry.length}</b> парам. для {LIFT_RU[lift]} · {diag.headerHint}</span>
       </div>
       {anthroHint && (
-        <div style={{ marginTop:6, padding:'7px 9px', borderRadius:8, background:'rgba(167,139,250,0.08)', border:'1px solid rgba(167,139,250,0.25)', fontSize:10, color:'#a78bfa', lineHeight:1.4 }}>
-          {anthroHint} <span style={{ color:DIM }}>(задаётся ниже; пока без видео — планируем VBT/видео-замер скорости и углов).</span>
+        <div className="dl-callout dl-callout--accent lm-anthro">
+          <span aria-hidden="true">🦴</span>
+          <span>{anthroHint} <span className="lm-anthro__note">(задаётся ниже; пока без видео — планируем VBT/видео-замер скорости и углов).</span></span>
         </div>
       )}
-      {/* выбор движения — ряд в потоке (не липкая шапка) */}
-      <div style={{ ...CARD, display:'flex', gap:5, flexWrap:'wrap', alignItems:'center', position: 'static', top:0, zIndex:4, backdropFilter:'blur(10px)' as any, background:'rgba(10,10,12,0.72)', border:'1px solid rgba(255,255,255,0.06)' }}>
-        <div style={{ fontSize:11, fontWeight:800, color:ACCENT, marginRight:6 }}>Движение:</div>
-        {(Object.keys(LIFT_RU) as Lift[]).map(l=>{ const on=lift===l; return <button type="button" key={l} data-lift-nav={l} onClick={()=>setLift(l)} style={{ minHeight:44, padding:'6px 10px', borderRadius:14, cursor:'pointer', border: on?'1px solid '+ACCENT:'1px solid rgba(255,255,255,0.1)', background: on?'rgba(0,230,138,0.15)':'transparent', color: on?ACCENT:DIM, fontWeight:700, fontSize:10 }}>{LIFT_RU[l]}{on?' ✓':''}</button>; })}
-      </div>
-      {/* Экспресс-триаж: почему не идёт движение сегодня */}
-      <div style={{ ...CARD, border:'1px solid rgba(244,63,94,0.22)', background:'rgba(244,63,94,0.05)' }} data-testid="lift-express-triage">
-        <div style={{ fontSize:11, fontWeight:800, color:'#fda4af', marginBottom:6 }}>
-          🩺 Экспресс-триаж: почему не идёт {LIFT_RU[lift]} сегодня?
+      {/* выбор движения — сетка pill-кнопок .dl-tab в потоке (не липкая шапка) */}
+      <section className="dl-panel lm-picker" aria-label="Выбор движения">
+        <div className="dl-panel__head lm-picker__head">
+          <div>
+            <div className="dl-kicker">Движение</div>
+            <div className="dl-panel-title">{LIFT_RU[lift]}</div>
+          </div>
+          <span className="dl-chip">{Object.keys(LIFT_RU).length} вариантов</span>
         </div>
-        <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
+        <div className="lm-lift-grid" role="group" aria-label="Двенадцать движений">
+          {(Object.keys(LIFT_RU) as Lift[]).map(l=>{ const on=lift===l; return <button type="button" key={l} data-lift-nav={l} aria-pressed={on} className={`dl-tab lm-lift-tab ${on ? 'is-active' : ''}`} onClick={()=>setLift(l)} style={{ minHeight: 44, padding: '8px 10px', borderRadius: 999, cursor: 'pointer', fontSize: 11, fontWeight: 800, lineHeight: 1.15, textAlign: 'center', border: `1px solid ${on ? ACCENT_LINE : LINE}`, background: on ? ACCENT_SOFT : PANEL, color: on ? ACCENT : DIM, boxShadow: on ? `inset 0 0 0 1px ${ACCENT_LINE}` : 'none' }}>{LIFT_RU[l]}{on?' ✓':''}</button>; })}
+        </div>
+      </section>
+      {/* Экспресс-триаж: почему не идёт движение сегодня */}
+      <div className="dl-card lm-triage" data-testid="lift-express-triage">
+        <div className="lm-card-head">
+          <span className="lm-card-title">🩺 Экспресс-триаж: почему не идёт {LIFT_RU[lift]} сегодня?</span>
+        </div>
+        <div className="lm-chip-row">
           {[
             { k:'cns' as const, label:'😴 Недосып / ЦНС' },
             { k:'joint' as const, label:'🩹 Дискомфорт в суставе' },
@@ -2050,13 +2069,8 @@ export const LiftMasterCard: React.FC<{
                 key={k}
                 type="button"
                 aria-pressed={on}
+                className={`lm-chip-btn ${on ? 'is-on' : ''}`}
                 onClick={() => setTriageFlags((prev) => ({ ...prev, [k]: !prev[k] }))}
-                style={{
-                  minHeight:44, padding:'6px 12px', borderRadius:16, cursor:'pointer', fontSize:10, fontWeight:700,
-                  border: on ? '1px solid #fb7185' : '1px solid rgba(255,255,255,0.12)',
-                  background: on ? 'rgba(244,63,94,0.2)' : 'rgba(255,255,255,0.04)',
-                  color: on ? '#ffe4e6' : '#fff',
-                }}
               >
                 {label}
               </button>
@@ -2064,18 +2078,18 @@ export const LiftMasterCard: React.FC<{
           })}
         </div>
         {(triageFlags.cns || triageFlags.joint || triageFlags.tech) && (
-          <div style={{ marginTop:8, padding:'8px 10px', borderRadius:10, background:'rgba(24,24,27,0.55)', fontSize:10, color:'#fff', lineHeight:1.45, display:'flex', flexDirection:'column', gap:4 }}>
+          <div className="dl-callout lm-triage__out" role="status">
             {triageFlags.cns && <div>• <b>ЦНС / усталость:</b> снимите 5–10% веса или оставьте +2 RIR, увеличьте отдых до 3–4 мин.</div>}
             {triageFlags.joint && <div>• <b>Сустав:</b> замените угол/хват (нейтральный, пауза 2с без отскока) и выполните прехаб до рабочих подходов.</div>}
             {triageFlags.tech && <div>• <b>Техника:</b> 2–3 разминочных сета в темпе 3-1-1-0 на 60–70% 1RM с фокусом на траекторию и упор.</div>}
-            <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:4 }}>
+            <div className="lm-chip-row lm-triage__links">
               {triageFlags.joint && (
-                <button type="button" onClick={() => dispatchTrainingOpenTab('joints_ortho')} style={{ minHeight:44, padding:'6px 10px', borderRadius:8, border:'1px solid rgba(244,63,94,0.45)', background:'rgba(244,63,94,0.14)', color:'#fda4af', fontSize:10, fontWeight:800, cursor:'pointer' }}>
+                <button type="button" className="lm-chip-btn is-on is-danger" onClick={() => dispatchTrainingOpenTab('joints_ortho')}>
                   🦴 Открыть суставы →
                 </button>
               )}
               {triageFlags.cns && (
-                <button type="button" onClick={() => dispatchTrainingOpenTab('taper_planner')} style={{ minHeight:44, padding:'6px 10px', borderRadius:8, border:'1px solid rgba(245,158,11,0.45)', background:'rgba(245,158,11,0.14)', color:'#fbbf24', fontSize:10, fontWeight:800, cursor:'pointer' }}>
+                <button type="button" className="lm-chip-btn is-on is-warn" onClick={() => dispatchTrainingOpenTab('taper_planner')}>
                   📉 Проверить разгрузку / тапер →
                 </button>
               )}
@@ -2116,61 +2130,43 @@ export const LiftMasterCard: React.FC<{
           } catch { /* ignore */ }
         };
         return (
-          <div style={{ ...CARD, border:'1px solid rgba(56,189,248,0.22)', background:'rgba(56,189,248,0.05)' }} data-testid="lift-before-after">
-            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:6, marginBottom:6, flexWrap:'wrap' }}>
-              <div style={{ fontSize:11, fontWeight:800, color:'#38bdf8' }}>
-                📸 Снимки техники: До / После ({list.length}/10)
-              </div>
-              <span style={{ fontSize:10, color:'#fff', opacity:0.85 }}>
-                Сейчас замечаний: <b>{curIssues}</b> · фаза: <b>{phase || '—'}</b>
-              </span>
+          <div className="dl-card lm-snaps" data-testid="lift-before-after">
+            <div className="lm-card-head lm-snaps__head">
+              <span className="lm-card-title">📸 Снимки техники: До / После ({list.length}/10)</span>
+              <span className="lm-snaps__meta">Сейчас замечаний: <b>{curIssues}</b> · фаза: <b>{phase || '—'}</b></span>
             </div>
-            <div style={{ display:'flex', gap:6, flexWrap:'wrap', alignItems:'center' }}>
+            <div className="lm-form-row">
               <input
                 type="text"
                 aria-label="Заметка к снимку техники"
                 placeholder="Короткая заметка (например: шире хват)…"
                 value={techNote}
                 onChange={(e) => setTechNote(e.target.value)}
-                style={{
-                  flex:1, minWidth:160, minHeight:44, padding:'8px 10px', borderRadius:8,
-                  border:'1px solid rgba(255,255,255,0.12)', background:'rgba(24,24,27,0.65)',
-                  color:'#fff', fontSize:11, outline:'none',
-                }}
+                style={{ flex: 1, minWidth: 160, minHeight: 44, padding: '8px 10px', borderRadius: 10, border: `1px solid ${LINE}`, background: PANEL2, color: FG, fontSize: 12 }}
               />
-              <button
-                type="button"
-                onClick={saveSnap}
-                style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', fontSize:10, fontWeight:800, border:'1px solid rgba(0,230,138,0.45)', background:'rgba(0,230,138,0.16)', color:ACCENT }}
-              >
-                💾 Сохранить снимок
-              </button>
+              <button type="button" onClick={saveSnap} className="dl-btn dl-btn--soft" style={LM_BTN_SOFT}>💾 Сохранить снимок</button>
               {list.length > 0 && (
-                <button
-                  type="button"
-                  onClick={clearSnaps}
-                  style={{ minHeight:44, padding:'6px 10px', borderRadius:8, cursor:'pointer', fontSize:10, fontWeight:700, border:'1px solid rgba(255,255,255,0.14)', background:'rgba(255,255,255,0.04)', color:'#fff' }}
-                >
-                  Очистить
-                </button>
+                <button type="button" onClick={clearSnaps} className="dl-btn dl-btn--ghost" style={LM_BTN_GHOST}>Очистить</button>
               )}
             </div>
             {first && last && (
-              <div style={{ marginTop:8, padding:'8px 10px', borderRadius:8, background:'rgba(24,24,27,0.55)', border:`1px solid ${delta <= 0 ? 'rgba(0,230,138,0.35)' : 'rgba(245,158,11,0.4)'}`, fontSize:10, color:'#fff', lineHeight:1.45 }}>
-                <b>До ({first.date})</b> → <b>После ({last.date})</b>: замечаний{' '}
-                <b>{first.issuesCount} → {last.issuesCount}</b>{' '}
-                <span style={{ fontWeight:800, color: delta <= 0 ? '#4ade80' : '#fbbf24' }}>
-                  ({delta > 0 ? `+${delta} ⚠️` : `${delta} ✅`})
+              <div className={`dl-callout lm-snaps__delta ${delta <= 0 ? 'is-ok' : 'is-warn'}`}>
+                <span>
+                  <b>До ({first.date})</b> → <b>После ({last.date})</b>: замечаний{' '}
+                  <b>{first.issuesCount} → {last.issuesCount}</b>{' '}
+                  <span className={`lm-snaps__verdict ${delta <= 0 ? 'is-ok' : 'is-warn'}`}>
+                    ({delta > 0 ? `+${delta} ⚠️` : `${delta} ✅`})
+                  </span>
+                  {last.note ? <span className="lm-snaps__note">Заметка: {last.note}</span> : null}
                 </span>
-                {last.note ? <div style={{ opacity:0.85, marginTop:2 }}>Заметка: {last.note}</div> : null}
               </div>
             )}
           </div>
         );
       })()}
       {/* Поиск по блокам: 14 свёрнутых секций — глазами по ленте их не найти. */}
-      <div style={{ ...CARD, border:'1px solid rgba(56,189,248,0.18)', background:'rgba(56,189,248,0.05)' }}>
-        <div style={{ display:'flex', gap:6, alignItems:'center' }}>
+      <div className="dl-panel lm-search">
+        <div className="lm-search__row">
           <input
             data-lift="hub-search"
             aria-label="Поиск по блокам хаба"
@@ -2183,69 +2179,74 @@ export const LiftMasterCard: React.FC<{
               const hit = searchHubSections(hubQuery)[0];
               if (hit) { jumpToSection(hit.key, hit.id); setHubQuery(''); }
             }}
-            style={{ flex:'1 1 150px', minHeight:44, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:10, padding:'10px 12px', fontSize:12 }}
+            className="lm-search__input"
+            style={{ flex:'1 1 150px', minHeight:44 }}
           />
           {hubQuery !== '' && (
-            <button type="button" data-lift="hub-search-clear" aria-label="Очистить поиск" onClick={()=>setHubQuery('')} style={{ minHeight:44, minWidth:44, borderRadius:10, cursor:'pointer', background:'transparent', color:'#fff', border:'1px solid rgba(255,255,255,0.14)', fontSize:14 }}>✕</button>
+            <button type="button" data-lift="hub-search-clear" aria-label="Очистить поиск" onClick={()=>setHubQuery('')} className="dl-btn dl-btn--ghost lm-search__clear" style={{ ...LM_BTN_GHOST, minWidth: 44, padding: '9px 11px' }}>✕</button>
           )}
         </div>
         {hubQuery.trim().length >= 2 && (
-          <div style={{ display:'flex', gap:4, flexWrap:'wrap', marginTop:6 }}>
+          <div className="lm-chip-row lm-search__hits">
             {searchHubSections(hubQuery).map(hit => (
-              <button type="button" key={hit.id} data-lift="hub-search-hit" data-section={hit.id} onClick={()=>{ jumpToSection(hit.key, hit.id); setHubQuery(''); }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'rgba(56,189,248,0.12)', color:'#38bdf8', border:'1px solid rgba(56,189,248,0.28)', fontSize:11, fontWeight:700 }}>{hit.label}</button>
+              <button type="button" key={hit.id} data-lift="hub-search-hit" data-section={hit.id} onClick={()=>{ jumpToSection(hit.key, hit.id); setHubQuery(''); }} className="dl-tab lm-search-hit" style={{ minHeight: 44, padding: '8px 12px', borderRadius: 999, cursor: 'pointer', border: `1px solid ${LINE}`, background: PANEL, color: FG, fontSize: 11, fontWeight: 800 }}>{hit.label}</button>
             ))}
             {searchHubSections(hubQuery).length === 0 && (
-              <span style={{ fontSize:10, color:'#fff', opacity:0.6 }}>Ничего не нашлось — попробуйте «видео», «VBT», «срывы».</span>
+              <span className="lm-muted" style={{ fontSize: 10.5, color: DIM }}>Ничего не нашлось — попробуйте «видео», «VBT», «срывы».</span>
             )}
           </div>
         )}
       </div>
       {/* Быстрый старт: пока ничего не заполнено — три честных шага вместо пустых блоков. */}
       {!onboardHidden && nothingFilled && (
-        <div data-lift="quick-start" style={{ ...CARD, border:'1px solid rgba(0,230,138,0.22)', background:'rgba(0,230,138,0.06)' }}>
-          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:8, marginBottom:6 }}>
-            <div style={{ fontSize:11, fontWeight:800, color:ACCENT }}>🚀 Быстрый старт — 3 шага для {LIFT_RU[lift]}</div>
+        <div data-lift="quick-start" className="dl-panel lm-quick">
+          <div className="dl-panel__head lm-quick__head">
+            <div>
+              <div className="dl-kicker">Быстрый старт</div>
+              <div className="dl-panel-title">🚀 3 шага для {LIFT_RU[lift]}</div>
+            </div>
             <button type="button" data-lift="quick-start-hide" aria-label="Скрыть быстрый старт" onClick={()=>{
               setOnboardHidden(true);
               try { localStorage.setItem('he_lift_master_onboard_v1', '1'); } catch {}
-            }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:'#fff', border:'1px solid rgba(255,255,255,0.14)', fontSize:11 }}>Скрыть</button>
+            }} className="dl-btn dl-btn--ghost lm-quick__hide" style={{ ...LM_BTN_GHOST, padding: '8px 12px' }}>Скрыть</button>
           </div>
-          <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
+          <div className="lm-quick__steps">
             {[
               { n:1, key:'sec2', dom:'sec-3', text:'Слабая точка в фазе движения', hint:'что тормозит штангу' },
               { n:2, key:'sec6', dom:'sec-7', text:'Замер скорости (VBT)', hint:'лучшая и последняя, м/с' },
               { n:3, key:'secVideo', dom:'sec-8', text:'Видео сбоку и разбор CSV', hint:'xLoop, серия повторов, экспорт' },
             ].map(step => (
-              <button type="button" key={step.n} data-lift={`quick-start-${step.n}`} onClick={()=> jumpToSection(step.key, step.dom)} style={{ display:'flex', alignItems:'center', gap:8, textAlign:'left', minHeight:44, padding:'8px 10px', borderRadius:10, cursor:'pointer', background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff' }}>
-                <span style={{ width:20, height:20, borderRadius:6, flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,230,138,0.18)', color:ACCENT, fontSize:11, fontWeight:800 }}>{step.n}</span>
-                <span style={{ minWidth:0 }}>
-                  <span style={{ display:'block', fontSize:11, fontWeight:700 }}>{step.text}</span>
-                  <span style={{ display:'block', fontSize: 10, color:'#fff', opacity:0.65, marginTop:1 }}>{step.hint}</span>
+              <button type="button" key={step.n} data-lift={`quick-start-${step.n}`} onClick={()=> jumpToSection(step.key, step.dom)} className="lm-quick-step">
+                <span className="lm-quick-num" aria-hidden="true">{step.n}</span>
+                <span className="lm-quick-copy">
+                  <span className="lm-quick-title">{step.text}</span>
+                  <span className="lm-quick-hint">{step.hint}</span>
                 </span>
+                <span className="lm-quick-arrow" aria-hidden="true">→</span>
               </button>
             ))}
           </div>
-          <div style={{ marginTop:6, fontSize: 10, color:'#fff', opacity:0.6, lineHeight:1.4 }}>Данные сохраняются на устройстве; хаб ничего не отправляет в сеть. Шаги можно пропускать в любом порядке.</div>
+          <p className="lm-quick__note">Данные сохраняются на устройстве; хаб ничего не отправляет в сеть. Шаги можно пропускать в любом порядке.</p>
         </div>
       )}
       {/* антропометрия редактор */}
-      <div id="sec-0" style={collapsibleCard('#a78bfa')}>
-        <button type="button" onClick={()=> toggleCollapsed('secAnthro')} aria-expanded={!collapsed['secAnthro']} style={headerBtnStyle('#a78bfa', !!collapsed['secAnthro'])}>
+      <div id="sec-0" style={collapsibleCard('var(--dl-accent, var(--accent))')}>
+        <button type="button" onClick={()=> toggleCollapsed('secAnthro')} aria-expanded={!collapsed['secAnthro']} style={headerBtnStyle('var(--dl-accent, var(--accent))', !!collapsed['secAnthro'])}>
           <span style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
-            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#a78bfa,#8b5cf6)', boxShadow:'0 2px 8px rgba(167,139,250,0.35)', fontSize:13, flexShrink:0 }}>📏</span>
+            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,var(--dl-accent, var(--accent)),var(--dl-accent, var(--accent)))', boxShadow:'0 2px 8px var(--dl-accent-line, var(--accent-line))', fontSize:13, flexShrink:0 }}>📏</span>
             <span style={{ minWidth:0 }}>
-              <span style={{ fontSize:11, fontWeight:800, color:'#a78bfa' }}>Антропометрия</span>
-              <span style={{ fontSize: 10, color:'#fff', opacity:0.72, display:'block', marginTop:1 }}>Размах рук · ширина плеч · подсказки хвата/локтей</span>
+              <span style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))' }}>Антропометрия</span>
+              <span style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.72, display:'block', marginTop:1 }}>Размах рук · ширина плеч · подсказки хвата/локтей</span>
             </span>
           </span>
-          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['secAnthro'] ? 'rgba(255,255,255,0.06)' : 'rgba(167,139,250,0.18)', border:`1px solid ${collapsed['secAnthro'] ? 'rgba(255,255,255,0.08)' : 'rgba(167,139,250,0.28)'}`, color: collapsed['secAnthro'] ? 'rgba(255,255,255,0.5)' : '#a78bfa', fontSize:10, transform: collapsed['secAnthro'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['secAnthro'] ? '▶' : '▼'}</span>
+          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['secAnthro'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-soft, var(--accent-dim))', border:`1px solid ${collapsed['secAnthro'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-line, var(--accent-line))'}`, color: collapsed['secAnthro'] ? 'rgba(255,255,255,0.5)' : 'var(--dl-accent, var(--accent))', fontSize:10, transform: collapsed['secAnthro'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['secAnthro'] ? '▶' : '▼'}</span>
         </button>
         {!collapsed['secAnthro'] && <div style={{ padding:12 }}>
-        <div style={{ fontSize:11, fontWeight:800, color:'#a78bfa', display:'none' }}>📏 Антропометрия (для геометрии)</div>
+        <div style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))', display:'none' }}>📏 Антропометрия (для геометрии)</div>
         <div style={{ fontSize:10, color:DIM, lineHeight:1.4 }}>Размах рук и ширина плеч влияют на подсказки хвата/локтей. Сохраняется в профиль.</div>
         <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:6, alignItems:'center' }}>
-          <label style={{ fontSize:10, color:DIM }}>Размах рук (см): <input value={armSpanInput} onChange={e=>setArmSpanInput(e.target.value)} placeholder="180" style={{ width:70, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
-          <label style={{ fontSize:10, color:DIM }}>Плечи (см): <input value={shoulderInput} onChange={e=>setShoulderInput(e.target.value)} placeholder="42" style={{ width:60, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
+          <label style={{ fontSize:10, color:DIM }}>Размах рук (см): <input value={armSpanInput} onChange={e=>setArmSpanInput(e.target.value)} placeholder="180" style={{ width:70, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
+          <label style={{ fontSize:10, color:DIM }}>Плечи (см): <input value={shoulderInput} onChange={e=>setShoulderInput(e.target.value)} placeholder="42" style={{ width:60, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
           <button type="button" onClick={()=>{
             try{
               const raw = JSON.parse(localStorage.getItem('he_profile_v2')||'{}');
@@ -2258,22 +2259,24 @@ export const LiftMasterCard: React.FC<{
               if (Number.isFinite(ns) && ns > 0) setArmSpanInput(String(ns));
                if (Number.isFinite(sh) && sh > 0) setShoulderInput(String(sh));
             }catch{}
-          }} style={{ ...btn, background:'rgba(167,139,250,0.15)', color:'#a78bfa', border:'1px solid rgba(167,139,250,0.3)' }}>💾 Сохранить</button>
+          }} style={{ ...btn, background:'var(--dl-accent-soft, var(--accent-dim))', color:'var(--dl-accent, var(--accent))', border:'1px solid var(--dl-accent-line, var(--accent-line))' }}>💾 Сохранить</button>
         </div>
       </div>}</div>
 
       {typeof navigator !== 'undefined' && !navigator.onLine && (
-        <div style={{ padding:8, borderRadius:8, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.2)', marginBottom:8, fontSize:10, color:'#fbbf24', lineHeight:1.4 }}>
-          Офлайн-режим: CV-видео недоступно, используйте ручной ввод и Kinovea CSV.
+        <div className="dl-callout dl-callout--warn lm-offline">
+          <span aria-hidden="true">📴</span>
+          <span>Офлайн-режим: CV-видео недоступно, используйте ручной ввод и Kinovea CSV.</span>
         </div>
       )}
       {/* Навигация по блокам — обычный ряд в потоке. Номера совпадают с заголовками карточек
           (1→13); «Антропометрия» (sec-0) — настройка без номера и без пункта в ленте. */}
-      <div style={{ display:'flex', gap:4, flexWrap:'wrap', marginBottom:8, padding:'6px 0' }}>
+      <nav className="lm-nav" aria-label="Блоки диагностики движения">
         {HUB_SECTIONS.filter(s => s.id !== 'sec-0').map(({ id, label, key: collapseKey }) => (
           <button type="button"
             key={id}
             data-lift="nav-jump"
+            className="dl-tab lm-navjump"
             onClick={() => {
               // Прыжок должен ПРИВЕСТИ К СОДЕРЖИМОМУ: по умолчанию блоки свёрнуты,
               // и раньше клик по «7 VBT» открывал пустую шапку.
@@ -2283,97 +2286,102 @@ export const LiftMasterCard: React.FC<{
                 if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
               });
             }}
-            style={{ minHeight:44, padding:'8px 10px', borderRadius:8, cursor:'pointer', border:'1px solid rgba(255,255,255,0.1)', background:'rgba(255,255,255,0.04)', color:'#ffffff', fontSize:10, fontWeight:700 }}>{label}</button>
+            style={{ minHeight: 44, padding: '8px 11px', borderRadius: 999, cursor: 'pointer', border: `1px solid ${LINE}`, background: PANEL, color: DIM, fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap' }}>{label}</button>
         ))}
-      </div>
+      </nav>
       {sessions.length === 0 && totalSelected === 0 && (
-        <div style={{ padding:10, borderRadius:10, background:'rgba(56,189,248,0.08)', border:'1px solid rgba(56,189,248,0.2)', marginBottom:8, fontSize:10, color:'#ffffff', lineHeight:1.4 }}>
-          <b>Онбординг:</b> выберите движение выше, затем пройдите блоки 1→13. Блоки 1–2 раскрыты, остальные открываются по нужде. Добавьте данные (VBT, Kinovea, L/R) — мастер подстроит рекомендации. Без дневника подсказки будут базовыми.
+        <div className="dl-callout lm-onboard">
+          <span aria-hidden="true">🧭</span>
+          <span>
+            <b>Онбординг:</b> выберите движение выше, затем пройдите блоки 1→13. Блоки 1–2 раскрыты, остальные
+            открываются по нужде. Добавьте данные (VBT, Kinovea, L/R) — мастер подстроит рекомендации. Без дневника
+            подсказки будут базовыми.
+          </span>
         </div>
       )}
       {/* ── 0. Безопасность: red-флаги + зачёт IPF ── */}
-      <div id="sec-1" style={collapsibleCard(redRes.blocked ? '#ef4444' : '#f59e0b')}>
-        <button type="button" data-lift="safety" aria-label="Безопасность и зачёт" onClick={()=> toggleCollapsed('sec0')} aria-expanded={!collapsed['sec0']} style={headerBtnStyle(redRes.blocked ? '#ef4444' : '#f59e0b', !!collapsed['sec0'])}>
+      <div id="sec-1" style={collapsibleCard(redRes.blocked ? 'var(--dl-danger, var(--danger))' : 'var(--dl-warn, var(--warning))')}>
+        <button type="button" data-lift="safety" aria-label="Безопасность и зачёт" onClick={()=> toggleCollapsed('sec0')} aria-expanded={!collapsed['sec0']} style={headerBtnStyle(redRes.blocked ? 'var(--dl-danger, var(--danger))' : 'var(--dl-warn, var(--warning))', !!collapsed['sec0'])}>
           <span style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
-            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background: redRes.blocked ? 'linear-gradient(135deg,#ef4444,#dc2626)' : 'linear-gradient(135deg,#f59e0b,#d97706)', boxShadow:'0 2px 8px rgba(245,158,11,0.35)', fontSize:13, flexShrink:0 }}>🛡</span>
+            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background: redRes.blocked ? 'linear-gradient(135deg,var(--dl-danger, var(--danger)),#dc2626)' : 'linear-gradient(135deg,var(--dl-warn, var(--warning)),var(--dl-warn, var(--warning)))', boxShadow:'0 2px 8px rgba(245,158,11,0.35)', fontSize:13, flexShrink:0 }}>🛡</span>
             <span style={{ minWidth:0 }}>
-              <span style={{ fontSize:11, fontWeight:800, color: redRes.blocked ? '#f87171' : '#f59e0b' }}>1 · Безопасность и зачёт {redRes.blocked ? '· СТОП' : ruleRes.verdict === 'clean' ? '· чисто' : ruleRes.verdict === 'fail' ? '· незачёт' : ''}</span>
-              <span style={{ fontSize: 10, color:'#fff', opacity:0.72, display:'block', marginTop:1 }}>Red-флаги · чек-лист IPF/USAPL</span>
+              <span style={{ fontSize:11, fontWeight:800, color: redRes.blocked ? 'var(--dl-danger, var(--danger))' : 'var(--dl-warn, var(--warning))' }}>1 · Безопасность и зачёт {redRes.blocked ? '· СТОП' : ruleRes.verdict === 'clean' ? '· чисто' : ruleRes.verdict === 'fail' ? '· незачёт' : ''}</span>
+              <span style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.72, display:'block', marginTop:1 }}>Red-флаги · чек-лист IPF/USAPL</span>
             </span>
           </span>
-          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec0'] ? 'rgba(255,255,255,0.06)' : 'rgba(245,158,11,0.18)', border:`1px solid ${collapsed['sec0'] ? 'rgba(255,255,255,0.08)' : 'rgba(245,158,11,0.28)'}`, color: collapsed['sec0'] ? 'rgba(255,255,255,0.5)' : '#f59e0b', fontSize:10, transform: collapsed['sec0'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec0'] ? '▶' : '▼'}</span>
+          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec0'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'rgba(245,158,11,0.18)', border:`1px solid ${collapsed['sec0'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'rgba(245,158,11,0.28)'}`, color: collapsed['sec0'] ? 'rgba(255,255,255,0.5)' : 'var(--dl-warn, var(--warning))', fontSize:10, transform: collapsed['sec0'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec0'] ? '▶' : '▼'}</span>
         </button>
         {!collapsed['sec0'] && <div style={{ padding:12 }}>
-          <div style={{ fontSize:10, fontWeight:800, color:'#f59e0b' }}>🚩 Red-флаги (стоп вставки → к врачу, не диагноз)</div>
+          <div style={{ fontSize:10, fontWeight:800, color:'var(--dl-warn, var(--warning))' }}>🚩 Red-флаги (стоп вставки → к врачу, не диагноз)</div>
           <div style={{ display:'flex', gap:5, flexWrap:'wrap', marginTop:6 }}>
-            {RED_FLAGS.map(f=>{ const on = redFlags.includes(f.id); return <button type="button" key={f.id} data-lift="red-flag" aria-label={`Флаг ${f.label}`} aria-pressed={on} onClick={()=>toggleRed(f.id)} style={{ minHeight:44, padding:'10px 12px', borderRadius:8, cursor:'pointer', border: on ? '1px solid #ef4444' : '1px solid rgba(255,255,255,0.1)', background: on ? 'rgba(239,68,68,0.15)' : 'transparent', color: on ? '#f87171' : DIM, fontSize:12, fontWeight:700 }}>{f.label}{on ? ' ✓' : ''}</button>; })}
+            {RED_FLAGS.map(f=>{ const on = redFlags.includes(f.id); return <button type="button" key={f.id} data-lift="red-flag" aria-label={`Флаг ${f.label}`} aria-pressed={on} onClick={()=>toggleRed(f.id)} style={{ minHeight:44, padding:'10px 12px', borderRadius:8, cursor:'pointer', border: on ? '1px solid var(--dl-danger, var(--danger))' : '1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: on ? 'rgba(239,68,68,0.15)' : 'transparent', color: on ? 'var(--dl-danger, var(--danger))' : DIM, fontSize:12, fontWeight:700 }}>{f.label}{on ? ' ✓' : ''}</button>; })}
           </div>
-          <div role="status" style={{ marginTop:6, fontSize:10, color: redRes.blocked ? '#f87171' : redRes.cautionItems.length ? '#fbbf24' : '#4ade80', lineHeight:1.4 }}>{redRes.text}</div>
-          <div style={{ fontSize:10, fontWeight:800, color:'#60a5fa', marginTop:10 }}>🏁 Зачёт {LIFT_RU[lift]} (IPF/USAPL)</div>
+          <div role="status" style={{ marginTop:6, fontSize:10, color: redRes.blocked ? 'var(--dl-danger, var(--danger))' : redRes.cautionItems.length ? 'var(--dl-warn, var(--warning))' : 'var(--dl-ok, var(--success))', lineHeight:1.4 }}>{redRes.text}</div>
+          <div style={{ fontSize:10, fontWeight:800, color:'var(--dl-accent, var(--accent))', marginTop:10 }}>🏁 Зачёт {LIFT_RU[lift]} (IPF/USAPL)</div>
           {ruleDefs.length === 0 && <div style={{ fontSize:10, color:DIM, marginTop:4 }}>Чек-листа для этого движения нет — только базовые лифты.</div>}
           {ruleDefs.map(d=>{
             const k = `${lift}|${d.id}`;
             const v = k in ruleChecks ? ruleChecks[k] : null;
             return (
               <div key={d.id} style={{ display:'flex', gap:6, alignItems:'center', marginTop:6, flexWrap:'wrap' }}>
-                <span style={{ flex:1, minWidth:180, fontSize:10, color:'#fff' }}>{d.label}{d.critical ? ' · крит.' : ''}</span>
-                <button type="button" data-lift="rule-ok" aria-label={`Соблюдено: ${d.label}`} onClick={()=>setRule(d.id, v === true ? null : true)} style={{ minHeight:44, minWidth:52, borderRadius:8, cursor:'pointer', border: v === true ? '1px solid #4ade80' : '1px solid rgba(255,255,255,0.1)', background: v === true ? 'rgba(74,222,128,0.15)' : 'transparent', color: v === true ? '#4ade80' : DIM, fontSize:12, fontWeight:700 }}>✓</button>
-                <button type="button" data-lift="rule-fail" aria-label={`Нарушено: ${d.label}`} onClick={()=>setRule(d.id, v === false ? null : false)} style={{ minHeight:44, minWidth:52, borderRadius:8, cursor:'pointer', border: v === false ? '1px solid #ef4444' : '1px solid rgba(255,255,255,0.1)', background: v === false ? 'rgba(239,68,68,0.15)' : 'transparent', color: v === false ? '#f87171' : DIM, fontSize:12, fontWeight:700 }}>✕</button>
+                <span style={{ flex:1, minWidth:180, fontSize:10, color:'var(--dl-fg, var(--text))' }}>{d.label}{d.critical ? ' · крит.' : ''}</span>
+                <button type="button" data-lift="rule-ok" aria-label={`Соблюдено: ${d.label}`} onClick={()=>setRule(d.id, v === true ? null : true)} style={{ minHeight:44, minWidth:52, borderRadius:8, cursor:'pointer', border: v === true ? '1px solid var(--dl-ok, var(--success))' : '1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: v === true ? 'var(--dl-ok-soft, var(--success-dim))' : 'transparent', color: v === true ? 'var(--dl-ok, var(--success))' : DIM, fontSize:12, fontWeight:700 }}>✓</button>
+                <button type="button" data-lift="rule-fail" aria-label={`Нарушено: ${d.label}`} onClick={()=>setRule(d.id, v === false ? null : false)} style={{ minHeight:44, minWidth:52, borderRadius:8, cursor:'pointer', border: v === false ? '1px solid var(--dl-danger, var(--danger))' : '1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: v === false ? 'rgba(239,68,68,0.15)' : 'transparent', color: v === false ? 'var(--dl-danger, var(--danger))' : DIM, fontSize:12, fontWeight:700 }}>✕</button>
               </div>
             );
           })}
-          <div role="status" style={{ marginTop:6, fontSize:10, color: ruleRes.verdict === 'clean' ? '#4ade80' : ruleRes.verdict === 'fail' ? '#f87171' : '#fbbf24', lineHeight:1.4 }}>{ruleRes.text}</div>
+          <div role="status" style={{ marginTop:6, fontSize:10, color: ruleRes.verdict === 'clean' ? 'var(--dl-ok, var(--success))' : ruleRes.verdict === 'fail' ? 'var(--dl-danger, var(--danger))' : 'var(--dl-warn, var(--warning))', lineHeight:1.4 }}>{ruleRes.text}</div>
         </div>}</div>
 
       {/* ── 1. Слабые мышцы + BB-грануляр ── */}
-      <div id="sec-2" style={collapsibleCard('#4ade80')}>
-        <button type="button" onClick={()=> toggleCollapsed('sec1')} aria-expanded={!collapsed['sec1']} style={headerBtnStyle('#4ade80', !!collapsed['sec1'])}>
+      <div id="sec-2" style={collapsibleCard('var(--dl-ok, var(--success))')}>
+        <button type="button" onClick={()=> toggleCollapsed('sec1')} aria-expanded={!collapsed['sec1']} style={headerBtnStyle('var(--dl-ok, var(--success))', !!collapsed['sec1'])}>
           <span style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
-            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#4ade80,#22c55e)', boxShadow:'0 2px 8px rgba(74,222,128,0.35)', fontSize:13, flexShrink:0 }}>💪</span>
+            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,var(--dl-ok, var(--success)),var(--dl-ok, var(--success)))', boxShadow:'0 2px 8px var(--dl-accent-line, var(--accent-line))', fontSize:13, flexShrink:0 }}>💪</span>
             <span style={{ minWidth:0 }}>
-              <span style={{ fontSize:11, fontWeight:800, color:'#4ade80', display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>2 · Слабые мышцы · BB-грануляр {weakMuscleSubs.length>0 && <span style={{ fontSize: 10, padding:'1px 6px', borderRadius:20, background:'rgba(74,222,128,0.18)', border:'1px solid rgba(74,222,128,0.28)', color:'#4ade80' }}>{weakMuscleSubs.length} выбр.</span>}</span>
-              <span style={{ fontSize: 10, color:'#fff', opacity:0.72, display:'block', marginTop:1, lineHeight:1.2 }}>5 ассистентов из цикла + 20 точечных BB-упражнений</span>
+              <span style={{ fontSize:11, fontWeight:800, color:'var(--dl-ok, var(--success))', display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>2 · Слабые мышцы · BB-грануляр {weakMuscleSubs.length>0 && <span style={{ fontSize: 10, padding:'1px 6px', borderRadius:20, background:'var(--dl-ok-soft, var(--success-dim))', border:'1px solid var(--dl-accent-line, var(--accent-line))', color:'var(--dl-ok, var(--success))' }}>{weakMuscleSubs.length} выбр.</span>}</span>
+              <span style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.72, display:'block', marginTop:1, lineHeight:1.2 }}>5 ассистентов из цикла + 20 точечных BB-упражнений</span>
             </span>
           </span>
           <span style={{ display:'flex', alignItems:'center', gap:6, flexShrink:0 }}>
-            <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec1'] ? 'rgba(255,255,255,0.06)' : 'rgba(74,222,128,0.18)', border:`1px solid ${collapsed['sec1'] ? 'rgba(255,255,255,0.08)' : 'rgba(74,222,128,0.28)'}`, color: collapsed['sec1'] ? 'rgba(255,255,255,0.5)' : '#4ade80', fontSize:10, transition:'transform 0.2s', transform: collapsed['sec1'] ? 'rotate(-90deg)' : 'rotate(0deg)' }}>{collapsed['sec1'] ? '▶' : '▼'}</span>
+            <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec1'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-ok-soft, var(--success-dim))', border:`1px solid ${collapsed['sec1'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-ok, var(--success))'}`, color: collapsed['sec1'] ? 'rgba(255,255,255,0.5)' : 'var(--dl-ok, var(--success))', fontSize:10, transition:'transform 0.2s', transform: collapsed['sec1'] ? 'rotate(-90deg)' : 'rotate(0deg)' }}>{collapsed['sec1'] ? '▶' : '▼'}</span>
           </span>
         </button>
         {!collapsed['sec1'] && <div style={{ padding:12 }}>
         <div style={{ fontSize:10, color:DIM, lineHeight:1.4 }}>Выберите слабую мышцу — 5 ассистентов из раскладки цикла. Ниже — 20 точечных BB-упражнений: 12 изолятов по головкам (верх/середина/низ груди, 3 головки дельт, 3 трицепса, 3 бицепса) + 8 ПЛ-спецдвижений (жим с пола/досок, тяга с дефицитом/плинтов, темповой/фронтальный присед, гудморнинг, паузный жим).</div>
-        <div style={{ marginTop:8, padding:8, borderRadius:8, background:'rgba(236,72,153,0.05)', border:'1px solid rgba(236,72,153,0.15)' }}>
-          <div style={{ fontSize:10, fontWeight:700, color:'#ec4899', marginBottom:6 }}>💎 BB-грануляр — 20 точечных упражнений</div>
-          <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>
+        <div style={{ marginTop:8, padding:8, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>
+          <div style={{ fontSize:10, fontWeight:700, color:'var(--dl-accent, var(--accent))', marginBottom:6 }}>💎 BB-грануляр — 20 точечных упражнений</div>
+          <div className="lm-opt-grid">
             {BB_GRANULAR_GROUPS.map(g=>{
               const k = `bb|${g.id}`; const on = selectedDiag[k]?.length>0;
-              return <button type="button" key={g.id} onClick={()=>{
+              return <button type="button" key={g.id} className="lm-opt-chip" onClick={()=>{
                 // Название — из EXERCISE_CATALOG по реальному id (головки bb_* + ПЛ-спецдвижения).
                 const name = getExerciseById(g.id)?.name ?? g.label;
                 if (on) setSelectedDiag(cur=>{ const n={...cur}; delete n[k]; return n; });
                 else addDiag(k, [name]);
-              }} style={{ padding:'4px 8px', borderRadius:7, cursor:'pointer', fontSize: 10, border: on?'1px solid #ec4899':'1px solid rgba(255,255,255,0.1)', background: on?'rgba(236,72,153,0.12)':'rgba(255,255,255,0.02)', color: on?'#ec4899':DIM, fontWeight:700 }}>{g.label}{on?' ✓':''}</button>;
+              }} style={{ minHeight: 44, padding:'8px 10px', borderRadius: 999, cursor:'pointer', fontSize: 11, fontWeight: 800, lineHeight: 1.2, textAlign:'center', border: on ? `1px solid ${ACCENT}` : `1px solid ${LINE}`, background: on ? ACCENT_SOFT : PANEL2, color: on ? ACCENT : DIM }}>{g.label}{on?' ✓':''}</button>;
             })}
           </div>
           <div style={{ fontSize: 10, color:DIM, marginTop:6, lineHeight:1.3 }}>Клик — добавить/убрать (протокол гипертрофии блока 8: 3×10 @65% RIR2, дни Авто). Название берётся из EXERCISE_CATALOG по реальному id.</div>
         </div>
         <div style={{ display:'flex', gap:5, flexWrap:'wrap', marginTop:6 }}>
-          {WEAK_MUSCLE_DETAIL.map(d=>{ const on=weakMuscleGroups.includes(d.id); return <button type="button" key={d.id} onClick={()=>toggleWeakGroup(d.id)} aria-pressed={on} style={{ minHeight:44, padding:'10px 12px', borderRadius:14, cursor:'pointer', border: on?'1px solid #4ade80':'1px solid rgba(255,255,255,0.08)', background: on?'rgba(74,222,128,0.15)':'transparent', color: on?'#4ade80':DIM, fontWeight:700, fontSize:10 }}>{d.label}{on?' ✓':''}</button>; })}
+          {WEAK_MUSCLE_DETAIL.map(d=>{ const on=weakMuscleGroups.includes(d.id); return <button type="button" key={d.id} onClick={()=>toggleWeakGroup(d.id)} aria-pressed={on} style={{ minHeight:44, padding:'10px 12px', borderRadius:14, cursor:'pointer', border: on?'1px solid var(--dl-ok, var(--success))':'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: on?'var(--dl-ok-soft, var(--success-dim))':'transparent', color: on?'var(--dl-ok, var(--success))':DIM, fontWeight:700, fontSize:10 }}>{d.label}{on?' ✓':''}</button>; })}
         </div>
         {weakHints.length>0 && (
           <div style={{ marginTop:8, padding:8, borderRadius:8, background:'rgba(245,158,11,0.06)', border:'1px solid rgba(245,158,11,0.2)' }}>
-            <div style={{ fontSize:10, fontWeight:700, color:'#fbbf24', marginBottom:4 }}>📊 Дневник: e1RM-тренд (28д) — подсказка</div>
+            <div style={{ fontSize:10, fontWeight:700, color:'var(--dl-warn, var(--warning))', marginBottom:4 }}>📊 Дневник: e1RM-тренд (28д) — подсказка</div>
             {weakHints.map(s=> (
               <div key={s.group} style={{ display:'flex', gap:6, alignItems:'center', marginTop:3, flexWrap:'wrap' }}>
                 <span style={{ fontSize:10, color:DIM }}>{s.status==='weak'?'📉':'🟡'} {s.label}: {s.currentE1rm}{s.priorE1rm>0?` кг (было ${s.priorE1rm}, ${s.deltaPct>0?'+':''}${s.deltaPct}%)`:' кг'} · {s.sessions} сесс.</span>
-                <button type="button" onClick={()=>{ if(!weakMuscleGroups.includes(s.group)) toggleWeakGroup(s.group); }} style={{ padding:'10px 10px', borderRadius:6, cursor:'pointer', fontSize:10, border:'1px solid rgba(245,158,11,0.3)', background:'rgba(245,158,11,0.1)', color:'#fbbf24', fontWeight:700, minHeight:44 }}>➕ в слабые</button>
+                <button type="button" onClick={()=>{ if(!weakMuscleGroups.includes(s.group)) toggleWeakGroup(s.group); }} style={{ padding:'10px 10px', borderRadius:6, cursor:'pointer', fontSize:10, border:'1px solid rgba(245,158,11,0.3)', background:'rgba(245,158,11,0.1)', color:'var(--dl-warn, var(--warning))', fontWeight:700, minHeight:44 }}>➕ в слабые</button>
               </div>
             ))}
           </div>
         )}
-        {!template && <div style={{ marginTop:6, fontSize:10, color:'#ffffff' }}>Выберите цикл в ПЛ-авто — ассистенты подбираются по его раскладке.</div>}
+        {!template && <div style={{ marginTop:6, fontSize:10, color:'var(--dl-fg, var(--text))' }}>Выберите цикл в ПЛ-авто — ассистенты подбираются по его раскладке.</div>}
         {trendDelta.length>0 && (
-          <div style={{ marginTop:8, padding:8, borderRadius:8, background:'rgba(96,165,250,0.06)', border:'1px solid rgba(96,165,250,0.2)' }}>
-            <div style={{ fontSize:10, fontWeight:700, color:'#60a5fa', marginBottom:4 }}>📈 Было → стало (с применения {trendBase ? new Date(trendBase.ts).toLocaleDateString('ru-RU') : '—'})</div>
+          <div style={{ marginTop:8, padding:8, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>
+            <div style={{ fontSize:10, fontWeight:700, color:'var(--dl-accent, var(--accent))', marginBottom:4 }}>📈 Было → стало (с применения {trendBase ? new Date(trendBase.ts).toLocaleDateString('ru-RU') : '—'})</div>
             {trendDelta.map(d=> (
               <div key={d.group} style={{ fontSize:10, color:DIM, marginTop:2 }}>
                 {d.label}: {d.before} → {d.after ?? '—'} кг{d.deltaPct != null ? ` (${d.deltaPct > 0 ? '+' : ''}${d.deltaPct}%)` : ''}{d.recovered ? ' · вне слабых (восстановилась или мало данных)' : ''}
@@ -2384,16 +2392,16 @@ export const LiftMasterCard: React.FC<{
         {weakMuscleGroups.map(group=>{
           const detail=WEAK_MUSCLE_DETAIL.find(d=>d.id===group); if(!detail) return null;
           return (
-            <div key={group} style={{ marginTop:8, padding:8, borderRadius:8, background:'rgba(74,222,128,0.04)', border:'1px solid rgba(74,222,128,0.12)' }}>
-              <div style={{ fontSize:10, fontWeight:700, color:'#4ade80', marginBottom:4 }}>{detail.label} — выберите мышцу:</div>
+            <div key={group} style={{ marginTop:8, padding:8, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' }}>
+              <div style={{ fontSize:10, fontWeight:700, color:'var(--dl-ok, var(--success))', marginBottom:4 }}>{detail.label} — выберите мышцу:</div>
               <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>
-                {detail.subs.map(s=>{ const k=`${group}|${s.sub}`; const on=weakMuscleSubs.includes(k); return <button type="button" key={s.sub} onClick={()=>toggleWeakSub(k)} aria-pressed={on} style={{ minHeight:44, padding:'10px 10px', borderRadius:10, cursor:'pointer', fontSize:10, border: on?'1px solid #4ade80':'1px solid rgba(255,255,255,0.08)', background: on?'rgba(74,222,128,0.18)':'transparent', color: on?'#4ade80':DIM, fontWeight:700 }}>{s.label}{on?' ✓':''}</button>; })}
+                {detail.subs.map(s=>{ const k=`${group}|${s.sub}`; const on=weakMuscleSubs.includes(k); return <button type="button" key={s.sub} onClick={()=>toggleWeakSub(k)} aria-pressed={on} style={{ minHeight:44, padding:'10px 10px', borderRadius:10, cursor:'pointer', fontSize:10, border: on?'1px solid var(--dl-ok, var(--success))':'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: on?'var(--dl-ok-soft, var(--success-dim))':'transparent', color: on?'var(--dl-ok, var(--success))':DIM, fontWeight:700 }}>{s.label}{on?' ✓':''}</button>; })}
               </div>
               {detail.subs.filter(s=>weakMuscleSubs.includes(`${group}|${s.sub}`)).map(s=>{
                 const k=`${group}|${s.sub}`; const an=muscleAnalyses[k]; if(!an||!an.items.length) return null;
                 return (
-                  <div key={k} style={{ marginTop:8, padding:8, borderRadius:8, background:'rgba(74,222,128,0.05)', border:'1px solid rgba(74,222,128,0.15)' }}>
-                    <div style={{ fontSize:10, fontWeight:700, color:'#4ade80', marginBottom:4 }}>🏋️ {s.label} — ассистенты (выберите):</div>
+                  <div key={k} style={{ marginTop:8, padding:8, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>
+                    <div style={{ fontSize:10, fontWeight:700, color:'var(--dl-ok, var(--success))', marginBottom:4 }}>🏋️ {s.label} — ассистенты (выберите):</div>
                     {an.items.map((it:any,idx:number)=> <ExerciseRow key={idx} item={it} selected={!!selectedDiag[k]?.includes(it.exercise.name)} onToggle={()=>toggleDiag(k,it.exercise.name)} onAdd={()=>addDiag(k,[it.exercise.name])} />)}
                   </div>
                 );
@@ -2404,31 +2412,31 @@ export const LiftMasterCard: React.FC<{
       </div>}</div>
 
       {/* ── 2. Слабые точки ── */}
-      <div id="sec-3" style={collapsibleCard('#a855f7')}>
-        <button type="button" onClick={()=> toggleCollapsed('sec2')} aria-expanded={!collapsed['sec2']} style={headerBtnStyle('#a855f7', !!collapsed['sec2'])}>
+      <div id="sec-3" style={collapsibleCard('var(--dl-accent, var(--accent))')}>
+        <button type="button" onClick={()=> toggleCollapsed('sec2')} aria-expanded={!collapsed['sec2']} style={headerBtnStyle('var(--dl-accent, var(--accent))', !!collapsed['sec2'])}>
           <span style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
-            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#a855f7,#7c3aed)', boxShadow:'0 2px 8px rgba(168,85,247,0.35)', fontSize:13, flexShrink:0 }}>🎯</span>
+            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,var(--dl-accent, var(--accent)),var(--dl-accent, var(--accent)))', boxShadow:'0 2px 8px var(--dl-accent-line, var(--accent-line))', fontSize:13, flexShrink:0 }}>🎯</span>
             <span style={{ minWidth:0 }}>
-              <span style={{ fontSize:11, fontWeight:800, color:'#c084fc', display:'flex', alignItems:'center', gap:6 }}>3 · Слабые точки {effectivePhase ? <span style={{ fontSize: 10, padding:'1px 6px', borderRadius:20, background:'rgba(168,85,247,0.18)', border:'1px solid rgba(168,85,247,0.28)', color:'#c084fc' }}>{PHASE_RU[effectivePhase]||effectivePhase}</span> : null}</span>
-              <span style={{ fontSize: 10, color:'#fff', opacity:0.72, display:'block', marginTop:1 }}>Фаза срыва · подсказка из дневника</span>
+              <span style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))', display:'flex', alignItems:'center', gap:6 }}>3 · Слабые точки {effectivePhase ? <span style={{ fontSize: 10, padding:'1px 6px', borderRadius:20, background:'var(--dl-accent-soft, var(--accent-dim))', border:'1px solid var(--dl-accent-line, var(--accent-line))', color:'var(--dl-accent, var(--accent))' }}>{PHASE_RU[effectivePhase]||effectivePhase}</span> : null}</span>
+              <span style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.72, display:'block', marginTop:1 }}>Фаза срыва · подсказка из дневника</span>
             </span>
           </span>
-          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec2'] ? 'rgba(255,255,255,0.06)' : 'rgba(168,85,247,0.18)', border:`1px solid ${collapsed['sec2'] ? 'rgba(255,255,255,0.08)' : 'rgba(168,85,247,0.28)'}`, color: collapsed['sec2'] ? 'rgba(255,255,255,0.5)' : '#a855f7', fontSize:10, transform: collapsed['sec2'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec2'] ? '▶' : '▼'}</span>
+          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec2'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-soft, var(--accent-dim))', border:`1px solid ${collapsed['sec2'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-line, var(--accent-line))'}`, color: collapsed['sec2'] ? 'rgba(255,255,255,0.5)' : 'var(--dl-accent, var(--accent))', fontSize:10, transform: collapsed['sec2'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec2'] ? '▶' : '▼'}</span>
         </button>
         {!collapsed['sec2'] && <div style={{ padding:12 }}>
         <div style={{ fontSize:11, fontWeight:800, color:ACCENT, display:'none' }}>3 · Слабые точки (фаза срыва)</div>
         <div style={{ display:'flex', gap:5, flexWrap:'wrap', marginTop:6 }}>
-          {(WEAK_POINTS_BY_LIFT[lift]??[]).map(p=>{ const on=effectivePhase===p; return <button type="button" key={p} data-lift="phase-option" data-phase={p} onClick={()=>setPhase(p as WeakPoint)} aria-pressed={on} style={{ minHeight:44, padding:'10px 10px', borderRadius:8, cursor:'pointer', border: on?'1px solid #a855f7':'1px solid rgba(255,255,255,0.1)', background: on?'rgba(168,85,247,0.16)':'transparent', color: on?'#c084fc':DIM, fontWeight:700, fontSize:10 }}>{PHASE_RU[p]||p}</button>; })}
+          {(WEAK_POINTS_BY_LIFT[lift]??[]).map(p=>{ const on=effectivePhase===p; return <button type="button" key={p} data-lift="phase-option" data-phase={p} onClick={()=>setPhase(p as WeakPoint)} aria-pressed={on} style={{ minHeight:44, padding:'10px 10px', borderRadius:8, cursor:'pointer', border: on?'1px solid var(--dl-accent, var(--accent))':'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: on?'var(--dl-accent-soft, var(--accent-dim))':'transparent', color: on?'var(--dl-accent, var(--accent))':DIM, fontWeight:700, fontSize:10 }}>{PHASE_RU[p]||p}</button>; })}
         </div>
         {effectivePhase && (
           <div style={{ display:'flex', gap:4, flexWrap:'wrap', alignItems:'center', marginTop:6 }}>
             <span style={{ fontSize: 10, color:DIM }}>Дни инъекции:</span>
-            <button type="button" onClick={()=>{ const k=`${lift}|${effectivePhase}`; setDaysDiag(cur=>{ const n={...cur}; delete n[k]; return n; }); }} style={{ minHeight:44, minWidth:44, padding:'8px 10px', borderRadius:6, cursor:'pointer', fontSize: 10, border: !daysDiag[`${lift}|${effectivePhase}`]?.length?'1px solid #a855f7':'1px solid rgba(255,255,255,0.1)', background: !daysDiag[`${lift}|${effectivePhase}`]?.length?'rgba(168,85,247,0.16)':'transparent', color: !daysDiag[`${lift}|${effectivePhase}`]?.length?'#c084fc':DIM }}>Авто</button>
-            {Array.from({length:Math.max(1,dayCount)},(_,i)=>i+1).map(d=> <button type="button" key={d} onClick={()=>toggleDiagDay(`${lift}|${effectivePhase}`, d)} style={{ minHeight:44, minWidth:44, padding:'8px 10px', borderRadius:6, cursor:'pointer', fontSize: 10, border: daysDiag[`${lift}|${effectivePhase}`]?.includes(d)?'1px solid #a855f7':'1px solid rgba(255,255,255,0.1)', background: daysDiag[`${lift}|${effectivePhase}`]?.includes(d)?'rgba(168,85,247,0.16)':'transparent', color: daysDiag[`${lift}|${effectivePhase}`]?.includes(d)?'#c084fc':DIM }}>Д{d}</button>)}
+            <button type="button" onClick={()=>{ const k=`${lift}|${effectivePhase}`; setDaysDiag(cur=>{ const n={...cur}; delete n[k]; return n; }); }} style={{ minHeight:44, minWidth:44, padding:'8px 10px', borderRadius:6, cursor:'pointer', fontSize: 10, border: !daysDiag[`${lift}|${effectivePhase}`]?.length?'1px solid var(--dl-accent, var(--accent))':'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: !daysDiag[`${lift}|${effectivePhase}`]?.length?'var(--dl-accent-soft, var(--accent-dim))':'transparent', color: !daysDiag[`${lift}|${effectivePhase}`]?.length?'var(--dl-accent, var(--accent))':DIM }}>Авто</button>
+            {Array.from({length:Math.max(1,dayCount)},(_,i)=>i+1).map(d=> <button type="button" key={d} onClick={()=>toggleDiagDay(`${lift}|${effectivePhase}`, d)} style={{ minHeight:44, minWidth:44, padding:'8px 10px', borderRadius:6, cursor:'pointer', fontSize: 10, border: daysDiag[`${lift}|${effectivePhase}`]?.includes(d)?'1px solid var(--dl-accent, var(--accent))':'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: daysDiag[`${lift}|${effectivePhase}`]?.includes(d)?'var(--dl-accent-soft, var(--accent-dim))':'transparent', color: daysDiag[`${lift}|${effectivePhase}`]?.includes(d)?'var(--dl-accent, var(--accent))':DIM }}>Д{d}</button>)}
           </div>
         )}
         {diaryHint && (
-          <div style={{ marginTop:6, padding:7, borderRadius:8, background:'rgba(251,191,36,0.07)', border:'1px solid rgba(251,191,36,0.25)', fontSize:10, color:'#fbbf24', lineHeight:1.5 }}>
+          <div style={{ marginTop:6, padding:7, borderRadius:8, background:'rgba(251,191,36,0.07)', border:'1px solid rgba(251,191,36,0.25)', fontSize:10, color:'var(--dl-warn, var(--warning))', lineHeight:1.5 }}>
             📊 Дневник: {diaryHint.count} из {diaryHint.totalHard} тяжёлых подходов срываются в «{PHASE_RU[diaryHint.phase]||diaryHint.phase}» (эвристика phaseForReps).
             {diaryHint.top3 && diaryHint.top3.length>1 && (
               <div style={{ marginTop:2, fontSize: 10, color:DIM }}>Тренд срывов (28д): {diaryHint.top3.map(([p,c])=>`${PHASE_RU[p]||p} ${c}`).join(' · ')}</div>
@@ -2436,7 +2444,7 @@ export const LiftMasterCard: React.FC<{
           </div>
         )}
         {(lift==='bench'||lift==='squat'||lift==='deadlift'||lift==='sumo') && (
-          <div style={{ marginTop:6, padding:7, borderRadius:8, background:'rgba(0,230,138,0.05)', border:'1px solid rgba(0,230,138,0.18)', fontSize:10, lineHeight:1.5, color: pauseSets>0?'#00e68a':'#fbbf24' }}>
+          <div style={{ marginTop:6, padding:7, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))', fontSize:10, lineHeight:1.5, color: pauseSets>0?'var(--dl-accent, var(--accent))':'var(--dl-warn, var(--warning))' }}>
             {pauseSets>0
               ? `⏸ Паузная работа: ${ruAdjCount(pauseSets, RU_ADJ_PAUSED, RU_SETS)} за 28 дней${lift==='bench'?' — старт «на паузе» без отбива отрабатывается.':' — пауза в слабой фазе отрабатывается.'}`
               : lift==='bench'
@@ -2448,8 +2456,8 @@ export const LiftMasterCard: React.FC<{
           const mine = masterHistory.filter(h=>h.lift===lift).slice(-4).reverse();
           const prev = mine[1];
           return (
-            <div style={{ marginTop:6, padding:7, borderRadius:8, background:'rgba(96,165,250,0.05)', border:'1px solid rgba(96,165,250,0.18)', fontSize: 10, lineHeight:1.5 }}>
-              <span style={{ color:'#60a5fa', fontWeight:700 }}>📜 История ({masterHistory.filter(h=>h.lift===lift).length} срезов):</span>
+            <div style={{ marginTop:6, padding:7, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))', fontSize: 10, lineHeight:1.5 }}>
+              <span style={{ color:'var(--dl-accent, var(--accent))', fontWeight:700 }}>📜 История ({masterHistory.filter(h=>h.lift===lift).length} срезов):</span>
               {mine.map((h,i)=> (
                 <div key={h.ts} style={{ color:DIM, marginTop:1 }}>
                   {new Date(h.ts).toLocaleDateString('ru-RU')} — фаза {h.phase?(PHASE_RU[h.phase]||h.phase):'—'} · bar-path {h.issues.length} · слабых {h.weakCount}{h.e1rmBest!=null?` · e1RM ${h.e1rmBest} кг`:''}{i===0&&prev?` (было: фаза ${prev.phase?(PHASE_RU[prev.phase]||prev.phase):'—'}, bar-path ${prev.issues.length}${prev.e1rmBest!=null?`, e1RM ${prev.e1rmBest}`:''})`:''}
@@ -2460,15 +2468,15 @@ export const LiftMasterCard: React.FC<{
         })()}
         {movement && (
           <div style={{ marginTop:8 }}>
-            <div style={{ fontWeight:800, color:'#ef4444', fontSize:12 }}>⚠ {movement.weakPoint.label}</div>
+            <div style={{ fontWeight:800, color:'var(--dl-danger, var(--danger))', fontSize:12 }}>⚠ {movement.weakPoint.label}</div>
             <div style={{ fontSize:10, color:DIM, marginTop:2 }}>{movement.weakPoint.description}</div>
             {phaseAnalysis && phaseAnalysis.items.length>0 && (
-              <div style={{ marginTop:8, padding:8, borderRadius:8, background:'rgba(0,230,138,0.04)', border:'1px solid rgba(0,230,138,0.12)' }}>
+              <div style={{ marginTop:8, padding:8, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' }}>
                 <div style={{ fontSize:10, fontWeight:700, color:ACCENT, marginBottom:4 }}>🏋️ Упражнения фазы (из раскладки цикла):</div>
                 {phaseAnalysis.items.map((it:any,idx:number)=> <ExerciseRow key={idx} item={it} selected={!!selectedDiag[`${lift}|${effectivePhase}`]?.includes(it.exercise.name)} onToggle={()=>toggleDiag(`${lift}|${effectivePhase}`, it.exercise.name)} onAdd={()=>addDiag(`${lift}|${effectivePhase}`, [it.exercise.name])} />)}
                 <div style={{ display:'flex', gap:6, marginTop:6 }}>
-                  <button type="button" onClick={()=>addDiag(`${lift}|${effectivePhase}`, phaseAnalysis.items.filter((i:any)=>i.optimal).map((i:any)=>i.exercise.name))} style={{ ...btn, background:'rgba(0,230,138,0.15)', color:ACCENT, border:'1px solid rgba(0,230,138,0.3)' }}>➕ Рекомендуемые</button>
-                  <button type="button" onClick={()=>addDiag(`${lift}|${effectivePhase}`, phaseAnalysis.items.map((i:any)=>i.exercise.name))} style={{ ...btn, background:'rgba(96,165,250,0.12)', color:'#60a5fa', border:'1px solid rgba(96,165,250,0.25)' }}>➕ Все</button>
+                  <button type="button" onClick={()=>addDiag(`${lift}|${effectivePhase}`, phaseAnalysis.items.filter((i:any)=>i.optimal).map((i:any)=>i.exercise.name))} style={{ ...btn, background:'var(--dl-accent-soft, var(--accent-dim))', color:ACCENT, border:'1px solid var(--dl-accent-line, var(--accent-line))' }}>➕ Рекомендуемые</button>
+                  <button type="button" onClick={()=>addDiag(`${lift}|${effectivePhase}`, phaseAnalysis.items.map((i:any)=>i.exercise.name))} style={{ ...btn, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:'var(--dl-accent, var(--accent))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>➕ Все</button>
                 </div>
               </div>
             )}
@@ -2477,52 +2485,52 @@ export const LiftMasterCard: React.FC<{
       </div>}</div>
 
       {/* ── 3. Мёртвые точки ── */}
-      <div id="sec-4" style={collapsibleCard('#60a5fa')}>
-        <button type="button" onClick={()=> toggleCollapsed('sec3')} aria-expanded={!collapsed['sec3']} style={headerBtnStyle('#60a5fa', !!collapsed['sec3'])}>
+      <div id="sec-4" style={collapsibleCard('var(--dl-accent, var(--accent))')}>
+        <button type="button" onClick={()=> toggleCollapsed('sec3')} aria-expanded={!collapsed['sec3']} style={headerBtnStyle('var(--dl-accent, var(--accent))', !!collapsed['sec3'])}>
           <span style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
-            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#60a5fa,#3b82f6)', boxShadow:'0 2px 8px rgba(96,165,250,0.35)', fontSize:13, flexShrink:0 }}>🧱</span>
+            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,var(--dl-accent, var(--accent)),var(--dl-accent, var(--accent)))', boxShadow:'0 2px 8px var(--dl-accent-line, var(--accent-line))', fontSize:13, flexShrink:0 }}>🧱</span>
             <span style={{ minWidth:0 }}>
-              <span style={{ fontSize:11, fontWeight:800, color:'#60a5fa' }}>4 · Мёртвые точки {effectivePhase ? `· ${PHASE_RU[effectivePhase]||effectivePhase}` : ''}</span>
-              <span style={{ fontSize: 10, color:'#fff', opacity:0.72, display:'block', marginTop:1 }}>Углы суставов · биомеханика · коррекции</span>
+              <span style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))' }}>4 · Мёртвые точки {effectivePhase ? `· ${PHASE_RU[effectivePhase]||effectivePhase}` : ''}</span>
+              <span style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.72, display:'block', marginTop:1 }}>Углы суставов · биомеханика · коррекции</span>
             </span>
           </span>
-          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec3'] ? 'rgba(255,255,255,0.06)' : 'rgba(96,165,250,0.18)', border:`1px solid ${collapsed['sec3'] ? 'rgba(255,255,255,0.08)' : 'rgba(96,165,250,0.28)'}`, color: collapsed['sec3'] ? 'rgba(255,255,255,0.5)' : '#60a5fa', fontSize:10, transform: collapsed['sec3'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec3'] ? '▶' : '▼'}</span>
+          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec3'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-soft, var(--accent-dim))', border:`1px solid ${collapsed['sec3'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-line, var(--accent-line))'}`, color: collapsed['sec3'] ? 'rgba(255,255,255,0.5)' : 'var(--dl-accent, var(--accent))', fontSize:10, transform: collapsed['sec3'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec3'] ? '▶' : '▼'}</span>
         </button>
         {!collapsed['sec3'] && <div style={{ padding:12 }}>
-        <div style={{ fontSize:11, fontWeight:800, color:'#60a5fa', display:'none' }}>3 · Мёртвые точки (углы) · {effectivePhase ? (PHASE_RU[effectivePhase]||effectivePhase) : ''}</div>
+        <div style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))', display:'none' }}>3 · Мёртвые точки (углы) · {effectivePhase ? (PHASE_RU[effectivePhase]||effectivePhase) : ''}</div>
         {movement?.sticking ? (
-          <div style={{ marginTop:6, padding:8, borderRadius:8, background:'rgba(96,165,250,0.06)', border:'1px solid rgba(96,165,250,0.15)', fontSize:10, color:DIM, lineHeight:1.5 }}>
+          <div style={{ marginTop:6, padding:8, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))', fontSize:10, color:DIM, lineHeight:1.5 }}>
             <div>📐 Угол: {movement.sticking.angleRangeDeg[0]}°–{movement.sticking.angleRangeDeg[1]}° · сустав: {movement.sticking.keyJoint}</div>
             <div style={{ marginTop:2 }}>🧠 {movement.sticking.biomechanicalReason}</div>
             <div style={{ marginTop:2 }}>💪 Слабые мышцы: {movement.sticking.weakMuscles.join(', ')}</div>
-            <div style={{ color:'#f59e0b', marginTop:3 }}>Коррекции: {movement.sticking.corrections.join(' · ')}</div>
-            <div style={{ color:'#818cf8', marginTop:3 }}>💡 Cue: {movement.sticking.loadCues}</div>
+            <div style={{ color:'var(--dl-warn, var(--warning))', marginTop:3 }}>Коррекции: {movement.sticking.corrections.join(' · ')}</div>
+            <div style={{ color:'var(--dl-accent, var(--accent))', marginTop:3 }}>💡 Cue: {movement.sticking.loadCues}</div>
           </div>
         ) : <div style={{ marginTop:6, fontSize:10, color:DIM }}>Угловая диагностика недоступна для этой фазы — используйте блок 2.</div>}
         {stickingAnalysis && stickingAnalysis.items.length>0 && (
-          <div style={{ marginTop:8, padding:8, borderRadius:8, background:'rgba(96,165,250,0.06)', border:'1px solid rgba(96,165,250,0.18)' }}>
-            <div style={{ fontSize:10, fontWeight:700, color:'#60a5fa', marginBottom:4 }}>🏋️ Коррекции мёртвой точки:</div>
+          <div style={{ marginTop:8, padding:8, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>
+            <div style={{ fontSize:10, fontWeight:700, color:'var(--dl-accent, var(--accent))', marginBottom:4 }}>🏋️ Коррекции мёртвой точки:</div>
             {stickingAnalysis.items.map((it:any,idx:number)=> <ExerciseRow key={idx} item={it} selected={!!selectedDiag[`${lift}|sticking|${effectivePhase}`]?.includes(it.exercise.name)} onToggle={()=>toggleDiag(`${lift}|sticking|${effectivePhase}`, it.exercise.name)} onAdd={()=>addDiag(`${lift}|sticking|${effectivePhase}`, [it.exercise.name])} />)}
           </div>
         )}
       </div>}</div>
 
       {/* ── 4. Движение штанги ── */}
-      <div id="sec-5" style={collapsibleCard('#f59e0b')}>
-        <button type="button" onClick={()=> toggleCollapsed('sec4')} aria-expanded={!collapsed['sec4']} style={headerBtnStyle('#f59e0b', !!collapsed['sec4'])}>
+      <div id="sec-5" style={collapsibleCard('var(--dl-warn, var(--warning))')}>
+        <button type="button" onClick={()=> toggleCollapsed('sec4')} aria-expanded={!collapsed['sec4']} style={headerBtnStyle('var(--dl-warn, var(--warning))', !!collapsed['sec4'])}>
           <span style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
-            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#f59e0b,#d97706)', boxShadow:'0 2px 8px rgba(245,158,11,0.35)', fontSize:13, flexShrink:0 }}>📈</span>
+            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,var(--dl-warn, var(--warning)),var(--dl-warn, var(--warning)))', boxShadow:'0 2px 8px rgba(245,158,11,0.35)', fontSize:13, flexShrink:0 }}>📈</span>
             <span style={{ minWidth:0 }}>
-              <span style={{ fontSize:11, fontWeight:800, color:'#f59e0b' }}>5 · Движение штанги {issues.length>0 && <span style={{ fontSize: 10, padding:'1px 6px', borderRadius:20, background:'rgba(245,158,11,0.18)', border:'1px solid rgba(245,158,11,0.28)', color:'#f59e0b' }}>{issues.length} откл.</span>}</span>
-              <span style={{ fontSize: 10, color:'#fff', opacity:0.72, display:'block', marginTop:1 }}>Bar-path · отклонения траектории</span>
+              <span style={{ fontSize:11, fontWeight:800, color:'var(--dl-warn, var(--warning))' }}>5 · Движение штанги {issues.length>0 && <span style={{ fontSize: 10, padding:'1px 6px', borderRadius:20, background:'rgba(245,158,11,0.18)', border:'1px solid rgba(245,158,11,0.28)', color:'var(--dl-warn, var(--warning))' }}>{issues.length} откл.</span>}</span>
+              <span style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.72, display:'block', marginTop:1 }}>Bar-path · отклонения траектории</span>
             </span>
           </span>
-          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec4'] ? 'rgba(255,255,255,0.06)' : 'rgba(245,158,11,0.18)', border:`1px solid ${collapsed['sec4'] ? 'rgba(255,255,255,0.08)' : 'rgba(245,158,11,0.28)'}`, color: collapsed['sec4'] ? 'rgba(255,255,255,0.5)' : '#f59e0b', fontSize:10, transform: collapsed['sec4'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec4'] ? '▶' : '▼'}</span>
+          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec4'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'rgba(245,158,11,0.18)', border:`1px solid ${collapsed['sec4'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'rgba(245,158,11,0.28)'}`, color: collapsed['sec4'] ? 'rgba(255,255,255,0.5)' : 'var(--dl-warn, var(--warning))', fontSize:10, transform: collapsed['sec4'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec4'] ? '▶' : '▼'}</span>
         </button>
         {!collapsed['sec4'] && <div style={{ padding:12 }}>
-        <div style={{ fontSize:11, fontWeight:800, color:'#a855f7', display:'none' }}>4 · Движение штанги (bar-path)</div>
+        <div style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))', display:'none' }}>4 · Движение штанги (bar-path)</div>
         <div style={{ display:'flex', gap:5, flexWrap:'wrap', marginTop:8 }}>
-          {barPathIssuesForLift(lift).map(iss=>{ const on=issues.includes(iss); return <button type="button" key={iss} onClick={()=>toggleIssue(iss)} aria-pressed={on} style={{ minHeight:44, padding:'10px 10px', borderRadius:7, cursor:'pointer', border: on?'1px solid #a855f7':'1px solid rgba(255,255,255,0.1)', background: on?'rgba(168,85,247,0.14)':'transparent', color: on?'#c084fc':DIM, fontSize:10 }}>{ISSUE_RU[iss]}</button>; })}
+          {barPathIssuesForLift(lift).map(iss=>{ const on=issues.includes(iss); return <button type="button" key={iss} onClick={()=>toggleIssue(iss)} aria-pressed={on} style={{ minHeight:44, padding:'10px 10px', borderRadius:7, cursor:'pointer', border: on?'1px solid var(--dl-accent, var(--accent))':'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: on?'var(--dl-accent-soft, var(--accent-dim))':'transparent', color: on?'var(--dl-accent, var(--accent))':DIM, fontSize:10 }}>{ISSUE_RU[iss]}</button>; })}
         </div>
         <div style={{ marginTop: 6 }}>
           <svg width="100%" height="90" viewBox="0 0 220 90" style={{ background: 'rgba(0,0,0,0.25)', borderRadius: 8 }}>
@@ -2572,7 +2580,7 @@ export const LiftMasterCard: React.FC<{
         {/* Overlay повторов: первый vs последний (P1 #11). Без ≥2 повторов — честно не рисуем. */}
         {kinoveaOverlay && (
           <div data-lift="rep-overlay" style={{ marginTop:6, padding:8, borderRadius:8, background:'rgba(245,158,11,0.05)', border:'1px solid rgba(245,158,11,0.2)' }}>
-            <div style={{ fontSize:10, fontWeight:800, color:'#f59e0b', marginBottom:4 }}>🔁 Overlay повторов: первый vs последний</div>
+            <div style={{ fontSize:10, fontWeight:800, color:'var(--dl-warn, var(--warning))', marginBottom:4 }}>🔁 Overlay повторов: первый vs последний</div>
             <svg width="100%" height="80" viewBox="0 0 220 90" style={{ background:'rgba(0,0,0,0.25)', borderRadius:8 }}>
               {(() => {
                 const a = kinoveaOverlay.first.points;
@@ -2592,14 +2600,14 @@ export const LiftMasterCard: React.FC<{
                 );
               })()}
             </svg>
-            <div style={{ marginTop:4, fontSize: 10, color:'#fff', opacity:0.72 }}>— первый повтор (сплошная) · последний повтор (пунктир)</div>
-            <div role="status" style={{ marginTop:4, fontSize:10, lineHeight:1.45, color: kinoveaOverlay.verdict === 'crit' ? '#f87171' : kinoveaOverlay.verdict === 'warn' ? '#fbbf24' : '#4ade80' }}>
+            <div style={{ marginTop:4, fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.72 }}>— первый повтор (сплошная) · последний повтор (пунктир)</div>
+            <div role="status" style={{ marginTop:4, fontSize:10, lineHeight:1.45, color: kinoveaOverlay.verdict === 'crit' ? 'var(--dl-danger, var(--danger))' : kinoveaOverlay.verdict === 'warn' ? 'var(--dl-warn, var(--warning))' : 'var(--dl-ok, var(--success))' }}>
               {kinoveaOverlay.text}
             </div>
           </div>
         )}
         {!kinoveaOverlay && kinoveaResult && (
-          <div data-lift="rep-overlay-none" style={{ marginTop:6, fontSize:10, color:'#fff', opacity:0.75 }}>
+          <div data-lift="rep-overlay-none" style={{ marginTop:6, fontSize:10, color:'var(--dl-fg, var(--text))', opacity:0.75 }}>
             {kinoveaReps.length === 1
               ? 'ℹ В CSV один повтор — overlay «первый vs последний» появится, когда в файле ≥2 повтора.'
               : 'ℹ В файле не найдено ≥2 полных повторов (низ→верх) — overlay недоступен, траектория показана как есть.'}
@@ -2607,11 +2615,11 @@ export const LiftMasterCard: React.FC<{
         )}
         {/* Числовая heat-сводка: цвет без цифр не проверяем, а в CSV эти значения уходят. */}
         {kinoveaHeatSummary && (
-          <div data-lift="heat-summary" role="status" style={{ marginTop:6, display:'flex', gap:10, flexWrap:'wrap', alignItems:'center', fontSize:10, color:'#e5e7eb' }}>
+          <div data-lift="heat-summary" role="status" style={{ marginTop:6, display:'flex', gap:10, flexWrap:'wrap', alignItems:'center', fontSize:10, color:'var(--dl-muted, var(--text-muted))' }}>
             <span style={{ display:'inline-flex', alignItems:'center', gap:4 }}><span style={{ width:14, height:6, borderRadius:3, background:BAR_HEAT_COLORS.fast }} />быстро</span>
             <span style={{ display:'inline-flex', alignItems:'center', gap:4 }}><span style={{ width:14, height:6, borderRadius:3, background:BAR_HEAT_COLORS.mid }} />средне</span>
             <span style={{ display:'inline-flex', alignItems:'center', gap:4 }}><span style={{ width:14, height:6, borderRadius:3, background:BAR_HEAT_COLORS.slow }} />медленно</span>
-            <span style={{ color:'#fbbf24' }}>
+            <span style={{ color:'var(--dl-warn, var(--warning))' }}>
               медленных отрезков {kinoveaHeatSummary.slowPct}%
               {kinoveaHeatSummary.stickingHeightCm != null
                 ? ` · минимум скорости на ${kinoveaHeatSummary.stickingHeightCm} см`
@@ -2634,16 +2642,16 @@ export const LiftMasterCard: React.FC<{
             const y = H - pad - ((r.slowPct - minV) / span) * (H - pad * 2);
             return [x, y] as const;
           });
-          const tone = verdict ? (verdict.deltaSlowPct <= -3 ? '#4ade80' : verdict.deltaSlowPct >= 3 ? '#f87171' : DIM) : DIM;
+          const tone = verdict ? (verdict.deltaSlowPct <= -3 ? 'var(--dl-ok, var(--success))' : verdict.deltaSlowPct >= 3 ? 'var(--dl-danger, var(--danger))' : DIM) : DIM;
           return (
             <div data-lift="heat-trend" style={{ marginTop:6, padding:7, borderRadius:8, background:'rgba(251,191,36,0.05)', border:'1px solid rgba(251,191,36,0.2)' }}>
-              <div style={{ fontSize:10, fontWeight:800, color:'#fbbf24' }}>📈 Динамика heat по неделям · {ruCount(rows.length, RU_SLICES)}</div>
+              <div style={{ fontSize:10, fontWeight:800, color:'var(--dl-warn, var(--warning))' }}>📈 Динамика heat по неделям · {ruCount(rows.length, RU_SLICES)}</div>
               <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={40} preserveAspectRatio="none" role="img" aria-label="Доля медленных отрезков траектории по неделям">
                 <polyline points={pts.map(p => p.join(',')).join(' ')} fill="none" stroke="#fbbf24" strokeWidth={2} strokeLinejoin="round" />
                 {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={2.5} fill="#fbbf24" />)}
               </svg>
               {rows.slice().reverse().slice(0, 4).map(r => (
-                <div key={r.ts} data-lift="heat-trend-row" style={{ fontSize: 10, color:'#fff', opacity:0.85, marginTop:1 }}>
+                <div key={r.ts} data-lift="heat-trend-row" style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.85, marginTop:1 }}>
                   {new Date(r.ts).toLocaleDateString('ru-RU')} — медленных {r.slowPct}%
                   {r.xLoopCm != null ? ` · xLoop ${r.xLoopCm.toFixed(1)} см` : ''}
                   {r.vmaxMS != null ? ` · vmax ${r.vmaxMS.toFixed(2)} м/с` : ''}
@@ -2665,39 +2673,39 @@ export const LiftMasterCard: React.FC<{
                   const o = await saveCsvApk(movementDiagnosticsFilename(lift, 'csv').replace(/\.csv$/, '-trend.csv'), csv);
                   setShareMsg(shareOutcomeLabel(o)); setTimeout(()=>setShareMsg(null), 2500);
                 }}
-                style={{ minHeight:44, marginTop:6, padding:'10px 12px', borderRadius:8, cursor:'pointer', background:'rgba(251,191,36,0.1)', color:'#fbbf24', border:'1px solid rgba(251,191,36,0.28)', fontWeight:700, fontSize:11 }}
+                style={{ minHeight:44, marginTop:6, padding:'10px 12px', borderRadius:8, cursor:'pointer', background:'rgba(251,191,36,0.1)', color:'var(--dl-warn, var(--warning))', border:'1px solid rgba(251,191,36,0.28)', fontWeight:700, fontSize:11 }}
               >📈 Динамика в CSV</button>
             </div>
           );
         })()}
-        <div style={{ marginTop: 6, padding: 6, borderRadius: 8, background: 'rgba(245,158,11,0.05)', border: '1px solid rgba(245,158,11,0.15)', fontSize: 10, color: '#ffffff', lineHeight: 1.4 }}>
+        <div style={{ marginTop: 6, padding: 6, borderRadius: 8, background: 'rgba(245,158,11,0.05)', border: '1px solid rgba(245,158,11,0.15)', fontSize: 10, color: 'var(--dl-fg, var(--text))', lineHeight: 1.4 }}>
           <b>Легенда heatmapping:</b> xLoop &lt;4 см — норма (зелёный), 4–6 — внимание (жёлтый), &gt;6 — критично (красный). Target-zone: жим лёжа — J-образная кривая к лицу; присед — вертикаль над серединой стопы; тяга — вертикаль над серединой стопы.
         </div>
         {issues.includes('asymmetric' as BarPathIssue) && (
-          <div style={{ marginTop:6, padding:6, borderRadius:8, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.15)' }}>
+          <div style={{ marginTop:6, padding:6, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>
             <div style={{ fontSize:10, color:DIM, marginBottom:4 }}>⚖️ Замер сторон (e1RM или вес×повторы одной схемы):</div>
             <div style={{ display:'flex', gap:6, flexWrap:'wrap', alignItems:'center' }}>
-              <label style={{ fontSize:10, color:DIM }}>Левая: <input data-lift="asym-l" aria-label="Левая сторона, кг" type="number" step="0.5" min="0" value={asymL} onChange={e=>setAsymL(e.target.value)} placeholder="100" style={{ width:70, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:12 }} /></label>
-              <label style={{ fontSize:10, color:DIM }}>Правая: <input data-lift="asym-r" aria-label="Правая сторона, кг" type="number" step="0.5" min="0" value={asymR} onChange={e=>setAsymR(e.target.value)} placeholder="100" style={{ width:70, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:12 }} /></label>
+              <label style={{ fontSize:10, color:DIM }}>Левая: <input data-lift="asym-l" aria-label="Левая сторона, кг" type="number" step="0.5" min="0" value={asymL} onChange={e=>setAsymL(e.target.value)} placeholder="100" style={{ width:70, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:12 }} /></label>
+              <label style={{ fontSize:10, color:DIM }}>Правая: <input data-lift="asym-r" aria-label="Правая сторона, кг" type="number" step="0.5" min="0" value={asymR} onChange={e=>setAsymR(e.target.value)} placeholder="100" style={{ width:70, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:12 }} /></label>
             </div>
-            {asymDiag && <div role="status" style={{ marginTop:4, fontSize:10, color: asymDiag.verdict==='ok' ? '#4ade80' : asymDiag.verdict==='watch' ? '#fbbf24' : '#f87171', lineHeight:1.4 }}>{asymDiag.text}</div>}
-            <div style={{ marginTop:6, padding:6, borderRadius:8, background:'rgba(14,165,233,0.05)', border:'1px solid rgba(14,165,233,0.15)' }}>
-              <div style={{ fontSize:10, fontWeight:800, color:'#0ea5e9', marginBottom:4 }}>Двойной сенсор L/R (скорости втулок)</div>
+            {asymDiag && <div role="status" style={{ marginTop:4, fontSize:10, color: asymDiag.verdict==='ok' ? 'var(--dl-ok, var(--success))' : asymDiag.verdict==='watch' ? 'var(--dl-warn, var(--warning))' : 'var(--dl-danger, var(--danger))', lineHeight:1.4 }}>{asymDiag.text}</div>}
+            <div style={{ marginTop:6, padding:6, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>
+              <div style={{ fontSize:10, fontWeight:800, color:'var(--dl-accent, var(--accent))', marginBottom:4 }}>Двойной сенсор L/R (скорости втулок)</div>
               <div style={{ display:'flex', gap:6, flexWrap:'wrap', alignItems:'center' }}>
-                <input placeholder="Левая м/с" value={dualLeft} onChange={e=>setDualLeft(e.target.value)} style={{ width:80, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} />
-                <input placeholder="Правая м/с" value={dualRight} onChange={e=>setDualRight(e.target.value)} style={{ width:80, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} />
+                <input placeholder="Левая м/с" value={dualLeft} onChange={e=>setDualLeft(e.target.value)} style={{ width:80, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} />
+                <input placeholder="Правая м/с" value={dualRight} onChange={e=>setDualRight(e.target.value)} style={{ width:80, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} />
                 {(() => {
                   const l = parseFloat(dualLeft), r = parseFloat(dualRight);
                   if (!Number.isFinite(l) || !Number.isFinite(r) || l <= 0 || r <= 0) return null;
                   const pct = Math.round((Math.abs(l - r) / Math.max(l, r)) * 1000) / 10;
                   const weaker = l < r ? 'левая' : 'правая';
                   const verdict = pct >= 15 ? 'выраженная' : pct >= 10 ? 'наблюдение' : 'норма';
-                  return <span style={{ fontSize:10, color: pct >= 15 ? '#f87171' : pct >= 10 ? '#fbbf24' : '#4ade80' }}>Δ {pct}% · слабее {weaker} · {verdict}</span>;
+                  return <span style={{ fontSize:10, color: pct >= 15 ? 'var(--dl-danger, var(--danger))' : pct >= 10 ? 'var(--dl-warn, var(--warning))' : 'var(--dl-ok, var(--success))' }}>Δ {pct}% · слабее {weaker} · {verdict}</span>;
                 })()}
               </div>
             </div>
-            <div style={{ marginTop:6, padding:6, borderRadius:8, background:'rgba(168,85,247,0.05)', border:'1px solid rgba(168,85,247,0.15)' }}>
-              <div style={{ fontSize:10, fontWeight:800, color:'#c084fc', marginBottom:4 }}>Фазовая асимметрия L/R (по фазам)</div>
+            <div style={{ marginTop:6, padding:6, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>
+              <div style={{ fontSize:10, fontWeight:800, color:'var(--dl-accent, var(--accent))', marginBottom:4 }}>Фазовая асимметрия L/R (по фазам)</div>
               {[
                 { label: 'Старт', l: asymStartL, r: asymStartR, setL: setAsymStartL, setR: setAsymStartR },
                 { label: 'Середина', l: asymMidL, r: asymMidR, setL: setAsymMidL, setR: setAsymMidR },
@@ -2708,22 +2716,22 @@ export const LiftMasterCard: React.FC<{
                 const verdict = pct == null ? '' : pct >= 15 ? 'выраженная' : pct >= 10 ? 'наблюдение' : 'норма';
                 return (
                   <div key={ph.label} style={{ display:'flex', gap:6, flexWrap:'wrap', alignItems:'center', marginTop:4 }}>
-                    <span style={{ fontSize:10, color:'#ffffff', minWidth:70 }}>{ph.label}</span>
-                    <input placeholder="L" value={ph.l} onChange={e=>ph.setL(e.target.value)} style={{ width:60, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} />
-                    <input placeholder="R" value={ph.r} onChange={e=>ph.setR(e.target.value)} style={{ width:60, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} />
-                    {pct != null && <span style={{ fontSize:10, color: pct >= 15 ? '#f87171' : pct >= 10 ? '#fbbf24' : '#4ade80' }}>{pct}% · {verdict}</span>}
+                    <span style={{ fontSize:10, color:'var(--dl-fg, var(--text))', minWidth:70 }}>{ph.label}</span>
+                    <input placeholder="L" value={ph.l} onChange={e=>ph.setL(e.target.value)} style={{ width:60, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} />
+                    <input placeholder="R" value={ph.r} onChange={e=>ph.setR(e.target.value)} style={{ width:60, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} />
+                    {pct != null && <span style={{ fontSize:10, color: pct >= 15 ? 'var(--dl-danger, var(--danger))' : pct >= 10 ? 'var(--dl-warn, var(--warning))' : 'var(--dl-ok, var(--success))' }}>{pct}% · {verdict}</span>}
                   </div>
                 );
               })}
             </div>
             <div style={{ fontSize:10, color:DIM, marginTop:4, marginBottom:4 }}>Какая сторона слабее (если замера нет)?</div>
             <div style={{ display:'flex', gap:5 }}>
-              {(['left','right'] as const).map(side=>{ const on=asymSide===side; return <button type="button" key={side} onClick={()=>setAsymSide(cur=> cur===side?null:side)} style={{ minHeight:44, padding:'10px 14px', borderRadius:7, cursor:'pointer', border: on?'1px solid #a855f7':'1px solid rgba(255,255,255,0.1)', background: on?'rgba(168,85,247,0.18)':'transparent', color: on?'#c084fc':DIM, fontSize:12, fontWeight:700 }}>{side==='left'?'Левая':'Правая'}{on?' ✓':''}</button>; })}
+              {(['left','right'] as const).map(side=>{ const on=asymSide===side; return <button type="button" key={side} onClick={()=>setAsymSide(cur=> cur===side?null:side)} style={{ minHeight:44, padding:'10px 14px', borderRadius:7, cursor:'pointer', border: on?'1px solid var(--dl-accent, var(--accent))':'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: on?'var(--dl-accent-soft, var(--accent-dim))':'transparent', color: on?'var(--dl-accent, var(--accent))':DIM, fontSize:12, fontWeight:700 }}>{side==='left'?'Левая':'Правая'}{on?' ✓':''}</button>; })}
             </div>
           </div>
         )}
         {kinoveaResult && (
-          <div role="status" data-lift="kinovea-tilt" style={{ marginTop:6, fontSize:10, color:'#38bdf8', lineHeight:1.4 }}>
+          <div role="status" data-lift="kinovea-tilt" style={{ marginTop:6, fontSize:10, color:'var(--dl-accent, var(--accent))', lineHeight:1.4 }}>
             Наклон штанги из Kinovea: {kinoveaResult.xBias > 0 ? '+' : ''}{kinoveaResult.xBias} см · xLoop {kinoveaResult.xLoop} см · разворот {kinoveaResult.turnoverMs != null ? `${kinoveaResult.turnoverMs} мс` : '—'}
           </div>
         )}
@@ -2732,13 +2740,13 @@ export const LiftMasterCard: React.FC<{
           это по телу, знает только сторона съёмки. Нет стороны — честно не называем.
         */}
         {kinoveaResult && (
-          <div data-lift="drift-dir" role="status" style={{ marginTop:4, fontSize:10, lineHeight:1.4, color: driftDir.dir === 'unknown' ? DIM : '#38bdf8' }}>
+          <div data-lift="drift-dir" role="status" style={{ marginTop:4, fontSize:10, lineHeight:1.4, color: driftDir.dir === 'unknown' ? DIM : 'var(--dl-accent, var(--accent))' }}>
             {driftDir.text}
           </div>
         )}
         {diag.barPath.analysis && diag.barPath.analysis.diagnoses.map((d:any)=>(
-          <div key={d.issue} style={{ marginTop:6, padding:7, borderRadius:8, background:'rgba(168,85,247,0.05)', border:'1px solid rgba(168,85,247,0.15)', fontSize:10 }}>
-            <div style={{ fontWeight:700, color:'#c084fc' }}>{(ISSUE_RU as Record<string,string>)[d.issue]}{d.relatedPhase?` · фаза ${String(d.relatedPhase)}`:''}</div>
+          <div key={d.issue} style={{ marginTop:6, padding:7, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))', fontSize:10 }}>
+            <div style={{ fontWeight:700, color:'var(--dl-accent, var(--accent))' }}>{(ISSUE_RU as Record<string,string>)[d.issue]}{d.relatedPhase?` · фаза ${String(d.relatedPhase)}`:''}</div>
             <div style={{ color:DIM, marginTop:2 }}>{d.cause} <span style={{ color:ACCENT }}>→ {d.correction}</span></div>
             <div style={{ marginTop:4 }}>
               {(barAnalyses[d.issue]?.items ?? []).map((it:any,idx:number)=> <ExerciseRow key={idx} item={it} selected={!!selectedDiag[`${lift}|barpath|${d.issue}`]?.includes(it.exercise.name)} onToggle={()=>toggleDiag(`${lift}|barpath|${d.issue}`, it.exercise.name)} onAdd={()=>addDiag(`${lift}|barpath|${d.issue}`, [it.exercise.name])} />)}
@@ -2748,35 +2756,35 @@ export const LiftMasterCard: React.FC<{
       </div>}</div>
 
       {/* ── 5. Геометрия техники — для выбранного движения ── */}
-      <div id="sec-6" style={collapsibleCard('#38bdf8')}>
-        <button type="button" onClick={()=> toggleCollapsed('sec5')} aria-expanded={!collapsed['sec5']} style={headerBtnStyle('#38bdf8', !!collapsed['sec5'])}>
+      <div id="sec-6" style={collapsibleCard('var(--dl-accent, var(--accent))')}>
+        <button type="button" onClick={()=> toggleCollapsed('sec5')} aria-expanded={!collapsed['sec5']} style={headerBtnStyle('var(--dl-accent, var(--accent))', !!collapsed['sec5'])}>
           <span style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
-            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#38bdf8,#0ea5e9)', boxShadow:'0 2px 8px rgba(56,189,248,0.35)', fontSize:13, flexShrink:0 }}>📐</span>
+            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,var(--dl-accent, var(--accent)),var(--dl-accent, var(--accent)))', boxShadow:'0 2px 8px var(--dl-accent-line, var(--accent-line))', fontSize:13, flexShrink:0 }}>📐</span>
             <span style={{ minWidth:0 }}>
-              <span style={{ fontSize:11, fontWeight:800, color:'#38bdf8' }}>6 · Геометрия техники — {geomRawOptions.length} парам. {selectedGeomCount>0 && <span style={{ fontSize: 10, padding:'1px 6px', borderRadius:20, background:'rgba(56,189,248,0.18)', border:'1px solid rgba(56,189,248,0.28)', color:'#38bdf8' }}>{selectedGeomCount} выбр.</span>}</span>
-              <span style={{ fontSize: 10, color:'#fff', opacity:0.72, display:'block', marginTop:1 }}>{LIFT_RU[lift]} · хват / локти / мост / ноги / кисть</span>
+              <span style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))' }}>6 · Геометрия техники — {geomRawOptions.length} парам. {selectedGeomCount>0 && <span style={{ fontSize: 10, padding:'1px 6px', borderRadius:20, background:'var(--dl-accent-soft, var(--accent-dim))', border:'1px solid var(--dl-accent-line, var(--accent-line))', color:'var(--dl-accent, var(--accent))' }}>{selectedGeomCount} выбр.</span>}</span>
+              <span style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.72, display:'block', marginTop:1 }}>{LIFT_RU[lift]} · хват / локти / мост / ноги / кисть</span>
             </span>
           </span>
-          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec5'] ? 'rgba(255,255,255,0.06)' : 'rgba(56,189,248,0.18)', border:`1px solid ${collapsed['sec5'] ? 'rgba(255,255,255,0.08)' : 'rgba(56,189,248,0.28)'}`, color: collapsed['sec5'] ? 'rgba(255,255,255,0.5)' : '#38bdf8', fontSize:10, transform: collapsed['sec5'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec5'] ? '▶' : '▼'}</span>
+          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec5'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-soft, var(--accent-dim))', border:`1px solid ${collapsed['sec5'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-line, var(--accent-line))'}`, color: collapsed['sec5'] ? 'rgba(255,255,255,0.5)' : 'var(--dl-accent, var(--accent))', fontSize:10, transform: collapsed['sec5'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec5'] ? '▶' : '▼'}</span>
         </button>
         {!collapsed['sec5'] && <div style={{ padding:12 }}>
-        <div style={{ fontSize:11, fontWeight:800, color:'#38bdf8', display:'none' }}>6 · Геометрия техники — {geomRawOptions.length} парам. для {LIFT_RU[lift]}</div>
+        <div style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))', display:'none' }}>6 · Геометрия техники — {geomRawOptions.length} парам. для {LIFT_RU[lift]}</div>
         <div style={{ fontSize:10, color:DIM, lineHeight:1.4 }}>{lift==='bench'?'Хват / локти / мост / ноги / кисть / траектория — частые лимитеры «на бумаге всё по плану, а жим не идёт»':'Геометрия постановки/хвата/трекинга/брейсинга для выбранного движения — то же, что для жима, но под его механику.'} Каждая — метод + протокол + упражнения.</div>
         {geomCatalog.map(({ option: opt, analysis: an })=>{
           const k=geomKey(opt); const col=CATEGORY_COLOR[opt.category];
           return (
-            <div key={opt.id} style={{ marginTop:8, padding:9, borderRadius:8, background:'rgba(56,189,248,0.04)', border:'1px solid rgba(56,189,248,0.14)' }}>
+            <div key={opt.id} style={{ marginTop:8, padding:9, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>
               <div style={{ fontSize:10, fontWeight:800, color:col.color }}>{opt.label}</div>
               <div style={{ fontSize: 10, color:DIM, marginTop:2, lineHeight:1.4 }}>{opt.description}</div>
-              <div style={{ fontSize: 10, color:'#38bdf8', marginTop:4, lineHeight:1.4 }}>📋 {opt.method}</div>
-              <div style={{ fontSize: 10, color:'#ffffff', marginTop:3, lineHeight:1.4 }}>🧠 {opt.rationale}</div>
+              <div style={{ fontSize: 10, color:'var(--dl-accent, var(--accent))', marginTop:4, lineHeight:1.4 }}>📋 {opt.method}</div>
+              <div style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', marginTop:3, lineHeight:1.4 }}>🧠 {opt.rationale}</div>
               {an.items.map((it,idx)=> <ExerciseRow key={idx} item={it} selected={!!selectedGeom[k]?.includes(it.exercise.name)} onToggle={()=>toggleGeom(opt,it.exercise.name)} onAdd={()=>addGeom(opt,[it.exercise.name])} tag={`📐 ${opt.label.split(' ')[0]}`} />)}
               <div style={{ display:'flex', gap:6, marginTop:6, flexWrap:'wrap', alignItems:'center' }}>
-                <button type="button" onClick={()=>addGeom(opt, an.items.filter(i=>i.optimal).map(i=>i.exercise.name))} style={{ ...btn, background:'rgba(56,189,248,0.15)', color:'#38bdf8', border:'1px solid rgba(56,189,248,0.3)' }}>➕ Рекомендуемое</button>
-                <button type="button" onClick={()=>addGeom(opt, an.items.map(i=>i.exercise.name))} style={{ ...btn, background:'rgba(96,165,250,0.12)', color:'#60a5fa', border:'1px solid rgba(96,165,250,0.25)' }}>➕ Все</button>
+                <button type="button" onClick={()=>addGeom(opt, an.items.filter(i=>i.optimal).map(i=>i.exercise.name))} style={{ ...btn, background:'var(--dl-accent-soft, var(--accent-dim))', color:'var(--dl-accent, var(--accent))', border:'1px solid var(--dl-accent-line, var(--accent-line))' }}>➕ Рекомендуемое</button>
+                <button type="button" onClick={()=>addGeom(opt, an.items.map(i=>i.exercise.name))} style={{ ...btn, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:'var(--dl-accent, var(--accent))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>➕ Все</button>
                 <span style={{ fontSize: 10, color:DIM }}>Дни:</span>
-                <button type="button" onClick={()=>{ setDaysGeom(cur=>{ const n={...cur}; delete n[k]; return n; }); }} style={{ minHeight:44, minWidth:44, padding:'8px 10px', borderRadius:6, cursor:'pointer', fontSize: 10, border: !daysGeom[k]?.length?'1px solid #38bdf8':'1px solid rgba(255,255,255,0.1)', background: !daysGeom[k]?.length?'rgba(56,189,248,0.12)':'transparent', color: !daysGeom[k]?.length?'#38bdf8':DIM }}>Авто</button>
-                {Array.from({length:Math.max(1,dayCount)},(_,i)=>i+1).map(d=> <button type="button" key={d} onClick={()=>toggleGeomDay(opt,d)} style={{ minHeight:44, minWidth:44, padding:'8px 10px', borderRadius:6, cursor:'pointer', fontSize: 10, border: daysGeom[k]?.includes(d)?'1px solid #38bdf8':'1px solid rgba(255,255,255,0.1)', background: daysGeom[k]?.includes(d)?'rgba(56,189,248,0.12)':'transparent', color: daysGeom[k]?.includes(d)?'#38bdf8':DIM }}>Д{d}</button>)}
+                <button type="button" onClick={()=>{ setDaysGeom(cur=>{ const n={...cur}; delete n[k]; return n; }); }} style={{ minHeight:44, minWidth:44, padding:'8px 10px', borderRadius:6, cursor:'pointer', fontSize: 10, border: !daysGeom[k]?.length?'1px solid var(--dl-accent, var(--accent))':'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: !daysGeom[k]?.length?'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))':'transparent', color: !daysGeom[k]?.length?'var(--dl-accent, var(--accent))':DIM }}>Авто</button>
+                {Array.from({length:Math.max(1,dayCount)},(_,i)=>i+1).map(d=> <button type="button" key={d} onClick={()=>toggleGeomDay(opt,d)} style={{ minHeight:44, minWidth:44, padding:'8px 10px', borderRadius:6, cursor:'pointer', fontSize: 10, border: daysGeom[k]?.includes(d)?'1px solid var(--dl-accent, var(--accent))':'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: daysGeom[k]?.includes(d)?'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))':'transparent', color: daysGeom[k]?.includes(d)?'var(--dl-accent, var(--accent))':DIM }}>Д{d}</button>)}
               </div>
             </div>
           );
@@ -2784,63 +2792,63 @@ export const LiftMasterCard: React.FC<{
       </div>}</div>
 
       {/* ── 6. VBT ── */}
-      <div id="sec-7" style={collapsibleCard('#f472b6')}>
-        <button type="button" onClick={()=> toggleCollapsed('sec6')} aria-expanded={!collapsed['sec6']} style={headerBtnStyle('#f472b6', !!collapsed['sec6'])}>
+      <div id="sec-7" style={collapsibleCard('var(--dl-accent, var(--accent))')}>
+        <button type="button" onClick={()=> toggleCollapsed('sec6')} aria-expanded={!collapsed['sec6']} style={headerBtnStyle('var(--dl-accent, var(--accent))', !!collapsed['sec6'])}>
           <span style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
-            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#f472b6,#ec4899)', boxShadow:'0 2px 8px rgba(244,114,182,0.35)', fontSize:13, flexShrink:0 }}>⚡</span>
+            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,var(--dl-accent, var(--accent)),var(--dl-accent, var(--accent)))', boxShadow:'0 2px 8px var(--dl-accent-line, var(--accent-line))', fontSize:13, flexShrink:0 }}>⚡</span>
             <span style={{ minWidth:0 }}>
-              <span style={{ fontSize:11, fontWeight:800, color:'#f472b6' }}>7 · VBT — скорость штанги</span>
-              <span style={{ fontSize: 10, color:'#fff', opacity:0.72, display:'block', marginTop:1 }}>Потеря скорости · зона · фаза срыва</span>
+              <span style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))' }}>7 · VBT — скорость штанги</span>
+              <span style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.72, display:'block', marginTop:1 }}>Потеря скорости · зона · фаза срыва</span>
             </span>
           </span>
-          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec6'] ? 'rgba(255,255,255,0.06)' : 'rgba(244,114,182,0.18)', border:`1px solid ${collapsed['sec6'] ? 'rgba(255,255,255,0.08)' : 'rgba(244,114,182,0.28)'}`, color: collapsed['sec6'] ? 'rgba(255,255,255,0.5)' : '#f472b6', fontSize:10, transform: collapsed['sec6'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec6'] ? '▶' : '▼'}</span>
+          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec6'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-soft, var(--accent-dim))', border:`1px solid ${collapsed['sec6'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-line, var(--accent-line))'}`, color: collapsed['sec6'] ? 'rgba(255,255,255,0.5)' : 'var(--dl-accent, var(--accent))', fontSize:10, transform: collapsed['sec6'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec6'] ? '▶' : '▼'}</span>
         </button>
         {!collapsed['sec6'] && <div style={{ padding:12 }}>
-        <div style={{ fontSize:11, fontWeight:800, color:'#f472b6', display:'none' }}>7 · VBT: скорость штанги (м/с)</div>
+        <div style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))', display:'none' }}>7 · VBT: скорость штанги (м/с)</div>
         <div style={{ fontSize:10, color:DIM, lineHeight:1.4 }}>Лучший vs последний повтор → потеря скорости → зона → вероятная фаза срыва (максимальный момент). План не меняется — диагностика. MVT {LIFT_RU[lift]}: {vbtMvt.mvt.toFixed(2)} м/с{vbtMvt.isEstimate ? ' (ориентир, не замер)' : ''}.</div>
         <div style={{ display:'flex', gap:5, flexWrap:'wrap', marginTop:6, alignItems:'center' }}>
           <span style={{ fontSize:10, color:DIM }}>Цель:</span>
-          {([['strength','Сила · 20%'],['speed','Скорость · 10%'],['mass','Масса · 25%']] as const).map(([g,label])=>{ const on=vbtGoal===g; return <button type="button" key={g} data-lift="vbt-goal" aria-label={`VBT цель ${label}`} onClick={()=>{ setVbtGoal(g); touchVbt(); }} style={{ minHeight:44, padding:'10px 12px', borderRadius:8, cursor:'pointer', border: on?'1px solid #f472b6':'1px solid rgba(255,255,255,0.1)', background: on?'rgba(244,114,182,0.15)':'transparent', color: on?'#f472b6':DIM, fontSize:12, fontWeight:700 }}>{label}{on?' ✓':''}</button>; })}
+          {([['strength','Сила · 20%'],['speed','Скорость · 10%'],['mass','Масса · 25%']] as const).map(([g,label])=>{ const on=vbtGoal===g; return <button type="button" key={g} data-lift="vbt-goal" aria-label={`VBT цель ${label}`} onClick={()=>{ setVbtGoal(g); touchVbt(); }} style={{ minHeight:44, padding:'10px 12px', borderRadius:8, cursor:'pointer', border: on?'1px solid var(--dl-accent, var(--accent))':'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: on?'var(--dl-accent-soft, var(--accent-dim))':'transparent', color: on?'var(--dl-accent, var(--accent))':DIM, fontSize:12, fontWeight:700 }}>{label}{on?' ✓':''}</button>; })}
         </div>
         <div style={{ display:'flex', gap:5, flexWrap:'wrap', marginTop:6, alignItems:'center' }}>
-          <span style={{ fontSize:10, color:'#ffffff' }}>Метрика:</span>
-          {(['mcv','mpv','peak'] as const).map(m=>{ const on=vbtMetric===m; const label = m==='mcv'?'Средняя':m==='mpv'?'MPV':'Пиковая'; return <button type="button" key={m} data-lift="vbt-metric" title={m==='mcv'?'Средняя скорость концентрической фазы':m==='mpv'?'Средняя скорость по всему подъёму':'Пиковая скорость'} onClick={()=>setVbtMetric(m)} aria-pressed={on} style={{ minHeight:44, padding:'10px 10px', borderRadius:8, cursor:'pointer', border: on?'1px solid #f472b6':'1px solid rgba(255,255,255,0.1)', background: on?'rgba(244,114,182,0.15)':'transparent', color: on?'#f472b6':'#ffffff', fontSize:10, fontWeight:700 }}>{label}{on?' ✓':''}</button>; })}
-          <label style={{ fontSize:10, color:'#ffffff' }}>VL-порог %: <input data-lift="vbt-threshold" aria-label="Порог потери скорости, %" type="number" min="5" max="60" step="5" value={vbtThreshold} onChange={e=>{ const v=parseFloat(e.target.value); if(Number.isFinite(v)&&v>0) setVbtThreshold(v as VelocityLossThreshold); touchVbt(); }} style={{ width:60, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
-          <label style={{ fontSize:10, color:'#ffffff' }}>Пауза (мс): <input type="number" min="0" step="50" value={vbtPauseMs} onChange={e=>setVbtPauseMs(e.target.value)} placeholder="напр: 1000-2000" style={{ width:80, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
+          <span style={{ fontSize:10, color:'var(--dl-fg, var(--text))' }}>Метрика:</span>
+          {(['mcv','mpv','peak'] as const).map(m=>{ const on=vbtMetric===m; const label = m==='mcv'?'Средняя':m==='mpv'?'MPV':'Пиковая'; return <button type="button" key={m} data-lift="vbt-metric" title={m==='mcv'?'Средняя скорость концентрической фазы':m==='mpv'?'Средняя скорость по всему подъёму':'Пиковая скорость'} onClick={()=>setVbtMetric(m)} aria-pressed={on} style={{ minHeight:44, padding:'10px 10px', borderRadius:8, cursor:'pointer', border: on?'1px solid var(--dl-accent, var(--accent))':'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: on?'var(--dl-accent-soft, var(--accent-dim))':'transparent', color: on?'var(--dl-accent, var(--accent))':'var(--dl-fg, var(--text))', fontSize:10, fontWeight:700 }}>{label}{on?' ✓':''}</button>; })}
+          <label style={{ fontSize:10, color:'var(--dl-fg, var(--text))' }}>VL-порог %: <input data-lift="vbt-threshold" aria-label="Порог потери скорости, %" type="number" min="5" max="60" step="5" value={vbtThreshold} onChange={e=>{ const v=parseFloat(e.target.value); if(Number.isFinite(v)&&v>0) setVbtThreshold(v as VelocityLossThreshold); touchVbt(); }} style={{ width:60, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
+          <label style={{ fontSize:10, color:'var(--dl-fg, var(--text))' }}>Пауза (мс): <input type="number" min="0" step="50" value={vbtPauseMs} onChange={e=>setVbtPauseMs(e.target.value)} placeholder="напр: 1000-2000" style={{ width:80, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
         </div>
         {/* Пиковая скорость не равна средней, а MVT/LVP считаются по средней. Если
             пересчёт есть, он назван: либо по своему замеру по видео, либо как оценка. */}
         {vbtConversion.text && (
-          <div data-lift="vbt-metric-note" role="status" style={{ marginTop:5, fontSize:10, lineHeight:1.45, color: vbtConversion.basis === 'measured' ? '#34d399' : '#fbbf24' }}>
+          <div data-lift="vbt-metric-note" role="status" style={{ marginTop:5, fontSize:10, lineHeight:1.45, color: vbtConversion.basis === 'measured' ? 'var(--dl-ok, var(--success))' : 'var(--dl-warn, var(--warning))' }}>
             {vbtConversion.basis === 'measured' ? '✓ ' : 'ℹ '}{vbtConversion.text}
             {' '}На потерю скорости это не влияет (она считается как отношение), а на зону MVT и e1RM — влияет.
           </div>
         )}
-        <div style={{ marginTop:8, padding:8, borderRadius:8, background:'rgba(244,114,182,0.05)', border:'1px solid rgba(244,114,182,0.18)' }}>
-          <div style={{ fontSize:10, fontWeight:800, color:'#f472b6', marginBottom:4 }}>LVP-калибровка (3+ точки: %1RM / скорость)</div>
+        <div style={{ marginTop:8, padding:8, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>
+          <div style={{ fontSize:10, fontWeight:800, color:'var(--dl-accent, var(--accent))', marginBottom:4 }}>LVP-калибровка (3+ точки: %1RM / скорость)</div>
           <div style={{ display:'flex', gap:6, flexWrap:'wrap', alignItems:'center', marginBottom:6 }}>
-            <label style={{ fontSize:10, color:'#ffffff' }}>%1RM: <input type="number" min="30" max="100" step="5" value={lvpPctInput} onChange={e=>setLvpPctInput(e.target.value)} placeholder="80" style={{ width:60, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
-            <label style={{ fontSize:10, color:'#ffffff' }}>Скорость: <input type="number" min="0.1" step="0.01" value={lvpVelInput} onChange={e=>setLvpVelInput(e.target.value)} placeholder="0.60" style={{ width:70, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
-            <button type="button" data-lift="lvp-add" onClick={()=>{ const p=parseFloat(lvpPctInput)/100, v=parseFloat(lvpVelInput); if (Number.isFinite(p)&&p>0&&Number.isFinite(v)&&v>0) { setLvpPoints(cur=>[...cur,{pct:p,velocity:v}]); setLvpPctInput(''); setLvpVelInput(''); } }} style={{ ...btn, background:'rgba(244,114,182,0.15)', color:'#f472b6', border:'1px solid rgba(244,114,182,0.3)' }}>+ точка</button>
-            <button type="button" data-lift="lvp-calibrate" onClick={()=>{ const r = calibrateLVP(lvpPoints); setLvpResult(r); if (r) setLvpSaved(prev => ({ ...prev, [lift]: { slope: r.slope, intercept: r.intercept, r2: r.r2 } })); }} style={{ ...btn, background:'rgba(255,255,255,0.06)', color:'#fff', border:'1px solid rgba(255,255,255,0.12)' }}>Калибровать</button>
-            <button type="button" data-lift="lvp-clear" aria-label="Очистить LVP-калибровку" onClick={()=>{ setLvpPoints([]); setLvpResult(null); setLvpSaved(prev => { const n = { ...prev }; delete n[lift]; return n; }); }} style={{ ...btn, background:'transparent', color:'#ffffff', border:'1px solid rgba(255,255,255,0.12)' }}>X</button>
+            <label style={{ fontSize:10, color:'var(--dl-fg, var(--text))' }}>%1RM: <input type="number" min="30" max="100" step="5" value={lvpPctInput} onChange={e=>setLvpPctInput(e.target.value)} placeholder="80" style={{ width:60, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
+            <label style={{ fontSize:10, color:'var(--dl-fg, var(--text))' }}>Скорость: <input type="number" min="0.1" step="0.01" value={lvpVelInput} onChange={e=>setLvpVelInput(e.target.value)} placeholder="0.60" style={{ width:70, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
+            <button type="button" data-lift="lvp-add" onClick={()=>{ const p=parseFloat(lvpPctInput)/100, v=parseFloat(lvpVelInput); if (Number.isFinite(p)&&p>0&&Number.isFinite(v)&&v>0) { setLvpPoints(cur=>[...cur,{pct:p,velocity:v}]); setLvpPctInput(''); setLvpVelInput(''); } }} style={{ ...btn, background:'var(--dl-accent-soft, var(--accent-dim))', color:'var(--dl-accent, var(--accent))', border:'1px solid var(--dl-accent-line, var(--accent-line))' }}>+ точка</button>
+            <button type="button" data-lift="lvp-calibrate" onClick={()=>{ const r = calibrateLVP(lvpPoints); setLvpResult(r); if (r) setLvpSaved(prev => ({ ...prev, [lift]: { slope: r.slope, intercept: r.intercept, r2: r.r2 } })); }} style={{ ...btn, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:'var(--dl-fg, var(--text))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))' }}>Калибровать</button>
+            <button type="button" data-lift="lvp-clear" aria-label="Очистить LVP-калибровку" onClick={()=>{ setLvpPoints([]); setLvpResult(null); setLvpSaved(prev => { const n = { ...prev }; delete n[lift]; return n; }); }} style={{ ...btn, background:'transparent', color:'var(--dl-fg, var(--text))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))' }}>X</button>
           </div>
-          {lvpPoints.length>0 && <div style={{ fontSize: 10, color:'#ffffff', lineHeight:1.4, marginBottom:4 }}>Точки: {lvpPoints.length} · {lvpPoints.map(p=>`${Math.round(p.pct*100)}%/${p.velocity}`).join(', ')}</div>}
-          {lvpResult && <div role="status" style={{ fontSize:10, color:'#f472b6', lineHeight:1.4 }}>r2={lvpResult.r2.toFixed(3)} · slope={lvpResult.slope.toFixed(3)} · intercept={lvpResult.intercept.toFixed(3)} {lvpResult.r2<0.9?' — мало данных (нужно ≥3 точки)':''}</div>}
+          {lvpPoints.length>0 && <div style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', lineHeight:1.4, marginBottom:4 }}>Точки: {lvpPoints.length} · {lvpPoints.map(p=>`${Math.round(p.pct*100)}%/${p.velocity}`).join(', ')}</div>}
+          {lvpResult && <div role="status" style={{ fontSize:10, color:'var(--dl-accent, var(--accent))', lineHeight:1.4 }}>r2={lvpResult.r2.toFixed(3)} · slope={lvpResult.slope.toFixed(3)} · intercept={lvpResult.intercept.toFixed(3)} {lvpResult.r2<0.9?' — мало данных (нужно ≥3 точки)':''}</div>}
         </div>
         {lift1rm.consensus && lift1rm.best && (
           <div style={{ marginTop:8, padding:8, borderRadius:8, background:'rgba(251,191,36,0.06)', border:'1px solid rgba(251,191,36,0.2)', fontSize:10, lineHeight:1.5 }}>
-            <span style={{ fontWeight:800, color:'#fbbf24' }}>🏆 Тренировочный максимум (консенсус {lift1rm.consensus.n} формул)</span>
+            <span style={{ fontWeight:800, color:'var(--dl-warn, var(--warning))' }}>🏆 Тренировочный максимум (консенсус {lift1rm.consensus.n} формул)</span>
             <div style={{ color:DIM, marginTop:2 }}>
               Лучший сет дневника: {lift1rm.best.weight}×{lift1rm.best.reps} → e1RM ≈ <b>{lift1rm.consensus.value} кг</b> (разброс {(lift1rm.consensus.max-lift1rm.consensus.min).toFixed(1)} кг) · ТМ 90%: {trainingMax(lift1rm.consensus.value)} кг
             </div>
           </div>
         )}
-        {vbtStale?.stale && <div role="status" style={{ marginTop:6, fontSize:10, color:'#fbbf24', lineHeight:1.4 }}>⚠ Замеру {vbtStale.weeksAgo} нед. — LVP дрейфует, перекалибруйте (введите свежие скорости).</div>}
+        {vbtStale?.stale && <div role="status" style={{ marginTop:6, fontSize:10, color:'var(--dl-warn, var(--warning))', lineHeight:1.4 }}>⚠ Замеру {vbtStale.weeksAgo} нед. — LVP дрейфует, перекалибруйте (введите свежие скорости).</div>}
         <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:6, alignItems:'center' }}>
-          <label style={{ fontSize:10, color:DIM }}>Лучший (м/с): <input type="number" step="0.01" min="0" value={vbtBest} onChange={e=>{ setVbtBest(e.target.value); touchVbt(); }} placeholder="0.60" style={{ width:70, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
-          <label style={{ fontSize:10, color:DIM }}>Последний (м/с): <input type="number" step="0.01" min="0" value={vbtLast} onChange={e=>{ setVbtLast(e.target.value); touchVbt(); }} placeholder="0.40" style={{ width:70, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
-          <label style={{ fontSize:10, color:DIM }}>Вес (кг): <input data-lift="vbt-weight" aria-label="Вес штанги для VBT, кг" type="number" step="0.5" min="0" value={vbtWeight} onChange={e=>{ setVbtWeight(e.target.value); touchVbt(); }} placeholder="100" style={{ width:64, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
+          <label style={{ fontSize:10, color:DIM }}>Лучший (м/с): <input type="number" step="0.01" min="0" value={vbtBest} onChange={e=>{ setVbtBest(e.target.value); touchVbt(); }} placeholder="0.60" style={{ width:70, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
+          <label style={{ fontSize:10, color:DIM }}>Последний (м/с): <input type="number" step="0.01" min="0" value={vbtLast} onChange={e=>{ setVbtLast(e.target.value); touchVbt(); }} placeholder="0.40" style={{ width:70, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
+          <label style={{ fontSize:10, color:DIM }}>Вес (кг): <input data-lift="vbt-weight" aria-label="Вес штанги для VBT, кг" type="number" step="0.5" min="0" value={vbtWeight} onChange={e=>{ setVbtWeight(e.target.value); touchVbt(); }} placeholder="100" style={{ width:64, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
           <button type="button"
             data-lift="vbt-weight-from-diary"
             aria-label="Взять вес последнего сета этого движения из дневника"
@@ -2851,15 +2859,15 @@ export const LiftMasterCard: React.FC<{
               setVbtWeightNote(`Вес ${diaryLastWeight.weight} кг × ${diaryLastWeight.reps} из дневника (${diaryLastWeight.date || 'без даты'}).`);
               touchVbt();
             }}
-            style={{ minHeight:44, padding:'10px 12px', borderRadius:6, cursor: diaryLastWeight?'pointer':'default', border:'1px solid rgba(244,114,182,0.28)', background:'rgba(244,114,182,0.1)', color: diaryLastWeight?'#f472b6':DIM, fontSize:11, fontWeight:700, opacity: diaryLastWeight?1:0.55 }}
+            style={{ minHeight:44, padding:'10px 12px', borderRadius:6, cursor: diaryLastWeight?'pointer':'default', border:'1px solid var(--dl-accent-line, var(--accent-line))', background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color: diaryLastWeight?'var(--dl-accent, var(--accent))':DIM, fontSize:11, fontWeight:700, opacity: diaryLastWeight?1:0.55 }}
           >
             📒 {diaryLastWeight ? `Вес из дневника · ${diaryLastWeight.weight} кг` : 'Вес из дневника — нет сетов'}
           </button>
         </div>
-        {vbtWeightNote && <div data-lift="vbt-weight-source" role="status" style={{ marginTop:5, fontSize:10, color:'#f472b6', lineHeight:1.4 }}>{vbtWeightNote}</div>}
+        {vbtWeightNote && <div data-lift="vbt-weight-source" role="status" style={{ marginTop:5, fontSize:10, color:'var(--dl-accent, var(--accent))', lineHeight:1.4 }}>{vbtWeightNote}</div>}
         {(()=>{
           const best=parseFloat(vbtBest), last=parseFloat(vbtLast);
-          if (!Number.isFinite(best)||!Number.isFinite(last)||best<=0||last<=0||last>best) return <div style={{ marginTop:6, fontSize:10, color:'#ffffff' }}>Введите скорости (последний не может быть быстрее лучшего).</div>;
+          if (!Number.isFinite(best)||!Number.isFinite(last)||best<=0||last<=0||last>best) return <div style={{ marginTop:6, fontSize:10, color:'var(--dl-fg, var(--text))' }}>Введите скорости (последний не может быть быстрее лучшего).</div>;
           const weight=parseFloat(vbtWeight);
            const bestAdj = adjustVelocityForMetric(best, vbtMetric, kinoveaVMean?.peakToMean ?? null);
            const lastAdj = adjustVelocityForMetric(last, vbtMetric, kinoveaVMean?.peakToMean ?? null);
@@ -2868,13 +2876,13 @@ export const LiftMasterCard: React.FC<{
           const vbtSticking = vbtPhase ? analyzeStickingCorrections(lift, vbtPhase, template ?? undefined) : null;
           const vbtKey=`${lift}|vbt|${vbtPhase??'none'}`;
           return (
-            <div style={{ marginTop:6, padding:8, borderRadius:8, background: d.exceeded?'rgba(239,68,68,0.07)':'rgba(244,114,182,0.05)', border:`1px solid ${d.exceeded?'rgba(239,68,68,0.25)':'rgba(244,114,182,0.2)'}` }}>
-              <div style={{ fontSize:10, color:'#f472b6', fontWeight:700 }}>Потеря скорости: {d.lossPct}% · {d.zone}</div>
+            <div style={{ marginTop:6, padding:8, borderRadius:8, background: d.exceeded?'rgba(239,68,68,0.07)':'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:`1px solid ${d.exceeded?'rgba(239,68,68,0.25)':'var(--dl-accent-soft, var(--accent-dim))'}` }}>
+              <div style={{ fontSize:10, color:'var(--dl-accent, var(--accent))', fontWeight:700 }}>Потеря скорости: {d.lossPct}% · {d.zone}</div>
               {d.e1RMByVelocity!=null && <div style={{ fontSize:10, color:DIM, marginTop:2 }}>e1RM по скорости: {d.e1RMByVelocity} кг</div>}
-              {d.exceeded && d.suggestedPhase && <div style={{ marginTop:4, fontSize:10, color:'#fbbf24' }}>⚠ Отказ близко — вероятная фаза «{PHASE_RU[d.suggestedPhase]||d.suggestedPhase}» (максимальный момент).</div>}
+              {d.exceeded && d.suggestedPhase && <div style={{ marginTop:4, fontSize:10, color:'var(--dl-warn, var(--warning))' }}>⚠ Отказ близко — вероятная фаза «{PHASE_RU[d.suggestedPhase]||d.suggestedPhase}» (максимальный момент).</div>}
               {vbtSticking && vbtSticking.items.length>0 && (
                 <div style={{ marginTop:6 }}>
-                  <div style={{ fontSize:10, fontWeight:700, color:'#f472b6', marginBottom:3 }}>🏋️ Коррекции фазы «{PHASE_RU[vbtPhase!]||vbtPhase}»:</div>
+                  <div style={{ fontSize:10, fontWeight:700, color:'var(--dl-accent, var(--accent))', marginBottom:3 }}>🏋️ Коррекции фазы «{PHASE_RU[vbtPhase!]||vbtPhase}»:</div>
                   {vbtSticking.items.map((it:any,idx:number)=> <ExerciseRow key={idx} item={it} selected={!!selectedDiag[vbtKey]?.includes(it.exercise.name)} onToggle={()=>toggleDiag(vbtKey,it.exercise.name)} onAdd={()=>addDiag(vbtKey,[it.exercise.name])} />)}
                 </div>
               )}
@@ -2892,8 +2900,8 @@ export const LiftMasterCard: React.FC<{
                 const rc = dailyReadinessCheck(expected, lastAdj);
                 const actRu: Record<string,string> = { 'as-planned':'работаем по плану', 'reduce-volume-20':'снизить объём ~20%', 'deload':'делод' };
                 return (
-                  <div style={{ marginTop:6, padding:7, borderRadius:7, background:'rgba(56,189,248,0.06)', border:'1px solid rgba(56,189,248,0.2)', fontSize:10, lineHeight:1.45 }}>
-                    <span style={{ color:'#38bdf8', fontWeight:700 }}>🎯 Готовность (первый подход):</span> <span style={{ color:DIM }}>ожидание {expected.toFixed(2)} м/с @ {Math.round(pct*100)}% ({w} кг; {lvpResult?'калибровка сессии':cal?'сохранённая калибровка':'канон'}) · факт {lastAdj.toFixed(2)} · падение {rc.dropPct}% → {actRu[rc.action]}</span>
+                  <div style={{ marginTop:6, padding:7, borderRadius:7, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))', fontSize:10, lineHeight:1.45 }}>
+                    <span style={{ color:'var(--dl-accent, var(--accent))', fontWeight:700 }}>🎯 Готовность (первый подход):</span> <span style={{ color:DIM }}>ожидание {expected.toFixed(2)} м/с @ {Math.round(pct*100)}% ({w} кг; {lvpResult?'калибровка сессии':cal?'сохранённая калибровка':'канон'}) · факт {lastAdj.toFixed(2)} · падение {rc.dropPct}% → {actRu[rc.action]}</span>
                   </div>
                 );
               })()}
@@ -2903,7 +2911,7 @@ export const LiftMasterCard: React.FC<{
                 if (disc.flag==='ok') return null;
                 const flagRu: Record<string,string> = { 'ok':'', 'hidden-fatigue':'⚠ Скрытая усталость: RPE по скорости ниже самооценки — снизьте интенсивность следующей тяжёлой.', 'calibrate':'⚠ Скорость не согласуется с RPE — перекалибруйте LVP (3+ точки).' };
                 return (
-                  <div style={{ marginTop:5, fontSize:10, lineHeight:1.45, color: disc.flag==='hidden-fatigue'?'#fbbf24':DIM }}>
+                  <div style={{ marginTop:5, fontSize:10, lineHeight:1.45, color: disc.flag==='hidden-fatigue'?'var(--dl-warn, var(--warning))':DIM }}>
                     RPE: дневник {lift1rm.lastHard!.rpe} ({lift1rm.lastHard!.weight}×{lift1rm.lastHard!.reps}) vs по скорости {disc.rpeByVelocity} (Δ{disc.delta>0?'+':''}{disc.delta}) — {flagRu[disc.flag]}
                   </div>
                 );
@@ -2914,16 +2922,16 @@ export const LiftMasterCard: React.FC<{
       </div>}</div>
 
       {/* ── 6b. Видео + гид ── */}
-      <div id="sec-8" style={collapsibleCard('#0ea5e9')}>
-        <button type="button" onClick={()=> toggleCollapsed('secVideo')} aria-expanded={!collapsed['secVideo']} style={headerBtnStyle('#0ea5e9', !!collapsed['secVideo'])}>
+      <div id="sec-8" style={collapsibleCard('var(--dl-accent, var(--accent))')}>
+        <button type="button" onClick={()=> toggleCollapsed('secVideo')} aria-expanded={!collapsed['secVideo']} style={headerBtnStyle('var(--dl-accent, var(--accent))', !!collapsed['secVideo'])}>
           <span style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
-            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#0ea5e9,#0284c7)', boxShadow:'0 2px 8px rgba(14,165,233,0.35)', fontSize:13, flexShrink:0 }}>📹</span>
+            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,var(--dl-accent, var(--accent)),var(--dl-accent, var(--accent)))', boxShadow:'0 2px 8px var(--dl-accent-line, var(--accent-line))', fontSize:13, flexShrink:0 }}>📹</span>
             <span style={{ minWidth:0 }}>
-              <span style={{ fontSize:11, fontWeight:800, color:'#0ea5e9' }}>8 · Видео-анализ PRO (скелет, углы, bar-path, VBT)</span>
-              <span style={{ fontSize: 10, color:'#fff', opacity:0.72, display:'block', marginTop:1 }}>Запись → скорость штанги → углы → автоподстановка в VBT</span>
+              <span style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))' }}>8 · Видео-анализ PRO (скелет, углы, bar-path, VBT)</span>
+              <span style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.72, display:'block', marginTop:1 }}>Запись → скорость штанги → углы → автоподстановка в VBT</span>
             </span>
           </span>
-          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['secVideo'] ? 'rgba(255,255,255,0.06)' : 'rgba(14,165,233,0.18)', border:`1px solid ${collapsed['secVideo'] ? 'rgba(255,255,255,0.08)' : 'rgba(14,165,233,0.28)'}`, color: collapsed['secVideo'] ? 'rgba(255,255,255,0.5)' : '#0ea5e9', fontSize:10, transform: collapsed['secVideo'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['secVideo'] ? '▶' : '▼'}</span>
+          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['secVideo'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-soft, var(--accent-dim))', border:`1px solid ${collapsed['secVideo'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-line, var(--accent-line))'}`, color: collapsed['secVideo'] ? 'rgba(255,255,255,0.5)' : 'var(--dl-accent, var(--accent))', fontSize:10, transform: collapsed['secVideo'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['secVideo'] ? '▶' : '▼'}</span>
         </button>
         {!collapsed['secVideo'] && <div style={{ padding:12 }}>
           <VideoHubLinkCard
@@ -2963,36 +2971,36 @@ export const LiftMasterCard: React.FC<{
             }}
           />
           {videoMsg && (
-            <div data-lift="video-not-measured" role="status" style={{ marginTop:6, padding:7, borderRadius:8, background:'rgba(251,191,36,0.08)', border:'1px solid rgba(251,191,36,0.22)', fontSize:10, color:'#fbbf24', lineHeight:1.4 }}>
+            <div data-lift="video-not-measured" role="status" style={{ marginTop:6, padding:7, borderRadius:8, background:'rgba(251,191,36,0.08)', border:'1px solid rgba(251,191,36,0.22)', fontSize:10, color:'var(--dl-warn, var(--warning))', lineHeight:1.4 }}>
               ℹ {videoMsg}
             </div>
           )}
           {videoBarLoop && (
-            <div style={{ marginTop:6, padding:7, borderRadius:8, background: videoBarLoop.flag==='crit'?'rgba(239,68,68,0.07)':'rgba(14,165,233,0.05)', border:`1px solid ${videoBarLoop.flag==='crit'?'rgba(239,68,68,0.25)':'rgba(14,165,233,0.18)'}`, fontSize:10, lineHeight:1.45 }}>
-              <span style={{ color:'#0ea5e9', fontWeight:700 }}>〰 Bar-path из видео:</span> <span style={{ color:DIM }}>горизонтальный путь {videoBarLoop.xLoop} см — {videoBarLoop.flag==='crit'?'критическая петля (>6): жим в «J-траекторию», проверьте лопатки/мост':videoBarLoop.flag==='warn'?'повышенная петля (≥4): держите гриф над серединой стопы':'норма (<4 см)'}</span>
+            <div style={{ marginTop:6, padding:7, borderRadius:8, background: videoBarLoop.flag==='crit'?'rgba(239,68,68,0.07)':'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:`1px solid ${videoBarLoop.flag==='crit'?'rgba(239,68,68,0.25)':'var(--dl-accent-soft, var(--accent-dim))'}`, fontSize:10, lineHeight:1.45 }}>
+              <span style={{ color:'var(--dl-accent, var(--accent))', fontWeight:700 }}>〰 Bar-path из видео:</span> <span style={{ color:DIM }}>горизонтальный путь {videoBarLoop.xLoop} см — {videoBarLoop.flag==='crit'?'критическая петля (>6): жим в «J-траекторию», проверьте лопатки/мост':videoBarLoop.flag==='warn'?'повышенная петля (≥4): держите гриф над серединой стопы':'норма (<4 см)'}</span>
             </div>
           )}
           {videoSticking && (
-            <div style={{ marginTop:6, padding:7, borderRadius:8, background:'rgba(168,85,247,0.05)', border:'1px solid rgba(168,85,247,0.18)', fontSize:10, lineHeight:1.45, display:'flex', gap:6, flexWrap:'wrap', alignItems:'center' }}>
-              <span style={{ color:'#c084fc', fontWeight:700 }}>🕸 Фаза срыва (видео):</span>
+            <div style={{ marginTop:6, padding:7, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))', fontSize:10, lineHeight:1.45, display:'flex', gap:6, flexWrap:'wrap', alignItems:'center' }}>
+              <span style={{ color:'var(--dl-accent, var(--accent))', fontWeight:700 }}>🕸 Фаза срыва (видео):</span>
               <span style={{ color:DIM }}>угол {videoSticking.joint==='knee'?'колена':'локтя'} {videoSticking.deg}° в точке минимальной скорости{videoSticking.phase?` → похоже на «${PHASE_RU[videoSticking.phase]||videoSticking.phase}»`:''} (оценка)</span>
               {videoSticking.phase && (WEAK_POINTS_BY_LIFT[lift]??[]).includes(videoSticking.phase as WeakPoint) && (
-                <button type="button" onClick={()=>setPhase(videoSticking.phase as WeakPoint)} style={{ ...btn, background:'rgba(168,85,247,0.15)', color:'#c084fc', border:'1px solid rgba(168,85,247,0.3)' }}>Применить фазу</button>
+                <button type="button" onClick={()=>setPhase(videoSticking.phase as WeakPoint)} style={{ ...btn, background:'var(--dl-accent-soft, var(--accent-dim))', color:'var(--dl-accent, var(--accent))', border:'1px solid var(--dl-accent-line, var(--accent-line))' }}>Применить фазу</button>
               )}
             </div>
           )}
           {/* Kinovea CSV импорт (углы — да, скорость — оценка) */}
-          <div style={{ marginTop:8, padding:8, borderRadius:8, background:'rgba(14,165,233,0.05)', border:'1px solid rgba(14,165,233,0.18)' }}>
-            <div style={{ fontSize:10, fontWeight:800, color:'#0ea5e9' }}>📊 Kinovea CSV — трекинг штанги (t,x,y)</div>
-            <div style={{ fontSize: 10, color:'#fff', marginTop:2, lineHeight:1.4 }}>Файл из Kinovea или вставка текста. Углы/дистанции валидны при 90° и 5 м; скорость — оценка, не LPT.</div>
+          <div style={{ marginTop:8, padding:8, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>
+            <div style={{ fontSize:10, fontWeight:800, color:'var(--dl-accent, var(--accent))' }}>📊 Kinovea CSV — трекинг штанги (t,x,y)</div>
+            <div style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', marginTop:2, lineHeight:1.4 }}>Файл из Kinovea или вставка текста. Углы/дистанции валидны при 90° и 5 м; скорость — оценка, не LPT.</div>
             {/* Масштаб CSV: без него «сырые» пиксели дают xLoop в 100 раз больше реального. */}
             <div style={{ display:'flex', gap:6, flexWrap:'wrap', alignItems:'center', marginTop:6 }}>
               <label style={{ fontSize:10, color:DIM }}>Масштаб, см/ед
-                <input data-lift="kinovea-scale" aria-label="Масштаб CSV: сантиметров на единицу" type="number" step="0.01" min="0.001" value={kinoveaScale} onChange={e=>setKinoveaScale(e.target.value)} style={{ width:72, minHeight:44, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:8, padding:'10px 8px', fontSize:12 }} />
+                <input data-lift="kinovea-scale" aria-label="Масштаб CSV: сантиметров на единицу" type="number" step="0.01" min="0.001" value={kinoveaScale} onChange={e=>setKinoveaScale(e.target.value)} style={{ width:72, minHeight:44, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:8, padding:'10px 8px', fontSize:12 }} />
               </label>
-              <span style={{ fontSize: 10, color:'#fff', opacity:0.6, lineHeight:1.35, flex:'1 1 160px' }}>Kinovea уже в см → 1. Если CSV в пикселях, впишите см на единицу (например 0.25).</span>
+              <span style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.6, lineHeight:1.35, flex:'1 1 160px' }}>Kinovea уже в см → 1. Если CSV в пикселях, впишите см на единицу (например 0.25).</span>
             </div>
-            <label data-lift="import-kinovea" aria-label="Импорт Kinovea CSV файлом" style={{ display:'inline-flex', alignItems:'center', minHeight:44, padding:'10px 14px', borderRadius:10, border:'1px solid rgba(14,165,233,0.3)', background:'rgba(14,165,233,0.1)', color:'#0ea5e9', fontSize:12, fontWeight:700, cursor:'pointer', marginTop:6 }}>
+            <label data-lift="import-kinovea" aria-label="Импорт Kinovea CSV файлом" style={{ display:'inline-flex', alignItems:'center', minHeight:44, padding:'10px 14px', borderRadius:10, border:'1px solid var(--dl-accent-line, var(--accent-line))', background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:'var(--dl-accent, var(--accent))', fontSize:12, fontWeight:700, cursor:'pointer', marginTop:6 }}>
               📁 Импорт Kinovea CSV
               <input type="file" accept=".csv,text/csv" aria-label="Kinovea CSV файл" style={{ display:'none' }} onChange={e=>{
                 const f = e.target.files?.[0]; if (!f) return;
@@ -3002,7 +3010,7 @@ export const LiftMasterCard: React.FC<{
                 e.target.value = '';
               }} />
             </label>
-            <textarea data-lift="kinovea-text" aria-label="Текст Kinovea CSV" value={kinoveaText} onChange={e=>setKinoveaText(e.target.value)} placeholder="Frame,Time,X,Y …" rows={3} style={{ width:'100%', marginTop:6, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:8, padding:'8px 10px', fontSize:12, fontFamily:'monospace' }} />
+            <textarea data-lift="kinovea-text" aria-label="Текст Kinovea CSV" value={kinoveaText} onChange={e=>setKinoveaText(e.target.value)} placeholder="Frame,Time,X,Y …" rows={3} style={{ width:'100%', marginTop:6, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:8, padding:'8px 10px', fontSize:12, fontFamily:'monospace' }} />
             <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:6 }}>
               <button type="button" data-lift="parse-kinovea" aria-label="Разобрать Kinovea CSV" onClick={()=>{
                 const pts = parseScaledPoints(kinoveaText);
@@ -3020,7 +3028,7 @@ export const LiftMasterCard: React.FC<{
                 setKinoveaResult(r);
                 setKinoveaReps(reps.map(s => ({ ...s, setIndex: curSet })));
                 setKinoveaMsg('xLoop ' + r.xLoop + ' см (' + badge + ') · наклон ' + tilt + ' · yMax ' + r.yMax + ' см · vmax ' + r.vmax + ' м/с (оценка)' + meanV + turn + ' · точек ' + r.points.length + (overlay ? ' · повторов ' + overlay.reps : ''));
-              }} style={{ minHeight:44, padding:'10px 14px', borderRadius:10, cursor:'pointer', background:'rgba(14,165,233,0.15)', color:'#0ea5e9', border:'1px solid rgba(14,165,233,0.3)', fontWeight:700, fontSize:12 }}>📊 Разобрать CSV</button>
+              }} style={{ minHeight:44, padding:'10px 14px', borderRadius:10, cursor:'pointer', background:'var(--dl-accent-soft, var(--accent-dim))', color:'var(--dl-accent, var(--accent))', border:'1px solid var(--dl-accent-line, var(--accent-line))', fontWeight:700, fontSize:12 }}>📊 Разобрать CSV</button>
               <button type="button" data-lift="rep-series-add" aria-label="Добавить это видео в серию повторов" onClick={()=>{
                 const pts = parseScaledPoints(kinoveaText);
                 if (!pts) { setKinoveaMsg('CSV не распознан — нужны колонки t,x,y.'); return; }
@@ -3033,35 +3041,35 @@ export const LiftMasterCard: React.FC<{
                 setKinoveaReps(cur => [...cur, ...take.map((s, i) => ({ ...s, index: cur.length + i + 1, setIndex: curSet }))]);
                 setKinoveaMsg(`＋ добавлено повторов: ${take.length} (подход ${curSet})`
                   + (segs.length > take.length ? ` · остальные ${segs.length - take.length} не влезли: лимит 12.` : `.`));
-              }} style={{ minHeight:44, padding:'10px 14px', borderRadius:10, cursor:'pointer', background:'rgba(245,158,11,0.15)', color:'#f59e0b', border:'1px solid rgba(245,158,11,0.3)', fontWeight:700, fontSize:12 }}>＋ В серию</button>
-              <button type="button" data-lift="clear-kinovea" aria-label="Очистить Kinovea" onClick={()=>{ setKinoveaText(''); setKinoveaMsg(null); setKinoveaResult(null); setKinoveaReps([]); setCurSet(1); }} style={{ minHeight:44, padding:'10px 14px', borderRadius:10, cursor:'pointer', background:'transparent', color:'#fff', border:'1px solid rgba(255,255,255,0.12)', fontWeight:700, fontSize:12 }}>✕ Очистить</button>
+              }} style={{ minHeight:44, padding:'10px 14px', borderRadius:10, cursor:'pointer', background:'rgba(245,158,11,0.15)', color:'var(--dl-warn, var(--warning))', border:'1px solid rgba(245,158,11,0.3)', fontWeight:700, fontSize:12 }}>＋ В серию</button>
+              <button type="button" data-lift="clear-kinovea" aria-label="Очистить Kinovea" onClick={()=>{ setKinoveaText(''); setKinoveaMsg(null); setKinoveaResult(null); setKinoveaReps([]); setCurSet(1); }} style={{ minHeight:44, padding:'10px 14px', borderRadius:10, cursor:'pointer', background:'transparent', color:'var(--dl-fg, var(--text))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', fontWeight:700, fontSize:12 }}>✕ Очистить</button>
             </div>
-            {kinoveaMsg && <div data-lift="kinovea-msg" role="status" style={{ marginTop:6, fontSize:10, color:'#0ea5e9', lineHeight:1.4 }}>{kinoveaMsg}</div>}
+            {kinoveaMsg && <div data-lift="kinovea-msg" role="status" style={{ marginTop:6, fontSize:10, color:'var(--dl-accent, var(--accent))', lineHeight:1.4 }}>{kinoveaMsg}</div>}
             {/* Склейка повторов: реальные экспорты Kinovea обычно по одному повтору, поэтому overlay
                 собирается из нескольких файлов — серия живёт до «Очистить». */}
             {kinoveaReps.length > 0 && (
-              <div data-lift="rep-series" style={{ marginTop:8, padding:7, borderRadius:8, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.09)' }}>
+              <div data-lift="rep-series" style={{ marginTop:8, padding:7, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))' }}>
                 <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap' }}>
-                  <span style={{ fontSize:10, fontWeight:800, color:'#f59e0b' }}>Серия повторов: {kinoveaReps.length}/12</span>
-                  <span style={{ fontSize:10, color:'#fbbf24', opacity:0.9 }}>· подход {curSet}</span>
+                  <span style={{ fontSize:10, fontWeight:800, color:'var(--dl-warn, var(--warning))' }}>Серия повторов: {kinoveaReps.length}/12</span>
+                  <span style={{ fontSize:10, color:'var(--dl-warn, var(--warning))', opacity:0.9 }}>· подход {curSet}</span>
                   <button type="button" data-lift="rep-set-next" aria-label="Начать новый подход" onClick={()=>{
                     setCurSet(n => n + 1);
                     setKinoveaMsg(`Подход ${curSet + 1}: следующие повторы пойдут в него.`);
-                  }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'rgba(0,230,138,0.12)', color:'#00e68a', border:'1px solid rgba(0,230,138,0.28)', fontSize:11, fontWeight:700 }}>➕ Новый подход</button>
-                  <button type="button" data-lift="rep-series-clear" aria-label="Очистить серию повторов" onClick={()=>{ setKinoveaReps([]); setCurSet(1); setKinoveaMsg('Серия очищена.'); }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:'#fff', border:'1px solid rgba(255,255,255,0.12)', fontSize:11 }}>✕ Очистить серию</button>
+                  }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:'var(--dl-accent, var(--accent))', border:'1px solid var(--dl-accent-line, var(--accent-line))', fontSize:11, fontWeight:700 }}>➕ Новый подход</button>
+                  <button type="button" data-lift="rep-series-clear" aria-label="Очистить серию повторов" onClick={()=>{ setKinoveaReps([]); setCurSet(1); setKinoveaMsg('Серия очищена.'); }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:'var(--dl-fg, var(--text))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', fontSize:11 }}>✕ Очистить серию</button>
                 </div>
                 {/* Чипы повторов по подходам: «П1» внутри подхода — иначе 12 повторов в одну кашу. */}
                 {kinoveaSetStats.map(set => (
                   <div key={set.setIndex} style={{ marginTop:6 }}>
-                    <div style={{ fontSize: 10, fontWeight:800, color:'#fbbf24', opacity:0.9 }}>
+                    <div style={{ fontSize: 10, fontWeight:800, color:'var(--dl-warn, var(--warning))', opacity:0.9 }}>
                       Подход {set.setIndex} · {set.reps} повт. · ср. vmax {set.vmaxMean.toFixed(2)} м/с · худший {set.vmaxMin.toFixed(2)} · xLoop {set.xLoopMean.toFixed(1)} см
                       {set.vMeanMean != null ? ` · ср. vMean ${set.vMeanMean.toFixed(2)} м/с` : ''}
                     </div>
                     <div style={{ display:'flex', gap:4, flexWrap:'wrap', marginTop:4 }}>
                       {kinoveaReps.map((s, i) => ({ s, i })).filter(({ s }) => repSetIndex(s) === set.setIndex).map(({ s, i })=>(
-                        <span key={`${s.index}-${i}`} data-lift="rep-series-item" style={{ display:'inline-flex', alignItems:'center', gap:2, padding:'2px 2px 2px 7px', borderRadius:22, background:'rgba(245,158,11,0.12)', border:'1px solid rgba(245,158,11,0.25)', fontSize:10, color:'#fbbf24' }}>
+                        <span key={`${s.index}-${i}`} data-lift="rep-series-item" style={{ display:'inline-flex', alignItems:'center', gap:2, padding:'2px 2px 2px 7px', borderRadius:22, background:'rgba(245,158,11,0.12)', border:'1px solid rgba(245,158,11,0.25)', fontSize:10, color:'var(--dl-warn, var(--warning))' }}>
                           П{s.index}: {s.vmax != null ? `${s.vmax.toFixed(2)} м/с` : '—'}
-                          <button type="button" aria-label={`Удалить повтор ${s.index}`} onClick={()=> setKinoveaReps(cur => cur.filter((_, k)=> k !== i).map((r, k)=>({ ...r, index: k + 1 })))} style={{ minWidth:44, minHeight:44, borderRadius:22, cursor:'pointer', background:'transparent', color:'#fbbf24', border:'1px solid rgba(245,158,11,0.3)', fontSize:12, lineHeight:1 }}>✕</button>
+                          <button type="button" aria-label={`Удалить повтор ${s.index}`} onClick={()=> setKinoveaReps(cur => cur.filter((_, k)=> k !== i).map((r, k)=>({ ...r, index: k + 1 })))} style={{ minWidth:44, minHeight:44, borderRadius:22, cursor:'pointer', background:'transparent', color:'var(--dl-warn, var(--warning))', border:'1px solid rgba(245,158,11,0.3)', fontSize:12, lineHeight:1 }}>✕</button>
                         </span>
                       ))}
                     </div>
@@ -3070,51 +3078,51 @@ export const LiftMasterCard: React.FC<{
                 {/* Средняя vs пиковая: два разных числа, и путать их нельзя —
                     MVT и LVP считаются по средней скорости концентрической фазы. */}
                 {kinoveaVMean && (
-                  <div data-lift="kinovea-vmean" role="status" style={{ marginTop:6, fontSize:10, lineHeight:1.45, color:'#38bdf8' }}>
+                  <div data-lift="kinovea-vmean" role="status" style={{ marginTop:6, fontSize:10, lineHeight:1.45, color:'var(--dl-accent, var(--accent))' }}>
                     {kinoveaVMean.text}
                   </div>
                 )}
                 {/* Подход vs подход: падение среднего vmax — ранний признак перебора объёма. */}
                 {kinoveaSetOverlay && (
-                  <div role="status" data-lift="set-compare" style={{ marginTop:6, fontSize:10, lineHeight:1.45, color: kinoveaSetOverlay.deltaPct <= -5 ? '#f87171' : '#fbbf24' }}>
+                  <div role="status" data-lift="set-compare" style={{ marginTop:6, fontSize:10, lineHeight:1.45, color: kinoveaSetOverlay.deltaPct <= -5 ? 'var(--dl-danger, var(--danger))' : 'var(--dl-warn, var(--warning))' }}>
                     {kinoveaSetOverlay.text}
                   </div>
                 )}
-                {kinoveaReps.length < 2 && <div style={{ marginTop:4, fontSize: 10, color:'#fff', opacity:0.7 }}>Добавьте ещё один файл кнопкой «＋ В серию» — overlay заработает с 2 повторов.</div>}
+                {kinoveaReps.length < 2 && <div style={{ marginTop:4, fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.7 }}>Добавьте ещё один файл кнопкой «＋ В серию» — overlay заработает с 2 повторов.</div>}
                 <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:6 }}>
                   <button type="button" data-lift="series-save" aria-label="Запомнить серию для сравнения со следующей сессией" onClick={()=>{
                     setSeriesStore(s => ({ ...s, [lift]: { savedAt: Date.now(), weightKg: curWeightKg, reps: kinoveaReps.map(r => snapshotBarRep(r, 24, cameraRef)) } }));
                     setKinoveaMsg(`💾 Серия сохранена (${kinoveaReps.length} повт.${curWeightKg ? ` · ${curWeightKg} кг` : ''}) — на следующей тренировке будет сравнение.`);
-                  }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'rgba(14,165,233,0.12)', color:'#0ea5e9', border:'1px solid rgba(14,165,233,0.25)', fontSize:11, fontWeight:700 }}>💾 Запомнить серию</button>
+                  }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:'var(--dl-accent, var(--accent))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))', fontSize:11, fontWeight:700 }}>💾 Запомнить серию</button>
                   {savedSeries && (
                     <button type="button" data-lift="series-forget" aria-label="Удалить сохранённую серию прошлого раза" onClick={()=>{
                       setSeriesStore(s => { const next = { ...s }; delete next[lift]; return next; });
                       setCompareOn(false);
                       setKinoveaMsg('Сохранённая серия удалена.');
-                    }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:'#fff', border:'1px solid rgba(255,255,255,0.12)', fontSize:11 }}>🗑 Забыть прошлую</button>
+                    }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:'var(--dl-fg, var(--text))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', fontSize:11 }}>🗑 Забыть прошлую</button>
                   )}
                 </div>
                 {/* Эталон на другое движение: сравнение «присед vs присед» и разбор переноса техники. */}
                 <div style={{ marginTop:6 }}>
-                  <div style={{ fontSize: 10, color:'#fff', opacity:0.6, marginBottom:3 }}>Сохранить эту серию как эталон для другого движения:</div>
+                  <div style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.6, marginBottom:3 }}>Сохранить эту серию как эталон для другого движения:</div>
                   <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>
                     {ALL_LIFTS.filter(l => l !== lift).map(l => (
                       <button type="button" key={l} data-lift={`series-copy-${l}`} aria-label={`Сохранить серию как эталон для ${LIFT_RU[l]}`} onClick={()=>{
                         const reps = kinoveaReps.map(r => snapshotBarRep(r, 24, cameraRef));
                         setSeriesStore(s => ({ ...s, [l]: { savedAt: Date.now(), weightKg: curWeightKg, reps } }));
                         setKinoveaMsg(`Серия скопирована как эталон для «${LIFT_RU[l]}» (${reps.length} повт.).`);
-                      }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'rgba(148,163,184,0.1)', color:'#cbd5e1', border:'1px solid rgba(148,163,184,0.28)', fontSize:11 }}>→ {LIFT_RU[l]}</button>
+                      }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'rgba(148,163,184,0.1)', color:'var(--dl-muted, var(--text-muted))', border:'1px solid rgba(148,163,184,0.28)', fontSize:11 }}>→ {LIFT_RU[l]}</button>
                     ))}
                   </div>
                 </div>
                 {/* Сравнение сессий: одноимённый повтор (обычно первый) прошлого раза vs текущий. */}
                 {savedSeries && (
-                  <div data-lift="session-compare" style={{ marginTop:6, paddingTop:6, borderTop:'1px solid rgba(255,255,255,0.08)' }}>
-                    <div style={{ fontSize: 10, color:'#fff', opacity:0.65 }}>
+                  <div data-lift="session-compare" style={{ marginTop:6, paddingTop:6, borderTop:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))' }}>
+                    <div style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.65 }}>
                       Прошлая сессия: {new Date(savedSeries.savedAt).toLocaleDateString('ru-RU')} · {savedSeries.reps.length} повт. · {savedSeries.weightKg ? `${savedSeries.weightKg} кг` : 'вес не указан'}
                     </div>
                     {weightMismatch && (
-                      <div data-lift="weight-mismatch" role="status" style={{ marginTop:3, fontSize: 10, color:'#fbbf24', lineHeight:1.4 }}>
+                      <div data-lift="weight-mismatch" role="status" style={{ marginTop:3, fontSize: 10, color:'var(--dl-warn, var(--warning))', lineHeight:1.4 }}>
                         ⚠ Вес изменился: {weightMismatch.prev} → {weightMismatch.cur} кг ({weightMismatch.diffKg > 0 ? `±${weightMismatch.diffKg}` : '0'} кг).
                         Сравнение скорости честно только при равном весе.
                       </div>
@@ -3125,16 +3133,16 @@ export const LiftMasterCard: React.FC<{
                       сравнения читается как изменение техники.
                     */}
                     {angleMismatch && (
-                      <div data-lift="angle-mismatch" role="status" style={{ marginTop:3, fontSize: 10, color:'#fbbf24', lineHeight:1.45 }}>
+                      <div data-lift="angle-mismatch" role="status" style={{ marginTop:3, fontSize: 10, color:'var(--dl-warn, var(--warning))', lineHeight:1.45 }}>
                         ⚠ {angleMismatch.text}
                       </div>
                     )}
                     {sessionCompare ? (
                       <>
-                        <div role="status" style={{ marginTop:3, fontSize:10, lineHeight:1.45, color: sessionCompare.verdict === 'worse' ? '#f87171' : sessionCompare.verdict === 'better' ? '#4ade80' : '#fbbf24' }}>
+                        <div role="status" style={{ marginTop:3, fontSize:10, lineHeight:1.45, color: sessionCompare.verdict === 'worse' ? 'var(--dl-danger, var(--danger))' : sessionCompare.verdict === 'better' ? 'var(--dl-ok, var(--success))' : 'var(--dl-warn, var(--warning))' }}>
                           {sessionCompare.text}
                         </div>
-                        <button type="button" data-lift="session-overlay-toggle" aria-pressed={compareOn} onClick={()=> setCompareOn(v => !v)} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', marginTop:4, background: compareOn ? 'rgba(148,163,184,0.2)' : 'transparent', color:'#e2e8f0', border:'1px solid rgba(255,255,255,0.12)', fontSize:11 }}>{compareOn ? '⇄ Скрыть наложение' : '⇄ Наложить прошлую'}</button>
+                        <button type="button" data-lift="session-overlay-toggle" aria-pressed={compareOn} onClick={()=> setCompareOn(v => !v)} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', marginTop:4, background: compareOn ? 'rgba(148,163,184,0.2)' : 'transparent', color:'var(--dl-muted, var(--text-muted))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', fontSize:11 }}>{compareOn ? '⇄ Скрыть наложение' : '⇄ Наложить прошлую'}</button>
                         {compareOn && curFirstSnapshot && curFirstSnapshot.points.length > 1 && (
                           <svg data-lift="session-overlay" width="100%" height="90" viewBox="0 0 220 90" style={{ marginTop:6, background:'rgba(0,0,0,0.25)', borderRadius:8 }}>
                             {(() => {
@@ -3156,10 +3164,10 @@ export const LiftMasterCard: React.FC<{
                             })()}
                           </svg>
                         )}
-                        <div style={{ marginTop:3, fontSize: 10, color:'#fff', opacity:0.6 }}>· · прошлая сессия · — текущая (первый повтор)</div>
+                        <div style={{ marginTop:3, fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.6 }}>· · прошлая сессия · — текущая (первый повтор)</div>
                       </>
                     ) : (
-                      <div style={{ marginTop:3, fontSize:10, color:'#fff', opacity:0.7 }}>Добавьте повтор в текущую серию — сравнение появится здесь.</div>
+                      <div style={{ marginTop:3, fontSize:10, color:'var(--dl-fg, var(--text))', opacity:0.7 }}>Добавьте повтор в текущую серию — сравнение появится здесь.</div>
                     )}
                   </div>
                 )}
@@ -3169,39 +3177,39 @@ export const LiftMasterCard: React.FC<{
                 «висят» в персисте без единого способа их увидеть. */}
             {savedSeries && kinoveaReps.length === 0 && (
               <div data-lift="session-compare" style={{ marginTop:8, padding:7, borderRadius:8, background:'rgba(148,163,184,0.06)', border:'1px solid rgba(148,163,184,0.18)' }}>
-                <div style={{ fontSize:10, fontWeight:800, color:'#cbd5e1' }}>📌 Прошлая сессия (сохранена)</div>
-                <div style={{ marginTop:3, fontSize:10, color:'#fff', opacity:0.75 }}>
+                <div style={{ fontSize:10, fontWeight:800, color:'var(--dl-muted, var(--text-muted))' }}>📌 Прошлая сессия (сохранена)</div>
+                <div style={{ marginTop:3, fontSize:10, color:'var(--dl-fg, var(--text))', opacity:0.75 }}>
                   {new Date(savedSeries.savedAt).toLocaleDateString('ru-RU')} · {savedSeries.reps.length} повт. · vmax {savedSeries.reps[0].vmax.toFixed(2)} м/с · xLoop {savedSeries.reps[0].xLoop.toFixed(1)} см{savedSeries.weightKg ? ` · ${savedSeries.weightKg} кг` : ''}
                 </div>
                 {weightMismatch && (
-                  <div data-lift="weight-mismatch" role="status" style={{ marginTop:3, fontSize: 10, color:'#fbbf24', lineHeight:1.4 }}>
+                  <div data-lift="weight-mismatch" role="status" style={{ marginTop:3, fontSize: 10, color:'var(--dl-warn, var(--warning))', lineHeight:1.4 }}>
                     ⚠ Текущий вес в VBT — {weightMismatch.cur} кг против {weightMismatch.prev} кг на записи. Сравнивайте скорость при равном весе.
                   </div>
                 )}
-                <div style={{ marginTop:3, fontSize: 10, color:'#fff', opacity:0.6 }}>Разберите CSV текущего подхода и нажмите «＋ В серию» — появится сравнение «прошлая vs текущая».</div>
+                <div style={{ marginTop:3, fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.6 }}>Разберите CSV текущего подхода и нажмите «＋ В серию» — появится сравнение «прошлая vs текущая».</div>
                 <button type="button" data-lift="series-forget" aria-label="Удалить сохранённую серию прошлого раза" onClick={()=>{
                   setSeriesStore(s => { const next = { ...s }; delete next[lift]; return next; });
                   setCompareOn(false);
                   setKinoveaMsg('Сохранённая серия удалена.');
-                }} style={{ minHeight:44, marginTop:5, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:'#fff', border:'1px solid rgba(255,255,255,0.12)', fontSize:11 }}>🗑 Забыть прошлую</button>
+                }} style={{ minHeight:44, marginTop:5, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:'var(--dl-fg, var(--text))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', fontSize:11 }}>🗑 Забыть прошлую</button>
               </div>
             )}
           </div>
           {/* Калибровка кадра: без неё видео-оверлей может быть только панелью.
               Якорь = штанга на 0 с трека, эталон = известное расстояние в кадре. */}
-          <div data-lift="video-calib" style={{ marginTop:8, padding:8, borderRadius:8, background:'rgba(56,189,248,0.05)', border:'1px solid rgba(56,189,248,0.2)' }}>
+          <div data-lift="video-calib" style={{ marginTop:8, padding:8, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>
             <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:6, flexWrap:'wrap' }}>
-              <div style={{ fontSize:10, fontWeight:800, color:'#38bdf8' }}>🎯 Калибровка кадра для видео-линии</div>
-              <span data-lift="video-calib-state" role="status" style={{ fontSize: 10, color: curCalib ? '#4ade80' : '#fbbf24' }}>
+              <div style={{ fontSize:10, fontWeight:800, color:'var(--dl-accent, var(--accent))' }}>🎯 Калибровка кадра для видео-линии</div>
+              <span data-lift="video-calib-state" role="status" style={{ fontSize: 10, color: curCalib ? 'var(--dl-ok, var(--success))' : 'var(--dl-warn, var(--warning))' }}>
                 {curCalib ? `✓ откалибровано · ${curCalib.pxPerCm.toFixed(1)} px/см` : 'не откалибровано — линия будет панелью'}{curOffset > 0 ? ` · трек с ${curOffset} с` : ''}
               </span>
             </div>
-            <div style={{ marginTop:4, fontSize: 10, color:'#fff', opacity:0.7, lineHeight:1.45 }}>
+            <div style={{ marginTop:4, fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.7, lineHeight:1.45 }}>
               Шаг 1: загрузите видео — кадр берётся с «смещения трека»; ткните в штангу, это его первая точка.
               Шаг 2: ткните два края известного отрезка (диаметр блина, ширина стойки) и укажите его длину.
             </div>
             <div style={{ display:'flex', gap:6, flexWrap:'wrap', alignItems:'center', marginTop:6 }}>
-              <label data-lift="video-calib-file" aria-label="Видео для калибровки кадра" style={{ display:'inline-flex', alignItems:'center', minHeight:44, padding:'10px 14px', borderRadius:10, border:'1px solid rgba(56,189,248,0.28)', background:'rgba(56,189,248,0.1)', color:'#38bdf8', fontSize:12, fontWeight:700, cursor:'pointer' }}>
+              <label data-lift="video-calib-file" aria-label="Видео для калибровки кадра" style={{ display:'inline-flex', alignItems:'center', minHeight:44, padding:'10px 14px', borderRadius:10, border:'1px solid var(--dl-accent-line, var(--accent-line))', background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:'var(--dl-accent, var(--accent))', fontSize:12, fontWeight:700, cursor:'pointer' }}>
                 📷 Кадр из видео
                 <input type="file" accept="video/*" aria-label="Видео подхода для калибровки" style={{ display:'none' }} onChange={async (e)=>{
                   const f = e.target.files?.[0];
@@ -3216,7 +3224,7 @@ export const LiftMasterCard: React.FC<{
                 }} />
               </label>
               <label style={{ fontSize:10, color:DIM }}>Эталон, см
-                <input data-lift="video-calib-ref-cm" aria-label="Реальная длина эталонного отрезка, см" type="number" step="0.5" min="1" value={calibRefCm} onChange={e=>setCalibRefCm(e.target.value)} style={{ width:78, minHeight:44, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:8, padding:'10px 8px', fontSize:12 }} />
+                <input data-lift="video-calib-ref-cm" aria-label="Реальная длина эталонного отрезка, см" type="number" step="0.5" min="1" value={calibRefCm} onChange={e=>setCalibRefCm(e.target.value)} style={{ width:78, minHeight:44, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:8, padding:'10px 8px', fontSize:12 }} />
               </label>
               <label style={{ fontSize:10, color:DIM }}>Смещение трека, с
                 <input
@@ -3233,15 +3241,15 @@ export const LiftMasterCard: React.FC<{
                       return next;
                     });
                   }}
-                  style={{ width:78, minHeight:44, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:8, padding:'10px 8px', fontSize:12 }} />
+                  style={{ width:78, minHeight:44, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:8, padding:'10px 8px', fontSize:12 }} />
               </label>
-              <button type="button" data-lift="video-calib-mirror" aria-pressed={calibMirror} aria-label="Съёмка с зеркалом по горизонтали" onClick={()=>setCalibMirror(v => !v)} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', border: calibMirror ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.12)', background: calibMirror ? 'rgba(56,189,248,0.18)' : 'transparent', color: calibMirror ? '#38bdf8' : DIM, fontSize:11 }}>⇄ зеркало X</button>
-              <button type="button" data-lift="video-calib-taps-reset" aria-label="Сбросить точки калибровки" onClick={()=>{ resetCalibTaps(); setCalibMsg('Точки сброшены — начните с якоря.'); }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:'#fff', border:'1px solid rgba(255,255,255,0.12)', fontSize:11 }}>↺ Сбросить точки</button>
+              <button type="button" data-lift="video-calib-mirror" aria-pressed={calibMirror} aria-label="Съёмка с зеркалом по горизонтали" onClick={()=>setCalibMirror(v => !v)} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', border: calibMirror ? '1px solid var(--dl-accent, var(--accent))' : '1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: calibMirror ? 'var(--dl-accent-soft, var(--accent-dim))' : 'transparent', color: calibMirror ? 'var(--dl-accent, var(--accent))' : DIM, fontSize:11 }}>⇄ зеркало X</button>
+              <button type="button" data-lift="video-calib-taps-reset" aria-label="Сбросить точки калибровки" onClick={()=>{ resetCalibTaps(); setCalibMsg('Точки сброшены — начните с якоря.'); }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:'var(--dl-fg, var(--text))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', fontSize:11 }}>↺ Сбросить точки</button>
               {curCalib && (
                 <button type="button" data-lift="video-calib-clear" aria-label="Удалить калибровку кадра" onClick={()=>{
                   setVideoCalib(s => { const next = { ...s }; delete next[lift]; return next; });
                   setCalibMsg('Калибровка удалена — линия вернётся на панель.');
-                }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:'#f87171', border:'1px solid rgba(248,113,113,0.3)', fontSize:11 }}>🗑 Удалить калибровку</button>
+                }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:'var(--dl-danger, var(--danger))', border:'1px solid rgba(248,113,113,0.3)', fontSize:11 }}>🗑 Удалить калибровку</button>
               )}
             </div>
             {calibFrame && (
@@ -3251,33 +3259,33 @@ export const LiftMasterCard: React.FC<{
                 tabIndex={0}
                 aria-label="Кадр видео: ткните в штангу и в эталонный отрезок"
                 onClick={onCalibTap}
-                style={{ position:'relative', marginTop:6, borderRadius:8, overflow:'hidden', border:'1px solid rgba(56,189,248,0.25)', cursor:'crosshair', lineHeight:0 }}
+                style={{ position:'relative', marginTop:6, borderRadius:8, overflow:'hidden', border:'1px solid var(--dl-accent-soft, var(--accent-dim))', cursor:'crosshair', lineHeight:0 }}
               >
                 <img src={calibFrame.dataUrl} alt="Кадр для калибровки" style={{ width:'100%', display:'block' }} draggable={false} />
                 {[
-                  { pt: calibAnchor, color:'#00e68a', label:'якорь' },
-                  { pt: calibRefA, color:'#f59e0b', label:'A' },
-                  { pt: calibRefB, color:'#f59e0b', label:'B' },
+                  { pt: calibAnchor, color:'var(--dl-accent, var(--accent))', label:'якорь' },
+                  { pt: calibRefA, color:'var(--dl-warn, var(--warning))', label:'A' },
+                  { pt: calibRefB, color:'var(--dl-warn, var(--warning))', label:'B' },
                 ].filter(m => m.pt).map((m, i) => (
                   <span key={i} style={{ position:'absolute', left:`${((m.pt!.videoX / Math.max(1, calibFrame.width)) * 100).toFixed(2)}%`, top:`${((m.pt!.videoY / Math.max(1, calibFrame.height)) * 100).toFixed(2)}%`, transform:'translate(-50%,-50%)', width:14, height:14, borderRadius:7, background:m.color, border:'2px solid #0b0f14', boxShadow:'0 0 0 1px rgba(255,255,255,0.35)' }} />
                 ))}
               </div>
             )}
             {calibFit != null && (
-              <div data-lift="video-calib-fit" role="status" style={{ marginTop:5, fontSize:10, color: calibFit >= 60 ? '#4ade80' : '#fbbf24', lineHeight:1.4 }}>
+              <div data-lift="video-calib-fit" role="status" style={{ marginTop:5, fontSize:10, color: calibFit >= 60 ? 'var(--dl-ok, var(--success))' : 'var(--dl-warn, var(--warning))', lineHeight:1.4 }}>
                 {calibFit >= 60
                   ? `Точек трека в кадре: ${calibFit}% — линия ляжет по грифу.`
                   : `Точек трека в кадре: только ${calibFit}% — якорь или масштаб сходятся плохо, линия уйдёт за край.`}
               </div>
             )}
-            {calibMsg && <div data-lift="video-calib-msg" role="status" style={{ marginTop:5, fontSize:10, color:'#38bdf8', lineHeight:1.45 }}>{calibMsg}</div>}
+            {calibMsg && <div data-lift="video-calib-msg" role="status" style={{ marginTop:5, fontSize:10, color:'var(--dl-accent, var(--accent))', lineHeight:1.45 }}>{calibMsg}</div>}
             {calibCandidate && (
               <div style={{ marginTop:5, display:'flex', gap:6, flexWrap:'wrap', alignItems:'center' }}>
-                <span role="status" style={{ fontSize:10, color:'#e5e7eb' }}>
+                <span role="status" style={{ fontSize:10, color:'var(--dl-muted, var(--text-muted))' }}>
                   Масштаб: {calibCandidate.pxPerCm.toFixed(2)} px/см · эталон {calibRefCm} см
                   {calibCandidateFit != null ? ` · в кадре ${calibCandidateFit}%` : ''}
                 </span>
-                <button type="button" data-lift="video-calib-preview" aria-label="Проверить линию на кадре" onClick={()=>{ void showCalibPreview(); }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'rgba(56,189,248,0.12)', color:'#38bdf8', border:'1px solid rgba(56,189,248,0.28)', fontSize:11, fontWeight:700 }}>👁 Проверить на кадре</button>
+                <button type="button" data-lift="video-calib-preview" aria-label="Проверить линию на кадре" onClick={()=>{ void showCalibPreview(); }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:'var(--dl-accent, var(--accent))', border:'1px solid var(--dl-accent-line, var(--accent-line))', fontSize:11, fontWeight:700 }}>👁 Проверить на кадре</button>
                 <button type="button" data-lift="video-calib-save" aria-label="Сохранить калибровку кадра" onClick={()=>{
                   // Размер кадра запоминаем: по нему потом проверяется попадание в кадр без кадра.
                   const saved = calibFrame
@@ -3285,37 +3293,37 @@ export const LiftMasterCard: React.FC<{
                     : calibCandidate;
                   setVideoCalib(s => ({ ...s, [lift]: saved }));
                   setCalibMsg(`Калибровка сохранена (${calibCandidate.pxPerCm.toFixed(2)} px/см) — «Видео с траекторией» нарисует линию по грифу.`);
-                }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'rgba(74,222,128,0.14)', color:'#4ade80', border:'1px solid rgba(74,222,128,0.3)', fontSize:11, fontWeight:700 }}>💾 Сохранить калибровку</button>
+                }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'var(--dl-ok-soft, var(--success-dim))', color:'var(--dl-ok, var(--success))', border:'1px solid var(--dl-accent-line, var(--accent-line))', fontSize:11, fontWeight:700 }}>💾 Сохранить калибровку</button>
               </div>
             )}
             {calibPreview && (
-              <div data-lift="video-calib-preview-img" style={{ marginTop:6, borderRadius:8, overflow:'hidden', border:'1px solid rgba(56,189,248,0.3)', lineHeight:0 }}>
+              <div data-lift="video-calib-preview-img" style={{ marginTop:6, borderRadius:8, overflow:'hidden', border:'1px solid var(--dl-accent-line, var(--accent-line))', lineHeight:0 }}>
                 <img src={calibPreview} alt="Предпросмотр: линия по грифу на кадре" style={{ width:'100%', display:'block' }} draggable={false} />
               </div>
             )}
             {!kinoveaResult && (
-              <div style={{ marginTop:4, fontSize: 10, color:'#fbbf24', lineHeight:1.4 }}>
+              <div style={{ marginTop:4, fontSize: 10, color:'var(--dl-warn, var(--warning))', lineHeight:1.4 }}>
                 Нужны точки трека: сначала разберите CSV — якорь привязывается к его первой точке.
               </div>
             )}
           </div>
           {/* Перспектива: камера под углом → масштаб сверху и снизу разный, единый px/см врёт. */}
-          <div data-lift="video-persp" style={{ marginTop:8, padding:8, borderRadius:8, background:'rgba(168,85,247,0.05)', border:'1px solid rgba(168,85,247,0.2)' }}>
+          <div data-lift="video-persp" style={{ marginTop:8, padding:8, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>
             <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:6, flexWrap:'wrap' }}>
-              <div style={{ fontSize:10, fontWeight:800, color:'#a855f7' }}>📐 Перспектива по 4 кадрам</div>
-              <span data-lift="video-persp-state" role="status" style={{ fontSize: 10, color: curPersp ? '#4ade80' : '#fbbf24' }}>
+              <div style={{ fontSize:10, fontWeight:800, color:'var(--dl-accent, var(--accent))' }}>📐 Перспектива по 4 кадрам</div>
+              <span data-lift="video-persp-state" role="status" style={{ fontSize: 10, color: curPersp ? 'var(--dl-ok, var(--success))' : 'var(--dl-warn, var(--warning))' }}>
                 {curPersp
                   ? `✓ перспектива · разброс масштаба ${perspectiveSkewPct(curPersp) ?? 0}%${perspFitSaved != null ? ` · в кадре ${perspFitSaved}%` : ''} (приоритет над единым масштабом)`
                   : 'не настроена — работает единый масштаб'}
               </span>
             </div>
-            <div style={{ marginTop:4, fontSize: 10, color:'#fff', opacity:0.7, lineHeight:1.45 }}>
+            <div style={{ marginTop:4, fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.7, lineHeight:1.45 }}>
               Если камера стоит сбоку под углом, сверху и снизу кадра сантиметры выглядят по-разному.
               Возьмите четыре кадра на разных высотах штанги и ткните в штангу на каждом: три точки
               дали бы точное, но непроверяемое решение, а четвёртая показывает, сходятся ли тапы.
             </div>
             <div style={{ display:'flex', gap:6, flexWrap:'wrap', alignItems:'center', marginTop:6 }}>
-              <label data-lift="persp-file" aria-label="Видео для трёх кадров перспективы" style={{ display:'inline-flex', alignItems:'center', minHeight:44, padding:'10px 14px', borderRadius:10, border:'1px solid rgba(168,85,247,0.28)', background:'rgba(168,85,247,0.1)', color:'#a855f7', fontSize:12, fontWeight:700, cursor:'pointer' }}>
+              <label data-lift="persp-file" aria-label="Видео для трёх кадров перспективы" style={{ display:'inline-flex', alignItems:'center', minHeight:44, padding:'10px 14px', borderRadius:10, border:'1px solid var(--dl-accent-line, var(--accent-line))', background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:'var(--dl-accent, var(--accent))', fontSize:12, fontWeight:700, cursor:'pointer' }}>
                 🎞 {perspFile ? 'Видео выбрано' : 'Выбрать видео'}
                 <input type="file" accept="video/*" aria-label="Видео подхода для перспективы" style={{ display:'none' }} onChange={(e)=>{
                   const f = e.target.files?.[0];
@@ -3331,7 +3339,7 @@ export const LiftMasterCard: React.FC<{
                   setPerspMsg('Видео выбрано. Время подставлено (5/35/65/95% трека) — можно менять.');
                 }} />
               </label>
-              <button type="button" data-lift="persp-mirror" aria-pressed={perspMirror} aria-label="Съёмка с зеркалом по горизонтали (перспектива)" onClick={()=>setPerspMirror(v => !v)} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', border: perspMirror ? '1px solid #a855f7' : '1px solid rgba(255,255,255,0.12)', background: perspMirror ? 'rgba(168,85,247,0.18)' : 'transparent', color: perspMirror ? '#a855f7' : DIM, fontSize:11 }}>⇄ зеркало X</button>
+              <button type="button" data-lift="persp-mirror" aria-pressed={perspMirror} aria-label="Съёмка с зеркалом по горизонтали (перспектива)" onClick={()=>setPerspMirror(v => !v)} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', border: perspMirror ? '1px solid var(--dl-accent, var(--accent))' : '1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: perspMirror ? 'var(--dl-accent-soft, var(--accent-dim))' : 'transparent', color: perspMirror ? 'var(--dl-accent, var(--accent))' : DIM, fontSize:11 }}>⇄ зеркало X</button>
               <button type="button" data-lift="persp-reset" aria-label="Сбросить кадры и точки перспективы" onClick={()=>{
                 setPerspRows([
                   { timeSec: '', frame: null, tap: null },
@@ -3340,12 +3348,12 @@ export const LiftMasterCard: React.FC<{
                   { timeSec: '', frame: null, tap: null },
                 ]);
                 setPerspMsg('Кадры и точки сброшены.');
-              }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:'#fff', border:'1px solid rgba(255,255,255,0.12)', fontSize:11 }}>↺ Сбросить</button>
+              }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:'var(--dl-fg, var(--text))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', fontSize:11 }}>↺ Сбросить</button>
               {curPersp && (
                 <button type="button" data-lift="persp-clear" aria-label="Удалить перспективную калибровку" onClick={()=>{
                   setVideoPersp((s) => { const next = { ...s }; delete next[lift]; return next; });
                   setPerspMsg('Перспектива удалена — снова работает единый масштаб.');
-                }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:'#f87171', border:'1px solid rgba(248,113,113,0.3)', fontSize:11 }}>🗑 Удалить</button>
+                }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:'var(--dl-danger, var(--danger))', border:'1px solid rgba(248,113,113,0.3)', fontSize:11 }}>🗑 Удалить</button>
               )}
             </div>
             {/* Один <video> на сессию: и просмотр, и все четыре кадра (без повторных декодирований). */}
@@ -3367,14 +3375,14 @@ export const LiftMasterCard: React.FC<{
                 </div>
               </div>
             ) : perspFile ? (
-              <div data-lift="persp-player-unavailable" style={{ marginTop:6, fontSize: 10, color:'#fbbf24', lineHeight:1.45 }}>
+              <div data-lift="persp-player-unavailable" style={{ marginTop:6, fontSize: 10, color:'var(--dl-warn, var(--warning))', lineHeight:1.45 }}>
                 Мини-плеер недоступен в этом WebView — работайте по времени кадра (поле «время в видео»).
               </div>
             ) : null}
             {perspRows.map((row, i) => (
-              <div key={i} style={{ marginTop:6, padding:6, borderRadius:8, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(168,85,247,0.16)' }}>
+              <div key={i} style={{ marginTop:6, padding:6, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>
                 <div style={{ display:'flex', gap:6, alignItems:'center', flexWrap:'wrap' }}>
-                  <span style={{ fontSize:10, fontWeight:700, color:'#a855f7' }}>Точка {i + 1}</span>
+                  <span style={{ fontSize:10, fontWeight:700, color:'var(--dl-accent, var(--accent))' }}>Точка {i + 1}</span>
                   <label style={{ fontSize:10, color:DIM }}>время в видео, с
                     <input
                       data-lift={`persp-time-${i}`}
@@ -3392,7 +3400,7 @@ export const LiftMasterCard: React.FC<{
                           try { perspVideoRef.current.currentTime = t; } catch { /* плеер ещё не готов */ }
                         }
                       }}
-                      style={{ width:82, minHeight:44, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:8, padding:'10px 8px', fontSize:12 }}
+                      style={{ width:82, minHeight:44, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:8, padding:'10px 8px', fontSize:12 }}
                     />
                   </label>
                   <button type="button"
@@ -3405,7 +3413,7 @@ export const LiftMasterCard: React.FC<{
                       if (!Number.isFinite(t) || t < 0) { setPerspMsg('Укажите время кадра в секундах.'); return; }
                       await capturePerspFrame(i, t);
                     }}
-                    style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:(perspFile && Number.isFinite(parseFloat(row.timeSec))) ? 'pointer' : 'default', background:'rgba(168,85,247,0.14)', color:'#a855f7', border:'1px solid rgba(168,85,247,0.3)', fontSize:11, fontWeight:700, opacity:(perspFile && Number.isFinite(parseFloat(row.timeSec))) ? 1 : 0.55 }}
+                    style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:(perspFile && Number.isFinite(parseFloat(row.timeSec))) ? 'pointer' : 'default', background:'var(--dl-accent-soft, var(--accent-dim))', color:'var(--dl-accent, var(--accent))', border:'1px solid var(--dl-accent-line, var(--accent-line))', fontSize:11, fontWeight:700, opacity:(perspFile && Number.isFinite(parseFloat(row.timeSec))) ? 1 : 0.55 }}
                   >📷 Кадр</button>
                   <button type="button"
                     data-lift={`persp-grab-player-${i}`}
@@ -3420,9 +3428,9 @@ export const LiftMasterCard: React.FC<{
                       }
                       await capturePerspFrame(i, t);
                     }}
-                    style={{ minHeight:44, minWidth:44, padding:'8px 10px', borderRadius:8, cursor:perspFile ? 'pointer' : 'default', background:'rgba(168,85,247,0.08)', color:'#c084fc', border:'1px solid rgba(168,85,247,0.24)', fontSize:12, fontWeight:700, opacity:perspFile ? 1 : 0.55 }}
+                    style={{ minHeight:44, minWidth:44, padding:'8px 10px', borderRadius:8, cursor:perspFile ? 'pointer' : 'default', background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:'var(--dl-accent, var(--accent))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))', fontSize:12, fontWeight:700, opacity:perspFile ? 1 : 0.55 }}
                   >⤓</button>
-                  {row.tap && <span style={{ fontSize: 10, color:'#4ade80', fontWeight:700 }}>✓ отмечено</span>}
+                  {row.tap && <span style={{ fontSize: 10, color:'var(--dl-ok, var(--success))', fontWeight:700 }}>✓ отмечено</span>}
                 </div>
                 {row.frame && (
                   <div
@@ -3431,11 +3439,11 @@ export const LiftMasterCard: React.FC<{
                     tabIndex={0}
                     aria-label={`Кадр ${i + 1}: ткните в штангу`}
                     onClick={(e)=>onPerspTap(i, e)}
-                    style={{ position:'relative', marginTop:6, borderRadius:8, overflow:'hidden', border:'1px solid rgba(168,85,247,0.25)', cursor:'crosshair', lineHeight:0 }}
+                    style={{ position:'relative', marginTop:6, borderRadius:8, overflow:'hidden', border:'1px solid var(--dl-accent-soft, var(--accent-dim))', cursor:'crosshair', lineHeight:0 }}
                   >
                     <img src={row.frame.dataUrl} alt={`Кадр ${i + 1} для перспективы`} style={{ width:'100%', display:'block' }} draggable={false} />
                     {row.tap && (
-                      <span style={{ position:'absolute', left:`${((row.tap.videoX / Math.max(1, row.frame.width)) * 100).toFixed(2)}%`, top:`${((row.tap.videoY / Math.max(1, row.frame.height)) * 100).toFixed(2)}%`, transform:'translate(-50%,-50%)', width:14, height:14, borderRadius:7, background:'#a855f7', border:'2px solid #0b0f14', boxShadow:'0 0 0 1px rgba(255,255,255,0.35)' }} />
+                      <span style={{ position:'absolute', left:`${((row.tap.videoX / Math.max(1, row.frame.width)) * 100).toFixed(2)}%`, top:`${((row.tap.videoY / Math.max(1, row.frame.height)) * 100).toFixed(2)}%`, transform:'translate(-50%,-50%)', width:14, height:14, borderRadius:7, background:'var(--dl-accent, var(--accent))', border:'2px solid #0b0f14', boxShadow:'0 0 0 1px rgba(255,255,255,0.35)' }} />
                     )}
                   </div>
                 )}
@@ -3448,18 +3456,18 @@ export const LiftMasterCard: React.FC<{
               const skew = perspectiveSkewPct(perspCandidate) ?? 0;
               return (
                 <div style={{ marginTop:6, display:'flex', gap:8, flexWrap:'wrap', alignItems:'center' }}>
-                  <span role="status" style={{ fontSize:10, color:'#e5e7eb' }}>
+                  <span role="status" style={{ fontSize:10, color:'var(--dl-muted, var(--text-muted))' }}>
                     Масштаб снизу {lo.toFixed(2)} px/см → сверху {hi.toFixed(2)} px/см (разброс {skew}%) · невязка {perspCandidate.fitPx} px
                     {perspCandidateFit != null ? ` · в кадре ${perspCandidateFit}%` : ''}
                   </span>
-                  {skew > 60 && <span style={{ fontSize: 10, color:'#fbbf24' }}>⚠ разброс слишком большой — проверьте, что точки взяты на разных высотах</span>}
+                  {skew > 60 && <span style={{ fontSize: 10, color:'var(--dl-warn, var(--warning))' }}>⚠ разброс слишком большой — проверьте, что точки взяты на разных высотах</span>}
                   <button type="button" data-lift="persp-save" aria-label="Сохранить перспективную калибровку" onClick={()=>{
                     // Размер кадра запоминаем: по нему потом проверяется попадание в кадр без нового кадра.
                     const dims = perspRows.find((r) => r.frame)?.frame ?? null;
                     const saved = dims ? { ...perspCandidate, frameW: dims.width, frameH: dims.height } : perspCandidate;
                     setVideoPersp((s) => ({ ...s, [lift]: saved }));
                     setPerspMsg(`Перспектива сохранена: разброс масштаба ${skew}%, невязка ${perspCandidate.fitPx} px. «Видео с траекторией» нарисует линию с учётом перспективы.`);
-                  }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'rgba(74,222,128,0.14)', color:'#4ade80', border:'1px solid rgba(74,222,128,0.3)', fontSize:11, fontWeight:700 }}>💾 Сохранить перспективу</button>
+                  }} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', background:'var(--dl-ok-soft, var(--success-dim))', color:'var(--dl-ok, var(--success))', border:'1px solid var(--dl-accent-line, var(--accent-line))', fontSize:11, fontWeight:700 }}>💾 Сохранить перспективу</button>
                 </div>
               );
             })()}
@@ -3474,13 +3482,13 @@ export const LiftMasterCard: React.FC<{
                     aria-pressed={perspPreview?.idx === i}
                     aria-label={`Показать линию на кадре ${i + 1}`}
                     onClick={()=>{ void showPerspPreview(i); }}
-                    style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', border: perspPreview?.idx === i ? '1px solid #a855f7' : '1px solid rgba(168,85,247,0.25)', background: perspPreview?.idx === i ? 'rgba(168,85,247,0.2)' : 'rgba(168,85,247,0.08)', color:'#a855f7', fontSize:11, fontWeight:700 }}
+                    style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', border: perspPreview?.idx === i ? '1px solid var(--dl-accent, var(--accent))' : '1px solid var(--dl-accent-soft, var(--accent-dim))', background: perspPreview?.idx === i ? 'var(--dl-accent-soft, var(--accent-dim))' : 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:'var(--dl-accent, var(--accent))', fontSize:11, fontWeight:700 }}
                   >кадр {i + 1}</button>
                 ) : null))}
               </div>
             )}
             {perspPreview && (
-              <div data-lift="persp-preview-img" style={{ marginTop:6, borderRadius:8, overflow:'hidden', border:'1px solid rgba(168,85,247,0.3)', lineHeight:0 }}>
+              <div data-lift="persp-preview-img" style={{ marginTop:6, borderRadius:8, overflow:'hidden', border:'1px solid var(--dl-accent-line, var(--accent-line))', lineHeight:0 }}>
                 <img src={perspPreview.url} alt={`Предпросмотр перспективы на кадре ${perspPreview.idx + 1}`} style={{ width:'100%', display:'block' }} draggable={false} />
               </div>
             )}
@@ -3491,39 +3499,39 @@ export const LiftMasterCard: React.FC<{
                   : `Заполнено ${perspRows.filter((r) => r.tap && Number.isFinite(parseFloat(r.timeSec))).length} из 4 точек${perspRows.some((r) => r.tap) ? ' — кадры должны быть на разных высотах штанги, иначе проектив не проверить' : ''}.`}
               </div>
             )}
-            {perspMsg && <div data-lift="persp-msg" role="status" style={{ marginTop:5, fontSize:10, color:'#a855f7', lineHeight:1.45 }}>{perspMsg}</div>}
+            {perspMsg && <div data-lift="persp-msg" role="status" style={{ marginTop:5, fontSize:10, color:'var(--dl-accent, var(--accent))', lineHeight:1.45 }}>{perspMsg}</div>}
           </div>
           {/* Качество съёмки: без метаданных vmax/xLoop нельзя сравнивать между сессиями. */}
           <div data-lift="capture-quality" style={{ marginTop:8, padding:8, borderRadius:8, background:'rgba(148,163,184,0.05)', border:'1px solid rgba(148,163,184,0.18)' }}>
-            <div style={{ fontSize:10, fontWeight:800, color:'#cbd5e1' }}>🎥 Качество съёмки</div>
+            <div style={{ fontSize:10, fontWeight:800, color:'var(--dl-muted, var(--text-muted))' }}>🎥 Качество съёмки</div>
             <div style={{ display:'flex', gap:6, flexWrap:'wrap', alignItems:'center', marginTop:6 }}>
               <label style={{ fontSize:10, color:DIM }}>Высота, м
-                <input data-lift="capture-height" aria-label="Высота камеры, м" type="number" step="0.1" min="0" value={capture.heightM} onChange={e=> setCapture(c=>({ ...c, heightM: e.target.value }))} placeholder="1.2" style={{ width:64, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} />
+                <input data-lift="capture-height" aria-label="Высота камеры, м" type="number" step="0.1" min="0" value={capture.heightM} onChange={e=> setCapture(c=>({ ...c, heightM: e.target.value }))} placeholder="1.2" style={{ width:64, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} />
               </label>
               <label style={{ fontSize:10, color:DIM }}>Дистанция, м
-                <input data-lift="capture-dist" aria-label="Дистанция до штанги, м" type="number" step="0.1" min="0" value={capture.distM} onChange={e=> setCapture(c=>({ ...c, distM: e.target.value }))} placeholder="3" style={{ width:64, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} />
+                <input data-lift="capture-dist" aria-label="Дистанция до штанги, м" type="number" step="0.1" min="0" value={capture.distM} onChange={e=> setCapture(c=>({ ...c, distM: e.target.value }))} placeholder="3" style={{ width:64, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} />
               </label>
             </div>
             <div style={{ display:'flex', gap:4, flexWrap:'wrap', marginTop:6 }}>
               {(['left','right','front'] as const).map(s=>{
                 const on = capture.side === s;
                 const ru = s === 'left' ? 'слева' : s === 'right' ? 'справа' : 'фронт';
-                return <button type="button" key={s} data-lift={`capture-side-${s}`} aria-pressed={on} onClick={()=> setCapture(c=>({ ...c, side: on ? '' : s }))} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', border: on ? '1px solid #94a3b8' : '1px solid rgba(255,255,255,0.1)', background: on ? 'rgba(148,163,184,0.2)' : 'transparent', color: on ? '#e2e8f0' : DIM, fontSize:11 }}>{ru}</button>;
+                return <button type="button" key={s} data-lift={`capture-side-${s}`} aria-pressed={on} onClick={()=> setCapture(c=>({ ...c, side: on ? '' : s }))} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', border: on ? '1px solid var(--dl-muted, var(--text-muted))' : '1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: on ? 'rgba(148,163,184,0.2)' : 'transparent', color: on ? 'var(--dl-muted, var(--text-muted))' : DIM, fontSize:11 }}>{ru}</button>;
               })}
               {(['phone','kinovea','enode'] as const).map(d=>{
                 const on = capture.device === d;
                 const ru = d === 'phone' ? 'телефон' : d === 'kinovea' ? 'Kinovea' : 'Enode';
-                return <button type="button" key={d} data-lift={`capture-device-${d}`} aria-pressed={on} onClick={()=> setCapture(c=>({ ...c, device: on ? '' : d }))} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', border: on ? '1px solid #94a3b8' : '1px solid rgba(255,255,255,0.1)', background: on ? 'rgba(148,163,184,0.2)' : 'transparent', color: on ? '#e2e8f0' : DIM, fontSize:11 }}>{ru}</button>;
+                return <button type="button" key={d} data-lift={`capture-device-${d}`} aria-pressed={on} onClick={()=> setCapture(c=>({ ...c, device: on ? '' : d }))} style={{ minHeight:44, padding:'8px 12px', borderRadius:8, cursor:'pointer', border: on ? '1px solid var(--dl-muted, var(--text-muted))' : '1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: on ? 'rgba(148,163,184,0.2)' : 'transparent', color: on ? 'var(--dl-muted, var(--text-muted))' : DIM, fontSize:11 }}>{ru}</button>;
               })}
             </div>
-            <div role="status" style={{ marginTop:6, fontSize:10, lineHeight:1.4, color: captureQuality.flag === 'ok' ? '#4ade80' : captureQuality.flag === 'rough' ? '#fbbf24' : '#cbd5e1' }}>
+            <div role="status" style={{ marginTop:6, fontSize:10, lineHeight:1.4, color: captureQuality.flag === 'ok' ? 'var(--dl-ok, var(--success))' : captureQuality.flag === 'rough' ? 'var(--dl-warn, var(--warning))' : 'var(--dl-muted, var(--text-muted))' }}>
               {captureQuality.flag === 'ok' ? '✓ ' : captureQuality.flag === 'rough' ? '⚠ ' : 'ℹ '}
               {captureQuality.reason}
             </div>
             {/* Ракурс по замеру: только измеримые сигналы, без догадки «спереди/сбоку». */}
             <div data-lift="angle-check" style={{ marginTop:8, paddingTop:6, borderTop:'1px solid rgba(148,163,184,0.18)' }}>
-              <div style={{ fontSize:10, fontWeight:800, color:'#cbd5e1' }}>📐 Ракурс по замеру</div>
-              <div role="status" style={{ marginTop:4, fontSize:10, lineHeight:1.4, color: angleCheck?.flag === 'ok' ? '#4ade80' : angleCheck && angleCheck.flag !== 'unknown' ? '#fbbf24' : '#cbd5e1' }}>
+              <div style={{ fontSize:10, fontWeight:800, color:'var(--dl-muted, var(--text-muted))' }}>📐 Ракурс по замеру</div>
+              <div role="status" style={{ marginTop:4, fontSize:10, lineHeight:1.4, color: angleCheck?.flag === 'ok' ? 'var(--dl-ok, var(--success))' : angleCheck && angleCheck.flag !== 'unknown' ? 'var(--dl-warn, var(--warning))' : 'var(--dl-muted, var(--text-muted))' }}>
                 {!angleCheck
                   ? 'ℹ Разберите CSV-трек — геометрию съёмки проверим по самому замеру.'
                   : `${angleCheck.flag === 'ok' ? '✓ ' : angleCheck.flag === 'unknown' ? 'ℹ ' : '⚠ '}${angleCheck.reason}`}
@@ -3555,17 +3563,17 @@ export const LiftMasterCard: React.FC<{
                 пользователь верит зелёной. Спор называется и чинится одним тапом.
               */}
               {sideConflict && (
-                <div data-lift="ref-vs-meta" role="alert" style={{ marginTop:6, padding:'6px 8px', borderRadius:8, background:'rgba(251,191,36,0.08)', border:'1px solid rgba(251,191,36,0.28)', fontSize: 10, lineHeight:1.45, color:'#fbbf24' }}>
+                <div data-lift="ref-vs-meta" role="alert" style={{ marginTop:6, padding:'6px 8px', borderRadius:8, background:'rgba(251,191,36,0.08)', border:'1px solid rgba(251,191,36,0.28)', fontSize: 10, lineHeight:1.45, color:'var(--dl-warn, var(--warning))' }}>
                   <div style={{ fontWeight:700 }}>⚠ Ракурс в параметрах не совпадает с замером</div>
-                  <div style={{ marginTop:3, color:'#e2e8f0' }}>{sideConflict.text}</div>
+                  <div style={{ marginTop:3, color:'var(--dl-muted, var(--text-muted))' }}>{sideConflict.text}</div>
                   <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:6 }}>
                     {sideConflict.kind === 'meta-front-measured-side' ? (
                       <>
-                        <button type="button" data-lift="ref-vs-meta-fix-left" aria-label="Указать в параметрах съёмку слева" onClick={()=> setCapture(c=>({ ...c, side:'left' }))} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'rgba(251,191,36,0.14)', color:'#fbbf24', border:'1px solid rgba(251,191,36,0.35)', fontWeight:700, fontSize:11 }}>⇦ снимал слева</button>
-                        <button type="button" data-lift="ref-vs-meta-fix-right" aria-label="Указать в параметрах съёмку справа" onClick={()=> setCapture(c=>({ ...c, side:'right' }))} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'rgba(251,191,36,0.14)', color:'#fbbf24', border:'1px solid rgba(251,191,36,0.35)', fontWeight:700, fontSize:11 }}>⇨ снимал справа</button>
+                        <button type="button" data-lift="ref-vs-meta-fix-left" aria-label="Указать в параметрах съёмку слева" onClick={()=> setCapture(c=>({ ...c, side:'left' }))} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'rgba(251,191,36,0.14)', color:'var(--dl-warn, var(--warning))', border:'1px solid rgba(251,191,36,0.35)', fontWeight:700, fontSize:11 }}>⇦ снимал слева</button>
+                        <button type="button" data-lift="ref-vs-meta-fix-right" aria-label="Указать в параметрах съёмку справа" onClick={()=> setCapture(c=>({ ...c, side:'right' }))} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'rgba(251,191,36,0.14)', color:'var(--dl-warn, var(--warning))', border:'1px solid rgba(251,191,36,0.35)', fontWeight:700, fontSize:11 }}>⇨ снимал справа</button>
                       </>
                     ) : (
-                      <button type="button" data-lift="ref-vs-meta-fix-front" aria-label="Поставить в параметрах вид спереди" onClick={()=> setCapture(c=>({ ...c, side:'front' }))} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'rgba(251,191,36,0.14)', color:'#fbbf24', border:'1px solid rgba(251,191,36,0.35)', fontWeight:700, fontSize:11 }}>⇩ снимал спереди</button>
+                      <button type="button" data-lift="ref-vs-meta-fix-front" aria-label="Поставить в параметрах вид спереди" onClick={()=> setCapture(c=>({ ...c, side:'front' }))} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'rgba(251,191,36,0.14)', color:'var(--dl-warn, var(--warning))', border:'1px solid rgba(251,191,36,0.35)', fontWeight:700, fontSize:11 }}>⇩ снимал спереди</button>
                     )}
                   </div>
                 </div>
@@ -3576,7 +3584,7 @@ export const LiftMasterCard: React.FC<{
                 известной длины поперёк движения даёт угол через укорочение cos φ.
               */}
               <div data-lift="ref-block" style={{ marginTop:8, paddingTop:6, borderTop:'1px dashed rgba(148,163,184,0.2)' }}>
-                <div style={{ fontSize:10, fontWeight:800, color:'#cbd5e1' }}>📏 Эталон в кадре — ракурс по замеру</div>
+                <div style={{ fontSize:10, fontWeight:800, color:'var(--dl-muted, var(--text-muted))' }}>📏 Эталон в кадре — ракурс по замеру</div>
                 <div style={{ marginTop:4, fontSize: 10, color:DIM, lineHeight:1.45 }}>
                   Отрезок известной длины, видимый <b>целиком</b>. Сначала выберите, как он лежит — от этого зависит формула,
                   и перепутать нельзя: не та ось даёт угол, обратный правде (30° прочитаются как 60° и наоборот).
@@ -3588,8 +3596,8 @@ export const LiftMasterCard: React.FC<{
                   та ось, которая прямо даёт cos φ.
                 */}
                 <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:6 }}>
-                  <button type="button" data-lift="ref-axis-across" aria-pressed={refAxis === 'across'} aria-label="Эталон поперёк движения: в плоскости движения, виден сбоку целиком" onClick={()=> setRefAxis('across')} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background: refAxis === 'across' ? 'rgba(56,189,248,0.18)' : 'transparent', color: refAxis === 'across' ? '#38bdf8' : DIM, border:`1px solid ${refAxis === 'across' ? 'rgba(56,189,248,0.45)' : 'rgba(255,255,255,0.12)'}`, fontWeight:700, fontSize:11 }}>⇱ поперёк движения</button>
-                  <button type="button" data-lift="ref-axis-along" aria-pressed={refAxis === 'along'} aria-label="Эталон вдоль штанги: гриф между насечками, ширина стойки" onClick={()=> setRefAxis('along')} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background: refAxis === 'along' ? 'rgba(244,114,182,0.16)' : 'transparent', color: refAxis === 'along' ? '#f472b6' : DIM, border:`1px solid ${refAxis === 'along' ? 'rgba(244,114,182,0.42)' : 'rgba(255,255,255,0.12)'}`, fontSize:11 }}>⇲ вдоль штанги</button>
+                  <button type="button" data-lift="ref-axis-across" aria-pressed={refAxis === 'across'} aria-label="Эталон поперёк движения: в плоскости движения, виден сбоку целиком" onClick={()=> setRefAxis('across')} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background: refAxis === 'across' ? 'var(--dl-accent-soft, var(--accent-dim))' : 'transparent', color: refAxis === 'across' ? 'var(--dl-accent, var(--accent))' : DIM, border:`1px solid ${refAxis === 'across' ? 'var(--dl-accent-line, var(--accent-line))' : 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))'}`, fontWeight:700, fontSize:11 }}>⇱ поперёк движения</button>
+                  <button type="button" data-lift="ref-axis-along" aria-pressed={refAxis === 'along'} aria-label="Эталон вдоль штанги: гриф между насечками, ширина стойки" onClick={()=> setRefAxis('along')} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background: refAxis === 'along' ? 'var(--dl-accent-soft, var(--accent-dim))' : 'transparent', color: refAxis === 'along' ? 'var(--dl-accent, var(--accent))' : DIM, border:`1px solid ${refAxis === 'along' ? 'var(--dl-accent-line, var(--accent-line))' : 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))'}`, fontSize:11 }}>⇲ вдоль штанги</button>
                 </div>
                 <div data-lift="ref-axis-hint" style={{ marginTop:4, fontSize: 10, color:DIM, lineHeight:1.45 }}>
                   {refAxis === 'across'
@@ -3608,7 +3616,7 @@ export const LiftMasterCard: React.FC<{
                     aria-pressed={refHeadFirst}
                     aria-label={lift === 'bench' ? 'Первый тап — конец эталона у головы' : 'Первый тап — передний конец эталона'}
                     onClick={()=> { setRefHeadFirst((v)=> !v); setRefMsg(null); }}
-                    style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background: refHeadFirst ? 'rgba(56,189,248,0.14)' : 'transparent', color: refHeadFirst ? '#38bdf8' : DIM, border:`1px solid ${refHeadFirst ? 'rgba(56,189,248,0.4)' : 'rgba(255,255,255,0.12)'}`, fontWeight:700, fontSize:11 }}
+                    style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background: refHeadFirst ? 'var(--dl-accent-soft, var(--accent-dim))' : 'transparent', color: refHeadFirst ? 'var(--dl-accent, var(--accent))' : DIM, border:`1px solid ${refHeadFirst ? 'var(--dl-accent-line, var(--accent-line))' : 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))'}`, fontWeight:700, fontSize:11 }}
                   >{refHeadFirst
                     ? (lift === 'bench' ? '1-й тап — у головы' : '1-й тап — вперёд')
                     : (lift === 'bench' ? '1-й тап — у ног' : '1-й тап — назад')}</button>
@@ -3617,7 +3625,7 @@ export const LiftMasterCard: React.FC<{
                     aria-pressed={refMirror}
                     aria-label="Кадр записан зеркально (селфи-камера)"
                     onClick={()=> { setRefMirror((v)=> !v); setRefMsg(null); }}
-                    style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background: refMirror ? 'rgba(244,114,182,0.16)' : 'transparent', color: refMirror ? '#f472b6' : DIM, border:`1px solid ${refMirror ? 'rgba(244,114,182,0.42)' : 'rgba(255,255,255,0.12)'}`, fontSize:11 }}
+                    style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background: refMirror ? 'var(--dl-accent-soft, var(--accent-dim))' : 'transparent', color: refMirror ? 'var(--dl-accent, var(--accent))' : DIM, border:`1px solid ${refMirror ? 'var(--dl-accent-line, var(--accent-line))' : 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))'}`, fontSize:11 }}
                   >🪞 зеркальный кадр</button>
                   <span style={{ fontSize: 10, color:DIM, flex:'1 1 180px', lineHeight:1.45 }}>
                     Порядок концов поперёк движения — это и есть замер стороны камеры. Два бита, а не догадка.
@@ -3627,16 +3635,16 @@ export const LiftMasterCard: React.FC<{
                   <div
                     data-lift="ref-side"
                     role="status"
-                    style={{ marginTop:6, fontSize:10, lineHeight:1.45, color: refSide.side === 'unknown' ? DIM : '#4ade80' }}
+                    style={{ marginTop:6, fontSize:10, lineHeight:1.45, color: refSide.side === 'unknown' ? DIM : 'var(--dl-ok, var(--success))' }}
                   >
                     <b>{refSide.side === 'unknown' ? 'Сторона не читается по кадру' : `Сторона по кадру: ${refSide.side === 'left' ? 'слева' : 'справа'}`}</b>
                     {' — '}{refSide.text}
                   </div>
                 )}
                 {sideFrameConflict && (
-                  <div data-lift="ref-side-conflict" role="alert" style={{ marginTop:6, padding:'6px 8px', borderRadius:8, background:'rgba(251,191,36,0.08)', border:'1px solid rgba(251,191,36,0.28)', fontSize: 10, lineHeight:1.45, color:'#fbbf24' }}>
+                  <div data-lift="ref-side-conflict" role="alert" style={{ marginTop:6, padding:'6px 8px', borderRadius:8, background:'rgba(251,191,36,0.08)', border:'1px solid rgba(251,191,36,0.28)', fontSize: 10, lineHeight:1.45, color:'var(--dl-warn, var(--warning))' }}>
                     <div style={{ fontWeight:700 }}>⚠ Параметры съёмки спорят с кадром</div>
-                    <div style={{ marginTop:3, color:'#e2e8f0' }}>
+                    <div style={{ marginTop:3, color:'var(--dl-muted, var(--text-muted))' }}>
                       {sideFrameConflict.text}
                       {' '}Направление ухода считается по кадру: у стороны из параметров нет ничего, кроме вашего слова.
                     </div>
@@ -3644,7 +3652,7 @@ export const LiftMasterCard: React.FC<{
                       data-lift="ref-side-apply"
                       aria-label="Поставить сторону камеры по кадру в параметры"
                       onClick={()=> { setCapture((c)=> ({ ...c, side: sideFrameConflict.measuredSide })); setRefMsg(`Сторона в параметрах выставлена по кадру: ${sideFrameConflict.measuredSide === 'left' ? 'слева' : 'справа'}.`); }}
-                      style={{ marginTop:6, minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'rgba(251,191,36,0.14)', color:'#fbbf24', border:'1px solid rgba(251,191,36,0.35)', fontWeight:700, fontSize:11 }}
+                      style={{ marginTop:6, minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'rgba(251,191,36,0.14)', color:'var(--dl-warn, var(--warning))', border:'1px solid rgba(251,191,36,0.35)', fontWeight:700, fontSize:11 }}
                     >⇦ поставить по кадру</button>
                   </div>
                 )}
@@ -3658,7 +3666,7 @@ export const LiftMasterCard: React.FC<{
                     aria-pressed={refCrossOn}
                     aria-label="Сверить ракурс вторым эталоном на другой оси"
                     onClick={()=> { setRefCrossOn((v)=> !v); setRefAltTaps([]); }}
-                    style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background: refCrossOn ? 'rgba(250,204,21,0.14)' : 'transparent', color: refCrossOn ? '#facc15' : DIM, border:`1px solid ${refCrossOn ? 'rgba(250,204,21,0.4)' : 'rgba(255,255,255,0.12)'}`, fontWeight:700, fontSize:11 }}
+                    style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background: refCrossOn ? 'rgba(250,204,21,0.14)' : 'transparent', color: refCrossOn ? '#facc15' : DIM, border:`1px solid ${refCrossOn ? 'rgba(250,204,21,0.4)' : 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))'}`, fontWeight:700, fontSize:11 }}
                   >⇄ Контроль вторым эталоном</button>
                   {refCrossOn && (
                     <span data-lift="ref-cross-help" style={{ fontSize: 10, color:DIM, flex:'1 1 160px', lineHeight:1.45 }}>
@@ -3678,25 +3686,25 @@ export const LiftMasterCard: React.FC<{
                       placeholder={refAxis === 'along' ? '131' : '120'}
                       value={refLength}
                       onChange={(e)=> setRefLength(e.target.value.replace(/[^0-9.,]/g, '').slice(0, 6))}
-                      style={{ width:84, minHeight:32, padding:'6px 8px', borderRadius:8, background:'rgba(0,0,0,0.35)', border:'1px solid rgba(255,255,255,0.14)', color:'#fff', fontSize:11 }}
+                      style={{ width:84, minHeight:32, padding:'6px 8px', borderRadius:8, background:'rgba(0,0,0,0.35)', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', fontSize:11 }}
                     />
                   </label>
-                  <button type="button" data-lift="ref-grab" aria-label="Взять кадр из мини-плеера для эталона" onClick={grabRefFrame} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'rgba(56,189,248,0.12)', color:'#38bdf8', border:'1px solid rgba(56,189,248,0.28)', fontWeight:700, fontSize:11 }}>⤓ Кадр из плеера</button>
+                  <button type="button" data-lift="ref-grab" aria-label="Взять кадр из мини-плеера для эталона" onClick={grabRefFrame} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:'var(--dl-accent, var(--accent))', border:'1px solid var(--dl-accent-line, var(--accent-line))', fontWeight:700, fontSize:11 }}>⤓ Кадр из плеера</button>
                   {calibFrame && (
-                    <button type="button" data-lift="ref-grab-calib" aria-label="Взять кадр калибровки за основу замера ракурса" onClick={useCalibFrameAsRef} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'rgba(148,163,184,0.12)', color:'#cbd5e1', border:'1px solid rgba(148,163,184,0.3)', fontSize:11 }}>⤓ Кадр калибровки</button>
+                    <button type="button" data-lift="ref-grab-calib" aria-label="Взять кадр калибровки за основу замера ракурса" onClick={useCalibFrameAsRef} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'rgba(148,163,184,0.12)', color:'var(--dl-muted, var(--text-muted))', border:'1px solid rgba(148,163,184,0.3)', fontSize:11 }}>⤓ Кадр калибровки</button>
                   )}
-                  {curRefAngle && <button type="button" data-lift="ref-clear" aria-label="Убрать сохранённый замер ракурса" onClick={clearRefAngle} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:DIM, border:'1px solid rgba(255,255,255,0.12)', fontSize:11 }}>Убрать замер</button>}
+                  {curRefAngle && <button type="button" data-lift="ref-clear" aria-label="Убрать сохранённый замер ракурса" onClick={clearRefAngle} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:DIM, border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', fontSize:11 }}>Убрать замер</button>}
                 </div>
                 {!perspFile && !calibFrame && (
-                  <div data-lift="ref-no-video" style={{ marginTop:4, fontSize: 10, color:'#fbbf24', lineHeight:1.4 }}>
+                  <div data-lift="ref-no-video" style={{ marginTop:4, fontSize: 10, color:'var(--dl-warn, var(--warning))', lineHeight:1.4 }}>
                     Кадр берётся из калибровки кадра или из видео в блоке перспективы — иначе масштаб не совпадёт с треком.
                   </div>
                 )}
                 {refFrame && (
-                  <div data-lift="ref-frame" role="button" aria-label="Кадр эталона: ткните два конца известного отрезка" onClick={onRefTap} style={{ position:'relative', marginTop:6, borderRadius:8, overflow:'hidden', border:'1px solid rgba(56,189,248,0.3)', cursor:'crosshair', lineHeight:0 }}>
+                  <div data-lift="ref-frame" role="button" aria-label="Кадр эталона: ткните два конца известного отрезка" onClick={onRefTap} style={{ position:'relative', marginTop:6, borderRadius:8, overflow:'hidden', border:'1px solid var(--dl-accent-line, var(--accent-line))', cursor:'crosshair', lineHeight:0 }}>
                     <img src={refFrame.dataUrl} alt="Кадр для замера ракурса по эталону" style={{ width:'100%', display:'block' }} draggable={false} />
                     {refTaps.map((t, i) => (
-                      <span key={i} data-lift={`ref-tap-${i}`} style={{ position:'absolute', left:`${((t.videoX / Math.max(1, refFrame.width)) * 100).toFixed(2)}%`, top:`${((t.videoY / Math.max(1, refFrame.height)) * 100).toFixed(2)}%`, transform:'translate(-50%,-50%)', width:14, height:14, borderRadius:7, background: i === 0 ? '#38bdf8' : '#f472b6', border:'2px solid #0b0f14', boxShadow:'0 0 0 1px rgba(255,255,255,0.35)' }} />
+                      <span key={i} data-lift={`ref-tap-${i}`} style={{ position:'absolute', left:`${((t.videoX / Math.max(1, refFrame.width)) * 100).toFixed(2)}%`, top:`${((t.videoY / Math.max(1, refFrame.height)) * 100).toFixed(2)}%`, transform:'translate(-50%,-50%)', width:14, height:14, borderRadius:7, background: i === 0 ? 'var(--dl-accent, var(--accent))' : 'var(--dl-accent, var(--accent))', border:'2px solid #0b0f14', boxShadow:'0 0 0 1px rgba(255,255,255,0.35)' }} />
                     ))}
                     {/* Второй эталон другим цветом: видно, что это отдельный отрезок, а не те же тапы. */}
                     {refCrossOn && refAltTaps.map((t, i) => (
@@ -3728,12 +3736,12 @@ export const LiftMasterCard: React.FC<{
                         placeholder={refAltAxis === 'along' ? '131' : '120'}
                         value={refAltLength}
                         onChange={(e)=> setRefAltLength(e.target.value.replace(/[^0-9.,]/g, '').slice(0, 6))}
-                        style={{ width:84, minHeight:32, padding:'6px 8px', borderRadius:8, background:'rgba(0,0,0,0.35)', border:'1px solid rgba(255,255,255,0.14)', color:'#fff', fontSize:11 }}
+                        style={{ width:84, minHeight:32, padding:'6px 8px', borderRadius:8, background:'rgba(0,0,0,0.35)', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', fontSize:11 }}
                       />
                     </label>
                     <span data-lift="ref-alt-state" style={{ fontSize: 10, color:DIM }}>отмечено {refAltTaps.length} из 2</span>
                     {refAltTaps.length > 0 && (
-                      <button type="button" data-lift="ref-alt-clear" aria-label="Сбросить второй эталон" onClick={()=> { setRefAltTaps([]); setRefMsg(null); }} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:DIM, border:'1px solid rgba(255,255,255,0.12)', fontSize:11 }}>Сброс 2-го</button>
+                      <button type="button" data-lift="ref-alt-clear" aria-label="Сбросить второй эталон" onClick={()=> { setRefAltTaps([]); setRefMsg(null); }} style={{ minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'transparent', color:DIM, border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', fontSize:11 }}>Сброс 2-го</button>
                     )}
                   </div>
                 )}
@@ -3741,14 +3749,14 @@ export const LiftMasterCard: React.FC<{
                   <div
                     data-lift="ref-cross"
                     role="status"
-                    style={{ marginTop:6, fontSize:10, lineHeight:1.45, color: refCross.flag === 'ok' ? '#4ade80' : refCross.flag === 'inconsistent' ? '#f87171' : DIM }}
+                    style={{ marginTop:6, fontSize:10, lineHeight:1.45, color: refCross.flag === 'ok' ? 'var(--dl-ok, var(--success))' : refCross.flag === 'inconsistent' ? 'var(--dl-danger, var(--danger))' : DIM }}
                   >
                     <b>{refCross.flag === 'ok' ? '✅ Сверка осей пройдена' : refCross.flag === 'inconsistent' ? '⛔ Сверка не сошлась' : 'Сверка неполная'}</b>
                     {' — '}{refCross.text}
                   </div>
                 )}
                 {refCandidate && (
-                  <div data-lift="ref-result" role="status" style={{ marginTop:6, fontSize:10, lineHeight:1.45, color: refCandidate.flag === 'ok' ? '#4ade80' : '#fbbf24' }}>
+                  <div data-lift="ref-result" role="status" style={{ marginTop:6, fontSize:10, lineHeight:1.45, color: refCandidate.flag === 'ok' ? 'var(--dl-ok, var(--success))' : 'var(--dl-warn, var(--warning))' }}>
                     <div style={{ fontWeight:700 }}>
                       {refCandidate.flag === 'ok' ? `камера ${refCandidate.azimuthDeg}° от плоскости движения` : 'угол не измерен'}
                       {` · видно ${refCandidate.observedCm} см из ${refCandidate.expectedCm} см`}
@@ -3760,7 +3768,7 @@ export const LiftMasterCard: React.FC<{
                       плохо, а горизонталь при этом верна в пределах процентов.
                     */}
                     {(refPrecision || refScale.source) && (
-                      <div data-lift="ref-precision" style={{ marginTop:2, fontSize: 10, color: refPrecision?.coarse ? '#fbbf24' : DIM }}>
+                      <div data-lift="ref-precision" style={{ marginTop:2, fontSize: 10, color: refPrecision?.coarse ? 'var(--dl-warn, var(--warning))' : DIM }}>
                         {refPrecision ? refPrecision.text : 'точность тапа не оценена.'}
                         {refScale.source && (
                           <span style={{ marginLeft:4 }}>
@@ -3769,12 +3777,12 @@ export const LiftMasterCard: React.FC<{
                         )}
                       </div>
                     )}
-                    <div style={{ marginTop:2, color:'#cbd5e1' }}>{refCandidate.reason}</div>
+                    <div style={{ marginTop:2, color:'var(--dl-muted, var(--text-muted))' }}>{refCandidate.reason}</div>
                     {refDrift && (
-                      <div data-lift="ref-vs-saved" style={{ marginTop:4, color:'#fbbf24' }}>⚠ {refDrift.text}</div>
+                      <div data-lift="ref-vs-saved" style={{ marginTop:4, color:'var(--dl-warn, var(--warning))' }}>⚠ {refDrift.text}</div>
                     )}
                     {refCandidate.flag === 'ok' && (
-                      <button type="button" data-lift="ref-save" aria-label="Применить измеренный ракурс к вердикту" onClick={applyRefAngle} style={{ marginTop:6, minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'rgba(74,222,128,0.12)', color:'#4ade80', border:'1px solid rgba(74,222,128,0.3)', fontWeight:700, fontSize:11 }}>💾 Применить к ракурсу</button>
+                      <button type="button" data-lift="ref-save" aria-label="Применить измеренный ракурс к вердикту" onClick={applyRefAngle} style={{ marginTop:6, minHeight:44, padding:'6px 12px', borderRadius:8, cursor:'pointer', background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:'var(--dl-ok, var(--success))', border:'1px solid var(--dl-accent-line, var(--accent-line))', fontWeight:700, fontSize:11 }}>💾 Применить к ракурсу</button>
                     )}
                   </div>
                 )}
@@ -3793,7 +3801,7 @@ export const LiftMasterCard: React.FC<{
                     {' '}— угол идёт в вердикт ракурса и в выгрузки.
                   </div>
                 )}
-                {refMsg && <div data-lift="ref-msg" role="status" style={{ marginTop:4, fontSize: 10, color:'#cbd5e1', lineHeight:1.4 }}>{refMsg}</div>}
+                {refMsg && <div data-lift="ref-msg" role="status" style={{ marginTop:4, fontSize: 10, color:'var(--dl-muted, var(--text-muted))', lineHeight:1.4 }}>{refMsg}</div>}
                 {/*
                   Поправка горизонтали: камера не в плоскости движения сжимает
                   горизонталь в cos φ раз, поэтому сравнение сессий «как есть»
@@ -3804,7 +3812,7 @@ export const LiftMasterCard: React.FC<{
                   <div
                     data-lift="ref-xloop-fix"
                     role="status"
-                    style={{ marginTop:6, fontSize: 10, lineHeight:1.45, color: xLoopFix.flag === 'ok' ? '#4ade80' : xLoopFix.flag === 'refused' ? '#fbbf24' : DIM }}
+                    style={{ marginTop:6, fontSize: 10, lineHeight:1.45, color: xLoopFix.flag === 'ok' ? 'var(--dl-ok, var(--success))' : xLoopFix.flag === 'refused' ? 'var(--dl-warn, var(--warning))' : DIM }}
                   >
                     {xLoopFix.flag === 'ok' && kinoveaResult && (
                       <b>
@@ -3820,8 +3828,8 @@ export const LiftMasterCard: React.FC<{
             </div>
           </div>
           {/* Выдача: HTML / CSV / Поделиться (АПК-слой) */}
-          <div style={{ marginTop:8, padding:8, borderRadius:8, background:'rgba(0,230,138,0.05)', border:'1px solid rgba(0,230,138,0.15)' }}>
-            <div style={{ fontSize:10, fontWeight:800, color:'#00e68a' }}>📤 Выдача диагностики</div>
+          <div className="dl-card lm-export">
+            <div className="lm-card-title">📤 Выдача диагностики</div>
             <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:6 }}>
               {/*
                 Модель поворота: показать, сколько горизонтали съел ракурс. Без
@@ -3842,21 +3850,21 @@ export const LiftMasterCard: React.FC<{
                   }
                   setExportModel(v => !v);
                 }}
-                style={{ minHeight:44, padding:'10px 14px', borderRadius:10, cursor:'pointer', background: exportModel ? 'rgba(74,222,128,0.16)' : 'rgba(255,255,255,0.04)', color: exportModel ? '#4ade80' : DIM, border:`1px solid ${exportModel ? 'rgba(74,222,128,0.35)' : 'rgba(255,255,255,0.12)'}`, fontWeight:700, fontSize:12 }}
+                style={{ ...LM_BTN_PLAIN, ...(exportModel ? { borderColor: ACCENT_LINE, background: ACCENT_SOFT, color: ACCENT } : {}) }}
               >⟲ Модель поворота</button>
               {exportModel && modelNote && (
-                <span data-lift="export-model-note" style={{ flex:'1 1 200px', fontSize: 10, color:'#4ade80', lineHeight:1.45 }}>{modelNote}</span>
+                <span data-lift="export-model-note" style={{ flex:'1 1 200px', fontSize: 10, color:'var(--dl-ok, var(--success))', lineHeight:1.45 }}>{modelNote}</span>
               )}
               <button type="button" data-lift="export-html" aria-label="Печать отчёта диагностики" onClick={async ()=>{
                 const html = buildMovementDiagnosticsHtml(diagExportInput());
                 const o = await printHtmlApk(html, movementDiagnosticsFilename(lift, 'html'));
                 setShareMsg(shareOutcomeLabel(o)); setTimeout(()=>setShareMsg(null), 2500);
-              }} style={{ minHeight:44, padding:'10px 14px', borderRadius:10, cursor:'pointer', background:'rgba(0,230,138,0.15)', color:'#00e68a', border:'1px solid rgba(0,230,138,0.3)', fontWeight:700, fontSize:12 }}>🖨 HTML</button>
+              }} style={LM_BTN_SOFT}>🖨 HTML</button>
               <button type="button" data-lift="export-csv" aria-label="Скачать таблицу диагностики" onClick={async ()=>{
                 const csv = buildMovementDiagnosticsCsv(diagExportInput());
                 const o = await saveCsvApk(movementDiagnosticsFilename(lift, 'csv'), csv);
                 setShareMsg(shareOutcomeLabel(o)); setTimeout(()=>setShareMsg(null), 2500);
-              }} style={{ minHeight:44, padding:'10px 14px', borderRadius:10, cursor:'pointer', background:'rgba(255,255,255,0.06)', color:'#fff', border:'1px solid rgba(255,255,255,0.12)', fontWeight:700, fontSize:12 }}>📊 CSV</button>
+              }} style={LM_BTN_SOFT}>📊 CSV</button>
               <button type="button" data-lift="export-svg" aria-label="Сохранить траекторию штанги в SVG" onClick={async ()=>{
                 const svg = buildTrajectorySvg({
                   liftRu: LIFT_RU[lift],
@@ -3876,7 +3884,7 @@ export const LiftMasterCard: React.FC<{
                 });
                 const o = await saveTextFileApk(movementDiagnosticsFilename(lift, 'svg'), svg, 'image/svg+xml;charset=utf-8');
                 setShareMsg(shareOutcomeLabel(o)); setTimeout(()=>setShareMsg(null), 2500);
-              }} style={{ minHeight:44, padding:'10px 14px', borderRadius:10, cursor:'pointer', background:'rgba(56,189,248,0.12)', color:'#38bdf8', border:'1px solid rgba(56,189,248,0.28)', fontWeight:700, fontSize:12 }}>🖼 SVG траектории</button>
+              }} style={LM_BTN_PLAIN}>🖼 SVG траектории</button>
               <button type="button" data-lift="export-overlay-png" aria-label="Сохранить кадр с оверлеем (PNG)" onClick={async ()=>{
                 const png = await renderTrajectoryPng({
                   liftRu: LIFT_RU[lift],
@@ -3899,7 +3907,7 @@ export const LiftMasterCard: React.FC<{
                 if (!blob) { setShareMsg('Не удалось собрать PNG-файл.'); setTimeout(()=>setShareMsg(null), 3000); return; }
                 const o = await saveBlobApk(movementDiagnosticsFilename(lift, 'png'), blob);
                 setShareMsg(shareOutcomeLabel(o)); setTimeout(()=>setShareMsg(null), 2500);
-              }} style={{ minHeight:44, padding:'10px 14px', borderRadius:10, cursor:'pointer', background:'rgba(168,85,247,0.12)', color:'#c084fc', border:'1px solid rgba(168,85,247,0.28)', fontWeight:700, fontSize:12 }}>🖼 Кадр с оверлеем</button>
+              }} style={LM_BTN_PLAIN}>🖼 Кадр с оверлеем</button>
               <button type="button" data-lift="export-overlay-video" aria-label="Записать анимацию траектории с оверлеем" onClick={async ()=>{
                 if (!canRecordTrajectory()) { setShareMsg('Запись видео не поддерживается этим браузером — используйте PNG.'); setTimeout(()=>setShareMsg(null), 3000); return; }
                 setShareMsg('⏺ Записываю анимацию…');
@@ -3913,9 +3921,9 @@ export const LiftMasterCard: React.FC<{
                 if (!blob) { setShareMsg('Анимацию собрать не удалось (нет точек).'); setTimeout(()=>setShareMsg(null), 3000); return; }
                 const o = await saveBlobApk(movementDiagnosticsFilename(lift, 'webm'), blob);
                 setShareMsg(shareOutcomeLabel(o)); setTimeout(()=>setShareMsg(null), 2500);
-              }} style={{ minHeight:44, padding:'10px 14px', borderRadius:10, cursor:'pointer', background:'rgba(255,255,255,0.06)', color:'#fff', border:'1px solid rgba(255,255,255,0.12)', fontWeight:700, fontSize:12 }}>▶ Видео-оверлей</button>
+              }} style={LM_BTN_PLAIN}>▶ Видео-оверлей</button>
               {/* Видео подхода с траекторией: берём исходный файл и пишем композит (MediaRecorder). */}
-              <label data-lift="video-overlay-file" aria-label="Наложить траекторию на видео подхода" style={{ display:'inline-flex', alignItems:'center', minHeight:44, padding:'10px 14px', borderRadius:10, border:'1px solid rgba(56,189,248,0.28)', background:'rgba(56,189,248,0.1)', color:'#38bdf8', fontSize:12, fontWeight:700, cursor:'pointer' }}>
+              <label data-lift="video-overlay-file" aria-label="Наложить траекторию на видео подхода" style={LM_BTN_PLAIN}>
                 🎬 Видео с траекторией
                 <input type="file" accept="video/*" aria-label="Видео подхода для наложения" style={{ display:'none' }} onChange={async (e)=>{
                   const f = e.target.files?.[0];
@@ -3953,66 +3961,66 @@ export const LiftMasterCard: React.FC<{
                 const t = `Диагностика ${LIFT_RU[lift]}: фаза ${(PHASE_RU as Record<string,string>)[String(effectivePhase ?? '')] ?? '—'} · откл. ${issues.map(i=>ISSUE_RU[i]).join('; ') || '—'} · VBT ${vbtBest || '—'}→${vbtLast || '—'} м/с${videoNote ? ` · Видео: ${videoNote}` : ''}`;
                 const o = await copyOrShareText(t, 'Диагностика движений');
                 setShareMsg(shareOutcomeLabel(o)); setTimeout(()=>setShareMsg(null), 2500);
-              }} style={{ minHeight:44, padding:'10px 14px', borderRadius:10, cursor:'pointer', background:'rgba(255,255,255,0.06)', color:'#fff', border:'1px solid rgba(255,255,255,0.12)', fontWeight:700, fontSize:12 }}>📤 Поделиться</button>
-              {shareMsg && <span role="status" style={{ fontSize:11, color:'#fff', alignSelf:'center' }}>{shareMsg}</span>}
+              }} style={LM_BTN_SOFT}>📤 Поделиться</button>
+              {shareMsg && <span role="status" style={{ fontSize:11, color:'var(--dl-fg, var(--text))', alignSelf:'center' }}>{shareMsg}</span>}
             </div>
           </div>
         </div>}</div>
 
       {/* ── 7. Дневник срывы ── */}
-      <div id="sec-9" style={collapsibleCard('#fbbf24')}>
-        <button type="button" onClick={()=> toggleCollapsed('sec7')} aria-expanded={!collapsed['sec7']} style={headerBtnStyle('#fbbf24', !!collapsed['sec7'])}>
+      <div id="sec-9" style={collapsibleCard('var(--dl-warn, var(--warning))')}>
+        <button type="button" onClick={()=> toggleCollapsed('sec7')} aria-expanded={!collapsed['sec7']} style={headerBtnStyle('var(--dl-warn, var(--warning))', !!collapsed['sec7'])}>
           <span style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
-            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#fbbf24,#f59e0b)', boxShadow:'0 2px 8px rgba(251,191,36,0.35)', fontSize:13, flexShrink:0 }}>💥</span>
+            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,var(--dl-warn, var(--warning)),var(--dl-warn, var(--warning)))', boxShadow:'0 2px 8px rgba(251,191,36,0.35)', fontSize:13, flexShrink:0 }}>💥</span>
             <span style={{ minWidth:0 }}>
-              <span style={{ fontSize:11, fontWeight:800, color:'#fbbf24' }}>9 · Срывы — дневник RPE≥8</span>
-              <span style={{ fontSize: 10, color:'#fff', opacity:0.72, display:'block', marginTop:1 }}>Авто-детект тяжёлых подходов · подсказка слабых мышц</span>
+              <span style={{ fontSize:11, fontWeight:800, color:'var(--dl-warn, var(--warning))' }}>9 · Срывы — дневник RPE≥8</span>
+              <span style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.72, display:'block', marginTop:1 }}>Авто-детект тяжёлых подходов · подсказка слабых мышц</span>
             </span>
           </span>
-          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec7'] ? 'rgba(255,255,255,0.06)' : 'rgba(251,191,36,0.18)', border:`1px solid ${collapsed['sec7'] ? 'rgba(255,255,255,0.08)' : 'rgba(251,191,36,0.28)'}`, color: collapsed['sec7'] ? 'rgba(255,255,255,0.5)' : '#fbbf24', fontSize:10, transform: collapsed['sec7'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec7'] ? '▶' : '▼'}</span>
+          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec7'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'rgba(251,191,36,0.18)', border:`1px solid ${collapsed['sec7'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'rgba(251,191,36,0.28)'}`, color: collapsed['sec7'] ? 'rgba(255,255,255,0.5)' : 'var(--dl-warn, var(--warning))', fontSize:10, transform: collapsed['sec7'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec7'] ? '▶' : '▼'}</span>
         </button>
         {!collapsed['sec7'] && <div style={{ padding:12 }}>
-        <div style={{ fontSize:11, fontWeight:800, color:'#fbbf24', display:'none' }}>7 · Срывы (из дневника, RPE≥8)</div>
+        <div style={{ fontSize:11, fontWeight:800, color:'var(--dl-warn, var(--warning))', display:'none' }}>7 · Срывы (из дневника, RPE≥8)</div>
         <div style={{ fontSize:10, color:DIM, lineHeight:1.4 }}>Авто-детект тяжёлых подходов (фаза по phaseForReps, ≥6 повт. = неопределена). «Слабые мышцы → планировщик» — одним кликом.</div>
         <StickingPointAnalysisCard sessions={sessions} />
       </div>}</div>
 
       {/* ── 8. RIR-калибровка ── */}
-      <div id="sec-10" style={collapsibleCard('#60a5fa')}>
-        <button type="button" onClick={()=> toggleCollapsed('sec8')} aria-expanded={!collapsed['sec8']} style={headerBtnStyle('#60a5fa', !!collapsed['sec8'])}>
+      <div id="sec-10" style={collapsibleCard('var(--dl-accent, var(--accent))')}>
+        <button type="button" onClick={()=> toggleCollapsed('sec8')} aria-expanded={!collapsed['sec8']} style={headerBtnStyle('var(--dl-accent, var(--accent))', !!collapsed['sec8'])}>
           <span style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
-            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#60a5fa,#3b82f6)', boxShadow:'0 2px 8px rgba(96,165,250,0.35)', fontSize:13, flexShrink:0 }}>🎚️</span>
+            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,var(--dl-accent, var(--accent)),var(--dl-accent, var(--accent)))', boxShadow:'0 2px 8px var(--dl-accent-line, var(--accent-line))', fontSize:13, flexShrink:0 }}>🎚️</span>
             <span style={{ minWidth:0 }}>
-              <span style={{ fontSize:11, fontWeight:800, color:'#60a5fa' }}>10 · RIR-калибровка</span>
-              <span style={{ fontSize: 10, color:'#fff', opacity:0.72, display:'block', marginTop:1 }}>Bias из дневника · сдвиг RIR одним кликом</span>
+              <span style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))' }}>10 · RIR-калибровка</span>
+              <span style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.72, display:'block', marginTop:1 }}>Bias из дневника · сдвиг RIR одним кликом</span>
             </span>
           </span>
-          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec8'] ? 'rgba(255,255,255,0.06)' : 'rgba(96,165,250,0.18)', border:`1px solid ${collapsed['sec8'] ? 'rgba(255,255,255,0.08)' : 'rgba(96,165,250,0.28)'}`, color: collapsed['sec8'] ? 'rgba(255,255,255,0.5)' : '#60a5fa', fontSize:10, transform: collapsed['sec8'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec8'] ? '▶' : '▼'}</span>
+          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec8'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-soft, var(--accent-dim))', border:`1px solid ${collapsed['sec8'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-line, var(--accent-line))'}`, color: collapsed['sec8'] ? 'rgba(255,255,255,0.5)' : 'var(--dl-accent, var(--accent))', fontSize:10, transform: collapsed['sec8'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec8'] ? '▶' : '▼'}</span>
         </button>
         {!collapsed['sec8'] && <div style={{ padding:12 }}>
-        <div style={{ fontSize:11, fontWeight:800, color:'#60a5fa', display:'none' }}>8 · RIR-калибровка (bias из дневника)</div>
+        <div style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))', display:'none' }}>8 · RIR-калибровка (bias из дневника)</div>
         <div style={{ fontSize:10, color:DIM, lineHeight:1.4 }}>Насколько вы пере-/недооцениваете RIR. «Применить калибровку к плану» — сдвиг RIR одним кликом.</div>
         <RIRCalibrationCard />
       </div>}</div>
 
       {/* ── 11. Коррекция мезоцикла. Блок есть ВСЕГДА: он есть в навигации,
               и раньше без profile кнопка «11 Мезо» вела в пустоту. ── */}
-      <div id="sec-11" style={collapsibleCard('#a78bfa')}>
-          <button type="button" onClick={()=> toggleCollapsed('sec9')} aria-expanded={!collapsed['sec9']} style={headerBtnStyle('#a78bfa', !!collapsed['sec9'])}>
+      <div id="sec-11" style={collapsibleCard('var(--dl-accent, var(--accent))')}>
+          <button type="button" onClick={()=> toggleCollapsed('sec9')} aria-expanded={!collapsed['sec9']} style={headerBtnStyle('var(--dl-accent, var(--accent))', !!collapsed['sec9'])}>
             <span style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
-              <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#a78bfa,#8b5cf6)', boxShadow:'0 2px 8px rgba(167,139,250,0.35)', fontSize:13, flexShrink:0 }}>🔄</span>
+              <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,var(--dl-accent, var(--accent)),var(--dl-accent, var(--accent)))', boxShadow:'0 2px 8px var(--dl-accent-line, var(--accent-line))', fontSize:13, flexShrink:0 }}>🔄</span>
               <span style={{ minWidth:0 }}>
-                <span style={{ fontSize:11, fontWeight:800, color:'#a78bfa' }}>11 · Коррекция мезоцикла</span>
-                <span style={{ fontSize: 10, color:'#fff', opacity:0.72, display:'block', marginTop:1 }}>ACWR · монотонность · готовность · объём/RIR/делод</span>
+                <span style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))' }}>11 · Коррекция мезоцикла</span>
+                <span style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.72, display:'block', marginTop:1 }}>ACWR · монотонность · готовность · объём/RIR/делод</span>
               </span>
             </span>
-            <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec9'] ? 'rgba(255,255,255,0.06)' : 'rgba(167,139,250,0.18)', border:`1px solid ${collapsed['sec9'] ? 'rgba(255,255,255,0.08)' : 'rgba(167,139,250,0.28)'}`, color: collapsed['sec9'] ? 'rgba(255,255,255,0.5)' : '#a78bfa', fontSize:10, transform: collapsed['sec9'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec9'] ? '▶' : '▼'}</span>
+            <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec9'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-soft, var(--accent-dim))', border:`1px solid ${collapsed['sec9'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-line, var(--accent-line))'}`, color: collapsed['sec9'] ? 'rgba(255,255,255,0.5)' : 'var(--dl-accent, var(--accent))', fontSize:10, transform: collapsed['sec9'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec9'] ? '▶' : '▼'}</span>
           </button>
           {!collapsed['sec9'] && <div style={{ padding:12 }}>
-          <div style={{ fontSize:11, fontWeight:800, color:'#a78bfa', display:'none' }}>11 · Коррекция мезоцикла (объём/RIR/делод)</div>
+          <div style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))', display:'none' }}>11 · Коррекция мезоцикла (объём/RIR/делод)</div>
           <div style={{ fontSize:10, color:DIM, lineHeight:1.4 }}>По ACWR, монотонности, готовности и дневнику — рекомендованный объём, RIR и частота делода. «Применить» меняет объём и RIR в планировщике (ББ и ПЛ).</div>
           {currentVolume <= 0 && (
-            <div style={{ marginTop:6, padding:7, borderRadius:8, background:'rgba(251,191,36,0.08)', border:'1px solid rgba(251,191,36,0.22)', fontSize:10, color:'#fbbf24', lineHeight:1.4 }}>
+            <div style={{ marginTop:6, padding:7, borderRadius:8, background:'rgba(251,191,36,0.08)', border:'1px solid rgba(251,191,36,0.22)', fontSize:10, color:'var(--dl-warn, var(--warning))', lineHeight:1.4 }}>
               ⚠ За последние 7 дней нет записанных сетов — объём и RIR берутся по умолчанию. Заполните дневник, чтобы коррекция была по вашим данным.
             </div>
           )}
@@ -4029,42 +4037,42 @@ export const LiftMasterCard: React.FC<{
           />
         </div>}</div>
       {/* ── 12. Остальные лимитирующие — ПОЛНЫЙ СПИСОК для выбранного движения ── */}
-      <div id="sec-12" style={collapsibleCard('#a78bfa')}>
-        <button type="button" onClick={()=> toggleCollapsed('sec10')} aria-expanded={!collapsed['sec10']} style={headerBtnStyle('#a78bfa', !!collapsed['sec10'])}>
+      <div id="sec-12" style={collapsibleCard('var(--dl-accent, var(--accent))')}>
+        <button type="button" onClick={()=> toggleCollapsed('sec10')} aria-expanded={!collapsed['sec10']} style={headerBtnStyle('var(--dl-accent, var(--accent))', !!collapsed['sec10'])}>
           <span style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
-            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#a78bfa,#7c3aed)', boxShadow:'0 2px 8px rgba(167,139,250,0.35)', fontSize:13, flexShrink:0 }}>🧩</span>
+            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,var(--dl-accent, var(--accent)),var(--dl-accent, var(--accent)))', boxShadow:'0 2px 8px var(--dl-accent-line, var(--accent-line))', fontSize:13, flexShrink:0 }}>🧩</span>
             <span style={{ minWidth:0 }}>
-              <span style={{ fontSize:11, fontWeight:800, color:'#a78bfa' }}>12 · Остальные лимитирующие — {LIFT_RU[lift]}</span>
-              <span style={{ fontSize: 10, color:'#fff', opacity:0.72, display:'block', marginTop:1 }}>10 категорий · параметры · упражнения · дни</span>
+              <span style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))' }}>12 · Остальные лимитирующие — {LIFT_RU[lift]}</span>
+              <span style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.72, display:'block', marginTop:1 }}>10 категорий · параметры · упражнения · дни</span>
             </span>
           </span>
-          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec10'] ? 'rgba(255,255,255,0.06)' : 'rgba(167,139,250,0.18)', border:`1px solid ${collapsed['sec10'] ? 'rgba(255,255,255,0.08)' : 'rgba(167,139,250,0.28)'}`, color: collapsed['sec10'] ? 'rgba(255,255,255,0.5)' : '#a78bfa', fontSize:10, transform: collapsed['sec10'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec10'] ? '▶' : '▼'}</span>
+          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['sec10'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-soft, var(--accent-dim))', border:`1px solid ${collapsed['sec10'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'var(--dl-accent-line, var(--accent-line))'}`, color: collapsed['sec10'] ? 'rgba(255,255,255,0.5)' : 'var(--dl-accent, var(--accent))', fontSize:10, transform: collapsed['sec10'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['sec10'] ? '▶' : '▼'}</span>
         </button>
         {!collapsed['sec10'] && <div style={{ padding:12 }}>
-        <div style={{ fontSize:11, fontWeight:800, color:'#a78bfa', display:'none' }}>12 · Остальные лимитирующие факторы — для {LIFT_RU[lift]} (все калькуляторы)</div>
+        <div style={{ fontSize:11, fontWeight:800, color:'var(--dl-accent, var(--accent))', display:'none' }}>12 · Остальные лимитирующие факторы — для {LIFT_RU[lift]} (все калькуляторы)</div>
         <div style={{ fontSize:10, color:DIM, lineHeight:1.4 }}>Кроме геометрии (блок 5) — ещё 10 категорий. Каждая — как в эксперт-режиме, но прямо здесь: выберите параметр → упражнения → дни. Один клик внизу добавит и геометрию, и эти.</div>
         {LIMITER_CATEGORIES.filter(c=>c.id!=='technique_geometry').map(cat=>{
           const entries = limiterCatalog[cat.id] ?? [];
           if (entries.length===0) return null;
           const col = CATEGORY_COLOR[cat.id];
           return (
-            <div key={cat.id} style={{ marginTop:10, padding:9, borderRadius:8, background:'rgba(167,139,250,0.04)', border:`1px solid ${col.color}22` }}>
+            <div key={cat.id} style={{ marginTop:10, padding:9, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:`1px solid ${LINE}` }}>
               <div style={{ fontSize:10, fontWeight:800, color:col.color }}>{cat.icon} {cat.label} · {entries.length} парам.</div>
               <div style={{ fontSize: 10, color:DIM, marginTop:2, lineHeight:1.3 }}>{cat.description}</div>
               {entries.map(({ option: opt, analysis: an })=>{
                 const k=geomKey(opt);
                 return (
-                  <div key={opt.id} style={{ marginTop:8, padding:8, borderRadius:7, background:'rgba(255,255,255,0.02)', border:`1px solid ${col.color}18` }}>
-                    <div style={{ fontSize:10, fontWeight:700, color:'#fff' }}>{opt.label}</div>
+                  <div key={opt.id} style={{ marginTop:8, padding:8, borderRadius:7, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:`1px solid ${LINE}` }}>
+                    <div style={{ fontSize:10, fontWeight:700, color:'var(--dl-fg, var(--text))' }}>{opt.label}</div>
                     <div style={{ fontSize: 10, color:DIM, marginTop:2, lineHeight:1.3 }}>{opt.description}</div>
                     <div style={{ fontSize: 10, color:col.color, marginTop:3, lineHeight:1.3 }}>📋 {opt.method}</div>
                     {an.items.map((it,idx)=> <ExerciseRow key={idx} item={it} selected={!!selectedGeom[k]?.includes(it.exercise.name)} onToggle={()=>toggleGeom(opt,it.exercise.name)} onAdd={()=>addGeom(opt,[it.exercise.name])} tag={cat.icon} />)}
                     <div style={{ display:'flex', gap:6, marginTop:6, flexWrap:'wrap', alignItems:'center' }}>
-                      <button type="button" onClick={()=>addGeom(opt, an.items.filter(i=>i.optimal).map(i=>i.exercise.name))} style={{ ...btn, background:col.bg, color:col.color, border:`1px solid ${col.color}40` }}>➕ Рекомендуемое</button>
-                      <button type="button" onClick={()=>addGeom(opt, an.items.map(i=>i.exercise.name))} style={{ ...btn, background:'rgba(255,255,255,0.04)', color:DIM, border:'1px solid rgba(255,255,255,0.1)' }}>➕ Все</button>
+                      <button type="button" onClick={()=>addGeom(opt, an.items.filter(i=>i.optimal).map(i=>i.exercise.name))} style={{ ...btn, background:col.bg, color:col.color, border:`1px solid ${ACCENT_LINE}` }}>➕ Рекомендуемое</button>
+                      <button type="button" onClick={()=>addGeom(opt, an.items.map(i=>i.exercise.name))} style={{ ...btn, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:DIM, border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))' }}>➕ Все</button>
                       <span style={{ fontSize: 10, color:DIM }}>Дни:</span>
-                      <button type="button" onClick={()=>{ setDaysGeom(cur=>{ const n={...cur}; delete n[k]; return n; }); }} style={{ minHeight:44, minWidth:44, padding:'8px 10px', borderRadius:6, cursor:'pointer', fontSize: 10, border: !daysGeom[k]?.length?`1px solid ${col.color}`:'1px solid rgba(255,255,255,0.1)', background: !daysGeom[k]?.length?col.bg:'transparent', color: !daysGeom[k]?.length?col.color:DIM }}>Авто</button>
-                      {Array.from({length:Math.max(1,dayCount)},(_,i)=>i+1).map(d=> <button type="button" key={d} onClick={()=>toggleGeomDay(opt,d)} style={{ minHeight:44, minWidth:44, padding:'8px 10px', borderRadius:6, cursor:'pointer', fontSize: 10, border: daysGeom[k]?.includes(d)?`1px solid ${col.color}`:'1px solid rgba(255,255,255,0.1)', background: daysGeom[k]?.includes(d)?col.bg:'transparent', color: daysGeom[k]?.includes(d)?col.color:DIM }}>Д{d}</button>)}
+                      <button type="button" onClick={()=>{ setDaysGeom(cur=>{ const n={...cur}; delete n[k]; return n; }); }} style={{ minHeight:44, minWidth:44, padding:'8px 10px', borderRadius:6, cursor:'pointer', fontSize: 10, border: !daysGeom[k]?.length?`1px solid ${ACCENT}`:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: !daysGeom[k]?.length?col.bg:'transparent', color: !daysGeom[k]?.length?col.color:DIM }}>Авто</button>
+                      {Array.from({length:Math.max(1,dayCount)},(_,i)=>i+1).map(d=> <button type="button" key={d} onClick={()=>toggleGeomDay(opt,d)} style={{ minHeight:44, minWidth:44, padding:'8px 10px', borderRadius:6, cursor:'pointer', fontSize: 10, border: daysGeom[k]?.includes(d)?`1px solid ${ACCENT}`:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: daysGeom[k]?.includes(d)?col.bg:'transparent', color: daysGeom[k]?.includes(d)?col.color:DIM }}>Д{d}</button>)}
                     </div>
                   </div>
                 );
@@ -4075,40 +4083,40 @@ export const LiftMasterCard: React.FC<{
       </div>}</div>
 
       {/* ── 11. День старта: попытки · разминка · нормы · относительная сила ── */}
-      <div id="sec-13" style={collapsibleCard('#f59e0b')}>
-        <button type="button" onClick={()=> toggleCollapsed('secMeet')} aria-expanded={!collapsed['secMeet']} style={headerBtnStyle('#f59e0b', !!collapsed['secMeet'])}>
+      <div id="sec-13" style={collapsibleCard('var(--dl-warn, var(--warning))')}>
+        <button type="button" onClick={()=> toggleCollapsed('secMeet')} aria-expanded={!collapsed['secMeet']} style={headerBtnStyle('var(--dl-warn, var(--warning))', !!collapsed['secMeet'])}>
           <span style={{ display:'flex', alignItems:'center', gap:8, minWidth:0 }}>
-            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,#f59e0b,#d97706)', boxShadow:'0 2px 8px rgba(245,158,11,0.35)', fontSize:13, flexShrink:0 }}>🏆</span>
+            <span style={{ width:26, height:26, borderRadius:7, display:'flex', alignItems:'center', justifyContent:'center', background:'linear-gradient(135deg,var(--dl-warn, var(--warning)),var(--dl-warn, var(--warning)))', boxShadow:'0 2px 8px rgba(245,158,11,0.35)', fontSize:13, flexShrink:0 }}>🏆</span>
             <span style={{ minWidth:0 }}>
-              <span style={{ fontSize:11, fontWeight:800, color:'#f59e0b' }}>13 · День старта{meetDate && daysToMeet != null ? ` · ${daysToMeet>=0?`через ${Math.ceil(daysToMeet/7)} нед.`:`${-daysToMeet} дн. назад`}` : ''}</span>
-              <span style={{ fontSize: 10, color:'#fff', opacity:0.72, display:'block', marginTop:1 }}>Попытки · разминка до стартера · DOTS/нормы</span>
+              <span style={{ fontSize:11, fontWeight:800, color:'var(--dl-warn, var(--warning))' }}>13 · День старта{meetDate && daysToMeet != null ? ` · ${daysToMeet>=0?`через ${Math.ceil(daysToMeet/7)} нед.`:`${-daysToMeet} дн. назад`}` : ''}</span>
+              <span style={{ fontSize: 10, color:'var(--dl-fg, var(--text))', opacity:0.72, display:'block', marginTop:1 }}>Попытки · разминка до стартера · DOTS/нормы</span>
             </span>
           </span>
-          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['secMeet'] ? 'rgba(255,255,255,0.06)' : 'rgba(245,158,11,0.18)', border:`1px solid ${collapsed['secMeet'] ? 'rgba(255,255,255,0.08)' : 'rgba(245,158,11,0.28)'}`, color: collapsed['secMeet'] ? 'rgba(255,255,255,0.5)' : '#f59e0b', fontSize:10, transform: collapsed['secMeet'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['secMeet'] ? '▶' : '▼'}</span>
+          <span style={{ width:22, height:22, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', background: collapsed['secMeet'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'rgba(245,158,11,0.18)', border:`1px solid ${collapsed['secMeet'] ? 'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))' : 'rgba(245,158,11,0.28)'}`, color: collapsed['secMeet'] ? 'rgba(255,255,255,0.5)' : 'var(--dl-warn, var(--warning))', fontSize:10, transform: collapsed['secMeet'] ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s' }}>{collapsed['secMeet'] ? '▶' : '▼'}</span>
         </button>
         {!collapsed['secMeet'] && <div style={{ padding:12 }}>
           <div style={{ fontSize:10, color:DIM, lineHeight:1.4 }}>Соревновательные попытки по стратегии (округление 2.5 кг) и лестница разминки до стартера. ПМ можно взять из консенсуса 1RM секции 6 или ввести вручную.</div>
           <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:8, alignItems:'center' }}>
-            <label style={{ fontSize:10, color:'#ffffff' }}>Дата старта: <input type="date" value={meetDate} onChange={e=>setMeetDate(e.target.value)} style={{ width:140, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
+            <label style={{ fontSize:10, color:'var(--dl-fg, var(--text))' }}>Дата старта: <input type="date" value={meetDate} onChange={e=>setMeetDate(e.target.value)} style={{ width:140, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
             {meetDate && daysToMeet != null && (
-              <span style={{ fontSize:10, color:'#f59e0b', fontWeight:700 }}>{daysToMeet>0?`${daysToMeet} дн. (${Math.ceil(daysToMeet/7)} нед.) до старта`:daysToMeet===0?'Старт сегодня':`${-daysToMeet} дн. после старта`}</span>
+              <span style={{ fontSize:10, color:'var(--dl-warn, var(--warning))', fontWeight:700 }}>{daysToMeet>0?`${daysToMeet} дн. (${Math.ceil(daysToMeet/7)} нед.) до старта`:daysToMeet===0?'Старт сегодня':`${-daysToMeet} дн. после старта`}</span>
             )}
           </div>
           <div style={{ display:'flex', gap:4, flexWrap:'wrap', marginTop:6, alignItems:'center' }}>
             <span style={{ fontSize:10, color:DIM }}>Стратегия:</span>
-            {(['conservative','balanced','aggressive'] as MeetStrategy[]).map(s=>{ const on=meetStrategy===s; const label = s==='conservative'?`Консервативная ${MEET_STRATEGY_PCT_LABEL[s]}`:s==='balanced'?`Сбалансированная ${MEET_STRATEGY_PCT_LABEL[s]}`:`Агрессивная ${MEET_STRATEGY_PCT_LABEL[s]}`; return <button type="button" key={s} onClick={()=>setMeetStrategy(s)} aria-pressed={on} style={{ minHeight:44, padding:'8px 10px', borderRadius:8, cursor:'pointer', fontSize:10, border: on?'1px solid #f59e0b':'1px solid rgba(255,255,255,0.1)', background: on?'rgba(245,158,11,0.15)':'transparent', color: on?'#f59e0b':DIM, fontWeight:700 }}>{label}{on?' ✓':''}</button>; })}
+            {(['conservative','balanced','aggressive'] as MeetStrategy[]).map(s=>{ const on=meetStrategy===s; const label = s==='conservative'?`Консервативная ${MEET_STRATEGY_PCT_LABEL[s]}`:s==='balanced'?`Сбалансированная ${MEET_STRATEGY_PCT_LABEL[s]}`:`Агрессивная ${MEET_STRATEGY_PCT_LABEL[s]}`; return <button type="button" key={s} onClick={()=>setMeetStrategy(s)} aria-pressed={on} style={{ minHeight:44, padding:'8px 10px', borderRadius:8, cursor:'pointer', fontSize:10, border: on?'1px solid var(--dl-warn, var(--warning))':'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', background: on?'rgba(245,158,11,0.15)':'transparent', color: on?'var(--dl-warn, var(--warning))':DIM, fontWeight:700 }}>{label}{on?' ✓':''}</button>; })}
           </div>
           <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:6, alignItems:'center' }}>
             {([['meetMaxS', 'Присед'], ['meetMaxB', 'Жим'], ['meetMaxD', 'Тяга']] as const).map(([key,label])=>(
-              <label key={key} style={{ fontSize:10, color:'#ffffff' }}>{label} ПМ: <input type="number" step="2.5" min="0" value={meetMaxState[key]} placeholder={`${label} ПМ`} onChange={e=>setMeetMax(key, e.target.value)} style={{ width:76, marginLeft:4, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', color:'#fff', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
+              <label key={key} style={{ fontSize:10, color:'var(--dl-fg, var(--text))' }}>{label} ПМ: <input type="number" step="2.5" min="0" value={meetMaxState[key]} placeholder={`${label} ПМ`} onChange={e=>setMeetMax(key, e.target.value)} style={{ width:76, marginLeft:4, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-line, var(--border-subtle, rgba(255,255,255,0.12)))', color:'var(--dl-fg, var(--text))', borderRadius:6, padding:'4px 6px', fontSize:11 }} /></label>
             ))}
           </div>
           <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:6 }}>
             {(profile?.pmSquat ?? 0) > 0 && (profile?.pmBench ?? 0) > 0 && (profile?.pmDead ?? 0) > 0 && (
-              <button type="button" onClick={()=>{ setMeetMaxS(String(profile!.pmSquat)); setMeetMaxB(String(profile!.pmBench)); setMeetMaxD(String(profile!.pmDead)); }} style={{ ...btn, background:'rgba(34,211,238,0.1)', color:'#22d3ee', border:'1px solid rgba(34,211,238,0.25)' }}>⇩ Из профиля (pmS/pmB/pmD)</button>
+              <button type="button" onClick={()=>{ setMeetMaxS(String(profile!.pmSquat)); setMeetMaxB(String(profile!.pmBench)); setMeetMaxD(String(profile!.pmDead)); }} style={{ ...btn, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', color:'var(--dl-accent, var(--accent))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>⇩ Из профиля (pmS/pmB/pmD)</button>
             )}
             {lift1rm.consensus && (lift==='squat'||lift==='bench'||lift==='deadlift'||lift==='sumo') && (
-              <button type="button" onClick={()=>{ const v = String(lift1rm.consensus!.value); if (lift==='squat') setMeetMaxS(v); else if (lift==='bench') setMeetMaxB(v); else setMeetMaxD(v); }} style={{ ...btn, background:'rgba(251,191,36,0.1)', color:'#fbbf24', border:'1px solid rgba(251,191,36,0.25)' }}>
+              <button type="button" onClick={()=>{ const v = String(lift1rm.consensus!.value); if (lift==='squat') setMeetMaxS(v); else if (lift==='bench') setMeetMaxB(v); else setMeetMaxD(v); }} style={{ ...btn, background:'rgba(251,191,36,0.1)', color:'var(--dl-warn, var(--warning))', border:'1px solid rgba(251,191,36,0.25)' }}>
                 ⇩ Консенсус {lift1rm.consensus.value} кг → {lift==='squat'?'присед':lift==='bench'?'жим':'тяга'}
               </button>
             )}
@@ -4122,7 +4130,7 @@ export const LiftMasterCard: React.FC<{
             <div style={{ marginTop:8 }}>
               {meetRows.map(r=>(
                 <div key={r.lift} style={{ marginTop:6, padding:8, borderRadius:8, background:'rgba(245,158,11,0.05)', border:'1px solid rgba(245,158,11,0.18)' }}>
-                  <div style={{ fontSize:10, fontWeight:800, color:'#f59e0b' }}>{r.label} · цель {r.attempts.target} кг</div>
+                  <div style={{ fontSize:10, fontWeight:800, color:'var(--dl-warn, var(--warning))' }}>{r.label} · цель {r.attempts.target} кг</div>
                   <div style={{ fontSize:10, color:DIM, marginTop:2, lineHeight:1.4 }}>Попытки: {r.attempts.opener} → {r.attempts.second} → {r.attempts.third} кг</div>
                   <div style={{ fontSize: 10, color:DIM, marginTop:2, lineHeight:1.4 }}>Разминка: {r.warmup.map(w=>`${Math.round(w.pct*100)}% ${w.weight}×${w.reps}`).join(' → ')}</div>
                 </div>
@@ -4130,22 +4138,22 @@ export const LiftMasterCard: React.FC<{
             </div>
           )}
           {relReport && (
-            <div style={{ marginTop:8, padding:8, borderRadius:8, background:'rgba(34,211,238,0.05)', border:'1px solid rgba(34,211,238,0.18)' }}>
-              <div style={{ fontSize:10, fontWeight:800, color:'#22d3ee' }}>⚖️ Относительная сила (сумма {relReport.total} кг @ {profile?.bodyWeight} кг, {bwSex==='female'?'жен':bwSex==='male'?'муж':''})</div>
+            <div style={{ marginTop:8, padding:8, borderRadius:8, background:'var(--dl-panel-2, var(--surface-2, rgba(255,255,255,0.05)))', border:'1px solid var(--dl-accent-soft, var(--accent-dim))' }}>
+              <div style={{ fontSize:10, fontWeight:800, color:'var(--dl-accent, var(--accent))' }}>⚖️ Относительная сила (сумма {relReport.total} кг @ {profile?.bodyWeight} кг, {bwSex==='female'?'жен':bwSex==='male'?'муж':''})</div>
               <div style={{ fontSize:10, color:DIM, marginTop:2, lineHeight:1.5 }}>
                 DOTS {relReport.dots} · класс: {STRENGTH_CLASS_RU[relReport.classification.class]} · относительная {relReport.relative.toFixed(2)}×
                 <div style={{ marginTop:2 }}>Присед {relReport.lifts.squat.value} кг ({relReport.lifts.squat.rs.toFixed(2)}×, {STRENGTH_CLASS_RU[relReport.lifts.squat.class]}) · Жим {relReport.lifts.bench.value} кг ({relReport.lifts.bench.rs.toFixed(2)}×, {STRENGTH_CLASS_RU[relReport.lifts.bench.class]}) · Тяга {relReport.lifts.deadlift.value} кг ({relReport.lifts.deadlift.rs.toFixed(2)}×, {STRENGTH_CLASS_RU[relReport.lifts.deadlift.class]})</div>
               </div>
-              {sexFromProfile===false && <div style={{ fontSize: 10, color:'#fbbf24', marginTop:3 }}>Пол не указан в профиле — расчёт по «муж». Поправьте пол в настройках.</div>}
+              {sexFromProfile===false && <div style={{ fontSize: 10, color:'var(--dl-warn, var(--warning))', marginTop:3 }}>Пол не указан в профиле — расчёт по «муж». Поправьте пол в настройках.</div>}
             </div>
           )}
         </div>}</div>
 
       {/* ── Footer ── */}
       {redRes.blocked && (
-        <div data-lift="red-block-banner" role="alert" style={{ marginTop:10, padding:10, borderRadius:9, background:'rgba(239,68,68,0.12)', border:'1px solid rgba(239,68,68,0.45)', color:'#fca5a5', fontSize:11, lineHeight:1.45 }}>
+        <div data-lift="red-block-banner" role="alert" className="dl-callout dl-callout--danger lm-redblock">
           <b>⛔ Вставка заблокирована red-flag:</b> {redRes.text}
-          <div style={{ marginTop:4, color:'#fecaca' }}>Снимите флаг в блоке «Безопасность и зачёт», только когда симптомов нет. План не меняется — это защита от усугубления травмы.</div>
+          <div style={{ marginTop:4, color:'var(--dl-danger, var(--danger))' }}>Снимите флаг в блоке «Безопасность и зачёт», только когда симптомов нет. План не меняется — это защита от усугубления травмы.</div>
         </div>
       )}
       <button type="button"
@@ -4153,7 +4161,8 @@ export const LiftMasterCard: React.FC<{
         onClick={applyAll}
         disabled={!!redRes.blocked}
         aria-disabled={!!redRes.blocked}
-        style={{ width:'100%', minHeight:44, marginTop:10, border:'none', borderRadius:9, cursor: redRes.blocked ? 'not-allowed' : 'pointer', opacity: redRes.blocked ? 0.55 : 1, background:'linear-gradient(135deg,#00e68a,#00c853)', color:'#000', fontWeight:800 }}>
+        className="dl-btn dl-btn--primary lm-apply"
+        style={{ width: '100%', minHeight: 44, border: '1px solid transparent', borderRadius: 'var(--dl-radius-sm, 12px)', cursor: redRes.blocked ? 'not-allowed' : 'pointer', opacity: redRes.blocked ? 0.55 : 1, background: ACCENT, color: 'var(--dl-accent-contrast, var(--accent-contrast, #06281c))', fontWeight: 800, fontSize: 12.5 }}>
         🛠 Добавить в ПЛ-авто — {LIFT_RU[lift]}: геометрия {selectedGeomCount} + диагностика {selectedDiagCount} + слабые {weakMuscleSubs.length} (всего {totalSelected})
       </button>
       {totalSelectedAllLifts > totalSelected && (
@@ -4161,8 +4170,9 @@ export const LiftMasterCard: React.FC<{
           Учтено {totalSelected} из {totalSelectedAllLifts} — остальные выборы относятся к другим движениям и не попадут в {LIFT_RU[lift]}.
         </div>
       )}
-      <div style={{ marginTop:8, padding:9, borderRadius:8, background:'rgba(245,158,11,0.07)', border:'1px solid rgba(245,158,11,0.18)', color:'#fbbf24', fontSize:10, lineHeight:1.45 }}>
-        Правило ПЛ-авто: исходные упражнения цикла не меняются — добавляются только ассистенты. Геометрия — 4×4-6 @70-75% (категорийный протокол), остальная диагностика — протокол из раскладки цикла.
+      <div className="dl-callout dl-callout--warn lm-rule-note">
+        <span aria-hidden="true">📌</span>
+        <span>Правило ПЛ-авто: исходные упражнения цикла не меняются — добавляются только ассистенты. Геометрия — 4×4-6 @70-75% (категорийный протокол), остальная диагностика — протокол из раскладки цикла.</span>
       </div>
     </div>
   );

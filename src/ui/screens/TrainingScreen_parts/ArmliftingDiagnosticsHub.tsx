@@ -99,6 +99,7 @@ import { orderCorrectionsForDay, sessionOrderNote } from '../../../engines/arm/a
 import { diagnosticCompleteness } from '../../../engines/arm/armlift-completeness.engine';
 import { applyToPlanner } from './planner-bridge';
 import { AdRoot, AdCard, AdSec, AdGrid, AdChip, AdBtn, AdBanner, AdCta, AdStat, AdEmpty } from './arm-design-system';
+import './arm-diag-lab.css';
 import { haptics } from '../../../core/native-bridge';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 
@@ -286,7 +287,7 @@ function armliftConsentGranted(): boolean {
   }
   return armConsentGranted();
 }
-type DiagTab = 'pomost' | 'diag' | 'corr';
+export type DiagTab = 'pomost' | 'diag' | 'corr';
 type DiagState = {
   implement: string;
   failurePoint: string;
@@ -619,7 +620,12 @@ const f = (s: string): number | undefined => {
   return Number.isFinite(v) && v > 0 ? v : undefined;
 };
 
-export const ArmliftingDiagnosticsHub: React.FC = () => {
+export interface ArmliftingDiagnosticsHubProps {
+  /** Стартовая внутренняя вкладка (deep-link из «Студии диагностики»); по умолчанию — «Замеры». */
+  initialTab?: DiagTab;
+}
+
+export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> = ({ initialTab }) => {
   const [state, setState] = useState<LiftState>(loadState);
   // ARM-R15: предыдущее сохранённое состояние — для удаления очищенных полей из профиля.
   const prevMeasureStateRef = useRef<LiftState | null>(null);
@@ -670,7 +676,9 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
     }
   }, []);
   /** PRO-5 D7: 3 таба — Замеры + Диагностика движений + Коррекция. Соревы удалены из хаба. */
-  const [tab, setTab] = useState<DiagTab>('pomost');
+  const [tab, setTab] = useState<DiagTab>(() =>
+    initialTab === 'diag' || initialTab === 'corr' ? initialTab : 'pomost',
+  );
   const [diag, setDiag] = useState<DiagState>(loadDiag);
   const saveDiag = (d: DiagState, consentOverride?: boolean) => {
     setDiag(d);
@@ -1036,7 +1044,18 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
         /** PRO-6 M4: кривая в скоринг причины (без пары — null, как раньше). */
         holdCurve: holdCurve ? { curve: holdCurve.curve, ratio: holdCurve.ratio, note: holdCurve.note } : null,
       }),
-    [diag, asymForDiag, logStats, acwr, state.cocLevel, state.silverSec, state.silverGripper, state.pinchL, state.pinchR, holdCurve],
+    [
+      diag,
+      asymForDiag,
+      logStats,
+      acwr,
+      state.cocLevel,
+      state.silverSec,
+      state.silverGripper,
+      state.pinchL,
+      state.pinchR,
+      holdCurve,
+    ],
   );
   const extRatio = flexExtRatio(
     diag.flexHoldSec ? parseFloat(diag.flexHoldSec) : null,
@@ -1724,24 +1743,28 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
         .train-armdiag .lift-action-bar { background: none; border: 0; padding: 0; box-shadow: none; }
         @media (max-width: 380px) { .train-armdiag [data-arm="lift-tabs"] .ad-btn { width: 100%; margin-left: 0; } .train-armdiag [data-arm="lift-export"] .ad-btn { flex: 1 1 46%; } }
       `}</style>
-      <AdCard>
-        <div className="ad-head" data-arm="lift-head">
-          <div className="ad-head-ic" aria-hidden>
+      <div className="dl-hero arm-hero" data-arm="lift-hero">
+        <div className="dl-hero-top" data-arm="lift-head">
+          <div className="dl-hero-icon" aria-hidden>
             🏋️
           </div>
-          <div className="ad-head-tx">
-            <h2 className="ad-head-title">Армлифтинг — диагностика</h2>
-            <p className="ad-head-sub">RT · Axle · Pinch · CoC · Hub · Excalibur · %WR · движения · коррекция</p>
+          <div className="dl-hero-copy">
+            <div className="dl-eyebrow">АРМЛИФТИНГ · ДИАГНОСТИКА</div>
+            <h2 className="dl-title">Армлифтинг — диагностика</h2>
+            <p className="dl-desc">RT · Axle · Pinch · CoC · Hub · Excalibur · %WR · движения · коррекция</p>
           </div>
-          <div className="ad-head-side">
-            <div style={{ fontSize: 17, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--ad-text)' }}>
-              {report.filled ? `${report.filled} сн.` : '—'}
-              {avgShown != null ? ` · ${avgShown}%` : ''}
+          <div className="dl-hero-side arm-hero-side">
+            <div className="arm-hero-stat">
+              <span className="dl-score-sub">ЗАМЕРЫ</span>
+              <b className="arm-hero-stat-v">
+                {report.filled ? `${report.filled} сн.` : '—'}
+                {avgShown != null ? ` · ${avgShown}%` : ''}
+              </b>
+              <span className="arm-hero-stat-sub">слабейший: {report.filled ? weakestLabel : 'введи замеры'}</span>
             </div>
-            <div className="ad-muted">слабейший: {report.filled ? weakestLabel : 'введи замеры'}</div>
           </div>
         </div>
-        <div className="ad-row" data-arm="lift-tags">
+        <div className="dl-chips" data-arm="lift-tags">
           {report.rtAsymPct != null && <span className="ad-tag">RT-асимметрия {report.rtAsymPct}%</span>}
           {report.hubAsymPct != null && <span className="ad-tag">Hub-асимметрия {report.hubAsymPct}%</span>}
           {report.pinchAsymPct != null && <span className="ad-tag">Pinch-асимметрия {report.pinchAsymPct}%</span>}
@@ -1764,7 +1787,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
             const on = FAMILIES.filter(isOn);
             return (
               <div
-                className="ad-row"
+                className="ad-row dl-chips"
                 data-arm="lift-coverage"
                 aria-label="Покрытие снарядов"
                 style={{ flexWrap: 'wrap', gap: 6 }}
@@ -1802,7 +1825,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
             собой весь контент хаба до самого низа. Теперь шапка — компактная,
             как в ТА/арм-хабе, а аудит плана лежит своей карточкой после ряда
             табов (контент хаба виден сразу). */}
-      </AdCard>
+      </div>
       <AdCard>
         <div
           data-arm="lift-plan-audit"
@@ -1900,12 +1923,21 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
             </span>
           )}
         </div>
-        <AdSec title="ℹ️ Как пользоваться" collapsible defaultOpen={false} summary="3 шага до коррекции">
-          <div className="ad-muted">
-            <b>1 Замеры</b> — вбей снаряды ниже · <b>2 Диагностика</b> — точка срыва, фолы, тесты, причина ·{' '}
-            <b>3 Коррекция</b> — упражнения волной в план через мост внизу.
+        <details className="arm-usage">
+          <summary className="arm-usage-sum">
+            <span className="arm-usage-chev" aria-hidden>
+              ▸
+            </span>
+            <span className="arm-usage-title">ℹ️ Как пользоваться</span>
+            <span className="arm-usage-meta">3 шага до коррекции</span>
+          </summary>
+          <div className="dl-callout arm-usage-body">
+            <div>
+              <b>1 Замеры</b> — вбей снаряды ниже · <b>2 Диагностика</b> — точка срыва, фолы, тесты, причина ·{' '}
+              <b>3 Коррекция</b> — упражнения волной в план через мост внизу.
+            </div>
           </div>
-        </AdSec>
+        </details>
         {toast && <AdBanner tone="ok">{toast}</AdBanner>}
       </AdCard>
       <AdCard>
@@ -3139,7 +3171,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
         </AdSec>
       </AdCard>
       {/* Согласие: данные здоровья хранятся на устройстве только после явного согласия ('1'). */}
-      <AdCard>
+      <div className="dl-callout arm-consent-card">
         <div data-arm="lift-consent" data-on={consentOn ? 'true' : 'false'}>
           <div style={{ fontSize: 12, lineHeight: 1.45 }}>
             {consentOn
@@ -3168,7 +3200,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
             )}
           </div>
         </div>
-      </AdCard>
+      </div>
       {/* Аудит 2026-11: без согласия — предложение удалить ранее сохранённое (не удаляем молча). */}
       {!consentOn && hasStoredHealth && (
         <AdBanner tone="warn" hook="lift-consent-offer">
@@ -3180,7 +3212,7 @@ export const ArmliftingDiagnosticsHub: React.FC = () => {
       )}
       {/* Нижняя панель действий — 1-в-1 с ТА-хабом: «Применить» + экспорт.
           data-arm="lift-export" — прежний хук экспортов (контракт apk-arm-pack). */}
-      <div className="ad-cta lift-action-bar" data-arm="lift-export">
+      <div className="ad-cta lift-action-bar dl-actionbar" data-arm="lift-export">
         <AdBtn
           variant="amber"
           hero

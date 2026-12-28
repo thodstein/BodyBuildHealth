@@ -1,0 +1,1124 @@
+/* DiagnosticStudioStages.css — рельс этапов, панель этапа и «Кейсы» студии диагностики.
+   Направление «Blackline Lab»: графит, тонкие линии, один акцент темы, tabular-nums.
+   Все селекторы scoped под .diag-studio .ds-workspace; только токены темы (light/dark/amoled/APK).
+   Тач-цели ≥ 44px, текст ≥ 11px, 390px без горизонтального скролла страницы. */
+
+/* ── Визуально скрытый live-регион (aria-live смены раздела) ────────── */
+
+.diag-studio .ds-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Рельс этапов ───────────────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .ds-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-sm);
+  background: linear-gradient(180deg, var(--dl-panel-2), var(--dl-panel));
+}
+
+.diag-studio .ds-workspace .ds-rail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .ds-rail-kicker {
+  color: var(--dl-accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.diag-studio .ds-workspace .ds-rail-hint {
+  color: var(--dl-muted);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.diag-studio .ds-workspace .ds-rail-track {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scroll-snap-type: x proximity;
+}
+
+.diag-studio .ds-workspace .ds-rail-track::-webkit-scrollbar {
+  height: 4px;
+}
+
+.diag-studio .ds-workspace .ds-rail-track::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--dl-line);
+}
+
+.diag-studio .ds-workspace .ds-rail-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 11px;
+  border: 1px solid var(--dl-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dl-fg);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  scroll-snap-align: start;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.diag-studio .ds-workspace .ds-rail-btn:hover {
+  border-color: var(--dl-accent-line);
+  background: var(--dl-accent-soft);
+}
+
+.diag-studio .ds-workspace .ds-rail-btn--active {
+  border-color: var(--dl-accent);
+  background: var(--dl-accent-soft);
+  color: var(--dl-fg);
+  box-shadow: inset 0 -2px 0 var(--dl-accent);
+}
+
+.diag-studio .ds-workspace .ds-rail-num {
+  color: var(--dl-accent);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.diag-studio .ds-workspace .ds-rail-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.diag-studio .ds-workspace .ds-rail-label {
+  overflow-wrap: anywhere;
+}
+
+/* ── Панель этапа ───────────────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .ds-stage-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 12px 14px;
+  border: 1px solid var(--dl-accent-line);
+  border-radius: var(--dl-radius);
+  background:
+    radial-gradient(130% 130% at 100% 0%, var(--dl-accent-soft), transparent 55%),
+    linear-gradient(180deg, var(--dl-panel-2), var(--dl-panel));
+}
+
+.diag-studio .ds-workspace .ds-stage-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .ds-stage-panel-title-wrap {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .ds-stage-panel-kicker {
+  margin: 0 0 2px;
+  color: var(--dl-accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-stage-panel-title {
+  margin: 0;
+  color: var(--dl-fg);
+  font-size: 16px;
+  font-weight: 850;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-stage-panel-hint {
+  margin: 3px 0 0;
+  color: var(--dl-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-stage-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.diag-studio .ds-workspace .ds-stage-note,
+.diag-studio .ds-workspace .ds-stage-footnote {
+  margin: 0;
+  color: var(--dl-muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-stage-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--dl-muted);
+  font-size: 12px;
+}
+
+.diag-studio .ds-workspace .ds-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--dl-line);
+  border-top-color: var(--dl-accent);
+  border-radius: 50%;
+  animation: dsStageSpin 0.8s linear infinite;
+}
+
+@keyframes dsStageSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.diag-studio .ds-workspace .ds-stage-empty {
+  padding: 12px;
+  border: 1px dashed var(--dl-line);
+  border-radius: var(--dl-radius-sm);
+  background: var(--dl-panel);
+  color: var(--dl-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-stage-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .ds-subhead {
+  margin: 2px 0 4px;
+  color: var(--dl-fg);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.diag-studio .ds-workspace .ds-muted {
+  margin: 0;
+  color: var(--dl-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.diag-studio .ds-workspace .ds-linkbtn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--dl-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dl-accent);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.diag-studio .ds-workspace .ds-linkbtn:hover {
+  border-color: var(--dl-accent-line);
+  background: var(--dl-accent-soft);
+}
+
+/* ── Факты и пробелы ────────────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .ds-fact-list,
+.diag-studio .ds-workspace .ds-gap-list,
+.diag-studio .ds-workspace .ds-hyp-list,
+.diag-studio .ds-workspace .ds-dyn-deltas,
+.diag-studio .ds-workspace .ds-retest-list,
+.diag-studio .ds-workspace .ds-case-list,
+.diag-studio .ds-workspace .ds-evidence-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diag-studio .ds-workspace .ds-fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-xs);
+  background: var(--dl-panel);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-fact-kind {
+  padding: 1px 6px;
+  border: 1px solid var(--dl-line);
+  border-radius: 999px;
+  color: var(--dl-muted);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.diag-studio .ds-workspace .ds-fact-label {
+  flex: 1 1 140px;
+  min-width: 0;
+  color: var(--dl-fg);
+}
+
+.diag-studio .ds-workspace .ds-fact-value {
+  color: var(--dl-fg);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.diag-studio .ds-workspace .ds-fact-value--yes {
+  color: var(--dl-accent);
+}
+
+.diag-studio .ds-workspace .ds-fact-meta,
+.diag-studio .ds-workspace .ds-fact-src {
+  color: var(--dl-muted);
+  font-size: 10.5px;
+}
+
+.diag-studio .ds-workspace .ds-fact-src {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-gap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px;
+  border: 1px dashed var(--dl-line);
+  border-radius: var(--dl-radius-xs);
+  color: var(--dl-fg);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* ── Гипотезы ───────────────────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .ds-hyp {
+  padding: 9px 10px;
+  border: 1px solid var(--dl-line);
+  border-left: 3px solid var(--dl-accent);
+  border-radius: var(--dl-radius-xs);
+  background: var(--dl-panel);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.diag-studio .ds-workspace .ds-hyp-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px 8px;
+}
+
+.diag-studio .ds-workspace .ds-hyp-label {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--dl-fg);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-hyp-line {
+  margin-top: 4px;
+  color: var(--dl-fg);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-hyp-line--against {
+  color: var(--dl-muted);
+}
+
+.diag-studio .ds-workspace .ds-hyp-ref {
+  margin-top: 4px;
+  color: var(--dl-muted);
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}
+
+/* ── Коррекции и упражнения ─────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .ds-corr-list,
+.diag-studio .ds-workspace .ds-ex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .ds-corr,
+.diag-studio .ds-workspace .ds-ex {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-sm);
+  background: var(--dl-panel);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.diag-studio .ds-workspace .ds-corr-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .ds-prio {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--dl-line);
+  border-radius: 6px;
+  color: var(--dl-fg);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.diag-studio .ds-workspace .ds-prio--1 {
+  border-color: var(--dl-accent);
+  background: var(--dl-accent-soft);
+  color: var(--dl-accent);
+}
+
+.diag-studio .ds-workspace .ds-prio--2 {
+  border-color: var(--dl-accent-line);
+}
+
+.diag-studio .ds-workspace .ds-corr-title,
+.diag-studio .ds-workspace .ds-ex-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--dl-fg);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-corr-line,
+.diag-studio .ds-workspace .ds-corr-goal,
+.diag-studio .ds-workspace .ds-ex-line {
+  margin: 0;
+  color: var(--dl-fg);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-corr-dose,
+.diag-studio .ds-workspace .ds-ex-dose {
+  margin: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-xs);
+  background: var(--dl-panel-2);
+  color: var(--dl-fg);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-corr-why {
+  margin: 0;
+  color: var(--dl-muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-ex-target {
+  color: var(--dl-accent);
+  font-size: 11px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-corr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.diag-studio .ds-workspace .ds-corr-src {
+  color: var(--dl-muted);
+  font-size: 10.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* ── Техника ────────────────────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .ds-tech {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diag-studio .ds-workspace .ds-tech-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 10px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-sm);
+  background: var(--dl-panel);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.diag-studio .ds-workspace .ds-tech-num {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--dl-accent-line);
+  border-radius: 50%;
+  background: var(--dl-accent-soft);
+  color: var(--dl-accent);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.diag-studio .ds-workspace .ds-tech-step b {
+  color: var(--dl-fg);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.diag-studio .ds-workspace .ds-tech-step p {
+  margin: 2px 0 0;
+  color: var(--dl-fg);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* ── Динамика ───────────────────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .ds-dyn-delta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-xs);
+  background: var(--dl-panel);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-dyn-mark {
+  font-size: 11px;
+}
+
+.diag-studio .ds-workspace .ds-dyn-delta-label {
+  color: var(--dl-fg);
+  font-weight: 700;
+}
+
+.diag-studio .ds-workspace .ds-dyn-delta--ok .ds-dyn-mark,
+.diag-studio .ds-workspace .ds-dyn-delta--ok .ds-dyn-delta-text {
+  color: var(--dl-ok);
+}
+
+.diag-studio .ds-workspace .ds-dyn-delta--warn .ds-dyn-mark,
+.diag-studio .ds-workspace .ds-dyn-delta--warn .ds-dyn-delta-text {
+  color: var(--dl-warn);
+}
+
+.diag-studio .ds-workspace .ds-dyn-delta--danger .ds-dyn-mark,
+.diag-studio .ds-workspace .ds-dyn-delta--danger .ds-dyn-delta-text {
+  color: var(--dl-danger);
+}
+
+.diag-studio .ds-workspace .ds-dyn-delta--info .ds-dyn-mark,
+.diag-studio .ds-workspace .ds-dyn-delta--info .ds-dyn-delta-text {
+  color: var(--dl-info);
+}
+
+.diag-studio .ds-workspace .ds-dyn-delta--muted .ds-dyn-delta-text {
+  color: var(--dl-muted);
+}
+
+.diag-studio .ds-workspace .ds-dyn-series-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.diag-studio .ds-workspace .ds-dyn-series {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-xs);
+  background: var(--dl-panel);
+  font-size: 12px;
+}
+
+.diag-studio .ds-workspace .ds-dyn-series-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.diag-studio .ds-workspace .ds-dyn-series-meta {
+  color: var(--dl-muted);
+  font-size: 11px;
+}
+
+.diag-studio .ds-workspace .ds-dyn-points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.diag-studio .ds-workspace .ds-dyn-point {
+  padding: 2px 7px;
+  border: 1px solid var(--dl-line);
+  border-radius: 6px;
+  background: var(--dl-panel-2);
+  color: var(--dl-fg);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.diag-studio .ds-workspace .ds-dyn-range {
+  color: var(--dl-muted);
+  font-size: 11px;
+}
+
+.diag-studio .ds-workspace .ds-retest-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.diag-studio .ds-workspace .ds-retest-hint {
+  margin-top: 4px;
+  color: var(--dl-muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* ── Доказательность и блок кейса ───────────────────────────────────── */
+
+.diag-studio .ds-workspace .ds-evidence {
+  min-width: 0;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-xs);
+  background: var(--dl-panel);
+}
+
+.diag-studio .ds-workspace .ds-evidence > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 10px;
+  color: var(--dl-fg);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.diag-studio .ds-workspace .ds-evidence-list {
+  padding: 0 10px 10px;
+}
+
+.diag-studio .ds-workspace .ds-evidence-list li {
+  color: var(--dl-fg);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-evidence-caveat,
+.diag-studio .ds-workspace .ds-evidence-empty {
+  color: var(--dl-muted);
+  font-size: 11px;
+}
+
+.diag-studio .ds-workspace .ds-stage-case {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-xs);
+  background: var(--dl-panel);
+  font-size: 12px;
+}
+
+.diag-studio .ds-workspace .ds-stage-case-info {
+  color: var(--dl-muted);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-stage-case-info code {
+  color: var(--dl-fg);
+  font-size: 11.5px;
+}
+
+.diag-studio .ds-workspace .ds-stage-case-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.diag-studio .ds-workspace .ds-stage-case-note {
+  flex-basis: 100%;
+  color: var(--dl-accent);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+/* ── Объяснение словами (офлайн-пересказ фактов) ───────────────────── */
+
+.diag-studio .ds-workspace .ds-explain {
+  min-width: 0;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-xs);
+  background: var(--dl-panel);
+}
+
+.diag-studio .ds-workspace .ds-explain > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 10px;
+  color: var(--dl-fg);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.diag-studio .ds-workspace .ds-explain-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0 10px 6px;
+  list-style: none;
+}
+
+.diag-studio .ds-workspace .ds-explain-line {
+  padding: 5px 8px;
+  border-left: 2px solid var(--dl-line);
+  color: var(--dl-fg);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-explain-line--hypothesis {
+  border-left-color: var(--dl-accent);
+}
+
+.diag-studio .ds-workspace .ds-explain-line--action {
+  border-left-color: var(--dl-info);
+}
+
+.diag-studio .ds-workspace .ds-explain-line--caution {
+  border-left-color: var(--dl-warn);
+  color: var(--dl-muted);
+}
+
+.diag-studio .ds-workspace .ds-explain-note {
+  margin: 0;
+  padding: 0 10px 10px;
+  color: var(--dl-muted);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* ── Кейсы: список и карточка ──────────────────────────────────────── */
+
+.diag-studio .ds-workspace .ds-cases {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .ds-cases-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .ds-cases-title-wrap {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .ds-cases-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.diag-studio .ds-workspace .ds-cases-count {
+  flex: 0 0 auto;
+  color: var(--dl-muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.diag-studio .ds-workspace .ds-cases-new,
+.diag-studio .ds-workspace .ds-cases-import {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 11px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-sm);
+  background: var(--dl-panel);
+}
+
+.diag-studio .ds-workspace .ds-cases-dirs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.diag-studio .ds-workspace .ds-cases-msg {
+  padding: 8px 10px;
+  border: 1px solid var(--dl-accent-line);
+  border-radius: var(--dl-radius-xs);
+  background: var(--dl-accent-soft);
+  color: var(--dl-fg);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-case-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-sm);
+  background: var(--dl-panel);
+  font-size: 12px;
+}
+
+.diag-studio .ds-workspace .ds-case-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .ds-case-item-title {
+  color: var(--dl-fg);
+  font-size: 13px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-case-item-meta {
+  color: var(--dl-muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-case-coverage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.diag-studio .ds-workspace .ds-case-cov {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--dl-line);
+  border-radius: 6px;
+  color: var(--dl-muted);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.diag-studio .ds-workspace .ds-case-cov--on {
+  border-color: var(--dl-accent-line);
+  background: var(--dl-accent-soft);
+  color: var(--dl-accent);
+}
+
+.diag-studio .ds-workspace .ds-case-item-actions,
+.diag-studio .ds-workspace .ds-case-toolbar,
+.diag-studio .ds-workspace .ds-case-danger {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.diag-studio .ds-workspace .ds-case-toolbar {
+  padding: 8px 0 2px;
+}
+
+.diag-studio .ds-workspace .ds-case-next {
+  margin: 0;
+  color: var(--dl-fg);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.diag-studio .ds-workspace .ds-case-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-sm);
+  background: var(--dl-panel);
+}
+
+.diag-studio .ds-workspace .ds-case-section .dl-section-title {
+  margin: 0;
+}
+
+.diag-studio .ds-workspace .ds-case-danger {
+  padding-top: 4px;
+  color: var(--dl-muted);
+  font-size: 12px;
+}
+
+.diag-studio .ds-workspace .ds-input,
+.diag-studio .ds-workspace .ds-textarea {
+  min-height: 44px;
+  padding: 9px 11px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-xs);
+  background: var(--dl-panel);
+  color: var(--dl-fg);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.diag-studio .ds-workspace .ds-textarea {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+}
+
+.diag-studio .ds-workspace .ds-input::placeholder,
+.diag-studio .ds-workspace .ds-textarea::placeholder {
+  color: var(--dl-muted);
+}
+
+.diag-studio .ds-workspace .ds-retest-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-xs);
+  background: var(--dl-panel-2);
+  font-size: 12px;
+}
+
+.diag-studio .ds-workspace .ds-retest-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .ds-retest-item-meta {
+  color: var(--dl-muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .ds-retest-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.diag-studio .ds-workspace .ds-retest-delta {
+  width: 84px;
+  min-height: 44px;
+}
+
+.diag-studio .ds-workspace .ds-retest-form {
+  padding-top: 4px;
+}
+
+.diag-studio .ds-workspace .ds-retest-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.diag-studio .ds-workspace .ds-field {
+  display: flex;
+  flex: 1 1 150px;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  color: var(--dl-muted);
+  font-size: 11.5px;
+}
+
+.diag-studio .ds-workspace .ds-field--wide {
+  flex: 1 1 220px;
+}
+
+.diag-studio .ds-workspace .ds-field .ds-input {
+  width: 100%;
+}
+
+/* ── Reduced motion и узкие экраны ─────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .diag-studio .ds-workspace .ds-spinner {
+    animation: none;
+  }
+
+  .diag-studio .ds-workspace .ds-rail-btn {
+    transition: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .diag-studio .ds-workspace .ds-stage-panel {
+    padding: 10px 10px 12px;
+  }
+
+  .diag-studio .ds-workspace .ds-stage-panel-actions {
+    width: 100%;
+  }
+
+  .diag-studio .ds-workspace .ds-stage-panel-actions .ds-btn {
+    flex: 1 1 auto;
+  }
+
+  .diag-studio .ds-workspace .ds-retest-form-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .diag-studio .ds-workspace .ds-case-toolbar .dl-btn,
+  .diag-studio .ds-workspace .ds-corr-actions .dl-btn {
+    flex: 1 1 auto;
+  }
+}

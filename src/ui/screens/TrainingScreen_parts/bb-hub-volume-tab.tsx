@@ -31,22 +31,12 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
   zoneLabel: weakRu,
   onGoScreen,
 }) => (
-  <div data-bb="vr-panel">
+  <div data-bb="vr-panel" className="dl-tabbody bb-lab-tab-volume">
     {/* BB-G-01: единый ответ «что ограничивает рост» — объём, острая нагрузка, восстановление. */}
-    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 4 }}>
+    <h3 className="dl-section-title">
       Объём · Recovery · Mobility — что ограничивает рост сейчас
-    </div>
-    <div
-      style={{
-        fontSize: 10,
-        color: 'var(--text, #fff)',
-        background: 'var(--surface-2, #181d26)',
-        border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
-        borderRadius: 8,
-        padding: '6px 8px',
-        marginBottom: 6,
-      }}
-    >
+    </h3>
+    <div className="dl-callout">
       Факт — <b>прямые</b> сеты за 7 дней из дневника (косвенная нагрузка не завышает картину). Ориентиры MEV/MAV/MRV —
       по уровню <b>{level}</b>.
     </div>
@@ -133,7 +123,7 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
               : r.status === 'approaching_mrv'
                 ? 'var(--warning, #f59e0b)'
                 : r.status === 'below_mev'
-                  ? 'var(--info, #60a5fa)'
+                  ? 'var(--text-dim, rgba(248,250,252,0.72))'
                   : 'var(--success, #22c55e)';
           return (
             <div
@@ -165,18 +155,7 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
         })}
       </div>
     ) : (
-      <div
-        data-bb="vr-nodata"
-        style={{
-          padding: '8px 10px',
-          borderRadius: 8,
-          background: 'var(--bb-tint-0a1629, #0a1629)',
-          border: '1px solid var(--bb-tint-1f3a5f, #1f3a5f)',
-          fontSize: 10,
-          color: 'var(--text, #fff)',
-          marginBottom: 8,
-        }}
-      >
+      <div data-bb="vr-nodata" className="dl-callout">
         Нет тренировок за 7 дней — сравнивать факт с MEV/MAV/MRV нечем (это «нет данных», а не нули).
       </div>
     )}
@@ -249,17 +228,7 @@ export const BbVolumeTab: React.FC<BbVolumeTabProps> = ({
             if (target === 'volume_hub') dispatchTrainingOpenTab({ tab: 'volume_hub', division: 'bb' });
             else onGoScreen(target);
           }}
-          style={{
-            minHeight: 44,
-            padding: '8px 12px',
-            borderRadius: 10,
-            background: 'var(--surface-2, #181d26)',
-            border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
-            color: 'var(--text, #fff)',
-            fontSize: 12,
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
+          className="dl-btn dl-btn--soft bb-lab-vr-link"
         >
           {label}
         </button>

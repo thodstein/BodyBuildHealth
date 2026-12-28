@@ -65,15 +65,15 @@ import { diagnoseSuitcase } from '../../../engines/strength-sport/strength-sport
 import { diagnoseYBT, diagnoseSideHop, SM_SCREENING_DISCLAIMER } from '../../../engines/strength-sport/strength-sport-sm-ybt.engine';
 import { applyToPlanner } from './planner-bridge';
 import { OrthoScreenCard } from './OrthoScreenCard';
-import { CARD, DIM, ACCENT } from './training-ui';
 import { loadSRPESessions } from '../../../engines/pro/srpe-store';
 import { toDailyLoads, acuteChronicRatio } from '../../../engines/pro/training-load.engine';
 import { printHtmlApk, shareOutcomeLabel, saveTextFileApk, saveCsvApk } from '../../../core/apk-share';
 import { ruCount, RU_KEYS, RU_SETS } from '../../../engines/ru-plural';
+import './strongman-diag-lab.css';
 
 const STORAGE_KEY = 'he_strongman_diagnostics_hub_v1';
 
-type SMTab = 'press' | 'carry' | 'load' | 'grip' | 'mobility' | 'video' | 'correction';
+export type SMTab = 'press' | 'carry' | 'load' | 'grip' | 'mobility' | 'video' | 'correction';
 
 type SMState = {
   pressWeak: string[];
@@ -347,26 +347,26 @@ const HubPopupSelect: React.FC<{ label: string; value: string; options: Array<{ 
         </span>
       </button>
       {open && (
-        <div className="hub-sheet-backdrop" onClick={() => setOpen(false)} role="presentation" style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', background: 'rgba(2,6,14,0.62)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', padding: 0, animation: 'hubFade 0.22s ease' }}>
-          <div className="hub-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={label} style={{ width: '100%', maxWidth: 440, maxHeight: '80vh', overflowY: 'auto', scrollbarWidth: 'none', borderRadius: '24px 24px 0 0', background: 'linear-gradient(180deg, #232a3d 0%, #1a1e2e 100%)', border: '1px solid #1f3a5f', borderBottom: 'none', borderTop: '2px solid #f59e0b', boxShadow: '0 -16px 48px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.07)', paddingBottom: 'max(16px, env(safe-area-inset-bottom))', animation: 'hubSheetUp 0.32s cubic-bezier(0.22,0.9,0.28,1)', fontFamily: HUB_SF }}>
+        <div className="hub-sheet-backdrop" onClick={() => setOpen(false)} role="presentation" style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', background: 'rgba(2,6,14,0.62)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', padding: 0, animation: 'strongmanDiagFade 0.22s ease' }}>
+          <div className="hub-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={label} style={{ width: '100%', maxWidth: 440, maxHeight: '80vh', overflowY: 'auto', scrollbarWidth: 'none', borderRadius: '24px 24px 0 0', background: 'linear-gradient(180deg, #232a3d 0%, #1a1e2e 100%)', border: '1px solid #1f3a5f', borderBottom: 'none', borderTop: '2px solid #f59e0b', boxShadow: '0 -16px 48px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.07)', paddingBottom: 'max(16px, env(safe-area-inset-bottom))', animation: 'strongmanDiagSheetUp 0.32s cubic-bezier(0.22,0.9,0.28,1)', fontFamily: HUB_SF }}>
             <div style={{ width: 40, height: 5, borderRadius: 3, background: 'rgba(140,190,255,0.30)', margin: '10px auto 0' }} />
             <div style={{ padding: '14px 16px 10px', fontSize: 15, fontWeight: 800, color: '#fff', textAlign: 'center' }}>{label}</div>
             <div style={{ padding: '0 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
               {options.map(o => {
                 const active = o.id === value;
                 return (
-                  <button type="button" key={o.id} onClick={() => { onChange(o.id); setOpen(false); }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '14px 16px', minHeight: 60, borderRadius: 14, cursor: 'pointer', textAlign: 'left', background: active ? 'rgba(59,130,246,0.16)' : '#0a1629', border: active ? '1px solid #3b82f6' : '1px solid transparent', color: '#fff', fontSize: 16, fontWeight: active ? 700 : 500 }}>
-                    <span style={{ width: 22, height: 22, borderRadius: 11, border: '2px solid', borderColor: active ? '#3b82f6' : 'rgba(255,255,255,0.30)', background: active ? '#3b82f6' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, flexShrink: 0 }}>{active ? '✓' : ''}</span>
+                  <button type="button" key={o.id} onClick={() => { onChange(o.id); setOpen(false); }} className={`sm-sheet-opt${active ? ' is-active' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '14px 16px', minHeight: 60, borderRadius: 14, cursor: 'pointer', textAlign: 'left', background: active ? 'rgba(59,130,246,0.16)' : '#0a1629', border: active ? '1px solid #3b82f6' : '1px solid transparent', color: '#fff', fontSize: 16, fontWeight: active ? 700 : 500 }}>
+                    <span className="sm-sheet-radio" style={{ width: 22, height: 22, borderRadius: 11, border: '2px solid', borderColor: active ? '#3b82f6' : 'rgba(255,255,255,0.30)', background: active ? '#3b82f6' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, flexShrink: 0 }}>{active ? '✓' : ''}</span>
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.label}</span>
-                      {o.desc && <span style={{ display: 'block', fontSize: 13, color: active ? '#3b82f6' : '#fff', marginTop: 2 }}>{o.desc}</span>}
+                      {o.desc && <span className="sm-sheet-desc" style={{ display: 'block', fontSize: 13, color: active ? '#3b82f6' : '#fff', marginTop: 2 }}>{o.desc}</span>}
                     </span>
                   </button>
                 );
               })}
             </div>
             <div style={{ padding: '12px 16px' }}>
-              <button type="button" onClick={() => setOpen(false)} style={{ width: '100%', minHeight: 52, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', fontSize: 17, fontWeight: 800, cursor: 'pointer', fontFamily: HUB_SF, boxShadow: '0 6px 20px rgba(245,158,11,0.30)' }}>Готово</button>
+              <button type="button" onClick={() => setOpen(false)} className="dl-btn dl-btn--primary sm-sheet-done">Готово</button>
             </div>
           </div>
         </div>
@@ -409,8 +409,8 @@ const HubNum: React.FC<{ label: string; value: string; onChange: (v: string) => 
         </span>
       </button>
       {open && (
-        <div className="hub-sheet-backdrop" onClick={() => setOpen(false)} role="presentation" style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', background: 'rgba(2,6,14,0.62)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', padding: 0, animation: 'hubFade 0.22s ease' }}>
-          <div className="hub-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={label} style={{ width: '100%', maxWidth: 440, maxHeight: '80vh', overflowY: 'auto', scrollbarWidth: 'none', borderRadius: '24px 24px 0 0', background: 'linear-gradient(180deg, #232a3d 0%, #1a1e2e 100%)', border: '1px solid #1f3a5f', borderBottom: 'none', borderTop: '2px solid #f59e0b', boxShadow: '0 -16px 48px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.07)', paddingBottom: 'max(16px, env(safe-area-inset-bottom))', animation: 'hubSheetUp 0.32s cubic-bezier(0.22,0.9,0.28,1)', fontFamily: HUB_SF }}>
+        <div className="hub-sheet-backdrop" onClick={() => setOpen(false)} role="presentation" style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', background: 'rgba(2,6,14,0.62)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', padding: 0, animation: 'strongmanDiagFade 0.22s ease' }}>
+          <div className="hub-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={label} style={{ width: '100%', maxWidth: 440, maxHeight: '80vh', overflowY: 'auto', scrollbarWidth: 'none', borderRadius: '24px 24px 0 0', background: 'linear-gradient(180deg, #232a3d 0%, #1a1e2e 100%)', border: '1px solid #1f3a5f', borderBottom: 'none', borderTop: '2px solid #f59e0b', boxShadow: '0 -16px 48px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.07)', paddingBottom: 'max(16px, env(safe-area-inset-bottom))', animation: 'strongmanDiagSheetUp 0.32s cubic-bezier(0.22,0.9,0.28,1)', fontFamily: HUB_SF }}>
             <div style={{ width: 40, height: 5, borderRadius: 3, background: 'rgba(140,190,255,0.30)', margin: '10px auto 0' }} />
             <div style={{ padding: '14px 16px 10px', fontSize: 15, fontWeight: 800, color: '#fff', textAlign: 'center' }}>{label}{unit ? ` (${unit})` : ''}</div>
             <div style={{ padding: '0 16px', display: 'flex', gap: 8, alignItems: 'stretch' }}>
@@ -425,8 +425,8 @@ const HubNum: React.FC<{ label: string; value: string; onChange: (v: string) => 
               <button type="button" onClick={() => setDraft('')} style={{ flex: '1 1 60px', minHeight: 48, borderRadius: 12, border: '1px solid #1f3a5f', background: 'rgba(255,255,255,0.05)', color: '#fff', fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>Очистить</button>
             </div>
             <div style={{ padding: '12px 16px', display: 'flex', gap: 8 }}>
-              <button type="button" onClick={() => setOpen(false)} style={{ flex: 1, minHeight: 52, borderRadius: 14, border: '1px solid rgba(255,255,255,0.12)', background: 'transparent', color: '#fff', fontSize: 16, fontWeight: 700, cursor: 'pointer', fontFamily: HUB_SF }}>Отмена</button>
-              <button type="button" onClick={() => commit(draft)} style={{ flex: 2, minHeight: 52, borderRadius: 14, border: 'none', background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', fontSize: 17, fontWeight: 800, cursor: 'pointer', fontFamily: HUB_SF, boxShadow: '0 6px 20px rgba(245,158,11,0.30)' }}>Готово</button>
+              <button type="button" onClick={() => setOpen(false)} className="dl-btn dl-btn--ghost sm-sheet-cancel" style={{ flex: 1 }}>Отмена</button>
+              <button type="button" onClick={() => commit(draft)} className="dl-btn dl-btn--primary sm-sheet-done sm-sheet-done--grow">Готово</button>
             </div>
           </div>
         </div>
@@ -435,7 +435,12 @@ const HubNum: React.FC<{ label: string; value: string; onChange: (v: string) => 
   );
 };
 
-export const StrongmanDiagnosticsHub: React.FC = () => {
+export interface StrongmanDiagnosticsHubProps {
+  /** Стартовая внутренняя вкладка (deep-link из «Студии диагностики»); по умолчанию — «Жим». */
+  initialTab?: SMTab;
+}
+
+export const StrongmanDiagnosticsHub: React.FC<StrongmanDiagnosticsHubProps> = ({ initialTab }) => {
   const [state, setState] = useState<SMState>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -452,7 +457,9 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
     } catch {}
     return DEFAULT_STATE;
   });
-  const [tab, setTab] = useState<SMTab>('press');
+  const [tab, setTab] = useState<SMTab>(() =>
+    initialTab && TAB_DEFS.some((t) => t.id === initialTab) ? initialTab : 'press',
+  );
   const [toast, setToast] = useState<string>('');
   // SM-C3: ⭐ предпочитаемые коррекции (фаза → библиотечный sm_* id), персист отдельно от замеров
   const [smPrefCorr, setSmPrefCorr] = useState<Record<string, string>>(() => {
@@ -1609,9 +1616,10 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
     return sm ? diagnoseSMWeakPoint(sm) : null;
   };
 
-  // Единый заголовок секции внутри вкладки (каркас «Замеры → Фазы → Методы → Вспомогательное»).
-  const smSectionHeader = (title: string, accent: string) => (
-    <div style={{ fontSize:14, fontWeight:800, color:'#fff', marginTop:10, marginBottom:6, paddingLeft:10, borderLeft:`3px solid ${accent}`, lineHeight:1.3 }}>{title}</div>
+  // Единый заголовок секции внутри вкладки (каркас «Замеры → Фазы → Методы → Вспомогательное»):
+  // Blackline Lab — тонкая линейка-акцент темы вместо синих полос.
+  const smSectionHeader = (title: string) => (
+    <div className="dl-section-title sm-section-title">{title}</div>
   );
 
   // Инлайн-блок «методы с выбором упражнения» прямо на табе движения (паритет с ТА top3Block):
@@ -1621,8 +1629,8 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
     if (!tops.length) return null;
     const pref = smPrefCorr[sm as string];
     return (
-      <div data-sm="phase-top3" style={{ marginTop: 8, padding: '8px 10px', borderRadius: 10, background: '#0a1629', border: '1px solid rgba(59,130,246,0.3)' }}>
-        <div style={{ fontSize: 11, fontWeight: 800, color: '#93c5fd', marginBottom: 2 }}>🏋️ Методы с выбором упражнения {pref ? '· ⭐ выбрано' : '· нажми — пойдёт первым в план'}</div>
+      <div data-sm="phase-top3" className="sm-top3">
+        <div className="sm-top3__head">🏋️ Методы с выбором упражнения {pref ? '· ⭐ выбрано' : '· нажми — пойдёт первым в план'}</div>
         {tops.map((c) => {
           const sel = pref === c.id;
           const pick = () => setSmPrefCorr((prev) => {
@@ -1640,12 +1648,12 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               aria-pressed={sel}
               aria-label={`${sel ? 'Выбрано' : 'Выбрать'}: ${c.target}`}
               onClick={pick}
-              style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 44, marginTop: 4, padding: '6px 8px', borderRadius: 10, cursor: 'pointer', textAlign: 'left', color: '#fff', background: sel ? 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))' : 'transparent', border: sel ? '2px solid rgba(59,130,246,0.7)' : '1px solid rgba(255,255,255,0.08)' }}
+              className={`sm-pick${sel ? ' is-selected' : ''}`}
             >
-              <span aria-hidden style={{ minWidth: 32, minHeight: 32, borderRadius: 8, border: '1px solid rgba(59,130,246,0.45)', background: sel ? 'rgba(59,130,246,0.22)' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flexShrink: 0 }}>{sel ? '⭐' : '☆'}</span>
-              <b style={{ flex: 1, minWidth: 0, fontSize: 12 }}>{c.target}</b>
-              <span style={{ fontSize: 11, color: '#93c5fd', fontWeight: 800, whiteSpace: 'nowrap', flexShrink: 0 }}>{c.protocolAdj.sets}×{c.protocolAdj.reps} @{c.protocolAdj.pct}%</span>
-              <span style={{ fontSize: 11, fontWeight: 800, color: sel ? '#93c5fd' : '#fff', whiteSpace: 'nowrap', flexShrink: 0 }}>{sel ? '✓' : 'Выбрать'}</span>
+              <span aria-hidden className="sm-pick__ico">{sel ? '⭐' : '☆'}</span>
+              <b className="sm-pick__name">{c.target}</b>
+              <span className="sm-pick__dose">{c.protocolAdj.sets}×{c.protocolAdj.reps} @{c.protocolAdj.pct}%</span>
+              <span className="sm-pick__mark">{sel ? '✓' : 'Выбрать'}</span>
             </button>
           );
         })}
@@ -1654,91 +1662,114 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
   };
 
   return (
-    <div className="train-strongdiag" style={{ padding: '10px 8px 16px', color: '#fff', maxWidth: 880, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <style>{`.train-strongdiag input:focus, .train-strongdiag select:focus, .train-strongdiag textarea:focus{ border-color:rgba(59,130,246,0.65) !important; box-shadow:0 0 0 3px rgba(59,130,246,0.18) !important; outline:none !important; }.train-strongdiag input::placeholder, .train-strongdiag textarea::placeholder{ color:rgba(255,255,255,0.75); opacity:1; }.train-strongdiag button{ -webkit-tap-highlight-color:transparent; min-height:44px; }.train-strongdiag button:active{ transform:scale(0.97); }.train-strongdiag details > summary{ list-style:none; }.train-strongdiag details > summary::-webkit-details-marker{ display:none; }.train-strongdiag details > summary::after{ content:'▾'; margin-left:auto; color:#fff; font-size:12px; transition:transform 0.2s; flex-shrink:0; }.train-strongdiag details[open] > summary::after{ transform:rotate(180deg); }.train-strongdiag summary:active{ opacity:0.75; }.train-strongdiag button:focus-visible, .train-strongdiag summary:focus-visible, .train-strongdiag input:focus-visible, .train-strongdiag select:focus-visible, .train-strongdiag textarea:focus-visible{ outline:2px solid rgba(59,130,246,0.70); outline-offset:2px; }@media (prefers-reduced-motion: reduce){ .train-strongdiag button:active{ transform:none; } }@keyframes hubFade{from{opacity:0}to{opacity:1}}@keyframes hubSheetUp{from{opacity:0;transform:translateY(56px) scale(0.98)}to{opacity:1;transform:translateY(0) scale(1)}}`}</style>
-      <div data-sm="hero" style={{ ...CARD, padding: '10px 12px', margin: '6px 0', background: 'linear-gradient(135deg,rgba(59,130,246,0.12),rgba(168,85,247,0.08))', border: '1px solid rgba(59,130,246,0.25)', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', top: -18, right: -18, width: 110, height: 110, borderRadius: 110, background: 'radial-gradient(circle,rgba(59,130,246,0.16),transparent 70%)', pointerEvents: 'none' }} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-          <div style={{ width: 36, height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', fontWeight: 900, fontSize: 16 }}>🏋️</div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 15, fontWeight: 900, color: '#fff', lineHeight: 1 }}>Стронгмен-диагностика — хаб PRO</div>
-            <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.3, opacity: 0.9 }}>16 фаз × углы + биомеханика + скорость (VBT) + присед над головой (OHS) + хват + качание (sway) + симулятор.</div>
+    <div className="dl-hub train-strongdiag">
+      <div data-sm="hero" className="dl-hero sm-hero">
+        <div className="dl-hero-top">
+          <div className="dl-hero-icon" aria-hidden="true">🏋️</div>
+          <div className="dl-hero-copy">
+            <div className="dl-eyebrow">Стронгмен · диагностика PRO</div>
+            <div className="dl-title">Стронгмен-диагностика — хаб PRO</div>
+            <p className="dl-desc">16 фаз × углы + биомеханика + скорость (VBT) + присед над головой (OHS) + хват + качание (sway) + симулятор.</p>
           </div>
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ width: 52, height: 52, borderRadius: 26, background: `conic-gradient(${sColor} ${score}%, rgba(255,255,255,0.06) 0)`, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `2px solid ${sColor}`, fontWeight: 900, color: '#fff', fontSize: 14 }}>{score}</div>
-            <div style={{ fontSize: 10, color: sColor, fontWeight: 700, marginTop: 2 }}>{level==='ok'?'ОК':level==='warn'?'WARN':'CRITICAL'} · v{scoring.verification}</div>
+          <div className="dl-hero-side">
+            <div className="dl-score">
+              <div className="sm-score-ring" style={{ background: `conic-gradient(${sColor} ${score}%, var(--dl-line) 0)` }}>
+                <span className="sm-score-ring__val">{score}</span>
+              </div>
+              <div className="dl-score-sub" style={{ color: sColor }}>{level==='ok'?'ОК':level==='warn'?'WARN':'CRITICAL'} · v{scoring.verification}</div>
+            </div>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 10, marginBottom: 8 }}>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: '#0a1629', border: '1px solid #1f3a5f', color: '#fff' }}>ACWR {acwr ? acwr.ratio.toFixed(2) : '—'} {acwr ? (acwr.zone === 'dangerous' ? '🔴' : acwr.zone === 'caution' ? '🟠' : '🟢') : ''}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: '#0a1629', border: '1px solid #1f3a5f', color: '#fff' }}>{weakPoints.length ? ruCount(weakPoints.length, ['слабая', 'слабые', 'слабых']) : 'баланс'}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: ohs.level === 'ok' ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)', border: '1px solid #1f3a5f', color: ohs.level === 'ok' ? '#22c55e' : '#ef4444' }}>OHS {ohs.totalScore}/6</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: gripFails > 0 ? 'rgba(245,158,11,0.12)' : 'rgba(34,197,94,0.12)', border: '1px solid #1f3a5f', color: gripFails > 0 ? '#f59e0b' : '#22c55e' }}>{gripFails > 0 ? `grip ${gripFails}/3` : 'grip OK'}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: '#0a1629', border: '1px solid #1f3a5f', color: swayDiag ? (swayDiag.severity === 'ok' ? '#22c55e' : '#ef4444') : '#fff' }}>{swayDiag ? `sway ${swayDiag.swayCm} см` : 'sway —'}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: vbtLoss ? 'rgba(34,197,94,0.12)' : '#0a1629', border: '1px solid #1f3a5f', color: vbtLoss ? (vbtLoss.exceeded ? '#ef4444' : '#22c55e') : '#fff' }}>{vbtLoss ? `VBT ${vbtLoss.lossPct}%` : 'VBT —'}</span>
-          {scoring.floors.length > 0 && <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.22)', color: '#ef4444' }}>порог: {scoring.floors[0]}</span>}
+        <div className="dl-chips" aria-label="Сводка стронгмен-диагностики">
+          <span className="dl-chip">ACWR {acwr ? acwr.ratio.toFixed(2) : '—'} {acwr ? (acwr.zone === 'dangerous' ? '🔴' : acwr.zone === 'caution' ? '🟠' : '🟢') : ''}</span>
+          <span className="dl-chip">{weakPoints.length ? ruCount(weakPoints.length, ['слабая', 'слабые', 'слабых']) : 'баланс'}</span>
+          <span className={`dl-chip ${ohs.level === 'ok' ? 'dl-chip--ok' : 'dl-chip--danger'}`}>OHS {ohs.totalScore}/6</span>
+          <span className={`dl-chip ${gripFails > 0 ? 'dl-chip--warn' : 'dl-chip--ok'}`}>{gripFails > 0 ? `grip ${gripFails}/3` : 'grip OK'}</span>
+          <span className={`dl-chip ${swayDiag ? (swayDiag.severity === 'ok' ? 'dl-chip--ok' : 'dl-chip--danger') : ''}`}>{swayDiag ? `sway ${swayDiag.swayCm} см` : 'sway —'}</span>
+          <span className={`dl-chip ${vbtLoss ? (vbtLoss.exceeded ? 'dl-chip--danger' : 'dl-chip--ok') : ''}`}>{vbtLoss ? `VBT ${vbtLoss.lossPct}%` : 'VBT —'}</span>
+          {scoring.floors.length > 0 && <span className="dl-chip dl-chip--danger">порог: {scoring.floors[0]}</span>}
         </div>
         {(diaryWeaks.length>0 || diaryPhases.length>0) && (
-          <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginBottom:6 }}>
-            {diaryWeaks.length>0 && <span style={{ padding:'2px 8px', borderRadius:20, background:'rgba(94,234,212,0.10)', border:'1px solid rgba(94,234,212,0.22)', color:'#5ee', fontSize:10, fontWeight:700 }}>📓 Дневник: {diaryWeaks.map(w=> `${w.label}`).join(', ')}</span>}
-            {diaryPhases.length>0 && <span style={{ padding:'2px 8px', borderRadius:20, background:'rgba(59,130,246,0.10)', border:'1px solid #1f3a5f', color:'#60a5fa', fontSize:10, fontWeight:700 }}>📓 Фаза по дневнику: {diaryPhases.join(' · ')}</span>}
+          <div className="dl-chips" aria-label="Наблюдения из дневника">
+            {diaryWeaks.length>0 && <span className="dl-chip dl-chip--ok">📓 Дневник: {diaryWeaks.map(w=> `${w.label}`).join(', ')}</span>}
+            {diaryPhases.length>0 && <span className="dl-chip dl-chip--info">📓 Фаза по дневнику: {diaryPhases.join(' · ')}</span>}
           </div>
         )}
-        <div style={{ fontSize: 10, color: '#fff', background: '#0a1629', border: '1px solid #1f3a5f', borderRadius: 10, padding: '8px 10px', lineHeight: 1.45 }}>
-          Выбери слабые фазы (углы + биомеханика) + качание 3/5 см + скорость 15% + хват из 3 тестов → общий балл. Кнопка <b style={{ color: '#60a5fa' }}>«Применить в Стронг-конструктор»</b> отправит данные с биомеханикой и контестом.
+        <div className="dl-callout">
+          <span aria-hidden="true">🧭</span>
+          <span>Выбери слабые фазы (углы + биомеханика) + качание 3/5 см + скорость 15% + хват из 3 тестов → общий балл. Кнопка <b>«Применить в Стронг-конструктор»</b> отправит данные с биомеханикой и контестом.</span>
         </div>
-        <details style={{ marginTop: 6, borderRadius: 14, background: '#0a1629', border: '1px solid #1f3a5f' }}>
-          <summary style={{ padding: '12px 14px', fontSize: 13, fontWeight: 800, color: '#fff', cursor: 'pointer', minHeight: 48, display: 'flex', alignItems: 'center', gap: 8 }}>📊 Детали расчёта — лимитеры, физика, симулятор, причины</summary>
-          <div style={{ padding: '0 12px 12px', display: 'flex', flexDirection: 'column' }}>
-        {limiterForPhase.length>0 && <div style={{ marginTop: 8, padding: '12px 14px', borderRadius: 14, background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.16)', fontSize: 12, color: '#fff' }}>💡 Лимитеры для {SM_BIOMECH[smWeakPoints[0] as SMWeakPoint]?.label || smWeakPoints[0]}: {limiterForPhase.map(o => `${o.label} (${o.method.slice(0, 40)}…)`).join(' · ')}</div>}
-        {(passportResult.errors.length>0 || passportResult.warnings.length>0) && <div style={{ marginTop: 8, padding: '12px 14px', borderRadius: 14, background: passportResult.errors.length?'rgba(239,68,68,0.08)':'rgba(245,158,11,0.08)', border: `1px solid ${passportResult.errors.length?'rgba(239,68,68,0.22)':'rgba(245,158,11,0.22)'}`, fontSize: 12, color: passportResult.errors.length?'#ef4444':'#f59e0b' }}>{passportResult.errors.length? `⛔ ${passportResult.errors.join(' · ')}` : `⚠ ${passportResult.warnings.join(' · ')}`}</div>}
-        {enodeCorrected != null && swayCm != null && <div style={{ marginTop: 6, padding: '10px 14px', borderRadius: 14, background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.18)', fontSize: 12, color: '#fff' }}>Поправка Энода: {swayCm} см → {enodeCorrected} см · скорость йок {VBT_SS_THRESHOLDS.yoke_walk.optimalMin}/{VBT_SS_THRESHOLDS.yoke_walk.stopMin} · камень {VBT_SS_THRESHOLDS.atlas_stone_load.optimalMin}/{VBT_SS_THRESHOLDS.atlas_stone_load.stopMin} м/с</div>}
-        <div style={{ marginTop: 6, padding: '10px 14px', borderRadius: 14, background: '#0a1629', border: '1px solid #1f3a5f', fontSize: 12, color: '#fff' }}>Осевая: {axialProgress.curM} м / {axialProgress.mrv} м (лимит {axialProgress.pct}%) · {axialQuant.text} · {axialQuant.recipe} · кондиция {state.conditioningFail? 'провалена — санки 10×30 м' : 'в норме — рывки 8×10 сек/50 сек'} · {swayDiag? `качание ${swayDiag.swayCm} см` : 'качание —'}</div>
-        {carryPhys && <div style={{ marginTop: 8, padding: '10px 14px', borderRadius: 14, background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.18)', fontSize: 12, color: '#60a5fa' }}>🚜 Йок-физика (Legg/Hindle): {carryPhys.note}</div>}
-        {stoneMom && <div style={{ marginTop: 8, padding: '10px 14px', borderRadius: 14, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.22)', fontSize: 12, color: '#f59e0b' }}>🪨 Камень-момент (Harris): {stoneMom.note}</div>}
-        {contestSim && <div style={{ marginTop: 6, padding: '10px 14px', borderRadius: 14, background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.16)', fontSize: 12, color: '#fff' }}>{contestSim.hasEstimate ? `🏆 Симулятор: ${contestSim.predictedPlace} место из 10 · сумма ${contestSim.totalPoints} очков · слабые ${contestSim.weakEvents.join(', ') || '—'} · порядок ${contestSim.recOrder.join(' → ')}` : `🏆 Симулятор: прогноза нет — ${contestSim.noDataNote || 'нет данных по ивентам'}`}</div>}
-        {attemptsBridge && attemptsBridge.rationale.length > 1 && <div style={{ marginTop: 6, padding: '10px 14px', borderRadius: 14, background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.18)', fontSize: 12, color: '#fff' }}>🎯 Попытки: {attemptsBridge.rationale.slice(1, 4).join(' · ')}{attemptsBridge.medley ? ` · Медли (medley) ${attemptsBridge.medley.totalTimeS} сек / лимит ${attemptsBridge.medley.timeCapS} сек` : ''}</div>}
-        {smCauses.length > 0 && <div style={{ marginTop: 8, padding: '10px 14px', borderRadius: 14, background: '#0a1629', border: '1px solid #1f3a5f', fontSize: 12, color: '#fff' }}>🧬 Причины: {smCauses.map((c) => `${c.zone}: ${SM_WEAK_CAUSE_LABELS[c.cause]} (${c.confidence})`).join(' · ')}</div>}
-        {smRankTop.length > 0 && <div style={{ marginTop: 8, padding: '10px 14px', borderRadius: 14, background: 'rgba(94,234,212,0.08)', border: '1px solid rgba(94,234,212,0.18)', fontSize: 12, color: '#5ee' }}>⭐ Топ-коррекция: {smRankTop.map((c) => `${c.name} ${c.protocol.sets}×${c.protocol.reps} @${c.protocol.pct}%`).join(' · ')}</div>}
-        {smSpec && <div style={{ marginTop: 6, padding: '10px 14px', borderRadius: 14, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.18)', fontSize: 12, color: '#fff' }}>📅 Спец-блок: {smSpec.weakPoints.join(', ')} × {smSpec.totalWeeks} нед · {smSpec.weeks[0]?.note || ''} · раскладка по дням ивента</div>}
-        {bicepsWarn.length > 0 && <div style={{ marginTop: 8, padding: '10px 14px', borderRadius: 14, background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.25)', fontSize: 12, color: '#ef4444' }}>🦾 Безопасность: {bicepsWarn.join(' · ')}</div>}
-        {holdDiag && <div style={{ marginTop: 6, padding: '10px 14px', borderRadius: 14, background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.18)', fontSize: 12, color: '#fff' }}>✊ Удержание: {holdDiag.verdict}</div>}
-        {anthroDiag && <div style={{ marginTop: 8, padding: '10px 14px', borderRadius: 14, background: '#0a1629', border: '1px solid #1f3a5f', fontSize: 12, color: '#fff' }}>📏 Антро: {anthroDiag.loadAdvice} {anthroDiag.pickupAdvice}</div>}
-        {logDipDiag && <div style={{ marginTop: 8, padding: '10px 14px', borderRadius: 14, background: logDipDiag.verdict === 'ok' ? 'rgba(34,197,94,0.08)' : 'rgba(245,158,11,0.08)', border: '1px solid #1f3a5f', fontSize: 12, color: logDipDiag.verdict === 'ok' ? '#22c55e' : '#f59e0b' }}>📐 Лог-дип: {logDipDiag.text}{logDipDiag.drivePowerW != null ? ` · drive ~${logDipDiag.drivePowerW}Вт` : ''}</div>}
-        {gripAsymDiag && gripAsymDiag.isAsym && <div style={{ marginTop: 6, padding: '10px 14px', borderRadius: 14, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.22)', fontSize: 12, color: '#fff' }}>⚖️ Асимметрия хвата: {gripAsymDiag.text}</div>}
+        <details className="dl-card sm-details">
+          <summary>📊 Детали расчёта — лимитеры, физика, симулятор, причины</summary>
+          <div className="sm-details__body">
+            {limiterForPhase.length>0 && <div className="dl-callout"><span aria-hidden="true">💡</span><span>Лимитеры для {SM_BIOMECH[smWeakPoints[0] as SMWeakPoint]?.label || smWeakPoints[0]}: {limiterForPhase.map(o => `${o.label} (${o.method.slice(0, 40)}…)`).join(' · ')}</span></div>}
+            {(passportResult.errors.length>0 || passportResult.warnings.length>0) && <div className={`dl-callout ${passportResult.errors.length ? 'dl-callout--danger' : 'dl-callout--warn'}`}>{passportResult.errors.length? `⛔ ${passportResult.errors.join(' · ')}` : `⚠ ${passportResult.warnings.join(' · ')}`}</div>}
+            {enodeCorrected != null && swayCm != null && <div className="dl-callout">Поправка Энода: {swayCm} см → {enodeCorrected} см · скорость йок {VBT_SS_THRESHOLDS.yoke_walk.optimalMin}/{VBT_SS_THRESHOLDS.yoke_walk.stopMin} · камень {VBT_SS_THRESHOLDS.atlas_stone_load.optimalMin}/{VBT_SS_THRESHOLDS.atlas_stone_load.stopMin} м/с</div>}
+            <div className="dl-callout">Осевая: {axialProgress.curM} м / {axialProgress.mrv} м (лимит {axialProgress.pct}%) · {axialQuant.text} · {axialQuant.recipe} · кондиция {state.conditioningFail? 'провалена — санки 10×30 м' : 'в норме — рывки 8×10 сек/50 сек'} · {swayDiag? `качание ${swayDiag.swayCm} см` : 'качание —'}</div>
+            {carryPhys && <div className="dl-callout dl-callout--accent">🚜 Йок-физика (Legg/Hindle): {carryPhys.note}</div>}
+            {stoneMom && <div className="dl-callout dl-callout--warn">🪨 Камень-момент (Harris): {stoneMom.note}</div>}
+            {contestSim && <div className="dl-callout">{contestSim.hasEstimate ? `🏆 Симулятор: ${contestSim.predictedPlace} место из 10 · сумма ${contestSim.totalPoints} очков · слабые ${contestSim.weakEvents.join(', ') || '—'} · порядок ${contestSim.recOrder.join(' → ')}` : `🏆 Симулятор: прогноза нет — ${contestSim.noDataNote || 'нет данных по ивентам'}`}</div>}
+            {attemptsBridge && attemptsBridge.rationale.length > 1 && <div className="dl-callout dl-callout--ok">🎯 Попытки: {attemptsBridge.rationale.slice(1, 4).join(' · ')}{attemptsBridge.medley ? ` · Медли (medley) ${attemptsBridge.medley.totalTimeS} сек / лимит ${attemptsBridge.medley.timeCapS} сек` : ''}</div>}
+            {smCauses.length > 0 && <div className="dl-callout">🧬 Причины: {smCauses.map((c) => `${c.zone}: ${SM_WEAK_CAUSE_LABELS[c.cause]} (${c.confidence})`).join(' · ')}</div>}
+            {smRankTop.length > 0 && <div className="dl-callout dl-callout--accent">⭐ Топ-коррекция: {smRankTop.map((c) => `${c.name} ${c.protocol.sets}×${c.protocol.reps} @${c.protocol.pct}%`).join(' · ')}</div>}
+            {smSpec && <div className="dl-callout">📅 Спец-блок: {smSpec.weakPoints.join(', ')} × {smSpec.totalWeeks} нед · {smSpec.weeks[0]?.note || ''} · раскладка по дням ивента</div>}
+            {bicepsWarn.length > 0 && <div className="dl-callout dl-callout--danger">🦾 Безопасность: {bicepsWarn.join(' · ')}</div>}
+            {holdDiag && <div className="dl-callout dl-callout--ok">✊ Удержание: {holdDiag.verdict}</div>}
+            {anthroDiag && <div className="dl-callout">📏 Антро: {anthroDiag.loadAdvice} {anthroDiag.pickupAdvice}</div>}
+            {logDipDiag && <div className={`dl-callout ${logDipDiag.verdict === 'ok' ? 'dl-callout--ok' : 'dl-callout--warn'}`}>📐 Лог-дип: {logDipDiag.text}{logDipDiag.drivePowerW != null ? ` · drive ~${logDipDiag.drivePowerW}Вт` : ''}</div>}
+            {gripAsymDiag && gripAsymDiag.isAsym && <div className="dl-callout dl-callout--warn">⚖️ Асимметрия хвата: {gripAsymDiag.text}</div>}
           </div>
         </details>
-        {toast && <div style={{ marginTop: 8, padding: '10px 14px', borderRadius: 14, background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.2)', color: '#22c55e', fontSize: 13 }}>{toast}</div>}
-        <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-          <button type="button" onClick={applyMobilityToProfile} style={{ padding: '12px 16px', minHeight:48, borderRadius: 14, background: 'rgba(34,197,94,0.14)', border: '1px solid rgba(34,197,94,0.22)', color: '#22c55e', fontSize: 13, fontWeight:700, cursor: 'pointer' }}>→ Мобильность в профиль</button>
+        {toast && <div className="dl-callout dl-callout--ok sm-toast" role="status">{toast}</div>}
+        <div className="sm-hero-actions">
+          <button type="button" onClick={applyMobilityToProfile} className="dl-btn dl-btn--soft">→ Мобильность в профиль</button>
         </div>
       </div>
 
-      <div style={{ ...CARD, padding: 10 }}>
-        <div style={{ fontSize:15, fontWeight:800, color:'#fff', marginBottom:6, paddingLeft:12, borderLeft:'3px solid #3b82f6', lineHeight:1.35 }}>🧭 Выбор движения и слабые фазы</div>
-        <div data-sm="top-nav" role="tablist" aria-label="Разделы диагностики" style={{ position: 'static', display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-          {TAB_DEFS.map(t => (
-            <button type="button" key={t.id} role="tab" aria-selected={tab === t.id} aria-pressed={tab === t.id} data-sm={`top-tab-${t.id}`} onClick={() => setTab(t.id)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: tab === t.id ? '#3b82f6' : '#1f3a5f', background: tab === t.id ? 'rgba(59,130,246,0.14)' : '#0a1629', color: tab === t.id ? '#3b82f6' : '#fff', cursor: 'pointer', fontSize: 12, fontWeight: tab === t.id ? 600 : 700 }}>
-              {t.icon} {t.label}
-            </button>
-          ))}
-          <button type="button" data-sm="top-apply" onClick={applyToConstructor} aria-label="Применить в Стронг-конструктор" style={{ minHeight: 44, marginLeft: 'auto', padding: '10px 14px', borderRadius: 10, background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', border: 'none', fontWeight: 800, fontSize: 12, cursor: 'pointer', boxShadow: '0 4px 14px rgba(59,130,246,0.3)' }}>→ Применить в Стронг</button>
+      <section className="dl-panel sm-nav-panel" aria-label="Выбор движения и слабые фазы">
+        <div className="dl-panel__head sm-nav-head">
+          <div>
+            <div className="dl-kicker">Рабочие вкладки</div>
+            <h3 className="dl-panel-title">🧭 Выбор движения и слабые фазы</h3>
+          </div>
         </div>
+        <div data-sm="top-nav" role="tablist" aria-label="Разделы диагностики" className="dl-tabs sm-tabs">
+          {TAB_DEFS.map(t => {
+            const activeTab = tab === t.id;
+            return (
+              <button
+                type="button"
+                key={t.id}
+                role="tab"
+                aria-selected={activeTab}
+                aria-pressed={activeTab}
+                data-sm={`top-tab-${t.id}`}
+                onClick={() => setTab(t.id)}
+                className={`dl-tab${activeTab ? ' is-active' : ''}`}
+              >
+                <span aria-hidden="true">{t.icon}</span> {t.label}
+              </button>
+            );
+          })}
+          <button type="button" data-sm="top-apply" onClick={applyToConstructor} aria-label="Применить в Стронг-конструктор" className="dl-btn dl-btn--primary sm-apply" style={{ marginLeft: 'auto' }}>→ Применить в Стронг</button>
+        </div>
+      </section>
+      <div className="dl-panel sm-tab-panel">
 
         {tab==='press' && (
           <div>
-            {smSectionHeader('📥 Замеры', '#3b82f6')}
+            {smSectionHeader('📥 Замеры')}
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6 }}>
               <HubNum label="Лог" unit="кг" value={state.logKg} onChange={v=>setState(s=>({...s, logKg:v}))} placeholder="100" step={2.5} />
               <HubNum label="Аксель" unit="кг" value={state.axleKg} onChange={v=>setState(s=>({...s, axleKg:v}))} placeholder="120" step={2.5} />
               <HubNum label="VBT лог — лучшая" unit="м/с" value={state.vbtLogBest} onChange={v=>setState(s=>({...s, vbtLogBest:v}))} placeholder="0.85" step={0.05} />
               <HubNum label="VBT лог — последняя" unit="м/с" value={state.vbtLogLast} onChange={v=>setState(s=>({...s, vbtLogLast:v}))} placeholder="0.65" step={0.05} />
             </div>
-            {smSectionHeader('🎯 Слабые фазы (4)', '#3b82f6')}
+            {smSectionHeader('🎯 Слабые фазы (4)')}
             <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginBottom:6 }}>
               {PRESS_OPTS.map(o=>{ const on = state.pressWeak.includes(o.id); return (
-                <button type="button" key={o.id} onClick={()=>toggle('pressWeak', o.id)} aria-pressed={on} style={{ flex:'1 1 160px', display:'flex', alignItems:'center', gap:10, padding:'12px 14px', minHeight:56, borderRadius:16, border:'1px solid', borderColor: on ? '#3b82f6' : '#1f3a5f', background: on ? 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))' : '#0a1629', color:'#fff', fontSize:14, fontWeight: on?800:600, cursor:'pointer', textAlign:'left', boxShadow: on ? '0 0 16px rgba(59,130,246,0.35)' : 'none' }}>
-                  <span style={{ width:22, height:22, borderRadius:11, border:'2px solid', borderColor: on ? '#93c5fd' : 'rgba(255,255,255,0.30)', background: on ? '#3b82f6' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, fontWeight:800, color:'#fff', flexShrink:0 }}>{on ? '✓' : ''}</span>
+                <button type="button" key={o.id} onClick={()=>toggle('pressWeak', o.id)} aria-pressed={on} className="dl-card sm-choice">
+                  <span className="sm-choice__dot">{on ? '✓' : ''}</span>
                   <span>{o.label}</span>
                 </button> );})}
             </div>
@@ -1746,7 +1777,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               const bio = smBiomechForWeak(id);
               if (!bio) return null;
               return (
-                <div key={id} style={{ padding:'12px 14px', borderRadius:14, background:'#0a1629', border:'1px solid #1f3a5f', borderLeft:'3px solid #3b82f6', marginBottom:8 }}>
+                <div key={id} className="dl-card sm-bio-card">
                   <div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>{bio.label} <span style={{ color:'#fff', fontWeight:500 }}>· {bio.joint} {bio.angleRangeDeg[0]}-{bio.angleRangeDeg[1]}° · {bio.keyJoint}</span></div>
                   <div style={{ fontSize:12, color:'#fff' }}>{bio.weakMuscles.join(', ')} · {bio.references.join(', ')}</div>
                   <div style={{ fontSize:12, color:'#fff', marginTop:4, lineHeight:1.4 }}>{bio.biomechanicalReason}</div>
@@ -1754,9 +1785,9 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
                 </div>
               );
             })}
-            {state.pressWeak.length > 0 && smSectionHeader('🏋️ Методы с выбором упражнения', '#3b82f6')}
+            {state.pressWeak.length > 0 && smSectionHeader('🏋️ Методы с выбором упражнения')}
             {state.pressWeak.map(id=>{ const bio = smBiomechForWeak(id); if (!bio) return null; return <div key={`pick-${id}`}>{smTop3Block(bio.weakPoint)}</div>; })}
-            {smSectionHeader('⚙️ Вспомогательное и контест', '#3b82f6')}
+            {smSectionHeader('⚙️ Вспомогательное и контест')}
             <div style={{ fontSize:12, color:'#fff', marginTop:6 }}>Ивенты: {Object.keys(EVENT_META).slice(0,4).join(', ')} — {VBT_SS_THRESHOLDS.log_press ? `VBT log ${VBT_SS_THRESHOLDS.log_press.optimalMin}/${VBT_SS_THRESHOLDS.log_press.stopMin} м/с` : ''}</div>
             <details open style={{ marginTop:10, borderRadius:16, background:'#0a1629', border:'1px solid #1f3a5f' }}>
               <summary style={{ padding:'14px', fontSize:14, fontWeight:800, color:'#fff', cursor:'pointer', minHeight:52, display:'flex', alignItems:'center' }}>🏆 Контест пакет</summary>
@@ -1805,7 +1836,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
 
         {tab==='carry' && (
           <div>
-            {smSectionHeader('📥 Замеры', '#3b82f6')}
+            {smSectionHeader('📥 Замеры')}
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6 }}>
               <HubNum label="Йок" unit="кг" value={state.yokeKg} onChange={v=>setState(s=>({...s, yokeKg:v}))} placeholder="300" step={5} />
               <HubNum label="Фермер (на руку)" unit="кг" value={state.farmersKg} onChange={v=>setState(s=>({...s, farmersKg:v}))} placeholder="120" step={2.5} />
@@ -1815,11 +1846,11 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
             </div>
             {swayDiag && <div style={{ fontSize:12, color: '#fff', marginTop:4 }}>{swayDiag.text} · порог 3/5 см · скорость йок {VBT_SS_THRESHOLDS.yoke_walk.optimalMin}/{VBT_SS_THRESHOLDS.yoke_walk.stopMin} м/с</div>}
             {vbtLoss && <div style={{ fontSize:12, color: vbtLoss.exceeded?'#ef4444':'#22c55e', marginTop:4 }}>VBT потеря {vbtLoss.lossPct}% · {vbtLoss.zone} · {vbtLoss.recommendation} · порог 15% carry (MHV-декремент &gt;15% = стоп, PoinT GO)</div>}
-            {smSectionHeader('🎯 Слабые фазы (5)', '#3b82f6')}
+            {smSectionHeader('🎯 Слабые фазы (5)')}
             <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginBottom:6 }}>
               {CARRY_OPTS.map(o=>{ const on = state.carryWeak.includes(o.id); return (
-                <button type="button" key={o.id} onClick={()=>toggle('carryWeak', o.id)} aria-pressed={on} style={{ flex:'1 1 160px', display:'flex', alignItems:'center', gap:10, padding:'12px 14px', minHeight:56, borderRadius:16, border:'1px solid', borderColor: on ? '#3b82f6' : '#1f3a5f', background: on ? 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))' : '#0a1629', color:'#fff', fontSize:14, fontWeight: on?800:600, cursor:'pointer', textAlign:'left', boxShadow: on ? '0 0 16px rgba(59,130,246,0.35)' : 'none' }}>
-                  <span style={{ width:22, height:22, borderRadius:11, border:'2px solid', borderColor: on ? '#93c5fd' : 'rgba(255,255,255,0.30)', background: on ? '#3b82f6' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, fontWeight:800, color:'#fff', flexShrink:0 }}>{on ? '✓' : ''}</span>
+                <button type="button" key={o.id} onClick={()=>toggle('carryWeak', o.id)} aria-pressed={on} className="dl-card sm-choice">
+                  <span className="sm-choice__dot">{on ? '✓' : ''}</span>
                   <span>{o.label}</span>
                 </button> );})}
             </div>
@@ -1827,16 +1858,16 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               const bio = smBiomechForWeak(id);
               if (!bio) return null;
               return (
-                <div key={id} style={{ padding:'12px 14px', borderRadius:14, background:'#0a1629', border:'1px solid #1f3a5f', borderLeft:'3px solid #3b82f6', marginBottom:8 }}>
+                <div key={id} className="dl-card sm-bio-card">
                   <div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>{bio.label} <span style={{ color:'#fff', fontWeight:500 }}>· {bio.angleRangeDeg.join('-')}°</span></div>
                   <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>{bio.biomechanicalReason}</div>
                   <div style={{ fontSize:13, color:'#5ee' }}>{bio.corrections.join(' · ')}</div>
                 </div>
               );
             })}
-            {state.carryWeak.length > 0 && smSectionHeader('🏋️ Методы с выбором упражнения', '#3b82f6')}
+            {state.carryWeak.length > 0 && smSectionHeader('🏋️ Методы с выбором упражнения')}
             {state.carryWeak.map(id=>{ const bio = smBiomechForWeak(id); if (!bio) return null; return <div key={`pick-${id}`}>{smTop3Block(bio.weakPoint)}</div>; })}
-            {smSectionHeader('⚙️ Вспомогательное — локомоция, хват, разворот', '#3b82f6')}
+            {smSectionHeader('⚙️ Вспомогательное — локомоция, хват, разворот')}
             {carryPhys ? <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>Физика: {carryPhys.note}{carryPhys.rateLimited ? ' · разгон 0–5м частотой, дальше крейсер коротким шагом' : ''}</div> : <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>Физика йока: введи вес тела (вкладка Жим) + йок, кг → скорость/шаг/темп/оценка</div>}
             {farmersClass && <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>Фермер-класс: {farmersClass} (на руку, {athleteSex === 'female' ? 'Ж' : 'М'} нормы FitnessVolt)</div>}
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, marginTop:6 }}>
@@ -1881,7 +1912,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
 
         {tab==='load' && (
           <div>
-            {smSectionHeader('📥 Замеры', '#3b82f6')}
+            {smSectionHeader('📥 Замеры')}
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6 }}>
               <HubNum label="Камень" unit="кг" value={state.stoneKg} onChange={v=>setState(s=>({...s, stoneKg:v}))} placeholder="140" step={2.5} />
               <HubNum label="Качание камня (Sway)" unit="см" value={state.swayCm} onChange={v=>setState(s=>({...s, swayCm:v}))} placeholder="2.0" step={0.5} />
@@ -1890,11 +1921,11 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
             </div>
             <div style={{ fontSize:12, color:'#fff', marginTop:6 }}>Контест пресеты: {Object.values(CONTEST_PRESETS as any).slice(0,3).map((c:any)=>c.name).join(', ')} · stone VBT {VBT_SS_THRESHOLDS.atlas_stone_load.optimalMin}/{VBT_SS_THRESHOLDS.atlas_stone_load.stopMin} м/с · платформа {state.platformHeightCm || '—'}см</div>
             <div style={{ fontSize:12, color: '#fff', marginTop:4 }}>{state.tackyUsed ? '✓ Смола (tacky) учтена — руки не сгибать' : '⚠ Без смолы — риск сгибания рук + разрыв бицепса'}</div>
-            {smSectionHeader('🎯 Слабые фазы (3)', '#3b82f6')}
+            {smSectionHeader('🎯 Слабые фазы (3)')}
             <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginBottom:6 }}>
               {LOAD_OPTS.map(o=>{ const on = state.loadWeak.includes(o.id); return (
-                <button type="button" key={o.id} onClick={()=>toggle('loadWeak', o.id)} aria-pressed={on} style={{ flex:'1 1 160px', display:'flex', alignItems:'center', gap:10, padding:'12px 14px', minHeight:56, borderRadius:16, border:'1px solid', borderColor: on ? '#3b82f6' : '#1f3a5f', background: on ? 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))' : '#0a1629', color:'#fff', fontSize:14, fontWeight: on?800:600, cursor:'pointer', textAlign:'left', boxShadow: on ? '0 0 16px rgba(59,130,246,0.35)' : 'none' }}>
-                  <span style={{ width:22, height:22, borderRadius:11, border:'2px solid', borderColor: on ? '#93c5fd' : 'rgba(255,255,255,0.30)', background: on ? '#3b82f6' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, fontWeight:800, color:'#fff', flexShrink:0 }}>{on ? '✓' : ''}</span>
+                <button type="button" key={o.id} onClick={()=>toggle('loadWeak', o.id)} aria-pressed={on} className="dl-card sm-choice">
+                  <span className="sm-choice__dot">{on ? '✓' : ''}</span>
                   <span>{o.label}</span>
                 </button> );})}
             </div>
@@ -1902,16 +1933,16 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               const bio = smBiomechForWeak(id);
               if (!bio) return null;
               return (
-                <div key={id} style={{ padding:'12px 14px', borderRadius:14, background:'#0a1629', border:'1px solid #1f3a5f', borderLeft:'3px solid #3b82f6', marginBottom:8 }}>
+                <div key={id} className="dl-card sm-bio-card">
                   <div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>{bio.label}</div>
                   <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>{bio.biomechanicalReason}</div>
                   <div style={{ fontSize:13, color:'#5ee' }}>{bio.corrections.join(' · ')} · {bio.loadCues}</div>
                 </div>
               );
             })}
-            {state.loadWeak.length > 0 && smSectionHeader('🏋️ Методы с выбором упражнения', '#3b82f6')}
+            {state.loadWeak.length > 0 && smSectionHeader('🏋️ Методы с выбором упражнения')}
             {state.loadWeak.map(id=>{ const bio = smBiomechForWeak(id); if (!bio) return null; return <div key={`pick-${id}`}>{smTop3Block(bio.weakPoint)}</div>; })}
-            {smSectionHeader('⚙️ Вспомогательное — фазы камня и тайр', '#3b82f6')}
+            {smSectionHeader('⚙️ Вспомогательное — фазы камня и тайр')}
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, marginTop:6 }}>
               <HubNum label="Рабочий % от макса" unit="%" value={state.workPct} onChange={v=>setState(s=>({...s, workPct:v}))} placeholder="90" step={1} />
               <HubNum label="Камень хват" unit="сек" value={state.stoneGripS} onChange={v=>setState(s=>({...s, stoneGripS:v}))} placeholder="1.2" step={0.1} />
@@ -1941,7 +1972,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
 
         {tab==='grip' && (
           <div>
-            {smSectionHeader('📥 Замеры', '#3b82f6')}
+            {smSectionHeader('📥 Замеры')}
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6 }}>
               <HubNum label="Опора · Support (фермер)" unit="сек" value={state.gripHoldSec} onChange={v=>setState(s=>({...s, gripHoldSec:v}))} placeholder="60" step={5} />
               <HubNum label="Щипок · Pinch" unit="сек" value={state.pinchHoldSec} onChange={v=>setState(s=>({...s, pinchHoldSec:v}))} placeholder="20" step={1} />
@@ -1958,26 +1989,26 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               <HubPopupSelect label="Толстый гриф · FatGrip, мм" value={state.fatGripMm} onChange={v=>setState(s=>({...s, fatGripMm:v}))} options={[{ id:'38', label:'38', desc:'стандарт' }, { id:'50', label:'50', desc:'аксель' }, { id:'60', label:'60', desc:'толстый' }]} />
             </div>
             <div style={{ display:'flex', gap:6, marginTop:6 }}>
-              <button type="button" onClick={handleSaveGripProfile} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>💾 Профиль хвата</button>
+              <button type="button" onClick={handleSaveGripProfile} className="dl-btn dl-btn--primary sm-snapshot-btn">💾 Профиль хвата</button>
               <span style={{ fontSize:12, color:'#fff', alignSelf:'center' }}>Опора/щипок/сдавливание — раздельно</span>
             </div>
             {holdDiag && <div style={{ fontSize:12, color: '#fff', marginTop:4 }}>{holdDiag.verdict} · {holdDiag.details.join(' · ')}</div>}
-            {smSectionHeader('🎯 Слабые фазы (4)', '#3b82f6')}
+            {smSectionHeader('🎯 Слабые фазы (4)')}
             <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginBottom:6 }}>
               {GRIP_OPTS.map(o=>{ const on = state.gripWeak.includes(o.id); return (
-                <button type="button" key={o.id} onClick={()=>toggle('gripWeak', o.id)} aria-pressed={on} style={{ flex:'1 1 160px', display:'flex', alignItems:'center', gap:10, padding:'12px 14px', minHeight:56, borderRadius:16, border:'1px solid', borderColor: on ? '#3b82f6' : '#1f3a5f', background: on ? 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(168,85,247,0.08))' : '#0a1629', color:'#fff', fontSize:14, fontWeight: on?800:600, cursor:'pointer', textAlign:'left', boxShadow: on ? '0 0 16px rgba(59,130,246,0.35)' : 'none' }}>
-                  <span style={{ width:22, height:22, borderRadius:11, border:'2px solid', borderColor: on ? '#93c5fd' : 'rgba(255,255,255,0.30)', background: on ? '#3b82f6' : 'transparent', display:'flex', alignItems:'center', justifyContent:'center', fontSize:13, fontWeight:800, color:'#fff', flexShrink:0 }}>{on ? '✓' : ''}</span>
+                <button type="button" key={o.id} onClick={()=>toggle('gripWeak', o.id)} aria-pressed={on} className="dl-card sm-choice">
+                  <span className="sm-choice__dot">{on ? '✓' : ''}</span>
                   <span>{o.label}</span>
                 </button> );})}
             </div>
             {weakPoints.filter(id=>{ const b = smBiomechForWeak(id); return b && ['grip_support','core_brace','conditioning','farmers_grip'].includes(b.weakPoint); }).map(id=>{
               const bio = smBiomechForWeak(id);
               if (!bio) return null;
-              return <div key={id} style={{ padding:'12px 14px', borderRadius:14, background:'#0a1629', border:'1px solid #1f3a5f', borderLeft:'3px solid #3b82f6', marginBottom:8 }}><div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>{bio.label}</div><div style={{ fontSize:12, color:'#fff' }}>{bio.biomechanicalReason}</div><div style={{ fontSize:13, color:'#5ee' }}>{bio.corrections.join(' · ')}</div></div>;
+              return <div key={id} className="dl-card sm-bio-card"><div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>{bio.label}</div><div style={{ fontSize:12, color:'#fff' }}>{bio.biomechanicalReason}</div><div style={{ fontSize:13, color:'#5ee' }}>{bio.corrections.join(' · ')}</div></div>;
             })}
-            {weakPoints.some(id=>{ const b = smBiomechForWeak(id); return b && ['grip_support','core_brace','conditioning','farmers_grip'].includes(b.weakPoint); }) && smSectionHeader('🏋️ Методы с выбором упражнения', '#3b82f6')}
+            {weakPoints.some(id=>{ const b = smBiomechForWeak(id); return b && ['grip_support','core_brace','conditioning','farmers_grip'].includes(b.weakPoint); }) && smSectionHeader('🏋️ Методы с выбором упражнения')}
             {weakPoints.map(id=>{ const bio = smBiomechForWeak(id); if (!bio || !['grip_support','core_brace','conditioning','farmers_grip'].includes(bio.weakPoint)) return null; return <div key={`pick-${id}`}>{smTop3Block(bio.weakPoint)}</div>; })}
-            {smSectionHeader('⚙️ Вспомогательное — диагностика хвата, бицепс, геркулес', '#3b82f6')}
+            {smSectionHeader('⚙️ Вспомогательное — диагностика хвата, бицепс, геркулес')}
             <div style={{ fontSize:12, color: '#fff', marginTop:4 }}>Хват: провалы {gripFails}/3 (калибровка {gripFailsCal}/3) {gripFails>=2?'— профилактика: молот 3×12 + щипок 2×15': '— норма'} · осевая {axialOverload?'перегруз — чемодан 2×20 м': 'в норме'} · {axialQuant.text}</div>
             <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>Бюджет McGill: {axialQuant.breakdown.join(' · ')}</div>
             <div style={{ fontSize:12, color:'#fff', marginTop:6 }}>Нагрузка (ACWR) {acwr? `${acwr.ratio.toFixed(2)}` : '—'} · кондиция: рывки 8×10 сек/50 сек</div>
@@ -2007,7 +2038,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
 
         {tab==='mobility' && (
           <div>
-            <div style={{ fontSize:15, fontWeight:800, color:'#fff', marginBottom:6, paddingLeft:12, borderLeft:'3px solid #3b82f6', lineHeight:1.35 }}>Подвижность — присед над головой (OHS) 6 + асимметрия + качание</div>
+            <div className="dl-section-title sm-tab-heading">Подвижность — присед над головой (OHS) 6 + асимметрия + качание</div>
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6, marginBottom:8 }}>
                             <HubToggle checked={state.ohsHeelsFlat} onChange={v=>setState(s=>({...s, ohsHeelsFlat:v}))} label="Пятки плоско" />
               <HubToggle checked={!state.ohsKneeValgus} onChange={v=>setState(s=>({...s, ohsKneeValgus:!v}))} label="Колени без вальгуса" />
@@ -2023,11 +2054,11 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               {ohs.failed >= 2 && (
                 <div data-sm="corr-mobility" style={{ marginTop:8, padding:'12px 14px', borderRadius:14, background:'rgba(59,130,246,0.08)', border:'1px solid rgba(59,130,246,0.18)' }}>
                   <div style={{ fontSize:13, fontWeight:800, color:'#fff' }}>🛠️ OHS {ohs.failed}/6 → сначала мобильность (щадящие дозы −5%): {(smWeakPoints as string[]).filter((wp) => (smCauseByPhase as Record<string, string>)[wp] === 'mobility').join(', ') || 'yoke_pickup, stone_lap, log_clean'} · пауза-присед / фронт-присед с паузой / перекат + RDL</div>
-                  <button type="button" onClick={() => setTab('correction')} style={{ marginTop:8, padding:'12px 16px', minHeight:48, borderRadius:14, background:'rgba(255,255,255,0.05)', border:'1px solid #1f3a5f', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer' }}>→ Открыть Коррекцию</button>
+                  <button type="button" onClick={() => setTab('correction')} className="dl-btn dl-btn--soft sm-correction-link" style={{ marginTop: 8 }}>→ Открыть Коррекцию</button>
                 </div>
               )}
               <div style={{ display:'flex', gap:6, marginTop:6, alignItems:'center' }}>
-                <button type="button" onClick={handleSaveOHSSnap} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>📸 Снапшот приседа (OHS)</button>
+                <button type="button" onClick={handleSaveOHSSnap} className="dl-btn dl-btn--primary sm-snapshot-btn">📸 Снапшот приседа (OHS)</button>
                 <span style={{ fontSize:12, color:'#fff' }}>{smOhsTrend && smOhsTrend.n >= 2 ? `тренд ${smOhsTrend.delta >= 0 ? '+' : ''}${smOhsTrend.delta} за ${smOhsTrend.n} зам.` : `история ${smOhsHist.length}/10`}</span>
               </div>
               <div style={{ fontSize:12, color:'#fff', marginTop:4 }}>⚖️ Пол атлета: {athleteSexLabel(athleteSex)}{athleteSex ? ' — нормы камня/йока по полу' : ' — укажи пол во вкладке Видео или в профиле'}</div>
@@ -2068,11 +2099,11 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               <div style={{ marginTop:8, padding:'12px 14px', borderRadius:14, background: asymmetry.isCrit?'rgba(239,68,68,0.08)': asymmetry.isAsym?'rgba(245,158,11,0.08)':'rgba(34,197,94,0.08)', border:`1px solid ${asymmetry.isCrit?'rgba(239,68,68,0.2)': asymmetry.isAsym?'rgba(245,158,11,0.2)':'rgba(34,197,94,0.2)'}` }}>
                 <div style={{ fontSize:14, fontWeight:800, color: asymmetry.isCrit?'#ef4444': asymmetry.isAsym?'#f59e0b':'#22c55e' }}>Асимметрия {asymmetry.diff}% {asymmetry.isCrit?'КРИТ ≥12%': asymmetry.isAsym?'ВНИМАНИЕ ≥7%':'— норма <7%'} {asymmetry.isAsym? `→ слабее ${asymmetry.weaker === 'left' ? 'слева' : 'справа'}`:''}</div>
                 <div style={{ fontSize:12, color:'#fff' }}>Пороги 7/12% — предиктор distal biceps tear (Heazlewood). {gripAsymDiag ? gripAsymDiag.text : ''}</div>
-                <button type="button" onClick={handleSaveGripSnap} style={{ marginTop:8, padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>📸 Снапшот хвата (лев/прав)</button>
+                <button type="button" onClick={handleSaveGripSnap} className="dl-btn dl-btn--primary sm-snapshot-btn" style={{ marginTop: 8 }}>📸 Снапшот хвата (лев/прав)</button>
                 {asymmetry.isAsym && (
                   <div data-sm="corr-split" style={{ marginTop:8, padding:'12px 14px', borderRadius:14, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.22)' }}>
                     <div style={{ fontSize:13, fontWeight:800, color:'#fff' }}>🛠️ Слабее {asymmetry.weaker === 'left' ? 'слева' : 'справа'} → односторонняя добивка +1 сет (15–25%): farmers_grip → вис + молоток · grip_support → pinch block + axle hold</div>
-                    <button type="button" onClick={() => setTab('correction')} style={{ marginTop:8, padding:'12px 16px', minHeight:48, borderRadius:14, background:'rgba(255,255,255,0.05)', border:'1px solid #1f3a5f', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer' }}>→ Открыть Коррекцию</button>
+                    <button type="button" onClick={() => setTab('correction')} className="dl-btn dl-btn--soft sm-correction-link" style={{ marginTop: 8 }}>→ Открыть Коррекцию</button>
                   </div>
                 )}
               </div>
@@ -2092,7 +2123,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
 
         {tab==='video' && (
           <div>
-            <div style={{ fontSize:15, fontWeight:800, color:'#fff', marginBottom:6, paddingLeft:12, borderLeft:'3px solid #3b82f6', lineHeight:1.35 }}>Траектория и углы: качание (Sway) + скорость переноски</div>
+            <div className="dl-section-title sm-tab-heading">Траектория и углы: качание (Sway) + скорость переноски</div>
             <div style={{ fontSize:12, color:'#fff', marginBottom:6 }}>Полевая методика: телефон сбоку 30 кадров/с, петля по горизонтали = качание. Скорость переноски: скорость ходьбы, м/с. Значения вносятся вручную; гониометр и разбор углов — ниже.</div>
             <div style={{ fontSize:12, color:'#fff', background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.10)', borderRadius:12, padding:'10px 12px', marginBottom:6 }}>Импорт Kinovea CSV убран 2026-09-27 — новых треков из CSV не будет. Всё остальное (качание, скорость, Энод, углы суставов, калибровка скорость-нагрузка, прогресс) работает как раньше.</div>
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px, 1fr))', gap:6, marginTop:6 }}>
@@ -2105,7 +2136,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
             {smMetricTops.length > 0 && (
               <div data-sm="corr-video" style={{ marginTop:6, padding:'12px 14px', borderRadius:14, background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.22)' }}>
                 <div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>🛠️ Замер → коррекция: {smMetricTops.map((t) => `${t.tag} → ${t.name} ${t.dose}`).join(' · ')}</div>
-                <button type="button" onClick={() => setTab('correction')} style={{ marginTop:8, padding:'12px 16px', minHeight:48, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer' }}>→ Открыть Коррекцию</button>
+                <button type="button" onClick={() => setTab('correction')} className="dl-btn dl-btn--primary sm-correction-link" style={{ marginTop: 8 }}>→ Открыть Коррекцию</button>
               </div>
             )}
             <div style={{ marginTop:6, padding:'12px 12px', borderRadius:14, background:'rgba(59,130,246,0.07)', border:'1px solid rgba(59,130,246,0.16)', fontSize:12, color:'#fff' }}>VBT зоны: yoke {VBT_SS_THRESHOLDS.yoke_walk.optimalMin}-{VBT_SS_THRESHOLDS.yoke_walk.stopMin} · farmers {VBT_SS_THRESHOLDS.farmers_walk_heavy.optimalMin}/{VBT_SS_THRESHOLDS.farmers_walk_heavy.stopMin} · stone {VBT_SS_THRESHOLDS.atlas_stone_load.optimalMin}/{VBT_SS_THRESHOLDS.atlas_stone_load.stopMin} · log {VBT_SS_THRESHOLDS.log_press.optimalMin}/{VBT_SS_THRESHOLDS.log_press.stopMin} м/с</div>
@@ -2142,8 +2173,8 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
                 <HubPopupSelect label="Снаряд (углы)" value={state.poseLift} onChange={v=>setState(s=>({...s, poseLift:v}))} options={[{ id:'yoke_walk', label:'Йок (Yoke)' }, { id:'farmers_walk', label:'Фермер (Farmers)' }, { id:'log_press', label:'Лог (Log)' }]} />
                 <HubPopupSelect label="Пол" value={state.poseSex} onChange={v=>setState(s=>({...s, poseSex:v as '' | 'male' | 'female'}))} options={[{ id:'', label:'Не указан' }, { id:'male', label:'Мужской' }, { id:'female', label:'Женский' }]} />
                 <div style={{ display:'flex', alignItems:'flex-end', gap:6, flexWrap:'wrap' }}>
-                  <button type="button" onClick={handlePoseParse} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>🦿 Разобрать углы</button>
-                  <button type="button" onClick={handleAutoAngles} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'rgba(255,255,255,0.05)', border:'1px solid #1f3a5f', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer' }}>📐 Авто-углы (ROM)</button>
+                  <button type="button" onClick={handlePoseParse} className="dl-btn dl-btn--primary sm-snapshot-btn">🦿 Разобрать углы</button>
+                  <button type="button" onClick={handleAutoAngles} className="dl-btn">📐 Авто-углы (ROM)</button>
                 </div>
               </div>
               <textarea value={state.poseCsv} onChange={e=>setState(s=>({...s, poseCsv:e.target.value}))} placeholder={'время,таз,колено,голеностоп,плечо\n0.00,24,8,90,170\n0.03,20,25,88,172'} style={{ width:'100%', height:64, marginTop:6, background:'#0a1629', color:'#fff', border:'1px solid #1f3a5f', borderRadius:14, padding:'12px 16px', fontSize:13, fontFamily:'monospace' }} />
@@ -2162,7 +2193,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
                 <HubNum label="Скорость 90%" unit="м/с" value={state.lvp90} onChange={v=>setState(s=>({...s, lvp90:v}))} placeholder="1.10" step={0.05} />
               </div>
               <div style={{ display:'flex', gap:6, marginTop:6, alignItems:'center' }}>
-                <button type="button" onClick={handleLvpFit} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(10,132,255,0.35), inset 0 1px 0 rgba(255,255,255,0.25)' }}>📈 Fit LVP</button>
+                <button type="button" onClick={handleLvpFit} className="dl-btn dl-btn--primary sm-snapshot-btn">📈 Fit LVP</button>
                 <span style={{ fontSize:12, color:'#fff' }}>{state.lvpResult || (smLvpStored ? `сохранён r² ${smLvpStored.r2}${smLvpStored.valid ? ' ✓' : ' ⚠'}` : 'рампа 50/65/75/90 → r²≥0.85')}</span>
               </div>
               </div>
@@ -2178,7 +2209,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
                 <HubNum label="Вес тела" unit="кг" value={state.progBw} onChange={v=>setState(s=>({...s, progBw:v}))} placeholder="105" step={1} />
               </div>
               <div style={{ display:'flex', gap:6, marginTop:6, alignItems:'center' }}>
-                <button type="button" onClick={handleSaveProgress} style={{ padding:'13px 20px', minHeight:52, borderRadius:14, background:'linear-gradient(135deg,#3b82f6,#a855f7)', border:'none', color:'#fff', fontSize:14, fontWeight:800, cursor:'pointer', boxShadow:'0 6px 20px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>💾 Снапшот прогресса</button>
+                <button type="button" onClick={handleSaveProgress} className="dl-btn dl-btn--primary sm-snapshot-btn">💾 Снапшот прогресса</button>
                 <span style={{ fontSize:12, color:'#fff' }}>{smTrend ? `n=${smTrend.n} Δscore ${smTrend.scoreDelta} · best ${smTrend.bestScore} (${smTrend.bestDate})` : `история ${smProgressHist.length}/60`}</span>
               </div>
               </div>
@@ -2192,7 +2223,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
 
         {tab==='correction' && (
           <div data-sm="corr-tab">
-            <div style={{ fontSize:15, fontWeight:800, color:'#fff', marginBottom:6, paddingLeft:12, borderLeft:'3px solid #3b82f6', lineHeight:1.35 }}>🛠️ Коррекция движений — выбор движения → причина → методы с выбором упражнений</div>
+            <div className="dl-section-title sm-tab-heading">🛠️ Коррекция движений — выбор движения → причина → методы с выбором упражнений</div>
             <div data-sm="corr-filters" style={{ padding:'10px 12px', borderRadius:14, background:'#0a1629', border:'1px solid #1f3a5f', marginBottom:8 }}>
               <div style={{ fontSize:12, fontWeight:800, color:'#fff', marginBottom:6 }}>🎚️ Подбор: уровень · зал · усталость{(state.corrLevel || state.corrEquipment.length || state.corrFatigue) ? '' : ' · без фильтров'}</div>
               <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginBottom:6 }}>
@@ -2225,7 +2256,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               const cause = (smCauseByPhase as Record<string, string>)[wp as string];
               const tops = (smCorrTops as Record<string, ReturnType<typeof correctivesForSMWeakPoint>>)[wp as string] || [];
               return (
-                <div key={wp as string} data-sm="corr-card" style={{ padding:'12px 14px', borderRadius:14, background:'#0a1629', border:'1px solid #1f3a5f', borderLeft:'3px solid #3b82f6', marginBottom:8 }}>
+                <div key={wp as string} data-sm="corr-card" className="dl-card sm-bio-card">
                   <div style={{ fontSize:14, fontWeight:800, color:'#fff' }}>{SM_WEAKPOINT_LABELS[wp as SMWeakPoint] || String(wp)} <span style={{ color:'#3b82f6', fontWeight:600 }}>· {cause ? `причина: ${SM_WEAK_CAUSE_LABELS[cause as keyof typeof SM_WEAK_CAUSE_LABELS] || cause}` : 'причина: техника (данных мало)'}</span></div>
                   {tops.length === 0 && (
                     <div data-sm="corr-empty-phase" style={{ fontSize:12, color:'#fff', marginTop:8, padding:'8px 10px', borderRadius:10, background:'rgba(245,158,11,0.07)', border:'1px solid rgba(59,130,246,0.20)' }}>Под фильтры (зал/уровень) ничего не подошло — ослабь фильтры выше.</div>
@@ -2277,39 +2308,39 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               </div>
             )}
             {smWeakPoints.length > 0 && (
-              <button type="button" data-sm="corr-apply" onClick={applyToConstructor} style={{ width:'100%', padding:'16px 20px', minHeight:56, borderRadius:16, background:'linear-gradient(135deg,#3b82f6,#a855f7)', color:'#fff', border:'none', fontWeight:800, fontSize:16, cursor:'pointer', boxShadow:'0 8px 24px rgba(59,130,246,0.30), inset 0 1px 0 rgba(255,255,255,0.25)' }}>💉 Коррекцию в Стронг ({smCorrSession.length} упр.{Object.keys(smPrefCorr).length ? ` · ⭐ ${Object.keys(smPrefCorr).length}` : ''})</button>
+              <button type="button" data-sm="corr-apply" onClick={applyToConstructor} className="dl-btn dl-btn--primary dl-btn--block sm-corr-apply">💉 Коррекцию в Стронг ({smCorrSession.length} упр.{Object.keys(smPrefCorr).length ? ` · ⭐ ${Object.keys(smPrefCorr).length}` : ''})</button>
             )}
           </div>
         )}
       </div>
 
-      <div style={{ ...CARD, padding: 10, background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.16)' }}>
-        <div style={{ fontSize:15, fontWeight:800, color:'#fff', marginBottom:6 }}>📋 Итог и применение</div>
+      <div className="dl-panel sm-summary-panel">
+        <div className="dl-section-title sm-summary-title">📋 Итог и применение</div>
         {smAudit && (
-          <div data-sm="sm-plan-audit" style={{ padding:'10px 12px', borderRadius:14, background:'#0a1629', border:'1px solid #1f3a5f', marginBottom:6 }}>
+          <div data-sm="sm-plan-audit" className="dl-card sm-audit">
             <div style={{ fontSize:13, fontWeight:800, color:'#fff' }}>
               📋 Аудит плана: {smAudit.hasPlan ? `покрытие фаз ${smAudit.coveredCount}/${SM_ALL_PHASES.length} · сетов ${smAudit.totalSets} · раб. недель ${smAudit.workWeeks}` : 'план стронга не собран — собери в Стронг-конструкторе'}
             </div>
             {smAudit.hasPlan && (
               <div data-sm="sm-coverage" style={{ display:'flex', gap:4, flexWrap:'wrap', marginTop:6 }}>
                 {SM_ALL_PHASES.map(ph => { const c = smAudit.byPhase[ph]; const worst = smAudit.worstPhase === ph; return (
-                  <span key={ph} title={`${SM_WEAKPOINT_LABELS[ph]} — ${ruCount(c.sets, RU_SETS)}`} data-covered={c.covered?'true':'false'} data-worst={worst?'true':'false'} style={{ fontSize:10, padding:'4px 8px', borderRadius:12, background: worst?'rgba(239,68,68,0.12)': c.covered?'rgba(34,197,94,0.10)':'#0a1629', border:`1px solid ${worst?'rgba(239,68,68,0.35)': c.covered?'rgba(34,197,94,0.25)':'#1f3a5f'}`, color: worst?'#ef4444': c.covered?'#22c55e':'#fff' }}>{SM_PHASE_SHORT[ph] || ph} {c.sets}</span>
+                  <span key={ph} title={`${SM_WEAKPOINT_LABELS[ph]} — ${ruCount(c.sets, RU_SETS)}`} data-covered={c.covered?'true':'false'} data-worst={worst?'true':'false'} className="sm-cov">{SM_PHASE_SHORT[ph] || ph} {c.sets}</span>
                 ); })}
               </div>
             )}
             {smAudit.hasPlan && smAudit.worstPhase && (
-              <button type="button" data-sm="sm-worst" onClick={selectSmWorstPhase} style={{ marginTop:6, minHeight:44, padding:'8px 12px', borderRadius:10, background:'rgba(59,130,246,0.14)', border:'1px solid #1f3a5f', color:'#60a5fa', fontSize:12, fontWeight:800, cursor:'pointer' }}>🎯 Худшая фаза: {SM_WEAKPOINT_LABELS[smAudit.worstPhase]} ({ruCount(smAudit.byPhase[smAudit.worstPhase].sets, RU_SETS)}) → разобрать</button>
+              <button type="button" data-sm="sm-worst" onClick={selectSmWorstPhase} className="dl-btn dl-btn--soft sm-worst-btn">🎯 Худшая фаза: {SM_WEAKPOINT_LABELS[smAudit.worstPhase]} ({ruCount(smAudit.byPhase[smAudit.worstPhase].sets, RU_SETS)}) → разобрать</button>
             )}
             <div style={{ display:'flex', gap:6, marginTop:6, flexWrap:'wrap' }}>
-              <button type="button" data-sm="sm-inject" onClick={handleInjectSM} style={{ flex:'1 1 180px', minHeight:48, padding:'10px 14px', borderRadius:12, background:'linear-gradient(135deg,#3b82f6,#a855f7)', color:'#fff', border:'none', fontWeight:800, fontSize:13, cursor:'pointer' }}>💉 Вставить коррекции в план ({smWeakPoints.length})</button>
-              {hasInjectPrev && <button type="button" data-sm="sm-rollback" onClick={handleRollbackSM} style={{ minHeight:48, padding:'10px 14px', borderRadius:12, background:'rgba(255,255,255,0.05)', border:'1px solid #1f3a5f', color:'#fff', fontWeight:800, fontSize:13, cursor:'pointer' }}>↩ Откат</button>}
+              <button type="button" data-sm="sm-inject" onClick={handleInjectSM} className="dl-btn dl-btn--primary sm-inject-btn" style={{ flex: '1 1 180px' }}>💉 Вставить коррекции в план ({smWeakPoints.length})</button>
+              {hasInjectPrev && <button type="button" data-sm="sm-rollback" onClick={handleRollbackSM} className="dl-btn sm-rollback-btn">↩ Откат</button>}
             </div>
-            {smInjectMsg && <div data-sm="sm-inject-msg" style={{ marginTop:6, fontSize:12, color: smInjectMsg.startsWith('✓') || smInjectMsg.startsWith('↩') ? '#22c55e' : '#f59e0b' }}>{smInjectMsg}</div>}
+            {smInjectMsg && <div data-sm="sm-inject-msg" className={`sm-inject-msg ${smInjectMsg.startsWith('✓') || smInjectMsg.startsWith('↩') ? 'is-ok' : 'is-warn'}`}>{smInjectMsg}</div>}
           </div>
         )}
         {/* ROUND-10: превью моста — что уедет в конструктор (паритет с ТА/арм/армлифтингом) */}
-        <div style={{ marginBottom:6, padding:'8px 10px', borderRadius:10, background:'rgba(96,165,250,0.06)', border:'1px solid rgba(96,165,250,0.18)', fontSize:11, lineHeight:1.5 }} data-sm="bridge-preview">
-          <b style={{ color:'#60a5fa' }}>📦 Что уедет в конструктор</b>
+        <div className="dl-card sm-bridge-preview" data-sm="bridge-preview">
+          <b>📦 Что уедет в конструктор</b>
           {(() => {
             try {
               const lines: string[] = [];
@@ -2349,14 +2380,14 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
               if (causes.length) lines.push(`Причины: ${causes.map(([k, v]) => `${SM_PHASE_SHORT[k] || k}: ${v}`).join(', ')}`);
               if (state.corrEquipment.length) lines.push(`Зал (приоритет приёмника): ${state.corrEquipment.join(', ')} · уровень ${smCorrFilter.level}`);
               if (asymmetry?.isAsym) lines.push(`Асимметрия ${asymmetry.diff}% — слабая сторона: ${asymmetry.weaker} (унилатеральная добивка)`);
-              if (!lines.length) return <div style={{ color:'#fff' }} data-sm="bridge-empty">Нечего отправлять — нет слабых фаз/причин (баланс).</div>;
-              return <div style={{ color:'#fff' }}>{lines.map((l, i) => <div key={i}>{l}</div>)}</div>;
+              if (!lines.length) return <div className="sm-bridge-lines" data-sm="bridge-empty">Нечего отправлять — нет слабых фаз/причин (баланс).</div>;
+              return <div className="sm-bridge-lines">{lines.map((l, i) => <div key={i}>{l}</div>)}</div>;
             } catch { return null; }
           })()}
         </div>
-        <details style={{ marginBottom:6, borderRadius:14, background:'#0a1629', border:'1px solid #1f3a5f' }}>
-          <summary style={{ padding:'12px 14px', fontSize:13, fontWeight:800, color:'#fff', cursor:'pointer', minHeight:48, display:'flex', alignItems:'center' }}>Сводка расчёта — находки, ранжир, спец-блок</summary>
-          <div style={{ padding:'0 12px 12px', display:'flex', flexDirection:'column', gap:6 }}>
+        <details className="dl-card sm-details sm-summary-details">
+          <summary>Сводка расчёта — находки, ранжир, спец-блок</summary>
+          <div className="sm-details__body sm-summary-details__body">
         <div style={{ fontSize:12, color:'#fff' }}>Находки: {scoring.findings.map(f=>f.text).join(' · ') || '—'}</div>
         {scoring.floors.length>0 && <div style={{ fontSize:12, color:'#fff' }}>Пороги: {scoring.floors.join(' · ')}</div>}
         <div style={{ fontSize:13, color:'#fff' }}>Выбрано: {weakPoints.length? weakPoints.join(' · ') : '— баланс'} {smWeakPoints.length? `→ ${smWeakPoints.join(' · ')}` : ''}</div>
@@ -2372,22 +2403,22 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
         {autoAngles && <div style={{ fontSize:12, color:'#fff' }}>Авто-углы: {autoAngles.lines.join(' · ')}</div>}
           </div>
         </details>
-        <div style={{ fontSize:15, fontWeight:800, color:'#fff', margin:'4px 0 6px', paddingLeft:12, borderLeft:'3px solid #3b82f6', lineHeight:1.35 }} data-sm="year-settings">🗓 Неделя и год</div>
+        <div className="dl-section-title sm-section-title sm-year-title" data-sm="year-settings">🗓 Неделя и год</div>
         <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:6, marginBottom:6 }}>
           <HubNum label="Спец-блок" unit="нед (4–8)" value={state.specWeeks} onChange={v=>setState(s=>({...s, specWeeks:v}))} placeholder="6" step={1} />
           <HubNum label="Год: старт-неделя" unit="нед" value={state.annualStartWeek} onChange={v=>setState(s=>({...s, annualStartWeek:v}))} placeholder="1" step={1} />
         </div>
-        {/* Нижняя панель действий — 1-в-1 с ТА-хабом: flex-ряд БЕЗ своего фона, «Применить» flex:1 + ghost-экспорт */}
-        <div data-sm="action-bar" style={{ display:'flex', gap:8, marginTop:6, flexWrap:'wrap', alignItems:'stretch' }}>
-          <button type="button" data-sm="apply-bottom" onClick={applyToConstructor} style={{ flex:1, minWidth:0, minHeight:48, padding:'10px 14px', borderRadius:10, background:'linear-gradient(135deg,#3b82f6,#a855f7)', color:'#fff', border:'none', fontWeight:800, fontSize:13, cursor:'pointer' }}>→ Применить в Стронг-конструктор ({weakPoints.join(', ') || 'баланс'})</button>
-          <button type="button" data-sm="export-html" onClick={handleExport} aria-label="Выгрузка отчёта (HTML)" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>📄 Выгрузка (HTML)</button>
-          <button type="button" data-sm="print" onClick={handlePrint} aria-label="Печать сводки" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>🖨 Печать</button>
-          <button type="button" data-sm="export-csv" onClick={handleExportCsv} aria-label="Выгрузить таблицу (CSV)" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>📥 Выгрузка (CSV)</button>
-          <button type="button" data-sm="export-ics" onClick={handleExportIcs} aria-label="Календарь спец-блока (ICS)" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>📅 Календарь (ICS)</button>
-          <button type="button" data-sm="export-annual" onClick={handleSaveAnnual} aria-label="Отправить в годовой план" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>🗓 В годовой план</button>
-          <button type="button" data-sm="export-backup" onClick={handleSMBackup} aria-label="Скачать резервную копию" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer' }}>📦 Резервная копия</button>
+        {/* Нижняя панель действий — dl-actionbar: primary «Применить» + экспорт/бэкап в одном ряду */}
+        <div className="dl-actionbar sm-actionbar" data-sm="action-bar" style={{ display:'flex', gap:8, marginTop:6, flexWrap:'wrap', alignItems:'stretch' }}>
+          <button type="button" data-sm="apply-bottom" onClick={applyToConstructor} className="dl-btn dl-btn--primary sm-action-apply" style={{ flex: 1, minWidth: 0 }}>→ Применить в Стронг-конструктор ({weakPoints.join(', ') || 'баланс'})</button>
+          <button type="button" data-sm="export-html" onClick={handleExport} aria-label="Выгрузка отчёта (HTML)" className="dl-btn sm-action-btn">📄 Выгрузка (HTML)</button>
+          <button type="button" data-sm="print" onClick={handlePrint} aria-label="Печать сводки" className="dl-btn sm-action-btn">🖨 Печать</button>
+          <button type="button" data-sm="export-csv" onClick={handleExportCsv} aria-label="Выгрузить таблицу (CSV)" className="dl-btn sm-action-btn">📥 Выгрузка (CSV)</button>
+          <button type="button" data-sm="export-ics" onClick={handleExportIcs} aria-label="Календарь спец-блока (ICS)" className="dl-btn sm-action-btn">📅 Календарь (ICS)</button>
+          <button type="button" data-sm="export-annual" onClick={handleSaveAnnual} aria-label="Отправить в годовой план" className="dl-btn sm-action-btn">🗓 В годовой план</button>
+          <button type="button" data-sm="export-backup" onClick={handleSMBackup} aria-label="Скачать резервную копию" className="dl-btn sm-action-btn">📦 Резервная копия</button>
           {/* Wave-0 Э0.4: восстановление из файла — без него «бэкап» был односторонним */}
-          <label data-sm="export-restore" style={{ minHeight:48, padding:'10px 14px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:6 }}>
+          <label data-sm="export-restore" className="dl-btn sm-action-btn sm-restore">
             ♻️ Восстановить
             <input
               type="file"
@@ -2398,7 +2429,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
             />
           </label>
         </div>
-        <div style={{ fontSize:12, color:'#fff', marginTop:6 }}>Хранилище: {(smStoreBytes.total / 1024).toFixed(1)} КБ · защита от переполнения (истории урезаются, чужие ключи не трогаем)</div>
+        <div className="sm-storage-note">Хранилище: {(smStoreBytes.total / 1024).toFixed(1)} КБ · защита от переполнения (истории урезаются, чужие ключи не трогаем)</div>
       </div>
 
     </div>

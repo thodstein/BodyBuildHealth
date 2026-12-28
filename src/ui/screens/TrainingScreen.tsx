@@ -118,24 +118,10 @@ import { PlannerToolsPanel } from './TrainingScreen_parts/PlannerToolsPanel';
   import('./TrainingScreen_parts/StrengthAnalysisHub').then((m) => ({ default: m.StrengthAnalysisHub })),
 );
 import TrainingIntelligenceDashboard from './TrainingScreen_parts/TrainingIntelligenceDashboard';
-/* lazy */ const DiagnosticsHub = React.lazy(() =>
-  import('./TrainingScreen_parts/DiagnosticsHub').then((m) => ({ default: m.DiagnosticsHub })),
+/* lazy */ const DiagnosticStudioHub = React.lazy(() =>
+  import('./TrainingScreen_parts/DiagnosticStudioHub').then((m) => ({ default: m.DiagnosticStudioHub })),
 );
-/* lazy */ const ArmDiagnosticsHub = React.lazy(() =>
-  import('./TrainingScreen_parts/ArmDiagnosticsHub').then((m) => ({ default: m.ArmDiagnosticsHub })),
-);
-/* lazy */ const ArmliftingDiagnosticsHub = React.lazy(() =>
-  import('./TrainingScreen_parts/ArmliftingDiagnosticsHub').then((m) => ({ default: m.ArmliftingDiagnosticsHub })),
-);
-/* lazy */ const WLDiagnosticsHub = React.lazy(() =>
-  import('./TrainingScreen_parts/WLDiagnosticsHub').then((m) => ({ default: m.WLDiagnosticsHub })),
-);
-/* lazy */ const StrongmanDiagnosticsHub = React.lazy(() =>
-  import('./TrainingScreen_parts/StrongmanDiagnosticsHub').then((m) => ({ default: m.StrongmanDiagnosticsHub })),
-);
-/* lazy */ const BBDiagnosticsHub = React.lazy(() =>
-  import('./TrainingScreen_parts/BBDiagnosticsHub').then((m) => ({ default: m.BBDiagnosticsHub })),
-);
+import { studioModeFromLegacyTab, type DiagStudioTab } from './TrainingScreen_parts/diagnostic-studio-model';
 /* lazy */ const BiomechanicsLabHub = React.lazy(() =>
   import('./TrainingScreen_parts/BiomechanicsLabHub').then((m) => ({ default: m.BiomechanicsLabHub })),
 );
@@ -269,6 +255,12 @@ export const TrainingScreen: React.FC<{
   // (ПЛ-авто / ББ-авто / Ручной сбор) вместо отдельных вкладок-дублей.
   const [planningTrack, setPlanningTrackState] = useState<PlanningTrack>(getPlanningTrack());
   const [tab, setTab] = useState<TrainingTab>('runtime');
+  // Направление «Студии диагностики»: старые вкладки-хабы нормализуются в один
+  // diagnostic_studio, но открывают студию сразу на своём направлении.
+  const [diagStudioMode, setDiagStudioMode] = useState<DiagStudioTab>('overview');
+  // Растёт на каждый переход в студию: повторный deep-link/клик по той же пилюле
+  // должен сбрасывать её внутреннее состояние, даже если mode не изменился.
+  const [diagStudioRequest, setDiagStudioRequest] = useState(0);
   // Контекст Объём-хаба: 'bb' только при deep-link из ББ-хаба (личная MEV-калибровка).
   // Обычный вход/уход с вкладки сбрасывает его — глобальный хаб остаётся популяционным.
   const [volumeHubDivision, setVolumeHubDivision] = useState<TrainingOpenTabDivision | undefined>(undefined);
@@ -344,8 +336,25 @@ export const TrainingScreen: React.FC<{
     window.addEventListener('planning-track-open', h);
     return () => window.removeEventListener('planning-track-open', h);
   }, []);
-  // Универсальный переход на вкладку с автоматическим выбором её зоны
+  // Универсальный переход на вкладку с автоматическим выбором её зоны.
+  // Легаси-вкладки диагностических хабов (bb_diagnostics_hub, wl_diagnostics_hub,
+  // arm_diagnostics_hub, …) схлопываются в один diagnostic_studio и запоминают
+  // нужное направление — внешние deep-link и кнопки «назад» продолжают работать.
   const goTab = useCallback((t: TrainingTab, opts?: { division?: TrainingOpenTabDivision }) => {
+    const legacyDiag = studioModeFromLegacyTab(String(t));
+    if (legacyDiag) {
+      setDiagStudioMode(legacyDiag);
+      setDiagStudioRequest((n) => n + 1);
+      setVolumeHubDivision(undefined);
+      setZone('calculators');
+      setTab('diagnostic_studio');
+      setPage('tabs');
+      return;
+    }
+    if (t === 'diagnostic_studio') {
+      setDiagStudioMode('overview');
+      setDiagStudioRequest((n) => n + 1);
+    }
     setVolumeHubDivision(t === 'volume_hub' ? opts?.division : undefined);
     setZone(zoneForTab(t));
     setTab(t);
@@ -383,7 +392,13 @@ export const TrainingScreen: React.FC<{
       else if (BB_DIAG_DEEP_LINKS.has(String(t))) goTab(t as TrainingTab);
       // TA/Strong planner: переходы из конструктора ТА/стронга в профильные хабы (белый список).
       else if (t === 'wl_diagnostics_hub' || t === 'wl_diagnostics') goTab('wl_diagnostics_hub' as TrainingTab);
-      else if (t === 'strongman_diagnostics_hub') goTab('strongman_diagnostics_hub' as TrainingTab);
+      else if (t === 'strongman_diagnostics_hub' || t === 'strongman_diagnostics')
+        goTab('strongman_diagnostics_hub' as TrainingTab);
+      // Остальные направления «Студии диагностики» (старые deep-link идут в неё же).
+      else if (t === 'diagnostics_hub' || t === 'diagnostics') goTab('diagnostics_hub' as TrainingTab);
+      else if (t === 'arm_diagnostics_hub' || t === 'arm_diagnostics') goTab('arm_diagnostics_hub' as TrainingTab);
+      else if (t === 'arm_lifting_diagnostics') goTab('arm_lifting_diagnostics' as TrainingTab);
+      else if (t === 'diagnostic_studio') goTab('diagnostic_studio');
       else if (t === 'video_lab_hub' || t === 'video_lab') goTab('video_lab_hub' as TrainingTab);
       else if (t === 'biomechanics_lab' || t === 'biomechanics') goTab('biomechanics_lab' as TrainingTab);
       else if (t === 'exercise_lab') goTab('exercise_lab' as TrainingTab);
@@ -980,16 +995,20 @@ export const TrainingScreen: React.FC<{
         const val = localStorage.getItem('he_training_tab') as TrainingTab | null;
         if (val) {
           const z = zoneForTab(val);
-          setVolumeHubDivision(undefined);
-          setZone(z);
-          if (z !== 'planner') setTab(val);
-          setPage('tabs');
+          if (z === 'planner') {
+            setVolumeHubDivision(undefined);
+            setZone(z);
+            setPage('tabs');
+          } else {
+            // Единый путь навигации: легаси-вкладки диагностики нормализуются в студию.
+            goTab(val);
+          }
         }
       }
     };
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
+  }, [goTab]);
 
   // Глобальный хендлер внешней навигации (SRCBB → «Качество программы» и др.)
   useEffect(() => {
@@ -1002,17 +1021,15 @@ export const TrainingScreen: React.FC<{
       }
       const tabId = t as TrainingTab;
       if (TAB_LABELS[tabId] && zoneForTab(tabId) !== 'planner') {
-        setVolumeHubDivision(undefined);
-        setZone(zoneForTab(tabId));
-        setTab(tabId);
-        setPage('tabs');
+        // goTab, а не прямой setTab: нормализует легаси-диагностику в студию.
+        goTab(tabId);
       }
     };
     (window as any).__navigateToTrainingTab = handler;
     return () => {
       delete (window as any).__navigateToTrainingTab;
     };
-  }, []);
+  }, [goTab]);
 
   // Держим активную вкладку валидной для текущей зоны
   useEffect(() => {
@@ -1314,7 +1331,10 @@ export const TrainingScreen: React.FC<{
                         >
                           {group.title}
                         </div>
-                        <div className="tp-hsub" style={{ fontSize: 11.5, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.45 }}>
+                        <div
+                          className="tp-hsub"
+                          style={{ fontSize: 11.5, color: 'var(--text-dim, rgba(248,250,252,0.68))', lineHeight: 1.45 }}
+                        >
                           {group.subtitle}
                         </div>
                       </div>
@@ -1711,8 +1731,12 @@ export const TrainingScreen: React.FC<{
                             alignItems: 'center',
                             justifyContent: 'center',
                             background: active ? accent : 'var(--surface-2, #181d26)',
-                            color: active ? 'var(--accent-contrast, #06281c)' : 'var(--text-dim, rgba(248,250,252,0.68))',
-                            border: active ? `1px solid ${accent}` : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+                            color: active
+                              ? 'var(--accent-contrast, #06281c)'
+                              : 'var(--text-dim, rgba(248,250,252,0.68))',
+                            border: active
+                              ? `1px solid ${accent}`
+                              : '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
                             fontSize: 14,
                             fontWeight: 800,
                           }}
@@ -1751,7 +1775,13 @@ export const TrainingScreen: React.FC<{
                 Выбранный конструктор запомнится · Назад — «← На главную», вперёд — клик по карточке
                 <span
                   className="tp-dot"
-                  style={{ width: 6, height: 6, borderRadius: 6, background: 'var(--border-strong, rgba(255,255,255,0.16))', flexShrink: 0 }}
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: 6,
+                    background: 'var(--border-strong, rgba(255,255,255,0.16))',
+                    flexShrink: 0,
+                  }}
                 />
               </div>
             </div>
@@ -2532,12 +2562,7 @@ export const TrainingScreen: React.FC<{
                   'video_lab_hub',
                   'joints_ortho',
                   'quality_hub',
-                  'diagnostics_hub',
-                  'arm_diagnostics_hub',
-                  'arm_lifting_diagnostics',
-                  'wl_diagnostics_hub',
-                  'strongman_diagnostics_hub',
-                  'bb_diagnostics_hub',
+                  'diagnostic_studio',
                   'periodization_taper_hub',
                   'exercise_lab',
                   'volume_hub',
@@ -2564,50 +2589,39 @@ export const TrainingScreen: React.FC<{
                           ? ('tempo_hub' as const)
                           : tab === 'intelligence_hub'
                             ? ('intelligence_hub' as const)
-                            : tab === 'diagnostics' || tab === 'diagnostics_hub'
-                              ? ('diagnostics_hub' as const)
-                              : (tab as string) === 'arm_diagnostics' || (tab as string) === 'arm_diagnostics_hub'
-                                ? ('arm_diagnostics_hub' as const)
-                                : (tab as string) === 'arm_lifting_diagnostics'
-                                  ? ('arm_lifting_diagnostics' as const)
-                                  : (tab as string) === 'wl_diagnostics' || (tab as string) === 'wl_diagnostics_hub'
-                                    ? ('wl_diagnostics_hub' as const)
-                                    : (tab as string) === 'strongman_diagnostics' ||
-                                        (tab as string) === 'strongman_diagnostics_hub'
-                                      ? ('strongman_diagnostics_hub' as const)
-                                      : (tab as string) === 'bb_diagnostics' || (tab as string) === 'bb_diagnostics_hub'
-                                        ? ('bb_diagnostics_hub' as const)
-                                        : (tab as string) === 'video_lab' || (tab as string) === 'video_lab_hub'
-                                          ? ('video_lab_hub' as const)
-                                          : (tab as string) === 'biomechanics' || (tab as string) === 'biomechanics_lab'
-                                            ? ('biomechanics_lab' as const)
-                                        : tab === 'calc_quality' || (tab as any) === 'quality_hub'
-                                          ? ('quality_hub' as const)
-                                          : tab === 'quality_diagnostics' || tab === 'quality_joint_hub'
-                                            ? ('quality_hub' as const)
-                                            : tab === 'joint_health'
-                                              ? ('joints_ortho' as const)
-                                              : tab === 'volume' ||
-                                                  tab === 'tonnage' ||
-                                                  tab === 'calc_plates' ||
-                                                  tab === 'calc_mrv'
-                                                ? ('volume_hub' as const)
-                                                : tab === 'periodization_hub' ||
-                                                    tab === 'taper_planner' ||
-                                                    tab === 'calc_taper' ||
-                                                    tab === 'peaking' ||
-                                                    tab === 'split_gen'
-                                                  ? ('periodization_taper_hub' as const)
-                                                  : tab === 'training_mix_hub' || tab === 'mix_presets'
-                                                    ? ('mix_hub' as const)
-                                                    : tab === 'calc_1rm' ||
-                                                        tab === 'calc_vbt' ||
-                                                        tab === 'rel_strength' ||
-                                                        tab === 'pl_norms' ||
-                                                        tab === 'strength' ||
-                                                        tab === 'calc_fatigue'
-                                                      ? ('strength_analysis' as const)
-                                                      : tab;
+                            : studioModeFromLegacyTab(String(tab)) || tab === 'diagnostic_studio'
+                              ? ('diagnostic_studio' as const)
+                              : (tab as string) === 'video_lab' || (tab as string) === 'video_lab_hub'
+                                ? ('video_lab_hub' as const)
+                                : (tab as string) === 'biomechanics' || (tab as string) === 'biomechanics_lab'
+                                  ? ('biomechanics_lab' as const)
+                                  : tab === 'calc_quality' || (tab as any) === 'quality_hub'
+                                    ? ('quality_hub' as const)
+                                    : tab === 'quality_diagnostics' || tab === 'quality_joint_hub'
+                                      ? ('quality_hub' as const)
+                                      : tab === 'joint_health'
+                                        ? ('joints_ortho' as const)
+                                        : tab === 'volume' ||
+                                            tab === 'tonnage' ||
+                                            tab === 'calc_plates' ||
+                                            tab === 'calc_mrv'
+                                          ? ('volume_hub' as const)
+                                          : tab === 'periodization_hub' ||
+                                              tab === 'taper_planner' ||
+                                              tab === 'calc_taper' ||
+                                              tab === 'peaking' ||
+                                              tab === 'split_gen'
+                                            ? ('periodization_taper_hub' as const)
+                                            : tab === 'training_mix_hub' || tab === 'mix_presets'
+                                              ? ('mix_hub' as const)
+                                              : tab === 'calc_1rm' ||
+                                                  tab === 'calc_vbt' ||
+                                                  tab === 'rel_strength' ||
+                                                  tab === 'pl_norms' ||
+                                                  tab === 'strength' ||
+                                                  tab === 'calc_fatigue'
+                                                ? ('strength_analysis' as const)
+                                                : tab;
                 const isCalcTab = CALC_TABS.has(effectiveTab as string);
                 if (isCalcTab) {
                   // Показываем конкретный инструмент с кнопкой назад
@@ -2667,46 +2681,25 @@ export const TrainingScreen: React.FC<{
                           <QualityHub onBuildPlan={() => goPlannerManual()} />
                         </InfoErrorBoundary>
                       )}
-                      {effectiveTab === 'diagnostics_hub' && (
-                        <InfoErrorBoundary label="Диагностика движения">
-                          <DiagnosticsHub
-                            sessions={historyWorkouts}
-                            tprofile={tprofile}
-                            readinessRecovery={readiness?.recovery ?? 70}
-                            readinessFatigue={readiness?.fatigue ?? 30}
-                            mesoWeeks={mesoLength}
-                            missedSessions={hubDiagnostics.missedSessions}
-                            currentVolume={hubDiagnostics.currentVolume}
-                            currentRir={hubDiagnostics.currentRir}
-                            acwr={hubDiagnostics.acwr}
-                            monotony={hubDiagnostics.monotony}
-                            exercises={hubDiagnostics.exercises}
+                      {effectiveTab === 'diagnostic_studio' && (
+                        <InfoErrorBoundary label="Студия диагностики">
+                          <DiagnosticStudioHub
+                            initialMode={diagStudioMode}
+                            requestId={diagStudioRequest}
+                            movementProps={{
+                              sessions: historyWorkouts,
+                              tprofile,
+                              readinessRecovery: readiness?.recovery ?? 70,
+                              readinessFatigue: readiness?.fatigue ?? 30,
+                              mesoWeeks: mesoLength,
+                              missedSessions: hubDiagnostics.missedSessions,
+                              currentVolume: hubDiagnostics.currentVolume,
+                              currentRir: hubDiagnostics.currentRir,
+                              acwr: hubDiagnostics.acwr,
+                              monotony: hubDiagnostics.monotony,
+                              exercises: hubDiagnostics.exercises,
+                            }}
                           />
-                        </InfoErrorBoundary>
-                      )}
-                      {effectiveTab === 'arm_diagnostics_hub' && (
-                        <InfoErrorBoundary label="Арм-диагностика">
-                          <ArmDiagnosticsHub />
-                        </InfoErrorBoundary>
-                      )}
-                      {(effectiveTab as string) === 'arm_lifting_diagnostics' && (
-                        <InfoErrorBoundary label="Армлифтинг-диагностика">
-                          <ArmliftingDiagnosticsHub />
-                        </InfoErrorBoundary>
-                      )}
-                      {effectiveTab === 'wl_diagnostics_hub' && (
-                        <InfoErrorBoundary label="ТА-диагностика">
-                          <WLDiagnosticsHub />
-                        </InfoErrorBoundary>
-                      )}
-                      {effectiveTab === 'strongman_diagnostics_hub' && (
-                        <InfoErrorBoundary label="Стронг-диагностика">
-                          <StrongmanDiagnosticsHub />
-                        </InfoErrorBoundary>
-                      )}
-                      {(effectiveTab as any) === 'bb_diagnostics_hub' && (
-                        <InfoErrorBoundary label="ББ-диагностика">
-                          <BBDiagnosticsHub />
                         </InfoErrorBoundary>
                       )}
                       {(effectiveTab as any) === 'video_lab_hub' && (

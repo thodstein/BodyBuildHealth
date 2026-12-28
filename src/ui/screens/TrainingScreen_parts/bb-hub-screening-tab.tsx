@@ -89,10 +89,10 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
   const toastTimer = React.useRef<number | null>(null);
   React.useEffect(() => () => { if (toastTimer.current) window.clearTimeout(toastTimer.current); }, []);
   return (
-            <div data-bb="mobility-tab" onClickCapture={markTouched} onChangeCapture={markTouched}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 6 }}>Скрининг — присед с руками вверх (6 критериев + подворот таза как драйвер) + одна нога + драйвер
+            <div data-bb="mobility-tab" className="dl-tabbody bb-lab-tab-screening" onClickCapture={markTouched} onChangeCapture={markTouched}>
+              <h3 className="dl-section-title">Скрининг — присед с руками вверх (6 критериев + подворот таза как драйвер) + одна нога + драйвер
                 {!state.screenTouched && <span style={{ color: 'var(--warning, #f59e0b)' }}> · не пройден: отметь признаки или введи замеры</span>}
-              </div>
+              </h3>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }} data-bb="ohs-grid">
                 <BbCheckCard active={state.ohsHeelsFlat} title="Пятки плоско" desc="стопы не отрываются" onToggle={() => setState(s => ({ ...s, ohsHeelsFlat: !s.ohsHeelsFlat }))} />
                 <BbCheckCard active={!state.ohsKneeValgus} title="Без вальгуса" desc="колени не сводятся" onToggle={() => setState(s => ({ ...s, ohsKneeValgus: !s.ohsKneeValgus }))} />
@@ -114,7 +114,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                 <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>🎯 Драйвер: {moveDriver.label} ({Math.round(moveDriver.confidence * 100)}%)</div>
                 <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginTop: 4 }}>{moveDriver.fix}</div>
                 <div style={{ marginTop: 6 }}>
-                  <BbCheckCard active={state.handsOnHipsBetter} title="Руки на бёдрах чистят поясницу" desc="присед с руками на бёдрах лучше — виноваты широчайшие" onToggle={() => setState((s) => ({ ...s, handsOnHipsBetter: !s.handsOnHipsBetter }))} accent="var(--info, #60a5fa)" />
+                  <BbCheckCard active={state.handsOnHipsBetter} title="Руки на бёдрах чистят поясницу" desc="присед с руками на бёдрах лучше — виноваты широчайшие" onToggle={() => setState((s) => ({ ...s, handsOnHipsBetter: !s.handsOnHipsBetter }))} />
                 </div>
               </div>
               <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginBottom: 6 }} data-bb="single-leg">
@@ -248,8 +248,8 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
               <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginBottom: 6 }} data-bb="scap-video">
                 <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 6 }}>Лопатка/боль + видео + замены</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}>
-                  <BbCheckCard active={!state.painArc} title="Без боли 60–120°" desc="дуга подъёма чистая" onToggle={() => setState((s) => ({ ...s, painArc: !s.painArc }))} accent="var(--danger, #ef4444)" />
-                  <BbCheckCard active={!state.scapWinging} title="Лопатка стабильна" desc="без крыловидности" onToggle={() => setState((s) => ({ ...s, scapWinging: !s.scapWinging }))} accent="var(--info, #60a5fa)" />
+                  <BbCheckCard active={!state.painArc} title="Без боли 60–120°" desc="дуга подъёма чистая" onToggle={() => setState((s) => ({ ...s, painArc: !s.painArc }))} />
+                  <BbCheckCard active={!state.scapWinging} title="Лопатка стабильна" desc="без крыловидности" onToggle={() => setState((s) => ({ ...s, scapWinging: !s.scapWinging }))} />
                 </div>
                 {(state.painArc || state.scapWinging) && (
                   <div style={{ fontSize: 11, color: 'var(--warning, #f59e0b)', marginBottom: 6 }} data-bb="scap-note">
@@ -258,7 +258,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                     Скрининг, не диагноз.
                   </div>
                 )}
-                <BbCheckCard active={state.videoTwoAngles} title="Видео с 2 ракурсов" desc="5 повторов, босиком, спереди + сбоку" onToggle={() => setState((s) => ({ ...s, videoTwoAngles: !s.videoTwoAngles }))} accent="var(--accent-purple, #a855f7)" />
+                <BbCheckCard active={state.videoTwoAngles} title="Видео с 2 ракурсов" desc="5 повторов, босиком, спереди + сбоку" onToggle={() => setState((s) => ({ ...s, videoTwoAngles: !s.videoTwoAngles }))} />
                 {/* BB-G-05: весь видео-разбор перенесён в единый хаб «Видео-лаборатория PRO».
                     Здесь остаются выбор ракурса, показ сохранённых метрик и перенос в скрининг. */}
                 <div data-bb="pose-summary-panel" style={{ marginTop: 8, padding: 10, borderRadius: 10, background: 'var(--accent-soft, rgba(56,189,248,0.06))', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--accent-line, rgba(56,189,248,0.22))', display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -409,7 +409,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                     type="button"
                     onClick={onGoOrtho}
                     data-bb="ortho-open"
-                    style={{ minHeight: 44, padding: '8px 12px', borderRadius: 8, background: 'var(--danger-soft, rgba(255,71,87,0.14))', border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))', color: 'var(--text, #fff)', fontSize: 10, fontWeight: 800, cursor: 'pointer' }}
+                    className="dl-btn"
                   >Открыть ортопедию</button>
                 </div>
                 {orthoSummary.urgent > 0 && (
@@ -460,7 +460,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                     setToast(`✓ Снимок скрининга ${today} сохранён`);
                     if (toastTimer.current) window.clearTimeout(toastTimer.current);
                     toastTimer.current = window.setTimeout(() => setToast(''), 2000);
-                  }} data-bb="screen-snapshot" style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))', color: 'var(--accent, #00e68a)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Снимок сегодня</button>
+                  }} data-bb="screen-snapshot" className="dl-btn dl-btn--soft">Снимок сегодня</button>
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text, #fff)' }} data-bb="screen-delta">{screenDelta.text}</div>
                 {(screenDelta.tracked?.length ?? 0) > 0 && (
@@ -517,7 +517,7 @@ export const BbScreeningTab: React.FC<BbScreeningTabProps> = (props) => {
                 <span style={{ fontSize: 11, color: 'var(--text, #fff)' }}>Норма ≥{OHS_NORMS.kneeToWallCm.optimal} см · разница Л/П ≥2 см — чинить отстающую</span>
               </div>
               <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                <button onClick={applyMobilityToProfile} data-bb="mobility-to-profile" style={{ minHeight: 48, flex: '1 1 200px', padding: '10px 14px', borderRadius: 10, background: ohs.failed > 0 ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))', border: `1px solid ${ohs.failed > 0 ? 'var(--info-soft, rgba(56,189,248,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))'}`, color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>→ В профиль {ohs.failed ? `(${ohs.failed}/6)` : '(порядок)'}</button>
+                <button onClick={applyMobilityToProfile} data-bb="mobility-to-profile" className="dl-btn dl-btn--primary bb-lab-grow">→ В профиль {ohs.failed ? `(${ohs.failed}/6)` : '(порядок)'}</button>
               </div>
               <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginTop: 6 }}>Скорость/VBT — <b>⚡ Анализ силы</b> · Траектория/углы из видео — <b>ТА/СМ видеоразбор</b> · Суставы — <b>🦴 Суставы и ортопедия</b> · Нагрузка — <b>⚡ Интеллект</b> (здесь только скрининг, без дублей).</div>
           </div>

@@ -1,0 +1,670 @@
+/* DiagnosticLab.css — единая лабораторная система для встроенных диагностических хабов.
+   Подключается после DiagnosticStudio.css; всё scoped под .diag-studio .ds-workspace.
+   Направление: «Blackline Lab» — приборная панель спортивной диагностики:
+   графит + тема-токены, тонкие линейки, tabular-nums, один акцент, без синих/фиолетовых градиентов. */
+
+.diag-studio .ds-workspace {
+  --dl-fg: var(--ds-fg);
+  --dl-muted: var(--ds-muted);
+  --dl-panel: var(--ds-panel);
+  --dl-panel-2: var(--ds-panel-2);
+  --dl-panel-3: var(--surface-3, rgba(255, 255, 255, 0.09));
+  --dl-line: var(--ds-line);
+  --dl-line-strong: var(--border-strong, rgba(255, 255, 255, 0.22));
+  --dl-accent: var(--ds-accent);
+  --dl-accent-soft: var(--ds-accent-soft);
+  --dl-accent-line: var(--ds-accent-line);
+  --dl-accent-contrast: var(--ds-accent-contrast);
+  /* Семантика берётся из тематических --ss-*: в web-light и APK-light они темнее (WCAG AA на белом). */
+  --dl-info: var(--ss-info, #1e90ff);
+  --dl-info-soft: var(--ss-info-soft, rgba(30, 144, 255, 0.12));
+  --dl-ok: var(--ss-success, #2ed573);
+  --dl-ok-soft: var(--ss-success-soft, rgba(46, 213, 115, 0.12));
+  --dl-warn: var(--ss-warn, #ffa502);
+  --dl-warn-soft: var(--ss-warn-soft, rgba(255, 165, 2, 0.12));
+  --dl-danger: var(--ss-danger, #ff4757);
+  --dl-danger-soft: var(--ss-danger-soft, rgba(255, 71, 87, 0.12));
+  --dl-radius: 16px;
+  --dl-radius-sm: 12px;
+  --dl-radius-xs: 10px;
+
+  /* Legacy inline-стили хабов читают глобальные имена — внутри студии ведём их в lab-семантику. */
+  --success: var(--dl-ok);
+  --success-dim: var(--dl-ok-soft);
+  --ok: var(--dl-ok);
+  --ok-soft: var(--dl-ok-soft);
+  --info: var(--dl-info);
+  --info-dim: var(--dl-info-soft);
+  --warning: var(--dl-warn);
+  --warning-dim: var(--dl-warn-soft);
+  --danger: var(--dl-danger);
+  --danger-dim: var(--dl-danger-soft);
+
+  /* Локальная гармонизация старых обёрток, читающих глобальные surface-токены. */
+  --surface-1: var(--ds-panel);
+  --surface-2: var(--ds-panel-2);
+  --border-subtle: var(--ds-line);
+  --card-bg: var(--dl-panel);
+
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--dl-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.diag-studio .ds-workspace *,
+.diag-studio .ds-workspace *::before,
+.diag-studio .ds-workspace *::after {
+  box-sizing: border-box;
+}
+
+.diag-studio .ds-workspace button,
+.diag-studio .ds-workspace input,
+.diag-studio .ds-workspace textarea {
+  font-family: inherit;
+}
+
+.diag-studio .ds-workspace button:focus-visible,
+.diag-studio .ds-workspace input:focus-visible,
+.diag-studio .ds-workspace textarea:focus-visible {
+  outline: 2px solid var(--dl-accent);
+  outline-offset: 2px;
+}
+
+/* ── Корневые обёртки старых хабов: одна ширина, один ритм ──────────── */
+
+.diag-studio .ds-workspace .train-bbdiag,
+.diag-studio .ds-workspace .train-wldiag,
+.diag-studio .ds-workspace .train-strongdiag,
+.diag-studio .ds-workspace .train-lift,
+.diag-studio .ds-workspace .train-armdiag,
+.diag-studio .ds-workspace .dl-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  color: var(--dl-fg) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Hero встроенного направления ───────────────────────────────────── */
+
+.diag-studio .dl-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-width: 0;
+  padding: 15px 15px 17px;
+  overflow: hidden;
+  border: 1px solid var(--dl-accent-line);
+  border-radius: var(--dl-radius);
+  background:
+    radial-gradient(120% 140% at 0% 0%, var(--dl-accent-soft), transparent 58%),
+    linear-gradient(180deg, var(--dl-panel-2), var(--dl-panel));
+  box-shadow: var(--ath-shadow-card, 0 10px 28px rgba(0, 0, 0, 0.2));
+}
+
+.diag-studio .dl-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: linear-gradient(180deg, var(--dl-accent), transparent);
+  pointer-events: none;
+}
+
+.diag-studio .dl-hero::after {
+  content: '';
+  position: absolute;
+  right: 14px;
+  bottom: 6px;
+  left: 14px;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, var(--dl-line-strong) 0 1px, transparent 1px 14px);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.diag-studio .dl-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 12px;
+  min-width: 0;
+}
+
+.diag-studio .dl-hero-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--dl-accent-line);
+  border-radius: 13px;
+  background: var(--dl-accent-soft);
+  color: var(--dl-accent);
+  font-size: 21px;
+  line-height: 1;
+}
+
+.diag-studio .dl-hero-copy {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.diag-studio .dl-eyebrow {
+  margin: 0 0 2px;
+  color: var(--dl-accent);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.diag-studio .dl-title {
+  margin: 0;
+  color: var(--dl-fg);
+  font-size: clamp(17px, 2.1vw, 21px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.14;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .dl-desc {
+  margin: 4px 0 0;
+  max-width: 72ch;
+  color: var(--dl-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .dl-hero-side {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 62px;
+}
+
+.diag-studio .dl-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.diag-studio .dl-score-sub {
+  color: var(--dl-muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  text-align: center;
+}
+
+/* ── Чипы и статусы ─────────────────────────────────────────────────── */
+
+.diag-studio .dl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.diag-studio .dl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 3px 9px;
+  overflow: hidden;
+  border: 1px solid var(--dl-line);
+  border-radius: 999px;
+  background: var(--dl-panel-2);
+  color: var(--dl-fg);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diag-studio .dl-chip--accent {
+  border-color: var(--dl-accent-line);
+  background: var(--dl-accent-soft);
+  color: var(--dl-accent);
+}
+
+.diag-studio .dl-chip--info {
+  border-color: var(--dl-info);
+  background: var(--dl-info-soft);
+  color: var(--dl-info);
+}
+
+.diag-studio .dl-chip--ok {
+  border-color: var(--dl-ok);
+  background: var(--dl-ok-soft);
+  color: var(--dl-ok);
+}
+
+.diag-studio .dl-chip--warn {
+  border-color: var(--dl-warn);
+  background: var(--dl-warn-soft);
+  color: var(--dl-warn);
+}
+
+.diag-studio .dl-chip--danger {
+  border-color: var(--dl-danger);
+  background: var(--dl-danger-soft);
+  color: var(--dl-danger);
+}
+
+/* ── Callout / пояснение / тост ─────────────────────────────────────── */
+
+.diag-studio .dl-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-xs);
+  background: var(--dl-panel-2);
+  color: var(--dl-muted);
+  font-size: 10.5px;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .dl-callout strong,
+.diag-studio .dl-callout b {
+  color: var(--dl-fg);
+  font-weight: 800;
+}
+
+.diag-studio .dl-callout--accent {
+  border-color: var(--dl-accent-line);
+  background: var(--dl-accent-soft);
+}
+
+.diag-studio .dl-callout--warn {
+  border-color: var(--dl-warn);
+  background: var(--dl-warn-soft);
+}
+
+.diag-studio .dl-callout--danger {
+  border-color: var(--dl-danger);
+  background: var(--dl-danger-soft);
+}
+
+.diag-studio .dl-callout--ok {
+  border-color: var(--dl-ok);
+  background: var(--dl-ok-soft);
+}
+
+/* ── Вкладки хаба ───────────────────────────────────────────────────── */
+
+.diag-studio .dl-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 1px 5px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.diag-studio .dl-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.diag-studio .dl-tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid var(--dl-line);
+  border-radius: 999px;
+  background: var(--dl-panel);
+  color: var(--dl-muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.diag-studio .dl-tab:hover {
+  border-color: var(--dl-accent-line);
+  color: var(--dl-fg);
+}
+
+.diag-studio .dl-tab.is-active,
+.diag-studio .dl-tab[aria-pressed='true'],
+.diag-studio .dl-tab[aria-selected='true'] {
+  border-color: var(--dl-accent);
+  background: var(--dl-accent-soft);
+  color: var(--dl-accent);
+  box-shadow: inset 0 0 0 1px var(--dl-accent-line);
+}
+
+.diag-studio .dl-tabs__spacer {
+  flex: 1 1 auto;
+  min-width: 4px;
+}
+
+/* ── Кнопки ─────────────────────────────────────────────────────────── */
+
+.diag-studio .dl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-sm);
+  background: var(--dl-panel-2);
+  color: var(--dl-fg);
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.diag-studio .dl-btn:hover {
+  border-color: var(--dl-accent-line);
+}
+
+.diag-studio .dl-btn:active {
+  transform: scale(0.985);
+}
+
+.diag-studio .dl-btn:disabled,
+.diag-studio .dl-btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.diag-studio .dl-btn--primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--dl-accent), var(--accent-2, var(--dl-accent)));
+  color: var(--dl-accent-contrast);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+}
+
+.diag-studio .dl-btn--soft {
+  border-color: var(--dl-accent-line);
+  background: var(--dl-accent-soft);
+  color: var(--dl-accent);
+}
+
+.diag-studio .dl-btn--ghost {
+  background: transparent;
+}
+
+.diag-studio .dl-btn--block {
+  width: 100%;
+}
+
+/* ── Панели, карточки, секции ───────────────────────────────────────── */
+
+.diag-studio .dl-panel {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius);
+  background: var(--dl-panel);
+}
+
+.diag-studio .dl-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin-bottom: 10px;
+}
+
+.diag-studio .dl-kicker {
+  color: var(--dl-accent);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.diag-studio .dl-panel-title {
+  margin: 1px 0 0;
+  color: var(--dl-fg);
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .dl-panel-hint {
+  margin: 3px 0 0;
+  color: var(--dl-muted);
+  font-size: 10.5px;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .dl-card {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius-sm);
+  background: var(--dl-panel-2);
+}
+
+.diag-studio .dl-card--soft {
+  background: var(--dl-panel);
+}
+
+.diag-studio .dl-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--dl-fg);
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: -0.005em;
+  line-height: 1.3;
+}
+
+.diag-studio .dl-section-title::before {
+  content: '';
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--dl-accent);
+  flex: 0 0 auto;
+}
+
+.diag-studio .dl-divider {
+  height: 1px;
+  margin: 10px 0;
+  border: 0;
+  background: var(--dl-line);
+}
+
+.diag-studio .dl-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.diag-studio .dl-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+/* ── Горизонтальная полоса действий хаба ─────────────────────────────── */
+
+.diag-studio .dl-actionbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--dl-line);
+  border-radius: var(--dl-radius);
+  background: var(--dl-panel);
+}
+
+.diag-studio .dl-actionbar__grow {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+/* ── Единые поля ввода для всех встроенных хабов ─────────────────────── */
+
+.diag-studio .ds-workspace input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+.diag-studio .ds-workspace textarea {
+  min-height: 44px;
+  padding: 10px 12px !important;
+  border: 1px solid var(--dl-line) !important;
+  border-radius: 10px !important;
+  background: var(--dl-panel-2) !important;
+  color: var(--dl-fg) !important;
+  font-size: 13px !important;
+  line-height: 1.35 !important;
+  box-shadow: none !important;
+  caret-color: var(--dl-accent);
+}
+
+.diag-studio .ds-workspace textarea {
+  min-height: 72px;
+}
+
+.diag-studio .ds-workspace input::placeholder,
+.diag-studio .ds-workspace textarea::placeholder {
+  color: var(--dl-muted) !important;
+  opacity: 0.82;
+}
+
+.diag-studio .ds-workspace input:focus,
+.diag-studio .ds-workspace textarea:focus {
+  border-color: var(--dl-accent) !important;
+  outline: 2px solid var(--dl-accent-soft);
+  outline-offset: 1px;
+}
+
+/* Старые жёстко заданные «синие/фиолетовые» заливки внутри хабов:
+   мягко возвращаем их к лабораторной палитре (точечно, без глобального filter). */
+.diag-studio .ds-workspace [style*='rgb(10, 22, 41)'],
+.diag-studio .ds-workspace [style*='rgb(12, 26, 48)'] {
+  border-color: var(--dl-line) !important;
+  background: var(--dl-panel-2) !important;
+  color: var(--dl-fg) !important;
+}
+
+/* Старые inline-статусы (Strongman/BB и др.): к светлым тематическим токенам. */
+.diag-studio .ds-workspace [style*='color: rgb(34, 197, 94)'] {
+  color: var(--dl-ok) !important;
+}
+
+.diag-studio .ds-workspace [style*='color: rgb(245, 158, 11)'] {
+  color: var(--dl-warn) !important;
+}
+
+.diag-studio .ds-workspace [style*='color: rgb(239, 68, 68)'] {
+  color: var(--dl-danger) !important;
+}
+
+.diag-studio .ds-workspace [style*='color: rgb(96, 165, 250)'],
+.diag-studio .ds-workspace [style*='color: rgb(59, 130, 246)'] {
+  color: var(--dl-info) !important;
+}
+
+.diag-studio .ds-workspace [style*='background: rgba(34, 197, 94, 0.08)'] {
+  background: var(--dl-ok-soft) !important;
+}
+
+.diag-studio .ds-workspace [style*='background: rgba(245, 158, 11, 0.08)'] {
+  background: var(--dl-warn-soft) !important;
+}
+
+.diag-studio .ds-workspace [style*='background: rgba(239, 68, 68, 0.08)'] {
+  background: var(--dl-danger-soft) !important;
+}
+
+/* ── Адаптив ────────────────────────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  .diag-studio .dl-grid-2,
+  .diag-studio .dl-grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .diag-studio .dl-hero-copy {
+    flex-basis: 150px;
+  }
+
+  .diag-studio .dl-hero {
+    padding: 12px 12px 16px;
+  }
+
+  .diag-studio .dl-hero-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    font-size: 18px;
+  }
+
+  .diag-studio .dl-tab {
+    padding: 8px 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diag-studio .ds-workspace *,
+  .diag-studio .ds-workspace *::before,
+  .diag-studio .ds-workspace *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+
+  .diag-studio .dl-btn:active {
+    transform: none;
+  }
+}

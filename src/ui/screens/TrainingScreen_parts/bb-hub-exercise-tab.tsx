@@ -74,11 +74,11 @@ export const BbExerciseTab: React.FC<BbExerciseTabProps> = (props) => {
   const pickerNote = catalogLimitNote(exPicker.shown, exPicker.total, 'picker');
   const libraryNote = catalogLimitNote(exerciseLibrary.shown, exerciseLibrary.total, 'library');
   return (
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 6 }}>Разбор — упражнение + техника → стимул в плане (подробно)</div>
+          <div className="dl-tabbody bb-lab-tab-exercise">
+            <h3 className="dl-section-title">Разбор — упражнение + техника → стимул в плане (подробно)</h3>
             {/* Лента аудита */}
             {planAudit ? (
-              <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginBottom: 8, fontSize: 10, lineHeight: 1.5 }}>
+              <div className="dl-card bb-lab-audit">
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
                   <span style={{ padding: '2px 8px', borderRadius: 20, background: planAudit.avgSfr != null && planAudit.avgSfr < 3.5 ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: planAudit.avgSfr != null && planAudit.avgSfr < 3.5 ? 'var(--danger, #ef4444)' : 'var(--success, #22c55e)', fontWeight: 700 }}>SFR {planAudit.avgSfr ?? '—'}/5 {planAudit.avgSfr != null && planAudit.avgSfr < 3.5 ? '⚠ низко' : 'порядок'}</span>
                   <span style={{ padding: '2px 8px', borderRadius: 20, background: planAudit.lengthenedRatio < 0.3 ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: planAudit.lengthenedRatio < 0.3 ? 'var(--danger, #ef4444)' : 'var(--success, #22c55e)', fontWeight: 700 }}>растяж. {(planAudit.lengthenedRatio * 100).toFixed(0)}% {planAudit.lengthenedRatio < 0.3 ? '⚠ мало' : 'порядок'}</span>
@@ -95,13 +95,13 @@ export const BbExerciseTab: React.FC<BbExerciseTabProps> = (props) => {
                 <div style={{ color: 'var(--text, #fff)', marginTop: 2 }}>План: {bbPlan ? `${bbPlan.weeks?.length || 0} нед` : '— нет плана (собери в ББ-авто)'} · слабые: {weakListRu(report.weakZonesGranular) || '—'} · перекос {asymMax != null ? `${asymMax.toFixed(1)}%` : '—'}</div>
               </div>
             ) : (
-              <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bb-tint-0a1629, #0a1629)', border: '1px solid var(--bb-tint-1f3a5f, #1f3a5f)', fontSize: 10, color: 'var(--text, #fff)', marginBottom: 8 }}>Нет плана ББ — собери в ББ-авто, тогда аудит портфеля появится здесь.</div>
+              <div className="dl-callout bb-lab-audit-empty">Нет плана ББ — собери в ББ-авто, тогда аудит портфеля появится здесь.</div>
             )}
 
             {/* Секция 1: Аудит портфеля по мышцам */}
             {planAudit && (
-              <div style={{ marginBottom: 10, border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 10, overflow: 'hidden' }}>
-                <div style={{ padding: '8px 10px', background: 'var(--surface-2, #181d26)', fontSize: 11, fontWeight: 700, color: 'var(--text, #fff)' }}>1 · Аудит портфеля по мышцам (каждое упражнение — максимально)</div>
+              <div className="dl-card bb-lab-ex-section">
+                <div className="bb-lab-ex-section__head">1 · Аудит портфеля по мышцам (каждое упражнение — максимально)</div>
                 <div style={{ maxHeight: 260, overflowY: 'auto' }}>
                   {Object.entries(planAudit.byMuscle as Record<string, any>).map(([m, bm]: [string, any]) => (
                     <div key={m} style={{ padding: '8px 10px', borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: bm.totalSets >= 6 && bm.angleCoverage.covered === 1 ? 'var(--danger-soft, rgba(255,71,87,0.14))' : 'transparent' }}>
@@ -117,9 +117,8 @@ export const BbExerciseTab: React.FC<BbExerciseTabProps> = (props) => {
                       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                         {bm.exercises.map((eff: any, i: any) => {
                           const sc = exerciseEffectScore(eff);
-                          const col = sc >= 70 ? 'var(--success, #22c55e)' : sc >= 50 ? 'var(--warning, #f59e0b)' : 'var(--danger, #ef4444)';
                           return (
-                            <button key={i} type="button" title={`${eff.name}: SFR ${eff.sfr ?? '—'} · ${eff.profile ?? '—'} · ${eff.angleClass ?? '—'} · ${eff.strictGroup?.key ?? '—'} · ${eff.jointStress ?? '—'} · tempo ${eff.note || '—'}`} aria-label={`Разобрать ${eff.name}`} style={{ minHeight: 44, padding: '8px 10px', borderRadius: 20, background: `${col}14`, border: `1px solid ${col}33`, color: col, fontSize: 10, fontWeight: 600, cursor: 'pointer' }} onClick={() => setState(s => ({ ...s, exerciseSelectedId: eff.id || eff.name, stimCheating: false, stimShortRom: false, stimSetupNote: '' }))}>
+                            <button key={i} type="button" title={`${eff.name}: SFR ${eff.sfr ?? '—'} · ${eff.profile ?? '—'} · ${eff.angleClass ?? '—'} · ${eff.strictGroup?.key ?? '—'} · ${eff.jointStress ?? '—'} · tempo ${eff.note || '—'}`} aria-label={`Разобрать ${eff.name}`} className={`bb-lab-chip-btn bb-lab-chip-btn--${sc >= 70 ? 'ok' : sc >= 50 ? 'warn' : 'low'}`} onClick={() => setState(s => ({ ...s, exerciseSelectedId: eff.id || eff.name, stimCheating: false, stimShortRom: false, stimSetupNote: '' }))}>
                               {eff.name} · СФР {eff.sfr ?? '—'} {eff.profile === 'lengthened' ? '📐' : eff.profile === 'short' ? '🔹' : '▪'} {eff.unilateral ? '↔' : ''} {eff.angleClass ? `·${eff.angleClass}` : ''} {eff.strictGroup ? `·${eff.strictGroup.key}` : ''} ·{sc}
                             </button>
                           );
@@ -132,10 +131,10 @@ export const BbExerciseTab: React.FC<BbExerciseTabProps> = (props) => {
             )}
 
             {/* Секция 2: Диагноз выбранного */}
-            <div style={{ padding: '10px', borderRadius: 10, background: 'var(--bb-tint-0a1629, #0a1629)', border: '1px solid var(--bb-tint-1f3a5f, #1f3a5f)', marginBottom: 10 }}>
+            <div className="dl-card bb-lab-ex-diag">
               <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT }}>2 · Диагноз упражнения (выбери из портфеля выше или из каталога)</div>
-                <button type="button" onClick={selectWorstExercise} data-bb="worst" style={{ marginLeft: 'auto', minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'var(--warn-soft, rgba(255,165,2,0.14))', border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))', color: 'var(--warning, #f59e0b)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🎯 Худшее в плане</button>
+                <div className="bb-lab-ex-title">2 · Диагноз упражнения (выбери из портфеля выше или из каталога)</div>
+                <button type="button" onClick={selectWorstExercise} data-bb="worst" className="dl-btn bb-lab-btn-warn">🎯 Худшее в плане</button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 6, marginBottom: 6 }} data-bb="ex-search-row">
                 <input
@@ -147,11 +146,11 @@ export const BbExerciseTab: React.FC<BbExerciseTabProps> = (props) => {
                   data-testid="bb-ex-search"
                   style={{ minHeight: 48, padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text, #fff)', fontSize: 16 }}
                 />
-                <button onClick={() => setExQuery('')} data-bb="ex-search-clear" aria-label="Очистить поиск" style={{ minHeight: 44, minWidth: 48, padding: '8px 12px', borderRadius: 10, border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text, #fff)', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>✕</button>
+                <button onClick={() => setExQuery('')} data-bb="ex-search-clear" aria-label="Очистить поиск" className="dl-btn bb-lab-icon-btn">✕</button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 6, marginBottom: 6 }} data-bb="ex-picker">
                 <BbSheetSelect label="Упражнение" value={state.exerciseSelectedId || ''} onChange={(v) => setState(s => ({ ...s, exerciseSelectedId: v || null, stimCheating: false, stimShortRom: false, stimSetupNote: '' }))} testId="bb-exercise" options={exPicker.options} />
-                <button onClick={() => setState(s => ({ ...s, exerciseSelectedId: null, stimCheating: false, stimShortRom: false, stimSetupNote: '' }))} data-bb="ex-reset" style={{ minHeight: 44, minWidth: 64, padding: '8px 12px', borderRadius: 10, border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>Сброс</button>
+                <button onClick={() => setState(s => ({ ...s, exerciseSelectedId: null, stimCheating: false, stimShortRom: false, stimSetupNote: '' }))} data-bb="ex-reset" className="dl-btn bb-lab-reset-btn">Сброс</button>
               </div>
               {pickerNote && (
                 <div data-bb="catalog-limit-picker" style={{ fontSize: 10, color: 'var(--text-soft, #94a3b8)', marginBottom: 6, lineHeight: 1.45 }}>{pickerNote}</div>
@@ -207,14 +206,14 @@ export const BbExerciseTab: React.FC<BbExerciseTabProps> = (props) => {
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
                     <span style={{ padding: '4px 10px', borderRadius: 20, background: selectedDiagnosis.score >= 70 ? 'var(--accent-soft, rgba(0,230,138,0.14))' : selectedDiagnosis.score >= 50 ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--danger-soft, rgba(255,71,87,0.14))', border: `1px solid ${selectedDiagnosis.score >= 70 ? 'var(--accent-soft, rgba(0,230,138,0.14))' : selectedDiagnosis.score >= 50 ? 'var(--warn-soft, rgba(255,165,2,0.14))' : 'var(--danger-soft, rgba(255,71,87,0.14))'}`, color: selectedDiagnosis.score >= 70 ? 'var(--success, #22c55e)' : selectedDiagnosis.score >= 50 ? 'var(--warning, #f59e0b)' : 'var(--danger, #ef4444)', fontWeight: 800, fontSize: 11 }}>Оценка {selectedDiagnosis.score}/100</span>
                     <span style={{ fontSize: 10, color: 'var(--text, #fff)' }}>{selectedDiagnosis.effect.name} · {MUSCLE_LABEL_RU[selectedDiagnosis.effect.muscle || ''] || selectedDiagnosis.effect.muscle || '—'} · СФР {selectedDiagnosis.effect.sfr ?? '—'} · {profileRu(selectedDiagnosis.effect.profile)} · {selectedDiagnosis.effect.angleClass ?? '—'} · {selectedDiagnosis.effect.strictGroup?.key ?? '—'} · {selectedDiagnosis.effect.jointStress ?? '—'} · {selectedDiagnosis.effect.unilateral ? '↔ одностороннее' : 'двустороннее'}</span>
-                    {selectedProf && <span style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)' }}>Техника {selectedProf.label}: {selectedProf.cues[0]}</span>}
+                    {selectedProf && <span style={{ fontSize: 10, color: ACCENT }}>Техника {selectedProf.label}: {selectedProf.cues[0]}</span>}
                   </div>
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
                     {selectedDiagnosis.flags.map((f: any) => <span key={f} title={f} style={{ padding: '2px 7px', borderRadius: 20, background: 'var(--warn-soft, rgba(255,165,2,0.14))', border: '1px solid var(--warn-soft, rgba(255,165,2,0.14))', color: 'var(--warning, #f59e0b)', fontSize: 10, fontWeight: 600 }}>{flagRu(f)}</span>)}
                     {selectedDiagnosis.flags.length === 0 && <span style={{ padding: '2px 7px', borderRadius: 20, background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))', color: 'var(--success, #22c55e)', fontSize: 10 }}>Порядок — выполнение чистое</span>}
                   </div>
                   <div style={{ fontSize: 10, color: selectedDiagnosis.issues.length ? 'var(--warning, #fbbf24)' : 'var(--success, #22c55e)', lineHeight: 1.5, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 8, padding: '6px 8px' }}>{selectedDiagnosis.issues.join(' · ') || 'Замечаний нет — эталон для ББ'}</div>
-                  {selectedDiagnosis.profGaps.length > 0 && <div style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', marginTop: 4, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 8, padding: '6px 8px' }}>Разрывы техники: {selectedDiagnosis.profGaps.map((g: any) => g.issue).join(' · ')}</div>}
+                  {selectedDiagnosis.profGaps.length > 0 && <div style={{ fontSize: 10, color: ACCENT, marginTop: 4, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 8, padding: '6px 8px' }}>Разрывы техники: {selectedDiagnosis.profGaps.map((g: any) => g.issue).join(' · ')}</div>}
                   {selectedDiagnosis.stimulus && selectedDiagnosis.stimulus.score != null && (
                     <div style={{ fontSize: 10, marginTop: 4, background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))', borderRadius: 8, padding: '6px 8px', lineHeight: 1.5 }}>
                       <b style={{ color: 'var(--accent, #00e68a)' }}>🎯 Стимул в цель: {selectedDiagnosis.stimulus.score}/100</b>
@@ -240,8 +239,8 @@ export const BbExerciseTab: React.FC<BbExerciseTabProps> = (props) => {
 
             {/* Секция 3: PROF-коррекция выполнения (центральная) */}
             {selectedDiagnosis && selectedProf && (
-              <div style={{ padding: '10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginBottom: 10 }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-purple, #a78bfa)', marginBottom: 6 }}>3 · Техника выполнения — как дать именно в мышцу ({selectedProf.label})</div>
+              <div className="dl-card bb-lab-ex-prof">
+                <div className="bb-lab-ex-title">3 · Техника выполнения — как дать именно в мышцу ({selectedProf.label})</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8, fontSize: 10 }}>
                   <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 8, padding: '6px 8px', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}><b style={{ color: 'var(--text, #fff)' }}>Угол:</b> {selectedProf.angle || '—'}</div>
                   <div style={{ background: 'var(--surface-2, #181d26)', borderRadius: 8, padding: '6px 8px', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}><b style={{ color: 'var(--text, #fff)' }}>Локти:</b> {selectedProf.elbow || '—'}</div>
@@ -252,15 +251,15 @@ export const BbExerciseTab: React.FC<BbExerciseTabProps> = (props) => {
                   {selectedProf.cues.map((c: any, i: any) => <span key={i} style={{ padding: '4px 8px', borderRadius: 20, background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))', color: 'var(--accent, #00e68a)', fontSize: 10, fontWeight: 600 }}>{i + 1}. {c}</span>)}
                 </div>
                 <div style={{ fontSize: 10, color: 'var(--danger, #f87171)', background: 'var(--danger-soft, rgba(255,71,87,0.14))', border: '1px solid var(--danger-soft, rgba(255,71,87,0.14))', borderRadius: 8, padding: '6px 8px', marginBottom: 6 }}>Ошибки: {selectedProf.errors.join(' · ')}</div>
-                <div style={{ fontSize: 10, color: 'var(--accent-purple, #a78bfa)', background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 8, padding: '6px 8px' }}>Связь с мышцей: {selectedProf.mindMuscle} · время под нагрузкой ↑, пауза в растянутой работает лучше</div>
-                <button onClick={() => handleApplyExerciseCorrection({ type: 'modifyExecution', execCues: selectedProf.cues, reason: `Техника: ${selectedProf.label}`, confidence: 0.85, deltaPreview: `Проработка: ${selectedProf.label}` } as any, selectedExRaw?.id || null)} data-bb="apply-exec" style={{ marginTop: 8, width: '100%', minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'var(--accent-gradient, linear-gradient(135deg, var(--accent, #00e68a), var(--bb-tint-00c853, #00c853)))', color: 'var(--accent-contrast, #06281c)', border: '1px solid transparent', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>▶ Применить технику в план</button>
+                <div style={{ fontSize: 10, color: ACCENT, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 8, padding: '6px 8px' }}>Связь с мышцей: {selectedProf.mindMuscle} · время под нагрузкой ↑, пауза в растянутой работает лучше</div>
+                <button onClick={() => handleApplyExerciseCorrection({ type: 'modifyExecution', execCues: selectedProf.cues, reason: `Техника: ${selectedProf.label}`, confidence: 0.85, deltaPreview: `Проработка: ${selectedProf.label}` } as any, selectedExRaw?.id || null)} data-bb="apply-exec" className="dl-btn dl-btn--primary dl-btn--block bb-lab-inline-btn">▶ Применить технику в план</button>
               </div>
             )}
 
             {/* Секция 4: Коррекция упражнением (замена/дополнение) */}
             {selectedDiagnosis && selectedCorrections.length > 0 && (
               <div style={{ marginBottom: 10 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>4 · Коррекция упражнением → эффект (топ-3)</div>
+                <div className="bb-lab-ex-title">4 · Коррекция упражнением → эффект (топ-3)</div>
                 {selectedCorrections.slice(0, 3).map((a: any, i: any) => {
                   const delta = (() => { try { return simulateCorrection(bbPlan, a as any, selectedExRaw?.id || null); } catch { return null; } })();
                   return (
@@ -268,11 +267,11 @@ export const BbExerciseTab: React.FC<BbExerciseTabProps> = (props) => {
                       <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4 }}>
                         <span style={{ padding: '2px 7px', borderRadius: 20, background: i === 0 ? 'var(--accent, #00e68a)' : 'var(--border-subtle, rgba(255,255,255,0.08))', color: i === 0 ? 'var(--bb-tint-06281c, #06281c)' : 'var(--text, #fff)', fontWeight: 800, fontSize: 10 }}>#{i + 1} {a.type}</span>
                         <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text, #fff)' }}>{a.targetName || a.tempo || a.execCues?.[0] || a.type}</span>
-                        <span style={{ marginLeft: 'auto', fontSize: 10, padding: '2px 7px', borderRadius: 20, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--accent-purple, #a78bfa)' }}>увер. {(a.confidence * 100).toFixed(0)}%</span>
+                        <span style={{ marginLeft: 'auto', fontSize: 10, padding: '2px 7px', borderRadius: 20, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: ACCENT }}>увер. {(a.confidence * 100).toFixed(0)}%</span>
                       </div>
                       <div style={{ fontSize: 10, color: 'var(--text, #fff)', lineHeight: 1.4, marginBottom: 4 }}>{a.reason}</div>
-                      <div style={{ fontSize: 10, color: 'var(--info, #60a5fa)', marginBottom: 6 }}>{a.deltaPreview} {delta?.summary ? `· Δ ${delta.summary}` : ''} {delta?.issuesResolved?.length ? `→ исправит: ${delta.issuesResolved.join(', ')}` : ''}</div>
-                      <button type="button" onClick={() => handleApplyExerciseCorrection(a as any, selectedExRaw?.id || null)} data-bb="apply-correction" style={{ width: '100%', minHeight: 48, padding: '10px 12px', borderRadius: 10, background: i === 0 ? 'var(--accent-gradient, linear-gradient(135deg, var(--accent, #00e68a), var(--bb-tint-00c853, #00c853)))' : 'var(--surface-2, #181d26)', color: i === 0 ? 'var(--accent-contrast, #06281c)' : 'var(--text, #f8fafc)', border: i === 0 ? '1px solid transparent' : '1px solid var(--border-subtle, rgba(255,255,255,0.08))', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>▶ Применить в ББ-авто</button>
+                      <div style={{ fontSize: 10, color: ACCENT, marginBottom: 6 }}>{a.deltaPreview} {delta?.summary ? `· Δ ${delta.summary}` : ''} {delta?.issuesResolved?.length ? `→ исправит: ${delta.issuesResolved.join(', ')}` : ''}</div>
+                      <button type="button" onClick={() => handleApplyExerciseCorrection(a as any, selectedExRaw?.id || null)} data-bb="apply-correction" className={i === 0 ? 'dl-btn dl-btn--primary dl-btn--block' : 'dl-btn dl-btn--block'}>▶ Применить в ББ-авто</button>
                     </div>
                   );
                 })}
@@ -284,7 +283,7 @@ export const BbExerciseTab: React.FC<BbExerciseTabProps> = (props) => {
                         <div key={i} style={{ padding: '6px 8px', borderRadius: 8, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', marginBottom: 4 }}>
                           <div style={{ fontWeight: 700, color: 'var(--text, #fff)' }}>{a.type} {a.targetName || a.tempo || ''}</div>
                           <div style={{ color: 'var(--text, #fff)' }}>{a.reason}</div>
-                          <button type="button" onClick={() => handleApplyExerciseCorrection(a as any, selectedExRaw?.id || null)} data-bb="apply-correction-more" style={{ marginTop: 4, minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #fff)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Применить</button>
+                          <button type="button" onClick={() => handleApplyExerciseCorrection(a as any, selectedExRaw?.id || null)} data-bb="apply-correction-more" className="dl-btn bb-lab-inline-btn">Применить</button>
                         </div>
                       ))}
                     </div>
@@ -294,8 +293,8 @@ export const BbExerciseTab: React.FC<BbExerciseTabProps> = (props) => {
             )}
 
             {/* Секция 5: Библиотека */}
-            <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>5 · Библиотека упражнений (подробно по каждому)</div>
+            <div className="dl-card bb-lab-ex-lib">
+              <div className="bb-lab-ex-title">5 · Библиотека упражнений (подробно по каждому)</div>
               <div style={{ fontSize: 10, color: 'var(--text, #fff)', marginBottom: 6 }}>Детали объёма — <b>📐 Объём-хаб → Объём</b> · качество плана — <b>→ Качество</b> · нагрузка — <b>⚡ Интеллект</b> (без дублей, здесь только выбор).</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }} data-bb="lib-filters">
                 <BbSheetSelect label="Стимул от " value={String(state.exerciseFilterSfr)} onChange={(v) => setState(s => ({ ...s, exerciseFilterSfr: parseInt(v) }))} options={[{ id: '0', label: 'Любой' }, { id: '4', label: '4 и выше' }, { id: '5', label: 'Только 5' }]} />
@@ -309,12 +308,10 @@ export const BbExerciseTab: React.FC<BbExerciseTabProps> = (props) => {
                 {exerciseLibrary.list.map((c: any) => {
                   const eff = (() => { try { return calcExerciseEffect(c as any, {}); } catch { return null; } })();
                   const sc = eff ? exerciseEffectScore(eff) : 50;
-                  const col = sc >= 70 ? 'var(--success, #22c55e)' : sc >= 50 ? 'var(--warning, #f59e0b)' : 'var(--danger, #ef4444)';
                   const heads = (() => { try { return headsHitOf({ id: c.id, name: c.name }); } catch { return []; } })();
                   const hitsWeak = heads.some((h: any) => libWeakHeads.includes(h));
-                  const bcol = hitsWeak ? 'var(--accent, #00e68a)' : col;
                   return (
-                    <button key={c.id} type="button" title={`${c.name}: SFR ${eff?.sfr ?? '—'} · ${eff?.profile ?? '—'} · ${eff?.angleClass ?? '—'} · ${eff?.strictGroup?.key ?? '—'} · ${eff?.jointStress ?? '—'} · бьёт: ${heads.join(', ') || '—'}`} aria-label={`Разобрать ${c.name}`} style={{ minHeight: 44, padding: '8px 10px', borderRadius: 20, background: hitsWeak ? 'var(--accent-soft, rgba(0,230,138,0.14))' : `${col}12`, border: `1px solid ${bcol}${hitsWeak ? '' : '22'}`, color: hitsWeak ? 'var(--accent, #00e68a)' : col, fontSize: 10, fontWeight: hitsWeak ? 800 : 600, cursor: 'pointer' }} onClick={() => setState(s => ({ ...s, exerciseSelectedId: c.id, stimCheating: false, stimShortRom: false, stimSetupNote: '' }))}>
+                    <button key={c.id} type="button" title={`${c.name}: SFR ${eff?.sfr ?? '—'} · ${eff?.profile ?? '—'} · ${eff?.angleClass ?? '—'} · ${eff?.strictGroup?.key ?? '—'} · ${eff?.jointStress ?? '—'} · бьёт: ${heads.join(', ') || '—'}`} aria-label={`Разобрать ${c.name}`} className={`bb-lab-chip-btn${hitsWeak ? ' is-target' : ''} bb-lab-chip-btn--${sc >= 70 ? 'ok' : sc >= 50 ? 'warn' : 'low'}`} onClick={() => setState(s => ({ ...s, exerciseSelectedId: c.id, stimCheating: false, stimShortRom: false, stimSetupNote: '' }))}>
                       {hitsWeak ? '🎯 ' : ''}{c.name} · СФР {eff?.sfr ?? '—'} {eff?.profile === 'lengthened' ? '📐' : eff?.profile === 'short' ? '🔹' : '▪'} {eff?.unilateral ? '↔' : ''} ·{sc}
                     </button>
                   );
@@ -323,7 +320,7 @@ export const BbExerciseTab: React.FC<BbExerciseTabProps> = (props) => {
             </div>
 
             {/* Секция 6: LVP-калибровка (Э6 PRO-5 — движок был без UI) */}
-            <details data-bb="lvp-card" style={{ marginTop: 10, padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))' }}>
+            <details data-bb="lvp-card" className="dl-card bb-lab-lvp-card">
               <summary style={{ cursor: 'pointer', minHeight: 44, display: 'flex', alignItems: 'center', fontSize: 11, fontWeight: 700, color: ACCENT }}>6 · ⚡ LVP-калибровка (индивидуальный профиль нагрузка–скорость)</summary>
               <div style={{ fontSize: 10, color: 'var(--text, #fff)', marginTop: 6, lineHeight: 1.5 }}>
                 3+ точки «вес скорость лучшего повтора», по одной в строке: «80 0.62» (кг, м/с). Профиль даёт индивидуальный e1RM при MVT движения (канон VBT).
@@ -334,8 +331,8 @@ export const BbExerciseTab: React.FC<BbExerciseTabProps> = (props) => {
                 <textarea value={lvpText} onChange={(e) => setLvpText(e.target.value)} placeholder={'80 0.62\n100 0.5\n120 0.4'} aria-label="Точки вес скорость" data-bb="lvp-text" data-testid="bb-lvp-text" style={{ minHeight: 72, padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text, #fff)', fontSize: 16, resize: 'vertical' }} />
               </div>
               <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                <button onClick={runLvp} data-bb="lvp-run" style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>📈 Калибровать</button>
-                {lvpSaved > 0 && <button onClick={clearLvp} data-bb="lvp-clear" style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>Очистить профили</button>}
+                <button onClick={runLvp} data-bb="lvp-run" className="dl-btn dl-btn--soft">📈 Калибровать</button>
+                {lvpSaved > 0 && <button onClick={clearLvp} data-bb="lvp-clear" className="dl-btn">Очистить профили</button>}
               </div>
               {lvpProfile && (
                 <div data-bb="lvp-result" style={{ marginTop: 6, fontSize: 10, color: lvpProfile.valid ? 'var(--success, #22c55e)' : 'var(--warning, #f59e0b)', lineHeight: 1.5 }}>

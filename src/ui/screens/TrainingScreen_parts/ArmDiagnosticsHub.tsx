@@ -54,6 +54,7 @@ import {
   AdGrid,
   AdSwitch,
 } from './arm-design-system';
+import './arm-diag-lab.css';
 import { TAB_DEFS } from './arm-hub-shared';
 import type { HubTab, TiqBout } from './arm-hub-shared';
 import { HubHead, HubOutput, HubP0Panel, HubAction, HubActionBar, HubTabNext, HubScenarios } from './arm-hub-panels';
@@ -503,7 +504,12 @@ const REC_SOURCE_RU: Record<string, string> = {
   'waf-multi-entry': 'WAF (несколько попыток)',
 };
 
-export const ArmDiagnosticsHub: React.FC = () => {
+export interface ArmDiagnosticsHubProps {
+  /** Стартовая внутренняя вкладка (deep-link из «Студии диагностики»); по умолчанию — «Хват». */
+  initialTab?: HubTab;
+}
+
+export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab }) => {
   const [state, setState] = useState<ArmDiagState>(loadDiagnosticsState);
   const [consent, setConsentState] = useState<boolean>(armConsentGranted);
   // Внешний грант согласия (другой хаб/вкладка): не перезаписываем его свежие
@@ -513,7 +519,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
   const prevMeasureStateRef = React.useRef<ArmDiagState | null>(null);
   // Маркер — источник истины для чипа: другой хаб/сессия может сменить его при смонтированном.
   const consentOn = armConsentGranted();
-  const [tab, setTab] = useState<HubTab>('grip');
+  const [tab, setTab] = useState<HubTab>(() =>
+    initialTab && TAB_DEFS.some((t) => t.id === initialTab) ? initialTab : 'grip',
+  );
   const [toast, setToast] = useState<string>('');
   const [forceHistoryTick, setForceHistoryTick] = useState(0);
   useEffect(() => {
@@ -3726,7 +3734,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
       <HubHead H={H} />
 
       {/* 1b — согласие: тестовые замеры хранятся на устройстве только после явного согласия */}
-      <AdCard>
+      <div className="dl-callout arm-consent-card">
         <div data-arm="arm-consent" data-on={consentOn ? 'true' : 'false'}>
           <div style={{ fontSize: 12, lineHeight: 1.45 }}>
             {consentOn
@@ -3760,6 +3768,104 @@ export const ArmDiagnosticsHub: React.FC = () => {
             )}
           </div>
         </div>
+      </div>
+
+      {/* 2 — ряд табов + «Применить» (1-в-1 с ТА) */}
+      <AdCard>
+        <div className="ad-hub-tabbar" data-arm="hub-tabbar">
+          <AdSteps
+            steps={TAB_DEFS.map((t) => ({ id: t.id, label: `${t.icon} ${t.label}` }))}
+            active={tab}
+            onSelect={(id) => setTab(id as HubTab)}
+            hook="hub-tabs"
+            numbered={false}
+          />
+          <AdBtn
+            variant="amber"
+            data-arm="hub-apply-top"
+            aria-label="Применить в Арм-конструктор"
+            onClick={applyToConstructor}
+          >
+            → Применить
+          </AdBtn>
+        </div>
+
+        {/* Tab content — key remount даёт enter-переход панели */}
+        <div key={tab} className="ad-tabpanel" data-arm="hub-tabpanel">
+          {tab === 'grip' && <HubGripTab H={H} />}
+
+          {tab === 'strength' && <HubStrengthTab H={H} />}
+
+          {tab === 'wrist' && <HubWristTab H={H} />}
+
+          {tab === 'pressure' && <HubPressureTab H={H} />}
+
+          {tab === 'recovery' && <HubRecoveryTab H={H} />}
+          {tab === 'recovery' && (
+            <div style={{ marginTop: 8 }} data-arm="ortho-screen">
+              <OrthoScreenCard compact />
+            </div>
+          )}
+
+          {tab === 'correction' && <HubCorrectionTab H={H} />}
+        </div>
+        <HubTabNext H={H} />
+      </AdCard>
+
+      {/* 3 — итог и применение: сводка + P0 + сценарии + мост (в ТА это блок «📦 Что уедет» + нижний ряд) */}
+      <AdCard>
+        <HubOutput H={H} />
+        <HubP0Panel key={`p0-${consent ? '1' : '0'}-${healthEpoch}`} H={H} />
+        <AdSec
+          key={`plan-history-${planHistory.length ? 'has' : 'empty'}`}
+          title="🗂 Журнал плана"
+          hook="plan-history"
+          collapsible
+          defaultOpen={planHistory.length > 0}
+          summary={planHistory.length ? `снимков: ${planHistory.length}` : 'пусто'}
+        >
+          {planHistory.length === 0 ? (
+            <div className="ad-muted">
+              Пока пусто: снимок текущего плана сохраняется перед инъекцией коррекций и откатом.
+            </div>
+          ) : (
+            <div className="ad-list">
+              {planHistory
+                .map((raw, idx) => ({ raw, idx }))
+                .reverse()
+                .map(({ raw, idx }, pos) => (
+                  <div
+                    key={idx}
+                    data-arm="plan-history-entry"
+                    data-index={idx}
+                    style={{
+                      display: 'flex',
+                      gap: 8,
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div className="ad-muted" style={{ fontSize: 11 }}>
+                      <b>Снимок {idx + 1}</b> · {planHistoryPreview(raw)}
+                    </div>
+                    {pos < 3 && (
+                      <AdBtn
+                        variant="dark"
+                        data-arm="plan-history-rollback"
+                        data-index={idx}
+                        onClick={() => handleRollbackHistoryP0(idx)}
+                      >
+                        Откатить
+                      </AdBtn>
+                    )}
+                  </div>
+                ))}
+            </div>
+          )}
+        </AdSec>
+        <HubScenarios key={`scen-${consent ? '1' : '0'}-${healthEpoch}`} H={H} />
+        <HubAction H={H} />
       </AdCard>
 
       {/* 1c — что делать дальше: приоритетная цепочка шагов из данных диагностики */}
@@ -4093,104 +4199,6 @@ export const ArmDiagnosticsHub: React.FC = () => {
             {ARM_PAIN_MONITOR_DISCLAIMER}
           </div>
         </AdSec>
-      </AdCard>
-
-      {/* 2 — ряд табов + «Применить» (1-в-1 с ТА) */}
-      <AdCard>
-        <div className="ad-hub-tabbar" data-arm="hub-tabbar">
-          <AdSteps
-            steps={TAB_DEFS.map((t) => ({ id: t.id, label: `${t.icon} ${t.label}` }))}
-            active={tab}
-            onSelect={(id) => setTab(id as HubTab)}
-            hook="hub-tabs"
-            numbered={false}
-          />
-          <AdBtn
-            variant="amber"
-            data-arm="hub-apply-top"
-            aria-label="Применить в Арм-конструктор"
-            onClick={applyToConstructor}
-          >
-            → Применить
-          </AdBtn>
-        </div>
-
-        {/* Tab content — key remount даёт enter-переход панели */}
-        <div key={tab} className="ad-tabpanel" data-arm="hub-tabpanel">
-          {tab === 'grip' && <HubGripTab H={H} />}
-
-          {tab === 'strength' && <HubStrengthTab H={H} />}
-
-          {tab === 'wrist' && <HubWristTab H={H} />}
-
-          {tab === 'pressure' && <HubPressureTab H={H} />}
-
-          {tab === 'recovery' && <HubRecoveryTab H={H} />}
-          {tab === 'recovery' && (
-            <div style={{ marginTop: 8 }} data-arm="ortho-screen">
-              <OrthoScreenCard compact />
-            </div>
-          )}
-
-          {tab === 'correction' && <HubCorrectionTab H={H} />}
-        </div>
-        <HubTabNext H={H} />
-      </AdCard>
-
-      {/* 3 — итог и применение: сводка + P0 + сценарии + мост (в ТА это блок «📦 Что уедет» + нижний ряд) */}
-      <AdCard>
-        <HubOutput H={H} />
-        <HubP0Panel key={`p0-${consent ? '1' : '0'}-${healthEpoch}`} H={H} />
-        <AdSec
-          key={`plan-history-${planHistory.length ? 'has' : 'empty'}`}
-          title="🗂 Журнал плана"
-          hook="plan-history"
-          collapsible
-          defaultOpen={planHistory.length > 0}
-          summary={planHistory.length ? `снимков: ${planHistory.length}` : 'пусто'}
-        >
-          {planHistory.length === 0 ? (
-            <div className="ad-muted">
-              Пока пусто: снимок текущего плана сохраняется перед инъекцией коррекций и откатом.
-            </div>
-          ) : (
-            <div className="ad-list">
-              {planHistory
-                .map((raw, idx) => ({ raw, idx }))
-                .reverse()
-                .map(({ raw, idx }, pos) => (
-                  <div
-                    key={idx}
-                    data-arm="plan-history-entry"
-                    data-index={idx}
-                    style={{
-                      display: 'flex',
-                      gap: 8,
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <div className="ad-muted" style={{ fontSize: 11 }}>
-                      <b>Снимок {idx + 1}</b> · {planHistoryPreview(raw)}
-                    </div>
-                    {pos < 3 && (
-                      <AdBtn
-                        variant="dark"
-                        data-arm="plan-history-rollback"
-                        data-index={idx}
-                        onClick={() => handleRollbackHistoryP0(idx)}
-                      >
-                        Откатить
-                      </AdBtn>
-                    )}
-                  </div>
-                ))}
-            </div>
-          )}
-        </AdSec>
-        <HubScenarios key={`scen-${consent ? '1' : '0'}-${healthEpoch}`} H={H} />
-        <HubAction H={H} />
       </AdCard>
 
       {/* 4 — нижняя панель действий: применить + экспорт (как в ТА) */}

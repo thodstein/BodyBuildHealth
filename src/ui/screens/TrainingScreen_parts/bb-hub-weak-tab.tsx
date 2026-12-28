@@ -64,21 +64,21 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
     state, setState, toggleWeak, bbPlan, canonicalMuscle, chipStyle, corrBlockLines, corrDoseFlags, corrInPlanDropped, correctiveDose, correctiveLoadFactor, correctiveTopByZone, correctiveWeightHint, diarySessions, e1rmTrend, handleAnnualApply, handleInjectToPlan, handleRestoreSnapshot, handleRollbackInject, handleSpecIcs, hasInjectPrev, headCoverage, lastWeakHeads, lrDirection, lrVerdicts, mmcAdvice, planHistory, profileWorkMax, readiness, redFlags, report, returnActive, returnCriteria, returnToPlan, top3ByZone, weakCauses, weakRu, GRANULAR_OPTS, MUSCLE_LABEL_RU, LR_PHASE_ASYM_NOTE,
   } = props;
   return (
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)', marginBottom: 6 }}>Отстающие — зоны роста (1–2)</div>
+          <div className="dl-tabbody bb-lab-tab-weak">
+            <h3 className="dl-section-title">Отстающие — зоны роста (1–2)</h3>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
               {GRANULAR_OPTS.map((o: any) => (
                 <button key={o.id} onClick={() => toggleWeak(o.id)} aria-pressed={state.weakManual.includes(o.id)} data-bb="weak-zone" data-active={state.weakManual.includes(o.id) ? '1' : '0'} style={{ minHeight: 44, padding: '8px 12px', borderRadius: 999, border: '1px solid', borderColor: state.weakManual.includes(o.id) ? 'var(--accent, #00e68a)' : 'var(--border-subtle, rgba(255,255,255,0.08))', background: state.weakManual.includes(o.id) ? 'var(--accent-soft, rgba(0,230,138,0.14))' : 'var(--surface-2, #181d26)', color: state.weakManual.includes(o.id) ? 'var(--accent, #00e68a)' : 'var(--text, #fff)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{o.label}</button>
               ))}
             </div>
             <div style={{ fontSize: 10, color: 'var(--text, #fff)', marginBottom: 6 }}>Авто-кандидаты: {report.weakCandidates.length ? report.weakCandidates.map((c: any) => `${MUSCLE_LABEL_RU[c.muscle] || c.muscle}${c.granular ? ` (${c.granular})` : ''} ${c.deltaPct == null ? 'выбрано вручную' : `${c.deltaPct}%`}`).join(' · ') : '— баланс (дневник/объём/замеры не выдали)'}</div>
-            <div style={{ fontSize: 10, color: 'var(--text, #fff)', background: 'var(--bb-tint-0a1629, #0a1629)', border: '1px solid var(--bb-tint-1f3a5f, #1f3a5f)', borderRadius: 8, padding: '8px 10px' }}>
+            <div className="dl-callout bb-lab-selected">
               Выбрано: {report.weakZonesGranular.join(', ') || '—'} → канонические: {report.weakMusclesCanonical.join(', ') || '—'} (×1.15 объём + бонус упражнения в ББ-авто)
             </div>
             {report.weakZonesGranular.length === 0 && lastWeakHeads.length > 0 && (
               <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 8, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', fontSize: 10, color: 'var(--text, #fff)', display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span>Прошлый разбор: {lastWeakHeads.map(weakRu).join(', ')}</span>
-                <button onClick={() => setState((s) => ({ ...s, weakManual: lastWeakHeads.slice(0, 2) }))} data-bb="restore-weak" style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))', color: 'var(--accent, #00e68a)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>↩ Вернуть в работу</button>
+                <button onClick={() => setState((s) => ({ ...s, weakManual: lastWeakHeads.slice(0, 2) }))} data-bb="restore-weak" className="dl-btn dl-btn--soft">↩ Вернуть в работу</button>
               </div>
             )}
             {report.weakZonesGranular.length > 0 && (
@@ -86,11 +86,11 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
                 {report.weakZonesGranular.slice(0, 2).map((z: any) => {
                   const c = weakCauses[z];
                   if (!c) return null;
-                  const col = c.cause === 'recovery' ? 'var(--danger, #ef4444)' : c.cause === 'volume' ? 'var(--warning, #f59e0b)' : 'var(--accent-purple, #a78bfa)';
+                  const col = c.cause === 'recovery' ? 'var(--danger, #ef4444)' : c.cause === 'volume' ? 'var(--warning, #f59e0b)' : ACCENT;
                   const causeRuMap: Record<string, string> = { volume: 'объём', recovery: 'восстановление', technique: 'техника', strength: 'сила', mobility: 'подвижность', fatigue: 'усталость', activation: 'включение мышцы', genetics: 'особенности строения' };
                   const causeRu = causeRuMap[String(c.cause)] || String(c.cause);
                   return (
-                    <div key={z} style={{ padding: '8px 10px', borderRadius: 8, background: `${col}0f`, border: `1px solid ${col}33`, fontSize: 10, lineHeight: 1.5 }}>
+                    <div key={z} className="dl-card bb-lab-cause">
                       <b style={{ color: col }}>{weakRu(z)}: причина — {causeRu} ({Math.round(c.confidence * 100)}%)</b>
                       <div style={{ color: 'var(--text, #fff)' }}>{c.evidence.join(' · ') || '—'}</div>
                       {(() => {
@@ -196,7 +196,7 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
                 })}
               </div>
             )}
-            <div style={{ fontSize: 10, color: 'var(--text, #fff)', marginTop: 6, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', borderRadius: 8, padding: '8px 10px' }}>
+            <div className="dl-callout">
               Подсказка: две зоны одной мышцы (средняя + задняя дельты) — можно, плечи + зона — конфликт.
             </div>
             {/* ROUND-10: блок коррекции (волна) — тот же источник, что карточка/вставка (без нового ранжира) */}
@@ -263,8 +263,8 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
                   ))}
                 </div>
               )}
-              <button onClick={handleSpecIcs} data-bb="export-ics" style={{ width: '100%', minHeight: 48, marginTop: 6, padding: '10px 14px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>📅 Спец-блок (.ics)</button>
-              <button onClick={handleAnnualApply} data-bb="annual-apply" style={{ width: '100%', minHeight: 48, marginTop: 6, padding: '10px 14px', borderRadius: 10, background: 'var(--accent-soft, rgba(0,230,138,0.14))', border: '1px solid var(--accent-soft, rgba(0,230,138,0.14))', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>🗓 Спец-блок → в годовой план</button>
+              <button onClick={handleSpecIcs} data-bb="export-ics" className="dl-btn dl-btn--block bb-lab-inline-btn">📅 Спец-блок (.ics)</button>
+              <button onClick={handleAnnualApply} data-bb="annual-apply" className="dl-btn dl-btn--soft dl-btn--block bb-lab-inline-btn">🗓 Спец-блок → в годовой план</button>
             </div>
             {report.weakZonesGranular.length > 0 && (
               <div style={{ marginTop: 6, padding: '8px 10px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', fontSize: 11, lineHeight: 1.5 }} data-bb="stop-flags">
@@ -387,8 +387,8 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
             )}
             {report.weakZonesGranular.length > 0 && (
               <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                <button onClick={handleInjectToPlan} data-bb="inject" style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'var(--accent-gradient, linear-gradient(135deg, var(--accent, #00e68a), var(--bb-tint-00c853, #00c853)))', color: 'var(--accent-contrast, #06281c)', border: '1px solid transparent', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>💉 Вставить коррекции в план</button>
-                {hasInjectPrev && <button onClick={handleRollbackInject} data-bb="rollback" style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>↩ Откатить вставку</button>}
+                <button onClick={handleInjectToPlan} data-bb="inject" className="dl-btn dl-btn--primary">💉 Вставить коррекции в план</button>
+                {hasInjectPrev && <button onClick={handleRollbackInject} data-bb="rollback" className="dl-btn">↩ Откатить вставку</button>}
               </div>
             )}
             {planHistory.length > 0 && (
@@ -397,7 +397,7 @@ export const BbWeakTab: React.FC<BbWeakTabProps> = (props) => {
                 {planHistory.map((s: any, i: any) => (
                   <div key={`${s.date}-${i}`} style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
                     <span style={{ color: 'var(--text, #fff)' }}>{s.date} · {s.label || 'снимок'}</span>
-                    <button onClick={() => handleRestoreSnapshot(i)} data-bb="snapshot-restore" style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'var(--surface-2, #181d26)', border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', color: 'var(--text, #fff)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>↩ Восстановить</button>
+                    <button onClick={() => handleRestoreSnapshot(i)} data-bb="snapshot-restore" className="dl-btn">↩ Восстановить</button>
                   </div>
                 ))}
               </div>

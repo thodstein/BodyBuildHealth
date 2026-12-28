@@ -1,0 +1,452 @@
+/* wl-diag-lab.css — «Blackline Lab» для ТА-диагностики (WLDiagnosticsHub).
+   Scoped под .diag-studio .ds-workspace .train-wldiag; цвета — только токены --dl-*.
+   Старые инлайн-стили хаба (синие/фиолетовые/тёмно-синие) переопределяются точечно:
+   графитовые панели, тонкие линии, lime-акцент темы, tabular-nums, темы dark/light/amoled.
+   В атрибутных селекторах — реальные значения DOM style (React сериализует hex в rgb()/rgba()). */
+
+.diag-studio .ds-workspace .train-wldiag {
+  gap: 10px;
+  min-width: 0;
+}
+
+/* ── Hero ───────────────────────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .train-wldiag .wl-hero {
+  gap: 10px;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-hero .dl-hero-copy {
+  flex: 1 1 170px;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-score-ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 6px var(--dl-panel),
+    0 0 0 1px var(--dl-line);
+  color: var(--dl-fg);
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-score-level[data-level='ok'] {
+  color: var(--dl-ok);
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-score-level[data-level='warn'] {
+  color: var(--dl-warn);
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-score-level[data-level='critical'] {
+  color: var(--dl-danger);
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-hero-chips {
+  margin-top: 0;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-hero-line {
+  color: var(--dl-muted);
+  font-size: 10.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-hero-line span {
+  color: var(--dl-fg);
+  font-weight: 700;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-hero-hint {
+  color: var(--dl-muted);
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-toast {
+  color: var(--dl-fg);
+  font-weight: 700;
+}
+
+/* ── Вкладки, мост в конструктор, панель модуля ─────────────────────── */
+
+.diag-studio .ds-workspace .train-wldiag .wl-tabs {
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-applybar {
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-applybar-hint {
+  margin: 1px 0 0;
+  color: var(--dl-muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-apply-btn {
+  flex: 0 0 auto;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-panel {
+  padding: 12px;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-panel-head {
+  align-items: flex-start;
+  justify-content: flex-start;
+  margin-bottom: 12px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--dl-line);
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-panel-head-copy {
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-tab-body {
+  min-width: 0;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-tab-body > .dl-section-title {
+  margin-bottom: 8px;
+}
+
+/* ── Кнопки: плоский lime primary вместо сине-фиолетовых градиентов ─── */
+
+.diag-studio .ds-workspace .train-wldiag .dl-btn--primary {
+  border-color: transparent;
+  background: var(--dl-accent);
+  color: var(--dl-accent-contrast);
+  box-shadow: none;
+}
+
+.diag-studio .ds-workspace .train-wldiag .dl-btn--primary:hover {
+  border-color: transparent;
+  background: var(--dl-accent);
+  box-shadow: inset 0 0 0 1px var(--dl-accent-line);
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-btn-block {
+  width: 100%;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-btn-grow {
+  flex: 1 1 220px;
+}
+
+/* ── Текст: белый инлайн и старые акценты → токены темы ─────────────── */
+
+.diag-studio .ds-workspace .train-wldiag [style*='color: rgb(255, 255, 255)'] {
+  color: var(--dl-fg) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag [style*='color: rgb(59, 130, 246)'],
+.diag-studio .ds-workspace .train-wldiag [style*='color: rgb(96, 165, 250)'],
+.diag-studio .ds-workspace .train-wldiag [style*='color: rgb(168, 85, 247)'],
+.diag-studio .ds-workspace .train-wldiag [style*='color: rgb(167, 139, 250)'],
+.diag-studio .ds-workspace .train-wldiag [style*='color: rgb(85, 238, 238)'],
+.diag-studio .ds-workspace .train-wldiag [style*='color: rgb(249, 168, 212)'] {
+  color: var(--dl-accent) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag [style*='color: rgb(34, 197, 94)'] {
+  color: var(--dl-ok) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag [style*='color: rgb(245, 158, 11)'] {
+  color: var(--dl-warn) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag [style*='color: rgb(239, 68, 68)'],
+.diag-studio .ds-workspace .train-wldiag [style*='color: rgb(252, 165, 165)'] {
+  color: var(--dl-danger) !important;
+}
+
+/* ── Карточки: бывшая тёмно-синяя заливка → графитовая панель ───────── */
+
+.diag-studio .ds-workspace .train-wldiag div[style*='background: rgb(10, 22, 41)'] {
+  padding: 10px 12px !important;
+  border-color: var(--dl-line) !important;
+  border-radius: var(--dl-radius-sm) !important;
+  background: var(--dl-panel-2) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgb(10, 22, 41)'] {
+  border-color: var(--dl-line) !important;
+  background: var(--dl-panel-2) !important;
+  color: var(--dl-muted) !important;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgb(10, 22, 41)']:hover {
+  border-color: var(--dl-accent-line) !important;
+  color: var(--dl-fg) !important;
+}
+
+/* ── Нейтральные инлайн-подложки (белый альфа-фон) ─────────────────── */
+
+.diag-studio .ds-workspace .train-wldiag div[style*='background: rgba(255, 255, 255, 0.03)'] {
+  border-color: var(--dl-line) !important;
+  border-radius: var(--dl-radius-xs) !important;
+  background: var(--dl-panel) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(255, 255, 255, 0.06)'] {
+  border-color: var(--dl-line) !important;
+  background: var(--dl-panel-2) !important;
+  color: var(--dl-fg) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(255, 255, 255, 0.04)'] {
+  border-color: var(--dl-line) !important;
+  background: var(--dl-panel-2) !important;
+  color: var(--dl-fg) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(255, 255, 255, 0.06)']:hover,
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(255, 255, 255, 0.04)']:hover {
+  border-color: var(--dl-accent-line) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag [style*='border: 1px solid rgba(255, 255, 255, 0.08)'],
+.diag-studio .ds-workspace .train-wldiag [style*='border: 1px solid rgba(255, 255, 255, 0.1)'],
+.diag-studio .ds-workspace .train-wldiag [style*='border: 1px solid rgba(255, 255, 255, 0.12)'] {
+  border-color: var(--dl-line) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag span[style*='background: rgba(255, 255, 255, 0.1)'] {
+  border: 1px solid var(--dl-line) !important;
+  background: var(--dl-panel-3) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag span[style*='background: rgba(255, 255, 255, 0.04)'] {
+  border-color: var(--dl-line) !important;
+  background: var(--dl-panel) !important;
+  color: var(--dl-muted) !important;
+}
+
+/* ── Синие/фиолетовые пояснительные блоки → «аннотация» с lime-линейкой ─ */
+
+.diag-studio .ds-workspace .train-wldiag div[style*='background: rgba(59, 130, 246, 0.06)'],
+.diag-studio .ds-workspace .train-wldiag div[style*='background: rgba(59, 130, 246, 0.07)'],
+.diag-studio .ds-workspace .train-wldiag div[style*='background: rgba(59, 130, 246, 0.08)'],
+.diag-studio .ds-workspace .train-wldiag div[style*='background: rgba(168, 85, 247, 0.07)'],
+.diag-studio .ds-workspace .train-wldiag div[style*='background: rgba(168, 85, 247, 0.08)'] {
+  border-color: var(--dl-line) !important;
+  border-radius: var(--dl-radius-xs) !important;
+  background: var(--dl-panel) !important;
+  box-shadow: inset 2px 0 0 var(--dl-accent-line);
+}
+
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(59, 130, 246, 0.14)'],
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(59, 130, 246, 0.1)'],
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(168, 85, 247, 0.14)'],
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(168, 85, 247, 0.12)'],
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(167, 139, 250, 0.1)'] {
+  border-color: var(--dl-accent-line) !important;
+  background: var(--dl-accent-soft) !important;
+  color: var(--dl-accent) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(59, 130, 246, 0.14)']:hover,
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(59, 130, 246, 0.1)']:hover,
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(168, 85, 247, 0.14)']:hover,
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(168, 85, 247, 0.12)']:hover,
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(167, 139, 250, 0.1)']:hover {
+  border-color: var(--dl-accent) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgb(59, 130, 246)'],
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgb(168, 85, 247)'] {
+  border-color: var(--dl-accent) !important;
+  background: var(--dl-accent) !important;
+  color: var(--dl-accent-contrast) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag button[style*='border: 1px solid rgba(59, 130, 246, 0.3)'],
+.diag-studio .ds-workspace .train-wldiag button[style*='border: 1px solid rgba(168, 85, 247, 0.4)'] {
+  border-color: var(--dl-accent-line) !important;
+  color: var(--dl-accent) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag [style*='border: 1px solid rgb(31, 58, 95)'] {
+  border-color: var(--dl-line) !important;
+}
+
+/* ── Выбор слабых фаз: один акцент для всех lifts ───────────────────── */
+
+.diag-studio .ds-workspace .train-wldiag button[data-wl='weak'][aria-pressed='false'] {
+  border-color: var(--dl-line) !important;
+  background: var(--dl-panel-2) !important;
+  color: var(--dl-muted) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag button[data-wl='weak'][aria-pressed='false']:hover {
+  border-color: var(--dl-accent-line) !important;
+  color: var(--dl-fg) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag button[data-wl='weak'][aria-pressed='true'] {
+  border-color: var(--dl-accent) !important;
+  background: var(--dl-accent-soft) !important;
+  color: var(--dl-accent) !important;
+  box-shadow: inset 0 0 0 1px var(--dl-accent-line);
+}
+
+/* ── Семантика: ok / warn / danger (подложки, рамки, текст кнопок) ──── */
+
+.diag-studio .ds-workspace .train-wldiag div[style*='background: rgba(34, 197, 94, 0.06)'],
+.diag-studio .ds-workspace .train-wldiag div[style*='background: rgba(34, 197, 94, 0.07)'],
+.diag-studio .ds-workspace .train-wldiag div[style*='background: rgba(34, 197, 94, 0.08)'] {
+  border-color: var(--dl-ok) !important;
+  border-radius: var(--dl-radius-xs) !important;
+  background: var(--dl-ok-soft) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag div[style*='background: rgba(245, 158, 11, 0.08)'] {
+  border-color: var(--dl-warn) !important;
+  border-radius: var(--dl-radius-xs) !important;
+  background: var(--dl-warn-soft) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag div[style*='background: rgba(239, 68, 68, 0.08)'] {
+  border-color: var(--dl-danger) !important;
+  border-radius: var(--dl-radius-xs) !important;
+  background: var(--dl-danger-soft) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(34, 197, 94, 0.1)'],
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(34, 197, 94, 0.12)'],
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(34, 197, 94, 0.14)'] {
+  border-color: var(--dl-ok) !important;
+  background: var(--dl-ok-soft) !important;
+  color: var(--dl-ok) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(245, 158, 11, 0.1)'],
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(245, 158, 11, 0.14)'] {
+  border-color: var(--dl-warn) !important;
+  background: var(--dl-warn-soft) !important;
+  color: var(--dl-warn) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag button[style*='background: rgba(239, 68, 68, 0.12)'] {
+  border-color: var(--dl-danger) !important;
+  background: var(--dl-danger-soft) !important;
+  color: var(--dl-danger) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag span[style*='background: rgb(34, 197, 94)'],
+.diag-studio .ds-workspace .train-wldiag span[style*='background: rgba(34, 197, 94, 0.1)'] {
+  border: 1px solid var(--dl-ok) !important;
+  background: var(--dl-ok-soft) !important;
+  color: var(--dl-ok) !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag span[style*='background: rgb(239, 68, 68)'],
+.diag-studio .ds-workspace .train-wldiag span[style*='background: rgba(239, 68, 68, 0.12)'] {
+  border: 1px solid var(--dl-danger) !important;
+  background: var(--dl-danger-soft) !important;
+  color: var(--dl-danger) !important;
+}
+
+/* ── График LVP ─────────────────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .train-wldiag svg polyline {
+  stroke: var(--dl-accent);
+}
+
+/* ── Итог / экспорт ─────────────────────────────────────────────────── */
+
+.diag-studio .ds-workspace .train-wldiag .wl-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-summary > * {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-summary-head {
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--dl-line);
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-summary-line {
+  color: var(--dl-fg);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-summary-findings {
+  color: var(--dl-muted);
+  font-size: 10.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.diag-studio .ds-workspace .train-wldiag .wl-exportbar {
+  padding: 10px 12px;
+  border-radius: var(--dl-radius-sm);
+  background: var(--dl-panel-2);
+}
+
+/* ── Мобильная 390px: без горизонтального скролла и overflow ────────── */
+
+.diag-studio .ds-workspace .train-wldiag div[style*='display: flex'][style*='gap: 6px'],
+.diag-studio .ds-workspace .train-wldiag div[style*='display: flex'][style*='gap: 8px'] {
+  flex-wrap: wrap;
+}
+
+.diag-studio .ds-workspace .train-wldiag div[style*='display: grid'] > * {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .diag-studio .ds-workspace .train-wldiag .wl-applybar {
+    padding: 8px 10px;
+  }
+
+  .diag-studio .ds-workspace .train-wldiag .wl-applybar-copy {
+    display: none;
+  }
+
+  .diag-studio .ds-workspace .train-wldiag .wl-apply-btn {
+    width: 100%;
+    white-space: normal;
+  }
+
+  .diag-studio .ds-workspace .train-wldiag .wl-panel,
+  .diag-studio .ds-workspace .train-wldiag .wl-summary {
+    padding: 11px;
+  }
+
+  .diag-studio .ds-workspace .train-wldiag .wl-score-ring {
+    width: 52px;
+    height: 52px;
+    box-shadow:
+      inset 0 0 0 5px var(--dl-panel),
+      0 0 0 1px var(--dl-line);
+    font-size: 14px;
+  }
+}

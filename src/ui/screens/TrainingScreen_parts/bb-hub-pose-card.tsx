@@ -354,7 +354,7 @@ export const BbPoseCard: React.FC<BbPoseCardProps> = (props) => {
   const color = result?.framesPosed === 0 ? ERR : result?.quality === 'low' ? WARN : ACCENT;
 
   return (
-    <div data-bb="pose-capture" style={{ marginTop: 8, padding: '10px', borderRadius: 10, background: 'rgba(56,189,248,0.05)', border: '1px solid rgba(56,189,248,0.18)' }}>
+    <div data-bb="pose-capture" className="dl-card bb-lab-pose">
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
         <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #fff)' }}>🎥 Видео-разбор позы (OHS)</div>
         <div style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>

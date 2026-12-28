@@ -19,17 +19,10 @@ import { scoreLabel } from '../../../engines/arm/arm-scoring.engine';
 import { simulateArmInjection } from '../../../engines/arm/arm-simulator.engine';
 import { armConsentGranted } from '../../../engines/arm/arm-consent';
 import { AdSec, AdGrid, AdField, AdChip, AdBtn, AdBanner } from './arm-design-system';
-import { CARD } from './training-ui';
 
-/* BB-shell: hero/controls/action поверх тех же .ad-* классов и data-arm
- * хуков (APK-CSS и тесты целы) — только воздух, иерархия CTA и липкость.
- * Палитра/радиусы/метрики — язык ТА-хаба (§WL-VISUAL-PARITY в arm-design.css),
- * здесь только верхняя кромка героя, которая инлайном перекрывает CSS. */
-const HUB_HERO: React.CSSProperties = {
-  ...CARD,
-  borderTop: '2px solid rgba(59, 130, 246, 0.5)',
-  padding: '14px',
-};
+/* Blackline Lab: герой хаба — компактная лабораторная шапка (.dl-hero),
+ * палитра/радиусы/токены — arm-diag-lab.css (scoped под .diag-studio .ds-workspace).
+ * Строки, data-arm-хуки и aria — 1-в-1 прежние. */
 const HUB_SECTION_GAP: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 };
 import {
   LEVEL_OPTS,
@@ -60,73 +53,83 @@ export function HubHead({ H }: { H: any }) {
   const teen = state.ageBand === 'teen';
   const pressBeginner = state.level === 'beginner' && state.technique === 'press';
   return (
-    <div className="ad-card" data-tone="amber" data-arm="hub-head" style={HUB_HERO}>
-      <div className="ad-head">
-        <div className="ad-head-ic" aria-hidden>
+    <div className="dl-hero arm-hero" data-tone="amber" data-arm="hub-head">
+      <div className="dl-hero-top">
+        <div className="dl-hero-icon" aria-hidden>
           🤝
         </div>
-        <div className="ad-head-tx">
-          <h2 className="ad-head-title">Арм-диагностика — хаб движения PRO</h2>
-          <p className="ad-head-sub">
+        <div className="dl-hero-copy">
+          <div className="dl-eyebrow">АРМ · ДИАГНОСТИКА</div>
+          <h2 className="dl-title">Арм-диагностика — хаб движения PRO</h2>
+          <p className="dl-desc">
             6 вкладок: хват · сила · кисть/ротация · давление · сухожилия и восстановление · коррекция — замеры, VBT,
             F/t (F100/F500), бенчмарки, утомление и сухожильный ACWR
           </p>
         </div>
-        <div className="ad-head-side">
-          <div>
-            {hasWeak
-              ? state.weakPoints.length
-                ? state.weakPoints.map((wp: string) => wpLabelShort(wp)).join(', ')
-                : report.weakMuscles.map((m: string) => muscleRu(m)).join(', ')
-              : 'баланс'}
-          </div>
-          <div className="ad-muted">
-            {hasWeak
-              ? `${ruAdjCount((report as any).weakPoints?.length || 0, RU_ADJ_DEAD, RU_POINTS)} · ${ruCount(report.findings.length, RU_FACTS)}`
-              : 'слабые зоны не выявлены'}
-          </div>
-        </div>
-        {showScoring &&
-          scoring &&
-          (() => {
-            const pct = Math.max(0, Math.min(100, Number(scoring.score) || 0));
-            const col =
-              scoring.level === 'ok'
-                ? 'var(--ad-green)'
-                : scoring.level === 'warn'
-                  ? 'var(--ad-amber)'
-                  : 'var(--ad-red)';
-            const circ = 2 * Math.PI * 15;
-            return (
-              <div className="ad-head-side" data-arm="hub-score">
-                <span className="ad-score-ring" data-level={scoring.level} aria-hidden>
-                  <svg width="68" height="68" viewBox="0 0 40 40" role="img" aria-label={`Скор ${scoring.score}`}>
-                    <circle cx="20" cy="20" r="15" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="5" />
-                    <circle
-                      cx="20"
-                      cy="20"
-                      r="15"
-                      fill="none"
-                      stroke={col}
-                      strokeWidth="5"
-                      strokeLinecap="round"
-                      strokeDasharray={`${((circ * pct) / 100).toFixed(1)} ${circ.toFixed(1)}`}
-                      transform="rotate(-90 20 20)"
-                    />
-                    <text x="20" y="24" textAnchor="middle" fontSize="11" fontWeight="900" fill="var(--ad-text)">
-                      {scoring.score}
-                    </text>
-                  </svg>
+        <div className="dl-hero-side arm-hero-side">
+          <div className="arm-hero-stat">
+            {hasWeak ? (
+              <>
+                <span className="dl-score-sub">БАЛАНС</span>
+                <b className="arm-hero-stat-v">
+                  {state.weakPoints.length
+                    ? state.weakPoints.map((wp: string) => wpLabelShort(wp)).join(', ')
+                    : report.weakMuscles.map((m: string) => muscleRu(m)).join(', ')}
+                </b>
+                <span className="arm-hero-stat-sub">
+                  {ruAdjCount((report as any).weakPoints?.length || 0, RU_ADJ_DEAD, RU_POINTS)} ·{' '}
+                  {ruCount(report.findings.length, RU_FACTS)}
                 </span>
-                <div className="ad-muted">
-                  {scoreLabel(scoring.score)} · v{Math.round(scoring.verification * 100)}%
+              </>
+            ) : (
+              <>
+                <b className="arm-hero-stat-v">БАЛАНС</b>
+                <span className="arm-hero-stat-sub">слабые зоны не выявлены</span>
+              </>
+            )}
+          </div>
+          {showScoring &&
+            scoring &&
+            (() => {
+              const pct = Math.max(0, Math.min(100, Number(scoring.score) || 0));
+              const col =
+                scoring.level === 'ok'
+                  ? 'var(--ad-green)'
+                  : scoring.level === 'warn'
+                    ? 'var(--ad-amber)'
+                    : 'var(--ad-red)';
+              const circ = 2 * Math.PI * 15;
+              return (
+                <div className="dl-score" data-arm="hub-score">
+                  <span className="ad-score-ring" data-level={scoring.level} aria-hidden>
+                    <svg width="68" height="68" viewBox="0 0 40 40" role="img" aria-label={`Скор ${scoring.score}`}>
+                      <circle cx="20" cy="20" r="15" fill="none" stroke="var(--ad-edge2)" strokeWidth="5" />
+                      <circle
+                        cx="20"
+                        cy="20"
+                        r="15"
+                        fill="none"
+                        stroke={col}
+                        strokeWidth="5"
+                        strokeLinecap="round"
+                        strokeDasharray={`${((circ * pct) / 100).toFixed(1)} ${circ.toFixed(1)}`}
+                        transform="rotate(-90 20 20)"
+                      />
+                      <text x="20" y="24" textAnchor="middle" fontSize="11" fontWeight="900" fill="var(--ad-text)">
+                        {scoring.score}
+                      </text>
+                    </svg>
+                  </span>
+                  <span className="dl-score-sub">
+                    {scoreLabel(scoring.score)} · v{Math.round(scoring.verification * 100)}%
+                  </span>
+                  {scoring.floors.length > 0 && <div className="ad-tip">{scoring.floors[0]}</div>}
                 </div>
-                {scoring.floors.length > 0 && <div className="ad-tip">{scoring.floors[0]}</div>}
-              </div>
-            );
-          })()}
+              );
+            })()}
+        </div>
       </div>
-      <div className="ad-row" data-arm="hub-tags">
+      <div className="dl-chips" data-arm="hub-tags">
         <span className="ad-tag">
           Стол {(report.tableRatio * 100).toFixed(0)}% (3/2/1) · Сухожилия {report.tendonLoad ?? '—'}/
           {report.tendonLimit ?? '—'} · WAF {weightClassAuto}кг
@@ -153,14 +156,23 @@ export function HubHead({ H }: { H: any }) {
           <div>Тендоны локтя рвутся от пресса из невыгодной позиции — только из нейтрали, начни с хука/топролла.</div>
         </AdBanner>
       )}
-      <AdSec title="ℹ️ Как пользоваться" collapsible defaultOpen={false} summary="4 шага до плана">
-        <div className="ad-muted">
-          <b>1 Тело</b> — вес, хват (RT/Axle/Pinch), VBT · <b>2 Точки</b> — 1–3 мёртвые точки из 12 (подсветка ● = для
-          твоей техники) · <b>3 Тесты</b> — 4 теста F/t + левая/правая + стол/шкала · <b>4 План</b> — причины → топ-3 →
-          «💉 Вставить» или «→ Применить в Арм-конструктор» внизу. Углы и замеры вводятся вручную; разбор видео по позе
-          даёт диапазон углов, но не подсказывает точки.
+      <details className="arm-usage">
+        <summary className="arm-usage-sum">
+          <span className="arm-usage-chev" aria-hidden>
+            ▸
+          </span>
+          <span className="arm-usage-title">ℹ️ Как пользоваться</span>
+          <span className="arm-usage-meta">4 шага до плана</span>
+        </summary>
+        <div className="dl-callout arm-usage-body">
+          <div>
+            <b>1 Тело</b> — вес, хват (RT/Axle/Pinch), VBT · <b>2 Точки</b> — 1–3 мёртвые точки из 12 (подсветка ● = для
+            твоей техники) · <b>3 Тесты</b> — 4 теста F/t + левая/правая + стол/шкала · <b>4 План</b> — причины → топ-3
+            → «💉 Вставить» или «→ Применить в Арм-конструктор» внизу. Углы и замеры вводятся вручную; разбор видео по
+            позе даёт диапазон углов, но не подсказывает точки.
+          </div>
         </div>
-      </AdSec>
+      </details>
       {toast && <AdBanner tone="ok">{toast}</AdBanner>}
     </div>
   );
@@ -534,14 +546,26 @@ export function HubP0Panel({ H }: { H: any }) {
                   data-worst={worst ? 'true' : 'false'}
                   style={{
                     background: worst
-                      ? 'rgba(239,68,68,0.12)'
+                      ? 'var(--dl-danger-soft, rgba(239,68,68,0.12))'
                       : sets > 0
-                        ? 'rgba(34,197,94,0.10)'
+                        ? 'var(--dl-ok-soft, rgba(34,197,94,0.10))'
                         : isSel
-                          ? 'rgba(59,130,246,0.12)'
-                          : 'rgba(255,255,255,0.04)',
-                    border: `1px solid ${worst ? 'rgba(239,68,68,0.35)' : sets > 0 ? 'rgba(34,197,94,0.25)' : isSel ? 'rgba(59,130,246,0.3)' : 'var(--ad-edge)'}`,
-                    color: worst ? 'var(--ad-red)' : sets > 0 ? 'var(--ad-green)' : 'var(--ad-text)',
+                          ? 'var(--dl-accent-soft, var(--accent-soft))'
+                          : 'var(--dl-panel-3, rgba(255,255,255,0.04))',
+                    border: `1px solid ${
+                      worst
+                        ? 'var(--dl-danger, rgba(239,68,68,0.35))'
+                        : sets > 0
+                          ? 'var(--dl-ok, rgba(34,197,94,0.25))'
+                          : isSel
+                            ? 'var(--dl-accent-line, var(--accent-line))'
+                            : 'var(--dl-line, var(--ad-edge))'
+                    }`,
+                    color: worst
+                      ? 'var(--dl-danger, var(--ad-red))'
+                      : sets > 0
+                        ? 'var(--dl-ok, var(--ad-green))'
+                        : 'var(--dl-fg, var(--ad-text))',
                   }}
                 >
                   {label} {sets}
@@ -1070,7 +1094,7 @@ export function HubActionBar({ H }: { H: any }) {
   const label = pts.map((p) => wpLabelShort(p)).join(', ') || muscles.map((m) => muscleRu(m)).join(', ') || 'баланс';
   return (
     <div
-      className="ad-cta"
+      className="ad-cta dl-actionbar"
       data-arm="hub-action-bar"
       style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}
     >

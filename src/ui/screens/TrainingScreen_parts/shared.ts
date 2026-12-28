@@ -44,7 +44,7 @@ export type TrainingTab =
   | 'calc_taper' | 'calc_fatigue' | 'calc_vbt' | 'calc_plates' | 'calc_mrv'
   | 'tempo' | 'meso_tracker' | 'specialization' | 'peaking'   | 'mmc_tracking' | 'mindset' | 'mobility'
   | 'checkin' | 'strength' | 'bb_tools' | 'pl_weakpoints' | 'load_safety' | 'split_gen' | 'goals' | 'pri_reppat' | 'insights'
-   | 'strength_analysis' | 'load_management' | 'diagnostics' | 'diagnostics_hub' | 'quality_hub' | 'periodization_hub' | 'periodization_taper_hub' | 'quality_diagnostics' | 'quality_joint_hub' | 'volume_hub'
+   | 'strength_analysis' | 'load_management' | 'diagnostic_studio' | 'diagnostics' | 'diagnostics_hub' | 'quality_hub' | 'periodization_hub' | 'periodization_taper_hub' | 'quality_diagnostics' | 'quality_joint_hub' | 'volume_hub'
     | 'training_mix_hub' | 'mix_presets' | 'mix_hub' | 'warmup' | 'cooldown' | 'rir_calibration' | 'readiness_forecast' | 'rir_forecast_hub' | 'tools_hub' | 'taper_planner' | 'joint_health' | 'joints_ortho' | 'intelligence_hub' | 'metabolic_hub' | 'tempo_hub'
      | 'arm_diagnostics' | 'arm_diagnostics_hub' | 'arm_lifting_diagnostics'
     | 'wl_diagnostics' | 'wl_diagnostics_hub' | 'strongman_diagnostics' | 'strongman_diagnostics_hub'
@@ -103,6 +103,7 @@ export const TAB_LABELS: Record<TrainingTab, string> = {
 
   strength_analysis: '🏋️ Анализ силы',
   load_management: '📊 Управление нагрузкой',
+  diagnostic_studio: '🧭 Студия диагностики',
   diagnostics: '🔬 Диагностика',
   periodization_hub: '🔄 Периодизация (legacy → тейпер-хаб)',
   periodization_taper_hub: '🔄 Периодизация и тапер',

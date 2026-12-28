@@ -3798,6 +3798,23 @@ html.app-native[data-apk-theme='light'] {
   --accent-contrast: #ffffff;
   --glass-bg: rgba(255, 255, 255, 0.78);
   --glass-border: rgba(11, 21, 38, 0.1);
+  /* APK-light: те же контрастные семантические --ss-*, что в web-light (для Diagnostic Studio). */
+  --ss-info: #1d4ed8;
+  --ss-info-rgb: 29, 78, 216;
+  --ss-info-soft: rgba(29, 78, 216, 0.08);
+  --ss-info-border: rgba(29, 78, 216, 0.35);
+  --ss-warn: #9a6700;
+  --ss-warn-rgb: 154, 103, 0;
+  --ss-warn-soft: rgba(154, 103, 0, 0.1);
+  --ss-warn-border: rgba(154, 103, 0, 0.35);
+  --ss-danger: #b42318;
+  --ss-danger-rgb: 180, 35, 24;
+  --ss-danger-soft: rgba(180, 35, 24, 0.08);
+  --ss-danger-border: rgba(180, 35, 24, 0.35);
+  --ss-success: #15803d;
+  --ss-success-rgb: 21, 128, 61;
+  --ss-success-soft: rgba(21, 128, 61, 0.08);
+  --ss-success-border: rgba(21, 128, 61, 0.35);
 }
 
 html.app-native[data-apk-theme='light'] body {

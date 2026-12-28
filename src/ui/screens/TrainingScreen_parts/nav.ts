@@ -73,12 +73,7 @@ export const ZONES: Record<TrainingZone, ZoneDef> = {
       'strength_analysis',
       'video_lab_hub',
       'quality_hub',
-      'diagnostics_hub',
-      'arm_diagnostics_hub',
-      'arm_lifting_diagnostics',
-      'wl_diagnostics_hub',
-      'strongman_diagnostics_hub',
-      'bb_diagnostics_hub',
+      'diagnostic_studio',
       'joints_ortho',
       'periodization_taper_hub',
       'exercise_lab',
@@ -96,12 +91,7 @@ export const ZONES: Record<TrainingZone, ZoneDef> = {
           'biomechanics_lab',
           'video_lab_hub',
           'quality_hub',
-          'diagnostics_hub',
-          'arm_diagnostics_hub',
-          'arm_lifting_diagnostics',
-          'wl_diagnostics_hub',
-          'strongman_diagnostics_hub',
-          'bb_diagnostics_hub',
+          'diagnostic_studio',
           'joints_ortho',
         ],
       },
@@ -178,6 +168,9 @@ for (const z of ZONE_ORDER) for (const t of ZONES[z].tabs) TAB_TO_ZONE[t] = z;
 // сбрасывал её на «Сегодня» — клик из Библиотеки открывал дневник.
 (TAB_TO_ZONE as Record<string, TrainingZone>)['history'] = 'diary';
 // алиасы для депрекейтнутых дублей (удалены из ZONES.tabs, но должны резолвиться)
+// Старые диагностические вкладки ведут в единую «Студию диагностики» (TrainingScreen
+// нормализует их в diagnostic_studio и открывает нужное направление).
+(TAB_TO_ZONE as Record<string, TrainingZone>)['diagnostic_studio'] = 'calculators';
 (TAB_TO_ZONE as Record<string, TrainingZone>)['diagnostics'] = 'calculators';
 (TAB_TO_ZONE as Record<string, TrainingZone>)['diagnostics_hub'] = 'calculators';
 (TAB_TO_ZONE as Record<string, TrainingZone>)['quality_hub'] = 'calculators';

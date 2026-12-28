@@ -12,7 +12,7 @@ import { analyzeBarTracking, loadBarTracking, saveBarTracking, videoQualityForCa
 import { VideoHubLinkCard } from './VideoHubLinkCard';
 import { optimalFvSlopeForPmax, vbtEwma, TA_PEAK_VELOCITY_ZONES, taVthresNorms, computeFvR2, taZoneForVelocity, thresholdForTALift, velocityTypeForLift, diagnoseVelocityLossSS, vbtRecommendationSS } from '../../../engines/strength-sport/strength-sport-vbt.engine';
 import { applyToPlanner } from './planner-bridge';
-import { CARD, ACCENT } from './training-ui';
+import './wl-diag-lab.css';
 import { isSystemVelocitySuspect } from '../../../engines/strength-sport/strength-sport-ta-velocity-guard.engine';
 import { attemptBaseDivergence, SNATCH_PREDICTORS, CJ_PREDICTORS } from '../../../engines/strength-sport/strength-sport-ta-strength-base.engine';
 import { diagnosePullPhaseProfile } from '../../../engines/strength-sport/strength-sport-ta-pull-phase.engine';
@@ -20,7 +20,7 @@ import { individualMVT, predict1RMFromProfile } from '../../../engines/strength-
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
 import { loadSRPESessions } from '../../../engines/pro/srpe-store';
 import { toDailyLoads, acuteChronicRatio } from '../../../engines/pro/training-load.engine';
-import { scoreTA, scoreColor } from '../../../engines/strength-sport/strength-sport-scoring.engine';
+import { scoreTA } from '../../../engines/strength-sport/strength-sport-scoring.engine';
 import { assessOHS, OHS_NORMS, appendOHSSnapshot, ohsScoreTrend, TA_OHS_HIST_KEY, diagnoseKneeToWallBilateral, type OHSSnapshot } from '../../../engines/strength-sport/strength-sport-ohs.engine';
 import { calibrateLVP, saveLVPProfile } from '../../../engines/strength-sport/strength-sport-lvp-calibration.engine';
 import { LIMITER_OPTIONS } from '../../../engines/pro/limiter-calculator.engine';
@@ -59,7 +59,7 @@ import { ruCount, RU_POINTS, RU_SETS } from '../../../engines/ru-plural';
 
 const STORAGE_KEY = 'he_wl_diagnostics_hub_v1';
 
-type WLTab = 'snatch' | 'clean' | 'jerk' | 'aux' | 'mobility' | 'vbt' | 'video' | 'correction';
+export type WLTab = 'snatch' | 'clean' | 'jerk' | 'aux' | 'mobility' | 'vbt' | 'video' | 'correction';
 
 type WLState = {
   snatchWeak: WLWeakPoint[];
@@ -258,7 +258,55 @@ const TAB_DEFS: Array<{ id: WLTab; label: string; icon: string; desc: string }> 
   { id: 'correction', label: 'Коррекция', icon: '🛠️', desc: 'упражнения + дозы' },
 ];
 
-export const WLDiagnosticsHub: React.FC = () => {
+const WL_TAB_PANEL_META: Record<WLTab, { kicker: string; title: string; hint: string }> = {
+  snatch: {
+    kicker: '01 · Рывок',
+    title: 'Разбор рывка по 5 фазам',
+    hint: 'Отметь слабые фазы — раскроются сустав, углы, мышцы, причина и топ-3 коррекции. Ниже — bar path, метрики и кинематика.',
+  },
+  clean: {
+    kicker: '02 · Взятие',
+    title: 'Взятие: 3 фазы, ISPP и IMTP/RFD',
+    hint: 'Фазы взятия, предиктор силы с пола и профиль силы против взрыва.',
+  },
+  jerk: {
+    kicker: '03 · Толчок',
+    title: 'Толчок: dip, drive и фиксация',
+    hint: 'Фазы толчка, dip-метрика и ACL-флаги безопасности.',
+  },
+  aux: {
+    kicker: '04 · База',
+    title: 'База: присед, тяги, жим',
+    hint: 'Вспомогательные фазы разбираются так же, как двоеборье.',
+  },
+  vbt: {
+    kicker: '05 · VBT / FvR',
+    title: 'Скорость, пиковые зоны и FvR2',
+    hint: 'Пиковые зоны, потеря скорости, профиль сила–скорость и попытки на старт.',
+  },
+  video: {
+    kicker: '06 · Видео',
+    title: 'Видео и трекинг грифа',
+    hint: 'Ссылка на видеоразбор, геометрия съёмки, ручные метрики и углы из CSV.',
+  },
+  mobility: {
+    kicker: '07 · Мобильность',
+    title: 'OHS, голеностоп и асимметрия',
+    hint: 'Скрининг 6 сегментов, knee-to-wall, антропометрия и ножницы толчка.',
+  },
+  correction: {
+    kicker: '08 · Коррекция',
+    title: 'Коррекция: фаза → причина → упражнения',
+    hint: 'Структурированный план с дозами, комплексами, праймерами и инъекцией в план.',
+  },
+};
+
+export interface WLDiagnosticsHubProps {
+  /** Стартовая внутренняя вкладка (deep-link из «Студии диагностики»); по умолчанию — «Рывок». */
+  initialTab?: WLTab;
+}
+
+export const WLDiagnosticsHub: React.FC<WLDiagnosticsHubProps> = ({ initialTab }) => {
   const [state, setState] = useState<WLState>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -286,7 +334,9 @@ export const WLDiagnosticsHub: React.FC = () => {
     } catch {}
     return DEFAULT_STATE;
   });
-  const [tab, setTab] = useState<WLTab>('snatch');
+  const [tab, setTab] = useState<WLTab>(() =>
+    initialTab && TAB_DEFS.some((t) => t.id === initialTab) ? initialTab : 'snatch',
+  );
   const [toast, setToast] = useState<string>('');
   // Импорт Kinovea CSV удалён 2026-09-27 — новых треков в историю не пишется.
   // Ранее сохранённые треки (loadBarTracking) всё ещё читаются для PCI/тренда.
@@ -813,7 +863,7 @@ export const WLDiagnosticsHub: React.FC = () => {
 
   const score = scoring.score;
   const level = scoring.level;
-  const sColor = scoreColor(level);
+  const sColor = level === 'ok' ? 'var(--dl-ok)' : level === 'warn' ? 'var(--dl-warn)' : 'var(--dl-danger)';
 
   // E1: аудит текущего плана ТА (he_strength_sport_plan_v1) — покрытие фаз
   // E4: сам план отдельно — для симуляции Δ
@@ -1566,52 +1616,66 @@ export const WLDiagnosticsHub: React.FC = () => {
   }, [weakPoints]);
 
   return (
-    <div className="train-wldiag" style={{ padding: '8px 6px 12px', color: '#fff', maxWidth: 860, margin: '0 auto' }}>
+    <div className="dl-hub train-wldiag">
       {/* Header */}
-      <div style={{ ...CARD, padding: '10px 12px', margin: '6px 0', background: 'linear-gradient(135deg,rgba(59,130,246,0.12),rgba(168,85,247,0.08))', border: '1px solid rgba(59,130,246,0.22)', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', top: -18, right: -18, width: 110, height: 110, borderRadius: 110, background: 'radial-gradient(circle,rgba(59,130,246,0.14),transparent 70%)', pointerEvents: 'none' }} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-          <div style={{ width: 36, height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', fontWeight: 900, fontSize: 16 }}>🏋️</div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 15, fontWeight: 900, color: '#fff', lineHeight: 1 }}>ТА-диагностика — хаб движения PRO</div>
-            <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.3, opacity: 0.9 }}>Рывок 5 фаз + взятие 3 + толчок 3 + база 5 × числовые углы + bar path PRO (Vorobyev типы, SRD) + VBT пиковые зоны + FvR2 + OHS 6 + траектория/углы вручную.</div>
+      <header className="dl-hero wl-hero">
+        <div className="dl-hero-top">
+          <div className="dl-hero-icon" aria-hidden="true">🏋️</div>
+          <div className="dl-hero-copy">
+            <div className="dl-eyebrow">Тяжёлая атлетика · хаб движения PRO</div>
+            <h3 className="dl-title">ТА-диагностика — хаб движения PRO</h3>
+            <p className="dl-desc">Рывок 5 фаз + взятие 3 + толчок 3 + база 5 × числовые углы + bar path PRO (Vorobyev типы, SRD) + VBT пиковые зоны + FvR2 + OHS 6 + траектория/углы вручную.</p>
           </div>
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ width: 52, height: 52, borderRadius: 26, background: `conic-gradient(${sColor} ${score}%, rgba(255,255,255,0.06) 0)`, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `2px solid ${sColor}`, fontWeight: 900, color: '#fff', fontSize: 14 }}>{score}</div>
-            <div style={{ fontSize: 10, color: sColor, fontWeight: 700, marginTop: 2 }}>{level === 'ok' ? 'ОК' : level === 'warn' ? 'WARN' : 'CRITICAL'} · v{scoring.verification}</div>
+          <div className="dl-hero-side">
+            <div className="dl-score">
+              <div className="wl-score-ring" style={{ background: `conic-gradient(${sColor} ${score}%, var(--dl-line) 0)` }}>{score}</div>
+              <div className="dl-score-sub wl-score-level" data-level={level}>{level === 'ok' ? 'ОК' : level === 'warn' ? 'WARN' : 'CRITICAL'} · v{scoring.verification}</div>
+            </div>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 10, marginBottom: 8 }}>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: '#fff' }}>ACWR {acwr ? acwr.ratio.toFixed(2) : '—'} {acwr ? (acwr.zone === 'dangerous' ? '🔴' : acwr.zone === 'caution' ? '🟠' : '🟢') : ''}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: '#fff' }}>{weakPoints.length ? ruCount(weakPoints.length, ['слабая фаза', 'слабые фазы', 'слабых фаз']) : 'баланс'}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: '#fff' }}>{state.barPath ? BAR_PATH_LABELS[state.barPath as BarPathDeviation] : 'bar path —'}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: vbtZone ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: vbtZone ? '#22c55e' : '#fff' }}>{vbtZone ? `VBT ${vbtZone}` : 'VBT —'}</span>
-          <span style={{ padding: '2px 8px', borderRadius: 20, background: ohs.level === 'ok' ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)', border: '1px solid rgba(255,255,255,0.06)', color: ohs.level === 'ok' ? '#22c55e' : '#ef4444' }}>OHS {ohs.totalScore}/6</span>
-          {scoring.floors.length > 0 && <span style={{ padding: '2px 8px', borderRadius: 20, background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.22)', color: '#ef4444' }}>floor: {scoring.floors[0]}</span>}
+        <div className="dl-chips wl-hero-chips" aria-label="Сводка ТА-диагностики">
+          <span className={`dl-chip ${acwr?.zone === 'dangerous' ? 'dl-chip--danger' : acwr?.zone === 'caution' ? 'dl-chip--warn' : acwr ? 'dl-chip--ok' : ''}`}>ACWR {acwr ? acwr.ratio.toFixed(2) : '—'} {acwr ? (acwr.zone === 'dangerous' ? '🔴' : acwr.zone === 'caution' ? '🟠' : '🟢') : ''}</span>
+          <span className={`dl-chip ${weakPoints.length ? 'dl-chip--accent' : ''}`}>{weakPoints.length ? ruCount(weakPoints.length, ['слабая фаза', 'слабые фазы', 'слабых фаз']) : 'баланс'}</span>
+          <span className={`dl-chip ${state.barPath ? 'dl-chip--warn' : ''}`}>{state.barPath ? BAR_PATH_LABELS[state.barPath as BarPathDeviation] : 'bar path —'}</span>
+          <span className={`dl-chip ${vbtZone ? 'dl-chip--ok' : ''}`}>{vbtZone ? `VBT ${vbtZone}` : 'VBT —'}</span>
+          <span className={`dl-chip ${ohs.level === 'ok' ? 'dl-chip--ok' : 'dl-chip--danger'}`}>OHS {ohs.totalScore}/6</span>
+          {scoring.floors.length > 0 && <span className="dl-chip dl-chip--danger">floor: {scoring.floors[0]}</span>}
         </div>
-        {diaryWeaks.length > 0 && <div style={{ fontSize: 10, color: '#5ee', marginBottom: 4 }}>📓 Дневник группы: {diaryWeaks.map(w => `${w.label} ${w.deltaPct}%`).join(', ')}</div>}
-        {diaryPhases.length > 0 && <div style={{ fontSize: 10, color: '#a78bfa', marginBottom: 6 }}>📓 Дневник фазы (reps≤2 → max moment, 3-5 → mid): {diaryPhases.map(wp => WL_WEAKPOINT_LABELS[wp as WLWeakPoint] || wp).join(' · ')} <span style={{ color: '#fff' }}>(phaseForReps)</span></div>}
-        <div style={{ fontSize: 10, color: '#fff', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, padding: '8px 10px', lineHeight: 1.45 }}>
-          Выбери слабые фазы (числовые углы + биомеханика) + bar path с метриками (SRD 4/6см) + VBT/FvR2 → получи RSS-скор, verification и точечные коррекции. Кнопка <b style={{ color: '#60a5fa' }}>«Применить в ТА-конструктор»</b> отправит фазы с biomech в планировщик (mode:weightlifting).
-        </div>
-        {limiterForPhase.length > 0 && <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: 'rgba(168,85,247,0.08)', border: '1px solid rgba(168,85,247,0.18)', fontSize: 10, color: '#a78bfa' }}>💡 Лимитеры для {WL_WEAKPOINT_LABELS[weakPoints[0]]}: {limiterForPhase.map(o => `${o.label} (${o.method.slice(0, 40)}…)`).join(' · ')}</div>}
-        {toast && <div style={{ marginTop: 8, padding: '6px 10px', borderRadius: 8, background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.2)', color: '#22c55e', fontSize: 11 }}>{toast}</div>}
-      </div>
+        {diaryWeaks.length > 0 && <div className="wl-hero-line">📓 Дневник группы: {diaryWeaks.map(w => `${w.label} ${w.deltaPct}%`).join(', ')}</div>}
+        {diaryPhases.length > 0 && <div className="wl-hero-line">📓 Дневник фазы (reps≤2 → max moment, 3-5 → mid): {diaryPhases.map(wp => WL_WEAKPOINT_LABELS[wp as WLWeakPoint] || wp).join(' · ')} <span>(phaseForReps)</span></div>}
+        <div className="dl-callout wl-hero-hint"><span>Выбери слабые фазы (числовые углы + биомеханика) + bar path с метриками (SRD 4/6см) + VBT/FvR2 → получи RSS-скор, verification и точечные коррекции. Кнопка <b>«Применить в ТА-конструктор»</b> отправит фазы с biomech в планировщик (mode:weightlifting).</span></div>
+        {limiterForPhase.length > 0 && <div className="dl-callout dl-callout--accent"><span>💡 Лимитеры для {WL_WEAKPOINT_LABELS[weakPoints[0]]}: {limiterForPhase.map(o => `${o.label} (${o.method.slice(0, 40)}…)`).join(' · ')}</span></div>}
+        {toast && <div className={`dl-callout wl-toast ${toast.startsWith('⚠') || toast.startsWith('⊘') ? 'dl-callout--warn' : 'dl-callout--ok'}`} role="status"><span>{toast}</span></div>}
+      </header>
 
       {/* Tabs */}
-      <div style={{ ...CARD, padding: 10, margin: '6px 0' }}>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-          {TAB_DEFS.map(t => (
-            <button type="button" key={t.id} data-wl="tab" onClick={() => setTab(t.id as any)} aria-pressed={tab === t.id} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: tab === t.id ? '#3b82f6' : '#1f3a5f', background: tab === t.id ? 'rgba(59,130,246,0.14)' : '#0a1629', color: tab === t.id ? '#3b82f6' : '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
-              {t.icon} {t.label}
-            </button>
-          ))}
-          <button type="button" data-wl="apply" onClick={applyToConstructor} style={{ minHeight: 44, marginLeft: 'auto', padding: '10px 14px', borderRadius: 10, background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', border: 'none', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>→ Применить в ТА-конструктор</button>
-        </div>
+      <div className="dl-tabs wl-tabs" role="group" aria-label="Модули ТА-диагностики">
+        {TAB_DEFS.map(t => (
+          <button type="button" key={t.id} data-wl="tab" onClick={() => setTab(t.id as any)} aria-pressed={tab === t.id} className={`dl-tab ${tab === t.id ? 'is-active' : ''}`} style={{ minHeight: 44 }}>
+            {t.icon} {t.label}
+          </button>
+        ))}
+      </div>
 
+      <div className="dl-actionbar wl-applybar">
+        <div className="dl-actionbar__grow wl-applybar-copy">
+          <div className="dl-kicker">Мост в конструктор</div>
+          <p className="wl-applybar-hint">Выбранные фазы, причины и коррекции уходят в ТА-конструктор (weightlifting).</p>
+        </div>
+        <button type="button" data-wl="apply" onClick={applyToConstructor} className="dl-btn dl-btn--primary wl-apply-btn" style={{ minHeight: 44 }}>→ Применить в ТА-конструктор</button>
+      </div>
+
+      <section className="dl-panel wl-panel" aria-label={`Модуль: ${WL_TAB_PANEL_META[tab].title}`}>
+        <div className="dl-panel__head wl-panel-head">
+          <div className="wl-panel-head-copy">
+            <div className="dl-kicker">{WL_TAB_PANEL_META[tab].kicker}</div>
+            <h4 className="dl-panel-title">{WL_TAB_PANEL_META[tab].title}</h4>
+            <p className="dl-panel-hint">{WL_TAB_PANEL_META[tab].hint}</p>
+          </div>
+        </div>
         {tab === 'snatch' && (
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>Рывок — 5 фаз (числовые углы + биомеханика)</div>
+          <div className="wl-tab-body">
+            <div className="dl-section-title">Рывок — 5 фаз (числовые углы + биомеханика)</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
               {(['snatch_off_floor', 'snatch_mid', 'snatch_pull_under', 'snatch_catch', 'snatch_overhead'] as WLWeakPoint[]).map(wp => (
                 <button type="button" key={wp} data-wl="weak" onClick={() => toggleWeak('snatch', wp)} aria-pressed={state.snatchWeak.includes(wp)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.snatchWeak.includes(wp) ? '#3b82f6' : '#1f3a5f', background: state.snatchWeak.includes(wp) ? 'rgba(59,130,246,0.14)' : '#0a1629', color: state.snatchWeak.includes(wp) ? '#3b82f6' : '#fff', fontSize: 11 }}>{WL_WEAKPOINT_LABELS[wp]}</button>
@@ -1697,8 +1761,8 @@ export const WLDiagnosticsHub: React.FC = () => {
         )}
 
         {tab === 'clean' && (
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>Взятие — 3 фазы + ISPP (предиктор 81%)</div>
+          <div className="wl-tab-body">
+            <div className="dl-section-title">Взятие — 3 фазы + ISPP (предиктор 81%)</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
               {(['clean_off_floor', 'clean_mid', 'clean_catch'] as WLWeakPoint[]).map(wp => (
                 <button type="button" key={wp} data-wl="weak" onClick={() => toggleWeak('clean', wp)} aria-pressed={state.cleanWeak.includes(wp)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.cleanWeak.includes(wp) ? '#22c55e' : '#1f3a5f', background: state.cleanWeak.includes(wp) ? 'rgba(34,197,94,0.14)' : '#0a1629', color: state.cleanWeak.includes(wp) ? '#22c55e' : '#fff', fontSize: 11 }}>{WL_WEAKPOINT_LABELS[wp]}</button>
@@ -1772,8 +1836,8 @@ export const WLDiagnosticsHub: React.FC = () => {
         )}
 
         {tab === 'jerk' && (
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>Толчок — 3 фазы (dip 8-12см критичен)</div>
+          <div className="wl-tab-body">
+            <div className="dl-section-title">Толчок — 3 фазы (dip 8-12см критичен)</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
               {(['jerk_dip', 'jerk_drive', 'jerk_lockout'] as WLWeakPoint[]).map(wp => (
                 <button type="button" key={wp} data-wl="weak" onClick={() => toggleWeak('jerk', wp)} aria-pressed={state.jerkWeak.includes(wp)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.jerkWeak.includes(wp) ? '#a855f7' : '#1f3a5f', background: state.jerkWeak.includes(wp) ? 'rgba(168,85,247,0.14)' : '#0a1629', color: state.jerkWeak.includes(wp) ? '#a855f7' : '#fff', fontSize: 11 }}>{WL_WEAKPOINT_LABELS[wp]}</button>
@@ -1810,8 +1874,8 @@ export const WLDiagnosticsHub: React.FC = () => {
         )}
 
         {tab === 'aux' && (
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>База — присед/тяги/жим (5 фаз, разбор как в двоеборье)</div>
+          <div className="wl-tab-body">
+            <div className="dl-section-title">База — присед/тяги/жим (5 фаз, разбор как в двоеборье)</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
               {(['squat_bottom', 'squat_mid', 'pull_start', 'pull_lockout', 'press_start'] as WLWeakPoint[]).map(wp => (
                 <button type="button" key={wp} data-wl="weak" onClick={() => toggleWeak('aux', wp)} aria-pressed={state.auxWeak.includes(wp)} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid', borderColor: state.auxWeak.includes(wp) ? '#f59e0b' : '#1f3a5f', background: state.auxWeak.includes(wp) ? 'rgba(245,158,11,0.14)' : '#0a1629', color: state.auxWeak.includes(wp) ? '#f59e0b' : '#fff', fontSize: 11 }}>{WL_WEAKPOINT_LABELS[wp]}</button>
@@ -1834,8 +1898,8 @@ export const WLDiagnosticsHub: React.FC = () => {
         )}
 
         {tab === 'vbt' && (
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>VBT — пиковые зоны (PLOS 2026) + FvR2 (Sandau)</div>
+          <div className="wl-tab-body">
+            <div className="dl-section-title">VBT — пиковые зоны (PLOS 2026) + FvR2 (Sandau)</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <label style={{ fontSize: 11, color: '#fff' }}>Вес штанги кг<br /><input value={state.vbtWeight} onChange={e => setState(s => ({ ...s, vbtWeight: e.target.value }))} placeholder="100" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
               <label style={{ fontSize: 11, color: '#fff' }}>Пиковая скорость м/с (штанга)<br /><input value={state.vbtVel} onChange={e => setState(s => ({ ...s, vbtVel: e.target.value }))} placeholder="1.75" style={{ width: '100%', marginTop: 4, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px 12px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
@@ -1933,7 +1997,7 @@ export const WLDiagnosticsHub: React.FC = () => {
                     setTimeout(() => setToast(''), 2000);
                   }
                   else { setState(s=>({...s, lvpResult: 'Ошибка: нужно ≥3 точки, spread ≥0.2, slope<0' })); }
-                }} style={{ minHeight: 44, padding: '10px 12px', borderRadius: 10, background: 'linear-gradient(135deg,#a855f7,#3b82f6)', color: '#fff', border: 'none', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>Калибровать LVP</button>
+                }} className="dl-btn dl-btn--primary" style={{ minHeight: 44 }}>Калибровать LVP</button>
                 <span style={{ fontSize:10, color:'#fff', alignSelf:'center' }}>{state.lvpResult}</span>
               </div>
               {/* V4: индивидуальный MVT + оценка 1RM по текущей скорости */}
@@ -1963,8 +2027,8 @@ export const WLDiagnosticsHub: React.FC = () => {
          )}
 
          {tab === 'video' && (
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>Bar tracking — видео-разбор и ручные метрики</div>
+          <div className="wl-tab-body">
+            <div className="dl-section-title">Bar tracking — видео-разбор и ручные метрики</div>
             <div style={{ marginBottom: 8 }}>
               <VideoHubLinkCard
                 sport="wl"
@@ -2064,8 +2128,8 @@ export const WLDiagnosticsHub: React.FC = () => {
         )}
 
         {tab === 'mobility' && (
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#fff', marginBottom: 6 }}>Мобильность — OHS 6 сегментов (FMS/NASM + PoinT GO)</div>
+          <div className="wl-tab-body">
+            <div className="dl-section-title">Мобильность — OHS 6 сегментов (FMS/NASM + PoinT GO)</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 6, marginBottom: 8 }}>
               {([
                 { id: 'heels', label: 'Пятки плоско', on: state.ohsHeelsFlat, set: (v: boolean) => setState(s => ({ ...s, ohsHeelsFlat: v })) },
@@ -2191,8 +2255,8 @@ export const WLDiagnosticsHub: React.FC = () => {
         )}
 
         {tab === 'correction' && (
-          <div data-wl="corrective">
-            <div style={{ fontSize: 11, fontWeight: 700, color: ACCENT, marginBottom: 6 }}>🛠️ Коррекция движений — структурировано: фаза → причина → упражнения с дозами</div>
+          <div className="wl-tab-body" data-wl="corrective">
+            <div className="dl-section-title">🛠️ Коррекция движений — структурировано: фаза → причина → упражнения с дозами</div>
             {!weakPoints.length && <div style={{ fontSize: 11, color: '#fff', padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f' }}>Выбери 1–3 слабые фазы в табах Рывок/Взятие/Толчок/База — здесь соберётся коррекционный план с техникой и дозами.</div>}
             {weakPoints.length > 0 && (() => {
               let ordered: WLWeakPoint[] = weakPoints;
@@ -2297,18 +2361,25 @@ export const WLDiagnosticsHub: React.FC = () => {
                   {steps.map(s => <div key={s.order} style={{ fontSize: 10, color: '#fff', marginTop: 3 }}>{s.order}. {s.nameRu} — {s.protocol.sets}×{s.protocol.reps} @{s.protocol.pct}% · {s.cue}</div>)}
                   {block.length > 0 && <div style={{ fontSize: 10, color: '#fff', marginTop: 6 }}>📅 Волна {block.length} нед: {block.map(w => `Н${w.week} ${w.focus.split(' — ')[0]}`).join(' → ')}</div>}
                   {waveMixNote && <div data-wl="wave-mix" style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>🔀 {waveMixNote}</div>}
-                  <button type="button" data-wl="inject" onClick={handleInjectToPlan} style={{ width: '100%', marginTop: 8, minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', border: 'none', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>💉 Вставить коррекции в план (⭐ — первыми)</button>
+                  <button type="button" data-wl="inject" onClick={handleInjectToPlan} className="dl-btn dl-btn--primary wl-btn-block" style={{ width: '100%', marginTop: 8, minHeight: 48 }}>💉 Вставить коррекции в план (⭐ — первыми)</button>
                 </div>
               );
             })()}
           </div>
         )}
-      </div>
+      </section>
 
       {/* Summary */}
-      <div style={{ ...CARD, padding: 10, margin: '6px 0', background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.16)' }}>
-        <div style={{ fontSize: 11, color: '#fff', marginBottom: 6 }}>Выбрано: {weakPoints.length ? weakPoints.map(w => WL_WEAKPOINT_LABELS[w] || w).join(' · ') : '— баланс'} {asymmetry?.isAsym ? `· асимметрия ${asymmetry.diff}%` : ''} · score {score} · ver {scoring.verification} {scoring.floors.join(' · ')}</div>
-        <div style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>{scoring.findings.map(f => f.text).join(' · ')}</div>
+      <section className="dl-panel wl-summary" aria-label="Итог и экспорт">
+        <div className="dl-panel__head wl-summary-head">
+          <div>
+            <div className="dl-kicker">Итог</div>
+            <h4 className="dl-panel-title">Сводка, аудит плана и экспорт</h4>
+            <p className="dl-panel-hint">Выбранные фазы, покрытие плана, спец-блок, Sinclair и выгрузка отчёта.</p>
+          </div>
+        </div>
+        <div className="wl-summary-line">Выбрано: {weakPoints.length ? weakPoints.map(w => WL_WEAKPOINT_LABELS[w] || w).join(' · ') : '— баланс'} {asymmetry?.isAsym ? `· асимметрия ${asymmetry.diff}%` : ''} · score {score} · ver {scoring.verification} {scoring.floors.join(' · ')}</div>
+        <div className="wl-summary-findings">{scoring.findings.map(f => f.text).join(' · ')}</div>
         {/* E1: аудит плана ТА */}
         <div style={{ padding: '8px 10px', borderRadius: 8, background: '#0a1629', border: '1px solid #1f3a5f', marginBottom: 8 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
@@ -2351,7 +2422,7 @@ export const WLDiagnosticsHub: React.FC = () => {
             <div style={{ fontSize: 11, fontWeight: 700, color: '#a78bfa' }}>📅 Спец-блок {specPreview.totalWeeks} нед: {specPreview.weeks.map(w => `Н${w.week} ${Object.values(w.targetSets)[0]}×5`).join(' · ')}</div>
             <div style={{ fontSize: 10, color: '#fff', marginTop: 2 }}>{specPreview.rationale[0]}</div>
             <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-              <button type="button" data-wl="inject" onClick={handleInjectToPlan} style={{ flex: 1, minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', border: 'none', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}>💉 Вставить коррекции в план ({ruCount(specPreview.weakPoints.length, ['фаза', 'фазы', 'фаз'])} × все нед)</button>
+              <button type="button" data-wl="inject" onClick={handleInjectToPlan} className="dl-btn dl-btn--primary wl-btn-grow" style={{ flex: 1, minHeight: 48 }}>💉 Вставить коррекции в план ({ruCount(specPreview.weakPoints.length, ['фаза', 'фазы', 'фаз'])} × все нед)</button>
               <button type="button" data-wl="ics" onClick={handleExportIcs} style={{ minHeight: 48, padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>📅 ICS</button>
               <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#fff' }}>с нед<input data-wl="num" value={state.annualStartWeek} onChange={e => setState(s => ({ ...s, annualStartWeek: e.target.value }))} placeholder="1" style={{ width: 40, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#fff' }}>по<input data-wl="num" value={state.annualEndWeek} onChange={e => setState(s => ({ ...s, annualEndWeek: e.target.value }))} placeholder="—" style={{ width: 40, background: 'rgba(255,255,255,0.05)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '10px', fontSize: 16, minHeight: 44, boxSizing: 'border-box' as const }} /></label>
@@ -2412,13 +2483,13 @@ export const WLDiagnosticsHub: React.FC = () => {
             <div style={{ fontSize: 10, color: '#fff', marginTop: 4 }}>Инъекция в план — кнопкой ниже (⭐ первыми); мост — «Применить».</div>
           </div>
         )}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" data-wl="apply-bottom" onClick={applyToConstructor} style={{ flex: 1, minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'linear-gradient(135deg,#3b82f6,#a855f7)', color: '#fff', border: 'none', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>→ Применить в ТА-конструктор ({weakPoints.join(', ') || 'баланс'})</button>
+        <div className="dl-actionbar wl-exportbar">
+          <button type="button" data-wl="apply-bottom" onClick={applyToConstructor} className="dl-btn dl-btn--primary wl-btn-grow" style={{ flex: 1, minHeight: 48 }}>→ Применить в ТА-конструктор ({weakPoints.join(', ') || 'баланс'})</button>
           <button type="button" data-wl="export-html" onClick={handleExport} style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🖨 HTML</button>
           <button type="button" data-wl="print" onClick={handlePrint} style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🖨 Печать</button>
           <button type="button" data-wl="export-csv" onClick={handleExportCsv} style={{ minHeight: 48, padding: '10px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>📊 CSV</button>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

@@ -1,0 +1,834 @@
+/* DiagnosticStudio.css — scoped-оболочка «Студии диагностики».
+   Все селекторы под .diag-studio / .ds-*; цвета — токены темы (light / dark / amoled).
+   Без внешних URL, шрифтов и картинок; 390px overflow-safe; prefers-reduced-motion учтён. */
+
+.diag-studio {
+  --ds-fg: var(--text, #f8fafc);
+  --ds-muted: var(--text-muted, rgba(248, 250, 252, 0.66));
+  --ds-panel: var(--surface-1, rgba(255, 255, 255, 0.045));
+  --ds-panel-2: var(--surface-2, rgba(255, 255, 255, 0.07));
+  --ds-line: var(--border-subtle, rgba(255, 255, 255, 0.12));
+  --ds-accent: var(--accent, #00e68a);
+  --ds-accent-soft: var(--accent-dim, rgba(0, 230, 138, 0.12));
+  --ds-accent-line: var(--accent-line, rgba(0, 230, 138, 0.45));
+  --ds-accent-contrast: var(--accent-contrast, #06281c);
+  --ds-info: var(--ss-info, var(--info, #1e90ff));
+  --ds-info-soft: var(--ss-info-soft, var(--info-dim, rgba(30, 144, 255, 0.12)));
+  --ds-warning: var(--ss-warn, var(--warning, #ffa502));
+  --ds-warning-soft: var(--ss-warn-soft, var(--warning-dim, rgba(255, 165, 2, 0.12)));
+  --ds-ok: var(--ss-success, var(--success, #2ed573));
+  --ds-danger: var(--ss-danger, var(--danger, #ff4757));
+  --ds-accent-gradient: linear-gradient(135deg, var(--accent), var(--accent-2, var(--accent)));
+  --ds-radius: 16px;
+  --ds-radius-sm: 12px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1040px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 0 0 14px;
+  color: var(--ds-fg);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.diag-studio *,
+.diag-studio *::before,
+.diag-studio *::after {
+  box-sizing: border-box;
+}
+
+.diag-studio button {
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.diag-studio button:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+/* ── Шапка ─────────────────────────────────────────────────────────── */
+
+.ds-hero {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 14px;
+  min-width: 0;
+  padding: 16px 16px 20px;
+  overflow: hidden;
+  border: 1px solid var(--ds-accent-line);
+  border-radius: var(--ds-radius);
+  background:
+    radial-gradient(120% 150% at 0% 0%, var(--ds-accent-soft), transparent 58%),
+    linear-gradient(180deg, var(--ds-panel-2), var(--ds-panel));
+  box-shadow: var(--ath-shadow-card, 0 10px 28px rgba(0, 0, 0, 0.22));
+}
+
+.ds-hero::before {
+  content: '';
+  position: absolute;
+  right: 16px;
+  bottom: 7px;
+  left: 16px;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, var(--ds-line) 0 1px, transparent 1px 14px);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.ds-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: linear-gradient(180deg, var(--ds-accent), transparent);
+  pointer-events: none;
+}
+
+.ds-hero-main {
+  display: flex;
+  flex: 1 1 250px;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ds-hero-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--ds-accent-line);
+  border-radius: 13px;
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.ds-hero-text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ds-eyebrow {
+  margin: 0 0 3px;
+  color: var(--ds-accent);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.ds-title {
+  margin: 0;
+  color: var(--ds-fg);
+  font-size: clamp(20px, 2.8vw, 26px);
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.ds-subtitle {
+  margin: 5px 0 0;
+  max-width: 68ch;
+  color: var(--ds-muted);
+  font-size: 12px;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+
+.ds-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ds-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 3px 10px;
+  border: 1px solid var(--ds-accent-line);
+  border-radius: 999px;
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent);
+  font-size: 10.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ds-chip--quiet {
+  border-color: var(--ds-line);
+  background: var(--ds-panel-2);
+  color: var(--ds-muted);
+  font-weight: 700;
+}
+
+.ds-hero-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Компактная навигационная строка направления: без дубля большого hero. */
+
+.ds-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--ds-line);
+  border-radius: 14px;
+  background: var(--ds-panel);
+}
+
+.ds-crumb-text {
+  display: flex;
+  flex: 1 1 170px;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ds-crumb-title {
+  color: var(--ds-fg);
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.ds-crumb-meta {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── Кнопки ────────────────────────────────────────────────────────── */
+
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid var(--ds-line);
+  border-radius: 12px;
+  background: var(--ds-panel-2);
+  color: var(--ds-fg);
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.ds-btn:hover {
+  border-color: var(--ds-accent-line);
+}
+
+.ds-btn:active {
+  transform: scale(0.985);
+}
+
+.ds-btn--primary {
+  border-color: transparent;
+  background: var(--ds-accent-gradient);
+  color: var(--ds-accent-contrast);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+}
+
+.ds-btn--ghost {
+  background: transparent;
+}
+
+.ds-btn--soft {
+  border-color: var(--ds-accent-line);
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent);
+}
+
+.ds-btn--wide {
+  width: 100%;
+}
+
+.ds-btn--card {
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-color: var(--ds-line);
+  background: var(--ds-panel-2);
+  color: var(--ds-fg);
+  text-align: left;
+}
+
+.ds-btn--card:hover {
+  border-color: var(--ds-accent-line);
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent);
+}
+
+/* ── Верхние подвкладки ────────────────────────────────────────────── */
+
+.ds-tabs {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 2px 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ds-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ds-tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid var(--ds-line);
+  border-radius: 999px;
+  background: var(--ds-panel);
+  color: var(--ds-muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.ds-tab:hover {
+  border-color: var(--ds-accent-line);
+  color: var(--ds-fg);
+}
+
+.ds-tab--active {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent);
+  box-shadow: inset 0 0 0 1px var(--ds-accent-line);
+}
+
+/* ── Общие блоки ───────────────────────────────────────────────────── */
+
+.ds-card {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius);
+  background: var(--ds-panel);
+}
+
+.ds-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ds-overview:focus,
+.ds-workspace:focus {
+  outline: none;
+}
+
+.ds-overview:focus-visible,
+.ds-workspace:focus-visible {
+  outline: 2px solid var(--ds-accent-line);
+  outline-offset: 2px;
+}
+
+.ds-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.ds-h3 {
+  margin: 0;
+  color: var(--ds-fg);
+  font-size: 13.5px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.ds-hint {
+  margin: 3px 0 0;
+  color: var(--ds-muted);
+  font-size: 11px;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+
+.ds-count {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  border: 1px solid var(--ds-line);
+  border-radius: 999px;
+  background: var(--ds-panel-2);
+  color: var(--ds-fg);
+  font-size: 12px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Лента этапов ──────────────────────────────────────────────────── */
+
+.ds-chain {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.ds-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  min-height: 122px;
+  padding: 11px 11px 12px;
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-panel-2);
+  color: var(--ds-fg);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.ds-stage:hover {
+  border-color: var(--ds-accent-line);
+  transform: translateY(-1px);
+}
+
+.ds-stage--active {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--ds-accent-line);
+}
+
+.ds-stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 4px;
+}
+
+.ds-stage-num {
+  color: var(--ds-accent);
+  font-size: 10.5px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+
+.ds-stage-icon {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.ds-stage-label {
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.ds-stage-short {
+  color: var(--ds-muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* ── Сетка направлений ─────────────────────────────────────────────── */
+
+.ds-dirs-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 2px 0;
+}
+
+.ds-dirs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.ds-dir {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 13px 12px;
+  background: linear-gradient(180deg, var(--ds-panel-2), transparent 32%), var(--ds-panel);
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.ds-dir:hover {
+  border-color: var(--ds-accent-line);
+}
+
+.ds-dir--focused {
+  border-color: var(--ds-accent-line);
+  box-shadow: inset 0 2px 0 var(--ds-accent);
+}
+
+.ds-dir-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ds-dir-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--ds-line);
+  border-radius: 12px;
+  background: var(--ds-panel-2);
+  font-size: 19px;
+  line-height: 1;
+}
+
+.ds-dir-title-wrap {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ds-dir-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.ds-dir-code {
+  color: var(--ds-accent);
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+}
+
+.ds-dir-title {
+  margin: 0;
+  color: var(--ds-fg);
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.ds-dir-short {
+  margin: 2px 0 0;
+  color: var(--ds-muted);
+  font-size: 11px;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+
+.ds-dir-badge {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border: 1px solid var(--ds-line);
+  border-radius: 999px;
+  background: var(--ds-panel-2);
+  color: var(--ds-muted);
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ds-route-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ds-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  min-height: 70px;
+  padding: 8px 9px;
+  border: 1px solid var(--ds-line);
+  border-radius: 10px;
+  background: var(--ds-panel);
+  color: var(--ds-fg);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.ds-cell:hover {
+  border-color: var(--ds-accent-line);
+  background: var(--ds-panel-2);
+}
+
+.ds-cell--focus {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent-soft);
+}
+
+.ds-cell-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 5px;
+  min-width: 0;
+}
+
+.ds-cell-step {
+  color: var(--ds-accent);
+  font-size: 10px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+}
+
+.ds-cell-label {
+  color: var(--ds-fg);
+  font-size: 11.5px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.ds-cell-tab {
+  color: var(--ds-info);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.ds-cell-tab::before {
+  content: '→ ';
+  opacity: 0.8;
+}
+
+.ds-cell-note {
+  color: var(--ds-muted);
+  font-size: 10.5px;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+
+.ds-dir-foot {
+  margin-top: auto;
+}
+
+/* ── Рабочая область встроенного хаба ──────────────────────────────── */
+
+.ds-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 160px;
+}
+
+.ds-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 140px;
+  padding: 16px;
+  border: 1px dashed var(--ds-line);
+  border-radius: var(--ds-radius);
+  background: var(--ds-panel);
+  color: var(--ds-muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ── Нижняя памятка ────────────────────────────────────────────────── */
+
+.ds-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--ds-warning-soft);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-warning-soft);
+  color: var(--ds-fg);
+  font-size: 10.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ds-note > span:first-child {
+  flex: 0 0 auto;
+  line-height: 1.35;
+}
+
+.ds-note--compact {
+  padding: 8px 10px;
+  font-size: 10.5px;
+  line-height: 1.42;
+}
+
+/* ── Планшет / узкий десктоп ───────────────────────────────────────── */
+
+@media (max-width: 860px) {
+  .ds-chain {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .ds-stage {
+    min-height: 100px;
+  }
+}
+
+@media (max-width: 720px) {
+  .ds-dirs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── Телефон 390px и уже ───────────────────────────────────────────── */
+
+@media (max-width: 520px) {
+  .diag-studio {
+    gap: 8px;
+    padding-bottom: 10px;
+  }
+
+  .ds-hero {
+    padding: 12px 12px 17px;
+    gap: 8px;
+  }
+
+  .ds-hero-icon {
+    width: 38px;
+    height: 38px;
+    font-size: 18px;
+  }
+
+  .ds-hero-actions {
+    width: 100%;
+  }
+
+  .ds-hero-actions .ds-btn {
+    width: 100%;
+  }
+
+  .ds-crumb {
+    align-items: flex-start;
+  }
+
+  .ds-crumb-meta {
+    flex: 1 1 100%;
+    order: 3;
+  }
+
+  .ds-chain {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ds-stage {
+    min-height: 104px;
+    padding: 9px 9px 10px;
+  }
+
+  .ds-stage-short {
+    font-size: 10px;
+  }
+
+  .ds-dir {
+    padding: 11px 10px 10px;
+  }
+
+  .ds-route-grid {
+    gap: 5px;
+  }
+
+  .ds-cell {
+    padding: 7px;
+  }
+
+  .ds-section-head .ds-btn {
+    min-height: 44px;
+    padding: 8px 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diag-studio *,
+  .diag-studio *::before,
+  .diag-studio *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+
+  .ds-stage:hover,
+  .ds-btn:active {
+    transform: none;
+  }
+}

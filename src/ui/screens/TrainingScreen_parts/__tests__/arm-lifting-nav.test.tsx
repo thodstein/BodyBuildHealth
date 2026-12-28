@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, within, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within, waitFor, act } from '@testing-library/react';
 import { TrainingScreen } from '../../TrainingScreen';
 import { ZONES, zoneForTab } from '../nav';
 import { TAB_LABELS } from '../shared';
@@ -8,42 +8,34 @@ afterEach(() => {
   cleanup();
 });
 
-describe('arm-lifting nav: второй хаб виден в навигации', () => {
-  it('регистрация: tabs + категория + zone + label', () => {
-    expect(ZONES.calculators.tabs).toContain('arm_lifting_diagnostics');
+describe('diagnostic studio nav: единый вход вместо шести пилюль', () => {
+  it('регистрация: Студия в calculators, легаси-вкладки остаются алиасами', () => {
+    expect(ZONES.calculators.tabs).toContain('diagnostic_studio');
     const flat = (ZONES.calculators.categories ?? []).flatMap((c) => c.tabs);
-    expect(flat).toContain('arm_lifting_diagnostics');
+    expect(flat).toContain('diagnostic_studio');
+    expect(flat).not.toContain('arm_lifting_diagnostics');
+    expect(flat).not.toContain('bb_diagnostics_hub');
+    expect(zoneForTab('diagnostic_studio')).toBe('calculators');
     expect(zoneForTab('arm_lifting_diagnostics')).toBe('calculators');
+    expect(zoneForTab('wl_diagnostics_hub')).toBe('calculators');
+    expect(TAB_LABELS['diagnostic_studio']).toContain('Студия диагностики');
     expect(TAB_LABELS['arm_lifting_diagnostics']).toContain('Армлифтинг');
   });
-  it('оба хаба рядом в «Качество и диагностика», клик открывает армлифтинг', async () => {
+
+  it('студия открывается из поднава и показывает маршрут', async () => {
     try {
       localStorage.clear();
     } catch {
       /* noop */
     }
     render(<TrainingScreen />);
-    fireEvent.click(
-      document.querySelector('.training-hero-zone[data-zone="calculators"]')!,
-    );
-    // Вкладка видна рядом с армрестлинг-хабом, а не только через карточку.
-    expect(
-      screen.getAllByText('🏋️ Армлифтинг-диагностика').length,
-    ).toBeGreaterThan(0);
-    expect(
-      screen.getAllByText('🤝 Арм-диагностика').length,
-    ).toBeGreaterThan(0);
-    // Клик строго по пилюле поднавигации (.tp-tabs-pill), а не по карточке дашборда:
-    // чинит путь «полоса вкладок → хаб», а не только «карточка → хаб».
-    const subnavs = Array.from(
-      document.querySelectorAll('.training-subnav'),
-    );
+    fireEvent.click(document.querySelector('.training-hero-zone[data-zone="calculators"]')!);
+    expect(screen.getAllByText('🧭 Студия диагностики').length).toBeGreaterThan(0);
+    const subnavs = Array.from(document.querySelectorAll('.training-subnav'));
     const pill = subnavs
       .map((s) => {
         try {
-          return within(s as HTMLElement).getByText(
-            '🏋️ Армлифтинг-диагностика',
-          );
+          return within(s as HTMLElement).getByText('🧭 Студия диагностики');
         } catch {
           return null;
         }
@@ -51,12 +43,81 @@ describe('arm-lifting nav: второй хаб виден в навигации'
       .find(Boolean);
     expect(pill).toBeTruthy();
     fireEvent.click(pill!);
-    // Хаб армлифтинга грузится отдельным чанком (React.lazy) — ждём отрисовки.
     await waitFor(
       () => {
-        expect(document.body.textContent).toContain('замеры снарядов');
+        expect(document.body.textContent).toContain('Маршрут: от факта к действию');
+        expect(document.querySelector('[data-testid="diagnostic-studio"]')).toBeTruthy();
       },
       { timeout: 15000 },
     );
+  });
+
+  it('старый deep-link arm_lifting_diagnostics открывает студию на направлении «Армлифтинг»', async () => {
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
+    render(<TrainingScreen />);
+    act(() => {
+      window.dispatchEvent(new CustomEvent('training-open-tab', { detail: 'arm_lifting_diagnostics' }));
+    });
+    await waitFor(
+      () => {
+        const root = document.querySelector('[data-testid="diagnostic-studio"]');
+        expect(root).toBeTruthy();
+        expect(root?.getAttribute('data-diag-mode')).toBe('armlift');
+      },
+      { timeout: 15000 },
+    );
+  });
+
+  it('повторный deep-link и новые id (strongman_diagnostics, diagnostic_studio) синхронизируют уже открытую студию', async () => {
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
+    render(<TrainingScreen />);
+    const fire = (detail: string) =>
+      act(() => {
+        window.dispatchEvent(new CustomEvent('training-open-tab', { detail }));
+      });
+    const mode = () => document.querySelector('[data-testid="diagnostic-studio"]')?.getAttribute('data-diag-mode');
+
+    fire('bb_diagnostics');
+    await waitFor(() => expect(mode()).toBe('bb'), { timeout: 15000 });
+    // Уходим внутри студии на «Маршрут» и повторяем тот же deep-link — он обязан сработать снова.
+    fireEvent.click(document.querySelector('[data-diag-tab="overview"]') as Element);
+    await waitFor(() => expect(mode()).toBe('overview'));
+    fire('bb_diagnostics');
+    await waitFor(() => expect(mode()).toBe('bb'));
+
+    fire('strongman_diagnostics');
+    await waitFor(() => expect(mode()).toBe('strongman'));
+
+    fire('diagnostic_studio');
+    await waitFor(() => expect(mode()).toBe('overview'));
+  });
+
+  it('__navigateToTrainingTab и storage-событие ведут легаси-диагностику через нормализацию в студию', async () => {
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
+    render(<TrainingScreen />);
+    const mode = () => document.querySelector('[data-testid="diagnostic-studio"]')?.getAttribute('data-diag-mode');
+
+    act(() => {
+      (window as any).__navigateToTrainingTab('bb_diagnostics_hub');
+    });
+    await waitFor(() => expect(mode()).toBe('bb'), { timeout: 15000 });
+
+    act(() => {
+      localStorage.setItem('he_training_tab', 'wl_diagnostics');
+      window.dispatchEvent(new StorageEvent('storage', { key: 'he_training_tab', newValue: 'wl_diagnostics' }));
+    });
+    await waitFor(() => expect(mode()).toBe('wl'));
   });
 });

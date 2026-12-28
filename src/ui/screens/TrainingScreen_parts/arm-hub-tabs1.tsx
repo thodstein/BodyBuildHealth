@@ -318,7 +318,7 @@ export function HubGripTab({ H }: { H: any }) {
                     title={`${v}кг`}
                     style={{
                       height: Math.round(6 + ((v - mn) / span) * 22),
-                      background: i === vals.length - 1 ? 'var(--ad-c-blue-strong)' : 'rgba(59,130,246,0.35)',
+                      background: i === vals.length - 1 ? 'var(--ad-c-blue-strong)' : 'var(--ad-edge2)',
                     }}
                   />
                 ));
