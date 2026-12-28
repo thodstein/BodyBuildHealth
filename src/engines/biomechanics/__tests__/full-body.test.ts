@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -709,7 +709,7 @@ describe('validateFullBodyMotionSpec', () => {
     expect(validateFullBodyMotionSpec(bad({ muscles: [] })).errors.join(' ')).toMatch(/muscles/);
   });
 
-  it('ловит timeline, assumptions и FULL_BODY-покрытие суставами (паритет с validate-motion-spec.mjs)', () => {
+  it('ловит timeline, assumptions, EN-поля и FULL_BODY-покрытие суставами (паритет с validate-motion-spec.mjs)', () => {
     const bad = (patch: Record<string, unknown>): FullBodyMotionSpec =>
       ({ ...spec, ...patch }) as unknown as FullBodyMotionSpec;
     const source = spec as unknown as Record<string, unknown>;
@@ -727,6 +727,28 @@ describe('validateFullBodyMotionSpec', () => {
       ).errors.join(' '),
     ).toMatch(/timeline\.durationSec/);
     expect(validateFullBodyMotionSpec(bad({ assumptions: [] })).errors.join(' ')).toMatch(/assumptions/);
+    // EN-переводы (итерация 17): нестроковые типы и расхождение длины с RU-полями ловятся валидатором
+    // (пустая строка допустима — UI делает честный RU-fallback; это проверяет тест EN-полей ниже).
+    expect(validateFullBodyMotionSpec(bad({ sourceTextEn: 42 })).errors.join(' ')).toMatch(/sourceTextEn/);
+    expect(validateFullBodyMotionSpec(bad({ sourceTextEn: '' })).valid).toBe(true);
+    expect(
+      validateFullBodyMotionSpec(
+        bad({ phases: spec.phases.map((p, i) => (i === 0 ? { ...p, labelEn: 42 } : p)) }),
+      ).errors.join(' '),
+    ).toMatch(/labelEn/);
+    expect(validateFullBodyMotionSpec(bad({ assumptionsEn: [] })).errors.join(' ')).toMatch(/assumptionsEn/);
+    expect(
+      validateFullBodyMotionSpec(
+        bad({ assumptionsEn: [spec.assumptions?.[0] ?? 'x', ...(spec.assumptions ?? []), 'x'] }),
+      ).errors.join(' '),
+    ).toMatch(/assumptionsEn/);
+    expect(validateFullBodyMotionSpec(bad({ assumptionsEn: [42] })).errors.join(' ')).toMatch(/assumptionsEn/);
+    expect(
+      validateFullBodyMotionSpec(bad({ limitations: ['a', 'b'], limitationsEn: ['only one'] })).errors.join(' '),
+    ).toMatch(/limitationsEn/);
+    expect(validateFullBodyMotionSpec(bad({ limitations: ['a'], limitationsEn: [42] })).errors.join(' ')).toMatch(
+      /limitationsEn/,
+    );
     const withoutHeadPelvis = spec.joints.filter((j) => j.joint !== 'CRANIO_CERVICAL' && j.joint !== 'SACROILIAC');
     expect(validateFullBodyMotionSpec(bad({ joints: withoutHeadPelvis })).errors.join(' ')).toMatch(
       /не покрыты суставами.*(head_neck|pelvis)/,
@@ -2626,5 +2648,91 @@ describe('side-кривые (асимметричные LEFT/RIGHT) в FullBodyM
     expect(res.valid).toBe(false);
     expect(res.errors.some((e) => e.includes('ELBOW.side'))).toBe(true);
     expect(res.errors.some((e) => e.includes('THORACIC_SPINE.side'))).toBe(true);
+  });
+});
+
+describe('EN-поля кадра и спецификации (labelEn / sourceTextEn / assumptionsEn / limitationsEn)', () => {
+  it('без EN-полей: phaseLabelEn падает на labelRu, modelNoteEn — EN-шаблон без кириллицы; RU-поля не меняются', () => {
+    const frame = simulateFullBodyMotion(spec, 50);
+    expect(frame.phaseLabel).toBe('Пик');
+    expect(frame.phaseLabelEn).toBe('Пик');
+    expect(frame.modelNote).toMatch(/нормированная модельная оценка/);
+    expect(frame.modelNote).toMatch(/PULL/);
+    expect(frame.modelNoteEn).toMatch(/normalized model estimate/);
+    expect(frame.modelNoteEn).toMatch(/PULL/);
+    expect(frame.modelNoteEn).not.toMatch(/[А-Яа-яЁё]/);
+    expect(spec.sourceTextEn).toBeUndefined();
+    expect(spec.assumptionsEn).toBeUndefined();
+    expect(spec.limitationsEn).toBeUndefined();
+  });
+
+  it('labelEn фаз выбирается по фазе с точностью до границ; RU phaseLabel остаётся labelRu', () => {
+    const enLabels: Record<string, string> = {
+      Стойка: 'Stance',
+      Разгон: 'Drive',
+      Пик: 'Peak',
+      Возврат: 'Return',
+    };
+    const enSpec: FullBodyMotionSpec = {
+      ...spec,
+      phases: spec.phases.map((p) => ({ ...p, labelEn: enLabels[p.labelRu] ?? p.labelRu })),
+    };
+    expect(simulateFullBodyMotion(enSpec, 0).phaseLabelEn).toBe('Stance');
+    expect(simulateFullBodyMotion(enSpec, 24.9).phaseLabelEn).toBe('Stance');
+    expect(simulateFullBodyMotion(enSpec, 25).phaseLabelEn).toBe('Drive');
+    expect(simulateFullBodyMotion(enSpec, 50).phaseLabelEn).toBe('Peak');
+    expect(simulateFullBodyMotion(enSpec, 99).phaseLabelEn).toBe('Peak');
+    expect(simulateFullBodyMotion(enSpec, 100).phaseLabelEn).toBe('Return');
+    // RU-подпись кадра не зависит от labelEn.
+    expect(simulateFullBodyMotion(enSpec, 50).phaseLabel).toBe('Пик');
+    // Пустой labelEn → честный RU-fallback.
+    const emptyEnSpec: FullBodyMotionSpec = {
+      ...spec,
+      phases: spec.phases.map((p, i) => (i === 2 ? { ...p, labelEn: '   ' } : p)),
+    };
+    expect(simulateFullBodyMotion(emptyEnSpec, 50).phaseLabelEn).toBe('Пик');
+  });
+
+  it('все спеки motion-sim: labelEn у каждой фазы, sourceTextEn/assumptionsEn/limitationsEn той же длины без кириллицы', () => {
+    const dir = join(process.cwd(), 'src/data/biomechanics/motion-sim');
+    const files = readdirSync(dir).filter((name) => name.endsWith('.spec.json'));
+    expect(files.length).toBeGreaterThanOrEqual(5);
+    for (const file of files) {
+      const s = JSON.parse(readFileSync(join(dir, file), 'utf8')) as FullBodyMotionSpec;
+      expect(Array.isArray(s.phases) && s.phases.length >= 2, `${file}: phases`).toBe(true);
+      for (const p of s.phases) {
+        const labelEn = p.labelEn ?? '';
+        expect(typeof p.labelEn, `${file} ${p.id ?? p.labelRu}: labelEn строка`).toBe('string');
+        expect(labelEn.trim().length, `${file} ${p.id ?? p.labelRu}: labelEn непустой`).toBeGreaterThan(0);
+        expect(labelEn, `${file} ${p.id ?? p.labelRu}: labelEn без кириллицы`).not.toMatch(/[А-Яа-яЁё]/);
+        expect(p.labelRu.trim().length, `${file} ${p.id ?? p.labelRu}: labelRu на месте`).toBeGreaterThan(0);
+      }
+      const sourceTextEn = s.sourceTextEn ?? '';
+      expect(typeof s.sourceTextEn, `${file}: sourceTextEn строка`).toBe('string');
+      expect(sourceTextEn.trim().length, `${file}: sourceTextEn непустой`).toBeGreaterThan(0);
+      expect(sourceTextEn, `${file}: sourceTextEn без кириллицы`).not.toMatch(/[А-Яа-яЁё]/);
+
+      const ruAssumptions = s.assumptions ?? [];
+      const enAssumptions = s.assumptionsEn ?? [];
+      expect(ruAssumptions.length, `${file}: assumptions`).toBeGreaterThan(0);
+      expect(Array.isArray(s.assumptionsEn), `${file}: assumptionsEn массив`).toBe(true);
+      expect(enAssumptions.length, `${file}: assumptionsEn длина = assumptions`).toBe(ruAssumptions.length);
+      enAssumptions.forEach((line, i) => {
+        expect(typeof line, `${file}: assumptionsEn[${i}] строка`).toBe('string');
+        expect(line.trim().length, `${file}: assumptionsEn[${i}] непустой`).toBeGreaterThan(0);
+        expect(line, `${file}: assumptionsEn[${i}] без кириллицы`).not.toMatch(/[А-Яа-яЁё]/);
+      });
+
+      const ruLimitations = s.limitations ?? [];
+      const enLimitations = s.limitationsEn ?? [];
+      expect(ruLimitations.length, `${file}: limitations`).toBeGreaterThan(0);
+      expect(Array.isArray(s.limitationsEn), `${file}: limitationsEn массив`).toBe(true);
+      expect(enLimitations.length, `${file}: limitationsEn длина = limitations`).toBe(ruLimitations.length);
+      enLimitations.forEach((line, i) => {
+        expect(typeof line, `${file}: limitationsEn[${i}] строка`).toBe('string');
+        expect(line.trim().length, `${file}: limitationsEn[${i}] непустой`).toBeGreaterThan(0);
+        expect(line, `${file}: limitationsEn[${i}] без кириллицы`).not.toMatch(/[А-Яа-яЁё]/);
+      });
+    }
   });
 });

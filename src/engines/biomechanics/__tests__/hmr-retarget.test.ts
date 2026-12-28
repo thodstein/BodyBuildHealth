@@ -1,8 +1,9 @@
 /**
- * hmr-retarget.test.ts — приближённый ретаргет FULL_BODY-кадров (35 суставов) на LBS-риг
+ * hmr-retarget.test.ts — приближённый aim-ретаргет FULL_BODY-кадров (35 суставов) на LBS-риг
  * human-muscle-rig v1.2.0 (HMR, 118 костей): rest-константы/зеркало сторон, unit/finite кватернионы,
- * детерминизм, 5 библиотечных спек на фазах 0/50/100, нейтральный кадр, пропуск битой кости,
- * кламп/масштаб pelvisPosition, честные списки поддержанных/неподдержанных суставов и пометки RU/EN.
+ * 48 aim-костей (ось/конечности + пояс верхней конечности girdle/acromion/scapula + пальцы *_01/*_02),
+ * 24 поддержанных / 11 неподдержанных суставов, детерминизм, 5 библиотечных спек на фазах 0/50/100,
+ * нейтральный кадр, симметрия L/R, пропуск битой кости, кламп/масштаб pelvisPosition, пометки RU/EN.
  * Без WebGL/браузера — чистый движок.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -102,6 +103,46 @@ function expectUnitPose(pose: HmrExternalPose | null, minQuats = 1): HmrExternal
   return p;
 }
 
+/** Произведение кватернионов (порядок как в движке: a * b — сначала b, затем a). */
+function mulQuat(a: HmrQuat, b: HmrQuat): HmrQuat {
+  const [ax, ay, az, aw] = a;
+  const [bx, by, bz, bw] = b;
+  return [
+    aw * bx + ax * bw + ay * bz - az * by,
+    aw * by - ax * bz + ay * bw + az * bx,
+    aw * bz + ax * by - ay * bx + az * bw,
+    aw * bw - ax * bx - ay * by - az * bz,
+  ];
+}
+
+/** Мировой кватернион кости из локальных кватернионов позы (по HMR_RETARGET_PARENT; чужие узлы — identity). */
+function hmrWorldQuat(pose: HmrExternalPose, bone: string): HmrQuat {
+  const chain: HmrQuat[] = [];
+  let cur: string | undefined = bone;
+  const seen = new Set<string>();
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    const q = pose.quaternions[cur];
+    if (q) chain.push(q);
+    cur = HMR_RETARGET_PARENT[cur];
+  }
+  let world: HmrQuat = [0, 0, 0, 1];
+  for (let i = chain.length - 1; i >= 0; i--) world = mulQuat(world, chain[i]);
+  return world;
+}
+
+/** Зеркало X для поворота: (x, y, z, w) → (x, −y, −z, w) (с точностью до знака кватерниона). */
+function mirrorQuatX(q: HmrQuat): HmrQuat {
+  return [q[0], -q[1], -q[2], q[3]];
+}
+
+/** Угол относительного поворота между двумя кватернионами (градусы): 2·acos(|dot|). */
+function quatAngleBetween(a: HmrQuat | undefined, b: HmrQuat | undefined): number {
+  if (!a || !b) return Number.NaN;
+  const dot = Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]));
+  return (2 * Math.acos(dot) * 180) / Math.PI;
+}
+
 describe('hmr-retarget — rest-константы HMR v1.2.0 и состав ретаргета', () => {
   it('rest-позиции: pelvis ≈ (0, 0.855019, 0.037071); правая сторона в −X, левая — зеркало в +X', () => {
     expect(HMR_REST_POSITIONS.pelvis[0]).toBe(0);
@@ -109,7 +150,33 @@ describe('hmr-retarget — rest-константы HMR v1.2.0 и состав р
     expect(HMR_REST_POSITIONS.pelvis[2]).toBeCloseTo(0.037071, 6);
     expect(HMR_REST_PELVIS).toBe(HMR_REST_POSITIONS.pelvis);
 
-    const rightSideBones = ['upper_arm_r', 'forearm_r', 'hand_r', 'thigh_r', 'shin_r', 'foot_r', 'toes_r'];
+    const rightSideBones = [
+      'girdle_r',
+      'acromion_r',
+      'scapula_r',
+      'upper_arm_r',
+      'forearm_r',
+      'hand_r',
+      'index_01_r',
+      'index_02_r',
+      'index_03_r',
+      'middle_01_r',
+      'middle_02_r',
+      'middle_03_r',
+      'ring_01_r',
+      'ring_02_r',
+      'ring_03_r',
+      'little_01_r',
+      'little_02_r',
+      'little_03_r',
+      'thumb_01_r',
+      'thumb_02_r',
+      'thumb_03_r',
+      'thigh_r',
+      'shin_r',
+      'foot_r',
+      'toes_r',
+    ];
     for (const boneR of rightSideBones) {
       const boneL = boneR.replace(/_r$/, '_l');
       const r = HMR_REST_POSITIONS[boneR];
@@ -129,11 +196,19 @@ describe('hmr-retarget — rest-константы HMR v1.2.0 и состав р
     expect(HMR_REST_POSITIONS.upper_arm_r[1]).toBeCloseTo(1.315096, 6);
     expect(HMR_REST_POSITIONS.hand_r[1]).toBeCloseTo(0.809943, 6);
     expect(HMR_REST_POSITIONS.toes_r[2]).toBeCloseTo(0.175462, 6);
+    // Новые rest-позиции из human-muscle-rig.json v1.2.0 (пояс верхней конечности и фаланги).
+    expect(HMR_REST_POSITIONS.girdle_r[1]).toBeCloseTo(1.315187, 6);
+    expect(HMR_REST_POSITIONS.acromion_r[0]).toBeCloseTo(-0.14349, 6);
+    expect(HMR_REST_POSITIONS.scapula_r[2]).toBeCloseTo(0.096801, 6);
+    expect(HMR_REST_POSITIONS.index_02_r[1]).toBeCloseTo(0.688409, 6);
+    expect(HMR_REST_POSITIONS.ring_02_r[2]).toBeCloseTo(0.160537, 6);
+    expect(HMR_REST_POSITIONS.little_03_r[0]).toBeCloseTo(-0.222772, 6);
+    expect(HMR_REST_POSITIONS.thumb_02_r[2]).toBeCloseTo(0.148665, 6);
   });
 
-  it('22 aim-кости HMR: позвоночник 5 сегментов + neck/head + по 2 руки/ноги/кисти/стопы/пальцы', () => {
-    expect(HMR_RETARGET_BONES.length).toBe(22);
-    expect(new Set(HMR_RETARGET_BONES).size).toBe(22);
+  it('48 aim-костей HMR: ось/конечности + пояс верхней конечности (girdle/acromion/scapula) + пальцы *_01/*_02', () => {
+    expect(HMR_RETARGET_BONES.length).toBe(48);
+    expect(new Set(HMR_RETARGET_BONES).size).toBe(48);
     for (const bone of [
       'spine_01',
       'spine_02',
@@ -143,12 +218,38 @@ describe('hmr-retarget — rest-константы HMR v1.2.0 и состав р
       'neck_01',
       'neck_02',
       'head',
+      'girdle_l',
+      'girdle_r',
+      'acromion_l',
+      'acromion_r',
+      'scapula_l',
+      'scapula_r',
       'upper_arm_l',
       'upper_arm_r',
       'forearm_l',
       'forearm_r',
       'hand_l',
       'hand_r',
+      'index_01_l',
+      'index_01_r',
+      'index_02_l',
+      'index_02_r',
+      'middle_01_l',
+      'middle_01_r',
+      'middle_02_l',
+      'middle_02_r',
+      'ring_01_l',
+      'ring_01_r',
+      'ring_02_l',
+      'ring_02_r',
+      'little_01_l',
+      'little_01_r',
+      'little_02_l',
+      'little_02_r',
+      'thumb_01_l',
+      'thumb_01_r',
+      'thumb_02_l',
+      'thumb_02_r',
       'thigh_l',
       'thigh_r',
       'shin_l',
@@ -160,6 +261,8 @@ describe('hmr-retarget — rest-константы HMR v1.2.0 и состав р
     ]) {
       expect(HMR_RETARGET_BONES, bone).toContain(bone);
     }
+    // Третьи фаланги *_03 не аимим — они наследуют *_02 (identity относительно родителя).
+    expect(HMR_RETARGET_BONES.some((bone) => /_0[3]_/.test(bone))).toBe(false);
   });
 
   it('имена костей ретаргета/иерархии/rest-позиций существуют в HMR_JOINT_NAMES (118 костей GLB)', () => {
@@ -170,6 +273,18 @@ describe('hmr-retarget — rest-константы HMR v1.2.0 и состав р
     for (const [bone, parent] of Object.entries(HMR_RETARGET_PARENT)) {
       expect(jointNames.has(bone), `parent key ${bone}`).toBe(true);
       expect(jointNames.has(parent), `parent of ${bone} = ${parent}`).toBe(true);
+    }
+    // Иерархия цепочек HMR: hand → {index,middle,ring,little,thumb}_01 → _02 → _03; spine_05 → girdle.
+    for (const suffix of ['l', 'r']) {
+      expect(HMR_RETARGET_PARENT[`girdle_${suffix}`]).toBe('spine_05');
+      expect(HMR_RETARGET_PARENT[`acromion_${suffix}`]).toBe(`shoulder_${suffix}`);
+      expect(HMR_RETARGET_PARENT[`scapula_${suffix}`]).toBe(`acromion_${suffix}`);
+      expect(HMR_RETARGET_PARENT[`upper_arm_${suffix}`]).toBe(`scapula_${suffix}`);
+      for (const finger of ['index', 'middle', 'ring', 'little', 'thumb']) {
+        expect(HMR_RETARGET_PARENT[`${finger}_01_${suffix}`]).toBe(`hand_${suffix}`);
+        expect(HMR_RETARGET_PARENT[`${finger}_02_${suffix}`]).toBe(`${finger}_01_${suffix}`);
+        expect(HMR_RETARGET_PARENT[`${finger}_03_${suffix}`]).toBe(`${finger}_02_${suffix}`);
+      }
     }
   });
 
@@ -202,52 +317,71 @@ describe('hmr-retarget — rest-константы HMR v1.2.0 и состав р
     expect(quatAngleDeg(q)).toBeCloseTo(180, 2);
   });
 
-  it('поддержанные (16) + неподдержанные (19) суставы каталога 35: разбиение без пересечений и пропусков', () => {
+  it('поддержанные (24) + неподдержанные (11) суставы каталога 35: разбиение без пересечений и пропусков', () => {
     const catalog = FULL_BODY_JOINTS.map((j) => j.id);
     expect(catalog.length).toBe(35);
-    expect(HMR_SUPPORTED_JOINTS.length).toBe(16);
-    expect(HMR_UNSUPPORTED_JOINTS.length).toBe(19);
+    expect(HMR_SUPPORTED_JOINTS.length).toBe(24);
+    expect(HMR_UNSUPPORTED_JOINTS.length).toBe(11);
     expect(new Set([...HMR_SUPPORTED_JOINTS, ...HMR_UNSUPPORTED_JOINTS]).size).toBe(35);
     for (const id of catalog) {
       const inSupported = HMR_SUPPORTED_JOINTS.includes(id);
       const inUnsupported = HMR_UNSUPPORTED_JOINTS.includes(id);
       expect(inSupported !== inUnsupported, id).toBe(true);
     }
-    for (const id of [
+    const expectedSupported = [
       'SACROILIAC',
+      'LUMBAR_L4_L5',
+      'LUMBAR_SPINE',
+      'THORACIC_SPINE',
+      'CERVICAL_SPINE',
       'CRANIO_CERVICAL',
+      'ATLANTO_AXIAL',
+      'STERNOCLAVICULAR',
+      'ACROMIOCLAVICULAR',
+      'SCAPULOTHORACIC',
       'SHOULDER',
       'ELBOW',
       'WRIST',
+      'THUMB_CMC',
+      'THUMB_MCP',
+      'THUMB_IP',
       'FINGER_MCP',
+      'FINGER_PIP',
+      'FINGER_DIP',
       'HIP',
       'KNEE',
       'ANKLE',
       'MTP',
       'TOE_IP',
-    ]) {
-      expect(HMR_SUPPORTED_JOINTS, id).toContain(id);
-    }
-    for (const id of [
+    ];
+    const expectedUnsupported = [
       'TEMPOROMANDIBULAR',
       'COSTOVERTEBRAL',
       'PUBIC_SYMPHYSIS',
-      'SCAPULOTHORACIC',
-      'THUMB_CMC',
-      'FINGER_DIP',
+      'PROXIMAL_RADIOULNAR',
+      'DISTAL_RADIOULNAR',
       'PATELLOFEMORAL',
+      'PROXIMAL_TIBIOFIBULAR',
+      'DISTAL_TIBIOFIBULAR',
       'SUBTALAR',
+      'MIDTARSAL',
       'TARSOMETATARSAL',
-    ]) {
+    ];
+    expect([...HMR_SUPPORTED_JOINTS].sort()).toEqual([...expectedSupported].sort());
+    expect([...HMR_UNSUPPORTED_JOINTS].sort()).toEqual([...expectedUnsupported].sort());
+    for (const id of expectedSupported) {
+      expect(HMR_SUPPORTED_JOINTS, id).toContain(id);
+    }
+    for (const id of expectedUnsupported) {
       expect(HMR_UNSUPPORTED_JOINTS, id).toContain(id);
     }
   });
 
   it('честные пометки RU/EN: перечисляют поддержанные/неподдержанные суставы; EN без кириллицы', () => {
     expect(HMR_RETARGET_NOTE_RU).toContain('Ретаргет приблизительный');
-    expect(HMR_RETARGET_NOTE_RU).toContain('22 aim-костей');
-    expect(HMR_RETARGET_NOTE_RU).toContain('16 из 35');
-    expect(HMR_RETARGET_NOTE_RU).toContain('19 из 35 суставов');
+    expect(HMR_RETARGET_NOTE_RU).toContain('48 aim-костей');
+    expect(HMR_RETARGET_NOTE_RU).toContain('24 из 35');
+    expect(HMR_RETARGET_NOTE_RU).toContain('11 из 35');
     expect(HMR_RETARGET_NOTE_RU).toContain('не суставная точность');
     expect(HMR_RETARGET_NOTE_RU).toContain('не диагноз');
     for (const id of [...HMR_SUPPORTED_JOINTS, ...HMR_UNSUPPORTED_JOINTS]) {
@@ -255,8 +389,9 @@ describe('hmr-retarget — rest-константы HMR v1.2.0 и состав р
     }
     expect(HMR_RETARGET_NOTE_EN).not.toMatch(/[А-Яа-яЁё]/);
     expect(HMR_RETARGET_NOTE_EN).toContain('Retarget is approximate');
-    expect(HMR_RETARGET_NOTE_EN).toContain('16 of the 35');
-    expect(HMR_RETARGET_NOTE_EN).toContain('19 of the 35 joints');
+    expect(HMR_RETARGET_NOTE_EN).toContain('48 HMR aim bones');
+    expect(HMR_RETARGET_NOTE_EN).toContain('24 of the 35');
+    expect(HMR_RETARGET_NOTE_EN).toContain('11 of the 35');
     expect(HMR_RETARGET_NOTE_EN).toContain('not joint-level accuracy');
     expect(HMR_RETARGET_NOTE_EN).toContain('not a diagnosis');
     for (const id of [...HMR_SUPPORTED_JOINTS, ...HMR_UNSUPPORTED_JOINTS]) {
@@ -266,20 +401,23 @@ describe('hmr-retarget — rest-константы HMR v1.2.0 и состав р
 });
 
 describe('hmr-retarget — нейтральный кадр, детерминизм, ошибки', () => {
-  it('нейтральный кадр (все углы 0°): 22 unit/finite кватерниона; голова ≈ identity; таз в rest', () => {
+  it('нейтральный кадр (все углы 0°): 48 unit/finite кватернионов; голова ≈ identity; таз в rest', () => {
     const frame = neutralFrame();
-    const pose = expectUnitPose(retargetFullBodyFrameToHmr(frame), 22);
+    const pose = expectUnitPose(retargetFullBodyFrameToHmr(frame), 48);
     expect(Object.keys(pose.quaternions).sort()).toEqual([...HMR_RETARGET_BONES].sort());
 
     // Допуск нейтрального кадра: HMR rest отличается от rest-стойки модели — руки в HMR слегка разведены
-    // (~10°), позвоночник HMR изогнут (~19° на сегмент), стопа наклонена (~7°). Поэтому aim-кватернионы
-    // нейтрального кадра малы, но не строго identity; верх рук/бёдер — в пределах 30°/10°.
+    // (~10°), позвоночник HMR изогнут (~19° на сегмент), стопа наклонена (~7°). Мировой aim-поворот
+    // верхней руки/бедра — в пределах 30°/10°; локальный upper_arm дополнительно компенсирует aim лопатки
+    // (Δ_scapula ≈ 33° в нейтральном кадре), поэтому его локальный угол больше, а мировой — тот же.
     const upperArmR = pose.quaternions.upper_arm_r;
     const upperArmL = pose.quaternions.upper_arm_l;
     const thighR = pose.quaternions.thigh_r;
     const thighL = pose.quaternions.thigh_l;
-    expect(quatAngleDeg(upperArmR)).toBeLessThan(30);
-    expect(quatAngleDeg(upperArmL)).toBeLessThan(30);
+    expect(quatAngleDeg(hmrWorldQuat(pose, 'upper_arm_r'))).toBeLessThan(30);
+    expect(quatAngleDeg(hmrWorldQuat(pose, 'upper_arm_l'))).toBeLessThan(30);
+    expect(quatAngleDeg(upperArmR)).toBeLessThan(50);
+    expect(quatAngleDeg(upperArmL)).toBeLessThan(50);
     expect(quatAngleDeg(thighR)).toBeLessThan(10);
     expect(quatAngleDeg(thighL)).toBeLessThan(10);
     // Голова наследует neck_02: локальный кватернион ≈ identity.
@@ -294,6 +432,77 @@ describe('hmr-retarget — нейтральный кадр, детерминиз
     expect(pp[0]).toBeCloseTo(HMR_REST_PELVIS[0], 6);
     expect(pp[1]).toBeCloseTo(HMR_REST_PELVIS[1], 6);
     expect(pp[2]).toBeCloseTo(HMR_REST_PELVIS[2], 6);
+  });
+
+  it('нейтральный кадр: aim-кости пояса верхней конечности и пальцев (*_01/*_02) присутствуют, *_03 отсутствуют', () => {
+    const pose = expectUnitPose(retargetFullBodyFrameToHmr(neutralFrame()), 48);
+    for (const bone of [
+      'girdle_r',
+      'girdle_l',
+      'acromion_l',
+      'acromion_r',
+      'scapula_r',
+      'scapula_l',
+      'index_01_r',
+      'index_02_l',
+      'middle_01_r',
+      'middle_02_l',
+      'ring_01_r',
+      'ring_02_l',
+      'little_02_r',
+      'little_02_l',
+      'thumb_01_r',
+      'thumb_02_l',
+    ]) {
+      const q = pose.quaternions[bone];
+      expect(q, bone).toBeDefined();
+      if (!q) continue;
+      for (const v of q) expect(Number.isFinite(v), `${bone} finite`).toBe(true);
+      expect(Math.abs(Math.hypot(q[0], q[1], q[2], q[3]) - 1), `${bone} unit`).toBeLessThan(1e-6);
+    }
+    // Третьи фаланги не аимим: их нет в выходе (следуют за *_02 в риге).
+    for (const bone of Object.keys(pose.quaternions)) {
+      expect(/_0[3]_/.test(bone), `${bone} не должен быть aim-костью`).toBe(false);
+    }
+  });
+
+  it('симметрия L/R: локальные кватернионы парных aim-костей — зеркало X (x, −y, −z, w)', () => {
+    const pose = expectUnitPose(retargetFullBodyFrameToHmr(neutralFrame()), 48);
+    const lateral = HMR_RETARGET_BONES.filter((bone) => bone.endsWith('_l') || bone.endsWith('_r'));
+    expect(lateral.length).toBe(40);
+    const stems = [
+      'girdle',
+      'acromion',
+      'scapula',
+      'upper_arm',
+      'forearm',
+      'hand',
+      'index_01',
+      'index_02',
+      'middle_01',
+      'middle_02',
+      'ring_01',
+      'ring_02',
+      'little_01',
+      'little_02',
+      'thumb_01',
+      'thumb_02',
+      'thigh',
+      'shin',
+      'foot',
+      'toes',
+    ];
+    for (const stem of stems) {
+      const qR = pose.quaternions[`${stem}_r`];
+      const qL = pose.quaternions[`${stem}_l`];
+      expect(qR, `${stem}_r`).toBeDefined();
+      expect(qL, `${stem}_l`).toBeDefined();
+      if (!qR || !qL) continue;
+      const m = mirrorQuatX(qR);
+      // Кватернионы q и −q задают один поворот → сравниваем |dot| с зеркалом правой кости.
+      const dot = Math.abs(qL[0] * m[0] + qL[1] * m[1] + qL[2] * m[2] + qL[3] * m[3]);
+      expect(dot, `${stem} mirror dot`).toBeCloseTo(1, 6);
+    }
   });
 
   it('детерминизм: повторные вызовы deep-equal и одинаковый JSON; входной кадр не мутируется', () => {
@@ -335,13 +544,13 @@ describe('hmr-retarget — нейтральный кадр, детерминиз
     const elbow = broken.joints.find((j) => j.joint === 'ELBOW' && j.side === 'LEFT');
     expect(shoulder && elbow).toBeTruthy();
     if (shoulder && elbow) elbow.position = { ...shoulder.position };
-    const pose = expectUnitPose(retargetFullBodyFrameToHmr(broken), 15);
+    const pose = expectUnitPose(retargetFullBodyFrameToHmr(broken), 40);
     expect(pose.quaternions.upper_arm_l).toBeUndefined();
     expect(pose.quaternions.upper_arm_r).toBeDefined();
     expect(pose.quaternions.forearm_r).toBeDefined();
     expect(pose.quaternions.thigh_l).toBeDefined();
     expect(pose.quaternions.thigh_r).toBeDefined();
-    expect(Object.keys(pose.quaternions).length).toBeLessThan(22);
+    expect(Object.keys(pose.quaternions).length).toBeLessThan(HMR_RETARGET_BONES.length);
   });
 
   it('pelvisPosition: масштаб по росту HMR/модели и кламп ±0.4 м по каждой оси на экстремальном кадре', () => {
@@ -355,7 +564,7 @@ describe('hmr-retarget — нейтральный кадр, детерминиз
         row.position = { x: row.position.x + 0.1, y: row.position.y - 0.2, z: row.position.z };
       }
     }
-    const movedPose = expectUnitPose(retargetFullBodyFrameToHmr(moved, a), 15);
+    const movedPose = expectUnitPose(retargetFullBodyFrameToHmr(moved, a), 40);
     const mp = movedPose.pelvisPosition as [number, number, number];
     // x кадра → Z HMR; y кадра → Y HMR; z кадра (таз по центру) → X HMR без дельты.
     expect(mp[0]).toBeCloseTo(HMR_REST_PELVIS[0], 6);
@@ -369,7 +578,7 @@ describe('hmr-retarget — нейтральный кадр, детерминиз
         row.position = { x: 20, y: 50, z: -10 };
       }
     }
-    const extremePose = expectUnitPose(retargetFullBodyFrameToHmr(extreme, a), 15);
+    const extremePose = expectUnitPose(retargetFullBodyFrameToHmr(extreme, a), 40);
     const ep = extremePose.pelvisPosition as [number, number, number];
     expect(ep[0]).toBeCloseTo(HMR_REST_PELVIS[0] + HMR_PELVIS_CLAMP_M, 6);
     expect(ep[1]).toBeCloseTo(HMR_REST_PELVIS[1] + HMR_PELVIS_CLAMP_M, 6);
@@ -397,12 +606,12 @@ describe('hmr-retarget — 5 FULL_BODY-спек на фазах 0/50/100', () =>
     }
   });
 
-  it('для каждой спеки на 0/50/100%: ≥ 15 unit/finite кватернионов, pelvisPosition finite, позы меняются, спека не мутирует', () => {
+  it('для каждой спеки на 0/50/100%: 48 unit/finite кватернионов, pelvisPosition finite, позы меняются, спека не мутирует', () => {
     for (const spec of specs) {
       const before = JSON.stringify(spec);
       const serialized: string[] = [];
       for (const phase of [0, 50, 100]) {
-        const pose = expectUnitPose(retargetHmrForMotionSpec(spec, phase), 15);
+        const pose = expectUnitPose(retargetHmrForMotionSpec(spec, phase), 48);
         expect(pose.pelvisPosition, `${spec.slug} @${phase}%`).toBeDefined();
         const pp = pose.pelvisPosition as [number, number, number];
         for (const v of pp) expect(Number.isFinite(v), `${spec.slug} @${phase}% pelvis`).toBe(true);
@@ -442,7 +651,7 @@ describe('hmr-retarget — 5 FULL_BODY-спек на фазах 0/50/100', () =>
     // Другая антропометрия (рост 200 см, длинные сегменты) не ломает ретаргет.
     const custom = expectUnitPose(
       retargetHmrForMotionSpec(spec, 50, { heightCm: 200, thighCm: 50, shankCm: 50, torsoCm: 60 }),
-      15,
+      48,
     );
     expect(custom.pelvisPosition).toBeDefined();
   });
@@ -451,8 +660,8 @@ describe('hmr-retarget — 5 FULL_BODY-спек на фазах 0/50/100', () =>
     const squat = specs.find((s) => s.slug === 'barbell_back_squat_high_bar');
     expect(squat).toBeTruthy();
     if (!squat) return;
-    const start = expectUnitPose(retargetHmrForMotionSpec(squat, 0), 15);
-    const bottom = expectUnitPose(retargetHmrForMotionSpec(squat, 42), 15);
+    const start = expectUnitPose(retargetHmrForMotionSpec(squat, 0), 48);
+    const bottom = expectUnitPose(retargetHmrForMotionSpec(squat, 42), 48);
     const diffAngle = (bone: string): number => {
       const a = start.quaternions[bone] as HmrQuat | undefined;
       const b = bottom.quaternions[bone] as HmrQuat | undefined;
@@ -467,5 +676,52 @@ describe('hmr-retarget — 5 FULL_BODY-спек на фазах 0/50/100', () =>
     expect(diffAngle('thigh_l')).toBeGreaterThan(5);
     expect(diffAngle('shin_r')).toBeGreaterThan(5);
     expect(diffAngle('foot_r')).toBeGreaterThan(1);
+  });
+
+  it('straight-punch: фазы 0 vs 50 меняют girdle/acromion/scapula, upper_arm/forearm остаются unit/finite', () => {
+    const punch = specs.find((s) => s.slug === 'straight_punch_right');
+    expect(punch).toBeTruthy();
+    if (!punch) return;
+    const start = expectUnitPose(retargetHmrForMotionSpec(punch, 0), 48);
+    const mid = expectUnitPose(retargetHmrForMotionSpec(punch, 50), 48);
+    // Кривые STERNOCLAVICULAR/ACROMIOCLAVICULAR/SCAPULOTHORACIC в спеке не нулевые на 50% → aim пояса реагирует.
+    for (const bone of ['girdle_r', 'girdle_l', 'acromion_r', 'acromion_l', 'scapula_r', 'scapula_l']) {
+      expect(start.quaternions[bone], `${bone} @0`).toBeDefined();
+      expect(mid.quaternions[bone], `${bone} @50`).toBeDefined();
+      expect(quatAngleBetween(start.quaternions[bone], mid.quaternions[bone]), bone).toBeGreaterThan(0.5);
+    }
+    // Цепь руки остаётся unit/finite (проверено expectUnitPose) и присутствует по обе стороны.
+    for (const bone of ['upper_arm_r', 'upper_arm_l', 'forearm_r', 'forearm_l', 'hand_r', 'hand_l']) {
+      const q = mid.quaternions[bone];
+      expect(q, bone).toBeDefined();
+      if (!q) continue;
+      expect(Math.abs(Math.hypot(q[0], q[1], q[2], q[3]) - 1), `${bone} unit`).toBeLessThan(1e-6);
+    }
+  });
+
+  it('присед: фазы 0 vs 50 меняют middle_01_*/middle_02_* (кривые FINGER_MCP/FINGER_PIP); *_03 нет; thumb_01_* есть', () => {
+    const squat = specs.find((s) => s.slug === 'barbell_back_squat_high_bar');
+    expect(squat).toBeTruthy();
+    if (!squat) return;
+    const start = expectUnitPose(retargetHmrForMotionSpec(squat, 0), 48);
+    const mid = expectUnitPose(retargetHmrForMotionSpec(squat, 50), 48);
+    for (const bone of ['middle_01_r', 'middle_01_l', 'middle_02_r', 'middle_02_l']) {
+      expect(start.quaternions[bone], `${bone} @0`).toBeDefined();
+      expect(mid.quaternions[bone], `${bone} @50`).toBeDefined();
+      expect(quatAngleBetween(start.quaternions[bone], mid.quaternions[bone]), bone).toBeGreaterThan(0.5);
+    }
+    // Третьи фаланги не аимим (identity относительно *_02) — их нет в выходе ни на одной фазе.
+    for (const pose of [start, mid]) {
+      for (const bone of Object.keys(pose.quaternions)) {
+        expect(/_0[3]_/.test(bone), bone).toBe(false);
+      }
+    }
+    // Большой палец (THUMB_CMC/MCP в спеке не заданы явно, но позиции есть) — aim-кость присутствует.
+    const thumbProx = mid.quaternions.thumb_01_r;
+    expect(thumbProx, 'thumb_01_r').toBeDefined();
+    expect(mid.quaternions.thumb_01_l, 'thumb_01_l').toBeDefined();
+    if (thumbProx) {
+      expect(Math.abs(Math.hypot(thumbProx[0], thumbProx[1], thumbProx[2], thumbProx[3]) - 1)).toBeLessThan(1e-6);
+    }
   });
 });

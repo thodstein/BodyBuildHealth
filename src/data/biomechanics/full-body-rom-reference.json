@@ -237,6 +237,90 @@
       "sample": "19 healthy young volunteers (10 M / 9 F, mean age 23.9 y)",
       "mode": "UNSPECIFIED",
       "note": "Abstract: SIJ sagittal rotation supine→standing (upright MRI, intensity-based registration; residual error <0.2°); load-response surrogate, not voluntary ROM; negative sign = posterior rotation of ilium relative to sacrum."
+    },
+    "theisen2010": {
+      "authors": "Theisen C., van Wagensveld A., Timmesfeld N., Efe T., Heyse T. J., Fuchs-Winkelmann S., Schofer M. D.",
+      "year": 2010,
+      "title": "Co-occurrence of outlet impingement syndrome of the shoulder and restricted range of motion in the thoracic spine — a prospective study with ultrasound-based motion analysis",
+      "journal": "BMC Musculoskelet Disord 11:135",
+      "doi": "10.1186/1471-2474-11-135",
+      "pmid": "20587014",
+      "pmcid": "PMC2903509",
+      "sample": "n=39 control group (no shoulder pathology; 56.1±10.3 y, 38–79; Table 2: 23 M / 16 F, text: 23 F / 16 M)",
+      "mode": "ACTIVE",
+      "note": "Table 5 (control group); sitting, CMS 20 Zebris ultrasound topometry; sex counts differ between text and Table 2."
+    },
+    "jiang2026": {
+      "authors": "Jiang Z., Ye J., Cheng R., Zhang Q., Xu L., Tsai T. Y.",
+      "year": 2026,
+      "title": "The baseline bubble inclinometer measurement of sagittal thoracic spinal range of motion is reliable: Validated by optoelectronic motion capture system",
+      "journal": "J Back Musculoskelet Rehabil 39(1):242–250",
+      "doi": "10.1177/10538127251357101",
+      "pmid": "40696871",
+      "pmcid": "PMC12783374",
+      "sample": "n=28 healthy adults (13 M / 15 F; 22.9±4.5 y; no spine surgery/trauma, Cobb <10°)",
+      "mode": "ACTIVE",
+      "note": "Table 1; standing, baseline bubble inclinometer (CNF); Vicon values 13.0±10.4 (flexion) / 14.9±8.5 (extension)."
+    },
+    "bloemhof2025": {
+      "authors": "Bloemhof B. E., Volkwyn C. A., Ferreira S.",
+      "year": 2025,
+      "title": "Establishing normative flexibility values for the thoracic spine of competitive male South African golfers",
+      "journal": "S Afr J Sports Med 37(1):v37i1a21108",
+      "doi": "10.17159/2078-516x/2025/v37i1a21108",
+      "pmid": "40772113",
+      "pmcid": "PMC12327880",
+      "sample": "n=98 competitive male golfers ≥18 y (South Africa; no spine/hip injury or surgery in 6 months)",
+      "mode": "ACTIVE",
+      "note": "Table 1; sitting, EasyAngle digital goniometer; athletes — not general population."
+    },
+    "ruiziban2020": {
+      "authors": "Ruiz Ibán M. A., Paniagua Gonzalez A., Muraccini M., Asenjo Gismero C., Varini A., Berardi A., Mantovani M.",
+      "year": 2020,
+      "title": "Evaluation of a novel portable three-dimensional scapular kinematics assessment system with inter and intraobserver reproducibility and normative data for healthy adults",
+      "journal": "J Exp Orthop 7(1):31",
+      "doi": "10.1186/s40634-020-00238-6",
+      "pmid": "32405717",
+      "pmcid": "PMC7221052",
+      "sample": "n=25 healthy adults (13 M / 12 F; 37±11.1 y; 50 shoulders; 200 measurements)",
+      "mode": "ACTIVE",
+      "note": "Table 1; SHoW Motion 3D with inertial-magnetic sensors; elevation 0–120°; values are displacement from rest."
+    },
+    "eldridge2024": {
+      "authors": "Eldridge A., Lohman E., Asavasopon S., Gharibvand L., Michener L.",
+      "year": 2024,
+      "title": "External handheld loads affect scapular elevation and upward rotation during shoulder elevation tasks",
+      "journal": "Int Biomech 11(1):1–8",
+      "doi": "10.1080/23335432.2024.2332212",
+      "pmid": "38501436",
+      "pmcid": "PMC10953777",
+      "sample": "n=50 healthy adults (30.4±8.5 y, 18–65; no neck/shoulder pain)",
+      "mode": "ACTIVE",
+      "note": "Table 1; scapular-plane arm elevation ≥160°, Qualisys 3D + AMC scapular cluster; unloaded control; scapular elevation during arm raise, not an isolated shrug."
+    },
+    "zandiyeh2024": {
+      "authors": "Zandiyeh P., Alonso Figueroa Fernandez L., Lee E. Y., Gregory J.",
+      "year": 2024,
+      "title": "Using Dynamic Stereo X-ray Imaging for In Vivo Acromioclavicular Joint Kinematics Assessment: A Preliminary Investigation",
+      "journal": "Orthop J Sports Med 12(10):23259671241274707",
+      "doi": "10.1177/23259671241274707",
+      "pmid": "39469115",
+      "pmcid": "PMC11514120",
+      "sample": "n=11 uninjured contralateral shoulders of 11 patients with unilateral AC joint injury (2 F; 40±12 y; Rockwood III/V; 13–32 months after treatment)",
+      "mode": "ACTIVE",
+      "note": "Table 3; dynamic stereo X-ray + CT bone models; active arm raise; contralateral side — not a population norm."
+    },
+    "jankowicz2022": {
+      "authors": "Jankowicz-Szymańska A., Wódka K., Bibro M., Smoła E., Bac A.",
+      "year": 2022,
+      "title": "Selected hallmarks of hallux valgus in older women with symptomatic hallux valgus compared to middle-aged women with and without deformation of the forefoot",
+      "journal": "Sci Rep 12:18338",
+      "doi": "10.1038/s41598-022-23113-z",
+      "pmid": "36316449",
+      "pmcid": "PMC9622853",
+      "sample": "G3: n=31 women <60 y with toes in the correct position (no hallux valgus), 47.03±4.61 y; no foot pain",
+      "mode": "UNSPECIFIED",
+      "note": "Table 4; goniometer; supine for plantar flexion, sitting for dorsal extension; active/passive not stated."
     }
   },
   "references": [
@@ -279,7 +363,7 @@
           "labelRu": "Отведение",
           "labelEn": "Abduction",
           "valueDeg": 179.7,
-          "sdDeg": 1.0,
+          "sdDeg": 1,
           "mode": "PASSIVE",
           "sourceId": "moromizato2016"
         },
@@ -317,7 +401,7 @@
           "labelRu": "Внутренняя ротация",
           "labelEn": "Internal rotation",
           "valueDeg": 62.5,
-          "sdDeg": 11.0,
+          "sdDeg": 11,
           "mode": "PASSIVE",
           "sourceId": "moromizato2016"
         }
@@ -506,7 +590,7 @@
           "id": "flexion",
           "labelRu": "Сгибание",
           "labelEn": "Flexion",
-          "valueDeg": 86.0,
+          "valueDeg": 86,
           "sdDeg": 9.2,
           "mode": "ACTIVE",
           "sourceId": "indian2024",
@@ -579,8 +663,8 @@
           "id": "extension",
           "labelRu": "Разгибание",
           "labelEn": "Extension",
-          "valueDeg": 6.0,
-          "sdDeg": 6.0,
+          "valueDeg": 6,
+          "sdDeg": 6,
           "mode": "ACTIVE",
           "sourceId": "indian2024",
           "noteRu": "Указательный палец.",
@@ -895,8 +979,8 @@
       "jointId": "THORACIC_SPINE",
       "dofId": "axial_rotation",
       "sourceIds": ["jpts2024"],
-      "noteRu": "Произвольное сгибание/разгибание и отдельный боковой наклон грудного отдела — нет проверенных OA-норм; Burgos 2021 даёт только дыхательную кифозную ROM 15.9±4.6° (n=40) — не произвольное движение.",
-      "noteEn": "Voluntary flexion/extension and separate lateral flexion of the thoracic spine — no verified OA norms; Burgos 2021 reports only respiratory kyphotic ROM 15.9±4.6° (n=40) — not a voluntary movement.",
+      "noteRu": "Активная ротация грудного отдела (J Phys Ther Sci 2024). Произвольные сгибание/разгибание и боковой наклон покрыты отдельными записями THORACIC_SPINE.flexion_extension и THORACIC_SPINE.lateral_flexion (методики различаются; Bloemhof 2025 — гольфисты); Burgos 2021 даёт только дыхательную кифозную ROM 15.9±4.6° (n=40) — не произвольное движение.",
+      "noteEn": "Active thoracic rotation (J Phys Ther Sci 2024). Voluntary flexion/extension and lateral flexion are covered by separate THORACIC_SPINE.flexion_extension and THORACIC_SPINE.lateral_flexion entries (methods differ; Bloemhof 2025 — golfers); Burgos 2021 reports only respiratory kyphotic ROM 15.9±4.6° (n=40) — not a voluntary movement.",
       "directions": [
         {
           "id": "rotation_right_jpts",
@@ -1063,7 +1147,7 @@
           "id": "extension",
           "labelRu": "Разгибание",
           "labelEn": "Extension",
-          "valueDeg": 17.0,
+          "valueDeg": 17,
           "sdDeg": 3.9,
           "mode": "PASSIVE",
           "sourceId": "moromizato2016"
@@ -1081,7 +1165,7 @@
           "id": "abduction",
           "labelRu": "Отведение",
           "labelEn": "Abduction",
-          "valueDeg": 33.0,
+          "valueDeg": 33,
           "sdDeg": 4.8,
           "mode": "PASSIVE",
           "sourceId": "moromizato2016"
@@ -1191,7 +1275,7 @@
           "id": "dorsiflexion",
           "labelRu": "Тыльное сгибание",
           "labelEn": "Dorsiflexion",
-          "valueDeg": 23.0,
+          "valueDeg": 23,
           "sdDeg": 6.5,
           "mode": "PASSIVE",
           "sourceId": "moromizato2016"
@@ -1224,6 +1308,296 @@
           "sourceId": "goto2009",
           "noteRu": "МРТ-кинематика по оси пяточной кости, n=4, здоровые женщины; 20±2° (в dorsi-plantarflexion 16±3°) — кинематика сустава, не клиническая норма ROM.",
           "noteEn": "MRI kinematics about the calcaneal axis, n=4 healthy women; 20±2° (dorsi-plantarflexion 16±3°) — joint kinematics, not a clinical ROM norm."
+        }
+      ]
+    },
+    {
+      "jointId": "THORACIC_SPINE",
+      "dofId": "flexion_extension",
+      "sourceIds": ["theisen2010", "jiang2026"],
+      "noteRu": "Два источника с разными методиками (не объединять): Theisen 2010 — контроль без патологии плеча 38–79 лет, сидя, ультразвуковая топометрия CMS 20 Zebris; Jiang 2026 — здоровые 22.9±4.5 года, стоя, baseline bubble inclinometer. Bloemhof 2025 (98 гольфистов-мужчин, сидя, EasyAngle): сгибание 32.5±11.7° (медиана 32.3; диапазон −28…59) — выборка спортсменов, не смешана с общей популяцией. Сравнение с шейно-грудной кифозной (дыхательной) ROM некорректно; произвольное сгибание/разгибание, ACTIVE.",
+      "noteEn": "Two sources with different methods (do not pool): Theisen 2010 — controls without shoulder pathology aged 38–79, sitting, CMS 20 Zebris ultrasound topometry; Jiang 2026 — healthy adults 22.9±4.5 y, standing, baseline bubble inclinometer. Bloemhof 2025 (98 male golfers, sitting, EasyAngle): flexion 32.5±11.7° (median 32.3; range −28…59) — athlete sample, not pooled with general population. Not comparable to cervicothoracic kyphotic (respiratory) ROM; voluntary flexion/extension, ACTIVE.",
+      "directions": [
+        {
+          "id": "flexion_theisen_zebris",
+          "labelRu": "Сгибание (сидя, Zebris)",
+          "labelEn": "Flexion (sitting, Zebris)",
+          "valueDeg": 19.8,
+          "sdDeg": 9.5,
+          "mode": "ACTIVE",
+          "sourceId": "theisen2010",
+          "noteRu": "95% CI 16.8–22.8; диапазон 2.6–37.8; контроль без патологии плеча, 56.1±10.3 года (38–79); сидя, макс. наклон вперёд; CMS 20 Zebris.",
+          "noteEn": "95% CI 16.8–22.8; range 2.6–37.8; controls without shoulder pathology, 56.1±10.3 y (38–79); sitting, maximal forward bend; CMS 20 Zebris."
+        },
+        {
+          "id": "extension_theisen_zebris",
+          "labelRu": "Разгибание (сидя, Zebris)",
+          "labelEn": "Extension (sitting, Zebris)",
+          "valueDeg": 14.9,
+          "sdDeg": 7.6,
+          "mode": "ACTIVE",
+          "sourceId": "theisen2010",
+          "noteRu": "95% CI 12.5–17.3; диапазон 0.6–32.9; та же выборка/метод (сидя, макс. разгибание).",
+          "noteEn": "95% CI 12.5–17.3; range 0.6–32.9; same sample/method (sitting, maximal extension)."
+        },
+        {
+          "id": "flexion_jiang_inclinometer",
+          "labelRu": "Сгибание (стоя, инклинометр)",
+          "labelEn": "Flexion (standing, inclinometer)",
+          "valueDeg": 14.5,
+          "sdDeg": 10.5,
+          "mode": "ACTIVE",
+          "sourceId": "jiang2026",
+          "noteRu": "n=28 здоровых (13М/15Ж; 22.9±4.5 года); стоя, макс. сгибание; baseline bubble inclinometer (CNF); Vicon 13.0±10.4, суммарно 33.5±14.0.",
+          "noteEn": "n=28 healthy (13 M / 15 F; 22.9±4.5 y); standing, maximal flexion; baseline bubble inclinometer (CNF); Vicon 13.0±10.4, total 33.5±14.0."
+        },
+        {
+          "id": "extension_jiang_inclinometer",
+          "labelRu": "Разгибание (стоя, инклинометр)",
+          "labelEn": "Extension (standing, inclinometer)",
+          "valueDeg": 19,
+          "sdDeg": 9.2,
+          "mode": "ACTIVE",
+          "sourceId": "jiang2026",
+          "noteRu": "n=28 здоровых (13М/15Ж; 22.9±4.5 года); стоя, макс. разгибание; CNF; Vicon 14.9±8.5.",
+          "noteEn": "n=28 healthy (13 M / 15 F; 22.9±4.5 y); standing, maximal extension; CNF; Vicon 14.9±8.5."
+        }
+      ]
+    },
+    {
+      "jointId": "THORACIC_SPINE",
+      "dofId": "lateral_flexion",
+      "sourceIds": ["bloemhof2025"],
+      "noteRu": "Bloemhof 2025: 98 конкурентных гольфистов-мужчин (ЮАР, ≥18 лет), сидя, цифровой гониометр EasyAngle; выборка спортсменов — не общая популяция; произвольный боковой наклон, ACTIVE.",
+      "noteEn": "Bloemhof 2025: 98 competitive male golfers (South Africa, ≥18 y), sitting, EasyAngle digital goniometer; athlete sample — not general population; voluntary lateral flexion, ACTIVE.",
+      "directions": [
+        {
+          "id": "lateral_left_bloemhof",
+          "labelRu": "Боковой наклон влево (гольфисты)",
+          "labelEn": "Lateral flexion left (golfers)",
+          "valueDeg": 16.9,
+          "sdDeg": 6.9,
+          "mode": "ACTIVE",
+          "sourceId": "bloemhof2025",
+          "noteRu": "медиана 17.0; диапазон −2…33; n=98 гольфистов-мужчин; сидя, EasyAngle.",
+          "noteEn": "median 17.0; range −2…33; n=98 male golfers; sitting, EasyAngle."
+        },
+        {
+          "id": "lateral_right_bloemhof",
+          "labelRu": "Боковой наклон вправо (гольфисты)",
+          "labelEn": "Lateral flexion right (golfers)",
+          "valueDeg": 18.2,
+          "sdDeg": 7.7,
+          "mode": "ACTIVE",
+          "sourceId": "bloemhof2025",
+          "noteRu": "медиана 18.0; диапазон −3…41; n=98 гольфистов-мужчин; сидя, EasyAngle.",
+          "noteEn": "median 18.0; range −3…41; n=98 male golfers; sitting, EasyAngle."
+        }
+      ]
+    },
+    {
+      "jointId": "SCAPULOTHORACIC",
+      "dofId": "upward_downward_rotation",
+      "sourceIds": ["ruiziban2020"],
+      "noteRu": "Ruiz Ibán 2020: n=25 здоровых (13М/12Ж, 37±11.1 года; 50 плеч), SHoW Motion 3D (инерциально-магнитные датчики); активное поднятие руки 0–120°, значения — смещение от покоя. Eldridge 2024 (n=50, AMC 3D-захват) даёт upward rotation 80.8±10.4° — другая методика и диапазон (≥160°), не смешано.",
+      "noteEn": "Ruiz Ibán 2020: n=25 healthy (13 M / 12 F, 37±11.1 y; 50 shoulders), SHoW Motion 3D with inertial-magnetic sensors; active arm elevation 0–120°, values are displacement from rest. Eldridge 2024 (n=50, AMC 3D cluster) reports upward rotation 80.8±10.4° — different method and range (≥160°), not pooled.",
+      "directions": [
+        {
+          "id": "upward_rotation_flexion120_ruiz",
+          "labelRu": "Вращение вверх при 120° сгибания плеча",
+          "labelEn": "Upward rotation at 120° shoulder flexion",
+          "valueDeg": 25.2,
+          "sdDeg": 5.44,
+          "mode": "ACTIVE",
+          "sourceId": "ruiziban2020",
+          "noteRu": "смещение от покоя; при 120° отведения 24.0±5.29; при 90°: 18.6±4.26 (сгибание) / 18.1±4.10 (отведение).",
+          "noteEn": "displacement from rest; at 120° abduction 24.0±5.29; at 90°: 18.6±4.26 (flexion) / 18.1±4.10 (abduction)."
+        },
+        {
+          "id": "upward_rotation_abduction120_ruiz",
+          "labelRu": "Вращение вверх при 120° отведения",
+          "labelEn": "Upward rotation at 120° abduction",
+          "valueDeg": 24,
+          "sdDeg": 5.29,
+          "mode": "ACTIVE",
+          "sourceId": "ruiziban2020",
+          "noteRu": "смещение от покоя; при 90° 18.1±4.10.",
+          "noteEn": "displacement from rest; at 90° 18.1±4.10."
+        }
+      ]
+    },
+    {
+      "jointId": "SCAPULOTHORACIC",
+      "dofId": "tilt",
+      "sourceIds": ["ruiziban2020"],
+      "noteRu": "Ruiz Ibán 2020 (n=25 здоровых, SHoW Motion 3D): наклон лопатки (S-Tilt) при активном подъёме руки, значения — смещение от покоя.",
+      "noteEn": "Ruiz Ibán 2020 (n=25 healthy, SHoW Motion 3D): scapular tilt (S-Tilt) during active arm elevation, values are displacement from rest.",
+      "directions": [
+        {
+          "id": "tilt_flexion120_ruiz",
+          "labelRu": "Наклон при 120° сгибания плеча",
+          "labelEn": "Tilt at 120° shoulder flexion",
+          "valueDeg": 12.9,
+          "sdDeg": 6.65,
+          "mode": "ACTIVE",
+          "sourceId": "ruiziban2020",
+          "noteRu": "S-Tilt, смещение от покоя; при 120° отведения 10.3±6.01; при 90°: 8.00±5.71 (сгибание) / 7.35±5.32 (отведение).",
+          "noteEn": "S-Tilt, displacement from rest; at 120° abduction 10.3±6.01; at 90°: 8.00±5.71 (flexion) / 7.35±5.32 (abduction)."
+        },
+        {
+          "id": "tilt_abduction120_ruiz",
+          "labelRu": "Наклон при 120° отведения",
+          "labelEn": "Tilt at 120° abduction",
+          "valueDeg": 10.3,
+          "sdDeg": 6.01,
+          "mode": "ACTIVE",
+          "sourceId": "ruiziban2020",
+          "noteRu": "S-Tilt, смещение от покоя; при 90° 7.35±5.32.",
+          "noteEn": "S-Tilt, displacement from rest; at 90° 7.35±5.32."
+        }
+      ]
+    },
+    {
+      "jointId": "SCAPULOTHORACIC",
+      "dofId": "elevation_depression",
+      "sourceIds": ["eldridge2024"],
+      "noteRu": "Eldridge 2024: n=50 здоровых (30.4±8.5 года, 18–65; без боли в шее/плече); активное поднятие руки в лопаточной плоскости ≥160°, Qualisys 3D + AMC-кластер на лопатке, без отягощения. Это вращение лопатки при подъёме руки, а не изолированный «shrug»; upward rotation в этом же исследовании 80.8±10.4° — другая методика, чем Ruiz Ibán (24–25° при 120°), не смешивать.",
+      "noteEn": "Eldridge 2024: n=50 healthy (30.4±8.5 y, 18–65; no neck/shoulder pain); active scapular-plane arm elevation ≥160°, Qualisys 3D + AMC scapular cluster, unloaded. Scapular motion during arm raise, not an isolated shrug; upward rotation in the same study is 80.8±10.4° — different method from Ruiz Ibán (24–25° at 120°), do not pool.",
+      "directions": [
+        {
+          "id": "elevation_arm_raise_eldridge",
+          "labelRu": "Подъём лопатки при подъёме руки ≥160°",
+          "labelEn": "Scapular elevation during arm raise ≥160°",
+          "valueDeg": 21.7,
+          "sdDeg": 8.2,
+          "mode": "ACTIVE",
+          "sourceId": "eldridge2024",
+          "noteRu": "лопаточная плоскость, unloaded control; захват Qualisys 3D + AMC.",
+          "noteEn": "scapular plane, unloaded control; Qualisys 3D + AMC cluster."
+        }
+      ]
+    },
+    {
+      "jointId": "ACROMIOCLAVICULAR",
+      "dofId": "upward_downward_rotation",
+      "sourceIds": ["zandiyeh2024"],
+      "noteRu": "Zandiyeh 2024: контрлатеральные неповреждённые плечи пациентов с односторонней травмой АКС (n=11; 2Ж; 40±12 лет; Rockwood III/V; 13–32 мес после лечения); dynamic stereo X-ray + КТ-модели костей; активное поднятие руки. Не норма здоровой популяции.",
+      "noteEn": "Zandiyeh 2024: uninjured contralateral shoulders of patients with unilateral AC joint injury (n=11; 2 F; 40±12 y; Rockwood III/V; 13–32 months after treatment); dynamic stereo X-ray + CT bone models; active arm raise. Not a healthy population norm.",
+      "directions": [
+        {
+          "id": "upward_rotation_abduction_zandiyeh",
+          "labelRu": "Вращение вверх (отведение)",
+          "labelEn": "Upward rotation (abduction)",
+          "valueDeg": 23.1,
+          "sdDeg": 10.4,
+          "mode": "ACTIVE",
+          "sourceId": "zandiyeh2024",
+          "noteRu": "отведение 23.1±10.4; scaption 22.2±9.9; сгибание 21.71±8.8; контрлатеральные плечи (n=11) — не популяционная норма.",
+          "noteEn": "abduction 23.1±10.4; scaption 22.2±9.9; flexion 21.71±8.8; contralateral shoulders (n=11) — not a population norm."
+        }
+      ]
+    },
+    {
+      "jointId": "ACROMIOCLAVICULAR",
+      "dofId": "tilt",
+      "sourceIds": ["zandiyeh2024"],
+      "noteRu": "Zandiyeh 2024: задний наклон АКС при активном подъёме руки; контрлатеральные неповреждённые плечи (n=11) — не популяционная норма.",
+      "noteEn": "Zandiyeh 2024: posterior AC joint tilt during active arm raise; uninjured contralateral shoulders (n=11) — not a population norm.",
+      "directions": [
+        {
+          "id": "posterior_tilt_abduction_zandiyeh",
+          "labelRu": "Задний наклон (отведение)",
+          "labelEn": "Posterior tilt (abduction)",
+          "valueDeg": 23.9,
+          "sdDeg": 9.5,
+          "mode": "ACTIVE",
+          "sourceId": "zandiyeh2024",
+          "noteRu": "отведение 23.9±9.5; scaption 21.3±8.0; сгибание 20.2±7.8; контрлатеральные плечи (n=11).",
+          "noteEn": "abduction 23.9±9.5; scaption 21.3±8.0; flexion 20.2±7.8; contralateral shoulders (n=11)."
+        }
+      ]
+    },
+    {
+      "jointId": "MTP",
+      "dofId": "flexion_extension",
+      "sourceIds": ["jankowicz2022"],
+      "noteRu": "Jankowicz-Szymańska 2022: G3 — 31 женщина <60 лет с правильным положением пальцев стоп (без вальгусной деформации), 47.03±4.61 года, без боли в стопах; гониометр; лёжа на спине (подошвенное сгибание) / сидя (тыльное разгибание); активное/пассивное в статье не указано.",
+      "noteEn": "Jankowicz-Szymańska 2022: G3 — 31 women <60 y with toes in the correct position (no hallux valgus), 47.03±4.61 y, no foot pain; goniometer; supine (plantar flexion) / sitting (dorsal extension); active/passive not stated in the paper.",
+      "directions": [
+        {
+          "id": "plantar_flexion_left_jankowicz",
+          "labelRu": "Сгибание (подошвенное), левая",
+          "labelEn": "Plantar flexion (left)",
+          "valueDeg": 43.23,
+          "sdDeg": 8.71,
+          "mode": "UNSPECIFIED",
+          "sourceId": "jankowicz2022",
+          "noteRu": "медиана 42; диапазон 21–63; правая стопа 44.10±7.95 (медиана 42; 27–60).",
+          "noteEn": "median 42; range 21–63; right foot 44.10±7.95 (median 42; 27–60)."
+        },
+        {
+          "id": "plantar_flexion_right_jankowicz",
+          "labelRu": "Сгибание (подошвенное), правая",
+          "labelEn": "Plantar flexion (right)",
+          "valueDeg": 44.1,
+          "sdDeg": 7.95,
+          "mode": "UNSPECIFIED",
+          "sourceId": "jankowicz2022",
+          "noteRu": "медиана 42; диапазон 27–60; левая стопа 43.23±8.71 (медиана 42; 21–63).",
+          "noteEn": "median 42; range 27–60; left foot 43.23±8.71 (median 42; 21–63)."
+        },
+        {
+          "id": "dorsal_extension_left_jankowicz",
+          "labelRu": "Разгибание (тыльное), левая",
+          "labelEn": "Dorsal extension (left)",
+          "valueDeg": 50.04,
+          "sdDeg": 8.29,
+          "mode": "UNSPECIFIED",
+          "sourceId": "jankowicz2022",
+          "noteRu": "медиана 49.0; диапазон 33.3–63.5; правая стопа 50.38±8.86 (медиана 50.1; 31.0–71.0).",
+          "noteEn": "median 49.0; range 33.3–63.5; right foot 50.38±8.86 (median 50.1; 31.0–71.0)."
+        },
+        {
+          "id": "dorsal_extension_right_jankowicz",
+          "labelRu": "Разгибание (тыльное), правая",
+          "labelEn": "Dorsal extension (right)",
+          "valueDeg": 50.38,
+          "sdDeg": 8.86,
+          "mode": "UNSPECIFIED",
+          "sourceId": "jankowicz2022",
+          "noteRu": "медиана 50.1; диапазон 31.0–71.0; левая стопа 50.04±8.29 (медиана 49.0; 33.3–63.5).",
+          "noteEn": "median 50.1; range 31.0–71.0; left foot 50.04±8.29 (median 49.0; 33.3–63.5)."
+        }
+      ]
+    },
+    {
+      "jointId": "TOE_IP",
+      "dofId": "flexion_extension",
+      "sourceIds": ["jankowicz2022"],
+      "noteRu": "Jankowicz-Szymańska 2022: G3 — 31 женщина <60 лет без вальгусной деформации (47.03±4.61 года); гониометр, лёжа на спине; данные только для подошвенного сгибания (разгибание МФС пальцев — нет данных; активное/пассивное не указано).",
+      "noteEn": "Jankowicz-Szymańska 2022: G3 — 31 women <60 y without hallux valgus (47.03±4.61 y); goniometer, supine; plantar flexion only (toe extension — no data; active/passive not stated).",
+      "directions": [
+        {
+          "id": "plantar_flexion_left_jankowicz",
+          "labelRu": "Сгибание (подошвенное), левая",
+          "labelEn": "Plantar flexion (left)",
+          "valueDeg": 43.61,
+          "sdDeg": 13.31,
+          "mode": "UNSPECIFIED",
+          "sourceId": "jankowicz2022",
+          "noteRu": "медиана 42; диапазон 9–72; правая 44.52±13.87 (медиана 48; 8–70).",
+          "noteEn": "median 42; range 9–72; right 44.52±13.87 (median 48; 8–70)."
+        },
+        {
+          "id": "plantar_flexion_right_jankowicz",
+          "labelRu": "Сгибание (подошвенное), правая",
+          "labelEn": "Plantar flexion (right)",
+          "valueDeg": 44.52,
+          "sdDeg": 13.87,
+          "mode": "UNSPECIFIED",
+          "sourceId": "jankowicz2022",
+          "noteRu": "медиана 48; диапазон 8–70; левая 43.61±13.31 (медиана 42; 9–72).",
+          "noteEn": "median 48; range 8–70; left 43.61±13.31 (median 42; 9–72)."
         }
       ]
     }

@@ -5,6 +5,7 @@
   "titleRu": "Жим штанги лёжа на горизонтальной скамье (Flat) — полная кинематическая цепь",
   "titleEn": "Flat barbell bench press — full-body kinetic chain",
   "sourceText": "Жим штанги лёжа на горизонтальной скамье: старт со штангой на вытянутых руках над грудью, контролируемое опускание грифа к нижней части груди со сгибанием локтей и плеч, короткая пауза/касание, жим вверх разгибанием локтей и плеч, локаут и фиксация; стопы на полу, лопатки сведены и стабилизированы, корпус и таз на скамье, мышцы только тянут.",
+  "sourceTextEn": "Flat barbell bench press on a horizontal bench: start with the bar on extended arms above the chest, controlled lowering of the bar to the lower chest with elbow and shoulder flexion, a short pause/touch, press up by extending the elbows and shoulders, lockout and hold; feet on the floor, scapulae retracted and stabilized, trunk and pelvis on the bench, muscles only pull.",
   "status": "example",
   "modelScope": "FULL_BODY",
   "bodyCoverage": ["head_neck", "trunk", "pelvis", "shoulder_girdle", "upper_limb", "hand", "lower_limb", "foot"],
@@ -14,12 +15,22 @@
   "durationSec": 3.6,
   "pullOnly": true,
   "phases": [
-    { "id": "start", "labelRu": "Старт: штанга на вытянутых руках над грудью", "phasePct": 0 },
-    { "id": "descent", "labelRu": "Опускание к груди", "phasePct": 30 },
-    { "id": "touch", "labelRu": "Касание груди / короткая пауза", "phasePct": 46 },
-    { "id": "press", "labelRu": "Жим вверх", "phasePct": 70 },
-    { "id": "lockout", "labelRu": "Локаут", "phasePct": 88 },
-    { "id": "settle", "labelRu": "Фиксация над грудью", "phasePct": 100 }
+    {
+      "id": "start",
+      "labelRu": "Старт: штанга на вытянутых руках над грудью",
+      "labelEn": "Start: bar on extended arms above the chest",
+      "phasePct": 0
+    },
+    { "id": "descent", "labelRu": "Опускание к груди", "labelEn": "Lowering to the chest", "phasePct": 30 },
+    {
+      "id": "touch",
+      "labelRu": "Касание груди / короткая пауза",
+      "labelEn": "Chest touch / short pause",
+      "phasePct": 46
+    },
+    { "id": "press", "labelRu": "Жим вверх", "labelEn": "Press up", "phasePct": 70 },
+    { "id": "lockout", "labelRu": "Локаут", "labelEn": "Lockout", "phasePct": 88 },
+    { "id": "settle", "labelRu": "Фиксация над грудью", "labelEn": "Hold above the chest", "phasePct": 100 }
   ],
   "timeline": {
     "durationSec": 3.6,
@@ -730,10 +741,21 @@
     "Фазы 0–46% — опускание и касание, 46–88% — жим и локаут, 88–100% — фиксация; кривые заданы иллюстративными ключами в процентах фазы. Мышцы только тянут (PULL, tensionSign NONNEGATIVE): ни одна мышца не толкает, штанга поднимается за счёт разгибания локтей/плеч при внешней нагрузке.",
     "Спека покрывает все 8 регионов тела (голова/шея, корпус, таз, плечевой пояс, верхняя конечность, кисть, нижняя конечность, стопа), включая стабилизацию лопаток, корпуса, кисти и опоры стоп."
   ],
+  "assumptionsEn": [
+    "Joint angles are an illustrative biomechanical model to demonstrate the bench press phases, not a measurement, not a physiological norm and not a technique standard; minDeg/maxDeg are model bounds for the validator, not clinical ROM norms.",
+    "The lying pose on the bench and trunk support are not solved in the kinematic rig (the rig is described in an upright stance): the spec sets angles and phases illustratively, without bench contact computation; the primary plane is SAGITTAL, 3D force transfer and actual barbell load (external weight, forces/dynamometer) are not modeled; tensionNorm/activationNorm are a dimensionless 0..1 model estimate, not Newtons and not physiological force.",
+    "Phases 0–46% — lowering and touch, 46–88% — press and lockout, 88–100% — hold; curves are set by illustrative keys in phase percent. Muscles only pull (PULL, tensionSign NONNEGATIVE): no muscle pushes, the bar rises through elbow/shoulder extension against external load.",
+    "The spec covers all 8 body regions (head/neck, trunk, pelvis, shoulder girdle, upper limb, hand, lower limb, foot), including stabilization of the scapulae, trunk, hand and foot support."
+  ],
   "limitations": [
     "Текущее физическое ядро поддерживает 7 legacy-суставов (ANKLE, KNEE, HIP, LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST) и их основные DOF; THORACIC_SPINE, CERVICAL_SPINE, SACROILIAC, SCAPULOTHORACIC, FINGER_MCP, FINGER_PIP, MTP, SUBTALAR и SHOULDER.abduction_adduction объявлены как engineExtensions — для них доступна кинематико-нормированная модель полного тела, а не полная обратная динамика.",
     "Положение лёжа, скамья, траектория грифа, 3D-отведение плеча и контактные силы не моделируются; 2D-проекция сагиттальной плоскости — приближение.",
     "Спека не является инструкцией по технике, тренировочным нормативом или медицинской рекомендацией; при боли или травме — обращение к специалисту. Незаявленные мышцы и DOF (например, тонкая настройка кисти/стопы) требуют отдельного расширения каталога и проверяемых источников."
+  ],
+  "limitationsEn": [
+    "The current physics core supports 7 legacy joints (ANKLE, KNEE, HIP, LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST) and their primary DOFs; THORACIC_SPINE, CERVICAL_SPINE, SACROILIAC, SCAPULOTHORACIC, FINGER_MCP, FINGER_PIP, MTP, SUBTALAR and SHOULDER.abduction_adduction are declared as engineExtensions — for them a kinematic-normalized full-body model is available, not full inverse dynamics.",
+    "The lying position, bench, bar trajectory, 3D shoulder abduction and contact forces are not modeled; the 2D sagittal projection is an approximation.",
+    "The spec is not a technique instruction, training standard or medical recommendation; if there is pain or injury, consult a specialist. Undeclared muscles and DOFs (e.g. fine hand/foot tuning) require a separate catalog extension and verifiable sources."
   ],
   "viewer": {
     "cameraPresets": ["SAGITTAL_LEFT", "FRONTAL", "THREE_QUARTER", "POSTERIOR"],

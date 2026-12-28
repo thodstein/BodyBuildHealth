@@ -110,7 +110,7 @@ description: '3D-пайплайн анатомии, рига и ретаргет
   удаление canvas; поздние колбэки `GLTFLoader` после unmount игнорировать.
 - HQ-анатомия — **статическая** (поза не анимируется); анимация — `BiomechanicsFullBody3D` (риг 35/107),
   TalkToFit или live-риг `human-muscle-rig` v1.2.0 (`BiomechanicsLiveAnatomy3D`, итерация 15; итерация 16 — приближённый
-  HMR-ретаргет 16/35 суставов, 22 aim-кости, 19 не поддержаны). Не выдавать статический HQ за анимированный риг;
+  HMR-ретаргет; итерация 17 — 48 aim-костей, 24/35 суставов, 11 не поддержаны, пальцы/пояс приближённо). Не выдавать статический HQ за анимированный риг;
   маппинг Heatmap HQ — групповой 41 группа против 107 пучков (`open-anatomy-map.ts`), live-риг — 28/28 групп движка,
   102/107 пучков (5 без структур HMR).
 
@@ -169,19 +169,29 @@ description: '3D-пайплайн анатомии, рига и ретаргет
 'MEDIAPIPE_WORLD'|'MODEL'`, `romLimits`, `smooth: 0.35` SLERP) → `estimateRootOffsetModel` → `frame.retarget`.
 - **Пайплайн полного тела:** `FullBodyFrame` → `BiomechanicsFullBody3D` (см. выше) — 35 костей, PULL,
   детерминизм без `Math.random`/`Date.now` в пути кадра.
-- **HMR aim-ретаргет полного тела (итерация 16, `src/engines/biomechanics/hmr-retarget.ts`):** `FullBodyFrame` →
-  живой LBS-риг `human-muscle-rig` v1.2.0 (HMR, 118 костей): 22 aim-кости (`HMR_RETARGET_BONES`: spine_01..05,
-  neck_01/02, head, upper_arm_l/r, forearm_l/r, hand_l/r, thigh_l/r, shin_l/r, foot_l/r, toes_l/r), 16 из 35 ID каталога
-  задают цели (`HMR_SUPPORTED_JOINTS`), 19 не поддержаны (`HMR_UNSUPPORTED_JOINTS`); rest-позиции HMR (CC BY 4.0,
-  robin38n/human-muscle-rig; JSON в репо не входит — константы вшиты), координаты кадра `(x вперёд, y вверх, z вправо) → HMR (−z, y, x)`;
+- **HMR aim-ретаргет полного тела (итерации 16–17, `src/engines/biomechanics/hmr-retarget.ts`):** `FullBodyFrame` →
+  живой LBS-риг `human-muscle-rig` v1.2.0 (HMR, 118 костей): **48 aim-костей** (`HMR_RETARGET_BONES`: spine_01..05,
+  neck_01/02, head; girdle/acromion/scapula l/r; upper_arm/forearm/hand l/r; index/middle/ring/little `_01/_02` l/r;
+  thumb `_01/_02` l/r; thigh/shin/foot/toes l/r; `*_03` — identity), **24 из 35** ID каталога
+  задают цели (`HMR_SUPPORTED_JOINTS`), **11 не поддержаны** (`HMR_UNSUPPORTED_JOINTS`: TEMPOROMANDIBULAR, COSTOVERTEBRAL,
+  PUBIC_SYMPHYSIS, PROXIMAL_RADIOULNAR, DISTAL_RADIOULNAR, PATELLOFEMORAL, PROXIMAL_TIBIOFIBULAR, DISTAL_TIBIOFIBULAR,
+  SUBTALAR, MIDTARSAL, TARSOMETATARSAL); rest-позиции HMR (CC BY 4.0,
+  robin38n/human-muscle-rig; JSON в репо не входит — константы вшиты; итерация 17 — v1.2.0 `girdle_r`/`acromion_r`/`scapula_r`,
+  фаланги `index/middle/ring/little/thumb _01.._03_r`, `_l` — зеркало X), координаты кадра `(x вперёд, y вверх, z вправо) → HMR (−z, y, x)`;
   позвоночник — 5 сегментов передискретизацией ломаной SACROILIAC→LUMBAR_L4_L5→LUMBAR_SPINE→THORACIC_SPINE→CERVICAL_SPINE,
   шея `neck_01`/`neck_02`/`head`, рука SHOULDER→ELBOW→WRIST→FINGER_MCP, нога HIP→KNEE→ANKLE→MTP→TOE_IP; `pelvisPosition` =
   rest pelvis (0, 0.855019, 0.037071) + масштаб (1.71/H) × дельта середины HIP L/R, clamp ±0.4 м; root/groundOffset не трогаются,
-  таз не вращается; промежуточные girdle/shoulder/acromion/clavicle/scapula/radius — identity; мышцы/Heatmap не ретаргетятся
+  таз не вращается; маппинг итерации 17: `girdle ← STERNOCLAVICULAR→ACROMIOCLAVICULAR`, `acromion ← ACROMIOCLAVICULAR→SCAPULOTHORACIC`,
+  `scapula ← SCAPULOTHORACIC→SHOULDER` (после позвоночника/шеи и ДО цикла конечностей; мировая дельта `upper_arm/forearm/hand`
+  не меняется, локальный `upper_arm` = inv(Δ_scapula)·Δ_upper_arm), пальцы после `hand` (`_01 ← FINGER_MCP→FINGER_PIP`,
+  `_02 ← FINGER_PIP→FINGER_DIP`, 4 пальца по одной линии — приближение; `thumb_01 ← THUMB_CMC→THUMB_MCP`,
+  `thumb_02 ← THUMB_MCP→THUMB_IP`); `HMR_RETARGET_PARENT` дополнен `hand→{index,middle,ring,little,thumb}_01→_02→_03`, `clavicle→shoulder`;
+  мышцы/Heatmap не ретаргетятся
   (LBS-скиннинг HMR); `retargetFullBodyFrameToHmr`/`retargetHmrForMotionSpec` (эквивалент `simulateFullBodyCurve(stepPct:1)`),
-  `HMR_RETARGET_NOTE_RU/_EN`; `HmrExternalPose { quaternions, pelvisPosition? }`; `BiomechanicsLiveAnatomy3D` принимает
+  `HMR_RETARGET_NOTE_RU/_EN` («24 из 35 … 48 aim-костей … 11 из 35 не поддержаны/упрощены»); `HmrExternalPose { quaternions, pelvisPosition? }`; `BiomechanicsLiveAnatomy3D` принимает
   `externalPose`/`data-pose-source` (`poseSource` удалён; атрибут из фактического состояния: motion/clip/rest) (motion > clip > rest), `BiomechanicsAnatomyPanel` —
-  `live-anatomy-pose-controls` (5 FULL_BODY-спек, фаза 0–100, reset). Это не суставная точность; 19 суставов не поддержаны.
+  `live-anatomy-pose-controls` (5 FULL_BODY-спек, фаза 0–100, reset). Это не суставная точность; 11 суставов не поддержаны.
+  **ROM-справочник (итерация 17):** 44/65 DOF (26 суставов, 85 направлений, 27 источников; 21 DOF без данных) — в `motion-rom-hint` Motion Studio (`44 из 65 DOF` / `44 of 65 catalog DOFs`), не норматив.
 - **Аналитический Two-Bone IK:** `solveTwoBoneIK` в `kinematics.ts` (закон косинусов + pole vector +
   `reachable`); применяется для IK мобильности/приседа (`solveSquatGeometryForDepth`,
   `computeMinHeelElevationCm`, `reachableSquatFlexionDeg`) и как эталон для поворотов.
@@ -206,7 +216,7 @@ description: '3D-пайплайн анатомии, рига и ретаргет
 Что проверяется (факт вывода на 27.12.2026):
 
 - **0 Python-файлов** в репозитории (R1/DoD-2; исключаются `.git`, `node_modules`, `dist` и пр.);
-- **66 prod-файлов** production-модуля (38 TS движка, включая `hmr-retarget.ts`, `video-whatif.ts`, `clip-edit.ts`, `rom-reference.ts`, `muscle-source-registry.ts`, `poses.ts`, `index.ts` и 4 файла `talktofit-player/`; 4 data `.ts` — `arm-anatomy-map`, `arm-muscle-meshes`, `human-muscle-rig-map`, `open-anatomy-map`; 20 UI — 18 `Biomechanics*.tsx` + `BiomechanicsVideoOverlay.ts` + `BiomechanicsI18n.ts`; `thermal-native.ts`; 3 build-скрипта; lowercase `biomechanics-*.ts` guard-регексом `Biomechanics[A-Za-z0-9]*` не считаются) — без `TODO`, `FIXME`, `NotImplementedError` и `Math.random(`
+- **67 prod-файлов** production-модуля (39 TS движка, включая `hmr-retarget.ts`, `cv-rep-analysis.ts`, `video-whatif.ts`, `clip-edit.ts`, `rom-reference.ts`, `muscle-source-registry.ts`, `poses.ts`, `index.ts` и 4 файла `talktofit-player/`; 4 data `.ts` — `arm-anatomy-map`, `arm-muscle-meshes`, `human-muscle-rig-map`, `open-anatomy-map`; 20 UI — 18 `Biomechanics*.tsx` + `BiomechanicsVideoOverlay.ts` + `BiomechanicsI18n.ts`; `thermal-native.ts`; 3 build-скрипта; lowercase `biomechanics-*.ts` вкл. `biomechanics-cv-en.ts`/`biomechanics-motion-en.ts` guard-регексом `Biomechanics[A-Za-z0-9]*` не считаются; `video-analysis-profiles.json` не считается) — без `TODO`, `FIXME`, `NotImplementedError` и `Math.random(`
   (ловится и буквальный `Math.random(` в комментариях); число растёт с новыми файлами — сверять вывод;
 - **каталог 32 упражнения** (порог ≥24);
 - **манифест:** ≥35 костей, ≥107 пучков; все имена манифеста есть в GLB;
@@ -267,8 +277,9 @@ Get-ChildItem -Recurse -Force -File -Include *.py,*.pyc,*.pyd,*.ipynb |
 ## Проверки
 
 ```bash
-npm run test:biomechanics        # движок + UI (full-body-rig, open-anatomy, motion-sim, talktofit, lab-hub…)
-npm run verify:biomechanics      # Asset Blocker: 0 Python, 66 prod-файлов, 35/107, GLB/HQ + human-muscle-rig, CC BY 4.0
+npm run test:biomechanics        # 33 файла / 640 тестов (движок 16/351 + UI 17/289): full-body-rig, open-anatomy, motion-sim, talktofit, lab-hub…
+npm run test:biomechanics:coverage # итерация 17: движок 89.04% (замер до WS-D: 15/331 и 32/606) statements/lines; полный набор 87.78% (branches/functions <85%)
+npm run verify:biomechanics      # Asset Blocker: 0 Python, 67 prod-файлов, 35/107, GLB/HQ + human-muscle-rig, CC BY 4.0
 npm run build:biomechanics-assets # пересобрать GLB/манифест/упражнения (при правках каталогов/генератора)
 npm run type-check               # tsgo --noEmit
 npm run verify:apk-design        # при UI/APK-правках

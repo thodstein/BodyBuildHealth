@@ -975,7 +975,7 @@ describe('local store, closed-loop, sync, export and GLB contract (ТЗ 8, 7.6, 
     expect(typeof preferredVideoMime()).toBe('string');
   });
 
-  it('Thermal & Live Power Guard pauses 3D while camera live, throttles 30→20 FPS; live VBT cues; dual Side+Front 360 report (DoD-10)', () => {
+  it('Thermal & Live Power Guard pauses 3D while camera live, throttles 30→20 FPS; live VBT cues; dual Side+Front 360 report (DoD-10)', async () => {
     const live = liveGuardState({ cameraActive: true, thermalStatus: 'NONE' });
     expect(live.render3dActive).toBe(false);
     expect(live.lightweightHud).toBe(true);
@@ -1000,7 +1000,45 @@ describe('local store, closed-loop, sync, export and GLB contract (ТЗ 8, 7.6, 
     expect(plan.stopAtRep).toBe(2);
     expect(planMetronomeCues(3, 9).length).toBeGreaterThan(5);
     expect(depthFeedbackCue(true, 1000).beep).toBe(true);
-    expect(typeof speakCueQueue(['0.64…'])).toBe('boolean');
+    // Голос: speakCueQueue → web SpeechSynthesis fallback (вне APK nativeSpeak асинхронно возвращает false);
+    // opts.lang по умолчанию 'ru-RU', EN — 'en-US'; пустая очередь → false.
+    {
+      const spoken: Array<{ text: string; lang: string }> = [];
+      const win = window as unknown as { speechSynthesis?: unknown };
+      const glob = globalThis as unknown as { SpeechSynthesisUtterance?: unknown };
+      const origSynth = Object.getOwnPropertyDescriptor(window, 'speechSynthesis');
+      const origUtter = glob.SpeechSynthesisUtterance;
+      class FakeUtterance {
+        text: string;
+        lang = '';
+        rate = 1;
+        constructor(text: string) {
+          this.text = text;
+        }
+      }
+      const fakeSynth = {
+        speak: (u: { text: string; lang: string }) => {
+          spoken.push({ text: u.text, lang: u.lang });
+        },
+      };
+      Object.defineProperty(window, 'speechSynthesis', { value: fakeSynth, configurable: true });
+      Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', { value: FakeUtterance, configurable: true });
+      try {
+        expect(speakCueQueue([])).toBe(false);
+        expect(speakCueQueue(['0.64…'])).toBe(true);
+        expect(speakCueQueue(['0.49 — stop!'], { lang: 'en-US' })).toBe(true);
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        expect(spoken).toEqual([
+          { text: '0.64…', lang: 'ru-RU' },
+          { text: '0.49 — stop!', lang: 'en-US' },
+        ]);
+      } finally {
+        if (origSynth) Object.defineProperty(window, 'speechSynthesis', origSynth);
+        else delete win.speechSynthesis;
+        if (origUtter === undefined) delete glob.SpeechSynthesisUtterance;
+        else Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', { value: origUtter, configurable: true });
+      }
+    }
     // Двухпроекционная сессия: Side + Front → 360°.
     const squat = getExerciseBySlug('barbell_back_squat_high_bar')!;
     const a = defaultAnthropometry({ heightCm: 178, bodyWeightKg: 82 });

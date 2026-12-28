@@ -5,6 +5,7 @@
   "titleRu": "Прямой удар правой рукой (cross) — полная кинематическая цепь",
   "titleEn": "Straight right punch (cross) — full-body kinetic chain",
   "sourceText": "Прямой удар правой рукой из ортодоксальной стойки: толчок задней ноги от опоры, разгибание колена и бедра, разворот таза и грудного отдела, движение лопатки и плеча вперёд с горизонтальной аддукцией, разгибание локтя и фиксация кисти; кулак движется вперёд, хотя мышцы умеют только тянуть.",
+  "sourceTextEn": "Straight right punch from an orthodox stance: push-off of the rear foot from the ground, knee and hip extension, pelvis and thoracic rotation, scapula and shoulder driving forward with horizontal adduction, elbow extension and wrist fixation; the fist moves forward even though muscles can only pull.",
   "status": "example",
   "modelScope": "FULL_BODY",
   "bodyCoverage": ["head_neck", "trunk", "pelvis", "shoulder_girdle", "upper_limb", "hand", "lower_limb", "foot"],
@@ -14,12 +15,22 @@
   "durationSec": 1.6,
   "pullOnly": true,
   "phases": [
-    { "id": "guard", "labelRu": "Стойка/защита", "phasePct": 0 },
-    { "id": "load", "labelRu": "Загрузка задней ноги и таза", "phasePct": 15 },
-    { "id": "hip_trunk", "labelRu": "Разворот таза и корпуса", "phasePct": 35 },
-    { "id": "shoulder_drive", "labelRu": "Лопатка/плечо/локоть вперёд", "phasePct": 55 },
-    { "id": "impact", "labelRu": "Разгибание локтя и контакт", "phasePct": 75 },
-    { "id": "retract", "labelRu": "Возврат в стойку", "phasePct": 100 }
+    { "id": "guard", "labelRu": "Стойка/защита", "labelEn": "Stance / guard", "phasePct": 0 },
+    { "id": "load", "labelRu": "Загрузка задней ноги и таза", "labelEn": "Rear-leg and pelvis load", "phasePct": 15 },
+    { "id": "hip_trunk", "labelRu": "Разворот таза и корпуса", "labelEn": "Pelvis and trunk rotation", "phasePct": 35 },
+    {
+      "id": "shoulder_drive",
+      "labelRu": "Лопатка/плечо/локоть вперёд",
+      "labelEn": "Scapula / shoulder / elbow forward",
+      "phasePct": 55
+    },
+    {
+      "id": "impact",
+      "labelRu": "Разгибание локтя и контакт",
+      "labelEn": "Elbow extension and contact",
+      "phasePct": 75
+    },
+    { "id": "retract", "labelRu": "Возврат в стойку", "labelEn": "Return to stance", "phasePct": 100 }
   ],
   "timeline": {
     "durationSec": 1.6,
@@ -633,10 +644,21 @@
     "Кулак движется вперёд за счёт вращения суставов и тяги мышц по их линиям действия; ни одна мышца не толкает. Внешняя цель создаёт контактную силу.",
     "Спека покрывает все 8 регионов тела (голова/шея, корпус, таз, плечевой пояс, верхняя конечность, кисть, нижняя конечность, стопа), включая стабилизацию."
   ],
+  "assumptionsEn": [
+    "Demonstration full-body kinetic chain for validating the “text → full-body spec → simulation” pipeline; it is not a sports standard and not a medical recommendation.",
+    "Joint angles, phases and muscle involvement are conditional (illustrative values); before production they must be verified against video/literature via the research skill and replaced with model curves from verifiable sources.",
+    "The fist moves forward through joint rotation and muscle pull along their lines of action; no muscle pushes. The external target produces the contact force.",
+    "The spec covers all 8 body regions (head/neck, trunk, pelvis, shoulder girdle, upper limb, hand, lower limb, foot), including stabilization."
+  ],
   "limitations": [
     "Текущий движок поддерживает 7 суставов (ANKLE, KNEE, HIP, LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST) и их основные DOF; 11 суставов и 2 DOF объявлены как engineExtensions — без расширения движка возможна только упрощённая сагиттальная 2D-демонстрация.",
     "Полный 3D-перенос сил в плечевом поясе, тазе и стопе требует полноценной многозвенной 3D-модели и ретаргетинга на anatomy_athlete.glb; текущие 2D-кинематика и фиксированные антропометрические сегменты — приближение.",
     "Пропущенные/незаявленные мышцы (например, глубокая мускулатура, мимические/жевательные вне TMJ, интринсики кисти/стопы) требуют отдельного расширения full-body-muscles.json и проверяемых анатомических источников; числовые moment arms/ROM/активации не выдумывать."
+  ],
+  "limitationsEn": [
+    "The current engine supports 7 joints (ANKLE, KNEE, HIP, LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST) and their primary DOFs; 11 joints and 2 DOFs are declared as engineExtensions — without an engine extension only a simplified sagittal 2D demonstration is possible.",
+    "Full 3D force transfer in the shoulder girdle, pelvis and foot requires a full multi-link 3D model and retargeting onto anatomy_athlete.glb; the current 2D kinematics and fixed anthropometric segments are an approximation.",
+    "Missing/undeclared muscles (e.g. deep musculature, facial/masticatory beyond TMJ, hand/foot intrinsics) require a separate extension of full-body-muscles.json and verifiable anatomical sources; numeric moment arms/ROM/activations must not be invented."
   ],
   "viewer": {
     "cameraPresets": ["SAGITTAL_LEFT", "FRONTAL", "THREE_QUARTER", "POSTERIOR"],

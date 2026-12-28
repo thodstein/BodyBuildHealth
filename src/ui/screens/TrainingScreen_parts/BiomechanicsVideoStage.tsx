@@ -9,6 +9,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { CvAnalysisResult, CvFrameInput, CvTelemetryFrame } from '../../../engines/biomechanics/cv-pipeline';
+import type { RepPhaseName } from '../../../engines/biomechanics/cv-rep-analysis';
 import type { DetectedDefect } from '../../../engines/biomechanics/scoring';
 import type { WhatIfPosePoint } from '../../../engines/biomechanics/video-whatif';
 import { computeOverlayAngles } from './BiomechanicsVideoOverlay';
@@ -50,6 +51,15 @@ export interface BiomechanicsVideoStageProps {
   onRunDemo: (variant: VideoDemoVariant) => void;
   /** Video What-If: призрак факта, правленая поза и перетаскиваемые хэндлы (опционально). */
   whatIf?: VideoWhatIfStageProps;
+  /**
+   * HUD повтора (docs/2, опционально): фаза текущего повтора, балл повтора 0–100, номер/число
+   * повторов и текущая скорость. Без этих props HUD выводится байт-в-байт как раньше.
+   */
+  repPhase?: RepPhaseName | null;
+  repScore?: number | null;
+  repIndex?: number | null;
+  repCount?: number | null;
+  speedMps?: number | null;
 }
 
 const SCENE_W = 640;
@@ -85,6 +95,14 @@ const POSE_LINKS: Array<[number, number]> = [
 
 /** Ключевые суставы (плечи/локти/запястья/ТБС/колени/голеностопы) — акцентные маркеры. */
 const KEY_JOINTS = new Set([11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]);
+
+/** Подписи фаз повтора (EN — коды спеки: stretch / pull / squeeze / lower). */
+const REP_PHASE_LABEL_RU: Record<RepPhaseName, string> = {
+  stretch: 'растяжение',
+  pull: 'тяга',
+  squeeze: 'фиксация',
+  lower: 'опускание',
+};
 
 const EMPTY_DEMOS: Array<{ variant: VideoDemoVariant; suffix: string; label: string; labelEn: string }> = [
   { variant: 'ideal', suffix: 'ideal', label: 'Эталонный присед', labelEn: 'Reference squat' },
@@ -231,6 +249,11 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
   nudgeY,
   onRunDemo,
   whatIf,
+  repPhase = null,
+  repScore = null,
+  repIndex = null,
+  repCount = null,
+  speedMps = null,
 }) => {
   const { locale, L } = useBiomechT();
   const raw = rawFrames[frameIdx];
@@ -320,6 +343,13 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
 
     return { links, dots, angleLabels, bar, barShift, trail, trailPoints, floorY };
   }, [raw, rawFrames, nudgeX, nudgeY, locale]);
+
+  const repPhaseLabel = repPhase ? L(REP_PHASE_LABEL_RU[repPhase], repPhase) : null;
+  const repScoreValue = typeof repScore === 'number' && Number.isFinite(repScore) ? repScore : null;
+  const speedValue = typeof speedMps === 'number' && Number.isFinite(speedMps) ? speedMps : null;
+  const showRepHud = !!repPhaseLabel || repScoreValue != null || speedValue != null;
+  const speedText =
+    speedValue != null ? `${speedValue.toFixed(2).replace('.', locale === 'ru' ? ',' : '.')} ${L('м/с', 'm/s')}` : '';
 
   const hasScene = !!scene && (hasLandmarks || !!scene.bar);
   // SVG сцены реально смонтирован (зависимость эффекта замера ширины: при result=null и повторном
@@ -831,6 +861,28 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
                 {frame.manualEdited ? L(' · ручная правка', ' · manual edit') : ''}
               </span>
             </div>
+            {showRepHud && (
+              <div className="bv-hud-row bv-rep-hud-row">
+                {repPhaseLabel && (
+                  <span className="bv-rep-hud-chip" data-testid="biomech-video-hud-rep-phase">
+                    {L(`Фаза: ${repPhaseLabel}`, `Phase: ${repPhaseLabel}`)}
+                  </span>
+                )}
+                {repScoreValue != null && (
+                  <span className="bv-rep-hud-chip bv-rep-hud-chip--score" data-testid="biomech-video-hud-rep-score">
+                    {repIndex != null && repCount != null
+                      ? `${L(`Повтор ${repIndex}/${repCount}`, `Rep ${repIndex}/${repCount}`)} · `
+                      : ''}
+                    {Math.round(repScoreValue)}/100
+                  </span>
+                )}
+                {speedValue != null && (
+                  <span className="bv-rep-hud-chip" data-testid="biomech-video-hud-rep-speed">
+                    {speedText}
+                  </span>
+                )}
+              </div>
+            )}
             <div className="bv-hud-defects">
               {activeDefects.length > 0 ? (
                 activeDefects.map((d, i) => (

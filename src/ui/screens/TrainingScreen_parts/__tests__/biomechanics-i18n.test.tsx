@@ -17,6 +17,9 @@ import { BiomechanicsAnatomyPanel } from '../BiomechanicsAnatomyPanel';
 import { BiomechanicsArmliftingPanel } from '../BiomechanicsArmliftingPanel';
 import { ARMLIFT_DISCIPLINES, ARMLIFT_DISCLAIMER } from '../../../../data/arm-biomechanics-armlift';
 import { ARMLIFT_EN_DICT, armliftEn, armliftEnTemplate } from '../biomechanics-armlifting-en';
+import { MOTION_EN_DICT, motionEn, motionListEn, motionText } from '../biomechanics-motion-en';
+import rawStraightPunchSpec from '../../../../data/biomechanics/motion-sim/straight-punch.spec.json';
+import rawStepUpSpec from '../../../../data/biomechanics/motion-sim/step-up.spec.json';
 
 // В jsdom нет WebGL — 3D-сцены обязаны деградировать в честный fallback (как в соседних тестах).
 vi.mock('three', async () => {
@@ -528,5 +531,193 @@ describe('BiomechanicsMotionSim: EN-сводки и таблица «Joints»', 
     expect(screen.getByTestId('motion-gravity-note').textContent ?? '').toMatch(/не диагноз/);
     expect(screen.getByTestId('motion-angles').textContent ?? '').toContain('ROM-ориентир');
     expect(screen.getByTestId('motion-panel-joints').textContent ?? '').toContain('Углы заявленных суставов/DOF');
+  });
+});
+
+describe('biomechanics-motion-en: словарь и хелперы Motion Studio', () => {
+  it('MOTION_EN_DICT: >= 30 ключей; все EN непустые, обрезанные, отличные от ключа и без кириллицы', () => {
+    const keys = Object.keys(MOTION_EN_DICT);
+    expect(keys.length).toBeGreaterThanOrEqual(30);
+    for (const key of keys) {
+      const en = MOTION_EN_DICT[key];
+      expect(typeof en, `EN для «${key}» — строка`).toBe('string');
+      expect(en.trim().length, `пустой EN для «${key}»`).toBeGreaterThan(0);
+      expect(en, `EN с крайними пробелами для «${key}»`).toBe(en.trim());
+      expect(en, `EN совпадает с RU для «${key}»`).not.toBe(key);
+      expect(/[А-Яа-яЁё]/.test(en), `кириллица в EN для «${key}»: ${en}`).toBe(false);
+    }
+  });
+
+  it('motionEn/motionText/motionListEn: RU passthrough, EN перевод, неизвестное/непереведённое → RU-fallback', () => {
+    expect(motionEn('ru', 'Кривая угла')).toBe('Кривая угла');
+    expect(motionEn('en', 'Кривая угла')).toBe('Angle curve');
+    expect(motionEn('en', 'неизвестная строка Motion')).toBe('неизвестная строка Motion');
+    // Только собственные ключи словаря: ключи прототипа → RU-fallback строкой (не функция).
+    expect(motionEn('en', 'constructor')).toBe('constructor');
+    expect(motionEn('en', '__proto__')).toBe('__proto__');
+    expect(motionEn('en', 'toString')).toBe('toString');
+    expect(motionText('ru', 'RU-текст', 'EN text')).toBe('RU-текст');
+    expect(motionText('en', 'RU-текст', 'EN text')).toBe('EN text');
+    expect(motionText('en', 'RU-текст', undefined)).toBe('RU-текст');
+    expect(motionText('en', 'RU-текст', '   ')).toBe('RU-текст');
+    expect(motionListEn('ru', ['А', 'Б'], ['A', 'B'])).toEqual(['А', 'Б']);
+    expect(motionListEn('en', ['А', 'Б'], ['A', 'B'])).toEqual(['A', 'B']);
+    expect(motionListEn('en', ['А', 'Б'], ['A'])).toEqual(['A', 'Б']);
+    expect(motionListEn('en', ['А', 'Б'], undefined)).toEqual(['А', 'Б']);
+    expect(motionListEn('en', ['А', 'Б'], ['A', '   '])).toEqual(['A', 'Б']);
+  });
+});
+
+describe('BiomechanicsMotionSim: EN-методика, подписи фаз, пучки и кривая (итерация 17)', () => {
+  it('EN: «Method» без кириллицы (границы модели, покрытие/бейджи, движок, assumptions/limitations/sourceText, modelNote); RU-возврат — прежние строки', () => {
+    setLocale('en');
+    render(<BiomechanicsMotionSim />);
+    const method = screen.getByTestId('motion-panel-method');
+    const text = method.textContent ?? '';
+    expect(text).not.toMatch(/[А-Яа-яЁё]/);
+    expect(text).toContain('Model boundaries');
+    expect(text).toContain('Body coverage 8/8');
+    expect(text).toContain('head/neck');
+    expect(text).toContain('Engine: supported 7 · extension 13');
+    expect(text).toContain('Specification assumptions');
+    expect(text).toContain('Specification limitations');
+    expect(text).toContain('Kinetic chain and contacts');
+    expect(text).toContain('Description: Straight right punch from an orthodox stance');
+    expect(text).toContain('Demonstration full-body kinetic chain for validating');
+    expect(text).toContain('The current engine supports 7 joints');
+    expect(text).toContain('Deterministic 3D full-body model: 35 joints, 107 bundles');
+    const badges = Array.from(method.querySelectorAll('.bm-badge'));
+    expect(badges.length).toBe(8);
+    for (const badge of badges) expect(badge.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+
+    // Футер: modelNote в EN без кириллицы; в панели методики — тот же EN modelNote.
+    const note = screen.getByTestId('motion-model-note').textContent ?? '';
+    expect(note).toContain('Deterministic 3D full-body model: 35 joints, 107 bundles');
+    expect(note).not.toMatch(/[А-Яа-яЁё]/);
+
+    act(() => setLocale('ru'));
+    const ru = screen.getByTestId('motion-panel-method').textContent ?? '';
+    expect(ru).toContain('Границы модели');
+    expect(ru).toContain('Покрытие тела 8/8');
+    expect(ru).toContain('голова/шея');
+    expect(ru).toContain('Движок: поддержано 7 · расширение 13');
+    expect(ru).toContain('Допущения спецификации');
+    expect(ru).toContain('Ограничения спецификации');
+    expect(ru).toContain('Кинематическая цепь и контакты');
+    expect(ru).toContain('Описание: Прямой удар правой рукой из ортодоксальной стойки');
+    expect(ru).toContain('Демонстрационная полная кинематическая цепь');
+    expect(ru).toContain('Текущий движок поддерживает 7 суставов');
+    expect(ru).toContain('Детерминированная 3D-модель полного тела: 35 суставов, 107 пучков');
+    expect(screen.getByTestId('motion-model-note').textContent ?? '').toContain('не диагноз');
+  });
+
+  it('EN: подпись фазы в HUD/таймлайне/кнопках/aria-valuetext = labelEn спеки; смена спеки и RU-возврат', () => {
+    setLocale('en');
+    const { container } = render(<BiomechanicsMotionSim />);
+    const phase0En = rawStraightPunchSpec.phases[0].labelEn ?? '';
+    const phaseImpactEn = rawStraightPunchSpec.phases[4].labelEn ?? '';
+    expect(phase0En.trim().length).toBeGreaterThan(0);
+    expect(phaseImpactEn.trim().length).toBeGreaterThan(0);
+
+    const hud = screen.getByTestId('motion-phase');
+    expect(hud.textContent ?? '').toContain(`Phase: ${phase0En}`);
+    expect(hud.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('motion-slider').getAttribute('aria-valuetext')).toBe(`0%, ${phase0En}`);
+    const btn0 = screen.getByTestId('motion-phase-btn-guard');
+    expect(btn0.textContent ?? '').toContain(phase0En);
+    expect(btn0.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    for (const b of Array.from(container.querySelectorAll('[data-motion-phase-pct]')) as HTMLElement[]) {
+      expect(b.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    }
+
+    // Клик по фазе 75% → HUD/таймлайн/карточка/aria = labelEn фазы impact.
+    fireEvent.click(screen.getByTestId('motion-phase-btn-impact'));
+    expect(screen.getByTestId('motion-phase').textContent ?? '').toContain(phaseImpactEn);
+    expect(screen.getByTestId('motion-slider').getAttribute('aria-valuetext')).toBe(`75%, ${phaseImpactEn}`);
+    expect(screen.getByTestId('motion-timeline').textContent ?? '').toContain(phaseImpactEn);
+    expect(screen.getByTestId('motion-phase-card').textContent ?? '').toContain(phaseImpactEn);
+    expect(screen.getByTestId('motion-region-active-total').textContent ?? '').toContain(phaseImpactEn);
+
+    // Смена спеки: фаза сохраняется (75%), подпись берётся из step-up labelEn.
+    fireEvent.click(screen.getByTestId('motion-spec-select'));
+    fireEvent.click(screen.getByTestId('motion-spec-option-step_up_right'));
+    const stepPhase = rawStepUpSpec.phases.filter((p) => p.phasePct <= 75).pop();
+    expect(stepPhase?.labelEn).toBeTruthy();
+    expect(screen.getByTestId('motion-phase').textContent ?? '').toContain(`Phase: ${stepPhase?.labelEn}`);
+    expect(screen.getByTestId('motion-phase-btn-stand').textContent ?? '').toContain(
+      rawStepUpSpec.phases[0].labelEn ?? '',
+    );
+    expect(screen.getByTestId('motion-phase').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+
+    // Live-возврат RU: labelRu и прежние русские подписи.
+    act(() => setLocale('ru'));
+    expect(screen.getByTestId('motion-phase').textContent ?? '').toContain(stepPhase?.labelRu ?? '');
+    expect(screen.getByTestId('motion-phase-btn-stand').textContent ?? '').toContain('Стойка перед тумбой');
+  });
+
+  it('EN: «Bundles»/«Curves»/сцена/легенда без кириллицы; RU-возврат сохраняет прежние строки', () => {
+    setLocale('en');
+    const { container } = render(<BiomechanicsMotionSim />);
+
+    const muscles = screen.getByTestId('motion-panel-muscles');
+    expect(muscles.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(muscles.textContent ?? '').toContain('Declared bundles');
+    expect(muscles.textContent ?? '').toContain('of 107');
+    expect(muscles.textContent ?? '').toContain('Invariant pullOnly = true');
+    expect(muscles.textContent ?? '').toContain('no pushing muscles');
+    expect(muscles.textContent ?? '').toContain('activation');
+    expect(muscles.textContent ?? '').toContain('mode:');
+    expect(muscles.textContent ?? '').toContain('PULL · pulls origin ← insertion');
+    expect(muscles.textContent ?? '').toContain('joints:');
+    expect(muscles.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Declared muscle bundles');
+
+    const curves = screen.getByTestId('motion-panel-curves');
+    expect(curves.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(curves.textContent ?? '').toContain('Angle curve');
+    expect(curves.textContent ?? '').toContain('frames (step 1%)');
+    expect(curves.textContent ?? '').toContain('Joint · DOF');
+    expect(curves.textContent ?? '').toContain('declared');
+    expect(curves.textContent ?? '').toContain('current angle');
+    expect(curves.textContent ?? '').toContain('Only real angles from the specification frames');
+    const chart = screen.getByTestId('motion-curve-chart');
+    expect(chart.getAttribute('aria-label') ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(chart.getAttribute('aria-label') ?? '').toMatch(/^Angle chart /);
+    expect(chart.querySelector('title')?.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(chart.querySelector('title')?.textContent ?? '').toMatch(/^Angle /);
+
+    // Сцена/легенда/aria SVG/title/tooltip ракурса — EN.
+    expect(screen.getByTestId('motion-scene-note').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('motion-scene-note').textContent ?? '').toContain('not a 3D render');
+    const stage = screen.getByTestId('motion-stage');
+    expect(stage.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(stage.textContent ?? '').toContain('FULL BODY · MOTION STUDIO');
+    const svg = container.querySelector('svg[role="img"]') as SVGElement | null;
+    expect(svg).not.toBeNull();
+    expect(svg!.getAttribute('aria-label') ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(svg!.querySelector('title')?.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('motion-view-oblique').getAttribute('title') ?? '').not.toMatch(/[А-Яа-яЁё]/);
+
+    act(() => setLocale('ru'));
+    const mRu = screen.getByTestId('motion-panel-muscles').textContent ?? '';
+    expect(mRu).toContain('Заявленные пучки');
+    expect(mRu).toContain('из 107');
+    expect(mRu).toContain('Инвариант pullOnly = true');
+    expect(mRu).toContain('толкающих мышц нет');
+    expect(mRu).toContain('активация');
+    expect(mRu).toContain('режим:');
+    expect(mRu).toContain('PULL · тянет origin ← insertion');
+    expect(mRu).toContain('суставы:');
+    const cRu = screen.getByTestId('motion-panel-curves').textContent ?? '';
+    expect(cRu).toContain('Кривая угла');
+    expect(cRu).toContain('кадров (шаг 1%)');
+    expect(cRu).toContain('Сустав · DOF');
+    expect(cRu).toContain('текущий угол');
+    expect(cRu).toContain('Только реальные углы из кадров спецификации');
+    expect(screen.getByTestId('motion-scene-note').textContent ?? '').toContain('не 3D-рендер');
+    expect(screen.getByTestId('motion-stage').textContent ?? '').toContain('ПОЛНОЕ ТЕЛО · MOTION STUDIO');
+    expect(screen.getByTestId('motion-view-oblique').getAttribute('title') ?? '').toContain('Ракурс 3/4');
+    expect(container.querySelector('svg[role="img"] title')?.textContent ?? '').toContain(
+      'Проекция модели полного тела',
+    );
   });
 });

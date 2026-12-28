@@ -52,12 +52,14 @@ import { getProfile } from '../../../core/profile-manager';
 import { BiomechanicsFullBody3D, type FullBody3DLabel } from './BiomechanicsFullBody3D';
 import { BiomechanicsOpenAnatomy3D } from './BiomechanicsOpenAnatomy3D';
 import { biomechT, useBiomechT, type Locale } from './BiomechanicsI18n';
+import { motionEn, motionListEn, motionText } from './biomechanics-motion-en';
 import { formatMuscleSourceBlock } from './biomechanics-muscle-source';
 import './BiomechanicsMotionSim.css';
 
 interface RawSimPhase {
   id?: string;
   labelRu?: string;
+  labelEn?: string;
   phasePct?: number;
 }
 
@@ -77,6 +79,7 @@ interface RawSimSpec {
   titleRu?: string;
   titleEn?: string;
   sourceText?: string;
+  sourceTextEn?: string;
   modelScope?: string;
   bodyCoverage?: string[];
   durationSec?: number;
@@ -88,7 +91,9 @@ interface RawSimSpec {
   contacts?: Array<{ segment?: string; type?: string; side?: string }>;
   engineExtensions?: { joints?: string[]; dofs?: string[]; muscleBundles?: string[]; notes?: string };
   assumptions?: string[];
+  assumptionsEn?: string[];
   limitations?: string[];
+  limitationsEn?: string[];
 }
 
 interface MotionSpecEntry {
@@ -99,8 +104,11 @@ interface MotionSpecEntry {
   titleRu: string;
   titleEn: string;
   phases: PhaseEntry[];
+  sourceTextEn: string;
   assumptions: string[];
+  assumptionsEn: string[];
   limitations: string[];
+  limitationsEn: string[];
   kineticChain: string[];
   supportedJoints: number;
   extensionJoints: number;
@@ -113,11 +121,15 @@ interface MotionSpecEntry {
 function buildSpecPhases(raw: RawSimSpec): PhaseEntry[] {
   return (raw.phases ?? [])
     .filter((p) => p && typeof p.phasePct === 'number' && Number.isFinite(p.phasePct))
-    .map((p, i) => ({
-      id: String(p.id ?? `phase_${i}`),
-      label: String(p.labelRu ?? '').trim() || `Фаза ${i + 1}`,
-      phasePct: Math.max(0, Math.min(100, Number(p.phasePct))),
-    }));
+    .map((p, i) => {
+      const label = String(p.labelRu ?? '').trim() || `Фаза ${i + 1}`;
+      return {
+        id: String(p.id ?? `phase_${i}`),
+        label,
+        labelEn: String(p.labelEn ?? '').trim() || label,
+        phasePct: Math.max(0, Math.min(100, Number(p.phasePct))),
+      };
+    });
 }
 
 function buildMotionSpecEntry(raw: RawSimSpec, fallbackSlug: string): MotionSpecEntry {
@@ -143,8 +155,11 @@ function buildMotionSpecEntry(raw: RawSimSpec, fallbackSlug: string): MotionSpec
     titleRu,
     titleEn: raw.titleEn || titleRu,
     phases: buildSpecPhases(raw),
+    sourceTextEn: typeof raw.sourceTextEn === 'string' ? raw.sourceTextEn : '',
     assumptions: Array.isArray(raw.assumptions) ? raw.assumptions.map(String) : [],
+    assumptionsEn: Array.isArray(raw.assumptionsEn) ? raw.assumptionsEn.map(String) : [],
     limitations: Array.isArray(raw.limitations) ? raw.limitations.map(String) : [],
+    limitationsEn: Array.isArray(raw.limitationsEn) ? raw.limitationsEn.map(String) : [],
     kineticChain: Array.isArray(raw.kineticChain) ? raw.kineticChain.map(String) : [],
     supportedJoints: rawJoints.filter((j) => j && j.requiresEngineExtension !== true).length,
     extensionJoints: rawJoints.filter((j) => j && j.requiresEngineExtension === true).length,
@@ -342,6 +357,7 @@ type TabId = 'summary' | 'muscles' | 'joints' | 'curves' | 'method';
 interface PhaseEntry {
   id: string;
   label: string;
+  labelEn: string;
   phasePct: number;
 }
 
@@ -1281,9 +1297,11 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
     const out: PhaseEntry[] = [];
     for (const f of frames) {
       if (!out.length || out[out.length - 1].label !== f.phaseLabel) {
+        const label = String(f.phaseLabel || `Фаза ${out.length + 1}`);
         out.push({
           id: `phase_${out.length}`,
-          label: String(f.phaseLabel || `Фаза ${out.length + 1}`),
+          label,
+          labelEn: String(f.phaseLabelEn || f.phaseLabel || `Фаза ${out.length + 1}`),
           phasePct: Math.round(f.phasePct),
         });
       }
@@ -1527,12 +1545,24 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
     [declaredMuscles.length, angleRows.length, L],
   );
 
-  const modelNote = frame?.modelNote ? String(frame.modelNote) : '';
+  const modelNote = frame
+    ? locale === 'en'
+      ? String(frame.modelNoteEn ?? frame.modelNote ?? '')
+      : String(frame.modelNote ?? '')
+    : '';
   const modelScope = String(frame?.modelScope ?? specEntry.raw.modelScope ?? 'FULL_BODY');
   const pullOnly = specEntry.raw.pullOnly === true;
   const specTitle = locale === 'en' ? specEntry.titleEn : specEntry.titleRu;
-  const sourceText = specEntry.raw.sourceText || '';
-  const phaseLabel = frame?.phaseLabel ? String(frame.phaseLabel) : (phases[activePhaseIndex]?.label ?? '—');
+  const sourceText = motionText(locale, specEntry.raw.sourceText || '', specEntry.raw.sourceTextEn);
+  const assumptions = motionListEn(locale, specEntry.assumptions, specEntry.assumptionsEn);
+  const limitations = motionListEn(locale, specEntry.limitations, specEntry.limitationsEn);
+  const phaseLabel =
+    locale === 'en'
+      ? String(frame?.phaseLabelEn || frame?.phaseLabel || phases[activePhaseIndex]?.labelEn || '—')
+      : frame?.phaseLabel
+        ? String(frame.phaseLabel)
+        : (phases[activePhaseIndex]?.label ?? '—');
+  const phaseText = (ph: PhaseEntry): string => (locale === 'en' ? ph.labelEn : ph.label);
   const tSec = frame && Number.isFinite(frame.tSec) ? Number(frame.tSec) : 0;
   const durationSec =
     frame && Number.isFinite(frame.durationSec) ? Number(frame.durationSec) : Number(specEntry.raw.durationSec) || 0;
@@ -1816,12 +1846,25 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
 
   // Сцена: HD Open Anatomy (webgl-hq) / кинематическая схема (webgl-3d) / честный SVG-фолбэк.
   const sceneKind = scene3dFailed ? 'svg-fallback' : sceneMode === 'hq' ? 'webgl-hq' : 'webgl-3d';
-  const sceneKicker = scene3dFailed ? '2D FALLBACK' : sceneMode === 'hq' ? '3D-АНАТОМИЯ · HD' : 'КИНЕМАТИКА 3D';
-  const sceneNote = scene3dFailed
-    ? 'Проекция модели, не медицинская диагностика · схематическая 2D-проекция; это не 3D-рендер; 3D-риг 35 костей/107 пучков — в Biomechanics3DView.'
+  const sceneKicker = scene3dFailed
+    ? '2D FALLBACK'
     : sceneMode === 'hq'
-      ? '3D-анатомия · HD (147 структур / 41 группа мышц): Heatmap по группам из кадров FullBodyFrame; анатомическая поза статична · анатомическая справка, не диагноз; модельная оценка, не медицинская диагностика.'
-      : 'Кинематическая схема: риггированный anatomy_athlete.glb (35 костей / 107 пучков), поза из FullBodyFrame, линии тяги PULL; модельная оценка, не медицинская диагностика.';
+      ? motionEn(locale, '3D-АНАТОМИЯ · HD')
+      : motionEn(locale, 'КИНЕМАТИКА 3D');
+  const sceneNote = scene3dFailed
+    ? motionEn(
+        locale,
+        'Проекция модели, не медицинская диагностика · схематическая 2D-проекция; это не 3D-рендер; 3D-риг 35 костей/107 пучков — в Biomechanics3DView.',
+      )
+    : sceneMode === 'hq'
+      ? motionEn(
+          locale,
+          '3D-анатомия · HD (147 структур / 41 группа мышц): Heatmap по группам из кадров FullBodyFrame; анатомическая поза статична · анатомическая справка, не диагноз; модельная оценка, не медицинская диагностика.',
+        )
+      : motionEn(
+          locale,
+          'Кинематическая схема: риггированный anatomy_athlete.glb (35 костей / 107 пучков), поза из FullBodyFrame, линии тяги PULL; модельная оценка, не медицинская диагностика.',
+        );
 
   return (
     <section
@@ -1972,7 +2015,9 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
             >
               <div className="bm-stage-head">
                 <div className="bm-stage-id">
-                  <div className="bm-kicker">ПОЛНОЕ ТЕЛО · MOTION STUDIO · {sceneKicker}</div>
+                  <div className="bm-kicker">
+                    {motionEn(locale, 'ПОЛНОЕ ТЕЛО · MOTION STUDIO')} · {sceneKicker}
+                  </div>
                   <div data-testid="motion-phase" className="bm-phase-hud">
                     <span aria-live="polite" aria-atomic="true">
                       {L('Фаза:')} {phaseLabel}
@@ -2021,7 +2066,7 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                             className={on ? 'bm-view-btn bm-view-btn--on' : 'bm-view-btn'}
                             data-testid={`motion-view-${vm.id}`}
                             aria-pressed={on}
-                            title={vm.hint}
+                            title={motionEn(locale, vm.hint)}
                             onClick={() => setView(vm.id)}
                           >
                             {L(vm.label)}
@@ -2118,8 +2163,10 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                       className="bm-stage-svg"
                     >
                       <title>
-                        Проекция модели полного тела: сегменты-схема, связи кинематической цепи, линии тяги мышц
-                        (insertion → origin), центр масс
+                        {motionEn(
+                          locale,
+                          'Проекция модели полного тела: сегменты-схема, связи кинематической цепи, линии тяги мышц (insertion → origin), центр масс',
+                        )}
                       </title>
                       <defs>
                         <linearGradient id={bgGradId} x1="0" y1="0" x2="1" y2="1">
@@ -2396,7 +2443,7 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                             y={round1(projection.com.y + 16)}
                             className="bm-com-text"
                           >
-                            ЦМ
+                            {L('ЦМ')}
                           </text>
                         </g>
                       )}
@@ -2488,7 +2535,9 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                       )}
                     </svg>
                   ) : (
-                    <div className="bm-stage-empty">Нет координат суставов для проекции в этом кадре.</div>
+                    <div className="bm-stage-empty">
+                      {motionEn(locale, 'Нет координат суставов для проекции в этом кадре.')}
+                    </div>
                   )
                 ) : sceneMode === 'hq' ? (
                   <BiomechanicsOpenAnatomy3D
@@ -2529,41 +2578,41 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
 
               <div className="bm-stage-foot">
                 {!scene3dFailed && sceneMode === 'hq' ? (
-                  <ul className="bm-legend" aria-label="Легенда сцены">
+                  <ul className="bm-legend" aria-label={motionEn(locale, 'Легенда сцены')}>
                     <li className="bm-legend-item">
                       <span className="bm-swatch bm-swatch--flesh" aria-hidden="true" />
-                      мышцы: flesh → Heatmap по группам (Тяга)
+                      {motionEn(locale, 'мышцы: flesh → Heatmap по группам (Тяга)')}
                     </li>
                     <li className="bm-legend-item">
                       <span className="bm-swatch bm-swatch--amber" aria-hidden="true" />
-                      выбранная мышца
+                      {motionEn(locale, 'выбранная мышца')}
                     </li>
                     <li className="bm-legend-item">
                       <span className="bm-swatch bm-swatch--bone" aria-hidden="true" />
-                      скелет · кожа (полупрозрачная)
+                      {motionEn(locale, 'скелет · кожа (полупрозрачная)')}
                     </li>
                     <li className="bm-legend-item">
                       <span className="bm-swatch bm-swatch--com" aria-hidden="true" />
-                      ЦМ модели
+                      {motionEn(locale, 'ЦМ модели')}
                     </li>
                   </ul>
                 ) : (
-                  <ul className="bm-legend" aria-label="Легенда сцены">
+                  <ul className="bm-legend" aria-label={motionEn(locale, 'Легенда сцены')}>
                     <li className="bm-legend-item">
                       <span className="bm-swatch bm-swatch--spec" aria-hidden="true" />
-                      заявленный сустав
+                      {motionEn(locale, 'заявленный сустав')}
                     </li>
                     <li className="bm-legend-item">
                       <span className="bm-swatch bm-swatch--idle" aria-hidden="true" />
-                      остальные суставы
+                      {motionEn(locale, 'остальные суставы')}
                     </li>
                     <li className="bm-legend-item">
                       <span className="bm-swatch bm-swatch--pull" aria-hidden="true" />
-                      тяга PULL · insertion → origin
+                      {motionEn(locale, 'тяга PULL · insertion → origin')}
                     </li>
                     <li className="bm-legend-item">
                       <span className="bm-swatch bm-swatch--com" aria-hidden="true" />
-                      ЦМ
+                      {L('ЦМ')}
                     </li>
                   </ul>
                 )}
@@ -3199,18 +3248,23 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
               <div {...panelProps('muscles')}>
                 <div className="bm-panel-head">
                   <div>
-                    <div className="bm-panel-title">Заявленные пучки</div>
+                    <div className="bm-panel-title">{motionEn(locale, 'Заявленные пучки')}</div>
                     <div className="bm-panel-sub">
-                      {declaredMuscles.length} из {frame.muscles.length} · {idleMusclesCount} idle
+                      {L(
+                        `${declaredMuscles.length} из ${frame.muscles.length} · ${idleMusclesCount} idle`,
+                        `${declaredMuscles.length} of ${frame.muscles.length} · ${idleMusclesCount} idle`,
+                      )}
                     </div>
                   </div>
                   <span className="bm-chip bm-chip--amber">PULL-only</span>
                 </div>
                 <div className="bm-invariant">
-                  Инвариант pullOnly = {pullOnly ? 'true' : 'false'}: мышца только тянет (T ≥ 0) вдоль линии
-                  прикрепления «origin ← insertion»; толкающих мышц нет.
+                  {L(
+                    `Инвариант pullOnly = ${pullOnly ? 'true' : 'false'}: мышца только тянет (T ≥ 0) вдоль линии прикрепления «origin ← insertion»; толкающих мышц нет.`,
+                    `Invariant pullOnly = ${pullOnly ? 'true' : 'false'}: a muscle only pulls (T ≥ 0) along the attachment line “origin ← insertion”; no pushing muscles.`,
+                  )}
                 </div>
-                <div className="bm-muscle-list" role="group" aria-label="Заявленные мышечные пучки">
+                <div className="bm-muscle-list" role="group" aria-label={motionEn(locale, 'Заявленные мышечные пучки')}>
                   {declaredMuscles.map((m) => {
                     const id = String(m.bundleId);
                     const act = clamp01(m.activationNorm);
@@ -3239,23 +3293,26 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                               style={{ width: `${actPct}%`, background: heatmapColor(act) }}
                             />
                           </span>
-                          <span className="bm-muscle-pct">активация {actPct}%</span>
+                          <span className="bm-muscle-pct">{L(`активация ${actPct}%`, `activation ${actPct}%`)}</span>
                         </span>
                         <span className="bm-muscle-meta">
                           <span>tensionNorm {formatNorm(m.tensionNorm)}</span>
-                          <span>режим: {modeLabel(m.mode, locale)}</span>
+                          <span>{L(`режим: ${modeLabel(m.mode, locale)}`, `mode: ${modeLabel(m.mode, locale)}`)}</span>
                           <span>source: {String(m.source ?? '—')}</span>
                           <span className="bm-pull-text">
-                            PULL · тянет origin ← insertion{m.pullLine ? '' : ' (нет pullLine)'}
+                            {L('PULL · тянет origin ← insertion', 'PULL · pulls origin ← insertion')}
+                            {m.pullLine ? '' : L(' (нет pullLine)', ' (no pullLine)')}
                           </span>
                           {Array.isArray(m.joints) && m.joints.length > 0 && (
-                            <span>суставы: {m.joints.join(', ')}</span>
+                            <span>{L(`суставы: ${m.joints.join(', ')}`, `joints: ${m.joints.join(', ')}`)}</span>
                           )}
                         </span>
                       </button>
                     );
                   })}
-                  {declaredMuscles.length === 0 && <div className="bm-empty">В кадре нет заявленных пучков.</div>}
+                  {declaredMuscles.length === 0 && (
+                    <div className="bm-empty">{motionEn(locale, 'В кадре нет заявленных пучков.')}</div>
+                  )}
                 </div>
               </div>
 
@@ -3368,14 +3425,20 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
               <div {...panelProps('curves')}>
                 <div className="bm-panel-head">
                   <div>
-                    <div className="bm-panel-title">Кривая угла</div>
+                    <div className="bm-panel-title">{motionEn(locale, 'Кривая угла')}</div>
                     <div className="bm-panel-sub">
-                      {activeCurveKey || '—'} · {frames.length} кадров (шаг 1%)
+                      {L(
+                        `${activeCurveKey || '—'} · ${frames.length} кадров (шаг 1%)`,
+                        `${activeCurveKey || '—'} · ${frames.length} frames (step 1%)`,
+                      )}
                     </div>
                   </div>
                 </div>
                 <div className="bm-field-label" id={curveLabelId}>
-                  Сустав · DOF ({curveOptions.length} заявленных)
+                  {L(
+                    `Сустав · DOF (${curveOptions.length} заявленных)`,
+                    `Joint · DOF (${curveOptions.length} declared)`,
+                  )}
                 </div>
                 <div className="bm-combo" ref={curveComboRef}>
                   <button
@@ -3439,13 +3502,23 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                       data-curve-min={chart.min}
                       data-curve-max={chart.max}
                       role="img"
-                      aria-label={`График угла ${activeCurveKey}: ${chart.currentText} при ${Math.round(
-                        phasePct,
-                      )}% фазы; диапазон ${chart.min}°…${chart.max}°`}
+                      aria-label={L(
+                        `График угла ${activeCurveKey}: ${chart.currentText} при ${Math.round(
+                          phasePct,
+                        )}% фазы; диапазон ${chart.min}°…${chart.max}°`,
+                        `Angle chart ${activeCurveKey}: ${chart.currentText} at ${Math.round(
+                          phasePct,
+                        )}% phase; range ${chart.min}°…${chart.max}°`,
+                      )}
                       viewBox={`0 0 ${chart.W} ${chart.H}`}
                       className="bm-chart"
                     >
-                      <title>Угол {activeCurveKey} от фазы 0–100% (градусы)</title>
+                      <title>
+                        {L(
+                          `Угол ${activeCurveKey} от фазы 0–100% (градусы)`,
+                          `Angle ${activeCurveKey} over phase 0–100% (degrees)`,
+                        )}
+                      </title>
                       {chart.gridY.map((g, i) => (
                         <g key={`gy-${i}`}>
                           <line className="bm-chart-grid" x1={chart.x0} y1={g.y} x2={chart.x1} y2={g.y} />
@@ -3465,7 +3538,7 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                         </g>
                       ))}
                       <text className="bm-chart-axis" x={chart.x1} y={chart.H - 6} textAnchor="end">
-                        фаза, %
+                        {motionEn(locale, 'фаза, %')}
                       </text>
                       <line
                         className="bm-chart-phase"
@@ -3487,28 +3560,31 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                     </svg>
                   </div>
                 ) : (
-                  <div className="bm-empty">Нет данных кривой для выбранного сустава/DOF.</div>
+                  <div className="bm-empty">{motionEn(locale, 'Нет данных кривой для выбранного сустава/DOF.')}</div>
                 )}
                 <div className="bm-curve-stats">
                   <div>
-                    <span>текущий угол</span>
+                    <span>{motionEn(locale, 'текущий угол')}</span>
                     <strong data-testid="motion-curve-current">{chart ? chart.currentText : '—'}</strong>
                   </div>
                   <div>
-                    <span>мин</span>
+                    <span>{motionEn(locale, 'мин')}</span>
                     <strong>{chart ? `${chart.min}°` : '—'}</strong>
                   </div>
                   <div>
-                    <span>макс</span>
+                    <span>{motionEn(locale, 'макс')}</span>
                     <strong>{chart ? `${chart.max}°` : '—'}</strong>
                   </div>
                   <div>
-                    <span>фаза</span>
+                    <span>{motionEn(locale, 'фаза')}</span>
                     <strong>{Math.round(phasePct)}%</strong>
                   </div>
                 </div>
                 <div className="bm-hint">
-                  Только реальные углы из кадров спецификации (0..100%); не Н·м, не мм, не проценты силы.
+                  {motionEn(
+                    locale,
+                    'Только реальные углы из кадров спецификации (0..100%); не Н·м, не мм, не проценты силы.',
+                  )}
                 </div>
               </div>
 
@@ -3517,83 +3593,103 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                   <div className="bm-card-kicker">{L('Границы модели')}</div>
                   <ul className="bm-list">
                     <li>
-                      Модельная оценка 0..1: tensionNorm/activationNorm — безразмерная нормированная оценка, не Ньютоны,
-                      не физиологическая сила, не диагноз и не медицинская рекомендация.
+                      {motionEn(
+                        locale,
+                        'Модельная оценка 0..1: tensionNorm/activationNorm — безразмерная нормированная оценка, не Ньютоны, не физиологическая сила, не диагноз и не медицинская рекомендация.',
+                      )}
                     </li>
                     <li>
-                      Только тяга (PULL): мышца тянет вдоль линии прикрепления origin ← insertion (T ≥ 0); толкающих
-                      мышц нет; обратное движение — вращение суставов, антагонист, инерция или внешняя сила.
+                      {motionEn(
+                        locale,
+                        'Только тяга (PULL): мышца тянет вдоль линии прикрепления origin ← insertion (T ≥ 0); толкающих мышц нет; обратное движение — вращение суставов, антагонист, инерция или внешняя сила.',
+                      )}
                     </li>
                     <li>
-                      Основная сцена — 3D-анатомия · HD: 147 структур каталога, 41 группа мышц,
-                      скелет/кожа/органы/сосуды/нервы; анатомическая поза статична (не анимируется). Heatmap — по
-                      группам мышц из activationNorm/tensionNorm кадров FullBodyFrame: 107 пучков агрегируются в 41
-                      группу (L/R-группы получают одну активацию; группы без отдельного меша не подсвечиваются).
+                      {motionEn(
+                        locale,
+                        'Основная сцена — 3D-анатомия · HD: 147 структур каталога, 41 группа мышц, скелет/кожа/органы/сосуды/нервы; анатомическая поза статична (не анимируется). Heatmap — по группам мышц из activationNorm/tensionNorm кадров FullBodyFrame: 107 пучков агрегируются в 41 группу (L/R-группы получают одну активацию; группы без отдельного меша не подсвечиваются).',
+                      )}
                     </li>
                     <li>
-                      Режим «Кинематика» — упрощённая риггированная схема anatomy_athlete.glb (35 костей / 107 пучков),
-                      поза из FullBodyFrame, линии тяги PULL и ЦМ. При недоступности WebGL/GLB — честный 2D-фолбэк:
-                      схематическая проекция (ракурсы 3/4, сбоку, спереди: u = z·0.86 + x·0.5 / x / z, v = y), не
-                      3D-рендер.
+                      {motionEn(
+                        locale,
+                        'Режим «Кинематика» — упрощённая риггированная схема anatomy_athlete.glb (35 костей / 107 пучков), поза из FullBodyFrame, линии тяги PULL и ЦМ. При недоступности WebGL/GLB — честный 2D-фолбэк: схематическая проекция (ракурсы 3/4, сбоку, спереди: u = z·0.86 + x·0.5 / x / z, v = y), не 3D-рендер.',
+                      )}
                     </li>
                     <li>
-                      Движок: поддержано {engineSupport.supportedCount} суставов/DOF · extension{' '}
-                      {engineSupport.extensionCount}. extension — кинематико-нормированный слой full-body.ts, не полная
-                      обратная динамика для 28 новых суставов / 73 proposed.
+                      {L(
+                        `Движок: поддержано ${engineSupport.supportedCount} суставов/DOF · extension ${engineSupport.extensionCount}. extension — кинематико-нормированный слой full-body.ts, не полная обратная динамика для 28 новых суставов / 73 proposed.`,
+                        `Engine: supported ${engineSupport.supportedCount} joints/DOFs · extension ${engineSupport.extensionCount}. extension — a kinematic-normalized layer of full-body.ts, not full inverse dynamics for 28 new joints / 73 proposed.`,
+                      )}
                     </li>
                   </ul>
                   {modelNote && <p className="bm-note">{modelNote}</p>}
                 </div>
                 <div className="bm-card">
                   <div className="bm-card-kicker">
-                    Покрытие тела {coverage.list.length}/{coverage.total}
+                    {L(
+                      `Покрытие тела ${coverage.list.length}/${coverage.total}`,
+                      `Body coverage ${coverage.list.length}/${coverage.total}`,
+                    )}
                   </div>
                   <div className="bm-badges">
                     {coverage.list.map((r) => (
                       <span key={r} className="bm-badge">
-                        {REGION_RU[r] ?? r}
+                        {regionLabel(r, locale)}
                       </span>
                     ))}
                   </div>
                 </div>
                 <div className="bm-card">
                   <div className="bm-card-kicker">
-                    Движок: поддержано {engineSupport.supportedCount} · расширение {engineSupport.extensionCount}
+                    {L(
+                      `Движок: поддержано ${engineSupport.supportedCount} · расширение ${engineSupport.extensionCount}`,
+                      `Engine: supported ${engineSupport.supportedCount} · extension ${engineSupport.extensionCount}`,
+                    )}
                   </div>
                   <div className="bm-mono bm-muted">
-                    поддержано: {engineSupport.supportedList.length ? engineSupport.supportedList.join(', ') : '—'}
+                    {L(
+                      `поддержано: ${engineSupport.supportedList.length ? engineSupport.supportedList.join(', ') : '—'}`,
+                      `supported: ${engineSupport.supportedList.length ? engineSupport.supportedList.join(', ') : '—'}`,
+                    )}
                   </div>
                   <div className="bm-mono bm-muted">
                     extension: {engineSupport.extensionList.length ? engineSupport.extensionList.join(', ') : '—'}
                   </div>
                 </div>
-                {specEntry.assumptions.length > 0 && (
+                {assumptions.length > 0 && (
                   <div className="bm-card">
-                    <div className="bm-card-kicker">Допущения спецификации</div>
+                    <div className="bm-card-kicker">{motionEn(locale, 'Допущения спецификации')}</div>
                     <ul className="bm-list">
-                      {specEntry.assumptions.map((a, i) => (
+                      {assumptions.map((a, i) => (
                         <li key={i}>{a}</li>
                       ))}
                     </ul>
                   </div>
                 )}
-                {specEntry.limitations.length > 0 && (
+                {limitations.length > 0 && (
                   <div className="bm-card">
-                    <div className="bm-card-kicker">Ограничения спецификации</div>
+                    <div className="bm-card-kicker">{motionEn(locale, 'Ограничения спецификации')}</div>
                     <ul className="bm-list">
-                      {specEntry.limitations.map((lim, i) => (
+                      {limitations.map((lim, i) => (
                         <li key={i}>{lim}</li>
                       ))}
                     </ul>
                   </div>
                 )}
                 <div className="bm-card">
-                  <div className="bm-card-kicker">Кинематическая цепь и контакты</div>
+                  <div className="bm-card-kicker">{motionEn(locale, 'Кинематическая цепь и контакты')}</div>
                   <div className="bm-chain">
                     {specEntry.kineticChain.length ? specEntry.kineticChain.join(' → ') : '—'}
                   </div>
-                  {contacts.length > 0 && <p className="bm-note">Опора/контакт: {contacts.join('; ')}</p>}
-                  {sourceText && <p className="bm-note">Описание: {sourceText}</p>}
+                  {contacts.length > 0 && (
+                    <p className="bm-note">
+                      {L(`Опора/контакт: ${contacts.join('; ')}`, `Support/contact: ${contacts.join('; ')}`)}
+                    </p>
+                  )}
+                  {sourceText && (
+                    <p className="bm-note">{L(`Описание: ${sourceText}`, `Description: ${sourceText}`)}</p>
+                  )}
                 </div>
               </div>
             </aside>
@@ -3690,7 +3786,7 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                       onClick={() => onPhaseClick(ph)}
                     >
                       <span className="bm-phase-chip-pct">{ph.phasePct}%</span>
-                      <span className="bm-phase-chip-label">{ph.label}</span>
+                      <span className="bm-phase-chip-label">{phaseText(ph)}</span>
                     </button>
                   );
                 })}

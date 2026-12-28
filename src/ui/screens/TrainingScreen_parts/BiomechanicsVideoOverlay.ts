@@ -80,6 +80,11 @@ export interface PoseOverlayOptions {
   showFrame?: boolean;
   /** Локаль подписей углов и заглушки; по умолчанию RU (прежний вывод байт-в-байт). */
   locale?: Locale;
+  /**
+   * Нумерованные узлы скелета MediaPipe (0, 11–16, 23–32) рядом с точками `showJoints`:
+   * маленькие контрастные метки с номером узла. По умолчанию выключено — прежний вывод байт-в-байт.
+   */
+  showNumbers?: boolean;
 }
 
 export interface OverlayAngleLabel {
@@ -97,6 +102,8 @@ export interface PoseOverlayResult {
   angles: OverlayAngleLabel[];
   lineWidth: number;
   scale: number;
+  /** Сколько номеров узлов нарисовано (только при `showNumbers: true`). */
+  numbersDrawn?: number;
 }
 
 /** 14 пар MediaPipe Pose (33 точки): плечи–локти–запястья, торс, ТБС–колени–лодыжки, голова–шея. */
@@ -146,6 +153,9 @@ const VIS_THRESHOLD = 0.5;
 
 /** Ключевые суставы для акцентных маркеров. */
 const KEY_JOINTS = new Set([11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]);
+
+/** Узлы MediaPipe, которые нумеруются при `showNumbers: true`: голова, руки, таз, ноги, стопы. */
+const NUMBERED_JOINTS = new Set([0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]);
 
 /** Contain-fit прямоугольник исходного кадра в канвасе назначения. */
 export function containFitRect(
@@ -769,6 +779,77 @@ function drawAngleLabels(
   ctx.restore();
 }
 
+/** Маленькие контрастные метки с номерами узлов рядом с точками (не поверх подписей углов). */
+function drawJointNumbers(
+  g: OverlayCanvasState,
+  joints: ReadonlyArray<{ index: number; x: number; y: number; key: boolean }>,
+  fontPx: number,
+): number {
+  const { ctx, width, height, ui, fontFamily, margin } = g;
+  const targets = joints.filter((j) => NUMBERED_JOINTS.has(j.index));
+  if (!targets.length) return 0;
+  const padX = Math.max(2, Math.round(2.4 * ui));
+  const padY = Math.max(1, Math.round(1.1 * ui));
+  const boxH = Math.max(fontPx + padY * 2, Math.round(12 * ui));
+  const off = Math.max(8, Math.round(10 * ui));
+  let drawn = 0;
+  ctx.save();
+  ctx.font = `700 ${fontPx}px ${fontFamily}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const j of targets) {
+    const text = String(j.index);
+    const tw = Math.max(fontPx * 0.62, measureText(ctx, text));
+    const boxW = Math.ceil(tw) + padX * 2;
+    const candidates: Array<{ x: number; y: number }> = [
+      { x: j.x + off, y: j.y - off - boxH / 2 },
+      { x: j.x - off - boxW, y: j.y - off - boxH / 2 },
+      { x: j.x + off, y: j.y + off - boxH / 2 },
+      { x: j.x - off - boxW, y: j.y + off - boxH / 2 },
+    ];
+    let chosen: OverlayRect | null = null;
+    for (const c of candidates) {
+      const rect = {
+        x: clamp(Math.round(c.x), margin, Math.max(margin, width - margin - boxW)),
+        y: clamp(Math.round(c.y), margin, Math.max(margin, height - margin - boxH)),
+        w: boxW,
+        h: boxH,
+      };
+      if (!g.placed.some((p) => rectsOverlap(rect, p, 1))) {
+        chosen = rect;
+        break;
+      }
+    }
+    if (!chosen) {
+      const c = candidates[0];
+      chosen = {
+        x: clamp(Math.round(c.x), margin, Math.max(margin, width - margin - boxW)),
+        y: clamp(Math.round(c.y), margin, Math.max(margin, height - margin - boxH)),
+        w: boxW,
+        h: boxH,
+      };
+    }
+    fillPanel(
+      ctx,
+      chosen.x,
+      chosen.y,
+      chosen.w,
+      chosen.h,
+      Math.max(3, Math.round(3.5 * ui)),
+      OVERLAY_COLORS.plateStrong,
+      OVERLAY_COLORS.skeletonSoft,
+      1,
+    );
+    ctx.fillStyle = OVERLAY_COLORS.text;
+    ctx.font = `700 ${fontPx}px ${fontFamily}`;
+    ctx.fillText(text, chosen.x + chosen.w / 2, chosen.y + chosen.h / 2);
+    g.placed.push(chosen);
+    drawn += 1;
+  }
+  ctx.restore();
+  return drawn;
+}
+
 /**
  * Единый рендер оверлея позы/метрик поверх уже нарисованного кадра (live-камера, burn-in, сцена).
  * Возвращает сводку (есть ли поза, число сегментов/точек/подписей, толщина линий).
@@ -860,6 +941,7 @@ export function drawPoseOverlay(ctx: CanvasRenderingContext2D, opts: PoseOverlay
     lineWidth: lineW,
     scale: ui,
   };
+  if (opts.showNumbers === true) stats.numbersDrawn = 0;
 
   ctx.save();
   try {
@@ -1060,6 +1142,11 @@ export function drawPoseOverlay(ctx: CanvasRenderingContext2D, opts: PoseOverlay
     const preferChipsRight = !statusRect || statusRect.x <= margin + 1;
     drawChips(g, chipList, preferChipsRight, margin, chipPx);
     drawMetrics(g, opts.metrics ?? [], metricLabelPx, metricValuePx);
+
+    // Нумерованные узлы (опционально) — до подписей углов, чтобы углы их объезжали.
+    if (opts.showNumbers === true && jointPoints.length > 0) {
+      stats.numbersDrawn = drawJointNumbers(g, jointPoints, Math.max(9, Math.round(9.5 * ui)));
+    }
 
     // Подписи углов (после HUD, чтобы избегать пересечений с плашками).
     if (angles.length > 0) {

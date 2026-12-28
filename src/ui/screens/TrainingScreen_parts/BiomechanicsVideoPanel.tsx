@@ -24,6 +24,15 @@ import {
   type CvFullBodyMetrics,
   type CvFullBodySummary,
 } from '../../../engines/biomechanics/cv-pipeline';
+import {
+  analyzeReps,
+  locateRepAtTime,
+  type RepAnalysis,
+  type RepCheckStatus,
+  type RepPhaseName,
+  type RepScoreStatus,
+  type RepSetAnalysis,
+} from '../../../engines/biomechanics/cv-rep-analysis';
 import { getExerciseCatalog, getExerciseBySlug } from '../../../engines/biomechanics/exercises';
 import {
   generateBenchTrack,
@@ -69,6 +78,14 @@ import {
   translateDefectMessage,
   translateSafeZone,
 } from './biomechanics-labhub-en';
+// EN-трансляторы движковых строк CV-студии (warnings/noteRu полного тела, occlusion, live-куи).
+import {
+  cvFullBodyNoteEn,
+  cvOcclusionMessageEn,
+  liveCueSpeakLang,
+  translateCvWarning,
+  translateLiveCue,
+} from './biomechanics-cv-en';
 import {
   applyWhatIfPreset,
   buildWhatIfTargetCueJson,
@@ -189,6 +206,80 @@ function fmtNum(v: unknown, digits = 0): string {
   return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(digits) : '—';
 }
 
+// ── Карточка «Повторы: чек-лист и тайминги» (docs/2, дополнение; данные — из текущего result) ──
+const REP_PHASE_LABEL_RU: Record<RepPhaseName, string> = {
+  lower: 'опускание',
+  stretch: 'растяжение',
+  pull: 'тяга',
+  squeeze: 'фиксация',
+};
+const REP_PHASE_LABEL_EN: Record<RepPhaseName, string> = {
+  lower: 'lower',
+  stretch: 'stretch',
+  pull: 'pull',
+  squeeze: 'squeeze',
+};
+
+/** Секунды из миллисекунд: 0–2 знака после запятой, RU — с запятой (1050 → «1,05»). */
+function fmtRepSeconds(ms: number, locale: Locale): string {
+  if (!Number.isFinite(ms)) return '—';
+  let s = (Math.max(0, ms) / 1000).toFixed(2);
+  s = s.replace(/0+$/, '').replace(/\.$/, '');
+  if (!s || s === '-0') s = '0';
+  return locale === 'ru' ? s.replace('.', ',') : s;
+}
+
+function fmtRepSpeed(v: number, locale: Locale): string {
+  if (!Number.isFinite(v)) return '—';
+  const s = Math.max(0, v).toFixed(2);
+  return locale === 'ru' ? s.replace('.', ',') : s;
+}
+
+function fmtRepPct(v: number, locale: Locale): string {
+  if (!Number.isFinite(v)) return '—';
+  let s = v.toFixed(1);
+  if (s.endsWith('.0')) s = s.slice(0, -2);
+  return `${locale === 'ru' ? s.replace('.', ',') : s}%`;
+}
+
+/** Статус повтора/подхода текстом (не только цветом): RU/EN. */
+function repScoreStatusText(status: RepScoreStatus, locale: Locale): string {
+  if (locale === 'en') {
+    if (status === 'green') return 'green';
+    if (status === 'yellow') return 'yellow';
+    if (status === 'red') return 'red';
+    return 'n/a';
+  }
+  if (status === 'green') return 'норма';
+  if (status === 'yellow') return 'погранично';
+  if (status === 'red') return 'ошибка';
+  return 'н/д';
+}
+
+function repScoreStatusIcon(status: RepScoreStatus): string {
+  if (status === 'green') return '✓';
+  if (status === 'yellow') return '!';
+  if (status === 'red') return '✗';
+  return '–';
+}
+
+function repCheckStatusText(status: RepCheckStatus, locale: Locale): string {
+  if (locale === 'en') {
+    if (status === 'pass') return 'pass';
+    if (status === 'fail') return 'fail';
+    return 'n/a';
+  }
+  if (status === 'pass') return 'выполнено';
+  if (status === 'fail') return 'не выполнено';
+  return 'н/д';
+}
+
+function repCheckStatusIcon(status: RepCheckStatus): string {
+  if (status === 'pass') return '✓';
+  if (status === 'fail') return '✗';
+  return '–';
+}
+
 /** Строки карточки «Полное тело · описательные измерения (без вердикта)». */
 const FULL_BODY_ROWS: Array<{ key: keyof CvFullBodyMetrics; label: string }> = [
   { key: 'headTiltDeg', label: 'наклон головы' },
@@ -225,22 +316,9 @@ export function videoCalibrationNoteEn(locale: Locale, note: string): string {
   return note;
 }
 
-/** EN для `result.occlusion.message` (простые шаблоны cv-pipeline.ts; неизвестное → RU-fallback). */
+/** EN для `result.occlusion.message` (общий хелпер biomechanics-cv-en.ts; неизвестное → RU-fallback). */
 export function videoOcclusionMessageEn(locale: Locale, message: string): string {
-  if (locale !== 'en') return message;
-  if (message === 'Окклюзий ключевых суставов не обнаружено.') {
-    return 'No key-joint occlusions detected.';
-  }
-  let m =
-    /^Критическая потеря узлов: visibility < 0\.5 на (\d+)% кадров\. Данные не штрафуются; переснимите ракурс\/свет\.$/.exec(
-      message,
-    );
-  if (m) {
-    return `Critical joint loss: visibility < 0.5 on ${m[1]}% of frames. Data is not penalized; re-shoot the angle/lighting.`;
-  }
-  m = /^Окклюзия суставов на (\d+) кадрах — координаты восстановлены сплайном без ложных штрафов\.$/.exec(message);
-  if (m) return `Joint occlusion on ${m[1]} frames — coordinates reconstructed by spline without false penalties.`;
-  return message;
+  return cvOcclusionMessageEn(locale, message);
 }
 
 /** EN для `liveGuard.reason` (простые шаблоны live.ts; неизвестное → RU-fallback). */
@@ -752,7 +830,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         setFrontResult(null);
         setDualSummary(null);
         const worldCount = frames.filter((f) => f.worldLandmarks && f.worldLandmarks.length >= 33).length;
-        if (res.warnings.length) setStatusMsg(`${sourceLabel}: ${res.warnings[0]}`);
+        if (res.warnings.length) setStatusMsg(`${sourceLabel}: ${translateCvWarning(locale, res.warnings[0])}`);
         else if (res.occlusion.occludedFrames > 0)
           setStatusMsg(`${sourceLabel}: ${videoOcclusionMessageEn(locale, res.occlusion.message)}`);
         else
@@ -1369,11 +1447,11 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
               vy = upd.vyMps;
               vl = upd.velocityLossPct;
               stop = upd.stop;
-              if (upd.cue) cueText = upd.cue.spoken;
+              if (upd.cue) cueText = translateLiveCue(locale, upd.cue.spoken);
               if (upd.rep) {
                 setLiveReps(tracker.getReps());
                 if (upd.cue) {
-                  speakCueQueue([upd.cue.spoken]);
+                  speakCueQueue([translateLiveCue(locale, upd.cue.spoken)], { lang: liveCueSpeakLang(locale) });
                   beep(upd.cue.stopSignal ? 440 : 880);
                 }
                 if (upd.stop && !stopAnnounced) {
@@ -1816,6 +1894,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         height: H,
         sourceSize: srcSize,
         locale,
+        showNumbers: true,
         bar: barNorm,
         trail: barNorm ? trailNorm : null,
         floorY: floorNorm,
@@ -2189,6 +2268,31 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
     return { valid, low, na, total: valid + low + na };
   }, [result]);
 
+  // Повторы: 4-фазная модель + тайминги + чек-лист профиля. Источник — ТЕКУЩИЙ result
+  // (после ручной правки кадра applyManualCorrectionWithFrames пересчитывает repAnalysis заново);
+  // для старых/мок-результатов без поля — честный пересчёт из result.vbt/frames/planeView.
+  const repAnalysis = useMemo<RepSetAnalysis | null>(() => {
+    if (!result) return null;
+    if (result.repAnalysis) return result.repAnalysis;
+    if (!result.vbt || !Array.isArray(result.frames)) return null;
+    try {
+      return analyzeReps({
+        vbt: result.vbt,
+        frames: result.frames,
+        profileId: exercise.slug,
+        exerciseSlug: exercise.slug,
+        planeView: result.planeView,
+        cameraAzimuthDeg: result.cameraAzimuthDeg,
+      });
+    } catch {
+      return null;
+    }
+  }, [result, exercise.slug]);
+  const repAtFrame = useMemo(() => {
+    if (!repAnalysis || !frame) return null;
+    return locateRepAtTime(repAnalysis, frame.tMs);
+  }, [repAnalysis, frame]);
+
   // Дефекты, привязанные к ближайшему кадру (для HUD сцены и подсветки таймлайна).
   const defectsByFrame = useMemo(() => {
     if (!result) return [] as Array<Array<CvAnalysisResult['defects'][number]>>;
@@ -2296,6 +2400,22 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       if (fi >= 0) setFrameIdx(fi);
     }
   }, [result, selectedRep]);
+
+  /** Выбор повтора в карточке «Повторы: чек-лист и тайминги» (синхронизирует кадр с нижней точкой повтора). */
+  const selectRepAt = useCallback(
+    (index: number) => {
+      if (!result) return;
+      const last = Math.max(0, result.vbt.reps.length - 1);
+      const idx = Math.max(0, Math.min(last, index));
+      setSelectedRep(idx);
+      const rep = result.vbt.reps[idx];
+      if (rep) {
+        const fi = result.frames.findIndex((f) => f.tMs >= rep.bottomMs);
+        if (fi >= 0) setFrameIdx(fi);
+      }
+    },
+    [result],
+  );
 
   const onTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const currentIndex = VIDEO_TABS.findIndex((t) => t.id === activeTab);
@@ -2510,6 +2630,11 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                 }
               : undefined
           }
+          repPhase={repAtFrame?.phase ?? null}
+          repScore={repAtFrame ? repAtFrame.rep.score : null}
+          repIndex={repAtFrame ? repAtFrame.rep.repIndex + 1 : null}
+          repCount={repAnalysis ? repAnalysis.reps.length : null}
+          speedMps={frame && Number.isFinite(frame.barVyMps) ? Math.abs(frame.barVyMps) : null}
         />
 
         <aside className="bv-inspector" aria-label={L('Инспектор видеоразбора')}>
@@ -2640,7 +2765,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                     <div className="bv-warn-list">
                       {result.warnings.map((w, i) => (
                         <div key={i} className="bv-warn">
-                          ⚠ {w}
+                          ⚠ {translateCvWarning(locale, w)}
                         </div>
                       ))}
                     </div>
@@ -2674,6 +2799,10 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                       <Metric label={L('1ПМ дня')} value={`${result.vbt.estimated1RMKg} ${L('кг')}`} />
                     </div>
                   </div>
+
+                  {repAnalysis && (
+                    <RepAnalysisCard analysis={repAnalysis} selectedRep={selectedRep} onSelectRep={selectRepAt} />
+                  )}
                 </div>
               ) : (
                 <div className="bv-empty">
@@ -3520,7 +3649,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
  * Никаких порогов/вердиктов, WebGL/canvas не требует.
  */
 const FullBodyMetricsCard: React.FC<{ summary: CvFullBodySummary }> = ({ summary }) => {
-  const { L } = useBiomechT();
+  const { locale, L } = useBiomechT();
   return (
     <div className="bv-card bv-fullbody" data-testid="biomech-cv-full-body">
       <div className="bv-card-title">{L('Полное тело · описательные измерения (без вердикта)')}</div>
@@ -3553,8 +3682,196 @@ const FullBodyMetricsCard: React.FC<{ summary: CvFullBodySummary }> = ({ summary
         })}
       </div>
       <div className="bv-note" data-testid="biomech-cv-full-body-note">
-        {summary.noteRu}
+        {cvFullBodyNoteEn(locale, summary.noteRu)}
       </div>
+    </div>
+  );
+};
+
+/**
+ * Карточка «Повторы: чек-лист и тайминги» (docs/2, дополнение к вердикту/дефектам/What-If/метрикам).
+ * Ничего не заменяет и не скрывает: выбор повтора, балл/статус, фазы, тайминги, чек-лист правил профиля,
+ * главная повторяющаяся ошибка и cue, честный дисклеймер; без профиля — тайминги + `biomech-rep-no-profile`.
+ */
+const RepAnalysisCard: React.FC<{
+  analysis: RepSetAnalysis;
+  selectedRep: number;
+  onSelectRep: (index: number) => void;
+}> = ({ analysis, selectedRep, onSelectRep }) => {
+  const { locale, L } = useBiomechT();
+  const reps = analysis.reps;
+  const safeSel = reps.length ? Math.max(0, Math.min(reps.length - 1, selectedRep)) : 0;
+  const rep: RepAnalysis | null = reps.length ? reps[safeSel] : null;
+  const profileTitle = locale === 'en' ? analysis.titleEn : analysis.titleRu;
+  const anchorLabel = locale === 'en' ? analysis.anchorPoint.labelEn : analysis.anchorPoint.labelRu;
+  const noteText = locale === 'en' ? analysis.noteEn : analysis.noteRu;
+
+  return (
+    <div
+      className="bv-card bv-rep-card"
+      data-testid="biomech-rep-analysis"
+      data-profile={analysis.profileId}
+      data-reps={reps.length}
+    >
+      <div className="bv-card-title">{L('Повторы: чек-лист и тайминги', 'Reps: checklist and timings')}</div>
+      <div className="bv-rep-identify" data-testid="biomech-rep-identify">
+        {L('Профиль', 'Profile')}: <b>{profileTitle}</b> · {analysis.cameraAngle} · {L('опора', 'anchor')}:{' '}
+        {anchorLabel}
+      </div>
+
+      {reps.length === 0 ? (
+        <div className="bv-empty" data-testid="biomech-rep-empty">
+          {L(
+            'Повторы не распознаны — фазы, тайминги и чек-лист недоступны.',
+            'No reps detected — phases, timings and checklist are unavailable.',
+          )}
+        </div>
+      ) : (
+        <>
+          <div
+            className="bv-rep-select"
+            role="group"
+            aria-label={L('Выбор повтора', 'Select rep')}
+            data-testid="biomech-rep-select"
+          >
+            {reps.map((r, i) => (
+              <button
+                key={r.repIndex}
+                type="button"
+                className={i === safeSel ? 'bv-rep-select-btn bv-rep-select-btn--active' : 'bv-rep-select-btn'}
+                aria-pressed={i === safeSel}
+                data-testid={`biomech-rep-select-${r.repIndex}`}
+                onClick={() => onSelectRep(i)}
+              >
+                {L(`Повтор ${r.repIndex + 1}`, `Rep ${r.repIndex + 1}`)}
+                {r.score != null ? ` · ${r.score}` : ''}
+              </button>
+            ))}
+          </div>
+
+          {analysis.averageScore != null && (
+            <div className="bv-rep-average" data-testid="biomech-rep-average">
+              {L('Средний балл подхода', 'Set average score')}: <b>{analysis.averageScore}/100</b> ·{' '}
+              {repScoreStatusText(analysis.overallStatus, locale)}
+            </div>
+          )}
+
+          {rep && (
+            <>
+              <div className="bv-rep-current">
+                <span className="bv-rep-current-rep">
+                  {L(`Повтор ${rep.repIndex + 1}/${reps.length}`, `Rep ${rep.repIndex + 1}/${reps.length}`)}
+                </span>
+                <span className={`bv-rep-score bv-rep-score--${rep.status}`} data-testid="biomech-rep-score">
+                  {rep.score != null ? `${rep.score}/100` : L('балл н/д', 'score n/a')}
+                </span>
+                <span className={`bv-rep-status bv-rep-status--${rep.status}`} data-testid="biomech-rep-status">
+                  {repScoreStatusIcon(rep.status)} {repScoreStatusText(rep.status, locale)}
+                </span>
+              </div>
+
+              <div className="bv-rep-phases" data-testid="biomech-rep-phases">
+                {rep.phases.map((p) => (
+                  <span key={p.phase} className={`bv-rep-phase bv-rep-phase--${p.phase}`}>
+                    {locale === 'en' ? REP_PHASE_LABEL_EN[p.phase] : REP_PHASE_LABEL_RU[p.phase]} ·{' '}
+                    {fmtRepSeconds(p.durationMs, locale)} {L('с', 's')}
+                  </span>
+                ))}
+              </div>
+
+              <div className="bv-rep-timings" data-testid="biomech-rep-timings">
+                <div className="bv-rep-timing" data-testid="biomech-rep-timing-pull">
+                  <span>{L('Время подъёма', 'Pull time')}</span>
+                  <b>
+                    {fmtRepSeconds(rep.timings.pullMs, locale)} {L('с', 's')}
+                  </b>
+                </div>
+                <div className="bv-rep-timing" data-testid="biomech-rep-timing-lowering">
+                  <span>{L('Время опускания', 'Lowering time')}</span>
+                  <b>
+                    {fmtRepSeconds(rep.timings.loweringMs, locale)} {L('с', 's')}
+                  </b>
+                </div>
+                <div className="bv-rep-timing" data-testid="biomech-rep-timing-peak">
+                  <span>{L('Пиковая скорость', 'Peak speed')}</span>
+                  <b>
+                    {fmtRepSpeed(rep.timings.peakSpeedMps, locale)} {L('м/с', 'm/s')}
+                  </b>
+                </div>
+                <div className="bv-rep-timing" data-testid="biomech-rep-timing-avg-up">
+                  <span>{L('Средняя скорость подъёма', 'Avg speed up')}</span>
+                  <b>
+                    {fmtRepSpeed(rep.timings.avgSpeedUpMps, locale)} {L('м/с', 'm/s')}
+                  </b>
+                </div>
+                <div className="bv-rep-timing" data-testid="biomech-rep-timing-squeeze">
+                  <span>{L('Фиксация вверху', 'Squeeze at the top')}</span>
+                  <b>
+                    {fmtRepSeconds(rep.timings.squeezeMs, locale)} {L('с', 's')}
+                  </b>
+                </div>
+                <div className="bv-rep-timing" data-testid="biomech-rep-timing-vs-rep1">
+                  <span>{L('Пиковая скорость к повтору 1', 'Peak speed vs rep 1')}</span>
+                  <b>
+                    {rep.timings.peakSpeedVsRep1Pct != null ? fmtRepPct(rep.timings.peakSpeedVsRep1Pct, locale) : '—'}
+                  </b>
+                </div>
+              </div>
+
+              {(rep.cueRu || rep.cueEn) && (
+                <div className="bv-rep-cue" data-testid="biomech-rep-cue">
+                  → {locale === 'en' ? (rep.cueEn ?? rep.cueRu) : (rep.cueRu ?? rep.cueEn)}
+                </div>
+              )}
+
+              {rep.checks.length === 0 ? (
+                <div className="bv-rep-noprofile" data-testid="biomech-rep-no-profile">
+                  {analysis.profileId === 'generic'
+                    ? L(
+                        'Чек-лист недоступен: для упражнения не задан профиль повторов (пороги не выдумываются).',
+                        'Checklist unavailable: no rep profile is set for this exercise (thresholds are not invented).',
+                      )
+                    : L(
+                        'Чек-лист недоступен: в профиле упражнения нет правил (пороги не выдумываются).',
+                        'Checklist unavailable: the exercise profile has no rules (thresholds are not invented).',
+                      )}
+                </div>
+              ) : (
+                <div className="bv-rep-checklist" data-testid="biomech-rep-checklist">
+                  {rep.checks.map((c) => (
+                    <div
+                      key={c.ruleId}
+                      className={`bv-rep-check bv-rep-check--${c.status}`}
+                      data-testid={`biomech-rep-check-${c.ruleId}`}
+                    >
+                      <span className="bv-rep-check-label">{locale === 'en' ? c.labelEn : c.labelRu}</span>
+                      <span className="bv-rep-check-fact">
+                        {locale === 'en' ? c.actualTextEn : c.actualTextRu} · {L('цель', 'target')}:{' '}
+                        {locale === 'en' ? c.targetTextEn : c.targetTextRu}
+                      </span>
+                      <span className={`bv-rep-check-status bv-rep-check-status--${c.status}`}>
+                        {repCheckStatusIcon(c.status)} {repCheckStatusText(c.status, locale)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {analysis.mainError && (
+                <div className="bv-rep-main-error" data-testid="biomech-rep-main-error">
+                  <b>{L('Главная повторяющаяся ошибка', 'Main recurring error')}:</b>{' '}
+                  {locale === 'en' ? analysis.mainError.labelEn : analysis.mainError.labelRu} (×
+                  {analysis.mainError.count}) · {locale === 'en' ? analysis.mainError.cueEn : analysis.mainError.cueRu}
+                </div>
+              )}
+            </>
+          )}
+
+          <div className="bv-note bv-rep-note" data-testid="biomech-rep-note">
+            {noteText}
+          </div>
+        </>
+      )}
     </div>
   );
 };

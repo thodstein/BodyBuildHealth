@@ -148,7 +148,8 @@ description: 'Медицинские границы модуля биомеха�
 - `biomechanics-engine` — инварианты `safe-zone.ts`/`scoring.ts`; `biomechanics-scoring-rehab` —
   веса/дефекты/What-If; `biomechanics-cv-video` — CV-эвристики и их границы.
 
-- **ROM-справочник (итерации 15–16):** `rom-reference.ts` — 35/65 DOF из открытых источников (22 сустава, 66 направлений, 20 источников: `yamada2025` L4–L5 2 направления, `tani2023` КПС; 30 DOF без проверенных данных), только ориентир («не норматив, не диагноз, не порог скоринга»), дисклеймеры RU/EN, в скоринг/Safe Zone не подключён. σ в `anthropometry.ts` (`MUSCLE_SPECIFIC_TENSION_N_PER_CM2 = 30`) не менялось — только provenance-комментарий: Erskine 2009 30±5 Н/см², разброс по литературе 15–61 Н/см²; реестр PCSA к активации не подключён.
+- **ROM-справочник (итерации 15–17):** `rom-reference.ts` — **44/65 DOF** из открытых источников (26 суставов, 85 направлений, 27 источников; 21 DOF без проверенных данных; итерация 17 — +9 DOF/7 источников: `theisen2010`, `jiang2026`, `bloemhof2025`, `ruiziban2020`, `eldridge2024`, `zandiyeh2024`, `jankowicz2022`; история итерации 16 — 35/65, 22 сустава, 66 направлений, 20 источников; 30 DOF без данных), только ориентир («не норматив, не диагноз, не порог скоринга»), дисклеймеры RU/EN, в скоринг/Safe Zone не подключён. **Осторожно с выборками:** `zandiyeh2024` (n=11) — контрлатеральные неповреждённые плечи пациентов с травмой АКС (Rockwood III/V), это **не популяционная норма**; `bloemhof2025` — 98 конкурентных гольфистов-мужчин (выборка спортсменов); `jankowicz2022` — 31 женщина <60 лет без вальгусной деформации, mode UNSPECIFIED; `theisen2010` / `jiang2026` — разные методики (сидя/Zebris vs стоя/инклинометр), не смешивать. Не включены `[ABS]` Morita 2014/Shin 2013, Chang 2019 whole-neck, ВНЧС в мм и др. σ в `anthropometry.ts` (`MUSCLE_SPECIFIC_TENSION_N_PER_CM2 = 30`) не менялось — только provenance-комментарий: Erskine 2009 30±5 Н/см², разброс по литературе 15–61 Н/см²; реестр PCSA к активации не подключён.
+- **Чек-лист повторов видео (итерация 17, docs/2-дополнение):** пороги `t_bar_row` и др. **иллюстративны** (3 порога из референс-спеки: локоть внизу ≥145°, вверху ≤85°, lowering 1500–2000 мс; остальные — значения профиля; `illustrativeThresholds: true`), это **не норматив и не диагноз**; статусы green/yellow/red и балл 0–100/≥50/<50 — **скрининговые** (относительная шкала); T-Bar Row — профиль видеоанализа, не 33-е упражнение каталога; `DIAGONAL`/`SIDE_FRONT` → `cameraAngle: 'unknown'`, `hipsDisplacementCm` только при видимых ТБС (иначе `na`), последний повтор `squeezeMs` — `na`. Правка локтей/суставов по-прежнему пересчитывает нагрузку/мышцы существующим механизмом; `repAnalysis` — read-only производный от `result`.
 - **Полное тело (итерация 13):** `evaluateFullBodySafeZone` оценивает только суставы с существующими лимитами
   (колено/голеностоп/L4–L5/PFJ при наличии сил); остальные id каталога — `unassessedJoints` (порогов нет, не PASS), `noteRu`
   «Скрининг, не диагноз»; CV-метрики полного тела (`computeCvFullBodyMetrics`) — описательные, без порогов и вердикта.
@@ -157,8 +158,8 @@ description: 'Медицинские границы модуля биомеха�
 
 ```bash
 npm run type-check
-npm run test:biomechanics      # 32 файла / 606 тестов; engine.test.ts, review-fixes.test.ts, biomechanics-lab-hub.test.tsx, biomechanics-poses-panel.test.tsx (50), rom-reference.test.ts (22)
-npm run verify:biomechanics
+npm run test:biomechanics      # 33 файла / 640 тестов (движок 16/351 + UI 17/289); engine.test.ts, review-fixes.test.ts, biomechanics-lab-hub.test.tsx, biomechanics-poses-panel.test.tsx (50), rom-reference.test.ts (23), cv-rep-analysis.test.ts (12), biomechanics-video-studio.test.tsx (40)
+npm run verify:biomechanics    # 67 prod-файлов
 npm run verify:apk-design      # при UI/APK-правках
 npx prettier --check <изменённые файлы>
 git diff --check

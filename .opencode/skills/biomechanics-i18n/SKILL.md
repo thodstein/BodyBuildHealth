@@ -64,9 +64,39 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
       вкл. `jumpToDefect`).
     - `biomechanics-muscle-source.ts` — справочный блок PCSA/Fmax/Lopt RU/EN (`formatMuscleSourceBlock`; «справочно — не
       используется в активации и скоринге»).
-    - Честный RU-остаток итерации 16: движковые `noteRu`/`summaryRu` полного тела, warnings cv-pipeline и voice/live cue,
+    - Честный RU-остаток итерации 16 (история итерации 16): движковые `noteRu`/`summaryRu` полного тела, warnings cv-pipeline и voice/live cue,
       `name_ru` упражнений (данные-контент), экспорт CSV/JSON/PDF/SVG, скрытые панели, неизвестные шаблоны → RU-fallback,
       экспорт «Поз» JSON/CSV, HQ-подписи `open-anatomy-map`, глубокие легаси-блоки MotionSim/LabHub.
+  - **EN видео-студии и Motion Studio (итерация 17, новые модули):**
+    - `biomechanics-cv-en.ts` — `CV_FULL_BODY_NOTE_EN`, `cvFullBodyNoteEn`, `cvOcclusionMessageEn` (общий хелпер occlusion),
+      `translateCvWarning` (11 шаблонов warnings `cv-pipeline`: обрезка сета, PTS non-mono, VFR, massLoss-окклюзия,
+      Subject Lock, приближённая калибровка, диск не найден, fallback трека запястий, повторы не распознаны, CoP
+      «клевок на носки», Safe Zone (видео) через `translateSafeZoneFlagMessage`), `translateLiveCue` (spoken `0.49 — stop!`,
+      summary, depth labels, «Отсечка по Velocity Loss N% на повторе M», «Целевой порог Velocity Loss не достигнут —
+      продолжай подход», «Нет повторений для озвучки.», «Глубина норматива достигнута», «Глубже»), `liveCueSpeakLang`
+      (`en-US`/`ru-RU`); RU passthrough, неизвестное → RU-fallback. Подключено в `BiomechanicsVideoPanel.tsx` (статус
+      `res.warnings[0]`, `.bv-warn`, note полного тела `biomech-cv-full-body-note`, live `cueText`/`liveInfo.cue` HUD и TTS);
+      `live.ts` аддитивно `speakCueQueue(texts, opts?: { lang?: string })` (дефолт `'ru-RU'`); `data-testid`/RU-строки не менялись.
+    - `biomechanics-motion-en.ts` — `MOTION_EN_DICT` (38 ключей), `motionEn`/`motionText`/`motionListEn` (RU passthrough,
+      EN без кириллицы, fallback RU). EN-поля `full-body.ts` (аддитивно: `FullBodyMotionPhase.labelEn?`,
+      `FullBodyMotionSpec.{sourceTextEn?,assumptionsEn?,limitationsEn?}`, `FullBodyFrame.{phaseLabelEn?,modelNoteEn?}`,
+      `resolvePhaseLabelEn`; RU `phaseLabel`/`modelNote` не изменены) и 5 JSON-спек: 31 `phases[].labelEn`, 5 `sourceTextEn`,
+      19 `assumptionsEn`, 14 `limitationsEn` (длины/порядок = RU; RU-поля байт-в-байт). EN в `BiomechanicsMotionSim.tsx`:
+      «Методика» (5 абзацев «Границы модели», 4 секции, карточка движка, бейджи регионов через `regionLabel`),
+      `modelNote` (панель+футер `motion-model-note`), фазы (`phaseLabelEn`/`labelEn` в HUD `motion-phase`, таймлайне,
+      кнопках, `aria-valuetext`, карточке фазы), `assumptions`/`limitations`/`sourceText`/`contacts`/`kineticChain`,
+      «Заявленных пучков» (заголовок, счётчик, инвариант, aria, активация/режим/PULL/суставы), график кривой
+      (aria/title/оси/статистика/пустое состояние/hint), сцена (кикер, `sceneNote`, легенды, SVG `<title>`/CoM/empty,
+      tooltip ракурсов), футер. `BiomechanicsI18n.ts` не менялся. Тесты: `full-body.test.ts` 51→54,
+      `biomechanics-motion-sim.test.tsx` 37→40, `biomechanics-i18n.test.tsx` 13→18; `biomechanics-video-studio.test.tsx`
+      34→40 (+ EN-демо без кириллицы, RU-возврат ноты, все 11 шаблонов warnings/note/live-куи, UI warnings EN/RU).
+    - Карточка повторов `biomech-rep-analysis` (итерация 17) — строки RU/EN через `L(ru,en)`; данные движка
+      (`cv-rep-analysis.ts`) дают cue EN «<Action>: <fact>, aim for <target>» / RU «…, цель — …»; профили
+      `video-analysis-profiles.json` — noteRu/En «пороги иллюстративные, не норматив».
+    - Защиты после ревью итерации 17: `motionEn`/`translateCvWarning` ищут только собственные ключи словарей
+      (`constructor`/`__proto__`/`toString` → RU-fallback строкой, не функция); `validateFullBodyMotionSpec`
+      проверяет типы `sourceTextEn`/`phases[].labelEn` и длину `assumptionsEn`/`limitationsEn` = RU (пустая
+      строка = честный RU-fallback); `speakCueQueue(…, { lang })` покрыт тестом web-фолбэка (`ru-RU` по умолчанию, `en-US`).
   - **EN CV-студии (итерация 14, `BiomechanicsVideoPanel.tsx`):** словарь 263 → 399 ключей (+136); переведены шапка/тулбар/демо/статусы, 6 табов инспектора, Оценка/Дефекты/Метрики/3D Split-Screen/What-If/Данные, таймлайн, Live VBT, dual Side+Front, экспорт-кнопки, ручная правка, карточка `biomech-cv-full-body` (`н/д` → `n/a`), дисклеймер; `useBiomechT()` с `L`/`locale` в зависимостях; RU по умолчанию байт-в-байт. Остаётся RU: движковые `verdict`/`warnings`/`noteRu`/defect `message`/`cue`/`nameRu`, `BiomechanicsVideoStage`/`Overlay`/`3DView` и прочие панели. Тесты: `biomechanics-video-studio.test.tsx` 25 → 27 (+2: EN-оболочка/результат + возврат RU; движковые строки RU). (Граница итерации 14; в итерации 16 движковые `verdict`/defect `message`/`cue`/Safe Zone переведены `biomechanics-labhub-en.ts`, `warnings`/`noteRu`/`name_ru` — остаются RU; см. раздел итерации 16 выше.)
   - `src/data/biomechanics/exercises.json`: у всех 32 упражнений есть `name_ru` и `name_en`
     (32/32; `name_en?` в `ExerciseBiomechanicsConfig`, `types.ts`). UI: RU-ветка — `name_ru`; EN-ветка —
@@ -75,7 +105,7 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
     `recommendations` — RU-поля движка; в EN-ветке UI `BiomechanicsLabHub` показывает `titleEn` и переводит
     `summary`/`recommendations` через `translateArchetype` (`biomechanics-labhub-en.ts`, итерация 16).
   - `createCustomExercise` (`exercises.ts`): `name_ru` из ввода, `name_en = name_ru` (fallback, не перевод).
-- **Что RU-only (актуально после итераций 15–16):**
+- **Что RU-only (актуально после итераций 15–17):**
   - `BiomechanicsLabHub.tsx`: EN-ветка секций sim/optimize/match/diary через `biomechanics-labhub-en.ts` (итерация 16);
     зоны Safe Zone/кнопки/статусы, дата `toLocaleDateString('ru-RU')` и глубокие легаси-блоки — RU-only.
   - Тексты движка (RU by design): `scoring.ts` (`message`, `cue`, `verdict`, `recommendations`), `disciplines.ts`
@@ -83,14 +113,22 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
     `matchmaker.ts` (`note`, `machineSeatHint`, `preset.note`), `archetype.ts` (`summary`, рекомендации),
     `export.ts` (заголовок «Биомеханический разбор», дефолтная дисциплина «Бодибилдинг»), `closed-loop.ts`
     (`note`, подписи payload), `video-whatif.ts` (RU-поля и JSON `biomechanics.whatif.v1`), `full-body.ts`
-    (`noteRu`/`summaryRu` полного тела, `modelNote`), `cv-pipeline.ts` (`warnings`), voice/live cue.
+    (`noteRu`/`summaryRu` полного тела; `modelNote`/`phaseLabel` RU-ветка; аддитивные EN-поля — итерация 17),
+    `cv-pipeline.ts` (`warnings` — с итерации 17 переводятся `translateCvWarning`), voice/live cue (с итерации 17 —
+    `translateLiveCue`/`liveCueSpeakLang`).
   - Тексты движка в UI переводятся EN-трансляторами (`biomechanics-labhub-en.ts`, `biomechanics-video-whatif-en.ts`,
-    `videoCalibrationNoteEn`/`videoOcclusionMessageEn`/`videoGuardReasonEn`/`videoDualSummaryEn`); неизвестные/непокрытые
-    шаблоны → честный RU-fallback.
+    `biomechanics-cv-en.ts`, `biomechanics-motion-en.ts`, `videoCalibrationNoteEn`/`videoOcclusionMessageEn`/
+    `videoGuardReasonEn`/`videoDualSummaryEn`); неизвестные/непокрытые шаблоны → честный RU-fallback.
+  - **Остаётся RU в EN (после итерации 17):** VideoPanel — `e.message` движка в catch-статусах, экспортные отчёты
+    CSV/JSON/SVG/PDF/PNG, `exercise.name_ru` (данные-контент), неизвестные шаблоны → RU-fallback; MotionSim —
+    `selectedMuscle.note` (данные спек `muscles[].note`), `simulation.error` (валидатор движка при невалидной спеке),
+    fallback-пути (`titleRu` без `titleEn`, `frame.phaseLabel`/`modelNote` без EN-полей — движок/спеки их дают);
+    скрытые панели/Stage вне итерации.
   - Данные-контент и экспорт: `name_ru` упражнений (данные), экспорт CSV/JSON/PDF/SVG — RU-подписи; экспорт «Поз»
     JSON/CSV (`biomech-pose-result.json/.csv`, `poseLabelRu`/`headlineRu`/`summaryRu` и др.) — RU; HQ-подписи
     `open-anatomy-map` (`OPEN_ANATOMY_ATTRIBUTION_RU`, `OPEN_ANATOMY_DISCLAIMER_RU`, русские подписи 41 группы, систем
-    и 12 категорий) — RU; скрытые панели; глубокие легаси-блоки MotionSim/LabHub.
+    и 12 категорий) — RU; скрытые панели; глубокие легаси-блоки MotionSim/LabHub. HQ/AnatomyPanel live и EN-путь
+    Motion Studio/видео-студии — полны (итерации 15–17).
   - `archetype.ts`: `summary`/`recommendations` — RU (у карточки есть `titleRu`/`titleEn`); `createCustomExercise` —
     `name_en = name_ru`.
   - Отдельного RU/EN-глоссария биомеханики (суставы/мышцы/DOF/дефекты) в коде нет; `MUSCLE_CATALOG`
@@ -157,7 +195,7 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
   отображение — `toLocaleDateString('ru-RU' | 'en-US')`. Не используй `open`/`relative` без локали.
 - **Детерминизм:** не читай `localStorage`/локаль внутри чистых функций движка без явного параметра locale;
   форматирование и словарь — в UI/адаптере или в отдельном `*-en` модуле. `scoring.ts`/`safe-zone.ts`/`whatif.ts`
-  возвращают RU-строки — чтобы не ломать 606 существующих тестов (32 файла), добавляй EN-словарь/форматтер поверх
+  возвращают RU-строки — чтобы не ломать 640 существующих тестов (33 файла), добавляй EN-словарь/форматтер поверх
   или локализуй через `pick(locale, ruStr, enStr)` в UI-слое.
 
 ## Доступность и контраст
@@ -199,12 +237,12 @@ npx prettier --check <изменённые файлы>
 git diff --check
 ```
 
-- UI-тесты биомеханики (17 файлов / 275 тестов): `src/ui/screens/TrainingScreen_parts/__tests__/`
-  `biomechanics-3dview-en.test.tsx` (4), `biomechanics-clip-editor.test.tsx` (14), `biomechanics-i18n.test.tsx` (13), `biomechanics-lab-hub.test.tsx` (21),
-  `biomechanics-labhub-en.test.tsx` (20), `biomechanics-live-anatomy.test.tsx` (15), `biomechanics-media-library.test.tsx` (8), `biomechanics-motion-sim.test.tsx` (37),
+- UI-тесты биомеханики (17 файлов / 289 тестов): `src/ui/screens/TrainingScreen_parts/__tests__/`
+  `biomechanics-3dview-en.test.tsx` (4), `biomechanics-clip-editor.test.tsx` (14), `biomechanics-i18n.test.tsx` (18; итерация 17 — +5 EN Motion Studio), `biomechanics-lab-hub.test.tsx` (21),
+  `biomechanics-labhub-en.test.tsx` (20), `biomechanics-live-anatomy.test.tsx` (15), `biomechanics-media-library.test.tsx` (8), `biomechanics-motion-sim.test.tsx` (40; итерация 17 — EN Motion Studio/hint `44 из 65 DOF`),
   `biomechanics-muscle-source.test.ts` (8), `biomechanics-open-anatomy.test.tsx` (16), `biomechanics-poses-panel.test.tsx` (50), `biomechanics-talktofit.test.tsx` (9),
-  `biomechanics-talktofit-player.test.tsx` (7), `biomechanics-video-studio.test.tsx` (34), `biomechanics-video-whatif.test.tsx` (9),
-  `biomechanics-video-whatif-en.test.tsx` (6), `video-lab-hub.test.tsx` (4). История: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606
-  (движок 15/331 + UI 17/275).
+  `biomechanics-talktofit-player.test.tsx` (7), `biomechanics-video-studio.test.tsx` (40; итерация 17 — EN видео-студии/шаблоны/карточка повторов), `biomechanics-video-whatif.test.tsx` (9),
+  `biomechanics-video-whatif-en.test.tsx` (6), `video-lab-hub.test.tsx` (4). История: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606 → 33/640
+  (движок 16/351 + UI 17/289); guard 67 prod; coverage 89.04% (замер до WS-D: 15/331 и 32/606)/87.78% statements/lines (branches/functions <85%).
 - Визуальный QA: 390×844 и 1440×900, RU и EN, light/dark/amoled — overflow/консоль/контраст.
 - Не коммить и не пушь без явной просьбы; не трогай чужие WIP-файлы и не переводи чужие экраны вне задачи.

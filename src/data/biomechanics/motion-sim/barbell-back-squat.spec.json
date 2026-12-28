@@ -5,6 +5,7 @@
   "titleRu": "Приседание со штангой на спине (High-Bar) — полная кинематическая цепь",
   "titleEn": "Barbell back squat (high bar) — full-body kinetic chain",
   "sourceText": "Приседание со штангой на спине в высоком положении грифа (high-bar): исходная стойка со штангой на трапециях, контролируемый спуск в сагиттальной плоскости со сгибанием коленей, тазобедренных и голеностопных суставов, нижняя точка (дно), подъём разгибанием ног и таза, локаут и фиксация; корпус, поясница, лопатки и хват стабилизируются, мышцы только тянут.",
+  "sourceTextEn": "Barbell back squat with the bar high on the back (high-bar): start stance with the bar on the traps, controlled descent in the sagittal plane with flexion of the knees, hips and ankles, bottom position, ascent by extending the legs and hips, lockout and hold; the trunk, lower back, scapulae and grip stabilize, muscles only pull.",
   "status": "example",
   "modelScope": "FULL_BODY",
   "bodyCoverage": ["head_neck", "trunk", "pelvis", "shoulder_girdle", "upper_limb", "hand", "lower_limb", "foot"],
@@ -14,12 +15,17 @@
   "durationSec": 4.2,
   "pullOnly": true,
   "phases": [
-    { "id": "stand", "labelRu": "Исходная стойка со штангой на спине", "phasePct": 0 },
-    { "id": "descent", "labelRu": "Спуск (эксцентрика)", "phasePct": 24 },
-    { "id": "bottom", "labelRu": "Нижняя точка (дно приседа)", "phasePct": 42 },
-    { "id": "ascent", "labelRu": "Подъём (концентрика)", "phasePct": 70 },
-    { "id": "lockout", "labelRu": "Локаут", "phasePct": 88 },
-    { "id": "settle", "labelRu": "Фиксация в исходной стойке", "phasePct": 100 }
+    {
+      "id": "stand",
+      "labelRu": "Исходная стойка со штангой на спине",
+      "labelEn": "Start stance with the bar on the back",
+      "phasePct": 0
+    },
+    { "id": "descent", "labelRu": "Спуск (эксцентрика)", "labelEn": "Descent (eccentric)", "phasePct": 24 },
+    { "id": "bottom", "labelRu": "Нижняя точка (дно приседа)", "labelEn": "Bottom position", "phasePct": 42 },
+    { "id": "ascent", "labelRu": "Подъём (концентрика)", "labelEn": "Ascent (concentric)", "phasePct": 70 },
+    { "id": "lockout", "labelRu": "Локаут", "labelEn": "Lockout", "phasePct": 88 },
+    { "id": "settle", "labelRu": "Фиксация в исходной стойке", "labelEn": "Hold in the start stance", "phasePct": 100 }
   ],
   "timeline": {
     "durationSec": 4.2,
@@ -731,10 +737,21 @@
     "Фазы 0–42% — спуск (эксцентрика), 42–88% — подъём и локаут, 88–100% — фиксация; кривые заданы иллюстративными ключами в процентах фазы. Мышцы только тянут (PULL, tensionSign NONNEGATIVE): ни одна мышца не толкает, движение вверх обеспечивается разгибанием суставов за счёт мышечной тяги при внешней нагрузке.",
     "Спека покрывает все 8 регионов тела (голова/шея, корпус, таз, плечевой пояс, верхняя конечность, кисть, нижняя конечность, стопа), включая стабилизацию шеи, лопаток, кисти и стопы."
   ],
+  "assumptionsEn": [
+    "Joint angles are an illustrative biomechanical model to demonstrate the squat phases, not a measurement, not a physiological norm and not a technique standard; minDeg/maxDeg are model bounds for the validator, not clinical ROM norms.",
+    "The model is sagittal (primary plane SAGITTAL) and simplified: bar position, pelvis trajectory and actual barbell load (external weight, forces/dynamometer) are not modeled; tensionNorm/activationNorm are a dimensionless 0..1 model estimate, not Newtons and not physiological force.",
+    "Phases 0–42% — descent (eccentric), 42–88% — ascent and lockout, 88–100% — hold; curves are set by illustrative keys in phase percent. Muscles only pull (PULL, tensionSign NONNEGATIVE): no muscle pushes, the upward movement is produced by joint extension through muscle pull against external load.",
+    "The spec covers all 8 body regions (head/neck, trunk, pelvis, shoulder girdle, upper limb, hand, lower limb, foot), including stabilization of the neck, scapulae, hand and foot."
+  ],
   "limitations": [
     "Текущее физическое ядро поддерживает 7 legacy-суставов (ANKLE, KNEE, HIP, LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST) и их основные DOF; THORACIC_SPINE, CERVICAL_SPINE, SACROILIAC, SCAPULOTHORACIC, PROXIMAL_RADIOULNAR, FINGER_MCP, FINGER_PIP, MTP, SUBTALAR и SHOULDER.abduction_adduction объявлены как engineExtensions — для них доступна кинематико-нормированная модель полного тела, а не полная обратная динамика.",
     "Полный 3D-перенос сил, контактная задача стопа–пол, изгиб грифа и траектория центра масс штанги не моделируются; 2D-проекция сагиттальной плоскости — приближение.",
     "Спека не является инструкцией по технике, тренировочным нормативом или медицинской рекомендацией; при боли или травме — обращение к специалисту. Незаявленные мышцы и DOF (например, тонкая настройка кисти/стопы) требуют отдельного расширения каталога и проверяемых источников."
+  ],
+  "limitationsEn": [
+    "The current physics core supports 7 legacy joints (ANKLE, KNEE, HIP, LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST) and their primary DOFs; THORACIC_SPINE, CERVICAL_SPINE, SACROILIAC, SCAPULOTHORACIC, PROXIMAL_RADIOULNAR, FINGER_MCP, FINGER_PIP, MTP, SUBTALAR and SHOULDER.abduction_adduction are declared as engineExtensions — for them a kinematic-normalized full-body model is available, not full inverse dynamics.",
+    "Full 3D force transfer, the foot–ground contact problem, bar bending and barbell center-of-mass trajectory are not modeled; the 2D sagittal projection is an approximation.",
+    "The spec is not a technique instruction, training standard or medical recommendation; if there is pain or injury, consult a specialist. Undeclared muscles and DOFs (e.g. fine hand/foot tuning) require a separate catalog extension and verifiable sources."
   ],
   "viewer": {
     "cameraPresets": ["SAGITTAL_LEFT", "FRONTAL", "THREE_QUARTER", "POSTERIOR"],

@@ -12,6 +12,14 @@ import {
 import { setLocale } from '../BiomechanicsI18n';
 import { BiomechanicsVideoStage } from '../BiomechanicsVideoStage';
 import {
+  CV_FULL_BODY_NOTE_EN,
+  cvFullBodyNoteEn,
+  cvOcclusionMessageEn,
+  liveCueSpeakLang,
+  translateCvWarning,
+  translateLiveCue,
+} from '../biomechanics-cv-en';
+import {
   computeOverlayAngles,
   containFitRect,
   drawPoseOverlay,
@@ -21,7 +29,12 @@ import {
 import { defaultAnthropometry } from '../../../../engines/biomechanics/anthropometry';
 import { getExerciseBySlug } from '../../../../engines/biomechanics/exercises';
 import { generateSquatTrack } from '../../../../engines/biomechanics/synthetic-tracks';
-import type { CvAnalysisResult, CvTelemetryFrame } from '../../../../engines/biomechanics/cv-pipeline';
+import {
+  CV_FULL_BODY_NOTE_RU,
+  type CvAnalysisResult,
+  type CvTelemetryFrame,
+} from '../../../../engines/biomechanics/cv-pipeline';
+import { buildLiveVbtCues, depthFeedbackCue } from '../../../../engines/biomechanics/live';
 import type { DisciplineProfile } from '../../../../engines/biomechanics/types';
 
 // В jsdom нет WebGL — 3D-вьюпорт Split-Screen обязан деградировать в fallback (как в Hub-тесте).
@@ -863,6 +876,57 @@ describe('BiomechanicsVideoOverlay — чистый чёткий оверлей 
     expect(hiddenRes.hasPose).toBe(false);
     expect(hiddenRes.segments).toBe(0);
   });
+
+  it('showNumbers: по умолчанию вывод прежний (без номеров узлов); при showNumbers: true рисует номера 0/11–16/23–32 и numbersDrawn', () => {
+    const plain = makeMockCtx();
+    const plainRes = drawPoseOverlay(plain.ctx, { landmarks: makePoseLandmarks(), width: 640, height: 360 });
+    expect(plainRes.numbersDrawn).toBeUndefined();
+    expect(plain.calls.fillText.some((c) => /^\d+$/.test(c.text))).toBe(false);
+
+    const numbered = makeMockCtx();
+    const numRes = drawPoseOverlay(numbered.ctx, {
+      landmarks: makePoseLandmarks(),
+      width: 640,
+      height: 360,
+      showNumbers: true,
+    });
+    expect(numRes.numbersDrawn).toBe(17);
+    const texts = numbered.calls.fillText.map((c) => c.text);
+    for (const n of [
+      '0',
+      '11',
+      '12',
+      '13',
+      '14',
+      '15',
+      '16',
+      '23',
+      '24',
+      '25',
+      '26',
+      '27',
+      '28',
+      '29',
+      '30',
+      '31',
+      '32',
+    ]) {
+      expect(texts).toContain(n);
+    }
+    expect(texts).not.toContain('1');
+    // Углы при этом по-прежнему подписаны (тексты с ° остаются).
+    expect(texts.some((t) => /°$/.test(t))).toBe(true);
+
+    const noJoints = makeMockCtx();
+    const nj = drawPoseOverlay(noJoints.ctx, {
+      landmarks: makePoseLandmarks(),
+      width: 640,
+      height: 360,
+      showNumbers: true,
+      showJoints: false,
+    });
+    expect(nj.numbersDrawn).toBe(0);
+  });
 });
 
 describe('BiomechanicsVideoPanel — live-камера, burn-in и отмена', () => {
@@ -1557,7 +1621,7 @@ describe('BiomechanicsVideoPanel — RU/EN слой CV-студии', () => {
     expect(container.innerHTML).not.toMatch(/https?:\/\//i);
   });
 
-  it('EN после демо: метрики/экспорт/дефекты/полное тело (n/a) переведены; вердикт/дефекты/Safe Zone движка — EN, noteRu полного тела честно остаётся RU; live-возврат в RU', async () => {
+  it('EN после демо: метрики/экспорт/дефекты/полное тело (n/a) и note/warnings переведены без кириллицы; вердикт/дефекты/Safe Zone движка — EN; RU-возврат note', async () => {
     localStorage.setItem('he_locale_v1', 'en');
     setLocale('en');
     render(<BiomechanicsVideoPanel {...buildProps()} />);
@@ -1587,10 +1651,10 @@ describe('BiomechanicsVideoPanel — RU/EN слой CV-студии', () => {
       expect(line.trim().length).toBeGreaterThan(1);
       expect(line).not.toMatch(/[А-Яа-яЁё]/);
     }
-    // Кириллица в карточке остаётся только у честных границ движка (noteRu полного тела, warnings/cue live).
-    expect(result.textContent).toMatch(/[А-Яа-яЁё]/);
+    // Карточка результата в EN полностью без кириллицы: noteRu полного тела и warnings переведены.
+    expect(result.textContent).not.toMatch(/[А-Яа-яЁё]/);
 
-    // Карточка полного тела: заголовок/шапка/6 строк EN, «н/д» → «n/a»; noteRu движка остаётся RU.
+    // Карточка полного тела: заголовок/шапка/6 строк EN, «н/д» → «n/a»; noteRu переведён.
     const card = screen.getByTestId('biomech-cv-full-body');
     expect(card.textContent).toContain('Full body · descriptive measurements (no verdict)');
     const fbTable = card.querySelector('[role="table"]') as HTMLElement;
@@ -1612,7 +1676,10 @@ describe('BiomechanicsVideoPanel — RU/EN слой CV-студии', () => {
     expect(fbTable.textContent).not.toContain('наклон');
     expect(fbTable.textContent).not.toContain('асимметрия');
     expect(fbTable.textContent).toContain('n/a');
-    expect(screen.getByTestId('biomech-cv-full-body-note').textContent).toMatch(/[А-Яа-яЁё]/);
+    const fullBodyNoteEn = screen.getByTestId('biomech-cv-full-body-note').textContent ?? '';
+    expect(fullBodyNoteEn).toContain('Descriptive measurements from 2D MediaPipe points (33 points)');
+    expect(fullBodyNoteEn).toContain('No thresholds and no verdict, not a diagnosis');
+    expect(fullBodyNoteEn).not.toMatch(/[А-Яа-яЁё]/);
     expect(screen.getByTestId('biomech-cv-fb-headTiltDeg').textContent).toContain('n/a');
     expect(screen.getByTestId('biomech-cv-fb-headTiltDeg').textContent).not.toContain('н/д');
 
@@ -1687,6 +1754,9 @@ describe('BiomechanicsVideoPanel — RU/EN слой CV-студии', () => {
     expect(screen.getByTestId('biomech-cv-full-body').textContent).toContain(
       'Полное тело · описательные измерения (без вердикта)',
     );
+    const fullBodyNoteRu = screen.getByTestId('biomech-cv-full-body-note').textContent ?? '';
+    expect(fullBodyNoteRu).toMatch(/без порогов/i);
+    expect(fullBodyNoteRu).toMatch(/не диагноз/);
     expect(screen.getByTestId('biomech-cv-fb-headTiltDeg').textContent).toContain('н/д');
     expect(screen.getByTestId('biomech-video-play').textContent).toBe('▶ Воспроизвести');
     expect(screen.getByTestId('biomech-video-save').textContent).toBe('💾 В дневник биомеханики');
@@ -1802,6 +1872,159 @@ describe('BiomechanicsVideoPanel — RU/EN слой CV-студии', () => {
     act(() => setLocale('ru'));
     expect(screen.getByTestId('biomech-video-result').textContent).toContain('Рост 178 см / 400 px');
     expect(screen.getByTestId('biomech-video-tabpanel-metrics').textContent).toContain('Прямая мышца бедра');
+  });
+
+  it('EN: трансляторы cv-pipeline warnings/note и live-куи — все шаблоны без кириллицы, числа сохранены, RU passthrough, неизвестное → RU-fallback', () => {
+    const warningsRu = [
+      'Анализ ограничен первыми 60 с сета (обрезаны хвосты)',
+      'PTS не монотонен на 3 кадрах — использована сортировка по аппаратным меткам',
+      'VFR: переменный шаг кадров (16–67 мс) — dt берётся по PTS',
+      'Критическая потеря узлов: visibility < 0.5 на 45% кадров. Данные не штрафуются; переснимите ракурс/свет.',
+      'Целевой атлет потерян (Subject Lock): кадры без ROI исключены из метрик',
+      'Калибровка приближённая: нет диска/измеренной высоты силуэта в кадре',
+      'Диск не найден — трекер переключился на центр запястий (fallback)',
+      'Трек грифа: fallback на центр запястий (инициализируйте 1-Tap по диску для точности)',
+      'Повторы не распознаны: в кадре менее одного полного повторения или низкая видимость — переснимите подход',
+      'CoP: опасный «клевок на носки» в нижней точке — держи давление на середине стопы',
+      'Safe Zone (видео): 2 опасных фаз — Фаза 40%: вальгус колена 9° > 5°; сгибание колена 102° > 95°',
+    ];
+    for (const ru of warningsRu) {
+      expect(translateCvWarning('ru', ru)).toBe(ru);
+      const en = translateCvWarning('en', ru);
+      expect(en, ru).not.toBe(ru);
+      expect(en, ru).not.toMatch(/[А-Яа-яЁё]/);
+    }
+    // Числа/единицы сохранены в каждом шаблоне.
+    expect(translateCvWarning('en', warningsRu[0])).toBe(
+      'Analysis limited to the first 60 s of the set (tails trimmed)',
+    );
+    expect(translateCvWarning('en', warningsRu[1])).toBe(
+      'PTS is non-monotonic on 3 frames — sorting by hardware timestamps used',
+    );
+    expect(translateCvWarning('en', warningsRu[2])).toBe(
+      'VFR: variable frame interval (16–67 ms) — dt is taken from PTS',
+    );
+    expect(translateCvWarning('en', warningsRu[3])).toBe(
+      'Critical joint loss: visibility < 0.5 on 45% of frames. Data is not penalized; re-shoot the angle/lighting.',
+    );
+    expect(translateCvWarning('en', warningsRu[4])).toBe(
+      'Target athlete lost (Subject Lock): frames without ROI excluded from metrics',
+    );
+    expect(translateCvWarning('en', warningsRu[5])).toBe(
+      'Approximate calibration: no disc / measured silhouette height in frame',
+    );
+    expect(translateCvWarning('en', warningsRu[6])).toBe(
+      'Disc not found — tracker switched to wrist midpoint (fallback)',
+    );
+    expect(translateCvWarning('en', warningsRu[7])).toBe(
+      'Bar track: fallback to wrist midpoint (initialize 1-Tap on a disc for accuracy)',
+    );
+    expect(translateCvWarning('en', warningsRu[8])).toBe(
+      'No reps detected: less than one full rep in frame or low visibility — re-shoot the set',
+    );
+    expect(translateCvWarning('en', warningsRu[9])).toBe(
+      'CoP: risky “toe dive” at the bottom — keep pressure at midfoot',
+    );
+    expect(translateCvWarning('en', warningsRu[10])).toBe(
+      'Safe Zone (video): 2 risk phases — Phase 40%: knee valgus 9° > 5°; knee flexion 102° > 95°',
+    );
+    // Неизвестный шаблон (включая неизвестное внутреннее сообщение Safe Zone) → честный RU-fallback.
+    expect(translateCvWarning('ru', 'неизвестная строка')).toBe('неизвестная строка');
+    expect(translateCvWarning('en', 'неизвестная строка')).toBe('неизвестная строка');
+    const unknownSafeZone = 'Safe Zone (видео): 1 опасных фаз — Фаза 10%: неизвестная метрика 5° > 2°';
+    expect(translateCvWarning('en', unknownSafeZone)).toBe(unknownSafeZone);
+    // Только собственные ключи словаря: ключи прототипа не переводятся и не возвращают функцию.
+    expect(translateCvWarning('en', 'constructor')).toBe('constructor');
+    expect(translateCvWarning('en', '__proto__')).toBe('__proto__');
+    expect(translateCvWarning('en', 'toString')).toBe('toString');
+
+    // Общий хелпер окклюзии совпадает с прежним videoOcclusionMessageEn (3 варианта + RU passthrough).
+    const occMessages = [
+      'Окклюзий ключевых суставов не обнаружено.',
+      'Окклюзия суставов на 5 кадрах — координаты восстановлены сплайном без ложных штрафов.',
+      'Критическая потеря узлов: visibility < 0.5 на 45% кадров. Данные не штрафуются; переснимите ракурс/свет.',
+    ];
+    for (const msg of occMessages) {
+      expect(cvOcclusionMessageEn('ru', msg)).toBe(msg);
+      expect(cvOcclusionMessageEn('en', msg)).toBe(videoOcclusionMessageEn('en', msg));
+    }
+
+    // Подпись полного тела: RU passthrough, EN — точный перевод константы, неизвестное → RU-fallback.
+    expect(cvFullBodyNoteEn('ru', CV_FULL_BODY_NOTE_RU)).toBe(CV_FULL_BODY_NOTE_RU);
+    expect(cvFullBodyNoteEn('en', CV_FULL_BODY_NOTE_RU)).toBe(CV_FULL_BODY_NOTE_EN);
+    expect(CV_FULL_BODY_NOTE_EN).toContain('MediaPipe');
+    expect(CV_FULL_BODY_NOTE_EN).toContain('33 points');
+    expect(CV_FULL_BODY_NOTE_EN).toContain('not a diagnosis');
+    expect(CV_FULL_BODY_NOTE_EN).not.toMatch(/[А-Яа-яЁё]/);
+    expect(cvFullBodyNoteEn('en', 'неизвестная подпись')).toBe('неизвестная подпись');
+
+    // Live-куи: spoken/summary/depth label (реальные выходы live.ts) — числа сохранены, RU passthrough.
+    const plan = buildLiveVbtCues([{ mcvMps: 0.64 }, { mcvMps: 0.58 }, { mcvMps: 0.49 }], {
+      targetVelocityLossPct: 20,
+    });
+    expect(plan.cues[0].spoken).toBe('0.64…');
+    expect(plan.cues[2].spoken).toBe('0.49 — стоп!');
+    expect(plan.summary).toBe('Отсечка по Velocity Loss 20% на повторе 3');
+    expect(translateLiveCue('ru', plan.cues[0].spoken)).toBe('0.64…');
+    expect(translateLiveCue('ru', plan.cues[2].spoken)).toBe('0.49 — стоп!');
+    expect(translateLiveCue('en', plan.cues[0].spoken)).toBe('0.64…');
+    expect(translateLiveCue('en', plan.cues[2].spoken)).toBe('0.49 — stop!');
+    expect(translateLiveCue('en', plan.summary)).toBe('Velocity Loss cutoff 20% at rep 3');
+    const noStopPlan = buildLiveVbtCues([{ mcvMps: 0.64 }, { mcvMps: 0.6 }]);
+    expect(translateLiveCue('en', noStopPlan.summary)).toBe(
+      'Target Velocity Loss threshold not reached — continue the set',
+    );
+    expect(translateLiveCue('en', buildLiveVbtCues([]).summary)).toBe('No reps to speak.');
+    expect(depthFeedbackCue(true, 1000).label).toBe('Глубина норматива достигнута');
+    expect(depthFeedbackCue(false, 1000).label).toBe('Глубже');
+    expect(translateLiveCue('en', depthFeedbackCue(true, 1000).label)).toBe('Required depth reached');
+    expect(translateLiveCue('en', depthFeedbackCue(false, 1000).label)).toBe('Deeper');
+    expect(translateLiveCue('ru', 'неизвестная строка')).toBe('неизвестная строка');
+    expect(translateLiveCue('en', 'неизвестная строка')).toBe('неизвестная строка');
+    expect(liveCueSpeakLang('ru')).toBe('ru-RU');
+    expect(liveCueSpeakLang('en')).toBe('en-US');
+  });
+
+  it('EN: warnings cv-pipeline в статусе и карточке переведены (калибровка/повторы), после возврата RU — снова RU', async () => {
+    localStorage.setItem('he_locale_v1', 'en');
+    setLocale('en');
+    videoCaptureMock.sample = vi.fn(async () => ({
+      frames: [
+        { tMs: 0, width: 640, height: 480, barPx: { x: 320, y: 240, confidence: 0.9 } },
+        { tMs: 100, width: 640, height: 480, barPx: { x: 320, y: 240, confidence: 0.9 } },
+        { tMs: 200, width: 640, height: 480, barPx: { x: 320, y: 240, confidence: 0.9 } },
+      ],
+      width: 640,
+      height: 480,
+      sampled: 3,
+      total: 3,
+    }));
+    try {
+      render(<BiomechanicsVideoPanel {...buildProps()} />);
+      attachFile(screen.getByTestId('biomech-video-file') as HTMLInputElement, 'no-pose.mp4');
+      fireEvent.click(screen.getByTestId('biomech-video-analyze'));
+      await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+      const play = screen.getByTestId('biomech-video-play');
+      if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+
+      const warns = Array.from(document.querySelectorAll('.bv-warn')).map((el) => el.textContent ?? '');
+      expect(warns.length).toBeGreaterThanOrEqual(2);
+      expect(warns.join(' | ')).toContain('Approximate calibration: no disc / measured silhouette height in frame');
+      expect(warns.join(' | ')).toContain(
+        'No reps detected: less than one full rep in frame or low visibility — re-shoot the set',
+      );
+      for (const w of warns) expect(w).not.toMatch(/[А-Яа-яЁё]/);
+      const status = screen.getByTestId('biomech-video-status').textContent ?? '';
+      expect(status).toContain('Approximate calibration');
+      expect(status).not.toMatch(/[А-Яа-яЁё]/);
+
+      act(() => setLocale('ru'));
+      const warnsRu = Array.from(document.querySelectorAll('.bv-warn')).map((el) => el.textContent ?? '');
+      expect(warnsRu.join(' | ')).toContain('Калибровка приближённая: нет диска/измеренной высоты силуэта в кадре');
+      expect(warnsRu.join(' | ')).toContain('Повторы не распознаны');
+    } finally {
+      videoCaptureMock.sample = null;
+    }
   });
 
   it('EN burn-in: вызов drawPoseOverlay получает locale="en" — подписи углов на canvas английские (Knee/Hip), без RU-капсул', async () => {
@@ -2129,5 +2352,249 @@ describe('BiomechanicsVideoStage: RU/EN', () => {
     expect(stubText).toContain('Pose not recognized');
     expect(stubText).toContain('Full silhouette visible, even light, camera at 2.5–3 m');
     expect(stubText).not.toMatch(/[А-Яа-яЁё]/);
+  });
+});
+
+describe('BiomechanicsVideoPanel — повторы (docs/2): чек-лист, тайминги, HUD, аддитивность', () => {
+  beforeEach(() => {
+    cleanup();
+    localStorage.clear();
+    setLocale('ru');
+  });
+
+  afterEach(() => {
+    cleanup();
+    setLocale('ru');
+    localStorage.clear();
+    videoCaptureMock.sample = null;
+  });
+
+  it('после демо-приседания: карточка «Повторы: чек-лист и тайминги» с таймингами/фазами и честным no-profile; HUD фазы/скорости; What-If и активации на месте', async () => {
+    render(<BiomechanicsVideoPanel {...buildProps()} />);
+    fireEvent.click(screen.getByTestId('biomech-video-demo-ideal'));
+    await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+    const play = screen.getByTestId('biomech-video-play');
+    if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+
+    const card = screen.getByTestId('biomech-rep-analysis');
+    expect(card.getAttribute('data-profile')).toBe('barbell_back_squat_high_bar');
+    expect(Number(card.getAttribute('data-reps'))).toBeGreaterThanOrEqual(1);
+    expect(card.textContent).toContain('Повторы: чек-лист и тайминги');
+    expect(screen.getByTestId('biomech-rep-identify').textContent).toContain('Присед со штангой (High-Bar)');
+    expect(screen.getByTestId('biomech-rep-identify').textContent).toContain('таз относительно середины стопы');
+    // 4 фазы повтора и 6 таймингов (подписи + значения с единицами).
+    expect(card.querySelectorAll('.bv-rep-phase').length).toBe(4);
+    expect(screen.getByTestId('biomech-rep-timing-pull').textContent).toContain('Время подъёма');
+    expect(screen.getByTestId('biomech-rep-timing-pull').textContent).toMatch(/\d+(,\d+)?\s*с/);
+    expect(screen.getByTestId('biomech-rep-timing-lowering').textContent).toContain('Время опускания');
+    expect(screen.getByTestId('biomech-rep-timing-peak').textContent).toContain('Пиковая скорость');
+    expect(screen.getByTestId('biomech-rep-timing-peak').textContent).toContain('м/с');
+    expect(screen.getByTestId('biomech-rep-timing-avg-up').textContent).toContain('Средняя скорость подъёма');
+    expect(screen.getByTestId('biomech-rep-timing-squeeze').textContent).toContain('Фиксация вверху');
+    expect(screen.getByTestId('biomech-rep-timing-vs-rep1').textContent).toContain('Пиковая скорость к повтору 1');
+    // Профиль приседа без правил: честная строка no-profile, а не выдуманный чек-лист.
+    expect(screen.getByTestId('biomech-rep-no-profile').textContent).toContain('нет правил');
+    expect(screen.getByTestId('biomech-rep-note').textContent).toMatch(/пороги не выдумываются/i);
+    expect(card.querySelectorAll('[data-testid^="biomech-rep-check-"]').length).toBe(0);
+
+    // HUD повтора (после выбора повтора кадр переходит к нижней точке): фаза и скорость.
+    const repBtn = card.querySelector('.bv-rep-select-btn') as HTMLButtonElement;
+    expect(repBtn).toBeTruthy();
+    fireEvent.click(repBtn);
+    expect(screen.getByTestId('biomech-video-hud-rep-phase').textContent).toMatch(
+      /Фаза: (растяжение|тяга|фиксация|опускание)/,
+    );
+    expect(screen.getByTestId('biomech-video-hud-rep-speed').textContent).toMatch(/^\d+,\d{2} м\/с$/);
+
+    // Аддитивность: существующие What-If (ghost/хэндлы/таблица дельт) и активации/метрики не тронуты.
+    fireEvent.click(screen.getByTestId('biomech-video-tab-whatif'));
+    expect(screen.getByTestId('whatif-panel')).toBeTruthy();
+    expect(screen.getByTestId('whatif-edit-count').textContent).toContain('0');
+    expect(screen.getByTestId('whatif-top-muscles')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('biomech-video-tab-metrics'));
+    expect(document.querySelectorAll('.bv-act-list .bv-act-row').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('biomech-next-rep')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('biomech-video-tab-score'));
+    expect(screen.getByTestId('biomech-video-result')).toBeTruthy();
+    expect(screen.getByTestId('biomech-cv-full-body')).toBeTruthy();
+    expect(screen.getByTestId('biomech-rep-analysis')).toBeTruthy();
+  });
+
+  it('T-Bar Row профиль: чек-лист 8 правил, балл/статус, cue, переключение повторов; ручная правка пересчитывает карточку из текущего result; EN без кириллицы', async () => {
+    const squat = getExerciseBySlug('barbell_back_squat_high_bar');
+    if (!squat) throw new Error('exercise barbell_back_squat_high_bar not found');
+    const rowExercise = { ...squat, slug: 't_bar_row', name_ru: 'T-Bar Row (тест)' };
+    // Два цикла приседа (эксцентрика→концентрика) = два повтора; профиль t_bar_row даёт чек-лист.
+    const one = generateSquatTrack({ variant: 'ideal', durationMs: 3000, fps: 15 });
+    const offset = 3250;
+    const frames = [...one.frames, ...one.frames.map((f) => ({ ...f, tMs: f.tMs + offset }))];
+    videoCaptureMock.sample = vi.fn(async () => ({
+      frames,
+      width: 640,
+      height: 480,
+      sampled: frames.length,
+      total: frames.length,
+    }));
+    render(<BiomechanicsVideoPanel {...buildProps()} exercise={rowExercise} />);
+    attachFile(screen.getByTestId('biomech-video-file') as HTMLInputElement, 'tbar-row.mp4');
+    fireEvent.click(screen.getByTestId('biomech-video-analyze'));
+    await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 15000 });
+    const play = screen.getByTestId('biomech-video-play');
+    if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+
+    const card = screen.getByTestId('biomech-rep-analysis');
+    expect(card.getAttribute('data-profile')).toBe('t_bar_row');
+    const repCount = Number(card.getAttribute('data-reps'));
+    expect(repCount).toBeGreaterThanOrEqual(2);
+    expect(screen.getByTestId('biomech-rep-identify').textContent).toContain('T-Bar Row');
+    expect(screen.getByTestId('biomech-rep-identify').textContent).toContain('рукоять относительно таза');
+
+    // Чек-лист 8 правил с фактом и целью (единицы/пороги из JSON-профиля).
+    const checks = card.querySelectorAll('[data-testid^="biomech-rep-check-"]');
+    expect(checks.length).toBe(8);
+    const elbowBottom = screen.getByTestId('biomech-rep-check-elbowBottomDeg');
+    expect(elbowBottom.textContent).toContain('Полное растяжение внизу');
+    expect(elbowBottom.textContent).toContain('≥ 145°');
+    expect(elbowBottom.textContent).toMatch(/цель:/);
+    const lowering = screen.getByTestId('biomech-rep-check-loweringMs');
+    expect(lowering.textContent).toContain('Время опускания');
+    expect(lowering.textContent).toContain('1,5–2 с');
+    expect(screen.getByTestId('biomech-rep-check-hipsDisplacementCm')).toBeTruthy();
+    expect(screen.getByTestId('biomech-rep-score').textContent).toMatch(/^\d+\/100$/);
+    expect(screen.getByTestId('biomech-rep-status').textContent).toMatch(/✓ норма|! погранично|✗ ошибка|– н\/д/);
+    expect(screen.getByTestId('biomech-rep-average').textContent).toMatch(/Средний балл подхода/);
+    // Есть провалы → cue и главная повторяющаяся ошибка с цифрой факта/цели.
+    expect(card.querySelectorAll('.bv-rep-check--fail').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('biomech-rep-cue').textContent).toMatch(/цель —/);
+    expect(screen.getByTestId('biomech-rep-main-error').textContent).toContain('Главная повторяющаяся ошибка');
+    expect(screen.getByTestId('biomech-rep-note').textContent).toContain('иллюстративн');
+    expect(screen.getByTestId('biomech-rep-note').textContent).toContain('не норматив');
+
+    // Переключение повторов чипами (aria-pressed, без <select>).
+    expect(document.querySelector('select')).toBeNull();
+    const btn0 = screen.getByTestId('biomech-rep-select-0');
+    const btn1 = screen.getByTestId('biomech-rep-select-1');
+    expect(btn0.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(btn1);
+    expect(btn1.getAttribute('aria-pressed')).toBe('true');
+    expect(btn0.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByTestId('biomech-rep-analysis').textContent).toContain('Повтор 2/');
+    // HUD текущего повтора: фаза + балл повтора + скорость.
+    expect(screen.getByTestId('biomech-video-hud-rep-phase').textContent).toMatch(/^Фаза: /);
+    expect(screen.getByTestId('biomech-video-hud-rep-score').textContent).toMatch(/\d+\/100$/);
+    expect(screen.getByTestId('biomech-video-hud-rep-speed').textContent).toMatch(/^\d+,\d{2} м\/с$/);
+
+    // Аддитивность: What-If (ghost/дельты мышц) и активации существуют рядом с чек-листом.
+    fireEvent.click(screen.getByTestId('biomech-video-tab-whatif'));
+    expect(screen.getByTestId('whatif-panel')).toBeTruthy();
+    expect(
+      screen.getByTestId('whatif-top-muscles').querySelectorAll('[data-testid^="whatif-muscle-row-"]').length,
+    ).toBeGreaterThan(0);
+    fireEvent.click(screen.getByTestId('whatif-show-all'));
+    expect(screen.getByTestId('whatif-muscle-table')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('biomech-video-tab-metrics'));
+    expect(document.querySelectorAll('.bv-act-list .bv-act-row').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByTestId('biomech-video-tab-score'));
+    expect(screen.getByTestId('biomech-rep-analysis')).toBeTruthy();
+
+    // Ручная правка кадра (вкладка «Данные»): result пересчитан, карточка остаётся привязанной к текущему result
+    // (число повторов = числу повторов в инспекторе), а не к прежнему снимку.
+    fireEvent.click(screen.getByTestId('biomech-video-tab-data'));
+    fireEvent.click(screen.getByLabelText('Сдвиг грифа вправо'));
+    fireEvent.click(screen.getByTestId('biomech-apply-correction'));
+    const inspTitle = document.querySelector('.bv-insp-title')?.textContent ?? '';
+    const repsFromTitle = /повторов:\s*(\d+)/.exec(inspTitle)?.[1];
+    expect(repsFromTitle).toBeTruthy();
+    expect(screen.getByTestId('biomech-rep-analysis').getAttribute('data-reps')).toBe(repsFromTitle);
+    // После пересчёта существующие блоки (What-If/дельты мышц/активации) на месте и прежней логики.
+    fireEvent.click(screen.getByTestId('biomech-video-tab-whatif'));
+    expect(screen.getByTestId('whatif-panel')).toBeTruthy();
+    expect(screen.getByTestId('whatif-edit-count').textContent).toContain('0');
+    expect(screen.getByTestId('whatif-summary')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('biomech-video-tab-metrics'));
+    expect(document.querySelectorAll('.bv-act-list .bv-act-row').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByTestId('biomech-video-tab-score'));
+    expect(screen.getByTestId('biomech-rep-analysis').getAttribute('data-profile')).toBe('t_bar_row');
+
+    // EN: карточка и HUD без кириллицы (подписи таймингов/правил/нот — EN), возврат в RU.
+    act(() => setLocale('en'));
+    const cardEn = screen.getByTestId('biomech-rep-analysis');
+    expect(cardEn.textContent).toContain('Reps: checklist and timings');
+    for (const label of [
+      'Pull time',
+      'Lowering time',
+      'Peak speed',
+      'Avg speed up',
+      'Squeeze at the top',
+      'Peak speed vs rep 1',
+    ]) {
+      expect(cardEn.textContent).toContain(label);
+    }
+    expect(cardEn.textContent).toContain('Full stretch at the bottom');
+    expect(cardEn.textContent).toContain('1.5 to 2 s');
+    expect(cardEn.textContent).toContain('illustrative');
+    expect(cardEn.textContent).not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('biomech-rep-cue').textContent).toMatch(/aim for/);
+    const hudEn = screen.getByTestId('biomech-video-hud').textContent ?? '';
+    expect(hudEn).toMatch(/Phase: (lower|stretch|pull|squeeze)/);
+    expect(hudEn).toMatch(/m\/s/);
+    expect(hudEn).not.toMatch(/[А-Яа-яЁё]/);
+    act(() => setLocale('ru'));
+    expect(screen.getByTestId('biomech-rep-analysis').textContent).toContain('Время подъёма');
+  });
+
+  it('HUD повтора в Stage (опциональные props): RU/EN, без props новые элементы не рендерятся', () => {
+    const videoRef = { current: null } as React.RefObject<HTMLVideoElement>;
+    const fakeResult = {
+      frames: [{ tMs: 1000 } as CvTelemetryFrame],
+      planeView: 'SAGITTAL',
+      meanFps: 15,
+      score: { total: 70, grade: 'B' },
+    } as unknown as CvAnalysisResult;
+    const fakeFrame = {
+      tMs: 1000,
+      phasePct: 12,
+      angles: { KNEE: 90, HIP: 120, ANKLE: 10 },
+      barVyMps: 0.59,
+      occluded: false,
+      manualEdited: false,
+    } as unknown as CvTelemetryFrame;
+    const baseProps = {
+      videoUrl: null,
+      fileName: '',
+      videoRef,
+      result: fakeResult,
+      rawFrames: [{ tMs: 1000, width: 640, height: 480, landmarks: makePoseLandmarks() }],
+      frameIdx: 0,
+      frame: fakeFrame,
+      activeDefects: [],
+      validity: { valid: 1, low: 0, na: 0, total: 1 },
+      synthetic: false,
+      busy: false,
+      progress: 0,
+      nudgeX: 0,
+      nudgeY: 0,
+      onRunDemo: () => {},
+    };
+    const { rerender } = render(<BiomechanicsVideoStage {...baseProps} />);
+    expect(screen.queryByTestId('biomech-video-hud-rep-phase')).toBeNull();
+    expect(screen.queryByTestId('biomech-video-hud-rep-score')).toBeNull();
+    expect(screen.queryByTestId('biomech-video-hud-rep-speed')).toBeNull();
+
+    rerender(
+      <BiomechanicsVideoStage {...baseProps} repPhase="pull" repScore={85} repIndex={2} repCount={3} speedMps={0.59} />,
+    );
+    expect(screen.getByTestId('biomech-video-hud-rep-phase').textContent).toBe('Фаза: тяга');
+    expect(screen.getByTestId('biomech-video-hud-rep-score').textContent).toBe('Повтор 2/3 · 85/100');
+    expect(screen.getByTestId('biomech-video-hud-rep-speed').textContent).toBe('0,59 м/с');
+
+    act(() => setLocale('en'));
+    expect(screen.getByTestId('biomech-video-hud-rep-phase').textContent).toBe('Phase: pull');
+    expect(screen.getByTestId('biomech-video-hud-rep-score').textContent).toBe('Rep 2/3 · 85/100');
+    expect(screen.getByTestId('biomech-video-hud-rep-speed').textContent).toBe('0.59 m/s');
+    expect(screen.getByTestId('biomech-video-hud').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+
+    act(() => setLocale('ru'));
+    expect(screen.getByTestId('biomech-video-hud-rep-phase').textContent).toBe('Фаза: тяга');
   });
 });

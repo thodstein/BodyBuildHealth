@@ -1,18 +1,19 @@
-# ROM-ориентиры и реестр мышечных параметров (полное тело, итерации 15–16)
+# ROM-ориентиры и реестр мышечных параметров (полное тело, итерации 15–17)
 
-Два справочных реестра (ROM — итерация 15, расширен в итерации 16; PCSA/Fmax/Lopt — итерация 15, показан в UI в итерации 16).
+Два справочных реестра (ROM — итерация 15, расширен в итерациях 16 и 17; PCSA/Fmax/Lopt — итерация 15, показан в UI в итерации 16).
 Оба — **источник с provenance**, не норматив, не порог скоринга; движок активации/скоринга их не использует.
 Числа ниже — из фактических данных репозитория; research-кандидаты, не прошедшие критерий включения, перечислены
 отдельно и в JSON не добавлены.
 
 ## 1. ROM-справочник — `src/data/biomechanics/full-body-rom-reference.json` + `src/engines/biomechanics/rom-reference.ts`
 
-- Покрытие (итерация 16): **35 DOF из 65** (22 сустава каталога), **66 направлений**, **20 источников** (DOI/PMID/PMCID).
-  Непокрытые 30 DOF перечисляются в `ROM_REFERENCE_COVERAGE.uncoveredDofKeys`.
+- Покрытие (итерация 17): **44 DOF из 65** (26 суставов каталога), **85 направлений**, **27 источников** (DOI/PMID/PMCID),
+  **21 непокрытый DOF** (перечисляются в `ROM_REFERENCE_COVERAGE.uncoveredDofKeys`). История итерации 16: 35/65 DOF
+  (22 сустава, 66 направлений, 20 источников, 30 непокрытых).
 - API: `getDofRomReference(jointId, dofId)` (копия/`null`), `romReferenceSource(sourceId)`,
   `formatDofRomReference(ref, 'ru' | 'en')` (`—` при `null`), `DOF_ROM_REFERENCES`,
-  `ROM_REFERENCE_COVERAGE = { totalDof: 65, coveredDof: 35, uncoveredDof: 30, coveredJointIds: 22, directionsTotal: 66, sourcesTotal: 20 }`,
-  `ROM_REFERENCE_DISCLAIMER_RU/EN`. `rom-reference.ts` в итерации 16 не менялся (coverage вычисляется из данных);
+  `ROM_REFERENCE_COVERAGE = { totalDof: 65, coveredDof: 44, uncoveredDof: 21, coveredJointIds: 26, directionsTotal: 85, sourcesTotal: 27 }`,
+  `ROM_REFERENCE_DISCLAIMER_RU/EN`. `rom-reference.ts` в итерациях 16–17 не менялся (coverage вычисляется из данных);
   реестр заморожен вместе с `directions`/`coverage`.
 - UI: колонка «ROM-ориентир» в таблице «Суставы» Motion Studio (`motion-rom-<JOINT>-<dof>`),
   `data-rom-covered="true|false"` на строке `motion-angle-*`, подсказка `motion-rom-hint`; title ячейки — дисклеймер.
@@ -26,7 +27,7 @@
   Farooq 2016 в note), Pérez-Fernández 2020 (CCFT, краниоцервикальное сгибание), Clin Radiol 2002 (атланто-аксиальная
   ротация, МРТ, n=28), Özkan 2024 (приведение плеча), Muaidi 2017 (ротация колена, прибор KRKD — с оговоркой),
   Goto 2009 (подтаранная инверсия/эверсия, МРТ-кинематика, n=4).
-- **Новые источники итерации 16:**
+- **Новые источники итерации 16 (история):**
   - `yamada2025` — Yamada T. et al., Spine Surg Relat Res 9(1):87–92, 2025, DOI 10.22603/ssrr.2024-0087, PMID 39935984,
     PMC11808234: 639 бессимптомных добровольцев 20–79 лет, flexion-extension рентгенография в положении лёжа;
     Table 2 L4/5 по Pfirrmann: M grade 1 12.9±4.1° … grade 5 8.6±3.7°, F 14.7±5.1° … 8.9±4.1° (полный текст проверен).
@@ -36,28 +37,69 @@
     крестцово-подвздошного сочленения: M −0.9±0.7°, F −1.7±0.8°, половой диморфизм p=0.04 (abstract проверен через
     Europe PMC). → `SACROILIAC.nutation_counternutation`, значения по модулю 0.9±0.7 и 1.7±0.8, знак «минус = задняя
     ротация» в `note`; это нагрузочный ответ/суррогат, а не произвольная ROM; `mode: UNSPECIFIED`.
+- **Новые источники итерации 17 (+9 DOF, +7 источников; все проверены по полному тексту Europe PMC `fullTextXML`; RU/EN-поля без кириллицы в EN):**
+  - `theisen2010` — BMC Musculoskelet Disord 11:135; DOI 10.1186/1471-2474-11-135; PMID 20587014; PMC2903509;
+    n=39 контроль без патологии плеча, 56.1±10.3 г., 38–79; сидя, CMS 20 Zebris; таблица 5.
+    → `THORACIC_SPINE.flexion_extension`: сгибание 19.8±9.5°, разгибание 14.9±7.6°.
+  - `jiang2026` — J Back Musculoskelet Rehabil 39(1):242–250; DOI 10.1177/10538127251357101; PMID 40696871; PMC12783374;
+    n=28 здоровых 22.9±4.5 г.; стоя, baseline bubble inclinometer.
+    → `THORACIC_SPINE.flexion_extension`: сгибание 14.5±10.5°, разгибание 19.0±9.2° (Vicon 13.0±10.4 / 14.9±8.5 — в note).
+  - `bloemhof2025` — S Afr J Sports Med 37(1):v37i1a21108; DOI 10.17159/2078-516x/2025/v37i1a21108; PMID 40772113;
+    PMC12327880; 98 конкурентных гольфистов-мужчин ≥18 лет; сидя, EasyAngle — выборка спортсменов (не популяционная норма).
+    → `THORACIC_SPINE.lateral_flexion`: влево 16.9±6.9° (медиана 17.0; −2…33), вправо 18.2±7.7° (медиана 18.0; −3…41);
+    `THORACIC_SPINE.flexion_extension` 32.5±11.7° — только в note (не смешан).
+  - `ruiziban2020` — J Exp Orthop 7(1):31; DOI 10.1186/s40634-020-00238-6; PMID 32405717; PMC7221052;
+    n=25 здоровых (13М/12Ж, 37±11.1 г.; 50 плеч); SHoW Motion 3D, активное поднятие 0–120°, смещение от покоя.
+    → `SCAPULOTHORACIC.upward_downward_rotation`: при 120° сгибания плеча 25.2±5.44° (при 120° отведения 24.0±5.29;
+    90°: 18.6±4.26 / 18.1±4.10); `SCAPULOTHORACIC.tilt`: 12.9±6.65° (120° сгибания) / 10.3±6.01° (120° отведения;
+    90°: 8.00±5.71 / 7.35±5.32).
+  - `eldridge2024` — Int Biomech 11(1):1–8; DOI 10.1080/23335432.2024.2332212; PMID 38501436; PMC10953777;
+    n=50 здоровых 30.4±8.5 г.; Qualisys 3D + AMC-кластер, подъём руки ≥160° в лопаточной плоскости, unloaded.
+    → `SCAPULOTHORACIC.elevation_depression`: 21.7±8.2° (подъём лопатки при подъёме руки ≥160°, не изолированный shrug;
+    upward rotation у Eldridge 80.8±10.4° — другая методика, не смешано).
+  - `zandiyeh2024` — Orthop J Sports Med 12(10):23259671241274707; DOI 10.1177/23259671241274707; PMID 39469115;
+    PMC11514120; n=11 контрлатеральных неповреждённых плеч пациентов с односторонней травмой АКС (2Ж; 40±12 г.;
+    Rockwood III/V); DSX + КТ; **НЕ популяционная норма**.
+    → `ACROMIOCLAVICULAR.upward_downward_rotation`: 23.1±10.4° (отведение; scaption 22.2±9.9; сгибание 21.71±8.8);
+    `ACROMIOCLAVICULAR.tilt`: задний наклон 23.9±9.5° (scaption 21.3±8.0; сгибание 20.2±7.8) — контрлатеральные плечи.
+  - `jankowicz2022` — Sci Rep 12:18338; DOI 10.1038/s41598-022-23113-z; PMID 36316449; PMC9622853; G3 — 31 женщина
+    <60 лет с правильным положением пальцев стоп (без вальгусной деформации), 47.03±4.61 г., без боли; гониометр;
+    mode UNSPECIFIED — активное/пассивное не указано.
+    → `MTP.flexion_extension`: подошвенное сгибание L 43.23±8.71° (медиана 42; 21–63), R 44.10±7.95° (42; 27–60);
+    тыльное разгибание L 50.04±8.29° (49.0; 33.3–63.5), R 50.38±8.86° (50.1; 31.0–71.0);
+    `TOE_IP.flexion_extension`: подошвенное сгибание L 43.61±13.31° (42; 9–72), R 44.52±13.87° (48; 8–70),
+    разгибание — нет данных. Note у `THORACIC_SPINE.axial_rotation` обновлён (flex/ext и lateral теперь покрыты отдельными записями).
 - Честные границы: методики и выборки различаются (например, шея: Zebris vs гониометр — расхождение 1.5–2×;
-  Troke vs Moromizato для туловища; грудной отдел flex/ext — разные методики до 1.5–3×); часть значений —
-  median/IQR или диапазоны, а не mean±SD; для `van Loon 2026` контрлатеральная сторона пациентов — не
-  популяционная норма; subtalar/knee rotation — инструментальные измерения; `tani2023` — нагрузочный ответ, не ROM;
-  `yamada2025` — лёжа, бессимптомные добровольцы; 30 DOF без проверенных данных.
+  Troke vs Moromizato для туловища; грудной отдел flex/ext — разные методики до 1.5–3×; Theisen сидя/Zebris vs
+  Jiang стоя/инклинометр vs Bloemhof гольфисты/EasyAngle — не смешаны, а записаны раздельно/direction-полями);
+  часть значений — median/IQR или диапазоны, а не mean±SD; для `van Loon 2026` контрлатеральная сторона пациентов —
+  не популяционная норма; `zandiyeh2024` — контрлатеральные плечи пациентов с травмой АКС (n=11), НЕ норма;
+  `bloemhof2025` — 98 гольфистов-мужчин, выборка спортсменов; `jankowicz2022` — 31 женщина <60 лет без вальгусной
+  деформации, mode UNSPECIFIED; subtalar/knee rotation — инструментальные измерения; `tani2023` — нагрузочный ответ,
+  не ROM; `yamada2025` — лёжа, бессимптомные добровольцы; **21 DOF без проверенных данных**.
+- **НЕ включено в итерации 17 (честно):** Chang 2019 (`CRANIO_CERVICAL` — по протоколу активная ROM всей шеи, а не
+  изолированная C0–C2; смешение с CCFT 13.4±4.2 недопустимо); Morita 2014 (PMC3940794) и Shin 2013 (PMC3843802) —
+  только abstract (`[ABS]`), Europe PMC `fullTextXML` отдаёт HTTP 500, `isOpenAccess: N`; ВНЧС — только мм
+  (Beltran-Alacreu 2014, Li 2017), градусов нет; `SCAPULOTHORACIC.protraction_retraction` — отрицательные средние
+  (не ROM > 0); `FINGER_MCP.abduction_adduction`/`THUMB_CMC.opposition` — см/deg²; `THUMB_MCP.extension` — первичных
+  OA-чисел нет; `SUBTALAR`/`MIDTARSAL` — только инструментальная динамика gait (малые выборки), не клиническая ROM;
+  `TARSOMETATARSAL` — мм; `PATELLOFEMORAL`/`TIBIOFIBULAR`/`COSTOVERTEBRAL`/`PUBIC_SYMPHYSIS`/`STERNOCLAVICULAR`/
+  `MTP.abduction_adduction`/`TOE_IP` extension — нет OA в градусах.
 - Не покрыто (нет проверенных OA-чисел): ВНЧС, рёберно-позвоночные, лонное сочленение,
-  ключично-грудинный/акромиально-ключичный/лопаточно-грудной, надколенниково-бедренный, межберцовые,
-  средний предплюсны/TMT/MTP/TOE_IP, противопоставление CMC и разгибание/отведение MCP большого пальца,
-  произвольное сгибание/разгибание и отдельный латеральный наклон грудного отдела, латеральный наклон и
-  разгибание краниоцервикального сочленения.
-- **Research-кандидаты, НЕ включённые в JSON** (abstract-only / клинические выборки / числа не извлечены):
+  ключично-грудинный, надколенниково-бедренный, межберцовые, средний предплюсны/TMT, противопоставление CMC и
+  разгибание/отведение MCP большого пальца, протракция/ретракция лопатки, отдельные направления TOE_IP/MTP,
+  и др. — актуальный список из `ROM_REFERENCE_COVERAGE.uncoveredDofKeys` (21 DOF).
+- **Research-кандидаты итерации 16, НЕ включённые в JSON (история):**
   - грудной отдел flex/ext: Morita 2014 (PMC3940794, пассивная, MDCT, n=50 клиническая выборка),
     Hajibozorgi 2016 (PMID 26422120, активная, инерционные сенсоры, 20.5±6.5°), Edmondston 2011 (PMID 21335925, фото,
     стоя), Pan 2018 (PMID 30100219, синтез) — методики различаются в 1.5–3×;
   - craniocervical: Como 2024 (PMID 39084063, biplane-радиография, n=20, не OA);
   - ВНЧС в мм: Li 2017 (PMID 30895024, OA, MMO 52.02±5.09 мм) — мм не в формате градусов; Beltran-Alacreu 2014
     (PMC4085221, мм, не извлечено);
-  - scapulothoracic/clavicular кривые: Ruiz Ibán 2020 (PMC7221052, OA, числа в figures не извлечены),
-    Zhu 2024 (PMID 38197156);
+  - scapulothoracic/clavicular кривые: Ruiz Ibán 2020 (PMC7221052, OA — включён в итерации 17), Zhu 2024 (PMID 38197156);
   - мелкие DOF (costovertebral, pubic symphysis, sternoclavicular, patellofemoral, tibiofibular,
     midtarsal/tarsometatarsal/MTP/TOE_IP, thumb opposition, thumb MCP ext/abd, MCP abduction) — OA-чисел нет →
-    «нет данных».
+    «нет данных» (MTP/TOE_IP закрыты в итерации 17 по Jankowicz 2022).
 
 ## 2. Реестр мышечных параметров proposed-пучков — `src/data/biomechanics/full-body-muscle-sources.json` + `src/engines/biomechanics/muscle-source-registry.ts`
 

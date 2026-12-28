@@ -200,6 +200,14 @@ export interface FullBodyMuscleSpec {
   tensionN?: number;
 }
 
+export interface FullBodyMotionPhase {
+  id?: string;
+  labelRu: string;
+  /** Необязательный английский перевод `labelRu` (UI EN; при отсутствии — честный RU-fallback). */
+  labelEn?: string;
+  phasePct: number;
+}
+
 export interface FullBodyMotionSpec {
   schemaVersion: 1;
   id: string;
@@ -207,6 +215,8 @@ export interface FullBodyMotionSpec {
   titleRu: string;
   titleEn?: string;
   sourceText: string;
+  /** Необязательный английский перевод `sourceText` (UI EN; при отсутствии — честный RU-fallback). */
+  sourceTextEn?: string;
   modelScope?: string;
   bodyCoverage?: string[];
   discipline?: string;
@@ -214,7 +224,7 @@ export interface FullBodyMotionSpec {
   primaryPlane?: string;
   durationSec: number;
   pullOnly: true;
-  phases: Array<{ id?: string; labelRu: string; phasePct: number }>;
+  phases: FullBodyMotionPhase[];
   timeline?: Record<string, unknown>;
   kineticChain?: string[];
   contacts?: Array<{ segment: string; type: string; side?: string }>;
@@ -222,7 +232,11 @@ export interface FullBodyMotionSpec {
   muscles: FullBodyMuscleSpec[];
   engineExtensions?: { joints?: string[]; dofs?: string[]; muscleBundles?: string[]; notes?: string };
   assumptions?: string[];
+  /** Необязательный английский перевод `assumptions` (по элементу; при отсутствии — RU-fallback). */
+  assumptionsEn?: string[];
   limitations?: string[];
+  /** Необязательный английский перевод `limitations` (по элементу; при отсутствии — RU-fallback). */
+  limitationsEn?: string[];
   viewer?: Record<string, unknown>;
   [key: string]: unknown;
 }
@@ -267,6 +281,8 @@ export interface FullBodyFrame {
   tSec: number;
   durationSec: number;
   phaseLabel: string;
+  /** Английская подпись фазы (`labelEn ?? labelRu`); RU `phaseLabel` не меняется. */
+  phaseLabelEn?: string;
   modelScope: string;
   bodyCoverage: string[];
   joints: FullBodyJointFrame[];
@@ -276,6 +292,8 @@ export interface FullBodyFrame {
   catalog: { joints: number; muscles: number; regions: number };
   engineSupport: { supportedJoints: number; extensionJoints: number };
   modelNote: string;
+  /** Английская версия `modelNote` (EN-шаблон, без изменения RU-поля). */
+  modelNoteEn?: string;
 }
 
 export interface FullBodyCurve {
@@ -1070,6 +1088,22 @@ function resolvePhaseLabel(phases: readonly { labelRu: string; phasePct: number 
   return label;
 }
 
+/** EN-подпись фазы: `labelEn`, при отсутствии — честный RU-fallback `labelRu`. */
+function resolvePhaseLabelEn(
+  phases: readonly { labelRu: string; labelEn?: string; phasePct: number }[],
+  phasePct: number,
+): string {
+  if (!phases.length) return '';
+  const pick = (p: { labelRu: string; labelEn?: string }): string =>
+    typeof p.labelEn === 'string' && p.labelEn.trim() ? p.labelEn : p.labelRu;
+  let label = pick(phases[0]);
+  for (const p of phases) {
+    if (phasePct + 1e-9 >= p.phasePct) label = pick(p);
+    else break;
+  }
+  return label;
+}
+
 function sidesOf(meta: FullBodyJointDef): FullBodyJointSide[] {
   return meta.side === 'midline' ? ['MIDLINE'] : ['LEFT', 'RIGHT'];
 }
@@ -1225,12 +1259,19 @@ function buildFullBodyFrame(
     `Углы — из кривых спецификации (фаза ${Math.round(phasePct)}%), позиции — из антропометрии (модельная стойка). ` +
     `tensionNorm/activationNorm — нормированная модельная оценка 0..1 (не Ньютоны и не медицинский факт); ` +
     `мышцы только тянут (PULL). Кривых объявлено: ${evals.length} (поддержано движком ${supportedJoints}, расширение ${extensionJoints}).`;
+  const modelNoteEn =
+    `Deterministic 3D full-body model: ${stats.joints} joints, ${stats.muscles} bundles ` +
+    `(${stats.existing} existing + ${stats.proposed} proposed), ${stats.regions} regions. ` +
+    `Angles come from the specification curves (phase ${Math.round(phasePct)}%), positions from anthropometry (model stance). ` +
+    `tensionNorm/activationNorm are a normalized model estimate 0..1 (not Newtons and not a medical fact); ` +
+    `muscles only pull (PULL). Declared curves: ${evals.length} (engine-supported ${supportedJoints}, extension ${extensionJoints}).`;
 
   return {
     phasePct,
     tSec: finiteNum((phasePct / 100) * durationSec, 0),
     durationSec,
     phaseLabel: resolvePhaseLabel(Array.isArray(spec.phases) ? spec.phases : [], phasePct),
+    phaseLabelEn: resolvePhaseLabelEn(Array.isArray(spec.phases) ? spec.phases : [], phasePct),
     modelScope: typeof spec.modelScope === 'string' && spec.modelScope ? spec.modelScope : 'REGIONAL',
     bodyCoverage,
     joints: frameJoints,
@@ -1240,6 +1281,7 @@ function buildFullBodyFrame(
     catalog: { joints: stats.joints, muscles: stats.muscles, regions: stats.regions },
     engineSupport: { supportedJoints, extensionJoints },
     modelNote,
+    modelNoteEn,
   };
 }
 
@@ -1283,6 +1325,10 @@ function validateInto(spec: unknown, fail: (msg: string) => void): void {
     if (!isNonEmptyString(s[key])) fail(`${key}: обязательная непустая строка`);
   }
   if (s.titleEn !== undefined && !isNonEmptyString(s.titleEn)) fail('titleEn: непустая строка, если указано');
+  // EN-переводы (итерация 17): проверяем типы (пустая строка допустима — UI делает честный RU-fallback).
+  if (s.sourceTextEn !== undefined && typeof s.sourceTextEn !== 'string') {
+    fail('sourceTextEn: строка, если указано');
+  }
   if (isNonEmptyString(s.slug) && !/^[a-z0-9][a-z0-9_-]*$/i.test(s.slug)) fail('slug: только [a-zA-Z0-9_-]');
   if (isNonEmptyString(s.discipline) && !VALID_DISCIPLINES.has(s.discipline)) {
     fail(`discipline: допустимо ${[...VALID_DISCIPLINES].join(' | ')}`);
@@ -1337,6 +1383,9 @@ function validateInto(spec: unknown, fail: (msg: string) => void): void {
         return;
       }
       if (!isNonEmptyString(p.labelRu)) fail(`phases[${i}].labelRu: непустая строка`);
+      if (p.labelEn !== undefined && typeof p.labelEn !== 'string') {
+        fail(`phases[${i}].labelEn: строка, если указано`);
+      }
       if (p.id !== undefined && typeof p.id !== 'string') fail(`phases[${i}].id: строка`);
       if (!isFiniteNumber(p.phasePct) || p.phasePct < 0 || p.phasePct > 100) {
         fail(`phases[${i}].phasePct: число 0..100`);
@@ -1403,6 +1452,21 @@ function validateInto(spec: unknown, fail: (msg: string) => void): void {
     (!Array.isArray(s.limitations) || s.limitations.some((x) => typeof x !== 'string'))
   ) {
     fail('limitations: массив строк');
+  }
+  // EN-переводы списков (итерация 17): массив строк + паритет длины с RU-полями (пустой элемент — RU-fallback).
+  if (s.assumptionsEn !== undefined) {
+    if (!Array.isArray(s.assumptionsEn) || s.assumptionsEn.some((x) => typeof x !== 'string')) {
+      fail('assumptionsEn: массив строк, если указано');
+    } else if (Array.isArray(s.assumptions) && s.assumptionsEn.length !== s.assumptions.length) {
+      fail('assumptionsEn: длина должна совпадать с assumptions');
+    }
+  }
+  if (s.limitationsEn !== undefined) {
+    if (!Array.isArray(s.limitationsEn) || s.limitationsEn.some((x) => typeof x !== 'string')) {
+      fail('limitationsEn: массив строк, если указано');
+    } else if (Array.isArray(s.limitations) && s.limitationsEn.length !== s.limitations.length) {
+      fail('limitationsEn: длина должна совпадать с limitations');
+    }
   }
   if (s.viewer !== undefined && !isPlainObject(s.viewer)) fail('viewer: объект');
 

@@ -207,12 +207,14 @@ sessions, reps, diary, golden, exerciseConfigs }`. `importBiomechBackup(json)`:
   - Итерации 13–14: `buildAnalysisTelemetryJson` включает `fullBodyMetrics` (`CvFullBodySummary`: `frames`, `meanAbs`, `maxAbs`, `noteRu`),
     а `CvTelemetryRow` несёт 6 покадровых полей `fullbody_*_deg` (number | null) — CSV-заголовок/строки: 15 прежних колонок + 6 в хвосте
     (null → пустая ячейка), JSON `frames: telemetryRows` — те же поля; объективные метрики полного тела без порогов и вердикта.
-    Набор `test:biomechanics` — 32 файла / 606 тестов (движок 15/331 + UI 17/275; итерация 16 — `hmr-retarget` 14, `biomechanics-labhub-en` 20, `biomechanics-muscle-source` 8, `biomechanics-video-whatif-en` 6, `rom-reference` 22, `biomechanics-live-anatomy` 15, `biomechanics-motion-sim` 37, `biomechanics-video-studio` 34).
+    Набор `test:biomechanics` — 33 файла / 640 тестов (движок 16/351 + UI 17/289; итерация 17 — `cv-rep-analysis` 12, `hmr-retarget` 18, `rom-reference` 23, `full-body` 54, `biomechanics-motion-sim` 40, `biomechanics-i18n` 18, `biomechanics-video-studio` 40; история итерации 16 — `hmr-retarget` 14, `biomechanics-labhub-en` 20, `biomechanics-muscle-source` 8, `biomechanics-video-whatif-en` 6, `rom-reference` 22, `biomechanics-live-anatomy` 15, `biomechanics-motion-sim` 37, `biomechanics-video-studio` 34).
+    Экспорт/хранение итерации 17: `export.ts`, `store.ts` не менялись; новые поля `identification`/`repAnalysis`/`hipXCm`/`hipYCm` — аддитивные в `CvAnalysisResult`/`CvTelemetryFrame`; экспортные отчёты CSV/JSON/SVG/PDF/PNG остаются RU (EN-остаток); JSON-экспорт What-If `biomechanics.whatif.v1` не менялся.
 
 ```bash
 npm run type-check
-npm run test:biomechanics          # 32 файла / 606 тестов (движок 15/331 + UI 17/275)
-npm run verify:biomechanics        # Rust CLI tools/he-verify: 66 prod-файлов + HQ-валидация + HMR (GLB 128/133, каталог 147/41, атрибуция, buf ≥20 + JSON-чанк 0x4E4F534A)
+npm run test:biomechanics          # 33 файла / 640 тестов (движок 16/351 + UI 17/289)
+npm run test:biomechanics:coverage # итерация 17: движок 89.04% (замер до WS-D: 15/331 и 32/606) statements/lines; полный набор 87.78% (branches/functions <85%)
+npm run verify:biomechanics        # Rust CLI tools/he-verify: 67 prod-файлов + HQ-валидация + HMR (GLB 128/133, каталог 147/41, атрибуция, buf ≥20 + JSON-чанк 0x4E4F534A)
 npm run build:biomechanics-assets
 npx prettier --check <изменённые файлы>
 git diff --check

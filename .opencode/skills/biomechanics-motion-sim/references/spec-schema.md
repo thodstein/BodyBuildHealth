@@ -42,6 +42,15 @@ Heatmap по 41 группе из `FullBodyFrame`), опционально «К�
 | `limitations[]`         | strings                              | желательно       | Что упрощено/не реализовано.                                                                   |
 | `viewer`                | object                               | желательно       | `{ cameraPresets?, layers?, heatmap?, pullVectors?, ghostOverlay?, trajectory? }`.             |
 
+**EN-поля (итерация 17, аддитивно, `full-body.ts`):** `FullBodyMotionPhase.labelEn?` (в `phases[]`),
+`FullBodyMotionSpec.sourceTextEn?`, `assumptionsEn?`, `limitationsEn?` — опциональные; длины/порядок массивов
+совпадают с RU (`assumptionsEn`/`limitationsEn` — по элементу на RU-строку; 5 спек: 31 `labelEn`, 5 `sourceTextEn`,
+19 `assumptionsEn`, 14 `limitationsEn`); RU-поля байт-в-байт; `FullBodyFrame.phaseLabelEn?`/`modelNoteEn?` и
+`resolvePhaseLabelEn` — в кадре. Валидатор `validate-motion-spec.mjs` EN-поля не требует; все 5 спек проходят `OK`.
+Движковый `validateFullBodyMotionSpec` (итерация 17, после ревью): если EN-поля заданы — `sourceTextEn`/`phases[].labelEn`
+должны быть строками, `assumptionsEn`/`limitationsEn` — массивами строк той же длины, что RU-поля (пустая строка
+допустима = честный RU-fallback); тип `FullBodyMotionPhase` экспортирован из `full-body.ts`.
+
 ## `joints[]`
 
 ```json

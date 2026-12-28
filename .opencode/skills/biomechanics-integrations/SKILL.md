@@ -140,7 +140,7 @@ npx vitest run src/engines/lms/__tests__/cardio-import-provenance.test.ts src/en
 npx vitest run src/engines/__tests__/diary-csv-presets.test.ts src/engines/__tests__/workout-logger-import.test.ts
 npx vitest run src/ui/screens/TrainingScreen_parts/__tests__/cardio-import-fit-pro.test.tsx src/ui/screens/TrainingScreen_parts/__tests__/cardio-import-panel-sport.test.tsx
 npx vitest run src/ui/screens/TrainingScreen_parts/__tests__/diary-data-center.test.tsx src/ui/screens/TrainingScreen_parts/__tests__/diary-entry-helpers.test.tsx
-npm run test:biomechanics && npm run verify:biomechanics
+npm run test:biomechanics && npm run verify:biomechanics   # итерация 17: 33 файла / 640 тестов, guard 67 prod-файлов; coverage — test:biomechanics:coverage (89.04% (замер до WS-D: 15/331 и 32/606)/87.78% statements/lines; branches/functions <85%)
 npm run verify:apk-design && npm run build   # при UI/APK-правках
 npx prettier --check <изменённые файлы>
 git diff --check

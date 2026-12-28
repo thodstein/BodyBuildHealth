@@ -1595,12 +1595,18 @@ describe('BiomechanicsMotionSim — ROM-ориентиры (справочник
     expect(kneeRom.textContent).toMatch(/Разгибание 3\.5±4\.8°/);
     expect(kneeRom.getAttribute('title') ?? '').toMatch(/не норматив/);
 
+    // Итерация 17: MTP.flexion_extension покрыт (Jankowicz-Szymańska 2022), непокрытый DOF — ретракция лопатки.
     const mtpRow = screen.getByTestId('motion-angle-MTP-flexion_extension');
-    expect(mtpRow.getAttribute('data-rom-covered')).toBe('false');
-    expect(screen.getByTestId('motion-rom-MTP-flexion_extension').textContent).toBe('—');
+    expect(mtpRow.getAttribute('data-rom-covered')).toBe('true');
+    expect(screen.getByTestId('motion-rom-MTP-flexion_extension').textContent).toContain(
+      'Сгибание (подошвенное), левая 43.23±8.71°',
+    );
+    const scapPrRow = screen.getByTestId('motion-angle-SCAPULOTHORACIC-protraction_retraction');
+    expect(scapPrRow.getAttribute('data-rom-covered')).toBe('false');
+    expect(screen.getByTestId('motion-rom-SCAPULOTHORACIC-protraction_retraction').textContent).toBe('—');
 
     const hint = screen.getByTestId('motion-rom-hint').textContent ?? '';
-    expect(hint).toMatch(/35 из 65 DOF/);
+    expect(hint).toMatch(/44 из 65 DOF/);
     expect(hint).toMatch(/не норматив и не порог/);
     unmount();
 
@@ -1612,7 +1618,7 @@ describe('BiomechanicsMotionSim — ROM-ориентиры (справочник
     expect(kneeEn.textContent).not.toMatch(/[А-Яа-яЁё]/);
     expect(kneeEn.getAttribute('title') ?? '').toMatch(/not a norm/);
     const hintEn = screen.getByTestId('motion-rom-hint').textContent ?? '';
-    expect(hintEn).toMatch(/35 of 65 catalog DOFs/);
+    expect(hintEn).toMatch(/44 of 65 catalog DOFs/);
     expect(hintEn).toMatch(/not a norm or scoring threshold/);
     act(() => setLocale('ru'));
   });
@@ -1721,5 +1727,110 @@ describe('BiomechanicsMotionSim — справочный блок реестра
     block = screen.getByTestId('motion-muscle-source');
     expect(block.textContent).toContain('Источник: PCSA / Fmax / Lopt (справочно)');
     expect(block.textContent).not.toContain('Source: PCSA');
+  });
+});
+
+describe('BiomechanicsMotionSim — RU/EN итерации 17 (методика, фазы, пучки, кривая)', () => {
+  beforeEach(() => {
+    setLocale('ru');
+  });
+  afterEach(() => {
+    cleanup();
+    setLocale('ru');
+  });
+
+  it('RU: методика/покрытие/допущения/ограничения/описание/цепочка и подписи фаз — прежние строки', () => {
+    render(<BiomechanicsMotionSim />);
+    const method = screen.getByTestId('motion-panel-method').textContent ?? '';
+    expect(method).toContain('Границы модели');
+    expect(method).toContain('Модельная оценка 0..1: tensionNorm/activationNorm');
+    expect(method).toContain('Только тяга (PULL)');
+    expect(method).toContain('Основная сцена — 3D-анатомия · HD');
+    expect(method).toContain('Режим «Кинематика»');
+    expect(method).toContain('Движок: поддержано 7 суставов/DOF · extension 13');
+    expect(method).toContain('Детерминированная 3D-модель полного тела: 35 суставов, 107 пучков');
+    expect(method).toContain('Покрытие тела 8/8');
+    expect(method).toContain('голова/шея');
+    expect(method).toContain('Движок: поддержано 7 · расширение 13');
+    expect(method).toContain('поддержано: ANKLE.dorsiflexion_plantarflexion');
+    expect(method).toContain('Допущения спецификации');
+    expect(method).toContain('Демонстрационная полная кинематическая цепь');
+    expect(method).toContain('Ограничения спецификации');
+    expect(method).toContain('Текущий движок поддерживает 7 суставов');
+    expect(method).toContain('Кинематическая цепь и контакты');
+    expect(method).toContain('Опора/контакт: rear_foot');
+    expect(method).toContain('Описание: Прямой удар правой рукой из ортодоксальной стойки');
+
+    expect(screen.getByTestId('motion-phase').textContent ?? '').toContain('Фаза: Стойка/защита');
+    expect(screen.getByTestId('motion-phase-btn-guard').textContent ?? '').toContain('Стойка/защита');
+    expect(screen.getByTestId('motion-slider').getAttribute('aria-valuetext')).toBe('0%, Стойка/защита');
+    expect(screen.getByTestId('motion-model-note').textContent ?? '').toContain(
+      'Детерминированная 3D-модель полного тела: 35 суставов, 107 пучков',
+    );
+    const muscles = screen.getByTestId('motion-panel-muscles').textContent ?? '';
+    expect(muscles).toContain('Заявленные пучки');
+    expect(muscles).toContain('режим:');
+    expect(muscles).toContain('PULL · тянет origin ← insertion');
+    const curves = screen.getByTestId('motion-panel-curves').textContent ?? '';
+    expect(curves).toContain('Кривая угла');
+    expect(curves).toContain('текущий угол');
+    expect(curves).toContain('Только реальные углы из кадров спецификации');
+  });
+
+  it('EN: подписи фаз = labelEn спеки (straight-punch → squat), HUD/таймлайн/кнопки/aria-valuetext, RU-возврат', () => {
+    setLocale('en');
+    render(<BiomechanicsMotionSim />);
+    const phase0En = rawSpec.phases[0].labelEn ?? '';
+    const impactPhase = rawSpec.phases[4];
+    expect(phase0En.trim().length).toBeGreaterThan(0);
+    expect(screen.getByTestId('motion-phase').textContent ?? '').toContain(`Phase: ${phase0En}`);
+    expect(screen.getByTestId('motion-phase-btn-guard').textContent ?? '').toContain(phase0En);
+
+    fireEvent.click(screen.getByTestId(`motion-phase-btn-${impactPhase.id}`));
+    expect(screen.getByTestId('motion-phase').textContent ?? '').toContain(String(impactPhase.labelEn));
+    expect(screen.getByTestId('motion-slider').getAttribute('aria-valuetext')).toBe(`75%, ${impactPhase.labelEn}`);
+    expect(screen.getByTestId('motion-timeline').textContent ?? '').toContain(String(impactPhase.labelEn));
+
+    // Смена спеки на присед: фаза 75% сохраняется → фаза ascent (70% ≤ 75% < 88%).
+    fireEvent.click(screen.getByTestId('motion-spec-select'));
+    fireEvent.click(screen.getByTestId('motion-spec-option-barbell_back_squat_high_bar'));
+    const squatPhase = rawSquatSpec.phases.filter((p) => p.phasePct <= 75).pop();
+    expect(squatPhase?.labelEn).toBeTruthy();
+    expect(screen.getByTestId('motion-phase').textContent ?? '').toContain(`Phase: ${squatPhase?.labelEn}`);
+    expect(screen.getByTestId('motion-phase').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId(`motion-phase-btn-${squatPhase?.id}`).textContent ?? '').toContain(
+      squatPhase?.labelEn ?? '',
+    );
+
+    act(() => setLocale('ru'));
+    expect(screen.getByTestId('motion-phase').textContent ?? '').toContain(squatPhase?.labelRu ?? '');
+    expect(screen.getByTestId('motion-phase-btn-stand').textContent ?? '').toContain(
+      'Исходная стойка со штангой на спине',
+    );
+  });
+
+  it('EN: «Method»/«Bundles»/«Curves»/сцена и modelNote без кириллицы; RU-возврат сохраняет прежние строки', () => {
+    setLocale('en');
+    const { container } = render(<BiomechanicsMotionSim />);
+    expect(screen.getByTestId('motion-panel-method').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('motion-panel-muscles').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('motion-panel-curves').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('motion-scene-note').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('motion-model-note').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('motion-model-note').textContent ?? '').toContain('Deterministic 3D full-body model');
+    expect(screen.getByTestId('motion-panel-method').textContent ?? '').toContain('Specification assumptions');
+    expect(screen.getByTestId('motion-panel-method').textContent ?? '').toContain(
+      'Description: Straight right punch from an orthodox stance',
+    );
+
+    act(() => setLocale('ru'));
+    expect(screen.getByTestId('motion-model-note').textContent ?? '').toContain('не диагноз');
+    expect(screen.getByTestId('motion-model-note').textContent ?? '').toContain(
+      'Детерминированная 3D-модель полного тела',
+    );
+    expect(screen.getByTestId('motion-panel-method').textContent ?? '').toContain('Допущения спецификации');
+    expect(container.querySelector('[data-testid="motion-panel-method"]')?.textContent ?? '').toContain(
+      'Описание: Прямой удар правой рукой',
+    );
   });
 });

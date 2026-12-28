@@ -5,6 +5,7 @@
   "titleRu": "Зашагивание на тумбу правой ногой (высота 40 см) — полное тело",
   "titleEn": "Step-up onto a box with the right leg (40 cm) — full body",
   "sourceText": "Зашагивание на тумбу высотой 40 см правой ногой из стойки: перенос правой стопы на тумбу, постановка, подъём разгибанием правой ноги с наклоном корпуса, верхняя точка — стойка на тумбе, затем сход и возврат в исходную стойку. Асимметрия сторон задана side-кривыми LEFT/RIGHT.",
+  "sourceTextEn": "Step-up onto a 40 cm box with the right leg from a standing stance: transfer the right foot onto the box, plant it, lift by extending the right leg with trunk lean, reach the top position standing on the box, then step down and return to the start stance. Side asymmetry is defined by LEFT/RIGHT side curves.",
   "status": "example",
   "modelScope": "FULL_BODY",
   "bodyCoverage": ["head_neck", "trunk", "pelvis", "shoulder_girdle", "upper_limb", "hand", "lower_limb", "foot"],
@@ -17,36 +18,43 @@
     {
       "id": "stand",
       "labelRu": "Стойка перед тумбой",
+      "labelEn": "Stance in front of the box",
       "phasePct": 0
     },
     {
       "id": "lift",
       "labelRu": "Перенос правой стопы",
+      "labelEn": "Swing the right foot",
       "phasePct": 12
     },
     {
       "id": "plant",
       "labelRu": "Постановка стопы на тумбу",
+      "labelEn": "Plant the foot on the box",
       "phasePct": 28
     },
     {
       "id": "drive",
       "labelRu": "Подъём · разгибание опорной ноги",
+      "labelEn": "Drive · support-leg extension",
       "phasePct": 55
     },
     {
       "id": "top",
       "labelRu": "Верхняя точка · стойка на тумбе",
+      "labelEn": "Top · standing on the box",
       "phasePct": 75
     },
     {
       "id": "stepdown",
       "labelRu": "Сход с тумбы",
+      "labelEn": "Step down from the box",
       "phasePct": 88
     },
     {
       "id": "return",
       "labelRu": "Возврат в исходную стойку",
+      "labelEn": "Return to the start stance",
       "phasePct": 100
     }
   ],
@@ -865,6 +873,15 @@
   "limitations": [
     "Кинематико-нормированный слой: tensionNorm/activationNorm — безразмерная оценка 0..1 (не Ньютоны); полная обратная динамика для 28 суставов/73 proposed не реализована.",
     "Перенос таза и положение тумбы — модельная траектория корня в слое клипа; модель не решает контактную задачу стопа–тумба."
+  ],
+  "assumptionsEn": [
+    "Demonstration model of a right-leg step-up onto a box for the 3D clip editor; angles, phases and activations are illustrative model values, not a technique standard and not a medical recommendation.",
+    "Default box height is 40 cm; kinematics are built in the sagittal plane, pelvis transfer (rootOffset) is set by the clip layer and is not part of the 7-joint physics core.",
+    "minDeg/maxDeg are model bounds for the validator and editor, not clinical ROM norms; LEFT/RIGHT asymmetry is defined by side curves."
+  ],
+  "limitationsEn": [
+    "Kinematic-normalized layer: tensionNorm/activationNorm are a dimensionless 0..1 estimate (not Newtons); full inverse dynamics for 28 joints/73 proposed bundles is not implemented.",
+    "Pelvis transfer and box position are a model root trajectory in the clip layer; the model does not solve the foot–box contact problem."
   ],
   "viewer": {
     "defaultScene": "kinematics",

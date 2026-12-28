@@ -51,14 +51,14 @@ function collectDirectionNumbers(direction: DofRomDirection): number[] {
 }
 
 describe('ROM reference: каталог и покрытие', () => {
-  it('35 справочников на 22 суставах; все ключи уникальны и есть в FULL_BODY_JOINTS', () => {
+  it('44 справочника на 26 суставах; все ключи уникальны и есть в FULL_BODY_JOINTS', () => {
     expect(FULL_BODY_JOINTS).toHaveLength(35);
     expect(CATALOG_DOF_KEYS).toHaveLength(65);
-    expect(DOF_ROM_REFERENCES).toHaveLength(35);
-    expect(new Set(DOF_ROM_REFERENCES.map((ref) => ref.jointId)).size).toBe(22);
+    expect(DOF_ROM_REFERENCES).toHaveLength(44);
+    expect(new Set(DOF_ROM_REFERENCES.map((ref) => ref.jointId)).size).toBe(26);
 
     const keys = DOF_ROM_REFERENCES.map(keyOf);
-    expect(new Set(keys).size).toBe(35);
+    expect(new Set(keys).size).toBe(44);
 
     for (const reference of DOF_ROM_REFERENCES) {
       const joint = FULL_BODY_JOINTS.find((entry) => entry.id === reference.jointId);
@@ -70,25 +70,25 @@ describe('ROM reference: каталог и покрытие', () => {
     }
   });
 
-  it('DOF_ROM_REFERENCE_BY_KEY содержит все 35 ключей и ссылается на те же записи', () => {
-    expect(Object.keys(DOF_ROM_REFERENCE_BY_KEY)).toHaveLength(35);
+  it('DOF_ROM_REFERENCE_BY_KEY содержит все 44 ключа и ссылается на те же записи', () => {
+    expect(Object.keys(DOF_ROM_REFERENCE_BY_KEY)).toHaveLength(44);
     for (const reference of DOF_ROM_REFERENCES) {
       expect(DOF_ROM_REFERENCE_BY_KEY[keyOf(reference)]).toBe(reference);
     }
   });
 
-  it('ROM_REFERENCE_COVERAGE: 65 всего, 35 покрыто, 30 без данных, 20 источников', () => {
+  it('ROM_REFERENCE_COVERAGE: 65 всего, 44 покрыто, 21 без данных, 27 источников', () => {
     expect(ROM_REFERENCE_COVERAGE.totalDof).toBe(65);
-    expect(ROM_REFERENCE_COVERAGE.coveredDof).toBe(35);
-    expect(ROM_REFERENCE_COVERAGE.uncoveredDof).toBe(30);
-    expect(ROM_REFERENCE_COVERAGE.uncoveredDofKeys).toHaveLength(30);
-    expect(ROM_REFERENCE_COVERAGE.sourcesTotal).toBe(20);
-    expect(ROM_REFERENCE_COVERAGE.directionsTotal).toBe(66);
+    expect(ROM_REFERENCE_COVERAGE.coveredDof).toBe(44);
+    expect(ROM_REFERENCE_COVERAGE.uncoveredDof).toBe(21);
+    expect(ROM_REFERENCE_COVERAGE.uncoveredDofKeys).toHaveLength(21);
+    expect(ROM_REFERENCE_COVERAGE.sourcesTotal).toBe(27);
+    expect(ROM_REFERENCE_COVERAGE.directionsTotal).toBe(85);
     expect(ROM_REFERENCE_COVERAGE.coveredJointIds).toEqual(
       Array.from(new Set(DOF_ROM_REFERENCES.map((ref) => ref.jointId))).sort(),
     );
-    expect(ROM_REFERENCE_COVERAGE.coveredJointIds).toHaveLength(22);
-    expect(Object.keys(ROM_REFERENCE_SOURCES)).toHaveLength(20);
+    expect(ROM_REFERENCE_COVERAGE.coveredJointIds).toHaveLength(26);
+    expect(Object.keys(ROM_REFERENCE_SOURCES)).toHaveLength(27);
   });
 
   it('covered ∪ uncovered = все 65 DOF каталога, без пересечений и дублей', () => {
@@ -177,8 +177,8 @@ describe('ROM reference: целостность направлений и ист
     }
   });
 
-  it('20 источников: запись читается, есть год/название/DOI, mode валиден, английские поля без кириллицы', () => {
-    expect(Object.keys(ROM_REFERENCE_SOURCES)).toHaveLength(20);
+  it('27 источников: запись читается, есть год/название/DOI, mode валиден, английские поля без кириллицы', () => {
+    expect(Object.keys(ROM_REFERENCE_SOURCES)).toHaveLength(27);
     for (const sourceId of Object.keys(ROM_REFERENCE_SOURCES)) {
       const source = requireSource(sourceId);
       expect(source.title?.trim().length, `${sourceId} title`).toBeGreaterThan(0);
@@ -235,19 +235,72 @@ describe('ROM reference: доступ и копирование', () => {
     expect(getDofRomReference('SHOULDER', 'flexion_extension ')).toBeNull();
   });
 
-  it('честные пропуски: MTP, ВНЧС, лопаточно-грудной, поперечно-предплюсневый → null', () => {
-    expect(getDofRomReference('MTP', 'flexion_extension')).toBeNull();
+  it('честные пропуски: ВНЧС, приведение MTP, ретракция лопатки, поперечно-предплюсневый → null', () => {
+    expect(getDofRomReference('MTP', 'abduction_adduction')).toBeNull();
     expect(getDofRomReference('TEMPOROMANDIBULAR', 'elevation_depression')).toBeNull();
-    expect(getDofRomReference('SCAPULOTHORACIC', 'elevation_depression')).toBeNull();
+    expect(getDofRomReference('SCAPULOTHORACIC', 'protraction_retraction')).toBeNull();
     expect(getDofRomReference('MIDTARSAL', 'pronation_supination')).toBeNull();
     for (const key of [
-      'MTP.flexion_extension',
+      'MTP.abduction_adduction',
       'TEMPOROMANDIBULAR.elevation_depression',
-      'SCAPULOTHORACIC.elevation_depression',
+      'SCAPULOTHORACIC.protraction_retraction',
       'MIDTARSAL.pronation_supination',
     ]) {
       expect(ROM_REFERENCE_COVERAGE.uncoveredDofKeys).toContain(key);
     }
+  });
+
+  it('итерация 17: новые OA-записи THORACIC_SPINE / SCAPULOTHORACIC / ACROMIOCLAVICULAR / MTP / TOE_IP — формат и источники', () => {
+    const thoracic = requireRef('THORACIC_SPINE', 'flexion_extension');
+    expect(thoracic.sourceIds).toEqual(['jiang2026', 'theisen2010']);
+    expect(formatDofRomReference(thoracic, 'ru')).toBe(
+      'Сгибание (сидя, Zebris) 19.8±9.5°; Разгибание (сидя, Zebris) 14.9±7.6°; Сгибание (стоя, инклинометр) 14.5±10.5°; Разгибание (стоя, инклинометр) 19±9.2°',
+    );
+    expect(formatDofRomReference(thoracic, 'en')).toBe(
+      'Flexion (sitting, Zebris) 19.8±9.5°; Extension (sitting, Zebris) 14.9±7.6°; Flexion (standing, inclinometer) 14.5±10.5°; Extension (standing, inclinometer) 19±9.2°',
+    );
+    expect(requireSource('theisen2010').pmcid).toBe('PMC2903509');
+    expect(requireSource('jiang2026').doi).toBe('10.1177/10538127251357101');
+
+    const lateral = requireRef('THORACIC_SPINE', 'lateral_flexion');
+    expect(lateral.sourceIds).toEqual(['bloemhof2025']);
+    expect(lateral.noteRu).toContain('гольфист');
+    expect(formatDofRomReference(lateral, 'en')).toBe(
+      'Lateral flexion left (golfers) 16.9±6.9°; Lateral flexion right (golfers) 18.2±7.7°',
+    );
+
+    const scapUp = requireRef('SCAPULOTHORACIC', 'upward_downward_rotation');
+    expect(scapUp.sourceIds).toEqual(['ruiziban2020']);
+    expect(formatDofRomReference(scapUp, 'ru')).toBe(
+      'Вращение вверх при 120° сгибания плеча 25.2±5.44°; Вращение вверх при 120° отведения 24±5.29°',
+    );
+    expect(formatDofRomReference(requireRef('SCAPULOTHORACIC', 'tilt'), 'en')).toBe(
+      'Tilt at 120° shoulder flexion 12.9±6.65°; Tilt at 120° abduction 10.3±6.01°',
+    );
+    expect(requireRef('SCAPULOTHORACIC', 'elevation_depression').noteRu).toContain('не изолированный');
+    expect(requireSource('eldridge2024').pmcid).toBe('PMC10953777');
+
+    const acUp = requireRef('ACROMIOCLAVICULAR', 'upward_downward_rotation');
+    expect(acUp.noteRu).toContain('Не норма здоровой популяции');
+    expect(formatDofRomReference(acUp, 'en')).toBe('Upward rotation (abduction) 23.1±10.4°');
+    expect(formatDofRomReference(requireRef('ACROMIOCLAVICULAR', 'tilt'), 'ru')).toBe(
+      'Задний наклон (отведение) 23.9±9.5°',
+    );
+    expect(requireSource('zandiyeh2024').pmcid).toBe('PMC11514120');
+
+    const mtp = requireRef('MTP', 'flexion_extension');
+    expect(mtp.sourceIds).toEqual(['jankowicz2022']);
+    expect(formatDofRomReference(mtp, 'ru')).toBe(
+      'Сгибание (подошвенное), левая 43.23±8.71°; Сгибание (подошвенное), правая 44.1±7.95°; Разгибание (тыльное), левая 50.04±8.29°; Разгибание (тыльное), правая 50.38±8.86°',
+    );
+    expect(formatDofRomReference(requireRef('TOE_IP', 'flexion_extension'), 'en')).toBe(
+      'Plantar flexion (left) 43.61±13.31°; Plantar flexion (right) 44.52±13.87°',
+    );
+    expect(requireRef('TOE_IP', 'flexion_extension').noteRu).toContain('нет данных');
+    expect(requireSource('jankowicz2022').doi).toBe('10.1038/s41598-022-23113-z');
+    expect(ROM_REFERENCE_COVERAGE.coveredJointIds).toEqual(
+      expect.arrayContaining(['SCAPULOTHORACIC', 'ACROMIOCLAVICULAR', 'MTP', 'TOE_IP']),
+    );
   });
 });
 

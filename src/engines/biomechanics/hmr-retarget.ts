@@ -9,20 +9,27 @@
  *
  * Математика (детерминированная, без внешних зависимостей):
  *  - координаты кадра (x вперёд, y вверх, z вправо) → HMR: (X, Y, Z) = (−z, y, x);
- *  - для каждой aim-кости: rest-направление из rest-позиций HMR, target-направление из позиций
- *    кадра; delta = setFromUnitVectors(restDir, targetDir) — мировой кватернион (rest = identity);
- *    локальный = inv(parentWorld) * delta; parentWorld — ближайший aim-предок (промежуточные
- *    кости girdle/shoulder/acromion/scapula/radius/clavicle — identity относительно родителя);
+ *  - для каждой aim-кости (48 шт.): rest-направление из rest-позиций HMR, target-направление из
+ *    позиций кадра; delta = setFromUnitVectors(restDir, targetDir) — мировой кватернион (rest = identity);
+ *    локальный = inv(parentWorld) * delta; parentWorld — ближайший aim-предок (промежуточные кости
+ *    shoulder/radius/clavicle и третьи фаланги *_03 — identity относительно родителя);
  *  - при нулевой длине/NaN цель пропускается (кость не попадает в quaternions, не портит остальные).
  *
  * Честные границы (см. HMR_RETARGET_NOTE_RU/EN, HMR_SUPPORTED_JOINTS / HMR_UNSUPPORTED_JOINTS):
  *  - позвоночник — 5 сегментов HMR вдоль ломаной
  *    SACROILIAC→LUMBAR_L4_L5→LUMBAR_SPINE→THORACIC_SPINE→CERVICAL_SPINE (равномерная передискретизация);
  *  - шея/голова — CERVICAL_SPINE→CRANIO_CERVICAL→ATLANTO_AXIAL (head наследует neck_02, локально identity);
+ *  - пояс верхней конечности — 1 aim-кость на сегмент: girdle (STERNOCLAVICULAR→ACROMIOCLAVICULAR),
+ *    acromion (ACROMIOCLAVICULAR→SCAPULOTHORACIC), scapula (SCAPULOTHORACIC→SHOULDER);
+ *    shoulder HMR — identity, upper_arm наследует мировую дельту scapula;
  *  - рука — SHOULDER→ELBOW→WRIST→FINGER_MCP (upper_arm/forearm/hand; предплечье HMR forearm→hand,
- *    radius — identity); нога — HIP→KNEE→ANKLE→MTP→TOE_IP (thigh/shin/foot/toes);
- *  - ключица, лопатка, рёбра, ВНЧС, лучелоктевые, пальцы кисти, подтаранный/предплюсна,
- *    пателлофеморальный, тибифибулярные, лонное сочленение — НЕ анимируются (identity);
+ *    radius — identity); пальцы — все 4 (index/middle/ring/little) идут по одной линии кадра
+ *    FINGER_MCP→FINGER_PIP→FINGER_DIP (`*_01`/`*_02`; HMR rest чуть согнут/разведён — при нейтральном
+ *    кадре выпрямляются), большой палец — THUMB_CMC→THUMB_MCP→THUMB_IP; третьи фаланги `*_03` — identity
+ *    (наследуют `*_02`); нога — HIP→KNEE→ANKLE→MTP→TOE_IP (thigh/shin/foot/toes);
+ *  - 11 суставов каталога НЕ анимируются (identity): ВНЧС, рёбра, лонное сочленение, лучелоктевые
+ *    (пронация/супинация — поворот radius не делаем), надколенник, межберцовые, подтаранный/предплюсна/
+ *    предплюсне-плюсневые;
  *  - таз не вращается (identity); двигается только локальная позиция `pelvis` = rest + масштабированная
  *    (рост HMR 1.71 м / рост модели) дельта середины HIP L/R от нейтрального hipY модели, clamp ±0.4 м
  *    по каждой оси; root не трогаем (groundOffset сохраняется);
@@ -59,7 +66,9 @@ export const HMR_PELVIS_CLAMP_M = 0.4;
 
 /**
  * Rest-позиции ключевых костей HMR (метры, мировые координаты rest-позы: +Y вверх, +Z вперёд,
- * +X влево). Правая сторона (`_r`) — из `human-muscle-rig.json` v1.2.0; левая (`_l`) — зеркало по X.
+ * +X влево). Правая сторона (`_r`) — из `human-muscle-rig.json` v1.2.0 (`joints[].position`):
+ * осевые кости, пояс верхней конечности `girdle_r`/`acromion_r`/`scapula_r`, рука/нога и все фаланги
+ * `index/middle/ring/little/thumb _01.._03_r`; левая (`_l`) — зеркало по X.
  */
 const HMR_REST_RIGHT: Readonly<Record<string, readonly [number, number, number]>> = {
   root: [0, 0, 0],
@@ -72,11 +81,28 @@ const HMR_REST_RIGHT: Readonly<Record<string, readonly [number, number, number]>
   neck_01: [0, 1.3659, 0.078694],
   neck_02: [0, 1.41402, 0.082749],
   head: [0, 1.479274, 0.071396],
+  girdle_r: [-0.01711, 1.315187, 0.137555],
+  acromion_r: [-0.14349, 1.345919, 0.066715],
+  scapula_r: [-0.039188, 1.25497, 0.096801],
   upper_arm_r: [-0.161066, 1.315096, 0.075001],
   forearm_r: [-0.210236, 1.048949, 0.065035],
   radius_r: [-0.227281, 1.035313, 0.070181],
   hand_r: [-0.248438, 0.809943, 0.117124],
+  index_01_r: [-0.286113, 0.721187, 0.138728],
+  index_02_r: [-0.299611, 0.688409, 0.155074],
+  index_03_r: [-0.306046, 0.673735, 0.171683],
   middle_01_r: [-0.265746, 0.722612, 0.138727],
+  middle_02_r: [-0.27216, 0.685921, 0.162201],
+  middle_03_r: [-0.27576, 0.664441, 0.180255],
+  ring_01_r: [-0.247405, 0.727343, 0.13953],
+  ring_02_r: [-0.248077, 0.691837, 0.160537],
+  ring_03_r: [-0.249803, 0.67186, 0.180202],
+  little_01_r: [-0.229898, 0.734491, 0.14231],
+  little_02_r: [-0.226069, 0.704653, 0.157919],
+  little_03_r: [-0.222772, 0.688385, 0.170444],
+  thumb_01_r: [-0.276691, 0.7924, 0.129163],
+  thumb_02_r: [-0.303755, 0.764007, 0.148665],
+  thumb_03_r: [-0.314682, 0.738994, 0.160791],
   thigh_r: [-0.087266, 0.811493, 0.078955],
   shin_r: [-0.074352, 0.38936, 0.078144],
   foot_r: [-0.070342, -0.01007, 0.074233],
@@ -99,7 +125,7 @@ export const HMR_REST_PELVIS: readonly [number, number, number] = HMR_REST_POSIT
 
 // ── Состав ретаргета: поддерживаемые/неподдержанные суставы каталога 35 ──────
 
-/** Aim-кости HMR, которые реально получают кватернион (22 шт.). */
+/** Aim-кости HMR, которые реально получают кватернион (48 шт.). */
 export const HMR_RETARGET_BONES: readonly string[] = Object.freeze([
   'spine_01',
   'spine_02',
@@ -109,12 +135,38 @@ export const HMR_RETARGET_BONES: readonly string[] = Object.freeze([
   'neck_01',
   'neck_02',
   'head',
+  'girdle_l',
+  'girdle_r',
+  'acromion_l',
+  'acromion_r',
+  'scapula_l',
+  'scapula_r',
   'upper_arm_l',
   'upper_arm_r',
   'forearm_l',
   'forearm_r',
   'hand_l',
   'hand_r',
+  'index_01_l',
+  'index_01_r',
+  'index_02_l',
+  'index_02_r',
+  'middle_01_l',
+  'middle_01_r',
+  'middle_02_l',
+  'middle_02_r',
+  'ring_01_l',
+  'ring_01_r',
+  'ring_02_l',
+  'ring_02_r',
+  'little_01_l',
+  'little_01_r',
+  'little_02_l',
+  'little_02_r',
+  'thumb_01_l',
+  'thumb_01_r',
+  'thumb_02_l',
+  'thumb_02_r',
   'thigh_l',
   'thigh_r',
   'shin_l',
@@ -126,9 +178,10 @@ export const HMR_RETARGET_BONES: readonly string[] = Object.freeze([
 ]);
 
 /**
- * Суставы каталога 35, чьи позиции задают aim-цели (16 ID; парные суставы — обе стороны):
+ * Суставы каталога 35, чьи позиции задают aim-цели (24 ID; парные суставы — обе стороны):
  * SACROILIAC, LUMBAR_L4_L5, LUMBAR_SPINE, THORACIC_SPINE, CERVICAL_SPINE, CRANIO_CERVICAL,
- * ATLANTO_AXIAL + SHOULDER/ELBOW/WRIST/FINGER_MCP + HIP/KNEE/ANKLE/MTP/TOE_IP.
+ * ATLANTO_AXIAL + STERNOCLAVICULAR/ACROMIOCLAVICULAR/SCAPULOTHORACIC + SHOULDER/ELBOW/WRIST +
+ * THUMB_CMC/THUMB_MCP/THUMB_IP + FINGER_MCP/FINGER_PIP/FINGER_DIP + HIP/KNEE/ANKLE/MTP/TOE_IP.
  */
 export const HMR_SUPPORTED_JOINTS: readonly string[] = Object.freeze([
   'SACROILIAC',
@@ -138,10 +191,18 @@ export const HMR_SUPPORTED_JOINTS: readonly string[] = Object.freeze([
   'CERVICAL_SPINE',
   'CRANIO_CERVICAL',
   'ATLANTO_AXIAL',
+  'STERNOCLAVICULAR',
+  'ACROMIOCLAVICULAR',
+  'SCAPULOTHORACIC',
   'SHOULDER',
   'ELBOW',
   'WRIST',
+  'THUMB_CMC',
+  'THUMB_MCP',
+  'THUMB_IP',
   'FINGER_MCP',
+  'FINGER_PIP',
+  'FINGER_DIP',
   'HIP',
   'KNEE',
   'ANKLE',
@@ -149,21 +210,13 @@ export const HMR_SUPPORTED_JOINTS: readonly string[] = Object.freeze([
   'TOE_IP',
 ]);
 
-/** Суставы каталога 35 (19 ID), которые ретаргет не анимирует (identity относительно родителя). */
+/** Суставы каталога 35 (11 ID), которые ретаргет не анимирует (identity относительно родителя). */
 export const HMR_UNSUPPORTED_JOINTS: readonly string[] = Object.freeze([
   'TEMPOROMANDIBULAR',
   'COSTOVERTEBRAL',
   'PUBIC_SYMPHYSIS',
-  'STERNOCLAVICULAR',
-  'ACROMIOCLAVICULAR',
-  'SCAPULOTHORACIC',
   'PROXIMAL_RADIOULNAR',
   'DISTAL_RADIOULNAR',
-  'THUMB_CMC',
-  'THUMB_MCP',
-  'THUMB_IP',
-  'FINGER_PIP',
-  'FINGER_DIP',
   'PATELLOFEMORAL',
   'PROXIMAL_TIBIOFIBULAR',
   'DISTAL_TIBIOFIBULAR',
@@ -177,21 +230,21 @@ const UNSUPPORTED_LIST = HMR_UNSUPPORTED_JOINTS.join(', ');
 
 /**
  * Честная пометка RU: приблизительность ретаргета и явный список поддержанных/неподдержанных суставов.
- * Числа сверены с каталогом: 22 aim-кости HMR, 16 из 35 ID суставов задают цели, 19 из 35 не поддержаны.
+ * Числа сверены с каталогом: 48 aim-костей HMR, 24 из 35 ID суставов задают цели, 11 из 35 не поддержаны.
  */
 export const HMR_RETARGET_NOTE_RU =
-  'Ретаргет приблизительный: 16 из 35 суставов каталога задают цели 22 aim-костей HMR ' +
-  `(осевая цепочка: SACROILIAC → 5 сегментов позвоночника → шея/голова; конечности: SHOULDER/ELBOW/WRIST/FINGER_MCP и HIP/KNEE/ANKLE/MTP/TOE_IP; целиком: ${SUPPORTED_LIST}; ` +
-  '5 сегментов позвоночника восстанавливаются вдоль осевой ломаной, кисть/стопа/пальцы упрощены). ' +
-  `19 из 35 суставов не поддержаны/упрощены (identity относительно родителя): ${UNSUPPORTED_LIST} — ключица, лопатка, рёбра, ВНЧС, лучелоктевые, пальцы кисти, предплюсна. ` +
+  'Ретаргет приблизительный: 24 из 35 суставов каталога задают цели 48 aim-костей HMR ' +
+  `(осевая цепочка: SACROILIAC → 5 сегментов позвоночника → шея/голова; пояс верхней конечности: STERNOCLAVICULAR/ACROMIOCLAVICULAR/SCAPULOTHORACIC; конечности: SHOULDER/ELBOW/WRIST/FINGER_MCP/FINGER_PIP/FINGER_DIP, THUMB_CMC/THUMB_MCP/THUMB_IP и HIP/KNEE/ANKLE/MTP/TOE_IP; целиком: ${SUPPORTED_LIST}; ` +
+  '5 сегментов позвоночника восстанавливаются вдоль осевой ломаной; пояс верхней конечности — по 1 aim-кости на girdle/acromion/scapula; все 4 пальца кисти идут по одной линии кадра FINGER_MCP→FINGER_PIP→FINGER_DIP (HMR rest чуть согнут и разведён — при нейтральном кадре выпрямляются), большой палец — THUMB_CMC→THUMB_MCP→THUMB_IP; третьи фаланги (*_03) наследуют *_02; кисть/стопа/носки упрощены). ' +
+  `11 из 35 суставов не поддержаны/упрощены (identity относительно родителя): ${UNSUPPORTED_LIST} — ВНЧС, рёбра, лонное сочленение, лучелоктевые (пронация/супинация), надколенник, межберцовые, подтаранный/предплюсна/предплюсне-плюсневые. ` +
   'Это не суставная точность; анатомическая справка, не диагноз.';
 
 /** Честная пометка EN (без кириллицы) — аналог HMR_RETARGET_NOTE_RU. */
 export const HMR_RETARGET_NOTE_EN =
-  'Retarget is approximate: 16 of the 35 catalog joints drive 22 HMR aim bones ' +
-  `(axial chain: SACROILIAC → 5 spine segments → neck/head; limbs: SHOULDER/ELBOW/WRIST/FINGER_MCP and HIP/KNEE/ANKLE/MTP/TOE_IP; full list: ${SUPPORTED_LIST}; ` +
-  '5 spine segments are resampled along the axial polyline, hand/foot/toes are simplified). ' +
-  `19 of the 35 joints are not supported / simplified (identity relative to parent): ${UNSUPPORTED_LIST} — clavicle, scapula, ribs, TMJ, radioulnar joints, hand fingers, midfoot. ` +
+  'Retarget is approximate: 24 of the 35 catalog joints drive 48 HMR aim bones ' +
+  `(axial chain: SACROILIAC → 5 spine segments → neck/head; shoulder girdle: STERNOCLAVICULAR/ACROMIOCLAVICULAR/SCAPULOTHORACIC; limbs: SHOULDER/ELBOW/WRIST/FINGER_MCP/FINGER_PIP/FINGER_DIP, THUMB_CMC/THUMB_MCP/THUMB_IP and HIP/KNEE/ANKLE/MTP/TOE_IP; full list: ${SUPPORTED_LIST}; ` +
+  '5 spine segments are resampled along the axial polyline; the shoulder girdle uses one aim bone each for girdle/acromion/scapula; all 4 fingers follow the single frame line FINGER_MCP→FINGER_PIP→FINGER_DIP (HMR rest is slightly flexed and spread, so they straighten at the neutral frame), the thumb uses THUMB_CMC→THUMB_MCP→THUMB_IP; third phalanges (*_03) inherit *_02; hand/foot/toes are simplified). ' +
+  `11 of the 35 joints are not supported / simplified (identity relative to parent): ${UNSUPPORTED_LIST} — TMJ, ribs, pubic symphysis, radioulnar joints (pronation/supination), patella, tibiofibular joints, subtalar/midfoot/tarsometatarsal. ` +
   'This is not joint-level accuracy; anatomical reference, not a diagnosis.';
 
 // ── Чистая векторная/кватернионная математика ────────────────────────────────
@@ -316,6 +369,31 @@ const REST_DIR_LIMB: Readonly<Record<'upper_arm' | 'forearm' | 'hand' | 'thigh' 
   foot: restDirection('foot_r', 'toes_r', [0, 0, 1]),
 };
 
+// Пояс верхней конечности HMR: girdle → acromion → scapula → upper_arm (по 1 aim-кости на сегмент).
+const REST_DIR_GIRDLE: Vec3Tuple = restDirection('girdle_r', 'acromion_r', [0, 1, 0]);
+const REST_DIR_ACROMION: Vec3Tuple = restDirection('acromion_r', 'scapula_r', [0, -1, 0]);
+const REST_DIR_SCAPULA: Vec3Tuple = restDirection('scapula_r', 'upper_arm_r', [0, -1, 0]);
+
+// Пальцы кисти HMR (правая сторона; для левой — mirrorX): *_01 → *_02 и *_02 → *_03.
+const FINGER_NAMES = ['index', 'middle', 'ring', 'little'] as const;
+
+const REST_DIR_FINGER_01: Readonly<Record<(typeof FINGER_NAMES)[number], Vec3Tuple>> = {
+  index: restDirection('index_01_r', 'index_02_r', [0, -1, 0]),
+  middle: restDirection('middle_01_r', 'middle_02_r', [0, -1, 0]),
+  ring: restDirection('ring_01_r', 'ring_02_r', [0, -1, 0]),
+  little: restDirection('little_01_r', 'little_02_r', [0, -1, 0]),
+};
+
+const REST_DIR_FINGER_02: Readonly<Record<(typeof FINGER_NAMES)[number], Vec3Tuple>> = {
+  index: restDirection('index_02_r', 'index_03_r', [0, -1, 0]),
+  middle: restDirection('middle_02_r', 'middle_03_r', [0, -1, 0]),
+  ring: restDirection('ring_02_r', 'ring_03_r', [0, -1, 0]),
+  little: restDirection('little_02_r', 'little_03_r', [0, -1, 0]),
+};
+
+const REST_DIR_THUMB_01: Vec3Tuple = restDirection('thumb_01_r', 'thumb_02_r', [0, -1, 0]);
+const REST_DIR_THUMB_02: Vec3Tuple = restDirection('thumb_02_r', 'thumb_03_r', [0, -1, 0]);
+
 /**
  * Rest-направление кости toes: у HMR нет дочернего узла у toes, а ступни в rest стоят на полу
  * с небольшим разворотом наружу (toes_r впереди и снаружи от foot_r). Берём горизонтальную проекцию
@@ -347,20 +425,52 @@ export const HMR_RETARGET_PARENT: Readonly<Record<string, string>> = Object.free
   head: 'neck_02',
   girdle_r: 'spine_05',
   shoulder_r: 'girdle_r',
+  clavicle_r: 'shoulder_r',
   acromion_r: 'shoulder_r',
   scapula_r: 'acromion_r',
   upper_arm_r: 'scapula_r',
   forearm_r: 'upper_arm_r',
   radius_r: 'forearm_r',
   hand_r: 'radius_r',
+  index_01_r: 'hand_r',
+  index_02_r: 'index_01_r',
+  index_03_r: 'index_02_r',
+  middle_01_r: 'hand_r',
+  middle_02_r: 'middle_01_r',
+  middle_03_r: 'middle_02_r',
+  ring_01_r: 'hand_r',
+  ring_02_r: 'ring_01_r',
+  ring_03_r: 'ring_02_r',
+  little_01_r: 'hand_r',
+  little_02_r: 'little_01_r',
+  little_03_r: 'little_02_r',
+  thumb_01_r: 'hand_r',
+  thumb_02_r: 'thumb_01_r',
+  thumb_03_r: 'thumb_02_r',
   girdle_l: 'spine_05',
   shoulder_l: 'girdle_l',
+  clavicle_l: 'shoulder_l',
   acromion_l: 'shoulder_l',
   scapula_l: 'acromion_l',
   upper_arm_l: 'scapula_l',
   forearm_l: 'upper_arm_l',
   radius_l: 'forearm_l',
   hand_l: 'radius_l',
+  index_01_l: 'hand_l',
+  index_02_l: 'index_01_l',
+  index_03_l: 'index_02_l',
+  middle_01_l: 'hand_l',
+  middle_02_l: 'middle_01_l',
+  middle_03_l: 'middle_02_l',
+  ring_01_l: 'hand_l',
+  ring_02_l: 'ring_01_l',
+  ring_03_l: 'ring_02_l',
+  little_01_l: 'hand_l',
+  little_02_l: 'little_01_l',
+  little_03_l: 'little_02_l',
+  thumb_01_l: 'hand_l',
+  thumb_02_l: 'thumb_01_l',
+  thumb_03_l: 'thumb_02_l',
   thigh_r: 'pelvis',
   shin_r: 'thigh_r',
   foot_r: 'shin_r',
@@ -590,7 +700,40 @@ export function retargetFullBodyFrameToHmr(
   // Голова наследует neck_02 (та же цель → локальный кватернион ≈ identity).
   applyAimBone('head', REST_DIR_NECK_02, upperNeckDir, quaternions, worldQ);
 
-  // Конечности (L/R): плечо/локоть/кисть и ТБС/колено/стопа/пальцы ног.
+  // Пояс верхней конечности (L/R): girdle → acromion → scapula, по 1 aim-кости на сегмент.
+  // Выполняется ДО upper_arm: мировая дельта upper_arm/forearm/hand не меняется, меняется только
+  // локальный кватернион upper_arm = inv(Δ_scapula) · Δ_upper_arm (наследование через scapula).
+  for (const side of ['LEFT', 'RIGHT'] as const) {
+    const suffix = side === 'LEFT' ? 'l' : 'r';
+    const mirror = side === 'LEFT' ? mirrorX : (v: Vec3Tuple): Vec3Tuple => v;
+    const sternoclavicular = pickPoint(store, 'STERNOCLAVICULAR', side);
+    const acromioclavicular = pickPoint(store, 'ACROMIOCLAVICULAR', side);
+    const scapulothoracic = pickPoint(store, 'SCAPULOTHORACIC', side);
+    const shoulder = pickPoint(store, 'SHOULDER', side);
+    applyAimBone(
+      `girdle_${suffix}`,
+      mirror(REST_DIR_GIRDLE),
+      dirBetween(sternoclavicular, acromioclavicular),
+      quaternions,
+      worldQ,
+    );
+    applyAimBone(
+      `acromion_${suffix}`,
+      mirror(REST_DIR_ACROMION),
+      dirBetween(acromioclavicular, scapulothoracic),
+      quaternions,
+      worldQ,
+    );
+    applyAimBone(
+      `scapula_${suffix}`,
+      mirror(REST_DIR_SCAPULA),
+      dirBetween(scapulothoracic, shoulder),
+      quaternions,
+      worldQ,
+    );
+  }
+
+  // Конечности (L/R): плечо/локоть/кисть, пальцы кисти и ТБС/колено/стопа/пальцы ног.
   for (const side of ['LEFT', 'RIGHT'] as const) {
     const suffix = side === 'LEFT' ? 'l' : 'r';
     const mirror = side === 'LEFT' ? mirrorX : (v: Vec3Tuple): Vec3Tuple => v;
@@ -608,6 +751,22 @@ export function retargetFullBodyFrameToHmr(
     );
     applyAimBone(`forearm_${suffix}`, mirror(REST_DIR_LIMB.forearm), dirBetween(elbow, wrist), quaternions, worldQ);
     applyAimBone(`hand_${suffix}`, mirror(REST_DIR_LIMB.hand), dirBetween(wrist, fingerMcp), quaternions, worldQ);
+
+    // Пальцы кисти: все 4 пальца идут по одной линии кадра (FINGER_MCP→FINGER_PIP→FINGER_DIP);
+    // большой палец — THUMB_CMC→THUMB_MCP→THUMB_IP. Третьи фаланги (*_03) не аимим (наследуют *_02).
+    const fingerPip = pickPoint(store, 'FINGER_PIP', side);
+    const fingerDip = pickPoint(store, 'FINGER_DIP', side);
+    const thumbCmc = pickPoint(store, 'THUMB_CMC', side);
+    const thumbMcp = pickPoint(store, 'THUMB_MCP', side);
+    const thumbIp = pickPoint(store, 'THUMB_IP', side);
+    const finger01Dir = dirBetween(fingerMcp, fingerPip);
+    const finger02Dir = dirBetween(fingerPip, fingerDip);
+    for (const finger of FINGER_NAMES) {
+      applyAimBone(`${finger}_01_${suffix}`, mirror(REST_DIR_FINGER_01[finger]), finger01Dir, quaternions, worldQ);
+      applyAimBone(`${finger}_02_${suffix}`, mirror(REST_DIR_FINGER_02[finger]), finger02Dir, quaternions, worldQ);
+    }
+    applyAimBone(`thumb_01_${suffix}`, mirror(REST_DIR_THUMB_01), dirBetween(thumbCmc, thumbMcp), quaternions, worldQ);
+    applyAimBone(`thumb_02_${suffix}`, mirror(REST_DIR_THUMB_02), dirBetween(thumbMcp, thumbIp), quaternions, worldQ);
 
     const hip = pickPoint(store, 'HIP', side);
     const knee = pickPoint(store, 'KNEE', side);

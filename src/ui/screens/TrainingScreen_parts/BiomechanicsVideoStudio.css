@@ -2242,3 +2242,332 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ── Повторы: чек-лист и тайминги (docs/2; дополнение к существующим карточкам; только .bv-rep-*) ── */
+
+.bv-rep-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bv-rep-identify {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--bv-muted);
+  overflow-wrap: anywhere;
+}
+
+.bv-rep-identify b {
+  color: var(--bv-text);
+}
+
+.bv-rep-select {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bv-rep-select-btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--bv-radius-sm);
+  border: 1px solid var(--bv-line-strong);
+  background: var(--bv-panel);
+  color: var(--bv-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.bv-rep-select-btn--active {
+  border-color: var(--bv-cyan);
+  background: var(--bv-cyan-soft);
+}
+
+.bv-rep-select-btn:focus-visible {
+  outline: 2px solid var(--bv-cyan);
+  outline-offset: 2px;
+}
+
+.bv-rep-average {
+  font-size: 11.5px;
+  color: var(--bv-muted);
+}
+
+.bv-rep-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bv-rep-current-rep {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--bv-text);
+}
+
+.bv-rep-score {
+  font-family: var(--bv-mono);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--bv-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.bv-rep-score--green {
+  color: var(--bv-green);
+}
+
+.bv-rep-score--yellow {
+  color: var(--bv-amber);
+}
+
+.bv-rep-score--red {
+  color: var(--bv-red);
+}
+
+.bv-rep-score--na {
+  color: var(--bv-muted);
+}
+
+.bv-rep-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--bv-line-strong);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--bv-muted);
+  background: var(--bv-panel-2);
+}
+
+.bv-rep-status--green,
+.bv-rep-status--yellow,
+.bv-rep-status--red {
+  background: var(--bv-panel-2);
+}
+
+.bv-rep-status--green {
+  border-color: var(--bv-green);
+  color: var(--bv-green);
+}
+
+.bv-rep-status--yellow {
+  border-color: var(--bv-amber);
+  color: var(--bv-amber);
+}
+
+.bv-rep-status--red {
+  border-color: var(--bv-red);
+  color: var(--bv-red);
+}
+
+.bv-rep-phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bv-rep-phase {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--bv-line);
+  background: var(--bv-panel-2);
+  color: var(--bv-muted);
+  font-size: 11px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.bv-rep-phase--pull {
+  border-color: var(--bv-cyan);
+  color: var(--bv-cyan);
+}
+
+.bv-rep-phase--lower {
+  border-color: var(--bv-amber);
+  color: var(--bv-amber);
+}
+
+.bv-rep-phase--squeeze {
+  border-color: var(--bv-green);
+  color: var(--bv-green);
+}
+
+.bv-rep-timings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.bv-rep-timing {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: var(--bv-radius-sm);
+  border: 1px solid var(--bv-line);
+  background: var(--bv-panel-2);
+}
+
+.bv-rep-timing span {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--bv-muted);
+  overflow-wrap: anywhere;
+}
+
+.bv-rep-timing b {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--bv-text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.bv-rep-cue {
+  padding: 7px 9px;
+  border-radius: var(--bv-radius-sm);
+  border: 1px solid var(--bv-amber);
+  background: var(--bv-amber-soft);
+  color: var(--bv-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.bv-rep-noprofile {
+  padding: 8px 10px;
+  border-radius: var(--bv-radius-sm);
+  border: 1px dashed var(--bv-line-strong);
+  color: var(--bv-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.bv-rep-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bv-rep-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-left: 3px solid var(--bv-line-strong);
+  border-radius: 6px;
+  background: var(--bv-panel-2);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.bv-rep-check--pass {
+  border-left-color: var(--bv-green);
+}
+
+.bv-rep-check--fail {
+  border-left-color: var(--bv-red);
+}
+
+.bv-rep-check--na {
+  border-left-color: var(--bv-dim);
+}
+
+.bv-rep-check-label {
+  font-weight: 700;
+  color: var(--bv-text);
+  overflow-wrap: anywhere;
+}
+
+.bv-rep-check-fact {
+  color: var(--bv-muted);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.bv-rep-check-status {
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--bv-muted);
+}
+
+.bv-rep-check-status--pass {
+  color: var(--bv-green);
+}
+
+.bv-rep-check-status--fail {
+  color: var(--bv-red);
+}
+
+.bv-rep-check-status--na {
+  color: var(--bv-dim);
+}
+
+.bv-rep-main-error {
+  padding: 7px 9px;
+  border-radius: var(--bv-radius-sm);
+  border: 1px solid var(--bv-red);
+  background: var(--bv-red-soft);
+  color: var(--bv-text);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.bv-rep-note {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--bv-muted);
+  overflow-wrap: anywhere;
+}
+
+.bv-rep-hud-row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bv-rep-hud-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--bv-line-strong);
+  background: var(--bv-panel-2);
+  color: var(--bv-text);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 719px) {
+  .bv-rep-check {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+
+  .bv-rep-check-status {
+    white-space: normal;
+  }
+
+  .bv-rep-timings {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+}

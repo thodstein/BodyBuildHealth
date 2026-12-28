@@ -408,6 +408,31 @@ anchorTMs, exerciseSlug, result })` → сохранить в сессии (`edi
   `nameRu`) и JSON-экспорт `biomechanics.whatif.v1` остаются RU by design; неизвестные строки → RU-fallback.
 - Тесты: `biomechanics-video-whatif.test.tsx` (9) + `biomechanics-video-whatif-en.test.tsx` (6).
 
+## Итерация 17: What-If не менялся, слой повторов — рядом (дополнение)
+
+- В итерации 17 редактор What-If (`BiomechanicsVideoWhatIfPanel.tsx`, движок `video-whatif.ts`,
+  `MuscleDeltaList`, `ErrorDiff`, замкнутая цепь `closedChainIk`/Two-Bone IK, ручная правка
+  `applyManualCorrectionWithFrames`) **НЕ менялся**; `export.ts`, `store.ts`, `vbt.ts`, `scoring.ts`,
+  `cv-bar-tracker.ts`, `BiomechanicsI18n.ts`, `docs/2/*` — тоже. Существующие блоки (вердикт, дефекты,
+  Safe Zone, полное тело, VBT-метрики, `.bv-act-list`, `whatif-*` ghost/хэндлы/`MuscleDeltaList`/`ErrorDiff`,
+  ручная правка, Heatmap/пучки Motion Studio, 10 секций LabHub, оверлей/burn-in по умолчанию) — без
+  изменений логики/строк/testid.
+- **Правка локтей/суставов в видео по-прежнему пересчитывает нагрузку/мышцы существующим механизмом**
+  (как до итерации 17): пользователь меняет положение локтя в видео → моменты/распределение по мышцам
+  пересчитываются через What-If/closed-chain IK или ручную правку; существующая таблица дельт мышц/нагрузки
+  остаётся источником истины для «где грузятся мышцы».
+- Новый слой `identification`/`repAnalysis` (`cv-rep-analysis.ts`, `video-analysis-profiles.json`,
+  адаптация `docs/2/biomechanics-video-analysis-spec.md`) — **read-only производный от текущего `result`**:
+  пересчитывается после `applyManualCorrectionWithFrames` из обновлённых `frames`/`vbt` (углы локтя
+  внизу/вверху, корпус, тайминги), не заменяя и не дублируя расчёт нагрузки мышц. What-If-превью **не
+  мутирует `result`**. Карточка `biomech-rep-analysis` (`RepAnalysisCard`) добавляется **рядом** с
+  существующими (в табе «Оценка» после VBT-брифа, ничего не скрывает/не заменяет); пороги чек-листа
+  иллюстративны (не норматив/не диагноз), T-Bar Row — профиль видеоанализа, не 33-е упражнение каталога.
+- Честные границы docs/2-дополнения прежние: стек TS/React/Capacitor/WASM (без Kotlin/Flutter/Rust/ONNX/SQLite),
+  `DIAGONAL`/`SIDE_FRONT` → `cameraAngle: 'unknown'`, `hipsDisplacementCm` только при видимых ТБС (иначе `na`),
+  последний повтор `squeezeMs` — `na`, реальное видео/устройство/60 FPS не проверялись; `showNumbers` в
+  `BiomechanicsVideoOverlay.ts` по умолчанию false (прежний вывод байт-в-байт).
+
 ## Честные границы и частые ошибки
 
 - **2D-модель, не 3D-моушен-кэпчур:** `elbowFlareDeg`/`kneeValgusDeg`/`heelLiftCm` — модельные
@@ -428,8 +453,9 @@ anchorTMs, exerciseSlug, result })` → сохранить в сессии (`edi
 
 ```bash
 npm run type-check                 # tsgo --noEmit (fallback: type-check:tsc)
-npm run test:biomechanics          # Vitest: движок + UI (включая video-whatif.test.ts после добавления)
-npm run verify:biomechanics        # he-verify biomechanics: 0 Python, без TODO/FIXME/NotImplementedError/Math.random
+npm run test:biomechanics          # 33 файла / 640 тестов (движок 16/351 + UI 17/289); includes video-whatif.test.ts (39) + biomechanics-video-whatif.test.tsx (9) + biomechanics-video-whatif-en.test.tsx (6)
+npm run test:biomechanics:coverage # итерация 17: движок 89.04% (замер до WS-D: 15/331 и 32/606) statements/lines; полный набор 87.78% (branches/functions <85%)
+npm run verify:biomechanics        # he-verify biomechanics: 67 prod-файлов, 0 Python, без TODO/FIXME/NotImplementedError/Math.random (video-whatif.ts не менялся)
 npm run verify:apk-design          # при UI/APK-правках (Rust CLI)
 npx prettier --check <изменённые файлы>
 git diff --check

@@ -5,6 +5,7 @@
   "titleRu": "Становая тяга штанги классическая (Conventional Deadlift) — полная кинематическая цепь",
   "titleEn": "Conventional barbell deadlift — full-body kinetic chain",
   "sourceText": "Классическая становая тяга со штангой: старт в наклоне с хватом за гриф на полу, отрыв штанги от пола разгибанием ног, проводка грифа вдоль голеней и бёдер разгибанием таза и коленей, локаут с выпрямленным корпусом, контролируемое опускание штанги обратно на пол; спина, лопатки и хват стабилизируются, мышцы только тянут.",
+  "sourceTextEn": "Conventional barbell deadlift: start hinged over the bar with a grip on the floor, break the bar off the floor by extending the legs, pull the bar along the shins and thighs by extending the hips and knees, lockout with an upright trunk, controlled lowering of the bar back to the floor; the back, scapulae and grip stabilize, muscles only pull.",
   "status": "example",
   "modelScope": "FULL_BODY",
   "bodyCoverage": ["head_neck", "trunk", "pelvis", "shoulder_girdle", "upper_limb", "hand", "lower_limb", "foot"],
@@ -14,12 +15,22 @@
   "durationSec": 4.5,
   "pullOnly": true,
   "phases": [
-    { "id": "setup", "labelRu": "Старт: штанга на полу у голеней", "phasePct": 0 },
-    { "id": "break", "labelRu": "Отрыв штанги от пола", "phasePct": 18 },
-    { "id": "pull", "labelRu": "Проводка по ногам", "phasePct": 52 },
-    { "id": "lockout", "labelRu": "Локаут", "phasePct": 76 },
-    { "id": "lower", "labelRu": "Опускание под контролем", "phasePct": 92 },
-    { "id": "return", "labelRu": "Возврат к старту (штанга на полу)", "phasePct": 100 }
+    {
+      "id": "setup",
+      "labelRu": "Старт: штанга на полу у голеней",
+      "labelEn": "Setup: bar on the floor by the shins",
+      "phasePct": 0
+    },
+    { "id": "break", "labelRu": "Отрыв штанги от пола", "labelEn": "Break the bar off the floor", "phasePct": 18 },
+    { "id": "pull", "labelRu": "Проводка по ногам", "labelEn": "Pulling along the legs", "phasePct": 52 },
+    { "id": "lockout", "labelRu": "Локаут", "labelEn": "Lockout", "phasePct": 76 },
+    { "id": "lower", "labelRu": "Опускание под контролем", "labelEn": "Controlled lowering", "phasePct": 92 },
+    {
+      "id": "return",
+      "labelRu": "Возврат к старту (штанга на полу)",
+      "labelEn": "Return to start (bar on the floor)",
+      "phasePct": 100
+    }
   ],
   "timeline": {
     "durationSec": 4.5,
@@ -707,10 +718,21 @@
     "Фазы 0–52% — старт, отрыв и проводка, 52–76% — локаут, 76–100% — опускание и возврат к старту; кривые заданы иллюстративными ключами в процентах фазы. Мышцы только тянут (PULL, tensionSign NONNEGATIVE): ни одна мышца не толкает, штанга поднимается за счёт разгибания ног/таза при внешней нагрузке.",
     "Спека покрывает все 8 регионов тела (голова/шея, корпус, таз, плечевой пояс, верхняя конечность, кисть, нижняя конечность, стопа), включая стабилизацию шеи, лопаток, кисти и стопы."
   ],
+  "assumptionsEn": [
+    "Joint angles are an illustrative biomechanical model to demonstrate the deadlift phases, not a measurement, not a physiological norm and not a technique standard; minDeg/maxDeg are model bounds for the validator, not clinical ROM norms.",
+    "The model is sagittal (primary plane SAGITTAL) and simplified: bar trajectory along the shins, actual barbell load (external weight, forces/dynamometer) and mixed grip are not modeled; tensionNorm/activationNorm are a dimensionless 0..1 model estimate, not Newtons and not physiological force.",
+    "Phases 0–52% — setup, break and pull, 52–76% — lockout, 76–100% — lowering and return to start; curves are set by illustrative keys in phase percent. Muscles only pull (PULL, tensionSign NONNEGATIVE): no muscle pushes, the bar rises through leg/pelvis extension against external load.",
+    "The spec covers all 8 body regions (head/neck, trunk, pelvis, shoulder girdle, upper limb, hand, lower limb, foot), including stabilization of the neck, scapulae, hand and foot."
+  ],
   "limitations": [
     "Текущее физическое ядро поддерживает 7 legacy-суставов (ANKLE, KNEE, HIP, LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST) и их основные DOF; THORACIC_SPINE, CERVICAL_SPINE, SACROILIAC, SCAPULOTHORACIC, FINGER_MCP, FINGER_PIP, MTP и SUBTALAR объявлены как engineExtensions — для них доступна кинематико-нормированная модель полного тела, а не полная обратная динамика.",
     "Полный 3D-перенос сил, контактная задача стопа–пол, отрыв штанги от пола и её изгиб не моделируются; 2D-проекция сагиттальной плоскости — приближение.",
     "Спека не является инструкцией по технике, тренировочным нормативом или медицинской рекомендацией; при боли или травме — обращение к специалисту. Незаявленные мышцы и DOF (например, тонкая настройка кисти/стопы) требуют отдельного расширения каталога и проверяемых источников."
+  ],
+  "limitationsEn": [
+    "The current physics core supports 7 legacy joints (ANKLE, KNEE, HIP, LUMBAR_L4_L5, SHOULDER, ELBOW, WRIST) and their primary DOFs; THORACIC_SPINE, CERVICAL_SPINE, SACROILIAC, SCAPULOTHORACIC, FINGER_MCP, FINGER_PIP, MTP and SUBTALAR are declared as engineExtensions — for them a kinematic-normalized full-body model is available, not full inverse dynamics.",
+    "Full 3D force transfer, the foot–ground contact problem, breaking the bar off the floor and its bending are not modeled; the 2D sagittal projection is an approximation.",
+    "The spec is not a technique instruction, training standard or medical recommendation; if there is pain or injury, consult a specialist. Undeclared muscles and DOFs (e.g. fine hand/foot tuning) require a separate catalog extension and verifiable sources."
   ],
   "viewer": {
     "cameraPresets": ["SAGITTAL_LEFT", "FRONTAL", "THREE_QUARTER", "POSTERIOR"],

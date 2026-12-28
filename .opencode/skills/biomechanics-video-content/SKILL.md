@@ -174,6 +174,7 @@ npx prettier --check <изменённые файлы>
 git diff --check
 ```
 
+- **Итерация 17 (28.12.2026):** контент-медиа/ассеты не менялись; изменения биомеханики — HMR-ретаргет пальцы/пояс (48 aim-костей, 24/35, 11 не поддержаны), ROM 44/65, EN видео-студии (`biomechanics-cv-en.ts`) и Motion Studio (`biomechanics-motion-en.ts`), адаптация docs/2 — дополнение (профили, `cv-rep-analysis.ts`, карточка повторов, HUD, `showNumbers`; T-Bar Row — профиль видеоанализа, не 33-е упражнение каталога; What-If/нагрузка/мышцы сохранены), coverage (`test:biomechanics:coverage` — 89.04% (замер до WS-D: 15/331 и 32/606)/87.78% statements/lines; branches/functions <85%). Набор `test:biomechanics` — 33 файла / 640 тестов (16/351 + 17/289), guard 67 prod-файлов.
 - Ручной/визуальный QA: fallback, lazy IO, reduced-motion, логотипы clip, вес `public/exercise-media`.
 - Ревью-чеклист: [ ] у каждого файла источник/статус/атрибуция/sha256; [ ] нет внешних URL в UI-данных;
   [ ] brick/talktofit без watermark 720×720; [ ] clip 480p+ с сохранёнными логотипами/подписью и

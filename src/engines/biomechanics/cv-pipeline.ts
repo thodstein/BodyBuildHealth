@@ -63,6 +63,7 @@ import type {
   Vec2,
 } from './types';
 import { analyzeVbt, estimateOneRmFromVelocity, type LvpPoint, type VbtRep, type VbtSummary } from './vbt';
+import { analyzeReps, identifyVideoContext, type RepSetAnalysis, type VideoIdentification } from './cv-rep-analysis';
 
 export interface CvFrameInput {
   /** Аппаратный PTS кадра, мс. */
@@ -190,6 +191,9 @@ export interface CvTelemetryFrame {
   };
   /** Описательные метрики полного тела по 2D-точкам MediaPipe на кадре (без порогов/вердикта). */
   fullBodyMetrics?: CvFullBodyMetrics;
+  /** Середина таза (mid-hip) в см от середины стопы/пола — для смещения таза в чек-листе повторов (нет видимых ТБС → нет поля). */
+  hipXCm?: number;
+  hipYCm?: number;
 }
 
 export interface CvAnalysisResult {
@@ -225,6 +229,10 @@ export interface CvAnalysisResult {
   safeZone?: SafeZoneEvaluation;
   /** Описательные метрики полного тела за сет (среднее/максимум модуля; без порогов и вердикта). */
   fullBodyMetrics: CvFullBodySummary;
+  /** IDENTIFY-этап (docs/2): exercise_id, camera_angle, anchor_point (аддитивно; не влияет на прежние поля). */
+  identification?: VideoIdentification;
+  /** Повторы по 4-фазной модели (stretch/pull/squeeze/lower) + тайминги + чек-лист профиля (аддитивно). */
+  repAnalysis?: RepSetAnalysis;
 }
 
 export interface CvTelemetryRow {
@@ -1161,6 +1169,14 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
     const pHeel = pm(heelIdx);
     const pToe = pm(toeIdx);
     const midHip = { x: (pm(23).x + pm(24).x) / 2, y: (pm(23).y + pm(24).y) / 2 };
+    const hipsVisible =
+      !!lm &&
+      lm.length >= 33 &&
+      !occludedFrames[i] &&
+      (lm[23]?.visibility ?? 0) >= 0.5 &&
+      (lm[24]?.visibility ?? 0) >= 0.5;
+    const midHipXCm = hipsVisible ? round1(midHip.x * 100) : undefined;
+    const midHipYCm = hipsVisible ? round1(midHip.y * 100) : undefined;
     const midShoulder = { x: (pm(11).x + pm(12).x) / 2, y: (pm(11).y + pm(12).y) / 2 };
     const pLumbar = {
       x: midHip.x + (midShoulder.x - midHip.x) * 0.58,
@@ -1499,6 +1515,7 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
       manualEdited: manualApplied[i],
       retarget,
       fullBodyMetrics: fullBodyFrameMetrics,
+      ...(midHipXCm !== undefined && midHipYCm !== undefined ? { hipXCm: midHipXCm, hipYCm: midHipYCm } : {}),
     });
     // Сохраняем кэши предыдущих точек/скоростей/углов.
     prevPointsCache = {
@@ -1741,6 +1758,22 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
     }
   }
 
+  // IDENTIFY + FIND THE REPS/SCORE/COACH (docs/2, адаптация): производные от итоговых VBT/кадров
+  // (включая ручную правку кадра — applyManualCorrectionWithFrames пересчитывает весь анализ заново).
+  const identification = identifyVideoContext({
+    exerciseSlug: exercise.slug,
+    planeView,
+    cameraAzimuthDeg,
+  });
+  const repAnalysis = analyzeReps({
+    vbt,
+    frames: telemetry,
+    profileId: exercise.slug,
+    exerciseSlug: exercise.slug,
+    planeView,
+    cameraAzimuthDeg,
+  });
+
   return {
     frames: telemetry,
     vbt,
@@ -1775,6 +1808,8 @@ export function analyzeVideoSamples(framesRaw: CvFrameInput[], opts: CvAnalysisO
     oneRmEstimateMethod: estimates.method,
     safeZone,
     fullBodyMetrics: summarizeCvFullBodyMetrics(telemetry.map((fr) => fr.fullBodyMetrics)),
+    identification,
+    repAnalysis,
   };
 }
 

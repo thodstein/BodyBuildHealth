@@ -85,6 +85,7 @@ src/workers/*.worker.ts
 vite.log
 ts-error.txt
 tmp_coverage.txt
+coverage/
 tz_*.txt
 vite-*.txt
 vitest-*.txt

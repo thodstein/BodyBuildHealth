@@ -1,0 +1,289 @@
+{
+  "schemaVersion": 1,
+  "note": "Профили видеоанализа повторов (фазы, опорные точки, чек-листы). Пороги T-Bar Row — иллюстративные значения из референс-спеки docs/2 (скрининговые эвристики, не норматив и не медицинская рекомендация); меняются здесь без перекомпиляции.",
+  "profiles": {
+    "t_bar_row": {
+      "id": "t_bar_row",
+      "titleRu": "Тяга Т-грифа (T-Bar Row)",
+      "titleEn": "T-Bar Row",
+      "anchor": {
+        "primary": "handle",
+        "reference": "hip",
+        "labelRu": "рукоять относительно таза",
+        "labelEn": "handle vs hip"
+      },
+      "cameraViews": ["side_view", "front_view", "back_view"],
+      "phaseMode": "row",
+      "illustrativeThresholds": true,
+      "noteRu": "Пороги T-Bar Row — иллюстративные значения референс-профиля (docs/2): скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "T-Bar Row thresholds are illustrative values of the reference profile (docs/2): screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "elbowBottomDeg",
+          "labelRu": "Полное растяжение внизу",
+          "labelEn": "Full stretch at the bottom",
+          "metric": "elbowBottomDeg",
+          "op": ">=",
+          "value": 145,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Глубже в нижней точке",
+          "actionEn": "Reach deeper at the bottom"
+        },
+        {
+          "id": "elbowTopDeg",
+          "labelRu": "Сгибание локтя в пике",
+          "labelEn": "Elbow bent at the top",
+          "metric": "elbowTopDeg",
+          "op": "<=",
+          "value": 85,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Тяните выше",
+          "actionEn": "Pull higher"
+        },
+        {
+          "id": "handleTravelCm",
+          "labelRu": "Амплитуда рукояти",
+          "labelEn": "Handle travel",
+          "metric": "handleTravelCm",
+          "op": ">=",
+          "value": 20,
+          "unit": "cm",
+          "weight": 1,
+          "actionRu": "Полная амплитуда",
+          "actionEn": "Use full range"
+        },
+        {
+          "id": "torsoDeviationDeg",
+          "labelRu": "Корпус неподвижен",
+          "labelEn": "Torso still",
+          "metric": "torsoDeviationDeg",
+          "op": "<=",
+          "value": 8,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Держите корпус неподвижно",
+          "actionEn": "Keep torso still"
+        },
+        {
+          "id": "hipsDisplacementCm",
+          "labelRu": "Таз неподвижен",
+          "labelEn": "Hips still",
+          "metric": "hipsDisplacementCm",
+          "op": "<=",
+          "value": 5,
+          "unit": "cm",
+          "weight": 1,
+          "actionRu": "Держите таз неподвижно",
+          "actionEn": "Keep hips still"
+        },
+        {
+          "id": "pullTimeMs",
+          "labelRu": "Время подъёма",
+          "labelEn": "Pull time",
+          "metric": "pullTimeMs",
+          "op": "between",
+          "min": 500,
+          "max": 2500,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Контролируйте подъём",
+          "actionEn": "Control the pull",
+          "actionLowRu": "Контролируйте подъём",
+          "actionLowEn": "Control the pull",
+          "actionHighRu": "Поднимайте решительнее",
+          "actionHighEn": "Pull more decisively"
+        },
+        {
+          "id": "squeezeMs",
+          "labelRu": "Фиксация вверху",
+          "labelEn": "Squeeze at the top",
+          "metric": "squeezeMs",
+          "op": ">=",
+          "value": 250,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Фиксация вверху",
+          "actionEn": "Squeeze at the top"
+        },
+        {
+          "id": "loweringMs",
+          "labelRu": "Время опускания",
+          "labelEn": "Lowering time",
+          "metric": "loweringMs",
+          "op": "between",
+          "min": 1500,
+          "max": 2000,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Опускайте медленнее",
+          "actionEn": "Lower slower",
+          "actionLowRu": "Опускайте медленнее",
+          "actionLowEn": "Lower slower",
+          "actionHighRu": "Контролируйте опускание",
+          "actionHighEn": "Control lowering"
+        }
+      ]
+    },
+    "barbell_row_bent_over": {
+      "id": "barbell_row_bent_over",
+      "titleRu": "Тяга штанги в наклоне (аппроксимация T-Bar Row)",
+      "titleEn": "Bent-over barbell row (row-profile approximation)",
+      "anchor": {
+        "primary": "handle",
+        "reference": "hip",
+        "labelRu": "рукоять относительно таза",
+        "labelEn": "handle vs hip"
+      },
+      "cameraViews": ["side_view", "front_view", "back_view"],
+      "phaseMode": "row",
+      "illustrativeThresholds": true,
+      "noteRu": "Аппроксимация row-профиля T-Bar Row: пороги иллюстративны — скрининговые эвристики, не норматив и не медицинская рекомендация.",
+      "noteEn": "Approximation of the T-Bar Row row-profile: thresholds are illustrative — screening heuristics, not a standard and not medical advice.",
+      "rules": [
+        {
+          "id": "elbowBottomDeg",
+          "labelRu": "Полное растяжение внизу",
+          "labelEn": "Full stretch at the bottom",
+          "metric": "elbowBottomDeg",
+          "op": ">=",
+          "value": 145,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Глубже в нижней точке",
+          "actionEn": "Reach deeper at the bottom"
+        },
+        {
+          "id": "elbowTopDeg",
+          "labelRu": "Сгибание локтя в пике",
+          "labelEn": "Elbow bent at the top",
+          "metric": "elbowTopDeg",
+          "op": "<=",
+          "value": 85,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Тяните выше",
+          "actionEn": "Pull higher"
+        },
+        {
+          "id": "handleTravelCm",
+          "labelRu": "Амплитуда рукояти",
+          "labelEn": "Handle travel",
+          "metric": "handleTravelCm",
+          "op": ">=",
+          "value": 20,
+          "unit": "cm",
+          "weight": 1,
+          "actionRu": "Полная амплитуда",
+          "actionEn": "Use full range"
+        },
+        {
+          "id": "torsoDeviationDeg",
+          "labelRu": "Корпус неподвижен",
+          "labelEn": "Torso still",
+          "metric": "torsoDeviationDeg",
+          "op": "<=",
+          "value": 8,
+          "unit": "deg",
+          "weight": 1,
+          "actionRu": "Держите корпус неподвижно",
+          "actionEn": "Keep torso still"
+        },
+        {
+          "id": "hipsDisplacementCm",
+          "labelRu": "Таз неподвижен",
+          "labelEn": "Hips still",
+          "metric": "hipsDisplacementCm",
+          "op": "<=",
+          "value": 5,
+          "unit": "cm",
+          "weight": 1,
+          "actionRu": "Держите таз неподвижно",
+          "actionEn": "Keep hips still"
+        },
+        {
+          "id": "pullTimeMs",
+          "labelRu": "Время подъёма",
+          "labelEn": "Pull time",
+          "metric": "pullTimeMs",
+          "op": "between",
+          "min": 500,
+          "max": 2500,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Контролируйте подъём",
+          "actionEn": "Control the pull",
+          "actionLowRu": "Контролируйте подъём",
+          "actionLowEn": "Control the pull",
+          "actionHighRu": "Поднимайте решительнее",
+          "actionHighEn": "Pull more decisively"
+        },
+        {
+          "id": "squeezeMs",
+          "labelRu": "Фиксация вверху",
+          "labelEn": "Squeeze at the top",
+          "metric": "squeezeMs",
+          "op": ">=",
+          "value": 250,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Фиксация вверху",
+          "actionEn": "Squeeze at the top"
+        },
+        {
+          "id": "loweringMs",
+          "labelRu": "Время опускания",
+          "labelEn": "Lowering time",
+          "metric": "loweringMs",
+          "op": "between",
+          "min": 1500,
+          "max": 2000,
+          "unit": "ms",
+          "weight": 1,
+          "actionRu": "Опускайте медленнее",
+          "actionEn": "Lower slower",
+          "actionLowRu": "Опускайте медленнее",
+          "actionLowEn": "Lower slower",
+          "actionHighRu": "Контролируйте опускание",
+          "actionHighEn": "Control lowering"
+        }
+      ]
+    },
+    "barbell_back_squat_high_bar": {
+      "id": "barbell_back_squat_high_bar",
+      "titleRu": "Присед со штангой (High-Bar)",
+      "titleEn": "Back squat (high-bar)",
+      "anchor": {
+        "primary": "hip",
+        "reference": "mid_foot",
+        "labelRu": "таз относительно середины стопы",
+        "labelEn": "hip vs mid-foot"
+      },
+      "cameraViews": ["side_view", "front_view"],
+      "phaseMode": "squat",
+      "illustrativeThresholds": true,
+      "noteRu": "Профиль приседа задаёт опорные точки и фазы; правил чек-листа пока нет — пороги не выдумываются.",
+      "noteEn": "The squat profile defines anchor points and phases; there are no checklist rules yet — thresholds are not invented.",
+      "rules": []
+    },
+    "barbell_deadlift_conventional": {
+      "id": "barbell_deadlift_conventional",
+      "aliases": ["conventional_deadlift"],
+      "titleRu": "Становая тяга (классическая)",
+      "titleEn": "Conventional deadlift",
+      "anchor": {
+        "primary": "hip",
+        "reference": "mid_foot",
+        "labelRu": "таз относительно середины стопы",
+        "labelEn": "hip vs mid-foot"
+      },
+      "cameraViews": ["side_view"],
+      "phaseMode": "hinge",
+      "illustrativeThresholds": true,
+      "noteRu": "Профиль становой тяги задаёт опорные точки и фазы; правил чек-листа пока нет — пороги не выдумываются.",
+      "noteEn": "The deadlift profile defines anchor points and phases; there are no checklist rules yet — thresholds are not invented.",
+      "rules": []
+    }
+  }
+}

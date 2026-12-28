@@ -167,8 +167,12 @@ description: 'Оценка техники 0–100 и её компоненты/�
   требований «только спереди»).
 - RU/EN (итерация 16): дефекты/вердикт/Safe Zone переводятся в UI через `biomechanics-labhub-en.ts`
   (`translateCoachVerdict`/`translateDefectMessage`/`translateDefectCue`/`translateSafeZone`); движковые RU-поля
-  `scoring.ts`/`safe-zone.ts` не менялись. ROM-справочник 35/65 DOF (20 источников) — только ориентир, в скоринг не
+  `scoring.ts`/`safe-zone.ts` не менялись. ROM-справочник 44/65 DOF (26 суставов, 85 направлений, 27 источников; итерация 17) — только ориентир, в скоринг не
   подключён; `MUSCLE_SPECIFIC_TENSION_N_PER_CM2 = 30` — provenance-комментарий (Erskine 2009 30±5; разброс 15–61).
+  **Итерация 17:** `scoring.ts`/`safe-zone.ts`/`vbt.ts` не менялись; чек-лист повторов видео (`cv-rep-analysis.ts`,
+  `video-analysis-profiles.json`) — иллюстративные пороги профиля, шкала green/yellow/red относительная, не норматив и
+  не входит в скоринг/Safe Zone; карточка `biomech-rep-analysis` добавляется рядом с существующими; What-If/`MuscleDeltaList`
+  и правка локтей/суставов не менялись (пересчёт нагрузки/мышц существующим механизмом; `repAnalysis` — read-only производный).
 - Не выдавай `passed: true` за допуск к тренировкам/реабилитации, не назначай лечение, дозировки и сроки; при
   боли, травме, красных флагах — остановись и направь к врачу/специалисту (`aas-medicine`, `biomechanics-safety-medical`).
   Модельные силы/моменты/активации — оценки модели, не измерение пациента. При правках — не коммить/не пушить без просьбы.
@@ -177,8 +181,9 @@ description: 'Оценка техники 0–100 и её компоненты/�
 
 ```bash
 npm run type-check
-npm run test:biomechanics        # 32 файла, 606 тестов (движок 15/331 + UI 17/275; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606)
-npm run verify:biomechanics      # guard R1/R3/R5, каталог/GLB
+npm run test:biomechanics        # 33 файла, 640 тестов (движок 16/351 + UI 17/289; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606 → 33/640)
+npm run test:biomechanics:coverage # итерация 17: движок 89.04% (замер до WS-D: 15/331 и 32/606) statements/lines; полный набор 87.78% (branches/functions <85%)
+npm run verify:biomechanics      # guard R1/R3/R5, каталог/GLB, 67 prod-файлов + HQ + HMR
 npm run build:biomechanics-assets # при изменении exercises.json/генератора
 npm run verify:apk-design && npm run build # при правках UI
 npx prettier --check <изменённые файлы> && git diff --check

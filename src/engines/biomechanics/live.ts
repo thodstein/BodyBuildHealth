@@ -143,10 +143,12 @@ export function depthFeedbackCue(
 /**
  * Озвучка очереди реплик: в APK — через нативный мост HeSpeech (speechSynthesis в WebView
  * часто отсутствует/молчит), в браузере — Web Speech API как fallback.
+ * `opts.lang` — язык озвучки (по умолчанию `ru-RU` — прежнее поведение).
  */
-export function speakCueQueue(texts: string[]): boolean {
+export function speakCueQueue(texts: string[], opts?: { lang?: string }): boolean {
   const list = texts.map((t) => String(t ?? '').trim()).filter(Boolean);
   if (!list.length) return false;
+  const lang = opts?.lang ?? 'ru-RU';
   const speakWeb = (): boolean => {
     try {
       if (
@@ -157,7 +159,7 @@ export function speakCueQueue(texts: string[]): boolean {
         return false;
       for (const text of list) {
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'ru-RU';
+        u.lang = lang;
         u.rate = 1.05;
         window.speechSynthesis.speak(u);
       }
@@ -168,7 +170,7 @@ export function speakCueQueue(texts: string[]): boolean {
   };
   try {
     // Намеренно не блокируем live-цикл: NPU/аудио-очередь асинхронна; при отказе натива — web-fallback.
-    void nativeSpeak(list.join('. '), { lang: 'ru-RU', rate: 1.05 })
+    void nativeSpeak(list.join('. '), { lang, rate: 1.05 })
       .then((ok) => {
         if (!ok) speakWeb();
       })
