@@ -12,7 +12,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import type { ArmProgramEntry } from '../../../engines/arm/arm-program-library';
-import { useLocale } from '../../../data/interactions-labels';
+import { armPick, useArmLang } from '../../../data/arm-i18n';
 import { ArmProgramLibraryPicker } from './ArmProgramLibraryPicker';
 
 const FOCUSABLE_SELECTOR =
@@ -29,8 +29,8 @@ export const ArmProgramLibraryScreen: React.FC<{
   onPick?: (entry: ArmProgramEntry) => void;
   onPickBuild?: (entry: ArmProgramEntry) => void;
 }> = ({ open, onClose, onPick, onPickBuild }) => {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const titleId = React.useId();
   const dialogRef = React.useRef<HTMLDivElement>(null);
   const closeRef = React.useRef<HTMLButtonElement>(null);

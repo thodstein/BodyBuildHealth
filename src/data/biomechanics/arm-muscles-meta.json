@@ -3,9 +3,16 @@
   "source": "BodyParts3D 4.0 (The Database Center for Life Science, CC BY 4.0)",
   "unit": "metres",
   "upAxis": "Y",
+  "fileBytes": 2394092,
   "meshCount": 120,
   "triangles": 400706,
   "vertices": 291644,
+  "compression": {
+    "extensions": ["EXT_meshopt_compression", "KHR_mesh_quantization"],
+    "positions": "EXPONENTIAL 16-bit mantissa (float32 fallback, identity nodes)",
+    "normals": "OCTAHEDRAL 8-bit int8 normalized (KHR_mesh_quantization)",
+    "indices": "TRIANGLES uint16"
+  },
   "anchors": {
     "shoulder_r": [-0.1654, 0.23, 0.0015],
     "elbow_r": [-0.2105, -0.0401, -0.0123],

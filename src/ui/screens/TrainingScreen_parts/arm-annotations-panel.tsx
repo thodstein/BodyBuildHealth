@@ -7,7 +7,7 @@
 import React from 'react';
 import { AdBanner, AdBtn, AdField, AdGrid, AdSec } from './arm-design-system';
 import { EditorPopupSelect } from './EditorPopup';
-import { useLocale } from '../../../data/interactions-labels';
+import { armPick, useArmLang } from '../../../data/arm-i18n';
 import {
   addArmAnnotation,
   armAnnotationLines,
@@ -42,8 +42,8 @@ export const ArmAnnotationsPanel: React.FC<{
   defaultOpen?: boolean;
   onChanged?: () => void;
 }> = ({ plan, lines, defaultOpen = false, onChanged }) => {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const refs = React.useMemo(() => exerciseRefs(plan), [plan]);
   const [list, setList] = React.useState<ArmAnnotation[]>(() => loadArmAnnotations());
   const [refIdx, setRefIdx] = React.useState(0);
@@ -310,10 +310,17 @@ export const ArmAnnotationsPanel: React.FC<{
             )}
           </div>
           <AdBanner>
-            {t(
-              `В печать и сводку идут ${ruCount(annotationRows, RU_ROWS)} из этого списка.`,
-              `This list adds ${annotationRows} ${annotationRows === 1 ? 'row' : 'rows'} to print and summary.`,
-            )}
+            {locale === 'ru'
+              ? `В печать и сводку идут ${ruCount(annotationRows, RU_ROWS)} из этого списка.`
+              : armPick(
+                  locale,
+                  `В печать и сводку идут ${
+                    locale === 'es'
+                      ? `${annotationRows} ${annotationRows === 1 ? 'fila' : 'filas'}`
+                      : `${annotationRows} ${annotationRows === 1 ? 'row' : 'rows'}`
+                  } из этого списка.`,
+                  `This list adds ${annotationRows} ${annotationRows === 1 ? 'row' : 'rows'} to print and summary.`,
+                )}
           </AdBanner>
           {lines.length > 0 && (
             <pre data-arm="annotations-print" style={{ display: 'none' }}>

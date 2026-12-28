@@ -1,6 +1,12 @@
 // build-arm-muscles-glb.mjs — собирает public/models/arm-muscles.glb (индивидуальные мышцы руки
 // и плечевого пояса) + src/data/biomechanics/arm-muscles-meta.json из BodyParts3D 4.0 (DBCLS, CC BY 4.0).
 //
+// Сжатие: EXT_meshopt_compression + KHR_mesh_quantization (meshoptimizer 0.18.1, уже в node_modules).
+// Позиции остаются float32 (без transform на узлах — потребители клонируют меши и сами задают
+// node.position/scale), но кодируются EXPONENTIAL-фильтром (16 бит мантиссы → ошибка < 1e-5 м);
+// нормали — OCTAHEDRAL int8 (4 байта/вершина, KHR_mesh_quantization); индексы — TRIANGLES uint16.
+// Все буферы в buffer 0 (сжатые), buffer 1 — виртуальный fallback (fallback: true, без данных).
+//
 // Запуск: `node scripts/build-arm-muscles-glb.mjs` (скачает zip BodyParts3D во временную папку,
 // распакует только нужные FJ-объекты чистым Node без внешних зависимостей; повторный запуск
 // использует кэш в %TEMP%/opencode/bp3d). Аргументы: `--src <dir>` — готовая папка с FJ*.obj
@@ -10,6 +16,7 @@ import { inflateRawSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
+import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -390,16 +397,40 @@ for (const side of ['r', 'l']) {
   anchors[`wrist_${side}`] = toThree(...combineEndCentroid(rad, uln, 'bottom', 22)).map(round4);
 }
 
-/* ── GLB writer ─────────────────────────────────────────────────────────────── */
-function buildGlb(meshList) {
-  const bin = [];
-  let binLen = 0;
-  const align4 = () => {
-    const pad = (4 - (binLen % 4)) % 4;
+/* ── GLB writer: EXT_meshopt_compression + KHR_mesh_quantization ────────────── */
+const EXT_MESHOPT = 'EXT_meshopt_compression';
+const EXT_QUANT = 'KHR_mesh_quantization';
+// Экспоненциальный фильтр позиций: общая экспонента на вершину + 16 бит мантиссы (ошибка ~7.6e-6 м).
+const POSITION_EXP_BITS = 16;
+// Октаэдрические нормали int8 (4 байта/вершина) с фильтром OCTAHEDRAL (KHR_mesh_quantization).
+const NORMAL_OCT_BITS = 8;
+
+async function buildGlb(meshList) {
+  await MeshoptEncoder.ready;
+  await MeshoptDecoder.ready;
+  if (!MeshoptEncoder.supported || !MeshoptDecoder.supported) throw new Error('meshoptimizer WASM is unavailable');
+
+  // buffer 0 — сжатые потоки (реальный BIN-чанк); buffer 1 — виртуальный fallback (fallback: true, без данных).
+  const compChunks = [];
+  let compLen = 0;
+  const pushComp = (buf) => {
+    const pad = (4 - (compLen % 4)) % 4;
     if (pad) {
-      bin.push(Buffer.alloc(pad));
-      binLen += pad;
+      compChunks.push(Buffer.alloc(pad));
+      compLen += pad;
     }
+    const byteOffset = compLen;
+    compChunks.push(buf);
+    compLen += buf.length;
+    return byteOffset;
+  };
+  let fallbackLen = 0;
+  const reserveFallback = (byteLength) => {
+    const pad = (4 - (fallbackLen % 4)) % 4;
+    if (pad) fallbackLen += pad;
+    const byteOffset = fallbackLen;
+    fallbackLen += byteLength;
+    return byteOffset;
   };
   const bufferViews = [];
   const accessors = [];
@@ -415,50 +446,91 @@ function buildGlb(meshList) {
   ];
   const gltfMeshes = [];
   const nodes = [];
-  const addView = (buf, target) => {
-    align4();
-    const byteOffset = binLen;
-    bin.push(buf);
-    binLen += buf.length;
-    const idx = bufferViews.length;
-    bufferViews.push({ buffer: 0, byteOffset, byteLength: buf.length, ...(target ? { target } : {}) });
-    return idx;
+  const stats = [];
+  const addCompressedView = (decodedLength, compressed, target, byteStride, count, mode, filter) => {
+    const fallbackOffset = reserveFallback(decodedLength);
+    const compOffset = pushComp(compressed);
+    const ext = { buffer: 0, byteOffset: compOffset, byteLength: compressed.length, mode, byteStride, count };
+    if (filter) ext.filter = filter;
+    const view = {
+      buffer: 1,
+      byteOffset: fallbackOffset,
+      byteLength: decodedLength,
+      target,
+      extensions: { [EXT_MESHOPT]: ext },
+    };
+    // Схема glTF не разрешает byteStride у индексных bufferView — он задаётся только в extension.
+    if (target !== 34963) view.byteStride = byteStride;
+    bufferViews.push(view);
+    return bufferViews.length - 1;
   };
   for (const m of meshList) {
-    const posBuf = Buffer.from(m.pos.buffer, m.pos.byteOffset, m.pos.byteLength);
-    const nrmBuf = Buffer.from(m.nrm.buffer, m.nrm.byteOffset, m.nrm.byteLength);
-    const posView = addView(posBuf, 34962);
-    const nrmView = addView(nrmBuf, 34962);
     const vCount = m.pos.length / 3;
-    const useShort = vCount <= 65535;
-    const idxArr = useShort ? new Uint16Array(m.idx) : new Uint32Array(m.idx);
-    const idxBuf = Buffer.from(idxArr.buffer, idxArr.byteOffset, idxArr.byteLength);
-    const idxView = addView(idxBuf, 34963);
-    let mn = [Infinity, Infinity, Infinity],
-      mx = [-Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < m.pos.length; i += 3) {
+    // 1) Порядок индексов/вершин под locality (треугольники не теряются, set вершин сохраняется).
+    const idx32 = new Uint32Array(m.idx.length);
+    for (let i = 0; i < m.idx.length; i++) idx32[i] = m.idx[i];
+    const [remap, unique] = MeshoptEncoder.reorderMesh(idx32, true, true);
+    const pos = new Float32Array(unique * 3);
+    const nrm = new Float32Array(unique * 3);
+    for (let i = 0; i < vCount; i++) {
+      const j = remap[i];
+      pos[j * 3] = m.pos[i * 3];
+      pos[j * 3 + 1] = m.pos[i * 3 + 1];
+      pos[j * 3 + 2] = m.pos[i * 3 + 2];
+      nrm[j * 3] = m.nrm[i * 3];
+      nrm[j * 3 + 1] = m.nrm[i * 3 + 1];
+      nrm[j * 3 + 2] = m.nrm[i * 3 + 2];
+    }
+
+    // 2) Индексы: TRIANGLES (uint16; во всех мешах < 65536 вершин).
+    const useShort = unique <= 65535;
+    const idxArr = useShort ? Uint16Array.from(idx32) : idx32;
+    const idxBytes = new Uint8Array(idxArr.buffer, idxArr.byteOffset, idxArr.byteLength);
+    const idxComp = MeshoptEncoder.encodeGltfBuffer(idxBytes, idxArr.length, useShort ? 2 : 4, 'TRIANGLES');
+
+    // 3) Позиции: EXPONENTIAL-фильтр (fallback — float32 VEC3), затем attribute-кодек.
+    const posPacked = MeshoptEncoder.encodeFilterExp(pos, unique, 12, POSITION_EXP_BITS);
+    const posComp = MeshoptEncoder.encodeVertexBuffer(posPacked, unique, 12);
+    // Точные min/max для accessor — по декодированным значениям (фильтр слегка меняет float32).
+    const posDecoded = new Uint8Array(unique * 12);
+    MeshoptDecoder.decodeGltfBuffer(posDecoded, unique, 12, posComp, 'ATTRIBUTES', 'EXPONENTIAL');
+    const posOut = new Float32Array(posDecoded.buffer);
+    const mn = [Infinity, Infinity, Infinity];
+    const mx = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < unique; i++) {
       for (let k = 0; k < 3; k++) {
-        if (m.pos[i + k] < mn[k]) mn[k] = m.pos[i + k];
-        if (m.pos[i + k] > mx[k]) mx[k] = m.pos[i + k];
+        const v = posOut[i * 3 + k];
+        if (!Number.isFinite(v)) throw new Error(`non-finite position in ${m.name}`);
+        if (v < mn[k]) mn[k] = v;
+        if (v > mx[k]) mx[k] = v;
       }
     }
+
+    // 4) Нормали: OCTAHEDRAL int8 (oct xy + 1.0 + passthrough), fallback — BYTE normalized VEC3, stride 4.
+    const n4 = new Float32Array(unique * 4);
+    for (let i = 0; i < unique; i++) {
+      n4[i * 4] = nrm[i * 3];
+      n4[i * 4 + 1] = nrm[i * 3 + 1];
+      n4[i * 4 + 2] = nrm[i * 3 + 2];
+      n4[i * 4 + 3] = 1;
+    }
+    const nrmPacked = MeshoptEncoder.encodeFilterOct(n4, unique, 4, NORMAL_OCT_BITS);
+    const nrmComp = MeshoptEncoder.encodeVertexBuffer(nrmPacked, unique, 4);
+
+    // Узлы остаются identity (без translation/scale): потребители клонируют меши и сами
+    // переписывают node.position/scale, поэтому квантование с node-transform им не подходит.
+    const posView = addCompressedView(unique * 12, posComp, 34962, 12, unique, 'ATTRIBUTES', 'EXPONENTIAL');
+    const nrmView = addCompressedView(unique * 4, nrmComp, 34962, 4, unique, 'ATTRIBUTES', 'OCTAHEDRAL');
+    const idxView = addCompressedView(idxArr.byteLength, idxComp, 34963, useShort ? 2 : 4, idxArr.length, 'TRIANGLES');
     const posAcc = accessors.length;
-    accessors.push({
-      bufferView: posView,
-      componentType: 5126,
-      count: vCount,
-      type: 'VEC3',
-      // Точные границы без округления: glTF требует, чтобы min/max реально охватывали все вершины.
-      min: mn.map((v) => Math.floor(v * 1e6) / 1e6),
-      max: mx.map((v) => Math.ceil(v * 1e6) / 1e6),
-    });
+    accessors.push({ bufferView: posView, componentType: 5126, count: unique, type: 'VEC3', min: mn, max: mx });
     const nrmAcc = accessors.length;
-    accessors.push({ bufferView: nrmView, componentType: 5126, count: vCount, type: 'VEC3' });
+    accessors.push({ bufferView: nrmView, componentType: 5120, count: unique, type: 'VEC3', normalized: true });
     const idxAcc = accessors.length;
     accessors.push({
       bufferView: idxView,
       componentType: useShort ? 5123 : 5125,
-      count: m.idx.length,
+      count: idxArr.length,
       type: 'SCALAR',
     });
     const meshIdx = gltfMeshes.length;
@@ -473,13 +545,20 @@ function buildGlb(meshList) {
       ],
     });
     nodes.push({ name: m.name, mesh: meshIdx });
+    stats.push({ vertices: unique, triangles: idxArr.length / 3 });
   }
-  align4();
-  const binBuf = Buffer.concat(bin);
+  const tailPad = (4 - (compLen % 4)) % 4;
+  if (tailPad) {
+    compChunks.push(Buffer.alloc(tailPad));
+    compLen += tailPad;
+  }
+  const binBuf = Buffer.concat(compChunks);
+  fallbackLen = (fallbackLen + 3) & ~3;
   const json = {
     asset: {
       version: '2.0',
-      generator: 'BodyBuildHealth scripts/build-arm-muscles-glb.mjs (BodyParts3D 4.0, CC BY 4.0)',
+      generator:
+        'BodyBuildHealth scripts/build-arm-muscles-glb.mjs (BodyParts3D 4.0, CC BY 4.0; EXT_meshopt_compression + KHR_mesh_quantization)',
     },
     scene: 0,
     scenes: [{ name: 'arm-muscles', nodes: nodes.map((_, i) => i) }],
@@ -488,7 +567,12 @@ function buildGlb(meshList) {
     materials,
     accessors,
     bufferViews,
-    buffers: [{ byteLength: binBuf.length }],
+    buffers: [
+      { byteLength: binBuf.length },
+      { byteLength: fallbackLen, extensions: { [EXT_MESHOPT]: { fallback: true } } },
+    ],
+    extensionsUsed: [EXT_MESHOPT, EXT_QUANT],
+    extensionsRequired: [EXT_MESHOPT, EXT_QUANT],
   };
   let jsonBuf = Buffer.from(JSON.stringify(json), 'utf8');
   while (jsonBuf.length % 4) jsonBuf = Buffer.concat([jsonBuf, Buffer.from(' ')]);
@@ -502,19 +586,19 @@ function buildGlb(meshList) {
   const binHeader = Buffer.alloc(8);
   binHeader.writeUInt32LE(binBuf.length, 0);
   binHeader.writeUInt32LE(0x004e4942, 4); // BIN
-  return Buffer.concat([header, jsonHeader, jsonBuf, binHeader, binBuf]);
+  return { glb: Buffer.concat([header, jsonHeader, jsonBuf, binHeader, binBuf]), stats };
 }
 
-const glb = buildGlb(meshes);
+const { glb, stats } = await buildGlb(meshes);
 mkdirSync(dirname(OUT_GLB), { recursive: true });
 mkdirSync(dirname(OUT_META), { recursive: true });
 writeFileSync(OUT_GLB, glb);
 
 let totalTris = 0;
 let totalVerts = 0;
-const metaMeshes = meshes.map((m) => {
-  const tris = m.idx.length / 3;
-  const verts = m.pos.length / 3;
+const metaMeshes = meshes.map((m, i) => {
+  const tris = stats[i].triangles;
+  const verts = stats[i].vertices;
   totalTris += tris;
   totalVerts += verts;
   return { name: m.name, group: m.group, triangles: tris, vertices: verts };
@@ -524,9 +608,16 @@ const meta = {
   source: 'BodyParts3D 4.0 (The Database Center for Life Science, CC BY 4.0)',
   unit: 'metres',
   upAxis: 'Y',
+  fileBytes: glb.length,
   meshCount: metaMeshes.length,
   triangles: totalTris,
   vertices: totalVerts,
+  compression: {
+    extensions: [EXT_MESHOPT, EXT_QUANT],
+    positions: `EXPONENTIAL ${POSITION_EXP_BITS}-bit mantissa (float32 fallback, identity nodes)`,
+    normals: `OCTAHEDRAL ${NORMAL_OCT_BITS}-bit int8 normalized (KHR_mesh_quantization)`,
+    indices: 'TRIANGLES uint16',
+  },
   anchors,
   bounds: {
     min: [round4((minX - cx) * 0.001), round4((minZ - cz) * 0.001), round4(-(maxY - cy) * 0.001)],
@@ -536,6 +627,6 @@ const meta = {
 };
 writeFileSync(OUT_META, JSON.stringify(meta, null, 2) + '\n');
 console.log(
-  `arm-muscles.glb: ${(glb.length / 1e6).toFixed(2)} MB · meshes ${metaMeshes.length} · tris ${totalTris} · verts ${totalVerts}`,
+  `arm-muscles.glb: ${(glb.length / 1e6).toFixed(2)} MB (${glb.length} B) · meshes ${metaMeshes.length} · tris ${totalTris} · verts ${totalVerts} · ${EXT_MESHOPT} + ${EXT_QUANT}`,
 );
 console.log('anchors', JSON.stringify(anchors));

@@ -1,7 +1,7 @@
 import React, { Suspense, useState } from 'react';
 import { ArmPlannerV2 } from './arm-planner-v2';
 import { isArmFeatureEnabled } from '../../../engines/arm/arm-feature-flags';
-import { useLocale } from '../../../data/interactions-labels';
+import { armPick, useArmLang } from '../../../data/arm-i18n';
 import { ArmLoading } from './arm-ui-states';
 
 const LazyArmAutoConstructor = React.lazy(() =>
@@ -14,8 +14,8 @@ const LazyArmAutoConstructor = React.lazy(() =>
  * классический конструктор подгружается лениво по кнопке (не раздувает бандл v2).
  */
 export function ArmPlannerEntry(props: { onExit?: () => void }) {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const [legacy, setLegacy] = useState(() => !isArmFeatureEnabled('armPlannerV2'));
   if (legacy) {
     return (

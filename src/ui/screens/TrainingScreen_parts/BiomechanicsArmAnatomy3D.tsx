@@ -7,10 +7,11 @@
  * гранулярность: группы, а не отдельные мышцы; `core_anchor` — торс, в 3D-руке не
  * подсвечивается (пометка текстом). Модель статична; справочная анатомия, не диагноз.
  *
- * Тексты — RU/EN (`useLocale` + `pick`), без брендов/лицензий источников и без внешних URL.
+ * Тексты — RU/EN/ES через язык ARM (`useArmLang` + `armLocalize`: EN/ES-словари ARM-слоя),
+ * без брендов/лицензий источников и без внешних URL.
  */
 import React, { useMemo, useState } from 'react';
-import { pick, useLocale } from '../../../data/interactions-labels';
+import { armLocalize, useArmLang } from '../../../data/arm-i18n';
 import type { AnatomySex } from '../../../data/biomechanics/open-anatomy-map';
 import {
   ARM_ANATOMY_BADGE_EN,
@@ -74,8 +75,9 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
   active = true,
   className,
 }) => {
-  const locale = useLocale();
-  const t = <T,>(ru: T, en: T): T => pick(locale, ru, en);
+  const lang = useArmLang();
+  const t = (ru: string, en: string): string => armLocalize(lang, ru, en);
+  const dataLocale: 'ru' | 'en' = lang === 'ru' ? 'ru' : 'en';
 
   const [techniqueId, setTechniqueId] = useState<ArmWrestlingTechniqueId>(initialTechnique ?? 'hook');
   const [side, setSide] = useState<ArmAnatomySide>(sideProp ?? 'r');
@@ -87,17 +89,25 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
   const techKeys = useMemo(() => armTechniqueAnatomyKeys(techniqueId, side), [techniqueId, side]);
   const visibleKeys = useMemo(() => armAnatomyVisibleKeys(side, techKeys.armKeys), [side, techKeys]);
   const focus = useMemo(() => armAnatomyFocus(side, sex), [side, sex]);
-  const muscleLabels = useMemo(
-    () => armTechniqueMuscleLabels(techniqueId, side, locale === 'en' ? 'en' : 'ru'),
-    [techniqueId, side, locale],
-  );
+  const muscleLabels = useMemo(() => {
+    const ru = armTechniqueMuscleLabels(techniqueId, side, 'ru');
+    if (lang === 'ru') return ru;
+    const en = armTechniqueMuscleLabels(techniqueId, side, 'en');
+    if (lang === 'en') return en;
+    return ru.map((label, i) => armLocalize('es', label, en[i] ?? label));
+  }, [techniqueId, side, lang]);
   const musclesOutside = useMemo(
     () => armTechniqueMuscleMeshes(techniqueId, side).unmappedArmKeys,
     [techniqueId, side],
   );
 
   const techniqueLabel = (id: ArmWrestlingTechniqueId): string =>
-    locale === 'en' ? (ARM_TECHNIQUE_LABELS_EN[id] ?? id) : (ARM_TECHNIQUE_LABEL[id] ?? id);
+    armLocalize(lang, ARM_TECHNIQUE_LABEL[id] ?? id, ARM_TECHNIQUE_LABELS_EN[id] ?? id);
+  const groupLabel = (key: string): string =>
+    armLocalize(lang, armAnatomyGroupLabel(key, 'ru'), armAnatomyGroupLabel(key, 'en'));
+  const muscleName = (key: string): string => armLocalize(lang, ARM_MUSCLE_RU[key] || key, ARM_MUSCLE_EN[key] || key);
+  const muscleMeshLabel = (base: string): string =>
+    armLocalize(lang, armMuscleMeshLabel(base, 'ru'), armMuscleMeshLabel(base, 'en'));
   const sideLabel = (s: ArmAnatomySide): string => (s === 'l' ? t('Левая', 'Left') : t('Правая', 'Right'));
   const sexLabel = (s: AnatomySex): string => (s === 'male' ? t('Муж', 'Male') : t('Жен', 'Female'));
 
@@ -233,7 +243,7 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
           <ArmMuscles3D
             side={side}
             techniqueId={techniqueId}
-            locale={locale === 'en' ? 'en' : 'ru'}
+            locale={dataLocale}
             active={active}
             fallbackText={t(ARM_MUSCLE_FALLBACK_RU, ARM_MUSCLE_FALLBACK_EN)}
             fallbackKicker={t('3D-МЫШЦЫ НЕДОСТУПНЫ', '3D MUSCLES UNAVAILABLE')}
@@ -260,7 +270,7 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
             showGrid={false}
             active={active}
             onPickAnatomyKey={(key) => setPickedKey(key)}
-            locale={locale === 'en' ? 'en' : 'ru'}
+            locale={dataLocale}
             fallbackText={t(ARM_ANATOMY_FALLBACK_RU, ARM_ANATOMY_FALLBACK_EN)}
             fallbackKicker={t('3D-АНАТОМИЯ НЕДОСТУПНА', '3D ANATOMY UNAVAILABLE')}
             badgeTitle={t(ARM_ANATOMY_BADGE_RU, ARM_ANATOMY_BADGE_EN)}
@@ -284,9 +294,7 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
           {musclesOutside.length > 0 && (
             <div data-arm="arm-anatomy-3d-muscles-outside" style={{ ...ARM_SMALL, marginTop: 6 }}>
               {t(ARM_MUSCLE_OUTSIDE_NOTE_RU, ARM_MUSCLE_OUTSIDE_NOTE_EN)}:{' '}
-              {musclesOutside
-                .map((key) => (locale === 'en' ? ARM_MUSCLE_EN[key] : ARM_MUSCLE_RU[key]) || key)
-                .join(' · ')}
+              {musclesOutside.map((key) => muscleName(key)).join(' · ')}
             </div>
           )}
           <div data-arm="arm-anatomy-3d-muscles-sex-note" style={{ ...ARM_SMALL, marginTop: 6 }}>
@@ -304,7 +312,7 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
           <ul className="bia-groups-list">
             {techKeys.armKeys.map((key) => (
               <li key={key} className="bia-group-chip" data-anatomy-key={key} style={ARM_TAG}>
-                {armAnatomyGroupLabel(key, locale)}
+                {groupLabel(key)}
               </li>
             ))}
           </ul>
@@ -321,7 +329,7 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
           <div>{t(ARM_ANATOMY_EMPTY_TORSO_RU, ARM_ANATOMY_EMPTY_TORSO_EN)}</div>
           <div style={{ marginTop: 2 }}>
             {t('Вне руки (торс)', 'Outside the arm (torso)')}:{' '}
-            {techKeys.torsoKeys.map((key) => armAnatomyGroupLabel(key, locale)).join(' · ')}
+            {techKeys.torsoKeys.map((key) => groupLabel(key)).join(' · ')}
           </div>
         </div>
       )}
@@ -336,13 +344,13 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
       >
         {viewMode === 'muscles'
           ? pickedMuscle
-            ? `${t('Выбрано в 3D', 'Picked in 3D')}: ${armMuscleMeshLabel(pickedMuscle.base, locale === 'en' ? 'en' : 'ru')}`
+            ? `${t('Выбрано в 3D', 'Picked in 3D')}: ${muscleMeshLabel(pickedMuscle.base)}`
             : t(
                 'Клик по мышце в 3D — здесь появится подпись мышцы.',
                 'Click a muscle in 3D — the muscle label appears here.',
               )
           : pickedKey
-            ? `${t('Выбрано в 3D', 'Picked in 3D')}: ${armAnatomyGroupLabel(pickedKey, locale)}`
+            ? `${t('Выбрано в 3D', 'Picked in 3D')}: ${groupLabel(pickedKey)}`
             : t(
                 'Клик по мышце в 3D — здесь появится подпись группы.',
                 'Click a muscle in 3D — the group label appears here.',

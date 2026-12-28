@@ -1,19 +1,24 @@
 /**
- * arm-labels-ru.ts — единые подписи ARM v2/v3 UI (RU по умолчанию + EN-словарь меток).
+ * arm-labels-ru.ts — единые подписи ARM v2/v3 UI (RU по умолчанию + EN-словарь меток + ES через словарь ARM).
+ * Язык берётся из ARM-локали (`getArmLang`: ru/en/es); ES идёт через `armLocalize` (ES-словарь → EN → RU).
  * Без raw hex и запрещённых APK API.
  */
-import { getLocale } from '../../../data/interactions-labels';
+import { armLocalize, getArmLang } from '../../../data/arm-i18n';
 
 const EN_BY_MAP = new WeakMap<object, Record<string, string>>();
 export function armLocale(): 'ru' | 'en' {
   try {
-    return getLocale() === 'en' ? 'en' : 'ru';
+    return getArmLang() === 'ru' ? 'ru' : 'en';
   } catch {
     return 'ru';
   }
 }
 export function armT(ru: string, en: string): string {
-  return armLocale() === 'en' ? en : ru;
+  try {
+    return armLocalize(getArmLang(), ru, en);
+  } catch {
+    return ru;
+  }
 }
 export const ARM_DISC_RU: Record<string, string> = {
   armwrestling: 'Армрестлинг',
@@ -293,24 +298,19 @@ export const ARM_SCORE_BAND_RU: Record<string, string> = {
 export function armRu(map: Record<string, string>, value: unknown, fallback = '—'): string {
   const key = String(value ?? '').trim();
   if (!key) return fallback;
-  if (armLocale() === 'en') {
-    const en = EN_BY_MAP.get(map);
-    if (en) {
-      const hit = en[key] || en[key.toLowerCase()];
-      if (hit) return hit;
-    }
-  }
-  return map[key] || map[key.toLowerCase()] || key;
+  const ru = map[key] || map[key.toLowerCase()] || key;
+  const enMap = EN_BY_MAP.get(map);
+  const en = (enMap && (enMap[key] || enMap[key.toLowerCase()])) || ru;
+  return armLocalize(getArmLang(), ru, en);
 }
 
 export function armSessionLabelRu(tag: unknown): string {
   const key = String(tag ?? '').trim();
   if (!key) return armT('Сессия', 'Session');
-  if (armLocale() === 'en') {
-    const en = EN_BY_MAP.get(ARM_SESSION_TAG_RU);
-    if (en && (en[key] || en[key.toLowerCase()])) return en[key] || en[key.toLowerCase()];
-  }
-  return ARM_SESSION_TAG_RU[key] || key;
+  const ru = ARM_SESSION_TAG_RU[key] || key;
+  const enMap = EN_BY_MAP.get(ARM_SESSION_TAG_RU);
+  const en = (enMap && (enMap[key] || enMap[key.toLowerCase()])) || ru;
+  return armLocalize(getArmLang(), ru, en);
 }
 
 /** Характер дня по-русски (для подзаголовка сессии без дублирования «Стол · тяжёлая · тяжёлая»). */
@@ -326,12 +326,10 @@ export function armLoadKindRu(kind: unknown): string {
     .trim()
     .toLowerCase();
   if (!key) return armT('по ощущениям', 'by feel');
-  if (armLocale() === 'en') {
-    const en = EN_BY_MAP.get(ARM_LOAD_KIND_RU);
-    const hit = en?.[key] || en?.[key.replace(/[_\s-]/g, '')];
-    if (hit) return hit;
-  }
-  return ARM_LOAD_KIND_RU[key] || ARM_LOAD_KIND_RU[key.replace(/[_\s-]/g, '')] || armT('по ощущениям', 'by feel');
+  const ru = ARM_LOAD_KIND_RU[key] || ARM_LOAD_KIND_RU[key.replace(/[_\s-]/g, '')] || 'по ощущениям';
+  const enMap = EN_BY_MAP.get(ARM_LOAD_KIND_RU);
+  const en = enMap?.[key] || enMap?.[key.replace(/[_\s-]/g, '')] || 'by feel';
+  return armLocalize(getArmLang(), ru, en);
 }
 
 /** Человекочитаемая нагрузка из спецификации готовой программы (`load`). */

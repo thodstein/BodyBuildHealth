@@ -7,6 +7,7 @@ import {
   type ArmLiveSetInput,
 } from '../../../engines/arm/arm-live-log.engine';
 import { armConsentGranted } from '../../../engines/arm/arm-consent';
+import { armL, armLDeep, armLocalize, armPick, useArmLang } from '../../../data/arm-i18n';
 
 interface LiveDayExercise {
   name: string;
@@ -27,6 +28,7 @@ export function ArmLiveLogCard(props: {
   focus: string;
   onSaved?: () => void;
 }) {
+  const locale = useArmLang();
   const day = props.days?.[props.dayIdx] || props.days?.[0];
   const exercises = useMemo(
     () => (Array.isArray(day?.exercises) ? day!.exercises! : []).filter((e) => e && e.name),
@@ -137,11 +139,11 @@ export function ArmLiveLogCard(props: {
       ...(w !== undefined ? { wristPain010: w } : {}),
     });
     const parts: string[] = [];
-    if (res.setsLogged > 0) parts.push(`подходов в дневник: ${res.setsLogged}`);
-    if (res.skippedSets > 0) parts.push(`пропущено: ${res.skippedSets}`);
-    if (res.painSaved) parts.push('боль сохранена');
-    if (res.errors.length) parts.push(res.errors.slice(0, 2).join('; '));
-    setMsg(parts.join(' · ') || 'Нет данных для сохранения.');
+    if (res.setsLogged > 0) parts.push(armL(`подходов в дневник: ${res.setsLogged}`));
+    if (res.skippedSets > 0) parts.push(armL(`пропущено: ${res.skippedSets}`));
+    if (res.painSaved) parts.push(armL('боль сохранена'));
+    if (res.errors.length) parts.push(armLDeep(res.errors.slice(0, 2)).join('; '));
+    setMsg(parts.join(' · ') || armL('Нет данных для сохранения.'));
     if (res.saved) {
       setRows([]);
       setElbow('');
@@ -165,7 +167,7 @@ export function ArmLiveLogCard(props: {
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <strong style={{ fontSize: 12 }}>ARM live-лог</strong>
+        <strong style={{ fontSize: 12 }}>{armL('ARM live-лог')}</strong>
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
@@ -182,14 +184,16 @@ export function ArmLiveLogCard(props: {
             cursor: 'pointer',
           }}
         >
-          {open ? 'Свернуть' : 'Открыть'}
+          {open ? armL('Свернуть') : armL('Открыть')}
         </button>
       </div>
       {!open ? (
         <div style={{ fontSize: 10, opacity: 0.8, marginTop: 2 }}>
           {painSummary.lastElbow != null || painSummary.lastWrist != null
-            ? `Последняя боль: локоть ${painSummary.lastElbow ?? '—'}/10 · запястье ${painSummary.lastWrist ?? '—'}/10`
-            : 'Подходы (вес/повторы/RIR/холд) и боль локтя/запястья — по желанию.'}
+            ? armL(
+                `Последняя боль: локоть ${painSummary.lastElbow ?? '—'}/10 · запястье ${painSummary.lastWrist ?? '—'}/10`,
+              )
+            : armL('Подходы (вес/повторы/RIR/холд) и боль локтя/запястья — по желанию.')}
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
@@ -215,13 +219,15 @@ export function ArmLiveLogCard(props: {
                   cursor: 'pointer',
                 }}
               >
-                {e.name}
+                {armLocalize(locale, e.name)}
               </button>
             ))}
           </div>
           <div style={{ fontSize: 10, opacity: 0.8 }}>
-            {current?.name}
-            {target ? ` · цель: ${target.weight ?? 0} кг × ${target.reps ?? 0}, RIR ${target.rir ?? '—'}` : ''}
+            {armLocalize(locale, current?.name || '')}
+            {target
+              ? ' ' + armL(`· цель: ${target.weight ?? 0} кг × ${target.reps ?? 0}, RIR ${target.rir ?? '—'}`)
+              : ''}
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             {(
@@ -244,12 +250,12 @@ export function ArmLiveLogCard(props: {
                   minWidth: 68,
                 }}
               >
-                <span>{label}</span>
+                <span>{armL(label)}</span>
                 <input
                   value={val}
                   inputMode={mode as any}
                   onChange={(e) => set(e.target.value.replace(/[^\d.,]/g, ''))}
-                  aria-label={label}
+                  aria-label={armL(label)}
                   style={{
                     minHeight: 48,
                     width: 72,
@@ -278,7 +284,7 @@ export function ArmLiveLogCard(props: {
                 cursor: 'pointer',
               }}
             >
-              Цель
+              {armL('Цель')}
             </button>
             <button
               type="button"
@@ -295,13 +301,16 @@ export function ArmLiveLogCard(props: {
                 cursor: 'pointer',
               }}
             >
-              + подход
+              {armL('+ подход')}
             </button>
           </div>
           {rows.length > 0 ? (
             <div style={{ display: 'grid', gap: 4, fontSize: 11 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <strong>Записано ({rows.length}):</strong>
+                <strong>
+                  {armL('Записано (')}
+                  {rows.length}):
+                </strong>
                 <button
                   type="button"
                   onClick={() => setRows([])}
@@ -316,7 +325,7 @@ export function ArmLiveLogCard(props: {
                     cursor: 'pointer',
                   }}
                 >
-                  Очистить
+                  {armL('Очистить')}
                 </button>
               </div>
               {rows.map((r, i) => (
@@ -325,13 +334,13 @@ export function ArmLiveLogCard(props: {
                   style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}
                 >
                   <span>
-                    {i + 1}) {r.exerciseName}: {r.weightKg}×{r.reps}
+                    {i + 1}) {armLocalize(locale, r.exerciseName)}: {r.weightKg}×{r.reps}
                     {r.rir ? ` RIR${r.rir}` : ''}
-                    {r.holdSec ? ` ${r.holdSec}с` : ''}
+                    {r.holdSec ? ` ${r.holdSec}${armPick(locale, 'с', 's')}` : ''}
                   </span>
                   <button
                     type="button"
-                    aria-label={`Удалить подход ${i + 1}`}
+                    aria-label={armL(`Удалить подход ${i + 1}`)}
                     onClick={() => setRows((prev) => prev.filter((_, idx) => idx !== i))}
                     style={{
                       minWidth: 44,
@@ -368,7 +377,7 @@ export function ArmLiveLogCard(props: {
                   color: 'var(--text-muted)',
                 }}
               >
-                <span>{label}</span>
+                <span>{armL(label)}</span>
                 <input
                   value={val}
                   inputMode="numeric"
@@ -380,7 +389,7 @@ export function ArmLiveLogCard(props: {
                     }
                     set(String(Math.max(0, Math.min(10, Number(digits)))));
                   }}
-                  aria-label={label}
+                  aria-label={armL(label)}
                   style={{
                     minHeight: 48,
                     width: 96,
@@ -410,17 +419,19 @@ export function ArmLiveLogCard(props: {
                 cursor: 'pointer',
               }}
             >
-              Сохранить live-лог
+              {armL('Сохранить live-лог')}
             </button>
           </div>
           {!consent ? (
             <div style={{ fontSize: 10, opacity: 0.75 }}>
-              Боль локтя/запястья сохраняется только при согласии ARM на health-данные; подходы в дневник — без гейта.
+              {armL(
+                'Боль локтя/запястья сохраняется только при согласии ARM на health-данные; подходы в дневник — без гейта.',
+              )}
             </div>
           ) : null}
           {msg ? (
             <div role="status" style={{ fontSize: 11 }}>
-              {msg}
+              {armL(msg)}
             </div>
           ) : null}
         </div>

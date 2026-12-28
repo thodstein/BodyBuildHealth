@@ -20,7 +20,6 @@ import { ARM_SPLIT_PATTERNS } from '../../../engines/arm/arm-split-patterns';
 import { loadArmMeasurements } from '../../../engines/arm/arm-measurements.store';
 import { measurementsToArmBench } from '../../../engines/arm/arm-measurements.engine';
 import { localIsoDate } from '../../../core/local-date';
-import { useLocale } from '../../../data/interactions-labels';
 import { ARM_MUSCLE_EN } from '../../../data/arm-programs-en';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
 import { ARM_READY_PROGRAMS } from '../../../engines/arm/arm-ready-programs';
@@ -74,6 +73,7 @@ import {
   ArmSheet,
   armScrollTop,
 } from './arm-ui-states';
+import { armL, armLDeep, armLocalize, armPick, getArmLang, useArmLang } from '../../../data/arm-i18n';
 
 type Mode = 'fast' | 'standard' | 'pro';
 type Screen = 'home' | 'library' | 'fast' | 'standard' | 'pro' | 'plan' | 'year' | 'exercises';
@@ -145,7 +145,7 @@ function ChipRow<T extends string>(props: {
   onChange: (v: T) => void;
   hint?: string;
 }) {
-  const locale = useLocale();
+  const locale = useArmLang();
   return (
     <div className="av2-field" role="group" aria-label={props.label}>
       <span className="av2-label">{props.label}</span>
@@ -158,7 +158,7 @@ function ChipRow<T extends string>(props: {
             aria-pressed={props.value === o.id}
             onClick={() => props.onChange(o.id)}
           >
-            {locale === 'en' && o.labelEn ? o.labelEn : o.label}
+            {armPick(locale, o.label, o.labelEn ?? o.label)}
           </button>
         ))}
       </div>
@@ -384,8 +384,8 @@ async function buildFinalPlanAsync(input: ArmBuilderInput, withExplanations = tr
 }
 
 export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => void }) {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const [flags] = useState(() => getArmFeatureFlags());
   const [mode, setModeState] = useState<Mode>(() => (flags.armModes ? readMode() : 'standard'));
   const [screen, setScreen] = useState<Screen>('home');
@@ -458,16 +458,16 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
     const handleBridge = (payload: PlannerApply | null) => {
       if (!payload) return;
       const p: any = payload;
-      const en = armLocale() === 'en';
-      const zoneFallback = armT('зона из диагностики', 'diagnostic zone');
+      const lang = getArmLang();
+      const zoneFallback = armL('зона из диагностики', 'diagnostic zone');
       const notes: string[] = [];
       const nextPatch: Partial<ArmBuilderInput> = {};
       if (payload.kind === 'arm_cycle' && p.cycleId) {
         nextPatch.cycleId = String(p.cycleId);
         const cyc: any = (ARM_CYCLE_LIBRARY as any[]).find((c) => c && c.id === p.cycleId);
         notes.push(
-          armT(
-            `цикл ${cyc?.name || 'ARM (выбран в диагностике)'}`,
+          armL(
+            `цикл ${cyc?.name || armL('ARM (выбран в диагностике)', 'ARM (selected in diagnostics)')}`,
             `cycle ${cyc?.name || 'ARM (selected in diagnostics)'}`,
           ),
         );
@@ -477,9 +477,9 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
           if (valid.length) {
             nextPatch.weakPoints = valid.slice(0, 2);
             notes.push(
-              `${armT('слабые зоны', 'weak points')}: ${valid
+              `${armL('слабые зоны', 'weak points')}: ${valid
                 .slice(0, 2)
-                .map((m: string) => (en ? ARM_MUSCLE_EN[m] || m : ARM_MUSCLE_RU[m] || m))
+                .map((m: string) => armPick(lang, ARM_MUSCLE_RU[m] || m, ARM_MUSCLE_EN[m] || m))
                 .join(', ')}`,
             );
           }
@@ -487,8 +487,8 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
         if (Array.isArray(p.currentPain) && p.currentPain.length) {
           nextPatch.injuries = p.currentPain.map((m: string) => ({ muscle: String(m), volumePct: 50 }));
           notes.push(
-            `${armT('боли', 'pain')}: ${p.currentPain
-              .map((m: string) => (en ? ARM_MUSCLE_EN[m] || zoneFallback : ARM_MUSCLE_RU[m] || zoneFallback))
+            `${armL('боли', 'pain')}: ${p.currentPain
+              .map((m: string) => armPick(lang, ARM_MUSCLE_RU[m] || zoneFallback, ARM_MUSCLE_EN[m] || zoneFallback))
               .join(', ')}`,
           );
         }
@@ -504,13 +504,13 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
       } else if (payload.kind === 'pri' && Number.isFinite(Number(p.volumeMult))) {
         nextPatch.recoveryMultOverride = Math.max(0.6, Math.min(1.5, Number(p.volumeMult)));
         notes.push(
-          armT(`восстановление ×${nextPatch.recoveryMultOverride}`, `recovery ×${nextPatch.recoveryMultOverride}`),
+          armL(`восстановление ×${nextPatch.recoveryMultOverride}`, `recovery ×${nextPatch.recoveryMultOverride}`),
         );
       } else if (payload.kind === 'deload') {
         nextPatch.autoDeload = true;
-        notes.push(armT('авто-делоад', 'auto-deload'));
+        notes.push(armL('авто-делоад', 'auto-deload'));
       } else if (payload.kind === 'volume' && p.sets) {
-        notes.push(armT('объёмные рекомендации', 'volume recommendations'));
+        notes.push(armL('объёмные рекомендации', 'volume recommendations'));
       } else {
         return;
       }
@@ -526,7 +526,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
         });
       if (notes.length) {
         setBridgeBanner(
-          `${armT('Применены данные из диагностики', 'Applied diagnostics data')}: ${notes.join(' · ')}.`,
+          `${armL('Применены данные из диагностики', 'Applied diagnostics data')}: ${notes.join(' · ')}.`,
         );
       }
       clearPlannerApply();
@@ -622,9 +622,13 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
           setPlanOpenWeek(undefined);
           setScreen('plan');
           const sessions = next.weeks.reduce((a, w) => a + w.sessions.length, 0);
+          const bgNote = background ? armL(' в фоне (worker)', ' in background (worker)') : '';
+          const saveWarn = persisted
+            ? ''
+            : armL(' Внимание: не удалось сохранить план в Storage.', ' Warning: could not save the plan to Storage.');
           flash(
             t(
-              `План собран${background ? ' в фоне (worker)' : ''}: ${next.weeks.length} нед, ${sessions} сессий.${persisted ? '' : ' Внимание: не удалось сохранить план в Storage.'}`,
+              `План собран${bgNote}: ${next.weeks.length} нед, ${sessions} сессий.${saveWarn}`,
               `Plan built${background ? ' in background (worker)' : ''}: ${next.weeks.length} wk, ${sessions} sessions.${persisted ? '' : ' Warning: could not save the plan to Storage.'}`,
             ),
           );
@@ -840,8 +844,12 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
     const progressLine =
       pr.status === 'active'
         ? t(
-            `Идёт неделя ${pr.currentWeek} из ${st.weeks}${pr.weekPhase ? ` · ${armRu(ARM_PHASE_RU, pr.weekPhase)}` : ''}`,
-            `Week ${pr.currentWeek} of ${st.weeks}${pr.weekPhase ? ` · ${armRu(ARM_PHASE_RU, pr.weekPhase)}` : ''}`,
+            `Идёт неделя ${pr.currentWeek} из ${st.weeks}${
+              pr.weekPhase ? ` · ${armL(armRu(ARM_PHASE_RU, pr.weekPhase))}` : ''
+            }`,
+            `Week ${pr.currentWeek} of ${st.weeks}${
+              pr.weekPhase ? ` · ${armL(armRu(ARM_PHASE_RU, pr.weekPhase))}` : ''
+            }`,
           )
         : pr.status === 'before' && pr.daysUntilStart != null
           ? t(
@@ -950,11 +958,11 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                     : t('Мой план', 'My plan')}
                 </span>
                 <h2 className="av2-card-title" style={{ marginTop: 6 }}>
-                  {t(`${st.weeks} нед`, `${st.weeks} wk`)} · {armRu(ARM_GOAL_RU, activePlan.goal)} ·{' '}
-                  {armRu(ARM_TECH_RU, activePlan.technique)}
+                  {t(`${st.weeks} нед`, `${st.weeks} wk`)} · {armL(armRu(ARM_GOAL_RU, activePlan.goal))} ·{' '}
+                  {armL(armRu(ARM_TECH_RU, activePlan.technique))}
                 </h2>
                 <p className="av2-sub">
-                  {armRu(ARM_DISC_RU, activePlan.discipline)} · {progressLine}
+                  {armL(armRu(ARM_DISC_RU, activePlan.discipline))} · {progressLine}
                 </p>
               </div>
               <div className="av2-actions">
@@ -1121,8 +1129,8 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
           </div>
           <div className="av2-preset-grid">
             {SPECIALIZATION_PRESETS.map((pr2) => {
-              const presetLabel = locale === 'en' ? pr2.labelEn : pr2.label;
-              const presetHint = locale === 'en' ? pr2.hintEn : pr2.hint;
+              const presetLabel = armPick(locale, pr2.label, pr2.labelEn);
+              const presetHint = armPick(locale, pr2.hint, pr2.hintEn);
               return (
                 <button
                   key={pr2.id}
@@ -1405,15 +1413,15 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
           <div className="av2-summary-card" role="status" data-arm="v2-fast-summary">
             <div className="av2-summary-title">{t('Что будет собрано', 'What will be built')}</div>
             <div>
-              {armRu(ARM_DISC_RU, form.discipline || 'armwrestling')} · {armRu(ARM_TECH_RU, form.technique)} ·{' '}
-              {armRu(ARM_GOAL_RU, form.goal)} · {armRu(ARM_LEVEL_RU, form.level)}
+              {armL(armRu(ARM_DISC_RU, form.discipline || 'armwrestling'))} · {armL(armRu(ARM_TECH_RU, form.technique))}{' '}
+              · {armL(armRu(ARM_GOAL_RU, form.goal))} · {armL(armRu(ARM_LEVEL_RU, form.level))}
             </div>
             <div>
               {t(
                 `${weeksN} нед × ${daysN} дн = ${weeksN * daysN} сессий`,
                 `${weeksN} wk × ${daysN} days = ${weeksN * daysN} sessions`,
               )}{' '}
-              · {armRu(ARM_GYM_RU, form.gymProfileId || 'full_gym')}
+              · {armL(armRu(ARM_GYM_RU, form.gymProfileId || 'full_gym'))}
               {form.maxSessionMinutes ? ` · ≤${form.maxSessionMinutes} ${t('мин', 'min')}` : ''}
             </div>
             <div className="av2-hint">
@@ -1677,7 +1685,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                         patch({ equipment: next.length ? next : undefined } as any);
                       }}
                     >
-                      {armRu(ARM_EQUIP_RU, eq)}
+                      {armL(armRu(ARM_EQUIP_RU, eq))}
                     </button>
                   );
                 })}
@@ -1702,7 +1710,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                         patch({ injuries: next.length ? (next as any) : undefined });
                       }}
                     >
-                      {locale === 'en' ? ip.labelEn : ip.label}
+                      {armPick(locale, ip.label, ip.labelEn)}
                     </button>
                   );
                 })}
@@ -1744,18 +1752,22 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                 value={String(form.volumeGoal || 'mav') as any}
                 options={VOLUME_OPTS as any}
                 onChange={(v) => patch({ volumeGoal: v })}
-                hint={(locale === 'en' ? ARM_VOLUME_HINT_EN : ARM_VOLUME_HINT_RU)[String(form.volumeGoal || 'mav')]}
+                hint={armPick(
+                  locale,
+                  ARM_VOLUME_HINT_RU[String(form.volumeGoal || 'mav')],
+                  ARM_VOLUME_HINT_EN[String(form.volumeGoal || 'mav')],
+                )}
               />
               <ChipRow
                 label={t('Стратегия прогрессии', 'Progression strategy')}
                 value={String(form.loadStrategy || 'auto') as any}
                 options={LOAD_OPTS as any}
                 onChange={(v) => patch({ loadStrategy: v as any })}
-                hint={
-                  (locale === 'en' ? ARM_LOAD_STRATEGY_HINT_EN : ARM_LOAD_STRATEGY_HINT_RU)[
-                    String(form.loadStrategy || 'auto')
-                  ]
-                }
+                hint={armPick(
+                  locale,
+                  ARM_LOAD_STRATEGY_HINT_RU[String(form.loadStrategy || 'auto')],
+                  ARM_LOAD_STRATEGY_HINT_EN[String(form.loadStrategy || 'auto')],
+                )}
               />
             </div>
             <div className="av2-row" style={{ marginTop: 12 }}>
@@ -1852,11 +1864,11 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
             <dl className="av2-kv">
               <dt>{t('Дисциплина / стиль', 'Discipline / style')}</dt>
               <dd>
-                {armRu(ARM_DISC_RU, form.discipline)} / {armRu(ARM_TECH_RU, form.technique)}
+                {armL(armRu(ARM_DISC_RU, form.discipline))} / {armL(armRu(ARM_TECH_RU, form.technique))}
               </dd>
               <dt>{t('Цель / уровень', 'Goal / level')}</dt>
               <dd>
-                {armRu(ARM_GOAL_RU, form.goal)} / {armRu(ARM_LEVEL_RU, form.level)}
+                {armL(armRu(ARM_GOAL_RU, form.goal))} / {armL(armRu(ARM_LEVEL_RU, form.level))}
               </dd>
               <dt>{t('Горизонт', 'Horizon')}</dt>
               <dd>
@@ -1865,22 +1877,22 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                 {form.maxSessionMinutes ? `· ≤${form.maxSessionMinutes} ${t('мин', 'min')}` : ''}
               </dd>
               <dt>{t('Оборудование', 'Equipment')}</dt>
-              <dd>{armRu(ARM_GYM_RU, form.gymProfileId || 'full_gym')}</dd>
+              <dd>{armL(armRu(ARM_GYM_RU, form.gymProfileId || 'full_gym'))}</dd>
               <dt>{t('Объём / прогрессия', 'Volume / progression')}</dt>
               <dd>
-                {armRu(ARM_VOLUME_RU, form.volumeGoal || 'mav')} /{' '}
-                {armRu(ARM_LOAD_STRATEGY_RU, form.loadStrategy || 'auto')}
+                {armL(armRu(ARM_VOLUME_RU, form.volumeGoal || 'mav'))} /{' '}
+                {armL(armRu(ARM_LOAD_STRATEGY_RU, form.loadStrategy || 'auto'))}
               </dd>
               <dt>{t('ПЭД-статус', 'PED status')}</dt>
               <dd>
-                {armRu(ARM_PED_STATUS_RU, form.pedStatus || 'none')}{' '}
+                {armL(armRu(ARM_PED_STATUS_RU, form.pedStatus || 'none'))}{' '}
                 {t('(без доз и назначений)', '(no doses or prescriptions)')}
               </dd>
             </dl>
             <ArmNotice tone="info">
               {t(
-                `Предпросмотр: ${form.weeks || 8} нед × ${form.daysPerWeek || 4} дн = ${(form.weeks || 8) * (form.daysPerWeek || 4)} сессий · объём ${armRu(ARM_VOLUME_RU, form.volumeGoal || 'mav')}`,
-                `Preview: ${form.weeks || 8} wk × ${form.daysPerWeek || 4} d = ${(form.weeks || 8) * (form.daysPerWeek || 4)} sessions · volume ${armRu(ARM_VOLUME_RU, form.volumeGoal || 'mav')}`,
+                `Предпросмотр: ${form.weeks || 8} нед × ${form.daysPerWeek || 4} дн = ${(form.weeks || 8) * (form.daysPerWeek || 4)} сессий · объём ${armL(armRu(ARM_VOLUME_RU, form.volumeGoal || 'mav'))}`,
+                `Preview: ${form.weeks || 8} wk × ${form.daysPerWeek || 4} d = ${(form.weeks || 8) * (form.daysPerWeek || 4)} sessions · volume ${armL(armRu(ARM_VOLUME_RU, form.volumeGoal || 'mav'))}`,
               )}
               {Array.isArray(form.injuries) && form.injuries.length
                 ? t(` · защита зон: ${form.injuries.length}`, ` · protected zones: ${form.injuries.length}`)
@@ -2131,7 +2143,10 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                     aria-pressed={proPattern === sp.id}
                     onClick={() => setProPattern(sp.id)}
                   >
-                    {t(`${sp.name} (${sp.schedule?.length || 0}д)`, `${sp.name} (${sp.schedule?.length || 0}d)`)}
+                    {t(
+                      `${armL(armLDeep(sp.name, locale))} (${sp.schedule?.length || 0}д)`,
+                      `${sp.name} (${sp.schedule?.length || 0}d)`,
+                    )}
                   </button>
                 ))}
               </div>
@@ -2331,7 +2346,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                       patch({ equipment: next.length ? next : undefined } as any);
                     }}
                   >
-                    {armRu(ARM_EQUIP_RU, eq)}
+                    {armL(armRu(ARM_EQUIP_RU, eq))}
                   </button>
                 );
               })}
@@ -2356,7 +2371,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                       patch({ injuries: next.length ? (next as any) : undefined });
                     }}
                   >
-                    {locale === 'en' ? ip.labelEn : ip.label}
+                    {armPick(locale, ip.label, ip.labelEn)}
                   </button>
                 );
               })}
@@ -2464,7 +2479,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                     aria-pressed={form.cycleId === c.id}
                     onClick={() => patch({ cycleId: c.id })}
                   >
-                    {t(`${c.name} (${c.weeks}н)`, `${c.name} (${c.weeks}w)`)}
+                    {t(`${armL(armLDeep(c.name, locale))} (${c.weeks}н)`, `${c.name} (${c.weeks}w)`)}
                   </button>
                 ))}
             </div>
@@ -2490,6 +2505,7 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
             />
             <ArmPlateauCard
               onApplySwap={(fromId, toId, toName) => {
+                const toNameL = armLocalize(locale, toName);
                 if (!activePlan) {
                   flash(
                     t('Сначала соберите план, чтобы применить замену.', 'Build a plan first to apply the replacement.'),
@@ -2513,8 +2529,8 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
                   setActivePlanAndPersist(cloned, setPlan, safePersistPlan);
                   flash(
                     t(
-                      `Заменено в плане: ${changed} вхождений → ${toName}.`,
-                      `Replaced in plan: ${changed} occurrences → ${toName}.`,
+                      `Заменено в плане: ${changed} вхождений → ${toNameL}.`,
+                      `Replaced in plan: ${changed} occurrences → ${toNameL}.`,
                     ),
                   );
                 } else {
@@ -2684,20 +2700,26 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
               <ArmNotice tone={libraryMeta.warnings.length ? 'warn' : 'info'}>
                 <div className="av2-row av2-row-between">
                   <span>
-                    {locale === 'en' ? 'Program adaptation: ' : 'Адаптация программы: '}
-                    {locale === 'en'
-                      ? libraryMeta.warnings.length
-                        ? `warnings: ${libraryMeta.warnings.length} (technical details are shown in the Russian locale)`
-                        : ''
-                      : libraryMeta.warnings.slice(0, 2).join('; ')}
+                    {armPick(locale, 'Адаптация программы: ', 'Program adaptation: ')}
+                    {locale === 'ru'
+                      ? libraryMeta.warnings.slice(0, 2).join('; ')
+                      : libraryMeta.warnings.length
+                        ? armPick(
+                            locale,
+                            `предупреждений: ${libraryMeta.warnings.length} (технические детали показаны в русской локали)`,
+                            `warnings: ${libraryMeta.warnings.length} (technical details are shown in the Russian locale)`,
+                          )
+                        : ''}
                     {libraryMeta.diff.length
-                      ? locale === 'en'
-                        ? ` (changes: ${libraryMeta.diff.length})`
-                        : ` (изменений: ${libraryMeta.diff.length})`
+                      ? armPick(
+                          locale,
+                          ` (изменений: ${libraryMeta.diff.length})`,
+                          ` (changes: ${libraryMeta.diff.length})`,
+                        )
                       : ''}
                   </span>
                   <button type="button" className="av2-btn av2-btn-ghost" onClick={() => setLibraryMeta(null)}>
-                    {locale === 'en' ? 'Hide' : 'Скрыть'}
+                    {armPick(locale, 'Скрыть', 'Hide')}
                   </button>
                 </div>
               </ArmNotice>
@@ -2748,9 +2770,9 @@ export function ArmPlannerV2(props: { onExit?: () => void; onOpenLegacy?: () => 
           <div style={{ maxHeight: '50vh', overflow: 'auto' }}>
             {ARM_GLOSSARY.map((t) => (
               <div key={t.termId} style={{ padding: '8px 0', borderBottom: '1px solid var(--av2-line)' }}>
-                <strong>{t.title}</strong>
+                <strong>{armLDeep(t.title, locale)}</strong>
                 <p className="av2-sub" style={{ margin: '4px 0 0' }}>
-                  {t.shortDef}
+                  {armLDeep(t.shortDef, locale)}
                 </p>
               </div>
             ))}

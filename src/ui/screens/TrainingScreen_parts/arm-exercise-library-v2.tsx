@@ -6,7 +6,7 @@
 import React, { useMemo, useState } from 'react';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
 import type { Exercise } from '../../../core/types';
-import { useLocale } from '../../../data/interactions-labels';
+import { ARM_ES, armLocalize, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
 import {
   ARM_EXERCISES_EN,
   armExerciseName,
@@ -23,7 +23,6 @@ import {
   ARM_EXERCISE_TYPE_RU,
   ARM_JOINT_STRESS_RU,
   ARM_TABLE_TRANSFER_RU,
-  armRu,
 } from './arm-labels-ru';
 import { ArmBadge, ArmEmptyState, ArmSheet } from './arm-ui-states';
 import { ArmExerciseMedia } from './arm-exercise-media';
@@ -86,34 +85,91 @@ const INST_EVIDENCE: Record<string, { ru: string; en: string }> = {
   project_method: { ru: 'методика проекта', en: 'project method' },
 };
 
-function buildRows(locale: ArmLocale): ExerciseRow[] {
+const EQUIP_EN: Record<string, string> = {
+  bodyweight: 'Bodyweight',
+  barbell: 'Barbell',
+  dumbbell: 'Dumbbells',
+  kettlebell: 'Kettlebell',
+  cable: 'Cable',
+  band: 'Resistance band',
+  machine: 'Machine',
+  grip_tool: 'Grip tool',
+  table: 'Arm table',
+  other: 'Other',
+  none: 'No equipment',
+};
+const DIFFICULTY_EN: Record<string, string> = {
+  beginner: 'beginner',
+  intermediate: 'intermediate',
+  advanced: 'advanced',
+  enhanced: 'enhanced',
+};
+const TYPE_EN: Record<string, string> = {
+  compound: 'compound',
+  isolation: 'isolation',
+  static: 'isometric',
+  cardio: 'cardio',
+  mobility: 'mobility',
+};
+const JOINT_STRESS_EN: Record<string, string> = {
+  low: 'low joint stress',
+  medium: 'medium joint stress',
+  high: 'high joint stress',
+};
+const TABLE_TRANSFER_EN: Record<string, string> = {
+  direct: 'direct table transfer',
+  partial: 'partial table transfer',
+  general: 'general base',
+};
+
+function mapLabel(
+  mapRu: Record<string, string>,
+  mapEn: Record<string, string>,
+  value: unknown,
+  locale: ArmLang,
+  fallback = '—',
+): string {
+  const key = String(value ?? '').trim();
+  if (!key) return fallback;
+  const lk = key.toLowerCase();
+  const ru = mapRu[key] || mapRu[lk] || key;
+  const en = mapEn[key] || mapEn[lk] || ru;
+  if (locale === 'ru') return ru;
+  if (locale === 'en') return en;
+  const direct = ARM_ES[ru];
+  if (direct != null) return direct;
+  return ARM_ES[ru.replace(/\s+/g, ' ').trim()] ?? en;
+}
+
+function buildRows(locale: ArmLang): ExerciseRow[] {
+  const engLocale: ArmLocale = locale === 'ru' ? 'ru' : 'en';
   return ARM_EXERCISES.map((ex) => ({
     ex,
-    name: armExerciseName(ex.id, locale),
-    targetMuscle: armExerciseTargetMuscle(ex.id, locale),
-    why: armExerciseWhy(ex.id, locale),
-    instruction: armExerciseInstruction(ex.id, locale),
-    quality: armExerciseQuality(ex.id, locale),
-    guide: armExerciseGuide(ex.id, locale),
+    name: armLocalize(locale, armExerciseName(ex.id, 'ru'), armExerciseName(ex.id, 'en')),
+    targetMuscle: armLocalize(locale, armExerciseTargetMuscle(ex.id, 'ru'), armExerciseTargetMuscle(ex.id, 'en')),
+    why: armExerciseWhy(ex.id, engLocale),
+    instruction: armExerciseInstruction(ex.id, engLocale),
+    quality: armExerciseQuality(ex.id, engLocale),
+    guide: armExerciseGuide(ex.id, engLocale),
     group: GROUP_OF_SUB[String(ex.substitutionGroup || '')] || 'arms',
   }));
 }
 
-function groupLabel(id: string, locale: 'ru' | 'en'): string {
+function groupLabel(id: string, locale: ArmLang): string {
   const g = GROUPS.find((x) => x.id === id);
-  if (!g) return locale === 'en' ? 'Other' : 'Другое';
-  return locale === 'en' ? g.en : g.ru;
+  if (!g) return armPick(locale, 'Другое', 'Other');
+  return armPick(locale, g.ru, g.en);
 }
 
-function evidenceLabel(evidence: string, locale: 'ru' | 'en'): string {
+function evidenceLabel(evidence: string, locale: ArmLang): string {
   const ev = INST_EVIDENCE[evidence];
-  if (!ev) return locale === 'en' ? 'method' : 'методика';
-  return locale === 'en' ? ev.en : ev.ru;
+  if (!ev) return armPick(locale, 'методика', 'method');
+  return armPick(locale, ev.ru, ev.en);
 }
 
 export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const [q, setQ] = useState('');
   const [group, setGroup] = useState('all');
   const [equip, setEquip] = useState('all');
@@ -128,8 +184,10 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
       if (equip !== 'all' && String(r.ex.equipment || '') !== equip) return false;
       if (!query) return true;
       const en = ARM_EXERCISES_EN[r.ex.id];
+      const esName = armLocalize('es', r.ex.name);
+      const esTarget = armLocalize('es', r.ex.targetMuscle || '');
       const hay =
-        `${r.ex.name} ${r.ex.id} ${r.ex.targetMuscle || ''} ${r.ex.technique || ''} ${r.ex.comments || ''} ${r.ex.substitutionGroup || ''} ${r.name} ${r.targetMuscle} ${en?.name || ''} ${en?.targetMuscle || ''} ${en?.technique || ''} ${en?.comments || ''} ${r.why?.what || ''} ${r.why?.why || ''}`.toLowerCase();
+        `${r.ex.name} ${r.ex.id} ${r.ex.targetMuscle || ''} ${r.ex.technique || ''} ${r.ex.comments || ''} ${r.ex.substitutionGroup || ''} ${r.name} ${r.targetMuscle} ${en?.name || ''} ${en?.targetMuscle || ''} ${en?.technique || ''} ${en?.comments || ''} ${esName} ${esTarget} ${r.why?.what || ''} ${r.why?.why || ''}`.toLowerCase();
       return hay.includes(query);
     });
   }, [rows, q, group, equip]);
@@ -217,7 +275,7 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
               aria-pressed={equip === id}
               onClick={() => setEquip(id)}
             >
-              {armRu(ARM_EQUIP_RU, id)}
+              {mapLabel(ARM_EQUIP_RU, EQUIP_EN, id, locale)}
             </button>
           ))}
         </div>
@@ -261,9 +319,9 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
               </span>
               <span className="av2-sub">{r.targetMuscle || 'ARM'}</span>
               <span className="av2-row" style={{ gap: 6 }}>
-                <ArmBadge>{armRu(ARM_EQUIP_RU, r.ex.equipment)}</ArmBadge>
+                <ArmBadge>{mapLabel(ARM_EQUIP_RU, EQUIP_EN, r.ex.equipment, locale)}</ArmBadge>
                 <ArmBadge>{groupLabel(r.group, locale)}</ArmBadge>
-                <ArmBadge>{armRu(ARM_EXERCISE_DIFFICULTY_RU, r.ex.difficulty)}</ArmBadge>
+                <ArmBadge>{mapLabel(ARM_EXERCISE_DIFFICULTY_RU, DIFFICULTY_EN, r.ex.difficulty, locale)}</ArmBadge>
               </span>
               {r.why?.why ? <span className="av2-exercise-why">{r.why.why}</span> : null}
               <span className="av2-exercise-open">{t('Открыть технику →', 'Open technique →')}</span>
@@ -281,13 +339,18 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
           <div data-arm="v2-exercise-detail">
             <div className="av2-row" style={{ marginBottom: 8 }}>
               <ArmBadge tone="info">{selected.targetMuscle || 'ARM'}</ArmBadge>
-              <ArmBadge>{armRu(ARM_EQUIP_RU, selected.ex.equipment)}</ArmBadge>
+              <ArmBadge>{mapLabel(ARM_EQUIP_RU, EQUIP_EN, selected.ex.equipment, locale)}</ArmBadge>
               <ArmBadge>{groupLabel(selected.group, locale)}</ArmBadge>
-              <ArmBadge>{armRu(ARM_EXERCISE_DIFFICULTY_RU, selected.ex.difficulty)}</ArmBadge>
-              <ArmBadge>{armRu(ARM_EXERCISE_TYPE_RU, selected.ex.type)}</ArmBadge>
+              <ArmBadge>{mapLabel(ARM_EXERCISE_DIFFICULTY_RU, DIFFICULTY_EN, selected.ex.difficulty, locale)}</ArmBadge>
+              <ArmBadge>{mapLabel(ARM_EXERCISE_TYPE_RU, TYPE_EN, selected.ex.type, locale)}</ArmBadge>
               {selected.ex.jointStress ? (
                 <ArmBadge tone={selected.ex.jointStress === 'high' ? 'warn' : 'muted'}>
-                  {armRu(ARM_JOINT_STRESS_RU, selected.ex.jointStress === 'med' ? 'medium' : selected.ex.jointStress)}
+                  {mapLabel(
+                    ARM_JOINT_STRESS_RU,
+                    JOINT_STRESS_EN,
+                    selected.ex.jointStress === 'med' ? 'medium' : selected.ex.jointStress,
+                    locale,
+                  )}
                 </ArmBadge>
               ) : null}
             </div>
@@ -405,8 +468,10 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
                   </span>
                 </div>
                 <p className="av2-sub">
-                  {selected.quality.rationale} · {armRu(ARM_TABLE_TRANSFER_RU, selected.quality.tableTransfer)} ·{' '}
-                  {t('суставы:', 'joints:')} {armRu(ARM_JOINT_STRESS_RU, selected.quality.jointStress)} ·{' '}
+                  {selected.quality.rationale} ·{' '}
+                  {mapLabel(ARM_TABLE_TRANSFER_RU, TABLE_TRANSFER_EN, selected.quality.tableTransfer, locale)} ·{' '}
+                  {t('суставы:', 'joints:')}{' '}
+                  {mapLabel(ARM_JOINT_STRESS_RU, JOINT_STRESS_EN, selected.quality.jointStress, locale)} ·{' '}
                   {t('техника:', 'technique:')}{' '}
                   {selected.quality.technicalDemand === 'high'
                     ? t('высокая', 'high')

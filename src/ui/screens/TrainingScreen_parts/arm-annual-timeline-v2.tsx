@@ -6,7 +6,7 @@ import {
   type ArmAnnualPeakInput,
 } from '../../../engines/arm/arm-annual-model';
 import { saveCsvApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
-import { useLocale } from '../../../data/interactions-labels';
+import { armL, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
 import { ArmBadge, ArmNotice } from './arm-ui-states';
 import { ARM_PHASE_RU, armRu } from './arm-labels-ru';
 import { formatArmIsoDateRu } from '../../../engines/arm/arm-plan-progress';
@@ -28,19 +28,24 @@ function annualPhaseShort(phase: unknown, t: (ru: string, en: string) => string)
 }
 
 /** EN-текст предупреждений годового таймлайна (RU-строки приходят из движка). */
-function annualWarningText(warning: string, locale: 'ru' | 'en'): string {
-  if (locale !== 'en') return warning;
+function annualWarningText(warning: string, locale: ArmLang): string {
+  if (locale === 'ru') return warning;
+  let enText = warning;
   const clamped = /^Пик «(.*)»: неделя (\d+) вне 1–(\d+) — приведена к (\d+)\.$/.exec(warning);
   if (clamped)
-    return `Peak "${clamped[1] || clamped[2]}": week ${clamped[2]} outside 1–${clamped[3]} — clamped to ${clamped[4]}.`;
-  const priority = /^Пик «(.*)»: приоритет «(.*)» не A\/B\/C — принят B\.$/.exec(warning);
-  if (priority) return `Peak "${priority[1]}": priority "${priority[2]}" is not A/B/C — set to B.`;
-  const taper = /^Пик «(.*)»: окно тейпера \((\d+) нед\) выходит за старт плана — усечено\.$/.exec(warning);
-  if (taper) return `Peak "${taper[1]}": taper window (${taper[2]} weeks) crosses the plan start — trimmed.`;
-  if (warning.startsWith('Дата старта некорректна')) {
-    return 'Start date is invalid (YYYY-MM-DD required) — dates were not calculated.';
+    enText = `Peak "${clamped[1] || clamped[2]}": week ${clamped[2]} outside 1–${clamped[3]} — clamped to ${clamped[4]}.`;
+  else {
+    const priority = /^Пик «(.*)»: приоритет «(.*)» не A\/B\/C — принят B\.$/.exec(warning);
+    if (priority) enText = `Peak "${priority[1]}": priority "${priority[2]}" is not A/B/C — set to B.`;
+    else {
+      const taper = /^Пик «(.*)»: окно тейпера \((\d+) нед\) выходит за старт плана — усечено\.$/.exec(warning);
+      if (taper) enText = `Peak "${taper[1]}": taper window (${taper[2]} weeks) crosses the plan start — trimmed.`;
+      else if (warning.startsWith('Дата старта некорректна')) {
+        enText = 'Start date is invalid (YYYY-MM-DD required) — dates were not calculated.';
+      }
+    }
   }
-  return warning;
+  return locale === 'en' ? enText : armPick(locale, warning, enText);
 }
 
 export function ArmAnnualTimelineV2(props: {
@@ -49,8 +54,8 @@ export function ArmAnnualTimelineV2(props: {
   initialPeaks?: ArmAnnualPeakInput[];
   onApplyPeaks?: (peaks: ArmAnnualPeakInput[], weeks: number, startDate?: string) => void;
 }) {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const [weeksText, setWeeksText] = useState<string>(String(props.initialWeeks || 16));
   const weeks = Math.max(4, Math.min(52, Math.round(Number(weeksText) || 16)));
   const [startDate, setStartDate] = useState<string>(props.initialStartDate || '');
@@ -91,7 +96,8 @@ export function ArmAnnualTimelineV2(props: {
   const exportCsv = async () => {
     try {
       const out = await saveCsvApk(`arm-annual-${weeks}w.csv`, buildArmAnnualCsv(model));
-      setExportMsg(t(`CSV года: ${shareOutcomeLabel(out, locale)}.`, `Annual CSV: ${shareOutcomeLabel(out, locale)}.`));
+      const outcome = armPick(locale, shareOutcomeLabel(out, 'ru'), shareOutcomeLabel(out, 'en'));
+      setExportMsg(t(`CSV года: ${outcome}.`, `Annual CSV: ${outcome}.`));
     } catch (e: any) {
       setExportMsg(
         t(`Ошибка экспорта CSV: ${String(e?.message || e)}`, `CSV export error: ${String(e?.message || e)}`),
@@ -107,9 +113,10 @@ export function ArmAnnualTimelineV2(props: {
       );
       const hasDatedEvents =
         model.weeks.some((w) => !!w.dateIso) && (model.peaks.length > 0 || model.blocks.length > 0);
+      const outcome = armPick(locale, shareOutcomeLabel(out, 'ru'), shareOutcomeLabel(out, 'en'));
       setExportMsg(
         hasDatedEvents
-          ? t(`Календарь ICS: ${shareOutcomeLabel(out, locale)}.`, `ICS calendar: ${shareOutcomeLabel(out, locale)}.`)
+          ? t(`Календарь ICS: ${outcome}.`, `ICS calendar: ${outcome}.`)
           : t(
               'Календарь ICS сохранён без событий: укажите дату старта (YYYY-MM-DD), чтобы появились даты пиков/блоков.',
               'ICS calendar saved without events: enter a start date (YYYY-MM-DD) so peak/block dates appear.',
@@ -184,7 +191,9 @@ export function ArmAnnualTimelineV2(props: {
       {model.warnings.length ? (
         <ArmNotice tone="warn">
           {model.warnings
-            .map((w, i) => (locale === 'en' ? model.warningsEn?.[i] || annualWarningText(w, locale) : w))
+            .map((w, i) =>
+              locale === 'ru' ? w : armPick(locale, w, model.warningsEn?.[i] || annualWarningText(w, 'en')),
+            )
             .join(' · ')}
         </ArmNotice>
       ) : null}
@@ -193,13 +202,13 @@ export function ArmAnnualTimelineV2(props: {
         <div className="av2-weeks" role="list" aria-label={t('Недели годового плана', 'Annual plan weeks')}>
           {model.weeks.map((w) => {
             const weekLabel = t(`Н${w.week}`, `W${w.week}`);
-            const dateLabel = w.dateIso ? (locale === 'en' ? w.dateIso : formatArmIsoDateRu(w.dateIso)) : '';
+            const dateLabel = w.dateIso ? (locale === 'ru' ? formatArmIsoDateRu(w.dateIso) : w.dateIso) : '';
             return (
               <div
                 key={w.week}
                 role="listitem"
                 className="av2-week-btn"
-                title={`${weekLabel}: ${armRu(ARM_PHASE_RU, w.phase)}${dateLabel ? ` · ${dateLabel}` : ''}${w.peak ? ` · ${t('пик', 'peak')} ${w.peak.name}` : ''}`}
+                title={`${weekLabel}: ${armL(armRu(ARM_PHASE_RU, w.phase))}${dateLabel ? ` · ${dateLabel}` : ''}${w.peak ? ` · ${t('пик', 'peak')} ${w.peak.name}` : ''}`}
                 style={{ cursor: 'default' }}
               >
                 <span>{weekLabel}</span>
@@ -221,8 +230,9 @@ export function ArmAnnualTimelineV2(props: {
         <ul>
           {model.blocks.map((b) => (
             <li key={b.id}>
-              <strong>{locale === 'en' ? b.titleEn || b.title : b.title}</strong> · {b.weeks} {t('нед', 'wk')} ·{' '}
-              {armRu(ARM_PHASE_RU, b.phase)} · {locale === 'en' ? b.focusEn || b.focus : b.focus}
+              <strong>{locale === 'ru' ? b.title : armPick(locale, b.title, b.titleEn || b.title)}</strong> · {b.weeks}{' '}
+              {t('нед', 'wk')} · {armL(armRu(ARM_PHASE_RU, b.phase))} ·{' '}
+              {locale === 'ru' ? b.focus : armPick(locale, b.focus, b.focusEn || b.focus)}
             </li>
           ))}
         </ul>
@@ -239,7 +249,7 @@ export function ArmAnnualTimelineV2(props: {
           </ul>
         ) : null}
         <p className="av2-sub">
-          {(locale === 'en' && model.rationaleEn?.length ? model.rationaleEn : model.rationale).join(' ')}
+          {(locale !== 'ru' && model.rationaleEn?.length ? model.rationaleEn : model.rationale).join(' ')}
         </p>
         {exportMsg ? <ArmNotice>{exportMsg}</ArmNotice> : null}
         <div className="av2-row" style={{ marginTop: 8 }}>

@@ -20,8 +20,8 @@ import {
   armProgramEntryTags,
   armProgramEntryTitle,
 } from '../../../data/arm-programs-en';
-import { useLocale } from '../../../data/interactions-labels';
 import { AdBtn, AdChip, AdEmpty } from './arm-design-system';
+import { armPick, useArmLang } from '../../../data/arm-i18n';
 
 type KindFilter = 'all' | 'cycle' | 'split';
 type DisciplineFilter = 'all' | 'armwrestling' | 'armlifting';
@@ -109,11 +109,12 @@ export const ArmProgramLibraryPicker: React.FC<{
   onPickBuild?: (entry: ArmProgramEntry) => void;
   className?: string;
 }> = ({ onPick, onPickBuild, className }) => {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
-  const kindLabel = (k: string) => (locale === 'en' ? (KIND_EN[k] ?? k) : (KIND_RU[k] ?? k));
-  const levelLabel = (l: string) => (locale === 'en' ? (LEVEL_EN[l] ?? l) : (LEVEL_RU[l] ?? l));
-  const discLabel = (d: string) => (locale === 'en' ? (DISC_EN[d] ?? d) : (DISC_RU[d] ?? d));
+  const locale = useArmLang();
+  const engLocale = locale === 'ru' ? 'ru' : 'en';
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
+  const kindLabel = (k: string) => armPick(locale, KIND_RU[k] ?? k, KIND_EN[k] ?? k);
+  const levelLabel = (l: string) => armPick(locale, LEVEL_RU[l] ?? l, LEVEL_EN[l] ?? l);
+  const discLabel = (d: string) => armPick(locale, DISC_RU[d] ?? d, DISC_EN[d] ?? d);
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<KindFilter>('all');
   const [discipline, setDiscipline] = useState<DisciplineFilter>('all');
@@ -251,9 +252,9 @@ export const ArmProgramLibraryPicker: React.FC<{
       ) : (
         <div className="ad-list" data-arm="program-list" role="list">
           {filtered.map((entry) => {
-            const title = armProgramEntryTitle(entry, locale);
-            const description = armProgramEntryDescription(entry, locale);
-            const tags = armProgramEntryTags(entry, locale);
+            const title = armProgramEntryTitle(entry, engLocale);
+            const description = armProgramEntryDescription(entry, engLocale);
+            const tags = armProgramEntryTags(entry, engLocale);
             return (
               <div
                 key={entry.id}
@@ -296,28 +297,21 @@ export const ArmProgramLibraryPicker: React.FC<{
                   <AdBtn type="button" variant="ghost" data-arm="program-pick" onClick={() => onPick?.(entry)}>
                     {t('Выбрать', 'Select')}
                   </AdBtn>
-                  {onPickBuild &&
-                    (locale === 'en' ? (
-                      <AdBtn
-                        type="button"
-                        variant="primary"
-                        data-arm="program-pick-build"
-                        aria-label={`Select and build ${title}`}
-                        onClick={() => onPickBuild(entry)}
-                      >
-                        ⚡ Select and build
-                      </AdBtn>
-                    ) : (
-                      <AdBtn
-                        type="button"
-                        variant="primary"
-                        data-arm="program-pick-build"
-                        aria-label={`Выбрать и собрать ${entry.title}`}
-                        onClick={() => onPickBuild(entry)}
-                      >
-                        ⚡ Выбрать и собрать
-                      </AdBtn>
-                    ))}
+                  {onPickBuild ? (
+                    <AdBtn
+                      type="button"
+                      variant="primary"
+                      data-arm="program-pick-build"
+                      aria-label={armPick(
+                        locale,
+                        `Выбрать и собрать ${locale === 'ru' ? entry.title : title}`,
+                        `Select and build ${title}`,
+                      )}
+                      onClick={() => onPickBuild(entry)}
+                    >
+                      {armPick(locale, '⚡ Выбрать и собрать', '⚡ Select and build')}
+                    </AdBtn>
+                  ) : null}
                 </div>
               </div>
             );

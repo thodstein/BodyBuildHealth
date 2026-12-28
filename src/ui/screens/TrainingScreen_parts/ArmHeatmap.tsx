@@ -8,7 +8,7 @@ import { getArmLandmarks } from '../../../engines/arm/arm-volume-landmarks.engin
 import type { ArmPlan } from '../../../engines/arm/arm-types';
 import { ARM_MUSCLES, ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
 import { ARM_MUSCLE_EN } from '../../../data/arm-programs-en';
-import { useLocale } from '../../../data/interactions-labels';
+import { ARM_ES, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
 import { AdCard } from './arm-design-system';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 
@@ -22,10 +22,18 @@ export function colorFor(sets: number, lm: { mev: number; mav: number; mrv: numb
   return 'rgba(96,165,250,0.4)';
 }
 
+/** Точный словарный ES-перевод без шаблонного матчинга (для строк движка/динамических подписей). */
+function pickExact(locale: ArmLang, ru: string, en: string): string {
+  if (locale === 'ru') return ru;
+  if (locale === 'en') return en;
+  const direct = ARM_ES[ru];
+  if (direct != null) return direct;
+  return ARM_ES[ru.replace(/\s+/g, ' ').trim()] ?? en;
+}
+
 export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => void }> = ({ plan, onToast }) => {
-  const locale = useLocale();
-  const en = locale === 'en';
-  const t = (ru: string, enText: string) => (en ? enText : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const [hoverCell, setHoverCell] = useState<{ m: string; w: number } | null>(null);
   // Roving tabindex: в Tab-порядке ровно одна ячейка (иначе 18×52 = 936 остановок),
   // фокус переезжает стрелками/Home/End и остаётся на последней активной ячейке.
@@ -69,8 +77,10 @@ export const ArmHeatmap: React.FC<{ plan: ArmPlan; onToast?: (msg: string) => vo
   // сотни остановок). role="img" у svg делал бы ячейки презентационными для
   // скринридера. Ячейка — momentary action (toast), не переключатель, поэтому
   // aria-pressed не ставим (ложный toggle для скринридера).
-  const muscleLabel = (m: string): string => (en ? ARM_MUSCLE_EN[m] || 'Muscle' : ARM_MUSCLE_RU[m] || 'Мышца');
-  const setsLabel = (sets: number): string => (en ? `${sets} ${sets === 1 ? 'set' : 'sets'}` : ruCount(sets, RU_SETS));
+  const muscleLabel = (m: string): string =>
+    pickExact(locale, ARM_MUSCLE_RU[m] || 'Мышца', ARM_MUSCLE_EN[m] || 'Muscle');
+  const setsLabel = (sets: number): string =>
+    pickExact(locale, ruCount(sets, RU_SETS), `${sets} ${sets === 1 ? 'set' : 'sets'}`);
   const statusFor = (sets: number, lm: { mev: number; mav: number; mrv: number } | undefined): string => {
     if (!lm) return t('нет ориентира', 'no landmark');
     if (sets <= 0) return t('нет объёма', 'no volume');

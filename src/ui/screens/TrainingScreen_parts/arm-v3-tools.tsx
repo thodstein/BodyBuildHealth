@@ -42,8 +42,8 @@ import {
   summarizeArmBackupEntityMerge,
   type ArmBackupEntityMergeResult,
 } from '../../../engines/arm/arm-backup-merge.engine';
-import { useLocale } from '../../../data/interactions-labels';
 import { ArmNotice } from './arm-ui-states';
+import { armL, armPick, useArmLang } from '../../../data/arm-i18n';
 
 type OutcomeLabel = ReturnType<typeof shareOutcomeLabel>;
 
@@ -53,9 +53,8 @@ export function ArmCoachWorkspaceCard(props: {
   onToast?: (msg: string) => void;
   onOpenPlan?: (plan: ArmPlan) => void;
 }) {
-  const locale = useLocale();
-  const en = locale === 'en';
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const [ws, setWs] = useState<ArmCoachWorkspace>(() => loadArmCoachWorkspace());
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
@@ -76,7 +75,11 @@ export function ArmCoachWorkspaceCard(props: {
     setWs(next);
     const res = saveArmCoachWorkspace(next);
     if (!res.ok)
-      setMsg(en ? 'Could not save the coach workspace.' : res.error || 'Не удалось сохранить коуч-воркспейс.');
+      setMsg(
+        locale === 'ru'
+          ? res.error || 'Не удалось сохранить коуч-воркспейс.'
+          : armPick(locale, 'Не удалось сохранить коуч-воркспейс.', 'Could not save the coach workspace.'),
+      );
     else if (message) setMsg(message);
   };
 
@@ -92,7 +95,15 @@ export function ArmCoachWorkspaceCard(props: {
       new Date().toISOString(),
     );
     if (res.error) {
-      setMsg(en ? 'Could not add the athlete: check the name and try again.' : res.error);
+      setMsg(
+        locale === 'ru'
+          ? res.error
+          : armPick(
+              locale,
+              'Не удалось добавить атлета: проверьте имя и попробуйте ещё раз.',
+              'Could not add the athlete: check the name and try again.',
+            ),
+      );
       return;
     }
     setName('');
@@ -118,7 +129,15 @@ export function ArmCoachWorkspaceCard(props: {
       new Date().toISOString(),
     );
     if (res.error) {
-      setMsg(en ? 'Could not attach the plan: check the data and try again.' : res.error);
+      setMsg(
+        locale === 'ru'
+          ? res.error
+          : armPick(
+              locale,
+              'Не удалось привязать план: проверьте данные и попробуйте ещё раз.',
+              'Could not attach the plan: check the data and try again.',
+            ),
+      );
       return;
     }
     setPlanTitle('');
@@ -167,7 +186,8 @@ export function ArmCoachWorkspaceCard(props: {
     const athlete = ws.athletes.find((a) => a.id === ws.activeAthleteId) || ws.athletes[0];
     const md = buildArmCoachReportMd(props.plan, { todayIso: localIsoDate(), athleteName: athlete?.name });
     const out = await saveTextFileApk(`arm-coach-report-${localIsoDate()}.md`, md, 'text/markdown;charset=utf-8');
-    setMsg(`${t('Отчёт тренера', 'Coach report')}: ${shareOutcomeLabel(out, locale)}.`);
+    const outcome = armPick(locale, shareOutcomeLabel(out, 'ru'), shareOutcomeLabel(out, 'en'));
+    setMsg(`${t('Отчёт тренера', 'Coach report')}: ${outcome}.`);
   };
 
   const saveWorkspace = async () => {
@@ -176,7 +196,8 @@ export function ArmCoachWorkspaceCard(props: {
       exportArmCoachWorkspaceJson(ws),
       'application/json',
     );
-    setMsg(`${t('Коуч-воркспейс сохранён', 'Coach workspace saved')}: ${shareOutcomeLabel(out, locale)}.`);
+    const outcome = armPick(locale, shareOutcomeLabel(out, 'ru'), shareOutcomeLabel(out, 'en'));
+    setMsg(`${t('Коуч-воркспейс сохранён', 'Coach workspace saved')}: ${outcome}.`);
   };
 
   return (
@@ -264,7 +285,7 @@ export function ArmCoachWorkspaceCard(props: {
                 <div key={row.athlete.id} className="av2-session" data-arm="v3-coach-athlete">
                   <div className="av2-row av2-row-between">
                     <div>
-                      <strong>{row.athlete.name}</strong> <span className="av2-sub">{row.summaryLines[0]}</span>
+                      <strong>{row.athlete.name}</strong> <span className="av2-sub">{armL(row.summaryLines[0])}</span>
                       {row.athlete.note ? (
                         <p className="av2-sub">
                           {t('Заметка:', 'Note:')} {row.athlete.note}
@@ -472,7 +493,13 @@ export function ArmCoachWorkspaceCard(props: {
               const res = importArmCoachWorkspaceJson(importText);
               if (!res.ok)
                 setMsg(
-                  en ? 'Import failed: the coach workspace JSON is invalid.' : res.error || 'Не удалось импортировать.',
+                  locale === 'ru'
+                    ? res.error || 'Не удалось импортировать.'
+                    : armPick(
+                        locale,
+                        'Не удалось импортировать коуч-воркспейс: некорректный JSON.',
+                        'Import failed: the coach workspace JSON is invalid.',
+                      ),
                 );
               else {
                 setImportText('');
@@ -496,9 +523,8 @@ export function ArmCoachWorkspaceCard(props: {
 
 /** ARM-R26: импорт протокола соревнований (текст/JSON + OCR изображения/PDF через существующий пайплайн). */
 export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }) {
-  const locale = useLocale();
-  const en = locale === 'en';
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const [text, setText] = useState('');
   const [sex, setSex] = useState<'male' | 'female'>('male');
   const [implement, setImplement] = useState('');
@@ -516,9 +542,13 @@ export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }
     setSaved(false);
     setMsg(
       p.result.errors.length
-        ? en
-          ? `Parse errors: ${p.result.errors.length} — fix the source text.`
-          : `Ошибки: ${p.result.errors.slice(0, 3).join('; ')}`
+        ? locale === 'ru'
+          ? `Ошибки: ${p.result.errors.slice(0, 3).join('; ')}`
+          : armPick(
+              locale,
+              `Ошибки: ${p.result.errors.length} — исправьте исходный текст.`,
+              `Parse errors: ${p.result.errors.length} — fix the source text.`,
+            )
         : null,
     );
   };
@@ -537,9 +567,13 @@ export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }
         setPreview(p);
         setMsg(
           p.result.errors.length
-            ? en
-              ? `Parse errors: ${p.result.errors.length} — fix the source text (text file read).`
-              : `Ошибки: ${p.result.errors.slice(0, 3).join('; ')}`
+            ? locale === 'ru'
+              ? `Ошибки: ${p.result.errors.slice(0, 3).join('; ')}`
+              : armPick(
+                  locale,
+                  `Ошибки: ${p.result.errors.length} — исправьте исходный текст (текстовый файл прочитан).`,
+                  `Parse errors: ${p.result.errors.length} — fix the source text (text file read).`,
+                )
             : t('Текстовый файл прочитан.', 'Text file read.'),
         );
         return;
@@ -635,10 +669,10 @@ export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }
     }
   };
 
-  // В EN не показываем RU-строки движка (`armProtocolPreviewLines`): только структурная сводка цифр.
+  // В EN/ES не показываем RU-строки движка (`armProtocolPreviewLines`): только структурная сводка цифр.
   const previewLines = (() => {
     if (!preview) return [] as string[];
-    if (!en) return armProtocolPreviewLines(preview);
+    if (locale === 'ru') return armProtocolPreviewLines(preview);
     const r = preview.result;
     const sourceEn =
       preview.source === 'json'
@@ -647,7 +681,7 @@ export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }
           ? 'CSV'
           : preview.source === 'ocr'
             ? 'OCR/PDF'
-            : 'text';
+            : armPick(locale, 'текст', 'text');
     const implementEn = r.implement
       ? (
           { rolling_thunder: 'Rolling Thunder', axle: "Apollon's Axle", apollon_axle: "Apollon's Axle" } as Record<
@@ -656,16 +690,35 @@ export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }
           >
         )[r.implement] || r.implement.replace(/_/g, ' ')
       : '—';
-    const out = [`Source: ${sourceEn}; implement: ${implementEn}; date: ${r.dateIso || '—'}.`];
+    const out = [
+      armPick(
+        locale,
+        `Источник: ${sourceEn}; снаряд: ${implementEn}; дата: ${r.dateIso || '—'}.`,
+        `Source: ${sourceEn}; implement: ${implementEn}; date: ${r.dateIso || '—'}.`,
+      ),
+    ];
     if (r.entries.length) {
       out.push(
-        `Attempts: ${r.entries.length}; best: ${r.bestKg} kg; total: ${r.totalKg} kg${
-          r.wrPct ? `; ${r.wrPct}% WR` : ''
-        }.`,
+        armPick(
+          locale,
+          `Попытки: ${r.entries.length}; лучшая: ${r.bestKg} кг; всего: ${r.totalKg} кг${
+            r.wrPct ? `; ${r.wrPct}% WR` : ''
+          }.`,
+          `Attempts: ${r.entries.length}; best: ${r.bestKg} kg; total: ${r.totalKg} kg${
+            r.wrPct ? `; ${r.wrPct}% WR` : ''
+          }.`,
+        ),
       );
     }
     const issues = (r.warnings?.length || 0) + (r.errors?.length || 0);
-    if (issues > 0) out.push(`Warnings/errors: ${issues} (technical details are shown in the Russian locale).`);
+    if (issues > 0)
+      out.push(
+        armPick(
+          locale,
+          `Предупреждения/ошибки: ${issues} (технические детали показаны в русской локали).`,
+          `Warnings/errors: ${issues} (technical details are shown in the Russian locale).`,
+        ),
+      );
     return out;
   })();
   return (
@@ -681,7 +734,9 @@ export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }
           )}
         </p>
         {msg ? (
-          <ArmNotice tone={/ошибк|не удалось|error|failed|could not/i.test(msg) ? 'warn' : 'info'}>{msg}</ArmNotice>
+          <ArmNotice tone={/ошибк|не удалось|error|failed|could not|no se pudo|inválid/i.test(msg) ? 'warn' : 'info'}>
+            {msg}
+          </ArmNotice>
         ) : null}
         <div className="av2-row" style={{ marginBottom: 8 }}>
           <button type="button" className="av2-chip" aria-pressed={sex === 'male'} onClick={() => setSex('male')}>
@@ -766,10 +821,9 @@ export function ArmProtocolImportCard(props: { onToast?: (msg: string) => void }
 
 /** ARM-R27 (локальная часть): бэкап/восстановление ARM-данных. */
 export function ArmBackupRestoreCard() {
-  const locale = useLocale();
-  const en = locale === 'en';
-  const t = (ru: string, enText: string) => (en ? enText : ru);
-  const kindLabels = en ? ARM_BACKUP_MERGE_KIND_LABELS_EN : ARM_BACKUP_MERGE_KIND_LABELS_RU;
+  const locale = useArmLang();
+  const t = (ru: string, enText: string) => armPick(locale, ru, enText);
+  const kindLabels = armPick(locale, ARM_BACKUP_MERGE_KIND_LABELS_RU, ARM_BACKUP_MERGE_KIND_LABELS_EN);
   const resolutionLabels: Record<string, string> = {
     local: t('побеждает локальная запись', 'local record wins'),
     remote: t('побеждает запись из бэкапа', 'backup record wins'),
@@ -853,19 +907,27 @@ export function ArmBackupRestoreCard() {
           /* событие не критично */
         }
       }
-      const lastSync = st.lastSyncAt ? new Date(st.lastSyncAt).toLocaleString(en ? 'en-US' : 'ru-RU') : '';
+      const lastSync = st.lastSyncAt
+        ? new Date(st.lastSyncAt).toLocaleString(locale === 'ru' ? 'ru-RU' : locale === 'es' ? 'es-ES' : 'en-US')
+        : '';
+      const healthNote =
+        skippedHealth > 0
+          ? armPick(
+              locale,
+              ` (health-ключи не отправлены без согласия ARM: ${skippedHealth})`,
+              ` (health keys not sent without ARM consent: ${skippedHealth})`,
+            )
+          : '';
+      const status = statusLabel[String(st.status)] || armPick(locale, 'состояние обновлено', 'state updated');
+      const lastSyncNote = lastSync
+        ? armPick(locale, `, последняя синхронизация ${lastSync}`, `, last sync ${lastSync}`)
+        : '';
       setCloudInfo(
-        en
-          ? `ARM sync: keys marked ${keys.length}${
-              skippedHealth > 0 ? ` (health keys not sent without ARM consent: ${skippedHealth})` : ''
-            }; changes received ${changed}; status: ${statusLabel[String(st.status)] || 'state updated'}${
-              lastSync ? `, last sync ${lastSync}` : ''
-            }.`
-          : `Синхронизация ARM: ключей отмечено ${keys.length}${
-              skippedHealth > 0 ? ` (health-ключи не отправлены без согласия ARM: ${skippedHealth})` : ''
-            }; получено изменений ${changed}; статус: ${statusLabel[String(st.status)] || 'состояние обновлено'}${
-              lastSync ? `, последняя синхронизация ${lastSync}` : ''
-            }.`,
+        armPick(
+          locale,
+          `Синхронизация ARM: ключей отмечено ${keys.length}${healthNote}; получено изменений ${changed}; статус: ${status}${lastSyncNote}.`,
+          `ARM sync: keys marked ${keys.length}${healthNote}; changes received ${changed}; status: ${status}${lastSyncNote}.`,
+        ),
       );
     } catch (e: any) {
       setCloudInfo(`${t('Ошибка синхронизации', 'Sync error')}: ${String(e?.message || e)}`);
@@ -893,10 +955,11 @@ export function ArmBackupRestoreCard() {
       warnings,
     });
     const out = await saveTextFileApk(`arm-backup-${localIsoDate()}.json`, json, 'application/json');
+    const outcome = armPick(locale, shareOutcomeLabel(out, 'ru'), shareOutcomeLabel(out, 'en'));
     setMsg(
       t(
-        `Бэкап создан (ключей: ${backup.meta?.count || 0}); сохранение: ${shareOutcomeLabel(out, locale)}.`,
-        `Backup created (keys: ${backup.meta?.count || 0}); saved: ${shareOutcomeLabel(out, locale)}.`,
+        `Бэкап создан (ключей: ${backup.meta?.count || 0}); сохранение: ${outcome}.`,
+        `Backup created (keys: ${backup.meta?.count || 0}); saved: ${outcome}.`,
       ),
     );
   };
@@ -910,9 +973,13 @@ export function ArmBackupRestoreCard() {
             `Бэкап корректен: ключей ${parsed.summary.entriesCount}.`,
             `Backup is valid: keys ${parsed.summary.entriesCount}.`,
           )
-        : en
-          ? `Invalid backup: ${parsed.summary.errors.length} error(s); technical details are shown in the Russian locale.`
-          : `Ошибки: ${parsed.summary.errors.join('; ')}`,
+        : locale === 'ru'
+          ? `Ошибки: ${parsed.summary.errors.join('; ')}`
+          : armPick(
+              locale,
+              `Ошибки: ${parsed.summary.errors.length} (детали показаны в русской локали).`,
+              `Invalid backup: ${parsed.summary.errors.length} error(s); technical details are shown in the Russian locale.`,
+            ),
     );
   };
 
@@ -932,17 +999,29 @@ export function ArmBackupRestoreCard() {
     setReplaceConfirm(false);
     setEntityMerge(null);
     setSummary(res);
+    const modeText = mode === 'merge' ? 'merge' : 'replace';
+    const warnText =
+      res.warnings.length === 0
+        ? ''
+        : locale === 'ru'
+          ? `; ${res.warnings[0]}`
+          : armPick(locale, `; предупреждений: ${res.warnings.length}`, `; warning: ${res.warnings.length}`);
     setMsg(
       res.ok
-        ? t(
-            `Восстановлено ключей: ${res.entriesCount} (${mode}${res.warnings.length ? `; ${res.warnings[0]}` : ''}).`,
-            `Restored keys: ${res.entriesCount} (${mode === 'merge' ? 'merge' : 'replace'}${
-              res.warnings.length ? `; warning: ${res.warnings.length}` : ''
-            }).`,
-          )
-        : en
-          ? `Restore failed: ${res.errors.length} error(s); technical details are shown in the Russian locale.`
-          : `Ошибки: ${res.errors.join('; ')}`,
+        ? locale === 'ru'
+          ? `Восстановлено ключей: ${res.entriesCount} (${mode}${warnText}).`
+          : armPick(
+              locale,
+              `Восстановлено ключей: ${res.entriesCount} (${mode}${warnText}).`,
+              `Restored keys: ${res.entriesCount} (${modeText}${warnText}).`,
+            )
+        : locale === 'ru'
+          ? `Ошибки: ${res.errors.join('; ')}`
+          : armPick(
+              locale,
+              `Ошибки: ${res.errors.length} (детали показаны в русской локали).`,
+              `Restore failed: ${res.errors.length} error(s); technical details are shown in the Russian locale.`,
+            ),
     );
     if (res.ok) {
       try {
@@ -967,16 +1046,23 @@ export function ArmBackupRestoreCard() {
   // без него загрузчики (`loadArmCheckins`/`loadArmAnnotations`/…) всё равно вернут [].
   const entityHealthConsent = () => entityConsent && armConsentGranted();
 
+  const entityMergeSummary = (res: ArmBackupEntityMergeResult): string =>
+    locale === 'en'
+      ? summarizeArmBackupEntityMerge(res, 'en')
+      : locale === 'ru'
+        ? summarizeArmBackupEntityMerge(res, 'ru')
+        : armPick(locale, summarizeArmBackupEntityMerge(res, 'ru'), summarizeArmBackupEntityMerge(res, 'en'));
+
   const previewEntityMerge = () => {
     const res = mergeArmBackupEntities(backupText, { healthConsent: entityHealthConsent(), apply: false });
     setEntityMerge(res);
-    setMsg(summarizeArmBackupEntityMerge(res, en ? 'en' : 'ru'));
+    setMsg(entityMergeSummary(res));
   };
 
   const applyEntityMerge = () => {
     const res = mergeArmBackupEntities(backupText, { healthConsent: entityHealthConsent(), apply: true });
     setEntityMerge(res);
-    setMsg(summarizeArmBackupEntityMerge(res, en ? 'en' : 'ru'));
+    setMsg(entityMergeSummary(res));
     if (res.ok && res.applied) {
       try {
         migrateArmStorage();
@@ -1005,7 +1091,9 @@ export function ArmBackupRestoreCard() {
           )}
         </p>
         {msg ? (
-          <ArmNotice tone={/ошибк|error|failed|не выполнено/i.test(msg) ? 'warn' : 'info'}>{msg}</ArmNotice>
+          <ArmNotice tone={/ошибк|error|failed|не выполнено|válid|no se pudo|falló/i.test(msg) ? 'warn' : 'info'}>
+            {msg}
+          </ArmNotice>
         ) : null}
         <div className="av2-row">
           <button type="button" className="av2-btn av2-btn-primary" onClick={make}>
@@ -1093,14 +1181,22 @@ export function ArmBackupRestoreCard() {
             <strong>{t('Сводка', 'Summary')}:</strong> {summary.ok ? t('успешно', 'ok') : t('ошибка', 'error')};{' '}
             {t('записей', 'entries')}: {summary.entriesCount}; {t('байт', 'bytes')}: {summary.bytes}
             {summary.warnings.length
-              ? en
-                ? `; ${t('предупреждений', 'warnings')}: ${summary.warnings.length}`
-                : `; предупреждения: ${summary.warnings.slice(0, 3).join(' ')}`
+              ? locale === 'ru'
+                ? `; предупреждения: ${summary.warnings.slice(0, 3).join(' ')}`
+                : armPick(
+                    locale,
+                    `; предупреждений: ${summary.warnings.length}`,
+                    `; ${t('предупреждений', 'warnings')}: ${summary.warnings.length}`,
+                  )
               : ''}
             {summary.errors.length
-              ? en
-                ? `; errors: ${summary.errors.length} (technical details are shown in the Russian locale)`
-                : `; ошибки: ${summary.errors.slice(0, 3).join(' ')}`
+              ? locale === 'ru'
+                ? `; ошибки: ${summary.errors.slice(0, 3).join(' ')}`
+                : armPick(
+                    locale,
+                    `; ошибки: ${summary.errors.length} (детали показаны в русской локали)`,
+                    `; errors: ${summary.errors.length} (technical details are shown in the Russian locale)`,
+                  )
               : ''}
             {summary.keys.length ? (
               <details style={{ marginTop: 6 }}>
@@ -1223,11 +1319,7 @@ export function ArmBackupRestoreCard() {
               </details>
             ) : null}
             {entityMerge.warnings.length > 0 ? (
-              en ? (
-                <p className="av2-hint" style={{ marginBottom: 0 }}>
-                  {`Warnings: ${entityMerge.warnings.length}. Technical details are shown in the Russian locale.`}
-                </p>
-              ) : (
+              locale === 'ru' ? (
                 <details>
                   <summary className="av2-cap">Предупреждения ({entityMerge.warnings.length})</summary>
                   <ul className="av2-list">
@@ -1238,14 +1330,18 @@ export function ArmBackupRestoreCard() {
                     ))}
                   </ul>
                 </details>
+              ) : (
+                <p className="av2-hint" style={{ marginBottom: 0 }}>
+                  {armPick(
+                    locale,
+                    `Предупреждения: ${entityMerge.warnings.length}. Технические детали показаны в русской локали.`,
+                    `Warnings: ${entityMerge.warnings.length}. Technical details are shown in the Russian locale.`,
+                  )}
+                </p>
               )
             ) : null}
             {entityMerge.errors.length > 0 ? (
-              en ? (
-                <p className="av2-hint" style={{ marginBottom: 0 }}>
-                  {`Errors: ${entityMerge.errors.length}. Technical details are shown in the Russian locale.`}
-                </p>
-              ) : (
+              locale === 'ru' ? (
                 <ul className="av2-list">
                   {entityMerge.errors.map((e, i) => (
                     <li key={i} className="av2-hint">
@@ -1253,6 +1349,14 @@ export function ArmBackupRestoreCard() {
                     </li>
                   ))}
                 </ul>
+              ) : (
+                <p className="av2-hint" style={{ marginBottom: 0 }}>
+                  {armPick(
+                    locale,
+                    `Ошибки: ${entityMerge.errors.length}. Технические детали показаны в русской локали.`,
+                    `Errors: ${entityMerge.errors.length}. Technical details are shown in the Russian locale.`,
+                  )}
+                </p>
               )
             ) : null}
             {entityMerge.healthSkipped ? (
@@ -1276,7 +1380,13 @@ export function ArmBackupRestoreCard() {
           )}
         </p>
         {cloudInfo ? (
-          <ArmNotice tone={/ошибк|не настроено|error|not configured/i.test(cloudInfo) ? 'warn' : 'info'}>
+          <ArmNotice
+            tone={
+              /ошибк|не настроено|error|not configured|no se pudo|no configurad|falló/i.test(cloudInfo)
+                ? 'warn'
+                : 'info'
+            }
+          >
             {cloudInfo}
           </ArmNotice>
         ) : null}

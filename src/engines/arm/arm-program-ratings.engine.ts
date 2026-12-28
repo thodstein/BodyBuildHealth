@@ -7,6 +7,8 @@
  *  - никаких засеянных/выдуманных рейтингов: без сети и без оценок — «пока нет оценок»;
  *  - отправка оценки (`arm_program_rate`) идёт через RPC с `x-user-token`; при ошибке
  *    сервера/сети моя оценка НЕ записывается (не врём, что голос учтён);
+ *    серверные `rate_limited` (20 новых оценок/час, 100/сутки на токен) и
+ *    `invalid_program_id` возвращаются как есть, без подмены оценки;
  *  - ключ `he_arm_program_ratings_v1` — не health-данные (обычный JSON в Storage).
  */
 import {
@@ -51,7 +53,8 @@ export interface ArmProgramRatingSyncResult {
 
 export const ARM_PROGRAM_RATINGS_KEY = 'he_arm_program_ratings_v1';
 
-const PROGRAM_ID_RE = /^[a-z0-9_]{1,80}$/;
+// v2: единый allowlist с сервером (arm_program_rate) и реальными id ARM_READY_PROGRAMS.
+const PROGRAM_ID_RE = /^[a-z0-9][a-z0-9_-]{2,47}$/;
 const MAX_STARS = 5;
 const MAX_SUMMARIES = 1000;
 const MAX_MINE = 500;
@@ -128,8 +131,8 @@ function normalizeMineEntry(value: unknown): { stars: number; updatedAt: string 
 /**
  * Безопасная нормализация кэша (prototype-safe, без исключений):
  * - только объект; version всегда 1; updatedAt ≤40;
- * - summaries: ключ `[a-z0-9_]{1,80}`, votes ≥0 (целое), avg в 0..5;
- * - mine: ключ `[a-z0-9_]{1,80}`, stars — целое 1..5, updatedAt ≤40;
+ * - summaries: ключ `[a-z0-9][a-z0-9_-]{2,47}`, votes ≥0 (целое), avg в 0..5;
+ * - mine: ключ `[a-z0-9][a-z0-9_-]{2,47}`, stars — целое 1..5, updatedAt ≤40;
  * - невалидные записи и опасные ключи отбрасываются, размеры ограничены.
  */
 export function normalizeArmProgramRatingCache(raw: unknown): ArmProgramRatingCache {
@@ -310,7 +313,8 @@ export async function fetchArmProgramRatingSummary(
 
 /**
  * `arm_program_rate(p_program_id, p_stars)` → boolean.
- * Локальная проверка до сети: programId `^[a-z0-9_]{1,80}$`, stars — целое 1..5.
+ * Локальная проверка до сети: programId `^[a-z0-9][a-z0-9_-]{2,47}$`, stars — целое 1..5.
+ * Серверные ошибки `rate_limited` / `invalid_program_id` пробрасываются кодом и текстом.
  */
 export async function submitArmProgramRating(
   programId: string,
@@ -388,7 +392,10 @@ export async function rateArmProgram(
     return { ok: false, cache: local, code: 'server', error: 'rating rejected' };
   }
 
-  const withMine = setMyArmProgramRating(local, id, value, nowIso) ?? local;
+  // Перечитываем кэш ПОСЛЕ ответа сети: пока шёл RPC, параллельный syncArmProgramRatings
+  // мог обновить сводки, и старый снимок не должен их перетирать.
+  const latest = loadArmProgramRatingCache(store);
+  const withMine = setMyArmProgramRating(latest, id, value, nowIso) ?? latest;
   const saved = saveArmProgramRatingCache(withMine, store);
   const mineCache = saved.ok && saved.cache ? saved.cache : withMine;
 

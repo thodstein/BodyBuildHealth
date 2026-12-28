@@ -47,7 +47,7 @@ import {
 import { ARM_DISC_RU, armRu } from './arm-labels-ru';
 import { armExerciseRu } from './arm-hub-shared';
 import { ARM_EXERCISES_EN } from '../../../engines/arm/arm-exercises-en';
-import { useBiomechT } from './BiomechanicsI18n';
+import { armDictLookup, armLocalize, useArmLang } from '../../../data/arm-i18n';
 import { armliftEn, armliftEnTemplate } from './biomechanics-armlifting-en';
 import {
   ARMLIFT_DISCIPLINES,
@@ -99,8 +99,56 @@ function formatKg(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1).replace(/\.0$/, '');
 }
 
+/** ES-перевод строки движка/данных: ES-словарь ARM по точной русской строке, затем склейка « · ». */
+function esArmliftParts(ru: string): string | undefined {
+  const direct = armDictLookup('es', ru);
+  if (direct != null) return direct;
+  const parts = ru.split(' · ');
+  if (parts.length > 1) {
+    const out: string[] = [];
+    for (const p of parts) {
+      const one = armDictLookup('es', p);
+      if (one == null) return undefined;
+      out.push(one);
+    }
+    return out.join(' · ');
+  }
+  return undefined;
+}
+
+/** ES-перевод шаблонных строк движка (scorePlatform/holdCurve/conditions) по русской строке. */
+function esArmliftTemplate(ru: string): string | undefined {
+  // Составные префикс/суффикс разбираем ДО общего словаря: иначе общий шаблонный ключ
+  // вида «Замер тренировочный: {0}» перехватит строку и даст другую формулировку.
+  if (ru.startsWith('Замер тренировочный: ')) {
+    const rest = ru.slice('Замер тренировочный: '.length);
+    const body = esArmliftParts(rest);
+    if (body != null) return `Medición solo de entrenamiento: ${body}`;
+  }
+  if (ru.endsWith(' (внутренний ориентир, не WR)')) {
+    const head = ru.slice(0, -' (внутренний ориентир, не WR)'.length);
+    const body = armDictLookup('es', head);
+    if (body != null) return `${body} (referencia interna, no WR)`;
+  }
+  return esArmliftParts(ru);
+}
+
 export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelProps> = ({ sex }) => {
-  const { locale, L } = useBiomechT();
+  const lang = useArmLang();
+  const L = (ru: string, en?: string): string => armLocalize(lang, ru, en);
+  /** Строка движка/данных ARM: RU — как есть; EN — словарь armliftEn; ES — ES-словарь ?? EN. */
+  const armT = (ru: string): string => {
+    if (lang === 'ru') return ru;
+    const en = armliftEn('en', ru);
+    return lang === 'en' ? en : (armDictLookup('es', ru) ?? en);
+  };
+  /** Шаблонная строка движка/данных ARM (числа, « · », префикс/суффикс). */
+  const armTpl = (ru: string): string => {
+    if (lang === 'ru') return ru;
+    const en = armliftEnTemplate('en', ru);
+    if (lang === 'en') return en;
+    return esArmliftTemplate(ru) ?? en;
+  };
   const sexParam = sex === 'FEMALE' ? 'female' : 'male';
   const [discId, setDiscId] = useState<ArmliftDisciplineId>('rolling_thunder');
   const [weightStr, setWeightStr] = useState('');
@@ -129,8 +177,8 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
         wrM: 0,
         wrF: 0,
         wrRef: '',
-        refLabel: L('ориентир', 'benchmark'),
-        pctUnit: L('% ориентира', '% of benchmark'),
+        refLabel: armLocalize(lang, 'ориентир', 'benchmark'),
+        pctUnit: armLocalize(lang, '% ориентира', '% of benchmark'),
         internal: false,
       } as const;
     }
@@ -142,22 +190,28 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
       wrKnown: platformWrKnown(engineId),
       wrM: platformWrFor(engineId, 'male'),
       wrF: platformWrFor(engineId, 'female'),
-      wrRef: armliftEn(locale, platformWrRef(engineId)),
-      refLabel: armliftEn(locale, platformRefLabel(engineId)),
-      pctUnit: armliftEn(locale, platformPctUnit(engineId)),
+      wrRef: armT(platformWrRef(engineId)),
+      refLabel: armT(platformRefLabel(engineId)),
+      pctUnit: armT(platformPctUnit(engineId)),
       internal: platformIsInternal(engineId),
     };
-  }, [engineId, L, locale]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engineId, lang]);
 
   const faultLabels = useMemo(() => {
     const map = new Map<string, string>();
-    for (const f of engineData.faults) map.set(f.id, armliftEn(locale, f.label));
+    for (const f of engineData.faults) map.set(f.id, armT(f.label));
     return map;
-  }, [engineData.faults, locale]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engineData.faults, lang]);
 
-  const categoryLabel = (cat: ArmliftCategory): string => armliftEn(locale, armliftCategoryRu(cat));
-  const exerciseLabel = (id: string): string =>
-    locale === 'en' ? (ARM_EXERCISES_EN[id]?.name ?? armExerciseRu(id)) : armExerciseRu(id);
+  const categoryLabel = (cat: ArmliftCategory): string => armT(armliftCategoryRu(cat));
+  /** Название дисциплины в кикере: RU — из карты, EN/ES — «Armlifting» (не зависит от глобального локаля). */
+  const disciplineKicker = lang === 'ru' ? armRu(ARM_DISC_RU, 'armlifting') : 'Armlifting';
+  const exerciseLabel = (id: string): string => {
+    const ru = armExerciseRu(id);
+    return armLocalize(lang, ru, ARM_EXERCISES_EN[id]?.name ?? ru);
+  };
 
   const weightKg = parseNum(weightStr);
   const holdSec = parseNum(holdStr);
@@ -210,7 +264,7 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
       aria-label={L('Армлифтинг: хват, снаряды и метрики', 'Armlifting: grip, implements and metrics')}
     >
       <ArmPanelHeader
-        kicker={`${armRu(ARM_DISC_RU, 'armlifting').toUpperCase()} · ${L('ХВАТ И СНАРЯДЫ', 'GRIPS AND IMPLEMENTS')}`}
+        kicker={`${disciplineKicker.toUpperCase()} · ${L('ХВАТ И СНАРЯДЫ', 'GRIPS AND IMPLEMENTS')}`}
         title={L('Дисциплины, хваты и метрики', 'Disciplines, grips and metrics')}
         subtitle={L(
           'Снаряды и форматы, мышцы предплечья, техника и фолы, оценка 1ПМ по удержанию, % WR/ориентира и честность условий замера. WR и внутренние ориентиры разделены; всё считается локально, офлайн.',
@@ -253,7 +307,7 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
                     style={discId === d.id ? ARM_BTN_ON : ARM_BTN}
                     onClick={() => setDiscId(d.id)}
                   >
-                    {armliftEn(locale, d.nameRu)}
+                    {armT(d.nameRu)}
                   </button>
                 ))}
               </div>
@@ -263,12 +317,10 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
 
         <div data-testid="armlift-disc-detail" style={{ marginTop: 10 }}>
           <div style={{ ...ARM_ROW, justifyContent: 'space-between' }}>
-            <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-              {armliftEn(locale, disc.nameRu)}
-            </div>
+            <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{armT(disc.nameRu)}</div>
             <span style={ARM_TAG}>{categoryLabel(disc.category)}</span>
           </div>
-          <div style={{ ...ARM_SMALL, marginTop: 2 }}>{armliftEn(locale, disc.summaryRu)}</div>
+          <div style={{ ...ARM_SMALL, marginTop: 2 }}>{armT(disc.summaryRu)}</div>
 
           {engineData.spec && disc.id === engineId && (
             <div style={{ ...ARM_SMALL, marginTop: 4 }}>
@@ -318,16 +370,16 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
           {engineData.rule && (
             <div data-testid="armlift-rule" style={{ marginTop: 6 }}>
               <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-                {L('Правила 2026', 'Rules 2026')} · {armliftEn(locale, engineData.rule.name)}
+                {L('Правила 2026', 'Rules 2026')} · {armT(engineData.rule.name)}
               </div>
               <div style={ARM_SMALL}>
-                <b>{L('Хват:', 'Grip:')}</b> {armliftEn(locale, engineData.rule.grip)}
+                <b>{L('Хват:', 'Grip:')}</b> {armT(engineData.rule.grip)}
               </div>
               <div style={ARM_SMALL}>
-                <b>{L('Тайминг:', 'Timing:')}</b> {armliftEn(locale, engineData.rule.timing)}
+                <b>{L('Тайминг:', 'Timing:')}</b> {armT(engineData.rule.timing)}
               </div>
               <div style={ARM_SMALL}>
-                <b>{L('Попытки:', 'Attempts:')}</b> {armliftEn(locale, engineData.rule.attempts)}
+                <b>{L('Попытки:', 'Attempts:')}</b> {armT(engineData.rule.attempts)}
               </div>
             </div>
           )}
@@ -346,7 +398,7 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
                   style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '4px 0' }}
                 >
                   <div style={{ ...ARM_SMALL, color: 'var(--text, #f8fafc)' }}>
-                    <b>{armliftEn(locale, phase.label)}:</b> {armliftEn(locale, phase.good)}
+                    <b>{armT(phase.label)}:</b> {armT(phase.good)}
                   </div>
                   {phase.faultIds.length > 0 && (
                     <div style={{ ...ARM_SMALL, color: '#f59e0b' }}>
@@ -358,10 +410,10 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
             ) : (
               <div style={{ marginTop: 4 }}>
                 {disc.cuesRu && disc.cuesRu.length > 0 && (
-                  <ArmBulletList items={disc.cuesRu.map((s) => armliftEn(locale, s))} mark="✓" />
+                  <ArmBulletList items={disc.cuesRu.map((s) => armT(s))} mark="✓" />
                 )}
                 {disc.mistakesRu && disc.mistakesRu.length > 0 && (
-                  <ArmBulletList items={disc.mistakesRu.map((s) => armliftEn(locale, s))} mark="✕" color="#f59e0b" />
+                  <ArmBulletList items={disc.mistakesRu.map((s) => armT(s))} mark="✕" color="#f59e0b" />
                 )}
               </div>
             )}
@@ -377,12 +429,10 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
               </div>
               {engineData.faults.map((fault) => (
                 <div key={fault.id} data-testid={`armlift-fault-${fault.id}`} style={{ ...ARM_SMALL, marginTop: 2 }}>
-                  <span style={{ color: 'var(--text, #f8fafc)', fontWeight: 700 }}>
-                    {armliftEn(locale, fault.label)}
-                  </span>{' '}
-                  — {armliftEn(locale, fault.cue)}.{' '}
+                  <span style={{ color: 'var(--text, #f8fafc)', fontWeight: 700 }}>{armT(fault.label)}</span> —{' '}
+                  {armT(fault.cue)}.{' '}
                   <span>
-                    {L('Правило:', 'Rule:')} {armliftEn(locale, fault.rule)}.
+                    {L('Правило:', 'Rule:')} {armT(fault.rule)}.
                   </span>
                 </div>
               ))}
@@ -396,7 +446,7 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
             <div style={{ ...ARM_ROW, marginTop: 4 }}>
               {disc.muscles.map((m) => (
                 <span key={m} style={ARM_TAG} data-testid={`armlift-muscle-${m}`}>
-                  {armliftEn(locale, armliftMuscleRu(m))}
+                  {armT(armliftMuscleRu(m))}
                 </span>
               ))}
             </div>
@@ -432,16 +482,14 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
             data-testid={`armlift-grip-${g.id}`}
             style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '6px 0' }}
           >
-            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-              {armliftEn(locale, g.nameRu)}
-            </div>
-            <div style={{ ...ARM_SMALL, marginTop: 2 }}>{armliftEn(locale, g.summaryRu)}</div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{armT(g.nameRu)}</div>
+            <div style={{ ...ARM_SMALL, marginTop: 2 }}>{armT(g.summaryRu)}</div>
             <div style={{ ...ARM_SMALL, marginTop: 2 }}>
-              <b>{L('Мышцы:', 'Muscles:')}</b> {g.muscles.map((m) => armliftEn(locale, armliftMuscleRu(m))).join(' · ')}
+              <b>{L('Мышцы:', 'Muscles:')}</b> {g.muscles.map((m) => armT(armliftMuscleRu(m))).join(' · ')}
             </div>
             <div style={{ marginTop: 4 }}>
-              <ArmBulletList items={g.cuesRu.map((s) => armliftEn(locale, s))} mark="✓" />
-              <ArmBulletList items={g.mistakesRu.map((s) => armliftEn(locale, s))} mark="✕" color="#f59e0b" />
+              <ArmBulletList items={g.cuesRu.map((s) => armT(s))} mark="✓" />
+              <ArmBulletList items={g.mistakesRu.map((s) => armT(s))} mark="✕" color="#f59e0b" />
             </div>
           </div>
         ))}
@@ -491,16 +539,17 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
             <>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6 }}>
                 <ArmMetricBox
-                  label={L(
-                    `Оценка 1ПМ${holdSec != null && holdSec > 0 ? ` (${holdSec} с)` : ''}`,
-                    `1RM estimate${holdSec != null && holdSec > 0 ? ` (${holdSec} s)` : ''}`,
-                  )}
+                  label={
+                    holdSec != null && holdSec > 0
+                      ? L(`Оценка 1ПМ (${holdSec} с)`, `1RM estimate (${holdSec} s)`)
+                      : L('Оценка 1ПМ', '1RM estimate')
+                  }
                   value={oneRm != null ? `${formatKg(oneRm)} ${L('кг', 'kg')}` : '—'}
                   testId="armlift-calc-1rm"
                 />
                 <ArmMetricBox
                   label={L('Уровень удержания (внутренний бенчмарк)', 'Hold level (internal benchmark)')}
-                  value={holdLevel ? armliftEn(locale, ARMLIFT_LEVEL_RU[holdLevel]) : '—'}
+                  value={holdLevel ? armT(ARMLIFT_LEVEL_RU[holdLevel]) : '—'}
                   testId="armlift-calc-level"
                 />
                 <ArmMetricBox
@@ -523,7 +572,7 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
               </div>
               {pctResult && (
                 <div style={{ ...ARM_SMALL, marginTop: 6 }}>
-                  {armliftEnTemplate(locale, pctResult.note)}{' '}
+                  {armTpl(pctResult.note)}{' '}
                   {engineData.internal
                     ? L('Шкала — внутренний ориентир приложения, не WR.', 'The scale is an in-app benchmark, not WR.')
                     : ''}
@@ -541,7 +590,7 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
                 <div style={{ ...ARM_SMALL, marginTop: 4 }} data-testid="armlift-calc-curve">
                   <b>{L('Кривая удержания', 'Hold curve')}</b>{' '}
                   {L(`(соотношение 70%/макс = ${holdCurve.ratio}):`, `(70%/max ratio = ${holdCurve.ratio}):`)}{' '}
-                  {armliftEnTemplate(locale, holdCurve.note)}
+                  {armTpl(holdCurve.note)}
                 </div>
               )}
             </>
@@ -589,7 +638,7 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
           />
         </div>
         <div style={{ ...ARM_SMALL, marginTop: 6 }} aria-live="polite" data-testid="armlift-hand-note">
-          {armliftEnTemplate(locale, hand.handNote)}
+          {armTpl(hand.handNote)}
         </div>
         {hand.thickPenalty && (
           <div style={{ ...ARM_SMALL, marginTop: 2, color: '#f59e0b' }}>
@@ -678,7 +727,7 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
             color: conditions.trainingOnly ? '#f59e0b' : '#22c55e',
           }}
         >
-          {armliftEnTemplate(locale, conditions.conditionsNote)}
+          {armTpl(conditions.conditionsNote)}
         </div>
       </div>
 
@@ -693,25 +742,21 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
             data-testid={`armlift-safety-${item.id}`}
             style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '6px 0' }}
           >
-            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-              {armliftEn(locale, item.titleRu)}
-            </div>
-            <div style={{ ...ARM_SMALL, marginTop: 2 }}>{armliftEn(locale, item.detailRu)}</div>
-            <div style={{ ...ARM_SMALL, marginTop: 2, color: 'var(--text, #e2e8f0)' }}>
-              → {armliftEn(locale, item.cueRu)}
-            </div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{armT(item.titleRu)}</div>
+            <div style={{ ...ARM_SMALL, marginTop: 2 }}>{armT(item.detailRu)}</div>
+            <div style={{ ...ARM_SMALL, marginTop: 2, color: 'var(--text, #e2e8f0)' }}>→ {armT(item.cueRu)}</div>
             <div style={ARM_SMALL}>
-              {L('Источник:', 'Source:')} {armliftEn(locale, item.sourceRu)}
+              {L('Источник:', 'Source:')} {armT(item.sourceRu)}
             </div>
           </div>
         ))}
         <div style={{ ...ARM_SMALL, marginTop: 6, color: 'var(--text, #e2e8f0)' }} data-testid="armlift-lms-rules">
-          <b>LMS 2026:</b> {armliftEn(locale, LMS_RULES_2026)}
+          <b>LMS 2026:</b> {armT(LMS_RULES_2026)}
         </div>
       </div>
 
       <div style={ARM_SMALL} data-testid="armlift-disclaimer">
-        {armliftEn(locale, ARMLIFT_DISCLAIMER)}
+        {armT(ARMLIFT_DISCLAIMER)}
       </div>
     </section>
   );

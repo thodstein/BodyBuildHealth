@@ -7,7 +7,7 @@
 import React from 'react';
 import { ARM_BIOMECH, type ArmWeakPoint } from '../../../engines/arm/arm-biomechanics.engine';
 import { ARM_CORRECTIONS, correctionForWeakPoint } from '../../../engines/arm/arm-weakpoint-corrections';
-import { doseForCause, doseLabel } from '../../../engines/arm/arm-correction-dose.engine';
+import { doseForCause, type ArmDose } from '../../../engines/arm/arm-correction-dose.engine';
 import {
   roleLabel,
   roleOf,
@@ -20,6 +20,7 @@ import {
 import { simulateArmInjection } from '../../../engines/arm/arm-simulator.engine';
 import { AdSec, AdBtn, AdBanner } from './arm-design-system';
 import { WP_LABEL_SHORT, armExerciseRu, causeRu, subGroupRu, matchPhaseRu } from './arm-hub-shared';
+import { armL, armLDeep, useArmLang } from '../../../data/arm-i18n';
 
 const FAILURE_POINTS = [
   { id: '', label: '— без фазы' },
@@ -36,12 +37,31 @@ function baseDoseLabel(wp: ArmWeakPoint): string {
     `${c.sets}×${c.repsRange[0]}–${c.repsRange[1]} @${Math.round(c.intensityPct * 100)}%`,
     `RIR ${c.rir}`,
   ];
-  if (c.holdSeconds) parts.push(`холд ${c.holdSeconds}с`);
+  if (c.holdSeconds) parts.push(`${armL('холд')} ${c.holdSeconds}${armL('с')}`);
   if (c.tempo) parts.push(c.tempo);
   return parts.join(' · ');
 }
 
+/** Локализованный аналог doseLabel движка: RU-строка байт-в-байт, EN/ES — через словарь. */
+function armDoseLabel(d: ArmDose): string {
+  const parts = [`${d.sets}×${d.reps[0]}–${d.reps[1]} @${Math.round(d.intensityPct * 100)}%`, `RIR ${d.rir}`];
+  if (d.holdSeconds) parts.push(`${armL('холд')} ${d.holdSeconds}${armL('с')}`);
+  if (d.tempo) parts.push(d.tempo);
+  if (d.adjusted) parts.push(`(${armL(d.note)})`);
+  return parts.join(' · ');
+}
+
+/** Локализация summary симулятора: RU-строка байт-в-байт, EN/ES — сегменты через словарь. */
+function armSimSummary(text: string): string {
+  const withSets = text.replace(/(\d+) (сетов|сета|сет)/g, (_m, n: string, w: string) => `${n} ${armL(w)}`);
+  return withSets
+    .split(' · ')
+    .map((part) => armL(part))
+    .join(' · ');
+}
+
 export function HubCorrectionTab({ H }: { H: any }) {
+  useArmLang();
   const {
     state,
     setState,
@@ -68,7 +88,7 @@ export function HubCorrectionTab({ H }: { H: any }) {
         : [];
   const phaseChips = (
     <div className="ad-row" data-arm="correction-phase">
-      <span className="ad-muted">Где срыв:</span>
+      <span className="ad-muted">{armL('Где срыв:')}</span>
       {FAILURE_POINTS.map((f) => (
         <AdBtn
           key={f.id}
@@ -76,7 +96,7 @@ export function HubCorrectionTab({ H }: { H: any }) {
           aria-pressed={(state?.failurePoint || '') === f.id}
           onClick={() => setState((s: any) => ({ ...s, failurePoint: f.id }))}
         >
-          {f.label}
+          {armL(f.label)}
         </AdBtn>
       ))}
     </div>
@@ -84,16 +104,17 @@ export function HubCorrectionTab({ H }: { H: any }) {
   const angleSuggest =
     autoPoint && !weakPoints.includes(autoPoint as ArmWeakPoint) ? (
       <div className="ad-tip" data-arm="correction-angle-suggest">
-        📐 Углы подсказывают: {(WP_LABEL_SHORT as any)[autoPoint] || autoPoint}
+        {armL('📐 Углы подсказывают: ')}
+        {armL(String((WP_LABEL_SHORT as any)[autoPoint] || autoPoint))}
         <AdBtn variant="dark" onClick={() => toggleWeakPoint(autoPoint as ArmWeakPoint)}>
-          + {(WP_LABEL_SHORT as any)[autoPoint] || autoPoint}
+          + {armL(String((WP_LABEL_SHORT as any)[autoPoint] || autoPoint))}
         </AdBtn>
       </div>
     ) : null;
   // D2: селект недели микро-волны (пусто = без волны, как инъекция без флага)
   const waveChips = (
     <div className="ad-row" data-arm="correction-wave-select">
-      <span className="ad-muted">Волна:</span>
+      <span className="ad-muted">{armL('Волна:')}</span>
       {[
         { id: '', label: '— без волны' },
         { id: '1', label: 'Н1 база' },
@@ -106,42 +127,47 @@ export function HubCorrectionTab({ H }: { H: any }) {
           aria-pressed={String((state as any)?.corrWave || '') === w.id}
           onClick={() => setState((s: any) => ({ ...s, corrWave: w.id }))}
         >
-          {w.label}
+          {armL(w.label)}
         </AdBtn>
       ))}
     </div>
   );
   if (!weakPoints.length) {
     return (
-      <AdSec title="🛠 Коррекция движений" summary="выбор точки → причина → методы с выбором упражнения">
+      <AdSec title={armL('🛠 Коррекция движений')} summary={armL('выбор точки → причина → методы с выбором упражнения')}>
         <div className="ad-muted" data-arm="correction-empty">
-          Нет выбранных точек. Отметь 1–3 мёртвые точки во вкладках «Кисть/Ротация» или «Давление» — здесь соберётся
-          цепочка: угол → причина → топ-3 с дозами → Δ → вставка в план.
+          {armL(
+            'Нет выбранных точек. Отметь 1–3 мёртвые точки во вкладках «Кисть/Ротация» или «Давление» — здесь соберётся цепочка: угол → причина → топ-3 с дозами → Δ → вставка в план.',
+          )}
         </div>
         {phaseChips}
         {waveChips}
         {mvPhase ? (
           <div className="ad-muted" data-arm="correction-matchphase">
-            Фаза схватки: {matchPhaseRu(mvPhase)} — топ-3 получит +4 точкам фазы.
+            {armL('Фаза схватки: ')}
+            {armL(matchPhaseRu(mvPhase))}
+            {armL(' — топ-3 получит +4 точкам фазы.')}
           </div>
         ) : null}
         {angleSuggest}
         <div className="ad-tip">
-          Пул упражнений — из каталога арм-упражнений; дозы и порядок подбираются по причине и фазе срыва.
+          {armL('Пул упражнений — из каталога арм-упражнений; дозы и порядок подбираются по причине и фазе срыва.')}
         </div>
       </AdSec>
     );
   }
   return (
     <AdSec
-      title={`🛠 Коррекция движений (${weakPoints.length})`}
-      summary="выбор точки → причина → методы с выбором упражнения"
+      title={armL(`🛠 Коррекция движений (${weakPoints.length})`)}
+      summary={armL('выбор точки → причина → методы с выбором упражнения')}
     >
       {phaseChips}
       {waveChips}
       {mvPhase ? (
         <div className="ad-muted" data-arm="correction-matchphase">
-          Фаза схватки: {matchPhaseRu(mvPhase)} — топ-3 получил +4 точкам фазы (метка «точка слабой фазы» в причинах).
+          {armL('Фаза схватки: ')}
+          {armL(matchPhaseRu(mvPhase))}{' '}
+          {armL(' — топ-3 получил +4 точкам фазы (метка «точка слабой фазы» в причинах).')}
         </div>
       ) : null}
       {angleSuggest}
@@ -167,33 +193,35 @@ export function HubCorrectionTab({ H }: { H: any }) {
               return null;
             }
           })();
-          const label = (WP_LABEL_SHORT as any)[wp] || wp;
+          const label = armL(String((WP_LABEL_SHORT as any)[wp] || wp));
           return (
             <div key={wp} className="ad-sec ad-bio" data-arm="correction-card" data-valid={cause ? 'ok' : 'na'}>
               <div>
                 <b>{label}</b>
                 <span className="ad-muted">
                   {' '}
-                  · {bio?.angleRangeDeg ? `${bio.angleRangeDeg.join('–')}°` : 'без угла'} ·{' '}
-                  {bio?.keyJoint || bio?.joint || ''}
+                  · {bio?.angleRangeDeg ? `${bio.angleRangeDeg.join('–')}°` : armL('без угла')} ·{' '}
+                  {armL(String(bio?.keyJoint || bio?.joint || ''))}
                 </span>
                 {cause ? (
                   <span>
                     {' '}
-                    · {causeRu(cause.cause)} ({Math.round(cause.confidence * 100)}%)
+                    · {armL(causeRu(cause.cause))} ({Math.round(cause.confidence * 100)}%)
                   </span>
                 ) : null}
               </div>
-              {bio?.biomechanicalReason && <div className="ad-muted">{bio.biomechanicalReason}</div>}
-              {bio?.loadCues && <div className="ad-tip">🎯 {bio.loadCues}</div>}
+              {bio?.biomechanicalReason && <div className="ad-muted">{armL(bio.biomechanicalReason)}</div>}
+              {bio?.loadCues && <div className="ad-tip">🎯 {armL(bio.loadCues)}</div>}
               {cause && (
                 <div className="ad-muted">
-                  {cause.evidence?.join(' · ')} → <b>{cause.fix}</b>
+                  {armLDeep(cause.evidence || []).join(' · ')} → <b>{armL(cause.fix)}</b>
                 </div>
               )}
               <div className="ad-tip" data-arm="correction-dose">
-                💊 Доза базы: {baseDoseLabel(wp)} · группа {subGroupRu(corr?.substitutionGroup) || '—'} →{' '}
-                {corr?.dayTags?.[0] || '—'}
+                {armL('💊 Доза базы: ')}
+                {baseDoseLabel(wp)}
+                {armL(' · группа ')}
+                {armL(subGroupRu(corr?.substitutionGroup)) || '—'} → {corr?.dayTags?.[0] || '—'}
               </div>
               {(() => {
                 // E3: показанная доза = вставляемая (v2 с флагами инъекции; без — v1 как раньше)
@@ -211,7 +239,8 @@ export function HubCorrectionTab({ H }: { H: any }) {
                     : null;
                 return adj && adj.adjusted ? (
                   <div className="ad-tip" data-arm="correction-dose-cause">
-                    📐 Доза по причине ({causeRu(cause.cause)}): {doseLabel(adj)}
+                    {armL('📐 Доза по причине (')}
+                    {armL(causeRu(cause.cause))}): {armDoseLabel(adj)}
                   </div>
                 ) : null;
               })()}
@@ -220,7 +249,9 @@ export function HubCorrectionTab({ H }: { H: any }) {
                   data-arm="correction-top3"
                   style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6 }}
                 >
-                  <div className="ad-muted">Методы с выбором упражнения — выбери, что пойдёт первым в план:</div>
+                  <div className="ad-muted">
+                    {armL('Методы с выбором упражнения — выбери, что пойдёт первым в план:')}
+                  </div>
                   {top.map((t: any) => {
                     const pref = (armPrefCorr as any)?.[wp] === t.id;
                     return (
@@ -230,7 +261,7 @@ export function HubCorrectionTab({ H }: { H: any }) {
                         data-arm="correction-pick"
                         data-selected={pref ? 'true' : 'false'}
                         aria-pressed={pref}
-                        aria-label={`${pref ? 'Выбрано' : 'Выбрать'}: ${armExerciseRu(t.id)}`}
+                        aria-label={`${pref ? armL('Выбрано') : armL('Выбрать')}: ${armL(armExerciseRu(t.id))}`}
                         onClick={() => setArmPrefCorr(wp, t.id)}
                         style={{
                           display: 'block',
@@ -268,7 +299,7 @@ export function HubCorrectionTab({ H }: { H: any }) {
                           >
                             {pref ? '⭐' : '☆'}
                           </span>
-                          <b style={{ flex: 1, minWidth: 0 }}>{armExerciseRu(t.id)}</b>
+                          <b style={{ flex: 1, minWidth: 0 }}>{armL(armExerciseRu(t.id))}</b>
                           <span
                             style={{
                               fontSize: 11,
@@ -277,24 +308,26 @@ export function HubCorrectionTab({ H }: { H: any }) {
                               flexShrink: 0,
                             }}
                           >
-                            {pref ? '✓ Выбрано' : 'Выбрать'}
+                            {pref ? armL('✓ Выбрано') : armL('Выбрать')}
                           </span>
                         </div>
                         <div className="ad-muted">
-                          {roleLabel(t.id)} · балл {t.score}
-                          {t.reason ? ` · ${t.reason}` : ''}
+                          {armL(roleLabel(t.id))}
+                          {armL(' · балл ')}
+                          {t.score}
+                          {t.reason ? ` · ${armL(t.reason)}` : ''}
                         </div>
                       </button>
                     );
                   })}
-                  {sim ? <div className="ad-muted">Δ {sim.summary}</div> : null}
+                  {sim ? <div className="ad-muted">Δ {armSimSummary(sim.summary)}</div> : null}
                 </div>
               ) : (
                 <div className="ad-muted">
-                  Топ-3:{' '}
+                  {armL('Топ-3:')}{' '}
                   {(corr?.exercises || [])
                     .slice(0, 3)
-                    .map((id: string) => armExerciseRu(id))
+                    .map((id: string) => armL(armExerciseRu(id)))
                     .join(' · ')}
                 </div>
               )}
@@ -303,7 +336,7 @@ export function HubCorrectionTab({ H }: { H: any }) {
                   const p = preventiveFor(wp);
                   return p ? (
                     <div className="ad-tip" data-arm="correction-prevent">
-                      🛡 {p.label}
+                      🛡 {armL(p.label)}
                     </div>
                   ) : null;
                 } catch {
@@ -316,7 +349,9 @@ export function HubCorrectionTab({ H }: { H: any }) {
                   const w = correctiveWaveForWeek(Number.isFinite(sel) && sel >= 1 && sel <= 3 ? sel : 1);
                   return (
                     <div className="ad-muted" data-arm="correction-wave">
-                      🌊 Волна: {w.note} · Н2 объём +1 · Н3 делод −1
+                      {armL('🌊 Волна: ')}
+                      {armL(w.note)}
+                      {armL(' · Н2 объём +1 · Н3 делод −1')}
                     </div>
                   );
                 } catch {
@@ -325,7 +360,8 @@ export function HubCorrectionTab({ H }: { H: any }) {
               })()}
               <div className="ad-row">
                 <AdBtn variant="dark" onClick={() => toggleWeakPoint(wp)}>
-                  ✕ Убрать {label}
+                  {armL('✕ Убрать ')}
+                  {label}
                 </AdBtn>
               </div>
             </div>
@@ -338,14 +374,14 @@ export function HubCorrectionTab({ H }: { H: any }) {
           if (!ds.length) return null;
           return (
             <div className="ad-tip" data-arm="correction-drills">
-              🥋 Table-time: {ds.map((d) => `${d.label} — ${d.dose}`).join(' · ')}
+              🥋 Table-time: {ds.map((d) => `${armL(d.label)} — ${armL(d.dose)}`).join(' · ')}
             </div>
           );
         } catch {
           return null;
         }
       })()}
-      {armSpecP0?.summary && <div className="ad-muted">📦 {armSpecP0.summary}</div>}
+      {armSpecP0?.summary && <div className="ad-muted">📦 {armL(armSpecP0.summary)}</div>}
       {(() => {
         const roleOrder: Record<string, number> = { heavy: 0, table: 1, static: 2, iso: 3, pulse: 4, pump: 5 };
         const picks = (weakPoints as ArmWeakPoint[])
@@ -391,35 +427,42 @@ export function HubCorrectionTab({ H }: { H: any }) {
             }}
           >
             <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--ad-green)' }}>
-              📋 Коррекционная сессия ({session.length}) — сила → стол → стабильность → объём
+              {armL('📋 Коррекционная сессия (')}
+              {session.length}
+              {armL(') — сила → стол → стабильность → объём')}
             </div>
             {session.map((s, i) => (
               <div key={`${s.wp}-${s.id}-${i}`} style={{ fontSize: 11, color: 'var(--ad-text)', marginTop: 3 }}>
-                {i + 1}. {armExerciseRu(s.id)} — {s.sets}×{s.reps[0]}–{s.reps[1]}
-                {s.hold ? ` · холд ${s.hold}с` : ''} @{s.pct}% · {roleLabel(s.id)}
+                {i + 1}. {armL(armExerciseRu(s.id))} — {s.sets}×{s.reps[0]}–{s.reps[1]}
+                {s.hold ? ` · ${armL('холд')} ${s.hold}${armL('с')}` : ''} @{s.pct}% · {armL(roleLabel(s.id))}
               </div>
             ))}
             <div data-arm="correction-wave-note" style={{ fontSize: 11, color: 'var(--ad-text)', marginTop: 6 }}>
-              🌊 Волна: {w.note} · Н2 объём +1 · Н3 делод −1
+              {armL('🌊 Волна: ')}
+              {armL(w.note)}
+              {armL(' · Н2 объём +1 · Н3 делод −1')}
             </div>
             <div style={{ fontSize: 10, color: 'var(--ad-text)', marginTop: 4 }}>
-              ⭐-выбранное идёт первым в план; сессия — предпросмотр по 1 упражнению на точку.
+              {armL('⭐-выбранное идёт первым в план; сессия — предпросмотр по 1 упражнению на точку.')}
             </div>
           </div>
         );
       })()}
       <div className="ad-row">
         <AdBtn variant="primary" block hero onClick={handleInjectP0}>
-          💉 Вставить коррекции в план ({weakPoints.length})
+          {armL('💉 Вставить коррекции в план (')}
+          {weakPoints.length})
         </AdBtn>
         {hasInjectPrev && (
           <AdBtn variant="dark" onClick={handleRollbackP0}>
-            ↩ Откат
+            {armL('↩ Откат')}
           </AdBtn>
         )}
       </div>
       {injectMsg && (
-        <AdBanner tone={injectMsg.startsWith('✓') || injectMsg.startsWith('↩') ? 'ok' : 'warn'}>{injectMsg}</AdBanner>
+        <AdBanner tone={injectMsg.startsWith('✓') || injectMsg.startsWith('↩') ? 'ok' : 'warn'}>
+          {armL(injectMsg)}
+        </AdBanner>
       )}
     </AdSec>
   );

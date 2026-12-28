@@ -10,7 +10,7 @@ import {
   type ArmMethodologyPrinciple,
 } from '../../../engines/arm/arm-methodology';
 import { ARM_GLOSSARY, type ArmGlossaryTerm } from '../../../engines/arm/arm-glossary';
-import { useLocale } from '../../../data/interactions-labels';
+import { armLDeep, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
 import { ArmBadge, ArmSheet } from './arm-ui-states';
 import { ArmRecoveryEvidencePanel } from './arm-recovery-card';
 
@@ -34,14 +34,15 @@ const LEVEL_EN: Record<string, string> = {
   cross_sectional: 'cross-sectional',
 };
 
-function levelLabel(level: string, en: boolean): string {
-  if (en) return LEVEL_EN[level] || level || 'practice';
-  return ARM_EVIDENCE_LEVEL_RU[level] || level || 'практика';
+function levelLabel(level: string, locale: ArmLang): string {
+  const ru = ARM_EVIDENCE_LEVEL_RU[level] || level || 'практика';
+  const en = LEVEL_EN[level] || level || 'practice';
+  return armPick(locale, ru, en);
 }
 
 export function ArmKnowledgeHub(props: { open: boolean; onClose: () => void; initialTab?: KnowledgeTab }) {
-  const locale = useLocale();
-  const tr = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const tr = (ru: string, en: string) => armPick(locale, ru, en);
   const [tab, setTab] = useState<KnowledgeTab>(props.initialTab || 'principles');
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -53,23 +54,25 @@ export function ArmKnowledgeHub(props: { open: boolean; onClose: () => void; ini
     }
   }, [props.open, props.initialTab]);
 
+  const principlesAll = useMemo(() => armLDeep(ARM_METHODOLOGY_PRINCIPLES, locale), [locale]);
   const principles = useMemo(
     () =>
-      ARM_METHODOLOGY_PRINCIPLES.filter((p) => {
+      principlesAll.filter((p) => {
         const query = q.trim().toLowerCase();
         if (!query) return true;
         return `${p.title} ${p.text} ${p.source}`.toLowerCase().includes(query);
       }),
-    [q],
+    [q, principlesAll],
   );
 
+  const glossaryAll = useMemo(() => armLDeep(ARM_GLOSSARY, locale), [locale]);
   const glossary = useMemo(() => {
     const query = q.trim().toLowerCase();
-    if (!query) return ARM_GLOSSARY;
-    return ARM_GLOSSARY.filter((t) =>
+    if (!query) return glossaryAll;
+    return glossaryAll.filter((t) =>
       `${t.termId} ${t.title} ${t.shortDef} ${t.body} ${t.source || ''}`.toLowerCase().includes(query),
     );
-  }, [q]);
+  }, [q, glossaryAll]);
 
   const withCitation = useMemo(
     () => ARM_METHODOLOGY_PRINCIPLES.filter((p) => /PMID|DOI|doi/i.test(p.source)).length,
@@ -187,9 +190,7 @@ export function ArmKnowledgeHub(props: { open: boolean; onClose: () => void; ini
                         >
                           <span className="av2-accordion-title">{p.title}</span>
                           <span className="av2-row" style={{ gap: 6 }}>
-                            <ArmBadge tone={LEVEL_TONE[p.level] || 'muted'}>
-                              {levelLabel(p.level, locale === 'en')}
-                            </ArmBadge>
+                            <ArmBadge tone={LEVEL_TONE[p.level] || 'muted'}>{levelLabel(p.level, locale)}</ArmBadge>
                             <span aria-hidden="true">{expanded ? '▾' : '▸'}</span>
                           </span>
                         </button>

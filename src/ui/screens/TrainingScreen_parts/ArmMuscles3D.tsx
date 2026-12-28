@@ -2,6 +2,8 @@
  * ArmMuscles3D.tsx — детальная 3D-анатомия руки: индивидуальные мышцы плеча, предплечья, кисти
  * и плечевого пояса из локального `public/models/arm-muscles.glb` (атрибуция и лицензия —
  * в `public/models/ARM_MUSCLES_ATTRIBUTION.md`, в UI бренды не показываются).
+ * GLB сжат EXT_meshopt_compression + KHR_mesh_quantization → офлайн-декодер MeshoptDecoder
+ * из three examples (локальный модуль, без CDN).
  *
  * Техника hook / toproll / press подсвечивает конкретные мышцы (amber), остальные приглушаются;
  * кости руки — полупрозрачный контекст. По умолчанию показывается выбранная сторона.
@@ -13,6 +15,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {
   ARM_MUSCLE_BADGE_EN,
   ARM_MUSCLE_BADGE_RU,
@@ -20,13 +23,13 @@ import {
   ARM_MUSCLE_FALLBACK_RU,
   ARM_MUSCLE_HINT_EN,
   ARM_MUSCLE_HINT_RU,
-  armMuscleMeshLabel,
   armTechniqueMuscleMeshes,
   parseArmMuscleMeshName,
   type ArmMuscleLocale,
   type ArmMuscleSide,
 } from '../../../data/biomechanics/arm-muscle-meshes';
 import type { ArmWrestlingTechniqueId } from '../../../data/arm-biomechanics-wrestling';
+import { pickArmMuscleAt } from './arm-muscle-pick';
 import armMusclesMeta from '../../../data/biomechanics/arm-muscles-meta.json';
 import './ArmMuscles3D.css';
 
@@ -256,7 +259,6 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
         renderer.render(scene, camera);
         needsRender = false;
       }
-      if (needsRender) schedule();
     };
     const schedule = () => {
       if (!rafId && running && !disposed) rafId = requestAnimationFrame(tick);
@@ -274,6 +276,7 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
 
     const meshByName = new Map<string, THREE.Mesh[]>();
     const materials: THREE.Material[] = [];
+    const originalMaterials = new Set<THREE.Material>();
     const geometries: THREE.BufferGeometry[] = [];
 
     const disposeObjectTree = (root: THREE.Object3D) => {
@@ -346,8 +349,9 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
     lastSide = propsRef.current.side;
     controllerRef.current = { applyHighlight, setActive: (v: boolean) => ((activeProp = v), updateRunning()) };
 
-    // ── Загрузка локального GLB ────────────────────────────────────────────────
+    // ── Загрузка локального GLB (EXT_meshopt_compression + KHR_mesh_quantization) ──
     const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
     loader.load(
       assetUrl('models/arm-muscles.glb'),
       (gltf) => {
@@ -358,7 +362,9 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
         gltf.scene.traverse((obj) => {
           const mesh = obj as THREE.Mesh;
           if (!mesh.isMesh) return;
-          const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+          const orig = mesh.material as THREE.MeshStandardMaterial;
+          originalMaterials.add(orig);
+          const mat = orig.clone();
           mat.metalness = 0;
           mat.roughness = mat.name === 'bone' ? 0.72 : 0.62;
           mesh.material = mat;
@@ -368,6 +374,8 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
           arr.push(mesh);
           meshByName.set(mesh.name, arr);
         });
+        // Исходные материалы gltf заменены клонами: освобождаем их ресурсы (dispose не трогает общие текстуры).
+        for (const orig of originalMaterials) orig.dispose();
         scene.add(gltf.scene);
         applyHighlight();
         if (!disposed) setStatus('ready');
@@ -387,8 +395,11 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
       downY = e.clientY;
       downId = e.pointerId;
     };
+    const onPointerCancel = (e: PointerEvent) => {
+      if (e.pointerId === downId) downId = -1;
+    };
     const onPointerUp = (e: PointerEvent) => {
-      if (downId !== -1 && e.pointerId !== downId) return;
+      if (downId === -1 || e.pointerId !== downId) return;
       downId = -1;
       if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
       const rect = canvas.getBoundingClientRect();
@@ -396,32 +407,19 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
-      const targets: THREE.Mesh[] = [];
+      const candidates: THREE.Mesh[] = [];
       for (const list of meshByName.values()) {
-        for (const m of list) {
-          if (!m.visible) continue;
-          const parsed = parseArmMuscleMeshName(m.name);
-          if (parsed && parsed.group === 'muscle') targets.push(m);
-        }
+        for (const m of list) candidates.push(m);
       }
-      const hits = raycaster.intersectObjects(targets, false);
       const cb = propsRef.current.onPickMuscle;
       if (!cb) return;
-      if (!hits.length) {
-        cb(null);
-        return;
-      }
-      const mesh = hits[0].object as THREE.Mesh;
-      const parsed = parseArmMuscleMeshName(mesh.name);
-      if (!parsed) {
-        cb(null);
-        return;
-      }
       const loc: ArmMuscleLocale = propsRef.current.locale === 'en' ? 'en' : 'ru';
-      cb({ meshName: mesh.name, base: parsed.base, label: armMuscleMeshLabel(parsed.base, loc) });
+      // Чистый выбор мышцы лучом (покрыт тестом arm-muscle-pick.test.ts без WebGL).
+      cb(pickArmMuscleAt(raycaster, candidates, loc));
     };
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerCancel);
 
     // ── Resize / видимость ─────────────────────────────────────────────────────
     const applySize = () => {
@@ -470,6 +468,7 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
       document.removeEventListener('visibilitychange', onVisibility);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointercancel', onPointerCancel);
       controls.removeEventListener('change', invalidate);
       controls.dispose();
       scene.traverse((obj) => {
@@ -489,6 +488,7 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
       });
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
+      for (const orig of originalMaterials) orig.dispose();
       meshByName.clear();
       scene.clear();
       renderer.dispose();

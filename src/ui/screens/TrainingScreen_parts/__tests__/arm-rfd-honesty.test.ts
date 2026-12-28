@@ -23,7 +23,15 @@ const HUB = readFileSync(resolve(__dirname, '..', 'ArmDiagnosticsHub.tsx'), 'utf
 const CTOR = readFileSync(resolve(__dirname, '..', 'ArmAutoConstructor.tsx'), 'utf8');
 
 const TRIAL_ONLY = { exercise: 'finger_flex' as const, forceKg: 60, timeMs: 1200, bwKg: 80, hand: 'left' as const };
-const TRIAL_CUT = { exercise: 'finger_flex' as const, forceKg: 60, timeMs: 1200, bwKg: 80, hand: 'left' as const, f100Kg: 33, f500Kg: 47 };
+const TRIAL_CUT = {
+  exercise: 'finger_flex' as const,
+  forceKg: 60,
+  timeMs: 1200,
+  bwKg: 80,
+  hand: 'left' as const,
+  f100Kg: 33,
+  f500Kg: 47,
+};
 
 describe('Э0.5: F100 реконструирован — помечаем оценкой', () => {
   it('без отсечки прибора f100Estimated=true, derivedFromSingleTrial=true', () => {
@@ -72,7 +80,7 @@ describe('Э0.5: флаг доезжает до конструктора (ина
   it('конструктор читает флаг и показывает честную плашку', () => {
     expect(CTOR).toContain('setRfdEstimated(ar.f100Estimated === true)');
     expect(CTOR).toContain('rfdEstimated && (');
-    expect(CTOR).toMatch(/F100 здесь — <b>оценка<\/b>/);
+    expect(CTOR).toMatch(/F100 здесь — '\)\}\s*<b>\{armL\('оценка'\)\}<\/b>/);
   });
 });
 

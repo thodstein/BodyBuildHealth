@@ -7,11 +7,29 @@ import { useState } from 'react';
 import { diagnoseArmWeakPoint } from '../../../engines/arm/arm-weakpoint.engine';
 import { armConsentGranted } from '../../../engines/arm/arm-consent';
 import { ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
+import { armExerciseName } from '../../../engines/arm/arm-exercises-en';
 import { ruCount, RU_MUSCLES } from '../../../engines/ru-plural';
 import { AdCard, AdChip, AdBtn, AdSec, AdSheetSelect } from './arm-design-system';
 import { armExerciseRu } from './arm-hub-shared';
+import { armL, armLDeep, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
 
 const STORAGE_KEY = 'he_arm_technique_card_v1';
+
+function muscleCount(n: number, locale: ArmLang): string {
+  if (locale === 'ru') return ruCount(n, RU_MUSCLES);
+  if (locale === 'es') return `${n} ${n === 1 ? 'músculo' : 'músculos'}`;
+  return `${n} ${n === 1 ? 'muscle' : 'muscles'}`;
+}
+
+function reasonCount(n: number, locale: ArmLang): string {
+  if (locale === 'ru') return `${n} причин`;
+  if (locale === 'es') return `${n} ${n === 1 ? 'razón' : 'razones'}`;
+  return `${n} ${n === 1 ? 'reason' : 'reasons'}`;
+}
+
+function exerciseTitle(id: string, locale: ArmLang): string {
+  return armPick(locale, armExerciseRu(id), armExerciseName(id, 'en'));
+}
 
 export function ArmTechniqueCard({
   onApplyWeak,
@@ -20,6 +38,7 @@ export function ArmTechniqueCard({
   onApplyWeak?: (weak: string[]) => void;
   onSaveError?: () => void;
 }) {
+  const locale = useArmLang();
   const [fails, setFails] = useState<Record<string, boolean>>(() => {
     try {
       if (typeof localStorage === 'undefined' || !armConsentGranted()) return {};
@@ -67,23 +86,23 @@ export function ArmTechniqueCard({
   return (
     <div className="train-armtech ath-scope" data-arm="tech-card">
       <AdCard>
-        <div className="ad-sec-t">🎯 Диагностика слабых звеньев</div>
-        <p className="ad-muted">Где проваливаешься за столом? Отметь — получишь слабые мышцы и упражнения.</p>
+        <div className="ad-sec-t">{armL('🎯 Диагностика слабых звеньев')}</div>
+        <p className="ad-muted">{armL('Где проваливаешься за столом? Отметь — получишь слабые мышцы и упражнения.')}</p>
         <div className="ad-row">
           <AdSheetSelect
-            label="Техника"
+            label={armL('Техника')}
             value={technique}
             onChange={setTechnique}
             options={[
-              { id: 'balanced', label: 'Сбалансировано' },
-              { id: 'hook', label: 'Хук', desc: 'давление через кулак' },
-              { id: 'toproll', label: 'Топролл', desc: 'раскрытие кисти' },
-              { id: 'press', label: 'Пресс', desc: 'жим плечом' },
+              { id: 'balanced', label: armL('Сбалансировано') },
+              { id: 'hook', label: armL('Хук'), desc: armL('давление через кулак') },
+              { id: 'toproll', label: armL('Топролл'), desc: armL('раскрытие кисти') },
+              { id: 'press', label: armL('Пресс'), desc: armL('жим плечом') },
             ]}
           />
         </div>
         {/* Аудит 2026-11: селект меняет только вход диагностики — план строит ArmAutoConstructor. */}
-        <p className="ad-muted">Техника — только для диагностики (план не меняется).</p>
+        <p className="ad-muted">{armL('Техника — только для диагностики (план не меняется).')}</p>
         <div className="ad-chips">
           {[
             ['cup', 'Кисть открывается (cup)'],
@@ -94,42 +113,50 @@ export function ArmTechniqueCard({
             ['back', 'Тяга на себя слабая'],
           ].map(([k, label]) => (
             <AdChip key={k} active={!!fails[k]} onClick={() => toggle(k)}>
-              {label}
+              {armL(label)}
             </AdChip>
           ))}
         </div>
         {/* Аудит 2026-11: чипы grip/thumb/ulnar убраны — в ArmWeakTest нет полей thumb/ulnar,
             а pinch-диагноз вводится числом в карточке «Хват» (pinchHoldSec). */}
         <p className="ad-muted">
-          Щипок (pinch), большой палец и локтевая/лучевая девиация здесь не оцениваются — щипок вводится в карточке
-          «Хват».
+          {armL(
+            'Щипок (pinch), большой палец и локтевая/лучевая девиация здесь не оцениваются — щипок вводится в карточке «Хват».',
+          )}
         </p>
         {diag.priorities.length > 0 ? (
-          <AdSec title="🎯 Найденные зоны" collapsible summary={ruCount(diag.priorities.length, RU_MUSCLES)}>
+          <AdSec title={armL('🎯 Найденные зоны')} collapsible summary={muscleCount(diag.priorities.length, locale)}>
             <div className="ad-list" data-arm="tech-results">
               {diag.priorities.map((p, i) => (
                 <div key={i} className="ad-sec ad-bio" data-valid="warn" data-arm="tech-result">
                   <div className="ad-row">
                     <span>
-                      <b>{ARM_MUSCLE_RU[p.muscle] || p.muscle}</b>
+                      <b>{armL(ARM_MUSCLE_RU[p.muscle] || p.muscle)}</b>
                     </span>
-                    <span className="ad-tag ad-angle">приоритет {i + 1}</span>
+                    <span className="ad-tag ad-angle">
+                      {armL('приоритет')} {i + 1}
+                    </span>
                   </div>
-                  <div className="ad-muted">— {p.reason}</div>
-                  <div className="ad-tip">{p.exercises.map((id) => armExerciseRu(id)).join(', ')}</div>
+                  <div className="ad-muted">— {armL(p.reason)}</div>
+                  <div className="ad-tip">{p.exercises.map((id) => exerciseTitle(id, locale)).join(', ')}</div>
                 </div>
               ))}
               <AdBtn variant="primary" block onClick={apply}>
-                ➕ В слабые зоны
+                {armL('➕ В слабые зоны')}
               </AdBtn>
             </div>
           </AdSec>
         ) : (
-          <div className="ad-muted">Слабые звенья не выявлены — баланс.</div>
+          <div className="ad-muted">{armL('Слабые звенья не выявлены — баланс.')}</div>
         )}
         {diag.rationale.length > 0 && (
-          <AdSec title="📖 Обоснование" collapsible defaultOpen={false} summary={`${diag.rationale.length} причин`}>
-            <div className="ad-muted">{diag.rationale.join(' · ')}</div>
+          <AdSec
+            title={armL('📖 Обоснование')}
+            collapsible
+            defaultOpen={false}
+            summary={reasonCount(diag.rationale.length, locale)}
+          >
+            <div className="ad-muted">{armLDeep(diag.rationale).join(' · ')}</div>
           </AdSec>
         )}
       </AdCard>

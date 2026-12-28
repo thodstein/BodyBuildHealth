@@ -84,7 +84,7 @@ describe('ARM wave 8: source-guard', () => {
     expect(SRC).toContain('data-arm="import-json"');
     expect(SRC).toContain('📥 Импорт JSON плана');
     expect(SRC).toContain('accept="application/json,.json"');
-    expect(SRC).toContain('aria-label="Импорт плана JSON"');
+    expect(SRC).toContain("aria-label={armL('Импорт плана JSON')}");
     expect(SRC).toContain('persistArmPlan(next)');
     expect(SRC).toContain('Не удалось прочитать JSON');
     expect(SRC).toContain('В файле нет плана');

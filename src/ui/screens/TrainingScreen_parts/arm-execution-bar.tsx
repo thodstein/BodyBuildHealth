@@ -1,5 +1,6 @@
 import React from 'react';
 import { armLivePainSummary, loadArmLivePain } from '../../../engines/arm/arm-live-log.engine';
+import { armL, useArmLang } from '../../../data/arm-i18n';
 
 /**
  * Компактная HUD-полоса проведения для ARM-трека (`track === 'arm'`) в ExecutionZone.
@@ -7,6 +8,7 @@ import { armLivePainSummary, loadArmLivePain } from '../../../engines/arm/arm-li
  * Без raw hex и запрещённых APK API.
  */
 export function ArmExecutionBar(props: { runtime: any; dayIndex: number; onOpenPlanner?: () => void }) {
+  useArmLang();
   const rt = props.runtime;
   const day = rt?.days?.[props.dayIndex] || rt?.days?.[0];
   const pain = React.useMemo(() => {
@@ -39,7 +41,9 @@ export function ArmExecutionBar(props: { runtime: any; dayIndex: number; onOpenP
       }}
     >
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-        <strong>АРМ · Неделя {rt?.weekNumber || rt?.week || 1}</strong>
+        <strong>
+          {armL('АРМ · Неделя')} {rt?.weekNumber || rt?.week || 1}
+        </strong>
         {day?.tableTime ? (
           <span
             style={{
@@ -51,15 +55,19 @@ export function ArmExecutionBar(props: { runtime: any; dayIndex: number; onOpenP
               fontWeight: 700,
             }}
           >
-            За столом
+            {armL('За столом')}
           </span>
         ) : null}
         {day?.durationMin ? (
-          <span style={{ color: 'var(--text-secondary)', fontSize: 11 }}>~{Math.round(day.durationMin)} мин</span>
+          <span style={{ color: 'var(--text-secondary)', fontSize: 11 }}>
+            ~{Math.round(day.durationMin)} {armL('мин')}
+          </span>
         ) : null}
         {highPain ? (
           <span style={{ color: 'var(--danger)', fontWeight: 700, fontSize: 11 }}>
-            Боль: локоть {maxElbow}/10 · запястье {maxWrist}/10 — беречь связки
+            {armL('Боль: локоть')} {maxElbow}
+            {armL('/10 · запястье')} {maxWrist}
+            {armL('/10 — беречь связки')}
           </span>
         ) : null}
       </div>
@@ -78,7 +86,7 @@ export function ArmExecutionBar(props: { runtime: any; dayIndex: number; onOpenP
             cursor: 'pointer',
           }}
         >
-          Открыть АРМ-план
+          {armL('Открыть АРМ-план')}
         </button>
       ) : null}
     </div>

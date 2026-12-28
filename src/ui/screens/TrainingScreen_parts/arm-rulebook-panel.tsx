@@ -47,6 +47,22 @@ import {
   type WarmupSessionKind,
 } from '../../../engines/arm/arm-warmup.engine';
 import { ruCount, RU_SECTIONS } from '../../../engines/ru-plural';
+import { armL, armLDeep, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
+
+/** Число + существительное: RU — через ruCount, EN/ES — явные формы (короткие шаблоны не компилируются). */
+function countOf(
+  locale: ArmLang,
+  n: number,
+  forms: readonly [string, string, string],
+  one: string,
+  many: string,
+  esOne: string,
+  esMany: string,
+): string {
+  if (locale === 'ru') return ruCount(n, forms);
+  if (locale === 'es') return `${n} ${n === 1 ? esOne : esMany}`;
+  return `${n} ${n === 1 ? one : many}`;
+}
 
 const IMPLEMENTS: Array<{ id: ArmliftingUsaImplement; label: string }> = [
   { id: 'axle_60mm', label: 'Axle 60 мм (Worlds)' },
@@ -100,7 +116,7 @@ const MOBILITY_FOCUS_OPTIONS: Array<{ id: ArmMobilityFocus; label: string }> = [
 
 /** Русские подписи уровней доказательности (общая карта с экспортом/печатью ARM). */
 function evidenceLevelLabel(level: string): string {
-  return ARM_EVIDENCE_LEVEL_RU[level] ?? level;
+  return armL(ARM_EVIDENCE_LEVEL_RU[level] ?? level);
 }
 
 /** Русские названия протоколов Armlifting USA 2026; исходное имя остаётся в title и data-атрибуте. */
@@ -132,11 +148,11 @@ const PLATFORM_RULE_CHIP_LABEL: Record<string, string> = {
 
 /** Статус шкалы правила: внутренний ориентир приложения, WR или классовый лидерборд. */
 function platformRuleStatus(implement: string, wrNote: string): string {
-  if (platformIsInternal(implement)) return 'внутренний ориентир приложения (не WR)';
-  if (platformWrKnown(implement)) return 'WR IronMind / официальный ориентир (см. примечание)';
-  if (/^Ориентира нет/i.test(wrNote)) return 'ориентира нет — только кг';
-  if (/классов|лидерборд/i.test(wrNote)) return 'классовый лидерборд (не абсолютный WR)';
-  return 'правила без числового ориентира';
+  if (platformIsInternal(implement)) return armL('внутренний ориентир приложения (не WR)');
+  if (platformWrKnown(implement)) return armL('WR IronMind / официальный ориентир (см. примечание)');
+  if (/^Ориентира нет/i.test(wrNote)) return armL('ориентира нет — только кг');
+  if (/классов|лидерборд/i.test(wrNote)) return armL('классовый лидерборд (не абсолютный WR)');
+  return armL('правила без числового ориентира');
 }
 
 /** Подписи фокуса и цели мобилити: движок отдаёт ключи none/general/wrist/forearm/elbow. */
@@ -183,6 +199,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
   ageYears,
   sex,
 }) => {
+  const locale = useArmLang();
   const isLift = discipline === 'armlifting';
 
   const [wafWeight, setWafWeight] = React.useState(String(weightKg && weightKg > 0 ? weightKg : ''));
@@ -251,17 +268,17 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
 
   const platformRulesSection = (
     <AdSec
-      title="🏋️ Правила снарядов 2026: IronMind / Armlifting USA"
+      title={armL('🏋️ Правила снарядов 2026: IronMind / Armlifting USA')}
       hook="platform-rules"
       collapsible
       defaultOpen={false}
       summary={
         platformRule
-          ? PLATFORM_RULE_CHIP_LABEL[platformRule.implement] || platformRule.name
-          : `${PLATFORM_RULES_2026.length} снарядов`
+          ? armL(PLATFORM_RULE_CHIP_LABEL[platformRule.implement] || platformRule.name)
+          : armL(`${PLATFORM_RULES_2026.length} снарядов`)
       }
     >
-      <AdField label="Снаряд">
+      <AdField label={armL('Снаряд')}>
         <div className="ad-chips">
           {PLATFORM_RULES_2026.map((r) => (
             <AdChip
@@ -270,7 +287,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
               data-arm={`platform-rule-chip-${r.implement}`}
               onClick={() => setPlatformRuleImpl(r.implement)}
             >
-              {PLATFORM_RULE_CHIP_LABEL[r.implement] || r.name}
+              {armL(PLATFORM_RULE_CHIP_LABEL[r.implement] || r.name)}
             </AdChip>
           ))}
         </div>
@@ -278,28 +295,28 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
       {platformRule ? (
         <AdCard data-arm="platform-rule-card" data-rule-implement={platformRule.implement}>
           <div className="ad-finding" data-level="info">
-            <b>{platformRule.name}</b>
+            <b>{armL(platformRule.name)}</b>
           </div>
           <div className="ad-muted" data-arm="platform-rule-status">
-            Статус шкалы: {platformRuleStatus(platformRule.implement, platformRule.wrNote)}
+            {armL('Статус шкалы:')} {platformRuleStatus(platformRule.implement, platformRule.wrNote)}
           </div>
           <div className="ad-muted" data-arm="platform-rule-grip">
-            <b>Хват:</b> {platformRule.grip}
+            <b>{armL('Хват:')}</b> {armL(platformRule.grip)}
           </div>
           <div className="ad-muted" data-arm="platform-rule-timing">
-            <b>Тайминг:</b> {platformRule.timing}
+            <b>{armL('Тайминг:')}</b> {armL(platformRule.timing)}
           </div>
           <div className="ad-muted" data-arm="platform-rule-attempts">
-            <b>Попытки:</b> {platformRule.attempts}
+            <b>{armL('Попытки:')}</b> {armL(platformRule.attempts)}
           </div>
           <div className="ad-muted" data-arm="platform-rule-wr">
-            <b>Рекорд/шкала:</b> {platformRule.wrNote}
+            <b>{armL('Рекорд/шкала:')}</b> {armL(platformRule.wrNote)}
           </div>
           <div className="ad-list" data-arm="platform-rule-fouls">
             <div className="ad-finding" data-level="warn">
-              <b>Фолы / запреты</b>
+              <b>{armL('Фолы / запреты')}</b>
             </div>
-            {platformRule.fouls.map((f, i) => (
+            {armLDeep(platformRule.fouls).map((f, i) => (
               <div key={`${platformRule.implement}-foul-${i}`} className="ad-muted">
                 • {f}
               </div>
@@ -308,13 +325,13 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
         </AdCard>
       ) : (
         <div className="ad-muted" data-arm="platform-rule-empty">
-          Правила для выбранного снаряда не найдены.
+          {armL('Правила для выбранного снаряда не найдены.')}
         </div>
       )}
       <AdBanner>
-        Источник: IronMind live (2026-12-19) и официальные Google Docs/PDF Armlifting USA (Wayback 2026-09-05 + live
-        2026-12-19). Организатор может ограничить число попыток или шаг веса; финальный регламент — у организатора.
-        Внутренние ориентиры приложения — не WR.
+        {armL(
+          'Источник: IronMind live (2026-12-19) и официальные Google Docs/PDF Armlifting USA (Wayback 2026-09-05 + live 2026-12-19). Организатор может ограничить число попыток или шаг веса; финальный регламент — у организатора. Внутренние ориентиры приложения — не WR.',
+        )}
       </AdBanner>
     </AdSec>
   );
@@ -408,23 +425,45 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
     }
   }, []);
 
+  // Тексты движков переводим на отображении (сами движки не меняем).
+  const principlesTr = armLDeep(ARM_METHODOLOGY_PRINCIPLES);
+  const autocoachTr = armLDeep(autocoach);
+  const meetDayTr = armLDeep(meetDay);
+  const warmupRampTr = armLDeep(warmupRamp);
+  const preTableRoutineTr = armLDeep(preTableRoutine);
+  const warmupCooldownTr = armLDeep(warmupCooldown);
+  const warmupMobilityTr = armLDeep(warmupMobility);
+  const wafGeneralTr = armLDeep(WAF_2026_GENERAL_RULES);
+  const wafFoulsTr = armLDeep(WAF_2026_FOULS);
+  const wafParaTr = armLDeep(WAF_2026_PARA_RULES);
+  const wafWarningsTr = armLDeep(WAF_2026_WARNINGS);
+  const wafUniversalWordsTr = armLDeep(WAF_2026_UNIVERSAL_WORDS);
+
   const methodologySection = (
     <AdSec
-      title="📚 Методика"
+      title={armL('📚 Методика')}
       hook="methodology"
       collapsible
       defaultOpen={false}
-      summary={ruCount(ARM_METHODOLOGY_PRINCIPLES.length, ['принцип', 'принципа', 'принципов'] as const)}
+      summary={countOf(
+        locale,
+        ARM_METHODOLOGY_PRINCIPLES.length,
+        ['принцип', 'принципа', 'принципов'] as const,
+        'principle',
+        'principles',
+        'principio',
+        'principios',
+      )}
     >
       <div className="ad-list" data-arm="methodology-principles">
-        {ARM_METHODOLOGY_PRINCIPLES.map((p) => (
+        {principlesTr.map((p) => (
           <AdCard key={p.id} data-arm={`methodology-${p.id}`}>
             <div className="ad-finding" data-level="info">
               <b>{p.title}</b>
             </div>
             <div className="ad-muted">{p.text}</div>
             <div className="ad-muted">
-              Источник: {p.source} · уровень: {evidenceLevelLabel(p.level)}
+              {armL('Источник:')} {p.source} {armL('· уровень:')} {evidenceLevelLabel(p.level)}
             </div>
           </AdCard>
         ))}
@@ -434,14 +473,30 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
 
   const autocoachSection = (
     <AdSec
-      title="🎓 Автокоуч ARM"
+      title={armL('🎓 Автокоуч ARM')}
       hook="autocoach"
       collapsible
       defaultOpen={false}
-      summary={`${ruCount(autocoach.sections.length, RU_SECTIONS)} · ${ruCount(autocoach.tips.length, ['подсказка', 'подсказки', 'подсказок'] as const)}`}
+      summary={`${countOf(
+        locale,
+        autocoach.sections.length,
+        RU_SECTIONS,
+        'section',
+        'sections',
+        'sección',
+        'secciones',
+      )} · ${countOf(
+        locale,
+        autocoach.tips.length,
+        ['подсказка', 'подсказки', 'подсказок'] as const,
+        'tip',
+        'tips',
+        'consejo',
+        'consejos',
+      )}`}
     >
       <div className="ad-list" data-arm="autocoach-sections">
-        {autocoach.sections.map((section) => (
+        {autocoachTr.sections.map((section) => (
           <div key={section.id} data-arm={`autocoach-section-${section.id}`}>
             <div className="ad-finding" data-level="info">
               <b>{section.title}</b>
@@ -457,7 +512,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
                   </div>
                 ))}
                 <div className="ad-muted" data-arm="autocoach-source">
-                  Источник: {tip.source} · уровень: {evidenceLevelLabel(tip.level ?? 'practice')}
+                  {armL('Источник:')} {tip.source} {armL('· уровень:')} {evidenceLevelLabel(tip.level ?? 'practice')}
                 </div>
               </AdCard>
             ))}
@@ -465,9 +520,9 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
         ))}
       </div>
       <AdBanner>
-        {autocoach.rationale[0] ?? 'Честная пометка: контент — практика/обзор; не медицинская рекомендация.'}
+        {autocoachTr.rationale[0] ?? armL('Честная пометка: контент — практика/обзор; не медицинская рекомендация.')}
       </AdBanner>
-      {autocoach.rationale.slice(1).map((line, i) => (
+      {autocoachTr.rationale.slice(1).map((line, i) => (
         <div key={`autocoach-rationale-${i}`} className="ad-muted" data-arm="autocoach-rationale">
           {line}
         </div>
@@ -477,25 +532,41 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
 
   const meetDaySection = (
     <AdSec
-      title="🏆 День старта (meet-day)"
+      title={armL('🏆 День старта (meet-day)')}
       hook="meet-day"
       collapsible
       defaultOpen={false}
-      summary={`${ruCount(meetDay.steps.length, ['этап', 'этапа', 'этапов'] as const)} · ${ruCount(meetDay.checklist.length, ['пункт', 'пункта', 'пунктов'] as const)}`}
+      summary={`${countOf(
+        locale,
+        meetDay.steps.length,
+        ['этап', 'этапа', 'этапов'] as const,
+        'stage',
+        'stages',
+        'etapa',
+        'etapas',
+      )} · ${countOf(
+        locale,
+        meetDay.checklist.length,
+        ['пункт', 'пункта', 'пунктов'] as const,
+        'item',
+        'items',
+        'punto',
+        'puntos',
+      )}`}
     >
       <AdGrid cols="2">
-        <AdField label="Дата старта (YYYY-MM-DD)">
+        <AdField label={armL('Дата старта (YYYY-MM-DD)')}>
           <input
-            aria-label="Дата старта"
+            aria-label={armL('Дата старта')}
             data-arm="meet-start-input"
             value={meetStartIso}
             onChange={(e) => setMeetStartIso(e.target.value)}
             placeholder="YYYY-MM-DD"
           />
         </AdField>
-        <AdField label="Дата взвешивания (YYYY-MM-DD)">
+        <AdField label={armL('Дата взвешивания (YYYY-MM-DD)')}>
           <input
-            aria-label="Дата взвешивания"
+            aria-label={armL('Дата взвешивания')}
             data-arm="meet-weighin-input"
             value={meetWeighInIso}
             onChange={(e) => setMeetWeighInIso(e.target.value)}
@@ -504,9 +575,9 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
         </AdField>
       </AdGrid>
       <AdGrid cols="2">
-        <AdField label="Потолок категории, кг">
+        <AdField label={armL('Потолок категории, кг')}>
           <input
-            aria-label="Потолок категории кг"
+            aria-label={armL('Потолок категории кг')}
             data-arm="meet-class-input"
             value={meetClassKg}
             onChange={(e) => setMeetClassKg(e.target.value)}
@@ -514,18 +585,18 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
             placeholder="80"
           />
         </AdField>
-        <AdField label="Para-класс">
+        <AdField label={armL('Para-класс')}>
           <div className="ad-chips">
             {MEET_PARA_OPTIONS.map((p) => (
               <AdChip key={p} active={meetPara === p} data-arm={`meet-para-${p}`} onClick={() => setMeetPara(p)}>
-                {p === 'none' ? 'Нет' : p}
+                {p === 'none' ? armL('Нет') : p}
               </AdChip>
             ))}
           </div>
         </AdField>
       </AdGrid>
       <div className="ad-list" data-arm="meet-day-steps">
-        {meetDay.steps.map((step) => (
+        {meetDayTr.steps.map((step) => (
           <div key={step.id} className="ad-list" data-arm={`meet-day-step-${step.id}`}>
             <div className="ad-finding" data-level="info">
               <b>{step.title}</b>
@@ -539,17 +610,17 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
         ))}
       </div>
       <div className="ad-muted" data-arm="meet-day-weigh-in-window">
-        Окно взвешивания: {meetDay.weighInWindow.minHours}–{meetDay.weighInWindow.maxHours} ч до первого дня старта.{' '}
-        {meetDay.weighInWindow.note}
+        {armL('Окно взвешивания:')} {meetDayTr.weighInWindow.minHours}–{meetDayTr.weighInWindow.maxHours}{' '}
+        {armL('ч до первого дня старта.')} {meetDayTr.weighInWindow.note}
       </div>
-      {meetDay.multiEntryNote ? (
+      {meetDayTr.multiEntryNote ? (
         <div className="ad-muted" data-arm="meet-day-multi-entry">
-          Мульти-зачёт (WAF 2026, 1.4.7): {meetDay.multiEntryNote}
+          {armL('Мульти-зачёт (WAF 2026, 1.4.7):')} {meetDayTr.multiEntryNote}
         </div>
       ) : null}
-      {meetDay.warnings.length > 0 ? (
+      {meetDayTr.warnings.length > 0 ? (
         <div className="ad-list" data-arm="meet-day-warnings">
-          {meetDay.warnings.map((warning, i) => (
+          {meetDayTr.warnings.map((warning, i) => (
             <AdBanner key={`meet-day-warning-${i}`} tone="warn">
               {warning}
             </AdBanner>
@@ -557,7 +628,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
         </div>
       ) : null}
       <div className="ad-muted" data-arm="meet-day-disclaimer">
-        {meetDay.disclaimer}
+        {meetDayTr.disclaimer}
       </div>
       {/* P2 #14 (волна 21): проверенные источники и границы contest-prep — только
           предупреждения/практика, без протоколов воды/натрия/сауны/диуретиков. */}
@@ -572,7 +643,8 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
             fontWeight: 700,
           }}
         >
-          Источники и границы contest-prep ({ARM_CONTEST_PREP_EVIDENCE_NOTES.length})
+          {armL('Источники и границы contest-prep (')}
+          {ARM_CONTEST_PREP_EVIDENCE_NOTES.length})
         </summary>
         <div className="ad-list">
           {ARM_CONTEST_PREP_EVIDENCE_NOTES.map((note) => (
@@ -582,9 +654,9 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
               data-arm={`meet-evidence-${note.id}`}
               style={{ fontSize: 11, lineHeight: 1.45 }}
             >
-              <b>{note.citation}</b>
+              <b>{armL(note.citation)}</b>
               {note.pmid ? ` · PMID ${note.pmid}` : ''}
-              {note.doi ? ` · doi:${note.doi}` : ''}. {note.thesis} {note.appRule}
+              {note.doi ? ` · doi:${note.doi}` : ''}. {armL(note.thesis)} {armL(note.appRule)}
             </div>
           ))}
         </div>
@@ -594,13 +666,21 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
 
   const warmupSection = (
     <AdSec
-      title="🔥 Разминка · заминка · мобилити"
+      title={armL('🔥 Разминка · заминка · мобилити')}
       hook="warmup-flow"
       collapsible
       defaultOpen={false}
-      summary={`${warmupRamp.minutes} мин · ${ruCount(warmupRamp.phases.length, ['фаза', 'фазы', 'фаз'] as const)}`}
+      summary={`${warmupRamp.minutes} ${armL('мин')} · ${countOf(
+        locale,
+        warmupRamp.phases.length,
+        ['фаза', 'фазы', 'фаз'] as const,
+        'phase',
+        'phases',
+        'fase',
+        'fases',
+      )}`}
     >
-      <AdField label="Тип сессии">
+      <AdField label={armL('Тип сессии')}>
         <div className="ad-chips">
           {WARMUP_KIND_OPTIONS.map((o) => (
             <AdChip
@@ -609,7 +689,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
               data-arm={`warmup-kind-${o.id}`}
               onClick={() => setWarmKind(o.id)}
             >
-              {o.label}
+              {armL(o.label)}
             </AdChip>
           ))}
         </div>
@@ -617,14 +697,22 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
       <div className="ad-list" data-arm="warmup-ramp">
         <div className="ad-finding" data-level="info">
           <b>
-            Разминка-рампа: {warmupRamp.minutes} мин ·{' '}
-            {ruCount(warmupRamp.phases.length, ['фаза', 'фазы', 'фаз'] as const)}
+            {armL('Разминка-рампа:')} {warmupRampTr.minutes} {armL('мин ·')}{' '}
+            {countOf(
+              locale,
+              warmupRamp.phases.length,
+              ['фаза', 'фазы', 'фаз'] as const,
+              'phase',
+              'phases',
+              'fase',
+              'fases',
+            )}
           </b>
         </div>
-        {warmupRamp.phases.map((phase, pi) => (
+        {warmupRampTr.phases.map((phase, pi) => (
           <div key={`warmup-phase-${pi}-${phase.name}`} data-arm={`warmup-phase-${pi}`}>
             <div className="ad-muted">
-              {phase.name} · {phase.minutes} мин
+              {phase.name} · {phase.minutes} {armL('мин')}
             </div>
             {phase.steps.map((step) => (
               <AdCard key={step.title}>
@@ -636,36 +724,40 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
           </div>
         ))}
         <div className="ad-muted" data-arm="warmup-ramp-note">
-          {warmupRamp.note}
+          {warmupRampTr.note}
         </div>
       </div>
       <div className="ad-list" data-arm="warmup-pretable">
         <div className="ad-finding" data-level="info">
-          <b>Готовность к столу: {preTableRoutine.minutes} мин</b>
+          <b>
+            {armL('Готовность к столу:')} {preTableRoutineTr.minutes} {armL('мин')}
+          </b>
         </div>
-        {preTableRoutine.steps.map((step) => (
+        {preTableRoutineTr.steps.map((step) => (
           <div key={`pretable-${step.title}`} className="ad-muted">
             {step.title} — {step.dose}
           </div>
         ))}
         <div className="ad-muted" data-arm="warmup-pretable-note">
-          {preTableRoutine.note}
+          {preTableRoutineTr.note}
         </div>
       </div>
       <div className="ad-list" data-arm="warmup-cooldown">
         <div className="ad-finding" data-level="info">
-          <b>Заминка: {warmupCooldown.minutes} мин</b>
+          <b>
+            {armL('Заминка:')} {warmupCooldownTr.minutes} {armL('мин')}
+          </b>
         </div>
-        {warmupCooldown.steps.map((step) => (
+        {warmupCooldownTr.steps.map((step) => (
           <div key={`cooldown-${step.title}`} className="ad-muted">
             {step.title} — {step.dose}
           </div>
         ))}
         <div className="ad-muted" data-arm="warmup-cooldown-note">
-          {warmupCooldown.note}
+          {warmupCooldownTr.note}
         </div>
       </div>
-      <AdField label="Мобильность: фокус">
+      <AdField label={armL('Мобильность: фокус')}>
         <div className="ad-chips">
           {MOBILITY_FOCUS_OPTIONS.map((o) => (
             <AdChip
@@ -674,22 +766,26 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
               data-arm={`warmup-mob-${o.id}`}
               onClick={() => setWarmMobFocus(o.id)}
             >
-              {o.label}
+              {armL(o.label)}
             </AdChip>
           ))}
         </div>
       </AdField>
       <div className="ad-list" data-arm="warmup-mobility">
         <div className="ad-finding" data-level="info">
-          <b>Мобилити-дриллы: {warmupMobility.focus.map((f) => MOBILITY_TARGET_LABELS_RU[f] ?? f).join(', ')}</b>
+          <b>
+            {armL('Мобилити-дриллы:')}{' '}
+            {warmupMobilityTr.focus.map((f) => armL(MOBILITY_TARGET_LABELS_RU[f] ?? f)).join(', ')}
+          </b>
         </div>
-        {warmupMobility.drills.map((drill) => (
+        {warmupMobilityTr.drills.map((drill) => (
           <div key={drill.title} className="ad-muted">
-            {drill.title} — {drill.dose} · цель: {MOBILITY_TARGET_LABELS_RU[drill.target] ?? drill.target}
+            {drill.title} — {drill.dose} {armL('· цель:')}{' '}
+            {armL(MOBILITY_TARGET_LABELS_RU[drill.target] ?? drill.target)}
           </div>
         ))}
         <div className="ad-muted" data-arm="warmup-mobility-note">
-          {warmupMobility.note}
+          {warmupMobilityTr.note}
         </div>
       </div>
     </AdSec>
@@ -697,17 +793,19 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
 
   const foulsSection = (
     <AdSec
-      title="⚖️ Правила WAF 2026: фолы, ремень, Para"
+      title={armL('⚖️ Правила WAF 2026: фолы, ремень, Para')}
       hook="fouls-rules"
       collapsible
       defaultOpen={false}
-      summary={`${WAF_2026_WARNINGS.length} предупреждений · ${WAF_2026_FOULS.length} разделов · ${WAF_2026_GENERAL_RULES.length} правил`}
+      summary={armL(
+        `${WAF_2026_WARNINGS.length} предупреждений · ${WAF_2026_FOULS.length} разделов · ${WAF_2026_GENERAL_RULES.length} правил`,
+      )}
     >
       <div className="ad-list" data-arm="waf-general-rules">
         <div className="ad-finding" data-level="info">
-          <b>Общие правила WAF 2026 (§1.2, 2.13, 4.1.4, 4.1.4.1, 5.3.2, 5.3.4, 5.3.6)</b>
+          <b>{armL('Общие правила WAF 2026 (§1.2, 2.13, 4.1.4, 4.1.4.1, 5.3.2, 5.3.4, 5.3.6)')}</b>
         </div>
-        {WAF_2026_GENERAL_RULES.map((item) => (
+        {wafGeneralTr.map((item) => (
           <AdCard key={item.id} data-arm="waf-general-item" data-waf-rule-id={item.id} data-waf-rule-group={item.group}>
             <div className="ad-finding" data-level="info">
               <b>{item.title}</b>
@@ -723,25 +821,25 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
               </AdBanner>
             ) : null}
             <div className="ad-muted" data-arm="waf-general-source">
-              Источник: {item.source}
+              {armL('Источник:')} {item.source}
             </div>
           </AdCard>
         ))}
       </div>
       <div className="ad-list" data-arm="foul-words">
         <div className="ad-finding" data-level="info">
-          <b>Универсальные слова (Universal Words, §6)</b>
+          <b>{armL('Универсальные слова (Universal Words, §6)')}</b>
         </div>
-        <div className="ad-muted">{WAF_2026_UNIVERSAL_WORDS.join(' · ')}</div>
+        <div className="ad-muted">{wafUniversalWordsTr.join(' · ')}</div>
         <div className="ad-muted" data-arm="foul-words-note">
-          {WAF_2026_UNIVERSAL_WORD_SHOULDER_NOTE}
+          {armL(WAF_2026_UNIVERSAL_WORD_SHOULDER_NOTE)}
         </div>
       </div>
       <div className="ad-list" data-arm="foul-warnings">
         <div className="ad-finding" data-level="info">
-          <b>Предупреждения (Warnings, §7–8)</b>
+          <b>{armL('Предупреждения (Warnings, §7–8)')}</b>
         </div>
-        {WAF_2026_WARNINGS.map((line, i) => (
+        {wafWarningsTr.map((line, i) => (
           <div key={`foul-warning-${i}`} className="ad-muted" data-arm="foul-warning">
             {line}
           </div>
@@ -749,9 +847,9 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
       </div>
       <div className="ad-list" data-arm="foul-fouls">
         <div className="ad-finding" data-level="info">
-          <b>Фолы (Fouls, §8.1–8.5)</b>
+          <b>{armL('Фолы (Fouls, §8.1–8.5)')}</b>
         </div>
-        {WAF_2026_FOULS.map((item) => (
+        {wafFoulsTr.map((item) => (
           <AdCard key={item.id} data-arm="foul-item" data-foul-id={item.id}>
             <div className="ad-finding" data-level="info">
               <b>{item.title}</b>
@@ -762,7 +860,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
               </div>
             ))}
             <div className="ad-muted" data-arm="foul-source">
-              Источник: {item.source}
+              {armL('Источник:')} {item.source}
             </div>
           </AdCard>
         ))}
@@ -771,7 +869,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
         <div className="ad-finding" data-level="info">
           <b>Para-Armwrestling (§5.4)</b>
         </div>
-        {WAF_2026_PARA_RULES.map((item) => (
+        {wafParaTr.map((item) => (
           <AdCard key={item.id} data-arm="foul-para-item" data-para-group={item.group}>
             <div className="ad-finding" data-level="info">
               <b>{item.title}</b>
@@ -782,13 +880,15 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
               </div>
             ))}
             <div className="ad-muted" data-arm="foul-para-source">
-              Источник: {item.source}
+              {armL('Источник:')} {item.source}
             </div>
           </AdCard>
         ))}
       </div>
       <div className="ad-muted" data-arm="foul-source-note">
-        Источник: WAF Rules &amp; Regulations (version 2026) §1.2, 2.13, 4.1.4, 4.1.4.1, 5.3.2, 5.3.4, 5.3.6, 5.4, 6–8
+        {armL(
+          'Источник: WAF Rules & Regulations (version 2026) §1.2, 2.13, 4.1.4, 4.1.4.1, 5.3.2, 5.3.4, 5.3.6, 5.4, 6–8',
+        )}
       </div>
     </AdSec>
   );
@@ -797,43 +897,43 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
     return (
       <>
         <AdSec
-          title="📜 Правила: протокол снаряда (Armlifting USA 2026)"
+          title={armL('📜 Правила: протокол снаряда (Armlifting USA 2026)')}
           hook="rulebook-lift"
           collapsible
           defaultOpen={false}
-          summary={protocol ? ATTEMPT_MODE_LABELS[protocol.attemptPolicy.mode] : '—'}
+          summary={protocol ? armL(ATTEMPT_MODE_LABELS[protocol.attemptPolicy.mode]) : '—'}
         >
           <AdGrid cols="2">
-            <AdField label="Снаряд">
+            <AdField label={armL('Снаряд')}>
               <div className="ad-chips">
                 {IMPLEMENTS.map((o) => (
                   <AdChip key={o.id} active={impl === o.id} onClick={() => setImpl(o.id)}>
-                    {o.label}
+                    {armL(o.label)}
                   </AdChip>
                 ))}
               </div>
             </AdField>
-            <AdField label="Шаг, кг">
+            <AdField label={armL('Шаг, кг')}>
               <input
-                aria-label="Шаг попыток"
+                aria-label={armL('Шаг попыток')}
                 value={stepKg}
                 onChange={(e) => setStepKg(e.target.value)}
                 inputMode="decimal"
                 placeholder="2.5"
               />
             </AdField>
-            <AdField label="Опенер, кг">
+            <AdField label={armL('Опенер, кг')}>
               <input
-                aria-label="Опенер кг"
+                aria-label={armL('Опенер кг')}
                 value={startKg}
                 onChange={(e) => setStartKg(e.target.value)}
                 inputMode="decimal"
                 placeholder="100"
               />
             </AdField>
-            <AdField label="Цель, кг">
+            <AdField label={armL('Цель, кг')}>
               <input
-                aria-label="Цель попыток кг"
+                aria-label={armL('Цель попыток кг')}
                 value={targetKg}
                 onChange={(e) => setTargetKg(e.target.value)}
                 inputMode="decimal"
@@ -848,7 +948,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
                 data-arm="rulebook-use-measurement"
                 onClick={() => setStartKg(String(measurementKg))}
               >
-                Опенер из замеров: {measurementKg} кг
+                {armL('Опенер из замеров:')} {measurementKg} {armL('кг')}
               </AdBtn>
             </div>
           ) : null}
@@ -861,7 +961,7 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
                 data-protocol-name={protocol.name}
                 title={protocol.name}
               >
-                Протокол: {PROTOCOL_LABELS_RU[protocol.id] ?? protocol.name}
+                {armL('Протокол:')} {armL(PROTOCOL_LABELS_RU[protocol.id] ?? protocol.name)}
               </div>
               <div className="ad-stats">
                 <AdStat
@@ -869,43 +969,49 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
                     protocol.attemptPolicy.mode === 'unlimited'
                       ? '∞'
                       : protocol.attemptPolicy.mode === 'medley_60s'
-                        ? '∞ (60 с)'
+                        ? armL('∞ (60 с)')
                         : protocol.attemptPolicy.maxAttempts
                   }
-                  label="Попыток"
+                  label={armL('Попыток')}
                 />
-                <AdStat value={`${protocol.attemptPolicy.timeLimitSeconds} с`} label="Лимит подъёма" />
-                <AdStat value={MISS_CONSEQUENCE_LABELS[protocol.attemptPolicy.missConsequence]} label="Промах" />
+                <AdStat
+                  value={`${protocol.attemptPolicy.timeLimitSeconds} ${armPick(locale, 'с', 's')}`}
+                  label={armL('Лимит подъёма')}
+                />
+                <AdStat
+                  value={armL(MISS_CONSEQUENCE_LABELS[protocol.attemptPolicy.missConsequence])}
+                  label={armL('Промах')}
+                />
               </div>
               <div className="ad-list" data-arm="rulebook-strategy">
                 {strategy?.valid && strategy.strategy ? (
                   <>
                     <div className="ad-finding" data-level="info">
-                      Попытки: {strategy.strategy.weightsKg.join(' / ')} кг
+                      {armL('Попытки:')} {strategy.strategy.weightsKg.join(' / ')} {armL('кг')}
                     </div>
                     {strategy.strategy.maxAttempts === 'unlimited' &&
                       protocol.attemptPolicy.weightOrder === 'not_specified' && (
                         <div className="ad-muted">
-                          Порядок весов в источнике не задан — приложение не упорядочивает их за тебя.
+                          {armL('Порядок весов в источнике не задан — приложение не упорядочивает их за тебя.')}
                         </div>
                       )}
                   </>
                 ) : (
                   (strategy?.errors ?? ['Введи опенер — покажем попытки по протоколу.']).map((line, i) => (
                     <div key={i} className="ad-finding" data-level="warn">
-                      {line}
+                      {armL(line)}
                     </div>
                   ))
                 )}
                 {(strategy?.warnings ?? []).map((line, i) => (
                   <div key={`w${i}`} className="ad-muted">
-                    {line}
+                    {armL(line)}
                   </div>
                 ))}
               </div>
-              <AdField label="Результат попыток (1 = взят, 0 = промах)">
+              <AdField label={armL('Результат попыток (1 = взят, 0 = промах)')}>
                 <input
-                  aria-label="Результат попыток"
+                  aria-label={armL('Результат попыток')}
                   value={attemptHits}
                   onChange={(e) => setAttemptHits(e.target.value)}
                   placeholder="1,0,1"
@@ -923,29 +1029,30 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
                           : 'warn'
                     }
                   >
-                    Статус:{' '}
+                    {armL('Статус:')}{' '}
                     {simulation.status === 'eliminated'
-                      ? 'выбывание'
+                      ? armL('выбывание')
                       : simulation.status === 'completed'
-                        ? 'завершено'
-                        : 'не завершено'}{' '}
-                    · принято {simulation.completedAttempts}/{simulation.totalAttempts} · лучший{' '}
-                    {simulation.bestWeightKg ?? '—'} кг
+                        ? armL('завершено')
+                        : armL('не завершено')}{' '}
+                    {armL('· принято')} {simulation.completedAttempts}/{simulation.totalAttempts} {armL('· лучший')}{' '}
+                    {simulation.bestWeightKg ?? '—'} {armL('кг')}
                   </div>
                   {simulation.attempts.map((a) => (
                     <div key={a.index} className="ad-muted">
-                      Попытка {a.index + 1}: {a.weightKg} кг — {a.success ? 'взят' : 'промах'}
-                      {a.reason ? ` (${a.reason})` : ''}
+                      {armL('Попытка')} {a.index + 1}: {a.weightKg} {armL('кг —')}{' '}
+                      {a.success ? armL('взят') : armL('промах')}
+                      {a.reason ? ` (${armL(a.reason)})` : ''}
                     </div>
                   ))}
                   {(simulation.warnings ?? []).map((line, i) => (
                     <div key={i} className="ad-muted">
-                      {line}
+                      {armL(line)}
                     </div>
                   ))}
                   {(simulation.errors ?? []).map((line, i) => (
                     <div key={`e${i}`} className="ad-finding" data-level="critical">
-                      {line}
+                      {armL(line)}
                     </div>
                   ))}
                 </div>
@@ -953,10 +1060,9 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
             </>
           ) : null}
           <AdBanner>
-            Снапшот Armlifting USA 2026: только проверенные правила из General Rules (ред. 12/7/25), 2026 Worlds и 2026
-            World Super Series (Wayback 2026-09-05; официальные Google Docs/PDF получены 2026-12-19; живой сайт не
-            ответил). Организатор может объединять весовые категории и ограничивать число попыток или шаг веса;
-            финальный протокол — у организатора.
+            {armL(
+              'Снапшот Armlifting USA 2026: только проверенные правила из General Rules (ред. 12/7/25), 2026 Worlds и 2026 World Super Series (Wayback 2026-09-05; официальные Google Docs/PDF получены 2026-12-19; живой сайт не ответил). Организатор может объединять весовые категории и ограничивать число попыток или шаг веса; финальный протокол — у организатора.',
+            )}
           </AdBanner>
         </AdSec>
         {platformRulesSection}
@@ -970,33 +1076,33 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
   return (
     <>
       <AdSec
-        title="📜 Правила: категория и допуск (WAF 2026)"
+        title={armL('📜 Правила: категория и допуск (WAF 2026)')}
         hook="rulebook-waf"
         collapsible
         defaultOpen={false}
         summary={
           waf
             ? waf.status === 'eligible'
-              ? 'допуск'
+              ? armL('допуск')
               : waf.status === 'needs_review'
-                ? 'нужна проверка'
-                : 'не допущен'
-            : 'нужны вес и возраст'
+                ? armL('нужна проверка')
+                : armL('не допущен')
+            : armL('нужны вес и возраст')
         }
       >
         <AdGrid cols="2">
-          <AdField label="Вес тела, кг">
+          <AdField label={armL('Вес тела, кг')}>
             <input
-              aria-label="Вес тела кг"
+              aria-label={armL('Вес тела кг')}
               value={wafWeight}
               onChange={(e) => setWafWeight(e.target.value)}
               inputMode="decimal"
               placeholder="75"
             />
           </AdField>
-          <AdField label="Возраст, лет">
+          <AdField label={armL('Возраст, лет')}>
             <input
-              aria-label="Возраст лет"
+              aria-label={armL('Возраст лет')}
               value={wafAge}
               onChange={(e) => setWafAge(e.target.value)}
               inputMode="numeric"
@@ -1005,23 +1111,23 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
           </AdField>
         </AdGrid>
         <AdGrid cols="2">
-          <AdField label="Пол">
+          <AdField label={armL('Пол')}>
             <div className="ad-chips">
               <AdChip active={wafSex === 'male'} onClick={() => pickWafSex('male')}>
-                М
+                {armPick(locale, 'М', 'M')}
               </AdChip>
               <AdChip active={wafSex === 'female'} onClick={() => pickWafSex('female')}>
-                Ж
+                {armPick(locale, 'Ж', 'F')}
               </AdChip>
             </div>
           </AdField>
-          <AdField label="Рабочая рука">
+          <AdField label={armL('Рабочая рука')}>
             <div className="ad-chips">
               <AdChip active={wafArm === 'left'} onClick={() => setWafArm('left')}>
-                Левая
+                {armL('Левая')}
               </AdChip>
               <AdChip active={wafArm === 'right'} onClick={() => setWafArm('right')}>
-                Правая
+                {armL('Правая')}
               </AdChip>
             </div>
           </AdField>
@@ -1030,11 +1136,20 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
           <>
             <div className="ad-stats">
               <AdStat
-                value={waf.status === 'eligible' ? 'допуск' : waf.status === 'needs_review' ? 'проверка' : 'нет'}
-                label="Статус"
+                value={
+                  waf.status === 'eligible'
+                    ? armL('допуск')
+                    : waf.status === 'needs_review'
+                      ? armL('проверка')
+                      : armL('нет')
+                }
+                label={armL('Статус')}
               />
-              <AdStat value={waf.selectedCategory?.label ?? '—'} label="Категория" />
-              <AdStat value={waf.weightClass?.label ?? '—'} label="Весовая" />
+              <AdStat
+                value={waf.selectedCategory?.label ? armL(waf.selectedCategory.label) : '—'}
+                label={armL('Категория')}
+              />
+              <AdStat value={waf.weightClass?.label ? armL(waf.weightClass.label) : '—'} label={armL('Весовая')} />
             </div>
             <div className="ad-list" data-arm="rulebook-checks">
               {waf.checks.map((check) => (
@@ -1044,17 +1159,20 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
                   data-level={check.status === 'pass' ? 'ok' : check.status === 'fail' ? 'critical' : 'warn'}
                   data-check-id={check.id}
                 >
-                  {WAF_CHECK_LABELS_RU[check.id] ?? check.id}: {check.detail}
+                  {armL(WAF_CHECK_LABELS_RU[check.id] ?? check.id)}: {armL(check.detail)}
                 </div>
               ))}
             </div>
           </>
         ) : (
-          <div className="ad-muted">Введи вес и возраст — покажем категорию и весовую по снапшоту WAF 2026.</div>
+          <div className="ad-muted">
+            {armL('Введи вес и возраст — покажем категорию и весовую по снапшоту WAF 2026.')}
+          </div>
         )}
         <AdBanner>
-          Взвешивание в окне 24–30 ч, одобренные весы и нулевая поправка на одежду проверяются по факту взвешивания —
-          без записи это «нужна проверка», а не «допущен». Финальный допуск — у организатора.
+          {armL(
+            'Взвешивание в окне 24–30 ч, одобренные весы и нулевая поправка на одежду проверяются по факту взвешивания — без записи это «нужна проверка», а не «допущен». Финальный допуск — у организатора.',
+          )}
         </AdBanner>
       </AdSec>
       {foulsSection}

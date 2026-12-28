@@ -57,7 +57,7 @@ describe('ARM wave 9 round 2: source-guard', () => {
     expect(SRC).toContain("from '../../../engines/arm/arm-program-library'");
     expect(SRC).toContain('armProgramToPlanInput(entry)');
     expect(SRC).toContain('hook="program-library"');
-    expect(SRC).toContain('title="📚 Библиотека программ"');
+    expect(SRC).toContain("title={armL('📚 Библиотека программ')}");
     expect(SRC).toContain('27 циклов + 20 сплитов');
     expect(SRC).toContain('lazyMount');
     expect(SRC).toContain(

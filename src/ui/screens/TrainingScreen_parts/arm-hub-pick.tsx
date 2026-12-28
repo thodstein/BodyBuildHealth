@@ -6,6 +6,7 @@
 import React from 'react';
 import type { ArmWeakPoint } from '../../../engines/arm/arm-biomechanics.engine';
 import { armExerciseRu } from './arm-hub-shared';
+import { armL, useArmLang } from '../../../data/arm-i18n';
 
 export function ArmPickBlock({
   wp,
@@ -18,6 +19,7 @@ export function ArmPickBlock({
   pref?: string;
   onPick: (wp: ArmWeakPoint, id: string) => void;
 }) {
+  useArmLang();
   if (!top || !top.length) return null;
   return (
     <div
@@ -31,7 +33,8 @@ export function ArmPickBlock({
       }}
     >
       <div className="ad-muted" style={{ fontWeight: 700 }}>
-        🏋️ Методы с выбором упражнения {pref ? '· ⭐ выбрано' : '· нажми — пойдёт первым в план'}
+        {armL('🏋️ Методы с выбором упражнения ')}
+        {pref ? armL('· ⭐ выбрано') : armL('· нажми — пойдёт первым в план')}
       </div>
       {top.map((t) => {
         const sel = pref === t.id;
@@ -42,7 +45,7 @@ export function ArmPickBlock({
             data-arm="wp-pick"
             data-selected={sel ? 'true' : 'false'}
             aria-pressed={sel}
-            aria-label={`${sel ? 'Выбрано' : 'Выбрать'}: ${armExerciseRu(t.id)}`}
+            aria-label={`${sel ? armL('Выбрано') : armL('Выбрать')}: ${armL(armExerciseRu(t.id))}`}
             onClick={() => onPick(wp, t.id)}
             style={{
               display: 'flex',
@@ -79,8 +82,11 @@ export function ArmPickBlock({
             >
               {sel ? '⭐' : '☆'}
             </span>
-            <b style={{ flex: 1, minWidth: 0, fontSize: 12 }}>{armExerciseRu(t.id)}</b>
-            <span style={{ fontSize: 11, color: 'var(--ad-c-blue)', fontWeight: 800 }}>балл {t.score}</span>
+            <b style={{ flex: 1, minWidth: 0, fontSize: 12 }}>{armL(armExerciseRu(t.id))}</b>
+            <span style={{ fontSize: 11, color: 'var(--ad-c-blue)', fontWeight: 800 }}>
+              {armL('балл ')}
+              {t.score}
+            </span>
             <span
               style={{
                 fontSize: 11,
@@ -88,7 +94,7 @@ export function ArmPickBlock({
                 color: sel ? 'var(--ad-c-blue)' : 'var(--ad-text)',
               }}
             >
-              {sel ? '✓' : 'Выбрать'}
+              {sel ? '✓' : armL('Выбрать')}
             </span>
           </button>
         );

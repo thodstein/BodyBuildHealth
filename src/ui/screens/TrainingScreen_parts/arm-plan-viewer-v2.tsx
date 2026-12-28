@@ -30,6 +30,7 @@ import { ArmExSwapSheet, type ArmCatalogExercise } from './arm-ex-swap-sheet';
 import { ArmHeatmap } from './ArmHeatmap';
 import {
   ARM_DISC_RU,
+  ARM_EQUIP_RU,
   ARM_GOAL_RU,
   ARM_LEVEL_RU,
   ARM_PHASE_RU,
@@ -37,10 +38,10 @@ import {
   ARM_SCORE_BAND_RU,
   ARM_TECH_RU,
   armCharacterRu,
-  armExerciseLoadText,
   armRu,
   armSessionLabelRu,
 } from './arm-labels-ru';
+import { armL, armLDeep, armLocalize, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
 
 const LazyArmRulebookPanel = React.lazy(() =>
   import('./arm-rulebook-panel').then((m) => ({ default: m.ArmRulebookPanel })),
@@ -61,7 +62,6 @@ import {
   loadArmPainDecisions,
   shouldPromptArmPainDecision,
 } from '../../../engines/arm/arm-pain-feedback.engine';
-import { useLocale } from '../../../data/interactions-labels';
 import { ARM_MUSCLE_EN } from '../../../data/arm-programs-en';
 import {
   armAnnotationLines,
@@ -98,31 +98,99 @@ const ARM_PLAN_SCORE_LABELS_EN: Record<string, string> = {
   acwr: 'ACWR',
 };
 
-type ArmViewerLocale = 'ru' | 'en';
+type ArmViewerLocale = ArmLang;
+
+/** ES: ES-словарь по RU-строке, иначе EN-вариант движка (без RU-утечек); EN/RU — как есть. */
+function localizePair<T>(ru: T, en: T, lang: ArmLang): T {
+  if (lang === 'ru') return ru;
+  if (lang === 'en') return en;
+  if (typeof ru === 'string' && typeof en === 'string') return armPick('es', ru, en) as unknown as T;
+  if (Array.isArray(ru) && Array.isArray(en)) {
+    return ru.map((item, i) => localizePair(item, (en as unknown[])[i], 'es')) as unknown as T;
+  }
+  if (ru && en && typeof ru === 'object' && typeof en === 'object') {
+    const enObj = en as Record<string, unknown>;
+    const out: Record<string, unknown> = { ...(ru as Record<string, unknown>) };
+    for (const k of Object.keys(ru as Record<string, unknown>)) {
+      if (k in enObj) out[k] = localizePair((ru as any)[k], enObj[k], 'es');
+    }
+    return out as T;
+  }
+  return en;
+}
 
 function evidenceLabel(evidence: unknown, locale: ArmViewerLocale): string {
   const key = String(evidence ?? '').trim();
-  const map = locale === 'en' ? INST_EVIDENCE_EN : INST_EVIDENCE_RU;
-  return map[key] || (locale === 'en' ? 'method (no PMID/DOI)' : 'методика (без PMID/DOI)');
+  const ru = INST_EVIDENCE_RU[key] || 'методика (без PMID/DOI)';
+  const en = INST_EVIDENCE_EN[key] || 'method (no PMID/DOI)';
+  if (locale === 'en') return en;
+  if (locale === 'ru') return ru;
+  return armPick(locale, ru, en);
 }
 
 function planScoreLabel(key: unknown, locale: ArmViewerLocale): string {
   const k = String(key ?? '').trim();
-  if (locale === 'en') return ARM_PLAN_SCORE_LABELS_EN[k] || k.replace(/_/g, ' ');
-  return (ARM_PLAN_SCORE_LABELS as Record<string, string>)[k] || k.replace(/_/g, ' ');
+  const en = ARM_PLAN_SCORE_LABELS_EN[k] || k.replace(/_/g, ' ');
+  if (locale === 'en') return en;
+  const ru = (ARM_PLAN_SCORE_LABELS as Record<string, string>)[k] || k.replace(/_/g, ' ');
+  return armPick(locale, ru, en);
 }
 
 function muscleLabel(muscle: unknown, locale: ArmViewerLocale): string {
   const key = String(muscle ?? '').trim();
-  if (!key) return locale === 'en' ? 'muscle' : 'мышца';
-  const hit = locale === 'en' ? ARM_MUSCLE_EN[key] || ARM_MUSCLE_RU[key] : ARM_MUSCLE_RU[key] || ARM_MUSCLE_EN[key];
-  return hit || key.replace(/_/g, ' ');
+  if (!key) return armPick(locale, 'мышца', 'muscle');
+  const ru = ARM_MUSCLE_RU[key] || ARM_MUSCLE_EN[key];
+  const en = ARM_MUSCLE_EN[key] || ARM_MUSCLE_RU[key];
+  if (!ru) return key.replace(/_/g, ' ');
+  return armPick(locale, ru, en || key.replace(/_/g, ' '));
+}
+
+const ARM_EQUIP_EN_LOCAL: Record<string, string> = {
+  bodyweight: 'Bodyweight',
+  barbell: 'Barbell',
+  dumbbell: 'Dumbbells',
+  kettlebell: 'Kettlebell',
+  cable: 'Cable',
+  band: 'Resistance band',
+  machine: 'Machine',
+  grip_tool: 'Grip tool',
+  table: 'Arm table',
+  other: 'Other',
+  none: 'No equipment',
+};
+
+/** Локализованный текст нагрузки (RU 1-в-1 как armExerciseLoadText, EN/ES без RU-утечек и generic-паттернов). */
+function armLoadText(ex: any, locale: ArmViewerLocale): string {
+  const w = Number(ex?.workSets?.[0]?.weight);
+  if (Number.isFinite(w) && w > 0) return armPick(locale, `${w} кг`, `${w} kg`);
+  const hold = Number(ex?.holdSeconds);
+  if (ex?.loadMode === 'isometric' || (Number.isFinite(hold) && hold > 0)) {
+    return Number.isFinite(hold) && hold > 0
+      ? armPick(locale, `статика ${hold} с`, `isometric hold ${hold}s`)
+      : armPick(locale, 'изометрия', 'isometric');
+  }
+  const eq = String(ex?.equipment || '').toLowerCase();
+  if (ex?.loadMode === 'bodyweight' || eq === 'bodyweight') return armPick(locale, 'свой вес', 'bodyweight');
+  if (ex?.loadMode === 'band' || eq === 'band') return armPick(locale, 'резиновая лента', 'resistance band');
+  if (eq === 'grip_tool' || ex?.loadMode === 'tool') {
+    const raw = String(ex?.equipment || 'grip_tool').trim();
+    const low = raw.toLowerCase();
+    const ru = ARM_EQUIP_RU[raw] || ARM_EQUIP_RU[low] || raw;
+    const en = ARM_EQUIP_EN_LOCAL[raw] || ARM_EQUIP_EN_LOCAL[low] || ru;
+    const eqLabel = armPick(locale, ru, en);
+    return `${armPick(locale, 'снаряд', 'tool')}: ${eqLabel}`;
+  }
+  if (ex?.loadMode === 'external') return armPick(locale, 'вес по ощущениям (не задан)', 'load by feel (not set)');
+  return armPick(locale, 'без внешнего веса', 'no external load');
 }
 
 function angleLabel(value: unknown, locale: ArmViewerLocale): string {
   const key = String(value ?? '').trim();
-  const map = locale === 'en' ? ANGLE_EN : ANGLE_RU;
-  return map[key] || map[key.toLowerCase()] || key.replace(/_/g, ' ');
+  const fallback = key.replace(/_/g, ' ');
+  const ru = ANGLE_RU[key] || ANGLE_RU[key.toLowerCase()] || fallback;
+  const en = ANGLE_EN[key] || ANGLE_EN[key.toLowerCase()] || fallback;
+  if (locale === 'en') return en;
+  return armPick(locale, ru, en);
 }
 
 const ANGLE_RU: Record<string, string> = {
@@ -376,8 +444,11 @@ export function ArmWhySheet(props: {
   } | null;
   onClose: () => void;
 }) {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
+  const localizedEngine = <T,>(fn: (l: 'ru' | 'en') => T): T =>
+    locale === 'ru' ? fn('ru') : locale === 'en' ? fn('en') : localizePair(fn('ru'), fn('en'), 'es');
+  const L = (s: string) => armLDeep(s, locale);
   const [tab, setTab] = useState<'why' | 'how' | 'load' | 'subs' | 'src'>('why');
   const { plan, target } = props;
   useEffect(() => {
@@ -403,11 +474,12 @@ export function ArmWhySheet(props: {
     return e.scope === 'exercise';
   });
   const ex = target.ex;
+  const exName = ex ? armLocalize(locale, ex.name) : '';
   const exList = ex ? exerciseExplanations(plan, ex) : [];
   const exp = target.scope === 'exercise' ? exList[0] : scoped[0];
-  const why = ex ? armExerciseWhy(ex.exerciseId || '', locale) : null;
-  const qual = ex ? armExerciseQuality(ex.exerciseId || '', locale) : null;
-  const inst = ex ? armExerciseInstruction(ex.exerciseId || '', locale) : null;
+  const why = ex ? localizedEngine((l) => armExerciseWhy(ex.exerciseId || '', l)) : null;
+  const qual = ex ? localizedEngine((l) => armExerciseQuality(ex.exerciseId || '', l)) : null;
+  const inst = ex ? localizedEngine((l) => armExerciseInstruction(ex.exerciseId || '', l)) : null;
   const planWhyLines = Array.isArray(plan.rationale) ? plan.rationale : [];
   const howCues: string[] = inst
     ? Array.from(
@@ -471,7 +543,7 @@ export function ArmWhySheet(props: {
   const title =
     target.title ||
     (ex
-      ? t(`Почему: ${ex.name}`, `Why: ${ex.name}`)
+      ? t(`Почему: ${exName}`, `Why: ${exName}`)
       : target.scope === 'plan'
         ? t('Почему такой план', 'Why this plan')
         : target.scope === 'week'
@@ -509,22 +581,21 @@ export function ArmWhySheet(props: {
             <>
               {exp?.summary || exp?.title ? (
                 <p>
-                  <strong>{exp.title}</strong>
-                  {exp.summary ? ` — ${exp.summary}` : ''}
+                  <strong>{L(exp.title)}</strong>
+                  {exp.summary ? ` — ${L(exp.summary)}` : ''}
                 </p>
               ) : null}
               {Array.isArray(exp?.whyHere) && exp.whyHere.length ? (
                 <ul>
                   {exp.whyHere.map((l: string, i: number) => (
-                    <li key={i}>{l}</li>
+                    <li key={i}>{L(l)}</li>
                   ))}
                 </ul>
               ) : (
                 <p>
                   {why
-                    ? armExerciseWhyText(ex.exerciseId || '', locale)
-                    : ex.rationale ||
-                      ex.comment ||
+                    ? localizedEngine((l) => armExerciseWhyText(ex.exerciseId || '', l))
+                    : L(ex.rationale || ex.comment || '') ||
                       t(
                         'Упражнение выбрано правилами движка для этой мышцы/дня.',
                         'The exercise was selected by engine rules for this muscle/day.',
@@ -532,7 +603,7 @@ export function ArmWhySheet(props: {
                 </p>
               )}
               <p className="av2-sub">
-                {t('Роль:', 'Role:')} {armRu(ARM_ROLE_RU, ex.role)} · {t('мышца:', 'muscle:')}{' '}
+                {t('Роль:', 'Role:')} {armL(armRu(ARM_ROLE_RU, ex.role))} · {t('мышца:', 'muscle:')}{' '}
                 {muscleLabel(ex.muscle, locale)}
                 {ex.workingAngle
                   ? ` · ${t('угол:', 'angle:')} ${t('локоть', 'elbow')} ${ex.workingAngle.elbowDeg}°, ${t('предплечье', 'forearm')}: ${angleLabel(ex.workingAngle.forearm, locale)}, ${t('кисть', 'wrist')}: ${angleLabel(ex.workingAngle.wrist, locale)}`
@@ -541,7 +612,7 @@ export function ArmWhySheet(props: {
               {Array.isArray(exp?.bullets) && exp.bullets.length ? (
                 <ul>
                   {exp.bullets.map((l: string, i: number) => (
-                    <li key={i}>{l}</li>
+                    <li key={i}>{L(l)}</li>
                   ))}
                 </ul>
               ) : null}
@@ -550,20 +621,20 @@ export function ArmWhySheet(props: {
             scoped.map((e: any, i: number) => (
               <div key={e.id || i} data-arm="v2-why-item">
                 <p>
-                  <strong>{e.title}</strong>
-                  {e.summary ? ` — ${e.summary}` : ''}
+                  <strong>{L(String(e.title ?? ''))}</strong>
+                  {e.summary ? ` — ${L(String(e.summary))}` : ''}
                 </p>
                 {Array.isArray(e.whyHere) && e.whyHere.length ? (
                   <ul>
                     {e.whyHere.map((l: string, j: number) => (
-                      <li key={j}>{l}</li>
+                      <li key={j}>{L(l)}</li>
                     ))}
                   </ul>
                 ) : null}
                 {Array.isArray(e.bullets) && e.bullets.length ? (
                   <ul>
                     {e.bullets.map((l: string, j: number) => (
-                      <li key={j}>{l}</li>
+                      <li key={j}>{L(l)}</li>
                     ))}
                   </ul>
                 ) : null}
@@ -572,7 +643,7 @@ export function ArmWhySheet(props: {
           ) : (
             <ul>
               {planWhyLines.slice(0, 12).map((l, i) => (
-                <li key={i}>{l}</li>
+                <li key={i}>{L(l)}</li>
               ))}
             </ul>
           )}
@@ -582,7 +653,7 @@ export function ArmWhySheet(props: {
         <div className="av2-stack">
           {ex ? (
             <>
-              <p>{why?.what || ex.name}</p>
+              <p>{why?.what || exName}</p>
               {inst ? (
                 <>
                   <p>
@@ -683,10 +754,10 @@ export function ArmWhySheet(props: {
                   {ex.restSeconds ? t(`${ex.restSeconds} с`, `${ex.restSeconds} s`) : t('по умолчанию', 'default')}
                 </dd>
                 <dt>{t('Вес', 'Weight')}</dt>
-                <dd>{armExerciseLoadText(ex)}</dd>
+                <dd>{armLoadText(ex, locale)}</dd>
               </dl>
               {exp?.how ? (
-                <ul>{Object.entries(exp.how).map(([k, v]) => (v ? <li key={k}>{String(v)}</li> : null))}</ul>
+                <ul>{Object.entries(exp.how).map(([k, v]) => (v ? <li key={k}>{L(String(v))}</li> : null))}</ul>
               ) : null}
               <p className="av2-sub">
                 {t(
@@ -696,7 +767,7 @@ export function ArmWhySheet(props: {
               </p>
               {exp?.progression ? (
                 <p>
-                  <strong>{t('Прогрессия:', 'Progression:')}</strong> {exp.progression}
+                  <strong>{t('Прогрессия:', 'Progression:')}</strong> {L(exp.progression)}
                 </p>
               ) : why?.progression ? (
                 <p>
@@ -715,7 +786,7 @@ export function ArmWhySheet(props: {
             <ul>
               {exp.substitutions.map((s: any, i: number) => (
                 <li key={i}>
-                  {s.when}: {(s.to || []).join(', ')}
+                  {L(String(s.when ?? ''))}: {(s.to || []).map((x: unknown) => L(String(x))).join(', ')}
                 </li>
               ))}
             </ul>
@@ -732,7 +803,7 @@ export function ArmWhySheet(props: {
               <strong>{t('Риски и безопасность', 'Risks & safety')}</strong>
               <ul>
                 {exp.risks.map((r: string, i: number) => (
-                  <li key={i}>{r}</li>
+                  <li key={i}>{L(r)}</li>
                 ))}
               </ul>
             </div>
@@ -744,7 +815,7 @@ export function ArmWhySheet(props: {
               )}
             </ArmNotice>
           )}
-          {qual ? <p className="av2-sub">{qual.rationale}</p> : null}
+          {qual ? <p className="av2-sub">{L(qual.rationale)}</p> : null}
         </div>
       ) : null}
       {tab === 'src' ? (
@@ -753,7 +824,7 @@ export function ArmWhySheet(props: {
             <ul>
               {sources.map((s: any, i: number) => (
                 <li key={i}>
-                  {s.label || s.title || t('Источник', 'Source')}
+                  {L(String(s.label || s.title || '')) || t('Источник', 'Source')}
                   {s.pmid ? ` · PMID ${s.pmid}` : ''}
                   {s.doi ? ` · DOI ${s.doi}` : ''}
                   {s.url ? ` · ${s.url}` : ''}
@@ -772,13 +843,13 @@ export function ArmWhySheet(props: {
           {evidenceLevels.length ? (
             <p className="av2-sub">
               {t('Уровни доказательности:', 'Evidence levels:')}{' '}
-              {locale === 'en'
-                ? evidenceLevels.map((ev) => evidenceLabel(ev, locale)).join(', ')
-                : evidenceLevels.join(', ')}
+              {locale === 'ru'
+                ? evidenceLevels.join(', ')
+                : evidenceLevels.map((ev) => evidenceLabel(ev, locale)).join(', ')}
             </p>
           ) : exp?.evidence ? (
             <p className="av2-sub">
-              {t('Уровень:', 'Level:')} {locale === 'en' ? evidenceLabel(exp.evidence, locale) : String(exp.evidence)}
+              {t('Уровень:', 'Level:')} {locale === 'ru' ? String(exp.evidence) : evidenceLabel(exp.evidence, locale)}
             </p>
           ) : null}
           {inputRefs.length ? (
@@ -804,8 +875,9 @@ export function ArmPlanViewerV2(props: {
   runtimeEnabled?: boolean;
 }) {
   const { plan } = props;
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
+  const L = (s: string) => armLDeep(s, locale);
   const weeks = plan.weeks || [];
   const planProgress = useMemo(() => armPlanProgress(plan, localIsoDate()), [plan]);
   const planStats = useMemo(() => armPlanStats(plan), [plan]);
@@ -932,7 +1004,7 @@ export function ArmPlanViewerV2(props: {
   const mdText = useMemo(() => {
     try {
       const md = buildArmCoachReportMd(plan);
-      const notesHeading = locale === 'en' ? 'Notes & video' : 'Заметки и видео';
+      const notesHeading = armPick(locale, 'Заметки и видео', 'Notes & video');
       return annotationLines.length
         ? `${md}\n## ${notesHeading}\n\n${annotationLines.map((l) => `- ${l}`).join('\n')}\n`
         : md;
@@ -1045,7 +1117,8 @@ export function ArmPlanViewerV2(props: {
           mdText,
           'text/markdown;charset=utf-8',
         );
-      setExportMsg(`${t('Экспорт:', 'Export:')} ${shareOutcomeLabel(out, locale)}.`);
+      const outcome = armPick(locale, shareOutcomeLabel(out, 'ru'), shareOutcomeLabel(out, 'en'));
+      setExportMsg(`${t('Экспорт:', 'Export:')} ${outcome}.`);
     } catch (e: any) {
       setExportMsg(t(`Ошибка экспорта: ${String(e?.message || e)}`, `Export error: ${String(e?.message || e)}`));
     }
@@ -1212,9 +1285,13 @@ export function ArmPlanViewerV2(props: {
       return;
     }
     const warn = res.warnings.length
-      ? locale === 'en'
-        ? ` (warnings: ${res.warnings.length}; details are shown in the Russian locale)`
-        : ` (${res.warnings.join('; ')})`
+      ? locale === 'ru'
+        ? ` (${res.warnings.join('; ')})`
+        : armPick(
+            locale,
+            ` (предупреждений: ${res.warnings.length}; детали показаны в русской локали)`,
+            ` (warnings: ${res.warnings.length}; details are shown in the Russian locale)`,
+          )
       : '';
     if (res.kind === 'variant' && res.variant) {
       const v = res.variant;
@@ -1263,21 +1340,30 @@ export function ArmPlanViewerV2(props: {
           );
         }
       }
-      // EN: предупреждения движка (res.warnings) — RU-строки, поэтому в EN сообщении только
-      // их количество с пометкой про русскую локаль; локальные заметки (notes imported/…) — как есть.
+      // RU: предупреждения движка (res.warnings) — как есть; EN/ES — только их количество
+      // с пометкой про русскую локаль; локальные заметки (notes imported/…) — уже переведены.
       const engineWarnCount = res.warnings.length;
       const localNotes = extraWarnings.slice(engineWarnCount);
-      const warnTextEn = [
-        engineWarnCount ? `warnings: ${engineWarnCount} (details are shown in the Russian locale)` : '',
-        ...localNotes,
-      ]
-        .filter(Boolean)
-        .join('; ');
+      const engineWarnText =
+        engineWarnCount === 0
+          ? ''
+          : armPick(
+              locale,
+              `предупреждений: ${engineWarnCount} (детали показаны в русской локали)`,
+              `warnings: ${engineWarnCount} (details are shown in the Russian locale)`,
+            );
+      const warnTextEn = [engineWarnText, ...localNotes].filter(Boolean).join('; ');
+      const warnBlock =
+        locale === 'ru'
+          ? extraWarnings.length
+            ? ` (${extraWarnings.join('; ')})`
+            : ''
+          : warnTextEn
+            ? ` (${warnTextEn})`
+            : '';
       const msg = t(
-        `План импортирован: ${res.plan.weeks.length} нед, снимок пересчитан${
-          extraWarnings.length ? ` (${extraWarnings.join('; ')})` : ''
-        }.`,
-        `Plan imported: ${res.plan.weeks.length} wk, snapshot recalculated${warnTextEn ? ` (${warnTextEn})` : ''}.`,
+        `План импортирован: ${res.plan.weeks.length} нед, снимок пересчитан${warnBlock}.`,
+        `Plan imported: ${res.plan.weeks.length} wk, snapshot recalculated${warnBlock}.`,
       );
       setImportMsg(msg);
       props.onToast?.(msg);
@@ -1297,11 +1383,11 @@ export function ArmPlanViewerV2(props: {
       <div className="av2-header">
         <div>
           <h2 className="av2-title">
-            {t('План', 'Plan')} · {weeks.length} {t('нед', 'wk')} · {armRu(ARM_DISC_RU, plan.discipline, '')}
+            {t('План', 'Plan')} · {weeks.length} {t('нед', 'wk')} · {armL(armRu(ARM_DISC_RU, plan.discipline, ''))}
           </h2>
           <p className="av2-sub">
-            {t('Цель:', 'Goal:')} {armRu(ARM_GOAL_RU, plan.goal)} · {t('уровень:', 'level:')}{' '}
-            {armRu(ARM_LEVEL_RU, plan.level)} · {t('стиль:', 'style:')} {armRu(ARM_TECH_RU, plan.technique)}
+            {t('Цель:', 'Goal:')} {armL(armRu(ARM_GOAL_RU, plan.goal))} · {t('уровень:', 'level:')}{' '}
+            {armL(armRu(ARM_LEVEL_RU, plan.level))} · {t('стиль:', 'style:')} {armL(armRu(ARM_TECH_RU, plan.technique))}
           </p>
         </div>
         <div className="av2-actions">
@@ -1347,16 +1433,24 @@ export function ArmPlanViewerV2(props: {
       {plan.validation && plan.validation.errors?.length ? (
         <ArmNotice tone="danger">
           {t('Проверка плана:', 'Plan check:')}{' '}
-          {locale === 'en'
-            ? `errors: ${plan.validation.errors.length} (details are shown in the Russian locale)`
-            : plan.validation.errors.join('; ')}
+          {locale === 'ru'
+            ? plan.validation.errors.join('; ')
+            : armPick(
+                locale,
+                `ошибки: ${plan.validation.errors.length} (детали показаны в русской локали)`,
+                `errors: ${plan.validation.errors.length} (details are shown in the Russian locale)`,
+              )}
         </ArmNotice>
       ) : null}
       {(plan.validation as any)?.warnings?.length ? (
         <ArmNotice tone="warn">
-          {locale === 'en' ? (
+          {locale !== 'ru' ? (
             <div>
-              {`Warnings: ${((plan.validation as any).warnings as string[]).length} (details are shown in the Russian locale)`}
+              {armPick(
+                locale,
+                `Предупреждения: ${((plan.validation as any).warnings as string[]).length} (детали показаны в русской локали)`,
+                `Warnings: ${((plan.validation as any).warnings as string[]).length} (details are shown in the Russian locale)`,
+              )}
             </div>
           ) : (
             <>
@@ -1380,9 +1474,13 @@ export function ArmPlanViewerV2(props: {
       ) : null}
       {Array.isArray((plan as any).safetyWarnings) && (plan as any).safetyWarnings.length ? (
         <ArmNotice tone="warn">
-          {locale === 'en' ? (
+          {locale !== 'ru' ? (
             <div>
-              {`Safety notes: ${((plan as any).safetyWarnings as string[]).length} (details are shown in the Russian locale)`}
+              {armPick(
+                locale,
+                `Замечания по безопасности: ${((plan as any).safetyWarnings as string[]).length} (детали показаны в русской локали)`,
+                `Safety notes: ${((plan as any).safetyWarnings as string[]).length} (details are shown in the Russian locale)`,
+              )}
             </div>
           ) : (
             <>
@@ -1414,10 +1512,10 @@ export function ArmPlanViewerV2(props: {
               {planProgress.status === 'active'
                 ? t(
                     `Идёт неделя ${planProgress.currentWeek} из ${planStats.weeks}${
-                      planProgress.weekPhase ? ` · ${armRu(ARM_PHASE_RU, planProgress.weekPhase)}` : ''
+                      planProgress.weekPhase ? ` · ${armL(armRu(ARM_PHASE_RU, planProgress.weekPhase))}` : ''
                     }`,
                     `Week ${planProgress.currentWeek} of ${planStats.weeks} in progress${
-                      planProgress.weekPhase ? ` · ${armRu(ARM_PHASE_RU, planProgress.weekPhase)}` : ''
+                      planProgress.weekPhase ? ` · ${armL(armRu(ARM_PHASE_RU, planProgress.weekPhase))}` : ''
                     }`,
                   )
                 : planProgress.status === 'before' && planProgress.daysUntilStart != null
@@ -1442,7 +1540,7 @@ export function ArmPlanViewerV2(props: {
                 onClick={() => setScoreOpen((o) => !o)}
               >
                 {t('Качество плана:', 'Plan quality:')} <strong>{planScore.score}/100</strong> ·{' '}
-                {armRu(ARM_SCORE_BAND_RU, planScore.band)}
+                {armL(armRu(ARM_SCORE_BAND_RU, planScore.band))}
                 {scoreOpen ? ' ▲' : ' ▼'}
               </button>
             ) : null}
@@ -1469,51 +1567,53 @@ export function ArmPlanViewerV2(props: {
               style={{ marginTop: 8 }}
             >
               <div className="av2-row av2-row-between">
-                <strong>{locale === 'en' ? painFeedback.titleEn : painFeedback.titleRu}</strong>
+                <strong>{armPick(locale, painFeedback.titleRu, painFeedback.titleEn)}</strong>
                 <ArmBadge tone={painFeedback.severity === 'stop' ? 'danger' : 'warn'}>
-                  {painFeedback.severity === 'stop'
-                    ? locale === 'en'
-                      ? 'stop, see a doctor'
-                      : 'стоп, к врачу'
-                    : locale === 'en'
-                      ? 'action needed'
-                      : 'нужно действие'}
+                  {armPick(
+                    locale,
+                    painFeedback.severity === 'stop' ? 'стоп, к врачу' : 'нужно действие',
+                    painFeedback.severity === 'stop' ? 'stop, see a doctor' : 'action needed',
+                  )}
                 </ArmBadge>
               </div>
-              <p className="av2-sub">{locale === 'en' ? painFeedback.bodyEn : painFeedback.bodyRu}</p>
+              <p className="av2-sub">{armPick(locale, painFeedback.bodyRu, painFeedback.bodyEn)}</p>
               <ul className="av2-hint" style={{ margin: '4px 0 0 16px' }}>
-                {(locale === 'en' ? painFeedback.whyLinesEn : painFeedback.whyLinesRu).slice(0, 3).map((line, i) => (
-                  <li key={i}>{line}</li>
-                ))}
+                {armPick(locale, painFeedback.whyLinesRu, painFeedback.whyLinesEn)
+                  .slice(0, 3)
+                  .map((line, i) => (
+                    <li key={i}>{line}</li>
+                  ))}
               </ul>
               <details className="av2-hint">
-                <summary>{locale === 'en' ? 'Sources' : 'Источники'}</summary>
+                <summary>{armPick(locale, 'Источники', 'Sources')}</summary>
                 <ul style={{ margin: '4px 0 0 16px' }}>
                   {painFeedback.sources.map((s, i) => (
-                    <li key={i}>{s}</li>
+                    <li key={i}>{armLDeep(s, locale)}</li>
                   ))}
                 </ul>
               </details>
               {painDecisionLatest ? (
                 <div className="av2-hint" data-arm="v2-pain-decision-saved">
-                  {locale === 'en' ? 'Saved decision: ' : 'Сохранённое решение: '}
+                  {armPick(locale, 'Сохранённое решение: ', 'Saved decision: ')}
                   {painFeedback.severity === 'stop' && painDecisionLatest.action === 'decline'
-                    ? locale === 'en'
-                      ? 'Understood, see a doctor'
-                      : 'Понятно, к врачу'
-                    : armPainDecisionLabel(painDecisionLatest.action, locale)}
+                    ? armPick(locale, 'Понятно, к врачу', 'Understood, see a doctor')
+                    : armPick(
+                        locale,
+                        armPainDecisionLabel(painDecisionLatest.action, 'ru'),
+                        armPainDecisionLabel(painDecisionLatest.action, 'en'),
+                      )}
                   {painPrompt
-                    ? locale === 'en'
-                      ? ' (change in the weekly check-in).'
-                      : ' (изменить — в недельном чек-ине).'
+                    ? armPick(locale, ' (изменить — в недельном чек-ине).', ' (change in the weekly check-in).')
                     : '.'}
                 </div>
               ) : null}
               {painPrompt ? (
                 <div className="av2-hint">
-                  {locale === 'en'
-                    ? 'Accept or decline in the weekly check-in card (Pro → Data) — the choice is saved.'
-                    : 'Примите или отклоните в карточке недельного чек-ина (Про → Данные) — выбор сохраняется.'}
+                  {armPick(
+                    locale,
+                    'Примите или отклоните в карточке недельного чек-ина (Про → Данные) — выбор сохраняется.',
+                    'Accept or decline in the weekly check-in card (Pro → Data) — the choice is saved.',
+                  )}
                 </div>
               ) : null}
             </div>
@@ -1608,7 +1708,7 @@ export function ArmPlanViewerV2(props: {
                 ? t('делод', 'deload')
                 : w.phase === 'peaking'
                   ? t('пик', 'peak')
-                  : armRu(ARM_PHASE_RU, w.phase)}
+                  : armL(armRu(ARM_PHASE_RU, w.phase))}
             </span>
           </button>
         ))}
@@ -1622,7 +1722,7 @@ export function ArmPlanViewerV2(props: {
                 <strong>
                   {t('Неделя', 'Week')} {wk.week}
                 </strong>{' '}
-                · {armRu(ARM_PHASE_RU, wk.phase)} · {allWeekSets(plan, Number(wk.week))} {t('сетов', 'sets')}
+                · {armL(armRu(ARM_PHASE_RU, wk.phase))} · {allWeekSets(plan, Number(wk.week))} {t('сетов', 'sets')}
                 {wk.deload ? ` · ${t('разгрузочная', 'deload week')}` : ''}
               </div>
               <button
@@ -1639,7 +1739,7 @@ export function ArmPlanViewerV2(props: {
                 {t('Почему эта неделя?', 'Why this week?')}
               </button>
             </div>
-            {wk.note ? <p className="av2-sub">{wk.note}</p> : null}
+            {wk.note ? <p className="av2-sub">{L(wk.note)}</p> : null}
           </div>
           <div className="av2-card av2-card-tight av2-calendar" data-arm="v2-week-calendar">
             <div className="av2-row av2-row-between" style={{ marginBottom: 8 }}>
@@ -1705,7 +1805,7 @@ export function ArmPlanViewerV2(props: {
                           }}
                           onDragEnd={() => setDragSessionIdx(null)}
                         >
-                          <span>{armSessionLabelRu(sess.sessionTag)}</span>
+                          <span>{armL(armSessionLabelRu(sess.sessionTag))}</span>
                           <span className="av2-row" style={{ gap: 4 }}>
                             <button
                               type="button"
@@ -1740,8 +1840,8 @@ export function ArmPlanViewerV2(props: {
             </div>
           </div>
           {(wk.sessions || []).map((sess, sIdx) => {
-            const sessLabel = armSessionLabelRu(sess.sessionTag);
-            const sessChar = armCharacterRu(sess.character);
+            const sessLabel = armL(armSessionLabelRu(sess.sessionTag));
+            const sessChar = armL(armCharacterRu(sess.character));
             const showChar = !!sessChar && !sessLabel.toLowerCase().includes(sessChar.toLowerCase());
             return (
               <div key={sIdx} className="av2-session">
@@ -1781,16 +1881,19 @@ export function ArmPlanViewerV2(props: {
                     </button>
                   </div>
                 </div>
-                {sess.note ? <p className="av2-sub">{sess.note}</p> : null}
+                {sess.note ? <p className="av2-sub">{L(sess.note)}</p> : null}
                 {(sess.exercises || []).map((ex, eIdx) => (
                   <div key={`${ex.exerciseId || ex.name}-${eIdx}`} className="av2-ex">
                     <div className="av2-ex-head">
-                      <span className="av2-ex-name">{ex.name}</span>
+                      <span className="av2-ex-name">{armLocalize(locale, ex.name)}</span>
                       <div className="av2-row">
                         <button
                           type="button"
                           className="av2-btn av2-btn-ghost"
-                          aria-label={t(`Заменить: ${ex.name}`, `Swap: ${ex.name}`)}
+                          aria-label={t(
+                            `Заменить: ${armLocalize(locale, ex.name)}`,
+                            `Swap: ${armLocalize(locale, ex.name)}`,
+                          )}
                           onClick={() =>
                             setSwapTarget({
                               mode: 'swap',
@@ -1806,14 +1909,20 @@ export function ArmPlanViewerV2(props: {
                         <button
                           type="button"
                           className="av2-why-btn"
-                          aria-label={t(`Почему это упражнение: ${ex.name}`, `Why this exercise: ${ex.name}`)}
+                          aria-label={t(
+                            `Почему это упражнение: ${armLocalize(locale, ex.name)}`,
+                            `Why this exercise: ${armLocalize(locale, ex.name)}`,
+                          )}
                           onClick={() =>
                             setWhyTarget({
                               scope: 'exercise',
                               week: Number(wk.week),
                               sessionIdx: sIdx,
                               ex,
-                              title: t(`Почему: ${ex.name}`, `Why: ${ex.name}`),
+                              title: t(
+                                `Почему: ${armLocalize(locale, ex.name)}`,
+                                `Why: ${armLocalize(locale, ex.name)}`,
+                              ),
                             })
                           }
                         >
@@ -1826,7 +1935,7 @@ export function ArmPlanViewerV2(props: {
                         {ex.sets}×{ex.repsRange?.[0]}–{ex.repsRange?.[1]}
                       </span>
                       <span>RIR {ex.rir}</span>
-                      <span>{armExerciseLoadText(ex)}</span>
+                      <span>{armLoadText(ex, locale)}</span>
                       {ex.restSeconds ? (
                         <span>
                           {t('отдых', 'rest')} {ex.restSeconds} {t('с', 's')}
@@ -1834,7 +1943,9 @@ export function ArmPlanViewerV2(props: {
                       ) : null}
                       <span>{muscleLabel(ex.muscle, locale)}</span>
                       {ex.role === 'primary' ? <ArmBadge tone="info">{t('основное', 'primary')}</ArmBadge> : null}
-                      {ex.role && ex.role !== 'primary' ? <ArmBadge>{armRu(ARM_ROLE_RU, ex.role)}</ArmBadge> : null}
+                      {ex.role && ex.role !== 'primary' ? (
+                        <ArmBadge>{armL(armRu(ARM_ROLE_RU, ex.role))}</ArmBadge>
+                      ) : null}
                       {ex.isTable ? <ArmBadge>{t('стол', 'table')}</ArmBadge> : null}
                     </div>
                   </div>
@@ -1980,7 +2091,7 @@ export function ArmPlanViewerV2(props: {
               <>
                 <ul className="av2-sub">
                   {closedLoop.summary.map((l, i) => (
-                    <li key={i}>{l}</li>
+                    <li key={i}>{L(l)}</li>
                   ))}
                 </ul>
                 {closedMsg ? <ArmNotice>{closedMsg}</ArmNotice> : null}
@@ -2040,7 +2151,7 @@ export function ArmPlanViewerV2(props: {
           {(wk?.sessions || []).map((sess, sIdx) => (
             <div key={sIdx} className="av2-session">
               <div className="av2-row av2-row-between" style={{ marginBottom: 6 }}>
-                <strong>{armSessionLabelRu(sess.sessionTag)}</strong>
+                <strong>{armL(armSessionLabelRu(sess.sessionTag))}</strong>
                 <button type="button" className="av2-btn" onClick={() => setSwapTarget({ mode: 'add', sIdx })}>
                   + {t('Добавить упражнение', 'Add exercise')}
                 </button>
@@ -2049,6 +2160,7 @@ export function ArmPlanViewerV2(props: {
                 const delKey = `${wk!.week}-${sIdx}-${eIdx}`;
                 const dragKey = `${sIdx}:${eIdx}`;
                 const ws0 = ex.workSets?.[0];
+                const exNm = armLocalize(locale, ex.name);
                 return (
                   <div
                     key={`${ex.exerciseId || ex.name}-${eIdx}`}
@@ -2098,13 +2210,13 @@ export function ArmPlanViewerV2(props: {
                     style={{ padding: '10px 0', borderTop: '1px solid var(--av2-line)', gap: 8 }}
                   >
                     <div className="av2-row av2-row-between">
-                      <span className="av2-ex-name">{ex.name}</span>
+                      <span className="av2-ex-name">{exNm}</span>
                       <div className="av2-row">
                         <button
                           type="button"
                           className="av2-btn av2-btn-ghost"
                           disabled={eIdx === 0}
-                          aria-label={t(`Выше: ${ex.name}`, `Move up: ${ex.name}`)}
+                          aria-label={t(`Выше: ${exNm}`, `Move up: ${exNm}`)}
                           onClick={() => commitPlanEdit(reorderExercise(plan, Number(wk!.week), sIdx, eIdx, -1))}
                         >
                           ↑
@@ -2113,7 +2225,7 @@ export function ArmPlanViewerV2(props: {
                           type="button"
                           className="av2-btn av2-btn-ghost"
                           disabled={eIdx >= (sess.exercises?.length || 1) - 1}
-                          aria-label={t(`Ниже: ${ex.name}`, `Move down: ${ex.name}`)}
+                          aria-label={t(`Ниже: ${exNm}`, `Move down: ${exNm}`)}
                           onClick={() => commitPlanEdit(reorderExercise(plan, Number(wk!.week), sIdx, eIdx, 1))}
                         >
                           ↓
@@ -2121,7 +2233,7 @@ export function ArmPlanViewerV2(props: {
                         <button
                           type="button"
                           className="av2-btn"
-                          aria-label={t(`Заменить: ${ex.name}`, `Swap: ${ex.name}`)}
+                          aria-label={t(`Заменить: ${exNm}`, `Swap: ${exNm}`)}
                           onClick={() =>
                             setSwapTarget({
                               mode: 'swap',
@@ -2150,7 +2262,7 @@ export function ArmPlanViewerV2(props: {
                             type="button"
                             className="av2-btn av2-btn-ghost"
                             disabled={(sess.exercises?.length || 0) <= 1}
-                            aria-label={t(`Удалить: ${ex.name}`, `Delete: ${ex.name}`)}
+                            aria-label={t(`Удалить: ${exNm}`, `Delete: ${exNm}`)}
                             onClick={() => setConfirmDelEx(delKey)}
                           >
                             ✕
@@ -2165,7 +2277,7 @@ export function ArmPlanViewerV2(props: {
                         onClick={() =>
                           commitPlanEdit(adjustExerciseSets(plan, Number(wk!.week), sIdx, eIdx, -1, propagateAll))
                         }
-                        aria-label={t(`Уменьшить сеты: ${ex.name}`, `Decrease sets: ${ex.name}`)}
+                        aria-label={t(`Уменьшить сеты: ${exNm}`, `Decrease sets: ${exNm}`)}
                       >
                         −
                       </button>
@@ -2178,14 +2290,14 @@ export function ArmPlanViewerV2(props: {
                         onClick={() =>
                           commitPlanEdit(adjustExerciseSets(plan, Number(wk!.week), sIdx, eIdx, +1, propagateAll))
                         }
-                        aria-label={t(`Увеличить сеты: ${ex.name}`, `Increase sets: ${ex.name}`)}
+                        aria-label={t(`Увеличить сеты: ${exNm}`, `Increase sets: ${exNm}`)}
                       >
                         +
                       </button>
                       <button
                         type="button"
                         className="av2-btn"
-                        aria-label={t(`Вес -2.5: ${ex.name}`, `Weight -2.5: ${ex.name}`)}
+                        aria-label={t(`Вес -2.5: ${exNm}`, `Weight -2.5: ${exNm}`)}
                         onClick={() =>
                           commitPlanEdit(
                             applyExercisePatch(plan, Number(wk!.week), sIdx, eIdx, propagateAll, (item) => {
@@ -2203,7 +2315,7 @@ export function ArmPlanViewerV2(props: {
                       <button
                         type="button"
                         className="av2-btn"
-                        aria-label={t(`Вес +2.5: ${ex.name}`, `Weight +2.5: ${ex.name}`)}
+                        aria-label={t(`Вес +2.5: ${exNm}`, `Weight +2.5: ${exNm}`)}
                         onClick={() =>
                           commitPlanEdit(
                             applyExercisePatch(plan, Number(wk!.week), sIdx, eIdx, propagateAll, (item) => {
@@ -2220,7 +2332,7 @@ export function ArmPlanViewerV2(props: {
                       <button
                         type="button"
                         className="av2-btn"
-                        aria-label={t(`Повторы: ${ex.name}`, `Reps: ${ex.name}`)}
+                        aria-label={t(`Повторы: ${exNm}`, `Reps: ${exNm}`)}
                         onClick={() =>
                           commitPlanEdit(
                             applyExercisePatch(plan, Number(wk!.week), sIdx, eIdx, propagateAll, (item) => {
@@ -2237,7 +2349,7 @@ export function ArmPlanViewerV2(props: {
                       <button
                         type="button"
                         className="av2-btn"
-                        aria-label={t(`RIR: ${ex.name}`, `RIR: ${ex.name}`)}
+                        aria-label={t(`RIR: ${exNm}`, `RIR: ${exNm}`)}
                         onClick={() =>
                           commitPlanEdit(
                             applyExercisePatch(plan, Number(wk!.week), sIdx, eIdx, propagateAll, (item) => {
@@ -2253,7 +2365,7 @@ export function ArmPlanViewerV2(props: {
                       <button
                         type="button"
                         className="av2-btn"
-                        aria-label={t(`Отдых: ${ex.name}`, `Rest: ${ex.name}`)}
+                        aria-label={t(`Отдых: ${exNm}`, `Rest: ${exNm}`)}
                         onClick={() =>
                           commitPlanEdit(
                             applyExercisePatch(plan, Number(wk!.week), sIdx, eIdx, propagateAll, (item) => {
@@ -2396,7 +2508,8 @@ export function ArmPlanViewerV2(props: {
         <div className="av2-stack">
           {exportBlocked ? (
             <ArmNotice tone="danger">
-              {t('Экспорт заблокирован:', 'Export blocked:')} {exportBlockReasons.join('; ')}
+              {t('Экспорт заблокирован:', 'Export blocked:')}{' '}
+              {locale === 'ru' ? exportBlockReasons.join('; ') : armLDeep(exportBlockReasons, locale).join('; ')}
             </ArmNotice>
           ) : null}
           <div className="av2-row">
@@ -2422,7 +2535,9 @@ export function ArmPlanViewerV2(props: {
               </button>
             ))}
           </div>
-          {exportMsg ? <ArmNotice tone={/ошибк|error/i.test(exportMsg) ? 'warn' : 'ok'}>{exportMsg}</ArmNotice> : null}
+          {exportMsg ? (
+            <ArmNotice tone={/ошибк|error|no se pudo|falló/i.test(exportMsg) ? 'warn' : 'ok'}>{exportMsg}</ArmNotice>
+          ) : null}
           <div className="av2-row">
             {(
               [
@@ -2492,7 +2607,9 @@ export function ArmPlanViewerV2(props: {
               ) : null}
             </div>
             {importMsg ? (
-              <ArmNotice tone={/Ошибка|не удалось|error|failed|could not/i.test(importMsg) ? 'warn' : 'ok'}>
+              <ArmNotice
+                tone={/Ошибка|не удалось|error|failed|could not|no se pudo|inválid/i.test(importMsg) ? 'warn' : 'ok'}
+              >
                 {importMsg}
               </ArmNotice>
             ) : null}
@@ -2520,12 +2637,14 @@ export function ArmPlanViewerV2(props: {
           if (!swapTarget || !wk) return;
           if (swapTarget.mode === 'add') {
             commitPlanEdit(addExerciseToSession(plan, Number(wk.week), swapTarget.sIdx, ex));
-            props.onToast?.(t(`Добавлено: ${ex.name}`, `Added: ${ex.name}`));
+            props.onToast?.(t(`Добавлено: ${armLocalize(locale, ex.name)}`, `Added: ${armLocalize(locale, ex.name)}`));
           } else if (swapTarget.eIdx != null) {
             commitPlanEdit(
               swapExerciseInPlan(plan, Number(wk.week), swapTarget.sIdx, swapTarget.eIdx, ex, propagateAll),
             );
-            props.onToast?.(t(`Заменено на: ${ex.name}`, `Swapped to: ${ex.name}`));
+            props.onToast?.(
+              t(`Заменено на: ${armLocalize(locale, ex.name)}`, `Swapped to: ${armLocalize(locale, ex.name)}`),
+            );
           }
         }}
         onClose={() => setSwapTarget(null)}

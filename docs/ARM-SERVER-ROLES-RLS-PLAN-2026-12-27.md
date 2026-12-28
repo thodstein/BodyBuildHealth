@@ -101,6 +101,49 @@
 - Локально — как раньше: обмен планами/бэкапами/отчётами и локальный состав клуба офлайн.
 - С подключённым облачным токеном — настоящий клуб на сервере: участники, роли, приглашения по
   коду, управление составом; плюс оценки программ сообщества (реальные агрегаты).
-- Дополнительные языки сверх RU/EN остаются отдельной задачей: для них сначала нужна полная EN
-  локализация оставшихся RU-экранов и движковых пояснений. См. также
-  `docs/ARM-PLANNER-TOP-TIER-ROADMAP-2026-12-26.md` (§P2-5) и отчёт волны 28.12.2026.
+- Языки ARM-модуля: RU / EN / ES (третий язык — испанский, волна 28.12.2026 вечер, `src/data/arm-i18n*`):
+  глобальный `Locale` приложения остаётся `'ru' | 'en'`, ARM-язык хранится в `he_arm_lang_v1` (по умолчанию
+  следует глобальному). См. «Волна 2» ниже, `docs/ARM-TOP-TIER-WAVE-2026-12-28-EVENING.md` и
+  `docs/ARM-PLANNER-TOP-TIER-ROADMAP-2026-12-26.md` (§P2-5).
+
+## 5. Волна 2 (28.12.2026, вечер): серверный контур v2 — применён live
+
+Миграция `supabase/migrations/20261228_arm_club_server_v2.sql` (additive/идемпотентна; тот же блок
+дописан в конец `supabase/bootstrap.sql`) **применена к живому проекту** `dbdavxlgbextipxpdibk`
+(повторное применение — exit 0), версия в `supabase_migrations.schema_migrations` — `20261228`
+(две миграции одной даты: v1 и v2; порядок применения — v1 → v2).
+
+- `arm_club_members_list()` возвращает `is_self boolean`, `caller_role text` (в конце списка колонок;
+  старые колонки не сдвинуты); `caller_role` — роль вызывающего **в клубе этой строки**, UI считает
+  `isOwner`/`canManageRow` по каждому клубу отдельно (owner в клубе A + athlete в B → на строках B
+  owner-кнопок нет); на своей строке нет смены роли/удаления, есть переименование себя и «Выйти».
+- `arm_club_invites_list()` — активные (неиспользованные и неистёкшие) инвайты клубов, где вызывающий
+  owner/coach: `club_id, code, role, created_at, expires_at`; токены не возвращаются; не-owner/coach —
+  пустой список. UI: секция «Активные приглашения» (код, роль, срок; «Отозвать» — owner/coach клуба
+  приглашения); создание инвайта — owner (любая роль) и coach (только `athlete/viewer`), как в SQL.
+- `arm_club_accept_invite(p_code, p_display_name default '')` — имя при принятии (trim, 1..40, без
+  управляющих символов; пустое — без имени; старый вызов с 1 аргументом совместим);
+  `arm_club_set_display_name(p_display_name)` — переименовать себя во всех своих клубах
+  (`invalid_display_name`); `arm_club_invite_revoke` разрешён также coach своего клуба.
+- `arm_program_rate`: allowlist `program_id` `^[a-z0-9][a-z0-9_-]{2,47}$` (`invalid_program_id`),
+  анти-сибил лимит — не более 20 НОВЫХ оценок в час и 100 в сутки на `member_token` (таблица событий
+  `arm_rating_events` под RLS без политик/грантов; переоценка лимит не расходует; превышение —
+  `rate_limited`). Гонка check-then-insert закрыта транзакционными advisory-lock'ами
+  `pg_advisory_xact_lock(hashtext('arm_rate_member:' || token))` → `…'arm_rate_program:' || program_id`
+  (порядок member→program, до любых select/delete/insert). Сохранены потолок 500 оценок/программа,
+  `votes/avg` без токенов, запрет `__proto__`/`constructor`/`prototype`, `stars` 1..5. Строгий CHECK
+  `arm_program_ratings.program_id` пересоздаётся как `NOT VALID` (legacy-строки v1 не ломают миграцию,
+  новые insert/update проверяются).
+- UI: даты `joinedAt/expiresAt` форматируются локально (RU `ДД.ММ.ГГГГ`, EN/ES ISO; невалидная — как
+  есть); новые коды ошибок локализованы (RU/EN/ES через ARM-словари).
+- **Живая проверка:** 73 проверки PASS (v2-колонки/`caller_role`, инвайты только owner/coach без
+  токенов, accept с именем/без, set_display_name + валидация, запрет чужого переименования, 20 новых
+  оценок ok → 21-я `rate_limited`, переоценка ok, `invalid_program_id`/`invalid stars`, v1-регресс,
+  запрет прямого select `arm_rating_events`); тестовые строки удалены (0/0/0/0).
+- **После ревью (29.12.2026):** обновлённая миграция пере-применена live (exit 0); проверено:
+  advisory-lock'и в теле `arm_program_rate`, `arm_program_ratings_program_id_check.convalidated=false`,
+  миграция `20261228` на месте, таблицы пусты (0/0/0/0); живой гонко-тест — 30 параллельных
+  `arm_program_rate` одним токеном: ровно **20 accepted / 10 `rate_limited`**, строки удалены.
+- Ограничения (честно): аутентификации пользователей нет — личность по sync-токену; суточное окно
+  100 оценок проверено статически/юнит-тестом (live проверено часовое 20/час, в т.ч. гонкой, и
+  переоценка); потолок 500/программа live не гонялся (защищён advisory-lock'ом program).

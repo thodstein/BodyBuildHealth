@@ -9,7 +9,7 @@ import { getArmFeatureFlags } from '../../../engines/arm/arm-feature-flags';
 import { recommendArmPrograms } from '../../../engines/arm/arm-compat';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
 import { ArmBadge, ArmEmptyState, ArmNotice, armScrollTop } from './arm-ui-states';
-import { useLocale } from '../../../data/interactions-labels';
+import { armLocalize, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
 import { ruCount } from '../../../engines/ru-plural';
 import {
   armProgramRatingFor,
@@ -82,31 +82,31 @@ export interface ArmLibraryProfile {
   bench?: Record<string, number>;
 }
 
-export function compatReasonRu(reason: string, locale: 'ru' | 'en' = 'ru'): string {
+export function compatReasonRu(reason: string, locale: ArmLang = 'ru'): string {
   const raw = String(reason || '');
-  const en = locale === 'en';
+  const L = (ru: string, en: string) => armLocalize(locale, ru, en);
   const mEq = /^оборудование\s+(.+)$/.exec(raw);
-  if (mEq) return `${en ? 'equipment' : 'оборудование'}: ${armRu(ARM_EQUIP_PROFILE_RU, mEq[1])}`;
+  if (mEq) return `${L('оборудование', 'equipment')}: ${armRu(ARM_EQUIP_PROFILE_RU, mEq[1])}`;
   const mLevel = /^уровень\s+(.+)$/.exec(raw);
-  if (mLevel) return `${en ? 'level' : 'уровень'}: ${levelLabel(mLevel[1], locale)}`;
+  if (mLevel) return `${L('уровень', 'level')}: ${levelLabel(mLevel[1], locale)}`;
   const mGoal = /^цель\s+(.+)$/.exec(raw);
-  if (mGoal) return `${en ? 'goal' : 'цель'}: ${armRu(ARM_GOAL_RU, mGoal[1])}`;
+  if (mGoal) return `${L('цель', 'goal')}: ${armRu(ARM_GOAL_RU, mGoal[1])}`;
   const mTech = /^стиль\s+(.+)$/.exec(raw);
   if (mTech)
-    return `${en ? 'style' : 'стиль'}: ${
-      en
-        ? armRu(ARM_TECH_RU, mTech[1])
-        : armRu({ balanced: 'Универсальный', hook: 'Крюк', toproll: 'Верх', press: 'Пресс' }, mTech[1])
+    return `${L('стиль', 'style')}: ${
+      locale === 'ru'
+        ? armRu({ balanced: 'Универсальный', hook: 'Крюк', toproll: 'Верх', press: 'Пресс' }, mTech[1])
+        : armRu(ARM_TECH_RU, mTech[1])
     }`;
   const mDisc = /^дисциплина\s+(.+)$/.exec(raw);
-  if (mDisc) return `${en ? 'discipline' : 'дисциплина'}: ${armRu(ARM_DISC_RU, mDisc[1])}`;
-  if (en) {
+  if (mDisc) return `${L('дисциплина', 'discipline')}: ${armRu(ARM_DISC_RU, mDisc[1])}`;
+  if (locale !== 'ru') {
     const mWeeks = /^длина\s+(\d+)\s+нед$/.exec(raw);
-    if (mWeeks) return `length: ${mWeeks[1]} weeks`;
+    if (mWeeks) return `${L('длина', 'length')}: ${mWeeks[1]} ${L('нед', 'weeks')}`;
     const mDays = /^(\d+)\s+дн\/нед$/.exec(raw);
-    if (mDays) return `${mDays[1]} days/week`;
-    if (raw === 'возврат/травмы учтены') return 'return-to-load/injuries considered';
-    if (raw === 'женский') return 'female';
+    if (mDays) return `${mDays[1]} ${L('дн/нед', 'days/week')}`;
+    if (raw === 'возврат/травмы учтены') return L('возврат/травмы учтены', 'return-to-load/injuries considered');
+    if (raw === 'женский') return L('женский', 'female');
   }
   return raw;
 }
@@ -138,9 +138,9 @@ function writeList(key: string, ids: string[]) {
   }
 }
 
-function levelLabel(l: string, locale: 'ru' | 'en' = 'ru'): string {
-  if (locale === 'en') {
-    return l === 'beginner'
+function levelLabel(l: string, locale: ArmLang = 'ru'): string {
+  const en =
+    l === 'beginner'
       ? 'beginner'
       : l === 'intermediate'
         ? 'intermediate'
@@ -149,30 +149,49 @@ function levelLabel(l: string, locale: 'ru' | 'en' = 'ru'): string {
           : l === 'enhanced'
             ? 'enhanced'
             : l;
-  }
-  return l === 'beginner'
-    ? 'новичок'
-    : l === 'intermediate'
-      ? 'средний'
-      : l === 'advanced'
-        ? 'продвинутый'
-        : l === 'enhanced'
-          ? 'на курсе'
-          : l;
+  const ru =
+    l === 'beginner'
+      ? 'новичок'
+      : l === 'intermediate'
+        ? 'средний'
+        : l === 'advanced'
+          ? 'продвинутый'
+          : l === 'enhanced'
+            ? 'на курсе'
+            : l;
+  return armLocalize(locale, ru, en);
 }
 
 const MUSCLE_TOKEN_RE = new RegExp(`\\b(${Object.keys(ARM_MUSCLE_RU).join('|')})\\b`, 'g');
 
-/** Мягко переводит служебные enum-токены в сообщениях diff/warning в человекочитаемые подписи. */
-export function humanizeArmText(text: unknown, locale: 'ru' | 'en' = 'ru'): string {
+/** Мягко переводит служебные enum-токены в сообщениях diff/warning в человекочитаемые подписи (RU/EN/ES). */
+export function humanizeArmText(text: unknown, locale: ArmLang = 'ru'): string {
   const raw = String(text ?? '');
   if (locale === 'en') {
     return armLocalizeReadyMessageEn(raw).replace(MUSCLE_TOKEN_RE, (m) => ARM_MUSCLE_EN[m] || m);
   }
+  if (locale === 'es') {
+    const enOut = humanizeArmText(raw, 'en');
+    // ES-перевод исходной строки (если есть в словаре ARM) + замены токенов на ES-подписи.
+    const base = armLocalize('es', raw, enOut);
+    if (base === enOut) return base; // словарного ES-перевода нет — честный EN-fallback без сырых токенов
+    return base
+      .replace(/wrist_ext\b/g, armLocalize('es', 'wrist_extensors', 'wrist extensors'))
+      .replace(MUSCLE_TOKEN_RE, (m) => armRu(ARM_MUSCLE_RU, m))
+      .replace(/\b(beginner|intermediate|advanced|enhanced)\b/g, (m) => levelLabel(m, 'es'))
+      .replace(/\b(full_gym|home_minimal|travel)\b/g, (m) => armRu(ARM_EQUIP_PROFILE_RU, m))
+      .replace(/\b(armwrestling|armlifting|hybrid)\b/g, (m) => armRu(ARM_DISC_RU, m))
+      .replace(/\b(strength|peaking|hypertrophy|endurance|maintenance)\b/g, (m) => armRu(ARM_GOAL_RU, m))
+      .replace(/\b(balanced|hook|toproll|press)\b/g, (m) => armRu(ARM_TECH_RU, m))
+      .replace(
+        /\b(official_rules|evidence|practice|project_method|faithful|catalog|finalizer|coach|manual|imported)\b/g,
+        (m) => armRu(ARM_PROVENANCE_RU, m),
+      );
+  }
   return raw
     .replace(/wrist_ext\b/g, 'wrist_extensors')
     .replace(MUSCLE_TOKEN_RE, (m) => ARM_MUSCLE_RU[m] || m)
-    .replace(/\b(beginner|intermediate|advanced|enhanced)\b/g, (m) => levelLabel(m, locale))
+    .replace(/\b(beginner|intermediate|advanced|enhanced)\b/g, (m) => levelLabel(m, 'ru'))
     .replace(/\b(full_gym|home_minimal|travel)\b/g, (m) => armRu(ARM_EQUIP_PROFILE_RU, m))
     .replace(/\b(armwrestling|armlifting|hybrid)\b/g, (m) => armRu(ARM_DISC_RU, m))
     .replace(/\b(strength|peaking|hypertrophy|endurance|maintenance)\b/g, (m) => armRu(ARM_GOAL_RU, m))
@@ -183,10 +202,9 @@ export function humanizeArmText(text: unknown, locale: 'ru' | 'en' = 'ru'): stri
     );
 }
 
-/** RU/EN текст ошибки community-оценки по коду (без выдуманных оценок при офлайне). */
-function armProgramRatingErrorText(code: ArmClubServerErrorCode | undefined, locale: 'ru' | 'en'): string {
-  const en = locale === 'en';
-  const t = (ru: string, enText: string) => (en ? enText : ru);
+/** RU/EN/ES текст ошибки community-оценки по коду (без выдуманных оценок при офлайне). */
+function armProgramRatingErrorText(code: ArmClubServerErrorCode | undefined, locale: ArmLang): string {
+  const t = (ru: string, enText: string) => armLocalize(locale, ru, enText);
   switch (code) {
     case 'no_token':
       return t(
@@ -196,6 +214,13 @@ function armProgramRatingErrorText(code: ArmClubServerErrorCode | undefined, loc
     case 'invalid_stars':
     case 'invalid_program':
       return t('Некорректная оценка.', 'Invalid rating.');
+    case 'invalid_program_id':
+      return t('Некорректный ID программы.', 'Invalid program ID.');
+    case 'rate_limited':
+      return t(
+        'Слишком много новых оценок: попробуйте позже (лимит 20 в час / 100 в сутки).',
+        'Too many new ratings: try again later (limit 20/hour / 100/day).',
+      );
     case 'invalid_token':
       return t('Токен синхронизации недействителен.', 'Sync token is invalid.');
     case 'network':
@@ -222,16 +247,18 @@ export function ArmProgramRatingBlock(props: {
   error?: string | null;
   onRate?: (programId: string, stars: number) => void;
 }) {
-  const locale = useLocale();
-  const t = (ru: string, enText: string) => (locale === 'en' ? enText : ru);
+  const lang = useArmLang();
+  const t = (ru: string, enText: string) => armPick(lang, ru, enText);
   const votes = Number.isFinite(props.votes) ? Math.max(0, Math.trunc(props.votes)) : 0;
   const avg = Number.isFinite(props.avg) ? Math.min(5, Math.max(0, props.avg)) : 0;
+  const votesRu = ruCount(votes, ['оценка', 'оценки', 'оценок']);
+  const votesEn = `${votes} ${votes === 1 ? 'rating' : 'ratings'}`;
+  const votesEs = `${votes} ${votes === 1 ? 'valoración' : 'valoraciones'}`;
   const summary =
     votes > 0
-      ? t(
-          `★ ${avg.toFixed(1)} · ${ruCount(votes, ['оценка', 'оценки', 'оценок'])}`,
-          `★ ${avg.toFixed(1)} · ${votes} ${votes === 1 ? 'rating' : 'ratings'}`,
-        )
+      ? lang === 'es'
+        ? `★ ${avg.toFixed(1)} · ${votesEs}`
+        : t(`★ ${avg.toFixed(1)} · ${votesRu}`, `★ ${avg.toFixed(1)} · ${votesEn}`)
       : t('Пока нет оценок', 'No ratings yet');
   return (
     <div
@@ -275,16 +302,38 @@ export function ArmProgramLibraryV2(props: {
   onToast?: (msg: string) => void;
   profile?: ArmLibraryProfile;
 }) {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
-  const programTitle = (p: ArmReadyProgram) => armReadyProgramTitle(p.id, locale, p.title);
+  const armLang = useArmLang();
+  const en = armLang !== 'ru';
+  const locale: 'ru' | 'en' = en ? 'en' : 'ru';
+  const t = (ru: string, enText: string) => armPick(armLang, ru, enText);
+  /** RU-значение и его EN-вариант → выбор по языку ARM (ES через словарь ARM → EN-fallback). */
+  const tri = <T,>(ru: T, enVal: T): T => {
+    if (armLang === 'ru') return ru;
+    if (armLang === 'en') return enVal;
+    if (typeof ru === 'string') {
+      const esOut = armLocalize('es', ru, typeof enVal === 'string' ? enVal : undefined);
+      // Шаблонный ES-перевод движковых строк может оставить русские captures — честно падаем в EN.
+      if (/[А-Яа-яЁё]/.test(esOut)) return enVal;
+      return esOut as unknown as T;
+    }
+    if (Array.isArray(ru)) return ru.map((v, i) => tri(v, Array.isArray(enVal) ? enVal[i] : v)) as unknown as T;
+    return enVal;
+  };
+  const programTitle = (p: ArmReadyProgram) =>
+    tri(armReadyProgramTitle(p.id, 'ru', p.title), armReadyProgramTitle(p.id, 'en', p.title));
   const programSubtitle = (p: ArmReadyProgram) =>
-    locale === 'en' ? armReadyProgramSubtitle(p.id, 'en', p.subtitle || '') : p.subtitle;
-  const programDescription = (p: ArmReadyProgram) => armReadyProgramDescription(p.id, locale, p.description);
-  const programWhyForWhom = (p: ArmReadyProgram) => armReadyProgramWhyForWhom(p.id, locale, p.whyForWhom);
-  const programTradeoffs = (p: ArmReadyProgram) => armReadyProgramTradeoffs(p.id, locale, p.tradeoffs);
+    tri(p.subtitle || '', armReadyProgramSubtitle(p.id, 'en', p.subtitle || ''));
+  const programDescription = (p: ArmReadyProgram) =>
+    tri(armReadyProgramDescription(p.id, 'ru', p.description), armReadyProgramDescription(p.id, 'en', p.description));
+  const programWhyForWhom = (p: ArmReadyProgram) =>
+    tri(armReadyProgramWhyForWhom(p.id, 'ru', p.whyForWhom), armReadyProgramWhyForWhom(p.id, 'en', p.whyForWhom));
+  const programTradeoffs = (p: ArmReadyProgram) =>
+    tri(armReadyProgramTradeoffs(p.id, 'ru', p.tradeoffs), armReadyProgramTradeoffs(p.id, 'en', p.tradeoffs));
   const programProvenanceNote = (p: ArmReadyProgram) =>
-    armReadyProgramProvenanceNote(p.id, locale, p.provenance?.note || '');
+    tri(
+      armReadyProgramProvenanceNote(p.id, 'ru', p.provenance?.note || ''),
+      armReadyProgramProvenanceNote(p.id, 'en', p.provenance?.note || ''),
+    );
   const [flags] = useState(() => getArmFeatureFlags());
   const [q, setQ] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 900);
@@ -373,7 +422,7 @@ export function ArmProgramLibraryV2(props: {
           `${p.title} ${p.subtitle || ''} ${p.description} ${p.tags.join(' ')} ${p.weeks} ${p.goals.join(' ')} ${p.goals
             .map((g) => armRu(ARM_GOAL_RU, g))
             .join(' ')} ${p.levels
-            .map((l) => levelLabel(l, locale))
+            .map((l) => levelLabel(l, armLang))
             .join(' ')} ${p.implements.map((i) => armRu(ARM_IMPLEMENT_RU, i)).join(' ')} ${p.equipmentProfiles
             .map((e) => armRu(ARM_EQUIP_PROFILE_RU, e))
             .join(' ')}`.toLowerCase();
@@ -385,23 +434,34 @@ export function ArmProgramLibraryV2(props: {
           hay = `${baseHay} ${en?.title || ''} ${en?.subtitle || ''} ${en?.description || ''} ${en?.focus || ''} ${(
             en?.whyForWhom || []
           ).join(' ')} ${(en?.tradeoffs || []).join(' ')} ${enSessions} ${enTags}`.toLowerCase();
+          if (armLang === 'es') {
+            // ES: добавляем локализованные (ES-словарь → EN-fallback) название/подзаголовок/описание.
+            const esTitle = tri(armReadyProgramTitle(p.id, 'ru', p.title), armReadyProgramTitle(p.id, 'en', p.title));
+            const esSub = tri(p.subtitle || '', en?.subtitle || p.subtitle || '');
+            const esDesc = tri(
+              armReadyProgramDescription(p.id, 'ru', p.description),
+              armReadyProgramDescription(p.id, 'en', p.description),
+            );
+            hay += ` ${esTitle} ${esSub} ${esDesc}`.toLowerCase();
+          }
         }
         if (!hay.includes(query)) return false;
       }
       return true;
     });
     if (!sortRec) return filtered;
+    const sortTitle = (p: ArmReadyProgram) =>
+      armLang === 'es'
+        ? tri(armReadyProgramTitle(p.id, 'ru', p.title), armReadyProgramTitle(p.id, 'en', p.title))
+        : locale === 'en'
+          ? armReadyProgramTitle(p.id, 'en', p.title)
+          : p.title;
     return filtered.slice().sort((a, b) => {
       const ca = compatById[a.id]?.score ?? 0;
       const cb = compatById[b.id]?.score ?? 0;
-      return (
-        cb - ca ||
-        (locale === 'en' ? armReadyProgramTitle(a.id, 'en', a.title) : a.title).localeCompare(
-          locale === 'en' ? armReadyProgramTitle(b.id, 'en', b.title) : b.title,
-        )
-      );
+      return cb - ca || sortTitle(a).localeCompare(sortTitle(b));
     });
-  }, [q, disc, goal, level, weeksKey, equip, onlyFav, fav, sortRec, compatById, locale]);
+  }, [q, disc, goal, level, weeksKey, equip, onlyFav, fav, sortRec, compatById, locale, armLang]);
 
   const toggleFav = (id: string) => {
     const next = fav.includes(id) ? fav.filter((x) => x !== id) : [...fav, id];
@@ -450,7 +510,7 @@ export function ArmProgramLibraryV2(props: {
         votes={rating.votes}
         myStars={rating.myStars}
         busy={ratingBusyIds.includes(programId)}
-        error={err ? armProgramRatingErrorText(err === 'unknown' ? undefined : err, locale) : null}
+        error={err ? armProgramRatingErrorText(err === 'unknown' ? undefined : err, armLang) : null}
         onRate={(id, stars) => void rateProgram(id, stars)}
       />
     );
@@ -534,13 +594,13 @@ export function ArmProgramLibraryV2(props: {
           /* снимок не должен ломать компиляцию */
         }
         setSelected(program);
-        const warningsForMeta = locale === 'en' ? w.map((x) => humanizeArmText(x, 'en')) : w;
+        const warningsForMeta = armLang !== 'ru' ? w.map((x) => humanizeArmText(x, armLang)) : w;
         const diffForMeta =
-          locale === 'en'
+          armLang !== 'ru'
             ? d.map((item: any) =>
                 item && typeof item === 'object'
-                  ? { ...item, message: humanizeArmText(item.message, 'en') }
-                  : humanizeArmText(item, 'en'),
+                  ? { ...item, message: humanizeArmText(item.message, armLang) }
+                  : humanizeArmText(item, armLang),
               )
             : d;
         props.onPickPlan?.(plan, program, {
@@ -551,10 +611,12 @@ export function ArmProgramLibraryV2(props: {
         });
         const compiledTitle = programTitle(program);
         props.onToast?.(
-          t(
-            `Программа «${compiledTitle}» собрана (${adaptMode === 'faithful' ? 'точно' : 'адаптировано'}).`,
-            `Program "${compiledTitle}" compiled (${adaptMode === 'faithful' ? 'as written' : 'adapted'}).`,
-          ),
+          armLang === 'es'
+            ? `Programa «${compiledTitle}» compilada (${adaptMode === 'faithful' ? 'exacta' : 'adaptada'}).`
+            : t(
+                `Программа «${compiledTitle}» собрана (${adaptMode === 'faithful' ? 'точно' : 'адаптировано'}).`,
+                `Program "${compiledTitle}" compiled (${adaptMode === 'faithful' ? 'as written' : 'adapted'}).`,
+              ),
         );
       } else {
         setError(t('Компилятор не вернул план.', 'Compiler did not return a plan.'));
@@ -567,7 +629,12 @@ export function ArmProgramLibraryV2(props: {
   const selectedWeek =
     selected?.weeksPlan?.find((w) => Number(w.week) === Number(detailWeek)) || selected?.weeksPlan?.[0];
   const selectedWeekEn =
-    selected && selectedWeek && locale === 'en' ? armReadyProgramWeekText(selected.id, selectedWeek, 'en') : null;
+    selected && selectedWeek && armLang !== 'ru'
+      ? tri(
+          armReadyProgramWeekText(selected.id, selectedWeek, 'ru'),
+          armReadyProgramWeekText(selected.id, selectedWeek, 'en'),
+        )
+      : null;
   const compareList = ARM_READY_PROGRAMS.filter((p) => compare.includes(p.id));
   const activeFilterCount =
     (disc !== 'all' ? 1 : 0) +
@@ -634,7 +701,7 @@ export function ArmProgramLibraryV2(props: {
                 <ArmBadge key={g}>{armRu(ARM_GOAL_RU, g, ARM_GOAL_LABEL[g] || g)}</ArmBadge>
               ))}
               {selected.levels.map((l) => (
-                <ArmBadge key={l}>{levelLabel(l, locale)}</ArmBadge>
+                <ArmBadge key={l}>{levelLabel(l, armLang)}</ArmBadge>
               ))}
               <ArmBadge>
                 {selected.weeks} {t('нед', 'wk')} · {selected.daysPerWeek} {t('дн/нед', 'days/week')}
@@ -665,13 +732,13 @@ export function ArmProgramLibraryV2(props: {
                 <div className="av2-cap">{t('минут на сессию', 'minutes per session')}</div>
               </div>
               <div className="av2-stat">
-                <div className="av2-stat-val">{selected.levels.map((l) => levelLabel(l, locale)).join(' / ')}</div>
+                <div className="av2-stat-val">{selected.levels.map((l) => levelLabel(l, armLang)).join(' / ')}</div>
                 <div className="av2-cap">{t('уровень', 'level')}</div>
               </div>
             </div>
             <dl className="av2-kv" style={{ marginTop: 10 }}>
               <dt>{t('Мин. уровень', 'Min. level')}</dt>
-              <dd>{selected.requires?.minLevel ? levelLabel(selected.requires.minLevel, locale) : '—'}</dd>
+              <dd>{selected.requires?.minLevel ? levelLabel(selected.requires.minLevel, armLang) : '—'}</dd>
               <dt>{t('Оборудование', 'Equipment')}</dt>
               <dd>{armEquipmentProfilesRu(selected.equipmentProfiles)}</dd>
               <dt>{t('Снаряды', 'Implements')}</dt>
@@ -739,7 +806,10 @@ export function ArmProgramLibraryV2(props: {
                 {selectedWeek.sessions.map((sess, si) => (
                   <div key={si} className="av2-session">
                     <strong>
-                      {locale === 'en' ? armReadyProgramSessionText(selected.id, si, 'en', sess).title : sess.title}
+                      {tri(
+                        armReadyProgramSessionText(selected.id, si, 'ru', sess).title,
+                        armReadyProgramSessionText(selected.id, si, 'en', sess).title,
+                      )}
                     </strong>{' '}
                     <span className="av2-sub">
                       · {t('день', 'day')} {sess.dayIndex + 1} · {armSessionLabelRu(sess.sessionTag)}{' '}
@@ -749,10 +819,17 @@ export function ArmProgramLibraryV2(props: {
                       <div key={ei} className="av2-ex">
                         <div className="av2-ex-head">
                           <span className="av2-ex-name">
-                            {armReadyExerciseName(
-                              ex.exerciseId,
-                              locale,
-                              ARM_EX_NAME_BY_ID[ex.exerciseId] || t('Упражнение ARM', 'ARM exercise'),
+                            {tri(
+                              armReadyExerciseName(
+                                ex.exerciseId,
+                                'ru',
+                                ARM_EX_NAME_BY_ID[ex.exerciseId] || t('Упражнение ARM', 'ARM exercise'),
+                              ),
+                              armReadyExerciseName(
+                                ex.exerciseId,
+                                'en',
+                                ARM_EX_NAME_BY_ID[ex.exerciseId] || t('Упражнение ARM', 'ARM exercise'),
+                              ),
                             )}
                           </span>
                           <span className="av2-ex-meta">
@@ -780,15 +857,15 @@ export function ArmProgramLibraryV2(props: {
                         {ex.cues?.length ? (
                           <p className="av2-hint" style={{ margin: '4px 0 0' }}>
                             {t('Подсказки', 'Cues')}:{' '}
-                            {(locale === 'en'
-                              ? armReadyExerciseCues(ex.exerciseId, 'en', ex.cues || [])
-                              : ex.cues || []
+                            {tri(
+                              armReadyExerciseCues(ex.exerciseId, 'ru', ex.cues || []),
+                              armReadyExerciseCues(ex.exerciseId, 'en', ex.cues || []),
                             ).join(' · ')}
                           </p>
                         ) : null}
                         {ex.note ? (
                           <p className="av2-hint" style={{ margin: '2px 0 0' }}>
-                            {locale === 'en' ? armReadyExerciseNote(ex.exerciseId, 'en', ex.note) : ex.note}
+                            {tri(ex.note, armReadyExerciseNote(ex.exerciseId, 'en', ex.note))}
                           </p>
                         ) : null}
                       </div>
@@ -906,7 +983,7 @@ export function ArmProgramLibraryV2(props: {
             {error ? <ArmNotice tone="danger">{error}</ArmNotice> : null}
             {warnings.length ? (
               <ArmNotice tone="warn">
-                {t('Предупреждения', 'Warnings')}: {warnings.map((w) => humanizeArmText(w, locale)).join(' · ')}
+                {t('Предупреждения', 'Warnings')}: {warnings.map((w) => humanizeArmText(w, armLang)).join(' · ')}
               </ArmNotice>
             ) : null}
             {diff.length ? (
@@ -920,7 +997,7 @@ export function ArmProgramLibraryV2(props: {
                         ? d.message
                         : t('структурное изменение', 'structural change'),
                   )
-                  .map((d) => humanizeArmText(d, locale))
+                  .map((d) => humanizeArmText(d, armLang))
                   .join(' · ')}
               </ArmNotice>
             ) : null}
@@ -1102,9 +1179,10 @@ export function ArmProgramLibraryV2(props: {
                     .slice(-3)
                     .reverse()
                     .map((id) =>
-                      locale === 'en'
-                        ? armReadyProgramTitle(id, 'en', PROGRAM_TITLE_BY_ID.get(id) || id)
-                        : PROGRAM_TITLE_BY_ID.get(id) || id,
+                      tri(
+                        PROGRAM_TITLE_BY_ID.get(id) || id,
+                        armReadyProgramTitle(id, 'en', PROGRAM_TITLE_BY_ID.get(id) || id),
+                      ),
                     )
                     .join(', ')}`
                 : ''}
@@ -1134,7 +1212,7 @@ export function ArmProgramLibraryV2(props: {
                         [t('Дисциплина', 'Discipline'), (p: ArmReadyProgram) => armRu(ARM_DISC_RU, p.discipline)],
                         [
                           t('Уровни', 'Levels'),
-                          (p: ArmReadyProgram) => p.levels.map((l) => levelLabel(l, locale)).join(', '),
+                          (p: ArmReadyProgram) => p.levels.map((l) => levelLabel(l, armLang)).join(', '),
                         ],
                         [
                           t('Цели', 'Goals'),
@@ -1202,7 +1280,7 @@ export function ArmProgramLibraryV2(props: {
                         <ArmBadge>
                           {p.weeks} {t('нед', 'wk')} · {p.daysPerWeek} {t('дн/нед', 'days/week')}
                         </ArmBadge>
-                        <ArmBadge>{p.levels.map((l) => levelLabel(l, locale)).join('/')}</ArmBadge>
+                        <ArmBadge>{p.levels.map((l) => levelLabel(l, armLang)).join('/')}</ArmBadge>
                         <ArmBadge>{armEquipmentProfilesRu(p.equipmentProfiles)}</ArmBadge>
                         {p.goals.slice(0, 2).map((g) => (
                           <ArmBadge key={g}>{armRu(ARM_GOAL_RU, g)}</ArmBadge>
@@ -1215,7 +1293,8 @@ export function ArmProgramLibraryV2(props: {
                       </div>
                       {compat && compat.reasons.length ? (
                         <p className="av2-hint" data-arm="v2-compat-reasons" style={{ margin: '6px 0 0' }}>
-                          {t('Совпадение', 'Match')}: {compat.reasons.map((r) => compatReasonRu(r, locale)).join(' · ')}
+                          {t('Совпадение', 'Match')}:{' '}
+                          {compat.reasons.map((r) => compatReasonRu(r, armLang)).join(' · ')}
                         </p>
                       ) : null}
                       <p className="av2-sub" style={{ marginBottom: 0 }}>

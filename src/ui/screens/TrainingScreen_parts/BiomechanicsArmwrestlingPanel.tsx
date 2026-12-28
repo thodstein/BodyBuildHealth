@@ -14,11 +14,13 @@
  *    (`arm-hub-shared.ts`), каталог упражнений (`src/core/exercise-catalog-arm.ts`).
  * Связки «техника → векторы → мышцы → слабые точки» — `src/data/arm-biomechanics-wrestling.ts`.
  *
+ * Язык — RU/EN/ES через ARM-слой (`useArmLang` + `armLocalize`/словари `arm-i18n`):
+ * строки движков/данных переводятся по точной русской строке (неизвестное → честный EN/RU-fallback).
  * Только токены темы, тап-таргеты >=44px, aria-pressed/aria-live, без сети и внешних URL.
  * Учебная модель и практика — не медицинский диагноз и не лечение.
  */
 import React, { useMemo, useState } from 'react';
-import { useLocale } from '../../../data/interactions-labels';
+import { armLocalize, useArmLang } from '../../../data/arm-i18n';
 import {
   ARM_BIOMECH,
   angleJointForWeakPoint,
@@ -58,6 +60,8 @@ import {
 
 type HumerusMark = 'pass' | 'fail' | undefined;
 
+type AngleJoint = 'wrist' | 'elbow' | 'forearm' | 'none';
+
 const BiomechanicsArmAnatomy3D = React.lazy(() =>
   import('./BiomechanicsArmAnatomy3D').then((m) => ({ default: m.BiomechanicsArmAnatomy3D })),
 );
@@ -65,11 +69,11 @@ const ArmWrestlingMatch3D = React.lazy(() =>
   import('./ArmWrestlingMatch3D').then((m) => ({ default: m.ArmWrestlingMatch3D })),
 );
 
-const ANGLE_JOINT_RU: Record<'wrist' | 'elbow' | 'forearm' | 'none', string> = {
-  wrist: 'кисть',
-  elbow: 'локоть',
-  forearm: 'предплечье',
-  none: 'без угла (техника/нагрузка)',
+const ANGLE_JOINT_LABEL: Record<AngleJoint, { ru: string; en: string }> = {
+  wrist: { ru: 'кисть', en: 'wrist' },
+  elbow: { ru: 'локоть', en: 'elbow' },
+  forearm: { ru: 'предплечье', en: 'forearm' },
+  none: { ru: 'без угла (техника/нагрузка)', en: 'no angle (technique/load)' },
 };
 
 function parseAngle(raw: string): number | undefined {
@@ -84,8 +88,11 @@ function uniqueStrings(values: string[]): string[] {
 }
 
 export const BiomechanicsArmwrestlingPanel: React.FC = () => {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const lang = useArmLang();
+  /** Строка UI с явным EN-аргументом: RU → ru, EN → en, ES → ES-словарь[ru] ?? en. */
+  const L = (ru: string, en?: string): string => armLocalize(lang, ru, en);
+  /** Строка движка/данных: RU как есть, EN — словарь ARM, ES — ES-словарь ?? EN (честный fallback). */
+  const tr = (ru: string): string => armLocalize(lang, ru);
   const [mode, setMode] = useState<'guide' | '3d' | 'match'>('guide');
   const [techniqueId, setTechniqueId] = useState<ArmWrestlingTechniqueId>('hook');
   const [weakPointId, setWeakPointId] = useState<ArmWeakPoint>('cup_start');
@@ -144,13 +151,49 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
   const vbt = vbtThresholdForWeakPoint(weakPointId);
   const angleFilled = Boolean(wristStr.trim() || armElbow.trim() || armForearm.trim());
 
+  const angleJointText = (joint: AngleJoint): string => L(ANGLE_JOINT_LABEL[joint].ru, ANGLE_JOINT_LABEL[joint].en);
+
+  /** Текст вердикта по углу: RU — строка движка байт-в-байт; EN/ES — из переведённых частей. */
+  const angleRecText = (r: {
+    weakPoint: ArmWeakPoint;
+    angle: number;
+    valid: boolean;
+    recommendation: string;
+  }): string => {
+    if (lang === 'ru') return r.recommendation;
+    const bio = ARM_BIOMECH[r.weakPoint];
+    const label = tr(bio.label);
+    const [lo, hi] = bio.angleRangeDeg;
+    if (r.valid) {
+      return lang === 'es'
+        ? `${label}: ángulo ${r.angle}° dentro de ${lo}-${hi}° ✅`
+        : `${label}: angle ${r.angle}° within ${lo}-${hi}° ✅`;
+    }
+    const cue = tr(bio.loadCues);
+    return lang === 'es'
+      ? `${label}: ${r.angle}° fuera de ${lo}-${hi}° → ${cue}`
+      : `${label}: ${r.angle}° outside ${lo}-${hi}° → ${cue}`;
+  };
+
+  /** Стоп-строка чек-листа humerus: RU — строка движка; EN/ES — с переведёнными пунктами. */
+  const stopLineText = (): string | null => {
+    if (!humerusResult.stopLine) return null;
+    if (lang === 'ru') return humerusResult.stopLine;
+    const labels = humerusResult.failedLabels.map((l) => tr(l)).join(', ');
+    return lang === 'es'
+      ? `⛔ postura de brazo rota — stop: hoy no se permite mesa pesada (fallan: ${labels})`
+      : `⛔ broken arm position — stop: heavy table is forbidden today (failing: ${labels})`;
+  };
+
   return (
-    <section data-testid="biomech-armwrestling-panel" aria-label="Армрестлинг: биомеханика стола">
+    <section data-testid="biomech-armwrestling-panel" aria-label={tr('Армрестлинг: биомеханика стола')}>
       <ArmPanelHeader
-        kicker="АРМРЕСТЛИНГ · БИОМЕХАНИКА СТОЛА"
-        title="Векторы, рычаги и техника"
-        subtitle="Техники hook / toproll / press, 8 векторов и мышц, рабочие ориентиры углов, 12 слабых точек и профилактика. Числа и упражнения — из ARM-движков приложения; всё считается локально, офлайн."
-        chips={['hook · toproll · press', '8 векторов', '12 слабых точек', 'не диагноз']}
+        kicker={tr('АРМРЕСТЛИНГ · БИОМЕХАНИКА СТОЛА')}
+        title={tr('Векторы, рычаги и техника')}
+        subtitle={tr(
+          'Техники hook / toproll / press, 8 векторов и мышц, рабочие ориентиры углов, 12 слабых точек и профилактика. Числа и упражнения — из ARM-движков приложения; всё считается локально, офлайн.',
+        )}
+        chips={['hook · toproll · press', tr('8 векторов'), tr('12 слабых точек'), tr('не диагноз')]}
       />
 
       {/* ── Режим: справочник или 3D-анатомия руки (3D монтируется только на своей вкладке) ── */}
@@ -158,7 +201,7 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
         <div
           style={ARM_ROW}
           role="group"
-          aria-label={t('Режим раздела: справочник или 3D-анатомия', 'Section mode: guide or 3D anatomy')}
+          aria-label={L('Режим раздела: справочник или 3D-анатомия', 'Section mode: guide or 3D anatomy')}
         >
           <button
             type="button"
@@ -167,7 +210,7 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
             style={mode === 'guide' ? { ...ARM_BTN_ON, textAlign: 'center' } : { ...ARM_BTN, textAlign: 'center' }}
             onClick={() => setMode('guide')}
           >
-            {t('Справочник', 'Guide')}
+            {L('Справочник', 'Guide')}
           </button>
           <button
             type="button"
@@ -176,7 +219,7 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
             style={mode === '3d' ? { ...ARM_BTN_ON, textAlign: 'center' } : { ...ARM_BTN, textAlign: 'center' }}
             onClick={() => setMode('3d')}
           >
-            {t('3D-анатомия', '3D anatomy')}
+            {L('3D-анатомия', '3D anatomy')}
           </button>
           <button
             type="button"
@@ -185,7 +228,7 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
             style={mode === 'match' ? { ...ARM_BTN_ON, textAlign: 'center' } : { ...ARM_BTN, textAlign: 'center' }}
             onClick={() => setMode('match')}
           >
-            {t('Борьба за столом', 'Table match')}
+            {L('Борьба за столом', 'Table match')}
           </button>
         </div>
       </div>
@@ -194,7 +237,7 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
         <React.Suspense
           fallback={
             <div className="av2-hint" data-testid="armw-3d-lazy-fallback">
-              {t('Загрузка 3D-анатомии руки…', 'Loading arm 3D anatomy…')}
+              {L('Загрузка 3D-анатомии руки…', 'Loading arm 3D anatomy…')}
             </div>
           }
         >
@@ -206,7 +249,7 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
         <React.Suspense
           fallback={
             <div className="av2-hint" data-testid="armw-match-lazy-fallback">
-              {t('Загрузка симуляции борьбы за столом…', 'Loading table match simulation…')}
+              {L('Загрузка симуляции борьбы за столом…', 'Loading table match simulation…')}
             </div>
           }
         >
@@ -232,18 +275,18 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
         <>
           {/* ── Техники ── */}
           <div style={ARM_CARD} data-testid="armw-technique-card">
-            <div style={ARM_H}>🥊 Техника: выбери стиль</div>
-            <div style={ARM_ROW} role="group" aria-label="Техника армрестлинга">
-              {ARM_WRESTLING_TECHNIQUES.map((t) => (
+            <div style={ARM_H}>{tr('🥊 Техника: выбери стиль')}</div>
+            <div style={ARM_ROW} role="group" aria-label={tr('Техника армрестлинга')}>
+              {ARM_WRESTLING_TECHNIQUES.map((tech) => (
                 <button
-                  key={t.id}
+                  key={tech.id}
                   type="button"
-                  data-testid={`armw-technique-${t.id}`}
-                  aria-pressed={techniqueId === t.id}
-                  style={techniqueId === t.id ? ARM_BTN_ON : ARM_BTN}
-                  onClick={() => chooseTechnique(t.id)}
+                  data-testid={`armw-technique-${tech.id}`}
+                  aria-pressed={techniqueId === tech.id}
+                  style={techniqueId === tech.id ? ARM_BTN_ON : ARM_BTN}
+                  onClick={() => chooseTechnique(tech.id)}
                 >
-                  {ARM_TECH_RU[t.id] ?? t.id}
+                  {tr(ARM_TECH_RU[tech.id] ?? tech.id)}
                 </button>
               ))}
             </div>
@@ -251,35 +294,35 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
             <div data-testid="armw-technique-detail" style={{ marginTop: 8 }}>
               <div style={{ ...ARM_ROW, justifyContent: 'space-between' }}>
                 <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-                  {ARM_TECH_RU[technique.id] ?? technique.id} · {technique.taglineRu}
+                  {tr(ARM_TECH_RU[technique.id] ?? technique.id)} · {tr(technique.taglineRu)}
                 </div>
-                <span style={ARM_TAG}>{ARM_WRESTLING_LEVERAGE_RU[technique.leverage]}</span>
+                <span style={ARM_TAG}>{tr(ARM_WRESTLING_LEVERAGE_RU[technique.leverage])}</span>
               </div>
-              <div style={{ ...ARM_SMALL, marginTop: 4 }}>{technique.summaryRu}</div>
+              <div style={{ ...ARM_SMALL, marginTop: 4 }}>{tr(technique.summaryRu)}</div>
 
               <div style={{ ...ARM_ROW, marginTop: 8 }}>
-                <span style={ARM_TAG}>Векторы</span>
+                <span style={ARM_TAG}>{tr('Векторы')}</span>
                 {techniqueVectors.map((v) => (
                   <span key={v.id} style={ARM_TAG}>
-                    {v.nameRu}
+                    {tr(v.nameRu)}
                   </span>
                 ))}
               </div>
               <div style={{ ...ARM_ROW, marginTop: 6 }}>
-                <span style={ARM_TAG}>Мышцы</span>
+                <span style={ARM_TAG}>{tr('Мышцы')}</span>
                 {technique.muscles.map((m) => (
                   <span key={m} style={ARM_TAG}>
-                    {ARM_MUSCLE_RU[m] ?? m}
+                    {tr(ARM_MUSCLE_RU[m] ?? m)}
                   </span>
                 ))}
               </div>
               <div style={{ ...ARM_SMALL, marginTop: 6 }}>
-                <b>Когда:</b> {technique.whenRu}
+                <b>{tr('Когда:')}</b> {tr(technique.whenRu)}
               </div>
 
               <div style={{ marginTop: 8 }}>
                 <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-                  Дриллы техники (ARM_TECHNIQUE_DRILLS)
+                  {tr('Дриллы техники (ARM_TECHNIQUE_DRILLS)')}
                 </div>
                 {techniqueDrills.map((drill) =>
                   drill ? (
@@ -292,10 +335,14 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
                       }}
                     >
                       <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
-                        {drill.name} <span style={ARM_SMALL}>· {drill.focus}</span>
+                        {tr(drill.name)} <span style={ARM_SMALL}>· {tr(drill.focus)}</span>
                       </div>
-                      <div style={{ ...ARM_SMALL, marginTop: 2 }}>Подсказки: {drill.cues.join(' · ')}</div>
-                      <div style={{ ...ARM_SMALL, color: '#f59e0b' }}>Ошибки: {drill.errors.join(' · ')}</div>
+                      <div style={{ ...ARM_SMALL, marginTop: 2 }}>
+                        {tr('Подсказки:')} {drill.cues.map((c) => tr(c)).join(' · ')}
+                      </div>
+                      <div style={{ ...ARM_SMALL, color: '#f59e0b' }}>
+                        {tr('Ошибки:')} {drill.errors.map((e) => tr(e)).join(' · ')}
+                      </div>
                     </div>
                   ) : null,
                 )}
@@ -303,7 +350,7 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
 
               <div style={{ marginTop: 8 }}>
                 <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-                  Рабочие углы техники (ориентиры практики ARM_BIOMECH, не норматив)
+                  {tr('Рабочие углы техники (ориентиры практики ARM_BIOMECH, не норматив)')}
                 </div>
                 {technique.weakPoints.map((wp) => {
                   const bio = ARM_BIOMECH[wp];
@@ -314,9 +361,9 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
                       data-testid={`armw-angle-${wp}`}
                       style={{ display: 'flex', justifyContent: 'space-between', gap: 8, ...ARM_SMALL }}
                     >
-                      <span>{bio.label}</span>
+                      <span>{tr(bio.label)}</span>
                       <span style={{ color: 'var(--text, #f8fafc)', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                        {bio.angleRangeDeg[0]}–{bio.angleRangeDeg[1]}° · {ANGLE_JOINT_RU[angleJointForWeakPoint(wp)]}
+                        {bio.angleRangeDeg[0]}–{bio.angleRangeDeg[1]}° · {angleJointText(angleJointForWeakPoint(wp))}
                       </span>
                     </div>
                   );
@@ -325,12 +372,12 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
 
               <div style={{ marginTop: 8 }}>
                 <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-                  Упражнения из ARM-каталога
+                  {tr('Упражнения из ARM-каталога')}
                 </div>
                 <div style={{ ...ARM_ROW, marginTop: 4 }}>
                   {techniqueExercises.map((ex) => (
                     <span key={ex.id} style={ARM_TAG} data-testid={`armw-ex-${ex.id}`}>
-                      {ex.name}
+                      {tr(ex.name)}
                     </span>
                   ))}
                 </div>
@@ -340,14 +387,15 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
 
           {/* ── Векторы и мышцы ── */}
           <div style={ARM_CARD} data-testid="armw-vectors-card">
-            <div style={ARM_H}>🧭 Векторы и мышцы: 8 ключевых качеств</div>
+            <div style={ARM_H}>{tr('🧭 Векторы и мышцы: 8 ключевых качеств')}</div>
             <div style={ARM_SMALL}>
-              Вектор — направление усилия и рычаг, а не «отдельная мышца». Слабые точки ведут в ARM_BIOMECH (углы, кью,
-              упражнения); мышцы — из ARM_MUSCLE_RU.
+              {tr(
+                'Вектор — направление усилия и рычаг, а не «отдельная мышца». Слабые точки ведут в ARM_BIOMECH (углы, кью, упражнения); мышцы — из ARM_MUSCLE_RU.',
+              )}
             </div>
             {ARM_WRESTLING_VECTORS.map((v) => {
-              const usedIn = ARM_WRESTLING_TECHNIQUES.filter((t) => t.vectors.includes(v.id)).map(
-                (t) => ARM_TECH_RU[t.id] ?? t.id,
+              const usedIn = ARM_WRESTLING_TECHNIQUES.filter((tech) => tech.vectors.includes(v.id)).map((tech) =>
+                tr(ARM_TECH_RU[tech.id] ?? tech.id),
               );
               return (
                 <div
@@ -356,24 +404,25 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
                   style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '8px 0' }}
                 >
                   <div style={{ ...ARM_ROW, justifyContent: 'space-between' }}>
-                    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{v.nameRu}</div>
-                    <span style={ARM_TAG}>{ARM_WRESTLING_LEVERAGE_RU[v.leverage]}</span>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{tr(v.nameRu)}</div>
+                    <span style={ARM_TAG}>{tr(ARM_WRESTLING_LEVERAGE_RU[v.leverage])}</span>
                   </div>
-                  <div style={{ ...ARM_SMALL, marginTop: 2 }}>{v.shortRu}</div>
+                  <div style={{ ...ARM_SMALL, marginTop: 2 }}>{tr(v.shortRu)}</div>
                   <div style={{ ...ARM_SMALL, marginTop: 4 }}>
-                    <b>Сустав/сегмент:</b> {v.jointRu} · <b>Техники:</b> {usedIn.join(', ')}
+                    <b>{tr('Сустав/сегмент:')}</b> {tr(v.jointRu)} · <b>{tr('Техники:')}</b> {usedIn.join(', ')}
                   </div>
                   <div style={{ ...ARM_SMALL, marginTop: 2 }}>
-                    <b>Мышцы:</b> {v.muscles.map((m) => ARM_MUSCLE_RU[m] ?? m).join(' · ')}
+                    <b>{tr('Мышцы:')}</b> {v.muscles.map((m) => tr(ARM_MUSCLE_RU[m] ?? m)).join(' · ')}
                   </div>
                   {v.weakPoints.length > 0 && (
                     <div style={{ ...ARM_SMALL, marginTop: 2 }}>
-                      <b>Слабые точки:</b> {v.weakPoints.map((wp) => ARM_BIOMECH[wp]?.label ?? wp).join(' · ')}
+                      <b>{tr('Слабые точки:')}</b>{' '}
+                      {v.weakPoints.map((wp) => tr(ARM_BIOMECH[wp]?.label ?? wp)).join(' · ')}
                     </div>
                   )}
                   <div style={{ marginTop: 4 }}>
-                    <ArmBulletList items={v.cuesRu} mark="✓" />
-                    <ArmBulletList items={v.mistakesRu} mark="✕" color="#f59e0b" />
+                    <ArmBulletList items={v.cuesRu.map((c) => tr(c))} mark="✓" />
+                    <ArmBulletList items={v.mistakesRu.map((m) => tr(m))} mark="✕" color="#f59e0b" />
                   </div>
                 </div>
               );
@@ -382,49 +431,52 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
 
           {/* ── Рычаги и ось ── */}
           <div style={ARM_CARD} data-testid="armw-levers-card">
-            <div style={ARM_H}>📐 Рычаги, ось и постановка</div>
+            <div style={ARM_H}>{tr('📐 Рычаги, ось и постановка')}</div>
             {ARM_WRESTLING_LEVERS.map((lever) => (
               <div
                 key={lever.id}
                 data-testid={`armw-lever-${lever.id}`}
                 style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '6px 0' }}
               >
-                <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{lever.titleRu}</div>
-                <div style={{ ...ARM_SMALL, marginTop: 2 }}>{lever.detailRu}</div>
-                <div style={{ ...ARM_SMALL, marginTop: 2, color: 'var(--text, #e2e8f0)' }}>→ {lever.cueRu}</div>
-                <div style={ARM_SMALL}>Источник: {lever.sourceRu}</div>
+                <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{tr(lever.titleRu)}</div>
+                <div style={{ ...ARM_SMALL, marginTop: 2 }}>{tr(lever.detailRu)}</div>
+                <div style={{ ...ARM_SMALL, marginTop: 2, color: 'var(--text, #e2e8f0)' }}>→ {tr(lever.cueRu)}</div>
+                <div style={ARM_SMALL}>
+                  {tr('Источник:')} {tr(lever.sourceRu)}
+                </div>
               </div>
             ))}
           </div>
 
           {/* ── Быстрый чек углов ── */}
           <div style={ARM_CARD} data-testid="armw-angle-check">
-            <div style={ARM_H}>📏 Углы: быстрый чек по ARM_BIOMECH</div>
+            <div style={ARM_H}>{tr('📏 Углы: быстрый чек по ARM_BIOMECH')}</div>
             <div style={ARM_SMALL}>
-              Введи текущие углы (градусы) — движок сверит их с диапазонами мёртвых точек и подскажет кью. Это ориентиры
-              практики, не норматив и не диагноз.
+              {tr(
+                'Введи текущие углы (градусы) — движок сверит их с диапазонами мёртвых точек и подскажет кью. Это ориентиры практики, не норматив и не диагноз.',
+              )}
             </div>
             <div style={{ ...ARM_ROW, marginTop: 6, alignItems: 'flex-end' }}>
               <ArmNumField
-                label="Кисть, °"
+                label={tr('Кисть, °')}
                 value={wristStr}
                 onChange={setWristStr}
                 testId="armw-angle-wrist"
-                placeholder="напр. 10"
+                placeholder={tr('напр. 10')}
               />
               <ArmNumField
-                label="Локоть, °"
+                label={tr('Локоть, °')}
                 value={armElbow}
                 onChange={setArmElbow}
                 testId="armw-angle-elbow"
-                placeholder="напр. 100"
+                placeholder={tr('напр. 100')}
               />
               <ArmNumField
-                label="Предплечье, °"
+                label={tr('Предплечье, °')}
                 value={armForearm}
                 onChange={setArmForearm}
                 testId="armw-angle-forearm"
-                placeholder="напр. 90"
+                placeholder={tr('напр. 90')}
               />
               {angleFilled && (
                 <button
@@ -437,7 +489,7 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
                   }}
                   data-testid="armw-angle-reset"
                 >
-                  Сбросить
+                  {tr('Сбросить')}
                 </button>
               )}
             </div>
@@ -449,26 +501,30 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
                     data-testid={`armw-angle-result-${r.weakPoint}`}
                     style={{ ...ARM_SMALL, color: r.valid ? '#22c55e' : '#f59e0b' }}
                   >
-                    {r.valid ? '✓' : '⚠'} {r.recommendation}
+                    {r.valid ? '✓' : '⚠'} {angleRecText(r)}
                   </div>
                 ))}
               </div>
             ) : (
               <div style={{ ...ARM_SMALL, marginTop: 6 }}>
                 {angleFilled
-                  ? 'Нет углов, к которым применим диапазон (или значение не число).'
-                  : 'Введи угол — появится сверка с диапазонами.'}
+                  ? tr('Нет углов, к которым применим диапазон (или значение не число).')
+                  : tr('Введи угол — появится сверка с диапазонами.')}
               </div>
             )}
           </div>
 
           {/* ── Слабые точки ── */}
           <div style={ARM_CARD} data-testid="armw-weakpoints-card">
-            <div style={ARM_H}>🎯 12 слабых точек и упражнения</div>
+            <div style={ARM_H}>{tr('🎯 12 слабых точек и упражнения')}</div>
             {WEAK_GROUPS.map((group) => (
               <div key={group.title} style={{ marginBottom: 6 }}>
-                <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{group.title}</div>
-                <div style={{ ...ARM_ROW, marginTop: 4 }} role="group" aria-label={`Слабые точки: ${group.title}`}>
+                <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{tr(group.title)}</div>
+                <div
+                  style={{ ...ARM_ROW, marginTop: 4 }}
+                  role="group"
+                  aria-label={`${tr('Слабые точки:')} ${tr(group.title)}`}
+                >
                   {group.points.map((wp) => (
                     <button
                       key={wp}
@@ -478,7 +534,7 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
                       style={weakPointId === wp ? ARM_BTN_ON : ARM_BTN}
                       onClick={() => setWeakPointId(wp)}
                     >
-                      {ARM_BIOMECH[wp]?.label ?? wp}
+                      {tr(ARM_BIOMECH[wp]?.label ?? wp)}
                     </button>
                   ))}
                 </div>
@@ -486,20 +542,20 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
             ))}
 
             <div data-testid="armw-wp-detail" style={{ marginTop: 8 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{weakPoint.label}</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{tr(weakPoint.label)}</div>
               <div style={{ ...ARM_SMALL, marginTop: 2 }}>
-                <b>Сустав:</b> {weakPoint.joint} · <b>Диапазон:</b> {weakPoint.angleRangeDeg[0]}–
-                {weakPoint.angleRangeDeg[1]}° · <b>Валидация:</b> {ANGLE_JOINT_RU[angleJoint]}
+                <b>{tr('Сустав:')}</b> {tr(weakPoint.joint)} · <b>{tr('Диапазон:')}</b> {weakPoint.angleRangeDeg[0]}–
+                {weakPoint.angleRangeDeg[1]}° · <b>{tr('Валидация:')}</b> {angleJointText(angleJoint)}
               </div>
               <div style={{ ...ARM_SMALL, marginTop: 2 }}>
-                <b>Ключевой сустав:</b> {weakPoint.keyJoint}
+                <b>{tr('Ключевой сустав:')}</b> {tr(weakPoint.keyJoint)}
               </div>
               <div style={{ ...ARM_SMALL, marginTop: 2 }}>
-                <b>Слабые мышцы:</b> {weakPoint.weakMuscles.map((m) => ARM_MUSCLE_RU[m] ?? m).join(' · ')}
+                <b>{tr('Слабые мышцы:')}</b> {weakPoint.weakMuscles.map((m) => tr(ARM_MUSCLE_RU[m] ?? m)).join(' · ')}
               </div>
-              <div style={{ ...ARM_SMALL, marginTop: 4 }}>{weakPoint.biomechanicalReason}</div>
+              <div style={{ ...ARM_SMALL, marginTop: 4 }}>{tr(weakPoint.biomechanicalReason)}</div>
               <div style={{ ...ARM_SMALL, marginTop: 4, color: 'var(--text, #e2e8f0)' }}>
-                <b>Кью:</b> {weakPoint.loadCues}
+                <b>{tr('Кью:')}</b> {tr(weakPoint.loadCues)}
               </div>
               <div
                 style={{
@@ -510,24 +566,24 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
                 }}
               >
                 <ArmMetricBox
-                  label="Целевая интенсивность (эвристика)"
+                  label={tr('Целевая интенсивность (эвристика)')}
                   value={`${Math.round(weakPoint.intensityPct * 100)}%`}
                 />
-                <ArmMetricBox label="VBT внимание / стоп" value={`${vbt.warnPct}% / ${vbt.stopPct}%`} />
+                <ArmMetricBox label={tr('VBT внимание / стоп')} value={`${vbt.warnPct}% / ${vbt.stopPct}%`} />
               </div>
               <div style={{ ...ARM_SMALL, marginTop: 6 }}>
-                <b>Упражнения (ARM-каталог):</b>
+                <b>{tr('Упражнения (ARM-каталог):')}</b>
               </div>
               <div style={{ ...ARM_ROW, marginTop: 4 }}>
                 {weakPointExercises.map((ex) => (
                   <span key={ex.id} style={ARM_TAG} data-testid={`armw-wp-ex-${ex.id}`}>
-                    {ex.name}
+                    {tr(ex.name)}
                   </span>
                 ))}
               </div>
               {weakPoint.references.length > 0 && (
                 <div style={{ ...ARM_SMALL, marginTop: 6 }}>
-                  Практика/источники движка: {weakPoint.references.join(' · ')}
+                  {tr('Практика/источники движка:')} {weakPoint.references.map((ref) => tr(ref)).join(' · ')}
                 </div>
               )}
             </div>
@@ -535,10 +591,11 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
 
           {/* ── Профилактика / humerus ── */}
           <div style={ARM_CARD} data-testid="armw-safety-card">
-            <div style={ARM_H}>🛡️ Ошибки и профилактика (не диагноз)</div>
+            <div style={ARM_H}>{tr('🛡️ Ошибки и профилактика (не диагноз)')}</div>
             <div style={ARM_SMALL}>
-              Чек-лист humerus перед тяжёлым столом: любой «проблема» — стоп тяжёлого стола сегодня (логика
-              checkHumerusChecklist). Отмечай пункты кнопками.
+              {tr(
+                'Чек-лист humerus перед тяжёлым столом: любой «проблема» — стоп тяжёлого стола сегодня (логика checkHumerusChecklist). Отмечай пункты кнопками.',
+              )}
             </div>
             <div data-testid="armw-humerus-checklist" style={{ marginTop: 6 }}>
               {HUMERUS_CHECKS.map((c) => {
@@ -552,28 +609,32 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
                     }}
                   >
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text, #f8fafc)' }}>
-                      {c.label} <span style={ARM_SMALL}>· {c.hint}</span>
+                      {tr(c.label)} <span style={ARM_SMALL}>· {tr(c.hint)}</span>
                     </div>
-                    <div style={{ ...ARM_ROW, marginTop: 4 }} role="group" aria-label={`${c.label}: отметка`}>
+                    <div
+                      style={{ ...ARM_ROW, marginTop: 4 }}
+                      role="group"
+                      aria-label={`${tr(c.label)}: ${tr('отметка')}`}
+                    >
                       <button
                         type="button"
                         data-testid={`armw-humerus-${c.id}-pass`}
                         aria-pressed={mark === 'pass'}
-                        aria-label={`${c.label}: ок`}
+                        aria-label={`${tr(c.label)}: ${tr('ок')}`}
                         style={mark === 'pass' ? ARM_BTN_ON : ARM_BTN}
                         onClick={() => markHumerus(c.id, 'pass')}
                       >
-                        ✓ Ок
+                        {tr('✓ Ок')}
                       </button>
                       <button
                         type="button"
                         data-testid={`armw-humerus-${c.id}-fail`}
                         aria-pressed={mark === 'fail'}
-                        aria-label={`${c.label}: проблема`}
+                        aria-label={`${tr(c.label)}: ${tr('проблема')}`}
                         style={mark === 'fail' ? { ...ARM_BTN_ON, borderColor: '#f59e0b', color: '#f59e0b' } : ARM_BTN}
                         onClick={() => markHumerus(c.id, 'fail')}
                       >
-                        ✕ Проблема
+                        {tr('✕ Проблема')}
                       </button>
                     </div>
                   </div>
@@ -590,11 +651,14 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
                 color: humerusResult.stopLine ? '#f59e0b' : humerusResult.ok ? '#22c55e' : 'var(--text-muted, #94a3b8)',
               }}
             >
-              {humerusResult.stopLine
-                ? humerusResult.stopLine
-                : humerusResult.ok
-                  ? `✓ Чек-лист пройден: ${humerusResult.assessed}/${humerusResult.total} — ось и позиция в порядке.`
-                  : `Оценено ${humerusResult.assessed}/${humerusResult.total} — отметь все ${humerusResult.total} пунктов (Ок/Проблема).`}
+              {stopLineText() ??
+                (humerusResult.ok
+                  ? tr(
+                      `✓ Чек-лист пройден: ${humerusResult.assessed}/${humerusResult.total} — ось и позиция в порядке.`,
+                    )
+                  : tr(
+                      `Оценено ${humerusResult.assessed}/${humerusResult.total} — отметь все ${humerusResult.total} пунктов (Ок/Проблема).`,
+                    ))}
             </div>
 
             <div style={{ marginTop: 8 }}>
@@ -604,17 +668,19 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
                   data-testid={`armw-safety-${item.id}`}
                   style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '6px 0' }}
                 >
-                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{item.titleRu}</div>
-                  <div style={{ ...ARM_SMALL, marginTop: 2 }}>{item.detailRu}</div>
-                  <div style={{ ...ARM_SMALL, marginTop: 2, color: 'var(--text, #e2e8f0)' }}>→ {item.cueRu}</div>
-                  <div style={ARM_SMALL}>Источник: {item.sourceRu}</div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{tr(item.titleRu)}</div>
+                  <div style={{ ...ARM_SMALL, marginTop: 2 }}>{tr(item.detailRu)}</div>
+                  <div style={{ ...ARM_SMALL, marginTop: 2, color: 'var(--text, #e2e8f0)' }}>→ {tr(item.cueRu)}</div>
+                  <div style={ARM_SMALL}>
+                    {tr('Источник:')} {tr(item.sourceRu)}
+                  </div>
                 </div>
               ))}
             </div>
           </div>
 
           <div style={ARM_SMALL} data-testid="armw-disclaimer">
-            {ARM_WRESTLING_DISCLAIMER}
+            {tr(ARM_WRESTLING_DISCLAIMER)}
           </div>
         </>
       )}

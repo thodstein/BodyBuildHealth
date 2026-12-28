@@ -199,6 +199,22 @@ import { EditorPopupSelect } from './EditorPopup';
 import { isNativeApp } from '../../../core/app-platform';
 import { ensureArmApkStyles } from './arm-apk-loader';
 import { ruCount, RU_SETS, RU_BLOCKS, RU_MEASUREMENTS, RU_DRILLS } from '../../../engines/ru-plural';
+import { armL, armLDeep, useArmLang, type ArmLang } from '../../../data/arm-i18n';
+import { ArmLangToggle } from './arm-locale-toggle';
+
+type ArmCountForms = Parameters<typeof ruCount>[1];
+/** Число + единица по языку ARM: RU — ruCount (правильные формы), EN/ES — one/many. */
+function armCountName(
+  n: number,
+  forms: ArmCountForms,
+  lang: ArmLang,
+  en: [string, string],
+  es: [string, string],
+): string {
+  if (lang === 'ru') return ruCount(n, forms);
+  const [one, many] = lang === 'es' ? es : en;
+  return `${n} ${n === 1 ? one : many}`;
+}
 
 /** Русские подписи грейда оценки качества ARM-плана (scoreArmPlan). */
 const ARM_PLAN_SCORE_BAND_RU: Record<string, string> = {
@@ -877,7 +893,7 @@ const SPLIT_TAG_RU: Record<string, string> = {
 
 function shortSplitTag(tag?: string): string {
   if (!tag) return '—';
-  return SPLIT_TAG_RU[tag] || tag;
+  return armL(SPLIT_TAG_RU[tag] || tag);
 }
 
 /* Кромка сессий по характеру дня */
@@ -914,7 +930,7 @@ export function loadArmVariants(): ArmPlanVariant[] {
             .filter((v) => v && typeof v === 'object' && v.plan && typeof v.plan === 'object' && !Array.isArray(v.plan))
             .map((v: any) => ({
               id: String(v.id),
-              name: String(v.name || 'Вариант'),
+              name: String(v.name || armL('Вариант')),
               dateIso: String(v.dateIso || v.savedAtIso || ''),
               plan: v.plan,
             }))
@@ -971,16 +987,16 @@ export function saveArmVariants(list: ArmPlanVariant[]): boolean {
 export function normalizeImportedArmPlan(raw: unknown): { ok: true; plan: any } | { ok: false; error: string } {
   try {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      return { ok: false, error: 'план не является объектом' };
+      return { ok: false, error: armL('план не является объектом') };
     }
     const src = raw as any;
     if (!Array.isArray(src.weeks) || src.weeks.length === 0) {
-      return { ok: false, error: 'в плане нет недель' };
+      return { ok: false, error: armL('в плане нет недель') };
     }
     // Импорт ограничен осмысленным размером плана: гигантский weeks[] из файла
     // (<=2 МБ) не должен вешать сборку/рендер. 52 недели — максимум конструктора.
     if (src.weeks.length > 52) {
-      return { ok: false, error: 'в плане слишком много недель (максимум 52)' };
+      return { ok: false, error: armL('в плане слишком много недель (максимум 52)') };
     }
     // Wave 21 (P3 #19): защита WebView от `{sets: 1e9}` (Array.from(length: 1e9)).
     // 200 — заведомо выше любого реального плана (валидатор предупреждает уже >6),
@@ -996,19 +1012,19 @@ export function normalizeImportedArmPlan(raw: unknown): { ok: true; plan: any } 
     const pattern: any =
       patternRaw && typeof patternRaw === 'object' && !Array.isArray(patternRaw)
         ? { ...(patternRaw as any) }
-        : { id: 'imported', name: 'Импортированный план', schedule: [] };
+        : { id: 'imported', name: armL('Импортированный план'), schedule: [] };
     if (typeof pattern.name !== 'string' || !pattern.name.trim()) {
-      pattern.name = String(pattern.id || 'План');
+      pattern.name = String(pattern.id || armL('План'));
     }
     const weeks: any[] = [];
     for (let wi = 0; wi < src.weeks.length; wi++) {
       const wRaw = src.weeks[wi];
       if (!wRaw || typeof wRaw !== 'object' || Array.isArray(wRaw)) {
-        return { ok: false, error: `неделя ${wi + 1} повреждена` };
+        return { ok: false, error: armL(`неделя ${wi + 1} повреждена`) };
       }
       const wIn = wRaw as any;
       if (!Array.isArray(wIn.sessions)) {
-        return { ok: false, error: `неделя ${wi + 1}: сессии повреждены` };
+        return { ok: false, error: armL(`неделя ${wi + 1}: сессии повреждены`) };
       }
       const weekNoRaw = Number(wIn.week);
       const weekNo = Number.isFinite(weekNoRaw) && weekNoRaw >= 1 ? Math.round(weekNoRaw) : wi + 1;
@@ -1016,11 +1032,11 @@ export function normalizeImportedArmPlan(raw: unknown): { ok: true; plan: any } 
       for (let si = 0; si < wIn.sessions.length; si++) {
         const sRaw = wIn.sessions[si];
         if (!sRaw || typeof sRaw !== 'object' || Array.isArray(sRaw)) {
-          return { ok: false, error: `неделя ${weekNo}: сессия ${si + 1} повреждена` };
+          return { ok: false, error: armL(`неделя ${weekNo}: сессия ${si + 1} повреждена`) };
         }
         const sIn = sRaw as any;
         if (!Array.isArray(sIn.exercises)) {
-          return { ok: false, error: `неделя ${weekNo}: сессия ${si + 1} без упражнений` };
+          return { ok: false, error: armL(`неделя ${weekNo}: сессия ${si + 1} без упражнений`) };
         }
         const exercises: any[] = [];
         for (const exRaw of sIn.exercises) {
@@ -1066,9 +1082,11 @@ export function normalizeImportedArmPlan(raw: unknown): { ok: true; plan: any } 
           const setsRaw = Number(ex.sets);
           const setsTooLarge = Number.isFinite(setsRaw) && setsRaw > IMPORT_MAX_SETS;
           if (setsTooLarge) {
-            warnImport(`Импорт: «${name.slice(0, 60)}» — sets ${Math.round(setsRaw)} ограничено до ${IMPORT_MAX_SETS}`);
+            warnImport(
+              armL(`Импорт: «${name.slice(0, 60)}» — sets ${Math.round(setsRaw)} ограничено до ${IMPORT_MAX_SETS}`),
+            );
           } else if (workSetsTruncated) {
-            warnImport(`Импорт: «${name.slice(0, 60)}» — workSets урезаны до ${IMPORT_MAX_SETS}`);
+            warnImport(armL(`Импорт: «${name.slice(0, 60)}» — workSets урезаны до ${IMPORT_MAX_SETS}`));
           }
           const setsNum =
             Number.isFinite(setsRaw) && setsRaw >= 1 ? Math.min(IMPORT_MAX_SETS, Math.max(1, Math.round(setsRaw))) : 0;
@@ -1535,6 +1553,7 @@ const SplitList = React.memo(function SplitList({
   patternId: string;
   onPick: (id: string) => void;
 }) {
+  useArmLang();
   return (
     <div className="ad-list" data-arm="split-list">
       {ranked.slice(0, 6).map((r, i) => (
@@ -1550,14 +1569,15 @@ const SplitList = React.memo(function SplitList({
             <span className="ad-split-radio" aria-hidden />
             <span className="ad-split-name">
               {i === 0 ? '★ ' : ''}
-              {r.pattern.name}{' '}
+              {armL(r.pattern.name)}{' '}
               <span>
-                — {r.pattern.sessionsPerRotation}x/{r.pattern.rotationDays}дн
+                — {r.pattern.sessionsPerRotation}x/{r.pattern.rotationDays}
+                {armL('дн')}
               </span>
             </span>
             <span className="ad-split-score">{r.score}</span>
           </div>
-          <div className="ad-split-desc">{r.pattern.description}</div>
+          <div className="ad-split-desc">{armL(r.pattern.description)}</div>
           <div className="ad-strip" data-arm="split-rot" aria-hidden>
             {(r.pattern.schedule || []).map((d: any, di: number) =>
               d && d.kind === 'тренировка' ? (
@@ -1570,14 +1590,14 @@ const SplitList = React.memo(function SplitList({
                   {shortSplitTag(d.sessionTag)}
                 </span>
               ) : (
-                <span key={di} className="ad-rest" title="отдых">
+                <span key={di} className="ad-rest" title={armL('отдых')}>
                   ·
                 </span>
               ),
             )}
           </div>
-          {r.rationale.length > 0 && <div className="ad-tip">{r.rationale.join(' · ')}</div>}
-          {r.warnings.length > 0 && <div className="ad-tip">⚠ {r.warnings.join(' · ')}</div>}
+          {r.rationale.length > 0 && <div className="ad-tip">{armLDeep(r.rationale).join(' · ')}</div>}
+          {r.warnings.length > 0 && <div className="ad-tip">⚠ {armLDeep(r.warnings).join(' · ')}</div>}
         </button>
       ))}
     </div>
@@ -1596,6 +1616,7 @@ const CyclePickerList = React.memo(function CyclePickerList({
   levelRu: Record<string, string>;
   phaseRu: Record<string, string>;
 }) {
+  useArmLang();
   if (!items.length) return null;
   return (
     <div className="ad-list" data-arm="cycle-picker">
@@ -1607,15 +1628,18 @@ const CyclePickerList = React.memo(function CyclePickerList({
           data-active={cycId === c.id}
           onClick={() => onPick(c.id)}
           aria-pressed={cycId === c.id}
-          aria-label={`Цикл ${c.name}`}
+          aria-label={armL(`Цикл ${armL(c.name)}`)}
         >
           <div className="ad-split-top">
             <span className="ad-split-radio" aria-hidden />
             <span className="ad-split-name">
               {ci < 3 ? `★${ci + 1} ` : ''}
-              {c.name}{' '}
+              {armL(c.name)}{' '}
               <span>
-                — {c.weeks} нед · {c.daysPerWeek}×/нед
+                — {c.weeks}
+                {armL(' нед · ')}
+                {c.daysPerWeek}
+                {armL('×/нед')}
               </span>
             </span>
             <span className="ad-split-score">{score}</span>
@@ -1624,24 +1648,31 @@ const CyclePickerList = React.memo(function CyclePickerList({
             <span className="ad-tag">{c.rpe}</span>
             {c.tablePerWeek > 0 ? (
               <span className="ad-tag" data-ch="table">
-                🖐️ стол {c.tablePerWeek}×/нед
+                {armL('🖐️ стол ')}
+                {c.tablePerWeek}
+                {armL('×/нед')}
               </span>
             ) : (
-              <span className="ad-tag">хват</span>
+              <span className="ad-tag">{armL('хват')}</span>
             )}
-            <span className="ad-tag">{c.level.map((l: any) => levelRu[l] || l).join('/')}</span>
+            <span className="ad-tag">{c.level.map((l: any) => armL(levelRu[l] || l)).join('/')}</span>
           </div>
           <div className="ad-strip" data-arm="cycle-phases" aria-hidden>
             {Array.from({ length: c.weeks }, (_, i) => {
               const ph = (c.phases as Record<number, string>)[i + 1] || 'accumulation';
               return (
-                <span key={i} className="ad-ph" data-phase={ph} title={`Нед ${i + 1}: ${phaseRu[ph] || ph}`}>
+                <span
+                  key={i}
+                  className="ad-ph"
+                  data-phase={ph}
+                  title={armL(`Нед ${i + 1}: ${armL(phaseRu[ph] || ph)}`)}
+                >
                   {i + 1}
                 </span>
               );
             })}
           </div>
-          <div className="ad-muted">{reasons.slice(0, 2).join(' · ')}</div>
+          <div className="ad-muted">{armLDeep(reasons).slice(0, 2).join(' · ')}</div>
         </button>
       ))}
     </div>
@@ -1724,15 +1755,16 @@ export function armYearWorkMaxLine(
   const entries = Object.entries(workMax || {})
     .filter(([k, v]) => Number(v) > 0 && isArmWorkMaxKey(k))
     .slice(0, 3)
-    .map(([m, v]) => `${ARM_MUSCLE_RU[m] || m} ${v} кг`)
+    .map(([m, v]) => armL(`${armL(ARM_MUSCLE_RU[m] || m)} ${v} кг`))
     .join(', ');
-  if (source === 'prev') return entries ? `WorkMax из предыдущего блока: ${entries}` : 'WorkMax: не задан';
+  if (source === 'prev') return entries ? armL(`WorkMax из предыдущего блока: ${entries}`) : armL('WorkMax: не задан');
   if (source === 'mixed')
     return entries
-      ? `WorkMax: явный/из профиля + перенос из прошлого блока · ${entries}`
-      : 'WorkMax: явный/из профиля + перенос из прошлого блока';
-  if (source === 'profile') return entries ? `WorkMax: явный/из профиля · ${entries}` : 'WorkMax: явный/из профиля';
-  return 'WorkMax: не задан';
+      ? armL(`WorkMax: явный/из профиля + перенос из прошлого блока · ${entries}`)
+      : armL('WorkMax: явный/из профиля + перенос из прошлого блока');
+  if (source === 'profile')
+    return entries ? armL(`WorkMax: явный/из профиля · ${entries}`) : armL('WorkMax: явный/из профиля');
+  return armL('WorkMax: не задан');
 }
 
 /** Волна 20: список мышц ACWR-danger из моста/снапшота — строки, trim+lowercase, без пустых и дублей. */
@@ -1845,6 +1877,7 @@ function loadPersistedArmPlan(): any {
 }
 
 export function ArmAutoConstructor() {
+  const lang = useArmLang();
   const [step, setStep] = useState<Step>('params');
   usePlannerStepScroll('arm', [step]);
   const [discipline, setDiscipline] = useState<string>('armwrestling');
@@ -2338,9 +2371,9 @@ export function ArmAutoConstructor() {
   const applyOrthoGuards = React.useCallback((og: any, opts?: { silent?: boolean }): string[] => {
     const bits: string[] = [];
     try {
-      if (og.pauseOverhead) bits.push('плечо-пауза');
+      if (og.pauseOverhead) bits.push(armL('плечо-пауза'));
       if (og.closedChainOnly) {
-        bits.push('Beighton-щадящий');
+        bits.push(armL('Beighton-щадящий'));
         setCycNever(true);
       }
       const mobW: string[] = Array.isArray(og.mobilityAdd)
@@ -2363,15 +2396,15 @@ export function ArmAutoConstructor() {
           } else if (!opts?.silent) {
             flash(
               mobRes.status === 'no_consent'
-                ? '🦴 Мобильность не записана: включите согласие ARM в диагностике'
-                : '🦴 Мобильность не записана: ошибка хранилища',
+                ? armL('🦴 Мобильность не записана: включите согласие ARM в диагностике')
+                : armL('🦴 Мобильность не записана: ошибка хранилища'),
             );
           }
         } catch {
           /* опционально */
         }
       }
-      if (bits.length && !opts?.silent) flash(`🦴 Орто-гарды: ${bits.join(' · ')}`);
+      if (bits.length && !opts?.silent) flash(armL(`🦴 Орто-гарды: ${bits.join(' · ')}`));
     } catch {
       /* опционально */
     }
@@ -2394,7 +2427,7 @@ export function ArmAutoConstructor() {
       if (fRaw) {
         const arr = JSON.parse(fRaw);
         if (Array.isArray(arr) && arr.length)
-          setOrthoFlagsLine(`🦴 Орто-скрининг: ${arr.map((x) => String(x)).join(', ')}`);
+          setOrthoFlagsLine(armL(`🦴 Орто-скрининг: ${arr.map((x) => String(x)).join(', ')}`));
       }
     } catch {
       /* опционально */
@@ -2510,13 +2543,13 @@ export function ArmAutoConstructor() {
           const id = String(payload.data?.cycleId || '');
           const found = ARM_CYCLE_LIBRARY.find((c) => c.id === id);
           if (!found) {
-            flash(`⚠ Цикл ${id || '—'} не найден в библиотеке`);
+            flash(armL(`⚠ Цикл ${id || '—'} не найден в библиотеке`));
             return;
           }
           setCycId(id);
           if (found.weeks > 0) setWeeks(Math.max(2, Math.min(52, found.weeks)));
           setStep('params');
-          flash(`↩ Именной цикл из библиотеки: ${found.name}`);
+          flash(armL(`↩ Именной цикл из библиотеки: ${armL(found.name)}`));
         } catch {
           /* выбор именного цикла из библиотеки — best-effort: сбой не должен ронять приём из хаба */
         }
@@ -2531,14 +2564,14 @@ export function ArmAutoConstructor() {
         setWeakPoints(appliedWeak);
         setSpecialization(true);
         setStep('params');
-        flash(`↩ Из диагностики: ${groups.join(', ')}`);
+        flash(armL(`↩ Из диагностики: ${groups.join(', ')}`));
       }
       if (Array.isArray(wp) && wp.length > 0) {
         const clean = (wp as string[]).slice(0, 3) as ArmWeakPoint[];
         setDiagWeakPoints(clean);
         setSpecialization(true);
         setStep('params');
-        flash(`↩ Мёртвые точки: ${clean.join(', ')}`);
+        flash(armL(`↩ Мёртвые точки: ${clean.join(', ')}`));
         // доза из диагностики (causes + порядок ранжира) — свежий мост перезаписывает
         try {
           const bd = bridgeDoseFromPayload(payload.data);
@@ -2602,7 +2635,7 @@ export function ArmAutoConstructor() {
           if (weak.length) {
             setWeakPoints(weak.slice(0, 2));
             setSpecialization(true);
-            flash(`↩ Динамика: ${weak.slice(0, 2).join(', ')}`);
+            flash(armL(`↩ Динамика: ${weak.slice(0, 2).join(', ')}`));
           }
         } catch {
           /* динамика из моста — эвристика: сбой структуры не ломает применение */
@@ -2615,7 +2648,7 @@ export function ArmAutoConstructor() {
         if ((payload.data as any)?.armDiscipline === 'armlifting') {
           setDiscipline('armlifting');
           const vv = (payload.data as any)?.armLiftingVerdict;
-          flash(`↩ Армлифтинг-диагностика${vv ? `: ${vv}` : ''} → дисциплина «Армлифтинг»`);
+          flash(armL(`↩ Армлифтинг-диагностика${vv ? `: ${vv}` : ''} → дисциплина «Армлифтинг»`));
           // PRO-5 real: упражнения коррекции хвата — только armlifting-ветка (валидация + персист)
           const al = (payload.data as any)?.armLifting;
           const items = Array.isArray(al?.armliftExercises) ? al.armliftExercises : [];
@@ -2680,10 +2713,12 @@ export function ArmAutoConstructor() {
             }
             const compNote =
               comp && typeof comp.pct === 'number' && comp.pct < 60
-                ? ` · полнота ${comp.pct}% — ${comp.missing?.join(', ') || ''}`
+                ? armL(` · полнота ${comp.pct}% — ${comp.missing?.join(', ') || ''}`)
                 : '';
             flash(
-              `↩ Хват-коррекции: ${clean.map((c) => c.exId).join(', ')} → волной ${specClean.length || 1} нед в план при сборке${compNote}`,
+              armL(
+                `↩ Хват-коррекции: ${clean.map((c) => c.exId).join(', ')} → волной ${specClean.length || 1} нед в план при сборке${compNote}`,
+              ),
             );
           } else if (moveLines.length) {
             const pack = { items: [], spec: [], ...movePack };
@@ -2709,7 +2744,7 @@ export function ArmAutoConstructor() {
       try {
         const rf = payload.data?.armRedFlags;
         if (Array.isArray(rf) && rf.length) {
-          flash(`⛔ Red-flags из диагностики: ${rf.join(', ')} — сначала врач, тесты после`);
+          flash(armL(`⛔ Red-flags из диагностики: ${rf.join(', ')} — сначала врач, тесты после`));
         }
       } catch {
         /* red-flags — только баннер: сбой чтения не должен ронять применение */
@@ -2755,7 +2790,7 @@ export function ArmAutoConstructor() {
           const tm: unknown = raw ? JSON.parse(raw) : [];
           if (Array.isArray(tm) && tm.length) {
             clearArmMobilityFromProfile(tm);
-            flash(`🦴 Орто-гарды сняты (${tm.length})`);
+            flash(armL(`🦴 Орто-гарды сняты (${tm.length})`));
           }
           armHealthRemove('he_arm_ortho_mobility');
           armHealthRemove('he_arm_ortho_guards');
@@ -2785,12 +2820,12 @@ export function ArmAutoConstructor() {
             } catch {
               /* маркер мобильности в хранилище — best-effort (статус уже проверен выше) */
             }
-            flash(`🦴 Мобильность из диагностики: ${mobW.join(' + ')} — пул отфильтрован`);
+            flash(armL(`🦴 Мобильность из диагностики: ${mobW.join(' + ')} — пул отфильтрован`));
           } else {
             flash(
               mobRes.status === 'no_consent'
-                ? `🦴 Мобильность не записана (${mobW.join(' + ')}): включите согласие ARM в диагностике`
-                : `🦴 Мобильность не записана (${mobW.join(' + ')}): ошибка хранилища`,
+                ? armL(`🦴 Мобильность не записана (${mobW.join(' + ')}): включите согласие ARM в диагностике`)
+                : armL(`🦴 Мобильность не записана (${mobW.join(' + ')}): ошибка хранилища`),
             );
           }
         }
@@ -2821,7 +2856,7 @@ export function ArmAutoConstructor() {
         } catch {
           /* noop */
         }
-        if (added > 0) flash(`↩ Попытки помоста из диагностики: +${added} — в журнал платформы`);
+        if (added > 0) flash(armL(`↩ Попытки помоста из диагностики: +${added} — в журнал платформы`));
         // (2b) Волна 20: 24/48ч болевой монитор — сырые вводы хаба (вердикт считает билдер).
         const pmRaw = d?.armPainMonitor;
         if (pmRaw === null) setProPainMonitor(null);
@@ -2832,18 +2867,18 @@ export function ArmAutoConstructor() {
           const acw = normalizeArmAcwrDanger(d.armAcwrDanger);
           setDiagAcwrDangerMuscles(acw);
           if (acw.length)
-            flash(`⚡ Диагностика: перегруз по мышцам (${acw.join(', ')}) — учтено в объёме первых 2 нед (×0.8)`);
+            flash(armL(`⚡ Диагностика: перегруз по мышцам (${acw.join(', ')}) — учтено в объёме первых 2 нед (×0.8)`));
         }
         // (4) L/R-вердикт хаба — info-слой, двойного перераспределения нет (билдер сам от left/right)
         const bil = d?.armBilateral;
         if (bil && typeof bil === 'object') {
           const bits: string[] = [];
-          if (bil.weakArm) bits.push(`слабая ${SIDE_RU[String(bil.weakArm)] || String(bil.weakArm)}`);
+          if (bil.weakArm) bits.push(armL(`слабая ${armL(SIDE_RU[String(bil.weakArm)] || String(bil.weakArm))}`));
           if (Number.isFinite(Number(bil.weakSets)) && Number.isFinite(Number(bil.strongSets)))
-            bits.push(`${bil.weakSets}/${bil.strongSets} сетов`);
+            bits.push(armL(`${bil.weakSets}/${bil.strongSets} сетов`));
           if (bil.asymmetryPct != null && Number.isFinite(Number(bil.asymmetryPct)))
-            bits.push(`асим ${bil.asymmetryPct}%`);
-          if (bits.length) flash(`🧤 Двусторонний план из диагностики: ${bits.join(' · ')}`);
+            bits.push(armL(`асим ${bil.asymmetryPct}%`));
+          if (bits.length) flash(armL(`🧤 Двусторонний план из диагностики: ${bits.join(' · ')}`));
         }
       } catch {
         /* мобильность/попытки/боль/ACWR/L-R — best-effort: сбой не ломает приём остальных полей моста */
@@ -2856,7 +2891,7 @@ export function ArmAutoConstructor() {
           if (mu.oppHand) setTopOppHand(String(mu.oppHand));
           if (Number.isFinite(Number(mu.weightDeltaKg)) && Number(mu.weightDeltaKg) !== 0)
             setTopWD(String(mu.weightDeltaKg));
-          flash('↩ Матчап из диагностики применён');
+          flash(armL('↩ Матчап из диагностики применён'));
         }
         // TOP wave-13: профиль хаба (L/R, вес, RT) + динамика → RFD
         try {
@@ -2912,7 +2947,7 @@ export function ArmAutoConstructor() {
           const al = (payload.data as any)?.armLifting;
           if (al && typeof al === 'object') {
             const parts: string[] = [];
-            if (al.weightClass) parts.push(`класс ${al.weightClass}`);
+            if (al.weightClass) parts.push(armL(`класс ${al.weightClass}`));
             if (al.prescription) parts.push(String(al.prescription));
             if (al.lms && Array.isArray(al.lms.steps) && al.lms.steps.length) {
               parts.push(`LMS${al.lms.label ? ` (${al.lms.label})` : ''}: ${(al.lms.steps as number[]).join(' → ')}`);
@@ -2924,8 +2959,8 @@ export function ArmAutoConstructor() {
               const dwRu = ARMLIFT_WEAK_LINK_SHORT_RU[dw as keyof typeof ARMLIFT_WEAK_LINK_SHORT_RU] || dw;
               const dc = (al as any).diagCorrections;
               const top1 = Array.isArray(dc) && dc.length && (dc[0] as any).title ? String((dc[0] as any).title) : '';
-              parts.push(`диагноз: ${dwRu}${top1 ? ` → ${top1}` : ''}`);
-              if (dw === 'conditioning') flash('🔴 Диагноз армлифтинга: боль — нагрузку не ставим, сначала врач');
+              parts.push(armL(`диагноз: ${armL(dwRu)}${top1 ? ` → ${armL(top1)}` : ''}`));
+              if (dw === 'conditioning') flash(armL('🔴 Диагноз армлифтинга: боль — нагрузку не ставим, сначала врач'));
             }
             // PRO-6 M10: движение из моста (фаза/попытки/рука/кривая/условия/видео/боль) — видимыми строками (сборку не меняем).
             // Отдельного flash нет осознанно: итоговый flash parts ниже перезатёр бы его (как conditioning выше) — стоп-строка живёт в persistent-линии.
@@ -2935,7 +2970,7 @@ export function ArmAutoConstructor() {
             } catch {
               /* строки движения армлифтинга — необязательное дополнение к сводке */
             }
-            if (parts.length) flash(`🏋️ Армлифтинг-мост: ${parts.join(' · ')}`);
+            if (parts.length) flash(armL(`🏋️ Армлифтинг-мост: ${parts.join(' · ')}`));
           }
         } catch {
           /* сводка армлифтинг-моста — best-effort: сбой не должен ломать Table-IQ */
@@ -2947,7 +2982,7 @@ export function ArmAutoConstructor() {
           } catch {
             /* персист Table-IQ — best-effort */
           }
-          flash(`↩ Table-IQ: ${bouts.length} схваток из диагностики`);
+          flash(armL(`↩ Table-IQ: ${bouts.length} схваток из диагностики`));
         }
         // Движение схватки P1–P6 из хаба — инфо-слой (сборку не меняем)
         // Персист — только diagSnap.movement ниже (его читает печать)
@@ -2967,31 +3002,31 @@ export function ArmAutoConstructor() {
         if (ax && typeof ax === 'object') {
           if ((ax as any).trunkRotatedTowardAttack) {
             setAxTrunk(true);
-            bits.push('скрут');
+            bits.push(armL('скрут'));
           }
           if ((ax as any).wristElbowShoulderAligned === false) {
             setAxMisalign(true);
-            bits.push('ось');
+            bits.push(armL('ось'));
           }
           if ((ax as any).wristBehindShoulder) {
             setAxBehind(true);
-            bits.push('запястье');
+            bits.push(armL('запястье'));
           }
           if ((ax as any).wristExtendedDorsally) {
             setAxDorsal(true);
-            bits.push('кисть');
+            bits.push(armL('кисть'));
           }
           if ((ax as any).coldNoWarmup) {
             setAxCold(true);
-            bits.push('холод');
+            bits.push(armL('холод'));
           }
           if ((ax as any).fightingFromDefense) {
             setAxDefense(true);
-            bits.push('защита');
+            bits.push(armL('защита'));
           }
           if ((ax as any).sideMaxAttempt) {
             setAxSideMax(true);
-            bits.push('макс');
+            bits.push(armL('макс'));
           }
           if (bits.length) setCycAxisOn(true);
         }
@@ -3002,7 +3037,9 @@ export function ArmAutoConstructor() {
         }
         if (bits.length || warmed)
           flash(
-            `🦴 Ось из диагностики${bits.length ? `: ${bits.join(' + ')}` : ''}${warmed ? ' · разминка выполнена' : ''} — гейты применены`,
+            armL(
+              `🦴 Ось из диагностики${bits.length ? `: ${bits.join(' + ')}` : ''}${warmed ? armL(' · разминка выполнена') : ''} — гейты применены`,
+            ),
           );
       } catch {
         /* ось/warmup из чеклиста — best-effort: сбой не ломает приём bench */
@@ -3157,11 +3194,11 @@ export function ArmAutoConstructor() {
   const addPeak = () => {
     const w = Math.round(Number(peakWeekInput));
     if (!Number.isFinite(w) || w < 1 || w > weeks) {
-      flash(`⚠ Неделя старта: 1–${weeks}`);
+      flash(armL(`⚠ Неделя старта: 1–${weeks}`));
       return;
     }
     if (peaks.some((p) => p.week === w)) {
-      flash('⚠ Этот старт уже добавлен');
+      flash(armL('⚠ Этот старт уже добавлен'));
       return;
     }
     setPeaks((prev) =>
@@ -3715,9 +3752,9 @@ export function ArmAutoConstructor() {
         : null;
       const continuityNote =
         continuity?.reason === 'discipline'
-          ? ' · кросс-мезо пропущен: прошлый план другой дисциплины'
+          ? armL(' · кросс-мезо пропущен: прошлый план другой дисциплины')
           : continuity?.reason === 'age'
-            ? ' · кросс-мезо пропущен: прошлый план старше 120 дней'
+            ? armL(' · кросс-мезо пропущен: прошлый план старше 120 дней')
             : '';
       const cutSnapIn: any =
         builtPlan?.inputSnapshot && typeof builtPlan.inputSnapshot === 'object' ? builtPlan.inputSnapshot : null;
@@ -4059,11 +4096,13 @@ export function ArmAutoConstructor() {
         setReplanPlan(null);
         setReplanResult(null);
         setStep('plan');
-        const injInfo = diagWeakPoints.length ? ` + ${diagWeakPoints.join(', ')} инъекция` : '';
+        const injInfo = diagWeakPoints.length ? armL(` + ${diagWeakPoints.join(', ')} инъекция`) : '';
         flash(
           persisted
-            ? `✅ План собран: ${plan.pattern.name}, ${plan.weeks.length} нед${injInfo}${continuityNote}`
-            : `⚠ План собран (${plan.pattern.name}, ${plan.weeks.length} нед), но не сохранён: хранилище недоступно/переполнено${injInfo}${continuityNote}`,
+            ? armL(`✅ План собран: ${armL(plan.pattern.name)}, ${plan.weeks.length} нед${injInfo}${continuityNote}`)
+            : armL(
+                `⚠ План собран (${armL(plan.pattern.name)}, ${plan.weeks.length} нед), но не сохранён: хранилище недоступно/переполнено${injInfo}${continuityNote}`,
+              ),
         );
       };
       if (!isArmBuildWorkerSupported()) {
@@ -4080,17 +4119,17 @@ export function ArmAutoConstructor() {
           try {
             applyBuiltPlan(raw);
           } catch (e: any) {
-            flash(`❌ Ошибка: ${e?.message || e}`);
+            flash(armL(`❌ Ошибка: ${armL(String(e?.message || e))}`));
           }
         })
         .catch((e: any) => {
-          if (seq === buildSeqRef.current) flash(`❌ Ошибка: ${e?.message || e}`);
+          if (seq === buildSeqRef.current) flash(armL(`❌ Ошибка: ${armL(String(e?.message || e))}`));
         })
         .finally(() => {
           if (seq === buildSeqRef.current) setBuildingPlan(false);
         });
     } catch (e: any) {
-      flash(`❌ Ошибка: ${e?.message || e}`);
+      flash(armL(`❌ Ошибка: ${armL(String(e?.message || e))}`));
     }
   };
 
@@ -4126,21 +4165,21 @@ export function ArmAutoConstructor() {
   const applyProgramEntry = (entry: ArmProgramEntry): boolean => {
     try {
       if (!entry || typeof entry !== 'object' || (entry.kind !== 'split' && entry.kind !== 'cycle')) {
-        flash('⚠ Не удалось применить программу: неизвестная запись');
+        flash(armL('⚠ Не удалось применить программу: неизвестная запись'));
         return false;
       }
       const title = String(entry.title || entry.id || '—');
       const planInput = armProgramToPlanInput(entry);
       const planWeeks = Number(planInput.weeks);
       if (!Number.isFinite(planWeeks) || planWeeks <= 0) {
-        flash(`⚠ Не удалось применить «${title}»: некорректная длительность`);
+        flash(armL(`⚠ Не удалось применить «${armL(title)}»: некорректная длительность`));
         return false;
       }
       const weeksSafe = Math.max(2, Math.min(52, Math.round(planWeeks)));
       if (entry.kind === 'split') {
         const pid = planInput.patternId;
         if (!pid || !ARM_SPLIT_PATTERNS.some((p) => p.id === pid)) {
-          flash(`⚠ Не удалось применить «${title}»: сплит не найден`);
+          flash(armL(`⚠ Не удалось применить «${armL(title)}»: сплит не найден`));
           return false;
         }
         if (
@@ -4156,12 +4195,12 @@ export function ArmAutoConstructor() {
         // Wave 11: one-click сборка читает weeksInput (а не только weeks) — синхронизируем сразу.
         setWeeksInput(String(weeksSafe));
         setCycId('');
-        flash(`📚 Выбрано: ${title} · ${planInput.weeks} нед — проверьте параметры и соберите план`);
+        flash(armL(`📚 Выбрано: ${armL(title)} · ${planInput.weeks} нед — проверьте параметры и соберите план`));
         return true;
       }
       const cid = planInput.cycleId;
       if (!cid || !ARM_CYCLE_LIBRARY.some((c) => c.id === cid)) {
-        flash(`⚠ Не удалось применить «${title}»: цикл не найден`);
+        flash(armL(`⚠ Не удалось применить «${armL(title)}»: цикл не найден`));
         return false;
       }
       if (
@@ -4174,10 +4213,10 @@ export function ArmAutoConstructor() {
       setCycId(cid);
       setWeeks(weeksSafe);
       setWeeksInput(String(weeksSafe));
-      flash(`📚 Выбран цикл: ${title} · ${planInput.weeks} нед — проверьте параметры и соберите план`);
+      flash(armL(`📚 Выбран цикл: ${armL(title)} · ${planInput.weeks} нед — проверьте параметры и соберите план`));
       return true;
     } catch (e: any) {
-      flash(`⚠ Не удалось применить программу: ${e?.message || e}`);
+      flash(armL(`⚠ Не удалось применить программу: ${armL(String(e?.message || e))}`));
       return false;
     }
   };
@@ -4300,7 +4339,7 @@ export function ArmAutoConstructor() {
     }
   }, [yearSeries, yearWeeks, yearSuggest, discipline]);
   const YEAR_SERIES = [
-    { id: 'local', label: 'Локальный' },
+    { id: 'local', label: armL('Локальный') },
     { id: 'waf_worlds', label: 'WAF Worlds' },
     { id: 'east_vs_west', label: 'East-vs-West' },
     { id: 'super_series', label: 'Super Series' },
@@ -4564,7 +4603,7 @@ export function ArmAutoConstructor() {
     committedEditsRef.current = prevSignature;
     if (persistFailRef.current !== signature) {
       persistFailRef.current = signature;
-      flash('⚠ Не удалось сохранить план в хранилище (доступно/переполнено)');
+      flash(armL('⚠ Не удалось сохранить план в хранилище (доступно/переполнено)'));
     }
   }, [builtPlan, viewPlan, editsCount, armEdits, replanPlan, replanNonce]);
   // Гейт экспорта — единый движковый helper: только safety-blocked[] и структурные
@@ -4579,7 +4618,7 @@ export function ArmAutoConstructor() {
   const exportBlocked = exportBlockReasons.length > 0;
   const flashExportError = (e: unknown, fallback: string) => {
     if (e instanceof ArmPlanExportBlockedError) {
-      flash(`⛔ Экспорт заблокирован: ${e.reasons.join('; ')}`);
+      flash(armL(`⛔ Экспорт заблокирован: ${armLDeep(e.reasons).join('; ')}`));
       return;
     }
     flash(fallback);
@@ -4588,12 +4627,12 @@ export function ArmAutoConstructor() {
   const replanFromFact = () => {
     try {
       if (!viewPlan) {
-        flash('⚠ План не собран — пересчёт по факту недоступен');
+        flash(armL('⚠ План не собран — пересчёт по факту недоступен'));
         return;
       }
       const facts = Array.isArray(diarySessions) ? (diarySessions as any) : [];
       if (facts.length === 0) {
-        flash('⚠ Нет записей дневника — пересчёт по факту недоступен');
+        flash(armL('⚠ Нет записей дневника — пересчёт по факту недоступен'));
         return;
       }
       // P2-3: вход всегда из базы без overlay пересчёта — иначе повторный клик
@@ -4613,12 +4652,12 @@ export function ArmAutoConstructor() {
         resetArmEditsState();
         setReplanNonce((n) => n + 1);
         setReplanPlan(result.plan);
-        flash(`🔄 Остаток пересчитан по факту: с Н${result.fromWeek}, изменений ${result.changes.length}`);
+        flash(armL(`🔄 Остаток пересчитан по факту: с Н${result.fromWeek}, изменений ${result.changes.length}`));
       } else {
-        flash('🔄 Изменений нет — план оставлен без изменений');
+        flash(armL('🔄 Изменений нет — план оставлен без изменений'));
       }
     } catch (e: any) {
-      flash(`⚠ Пересчёт по факту не удался: ${e?.message || e}`);
+      flash(armL(`⚠ Пересчёт по факту не удался: ${armL(String(e?.message || e))}`));
     }
   };
 
@@ -4628,19 +4667,19 @@ export function ArmAutoConstructor() {
   const adaptArmWeekToGymProfile = () => {
     try {
       if (!builtPlan) {
-        flash('⚠ План не собран — сначала соберите план');
+        flash(armL('⚠ План не собран — сначала соберите план'));
         return;
       }
       const profile = armGymProfileOrDefault(gymProfileId);
       const res = buildArmTravelWeek(viewPlan, weekSel, gymProfileId);
       if (!res.week) {
         setGymAdaptNotes(res.notes);
-        flash(`⚠ Неделя ${weekSel} не найдена — адаптация не применена`);
+        flash(armL(`⚠ Неделя ${weekSel} не найдена — адаптация не применена`));
         return;
       }
       setGymAdaptNotes(res.notes);
       if (res.changed === 0 && res.removed === 0) {
-        flash(`✅ ${profile.label}: изменений нет — неделя ${weekSel} уже доступна`);
+        flash(armL(`✅ ${armL(profile.label)}: изменений нет — неделя ${weekSel} уже доступна`));
         return;
       }
       // База — viewPlan (уже с ручными правками и активным replan-overlay): иначе
@@ -4676,11 +4715,13 @@ export function ArmAutoConstructor() {
       const persisted = persistArmPlan(nextPlan);
       flash(
         persisted
-          ? `🏋️ ${profile.label}: Н${weekSel} адаптирована — замен: ${res.changed}, снято: ${res.removed}`
-          : `⚠ ${profile.label}: Н${weekSel} адаптирована (замен: ${res.changed}, снято: ${res.removed}), но не сохранено: хранилище недоступно/переполнено`,
+          ? armL(`🏋️ ${armL(profile.label)}: Н${weekSel} адаптирована — замен: ${res.changed}, снято: ${res.removed}`)
+          : armL(
+              `⚠ ${armL(profile.label)}: Н${weekSel} адаптирована (замен: ${res.changed}, снято: ${res.removed}), но не сохранено: хранилище недоступно/переполнено`,
+            ),
       );
     } catch (e: any) {
-      flash(`⚠ Не удалось адаптировать неделю: ${e?.message || e}`);
+      flash(armL(`⚠ Не удалось адаптировать неделю: ${armL(String(e?.message || e))}`));
     }
   };
 
@@ -4694,7 +4735,7 @@ export function ArmAutoConstructor() {
         normalizedPlan?.level || normalizedPlan?.inputSnapshot?.level || level,
       );
       if (!prepared || typeof prepared !== 'object' || !prepared.validation) {
-        return { ok: false, error: 'снимок валидации не построен' };
+        return { ok: false, error: armL('снимок валидации не построен') };
       }
       return { ok: true, plan: prepared };
     } catch (e: any) {
@@ -4734,24 +4775,26 @@ export function ArmAutoConstructor() {
   const applyImportedArmPlan = (plan: any, fallbackName?: string) => {
     const prepared = prepareArmPlanForApply(plan);
     if (!prepared.ok) {
-      flash(`⚠ Не удалось проверить импортированный план: ${prepared.error}`);
+      flash(armL(`⚠ Не удалось проверить импортированный план: ${prepared.error}`));
       return;
     }
     const next = prepared.plan;
     const persisted = applyValidatedArmPlan(next);
-    const name = String(next?.pattern?.name || next?.pattern?.id || fallbackName || 'план');
+    const name = String(next?.pattern?.name || next?.pattern?.id || fallbackName || armL('план'));
     const weeksN = Array.isArray(next?.weeks) ? next.weeks.length : 0;
     flash(
       persisted
-        ? `📥 Импортировано: ${name} · ${weeksN} нед`
-        : `⚠ Импортировано: ${name} · ${weeksN} нед, но не сохранено: хранилище недоступно/переполнено`,
+        ? armL(`📥 Импортировано: ${armL(name)} · ${weeksN} нед`)
+        : armL(`⚠ Импортировано: ${armL(name)} · ${weeksN} нед, но не сохранено: хранилище недоступно/переполнено`),
     );
   };
 
   const importArmPlanJson = (rawText: string, fileName?: string) => {
     if (rawText.length > 2 * 1024 * 1024) {
       flash(
-        `⚠ Файл слишком большой (${(rawText.length / (1024 * 1024)).toFixed(1)} МБ, максимум 2 МБ) — импорт отменён`,
+        armL(
+          `⚠ Файл слишком большой (${(rawText.length / (1024 * 1024)).toFixed(1)} МБ, максимум 2 МБ) — импорт отменён`,
+        ),
       );
       return;
     }
@@ -4759,11 +4802,11 @@ export function ArmAutoConstructor() {
     try {
       parsed = JSON.parse(rawText);
     } catch (e: any) {
-      flash(`⚠ Не удалось прочитать JSON: ${e?.message || e}`);
+      flash(armL(`⚠ Не удалось прочитать JSON: ${armL(String(e?.message || e))}`));
       return;
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      flash('⚠ В файле нет плана (нужен JSON-объект с plan или weeks[])');
+      flash(armL('⚠ В файле нет плана (нужен JSON-объект с plan или weeks[])'));
       return;
     }
     const candidate = parsed && Array.isArray(parsed.plan?.weeks) ? parsed.plan : parsed;
@@ -4777,7 +4820,7 @@ export function ArmAutoConstructor() {
       typeof candidate.pattern === 'object' &&
       !Array.isArray(candidate.pattern);
     if (!valid) {
-      flash('⚠ В файле нет плана (нужен plan с pattern и непустым массивом weeks[])');
+      flash(armL('⚠ В файле нет плана (нужен plan с pattern и непустым массивом weeks[])'));
       return;
     }
     const weeksValid = candidate.weeks.every(
@@ -4796,12 +4839,12 @@ export function ArmAutoConstructor() {
         ),
     );
     if (!weeksValid) {
-      flash('⚠ Не удалось прочитать план: недели/сессии повреждены');
+      flash(armL('⚠ Не удалось прочитать план: недели/сессии повреждены'));
       return;
     }
     const normalized = normalizeImportedArmPlan(candidate);
     if (!normalized.ok) {
-      flash(`⚠ Не удалось прочитать план: ${normalized.error}`);
+      flash(armL(`⚠ Не удалось прочитать план: ${normalized.error}`));
       return;
     }
     applyImportedArmPlan(normalized.plan, fileName);
@@ -4829,7 +4872,7 @@ export function ArmAutoConstructor() {
     };
     readText()
       .then((txt) => importArmPlanJson(txt, f?.name))
-      .catch(() => flash('⚠ Не удалось прочитать файл'));
+      .catch(() => flash(armL('⚠ Не удалось прочитать файл')));
   };
 
   const curWeek = viewPlan?.weeks?.find((w: any) => w.week === weekSel) || viewPlan?.weeks?.[0];
@@ -4955,36 +4998,41 @@ export function ArmAutoConstructor() {
   }, [viewPlan]);
 
   // Саммари аккордеонов — чистые производные для шапки (логики нет).
-  const summWeak = weakPoints.length ? weakPoints.map((m) => ARM_MUSCLE_RU[m] || m).join(' + ') : 'Не выбрано';
+  const summWeak = weakPoints.length
+    ? weakPoints.map((m) => armL(ARM_MUSCLE_RU[m] || m)).join(' + ')
+    : armL('Не выбрано');
   const summPed = !showPed
-    ? 'Выкл'
+    ? armL('Выкл')
     : Object.keys(pedDoses).length
-      ? `${Object.values(pedDoses).reduce((a, b) => a + (Number(b) || 0), 0)} мг/нед`
-      : 'Вкл';
+      ? armL(`${Object.values(pedDoses).reduce((a, b) => a + (Number(b) || 0), 0)} мг/нед`)
+      : armL('Вкл');
   // Счётчик — только ARM-мышцы/алиасы (exercise-id из restore workMaxByExercise
   // не входят в 6 полей формы и не должны раздувать «N/6 задано»).
-  const summWm = `${Object.entries(workMaxEdit).filter(([k, v]) => v !== '' && isArmWorkMaxKey(k)).length}/6 задано`;
-  const summPro = `${proBw || '—'} кг · ${proArm === 'both' ? 'обе' : proArm === 'left' ? 'левая' : 'правая'} · ${proDate || 'без даты'}`;
+  const summWm = armL(
+    `${Object.entries(workMaxEdit).filter(([k, v]) => v !== '' && isArmWorkMaxKey(k)).length}/6 задано`,
+  );
+  const proArmL = proArm === 'both' ? armL('обе') : proArm === 'left' ? armL('левая') : armL('правая');
+  const summPro = armL(`${proBw || '—'} кг · ${proArmL} · ${proDate || armL('без даты')}`);
   const summTop =
     [
-      topOpp !== 'unknown' && 'матчап',
+      topOpp !== 'unknown' && armL('матчап'),
       topRfd && 'RFD',
       topSim && 'sim',
       topContinuity && 'cross-meso',
-      topGripAuto && 'авто-RPE',
-      topLadder && 'лестница',
+      topGripAuto && armL('авто-RPE'),
+      topLadder && armL('лестница'),
     ]
       .filter(Boolean)
-      .join(' · ') || 'Выкл';
+      .join(' · ') || armL('Выкл');
   const summCyc = cycId
     ? (() => {
         try {
-          return ARM_CYCLE_LIBRARY.find((c) => c.id === cycId)?.name || cycId;
+          return armL(ARM_CYCLE_LIBRARY.find((c) => c.id === cycId)?.name || cycId);
         } catch {
           return cycId;
         }
       })()
-    : 'Обычный план';
+    : armL('Обычный план');
   const rankedCycles = useMemo(() => {
     try {
       // №6: весь каталог в пикере (не топ-3) — выбор из всех 19 без селекта
@@ -5029,7 +5077,7 @@ export function ArmAutoConstructor() {
   ];
   const summFocus = (() => {
     try {
-      return GRIP_FOCI.find((g) => g.id === gripFocus)?.label || gripFocus;
+      return armL(GRIP_FOCI.find((g) => g.id === gripFocus)?.label || gripFocus) || gripFocus;
     } catch {
       return gripFocus;
     }
@@ -5044,7 +5092,8 @@ export function ArmAutoConstructor() {
   return (
     <AdRoot rootClass="train-arm" busy={buildingPlan}>
       <div style={PLANNER_HEAD_BAR}>
-        <span style={PLANNER_HEAD_TITLE}>🤝 Арм-конструктор</span>
+        <span style={PLANNER_HEAD_TITLE}>{armL('🤝 Арм-конструктор')}</span>
+        <ArmLangToggle compact />
         {best ? (
           <span className="ad-hero-side" style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
             <div
@@ -5072,14 +5121,14 @@ export function ArmAutoConstructor() {
                   color: 'var(--text-muted)',
                 }}
               >
-                баллов
+                {armL('баллов')}
               </span>
             </div>
             <div
               className="ad-hero-name"
               style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', lineHeight: 1.3, minWidth: 0 }}
             >
-              {best.name}
+              {armL(best.name)}
               <span
                 style={{
                   display: 'block',
@@ -5089,7 +5138,9 @@ export function ArmAutoConstructor() {
                   fontVariantNumeric: 'tabular-nums',
                 }}
               >
-                лучший сплит · {daysPerWeek} дн/нед
+                {armL('лучший сплит · ')}
+                {daysPerWeek}
+                {armL(' дн/нед')}
               </span>
             </div>
           </span>
@@ -5099,7 +5150,7 @@ export function ArmAutoConstructor() {
       <div style={PLANNER_STEP_NAV_WRAP}>
         <PlannerStepNav
           dataNav="arm"
-          steps={STEP_DEFS}
+          steps={STEP_DEFS.map((s) => ({ ...s, label: armL(s.label) }))}
           groups={STEP_GROUPS}
           active={step}
           onSelect={(id) => {
@@ -5113,42 +5164,42 @@ export function ArmAutoConstructor() {
 
       {msg && (
         <div className="ad-toast" data-arm="msg" role="status" style={PLANNER_FLASH}>
-          {msg}
+          {armL(msg)}
         </div>
       )}
 
       {step === 'params' && (
         <AdCard className="ad-stepview">
-          <AdSec title="🎛 Параметры">
+          <AdSec title={armL('🎛 Параметры')}>
             <div className="ad-list">
               <div>
-                <div className="ad-fl">Дисциплина</div>
+                <div className="ad-fl">{armL('Дисциплина')}</div>
                 <div className="ad-chips">
                   {DISCIPLINES.map((d) => (
                     <AdChip key={d.id} active={discipline === d.id} onClick={() => setDiscipline(d.id)}>
-                      {d.label}
+                      {armL(d.label)}
                     </AdChip>
                   ))}
                 </div>
               </div>
               <div>
-                <div className="ad-fl">Техника (стол)</div>
+                <div className="ad-fl">{armL('Техника (стол)')}</div>
                 <div className="ad-chips">
                   {TECHNIQUES.map((t) => (
                     <AdChip key={t.id} active={technique === t.id} onClick={() => setTechnique(t.id)}>
-                      {t.label}
+                      {armL(t.label)}
                     </AdChip>
                   ))}
                 </div>
               </div>
               <div>
-                <div className="ad-fl">Уровень</div>
+                <div className="ad-fl">{armL('Уровень')}</div>
                 <div className="ad-chips">
                   {[
-                    { id: 'beginner', label: 'Новичок' },
-                    { id: 'intermediate', label: 'Средний' },
-                    { id: 'advanced', label: 'Продвинутый' },
-                    { id: 'enhanced', label: 'На курсе' },
+                    { id: 'beginner', label: armL('Новичок') },
+                    { id: 'intermediate', label: armL('Средний') },
+                    { id: 'advanced', label: armL('Продвинутый') },
+                    { id: 'enhanced', label: armL('На курсе') },
                   ].map((l) => (
                     <AdChip key={l.id} active={level === l.id} onClick={() => setLevel(l.id)}>
                       {l.label}
@@ -5157,17 +5208,17 @@ export function ArmAutoConstructor() {
                 </div>
               </div>
               <div>
-                <div className="ad-fl">Цель</div>
+                <div className="ad-fl">{armL('Цель')}</div>
                 <div className="ad-chips">
                   {GOALS.map((g) => (
                     <AdChip key={g.id} active={goal === g.id} onClick={() => setGoal(g.id)}>
-                      {g.label}
+                      {armL(g.label)}
                     </AdChip>
                   ))}
                 </div>
               </div>
               <AdGrid cols="2">
-                <AdField label="Недель">
+                <AdField label={armL('Недель')}>
                   <input
                     type="number"
                     min={2}
@@ -5187,7 +5238,7 @@ export function ArmAutoConstructor() {
                     }}
                   />
                 </AdField>
-                <AdField label="Дней/нед">
+                <AdField label={armL('Дней/нед')}>
                   <input
                     type="number"
                     min={2}
@@ -5201,11 +5252,11 @@ export function ArmAutoConstructor() {
           </AdSec>
 
           {discipline !== 'armwrestling' && (
-            <AdSec title="Хват-фокус" collapsible defaultOpen={false} summary={summFocus}>
+            <AdSec title={armL('Хват-фокус')} collapsible defaultOpen={false} summary={summFocus}>
               <div className="ad-chips">
                 {GRIP_FOCI.map((g) => (
                   <AdChip key={g.id} active={gripFocus === g.id} onClick={() => setGripFocus(g.id)}>
-                    {g.label}
+                    {armL(g.label)}
                   </AdChip>
                 ))}
               </div>
@@ -5214,10 +5265,12 @@ export function ArmAutoConstructor() {
 
           <AdCta>
             <AdBtn variant="primary" block hero onClick={() => setStep('athlete')}>
-              Далее: Атлет →
+              {armL('Далее: Атлет →')}
             </AdBtn>
             <div className="ad-muted">
-              Лучший сплит: <b>{best?.name || '—'}</b> ({rankedShown[0]?.score ?? 0} баллов)
+              {armL('Лучший сплит: ')}
+              <b>{best?.name || '—'}</b> ({rankedShown[0]?.score ?? 0}
+              {armL(' баллов)')}
             </div>
           </AdCta>
         </AdCard>
@@ -5226,8 +5279,8 @@ export function ArmAutoConstructor() {
       {step === 'athlete' && (
         <AdCard className="ad-stepview">
           <AdSec
-            title="🎯 Слабые зоны (1–2)"
-            hint="Специализация ×1.3 — мышцы"
+            title={armL('🎯 Слабые зоны (1–2)')}
+            hint={armL('Специализация ×1.3 — мышцы')}
             collapsible
             defaultOpen
             summary={summWeak}
@@ -5253,14 +5306,14 @@ export function ArmAutoConstructor() {
             <AdSwitch
               checked={specialization}
               onChange={setSpecialization}
-              label="Специализация (цель ×1.3, блоки ниже)"
+              label={armL('Специализация (цель ×1.3, блоки ниже)')}
             />
             {specialization && (
               <div>
-                <div className="ad-fl">Фокус-мышца (×1.3 без выбора целей)</div>
+                <div className="ad-fl">{armL('Фокус-мышца (×1.3 без выбора целей)')}</div>
                 <div className="ad-chips">
                   <AdChip active={focusGroup === ''} onClick={() => setFocusGroup('')}>
-                    — нет
+                    {armL('— нет')}
                   </AdChip>
                   {[
                     'wrist_flexors',
@@ -5280,12 +5333,12 @@ export function ArmAutoConstructor() {
                 </div>
               </div>
             )}
-            {specialization && <span className="ad-tip">{specPreview.rationale}</span>}
+            {specialization && <span className="ad-tip">{armL(String(specPreview.rationale || ''))}</span>}
             {orthoFlagsLine && <AdBanner tone="warn">{orthoFlagsLine}</AdBanner>}
             {specialization && (
               <div data-arm="spec-blocks">
                 <div className="ad-muted">
-                  Блоки специализации: недели → цели → доноры (пусто = legacy-блок 6 нед + баланс).
+                  {armL('Блоки специализации: недели → цели → доноры (пусто = legacy-блок 6 нед + баланс).')}
                 </div>
                 {specBlocks.map((b, i) => (
                   <div key={i} className="ad-sec ad-bio" data-arm="spec-block" data-valid="na">
@@ -5293,13 +5346,13 @@ export function ArmAutoConstructor() {
                       className="ad-row"
                       style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-end' }}
                     >
-                      <AdField label="С нед">
+                      <AdField label={armL('С нед')}>
                         <input
                           type="number"
                           min={1}
                           max={weeks}
                           value={b.weekStart}
-                          aria-label={`Начало блока ${i + 1}`}
+                          aria-label={armL(`Начало блока ${i + 1}`)}
                           onChange={(e) =>
                             updateSpecBlock(i, {
                               weekStart: Math.max(1, Math.min(weeks, parseInt(e.target.value) || 1)),
@@ -5308,13 +5361,13 @@ export function ArmAutoConstructor() {
                           style={{ width: 70 }}
                         />
                       </AdField>
-                      <AdField label="По нед">
+                      <AdField label={armL('По нед')}>
                         <input
                           type="number"
                           min={1}
                           max={weeks}
                           value={b.weekEnd}
-                          aria-label={`Конец блока ${i + 1}`}
+                          aria-label={armL(`Конец блока ${i + 1}`)}
                           onChange={(e) =>
                             updateSpecBlock(i, { weekEnd: Math.max(1, Math.min(weeks, parseInt(e.target.value) || 1)) })
                           }
@@ -5322,29 +5375,33 @@ export function ArmAutoConstructor() {
                         />
                       </AdField>
                       <AdSheetSelect
-                        label="Доноры"
+                        label={armL('Доноры')}
                         hook="spec-donor-mode"
                         value={b.mode}
                         onChange={(v) => updateSpecBlock(i, { mode: v as UiSpecBlock['mode'] })}
                         options={[
-                          { id: 'none', label: '— без снятия (цель сама)', desc: 'доноры не трогаются' },
+                          { id: 'none', label: armL('— без снятия (цель сама)'), desc: armL('доноры не трогаются') },
                           {
                             id: 'reduce_direct_to_floor',
-                            label: 'Снять до MEV',
-                            desc: 'изоляции доноров вниз до минимального объёма',
+                            label: armL('Снять до MEV'),
+                            desc: armL('изоляции доноров вниз до минимального объёма'),
                           },
                           {
                             id: 'remove_direct_when_indirect_covers_floor',
-                            label: 'Снять до MEV (агрессивно)',
-                            desc: 'дополнительно −1 сет изоляций',
+                            label: armL('Снять до MEV (агрессивно)'),
+                            desc: armL('дополнительно −1 сет изоляций'),
                           },
                         ]}
                       />
-                      <AdBtn variant="ghost" onClick={() => removeSpecBlock(i)} aria-label={`Убрать блок ${i + 1}`}>
-                        ✕ Блок
+                      <AdBtn
+                        variant="ghost"
+                        onClick={() => removeSpecBlock(i)}
+                        aria-label={armL(`Убрать блок ${i + 1}`)}
+                      >
+                        {armL('✕ Блок')}
                       </AdBtn>
                     </div>
-                    <div className="ad-muted">Цели блока (1–2):</div>
+                    <div className="ad-muted">{armL('Цели блока (1–2):')}</div>
                     <div className="ad-chips">
                       {ARM_MUSCLES.map((m) => (
                         <AdChip
@@ -5362,7 +5419,7 @@ export function ArmAutoConstructor() {
                         </AdChip>
                       ))}
                     </div>
-                    <div className="ad-muted">Доноры (0–2, только при «Снять до MEV»):</div>
+                    <div className="ad-muted">{armL('Доноры (0–2, только при «Снять до MEV»):')}</div>
                     <div className="ad-chips">
                       {ARM_MUSCLES.map((m) => (
                         <AdChip
@@ -5383,24 +5440,24 @@ export function ArmAutoConstructor() {
                   </div>
                 ))}
                 <AdBtn variant="dark" block onClick={addSpecBlock}>
-                  ＋ Добавить блок специализации
+                  {armL('＋ Добавить блок специализации')}
                 </AdBtn>
                 {specSchedulePreview && (
                   <span className="ad-tip" data-arm="spec-preview">
-                    {specSchedulePreview.rationale}
+                    {armL(String(specSchedulePreview.rationale || ''))}
                   </span>
                 )}
               </div>
             )}
           </AdSec>
           <AdSec
-            title="🧩 MEV-floor для 0-сетовых мышц"
+            title={armL('🧩 MEV-floor для 0-сетовых мышц')}
             hook="mev-zero-muscles"
             collapsible
             defaultOpen={false}
-            summary={mevFloorZeroMuscles.length ? `${mevFloorZeroMuscles.length} мышц` : 'выкл'}
+            summary={mevFloorZeroMuscles.length ? armL(`${mevFloorZeroMuscles.length} мышц`) : armL('выкл')}
           >
-            <div className="ad-muted">MEV-floor для мышц с 0 сетов (экспериментально, практика)</div>
+            <div className="ad-muted">{armL('MEV-floor для мышц с 0 сетов (экспериментально, практика)')}</div>
             <div className="ad-chips">
               {ARM_MUSCLES.map((m) => (
                 <AdChip
@@ -5418,7 +5475,7 @@ export function ArmAutoConstructor() {
           </AdSec>
           {diagWeakPoints.length > 0 && (
             <AdBanner tone="warn">
-              <b>🎯 Мёртвые точки из диагностики (инъекция 3× @% в план)</b>
+              <b>{armL('🎯 Мёртвые точки из диагностики (инъекция 3× @% в план)')}</b>
               <div className="ad-row">
                 {diagWeakPoints.map((wp) => (
                   <span key={wp} className="ad-tag">
@@ -5440,9 +5497,11 @@ export function ArmAutoConstructor() {
                     }
                   }}
                 >
-                  ✕ Сбросить мёртвые точки
+                  {armL('✕ Сбросить мёртвые точки')}
                 </AdBtn>
-                <span className="ad-muted">Инъекция: без дублей в один день, бюджет 85, лимит плеча учтён</span>
+                <span className="ad-muted">
+                  {armL('Инъекция: без дублей в один день, бюджет 85, лимит плеча учтён')}
+                </span>
               </div>
             </AdBanner>
           )}
@@ -5450,14 +5509,15 @@ export function ArmAutoConstructor() {
             (discipline as string) === 'armlifting' && (
               <AdBanner tone="info">
                 <b>
-                  🏋️ Хват-коррекции из армлифтинг-диагностики (волной {armliftCorrections.spec.length || 1} нед в план
-                  при сборке)
+                  {armL('🏋️ Хват-коррекции из армлифтинг-диагностики (волной ')}
+                  {armliftCorrections.spec.length || 1}
+                  {armL(' нед в план при сборке)')}
                 </b>
                 {armliftCorrections.items.length > 0 && (
                   <div className="ad-row">
                     {armliftCorrections.items.map((c) => (
                       <span key={c.exId} className="ad-tag">
-                        {(ARM_EXERCISES as any[]).find((e) => e.id === c.exId)?.name || c.exId} {c.sets}×
+                        {armL((ARM_EXERCISES as any[]).find((e) => e.id === c.exId)?.name || c.exId)} {c.sets}×
                         {c.dayTag || ''}
                       </span>
                     ))}
@@ -5485,40 +5545,47 @@ export function ArmAutoConstructor() {
                       }
                     }}
                   >
-                    ✕ Сбросить хват-коррекции
+                    {armL('✕ Сбросить хват-коррекции')}
                   </AdBtn>
-                  <span className="ad-muted">Инъекция: без дублей в один день, бюджет, кап сессии 8, делод-скип</span>
+                  <span className="ad-muted">
+                    {armL('Инъекция: без дублей в один день, бюджет, кап сессии 8, делод-скип')}
+                  </span>
                 </div>
               </AdBanner>
             )}
 
           <AdSec
-            title="💉 На курсе (PED)"
-            hint={`TendonCap 1.2× (сухожилия медленнее); recovery/HRV, сон, стресс — уже в бюджете. Лаб-множитель MRV: ×${labAdjust.mrvMultiplier.toFixed(2)}${labAdjust.warnings.length ? ` · предупреждений: ${labAdjust.warnings.length}` : ''}.`}
+            title={armL('💉 На курсе (PED)')}
+            hint={armL(
+              `TendonCap 1.2× (сухожилия медленнее); recovery/HRV, сон, стресс — уже в бюджете. Лаб-множитель MRV: ×${labAdjust.mrvMultiplier.toFixed(2)}${
+                labAdjust.warnings.length ? armL(` · предупреждений: ${labAdjust.warnings.length}`) : ''
+              }.`,
+            )}
             collapsible
             defaultOpen={false}
             summary={summPed}
             status={showPed ? 'ok' : undefined}
           >
-            <AdSwitch checked={showPed} onChange={setShowPed} label="💉 На курсе (PED)" />
+            <AdSwitch checked={showPed} onChange={setShowPed} label={armL('💉 На курсе (PED)')} />
             {(labAdjust.mrvMultiplier < 1 || labAdjust.warnings.length > 0) && (
               <div className="ad-tip" data-arm="lab-adjust">
-                🧪 Лаборатория: MRV ×{labAdjust.mrvMultiplier.toFixed(2)}
-                {labAdjust.intensityNote ? ` · ${labAdjust.intensityNote}` : ''}
+                {armL('🧪 Лаборатория: MRV ×')}
+                {labAdjust.mrvMultiplier.toFixed(2)}
+                {labAdjust.intensityNote ? ` · ${armL(String(labAdjust.intensityNote))}` : ''}
                 {labAdjust.warnings.map((w, i) => (
-                  <div key={i}>• {w}</div>
+                  <div key={i}>• {armL(w)}</div>
                 ))}
               </div>
             )}
             {showPed && (
               <>
                 <div>
-                  <div className="ad-fl">Интенсивность курса</div>
+                  <div className="ad-fl">{armL('Интенсивность курса')}</div>
                   <div className="ad-chips">
                     {[
-                      { id: 'mild', label: 'Мягкий' },
-                      { id: 'moderate', label: 'Средний' },
-                      { id: 'heavy', label: 'Тяжёлый' },
+                      { id: 'mild', label: armL('Мягкий') },
+                      { id: 'moderate', label: armL('Средний') },
+                      { id: 'heavy', label: armL('Тяжёлый') },
                     ].map((o) => (
                       <AdChip
                         key={o.id}
@@ -5532,9 +5599,9 @@ export function ArmAutoConstructor() {
                 </div>
                 <AdGrid cols="2">
                   {[
-                    ['test_e', 'Тест энантат мг/нед'],
-                    ['tren_a', 'Тренболон мг/нед'],
-                    ['bold_u', 'Болденон мг/нед'],
+                    ['test_e', armL('Тест энантат мг/нед')],
+                    ['tren_a', armL('Тренболон мг/нед')],
+                    ['bold_u', armL('Болденон мг/нед')],
                   ].map(([k, label]) => (
                     <AdField key={k} label={label}>
                       <input
@@ -5558,14 +5625,14 @@ export function ArmAutoConstructor() {
                   <div data-arm="ped-methodology" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     {pedMethodology.sections.map((s) => (
                       <div key={s.id} className="ad-tip" data-arm={`ped-meth-${s.id}`}>
-                        <div className="ad-sec-t">{s.title}</div>
+                        <div className="ad-sec-t">{armL(s.title)}</div>
                         {s.lines.map((ln, i) => (
                           <div key={i} className="ad-finding" data-level="info">
-                            {ln}
+                            {armL(ln)}
                           </div>
                         ))}
                         <div className="ad-muted" data-arm="ped-meth-rationale">
-                          {s.rationale}
+                          {armL(s.rationale)}
                         </div>
                       </div>
                     ))}
@@ -5573,14 +5640,14 @@ export function ArmAutoConstructor() {
                       <div data-arm="ped-meth-warnings">
                         <AdBanner tone="warn">
                           {pedMethodology.warnings.map((w, i) => (
-                            <div key={i}>{w}</div>
+                            <div key={i}>{armL(w)}</div>
                           ))}
                         </AdBanner>
                       </div>
                     )}
                     <div className="ad-tip" data-arm="ped-meth-disclaimer">
                       {Array.from(new Set([...pedMethodology.honestyNotes, ARM_PED_HONESTY_DISCLAIMER])).map((n, i) => (
-                        <div key={i}>{n}</div>
+                        <div key={i}>{armL(n)}</div>
                       ))}
                     </div>
                   </div>
@@ -5590,8 +5657,8 @@ export function ArmAutoConstructor() {
           </AdSec>
 
           <AdSec
-            title="🏋️ Рабочие максимумы (для прогрессии веса)"
-            hint="Веса теперь используются в плане (вес = workMax × %; PRO: тяж 82%, техника 60%, памп 68%)."
+            title={armL('🏋️ Рабочие максимумы (для прогрессии веса)')}
+            hint={armL('Веса теперь используются в плане (вес = workMax × %; PRO: тяж 82%, техника 60%, памп 68%).')}
             collapsible
             defaultOpen={false}
             summary={summWm}
@@ -5599,12 +5666,12 @@ export function ArmAutoConstructor() {
           >
             <AdGrid cols="3">
               {[
-                ['wrist_flexors', 'Кисть (кг)'],
-                ['pronators', 'Пронация (кг)'],
-                ['supinators', 'Супинация (кг)'],
-                ['brachialis', 'Брахиалис (кг)'],
-                ['grip_support', 'Support RT/Axle (кг)'],
-                ['grip_pinch', 'Pinch (кг)'],
+                ['wrist_flexors', armL('Кисть (кг)')],
+                ['pronators', armL('Пронация (кг)')],
+                ['supinators', armL('Супинация (кг)')],
+                ['brachialis', armL('Брахиалис (кг)')],
+                ['grip_support', armL('Support RT/Axle (кг)')],
+                ['grip_pinch', armL('Pinch (кг)')],
               ].map(([k, label]) => (
                 <AdField key={k} label={label}>
                   <input
@@ -5621,20 +5688,20 @@ export function ArmAutoConstructor() {
               data-arm="calibration"
               style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border-subtle)' }}
             >
-              <div className="ad-sec-t">🧪 Калибровка (один замер → workMax)</div>
+              <div className="ad-sec-t">{armL('🧪 Калибровка (один замер → workMax)')}</div>
               <AdGrid cols="3">
-                <AdField label="Тест">
+                <AdField label={armL('Тест')}>
                   <EditorPopupSelect
-                    ariaLabel="Тест калибровки"
-                    title="Тест калибровки"
+                    ariaLabel={armL('Тест калибровки')}
+                    title={armL('Тест калибровки')}
                     value={calEx}
                     options={[
-                      { id: 'wrist_curl', label: 'Сгибание кисти 5–8' },
-                      { id: 'pronation_hold', label: 'Пронация — холд' },
-                      { id: 'cup_hold', label: 'Cup — холд' },
+                      { id: 'wrist_curl', label: armL('Сгибание кисти 5–8') },
+                      { id: 'pronation_hold', label: armL('Пронация — холд') },
+                      { id: 'cup_hold', label: armL('Cup — холд') },
                       { id: 'rolling_thunder', label: 'Rolling Thunder' },
-                      { id: 'side_press', label: 'Боковое' },
-                      { id: 'coc', label: 'Эспандер CoC' },
+                      { id: 'side_press', label: armL('Боковое') },
+                      { id: 'coc', label: armL('Эспандер CoC') },
                     ]}
                     onChange={(value) => {
                       const v = value as ArmCalibrationExercise;
@@ -5657,18 +5724,18 @@ export function ArmAutoConstructor() {
                   />
                 </AdField>
                 {calEx === 'coc' ? (
-                  <AdField label="Уровень CoC (0…4)">
+                  <AdField label={armL('Уровень CoC (0…4)')}>
                     <input
-                      aria-label="Уровень CoC"
+                      aria-label={armL('Уровень CoC')}
                       value={calCoc}
                       onChange={(e) => setCalCoc(e.target.value)}
                       inputMode="decimal"
                     />
                   </AdField>
                 ) : (
-                  <AdField label="Вес, кг">
+                  <AdField label={armL('Вес, кг')}>
                     <input
-                      aria-label="Вес калибровки"
+                      aria-label={armL('Вес калибровки')}
                       value={calW}
                       onChange={(e) => setCalW(e.target.value)}
                       inputMode="decimal"
@@ -5677,23 +5744,23 @@ export function ArmAutoConstructor() {
                   </AdField>
                 )}
                 {calEx === 'pronation_hold' || calEx === 'cup_hold' ? (
-                  <AdField label="Холд, с">
+                  <AdField label={armL('Холд, с')}>
                     <input
-                      aria-label="Холд калибровки"
+                      aria-label={armL('Холд калибровки')}
                       value={calHold}
                       onChange={(e) => setCalHold(e.target.value)}
                       inputMode="decimal"
                     />
                   </AdField>
                 ) : calEx === 'coc' ? (
-                  <AdField label="Заметка">
-                    <span className="ad-muted">оценка по ступени</span>
+                  <AdField label={armL('Заметка')}>
+                    <span className="ad-muted">{armL('оценка по ступени')}</span>
                   </AdField>
                 ) : (
                   <>
-                    <AdField label="Повторы">
+                    <AdField label={armL('Повторы')}>
                       <input
-                        aria-label="Повторы калибровки"
+                        aria-label={armL('Повторы калибровки')}
                         value={calReps}
                         onChange={(e) => setCalReps(e.target.value)}
                         inputMode="numeric"
@@ -5701,7 +5768,7 @@ export function ArmAutoConstructor() {
                     </AdField>
                     <AdField label="RIR">
                       <input
-                        aria-label="RIR калибровки"
+                        aria-label={armL('RIR калибровки')}
                         value={calRir}
                         onChange={(e) => setCalRir(e.target.value)}
                         inputMode="numeric"
@@ -5735,7 +5802,7 @@ export function ArmAutoConstructor() {
                   });
                   const patch = Object.entries(res.workMaxPatch);
                   if (!patch.length) {
-                    flash('⚠ Калибровка: нужны вес и повторы/холд — иначе максимум не из чего считать');
+                    flash(armL('⚠ Калибровка: нужны вес и повторы/холд — иначе максимум не из чего считать'));
                     return;
                   }
                   setWorkMaxEdit((prev) => {
@@ -5746,11 +5813,15 @@ export function ArmAutoConstructor() {
                   });
                   if (res.level) setLevel(BENCH_LEVEL_TO_ARM[res.level] || level);
                   flash(
-                    `🧪 Калибровка (${res.confidence}): ${patch.map(([k, v]) => `${ARM_MUSCLE_RU[k] || k} ${v} кг`).join(', ')}`,
+                    armL(
+                      `🧪 Калибровка (${res.confidence}): ${patch
+                        .map(([k, v]) => armL(`${armL(ARM_MUSCLE_RU[k] || k)} ${v} кг`))
+                        .join(', ')}`,
+                    ),
                   );
                 }}
               >
-                🧪 Рассчитать workMax
+                {armL('🧪 Рассчитать workMax')}
               </AdBtn>
               <AdBtn
                 variant="ghost"
@@ -5760,12 +5831,12 @@ export function ArmAutoConstructor() {
                 onClick={() => {
                   const res = testWeekCal?.result;
                   if (!testWeekCal || !res || testWeekCal.entries.length === 0) {
-                    flash('⚠ В тестовой неделе нет заполненных замеров — впишите вес/время в упражнения теста');
+                    flash(armL('⚠ В тестовой неделе нет заполненных замеров — впишите вес/время в упражнения теста'));
                     return;
                   }
                   const patch = Object.entries(res.workMaxPatch);
                   if (!patch.length) {
-                    flash('⚠ Замеры тестовой недели не распознаны — нужны вес и повторы/холд');
+                    flash(armL('⚠ Замеры тестовой недели не распознаны — нужны вес и повторы/холд'));
                     return;
                   }
                   // Тот же max-мерж, что и у ручной калибровки: прокси-замер не понижает максимум.
@@ -5776,25 +5847,39 @@ export function ArmAutoConstructor() {
                   });
                   if (res.level) setLevel(BENCH_LEVEL_TO_ARM[res.level] || level);
                   flash(
-                    `🧪 Из тестовой недели (${res.confidence}): ${ruCount(patch.length, RU_MEASUREMENTS)} → ${patch
-                      .map(([k, v]) => `${ARM_MUSCLE_RU[k] || k} ${v} кг`)
-                      .join(
-                        ', ',
-                      )}${res.level ? ` · уровень ${ARM_LEVEL_LABEL[BENCH_LEVEL_TO_ARM[res.level] || res.level] || BENCH_LEVEL_TO_ARM[res.level] || res.level}` : ''} — пересоберите план`,
+                    armL(
+                      `🧪 Из тестовой недели (${res.confidence}): ${armCountName(
+                        patch.length,
+                        RU_MEASUREMENTS,
+                        lang,
+                        ['measurement', 'measurements'],
+                        ['medición', 'mediciones'],
+                      )} → ${patch.map(([k, v]) => armL(`${armL(ARM_MUSCLE_RU[k] || k)} ${v} кг`)).join(', ')}${
+                        res.level
+                          ? armL(
+                              ` · уровень ${armL(
+                                ARM_LEVEL_LABEL[BENCH_LEVEL_TO_ARM[res.level] || res.level] ||
+                                  BENCH_LEVEL_TO_ARM[res.level] ||
+                                  res.level,
+                              )}`,
+                            )
+                          : ''
+                      } — пересоберите план`,
+                    ),
                   );
                 }}
               >
-                🧪 Взять из тестовой недели
+                {armL('🧪 Взять из тестовой недели')}
               </AdBtn>
               <AdSwitch
                 checked={calPending}
                 onChange={setCalPending}
-                label="Неделя 1 — калибровочная (тестовый блок, workMax пока нет)"
+                label={armL('Неделя 1 — калибровочная (тестовый блок, workMax пока нет)')}
               />
               <div className="ad-row" style={{ display: 'flex', gap: 8, alignItems: 'end', marginTop: 6 }}>
-                <AdField label="Тестовая неделя каждые N нед (0 = выкл)">
+                <AdField label={armL('Тестовая неделя каждые N нед (0 = выкл)')}>
                   <input
-                    aria-label="Тестовая неделя каждые N недель"
+                    aria-label={armL('Тестовая неделя каждые N недель')}
                     value={testEvery}
                     onChange={(e) => setTestEvery(e.target.value)}
                     inputMode="numeric"
@@ -5805,17 +5890,17 @@ export function ArmAutoConstructor() {
               <AdSwitch
                 checked={covPrio}
                 onChange={setCovPrio}
-                label="Приоритет покрытия: +2 упражнения в сессии, частота 2×/нед"
+                label={armL('Приоритет покрытия: +2 упражнения в сессии, частота 2×/нед')}
               />
               {covPrio && (
                 <div className="ad-muted" style={{ fontSize: 11 }} data-arm="coverage-hint">
-                  Сессия станет 8–9 упражнений (дольше на ~10–15 мин). По умолчанию — канон 6–7.
+                  {armL('Сессия станет 8–9 упражнений (дольше на ~10–15 мин). По умолчанию — канон 6–7.')}
                 </div>
               )}
               <AdSwitch
                 checked={bicepsEmph}
                 onChange={setBicepsEmph}
-                label="Акценты головок бицепса: наклон / скамья Скотта по неделям"
+                label={armL('Акценты головок бицепса: наклон / скамья Скотта по неделям')}
               />
             </div>
             {/* Roadmap §5 п.8: технический курикулум — 8 дриллов, стадии, чек-лист ошибок. */}
@@ -5823,18 +5908,28 @@ export function ArmAutoConstructor() {
               data-arm="technique"
               style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border-subtle)' }}
             >
-              <div className="ad-sec-t">🧭 Техника: курикулум (1 дрилл/нед)</div>
+              <div className="ad-sec-t">{armL('🧭 Техника: курикулум (1 дрилл/нед)')}</div>
               <div className="ad-muted" style={{ fontSize: 12, marginBottom: 6 }}>
-                Прогрессия — практика: изометрия → 70% → 90% → 100%. Сначала чек-лист ошибок, потом вес.
+                {armL('Прогрессия — практика: изометрия → 70% → 90% → 100%. Сначала чек-лист ошибок, потом вес.')}
               </div>
               {Array.isArray((viewPlan as any)?.techniqueCurriculum) &&
                 (viewPlan as any).techniqueCurriculum.length > 0 && (
                   <div className="ad-muted" style={{ fontSize: 12, marginBottom: 6 }} data-arm="technique-plan">
-                    В плане:{' '}
+                    {armL('В плане:')}{' '}
                     {(() => {
                       const list = (viewPlan as any).techniqueCurriculum as Array<any>;
                       const first = list[0];
-                      return `${ruCount(list.length, RU_DRILLS)}. Неделя ${first.week}: ${first.name} — ${first.label}${first.embeddedIn ? ` → «${first.embeddedIn}»` : ''}.`;
+                      return armL(
+                        `${armCountName(
+                          list.length,
+                          RU_DRILLS,
+                          lang,
+                          ['drill', 'drills'],
+                          ['ejercicio', 'ejercicios'],
+                        )}. Неделя ${first.week}: ${armL(first.name)} — ${armL(first.label)}${
+                          first.embeddedIn ? ` → «${first.embeddedIn}»` : ''
+                        }.`,
+                      );
                     })()}
                   </div>
                 )}
@@ -5842,13 +5937,16 @@ export function ArmAutoConstructor() {
                 <summary
                   style={{ cursor: 'pointer', fontSize: 13, minHeight: 44, display: 'flex', alignItems: 'center' }}
                 >
-                  8 дриллов и чек-лист ошибок
+                  {armL('8 дриллов и чек-лист ошибок')}
                 </summary>
                 <ul style={{ margin: '6px 0 0 16px', padding: 0, fontSize: 12 }}>
                   {ARM_TECHNIQUE_DRILLS.map((d) => (
                     <li key={d.id} style={{ marginBottom: 6 }}>
-                      <b>{d.name}</b> — {d.focus}
-                      <div className="ad-muted">Ошибки: {d.errors.join('; ')}</div>
+                      <b>{armL(d.name)}</b> — {armL(d.focus)}
+                      <div className="ad-muted">
+                        {armL('Ошибки: ')}
+                        {armLDeep(d.errors).join('; ')}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -5857,18 +5955,18 @@ export function ArmAutoConstructor() {
           </AdSec>
 
           <AdSec
-            title="🏆 PRO: старт WAF"
-            hint="Руки L/R · бенчи · дневник · спарринг"
+            title={armL('🏆 PRO: старт WAF')}
+            hint={armL('Руки L/R · бенчи · дневник · спарринг')}
             collapsible
             defaultOpen={false}
             summary={summPro}
             status={proBw || proAge || proDate || proLeft || proRight ? 'ok' : undefined}
           >
             <AdGrid cols="3">
-              <AdField label="Вес, кг">
+              <AdField label={armL('Вес, кг')}>
                 <input value={proBw} onChange={(e) => setProBw(e.target.value)} placeholder="84" inputMode="decimal" />
               </AdField>
-              <AdField label="Возраст">
+              <AdField label={armL('Возраст')}>
                 <input
                   value={proAge}
                   onChange={(e) => setProAge(e.target.value)}
@@ -5877,12 +5975,12 @@ export function ArmAutoConstructor() {
                 />
               </AdField>
               <div>
-                <div className="ad-fl">Рука</div>
+                <div className="ad-fl">{armL('Рука')}</div>
                 <div className="ad-chips">
                   {[
-                    { id: 'both', label: 'Обе (2 зачёта)' },
-                    { id: 'left', label: 'Левая' },
-                    { id: 'right', label: 'Правая' },
+                    { id: 'both', label: armL('Обе (2 зачёта)') },
+                    { id: 'left', label: armL('Левая') },
+                    { id: 'right', label: armL('Правая') },
                   ].map((o) => (
                     <AdChip key={o.id} active={proArm === o.id} onClick={() => setProArm(o.id)}>
                       {o.label}
@@ -5893,19 +5991,19 @@ export function ArmAutoConstructor() {
               {/* Wave-1 Э1.5: Para доезжает до плана. Подписи классов — официальные
                   аббревиатуры WAF, поэтому чипы помечены кодом, а не расшифровкой. */}
               <div>
-                <div className="ad-fl">Para-класс WAF (паралимпийские классы)</div>
+                <div className="ad-fl">{armL('Para-класс WAF (паралимпийские классы)')}</div>
                 <div className="ad-chips">
                   {(['none', 'PID', 'PIU', 'PIDH', 'PIUH', 'VI', 'HI', 'CPD', 'CPU'] as WafParaClass[]).map((p) => (
                     <AdChip key={p} active={proPara === p} onClick={() => setProPara(p)}>
-                      {p === 'none' ? 'Нет' : p}
+                      {p === 'none' ? armL('Нет') : p}
                     </AdChip>
                   ))}
                 </div>
               </div>
-              <AdField label="Дата старта">
+              <AdField label={armL('Дата старта')}>
                 <input type="date" value={proDate} onChange={(e) => setProDate(e.target.value)} />
               </AdField>
-              <AdField label="Целевой вес, кг">
+              <AdField label={armL('Целевой вес, кг')}>
                 <input
                   value={proTargetW}
                   onChange={(e) => setProTargetW(e.target.value)}
@@ -5914,13 +6012,13 @@ export function ArmAutoConstructor() {
                 />
               </AdField>
               <div>
-                <div className="ad-fl">Спарринг</div>
+                <div className="ad-fl">{armL('Спарринг')}</div>
                 <div className="ad-chips">
                   {[
-                    { id: 'off', label: 'Выкл' },
-                    { id: '70', label: '70% техника' },
-                    { id: '90', label: '90% контроль' },
-                    { id: '100', label: '100% (тяжёлая неделя)' },
+                    { id: 'off', label: armL('Выкл') },
+                    { id: '70', label: armL('70% техника') },
+                    { id: '90', label: armL('90% контроль') },
+                    { id: '100', label: armL('100% (тяжёлая неделя)') },
                   ].map((o) => (
                     <AdChip key={o.id} active={proSpar === o.id} onClick={() => setProSpar(o.id)}>
                       {o.label}
@@ -5928,7 +6026,7 @@ export function ArmAutoConstructor() {
                   ))}
                 </div>
               </div>
-              <AdField label="Сила левой, кг">
+              <AdField label={armL('Сила левой, кг')}>
                 <input
                   value={proLeft}
                   onChange={(e) => setProLeft(e.target.value)}
@@ -5936,7 +6034,7 @@ export function ArmAutoConstructor() {
                   inputMode="decimal"
                 />
               </AdField>
-              <AdField label="Сила правой, кг">
+              <AdField label={armL('Сила правой, кг')}>
                 <input
                   value={proRight}
                   onChange={(e) => setProRight(e.target.value)}
@@ -5944,7 +6042,7 @@ export function ArmAutoConstructor() {
                   inputMode="decimal"
                 />
               </AdField>
-              <AdField label="Партнёр Δ, кг">
+              <AdField label={armL('Партнёр Δ, кг')}>
                 <input
                   value={proSparDelta}
                   onChange={(e) => setProSparDelta(e.target.value)}
@@ -5952,7 +6050,7 @@ export function ArmAutoConstructor() {
                   inputMode="decimal"
                 />
               </AdField>
-              <AdField label="RT бенч, кг">
+              <AdField label={armL('RT бенч, кг')}>
                 <input
                   value={proBenchRt}
                   onChange={(e) => setProBenchRt(e.target.value)}
@@ -5960,7 +6058,7 @@ export function ArmAutoConstructor() {
                   inputMode="decimal"
                 />
               </AdField>
-              <AdField label="Axle, кг">
+              <AdField label={armL('Axle, кг')}>
                 <input
                   value={proBenchAxle}
                   onChange={(e) => setProBenchAxle(e.target.value)}
@@ -5968,7 +6066,7 @@ export function ArmAutoConstructor() {
                   inputMode="decimal"
                 />
               </AdField>
-              <AdField label="Щипок, кг">
+              <AdField label={armL('Щипок, кг')}>
                 <input
                   value={proBenchPinch}
                   onChange={(e) => setProBenchPinch(e.target.value)}
@@ -5976,7 +6074,7 @@ export function ArmAutoConstructor() {
                   inputMode="decimal"
                 />
               </AdField>
-              <AdField label="Hub, кг">
+              <AdField label={armL('Hub, кг')}>
                 <input
                   data-arm="bench-hub"
                   value={proBenchHub}
@@ -5985,7 +6083,7 @@ export function ArmAutoConstructor() {
                   inputMode="decimal"
                 />
               </AdField>
-              <AdField label="Сгибание кисти, фунт">
+              <AdField label={armL('Сгибание кисти, фунт')}>
                 <input
                   value={proBenchWristLb}
                   onChange={(e) => setProBenchWristLb(e.target.value)}
@@ -5993,7 +6091,7 @@ export function ArmAutoConstructor() {
                   inputMode="decimal"
                 />
               </AdField>
-              <AdField label="Пронация, с">
+              <AdField label={armL('Пронация, с')}>
                 <input
                   value={proBenchPron}
                   onChange={(e) => setProBenchPron(e.target.value)}
@@ -6001,7 +6099,7 @@ export function ArmAutoConstructor() {
                   inputMode="numeric"
                 />
               </AdField>
-              <AdField label="Боковое, кг">
+              <AdField label={armL('Боковое, кг')}>
                 <input
                   value={proBenchSide}
                   onChange={(e) => setProBenchSide(e.target.value)}
@@ -6009,7 +6107,7 @@ export function ArmAutoConstructor() {
                   inputMode="decimal"
                 />
               </AdField>
-              <AdField label="Cup-холд, с">
+              <AdField label={armL('Cup-холд, с')}>
                 <input
                   value={proBenchCupHold}
                   onChange={(e) => setProBenchCupHold(e.target.value)}
@@ -6017,7 +6115,7 @@ export function ArmAutoConstructor() {
                   inputMode="numeric"
                 />
               </AdField>
-              <AdField label="CoC (уровень)">
+              <AdField label={armL('CoC (уровень)')}>
                 <input
                   value={proBenchCoc}
                   onChange={(e) => setProBenchCoc(e.target.value)}
@@ -6025,7 +6123,7 @@ export function ArmAutoConstructor() {
                   inputMode="decimal"
                 />
               </AdField>
-              <AdField label="sRPE (дневник)">
+              <AdField label={armL('sRPE (дневник)')}>
                 <input
                   value={proSrpe}
                   onChange={(e) => setProSrpe(e.target.value)}
@@ -6033,7 +6131,7 @@ export function ArmAutoConstructor() {
                   inputMode="decimal"
                 />
               </AdField>
-              <AdField label="Боль локтя 0-10">
+              <AdField label={armL('Боль локтя 0-10')}>
                 <input
                   value={proElbow}
                   onChange={(e) => setProElbow(e.target.value)}
@@ -6043,8 +6141,8 @@ export function ArmAutoConstructor() {
               </AdField>
             </AdGrid>
             <div className="ad-row">
-              <AdSwitch checked={proSupermatch} onChange={setProSupermatch} label="Суперматч best-of-5/6" />
-              <AdSwitch checked={proStrap} onChange={setProStrap} label="Ожидается ремень" />
+              <AdSwitch checked={proSupermatch} onChange={setProSupermatch} label={armL('Суперматч best-of-5/6')} />
+              <AdSwitch checked={proStrap} onChange={setProStrap} label={armL('Ожидается ремень')} />
             </div>
             {(proBw || proAge || proPara !== 'none') &&
               (() => {
@@ -6058,22 +6156,24 @@ export function ArmAutoConstructor() {
                   });
                   return (
                     <div className="ad-tip">
-                      WAF {WAF_AGE_GROUP_RU[card.ageGroup] || card.ageGroup} · кат. {card.weightClass.label}
-                      {card.weightClass.label !== 'Open' ? ' кг' : ''} · {card.weighInNote}
+                      WAF {armL(WAF_AGE_GROUP_RU[card.ageGroup] || card.ageGroup)}
+                      {armL(' · кат. ')}
+                      {armL(card.weightClass.label)}
+                      {card.weightClass.label !== 'Open' ? armL(' кг') : ''} · {armL(card.weighInNote)}
                       {proPara !== 'none' ? ` · Para ${proPara}` : ''}
                       {card.weightNote ? (
                         <div className="ad-finding" data-level="warn" data-arm="waf-weight-note">
-                          ⚠ {card.weightNote}
+                          ⚠ {armL(card.weightNote)}
                         </div>
                       ) : null}
                       {card.eligibilityNote ? (
                         <div className="ad-finding" data-level="warn" data-arm="waf-eligibility-note">
-                          {card.eligibilityNote}
+                          {armL(card.eligibilityNote)}
                         </div>
                       ) : null}
                       {card.approxNote ? (
                         <div className="ad-finding" data-level="warn" data-arm="waf-approx-note">
-                          ⚠ {card.approxNote}
+                          ⚠ {armL(card.approxNote)}
                         </div>
                       ) : null}
                       {card.multiEntryNote ? (
@@ -6092,8 +6192,15 @@ export function ArmAutoConstructor() {
                 const sm = buildSupermatchPlan({ level });
                 return (
                   <div className="ad-tip">
-                    Суперматч: {sm.rounds.length} раундов × {sm.rounds[0]?.fightSec}с / отдых {sm.rounds[0]?.restSec}с ·
-                    TUT {sm.totalTimeUnderTensionSec}с — пин-холды в слабом углу + скорость.
+                    {armL('Суперматч: ')}
+                    {sm.rounds.length}
+                    {armL(' раундов × ')}
+                    {sm.rounds[0]?.fightSec}
+                    {armL('с / отдых ')}
+                    {sm.rounds[0]?.restSec}
+                    {armL('с · TUT ')}
+                    {sm.totalTimeUnderTensionSec}
+                    {armL('с — пин-холды в слабом углу + скорость.')}
                   </div>
                 );
               })()}
@@ -6110,7 +6217,8 @@ export function ArmAutoConstructor() {
                   if (b.asymmetryPct == null) return null;
                   return (
                     <div className="ad-tip">
-                      L/R: асимметрия {b.asymmetryPct}% — {b.note}
+                      {armL('L/R: асимметрия ')}
+                      {b.asymmetryPct}% — {armL(b.note)}
                     </div>
                   );
                 } catch {
@@ -6127,14 +6235,20 @@ export function ArmAutoConstructor() {
                   // Только будущая валидная дата старта (прошлое/сегодня не даём
                   // weeksUntilStart клампить к 1 неделе); якорь позже старта — отказ.
                   if (!isIsoDate(proDate)) {
-                    return <div className="ad-tip">Сгонка: дата старта некорректна — не рассчитана.</div>;
+                    return <div className="ad-tip">{armL('Сгонка: дата старта некорректна — не рассчитана.')}</div>;
                   }
                   if (proDate <= localIsoDate()) {
-                    return <div className="ad-tip">Сгонка: дата старта уже прошла или сегодня — не рассчитана.</div>;
+                    return (
+                      <div className="ad-tip">
+                        {armL('Сгонка: дата старта уже прошла или сегодня — не рассчитана.')}
+                      </div>
+                    );
                   }
                   const anchor = isIsoDate(planStartDate) ? planStartDate : undefined;
                   if (anchor && anchor > proDate) {
-                    return <div className="ad-tip">Сгонка: дата начала плана позже старта — не рассчитана.</div>;
+                    return (
+                      <div className="ad-tip">{armL('Сгонка: дата начала плана позже старта — не рассчитана.')}</div>
+                    );
                   }
                   const weeksOut = weeksUntilStart(anchor, proDate);
                   // P2: превью сгонки передаёт те же safety-поля, что builder-input:
@@ -6165,17 +6279,30 @@ export function ArmAutoConstructor() {
                       ? { guardianConsent: cutSnap.weightCutGuardianConsent }
                       : {}),
                   });
-                  return <div className="ad-tip">Сгонка: {cut.note}</div>;
+                  return (
+                    <div className="ad-tip">
+                      {armL('Сгонка: ')}
+                      {armL(cut.note)}
+                    </div>
+                  );
                 } catch {
                   return null;
                 }
               })()}
             <div>
-              <div className="ad-muted">WAF-фолы ({WAF_FOULS_OUT_AFTER} фола = поражение):</div>
+              <div className="ad-muted">
+                {armL('WAF-фолы (')}
+                {WAF_FOULS_OUT_AFTER}
+                {armL(' фола = поражение):')}
+              </div>
               <div className="ad-chips">
                 {WAF_FOULS.map((f) => (
-                  <span key={f.id} title={`${f.what} Профилактика: ${f.prevention}`} className="ad-tag">
-                    {f.name}
+                  <span
+                    key={f.id}
+                    title={armL(`${armL(f.what)} Профилактика: ${armL(f.prevention)}`)}
+                    className="ad-tag"
+                  >
+                    {armL(f.name)}
                   </span>
                 ))}
               </div>
@@ -6184,10 +6311,10 @@ export function ArmAutoConstructor() {
 
           <AdCta>
             <AdBtn variant="primary" block hero onClick={() => setStep('grip')}>
-              Далее: Стол и хват →
+              {armL('Далее: Стол и хват →')}
             </AdBtn>
             <AdBtn variant="ghost" block onClick={() => setStep('params')}>
-              ← Назад
+              {armL('← Назад')}
             </AdBtn>
           </AdCta>
         </AdCard>
@@ -6198,23 +6325,26 @@ export function ArmAutoConstructor() {
           <div>
             <ArmTechniqueCard
               onApplyWeak={(ws) => setWeakPoints(ws.slice(0, 2))}
-              onSaveError={() => flash('⚠ Не сохранено: хранилище недоступно')}
+              onSaveError={() => flash(armL('⚠ Не сохранено: хранилище недоступно'))}
             />
           </div>
 
           <ArmGripCard
             onApplyWeak={(ws) => setWeakPoints(ws.slice(0, 2))}
-            onSaveError={() => flash('⚠ Не сохранено: хранилище недоступно')}
+            onSaveError={() => flash(armL('⚠ Не сохранено: хранилище недоступно'))}
           />
-          <div className="ad-muted">Рекомендация — {best?.name}.</div>
+          <div className="ad-muted">
+            {armL('Рекомендация — ')}
+            {armL(best?.name || '')}.
+          </div>
           {GRIP_GROUPS.map((g) => (
             <AdSec
               key={g.title}
-              title={g.title}
+              title={armL(g.title)}
               hook="grip-group"
               collapsible
               defaultOpen={false}
-              summary={`${g.ids.length} снар.`}
+              summary={armL(`${g.ids.length} снар.`)}
             >
               <div className="ad-list">
                 {g.ids.map((id) => {
@@ -6224,21 +6354,21 @@ export function ArmAutoConstructor() {
                     <div key={id} className="ad-sec ad-bio" data-valid="na" data-arm="grip-impl">
                       <div className="ad-row">
                         <span>
-                          <b>{spec.name}</b>
+                          <b>{armL(spec.name)}</b>
                         </span>
                         <span className="ad-tag ad-angle">⌀{spec.diameterMm}</span>
-                        {spec.rotating ? <span className="ad-tag">вращ.</span> : null}
-                        <span className="ad-tag">{spec.allowedGrips.join('/')}</span>
+                        {spec.rotating ? <span className="ad-tag">{armL('вращ.')}</span> : null}
+                        <span className="ad-tag">{armL(spec.allowedGrips.join('/'))}</span>
                         {spec.strapsAllowed ? (
-                          <span className="ad-tag">лямки ✓</span>
+                          <span className="ad-tag">{armL('лямки ✓')}</span>
                         ) : (
-                          <span className="ad-tag">без лямок</span>
+                          <span className="ad-tag">{armL('без лямок')}</span>
                         )}
                       </div>
                       <div className="ad-volbar" aria-hidden>
                         <span style={{ width: `${Math.min(100, Math.round((spec.diameterMm / 76) * 100))}%` }} />
                       </div>
-                      <div className="ad-muted">{spec.description}</div>
+                      <div className="ad-muted">{armL(spec.description)}</div>
                     </div>
                   );
                 })}
@@ -6246,8 +6376,8 @@ export function ArmAutoConstructor() {
             </AdSec>
           ))}
           <AdSec
-            title="🥇 TOP: матчап · скорость"
-            hint="Лестница · sim · календарь"
+            title={armL('🥇 TOP: матчап · скорость')}
+            hint={armL('Лестница · sim · календарь')}
             collapsible
             defaultOpen={false}
             summary={summTop}
@@ -6259,14 +6389,14 @@ export function ArmAutoConstructor() {
           >
             <AdGrid cols="3">
               <div>
-                <div className="ad-fl">Стиль оппонента</div>
+                <div className="ad-fl">{armL('Стиль оппонента')}</div>
                 <div className="ad-chips">
                   {[
-                    { id: 'unknown', label: 'Неизвестен' },
-                    { id: 'hook', label: 'Хук' },
-                    { id: 'toproll', label: 'Топролл' },
-                    { id: 'press', label: 'Пресс' },
-                    { id: 'balanced', label: 'Универсал' },
+                    { id: 'unknown', label: armL('Неизвестен') },
+                    { id: 'hook', label: armL('Хук') },
+                    { id: 'toproll', label: armL('Топролл') },
+                    { id: 'press', label: armL('Пресс') },
+                    { id: 'balanced', label: armL('Универсал') },
                   ].map((o) => (
                     <AdChip key={o.id} active={topOpp === o.id} onClick={() => setTopOpp(o.id)}>
                       {o.label}
@@ -6275,13 +6405,13 @@ export function ArmAutoConstructor() {
                 </div>
               </div>
               <div>
-                <div className="ad-fl">Рука оппонента</div>
+                <div className="ad-fl">{armL('Рука оппонента')}</div>
                 <div className="ad-chips">
                   {[
-                    { id: 'unknown', label: 'Неизвестно' },
-                    { id: 'high', label: 'Верхний' },
-                    { id: 'low', label: 'Нижний' },
-                    { id: 'neutral', label: 'Нейтраль' },
+                    { id: 'unknown', label: armL('Неизвестно') },
+                    { id: 'high', label: armL('Верхний') },
+                    { id: 'low', label: armL('Нижний') },
+                    { id: 'neutral', label: armL('Нейтраль') },
                   ].map((o) => (
                     <AdChip key={o.id} active={topOppHand === o.id} onClick={() => setTopOppHand(o.id)}>
                       {o.label}
@@ -6289,26 +6419,26 @@ export function ArmAutoConstructor() {
                   ))}
                 </div>
               </div>
-              <AdField label="Оппонент Δ, кг (+ тяжелее)">
+              <AdField label={armL('Оппонент Δ, кг (+ тяжелее)')}>
                 <input value={topWD} onChange={(e) => setTopWD(e.target.value)} placeholder="0" inputMode="decimal" />
               </AdField>
               <AdSheetSelect
-                label="Имплемент (лестница)"
+                label={armL('Имплемент (лестница)')}
                 value={topLadder}
                 onChange={setTopLadder}
                 hook="top-ladder"
                 options={[
                   { id: '', label: '—' },
-                  { id: 'fat_gripz', label: 'Fat Gripz', desc: 'Накладки 50мм' },
-                  { id: 'rolling_thunder', label: 'Rolling Thunder', desc: 'Вращающаяся ручка 60мм' },
-                  { id: 'apollon_axle', label: 'Axle', desc: 'Apollon Axle 2″ (51 мм)' },
-                  { id: 'saxon_bar', label: 'Saxon', desc: 'Щипок 76мм' },
-                  { id: 'pinch_block', label: 'Pinch Block', desc: 'Блок щипок' },
-                  { id: 'hub', label: 'Hub', desc: 'Хаб IronMind' },
-                  { id: 'coc_bullet', label: 'CoC Bullet', desc: 'Эспандер + патрон' },
+                  { id: 'fat_gripz', label: 'Fat Gripz', desc: armL('Накладки 50мм') },
+                  { id: 'rolling_thunder', label: 'Rolling Thunder', desc: armL('Вращающаяся ручка 60мм') },
+                  { id: 'apollon_axle', label: 'Axle', desc: armL('Apollon Axle 2″ (51 мм)') },
+                  { id: 'saxon_bar', label: 'Saxon', desc: armL('Щипок 76мм') },
+                  { id: 'pinch_block', label: 'Pinch Block', desc: armL('Блок щипок') },
+                  { id: 'hub', label: 'Hub', desc: armL('Хаб IronMind') },
+                  { id: 'coc_bullet', label: 'CoC Bullet', desc: armL('Эспандер + патрон') },
                 ]}
               />
-              <AdField label="Результат (кг/с)">
+              <AdField label={armL('Результат (кг/с)')}>
                 <input
                   value={topLadderVal}
                   onChange={(e) => setTopLadderVal(e.target.value)}
@@ -6317,12 +6447,12 @@ export function ArmAutoConstructor() {
                 />
               </AdField>
               <div>
-                <div className="ad-fl">Приоритет старта</div>
+                <div className="ad-fl">{armL('Приоритет старта')}</div>
                 <div className="ad-chips">
                   {[
-                    { id: 'A', label: 'A (тейпер 3н)' },
-                    { id: 'B', label: 'B (тейпер 2н)' },
-                    { id: 'C', label: 'C (без тейпера)' },
+                    { id: 'A', label: armL('A (тейпер 3н)') },
+                    { id: 'B', label: armL('B (тейпер 2н)') },
+                    { id: 'C', label: armL('C (без тейпера)') },
                   ].map((o) => (
                     <AdChip key={o.id} active={topCalPrio === o.id} onClick={() => setTopCalPrio(o.id)}>
                       {o.label}
@@ -6331,10 +6461,10 @@ export function ArmAutoConstructor() {
                 </div>
               </div>
               <div>
-                <div className="ad-fl">Серия</div>
+                <div className="ad-fl">{armL('Серия')}</div>
                 <div className="ad-chips">
                   {[
-                    { id: 'local', label: 'Локальный' },
+                    { id: 'local', label: armL('Локальный') },
                     { id: 'waf_worlds', label: 'WAF Worlds' },
                     { id: 'east_vs_west', label: 'East-vs-West' },
                     { id: 'super_series', label: 'Super Series' },
@@ -6346,30 +6476,30 @@ export function ArmAutoConstructor() {
                 </div>
               </div>
               <AdSheetSelect
-                label="Grip-RPE неделя"
+                label={armL('Grip-RPE неделя')}
                 value={topGripWeek}
                 onChange={setTopGripWeek}
                 options={[
-                  { id: '', label: 'Авто' },
-                  { id: '1', label: '1 (объём)' },
-                  { id: '2', label: '2 (объём)' },
-                  { id: '3', label: '3 (интенс.)' },
-                  { id: '4', label: '4 (делоад)' },
+                  { id: '', label: armL('Авто') },
+                  { id: '1', label: armL('1 (объём)') },
+                  { id: '2', label: armL('2 (объём)') },
+                  { id: '3', label: armL('3 (интенс.)') },
+                  { id: '4', label: armL('4 (делоад)') },
                 ]}
               />
               <AdSheetSelect
-                label="Grip-RPE фаза"
+                label={armL('Grip-RPE фаза')}
                 value={topGripPhase}
                 onChange={setTopGripPhase}
                 options={[
-                  { id: 'auto', label: 'Авто' },
-                  { id: 'volume', label: 'Объём RPE7' },
-                  { id: 'intensification', label: 'Интенс. RPE8' },
-                  { id: 'peak', label: 'Пик RPE9' },
-                  { id: 'deload', label: 'Делоад' },
+                  { id: 'auto', label: armL('Авто') },
+                  { id: 'volume', label: armL('Объём RPE7') },
+                  { id: 'intensification', label: armL('Интенс. RPE8') },
+                  { id: 'peak', label: armL('Пик RPE9') },
+                  { id: 'deload', label: armL('Делоад') },
                 ]}
               />
-              <AdField label="Тяж. хвата/нед (CNS)">
+              <AdField label={armL('Тяж. хвата/нед (CNS)')}>
                 <input
                   value={topHeavy}
                   onChange={(e) => setTopHeavy(e.target.value)}
@@ -6377,7 +6507,7 @@ export function ArmAutoConstructor() {
                   inputMode="numeric"
                 />
               </AdField>
-              <AdField label="Часов с тяж. тяг">
+              <AdField label={armL('Часов с тяж. тяг')}>
                 <input
                   value={topPullH}
                   onChange={(e) => setTopPullH(e.target.value)}
@@ -6387,16 +6517,22 @@ export function ArmAutoConstructor() {
               </AdField>
             </AdGrid>
             <div className="ad-row">
-              <AdSwitch checked={topRfd} onChange={setTopRfd} label="RFD-скорость (5×3 RPE8)" />
-              <AdSwitch checked={topSim} onChange={setTopSim} label="Симуляция старта — неделя" />
-              <AdSwitch checked={topContinuity} onChange={setTopContinuity} label="🔗 С прошлого плана (+2.5% веса)" />
-              <AdSwitch checked={topGripAuto} onChange={setTopGripAuto} label="🌊 Grip-RPE авто-волна" />
+              <AdSwitch checked={topRfd} onChange={setTopRfd} label={armL('RFD-скорость (5×3 RPE8)')} />
+              <AdSwitch checked={topSim} onChange={setTopSim} label={armL('Симуляция старта — неделя')} />
+              <AdSwitch
+                checked={topContinuity}
+                onChange={setTopContinuity}
+                label={armL('🔗 С прошлого плана (+2.5% веса)')}
+              />
+              <AdSwitch checked={topGripAuto} onChange={setTopGripAuto} label={armL('🌊 Grip-RPE авто-волна')} />
             </div>
             {topRfd && rfdEstimated && (
               <div className="ad-tip">
-                ⚠ F100 здесь — <b>оценка</b> по пробе «сила + время» (реконструкция), а не отсечка прибора на 100 мс.
-                Она выбирает тип RFD-сессии и дозу, поэтому относитесь к ней как к ориентиру: доведите F100 до
-                измеренного (FB5k / высокоскоростная камера) — и блок станет точнее.
+                {armL('⚠ F100 здесь — ')}
+                <b>{armL('оценка')}</b>{' '}
+                {armL(
+                  ' по пробе «сила + время» (реконструкция), а не отсечка прибора на 100 мс. Она выбирает тип RFD-сессии и дозу, поэтому относитесь к ней как к ориентиру: доведите F100 до измеренного (FB5k / высокоскоростная камера) — и блок станет точнее.',
+                )}
               </div>
             )}
             {(topOpp !== 'unknown' || topWD) &&
@@ -6411,10 +6547,12 @@ export function ArmAutoConstructor() {
                   });
                   return (
                     <div className="ad-tip">
-                      Матчап: {mp.note} Приоритет:{' '}
+                      {armL('Матчап: ')}
+                      {armL(mp.note)}
+                      {armL(' Приоритет:')}{' '}
                       {mp.priorityMuscles
                         .slice(0, 3)
-                        .map((m: string) => ARM_MUSCLE_RU[m as keyof typeof ARM_MUSCLE_RU] || m)
+                        .map((m: string) => armL(ARM_MUSCLE_RU[m as keyof typeof ARM_MUSCLE_RU] || m))
                         .join(', ')}
                       .
                     </div>
@@ -6427,7 +6565,9 @@ export function ArmAutoConstructor() {
               (() => {
                 try {
                   const sex = profileSnapshot.sex || 'male';
-                  return <div className="ad-tip">{ladderAdvice(topLadder, parseFloat(topLadderVal) || 0, sex)}</div>;
+                  return (
+                    <div className="ad-tip">{armL(ladderAdvice(topLadder, parseFloat(topLadderVal) || 0, sex))}</div>
+                  );
                 } catch {
                   return null;
                 }
@@ -6445,7 +6585,9 @@ export function ArmAutoConstructor() {
                   });
                   return (
                     <div className="ad-tip">
-                      {sim.note} Чеклист: {sim.checklist.slice(0, 3).join(' · ')}.
+                      {armL(sim.note)}
+                      {armL(' Чеклист: ')}
+                      {armLDeep(sim.checklist).slice(0, 3).join(' · ')}.
                     </div>
                   );
                 } catch {
@@ -6459,8 +6601,9 @@ export function ArmAutoConstructor() {
                   const year = topCalSeries !== 'local' ? superSeriesYear(topCalSeries) : null;
                   return (
                     <div className="ad-tip">
-                      Календарь: {cal.note}
-                      {year ? ` Год: ${year.note}.` : ''}
+                      {armL('Календарь: ')}
+                      {armL(cal.note)}
+                      {year ? armL(` Год: ${armL(year.note)}.`) : ''}
                     </div>
                   );
                 } catch {
@@ -6476,7 +6619,10 @@ export function ArmAutoConstructor() {
                   });
                   return (
                     <div className="ad-tip">
-                      Grip-RPE: {g.note} Экстензоры {g.extensor.sets}×{g.extensor.reps} обязательно.
+                      Grip-RPE: {armL(g.note)}
+                      {armL(' Экстензоры ')}
+                      {g.extensor.sets}×{g.extensor.reps}
+                      {armL(' обязательно.')}
                     </div>
                   );
                 } catch {
@@ -6487,10 +6633,10 @@ export function ArmAutoConstructor() {
 
           <AdCta>
             <AdBtn variant="primary" block hero onClick={() => setStep('split')}>
-              Далее: Сплит и цикл →
+              {armL('Далее: Сплит и цикл →')}
             </AdBtn>
             <AdBtn variant="ghost" block onClick={() => setStep('athlete')}>
-              ← Назад
+              {armL('← Назад')}
             </AdBtn>
           </AdCta>
         </AdCard>
@@ -6499,26 +6645,26 @@ export function ArmAutoConstructor() {
       {step === 'split' && (
         <AdCard className="ad-stepview">
           <AdSec
-            title="🗓 Выбор сплита"
-            hint={`Ранжирование по уровню/цели/технике/хвату/дням (${daysPerWeek}/нед). Зелёный — лучший.`}
+            title={armL('🗓 Выбор сплита')}
+            hint={armL(`Ранжирование по уровню/цели/технике/хвату/дням (${daysPerWeek}/нед). Зелёный — лучший.`)}
           >
             <AdSwitch
               checked={strictDays}
               onChange={setStrictDays}
-              label={`Только точная частота ${daysPerWeek}×/нед`}
+              label={armL(`Только точная частота ${daysPerWeek}×/нед`)}
             />
             <SplitList ranked={rankedShown} patternId={patternId} onPick={pickSplit} />
             {/* 26.10.2026 (§11 п.2): частота и ёмкость дня — отдельным отчётом,
                 а не только скорингом (раньше пользователь не видел ни того, ни другого). */}
             {rankedShown.length > 0 && (
               <div className="ad-tip" data-arm="split-report">
-                {armSplitReport(rankedShown[0], level).lines.join(' · ')}
+                {armLDeep(armSplitReport(rankedShown[0], level).lines).join(' · ')}
               </div>
             )}
           </AdSec>
           <AdSec
-            title="📚 Именной цикл"
-            hint="Выбор цикла ставит его недели (точное совпадение, согласие не нужно). Пусто = обычный план."
+            title={armL('📚 Именной цикл')}
+            hint={armL('Выбор цикла ставит его недели (точное совпадение, согласие не нужно). Пусто = обычный план.')}
             collapsible
             defaultOpen={false}
             summary={summCyc}
@@ -6535,26 +6681,26 @@ export function ArmAutoConstructor() {
             )}
             <AdGrid cols="2">
               <AdSheetSelect
-                label="Цикл"
+                label={armL('Цикл')}
                 value={cycId}
                 onChange={pickCycleId}
                 hook="cycle-select"
                 options={[
-                  { id: '', label: '— обычный план —', desc: 'параметрический план без шаблона' },
+                  { id: '', label: armL('— обычный план —'), desc: armL('параметрический план без шаблона') },
                   ...ARM_CYCLE_LIBRARY.map((c) => ({
                     id: c.id,
-                    label: `${c.name} (${c.weeks}н)`,
-                    desc: `${c.daysPerWeek}×/нед · ${c.rpe}`,
+                    label: armL(`${armL(c.name)} (${c.weeks}н)`),
+                    desc: armL(`${c.daysPerWeek}×/нед · ${c.rpe}`),
                   })),
                 ]}
               />
               <AdSheetSelect
-                label="Медли (армлифтинг)"
+                label={armL('Медли (армлифтинг)')}
                 value={cycMedley}
                 onChange={setCycMedley}
                 options={[{ id: '', label: '—' }, ...ARM_MEDLEYS.map((m) => ({ id: m.id, label: m.name }))]}
               />
-              <AdField label="Коррекция %/нед (СРЦ 0.5)">
+              <AdField label={armL('Коррекция %/нед (СРЦ 0.5)')}>
                 <input
                   value={cycCorr}
                   onChange={(e) => setCycCorr(e.target.value)}
@@ -6563,61 +6709,61 @@ export function ArmAutoConstructor() {
                 />
                 {pctOutOfRange(cycCorr) && (
                   <span className="ad-tip" data-arm="pct-range-warn">
-                    ⚠ Вне 0–5 %/нед — не применено
+                    {armL('⚠ Вне 0–5 %/нед — не применено')}
                   </span>
                 )}
               </AdField>
-              <AdField label="PRO-5: цикл %/нед (вместо коррекции)">
+              <AdField label={armL('PRO-5: цикл %/нед (вместо коррекции)')}>
                 <input
                   value={cycPct}
                   onChange={(e) => setCycPct(e.target.value)}
                   placeholder="—"
                   inputMode="decimal"
-                  aria-label="Цикл процентов в неделю"
+                  aria-label={armL('Цикл процентов в неделю')}
                 />
                 {pctOutOfRange(cycPct) && (
                   <span className="ad-tip" data-arm="pct-range-warn">
-                    ⚠ Вне 0–5 %/нед — не применено
+                    {armL('⚠ Вне 0–5 %/нед — не применено')}
                   </span>
                 )}
               </AdField>
-              <AdField label="PRO-5: мезо-ставка % (кросс-мезо)">
+              <AdField label={armL('PRO-5: мезо-ставка % (кросс-мезо)')}>
                 <input
                   value={cycMeso}
                   onChange={(e) => setCycMeso(e.target.value)}
                   placeholder="—"
                   inputMode="decimal"
-                  aria-label="Мезо-ставка процентов"
+                  aria-label={armL('Мезо-ставка процентов')}
                 />
                 {pctOutOfRange(cycMeso) && (
                   <span className="ad-tip" data-arm="pct-range-warn">
-                    ⚠ Вне 0–5 %/нед — не применено
+                    {armL('⚠ Вне 0–5 %/нед — не применено')}
                   </span>
                 )}
               </AdField>
               <AdSheetSelect
-                label="CoC рабочий"
+                label={armL('CoC рабочий')}
                 value={cycCoc}
                 onChange={setCycCoc}
                 options={[
                   { id: '', label: '—' },
-                  { id: 'guide', label: 'Guide', desc: 'разминка' },
-                  { id: 'sport', label: 'Sport', desc: 'база' },
-                  { id: 'trainer', label: 'Trainer', desc: 'переходный' },
+                  { id: 'guide', label: 'Guide', desc: armL('разминка') },
+                  { id: 'sport', label: 'Sport', desc: armL('база') },
+                  { id: 'trainer', label: 'Trainer', desc: armL('переходный') },
                   { id: 'no1', label: '№1' },
                   { id: 'no1_5', label: '№1.5' },
                   { id: 'no2', label: '№2' },
                   { id: 'no2_5', label: '№2.5' },
-                  { id: 'no3', label: '№3', desc: 'элита' },
+                  { id: 'no3', label: '№3', desc: armL('элита') },
                 ]}
               />
               <div>
-                <div className="ad-fl">Тыквенная рука (Ларратт)</div>
+                <div className="ad-fl">{armL('Тыквенная рука (Ларратт)')}</div>
                 <div className="ad-chips">
                   {[
                     { id: '', label: '—' },
-                    { id: 'left', label: 'Левая' },
-                    { id: 'right', label: 'Правая' },
+                    { id: 'left', label: armL('Левая') },
+                    { id: 'right', label: armL('Правая') },
                   ].map((o) => (
                     <AdChip key={o.id || 'none'} active={cycPumpkin === o.id} onClick={() => setCycPumpkin(o.id)}>
                       {o.label}
@@ -6627,76 +6773,84 @@ export function ArmAutoConstructor() {
               </div>
             </AdGrid>
             <div className="ad-row">
-              <AdSwitch checked={cycConsent} onChange={setCycConsent} label="Согласен на растяжение/сжатие цикла" />
-              <AdSwitch checked={cycFlat} onChange={setCycFlat} label="Плоская пирамида (Бомпа)" />
-              <AdSwitch checked={cycBlood} onChange={setCycBlood} label="Приток крови 100×" />
-              <AdSwitch checked={cycNever} onChange={setCycNever} label="Без отказов" />
-              <AdSwitch checked={cycSingles} onChange={setCycSingles} label="Тяжёлые синглы 17–18" />
-              <AdSwitch checked={cycRpe} onChange={setCycRpe} label="PRO-5: RIR по StrengthLog" />
+              <AdSwitch
+                checked={cycConsent}
+                onChange={setCycConsent}
+                label={armL('Согласен на растяжение/сжатие цикла')}
+              />
+              <AdSwitch checked={cycFlat} onChange={setCycFlat} label={armL('Плоская пирамида (Бомпа)')} />
+              <AdSwitch checked={cycBlood} onChange={setCycBlood} label={armL('Приток крови 100×')} />
+              <AdSwitch checked={cycNever} onChange={setCycNever} label={armL('Без отказов')} />
+              <AdSwitch checked={cycSingles} onChange={setCycSingles} label={armL('Тяжёлые синглы 17–18')} />
+              <AdSwitch checked={cycRpe} onChange={setCycRpe} label={armL('PRO-5: RIR по StrengthLog')} />
               {cycSingles && (
-                <AdField label="PRO-5: микрошаг синглов кг">
+                <AdField label={armL('PRO-5: микрошаг синглов кг')}>
                   <input
                     value={cycStep}
                     onChange={(e) => setCycStep(e.target.value)}
                     placeholder="0.57"
                     inputMode="decimal"
-                    aria-label="Микрошаг синглов кг"
+                    aria-label={armL('Микрошаг синглов кг')}
                   />
                 </AdField>
               )}
               {cycFlat && (
-                <AdField label="Стартовый вес пирамиды, кг">
+                <AdField label={armL('Стартовый вес пирамиды, кг')}>
                   <input
                     value={cycFlatW}
                     onChange={(e) => setCycFlatW(e.target.value)}
                     placeholder="—"
                     inputMode="decimal"
-                    aria-label="Стартовый вес пирамиды кг"
+                    aria-label={armL('Стартовый вес пирамиды кг')}
                   />
                 </AdField>
               )}
-              <AdField label="PRO-5: hook-кап сетов/нед">
+              <AdField label={armL('PRO-5: hook-кап сетов/нед')}>
                 <input
                   value={cycHookCap}
                   onChange={(e) => setCycHookCap(e.target.value)}
                   placeholder="12"
                   inputMode="decimal"
-                  aria-label="Hook-кап сетов в неделю"
+                  aria-label={armL('Hook-кап сетов в неделю')}
                 />
               </AdField>
-              <AdSwitch checked={cycBrzenk} onChange={setCycBrzenk} label="Брзенк 1+1" />
-              <AdSwitch checked={cycAkimov} onChange={setCycAkimov} label="Акимов-крюк" />
-              {cycAkimov && <AdSwitch checked={cycComp} onChange={setCycComp} label="Соревн. период" />}
-              <AdSwitch checked={cycFor} onChange={setCycFor} label="ФОР-7 (для продвинутых)" />
-              <AdSwitch checked={cycAxisOn} onChange={setCycAxisOn} label="Ось humerus-2026" />
+              <AdSwitch checked={cycBrzenk} onChange={setCycBrzenk} label={armL('Брзенк 1+1')} />
+              <AdSwitch checked={cycAkimov} onChange={setCycAkimov} label={armL('Акимов-крюк')} />
+              {cycAkimov && <AdSwitch checked={cycComp} onChange={setCycComp} label={armL('Соревн. период')} />}
+              <AdSwitch checked={cycFor} onChange={setCycFor} label={armL('ФОР-7 (для продвинутых)')} />
+              <AdSwitch checked={cycAxisOn} onChange={setCycAxisOn} label={armL('Ось humerus-2026')} />
               {cycFor && (
                 <AdSheetSelect
-                  label="ФОР-домен"
+                  label={armL('ФОР-домен')}
                   value={cycForSpec}
                   onChange={setCycForSpec}
                   options={[
-                    { id: 'support', label: 'Поддержка' },
-                    { id: 'crush', label: 'Дробление' },
-                    { id: 'pinch', label: 'Щипок' },
-                    { id: 'open', label: 'Открытый' },
-                    { id: 'wrist', label: 'Кисть' },
+                    { id: 'support', label: armL('Поддержка') },
+                    { id: 'crush', label: armL('Дробление') },
+                    { id: 'pinch', label: armL('Щипок') },
+                    { id: 'open', label: armL('Открытый') },
+                    { id: 'wrist', label: armL('Кисть') },
                   ]}
                 />
               )}
             </div>
             {cycAxisOn && (
-              <AdSec title="Ось кисть–локоть–плечо (что было):">
+              <AdSec title={armL('Ось кисть–локоть–плечо (что было):')}>
                 <div className="ad-row">
-                  <AdSwitch checked={axTrunk} onChange={setAxTrunk} label="Скрут корпуса в атаку" />
-                  <AdSwitch checked={axMisalign} onChange={setAxMisalign} label="Ось разорвана" />
-                  <AdSwitch checked={axBehind} onChange={setAxBehind} label="Запястье позади плеча" />
-                  <AdSwitch checked={axDorsal} onChange={setAxDorsal} label="Кисть разогнута назад" />
-                  <AdSwitch checked={axCold} onChange={setAxCold} label="Холод без разминки" />
+                  <AdSwitch checked={axTrunk} onChange={setAxTrunk} label={armL('Скрут корпуса в атаку')} />
+                  <AdSwitch checked={axMisalign} onChange={setAxMisalign} label={armL('Ось разорвана')} />
+                  <AdSwitch checked={axBehind} onChange={setAxBehind} label={armL('Запястье позади плеча')} />
+                  <AdSwitch checked={axDorsal} onChange={setAxDorsal} label={armL('Кисть разогнута назад')} />
+                  <AdSwitch checked={axCold} onChange={setAxCold} label={armL('Холод без разминки')} />
                   {axCold && (
-                    <AdSwitch checked={axWarm} onChange={setAxWarm} label="PRO-5: разминка 10–15 мин выполнена" />
+                    <AdSwitch
+                      checked={axWarm}
+                      onChange={setAxWarm}
+                      label={armL('PRO-5: разминка 10–15 мин выполнена')}
+                    />
                   )}
-                  <AdSwitch checked={axDefense} onChange={setAxDefense} label="Борьба из защиты" />
-                  <AdSwitch checked={axSideMax} onChange={setAxSideMax} label="Макс бокового" />
+                  <AdSwitch checked={axDefense} onChange={setAxDefense} label={armL('Борьба из защиты')} />
+                  <AdSwitch checked={axSideMax} onChange={setAxSideMax} label={armL('Макс бокового')} />
                 </div>
               </AdSec>
             )}
@@ -6710,15 +6864,15 @@ export function ArmAutoConstructor() {
                 }
                 if (!events.length) return null;
                 return (
-                  <AdSec title="Попытки медли (факт → сводка):">
+                  <AdSec title={armL('Попытки медли (факт → сводка):')}>
                     {events.map((ev, i) => (
                       <div key={i} className="ad-check">
-                        {ARM_IMPLEMENT_LABEL[ev.implement] || ev.implement}
+                        {armL(ARM_IMPLEMENT_LABEL[ev.implement] || ev.implement)}
                         <input
-                          aria-label={`Попытка ${i + 1} кг`}
+                          aria-label={armL(`Попытка ${i + 1} кг`)}
                           value={medAttKg[i] || ''}
                           onChange={(e) => setMedAttKg((prev) => prev.map((v, j) => (j === i ? e.target.value : v)))}
-                          placeholder="кг"
+                          placeholder={armL('кг')}
                           inputMode="decimal"
                         />
                         <button
@@ -6727,11 +6881,11 @@ export function ArmAutoConstructor() {
                           data-active={medAttOk[i] !== false}
                           data-tone="green"
                           aria-pressed={medAttOk[i] !== false}
-                          aria-label={`Попытка ${i + 1} удачна`}
+                          aria-label={armL(`Попытка ${i + 1} удачна`)}
                           onClick={() => setMedAttOk((prev) => prev.map((v, j) => (j === i ? v === false : v)))}
                           style={{ minHeight: 44 }}
                         >
-                          {medAttOk[i] !== false ? '✓ зачёт' : '✕ срыв'}
+                          {medAttOk[i] !== false ? armL('✓ зачёт') : armL('✕ срыв')}
                         </button>
                       </div>
                     ))}
@@ -6774,18 +6928,21 @@ export function ArmAutoConstructor() {
                   return (
                     <>
                       <div className="ad-tip">
-                        Цикл: {localizeArmCycleFitText(f.note)}
-                        {f.needsConsent && !cycConsent ? ' — поставьте согласие или недели = длине цикла.' : ''}
+                        {armL('Цикл: ')}
+                        {lang === 'ru' ? localizeArmCycleFitText(f.note) : armL(String(f.note))}
+                        {f.needsConsent && !cycConsent ? armL(' — поставьте согласие или недели = длине цикла.') : ''}
                       </div>
                       {prev &&
                         prev.lines.map((l, i) => (
                           <div key={i} className="ad-tip" data-arm="consent-preview">
-                            {l}
+                            {armL(l)}
                           </div>
                         ))}
                       {splitFix && (
                         <AdBtn variant="ghost" block onClick={() => pickSplit(splitFix.id)} data-arm="split-fix">
-                          🔧 Подходит сплит «{splitFix.name}» — применить в 1 клик
+                          {armL('🔧 Подходит сплит «')}
+                          {armL(splitFix.name)}
+                          {armL('» — применить в 1 клик')}
                         </AdBtn>
                       )}
                     </>
@@ -6797,8 +6954,8 @@ export function ArmAutoConstructor() {
           </AdSec>
           {/* Wave 9: библиотека программ; lazyMount — список не дублирует названия сплитов в DOM, пока секция закрыта. */}
           <AdSec
-            title="📚 Библиотека программ"
-            hint="27 циклов + 20 сплитов: поиск и фильтры — выбор сразу подставит параметры"
+            title={armL('📚 Библиотека программ')}
+            hint={armL('27 циклов + 20 сплитов: поиск и фильтры — выбор сразу подставит параметры')}
             hook="program-library"
             collapsible
             defaultOpen={false}
@@ -6811,7 +6968,7 @@ export function ArmAutoConstructor() {
                 data-arm="program-library-expand"
                 onClick={() => setLibraryScreenOpen(true)}
               >
-                ⛶ Открыть полноэкранную библиотеку
+                {armL('⛶ Открыть полноэкранную библиотеку')}
               </AdBtn>
             </div>
             <ArmProgramLibraryPicker onPick={handleProgramPick} onPickBuild={handleProgramPickBuild} />
@@ -6824,12 +6981,14 @@ export function ArmAutoConstructor() {
           </AdSec>
           {/* Wave 10: профиль оборудования (зал/дом/поездка), сводка доступности и адаптация недели. */}
           <AdSec
-            title="🏋️ Зал и поездки"
-            hint="Профиль оборудования: что доступно в плане и точечная адаптация выбранной недели под дом/поездку (эвристика по каталогу)."
+            title={armL('🏋️ Зал и поездки')}
+            hint={armL(
+              'Профиль оборудования: что доступно в плане и точечная адаптация выбранной недели под дом/поездку (эвристика по каталогу).',
+            )}
             hook="gym-profile"
             collapsible
             defaultOpen={false}
-            summary={gymProfile.label}
+            summary={armL(gymProfile.label)}
           >
             <div className="ad-chips" data-arm="gym-profiles">
               {ARM_GYM_PROFILES.map((p) => (
@@ -6847,16 +7006,17 @@ export function ArmAutoConstructor() {
                     }
                   }}
                 >
-                  {p.label}
+                  {armL(p.label)}
                 </AdChip>
               ))}
             </div>
             <div className="ad-tip" data-arm="gym-profile-desc">
-              {gymProfile.description}
+              {armL(gymProfile.description)}
             </div>
             {!builtPlan || !viewPlan ? (
               <div className="ad-tip" data-arm="gym-no-plan">
-                План ещё не собран — соберите план, чтобы увидеть доступность упражнений для профиля «{gymProfile.label}
+                {armL('План ещё не собран — соберите план, чтобы увидеть доступность упражнений для профиля «')}
+                {armL(gymProfile.label)}
                 ».
               </div>
             ) : (
@@ -6864,18 +7024,22 @@ export function ArmAutoConstructor() {
                 {gymFit && (
                   <>
                     <div className="ad-tip" data-arm="gym-fit" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                      Доступно {gymFit.available}/{gymFit.total} упражнений; замены:{' '}
-                      {gymFit.replacements.filter((r) => r.suggestion !== '').length}
-                      {gymFit.unavailable.length > 0 ? ` · недоступно: ${gymFit.unavailable.length}` : ''}
+                      {armL('Доступно ')}
+                      {gymFit.available}/{gymFit.total}
+                      {armL(' упражнений; замены:')} {gymFit.replacements.filter((r) => r.suggestion !== '').length}
+                      {gymFit.unavailable.length > 0 ? armL(` · недоступно: ${gymFit.unavailable.length}`) : ''}
                     </div>
                     {gymFit.unavailable.length > 0 && (
                       <div className="ad-muted" data-arm="gym-unavailable" style={{ fontSize: 10.5, lineHeight: 1.45 }}>
-                        Недоступно:{' '}
+                        {armL('Недоступно:')}{' '}
                         {gymFit.unavailable
                           .slice(0, 4)
-                          .map(
-                            (u) =>
-                              `${u.exerciseName} (Н${u.week}${u.muscle ? ` · ${ARM_MUSCLE_RU[u.muscle] || u.muscle}` : ''})`,
+                          .map((u) =>
+                            armL(
+                              `${armL(u.exerciseName)} (Н${u.week}${
+                                u.muscle ? ` · ${armL(ARM_MUSCLE_RU[u.muscle] || u.muscle)}` : ''
+                              })`,
+                            ),
                           )
                           .join(' | ')}
                         {gymFit.unavailable.length > 4 ? ` · +${gymFit.unavailable.length - 4}` : ''}
@@ -6894,7 +7058,8 @@ export function ArmAutoConstructor() {
                       data-arm="gym-adapt-week"
                       onClick={adaptArmWeekToGymProfile}
                     >
-                      🏋️ Адаптировать неделю {weekSel}
+                      {armL('🏋️ Адаптировать неделю ')}
+                      {weekSel}
                     </AdBtn>
                   )}
               </>
@@ -6902,7 +7067,7 @@ export function ArmAutoConstructor() {
             {gymAdaptNotes.length > 0 && (
               <div className="ad-tip" data-arm="gym-adapt-notes" role="status">
                 {gymAdaptNotes.map((n, i) => (
-                  <div key={i}>{n}</div>
+                  <div key={i}>{armL(n)}</div>
                 ))}
               </div>
             )}
@@ -6913,25 +7078,27 @@ export function ArmAutoConstructor() {
                 data-arm="gym-profile-note"
                 style={{ fontSize: 10.5, lineHeight: 1.45 }}
               >
-                {n}
+                {armL(n)}
               </div>
             ))}
           </AdSec>
           {/* PRO-PLAN: стиль прогрессии, старты внутри плана, база-якорь. */}
           <AdSec
-            title="🎯 Периодизация и старты"
-            hint="Стиль прогрессии, старты внутри ОДНОГО плана (тейпер-окна + восстановление) и база-якорь."
+            title={armL('🎯 Периодизация и старты')}
+            hint={armL('Стиль прогрессии, старты внутри ОДНОГО плана (тейпер-окна + восстановление) и база-якорь.')}
             collapsible
             defaultOpen={false}
-            summary={`${progStyle === 'auto' ? 'Авто' : progStyle === 'linear' ? 'Линейная' : progStyle === 'double' ? 'Двойная' : 'Волновая'} · стартов: ${peaks.length}`}
+            summary={armL(
+              `${progStyle === 'auto' ? armL('Авто') : progStyle === 'linear' ? armL('Линейная') : progStyle === 'double' ? armL('Двойная') : armL('Волновая')} · стартов: ${peaks.length}`,
+            )}
             status={peaks.length ? 'ok' : undefined}
           >
             <div className="ad-chips" data-arm="prog-style">
               {[
-                { id: 'auto', label: 'Авто (цикл/линейная)' },
-                { id: 'linear', label: 'Линейная %/нед' },
-                { id: 'double', label: 'Двойная прогрессия' },
-                { id: 'wave', label: 'Волновая в блоке' },
+                { id: 'auto', label: armL('Авто (цикл/линейная)') },
+                { id: 'linear', label: armL('Линейная %/нед') },
+                { id: 'double', label: armL('Двойная прогрессия') },
+                { id: 'wave', label: armL('Волновая в блоке') },
               ].map((o) => (
                 <AdChip key={o.id} active={progStyle === o.id} onClick={() => setProgStyle(o.id)}>
                   {o.label}
@@ -6946,7 +7113,9 @@ export function ArmAutoConstructor() {
                   if (c && c.correctionPctDefault > 0)
                     return (
                       <div className="ad-tip" data-arm="prog-cycle-note">
-                        Дефолт цикла: +{c.correctionPctDefault}%/нед (переопределяется полем «цикл %/нед»).
+                        {armL('Дефолт цикла: +')}
+                        {c.correctionPctDefault}
+                        {armL('%/нед (переопределяется полем «цикл %/нед»).')}
                       </div>
                     );
                 } catch {
@@ -6956,26 +7125,30 @@ export function ArmAutoConstructor() {
               })()}
             {progStyle === 'double' && (
               <div className="ad-tip">
-                Double: повторы +1/нед в блоке (до +3), вес +2.5% между блоками — профессиональная двойная прогрессия.
+                {armL(
+                  'Double: повторы +1/нед в блоке (до +3), вес +2.5% между блоками — профессиональная двойная прогрессия.',
+                )}
               </div>
             )}
             {progStyle === 'wave' && (
-              <div className="ad-tip">Wave: тяжёлая/средняя/лёгкая недели внутри блока — плотность без отказа.</div>
+              <div className="ad-tip">
+                {armL('Wave: тяжёлая/средняя/лёгкая недели внутри блока — плотность без отказа.')}
+              </div>
             )}
             <AdSwitch
               checked={legsAnchor}
               onChange={setLegsAnchor}
-              label="База-якорь: присед/тяга/фермер 1×/нед (LegsCore)"
+              label={armL('База-якорь: присед/тяга/фермер 1×/нед (LegsCore)')}
             />
             <AdSwitch
               checked={rotMode}
               onChange={setRotMode}
-              label="🔁 Ротация упражнений по неделям (3 варианта группы)"
+              label={armL('🔁 Ротация упражнений по неделям (3 варианта группы)')}
             />
             <AdSwitch
               checked={intensityT}
               onChange={setIntensityT}
-              label="💧 Drop-set на памп-изоляции (гипертрофия)"
+              label={armL('💧 Drop-set на памп-изоляции (гипертрофия)')}
             />
             {proDate &&
               peaks.length === 0 &&
@@ -6987,14 +7160,18 @@ export function ArmAutoConstructor() {
                   if (!dateValid) {
                     return (
                       <div className="ad-tip">
-                        Дата старта {rawDate || '—'} некорректна — авто-пик не строится, только гейты готовности.
+                        {armL('Дата старта ')}
+                        {rawDate || '—'}
+                        {armL(' некорректна — авто-пик не строится, только гейты готовности.')}
                       </div>
                     );
                   }
                   if (rawDate <= todayIso) {
                     return (
                       <div className="ad-tip">
-                        Дата старта {rawDate} уже прошла или сегодня — авто-пик не строится, только гейты готовности.
+                        {armL('Дата старта ')}
+                        {rawDate}
+                        {armL(' уже прошла или сегодня — авто-пик не строится, только гейты готовности.')}
                       </div>
                     );
                   }
@@ -7002,8 +7179,11 @@ export function ArmAutoConstructor() {
                   if (anchorIso && anchorIso > rawDate) {
                     return (
                       <div className="ad-tip">
-                        Дата начала плана {anchorIso} позже старта {rawDate} — авто-пик не строится, только гейты
-                        готовности.
+                        {armL('Дата начала плана ')}
+                        {anchorIso}
+                        {armL(' позже старта ')}
+                        {rawDate}
+                        {armL(' — авто-пик не строится, только гейты готовности.')}
                       </div>
                     );
                   }
@@ -7011,8 +7191,9 @@ export function ArmAutoConstructor() {
                   if (wOut == null || !Number.isFinite(wOut) || wOut < 1) {
                     return (
                       <div className="ad-tip">
-                        Дата старта {rawDate}: недели до старта не рассчитаны — авто-пик не строится, только гейты
-                        готовности.
+                        {armL('Дата старта ')}
+                        {rawDate}
+                        {armL(': недели до старта не рассчитаны — авто-пик не строится, только гейты готовности.')}
                       </div>
                     );
                   }
@@ -7028,18 +7209,24 @@ export function ArmAutoConstructor() {
                             {
                               week: pw,
                               priority: (['A', 'B', 'C'].includes(topCalPrio) ? topCalPrio : 'A') as 'A' | 'B' | 'C',
-                              name: 'Старт из даты',
+                              name: armL('Старт из даты'),
                             },
                           ])
                         }
                       >
-                        🏁 Авто-пик из даты старта: Н{pw} ({wOut} нед)
+                        {armL('🏁 Авто-пик из даты старта: Н')}
+                        {pw} ({wOut}
+                        {armL(' нед)')}
                       </AdBtn>
                     );
                   }
                   return (
                     <div className="ad-tip">
-                      Дата старта {rawDate} вне окна плана ({wOut} нед) — авто-пик не строится, только гейты готовности.
+                      {armL('Дата старта ')}
+                      {rawDate}
+                      {armL(' вне окна плана (')}
+                      {wOut}
+                      {armL(' нед) — авто-пик не строится, только гейты готовности.')}
                     </div>
                   );
                 } catch {
@@ -7047,40 +7234,40 @@ export function ArmAutoConstructor() {
                 }
               })()}
             <div className="ad-row" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-              <AdField label="Дата начала плана (опц.)">
+              <AdField label={armL('Дата начала плана (опц.)')}>
                 <input
                   type="date"
                   value={planStartDate}
                   onChange={(e) => setPlanStartDate(e.target.value)}
-                  aria-label="Дата начала плана"
+                  aria-label={armL('Дата начала плана')}
                 />
               </AdField>
-              <AdField label={`Неделя старта (1–${weeks})`}>
+              <AdField label={armL(`Неделя старта (1–${weeks})`)}>
                 <input
                   value={peakWeekInput}
                   onChange={(e) => setPeakWeekInput(e.target.value)}
-                  placeholder="напр. 12"
+                  placeholder={armL('напр. 12')}
                   inputMode="numeric"
-                  aria-label="Неделя старта"
+                  aria-label={armL('Неделя старта')}
                   style={{ width: 110 }}
                 />
               </AdField>
-              <AdField label="Название (опц.)">
+              <AdField label={armL('Название (опц.)')}>
                 <input
                   value={peakNameInput}
                   onChange={(e) => setPeakNameInput(e.target.value)}
-                  placeholder="Чемпионат"
-                  aria-label="Название старта"
+                  placeholder={armL('Чемпионат')}
+                  aria-label={armL('Название старта')}
                   style={{ width: 140 }}
                 />
               </AdField>
               <div>
-                <div className="ad-fl">Приоритет</div>
+                <div className="ad-fl">{armL('Приоритет')}</div>
                 <div className="ad-chips">
                   {[
-                    { id: 'A', label: 'A · главный' },
-                    { id: 'B', label: 'B · контроль' },
-                    { id: 'C', label: 'C · тренировочный' },
+                    { id: 'A', label: armL('A · главный') },
+                    { id: 'B', label: armL('B · контроль') },
+                    { id: 'C', label: armL('C · тренировочный') },
                   ].map((o) => (
                     <AdChip
                       key={o.id}
@@ -7093,7 +7280,7 @@ export function ArmAutoConstructor() {
                 </div>
               </div>
               <AdBtn variant="dark" onClick={addPeak}>
-                ＋ Добавить старт
+                {armL('＋ Добавить старт')}
               </AdBtn>
             </div>
             {peaks.length > 0 && (
@@ -7101,19 +7288,20 @@ export function ArmAutoConstructor() {
                 {peaks.map((p) => (
                   <div key={p.week} className="ad-tip" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span>
-                      🏁 Н{p.week} ·{' '}
+                      {armL('🏁 Н')}
+                      {p.week} ·{' '}
                       {p.priority === 'A'
-                        ? 'главный (тейпер 3 нед + восстановление)'
+                        ? armL('главный (тейпер 3 нед + восстановление)')
                         : p.priority === 'B'
-                          ? 'контрольный (2 нед + восстановление)'
-                          : 'тренировочный (шарпенинг 85%, без восстановления)'}
+                          ? armL('контрольный (2 нед + восстановление)')
+                          : armL('тренировочный (шарпенинг 85%, без восстановления)')}
                     </span>
                     <button
                       type="button"
                       className="ad-chip"
                       data-arm="peak-remove"
                       onClick={() => removePeak(p.week)}
-                      aria-label={`Убрать старт недели ${p.week}`}
+                      aria-label={armL(`Убрать старт недели ${p.week}`)}
                     >
                       ✕
                     </button>
@@ -7123,25 +7311,29 @@ export function ArmAutoConstructor() {
             )}
             {peaksPreview?.notes.map((n, i) => (
               <div key={i} className="ad-tip" data-arm="peak-note">
-                {n}
+                {armL(n)}
               </div>
             ))}
           </AdSec>
           <AdCta>
             <AdBtn variant="primary" block hero disabled={buildingPlan} onClick={handleBuild}>
-              {buildingPlan ? '⏳ Собираем…' : '⚡ Собрать план'}
+              {buildingPlan ? armL('⏳ Собираем…') : armL('⚡ Собрать план')}
             </AdBtn>
             {builtPlan && (
               <AdBtn variant="ghost" block onClick={() => setStep('plan')}>
-                Далее: План →
+                {armL('Далее: План →')}
               </AdBtn>
             )}
             <AdBtn variant="ghost" block onClick={() => setStep('grip')}>
-              ← Назад
+              {armL('← Назад')}
             </AdBtn>
             <div className="ad-muted">
-              Лучший сплит: <b>{best?.name || '—'}</b> ({rankedShown[0]?.score ?? 0} баллов) ·{' '}
-              {rankedShown[0]?.rationale.slice(0, 2).join(' · ')}
+              {armL('Лучший сплит: ')}
+              <b>{armL(best?.name || '—')}</b> ({rankedShown[0]?.score ?? 0}
+              {armL(' баллов) ·')}{' '}
+              {armLDeep(rankedShown[0]?.rationale || [])
+                .slice(0, 2)
+                .join(' · ')}
             </div>
           </AdCta>
         </AdCard>
@@ -7152,60 +7344,69 @@ export function ArmAutoConstructor() {
           {!builtPlan ? (
             <AdEmpty
               icon="📋"
-              title="План не собран."
-              sub="Нажми «⚡ Собрать план» на шаге «Сплит и цикл» — соберём периодизацию 3/2/1 с лимитом сухожилий и защитой плечевой кости."
+              title={armL('План не собран.')}
+              sub={armL(
+                'Нажми «⚡ Собрать план» на шаге «Сплит и цикл» — соберём периодизацию 3/2/1 с лимитом сухожилий и защитой плечевой кости.',
+              )}
             >
               <AdBtn variant="primary" block onClick={() => setStep('split')}>
-                📚 К «Сплит и цикл»
+                {armL('📚 К «Сплит и цикл»')}
               </AdBtn>
               <AdBtn variant="ghost" block onClick={() => setStep('params')}>
-                🎛 К параметрам
+                {armL('🎛 К параметрам')}
               </AdBtn>
             </AdEmpty>
           ) : (
             <>
               <AdSec
-                title={`📋 План — ${builtPlan.pattern.name}`}
-                hint="Недели — сетка сверху; ниже выбранная неделя с сессиями и упражнениями."
+                title={armL(`📋 План — ${armL(builtPlan.pattern.name)}`)}
+                hint={armL('Недели — сетка сверху; ниже выбранная неделя с сессиями и упражнениями.')}
               >
                 <div className="ad-row" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-                  <span className="ad-tag">{DISCIPLINES.find((d) => d.id === discipline)?.label || discipline}</span>
-                  <span className="ad-tag">{TECHNIQUES.find((t) => t.id === technique)?.label || technique}</span>
+                  <span className="ad-tag">
+                    {armL(DISCIPLINES.find((d) => d.id === discipline)?.label || discipline)}
+                  </span>
+                  <span className="ad-tag">{armL(TECHNIQUES.find((t) => t.id === technique)?.label || technique)}</span>
                   <span className="ad-tag">
                     {level === 'beginner'
-                      ? 'Новичок'
+                      ? armL('Новичок')
                       : level === 'intermediate'
-                        ? 'Средний'
+                        ? armL('Средний')
                         : level === 'advanced'
-                          ? 'Продвинутый'
-                          : 'На курсе'}
+                          ? armL('Продвинутый')
+                          : armL('На курсе')}
                   </span>
-                  <span className="ad-tag">{GOALS.find((g) => g.id === goal)?.label || goal}</span>
+                  <span className="ad-tag">{armL(GOALS.find((g) => g.id === goal)?.label || goal)}</span>
                   {weakPoints.length > 0 && (
-                    <span className="ad-tag">🎯 {weakPoints.map((m) => ARM_MUSCLE_RU[m] || m).join(' + ')}</span>
+                    <span className="ad-tag">🎯 {weakPoints.map((m) => armL(ARM_MUSCLE_RU[m] || m)).join(' + ')}</span>
                   )}
                   {cycId ? (
-                    <span className="ad-tag">📚 {ARM_CYCLE_LIBRARY.find((c) => c.id === cycId)?.name || cycId}</span>
+                    <span className="ad-tag">
+                      📚 {armL(ARM_CYCLE_LIBRARY.find((c) => c.id === cycId)?.name || cycId)}
+                    </span>
                   ) : null}
                 </div>
                 {planDash && (
                   <div className="ad-stats" data-arm="plan-dash">
                     <div className="ad-stat">
                       <div className="ad-stat-v">{planDash.weeks}</div>
-                      <div className="ad-stat-l">Недель</div>
+                      <div className="ad-stat-l">{armL('Недель')}</div>
                     </div>
                     <div className="ad-stat">
                       <div className="ad-stat-v">{planDash.sess}</div>
-                      <div className="ad-stat-l">Сессий</div>
-                      <div className="ad-stat-s">{planDash.ex} упр.</div>
+                      <div className="ad-stat-l">{armL('Сессий')}</div>
+                      <div className="ad-stat-s">
+                        {planDash.ex}
+                        {armL(' упр.')}
+                      </div>
                     </div>
                     <div className="ad-stat">
                       <div className="ad-stat-v">{planDash.tablePct}%</div>
-                      <div className="ad-stat-l">Стол</div>
+                      <div className="ad-stat-l">{armL('Стол')}</div>
                     </div>
                     <div className="ad-stat">
                       <div className="ad-stat-v">{planDash.light}</div>
-                      <div className="ad-stat-l">Делод/пик</div>
+                      <div className="ad-stat-l">{armL('Делод/пик')}</div>
                     </div>
                   </div>
                 )}
@@ -7223,15 +7424,23 @@ export function ArmAutoConstructor() {
                           setWeekSel(w.week);
                           setPropagateEdit(false);
                         }}
-                        aria-label={`Неделя ${w.week}, сетов ${v}${w.peak ? `, старт ${w.peak.priority}` : ''}${w.block ? `, блок ${w.block}` : ''}`}
-                        title={`${w.block ? `🧱 ${w.block}` : ''}${w.peak ? ` · 🏁 старт ${w.peak.priority}` : ''}`}
+                        aria-label={armL(
+                          `Неделя ${w.week}, сетов ${v}${w.peak ? armL(`, старт ${w.peak.priority}`) : ''}${
+                            w.block ? armL(`, блок ${w.block}`) : ''
+                          }`,
+                        )}
+                        title={`${w.block ? `🧱 ${w.block}` : ''}${
+                          w.peak ? armL(` · 🏁 старт ${w.peak.priority}`) : ''
+                        }`}
                       >
                         <span className="ad-wpill-bar" aria-hidden>
                           <span className="ad-wpill-fill" style={{ height: `${h}%` }} />
                         </span>
                         <span className="ad-wpill-t" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                          {w.peak ? '🏁 ' : ''}Н{w.week} · {v}{' '}
-                          {w.phase === 'deload' ? '· делод' : w.phase === 'peaking' ? '· пик' : ''}
+                          {w.peak ? '🏁 ' : ''}
+                          {armL('Н')}
+                          {w.week} · {v}{' '}
+                          {w.phase === 'deload' ? armL('· делод') : w.phase === 'peaking' ? armL('· пик') : ''}
                         </span>
                       </button>
                     );
@@ -7247,36 +7456,38 @@ export function ArmAutoConstructor() {
                     type="button"
                     data-arm="replan-from-fact"
                     disabled={!viewPlan || diarySessions.length === 0}
-                    aria-label="Пересчитать остаток по факту дневника"
+                    aria-label={armL('Пересчитать остаток по факту дневника')}
                     title={
                       diarySessions.length
                         ? weekSel > 1
-                          ? `Пересчитать остаток плана с недели ${weekSel} по факту дневника`
+                          ? armL(`Пересчитать остаток плана с недели ${weekSel} по факту дневника`)
                           : replanHasStartAnchor
-                            ? 'Пересчитать остаток плана с первой незавершённой недели по календарю'
-                            : 'Дата старта не задана — пересчитать весь план с недели 1 по факту дневника'
-                        : 'Нет записей дневника — пересчёт по факту недоступен'
+                            ? armL('Пересчитать остаток плана с первой незавершённой недели по календарю')
+                            : armL('Дата старта не задана — пересчитать весь план с недели 1 по факту дневника')
+                        : armL('Нет записей дневника — пересчёт по факту недоступен')
                     }
                     onClick={replanFromFact}
                   >
-                    🔄 Пересчитать остаток по факту
+                    {armL('🔄 Пересчитать остаток по факту')}
                   </AdBtn>
                   <span className="ad-muted" data-arm="replan-hint" style={{ fontSize: 10.5 }}>
                     {diarySessions.length
                       ? weekSel > 1
-                        ? `Остаток с Н${weekSel}; недели до Н${weekSel} не меняются`
+                        ? armL(`Остаток с Н${weekSel}; недели до Н${weekSel} не меняются`)
                         : replanHasStartAnchor
-                          ? 'Остаток с первой незавершённой недели по календарю; прожитые недели не меняются'
-                          : 'Дата старта не задана — пересчёт всего плана с недели 1'
-                      : 'Нет записей дневника — пересчёт недоступен'}
+                          ? armL('Остаток с первой незавершённой недели по календарю; прожитые недели не меняются')
+                          : armL('Дата старта не задана — пересчёт всего плана с недели 1')
+                      : armL('Нет записей дневника — пересчёт недоступен')}
                   </span>
                 </div>
                 {replanResult && (
                   <div className="ad-tip" data-arm="replan-result" role="status">
                     <b>
                       {replanResult.changed
-                        ? `🔄 Пересчитано с Н${replanResult.fromWeek}: заморожено нед ${replanResult.frozenWeeks}, остаток нед ${replanResult.rebuiltWeeks}`
-                        : '🔄 Изменений нет — план оставлен без изменений'}
+                        ? armL(
+                            `🔄 Пересчитано с Н${replanResult.fromWeek}: заморожено нед ${replanResult.frozenWeeks}, остаток нед ${replanResult.rebuiltWeeks}`,
+                          )
+                        : armL('🔄 Изменений нет — план оставлен без изменений')}
                     </b>
                     {armReplanLines(replanResult).length > 0 && (
                       <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
@@ -7290,17 +7501,24 @@ export function ArmAutoConstructor() {
               </AdSec>
               {curWeek && (
                 <AdSec
-                  title={`🗓 Неделя ${curWeek.week} — ${CYC_PHASE_RU[curWeek.phase] || curWeek.phase}${curWeek.deload && curWeek.phase !== 'deload' ? ' (делод)' : ''}`}
+                  title={armL(
+                    `🗓 Неделя ${curWeek.week} — ${armL(CYC_PHASE_RU[curWeek.phase] || curWeek.phase)}${
+                      curWeek.deload && curWeek.phase !== 'deload' ? armL(' (делод)') : ''
+                    }`,
+                  )}
                   status={curWeek.deload ? 'warn' : undefined}
                 >
                   {curWeek.block && (
                     <div className="ad-tip" data-arm="week-block">
-                      🧱 Блок: {curWeek.block}
+                      {armL('🧱 Блок: ')}
+                      {curWeek.block}
                     </div>
                   )}
                   {curWeek.peak && (
                     <div className="ad-tip" data-arm="week-peak">
-                      🏁 Старт ({curWeek.peak.priority}): {curWeek.peak.name} — тейпер-окно, объём срезан, RIR поднят.
+                      {armL('🏁 Старт (')}
+                      {curWeek.peak.priority}): {curWeek.peak.name}
+                      {armL(' — тейпер-окно, объём срезан, RIR поднят.')}
                     </div>
                   )}
                   <div
@@ -7308,26 +7526,32 @@ export function ArmAutoConstructor() {
                     data-arm="edit-history"
                     style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}
                   >
-                    {editsCount > 0 && <span className="ad-tag">✏️ Правки: {editsCount} упр.</span>}
+                    {editsCount > 0 && (
+                      <span className="ad-tag">
+                        {armL('✏️ Правки: ')}
+                        {editsCount}
+                        {armL(' упр.')}
+                      </span>
+                    )}
                     <AdBtn
                       variant="ghost"
                       type="button"
                       data-arm="edit-undo"
                       disabled={armEditsUndo.length === 0}
-                      aria-label="Отменить последнюю правку"
+                      aria-label={armL('Отменить последнюю правку')}
                       onClick={undoArmEdit}
                     >
-                      ↶ Отменить
+                      {armL('↶ Отменить')}
                     </AdBtn>
                     <AdBtn
                       variant="ghost"
                       type="button"
                       data-arm="edit-redo"
                       disabled={armEditsRedo.length === 0}
-                      aria-label="Повторить отменённую правку"
+                      aria-label={armL('Повторить отменённую правку')}
                       onClick={redoArmEdit}
                     >
-                      ↷ Повторить
+                      {armL('↷ Повторить')}
                     </AdBtn>
                     {editsCount > 0 && (
                       <AdBtn
@@ -7340,11 +7564,11 @@ export function ArmAutoConstructor() {
                           setReplanResult(null);
                         }}
                       >
-                        Сбросить правки
+                        {armL('Сбросить правки')}
                       </AdBtn>
                     )}
                   </div>
-                  {curWeek.note && <div className="ad-tip">📝 {curWeek.note}</div>}
+                  {curWeek.note && <div className="ad-tip">📝 {armL(curWeek.note)}</div>}
                   <div className="ad-sess-list">
                     {curWeek.sessions.map((sess: any, si: number) => (
                       <div
@@ -7362,7 +7586,8 @@ export function ArmAutoConstructor() {
                           </span>
                           <span className="ad-sess-tt">
                             <span className="ad-sess-name">
-                              День {si + 1} · {sess.sessionTag}
+                              {armL('День ')}
+                              {si + 1} · {sess.sessionTag}
                             </span>
                             <span className="ad-sess-sub">
                               <span className="ad-tag" data-ch={sess.character}>
@@ -7370,28 +7595,33 @@ export function ArmAutoConstructor() {
                               </span>
                               {sess.tableTime ? (
                                 <span className="ad-tag" data-ch="table">
-                                  🖐️ стол
+                                  {armL('🖐️ стол')}
                                 </span>
                               ) : (
                                 ''
                               )}
                               <span className="ad-muted" style={{ display: 'inline' }}>
-                                {sess.exercises.length} упр.
+                                {sess.exercises.length}
+                                {armL(' упр.')}
                               </span>
                             </span>
                           </span>
                         </div>
-                        {sess.note && <div className="ad-muted">📝 {sess.note}</div>}
+                        {sess.note && <div className="ad-muted">📝 {armL(sess.note)}</div>}
                         {sess.exercises.map((ex: any, ei: number) => {
                           const why = armWhyForExercise(ex);
                           return (
                             <div key={ei} className="ad-ex">
                               <div className="ad-ex-top">
                                 <span className="ad-ex-nm">
-                                  {ex.name} <span>· {ARM_MUSCLE_RU[ex.muscle] || ex.muscle}</span>{' '}
+                                  {armL(ex.name)} <span>· {armL(ARM_MUSCLE_RU[ex.muscle] || ex.muscle)}</span>{' '}
                                   {ex.isTable ? '🖐️' : ''}{' '}
                                   {ex.workingAngle
-                                    ? `· РУ ${ex.workingAngle.elbowDeg}° ${ANGLE_DIRECTION_RU[ex.workingAngle.direction] || ex.workingAngle.direction}`
+                                    ? armL(
+                                        `· РУ ${ex.workingAngle.elbowDeg}° ${armL(
+                                          ANGLE_DIRECTION_RU[ex.workingAngle.direction] || ex.workingAngle.direction,
+                                        )}`,
+                                      )
                                     : ''}
                                 </span>
                                 <span className="ad-ex-vl">
@@ -7401,9 +7631,20 @@ export function ArmAutoConstructor() {
                                   <span className="ad-tag" style={rirTint(ex.rir)}>
                                     RIR{ex.rir}
                                   </span>
-                                  {ex.holdSeconds ? <span className="ad-tag">холд {ex.holdSeconds}с</span> : ''}
+                                  {ex.holdSeconds ? (
+                                    <span className="ad-tag">
+                                      {armL('холд ')}
+                                      {ex.holdSeconds}
+                                      {armL('с')}
+                                    </span>
+                                  ) : (
+                                    ''
+                                  )}
                                   {ex.workSets?.[0]?.weight > 0 ? (
-                                    <span className="ad-wtag">≈{ex.workSets[0].weight} кг</span>
+                                    <span className="ad-wtag">
+                                      ≈{ex.workSets[0].weight}
+                                      {armL(' кг')}
+                                    </span>
                                   ) : (
                                     ''
                                   )}
@@ -7419,7 +7660,7 @@ export function ArmAutoConstructor() {
                                     className="ad-chip"
                                     data-arm="ex-edit-toggle"
                                     aria-expanded={editOpen === armEditKey(curWeek.week, si, ei)}
-                                    aria-label={`Править ${ex.name}`}
+                                    aria-label={armL(`Править ${armL(ex.name)}`)}
                                     onClick={() => {
                                       const key = armEditKey(curWeek.week, si, ei);
                                       if (editOpen === key) {
@@ -7442,13 +7683,14 @@ export function ArmAutoConstructor() {
                                   data-arm="ex-warmup"
                                   style={{ fontVariantNumeric: 'tabular-nums' }}
                                 >
-                                  🔥 Разминка: {ex.warmupSets.map((w: any) => `${w.load}×${w.reps}`).join(' → ')}
+                                  {armL('🔥 Разминка: ')}
+                                  {ex.warmupSets.map((w: any) => `${w.load}×${w.reps}`).join(' → ')}
                                 </div>
                               )}
                               {ex.comment &&
                                 /RFD-скорость|Симуляция старта|унилатерально|Table-IQ|пережим|негативы|🔄 Замена|🧭 Техника/.test(
                                   ex.comment,
-                                ) && <div className="ad-tip">💡 {ex.comment}</div>}
+                                ) && <div className="ad-tip">💡 {armL(ex.comment)}</div>}
                               {why && (
                                 <>
                                   <div
@@ -7456,7 +7698,7 @@ export function ArmAutoConstructor() {
                                     data-arm="ex-why-short"
                                     style={{ fontSize: 10.5, lineHeight: 1.45, marginTop: 4 }}
                                   >
-                                    <b>{why.what}</b> · {why.why}
+                                    <b>{armL(why.what)}</b> · {armL(why.why)}
                                   </div>
                                   {(() => {
                                     const q = armExerciseQuality(why.id);
@@ -7471,7 +7713,7 @@ export function ArmAutoConstructor() {
                                           fontVariantNumeric: 'tabular-nums',
                                         }}
                                       >
-                                        {armExerciseQualityLine(q)}
+                                        {armL(armExerciseQualityLine(q))}
                                       </div>
                                     ) : null;
                                   })()}
@@ -7480,10 +7722,13 @@ export function ArmAutoConstructor() {
                                     data-arm="ex-why"
                                     style={{ fontSize: 10.5, lineHeight: 1.45, marginTop: 2 }}
                                   >
-                                    <summary style={{ cursor: 'pointer' }}>Ошибки и источник</summary>
-                                    <div>⚠ {why.mistakes}</div>
+                                    <summary style={{ cursor: 'pointer' }}>{armL('Ошибки и источник')}</summary>
+                                    <div>⚠ {armL(why.mistakes)}</div>
                                     {Array.isArray(why.cues) && why.cues.length > 0 && (
-                                      <div data-arm="ex-why-cues">🧠 Техника: {why.cues.join(' · ')}</div>
+                                      <div data-arm="ex-why-cues">
+                                        {armL('🧠 Техника: ')}
+                                        {armLDeep(why.cues).join(' · ')}
+                                      </div>
                                     )}
                                     {(() => {
                                       const parts = [why.tempo, why.peak, why.stretch].filter(Boolean) as string[];
@@ -7491,11 +7736,21 @@ export function ArmAutoConstructor() {
                                         (p, i) => i === 0 || !parts.slice(0, i).some((prev) => prev.includes(p)),
                                       );
                                       return unique.length ? (
-                                        <div data-arm="ex-why-tempo">{unique.join(' · ')}</div>
+                                        <div data-arm="ex-why-tempo">{armLDeep(unique).join(' · ')}</div>
                                       ) : null;
                                     })()}
-                                    {why.progression ? <div>Прогрессия: {why.progression}</div> : null}
-                                    {why.source ? <div>Источник: {why.source}</div> : null}
+                                    {why.progression ? (
+                                      <div>
+                                        {armL('Прогрессия: ')}
+                                        {armL(why.progression)}
+                                      </div>
+                                    ) : null}
+                                    {why.source ? (
+                                      <div>
+                                        {armL('Источник: ')}
+                                        {armL(why.source)}
+                                      </div>
+                                    ) : null}
                                   </details>
                                 </>
                               )}
@@ -7512,7 +7767,7 @@ export function ArmAutoConstructor() {
                                   const swapQ = swapQuery.trim().toLowerCase();
                                   const shownCands = swapQ
                                     ? cands.filter((c) =>
-                                        `${c.name} ${c.equipment || ''} ${c.difficulty || ''}`
+                                        `${c.name} ${armL(c.name)} ${c.equipment || ''} ${c.difficulty || ''}`
                                           .toLowerCase()
                                           .includes(swapQ),
                                       )
@@ -7556,10 +7811,10 @@ export function ArmAutoConstructor() {
                                         border: '1px solid var(--border-subtle)',
                                       }}
                                     >
-                                      <AdField label="Сеты">
+                                      <AdField label={armL('Сеты')}>
                                         <input
                                           type="number"
-                                          aria-label={`Сеты ${ex.name}`}
+                                          aria-label={armL(`Сеты ${armL(ex.name)}`)}
                                           min={1}
                                           max={20}
                                           value={cur.sets ?? ex.sets}
@@ -7574,10 +7829,10 @@ export function ArmAutoConstructor() {
                                           style={{ width: 64 }}
                                         />
                                       </AdField>
-                                      <AdField label="Повт">
+                                      <AdField label={armL('Повт')}>
                                         <input
                                           type="number"
-                                          aria-label={`Повторы ${ex.name}`}
+                                          aria-label={armL(`Повторы ${armL(ex.name)}`)}
                                           min={1}
                                           max={30}
                                           value={cur.reps ?? ex.repsRange?.[0] ?? ''}
@@ -7588,10 +7843,10 @@ export function ArmAutoConstructor() {
                                           style={{ width: 64 }}
                                         />
                                       </AdField>
-                                      <AdField label="Вес, кг">
+                                      <AdField label={armL('Вес, кг')}>
                                         <input
                                           type="number"
-                                          aria-label={`Вес ${ex.name}`}
+                                          aria-label={armL(`Вес ${armL(ex.name)}`)}
                                           min={0}
                                           max={500}
                                           inputMode="decimal"
@@ -7605,33 +7860,38 @@ export function ArmAutoConstructor() {
                                       </AdField>
                                       {cands.length > 0 && (
                                         <>
-                                          <AdField label="Поиск замены">
+                                          <AdField label={armL('Поиск замены')}>
                                             <input
                                               type="search"
-                                              aria-label={`Поиск замены для ${ex.name}`}
-                                              placeholder="имя или снаряд"
+                                              aria-label={armL(`Поиск замены для ${armL(ex.name)}`)}
+                                              placeholder={armL('имя или снаряд')}
                                               value={swapQuery}
                                               onChange={(e) => setSwapQuery(e.target.value)}
                                               style={{ width: 140 }}
                                             />
                                           </AdField>
-                                          <AdField label="Замена (та же группа / по мышце)">
+                                          <AdField label={armL('Замена (та же группа / по мышце)')}>
                                             <EditorPopupSelect
-                                              ariaLabel={`Замена для ${ex.name}`}
-                                              title="Замена упражнения"
+                                              ariaLabel={armL(`Замена для ${armL(ex.name)}`)}
+                                              title={armL('Замена упражнения')}
                                               value={cur.swapId ?? ''}
                                               options={[
-                                                { id: '', label: '— как в плане —' },
+                                                { id: '', label: armL('— как в плане —') },
                                                 ...shownCands.map((c) => ({
                                                   id: c.id,
                                                   label:
                                                     c.fallback && c.equipment
-                                                      ? `${c.name} · ${ARM_EQUIP_RU[c.equipment] || c.equipment}${
+                                                      ? `${armL(c.name)} · ${armL(
+                                                          ARM_EQUIP_RU[c.equipment] || c.equipment,
+                                                        )}${
                                                           c.difficulty
-                                                            ? ` · ${ARM_EXERCISE_DIFFICULTY_RU[c.difficulty] || c.difficulty}`
+                                                            ? ` · ${armL(
+                                                                ARM_EXERCISE_DIFFICULTY_RU[c.difficulty] ||
+                                                                  c.difficulty,
+                                                              )}`
                                                             : ''
                                                         }`
-                                                      : c.name,
+                                                      : armL(c.name),
                                                 })),
                                               ]}
                                               onChange={(v) => setEd({ swapId: v || undefined })}
@@ -7654,16 +7914,20 @@ export function ArmAutoConstructor() {
                                             data-arm="swap-meta"
                                             style={{ fontSize: 10.5, flexBasis: '100%' }}
                                           >
-                                            Замены:{' '}
+                                            {armL('Замены:')}{' '}
                                             {cands
                                               .slice(0, 4)
                                               .map(
                                                 (c) =>
-                                                  `${c.name}${
-                                                    c.equipment ? ` · ${ARM_EQUIP_RU[c.equipment] || c.equipment}` : ''
+                                                  `${armL(c.name)}${
+                                                    c.equipment
+                                                      ? ` · ${armL(ARM_EQUIP_RU[c.equipment] || c.equipment)}`
+                                                      : ''
                                                   }${
                                                     c.difficulty
-                                                      ? ` · ${ARM_EXERCISE_DIFFICULTY_RU[c.difficulty] || c.difficulty}`
+                                                      ? ` · ${armL(
+                                                          ARM_EXERCISE_DIFFICULTY_RU[c.difficulty] || c.difficulty,
+                                                        )}`
                                                       : ''
                                                   }`,
                                               )
@@ -7679,12 +7943,14 @@ export function ArmAutoConstructor() {
                                                 fontVariantNumeric: 'tabular-nums',
                                               }}
                                             >
-                                              SFR-эвристика замен:{' '}
+                                              {armL('SFR-эвристика замен:')}{' '}
                                               {shownCands
                                                 .slice(0, 4)
                                                 .map((c) => {
                                                   const q = armExerciseQuality(c.id);
-                                                  return q ? `${c.name} — Tier ${q.tier} · SFR ${q.sfr}/5` : c.name;
+                                                  return q
+                                                    ? `${armL(c.name)} — Tier ${q.tier} · SFR ${q.sfr}/5`
+                                                    : armL(c.name);
                                                 })
                                                 .join(' | ')}
                                             </div>
@@ -7695,7 +7961,8 @@ export function ArmAutoConstructor() {
                                               data-arm="swap-no-match"
                                               style={{ fontSize: 10.5, flexBasis: '100%' }}
                                             >
-                                              Нет замен по запросу «{swapQuery}»
+                                              {armL('Нет замен по запросу «')}
+                                              {swapQuery}»
                                             </div>
                                           )}
                                         </>
@@ -7705,15 +7972,15 @@ export function ArmAutoConstructor() {
                                         data-arm="edit-propagate"
                                         active={propagateEdit}
                                         disabled={sameOtherWeekKeys.length === 0}
-                                        aria-label={`Применить к другим неделям ${ex.name}`}
+                                        aria-label={armL(`Применить к другим неделям ${armL(ex.name)}`)}
                                         onClick={() => setPropagateEdit((v) => !v)}
                                       >
-                                        Применить к другим неделям
+                                        {armL('Применить к другим неделям')}
                                       </AdChip>
                                       <button
                                         type="button"
                                         className="ad-chip"
-                                        aria-label={`Сбросить правку ${ex.name}`}
+                                        aria-label={armL(`Сбросить правку ${armL(ex.name)}`)}
                                         onClick={() =>
                                           applyArmEditsEdit((prev) => {
                                             // P2b: при включённой массовой правке ↩ снимает правку
@@ -7743,10 +8010,10 @@ export function ArmAutoConstructor() {
               )}
               <AdCta>
                 <AdBtn variant="primary" block hero onClick={() => setStep('quality')}>
-                  Далее: Проверка →
+                  {armL('Далее: Проверка →')}
                 </AdBtn>
                 <AdBtn variant="ghost" block onClick={() => setStep('split')}>
-                  ← Назад
+                  {armL('← Назад')}
                 </AdBtn>
               </AdCta>
             </>
@@ -7758,11 +8025,13 @@ export function ArmAutoConstructor() {
         <AdCard className="ad-stepview">
           <AdEmpty
             icon="🏋️"
-            title="План не собран."
-            sub="Нажми «⚡ Собрать план» на шаге «Сплит и цикл» — здесь появятся гейты качества, тепловая карта и веса."
+            title={armL('План не собран.')}
+            sub={armL(
+              'Нажми «⚡ Собрать план» на шаге «Сплит и цикл» — здесь появятся гейты качества, тепловая карта и веса.',
+            )}
           >
             <AdBtn variant="primary" block onClick={() => setStep('split')}>
-              📚 К «Сплит и цикл»
+              {armL('📚 К «Сплит и цикл»')}
             </AdBtn>
           </AdEmpty>
         </AdCard>
@@ -7770,38 +8039,44 @@ export function ArmAutoConstructor() {
       {step === 'quality' && builtPlan && (
         <AdCard data-arm="quality-card" className="ad-stepview">
           <>
-            <AdSec title="📊 Качество">
+            <AdSec title={armL('📊 Качество')}>
               <div className="ad-muted">
-                <b>{viewPlan.report?.summary}</b>
+                <b>{armL(viewPlan.report?.summary || '')}</b>
               </div>
               <div className="ad-stats">
                 <div className="ad-stat">
-                  <div className="ad-stat-v">Фазы</div>
-                  <div className="ad-stat-s">{viewPlan.report?.phaseRationale.join(' · ')}</div>
+                  <div className="ad-stat-v">{armL('Фазы')}</div>
+                  <div className="ad-stat-s">{armLDeep(viewPlan.report?.phaseRationale || []).join(' · ')}</div>
                 </div>
                 <div className="ad-stat">
-                  <div className="ad-stat-v">Объём</div>
-                  <div className="ad-stat-s">{viewPlan.report?.volumeSummary.join(' · ')}</div>
+                  <div className="ad-stat-v">{armL('Объём')}</div>
+                  <div className="ad-stat-s">{armLDeep(viewPlan.report?.volumeSummary || []).join(' · ')}</div>
                 </div>
               </div>
               {viewPlan.validation && (
                 <div className="ad-list" data-arm="gates">
                   {viewPlan.validation.errors.length > 0 && (
                     <div className="ad-sec ad-bio" data-valid="bad" data-arm="gate-errors">
-                      <div className="ad-sec-t">❌ Ошибки ({viewPlan.validation.errors.length})</div>
+                      <div className="ad-sec-t">
+                        {armL('❌ Ошибки (')}
+                        {viewPlan.validation.errors.length})
+                      </div>
                       {viewPlan.validation.errors.map((e: string, i: number) => (
                         <div key={i} className="ad-finding" data-level="critical">
-                          {e}
+                          {armL(e)}
                         </div>
                       ))}
                     </div>
                   )}
                   {(viewPlan.validation.blocked || []).length > 0 && (
                     <div className="ad-sec ad-bio" data-valid="bad" data-arm="gates-blocked">
-                      <div className="ad-sec-t">⛔ Блоки safety ({(viewPlan.validation.blocked || []).length})</div>
+                      <div className="ad-sec-t">
+                        {armL('⛔ Блоки safety (')}
+                        {(viewPlan.validation.blocked || []).length})
+                      </div>
                       {(viewPlan.validation.blocked || []).map((b: string, i: number) => (
                         <div key={i} className="ad-finding" data-level="critical">
-                          {b}
+                          {armL(b)}
                         </div>
                       ))}
                     </div>
@@ -7819,14 +8094,19 @@ export function ArmAutoConstructor() {
                           data-arm={`gate-${k}`}
                         >
                           <div className="ad-sec-t">
-                            {GATE_META[k].title} {list.length ? `· ${list.length}` : '· ✓ чисто'}
+                            {armL(GATE_META[k].title)} {list.length ? `· ${list.length}` : armL('· ✓ чисто')}
                           </div>
                           {list.slice(0, 5).map((w: string, i: number) => (
                             <div key={i} className="ad-finding" data-level="warn">
-                              {w}
+                              {armL(w)}
                             </div>
                           ))}
-                          {list.length > 5 && <div className="ad-muted">+{list.length - 5} ещё</div>}
+                          {list.length > 5 && (
+                            <div className="ad-muted">
+                              +{list.length - 5}
+                              {armL(' ещё')}
+                            </div>
+                          )}
                         </div>,
                       );
                     }
@@ -7836,28 +8116,35 @@ export function ArmAutoConstructor() {
                       cards.push(
                         <div key={k} className="ad-sec ad-bio" data-valid="na" data-arm={`gate-${k}`}>
                           <div className="ad-sec-t">
-                            {GATE_META[k].title} · {list.length}
+                            {armL(GATE_META[k].title)} · {list.length}
                           </div>
                           {list.slice(0, 5).map((w: string, i: number) => (
                             <div key={i} className="ad-finding" data-level={k === 'other' ? 'ok' : 'warn'}>
-                              {w}
+                              {armL(w)}
                             </div>
                           ))}
-                          {list.length > 5 && <div className="ad-muted">+{list.length - 5} ещё</div>}
+                          {list.length > 5 && (
+                            <div className="ad-muted">
+                              +{list.length - 5}
+                              {armL(' ещё')}
+                            </div>
+                          )}
                         </div>,
                       );
                     }
                     return cards;
                   })()}
                   {viewPlan.validation.status === 'ok' && (
-                    <AdBanner tone="ok">✓ Валидация пройдена (MRV, humerus, UCL, shoulder, tendon).</AdBanner>
+                    <AdBanner tone="ok">{armL('✓ Валидация пройдена (MRV, humerus, UCL, shoulder, tendon).')}</AdBanner>
                   )}
                   {viewPlan.validation.status === 'warning' && (
-                    <AdBanner tone="warn">⚠ Есть предупреждения: план можно экспортировать после проверки.</AdBanner>
+                    <AdBanner tone="warn">
+                      {armL('⚠ Есть предупреждения: план можно экспортировать после проверки.')}
+                    </AdBanner>
                   )}
                   {viewPlan.validation.status === 'blocked' && (
                     <AdBanner tone="bad" hook="quality-blocked">
-                      ⛔ Safety-блокер: исправьте ограничения до экспорта.
+                      {armL('⛔ Safety-блокер: исправьте ограничения до экспорта.')}
                     </AdBanner>
                   )}
                 </div>
@@ -7865,12 +8152,12 @@ export function ArmAutoConstructor() {
               <div data-arm="report-lines">
                 {viewPlan.report?.techniqueRationale.map((r: string, i: number) => (
                   <div key={i} className="ad-finding" data-level="info">
-                    {r}
+                    {armL(r)}
                   </div>
                 ))}
                 {viewPlan.report?.gripRationale.map((r: string, i: number) => (
                   <div key={i} className="ad-finding" data-level="info">
-                    {r}
+                    {armL(r)}
                   </div>
                 ))}
               </div>
@@ -7885,42 +8172,47 @@ export function ArmAutoConstructor() {
               ageYears={parseFloat(proAge) || profileSnapshot.ageYears}
             />
             <div data-arm="pro7-card">
-              <AdSec title="🩺 Готовность к нагрузке (ACWR, боль, возвращение)" hook="pro7">
+              <AdSec title={armL('🩺 Готовность к нагрузке (ACWR, боль, возвращение)')} hook="pro7">
                 <AdGrid cols="2">
-                  <AdField label="Боль локоть, 0–10">
+                  <AdField label={armL('Боль локоть, 0–10')}>
                     <input
                       value={proPain}
                       onChange={(e) => setProPain(e.target.value)}
                       inputMode="numeric"
                       placeholder="0"
-                      aria-label="Боль локоть"
+                      aria-label={armL('Боль локоть')}
                     />
                   </AdField>
-                  <AdField label="Безболевых дней">
+                  <AdField label={armL('Безболевых дней')}>
                     <input
                       value={proClearDays}
                       onChange={(e) => setProClearDays(e.target.value)}
                       inputMode="numeric"
                       placeholder="0"
-                      aria-label="Безболевых дней"
+                      aria-label={armL('Безболевых дней')}
                     />
                   </AdField>
                 </AdGrid>
                 <AdSwitch
                   checked={readinessAutoApply}
                   onChange={setReadinessAutoApply}
-                  label="Авто-применять жёлтую готовность (нед. 1: объём ×0.85, RIR+1 — практика)"
+                  label={armL('Авто-применять жёлтую готовность (нед. 1: объём ×0.85, RIR+1 — практика)')}
                 />
                 <div className="ad-muted" data-arm="pro7-srpe">
-                  sRPE последней сессии берётся из дневника тренировок: {proSrpe || '—'}.
+                  {armL('sRPE последней сессии берётся из дневника тренировок: ')}
+                  {proSrpe || '—'}.
                 </div>
                 {armReadinessWearable && (
                   <div className="ad-muted" data-arm="pro7-wearable" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                    {`⌚ Носимые (свежие, учтены в готовности): ${
-                      armReadinessWearable.sleepHours != null ? `сон ${armReadinessWearable.sleepHours} ч` : ''
-                    }${
-                      armReadinessWearable.sleepHours != null && armReadinessWearable.morningHRV != null ? ' · ' : ''
-                    }${armReadinessWearable.morningHRV != null ? `HRV ${armReadinessWearable.morningHRV} мс` : ''}`}
+                    {armL(
+                      `⌚ Носимые (свежие, учтены в готовности): ${
+                        armReadinessWearable.sleepHours != null ? armL(`сон ${armReadinessWearable.sleepHours} ч`) : ''
+                      }${
+                        armReadinessWearable.sleepHours != null && armReadinessWearable.morningHRV != null ? ' · ' : ''
+                      }${
+                        armReadinessWearable.morningHRV != null ? armL(`HRV ${armReadinessWearable.morningHRV} мс`) : ''
+                      }`,
+                    )}
                   </div>
                 )}
                 <div className="ad-list" data-arm="pro7-signals">
@@ -7930,8 +8222,8 @@ export function ArmAutoConstructor() {
                       data-level={pro7Acwr.zone === 'dangerous' ? 'bad' : pro7Acwr.zone === 'caution' ? 'warn' : 'ok'}
                       style={{ fontVariantNumeric: 'tabular-nums' }}
                     >
-                      ACWR {pro7Acwr.value.toFixed(2)} — {ACWR_ZONE_RU[pro7Acwr.zone] || pro7Acwr.zone} ·{' '}
-                      {pro7Acwr.method}
+                      ACWR {pro7Acwr.value.toFixed(2)} — {armL(ACWR_ZONE_RU[pro7Acwr.zone] || pro7Acwr.zone)} ·{' '}
+                      {armL(pro7Acwr.method)}
                     </div>
                   )}
                   {pro7Readiness && pro7Readiness.status !== 'unknown' && (
@@ -7941,19 +8233,21 @@ export function ArmAutoConstructor() {
                         pro7Readiness.status === 'red' ? 'bad' : pro7Readiness.status === 'yellow' ? 'warn' : 'ok'
                       }
                     >
-                      Готовность:{' '}
+                      {armL('Готовность:')}{' '}
                       {pro7Readiness.status === 'red'
-                        ? 'красная'
+                        ? armL('красная')
                         : pro7Readiness.status === 'yellow'
-                          ? 'жёлтая'
-                          : 'зелёная'}{' '}
-                      · действие:{' '}
+                          ? armL('жёлтая')
+                          : armL('зелёная')}{' '}
+                      {armL('· действие:')}{' '}
                       {pro7Readiness.action === 'hold'
-                        ? 'стоп'
+                        ? armL('стоп')
                         : pro7Readiness.action === 'modify'
-                          ? 'снизить нагрузку'
-                          : 'продолжать'}
-                      {pro7Readiness.reasons.length ? ` · ${pro7Readiness.reasons.slice(0, 2).join('; ')}` : ''}
+                          ? armL('снизить нагрузку')
+                          : armL('продолжать')}
+                      {pro7Readiness.reasons.length
+                        ? ` · ${armLDeep(pro7Readiness.reasons).slice(0, 2).join('; ')}`
+                        : ''}
                     </div>
                   )}
                   {pro7Return && (
@@ -7967,121 +8261,128 @@ export function ArmAutoConstructor() {
                             : 'ok'
                       }
                     >
-                      Возврат к нагрузке: фаза «{RETURN_PHASE_RU[pro7Return.phase] || pro7Return.phase}» ·{' '}
+                      {armL('Возврат к нагрузке: фаза «')}
+                      {armL(RETURN_PHASE_RU[pro7Return.phase] || pro7Return.phase)}» ·{' '}
                       {pro7Return.allowed
-                        ? `можно до ${pro7Return.maxLoadPct}%`
-                        : `стоп — нагрузка не разрешена, до ${pro7Return.maxLoadPct}%`}{' '}
-                      · RIR ≥ {pro7Return.minRir} · {pro7Return.recommendation}
+                        ? armL(`можно до ${pro7Return.maxLoadPct}%`)
+                        : armL(`стоп — нагрузка не разрешена, до ${pro7Return.maxLoadPct}%`)}{' '}
+                      · RIR ≥ {pro7Return.minRir} · {armL(pro7Return.recommendation)}
                       {returnToLoadInput
-                        ? ' · ограничения применены к плану'
-                        : ' · введите дни без боли, чтобы ограничения применялись к плану'}
+                        ? armL(' · ограничения применены к плану')
+                        : armL(' · введите дни без боли, чтобы ограничения применялись к плану')}
                     </div>
                   )}
                   {!pro7Acwr && (
                     <div className="ad-muted">
-                      sRPE-сессий в дневнике нет — ACWR не считается (метод из дневника тренировок, не из замеров
-                      помоста).
+                      {armL(
+                        'sRPE-сессий в дневнике нет — ACWR не считается (метод из дневника тренировок, не из замеров помоста).',
+                      )}
                     </div>
                   )}
                 </div>
                 <AdBanner tone="info">
-                  ACWR danger из дневника <b>автоматически</b> делает первую неделю разгрузочной при сборке. Жёлтая
-                  готовность снижает объём недели 1 (×0.85, RIR+1 — практика) только при включённом переключателе
-                  «Авто-применять жёлтую готовность»; остальные сигналы — рекомендация: объём/веса меняйте на шаге
-                  «План».
+                  {armL('ACWR danger из дневника ')}
+                  <b>{armL('автоматически')}</b>{' '}
+                  {armL(
+                    ' делает первую неделю разгрузочной при сборке. Жёлтая готовность снижает объём недели 1 (×0.85, RIR+1 — практика) только при включённом переключателе «Авто-применять жёлтую готовность»; остальные сигналы — рекомендация: объём/веса меняйте на шаге «План».',
+                  )}
                 </AdBanner>
               </AdSec>
             </div>
             {/* Wave 7: адаптивный тейпер по готовности/ACWR (arm-adaptive-taper) — режим/недели/множители. */}
             <AdSec
-              title="📉 Адаптивный тейпер"
+              title={armL('📉 Адаптивный тейпер')}
               hook="adaptive-taper"
               collapsible
               defaultOpen={false}
               summary={
                 adaptiveTaper
-                  ? `${ARM_ADAPTIVE_TAPER_MODE_RU[adaptiveTaper.mode] || adaptiveTaper.mode} · ${adaptiveTaper.weeks} нед`
-                  : 'нет данных'
+                  ? armL(
+                      `${armL(ARM_ADAPTIVE_TAPER_MODE_RU[adaptiveTaper.mode] || adaptiveTaper.mode)} · ${adaptiveTaper.weeks} нед`,
+                    )
+                  : armL('нет данных')
               }
               status={adaptiveTaper && adaptiveTaper.mode !== 'standard' ? 'warn' : undefined}
             >
               {adaptiveTaper ? (
                 <>
                   <div className="ad-tip" data-arm="adaptive-taper-line" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                    {`Режим: ${ARM_ADAPTIVE_TAPER_MODE_RU[adaptiveTaper.mode] || adaptiveTaper.mode} · ${adaptiveTaper.weeks} нед · объём ×${adaptiveTaper.volumeMult} · интенсивность ×${adaptiveTaper.intensityMult}`}
+                    {armL(
+                      `Режим: ${armL(ARM_ADAPTIVE_TAPER_MODE_RU[adaptiveTaper.mode] || adaptiveTaper.mode)} · ${adaptiveTaper.weeks} нед · объём ×${adaptiveTaper.volumeMult} · интенсивность ×${adaptiveTaper.intensityMult}`,
+                    )}
                   </div>
                   <div className="ad-list" data-arm="adaptive-taper-notes">
                     {adaptiveTaper.notes.map((line, i) => (
                       <div key={i} className="ad-finding" data-level="info">
-                        {line}
+                        {armL(line)}
                       </div>
                     ))}
                   </div>
                   <div className="ad-list" data-arm="adaptive-taper-rationale">
                     {adaptiveTaper.rationale.map((line, i) => (
                       <div key={i} className="ad-muted" style={{ fontSize: 11 }}>
-                        {line}
+                        {armL(line)}
                       </div>
                     ))}
                   </div>
                   <div className="ad-muted" data-arm="adaptive-taper-note" style={{ fontSize: 10.5 }}>
-                    Режимы и множители — практика/эвристика, не медицинская норма.
+                    {armL('Режимы и множители — практика/эвристика, не медицинская норма.')}
                   </div>
                 </>
               ) : (
                 <div className="ad-muted" data-arm="adaptive-taper-empty">
-                  Тейпер недоступен: нет входов готовности/ACWR.
+                  {armL('Тейпер недоступен: нет входов готовности/ACWR.')}
                 </div>
               )}
             </AdSec>
             {/* P1-10: недельный чек-ин (вес/сон/энергия/боль) — тренд + разгрузка при боли. */}
             <div data-arm="checkin-card">
               <AdSec
-                title="🗓 Чек-ин недели"
+                title={armL('🗓 Чек-ин недели')}
                 hook="checkin"
                 collapsible
                 defaultOpen={false}
                 summary={
                   checkins.length
-                    ? `записей: ${checkins.length} · боль ${checkinTrend?.painAvgLast2 ?? '—'}/10`
-                    : 'нет записей'
+                    ? armL(`записей: ${checkins.length} · боль ${checkinTrend?.painAvgLast2 ?? '—'}/10`)
+                    : armL('нет записей')
                 }
                 status={checkinTrend?.painWarn ? 'warn' : undefined}
               >
                 <AdGrid cols="2">
-                  <AdField label="Вес, кг">
+                  <AdField label={armL('Вес, кг')}>
                     <input
                       inputMode="decimal"
                       value={ciWeight}
                       onChange={(e) => setCiWeight(e.target.value)}
-                      aria-label="Чек-ин вес"
+                      aria-label={armL('Чек-ин вес')}
                       placeholder="—"
                     />
                   </AdField>
-                  <AdField label="Сон, ч">
+                  <AdField label={armL('Сон, ч')}>
                     <input
                       inputMode="decimal"
                       value={ciSleep}
                       onChange={(e) => setCiSleep(e.target.value)}
-                      aria-label="Чек-ин сон"
+                      aria-label={armL('Чек-ин сон')}
                       placeholder="—"
                     />
                   </AdField>
-                  <AdField label="Энергия 0–10">
+                  <AdField label={armL('Энергия 0–10')}>
                     <input
                       inputMode="numeric"
                       value={ciEnergy}
                       onChange={(e) => setCiEnergy(e.target.value)}
-                      aria-label="Чек-ин энергия"
+                      aria-label={armL('Чек-ин энергия')}
                       placeholder="—"
                     />
                   </AdField>
-                  <AdField label="Боль локтя 0–10">
+                  <AdField label={armL('Боль локтя 0–10')}>
                     <input
                       inputMode="numeric"
                       value={ciPain}
                       onChange={(e) => setCiPain(e.target.value)}
-                      aria-label="Чек-ин боль"
+                      aria-label={armL('Чек-ин боль')}
                       placeholder="—"
                     />
                   </AdField>
@@ -8106,7 +8407,9 @@ export function ArmAutoConstructor() {
                     // не показываем «сохранён», если запись реально не легла.
                     if (!next.some((c) => c.id === entry.id)) {
                       flash(
-                        '⚠ Чек-ин не сохранён: включите согласие на хранение замеров в Арм-диагностике или освободите хранилище',
+                        armL(
+                          '⚠ Чек-ин не сохранён: включите согласие на хранение замеров в Арм-диагностике или освободите хранилище',
+                        ),
                       );
                       return;
                     }
@@ -8114,15 +8417,16 @@ export function ArmAutoConstructor() {
                     setCiSleep('');
                     setCiEnergy('');
                     setCiPain('');
-                    flash(`🗓 Чек-ин недели ${w} сохранён`);
+                    flash(armL(`🗓 Чек-ин недели ${w} сохранён`));
                   }}
                 >
-                  💾 Сохранить чек-ин недели {checkinWeek}
+                  {armL('💾 Сохранить чек-ин недели ')}
+                  {checkinWeek}
                 </AdBtn>
                 {checkinTrend && checkins.length > 0 && (
                   <>
                     <div className="ad-tip" data-arm="checkin-trend">
-                      {checkinTrend.notes.join(' ')}
+                      {armLDeep(checkinTrend.notes).join(' ')}
                     </div>
                     <div className="ad-list" data-arm="checkin-rows">
                       {checkins.slice(0, 4).map((c) => (
@@ -8132,18 +8436,25 @@ export function ArmAutoConstructor() {
                           data-level={Number(c.elbowPain010) >= 4 ? 'warn' : 'ok'}
                           style={{ fontVariantNumeric: 'tabular-nums' }}
                         >
-                          Н{c.week} · {c.dateIso} · {c.weightKg ? `${c.weightKg} кг` : '—'} · сон {c.sleepHours ?? '—'}{' '}
-                          · энергия {c.energy010 ?? '—'} · боль {c.elbowPain010 ?? '—'}
+                          {armL('Н')}
+                          {c.week} · {c.dateIso} · {c.weightKg ? armL(`${c.weightKg} кг`) : '—'}
+                          {armL(' · сон ')}
+                          {c.sleepHours ?? '—'} {armL('· энергия ')}
+                          {c.energy010 ?? '—'}
+                          {armL(' · боль ')}
+                          {c.elbowPain010 ?? '—'}
                           <button
                             type="button"
                             className="ad-chip"
                             data-arm="checkin-remove"
-                            aria-label={`Убрать чек-ин недели ${c.week}`}
+                            aria-label={armL(`Убрать чек-ин недели ${c.week}`)}
                             onClick={() => {
                               const next = removeArmCheckin(c.id);
                               if (!next) {
                                 flash(
-                                  '⚠ чек-ин не удалён: нужно согласие на хранение замеров или хранилище недоступно',
+                                  armL(
+                                    '⚠ чек-ин не удалён: нужно согласие на хранение замеров или хранилище недоступно',
+                                  ),
                                 );
                                 return;
                               }
@@ -8159,8 +8470,9 @@ export function ArmAutoConstructor() {
                 )}
                 {checkins.length === 0 && (
                   <div className="ad-muted">
-                    Самооценка недели: вес, сон, энергия, боль локтя. Боль ≥4 две недели → первая неделя следующего
-                    плана разгрузочная.
+                    {armL(
+                      'Самооценка недели: вес, сон, энергия, боль локтя. Боль ≥4 две недели → первая неделя следующего плана разгрузочная.',
+                    )}
                   </div>
                 )}
               </AdSec>
@@ -8168,21 +8480,23 @@ export function ArmAutoConstructor() {
             {/* P0-1: контур «план ↔ факт» — e1RM по дневнику + выполнение по неделям. */}
             <div data-arm="plan-fact-card">
               <AdSec
-                title="📈 План vs факт (дневник)"
+                title={armL('📈 План vs факт (дневник)')}
                 hook="plan-fact"
                 collapsible
                 defaultOpen={false}
                 summary={
                   factFeedback?.muscles?.length
-                    ? `мышц с фактом: ${factFeedback.muscles.filter((f) => f.status !== 'no_data').length}/${factFeedback.muscles.length}`
-                    : 'нет записей'
+                    ? armL(
+                        `мышц с фактом: ${factFeedback.muscles.filter((f) => f.status !== 'no_data').length}/${factFeedback.muscles.length}`,
+                      )
+                    : armL('нет записей')
                 }
                 status={factFeedback?.stalled?.length ? 'warn' : undefined}
               >
                 {factFeedback && factFeedback.muscles.length > 0 ? (
                   <>
                     <div className="ad-tip" data-arm="fact-summary">
-                      {factFeedback.summary}
+                      {armL(factFeedback.summary)}
                     </div>
                     <div className="ad-list" data-arm="fact-rows">
                       {factFeedback.muscles.slice(0, 8).map((f) => (
@@ -8192,21 +8506,24 @@ export function ArmAutoConstructor() {
                           data-level={f.status === 'stalled' ? 'bad' : f.status === 'beat' ? 'ok' : 'warn'}
                           style={{ fontVariantNumeric: 'tabular-nums' }}
                         >
-                          {ARM_MUSCLE_RU[f.muscle] || f.muscle}: план {f.plannedE1rmKg} → факт {f.factE1rmKg} e1RM (Δ{' '}
-                          {f.deltaPct >= 0 ? '+' : ''}
+                          {armL(ARM_MUSCLE_RU[f.muscle] || f.muscle)}
+                          {armL(': план ')}
+                          {f.plannedE1rmKg}
+                          {armL(' → факт ')}
+                          {f.factE1rmKg} e1RM (Δ {f.deltaPct >= 0 ? '+' : ''}
                           {f.deltaPct}%) ·{' '}
                           {f.action === 'increase'
-                            ? 'ставка мезо'
+                            ? armL('ставка мезо')
                             : f.action === 'hold'
-                              ? 'держим'
+                              ? armL('держим')
                               : f.action === 'back_off'
-                                ? '−2% и проверка'
-                                : 'нет данных'}
+                                ? armL('−2% и проверка')
+                                : armL('нет данных')}
                         </div>
                       ))}
                     </div>
                     {compliance && (
-                      <div className="ad-strip" data-arm="compliance" aria-label="Выполнение по неделям">
+                      <div className="ad-strip" data-arm="compliance" aria-label={armL('Выполнение по неделям')}>
                         {compliance.weeks.map((w) => (
                           <span
                             key={w.week}
@@ -8220,7 +8537,7 @@ export function ArmAutoConstructor() {
                                     ? 'peaking'
                                     : 'deload'
                             }
-                            title={`Н${w.week}: ${w.factSets}/${w.plannedSets} сетов (${w.pct}%)`}
+                            title={armL(`Н${w.week}: ${w.factSets}/${w.plannedSets} сетов (${w.pct}%)`)}
                           >
                             {w.week}
                           </span>
@@ -8229,7 +8546,7 @@ export function ArmAutoConstructor() {
                     )}
                     {compliance && (
                       <div className="ad-muted" data-arm="compliance-note">
-                        {compliance.note}
+                        {armL(compliance.note)}
                       </div>
                     )}
                     <AdBtn
@@ -8239,16 +8556,18 @@ export function ArmAutoConstructor() {
                       onClick={() => {
                         setTopContinuity(true);
                         flash(
-                          '✅ Факт будет учтён в следующем плане (кросс-мезо: beat → ставка, on_track → держим, stalled → −2%).',
+                          armL(
+                            '✅ Факт будет учтён в следующем плане (кросс-мезо: beat → ставка, on_track → держим, stalled → −2%).',
+                          ),
                         );
                       }}
                     >
-                      🔄 Учесть факт в следующем плане (per-muscle ставка)
+                      {armL('🔄 Учесть факт в следующем плане (per-muscle ставка)')}
                     </AdBtn>
                   </>
                 ) : (
                   <div className="ad-muted">
-                    Дневник пуст или нет рабочих весов — факт появится после первых записей.
+                    {armL('Дневник пуст или нет рабочих весов — факт появится после первых записей.')}
                   </div>
                 )}
                 {compliance && (
@@ -8257,8 +8576,12 @@ export function ArmAutoConstructor() {
                     data-arm="plan-fact-depth"
                     style={{ fontVariantNumeric: 'tabular-nums', fontSize: 11, marginTop: 6 }}
                   >
-                    Тоннаж: {Math.round(Number(compliance.tonnageKg) || 0)} кг · Ср. RIR: {compliance.avgRir ?? '—'} ·
-                    Adherence: {compliance.adherencePct ?? '—'}% · Вне плана: {compliance.unmatchedSessions ?? 0}
+                    {armL('Тоннаж: ')}
+                    {Math.round(Number(compliance.tonnageKg) || 0)}
+                    {armL(' кг · Ср. RIR: ')}
+                    {compliance.avgRir ?? '—'} · Adherence: {compliance.adherencePct ?? '—'}
+                    {armL('% · Вне плана: ')}
+                    {compliance.unmatchedSessions ?? 0}
                   </div>
                 )}
                 <div data-arm="set-feedback" style={{ marginTop: 6 }}>
@@ -8278,18 +8601,19 @@ export function ArmAutoConstructor() {
                           }
                           style={{ fontVariantNumeric: 'tabular-nums' }}
                         >
-                          Н{r.week} · {r.exerciseName}: {r.suggestion}
+                          {armL('Н')}
+                          {r.week} · {armL(r.exerciseName)}: {armL(r.suggestion)}
                         </div>
                       ))}
                     </div>
                   ) : (
                     <div className="ad-muted" data-arm="set-feedback-empty" style={{ fontSize: 11 }}>
-                      Пока нет данных по сетам/RIR — заполните дневник
+                      {armL('Пока нет данных по сетам/RIR — заполните дневник')}
                     </div>
                   )}
                   {setFeedback.length > 0 && (
                     <div className="ad-muted" data-arm="set-feedback-summary" style={{ fontSize: 10.5 }}>
-                      {armSetFeedbackSummary(setFeedback).join(' ')}
+                      {armLDeep(armSetFeedbackSummary(setFeedback)).join(' ')}
                     </div>
                   )}
                 </div>
@@ -8297,7 +8621,7 @@ export function ArmAutoConstructor() {
             </div>
             {/* Wave 7: калибровка MEV по факту подходов (arm-mev-calibration) — рядом с «План vs факт». */}
             <AdSec
-              title="📐 MEV-калибровка по факту"
+              title={armL('📐 MEV-калибровка по факту')}
               hook="mev-calibration"
               collapsible
               defaultOpen={false}
@@ -8306,7 +8630,7 @@ export function ArmAutoConstructor() {
                   ? `↑${mevCalibration.perMuscle.filter((r) => r.status === 'raised').length} ↓${
                       mevCalibration.perMuscle.filter((r) => r.status === 'lowered').length
                     }`
-                  : 'нет данных'
+                  : armL('нет данных')
               }
               status={
                 mevCalibration?.perMuscle.some((r) => r.status === 'raised' || r.status === 'lowered')
@@ -8326,13 +8650,14 @@ export function ArmAutoConstructor() {
                         style={{ fontVariantNumeric: 'tabular-nums' }}
                       >
                         <b>
-                          {ARM_MUSCLE_RU[r.muscle] || r.muscle}: {ARM_MEV_STATUS_RU[r.status] || r.status} · Δ{' '}
-                          {r.deltaSets > 0 ? '+' : ''}
-                          {r.deltaSets} сет
+                          {armL(ARM_MUSCLE_RU[r.muscle] || r.muscle)}: {armL(ARM_MEV_STATUS_RU[r.status] || r.status)} ·
+                          Δ {r.deltaSets > 0 ? '+' : ''}
+                          {r.deltaSets}
+                          {armL(' сет')}
                           {r.mevBase != null && r.mevSuggested != null ? ` · MEV ${r.mevBase}→${r.mevSuggested}` : ''}
                         </b>
                         <div className="ad-muted" style={{ fontSize: 10.5 }}>
-                          {r.note}
+                          {armL(r.note)}
                         </div>
                       </div>
                     ))}
@@ -8340,61 +8665,62 @@ export function ArmAutoConstructor() {
                   <div className="ad-list" data-arm="mev-summary">
                     {mevCalibration.summary.map((line, i) => (
                       <div key={i} className="ad-muted" style={{ fontSize: 11 }}>
-                        {line}
+                        {armL(line)}
                       </div>
                     ))}
                   </div>
                 </>
               ) : (
                 <div className="ad-muted" data-arm="mev-empty">
-                  Нет данных факта для калибровки — заполните дневник
+                  {armL('Нет данных факта для калибровки — заполните дневник')}
                 </div>
               )}
               <div className="ad-muted" data-arm="mev-note" style={{ fontSize: 10.5 }}>
-                {ARM_MEV_CALIBRATION_LABEL} — правило большинства по факт-строкам дневника (эвристика движка
-                arm-mev-calibration).
+                {armL(ARM_MEV_CALIBRATION_LABEL)}{' '}
+                {armL(' — правило большинства по факт-строкам дневника (эвристика движка arm-mev-calibration).')}
               </div>
             </AdSec>
             {/* P2: качество/безопасность плана 0–100 (scoreArmPlan) — компактно рядом с «План vs факт». */}
             <AdSec
-              title="⭐ Качество плана"
+              title={armL('⭐ Качество плана')}
               hook="plan-score"
               collapsible
               defaultOpen={false}
               summary={
                 planScore
-                  ? `${planScore.score}/100 · ${ARM_PLAN_SCORE_BAND_RU[planScore.band] || planScore.band}`
-                  : 'нет плана'
+                  ? armL(`${planScore.score}/100 · ${armL(ARM_PLAN_SCORE_BAND_RU[planScore.band] || planScore.band)}`)
+                  : armL('нет плана')
               }
               status={planScore && planScore.band === 'weak' ? 'warn' : undefined}
             >
               {planScore ? (
                 <>
                   <div className="ad-tip" data-arm="plan-score-line" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                    Качество плана: {planScore.score}/100 · {ARM_PLAN_SCORE_BAND_RU[planScore.band] || planScore.band}
+                    {armL('Качество плана: ')}
+                    {planScore.score}/100 · {armL(ARM_PLAN_SCORE_BAND_RU[planScore.band] || planScore.band)}
                   </div>
                   <div className="ad-list" data-arm="plan-score-summary">
                     {planScore.summary.slice(0, 3).map((line, i) => (
                       <div key={i} className="ad-muted" style={{ fontSize: 11 }}>
-                        {line}
+                        {armL(line)}
                       </div>
                     ))}
                   </div>
                   <div className="ad-muted" data-arm="plan-score-note" style={{ fontSize: 10.5 }}>
-                    Веса подшкал — практика/эвристика репозитория, не медицинское заключение.
+                    {armL('Веса подшкал — практика/эвристика репозитория, не медицинское заключение.')}
                   </div>
                 </>
               ) : (
-                <div className="ad-muted">Оценка появится после сборки плана.</div>
+                <div className="ad-muted">{armL('Оценка появится после сборки плана.')}</div>
               )}
             </AdSec>
             {/* Wave 7: недельная сводка качества из scoreArmPlan (сеты/флаги по неделям). */}
             <AdSec
-              title="📅 Недельный отчёт качества"
+              title={armL('📅 Недельный отчёт качества')}
               hook="weekly-report"
               collapsible
               defaultOpen={false}
-              summary={planScore ? `${planScore.weekly.length} нед` : 'нет плана'}
+              summary={planScore ? armL(`${planScore.weekly.length} нед`) : armL('нет плана')}
             >
               {planScore && planScore.weekly.length > 0 ? (
                 <div className="ad-list" data-arm="weekly-report-rows">
@@ -8406,26 +8732,29 @@ export function ArmAutoConstructor() {
                       data-arm="weekly-report-row"
                       style={{ fontVariantNumeric: 'tabular-nums' }}
                     >
-                      Н{w.week} · {w.sets} сетов · {w.flags.length ? w.flags.join(' · ') : 'без флагов'}
+                      {armL('Н')}
+                      {w.week} · {w.sets}
+                      {armL(' сетов · ')}
+                      {w.flags.length ? armLDeep(w.flags).join(' · ') : armL('без флагов')}
                     </div>
                   ))}
                 </div>
               ) : (
                 <div className="ad-muted" data-arm="weekly-report-empty">
-                  Недельная сводка появится после сборки плана.
+                  {armL('Недельная сводка появится после сборки плана.')}
                 </div>
               )}
             </AdSec>
             {/* Wave 7: корректирующий микро-блок (buildArmCorrectiveBlock) по недостающим точкам. */}
             <AdSec
-              title="🩹 Корректирующий микро-блок"
+              title={armL('🩹 Корректирующий микро-блок')}
               hook="corrective-block"
               collapsible
               defaultOpen={false}
               summary={
                 correctiveBlock && correctiveBlock.weeks.length
-                  ? `${correctiveBlock.weeks.length} нед · точек: ${correctiveBlock.weakPoints.length}`
-                  : 'нет слабых точек'
+                  ? armL(`${correctiveBlock.weeks.length} нед · точек: ${correctiveBlock.weakPoints.length}`)
+                  : armL('нет слабых точек')
               }
               status={correctiveBlock && correctiveBlock.weeks.length ? 'warn' : undefined}
             >
@@ -8441,13 +8770,16 @@ export function ArmAutoConstructor() {
                         style={{ fontVariantNumeric: 'tabular-nums' }}
                       >
                         <b>
-                          Н{w.week} · {ARM_CORRECTIVE_PHASE_LABEL[w.phase] || w.phase} · фокус: {w.focus.join(', ')}
+                          {armL('Н')}
+                          {w.week} · {armL(ARM_CORRECTIVE_PHASE_LABEL[w.phase] || w.phase)}
+                          {armL(' · фокус: ')}
+                          {armLDeep(w.focus).join(', ')}
                         </b>
                         <div style={{ marginTop: 2 }}>
                           {w.exercises.slice(0, 4).map((ex, i) => (
                             <span key={`${ex.id}-${i}`} style={{ display: 'block' }}>
-                              {`${ex.name} — ${ex.sets}×${ex.repsRange?.[0] ?? '—'}-${ex.repsRange?.[1] ?? ex.repsRange?.[0] ?? '—'}`}
-                              {ex.holdSeconds ? ` · hold ${ex.holdSeconds} с` : ''}
+                              {`${armL(ex.name)} — ${ex.sets}×${ex.repsRange?.[0] ?? '—'}-${ex.repsRange?.[1] ?? ex.repsRange?.[0] ?? '—'}`}
+                              {ex.holdSeconds ? armL(` · hold ${ex.holdSeconds} с`) : ''}
                               {` · ${ex.loadPct}%`}
                             </span>
                           ))}
@@ -8459,7 +8791,7 @@ export function ArmAutoConstructor() {
                     <div className="ad-list" data-arm="corrective-rationale">
                       {correctiveBlock.rationale.map((line, i) => (
                         <div key={i} className="ad-muted" style={{ fontSize: 11 }}>
-                          {line}
+                          {armL(line)}
                         </div>
                       ))}
                     </div>
@@ -8468,43 +8800,48 @@ export function ArmAutoConstructor() {
                     <div className="ad-list" data-arm="corrective-warnings">
                       {correctiveBlock.warnings.map((line, i) => (
                         <div key={i} className="ad-finding" data-level="warn">
-                          {line}
+                          {armL(line)}
                         </div>
                       ))}
                     </div>
                   )}
                   <div className="ad-muted" data-arm="corrective-note" style={{ fontSize: 10.5 }}>
-                    Фазы/дозы — практика/эвристика репозитория, не медицинская норма.
+                    {armL('Фазы/дозы — практика/эвристика репозитория, не медицинская норма.')}
                   </div>
                 </>
               ) : (
                 <div className="ad-muted" data-arm="corrective-empty">
                   {planAudit
-                    ? 'Корректирующий блок не построен: недостающих точек аудита нет или нет данных для них.'
-                    : 'Сначала соберите план — блок строится по недостающим точкам аудита.'}
+                    ? armL('Корректирующий блок не построен: недостающих точек аудита нет или нет данных для них.')
+                    : armL('Сначала соберите план — блок строится по недостающим точкам аудита.')}
                 </div>
               )}
             </AdSec>
             {/* Паритет ББ/ТА: аудит покрытия 12 мёртвых точек (+ добивка в 1 клик). */}
             <div data-arm="plan-audit-card">
               <AdSec
-                title="🎯 Покрытие 12 точек (аудит плана)"
+                title={armL('🎯 Покрытие 12 точек (аудит плана)')}
                 hook="plan-audit"
                 collapsible
                 defaultOpen={false}
                 summary={
                   planAudit
-                    ? `${planAudit.coveragePct}% · стол ${Math.round(planAudit.tableRatio * 100)}%`
-                    : 'нет плана'
+                    ? armL(`${planAudit.coveragePct}% · стол ${Math.round(planAudit.tableRatio * 100)}%`)
+                    : armL('нет плана')
                 }
                 status={planAudit && planAudit.missing.length ? 'warn' : undefined}
               >
                 {planAudit ? (
                   <>
                     <div className="ad-tip" data-arm="plan-audit-cover" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                      Покрытие: {planAudit.covered.length}/12 точек ({planAudit.coveragePct}%) · стол{' '}
-                      {Math.round(planAudit.tableRatio * 100)}% / зал {100 - Math.round(planAudit.tableRatio * 100)}% ·
-                      static {planAudit.staticSets} / dynamic {ruCount(planAudit.dynamicSets, RU_SETS)}.
+                      {armL('Покрытие: ')}
+                      {planAudit.covered.length}
+                      {armL('/12 точек (')}
+                      {planAudit.coveragePct}
+                      {armL('%) · стол')} {Math.round(planAudit.tableRatio * 100)}
+                      {armL('% / зал ')}
+                      {100 - Math.round(planAudit.tableRatio * 100)}% · static {planAudit.staticSets} / dynamic{' '}
+                      {armCountName(planAudit.dynamicSets, RU_SETS, lang, ['set', 'sets'], ['serie', 'series'])}.
                     </div>
                     <div className="ad-chips" data-arm="plan-audit-points">
                       {ARM_WEAK_POINTS.map((wp) => (
@@ -8532,7 +8869,7 @@ export function ArmAutoConstructor() {
                             // P3-6: missing берём из аудита injectionBase, а не viewPlan.
                             const worst = worstArmPoint(injectionBase, injectionMissing);
                             if (!worst) {
-                              flash('⚠ Дыра не определена');
+                              flash(armL('⚠ Дыра не определена'));
                               return;
                             }
                             const inj = injectArmCorrections(injectionBase, [worst], {
@@ -8561,38 +8898,49 @@ export function ArmAutoConstructor() {
                             // чтобы effect переписал в хранилище актуальный viewPlan.
                             committedEditsRef.current = '';
                             persistArmPlan(next);
-                            flash(`💉 Добито: ${worst} (${inj.injected} упражн., все недели)`);
+                            flash(armL(`💉 Добито: ${armL(String(worst))} (${inj.injected} упражн., все недели)`));
                           } catch (e: any) {
-                            flash(`⚠ ${e?.message || e}`);
+                            flash(armL(`⚠ ${armL(String(e?.message || e))}`));
                           }
                         }}
                       >
-                        💉 Добить худшую точку ({injectionMissing[0]}) во все недели
+                        {armL('💉 Добить худшую точку (')}
+                        {injectionMissing[0]}
+                        {armL(') во все недели')}
                       </AdBtn>
                     )}
                     {planAudit.duplicates.length > 0 && (
                       <div className="ad-muted">
-                        Дубли (3+ сессии):{' '}
+                        {armL('Дубли (3+ сессии):')}{' '}
                         {planAudit.duplicates
-                          .map(
-                            (id: string) =>
-                              ((ARM_EXERCISES as any[]).find((e) => e.id === id)?.name as string | undefined) || id,
+                          .map((id: string) =>
+                            armL(
+                              String(
+                                ((ARM_EXERCISES as any[]).find((e) => e.id === id)?.name as string | undefined) || id,
+                              ),
+                            ),
                           )
                           .join(', ')}
                       </div>
                     )}
                   </>
                 ) : (
-                  <div className="ad-muted">План не собран — аудит появится после сборки.</div>
+                  <div className="ad-muted">{armL('План не собран — аудит появится после сборки.')}</div>
                 )}
               </AdSec>
             </div>
             {editsCount > 0 && (
-              <div className="ad-muted">✏️ Правки: {editsCount} упр. — гейты и отчёт по базовому плану.</div>
+              <div className="ad-muted">
+                {armL('✏️ Правки: ')}
+                {editsCount}
+                {armL(' упр. — гейты и отчёт по базовому плану.')}
+              </div>
             )}
             <AdBanner tone="warn">
-              <b>4 гейта:</b> humerus (side ≤3 сета/упр, ≤10%/нед, RIR≥2) · UCL (hook n00b) · shoulder (≥4, 12-20,
-              RIR≥2) · tendon (12/16/18/22) — все в валидации.
+              <b>{armL('4 гейта:')}</b>{' '}
+              {armL(
+                ' humerus (side ≤3 сета/упр, ≤10%/нед, RIR≥2) · UCL (hook n00b) · shoulder (≥4, 12-20, RIR≥2) · tendon (12/16/18/22) — все в валидации.',
+              )}
             </AdBanner>
             {/* CTA шага — одна, внизу карточки «Веса — детали» (ниже): дубль
                 «Далее: Экспорт» здесь разрывал шаг и прятал веса под кнопкой. */}
@@ -8602,8 +8950,10 @@ export function ArmAutoConstructor() {
       {step === 'quality' && builtPlan && (
         <AdCard data-arm="weights-card" className="ad-stepview">
           <AdSec
-            title="🏋️ Веса — детали"
-            hint="Веса из рабочих максимумов ARM (BB-ключи профиля сюда не попадают). Если пусто — вес по RIR (0 кг), масса тела максимумом не считается. Прогрессия: тяж 82%, техника 60%, памп 68% от максимума. Для grip — support/pinch отдельно."
+            title={armL('🏋️ Веса — детали')}
+            hint={armL(
+              'Веса из рабочих максимумов ARM (BB-ключи профиля сюда не попадают). Если пусто — вес по RIR (0 кг), масса тела максимумом не считается. Прогрессия: тяж 82%, техника 60%, памп 68% от максимума. Для grip — support/pinch отдельно.',
+            )}
           >
             <>
               <div className="ad-stats">
@@ -8611,48 +8961,55 @@ export function ArmAutoConstructor() {
                   .filter(([k]) => k !== 'default')
                   .map(([k, v]) => (
                     <div key={k} className="ad-stat">
-                      <div className="ad-stat-v">{String(v)} кг</div>
+                      <div className="ad-stat-v">
+                        {String(v)}
+                        {armL(' кг')}
+                      </div>
                       {/* P2-11: латинские ключи движка — по-русски. `default` не показываем:
                           движок больше не трактует его как максимум каждой мышцы.
                           Легаси-алиасы — из локальной карты; exercise-id остаётся как есть. */}
-                      <div className="ad-stat-l">{WORKMAX_ALIAS_RU[k] || ARM_MUSCLE_RU[k] || k}</div>
+                      <div className="ad-stat-l">{armL(WORKMAX_ALIAS_RU[k] || ARM_MUSCLE_RU[k] || k)}</div>
                     </div>
                   ))}
               </div>
               {Object.keys(armWorkMaxDisplay).filter((k) => k !== 'default').length === 0 && (
                 <div className="ad-muted">
-                  Максимумы не заданы — введи их в «Параметры»; без них вес по RIR (0 кг), масса тела максимумом не
-                  считается.
+                  {armL(
+                    'Максимумы не заданы — введи их в «Параметры»; без них вес по RIR (0 кг), масса тела максимумом не считается.',
+                  )}
                 </div>
               )}
               <div className="ad-muted">
-                Пример веса в плане (неделя 1, тяж):{' '}
+                {armL('Пример веса в плане (неделя 1, тяж):')}{' '}
                 {(() => {
                   try {
                     const ex = viewPlan.weeks[0]?.sessions[0]?.exercises[0];
                     if (!ex) return '—';
-                    return `${ex.name} — ${ex.workSets[0]?.weight ?? 0} кг × ${ex.workSets[0]?.reps} RIR${ex.rir} (${ex.tempoSpec})`;
+                    return armL(
+                      `${armL(ex.name)} — ${ex.workSets[0]?.weight ?? 0} кг × ${ex.workSets[0]?.reps} RIR${ex.rir} (${ex.tempoSpec})`,
+                    );
                   } catch {
                     return '—';
                   }
                 })()}
               </div>
               {discipline === 'armlifting' && (
-                <AdSec title="🏟 Помост: план попыток (опенер 90 / 96 / 102%)" hook="platform">
+                <AdSec title={armL('🏟 Помост: план попыток (опенер 90 / 96 / 102%)')} hook="platform">
                   <AdGrid cols="2">
                     <AdSheetSelect
-                      label="Снаряд"
+                      label={armL('Снаряд')}
                       value={proPlatImpl}
                       onChange={setProPlatImpl}
                       options={Object.entries(PLATFORM_WR).map(([id, r]) => {
                         const nm = String((r as any).name || id);
                         return {
                           id,
-                          label: platformIsInternal(id) && !nm.includes('ориентир') ? `${nm} (ориентир)` : nm,
+                          label:
+                            platformIsInternal(id) && !nm.includes('ориентир') ? armL(`${nm} (ориентир)`) : armL(nm),
                         };
                       })}
                     />
-                    <AdField label="Цель, кг">
+                    <AdField label={armL('Цель, кг')}>
                       <input
                         value={proPlatTarget}
                         onChange={(e) => setProPlatTarget(e.target.value)}
@@ -8664,23 +9021,31 @@ export function ArmAutoConstructor() {
                   <div className="ad-muted">
                     {(() => {
                       const t = parseFloat(proPlatTarget);
-                      if (!(t > 0)) return 'Введите цель — покажем раскладку попыток и %WR.';
+                      if (!(t > 0)) return armL('Введите цель — покажем раскладку попыток и %WR.');
                       const att = planAttempts(t);
                       const wr = platformWrFor(proPlatImpl, profileSnapshot.sex || 'male');
                       const pct = Math.round((t / wr) * 1000) / 10;
-                      const lvl = pct >= 90 ? 'элита' : pct >= 70 ? 'соревновательный уровень' : 'база';
+                      const lvl =
+                        pct >= 90 ? armL('элита') : pct >= 70 ? armL('соревновательный уровень') : armL('база');
                       const orientir = platformIsInternal(proPlatImpl);
                       return (
                         <>
                           <div className="ad-hero-side" data-arm="platform-wr">
                             <div className="ad-hero-score" aria-hidden>
                               <b>{pct}%</b>
-                              <span>{orientir ? 'ориентир' : 'WR'}</span>
+                              <span>{orientir ? armL('ориентир') : 'WR'}</span>
                             </div>
                             <div className="ad-hero-name">
-                              цель {t} кг · {orientir ? `ориентир ${wr}` : `WR ${wr}`} кг
+                              {armL('цель ')}
+                              {t}
+                              {armL(' кг · ')}
+                              {orientir ? armL(`ориентир ${wr}`) : `WR ${wr}`}
+                              {armL(' кг')}
                               <span>
-                                {lvl} · опенер {att[0]} кг
+                                {lvl}
+                                {armL(' · опенер ')}
+                                {att[0]}
+                                {armL(' кг')}
                               </span>
                             </div>
                             <span className="ad-tag" data-sev={pct >= 90 ? 'ok' : pct >= 70 ? 'warn' : 'bad'}>
@@ -8693,15 +9058,25 @@ export function ArmAutoConstructor() {
                           <div className="ad-stats">
                             {att.map((a: number, i: number) => (
                               <div key={i} className="ad-stat">
-                                <div className="ad-stat-v">{a} кг</div>
-                                <div className="ad-stat-l">Попытка {i + 1}</div>
+                                <div className="ad-stat-v">
+                                  {a}
+                                  {armL(' кг')}
+                                </div>
+                                <div className="ad-stat-l">
+                                  {armL('Попытка ')}
+                                  {i + 1}
+                                </div>
                                 <div className="ad-stat-s">{[90, 96, 102][i]}%</div>
                               </div>
                             ))}
                           </div>
-                          {`Попытки: ${att.join(' / ')} кг · ${
-                            orientir ? `ориентир ${wr} кг · цель ${pct}% ориентира` : `WR ${wr} кг · цель ${pct}% WR`
-                          } — ${lvl}. Формат и последствия промаха зависят от регламента события.`}
+                          {armL(
+                            `Попытки: ${att.join(' / ')} кг · ${
+                              orientir
+                                ? armL(`ориентир ${wr} кг · цель ${pct}% ориентира`)
+                                : armL(`WR ${wr} кг · цель ${pct}% WR`)
+                            } — ${lvl}. Формат и последствия промаха зависят от регламента события.`,
+                          )}
                         </>
                       );
                     })()}
@@ -8727,37 +9102,45 @@ export function ArmAutoConstructor() {
                             ? parseArmResultJson(text, impSex)
                             : parseArmResultCsv(text, proPlatImpl, impSex);
                           if (parsed.errors.length > 0) {
-                            flash(`⚠ Импорт результатов: ${parsed.errors[0]}`);
+                            flash(armL(`⚠ Импорт результатов: ${armL(String(parsed.errors[0]))}`));
                             return;
                           }
                           if (parsed.entries.length === 0) {
-                            flash('⚠ Импорт результатов: распознанных попыток нет.');
+                            flash(armL('⚠ Импорт результатов: распознанных попыток нет.'));
                             return;
                           }
                           const log = applyArmResultImport(parsed, profileSnapshot.sex || 'male');
                           const impLabel = ARM_IMPLEMENT_LABEL[parsed.implement] || parsed.implement;
-                          const pctKind = platformIsInternal(parsed.implement) ? 'ориентир' : 'WR';
+                          const pctKind = platformIsInternal(parsed.implement) ? armL('ориентир') : 'WR';
                           flash(
-                            `📥 Импортировано попыток: ${parsed.entries.length} · снаряд ${impLabel} · лучший ${parsed.bestKg} кг (${parsed.wrPct}% ${pctKind})${parsed.warnings.length ? ` · замечаний: ${parsed.warnings.length}` : ''} · в журнале ${log.length}`,
+                            armL(
+                              `📥 Импортировано попыток: ${parsed.entries.length} · снаряд ${armL(
+                                String(impLabel),
+                              )} · лучший ${parsed.bestKg} кг (${parsed.wrPct}% ${pctKind})${
+                                parsed.warnings.length ? armL(` · замечаний: ${parsed.warnings.length}`) : ''
+                              } · в журнале ${log.length}`,
+                            ),
                           );
                           setPlatformTick((t) => t + 1);
                         };
-                        reader.onerror = () => flash('⚠ Импорт результатов: файл не прочитан.');
+                        reader.onerror = () => flash(armL('⚠ Импорт результатов: файл не прочитан.'));
                         reader.readAsText(f);
                       };
                       input.click();
                     }}
                   >
-                    📥 Импорт результатов соревнований (CSV/JSON)
+                    {armL('📥 Импорт результатов соревнований (CSV/JSON)')}
                   </AdBtn>
                   <div className="ad-muted" data-arm="platform-import-note">
-                    Формат: CSV «снаряд,попытка,вес,результат» (1/0, да/нет) либо JSON{' '}
-                    {`{ date, implement, attempts: [{ weightKg, success }] }`}. Попадёт в журнал помоста с датой
-                    соревнования; ничего не угадывается — нераспознанное отбрасывается.
+                    {armL('Формат: CSV «снаряд,попытка,вес,результат» (1/0, да/нет) либо JSON')}{' '}
+                    {`{ date, implement, attempts: [{ weightKg, success }] }`}
+                    {armL(
+                      '. Попадёт в журнал помоста с датой соревнования; ничего не угадывается — нераспознанное отбрасывается.',
+                    )}
                   </div>
                   {platformLog.length > 0 && (
                     <div className="ad-list" data-arm="platform-log" style={{ marginTop: 6 }}>
-                      <div className="ad-muted">Журнал помоста (последние 3):</div>
+                      <div className="ad-muted">{armL('Журнал помоста (последние 3):')}</div>
                       {platformLog.slice(-3).map((e: any, i: number) => (
                         <div
                           key={`${e.date}-${e.implement}-${i}`}
@@ -8765,9 +9148,9 @@ export function ArmAutoConstructor() {
                           data-level={e.success ? 'ok' : 'warn'}
                           style={{ fontVariantNumeric: 'tabular-nums' }}
                         >
-                          {ARM_IMPLEMENT_LABEL[e.implement] || e.implement || '—'} · {e.date} · {e.weightKg} кг ·{' '}
-                          {e.success ? 'взят' : 'промах'} · {e.wrPct ?? 0}%{' '}
-                          {platformIsInternal(e.implement) ? 'ориентир' : 'WR'}
+                          {armL(ARM_IMPLEMENT_LABEL[e.implement] || e.implement || '—')} · {e.date} · {e.weightKg}{' '}
+                          {armL(' кг ·')} {e.success ? armL('взят') : armL('промах')} · {e.wrPct ?? 0}%{' '}
+                          {platformIsInternal(e.implement) ? armL('ориентир') : 'WR'}
                         </div>
                       ))}
                     </div>
@@ -8775,14 +9158,14 @@ export function ArmAutoConstructor() {
                 </AdSec>
               )}
               <AdBtn variant="primary" block disabled={buildingPlan} onClick={handleBuild}>
-                🔄 Пересобрать с весами
+                {armL('🔄 Пересобрать с весами')}
               </AdBtn>
               <AdCta>
                 <AdBtn variant="primary" block hero onClick={() => setStep('export')}>
-                  Далее: Экспорт →
+                  {armL('Далее: Экспорт →')}
                 </AdBtn>
                 <AdBtn variant="ghost" block onClick={() => setStep('plan')}>
-                  ← Назад
+                  {armL('← Назад')}
                 </AdBtn>
               </AdCta>
             </>
@@ -8794,7 +9177,7 @@ export function ArmAutoConstructor() {
           <input
             type="file"
             accept="application/json,.json"
-            aria-label="Импорт плана JSON"
+            aria-label={armL('Импорт плана JSON')}
             style={{ display: 'none' }}
             ref={jsonPlanInputRef}
             onChange={(e) => {
@@ -8807,14 +9190,14 @@ export function ArmAutoConstructor() {
           {!builtPlan ? (
             <AdEmpty
               icon="📤"
-              title="План не собран."
-              sub="Собери план на шаге «Сплит и цикл» — здесь появятся печать, календарь и обоснование."
+              title={armL('План не собран.')}
+              sub={armL('Собери план на шаге «Сплит и цикл» — здесь появятся печать, календарь и обоснование.')}
             >
               <AdBtn variant="primary" block onClick={() => setStep('split')}>
-                📚 К «Сплит и цикл»
+                {armL('📚 К «Сплит и цикл»')}
               </AdBtn>
               <AdBtn variant="ghost" block onClick={() => setStep('params')}>
-                🎛 К параметрам
+                {armL('🎛 К параметрам')}
               </AdBtn>
               <AdBtn
                 variant="ghost"
@@ -8823,19 +9206,20 @@ export function ArmAutoConstructor() {
                 style={{ minHeight: 48 }}
                 onClick={() => jsonPlanInputRef.current?.click()}
               >
-                📥 Импорт JSON плана
+                {armL('📥 Импорт JSON плана')}
               </AdBtn>
             </AdEmpty>
           ) : (
             <>
               <AdSec
-                title={`📤 Экспорт — ${builtPlan.pattern.name}`}
-                hint="Печать · .ics · CSV · XLSX · копировать сводку"
+                title={armL(`📤 Экспорт — ${armL(builtPlan.pattern.name)}`)}
+                hint={armL('Печать · .ics · CSV · XLSX · копировать сводку')}
               >
                 {exportBlocked && (
                   <AdBanner tone="bad" hook="export-blocked">
-                    ⛔ Экспорт заблокирован: {exportBlockReasons.join(' · ') || 'план содержит safety-блокеры'}. Сначала
-                    исправьте их в разделе «Качество».
+                    {armL('⛔ Экспорт заблокирован: ')}
+                    {armLDeep(exportBlockReasons).join(' · ') || armL('план содержит safety-блокеры')}
+                    {armL('. Сначала исправьте их в разделе «Качество».')}
                   </AdBanner>
                 )}
                 <div
@@ -8901,12 +9285,12 @@ export function ArmAutoConstructor() {
                         const out = await printHtmlApk(html, `arm-plan-${localIsoDate()}.html`);
                         flash(shareOutcomeLabel(out));
                       } catch (e) {
-                        flashExportError(e, `⚠ Печать: ${(e as any)?.message || e}`);
+                        flashExportError(e, armL(`⚠ Печать: ${armL(String((e as any)?.message || e))}`));
                       }
                     }}
                     style={{ minHeight: 48 }}
                   >
-                    🖨 Печать
+                    {armL('🖨 Печать')}
                   </AdBtn>
                   <AdBtn
                     variant="ghost"
@@ -8922,7 +9306,7 @@ export function ArmAutoConstructor() {
                         const out = await saveTextFileApk('arm-plan.ics', ics, 'text/calendar;charset=utf-8');
                         flash(shareOutcomeLabel(out));
                       } catch (e) {
-                        flashExportError(e, `⚠ ICS: ${(e as any)?.message || e}`);
+                        flashExportError(e, `⚠ ICS: ${armL(String((e as any)?.message || e))}`);
                       }
                     }}
                   >
@@ -8939,7 +9323,7 @@ export function ArmAutoConstructor() {
                         const out = await saveCsvApk('arm-plan.csv', csv);
                         flash(shareOutcomeLabel(out));
                       } catch (e: any) {
-                        flashExportError(e, `⚠ CSV: ${e?.message || e}`);
+                        flashExportError(e, `⚠ CSV: ${armL(String(e?.message || e))}`);
                       }
                     }}
                   >
@@ -8957,11 +9341,11 @@ export function ArmAutoConstructor() {
                         const { downloadArmXlsx } = await import('../../../engines/arm/arm-xlsx-export');
                         // APK-путь: core/apk-share (Documents+Share), web — <a download>.
                         const res = await downloadArmXlsx(viewPlan);
-                        if (res === 'xlsx') flash('✅ XLSX плана выгружен');
-                        else if (res === 'xls') flash('✅ XLS (HTML) плана выгружен');
-                        else flash('⚠ XLSX не удалось');
+                        if (res === 'xlsx') flash(armL('✅ XLSX плана выгружен'));
+                        else if (res === 'xls') flash(armL('✅ XLS (HTML) плана выгружен'));
+                        else flash(armL('⚠ XLSX не удалось'));
                       } catch (e) {
-                        flashExportError(e, '⚠ XLSX не удалось');
+                        flashExportError(e, armL('⚠ XLSX не удалось'));
                       }
                     }}
                   >
@@ -9006,11 +9390,11 @@ export function ArmAutoConstructor() {
                         );
                         flash(shareOutcomeLabel(out));
                       } catch (e) {
-                        flashExportError(e, `⚠ JSON: ${(e as any)?.message || e}`);
+                        flashExportError(e, `⚠ JSON: ${armL(String((e as any)?.message || e))}`);
                       }
                     }}
                   >
-                    🗄 JSON плана
+                    {armL('🗄 JSON плана')}
                   </AdBtn>
                   <AdBtn
                     variant="ghost"
@@ -9028,11 +9412,11 @@ export function ArmAutoConstructor() {
                         );
                         flash(shareOutcomeLabel(out));
                       } catch (e) {
-                        flashExportError(e, `⚠ Markdown: ${(e as any)?.message || e}`);
+                        flashExportError(e, `⚠ Markdown: ${armL(String((e as any)?.message || e))}`);
                       }
                     }}
                   >
-                    📝 Markdown-отчёт
+                    {armL('📝 Markdown-отчёт')}
                   </AdBtn>
                   <AdBtn
                     variant="ghost"
@@ -9040,7 +9424,7 @@ export function ArmAutoConstructor() {
                     style={{ minHeight: 48 }}
                     onClick={() => jsonPlanInputRef.current?.click()}
                   >
-                    📥 Импорт JSON плана
+                    {armL('📥 Импорт JSON плана')}
                   </AdBtn>
                   <AdBtn
                     variant="ghost"
@@ -9058,29 +9442,55 @@ export function ArmAutoConstructor() {
                       );
 
                       const lines = [
-                        `🤝 Арм-план — ${viewPlan.pattern.name} (${viewPlan.weeks.length} нед)`,
-                        `${DISCIPLINES.find((d) => d.id === discipline)?.label || discipline} · ${TECHNIQUES.find((t) => t.id === technique)?.label || technique} · ${ARM_LEVEL_LABEL[level] || level} · ${GOALS.find((g) => g.id === goal)?.label || goal}`,
+                        armL(`🤝 Арм-план — ${armL(viewPlan.pattern.name)} (${viewPlan.weeks.length} нед)`),
+                        [
+                          armL(DISCIPLINES.find((d) => d.id === discipline)?.label || discipline),
+                          armL(TECHNIQUES.find((t) => t.id === technique)?.label || technique),
+                          armL(ARM_LEVEL_LABEL[level] || level),
+                          armL(GOALS.find((g) => g.id === goal)?.label || goal),
+                        ].join(' · '),
                         weakPoints.length
-                          ? `Слабые: ${weakPoints.map((m) => ARM_MUSCLE_RU[m] || m).join(', ')}`
-                          : 'Без специализации',
-                        cycId ? `Цикл: ${getArmCycle(cycId)?.name || cycId}` : 'Обычный план',
+                          ? armL(`Слабые: ${weakPoints.map((m) => armL(ARM_MUSCLE_RU[m] || m)).join(', ')}`)
+                          : armL('Без специализации'),
+                        cycId ? armL(`Цикл: ${armL(getArmCycle(cycId)?.name || cycId)}`) : armL('Обычный план'),
                         ...(Array.isArray(viewPlan.blocks) && viewPlan.blocks.length
                           ? [
-                              `Блоки: ${viewPlan.blocks.map((b: any) => `${b.name} (${b.weekStart}–${b.weekEnd})`).join(' → ')}`,
+                              armL(
+                                `Блоки: ${viewPlan.blocks
+                                  .map((b: any) => `${armL(b.name)} (${b.weekStart}–${b.weekEnd})`)
+                                  .join(' → ')}`,
+                              ),
                             ]
                           : []),
                         ...(Array.isArray(viewPlan.peakWindows) && viewPlan.peakWindows.length
-                          ? [`Старты: ${viewPlan.peakWindows.map((p: any) => `Н${p.week} (${p.priority})`).join(', ')}`]
+                          ? [
+                              armL(
+                                `Старты: ${viewPlan.peakWindows
+                                  .map((p: any) => armL(`Н${p.week} (${p.priority})`))
+                                  .join(', ')}`,
+                              ),
+                            ]
                           : []),
-                        `Всего: ${ruCount(tot, RU_SETS)} · стол-сессии ${planDash ? planDash.tablePct : '—'}% · объём ${planDash ? planDash.tableVolumePct : '—'}% · минуты ${planDash?.tableMinutesPct == null ? 'нет данных' : `${planDash.tableMinutesPct}%`}`,
+                        armL(
+                          `Всего: ${armCountName(tot, RU_SETS, lang, ['set', 'sets'], ['serie', 'series'])} · стол-сессии ${
+                            planDash ? planDash.tablePct : '—'
+                          }% · объём ${planDash ? planDash.tableVolumePct : '—'}% · минуты ${
+                            planDash?.tableMinutesPct == null ? armL('нет данных') : `${planDash.tableMinutesPct}%`
+                          }`,
+                        ),
                         (viewPlan.weeks || [])
-                          .map(
-                            (w: any) =>
-                              `Н${w.week} (${CYC_PHASE_RU[w.phase] || w.phase}): ${(w.sessions || []).reduce((x: number, s: any) => x + (s.exercises || []).reduce((y: number, e: any) => y + (e.sets || 0), 0), 0)}`,
+                          .map((w: any) =>
+                            armL(
+                              `Н${w.week} (${armL(CYC_PHASE_RU[w.phase] || w.phase)}): ${(w.sessions || []).reduce(
+                                (x: number, s: any) =>
+                                  x + (s.exercises || []).reduce((y: number, e: any) => y + (e.sets || 0), 0),
+                                0,
+                              )}`,
+                            ),
                           )
                           .join(' · '),
                         // Заметки/видео к упражнениям — тот же источник, что у печати.
-                        ...annotationLines.map((l) => `🎥 ${l}`),
+                        ...annotationLines.map((l) => `🎥 ${armL(l)}`),
                       ];
                       // Движение схватки из диагностики (тот же diag, что у печати)
                       try {
@@ -9089,51 +9499,52 @@ export function ArmAutoConstructor() {
                         const mv = dg?.movement;
                         if (mv && typeof mv === 'object') {
                           const bits: string[] = [];
-                          if (mv.matchPhase) bits.push(`фаза ${matchPhaseRu(mv.matchPhase)}`);
-                          if (mv.startNote) bits.push('старт');
-                          if (mv.vectorNote) bits.push('векторы');
-                          if (mv.tableStrengthNote) bits.push('сила стола');
-                          if (mv.foulNote) bits.push('фолы');
-                          if (bits.length) lines.push(`🥋 Движение: ${bits.join(' · ')}`);
-                          if (mv.humerusDangerNote) lines.push(`⛔ ${mv.humerusDangerNote}`);
+                          if (mv.matchPhase) bits.push(armL(`фаза ${matchPhaseRu(mv.matchPhase)}`));
+                          if (mv.startNote) bits.push(armL('старт'));
+                          if (mv.vectorNote) bits.push(armL('векторы'));
+                          if (mv.tableStrengthNote) bits.push(armL('сила стола'));
+                          if (mv.foulNote) bits.push(armL('фолы'));
+                          if (bits.length) lines.push(armL(`🥋 Движение: ${bits.join(' · ')}`));
+                          if (mv.humerusDangerNote) lines.push(`⛔ ${armL(String(mv.humerusDangerNote))}`);
                         }
                       } catch {
                         /* noop */
                       }
                       // PRO-6 M12: движение армлифтинга из пака (тот же ридер, что у печати)
                       const almSummaryLines = readArmliftMovementPack();
-                      if (almSummaryLines.length) lines.push(`🏋️ Движение: ${almSummaryLines.join(' · ')}`);
+                      if (almSummaryLines.length)
+                        lines.push(armL(`🏋️ Движение: ${armLDeep(almSummaryLines).join(' · ')}`));
                       const txt = lines.join('\n');
                       try {
                         assertArmPlanExportable(viewPlan);
-                        const out = await copyOrShareText(txt, 'Сводка арм-плана');
-                        if (out === 'copied') flash('✅ Сводка скопирована');
-                        else if (out === 'shared') flash('📤 Сводка отправлена');
-                        else flash('⚠ Не удалось скопировать');
+                        const out = await copyOrShareText(txt, armL('Сводка арм-плана'));
+                        if (out === 'copied') flash(armL('✅ Сводка скопирована'));
+                        else if (out === 'shared') flash(armL('📤 Сводка отправлена'));
+                        else flash(armL('⚠ Не удалось скопировать'));
                       } catch (e) {
-                        flashExportError(e, '⚠ Не удалось скопировать');
+                        flashExportError(e, armL('⚠ Не удалось скопировать'));
                       }
                     }}
                     style={{ minHeight: 48 }}
                   >
-                    📋 Копировать сводку
+                    {armL('📋 Копировать сводку')}
                   </AdBtn>
                 </div>
               </AdSec>
               <AdSec
-                title="💾 Варианты плана"
-                hint="Сохранить текущий (с правками), загрузить, удалить. Кап 10."
+                title={armL('💾 Варианты плана')}
+                hint={armL('Сохранить текущий (с правками), загрузить, удалить. Кап 10.')}
                 collapsible
                 defaultOpen={false}
                 summary={`${armVariants.length}/10`}
               >
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                  <AdField label="Название варианта">
+                  <AdField label={armL('Название варианта')}>
                     <input
-                      aria-label="Название варианта"
+                      aria-label={armL('Название варианта')}
                       value={variantName}
                       onChange={(e) => setVariantName(e.target.value)}
-                      placeholder={`${viewPlan.pattern.name} · ${viewPlan.weeks.length} нед`}
+                      placeholder={armL(`${armL(viewPlan.pattern.name)} · ${viewPlan.weeks.length} нед`)}
                       style={{ minWidth: 180 }}
                     />
                   </AdField>
@@ -9143,7 +9554,11 @@ export function ArmAutoConstructor() {
                     onClick={() => {
                       const name =
                         variantName.trim() ||
-                        `${viewPlan.pattern.name} · ${viewPlan.weeks.length} нед · ${new Date().toLocaleDateString('ru-RU')}`;
+                        armL(
+                          `${armL(viewPlan.pattern.name)} · ${viewPlan.weeks.length} нед · ${new Date().toLocaleDateString(
+                            lang === 'en' ? 'en-GB' : lang === 'es' ? 'es-ES' : 'ru-RU',
+                          )}`,
+                        );
 
                       const v: ArmPlanVariant = {
                         id: `armv-${Date.now()}`,
@@ -9158,16 +9573,17 @@ export function ArmAutoConstructor() {
                       setVariantName('');
                       flash(
                         savedOk
-                          ? `💾 Вариант сохранён: ${name}`
-                          : '⚠ Не сохранено: хранилище переполнено (вариант пропадёт после перезагрузки)',
+                          ? armL(`💾 Вариант сохранён: ${armL(name)}`)
+                          : armL('⚠ Не сохранено: хранилище переполнено (вариант пропадёт после перезагрузки)'),
                       );
                     }}
                   >
-                    💾 Сохранить вариант{editsCount > 0 ? ' (с правками)' : ''}
+                    {armL('💾 Сохранить вариант')}
+                    {editsCount > 0 ? armL(' (с правками)') : ''}
                   </AdBtn>
                 </div>
                 {armVariants.length === 0 ? (
-                  <div className="ad-muted">Вариантов пока нет.</div>
+                  <div className="ad-muted">{armL('Вариантов пока нет.')}</div>
                 ) : (
                   <div className="ad-list" data-arm="variants-list">
                     {armVariants.map((v) => (
@@ -9179,7 +9595,9 @@ export function ArmAutoConstructor() {
                           <span style={{ flex: 1 }}>
                             <b>{v.name}</b>{' '}
                             <span className="ad-muted">
-                              · {(v.plan?.weeks || []).length} нед · {String(v.dateIso || '').slice(0, 10)}
+                              · {(v.plan?.weeks || []).length}
+                              {armL(' нед · ')}
+                              {String(v.dateIso || '').slice(0, 10)}
                             </span>
                           </span>
                           <AdChip
@@ -9190,7 +9608,7 @@ export function ArmAutoConstructor() {
                                 return [...prev, v.id].slice(-2);
                               });
                             }}
-                            aria-label={`Сравнить ${v.name}`}
+                            aria-label={armL(`Сравнить ${v.name}`)}
                           >
                             ⇄
                           </AdChip>
@@ -9198,24 +9616,26 @@ export function ArmAutoConstructor() {
                             variant="ghost"
                             // P1-6 было→стало: загрузка сохранённого варианта НЕ гейтится
                             // exportBlocked — иначе blocked-план не даёт выйти из блокера.
-                            aria-label={`Загрузить ${v.name}`}
+                            aria-label={armL(`Загрузить ${v.name}`)}
                             style={{ minWidth: 48, minHeight: 48 }}
                             onClick={() => {
                               const normalized = normalizeImportedArmPlan(v.plan);
                               if (!normalized.ok) {
-                                flash(`⚠ Не удалось загрузить вариант «${v.name}»: ${normalized.error}`);
+                                flash(armL(`⚠ Не удалось загрузить вариант «${v.name}»: ${normalized.error}`));
                                 return;
                               }
                               const prepared = snapshotArmPlanForApply(normalized.plan);
                               if (!prepared.ok) {
-                                flash(`⚠ Не удалось загрузить вариант «${v.name}»: ${prepared.error}`);
+                                flash(armL(`⚠ Не удалось загрузить вариант «${v.name}»: ${prepared.error}`));
                                 return;
                               }
                               const persisted = applyValidatedArmPlan(prepared.plan);
                               flash(
                                 persisted
-                                  ? `📥 Вариант загружен: ${v.name}`
-                                  : `⚠ Вариант загружен: ${v.name}, но не сохранён: хранилище недоступно/переполнено`,
+                                  ? armL(`📥 Вариант загружен: ${v.name}`)
+                                  : armL(
+                                      `⚠ Вариант загружен: ${v.name}, но не сохранён: хранилище недоступно/переполнено`,
+                                    ),
                               );
                             }}
                           >
@@ -9226,7 +9646,7 @@ export function ArmAutoConstructor() {
                             // Wave 14 (review): гейт по ТЕКУЩЕМУ плану не должен блокировать
                             // скачивание здорового варианта: каждый вариант проверяется
                             // prepareArmPlanForApply + assertArmPlanExportable в обработчике.
-                            aria-label={`Скачать ${v.name} JSON`}
+                            aria-label={armL(`Скачать ${v.name} JSON`)}
                             style={{ minWidth: 48, minHeight: 48 }}
                             onClick={async () => {
                               try {
@@ -9235,7 +9655,7 @@ export function ArmAutoConstructor() {
                                 // чтобы гейт экспорта не был обойдён; сырой план не скачиваем.
                                 const prepared = prepareArmPlanForApply(v.plan);
                                 if (!prepared.ok) {
-                                  flash(`⚠ Вариант не прошёл проверку: ${prepared.error}`);
+                                  flash(armL(`⚠ Вариант не прошёл проверку: ${prepared.error}`));
                                   return;
                                 }
                                 assertArmPlanExportable(prepared.plan);
@@ -9246,7 +9666,7 @@ export function ArmAutoConstructor() {
                                 );
                                 flash(shareOutcomeLabel(out));
                               } catch (e) {
-                                flashExportError(e, '⚠ Не удалось скачать');
+                                flashExportError(e, armL('⚠ Не удалось скачать'));
                               }
                             }}
                           >
@@ -9254,15 +9674,15 @@ export function ArmAutoConstructor() {
                           </AdBtn>
                           <AdBtn
                             variant="ghost"
-                            aria-label={`Удалить ${v.name}`}
+                            aria-label={armL(`Удалить ${v.name}`)}
                             style={{ minWidth: 48, minHeight: 48 }}
                             onClick={() => {
                               const next = armVariants.filter((x) => x.id !== v.id);
                               if (saveArmVariants(next)) {
                                 setArmVariants(next);
-                                flash('🗑 Вариант удалён');
+                                flash(armL('🗑 Вариант удалён'));
                               } else {
-                                flash('⚠ Не удалён: хранилище недоступно/переполнено');
+                                flash(armL('⚠ Не удалён: хранилище недоступно/переполнено'));
                               }
                             }}
                           >
@@ -9288,12 +9708,21 @@ export function ArmAutoConstructor() {
                       ⇄ {cmpDiff.names[0]} vs {cmpDiff.names[1]}
                     </div>
                     <div className="ad-muted" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                      Недели {cmpDiff.diff.weeksA} → {cmpDiff.diff.weeksB} · Сеты {cmpDiff.diff.setsA} →{' '}
-                      {cmpDiff.diff.setsB} ({cmpDiff.diff.setsB - cmpDiff.diff.setsA >= 0 ? '+' : ''}
+                      {armL('Недели ')}
+                      {cmpDiff.diff.weeksA} → {cmpDiff.diff.weeksB}
+                      {armL(' · Сеты ')}
+                      {cmpDiff.diff.setsA} → {cmpDiff.diff.setsB} (
+                      {cmpDiff.diff.setsB - cmpDiff.diff.setsA >= 0 ? '+' : ''}
                       {cmpDiff.diff.setsB - cmpDiff.diff.setsA})
                     </div>
-                    <div className="ad-muted">Фазы A: {cmpDiff.diff.phasesA || '—'}</div>
-                    <div className="ad-muted">Фазы B: {cmpDiff.diff.phasesB || '—'}</div>
+                    <div className="ad-muted">
+                      {armL('Фазы A: ')}
+                      {cmpDiff.diff.phasesA ? armLDeep(cmpDiff.diff.phasesA.split('→')).join('→') : '—'}
+                    </div>
+                    <div className="ad-muted">
+                      {armL('Фазы B: ')}
+                      {cmpDiff.diff.phasesB ? armLDeep(cmpDiff.diff.phasesB.split('→')).join('→') : '—'}
+                    </div>
                     {cmpDiff.diff.rows
                       .filter((r) => r.d !== 0)
                       .slice(0, 12)
@@ -9304,14 +9733,16 @@ export function ArmAutoConstructor() {
                           data-level="info"
                           style={{ fontVariantNumeric: 'tabular-nums' }}
                         >
-                          {ARM_MUSCLE_RU[r.muscle] || r.muscle}: {r.a} → {r.b} ({r.d >= 0 ? '+' : ''}
+                          {armL(ARM_MUSCLE_RU[r.muscle] || r.muscle)}: {r.a} → {r.b} ({r.d >= 0 ? '+' : ''}
                           {r.d})
                         </div>
                       ))}
-                    {cmpDiff.diff.rows.every((r) => r.d === 0) && <div className="ad-muted">Объёмы идентичны.</div>}
+                    {cmpDiff.diff.rows.every((r) => r.d === 0) && (
+                      <div className="ad-muted">{armL('Объёмы идентичны.')}</div>
+                    )}
                     {cmpDiff.diff.weightRows.length > 0 && (
                       <div data-arm="variants-diff-weights" className="ad-list" style={{ marginTop: 6 }}>
-                        <div className="ad-muted">Веса верхнего сета (кг):</div>
+                        <div className="ad-muted">{armL('Веса верхнего сета (кг):')}</div>
                         {cmpDiff.diff.weightRows.slice(0, 10).map((r) => (
                           <div
                             key={r.name}
@@ -9319,7 +9750,7 @@ export function ArmAutoConstructor() {
                             data-level="info"
                             style={{ fontVariantNumeric: 'tabular-nums' }}
                           >
-                            {r.name}: {r.a} → {r.b} ({r.d >= 0 ? '+' : ''}
+                            {armL(r.name)}: {r.a} → {r.b} ({r.d >= 0 ? '+' : ''}
                             {r.d})
                           </div>
                         ))}
@@ -9327,7 +9758,7 @@ export function ArmAutoConstructor() {
                     )}
                     {cmpDiff.diff.rirRows.length > 0 && (
                       <div data-arm="variants-diff-rir" className="ad-list" style={{ marginTop: 6 }}>
-                        <div className="ad-muted">RIR (средний):</div>
+                        <div className="ad-muted">{armL('RIR (средний):')}</div>
                         {cmpDiff.diff.rirRows.slice(0, 10).map((r) => (
                           <div
                             key={r.name}
@@ -9335,7 +9766,7 @@ export function ArmAutoConstructor() {
                             data-level="info"
                             style={{ fontVariantNumeric: 'tabular-nums' }}
                           >
-                            {r.name}: {r.a} → {r.b} ({r.d >= 0 ? '+' : ''}
+                            {armL(r.name)}: {r.a} → {r.b} ({r.d >= 0 ? '+' : ''}
                             {r.d})
                           </div>
                         ))}
@@ -9343,12 +9774,12 @@ export function ArmAutoConstructor() {
                     )}
                     {cmpDiff.diff.exRows.some((r) => r.status !== 'в обоих') && (
                       <div data-arm="variants-diff-ex" className="ad-list" style={{ marginTop: 6 }}>
-                        <div className="ad-muted">Состав упражнений:</div>
+                        <div className="ad-muted">{armL('Состав упражнений:')}</div>
                         {cmpDiff.diff.exRows
                           .filter((r) => r.status !== 'в обоих')
                           .map((r) => (
                             <div key={r.name} className="ad-finding" data-level="warn">
-                              {r.name} — {r.status}
+                              {armL(r.name)} — {armL(r.status)}
                             </div>
                           ))}
                       </div>
@@ -9356,13 +9787,13 @@ export function ArmAutoConstructor() {
                   </div>
                 )}
                 <div style={{ marginTop: 8 }}>
-                  <AdField label="Импорт варианта из JSON-файла">
+                  <AdField label={armL('Импорт варианта из JSON-файла')}>
                     <input
                       type="file"
                       accept="application/json,.json"
                       style={{ minHeight: 48 }}
                       // P1-6: импорт валидного варианта — путь спасения из blocked-плана.
-                      aria-label="Импорт варианта JSON"
+                      aria-label={armL('Импорт варианта JSON')}
                       onChange={(e) => {
                         const f = (e.target as HTMLInputElement).files?.[0];
                         if (!f) return;
@@ -9391,18 +9822,18 @@ export function ArmAutoConstructor() {
                               const j = JSON.parse(txt);
                               const plan = j && Array.isArray(j.weeks) ? j : j?.plan;
                               if (!plan || !Array.isArray(plan.weeks) || !plan.pattern) {
-                                flash('⚠ В файле нет арм-плана');
+                                flash(armL('⚠ В файле нет арм-плана'));
                                 return;
                               }
                               const prepared = prepareArmPlanForApply(plan);
                               if (!prepared.ok) {
-                                flash(`⚠ Не удалось проверить импортированный вариант: ${prepared.error}`);
+                                flash(armL(`⚠ Не удалось проверить импортированный вариант: ${prepared.error}`));
                                 return;
                               }
                               const v: ArmPlanVariant = {
                                 id: `armv-${Date.now()}`,
                                 name: String(
-                                  j?.name || plan?.pattern?.name || prepared.plan?.pattern?.name || 'Импорт',
+                                  j?.name || plan?.pattern?.name || prepared.plan?.pattern?.name || armL('Импорт'),
                                 ).slice(0, 80),
                                 dateIso: new Date().toISOString(),
                                 plan: prepared.plan,
@@ -9410,15 +9841,15 @@ export function ArmAutoConstructor() {
                               const next = [v, ...armVariants].slice(0, 10);
                               if (saveArmVariants(next)) {
                                 setArmVariants(next);
-                                flash(`📥 Импортирован: ${v.name}`);
+                                flash(armL(`📥 Импортирован: ${v.name}`));
                               } else {
-                                flash('⚠ Не импортирован: хранилище недоступно/переполнено');
+                                flash(armL('⚠ Не импортирован: хранилище недоступно/переполнено'));
                               }
                             } catch {
-                              flash('⚠ Битый JSON-файл');
+                              flash(armL('⚠ Битый JSON-файл'));
                             }
                           })
-                          .catch(() => flash('⚠ Не удалось прочитать файл'));
+                          .catch(() => flash(armL('⚠ Не удалось прочитать файл')));
                       }}
                     />
                   </AdField>
@@ -9430,42 +9861,42 @@ export function ArmAutoConstructor() {
                 onChanged={() => setAnnotationTick((t) => t + 1)}
               />
               <AdSec
-                title="📖 Обоснование"
+                title={armL('📖 Обоснование')}
                 collapsible
                 defaultOpen={false}
-                summary={`${(builtPlan.rationale || []).length} причин`}
+                summary={armL(`${(builtPlan.rationale || []).length} причин`)}
               >
                 <div data-arm="rationale">
                   {(builtPlan.rationale || []).map((r: string, i: number) => (
                     <div key={i} className="ad-finding" data-level="info">
-                      {r}
+                      {armL(r)}
                     </div>
                   ))}
                 </div>
               </AdSec>
-              <AdSec title="📊 Сводка" collapsible defaultOpen={false} summary="фазы · объём">
+              <AdSec title={armL('📊 Сводка')} collapsible defaultOpen={false} summary={armL('фазы · объём')}>
                 <div className="ad-muted">
-                  <b>{viewPlan.report?.summary}</b>
+                  <b>{armL(viewPlan.report?.summary || '')}</b>
                 </div>
                 <div data-arm="report-lines">
                   {viewPlan.report?.techniqueRationale.map((r: string, i: number) => (
                     <div key={i} className="ad-finding" data-level="info">
-                      {r}
+                      {armL(r)}
                     </div>
                   ))}
                   {viewPlan.report?.gripRationale.map((r: string, i: number) => (
                     <div key={i} className="ad-finding" data-level="info">
-                      {r}
+                      {armL(r)}
                     </div>
                   ))}
                 </div>
               </AdSec>
               <AdCta>
                 <AdBtn variant="primary" block hero onClick={() => setStep('year')}>
-                  Далее: Год →
+                  {armL('Далее: Год →')}
                 </AdBtn>
                 <AdBtn variant="ghost" block onClick={() => setStep('quality')}>
-                  ← Назад
+                  {armL('← Назад')}
                 </AdBtn>
               </AdCta>
             </>
@@ -9475,49 +9906,67 @@ export function ArmAutoConstructor() {
       {step === 'year' && (
         <AdCard className="ad-stepview">
           <AdSec
-            title="🗓 Год по блокам"
-            hint="Серия задаёт блоки: база → сила → пик (+тейпер для приоритетов A/B). Каждый блок собирается своим планом, а весь год уходит в общий годовой план (направление «Арм») — превью блоков остаётся здесь."
+            title={armL('🗓 Год по блокам')}
+            hint={armL(
+              'Серия задаёт блоки: база → сила → пик (+тейпер для приоритетов A/B). Каждый блок собирается своим планом, а весь год уходит в общий годовой план (направление «Арм») — превью блоков остаётся здесь.',
+            )}
           >
             {armliftAnnualOverlay && armliftAnnualRange && (
               <div className="ad-tip" data-arm="armlift-annual-overlay">
-                <b>🏋️ Армлифтинг-оверлей:</b> старт нед {armliftAnnualRange.start}
+                <b>{armL('🏋️ Армлифтинг-оверлей:')}</b>
+                {armL(' старт нед ')}
+                {armliftAnnualRange.start}
                 {armliftAnnualRange.focusWeeks.length
-                  ? ` · фокус: ${armliftAnnualRange.focusWeeks.join(' · ')}`
-                  : ' · фокус: поддержание фаз'}
-                {' · '}перенесите/учтите в блоке вручную (авто-мутации нет).
+                  ? armL(` · фокус: ${armLDeep(armliftAnnualRange.focusWeeks).join(' · ')}`)
+                  : armL(' · фокус: поддержание фаз')}
+                {' · '}
+                {armL('перенесите/учтите в блоке вручную (авто-мутации нет).')}
                 {armliftAnnualRange.coverage === 'none' ? (
                   <div className="ad-muted" data-arm="armlift-annual-overlay-hint" data-coverage="none">
-                    Блоки года не покрывают недели оверлея {`${armliftAnnualRange.start}–${armliftAnnualRange.end}`} —
-                    перенесите фокус вручную.
+                    {armL('Блоки года не покрывают недели оверлея ')}
+                    {`${armliftAnnualRange.start}–${armliftAnnualRange.end}`}
+                    {armL(' — перенесите фокус вручную.')}
                   </div>
                 ) : armliftAnnualRange.coverage === 'partial' ? (
                   <div className="ad-muted" data-arm="armlift-annual-overlay-hint" data-coverage="partial">
-                    Блоки года{' '}
+                    {armL('Блоки года')}{' '}
                     {armliftAnnualRange.overlaps
-                      .map((o) => `«${YEAR_PHASE_RU[o.phase] || o.phase}» (нед ${o.blockFrom}–${o.blockTo})`)
+                      .map((o) =>
+                        armL(`«${armL(YEAR_PHASE_RU[o.phase] || o.phase)}» (нед ${o.blockFrom}–${o.blockTo})`),
+                      )
                       .join(', ')}{' '}
-                    покрывают недели оверлея {`${armliftAnnualRange.start}–${armliftAnnualRange.end}`} частично: покрыто{' '}
-                    {armliftAnnualRange.coveredRanges}, не покрыто {armliftAnnualRange.uncoveredRanges} — учтите фокус
-                    при сборке.
+                    {armL('покрывают недели оверлея ')}
+                    {`${armliftAnnualRange.start}–${armliftAnnualRange.end}`}
+                    {armL(' частично: покрыто')} {armliftAnnualRange.coveredRanges}
+                    {armL(', не покрыто ')}
+                    {armliftAnnualRange.uncoveredRanges}
+                    {armL(' — учтите фокус при сборке.')}
                   </div>
                 ) : (
                   <div className="ad-muted" data-arm="armlift-annual-overlay-hint" data-coverage="full">
                     {armliftAnnualRange.overlaps.length === 1 ? (
                       <>
-                        Блок года «
-                        {YEAR_PHASE_RU[armliftAnnualRange.overlaps[0].phase] || armliftAnnualRange.overlaps[0].phase}»
-                        (нед {`${armliftAnnualRange.overlaps[0].blockFrom}–${armliftAnnualRange.overlaps[0].blockTo}`})
-                        покрывает недели оверлея {`${armliftAnnualRange.start}–${armliftAnnualRange.end}`} — учтите
-                        фокус при сборке.
+                        {armL('Блок года «')}
+                        {armL(
+                          YEAR_PHASE_RU[armliftAnnualRange.overlaps[0].phase] || armliftAnnualRange.overlaps[0].phase,
+                        )}
+                        {armL('» (нед ')}
+                        {`${armliftAnnualRange.overlaps[0].blockFrom}–${armliftAnnualRange.overlaps[0].blockTo}`}
+                        {armL(') покрывает недели оверлея ')}
+                        {`${armliftAnnualRange.start}–${armliftAnnualRange.end}`}
+                        {armL(' — учтите фокус при сборке.')}
                       </>
                     ) : (
                       <>
-                        Блоки года{' '}
+                        {armL('Блоки года')}{' '}
                         {armliftAnnualRange.overlaps
-                          .map((o) => `«${YEAR_PHASE_RU[o.phase] || o.phase}» (нед ${o.blockFrom}–${o.blockTo})`)
+                          .map((o) =>
+                            armL(`«${armL(YEAR_PHASE_RU[o.phase] || o.phase)}» (нед ${o.blockFrom}–${o.blockTo})`),
+                          )
                           .join(', ')}{' '}
-                        покрывают недели оверлея {`${armliftAnnualRange.start}–${armliftAnnualRange.end}`} — учтите
-                        фокус при сборке.
+                        {armL('покрывают недели оверлея ')}
+                        {`${armliftAnnualRange.start}–${armliftAnnualRange.end}`}
+                        {armL(' — учтите фокус при сборке.')}
                       </>
                     )}
                   </div>
@@ -9526,7 +9975,7 @@ export function ArmAutoConstructor() {
             )}
             <AdGrid cols="2">
               <div>
-                <div className="ad-fl">Серия</div>
+                <div className="ad-fl">{armL('Серия')}</div>
                 <div className="ad-chips">
                   {YEAR_SERIES.map((o) => (
                     <AdChip
@@ -9542,7 +9991,7 @@ export function ArmAutoConstructor() {
                   ))}
                 </div>
               </div>
-              <AdField label="Недель в году">
+              <AdField label={armL('Недель в году')}>
                 <input
                   type="number"
                   min={4}
@@ -9572,22 +10021,27 @@ export function ArmAutoConstructor() {
                 setYearSuggest(v);
                 setYearBuilt(null);
               }}
-              label="Именные циклы в блоках (авто-подгонка вкл)"
+              label={armL('Именные циклы в блоках (авто-подгонка вкл)')}
             />
             <div className="ad-list" data-arm="year-blocks">
               {yearBlocks.map((b: any) => (
                 <div key={b.blockKey} className="ad-sec ad-bio" data-valid="na">
                   <div className="ad-row" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <span>
-                      <b>{YEAR_PHASE_RU[b.phase] || b.phase}</b>{' '}
+                      <b>{armL(YEAR_PHASE_RU[b.phase] || b.phase)}</b>{' '}
                       <span className="ad-muted">
-                        · {b.weeks} нед · приоритет {b.priority}
+                        · {b.weeks}
+                        {armL(' нед · приоритет ')}
+                        {b.priority}
                       </span>
                     </span>
-                    <span className="ad-tag">{b.focus}</span>
+                    <span className="ad-tag">{armL(String(b.focus || ''))}</span>
                   </div>
                   {b.suggestedCycleId && (
-                    <div className="ad-tip">💡 Цикл: {b.suggestedCycleNote || b.suggestedCycleId}</div>
+                    <div className="ad-tip">
+                      {armL('💡 Цикл: ')}
+                      {armL(String(b.suggestedCycleNote || b.suggestedCycleId || ''))}
+                    </div>
                   )}
                 </div>
               ))}
@@ -9595,27 +10049,29 @@ export function ArmAutoConstructor() {
           </AdSec>
           {yearBuilt && (
             <AdSec
-              title="📊 Итог года"
+              title={armL('📊 Итог года')}
               collapsible
               defaultOpen={true}
-              summary={`${ruCount(yearBuilt.length, RU_BLOCKS)}`}
+              summary={armCountName(yearBuilt.length, RU_BLOCKS, lang, ['block', 'blocks'], ['bloque', 'bloques'])}
             >
               <div className="ad-list" data-arm="year-result">
                 {yearBuilt.map((r: any, ri: number) => (
                   <div key={r.blockKey} className="ad-sec ad-bio" data-valid={r.warnings.length ? 'warn' : 'ok'}>
                     <div className="ad-row" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                       <span>
-                        <b>{YEAR_PHASE_RU[yearBlocks[ri]?.phase] || YEAR_PHASE_RU[r.phase] || r.blockKey}</b>{' '}
+                        <b>{armL(YEAR_PHASE_RU[yearBlocks[ri]?.phase] || YEAR_PHASE_RU[r.phase] || r.blockKey)}</b>{' '}
                         <span className="ad-muted">
-                          · {r.weeks.length} нед{r.taperApplied ? ' · тейпер' : ''}
-                          {r.peakApplied ? ' · пик' : ''}
+                          · {r.weeks.length}
+                          {armL(' нед')}
+                          {r.taperApplied ? armL(' · тейпер') : ''}
+                          {r.peakApplied ? armL(' · пик') : ''}
                         </span>
                       </span>
                       {r.warnings.length > 0 && <span className="ad-tag">⚠ {r.warnings.length}</span>}
                     </div>
                     {r.warnings.slice(0, 3).map((w: string, i: number) => (
                       <div key={i} className="ad-finding" data-level="warn">
-                        {w}
+                        {armL(w)}
                       </div>
                     ))}
                     <div className="ad-tip" data-arm="annual-workmax">
@@ -9779,7 +10235,7 @@ export function ArmAutoConstructor() {
                   // PRO-7 P0: тот же год уходит в ОБЩИЙ годовой план (annual-training),
                   // а не остаётся превью внутри конструктора. Макро строится из тех же
                   // блоков через armYearBlocksToMacro — единый источник, без второй копии.
-                  let annualNote = 'общий годовой план не записан';
+                  let annualNote = armL('общий годовой план не записан');
                   try {
                     const totalWeeks = yearBlocks.reduce((a: number, b: any) => a + (b.weeks || 0), 0);
                     const macro = armYearBlocksToMacro(yearBlocks as any, totalWeeks || undefined);
@@ -9932,27 +10388,39 @@ export function ArmAutoConstructor() {
                       window.removeEventListener('he-annual-plan-quota-error', onQuota);
                     }
                     annualNote = quotaFailed
-                      ? 'общий годовой план НЕ сохранён: переполнение localStorage (освободите место и соберите год заново)'
-                      : `в общий годовой план: собрано ${outcome.built}, пропущено ${outcome.skipped}, ошибок ${outcome.failed}`;
+                      ? armL(
+                          'общий годовой план НЕ сохранён: переполнение localStorage (освободите место и соберите год заново)',
+                        )
+                      : armL(
+                          `в общий годовой план: собрано ${outcome.built}, пропущено ${outcome.skipped}, ошибок ${outcome.failed}`,
+                        );
                     if (!quotaFailed && outcome.errors.length)
-                      annualNote += ` · первая: ${outcome.errors[0].blockKey} — ${outcome.errors[0].message}`;
+                      annualNote += armL(` · первая: ${outcome.errors[0].blockKey} — ${outcome.errors[0].message}`);
                   } catch (ae: any) {
-                    annualNote = `в общий годовой план не записан: ${ae?.message || ae}`;
+                    annualNote = armL(`в общий годовой план не записан: ${armL(String(ae?.message || ae))}`);
                   }
                   flash(
-                    `🗓 Год собран: ${ruCount(res.length, RU_BLOCKS)} · тейпер ${res.filter((r: any) => r.taperApplied).length} · предупр. ${warns} · ${annualNote}`,
+                    armL(
+                      `🗓 Год собран: ${armCountName(
+                        res.length,
+                        RU_BLOCKS,
+                        lang,
+                        ['block', 'blocks'],
+                        ['bloque', 'bloques'],
+                      )} · тейпер ${res.filter((r: any) => r.taperApplied).length} · предупр. ${warns} · ${annualNote}`,
+                    ),
                   );
                 } catch (e: any) {
-                  flash(`❌ Год: ${e?.message || e}`);
+                  flash(armL(`❌ Год: ${armL(String(e?.message || e))}`));
                 } finally {
                   setYearBusy(false);
                 }
               }}
             >
-              {yearBusy ? '⏳ Собираем год…' : '🗓 Собрать год'}
+              {yearBusy ? armL('⏳ Собираем год…') : armL('🗓 Собрать год')}
             </AdBtn>
             <AdBtn variant="ghost" block onClick={() => setStep('export')}>
-              ← Назад
+              {armL('← Назад')}
             </AdBtn>
           </AdCta>
         </AdCard>

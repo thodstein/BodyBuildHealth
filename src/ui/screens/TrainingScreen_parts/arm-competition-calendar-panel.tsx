@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { isIsoDate, localIsoDate } from '../../../core/local-date';
 import { saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
-import { useLocale } from '../../../data/interactions-labels';
+import { armL, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
 import {
   ARM_CALENDAR_DISCLAIMER,
   ARM_EVENT_KINDS,
@@ -62,58 +62,72 @@ const CALENDAR_WARNING_EN_BY_RU: Record<string, string> = {
     'WAF §1.4.7 (multiple classifications, Masters/Senior): interpretation is disputed — we do not resolve it; check with the organizers and the WAF 2026 PDF.',
 };
 
-/** EN-обёртка для RU-предупреждений движка календаря (неизвестные строки остаются как есть, без выдумок). */
-function localizeCalendarWarning(warning: string, locale: 'ru' | 'en'): string {
-  if (locale !== 'en') return warning;
+/** EN/ES-обёртка для RU-предупреждений движка календаря (неизвестные строки остаются как есть, без выдумок). */
+function localizeCalendarWarning(warning: string, locale: ArmLang): string {
+  if (locale === 'ru') return warning;
+  let enText = warning;
   const exact = CALENDAR_WARNING_EN_BY_RU[warning];
-  if (exact) return exact;
-  let m = /^«(.+)»: дата без времени и часового пояса \(date-only\) — уточните время и пояс у организаторов\.$/.exec(
-    warning,
-  );
-  if (m)
-    return `"${m[1]}": date without time or time zone (date-only) — confirm the time and zone with the organizers.`;
-  m = /^«(.+)»: не-WAF событие — окно взвешивания не задано, взвешивание уточняйте у организаторов\.$/.exec(warning);
-  if (m) return `"${m[1]}": non-WAF event — no weigh-in window set, confirm the weigh-in with the organizers.`;
-  m = /^«(.+)»: окно взвешивания WAF не определено \(снапшот правил не WAF 2026\) — уточняйте у организаторов\.$/.exec(
-    warning,
-  );
-  if (m)
-    return `"${m[1]}": WAF weigh-in window not determined (rules snapshot is not WAF 2026) — confirm with the organizers.`;
-  m = /^«(.+)»: событие уже прошло \(старт ([^)]+)\) — проверьте дату или добавьте следующий старт\.$/.exec(warning);
-  if (m) return `"${m[1]}": the event has already passed (start ${m[2]}) — check the date or add the next meet.`;
-  return warning;
+  if (exact) enText = exact;
+  else {
+    let m = /^«(.+)»: дата без времени и часового пояса \(date-only\) — уточните время и пояс у организаторов\.$/.exec(
+      warning,
+    );
+    if (m)
+      enText = `"${m[1]}": date without time or time zone (date-only) — confirm the time and zone with the organizers.`;
+    else if (
+      (m = /^«(.+)»: не-WAF событие — окно взвешивания не задано, взвешивание уточняйте у организаторов\.$/.exec(
+        warning,
+      ))
+    )
+      enText = `"${m[1]}": non-WAF event — no weigh-in window set, confirm the weigh-in with the organizers.`;
+    else if (
+      (m =
+        /^«(.+)»: окно взвешивания WAF не определено \(снапшот правил не WAF 2026\) — уточняйте у организаторов\.$/.exec(
+          warning,
+        ))
+    )
+      enText = `"${m[1]}": WAF weigh-in window not determined (rules snapshot is not WAF 2026) — confirm with the organizers.`;
+    else if (
+      (m = /^«(.+)»: событие уже прошло \(старт ([^)]+)\) — проверьте дату или добавьте следующий старт\.$/.exec(
+        warning,
+      ))
+    )
+      enText = `"${m[1]}": the event has already passed (start ${m[2]}) — check the date or add the next meet.`;
+  }
+  return locale === 'en' ? enText : armPick(locale, warning, enText);
 }
 
 const KNOWN_LOCATION_EN: Record<string, string> = { 'Нью-Дели': 'New Delhi' };
 
-/** EN-обёртка для RU-предупреждений импорта ICS (неизвестные строки остаются как есть). */
-function localizeIcsWarning(warning: string, locale: 'ru' | 'en'): string {
-  if (locale !== 'en') return warning;
+/** EN/ES-обёртка для RU-предупреждений импорта ICS (неизвестные строки остаются как есть). */
+function localizeIcsWarning(warning: string, locale: ArmLang): string {
+  if (locale === 'ru') return warning;
+  let enText = warning;
   let m = /^ICS обрезан до лимита (\d+) символов\.$/.exec(warning);
-  if (m) return `ICS truncated to the ${m[1]} character limit.`;
-  m = /^ICS: учтены первые (\d+) событий \(лимит\)\.$/.exec(warning);
-  if (m) return `ICS: only the first ${m[1]} events were kept (limit).`;
-  m = /^Пропущено некорректных блоков VEVENT: (\d+)\.$/.exec(warning);
-  if (m) return `Skipped invalid VEVENT blocks: ${m[1]}.`;
-  if (warning === 'Часть событий ICS отброшена при валидации (некорректные/повторяющиеся id).') {
-    return 'Some ICS events were dropped during validation (invalid/duplicate ids).';
-  }
-  return warning;
+  if (m) enText = `ICS truncated to the ${m[1]} character limit.`;
+  else if ((m = /^ICS: учтены первые (\d+) событий \(лимит\)\.$/.exec(warning)))
+    enText = `ICS: only the first ${m[1]} events were kept (limit).`;
+  else if ((m = /^Пропущено некорректных блоков VEVENT: (\d+)\.$/.exec(warning)))
+    enText = `Skipped invalid VEVENT blocks: ${m[1]}.`;
+  else if (warning === 'Часть событий ICS отброшена при валидации (некорректные/повторяющиеся id).')
+    enText = 'Some ICS events were dropped during validation (invalid/duplicate ids).';
+  return locale === 'en' ? enText : armPick(locale, warning, enText);
 }
 
-function localizeEventLocation(location: string | undefined, locale: 'ru' | 'en'): string | undefined {
-  if (!location || locale !== 'en') return location;
-  return KNOWN_LOCATION_EN[location] ?? location;
+function localizeEventLocation(location: string | undefined, locale: ArmLang): string | undefined {
+  if (!location || locale === 'ru') return location;
+  const known = KNOWN_LOCATION_EN[location];
+  if (locale === 'en') return known ?? location;
+  return known ? armPick(locale, location, known) : location;
 }
 
 /** EN-текст окна взвешивания WAF из структурных полей движка (RU-строка движка не меняется). */
 function weighInRulesText(
   rules: NonNullable<ArmCompetitionCalendarItem['weighInRules']>,
   weighIn: ArmCompetitionCalendarItem['weighIn'],
-  locale: 'ru' | 'en',
+  locale: ArmLang,
 ): string {
-  if (locale !== 'en') return rules.windowHoursText;
-  if (!weighIn) return rules.windowHoursText;
+  if (locale === 'ru' || !weighIn) return rules.windowHoursText;
   const zero = rules.zeroWeightRequired ? 'weigh-in to zero (no clothing allowance)' : 'weigh-in to zero not specified';
   const jump =
     rules.maxWeightClassJump === 1
@@ -121,14 +135,15 @@ function weighInRulesText(
       : rules.maxWeightClassJump !== null
         ? `+${rules.maxWeightClassJump} weight classes up`
         : 'class change not specified';
-  return `${weighIn.minHoursBefore}–${weighIn.maxHoursBefore} h before start; ${zero}; ${jump}`;
+  const enText = `${weighIn.minHoursBefore}–${weighIn.maxHoursBefore} h before start; ${zero}; ${jump}`;
+  return locale === 'en' ? enText : armPick(locale, rules.windowHoursText, enText);
 }
 
-function sourceLine(source: ArmWeightCutGuardSource, locale: 'ru' | 'en'): string {
-  if (locale === 'en') {
-    return `${source.labelEn ?? source.label}: ${source.citationEn ?? source.citation} — ${source.noteEn ?? source.note}`;
-  }
-  return `${source.label}: ${source.citation} — ${source.note}`;
+function sourceLine(source: ArmWeightCutGuardSource, locale: ArmLang): string {
+  const label = armPick(locale, source.label, source.labelEn ?? source.label);
+  const citation = armPick(locale, source.citation, source.citationEn ?? source.citation);
+  const note = armPick(locale, source.note, source.noteEn ?? source.note);
+  return `${label}: ${citation} — ${note}`;
 }
 
 function readCustomEvents(): ArmCalendarEvent[] {
@@ -155,19 +170,19 @@ function writeCustomEvents(events: ArmCalendarEvent[]): boolean {
 
 function phaseLabel(phase: string, t: (ru: string, en: string) => string): string {
   if (phase === 'past') return t('прошёл', 'past');
-  return armRu(ARM_PHASE_RU, phase);
+  return armL(armRu(ARM_PHASE_RU, phase));
 }
 
 function fmtIsoDateTime(iso: string): string {
   return iso.replace('T', ' ').replace(/:00$/, '').slice(0, 16);
 }
 
-function readTextFile(file: File, locale: 'ru' | 'en' = 'ru'): Promise<string> {
+function readTextFile(file: File, locale: ArmLang = 'ru'): Promise<string> {
   return new Promise((resolve, reject) => {
     try {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error(locale === 'en' ? 'could not read file' : 'не удалось прочитать файл'));
+      reader.onerror = () => reject(new Error(armPick(locale, 'не удалось прочитать файл', 'could not read file')));
       reader.readAsText(file);
     } catch (e: any) {
       reject(new Error(String(e?.message || e)));
@@ -181,8 +196,8 @@ function readTextFile(file: File, locale: 'ru' | 'en' = 'ru'): Promise<string> {
  * плюс safety-контур весогонки (P0-2): гейт <18, запрет агрессивных методов, красные флаги → врач.
  */
 export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; onToast?: (msg: string) => void }) {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const fromIso = props.initialFromIso && isIsoDate(props.initialFromIso) ? props.initialFromIso : undefined;
   const [customEvents, setCustomEvents] = useState<ArmCalendarEvent[]>(() => readCustomEvents());
   const [msg, setMsg] = useState<string | null>(null);
@@ -247,11 +262,12 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
   }, [cutAge, cutStartKg, cutTargetKg, cutWeeks, cutMethods, cutSupervised, cutGuardian]);
   const redFlagAction = useMemo(() => armWeightCutRedFlagAction(cutFlags), [cutFlags]);
 
-  const isEn = locale === 'en';
-  const guardLabel = guardResult ? (isEn ? guardResult.labelEn : guardResult.label) : '';
-  const guardBlockedReasons = guardResult ? (isEn ? guardResult.blockedReasonsEn : guardResult.blockedReasons) : [];
-  const guardWarnings = guardResult ? (isEn ? guardResult.warningsEn : guardResult.warnings) : [];
-  const guardNotes = guardResult ? (isEn ? guardResult.notesEn : guardResult.notes) : [];
+  const guardLabel = guardResult ? armPick(locale, guardResult.label, guardResult.labelEn) : '';
+  const guardBlockedReasons = guardResult
+    ? armPick(locale, guardResult.blockedReasons, guardResult.blockedReasonsEn)
+    : [];
+  const guardWarnings = guardResult ? armPick(locale, guardResult.warnings, guardResult.warningsEn) : [];
+  const guardNotes = guardResult ? armPick(locale, guardResult.notes, guardResult.notesEn) : [];
 
   const persist = (next: ArmCalendarEvent[], okText: string): boolean => {
     const custom = next.filter((e) => !KNOWN_IDS.has(e.id));
@@ -363,9 +379,8 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
     try {
       const ics = buildArmCompetitionIcs(allEvents, { nowIso: `${localIsoDate()}T00:00:00Z` });
       const out = await saveTextFileApk('arm-competition-calendar.ics', ics, 'text/calendar;charset=utf-8');
-      setExportMsg(
-        t(`ICS стартов: ${shareOutcomeLabel(out, locale)}.`, `Competition ICS: ${shareOutcomeLabel(out, locale)}.`),
-      );
+      const outcome = armPick(locale, shareOutcomeLabel(out, 'ru'), shareOutcomeLabel(out, 'en'));
+      setExportMsg(t(`ICS стартов: ${outcome}.`, `Competition ICS: ${outcome}.`));
     } catch (e: any) {
       setExportMsg(
         t(`Ошибка экспорта ICS: ${String(e?.message || e)}`, `ICS export error: ${String(e?.message || e)}`),
@@ -461,7 +476,7 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
                   </ArmBadge>
                 </div>
                 <div className="av2-hint">
-                  {armEventKindLabel(e.kind, locale)} · {e.startIso}
+                  {armPick(locale, armEventKindLabel(e.kind, 'ru'), armEventKindLabel(e.kind, 'en'))} · {e.startIso}
                   {e.endIso ? `–${e.endIso}` : ''}
                   {e.location ? ` · ${localizeEventLocation(e.location, locale)}` : ''}
                   {e.timezone ? ` · ${e.timezone}` : ''}
@@ -587,7 +602,7 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
                   aria-pressed={form.kind === k}
                   onClick={() => setForm((f) => ({ ...f, kind: k }))}
                 >
-                  {armEventKindLabel(k, locale)}
+                  {armPick(locale, armEventKindLabel(k, 'ru'), armEventKindLabel(k, 'en'))}
                 </button>
               ))}
             </div>
@@ -637,7 +652,7 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
                   aria-pressed={form.tz === z.tz}
                   onClick={() => setForm((f) => ({ ...f, tz: z.tz }))}
                 >
-                  {isEn ? z.labelEn : z.labelRu}
+                  {armPick(locale, z.labelRu, z.labelEn)}
                 </button>
               ))}
             </div>
@@ -783,7 +798,7 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
               aria-pressed={cutMethods.includes(m.id)}
               onClick={() => toggle(cutMethods, m.id, setCutMethods)}
             >
-              {locale === 'en' ? m.labelEn : m.labelRu}
+              {armPick(locale, m.labelRu, m.labelEn)}
             </button>
           ))}
         </div>
@@ -800,7 +815,11 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
               ) : null}
             </ArmNotice>
             <div data-arm="weight-cut-note" className="av2-hint">
-              {formatArmWeightCutGuardNote(guardResult, locale)}
+              {armPick(
+                locale,
+                formatArmWeightCutGuardNote(guardResult, 'ru'),
+                formatArmWeightCutGuardNote(guardResult, 'en'),
+              )}
             </div>
             {guardBlockedReasons.map((r, i) => (
               <div key={`b-${i}`} className="av2-hint" style={{ color: 'var(--av2-danger)' }}>
@@ -827,7 +846,7 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
           </p>
         )}
         <div className="av2-hint" style={{ marginTop: 8 }}>
-          {locale === 'en' ? ARM_YOUTH_CUT_POLICY_EN : ARM_YOUTH_CUT_POLICY}
+          {armPick(locale, ARM_YOUTH_CUT_POLICY, ARM_YOUTH_CUT_POLICY_EN)}
         </div>
         <div className="av2-row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
           {ARM_WEIGHT_CUT_RED_FLAGS.map((f) => (
@@ -838,20 +857,20 @@ export function ArmCompetitionCalendarPanel(props: { initialFromIso?: string; on
               aria-pressed={cutFlags.includes(f.id)}
               onClick={() => toggle(cutFlags, f.id, setCutFlags)}
             >
-              {locale === 'en' ? f.labelEn : f.labelRu}
+              {armPick(locale, f.labelRu, f.labelEn)}
             </button>
           ))}
         </div>
         {redFlagAction.stop ? (
-          <ArmNotice tone="danger">⛔ {isEn ? redFlagAction.referralEn : redFlagAction.referral}</ArmNotice>
+          <ArmNotice tone="danger">⛔ {armPick(locale, redFlagAction.referral, redFlagAction.referralEn)}</ArmNotice>
         ) : null}
-        <p className="av2-hint">{isEn ? ARM_WEIGHT_CUT_DISCLAIMER_EN : ARM_WEIGHT_CUT_DISCLAIMER}</p>
+        <p className="av2-hint">{armPick(locale, ARM_WEIGHT_CUT_DISCLAIMER, ARM_WEIGHT_CUT_DISCLAIMER_EN)}</p>
         <details className="av2-hint">
           <summary>
             {t('Источники и дисклеймер календаря', 'Calendar sources and disclaimer')} (
             {ARM_WEIGHT_CUT_GUARD_SOURCES.length})
           </summary>
-          <p>{isEn ? ARM_CALENDAR_DISCLAIMER_EN : ARM_CALENDAR_DISCLAIMER}</p>
+          <p>{armPick(locale, ARM_CALENDAR_DISCLAIMER, ARM_CALENDAR_DISCLAIMER_EN)}</p>
           <p>
             WAF 2026 Rules:{' '}
             <a href={ARM_WAF_2026_RULES_URL} target="_blank" rel="noreferrer noopener">

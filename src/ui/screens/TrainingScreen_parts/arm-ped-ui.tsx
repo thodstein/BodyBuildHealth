@@ -9,8 +9,8 @@ import {
   armPedSummaryEn,
 } from '../../../engines/arm/arm-ped-context.engine';
 import { matchPharmaSubstance } from '../../../engines/arm/arm-pharma-bridge';
-import { useLocale } from '../../../data/interactions-labels';
-import { ARM_PED_PHASE_RU, armRu } from './arm-labels-ru';
+import { armLocalize, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
+import { ARM_PED_PHASE_RU } from './arm-labels-ru';
 import { ArmBadge, ArmNotice } from './arm-ui-states';
 
 const PED_RULE_RU: Record<string, string> = {
@@ -57,28 +57,47 @@ const SOURCE_TITLE_EN: Record<string, string> = {
   waf_anti_doping: 'WAF Anti-Doping — prohibited substances (WAF refers to the current WADA Prohibited List)',
 };
 
+const PED_PHASE_EN: Record<string, string> = {
+  off: 'Off-cycle',
+  on_course: 'On cycle',
+  cruise: 'Cruise / bridge',
+  trt: 'TRT',
+  pct: 'PCT',
+  unknown: 'Not specified',
+};
+
 const CYRILLIC_RE = /[А-Яа-яЁё]/;
 
-/** Заголовок источника: RU — как в движке; EN — без кириллицы (известный WAF-источник или EN-заголовок). */
-function sourceLabel(src: any, locale: 'ru' | 'en'): string {
+function pedPhaseLabel(value: unknown, locale: ArmLang, fallback = '—'): string {
+  const key = String(value ?? '').trim();
+  if (!key) return fallback;
+  const lk = key.toLowerCase();
+  const ru = ARM_PED_PHASE_RU[key] || ARM_PED_PHASE_RU[lk];
+  const en = PED_PHASE_EN[key] || PED_PHASE_EN[lk];
+  if (!ru && !en) return key;
+  return armPick(locale, ru || key, en || key);
+}
+
+/** Заголовок источника: RU — как в движке; EN/ES — без кириллицы (известный WAF-источник или EN-заголовок). */
+function sourceLabel(src: any, locale: ArmLang): string {
   const label = String(src?.label ?? '').trim();
   const title = String(src?.title ?? '').trim();
-  if (locale !== 'en') return label || title || 'Источник';
+  if (locale === 'ru') return label || title || 'Источник';
   if (label) return CYRILLIC_RE.test(label) ? 'Source' : label;
   if (src?.id && SOURCE_TITLE_EN[src.id]) return SOURCE_TITLE_EN[src.id];
   if (title && !CYRILLIC_RE.test(title)) return title;
   return 'Source';
 }
 
-function pedRuleLabel(rule: string, locale: 'ru' | 'en' = 'ru'): string {
+function pedRuleLabel(rule: string, locale: ArmLang = 'ru'): string {
   const key = String(rule || '');
-  const en = locale === 'en';
-  const map = en ? PED_RULE_EN : PED_RULE_RU;
-  if (map[key]) return map[key];
+  const ruLabel = PED_RULE_RU[key];
+  const enLabel = PED_RULE_EN[key];
+  if (ruLabel || enLabel) return armPick(locale, ruLabel || enLabel!, enLabel || ruLabel!);
   if (key.startsWith('arm_ped:phase:'))
-    return `${en ? 'phase' : 'фаза'}: ${armRu(ARM_PED_PHASE_RU, key.slice('arm_ped:phase:'.length))}`;
-  if (key.startsWith('arm_ped:status:')) return en ? 'PED status accounted for' : 'статус ПЭД учтён';
-  return en ? 'PED rule' : 'правило ПЭД';
+    return `${armPick(locale, 'фаза', 'phase')}: ${pedPhaseLabel(key.slice('arm_ped:phase:'.length), locale)}`;
+  if (key.startsWith('arm_ped:status:')) return armPick(locale, 'статус ПЭД учтён', 'PED status accounted for');
+  return armPick(locale, 'правило ПЭД', 'PED rule');
 }
 
 type PedStatus = 'none' | 'declared' | 'declined';
@@ -102,8 +121,8 @@ export interface ArmPedUiPatch {
 }
 
 function useArmPedState(props: { ageYears?: number; sex?: string; initial?: Partial<ArmPedUiPatch> }) {
-  const locale = useLocale();
-  const en = locale === 'en';
+  const locale = useArmLang();
+  const en = locale !== 'ru';
   const [status, setStatus] = useState<PedStatus>((props.initial?.pedStatus as PedStatus) || 'none');
   const [phase, setPhase] = useState<PedPhase>((props.initial?.pharmaPhase as PedPhase) || 'off');
   const [intensity, setIntensity] = useState<'mild' | 'moderate' | 'heavy' | ''>(
@@ -164,8 +183,8 @@ function useArmPedState(props: { ageYears?: number; sex?: string; initial?: Part
 }
 
 function PedStatusChooser(props: { status: PedStatus; onChange: (s: PedStatus) => void }) {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const opts: Array<{ id: PedStatus; label: string }> = [
     { id: 'none', label: t('Не принимаю', 'Not taking') },
     { id: 'declared', label: t('Принимаю — указать', 'Taking — specify') },
@@ -203,8 +222,8 @@ function PedFlags(props: { flags: ReturnType<typeof armPedSafetyFlags> }) {
 
 function PedSubstancesEditor(props: { state: ReturnType<typeof useArmPedState> }) {
   const s = props.state;
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   return (
     <div className="av2-stack" style={{ marginTop: 8 }}>
       <div className="av2-row">
@@ -224,7 +243,7 @@ function PedSubstancesEditor(props: { state: ReturnType<typeof useArmPedState> }
         <ul>
           {s.substances.map((sub, i) => (
             <li key={`${sub.name}-${i}`} className="av2-row">
-              <span>{sub.name}</span>
+              <span>{armLocalize(locale, sub.name)}</span>
               <ArmBadge tone={sub.matched ? 'ok' : 'warn'}>
                 {sub.matched ? sub.class || t('класс', 'class') : t('не распознано', 'not recognized')}
               </ArmBadge>
@@ -232,7 +251,7 @@ function PedSubstancesEditor(props: { state: ReturnType<typeof useArmPedState> }
                 type="button"
                 className="av2-btn av2-btn-ghost"
                 onClick={() => s.setSubstances((prev) => prev.filter((_, idx) => idx !== i))}
-                aria-label={t(`Убрать ${sub.name}`, `Remove ${sub.name}`)}
+                aria-label={t(`Убрать ${armLocalize(locale, sub.name)}`, `Remove ${armLocalize(locale, sub.name)}`)}
               >
                 {t('Убрать', 'Remove')}
               </button>
@@ -258,8 +277,8 @@ export function ArmPedCard(props: {
   initial?: Partial<ArmPedUiPatch>;
   onChange?: (patch: ArmPedUiPatch) => void;
 }) {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const s = useArmPedState(props);
   useEffect(() => {
     props.onChange?.({
@@ -348,8 +367,8 @@ export function ArmPedConsole(props: {
   initial?: Partial<ArmPedUiPatch>;
   onChange?: (patch: ArmPedUiPatch) => void;
 }) {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const s = useArmPedState(props);
   useEffect(() => {
     props.onChange?.({
@@ -458,7 +477,7 @@ export function ArmPedConsole(props: {
         {preview ? (
           <div className="av2-notice" data-arm="v2-ped-impact">
             <strong>{t('Влияние на план:', 'Impact on plan:')}</strong> {t('фаза', 'phase')}{' '}
-            {armRu(ARM_PED_PHASE_RU, preview.effective.armPedPhase, t('не указана', 'not specified'))};{' '}
+            {pedPhaseLabel(preview.effective.armPedPhase, locale, t('не указана', 'not specified'))};{' '}
             {t('существующий PED-буст', 'existing PED boost')}{' '}
             {preview.effective.pedBoostAllowed
               ? t('разрешён (только существующие эвристики, с пометкой)', 'allowed (existing heuristics only, flagged)')

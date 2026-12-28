@@ -7,35 +7,41 @@
  * Видимая подпись обобщённая: без названий источников и лицензий.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { useLocale } from '../../../data/interactions-labels';
+import { ARM_ES, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
 import { armExerciseMediaFor, isArm3dDemoKind, type ArmExerciseMediaRef } from '../../../data/exercise-arm-media';
 import { armExerciseName } from '../../../engines/arm/arm-exercises-en';
 import { ArmBadge } from './arm-ui-states';
 
-function demoTitle(media: ArmExerciseMediaRef, locale: 'ru' | 'en'): string {
+function demoTitle(media: ArmExerciseMediaRef, locale: ArmLang): string {
   if (media.sourceType === 'tech_animation') {
-    return locale === 'en' ? 'Technical animation (movement schematic)' : 'Техническая анимация (схема движения)';
+    return armPick(locale, 'Техническая анимация (схема движения)', 'Technical animation (movement schematic)');
   }
-  if (isArm3dDemoKind(media.kind)) return locale === 'en' ? '3D exercise animation' : '3D-анимация упражнения';
-  return locale === 'en' ? 'Video demonstration' : 'Видео-демонстрация';
+  if (isArm3dDemoKind(media.kind)) return armPick(locale, '3D-анимация упражнения', '3D exercise animation');
+  return armPick(locale, 'Видео-демонстрация', 'Video demonstration');
 }
 
-function sourceBadge(media: ArmExerciseMediaRef, locale: 'ru' | 'en'): string {
+function sourceBadge(media: ArmExerciseMediaRef, locale: ArmLang): string {
   if (media.sourceType === 'tech_animation') {
-    return locale === 'en' ? 'technical animation' : 'техническая анимация';
+    return armPick(locale, 'техническая анимация', 'technical animation');
   }
-  if (isArm3dDemoKind(media.kind)) return locale === 'en' ? '3D animation' : '3D-анимация';
-  return locale === 'en' ? 'video demonstration' : 'видео-демонстрация';
+  if (isArm3dDemoKind(media.kind)) return armPick(locale, '3D-анимация', '3D animation');
+  return armPick(locale, 'видео-демонстрация', 'video demonstration');
 }
 
-function sourceNote(media: ArmExerciseMediaRef, locale: 'ru' | 'en'): string | null {
-  if (locale === 'en') return media.noteEn || null;
-  return media.note || null;
+function sourceNote(media: ArmExerciseMediaRef, locale: ArmLang): string | null {
+  const ru = media.note || '';
+  const en = media.noteEn || '';
+  if (locale === 'ru') return ru || null;
+  if (locale === 'en') return en || null;
+  const direct = ARM_ES[ru];
+  if (direct != null) return direct || null;
+  return ARM_ES[ru.replace(/\s+/g, ' ').trim()] ?? (en || null);
 }
 
 export function ArmExerciseMedia(props: { exerciseId: string; compact?: boolean }) {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const engLocale = locale === 'ru' ? 'ru' : 'en';
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const media = armExerciseMediaFor(props.exerciseId);
   const [failedPhotos, setFailedPhotos] = useState<boolean[]>([false, false]);
   const [showVideo, setShowVideo] = useState(false);
@@ -75,7 +81,7 @@ export function ArmExerciseMedia(props: { exerciseId: string; compact?: boolean 
   }, [inView, props.compact, props.exerciseId]);
 
   if (!media) return null;
-  const exerciseName = armExerciseName(props.exerciseId, locale) || props.exerciseId;
+  const exerciseName = armExerciseName(props.exerciseId, engLocale) || props.exerciseId;
 
   if (props.compact) {
     const photo = media.photos[0];

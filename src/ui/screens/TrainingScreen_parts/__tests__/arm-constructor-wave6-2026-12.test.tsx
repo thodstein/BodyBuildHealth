@@ -517,7 +517,8 @@ describe('ARM wave 6: post-review hardening (P2/P3)', () => {
     expect(SRC).toContain('injectionAudit?.missing ?? []');
     expect(SRC).toContain('worstArmPoint(injectionBase, injectionMissing)');
     expect(SRC).not.toContain('worstArmPoint(injectionBase, planAudit.missing)');
-    expect(SRC).toContain('Добить худшую точку ({injectionMissing[0]})');
+    expect(SRC).toContain('Добить худшую точку (');
+    expect(SRC).toContain('{injectionMissing[0]}');
   });
 
   it('P2-2: сбой записи в хранилище не теряется молча — ошибка и повтор при следующем пересчёте', async () => {

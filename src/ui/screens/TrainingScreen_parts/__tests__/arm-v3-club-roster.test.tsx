@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { ArmClubRosterCard } from '../arm-club-roster-card';
 import { ArmPlannerV2 } from '../arm-planner-v2';
 import { setLocale } from '../../../../data/interactions-labels';
+import { clearArmLang, setArmLang } from '../../../../data/arm-i18n';
 import {
   ARM_CLUB_ROSTER_KEY,
   addArmClubMember,
@@ -68,6 +69,7 @@ function addMember(container: HTMLElement, name: string, role?: string) {
 beforeEach(() => {
   cleanup();
   localStorage.clear();
+  clearArmLang();
   setLocale('ru');
   saveTextFileApkMock.mockClear();
   saveCsvApkMock.mockClear();
@@ -78,6 +80,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   clearLinkedTgToken();
+  clearArmLang();
   setLocale('ru');
   cleanup();
 });
@@ -322,6 +325,8 @@ describe('ArmClubRosterCard: серверный клуб (Supabase RPC)', () => 
         role: 'owner',
         display_name: 'Иван',
         joined_at: '2026-12-28T10:00:00Z',
+        is_self: true,
+        caller_role: 'owner',
       },
       {
         club_id: 'forearm-lab',
@@ -329,11 +334,14 @@ describe('ArmClubRosterCard: серверный клуб (Supabase RPC)', () => 
         role: 'athlete',
         display_name: 'Пётр',
         joined_at: '2026-12-28T10:05:00Z',
+        is_self: false,
+        caller_role: 'owner',
       },
     ];
     const { calls } = installClubFetch({
       arm_club_create: [{ club_id: 'forearm-lab', member_id: 'm-owner', role: 'owner' }],
       arm_club_members_list: membersRows,
+      arm_club_invites_list: [],
       arm_club_invite_create: [{ code: 'INV-123', expires_at: '2027-01-01T00:00:00Z' }],
       arm_club_invite_revoke: true,
       arm_club_accept_invite: [{ club_id: 'forearm-lab', member_id: 'm-3', role: 'athlete', display_name: 'Новый' }],
@@ -359,19 +367,16 @@ describe('ArmClubRosterCard: серверный клуб (Supabase RPC)', () => 
     expect(calls[0].headers.apikey).toBe('anon-key');
     expect(calls[1].fn).toBe('arm_club_members_list');
 
-    // owner-строка: действия заблокированы
+    // owner-строка (своя): нет смены роли/удаления, есть переименование себя
     const rows = Array.from(container.querySelectorAll<HTMLElement>('[data-arm="v3-club-server-member"]'));
     const ownerRow = rows.find((r) => r.getAttribute('data-member-id') === 'm-owner')!;
     const athleteRow = rows.find((r) => r.getAttribute('data-member-id') === 'm-2')!;
     expect(ownerRow.textContent).toContain('владелец');
     expect(ownerRow.textContent).toContain('Иван');
-    expect((ownerRow.querySelector('[data-arm="v3-club-server-member-remove"]') as HTMLButtonElement).disabled).toBe(
-      true,
-    );
-    expect(
-      (ownerRow.querySelector('[data-arm="v3-club-server-member-set-role"][data-role="coach"]') as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+    expect(ownerRow.getAttribute('data-self')).toBe('true');
+    expect(ownerRow.querySelector('[data-arm="v3-club-server-member-remove"]')).toBeNull();
+    expect(ownerRow.querySelector('[data-arm="v3-club-server-member-set-role"]')).toBeNull();
+    expect(ownerRow.querySelector('[data-arm="v3-club-server-rename-open"]')).toBeTruthy();
 
     // смена роли
     const coachChip = athleteRow.querySelector(
@@ -444,8 +449,11 @@ describe('ArmClubRosterCard: серверный клуб (Supabase RPC)', () => 
           role: 'owner',
           display_name: 'Alex',
           joined_at: '2026-12-28T10:00:00Z',
+          is_self: true,
+          caller_role: 'owner',
         },
       ],
+      arm_club_invites_list: [],
     });
     const { container } = render(<ArmClubRosterCard />);
     fireEvent.click(container.querySelector('[data-arm="v3-club-server-refresh"]')!);
@@ -493,8 +501,11 @@ describe('ArmClubRosterCard: серверный клуб (Supabase RPC)', () => 
           role: 'owner',
           display_name: 'Иван',
           joined_at: '2026-12-28T10:00:00Z',
+          is_self: true,
+          caller_role: 'owner',
         },
       ],
+      arm_club_invites_list: [],
       arm_club_leave: 0,
     });
     const { container } = render(<ArmClubRosterCard />);
@@ -526,5 +537,528 @@ describe('ArmClubRosterCard: серверный клуб (Supabase RPC)', () => 
     await waitFor(() => expect(calls.some((c) => c.fn === 'arm_club_accept_invite')).toBe(true));
     const call = calls.find((c) => c.fn === 'arm_club_accept_invite')!;
     expect(call.body).toEqual({ p_code: 'INV-ABC123' });
+  });
+});
+
+describe('ArmClubRosterCard: серверный клуб v2 (caller_role/is_self, инвайты, имя, даты)', () => {
+  const TOKEN = 'tk_' + 'a'.repeat(48);
+
+  function stubCloud() {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://x.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
+    saveLinkedTgToken(TOKEN);
+  }
+
+  it('не-owner (athlete): без owner-кнопок; своя строка — переименование; invites_list не вызывается', async () => {
+    stubCloud();
+    const { calls } = installClubFetch({
+      arm_club_members_list: [
+        {
+          club_id: 'forearm-lab',
+          member_id: 'm-owner',
+          role: 'owner',
+          display_name: 'Иван',
+          joined_at: '2026-12-28T10:00:00',
+          is_self: false,
+          caller_role: 'athlete',
+        },
+        {
+          club_id: 'forearm-lab',
+          member_id: 'm-3',
+          role: 'athlete',
+          display_name: 'Пётр',
+          joined_at: '2026-12-28T10:05:00',
+          is_self: true,
+          caller_role: 'athlete',
+        },
+      ],
+    });
+    const { container } = render(<ArmClubRosterCard />);
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-refresh"]')!);
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-member"]').length).toBe(2));
+    const server = container.querySelector('[data-arm="v3-club-server"]')!;
+    expect(server.querySelector('[data-arm="v3-club-server-invite-create"]')).toBeNull();
+    expect(server.querySelector('[data-arm="v3-club-server-invite-role"]')).toBeNull();
+    expect(server.querySelector('[data-arm="v3-club-server-member-set-role"]')).toBeNull();
+    expect(server.querySelector('[data-arm="v3-club-server-member-remove"]')).toBeNull();
+    expect(server.textContent).not.toContain('Активные приглашения');
+    const selfRow = container.querySelector('[data-arm="v3-club-server-member"][data-member-id="m-3"]') as HTMLElement;
+    const ownerRow = container.querySelector(
+      '[data-arm="v3-club-server-member"][data-member-id="m-owner"]',
+    ) as HTMLElement;
+    expect(selfRow.getAttribute('data-self')).toBe('true');
+    expect(selfRow.querySelector('[data-arm="v3-club-server-rename-open"]')).toBeTruthy();
+    expect(selfRow.querySelector('[data-arm="v3-club-server-member-remove"]')).toBeNull();
+    expect(ownerRow.querySelector('[data-arm="v3-club-server-rename-open"]')).toBeNull();
+    expect(container.querySelector('[data-arm="v3-club-server-leave"]')).toBeTruthy();
+    expect(calls.map((c) => c.fn)).toEqual(['arm_club_members_list']);
+  });
+
+  it('coach: видит активные приглашения, отзывает их и создаёт инвайт только athlete/viewer; роли/удаление — owner', async () => {
+    stubCloud();
+    const { calls } = installClubFetch({
+      arm_club_members_list: [
+        {
+          club_id: 'forearm-lab',
+          member_id: 'm-owner',
+          role: 'owner',
+          display_name: 'Иван',
+          joined_at: '2026-12-28T10:00:00',
+          is_self: false,
+          caller_role: 'coach',
+        },
+        {
+          club_id: 'forearm-lab',
+          member_id: 'm-coach',
+          role: 'coach',
+          display_name: 'Тренер',
+          joined_at: '2026-12-28T10:05:00',
+          is_self: true,
+          caller_role: 'coach',
+        },
+        {
+          club_id: 'forearm-lab',
+          member_id: 'm-athlete',
+          role: 'athlete',
+          display_name: 'Пётр',
+          joined_at: '2026-12-28T10:06:00',
+          is_self: false,
+          caller_role: 'coach',
+        },
+      ],
+      arm_club_invites_list: [
+        {
+          club_id: 'forearm-lab',
+          code: 'ABCDEF123456',
+          role: 'viewer',
+          created_at: '2026-12-28T10:00:00',
+          expires_at: '2027-01-05T12:00:00',
+        },
+      ],
+      arm_club_invite_create: [{ code: 'COACHINV1234', expires_at: '2027-01-06T12:00:00Z' }],
+      arm_club_invite_revoke: true,
+    });
+    const { container } = render(<ArmClubRosterCard />);
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-refresh"]')!);
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-invite-row"]').length).toBe(1));
+    const row = container.querySelector('[data-arm="v3-club-server-invite-row"]') as HTMLElement;
+    expect(row.getAttribute('data-code')).toBe('ABCDEF123456');
+    expect(row.querySelector('[data-arm="v3-club-server-invite-row-code"]')?.textContent).toBe('ABCDEF123456');
+    expect(row.querySelector('[data-arm="v3-club-server-invite-row-role"]')?.textContent).toBe('наблюдатель');
+    expect(row.textContent).toContain('действует до 05.01.2027');
+    // v2 (arm_club_invite_revoke): coach своего клуба может отзывать приглашения.
+    expect(row.querySelector('[data-arm="v3-club-server-invite-row-revoke"]')).toBeTruthy();
+    // v2 (arm_club_invite_create): coach может создавать инвайты только athlete/viewer.
+    expect(container.querySelector('[data-arm="v3-club-server-invite-create"]')).toBeTruthy();
+    expect(container.querySelector('[data-arm="v3-club-server-invite-role"][data-role="coach"]')).toBeNull();
+    const viewerChip = container.querySelector(
+      '[data-arm="v3-club-server-invite-role"][data-role="viewer"]',
+    ) as HTMLButtonElement;
+    expect(viewerChip).toBeTruthy();
+    expect(viewerChip.textContent).toBe('наблюдатель');
+    expect(container.querySelector('[data-arm="v3-club-server-invite-role"][data-role="athlete"]')).toBeTruthy();
+    fireEvent.click(viewerChip);
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-invite-create"]')!);
+    await waitFor(() => expect(calls.some((c) => c.fn === 'arm_club_invite_create')).toBe(true));
+    expect(calls.find((c) => c.fn === 'arm_club_invite_create')!.body).toEqual({
+      p_club_id: 'forearm-lab',
+      p_role: 'viewer',
+      p_ttl_hours: 24,
+    });
+    await waitFor(() =>
+      expect(container.querySelector('[data-arm="v3-club-server"]')?.getAttribute('aria-busy')).toBeNull(),
+    );
+    // Смена роли/удаление участников — только owner (кнопки coach не показываем).
+    expect(container.querySelector('[data-arm="v3-club-server-member-set-role"]')).toBeNull();
+    expect(container.querySelector('[data-arm="v3-club-server-member-remove"]')).toBeNull();
+    // Отзыв активного приглашения по коду доступен coach.
+    const revokeBtn = container.querySelector('[data-arm="v3-club-server-invite-row-revoke"]') as HTMLButtonElement;
+    expect(revokeBtn).toBeTruthy();
+    fireEvent.click(revokeBtn);
+    await waitFor(() => expect(calls.some((c) => c.fn === 'arm_club_invite_revoke')).toBe(true));
+    expect(calls.find((c) => c.fn === 'arm_club_invite_revoke')!.body).toEqual({ p_code: 'ABCDEF123456' });
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-invite-row"]').length).toBe(0));
+  });
+
+  it('owner: активные приглашения с локальной датой, отзыв по коду, невалидная дата — как есть', async () => {
+    stubCloud();
+    const { calls } = installClubFetch({
+      arm_club_members_list: [
+        {
+          club_id: 'forearm-lab',
+          member_id: 'm-owner',
+          role: 'owner',
+          display_name: 'Иван',
+          joined_at: '2026-12-30T12:00:00',
+          is_self: true,
+          caller_role: 'owner',
+        },
+      ],
+      arm_club_invites_list: [
+        {
+          club_id: 'forearm-lab',
+          code: 'ABCDEF123456',
+          role: 'coach',
+          created_at: '2026-12-28T10:00:00',
+          expires_at: '2027-01-05T12:00:00',
+        },
+        {
+          club_id: 'forearm-lab',
+          code: 'ZZZZZZ999999',
+          role: 'athlete',
+          created_at: '2026-12-28T10:00:00',
+          expires_at: 'not-a-date',
+        },
+      ],
+      arm_club_invite_revoke: true,
+    });
+    const { container } = render(<ArmClubRosterCard />);
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-refresh"]')!);
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-invite-row"]').length).toBe(2));
+    const memberRow = container.querySelector('[data-arm="v3-club-server-member"]') as HTMLElement;
+    expect(memberRow.textContent).toContain('с 30.12.2026');
+    const row1 = container.querySelector(
+      '[data-arm="v3-club-server-invite-row"][data-code="ABCDEF123456"]',
+    ) as HTMLElement;
+    expect(row1.textContent).toContain('действует до 05.01.2027');
+    const row2 = container.querySelector(
+      '[data-arm="v3-club-server-invite-row"][data-code="ZZZZZZ999999"]',
+    ) as HTMLElement;
+    expect(row2.textContent).toContain('действует до not-a-date');
+
+    const revokeBtn = row1.querySelector('[data-arm="v3-club-server-invite-row-revoke"]') as HTMLButtonElement;
+    expect(revokeBtn).toBeTruthy();
+    fireEvent.click(revokeBtn);
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-invite-row"]').length).toBe(1));
+    expect(calls.find((c) => c.fn === 'arm_club_invite_revoke')!.body).toEqual({ p_code: 'ABCDEF123456' });
+    expect(container.querySelector('[data-arm="v3-club-server-invite-row"][data-code="ABCDEF123456"]')).toBeNull();
+  });
+
+  it('EN: активные приглашения и даты без кириллицы (YYYY-MM-DD), имя при вступлении EN', async () => {
+    setLocale('en');
+    stubCloud();
+    installClubFetch({
+      arm_club_members_list: [
+        {
+          club_id: 'forearm-lab',
+          member_id: 'm-owner',
+          role: 'owner',
+          display_name: 'Alex',
+          joined_at: '2026-12-30T12:00:00',
+          is_self: true,
+          caller_role: 'owner',
+        },
+      ],
+      arm_club_invites_list: [
+        {
+          club_id: 'forearm-lab',
+          code: 'ABCDEF123456',
+          role: 'coach',
+          created_at: '2026-12-28T10:00:00',
+          expires_at: '2027-01-05T12:00:00',
+        },
+      ],
+    });
+    const { container } = render(<ArmClubRosterCard />);
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-refresh"]')!);
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-invite-row"]').length).toBe(1));
+    const server = container.querySelector('[data-arm="v3-club-server"]')!;
+    expect(server.textContent).toContain('Active invites');
+    expect(server.textContent).toContain('valid until 2027-01-05');
+    expect(server.textContent).not.toMatch(CYRILLIC);
+    expect(container.querySelector('input[aria-label="Your name on join (optional)"]')).toBeTruthy();
+    expect(container.querySelector('[data-arm="v3-club-server-rename-open"]')?.textContent).toBe('Rename');
+  });
+
+  it('принятие приглашения с именем: p_display_name trim/≤40 уходит в RPC', async () => {
+    stubCloud();
+    const { calls } = installClubFetch({
+      arm_club_members_list: [],
+      arm_club_accept_invite: [{ club_id: 'forearm-lab', member_id: 'm-new', role: 'athlete', display_name: 'Новый' }],
+    });
+    const { container } = render(<ArmClubRosterCard />);
+    const codeInput = container.querySelector('input[aria-label="Код приглашения"]') as HTMLInputElement;
+    const nameInput = container.querySelector(
+      'input[aria-label="Имя участника при вступлении (необязательно)"]',
+    ) as HTMLInputElement;
+    expect(nameInput).toBeTruthy();
+    expect(nameInput.maxLength).toBe(40);
+    fireEvent.change(codeInput, { target: { value: ' inv-999 ' } });
+    fireEvent.change(nameInput, { target: { value: '  Новый участник  ' } });
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-accept"]')!);
+    await waitFor(() => expect(calls.some((c) => c.fn === 'arm_club_accept_invite')).toBe(true));
+    expect(calls.find((c) => c.fn === 'arm_club_accept_invite')!.body).toEqual({
+      p_code: 'INV-999',
+      p_display_name: 'Новый участник',
+    });
+    expect(container.querySelector('[data-arm="v3-club-server"]')?.textContent).toContain('Вы вошли в клуб');
+  });
+
+  it('переименование себя: RPC set_display_name, имя в строке обновляется; пустое → локальная ошибка', async () => {
+    stubCloud();
+    const { calls } = installClubFetch({
+      arm_club_members_list: [
+        {
+          club_id: 'forearm-lab',
+          member_id: 'm-owner',
+          role: 'owner',
+          display_name: 'Иван',
+          joined_at: '2026-12-28T10:00:00',
+          is_self: true,
+          caller_role: 'owner',
+        },
+      ],
+      arm_club_invites_list: [],
+      arm_club_set_display_name: true,
+    });
+    const { container } = render(<ArmClubRosterCard />);
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-refresh"]')!);
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-member"]').length).toBe(1));
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-rename-open"]')!);
+    const nameInput = container.querySelector('input[aria-label="Новое имя участника"]') as HTMLInputElement;
+    expect(nameInput).toBeTruthy();
+    expect(nameInput.maxLength).toBe(40);
+    fireEvent.change(nameInput, { target: { value: '  Новое имя  ' } });
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-rename-save"]')!);
+    await waitFor(() => expect(calls.some((c) => c.fn === 'arm_club_set_display_name')).toBe(true));
+    expect(calls.find((c) => c.fn === 'arm_club_set_display_name')!.body).toEqual({ p_display_name: 'Новое имя' });
+    await waitFor(() =>
+      expect(container.querySelector('[data-arm="v3-club-server-member"]')?.textContent).toContain('Новое имя'),
+    );
+    // Пустое имя: локальная валидация, без лишнего RPC.
+    const setCallsBefore = calls.filter((c) => c.fn === 'arm_club_set_display_name').length;
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-rename-open"]')!);
+    const nameInput2 = container.querySelector('input[aria-label="Новое имя участника"]') as HTMLInputElement;
+    fireEvent.change(nameInput2, { target: { value: '   ' } });
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-rename-save"]')!);
+    await waitFor(() =>
+      expect(container.querySelector('[data-arm="v3-club-server"]')?.textContent).toContain(
+        'Имя должно быть от 1 до 40 символов',
+      ),
+    );
+    expect(calls.filter((c) => c.fn === 'arm_club_set_display_name').length).toBe(setCallsBefore);
+  });
+
+  it('старая форма ответа без is_self/caller_role: не падает, owner-кнопок нет, invites_list не вызывается', async () => {
+    stubCloud();
+    const { calls } = installClubFetch({
+      arm_club_members_list: [
+        {
+          club_id: 'forearm-lab',
+          member_id: 'm-owner',
+          role: 'owner',
+          display_name: 'Иван',
+          joined_at: '2026-12-28T10:00:00Z',
+        },
+      ],
+    });
+    const { container } = render(<ArmClubRosterCard />);
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-refresh"]')!);
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-member"]').length).toBe(1));
+    const server = container.querySelector('[data-arm="v3-club-server"]')!;
+    expect(server.querySelector('[data-arm="v3-club-server-invite-create"]')).toBeNull();
+    expect(server.querySelector('[data-arm="v3-club-server-member-set-role"]')).toBeNull();
+    expect(server.querySelector('[data-arm="v3-club-server-member-remove"]')).toBeNull();
+    expect(server.querySelector('[data-arm="v3-club-server-rename-open"]')).toBeNull();
+    expect(server.textContent).not.toContain('Активные приглашения');
+    expect(server.textContent).toContain('Список участников обновлён');
+    expect(calls.map((c) => c.fn)).toEqual(['arm_club_members_list']);
+  });
+
+  it('owner в клубе A и athlete в клубе B: права и инвайты — по роли в клубе строки', async () => {
+    stubCloud();
+    const { calls } = installClubFetch({
+      arm_club_members_list: [
+        {
+          club_id: 'club-a',
+          member_id: 'm-a-owner',
+          role: 'owner',
+          display_name: 'Иван',
+          joined_at: '2026-12-28T10:00:00',
+          is_self: true,
+          caller_role: 'owner',
+        },
+        {
+          club_id: 'club-a',
+          member_id: 'm-a-2',
+          role: 'athlete',
+          display_name: 'Пётр',
+          joined_at: '2026-12-28T10:05:00',
+          is_self: false,
+          caller_role: 'owner',
+        },
+        {
+          club_id: 'club-b',
+          member_id: 'm-b-owner',
+          role: 'owner',
+          display_name: 'Олег',
+          joined_at: '2026-12-28T10:00:00',
+          is_self: false,
+          caller_role: 'athlete',
+        },
+        {
+          club_id: 'club-b',
+          member_id: 'm-b-2',
+          role: 'athlete',
+          display_name: 'Анна',
+          joined_at: '2026-12-28T10:05:00',
+          is_self: false,
+          caller_role: 'athlete',
+        },
+        {
+          club_id: 'club-b',
+          member_id: 'm-b-self',
+          role: 'athlete',
+          display_name: 'Я',
+          joined_at: '2026-12-28T10:10:00',
+          is_self: true,
+          caller_role: 'athlete',
+        },
+      ],
+      arm_club_invites_list: [
+        {
+          club_id: 'club-a',
+          code: 'AAAAAAA11111',
+          role: 'viewer',
+          created_at: '2026-12-28T10:00:00',
+          expires_at: '2027-01-05T12:00:00',
+        },
+        {
+          // Сервер не вернёт инвайт клуба, где вызывающий athlete; UI обязан отфильтровать.
+          club_id: 'club-b',
+          code: 'BBBBBBB22222',
+          role: 'athlete',
+          created_at: '2026-12-28T10:00:00',
+          expires_at: '2027-01-05T12:00:00',
+        },
+      ],
+      arm_club_invite_revoke: true,
+    });
+    const { container } = render(<ArmClubRosterCard />);
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-refresh"]')!);
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-member"]').length).toBe(5));
+
+    // Инвайты: RPC вызван (owner в A), но показаны только приглашения доступного клуба A.
+    expect(calls.filter((c) => c.fn === 'arm_club_invites_list').length).toBe(1);
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-invite-row"]').length).toBe(1));
+    const inviteRow = container.querySelector('[data-arm="v3-club-server-invite-row"]') as HTMLElement;
+    expect(inviteRow.getAttribute('data-club')).toBe('club-a');
+    expect(inviteRow.getAttribute('data-code')).toBe('AAAAAAA11111');
+    expect(inviteRow.querySelector('[data-arm="v3-club-server-invite-row-revoke"]')).toBeTruthy();
+
+    // У каждого клуба своя роль вызывающего (из caller_role строк этого клуба).
+    const groupA = container.querySelector('[data-arm="v3-club-server-club"][data-club="club-a"]') as HTMLElement;
+    const groupB = container.querySelector('[data-arm="v3-club-server-club"][data-club="club-b"]') as HTMLElement;
+    expect(groupA.getAttribute('data-caller-role')).toBe('owner');
+    expect(groupB.getAttribute('data-caller-role')).toBe('athlete');
+
+    // Строки клуба B: owner-действий нет даже у чужой не-self строки (Анна).
+    const bRows = Array.from(groupB.querySelectorAll('[data-arm="v3-club-server-member"]'));
+    expect(bRows.length).toBe(3);
+    for (const r of bRows) {
+      expect(r.querySelector('[data-arm="v3-club-server-member-set-role"]')).toBeNull();
+      expect(r.querySelector('[data-arm="v3-club-server-member-remove"]')).toBeNull();
+    }
+    // Чужая не-self строка клуба A: owner-действия есть.
+    const aRow = container.querySelector(
+      '[data-arm="v3-club-server-member"][data-club="club-a"][data-member-id="m-a-2"]',
+    ) as HTMLElement;
+    expect(aRow.querySelector('[data-arm="v3-club-server-member-set-role"]')).toBeTruthy();
+    expect(aRow.querySelector('[data-arm="v3-club-server-member-remove"]')).toBeTruthy();
+
+    // ID клуба по умолчанию — клуб с правами owner/coach (A), а не просто первый клуб списка.
+    const clubInput = container.querySelector('input[aria-label="ID клуба (латиница, цифры, -_)"]') as HTMLInputElement;
+    expect(clubInput.value).toBe('club-a');
+    expect(container.querySelector('[data-arm="v3-club-server-invite-create"]')).toBeTruthy();
+    // Переключение на клуб B (роль athlete) скрывает создание приглашения.
+    fireEvent.change(clubInput, { target: { value: 'club-b' } });
+    expect(container.querySelector('[data-arm="v3-club-server-invite-create"]')).toBeNull();
+    fireEvent.change(clubInput, { target: { value: 'club-a' } });
+    expect(container.querySelector('[data-arm="v3-club-server-invite-create"]')).toBeTruthy();
+
+    // Отзыв приглашения клуба A доступен owner.
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-invite-row-revoke"]')!);
+    await waitFor(() => expect(calls.some((c) => c.fn === 'arm_club_invite_revoke')).toBe(true));
+    expect(calls.find((c) => c.fn === 'arm_club_invite_revoke')!.body).toEqual({ p_code: 'AAAAAAA11111' });
+  });
+
+  it('только athlete-клубы: arm_club_invites_list не вызывается, owner-кнопок нет', async () => {
+    stubCloud();
+    const { calls } = installClubFetch({
+      arm_club_members_list: [
+        {
+          club_id: 'club-x',
+          member_id: 'm-x-owner',
+          role: 'owner',
+          display_name: 'Олег',
+          joined_at: '2026-12-28T10:00:00',
+          is_self: false,
+          caller_role: 'athlete',
+        },
+        {
+          club_id: 'club-x',
+          member_id: 'm-x-self',
+          role: 'athlete',
+          display_name: 'Я',
+          joined_at: '2026-12-28T10:05:00',
+          is_self: true,
+          caller_role: 'athlete',
+        },
+      ],
+    });
+    const { container } = render(<ArmClubRosterCard />);
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-refresh"]')!);
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-member"]').length).toBe(2));
+    expect(calls.map((c) => c.fn)).toEqual(['arm_club_members_list']);
+    const server = container.querySelector('[data-arm="v3-club-server"]')!;
+    expect(server.querySelector('[data-arm="v3-club-server-invite-create"]')).toBeNull();
+    expect(server.querySelector('[data-arm="v3-club-server-member-set-role"]')).toBeNull();
+    expect(server.querySelector('[data-arm="v3-club-server-member-remove"]')).toBeNull();
+    expect(server.textContent).not.toContain('Активные приглашения');
+  });
+
+  it('ES: роли участников в серверной секции на испанском (не английские)', async () => {
+    stubCloud();
+    setArmLang('es');
+    installClubFetch({
+      arm_club_members_list: [
+        {
+          club_id: 'forearm-lab',
+          member_id: 'm-owner',
+          role: 'owner',
+          display_name: 'Alex',
+          joined_at: '2026-12-28T10:00:00Z',
+          is_self: true,
+          caller_role: 'owner',
+        },
+      ],
+      arm_club_invites_list: [],
+    });
+    const { container } = render(<ArmClubRosterCard />);
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-refresh"]')!);
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-member"]').length).toBe(1));
+    const server = container.querySelector('[data-arm="v3-club-server"]')!;
+    expect(server.querySelector('[data-arm="v3-club-server-member-role"]')?.textContent).toBe('propietario');
+    expect(server.textContent).not.toMatch(CYRILLIC);
+  });
+
+  it('ES: ошибка сервера на испанском получает тон warn (структурно, без regex по RU/EN)', async () => {
+    stubCloud();
+    setArmLang('es');
+    installClubFetch({
+      arm_club_members_list: () => rpcResponse({ message: 'forbidden' }, 403),
+    });
+    const { container } = render(<ArmClubRosterCard />);
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-refresh"]')!);
+    await waitFor(() =>
+      expect(container.querySelector('[data-arm="v3-club-server"]')?.textContent).toContain(
+        'No hay permisos suficientes para esta acción.',
+      ),
+    );
+    const server = container.querySelector('[data-arm="v3-club-server"]')!;
+    expect(server.querySelector('.av2-notice-warn')?.textContent).toContain(
+      'No hay permisos suficientes para esta acción.',
+    );
+    expect(server.textContent).not.toMatch(CYRILLIC);
   });
 });

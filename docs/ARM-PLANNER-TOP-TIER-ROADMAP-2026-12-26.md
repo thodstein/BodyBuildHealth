@@ -407,3 +407,43 @@
   отдельная волна/продуктовое решение; `arm-muscles.glb` без meshopt-сжатия (9.5 МБ, замер FPS/RAM на
   Android — отдельно); у приглашённых пустой `display_name`, перечня активных инвайтов в UI нет
   (гасятся при удалении/выходе); сибил-защита рейтингов ограничена потолком 500/программу.
+
+## Волна 28.12.2026 (вечер) — весь остаток: атлеты за столом, Supabase v2, meshopt, RU/EN/ES, raycast
+
+- **3D-сцена борьбы:** стол и **два полных атлета** из `anatomy_athlete.glb` (35 костей / 107 пучков,
+  корпус/голова/руки/ноги) — `arm-match-athlete.ts`: карта ARM-мышц на пучки полного тела (включая
+  `back_pressure`/`core_anchor` → спина/кор), `armMatchAthleteDrive` (наклон/боковой наклон/скрутка
+  корпуса по прогрессу боя), IK борющейся руки (кисть в захвате, локоть к подушке) и второй руки
+  (упор в стол); подсветка слабых точек + мышц корпуса как работающих; HUD «Корпус в борьбе»;
+  `SkeletonUtils.clone`, `poseArmMatchAthlete`, тест `arm-match-athletes.test.tsx` (8).
+- **Supabase v2 (live):** миграция `20261228_arm_club_server_v2.sql` (bootstrap синхронизирован) —
+  `is_self/caller_role` в `arm_club_members_list`, `arm_club_invites_list`, имя при `accept_invite`
+  и `arm_club_set_display_name`, лимиты оценок 20/час и 100/сутки (`arm_rating_events`), allowlist
+  `program_id`; 73 live-проверки PASS, тестовые строки удалены (0/0/0/0); UI: owner-действия только
+  owner'у (по клубу строки), секция активных приглашений (owner/coach), coach создаёт
+  `athlete/viewer`, локальные даты, RU/EN/ES-ошибки; после ревью — advisory-lock'и
+  member→program в `arm_program_rate`, CHECK `program_id` как `NOT VALID`; миграция пере-применена
+  live, гонка 30 параллельных RPC → ровно 20 accepted / 10 `rate_limited`.
+- **meshopt:** `arm-muscles.glb` 9.48 МБ → **2.39 МБ** (`EXT_meshopt_compression` +
+  `KHR_mesh_quantization`, без потерь мешей/треугольников), `MeshoptDecoder` в `ArmMuscles3D`,
+  тест `arm-muscles-glb.test.ts` (4).
+- **Языки ARM — RU / EN / ES (испанский):** `src/data/arm-i18n.ts` (`ArmLang`, `he_arm_lang_v1`,
+  `armL/armLocalize/armPick/armLDeep`, шаблонные ключи `{0}`, вложенный перевод аргументов, приоритет
+  UI над движком, prototype-safe словарь, шаблоны ≥2 букв + цифровые однобуквенные), словари
+  `src/data/arm-i18n/{en,es}/` (20 партиций × 2: `ui-01…07`, `eng-01…12` — все 192 файла движка ARM,
+  `catalog-01` — 47 имён упражнений + 11 целевых мышц каталога), **EN 10 866 / ES 11 037** уникальных
+  ключей, паритет-тест `arm-i18n-parity.test.ts` (в т.ч. все 167 имён и 51 мышца каталога EN/ES);
+  тумблер `arm-locale-toggle.tsx` (RU/EN/ES); переведены все ARM UI-экраны (кроме 4 файлов чужого
+  WIP — см. остаток), имена упражнений в плане/конструкторе/библиотеке через `armLocalize`,
+  `arm-labels-ru.ts` ES-осведомлён; рендер-тесты EN/ES по группам экранов (8 файлов).
+- **Raycast-клик:** `arm-muscle-pick.ts` + `arm-muscle-pick.test.ts` (5, проверка visible по предкам) —
+  выбор мышцы лучом без WebGL.
+- **Проверки:** движок 203 файла / 2971 тест; UI 136 файлов / 1157 тестов + biomechanics-lab-hub 27;
+  `type-check` EXIT 0; prettier clean (122 файла); guards OK; Vite build EXIT 0 (до доработок ревью;
+  после — бандлинг завершён, шаг PWA-плагина прерван нехваткой RAM); e2e smoke/visual/3d PASS.
+- **Остаток:** 4 ARM-файла с чужим незакоммиченным WIP (`ArmDiagnosticsHub.tsx`,
+  `ArmliftingDiagnosticsHub.tsx`, `arm-hub-panels.tsx`, `arm-hub-tabs1.tsx`) не локализованы —
+  применить после коммита их сессии; не-ARM экраны в ES показывают RU (глобальный `Locale` не
+  расширялся); `meshoptimizer` для сборки GLB берётся из `node_modules` (в `package.json` не заявлен);
+  FPS/RAM на физическом Android не измерялись. Подробно — `docs/ARM-TOP-TIER-WAVE-2026-12-28-EVENING.md`
+  (§8 — доработки по независимому ревью: i18n-ядро/каталог, ES-хвосты, клуб по клубам, SQL-locks).

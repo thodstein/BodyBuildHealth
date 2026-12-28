@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useLocale } from '../../../data/interactions-labels';
+import { ARM_ES, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
 import { localIsoDate } from '../../../core/local-date';
 import { armConsentGranted } from '../../../engines/arm/arm-consent';
 import {
@@ -37,6 +37,15 @@ const PAIN_REGION_OPTIONS: Array<{ id: ArmPainRegion; ru: string; en: string }> 
   { id: 'shoulder', ru: 'Плечо', en: 'Shoulder' },
 ];
 
+/** Пары «RU-строка движка → EN»: ES берёт точный ключ словаря, без рискованного шаблонного матчинга. */
+function pickEngine(locale: ArmLang, ru: string, en: string): string {
+  if (locale === 'ru') return ru;
+  if (locale === 'en') return en;
+  const direct = ARM_ES[ru];
+  if (direct != null) return direct;
+  return ARM_ES[ru.replace(/\s+/g, ' ').trim()] ?? en;
+}
+
 /** EN-текст строк тренда `armCheckinTrend` (RU-строки приходят из движка; RU-дефолт не меняется). */
 function checkinTrendNoteEn(note: string): string {
   if (note === 'Чек-инов нет — сохраните первую неделю.') return 'No check-ins yet — save the first week.';
@@ -71,8 +80,10 @@ function checkinTrendNoteEn(note: string): string {
  * стоп к врачу). Без raw hex и запрещённых APK API; это не диагноз.
  */
 export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onToast?: (msg: string) => void }) {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
+  const decisionLabel = (a: ArmPainDecision['action']) =>
+    pickEngine(locale, armPainDecisionLabel(a, 'ru'), armPainDecisionLabel(a, 'en'));
   const week = Math.max(1, Number(props.week) || 1);
   const [energy, setEnergy] = useState(7);
   const [elbowPain, setElbowPain] = useState(0);
@@ -182,14 +193,16 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
     });
     if (saved.length > 0) {
       setEntries(saved);
+      const redFlagNames = redFlags
+        .map((id) => {
+          const flag = ARM_PAIN_RED_FLAGS.find((f) => f.id === id);
+          return flag ? pickEngine(locale, flag.labelRu, flag.labelEn) : id;
+        })
+        .join(', ');
       const redFlagNote = redFlags.length
         ? t(
-            ` Красные флаги: ${redFlags
-              .map((id) => ARM_PAIN_RED_FLAGS.find((f) => f.id === id)?.labelRu || id)
-              .join(', ')} — стоп-нагрузка и к врачу; это не диагноз.`,
-            ` Red flags: ${redFlags
-              .map((id) => ARM_PAIN_RED_FLAGS.find((f) => f.id === id)?.labelEn || id)
-              .join(', ')} — stop loading and see a doctor; not a diagnosis.`,
+            ` Красные флаги: ${redFlagNames} — стоп-нагрузка и к врачу; это не диагноз.`,
+            ` Red flags: ${redFlagNames} — stop loading and see a doctor; not a diagnosis.`,
           )
         : '';
       const m = t(
@@ -233,7 +246,7 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
     });
     if (saved.length > 0) {
       setDecisions(saved);
-      const label = armPainDecisionLabel(action, locale);
+      const label = decisionLabel(action);
       const m =
         evaluation.action === 'stop_and_doctor' && action === 'decline'
           ? t(
@@ -293,7 +306,7 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
           <div className="av2-summary-title">{t('Тренд по чек-инам', 'Check-in trend')}</div>
           {trend.notes.map((n, i) => (
             <div key={i} className="av2-hint">
-              {locale === 'en' ? checkinTrendNoteEn(n) : n}
+              {pickEngine(locale, n, checkinTrendNoteEn(n))}
             </div>
           ))}
         </div>
@@ -374,10 +387,10 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
                 type="button"
                 className="av2-chip"
                 aria-pressed={redFlags.includes(flag.id)}
-                title={t(flag.actionRu, flag.actionEn)}
+                title={pickEngine(locale, flag.actionRu, flag.actionEn)}
                 onClick={() => toggleRedFlag(flag.id)}
               >
-                {t(flag.labelRu, flag.labelEn)}
+                {pickEngine(locale, flag.labelRu, flag.labelEn)}
               </button>
             ))}
           </div>
@@ -433,7 +446,7 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
               }
             >
               <div className="av2-row av2-row-between">
-                <strong data-arm="pain-title">{t(evaluation.titleRu, evaluation.titleEn)}</strong>
+                <strong data-arm="pain-title">{pickEngine(locale, evaluation.titleRu, evaluation.titleEn)}</strong>
                 {evaluation.required ? (
                   <ArmBadge tone={evaluation.severity === 'stop' ? 'danger' : 'warn'}>
                     {t('Нужно решение', 'Decision needed')}
@@ -441,12 +454,12 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
                 ) : null}
               </div>
               <p className="av2-sub" style={{ marginTop: 6 }}>
-                {t(evaluation.bodyRu, evaluation.bodyEn)}
+                {pickEngine(locale, evaluation.bodyRu, evaluation.bodyEn)}
               </p>
               <ul className="av2-list" data-arm="pain-why">
                 {evaluation.whyLinesRu.map((line, i) => (
                   <li key={i} className="av2-hint">
-                    {locale === 'en' ? evaluation.whyLinesEn[i] || line : line}
+                    {pickEngine(locale, line, evaluation.whyLinesEn[i] || line)}
                   </li>
                 ))}
               </ul>
@@ -456,7 +469,7 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
                     {t('Ваш выбор: ', 'Your choice: ')}
                     {evaluation.action === 'stop_and_doctor' && weekDecision.action === 'decline'
                       ? t('Понятно, к врачу (сохранено)', 'Understood, see a doctor (saved)')
-                      : `${armPainDecisionLabel(weekDecision.action, locale)} (${t('сохранено', 'saved')})`}
+                      : `${decisionLabel(weekDecision.action)} (${t('сохранено', 'saved')})`}
                   </span>
                 </div>
               ) : null}
@@ -475,7 +488,7 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
                       }
                       onClick={() => decide(opt.id)}
                     >
-                      {t(opt.labelRu, opt.labelEn)}
+                      {pickEngine(locale, opt.labelRu, opt.labelEn)}
                     </button>
                   ))}
                 </div>
@@ -485,13 +498,14 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
                 <ul className="av2-list">
                   {ARM_PAIN_CLOSED_LOOP_SOURCES.map((s) => (
                     <li key={s.id} className="av2-hint">
-                      <strong>{locale === 'en' ? s.citationEn || s.citation : s.citation}</strong> —{' '}
-                      {locale === 'en' ? s.noteEn : s.note}
+                      <strong>{pickEngine(locale, s.citation, s.citationEn || s.citation)}</strong> —{' '}
+                      {pickEngine(locale, s.note, s.noteEn)}
                     </li>
                   ))}
                 </ul>
                 <p className="av2-hint" style={{ marginBottom: 0 }}>
-                  {t(
+                  {pickEngine(
+                    locale,
                     ARM_PAIN_CLOSED_LOOP_DISCLAIMER,
                     'Not a diagnosis or treatment: with persistent pain for 2–3 weeks or red flags, stop loading and see a doctor.',
                   )}
@@ -504,25 +518,32 @@ export function ArmCheckinCard(props: { week?: number; onSaved?: () => void; onT
           <div data-arm="checkin-history">
             <span className="av2-label">{t('Последние чек-ины', 'Recent check-ins')}</span>
             <div className="av2-stack" style={{ marginTop: 4 }}>
-              {entries.slice(0, 5).map((c) => (
-                <div key={c.id} className="av2-row av2-row-between" data-arm="checkin-row">
-                  <span className="av2-hint">
-                    {t('Нед', 'Wk')} {c.week} · {c.dateIso || '—'} · {t('энергия', 'energy')}{' '}
-                    {typeof c.energy010 === 'number' ? c.energy010 : '—'}/10 · {t('боль локтя', 'elbow pain')}{' '}
-                    {typeof c.elbowPain010 === 'number' ? c.elbowPain010 : '—'}/10
-                    {typeof c.sleepHours === 'number' ? ` · ${t('сон', 'sleep')} ${c.sleepHours} ${t('ч', 'h')}` : ''}
-                    {typeof c.weightKg === 'number' ? ` · ${t('вес', 'weight')} ${c.weightKg} ${t('кг', 'kg')}` : ''}
-                  </span>
-                  <button
-                    type="button"
-                    className="av2-btn av2-btn-ghost"
-                    aria-label={`${t('Удалить чек-ин недели', 'Delete check-in for week')} ${c.week}`}
-                    onClick={() => remove(c.id)}
-                  >
-                    {t('Удалить', 'Delete')}
-                  </button>
-                </div>
-              ))}
+              {entries.slice(0, 5).map((c) => {
+                const deleteLabel = t('Удалить чек-ин недели', 'Delete check-in for week');
+                const sleepWord = t('сон', 'sleep');
+                const hourWord = t('ч', 'h');
+                const weightWord = t('вес', 'weight');
+                const kgWord = t('кг', 'kg');
+                return (
+                  <div key={c.id} className="av2-row av2-row-between" data-arm="checkin-row">
+                    <span className="av2-hint">
+                      {t('Нед', 'Wk')} {c.week} · {c.dateIso || '—'} · {t('энергия', 'energy')}{' '}
+                      {typeof c.energy010 === 'number' ? c.energy010 : '—'}/10 · {t('боль локтя', 'elbow pain')}{' '}
+                      {typeof c.elbowPain010 === 'number' ? c.elbowPain010 : '—'}/10
+                      {typeof c.sleepHours === 'number' ? ` · ${sleepWord} ${c.sleepHours} ${hourWord}` : ''}
+                      {typeof c.weightKg === 'number' ? ` · ${weightWord} ${c.weightKg} ${kgWord}` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      className="av2-btn av2-btn-ghost"
+                      aria-label={`${deleteLabel} ${c.week}`}
+                      onClick={() => remove(c.id)}
+                    >
+                      {t('Удалить', 'Delete')}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
         ) : null}

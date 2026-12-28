@@ -7,7 +7,7 @@
  * Кнопка «Применить» вызывает onApply(technique) — планировщик ставит технику в форму.
  */
 import { useMemo } from 'react';
-import { useLocale } from '../../../data/interactions-labels';
+import { ARM_ES, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
 import {
   armTechniqueRecommendationApplyLabel,
   recommendArmTechnique,
@@ -44,10 +44,19 @@ const CONFIDENCE_EN: Record<ArmTechniqueAdvisorConfidence, string> = {
   high: 'high confidence',
 };
 
+/** Пары «RU-строка движка → EN»: ES берёт точный ключ словаря, без рискованного шаблонного матчинга. */
+function pickEngine(locale: ArmLang, ru: string, en: string): string {
+  if (locale === 'ru') return ru;
+  if (locale === 'en') return en;
+  const direct = ARM_ES[ru];
+  if (direct != null) return direct;
+  return ARM_ES[ru.replace(/\s+/g, ' ').trim()] ?? en;
+}
+
 export function ArmTechniqueAdvisorCard(props: ArmTechniqueAdvisorCardProps) {
-  const locale = useLocale();
-  const en = locale === 'en';
-  const t = (ru: string, enText: string) => (en ? enText : ru);
+  const locale = useArmLang();
+  const en = locale !== 'ru';
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
 
   const rec = useMemo(
     () =>
@@ -71,7 +80,7 @@ export function ArmTechniqueAdvisorCard(props: ArmTechniqueAdvisorCardProps) {
 
   const selected = String(props.currentTechnique || '').toLowerCase();
   const alreadyApplied = !!rec.recommended && selected === rec.recommended;
-  const confidenceLabel = en ? CONFIDENCE_EN[rec.confidence] : CONFIDENCE_RU[rec.confidence];
+  const confidenceLabel = armPick(locale, CONFIDENCE_RU[rec.confidence], CONFIDENCE_EN[rec.confidence]);
   const tone = rec.confidence === 'low' ? 'muted' : rec.confidence === 'medium' ? 'info' : 'ok';
 
   return (
@@ -88,7 +97,7 @@ export function ArmTechniqueAdvisorCard(props: ArmTechniqueAdvisorCardProps) {
         <ArmBadge tone={tone}>{confidenceLabel}</ArmBadge>
       </div>
       <p className="av2-sub" data-arm="technique-advisor-summary" style={{ marginTop: 4 }}>
-        {en ? rec.summaryEn : rec.summaryRu}
+        {pickEngine(locale, rec.summaryRu, rec.summaryEn)}
       </p>
       {rec.recommended && props.onApply ? (
         <div className="av2-row" style={{ marginBottom: 6 }}>
@@ -109,8 +118,8 @@ export function ArmTechniqueAdvisorCard(props: ArmTechniqueAdvisorCardProps) {
         {rec.entries.map((e) => {
           const isRec = rec.recommended === e.technique;
           const isCur = selected === e.technique;
-          const reasons = en ? e.reasonsEn : e.reasonsRu;
-          const cautions = en ? e.cautionsEn : e.cautionsRu;
+          const reasons = armPick(locale, e.reasonsRu, e.reasonsEn);
+          const cautions = armPick(locale, e.cautionsRu, e.cautionsEn);
           return (
             <div
               key={e.technique}
@@ -121,7 +130,7 @@ export function ArmTechniqueAdvisorCard(props: ArmTechniqueAdvisorCardProps) {
             >
               <div className="av2-row av2-row-between">
                 <strong>
-                  {en ? e.labelEn : e.labelRu}
+                  {pickEngine(locale, e.labelRu, e.labelEn)}
                   {isCur ? ` · ${t('текущая', 'current')}` : ''}
                 </strong>
                 <span className="av2-row" style={{ gap: 6 }}>
@@ -152,7 +161,7 @@ export function ArmTechniqueAdvisorCard(props: ArmTechniqueAdvisorCardProps) {
         <details style={{ marginTop: 6 }}>
           <summary className="av2-cap">{t('Границы модели', 'Model boundaries')}</summary>
           <p className="av2-hint" style={{ marginBottom: 0 }}>
-            {en ? rec.boundariesEn : rec.boundariesRu}
+            {pickEngine(locale, rec.boundariesRu, rec.boundariesEn)}
           </p>
         </details>
       ) : null}
@@ -177,9 +186,8 @@ export function ArmRuleZonesAndAdvisor(props: {
   /** Только чипы зон, без карточки подсказки. */
   zonesOnly?: boolean;
 }) {
-  const locale = useLocale();
-  const en = locale === 'en';
-  const t = (ru: string, enText: string) => (en ? enText : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const weak = Array.isArray(props.weakPoints) ? props.weakPoints : [];
   const strong = Array.isArray(props.strongPoints) ? props.strongPoints : [];
 
@@ -213,7 +221,7 @@ export function ArmRuleZonesAndAdvisor(props: {
                 data-muscle={m}
                 onClick={() => toggleWeak(m)}
               >
-                {en ? ARM_MUSCLE_EN[m] || ARM_MUSCLE_RU[m] || m : ARM_MUSCLE_RU[m] || m}
+                {pickEngine(locale, ARM_MUSCLE_RU[m] || m, ARM_MUSCLE_EN[m] || ARM_MUSCLE_RU[m] || m)}
               </button>
             );
           })}
@@ -238,7 +246,7 @@ export function ArmRuleZonesAndAdvisor(props: {
                 data-muscle={m}
                 onClick={() => toggleStrong(m)}
               >
-                {en ? ARM_MUSCLE_EN[m] || ARM_MUSCLE_RU[m] || m : ARM_MUSCLE_RU[m] || m}
+                {pickEngine(locale, ARM_MUSCLE_RU[m] || m, ARM_MUSCLE_EN[m] || ARM_MUSCLE_RU[m] || m)}
               </button>
             );
           })}

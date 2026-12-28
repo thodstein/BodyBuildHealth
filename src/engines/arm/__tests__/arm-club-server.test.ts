@@ -1,16 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  ARM_CLUB_DISPLAY_NAME_MAX,
   armClubServerAcceptInvite,
   armClubServerConfigured,
   armClubServerCreate,
   armClubServerInviteCreate,
   armClubServerInviteRevoke,
+  armClubServerInvitesList,
   armClubServerLeave,
   armClubServerMemberRemove,
   armClubServerMemberSetRole,
   armClubServerMembers,
   armClubServerRpc,
+  armClubServerSetDisplayName,
   mapArmClubServerError,
+  normalizeArmClubDisplayName,
+  normalizeArmClubServerInvites,
   normalizeArmClubServerMembers,
   type ArmClubServerErrorCode,
 } from '../arm-club-server.engine';
@@ -136,7 +141,7 @@ describe('arm-club-server: RPC-вызовы, заголовки и тело', ()
     expect(parseBody(calls[0].init)).toEqual({ p_club_id: 'forearm-lab', p_display_name: 'Forearm Lab' });
   });
 
-  it('armClubServerAcceptInvite: тело p_code и нормализация display_name', async () => {
+  it('armClubServerAcceptInvite: тело p_code (без имени) и нормализация display_name', async () => {
     const { calls } = installFetch(
       jsonResponse([{ club_id: 'forearm-lab', member_id: 'm-new', role: 'athlete', display_name: 'Новый атлет' }]),
     );
@@ -146,10 +151,25 @@ describe('arm-club-server: RPC-вызовы, заголовки и тело', ()
       data: { clubId: 'forearm-lab', memberId: 'm-new', role: 'athlete', displayName: 'Новый атлет' },
     });
     expect(calls[0].url).toBe(`${URL_BASE}/rest/v1/rpc/arm_club_accept_invite`);
+    // Старое поведение: без имени p_display_name не отправляется (совместимость со старым сервером).
     expect(parseBody(calls[0].init)).toEqual({ p_code: 'INV-123' });
   });
 
-  it('armClubServerMembers: тело {} и нормализация строк', async () => {
+  it('armClubServerAcceptInvite: необязательное имя (2-й аргумент-строка) → p_display_name trim/≤40', async () => {
+    const { calls } = installFetch(
+      jsonResponse([{ club_id: 'forearm-lab', member_id: 'm-new', role: 'athlete', display_name: 'Новый' }]),
+    );
+    const long = '  ' + 'Я'.repeat(60) + '  ';
+    const res = await armClubServerAcceptInvite('INV-123', long, { token: TOKEN });
+    expect(res.ok).toBe(true);
+    expect(parseBody(calls[0].init)).toEqual({
+      p_code: 'INV-123',
+      p_display_name: 'Я'.repeat(ARM_CLUB_DISPLAY_NAME_MAX),
+    });
+    expect(calls[0].init?.headers).toMatchObject({ 'x-user-token': TOKEN });
+  });
+
+  it('armClubServerMembers: тело {} и нормализация строк v2 (is_self/caller_role)', async () => {
     const { calls } = installFetch(
       jsonResponse([
         {
@@ -158,9 +178,20 @@ describe('arm-club-server: RPC-вызовы, заголовки и тело', ()
           role: 'owner',
           display_name: 'Иван',
           joined_at: '2026-12-28T10:00:00Z',
+          is_self: true,
+          caller_role: 'owner',
+        },
+        {
+          club_id: 'forearm-lab',
+          member_id: 'm-2',
+          role: 'athlete',
+          display_name: 'Пётр',
+          joined_at: '2026-12-28T10:05:00Z',
+          is_self: false,
+          caller_role: 'owner',
         },
         { club_id: 'forearm-lab', member_id: '', role: 'athlete' },
-        { club_id: 'forearm-lab', member_id: 'm-2', role: 'superadmin' },
+        { club_id: 'forearm-lab', member_id: 'm-3', role: 'superadmin' },
       ]),
     );
     const res = await armClubServerMembers({ token: TOKEN });
@@ -173,11 +204,51 @@ describe('arm-club-server: RPC-вызовы, заголовки и тело', ()
           role: 'owner',
           displayName: 'Иван',
           joinedAt: '2026-12-28T10:00:00Z',
+          isSelf: true,
+          callerRole: 'owner',
+        },
+        {
+          clubId: 'forearm-lab',
+          memberId: 'm-2',
+          role: 'athlete',
+          displayName: 'Пётр',
+          joinedAt: '2026-12-28T10:05:00Z',
+          isSelf: false,
+          callerRole: 'owner',
         },
       ],
     });
     expect(calls[0].url).toBe(`${URL_BASE}/rest/v1/rpc/arm_club_members_list`);
     expect(parseBody(calls[0].init)).toEqual({});
+  });
+
+  it('armClubServerMembers: старая форма без v2-полей не падает → isSelf=false, callerRole=null', async () => {
+    installFetch(
+      jsonResponse([
+        {
+          club_id: 'forearm-lab',
+          member_id: 'm-1',
+          role: 'owner',
+          display_name: 'Иван',
+          joined_at: '2026-12-28T10:00:00Z',
+        },
+      ]),
+    );
+    const res = await armClubServerMembers({ token: TOKEN });
+    expect(res).toEqual({
+      ok: true,
+      data: [
+        {
+          clubId: 'forearm-lab',
+          memberId: 'm-1',
+          role: 'owner',
+          displayName: 'Иван',
+          joinedAt: '2026-12-28T10:00:00Z',
+          isSelf: false,
+          callerRole: null,
+        },
+      ],
+    });
   });
 
   it('armClubServerInviteCreate: роль/ttl в теле, ttl по умолчанию 24, ответ code/expires_at', async () => {
@@ -283,9 +354,14 @@ describe('arm-club-server: mapArmClubServerError', () => {
       ['owner role cannot be changed', 'role_forbidden'],
       ['invalid role', 'invalid_role'],
       ['invalid ttl', 'invalid_ttl'],
+      ['invalid_display_name', 'invalid_display_name'],
+      ['INVALID DISPLAY NAME', 'invalid_display_name'],
       ['forbidden', 'forbidden'],
+      ['invalid_program_id', 'invalid_program_id'],
       ['invalid program id', 'invalid_program'],
       ['invalid stars', 'invalid_stars'],
+      ['rate_limited', 'rate_limited'],
+      ['rate limited', 'rate_limited'],
       ['something totally unknown', 'server'],
       ['', 'server'],
     ];
@@ -378,6 +454,8 @@ describe('arm-club-server: normalizeArmClubServerMembers', () => {
       role: 'owner',
       displayName: 'Иван',
       joinedAt: '2026-12-28T10:00:00Z',
+      isSelf: false,
+      callerRole: null,
     });
     expect(out[1]).toEqual({
       clubId: 'c1',
@@ -385,8 +463,157 @@ describe('arm-club-server: normalizeArmClubServerMembers', () => {
       role: 'athlete',
       displayName: 'x'.repeat(80),
       joinedAt: '',
+      isSelf: false,
+      callerRole: null,
     });
     expect(normalizeArmClubServerMembers(null)).toEqual([]);
     expect(normalizeArmClubServerMembers({})).toEqual([]);
+  });
+
+  it('v2-поля: is_self true/строка и caller_role (валидная роль → роль, мусор → null)', () => {
+    const out = normalizeArmClubServerMembers([
+      { club_id: 'c1', member_id: 'm1', role: 'coach', is_self: true, caller_role: 'COACH' },
+      { club_id: 'c1', member_id: 'm2', role: 'athlete', is_self: 'true', caller_role: 'wizard' },
+      { club_id: 'c1', member_id: 'm3', role: 'viewer', is_self: 'nope', caller_role: 42 },
+    ]);
+    expect(out.map((m) => [m.memberId, m.isSelf, m.callerRole])).toEqual([
+      ['m1', true, 'coach'],
+      ['m2', true, null],
+      ['m3', false, null],
+    ]);
+  });
+});
+
+describe('arm-club-server v2: invites_list, set_display_name, display name', () => {
+  it('armClubServerInvitesList: RPC без аргументов, нормализация строк, без токенов', async () => {
+    const { calls } = installFetch(
+      jsonResponse([
+        {
+          club_id: 'forearm-lab',
+          code: 'ABCDEF123456',
+          role: 'athlete',
+          created_at: '2026-12-28T10:00:00Z',
+          expires_at: '2026-12-29T10:00:00Z',
+        },
+        { club_id: 'forearm-lab', code: 'short', role: 'viewer' },
+        { club_id: 'forearm-lab', code: 'ABCDEF999999', role: 'owner' },
+        { club_id: '', code: 'ABCDEF777777', role: 'coach' },
+      ]),
+    );
+    const res = await armClubServerInvitesList({ token: TOKEN });
+    expect(res).toEqual({
+      ok: true,
+      data: [
+        {
+          clubId: 'forearm-lab',
+          code: 'ABCDEF123456',
+          role: 'athlete',
+          createdAt: '2026-12-28T10:00:00Z',
+          expiresAt: '2026-12-29T10:00:00Z',
+        },
+      ],
+    });
+    expect(calls[0].url).toBe(`${URL_BASE}/rest/v1/rpc/arm_club_invites_list`);
+    expect(parseBody(calls[0].init)).toEqual({});
+    expect(calls[0].init?.headers).toMatchObject({ 'x-user-token': TOKEN });
+    // В ответе нет токенов (даже если сервер их прислал — нормализатор их не берёт).
+    expect(JSON.stringify(res.data)).not.toContain('tk_');
+    expect(JSON.stringify(res.data)).not.toContain('created_by_token');
+  });
+
+  it('armClubServerInvitesList: не-массив → bad_response', async () => {
+    installFetch(jsonResponse({ not: 'array' }));
+    expect(await armClubServerInvitesList({ token: TOKEN })).toMatchObject({ ok: false, code: 'bad_response' });
+  });
+
+  it('armClubServerSetDisplayName: пустое/пробельное имя → invalid_display_name без сети', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    expect(await armClubServerSetDisplayName('   ', { token: TOKEN })).toEqual({
+      ok: false,
+      code: 'invalid_display_name',
+    });
+    expect(await armClubServerSetDisplayName('\u0007\u0000', { token: TOKEN })).toEqual({
+      ok: false,
+      code: 'invalid_display_name',
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('armClubServerSetDisplayName: POST p_display_name (trim/≤40), boolean-ответ', async () => {
+    const { calls } = installFetch(jsonResponse(true));
+    const res = await armClubServerSetDisplayName('  ' + 'И'.repeat(50) + '  ', { token: TOKEN });
+    expect(res).toEqual({ ok: true, data: true });
+    expect(calls[0].url).toBe(`${URL_BASE}/rest/v1/rpc/arm_club_set_display_name`);
+    expect(parseBody(calls[0].init)).toEqual({ p_display_name: 'И'.repeat(40) });
+
+    installFetch(jsonResponse(false));
+    expect(await armClubServerSetDisplayName('Иван', { token: TOKEN })).toEqual({ ok: true, data: false });
+
+    installFetch(jsonResponse({ message: 'invalid_display_name' }, 400));
+    expect(await armClubServerSetDisplayName('Иван', { token: TOKEN })).toMatchObject({
+      ok: false,
+      code: 'invalid_display_name',
+    });
+  });
+
+  it('normalizeArmClubDisplayName: trim, без управляющих символов (C0/DEL/C1), ≤40', () => {
+    expect(normalizeArmClubDisplayName('  Иван  ')).toBe('Иван');
+    expect(normalizeArmClubDisplayName('a\u0000b\tc\nd')).toBe('abcd');
+    // C1 \u0080–\u009f — сервер v2 считает их [[:cntrl:]] (invalid_display_name), поэтому
+    // клиент обязан вычищать их локально (иначе локальная проверка пройдёт, а сервер откажет).
+    expect(normalizeArmClubDisplayName('a\u0080b\u0085c\u009fd')).toBe('abcd');
+    expect(normalizeArmClubDisplayName('\u0085\u009b')).toBe('');
+    expect(normalizeArmClubDisplayName('x'.repeat(100))).toBe('x'.repeat(40));
+    expect(normalizeArmClubDisplayName('   ')).toBe('');
+    expect(normalizeArmClubDisplayName(null)).toBe('');
+    expect(normalizeArmClubDisplayName(42)).toBe('');
+  });
+
+  it('arm-club-server v2: create нормализует имя по правилам v2 (trim, ≤40, без C0/DEL/C1)', async () => {
+    const long = '  ' + 'Я'.repeat(60) + '  ';
+    const { calls } = installFetch(jsonResponse([{ club_id: 'forearm-lab', member_id: 'm-owner', role: 'owner' }]));
+    const res = await armClubServerCreate('forearm-lab', long, { token: TOKEN });
+    expect(res.ok).toBe(true);
+    expect(parseBody(calls[0].init)).toEqual({
+      p_club_id: 'forearm-lab',
+      p_display_name: 'Я'.repeat(ARM_CLUB_DISPLAY_NAME_MAX),
+    });
+
+    // Управляющие C1/DEL/C0 не уходят на сервер (v2 ответил бы invalid_display_name).
+    const c1 = installFetch(jsonResponse([{ club_id: 'forearm-lab', member_id: 'm-owner', role: 'owner' }]));
+    await armClubServerCreate('forearm-lab', 'Иван\u0085\u009f\u007f\u0000', { token: TOKEN });
+    const c1Body = parseBody(c1.calls[0].init);
+    expect(c1Body).toEqual({ p_club_id: 'forearm-lab', p_display_name: 'Иван' });
+    expect(JSON.stringify(c1Body)).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
+
+    // Имя только из C1 символов нормализуется в пустое (как «имя не задано»), без управляющих байтов.
+    const onlyC1 = installFetch(jsonResponse([{ club_id: 'forearm-lab', member_id: 'm-owner', role: 'owner' }]));
+    await armClubServerCreate('forearm-lab', '\u0085\u009b', { token: TOKEN });
+    expect(parseBody(onlyC1.calls[0].init)).toEqual({ p_club_id: 'forearm-lab', p_display_name: '' });
+  });
+
+  it('arm-club-server v2: rename отклоняет имя только из C1-символов локально, без сети', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    expect(await armClubServerSetDisplayName('\u0085\u009b', { token: TOKEN })).toEqual({
+      ok: false,
+      code: 'invalid_display_name',
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('normalizeArmClubServerInvites: null/мусор → пусто', () => {
+    expect(normalizeArmClubServerInvites(null)).toEqual([]);
+    expect(normalizeArmClubServerInvites({})).toEqual([]);
+    expect(normalizeArmClubServerInvites([null, 'x', [], { club_id: 'c1' }])).toEqual([]);
+  });
+
+  it('armClubServerAcceptInvite: 2-й аргумент opts остаётся совместимым (токен берётся из opts)', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse([{ club_id: 'c', member_id: 'm', role: 'athlete', display_name: '' }]),
+    ) as unknown as typeof fetch;
+    const res = await armClubServerAcceptInvite('INV-123', { token: TOKEN, fetchImpl });
+    expect(res.ok).toBe(true);
   });
 });

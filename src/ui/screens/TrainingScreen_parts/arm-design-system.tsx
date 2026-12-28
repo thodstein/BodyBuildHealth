@@ -13,6 +13,7 @@ import { isNativeApp } from '../../../core/app-platform';
 import { ensureArmApkStyles } from './arm-apk-loader';
 import { haptics } from '../../../core/native-bridge';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
+import { armL, useArmLang } from '../../../data/arm-i18n';
 
 function buzz(): void {
   try {
@@ -96,8 +97,9 @@ export function AdSteps({
   numbered?: boolean;
   label?: string;
 }) {
+  useArmLang();
   return (
-    <div className="ad-steps" data-arm={hook} aria-label={label ?? (numbered ? 'Шаги' : 'Вкладки')}>
+    <div className="ad-steps" data-arm={hook} aria-label={label ?? (numbered ? armL('Шаги') : armL('Вкладки'))}>
       {steps.map((s, i) => (
         <button
           key={s.id}
@@ -256,6 +258,7 @@ export function AdSheetSelect({
   onChange: (v: string) => void;
   hook?: string;
 }) {
+  useArmLang();
   const [open, setOpen] = React.useState(false);
   const cur = options.find((o) => o.id === value);
   const titleId = React.useId();
@@ -469,7 +472,7 @@ export function AdSheetSelect({
                       cursor: 'pointer',
                     }}
                   >
-                    Готово
+                    {armL('Готово')}
                   </button>
                 </div>
               </div>

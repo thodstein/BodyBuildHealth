@@ -3,10 +3,10 @@
  *
  * Сон, энергодиступность/REDs, состав тела, белок и риски плеча в армрестлинге:
  * только проверенные источники (PMID/DOI) и честные границы. Приложение не
- * назначает калории/граммы/добавки и не ставит диагноз. RU/EN через useLocale.
+ * назначает калории/граммы/добавки и не ставит диагноз. RU/EN/ES через ARM-язык.
  */
 import { useMemo, useState } from 'react';
-import { useLocale } from '../../../data/interactions-labels';
+import { ARM_ES, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
 import {
   ARM_RECOVERY_DISCLAIMER,
   ARM_RECOVERY_DISCLAIMER_EN,
@@ -24,10 +24,18 @@ import { ArmBadge } from './arm-ui-states';
 
 const SOURCE_BY_ID = new Map<string, ArmRecoverySource>(ARM_RECOVERY_SOURCES.map((s) => [s.id, s]));
 
+/** Пары «RU-строка движка → EN»: ES берёт точный ключ словаря, без рискованного шаблонного матчинга. */
+function pickEngine(locale: ArmLang, ru: string, en: string): string {
+  if (locale === 'ru') return ru;
+  if (locale === 'en') return en;
+  const direct = ARM_ES[ru];
+  if (direct != null) return direct;
+  return ARM_ES[ru.replace(/\s+/g, ' ').trim()] ?? en;
+}
+
 export function ArmRecoveryEvidencePanel() {
-  const locale = useLocale();
-  const en = locale === 'en';
-  const t = (ru: string, enText: string) => (en ? enText : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<ArmRecoveryTopicId | null>('sleep');
   const hits = useMemo(() => searchArmRecovery(q), [q]);
@@ -70,8 +78,12 @@ export function ArmRecoveryEvidencePanel() {
           {topics.map((topic) => {
             const expanded = openId === topic.id;
             const sources = armRecoverySourcesFor(topic.id);
-            const levelLabel = en ? ARM_RECOVERY_LEVEL_EN[topic.level] : ARM_RECOVERY_LEVEL_RU[topic.level];
-            const actions = en ? topic.actionsEn : topic.actions;
+            const levelLabel = pickEngine(
+              locale,
+              ARM_RECOVERY_LEVEL_RU[topic.level],
+              ARM_RECOVERY_LEVEL_EN[topic.level],
+            );
+            const actions = locale === 'ru' ? topic.actions : topic.actionsEn;
             return (
               <div key={topic.id} className="av2-card av2-card-tight" data-arm="recovery-topic" data-topic={topic.id}>
                 <button
@@ -80,7 +92,7 @@ export function ArmRecoveryEvidencePanel() {
                   aria-expanded={expanded}
                   onClick={() => setOpenId(expanded ? null : topic.id)}
                 >
-                  <span className="av2-accordion-title">{en ? topic.titleEn : topic.title}</span>
+                  <span className="av2-accordion-title">{pickEngine(locale, topic.title, topic.titleEn)}</span>
                   <span className="av2-row" style={{ gap: 6 }}>
                     <ArmBadge tone={topic.level === 'observational' ? 'warn' : 'info'}>{levelLabel}</ArmBadge>
                     <span aria-hidden="true">{expanded ? '▾' : '▸'}</span>
@@ -88,7 +100,7 @@ export function ArmRecoveryEvidencePanel() {
                 </button>
                 {expanded ? (
                   <div className="av2-principle-body">
-                    <p>{en ? topic.summaryEn : topic.summary}</p>
+                    <p>{pickEngine(locale, topic.summary, topic.summaryEn)}</p>
                     <ul className="av2-list">
                       {actions.map((line, i) => (
                         <li key={i}>{line}</li>
@@ -100,10 +112,11 @@ export function ArmRecoveryEvidencePanel() {
                     <ul className="av2-list">
                       {sources.map((s) => (
                         <li key={s.id} className="av2-hint" data-arm="recovery-topic-source" data-source={s.id}>
-                          <strong>{en ? s.labelEn : s.label}</strong> — {en ? s.valueEn : s.value}
+                          <strong>{pickEngine(locale, s.label, s.labelEn)}</strong> —{' '}
+                          {pickEngine(locale, s.value, s.valueEn)}
                           <br />
                           <span className="av2-cap">
-                            {en ? s.citationEn : s.citation}. {en ? s.noteEn : s.note}
+                            {pickEngine(locale, s.citation, s.citationEn)}. {pickEngine(locale, s.note, s.noteEn)}
                           </span>
                         </li>
                       ))}
@@ -111,7 +124,7 @@ export function ArmRecoveryEvidencePanel() {
                   </div>
                 ) : (
                   <p className="av2-sub" style={{ marginTop: 4 }}>
-                    {en ? topic.summaryEn : topic.summary}
+                    {pickEngine(locale, topic.summary, topic.summaryEn)}
                   </p>
                 )}
               </div>
@@ -128,12 +141,12 @@ export function ArmRecoveryEvidencePanel() {
           {matchedSources.map((s) => (
             <details key={s.id} className="av2-card av2-card-tight" data-arm="recovery-source" data-source={s.id}>
               <summary className="av2-term-summary">
-                <strong>{en ? s.labelEn : s.label}</strong>
-                <span className="av2-cap">{en ? s.citationEn : s.citation}</span>
+                <strong>{pickEngine(locale, s.label, s.labelEn)}</strong>
+                <span className="av2-cap">{pickEngine(locale, s.citation, s.citationEn)}</span>
               </summary>
-              <p style={{ margin: '8px 0 4px' }}>{en ? s.valueEn : s.value}</p>
+              <p style={{ margin: '8px 0 4px' }}>{pickEngine(locale, s.value, s.valueEn)}</p>
               <p className="av2-cap" style={{ marginBottom: 0 }}>
-                {en ? s.noteEn : s.note}
+                {pickEngine(locale, s.note, s.noteEn)}
               </p>
             </details>
           ))}
@@ -141,7 +154,7 @@ export function ArmRecoveryEvidencePanel() {
       ) : null}
 
       <div className="av2-notice av2-notice-warn" role="note" data-arm="recovery-disclaimer" style={{ marginTop: 10 }}>
-        {t(ARM_RECOVERY_DISCLAIMER, ARM_RECOVERY_DISCLAIMER_EN)}
+        {pickEngine(locale, ARM_RECOVERY_DISCLAIMER, ARM_RECOVERY_DISCLAIMER_EN)}
       </div>
     </div>
   );

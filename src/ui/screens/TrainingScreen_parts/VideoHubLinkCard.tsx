@@ -14,6 +14,7 @@ import {
   type VideoHubSport,
   type VideoHubSyncedResult,
 } from '../../../engines/cv/video-hub-bridge';
+import { armLocalize, useArmLang } from '../../../data/arm-i18n';
 
 export interface VideoHubLinkCardProps {
   sport: VideoHubSport;
@@ -29,23 +30,24 @@ export interface VideoHubLinkCardProps {
   ctaLabel?: string;
 }
 
-function formatResultBrief(r: VideoHubSyncedResult | null): string | null {
+function formatResultBrief(r: VideoHubSyncedResult | null, loc: (ru: string, en: string) => string): string | null {
   if (!r || !r.measured) return null;
   const parts: string[] = [];
   if (r.score != null) parts.push(`${r.score}/100${r.grade ? ` ${r.grade}` : ''}`);
-  if (r.barVelocity != null) parts.push(`vmax ${r.barVelocity.toFixed(2)} м/с`);
-  if (r.barXLoopCm != null) parts.push(`xLoop ${r.barXLoopCm} см`);
-  if (r.romCm != null) parts.push(`ROM ${r.romCm} см`);
-  if (r.kneeMinDeg != null) parts.push(`колено ${r.kneeMinDeg}°`);
-  if (r.elbowAvgDeg != null && r.elbowAvgDeg > 0) parts.push(`локти ${r.elbowAvgDeg}°`);
-  if (r.maxBarTiltDeg != null && r.maxBarTiltDeg >= 3) parts.push(`перекос ${r.maxBarTiltDeg.toFixed(1)}°`);
+  if (r.barVelocity != null) parts.push(`vmax ${r.barVelocity.toFixed(2)} ${loc('м/с', 'm/s')}`);
+  if (r.barXLoopCm != null) parts.push(`xLoop ${r.barXLoopCm} ${loc('см', 'cm')}`);
+  if (r.romCm != null) parts.push(`ROM ${r.romCm} ${loc('см', 'cm')}`);
+  if (r.kneeMinDeg != null) parts.push(`${loc('колено', 'knee')} ${r.kneeMinDeg}°`);
+  if (r.elbowAvgDeg != null && r.elbowAvgDeg > 0) parts.push(`${loc('локти', 'elbows')} ${r.elbowAvgDeg}°`);
+  if (r.maxBarTiltDeg != null && r.maxBarTiltDeg >= 3)
+    parts.push(`${loc('перекос', 'tilt')} ${r.maxBarTiltDeg.toFixed(1)}°`);
   return parts.length ? parts.join(' · ') : r.note || null;
 }
 
 export const VideoHubLinkCard: React.FC<VideoHubLinkCardProps> = ({
   sport,
-  title = '📹 Видео-лаборатория PRO',
-  subtitle = 'Весь видео-разбор объединён в один инструмент: скелет, углы, траектория, VBT и экспорт',
+  title,
+  subtitle,
   lift,
   view,
   exercise,
@@ -53,8 +55,18 @@ export const VideoHubLinkCard: React.FC<VideoHubLinkCardProps> = ({
   returnLabel,
   latestSummary,
   onSyncResult,
-  ctaLabel = '📹 Открыть в Видео-хабе PRO →',
+  ctaLabel,
 }) => {
+  const locale = useArmLang();
+  const loc = (ru: string, en: string): string => armLocalize(locale, ru, en);
+  const resolvedTitle = title ?? loc('📹 Видео-лаборатория PRO', '📹 Video Lab PRO');
+  const resolvedSubtitle =
+    subtitle ??
+    loc(
+      'Весь видео-разбор объединён в один инструмент: скелет, углы, траектория, VBT и экспорт',
+      'All video analysis is united in one tool: skeleton, angles, trajectory, VBT and export',
+    );
+  const resolvedCta = ctaLabel ?? loc('📹 Открыть в Видео-хабе PRO →', '📹 Open in Video Hub PRO →');
   const [cached, setCached] = useState<VideoHubSyncedResult | null>(() => readLatestVideoHubResult(sport));
 
   useEffect(() => {
@@ -72,7 +84,7 @@ export const VideoHubLinkCard: React.FC<VideoHubLinkCardProps> = ({
     return () => window.removeEventListener(VIDEO_HUB_RESULT_EVENT, onResult);
   }, [onSyncResult, sport]);
 
-  const brief = latestSummary || formatResultBrief(cached);
+  const brief = latestSummary || formatResultBrief(cached, loc);
 
   return (
     <div
@@ -90,9 +102,9 @@ export const VideoHubLinkCard: React.FC<VideoHubLinkCardProps> = ({
         gap: 6,
       }}
     >
-      <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--accent, #38bdf8)' }}>{title}</div>
+      <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--accent, #38bdf8)' }}>{resolvedTitle}</div>
       <div style={{ fontSize: 11, color: 'var(--text-dim, rgba(248,250,252,0.78))', lineHeight: 1.4 }}>
-        {subtitle}
+        {resolvedSubtitle}
       </div>
       {brief && (
         <div
@@ -106,7 +118,7 @@ export const VideoHubLinkCard: React.FC<VideoHubLinkCardProps> = ({
             background: 'var(--ok-soft, rgba(34,197,94,0.12))',
           }}
         >
-          Последний замер: {brief}
+          {loc('Последний замер', 'Latest measurement')}: {brief}
         </div>
       )}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -137,7 +149,7 @@ export const VideoHubLinkCard: React.FC<VideoHubLinkCardProps> = ({
             cursor: 'pointer',
           }}
         >
-          {ctaLabel}
+          {resolvedCta}
         </button>
         {onSyncResult && cached && (
           <button
@@ -158,7 +170,7 @@ export const VideoHubLinkCard: React.FC<VideoHubLinkCardProps> = ({
               cursor: 'pointer',
             }}
           >
-            ↻ Подтянуть замер
+            {loc('↻ Подтянуть замер', '↻ Pull latest measurement')}
           </button>
         )}
       </div>

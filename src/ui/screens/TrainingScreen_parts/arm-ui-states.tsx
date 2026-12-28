@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef } from 'react';
-import { getLocale, useLocale } from '../../../data/interactions-labels';
 import './arm-design.css';
 import './arm-design-v2.css';
+import { armL, armPick, subscribeArmLang, useArmLang } from '../../../data/arm-i18n';
 
 /** Прокрутить внешний контейнер приложения (не только window) к началу ARM-планировщика. */
 export function armScrollTop() {
@@ -72,8 +72,8 @@ export function ArmEmptyState(props: { title: string; text?: string; actionLabel
 }
 
 export function ArmLoading(props: { text?: string }) {
-  const locale = useLocale();
-  const tr = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const tr = (ru: string, en: string) => armPick(locale, ru, en);
   return (
     <div className="av2-card" role="status" aria-live="polite" data-arm="v2-loading">
       <div className="av2-row">
@@ -88,8 +88,8 @@ export function ArmLoading(props: { text?: string }) {
 }
 
 export function ArmErrorState(props: { message: string; onRetry?: () => void; details?: string }) {
-  const locale = useLocale();
-  const tr = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const tr = (ru: string, en: string) => armPick(locale, ru, en);
   return (
     <div className="av2-card" role="alert" data-arm="v2-error">
       <h3 className="av2-card-title">{tr('Не удалось выполнить действие', 'Could not complete the action')}</h3>
@@ -112,8 +112,8 @@ export function ArmErrorState(props: { message: string; onRetry?: () => void; de
 }
 
 export function ArmOfflinePill() {
-  const locale = useLocale();
-  const tr = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const tr = (ru: string, en: string) => armPick(locale, ru, en);
   return (
     <span
       className="av2-badge av2-badge-info"
@@ -129,8 +129,8 @@ export function ArmModeSwitch(props: {
   value: 'fast' | 'standard' | 'pro';
   onChange: (m: 'fast' | 'standard' | 'pro') => void;
 }) {
-  const locale = useLocale();
-  const tr = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const tr = (ru: string, en: string) => armPick(locale, ru, en);
   const modes: Array<{ id: 'fast' | 'standard' | 'pro'; label: string; hint: string }> = [
     { id: 'fast', label: tr('Быстрый', 'Fast'), hint: tr('6–10 ответов, план сразу', '6–10 answers, plan right away') },
     {
@@ -181,13 +181,20 @@ export class ArmErrorBoundary extends React.Component<
   componentDidCatch() {
     /* не роняем всё окно приложения */
   }
+  private unsubLang: (() => void) | null = null;
+  componentDidMount() {
+    this.unsubLang = subscribeArmLang(() => this.forceUpdate());
+  }
+  componentWillUnmount() {
+    this.unsubLang?.();
+    this.unsubLang = null;
+  }
   render() {
-    const en = getLocale() === 'en';
     if (this.state.error) {
       return (
         <div className="arm-v2 train-arm ath-scope">
           <div className="av2-card" role="alert">
-            <h2 className="av2-title">{en ? 'ARM planner: interface error' : 'ARM-планировщик: ошибка интерфейса'}</h2>
+            <h2 className="av2-title">{armL('ARM-планировщик: ошибка интерфейса', 'ARM planner: interface error')}</h2>
             <p className="av2-sub">{String(this.state.error?.message || this.state.error)}</p>
             <div className="av2-actions">
               <button
@@ -198,7 +205,7 @@ export class ArmErrorBoundary extends React.Component<
                   this.props.onReset?.();
                 }}
               >
-                {en ? 'Restart screen' : 'Перезапустить экран'}
+                {armL('Перезапустить экран', 'Restart screen')}
               </button>
             </div>
           </div>
@@ -222,8 +229,8 @@ export function ArmSheet(props: {
   const prevFocus = useRef<Element | null>(null);
   const onCloseRef = useRef(props.onClose);
   onCloseRef.current = props.onClose;
-  const locale = useLocale();
-  const tr = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const tr = (ru: string, en: string) => armPick(locale, ru, en);
   const titleId = useId();
   useEffect(() => {
     if (!props.open) return;

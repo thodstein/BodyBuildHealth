@@ -7,6 +7,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { setLocale } from '../../../../data/interactions-labels';
+import { clearArmLang, setArmLang } from '../../../../data/arm-i18n';
 import { ARM_READY_PROGRAMS } from '../../../../engines/arm/arm-ready-programs';
 
 const mocks = vi.hoisted(() => ({
@@ -53,6 +54,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  clearArmLang();
   setLocale('ru');
 });
 
@@ -110,6 +112,18 @@ describe('ArmProgramRatingBlock: представление', () => {
     expect(container.textContent).toContain('No ratings yet');
     expect(container.querySelector('[data-arm="prog-rating-error"]')?.textContent).toContain('No connection');
     expect(container.textContent).not.toMatch(CYRILLIC);
+  });
+
+  it('ES: сводка на испанском (valoración/valoraciones), без кириллицы и без английского ratings', () => {
+    setArmLang('es');
+    const { container, rerender } = render(
+      <ArmProgramRatingBlock programId="p_1" avg={4.5} votes={1} myStars={null} />,
+    );
+    expect(container.querySelector('[data-arm="prog-rating-summary"]')?.textContent).toBe('★ 4.5 · 1 valoración');
+    rerender(<ArmProgramRatingBlock programId="p_1" avg={4.5} votes={12} myStars={null} />);
+    expect(container.querySelector('[data-arm="prog-rating-summary"]')?.textContent).toBe('★ 4.5 · 12 valoraciones');
+    expect(container.textContent).not.toMatch(CYRILLIC);
+    expect(container.textContent).not.toMatch(/\bratings?\b/);
   });
 });
 
@@ -181,6 +195,71 @@ describe('ArmProgramLibraryV2: community-оценки', () => {
     expect(firstBlock().querySelector('[data-arm="prog-rate-star"][data-star="4"]')?.getAttribute('aria-pressed')).toBe(
       'false',
     );
+  }, 30000);
+
+  it('RU: rate_limited и invalid_program_id показываются честными сообщениями (без подмены оценки)', async () => {
+    mocks.loadCache.mockReturnValue(emptyArmProgramRatingCache());
+    mocks.configured.mockReturnValue(false);
+
+    mocks.rate.mockResolvedValue({ ok: false, code: 'rate_limited', cache: emptyArmProgramRatingCache() });
+    const first = render(<ArmProgramLibraryV2 />);
+    const firstBlock = () =>
+      first.container.querySelector(`[data-arm="prog-rating"][data-program-id="${FIRST.id}"]`) as HTMLElement;
+    fireEvent.click(firstBlock().querySelector('[data-arm="prog-rate-star"][data-star="5"]')!);
+    await waitFor(() =>
+      expect(firstBlock().querySelector('[data-arm="prog-rating-error"]')?.textContent).toContain(
+        'Слишком много новых оценок',
+      ),
+    );
+    expect(firstBlock().textContent).toContain('Пока нет оценок');
+    expect(firstBlock().querySelector('[data-arm="prog-rate-star"][data-star="5"]')?.getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    first.unmount();
+
+    mocks.rate.mockResolvedValue({ ok: false, code: 'invalid_program_id', cache: emptyArmProgramRatingCache() });
+    const second = render(<ArmProgramLibraryV2 />);
+    const secondBlock = second.container.querySelector(
+      `[data-arm="prog-rating"][data-program-id="${FIRST.id}"]`,
+    ) as HTMLElement;
+    fireEvent.click(secondBlock.querySelector('[data-arm="prog-rate-star"][data-star="4"]')!);
+    await waitFor(() =>
+      expect(secondBlock.querySelector('[data-arm="prog-rating-error"]')?.textContent).toContain(
+        'Некорректный ID программы.',
+      ),
+    );
+  }, 30000);
+
+  it('EN: rate_limited и invalid_program_id без кириллицы', async () => {
+    act(() => setLocale('en'));
+    mocks.loadCache.mockReturnValue(emptyArmProgramRatingCache());
+    mocks.configured.mockReturnValue(false);
+    mocks.rate.mockResolvedValue({ ok: false, code: 'rate_limited', cache: emptyArmProgramRatingCache() });
+    const { container, unmount } = render(<ArmProgramLibraryV2 />);
+    const firstBlock = container.querySelector(
+      `[data-arm="prog-rating"][data-program-id="${FIRST.id}"]`,
+    ) as HTMLElement;
+    fireEvent.click(firstBlock.querySelector('[data-arm="prog-rate-star"][data-star="5"]')!);
+    await waitFor(() =>
+      expect(firstBlock.querySelector('[data-arm="prog-rating-error"]')?.textContent).toContain('Too many new ratings'),
+    );
+    expect(firstBlock.querySelector('[data-arm="prog-rating-error"]')?.textContent || '').not.toMatch(CYRILLIC);
+    unmount();
+
+    mocks.rate.mockResolvedValue({
+      ok: false,
+      code: 'invalid_program_id',
+      cache: emptyArmProgramRatingCache(),
+    });
+    const second = render(<ArmProgramLibraryV2 />);
+    const secondBlock = second.container.querySelector(
+      `[data-arm="prog-rating"][data-program-id="${FIRST.id}"]`,
+    ) as HTMLElement;
+    fireEvent.click(secondBlock.querySelector('[data-arm="prog-rate-star"][data-star="3"]')!);
+    await waitFor(() =>
+      expect(secondBlock.querySelector('[data-arm="prog-rating-error"]')?.textContent).toContain('Invalid program ID.'),
+    );
+    expect(secondBlock.querySelector('[data-arm="prog-rating-error"]')?.textContent || '').not.toMatch(CYRILLIC);
   }, 30000);
 
   it('EN: все блоки оценок без кириллицы, aria-label Rate N, ошибка сети EN', async () => {

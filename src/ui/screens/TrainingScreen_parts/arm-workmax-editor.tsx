@@ -4,13 +4,21 @@
  * Пустое поле = значение не задано (движок использует % по RIR/эвристику, без выдуманных весов).
  */
 import React from 'react';
-import { useLocale } from '../../../data/interactions-labels';
+import { ARM_ES, armPick, getArmLang, useArmLang, type ArmLang } from '../../../data/arm-i18n';
 import { ARM_MUSCLES, ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
 import { ruCount } from '../../../engines/ru-plural';
-import { armLocale } from './arm-labels-ru';
 
 const WORKMAX_FORMS = ['значение', 'значения', 'значений'] as const;
 const BENCH_FORMS = ['тест', 'теста', 'тестов'] as const;
+
+/** Точный словарный ES-перевод без шаблонного матчинга (для строк движков). */
+function pickExact(locale: ArmLang, ru: string, en: string): string {
+  if (locale === 'ru') return ru;
+  if (locale === 'en') return en;
+  const direct = ARM_ES[ru];
+  if (direct != null) return direct;
+  return ARM_ES[ru.replace(/\s+/g, ' ').trim()] ?? en;
+}
 
 export const ARM_BENCH_FIELDS: Array<{ id: string; label: string; unit: string; placeholder: string }> = [
   { id: 'rtKg', label: 'Rolling Thunder', unit: 'кг', placeholder: '60' },
@@ -58,19 +66,18 @@ const ARM_MUSCLE_EN: Record<string, string> = {
   core_anchor: 'Core / anchor',
 };
 
-export function armWorkMaxSummary(
-  workMax: Record<string, number> | undefined,
-  locale: 'ru' | 'en' = armLocale(),
-): string {
+export function armWorkMaxSummary(workMax: Record<string, number> | undefined, locale: ArmLang = getArmLang()): string {
   const n = workMax ? Object.values(workMax).filter((v) => Number.isFinite(Number(v)) && Number(v) > 0).length : 0;
-  if (!n) return locale === 'en' ? 'not set — weights by RIR' : 'не задано — веса по RIR';
-  return locale === 'en' ? `${n} ${n === 1 ? 'value' : 'values'}` : ruCount(n, WORKMAX_FORMS);
+  if (!n) return armPick(locale, 'не задано — веса по RIR', 'not set — weights by RIR');
+  if (locale === 'ru') return ruCount(n, WORKMAX_FORMS);
+  return `${n} ${armPick(locale, n === 1 ? 'значение' : 'значений', n === 1 ? 'value' : 'values')}`;
 }
 
-export function armBenchSummary(bench: Record<string, number> | undefined, locale: 'ru' | 'en' = armLocale()): string {
+export function armBenchSummary(bench: Record<string, number> | undefined, locale: ArmLang = getArmLang()): string {
   const n = bench ? Object.values(bench).filter((v) => Number.isFinite(Number(v)) && Number(v) > 0).length : 0;
-  if (!n) return locale === 'en' ? 'not set' : 'не задано';
-  return locale === 'en' ? `${n} ${n === 1 ? 'test' : 'tests'}` : ruCount(n, BENCH_FORMS);
+  if (!n) return armPick(locale, 'не задано', 'not set');
+  if (locale === 'ru') return ruCount(n, BENCH_FORMS);
+  return `${n} ${armPick(locale, n === 1 ? 'тест' : 'тестов', n === 1 ? 'test' : 'tests')}`;
 }
 
 function parseVal(raw: string): number | undefined {
@@ -99,8 +106,8 @@ export function ArmWorkMaxEditor(props: {
   defaultOpen?: boolean;
 }) {
   const { workMax, bench } = props;
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   return (
     <div className="av2-workmax-editor" data-arm="v2-workmax-editor">
       <details open={props.defaultOpen}>
@@ -118,7 +125,7 @@ export function ArmWorkMaxEditor(props: {
         </p>
         <div className="av2-workmax-grid">
           {ARM_MUSCLES.map((m) => {
-            const label = t(ARM_MUSCLE_RU[m] || m, ARM_MUSCLE_EN[m] || ARM_MUSCLE_RU[m] || m);
+            const label = pickExact(locale, ARM_MUSCLE_RU[m] || m, ARM_MUSCLE_EN[m] || ARM_MUSCLE_RU[m] || m);
             return (
               <label key={m} className="av2-field">
                 <span className="av2-label">{label}</span>

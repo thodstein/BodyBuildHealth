@@ -67,7 +67,7 @@ describe('ARM wave 10: source-guard', () => {
     expect(SRC).toContain('armGymProfile(raw)');
     expect(SRC).toContain(": 'full_gym';");
     expect(SRC).toContain('hook="gym-profile"');
-    expect(SRC).toContain('title="🏋️ Зал и поездки"');
+    expect(SRC).toContain("title={armL('🏋️ Зал и поездки')}");
     expect(SRC).toContain('data-arm="gym-fit"');
     expect(SRC).toContain('data-arm="gym-adapt-week"');
     expect(SRC).toContain('data-arm="gym-adapt-notes"');

@@ -13,6 +13,13 @@ import {
 import { ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
 import { ruCount, RU_MUSCLES } from '../../../engines/ru-plural';
 import { AdCard, AdGrid, AdField, AdBtn, AdSec } from './arm-design-system';
+import { armL, useArmLang, type ArmLang } from '../../../data/arm-i18n';
+
+function muscleCount(n: number, locale: ArmLang): string {
+  if (locale === 'ru') return ruCount(n, RU_MUSCLES);
+  if (locale === 'es') return `${n} ${n === 1 ? 'músculo' : 'músculos'}`;
+  return `${n} ${n === 1 ? 'muscle' : 'muscles'}`;
+}
 
 /** Аудит 2026-11: карточка размонтируется при уходе с шага (ArmAutoConstructor — чужая зона),
  *  поэтому ввод переживает ремаунт через localStorage. Чтение и запись — только с согласием
@@ -80,6 +87,7 @@ export function ArmGripCard({
   onApplyWeak?: (weak: string[]) => void;
   onSaveError?: () => void;
 }) {
+  const locale = useArmLang();
   const [vals, setVals] = useState<GripValues>(loadGripValues);
   const { rt, pinch, side, back } = vals;
   const valsRef = useRef(vals);
@@ -135,50 +143,53 @@ export function ArmGripCard({
   return (
     <div className="train-armgrip ath-scope" data-arm="grip-card">
       <AdCard>
-        <div className="ad-sec-t">✊ Хват — диагностика</div>
+        <div className="ad-sec-t">{armL('✊ Хват — диагностика')}</div>
         <p className="ad-muted">
-          Введи максимумы — увидишь слабые зоны хвата. Support (RT) · pinch · crush — объёмы и PRO-гейты подтянутся
-          сами.
+          {armL(
+            'Введи максимумы — увидишь слабые зоны хвата. Support (RT) · pinch · crush — объёмы и PRO-гейты подтянутся сами.',
+          )}
         </p>
         <AdGrid cols="auto-sm">
-          <AdField label="Rolling Thunder (кг)">
+          <AdField label={armL('Rolling Thunder (кг)')}>
             <input value={rt} onChange={setField('rt')} placeholder="60" inputMode="decimal" />
           </AdField>
-          <AdField label="Pinch hold (с)">
+          <AdField label={armL('Pinch hold (с)')}>
             <input value={pinch} onChange={setField('pinch')} placeholder="15" inputMode="decimal" />
           </AdField>
-          <AdField label="Side кг (блок)">
+          <AdField label={armL('Side кг (блок)')}>
             <input value={side} onChange={setField('side')} placeholder="30" inputMode="decimal" />
           </AdField>
-          <AdField label="Back кг (тяга)">
+          <AdField label={armL('Back кг (тяга)')}>
             <input value={back} onChange={setField('back')} placeholder="50" inputMode="decimal" />
           </AdField>
         </AdGrid>
         <p className="ad-muted">
-          Рекоменд объём: RT {volRT.sets}×{volRT.reps} · Axle {volAxle.sets}×{volAxle.reps} · Pinch/Side/Back — см.
-          PRO-гейты (4 слоя)
+          {armL('Рекоменд объём: RT')} {volRT.sets}×{armL(volRT.reps)} · Axle {volAxle.sets}×{armL(volAxle.reps)}{' '}
+          {armL('· Pinch/Side/Back — см. PRO-гейты (4 слоя)')}
         </p>
         {diag.priorities.length > 0 ? (
-          <AdSec title="🎯 Найденные зоны" collapsible summary={ruCount(diag.priorities.length, RU_MUSCLES)}>
+          <AdSec title={armL('🎯 Найденные зоны')} collapsible summary={muscleCount(diag.priorities.length, locale)}>
             <div className="ad-list" data-arm="grip-results">
               {diag.priorities.map((p, i) => (
                 <div key={i} className="ad-sec ad-bio" data-valid="warn" data-arm="grip-result">
                   <div className="ad-row">
                     <span>
-                      <b>{ARM_MUSCLE_RU[p.muscle] || p.muscle}</b>
+                      <b>{armL(ARM_MUSCLE_RU[p.muscle] || p.muscle)}</b>
                     </span>
-                    <span className="ad-tag ad-angle">приоритет {i + 1}</span>
+                    <span className="ad-tag ad-angle">
+                      {armL('приоритет')} {i + 1}
+                    </span>
                   </div>
-                  <div className="ad-muted">— {p.reason}</div>
+                  <div className="ad-muted">— {armL(p.reason)}</div>
                 </div>
               ))}
               <AdBtn variant="primary" block onClick={apply}>
-                ➕ В слабые зоны
+                {armL('➕ В слабые зоны')}
               </AdBtn>
             </div>
           </AdSec>
         ) : (
-          <div className="ad-muted">Введи данные для диагностики.</div>
+          <div className="ad-muted">{armL('Введи данные для диагностики.')}</div>
         )}
       </AdCard>
     </div>

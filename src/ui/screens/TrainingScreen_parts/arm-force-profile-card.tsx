@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { isIsoDate, localIsoDate } from '../../../core/local-date';
 import { saveCsvApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
-import { useLocale } from '../../../data/interactions-labels';
+import { ARM_ES, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
 import { armConsentGranted } from '../../../engines/arm/arm-consent';
 import {
   ARM_FORCE_GRIPS,
@@ -34,6 +34,15 @@ import { ArmNotice } from './arm-ui-states';
 
 const IMPORT_MAX_BYTES = 200 * 1024;
 
+/** Пары «RU-строка движка → EN»: ES берёт точный ключ словаря, без рискованного шаблонного матчинга. */
+function pickEngine(locale: ArmLang, ru: string, en: string): string {
+  if (locale === 'ru') return ru;
+  if (locale === 'en') return en;
+  const direct = ARM_ES[ru];
+  if (direct != null) return direct;
+  return ARM_ES[ru.replace(/\s+/g, ' ').trim()] ?? en;
+}
+
 function parseDecimalInput(raw: string): { empty: boolean; valid: boolean; value?: number } {
   const s = raw.trim().replace(',', '.');
   if (!s) return { empty: true, valid: true };
@@ -52,8 +61,8 @@ function readFileText(file: File): Promise<string> {
 }
 
 export function ArmForceProfileCard(props: { onToast?: (msg: string) => void }) {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
 
   const [protocol, setProtocol] = useState<ArmForceProtocolId>('iso_3x3');
   const [grip, setGrip] = useState<ArmForceGrip>('pron');
@@ -85,15 +94,15 @@ export function ArmForceProfileCard(props: { onToast?: (msg: string) => void }) 
 
   const protocolLabel = (id: ArmForceProtocolId) => {
     const def = ARM_FORCE_PROTOCOLS.find((p) => p.id === id);
-    return def ? (locale === 'en' ? def.labelEn : def.labelRu) : id;
+    return def ? pickEngine(locale, def.labelRu, def.labelEn) : id;
   };
   const protocolFocus = (id: ArmForceProtocolId) => {
     const def = ARM_FORCE_PROTOCOLS.find((p) => p.id === id);
-    return def ? (locale === 'en' ? def.focusEn : def.focusRu) : '';
+    return def ? pickEngine(locale, def.focusRu, def.focusEn) : '';
   };
   const gripLabel = (id: ArmForceGrip) => {
     const def = ARM_FORCE_GRIPS.find((g) => g.id === id);
-    return def ? (locale === 'en' ? def.labelEn : def.labelRu) : id;
+    return def ? pickEngine(locale, def.labelRu, def.labelEn) : id;
   };
   const sideLabel = (s: ArmForceSide) => (s === 'left' ? t('Левая', 'Left') : t('Правая', 'Right'));
   const fmtKg = (v: number | null | undefined) => (v == null ? '—' : `${v} ${t('кг', 'kg')}`);
@@ -259,20 +268,23 @@ export function ArmForceProfileCard(props: { onToast?: (msg: string) => void }) 
   };
 
   const targetLabel = (c: ArmForceTargetComparison) => {
-    if (locale !== 'en') return c.label;
-    // EN-строка эквивалентна RU `c.label`: хват · сторона (+ протокол цели, если задан): факт / цель (%).
+    if (locale === 'ru') return c.label;
+    // EN/ES-строка эквивалентна RU `c.label`: хват · сторона (+ протокол цели, если задан): факт / цель (%).
     const targetProto = targets[c.grip]?.protocol;
     const protoDef = targetProto ? ARM_FORCE_PROTOCOLS.find((p) => p.id === targetProto) : undefined;
-    const protoNote = protoDef ? ` (${protoDef.labelEn})` : '';
+    const protoNote = protoDef ? ` (${pickEngine(locale, protoDef.labelRu, protoDef.labelEn)})` : '';
     const base = `${gripLabel(c.grip)} · ${sideLabel(c.side)}${protoNote}: `;
-    if (c.latestKg == null || c.deltaPct == null) return `${base}no data (target ${c.targetKg} kg)`;
-    return `${base}${c.latestKg} kg / target ${c.targetKg} kg (${c.deltaPct > 0 ? '+' : ''}${c.deltaPct}%)`;
+    const kg = pickEngine(locale, 'кг', 'kg');
+    const targetWord = pickEngine(locale, 'цель', 'target');
+    if (c.latestKg == null || c.deltaPct == null)
+      return `${base}${pickEngine(locale, 'нет данных', 'no data')} (${targetWord} ${c.targetKg} ${kg})`;
+    return `${base}${c.latestKg} ${kg} / ${targetWord} ${c.targetKg} ${kg} (${c.deltaPct > 0 ? '+' : ''}${c.deltaPct}%)`;
   };
 
   const exportCsv = async () => {
     try {
       const out = await saveCsvApk('arm-force-profile.csv', buildArmForceProfileCsv(records));
-      const m = `CSV: ${shareOutcomeLabel(out, locale)}.`;
+      const m = `CSV: ${armPick(locale, shareOutcomeLabel(out, 'ru'), shareOutcomeLabel(out, 'en'))}.`;
       setNotice(m, out === 'failed' ? 'warn' : 'ok');
       props.onToast?.(m);
     } catch (e: any) {
@@ -290,7 +302,7 @@ export function ArmForceProfileCard(props: { onToast?: (msg: string) => void }) 
         buildArmForceProfileJson(records),
         'application/json',
       );
-      const m = `JSON: ${shareOutcomeLabel(out, locale)}.`;
+      const m = `JSON: ${armPick(locale, shareOutcomeLabel(out, 'ru'), shareOutcomeLabel(out, 'en'))}.`;
       setNotice(m, out === 'failed' ? 'warn' : 'ok');
       props.onToast?.(m);
     } catch (e: any) {
@@ -391,10 +403,10 @@ export function ArmForceProfileCard(props: { onToast?: (msg: string) => void }) 
                 type="button"
                 className="av2-chip"
                 aria-pressed={protocol === p.id}
-                title={locale === 'en' ? p.focusEn : p.focusRu}
+                title={pickEngine(locale, p.focusRu, p.focusEn)}
                 onClick={() => setProtocol(p.id)}
               >
-                {locale === 'en' ? p.labelEn : p.labelRu}
+                {pickEngine(locale, p.labelRu, p.labelEn)}
               </button>
             ))}
           </div>
@@ -412,7 +424,7 @@ export function ArmForceProfileCard(props: { onToast?: (msg: string) => void }) 
                 aria-pressed={grip === g.id}
                 onClick={() => selectGrip(g.id)}
               >
-                {locale === 'en' ? g.labelEn : g.labelRu}
+                {pickEngine(locale, g.labelRu, g.labelEn)}
               </button>
             ))}
           </div>
@@ -516,7 +528,7 @@ export function ArmForceProfileCard(props: { onToast?: (msg: string) => void }) 
           <div className="av2-summary-title">{t('Сводка по хватам', 'Summary by grip')}</div>
           <div className="av2-stack">
             {summary.grips.map((g) => {
-              const gLabel = locale === 'en' ? g.labelEn : g.labelRu;
+              const gLabel = pickEngine(locale, g.labelRu, g.labelEn);
               return (
                 <div key={g.grip} className="av2-stack" data-arm="force-profile-grip" style={{ gap: 4 }}>
                   <div className="av2-row av2-row-between">
@@ -530,10 +542,20 @@ export function ArmForceProfileCard(props: { onToast?: (msg: string) => void }) 
                   </div>
                   <div className="av2-hint">
                     {g.asymmetryPct != null
-                      ? t(
-                          `Асимметрия L/R ${g.asymmetryPct}% — ${g.asymmetryPct > 10 ? 'наблюдение, не диагноз/не норматив' : 'наблюдение'}`,
-                          `L/R asymmetry ${g.asymmetryPct}% — ${g.asymmetryPct > 10 ? 'observation, not a diagnosis/normative' : 'observation'}`,
-                        )
+                      ? (() => {
+                          const asymNote =
+                            g.asymmetryPct > 10
+                              ? armPick(
+                                  locale,
+                                  'наблюдение, не диагноз/не норматив',
+                                  'observation, not a diagnosis/normative',
+                                )
+                              : armPick(locale, 'наблюдение', 'observation');
+                          return t(
+                            `Асимметрия L/R ${g.asymmetryPct}% — ${asymNote}`,
+                            `L/R asymmetry ${g.asymmetryPct}% — ${g.asymmetryPct > 10 ? 'observation, not a diagnosis/normative' : 'observation'}`,
+                          );
+                        })()
                       : t(
                           'Асимметрия L/R: нет пары L/R одного протокола (наблюдение).',
                           'L/R asymmetry: no same-protocol L/R pair yet (observation).',
@@ -549,7 +571,7 @@ export function ArmForceProfileCard(props: { onToast?: (msg: string) => void }) 
                       {ARM_FORCE_PROTOCOLS.filter((p) => g.latestByProtocol[p.id])
                         .map((p) => {
                           const lp = g.latestByProtocol[p.id]!;
-                          const pLabel = locale === 'en' ? p.labelEn : p.labelRu;
+                          const pLabel = pickEngine(locale, p.labelRu, p.labelEn);
                           return `${pLabel}: L ${fmtKg(lp.left ?? null)} · R ${fmtKg(lp.right ?? null)}`;
                         })
                         .join(' | ')}
@@ -606,10 +628,11 @@ export function ArmForceProfileCard(props: { onToast?: (msg: string) => void }) 
 
       <details data-arm="force-profile-evidence" style={{ marginTop: 12 }}>
         <summary className="av2-label">
-          {t(ARM_FORCE_PROFILE_EVIDENCE.label, ARM_FORCE_PROFILE_EVIDENCE.labelEn)}
+          {pickEngine(locale, ARM_FORCE_PROFILE_EVIDENCE.label, ARM_FORCE_PROFILE_EVIDENCE.labelEn)}
         </summary>
         <p className="av2-hint" style={{ marginTop: 6 }}>
-          {t(
+          {pickEngine(
+            locale,
             ARM_FORCE_PROFILE_DISCLAIMER,
             'observation/practice; no population norms; not a diagnosis; L/R asymmetry is a monitoring reference, not a medical threshold',
           )}
@@ -617,7 +640,7 @@ export function ArmForceProfileCard(props: { onToast?: (msg: string) => void }) 
         <ul className="av2-hint" style={{ margin: '6px 0 0', paddingLeft: 18 }}>
           {ARM_FORCE_PROFILE_EVIDENCE.items.map((it) => (
             <li key={it.id}>
-              {it.citation} — {locale === 'en' ? it.noteEn : it.note}
+              {it.citation} — {pickEngine(locale, it.note, it.noteEn)}
             </li>
           ))}
         </ul>

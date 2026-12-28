@@ -1,36 +1,40 @@
 /**
  * ArmWrestlingMatch3D.tsx — вкладка «Борьба за столом» в «Армрестлинг: биомеханика стола».
  *
- * 3D-сцена: две руки (наша и соперника) из локального `public/models/arm-muscles.glb` на
- * армрестлинг-столе с подушками; детерминированная симуляция поединка (ready → go → attack/
- * defend → pin) по углам кисть/локоть/предплечье и выбранной технике; слабые точки из
- * ARM_BIOMECH подсвечиваются на мышцах по уровню нагрузки (ok/warn/danger) и показываются
- * списком с подсказкой коррекции угла.
+ * 3D-сцена: армрестлинг-стол с подушками и ДВА ПОЛНЫХ АТЛЕТА за столом (корпус, голова,
+ * руки, ноги) из локального риггированного `public/models/anatomy_athlete.glb` (35 костей,
+ * 107 мышечных пучков, включая корпус: широчайшие, разгибатели спины, трапеция, ромбовидная,
+ * прямая/косые живота, квадратная поясницы). Правая (борющаяся) рука ставится 2-звенным IK
+ * на подушку и в захват, левая — упор в край стола; корпус наклоняется, наклоняется вбок и
+ * скручивается к рабочей руке по прогрессу поединка (`armMatchAthleteDrive`).
  *
- * ЧЕСТНЫЕ ГРАНИЦЫ: это учебная модель (эвристика по углу из ARM_BIOMECH), а не измерение
- * силы/нагрузки и не диагноз; сегментная анимация рук (плечо/предплечье/кисть вращаются
- * группами мешей) не является анатомической биомеханической симуляцией тканей.
- * Один WebGL-контекст, on-demand rAF, dispose/forceContextLoss, fallback без примитивов.
+ * Детерминированная симуляция поединка (ready → go → attack/defend → middle → pin) по углам
+ * кисть/локоть/предплечье и выбранной технике; слабые точки из ARM_BIOMECH подсвечиваются
+ * на мышцах ТОЛЬКО своей руки/тела по уровню нагрузки (ok/warn/danger, max-severity), а мышцы
+ * корпуса дополнительно подсвечиваются как работающие в стойке; список нагрузок с коррекцией.
+ *
+ * ЧЕСТНЫЕ ГРАНИЦЫ: это учебная модель (эвристика по углу из ARM_BIOMECH + поза корпуса по
+ * прогрессу), а не измерение силы/нагрузки и не диагноз; кинематическая постановка без
+ * физики тканей. Один WebGL-контекст, on-demand rAF, dispose/forceContextLoss, fallback без WebGL.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { useLocale } from '../../../data/interactions-labels';
-import { ARM_KEY_TO_MUSCLE_MESHES, parseArmMuscleMeshName } from '../../../data/biomechanics/arm-muscle-meshes';
-import armMusclesMeta from '../../../data/biomechanics/arm-muscles-meta.json';
+import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { armLocalize, armPick, useArmLang } from '../../../data/arm-i18n';
 import { ARM_BIOMECH, angleJointForWeakPoint, type ArmWeakPoint } from '../../../engines/arm/arm-biomechanics.engine';
 import { ARM_TECHNIQUE_LABEL } from '../../../engines/arm/arm-types';
 import { ARM_TECHNIQUE_LABELS_EN } from '../../../engines/arm/arm-technique-advisor.engine';
 import { armWrestlingTechnique, type ArmWrestlingTechniqueId } from '../../../data/arm-biomechanics-wrestling';
 import {
   ARM_MATCH_LIMITS,
+  ARM_WEAK_POINT_LABELS_EN,
   armMatchInitialState,
   armMatchLoads,
   armMatchPhaseFor,
   armMatchPose,
   armMatchPower,
-  armMatchWeakPointLabel,
   parseArmMatchAngles,
   stepArmMatch,
   type ArmMatchAngles,
@@ -38,6 +42,13 @@ import {
   type ArmMatchPhase,
   type ArmMatchState,
 } from '../../../engines/arm/arm-table-match.engine';
+import {
+  ARM_KEY_TO_ATHLETE_MUSCLES,
+  armMatchAthleteDrive,
+  poseArmMatchAthlete,
+  prepareArmAthlete,
+  type ArmAthleteRig,
+} from './arm-match-athlete';
 import { ARM_BTN, ARM_BTN_ON, ARM_CARD, ARM_H, ARM_ROW, ARM_SMALL, ARM_TAG } from './BiomechanicsArmPanelShared';
 import './ArmMuscles3D.css';
 
@@ -53,104 +64,25 @@ export interface ArmWrestlingMatch3DProps {
   active?: boolean;
 }
 
-const HAND_BASES = new Set([
-  'abductor_pollicis_brevis',
-  'flexor_pollicis_brevis',
-  'flexor_pollicis_brevis_superficial',
-  'opponens_pollicis',
-  'adductor_pollicis_oblique',
-  'adductor_pollicis_transverse',
-  'abductor_digiti_minimi',
-  'flexor_digiti_minimi_brevis',
-  'opponens_digiti_minimi',
-  'dorsal_interossei',
-  'lumbricals',
-  'palmar_interossei',
-]);
-
-const FOREARM_BASES = new Set([
-  'pronator_teres_humeral',
-  'pronator_teres_ulnar',
-  'pronator_quadratus',
-  'supinator',
-  'flexor_carpi_radialis',
-  'flexor_carpi_ulnaris_humeral',
-  'flexor_carpi_ulnaris_ulnar',
-  'palmaris_longus',
-  'flexor_digitorum_superficialis_1',
-  'flexor_digitorum_superficialis_2',
-  'flexor_digitorum_profundus',
-  'flexor_pollicis_longus',
-  'extensor_carpi_radialis_longus',
-  'extensor_carpi_radialis_brevis',
-  'extensor_carpi_ulnaris_1',
-  'extensor_carpi_ulnaris_2',
-  'extensor_digitorum',
-  'extensor_indicis',
-  'extensor_pollicis_longus',
-  'extensor_pollicis_brevis',
-  'abductor_pollicis_longus',
-  'brachioradialis',
-  'anconeus',
-  'radius',
-  'ulna',
-]);
-
-function regionOfBase(base: string): 'upper' | 'forearm' | 'hand' {
-  if (HAND_BASES.has(base)) return 'hand';
-  if (FOREARM_BASES.has(base)) return 'forearm';
-  return 'upper';
-}
-
-/** Крупные листы плечевого пояса/корпуса (трапеция, зубчатая, лопатка, ключица, манжета) —
- *  в настольной сцене не используются: без них рука на столе выглядит как рука, а не «веер». */
-const MATCH_EXCLUDED_BASES = new Set([
-  'scapula',
-  'clavicle',
-  'trapezius_ascending',
-  'trapezius_transverse',
-  'trapezius_descending',
-  'serratus_anterior',
-  'levator_scapulae',
-  'supraspinatus',
-  'infraspinatus',
-  'teres_minor',
-  'teres_major',
-  'subscapularis',
-]);
-
-const META = armMusclesMeta as unknown as { anchors: Record<string, [number, number, number]> };
-const ANCHORS_R = {
-  shoulder: META.anchors?.shoulder_r ?? [-0.165, 0.23, 0],
-  elbow: META.anchors?.elbow_r ?? [-0.21, -0.04, 0],
-  wrist: META.anchors?.wrist_r ?? [-0.25, -0.27, 0.03],
-};
-
-const PAD_TOP_Y = 0.1;
+// ── Геометрия сцены (метры, пол — y=0) ────────────────────────────────────────────────────
 const TABLE_W = 0.92;
 const TABLE_D = 0.72;
-const TABLE_H = 0.06;
-
-function assetUrl(rel: string): string {
-  const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
-  return `${base}/${rel.replace(/^\//, '')}`;
-}
-
-interface ArmRig {
-  root: THREE.Group;
-  forearmFlex: THREE.Group;
-  forearmTwist: THREE.Group;
-  wristPivot: THREE.Group;
-  twistAxis: THREE.Vector3;
-  anatForearmAngle: number;
-}
-
-interface SceneApi {
-  applyPose: (state: ArmMatchState, angles: ArmMatchAngles, technique: string) => void;
-  applyLoads: (loads: readonly ArmMatchLoad[]) => void;
-  setActive: (active: boolean) => void;
-  dispose: () => void;
-}
+const TABLE_THICK = 0.05;
+/** Высота поверхности стола (реальный армрестлинг-стол ~0.74 м). */
+const TABLE_Y = 0.74;
+const PAD_THICK = 0.03;
+const PAD_TOP_Y = TABLE_Y + PAD_THICK;
+/** Высота захвата кистей над столом (центр). */
+const GRIP_BASE_Y = TABLE_Y + 0.24;
+/** Высота сиденья стула (таз атлета). */
+const SEAT_Y = 0.57;
+/** Подушки: наша — зелёная (слева/ближе), соперника — красная (справа/дальше). */
+const OWN_PAD = { x: -0.17, z: -0.1 };
+const OPP_PAD = { x: 0.17, z: 0.1 };
+/** Ось «вы → соперник» в плане (диагональ стола). */
+const MATCH_AXIS = new THREE.Vector3(0.86, 0, 0.51).normalize();
+const OWN_YAW = Math.atan2(MATCH_AXIS.x, MATCH_AXIS.z);
+const OPP_YAW = OWN_YAW + Math.PI;
 
 const TECH_ORDER: readonly ArmWrestlingTechniqueId[] = ['hook', 'toproll', 'press'];
 
@@ -173,63 +105,26 @@ const PHASES_EN: Record<ArmMatchPhase, string> = {
   pin_loss: 'Loss (we are pinned)',
 };
 
-function buildRig(sceneRoot: THREE.Object3D, materials: THREE.Material[], geometries: THREE.BufferGeometry[]): ArmRig {
-  const { elbow: E, wrist: W } = ANCHORS_R;
-  const root = new THREE.Group();
-  const upper = new THREE.Group();
-  const forearmFlex = new THREE.Group();
-  const forearmTwist = new THREE.Group();
-  const wristPivot = new THREE.Group();
-  wristPivot.position.set(W[0] - E[0], W[1] - E[1], W[2] - E[2]);
-  forearmFlex.add(forearmTwist);
-  forearmTwist.add(wristPivot);
-  root.add(upper);
-  root.add(forearmFlex);
-
-  const meshes: THREE.Mesh[] = [];
-  sceneRoot.traverse((obj) => {
-    const mesh = obj as THREE.Mesh;
-    if (mesh.isMesh) meshes.push(mesh);
-  });
-  for (const mesh of meshes) {
-    const parsed = parseArmMuscleMeshName(mesh.name);
-    if (!parsed || parsed.side !== 'r') continue;
-    if (MATCH_EXCLUDED_BASES.has(parsed.base)) continue;
-    const region = regionOfBase(parsed.base);
-    const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-    mat.metalness = 0;
-    mat.roughness = parsed.group === 'bone' ? 0.72 : 0.6;
-    mat.color.set(parsed.group === 'bone' ? '#b9ab90' : '#7f3b35');
-    mesh.material = mat;
-    materials.push(mat);
-    geometries.push(mesh.geometry);
-    const clone = mesh.clone();
-    clone.material = mat;
-    if (region === 'hand') {
-      clone.position.set(-W[0], -W[1], -W[2]);
-      clone.rotation.set(0, 0, 0);
-      clone.scale.set(1, 1, 1);
-      wristPivot.add(clone);
-    } else if (region === 'forearm') {
-      clone.position.set(-E[0], -E[1], -E[2]);
-      forearmTwist.add(clone);
-    } else {
-      clone.position.set(-E[0], -E[1], -E[2]);
-      upper.add(clone);
-    }
-  }
-  const fdir = new THREE.Vector3(W[0] - E[0], W[1] - E[1], W[2] - E[2]);
-  const anatForearmAngle = Math.atan2(fdir.z, fdir.y);
-  const twistAxis = fdir.clone().normalize();
-  return { root, forearmFlex, forearmTwist, wristPivot, twistAxis, anatForearmAngle };
+interface AthleteVisual {
+  rig: ArmAthleteRig;
+  muscleMats: Map<string, THREE.MeshStandardMaterial[]>;
 }
 
-function applyRigPose(rig: ArmRig, targetDeg: number, twistDeg: number, wristDeg: number, tiltDeg: number): void {
-  const DEG = Math.PI / 180;
-  rig.forearmFlex.rotation.x = targetDeg * DEG - rig.anatForearmAngle;
-  rig.forearmTwist.quaternion.setFromAxisAngle(rig.twistAxis, twistDeg * DEG);
-  rig.wristPivot.rotation.x = -wristDeg * DEG * 0.7;
-  rig.root.rotation.z = -tiltDeg * DEG;
+interface SceneApi {
+  applyPose: (state: ArmMatchState, angles: ArmMatchAngles, technique: string) => void;
+  applyLoads: (loads: readonly ArmMatchLoad[]) => void;
+  setActive: (active: boolean) => void;
+  dispose: () => void;
+}
+
+const OWN_MUSCLE_BASE = '#6b3732';
+const OPP_MUSCLE_BASE = '#3f4b63';
+const OWN_SKIN = '#c9a184';
+const OPP_SKIN = '#8fa4bb';
+
+function assetUrl(rel: string): string {
+  const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+  return `${base}/${rel.replace(/^\//, '')}`;
 }
 
 export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) => {
@@ -244,9 +139,9 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
     onAngleChange,
     active = true,
   } = props;
-  const locale = useLocale();
-  const en = locale === 'en';
-  const t = <T,>(ru: T, enVal: T): T => (en ? enVal : ru);
+  const locale = useArmLang();
+  const t = <T,>(ru: T, enVal: T): T => armPick(locale, ru, enVal);
+  const loc = (ru: string, enVal: string): string => armLocalize(locale, ru, enVal);
 
   const angles = useMemo(() => parseArmMatchAngles(wristStr, elbowStr, forearmStr), [wristStr, elbowStr, forearmStr]);
   const loads = useMemo(() => armMatchLoads(techniqueId, angles, weakPointId), [techniqueId, angles, weakPointId]);
@@ -277,7 +172,7 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
     apiRef.current?.applyPose(stateRef.current, anglesRef.current, techniqueRef.current);
   };
 
-  // ── Сцена: стол, две руки из arm-muscles.glb, свет, орбита ────────────────────────────────
+  // ── Сцена: стол, стулья, два полных атлета (anatomy_athlete.glb), свет, орбита ─────────────
   useEffect(() => {
     const stage = stageRef.current;
     const mount = mountRef.current;
@@ -324,58 +219,109 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#050b16');
-    scene.fog = new THREE.Fog('#050b16', 2.6, 6.5);
+    scene.fog = new THREE.Fog('#050b16', 6.5, 17);
 
-    scene.add(new THREE.HemisphereLight('#e8f1ff', '#0b1220', 0.95));
-    const key = new THREE.DirectionalLight('#fff2df', 2.2);
-    key.position.set(1.8, 2.8, 2.6);
+    scene.add(new THREE.HemisphereLight('#e8f1ff', '#0b1220', 1.0));
+    const key = new THREE.DirectionalLight('#fff2df', 2.4);
+    key.position.set(2.2, 3.4, 2.8);
     scene.add(key);
-    const fill = new THREE.DirectionalLight('#38bdf8', 0.8);
-    fill.position.set(-2.4, 1.6, 1.4);
+    const fill = new THREE.DirectionalLight('#38bdf8', 0.9);
+    fill.position.set(-2.8, 1.8, 1.8);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight('#fbbf24', 0.65);
-    rim.position.set(0, 2.2, -2.6);
+    const rim = new THREE.DirectionalLight('#fbbf24', 0.7);
+    rim.position.set(0, 2.8, -3.0);
     scene.add(rim);
 
-    // Стол и подушки (инвентарь, не анатомия).
+    // ── Инвентарь (стол, подушки, стулья, пол) — не анатомия ────────────────────────────────
+    const disposable: THREE.BufferGeometry[] = [];
     const tableMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.82, metalness: 0 });
+    const legMat = new THREE.MeshStandardMaterial({ color: '#141c2b', roughness: 0.85, metalness: 0 });
     const padMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.9, metalness: 0 });
     const lineMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.5, metalness: 0 });
     const ownPadMat = new THREE.MeshStandardMaterial({ color: '#14532d', roughness: 0.85, metalness: 0 });
     const oppPadMat = new THREE.MeshStandardMaterial({ color: '#7f1d1d', roughness: 0.85, metalness: 0 });
+    const floorMat = new THREE.MeshStandardMaterial({ color: '#0a1322', roughness: 0.95, metalness: 0 });
+    const seatMat = new THREE.MeshStandardMaterial({ color: '#1c2638', roughness: 0.8, metalness: 0 });
+    const box = (w: number, h: number, d: number, mat: THREE.Material): THREE.Mesh => {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      disposable.push(geo);
+      return new THREE.Mesh(geo, mat);
+    };
+
+    const floorGeo = new THREE.CircleGeometry(3.2, 48);
+    disposable.push(floorGeo);
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = 0;
+    scene.add(floor);
+
+    // Стол: столешница + 4 ножки.
     const tableGroup = new THREE.Group();
-    const top = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W, TABLE_H, TABLE_D), tableMat);
-    top.position.set(0, -TABLE_H / 2, 0);
+    const top = box(TABLE_W, TABLE_THICK, TABLE_D, tableMat);
+    top.position.set(0, TABLE_Y - TABLE_THICK / 2, 0);
     tableGroup.add(top);
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W * 0.86, 0.5, TABLE_D * 0.82), tableMat);
-    leg.position.set(0, -0.31, 0);
-    tableGroup.add(leg);
-    tableGroup.position.y = PAD_TOP_Y;
+    const legH = TABLE_Y - TABLE_THICK;
+    for (const [lx, lz] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ] as const) {
+      const leg = box(0.055, legH, 0.055, legMat);
+      leg.position.set(lx * (TABLE_W / 2 - 0.06), legH / 2, lz * (TABLE_D / 2 - 0.06));
+      tableGroup.add(leg);
+    }
+    const apron = box(TABLE_W * 0.84, 0.05, TABLE_D * 0.78, legMat);
+    apron.position.set(0, TABLE_Y - TABLE_THICK - 0.025, 0);
+    tableGroup.add(apron);
     scene.add(tableGroup);
-    // Подушки под локоть: наша — зелёная (слева/ближе), соперника — красная (справа/дальше).
-    const ownPad = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.2), ownPadMat);
-    ownPad.position.set(-0.17, PAD_TOP_Y - 0.015, -0.1);
+
+    // Подушки под локоть: наша — зелёная, соперника — красная; центральная линия захвата.
+    const ownPad = box(0.16, PAD_THICK, 0.2, ownPadMat);
+    ownPad.position.set(OWN_PAD.x, TABLE_Y + PAD_THICK / 2, OWN_PAD.z);
     scene.add(ownPad);
-    const oppPad = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.2), oppPadMat);
-    oppPad.position.set(0.17, PAD_TOP_Y - 0.015, 0.1);
+    const oppPad = box(0.16, PAD_THICK, 0.2, oppPadMat);
+    oppPad.position.set(OPP_PAD.x, TABLE_Y + PAD_THICK / 2, OPP_PAD.z);
     scene.add(oppPad);
-    const centreLine = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.004, TABLE_D * 0.9), lineMat);
-    centreLine.position.set(0, PAD_TOP_Y + 0.002, 0);
+    const centreLine = box(0.012, 0.004, TABLE_D * 0.9, lineMat);
+    centreLine.position.set(0, TABLE_Y + 0.002, 0);
     scene.add(centreLine);
 
-    const camera = new THREE.PerspectiveCamera(40, viewWidth / viewHeight, 0.02, 20);
+    // Стулья под атлетами (сиденье + ножки): позиция по XZ совпадает с тазом атлета.
+    const addStool = (cx: number, cz: number) => {
+      const seatGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.05, 20);
+      disposable.push(seatGeo);
+      const seat = new THREE.Mesh(seatGeo, seatMat);
+      seat.position.set(cx, SEAT_Y - 0.04, cz);
+      scene.add(seat);
+      for (const [dx, dz] of [
+        [-0.11, -0.11],
+        [0.11, -0.11],
+        [-0.11, 0.11],
+        [0.11, 0.11],
+      ] as const) {
+        const l = box(0.03, SEAT_Y - 0.06, 0.03, legMat);
+        l.position.set(cx + dx, (SEAT_Y - 0.06) / 2, cz + dz);
+        scene.add(l);
+      }
+    };
+    // Приблизительные XZ таза (уточняются при первой постановке): вне угла стола по диагонали.
+    addStool(-0.4, -0.04);
+    addStool(0.4, 0.04);
+
+    const camera = new THREE.PerspectiveCamera(40, viewWidth / viewHeight, 0.05, 40);
     const controls = new OrbitControls(camera, canvas);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.enablePan = false;
-    controls.minDistance = 0.35;
-    controls.maxDistance = 3.4;
-    controls.maxPolarAngle = Math.PI * 0.92;
-    controls.target.set(0, 0.24, 0);
+    controls.minDistance = 0.7;
+    controls.maxDistance = 8;
+    controls.maxPolarAngle = Math.PI * 0.49;
+    controls.target.set(0, 0.82, 0);
     const fitCamera = () => {
-      const aspect = Math.max(0.45, camera.aspect || 1);
-      const k = Math.max(1, 1.05 / aspect);
-      camera.position.set(-0.38 * k, 0.52 * k, 0.98 * k);
+      const aspect = Math.max(0.42, camera.aspect || 1);
+      const k = Math.max(1, 1.09 / aspect);
+      camera.position.set(-1.0 * k, 0.82 + 0.67 * k, 2.06 * k);
       controls.update();
     };
     fitCamera();
@@ -409,21 +355,13 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
     };
     controls.addEventListener('change', invalidate);
 
-    let rigs: { own: ArmRig; opp: ArmRig } | null = null;
+    let visuals: { own: AthleteVisual; opp: AthleteVisual } | null = null;
     const materials: THREE.Material[] = [];
-    const geometries: THREE.BufferGeometry[] = [];
-    const meshByName = new Map<string, { mesh: THREE.Mesh; group: 'muscle' | 'bone'; arm: 'own' | 'opp' }[]>();
-
-    const setMeshMat = (mesh: THREE.Mesh, color: string, emissive: string, emissiveIntensity: number, opacity = 1) => {
-      const mat = mesh.material as THREE.MeshStandardMaterial;
-      mat.color.set(color);
-      mat.emissive.set(emissive);
-      mat.emissiveIntensity = emissiveIntensity;
-      mat.opacity = opacity;
-      mat.transparent = opacity < 1;
-      mat.depthWrite = true;
-      mat.needsUpdate = true;
-    };
+    const originalMaterials = new Set<THREE.Material>();
+    const disposedGeometries = new Set<THREE.BufferGeometry>();
+    let lastPaintSig = '';
+    let lastBodyWorking = false;
+    let lastEnergy = -1;
 
     const LEVEL_RANK: Record<ArmMatchLoad['level'], number> = { ok: 1, warn: 2, danger: 3 };
     const LEVEL_COLORS: Record<ArmMatchLoad['level'], { color: string; emissive: string }> = {
@@ -433,55 +371,149 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
     };
 
     /**
-     * Подсветка нагрузок: только наша рука (рука соперника — нейтральный сине-серый тон).
-     * Для пересекающихся мышц побеждает САМАЯ ТЯЖЁЛАЯ нагрузка (danger > warn > ok) с приоритетом
-     * выбранной (первой) слабой точки при равной тяжести — порядок списка не перекрашивает danger.
+     * Подсветка мышц (только свой атлет; соперник — нейтральный сине-серый тон):
+     *  - слабые точки техники → их мышцы (рука + КОРПУС: back_pressure/core_anchor/side_pressure/
+     *    shoulder_stab/pectoralis) по уровню нагрузки; при пересечении побеждает САМАЯ ТЯЖЁЛАЯ
+     *    нагрузка (danger > warn > ok, выбранная точка в приоритете при равенстве);
+     *  - корпус в стойке: когда поединок идёт (bodyWorking), мышцы спины и кора
+     *    (back_pressure, core_anchor) подсвечиваются как работающие (базовый 'ok'), если слабая
+     *    точка не дала им более тяжёлый уровень; яркость растёт с запасом сил (energy).
      */
-    const applyLoadsToScene = (nextLoads: readonly ArmMatchLoad[]) => {
-      for (const list of meshByName.values()) {
-        for (const { mesh, group, arm } of list) {
-          if (group === 'bone') {
-            setMeshMat(mesh, arm === 'own' ? '#8f897d' : '#6b7280', '#000000', 0, 0.5);
-          } else if (arm === 'own') {
-            setMeshMat(mesh, '#6b3732', '#000000', 0, 0.88);
-          } else {
-            setMeshMat(mesh, '#3f4b63', '#000000', 0, 0.9);
+    const paintMuscles = (nextLoads: readonly ArmMatchLoad[], bodyWorking: boolean, energy: number) => {
+      if (!visuals) return;
+      const sig =
+        nextLoads.map((l) => `${l.weakPoint}:${l.level}:${l.loadPct}`).join('|') +
+        `|bw:${bodyWorking ? 1 : 0}|e:${Math.round(energy * 20)}`;
+      if (sig === lastPaintSig) return;
+      lastPaintSig = sig;
+      lastBodyWorking = bodyWorking;
+      lastEnergy = energy;
+
+      for (const v of [visuals.own, visuals.opp]) {
+        for (const mats of v.muscleMats.values()) {
+          const color = v === visuals.own ? OWN_MUSCLE_BASE : OPP_MUSCLE_BASE;
+          for (const m of mats) {
+            m.color.set(color);
+            m.emissive.set('#000000');
+            m.emissiveIntensity = 0;
+            m.needsUpdate = true;
           }
         }
       }
-      const priority = new Map<string, { level: ArmMatchLoad['level']; rank: number }>();
+
+      const priority = new Map<string, { level: ArmMatchLoad['level']; rank: number; intensity: number }>();
       nextLoads.forEach((load, idx) => {
         const keys = ARM_BIOMECH[load.weakPoint]?.weakMuscles ?? [];
         const rank = LEVEL_RANK[load.level] * 1000 + (nextLoads.length - idx);
         for (const k of keys) {
-          for (const b of ARM_KEY_TO_MUSCLE_MESHES[k] || []) {
-            const meshName = `${b}_r`;
-            const prev = priority.get(meshName);
-            if (!prev || rank > prev.rank) priority.set(meshName, { level: load.level, rank });
+          for (const base of ARM_KEY_TO_ATHLETE_MUSCLES[k] || []) {
+            const prev = priority.get(base);
+            if (!prev || rank > prev.rank) priority.set(base, { level: load.level, rank, intensity: 0.5 });
           }
         }
       });
-      for (const [meshName, info] of priority) {
+      if (bodyWorking) {
+        const trunkRank = 500; // 'ok' базовая работа корпуса, ниже любой слабой точки
+        for (const k of ['back_pressure', 'core_anchor']) {
+          for (const base of ARM_KEY_TO_ATHLETE_MUSCLES[k] || []) {
+            const prev = priority.get(base);
+            if (!prev) priority.set(base, { level: 'ok', rank: trunkRank, intensity: 0.16 + 0.3 * energy });
+          }
+        }
+      }
+      for (const [base, info] of priority) {
         const palette = LEVEL_COLORS[info.level];
-        for (const { mesh, arm, group } of meshByName.get(meshName) || []) {
-          if (arm !== 'own' || group !== 'muscle') continue;
-          setMeshMat(mesh, palette.color, palette.emissive, 0.35, 1);
+        for (const m of visuals.own.muscleMats.get(base) || []) {
+          m.color.set(palette.color);
+          m.emissive.set(palette.emissive);
+          m.emissiveIntensity = info.intensity;
+          m.needsUpdate = true;
         }
       }
       invalidate();
     };
 
+    /** Цели рук/корпуса для атлета по прогрессу: захват идёт к проигрывающей стороне и вниз. */
     const applyPoseToScene = (state: ArmMatchState, a: ArmMatchAngles, technique: string) => {
-      if (!rigs) return;
+      if (!visuals) return;
       const pose = armMatchPose(technique, a, state.progress, state.t);
-      applyRigPose(rigs.own, pose.own.forearmTargetDeg, pose.own.twistDeg, pose.own.wristDeg, pose.own.tiltDeg);
-      applyRigPose(rigs.opp, pose.opp.forearmTargetDeg, pose.opp.twistDeg, pose.opp.wristDeg, pose.opp.tiltDeg);
+      const p = Math.max(-1, Math.min(1, state.progress));
+      const grip = new THREE.Vector3(MATCH_AXIS.x * p * 0.1, GRIP_BASE_Y - Math.abs(p) * 0.15, MATCH_AXIS.z * p * 0.1);
+      const energy = Math.max(0, Math.min(1, powerRef.current));
+      const ownDrive = armMatchAthleteDrive(p, pose.wobbleDeg);
+      const oppDrive = armMatchAthleteDrive(-p, -pose.wobbleDeg);
+
+      poseArmMatchAthlete(visuals.own.rig, {
+        yaw: OWN_YAW,
+        seatY: SEAT_Y,
+        drive: ownDrive,
+        shoulderTarget: new THREE.Vector3(-0.26, 1.0, -0.23),
+        elbowTarget: new THREE.Vector3(OWN_PAD.x, PAD_TOP_Y + 0.018, OWN_PAD.z),
+        handTarget: grip.clone().addScaledVector(MATCH_AXIS, 0.008),
+        armTwistDeg: pose.own.twistDeg,
+        wristDeg: pose.own.wristDeg,
+        braceHandTarget: new THREE.Vector3(-0.38, TABLE_Y + 0.03, -0.05),
+        bracePole: new THREE.Vector3(-0.85, 0.35, -0.65),
+      });
+      poseArmMatchAthlete(visuals.opp.rig, {
+        yaw: OPP_YAW,
+        seatY: SEAT_Y,
+        drive: oppDrive,
+        shoulderTarget: new THREE.Vector3(0.26, 1.0, 0.23),
+        elbowTarget: new THREE.Vector3(OPP_PAD.x, PAD_TOP_Y + 0.018, OPP_PAD.z),
+        handTarget: grip.clone().addScaledVector(MATCH_AXIS, -0.008),
+        armTwistDeg: pose.opp.twistDeg,
+        wristDeg: pose.opp.wristDeg,
+        braceHandTarget: new THREE.Vector3(0.38, TABLE_Y + 0.03, 0.05),
+        bracePole: new THREE.Vector3(0.85, 0.35, 0.65),
+      });
+      const bodyWorking = state.t > 0;
+      paintMuscles(loadsRef.current, bodyWorking, energy);
       invalidate();
+    };
+
+    const buildAthleteVisual = (rig: ArmAthleteRig, side: 'own' | 'opp'): AthleteVisual => {
+      const muscleMats = new Map<string, THREE.MeshStandardMaterial[]>();
+      for (const mesh of rig.allMeshes) {
+        mesh.frustumCulled = false; // SkinnedMesh: кости выходят за rest-bounds
+        const orig = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
+        originalMaterials.add(orig); // исходник gltf заменяется клоном — освободим после клонирования
+        const mat = orig.clone();
+        mat.metalness = 0;
+        materials.push(mat);
+        mesh.material = mat;
+        const name = mesh.name || '';
+        if (name === 'skeleton_frame') {
+          mesh.visible = false;
+          continue;
+        }
+        if (name === 'body_skin_surface') {
+          mat.color.set(side === 'own' ? OWN_SKIN : OPP_SKIN);
+          mat.roughness = 0.62;
+          mat.transparent = true;
+          mat.opacity = 0.13;
+          mat.depthWrite = false;
+          mat.side = THREE.DoubleSide;
+          mesh.renderOrder = 2;
+          continue;
+        }
+        if (name.startsWith('muscle_')) {
+          const base = name.slice('muscle_'.length);
+          mat.color.set(side === 'own' ? OWN_MUSCLE_BASE : OPP_MUSCLE_BASE);
+          mat.emissive.set('#000000');
+          mat.emissiveIntensity = 0;
+          mat.roughness = 0.52;
+          const matArr = muscleMats.get(base) || [];
+          matArr.push(mat);
+          muscleMats.set(base, matArr);
+        }
+      }
+      return { rig, muscleMats };
     };
 
     const loader = new GLTFLoader();
     loader.load(
-      assetUrl('models/arm-muscles.glb'),
+      assetUrl('models/anatomy_athlete.glb'),
       (gltf) => {
         if (disposed) {
           gltf.scene.traverse((o) => {
@@ -494,64 +526,18 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
           });
           return;
         }
-        // Материалы обоих ригов (клоны из gltf) — регистрируем для dispose.
-        const collectMaterials = (obj: THREE.Object3D) => {
-          obj.traverse((o) => {
-            const m = o as THREE.Mesh;
-            if (!m.isMesh) return;
-            const mats = Array.isArray(m.material) ? m.material : [m.material];
-            for (const mm of mats) if (mm) materials.push(mm);
-          });
-        };
-        collectMaterials(gltf.scene);
+        // Клон соперника — через SkeletonUtils (корректная перевязка SkinnedMesh на свои кости).
         const ownRoot = gltf.scene;
-        const oppRoot = gltf.scene.clone(true);
-        collectMaterials(oppRoot);
+        const oppRoot = skeletonClone(gltf.scene);
+        scene.add(ownRoot);
+        scene.add(oppRoot);
+        const ownVisual = buildAthleteVisual(prepareArmAthlete(ownRoot), 'own');
+        const oppVisual = buildAthleteVisual(prepareArmAthlete(oppRoot), 'opp');
+        // Исходные материалы gltf больше не на мешах (заменены клонами): освобождаем их ресурсы.
+        // dispose() материала не трогает общие с клонами текстуры — они остаются валидны.
+        for (const orig of originalMaterials) orig.dispose();
+        visuals = { own: ownVisual, opp: oppVisual };
 
-        const ownRig = buildRig(ownRoot, materials, geometries);
-        const oppRig = buildRig(oppRoot, materials, geometries);
-        ownRig.root.position.set(-0.17, PAD_TOP_Y, -0.1);
-        ownRig.root.rotation.y = 0.85;
-        oppRig.root.position.set(0.17, PAD_TOP_Y, 0.1);
-        oppRig.root.rotation.y = Math.PI + 0.85;
-        ownRig.root.rotation.order = 'YXZ';
-        oppRig.root.rotation.order = 'YXZ';
-        scene.add(ownRig.root);
-        scene.add(oppRig.root);
-        rigs = { own: ownRig, opp: oppRig };
-
-        for (const [rig, arm] of [
-          [ownRig, 'own'],
-          [oppRig, 'opp'],
-        ] as const) {
-          rig.root.traverse((o) => {
-            const m = o as THREE.Mesh;
-            if (!m.isMesh) return;
-            const parsed = parseArmMuscleMeshName(m.name);
-            if (!parsed) return;
-            // В сцену идут только меши правой стороны (клонированы в риги).
-            if (parsed.side !== 'r') return;
-            const arr = meshByName.get(m.name) || [];
-            arr.push({ mesh: m, group: parsed.group, arm });
-            meshByName.set(m.name, arr);
-            m.geometry?.computeBoundingSphere?.();
-          });
-        }
-        // Прячем лишние (не наши) меши в исходных объектах до clone не нужно: clone содержит все;
-        // в риги попали только _r, остальные узлы-пустышки можно удалить.
-        for (const rootObj of [ownRoot, oppRoot]) {
-          const stray: THREE.Object3D[] = [];
-          rootObj.traverse((o) => {
-            const m = o as THREE.Mesh;
-            if (m.isMesh) {
-              const parsed = parseArmMuscleMeshName(m.name);
-              if (!parsed || parsed.side !== 'r') stray.push(m);
-            }
-          });
-          for (const s of stray) s.parent?.remove(s);
-        }
-
-        applyLoadsToScene(loadsRef.current);
         applyPoseToScene(stateRef.current, anglesRef.current, techniqueRef.current);
         setStatus('ready');
       },
@@ -598,7 +584,7 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
 
     apiRef.current = {
       applyPose: applyPoseToScene,
-      applyLoads: applyLoadsToScene,
+      applyLoads: (nextLoads) => paintMuscles(nextLoads, lastBodyWorking, Math.max(0, lastEnergy)),
       setActive: (v: boolean) => {
         activeScene = v;
         updateRunning();
@@ -613,14 +599,21 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
         controls.dispose();
         scene.traverse((obj) => {
           const m = obj as THREE.Mesh;
-          if (m.isMesh) {
-            m.geometry?.dispose();
-            const mats = Array.isArray(m.material) ? m.material : [m.material];
-            for (const mm of mats) mm?.dispose?.();
+          if (!m.isMesh) return;
+          const geo = m.geometry;
+          if (geo && !disposedGeometries.has(geo)) {
+            disposedGeometries.add(geo);
+            geo.dispose();
           }
+          const mats = Array.isArray(m.material) ? m.material : [m.material];
+          for (const mm of mats) mm?.dispose?.();
         });
-        for (const g of geometries) g.dispose();
+        for (const g of disposable) g.dispose();
         for (const m of materials) m.dispose();
+        for (const orig of originalMaterials) orig.dispose();
+        for (const baseMat of [tableMat, legMat, padMat, lineMat, ownPadMat, oppPadMat, floorMat, seatMat]) {
+          baseMat.dispose();
+        }
         renderer.dispose();
         renderer.forceContextLoss();
         if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
@@ -710,19 +703,38 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
     applyNow();
   };
 
-  const phaseLabel = (phase: ArmMatchPhase): string => (en ? PHASES_EN[phase] : PHASES_RU[phase]);
+  const phaseLabel = (phase: ArmMatchPhase): string => loc(PHASES_RU[phase], PHASES_EN[phase]);
   const techniqueLabel = (id: ArmWrestlingTechniqueId): string =>
-    en ? (ARM_TECHNIQUE_LABELS_EN[id] ?? id) : (ARM_TECHNIQUE_LABEL[id] ?? id);
+    loc(ARM_TECHNIQUE_LABEL[id] ?? id, ARM_TECHNIQUE_LABELS_EN[id] ?? id);
+  const weakPointLabel = (wp: ArmWeakPoint): string =>
+    loc(ARM_BIOMECH[wp]?.label || wp, ARM_WEAK_POINT_LABELS_EN[wp] || wp);
   const progressPct = Math.round(((display.progress + 1) / 2) * 100);
   const rawJoint = angleJointForWeakPoint(weakPointId);
   const selectedJoint = rawJoint === 'wrist' || rawJoint === 'elbow' || rawJoint === 'forearm' ? rawJoint : null;
   const selectedRange = ARM_BIOMECH[weakPointId]?.angleRangeDeg;
   const fixTarget = selectedJoint && selectedRange ? Math.round((selectedRange[0] + selectedRange[1]) / 2) : null;
 
+  // Поза корпуса для HUD (та же детерминированная функция, что и в 3D): корпус работает в борьбе.
+  const wobble = Math.sin(display.t * 5.2) * 3.5 * (1 - Math.min(1, Math.abs(display.progress)));
+  const ownDrive = armMatchAthleteDrive(display.progress, wobble);
+  const oppDrive = armMatchAthleteDrive(-display.progress, -wobble);
+
+  const fallbackReason = loc(
+    unavailable === 'webgl_missing'
+      ? 'WebGL нет в этой среде'
+      : unavailable === 'webgl_context'
+        ? 'WebGL-контекст недоступен'
+        : 'не удалось загрузить локальную модель атлета',
+    unavailable === 'webgl_missing'
+      ? 'WebGL is not available in this environment'
+      : unavailable === 'webgl_context'
+        ? 'WebGL context is unavailable'
+        : 'could not load the local athlete model',
+  );
   const fallbackText = unavailable
     ? t(
-        `3D-сцена борьбы недоступна: ${unavailable === 'webgl_missing' ? 'WebGL нет в этой среде' : unavailable === 'webgl_context' ? 'WebGL-контекст недоступен' : 'не удалось загрузить локальную модель мышц'}. Управление углами, нагрузки и коррекция ниже работают без 3D.`,
-        `Table match 3D scene is unavailable: ${unavailable === 'webgl_missing' ? 'WebGL is not available in this environment' : unavailable === 'webgl_context' ? 'WebGL context is unavailable' : 'could not load the local muscle model'}. Angle controls, loads and corrections below still work without 3D.`,
+        `3D-сцена борьбы недоступна: ${fallbackReason}. Управление углами, нагрузки и коррекция ниже работают без 3D.`,
+        `Table match 3D scene is unavailable: ${fallbackReason}. Angle controls, loads and corrections below still work without 3D.`,
       )
     : '';
 
@@ -731,8 +743,8 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
       <div style={ARM_H}>{t('🤼 Борьба за столом — 3D-симуляция', '🤼 Table wrestling — 3D simulation')}</div>
       <div style={ARM_SMALL}>
         {t(
-          'Две руки на столе: выбери технику, слабую точку и углы (кисть / локоть / предплечье) — модель покажет борьбу и подсветит мышцы слабых точек по нагрузке. Учебная детерминированная модель, не измерение и не диагноз.',
-          'Two arms at the table: pick a technique, a weak point and the angles (wrist / elbow / forearm) — the model plays the match and highlights weak-point muscles by load. Educational deterministic model, not a measurement and not a diagnosis.',
+          'Два атлета за столом: выбери технику, слабую точку и углы (кисть / локоть / предплечье) — модель покажет борьбу и подсветит мышцы слабых точек и работающий корпус по нагрузке. Учебная детерминированная модель, не измерение и не диагноз.',
+          'Two athletes at the table: pick a technique, a weak point and the angles (wrist / elbow / forearm) — the model plays the match and highlights weak-point muscles and the working torso by load. Educational deterministic model, not a measurement and not a diagnosis.',
         )}
       </div>
 
@@ -751,7 +763,7 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
             <span className="am-corner am-corner--bl" aria-hidden="true" />
             <span className="am-corner am-corner--br" aria-hidden="true" />
             <div className="am-badge" aria-hidden="true">
-              {t('СТОЛ · борьба (учебная модель)', 'TABLE · match (training model)')}
+              {t('СТОЛ И АТЛЕТЫ · борьба (учебная модель)', 'TABLE & ATHLETES · match (training model)')}
             </div>
             {status === 'loading' && (
               <div className="am-loading" data-testid="armw-match-loading" role="status">
@@ -767,6 +779,27 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
             </div>
           </>
         )}
+      </div>
+
+      {/* ── Корпус в борьбе (HUD) ───────────────────────────────────────────────── */}
+      <div
+        data-testid="armw-match-body"
+        data-own-lean={Math.round(ownDrive.leanDeg)}
+        data-own-side={Math.round(ownDrive.sideBendDeg)}
+        data-own-twist={Math.round(ownDrive.twistDeg)}
+        data-opp-lean={Math.round(oppDrive.leanDeg)}
+        style={{ ...ARM_SMALL, marginTop: 6 }}
+      >
+        <b>{t('Корпус в борьбе', 'Torso in the match')}:</b> {t('вы', 'you')} — {t('наклон', 'lean')}{' '}
+        {Math.round(ownDrive.leanDeg)}° · {t('бок', 'side')} {Math.round(ownDrive.sideBendDeg)}° ·{' '}
+        {t('скрутка', 'twist')} {Math.round(ownDrive.twistDeg)}° · {t('соперник', 'opponent')} —{' '}
+        {Math.round(oppDrive.leanDeg)}° / {Math.round(oppDrive.sideBendDeg)}° / {Math.round(oppDrive.twistDeg)}°
+        <div style={{ marginTop: 2 }}>
+          {t(
+            'Корпус работает: наклон, боковой наклон и скрутка туловища к рабочей руке; мышцы спины и кора (широчайшие, разгибатели спины, трапеция, ромбовидная, прямая и косые живота, квадратная поясницы) подсвечиваются как работающие, слабые точки техники — по нагрузке. Эвристика, не измерение силы.',
+            'The torso works: forward lean, side bend and trunk twist toward the working arm; back and core muscles (lats, spinal erectors, trapezius, rhomboid, rectus and oblique abdominals, quadratus lumborum) are highlighted as working, technique weak points — by load. Heuristic, not a strength measurement.',
+          )}
+        </div>
       </div>
 
       {/* ── Техника и слабая точка ─────────────────────────────────────────────── */}
@@ -798,7 +831,7 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
             style={weakPointId === wp ? ARM_BTN_ON : ARM_BTN}
             onClick={() => onWeakPointChange(wp)}
           >
-            {armMatchWeakPointLabel(wp, en ? 'en' : 'ru')}
+            {weakPointLabel(wp)}
           </button>
         ))}
       </div>
@@ -947,7 +980,7 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
               style={{ ...ARM_TAG, display: 'block', marginTop: 6, whiteSpace: 'normal' }}
             >
               <div style={{ ...ARM_ROW, justifyContent: 'space-between' }}>
-                <b>{armMatchWeakPointLabel(load.weakPoint, en ? 'en' : 'ru')}</b>
+                <b>{weakPointLabel(load.weakPoint)}</b>
                 <span style={{ color }}>
                   {load.loadPct}% · {statusText}
                   {load.angle != null ? ` · ${t('угол', 'angle')} ${load.angle}°` : ''}
@@ -959,7 +992,7 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
               >
                 <div style={{ height: 6, borderRadius: 999, width: `${load.loadPct}%`, background: color }} />
               </div>
-              <div style={{ ...ARM_SMALL, marginTop: 4 }}>{en ? load.correctionEn : load.correctionRu}</div>
+              <div style={{ ...ARM_SMALL, marginTop: 4 }}>{loc(load.correctionRu, load.correctionEn)}</div>
             </div>
           );
         })}
@@ -967,8 +1000,8 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
 
       <div style={{ ...ARM_SMALL, marginTop: 8 }} data-testid="armw-match-disclaimer">
         {t(
-          'Учебная модель: нагрузка — эвристика по удалённости угла от рабочего диапазона ARM_BIOMECH, а не измерение силы; 3D-руки — сегментная анимация локальных мышц. Не диагноз и не медицинская рекомендация.',
-          'Training model: load is a heuristic based on distance from the ARM_BIOMECH working range, not a strength measurement; 3D arms are a segmented animation of local muscles. Not a diagnosis or medical advice.',
+          'Учебная модель: нагрузка — эвристика по удалённости угла от рабочего диапазона ARM_BIOMECH, а не измерение силы; 3D-сцена — кинематическая постановка полного тела (корпус, руки, ноги) из локальной анатомической модели, без физики тканей. Не диагноз и не медицинская рекомендация.',
+          'Training model: load is a heuristic based on distance from the ARM_BIOMECH working range, not a strength measurement; the 3D scene is a kinematic staging of the full body (torso, arms, legs) from the local anatomical model, without tissue physics. Not a diagnosis or medical advice.',
         )}
       </div>
     </section>

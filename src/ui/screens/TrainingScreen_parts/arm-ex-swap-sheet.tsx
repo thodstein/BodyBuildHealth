@@ -1,16 +1,30 @@
 import { useMemo, useState } from 'react';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
-import { useLocale } from '../../../data/interactions-labels';
+import { ARM_ES, armLocalize, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
 import { ARM_MUSCLE_EN } from '../../../data/arm-programs-en';
 import { armExerciseName, armExerciseTargetMuscle } from '../../../engines/arm/arm-exercises-en';
 import { ARM_MUSCLES, ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
 import { armExerciseWhy } from '../../../engines/arm/arm-exercise-why';
 import { armEquipmentAllows } from '../../../engines/arm/arm-builder.engine';
 import { scoreArmExerciseCandidate } from '../../../engines/arm/arm-exercise-selector.engine';
-import { ARM_EQUIP_RU, armRu } from './arm-labels-ru';
+import { ARM_EQUIP_RU } from './arm-labels-ru';
 import { ArmBadge, ArmSheet } from './arm-ui-states';
 
 export type ArmCatalogExercise = (typeof ARM_EXERCISES)[number];
+
+const EQUIP_EN: Record<string, string> = {
+  bodyweight: 'Bodyweight',
+  barbell: 'Barbell',
+  dumbbell: 'Dumbbells',
+  kettlebell: 'Kettlebell',
+  cable: 'Cable',
+  band: 'Resistance band',
+  machine: 'Machine',
+  grip_tool: 'Grip tool',
+  table: 'Arm table',
+  other: 'Other',
+  none: 'No equipment',
+};
 
 const SWAP_TITLE_EN: Record<string, string> = {
   'Выбор / замена упражнения': 'Exercise picker / substitution',
@@ -20,26 +34,36 @@ const SWAP_TITLE_EN: Record<string, string> = {
   'Выберите упражнение в плато': 'Choose exercise for a plateau',
 };
 
-function swapTitle(title: string | undefined, locale: 'ru' | 'en'): string {
-  if (locale !== 'en') return title || 'Выбор / замена упражнения';
-  if (!title) return 'Exercise picker / substitution';
-  if (SWAP_TITLE_EN[title]) return SWAP_TITLE_EN[title];
-  return /[А-Яа-яЁё]/.test(title) ? 'Exercise picker / substitution' : title;
+function pickExact(locale: ArmLang, ru: string, en: string): string {
+  if (locale === 'ru') return ru;
+  if (locale === 'en') return en;
+  const direct = ARM_ES[ru];
+  if (direct != null) return direct;
+  return ARM_ES[ru.replace(/\s+/g, ' ').trim()] ?? en;
 }
 
-function muscleLabel(muscle: unknown, locale: 'ru' | 'en'): string {
+function swapTitle(title: string | undefined, locale: ArmLang): string {
+  const fallbackRu = 'Выбор / замена упражнения';
+  const fallbackEn = 'Exercise picker / substitution';
+  if (!title) return pickExact(locale, fallbackRu, fallbackEn);
+  const enTitle = SWAP_TITLE_EN[title] ?? (/[А-Яа-яЁё]/.test(title) ? fallbackEn : title);
+  return pickExact(locale, title, enTitle);
+}
+
+function muscleLabel(muscle: unknown, locale: ArmLang): string {
   const key = String(muscle ?? '').trim();
-  if (!key) return locale === 'en' ? 'muscle' : 'мышца';
-  const hit = locale === 'en' ? ARM_MUSCLE_EN[key] || ARM_MUSCLE_RU[key] : ARM_MUSCLE_RU[key] || ARM_MUSCLE_EN[key];
-  return hit || key.replace(/_/g, ' ');
+  if (!key) return pickExact(locale, 'мышца', 'muscle');
+  const ru = ARM_MUSCLE_RU[key] || ARM_MUSCLE_EN[key] || key.replace(/_/g, ' ');
+  const en = ARM_MUSCLE_EN[key] || ARM_MUSCLE_RU[key] || key.replace(/_/g, ' ');
+  return pickExact(locale, ru, en);
 }
 
-function equipLabel(equipment: unknown, locale: 'ru' | 'en'): string {
+function equipLabel(equipment: unknown, locale: ArmLang): string {
   const key = String(equipment ?? '').trim();
-  if (!key) return locale === 'en' ? 'equipment' : 'инвентарь';
-  const localized = armRu(ARM_EQUIP_RU, key, '');
-  if (localized && localized !== key) return localized;
-  return key.replace(/_/g, ' ');
+  if (!key) return pickExact(locale, 'инвентарь', 'equipment');
+  const ru = ARM_EQUIP_RU[key] || ARM_EQUIP_RU[key.toLowerCase()] || key.replace(/_/g, ' ');
+  const en = EQUIP_EN[key] || EQUIP_EN[key.toLowerCase()] || key.replace(/_/g, ' ');
+  return pickExact(locale, ru, en);
 }
 
 /**
@@ -58,8 +82,9 @@ export function ArmExSwapSheet(props: {
   onSelect: (ex: ArmCatalogExercise) => void;
   onClose: () => void;
 }) {
-  const locale = useLocale();
-  const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
+  const locale = useArmLang();
+  const engLocale = locale === 'ru' ? 'ru' : 'en';
+  const t = (ru: string, en: string) => armPick(locale, ru, en);
   const [query, setQuery] = useState('');
   const [muscleFilter, setMuscleFilter] = useState<string>('all');
   const [onlyAllowedEquip, setOnlyAllowedEquip] = useState<boolean>(
@@ -76,8 +101,10 @@ export function ArmExSwapSheet(props: {
       if (q) {
         const en = armExerciseName(ex.id, 'en');
         const enTarget = armExerciseTargetMuscle(ex.id, 'en');
+        const es = armLocalize('es', ex.name);
+        const esTarget = armLocalize('es', ex.targetMuscle || '');
         const hay =
-          `${ex.name} ${ex.id} ${ex.targetMuscle || ''} ${ex.equipment || ''} ${ex.substitutionGroup || ''} ${en} ${enTarget} ${equipLabel(ex.equipment, locale)}`.toLowerCase();
+          `${ex.name} ${ex.id} ${ex.targetMuscle || ''} ${ex.equipment || ''} ${ex.substitutionGroup || ''} ${en} ${enTarget} ${es} ${esTarget} ${equipLabel(ex.equipment, locale)}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       if (muscleFilter !== 'all') {
@@ -115,7 +142,9 @@ export function ArmExSwapSheet(props: {
         if (ex.id === props.currentExerciseId) score -= 100;
         return { ex, score };
       })
-      .sort((a, b) => b.score - a.score || a.ex.name.localeCompare(b.ex.name));
+      .sort(
+        (a, b) => b.score - a.score || armLocalize(locale, a.ex.name).localeCompare(armLocalize(locale, b.ex.name)),
+      );
   }, [
     query,
     muscleFilter,
@@ -192,10 +221,14 @@ export function ArmExSwapSheet(props: {
           ) : (
             <>
               {candidates.slice(0, visibleLimit).map(({ ex }) => {
-                const why = armExerciseWhy(ex.id, locale);
+                const why = armExerciseWhy(ex.id, engLocale);
                 const isCur = ex.id === props.currentExerciseId;
-                const name = armExerciseName(ex.id, locale) || ex.name;
-                const targetMuscle = armExerciseTargetMuscle(ex.id, locale) || ex.targetMuscle || 'ARM';
+                const name = armLocalize(locale, ex.name, armExerciseName(ex.id, 'en') || ex.name);
+                const targetMuscle = armLocalize(
+                  locale,
+                  ex.targetMuscle || 'ARM',
+                  armExerciseTargetMuscle(ex.id, 'en') || ex.targetMuscle || 'ARM',
+                );
                 return (
                   <button
                     key={ex.id}

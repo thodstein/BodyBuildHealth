@@ -57,7 +57,7 @@ describe('ARM wave 11: source-guard', () => {
   it('пикер: onPickBuild и кнопка «⚡ Выбрать и собрать» добавлены, дефолт не сломан', () => {
     expect(PICKER_SRC).toContain('onPickBuild?: (entry: ArmProgramEntry) => void;');
     expect(PICKER_SRC).toContain('data-arm="program-pick-build"');
-    expect(PICKER_SRC).toContain('aria-label={`Выбрать и собрать ${entry.title}`}');
+    expect(PICKER_SRC).toContain("`Выбрать и собрать ${locale === 'ru' ? entry.title : title}`");
     expect(PICKER_SRC).toContain('onClick={() => onPickBuild(entry)}');
     expect(PICKER_SRC).toContain('⚡ Выбрать и собрать');
     expect(PICKER_SRC).toContain('data-arm="program-pick"');

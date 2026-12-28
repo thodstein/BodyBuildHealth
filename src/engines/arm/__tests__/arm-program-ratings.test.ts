@@ -18,6 +18,7 @@ import {
   type ArmProgramRatingSummary,
 } from '../arm-program-ratings.engine';
 import { clearLinkedTgToken, saveLinkedTgToken } from '../../../core/cloud-kv';
+import { ARM_READY_PROGRAMS } from '../arm-ready-programs';
 
 class MemoryStorage implements Storage {
   private map = new Map<string, string>();
@@ -100,13 +101,13 @@ describe('arm-program-ratings: кэш, нормализация и границ�
         summaries: {
           [PID]: { votes: 4.9, avg: 4.666 },
           [PID2]: { votes: -5, avg: 9 },
-          'bad-id': { votes: 1, avg: 3 },
+          'bad.id': { votes: 1, avg: 3 },
           'Bad-ID': { votes: 1, avg: 3 },
         },
         mine: {
           [PID]: { stars: 4, updatedAt: '2026-12-28T11:00:00Z' },
           [PID2]: { stars: 9, updatedAt: NOW },
-          'bad-id': { stars: 5, updatedAt: NOW },
+          'bad.id': { stars: 5, updatedAt: NOW },
         },
       }),
     );
@@ -230,13 +231,40 @@ describe('arm-program-ratings: RPC и синхронизация', () => {
         code: 'invalid_stars',
       });
     }
-    for (const id of ['', 'Bad-ID', 'a'.repeat(81), '../x', 'has space']) {
-      expect(await submitArmProgramRating(id, 4, { token: TOKEN })).toEqual({
+    for (const id of [
+      '',
+      'Bad-ID',
+      'a'.repeat(81),
+      '../x',
+      'has space',
+      'ab',
+      'a'.repeat(49),
+      '_leading',
+      '-leading',
+      '__proto__',
+      'constructor',
+      'prototype',
+    ]) {
+      expect(await submitArmProgramRating(id, 4, { token: TOKEN }), id).toEqual({
         ok: false,
         code: 'invalid_program',
       });
     }
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('strict allowlist program_id согласован с реальными id ARM_READY_PROGRAMS (и допускает дефис)', async () => {
+    const re = /^[a-z0-9][a-z0-9_-]{2,47}$/;
+    const dangerous = new Set(['__proto__', 'constructor', 'prototype']);
+    expect(ARM_READY_PROGRAMS.length).toBeGreaterThan(0);
+    for (const p of ARM_READY_PROGRAMS) {
+      expect(re.test(p.id), p.id).toBe(true);
+      expect(dangerous.has(p.id), p.id).toBe(false);
+      expect(p.id.length).toBeLessThanOrEqual(48);
+    }
+    const { calls } = installFetch(() => jsonResponse(true));
+    expect(await submitArmProgramRating('al-rt-custom_1', 4, { token: TOKEN })).toEqual({ ok: true, data: true });
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual({ p_program_id: 'al-rt-custom_1', p_stars: 4 });
   });
 
   it('submitArmProgramRating: POST arm_program_rate с p_program_id/p_stars и x-user-token', async () => {
@@ -272,6 +300,21 @@ describe('arm-program-ratings: RPC и синхронизация', () => {
     expect(await submitArmProgramRating(PID, 5, { token: TOKEN })).toMatchObject({
       ok: false,
       code: 'invalid_program',
+    });
+
+    // v2: серверные коды invalid_program_id и rate_limited пробрасываются честно.
+    installFetch(() => jsonResponse({ message: 'invalid_program_id' }, 400));
+    expect(await submitArmProgramRating(PID, 5, { token: TOKEN })).toMatchObject({
+      ok: false,
+      code: 'invalid_program_id',
+      error: 'invalid_program_id',
+    });
+
+    installFetch(() => jsonResponse({ message: 'rate_limited' }, 429));
+    expect(await submitArmProgramRating(PID, 5, { token: TOKEN })).toMatchObject({
+      ok: false,
+      code: 'rate_limited',
+      error: 'rate_limited',
     });
 
     installFetch(() => jsonResponse('not-a-bool'));
@@ -392,6 +435,42 @@ describe('arm-program-ratings: RPC и синхронизация', () => {
     expect(loadArmProgramRatingCache(store)).toEqual(res.cache);
   });
 
+  it('rateArmProgram: перечитывает кэш ПОСЛЕ RPC — параллельно обновлённые сводки не теряются', async () => {
+    const store = new MemoryStorage();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetchMock = vi.fn(async (url: string) => {
+      const rpc = String(url).split('/rest/v1/rpc/')[1] || '';
+      if (rpc === 'arm_program_rate') {
+        await gate;
+        return jsonResponse(true);
+      }
+      // Перечитывание сводки после RPC падает: итоговый кэш должен опираться на свежий локальный
+      // снимок (перечитанный ПОСЛЕ await), а не на устаревший снимок до сети.
+      throw new Error('offline');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const pending = rateArmProgram(PID, 5, NOW, { token: TOKEN, store });
+    // Пока arm_program_rate в полёте — другой вызов (syncArmProgramRatings) обновил сводки в Storage.
+    const concurrent: ArmProgramRatingCache = {
+      version: 1,
+      updatedAt: '2026-12-28T09:59:00Z',
+      summaries: { [PID]: { votes: 10, avg: 4.9 }, [PID2]: { votes: 3, avg: 4.3 } },
+      mine: {},
+    };
+    expect(saveArmProgramRatingCache(concurrent, store).ok).toBe(true);
+    release();
+    const res = await pending;
+    expect(res.ok).toBe(true);
+    expect(res.cache.mine[PID]).toEqual({ stars: 5, updatedAt: NOW });
+    expect(res.cache.summaries).toEqual(concurrent.summaries);
+    const stored = loadArmProgramRatingCache(store);
+    expect(stored.summaries).toEqual(concurrent.summaries);
+    expect(stored.mine[PID]).toEqual({ stars: 5, updatedAt: NOW });
+  });
+
   it('rateArmProgram: ошибка сервера → ok:false, myStars НЕ записывается', async () => {
     const store = new MemoryStorage();
     const before: ArmProgramRatingCache = {
@@ -451,6 +530,28 @@ describe('arm-program-ratings: RPC и синхронизация', () => {
       expect(r, bad).toMatchObject({ ok: false, code: 'invalid_program' });
     }
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('rateArmProgram: rate_limited / invalid_program_id от сервера → ok:false, оценка не записывается', async () => {
+    for (const [message, code] of [
+      ['rate_limited', 'rate_limited'],
+      ['invalid_program_id', 'invalid_program_id'],
+    ] as const) {
+      const store = new MemoryStorage();
+      const before: ArmProgramRatingCache = {
+        version: 1,
+        updatedAt: NOW,
+        summaries: {},
+        mine: {},
+      };
+      saveArmProgramRatingCache(before, store);
+      const { calls } = installFetch(() => jsonResponse({ message }, 400));
+      const res = await rateArmProgram(PID, 5, NOW, { token: TOKEN, store });
+      expect(res).toMatchObject({ ok: false, code, error: message });
+      expect(res.cache).toEqual(before);
+      expect(loadArmProgramRatingCache(store).mine[PID]).toBeUndefined();
+      expect(calls).toHaveLength(1);
+    }
   });
 
   it('dangerous program_id отсекаются в apply/rows/setMy; строки сводки ограничены MAX_SUMMARIES', () => {

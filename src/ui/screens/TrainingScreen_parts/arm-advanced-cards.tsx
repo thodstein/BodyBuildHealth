@@ -14,9 +14,11 @@ import { recalibrateArmWeights, type ArmWeightFactRow } from '../../../engines/a
 import { calibrateArmMevV2 } from '../../../engines/arm/arm-mev-calibration-v2.engine';
 import { suggestArmPlateauReplacement } from '../../../engines/arm/arm-plateau-replace.engine';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
+import { armExerciseName } from '../../../engines/arm/arm-exercises-en';
 import { loadHubDiarySessions } from '../../../engines/hub-diary.engine';
 import { ArmExSwapSheet } from './arm-ex-swap-sheet';
 import { ArmNotice } from './arm-ui-states';
+import { armL, armLDeep, armPick, useArmLang, type ArmLang } from '../../../data/arm-i18n';
 
 function numOrUndef(v: string): number | undefined {
   if (v.trim() === '') return undefined;
@@ -24,8 +26,24 @@ function numOrUndef(v: string): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+function exerciseTitle(id: string, locale: ArmLang): string {
+  const ru = ARM_EXERCISES.find((e) => e.id === id)?.name || id;
+  const en = armExerciseName(id, 'en') || ru;
+  return armPick(locale, ru, en);
+}
+
+function measurementLabel(key: string): string {
+  return armL((ARM_MEASUREMENT_LABEL as Record<string, string>)[key] || key);
+}
+
+function measurementUnitLabel(unit: string, locale: ArmLang): string {
+  if (unit === 'с') return armPick(locale, 'с', 's');
+  return armL(unit);
+}
+
 /** ARM-R15: единый ввод замеров (RT/Axle/Pinch/Hub/Block/Saxon/CoC/…) — один профиль для всех экранов. */
 export function ArmMeasurementsCard(props: { onApplyBench?: (bench: Record<string, number>) => void }) {
+  const locale = useArmLang();
   const [values, setValues] = useState<ArmMeasurements>(() => loadArmMeasurements());
   const [saved, setSaved] = useState<string | null>(null);
   const setKey = (k: (typeof ARM_MEASUREMENT_KEYS)[number], v: string) => {
@@ -39,22 +57,23 @@ export function ArmMeasurementsCard(props: { onApplyBench?: (bench: Record<strin
   };
   return (
     <div className="av2-card" data-arm="v2-measurements">
-      <h3 className="av2-card-title">Единый профиль замеров</h3>
+      <h3 className="av2-card-title">{armL('Единый профиль замеров')}</h3>
       <p className="av2-sub">
-        Один ввод RT/Axle/Pinch/Hub/Block/Saxon/CoC/Silver Bullet и др. — используется конструктором, библиотекой и
-        диагностикой.
+        {armL(
+          'Один ввод RT/Axle/Pinch/Hub/Block/Saxon/CoC/Silver Bullet и др. — используется конструктором, библиотекой и диагностикой.',
+        )}
       </p>
       <div className="av2-grid3">
         {ARM_MEASUREMENT_KEYS.map((k) => (
           <label key={k} className="av2-field">
-            <span className="av2-label">{ARM_MEASUREMENT_LABEL[k]}</span>
+            <span className="av2-label">{armL(ARM_MEASUREMENT_LABEL[k])}</span>
             <input
               className="av2-input"
               inputMode="decimal"
               value={values.values[k] ?? ''}
               onChange={(e) => setKey(k, e.target.value)}
-              aria-label={`${ARM_MEASUREMENT_LABEL[k]} (${ARM_MEASUREMENT_UNIT[k]})`}
-              placeholder={ARM_MEASUREMENT_UNIT[k]}
+              aria-label={`${armL(ARM_MEASUREMENT_LABEL[k])} (${measurementUnitLabel(ARM_MEASUREMENT_UNIT[k], locale)})`}
+              placeholder={measurementUnitLabel(ARM_MEASUREMENT_UNIT[k], locale)}
             />
           </label>
         ))}
@@ -68,7 +87,7 @@ export function ArmMeasurementsCard(props: { onApplyBench?: (bench: Record<strin
             setSaved(res.updatedAt ? `Сохранено (${res.updatedAt.slice(0, 19)}).` : 'Сохранено.');
           }}
         >
-          Сохранить замеры
+          {armL('Сохранить замеры')}
         </button>
         <button
           type="button"
@@ -79,9 +98,9 @@ export function ArmMeasurementsCard(props: { onApplyBench?: (bench: Record<strin
             setSaved('Бенчмарки переданы в конструктор.');
           }}
         >
-          Применить как бенчмарки
+          {armL('Применить как бенчмарки')}
         </button>
-        {saved ? <span className="av2-sub">{saved}</span> : null}
+        {saved ? <span className="av2-sub">{armL(saved)}</span> : null}
       </div>
     </div>
   );
@@ -93,6 +112,7 @@ export function ArmRecalibrateCard(props: {
   onApply?: (workMaxByExercise: Record<string, number>, rationale: string[]) => void;
   onApplyBench?: (bench: Record<string, number>) => void;
 }) {
+  const locale = useArmLang();
   const [exerciseId, setExerciseId] = useState(ARM_EXERCISES[0]?.id || 'wrist_curl_belt');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [weight, setWeight] = useState('');
@@ -100,7 +120,6 @@ export function ArmRecalibrateCard(props: {
   const [hold, setHold] = useState('');
   const [result, setResult] = useState<ReturnType<typeof recalibrateArmWeights> | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const pickedEx = useMemo(() => ARM_EXERCISES.find((e) => e.id === exerciseId), [exerciseId]);
 
   const run = () => {
     const facts: ArmWeightFactRow[] = [
@@ -172,7 +191,7 @@ export function ArmRecalibrateCard(props: {
       props.onApplyBench?.(bench);
       setInfo(
         `Подтянуты замеры: ${Object.keys(bench)
-          .map((k) => (ARM_MEASUREMENT_LABEL as Record<string, string>)[k] || k)
+          .map((k) => measurementLabel(k))
           .join(', ')}.`,
       );
     } catch {
@@ -182,46 +201,47 @@ export function ArmRecalibrateCard(props: {
 
   return (
     <div className="av2-card" data-arm="v2-recalibrate">
-      <h3 className="av2-card-title">Реальные веса → перекалибровка</h3>
+      <h3 className="av2-card-title">{armL('Реальные веса → перекалибровка')}</h3>
       <p className="av2-sub">
-        Оценка e1RM по факту (Epley ≤10 повторов / hold) или подтяните реальные данные из дневника и замеров.
-        Применяется только по вашему нажатию.
+        {armL(
+          'Оценка e1RM по факту (Epley ≤10 повторов / hold) или подтяните реальные данные из дневника и замеров. Применяется только по вашему нажатию.',
+        )}
       </p>
       <div className="av2-row" style={{ marginBottom: 8 }}>
         <button type="button" className="av2-btn" onClick={pullFromDiary}>
-          Подтянуть из дневника
+          {armL('Подтянуть из дневника')}
         </button>
         <button type="button" className="av2-btn" onClick={pullFromMeasurements}>
-          Подтянуть из замеров
+          {armL('Подтянуть из замеров')}
         </button>
       </div>
       <div className="av2-grid3">
         <div className="av2-field">
-          <span className="av2-label">Упражнение</span>
+          <span className="av2-label">{armL('Упражнение')}</span>
           <button
             type="button"
             className="av2-btn"
             style={{ width: '100%', justifyContent: 'space-between', textAlign: 'left' }}
-            aria-label="Упражнение для перекалибровки"
+            aria-label={armL('Упражнение для перекалибровки')}
             onClick={() => setPickerOpen(true)}
           >
-            <span>{pickedEx?.name || exerciseId}</span>
+            <span>{exerciseTitle(exerciseId, locale)}</span>
             <span aria-hidden="true">▾</span>
           </button>
         </div>
         <label className="av2-field">
-          <span className="av2-label">Вес, кг</span>
+          <span className="av2-label">{armL('Вес, кг')}</span>
           <input className="av2-input" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} />
         </label>
         <label className="av2-field">
-          <span className="av2-label">Повторы (или холд, сек)</span>
+          <span className="av2-label">{armL('Повторы (или холд, сек)')}</span>
           <div className="av2-row">
             <input
               className="av2-input"
               inputMode="numeric"
               value={reps}
               onChange={(e) => setReps(e.target.value)}
-              aria-label="Повторы"
+              aria-label={armL('Повторы')}
               style={{ flex: 1 }}
             />
             <input
@@ -229,8 +249,8 @@ export function ArmRecalibrateCard(props: {
               inputMode="numeric"
               value={hold}
               onChange={(e) => setHold(e.target.value)}
-              aria-label="Холд, сек"
-              placeholder="сек"
+              aria-label={armL('Холд, сек')}
+              placeholder={armL('сек')}
               style={{ flex: 1 }}
             />
           </div>
@@ -238,7 +258,7 @@ export function ArmRecalibrateCard(props: {
       </div>
       <div className="av2-row" style={{ marginTop: 8 }}>
         <button type="button" className="av2-btn" onClick={run}>
-          Рассчитать перекалибровку
+          {armL('Рассчитать перекалибровку')}
         </button>
         {result?.applied.length && props.onApply ? (
           <button
@@ -246,25 +266,25 @@ export function ArmRecalibrateCard(props: {
             className="av2-btn av2-btn-primary"
             onClick={() => props.onApply?.(result.workMaxByExercise, result.rationale)}
           >
-            Применить к рабочим весам
+            {armL('Применить к рабочим весам')}
           </button>
         ) : null}
       </div>
-      {info ? <ArmNotice tone="info">{info}</ArmNotice> : null}
+      {info ? <ArmNotice tone="info">{armL(info)}</ArmNotice> : null}
       {result ? (
         <ArmNotice tone={result.applied.length ? 'ok' : 'info'}>
-          {result.rationale.join(' ')}
+          {armLDeep(result.rationale).join(' ')}
           {result.applied
             .map((a) => {
-              const nm = ARM_EXERCISES.find((e) => e.id === a.exerciseId)?.name || a.exerciseId;
-              return ` ${nm}: ${a.previous ?? '—'} → ${a.next} кг (${a.note}).`;
+              const nm = exerciseTitle(a.exerciseId, locale);
+              return ` ${nm}: ${a.previous ?? '—'} → ${a.next} ${armL('кг')} (${armL(a.note)}).`;
             })
             .join('')}
         </ArmNotice>
       ) : null}
       <ArmExSwapSheet
         open={pickerOpen}
-        title="Выберите упражнение для калибровки"
+        title={armL('Выберите упражнение для калибровки')}
         currentExerciseId={exerciseId}
         onSelect={(ex) => setExerciseId(ex.id)}
         onClose={() => setPickerOpen(false)}
@@ -279,6 +299,7 @@ export function ArmMevV2Card(props: {
   onApply?: (result: ReturnType<typeof calibrateArmMevV2>) => void;
   onToast?: (msg: string) => void;
 }) {
+  useArmLang();
   const [muscle, setMuscle] = useState('wrist_flexors');
   const [pump, setPump] = useState('3');
   const [soreness, setSoreness] = useState('2');
@@ -301,11 +322,13 @@ export function ArmMevV2Card(props: {
   );
   return (
     <div className="av2-card" data-arm="v2-mev-v2">
-      <h3 className="av2-card-title">MEV-калибровка v2 (3 сигнала)</h3>
-      <p className="av2-sub">Эвристика/практика: насос, болезненность, работоспособность 0–5. Не медицинская шкала.</p>
+      <h3 className="av2-card-title">{armL('MEV-калибровка v2 (3 сигнала)')}</h3>
+      <p className="av2-sub">
+        {armL('Эвристика/практика: насос, болезненность, работоспособность 0–5. Не медицинская шкала.')}
+      </p>
       <div className="av2-grid2">
         <label className="av2-field">
-          <span className="av2-label">Мышца</span>
+          <span className="av2-label">{armL('Мышца')}</span>
           <div className="av2-row">
             {ARM_MUSCLES.map((m) => (
               <button
@@ -315,18 +338,18 @@ export function ArmMevV2Card(props: {
                 aria-pressed={muscle === m}
                 onClick={() => setMuscle(m)}
               >
-                {ARM_MUSCLE_RU[m] || m}
+                {armL(ARM_MUSCLE_RU[m] || m)}
               </button>
             ))}
           </div>
         </label>
         <div className="av2-grid3">
           <label className="av2-field">
-            <span className="av2-label">Насос 0–5</span>
+            <span className="av2-label">{armL('Насос 0–5')}</span>
             <input className="av2-input" inputMode="numeric" value={pump} onChange={(e) => setPump(e.target.value)} />
           </label>
           <label className="av2-field">
-            <span className="av2-label">Болезненность 0–5</span>
+            <span className="av2-label">{armL('Болезненность 0–5')}</span>
             <input
               className="av2-input"
               inputMode="numeric"
@@ -335,24 +358,24 @@ export function ArmMevV2Card(props: {
             />
           </label>
           <label className="av2-field">
-            <span className="av2-label">Работоспособность 0–5</span>
+            <span className="av2-label">{armL('Работоспособность 0–5')}</span>
             <input className="av2-input" inputMode="numeric" value={perf} onChange={(e) => setPerf(e.target.value)} />
           </label>
         </div>
       </div>
-      <p className="av2-sub">{result.summary.join(' · ')}</p>
+      <p className="av2-sub">{armLDeep(result.summary).join(' · ')}</p>
       {props.onApply ? (
         <button
           type="button"
           className="av2-btn av2-btn-primary"
           onClick={() => {
             props.onApply?.(result);
-            const msg = `MEV-калибровка применена (${ARM_MUSCLE_RU[muscle] || muscle}).`;
+            const msg = armL(`MEV-калибровка применена (${armL(ARM_MUSCLE_RU[muscle] || muscle)}).`);
             setAppliedMsg(msg);
             props.onToast?.(msg);
           }}
         >
-          Применить MEV-калибровку
+          {armL('Применить MEV-калибровку')}
         </button>
       ) : null}
       {appliedMsg ? <ArmNotice tone="ok">{appliedMsg}</ArmNotice> : null}
@@ -362,10 +385,10 @@ export function ArmMevV2Card(props: {
 
 /** ARM-R16: подбор замены при плато. */
 export function ArmPlateauCard(props: { onApplySwap?: (fromId: string, toId: string, toName: string) => void }) {
+  const locale = useArmLang();
   const [exerciseId, setExerciseId] = useState(ARM_EXERCISES[0]?.id || 'wrist_curl_belt');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [stalled, setStalled] = useState('3');
-  const pickedEx = useMemo(() => ARM_EXERCISES.find((e) => e.id === exerciseId), [exerciseId]);
   const res = useMemo(
     () => suggestArmPlateauReplacement({ exerciseId, stalledWeeks: Number(stalled) || 0 }),
     [exerciseId, stalled],
@@ -376,22 +399,22 @@ export function ArmPlateauCard(props: { onApplySwap?: (fromId: string, toId: str
   );
   return (
     <div className="av2-card" data-arm="v2-plateau">
-      <h3 className="av2-card-title">Застой/плато → замена</h3>
+      <h3 className="av2-card-title">{armL('Застой/плато → замена')}</h3>
       <div className="av2-grid2">
         <div className="av2-field">
-          <span className="av2-label">Упражнение</span>
+          <span className="av2-label">{armL('Упражнение')}</span>
           <button
             type="button"
             className="av2-btn"
             style={{ width: '100%', justifyContent: 'space-between', textAlign: 'left' }}
             onClick={() => setPickerOpen(true)}
           >
-            <span>{pickedEx?.name || exerciseId}</span>
+            <span>{exerciseTitle(exerciseId, locale)}</span>
             <span aria-hidden="true">▾</span>
           </button>
         </div>
         <label className="av2-field">
-          <span className="av2-label">Недель застоя</span>
+          <span className="av2-label">{armL('Недель застоя')}</span>
           <input
             className="av2-input"
             inputMode="numeric"
@@ -400,7 +423,7 @@ export function ArmPlateauCard(props: { onApplySwap?: (fromId: string, toId: str
           />
         </label>
       </div>
-      <ArmNotice tone={res.replaceWith ? 'ok' : 'info'}>{res.reason}</ArmNotice>
+      <ArmNotice tone={res.replaceWith ? 'ok' : 'info'}>{armL(res.reason)}</ArmNotice>
       {res.replaceWith && targetEx && props.onApplySwap ? (
         <div className="av2-row" style={{ marginTop: 8 }}>
           <button
@@ -408,13 +431,13 @@ export function ArmPlateauCard(props: { onApplySwap?: (fromId: string, toId: str
             className="av2-btn av2-btn-primary"
             onClick={() => props.onApplySwap?.(exerciseId, targetEx.id, targetEx.name)}
           >
-            Применить замену: {targetEx.name}
+            {armL('Применить замену:')} {exerciseTitle(targetEx.id, locale)}
           </button>
         </div>
       ) : null}
       <ArmExSwapSheet
         open={pickerOpen}
-        title="Выберите упражнение в плато"
+        title={armL('Выберите упражнение в плато')}
         currentExerciseId={exerciseId}
         onSelect={(ex) => setExerciseId(ex.id)}
         onClose={() => setPickerOpen(false)}

@@ -203,8 +203,10 @@ describe('конструктор: карточки сообщают о сбое 
   it('обе карточки получают onSaveError с честным текстом', () => {
     const src = fs.readFileSync(path.resolve(__dirname, '..', 'ArmAutoConstructor.tsx'), 'utf8');
     expect(src).toMatch(
-      /<ArmTechniqueCard[\s\S]*?onSaveError=\{\(\) => flash\('⚠ Не сохранено: хранилище недоступно'\)\}/,
+      /<ArmTechniqueCard[\s\S]*?onSaveError=\{\(\) => flash\((?:armL\()?'⚠ Не сохранено: хранилище недоступно'(?:\))?\)\}/,
     );
-    expect(src).toMatch(/<ArmGripCard[\s\S]*?onSaveError=\{\(\) => flash\('⚠ Не сохранено: хранилище недоступно'\)\}/);
+    expect(src).toMatch(
+      /<ArmGripCard[\s\S]*?onSaveError=\{\(\) => flash\((?:armL\()?'⚠ Не сохранено: хранилище недоступно'(?:\))?\)\}/,
+    );
   });
 });

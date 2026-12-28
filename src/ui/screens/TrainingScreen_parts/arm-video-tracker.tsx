@@ -22,6 +22,7 @@ import {
   suggestWeakPointsForTrack,
   type ArmTrajectoryType,
 } from '../../../engines/arm/arm-video-analysis.engine';
+import { armL, armLDeep, useArmLang } from '../../../data/arm-i18n';
 
 const SAMPLE_W = 160;
 const SAMPLE_H = 90;
@@ -95,6 +96,7 @@ function frameMotion(
  * Без пропа поведение прежнее (другие вызовы не затронуты).
  */
 export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCycle[]) => void }) {
+  useArmLang();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [status, setStatus] = useState<string>('');
@@ -401,7 +403,7 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
         const m = frameMotion(prev, img.data);
         prev = img.data;
         if (m) frames.push({ tMs: Math.round(t * 1000), cx: m.cx, cy: m.cy, area: m.area });
-        if (i % 10 === 0) setStatus(`Кадр ${i + 1}/${n}…`);
+        if (i % 10 === 0) setStatus(armL('Кадр') + ' ' + (i + 1) + '/' + n + '…');
       }
       if (seq !== loadSeqRef.current || unmountedRef.current) return;
       const res = buildTrackFromFrames(frames, { pixelsPerCm: pxPerCm });
@@ -435,8 +437,8 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
 
   return (
     <AdSec
-      title="📹 Разбор видео (трек кисти)"
-      hint="оффлайн: файл → кадры → траектория. Без CDN/поз-моделей"
+      title={armL('📹 Разбор видео (трек кисти)')}
+      hint={armL('оффлайн: файл → кадры → траектория. Без CDN/поз-моделей')}
       hook="video-track"
     >
       <div className="ad-row" style={{ flexWrap: 'wrap', gap: 6 }}>
@@ -455,12 +457,12 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
             cursor: busy ? 'not-allowed' : 'pointer',
           }}
         >
-          📷 Снять видео
+          {armL('📷 Снять видео')}
           <input
             type="file"
             accept="video/*"
             capture="environment"
-            aria-label="Снять видео схватки"
+            aria-label={armL('Снять видео схватки')}
             disabled={busy}
             onChange={(e) => {
               onPick(e.target.files?.[0]);
@@ -472,33 +474,33 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
         <input
           type="file"
           accept="video/*"
-          aria-label="Видео файл схватки"
+          aria-label={armL('Видео файл схватки')}
           disabled={busy}
           onChange={(e) => onPick(e.target.files?.[0])}
           style={{ minHeight: 44, fontSize: 13 }}
         />
-        <span className="ad-muted">Статичная камера, рука в кадре — 1–2 подхода</span>
+        <span className="ad-muted">{armL('Статичная камера, рука в кадре — 1–2 подхода')}</span>
       </div>
       <AdGrid cols="2">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <AdField label="Известный размер в кадре, см">
+          <AdField label={armL('Известный размер в кадре, см')}>
             <input
               value={knownCm}
               onChange={(e) => setKnownCm(e.target.value)}
               inputMode="decimal"
-              aria-label="Известный размер в кадре см"
+              aria-label={armL('Известный размер в кадре см')}
               placeholder="10"
               style={{ minHeight: 44 }}
             />
           </AdField>
-          <AdField label="Длина отрезка калибровки, px">
+          <AdField label={armL('Длина отрезка калибровки, px')}>
             <input
               value={spanInput}
               onChange={onSpanInputChange}
               inputMode="numeric"
               min={MIN_SPAN_PX}
               max={MAX_SPAN_PX}
-              aria-label="Длина отрезка калибровки, px"
+              aria-label={armL('Длина отрезка калибровки, px')}
               placeholder="2–160"
               style={{ minHeight: 44 }}
             />
@@ -511,11 +513,11 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
             value={sliderValue}
             onChange={onSliderChange}
             onKeyDown={onSliderKeyDown}
-            aria-label="Длина калибровочного отрезка, px"
+            aria-label={armL('Длина калибровочного отрезка, px')}
             aria-valuemin={MIN_SPAN_PX}
             aria-valuemax={MAX_SPAN_PX}
             aria-valuenow={sliderValue}
-            aria-valuetext={dragSpanPx != null ? `${dragSpanPx} px` : 'не задано'}
+            aria-valuetext={dragSpanPx != null ? `${dragSpanPx} px` : armL('не задано')}
             style={{
               minHeight: 44,
               width: '100%',
@@ -527,7 +529,7 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
           />
         </div>
         <div>
-          <div className="ad-fl">Отметка размера (drag по кадру)</div>
+          <div className="ad-fl">{armL('Отметка размера (drag по кадру)')}</div>
           <div style={{ position: 'relative', display: 'inline-block', width: '100%', maxWidth: 260 }}>
             <canvas
               ref={canvasRef}
@@ -535,11 +537,11 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
               height={SAMPLE_H}
               tabIndex={0}
               role="slider"
-              aria-label="Кадр для калибровки"
+              aria-label={armL('Кадр для калибровки')}
               aria-valuemin={MIN_SPAN_PX}
               aria-valuemax={MAX_SPAN_PX}
               aria-valuenow={dragSpanPx ?? DEFAULT_SPAN_PX}
-              aria-valuetext={dragSpanPx != null ? `Отрезок ${dragSpanPx} px` : 'не задан'}
+              aria-valuetext={dragSpanPx != null ? armL(`Отрезок ${dragSpanPx} px`) : armL('не задан')}
               aria-describedby={hintId}
               onKeyDown={onCanvasKeyDown}
               onFocus={() => setCanvasFocused(true)}
@@ -579,47 +581,62 @@ export function ArmVideoTracker({ onCycles }: { onCycles?: (cycles: VideoTrackCy
             )}
           </div>
           <div className="ad-muted" data-arm="video-cal">
-            {dragSpanPx != null
-              ? `Отрезок ${dragSpanPx}px${calibratedPxPerCm > 0 ? ` · ≈ ${calibratedPxPerCm} px/см` : ''}`
-              : 'Проведите drag по известному объекту'}
+            {dragSpanPx != null ? (
+              <>
+                {armL(`Отрезок ${dragSpanPx}px`)}
+                {calibratedPxPerCm > 0 ? (
+                  <>
+                    {' '}
+                    · ≈ {calibratedPxPerCm} {armL('px/см')}
+                  </>
+                ) : null}
+              </>
+            ) : (
+              armL('Проведите drag по известному объекту')
+            )}
           </div>
           <div className="ad-muted" id={hintId} data-arm="video-cal-hint" style={{ fontSize: 11, marginTop: 4 }}>
-            Стрелки на кадре/слайдере — длина отрезка; Esc — сброс
+            {armL('Стрелки на кадре/слайдере — длина отрезка; Esc — сброс')}
           </div>
         </div>
       </AdGrid>
       <div className="ad-row">
-        <AdBtn variant="primary" disabled={busy || !hasVideo} onClick={onAnalyze} aria-label="Разобрать видео">
-          {busy ? '⏳ …' : '▶ Разобрать'}
+        <AdBtn variant="primary" disabled={busy || !hasVideo} onClick={onAnalyze} aria-label={armL('Разобрать видео')}>
+          {busy ? '⏳ …' : armL('▶ Разобрать')}
         </AdBtn>
         <span className="ad-muted" data-arm="video-status">
-          {status}
+          {armL(status)}
         </span>
       </div>
       {summary && (
         <div className="ad-muted" data-arm="video-summary">
-          {summary}
+          {armL(summary)}
         </div>
       )}
       {reason && (
         <div className="ad-finding" data-level="warn" data-arm="video-reason">
-          ⚠ {reason}
+          ⚠ {armL(reason)}
         </div>
       )}
       {trackType && (
         <div className="ad-muted" data-arm="video-type">
-          Тип траектории:{' '}
+          {armL('Тип траектории:')}{' '}
           {trackType === 'inside_hook'
-            ? 'hook (внутрь)'
+            ? armL('hook (внутрь)')
             : trackType === 'outside_toproll'
-              ? 'toproll (наружу)'
-              : 'press (прямо)'}
-          {suggestions.length > 0 && <> · кандидаты в мёртвые точки: {suggestions.join(', ')} (подтвердите вручную)</>}
+              ? armL('toproll (наружу)')
+              : armL('press (прямо)')}
+          {suggestions.length > 0 && (
+            <>
+              {' '}
+              {armL('· кандидаты в мёртвые точки:')} {armLDeep(suggestions).join(', ')} {armL('(подтвердите вручную)')}
+            </>
+          )}
         </div>
       )}
       {notes.length > 0 && (
         <div className="ad-muted" data-arm="video-notes">
-          {notes.join(' · ')}
+          {armLDeep(notes).join(' · ')}
         </div>
       )}
       <video ref={videoRef} playsInline style={{ display: 'none' }} />
