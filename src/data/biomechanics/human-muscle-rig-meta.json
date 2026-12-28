@@ -1,0 +1,4174 @@
+{
+  "name": "human-muscle-rig",
+  "version": "1.2.0",
+  "license": "CC-BY-4.0",
+  "copyright": "© 2026 Robin Neubauer",
+  "attribution": "human-muscle-rig © 2026 Robin Neubauer, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Adapted from BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International (https://dbarchive.biosciencedbc.jp/en/bodyparts3d/).",
+  "units": "metres",
+  "axes": {
+    "up": "+Y",
+    "front": "+Z",
+    "left": "+X"
+  },
+  "palette": {
+    "cells": 512,
+    "cellPixels": 4,
+    "rows": 8,
+    "width": 2048,
+    "height": 8,
+    "shadeMin": 0.42,
+    "isolateShadeMin": 0.72,
+    "uv": "glTF: u = (cell + 0.5) / cells, v = (0.5 + shade * (rows - 1)) / rows; USD: v flipped (1 - v)"
+  },
+  "layers": [
+    {
+      "id": "muscles",
+      "index": 0
+    },
+    {
+      "id": "bones",
+      "index": 1
+    },
+    {
+      "id": "connective",
+      "index": 2
+    },
+    {
+      "id": "shell",
+      "index": 3
+    }
+  ],
+  "structures": [
+    {
+      "id": "hip_bone_r",
+      "base": "hip_bone",
+      "cell": 0,
+      "layer": "bones",
+      "side": "right",
+      "group": "pelvis",
+      "nameEn": "Hip bone",
+      "triangles": 1252
+    },
+    {
+      "id": "hip_bone_l",
+      "base": "hip_bone",
+      "cell": 1,
+      "layer": "bones",
+      "side": "left",
+      "group": "pelvis",
+      "nameEn": "Hip bone",
+      "triangles": 1252
+    },
+    {
+      "id": "sacrum",
+      "base": "sacrum",
+      "cell": 2,
+      "layer": "bones",
+      "side": "midline",
+      "group": "pelvis",
+      "nameEn": "Sacrum",
+      "triangles": 768
+    },
+    {
+      "id": "lumbar_vertebrae",
+      "base": "lumbar_vertebrae",
+      "cell": 3,
+      "layer": "bones",
+      "side": "midline",
+      "group": "spine",
+      "nameEn": "Lumbar vertebrae",
+      "triangles": 1362
+    },
+    {
+      "id": "thoracic_vertebrae",
+      "base": "thoracic_vertebrae",
+      "cell": 4,
+      "layer": "bones",
+      "side": "midline",
+      "group": "spine",
+      "nameEn": "Thoracic vertebrae",
+      "triangles": 2292
+    },
+    {
+      "id": "intervertebral_discs",
+      "base": "intervertebral_discs",
+      "cell": 5,
+      "layer": "bones",
+      "side": "midline",
+      "group": "spine",
+      "nameEn": "Intervertebral discs",
+      "triangles": 1375
+    },
+    {
+      "id": "ribs_r",
+      "base": "ribs",
+      "cell": 6,
+      "layer": "bones",
+      "side": "right",
+      "group": "ribcage",
+      "nameEn": "Ribs",
+      "triangles": 2298
+    },
+    {
+      "id": "ribs_l",
+      "base": "ribs",
+      "cell": 7,
+      "layer": "bones",
+      "side": "left",
+      "group": "ribcage",
+      "nameEn": "Ribs",
+      "triangles": 2298
+    },
+    {
+      "id": "costal_cartilage_r",
+      "base": "costal_cartilage",
+      "cell": 8,
+      "layer": "bones",
+      "side": "right",
+      "group": "ribcage",
+      "nameEn": "Costal cartilages",
+      "triangles": 456
+    },
+    {
+      "id": "costal_cartilage_l",
+      "base": "costal_cartilage",
+      "cell": 9,
+      "layer": "bones",
+      "side": "left",
+      "group": "ribcage",
+      "nameEn": "Costal cartilages",
+      "triangles": 456
+    },
+    {
+      "id": "sternum",
+      "base": "sternum",
+      "cell": 10,
+      "layer": "bones",
+      "side": "midline",
+      "group": "ribcage",
+      "nameEn": "Sternum",
+      "triangles": 445
+    },
+    {
+      "id": "scapula_r",
+      "base": "scapula",
+      "cell": 11,
+      "layer": "bones",
+      "side": "right",
+      "group": "shoulder_girdle",
+      "nameEn": "Shoulder blade",
+      "triangles": 710
+    },
+    {
+      "id": "scapula_l",
+      "base": "scapula",
+      "cell": 12,
+      "layer": "bones",
+      "side": "left",
+      "group": "shoulder_girdle",
+      "nameEn": "Shoulder blade",
+      "triangles": 710
+    },
+    {
+      "id": "clavicle_r",
+      "base": "clavicle",
+      "cell": 13,
+      "layer": "bones",
+      "side": "right",
+      "group": "shoulder_girdle",
+      "nameEn": "Collarbone",
+      "triangles": 188
+    },
+    {
+      "id": "clavicle_l",
+      "base": "clavicle",
+      "cell": 14,
+      "layer": "bones",
+      "side": "left",
+      "group": "shoulder_girdle",
+      "nameEn": "Collarbone",
+      "triangles": 188
+    },
+    {
+      "id": "humerus_r",
+      "base": "humerus",
+      "cell": 15,
+      "layer": "bones",
+      "side": "right",
+      "group": "arm",
+      "nameEn": "Humerus",
+      "triangles": 626
+    },
+    {
+      "id": "humerus_l",
+      "base": "humerus",
+      "cell": 16,
+      "layer": "bones",
+      "side": "left",
+      "group": "arm",
+      "nameEn": "Humerus",
+      "triangles": 626
+    },
+    {
+      "id": "skull",
+      "base": "skull",
+      "cell": 17,
+      "layer": "bones",
+      "side": "midline",
+      "group": "head",
+      "nameEn": "Skull",
+      "triangles": 13942
+    },
+    {
+      "id": "mandible",
+      "base": "mandible",
+      "cell": 18,
+      "layer": "bones",
+      "side": "midline",
+      "group": "head",
+      "nameEn": "Lower jaw",
+      "triangles": 1804
+    },
+    {
+      "id": "cervical_vertebrae",
+      "base": "cervical_vertebrae",
+      "cell": 19,
+      "layer": "bones",
+      "side": "midline",
+      "group": "spine",
+      "nameEn": "Cervical vertebrae",
+      "triangles": 808
+    },
+    {
+      "id": "radius_r",
+      "base": "radius",
+      "cell": 20,
+      "layer": "bones",
+      "side": "right",
+      "group": "arm",
+      "nameEn": "Radius",
+      "triangles": 264
+    },
+    {
+      "id": "radius_l",
+      "base": "radius",
+      "cell": 21,
+      "layer": "bones",
+      "side": "left",
+      "group": "arm",
+      "nameEn": "Radius",
+      "triangles": 264
+    },
+    {
+      "id": "ulna_r",
+      "base": "ulna",
+      "cell": 22,
+      "layer": "bones",
+      "side": "right",
+      "group": "arm",
+      "nameEn": "Ulna",
+      "triangles": 266
+    },
+    {
+      "id": "ulna_l",
+      "base": "ulna",
+      "cell": 23,
+      "layer": "bones",
+      "side": "left",
+      "group": "arm",
+      "nameEn": "Ulna",
+      "triangles": 266
+    },
+    {
+      "id": "hand_bones_r",
+      "base": "hand_bones",
+      "cell": 24,
+      "layer": "bones",
+      "side": "right",
+      "group": "hand",
+      "nameEn": "Bones of the hand",
+      "triangles": 2462
+    },
+    {
+      "id": "hand_bones_l",
+      "base": "hand_bones",
+      "cell": 25,
+      "layer": "bones",
+      "side": "left",
+      "group": "hand",
+      "nameEn": "Bones of the hand",
+      "triangles": 2462
+    },
+    {
+      "id": "femur_r",
+      "base": "femur",
+      "cell": 26,
+      "layer": "bones",
+      "side": "right",
+      "group": "leg",
+      "nameEn": "Thigh bone",
+      "triangles": 1362
+    },
+    {
+      "id": "femur_l",
+      "base": "femur",
+      "cell": 27,
+      "layer": "bones",
+      "side": "left",
+      "group": "leg",
+      "nameEn": "Thigh bone",
+      "triangles": 1362
+    },
+    {
+      "id": "patella_r",
+      "base": "patella",
+      "cell": 28,
+      "layer": "bones",
+      "side": "right",
+      "group": "leg",
+      "nameEn": "Kneecap",
+      "triangles": 68
+    },
+    {
+      "id": "patella_l",
+      "base": "patella",
+      "cell": 29,
+      "layer": "bones",
+      "side": "left",
+      "group": "leg",
+      "nameEn": "Kneecap",
+      "triangles": 68
+    },
+    {
+      "id": "tibia_r",
+      "base": "tibia",
+      "cell": 30,
+      "layer": "bones",
+      "side": "right",
+      "group": "leg",
+      "nameEn": "Shin bone",
+      "triangles": 928
+    },
+    {
+      "id": "tibia_l",
+      "base": "tibia",
+      "cell": 31,
+      "layer": "bones",
+      "side": "left",
+      "group": "leg",
+      "nameEn": "Shin bone",
+      "triangles": 928
+    },
+    {
+      "id": "fibula_r",
+      "base": "fibula",
+      "cell": 32,
+      "layer": "bones",
+      "side": "right",
+      "group": "leg",
+      "nameEn": "Calf bone",
+      "triangles": 384
+    },
+    {
+      "id": "fibula_l",
+      "base": "fibula",
+      "cell": 33,
+      "layer": "bones",
+      "side": "left",
+      "group": "leg",
+      "nameEn": "Calf bone",
+      "triangles": 384
+    },
+    {
+      "id": "foot_bones_r",
+      "base": "foot_bones",
+      "cell": 34,
+      "layer": "bones",
+      "side": "right",
+      "group": "foot",
+      "nameEn": "Bones of the foot",
+      "triangles": 3874
+    },
+    {
+      "id": "foot_bones_l",
+      "base": "foot_bones",
+      "cell": 35,
+      "layer": "bones",
+      "side": "left",
+      "group": "foot",
+      "nameEn": "Bones of the foot",
+      "triangles": 3874
+    },
+    {
+      "id": "hyoid_bone",
+      "base": "hyoid_bone",
+      "cell": 36,
+      "layer": "bones",
+      "side": "midline",
+      "group": "head",
+      "nameEn": "Hyoid bone",
+      "triangles": 180
+    },
+    {
+      "id": "upper_teeth",
+      "base": "upper_teeth",
+      "cell": 37,
+      "layer": "bones",
+      "side": "midline",
+      "group": "head",
+      "nameEn": "Upper teeth",
+      "triangles": 1746
+    },
+    {
+      "id": "lower_teeth",
+      "base": "lower_teeth",
+      "cell": 38,
+      "layer": "bones",
+      "side": "midline",
+      "group": "head",
+      "nameEn": "Lower teeth",
+      "triangles": 1436
+    },
+    {
+      "id": "rectus_abdominis_r",
+      "base": "rectus_abdominis",
+      "cell": 128,
+      "layer": "muscles",
+      "side": "right",
+      "group": "abs",
+      "nameEn": "Rectus abdominis",
+      "triangles": 1330
+    },
+    {
+      "id": "rectus_abdominis_l",
+      "base": "rectus_abdominis",
+      "cell": 129,
+      "layer": "muscles",
+      "side": "left",
+      "group": "abs",
+      "nameEn": "Rectus abdominis",
+      "triangles": 1330
+    },
+    {
+      "id": "external_oblique_r",
+      "base": "external_oblique",
+      "cell": 130,
+      "layer": "muscles",
+      "side": "right",
+      "group": "obliques",
+      "nameEn": "External oblique",
+      "triangles": 2514
+    },
+    {
+      "id": "external_oblique_l",
+      "base": "external_oblique",
+      "cell": 131,
+      "layer": "muscles",
+      "side": "left",
+      "group": "obliques",
+      "nameEn": "External oblique",
+      "triangles": 2514
+    },
+    {
+      "id": "internal_oblique_r",
+      "base": "internal_oblique",
+      "cell": 132,
+      "layer": "muscles",
+      "side": "right",
+      "group": "obliques",
+      "nameEn": "Internal oblique",
+      "triangles": 1032
+    },
+    {
+      "id": "internal_oblique_l",
+      "base": "internal_oblique",
+      "cell": 133,
+      "layer": "muscles",
+      "side": "left",
+      "group": "obliques",
+      "nameEn": "Internal oblique",
+      "triangles": 1032
+    },
+    {
+      "id": "transversus_abdominis_r",
+      "base": "transversus_abdominis",
+      "cell": 134,
+      "layer": "muscles",
+      "side": "right",
+      "group": "deep_core",
+      "nameEn": "Transversus abdominis",
+      "triangles": 1938
+    },
+    {
+      "id": "transversus_abdominis_l",
+      "base": "transversus_abdominis",
+      "cell": 135,
+      "layer": "muscles",
+      "side": "left",
+      "group": "deep_core",
+      "nameEn": "Transversus abdominis",
+      "triangles": 1938
+    },
+    {
+      "id": "quadratus_lumborum_r",
+      "base": "quadratus_lumborum",
+      "cell": 136,
+      "layer": "muscles",
+      "side": "right",
+      "group": "deep_core",
+      "nameEn": "Quadratus lumborum",
+      "triangles": 392
+    },
+    {
+      "id": "quadratus_lumborum_l",
+      "base": "quadratus_lumborum",
+      "cell": 137,
+      "layer": "muscles",
+      "side": "left",
+      "group": "deep_core",
+      "nameEn": "Quadratus lumborum",
+      "triangles": 392
+    },
+    {
+      "id": "latissimus_dorsi_r",
+      "base": "latissimus_dorsi",
+      "cell": 138,
+      "layer": "muscles",
+      "side": "right",
+      "group": "lats",
+      "nameEn": "Latissimus dorsi",
+      "triangles": 1758
+    },
+    {
+      "id": "latissimus_dorsi_l",
+      "base": "latissimus_dorsi",
+      "cell": 139,
+      "layer": "muscles",
+      "side": "left",
+      "group": "lats",
+      "nameEn": "Latissimus dorsi",
+      "triangles": 1758
+    },
+    {
+      "id": "serratus_anterior_r",
+      "base": "serratus_anterior",
+      "cell": 140,
+      "layer": "muscles",
+      "side": "right",
+      "group": "serratus",
+      "nameEn": "Serratus anterior",
+      "triangles": 1292
+    },
+    {
+      "id": "serratus_anterior_l",
+      "base": "serratus_anterior",
+      "cell": 141,
+      "layer": "muscles",
+      "side": "left",
+      "group": "serratus",
+      "nameEn": "Serratus anterior",
+      "triangles": 1292
+    },
+    {
+      "id": "pectoralis_major_clavicular_r",
+      "base": "pectoralis_major_clavicular",
+      "cell": 142,
+      "layer": "muscles",
+      "side": "right",
+      "group": "chest",
+      "nameEn": "Pectoralis major, clavicular part",
+      "triangles": 318
+    },
+    {
+      "id": "pectoralis_major_clavicular_l",
+      "base": "pectoralis_major_clavicular",
+      "cell": 143,
+      "layer": "muscles",
+      "side": "left",
+      "group": "chest",
+      "nameEn": "Pectoralis major, clavicular part",
+      "triangles": 318
+    },
+    {
+      "id": "pectoralis_major_sternocostal_r",
+      "base": "pectoralis_major_sternocostal",
+      "cell": 144,
+      "layer": "muscles",
+      "side": "right",
+      "group": "chest",
+      "nameEn": "Pectoralis major, sternocostal part",
+      "triangles": 1222
+    },
+    {
+      "id": "pectoralis_major_sternocostal_l",
+      "base": "pectoralis_major_sternocostal",
+      "cell": 145,
+      "layer": "muscles",
+      "side": "left",
+      "group": "chest",
+      "nameEn": "Pectoralis major, sternocostal part",
+      "triangles": 1222
+    },
+    {
+      "id": "pectoralis_major_abdominal_r",
+      "base": "pectoralis_major_abdominal",
+      "cell": 146,
+      "layer": "muscles",
+      "side": "right",
+      "group": "chest",
+      "nameEn": "Pectoralis major, abdominal part",
+      "triangles": 252
+    },
+    {
+      "id": "pectoralis_major_abdominal_l",
+      "base": "pectoralis_major_abdominal",
+      "cell": 147,
+      "layer": "muscles",
+      "side": "left",
+      "group": "chest",
+      "nameEn": "Pectoralis major, abdominal part",
+      "triangles": 252
+    },
+    {
+      "id": "pectoralis_minor_r",
+      "base": "pectoralis_minor",
+      "cell": 148,
+      "layer": "muscles",
+      "side": "right",
+      "group": "chest",
+      "nameEn": "Pectoralis minor",
+      "triangles": 272
+    },
+    {
+      "id": "pectoralis_minor_l",
+      "base": "pectoralis_minor",
+      "cell": 149,
+      "layer": "muscles",
+      "side": "left",
+      "group": "chest",
+      "nameEn": "Pectoralis minor",
+      "triangles": 272
+    },
+    {
+      "id": "trapezius_middle_r",
+      "base": "trapezius_middle",
+      "cell": 150,
+      "layer": "muscles",
+      "side": "right",
+      "group": "traps",
+      "nameEn": "Trapezius, middle part",
+      "triangles": 388
+    },
+    {
+      "id": "trapezius_middle_l",
+      "base": "trapezius_middle",
+      "cell": 151,
+      "layer": "muscles",
+      "side": "left",
+      "group": "traps",
+      "nameEn": "Trapezius, middle part",
+      "triangles": 388
+    },
+    {
+      "id": "trapezius_lower_r",
+      "base": "trapezius_lower",
+      "cell": 152,
+      "layer": "muscles",
+      "side": "right",
+      "group": "traps",
+      "nameEn": "Trapezius, lower part",
+      "triangles": 948
+    },
+    {
+      "id": "trapezius_lower_l",
+      "base": "trapezius_lower",
+      "cell": 153,
+      "layer": "muscles",
+      "side": "left",
+      "group": "traps",
+      "nameEn": "Trapezius, lower part",
+      "triangles": 948
+    },
+    {
+      "id": "rhomboids_r",
+      "base": "rhomboids",
+      "cell": 154,
+      "layer": "muscles",
+      "side": "right",
+      "group": "upper_back",
+      "nameEn": "Rhomboids",
+      "triangles": 352
+    },
+    {
+      "id": "rhomboids_l",
+      "base": "rhomboids",
+      "cell": 155,
+      "layer": "muscles",
+      "side": "left",
+      "group": "upper_back",
+      "nameEn": "Rhomboids",
+      "triangles": 352
+    },
+    {
+      "id": "teres_major_r",
+      "base": "teres_major",
+      "cell": 156,
+      "layer": "muscles",
+      "side": "right",
+      "group": "upper_back",
+      "nameEn": "Teres major",
+      "triangles": 244
+    },
+    {
+      "id": "teres_major_l",
+      "base": "teres_major",
+      "cell": 157,
+      "layer": "muscles",
+      "side": "left",
+      "group": "upper_back",
+      "nameEn": "Teres major",
+      "triangles": 244
+    },
+    {
+      "id": "erector_spinae_r",
+      "base": "erector_spinae",
+      "cell": 158,
+      "layer": "muscles",
+      "side": "right",
+      "group": "lower_back",
+      "nameEn": "Erector spinae",
+      "triangles": 2092
+    },
+    {
+      "id": "erector_spinae_l",
+      "base": "erector_spinae",
+      "cell": 159,
+      "layer": "muscles",
+      "side": "left",
+      "group": "lower_back",
+      "nameEn": "Erector spinae",
+      "triangles": 2092
+    },
+    {
+      "id": "deep_spinal_muscles_r",
+      "base": "deep_spinal_muscles",
+      "cell": 160,
+      "layer": "muscles",
+      "side": "right",
+      "group": "lower_back",
+      "nameEn": "Deep spinal muscles (multifidus group)",
+      "triangles": 1260
+    },
+    {
+      "id": "deep_spinal_muscles_l",
+      "base": "deep_spinal_muscles",
+      "cell": 161,
+      "layer": "muscles",
+      "side": "left",
+      "group": "lower_back",
+      "nameEn": "Deep spinal muscles (multifidus group)",
+      "triangles": 1260
+    },
+    {
+      "id": "serratus_posterior_inferior_r",
+      "base": "serratus_posterior_inferior",
+      "cell": 162,
+      "layer": "muscles",
+      "side": "right",
+      "group": "lower_back",
+      "nameEn": "Serratus posterior inferior",
+      "triangles": 480
+    },
+    {
+      "id": "serratus_posterior_inferior_l",
+      "base": "serratus_posterior_inferior",
+      "cell": 163,
+      "layer": "muscles",
+      "side": "left",
+      "group": "lower_back",
+      "nameEn": "Serratus posterior inferior",
+      "triangles": 480
+    },
+    {
+      "id": "intercostals_r",
+      "base": "intercostals",
+      "cell": 164,
+      "layer": "muscles",
+      "side": "right",
+      "group": "intercostals",
+      "nameEn": "Intercostal muscles",
+      "triangles": 2948
+    },
+    {
+      "id": "intercostals_l",
+      "base": "intercostals",
+      "cell": 165,
+      "layer": "muscles",
+      "side": "left",
+      "group": "intercostals",
+      "nameEn": "Intercostal muscles",
+      "triangles": 2948
+    },
+    {
+      "id": "sternocleidomastoid_r",
+      "base": "sternocleidomastoid",
+      "cell": 166,
+      "layer": "muscles",
+      "side": "right",
+      "group": "neck",
+      "nameEn": "Sternocleidomastoid",
+      "triangles": 340
+    },
+    {
+      "id": "sternocleidomastoid_l",
+      "base": "sternocleidomastoid",
+      "cell": 167,
+      "layer": "muscles",
+      "side": "left",
+      "group": "neck",
+      "nameEn": "Sternocleidomastoid",
+      "triangles": 340
+    },
+    {
+      "id": "scalenes_r",
+      "base": "scalenes",
+      "cell": 168,
+      "layer": "muscles",
+      "side": "right",
+      "group": "neck",
+      "nameEn": "Scalene muscles",
+      "triangles": 168
+    },
+    {
+      "id": "scalenes_l",
+      "base": "scalenes",
+      "cell": 169,
+      "layer": "muscles",
+      "side": "left",
+      "group": "neck",
+      "nameEn": "Scalene muscles",
+      "triangles": 168
+    },
+    {
+      "id": "levator_scapulae_r",
+      "base": "levator_scapulae",
+      "cell": 170,
+      "layer": "muscles",
+      "side": "right",
+      "group": "neck",
+      "nameEn": "Levator scapulae",
+      "triangles": 206
+    },
+    {
+      "id": "levator_scapulae_l",
+      "base": "levator_scapulae",
+      "cell": 171,
+      "layer": "muscles",
+      "side": "left",
+      "group": "neck",
+      "nameEn": "Levator scapulae",
+      "triangles": 206
+    },
+    {
+      "id": "splenius_r",
+      "base": "splenius",
+      "cell": 172,
+      "layer": "muscles",
+      "side": "right",
+      "group": "neck",
+      "nameEn": "Splenius",
+      "triangles": 452
+    },
+    {
+      "id": "splenius_l",
+      "base": "splenius",
+      "cell": 173,
+      "layer": "muscles",
+      "side": "left",
+      "group": "neck",
+      "nameEn": "Splenius",
+      "triangles": 452
+    },
+    {
+      "id": "semispinalis_capitis_r",
+      "base": "semispinalis_capitis",
+      "cell": 174,
+      "layer": "muscles",
+      "side": "right",
+      "group": "neck",
+      "nameEn": "Semispinalis capitis",
+      "triangles": 290
+    },
+    {
+      "id": "semispinalis_capitis_l",
+      "base": "semispinalis_capitis",
+      "cell": 175,
+      "layer": "muscles",
+      "side": "left",
+      "group": "neck",
+      "nameEn": "Semispinalis capitis",
+      "triangles": 290
+    },
+    {
+      "id": "infrahyoid_muscles_r",
+      "base": "infrahyoid_muscles",
+      "cell": 176,
+      "layer": "muscles",
+      "side": "right",
+      "group": "neck",
+      "nameEn": "Infrahyoid muscles",
+      "triangles": 272
+    },
+    {
+      "id": "infrahyoid_muscles_l",
+      "base": "infrahyoid_muscles",
+      "cell": 177,
+      "layer": "muscles",
+      "side": "left",
+      "group": "neck",
+      "nameEn": "Infrahyoid muscles",
+      "triangles": 272
+    },
+    {
+      "id": "trapezius_upper_r",
+      "base": "trapezius_upper",
+      "cell": 178,
+      "layer": "muscles",
+      "side": "right",
+      "group": "traps",
+      "nameEn": "Trapezius, upper part",
+      "triangles": 604
+    },
+    {
+      "id": "trapezius_upper_l",
+      "base": "trapezius_upper",
+      "cell": 179,
+      "layer": "muscles",
+      "side": "left",
+      "group": "traps",
+      "nameEn": "Trapezius, upper part",
+      "triangles": 604
+    },
+    {
+      "id": "deltoid_anterior_r",
+      "base": "deltoid_anterior",
+      "cell": 180,
+      "layer": "muscles",
+      "side": "right",
+      "group": "shoulders",
+      "nameEn": "Deltoid, front part",
+      "triangles": 360
+    },
+    {
+      "id": "deltoid_anterior_l",
+      "base": "deltoid_anterior",
+      "cell": 181,
+      "layer": "muscles",
+      "side": "left",
+      "group": "shoulders",
+      "nameEn": "Deltoid, front part",
+      "triangles": 360
+    },
+    {
+      "id": "deltoid_lateral_r",
+      "base": "deltoid_lateral",
+      "cell": 182,
+      "layer": "muscles",
+      "side": "right",
+      "group": "shoulders",
+      "nameEn": "Deltoid, middle part",
+      "triangles": 428
+    },
+    {
+      "id": "deltoid_lateral_l",
+      "base": "deltoid_lateral",
+      "cell": 183,
+      "layer": "muscles",
+      "side": "left",
+      "group": "shoulders",
+      "nameEn": "Deltoid, middle part",
+      "triangles": 428
+    },
+    {
+      "id": "deltoid_posterior_r",
+      "base": "deltoid_posterior",
+      "cell": 184,
+      "layer": "muscles",
+      "side": "right",
+      "group": "shoulders",
+      "nameEn": "Deltoid, rear part",
+      "triangles": 598
+    },
+    {
+      "id": "deltoid_posterior_l",
+      "base": "deltoid_posterior",
+      "cell": 185,
+      "layer": "muscles",
+      "side": "left",
+      "group": "shoulders",
+      "nameEn": "Deltoid, rear part",
+      "triangles": 598
+    },
+    {
+      "id": "supraspinatus_r",
+      "base": "supraspinatus",
+      "cell": 186,
+      "layer": "muscles",
+      "side": "right",
+      "group": "rotator_cuff",
+      "nameEn": "Supraspinatus",
+      "triangles": 226
+    },
+    {
+      "id": "supraspinatus_l",
+      "base": "supraspinatus",
+      "cell": 187,
+      "layer": "muscles",
+      "side": "left",
+      "group": "rotator_cuff",
+      "nameEn": "Supraspinatus",
+      "triangles": 226
+    },
+    {
+      "id": "infraspinatus_r",
+      "base": "infraspinatus",
+      "cell": 188,
+      "layer": "muscles",
+      "side": "right",
+      "group": "rotator_cuff",
+      "nameEn": "Infraspinatus",
+      "triangles": 478
+    },
+    {
+      "id": "infraspinatus_l",
+      "base": "infraspinatus",
+      "cell": 189,
+      "layer": "muscles",
+      "side": "left",
+      "group": "rotator_cuff",
+      "nameEn": "Infraspinatus",
+      "triangles": 478
+    },
+    {
+      "id": "teres_minor_r",
+      "base": "teres_minor",
+      "cell": 190,
+      "layer": "muscles",
+      "side": "right",
+      "group": "rotator_cuff",
+      "nameEn": "Teres minor",
+      "triangles": 188
+    },
+    {
+      "id": "teres_minor_l",
+      "base": "teres_minor",
+      "cell": 191,
+      "layer": "muscles",
+      "side": "left",
+      "group": "rotator_cuff",
+      "nameEn": "Teres minor",
+      "triangles": 188
+    },
+    {
+      "id": "subscapularis_r",
+      "base": "subscapularis",
+      "cell": 192,
+      "layer": "muscles",
+      "side": "right",
+      "group": "rotator_cuff",
+      "nameEn": "Subscapularis",
+      "triangles": 686
+    },
+    {
+      "id": "subscapularis_l",
+      "base": "subscapularis",
+      "cell": 193,
+      "layer": "muscles",
+      "side": "left",
+      "group": "rotator_cuff",
+      "nameEn": "Subscapularis",
+      "triangles": 686
+    },
+    {
+      "id": "biceps_brachii_long_r",
+      "base": "biceps_brachii_long",
+      "cell": 194,
+      "layer": "muscles",
+      "side": "right",
+      "group": "biceps",
+      "nameEn": "Biceps brachii, long head",
+      "triangles": 460
+    },
+    {
+      "id": "biceps_brachii_long_l",
+      "base": "biceps_brachii_long",
+      "cell": 195,
+      "layer": "muscles",
+      "side": "left",
+      "group": "biceps",
+      "nameEn": "Biceps brachii, long head",
+      "triangles": 460
+    },
+    {
+      "id": "biceps_brachii_short_r",
+      "base": "biceps_brachii_short",
+      "cell": 196,
+      "layer": "muscles",
+      "side": "right",
+      "group": "biceps",
+      "nameEn": "Biceps brachii, short head",
+      "triangles": 398
+    },
+    {
+      "id": "biceps_brachii_short_l",
+      "base": "biceps_brachii_short",
+      "cell": 197,
+      "layer": "muscles",
+      "side": "left",
+      "group": "biceps",
+      "nameEn": "Biceps brachii, short head",
+      "triangles": 398
+    },
+    {
+      "id": "coracobrachialis_r",
+      "base": "coracobrachialis",
+      "cell": 198,
+      "layer": "muscles",
+      "side": "right",
+      "group": "biceps",
+      "nameEn": "Coracobrachialis",
+      "triangles": 168
+    },
+    {
+      "id": "coracobrachialis_l",
+      "base": "coracobrachialis",
+      "cell": 199,
+      "layer": "muscles",
+      "side": "left",
+      "group": "biceps",
+      "nameEn": "Coracobrachialis",
+      "triangles": 168
+    },
+    {
+      "id": "brachialis_r",
+      "base": "brachialis",
+      "cell": 200,
+      "layer": "muscles",
+      "side": "right",
+      "group": "biceps",
+      "nameEn": "Brachialis",
+      "triangles": 494
+    },
+    {
+      "id": "brachialis_l",
+      "base": "brachialis",
+      "cell": 201,
+      "layer": "muscles",
+      "side": "left",
+      "group": "biceps",
+      "nameEn": "Brachialis",
+      "triangles": 494
+    },
+    {
+      "id": "triceps_long_r",
+      "base": "triceps_long",
+      "cell": 202,
+      "layer": "muscles",
+      "side": "right",
+      "group": "triceps",
+      "nameEn": "Triceps brachii, long head",
+      "triangles": 526
+    },
+    {
+      "id": "triceps_long_l",
+      "base": "triceps_long",
+      "cell": 203,
+      "layer": "muscles",
+      "side": "left",
+      "group": "triceps",
+      "nameEn": "Triceps brachii, long head",
+      "triangles": 526
+    },
+    {
+      "id": "triceps_lateral_r",
+      "base": "triceps_lateral",
+      "cell": 204,
+      "layer": "muscles",
+      "side": "right",
+      "group": "triceps",
+      "nameEn": "Triceps brachii, lateral head",
+      "triangles": 502
+    },
+    {
+      "id": "triceps_lateral_l",
+      "base": "triceps_lateral",
+      "cell": 205,
+      "layer": "muscles",
+      "side": "left",
+      "group": "triceps",
+      "nameEn": "Triceps brachii, lateral head",
+      "triangles": 502
+    },
+    {
+      "id": "triceps_medial_r",
+      "base": "triceps_medial",
+      "cell": 206,
+      "layer": "muscles",
+      "side": "right",
+      "group": "triceps",
+      "nameEn": "Triceps brachii, medial head",
+      "triangles": 384
+    },
+    {
+      "id": "triceps_medial_l",
+      "base": "triceps_medial",
+      "cell": 207,
+      "layer": "muscles",
+      "side": "left",
+      "group": "triceps",
+      "nameEn": "Triceps brachii, medial head",
+      "triangles": 384
+    },
+    {
+      "id": "anconeus_r",
+      "base": "anconeus",
+      "cell": 208,
+      "layer": "muscles",
+      "side": "right",
+      "group": "triceps",
+      "nameEn": "Anconeus",
+      "triangles": 100
+    },
+    {
+      "id": "anconeus_l",
+      "base": "anconeus",
+      "cell": 209,
+      "layer": "muscles",
+      "side": "left",
+      "group": "triceps",
+      "nameEn": "Anconeus",
+      "triangles": 100
+    },
+    {
+      "id": "brachioradialis_r",
+      "base": "brachioradialis",
+      "cell": 210,
+      "layer": "muscles",
+      "side": "right",
+      "group": "forearm_extensors",
+      "nameEn": "Brachioradialis",
+      "triangles": 470
+    },
+    {
+      "id": "brachioradialis_l",
+      "base": "brachioradialis",
+      "cell": 211,
+      "layer": "muscles",
+      "side": "left",
+      "group": "forearm_extensors",
+      "nameEn": "Brachioradialis",
+      "triangles": 470
+    },
+    {
+      "id": "pronator_teres_r",
+      "base": "pronator_teres",
+      "cell": 212,
+      "layer": "muscles",
+      "side": "right",
+      "group": "forearm_flexors",
+      "nameEn": "Pronator teres",
+      "triangles": 176
+    },
+    {
+      "id": "pronator_teres_l",
+      "base": "pronator_teres",
+      "cell": 213,
+      "layer": "muscles",
+      "side": "left",
+      "group": "forearm_flexors",
+      "nameEn": "Pronator teres",
+      "triangles": 176
+    },
+    {
+      "id": "flexor_carpi_radialis_r",
+      "base": "flexor_carpi_radialis",
+      "cell": 214,
+      "layer": "muscles",
+      "side": "right",
+      "group": "forearm_flexors",
+      "nameEn": "Flexor carpi radialis",
+      "triangles": 258
+    },
+    {
+      "id": "flexor_carpi_radialis_l",
+      "base": "flexor_carpi_radialis",
+      "cell": 215,
+      "layer": "muscles",
+      "side": "left",
+      "group": "forearm_flexors",
+      "nameEn": "Flexor carpi radialis",
+      "triangles": 258
+    },
+    {
+      "id": "palmaris_longus_r",
+      "base": "palmaris_longus",
+      "cell": 216,
+      "layer": "muscles",
+      "side": "right",
+      "group": "forearm_flexors",
+      "nameEn": "Palmaris longus",
+      "triangles": 300
+    },
+    {
+      "id": "palmaris_longus_l",
+      "base": "palmaris_longus",
+      "cell": 217,
+      "layer": "muscles",
+      "side": "left",
+      "group": "forearm_flexors",
+      "nameEn": "Palmaris longus",
+      "triangles": 300
+    },
+    {
+      "id": "flexor_carpi_ulnaris_r",
+      "base": "flexor_carpi_ulnaris",
+      "cell": 218,
+      "layer": "muscles",
+      "side": "right",
+      "group": "forearm_flexors",
+      "nameEn": "Flexor carpi ulnaris",
+      "triangles": 436
+    },
+    {
+      "id": "flexor_carpi_ulnaris_l",
+      "base": "flexor_carpi_ulnaris",
+      "cell": 219,
+      "layer": "muscles",
+      "side": "left",
+      "group": "forearm_flexors",
+      "nameEn": "Flexor carpi ulnaris",
+      "triangles": 436
+    },
+    {
+      "id": "flexor_digitorum_superficialis_r",
+      "base": "flexor_digitorum_superficialis",
+      "cell": 220,
+      "layer": "muscles",
+      "side": "right",
+      "group": "forearm_flexors",
+      "nameEn": "Flexor digitorum superficialis",
+      "triangles": 680
+    },
+    {
+      "id": "flexor_digitorum_superficialis_l",
+      "base": "flexor_digitorum_superficialis",
+      "cell": 221,
+      "layer": "muscles",
+      "side": "left",
+      "group": "forearm_flexors",
+      "nameEn": "Flexor digitorum superficialis",
+      "triangles": 680
+    },
+    {
+      "id": "flexor_digitorum_profundus_r",
+      "base": "flexor_digitorum_profundus",
+      "cell": 222,
+      "layer": "muscles",
+      "side": "right",
+      "group": "forearm_flexors",
+      "nameEn": "Flexor digitorum profundus",
+      "triangles": 504
+    },
+    {
+      "id": "flexor_digitorum_profundus_l",
+      "base": "flexor_digitorum_profundus",
+      "cell": 223,
+      "layer": "muscles",
+      "side": "left",
+      "group": "forearm_flexors",
+      "nameEn": "Flexor digitorum profundus",
+      "triangles": 504
+    },
+    {
+      "id": "flexor_pollicis_longus_r",
+      "base": "flexor_pollicis_longus",
+      "cell": 224,
+      "layer": "muscles",
+      "side": "right",
+      "group": "forearm_flexors",
+      "nameEn": "Flexor pollicis longus",
+      "triangles": 150
+    },
+    {
+      "id": "flexor_pollicis_longus_l",
+      "base": "flexor_pollicis_longus",
+      "cell": 225,
+      "layer": "muscles",
+      "side": "left",
+      "group": "forearm_flexors",
+      "nameEn": "Flexor pollicis longus",
+      "triangles": 150
+    },
+    {
+      "id": "pronator_quadratus_r",
+      "base": "pronator_quadratus",
+      "cell": 226,
+      "layer": "muscles",
+      "side": "right",
+      "group": "forearm_flexors",
+      "nameEn": "Pronator quadratus",
+      "triangles": 96
+    },
+    {
+      "id": "pronator_quadratus_l",
+      "base": "pronator_quadratus",
+      "cell": 227,
+      "layer": "muscles",
+      "side": "left",
+      "group": "forearm_flexors",
+      "nameEn": "Pronator quadratus",
+      "triangles": 96
+    },
+    {
+      "id": "extensor_carpi_radialis_longus_r",
+      "base": "extensor_carpi_radialis_longus",
+      "cell": 228,
+      "layer": "muscles",
+      "side": "right",
+      "group": "forearm_extensors",
+      "nameEn": "Extensor carpi radialis longus",
+      "triangles": 260
+    },
+    {
+      "id": "extensor_carpi_radialis_longus_l",
+      "base": "extensor_carpi_radialis_longus",
+      "cell": 229,
+      "layer": "muscles",
+      "side": "left",
+      "group": "forearm_extensors",
+      "nameEn": "Extensor carpi radialis longus",
+      "triangles": 260
+    },
+    {
+      "id": "extensor_carpi_radialis_brevis_r",
+      "base": "extensor_carpi_radialis_brevis",
+      "cell": 230,
+      "layer": "muscles",
+      "side": "right",
+      "group": "forearm_extensors",
+      "nameEn": "Extensor carpi radialis brevis",
+      "triangles": 232
+    },
+    {
+      "id": "extensor_carpi_radialis_brevis_l",
+      "base": "extensor_carpi_radialis_brevis",
+      "cell": 231,
+      "layer": "muscles",
+      "side": "left",
+      "group": "forearm_extensors",
+      "nameEn": "Extensor carpi radialis brevis",
+      "triangles": 232
+    },
+    {
+      "id": "extensor_digitorum_r",
+      "base": "extensor_digitorum",
+      "cell": 232,
+      "layer": "muscles",
+      "side": "right",
+      "group": "forearm_extensors",
+      "nameEn": "Extensor digitorum",
+      "triangles": 608
+    },
+    {
+      "id": "extensor_digitorum_l",
+      "base": "extensor_digitorum",
+      "cell": 233,
+      "layer": "muscles",
+      "side": "left",
+      "group": "forearm_extensors",
+      "nameEn": "Extensor digitorum",
+      "triangles": 608
+    },
+    {
+      "id": "extensor_carpi_ulnaris_r",
+      "base": "extensor_carpi_ulnaris",
+      "cell": 234,
+      "layer": "muscles",
+      "side": "right",
+      "group": "forearm_extensors",
+      "nameEn": "Extensor carpi ulnaris",
+      "triangles": 212
+    },
+    {
+      "id": "extensor_carpi_ulnaris_l",
+      "base": "extensor_carpi_ulnaris",
+      "cell": 235,
+      "layer": "muscles",
+      "side": "left",
+      "group": "forearm_extensors",
+      "nameEn": "Extensor carpi ulnaris",
+      "triangles": 212
+    },
+    {
+      "id": "supinator_r",
+      "base": "supinator",
+      "cell": 236,
+      "layer": "muscles",
+      "side": "right",
+      "group": "forearm_extensors",
+      "nameEn": "Supinator",
+      "triangles": 160
+    },
+    {
+      "id": "supinator_l",
+      "base": "supinator",
+      "cell": 237,
+      "layer": "muscles",
+      "side": "left",
+      "group": "forearm_extensors",
+      "nameEn": "Supinator",
+      "triangles": 160
+    },
+    {
+      "id": "thumb_extensors_r",
+      "base": "thumb_extensors",
+      "cell": 238,
+      "layer": "muscles",
+      "side": "right",
+      "group": "forearm_extensors",
+      "nameEn": "Long thumb muscles (abductor and extensors)",
+      "triangles": 282
+    },
+    {
+      "id": "thumb_extensors_l",
+      "base": "thumb_extensors",
+      "cell": 239,
+      "layer": "muscles",
+      "side": "left",
+      "group": "forearm_extensors",
+      "nameEn": "Long thumb muscles (abductor and extensors)",
+      "triangles": 282
+    },
+    {
+      "id": "gluteus_maximus_r",
+      "base": "gluteus_maximus",
+      "cell": 240,
+      "layer": "muscles",
+      "side": "right",
+      "group": "glutes",
+      "nameEn": "Gluteus maximus",
+      "triangles": 1270
+    },
+    {
+      "id": "gluteus_maximus_l",
+      "base": "gluteus_maximus",
+      "cell": 241,
+      "layer": "muscles",
+      "side": "left",
+      "group": "glutes",
+      "nameEn": "Gluteus maximus",
+      "triangles": 1270
+    },
+    {
+      "id": "gluteus_medius_r",
+      "base": "gluteus_medius",
+      "cell": 242,
+      "layer": "muscles",
+      "side": "right",
+      "group": "glutes",
+      "nameEn": "Gluteus medius",
+      "triangles": 664
+    },
+    {
+      "id": "gluteus_medius_l",
+      "base": "gluteus_medius",
+      "cell": 243,
+      "layer": "muscles",
+      "side": "left",
+      "group": "glutes",
+      "nameEn": "Gluteus medius",
+      "triangles": 664
+    },
+    {
+      "id": "gluteus_minimus_r",
+      "base": "gluteus_minimus",
+      "cell": 244,
+      "layer": "muscles",
+      "side": "right",
+      "group": "glutes",
+      "nameEn": "Gluteus minimus",
+      "triangles": 356
+    },
+    {
+      "id": "gluteus_minimus_l",
+      "base": "gluteus_minimus",
+      "cell": 245,
+      "layer": "muscles",
+      "side": "left",
+      "group": "glutes",
+      "nameEn": "Gluteus minimus",
+      "triangles": 356
+    },
+    {
+      "id": "tensor_fasciae_latae_r",
+      "base": "tensor_fasciae_latae",
+      "cell": 246,
+      "layer": "muscles",
+      "side": "right",
+      "group": "hip_abductors",
+      "nameEn": "Tensor fasciae latae",
+      "triangles": 276
+    },
+    {
+      "id": "tensor_fasciae_latae_l",
+      "base": "tensor_fasciae_latae",
+      "cell": 247,
+      "layer": "muscles",
+      "side": "left",
+      "group": "hip_abductors",
+      "nameEn": "Tensor fasciae latae",
+      "triangles": 276
+    },
+    {
+      "id": "piriformis_r",
+      "base": "piriformis",
+      "cell": 248,
+      "layer": "muscles",
+      "side": "right",
+      "group": "hip_rotators",
+      "nameEn": "Piriformis",
+      "triangles": 194
+    },
+    {
+      "id": "piriformis_l",
+      "base": "piriformis",
+      "cell": 249,
+      "layer": "muscles",
+      "side": "left",
+      "group": "hip_rotators",
+      "nameEn": "Piriformis",
+      "triangles": 194
+    },
+    {
+      "id": "deep_hip_rotators_r",
+      "base": "deep_hip_rotators",
+      "cell": 250,
+      "layer": "muscles",
+      "side": "right",
+      "group": "hip_rotators",
+      "nameEn": "Deep hip rotators",
+      "triangles": 568
+    },
+    {
+      "id": "deep_hip_rotators_l",
+      "base": "deep_hip_rotators",
+      "cell": 251,
+      "layer": "muscles",
+      "side": "left",
+      "group": "hip_rotators",
+      "nameEn": "Deep hip rotators",
+      "triangles": 568
+    },
+    {
+      "id": "iliacus_r",
+      "base": "iliacus",
+      "cell": 252,
+      "layer": "muscles",
+      "side": "right",
+      "group": "hip_flexors",
+      "nameEn": "Iliacus",
+      "triangles": 554
+    },
+    {
+      "id": "iliacus_l",
+      "base": "iliacus",
+      "cell": 253,
+      "layer": "muscles",
+      "side": "left",
+      "group": "hip_flexors",
+      "nameEn": "Iliacus",
+      "triangles": 554
+    },
+    {
+      "id": "psoas_major_r",
+      "base": "psoas_major",
+      "cell": 254,
+      "layer": "muscles",
+      "side": "right",
+      "group": "hip_flexors",
+      "nameEn": "Psoas major",
+      "triangles": 732
+    },
+    {
+      "id": "psoas_major_l",
+      "base": "psoas_major",
+      "cell": 255,
+      "layer": "muscles",
+      "side": "left",
+      "group": "hip_flexors",
+      "nameEn": "Psoas major",
+      "triangles": 732
+    },
+    {
+      "id": "sartorius_r",
+      "base": "sartorius",
+      "cell": 256,
+      "layer": "muscles",
+      "side": "right",
+      "group": "hip_flexors",
+      "nameEn": "Sartorius",
+      "triangles": 818
+    },
+    {
+      "id": "sartorius_l",
+      "base": "sartorius",
+      "cell": 257,
+      "layer": "muscles",
+      "side": "left",
+      "group": "hip_flexors",
+      "nameEn": "Sartorius",
+      "triangles": 818
+    },
+    {
+      "id": "rectus_femoris_r",
+      "base": "rectus_femoris",
+      "cell": 258,
+      "layer": "muscles",
+      "side": "right",
+      "group": "quads",
+      "nameEn": "Rectus femoris",
+      "triangles": 1216
+    },
+    {
+      "id": "rectus_femoris_l",
+      "base": "rectus_femoris",
+      "cell": 259,
+      "layer": "muscles",
+      "side": "left",
+      "group": "quads",
+      "nameEn": "Rectus femoris",
+      "triangles": 1216
+    },
+    {
+      "id": "vastus_lateralis_r",
+      "base": "vastus_lateralis",
+      "cell": 260,
+      "layer": "muscles",
+      "side": "right",
+      "group": "quads",
+      "nameEn": "Vastus lateralis",
+      "triangles": 1450
+    },
+    {
+      "id": "vastus_lateralis_l",
+      "base": "vastus_lateralis",
+      "cell": 261,
+      "layer": "muscles",
+      "side": "left",
+      "group": "quads",
+      "nameEn": "Vastus lateralis",
+      "triangles": 1450
+    },
+    {
+      "id": "vastus_medialis_r",
+      "base": "vastus_medialis",
+      "cell": 262,
+      "layer": "muscles",
+      "side": "right",
+      "group": "quads",
+      "nameEn": "Vastus medialis",
+      "triangles": 892
+    },
+    {
+      "id": "vastus_medialis_l",
+      "base": "vastus_medialis",
+      "cell": 263,
+      "layer": "muscles",
+      "side": "left",
+      "group": "quads",
+      "nameEn": "Vastus medialis",
+      "triangles": 892
+    },
+    {
+      "id": "vastus_intermedius_r",
+      "base": "vastus_intermedius",
+      "cell": 264,
+      "layer": "muscles",
+      "side": "right",
+      "group": "quads",
+      "nameEn": "Vastus intermedius",
+      "triangles": 902
+    },
+    {
+      "id": "vastus_intermedius_l",
+      "base": "vastus_intermedius",
+      "cell": 265,
+      "layer": "muscles",
+      "side": "left",
+      "group": "quads",
+      "nameEn": "Vastus intermedius",
+      "triangles": 902
+    },
+    {
+      "id": "adductor_longus_r",
+      "base": "adductor_longus",
+      "cell": 266,
+      "layer": "muscles",
+      "side": "right",
+      "group": "adductors",
+      "nameEn": "Adductor longus",
+      "triangles": 586
+    },
+    {
+      "id": "adductor_longus_l",
+      "base": "adductor_longus",
+      "cell": 267,
+      "layer": "muscles",
+      "side": "left",
+      "group": "adductors",
+      "nameEn": "Adductor longus",
+      "triangles": 586
+    },
+    {
+      "id": "adductor_brevis_r",
+      "base": "adductor_brevis",
+      "cell": 268,
+      "layer": "muscles",
+      "side": "right",
+      "group": "adductors",
+      "nameEn": "Adductor brevis",
+      "triangles": 316
+    },
+    {
+      "id": "adductor_brevis_l",
+      "base": "adductor_brevis",
+      "cell": 269,
+      "layer": "muscles",
+      "side": "left",
+      "group": "adductors",
+      "nameEn": "Adductor brevis",
+      "triangles": 316
+    },
+    {
+      "id": "adductor_magnus_r",
+      "base": "adductor_magnus",
+      "cell": 270,
+      "layer": "muscles",
+      "side": "right",
+      "group": "adductors",
+      "nameEn": "Adductor magnus",
+      "triangles": 1350
+    },
+    {
+      "id": "adductor_magnus_l",
+      "base": "adductor_magnus",
+      "cell": 271,
+      "layer": "muscles",
+      "side": "left",
+      "group": "adductors",
+      "nameEn": "Adductor magnus",
+      "triangles": 1350
+    },
+    {
+      "id": "gracilis_r",
+      "base": "gracilis",
+      "cell": 272,
+      "layer": "muscles",
+      "side": "right",
+      "group": "adductors",
+      "nameEn": "Gracilis",
+      "triangles": 758
+    },
+    {
+      "id": "gracilis_l",
+      "base": "gracilis",
+      "cell": 273,
+      "layer": "muscles",
+      "side": "left",
+      "group": "adductors",
+      "nameEn": "Gracilis",
+      "triangles": 758
+    },
+    {
+      "id": "pectineus_r",
+      "base": "pectineus",
+      "cell": 274,
+      "layer": "muscles",
+      "side": "right",
+      "group": "adductors",
+      "nameEn": "Pectineus",
+      "triangles": 292
+    },
+    {
+      "id": "pectineus_l",
+      "base": "pectineus",
+      "cell": 275,
+      "layer": "muscles",
+      "side": "left",
+      "group": "adductors",
+      "nameEn": "Pectineus",
+      "triangles": 292
+    },
+    {
+      "id": "biceps_femoris_long_r",
+      "base": "biceps_femoris_long",
+      "cell": 276,
+      "layer": "muscles",
+      "side": "right",
+      "group": "hamstrings",
+      "nameEn": "Biceps femoris, long head",
+      "triangles": 1208
+    },
+    {
+      "id": "biceps_femoris_long_l",
+      "base": "biceps_femoris_long",
+      "cell": 277,
+      "layer": "muscles",
+      "side": "left",
+      "group": "hamstrings",
+      "nameEn": "Biceps femoris, long head",
+      "triangles": 1208
+    },
+    {
+      "id": "biceps_femoris_short_r",
+      "base": "biceps_femoris_short",
+      "cell": 278,
+      "layer": "muscles",
+      "side": "right",
+      "group": "hamstrings",
+      "nameEn": "Biceps femoris, short head",
+      "triangles": 346
+    },
+    {
+      "id": "biceps_femoris_short_l",
+      "base": "biceps_femoris_short",
+      "cell": 279,
+      "layer": "muscles",
+      "side": "left",
+      "group": "hamstrings",
+      "nameEn": "Biceps femoris, short head",
+      "triangles": 346
+    },
+    {
+      "id": "semitendinosus_r",
+      "base": "semitendinosus",
+      "cell": 280,
+      "layer": "muscles",
+      "side": "right",
+      "group": "hamstrings",
+      "nameEn": "Semitendinosus",
+      "triangles": 700
+    },
+    {
+      "id": "semitendinosus_l",
+      "base": "semitendinosus",
+      "cell": 281,
+      "layer": "muscles",
+      "side": "left",
+      "group": "hamstrings",
+      "nameEn": "Semitendinosus",
+      "triangles": 700
+    },
+    {
+      "id": "semimembranosus_r",
+      "base": "semimembranosus",
+      "cell": 282,
+      "layer": "muscles",
+      "side": "right",
+      "group": "hamstrings",
+      "nameEn": "Semimembranosus",
+      "triangles": 1094
+    },
+    {
+      "id": "semimembranosus_l",
+      "base": "semimembranosus",
+      "cell": 283,
+      "layer": "muscles",
+      "side": "left",
+      "group": "hamstrings",
+      "nameEn": "Semimembranosus",
+      "triangles": 1094
+    },
+    {
+      "id": "gastrocnemius_medial_r",
+      "base": "gastrocnemius_medial",
+      "cell": 284,
+      "layer": "muscles",
+      "side": "right",
+      "group": "calves",
+      "nameEn": "Gastrocnemius, medial head",
+      "triangles": 928
+    },
+    {
+      "id": "gastrocnemius_medial_l",
+      "base": "gastrocnemius_medial",
+      "cell": 285,
+      "layer": "muscles",
+      "side": "left",
+      "group": "calves",
+      "nameEn": "Gastrocnemius, medial head",
+      "triangles": 928
+    },
+    {
+      "id": "gastrocnemius_lateral_r",
+      "base": "gastrocnemius_lateral",
+      "cell": 286,
+      "layer": "muscles",
+      "side": "right",
+      "group": "calves",
+      "nameEn": "Gastrocnemius, lateral head",
+      "triangles": 786
+    },
+    {
+      "id": "gastrocnemius_lateral_l",
+      "base": "gastrocnemius_lateral",
+      "cell": 287,
+      "layer": "muscles",
+      "side": "left",
+      "group": "calves",
+      "nameEn": "Gastrocnemius, lateral head",
+      "triangles": 786
+    },
+    {
+      "id": "soleus_r",
+      "base": "soleus",
+      "cell": 288,
+      "layer": "muscles",
+      "side": "right",
+      "group": "calves",
+      "nameEn": "Soleus",
+      "triangles": 1286
+    },
+    {
+      "id": "soleus_l",
+      "base": "soleus",
+      "cell": 289,
+      "layer": "muscles",
+      "side": "left",
+      "group": "calves",
+      "nameEn": "Soleus",
+      "triangles": 1286
+    },
+    {
+      "id": "popliteus_r",
+      "base": "popliteus",
+      "cell": 290,
+      "layer": "muscles",
+      "side": "right",
+      "group": "deep_calf",
+      "nameEn": "Popliteus",
+      "triangles": 174
+    },
+    {
+      "id": "popliteus_l",
+      "base": "popliteus",
+      "cell": 291,
+      "layer": "muscles",
+      "side": "left",
+      "group": "deep_calf",
+      "nameEn": "Popliteus",
+      "triangles": 174
+    },
+    {
+      "id": "tibialis_posterior_r",
+      "base": "tibialis_posterior",
+      "cell": 292,
+      "layer": "muscles",
+      "side": "right",
+      "group": "deep_calf",
+      "nameEn": "Tibialis posterior",
+      "triangles": 432
+    },
+    {
+      "id": "tibialis_posterior_l",
+      "base": "tibialis_posterior",
+      "cell": 293,
+      "layer": "muscles",
+      "side": "left",
+      "group": "deep_calf",
+      "nameEn": "Tibialis posterior",
+      "triangles": 432
+    },
+    {
+      "id": "flexor_digitorum_longus_r",
+      "base": "flexor_digitorum_longus",
+      "cell": 294,
+      "layer": "muscles",
+      "side": "right",
+      "group": "deep_calf",
+      "nameEn": "Flexor digitorum longus",
+      "triangles": 524
+    },
+    {
+      "id": "flexor_digitorum_longus_l",
+      "base": "flexor_digitorum_longus",
+      "cell": 295,
+      "layer": "muscles",
+      "side": "left",
+      "group": "deep_calf",
+      "nameEn": "Flexor digitorum longus",
+      "triangles": 524
+    },
+    {
+      "id": "flexor_hallucis_longus_r",
+      "base": "flexor_hallucis_longus",
+      "cell": 296,
+      "layer": "muscles",
+      "side": "right",
+      "group": "deep_calf",
+      "nameEn": "Flexor hallucis longus",
+      "triangles": 452
+    },
+    {
+      "id": "flexor_hallucis_longus_l",
+      "base": "flexor_hallucis_longus",
+      "cell": 297,
+      "layer": "muscles",
+      "side": "left",
+      "group": "deep_calf",
+      "nameEn": "Flexor hallucis longus",
+      "triangles": 452
+    },
+    {
+      "id": "tibialis_anterior_r",
+      "base": "tibialis_anterior",
+      "cell": 298,
+      "layer": "muscles",
+      "side": "right",
+      "group": "shins",
+      "nameEn": "Tibialis anterior",
+      "triangles": 614
+    },
+    {
+      "id": "tibialis_anterior_l",
+      "base": "tibialis_anterior",
+      "cell": 299,
+      "layer": "muscles",
+      "side": "left",
+      "group": "shins",
+      "nameEn": "Tibialis anterior",
+      "triangles": 614
+    },
+    {
+      "id": "extensor_digitorum_longus_r",
+      "base": "extensor_digitorum_longus",
+      "cell": 300,
+      "layer": "muscles",
+      "side": "right",
+      "group": "shins",
+      "nameEn": "Extensor digitorum longus",
+      "triangles": 568
+    },
+    {
+      "id": "extensor_digitorum_longus_l",
+      "base": "extensor_digitorum_longus",
+      "cell": 301,
+      "layer": "muscles",
+      "side": "left",
+      "group": "shins",
+      "nameEn": "Extensor digitorum longus",
+      "triangles": 568
+    },
+    {
+      "id": "extensor_hallucis_longus_r",
+      "base": "extensor_hallucis_longus",
+      "cell": 302,
+      "layer": "muscles",
+      "side": "right",
+      "group": "shins",
+      "nameEn": "Extensor hallucis longus",
+      "triangles": 174
+    },
+    {
+      "id": "extensor_hallucis_longus_l",
+      "base": "extensor_hallucis_longus",
+      "cell": 303,
+      "layer": "muscles",
+      "side": "left",
+      "group": "shins",
+      "nameEn": "Extensor hallucis longus",
+      "triangles": 174
+    },
+    {
+      "id": "fibularis_longus_r",
+      "base": "fibularis_longus",
+      "cell": 304,
+      "layer": "muscles",
+      "side": "right",
+      "group": "peroneals",
+      "nameEn": "Fibularis longus",
+      "triangles": 478
+    },
+    {
+      "id": "fibularis_longus_l",
+      "base": "fibularis_longus",
+      "cell": 305,
+      "layer": "muscles",
+      "side": "left",
+      "group": "peroneals",
+      "nameEn": "Fibularis longus",
+      "triangles": 478
+    },
+    {
+      "id": "fibularis_brevis_r",
+      "base": "fibularis_brevis",
+      "cell": 306,
+      "layer": "muscles",
+      "side": "right",
+      "group": "peroneals",
+      "nameEn": "Fibularis brevis",
+      "triangles": 206
+    },
+    {
+      "id": "fibularis_brevis_l",
+      "base": "fibularis_brevis",
+      "cell": 307,
+      "layer": "muscles",
+      "side": "left",
+      "group": "peroneals",
+      "nameEn": "Fibularis brevis",
+      "triangles": 206
+    },
+    {
+      "id": "pelvic_floor_r",
+      "base": "pelvic_floor",
+      "cell": 308,
+      "layer": "muscles",
+      "side": "right",
+      "group": "deep_core",
+      "nameEn": "Pelvic floor",
+      "triangles": 258
+    },
+    {
+      "id": "pelvic_floor_l",
+      "base": "pelvic_floor",
+      "cell": 309,
+      "layer": "muscles",
+      "side": "left",
+      "group": "deep_core",
+      "nameEn": "Pelvic floor",
+      "triangles": 258
+    },
+    {
+      "id": "thenar_muscles_r",
+      "base": "thenar_muscles",
+      "cell": 310,
+      "layer": "muscles",
+      "side": "right",
+      "group": "hand_muscles",
+      "nameEn": "Thenar muscles",
+      "triangles": 389
+    },
+    {
+      "id": "thenar_muscles_l",
+      "base": "thenar_muscles",
+      "cell": 311,
+      "layer": "muscles",
+      "side": "left",
+      "group": "hand_muscles",
+      "nameEn": "Thenar muscles",
+      "triangles": 389
+    },
+    {
+      "id": "adductor_pollicis_r",
+      "base": "adductor_pollicis",
+      "cell": 312,
+      "layer": "muscles",
+      "side": "right",
+      "group": "hand_muscles",
+      "nameEn": "Adductor pollicis",
+      "triangles": 413
+    },
+    {
+      "id": "adductor_pollicis_l",
+      "base": "adductor_pollicis",
+      "cell": 313,
+      "layer": "muscles",
+      "side": "left",
+      "group": "hand_muscles",
+      "nameEn": "Adductor pollicis",
+      "triangles": 413
+    },
+    {
+      "id": "hypothenar_muscles_r",
+      "base": "hypothenar_muscles",
+      "cell": 314,
+      "layer": "muscles",
+      "side": "right",
+      "group": "hand_muscles",
+      "nameEn": "Hypothenar muscles",
+      "triangles": 398
+    },
+    {
+      "id": "hypothenar_muscles_l",
+      "base": "hypothenar_muscles",
+      "cell": 315,
+      "layer": "muscles",
+      "side": "left",
+      "group": "hand_muscles",
+      "nameEn": "Hypothenar muscles",
+      "triangles": 398
+    },
+    {
+      "id": "interossei_hand_r",
+      "base": "interossei_hand",
+      "cell": 316,
+      "layer": "muscles",
+      "side": "right",
+      "group": "hand_muscles",
+      "nameEn": "Interossei of the hand",
+      "triangles": 568
+    },
+    {
+      "id": "interossei_hand_l",
+      "base": "interossei_hand",
+      "cell": 317,
+      "layer": "muscles",
+      "side": "left",
+      "group": "hand_muscles",
+      "nameEn": "Interossei of the hand",
+      "triangles": 568
+    },
+    {
+      "id": "lumbricals_hand_r",
+      "base": "lumbricals_hand",
+      "cell": 318,
+      "layer": "muscles",
+      "side": "right",
+      "group": "hand_muscles",
+      "nameEn": "Lumbricals of the hand",
+      "triangles": 376
+    },
+    {
+      "id": "lumbricals_hand_l",
+      "base": "lumbricals_hand",
+      "cell": 319,
+      "layer": "muscles",
+      "side": "left",
+      "group": "hand_muscles",
+      "nameEn": "Lumbricals of the hand",
+      "triangles": 376
+    },
+    {
+      "id": "abductor_hallucis_r",
+      "base": "abductor_hallucis",
+      "cell": 320,
+      "layer": "muscles",
+      "side": "right",
+      "group": "foot_muscles",
+      "nameEn": "Abductor hallucis",
+      "triangles": 502
+    },
+    {
+      "id": "abductor_hallucis_l",
+      "base": "abductor_hallucis",
+      "cell": 321,
+      "layer": "muscles",
+      "side": "left",
+      "group": "foot_muscles",
+      "nameEn": "Abductor hallucis",
+      "triangles": 502
+    },
+    {
+      "id": "flexor_digitorum_brevis_r",
+      "base": "flexor_digitorum_brevis",
+      "cell": 322,
+      "layer": "muscles",
+      "side": "right",
+      "group": "foot_muscles",
+      "nameEn": "Flexor digitorum brevis",
+      "triangles": 1031
+    },
+    {
+      "id": "flexor_digitorum_brevis_l",
+      "base": "flexor_digitorum_brevis",
+      "cell": 323,
+      "layer": "muscles",
+      "side": "left",
+      "group": "foot_muscles",
+      "nameEn": "Flexor digitorum brevis",
+      "triangles": 1031
+    },
+    {
+      "id": "little_toe_muscles_r",
+      "base": "little_toe_muscles",
+      "cell": 324,
+      "layer": "muscles",
+      "side": "right",
+      "group": "foot_muscles",
+      "nameEn": "Little-toe muscles",
+      "triangles": 575
+    },
+    {
+      "id": "little_toe_muscles_l",
+      "base": "little_toe_muscles",
+      "cell": 325,
+      "layer": "muscles",
+      "side": "left",
+      "group": "foot_muscles",
+      "nameEn": "Little-toe muscles",
+      "triangles": 575
+    },
+    {
+      "id": "flexor_hallucis_brevis_r",
+      "base": "flexor_hallucis_brevis",
+      "cell": 326,
+      "layer": "muscles",
+      "side": "right",
+      "group": "foot_muscles",
+      "nameEn": "Flexor hallucis brevis",
+      "triangles": 463
+    },
+    {
+      "id": "flexor_hallucis_brevis_l",
+      "base": "flexor_hallucis_brevis",
+      "cell": 327,
+      "layer": "muscles",
+      "side": "left",
+      "group": "foot_muscles",
+      "nameEn": "Flexor hallucis brevis",
+      "triangles": 463
+    },
+    {
+      "id": "adductor_hallucis_r",
+      "base": "adductor_hallucis",
+      "cell": 328,
+      "layer": "muscles",
+      "side": "right",
+      "group": "foot_muscles",
+      "nameEn": "Adductor hallucis",
+      "triangles": 325
+    },
+    {
+      "id": "adductor_hallucis_l",
+      "base": "adductor_hallucis",
+      "cell": 329,
+      "layer": "muscles",
+      "side": "left",
+      "group": "foot_muscles",
+      "nameEn": "Adductor hallucis",
+      "triangles": 325
+    },
+    {
+      "id": "extensor_hallucis_brevis_r",
+      "base": "extensor_hallucis_brevis",
+      "cell": 330,
+      "layer": "muscles",
+      "side": "right",
+      "group": "foot_muscles",
+      "nameEn": "Extensor hallucis brevis",
+      "triangles": 340
+    },
+    {
+      "id": "extensor_hallucis_brevis_l",
+      "base": "extensor_hallucis_brevis",
+      "cell": 331,
+      "layer": "muscles",
+      "side": "left",
+      "group": "foot_muscles",
+      "nameEn": "Extensor hallucis brevis",
+      "triangles": 340
+    },
+    {
+      "id": "interossei_foot_r",
+      "base": "interossei_foot",
+      "cell": 332,
+      "layer": "muscles",
+      "side": "right",
+      "group": "foot_muscles",
+      "nameEn": "Interossei and lumbricals of the foot",
+      "triangles": 1701
+    },
+    {
+      "id": "interossei_foot_l",
+      "base": "interossei_foot",
+      "cell": 333,
+      "layer": "muscles",
+      "side": "left",
+      "group": "foot_muscles",
+      "nameEn": "Interossei and lumbricals of the foot",
+      "triangles": 1701
+    },
+    {
+      "id": "extensor_digitorum_brevis_r",
+      "base": "extensor_digitorum_brevis",
+      "cell": 470,
+      "layer": "muscles",
+      "side": "right",
+      "group": "foot_muscles",
+      "nameEn": "Extensor digitorum brevis",
+      "triangles": 1196
+    },
+    {
+      "id": "extensor_digitorum_brevis_l",
+      "base": "extensor_digitorum_brevis",
+      "cell": 471,
+      "layer": "muscles",
+      "side": "left",
+      "group": "foot_muscles",
+      "nameEn": "Extensor digitorum brevis",
+      "triangles": 1196
+    },
+    {
+      "id": "quadratus_plantae_r",
+      "base": "quadratus_plantae",
+      "cell": 472,
+      "layer": "muscles",
+      "side": "right",
+      "group": "foot_muscles",
+      "nameEn": "Quadratus plantae",
+      "triangles": 373
+    },
+    {
+      "id": "quadratus_plantae_l",
+      "base": "quadratus_plantae",
+      "cell": 473,
+      "layer": "muscles",
+      "side": "left",
+      "group": "foot_muscles",
+      "nameEn": "Quadratus plantae",
+      "triangles": 373
+    },
+    {
+      "id": "temporalis_r",
+      "base": "temporalis",
+      "cell": 420,
+      "layer": "muscles",
+      "side": "right",
+      "group": "chewing_muscles",
+      "nameEn": "Temporalis",
+      "triangles": 1228
+    },
+    {
+      "id": "temporalis_l",
+      "base": "temporalis",
+      "cell": 421,
+      "layer": "muscles",
+      "side": "left",
+      "group": "chewing_muscles",
+      "nameEn": "Temporalis",
+      "triangles": 1228
+    },
+    {
+      "id": "masseter_r",
+      "base": "masseter",
+      "cell": 422,
+      "layer": "muscles",
+      "side": "right",
+      "group": "chewing_muscles",
+      "nameEn": "Masseter",
+      "triangles": 1096
+    },
+    {
+      "id": "masseter_l",
+      "base": "masseter",
+      "cell": 423,
+      "layer": "muscles",
+      "side": "left",
+      "group": "chewing_muscles",
+      "nameEn": "Masseter",
+      "triangles": 1096
+    },
+    {
+      "id": "medial_pterygoid_r",
+      "base": "medial_pterygoid",
+      "cell": 424,
+      "layer": "muscles",
+      "side": "right",
+      "group": "chewing_muscles",
+      "nameEn": "Medial pterygoid",
+      "triangles": 568
+    },
+    {
+      "id": "medial_pterygoid_l",
+      "base": "medial_pterygoid",
+      "cell": 425,
+      "layer": "muscles",
+      "side": "left",
+      "group": "chewing_muscles",
+      "nameEn": "Medial pterygoid",
+      "triangles": 568
+    },
+    {
+      "id": "lateral_pterygoid_r",
+      "base": "lateral_pterygoid",
+      "cell": 426,
+      "layer": "muscles",
+      "side": "right",
+      "group": "chewing_muscles",
+      "nameEn": "Lateral pterygoid",
+      "triangles": 752
+    },
+    {
+      "id": "lateral_pterygoid_l",
+      "base": "lateral_pterygoid",
+      "cell": 427,
+      "layer": "muscles",
+      "side": "left",
+      "group": "chewing_muscles",
+      "nameEn": "Lateral pterygoid",
+      "triangles": 752
+    },
+    {
+      "id": "frontalis_r",
+      "base": "frontalis",
+      "cell": 428,
+      "layer": "muscles",
+      "side": "right",
+      "group": "face_muscles",
+      "nameEn": "Frontalis",
+      "triangles": 1084
+    },
+    {
+      "id": "frontalis_l",
+      "base": "frontalis",
+      "cell": 429,
+      "layer": "muscles",
+      "side": "left",
+      "group": "face_muscles",
+      "nameEn": "Frontalis",
+      "triangles": 1084
+    },
+    {
+      "id": "occipitalis_r",
+      "base": "occipitalis",
+      "cell": 430,
+      "layer": "muscles",
+      "side": "right",
+      "group": "face_muscles",
+      "nameEn": "Occipitalis",
+      "triangles": 380
+    },
+    {
+      "id": "occipitalis_l",
+      "base": "occipitalis",
+      "cell": 431,
+      "layer": "muscles",
+      "side": "left",
+      "group": "face_muscles",
+      "nameEn": "Occipitalis",
+      "triangles": 380
+    },
+    {
+      "id": "corrugator_supercilii_r",
+      "base": "corrugator_supercilii",
+      "cell": 432,
+      "layer": "muscles",
+      "side": "right",
+      "group": "face_muscles",
+      "nameEn": "Corrugator supercilii",
+      "triangles": 500
+    },
+    {
+      "id": "corrugator_supercilii_l",
+      "base": "corrugator_supercilii",
+      "cell": 433,
+      "layer": "muscles",
+      "side": "left",
+      "group": "face_muscles",
+      "nameEn": "Corrugator supercilii",
+      "triangles": 500
+    },
+    {
+      "id": "orbicularis_oculi_r",
+      "base": "orbicularis_oculi",
+      "cell": 434,
+      "layer": "muscles",
+      "side": "right",
+      "group": "face_muscles",
+      "nameEn": "Orbicularis oculi",
+      "triangles": 2240
+    },
+    {
+      "id": "orbicularis_oculi_l",
+      "base": "orbicularis_oculi",
+      "cell": 435,
+      "layer": "muscles",
+      "side": "left",
+      "group": "face_muscles",
+      "nameEn": "Orbicularis oculi",
+      "triangles": 2240
+    },
+    {
+      "id": "nasalis_r",
+      "base": "nasalis",
+      "cell": 436,
+      "layer": "muscles",
+      "side": "right",
+      "group": "face_muscles",
+      "nameEn": "Nasalis",
+      "triangles": 656
+    },
+    {
+      "id": "nasalis_l",
+      "base": "nasalis",
+      "cell": 437,
+      "layer": "muscles",
+      "side": "left",
+      "group": "face_muscles",
+      "nameEn": "Nasalis",
+      "triangles": 656
+    },
+    {
+      "id": "levator_labii_superioris_alaeque_nasi_r",
+      "base": "levator_labii_superioris_alaeque_nasi",
+      "cell": 438,
+      "layer": "muscles",
+      "side": "right",
+      "group": "face_muscles",
+      "nameEn": "Levator labii superioris alaeque nasi",
+      "triangles": 356
+    },
+    {
+      "id": "levator_labii_superioris_alaeque_nasi_l",
+      "base": "levator_labii_superioris_alaeque_nasi",
+      "cell": 439,
+      "layer": "muscles",
+      "side": "left",
+      "group": "face_muscles",
+      "nameEn": "Levator labii superioris alaeque nasi",
+      "triangles": 356
+    },
+    {
+      "id": "levator_labii_superioris_r",
+      "base": "levator_labii_superioris",
+      "cell": 440,
+      "layer": "muscles",
+      "side": "right",
+      "group": "face_muscles",
+      "nameEn": "Levator labii superioris",
+      "triangles": 556
+    },
+    {
+      "id": "levator_labii_superioris_l",
+      "base": "levator_labii_superioris",
+      "cell": 441,
+      "layer": "muscles",
+      "side": "left",
+      "group": "face_muscles",
+      "nameEn": "Levator labii superioris",
+      "triangles": 556
+    },
+    {
+      "id": "zygomaticus_minor_r",
+      "base": "zygomaticus_minor",
+      "cell": 442,
+      "layer": "muscles",
+      "side": "right",
+      "group": "face_muscles",
+      "nameEn": "Zygomaticus minor",
+      "triangles": 276
+    },
+    {
+      "id": "zygomaticus_minor_l",
+      "base": "zygomaticus_minor",
+      "cell": 443,
+      "layer": "muscles",
+      "side": "left",
+      "group": "face_muscles",
+      "nameEn": "Zygomaticus minor",
+      "triangles": 276
+    },
+    {
+      "id": "zygomaticus_major_r",
+      "base": "zygomaticus_major",
+      "cell": 444,
+      "layer": "muscles",
+      "side": "right",
+      "group": "face_muscles",
+      "nameEn": "Zygomaticus major",
+      "triangles": 380
+    },
+    {
+      "id": "zygomaticus_major_l",
+      "base": "zygomaticus_major",
+      "cell": 445,
+      "layer": "muscles",
+      "side": "left",
+      "group": "face_muscles",
+      "nameEn": "Zygomaticus major",
+      "triangles": 380
+    },
+    {
+      "id": "levator_anguli_oris_r",
+      "base": "levator_anguli_oris",
+      "cell": 446,
+      "layer": "muscles",
+      "side": "right",
+      "group": "face_muscles",
+      "nameEn": "Levator anguli oris",
+      "triangles": 444
+    },
+    {
+      "id": "levator_anguli_oris_l",
+      "base": "levator_anguli_oris",
+      "cell": 447,
+      "layer": "muscles",
+      "side": "left",
+      "group": "face_muscles",
+      "nameEn": "Levator anguli oris",
+      "triangles": 444
+    },
+    {
+      "id": "buccinator_r",
+      "base": "buccinator",
+      "cell": 448,
+      "layer": "muscles",
+      "side": "right",
+      "group": "face_muscles",
+      "nameEn": "Buccinator",
+      "triangles": 932
+    },
+    {
+      "id": "buccinator_l",
+      "base": "buccinator",
+      "cell": 449,
+      "layer": "muscles",
+      "side": "left",
+      "group": "face_muscles",
+      "nameEn": "Buccinator",
+      "triangles": 932
+    },
+    {
+      "id": "risorius_r",
+      "base": "risorius",
+      "cell": 450,
+      "layer": "muscles",
+      "side": "right",
+      "group": "face_muscles",
+      "nameEn": "Risorius",
+      "triangles": 308
+    },
+    {
+      "id": "risorius_l",
+      "base": "risorius",
+      "cell": 451,
+      "layer": "muscles",
+      "side": "left",
+      "group": "face_muscles",
+      "nameEn": "Risorius",
+      "triangles": 308
+    },
+    {
+      "id": "depressor_anguli_oris_r",
+      "base": "depressor_anguli_oris",
+      "cell": 452,
+      "layer": "muscles",
+      "side": "right",
+      "group": "face_muscles",
+      "nameEn": "Depressor anguli oris",
+      "triangles": 556
+    },
+    {
+      "id": "depressor_anguli_oris_l",
+      "base": "depressor_anguli_oris",
+      "cell": 453,
+      "layer": "muscles",
+      "side": "left",
+      "group": "face_muscles",
+      "nameEn": "Depressor anguli oris",
+      "triangles": 556
+    },
+    {
+      "id": "depressor_labii_inferioris_r",
+      "base": "depressor_labii_inferioris",
+      "cell": 454,
+      "layer": "muscles",
+      "side": "right",
+      "group": "face_muscles",
+      "nameEn": "Depressor labii inferioris",
+      "triangles": 476
+    },
+    {
+      "id": "depressor_labii_inferioris_l",
+      "base": "depressor_labii_inferioris",
+      "cell": 455,
+      "layer": "muscles",
+      "side": "left",
+      "group": "face_muscles",
+      "nameEn": "Depressor labii inferioris",
+      "triangles": 476
+    },
+    {
+      "id": "mentalis_r",
+      "base": "mentalis",
+      "cell": 456,
+      "layer": "muscles",
+      "side": "right",
+      "group": "face_muscles",
+      "nameEn": "Mentalis",
+      "triangles": 356
+    },
+    {
+      "id": "mentalis_l",
+      "base": "mentalis",
+      "cell": 457,
+      "layer": "muscles",
+      "side": "left",
+      "group": "face_muscles",
+      "nameEn": "Mentalis",
+      "triangles": 356
+    },
+    {
+      "id": "auricular_muscles_r",
+      "base": "auricular_muscles",
+      "cell": 458,
+      "layer": "muscles",
+      "side": "right",
+      "group": "face_muscles",
+      "nameEn": "Auricular muscles",
+      "triangles": 1184
+    },
+    {
+      "id": "auricular_muscles_l",
+      "base": "auricular_muscles",
+      "cell": 459,
+      "layer": "muscles",
+      "side": "left",
+      "group": "face_muscles",
+      "nameEn": "Auricular muscles",
+      "triangles": 1184
+    },
+    {
+      "id": "extraocular_muscles_r",
+      "base": "extraocular_muscles",
+      "cell": 460,
+      "layer": "muscles",
+      "side": "right",
+      "group": "eyes",
+      "nameEn": "Extra-ocular muscles",
+      "triangles": 816
+    },
+    {
+      "id": "extraocular_muscles_l",
+      "base": "extraocular_muscles",
+      "cell": 461,
+      "layer": "muscles",
+      "side": "left",
+      "group": "eyes",
+      "nameEn": "Extra-ocular muscles",
+      "triangles": 816
+    },
+    {
+      "id": "suprahyoid_muscles_r",
+      "base": "suprahyoid_muscles",
+      "cell": 462,
+      "layer": "muscles",
+      "side": "right",
+      "group": "neck",
+      "nameEn": "Suprahyoid muscles",
+      "triangles": 448
+    },
+    {
+      "id": "suprahyoid_muscles_l",
+      "base": "suprahyoid_muscles",
+      "cell": 463,
+      "layer": "muscles",
+      "side": "left",
+      "group": "neck",
+      "nameEn": "Suprahyoid muscles",
+      "triangles": 448
+    },
+    {
+      "id": "procerus",
+      "base": "procerus",
+      "cell": 466,
+      "layer": "muscles",
+      "side": "midline",
+      "group": "face_muscles",
+      "nameEn": "Procerus",
+      "triangles": 428
+    },
+    {
+      "id": "orbicularis_oris",
+      "base": "orbicularis_oris",
+      "cell": 467,
+      "layer": "muscles",
+      "side": "midline",
+      "group": "face_muscles",
+      "nameEn": "Orbicularis oris",
+      "triangles": 1734
+    },
+    {
+      "id": "tongue",
+      "base": "tongue",
+      "cell": 468,
+      "layer": "muscles",
+      "side": "midline",
+      "group": "chewing_muscles",
+      "nameEn": "Tongue",
+      "triangles": 526
+    },
+    {
+      "id": "depressor_septi_nasi",
+      "base": "depressor_septi_nasi",
+      "cell": 469,
+      "layer": "muscles",
+      "side": "midline",
+      "group": "face_muscles",
+      "nameEn": "Depressor septi nasi",
+      "triangles": 328
+    },
+    {
+      "id": "linea_alba",
+      "base": "linea_alba",
+      "cell": 384,
+      "layer": "connective",
+      "side": "midline",
+      "group": "connective",
+      "nameEn": "Linea alba",
+      "triangles": 512
+    },
+    {
+      "id": "thoracolumbar_fascia_r",
+      "base": "thoracolumbar_fascia",
+      "cell": 385,
+      "layer": "connective",
+      "side": "right",
+      "group": "connective",
+      "nameEn": "Thoracolumbar fascia",
+      "triangles": 1522
+    },
+    {
+      "id": "thoracolumbar_fascia_l",
+      "base": "thoracolumbar_fascia",
+      "cell": 386,
+      "layer": "connective",
+      "side": "left",
+      "group": "connective",
+      "nameEn": "Thoracolumbar fascia",
+      "triangles": 1522
+    },
+    {
+      "id": "iliotibial_tract_r",
+      "base": "iliotibial_tract",
+      "cell": 387,
+      "layer": "connective",
+      "side": "right",
+      "group": "connective",
+      "nameEn": "Iliotibial tract",
+      "triangles": 1902
+    },
+    {
+      "id": "iliotibial_tract_l",
+      "base": "iliotibial_tract",
+      "cell": 388,
+      "layer": "connective",
+      "side": "left",
+      "group": "connective",
+      "nameEn": "Iliotibial tract",
+      "triangles": 1902
+    },
+    {
+      "id": "calcaneal_tendon_r",
+      "base": "calcaneal_tendon",
+      "cell": 389,
+      "layer": "connective",
+      "side": "right",
+      "group": "connective",
+      "nameEn": "Achilles tendon",
+      "triangles": 270
+    },
+    {
+      "id": "calcaneal_tendon_l",
+      "base": "calcaneal_tendon",
+      "cell": 390,
+      "layer": "connective",
+      "side": "left",
+      "group": "connective",
+      "nameEn": "Achilles tendon",
+      "triangles": 270
+    },
+    {
+      "id": "patellar_ligament_r",
+      "base": "patellar_ligament",
+      "cell": 391,
+      "layer": "connective",
+      "side": "right",
+      "group": "connective",
+      "nameEn": "Patellar ligament",
+      "triangles": 64
+    },
+    {
+      "id": "patellar_ligament_l",
+      "base": "patellar_ligament",
+      "cell": 392,
+      "layer": "connective",
+      "side": "left",
+      "group": "connective",
+      "nameEn": "Patellar ligament",
+      "triangles": 64
+    },
+    {
+      "id": "larynx",
+      "base": "larynx",
+      "cell": 393,
+      "layer": "connective",
+      "side": "midline",
+      "group": "connective",
+      "nameEn": "Larynx and trachea",
+      "triangles": 262
+    },
+    {
+      "id": "flexor_retinaculum_r",
+      "base": "flexor_retinaculum",
+      "cell": 394,
+      "layer": "connective",
+      "side": "right",
+      "group": "connective",
+      "nameEn": "Flexor retinaculum",
+      "triangles": 183
+    },
+    {
+      "id": "flexor_retinaculum_l",
+      "base": "flexor_retinaculum",
+      "cell": 395,
+      "layer": "connective",
+      "side": "left",
+      "group": "connective",
+      "nameEn": "Flexor retinaculum",
+      "triangles": 183
+    },
+    {
+      "id": "long_plantar_ligament_r",
+      "base": "long_plantar_ligament",
+      "cell": 396,
+      "layer": "connective",
+      "side": "right",
+      "group": "connective",
+      "nameEn": "Long plantar ligament",
+      "triangles": 604
+    },
+    {
+      "id": "long_plantar_ligament_l",
+      "base": "long_plantar_ligament",
+      "cell": 397,
+      "layer": "connective",
+      "side": "left",
+      "group": "connective",
+      "nameEn": "Long plantar ligament",
+      "triangles": 604
+    },
+    {
+      "id": "galea_aponeurotica",
+      "base": "galea_aponeurotica",
+      "cell": 404,
+      "layer": "connective",
+      "side": "midline",
+      "group": "connective",
+      "nameEn": "Epicranial aponeurosis",
+      "triangles": 3836
+    },
+    {
+      "id": "nasal_cartilages",
+      "base": "nasal_cartilages",
+      "cell": 405,
+      "layer": "connective",
+      "side": "midline",
+      "group": "connective",
+      "nameEn": "Nasal cartilages",
+      "triangles": 1882
+    },
+    {
+      "id": "auricle_r",
+      "base": "auricle",
+      "cell": 406,
+      "layer": "connective",
+      "side": "right",
+      "group": "connective",
+      "nameEn": "Auricular cartilage",
+      "triangles": 864
+    },
+    {
+      "id": "auricle_l",
+      "base": "auricle",
+      "cell": 407,
+      "layer": "connective",
+      "side": "left",
+      "group": "connective",
+      "nameEn": "Auricular cartilage",
+      "triangles": 864
+    },
+    {
+      "id": "tarsal_plates_r",
+      "base": "tarsal_plates",
+      "cell": 408,
+      "layer": "connective",
+      "side": "right",
+      "group": "connective",
+      "nameEn": "Tarsal plates of the eyelids",
+      "triangles": 652
+    },
+    {
+      "id": "tarsal_plates_l",
+      "base": "tarsal_plates",
+      "cell": 409,
+      "layer": "connective",
+      "side": "left",
+      "group": "connective",
+      "nameEn": "Tarsal plates of the eyelids",
+      "triangles": 652
+    },
+    {
+      "id": "plantar_aponeurosis_r",
+      "base": "plantar_aponeurosis",
+      "cell": 410,
+      "layer": "connective",
+      "side": "right",
+      "group": "connective",
+      "nameEn": "Plantar aponeurosis",
+      "triangles": 1816
+    },
+    {
+      "id": "plantar_aponeurosis_l",
+      "base": "plantar_aponeurosis",
+      "cell": 411,
+      "layer": "connective",
+      "side": "left",
+      "group": "connective",
+      "nameEn": "Plantar aponeurosis",
+      "triangles": 1816
+    },
+    {
+      "id": "eyeball_r",
+      "base": "eyeball",
+      "cell": 489,
+      "layer": "shell",
+      "side": "right",
+      "group": "eyes",
+      "nameEn": "Eyeball",
+      "triangles": 576
+    },
+    {
+      "id": "eyeball_l",
+      "base": "eyeball",
+      "cell": 490,
+      "layer": "shell",
+      "side": "left",
+      "group": "eyes",
+      "nameEn": "Eyeball",
+      "triangles": 576
+    },
+    {
+      "id": "iris",
+      "base": "iris",
+      "cell": 491,
+      "layer": "shell",
+      "side": "midline",
+      "group": "eyes",
+      "nameEn": "Iris",
+      "triangles": 960
+    },
+    {
+      "id": "pupil",
+      "base": "pupil",
+      "cell": 492,
+      "layer": "shell",
+      "side": "midline",
+      "group": "eyes",
+      "nameEn": "Pupil",
+      "triangles": 384
+    },
+    {
+      "id": "head",
+      "base": "head",
+      "cell": 480,
+      "layer": "shell",
+      "side": "midline",
+      "group": "shell",
+      "nameEn": "Head",
+      "triangles": 3616
+    },
+    {
+      "id": "hand_r",
+      "base": "hand",
+      "cell": 485,
+      "layer": "shell",
+      "side": "right",
+      "group": "hand_muscles",
+      "nameEn": "Hand",
+      "triangles": 1502
+    },
+    {
+      "id": "hand_l",
+      "base": "hand",
+      "cell": 486,
+      "layer": "shell",
+      "side": "left",
+      "group": "hand_muscles",
+      "nameEn": "Hand",
+      "triangles": 1502
+    },
+    {
+      "id": "foot_r",
+      "base": "foot",
+      "cell": 487,
+      "layer": "shell",
+      "side": "right",
+      "group": "foot_muscles",
+      "nameEn": "Foot",
+      "triangles": 1678
+    },
+    {
+      "id": "foot_l",
+      "base": "foot",
+      "cell": 488,
+      "layer": "shell",
+      "side": "left",
+      "group": "foot_muscles",
+      "nameEn": "Foot",
+      "triangles": 1678
+    }
+  ],
+  "groups": [
+    {
+      "id": "neck",
+      "nameEn": "Neck",
+      "region": "upper_body",
+      "structures": [
+        "sternocleidomastoid_r",
+        "sternocleidomastoid_l",
+        "scalenes_r",
+        "scalenes_l",
+        "levator_scapulae_r",
+        "levator_scapulae_l",
+        "splenius_r",
+        "splenius_l",
+        "semispinalis_capitis_r",
+        "semispinalis_capitis_l",
+        "infrahyoid_muscles_r",
+        "infrahyoid_muscles_l",
+        "suprahyoid_muscles_r",
+        "suprahyoid_muscles_l"
+      ]
+    },
+    {
+      "id": "traps",
+      "nameEn": "Traps",
+      "region": "upper_body",
+      "structures": [
+        "trapezius_middle_r",
+        "trapezius_middle_l",
+        "trapezius_lower_r",
+        "trapezius_lower_l",
+        "trapezius_upper_r",
+        "trapezius_upper_l"
+      ]
+    },
+    {
+      "id": "shoulders",
+      "nameEn": "Shoulders",
+      "region": "upper_body",
+      "structures": [
+        "deltoid_anterior_r",
+        "deltoid_anterior_l",
+        "deltoid_lateral_r",
+        "deltoid_lateral_l",
+        "deltoid_posterior_r",
+        "deltoid_posterior_l"
+      ]
+    },
+    {
+      "id": "rotator_cuff",
+      "nameEn": "Rotator cuff",
+      "region": "upper_body",
+      "structures": [
+        "supraspinatus_r",
+        "supraspinatus_l",
+        "infraspinatus_r",
+        "infraspinatus_l",
+        "teres_minor_r",
+        "teres_minor_l",
+        "subscapularis_r",
+        "subscapularis_l"
+      ]
+    },
+    {
+      "id": "chest",
+      "nameEn": "Chest",
+      "region": "upper_body",
+      "structures": [
+        "pectoralis_major_clavicular_r",
+        "pectoralis_major_clavicular_l",
+        "pectoralis_major_sternocostal_r",
+        "pectoralis_major_sternocostal_l",
+        "pectoralis_major_abdominal_r",
+        "pectoralis_major_abdominal_l",
+        "pectoralis_minor_r",
+        "pectoralis_minor_l"
+      ]
+    },
+    {
+      "id": "serratus",
+      "nameEn": "Serratus",
+      "region": "upper_body",
+      "structures": [
+        "serratus_anterior_r",
+        "serratus_anterior_l"
+      ]
+    },
+    {
+      "id": "biceps",
+      "nameEn": "Biceps",
+      "region": "upper_body",
+      "structures": [
+        "biceps_brachii_long_r",
+        "biceps_brachii_long_l",
+        "biceps_brachii_short_r",
+        "biceps_brachii_short_l",
+        "coracobrachialis_r",
+        "coracobrachialis_l",
+        "brachialis_r",
+        "brachialis_l"
+      ]
+    },
+    {
+      "id": "triceps",
+      "nameEn": "Triceps",
+      "region": "upper_body",
+      "structures": [
+        "triceps_long_r",
+        "triceps_long_l",
+        "triceps_lateral_r",
+        "triceps_lateral_l",
+        "triceps_medial_r",
+        "triceps_medial_l",
+        "anconeus_r",
+        "anconeus_l"
+      ]
+    },
+    {
+      "id": "forearm_flexors",
+      "nameEn": "Forearm flexors",
+      "region": "upper_body",
+      "structures": [
+        "pronator_teres_r",
+        "pronator_teres_l",
+        "flexor_carpi_radialis_r",
+        "flexor_carpi_radialis_l",
+        "palmaris_longus_r",
+        "palmaris_longus_l",
+        "flexor_carpi_ulnaris_r",
+        "flexor_carpi_ulnaris_l",
+        "flexor_digitorum_superficialis_r",
+        "flexor_digitorum_superficialis_l",
+        "flexor_digitorum_profundus_r",
+        "flexor_digitorum_profundus_l",
+        "flexor_pollicis_longus_r",
+        "flexor_pollicis_longus_l",
+        "pronator_quadratus_r",
+        "pronator_quadratus_l"
+      ]
+    },
+    {
+      "id": "forearm_extensors",
+      "nameEn": "Forearm extensors",
+      "region": "upper_body",
+      "structures": [
+        "brachioradialis_r",
+        "brachioradialis_l",
+        "extensor_carpi_radialis_longus_r",
+        "extensor_carpi_radialis_longus_l",
+        "extensor_carpi_radialis_brevis_r",
+        "extensor_carpi_radialis_brevis_l",
+        "extensor_digitorum_r",
+        "extensor_digitorum_l",
+        "extensor_carpi_ulnaris_r",
+        "extensor_carpi_ulnaris_l",
+        "supinator_r",
+        "supinator_l",
+        "thumb_extensors_r",
+        "thumb_extensors_l"
+      ]
+    },
+    {
+      "id": "abs",
+      "nameEn": "Abs",
+      "region": "core",
+      "structures": [
+        "rectus_abdominis_r",
+        "rectus_abdominis_l"
+      ]
+    },
+    {
+      "id": "obliques",
+      "nameEn": "Obliques",
+      "region": "core",
+      "structures": [
+        "external_oblique_r",
+        "external_oblique_l",
+        "internal_oblique_r",
+        "internal_oblique_l"
+      ]
+    },
+    {
+      "id": "deep_core",
+      "nameEn": "Deep core",
+      "region": "core",
+      "structures": [
+        "transversus_abdominis_r",
+        "transversus_abdominis_l",
+        "quadratus_lumborum_r",
+        "quadratus_lumborum_l",
+        "pelvic_floor_r",
+        "pelvic_floor_l"
+      ]
+    },
+    {
+      "id": "lats",
+      "nameEn": "Lats",
+      "region": "upper_body",
+      "structures": [
+        "latissimus_dorsi_r",
+        "latissimus_dorsi_l"
+      ]
+    },
+    {
+      "id": "upper_back",
+      "nameEn": "Upper back",
+      "region": "upper_body",
+      "structures": [
+        "rhomboids_r",
+        "rhomboids_l",
+        "teres_major_r",
+        "teres_major_l"
+      ]
+    },
+    {
+      "id": "lower_back",
+      "nameEn": "Lower back",
+      "region": "core",
+      "structures": [
+        "erector_spinae_r",
+        "erector_spinae_l",
+        "deep_spinal_muscles_r",
+        "deep_spinal_muscles_l",
+        "serratus_posterior_inferior_r",
+        "serratus_posterior_inferior_l"
+      ]
+    },
+    {
+      "id": "intercostals",
+      "nameEn": "Intercostals",
+      "region": "core",
+      "structures": [
+        "intercostals_r",
+        "intercostals_l"
+      ]
+    },
+    {
+      "id": "glutes",
+      "nameEn": "Glutes",
+      "region": "lower_body",
+      "structures": [
+        "gluteus_maximus_r",
+        "gluteus_maximus_l",
+        "gluteus_medius_r",
+        "gluteus_medius_l",
+        "gluteus_minimus_r",
+        "gluteus_minimus_l"
+      ]
+    },
+    {
+      "id": "hip_abductors",
+      "nameEn": "Hip abductors",
+      "region": "lower_body",
+      "structures": [
+        "tensor_fasciae_latae_r",
+        "tensor_fasciae_latae_l",
+        "gluteus_medius_r",
+        "gluteus_medius_l",
+        "gluteus_minimus_r",
+        "gluteus_minimus_l"
+      ]
+    },
+    {
+      "id": "hip_flexors",
+      "nameEn": "Hip flexors",
+      "region": "lower_body",
+      "structures": [
+        "iliacus_r",
+        "iliacus_l",
+        "psoas_major_r",
+        "psoas_major_l",
+        "sartorius_r",
+        "sartorius_l",
+        "rectus_femoris_r",
+        "rectus_femoris_l",
+        "tensor_fasciae_latae_r",
+        "tensor_fasciae_latae_l"
+      ]
+    },
+    {
+      "id": "hip_rotators",
+      "nameEn": "Deep hip rotators",
+      "region": "lower_body",
+      "structures": [
+        "piriformis_r",
+        "piriformis_l",
+        "deep_hip_rotators_r",
+        "deep_hip_rotators_l"
+      ]
+    },
+    {
+      "id": "adductors",
+      "nameEn": "Adductors",
+      "region": "lower_body",
+      "structures": [
+        "adductor_longus_r",
+        "adductor_longus_l",
+        "adductor_brevis_r",
+        "adductor_brevis_l",
+        "adductor_magnus_r",
+        "adductor_magnus_l",
+        "gracilis_r",
+        "gracilis_l",
+        "pectineus_r",
+        "pectineus_l"
+      ]
+    },
+    {
+      "id": "quads",
+      "nameEn": "Quads",
+      "region": "lower_body",
+      "structures": [
+        "rectus_femoris_r",
+        "rectus_femoris_l",
+        "vastus_lateralis_r",
+        "vastus_lateralis_l",
+        "vastus_medialis_r",
+        "vastus_medialis_l",
+        "vastus_intermedius_r",
+        "vastus_intermedius_l"
+      ]
+    },
+    {
+      "id": "hamstrings",
+      "nameEn": "Hamstrings",
+      "region": "lower_body",
+      "structures": [
+        "biceps_femoris_long_r",
+        "biceps_femoris_long_l",
+        "biceps_femoris_short_r",
+        "biceps_femoris_short_l",
+        "semitendinosus_r",
+        "semitendinosus_l",
+        "semimembranosus_r",
+        "semimembranosus_l"
+      ]
+    },
+    {
+      "id": "calves",
+      "nameEn": "Calves",
+      "region": "lower_body",
+      "structures": [
+        "gastrocnemius_medial_r",
+        "gastrocnemius_medial_l",
+        "gastrocnemius_lateral_r",
+        "gastrocnemius_lateral_l",
+        "soleus_r",
+        "soleus_l"
+      ]
+    },
+    {
+      "id": "deep_calf",
+      "nameEn": "Deep calf muscles",
+      "region": "lower_body",
+      "structures": [
+        "popliteus_r",
+        "popliteus_l",
+        "tibialis_posterior_r",
+        "tibialis_posterior_l",
+        "flexor_digitorum_longus_r",
+        "flexor_digitorum_longus_l",
+        "flexor_hallucis_longus_r",
+        "flexor_hallucis_longus_l"
+      ]
+    },
+    {
+      "id": "shins",
+      "nameEn": "Shins",
+      "region": "lower_body",
+      "structures": [
+        "tibialis_anterior_r",
+        "tibialis_anterior_l",
+        "extensor_digitorum_longus_r",
+        "extensor_digitorum_longus_l",
+        "extensor_hallucis_longus_r",
+        "extensor_hallucis_longus_l"
+      ]
+    },
+    {
+      "id": "peroneals",
+      "nameEn": "Peroneals",
+      "region": "lower_body",
+      "structures": [
+        "fibularis_longus_r",
+        "fibularis_longus_l",
+        "fibularis_brevis_r",
+        "fibularis_brevis_l"
+      ]
+    },
+    {
+      "id": "face_muscles",
+      "nameEn": "Facial muscles",
+      "region": "upper_body",
+      "structures": [
+        "frontalis_r",
+        "frontalis_l",
+        "occipitalis_r",
+        "occipitalis_l",
+        "corrugator_supercilii_r",
+        "corrugator_supercilii_l",
+        "orbicularis_oculi_r",
+        "orbicularis_oculi_l",
+        "nasalis_r",
+        "nasalis_l",
+        "levator_labii_superioris_alaeque_nasi_r",
+        "levator_labii_superioris_alaeque_nasi_l",
+        "levator_labii_superioris_r",
+        "levator_labii_superioris_l",
+        "zygomaticus_minor_r",
+        "zygomaticus_minor_l",
+        "zygomaticus_major_r",
+        "zygomaticus_major_l",
+        "levator_anguli_oris_r",
+        "levator_anguli_oris_l",
+        "buccinator_r",
+        "buccinator_l",
+        "risorius_r",
+        "risorius_l",
+        "depressor_anguli_oris_r",
+        "depressor_anguli_oris_l",
+        "depressor_labii_inferioris_r",
+        "depressor_labii_inferioris_l",
+        "mentalis_r",
+        "mentalis_l",
+        "auricular_muscles_r",
+        "auricular_muscles_l",
+        "procerus",
+        "orbicularis_oris",
+        "depressor_septi_nasi"
+      ]
+    },
+    {
+      "id": "chewing_muscles",
+      "nameEn": "Jaw and tongue muscles",
+      "region": "upper_body",
+      "structures": [
+        "temporalis_r",
+        "temporalis_l",
+        "masseter_r",
+        "masseter_l",
+        "medial_pterygoid_r",
+        "medial_pterygoid_l",
+        "lateral_pterygoid_r",
+        "lateral_pterygoid_l",
+        "tongue"
+      ]
+    },
+    {
+      "id": "hand_muscles",
+      "nameEn": "Hand muscles",
+      "region": "upper_body",
+      "structures": [
+        "thenar_muscles_r",
+        "thenar_muscles_l",
+        "adductor_pollicis_r",
+        "adductor_pollicis_l",
+        "hypothenar_muscles_r",
+        "hypothenar_muscles_l",
+        "interossei_hand_r",
+        "interossei_hand_l",
+        "lumbricals_hand_r",
+        "lumbricals_hand_l",
+        "hand_r",
+        "hand_l"
+      ]
+    },
+    {
+      "id": "foot_muscles",
+      "nameEn": "Foot muscles",
+      "region": "lower_body",
+      "structures": [
+        "abductor_hallucis_r",
+        "abductor_hallucis_l",
+        "flexor_digitorum_brevis_r",
+        "flexor_digitorum_brevis_l",
+        "little_toe_muscles_r",
+        "little_toe_muscles_l",
+        "flexor_hallucis_brevis_r",
+        "flexor_hallucis_brevis_l",
+        "adductor_hallucis_r",
+        "adductor_hallucis_l",
+        "extensor_hallucis_brevis_r",
+        "extensor_hallucis_brevis_l",
+        "interossei_foot_r",
+        "interossei_foot_l",
+        "extensor_digitorum_brevis_r",
+        "extensor_digitorum_brevis_l",
+        "quadratus_plantae_r",
+        "quadratus_plantae_l",
+        "foot_r",
+        "foot_l"
+      ]
+    },
+    {
+      "id": "connective",
+      "nameEn": "Tendons and fasciae",
+      "region": "whole_body",
+      "structures": [
+        "linea_alba",
+        "thoracolumbar_fascia_r",
+        "thoracolumbar_fascia_l",
+        "iliotibial_tract_r",
+        "iliotibial_tract_l",
+        "calcaneal_tendon_r",
+        "calcaneal_tendon_l",
+        "patellar_ligament_r",
+        "patellar_ligament_l",
+        "larynx",
+        "flexor_retinaculum_r",
+        "flexor_retinaculum_l",
+        "long_plantar_ligament_r",
+        "long_plantar_ligament_l",
+        "galea_aponeurotica",
+        "nasal_cartilages",
+        "auricle_r",
+        "auricle_l",
+        "tarsal_plates_r",
+        "tarsal_plates_l",
+        "plantar_aponeurosis_r",
+        "plantar_aponeurosis_l"
+      ]
+    },
+    {
+      "id": "head",
+      "nameEn": "Skull",
+      "region": "upper_body",
+      "structures": [
+        "skull",
+        "mandible",
+        "hyoid_bone",
+        "upper_teeth",
+        "lower_teeth"
+      ]
+    },
+    {
+      "id": "spine",
+      "nameEn": "Spine",
+      "region": "core",
+      "structures": [
+        "lumbar_vertebrae",
+        "thoracic_vertebrae",
+        "intervertebral_discs",
+        "cervical_vertebrae"
+      ]
+    },
+    {
+      "id": "ribcage",
+      "nameEn": "Rib cage",
+      "region": "core",
+      "structures": [
+        "ribs_r",
+        "ribs_l",
+        "costal_cartilage_r",
+        "costal_cartilage_l",
+        "sternum"
+      ]
+    },
+    {
+      "id": "shoulder_girdle",
+      "nameEn": "Shoulder girdle",
+      "region": "upper_body",
+      "structures": [
+        "scapula_r",
+        "scapula_l",
+        "clavicle_r",
+        "clavicle_l"
+      ]
+    },
+    {
+      "id": "arm",
+      "nameEn": "Arm bones",
+      "region": "upper_body",
+      "structures": [
+        "humerus_r",
+        "humerus_l",
+        "radius_r",
+        "radius_l",
+        "ulna_r",
+        "ulna_l"
+      ]
+    },
+    {
+      "id": "hand",
+      "nameEn": "Hand bones",
+      "region": "upper_body",
+      "structures": [
+        "hand_bones_r",
+        "hand_bones_l"
+      ]
+    },
+    {
+      "id": "pelvis",
+      "nameEn": "Pelvis",
+      "region": "lower_body",
+      "structures": [
+        "hip_bone_r",
+        "hip_bone_l",
+        "sacrum"
+      ]
+    },
+    {
+      "id": "leg",
+      "nameEn": "Leg bones",
+      "region": "lower_body",
+      "structures": [
+        "femur_r",
+        "femur_l",
+        "patella_r",
+        "patella_l",
+        "tibia_r",
+        "tibia_l",
+        "fibula_r",
+        "fibula_l"
+      ]
+    },
+    {
+      "id": "foot",
+      "nameEn": "Foot bones",
+      "region": "lower_body",
+      "structures": [
+        "foot_bones_r",
+        "foot_bones_l"
+      ]
+    },
+    {
+      "id": "eyes",
+      "nameEn": "Eyes",
+      "region": "upper_body",
+      "structures": [
+        "extraocular_muscles_r",
+        "extraocular_muscles_l",
+        "eyeball_r",
+        "eyeball_l",
+        "iris",
+        "pupil"
+      ]
+    },
+    {
+      "id": "shell",
+      "nameEn": "Head",
+      "region": "upper_body",
+      "structures": [
+        "head",
+        "frontalis_r",
+        "frontalis_l",
+        "occipitalis_r",
+        "occipitalis_l",
+        "temporalis_r",
+        "temporalis_l",
+        "masseter_r",
+        "masseter_l",
+        "orbicularis_oculi_r",
+        "orbicularis_oculi_l",
+        "corrugator_supercilii_r",
+        "corrugator_supercilii_l",
+        "procerus",
+        "nasalis_r",
+        "nasalis_l",
+        "levator_labii_superioris_alaeque_nasi_r",
+        "levator_labii_superioris_alaeque_nasi_l",
+        "levator_labii_superioris_r",
+        "levator_labii_superioris_l",
+        "zygomaticus_minor_r",
+        "zygomaticus_minor_l",
+        "zygomaticus_major_r",
+        "zygomaticus_major_l",
+        "levator_anguli_oris_r",
+        "levator_anguli_oris_l",
+        "buccinator_r",
+        "buccinator_l",
+        "risorius_r",
+        "risorius_l",
+        "orbicularis_oris",
+        "depressor_anguli_oris_r",
+        "depressor_anguli_oris_l",
+        "depressor_labii_inferioris_r",
+        "depressor_labii_inferioris_l",
+        "depressor_septi_nasi",
+        "mentalis_r",
+        "mentalis_l",
+        "auricular_muscles_r",
+        "auricular_muscles_l",
+        "galea_aponeurotica",
+        "nasal_cartilages",
+        "auricle_r",
+        "auricle_l"
+      ]
+    }
+  ],
+  "clips": [
+    "crunch",
+    "side_bend",
+    "chin_up",
+    "push_up",
+    "handstand_push_up",
+    "jumping_jack",
+    "pike_push_up",
+    "squat"
+  ],
+  "poses": [
+    "jack_out",
+    "pike",
+    "rest",
+    "stand",
+    "supine_rest",
+    "arms_overhead",
+    "t_pose",
+    "crunch_top",
+    "side_bend_left",
+    "side_bend_right",
+    "handstand",
+    "planche",
+    "human_flag",
+    "front_split",
+    "side_split",
+    "pancake",
+    "deep_lunge",
+    "doorway_stretch",
+    "chin_up_hang",
+    "half_kneeling_stretch",
+    "wall_sit",
+    "glute_bridge",
+    "plank",
+    "overhead_elbows_bent",
+    "overhead_triceps_stretch",
+    "ring_hang",
+    "ring_support",
+    "squat_stand",
+    "squat_bottom"
+  ],
+  "joints": [
+    "root",
+    "pelvis",
+    "spine_01",
+    "spine_02",
+    "spine_03",
+    "spine_04",
+    "spine_05",
+    "neck_01",
+    "neck_02",
+    "head",
+    "girdle_r",
+    "girdle_l",
+    "shoulder_r",
+    "shoulder_l",
+    "acromion_r",
+    "acromion_l",
+    "clavicle_r",
+    "clavicle_l",
+    "scapula_r",
+    "scapula_l",
+    "upper_arm_r",
+    "upper_arm_ease1_r",
+    "upper_arm_ease2_r",
+    "upper_arm_l",
+    "upper_arm_ease1_l",
+    "upper_arm_ease2_l",
+    "forearm_r",
+    "forearm_ease1_r",
+    "forearm_l",
+    "forearm_ease1_l",
+    "radius_r",
+    "radius_ease1_r",
+    "radius_ease2_r",
+    "radius_l",
+    "radius_ease1_l",
+    "radius_ease2_l",
+    "hand_r",
+    "hand_l",
+    "index_01_r",
+    "index_01_l",
+    "index_02_r",
+    "index_02_l",
+    "index_03_r",
+    "index_03_l",
+    "middle_01_r",
+    "middle_01_l",
+    "middle_02_r",
+    "middle_02_l",
+    "middle_03_r",
+    "middle_03_l",
+    "ring_01_r",
+    "ring_01_l",
+    "ring_02_r",
+    "ring_02_l",
+    "ring_03_r",
+    "ring_03_l",
+    "little_01_r",
+    "little_01_l",
+    "little_02_r",
+    "little_02_l",
+    "little_03_r",
+    "little_03_l",
+    "thumb_01_r",
+    "thumb_01_l",
+    "thumb_02_r",
+    "thumb_02_l",
+    "thumb_03_r",
+    "thumb_03_l",
+    "thigh_r",
+    "thigh_ease1_r",
+    "thigh_ease2_r",
+    "thigh_l",
+    "thigh_ease1_l",
+    "thigh_ease2_l",
+    "shin_r",
+    "shin_ease1_r",
+    "shin_l",
+    "shin_ease1_l",
+    "foot_r",
+    "foot_l",
+    "toes_r",
+    "toes_l",
+    "pectoral_inner_r",
+    "pectoral_inner_l",
+    "pectoral_outer_r",
+    "pectoral_outer_l",
+    "pectoral_upper_r",
+    "pectoral_upper_l",
+    "pectoral_middle_r",
+    "pectoral_middle_l",
+    "pectoral_lower_r",
+    "pectoral_lower_l",
+    "latissimus_arm_r",
+    "latissimus_arm_l",
+    "teres_major_arm_r",
+    "teres_major_arm_l",
+    "coracoid_r",
+    "coracoid_l",
+    "coracobrachialis_arm_r",
+    "coracobrachialis_arm_l",
+    "biceps_arm_r",
+    "biceps_arm_l",
+    "triceps_blade_r",
+    "triceps_blade_l",
+    "triceps_arm_r",
+    "triceps_arm_l",
+    "blade_angle_r",
+    "blade_angle_l",
+    "blade_root_r",
+    "blade_root_l",
+    "blade_top_r",
+    "blade_top_l",
+    "trapezius_middle_r",
+    "trapezius_middle_l",
+    "trapezius_outer_r",
+    "trapezius_outer_l",
+    "trapezius_clavicle_r",
+    "trapezius_clavicle_l"
+  ],
+  "jointCount": 118
+}

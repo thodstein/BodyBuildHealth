@@ -1074,7 +1074,7 @@ function sidesOf(meta: FullBodyJointDef): FullBodyJointSide[] {
   return meta.side === 'midline' ? ['MIDLINE'] : ['LEFT', 'RIGHT'];
 }
 
-type FullBodyJointSide = 'LEFT' | 'RIGHT' | 'MIDLINE';
+export type FullBodyJointSide = 'LEFT' | 'RIGHT' | 'MIDLINE';
 
 function buildFullBodyFrame(
   spec: FullBodyMotionSpec,
@@ -1913,11 +1913,11 @@ export function summarizeFullBodyFrame(frame?: FullBodySummaryInput | null): Ful
 
 // ── Гравитационная нагрузка полного тела (чистая статическая сводка) ─────────
 
-export type FullBodyGravityJointId = 'SHOULDER' | 'ELBOW' | 'WRIST' | 'HIP' | 'KNEE' | 'ANKLE';
+export type FullBodyGravityJointId = 'SHOULDER' | 'ELBOW' | 'WRIST' | 'HIP' | 'KNEE' | 'ANKLE' | 'CRANIO_CERVICAL';
 
 export interface FullBodyJointGravityLoad {
   joint: FullBodyGravityJointId;
-  side: 'LEFT' | 'RIGHT';
+  side: FullBodyJointSide;
   /** Максимальный по модулю статический момент силы тяжести дистальных сегментов тела относительно сустава, Н·м (3 знака); сагиттальная проекция (ось z, плечо r_x; z-составляющая не учитывается). */
   maxAbsMomentNm: number;
   /** Фаза 0..100 кадра, на котором достигнут максимум (первый при равенстве); 0 — нет данных. */
@@ -1939,13 +1939,18 @@ export interface FullBodyGravitySummary {
   comPeakPhasePct: number;
   /** Масса тела из антропометрии, кг. */
   bodyMassKg: number;
-  /** Ровно 12 суставов: ['SHOULDER','ELBOW','WRIST','HIP','KNEE','ANKLE'] × ['LEFT','RIGHT'] (joint-major, LEFT затем RIGHT). */
+  /**
+   * Ровно 13 строк: 12 суставов конечностей ['SHOULDER','ELBOW','WRIST','HIP','KNEE','ANKLE'] × ['LEFT','RIGHT']
+   * (joint-major, LEFT затем RIGHT) + срединная строка головы ['CRANIO_CERVICAL','MIDLINE'] (сегмент head, de Leva 1996).
+   */
   joints: FullBodyJointGravityLoad[];
   /** Пояснение границ модели (RU). */
   noteRu: string;
+  /** Пояснение границ модели (EN; тот же смысл, что noteRu). */
+  noteEn: string;
 }
 
-type GravitySegmentKey = 'upperArm' | 'forearm' | 'hand' | 'thigh' | 'shank' | 'foot';
+type GravitySegmentKey = 'upperArm' | 'forearm' | 'hand' | 'thigh' | 'shank' | 'foot' | 'head';
 
 interface GravitySegmentLink {
   segment: GravitySegmentKey;
@@ -1960,8 +1965,26 @@ interface GravityChain {
   masses: readonly number[];
 }
 
-const GRAVITY_JOINT_ORDER: readonly FullBodyGravityJointId[] = ['SHOULDER', 'ELBOW', 'WRIST', 'HIP', 'KNEE', 'ANKLE'];
-const GRAVITY_SIDES: readonly ('LEFT' | 'RIGHT')[] = ['LEFT', 'RIGHT'];
+const GRAVITY_JOINT_ORDER: readonly FullBodyGravityJointId[] = [
+  'SHOULDER',
+  'ELBOW',
+  'WRIST',
+  'HIP',
+  'KNEE',
+  'ANKLE',
+  'CRANIO_CERVICAL',
+];
+
+/** Порядок сторон для каждого сустава: парные конечности — LEFT, RIGHT; срединная голова — MIDLINE. */
+const GRAVITY_JOINT_SIDES: Record<FullBodyGravityJointId, readonly FullBodyJointSide[]> = {
+  SHOULDER: ['LEFT', 'RIGHT'],
+  ELBOW: ['LEFT', 'RIGHT'],
+  WRIST: ['LEFT', 'RIGHT'],
+  HIP: ['LEFT', 'RIGHT'],
+  KNEE: ['LEFT', 'RIGHT'],
+  ANKLE: ['LEFT', 'RIGHT'],
+  CRANIO_CERVICAL: ['MIDLINE'],
+};
 
 const GRAVITY_SEGMENT_CHAINS: Record<FullBodyGravityJointId, readonly GravitySegmentLink[]> = {
   SHOULDER: [
@@ -1984,13 +2007,27 @@ const GRAVITY_SEGMENT_CHAINS: Record<FullBodyGravityJointId, readonly GravitySeg
     { segment: 'foot', prox: 'ANKLE', dist: 'MTP' },
   ],
   ANKLE: [{ segment: 'foot', prox: 'ANKLE', dist: 'MTP' }],
+  CRANIO_CERVICAL: [{ segment: 'head', prox: 'CRANIO_CERVICAL', dist: 'ATLANTO_AXIAL' }],
 };
 
 const GRAVITY_NOTE_RU =
   'Статический момент силы тяжести дистальных сегментов тела относительно сустава ' +
   '(сагиттальная проекция, ось z, плечо r_x): M = Σ m·g·r_x (массы и ЦМ сегментов de Leva 1996; ' +
-  'g = 9.80665 м/с²; z-составляющая не учитывается). Только сегменты тела, без инерции, ' +
-  'внешнего отягощения и активных мышц; это не момент в суставе и не диагноз.';
+  'g = 9.80665 м/с²; z-составляющая не учитывается). 13 строк: 12 суставов конечностей ' +
+  '(SHOULDER/ELBOW/WRIST/HIP/KNEE/ANKLE × LEFT/RIGHT) + срединная строка головы CRANIO_CERVICAL ' +
+  '(MIDLINE, сегмент head, de Leva 1996; ЦМ головы — по landmark-прокси CRANIO_CERVICAL→ATLANTO_AXIAL ' +
+  '0.04H, радиус инерции — de Leva при антропометрической длине 0.13H); остальные 28 суставов каталога ' +
+  '(позвоночник/таз, лучелоктевые/кисть/стопа, ВНЧС, ключично-грудные, ...) в сводку не входят. ' +
+  'Только сегменты тела, без инерции, внешнего отягощения и активных мышц; это не момент в суставе и не диагноз.';
+
+const GRAVITY_NOTE_EN =
+  'Static gravity moment of distal body segments about the joint (sagittal projection, z axis, lever r_x): ' +
+  'M = Σ m·g·r_x (segment masses/COM from de Leva 1996; g = 9.80665 m/s²; z component ignored). 13 rows: ' +
+  '12 limb joints (SHOULDER/ELBOW/WRIST/HIP/KNEE/ANKLE × LEFT/RIGHT) + midline head row CRANIO_CERVICAL ' +
+  '(MIDLINE, head segment, de Leva 1996; head COM along the CRANIO_CERVICAL→ATLANTO_AXIAL landmark proxy ' +
+  '0.04H, gyration radius from de Leva with 0.13H anthropometric length); the other 28 catalog joints ' +
+  '(spine/pelvis, radioulnar/hand/foot, TMJ, sternoclavicular, ...) are not included. Body segments only, ' +
+  'no inertia, external load or active muscles; this is not a joint moment and not a diagnosis.';
 
 function roundGravity3(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -2016,7 +2053,7 @@ function readFiniteVec3(value: unknown): Vec3 | null {
 
 function collectGravityPositions(
   frame: unknown,
-  side: 'LEFT' | 'RIGHT',
+  side: FullBodyJointSide,
   required: ReadonlySet<string>,
 ): Map<string, Vec3> | null {
   if (!frame || typeof frame !== 'object') return null;
@@ -2062,7 +2099,8 @@ function buildGravityChains(
 /**
  * Чистая детерминированная сводка гравитационной нагрузки полного тела по кадрам:
  * траектория/размах/потенциальная энергия ЦМ и статический момент силы тяжести
- * дистальных сегментов относительно 12 суставов (6 суставов × LEFT/RIGHT).
+ * дистальных сегментов относительно 13 строк: 12 суставов конечностей (6 суставов × LEFT/RIGHT)
+ * + срединная строка головы CRANIO_CERVICAL (MIDLINE, сегмент head).
  * Модель: массы и ЦМ сегментов de Leva 1996, g = 9.80665 м/с²; только сегменты тела,
  * без инерции, внешнего отягощения и активных мышц. Это не момент в суставе и не диагноз.
  * Никогда не бросает: битые/неполные кадры пропускаются (не считаются нулём), NaN/Infinity → 0.
@@ -2125,12 +2163,12 @@ export function summarizeFullBodyGravity(
   const comRangeRaw = hasCom ? maxComY - minComY : 0;
   const potentialRaw = a.bodyWeightKg * GRAVITY * comRangeRaw;
 
-  // Сводка по суставам: joint-major (SHOULDER, ELBOW, WRIST, HIP, KNEE, ANKLE), LEFT затем RIGHT.
+  // Сводка по суставам: joint-major (SHOULDER, ELBOW, WRIST, HIP, KNEE, ANKLE × LEFT/RIGHT, затем CRANIO_CERVICAL MIDLINE).
   const joints: FullBodyJointGravityLoad[] = [];
   for (const jointId of GRAVITY_JOINT_ORDER) {
     const chain = chains[jointId];
     const distalMass = chain.masses.reduce((sum, m) => (Number.isFinite(m) ? sum + m : sum), 0);
-    for (const side of GRAVITY_SIDES) {
+    for (const side of GRAVITY_JOINT_SIDES[jointId]) {
       let hasValid = false;
       let bestAbsMoment = 0;
       let peakPhase = 0;
@@ -2201,14 +2239,15 @@ export function summarizeFullBodyGravity(
     bodyMassKg: roundGravity3(a.bodyWeightKg),
     joints,
     noteRu: GRAVITY_NOTE_RU,
+    noteEn: GRAVITY_NOTE_EN,
   };
 }
 
-// ── Обратная динамика полного тела (GRF/CoP и моменты 12 суставов) ──────────
+// ── Обратная динамика полного тела (GRF/CoP и моменты 13 строк) ─────────────
 
 export interface FullBodyDynamicJointLoad {
   joint: FullBodyGravityJointId;
-  side: 'LEFT' | 'RIGHT';
+  side: FullBodyJointSide;
   /** Максимальный по модулю модельный момент дистальной цепи относительно сустава, Н·м (3 знака); 0 — нет данных. */
   peakAbsMomentNm: number;
   /** Фаза 0..100 кадра пика |M| (первый при равенстве); 0 — нет данных. */
@@ -2254,12 +2293,17 @@ export interface FullBodyDynamicsSummary {
   comAccelPeakMps2: number;
   /** Размах x центра давления (max − min по кадрам с не-null copXM), м (3 знака); 0 — нет данных. */
   copXRangeM: number;
-  /** Ровно 12 суставов: ['SHOULDER','ELBOW','WRIST','HIP','KNEE','ANKLE'] × ['LEFT','RIGHT'] (joint-major, LEFT затем RIGHT). */
+  /**
+   * Ровно 13 строк: 12 суставов конечностей ['SHOULDER','ELBOW','WRIST','HIP','KNEE','ANKLE'] × ['LEFT','RIGHT']
+   * (joint-major, LEFT затем RIGHT) + срединная строка головы ['CRANIO_CERVICAL','MIDLINE'] (сегмент head, de Leva 1996).
+   */
   joints: FullBodyDynamicJointLoad[];
   /** По кадру на каждый проанализированный кадр (в порядке возрастания времени). */
   frames: FullBodyDynamicsFrame[];
   /** Пояснение границ модели (RU). */
   noteRu: string;
+  /** Пояснение границ модели (EN; тот же смысл, что noteRu). */
+  noteEn: string;
 }
 
 type DynamicsSegmentKey = 'head' | 'trunk' | 'upperArm' | 'forearm' | 'hand' | 'thigh' | 'shank' | 'foot';
@@ -2292,9 +2336,21 @@ const DYNAMICS_NOTE_RU =
   'Модельная оценка обратной динамики по кинематике кривой: конечные разности по кадрам (2+ кадра; ' +
   'ускорения — с 3 кадров), сегментные массы/ЦМ/радиусы инерции de Leva 1996 (сагиттальная ось z, плоскость x–y), ' +
   'g = 9.80665 м/с². Это модельная оценка по кинематике кривой без силомера, внешнего отягощения и активных мышц ' +
-  'и без 3D-тензора инерции; не момент в суставе и не диагноз. Моменты — для 12 суставов конечностей ' +
-  '(SHOULDER/ELBOW/WRIST/HIP/KNEE/ANKLE × LEFT/RIGHT); остальные 23 сустава каталога (позвоночник, кисть/стопа, ВНЧС) — ' +
-  'без инерционных моментов.';
+  'и без 3D-тензора инерции; не момент в суставе и не диагноз. 13 строк: 12 суставов конечностей ' +
+  '(SHOULDER/ELBOW/WRIST/HIP/KNEE/ANKLE × LEFT/RIGHT) + срединная строка головы CRANIO_CERVICAL ' +
+  '(MIDLINE, сегмент head, de Leva 1996; ЦМ головы — по landmark-прокси CRANIO_CERVICAL→ATLANTO_AXIAL ' +
+  '0.04H, радиус инерции — de Leva при антропометрической длине 0.13H); остальные 28 суставов каталога ' +
+  '(позвоночник/таз, лучелоктевые/кисть/стопа, ВНЧС, ключично-грудные, ...) — без инерционных моментов.';
+
+const DYNAMICS_NOTE_EN =
+  'Model-based inverse-dynamics estimate from curve kinematics: finite differences across frames (2+ frames; ' +
+  'accelerations from 3 frames), de Leva 1996 segment masses/COM/gyration radii (sagittal axis z, x–y plane), ' +
+  'g = 9.80665 m/s². This is a model estimate from curve kinematics without a force plate, external load or ' +
+  'active muscles and without a 3D inertia tensor; it is not a joint moment and not a diagnosis. 13 rows: ' +
+  '12 limb joints (SHOULDER/ELBOW/WRIST/HIP/KNEE/ANKLE × LEFT/RIGHT) + midline head row CRANIO_CERVICAL ' +
+  '(MIDLINE, head segment, de Leva 1996; head COM along the CRANIO_CERVICAL→ATLANTO_AXIAL landmark proxy ' +
+  '0.04H, gyration radius from de Leva with 0.13H anthropometric length); the other 28 catalog joints ' +
+  '(spine/pelvis, radioulnar/hand/foot, TMJ, sternoclavicular, ...) have no inertial moments.';
 
 function roundDynamics1(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -2394,7 +2450,7 @@ function buildDynamicsJointRows(
 ): FullBodyDynamicJointLoad[] {
   const rows: FullBodyDynamicJointLoad[] = [];
   for (const jointId of GRAVITY_JOINT_ORDER) {
-    for (const side of GRAVITY_SIDES) {
+    for (const side of GRAVITY_JOINT_SIDES[jointId]) {
       const acc = accMap.get(`${jointId}\u0000${side}`);
       const count = acc && acc.count > 0 ? acc.count : 0;
       const meanG = acc && count > 0 ? acc.sumAbsG / count : 0;
@@ -2421,7 +2477,8 @@ function buildDynamicsJointRows(
  * Чистая детерминированная сводка полной обратной динамики полного тела по кадрам кривой:
  * 3D Ньютон–Эйлер на конечных разностях кинематики (сегментные массы/ЦМ/радиусы инерции de Leva 1996,
  * сагиттальная ось z), внешняя сила GRF = Σ m_s·(a_s − g), центр давления x_p = τ_z / GRF_y и моменты
- * 12 суставов конечностей методом дистальной цепи. Модельная оценка по кинематике кривой: без силомера,
+ * 13 строк (12 суставов конечностей + срединная голова CRANIO_CERVICAL MIDLINE) методом дистальной цепи.
+ * Модельная оценка по кинематике кривой: без силомера,
  * внешнего отягощения, активных мышц и 3D-тензора инерции; не момент в суставе и не диагноз.
  * Никогда не бросает: битые/неполные кадры (нет обязательной точки цепи или нечисловая координата)
  * пропускаются, а не считаются нулём; дубликаты/немонотонное время пропускаются; NaN/Infinity → 0/null.
@@ -2466,6 +2523,7 @@ export function summarizeFullBodyDynamics(
     joints: buildDynamicsJointRows(distalMasses, emptyAccMap),
     frames: [],
     noteRu: DYNAMICS_NOTE_RU,
+    noteEn: DYNAMICS_NOTE_EN,
   });
 
   try {
@@ -2577,7 +2635,7 @@ export function summarizeFullBodyDynamics(
 
     const accMap = new Map<string, DynamicsJointAccumulator>();
     for (const jointId of GRAVITY_JOINT_ORDER) {
-      for (const side of GRAVITY_SIDES) {
+      for (const side of GRAVITY_JOINT_SIDES[jointId]) {
         accMap.set(`${jointId}\u0000${side}`, {
           bestAbs: 0,
           peakPhase: 0,
@@ -2688,13 +2746,13 @@ export function summarizeFullBodyDynamics(
         }
       }
 
-      // Моменты 12 суставов: дистальная цепь, сагиттальная ось z:
+      // Моменты 13 строк: дистальная цепь, сагиттальная ось z:
       // M_j = Σ_s [ ((r_s − r_j) × m_s·(a_s − g))_z + I_s·α_s ] = G_j + T_j + R_j,
       // где G_j = Σ m_s·g·(x_s − x_j), T_j = Σ [(r_s − r_j) × m_s·a_s]_z, R_j = Σ I_s·α_s.
       // В статике (a = 0, α = 0) |G_j| совпадает со статическим моментом summarizeFullBodyGravity.
       for (const jointId of GRAVITY_JOINT_ORDER) {
         const chain = chains[jointId];
-        for (const side of GRAVITY_SIDES) {
+        for (const side of GRAVITY_JOINT_SIDES[jointId]) {
           const acc = accMap.get(`${jointId}\u0000${side}`);
           if (!acc) continue;
           const jointPos = state.positions.get(`${jointId}\u0000${side}`);
@@ -2758,6 +2816,7 @@ export function summarizeFullBodyDynamics(
       joints: buildDynamicsJointRows(distalMasses, accMap),
       frames: outFrames,
       noteRu: DYNAMICS_NOTE_RU,
+      noteEn: DYNAMICS_NOTE_EN,
     };
   } catch {
     return makeEmpty(1);

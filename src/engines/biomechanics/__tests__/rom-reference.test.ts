@@ -1,0 +1,364 @@
+import { describe, expect, it } from 'vitest';
+import { FULL_BODY_JOINTS } from '../full-body';
+import {
+  DOF_ROM_REFERENCE_BY_KEY,
+  DOF_ROM_REFERENCES,
+  ROM_REFERENCE_COVERAGE,
+  ROM_REFERENCE_DISCLAIMER_EN,
+  ROM_REFERENCE_DISCLAIMER_RU,
+  ROM_REFERENCE_SOURCES,
+  formatDofRomReference,
+  getDofRomReference,
+  romReferenceSource,
+  type DofRomDirection,
+  type DofRomMode,
+  type DofRomReference,
+  type RomReferenceSource,
+} from '../rom-reference';
+
+const VALID_MODES: readonly DofRomMode[] = ['ACTIVE', 'PASSIVE', 'MIXED', 'UNSPECIFIED'];
+const CYRILLIC_RE = /[\u0400-\u04FF]/;
+const CATALOG_DOF_KEYS: readonly string[] = FULL_BODY_JOINTS.flatMap((joint) =>
+  joint.dof.map((dof) => `${joint.id}.${dof.id}`),
+);
+
+function keyOf(reference: DofRomReference): string {
+  return `${reference.jointId}.${reference.dofId}`;
+}
+
+function requireRef(jointId: string, dofId: string): DofRomReference {
+  const reference = getDofRomReference(jointId, dofId);
+  if (!reference) throw new Error(`missing ROM reference for ${jointId}.${dofId}`);
+  return reference;
+}
+
+function requireSource(sourceId: string): RomReferenceSource {
+  const source = romReferenceSource(sourceId);
+  if (!source) throw new Error(`missing ROM source ${sourceId}`);
+  return source;
+}
+
+function collectDirectionNumbers(direction: DofRomDirection): number[] {
+  const numbers: number[] = [];
+  const singles = [direction.valueDeg, direction.sdDeg, direction.activeDeg, direction.passiveDeg];
+  for (const value of singles) {
+    if (value !== undefined) numbers.push(value);
+  }
+  for (const pair of [direction.iqrDeg, direction.degRangeDeg]) {
+    if (pair !== undefined) numbers.push(pair[0], pair[1]);
+  }
+  return numbers;
+}
+
+describe('ROM reference: каталог и покрытие', () => {
+  it('33 справочника на 21 суставе; все ключи уникальны и есть в FULL_BODY_JOINTS', () => {
+    expect(FULL_BODY_JOINTS).toHaveLength(35);
+    expect(CATALOG_DOF_KEYS).toHaveLength(65);
+    expect(DOF_ROM_REFERENCES).toHaveLength(33);
+    expect(new Set(DOF_ROM_REFERENCES.map((ref) => ref.jointId)).size).toBe(21);
+
+    const keys = DOF_ROM_REFERENCES.map(keyOf);
+    expect(new Set(keys).size).toBe(33);
+
+    for (const reference of DOF_ROM_REFERENCES) {
+      const joint = FULL_BODY_JOINTS.find((entry) => entry.id === reference.jointId);
+      expect(joint, `joint ${reference.jointId}`).toBeDefined();
+      expect(
+        joint?.dof.some((dof) => dof.id === reference.dofId),
+        `${reference.jointId}.${reference.dofId}`,
+      ).toBe(true);
+    }
+  });
+
+  it('DOF_ROM_REFERENCE_BY_KEY содержит все 33 ключа и ссылается на те же записи', () => {
+    expect(Object.keys(DOF_ROM_REFERENCE_BY_KEY)).toHaveLength(33);
+    for (const reference of DOF_ROM_REFERENCES) {
+      expect(DOF_ROM_REFERENCE_BY_KEY[keyOf(reference)]).toBe(reference);
+    }
+  });
+
+  it('ROM_REFERENCE_COVERAGE: 65 всего, 33 покрыто, 32 без данных, 18 источников', () => {
+    expect(ROM_REFERENCE_COVERAGE.totalDof).toBe(65);
+    expect(ROM_REFERENCE_COVERAGE.coveredDof).toBe(33);
+    expect(ROM_REFERENCE_COVERAGE.uncoveredDof).toBe(32);
+    expect(ROM_REFERENCE_COVERAGE.uncoveredDofKeys).toHaveLength(32);
+    expect(ROM_REFERENCE_COVERAGE.sourcesTotal).toBe(18);
+    expect(ROM_REFERENCE_COVERAGE.directionsTotal).toBe(62);
+    expect(ROM_REFERENCE_COVERAGE.coveredJointIds).toEqual(
+      Array.from(new Set(DOF_ROM_REFERENCES.map((ref) => ref.jointId))).sort(),
+    );
+    expect(ROM_REFERENCE_COVERAGE.coveredJointIds).toHaveLength(21);
+    expect(Object.keys(ROM_REFERENCE_SOURCES)).toHaveLength(18);
+  });
+
+  it('covered ∪ uncovered = все 65 DOF каталога, без пересечений и дублей', () => {
+    const coveredKeys = DOF_ROM_REFERENCES.map(keyOf);
+    const uncoveredKeys = ROM_REFERENCE_COVERAGE.uncoveredDofKeys;
+    const union = [...coveredKeys, ...uncoveredKeys];
+    expect(union).toHaveLength(65);
+    expect(new Set(union).size).toBe(65);
+    expect([...union].sort()).toEqual([...CATALOG_DOF_KEYS].sort());
+    for (const key of uncoveredKeys) {
+      expect(coveredKeys).not.toContain(key);
+      expect(DOF_ROM_REFERENCE_BY_KEY[key]).toBeUndefined();
+    }
+  });
+});
+
+describe('ROM reference: целостность направлений и источников', () => {
+  it('каждое направление: id уникален, подписи непустые, mode валиден, sourceId существует', () => {
+    for (const reference of DOF_ROM_REFERENCES) {
+      const ids = reference.directions.map((direction) => direction.id);
+      expect(ids.length).toBeGreaterThan(0);
+      expect(new Set(ids).size).toBe(ids.length);
+
+      for (const direction of reference.directions) {
+        expect(direction.id.trim().length).toBeGreaterThan(0);
+        expect(direction.labelRu.trim().length).toBeGreaterThan(0);
+        expect(direction.labelEn.trim().length).toBeGreaterThan(0);
+        expect(VALID_MODES).toContain(direction.mode);
+        expect(Object.prototype.hasOwnProperty.call(ROM_REFERENCE_SOURCES, direction.sourceId)).toBe(true);
+        expect(romReferenceSource(direction.sourceId)).not.toBeNull();
+      }
+    }
+  });
+
+  it('английские labelEn/noteEn без кириллицы; RU/EN заметки справочника непустые', () => {
+    for (const reference of DOF_ROM_REFERENCES) {
+      expect(reference.noteRu.trim().length).toBeGreaterThan(0);
+      expect(reference.noteEn.trim().length).toBeGreaterThan(0);
+      expect(CYRILLIC_RE.test(reference.noteEn), `${keyOf(reference)} noteEn`).toBe(false);
+      for (const direction of reference.directions) {
+        expect(CYRILLIC_RE.test(direction.labelEn), `${keyOf(reference)}.${direction.id} labelEn`).toBe(false);
+        if (direction.noteEn !== undefined) {
+          expect(CYRILLIC_RE.test(direction.noteEn), `${keyOf(reference)}.${direction.id} noteEn`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('у каждого направления минимум одно конечное положительное число; SD/IQR/range/active/passive валидны', () => {
+    for (const reference of DOF_ROM_REFERENCES) {
+      for (const direction of reference.directions) {
+        const label = `${keyOf(reference)}.${direction.id}`;
+        const numbers = collectDirectionNumbers(direction);
+        expect(numbers.length, label).toBeGreaterThan(0);
+        for (const value of numbers) {
+          expect(Number.isFinite(value), `${label} finite`).toBe(true);
+          expect(value, `${label} > 0`).toBeGreaterThan(0);
+        }
+        if (direction.sdDeg !== undefined) {
+          expect(direction.sdDeg, `${label} sdDeg`).toBeGreaterThan(0);
+        }
+        if (direction.activeDeg !== undefined) {
+          expect(direction.activeDeg, `${label} activeDeg`).toBeGreaterThan(0);
+        }
+        if (direction.passiveDeg !== undefined) {
+          expect(direction.passiveDeg, `${label} passiveDeg`).toBeGreaterThan(0);
+        }
+        if (direction.iqrDeg !== undefined) {
+          expect(direction.iqrDeg, `${label} iqrDeg`).toHaveLength(2);
+          expect(direction.iqrDeg[0], `${label} iqr lo`).toBeLessThanOrEqual(direction.iqrDeg[1]);
+        }
+        if (direction.degRangeDeg !== undefined) {
+          expect(direction.degRangeDeg, `${label} degRangeDeg`).toHaveLength(2);
+          expect(direction.degRangeDeg[0], `${label} range lo`).toBeLessThanOrEqual(direction.degRangeDeg[1]);
+        }
+      }
+    }
+  });
+
+  it('reference.sourceIds = уникальные sourceId направлений (отсортировано)', () => {
+    for (const reference of DOF_ROM_REFERENCES) {
+      const expected = Array.from(new Set(reference.directions.map((direction) => direction.sourceId))).sort();
+      expect(reference.sourceIds, keyOf(reference)).toEqual(expected);
+      expect(reference.sourceIds, `${keyOf(reference)} sorted`).toEqual([...reference.sourceIds].sort());
+      expect(new Set(reference.sourceIds).size).toBe(reference.sourceIds.length);
+    }
+  });
+
+  it('18 источников: запись читается, есть год/название/DOI, mode валиден, английские поля без кириллицы', () => {
+    expect(Object.keys(ROM_REFERENCE_SOURCES)).toHaveLength(18);
+    for (const sourceId of Object.keys(ROM_REFERENCE_SOURCES)) {
+      const source = requireSource(sourceId);
+      expect(source.title?.trim().length, `${sourceId} title`).toBeGreaterThan(0);
+      expect(Number.isFinite(source.year), `${sourceId} year`).toBe(true);
+      expect(source.doi?.trim().length, `${sourceId} doi`).toBeGreaterThan(0);
+      if (source.mode !== undefined) expect(VALID_MODES).toContain(source.mode);
+      for (const field of [source.authors, source.title, source.journal, source.sample, source.note]) {
+        if (field !== undefined) expect(CYRILLIC_RE.test(field), `${sourceId} cyrillic`).toBe(false);
+      }
+    }
+    expect(romReferenceSource('moromizato2016')?.doi).toBe('10.1186/s40101-016-0112-8');
+    expect(romReferenceSource('matsuki2010')?.doi).toBe('10.1016/j.clinbiomech.2010.07.006');
+    expect(romReferenceSource('missing-source')).toBeNull();
+    expect(romReferenceSource('')).toBeNull();
+  });
+});
+
+describe('ROM reference: доступ и копирование', () => {
+  it('getDofRomReference возвращает глубокую копию: мутация не меняет реестр', () => {
+    const copy = requireRef('THUMB_CMC', 'flexion_extension');
+    const originalValue = copy.directions[0].valueDeg;
+    const originalIqr0 = copy.directions[0].iqrDeg?.[0];
+    const originalSourceId = copy.sourceIds[0];
+
+    copy.directions[0].valueDeg = 999;
+    if (copy.directions[0].iqrDeg) copy.directions[0].iqrDeg[0] = 999;
+    copy.directions[0].sourceId = 'mutated';
+    copy.sourceIds[0] = 'mutated';
+    copy.sourceIds.push('extra');
+    copy.directions.push({ ...copy.directions[0], id: 'extra' });
+
+    const fresh = requireRef('THUMB_CMC', 'flexion_extension');
+    expect(fresh.directions[0].valueDeg).toBe(originalValue);
+    expect(fresh.directions[0].iqrDeg?.[0]).toBe(originalIqr0);
+    expect(fresh.directions[0].sourceId).toBe('cureus2022');
+    expect(fresh.sourceIds[0]).toBe(originalSourceId);
+    expect(fresh.sourceIds).toHaveLength(1);
+    expect(fresh.directions).toHaveLength(2);
+  });
+
+  it('romReferenceSource возвращает копию: мутация не меняет реестр', () => {
+    const copy = requireSource('moromizato2016');
+    const originalTitle = copy.title;
+    copy.title = 'mutated';
+    expect(requireSource('moromizato2016').title).toBe(originalTitle);
+  });
+
+  it('неизвестный или невалидный ключ → null', () => {
+    expect(getDofRomReference('NOPE', 'flexion_extension')).toBeNull();
+    expect(getDofRomReference('SHOULDER', 'nope')).toBeNull();
+    expect(getDofRomReference('shoulder', 'flexion_extension')).toBeNull();
+    expect(getDofRomReference('', 'flexion_extension')).toBeNull();
+    expect(getDofRomReference('SHOULDER', '')).toBeNull();
+    expect(getDofRomReference('SHOULDER', 'flexion_extension ')).toBeNull();
+  });
+
+  it('честные пропуски: MTP, ВНЧС, лопаточно-грудной, поперечно-предплюсневый → null', () => {
+    expect(getDofRomReference('MTP', 'flexion_extension')).toBeNull();
+    expect(getDofRomReference('TEMPOROMANDIBULAR', 'elevation_depression')).toBeNull();
+    expect(getDofRomReference('SCAPULOTHORACIC', 'elevation_depression')).toBeNull();
+    expect(getDofRomReference('MIDTARSAL', 'pronation_supination')).toBeNull();
+    for (const key of [
+      'MTP.flexion_extension',
+      'TEMPOROMANDIBULAR.elevation_depression',
+      'SCAPULOTHORACIC.elevation_depression',
+      'MIDTARSAL.pronation_supination',
+    ]) {
+      expect(ROM_REFERENCE_COVERAGE.uncoveredDofKeys).toContain(key);
+    }
+  });
+});
+
+describe('ROM reference: форматирование', () => {
+  it('SHOULDER.flexion_extension RU/EN', () => {
+    const reference = requireRef('SHOULDER', 'flexion_extension');
+    expect(formatDofRomReference(reference, 'ru')).toBe('Сгибание 176.4±5.6°; Разгибание 66.5±6.2°');
+    expect(formatDofRomReference(reference, 'en')).toBe('Flexion 176.4±5.6°; Extension 66.5±6.2°');
+  });
+
+  it('THUMB_CMC.flexion_extension RU/EN (медиана и IQR)', () => {
+    const reference = requireRef('THUMB_CMC', 'flexion_extension');
+    expect(formatDofRomReference(reference, 'ru')).toBe('Сгибание 17° (IQR 14–20); Разгибание 45° (IQR 35–50)');
+    expect(formatDofRomReference(reference, 'en')).toBe('Flexion 17° (IQR 14–20); Extension 45° (IQR 35–50)');
+  });
+
+  it('LUMBAR_SPINE.flexion_extension RU/EN (mean±SD и диапазоны)', () => {
+    const reference = requireRef('LUMBAR_SPINE', 'flexion_extension');
+    expect(formatDofRomReference(reference, 'ru')).toBe(
+      'Сгибание 35.3±9.5°; Сгибание 40–72°; Разгибание 28.2±8.7°; Разгибание 6–29°',
+    );
+    expect(formatDofRomReference(reference, 'en')).toBe(
+      'Flexion 35.3±9.5°; Flexion 40–72°; Extension 28.2±8.7°; Extension 6–29°',
+    );
+  });
+
+  it('ATLANTO_AXIAL.axial_rotation RU/EN (среднее + min–max)', () => {
+    const reference = requireRef('ATLANTO_AXIAL', 'axial_rotation');
+    expect(formatDofRomReference(reference, 'ru')).toBe(
+      'Ротация вправо 32.4° (20–48.5°); Ротация влево 34.2° (13–52.75°)',
+    );
+    expect(formatDofRomReference(reference, 'en')).toBe(
+      'Right rotation 32.4° (20–48.5°); Left rotation 34.2° (13–52.75°)',
+    );
+  });
+
+  it('равный диапазон форматируется как ~N°, null → «—», вход не мутируется', () => {
+    const equalRange: DofRomReference = {
+      jointId: 'LUMBAR_SPINE',
+      dofId: 'axial_rotation',
+      sourceIds: ['troke2001'],
+      noteRu: 'тест',
+      noteEn: 'test',
+      directions: [
+        {
+          id: 'synthetic',
+          labelRu: 'Осевая ротация',
+          labelEn: 'Axial rotation',
+          degRangeDeg: [7, 7],
+          mode: 'UNSPECIFIED',
+          sourceId: 'troke2001',
+        },
+      ],
+    };
+    expect(formatDofRomReference(equalRange, 'ru')).toBe('Осевая ротация ~7°');
+    expect(formatDofRomReference(equalRange, 'en')).toBe('Axial rotation ~7°');
+    expect(formatDofRomReference(null, 'ru')).toBe('—');
+    expect(formatDofRomReference(undefined, 'en')).toBe('—');
+
+    const reference = requireRef('LUMBAR_SPINE', 'flexion_extension');
+    const snapshot = JSON.stringify(reference);
+    formatDofRomReference(reference, 'ru');
+    formatDofRomReference(reference, 'en');
+    expect(JSON.stringify(reference)).toBe(snapshot);
+  });
+});
+
+describe('ROM reference: дисклеймеры', () => {
+  it('RU/EN дисклеймеры присутствуют и отрицают норматив', () => {
+    expect(ROM_REFERENCE_DISCLAIMER_RU.trim().length).toBeGreaterThan(0);
+    expect(ROM_REFERENCE_DISCLAIMER_EN.trim().length).toBeGreaterThan(0);
+    expect(ROM_REFERENCE_DISCLAIMER_RU).toContain('не норматив');
+    expect(ROM_REFERENCE_DISCLAIMER_EN).toContain('not a norm');
+    expect(CYRILLIC_RE.test(ROM_REFERENCE_DISCLAIMER_EN)).toBe(false);
+  });
+});
+
+describe('ROM reference: реестр заморожен (мутации невозможны)', () => {
+  it('directions/sourceIds/массивы/coverage заморожены — прямая мутация бросает и не меняет getDofRomReference', () => {
+    const first = DOF_ROM_REFERENCES[0];
+    const dirCount = first.directions.length;
+    expect(Object.isFrozen(first)).toBe(true);
+    expect(Object.isFrozen(first.directions)).toBe(true);
+    expect(Object.isFrozen(first.sourceIds)).toBe(true);
+    expect(() => {
+      (first.directions as DofRomDirection[]).push(first.directions[0]);
+    }).toThrow(TypeError);
+    expect(first.directions.length).toBe(dirCount);
+    expect(() => {
+      (first.sourceIds as string[]).push('fake');
+    }).toThrow(TypeError);
+
+    expect(Object.isFrozen(DOF_ROM_REFERENCES)).toBe(true);
+    expect(Object.isFrozen(ROM_REFERENCE_COVERAGE)).toBe(true);
+    expect(Object.isFrozen(ROM_REFERENCE_COVERAGE.coveredJointIds)).toBe(true);
+    expect(Object.isFrozen(ROM_REFERENCE_COVERAGE.uncoveredDofKeys)).toBe(true);
+    expect(() => {
+      (ROM_REFERENCE_COVERAGE.uncoveredDofKeys as string[]).push('FAKE.DOF');
+    }).toThrow(TypeError);
+    expect(() => {
+      (ROM_REFERENCE_COVERAGE.coveredJointIds as string[]).push('FAKE');
+    }).toThrow(TypeError);
+    expect(() => {
+      (ROM_REFERENCE_COVERAGE as { coveredDof: number }).coveredDof = 65;
+    }).toThrow(TypeError);
+
+    const snapshot = JSON.stringify(DOF_ROM_REFERENCES);
+    const copy = getDofRomReference(first.jointId, first.dofId);
+    expect(copy).not.toBeNull();
+    copy!.directions[0].labelEn = 'MUTATED';
+    expect(JSON.stringify(DOF_ROM_REFERENCES)).toBe(snapshot);
+    expect(getDofRomReference(first.jointId, first.dofId)!.directions[0].labelEn).not.toBe('MUTATED');
+  });
+});

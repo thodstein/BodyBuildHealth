@@ -193,7 +193,7 @@ function makeMockCtx(): { ctx: CanvasRenderingContext2D; calls: MockCtxCalls } {
   return { ctx: ctx as CanvasRenderingContext2D, calls };
 }
 
-function makePoseLandmarks(): Array<{ x: number; y: number; visibility?: number }> {
+function makePoseLandmarks(): Array<{ x: number; y: number; z: number; visibility: number }> {
   const pts = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.95 }));
   pts[0] = { x: 0.42, y: 0.16, visibility: 0.99 };
   pts[11] = { x: 0.43, y: 0.26, visibility: 0.99 };
@@ -212,7 +212,7 @@ function makePoseLandmarks(): Array<{ x: number; y: number; visibility?: number 
   pts[30] = { x: 0.55, y: 0.85, visibility: 0.95 };
   pts[31] = { x: 0.62, y: 0.84, visibility: 0.95 };
   pts[32] = { x: 0.64, y: 0.84, visibility: 0.95 };
-  return pts;
+  return pts.map((p) => ({ ...p, z: 0 }));
 }
 
 function buildProps() {
@@ -1671,5 +1671,332 @@ describe('BiomechanicsVideoPanel — RU/EN слой CV-студии', () => {
     expect(screen.getByTestId('biomech-video-play').textContent).toBe('▶ Воспроизвести');
     expect(screen.getByTestId('biomech-video-save').textContent).toBe('💾 В дневник биомеханики');
     expect(screen.getByLabelText('Сдвиг грифа вправо')).toBeTruthy();
+  });
+
+  it('EN burn-in: вызов drawPoseOverlay получает locale="en" — подписи углов на canvas английские (Knee/Hip), без RU-капсул', async () => {
+    localStorage.setItem('he_locale_v1', 'en');
+    setLocale('en');
+    const origMR = (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder;
+    const origCapture = (HTMLCanvasElement.prototype as unknown as { captureStream?: unknown }).captureStream;
+    const origGetCtx = HTMLCanvasElement.prototype.getContext;
+    const origShare = exportMock.share;
+    const { ctx, calls } = makeMockCtx();
+    class AutoRecorder {
+      static isTypeSupported = (type: string) => /webm/.test(type);
+      state = 'inactive';
+      mimeType = 'video/webm';
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor(_stream: unknown, _opts?: unknown) {}
+      start() {
+        this.state = 'recording';
+        setTimeout(() => this.stop(), 0);
+      }
+      stop() {
+        if (this.state === 'inactive') return;
+        this.state = 'inactive';
+        this.ondataavailable?.({ data: new Blob([new Uint8Array(4096)], { type: 'video/webm' }) });
+        this.onstop?.();
+      }
+    }
+    try {
+      (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder = AutoRecorder;
+      (HTMLCanvasElement.prototype as unknown as { captureStream: unknown }).captureStream = vi.fn(() => {
+        const track = { stop: vi.fn() };
+        return { getVideoTracks: () => [track] };
+      });
+      HTMLCanvasElement.prototype.getContext = (() => ctx) as any;
+      exportMock.share = vi.fn(async () => true);
+
+      render(<BiomechanicsVideoPanel {...buildProps()} active />);
+      fireEvent.click(screen.getByTestId('biomech-video-demo-ideal'));
+      await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+      const play = screen.getByTestId('biomech-video-play');
+      if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+      fireEvent.click(screen.getByTestId('biomech-video-tab-data'));
+      fireEvent.click(screen.getByTestId('biomech-export-video'));
+      await waitFor(
+        () => expect(screen.getByTestId('biomech-video-export-msg').textContent).toMatch(/Burn-in video ready locally/),
+        { timeout: 10000 },
+      );
+
+      // Капсулы углов рисует computeOverlayAngles внутри drawPoseOverlay: EN-подписи возможны только при locale='en'.
+      const texts = calls.fillText.map((c) => c.text);
+      expect(texts.some((t) => /^Knee \d+°$/.test(t))).toBe(true);
+      expect(texts.some((t) => /^Hip \d+°$/.test(t))).toBe(true);
+      expect(texts.some((t) => /^(Колено|ТБС|Голеностоп|Локоть|Плечо) \d+°$/.test(t))).toBe(false);
+    } finally {
+      exportMock.share = origShare;
+      if (origMR === undefined) delete (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder;
+      else (globalThis as unknown as { MediaRecorder?: unknown }).MediaRecorder = origMR;
+      if (origCapture === undefined)
+        delete (HTMLCanvasElement.prototype as unknown as { captureStream?: unknown }).captureStream;
+      else (HTMLCanvasElement.prototype as unknown as { captureStream: unknown }).captureStream = origCapture;
+      HTMLCanvasElement.prototype.getContext = origGetCtx;
+    }
+  });
+});
+
+describe('BiomechanicsVideoStage: RU/EN', () => {
+  beforeEach(() => {
+    cleanup();
+    localStorage.clear();
+    setLocale('ru');
+  });
+
+  afterEach(() => {
+    cleanup();
+    setLocale('ru');
+    localStorage.clear();
+  });
+
+  it('RU по умолчанию: пустая сцена/демо-кнопки/подсказки прежние; EN переводит статические подписи и возвращается в RU', () => {
+    const videoRef = { current: null } as React.RefObject<HTMLVideoElement>;
+    const { container } = render(
+      <BiomechanicsVideoStage
+        videoUrl={null}
+        fileName=""
+        videoRef={videoRef}
+        result={null}
+        rawFrames={[]}
+        frameIdx={0}
+        frame={null}
+        activeDefects={[]}
+        validity={{ valid: 0, low: 0, na: 0, total: 0 }}
+        synthetic={false}
+        busy={false}
+        progress={0}
+        nudgeX={0}
+        nudgeY={0}
+        onRunDemo={() => {}}
+      />,
+    );
+
+    const stage = screen.getByTestId('biomech-video-stage');
+    expect(stage.textContent).toContain('Сцена разбора · ожидание видео');
+    expect(stage.textContent).toContain('On-device CV · MediaPipe Pose 33 точки · без выгрузки видео');
+    const empty = screen.getByTestId('biomech-video-stage-empty');
+    expect(empty.textContent).toContain('Сцена ожидает видео');
+    expect(empty.textContent).toContain('Загрузите MP4/MOV или запустите демо');
+    expect(empty.querySelector('.bv-empty-demos')?.getAttribute('aria-label')).toBe('Демо-треки разбора');
+    expect(screen.getByTestId('biomech-video-empty-demo-ideal').textContent).toBe('Эталонный присед');
+    expect(screen.getByTestId('biomech-video-empty-demo-wink').textContent).toBe('Butt Wink');
+    expect(screen.getByTestId('biomech-video-empty-demo-frontal').textContent).toBe('Фронтальный вальгус');
+    expect(screen.getByTestId('biomech-video-empty-demo-bench').textContent).toBe('Жим с паузой');
+    expect(stage.textContent).toContain('Выберите файл или демо-трек');
+
+    act(() => setLocale('en'));
+
+    expect(stage.textContent).toContain('Analysis scene · awaiting video');
+    expect(stage.textContent).toContain('On-device CV · MediaPipe Pose 33 points · no video upload');
+    expect(empty.textContent).toContain('Scene awaits video');
+    expect(empty.textContent).toContain('Load an MP4/MOV or run a demo');
+    expect(empty.querySelector('.bv-empty-demos')?.getAttribute('aria-label')).toBe('Analysis demo tracks');
+    expect(screen.getByTestId('biomech-video-empty-demo-ideal').textContent).toBe('Reference squat');
+    expect(screen.getByTestId('biomech-video-empty-demo-wink').textContent).toBe('Butt Wink');
+    expect(screen.getByTestId('biomech-video-empty-demo-frontal').textContent).toBe('Frontal knee valgus');
+    expect(screen.getByTestId('biomech-video-empty-demo-bench').textContent).toBe('Paused bench press');
+    expect(container.textContent).not.toMatch(/[А-Яа-яЁё]/);
+
+    act(() => setLocale('ru'));
+
+    expect(stage.textContent).toContain('Сцена разбора · ожидание видео');
+    expect(screen.getByTestId('biomech-video-empty-demo-ideal').textContent).toBe('Эталонный присед');
+    expect(screen.getByTestId('biomech-video-empty-demo-bench').textContent).toBe('Жим с паузой');
+  });
+
+  it('EN: HUD/бейджи/углы сцены/метрики стопы и aria SVG переведены; live setLocale возвращает RU', () => {
+    localStorage.setItem('he_locale_v1', 'en');
+    setLocale('en');
+    const videoRef = { current: null } as React.RefObject<HTMLVideoElement>;
+    const fakeResult = {
+      frames: [{ tMs: 1000 } as CvTelemetryFrame],
+      planeView: 'SAGITTAL',
+      meanFps: 15,
+      score: { total: 70, grade: 'B' },
+    } as unknown as CvAnalysisResult;
+    const fakeFrame = {
+      tMs: 1000,
+      phasePct: 12,
+      angles: { KNEE: 90, HIP: 120, ANKLE: 10 },
+      barVyMps: 0.5,
+      occluded: false,
+      manualEdited: false,
+    } as unknown as CvTelemetryFrame;
+    const { container } = render(
+      <BiomechanicsVideoStage
+        videoUrl={null}
+        fileName=""
+        videoRef={videoRef}
+        result={fakeResult}
+        rawFrames={[{ tMs: 1000, width: 640, height: 480, landmarks: makePoseLandmarks() }]}
+        frameIdx={0}
+        frame={fakeFrame}
+        activeDefects={[]}
+        validity={{ valid: 1, low: 0, na: 0, total: 1 }}
+        synthetic={false}
+        busy={false}
+        progress={0}
+        nudgeX={0}
+        nudgeY={0}
+        onRunDemo={() => {}}
+      />,
+    );
+
+    const hud = screen.getByTestId('biomech-video-hud').textContent ?? '';
+    expect(hud).toContain('Frame');
+    expect(hud).toContain('Plane');
+    expect(hud).toContain('PTS 1000 ms');
+    expect(hud).toContain('validity 1/1');
+    expect(hud).toContain('Score');
+    expect(hud).toContain('no defects on this frame');
+    expect(hud).not.toContain('Кадр');
+    expect(hud).not.toContain('Плоскость');
+    expect(hud).not.toContain('мс');
+    expect(hud).not.toMatch(/валидность|Оценка/);
+
+    expect(screen.getByTestId('biomech-video-hud-score').textContent).toBe('Score 70 · B');
+    expect(screen.getByTestId('biomech-scene-svg').getAttribute('aria-label')).toBe(
+      'Analysis scene: frame 1 of 1, view SAGITTAL',
+    );
+    const stageHeadText = screen.getByTestId('biomech-video-stage').textContent ?? '';
+    expect(stageHeadText).toContain('SAGITTAL · 1 frame · 15 fps (PTS/VFR)');
+    expect(stageHeadText).toContain('Validity 1/1');
+    const angles = screen.getByTestId('biomech-scene-angles').textContent ?? '';
+    expect(angles).toMatch(/Knee \d+°/);
+    expect(angles).toMatch(/Hip \d+°/);
+    expect(angles).not.toContain('Колено');
+    expect(angles).not.toContain('ТБС');
+    const foot = container.querySelector('.bv-foot-metrics')?.textContent ?? '';
+    expect(foot).toContain('Knee');
+    expect(foot).toContain('Hip');
+    expect(foot).toContain('Ankle');
+    expect(foot).toContain('Bar');
+    expect(foot).toContain('m/s');
+    expect(foot).not.toMatch(/Колено|ТБС|Голеностоп|Гриф|м\/с/);
+    const stage = screen.getByTestId('biomech-video-stage');
+    expect(stage.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+
+    act(() => setLocale('ru'));
+
+    const ruHud = screen.getByTestId('biomech-video-hud').textContent ?? '';
+    expect(ruHud).toContain('Кадр');
+    expect(ruHud).toContain('PTS 1000 мс');
+    expect(ruHud).toContain('валидность 1/1');
+    expect(ruHud).toContain('Оценка');
+    expect(ruHud).toContain('дефектов на кадре нет');
+    expect(screen.getByTestId('biomech-video-hud-score').textContent).toBe('Оценка 70 · B');
+    expect(screen.getByTestId('biomech-scene-svg').getAttribute('aria-label')).toBe(
+      'Сцена видеоразбора: кадр 1 из 1, плоскость SAGITTAL',
+    );
+    const ruAngles = screen.getByTestId('biomech-scene-angles').textContent ?? '';
+    expect(ruAngles).toMatch(/Колено \d+°/);
+    expect(ruAngles).toMatch(/ТБС \d+°/);
+    const ruFoot = container.querySelector('.bv-foot-metrics')?.textContent ?? '';
+    expect(ruFoot).toContain('Колено');
+    expect(ruFoot).toContain('ТБС');
+    expect(ruFoot).toContain('Голеностоп');
+    expect(ruFoot).toContain('Гриф');
+    expect(ruFoot).toContain('м/с');
+  });
+
+  it('What-If хэндлы: RU/EN подписи сустава, aria-label и title; data-testid не меняются', () => {
+    const videoRef = { current: null } as React.RefObject<HTMLVideoElement>;
+    const fakeResult = {
+      frames: [{ tMs: 1000 } as CvTelemetryFrame],
+      planeView: 'SAGITTAL',
+      meanFps: 15,
+      score: { total: 70, grade: 'B' },
+    } as unknown as CvAnalysisResult;
+    const fakeFrame = {
+      tMs: 1000,
+      phasePct: 12,
+      angles: { KNEE: 90, HIP: 120, ANKLE: 10 },
+      barVyMps: 0.5,
+      occluded: false,
+      manualEdited: false,
+    } as unknown as CvTelemetryFrame;
+    const pose = makePoseLandmarks();
+    render(
+      <BiomechanicsVideoStage
+        videoUrl={null}
+        fileName=""
+        videoRef={videoRef}
+        result={fakeResult}
+        rawFrames={[{ tMs: 1000, width: 640, height: 480, landmarks: pose }]}
+        frameIdx={0}
+        frame={fakeFrame}
+        activeDefects={[]}
+        validity={{ valid: 1, low: 0, na: 0, total: 1 }}
+        synthetic={false}
+        busy={false}
+        progress={0}
+        nudgeX={0}
+        nudgeY={0}
+        onRunDemo={() => {}}
+        whatIf={{ active: true, editedPose: pose, ghostPose: null, onJointDrag: vi.fn() }}
+      />,
+    );
+
+    const ruHandle = screen.getByTestId('whatif-handle-knee-L');
+    expect(ruHandle.parentElement?.getAttribute('aria-label')).toMatch(/^Колено левое: потяните хэндл/);
+    expect(ruHandle.parentElement?.querySelector('title')?.textContent).toMatch(
+      /^Колено левое: потяните, чтобы изменить угол/,
+    );
+
+    act(() => setLocale('en'));
+
+    const enHandle = screen.getByTestId('whatif-handle-knee-L');
+    expect(enHandle.parentElement?.getAttribute('aria-label')).toBe(
+      'Left knee: drag the handle or press ←/→ (±2°) or Enter/Space (+2°) to change the angle (fact → edit)',
+    );
+    expect(enHandle.parentElement?.querySelector('title')?.textContent).toBe(
+      'Left knee: drag to change the angle (fact → edit); keys ←/→ — ±2°, Enter/Space — +2°',
+    );
+    const handlesText = screen.getByTestId('whatif-handles').outerHTML;
+    expect(handlesText).not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('biomech-scene-svg').getAttribute('aria-label')).toBe(
+      'Analysis scene: frame 1 of 1, view SAGITTAL, interactive joint handles',
+    );
+  });
+
+  it('Overlay: computeOverlayAngles и drawPoseOverlay — RU по умолчанию, EN по параметру locale (углы и заглушка)', () => {
+    const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.99 }));
+    lm[11] = { x: 0.45, y: 0.1, visibility: 1 };
+    lm[23] = { x: 0.45, y: 0.3, visibility: 1 };
+    lm[25] = { x: 0.45, y: 0.5, visibility: 1 };
+    lm[27] = { x: 0.65, y: 0.5, visibility: 1 };
+    lm[31] = { x: 0.85, y: 0.6, visibility: 1 };
+    lm[12] = { x: 0.55, y: 0.3, visibility: 0.1 };
+
+    expect(computeOverlayAngles(lm, 640, 480).find((a) => a.key === 'knee')?.label).toBe('Колено 90°');
+    const enAngles = computeOverlayAngles(lm, 640, 480, 'en');
+    expect(enAngles.find((a) => a.key === 'knee')?.label).toBe('Knee 90°');
+    expect(enAngles.find((a) => a.key === 'hip')?.label).toMatch(/^Hip \d+°$/);
+    expect(enAngles.find((a) => a.key === 'ankle')?.label).toMatch(/^Ankle \d+°$/);
+    expect(enAngles.some((a) => /[А-Яа-яЁё]/.test(a.label))).toBe(false);
+
+    const ruCtx = makeMockCtx();
+    drawPoseOverlay(ruCtx.ctx, { landmarks: lm, width: 640, height: 360 });
+    expect(ruCtx.calls.fillText.some((c) => /Колено \d+°/.test(c.text))).toBe(true);
+
+    const enCtx = makeMockCtx();
+    drawPoseOverlay(enCtx.ctx, { landmarks: lm, width: 640, height: 360, locale: 'en' });
+    expect(enCtx.calls.fillText.some((c) => /Knee \d+°/.test(c.text))).toBe(true);
+    expect(enCtx.calls.fillText.some((c) => /[А-Яа-яЁё]/.test(c.text))).toBe(false);
+
+    const ruStub = makeMockCtx();
+    drawPoseOverlay(ruStub.ctx, { landmarks: null, width: 640, height: 360 });
+    expect(ruStub.calls.fillText.map((c) => c.text).join(' ')).toMatch(
+      /Поза не распознана — встаньте в кадр полностью/,
+    );
+
+    const enStub = makeMockCtx();
+    drawPoseOverlay(enStub.ctx, { landmarks: null, width: 640, height: 360, locale: 'en' });
+    const stubText = enStub.calls.fillText.map((c) => c.text).join(' ');
+    expect(stubText).toContain('Pose not recognized');
+    expect(stubText).toContain('Full silhouette visible, even light, camera at 2.5–3 m');
+    expect(stubText).not.toMatch(/[А-Яа-яЁё]/);
   });
 });

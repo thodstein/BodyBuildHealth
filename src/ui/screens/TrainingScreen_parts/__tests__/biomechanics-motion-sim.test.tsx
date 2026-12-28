@@ -806,7 +806,7 @@ describe('BiomechanicsMotionSim — полное тело (35 суставов /
     expect(screen.getByTestId('motion-stage').getAttribute('data-scene-mode')).toBe('hq');
   });
 
-  it('renders the static gravity summary (COM path/ΔE + 12 joints in N·m) with the honest model note', () => {
+  it('renders the static gravity summary (COM path/ΔE + 13 rows in N·m) with the honest model note', () => {
     const { container } = render(<BiomechanicsMotionSim />);
     const spec = rawSpec as unknown as Parameters<typeof simulateFullBodyCurve>[0];
     const expected = summarizeFullBodyGravity(simulateFullBodyCurve(spec, { stepPct: 1 }).frames, undefined);
@@ -833,7 +833,7 @@ describe('BiomechanicsMotionSim — полное тело (35 суставов /
     ]);
 
     const rows = Array.from(container.querySelectorAll('[data-testid^="motion-gravity-row-"]')) as HTMLElement[];
-    expect(rows.length).toBe(12);
+    expect(rows.length).toBe(13);
     expected.joints.forEach((j, i) => {
       const row = rows[i];
       expect(row.getAttribute('data-testid')).toBe(`motion-gravity-row-${j.joint}-${j.side}`);
@@ -850,6 +850,9 @@ describe('BiomechanicsMotionSim — полное тело (35 суставов /
     expect(note).toContain('M = Σ m·g·r_x');
     expect(note).toMatch(/не диагноз/);
     expect(note).toMatch(/без инерции/);
+    expect(note).toMatch(/13 строк/);
+    expect(note).toContain('CRANIO_CERVICAL');
+    expect(note).toContain('28 суставов');
     // Гравитационная сводка не добавляет второй сцены/WebGL и не ломает честный SVG-фолбэк.
     expect(container.querySelectorAll('canvas').length).toBe(0);
     expect(screen.getAllByTestId('motion-stage').length).toBe(1);
@@ -988,7 +991,7 @@ describe('BiomechanicsMotionSim — полное тело (35 суставов /
     expect(snapshot()).toEqual(before);
   });
 
-  it('renders the inverse-dynamics summary (GRF, CoP, 12 joints in N·m) with the honest model note', () => {
+  it('renders the inverse-dynamics summary (GRF, CoP, 13 rows in N·m) with the honest model note', () => {
     const { container } = render(<BiomechanicsMotionSim />);
     const spec = rawSpec as unknown as Parameters<typeof simulateFullBodyCurve>[0];
     const expected = summarizeFullBodyDynamics(simulateFullBodyCurve(spec, { stepPct: 1 }).frames, undefined);
@@ -1020,8 +1023,8 @@ describe('BiomechanicsMotionSim — полное тело (35 суставов /
     ]);
 
     const rows = Array.from(container.querySelectorAll('[data-testid^="motion-dynamics-joint-"]')) as HTMLElement[];
-    expect(rows.length).toBe(12);
-    expect(expected.joints).toHaveLength(12);
+    expect(rows.length).toBe(13);
+    expect(expected.joints).toHaveLength(13);
     expected.joints.forEach((j, i) => {
       const row = rows[i];
       expect(row.getAttribute('data-testid')).toBe(`motion-dynamics-joint-${j.joint}-${j.side}`);
@@ -1040,7 +1043,9 @@ describe('BiomechanicsMotionSim — полное тело (35 суставов /
     expect(note).toContain('9.80665');
     expect(note).toMatch(/не диагноз/);
     expect(note).toMatch(/не момент в суставе/);
-    expect(note).toMatch(/12 суставов/);
+    expect(note).toMatch(/13 строк/);
+    expect(note).toContain('CRANIO_CERVICAL');
+    expect(note).toContain('28 суставов');
     expect(note).toMatch(/силомер/);
     expect(note).toMatch(/2\+ кадра/);
 
@@ -1057,7 +1062,7 @@ describe('BiomechanicsMotionSim — полное тело (35 суставов /
           `${row.getAttribute('data-testid')}:${row.getAttribute('data-peak-moment')}:${row.getAttribute('data-peak-phase')}:${row.getAttribute('data-inertia-pct')}:${row.getAttribute('data-distal-mass')}`,
       );
     const before = snapshot();
-    expect(before.length).toBe(12);
+    expect(before.length).toBe(13);
     const defaultRows = Array.from(
       container.querySelectorAll('[data-testid^="motion-dynamics-joint-"]'),
     ) as HTMLElement[];
@@ -1089,7 +1094,7 @@ describe('BiomechanicsMotionSim — полное тело (35 суставов /
     const heavyRows = Array.from(
       heavyContainer.querySelectorAll('[data-testid^="motion-dynamics-joint-"]'),
     ) as HTMLElement[];
-    expect(heavyRows.length).toBe(12);
+    expect(heavyRows.length).toBe(13);
     heavyExpected.joints.forEach((j, i) => {
       const row = heavyRows[i];
       expect(row.getAttribute('data-testid')).toBe(`motion-dynamics-joint-${j.joint}-${j.side}`);
@@ -1102,6 +1107,36 @@ describe('BiomechanicsMotionSim — полное тело (35 суставов /
     const heavyExpectedHip = heavyExpected.joints.find((j) => j.joint === 'HIP' && j.side === 'LEFT')!;
     const defaultExpectedHip = defaultExpected.joints.find((j) => j.joint === 'HIP' && j.side === 'LEFT')!;
     expect(heavyExpectedHip.peakAbsMomentNm).not.toBe(defaultExpectedHip.peakAbsMomentNm);
+  });
+
+  it('срединная строка головы CRANIO_CERVICAL MIDLINE: 13 строк и подпись «срединная» / «midline» в RU и EN', () => {
+    const ru = render(<BiomechanicsMotionSim />);
+    const gHeadRu = screen.getByTestId('motion-gravity-row-CRANIO_CERVICAL-MIDLINE');
+    const dHeadRu = screen.getByTestId('motion-dynamics-joint-CRANIO_CERVICAL-MIDLINE');
+    expect(gHeadRu.textContent).toContain('CRANIO_CERVICAL · срединная');
+    expect(gHeadRu.textContent).toContain('CRANIO_CERVICAL_MIDLINE');
+    expect(dHeadRu.textContent).toContain('CRANIO_CERVICAL · срединная');
+    expect(dHeadRu.textContent).toContain('CRANIO_CERVICAL_MIDLINE');
+    // LEFT/RIGHT подписи не изменились.
+    expect(screen.getByTestId('motion-gravity-row-HIP-LEFT').textContent).toContain('HIP · лево');
+    expect(screen.getByTestId('motion-gravity-row-HIP-RIGHT').textContent).toContain('HIP · право');
+    expect(ru.container.querySelectorAll('[data-testid^="motion-gravity-row-"]').length).toBe(13);
+    expect(ru.container.querySelectorAll('[data-testid^="motion-dynamics-joint-"]').length).toBe(13);
+    ru.unmount();
+
+    setLocale('en');
+    const en = render(<BiomechanicsMotionSim />);
+    const gHeadEn = screen.getByTestId('motion-gravity-row-CRANIO_CERVICAL-MIDLINE');
+    const dHeadEn = screen.getByTestId('motion-dynamics-joint-CRANIO_CERVICAL-MIDLINE');
+    expect(gHeadEn.textContent).toContain('CRANIO_CERVICAL · midline');
+    expect(dHeadEn.textContent).toContain('CRANIO_CERVICAL · midline');
+    expect(gHeadEn.textContent).not.toMatch(/[А-Яа-яЁё]/);
+    expect(dHeadEn.textContent).not.toMatch(/[А-Яа-яЁё]/);
+    expect(en.container.querySelectorAll('[data-testid^="motion-gravity-row-"]').length).toBe(13);
+    expect(en.container.querySelectorAll('[data-testid^="motion-dynamics-joint-"]').length).toBe(13);
+    en.unmount();
+    cleanup();
+    act(() => setLocale('ru'));
   });
 });
 
@@ -1534,5 +1569,40 @@ describe('BiomechanicsMotionSim — библиотека MovementSimSpec (сел
     pickSpec('step_up_right');
     expect((screen.getByTestId('motion-slider') as HTMLInputElement).value).toBe('40');
     expect(tabLabels(container)).toEqual(['Сводка', 'Пучки (26)', 'Суставы (12)', 'Кривые', 'Методика']);
+  });
+});
+
+describe('BiomechanicsMotionSim — ROM-ориентиры (справочник, не норматив)', () => {
+  it('таблица «Суставы» показывает ROM-ориентир с источником, непокрытый DOF — «—», и пометку «не норматив»', () => {
+    const { unmount } = render(<BiomechanicsMotionSim />);
+    fireEvent.click(screen.getByTestId('motion-tab-joints'));
+
+    const kneeRow = screen.getByTestId('motion-angle-KNEE-flexion_extension');
+    expect(kneeRow.getAttribute('data-rom-covered')).toBe('true');
+    const kneeRom = screen.getByTestId('motion-rom-KNEE-flexion_extension');
+    expect(kneeRom.textContent).toMatch(/Сгибание 147\.9±5\.9°/);
+    expect(kneeRom.textContent).toMatch(/Разгибание 3\.5±4\.8°/);
+    expect(kneeRom.getAttribute('title') ?? '').toMatch(/не норматив/);
+
+    const mtpRow = screen.getByTestId('motion-angle-MTP-flexion_extension');
+    expect(mtpRow.getAttribute('data-rom-covered')).toBe('false');
+    expect(screen.getByTestId('motion-rom-MTP-flexion_extension').textContent).toBe('—');
+
+    const hint = screen.getByTestId('motion-rom-hint').textContent ?? '';
+    expect(hint).toMatch(/33 из 65 DOF/);
+    expect(hint).toMatch(/не норматив и не порог/);
+    unmount();
+
+    act(() => setLocale('en'));
+    render(<BiomechanicsMotionSim />);
+    fireEvent.click(screen.getByTestId('motion-tab-joints'));
+    const kneeEn = screen.getByTestId('motion-rom-KNEE-flexion_extension');
+    expect(kneeEn.textContent).toMatch(/Flexion 147\.9±5\.9°/);
+    expect(kneeEn.textContent).not.toMatch(/[А-Яа-яЁё]/);
+    expect(kneeEn.getAttribute('title') ?? '').toMatch(/not a norm/);
+    const hintEn = screen.getByTestId('motion-rom-hint').textContent ?? '';
+    expect(hintEn).toMatch(/33 of 65 catalog DOFs/);
+    expect(hintEn).toMatch(/not a norm or scoring threshold/);
+    act(() => setLocale('ru'));
   });
 });

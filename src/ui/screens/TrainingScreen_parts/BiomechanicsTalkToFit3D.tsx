@@ -16,6 +16,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ExercisePlayer as ExercisePlayerType } from '../../../engines/biomechanics/talktofit-player';
 import rawMap from '../../../data/biomechanics/talktofit-map.json';
 import './BiomechanicsTalkToFit3D.css';
+import { useBiomechT, type Locale } from './BiomechanicsI18n';
 
 interface TalkToFitMuscle {
   name: string;
@@ -88,11 +89,15 @@ export function talkToFitEntryForSlug(slug: string): TalkToFitEntry | null {
   return MAP.exercises[slug] ?? null;
 }
 
-/** Текст подписи соответствия: точное или близкий паттерн (честно, без выдачи за эталон). */
-export function talkToFitMatchNote(entry: TalkToFitEntry | null): string {
+/** Текст подписи соответствия: точное или близкий паттерн (честно, без выдачи за эталон); RU по умолчанию. */
+export function talkToFitMatchNote(entry: TalkToFitEntry | null, locale: Locale = 'ru'): string {
   if (!entry) return '';
-  if (entry.match === 'exact') return `Соответствие: точное (клип «${entry.name}»).`;
-  return `Близкий паттерн: клип «${entry.name}» — движение может отличаться снарядом, паузой или амплитудой.`;
+  if (entry.match === 'exact') {
+    return locale === 'en' ? `Match: exact (clip “${entry.name}”).` : `Соответствие: точное (клип «${entry.name}»).`;
+  }
+  return locale === 'en'
+    ? `Close pattern: clip “${entry.name}” — the movement may differ in equipment, pause or range of motion.`
+    : `Близкий паттерн: клип «${entry.name}» — движение может отличаться снарядом, паузой или амплитудой.`;
 }
 
 export const BiomechanicsTalkToFit3D: React.FC<BiomechanicsTalkToFit3DProps> = ({
@@ -101,6 +106,7 @@ export const BiomechanicsTalkToFit3D: React.FC<BiomechanicsTalkToFit3DProps> = (
   active = true,
   className,
 }) => {
+  const { locale, L } = useBiomechT();
   const entry = useMemo(() => talkToFitEntryForSlug(slug), [slug]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const playerRef = useRef<ExercisePlayerType | null>(null);
@@ -109,7 +115,7 @@ export const BiomechanicsTalkToFit3D: React.FC<BiomechanicsTalkToFit3DProps> = (
   const [selectedMistake, setSelectedMistake] = useState<string | null>(null);
   const [selectedMuscle, setSelectedMuscle] = useState(0);
   const [attempt, setAttempt] = useState(0);
-  const matchNote = talkToFitMatchNote(entry);
+  const matchNote = talkToFitMatchNote(entry, locale);
 
   // Сброс выбора формы/мышцы при смене упражнения (кадр синхронизирует сам плеер после загрузки).
   useEffect(() => {
@@ -251,26 +257,39 @@ export const BiomechanicsTalkToFit3D: React.FC<BiomechanicsTalkToFit3DProps> = (
     <section
       className={rootClass}
       data-testid="talktofit-panel"
-      aria-label="3D-анимация упражнения: живая 3D-анимация (не эталон техники и не диагноз)"
+      aria-label={L(
+        '3D-анимация упражнения: живая 3D-анимация (не эталон техники и не диагноз)',
+        'Exercise 3D animation: live 3D animation (not a technique standard and not a diagnosis)',
+      )}
     >
       <div className="bm-tf-head">
         <div>
-          <h4 className="bm-tf-title">3D-анимация упражнения · {entry ? entry.name : slug}</h4>
+          <h4 className="bm-tf-title">
+            {L('3D-анимация упражнения', 'Exercise 3D animation')} · {entry ? entry.name : slug}
+          </h4>
           <p className="bm-tf-sub">
-            Живая 3D-анимация по ключевым позам (не видео, не motion capture) · синхронно с фазой упражнения.
+            {L(
+              'Живая 3D-анимация по ключевым позам (не видео, не motion capture) · синхронно с фазой упражнения.',
+              'Live 3D animation along key poses (not video, not motion capture) · synced with the exercise phase.',
+            )}
           </p>
         </div>
         <div className="bm-tf-chips">
-          <span className="bm-tf-chip">{entry ? `${entry.frames} кадров · ${entry.fps} FPS` : 'нет маппинга'}</span>
-          <span className="bm-tf-chip">офлайн</span>
+          <span className="bm-tf-chip">
+            {entry
+              ? L(`${entry.frames} кадров · ${entry.fps} FPS`, `${entry.frames} frames · ${entry.fps} FPS`)
+              : L('нет маппинга', 'no mapping')}
+          </span>
+          <span className="bm-tf-chip">{L('офлайн', 'offline')}</span>
         </div>
       </div>
 
       {!entry && (
         <div className="bm-tf-fallback" data-testid="talktofit-unavailable">
-          Для упражнения «{slug}» нет 3D-анимации: в каталоге {Object.keys(MAP.exercises).length} упражнений биомеханики
-          (29 клипов). Это честное отсутствие соответствия, а не подмена похожим клипом — переключитесь на «Наш
-          3D-симулятор» в выборе источника 3D.
+          {L(
+            `Для упражнения «${slug}» нет 3D-анимации: в каталоге ${Object.keys(MAP.exercises).length} упражнений биомеханики (29 клипов). Это честное отсутствие соответствия, а не подмена похожим клипом — переключитесь на «Наш 3D-симулятор» в выборе источника 3D.`,
+            `No 3D animation for exercise “${slug}”: the biomechanics catalog has ${Object.keys(MAP.exercises).length} exercises (29 clips). This is an honest absence of a match, not a substitution with a similar clip — switch to “Our 3D simulator” in the 3D source selector.`,
+          )}
         </div>
       )}
 
@@ -282,16 +301,19 @@ export const BiomechanicsTalkToFit3D: React.FC<BiomechanicsTalkToFit3DProps> = (
                 ref={canvasRef}
                 className="bm-tf-canvas"
                 data-testid="talktofit-canvas"
-                aria-label={`3D-анимация упражнения: ${entry.name}`}
+                aria-label={L(`3D-анимация упражнения: ${entry.name}`, `Exercise 3D animation: ${entry.name}`)}
               />
             )}
             <div className="bm-tf-overlay">
               <span className="bm-tf-chip" data-testid="talktofit-frame-label">
-                кадр {frameLabel} · фаза {Math.round(clampPct(phasePct))}%
+                {L(
+                  `кадр ${frameLabel} · фаза ${Math.round(clampPct(phasePct))}%`,
+                  `frame ${frameLabel} · phase ${Math.round(clampPct(phasePct))}%`,
+                )}
               </span>
               {status === 'loading' && (
                 <span className="bm-tf-chip" data-testid="talktofit-loading">
-                  загрузка 3D-клипа…
+                  {L('загрузка 3D-клипа…', 'loading 3D clip…')}
                 </span>
               )}
             </div>
@@ -299,29 +321,35 @@ export const BiomechanicsTalkToFit3D: React.FC<BiomechanicsTalkToFit3DProps> = (
 
           {status === 'unsupported' && (
             <div className="bm-tf-fallback" data-testid="talktofit-fallback">
-              3D-анимация недоступна: WebGL недоступен в этом окружении. Это честный fallback: без примитивов вместо
-              анимации; наш 3D-симулятор остаётся доступен в переключателе источника 3D.
+              {L(
+                '3D-анимация недоступна: WebGL недоступен в этом окружении. Это честный fallback: без примитивов вместо анимации; наш 3D-симулятор остаётся доступен в переключателе источника 3D.',
+                '3D animation is unavailable: WebGL is not available in this environment. This is an honest fallback: no primitives instead of animation; our 3D simulator remains available in the 3D source switcher.',
+              )}
             </div>
           )}
 
           {status === 'error' && (
             <div className="bm-tf-fallback" data-testid="talktofit-fallback">
-              3D-анимация не загрузилась: локальный клип недоступен. Это честный fallback: без примитивов вместо
-              анимации; наш 3D-симулятор остаётся доступен в переключателе источника 3D.
+              {L(
+                '3D-анимация не загрузилась: локальный клип недоступен. Это честный fallback: без примитивов вместо анимации; наш 3D-симулятор остаётся доступен в переключателе источника 3D.',
+                '3D animation failed to load: the local clip is unavailable. This is an honest fallback: no primitives instead of animation; our 3D simulator remains available in the 3D source switcher.',
+              )}
               <button
                 type="button"
                 className="bm-tf-btn"
                 data-testid="talktofit-retry"
                 onClick={() => setAttempt((n) => n + 1)}
               >
-                Повторить загрузку
+                {L('Повторить загрузку', 'Retry loading')}
               </button>
             </div>
           )}
 
           <div className="bm-tf-group">
-            <span className="bm-tf-label">Форма движения (правильная / ошибки)</span>
-            <div className="bm-tf-btns" role="group" aria-label="Форма движения">
+            <span className="bm-tf-label">
+              {L('Форма движения (правильная / ошибки)', 'Movement form (correct / mistakes)')}
+            </span>
+            <div className="bm-tf-btns" role="group" aria-label={L('Форма движения', 'Movement form')}>
               <button
                 type="button"
                 className="bm-tf-btn"
@@ -329,7 +357,7 @@ export const BiomechanicsTalkToFit3D: React.FC<BiomechanicsTalkToFit3DProps> = (
                 aria-pressed={selectedMistake === null}
                 onClick={() => setSelectedMistake(null)}
               >
-                Правильная форма
+                {L('Правильная форма', 'Correct form')}
               </button>
               {entry.mistakes.map((m) => (
                 <button
@@ -340,20 +368,29 @@ export const BiomechanicsTalkToFit3D: React.FC<BiomechanicsTalkToFit3DProps> = (
                   aria-pressed={selectedMistake === m.id}
                   onClick={() => setSelectedMistake((prev) => (prev === m.id ? null : m.id))}
                 >
-                  Ошибка: {m.label}
+                  {L(`Ошибка: ${m.label}`, `Mistake: ${m.label}`)}
                 </button>
               ))}
-              {entry.mistakes.length === 0 && <span className="bm-tf-note">В клипе нет вариантов ошибок формы.</span>}
+              {entry.mistakes.length === 0 && (
+                <span className="bm-tf-note">
+                  {L('В клипе нет вариантов ошибок формы.', 'The clip has no form mistake variants.')}
+                </span>
+              )}
             </div>
             <p className="bm-tf-note" data-testid="talktofit-form-note">
-              Варианты формы («правильная» и ошибки) — из клипа; это не оценка техники и не диагноз.
+              {L(
+                'Варианты формы («правильная» и ошибки) — из клипа; это не оценка техники и не диагноз.',
+                'Form variants (“correct” and mistakes) come from the clip; this is not a technique score and not a diagnosis.',
+              )}
             </p>
           </div>
 
           {entry.muscles.length > 0 && (
             <div className="bm-tf-group">
-              <span className="bm-tf-label">Подсветка мышц (доли из клипа)</span>
-              <div className="bm-tf-btns" role="group" aria-label="Подсветка мышц">
+              <span className="bm-tf-label">
+                {L('Подсветка мышц (доли из клипа)', 'Muscle highlight (clip shares)')}
+              </span>
+              <div className="bm-tf-btns" role="group" aria-label={L('Подсветка мышц', 'Muscle highlight')}>
                 <button
                   type="button"
                   className="bm-tf-btn"
@@ -361,7 +398,7 @@ export const BiomechanicsTalkToFit3D: React.FC<BiomechanicsTalkToFit3DProps> = (
                   aria-pressed={selectedMuscle === 0}
                   onClick={() => setSelectedMuscle(0)}
                 >
-                  Все мышцы
+                  {L('Все мышцы', 'All muscles')}
                 </button>
                 {entry.muscles.map((m, i) => (
                   <button
@@ -383,14 +420,20 @@ export const BiomechanicsTalkToFit3D: React.FC<BiomechanicsTalkToFit3DProps> = (
             className={entry.match === 'close' ? 'bm-tf-note bm-tf-note--close' : 'bm-tf-note'}
             data-testid="talktofit-match-note"
           >
-            {matchNote} Доли мышц показывают, какие группы работают и примерно насколько — это не измерение.
+            {matchNote}{' '}
+            {L(
+              'Доли мышц показывают, какие группы работают и примерно насколько — это не измерение.',
+              'Muscle shares show which groups work and roughly how much — this is not a measurement.',
+            )}
           </p>
         </>
       )}
 
       <p className="bm-tf-attr" data-testid="talktofit-attribution">
-        3D-анимация упражнения: движения рассчитаны по ключевым позам, а не записаны с человека; не эталон техники и не
-        диагноз.
+        {L(
+          '3D-анимация упражнения: движения рассчитаны по ключевым позам, а не записаны с человека; не эталон техники и не диагноз.',
+          'Exercise 3D animation: movements are computed from key poses, not recorded from a person; not a technique standard and not a diagnosis.',
+        )}
       </p>
     </section>
   );

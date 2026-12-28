@@ -7,6 +7,7 @@
  * нечего) и без сетевых вызовов — разделы работают офлайн.
  */
 import React from 'react';
+import { useBiomechT } from './BiomechanicsI18n';
 
 export const ARM_BTN: React.CSSProperties = {
   minHeight: 44,
@@ -88,22 +89,25 @@ export const ArmPanelHeader: React.FC<{
   title: string;
   subtitle: string;
   chips: string[];
-}> = ({ kicker, title, subtitle, chips }) => (
-  <div style={{ ...ARM_CARD, padding: '12px 14px' }}>
-    <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: 0.6, color: 'var(--text-muted, #94a3b8)' }}>
-      {kicker}
+}> = ({ kicker, title, subtitle, chips }) => {
+  const { L } = useBiomechT();
+  return (
+    <div style={{ ...ARM_CARD, padding: '12px 14px' }}>
+      <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: 0.6, color: 'var(--text-muted, #94a3b8)' }}>
+        {kicker}
+      </div>
+      <h3 style={{ fontSize: 17, fontWeight: 900, color: 'var(--text, #f8fafc)', margin: '2px 0 4px' }}>{title}</h3>
+      <div style={ARM_SMALL}>{subtitle}</div>
+      <div style={{ ...ARM_ROW, marginTop: 8 }} role="group" aria-label={L('Особенности раздела', 'Section features')}>
+        {chips.map((chip) => (
+          <span key={chip} style={ARM_TAG}>
+            {chip}
+          </span>
+        ))}
+      </div>
     </div>
-    <h3 style={{ fontSize: 17, fontWeight: 900, color: 'var(--text, #f8fafc)', margin: '2px 0 4px' }}>{title}</h3>
-    <div style={ARM_SMALL}>{subtitle}</div>
-    <div style={{ ...ARM_ROW, marginTop: 8 }} role="group" aria-label="Особенности раздела">
-      {chips.map((chip) => (
-        <span key={chip} style={ARM_TAG}>
-          {chip}
-        </span>
-      ))}
-    </div>
-  </div>
-);
+  );
+};
 
 export const ArmMetricBox: React.FC<{ label: string; value: string; testId?: string }> = ({ label, value, testId }) => (
   <div

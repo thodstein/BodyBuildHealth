@@ -11,6 +11,7 @@
  * Только CanvasRenderingContext2D и чистые вычисления: без DOM, таймеров, случайных величин и системных часов.
  */
 import { angleAt } from '../../../engines/biomechanics/kinematics';
+import { pick, type Locale } from '../../../data/interactions-labels';
 
 export interface OverlayPoint {
   x: number;
@@ -77,6 +78,8 @@ export interface PoseOverlayOptions {
   waitingHint?: string;
   /** Рисовать уголки-рамку по краям кадра. */
   showFrame?: boolean;
+  /** Локаль подписей углов и заглушки; по умолчанию RU (прежний вывод байт-в-байт). */
+  locale?: Locale;
 }
 
 export interface OverlayAngleLabel {
@@ -116,6 +119,9 @@ export const POSE_OVERLAY_PAIRS: ReadonlyArray<readonly [number, number]> = [
 
 export const OVERLAY_WAITING_TEXT = 'Поза не распознана — встаньте в кадр полностью';
 export const OVERLAY_WAITING_HINT = 'Виден весь силуэт, ровный свет, камера на 2.5–3 м';
+/** EN-варианты заглушки (RU-дефолт — OVERLAY_WAITING_TEXT / OVERLAY_WAITING_HINT). */
+export const OVERLAY_WAITING_TEXT_EN = 'Pose not recognized — stand fully in frame';
+export const OVERLAY_WAITING_HINT_EN = 'Full silhouette visible, even light, camera at 2.5–3 m';
 
 /** Палитра оверлея: тёмная подложка + яркие линии/текст (контраст на любом видео). */
 export const OVERLAY_COLORS = {
@@ -185,6 +191,7 @@ export function computeOverlayAngles(
   landmarks: ReadonlyArray<OverlayLandmark | null | undefined> | null | undefined,
   frameWidth: number,
   frameHeight: number,
+  locale: Locale = 'ru',
 ): OverlayAngleLabel[] {
   const fw = Number.isFinite(frameWidth) && frameWidth > 0 ? frameWidth : 640;
   const fh = Number.isFinite(frameHeight) && frameHeight > 0 ? frameHeight : 360;
@@ -240,19 +247,19 @@ export function computeOverlayAngles(
 
   trySide(
     'knee',
-    'Колено',
+    pick(locale, 'Колено', 'Knee'),
     (s) => (s === 'LEFT' ? 25 : 26),
     (s) => (s === 'LEFT' ? [[23, 25, 27]] : [[24, 26, 28]]),
   );
   trySide(
     'hip',
-    'ТБС',
+    pick(locale, 'ТБС', 'Hip'),
     (s) => (s === 'LEFT' ? 23 : 24),
     (s) => (s === 'LEFT' ? [[11, 23, 25]] : [[12, 24, 26]]),
   );
   trySide(
     'ankle',
-    'Голеностоп',
+    pick(locale, 'Голеностоп', 'Ankle'),
     (s) => (s === 'LEFT' ? 27 : 28),
     (s) =>
       s === 'LEFT'
@@ -270,7 +277,7 @@ export function computeOverlayAngles(
   const armRange = (deg: number) => deg >= 40 && deg < 150;
   const elbow = trySide(
     'elbow',
-    'Локоть',
+    pick(locale, 'Локоть', 'Elbow'),
     (s) => (s === 'LEFT' ? 13 : 14),
     (s) => (s === 'LEFT' ? [[11, 13, 15]] : [[12, 14, 16]]),
     armRange,
@@ -278,7 +285,7 @@ export function computeOverlayAngles(
   if (elbow) {
     trySide(
       'shoulder',
-      'Плечо',
+      pick(locale, 'Плечо', 'Shoulder'),
       (s) => (s === 'LEFT' ? 11 : 12),
       (s) => (s === 'LEFT' ? [[23, 11, 13]] : [[24, 12, 14]]),
       armRange,
@@ -767,6 +774,7 @@ function drawAngleLabels(
  * Возвращает сводку (есть ли поза, число сегментов/точек/подписей, толщина линий).
  */
 export function drawPoseOverlay(ctx: CanvasRenderingContext2D, opts: PoseOverlayOptions): PoseOverlayResult {
+  const locale: Locale = opts.locale ?? 'ru';
   const width = Number.isFinite(opts.width) && opts.width > 0 ? opts.width : 640;
   const height = Number.isFinite(opts.height) && opts.height > 0 ? opts.height : 360;
   const ui =
@@ -815,7 +823,7 @@ export function drawPoseOverlay(ctx: CanvasRenderingContext2D, opts: PoseOverlay
       if (p) jointPoints.push({ index: i, x: p.x, y: p.y, key: KEY_JOINTS.has(i) });
     }
   }
-  const angles = opts.showAngles !== false ? computeOverlayAngles(lmks, sourceW, sourceH) : [];
+  const angles = opts.showAngles !== false ? computeOverlayAngles(lmks, sourceW, sourceH, locale) : [];
   const hasPose = segments.length > 0 || angles.length > 0;
 
   const g: OverlayCanvasState = {
@@ -877,8 +885,8 @@ export function drawPoseOverlay(ctx: CanvasRenderingContext2D, opts: PoseOverlay
       const regionBottom = hudBottom > 0 ? height - margin : height;
       drawWaitingStub(
         g,
-        String(opts.waitingText ?? OVERLAY_WAITING_TEXT),
-        String(opts.waitingHint ?? OVERLAY_WAITING_HINT),
+        String(opts.waitingText ?? pick(locale, OVERLAY_WAITING_TEXT, OVERLAY_WAITING_TEXT_EN)),
+        String(opts.waitingHint ?? pick(locale, OVERLAY_WAITING_HINT, OVERLAY_WAITING_HINT_EN)),
         regionTop,
         regionBottom,
       );

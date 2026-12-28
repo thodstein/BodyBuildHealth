@@ -12,6 +12,7 @@ import type { CvAnalysisResult, CvFrameInput, CvTelemetryFrame } from '../../../
 import type { DetectedDefect } from '../../../engines/biomechanics/scoring';
 import type { WhatIfPosePoint } from '../../../engines/biomechanics/video-whatif';
 import { computeOverlayAngles } from './BiomechanicsVideoOverlay';
+import { useBiomechT } from './BiomechanicsI18n';
 
 export type VideoDemoVariant = 'ideal' | 'butt_wink' | 'frontal' | 'bench_pause';
 
@@ -85,11 +86,11 @@ const POSE_LINKS: Array<[number, number]> = [
 /** Ключевые суставы (плечи/локти/запястья/ТБС/колени/голеностопы) — акцентные маркеры. */
 const KEY_JOINTS = new Set([11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]);
 
-const EMPTY_DEMOS: Array<{ variant: VideoDemoVariant; suffix: string; label: string }> = [
-  { variant: 'ideal', suffix: 'ideal', label: 'Эталонный присед' },
-  { variant: 'butt_wink', suffix: 'wink', label: 'Butt Wink' },
-  { variant: 'frontal', suffix: 'frontal', label: 'Фронтальный вальгус' },
-  { variant: 'bench_pause', suffix: 'bench', label: 'Жим с паузой' },
+const EMPTY_DEMOS: Array<{ variant: VideoDemoVariant; suffix: string; label: string; labelEn: string }> = [
+  { variant: 'ideal', suffix: 'ideal', label: 'Эталонный присед', labelEn: 'Reference squat' },
+  { variant: 'butt_wink', suffix: 'wink', label: 'Butt Wink', labelEn: 'Butt Wink' },
+  { variant: 'frontal', suffix: 'frontal', label: 'Фронтальный вальгус', labelEn: 'Frontal knee valgus' },
+  { variant: 'bench_pause', suffix: 'bench', label: 'Жим с паузой', labelEn: 'Paused bench press' },
 ];
 
 function scoreClass(total: number): string {
@@ -128,13 +129,14 @@ const WHATIF_HANDLES: ReadonlyArray<{
   aIdx: number;
   cIdx: number;
   label: string;
+  labelEn: string;
 }> = [
-  { joint: 'elbow', side: 'L', jointIdx: 13, aIdx: 11, cIdx: 15, label: 'Локоть левый' },
-  { joint: 'elbow', side: 'R', jointIdx: 14, aIdx: 12, cIdx: 16, label: 'Локоть правый' },
-  { joint: 'knee', side: 'L', jointIdx: 25, aIdx: 23, cIdx: 27, label: 'Колено левое' },
-  { joint: 'knee', side: 'R', jointIdx: 26, aIdx: 24, cIdx: 28, label: 'Колено правое' },
-  { joint: 'hip', side: 'L', jointIdx: 23, aIdx: 11, cIdx: 25, label: 'ТБС левое' },
-  { joint: 'hip', side: 'R', jointIdx: 24, aIdx: 12, cIdx: 26, label: 'ТБС правое' },
+  { joint: 'elbow', side: 'L', jointIdx: 13, aIdx: 11, cIdx: 15, label: 'Локоть левый', labelEn: 'Left elbow' },
+  { joint: 'elbow', side: 'R', jointIdx: 14, aIdx: 12, cIdx: 16, label: 'Локоть правый', labelEn: 'Right elbow' },
+  { joint: 'knee', side: 'L', jointIdx: 25, aIdx: 23, cIdx: 27, label: 'Колено левое', labelEn: 'Left knee' },
+  { joint: 'knee', side: 'R', jointIdx: 26, aIdx: 24, cIdx: 28, label: 'Колено правое', labelEn: 'Right knee' },
+  { joint: 'hip', side: 'L', jointIdx: 23, aIdx: 11, cIdx: 25, label: 'ТБС левое', labelEn: 'Left hip' },
+  { joint: 'hip', side: 'R', jointIdx: 24, aIdx: 12, cIdx: 26, label: 'ТБС правое', labelEn: 'Right hip' },
 ];
 
 function angleAtDeg(a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }): number {
@@ -230,6 +232,7 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
   onRunDemo,
   whatIf,
 }) => {
+  const { locale, L } = useBiomechT();
   const raw = rawFrames[frameIdx];
   const landmarks = raw?.landmarks;
   const hasLandmarks = !!landmarks && landmarks.length >= 33 && landmarks.some((l) => (l.visibility ?? 0) >= 0.5);
@@ -267,7 +270,7 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
     const angleLabels: SceneGeometry['angleLabels'] = [];
     if (pts.length >= 33 && raw.landmarks) {
       const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
-      for (const a of computeOverlayAngles(raw.landmarks, fw, fh)) {
+      for (const a of computeOverlayAngles(raw.landmarks, fw, fh, locale)) {
         const p = pts[a.jointIndex];
         if (!p || !p.vis) continue;
         const bw = Math.round(a.label.length * 6.8 + 14);
@@ -316,7 +319,7 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
     if (floorY != null) floorY = Math.min(SCENE_H - 4, floorY + 5);
 
     return { links, dots, angleLabels, bar, barShift, trail, trailPoints, floorY };
-  }, [raw, rawFrames, nudgeX, nudgeY]);
+  }, [raw, rawFrames, nudgeX, nudgeY, locale]);
 
   const hasScene = !!scene && (hasLandmarks || !!scene.bar);
   // SVG сцены реально смонтирован (зависимость эффекта замера ширины: при result=null и повторном
@@ -399,7 +402,14 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
       for (const h of WHATIF_HANDLES) {
         const p = handlePts[h.jointIdx];
         if (p && p.vis) {
-          handles.push({ key: `${h.joint}-${h.side}`, joint: h.joint, side: h.side, x: p.x, y: p.y, label: h.label });
+          handles.push({
+            key: `${h.joint}-${h.side}`,
+            joint: h.joint,
+            side: h.side,
+            x: p.x,
+            y: p.y,
+            label: L(h.label, h.labelEn),
+          });
         }
       }
     }
@@ -407,7 +417,7 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
     const editedLinks = linksOf(editedPts);
     if (ghostLinks.length === 0 && editedLinks.length === 0 && handles.length === 0) return null;
     return { ghostLinks, editedLinks, handles };
-  }, [whatIf, raw]);
+  }, [whatIf, raw, L]);
 
   const whatIfPosePoints = (): WhatIfPosePoint[] | null => {
     if (!whatIf?.active) return null;
@@ -518,32 +528,44 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
       <div className="bv-stage-head">
         <div className="bv-stage-id">
           <div className="bv-kicker">
-            Сцена разбора ·{' '}
+            {L('Сцена разбора', 'Analysis scene')} ·{' '}
             {synthetic
-              ? 'синтетический трек'
+              ? L('синтетический трек', 'synthetic track')
               : showVideo
-                ? 'видео MP4/MOV'
+                ? L('видео MP4/MOV', 'MP4/MOV video')
                 : videoUrl
-                  ? 'видео загружено'
-                  : 'ожидание видео'}
+                  ? L('видео загружено', 'video loaded')
+                  : L('ожидание видео', 'awaiting video')}
           </div>
           <div className="bv-stage-sub">
             {result && frame
-              ? `${result.planeView} · ${frameCount} кадров · ${result.meanFps} fps (PTS/VFR)`
+              ? L(
+                  `${result.planeView} · ${frameCount} кадров · ${result.meanFps} fps (PTS/VFR)`,
+                  `${result.planeView} · ${frameCount} ${frameCount === 1 ? 'frame' : 'frames'} · ${result.meanFps} fps (PTS/VFR)`,
+                )
               : videoUrl
-                ? `${fileName || 'ролик'} · нажмите «Анализировать видео» (on-device)`
-                : 'On-device CV · MediaPipe Pose 33 точки · без выгрузки видео'}
+                ? L(
+                    `${fileName || 'ролик'} · нажмите «Анализировать видео» (on-device)`,
+                    `${fileName || 'clip'} · press “Analyze video” (on-device)`,
+                  )
+                : L(
+                    'On-device CV · MediaPipe Pose 33 точки · без выгрузки видео',
+                    'On-device CV · MediaPipe Pose 33 points · no video upload',
+                  )}
           </div>
         </div>
         <div className="bv-stage-badges">
           {result && (
             <span className={`bv-score-pill ${scoreClass(result.score.total)}`} data-testid="biomech-video-hud-score">
-              Оценка {Math.round(result.score.total)} · {result.score.grade}
+              {L(
+                `Оценка ${Math.round(result.score.total)} · ${result.score.grade}`,
+                `Score ${Math.round(result.score.total)} · ${result.score.grade}`,
+              )}
             </span>
           )}
           {result && frame && (
             <span className="bv-chip bv-chip--cyan">
-              Валидность {validity.valid}/{validity.total}
+              {L(`Валидность ${validity.valid}/${validity.total}`, `Validity ${validity.valid}/${validity.total}`)}
             </span>
           )}
         </div>
@@ -569,7 +591,7 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
             className="bv-video"
             data-testid="biomech-video-element"
             hidden={!showVideo}
-            aria-label={`Видео ${fileName || 'ролик'}`}
+            aria-label={L(`Видео ${fileName || 'ролик'}`, `Video ${fileName || 'clip'}`)}
           />
         )}
 
@@ -581,9 +603,14 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
             viewBox={`0 0 ${SCENE_W} ${SCENE_H}`}
             preserveAspectRatio="xMidYMid meet"
             role={whatIf?.active ? 'group' : 'img'}
-            aria-label={`Сцена видеоразбора: кадр ${frameIdx + 1} из ${frameCount}, плоскость ${result.planeView}${
-              whatIf?.active ? ', интерактивные хэндлы суставов' : ''
-            }`}
+            aria-label={L(
+              `Сцена видеоразбора: кадр ${frameIdx + 1} из ${frameCount}, плоскость ${result.planeView}${
+                whatIf?.active ? ', интерактивные хэндлы суставов' : ''
+              }`,
+              `Analysis scene: frame ${frameIdx + 1} of ${frameCount}, view ${result.planeView}${
+                whatIf?.active ? ', interactive joint handles' : ''
+              }`,
+            )}
             data-testid="biomech-scene-svg"
           >
             {scene.floorY != null && (
@@ -719,7 +746,10 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
                         key={h.key}
                         role="button"
                         tabIndex={0}
-                        aria-label={`${h.label}: потяните хэндл или нажмите ←/→ (±2°) либо Enter/Space (+2°), чтобы изменить угол (факт → правка)`}
+                        aria-label={L(
+                          `${h.label}: потяните хэндл или нажмите ←/→ (±2°) либо Enter/Space (+2°), чтобы изменить угол (факт → правка)`,
+                          `${h.label}: drag the handle or press ←/→ (±2°) or Enter/Space (+2°) to change the angle (fact → edit)`,
+                        )}
                         style={{ cursor: 'grab', touchAction: 'none', pointerEvents: 'all' }}
                         onPointerDown={(e) => onWhatIfHandleDown(h.joint, h.side, e)}
                         onPointerMove={onWhatIfHandleMove}
@@ -727,7 +757,12 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
                         onPointerCancel={onWhatIfHandleUp}
                         onKeyDown={(e) => onWhatIfHandleKey(h.joint, h.side, e)}
                       >
-                        <title>{`${h.label}: потяните, чтобы изменить угол (факт → правка); клавиши ←/→ — ±2°, Enter/Space — +2°`}</title>
+                        <title>
+                          {L(
+                            `${h.label}: потяните, чтобы изменить угол (факт → правка); клавиши ←/→ — ±2°, Enter/Space — +2°`,
+                            `${h.label}: drag to change the angle (fact → edit); keys ←/→ — ±2°, Enter/Space — +2°`,
+                          )}
+                        </title>
                         <circle
                           className="bv-scene-whatif-handle-hit"
                           data-whatif-hit={h.key}
@@ -760,10 +795,14 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
 
         {result && frame && !hasScene && (
           <div className="bv-scene-honest" data-testid="biomech-scene-no-landmarks">
-            <div className="bv-scene-honest-title">Для кадра нет landmark-данных</div>
+            <div className="bv-scene-honest-title">
+              {L('Для кадра нет landmark-данных', 'No landmark data for this frame')}
+            </div>
             <div className="bv-scene-honest-text">
-              Скелет и гриф не рисуются, чтобы не подменять позу выдумкой. Числовые метрики кадра остаются в HUD и
-              таймлайне.
+              {L(
+                'Скелет и гриф не рисуются, чтобы не подменять позу выдумкой. Числовые метрики кадра остаются в HUD и таймлайне.',
+                'Skeleton and bar are not drawn so the pose is not replaced with an invention. Numeric frame metrics remain in the HUD and timeline.',
+              )}
             </div>
           </div>
         )}
@@ -771,25 +810,25 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
         {result && frame && (
           <div className="bv-hud" data-testid="biomech-video-hud">
             <div className="bv-hud-row">
-              <span className="bv-hud-k">Кадр</span>
+              <span className="bv-hud-k">{L('Кадр', 'Frame')}</span>
               <span>
-                {frameIdx + 1}/{frameCount} · PTS {frame.tMs} мс
+                {frameIdx + 1}/{frameCount} · PTS {frame.tMs} {L('мс', 'ms')}
               </span>
             </div>
             <div className="bv-hud-row">
-              <span className="bv-hud-k">Плоскость</span>
+              <span className="bv-hud-k">{L('Плоскость', 'Plane')}</span>
               <span>
-                {result.planeView} · валидность {validity.valid}/{validity.total}
+                {result.planeView} · {L('валидность', 'validity')} {validity.valid}/{validity.total}
                 {validity.low > 0 ? ` · low-precision ${validity.low}` : ''}
                 {validity.na > 0 ? ` · N/A ${validity.na}` : ''}
               </span>
             </div>
             <div className="bv-hud-row">
-              <span className="bv-hud-k">Оценка</span>
+              <span className="bv-hud-k">{L('Оценка', 'Score')}</span>
               <span>
                 {Math.round(result.score.total)}/100 · {result.score.grade}
-                {frame.occluded ? ' · окклюзия' : ''}
-                {frame.manualEdited ? ' · ручная правка' : ''}
+                {frame.occluded ? L(' · окклюзия', ' · occlusion') : ''}
+                {frame.manualEdited ? L(' · ручная правка', ' · manual edit') : ''}
               </span>
             </div>
             <div className="bv-hud-defects">
@@ -803,7 +842,7 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
                   </span>
                 ))
               ) : (
-                <span className="bv-tag bv-tag--ok">дефектов на кадре нет</span>
+                <span className="bv-tag bv-tag--ok">{L('дефектов на кадре нет', 'no defects on this frame')}</span>
               )}
             </div>
           </div>
@@ -811,13 +850,16 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
 
         {synthetic && result && (
           <div className="bv-synth-badge" data-testid="biomech-video-synthetic-note">
-            Синтетическое демо (не реальное видео)
+            {L('Синтетическое демо (не реальное видео)', 'Synthetic demo (not a real video)')}
           </div>
         )}
 
         {videoUrl && !result && (
           <div className="bv-video-hint" data-testid="biomech-video-ready-hint">
-            Видео загружено: {fileName || 'ролик'} · нажмите «Анализировать видео» (on-device, офлайн)
+            {L(
+              `Видео загружено: ${fileName || 'ролик'} · нажмите «Анализировать видео» (on-device, офлайн)`,
+              `Video loaded: ${fileName || 'clip'} · press “Analyze video” (on-device, offline)`,
+            )}
           </div>
         )}
 
@@ -826,13 +868,17 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
             <div className="bv-empty-icon" aria-hidden="true">
               ▶
             </div>
-            <div className="bv-kicker">Сцена ожидает видео</div>
-            <div className="bv-empty-title">Загрузите MP4/MOV или запустите демо</div>
-            <div className="bv-empty-text">
-              Анализ идёт on-device: MediaPipe Pose 33 точки, PTS/VFR, скелет, углы, моменты, дефекты и VBT. Видео не
-              выгружается в сеть.
+            <div className="bv-kicker">{L('Сцена ожидает видео', 'Scene awaits video')}</div>
+            <div className="bv-empty-title">
+              {L('Загрузите MP4/MOV или запустите демо', 'Load an MP4/MOV or run a demo')}
             </div>
-            <div className="bv-empty-demos" role="group" aria-label="Демо-треки разбора">
+            <div className="bv-empty-text">
+              {L(
+                'Анализ идёт on-device: MediaPipe Pose 33 точки, PTS/VFR, скелет, углы, моменты, дефекты и VBT. Видео не выгружается в сеть.',
+                'Analysis runs on-device: MediaPipe Pose 33 points, PTS/VFR, skeleton, angles, moments, defects and VBT. Video is not uploaded to the network.',
+              )}
+            </div>
+            <div className="bv-empty-demos" role="group" aria-label={L('Демо-треки разбора', 'Analysis demo tracks')}>
               {EMPTY_DEMOS.map((d) => (
                 <button
                   key={d.variant}
@@ -842,19 +888,24 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
                   disabled={busy}
                   onClick={() => onRunDemo(d.variant)}
                 >
-                  {d.label}
+                  {L(d.label, d.labelEn)}
                 </button>
               ))}
             </div>
             <div className="bv-empty-note">
-              Демо — синтетические треки (без внешних видео), честно помечаются в сцене.
+              {L(
+                'Демо — синтетические треки (без внешних видео), честно помечаются в сцене.',
+                'Demos are synthetic tracks (no external videos), honestly labeled in the scene.',
+              )}
             </div>
           </div>
         )}
 
         {busy && (
           <div className="bv-stage-progress" role="status" aria-live="polite">
-            <div className="bv-stage-progress-head">Анализ on-device… {Math.round(progress)}%</div>
+            <div className="bv-stage-progress-head">
+              {L(`Анализ on-device… ${Math.round(progress)}%`, `On-device analysis… ${Math.round(progress)}%`)}
+            </div>
             <div className="bv-progress">
               <div className="bv-progress-fill" style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} />
             </div>
@@ -868,33 +919,51 @@ export const BiomechanicsVideoStage: React.FC<BiomechanicsVideoStageProps> = ({
           <>
             <div className="bv-foot-metrics">
               <span className="bv-foot-chip">
-                Колено <b>{degText(frame.angles.KNEE)}</b>
+                {L('Колено', 'Knee')} <b>{degText(frame.angles.KNEE)}</b>
               </span>
               <span className="bv-foot-chip">
-                ТБС <b>{degText(frame.angles.HIP)}</b>
+                {L('ТБС', 'Hip')} <b>{degText(frame.angles.HIP)}</b>
               </span>
               <span className="bv-foot-chip">
-                Голеностоп <b>{degText(frame.angles.ANKLE)}</b>
+                {L('Голеностоп', 'Ankle')} <b>{degText(frame.angles.ANKLE)}</b>
               </span>
               <span className="bv-foot-chip">
-                Гриф <b>{numText(frame.barVyMps)} м/с</b>
+                {L('Гриф', 'Bar')}{' '}
+                <b>
+                  {numText(frame.barVyMps)} {L('м/с', 'm/s')}
+                </b>
               </span>
             </div>
             <div className="bv-stage-note">
               {synthetic
-                ? 'Демо-трек: скелет и гриф построены по кадрам синтетики; перематывайте таймлайн или нажмите «Воспроизвести».'
+                ? L(
+                    'Демо-трек: скелет и гриф построены по кадрам синтетики; перематывайте таймлайн или нажмите «Воспроизвести».',
+                    'Demo track: skeleton and bar are built from synthetic frames; scrub the timeline or press “Play”.',
+                  )
                 : hasScene
-                  ? 'Оверлей: скелет 33 точки и гриф по данным текущего кадра; перемотка синхронизирует видео.'
-                  : 'Оверлей недоступен для кадра — показаны только числовые метрики.'}
+                  ? L(
+                      'Оверлей: скелет 33 точки и гриф по данным текущего кадра; перемотка синхронизирует видео.',
+                      'Overlay: 33-point skeleton and bar from the current frame; scrubbing syncs the video.',
+                    )
+                  : L(
+                      'Оверлей недоступен для кадра — показаны только числовые метрики.',
+                      'Overlay is unavailable for this frame — only numeric metrics are shown.',
+                    )}
             </div>
           </>
         ) : (
           <div className="bv-stage-note">
             {busy
-              ? 'Идёт анализ видео на устройстве…'
+              ? L('Идёт анализ видео на устройстве…', 'Analyzing video on device…')
               : videoUrl
-                ? 'Видео загружено — нажмите «Анализировать видео» (on-device, офлайн).'
-                : 'Выберите файл или демо-трек — сцена покажет скелет, углы и дефекты текущего кадра.'}
+                ? L(
+                    'Видео загружено — нажмите «Анализировать видео» (on-device, офлайн).',
+                    'Video loaded — press “Analyze video” (on-device, offline).',
+                  )
+                : L(
+                    'Выберите файл или демо-трек — сцена покажет скелет, углы и дефекты текущего кадра.',
+                    'Choose a file or demo track — the scene will show the skeleton, angles and defects of the current frame.',
+                  )}
           </div>
         )}
       </div>

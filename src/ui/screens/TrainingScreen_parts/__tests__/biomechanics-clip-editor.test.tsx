@@ -1,11 +1,14 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BiomechanicsClipEditor, drawClipExportFrame, drawClipOverlay } from '../BiomechanicsClipEditor';
+import { CLIP_EN_DICT, clipEn, clipEnHudValue, clipEnWarning } from '../biomechanics-clip-en';
+import { setLocale } from '../../../../data/interactions-labels';
 import {
   clampClipEdit,
   clipJointAngle,
   defaultClipEdit,
+  resolveClip,
   simulateClipCurve,
   type ClipEditState,
 } from '../../../../engines/biomechanics/clip-edit';
@@ -59,10 +62,14 @@ function stepUpHudAt(phasePct: number, patch?: Partial<ClipEditState>): Record<s
 
 describe('BiomechanicsClipEditor — «3D-ролик» (редактор 3D-клипов биомеханики)', () => {
   beforeEach(() => {
+    cleanup();
+    setLocale('ru');
     shareMock.mockClear();
   });
 
   afterEach(() => {
+    cleanup();
+    setLocale('ru');
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -384,5 +391,234 @@ describe('BiomechanicsClipEditor — «3D-ролик» (редактор 3D-кл
     // Прогресс-бар: фон + заполнение 75% ширины.
     expect(calls).toContain('rect:0,712,1280,8');
     expect(calls).toContain('rect:0,712,960,8');
+  });
+});
+
+describe('BiomechanicsClipEditor — RU/EN (UI-side словарь статических строк движка clip-edit)', () => {
+  beforeEach(() => {
+    cleanup();
+    setLocale('ru');
+  });
+
+  afterEach(() => {
+    cleanup();
+    setLocale('ru');
+  });
+
+  it('CLIP_EN_DICT: все EN непустые, без кириллицы и отличны от RU; неизвестная строка → RU-fallback', () => {
+    const keys = Object.keys(CLIP_EN_DICT);
+    expect(keys.length).toBeGreaterThanOrEqual(30);
+    for (const key of keys) {
+      const en = CLIP_EN_DICT[key];
+      expect(typeof en, `EN для «${key}» — строка`).toBe('string');
+      expect(en.trim().length, `пустой EN для «${key}»`).toBeGreaterThan(0);
+      expect(en, `EN с крайними пробелами для «${key}»`).toBe(en.trim());
+      expect(en, `EN совпадает с RU для «${key}»`).not.toBe(key);
+      expect(/[А-Яа-яЁё]/.test(en), `кириллица в EN для «${key}»: ${en}`).toBe(false);
+    }
+    expect(clipEn('ru', 'Зашагивание на тумбу')).toBe('Зашагивание на тумбу');
+    expect(clipEn('en', 'Зашагивание на тумбу')).toBe('Step-up onto box');
+    expect(clipEn('en', 'неизвестная строка движка')).toBe('неизвестная строка движка');
+    expect(clipEnHudValue('ru', 'box', '40 см')).toBe('40 см');
+    expect(clipEnHudValue('ru', 'root', 'вперёд 50 см · вверх 40 см')).toBe('вперёд 50 см · вверх 40 см');
+    expect(clipEnHudValue('en', 'box', '40 см')).toBe('40 cm');
+    expect(clipEnHudValue('en', 'root', 'вперёд 50 см · вверх 40 см')).toBe('forward 50 cm · up 40 cm');
+    expect(clipEnHudValue('en', 'knee', '170°')).toBe('170°');
+  });
+
+  it('EN: шаблоны, KPI, HUD, фазы, пресеты, карточки и сводка переведены, RU-утечек в тексте нет', () => {
+    act(() => setLocale('en'));
+    const { container } = render(<BiomechanicsClipEditor anthropometry={{ heightCm: 178, bodyWeightKg: 80 }} />);
+    expect(screen.getByTestId('biomech-clip-editor').getAttribute('aria-label')).toBe('Biomechanics 3D clip editor');
+    expect(container.textContent).toContain('3D clip · clip editor');
+    expect(screen.getByTestId('clip-template-step_up').textContent).toBe('Step-up onto box');
+    expect(screen.getByTestId('clip-template-straight_punch').textContent).toBe('Straight right punch');
+    expect(container.textContent).toContain(
+      'The right foot steps onto the box, the body rises by extending the support leg with a trunk lean',
+    );
+    expect(screen.getByTestId('clip-kpi-duration').textContent).toBe('Duration: 3.2 s');
+    expect(screen.getByTestId('clip-kpi-box').textContent).toBe('Box: 40 cm');
+    expect(container.textContent).toContain('35 joints · 107 bundles');
+    expect(screen.getByTestId('biomech-clip-3d-fallback').textContent).toContain('3D scene unavailable (no WebGL)');
+
+    // HUD: подписи суставов/тумбы/таза и единицы EN.
+    expect(screen.getByTestId('clip-hud-elbow').textContent).toContain('Elbow');
+    expect(screen.getByTestId('clip-hud-torso').textContent).toContain('Torso');
+    expect(screen.getByTestId('clip-hud-knee').textContent).toContain('Knee (lead leg)');
+    expect(screen.getByTestId('clip-hud-box').textContent).toMatch(/Box.*40 cm/);
+    expect(screen.getByTestId('clip-hud-root').textContent).toContain('Pelvis');
+    expect(screen.getByTestId('clip-hud-root').textContent).toContain('forward 0 cm · up 0 cm');
+
+    // Фазы, пресеты, суставы, камера, транспорт.
+    expect(screen.getByTestId('clip-phase-btn-4').textContent).toBe('Top · stand on box');
+    expect(screen.getByTestId('clip-phase-status').textContent).toContain('Stand before box');
+    expect(screen.getByTestId('clip-preset-standard').textContent).toBe('Standard');
+    expect(screen.getByTestId('clip-preset-high_box').textContent).toBe('High box 60 cm');
+    expect(screen.getByTestId('clip-preset-slow_hold').textContent).toBe('Slow · pause');
+    expect(screen.getByTestId('clip-joint-btn-0').textContent).toBe('Elbow');
+    expect(screen.getByTestId('clip-joint-btn-2').textContent).toBe('Torso · lean');
+    expect(screen.getByTestId('clip-view-side').textContent).toBe('Side');
+    expect(screen.getByTestId('clip-view-front').textContent).toBe('Front');
+    expect(screen.getByTestId('clip-speed').textContent).toBe('Speed 0.5×');
+    expect(screen.getByTestId('clip-play').textContent).toBe('▶ Play');
+
+    // Карточки, геометрия, экспорт, сводка и дисклеймер.
+    expect(screen.getByTestId('clip-card-equipment').textContent).toContain('Box (equipment)');
+    expect(screen.getByTestId('clip-card-joints').textContent).toContain('Joint and angle');
+    expect(screen.getByTestId('clip-card-dynamics').textContent).toContain('Dynamics and trajectory');
+    expect(screen.getByTestId('clip-card-export').textContent).toContain('Export (local, offline)');
+    expect(screen.getByTestId('clip-export-png').textContent).toBe('🖼 PNG frame');
+    expect(screen.getByTestId('clip-export-json').textContent).toBe('📦 JSON project');
+    expect(screen.getByTestId('clip-export-msg').textContent).toContain('Video: canvas.captureStream');
+    expect(screen.getByTestId('clip-geometry-note').textContent).toContain('Model estimate: hip flexion');
+    expect(screen.getByTestId('clip-summary-path').textContent).toMatch(/^Pelvis path: [\d.]+ cm$/);
+    expect(screen.getByTestId('clip-summary-duration').textContent).toBe('Duration: 3.2 s');
+    expect(screen.getByTestId('clip-summary-ranges').textContent).toContain('Knee:');
+    expect(screen.getByTestId('clip-summary-ranges').textContent).toContain('Torso · lean:');
+    expect(screen.getByTestId('clip-model-note').textContent).toContain('Model illustrative animation');
+    expect(screen.getByTestId('clip-model-note').textContent).not.toContain('не медицинская');
+    expect(screen.getByTestId('biomech-clip-editor').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+
+    // Сообщения действий EN.
+    fireEvent.click(screen.getByTestId('clip-preset-high_box'));
+    expect(screen.getByTestId('clip-export-msg').textContent).toBe('Preset applied.');
+    fireEvent.click(screen.getByTestId('clip-reset-all'));
+    expect(screen.getByTestId('clip-export-msg').textContent).toBe('Clip reset to default parameters.');
+
+    // Шаблон «Straight right punch»: суставы/фазы/HUD из движка тоже EN.
+    fireEvent.click(screen.getByTestId('clip-template-straight_punch'));
+    expect(screen.getByTestId('clip-phase-btn-0').textContent).toBe('Stance/guard');
+    expect(screen.getByTestId('clip-joint-btn-2').textContent).toBe('Shoulder · adduction');
+    expect(screen.getByTestId('clip-hud-shoulder').textContent).toContain('Shoulder (strike)');
+    expect(screen.getByTestId('clip-summary-ranges').textContent).toContain('Torso · rotation:');
+    expect(screen.getByTestId('biomech-clip-editor').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+  });
+
+  it('clipEnWarning: все 6 шаблонов warnings из clip-edit.ts → EN без кириллицы (payload валидации — RU), RU-ветка и неизвестное — fallback', () => {
+    const fixedHeight =
+      'Высота тумбы выше предела упрощённой 2-звенной модели: сгибание показано по предельному ориентиру (модельно).';
+    const fixedBox = 'Часть углов тумбы ограничена границами модели (minDeg…maxDeg).';
+    const jointMissing = 'Сустав ELBOW.flexion_extension не найден в клипе.';
+    const curveClamped = 'KNEE: часть кривой ограничена границами модели (minDeg…maxDeg).';
+    const pelvisMin =
+      'Перенос таза вперёд увеличен до 18.5 см: модельный минимум по длине стопы, чтобы стопа не входила в тумбу.';
+    const validation = 'Валидация: joints[0] KNEE: неизвестный сустав (нет в каталоге 35)';
+
+    for (const w of [fixedHeight, fixedBox, jointMissing, curveClamped, pelvisMin]) {
+      expect(clipEnWarning('ru', w)).toBe(w);
+      const en = clipEnWarning('en', w);
+      expect(en).not.toBe(w);
+      expect(en, `кириллица в EN warning: ${en}`).not.toMatch(/[А-Яа-яЁё]/);
+    }
+    expect(clipEnWarning('en', fixedHeight)).toContain('Box height is above the limit');
+    expect(clipEnWarning('en', fixedBox)).toBe('Some box angles are limited by the model bounds (minDeg…maxDeg).');
+    expect(clipEnWarning('en', jointMissing)).toBe('Joint ELBOW.flexion_extension was not found in the clip.');
+    expect(clipEnWarning('en', curveClamped)).toBe(
+      'KNEE: part of the curve is limited by the model bounds (minDeg…maxDeg).',
+    );
+    expect(clipEnWarning('en', pelvisMin)).toContain('Pelvis forward shift increased to 18.5 cm');
+
+    // Валидация: префикс EN, payload движка (RU) остаётся честно как есть; RU-ветка — байт-в-байт.
+    expect(clipEnWarning('en', validation)).toBe('Validation: joints[0] KNEE: неизвестный сустав (нет в каталоге 35)');
+    expect(clipEnWarning('ru', validation)).toBe(validation);
+    // Неизвестное → честный RU-fallback.
+    expect(clipEnWarning('en', 'неизвестное предупреждение движка')).toBe('неизвестное предупреждение движка');
+  });
+
+  it('EN warnings в UI: тумба 90 см → предупреждения переведены без кириллицы; live-возврат RU — прежние фразы', () => {
+    act(() => setLocale('en'));
+    const anthropometry = { heightCm: 178, bodyWeightKg: 80 };
+    const { container } = render(<BiomechanicsClipEditor anthropometry={anthropometry} />);
+    const slider = screen.getByTestId('clip-box-height') as HTMLInputElement;
+    fireEvent.change(slider, { target: { value: '90' } });
+
+    const base = defaultClipEdit('step_up');
+    const expected = resolveClip(
+      clampClipEdit({ ...base, equipment: { ...base.equipment, heightCm: 90 } }),
+      anthropometry,
+    );
+    expect(expected.warnings.length).toBeGreaterThan(0);
+    const warningsEl = screen.getByTestId('clip-warnings');
+    const warnText = warningsEl.textContent ?? '';
+    expect(warnText).not.toMatch(/[А-Яа-яЁё]/);
+    expect(warnText).toContain('Box height is above the limit');
+    for (const w of expected.warnings) {
+      expect(warnText).toContain(clipEnWarning('en', w));
+    }
+
+    // Live-переключение на RU: предупреждения возвращаются байт-в-байт как в движке.
+    act(() => setLocale('ru'));
+    const ruText = screen.getByTestId('clip-warnings').textContent ?? '';
+    expect(ruText).toContain('Высота тумбы выше предела');
+    for (const w of expected.warnings) expect(ruText).toContain(w);
+    expect(container.querySelector('[data-testid="clip-warnings"]')).toBeTruthy();
+  });
+
+  it('RU по умолчанию и live-переключение RU↔EN возвращает подписи (шаблон/HUD/фаза/пресет)', () => {
+    const { container } = render(<BiomechanicsClipEditor />);
+    expect(screen.getByTestId('clip-template-step_up').textContent).toBe('Зашагивание на тумбу');
+    expect(screen.getByTestId('clip-hud-knee').textContent).toContain('Колено (вед. нога)');
+    expect(screen.getByTestId('clip-phase-btn-4').textContent).toBe('Верхняя точка · стойка на тумбе');
+    expect(screen.getByTestId('clip-preset-high_box').textContent).toBe('Высокая тумба 60 см');
+    expect(screen.getByTestId('clip-export-msg').textContent).toContain('Видео: canvas.captureStream');
+
+    act(() => setLocale('en'));
+    expect(screen.getByTestId('clip-template-step_up').textContent).toBe('Step-up onto box');
+    expect(screen.getByTestId('clip-hud-knee').textContent).toContain('Knee (lead leg)');
+    expect(screen.getByTestId('clip-phase-btn-4').textContent).toBe('Top · stand on box');
+    expect(screen.getByTestId('clip-preset-high_box').textContent).toBe('High box 60 cm');
+    expect(container.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+
+    act(() => setLocale('ru'));
+    expect(screen.getByTestId('clip-template-step_up').textContent).toBe('Зашагивание на тумбу');
+    expect(screen.getByTestId('clip-hud-knee').textContent).toContain('Колено (вед. нога)');
+    expect(screen.getByTestId('clip-phase-btn-4').textContent).toBe('Верхняя точка · стойка на тумбе');
+    expect(screen.getByTestId('clip-preset-high_box').textContent).toBe('Высокая тумба 60 см');
+  });
+
+  it('drawClipOverlay: locale=en рисует EN-дисклеймер/единицы; state без locale — прежний RU', () => {
+    const calls: string[] = [];
+    const fakeCtx = {
+      save: () => calls.push('save'),
+      restore: () => calls.push('restore'),
+      fillRect: () => {},
+      fillText: (text: string) => calls.push(`text:${text}`),
+      drawImage: () => {},
+    } as unknown as CanvasRenderingContext2D;
+    drawClipOverlay(fakeCtx, 1280, 720, {
+      titleRu: clipEn('en', 'Зашагивание на тумбу'),
+      phaseLabel: clipEn('en', 'Верхняя точка · стойка на тумбе'),
+      phasePct: 75,
+      timeSec: 2.4,
+      durationSec: 3.2,
+      rows: [
+        { labelRu: clipEn('en', 'Колено (вед. нога)'), valueRu: '170°' },
+        { labelRu: clipEn('en', 'Тумба'), valueRu: clipEnHudValue('en', 'box', '60 см') },
+      ],
+      locale: 'en',
+    });
+    expect(calls).toContain('text:Step-up onto box');
+    expect(calls.some((c) => c.includes('75% · Top · stand on box'))).toBe(true);
+    expect(calls.some((c) => c.includes('2.4 / 3.2 s'))).toBe(true);
+    expect(calls.some((c) => c.includes('BodyBuildHealth · 3D biomechanics · model estimate, not a diagnosis'))).toBe(
+      true,
+    );
+    expect(calls.some((c) => c.includes('Knee (lead leg): 170°'))).toBe(true);
+    expect(calls.some((c) => c.includes('Box: 60 cm'))).toBe(true);
+    expect(calls.join('\n')).not.toMatch(/[А-Яа-яЁё]/);
+
+    // Без locale state (как в старых вызовах) — прежний RU-вывод.
+    calls.length = 0;
+    drawClipOverlay(fakeCtx, 1280, 720, {
+      titleRu: 'Зашагивание на тумбу',
+      phaseLabel: 'Верхняя точка',
+      phasePct: 75,
+      timeSec: 2.4,
+      durationSec: 3.2,
+      rows: [{ labelRu: 'Колено (вед. нога)', valueRu: '170°' }],
+    });
+    expect(calls.some((c) => c.includes('2.4 / 3.2 с'))).toBe(true);
+    expect(calls.some((c) => c.includes('3D-биомеханика'))).toBe(true);
+    expect(calls.some((c) => c.includes('Колено (вед. нога): 170°'))).toBe(true);
   });
 });

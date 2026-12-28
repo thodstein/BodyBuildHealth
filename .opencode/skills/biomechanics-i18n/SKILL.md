@@ -16,7 +16,7 @@ description: 'Локализация модуля биомеханики BodyBui
 - «Склонение числительных», «1 повторение / 2 повторения / 5 повторений», «как форматировать числа/углы/единицы».
 - «Локализация экспорта/PDF/CSV подписей», «EN-тесты/словарь», «`aria-label` и `<html lang>`».
 
-## Текущее состояние (as is, 2026-12-25; обновлено итерацией 13 — 28.12.2026)
+## Текущее состояние (as is, 2026-12-25; обновлено итерациями 13–15 — 28.12.2026)
 
 - **Инфраструктура locale** — `src/data/interactions-labels.ts`: `Locale` (`'ru' | 'en'`), ключ
   `localStorage` `he_locale_v1`, RU по умолчанию; `setLocale()` сохраняет локаль, синхронизирует
@@ -37,9 +37,10 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
     `JOINT_RU/SIDE_RU/QUICK_NUDGES`; статические подсказки-абзацы, подписи/aria слайдеров 26 параметров, пресеты,
     `result.summaryRu/noteRu` и `e.labelRu`/`thresholdRu` из движка — RU-only), `BiomechanicsMediaLibrary` (поиск/фильтры/
     типы/избранное/сравнение/пустые состояния, `MB/KB/s`; названия упражнений — данные). RU по умолчанию байт-в-байт прежний; тест
-    `biomechanics-i18n.test.tsx` (9: полнота словаря ≥100 ключей/непустой EN/≠RU/без кириллицы, `biomechT`/`useBiomechT`,
+    `biomechanics-i18n.test.tsx` (13: полнота словаря ≥100 ключей/непустой EN/≠RU/без кириллицы, `biomechT`/`useBiomechT`,
     живое переключение `setLocale(«en») → «ru»` на MotionSim/MediaLibrary/LabHub, вкл. вкладку «Пучки» без RU-утечек
     role/region/mode). Честно: это частичный EN — см. список RU-only ниже.
+  - **EN остатка панелей (итерация 15, `L(ru, en)` с явным EN, общий словарь 399 не менялся):** `BiomechanicsVideoStage.tsx` + `BiomechanicsVideoOverlay.ts` (`computeOverlayAngles(..., locale)`/`drawPoseOverlay`, `OVERLAY_WAITING_TEXT_EN/HINT_EN`) и `BiomechanicsVideoPanel.tsx` (locale в Live VBT/burn-in canvas); `BiomechanicsPosesPanel.tsx` (82 `L`) + UI-словарь `biomechanics-poses-en.ts` (63 записи; экспорт JSON/CSV — RU); `BiomechanicsClipEditor.tsx` (81 `L`) + `biomechanics-clip-en.ts` (45 ключей, `clipEnHudValue`; canvas-overlay локаль); `BiomechanicsArmliftingPanel.tsx` (85 `L`) + `BiomechanicsArmPanelShared.tsx`; `Biomechanics3DView.tsx`, `BiomechanicsFullBody3D.tsx`, `BiomechanicsTalkToFit3D.tsx` (`talkToFitMatchNote(entry, locale)`); `BiomechanicsAnatomyPanel.tsx` (HQ-строки `open-anatomy-map` и `BUNDLE_COVERAGE_TEXT` остаются RU; live-режим в EN полностью латиница; кнопка HQ — «HQ-анатомия · 147 структур»). Остаётся RU: движковые `verdict`/`noteRu`/`message`/`cue`/`nameRu`, экспорт «Поз» JSON/CSV, HQ-подписи `open-anatomy-map`, внешние ARM-строки Armlifting, глубокие легаси-блоки MotionSim/LabHub.
   - **EN CV-студии (итерация 14, `BiomechanicsVideoPanel.tsx`):** словарь 263 → 399 ключей (+136); переведены шапка/тулбар/демо/статусы, 6 табов инспектора, Оценка/Дефекты/Метрики/3D Split-Screen/What-If/Данные, таймлайн, Live VBT, dual Side+Front, экспорт-кнопки, ручная правка, карточка `biomech-cv-full-body` (`н/д` → `n/a`), дисклеймер; `useBiomechT()` с `L`/`locale` в зависимостях; RU по умолчанию байт-в-байт. Остаётся RU: движковые `verdict`/`warnings`/`noteRu`/defect `message`/`cue`/`nameRu`, `BiomechanicsVideoStage`/`Overlay`/`3DView` и прочие панели. Тесты: `biomechanics-video-studio.test.tsx` 25 → 27 (+2: EN-оболочка/результат + возврат RU; движковые строки RU).
   - `src/data/biomechanics/exercises.json`: у всех 32 упражнений есть `name_ru` и `name_en`
     (32/32; `name_en?` в `ExerciseBiomechanicsConfig`, `types.ts`). UI при этом использует только `name_ru`.
@@ -138,7 +139,7 @@ strength-sport-i18n.ts` (`SS_EN_DICT`), `support-diary-i18n.ts`: ключ — р
   отображение — `toLocaleDateString('ru-RU' | 'en-US')`. Не используй `open`/`relative` без локали.
 - **Детерминизм:** не читай `localStorage`/локаль внутри чистых функций движка без явного параметра locale;
   форматирование и словарь — в UI/адаптере или в отдельном `*-en` модуле. `scoring.ts`/`safe-zone.ts`/`whatif.ts`
-  возвращают RU-строки — чтобы не ломать 460 существующих тестов (23 файла), добавляй EN-словарь/форматтер поверх
+  возвращают RU-строки — чтобы не ломать 547 существующих тестов (28 файлов), добавляй EN-словарь/форматтер поверх
   или локализуй через `pick(locale, ruStr, enStr)` в UI-слое.
 
 ## Доступность и контраст
@@ -180,13 +181,12 @@ npx prettier --check <изменённые файлы>
 git diff --check
 ```
 
-- UI-тесты биомеханики (12 файлов / 194 тест): `src/ui/screens/TrainingScreen_parts/__tests__/`
-  `biomechanics-i18n.test.tsx` (9), `biomechanics-lab-hub.test.tsx` (21), `biomechanics-motion-sim.test.tsx` (33),
-  `biomechanics-clip-editor.test.tsx` (8), `biomechanics-media-library.test.tsx` (8),
-  `biomechanics-video-studio.test.tsx` (27), `biomechanics-video-whatif.test.tsx` (9),
-  `biomechanics-poses-panel.test.tsx` (46), `biomechanics-open-anatomy.test.tsx` (15),
-  `biomechanics-talktofit.test.tsx` (7), `biomechanics-talktofit-player.test.tsx` (7),
-  `video-lab-hub.test.tsx` (4). История: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460
-  (движок 11/266 + UI 12/194).
+- UI-тесты биомеханики (14 файлов / 232 теста): `src/ui/screens/TrainingScreen_parts/__tests__/`
+  `biomechanics-3dview-en.test.tsx` (4), `biomechanics-clip-editor.test.tsx` (14), `biomechanics-i18n.test.tsx` (13), `biomechanics-lab-hub.test.tsx` (21),
+  `biomechanics-live-anatomy.test.tsx` (10), `biomechanics-media-library.test.tsx` (8), `biomechanics-motion-sim.test.tsx` (35),
+  `biomechanics-open-anatomy.test.tsx` (16), `biomechanics-poses-panel.test.tsx` (50), `biomechanics-talktofit.test.tsx` (9),
+  `biomechanics-talktofit-player.test.tsx` (7), `biomechanics-video-studio.test.tsx` (32), `biomechanics-video-whatif.test.tsx` (9),
+  `video-lab-hub.test.tsx` (4). История: 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547
+  (движок 14/315 + UI 14/232).
 - Визуальный QA: 390×844 и 1440×900, RU и EN, light/dark/amoled — overflow/консоль/контраст.
 - Не коммить и не пушь без явной просьбы; не трогай чужие WIP-файлы и не переводи чужие экраны вне задачи.

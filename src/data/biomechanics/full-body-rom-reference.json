@@ -1,0 +1,1145 @@
+{
+  "schemaVersion": 1,
+  "note": "Справочные ориентиры ROM из опубликованных выборок (не норматив, не диагноз; методики/выборки различаются).",
+  "disclaimerRu": "Справочные ориентиры диапазонов движений (ROM) из опубликованных исследований — не норматив, не диагноз и не порог скоринга; выборки и методики различаются.",
+  "disclaimerEn": "Reference range-of-motion (ROM) values from published studies — not a norm, diagnosis or scoring threshold; samples and methods differ.",
+  "sources": {
+    "moromizato2016": {
+      "authors": "Moromizato K., Kimura R., Fukase H., Yamaguchi K., Ishida H.",
+      "year": 2016,
+      "title": "Whole-body patterns of the range of joint motion in young adults: masculine type and feminine type",
+      "journal": "J Physiol Anthropol 35:23",
+      "doi": "10.1186/s40101-016-0112-8",
+      "pmid": "27716348",
+      "pmcid": "PMC5045662",
+      "sample": "78 healthy young adults (42 M / 36 F), Japan",
+      "mode": "PASSIVE",
+      "note": "Table 1; mean±SD; 31 passive ROM measurements."
+    },
+    "indian2024": {
+      "authors": "Mohamed Ibrahim B. K., Baba P. U. F., Singh V., et al. (ISSH normative data project)",
+      "year": 2024,
+      "title": "The Normal Active Range of Motion of the Index, Middle, Ring, and Little Fingers in a Sample of Indian Population",
+      "journal": "Indian J Plast Surg",
+      "doi": "10.1055/s-0044-1788593",
+      "pmid": "39345665",
+      "pmcid": "PMC11436331",
+      "sample": "n=195, mean age 32.1; 390 hands measured across four centres",
+      "mode": "ACTIVE",
+      "note": "Table 2; extension includes hyperextension."
+    },
+    "vanloon2026": {
+      "authors": "van Loon D. F. R., van Es E. M., Siemensma M. F., Eygendaal D., Stockmans F., Veeger D. H. E. J., Colaris J. W.",
+      "year": 2026,
+      "title": "Can Personalized 3D Kinematic Modeling Predict Loss of Pronation and Supination in Diaphyseal Forearm Malunions? A Clinical Validation Study",
+      "journal": "Clin Orthop Relat Res",
+      "doi": "10.1097/CORR.0000000000003945",
+      "pmid": "42102859",
+      "pmcid": "PMC13532738",
+      "sample": "contralateral (unaffected) arm, 45 patients with unilateral diaphyseal forearm malunion (mean age 16 ± 6 years)",
+      "mode": "UNSPECIFIED",
+      "note": "Table 1; not a population norm."
+    },
+    "matsuki2010": {
+      "authors": "Matsuki K., Matsuki K. O., Mu S., Sasho T., Nakagawa K., Ochiai N., Takahashi K., Banks S. A.",
+      "year": 2010,
+      "title": "In vivo 3D kinematics of normal forearms: analysis of dynamic forearm rotation",
+      "journal": "Clin Biomech (Bristol, Avon)",
+      "doi": "10.1016/j.clinbiomech.2010.07.006",
+      "pmid": "20696507",
+      "sample": "5 healthy males, 10 forearms",
+      "mode": "UNSPECIFIED",
+      "note": "Abstract: total forearm rotation arc 157°; used only in comparison notes."
+    },
+    "fan2019": {
+      "authors": "Fan S., Cepek J., Symonette C., Ross D., Chinchalkar S., Grant A.",
+      "year": 2019,
+      "title": "Variation of Grip Strength and Wrist Range of Motion with Forearm Rotation in Healthy Young Volunteers Aged 23 to 30",
+      "journal": "J Wrist Surg",
+      "doi": "10.1055/s-0038-1676134",
+      "pmid": "31413492",
+      "pmcid": "PMC6692155",
+      "sample": "30 healthy volunteers aged 23–30 y",
+      "mode": "ACTIVE",
+      "note": "Goniometer; depends on forearm rotation and sex."
+    },
+    "cureus2022": {
+      "authors": "Sampath A., Kulkarni A., G Revadi, Patel M., Rathinam B. A.",
+      "year": 2022,
+      "title": "Assessment of the Effect of Smartphone Usage on the Range of Motion and Fatigability of the Joints and Muscles of the Thumb Among Users: A Cross-Sectional Study in Central India",
+      "journal": "Cureus",
+      "doi": "10.7759/cureus.23199",
+      "pmid": "35449648",
+      "pmcid": "PMC9012540",
+      "sample": "N=137, median age 20, Central India",
+      "mode": "MIXED",
+      "note": "Table 4; median (IQR) active/passive, right/left hands."
+    },
+    "white2018": {
+      "authors": "White J., Coppola L., Skomurski A., Mitchell-Rekrut E.",
+      "year": 2018,
+      "title": "Influence of age and gender on normative passive range of motion values of the carpometacarpal joint of the thumb",
+      "journal": "J Hand Ther",
+      "doi": "10.1016/j.jht.2017.02.011",
+      "pmid": "28478845",
+      "sample": "n=96 healthy adults 20–65+ y",
+      "mode": "PASSIVE",
+      "note": "Universal goniometer; used only for comparison notes."
+    },
+    "troke2001": {
+      "authors": "Troke M., Moore A. P., Maillardet F. J., Hough A., Cheek E.",
+      "year": 2001,
+      "title": "A new, comprehensive normative database of lumbar spine ranges of motion",
+      "journal": "Clin Rehabil 15:579–586",
+      "doi": "10.1191/026921501678310171",
+      "pmid": "11518438",
+      "sample": "n=405 asymptomatic adults 16–90 y (196 F / 209 M)",
+      "mode": "UNSPECIFIED",
+      "note": "Age-related ranges from abstract; CA6000 Spine Motion Analyzer."
+    },
+    "nakanishi2024": {
+      "authors": "Nakanishi S., Watanabe K., Ouchi K., Hakozaki M., Oi N., Konno S.",
+      "year": 2024,
+      "title": "Reference values of lumbar spine range of motion by sex and age based on the assessment of supine trunk lateral bending—A preliminary study",
+      "journal": "Fukushima J Med Sci",
+      "doi": "10.5387/fms.2023-24",
+      "pmid": "38123298",
+      "pmcid": "PMC10867432",
+      "sample": "82 volunteers without low back pain, 16–89 y; supine trunk lateral bending, radiographs",
+      "mode": "UNSPECIFIED",
+      "note": "Table 3; segmental lateral flexion T12–S1."
+    },
+    "jpts2024": {
+      "authors": "Ichikawa K., Otsuka T., Abduh H. A. M., Kuruma H.",
+      "year": 2024,
+      "title": "Assessing validity of thoracic spine rotation range of motion measurement methods: comparison of magnetic resonance imaging and clinical measurements",
+      "journal": "J Phys Ther Sci",
+      "doi": "10.1589/jpts.36.95",
+      "pmid": "38434995",
+      "pmcid": "PMC10904216",
+      "sample": "26 healthy participants",
+      "mode": "ACTIVE",
+      "note": "Table 1; MRI + clinical tests (electronic goniometer)."
+    },
+    "burgos2021": {
+      "authors": "Burgos J., Barrios C., Mariscal G., Lorente A., Lorente R.",
+      "year": 2021,
+      "title": "Non-uniform Segmental Range of Motion of the Thoracic Spine During Maximal Inspiration and Exhalation in Healthy Subjects",
+      "journal": "Front Med",
+      "doi": "10.3389/fmed.2021.699357",
+      "pmid": "34527680",
+      "pmcid": "PMC8435595",
+      "sample": "n=40 healthy 21–60 y",
+      "mode": "UNSPECIFIED",
+      "note": "Table 3; respiratory kyphosis ROM only (not voluntary flexion/extension); used in notes."
+    },
+    "wolan2025": {
+      "authors": "Wolan-Nieroda A., Grzybowska A., Maciejczak A., Kiper P., Federico S., Guzik A.",
+      "year": 2025,
+      "title": "Use of the Zebris Ultrasonic Three-Dimensional Motion Analysis System to Evaluate Range of Motion of the Cervical Spine in 61 Healthy Adults",
+      "journal": "Med Sci Monit",
+      "doi": "10.12659/MSM.948203",
+      "pmid": "40415283",
+      "pmcid": "PMC12124152",
+      "sample": "n=61 healthy adults",
+      "mode": "ACTIVE",
+      "note": "Table 2; Zebris 3D ultrasound motion analysis."
+    },
+    "farooq2016": {
+      "authors": "Farooq M. N., Mohseni Bandpei M. A., Ali M., Khan G. A.",
+      "year": 2016,
+      "title": "Reliability of the universal goniometer for assessing active cervical range of motion in asymptomatic healthy persons",
+      "journal": "Pak J Med Sci",
+      "doi": "10.12669/pjms.322.8747",
+      "pmid": "27182261",
+      "pmcid": "PMC4859044",
+      "sample": "n=19",
+      "mode": "ACTIVE",
+      "note": "Table 2; universal goniometer; used in notes."
+    },
+    "perez2020": {
+      "authors": "Pérez-Fernández T., Armijo-Olivo S., Liébana S., de la Torre Ortíz P. J., Fernández-Carnero J., Raya R., Martín-Pintado-Zugasti A.",
+      "year": 2020,
+      "title": "A novel use of inertial sensors to measure the craniocervical flexion range of motion associated to the craniocervical flexion test: an observational study",
+      "journal": "J Neuroeng Rehabil",
+      "doi": "10.1186/s12984-020-00784-1",
+      "pmid": "33213452",
+      "pmcid": "PMC7678052",
+      "sample": "adults able to perform CCFT; forehead inertial sensor",
+      "mode": "ACTIVE",
+      "note": "Table 1; craniocervical flexion test (CCFT), inertial sensors."
+    },
+    "clinradiol2002": {
+      "authors": "Roche C. J., King S. J., Dangerfield P. H., Carty H. M.",
+      "year": 2002,
+      "title": "The atlanto-axial joint: physiological range of rotation on MRI and CT",
+      "journal": "Clin Radiol",
+      "doi": "10.1053/crad.2001.0703",
+      "pmid": "11977941",
+      "sample": "28 healthy volunteers",
+      "mode": "ACTIVE",
+      "note": "MRI at maximal head rotation; ranges are sample min–max."
+    },
+    "ozkan2024": {
+      "authors": "Özkan M., Canli U., Alwhaibi R., Ustaömer K., Karaçam A., Orhan B. E., Bohn L., Sivrikaya K., Sönmeyenmakas A., Gonzalez P. P.",
+      "year": 2024,
+      "title": "Predicting functional movement capacity in adults: the effect of range of motion and isometric strength",
+      "journal": "BMC Sports Sci Med Rehabil",
+      "doi": "10.1186/s13102-024-00935-0",
+      "pmid": "38956714",
+      "pmcid": "PMC11221079",
+      "sample": "n=120 adults (mean age 34.6 ± 11.8 y)",
+      "mode": "UNSPECIFIED",
+      "note": "Table 2; shoulder adduction; active/passive not specified."
+    },
+    "muaidi2017": {
+      "authors": "Muaidi Q. I.",
+      "year": 2017,
+      "title": "Does gender make a difference in knee rotation proprioception and range of motion in healthy subjects?",
+      "journal": "J Back Musculoskelet Rehabil",
+      "doi": "10.3233/BMR-169613",
+      "pmid": "28800303",
+      "sample": "n=30 healthy (15 F / 15 M)",
+      "mode": "MIXED",
+      "note": "KRKD device; active and passive knee rotation."
+    },
+    "goto2009": {
+      "authors": "Goto A., Moritomo H., Itohara T., Watanabe T., Sugamoto K.",
+      "year": 2009,
+      "title": "Three-dimensional in vivo kinematics of the subtalar joint during dorsi-plantarflexion and inversion-eversion",
+      "journal": "Foot Ankle Int",
+      "doi": "10.3113/FAI-2009-0432",
+      "pmid": "19439144",
+      "sample": "n=4 healthy females",
+      "mode": "UNSPECIFIED",
+      "note": "MRI kinematics; rotation around the calcaneal axis."
+    }
+  },
+  "references": [
+    {
+      "jointId": "SHOULDER",
+      "dofId": "flexion_extension",
+      "sourceIds": ["moromizato2016"],
+      "noteRu": "Пассивная ROM, молодые взрослые (n=78); mean±SD.",
+      "noteEn": "Passive ROM in young adults (n=78); mean±SD.",
+      "directions": [
+        {
+          "id": "flexion",
+          "labelRu": "Сгибание",
+          "labelEn": "Flexion",
+          "valueDeg": 176.4,
+          "sdDeg": 5.6,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        },
+        {
+          "id": "extension",
+          "labelRu": "Разгибание",
+          "labelEn": "Extension",
+          "valueDeg": 66.5,
+          "sdDeg": 6.2,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        }
+      ]
+    },
+    {
+      "jointId": "SHOULDER",
+      "dofId": "abduction_adduction",
+      "sourceIds": ["moromizato2016", "ozkan2024"],
+      "noteRu": "Отведение — Moromizato 2016 (пассивная); приведение — Özkan 2024 (активная/пассивная не уточнена; n=120).",
+      "noteEn": "Abduction — Moromizato 2016 (passive); adduction — Özkan 2024 (active/passive not specified; n=120).",
+      "directions": [
+        {
+          "id": "abduction",
+          "labelRu": "Отведение",
+          "labelEn": "Abduction",
+          "valueDeg": 179.7,
+          "sdDeg": 1.0,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        },
+        {
+          "id": "adduction",
+          "labelRu": "Приведение",
+          "labelEn": "Adduction",
+          "valueDeg": 25.01,
+          "sdDeg": 14.18,
+          "mode": "UNSPECIFIED",
+          "sourceId": "ozkan2024",
+          "noteRu": "Активная/пассивная в источнике не уточнена; n=120.",
+          "noteEn": "Active/passive not specified in the source; n=120."
+        }
+      ]
+    },
+    {
+      "jointId": "SHOULDER",
+      "dofId": "internal_external_rotation",
+      "sourceIds": ["moromizato2016"],
+      "noteRu": "Наружная и внутренняя ротация, пассивная (n=78); mean±SD.",
+      "noteEn": "External and internal rotation, passive (n=78); mean±SD.",
+      "directions": [
+        {
+          "id": "external_rotation",
+          "labelRu": "Наружная ротация",
+          "labelEn": "External rotation",
+          "valueDeg": 92.9,
+          "sdDeg": 9.3,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        },
+        {
+          "id": "internal_rotation",
+          "labelRu": "Внутренняя ротация",
+          "labelEn": "Internal rotation",
+          "valueDeg": 62.5,
+          "sdDeg": 11.0,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        }
+      ]
+    },
+    {
+      "jointId": "SHOULDER",
+      "dofId": "horizontal_adduction",
+      "sourceIds": ["moromizato2016"],
+      "noteRu": "Горизонтальное сгибание/разгибание, пассивная (n=78); mean±SD.",
+      "noteEn": "Horizontal flexion/extension, passive (n=78); mean±SD.",
+      "directions": [
+        {
+          "id": "horizontal_flexion",
+          "labelRu": "Горизонтальное сгибание",
+          "labelEn": "Horizontal flexion",
+          "valueDeg": 133.6,
+          "sdDeg": 9.4,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        },
+        {
+          "id": "horizontal_extension",
+          "labelRu": "Горизонтальное разгибание",
+          "labelEn": "Horizontal extension",
+          "valueDeg": 56.1,
+          "sdDeg": 8.6,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        }
+      ]
+    },
+    {
+      "jointId": "ELBOW",
+      "dofId": "flexion_extension",
+      "sourceIds": ["moromizato2016"],
+      "noteRu": "Разгибание 4.3° ± 5.4 — как измерено в источнике (не дефицит).",
+      "noteEn": "Extension 4.3° ± 5.4 as measured in the source (not a deficit).",
+      "directions": [
+        {
+          "id": "flexion",
+          "labelRu": "Сгибание",
+          "labelEn": "Flexion",
+          "valueDeg": 142.6,
+          "sdDeg": 4.9,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        },
+        {
+          "id": "extension",
+          "labelRu": "Разгибание",
+          "labelEn": "Extension",
+          "valueDeg": 4.3,
+          "sdDeg": 5.4,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        }
+      ]
+    },
+    {
+      "jointId": "PROXIMAL_RADIOULNAR",
+      "dofId": "pronation_supination",
+      "sourceIds": ["vanloon2026"],
+      "noteRu": "Контрлатеральная (непоражённая) сторона у пациентов с мальюнией предплечья (n=45; средний возраст 16 ± 6 лет) — не популяционная норма; Matsuki 2010 (5 здоровых мужчин, 10 предплечий): общая дуга ротации 157°.",
+      "noteEn": "Contralateral (unaffected) side in patients with forearm malunion (n=45; mean age 16 ± 6 years) — not a population norm; Matsuki 2010 (5 healthy men, 10 forearms): total rotation arc 157°.",
+      "directions": [
+        {
+          "id": "supination",
+          "labelRu": "Супинация",
+          "labelEn": "Supination",
+          "valueDeg": 88,
+          "sdDeg": 5,
+          "mode": "UNSPECIFIED",
+          "sourceId": "vanloon2026",
+          "noteRu": "Контрлатеральная (непоражённая) сторона при мальюнии предплечья — не популяционная норма; Matsuki 2010: общая дуга ротации 157°.",
+          "noteEn": "Contralateral (unaffected) side in forearm malunion — not a population norm; Matsuki 2010: total rotation arc 157°."
+        },
+        {
+          "id": "pronation",
+          "labelRu": "Пронация",
+          "labelEn": "Pronation",
+          "valueDeg": 76,
+          "sdDeg": 8,
+          "mode": "UNSPECIFIED",
+          "sourceId": "vanloon2026",
+          "noteRu": "Контрлатеральная (непоражённая) сторона при мальюнии предплечья — не популяционная норма; Matsuki 2010: общая дуга ротации 157°.",
+          "noteEn": "Contralateral (unaffected) side in forearm malunion — not a population norm; Matsuki 2010: total rotation arc 157°."
+        }
+      ]
+    },
+    {
+      "jointId": "DISTAL_RADIOULNAR",
+      "dofId": "pronation_supination_synergy",
+      "sourceIds": ["vanloon2026"],
+      "noteRu": "Синергия проксимального и дистального лучелоктевых суставов; те же значения, что PROXIMAL_RADIOULNAR (контрлатеральная сторона при мальюнии предплечья — не популяционная норма).",
+      "noteEn": "Synergy of the proximal and distal radioulnar joints; same values as PROXIMAL_RADIOULNAR (contralateral side in forearm malunion — not a population norm).",
+      "directions": [
+        {
+          "id": "supination",
+          "labelRu": "Супинация",
+          "labelEn": "Supination",
+          "valueDeg": 88,
+          "sdDeg": 5,
+          "mode": "UNSPECIFIED",
+          "sourceId": "vanloon2026",
+          "noteRu": "Синергия проксимального и дистального лучелоктевых суставов; те же значения, что PROXIMAL_RADIOULNAR.",
+          "noteEn": "Synergy of the proximal and distal radioulnar joints; same values as PROXIMAL_RADIOULNAR."
+        },
+        {
+          "id": "pronation",
+          "labelRu": "Пронация",
+          "labelEn": "Pronation",
+          "valueDeg": 76,
+          "sdDeg": 8,
+          "mode": "UNSPECIFIED",
+          "sourceId": "vanloon2026",
+          "noteRu": "Синергия проксимального и дистального лучелоктевых суставов; те же значения, что PROXIMAL_RADIOULNAR.",
+          "noteEn": "Synergy of the proximal and distal radioulnar joints; same values as PROXIMAL_RADIOULNAR."
+        }
+      ]
+    },
+    {
+      "jointId": "WRIST",
+      "dofId": "flexion_extension",
+      "sourceIds": ["moromizato2016"],
+      "noteRu": "Пассивная ROM, молодые взрослые (n=78); mean±SD.",
+      "noteEn": "Passive ROM in young adults (n=78); mean±SD.",
+      "directions": [
+        {
+          "id": "flexion",
+          "labelRu": "Сгибание",
+          "labelEn": "Flexion",
+          "valueDeg": 88.2,
+          "sdDeg": 10.8,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        },
+        {
+          "id": "extension",
+          "labelRu": "Разгибание",
+          "labelEn": "Extension",
+          "valueDeg": 81.1,
+          "sdDeg": 9.1,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        }
+      ]
+    },
+    {
+      "jointId": "WRIST",
+      "dofId": "radial_ulnar_deviation",
+      "sourceIds": ["fan2019"],
+      "noteRu": "Единой нормы в нейтральном положении нет — значения зависят от ротации предплечья и пола.",
+      "noteEn": "There is no single norm in the neutral position — values depend on forearm rotation and sex.",
+      "directions": [
+        {
+          "id": "radial_deviation",
+          "labelRu": "Лучевое отклонение",
+          "labelEn": "Radial deviation",
+          "degRangeDeg": [15.4, 24.6],
+          "mode": "ACTIVE",
+          "sourceId": "fan2019",
+          "noteRu": "Мужчины, гониометрия: супинация 15.4–16.3°, пронация 23.9–24.6°; зависит от ротации предплечья.",
+          "noteEn": "Men, goniometry: supination 15.4–16.3°, pronation 23.9–24.6°; depends on forearm rotation."
+        },
+        {
+          "id": "ulnar_deviation",
+          "labelRu": "Локтевое отклонение",
+          "labelEn": "Ulnar deviation",
+          "degRangeDeg": [33.2, 44.6],
+          "mode": "ACTIVE",
+          "sourceId": "fan2019",
+          "noteRu": "Женщины, недоминантная кисть: супинация 44.6°, пронация 33.2°; зависит от ротации предплечья.",
+          "noteEn": "Women, non-dominant hand: supination 44.6°, pronation 33.2°; depends on forearm rotation."
+        }
+      ]
+    },
+    {
+      "jointId": "FINGER_MCP",
+      "dofId": "flexion_extension",
+      "sourceIds": ["indian2024"],
+      "noteRu": "Указательный палец: MCP 86.0±9.2; средний 86.6±10.4, безымянный 84.2±8.6, мизинец 85.0±8.4; разгибание включает гиперэкстензию.",
+      "noteEn": "Index finger: MCP 86.0±9.2; middle 86.6±10.4, ring 84.2±8.6, little 85.0±8.4; extension includes hyperextension.",
+      "directions": [
+        {
+          "id": "flexion",
+          "labelRu": "Сгибание",
+          "labelEn": "Flexion",
+          "valueDeg": 86.0,
+          "sdDeg": 9.2,
+          "mode": "ACTIVE",
+          "sourceId": "indian2024",
+          "noteRu": "Указательный палец.",
+          "noteEn": "Index finger."
+        },
+        {
+          "id": "extension",
+          "labelRu": "Разгибание",
+          "labelEn": "Extension",
+          "valueDeg": 25.7,
+          "sdDeg": 6.8,
+          "mode": "ACTIVE",
+          "sourceId": "indian2024",
+          "noteRu": "Указательный палец; включает гиперэкстензию.",
+          "noteEn": "Index finger; includes hyperextension."
+        }
+      ]
+    },
+    {
+      "jointId": "FINGER_PIP",
+      "dofId": "flexion_extension",
+      "sourceIds": ["indian2024"],
+      "noteRu": "Указательный палец.",
+      "noteEn": "Index finger.",
+      "directions": [
+        {
+          "id": "flexion",
+          "labelRu": "Сгибание",
+          "labelEn": "Flexion",
+          "valueDeg": 97.2,
+          "sdDeg": 16.9,
+          "mode": "ACTIVE",
+          "sourceId": "indian2024",
+          "noteRu": "Указательный палец.",
+          "noteEn": "Index finger."
+        },
+        {
+          "id": "extension",
+          "labelRu": "Разгибание",
+          "labelEn": "Extension",
+          "valueDeg": 13.7,
+          "sdDeg": 7.8,
+          "mode": "ACTIVE",
+          "sourceId": "indian2024",
+          "noteRu": "Указательный палец.",
+          "noteEn": "Index finger."
+        }
+      ]
+    },
+    {
+      "jointId": "FINGER_DIP",
+      "dofId": "flexion_extension",
+      "sourceIds": ["indian2024"],
+      "noteRu": "Указательный палец.",
+      "noteEn": "Index finger.",
+      "directions": [
+        {
+          "id": "flexion",
+          "labelRu": "Сгибание",
+          "labelEn": "Flexion",
+          "valueDeg": 81.6,
+          "sdDeg": 13.9,
+          "mode": "ACTIVE",
+          "sourceId": "indian2024",
+          "noteRu": "Указательный палец.",
+          "noteEn": "Index finger."
+        },
+        {
+          "id": "extension",
+          "labelRu": "Разгибание",
+          "labelEn": "Extension",
+          "valueDeg": 6.0,
+          "sdDeg": 6.0,
+          "mode": "ACTIVE",
+          "sourceId": "indian2024",
+          "noteRu": "Указательный палец.",
+          "noteEn": "Index finger."
+        }
+      ]
+    },
+    {
+      "jointId": "THUMB_CMC",
+      "dofId": "flexion_extension",
+      "sourceIds": ["cureus2022"],
+      "noteRu": "Cureus 2022: медиана (IQR), правая кисть, активная и пассивная; White 2018 (n=96, пассивная): разгибание 19.5±5.7 — расхождение методов.",
+      "noteEn": "Cureus 2022: median (IQR), right hand, active and passive; White 2018 (n=96, passive): extension 19.5±5.7 — methods differ.",
+      "directions": [
+        {
+          "id": "flexion",
+          "labelRu": "Сгибание",
+          "labelEn": "Flexion",
+          "valueDeg": 17,
+          "iqrDeg": [14, 20],
+          "activeDeg": 17,
+          "passiveDeg": 19,
+          "mode": "MIXED",
+          "sourceId": "cureus2022",
+          "noteRu": "Медиана (IQR), правая кисть; пассивная 19 (16–22).",
+          "noteEn": "Median (IQR), right hand; passive 19 (16–22)."
+        },
+        {
+          "id": "extension",
+          "labelRu": "Разгибание",
+          "labelEn": "Extension",
+          "valueDeg": 45,
+          "iqrDeg": [35, 50],
+          "activeDeg": 45,
+          "passiveDeg": 49,
+          "mode": "MIXED",
+          "sourceId": "cureus2022",
+          "noteRu": "Медиана (IQR), правая кисть; пассивная 49 (42–57); White 2018 (n=96, пассивная): 19.5±5.7 — расхождение методов.",
+          "noteEn": "Median (IQR), right hand; passive 49 (42–57); White 2018 (n=96, passive): 19.5±5.7 — methods differ."
+        }
+      ]
+    },
+    {
+      "jointId": "THUMB_CMC",
+      "dofId": "abduction_adduction",
+      "sourceIds": ["cureus2022"],
+      "noteRu": "Противопоставление (opposition) и приведение — нет проверенных числовых OA-данных.",
+      "noteEn": "Opposition and adduction — no verified numeric OA data.",
+      "directions": [
+        {
+          "id": "abduction",
+          "labelRu": "Отведение",
+          "labelEn": "Abduction",
+          "valueDeg": 70,
+          "iqrDeg": [59, 75],
+          "activeDeg": 70,
+          "passiveDeg": 80,
+          "mode": "MIXED",
+          "sourceId": "cureus2022",
+          "noteRu": "Медиана (IQR), правая кисть; пассивная 80 (70–92); White 2018 (n=96, пассивная): 51.1±5.5 — расхождение.",
+          "noteEn": "Median (IQR), right hand; passive 80 (70–92); White 2018 (n=96, passive): 51.1±5.5 — discrepancy."
+        }
+      ]
+    },
+    {
+      "jointId": "THUMB_MCP",
+      "dofId": "flexion_extension",
+      "sourceIds": ["cureus2022"],
+      "noteRu": "Разгибание MCP — нет проверенных OA-данных.",
+      "noteEn": "MCP extension — no verified OA data.",
+      "directions": [
+        {
+          "id": "flexion",
+          "labelRu": "Сгибание",
+          "labelEn": "Flexion",
+          "valueDeg": 55,
+          "iqrDeg": [47, 65],
+          "activeDeg": 55,
+          "passiveDeg": 65,
+          "mode": "MIXED",
+          "sourceId": "cureus2022",
+          "noteRu": "Медиана (IQR), правая кисть; активная 55°, пассивная 65°.",
+          "noteEn": "Median (IQR), right hand; active 55°, passive 65°."
+        }
+      ]
+    },
+    {
+      "jointId": "THUMB_IP",
+      "dofId": "flexion_extension",
+      "sourceIds": ["cureus2022"],
+      "noteRu": "Cureus 2022: медиана (IQR), правая кисть, активная и пассивная.",
+      "noteEn": "Cureus 2022: median (IQR), right hand, active and passive.",
+      "directions": [
+        {
+          "id": "flexion",
+          "labelRu": "Сгибание",
+          "labelEn": "Flexion",
+          "valueDeg": 85,
+          "iqrDeg": [76, 90],
+          "activeDeg": 85,
+          "passiveDeg": 92,
+          "mode": "MIXED",
+          "sourceId": "cureus2022"
+        },
+        {
+          "id": "extension",
+          "labelRu": "Разгибание",
+          "labelEn": "Extension",
+          "valueDeg": 16,
+          "iqrDeg": [8, 28],
+          "activeDeg": 16,
+          "passiveDeg": 17,
+          "mode": "MIXED",
+          "sourceId": "cureus2022"
+        }
+      ]
+    },
+    {
+      "jointId": "LUMBAR_SPINE",
+      "dofId": "flexion_extension",
+      "sourceIds": ["moromizato2016", "troke2001"],
+      "noteRu": "Два источника: Moromizato 2016 (туловище, пассивная) и Troke 2001 (поясничный отдел, 16–90 лет, возрастной диапазон).",
+      "noteEn": "Two sources: Moromizato 2016 (trunk, passive) and Troke 2001 (lumbar spine, 16–90 years, age-related range).",
+      "directions": [
+        {
+          "id": "flexion_moromizato",
+          "labelRu": "Сгибание",
+          "labelEn": "Flexion",
+          "valueDeg": 35.3,
+          "sdDeg": 9.5,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016",
+          "noteRu": "Туловище (грудной+поясничный отдел), пассивная.",
+          "noteEn": "Trunk (thoracic + lumbar spine), passive."
+        },
+        {
+          "id": "flexion_troke",
+          "labelRu": "Сгибание",
+          "labelEn": "Flexion",
+          "degRangeDeg": [40, 72],
+          "mode": "UNSPECIFIED",
+          "sourceId": "troke2001",
+          "noteRu": "Поясничный отдел, 16–90 лет: 72° → 40° со снижением с возрастом.",
+          "noteEn": "Lumbar spine, 16–90 years: 72° → 40° decreasing with age."
+        },
+        {
+          "id": "extension_moromizato",
+          "labelRu": "Разгибание",
+          "labelEn": "Extension",
+          "valueDeg": 28.2,
+          "sdDeg": 8.7,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016",
+          "noteRu": "Туловище (грудной+поясничный отдел), пассивная.",
+          "noteEn": "Trunk (thoracic + lumbar spine), passive."
+        },
+        {
+          "id": "extension_troke",
+          "labelRu": "Разгибание",
+          "labelEn": "Extension",
+          "degRangeDeg": [6, 29],
+          "mode": "UNSPECIFIED",
+          "sourceId": "troke2001",
+          "noteRu": "Поясничный отдел: 29° → 6°.",
+          "noteEn": "Lumbar spine: 29° → 6°."
+        }
+      ]
+    },
+    {
+      "jointId": "LUMBAR_SPINE",
+      "dofId": "lateral_flexion",
+      "sourceIds": ["moromizato2016", "troke2001"],
+      "noteRu": "Moromizato 2016 — туловище, пассивная; Troke 2001 — поясничный отдел, в каждую сторону, 16–90 лет.",
+      "noteEn": "Moromizato 2016 — trunk, passive; Troke 2001 — lumbar spine, each side, 16–90 years.",
+      "directions": [
+        {
+          "id": "lateral_moromizato",
+          "labelRu": "Боковой наклон",
+          "labelEn": "Lateral flexion",
+          "valueDeg": 23.2,
+          "sdDeg": 4.6,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016",
+          "noteRu": "Туловище, наклон в сторону.",
+          "noteEn": "Trunk, lateral bending."
+        },
+        {
+          "id": "lateral_troke",
+          "labelRu": "Боковой наклон",
+          "labelEn": "Lateral flexion",
+          "degRangeDeg": [15, 29],
+          "mode": "UNSPECIFIED",
+          "sourceId": "troke2001",
+          "noteRu": "Поясничный отдел, в каждую сторону: 29° → 15°.",
+          "noteEn": "Lumbar spine, each side: 29° → 15°."
+        }
+      ]
+    },
+    {
+      "jointId": "LUMBAR_SPINE",
+      "dofId": "axial_rotation",
+      "sourceIds": ["moromizato2016", "troke2001"],
+      "noteRu": "Moromizato 2016 — суммарная ротация туловища, пассивная; Troke 2001 — поясничный отдел, ~7° в каждую сторону без возрастного снижения.",
+      "noteEn": "Moromizato 2016 — total trunk rotation, passive; Troke 2001 — lumbar spine, ~7° each side with no age-related decline.",
+      "directions": [
+        {
+          "id": "rotation_moromizato",
+          "labelRu": "Осевая ротация",
+          "labelEn": "Axial rotation",
+          "valueDeg": 48.3,
+          "sdDeg": 10.8,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016",
+          "noteRu": "Туловище, суммарная ротация.",
+          "noteEn": "Trunk, total rotation."
+        },
+        {
+          "id": "rotation_troke",
+          "labelRu": "Осевая ротация",
+          "labelEn": "Axial rotation",
+          "valueDeg": 7,
+          "mode": "UNSPECIFIED",
+          "sourceId": "troke2001",
+          "noteRu": "~7° в каждую сторону (суммарно ~14°), без возрастного снижения.",
+          "noteEn": "~7° each side (total ~14°), no age-related decline."
+        }
+      ]
+    },
+    {
+      "jointId": "LUMBAR_L4_L5",
+      "dofId": "lateral_flexion",
+      "sourceIds": ["nakanishi2024"],
+      "noteRu": "Nakanishi 2024: боковое сгибание туловища лёжа на спине, рентгенография (82 добровольца без боли в спине, 16–89 лет); сегментарные значения: T12–L1 2.2±0.9, L1–L2 3.0±1.0, L2–L3 3.7±1.3, L3–L4 3.8±1.8, L4–L5 2.7±1.2, L5–S1 0.7±0.2; T12–S1 суммарно 16.7±5.7.",
+      "noteEn": "Nakanishi 2024: supine trunk lateral bending, radiographs (82 volunteers without low back pain, 16–89 years); segmental values: T12–L1 2.2±0.9, L1–L2 3.0±1.0, L2–L3 3.7±1.3, L3–L4 3.8±1.8, L4–L5 2.7±1.2, L5–S1 0.7±0.2; T12–S1 total 16.7±5.7.",
+      "directions": [
+        {
+          "id": "lateral_nakanishi",
+          "labelRu": "Боковое сгибание (сегментарное)",
+          "labelEn": "Segmental lateral flexion",
+          "valueDeg": 2.7,
+          "sdDeg": 1.2,
+          "mode": "UNSPECIFIED",
+          "sourceId": "nakanishi2024",
+          "noteRu": "L4–L5; боковое сгибание туловища лёжа на спине (рентгенография), mean±SD.",
+          "noteEn": "L4–L5; supine trunk lateral bending (radiographs), mean±SD."
+        }
+      ]
+    },
+    {
+      "jointId": "THORACIC_SPINE",
+      "dofId": "axial_rotation",
+      "sourceIds": ["jpts2024"],
+      "noteRu": "Произвольное сгибание/разгибание и отдельный боковой наклон грудного отдела — нет проверенных OA-норм; Burgos 2021 даёт только дыхательную кифозную ROM 15.9±4.6° (n=40) — не произвольное движение.",
+      "noteEn": "Voluntary flexion/extension and separate lateral flexion of the thoracic spine — no verified OA norms; Burgos 2021 reports only respiratory kyphotic ROM 15.9±4.6° (n=40) — not a voluntary movement.",
+      "directions": [
+        {
+          "id": "rotation_right_jpts",
+          "labelRu": "Ротация вправо",
+          "labelEn": "Right rotation",
+          "valueDeg": 29.91,
+          "sdDeg": 6.57,
+          "mode": "ACTIVE",
+          "sourceId": "jpts2024",
+          "noteRu": "МРТ при ротации; клинические тесты (n=26): lumbar-locked 35.40±7.81°, seated 42.13±12.05°, half-kneeling 50.83±11.85°.",
+          "noteEn": "MRI during rotation; clinical tests (n=26): lumbar-locked 35.40±7.81°, seated 42.13±12.05°, half-kneeling 50.83±11.85°."
+        }
+      ]
+    },
+    {
+      "jointId": "CERVICAL_SPINE",
+      "dofId": "flexion_extension",
+      "sourceIds": ["wolan2025"],
+      "noteRu": "Методики расходятся почти в 1.5–2×: гониометрия (Farooq 2016, n=19, активная): сгибание 45.9±9.05°, разгибание 47.16±7.38°, лат. наклон R 34.74±6.83°/L 34.79±6.40°, ротация R 64.63±5.17°/L 65.79±4.04° — здесь выбраны данные Zebris 3D (Wolan-Nieroda 2025, n=61), не смешивать методики.",
+      "noteEn": "Methods differ almost 1.5–2×: goniometry (Farooq 2016, n=19, active): flexion 45.9±9.05°, extension 47.16±7.38°, lateral flexion R 34.74±6.83°/L 34.79±6.40°, rotation R 64.63±5.17°/L 65.79±4.04° — here Zebris 3D data are used (Wolan-Nieroda 2025, n=61); do not mix methods.",
+      "directions": [
+        {
+          "id": "flexion",
+          "labelRu": "Сгибание",
+          "labelEn": "Flexion",
+          "valueDeg": 61.68,
+          "sdDeg": 10.77,
+          "mode": "ACTIVE",
+          "sourceId": "wolan2025"
+        },
+        {
+          "id": "extension",
+          "labelRu": "Разгибание",
+          "labelEn": "Extension",
+          "valueDeg": 71.71,
+          "sdDeg": 11.72,
+          "mode": "ACTIVE",
+          "sourceId": "wolan2025"
+        }
+      ]
+    },
+    {
+      "jointId": "CERVICAL_SPINE",
+      "dofId": "lateral_flexion",
+      "sourceIds": ["wolan2025"],
+      "noteRu": "Zebris 3D, активная (n=61); гониометрия Farooq 2016 даёт ~34.7–34.8° — не смешивать методики.",
+      "noteEn": "Zebris 3D, active (n=61); Farooq 2016 goniometry gives ~34.7–34.8° — do not mix methods.",
+      "directions": [
+        {
+          "id": "left",
+          "labelRu": "Боковой наклон влево",
+          "labelEn": "Lateral flexion left",
+          "valueDeg": 44.52,
+          "sdDeg": 7.5,
+          "mode": "ACTIVE",
+          "sourceId": "wolan2025"
+        },
+        {
+          "id": "right",
+          "labelRu": "Боковой наклон вправо",
+          "labelEn": "Lateral flexion right",
+          "valueDeg": 45.16,
+          "sdDeg": 9.85,
+          "mode": "ACTIVE",
+          "sourceId": "wolan2025"
+        }
+      ]
+    },
+    {
+      "jointId": "CERVICAL_SPINE",
+      "dofId": "axial_rotation",
+      "sourceIds": ["wolan2025"],
+      "noteRu": "Zebris 3D, активная (n=61).",
+      "noteEn": "Zebris 3D, active (n=61).",
+      "directions": [
+        {
+          "id": "left",
+          "labelRu": "Ротация влево",
+          "labelEn": "Axial rotation left",
+          "valueDeg": 76.84,
+          "sdDeg": 7.67,
+          "mode": "ACTIVE",
+          "sourceId": "wolan2025"
+        },
+        {
+          "id": "right",
+          "labelRu": "Ротация вправо",
+          "labelEn": "Axial rotation right",
+          "valueDeg": 71.35,
+          "sdDeg": 10.34,
+          "mode": "ACTIVE",
+          "sourceId": "wolan2025"
+        }
+      ]
+    },
+    {
+      "jointId": "CRANIO_CERVICAL",
+      "dofId": "flexion_extension",
+      "sourceIds": ["perez2020"],
+      "noteRu": "Только сгибание (CCFT); разгибание и латеральный наклон — нет проверенных OA-норм.",
+      "noteEn": "Flexion only (CCFT); extension and lateral flexion — no verified OA norms.",
+      "directions": [
+        {
+          "id": "flexion",
+          "labelRu": "Сгибание",
+          "labelEn": "Flexion",
+          "valueDeg": 13.4,
+          "sdDeg": 4.2,
+          "mode": "ACTIVE",
+          "sourceId": "perez2020",
+          "noteRu": "Craniocervical flexion test (CCFT, полный ROM, инерциальные сенсоры); второй замер 14.5±4.1°; разгибание/латеральный наклон — нет данных.",
+          "noteEn": "Craniocervical flexion test (CCFT, full ROM, inertial sensors); second measurement 14.5±4.1°; extension/lateral flexion — no data."
+        }
+      ]
+    },
+    {
+      "jointId": "ATLANTO_AXIAL",
+      "dofId": "axial_rotation",
+      "sourceIds": ["clinradiol2002"],
+      "noteRu": "Суммарная ротация 45–88.5° (mean 69.25); диапазоны — min–max выборки.",
+      "noteEn": "Total rotation 45–88.5° (mean 69.25); ranges are sample min–max.",
+      "directions": [
+        {
+          "id": "rotation_right",
+          "labelRu": "Ротация вправо",
+          "labelEn": "Right rotation",
+          "valueDeg": 32.4,
+          "degRangeDeg": [20, 48.5],
+          "mode": "ACTIVE",
+          "sourceId": "clinradiol2002",
+          "noteRu": "МРТ при максимальной ротации головы, n=28.",
+          "noteEn": "MRI at maximal head rotation, n=28."
+        },
+        {
+          "id": "rotation_left",
+          "labelRu": "Ротация влево",
+          "labelEn": "Left rotation",
+          "valueDeg": 34.2,
+          "degRangeDeg": [13, 52.75],
+          "mode": "ACTIVE",
+          "sourceId": "clinradiol2002",
+          "noteRu": "МРТ при максимальной ротации головы, n=28.",
+          "noteEn": "MRI at maximal head rotation, n=28."
+        }
+      ]
+    },
+    {
+      "jointId": "HIP",
+      "dofId": "flexion_extension",
+      "sourceIds": ["moromizato2016"],
+      "noteRu": "Пассивная ROM, молодые взрослые (n=78); mean±SD.",
+      "noteEn": "Passive ROM in young adults (n=78); mean±SD.",
+      "directions": [
+        {
+          "id": "flexion",
+          "labelRu": "Сгибание",
+          "labelEn": "Flexion",
+          "valueDeg": 128.4,
+          "sdDeg": 6.7,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        },
+        {
+          "id": "extension",
+          "labelRu": "Разгибание",
+          "labelEn": "Extension",
+          "valueDeg": 17.0,
+          "sdDeg": 3.9,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        }
+      ]
+    },
+    {
+      "jointId": "HIP",
+      "dofId": "abduction_adduction",
+      "sourceIds": ["moromizato2016"],
+      "noteRu": "Пассивная ROM, молодые взрослые (n=78); mean±SD.",
+      "noteEn": "Passive ROM in young adults (n=78); mean±SD.",
+      "directions": [
+        {
+          "id": "abduction",
+          "labelRu": "Отведение",
+          "labelEn": "Abduction",
+          "valueDeg": 33.0,
+          "sdDeg": 4.8,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        },
+        {
+          "id": "adduction",
+          "labelRu": "Приведение",
+          "labelEn": "Adduction",
+          "valueDeg": 13.8,
+          "sdDeg": 6.3,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        }
+      ]
+    },
+    {
+      "jointId": "HIP",
+      "dofId": "internal_external_rotation",
+      "sourceIds": ["moromizato2016"],
+      "noteRu": "Пассивная ROM, молодые взрослые (n=78); mean±SD.",
+      "noteEn": "Passive ROM in young adults (n=78); mean±SD.",
+      "directions": [
+        {
+          "id": "external_rotation",
+          "labelRu": "Наружная ротация",
+          "labelEn": "External rotation",
+          "valueDeg": 43.9,
+          "sdDeg": 8.4,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        },
+        {
+          "id": "internal_rotation",
+          "labelRu": "Внутренняя ротация",
+          "labelEn": "Internal rotation",
+          "valueDeg": 42.1,
+          "sdDeg": 9.6,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        }
+      ]
+    },
+    {
+      "jointId": "KNEE",
+      "dofId": "flexion_extension",
+      "sourceIds": ["moromizato2016"],
+      "noteRu": "Пассивная ROM, молодые взрослые (n=78); mean±SD.",
+      "noteEn": "Passive ROM in young adults (n=78); mean±SD.",
+      "directions": [
+        {
+          "id": "flexion",
+          "labelRu": "Сгибание",
+          "labelEn": "Flexion",
+          "valueDeg": 147.9,
+          "sdDeg": 5.9,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        },
+        {
+          "id": "extension",
+          "labelRu": "Разгибание",
+          "labelEn": "Extension",
+          "valueDeg": 3.5,
+          "sdDeg": 4.8,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        }
+      ]
+    },
+    {
+      "jointId": "KNEE",
+      "dofId": "internal_external_rotation_small",
+      "sourceIds": ["muaidi2017"],
+      "noteRu": "Прибор KRKD (n=30, 15 Ж / 15 М) — не стандартная гониометрия; классических норм «малой» ротации колена в OA не найдено.",
+      "noteEn": "KRKD device (n=30, 15 F / 15 M) — not standard goniometry; no classic normative values for small knee rotation were found in OA.",
+      "directions": [
+        {
+          "id": "internal_rotation",
+          "labelRu": "Внутренняя ротация",
+          "labelEn": "Internal rotation",
+          "degRangeDeg": [32.8, 41.29],
+          "mode": "ACTIVE",
+          "sourceId": "muaidi2017",
+          "noteRu": "Прибор KRKD, активная: мужчины 32.80±3.64°, женщины 41.29±7.46°; пассивная: мужчины 37.94±5.22°, женщины 53.43±11.67°; это не классическая «малая» ротация колена — приборные значения.",
+          "noteEn": "KRKD device, active: men 32.80±3.64°, women 41.29±7.46°; passive: men 37.94±5.22°, women 53.43±11.67°; this is not classic small knee rotation — device values."
+        },
+        {
+          "id": "external_rotation",
+          "labelRu": "Наружная ротация",
+          "labelEn": "External rotation",
+          "degRangeDeg": [39.16, 49.71],
+          "mode": "ACTIVE",
+          "sourceId": "muaidi2017",
+          "noteRu": "Прибор KRKD, активная: мужчины 39.16±5.46°, женщины 49.71±11.37°; пассивная: мужчины 48.89±7.09°, женщины 62.29±13.74°.",
+          "noteEn": "KRKD device, active: men 39.16±5.46°, women 49.71±11.37°; passive: men 48.89±7.09°, women 62.29±13.74°."
+        }
+      ]
+    },
+    {
+      "jointId": "ANKLE",
+      "dofId": "dorsiflexion_plantarflexion",
+      "sourceIds": ["moromizato2016"],
+      "noteRu": "Пассивная ROM, молодые взрослые (n=78); mean±SD.",
+      "noteEn": "Passive ROM in young adults (n=78); mean±SD.",
+      "directions": [
+        {
+          "id": "dorsiflexion",
+          "labelRu": "Тыльное сгибание",
+          "labelEn": "Dorsiflexion",
+          "valueDeg": 23.0,
+          "sdDeg": 6.5,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        },
+        {
+          "id": "plantarflexion",
+          "labelRu": "Подошвенное сгибание",
+          "labelEn": "Plantarflexion",
+          "valueDeg": 51.9,
+          "sdDeg": 6.6,
+          "mode": "PASSIVE",
+          "sourceId": "moromizato2016"
+        }
+      ]
+    },
+    {
+      "jointId": "SUBTALAR",
+      "dofId": "inversion_eversion",
+      "sourceIds": ["goto2009"],
+      "noteRu": "Кинематика сустава по данным МРТ, не клиническая норма ROM.",
+      "noteEn": "Joint kinematics from MRI, not a clinical ROM norm.",
+      "directions": [
+        {
+          "id": "inversion_eversion",
+          "labelRu": "Инверсия/эверсия",
+          "labelEn": "Inversion/eversion",
+          "valueDeg": 20,
+          "sdDeg": 2,
+          "mode": "UNSPECIFIED",
+          "sourceId": "goto2009",
+          "noteRu": "МРТ-кинематика по оси пяточной кости, n=4, здоровые женщины; 20±2° (в dorsi-plantarflexion 16±3°) — кинематика сустава, не клиническая норма ROM.",
+          "noteEn": "MRI kinematics about the calcaneal axis, n=4 healthy women; 20±2° (dorsi-plantarflexion 16±3°) — joint kinematics, not a clinical ROM norm."
+        }
+      ]
+    }
+  ]
+}

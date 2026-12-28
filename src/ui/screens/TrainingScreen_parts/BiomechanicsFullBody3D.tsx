@@ -30,6 +30,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { heatmapColor } from '../../../engines/biomechanics/muscles';
 import type { FullBodyFrame, FullBodyMuscleFrame } from '../../../engines/biomechanics/full-body';
 import rigManifest from '../../../data/biomechanics/anatomy-rig-manifest.json';
+import { useBiomechT } from './BiomechanicsI18n';
 
 export type FullBodyViewMode = 'oblique' | 'side' | 'front';
 
@@ -757,6 +758,7 @@ function visibleInHierarchy(object: THREE.Object3D): boolean {
 }
 
 export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (props) => {
+  const { L } = useBiomechT();
   const stageRef = useRef<HTMLDivElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef<SceneController | null>(null);
@@ -1666,7 +1668,10 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
       data-testid="motion-3d-stage"
       data-model-ready={modelReady ? 'true' : 'false'}
       role="img"
-      aria-label="3D-анатомия полного тела: риггированный скелет и 107 мышечных пучков, поза по фазе движения, линии тяги PULL и центр масс; модельная оценка, не медицинская диагностика"
+      aria-label={L(
+        '3D-анатомия полного тела: риггированный скелет и 107 мышечных пучков, поза по фазе движения, линии тяги PULL и центр масс; модельная оценка, не медицинская диагностика',
+        'Full-body 3D anatomy: rigged skeleton and 107 muscle bundles, pose by movement phase, PULL pull lines and center of mass; model estimate, not a medical diagnosis',
+      )}
     >
       <div ref={mountRef} className="bm-3d-mount" />
       <div className="bm-3d-vignette" aria-hidden="true" />
@@ -1675,14 +1680,19 @@ export const BiomechanicsFullBody3D: React.FC<BiomechanicsFullBody3DProps> = (pr
       ))}
       <div className="bm-3d-badge" aria-hidden="true">
         <span className="bm-3d-badge-dot" />
-        {props.badgeText ?? '3D-анатомия · WebGL2 PBR · 35 костей / 107 пучков'}
+        {props.badgeText ??
+          L('3D-анатомия · WebGL2 PBR · 35 костей / 107 пучков', '3D anatomy · WebGL2 PBR · 35 bones / 107 bundles')}
       </div>
       <div className="bm-3d-hint" aria-hidden="true">
-        {props.hintText ?? 'Клик по мышце — выбрать пучок · перетаскивание — орбита · колесо — масштаб'}
+        {props.hintText ??
+          L(
+            'Клик по мышце — выбрать пучок · перетаскивание — орбита · колесо — масштаб',
+            'Click a muscle to select a bundle · drag to orbit · wheel to zoom',
+          )}
       </div>
       {!modelReady && (
         <div className="bm-3d-loading" data-testid="motion-3d-loading">
-          Загрузка 3D-анатомии…
+          {L('Загрузка 3D-анатомии…', 'Loading 3D anatomy…')}
         </div>
       )}
       {props.showLabels && (

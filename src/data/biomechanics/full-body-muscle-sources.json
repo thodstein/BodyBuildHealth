@@ -1,0 +1,3016 @@
+{
+  "schemaVersion": 1,
+  "note": "Справочный honest-реестр проверенных мышечных параметров для 73 proposed-пучков full-body-muscles.json. Движок активации/мощности его пока НЕ использует: это только справочник данных с provenance. Каждое значение хранит sourceId и (где применимо) muscleName; значения разных моделей/источников не смешиваются и не усредняются — расхождения остаются отдельными значениями и отмечаются в notes. OpenSim .osim распарсены как XML без OpenSim runtime; моментные плечи в .osim числами не хранятся (вычисляются runtime по геометрии), поэтому MOMENT_ARM_MM есть только из статей (Zhang 2024, Synek 2019, Lee 2015). Единицы (поле unit дублирует metric): PCSA_CM2 — cm2, FMAX_N — N, OPTIMAL_FIBER_LENGTH_M и FASCICLE_LENGTH_M — m, PENNATION_RAD — rad, MOMENT_ARM_MM — mm, VOLUME_CM3 — cm3; конверсии (mm→m, mm2→cm2, cm→m, deg→rad) указаны в note значения. Если pennation_angle_at_optimal в .osim равен 0, значение PENNATION_RAD не сохранялось (в реестре только положительные значения). NOT_FOUND означает: в проверенных источниках (5 .osim моделей, DSEM, 8 статей) нет проверяемых числовых данных — это не утверждение об отсутствии данных в литературе.",
+  "sources": {
+    "opensim_rajagopal2023": {
+      "label": "OpenSim RajagopalLaiUhlrich2023 full-body model (opensim-org/opensim-models)",
+      "url": "https://raw.githubusercontent.com/opensim-org/opensim-models/master/Models/Rajagopal/RajagopalLaiUhlrich2023.osim",
+      "model": "RajagopalLaiUhlrich2023.osim — 80 Millard2012EquilibriumMuscle elements (40 right-side + 40 mirrored left); parsed as XML without OpenSim runtime",
+      "sample": "Generic model; Fmax/fiber length/pennation are model parameters, not in-vivo measurements",
+      "licenseNote": "opensim-org/opensim-models has no standalone LICENSE file at repo root (README only); cite model + repo URL and check OpenSim license terms before redistribution",
+      "note": "Primary model for hip/thigh/leg muscles. Rajagopal2016.osim has identical max_isometric_force for the same elements but slightly different optimal fiber lengths; Rajagopal2023 used."
+    },
+    "opensim_hamner2010": {
+      "label": "OpenSim FullBodyModel_Hamner2010_v2_0 (Thelen2003Muscle, opensim-org/opensim-models)",
+      "url": "https://raw.githubusercontent.com/opensim-org/opensim-models/master/Models/Hamner/FullBodyModel_Hamner2010_v2_0.osim",
+      "model": "FullBodyModel_Hamner2010_v2_0.osim — 92 named Thelen2003Muscle elements (46 per side; one extra default template element ignored)",
+      "sample": "Generic model parameters",
+      "licenseNote": "opensim-org/opensim-models has no standalone LICENSE file at repo root (README only); cite model + repo URL and check OpenSim license terms before redistribution",
+      "note": "Used only for muscles absent from Rajagopal2023: pectineus (pect_r), quadratus femoris (quad_fem_r), gemelli lumped (gem_r), plantaris (peri_r), fibularis tertius (per_tert_r), external/internal oblique (extobl_r/intobl_r). gait2392_millard2012muscle.osim has the same values for these elements."
+    },
+    "opensim_mobl_arms": {
+      "label": "MoBL-ARMS Upper Limb Model (csu-hmc/OpenSimPredictiveModeling; Thelen2003/Schutte1993/Delp1990 muscles)",
+      "url": "https://raw.githubusercontent.com/csu-hmc/OpenSimPredictiveModeling/master/MiscOpenSimModels/MoBL-ARMS_Dynamic/MoBL_ARMS_Upper_Limb_Model_OpenSim.osim",
+      "model": "MoBL_ARMS_Upper_Limb_Model_OpenSim.osim — 50 named muscle elements (53 muscle blocks parsed; 3 default template elements ignored)",
+      "sample": "Generic upper-limb model",
+      "licenseNote": "csu-hmc/OpenSimPredictiveModeling — license not verified in this pass; cite repo URL before redistribution",
+      "note": "Primary model for shoulder/upper-limb/forearm/hand muscles (per-finger compartments FDS/FDP/EDC stored separately, not summed). wrist.osim values are NOT mixed in (conflicts noted per bundle)."
+    },
+    "opensim_wrist": {
+      "label": "OpenSim WristModel wrist.osim (Schutte1993Muscle_Deprecated)",
+      "url": "https://raw.githubusercontent.com/opensim-org/opensim-models/master/Models/WristModel/wrist.osim",
+      "model": "wrist.osim — 25 muscle blocks (Schutte1993Muscle_Deprecated; includes ECU_pre-surgery and ECU_post-surgery)",
+      "sample": "Generic wrist model",
+      "licenseNote": "opensim-org/opensim-models has no standalone LICENSE file at repo root (README only); cite model + repo URL and check OpenSim license terms before redistribution",
+      "note": "NOT a value source — listed for conflict transparency only; its Fmax for wrist/finger muscles is 1.6–8× lower than MoBL-ARMS and is never mixed into values."
+    },
+    "opensim_gait2392": {
+      "label": "OpenSim gait2392_millard2012muscle.osim (Millard2012EquilibriumMuscle)",
+      "url": "https://raw.githubusercontent.com/opensim-org/opensim-models/master/Models/Gait2392_Simbody/gait2392_millard2012muscle.osim",
+      "model": "gait2392_millard2012muscle.osim — 92 Millard2012EquilibriumMuscle elements (46 per side)",
+      "sample": "Generic lower-extremity + trunk model",
+      "licenseNote": "opensim-org/opensim-models has no standalone LICENSE file at repo root (README only); cite model + repo URL and check OpenSim license terms before redistribution",
+      "note": "NOT a value source — compared against Hamner2010/Rajagopal2023 for conflict notes (same as Hamner2010 for Hamner-sourced elements; lower than Rajagopal2023 for proximal hip/leg muscles)."
+    },
+    "dsem": {
+      "label": "OpenSim-DSEM generic upper-extremity model — TDSEM_AddMuscles.m (Delft Shoulder and Elbow Model source files)",
+      "url": "https://raw.githubusercontent.com/jorandevet/OpenSim-DSEM/master/TDSEM_AddMuscles.m",
+      "model": "TDSEM_AddMuscles.m — 140 muscle elements in 28 groups; MuscleParams = [PCSA mass optlen tenlen penangle]; Smax = 100 N/cm2",
+      "sample": "Generic model built from DSEM source files (Breteler 1999 / Nikooyan 2011); not subject-specific",
+      "licenseNote": "Apache-2.0 (LICENSE in jorandevet/OpenSim-DSEM)",
+      "note": "PCSA = sum of PCSA of muscle elements in a group (cm2); group optimal lengths are per-element ranges and are not stored as a single value. DSEM also has rhomboid (lumped 4.34), trapezius and deltoid groups — rhomboid lumped is not split across bundles; trapezius/deltoid are existing (not proposed) bundles and are not stored."
+    },
+    "charles2019": {
+      "label": "Charles, Suntaxi & Anderst (2019) PLoS ONE — in vivo lower limb muscle architecture obtained using DTI",
+      "doi": "10.1371/journal.pone.0223531",
+      "pmid": "31613899",
+      "pmcid": "PMC6793854",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6793854/",
+      "sample": "n=10 healthy adults (5 male, 5 female), mean age 27.3±3.95 y; in-vivo DTI",
+      "note": "Table 3: PCSA converted mm2→cm2 (÷100); optimal fiber length converted mm→m (÷1000); mean±SD stored as value/sd."
+    },
+    "zhang2024": {
+      "label": "Zhang et al. (2024) J Anat — three-dimensional architecture and moment arms of human rotator cuff muscles in vivo",
+      "doi": "10.1111/joa.14050",
+      "pmid": "38690607",
+      "pmcid": "PMC11259750",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11259750/",
+      "sample": "In-vivo MRI/DTI; Table 2: n=20 for supraspinatus/subscapularis, n=16 for infraspinatus/teres minor",
+      "note": "Table 2 mean±SD; fascicle length mm→m, pennation deg→rad (original degrees in note), moment arms in mm, muscle volume cm3."
+    },
+    "ruggiero2016": {
+      "label": "Ruggiero, Cless & Infantolino (2016) PLoS ONE — upper and lower limb muscle architecture of a 104 year-old cadaver",
+      "doi": "10.1371/journal.pone.0162963",
+      "pmid": "28033339",
+      "pmcid": "PMC5199092",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5199092/",
+      "sample": "n=1 (single 104-year-old cadaver) — not generalizable",
+      "note": "Tables 2–3; optimal fiber length converted cm→m; PCSA cm2 as reported."
+    },
+    "goislard2018": {
+      "label": "Goislard de Monsabert et al. (2018) Ann Biomed Eng — importance of consistent datasets in musculoskeletal modelling (hand and wrist)",
+      "doi": "10.1007/s10439-017-1936-z",
+      "pmid": "28971327",
+      "pmcid": "PMC5754461",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5754461/",
+      "sample": "n=1 cadaveric wrist (Table 6 morphological parameters measured after fixation)",
+      "note": "Table 6 PCSA cm2 only; source fibre length is not optimal fiber length and is not stored."
+    },
+    "synek2019": {
+      "label": "Synek et al. (2019) PeerJ — musculoskeletal models of a human and bonobo finger: parameter identification and comparison to in vitro experiments",
+      "doi": "10.7717/peerj.7470",
+      "pmid": "31413932",
+      "pmcid": "PMC6690335",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6690335/",
+      "sample": "Human finger model; PCSA from Chao et al. (1989); moment arms human model averaged over 4 postures",
+      "note": "Table 1 PCSA cm2 per finger (Chao 1989); Table 3 average moment arms mm (FDP/FDS) in the human model."
+    },
+    "roos2020": {
+      "label": "Roos et al. (2020) PLoS ONE — neck musculoskeletal model generation through anthropometric scaling",
+      "doi": "10.1371/journal.pone.0219954",
+      "pmid": "31990914",
+      "pmcid": "PMC6986765",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6986765/",
+      "sample": "Optimized male and female generic neck models (model outputs, not in-vivo force measurements)",
+      "note": "Table 4 max isometric forces (N) of optimized male/female models."
+    },
+    "delapaz2023": {
+      "label": "De La Paz et al. (2023) J Anat — architecture of head and neck soft tissues and associated entheses (New Zealand and Thai individuals)",
+      "doi": "10.1111/joa.13853",
+      "pmid": "36882366",
+      "pmcid": "PMC10273350",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10273350/",
+      "sample": "n=10 per group (New Zealand male/female, Thai male/female); cadaveric",
+      "note": "Table 1 muscle PCSA (cm2, mean±SD) only; fascicle length, muscle volume and enthesis areas are not stored."
+    },
+    "lee2015": {
+      "label": "Lee et al. (2015) PLoS ONE — finger muscle attachments for an OpenSim upper-extremity model",
+      "doi": "10.1371/journal.pone.0121712",
+      "pmid": "25853869",
+      "pmcid": "PMC4390324",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4390324/",
+      "sample": "Index-finger OpenSim model derived from experimentally measured muscle attachments (Table 3); per-finger, index only",
+      "note": "Table 3 mean moment arms mm, flexion (+)/extension (−); absolute magnitudes stored; per-finger (index), not all four fingers."
+    }
+  },
+  "bundles": [
+    {
+      "bundleId": "sternocleidomastoid",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 221.58,
+          "unit": "N",
+          "sourceId": "roos2020",
+          "muscleName": "stern_mast",
+          "note": "Roos 2020 Table 4, optimized male neck model (model output, не измерение); sternal compartment"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 88.4,
+          "unit": "N",
+          "sourceId": "roos2020",
+          "muscleName": "stern_mast",
+          "note": "Roos 2020 Table 4, optimized female neck model (model output, не измерение); sternal compartment"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 123.3,
+          "unit": "N",
+          "sourceId": "roos2020",
+          "muscleName": "cleid_mast",
+          "note": "Roos 2020 Table 4, optimized male neck model (model output, не измерение); clavicular compartment, отдельно не суммирован"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 44.5,
+          "unit": "N",
+          "sourceId": "roos2020",
+          "muscleName": "cleid_mast",
+          "note": "Roos 2020 Table 4, optimized female neck model (model output, не измерение); clavicular compartment, отдельно не суммирован"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 1.2,
+          "unit": "cm2",
+          "sourceId": "delapaz2023",
+          "muscleName": "Sternocleidomastoid",
+          "sd": 0.1,
+          "note": "De La Paz 2023 Table 1, New Zealand male, n=10, mean±SD"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 1.3,
+          "unit": "cm2",
+          "sourceId": "delapaz2023",
+          "muscleName": "Sternocleidomastoid",
+          "sd": 0.5,
+          "note": "De La Paz 2023 Table 1, New Zealand female, n=10, mean±SD"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 2.1,
+          "unit": "cm2",
+          "sourceId": "delapaz2023",
+          "muscleName": "Sternocleidomastoid",
+          "sd": 0.6,
+          "note": "De La Paz 2023 Table 1, Thailand male, n=10, mean±SD"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 0.9,
+          "unit": "cm2",
+          "sourceId": "delapaz2023",
+          "muscleName": "Sternocleidomastoid",
+          "sd": 0.1,
+          "note": "De La Paz 2023 Table 1, Thailand female, n=10, mean±SD"
+        }
+      ],
+      "notes": "Roos 2020 даёт Fmax оптимизированных male/female моделей (stern_mast + cleid_mast компартменты раздельно, не суммированы). De La Paz 2023 — анатомическая PCSA 4 популяций (n=10/группа). Источники не усреднялись."
+    },
+    {
+      "bundleId": "scalenes",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 74.07,
+          "unit": "N",
+          "sourceId": "roos2020",
+          "muscleName": "scalenus_ant",
+          "note": "Roos 2020 Table 4, optimized male neck model"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 65.2,
+          "unit": "N",
+          "sourceId": "roos2020",
+          "muscleName": "scalenus_ant",
+          "note": "Roos 2020 Table 4, optimized female neck model"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 77.77,
+          "unit": "N",
+          "sourceId": "roos2020",
+          "muscleName": "scalenus_med",
+          "note": "Roos 2020 Table 4, optimized male neck model"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 60.2,
+          "unit": "N",
+          "sourceId": "roos2020",
+          "muscleName": "scalenus_med",
+          "note": "Roos 2020 Table 4, optimized female neck model"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 43.47,
+          "unit": "N",
+          "sourceId": "roos2020",
+          "muscleName": "scalenus_post",
+          "note": "Roos 2020 Table 4, optimized male neck model"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 37.3,
+          "unit": "N",
+          "sourceId": "roos2020",
+          "muscleName": "scalenus_post",
+          "note": "Roos 2020 Table 4, optimized female neck model"
+        }
+      ],
+      "notes": "Пучок объединяет переднюю/среднюю/заднюю лестничные мышцы; Roos 2020 даёт отдельные Fmax по компартментам (male/female модели) — не суммированы."
+    },
+    {
+      "bundleId": "splenius_capitis_cervicis",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "PCSA_CM2",
+          "value": 1.2,
+          "unit": "cm2",
+          "sourceId": "delapaz2023",
+          "muscleName": "Splenius capitis",
+          "sd": 0.2,
+          "note": "De La Paz 2023 Table 1, New Zealand male, n=10, mean±SD"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 1.1,
+          "unit": "cm2",
+          "sourceId": "delapaz2023",
+          "muscleName": "Splenius capitis",
+          "sd": 0.4,
+          "note": "De La Paz 2023 Table 1, New Zealand female, n=10, mean±SD"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 1.8,
+          "unit": "cm2",
+          "sourceId": "delapaz2023",
+          "muscleName": "Splenius capitis",
+          "sd": 0.5,
+          "note": "De La Paz 2023 Table 1, Thailand male, n=10, mean±SD"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 0.9,
+          "unit": "cm2",
+          "sourceId": "delapaz2023",
+          "muscleName": "Splenius capitis",
+          "sd": 0.2,
+          "note": "De La Paz 2023 Table 1, Thailand female, n=10, mean±SD"
+        }
+      ],
+      "notes": "De La Paz 2023 измеряла только splenius capitis; splenius cervicis не измерена — значение покрывает только capitis-часть пучка."
+    },
+    {
+      "bundleId": "longus_colli",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 41.2,
+          "unit": "N",
+          "sourceId": "roos2020",
+          "muscleName": "long_col_c1thx",
+          "note": "Roos 2020 Table 4, optimized male neck model"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 19.2,
+          "unit": "N",
+          "sourceId": "roos2020",
+          "muscleName": "long_col_c1thx",
+          "note": "Roos 2020 Table 4, optimized female neck model"
+        }
+      ],
+      "notes": "Roos 2020 модель делит longus colli на компартменты long_col_c1thx (41.2/19.2 Н male/female) и long_col_c1c5 (41.2/20.4 Н); сохранён только long_col_c1thx, не суммировано."
+    },
+    {
+      "bundleId": "masseter",
+      "status": "NOT_FOUND",
+      "values": [],
+      "notes": "В проверенных источниках (OpenSim Rajagopal2023/Hamner2010/gait2392/MoBL-ARMS/wrist, DSEM, Charles2019, Zhang2024, Ruggiero2016, Goislard2018, Synek2019, Roos2020, DeLaPaz2023, Lee2015) нет проверяемых PCSA/Fmax/Lopt для жевательных мышц. Нужен отдельный источник."
+    },
+    {
+      "bundleId": "temporalis",
+      "status": "NOT_FOUND",
+      "values": [],
+      "notes": "В проверенных источниках нет проверяемых PCSA/Fmax/Lopt для жевательных мышц. Нужен отдельный источник."
+    },
+    {
+      "bundleId": "rectus_abdominis",
+      "status": "NOT_FOUND",
+      "values": [],
+      "notes": "В проверенных источниках нет проверяемых PCSA/Fmax/Lopt; OpenSim-модели торса (Hamner2010/gait2392) содержат только lumped extobl/intobl/ercspn."
+    },
+    {
+      "bundleId": "external_oblique",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 900,
+          "unit": "N",
+          "sourceId": "opensim_hamner2010",
+          "muscleName": "extobl_r",
+          "note": "Hamner2010 Thelen2003Muscle extobl_r; gait2392_Millard2012 содержит те же значения (900 Н / 0.12 м)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.12,
+          "unit": "m",
+          "sourceId": "opensim_hamner2010",
+          "muscleName": "extobl_r",
+          "note": "Hamner2010 Thelen2003Muscle extobl_r; gait2392_Millard2012 содержит те же значения (900 Н / 0.12 м)"
+        }
+      ],
+      "notes": "Hamner2010 выбран основным источником (full-body); gait2392 даёт идентичные значения — модели не смешивались. Pennation 0 в модели, PENNATION_RAD не сохранена."
+    },
+    {
+      "bundleId": "internal_oblique",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 900,
+          "unit": "N",
+          "sourceId": "opensim_hamner2010",
+          "muscleName": "intobl_r",
+          "note": "Hamner2010 Thelen2003Muscle intobl_r; gait2392_Millard2012 содержит те же значения (900 Н / 0.10 м)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.1,
+          "unit": "m",
+          "sourceId": "opensim_hamner2010",
+          "muscleName": "intobl_r",
+          "note": "Hamner2010 Thelen2003Muscle intobl_r; gait2392_Millard2012 содержит те же значения (900 Н / 0.10 м)"
+        }
+      ],
+      "notes": "Hamner2010 выбран основным источником (full-body); gait2392 даёт идентичные значения — модели не смешивались. Pennation 0 в модели, PENNATION_RAD не сохранена."
+    },
+    {
+      "bundleId": "transversus_abdominis",
+      "status": "NOT_FOUND",
+      "values": [],
+      "notes": "В проверенных источниках нет проверяемых PCSA/Fmax/Lopt для поперечной мышцы живота."
+    },
+    {
+      "bundleId": "quadratus_lumborum",
+      "status": "NOT_FOUND",
+      "values": [],
+      "notes": "В проверенных источниках нет проверяемых PCSA/Fmax/Lopt для квадратной мышцы поясницы."
+    },
+    {
+      "bundleId": "multifidus",
+      "status": "NOT_FOUND",
+      "values": [],
+      "notes": "В проверенных источниках нет проверяемых PCSA/Fmax/Lopt для поясничной multifidus. (В шейной модели Roos 2020 есть semispinalis cervicis/multifidus-элементы шеи — к поясничной multifidus не относятся и не использованы.)"
+    },
+    {
+      "bundleId": "rotatores",
+      "status": "NOT_FOUND",
+      "values": [],
+      "notes": "В проверенных источниках нет проверяемых PCSA/Fmax/Lopt для rotatores."
+    },
+    {
+      "bundleId": "intercostales",
+      "status": "NOT_FOUND",
+      "values": [],
+      "notes": "В проверенных источниках нет проверяемых PCSA/Fmax/Lopt для межрёберных мышц."
+    },
+    {
+      "bundleId": "diaphragm",
+      "status": "NOT_FOUND",
+      "values": [],
+      "notes": "В проверенных источниках нет проверяемых PCSA/Fmax/Lopt для диафрагмы."
+    },
+    {
+      "bundleId": "iliocostalis_lumborum",
+      "status": "NOT_FOUND",
+      "values": [],
+      "notes": "Hamner2010/gait2392 содержат только lumped ercspn (Fmax 2500 Н, Lopt 0.12 м, penn 0) для грудопоясничной группы; разбиение на iliocostalis lumborum / longissimus thoracis в модели отсутствует и не выдумывалось. Нужен источник с отдельными компартментами."
+    },
+    {
+      "bundleId": "longissimus_thoracis",
+      "status": "NOT_FOUND",
+      "values": [],
+      "notes": "Hamner2010/gait2392 содержат только lumped ercspn (Fmax 2500 Н, Lopt 0.12 м, penn 0) для грудопоясничной группы; разбиение на iliocostalis lumborum / longissimus thoracis в модели отсутствует и не выдумывалось. Нужен источник с отдельными компартментами."
+    },
+    {
+      "bundleId": "serratus_anterior",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "PCSA_CM2",
+          "value": 9.47,
+          "unit": "cm2",
+          "sourceId": "dsem",
+          "muscleName": "Serratus_anterior",
+          "note": "DSEM group sum: 12 muscle elements, PCSA cm2 (Smax = 100 N/cm2)"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 22.2,
+          "unit": "cm2",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Serratus Anterior",
+          "note": "Ruggiero 2016 Table 2, n=1 (104-year-old cadaver)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.031,
+          "unit": "m",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Serratus Anterior",
+          "sd": 0.006,
+          "note": "Ruggiero 2016 Table 2, Lfopt 3.1±0.6 cm converted cm→m; n=1"
+        }
+      ],
+      "notes": "DSEM 9.47 см² (generic upper-extremity model) vs Ruggiero 22.2 см² (n=1 кадавр 104 лет) — расхождение источников, оба сохранены, не усреднены."
+    },
+    {
+      "bundleId": "pectoralis_minor",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "PCSA_CM2",
+          "value": 3.07,
+          "unit": "cm2",
+          "sourceId": "dsem",
+          "muscleName": "Pectoralis_minor",
+          "note": "DSEM group sum: 4 muscle elements, PCSA cm2"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 1.4,
+          "unit": "cm2",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Pectoralis Minor",
+          "note": "Ruggiero 2016 Table 2, n=1 (104-year-old cadaver)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.09,
+          "unit": "m",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Pectoralis Minor",
+          "sd": 0.013,
+          "note": "Ruggiero 2016 Table 2, Lfopt 9.0±1.3 cm converted cm→m; n=1"
+        }
+      ],
+      "notes": "DSEM 3.07 см² (4 элемента) vs Ruggiero 1.4 см² (n=1) — расхождение, оба сохранены."
+    },
+    {
+      "bundleId": "rhomboid_major",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "PCSA_CM2",
+          "value": 4.4,
+          "unit": "cm2",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Rhomboid Major",
+          "note": "Ruggiero 2016 Table 2, n=1 (104-year-old cadaver)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.058,
+          "unit": "m",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Rhomboid Major",
+          "sd": 0.031,
+          "note": "Ruggiero 2016 Table 2, Lfopt 5.8±3.1 cm converted cm→m; n=1"
+        }
+      ],
+      "notes": "Ruggiero 2016: n=1 (кадавр 104 лет). DSEM объединяет rhomboid major+minor (4.34 см², 5 элементов) — lumped-значение НЕ присвоено раздельным пучкам."
+    },
+    {
+      "bundleId": "rhomboid_minor",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "PCSA_CM2",
+          "value": 1.2,
+          "unit": "cm2",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Rhomboid Minor",
+          "note": "Ruggiero 2016 Table 2, n=1 (104-year-old cadaver)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.036,
+          "unit": "m",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Rhomboid Minor",
+          "sd": 0.012,
+          "note": "Ruggiero 2016 Table 2, Lfopt 3.6±1.2 cm converted cm→m; n=1"
+        }
+      ],
+      "notes": "Ruggiero 2016: n=1 (кадавр 104 лет). DSEM объединяет rhomboid major+minor (4.34 см²) — lumped-значение НЕ присвоено раздельным пучкам."
+    },
+    {
+      "bundleId": "levator_scapulae",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "PCSA_CM2",
+          "value": 1.92,
+          "unit": "cm2",
+          "sourceId": "dsem",
+          "muscleName": "Levator_scapulae",
+          "note": "DSEM group sum: 2 muscle elements, PCSA cm2"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 128.99,
+          "unit": "N",
+          "sourceId": "roos2020",
+          "muscleName": "levator_scap",
+          "note": "Roos 2020 Table 4, optimized male neck model"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 99.5,
+          "unit": "N",
+          "sourceId": "roos2020",
+          "muscleName": "levator_scap",
+          "note": "Roos 2020 Table 4, optimized female neck model"
+        }
+      ],
+      "notes": "DSEM PCSA 1.92 см² (2 элемента) и Roos 2020 Fmax 128.99/99.5 Н — разные метрики и модели, не смешивались."
+    },
+    {
+      "bundleId": "subclavius",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "PCSA_CM2",
+          "value": 0.4,
+          "unit": "cm2",
+          "sourceId": "delapaz2023",
+          "muscleName": "Subclavius",
+          "sd": 0.1,
+          "note": "De La Paz 2023 Table 1, New Zealand male, n=10, mean±SD"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 0.3,
+          "unit": "cm2",
+          "sourceId": "delapaz2023",
+          "muscleName": "Subclavius",
+          "sd": 0.1,
+          "note": "De La Paz 2023 Table 1, New Zealand female, n=10, mean±SD"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 0.5,
+          "unit": "cm2",
+          "sourceId": "delapaz2023",
+          "muscleName": "Subclavius",
+          "sd": 0.2,
+          "note": "De La Paz 2023 Table 1, Thailand male, n=10, mean±SD"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 0.3,
+          "unit": "cm2",
+          "sourceId": "delapaz2023",
+          "muscleName": "Subclavius",
+          "sd": 0.1,
+          "note": "De La Paz 2023 Table 1, Thailand female, n=10, mean±SD"
+        }
+      ],
+      "notes": "De La Paz 2023 Table 1: NZ M 0.4±0.1, NZ F 0.3±0.1, Thai M 0.5±0.2, Thai F 0.3±0.1 см² (n=10/группа); текст статьи сообщает среднее 0.3 см² (Thai F 0.2) — сохранены значения таблицы, не усреднялись."
+    },
+    {
+      "bundleId": "supraspinatus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 499.2,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "SUPSP",
+          "note": "MoBL-ARMS SUPSP"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0682,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "SUPSP",
+          "note": "MoBL-ARMS SUPSP"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.122173,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "SUPSP",
+          "note": "MoBL-ARMS SUPSP"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 8,
+          "unit": "cm2",
+          "sourceId": "zhang2024",
+          "muscleName": "Supraspinatus",
+          "sd": 2,
+          "note": "Zhang 2024 Table 2, n=20, in-vivo MRI/DTI, mean±SD"
+        },
+        {
+          "metric": "FASCICLE_LENGTH_M",
+          "value": 0.0598,
+          "unit": "m",
+          "sourceId": "zhang2024",
+          "muscleName": "Supraspinatus",
+          "sd": 0.0072,
+          "note": "Zhang 2024 Table 2, 59.8±7.2 mm converted mm→m; n=20"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.296706,
+          "unit": "rad",
+          "sourceId": "zhang2024",
+          "muscleName": "Supraspinatus",
+          "sd": 0.05236,
+          "note": "Zhang 2024 Table 2, 17±3 deg converted deg→rad; n=20"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 24.2,
+          "unit": "mm",
+          "sourceId": "zhang2024",
+          "muscleName": "Supraspinatus",
+          "sd": 1.6,
+          "joint": "SHOULDER",
+          "note": "Zhang 2024 Table 2, shoulder moment arm, mean±SD, n=20"
+        },
+        {
+          "metric": "VOLUME_CM3",
+          "value": 47,
+          "unit": "cm3",
+          "sourceId": "zhang2024",
+          "muscleName": "Supraspinatus",
+          "sd": 12,
+          "note": "Zhang 2024 Table 2, n=20"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 6.21,
+          "unit": "cm2",
+          "sourceId": "dsem",
+          "muscleName": "Supraspinatus",
+          "note": "DSEM group sum: 4 muscle elements, PCSA cm2"
+        }
+      ],
+      "notes": "MoBL-ARMS выбран основной моделью для Fmax/Lopt/pennation (SUPSP). Zhang 2024 (in-vivo MRI/DTI, n=20): PCSA 8±2 см², pennation 17±3°; DSEM 6.21 см² — расхождения сохранены отдельными значениями, не усреднены."
+    },
+    {
+      "bundleId": "infraspinatus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 1075.8,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "INFSP",
+          "note": "MoBL-ARMS INFSP"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0755,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "INFSP",
+          "note": "MoBL-ARMS INFSP"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.331613,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "INFSP",
+          "note": "MoBL-ARMS INFSP"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 17,
+          "unit": "cm2",
+          "sourceId": "zhang2024",
+          "muscleName": "Infraspinatus",
+          "sd": 5,
+          "note": "Zhang 2024 Table 2, n=16, in-vivo MRI/DTI, mean±SD"
+        },
+        {
+          "metric": "FASCICLE_LENGTH_M",
+          "value": 0.0697,
+          "unit": "m",
+          "sourceId": "zhang2024",
+          "muscleName": "Infraspinatus",
+          "sd": 0.0117,
+          "note": "Zhang 2024 Table 2, 69.7±11.7 mm converted mm→m; n=16"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.349066,
+          "unit": "rad",
+          "sourceId": "zhang2024",
+          "muscleName": "Infraspinatus",
+          "sd": 0.034907,
+          "note": "Zhang 2024 Table 2, 20±2 deg converted deg→rad; n=16"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 24.2,
+          "unit": "mm",
+          "sourceId": "zhang2024",
+          "muscleName": "Infraspinatus",
+          "sd": 2,
+          "joint": "SHOULDER",
+          "note": "Zhang 2024 Table 2, shoulder moment arm, mean±SD, n=16"
+        },
+        {
+          "metric": "VOLUME_CM3",
+          "value": 113,
+          "unit": "cm3",
+          "sourceId": "zhang2024",
+          "muscleName": "Infraspinatus",
+          "sd": 36,
+          "note": "Zhang 2024 Table 2, n=16"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 14.32,
+          "unit": "cm2",
+          "sourceId": "dsem",
+          "muscleName": "Infraspinatus",
+          "note": "DSEM group sum: 6 muscle elements, PCSA cm2"
+        }
+      ],
+      "notes": "MoBL-ARMS (INFSP) выбран основной моделью. Zhang 2024 (n=16): PCSA 17±5 см², pennation 20±2°; DSEM 14.32 см² — расхождения сохранены отдельно, не усреднены."
+    },
+    {
+      "bundleId": "teres_minor",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 269.5,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "TMIN",
+          "note": "MoBL-ARMS TMIN"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0741,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "TMIN",
+          "note": "MoBL-ARMS TMIN"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.418879,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "TMIN",
+          "note": "MoBL-ARMS TMIN"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 6,
+          "unit": "cm2",
+          "sourceId": "zhang2024",
+          "muscleName": "Teres minor",
+          "sd": 2,
+          "note": "Zhang 2024 Table 2, n=16, in-vivo MRI/DTI, mean±SD"
+        },
+        {
+          "metric": "FASCICLE_LENGTH_M",
+          "value": 0.0419,
+          "unit": "m",
+          "sourceId": "zhang2024",
+          "muscleName": "Teres minor",
+          "sd": 0.0052,
+          "note": "Zhang 2024 Table 2, 41.9±5.2 mm converted mm→m; n=16"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.383972,
+          "unit": "rad",
+          "sourceId": "zhang2024",
+          "muscleName": "Teres minor",
+          "sd": 0.05236,
+          "note": "Zhang 2024 Table 2, 22±3 deg converted deg→rad; n=16"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 22.9,
+          "unit": "mm",
+          "sourceId": "zhang2024",
+          "muscleName": "Teres minor",
+          "sd": 1.4,
+          "joint": "SHOULDER",
+          "note": "Zhang 2024 Table 2, shoulder moment arm, mean±SD, n=16"
+        },
+        {
+          "metric": "VOLUME_CM3",
+          "value": 28,
+          "unit": "cm3",
+          "sourceId": "zhang2024",
+          "muscleName": "Teres minor",
+          "sd": 10,
+          "note": "Zhang 2024 Table 2, n=16"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 4.97,
+          "unit": "cm2",
+          "sourceId": "dsem",
+          "muscleName": "Teres_minor",
+          "note": "DSEM group sum: 3 muscle elements, PCSA cm2"
+        }
+      ],
+      "notes": "MoBL-ARMS (TMIN) выбран основной моделью. Zhang 2024 (n=16): PCSA 6±2 см², pennation 22±3°; DSEM 4.97 см² — расхождения сохранены отдельно, не усреднены."
+    },
+    {
+      "bundleId": "subscapularis",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 1306.9,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "SUBSC",
+          "note": "MoBL-ARMS SUBSC"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0873,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "SUBSC",
+          "note": "MoBL-ARMS SUBSC"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.349066,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "SUBSC",
+          "note": "MoBL-ARMS SUBSC"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 23,
+          "unit": "cm2",
+          "sourceId": "zhang2024",
+          "muscleName": "Subscapularis",
+          "sd": 7,
+          "note": "Zhang 2024 Table 2, n=20, in-vivo MRI/DTI, mean±SD"
+        },
+        {
+          "metric": "FASCICLE_LENGTH_M",
+          "value": 0.0618,
+          "unit": "m",
+          "sourceId": "zhang2024",
+          "muscleName": "Subscapularis",
+          "sd": 0.0087,
+          "note": "Zhang 2024 Table 2, 61.8±8.7 mm converted mm→m; n=20"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.366519,
+          "unit": "rad",
+          "sourceId": "zhang2024",
+          "muscleName": "Subscapularis",
+          "sd": 0.034907,
+          "note": "Zhang 2024 Table 2, 21±2 deg converted deg→rad; n=20"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 23.3,
+          "unit": "mm",
+          "sourceId": "zhang2024",
+          "muscleName": "Subscapularis",
+          "sd": 1.6,
+          "joint": "SHOULDER",
+          "note": "Zhang 2024 Table 2, shoulder moment arm, mean±SD, n=20"
+        },
+        {
+          "metric": "VOLUME_CM3",
+          "value": 138,
+          "unit": "cm3",
+          "sourceId": "zhang2024",
+          "muscleName": "Subscapularis",
+          "sd": 42,
+          "note": "Zhang 2024 Table 2, n=20"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 14.31,
+          "unit": "cm2",
+          "sourceId": "dsem",
+          "muscleName": "Subscapularis",
+          "note": "DSEM group sum: 11 muscle elements, PCSA cm2"
+        }
+      ],
+      "notes": "MoBL-ARMS (SUBSC) выбран основной моделью. Zhang 2024 (n=20): PCSA 23±7 см², pennation 21±2°; DSEM 14.31 см² — расхождения сохранены отдельно, не усреднены."
+    },
+    {
+      "bundleId": "teres_major",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 144,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "TMAJ",
+          "note": "MoBL-ARMS TMAJ"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.1624,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "TMAJ",
+          "note": "MoBL-ARMS TMAJ"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.279253,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "TMAJ",
+          "note": "MoBL-ARMS TMAJ"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 6.08,
+          "unit": "cm2",
+          "sourceId": "dsem",
+          "muscleName": "Teres_major",
+          "note": "DSEM group sum: 4 muscle elements, PCSA cm2"
+        }
+      ],
+      "notes": "MoBL-ARMS TMAJ (Fmax 144 Н, Lopt 0.1624 м, pennation 0.2793 рад) + DSEM PCSA 6.08 см² (4 элемента); модели не смешивались."
+    },
+    {
+      "bundleId": "coracobrachialis",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 208.2,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "CORB",
+          "note": "MoBL-ARMS CORB"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0932,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "CORB",
+          "note": "MoBL-ARMS CORB"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.471239,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "CORB",
+          "note": "MoBL-ARMS CORB"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 4.63,
+          "unit": "cm2",
+          "sourceId": "dsem",
+          "muscleName": "Coracobrachialis",
+          "note": "DSEM group sum: 3 muscle elements, PCSA cm2"
+        }
+      ],
+      "notes": "MoBL-ARMS CORB + DSEM PCSA 4.63 см² (3 элемента)."
+    },
+    {
+      "bundleId": "brachioradialis",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 276,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "BRD",
+          "note": "MoBL-ARMS BRD; pennation 0 в модели, PENNATION_RAD не сохранена"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.1726,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "BRD",
+          "note": "MoBL-ARMS BRD; pennation 0 в модели, PENNATION_RAD не сохранена"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 1.64,
+          "unit": "cm2",
+          "sourceId": "dsem",
+          "muscleName": "Brachioradialis",
+          "note": "DSEM group sum: 3 muscle elements, PCSA cm2"
+        }
+      ],
+      "notes": "MoBL-ARMS BRD (Fmax 276 Н, Lopt 0.1726 м; pennation 0 в модели) + DSEM PCSA 1.64 см² (3 элемента)."
+    },
+    {
+      "bundleId": "pronator_teres",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 557.2,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "PT",
+          "note": "MoBL-ARMS PT"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0492,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "PT",
+          "note": "MoBL-ARMS PT"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.174533,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "PT",
+          "note": "MoBL-ARMS PT"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 6.51,
+          "unit": "cm2",
+          "sourceId": "dsem",
+          "muscleName": "Pronator_teres",
+          "note": "DSEM group sum: 2 muscle elements (humeral 5.10 + ulnar 1.41), PCSA cm2"
+        }
+      ],
+      "notes": "MoBL-ARMS PT (Fmax 557.2 Н, Lopt 0.0492 м, pennation 0.1745 рад) + DSEM PCSA 6.51 см² (5.10 humeral + 1.41 ulnar элементы)."
+    },
+    {
+      "bundleId": "pronator_quadratus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 284.7,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "PQ",
+          "note": "MoBL-ARMS PQ"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0282,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "PQ",
+          "note": "MoBL-ARMS PQ"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.174533,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "PQ",
+          "note": "MoBL-ARMS PQ"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 4.7,
+          "unit": "cm2",
+          "sourceId": "dsem",
+          "muscleName": "Pronator_quadratus",
+          "note": "DSEM group sum: 3 muscle elements, PCSA cm2"
+        }
+      ],
+      "notes": "MoBL-ARMS PQ (Fmax 284.7 Н, Lopt 0.0282 м, pennation 0.1745 рад) + DSEM PCSA 4.70 см² (3 элемента)."
+    },
+    {
+      "bundleId": "supinator",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 379.6,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "SUP",
+          "note": "MoBL-ARMS SUP; pennation 0 в модели, PENNATION_RAD не сохранена"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.033,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "SUP",
+          "note": "MoBL-ARMS SUP; pennation 0 в модели, PENNATION_RAD не сохранена"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 8.38,
+          "unit": "cm2",
+          "sourceId": "dsem",
+          "muscleName": "Supinator",
+          "note": "DSEM group sum: 5 muscle elements, PCSA cm2"
+        }
+      ],
+      "notes": "MoBL-ARMS SUP (Fmax 379.6 Н, Lopt 0.033 м; pennation 0 в модели) + DSEM PCSA 8.38 см² (5 элементов)."
+    },
+    {
+      "bundleId": "flexor_carpi_radialis",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 407.9,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FCR",
+          "note": "MoBL-ARMS FCR"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0628,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FCR",
+          "note": "MoBL-ARMS FCR"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.05236,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FCR",
+          "note": "MoBL-ARMS FCR"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 3.9,
+          "unit": "cm2",
+          "sourceId": "goislard2018",
+          "muscleName": "FCR",
+          "note": "Goislard de Monsabert 2018 Table 6, PCSA cm2, n=1 cadaveric wrist after fixation"
+        }
+      ],
+      "notes": "MoBL-ARMS выбран основной моделью (FCR: Fmax 407.9 Н, Lopt 0.0628 м, pennation 0.0524 рад). Конфликт: wrist.osim (Schutte1993Muscle_Deprecated) даёт Fmax 59.7 Н при том же Lopt — в ~6.8× меньше; wrist.osim НЕ смешан в значения."
+    },
+    {
+      "bundleId": "flexor_carpi_ulnaris",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 479.8,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FCU",
+          "note": "MoBL-ARMS FCU"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0509,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FCU",
+          "note": "MoBL-ARMS FCU"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.20944,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FCU",
+          "note": "MoBL-ARMS FCU"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 7.3,
+          "unit": "cm2",
+          "sourceId": "goislard2018",
+          "muscleName": "FCU",
+          "note": "Goislard de Monsabert 2018 Table 6, PCSA cm2, n=1 cadaveric wrist after fixation"
+        }
+      ],
+      "notes": "MoBL-ARMS основной (FCU: Fmax 479.8 Н, Lopt 0.0509 м, pennation 0.2094 рад). Конфликт: wrist.osim даёт Fmax 102.6 Н — в ~4.7× меньше; wrist.osim НЕ смешан."
+    },
+    {
+      "bundleId": "palmaris_longus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 101,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "PL",
+          "note": "MoBL-ARMS PL"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0638,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "PL",
+          "note": "MoBL-ARMS PL"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.069813,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "PL",
+          "note": "MoBL-ARMS PL"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 1.5,
+          "unit": "cm2",
+          "sourceId": "goislard2018",
+          "muscleName": "PL",
+          "note": "Goislard de Monsabert 2018 Table 6, PCSA cm2, n=1 cadaveric wrist after fixation"
+        }
+      ],
+      "notes": "MoBL-ARMS основной (PL: Fmax 101 Н, Lopt 0.0638 м, pennation 0.0698 рад). Конфликт: wrist.osim даёт Fmax 20.7 Н — в ~4.9× меньше; wrist.osim НЕ смешан."
+    },
+    {
+      "bundleId": "flexor_digitorum_superficialis",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 75.3,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDSL",
+          "note": "MoBL-ARMS FDSL (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0515,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDSL",
+          "note": "MoBL-ARMS FDSL (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.087266,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDSL",
+          "note": "MoBL-ARMS FDSL (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 171.2,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDSR",
+          "note": "MoBL-ARMS FDSR (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0736,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDSR",
+          "note": "MoBL-ARMS FDSR (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.069813,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDSR",
+          "note": "MoBL-ARMS FDSR (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 258.8,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDSM",
+          "note": "MoBL-ARMS FDSM (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0749,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDSM",
+          "note": "MoBL-ARMS FDSM (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.122173,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDSM",
+          "note": "MoBL-ARMS FDSM (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 162.5,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDSI",
+          "note": "MoBL-ARMS FDSI (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0835,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDSI",
+          "note": "MoBL-ARMS FDSI (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.10472,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDSI",
+          "note": "MoBL-ARMS FDSI (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 4.2,
+          "unit": "cm2",
+          "sourceId": "synek2019",
+          "muscleName": "FDS",
+          "note": "Chao 1989 via Synek 2019 Table 1; PCSA на один палец (per finger), не сумма 4 компартментов"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 7.3,
+          "unit": "mm",
+          "sourceId": "synek2019",
+          "muscleName": "FDS",
+          "joint": "PIP",
+          "note": "Synek 2019 Table 3, human model, averaged over 4 postures; per-finger model"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 12.8,
+          "unit": "mm",
+          "sourceId": "synek2019",
+          "muscleName": "FDS",
+          "joint": "MCP",
+          "note": "Synek 2019 Table 3, human model, averaged over 4 postures; per-finger model"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 12.4,
+          "unit": "mm",
+          "sourceId": "lee2015",
+          "muscleName": "FDS",
+          "joint": "MCP",
+          "note": "Lee 2015 Table 3, index finger only (per-finger, не для всех пальцев), OpenSim-derived mean; flexion(+) magnitude"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 7.4,
+          "unit": "mm",
+          "sourceId": "lee2015",
+          "muscleName": "FDS",
+          "joint": "PIP",
+          "note": "Lee 2015 Table 3, index finger only (per-finger), OpenSim-derived mean; flexion(+) magnitude"
+        }
+      ],
+      "notes": "MoBL-ARMS: 4 per-finger компартмента FDSL/FDSR/FDSM/FDSI сохранены раздельно, не суммированы. Synek 2019 PCSA 4.2 см² — per-finger (Chao 1989); moment arms Synek (average over 4 postures) и Lee 2015 (index finger) — per-finger, не для всех четырёх пальцев."
+    },
+    {
+      "bundleId": "flexor_digitorum_profundus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 236.8,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDPL",
+          "note": "MoBL-ARMS FDPL (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0749,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDPL",
+          "note": "MoBL-ARMS FDPL (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.139626,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDPL",
+          "note": "MoBL-ARMS FDPL (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 172.9,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDPR",
+          "note": "MoBL-ARMS FDPR (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0798,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDPR",
+          "note": "MoBL-ARMS FDPR (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.122173,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDPR",
+          "note": "MoBL-ARMS FDPR (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 212.4,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDPM",
+          "note": "MoBL-ARMS FDPM (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0835,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDPM",
+          "note": "MoBL-ARMS FDPM (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.10472,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDPM",
+          "note": "MoBL-ARMS FDPM (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 197.3,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDPI",
+          "note": "MoBL-ARMS FDPI (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0749,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDPI",
+          "note": "MoBL-ARMS FDPI (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.122173,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FDPI",
+          "note": "MoBL-ARMS FDPI (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 4.1,
+          "unit": "cm2",
+          "sourceId": "synek2019",
+          "muscleName": "FDP",
+          "note": "Chao 1989 via Synek 2019 Table 1; PCSA на один палец (per finger), не сумма 4 компартментов"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 4.3,
+          "unit": "mm",
+          "sourceId": "synek2019",
+          "muscleName": "FDP",
+          "joint": "DIP",
+          "note": "Synek 2019 Table 3, human model, averaged over 4 postures; per-finger model"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 11.1,
+          "unit": "mm",
+          "sourceId": "synek2019",
+          "muscleName": "FDP",
+          "joint": "PIP",
+          "note": "Synek 2019 Table 3, human model, averaged over 4 postures; per-finger model"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 12.1,
+          "unit": "mm",
+          "sourceId": "synek2019",
+          "muscleName": "FDP",
+          "joint": "MCP",
+          "note": "Synek 2019 Table 3, human model, averaged over 4 postures; per-finger model"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 11.4,
+          "unit": "mm",
+          "sourceId": "lee2015",
+          "muscleName": "FDP",
+          "joint": "MCP",
+          "note": "Lee 2015 Table 3, index finger only (per-finger, не для всех пальцев), OpenSim-derived mean; flexion(+) magnitude"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 8.5,
+          "unit": "mm",
+          "sourceId": "lee2015",
+          "muscleName": "FDP",
+          "joint": "PIP",
+          "note": "Lee 2015 Table 3, index finger only (per-finger), OpenSim-derived mean; flexion(+) magnitude"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 5,
+          "unit": "mm",
+          "sourceId": "lee2015",
+          "muscleName": "FDP",
+          "joint": "DIP",
+          "note": "Lee 2015 Table 3, index finger only (per-finger), OpenSim-derived mean; flexion(+) magnitude"
+        }
+      ],
+      "notes": "MoBL-ARMS: 4 per-finger компартмента FDPL/FDPR/FDPM/FDPI сохранены раздельно, не суммированы. Synek 2019 PCSA 4.1 см² — per-finger (Chao 1989); moment arms Synek (average over 4 postures) и Lee 2015 (index finger) — per-finger, не для всех пальцев."
+    },
+    {
+      "bundleId": "flexor_pollicis_longus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 201,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FPL",
+          "note": "MoBL-ARMS FPL"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0552,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FPL",
+          "note": "MoBL-ARMS FPL"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.122173,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "FPL",
+          "note": "MoBL-ARMS FPL"
+        }
+      ],
+      "notes": "MoBL-ARMS основной (FPL: Fmax 201 Н, Lopt 0.0552 м, pennation 0.1222 рад). Конфликт: wrist.osim даёт Fmax 62.4 Н — в ~3.2× меньше; wrist.osim НЕ смешан."
+    },
+    {
+      "bundleId": "extensor_carpi_radialis_longus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 337.3,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "ECRL",
+          "note": "MoBL-ARMS ECRL; pennation 0 в модели, PENNATION_RAD не сохранена"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.081,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "ECRL",
+          "note": "MoBL-ARMS ECRL; pennation 0 в модели, PENNATION_RAD не сохранена"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 6.1,
+          "unit": "cm2",
+          "sourceId": "goislard2018",
+          "muscleName": "ECRL",
+          "note": "Goislard de Monsabert 2018 Table 6, PCSA cm2, n=1 cadaveric wrist after fixation"
+        }
+      ],
+      "notes": "MoBL-ARMS основной (ECRL: Fmax 337.3 Н, Lopt 0.081 м; pennation 0 в модели). Конфликт: wrist.osim даёт Fmax 65.7 Н (и Lopt 0.0936 м) — в ~5.1× меньше; wrist.osim НЕ смешан."
+    },
+    {
+      "bundleId": "extensor_carpi_radialis_brevis",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 252.5,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "ECRB",
+          "note": "MoBL-ARMS ECRB"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0585,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "ECRB",
+          "note": "MoBL-ARMS ECRB"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.15708,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "ECRB",
+          "note": "MoBL-ARMS ECRB"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 6.2,
+          "unit": "cm2",
+          "sourceId": "goislard2018",
+          "muscleName": "ECRB",
+          "note": "Goislard de Monsabert 2018 Table 6, PCSA cm2, n=1 cadaveric wrist after fixation"
+        }
+      ],
+      "notes": "MoBL-ARMS основной (ECRB: Fmax 252.5 Н, Lopt 0.0585 м, pennation 0.1571 рад). Конфликт: wrist.osim даёт Fmax 122.9 Н (Lopt 0.0585 м) — в ~2.1× меньше; wrist.osim НЕ смешан."
+    },
+    {
+      "bundleId": "extensor_carpi_ulnaris",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 192.9,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "ECU",
+          "note": "MoBL-ARMS ECU"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0622,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "ECU",
+          "note": "MoBL-ARMS ECU"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.069813,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "ECU",
+          "note": "MoBL-ARMS ECU"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 8.9,
+          "unit": "cm2",
+          "sourceId": "goislard2018",
+          "muscleName": "ECU",
+          "note": "Goislard de Monsabert 2018 Table 6, PCSA cm2, n=1 cadaveric wrist after fixation"
+        }
+      ],
+      "notes": "MoBL-ARMS основной (ECU: Fmax 192.9 Н, Lopt 0.0622 м, pennation 0.0698 рад). Конфликт: wrist.osim даёт Fmax 117 Н (ECU_pre/post-surgery, оба 117 Н) — в ~1.6× меньше; wrist.osim НЕ смешан."
+    },
+    {
+      "bundleId": "extensor_digitorum",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 39.4,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "EDCL",
+          "note": "MoBL-ARMS EDCL (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.065,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "EDCL",
+          "note": "MoBL-ARMS EDCL (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.034907,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "EDCL",
+          "note": "MoBL-ARMS EDCL (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 109.2,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "EDCR",
+          "note": "MoBL-ARMS EDCR (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0626,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "EDCR",
+          "note": "MoBL-ARMS EDCR (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.05236,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "EDCR",
+          "note": "MoBL-ARMS EDCR (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 94.4,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "EDCM",
+          "note": "MoBL-ARMS EDCM (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0724,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "EDCM",
+          "note": "MoBL-ARMS EDCM (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.05236,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "EDCM",
+          "note": "MoBL-ARMS EDCM (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 48.8,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "EDCI",
+          "note": "MoBL-ARMS EDCI (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.07,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "EDCI",
+          "note": "MoBL-ARMS EDCI (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.05236,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "EDCI",
+          "note": "MoBL-ARMS EDCI (per-finger compartment, не суммировано)"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 1.7,
+          "unit": "cm2",
+          "sourceId": "synek2019",
+          "muscleName": "EDC",
+          "note": "Chao 1989 via Synek 2019 Table 1; PCSA на один палец (per finger), не сумма компартментов"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 7.4,
+          "unit": "mm",
+          "sourceId": "lee2015",
+          "muscleName": "EDC",
+          "joint": "MCP",
+          "note": "Lee 2015 Table 3, index finger only (per-finger, не для всех пальцев); в источнике −7.4 мм (extension), сохранён модуль"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 3.6,
+          "unit": "mm",
+          "sourceId": "lee2015",
+          "muscleName": "EDC",
+          "joint": "PIP",
+          "note": "Lee 2015 Table 3, index finger only; в источнике −3.6 мм (extension), сохранён модуль"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 3.1,
+          "unit": "mm",
+          "sourceId": "lee2015",
+          "muscleName": "EDC",
+          "joint": "DIP",
+          "note": "Lee 2015 Table 3, index finger only; в источнике −3.1 мм (extension), сохранён модуль"
+        }
+      ],
+      "notes": "MoBL-ARMS: 4 per-finger компартмента EDCL/EDCR/EDCM/EDCI сохранены раздельно. Конфликт: wrist.osim даёт Fmax 18/38.7/45.9/23.4 Н — меньше MoBL-ARMS; wrist.osim НЕ смешан. Synek PCSA 1.7 см² и Lee moment arms — per-finger (index)."
+    },
+    {
+      "bundleId": "extensor_pollicis_longus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 88.3,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "EPL",
+          "note": "MoBL-ARMS EPL"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.054,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "EPL",
+          "note": "MoBL-ARMS EPL"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.10472,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "EPL",
+          "note": "MoBL-ARMS EPL"
+        }
+      ],
+      "notes": "MoBL-ARMS основной (EPL: Fmax 88.3 Н, Lopt 0.054 м, pennation 0.1047 рад). Конфликт: wrist.osim даёт Fmax 44.1 Н — в 2× меньше; wrist.osim НЕ смешан."
+    },
+    {
+      "bundleId": "abductor_pollicis_longus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 116.7,
+          "unit": "N",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "APL",
+          "note": "MoBL-ARMS APL"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0713,
+          "unit": "m",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "APL",
+          "note": "MoBL-ARMS APL"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.139626,
+          "unit": "rad",
+          "sourceId": "opensim_mobl_arms",
+          "muscleName": "APL",
+          "note": "MoBL-ARMS APL"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 3,
+          "unit": "cm2",
+          "sourceId": "goislard2018",
+          "muscleName": "APL",
+          "note": "Goislard de Monsabert 2018 Table 6, PCSA cm2, n=1 cadaveric wrist after fixation"
+        }
+      ],
+      "notes": "MoBL-ARMS основной (APL: Fmax 116.7 Н, Lopt 0.0713 м, pennation 0.1396 рад). Конфликт: wrist.osim даёт Fmax 57.9 Н — в ~2× меньше; wrist.osim НЕ смешан."
+    },
+    {
+      "bundleId": "thenar_intrinsic",
+      "status": "NOT_FOUND",
+      "values": [],
+      "notes": "В проверенных источниках нет проверяемых PCSA/Fmax/Lopt для тенарных мышц (Ruggiero 2016 их не измерял; Synek 2019 покрывает только FDS/FDP/EDC/lumbrical/interossei)."
+    },
+    {
+      "bundleId": "hypothenar_intrinsic",
+      "status": "NOT_FOUND",
+      "values": [],
+      "notes": "В проверенных источниках нет проверяемых PCSA/Fmax/Lopt для гипотенарных мышц."
+    },
+    {
+      "bundleId": "lumbricals_interossei",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "PCSA_CM2",
+          "value": 0.2,
+          "unit": "cm2",
+          "sourceId": "synek2019",
+          "muscleName": "lumbrical",
+          "note": "Chao 1989 via Synek 2019 Table 1; per finger (одного пальца), не для всех пальцев"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 1.4,
+          "unit": "cm2",
+          "sourceId": "synek2019",
+          "muscleName": "radial interosseous",
+          "note": "Chao 1989 via Synek 2019 Table 1; per finger (одного пальца)"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 2.2,
+          "unit": "cm2",
+          "sourceId": "synek2019",
+          "muscleName": "ulnar interosseous",
+          "note": "Chao 1989 via Synek 2019 Table 1; per finger (одного пальца)"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 3.8,
+          "unit": "mm",
+          "sourceId": "lee2015",
+          "muscleName": "LU(RB)",
+          "joint": "MCP",
+          "note": "Lee 2015 Table 3, index finger only (per-finger), OpenSim-derived mean; flexion(+) magnitude"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 5.5,
+          "unit": "mm",
+          "sourceId": "lee2015",
+          "muscleName": "RI",
+          "joint": "MCP",
+          "note": "Lee 2015 Table 3, index finger only (per-finger), OpenSim-derived mean"
+        },
+        {
+          "metric": "MOMENT_ARM_MM",
+          "value": 1.9,
+          "unit": "mm",
+          "sourceId": "lee2015",
+          "muscleName": "UI(UB)",
+          "joint": "MCP",
+          "note": "Lee 2015 Table 3, index finger only (per-finger), OpenSim-derived mean"
+        }
+      ],
+      "notes": "Synek 2019 PCSA 0.2/1.4/2.2 см² (lumbrical/radial interosseous/ulnar interosseous) — per finger (Chao 1989), значения не суммированы. Lee 2015 moment arms — только index finger, MCP; знаки: LU 3.8, RI 5.5, UI 1.9 мм (flexion+/extension− в источнике, сохранён модуль)."
+    },
+    {
+      "bundleId": "iliopsoas",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 1021.140984,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "iliacus_r",
+          "note": "Rajagopal2023 iliacus_r; компартмент iliopsoas, не суммирован с psoas"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.1066,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "iliacus_r",
+          "note": "Rajagopal2023 iliacus_r; компартмент iliopsoas, не суммирован с psoas"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.279914,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "iliacus_r",
+          "note": "Rajagopal2023 iliacus_r; компартмент iliopsoas, не суммирован с psoas"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 1426.790164,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "psoas_r",
+          "note": "Rajagopal2023 psoas_r; компартмент iliopsoas, не суммирован с iliacus"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.1169,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "psoas_r",
+          "note": "Rajagopal2023 psoas_r; компартмент iliopsoas, не суммирован с iliacus"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.215525,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "psoas_r",
+          "note": "Rajagopal2023 psoas_r; компартмент iliopsoas, не суммирован с iliacus"
+        }
+      ],
+      "notes": "Rajagopal2023 делит iliopsoas на iliacus_r и psoas_r; оба компартмента сохранены отдельными значениями (Fmax 1021.14 и 1426.79 Н; Lopt 0.1066 и 0.1169 м), не суммированы."
+    },
+    {
+      "bundleId": "pelvic_floor",
+      "status": "NOT_FOUND",
+      "values": [],
+      "notes": "В проверенных источниках нет проверяемых PCSA/Fmax/Lopt для мышц тазового дна."
+    },
+    {
+      "bundleId": "piriformis",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 1029.786885,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "piri_r",
+          "note": "Rajagopal2023 piri_r"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.026,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "piri_r",
+          "note": "Rajagopal2023 piri_r"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.174533,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "piri_r",
+          "note": "Rajagopal2023 piri_r"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 2.5,
+          "unit": "cm2",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Piriformis",
+          "note": "Ruggiero 2016 Table 3, n=1 (104-year-old cadaver)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.063,
+          "unit": "m",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Piriformis",
+          "sd": 0.007,
+          "note": "Ruggiero 2016 Table 3, Lfopt 6.3±0.7 cm converted cm→m; n=1"
+        }
+      ],
+      "notes": "Расхождение Lopt: Rajagopal2023 0.026 м vs Ruggiero 2016 0.063 м (модель vs кадавр 104 лет, n=1) — оба значения сохранены с provenance, не усреднены."
+    },
+    {
+      "bundleId": "obturator_internus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "PCSA_CM2",
+          "value": 5.8,
+          "unit": "cm2",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Obturator Internus",
+          "note": "Ruggiero 2016 Table 3, n=1 (104-year-old cadaver)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.054,
+          "unit": "m",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Obturator Internus",
+          "sd": 0.008,
+          "note": "Ruggiero 2016 Table 3, Lfopt 5.4±0.8 cm converted cm→m; n=1"
+        }
+      ],
+      "notes": "Ruggiero 2016: n=1 (кадавр 104 лет) — выборка не генерализуема."
+    },
+    {
+      "bundleId": "obturator_externus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "PCSA_CM2",
+          "value": 5.2,
+          "unit": "cm2",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Obturator Externus",
+          "note": "Ruggiero 2016 Table 3, n=1 (104-year-old cadaver)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.059,
+          "unit": "m",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Obturator Externus",
+          "sd": 0.009,
+          "note": "Ruggiero 2016 Table 3, Lfopt 5.9±0.9 cm converted cm→m; n=1"
+        }
+      ],
+      "notes": "Ruggiero 2016: n=1 (кадавр 104 лет) — выборка не генерализуема."
+    },
+    {
+      "bundleId": "gemelli",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "PCSA_CM2",
+          "value": 1.4,
+          "unit": "cm2",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Gemellus Superior",
+          "note": "Ruggiero 2016 Table 3, n=1 (104-year-old cadaver)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.039,
+          "unit": "m",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Gemellus Superior",
+          "sd": 0.004,
+          "note": "Ruggiero 2016 Table 3, Lfopt 3.9±0.4 cm converted cm→m; n=1"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 2.5,
+          "unit": "cm2",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Gemellus Inferior",
+          "note": "Ruggiero 2016 Table 3, n=1 (104-year-old cadaver)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.03,
+          "unit": "m",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Gemellus Inferior",
+          "sd": 0.004,
+          "note": "Ruggiero 2016 Table 3, Lfopt 3.0±0.4 cm converted cm→m; n=1"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 164,
+          "unit": "N",
+          "sourceId": "opensim_hamner2010",
+          "muscleName": "gem_r",
+          "note": "Hamner2010 gem_r — lumped gemellus superior+inferior; не разделён"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.024,
+          "unit": "m",
+          "sourceId": "opensim_hamner2010",
+          "muscleName": "gem_r",
+          "note": "Hamner2010 gem_r — lumped gemellus superior+inferior; не разделён"
+        }
+      ],
+      "notes": "Ruggiero 2016 даёт gemellus superior и inferior отдельно (n=1, кадавр 104 лет); Hamner2010 gem_r — lumped gemelli (Fmax 164 Н, Lopt 0.024 м), сохранён с пометкой, не смешан и не суммирован с Ruggiero."
+    },
+    {
+      "bundleId": "quadratus_femoris",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 381,
+          "unit": "N",
+          "sourceId": "opensim_hamner2010",
+          "muscleName": "quad_fem_r",
+          "note": "Hamner2010 quad_fem_r; отсутствует в Rajagopal2023"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.054,
+          "unit": "m",
+          "sourceId": "opensim_hamner2010",
+          "muscleName": "quad_fem_r",
+          "note": "Hamner2010 quad_fem_r; отсутствует в Rajagopal2023"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 5,
+          "unit": "cm2",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Quadratus Femoris",
+          "note": "Ruggiero 2016 Table 3, n=1 (104-year-old cadaver)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.046,
+          "unit": "m",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Quadratus Femoris",
+          "sd": 0.006,
+          "note": "Ruggiero 2016 Table 3, Lfopt 4.6±0.6 cm converted cm→m; n=1"
+        }
+      ],
+      "notes": "Hamner2010/gait2392 дают одинаковые значения (381 Н / 0.054 м); Ruggiero n=1."
+    },
+    {
+      "bundleId": "gluteus_minimus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 374.045902,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "glmin1_r",
+          "note": "Rajagopal2023 glmin1_r; 3 компартмента, не суммированы"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0813,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "glmin1_r",
+          "note": "Rajagopal2023 glmin1_r; 3 компартмента, не суммированы"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.174533,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "glmin1_r",
+          "note": "Rajagopal2023 glmin1_r; 3 компартмента, не суммированы"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 394.819672,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "glmin2_r",
+          "note": "Rajagopal2023 glmin2_r; 3 компартмента, не суммированы; pennation 0 в модели"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0687,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "glmin2_r",
+          "note": "Rajagopal2023 glmin2_r; 3 компартмента, не суммированы; pennation 0 в модели"
+        },
+        {
+          "metric": "FMAX_N",
+          "value": 446.77377,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "glmin3_r",
+          "note": "Rajagopal2023 glmin3_r; 3 компартмента, не суммированы"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0353,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "glmin3_r",
+          "note": "Rajagopal2023 glmin3_r; 3 компартмента, не суммированы"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.017453,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "glmin3_r",
+          "note": "Rajagopal2023 glmin3_r; 3 компартмента, не суммированы"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 2.2,
+          "unit": "cm2",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Gluteus Minimus",
+          "note": "Ruggiero 2016 Table 3, n=1 (104-year-old cadaver)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.029,
+          "unit": "m",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Gluteus Minimus",
+          "sd": 0.005,
+          "note": "Ruggiero 2016 Table 3, Lfopt 2.9±0.5 cm converted cm→m; n=1"
+        }
+      ],
+      "notes": "Rajagopal2023: 3 компартмента glmin1/2/3 (Fmax 374.05/394.82/446.77 Н) сохранены раздельно, НЕ суммированы. Конфликт: Hamner2010/gait2392 glut_min1/2/3 дают Fmax 270/285/323 Н — меньше; Rajagopal2023 выбран основным, модели не смешаны. Ruggiero 2016 n=1."
+    },
+    {
+      "bundleId": "tensor_fasciae_latae",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 411.206557,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "tfl_r",
+          "note": "Rajagopal2023 tfl_r"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.09315,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "tfl_r",
+          "note": "Rajagopal2023 tfl_r"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.05236,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "tfl_r",
+          "note": "Rajagopal2023 tfl_r"
+        }
+      ],
+      "notes": "Rajagopal2023 tfl_r; конфликт: Hamner2010/gait2392 tfl_r дают Fmax 233 Н, Lopt 0.095 м — меньше; Rajagopal2023 выбран основным, модели не смешаны."
+    },
+    {
+      "bundleId": "sartorius",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 249.413115,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "sart_r",
+          "note": "Rajagopal2023 sart_r"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.403001,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "sart_r",
+          "note": "Rajagopal2023 sart_r"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.026135,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "sart_r",
+          "note": "Rajagopal2023 sart_r"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 3.49,
+          "unit": "cm2",
+          "sourceId": "charles2019",
+          "muscleName": "Sartorius",
+          "sd": 0.85,
+          "note": "Charles 2019 Table 3, n=10, in-vivo DTI, mean±SD"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.408,
+          "unit": "m",
+          "sourceId": "charles2019",
+          "muscleName": "Sartorius",
+          "sd": 0.03,
+          "note": "Charles 2019 Table 3, 408±30 mm converted mm→m; n=10"
+        }
+      ],
+      "notes": "Rajagopal2023 sart_r (Fmax 249.41 Н, Lopt 0.403 м, pennation 0.0261 рад) выбран основным. Конфликт: Hamner2010/gait2392 sar_r Fmax 156 Н — меньше. Charles 2019 даёт PCSA 3.49±0.85 см² и Lopt 0.408±0.03 м (n=10) — сохранены отдельно, не усреднены с моделью."
+    },
+    {
+      "bundleId": "pectineus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 266,
+          "unit": "N",
+          "sourceId": "opensim_hamner2010",
+          "muscleName": "pect_r",
+          "note": "Hamner2010 pect_r; отсутствует в Rajagopal2023"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.1,
+          "unit": "m",
+          "sourceId": "opensim_hamner2010",
+          "muscleName": "pect_r",
+          "note": "Hamner2010 pect_r; отсутствует в Rajagopal2023"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 2.2,
+          "unit": "cm2",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Pectineus",
+          "note": "Ruggiero 2016 Table 3, n=1 (104-year-old cadaver)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.085,
+          "unit": "m",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Pectineus",
+          "sd": 0.004,
+          "note": "Ruggiero 2016 Table 3, Lfopt 8.5±0.4 cm converted cm→m; n=1"
+        }
+      ],
+      "notes": "Hamner2010/gait2392 дают одинаковые значения (266 Н / 0.1 м, pennation 0 в модели); Ruggiero n=1."
+    },
+    {
+      "bundleId": "gracilis",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 281.311475,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "grac_r",
+          "note": "Rajagopal2023 grac_r"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.227801,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "grac_r",
+          "note": "Rajagopal2023 grac_r"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.172002,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "grac_r",
+          "note": "Rajagopal2023 grac_r"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 5.31,
+          "unit": "cm2",
+          "sourceId": "charles2019",
+          "muscleName": "Gracilis",
+          "sd": 1.04,
+          "note": "Charles 2019 Table 3, n=10, in-vivo DTI, mean±SD"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.173,
+          "unit": "m",
+          "sourceId": "charles2019",
+          "muscleName": "Gracilis",
+          "sd": 0.056,
+          "note": "Charles 2019 Table 3, 173±56 mm converted mm→m; n=10"
+        }
+      ],
+      "notes": "Rajagopal2023 grac_r (Fmax 281.31 Н, Lopt 0.2278 м) выбран основным. Конфликт: Hamner2010/gait2392 grac_r Fmax 162 Н, Lopt 0.352 м — другие значения, не смешаны. Charles 2019: PCSA 5.31±1.04 см², Lopt 0.173±0.056 м (n=10) — отдельно."
+    },
+    {
+      "bundleId": "adductor_longus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 916.8,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "addlong_r",
+          "note": "Rajagopal2023 addlong_r"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.1082,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "addlong_r",
+          "note": "Rajagopal2023 addlong_r"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.13777,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "addlong_r",
+          "note": "Rajagopal2023 addlong_r"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 14.7,
+          "unit": "cm2",
+          "sourceId": "charles2019",
+          "muscleName": "Adductor longus",
+          "sd": 5.28,
+          "note": "Charles 2019 Table 3, n=10, in-vivo DTI, mean±SD"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.11,
+          "unit": "m",
+          "sourceId": "charles2019",
+          "muscleName": "Adductor longus",
+          "sd": 0.027,
+          "note": "Charles 2019 Table 3, 110±27 mm converted mm→m; n=10"
+        }
+      ],
+      "notes": "Rajagopal2023 addlong_r (Fmax 916.8 Н, Lopt 0.1082 м) выбран основным. Конфликт: Hamner2010/gait2392 add_long_r Fmax 627 Н, Lopt 0.138 м. Charles 2019: PCSA 14.70±5.28 см², Lopt 0.110±0.027 м (n=10) — отдельно, не усреднено."
+    },
+    {
+      "bundleId": "adductor_brevis",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 625.819672,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "addbrev_r",
+          "note": "Rajagopal2023 addbrev_r"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.1031,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "addbrev_r",
+          "note": "Rajagopal2023 addbrev_r"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.114781,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "addbrev_r",
+          "note": "Rajagopal2023 addbrev_r"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 12.68,
+          "unit": "cm2",
+          "sourceId": "charles2019",
+          "muscleName": "Adductor brevis",
+          "sd": 3.69,
+          "note": "Charles 2019 Table 3, n=10, in-vivo DTI, mean±SD"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.076,
+          "unit": "m",
+          "sourceId": "charles2019",
+          "muscleName": "Adductor brevis",
+          "sd": 0.022,
+          "note": "Charles 2019 Table 3, 76±22 mm converted mm→m; n=10"
+        }
+      ],
+      "notes": "Rajagopal2023 addbrev_r (Fmax 625.82 Н, Lopt 0.1031 м) выбран основным. Конфликт: Hamner2010/gait2392 add_brev_r Fmax 429 Н, Lopt 0.133 м. Charles 2019: PCSA 12.68±3.69 см², Lopt 0.076±0.022 м (n=10) — отдельно, не усреднено."
+    },
+    {
+      "bundleId": "tibialis_posterior",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 1730.154098,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "tibpost_r",
+          "note": "Rajagopal2023 tibpost_r"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0378,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "tibpost_r",
+          "note": "Rajagopal2023 tibpost_r"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.226489,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "tibpost_r",
+          "note": "Rajagopal2023 tibpost_r"
+        }
+      ],
+      "notes": "Rajagopal2023 основной; конфликт: Hamner2010/gait2392 tib_post_r Fmax 1588 Н, Lopt 0.031 м, pennation 0.2094 рад — другие значения, не смешаны."
+    },
+    {
+      "bundleId": "fibularis_longus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 1115.371421,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "perlong_r",
+          "note": "Rajagopal2023 perlong_r"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0508,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "perlong_r",
+          "note": "Rajagopal2023 perlong_r"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.247952,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "perlong_r",
+          "note": "Rajagopal2023 perlong_r"
+        }
+      ],
+      "notes": "Rajagopal2023 основной; конфликт: Hamner2010/gait2392 per_long_r Fmax 943 Н, Lopt 0.049 м, pennation 0.1745 рад — не смешаны."
+    },
+    {
+      "bundleId": "fibularis_brevis",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 521.201599,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "perbrev_r",
+          "note": "Rajagopal2023 perbrev_r"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0454,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "perbrev_r",
+          "note": "Rajagopal2023 perbrev_r"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.205236,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "perbrev_r",
+          "note": "Rajagopal2023 perbrev_r"
+        }
+      ],
+      "notes": "Rajagopal2023 основной; конфликт: Hamner2010/gait2392 per_brev_r Fmax 435 Н, Lopt 0.05 м, pennation 0.0873 рад — не смешаны."
+    },
+    {
+      "bundleId": "fibularis_tertius",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 180,
+          "unit": "N",
+          "sourceId": "opensim_hamner2010",
+          "muscleName": "per_tert_r",
+          "note": "Hamner2010 per_tert_r; отсутствует в Rajagopal2023"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.079,
+          "unit": "m",
+          "sourceId": "opensim_hamner2010",
+          "muscleName": "per_tert_r",
+          "note": "Hamner2010 per_tert_r; отсутствует в Rajagopal2023"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.226893,
+          "unit": "rad",
+          "sourceId": "opensim_hamner2010",
+          "muscleName": "per_tert_r",
+          "note": "Hamner2010 per_tert_r; отсутствует в Rajagopal2023"
+        }
+      ],
+      "notes": "Отсутствует в Rajagopal2023; Hamner2010 и gait2392 дают одинаковые значения (180 Н / 0.079 м / 0.2269 рад) — источник Hamner2010."
+    },
+    {
+      "bundleId": "extensor_digitorum_longus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 603.498156,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "edl_r",
+          "note": "Rajagopal2023 edl_r"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0693,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "edl_r",
+          "note": "Rajagopal2023 edl_r"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.218258,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "edl_r",
+          "note": "Rajagopal2023 edl_r"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 5.7,
+          "unit": "cm2",
+          "sourceId": "charles2019",
+          "muscleName": "Extensor digitorum longus",
+          "sd": 1.85,
+          "note": "Charles 2019 Table 3, n=10, in-vivo DTI, mean±SD"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.138,
+          "unit": "m",
+          "sourceId": "charles2019",
+          "muscleName": "Extensor digitorum longus",
+          "sd": 0.026,
+          "note": "Charles 2019 Table 3, 138±26 mm converted mm→m; n=10"
+        }
+      ],
+      "notes": "Rajagopal2023 edl_r (Fmax 603.5 Н, Lopt 0.0693 м) выбран основным. Конфликт: Hamner2010/gait2392 ext_dig_r Fmax 512 Н, Lopt 0.102 м. Charles 2019: PCSA 5.70±1.85 см², Lopt 0.138±0.026 м (n=10) — отдельно, не усреднено."
+    },
+    {
+      "bundleId": "extensor_hallucis_longus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 285.867547,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "ehl_r",
+          "note": "Rajagopal2023 ehl_r"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0748,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "ehl_r",
+          "note": "Rajagopal2023 ehl_r"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.197268,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "ehl_r",
+          "note": "Rajagopal2023 ehl_r"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 1.96,
+          "unit": "cm2",
+          "sourceId": "charles2019",
+          "muscleName": "Extensor hallucis longus",
+          "sd": 0.78,
+          "note": "Charles 2019 Table 3, n=10, in-vivo DTI, mean±SD"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.106,
+          "unit": "m",
+          "sourceId": "charles2019",
+          "muscleName": "Extensor hallucis longus",
+          "sd": 0.024,
+          "note": "Charles 2019 Table 3, 106±24 mm converted mm→m; n=10"
+        }
+      ],
+      "notes": "Rajagopal2023 ehl_r (Fmax 285.87 Н, Lopt 0.0748 м) выбран основным. Конфликт: Hamner2010/gait2392 ext_hal_r Fmax 162 Н, Lopt 0.111 м. Charles 2019: PCSA 1.96±0.78 см², Lopt 0.106±0.024 м (n=10) — отдельно, не усреднено."
+    },
+    {
+      "bundleId": "flexor_hallucis_longus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 907.839344,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "fhl_r",
+          "note": "Rajagopal2023 fhl_r"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0527,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "fhl_r",
+          "note": "Rajagopal2023 fhl_r"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.258026,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "fhl_r",
+          "note": "Rajagopal2023 fhl_r"
+        }
+      ],
+      "notes": "Rajagopal2023 основной; конфликт: Hamner2010/gait2392 flex_hal_r Fmax 322 Н, Lopt 0.043 м — сильно меньше; не смешаны."
+    },
+    {
+      "bundleId": "flexor_digitorum_longus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 423.177049,
+          "unit": "N",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "fdl_r",
+          "note": "Rajagopal2023 fdl_r"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.0446,
+          "unit": "m",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "fdl_r",
+          "note": "Rajagopal2023 fdl_r"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.224839,
+          "unit": "rad",
+          "sourceId": "opensim_rajagopal2023",
+          "muscleName": "fdl_r",
+          "note": "Rajagopal2023 fdl_r"
+        }
+      ],
+      "notes": "Rajagopal2023 основной; конфликт: Hamner2010/gait2392 flex_dig_r Fmax 310 Н, Lopt 0.034 м — меньше; не смешаны."
+    },
+    {
+      "bundleId": "popliteus",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "PCSA_CM2",
+          "value": 2.02,
+          "unit": "cm2",
+          "sourceId": "charles2019",
+          "muscleName": "Popliteus",
+          "sd": 0.76,
+          "note": "Charles 2019 Table 3, n=10, in-vivo DTI, mean±SD"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.074,
+          "unit": "m",
+          "sourceId": "charles2019",
+          "muscleName": "Popliteus",
+          "sd": 0.014,
+          "note": "Charles 2019 Table 3, 74±14 mm converted mm→m; n=10"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 3,
+          "unit": "cm2",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Popliteus",
+          "note": "Ruggiero 2016 Table 3, n=1 (104-year-old cadaver)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.03,
+          "unit": "m",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Popliteus",
+          "sd": 0.006,
+          "note": "Ruggiero 2016 Table 3, Lfopt 3.0±0.6 cm converted cm→m; n=1"
+        }
+      ],
+      "notes": "Charles 2019 (n=10, DTI, in-vivo) PCSA 2.02±0.76 см², Lopt 0.074±0.014 м vs Ruggiero 2016 (n=1, кадавр 104 лет) PCSA 3.0 см², Lfopt 0.030±0.006 м — сильное расхождение, оба источника сохранены, не усреднены."
+    },
+    {
+      "bundleId": "plantaris",
+      "status": "SOURCED",
+      "values": [
+        {
+          "metric": "FMAX_N",
+          "value": 444,
+          "unit": "N",
+          "sourceId": "opensim_hamner2010",
+          "muscleName": "peri_r",
+          "note": "Hamner2010 peri_r; отсутствует в Rajagopal2023"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.026,
+          "unit": "m",
+          "sourceId": "opensim_hamner2010",
+          "muscleName": "peri_r",
+          "note": "Hamner2010 peri_r; отсутствует в Rajagopal2023"
+        },
+        {
+          "metric": "PENNATION_RAD",
+          "value": 0.174533,
+          "unit": "rad",
+          "sourceId": "opensim_hamner2010",
+          "muscleName": "peri_r",
+          "note": "Hamner2010 peri_r; отсутствует в Rajagopal2023"
+        },
+        {
+          "metric": "PCSA_CM2",
+          "value": 1.4,
+          "unit": "cm2",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Plantaris",
+          "note": "Ruggiero 2016 Table 3, n=1 (104-year-old cadaver)"
+        },
+        {
+          "metric": "OPTIMAL_FIBER_LENGTH_M",
+          "value": 0.044,
+          "unit": "m",
+          "sourceId": "ruggiero2016",
+          "muscleName": "Plantaris",
+          "sd": 0.005,
+          "note": "Ruggiero 2016 Table 3, Lfopt 4.4±0.5 cm converted cm→m; n=1"
+        }
+      ],
+      "notes": "Hamner2010/gait2392 дают одинаковые значения (444 Н / 0.026 м / 0.1745 рад); Ruggiero n=1."
+    },
+    {
+      "bundleId": "intrinsic_foot",
+      "status": "NOT_FOUND",
+      "values": [],
+      "notes": "В проверенных источниках нет проверяемых PCSA/Fmax/Lopt для собственных мышц стопы."
+    }
+  ]
+}

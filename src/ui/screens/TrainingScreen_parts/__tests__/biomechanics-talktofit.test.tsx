@@ -3,11 +3,12 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import rawMap from '../../../../data/biomechanics/talktofit-map.json';
 import rawExercises from '../../../../data/biomechanics/exercises.json';
 import { BiomechanicsTalkToFit3D, talkToFitEntryForSlug, talkToFitMatchNote } from '../BiomechanicsTalkToFit3D';
+import { getLocale, setLocale } from '../BiomechanicsI18n';
 
 // В jsdom нет WebGL: конструктор плеера TalkToFit обязан упасть в честный fallback без canvas/исключений.
 vi.mock('three', async () => {
@@ -37,6 +38,16 @@ beforeAll(() => {
     });
   }
 }, 60000);
+
+beforeEach(() => {
+  cleanup();
+  setLocale('ru');
+});
+
+afterEach(() => {
+  cleanup();
+  setLocale('ru');
+});
 
 interface TfMap {
   schemaVersion: number;
@@ -211,10 +222,14 @@ describe('TalkToFit 3D в биомеханике — данные, ассеты 
     const bench = talkToFitEntryForSlug('barbell_bench_press_flat');
     expect(bench?.clip).toBe('barbell-bench-press');
     expect(talkToFitMatchNote(bench)).toMatch(/Соответствие: точное/);
+    expect(talkToFitMatchNote(bench, 'en')).toMatch(/^Match: exact/);
+    expect(talkToFitMatchNote(bench, 'en')).toContain('Barbell Bench Press');
     const push = talkToFitEntryForSlug('push_press');
     expect(push?.clip).toBe('dumbbell-push-press');
     expect(talkToFitMatchNote(push)).toMatch(/Близкий паттерн/);
     expect(talkToFitMatchNote(push)).toContain('Dumbbell Push Press');
+    expect(talkToFitMatchNote(push, 'en')).toMatch(/^Close pattern/);
+    expect(talkToFitMatchNote(push, 'en')).not.toMatch(/[А-Яа-яЁё]/);
     expect(talkToFitEntryForSlug('not_a_real_slug')).toBeNull();
     expect(talkToFitMatchNote(null)).toBe('');
     expect(talkToFitEntryForSlug('')).toBeNull();
@@ -280,5 +295,74 @@ describe('BiomechanicsTalkToFit3D — UI 3D-анимации и честный f
     expect(attr).toMatch(/не эталон техники и не диагноз/);
     expect(attr).not.toMatch(/TalkToFit|gym3d|cihataykas|devteamdrew|\bMIT\b/i);
     expect(container.textContent ?? '').not.toMatch(/Open Anatomy|TalkToFit|gym3d|cihataykas|devteamdrew|\bMIT\b/i);
+  });
+});
+
+describe('BiomechanicsTalkToFit3D — RU/EN переключение (итерация 15)', () => {
+  it('RU по умолчанию → EN: aria, заголовок, кадр/фаза, форма, мышцы, соответствие и атрибуция без кириллицы; возврат RU', async () => {
+    render(<BiomechanicsTalkToFit3D slug="barbell_bench_press_flat" phasePct={50} />);
+    expect(screen.getByTestId('talktofit-panel').getAttribute('aria-label')).toMatch(/не эталон техники/);
+    expect(screen.getByText(/3D-анимация упражнения ·/)).toBeTruthy();
+    expect(screen.getByTestId('talktofit-form-good').textContent).toBe('Правильная форма');
+    expect(screen.getByTestId('talktofit-muscle-all').textContent).toBe('Все мышцы');
+    expect(screen.getByTestId('talktofit-match-note').textContent).toMatch(/^Соответствие: точное/);
+
+    act(() => setLocale('en'));
+    expect(getLocale()).toBe('en');
+    expect(screen.getByTestId('talktofit-panel').getAttribute('aria-label')).toBe(
+      'Exercise 3D animation: live 3D animation (not a technique standard and not a diagnosis)',
+    );
+    expect(screen.getByText(/Exercise 3D animation ·/)).toBeTruthy();
+    expect(screen.getByTestId('talktofit-frame-label').textContent).toMatch(/^frame \d+ \/ \d+ · phase 50%$/);
+    expect(screen.getByTestId('talktofit-form-good').textContent).toBe('Correct form');
+    expect(screen.getByTestId('talktofit-muscle-all').textContent).toBe('All muscles');
+    expect(screen.getByTestId('talktofit-match-note').textContent).toMatch(/^Match: exact \(clip/);
+    expect(screen.getByTestId('talktofit-match-note').textContent).toContain('not a measurement');
+    expect(screen.getByTestId('talktofit-form-note').textContent).toContain(
+      'not a technique score and not a diagnosis',
+    );
+    expect(screen.getByTestId('talktofit-attribution').textContent).toContain(
+      'Exercise 3D animation: movements are computed from key poses',
+    );
+    // EN-ветка всего видимого текста панели — без кириллицы (названия клипа/мышц/ошибок — данные EN).
+    const panelText = screen.getByTestId('talktofit-panel').textContent ?? '';
+    expect(panelText).not.toMatch(/[А-Яа-яЁё]/);
+    // WebGL-фолбэк в jsdom тоже EN.
+    await waitFor(() => expect(screen.getByTestId('talktofit-fallback')).toBeTruthy(), { timeout: 5000 });
+    expect(screen.getByTestId('talktofit-fallback').textContent).toContain('3D animation is unavailable');
+    expect(screen.getByTestId('talktofit-fallback').textContent).toContain('WebGL is not available');
+    expect(screen.getByTestId('talktofit-fallback').textContent).not.toMatch(/[А-Яа-яЁё]/);
+
+    act(() => setLocale('ru'));
+    expect(getLocale()).toBe('ru');
+    expect(screen.getByText(/3D-анимация упражнения ·/)).toBeTruthy();
+    expect(screen.getByTestId('talktofit-form-good').textContent).toBe('Правильная форма');
+    expect(screen.getByTestId('talktofit-muscle-all').textContent).toBe('Все мышцы');
+    expect(screen.getByTestId('talktofit-frame-label').textContent).toMatch(/^кадр \d+ \/ \d+ · фаза 50%$/);
+    expect(screen.getByTestId('talktofit-match-note').textContent).toMatch(/^Соответствие: точное/);
+    expect(screen.getByTestId('talktofit-attribution').textContent).toContain('не эталон техники и не диагноз');
+    expect(screen.getByTestId('talktofit-fallback').textContent).toContain('WebGL недоступен');
+  });
+
+  it('EN: близкий паттерн, отсутствие маппинга и ошибка загрузки — без кириллицы, возврат RU', async () => {
+    setLocale('en');
+    render(<BiomechanicsTalkToFit3D slug="push_press" phasePct={0} />);
+    const note = screen.getByTestId('talktofit-match-note');
+    expect(note.textContent).toMatch(/^Close pattern: clip “Dumbbell Push Press”/);
+    expect(screen.getByTestId('talktofit-panel').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    cleanup();
+
+    render(<BiomechanicsTalkToFit3D slug="not_mapped_exercise" />);
+    const unavailable = screen.getByTestId('talktofit-unavailable').textContent ?? '';
+    expect(unavailable).toContain('No 3D animation for exercise “not_mapped_exercise”');
+    expect(unavailable).toContain('Our 3D simulator');
+    expect(unavailable).not.toMatch(/[А-Яа-яЁё]/);
+    cleanup();
+
+    act(() => setLocale('ru'));
+    render(<BiomechanicsTalkToFit3D slug="not_mapped_exercise" />);
+    const unavailableRu = screen.getByTestId('talktofit-unavailable').textContent ?? '';
+    expect(unavailableRu).toContain('нет 3D-анимации');
+    expect(unavailableRu).toContain('Наш 3D-симулятор');
   });
 });

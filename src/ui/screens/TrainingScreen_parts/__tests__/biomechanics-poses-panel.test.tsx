@@ -7,11 +7,13 @@
  * вердикт/углы/критерии», переключение поз, честные отказы (нет человека, нет модели, нет камеры).
  */
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import React from 'react';
 import { BiomechanicsPosesPanel } from '../BiomechanicsPosesPanel';
+import { setLocale } from '../BiomechanicsI18n';
+import { POSES_EN_DICT, poseEn } from '../biomechanics-poses-en';
 import { POSE_DEFINITIONS, POSE_IDS, type PoseLandmarkLike } from '../../../../engines/biomechanics/poses';
 
 const { detectMock, getPoseLandmarkerMock, saveTextFileApkMock, nativeFlag } = vi.hoisted(() => ({
@@ -133,6 +135,8 @@ let revokeUrlSpy: MockInstance<[url: string], void>;
 let blobCounter = 0;
 
 beforeEach(() => {
+  cleanup();
+  setLocale('ru');
   blobCounter = 0;
   fakeImageWidth = DEMO_FRAME_W;
   fakeImageHeight = DEMO_FRAME_H;
@@ -160,6 +164,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
+  setLocale('ru');
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true });
@@ -1324,5 +1330,149 @@ describe('BiomechanicsPosesPanel — экспорт результата JSON/CS
     expect(createUrlSpy).not.toHaveBeenCalled();
     expect(clicks.length).toBe(0);
     expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good');
+  });
+});
+
+describe('BiomechanicsPosesPanel — RU/EN слой', () => {
+  it('UI-словарь poses.ts: непустые EN без кириллицы, RU байт-в-байт, неизвестная строка → честный RU-fallback', () => {
+    const keys = Object.keys(POSES_EN_DICT);
+    expect(keys.length).toBeGreaterThanOrEqual(40);
+    for (const key of keys) {
+      const en = POSES_EN_DICT[key];
+      expect(typeof en, `EN для «${key}» — строка`).toBe('string');
+      expect(en.trim().length, `пустой EN для «${key}»`).toBeGreaterThan(0);
+      expect(en, `EN с крайними пробелами для «${key}»`).toBe(en.trim());
+      expect(en, `EN совпадает с RU для «${key}»`).not.toBe(key);
+      expect(/[А-Яа-яЁё]/.test(en), `кириллица в EN для «${key}»: ${en}`).toBe(false);
+    }
+    expect(poseEn('ru', 'Хорошо')).toBe('Хорошо');
+    expect(poseEn('en', 'Хорошо')).toBe('Good');
+    expect(poseEn('en', 'неизвестная динамическая строка 12.3°')).toBe('неизвестная динамическая строка 12.3°');
+    // Все 9 названий поз и подсказки ракурса движка покрыты словарём.
+    for (const id of POSE_IDS) {
+      expect(POSES_EN_DICT[POSE_DEFINITIONS[id].labelRu], `labelRu для ${id}`).toBeTruthy();
+      expect(POSES_EN_DICT[POSE_DEFINITIONS[id].viewHintRu], `viewHintRu для ${id}`).toBeTruthy();
+    }
+  });
+
+  it('живое переключение RU → EN → RU: шапка, вкладки поз, кнопки, статус, дисклеймер и источник переведены без смены data-testid', () => {
+    render(<BiomechanicsPosesPanel />);
+
+    // RU по умолчанию — как раньше.
+    expect(screen.getByTestId('biomech-poses-panel').textContent).toContain('ПОЗЫ · БОДИБИЛДИНГ');
+    expect(screen.getByTestId('bp-pose-double_biceps_front').textContent).toContain('Двойной бицепс спереди');
+    expect(screen.getByTestId('bp-status').textContent).toContain('Загрузите фото, демо-кадр или включите камеру');
+
+    act(() => setLocale('en'));
+
+    const root = screen.getByTestId('biomech-poses-panel');
+    expect(root.getAttribute('aria-label')).toBe('Bodybuilding pose analysis');
+    expect(root.textContent).toContain('POSES · BODYBUILDING');
+    expect(root.textContent).toContain('Pose analysis');
+    expect(root.textContent).toContain('MediaPipe Pose 33 points');
+    expect(root.textContent).toContain('offline');
+    expect(root.textContent).toContain('on-device');
+
+    // Вкладки поз: EN-названия 9 поз и пометки вида «references / measurements · no verdict / no verdict».
+    const defTab = screen.getByTestId('bp-pose-double_biceps_front');
+    expect(defTab.textContent).toContain('Front double biceps');
+    expect(defTab.textContent).toContain('references');
+    expect(screen.getByTestId('bp-pose-free').textContent).toContain('Free pose');
+    expect(screen.getByTestId('bp-pose-free').textContent).toContain('no verdict');
+    expect(screen.getByTestId('bp-pose-side_chest').textContent).toContain('Side chest');
+    expect(screen.getByTestId('bp-pose-side_chest').textContent).toContain('measurements · no verdict');
+    // data-testid / aria-pressed не изменились.
+    expect(screen.getByTestId('bp-pose-double_biceps_front').getAttribute('aria-pressed')).toBe('true');
+
+    // Пустая сцена, статус, кнопки, дисклеймер/источник — EN.
+    expect(screen.getByTestId('bp-stage-empty').textContent).toContain('Upload a photo or turn on the camera');
+    expect(screen.getByTestId('bp-stage-empty').textContent).toContain('from the front');
+    expect(screen.getByTestId('bp-status').textContent).toContain(
+      'Upload a photo, use the demo frame or turn on the camera',
+    );
+    expect(screen.getByTestId('bp-demo').textContent).toBe('Demo frame');
+    expect(screen.getByTestId('bp-camera').textContent).toBe('Camera');
+    expect(screen.getByText('Upload photo')).toBeTruthy();
+    expect(screen.getByTestId('bp-export-json').textContent).toBe('Export JSON');
+    expect(screen.getByTestId('bp-export-csv').textContent).toBe('Export CSV');
+    expect(screen.getByTestId('bp-pose-note').textContent).toContain('References from the reference prototype');
+    const disclaimer = screen.getByTestId('bp-disclaimer').textContent ?? '';
+    expect(disclaimer).toContain('Screening pose assessment, not a judging score');
+    expect(disclaimer).not.toMatch(/[А-Яа-яЁё]/);
+    const source = screen.getByTestId('bp-source-note').textContent ?? '';
+    expect(source).toContain('Front double biceps references are taken from the reference prototype');
+    expect(source).not.toMatch(/[А-Яа-яЁё]/);
+
+    // Обратно RU — живые подписи вернулись.
+    act(() => setLocale('ru'));
+    expect(screen.getByTestId('biomech-poses-panel').textContent).toContain('ПОЗЫ · БОДИБИЛДИНГ');
+    expect(screen.getByTestId('bp-pose-double_biceps_front').textContent).toContain('Двойной бицепс спереди');
+    expect(screen.getByTestId('bp-status').textContent).toContain('Загрузите фото, демо-кадр или включите камеру');
+    expect(screen.getByTestId('bp-demo').textContent).toBe('Демо-кадр');
+    expect(screen.getByTestId('bp-disclaimer').textContent).toContain('Скрининговая оценка позы');
+  });
+
+  it('EN после распознавания: вердикт/критерии/таблица EN, динамические строки движка честно остаются RU; возврат в RU', async () => {
+    render(<BiomechanicsPosesPanel />);
+    act(() => setLocale('en'));
+    fireEvent.click(screen.getByTestId('bp-demo'));
+    await waitFor(() => expect(screen.getByTestId('bp-verdict').getAttribute('data-verdict')).toBe('good'), {
+      timeout: 5000,
+    });
+
+    const plate = screen.getByTestId('bp-verdict').textContent ?? '';
+    expect(plate).toContain('VERDICT · REFERENCES MET');
+    expect(plate).toContain('Good');
+    expect(plate).not.toContain('Хорошо');
+    // Динамическая summary движка с числами остаётся RU (честная граница).
+    expect(plate).toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('bp-status').textContent).toContain('Pose recognized');
+    expect(screen.getByTestId('bp-status').textContent).toContain('on-device');
+
+    const criteriaCard = screen.getByTestId('bp-criteria');
+    expect(criteriaCard.textContent).toContain('CRITERIA · FRONT DOUBLE BICEPS');
+    expect(criteriaCard.textContent).toContain('Reference prototype targets — not judging standards');
+    const elbow = screen.getByTestId('bp-criterion-elbow_left').textContent ?? '';
+    expect(elbow).toContain('Left elbow angle (shoulder–elbow–wrist)');
+    expect(elbow).toContain('90.0°');
+    expect(elbow).toContain('Reference: 60–110° (prototype reference)');
+    expect(elbow).toContain('passed');
+    expect(elbow).not.toContain('выполнено');
+    // Симметрийная заметка движка содержит измеренное число → RU-fallback.
+    expect(screen.getByTestId('bp-criterion-symmetry_elbow').textContent).toMatch(/[А-Яа-яЁё]/);
+
+    expect(screen.getByTestId('bp-angle-label-leftElbow').textContent).toBe('Elbow L 90.0°');
+    expect(screen.getByTestId('bp-angle-label-rightElbow').textContent).toBe('Elbow R 95.0°');
+    expect(screen.getByTestId('bp-angle-row-elbow').textContent).toContain('Elbow');
+    expect(screen.getByTestId('bp-angles').textContent).toContain('ANGLES AND L/R SYMMETRY');
+    expect(screen.getByTestId('bp-tips').textContent).toContain('TIPS');
+    expect(screen.getByTestId('bp-tips').textContent).toContain(
+      'References met — compare the frame with the reference',
+    );
+
+    // Переключение обратно в RU: статические подписи, вердикт и статус возвращаются (статус хранит обе локали).
+    act(() => setLocale('ru'));
+    expect(screen.getByTestId('bp-verdict').textContent).toContain('Хорошо');
+    expect(screen.getByTestId('bp-status').textContent).toContain('Поза распознана');
+    expect(screen.getByTestId('bp-angle-label-leftElbow').textContent).toBe('Локоть Л 90.0°');
+    expect(screen.getByTestId('bp-criteria').textContent).toContain('КРИТЕРИИ · ДВОЙНОЙ БИЦЕПС СПЕРЕДИ');
+  });
+
+  it('EN measure/reference: пояснения без вердикта и пометка переноса порогов переведены, возврат в RU', () => {
+    render(<BiomechanicsPosesPanel />);
+    act(() => setLocale('en'));
+    fireEvent.click(screen.getByTestId('bp-pose-side_chest'));
+    expect(screen.getByTestId('bp-pose-note').textContent).toBe(
+      'References are not calibrated; measurements only, no scoring.',
+    );
+    fireEvent.click(screen.getByTestId('bp-pose-double_biceps_back'));
+    expect(screen.getByTestId('bp-pose-note').textContent).toContain(
+      'Thresholds transferred from the prototype front view to the back',
+    );
+    expect(screen.getByTestId('bp-pose-double_biceps_back').textContent).toContain('Back double biceps');
+    act(() => setLocale('ru'));
+    expect(screen.getByTestId('bp-pose-note').textContent).toContain(
+      'Пороги перенесены с переднего ракурса прототипа на задний',
+    );
   });
 });

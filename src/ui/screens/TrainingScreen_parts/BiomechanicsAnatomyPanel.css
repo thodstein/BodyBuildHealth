@@ -649,3 +649,196 @@
     animation: none !important;
   }
 }
+
+/* ── Live rig · LBS (второй режим вкладки «Анатомия · 3D») ── */
+
+.an-scene-wrap .an-hmr {
+  height: clamp(340px, 58vh, 580px);
+  min-height: 320px;
+}
+
+.an-live {
+  min-width: 0;
+}
+
+.an-mode-btn {
+  flex: 0 1 auto;
+}
+
+.an-swatch--bones {
+  background: #e8e2cd;
+}
+
+.an-swatch--connective {
+  background: #d6dbe4;
+}
+
+.an-swatch--shell {
+  background: #96989e;
+}
+
+.an-live-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+
+.an-live-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.an-timeline-field {
+  flex: 1 1 170px;
+}
+
+.an-live-btn,
+.an-clip-option {
+  min-height: 44px;
+  border: 1px solid var(--an-line);
+  background: rgba(11, 22, 40, 0.86);
+  color: var(--an-muted);
+  font-family: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    color 0.14s ease,
+    border-color 0.14s ease,
+    background 0.14s ease;
+}
+
+.an-live-btn:hover:not(:disabled),
+.an-clip-option:hover {
+  color: var(--an-text);
+  border-color: var(--an-line-strong);
+}
+
+.an-live-btn:disabled,
+.an-clip-option:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.an-combo {
+  position: relative;
+  min-width: 0;
+}
+
+.an-clip-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 176px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  text-align: left;
+}
+
+.an-clip-value {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.an-clip-caret {
+  flex: 0 0 auto;
+  color: var(--an-dim);
+}
+
+.an-clip-pop {
+  position: absolute;
+  z-index: 12;
+  top: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 230px;
+  max-width: min(320px, calc(100vw - 40px));
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--an-line-strong);
+  border-radius: 12px;
+  background: #0b1628;
+  box-shadow: 0 14px 36px rgba(2, 8, 20, 0.6);
+}
+
+.an-clip-option {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: var(--an-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.an-clip-option--on {
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.6);
+  background: var(--an-amber-soft);
+}
+
+.an-play-btn {
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 11.5px;
+}
+
+.an-play-btn[aria-pressed='true'] {
+  color: var(--an-cyan);
+  border-color: rgba(56, 189, 248, 0.55);
+  background: var(--an-cyan-soft);
+}
+
+.an-range {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
+.an-range:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.an-timeline-val {
+  font-family: var(--an-mono);
+  font-size: 10.5px;
+  color: var(--an-muted);
+}
+
+/* APK-guard: цели ≥44px даже при глобальном mobile-reset кнопок. */
+.an-panel .an-live-btn,
+.an-panel .an-clip-option,
+.an-panel .an-clip-trigger {
+  min-height: 44px;
+}
+
+@media (max-width: 719px) {
+  .an-scene-wrap .an-hmr {
+    height: clamp(300px, 46vh, 400px);
+    min-height: 300px;
+  }
+
+  .an-clip-trigger {
+    min-width: 0;
+  }
+
+  .an-clip-value {
+    max-width: 170px;
+  }
+}

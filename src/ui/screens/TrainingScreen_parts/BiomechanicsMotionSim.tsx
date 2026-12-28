@@ -34,6 +34,13 @@ import {
 } from '../../../engines/biomechanics/full-body';
 import { heatmapColor } from '../../../engines/biomechanics/muscles';
 import { normalizeAnthropometry } from '../../../engines/biomechanics/anthropometry';
+import {
+  formatDofRomReference,
+  getDofRomReference,
+  ROM_REFERENCE_COVERAGE,
+  ROM_REFERENCE_DISCLAIMER_EN,
+  ROM_REFERENCE_DISCLAIMER_RU,
+} from '../../../engines/biomechanics/rom-reference';
 import type { Anthropometry } from '../../../engines/biomechanics/types';
 import rawStraightPunchSpec from '../../../data/biomechanics/motion-sim/straight-punch.spec.json';
 import rawStepUpSpec from '../../../data/biomechanics/motion-sim/step-up.spec.json';
@@ -1127,6 +1134,8 @@ export interface BiomechanicsMotionSimProps {
 
 export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ anthropometry }) => {
   const { locale, L } = useBiomechT();
+  const sideLabel = (side: 'LEFT' | 'RIGHT' | 'MIDLINE'): string =>
+    side === 'LEFT' ? L('лево') : side === 'RIGHT' ? L('право') : L('срединная', 'midline');
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const bgGradId = `bm-bg-${baseId}`;
   const gridId = `bm-grid-${baseId}`;
@@ -2794,9 +2803,10 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                     )}
                   </ol>
                   <div className="bm-hint" data-testid="motion-region-note">
-                    Модельная нормированная оценка 0..1 (не Ньютоны, не диагноз): средняя/максимальная activationNorm и
-                    tensionNorm только из кадра полного тела; idle-пучки входят в среднюю как 0. Регион — по каталогу
-                    bodyRegion (неизвестный → other).
+                    {L(
+                      'Модельная нормированная оценка 0..1 (не Ньютоны, не диагноз): средняя/максимальная activationNorm и tensionNorm только из кадра полного тела; idle-пучки входят в среднюю как 0. Регион — по каталогу bodyRegion (неизвестный → other).',
+                      'Model normalized estimate 0..1 (not Newtons, not a diagnosis): mean/max activationNorm and tensionNorm from the full-body frame only; idle bundles count as 0 in the mean. Region — per bodyRegion catalog (unknown → other).',
+                    )}
                   </div>
                 </div>
 
@@ -2843,7 +2853,7 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                           >
                             <td>
                               <span style={{ display: 'block', fontWeight: 700, color: 'var(--bm-text)' }}>
-                                {j.joint} · {j.side === 'LEFT' ? L('лево') : L('право')}
+                                {j.joint} · {sideLabel(j.side)}
                               </span>
                               <span className="bm-mono bm-muted" style={{ fontSize: 10.5 }}>
                                 {j.joint}_{j.side}
@@ -2859,7 +2869,7 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                     </table>
                   </div>
                   <div className="bm-hint" data-testid="motion-gravity-note">
-                    {gravitySummary.noteRu}
+                    {locale === 'en' ? gravitySummary.noteEn : gravitySummary.noteRu}
                   </div>
                 </div>
 
@@ -2986,10 +2996,16 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                     )}
                   </div>
                   <div className="bm-hint" data-testid="motion-kinematics-note">
-                    {kinematicsSummary.noteRu}
+                    {L(
+                      kinematicsSummary.noteRu,
+                      'Descriptive kinematic metrics over the specification curves (min/max/range, L/R difference) — not norms, not a technique score and not a diagnosis.',
+                    )}
                   </div>
                   <div className="bm-hint" data-testid="motion-kinematics-hint">
-                    Описательно, без норм: разница L/R и размах по кривым спецификации; не оценка техники и не диагноз.
+                    {L(
+                      'Описательно, без норм: разница L/R и размах по кривым спецификации; не оценка техники и не диагноз.',
+                      'Descriptive, no norms: L/R difference and range across the specification curves; not a technique score and not a diagnosis.',
+                    )}
                   </div>
                 </div>
 
@@ -3036,7 +3052,7 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                           >
                             <td>
                               <span style={{ display: 'block', fontWeight: 700, color: 'var(--bm-text)' }}>
-                                {j.joint} · {j.side === 'LEFT' ? L('лево') : L('право')}
+                                {j.joint} · {sideLabel(j.side)}
                               </span>
                               <span className="bm-mono bm-muted" style={{ fontSize: 10.5 }}>
                                 {j.joint}_{j.side}
@@ -3052,7 +3068,7 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                     </table>
                   </div>
                   <div className="bm-hint" data-testid="motion-dynamics-note">
-                    {dynamicsSummary.noteRu}
+                    {locale === 'en' ? dynamicsSummary.noteEn : dynamicsSummary.noteRu}
                   </div>
                 </div>
 
@@ -3084,13 +3100,16 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                     </div>
                   </div>
                   <div className="bm-hint">
-                    Подсказка: кликните пучок/сустав на сцене или в списках — «Сводка» и подсветка обновятся.
+                    {L(
+                      'Подсказка: кликните пучок/сустав на сцене или в списках — «Сводка» и подсветка обновятся.',
+                      'Hint: click a bundle/joint in the scene or lists — the summary and highlighting update.',
+                    )}
                   </div>
                 </div>
 
                 <div className="bm-card">
                   <label className="bm-field-label" htmlFor={thresholdId}>
-                    Порог тяги (норм. модельная оценка)
+                    {L('Порог тяги (норм. модельная оценка)', 'Pull threshold (normalized model estimate)')}
                   </label>
                   <input
                     id={thresholdId}
@@ -3105,19 +3124,31 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                       setThreshold(Number.isFinite(n) ? Math.max(0, Math.min(0.5, n)) : 0);
                     }}
                     className="bm-range"
-                    aria-label="Порог тяги PULL на сцене: нормированная модельная оценка от 0 до 0.5"
-                    aria-valuetext={`${threshold.toFixed(2)} — линий: ${shownPulls.length}`}
+                    aria-label={L(
+                      'Порог тяги PULL на сцене: нормированная модельная оценка от 0 до 0.5',
+                      'PULL threshold on the scene: normalized model estimate from 0 to 0.5',
+                    )}
+                    aria-valuetext={L(
+                      `${threshold.toFixed(2)} — линий: ${shownPulls.length}`,
+                      `${threshold.toFixed(2)} — lines: ${shownPulls.length}`,
+                    )}
                   />
                   <div className="bm-threshold-row">
                     <span className="bm-mono bm-muted">tensionNorm ≥ {threshold.toFixed(2)}</span>
                     <span className="bm-mono bm-cyan" data-testid="motion-pull-counter">
-                      линий: {shownPulls.length}
+                      {L(`линий: ${shownPulls.length}`, `lines: ${shownPulls.length}`)}
                     </span>
                   </div>
                   <div className="bm-hint">
                     {!scene3dFailed && sceneMode === 'hq'
-                      ? 'В HD-режиме «Тяга» включает Heatmap по 41 группе мышц; порог tensionNorm применяется к линиям PULL в SVG-фолбэке и «Кинематике». Это модельная оценка 0..1, не Ньютоны.'
-                      : 'Фильтрует линии тяги на сцене (0..0.5); выделенный пучок остаётся видимым. Это модельная оценка 0..1, не Ньютоны.'}
+                      ? L(
+                          'В HD-режиме «Тяга» включает Heatmap по 41 группе мышц; порог tensionNorm применяется к линиям PULL в SVG-фолбэке и «Кинематике». Это модельная оценка 0..1, не Ньютоны.',
+                          'In HD mode "Pull" enables the Heatmap over 41 muscle groups; the tensionNorm threshold applies to PULL lines in the SVG fallback and "Kinematics". This is a model estimate 0..1, not Newtons.',
+                        )
+                      : L(
+                          'Фильтрует линии тяги на сцене (0..0.5); выделенный пучок остаётся видимым. Это модельная оценка 0..1, не Ньютоны.',
+                          'Filters the pull lines on the scene (0..0.5); the selected bundle stays visible. This is a model estimate 0..1, not Newtons.',
+                        )}
                   </div>
                 </div>
               </div>
@@ -3188,33 +3219,46 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
               <div {...panelProps('joints')}>
                 <div className="bm-panel-head">
                   <div>
-                    <div className="bm-panel-title">Углы заявленных суставов/DOF</div>
+                    <div className="bm-panel-title">
+                      {L('Углы заявленных суставов/DOF', 'Declared joint/DOF angles')}
+                    </div>
                     <div className="bm-panel-sub">
-                      {angleRows.length} строк · {declaredRecordCount} записей кадра из {frame.joints.length} · парные
-                      LEFT/RIGHT объединены
+                      {L(
+                        `${angleRows.length} строк · ${declaredRecordCount} записей кадра из ${frame.joints.length} · парные LEFT/RIGHT объединены`,
+                        `${angleRows.length} rows · ${declaredRecordCount} frame records of ${frame.joints.length} · paired LEFT/RIGHT merged`,
+                      )}
                     </div>
                   </div>
                   <span className="bm-chip">engine + extension</span>
                 </div>
                 <div className="bm-table-wrap" data-testid="motion-angles">
-                  <table className="bm-table" aria-label="Углы заявленных суставов и DOF в текущей фазе движения">
+                  <table
+                    className="bm-table"
+                    aria-label={L(
+                      'Углы заявленных суставов и DOF в текущей фазе движения',
+                      'Angles of declared joints and DOFs in the current movement phase',
+                    )}
+                  >
                     <thead>
                       <tr>
-                        <th>Сустав</th>
+                        <th>{L('Сустав', 'Joint')}</th>
                         <th>DOF</th>
-                        <th>Сторона</th>
-                        <th>Угол</th>
-                        <th>Движок</th>
+                        <th>{L('Сторона', 'Side')}</th>
+                        <th>{L('Угол', 'Angle')}</th>
+                        <th>{L('Движок', 'Engine')}</th>
+                        <th>{L('ROM-ориентир', 'ROM reference')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {angleRows.map((row) => {
                         const isSelected =
                           !!selectedJoint && selectedJoint.joint === row.joint && selectedJoint.dof === row.dof;
+                        const romRef = getDofRomReference(row.joint, row.dof);
                         return (
                           <tr
                             key={row.key}
                             data-testid={`motion-angle-${row.joint}-${row.dof}`}
+                            data-rom-covered={romRef ? 'true' : 'false'}
                             className={isSelected ? 'bm-row--selected' : undefined}
                           >
                             <td>
@@ -3238,21 +3282,43 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                                 <span className="bm-tag">engine</span>
                               )}
                             </td>
+                            <td
+                              className="bm-num"
+                              data-testid={`motion-rom-${row.joint}-${row.dof}`}
+                              title={
+                                romRef
+                                  ? locale === 'en'
+                                    ? ROM_REFERENCE_DISCLAIMER_EN
+                                    : ROM_REFERENCE_DISCLAIMER_RU
+                                  : undefined
+                              }
+                            >
+                              {formatDofRomReference(romRef, locale === 'en' ? 'en' : 'ru')}
+                            </td>
                           </tr>
                         );
                       })}
                       {angleRows.length === 0 && (
                         <tr>
-                          <td colSpan={5}>В кадре нет заявленных суставов/DOF.</td>
+                          <td colSpan={6}>
+                            {L('В кадре нет заявленных суставов/DOF.', 'No declared joints/DOFs in the frame.')}
+                          </td>
                         </tr>
                       )}
                     </tbody>
                   </table>
                 </div>
                 <div className="bm-hint">
-                  extension — сустав/DOF полного тела сверх 7 legacy-суставов физического ядра: кинематическая модельная
-                  оценка full-body.ts по кривой спецификации (не полная физика ОД); engine — основной DOF
-                  legacy-симулятора. Нажмите на имя сустава, чтобы подсветить его на сцене и открыть кривую.
+                  {L(
+                    'extension — сустав/DOF полного тела сверх 7 legacy-суставов физического ядра: кинематическая модельная оценка full-body.ts по кривой спецификации (не полная физика ОД); engine — основной DOF legacy-симулятора. Нажмите на имя сустава, чтобы подсветить его на сцене и открыть кривую.',
+                    'extension — a full-body joint/DOF beyond the 7 legacy joints of the physics core: a kinematic model estimate from full-body.ts along the specification curve (not full inverse dynamics); engine — the primary legacy simulator DOF. Click a joint name to highlight it in the scene and open its curve.',
+                  )}
+                </div>
+                <div className="bm-hint" data-testid="motion-rom-hint">
+                  {L(
+                    `ROM-ориентир: справочные значения из опубликованных исследований (${ROM_REFERENCE_COVERAGE.coveredDof} из ${ROM_REFERENCE_COVERAGE.totalDof} DOF каталога; не норматив и не порог скоринга; методики и выборки различаются).`,
+                    `ROM reference: published-study values (${ROM_REFERENCE_COVERAGE.coveredDof} of ${ROM_REFERENCE_COVERAGE.totalDof} catalog DOFs; not a norm or scoring threshold; methods and samples differ).`,
+                  )}
                 </div>
               </div>
 

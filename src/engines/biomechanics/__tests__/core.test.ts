@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   DE_LEVA_BODY,
+  DE_LEVA_TRUNK_PARTS,
   GRAVITY,
   computeCenterOfMass,
   defaultAnthropometry,
   normalizedBodyFractions,
+  segmentCom,
+  segmentInertia3DKgM2,
   segmentInertiaKgM2,
   segmentMassKg,
 } from '../anthropometry';
@@ -65,6 +68,158 @@ describe('anthropometry (Winter / de Leva)', () => {
     expect(segmentMassKg(a, 'thigh')).toBeCloseTo(90 * 0.1416, 1);
     expect(segmentInertiaKgM2(a, 'thigh')).toBeGreaterThan(0);
     expect(segmentInertiaKgM2(a, 'thigh')).toBeGreaterThan(segmentInertiaKgM2(a, 'shank'));
+  });
+
+  it('de Leva 1996 Table 4 (p. 1228): все 16 записей (8 сегментов × 2 пола), суммы масс и normalizedBodyFractions', () => {
+    const SEGMENTS = ['head', 'trunk', 'upperArm', 'forearm', 'hand', 'thigh', 'shank', 'foot'] as const;
+    const BILATERAL = ['upperArm', 'forearm', 'hand', 'thigh', 'shank', 'foot'];
+    type Row = { mass: number; com: number; trans: number; sag: number; long: number };
+    // Значения Table 4 (M/F): massFraction, comRatio (для trunk — 1 − CM_from_CERV), Trans/Sag/Long r.
+    const TABLE4: Record<'MALE' | 'FEMALE', Record<(typeof SEGMENTS)[number], Row>> = {
+      MALE: {
+        head: { mass: 0.0694, com: 0.5002, trans: 0.315, sag: 0.303, long: 0.261 },
+        trunk: { mass: 0.4346, com: 0.4862, trans: 0.306, sag: 0.328, long: 0.169 },
+        upperArm: { mass: 0.0271, com: 0.5772, trans: 0.269, sag: 0.285, long: 0.158 },
+        forearm: { mass: 0.0162, com: 0.4574, trans: 0.265, sag: 0.276, long: 0.121 },
+        hand: { mass: 0.0061, com: 0.3624, trans: 0.235, sag: 0.288, long: 0.184 },
+        thigh: { mass: 0.1416, com: 0.4095, trans: 0.329, sag: 0.329, long: 0.149 },
+        shank: { mass: 0.0433, com: 0.4459, trans: 0.249, sag: 0.255, long: 0.103 },
+        foot: { mass: 0.0137, com: 0.4415, trans: 0.245, sag: 0.257, long: 0.124 },
+      },
+      FEMALE: {
+        head: { mass: 0.0668, com: 0.4841, trans: 0.295, sag: 0.271, long: 0.261 },
+        trunk: { mass: 0.4257, com: 0.5036, trans: 0.292, sag: 0.307, long: 0.147 },
+        upperArm: { mass: 0.0255, com: 0.5754, trans: 0.26, sag: 0.278, long: 0.148 },
+        forearm: { mass: 0.0138, com: 0.4559, trans: 0.257, sag: 0.261, long: 0.094 },
+        hand: { mass: 0.0056, com: 0.3427, trans: 0.208, sag: 0.244, long: 0.154 },
+        thigh: { mass: 0.1478, com: 0.3612, trans: 0.364, sag: 0.369, long: 0.162 },
+        shank: { mass: 0.0481, com: 0.4416, trans: 0.267, sag: 0.271, long: 0.093 },
+        foot: { mass: 0.0129, com: 0.4014, trans: 0.279, sag: 0.299, long: 0.139 },
+      },
+    };
+    for (const sex of ['MALE', 'FEMALE'] as const) {
+      expect(Object.keys(DE_LEVA_BODY[sex]).sort()).toEqual([...SEGMENTS].sort());
+      for (const segment of SEGMENTS) {
+        const got = DE_LEVA_BODY[sex][segment];
+        const exp = TABLE4[sex][segment];
+        expect(got, `${sex}.${segment}`).toBeTruthy();
+        expect(got.massFraction, `${sex}.${segment}.massFraction`).toBeCloseTo(exp.mass, 10);
+        expect(got.comRatio, `${sex}.${segment}.comRatio`).toBeCloseTo(exp.com, 10);
+        // gyrationRatio = de Leva Transverse r (ML, сагиттальная плоскость); сохранены и Sagittal/Longitudinal r.
+        expect(got.gyrationRatio, `${sex}.${segment}.gyrationRatio`).toBeCloseTo(exp.trans, 10);
+        expect(got.sagittalAxisGyrationRatio, `${sex}.${segment}.sagittal`).toBeCloseTo(exp.sag, 10);
+        expect(got.longitudinalGyrationRatio, `${sex}.${segment}.longitudinal`).toBeCloseTo(exp.long, 10);
+      }
+    }
+    // Суммы долей массы до нормировки: MALE = 100.00%, FEMALE = 99.99%.
+    const rawSum = (sex: 'MALE' | 'FEMALE'): number =>
+      Object.entries(DE_LEVA_BODY[sex]).reduce(
+        (acc, [k, s]) => acc + s.massFraction * (BILATERAL.includes(k) ? 2 : 1),
+        0,
+      );
+    expect(rawSum('MALE')).toBeCloseTo(1.0, 10);
+    expect(rawSum('FEMALE')).toBeCloseTo(0.9999, 10);
+    // После normalizedBodyFractions сумма с учётом двусторонних = 1 для обоих полов.
+    for (const sex of ['MALE', 'FEMALE'] as const) {
+      const norm = normalizedBodyFractions(sex);
+      let sum = 0;
+      for (const [k, s] of Object.entries(norm)) sum += s.massFraction * (BILATERAL.includes(k) ? 2 : 1);
+      expect(sum).toBeCloseTo(1, 10);
+    }
+  });
+
+  it('segmentInertia3DKgM2: mediolateral === segmentInertiaKgM2, все три оси по формуле m·(k·L)²', () => {
+    const SEGMENTS = ['head', 'trunk', 'upperArm', 'forearm', 'hand', 'thigh', 'shank', 'foot'] as const;
+    for (const sex of ['MALE', 'FEMALE'] as const) {
+      const a = defaultAnthropometry({
+        heightCm: sex === 'MALE' ? 180 : 165,
+        bodyWeightKg: sex === 'MALE' ? 90 : 65,
+        sex,
+      });
+      const frac = normalizedBodyFractions(sex);
+      const lengths: Record<(typeof SEGMENTS)[number], number> = {
+        trunk: a.torsoCm / 100,
+        thigh: a.thighCm / 100,
+        shank: a.shankCm / 100,
+        upperArm: a.upperArmCm / 100,
+        forearm: a.forearmCm / 100,
+        foot: (a.footLengthCm ?? 0) / 100,
+        head: (a.heightCm * 0.13) / 100,
+        hand: (a.heightCm * 0.1) / 100,
+      };
+      for (const segment of SEGMENTS) {
+        const spec = frac[segment];
+        const m = a.bodyWeightKg * spec.massFraction;
+        const L = lengths[segment];
+        const tensor = segmentInertia3DKgM2(a, segment);
+        expect(tensor.mediolateralKgM2).toBe(segmentInertiaKgM2(a, segment));
+        expect(tensor.mediolateralKgM2).toBeCloseTo(m * (spec.gyrationRatio * L) ** 2, 12);
+        expect(tensor.anteroposteriorKgM2).toBeCloseTo(m * (spec.sagittalAxisGyrationRatio * L) ** 2, 12);
+        expect(tensor.longitudinalKgM2).toBeCloseTo(m * (spec.longitudinalGyrationRatio * L) ** 2, 12);
+        expect(tensor.mediolateralKgM2).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('DE_LEVA_TRUNK_PARTS: UPT/MPT/LPT равны Table 4, суммы масс = масса trunk (M 43.46%, F 42.57%)', () => {
+    type PartRow = {
+      key: 'upper' | 'middle' | 'lower';
+      endpoints: 'SUPR→XYPH' | 'XYPH→OMPH' | 'OMPH→MIDH';
+      mass: number;
+      com: number;
+      trans: number;
+      sag: number;
+      long: number;
+    };
+    const PARTS: Record<'MALE' | 'FEMALE', PartRow[]> = {
+      MALE: [
+        { key: 'upper', endpoints: 'SUPR→XYPH', mass: 0.1596, com: 0.2999, trans: 0.454, sag: 0.716, long: 0.659 },
+        { key: 'middle', endpoints: 'XYPH→OMPH', mass: 0.1633, com: 0.4502, trans: 0.383, sag: 0.482, long: 0.468 },
+        { key: 'lower', endpoints: 'OMPH→MIDH', mass: 0.1117, com: 0.6115, trans: 0.551, sag: 0.615, long: 0.587 },
+      ],
+      FEMALE: [
+        { key: 'upper', endpoints: 'SUPR→XYPH', mass: 0.1545, com: 0.2077, trans: 0.502, sag: 0.746, long: 0.718 },
+        { key: 'middle', endpoints: 'XYPH→OMPH', mass: 0.1465, com: 0.4512, trans: 0.354, sag: 0.433, long: 0.415 },
+        { key: 'lower', endpoints: 'OMPH→MIDH', mass: 0.1247, com: 0.492, trans: 0.402, sag: 0.433, long: 0.444 },
+      ],
+    };
+    for (const sex of ['MALE', 'FEMALE'] as const) {
+      let sum = 0;
+      for (const exp of PARTS[sex]) {
+        const got = DE_LEVA_TRUNK_PARTS[sex][exp.key];
+        expect(got.endpoints).toBe(exp.endpoints);
+        expect(got.massFraction).toBeCloseTo(exp.mass, 10);
+        expect(got.comRatio).toBeCloseTo(exp.com, 10);
+        expect(got.gyrationRatio).toBeCloseTo(exp.trans, 10);
+        expect(got.sagittalAxisGyrationRatio).toBeCloseTo(exp.sag, 10);
+        expect(got.longitudinalGyrationRatio).toBeCloseTo(exp.long, 10);
+        sum += got.massFraction;
+      }
+      expect(sum).toBeCloseTo(DE_LEVA_BODY[sex].trunk.massFraction, 10);
+      expect(sum).toBeCloseTo(sex === 'MALE' ? 0.4346 : 0.4257, 10);
+    }
+  });
+
+  it('segmentCom: comRatio по полу (Table 4), по умолчанию MALE', () => {
+    const p = { x: 0, y: 0 };
+    const d = { x: 1, y: 1 };
+    const m = segmentCom(p, d, 'head');
+    const f = segmentCom(p, d, 'head', 'FEMALE');
+    expect(m.x).toBeCloseTo(0.5002, 12);
+    expect(m.y).toBeCloseTo(0.5002, 12);
+    expect(f.x).toBeCloseTo(0.4841, 12);
+    expect(f.y).toBeCloseTo(0.4841, 12);
+    expect(segmentCom(p, d, 'head', 'MALE')).toEqual(m);
+    expect(segmentCom(p, d, 'trunk', 'MALE').x).toBeCloseTo(0.4862, 12);
+    expect(segmentCom(p, d, 'trunk', 'FEMALE').x).toBeCloseTo(0.5036, 12);
+    const a = { x: 1, y: 2 };
+    const b = { x: 3, y: 6 };
+    const thighM = segmentCom(a, b, 'thigh', 'MALE');
+    expect(thighM.x).toBeCloseTo(1 + 2 * 0.4095, 12);
+    expect(thighM.y).toBeCloseTo(2 + 4 * 0.4095, 12);
+    const thighF = segmentCom(a, b, 'thigh', 'FEMALE');
+    expect(thighF.x).toBeCloseTo(1 + 2 * 0.3612, 12);
+    expect(thighF.y).toBeCloseTo(2 + 4 * 0.3612, 12);
   });
 
   it('computes combined body + bar COM exactly', () => {

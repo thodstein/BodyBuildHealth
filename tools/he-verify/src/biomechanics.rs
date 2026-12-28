@@ -83,6 +83,140 @@ fn check_hq_glb(root: &Path, rel: &str, fail: &mut dyn FnMut(String)) -> usize {
     meshes
 }
 
+const HMR_MIN_JOINTS: usize = 100;
+const HMR_MIN_PRIMITIVES: usize = 4;
+
+/// human-muscle-rig v1.2.0 (robin38n/human-muscle-rig, CC BY 4.0; адаптировано из BodyParts3D):
+/// glTF 2.0 + Meshopt/quantization, ≤35 МБ, ≥4 примитива-слоя (muscles/bones/connective/shell),
+/// skin с ≥100 суставами (фактически 118). Возвращает (примитивов, суставов скина).
+fn check_human_muscle_rig(root: &Path, rel: &str, fail: &mut dyn FnMut(String)) -> (usize, usize) {
+    let p = root.join(rel);
+    let buf = match fs::read(&p) {
+        Ok(b) => b,
+        Err(_) => {
+            fail(format!("MISS {rel}"));
+            return (0, 0);
+        }
+    };
+    if !glb_header_ok(&buf) {
+        fail(format!("{rel}: невалидный glTF 2.0 заголовок/JSON-чанк"));
+        return (0, 0);
+    }
+    let size_mb = buf.len() as f64 / 1_048_576.0;
+    if size_mb > 35.0 {
+        fail(format!("{rel}: {size_mb:.1} МБ > 35 МБ"));
+    }
+    let chunk_len = u32::from_le_bytes([buf[12], buf[13], buf[14], buf[15]]) as usize;
+    let chunk_end = (20 + chunk_len).min(buf.len());
+    let chunk_text = String::from_utf8_lossy(&buf[20..chunk_end]).into_owned();
+    let j: Value = match serde_json::from_str(&chunk_text) {
+        Ok(v) => v,
+        Err(e) => {
+            fail(format!("{rel}: JSON-чанк невалиден: {e}"));
+            return (0, 0);
+        }
+    };
+    let primitives: usize = j
+        .get("meshes")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .map(|m| json_len(m.get("primitives")))
+                .sum::<usize>()
+        })
+        .unwrap_or(0);
+    if primitives < HMR_MIN_PRIMITIVES {
+        fail(format!(
+            "{rel}: примитивов {primitives} < {HMR_MIN_PRIMITIVES} (слои muscles/bones/connective/shell)"
+        ));
+    }
+    let (has_skin, joints) = match j.get("skins").and_then(|v| v.as_array()) {
+        Some(skins) if !skins.is_empty() => (
+            true,
+            skins
+                .iter()
+                .map(|s| json_len(s.get("joints")))
+                .sum::<usize>(),
+        ),
+        _ => {
+            fail(format!("{rel}: нет skin"));
+            (false, 0)
+        }
+    };
+    if has_skin && joints < HMR_MIN_JOINTS {
+        fail(format!("{rel}: суставов скина {joints} < {HMR_MIN_JOINTS}"));
+    }
+    let ext_used: Vec<String> = j
+        .get("extensionsUsed")
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().map(json_str).collect())
+        .unwrap_or_default();
+    for need in ["EXT_meshopt_compression", "KHR_mesh_quantization"] {
+        if !ext_used.iter().any(|e| e == need) {
+            fail(format!(
+                "{rel}: extensionsUsed не содержит {need} (есть: {})",
+                ext_used.join(", ")
+            ));
+        }
+    }
+    let ext_required: Vec<String> = j
+        .get("extensionsRequired")
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().map(json_str).collect())
+        .unwrap_or_default();
+    for need in ["EXT_meshopt_compression", "KHR_mesh_quantization"] {
+        if !ext_required.iter().any(|e| e == need) {
+            fail(format!(
+                "{rel}: extensionsRequired не содержит {need} (есть: {})",
+                ext_required.join(", ")
+            ));
+        }
+    }
+    // 4 слоя-примитива обязаны ссылаться на материалы muscles/bones/connective/shell.
+    let material_names: Vec<String> = j
+        .get("materials")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .map(|m| {
+                    m.get("name")
+                        .and_then(|n| n.as_str())
+                        .unwrap_or("")
+                        .to_string()
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut used_materials: Vec<usize> = Vec::new();
+    if let Some(meshes) = j.get("meshes").and_then(|v| v.as_array()) {
+        for m in meshes {
+            if let Some(prims) = m.get("primitives").and_then(|v| v.as_array()) {
+                for prim in prims {
+                    if let Some(mi) = prim.get("material").and_then(|v| v.as_u64()) {
+                        let mi = mi as usize;
+                        if !used_materials.contains(&mi) {
+                            used_materials.push(mi);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let used_names: Vec<&str> = used_materials
+        .iter()
+        .map(|&i| material_names.get(i).map(|s| s.as_str()).unwrap_or(""))
+        .collect();
+    for need in ["muscles", "bones", "connective", "shell"] {
+        if !used_names.iter().any(|n| *n == need) {
+            fail(format!(
+                "{rel}: слой-материал {need} не используется примитивами (материалы примитивов: {})",
+                used_names.join(", ")
+            ));
+        }
+    }
+    (primitives, joints)
+}
+
 fn check_hq_catalog(root: &Path, fail: &mut dyn FnMut(String)) -> (usize, usize) {
     let mut oa_catalog_len = 0usize;
     let mut oa_muscle_count = 0usize;
@@ -552,6 +686,18 @@ pub fn run(root: &Path) -> i32 {
     let (oa_catalog_len, oa_muscle_count) = check_hq_catalog(root, &mut |msg| ctx.fail(msg));
     check_hq_attribution(root, &mut |msg| ctx.fail(msg));
 
+    // 7. human-muscle-rig v1.2.0 (CC BY 4.0, robin38n/human-muscle-rig): GLB мужской и женской моделей.
+    let mut hmr_stats = [(0usize, 0usize); 2];
+    for (idx, rel) in [
+        "public/models/human-muscle-rig.complete.meshopt.glb",
+        "public/models/human-muscle-rig.female.complete.meshopt.glb",
+    ]
+    .iter()
+    .enumerate()
+    {
+        hmr_stats[idx] = check_human_muscle_rig(root, rel, &mut |msg| ctx.fail(msg));
+    }
+
     if !ctx.fails.is_empty() {
         eprintln!("[verify-biomechanics-guards] FAIL:");
         for f in &ctx.fails {
@@ -560,7 +706,7 @@ pub fn run(root: &Path) -> i32 {
         return 1;
     }
     println!(
-        "[verify-biomechanics-guards] OK: 0 Python files · {} prod-файлов без заглушек/Math.random · каталог {} упражнений · манифест {} костей / {} пучков · anatomy_athlete.glb {} muscle_* sub-mesh / {} суставов скина / {} PBR-материалов (normalTexture у всех, текстур: {}) · equip_barbell OK · open-anatomy.glb {}/{} мешей / {} структур / {} группа мышц (CC BY 4.0) OK",
+        "[verify-biomechanics-guards] OK: 0 Python files · {} prod-файлов без заглушек/Math.random · каталог {} упражнений · манифест {} костей / {} пучков · anatomy_athlete.glb {} muscle_* sub-mesh / {} суставов скина / {} PBR-материалов (normalTexture у всех, текстур: {}) · equip_barbell OK · open-anatomy.glb {}/{} мешей / {} структур / {} группа мышц (CC BY 4.0) OK · human-muscle-rig.glb {}/{} примитивов / {}/{} суставов скина OK",
         module_files.len(),
         exercise_count,
         manifest_bone_count,
@@ -572,7 +718,11 @@ pub fn run(root: &Path) -> i32 {
         oa_meshes[0],
         oa_meshes[1],
         oa_catalog_len,
-        oa_muscle_count
+        oa_muscle_count,
+        hmr_stats[0].0,
+        hmr_stats[1].0,
+        hmr_stats[0].1,
+        hmr_stats[1].1
     );
     0
 }
@@ -681,6 +831,43 @@ mod tests {
         let mut fails = Vec::new();
         check_hq_attribution(root, &mut |msg| fails.push(msg));
         fails
+    }
+
+    fn valid_hmr_json(primitives: usize, joints: usize, ext: &[&str]) -> String {
+        let prim_items = (0..primitives)
+            .map(|i| format!("{{\"material\":{}}}", i % 4))
+            .collect::<Vec<_>>()
+            .join(",");
+        let joint_items = (0..joints)
+            .map(|i| i.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        let ext_items = ext
+            .iter()
+            .map(|e| format!("\"{e}\""))
+            .collect::<Vec<_>>()
+            .join(",");
+        format!(
+            "{{\"asset\":{{\"version\":\"2.0\"}},\"materials\":[{{\"name\":\"muscles\"}},{{\"name\":\"bones\"}},{{\"name\":\"connective\"}},{{\"name\":\"shell\"}}],\"meshes\":[{{\"primitives\":[{prim_items}]}}],\"skins\":[{{\"joints\":[{joint_items}]}}],\"extensionsUsed\":[{ext_items}],\"extensionsRequired\":[{ext_items}]}}"
+        )
+    }
+
+    fn valid_hmr_json_no_required(primitives: usize, joints: usize) -> String {
+        valid_hmr_json(
+            primitives,
+            joints,
+            &["EXT_meshopt_compression", "KHR_mesh_quantization"],
+        )
+        .replace(
+            ",\"extensionsRequired\":[\"EXT_meshopt_compression\",\"KHR_mesh_quantization\"]",
+            "",
+        )
+    }
+
+    fn run_hmr(root: &Path, rel: &str) -> ((usize, usize), Vec<String>) {
+        let mut fails = Vec::new();
+        let stats = check_human_muscle_rig(root, rel, &mut |msg| fails.push(msg));
+        (stats, fails)
     }
 
     #[test]
@@ -833,6 +1020,216 @@ mod tests {
         let (meshes, fails) = run_glb(&root, rel);
         assert_eq!(meshes, 0);
         assert_eq!(fails, vec![format!("MISS {rel}")]);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hmr_glb_happy_path_returns_primitives_joints_and_no_fails() {
+        let root = temp_root("hmr-ok");
+        let rel = "public/models/human-muscle-rig.complete.meshopt.glb";
+        let json = valid_hmr_json(
+            4,
+            118,
+            &["EXT_meshopt_compression", "KHR_mesh_quantization"],
+        );
+        write_glb(&root, rel, &make_glb(&json));
+        let ((primitives, joints), fails) = run_hmr(&root, rel);
+        assert_eq!((primitives, joints), (4, 118));
+        assert!(fails.is_empty(), "unexpected fails: {fails:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hmr_glb_missing_file_reports_miss() {
+        let root = temp_root("hmr-missing");
+        let rel = "public/models/human-muscle-rig.female.complete.meshopt.glb";
+        let (stats, fails) = run_hmr(&root, rel);
+        assert_eq!(stats, (0, 0));
+        assert_eq!(fails, vec![format!("MISS {rel}")]);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hmr_glb_truncated_8_and_19_bytes_fail_without_panic() {
+        let root = temp_root("hmr-truncated");
+        let rel = "public/models/human-muscle-rig.complete.meshopt.glb";
+        let version2 = [b'g', b'l', b'T', b'F', 2, 0, 0, 0];
+        let mut nineteen = version2.to_vec();
+        nineteen.resize(19, 0);
+        for bytes in [version2.to_vec(), nineteen] {
+            assert!(!glb_header_ok(&bytes));
+            write_glb(&root, rel, &bytes);
+            let (stats, fails) = run_hmr(&root, rel);
+            assert_eq!(stats, (0, 0));
+            assert_eq!(
+                fails,
+                vec![format!("{rel}: невалидный glTF 2.0 заголовок/JSON-чанк")]
+            );
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hmr_glb_invalid_json_chunk_fails() {
+        let root = temp_root("hmr-bad-json");
+        let rel = "public/models/human-muscle-rig.female.complete.meshopt.glb";
+        write_glb(&root, rel, &make_glb("{not json"));
+        let (stats, fails) = run_hmr(&root, rel);
+        assert_eq!(stats, (0, 0));
+        assert_eq!(fails.len(), 1, "{fails:?}");
+        assert!(
+            fails[0].starts_with(&format!("{rel}: JSON-чанк невалиден: ")),
+            "{fails:?}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hmr_glb_without_skin_fails() {
+        let root = temp_root("hmr-no-skin");
+        let rel = "public/models/human-muscle-rig.complete.meshopt.glb";
+        let json = "{\"asset\":{\"version\":\"2.0\"},\"materials\":[{\"name\":\"muscles\"},{\"name\":\"bones\"},{\"name\":\"connective\"},{\"name\":\"shell\"}],\"meshes\":[{\"primitives\":[{\"material\":0},{\"material\":1},{\"material\":2},{\"material\":3}]}],\"extensionsUsed\":[\"EXT_meshopt_compression\",\"KHR_mesh_quantization\"],\"extensionsRequired\":[\"EXT_meshopt_compression\",\"KHR_mesh_quantization\"]}";
+        write_glb(&root, rel, &make_glb(json));
+        let ((primitives, joints), fails) = run_hmr(&root, rel);
+        assert_eq!((primitives, joints), (4, 0));
+        assert_eq!(fails, vec![format!("{rel}: нет skin")]);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hmr_glb_joint_threshold_99_fails_and_100_passes() {
+        let root = temp_root("hmr-joints");
+        let rel = "public/models/human-muscle-rig.complete.meshopt.glb";
+        let ext = ["EXT_meshopt_compression", "KHR_mesh_quantization"];
+
+        write_glb(&root, rel, &make_glb(&valid_hmr_json(4, 99, &ext)));
+        let ((primitives, joints), fails) = run_hmr(&root, rel);
+        assert_eq!((primitives, joints), (4, 99));
+        assert_eq!(fails, vec![format!("{rel}: суставов скина 99 < 100")]);
+
+        write_glb(&root, rel, &make_glb(&valid_hmr_json(4, 100, &ext)));
+        let ((primitives, joints), fails) = run_hmr(&root, rel);
+        assert_eq!((primitives, joints), (4, 100));
+        assert!(fails.is_empty(), "unexpected fails: {fails:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hmr_glb_primitive_threshold_3_fails_and_4_passes() {
+        let root = temp_root("hmr-primitives");
+        let rel = "public/models/human-muscle-rig.female.complete.meshopt.glb";
+        let ext = ["EXT_meshopt_compression", "KHR_mesh_quantization"];
+
+        write_glb(&root, rel, &make_glb(&valid_hmr_json(3, 118, &ext)));
+        let ((primitives, joints), fails) = run_hmr(&root, rel);
+        assert_eq!((primitives, joints), (3, 118));
+        assert!(
+            fails.iter().any(|f| f.contains("примитивов 3 < 4")),
+            "{fails:?}"
+        );
+        // 3 примитива используют только материалы 0..2 → не хватает слоя shell.
+        assert!(
+            fails
+                .iter()
+                .any(|f| f.contains("слой-материал shell не используется")),
+            "{fails:?}"
+        );
+
+        write_glb(&root, rel, &make_glb(&valid_hmr_json(4, 118, &ext)));
+        let ((primitives, joints), fails) = run_hmr(&root, rel);
+        assert_eq!((primitives, joints), (4, 118));
+        assert!(fails.is_empty(), "unexpected fails: {fails:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hmr_glb_missing_extensions_are_named() {
+        let root = temp_root("hmr-extensions");
+        let rel = "public/models/human-muscle-rig.complete.meshopt.glb";
+
+        write_glb(
+            &root,
+            rel,
+            &make_glb(&valid_hmr_json(4, 118, &["KHR_mesh_quantization"])),
+        );
+        let (_, fails) = run_hmr(&root, rel);
+        assert!(
+            fails
+                .iter()
+                .any(|f| f.contains("extensionsUsed не содержит EXT_meshopt_compression")),
+            "{fails:?}"
+        );
+        assert!(
+            fails
+                .iter()
+                .any(|f| f.contains("extensionsRequired не содержит EXT_meshopt_compression")),
+            "{fails:?}"
+        );
+        assert_eq!(fails.len(), 2, "{fails:?}");
+
+        write_glb(&root, rel, &make_glb(&valid_hmr_json(4, 118, &[])));
+        let (_, fails) = run_hmr(&root, rel);
+        assert_eq!(fails.len(), 4, "{fails:?}");
+        assert!(fails.iter().any(|f| f.contains("EXT_meshopt_compression")));
+        assert!(fails.iter().any(|f| f.contains("KHR_mesh_quantization")));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hmr_glb_missing_required_extensions_fails() {
+        let root = temp_root("hmr-required");
+        let rel = "public/models/human-muscle-rig.complete.meshopt.glb";
+        write_glb(&root, rel, &make_glb(&valid_hmr_json_no_required(4, 118)));
+        let (_, fails) = run_hmr(&root, rel);
+        assert_eq!(fails.len(), 2, "{fails:?}");
+        assert!(
+            fails
+                .iter()
+                .any(|f| f.contains("extensionsRequired не содержит EXT_meshopt_compression")),
+            "{fails:?}"
+        );
+        assert!(
+            fails
+                .iter()
+                .any(|f| f.contains("extensionsRequired не содержит KHR_mesh_quantization")),
+            "{fails:?}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hmr_glb_layers_must_use_four_named_materials() {
+        let root = temp_root("hmr-layers");
+        let rel = "public/models/human-muscle-rig.female.complete.meshopt.glb";
+        // 4 примитива, но все ссылаются на материал 0 ('muscles') → нет bones/connective/shell.
+        let json = "{\"asset\":{\"version\":\"2.0\"},\"materials\":[{\"name\":\"muscles\"}],\"meshes\":[{\"primitives\":[{\"material\":0},{\"material\":0},{\"material\":0},{\"material\":0}]}],\"skins\":[{\"joints\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118]}],\"extensionsUsed\":[\"EXT_meshopt_compression\",\"KHR_mesh_quantization\"],\"extensionsRequired\":[\"EXT_meshopt_compression\",\"KHR_mesh_quantization\"]}";
+        write_glb(&root, rel, &make_glb(json));
+        let (_, fails) = run_hmr(&root, rel);
+        assert_eq!(fails.len(), 3, "{fails:?}");
+        for need in ["bones", "connective", "shell"] {
+            assert!(
+                fails
+                    .iter()
+                    .any(|f| f.contains(&format!("слой-материал {need} не используется"))),
+                "{fails:?}"
+            );
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn hmr_glb_over_35mb_fails() {
+        let root = temp_root("hmr-size");
+        let rel = "public/models/human-muscle-rig.complete.meshopt.glb";
+        let mut bytes = make_glb(&valid_hmr_json(
+            4,
+            118,
+            &["EXT_meshopt_compression", "KHR_mesh_quantization"],
+        ));
+        bytes.resize(36 * 1024 * 1024, 0);
+        write_glb(&root, rel, &bytes);
+        let (_, fails) = run_hmr(&root, rel);
+        assert!(fails.iter().any(|f| f.contains("> 35 МБ")), "{fails:?}");
         let _ = fs::remove_dir_all(&root);
     }
 

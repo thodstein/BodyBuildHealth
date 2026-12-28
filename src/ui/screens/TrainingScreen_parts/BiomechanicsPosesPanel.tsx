@@ -38,6 +38,8 @@ import {
 } from '../../../engines/biomechanics/poses';
 import { isNativeApp } from '../../../core/app-platform';
 import { saveTextFileApk } from '../../../core/apk-share';
+import { useBiomechT, type Locale } from './BiomechanicsI18n';
+import { poseEn } from './biomechanics-poses-en';
 import './BiomechanicsPosesPanel.css';
 
 export interface BiomechanicsPosesPanelProps {
@@ -90,11 +92,21 @@ const SEVERITY_WORD_RU: Record<PoseCriterionSeverity, string> = {
   info: 'измерение',
 };
 
+const SEVERITY_WORD_EN: Record<PoseCriterionSeverity, string> = {
+  ok: 'passed',
+  warn: 'warning',
+  fail: 'failed',
+  info: 'measurement',
+};
+
 const POSE_EXPORT_JSON_FILENAME = 'biomech-pose-result.json';
 const POSE_EXPORT_CSV_FILENAME = 'biomech-pose-result.csv';
 const POSE_DISCLAIMER_RU = 'Скрининговая оценка позы, не судейская оценка и не медицинская диагностика/рекомендация.';
 const POSE_DISCLAIMER_SUB_RU =
   'При боли или травме остановитесь и обратитесь к врачу. Фото обрабатывается локально на устройстве и не отправляется в сеть.';
+const POSE_DISCLAIMER_EN = 'Screening pose assessment, not a judging score and not medical diagnosis/advice.';
+const POSE_DISCLAIMER_SUB_EN =
+  'If you feel pain or have an injury, stop and consult a doctor. The photo is processed locally on the device and is not sent to the network.';
 
 interface PoseExportPayload {
   poseId: BodybuildingPoseId;
@@ -193,6 +205,13 @@ interface StatusState {
   tone: StatusTone;
 }
 
+/** Статус хранит обе локали: переключение RU/EN обновляет уже показанное сообщение. */
+interface StatusEntry {
+  tone: StatusTone;
+  ru: string;
+  en: string;
+}
+
 interface StageSource {
   image: HTMLImageElement | HTMLCanvasElement;
   w: number;
@@ -216,10 +235,9 @@ interface PoseDetectorLike {
   detectForVideo?: (input: HTMLCanvasElement, ts: number) => RawDetectResult | Promise<RawDetectResult>;
 }
 
-const INITIAL_STATUS: StatusState = {
-  tone: 'info',
-  text: 'Загрузите фото, демо-кадр или включите камеру — распознавание идёт локально на устройстве.',
-};
+const INITIAL_STATUS_RU = 'Загрузите фото, демо-кадр или включите камеру — распознавание идёт локально на устройстве.';
+const INITIAL_STATUS_EN =
+  'Upload a photo, use the demo frame or turn on the camera — recognition runs locally on-device.';
 
 function containRect(srcW: number, srcH: number): RectBox {
   if (!(srcW > 0) || !(srcH > 0)) return { ox: 0, oy: 0, dw: STAGE_W, dh: STAGE_H };
@@ -292,65 +310,90 @@ interface VerdictPlate {
   lead: string;
 }
 
-function buildVerdictPlate(result: BodybuildingPoseResult | null, busy: boolean, status: StatusState): VerdictPlate {
+function buildVerdictPlate(
+  result: BodybuildingPoseResult | null,
+  busy: boolean,
+  status: StatusState,
+  locale: Locale,
+  L: (ru: string, en?: string) => string,
+): VerdictPlate {
   if (!result) {
     if (busy) {
       return {
         tone: 'idle',
-        kicker: 'РАСПОЗНАВАНИЕ',
-        headline: 'Анализ кадра…',
-        lead: 'MediaPipe Pose ищет 33 точки на устройстве.',
+        kicker: L('РАСПОЗНАВАНИЕ', 'RECOGNITION'),
+        headline: L('Анализ кадра…', 'Analyzing frame…'),
+        lead: L('MediaPipe Pose ищет 33 точки на устройстве.', 'MediaPipe Pose is locating 33 points on-device.'),
       };
     }
     if (status.tone === 'error') {
       return {
         tone: 'no_person',
-        kicker: 'ВЕРДИКТ НЕ ВЫНЕСЕН',
-        headline: 'Результат не получен',
+        kicker: L('ВЕРДИКТ НЕ ВЫНЕСЕН', 'NO VERDICT'),
+        headline: L('Результат не получен', 'No result'),
         lead: status.text,
       };
     }
     return {
       tone: 'idle',
-      kicker: 'ОЖИДАЕТ КАДР',
-      headline: 'Загрузите фото или включите камеру',
-      lead: 'Выберите файл, демо-кадр или камеру — разбор появится здесь.',
+      kicker: L('ОЖИДАЕТ КАДР', 'AWAITING FRAME'),
+      headline: L('Загрузите фото или включите камеру', 'Upload a photo or turn on the camera'),
+      lead: L(
+        'Выберите файл, демо-кадр или камеру — разбор появится здесь.',
+        'Choose a file, the demo frame or the camera — the analysis will appear here.',
+      ),
     };
   }
   if (result.verdict === 'good') {
     return {
       tone: 'good',
-      kicker: 'ВЕРДИКТ · ОРИЕНТИРЫ ВЫПОЛНЕНЫ',
-      headline: result.headlineRu,
-      lead: result.summaryRu,
+      kicker: L('ВЕРДИКТ · ОРИЕНТИРЫ ВЫПОЛНЕНЫ', 'VERDICT · REFERENCES MET'),
+      headline: poseEn(locale, result.headlineRu),
+      lead: poseEn(locale, result.summaryRu),
     };
   }
   if (result.verdict === 'fix') {
-    return { tone: 'fix', kicker: 'ВЕРДИКТ · ПРОВЕРЬТЕ УГЛЫ', headline: result.headlineRu, lead: result.summaryRu };
+    return {
+      tone: 'fix',
+      kicker: L('ВЕРДИКТ · ПРОВЕРЬТЕ УГЛЫ', 'VERDICT · CHECK THE ANGLES'),
+      headline: poseEn(locale, result.headlineRu),
+      lead: poseEn(locale, result.summaryRu),
+    };
   }
   if (result.verdict === 'neutral') {
+    const labelRu = POSE_DEFINITIONS[result.poseId]?.labelRu ?? 'ПОЗА';
     return {
       tone: 'neutral',
       kicker:
         result.poseId === 'free'
-          ? 'СВОБОДНАЯ ПОЗА · БЕЗ ВЕРДИКТА'
-          : `${POSE_DEFINITIONS[result.poseId]?.labelRu ?? 'ПОЗА'} · БЕЗ ВЕРДИКТА`,
-      headline: result.headlineRu,
-      lead: result.summaryRu,
+          ? L('СВОБОДНАЯ ПОЗА · БЕЗ ВЕРДИКТА', 'FREE POSE · NO VERDICT')
+          : L(`${labelRu} · БЕЗ ВЕРДИКТА`, `${labelRu === 'ПОЗА' ? 'POSE' : poseEn('en', labelRu)} · NO VERDICT`),
+      headline: poseEn(locale, result.headlineRu),
+      lead: poseEn(locale, result.summaryRu),
     };
   }
-  return { tone: 'no_person', kicker: 'ВЕРДИКТ НЕ ВЫНЕСЕН', headline: result.headlineRu, lead: result.summaryRu };
+  return {
+    tone: 'no_person',
+    kicker: L('ВЕРДИКТ НЕ ВЫНЕСЕН', 'NO VERDICT'),
+    headline: poseEn(locale, result.headlineRu),
+    lead: poseEn(locale, result.summaryRu),
+  };
 }
 
 export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanelProps) {
+  const { locale, L } = useBiomechT();
   const fileInputId = useId();
 
   const [poseId, setPoseId] = useState<BodybuildingPoseId>('double_biceps_front');
   const [landmarks, setLandmarks] = useState<PoseLandmarkLike[] | null>(null);
   const [stage, setStage] = useState<StageSource | null>(null);
-  const [status, setStatus] = useState<StatusState>(INITIAL_STATUS);
+  const [status, setStatus] = useState<StatusEntry | null>(null);
   const [busy, setBusy] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
+
+  const showStatus = useCallback((tone: StatusTone, ru: string, en: string) => {
+    setStatus({ tone, ru, en });
+  }, []);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -520,64 +563,76 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
     if (cameraOnRef.current || cameraStartingRef.current) {
       cleanupCameraResources();
       setCameraOn(false);
-      setStatus({ tone: 'info', text: 'Камера остановлена: секция скрыта.' });
+      showStatus('info', 'Камера остановлена: секция скрыта.', 'Camera stopped: section hidden.');
     }
-  }, [active, cleanupCameraResources]);
+  }, [active, cleanupCameraResources, showStatus]);
 
-  const runLandmarker = useCallback(async (source: HTMLCanvasElement, seq: number) => {
-    if (seqRef.current !== seq || !mountedRef.current) return;
-    setBusy(true);
-    try {
-      const lm = (await getPoseLandmarker()) as PoseDetectorLike | null;
+  const runLandmarker = useCallback(
+    async (source: HTMLCanvasElement, seq: number) => {
       if (seqRef.current !== seq || !mountedRef.current) return;
-      if (!lm) {
+      setBusy(true);
+      try {
+        const lm = (await getPoseLandmarker()) as PoseDetectorLike | null;
+        if (seqRef.current !== seq || !mountedRef.current) return;
+        if (!lm) {
+          setLandmarks(null);
+          setBusy(false);
+          showStatus(
+            'error',
+            'Модель MediaPipe Pose недоступна: локальные WASM/модель не загрузились. Анализ остановлен без выдуманного результата.',
+            'MediaPipe Pose model is unavailable: the local WASM/model failed to load. Analysis stopped without a fabricated result.',
+          );
+          return;
+        }
+        let res: RawDetectResult | null = null;
+        // Штатный PoseLandmarker приложения создан в runningMode='VIDEO' — сначала detectForVideo с монотонным PTS.
+        // detect() (IMAGE-режим) пробуем только как fallback, если detectForVideo нет/не сработал.
+        if (typeof lm.detectForVideo === 'function') {
+          try {
+            res = await lm.detectForVideo(source, nextPoseTimestampMs());
+          } catch (videoErr) {
+            if (typeof lm.detect === 'function') res = await lm.detect(source);
+            else throw videoErr;
+          }
+        } else if (typeof lm.detect === 'function') {
+          res = await lm.detect(source);
+        } else {
+          res = null;
+        }
+        if (seqRef.current !== seq || !mountedRef.current) return;
+        const raw = res?.landmarks?.[0] ?? res?.poseLandmarks?.[0];
+        if (!Array.isArray(raw)) {
+          setLandmarks([]);
+          setBusy(false);
+          const hintRu = poseViewHintRu(poseIdRef.current);
+          showStatus(
+            'info',
+            `Человек не найден на кадре: поза не распознана. Вердикт не выносится — загрузите фото в полный рост, ${hintRu}, при ровном свете.`,
+            `Person not detected in the frame: pose not recognized. No verdict is made — upload a full-body photo, ${poseEn('en', hintRu)}, in even lighting.`,
+          );
+          return;
+        }
+        setLandmarks(mapRawLandmarks(raw));
+        setBusy(false);
+        showStatus(
+          'ok',
+          'Поза распознана: 33 точки MediaPipe Pose (on-device).',
+          'Pose recognized: 33 MediaPipe Pose points (on-device).',
+        );
+      } catch {
+        if (seqRef.current !== seq || !mountedRef.current) return;
         setLandmarks(null);
         setBusy(false);
-        setStatus({
-          tone: 'error',
-          text: 'Модель MediaPipe Pose недоступна: локальные WASM/модель не загрузились. Анализ остановлен без выдуманного результата.',
-        });
-        return;
+        const hintRu = poseViewHintRu(poseIdRef.current);
+        showStatus(
+          'error',
+          `Не удалось распознать позу на кадре. Попробуйте другое фото: полный рост, ${hintRu}, ровный свет.`,
+          `Could not recognize the pose in the frame. Try another photo: full body, ${poseEn('en', hintRu)}, even lighting.`,
+        );
       }
-      let res: RawDetectResult | null = null;
-      // Штатный PoseLandmarker приложения создан в runningMode='VIDEO' — сначала detectForVideo с монотонным PTS.
-      // detect() (IMAGE-режим) пробуем только как fallback, если detectForVideo нет/не сработал.
-      if (typeof lm.detectForVideo === 'function') {
-        try {
-          res = await lm.detectForVideo(source, nextPoseTimestampMs());
-        } catch (videoErr) {
-          if (typeof lm.detect === 'function') res = await lm.detect(source);
-          else throw videoErr;
-        }
-      } else if (typeof lm.detect === 'function') {
-        res = await lm.detect(source);
-      } else {
-        res = null;
-      }
-      if (seqRef.current !== seq || !mountedRef.current) return;
-      const raw = res?.landmarks?.[0] ?? res?.poseLandmarks?.[0];
-      if (!Array.isArray(raw)) {
-        setLandmarks([]);
-        setBusy(false);
-        setStatus({
-          tone: 'info',
-          text: `Человек не найден на кадре: поза не распознана. Вердикт не выносится — загрузите фото в полный рост, ${poseViewHintRu(poseIdRef.current)}, при ровном свете.`,
-        });
-        return;
-      }
-      setLandmarks(mapRawLandmarks(raw));
-      setBusy(false);
-      setStatus({ tone: 'ok', text: 'Поза распознана: 33 точки MediaPipe Pose (on-device).' });
-    } catch {
-      if (seqRef.current !== seq || !mountedRef.current) return;
-      setLandmarks(null);
-      setBusy(false);
-      setStatus({
-        tone: 'error',
-        text: `Не удалось распознать позу на кадре. Попробуйте другое фото: полный рост, ${poseViewHintRu(poseIdRef.current)}, ровный свет.`,
-      });
-    }
-  }, []);
+    },
+    [showStatus],
+  );
 
   const detectFromImage = useCallback(
     async (img: HTMLImageElement, seq: number) => {
@@ -599,11 +654,11 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
   );
 
   const applyImageUrl = useCallback(
-    async (url: string, loadingTextRu: string) => {
+    async (url: string, loadingRu: string, loadingEn: string) => {
       const seq = ++seqRef.current;
       setBusy(true);
       setLandmarks(null);
-      setStatus({ tone: 'busy', text: loadingTextRu });
+      showStatus('busy', loadingRu, loadingEn);
       let img: HTMLImageElement;
       try {
         img = await loadImageElement(url);
@@ -613,10 +668,11 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
         setStage(null);
         setLandmarks(null);
         setBusy(false);
-        setStatus({
-          tone: 'error',
-          text: 'Не удалось открыть изображение. Выберите файл JPG/PNG/WebP или используйте демо-кадр.',
-        });
+        showStatus(
+          'error',
+          'Не удалось открыть изображение. Выберите файл JPG/PNG/WebP или используйте демо-кадр.',
+          'Could not open the image. Choose a JPG/PNG/WebP file or use the demo frame.',
+        );
         return;
       }
       if (seqRef.current !== seq || !mountedRef.current) return;
@@ -627,7 +683,7 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
       setStage(nextStage);
       await detectFromImage(img, seq);
     },
-    [detectFromImage],
+    [detectFromImage, showStatus],
   );
 
   const onFileChange = useCallback(
@@ -643,21 +699,26 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
       try {
         url = URL.createObjectURL(file);
       } catch {
-        setStatus({
-          tone: 'error',
-          text: 'Не удалось прочитать файл в этом окружении (URL.createObjectURL недоступен). Попробуйте другое фото.',
-        });
+        showStatus(
+          'error',
+          'Не удалось прочитать файл в этом окружении (URL.createObjectURL недоступен). Попробуйте другое фото.',
+          'Could not read the file in this environment (URL.createObjectURL is unavailable). Try another photo.',
+        );
         return;
       }
       imgUrlRef.current = url;
-      void applyImageUrl(url, 'Загрузка фото и распознавание позы (MediaPipe Pose, on-device)…');
+      void applyImageUrl(
+        url,
+        'Загрузка фото и распознавание позы (MediaPipe Pose, on-device)…',
+        'Loading the photo and recognizing the pose (MediaPipe Pose, on-device)…',
+      );
       try {
         event.target.value = '';
       } catch {
         /* сброс input.value не критичен */
       }
     },
-    [applyImageUrl, cleanupCameraResources, releaseBlobUrl],
+    [applyImageUrl, cleanupCameraResources, releaseBlobUrl, showStatus],
   );
 
   const onDemoClick = useCallback(() => {
@@ -666,17 +727,22 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
       setCameraOn(false);
     }
     releaseBlobUrl();
-    void applyImageUrl(POSES_DEMO_URL, 'Загрузка демо-кадра и распознавание позы (MediaPipe Pose, on-device)…');
+    void applyImageUrl(
+      POSES_DEMO_URL,
+      'Загрузка демо-кадра и распознавание позы (MediaPipe Pose, on-device)…',
+      'Loading the demo frame and recognizing the pose (MediaPipe Pose, on-device)…',
+    );
   }, [applyImageUrl, cleanupCameraResources, releaseBlobUrl]);
 
   const onStartCamera = useCallback(async () => {
     if (cameraOnRef.current || !activeRef.current) return;
     const md = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
     if (!md || typeof md.getUserMedia !== 'function') {
-      setStatus({
-        tone: 'error',
-        text: 'Камера недоступна в этом окружении: нужен браузер или WebView с getUserMedia и разрешением на камеру. Фото и демо-кадр работают офлайн.',
-      });
+      showStatus(
+        'error',
+        'Камера недоступна в этом окружении: нужен браузер или WebView с getUserMedia и разрешением на камеру. Фото и демо-кадр работают офлайн.',
+        'Camera is unavailable in this environment: a browser or WebView with getUserMedia and camera permission is required. Photos and the demo frame work offline.',
+      );
       return;
     }
     // Токен сессии + флаг pending ставятся ДО await: повторный клик/фото/демо/скрытие/размонт
@@ -684,7 +750,7 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
     const token = cameraSessionRef.current + 1;
     cameraSessionRef.current = token;
     cameraStartingRef.current = true;
-    setStatus({ tone: 'busy', text: 'Запрос доступа к камере…' });
+    showStatus('busy', 'Запрос доступа к камере…', 'Requesting camera access…');
     let stream: MediaStream;
     try {
       stream = await md.getUserMedia({ video: { facingMode: 'user' }, audio: false });
@@ -692,10 +758,11 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
       if (cameraSessionRef.current !== token || !mountedRef.current) return;
       cameraStartingRef.current = false;
       if (!activeRef.current) return;
-      setStatus({
-        tone: 'error',
-        text: 'Камера недоступна: доступ не предоставлен или на устройстве нет камеры. Фото и демо-кадр работают офлайн.',
-      });
+      showStatus(
+        'error',
+        'Камера недоступна: доступ не предоставлен или на устройстве нет камеры. Фото и демо-кадр работают офлайн.',
+        'Camera unavailable: access was not granted or the device has no camera. Photos and the demo frame work offline.',
+      );
       return;
     }
     if (cameraSessionRef.current !== token || !mountedRef.current || !activeRef.current) {
@@ -714,7 +781,11 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
     if (!video) {
       cleanupCameraResources();
       setCameraOn(false);
-      setStatus({ tone: 'error', text: 'Не удалось инициализировать предпросмотр камеры.' });
+      showStatus(
+        'error',
+        'Не удалось инициализировать предпросмотр камеры.',
+        'Could not initialize the camera preview.',
+      );
       return;
     }
     try {
@@ -729,31 +800,41 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
       return;
     }
     startCameraLoop();
-    setStatus({
-      tone: 'info',
-      text: 'Камера включена (предпросмотр на устройстве). Нажмите «Снять кадр», чтобы разобрать позу.',
-    });
-  }, [cleanupCameraResources, startCameraLoop]);
+    showStatus(
+      'info',
+      'Камера включена (предпросмотр на устройстве). Нажмите «Снять кадр», чтобы разобрать позу.',
+      'Camera is on (preview on-device). Press “Capture frame” to analyze the pose.',
+    );
+  }, [cleanupCameraResources, startCameraLoop, showStatus]);
 
   const onStopCamera = useCallback(() => {
     cleanupCameraResources();
     setCameraOn(false);
-    setStatus({ tone: 'info', text: 'Камера выключена. Можно загрузить фото, демо-кадр или включить камеру снова.' });
-  }, [cleanupCameraResources]);
+    showStatus(
+      'info',
+      'Камера выключена. Можно загрузить фото, демо-кадр или включить камеру снова.',
+      'Camera is off. You can upload a photo, use the demo frame or turn the camera on again.',
+    );
+  }, [cleanupCameraResources, showStatus]);
 
   const onCapture = useCallback(async () => {
     const video = videoRef.current;
     if (!video || !cameraOnRef.current) {
-      setStatus({ tone: 'error', text: 'Камера не активна — включите камеру, чтобы снять кадр.' });
+      showStatus(
+        'error',
+        'Камера не активна — включите камеру, чтобы снять кадр.',
+        'Camera is not active — turn on the camera to capture a frame.',
+      );
       return;
     }
     const vw = video.videoWidth || 0;
     const vh = video.videoHeight || 0;
     if (!(vw > 0) || !(vh > 0)) {
-      setStatus({
-        tone: 'error',
-        text: 'Кадр с камеры ещё не готов — подождите секунду и нажмите «Снять кадр» снова.',
-      });
+      showStatus(
+        'error',
+        'Кадр с камеры ещё не готов — подождите секунду и нажмите «Снять кадр» снова.',
+        'The camera frame is not ready yet — wait a second and press “Capture frame” again.',
+      );
       return;
     }
     const frame = document.createElement('canvas');
@@ -772,9 +853,13 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
     stageRef.current = nextStage;
     setStage(nextStage);
     setLandmarks(null);
-    setStatus({ tone: 'busy', text: 'Распознавание позы на кадре с камеры (MediaPipe Pose, on-device)…' });
+    showStatus(
+      'busy',
+      'Распознавание позы на кадре с камеры (MediaPipe Pose, on-device)…',
+      'Recognizing the pose in the camera frame (MediaPipe Pose, on-device)…',
+    );
     await runLandmarker(frame, seq);
-  }, [cleanupCameraResources, runLandmarker]);
+  }, [cleanupCameraResources, runLandmarker, showStatus]);
 
   const onSelectPose = useCallback((id: BodybuildingPoseId) => {
     setPoseId(id);
@@ -790,34 +875,45 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
       try {
         text = isJson ? buildPoseExportJson(result) : buildPoseExportCsv(result);
       } catch {
-        setStatus({
-          tone: 'error',
-          text: `Не удалось сформировать файл ${filename}: ошибка сериализации результата.`,
-        });
+        showStatus(
+          'error',
+          `Не удалось сформировать файл ${filename}: ошибка сериализации результата.`,
+          `Could not build file ${filename}: result serialization error.`,
+        );
         return;
       }
 
       // APK (Capacitor WebView): <a download> может молча не сохранить файл — идём через
       // существующий мост apk-share (Filesystem Documents + системный Share), без сети.
       if (isNativeApp()) {
-        setStatus({ tone: 'busy', text: `Сохранение ${filename} (APK: Документы/Share)…` });
+        showStatus(
+          'busy',
+          `Сохранение ${filename} (APK: Документы/Share)…`,
+          `Saving ${filename} (APK: Documents/Share)…`,
+        );
         try {
           const outcome = await saveTextFileApk(filename, text, mime);
           if (!mountedRef.current) return;
           if (outcome === 'saved' || outcome === 'shared' || outcome === 'copied') {
-            setStatus({ tone: 'ok', text: `Файл ${filename} передан/сохранён (APK), без сети.` });
+            showStatus(
+              'ok',
+              `Файл ${filename} передан/сохранён (APK), без сети.`,
+              `File ${filename} transferred/saved (APK), offline.`,
+            );
           } else {
-            setStatus({
-              tone: 'error',
-              text: `Не удалось сохранить файл ${filename} (APK): хранилище или системный Share недоступны.`,
-            });
+            showStatus(
+              'error',
+              `Не удалось сохранить файл ${filename} (APK): хранилище или системный Share недоступны.`,
+              `Could not save file ${filename} (APK): storage or system Share is unavailable.`,
+            );
           }
         } catch {
           if (!mountedRef.current) return;
-          setStatus({
-            tone: 'error',
-            text: `Не удалось сохранить файл ${filename} (APK): хранилище или системный Share недоступны.`,
-          });
+          showStatus(
+            'error',
+            `Не удалось сохранить файл ${filename} (APK): хранилище или системный Share недоступны.`,
+            `Could not save file ${filename} (APK): storage or system Share is unavailable.`,
+          );
         }
         return;
       }
@@ -833,10 +929,11 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
           typeof URL.createObjectURL !== 'function' ||
           typeof document === 'undefined'
         ) {
-          setStatus({
-            tone: 'error',
-            text: `Не удалось сформировать файл ${filename}: Blob/URL.createObjectURL недоступны в этом окружении.`,
-          });
+          showStatus(
+            'error',
+            `Не удалось сформировать файл ${filename}: Blob/URL.createObjectURL недоступны в этом окружении.`,
+            `Could not build file ${filename}: Blob/URL.createObjectURL are unavailable in this environment.`,
+          );
           return;
         }
         const blob = new Blob([text], { type: mime });
@@ -848,12 +945,17 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
         anchor.style.display = 'none';
         document.body.appendChild(anchor);
         anchor.click();
-        setStatus({ tone: 'ok', text: `Скачивание ${filename} начато локально (без сети).` });
+        showStatus(
+          'ok',
+          `Скачивание ${filename} начато локально (без сети).`,
+          `Download of ${filename} started locally (offline).`,
+        );
       } catch {
-        setStatus({
-          tone: 'error',
-          text: `Не удалось сформировать файл ${filename}: Blob/URL.createObjectURL недоступны в этом окружении.`,
-        });
+        showStatus(
+          'error',
+          `Не удалось сформировать файл ${filename}: Blob/URL.createObjectURL недоступны в этом окружении.`,
+          `Could not build file ${filename}: Blob/URL.createObjectURL are unavailable in this environment.`,
+        );
       } finally {
         if (anchor && anchor.parentNode) {
           try {
@@ -876,12 +978,15 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
         }
       }
     },
-    [result],
+    [result, showStatus],
   );
 
   const poseDef = POSE_DEFINITIONS[poseId];
   const viewHintRu = poseViewHintRu(poseId);
-  const plate = buildVerdictPlate(result, busy, status);
+  const displayStatus: StatusState = status
+    ? { tone: status.tone, text: locale === 'en' ? status.en : status.ru }
+    : { tone: 'info', text: locale === 'en' ? INITIAL_STATUS_EN : INITIAL_STATUS_RU };
+  const plate = buildVerdictPlate(result, busy, displayStatus, locale, L);
   const showLegRows = poseId === 'free' || poseDef.kind === 'measure';
 
   const stageRect: RectBox = stage ? containRect(stage.w, stage.h) : containRect(4, 3);
@@ -957,45 +1062,66 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
         testId: `bp-angle-label-${key}`,
       });
     };
-    pushChip('leftElbow', 'Локоть Л', 13, result.angles.leftElbow, 'bp-angle-chip--left', 'elbow_left');
-    pushChip('rightElbow', 'Локоть П', 14, result.angles.rightElbow, 'bp-angle-chip--right', 'elbow_right');
-    pushChip('leftShoulder', 'Плечо Л', 11, result.angles.leftShoulder, 'bp-angle-chip--below-left', 'shoulder_left');
+    pushChip('leftElbow', L('Локоть Л', 'Elbow L'), 13, result.angles.leftElbow, 'bp-angle-chip--left', 'elbow_left');
+    pushChip(
+      'rightElbow',
+      L('Локоть П', 'Elbow R'),
+      14,
+      result.angles.rightElbow,
+      'bp-angle-chip--right',
+      'elbow_right',
+    );
+    pushChip(
+      'leftShoulder',
+      L('Плечо Л', 'Shoulder L'),
+      11,
+      result.angles.leftShoulder,
+      'bp-angle-chip--below-left',
+      'shoulder_left',
+    );
     pushChip(
       'rightShoulder',
-      'Плечо П',
+      L('Плечо П', 'Shoulder R'),
       12,
       result.angles.rightShoulder,
       'bp-angle-chip--below-right',
       'shoulder_right',
     );
     return chips;
-  }, [landmarks, result, stageRect]);
+  }, [landmarks, result, stageRect, L]);
 
   const fmt = (v: number | null | undefined) => formatPoseAngleRu(v);
 
   return (
-    <section className="bp-panel" data-testid="biomech-poses-panel" aria-label="Разбор позы бодибилдинга">
+    <section
+      className="bp-panel"
+      data-testid="biomech-poses-panel"
+      aria-label={L('Разбор позы бодибилдинга', 'Bodybuilding pose analysis')}
+    >
       <header className="bp-head">
         <div className="bp-head-main">
           <span className="bp-crumb-icon" aria-hidden="true">
             ◎
           </span>
           <div className="bp-head-text">
-            <div className="bp-kicker">ПОЗЫ · БОДИБИЛДИНГ</div>
-            <h3 className="bp-title">Разбор позы</h3>
+            <div className="bp-kicker">{L('ПОЗЫ · БОДИБИЛДИНГ', 'POSES · BODYBUILDING')}</div>
+            <h3 className="bp-title">{L('Разбор позы', 'Pose analysis')}</h3>
             <p className="bp-subtitle">
-              Оценка позы по 33 точкам MediaPipe Pose: углы, симметрия L/R и подсказки — локально на устройстве.
+              {L(
+                'Оценка позы по 33 точкам MediaPipe Pose: углы, симметрия L/R и подсказки — локально на устройстве.',
+                'Pose assessment from 33 MediaPipe Pose points: angles, L/R symmetry and tips — locally on-device.',
+              )}
             </p>
           </div>
         </div>
-        <ul className="bp-chips" aria-label="Особенности инструмента">
+        <ul className="bp-chips" aria-label={L('Особенности инструмента', 'Tool features')}>
           <li className="bp-chip bp-chip--cyan">on-device</li>
-          <li className="bp-chip">MediaPipe Pose 33 точки</li>
-          <li className="bp-chip bp-chip--green">офлайн</li>
+          <li className="bp-chip">{L('MediaPipe Pose 33 точки', 'MediaPipe Pose 33 points')}</li>
+          <li className="bp-chip bp-chip--green">{L('офлайн', 'offline')}</li>
         </ul>
       </header>
 
-      <div className="bp-tabs" role="group" aria-label="Выбор позы">
+      <div className="bp-tabs" role="group" aria-label={L('Выбор позы', 'Pose selection')}>
         {POSE_IDS.map((id) => {
           const def = POSE_DEFINITIONS[id];
           const isActive = poseId === id;
@@ -1008,20 +1134,20 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
               aria-pressed={isActive}
               onClick={() => onSelectPose(id)}
             >
-              <span className="bp-tab-label">{def.labelRu}</span>
+              <span className="bp-tab-label">{poseEn(locale, def.labelRu)}</span>
               <span className="bp-tab-kind">
                 {def.kind === 'reference'
-                  ? 'ориентиры'
+                  ? L('ориентиры', 'references')
                   : def.kind === 'measure'
-                    ? 'измерения · без вердикта'
-                    : 'без вердикта'}
+                    ? L('измерения · без вердикта', 'measurements · no verdict')
+                    : L('без вердикта', 'no verdict')}
               </span>
             </button>
           );
         })}
       </div>
       <p className="bp-pose-note" data-testid="bp-pose-note">
-        {poseDef.referenceNoteRu}
+        {poseEn(locale, poseDef.referenceNoteRu)}
       </p>
 
       <div className="bp-workspace">
@@ -1043,7 +1169,10 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
               width={STAGE_W}
               height={STAGE_H}
               role="img"
-              aria-label="Кадр для разбора позы: фото или кадр камеры с наложенным скелетом MediaPipe Pose и углами"
+              aria-label={L(
+                'Кадр для разбора позы: фото или кадр камеры с наложенным скелетом MediaPipe Pose и углами',
+                'Frame for pose analysis: a photo or camera frame with the MediaPipe Pose skeleton and angles overlaid',
+              )}
             />
             {skeleton && (
               <svg
@@ -1080,9 +1209,14 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
                 <span className="bp-stage-empty-mark" aria-hidden="true">
                   [ + ]
                 </span>
-                <p className="bp-stage-empty-title">Загрузите фото или включите камеру</p>
+                <p className="bp-stage-empty-title">
+                  {L('Загрузите фото или включите камеру', 'Upload a photo or turn on the camera')}
+                </p>
                 <p className="bp-stage-empty-sub">
-                  Кадр в полный рост, {viewHintRu}, руки видны полностью, ровный свет. Обработка — на устройстве.
+                  {L(
+                    `Кадр в полный рост, ${viewHintRu}, руки видны полностью, ровный свет. Обработка — на устройстве.`,
+                    `Full-body frame, ${poseEn('en', viewHintRu)}, arms fully visible, even lighting. Processing is on-device.`,
+                  )}
                 </p>
               </div>
             )}
@@ -1090,16 +1224,18 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
           </div>
 
           <div className="bp-stage-foot">
-            <span className="bp-stage-foot-item">Скелет MediaPipe Pose · 33 точки</span>
-            <span className="bp-stage-foot-item">Скрининг, не судейство</span>
+            <span className="bp-stage-foot-item">
+              {L('Скелет MediaPipe Pose · 33 точки', 'MediaPipe Pose skeleton · 33 points')}
+            </span>
+            <span className="bp-stage-foot-item">{L('Скрининг, не судейство', 'Screening, not judging')}</span>
           </div>
         </div>
 
-        <aside className="bp-inspector" aria-label="Инспектор позы">
+        <aside className="bp-inspector" aria-label={L('Инспектор позы', 'Pose inspector')}>
           <div className="bp-card bp-controls">
             <div className="bp-card-head">
-              <span className="bp-kicker">ИСТОЧНИК КАДРА</span>
-              <span className="bp-card-sub">Фото не покидает устройство</span>
+              <span className="bp-kicker">{L('ИСТОЧНИК КАДРА', 'FRAME SOURCE')}</span>
+              <span className="bp-card-sub">{L('Фото не покидает устройство', 'Photo never leaves the device')}</span>
             </div>
             <div className="bp-source-actions">
               <input
@@ -1108,11 +1244,11 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
                 className="bp-file-input"
                 type="file"
                 accept="image/*"
-                aria-label="Выбрать фото для разбора позы"
+                aria-label={L('Выбрать фото для разбора позы', 'Choose a photo for pose analysis')}
                 onChange={onFileChange}
               />
               <label htmlFor={fileInputId} className="bp-btn bp-btn--primary bp-btn--file">
-                Загрузить фото
+                {L('Загрузить фото', 'Upload photo')}
               </label>
               <button
                 type="button"
@@ -1121,7 +1257,7 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
                 aria-pressed={cameraOn}
                 onClick={cameraOn ? onStopCamera : () => void onStartCamera()}
               >
-                {cameraOn ? 'Остановить камеру' : 'Камера'}
+                {cameraOn ? L('Остановить камеру', 'Stop camera') : L('Камера', 'Camera')}
               </button>
               {cameraOn && (
                 <button
@@ -1130,27 +1266,29 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
                   data-testid="bp-capture"
                   onClick={() => void onCapture()}
                 >
-                  Снять кадр
+                  {L('Снять кадр', 'Capture frame')}
                 </button>
               )}
               <button type="button" className="bp-btn bp-btn--ghost" data-testid="bp-demo" onClick={onDemoClick}>
-                Демо-кадр
+                {L('Демо-кадр', 'Demo frame')}
               </button>
             </div>
             <p
-              className={`bp-status bp-status--${status.tone}`}
+              className={`bp-status bp-status--${displayStatus.tone}`}
               data-testid="bp-status"
               role="status"
               aria-live="polite"
             >
-              {status.text}
+              {displayStatus.text}
             </p>
           </div>
 
           <div className="bp-card bp-export" data-testid="bp-export">
             <div className="bp-card-head">
-              <span className="bp-kicker">ЭКСПОРТ РЕЗУЛЬТАТА</span>
-              <span className="bp-card-sub">Локально, без сети · JSON/CSV с кириллицей</span>
+              <span className="bp-kicker">{L('ЭКСПОРТ РЕЗУЛЬТАТА', 'RESULT EXPORT')}</span>
+              <span className="bp-card-sub">
+                {L('Локально, без сети · JSON/CSV с кириллицей', 'Locally, offline · JSON/CSV with Cyrillic')}
+              </span>
             </div>
             <div className="bp-export-actions">
               <button
@@ -1160,7 +1298,7 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
                 disabled={!result}
                 onClick={() => void onExport('json')}
               >
-                Экспорт JSON
+                {L('Экспорт JSON', 'Export JSON')}
               </button>
               <button
                 type="button"
@@ -1169,20 +1307,35 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
                 disabled={!result}
                 onClick={() => void onExport('csv')}
               >
-                Экспорт CSV
+                {L('Экспорт CSV', 'Export CSV')}
               </button>
             </div>
-            {!result && <p className="bp-card-empty">Экспорт станет доступен после распознавания кадра.</p>}
+            {!result && (
+              <p className="bp-card-empty">
+                {L(
+                  'Экспорт станет доступен после распознавания кадра.',
+                  'Export becomes available after the frame is recognized.',
+                )}
+              </p>
+            )}
           </div>
 
           {result && poseDef.kind === 'reference' && result.criteria.length > 0 && (
             <div className="bp-card" data-testid="bp-criteria">
               <div className="bp-card-head">
-                <span className="bp-kicker">КРИТЕРИИ · {poseDef.labelRu.toUpperCase()}</span>
+                <span className="bp-kicker">
+                  {L('КРИТЕРИИ', 'CRITERIA')} · {poseEn(locale, poseDef.labelRu).toUpperCase()}
+                </span>
                 <span className="bp-card-sub">
                   {poseDef.id === 'double_biceps_back'
-                    ? 'Пороги перенесены с переднего ракурса прототипа — не судейская оценка'
-                    : 'Ориентиры референсного прототипа — не судейские нормы'}
+                    ? L(
+                        'Пороги перенесены с переднего ракурса прототипа — не судейская оценка',
+                        'Thresholds transferred from the prototype front view — not a judging score',
+                      )
+                    : L(
+                        'Ориентиры референсного прототипа — не судейские нормы',
+                        'Reference prototype targets — not judging standards',
+                      )}
                 </span>
               </div>
               <ul className="bp-criteria-list">
@@ -1198,13 +1351,14 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
                     </span>
                     <div className="bp-criterion-body">
                       <div className="bp-criterion-top">
-                        <span className="bp-criterion-label">{c.labelRu}</span>
+                        <span className="bp-criterion-label">{poseEn(locale, c.labelRu)}</span>
                         <span className="bp-criterion-value">{fmt(c.valueDeg)}</span>
                       </div>
                       <div className="bp-criterion-req">
-                        Ориентир: {c.requiredRu} · {SEVERITY_WORD_RU[c.severity]}
+                        {L('Ориентир:', 'Reference:')} {poseEn(locale, c.requiredRu)} ·{' '}
+                        {L(SEVERITY_WORD_RU[c.severity], SEVERITY_WORD_EN[c.severity])}
                       </div>
-                      <div className="bp-criterion-note">{c.noteRu}</div>
+                      <div className="bp-criterion-note">{poseEn(locale, c.noteRu)}</div>
                     </div>
                   </li>
                 ))}
@@ -1214,21 +1368,33 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
 
           {result && result.poseId === 'free' && (
             <div className="bp-card bp-free-card" data-testid="bp-free-note">
-              <span className="bp-kicker">СВОБОДНАЯ ПОЗА</span>
-              <p className="bp-free-title">Свободная поза: измерения без вердикта</p>
+              <span className="bp-kicker">{L('СВОБОДНАЯ ПОЗА', 'FREE POSE')}</span>
+              <p className="bp-free-title">
+                {L('Свободная поза: измерения без вердикта', 'Free pose: measurements without a verdict')}
+              </p>
               <p className="bp-card-sub">
-                Вердикт «хорошо/исправить» не выносится; доступные углы и разница L/R показаны ниже.
+                {L(
+                  'Вердикт «хорошо/исправить» не выносится; доступные углы и разница L/R показаны ниже.',
+                  'No “good/fix” verdict is made; available angles and the L/R difference are shown below.',
+                )}
               </p>
             </div>
           )}
 
           {result && poseDef.kind === 'measure' && result.verdict === 'neutral' && (
             <div className="bp-card bp-free-card bp-measure-card" data-testid="bp-measure-note">
-              <span className="bp-kicker">ИЗМЕРЕНИЯ БЕЗ ВЕРДИКТА</span>
-              <p className="bp-free-title">«{poseDef.labelRu}»: измерения без вердикта</p>
+              <span className="bp-kicker">{L('ИЗМЕРЕНИЯ БЕЗ ВЕРДИКТА', 'MEASUREMENTS WITHOUT A VERDICT')}</span>
+              <p className="bp-free-title">
+                {L(
+                  `«${poseDef.labelRu}»: измерения без вердикта`,
+                  `“${poseEn('en', poseDef.labelRu)}”: measurements without a verdict`,
+                )}
+              </p>
               <p className="bp-card-sub">
-                Ориентиры не калиброваны; только измерения, без оценки. Доступные углы и разница L/R показаны ниже;
-                вердикт «хорошо/исправить» не выносится.
+                {L(
+                  'Ориентиры не калиброваны; только измерения, без оценки. Доступные углы и разница L/R показаны ниже; вердикт «хорошо/исправить» не выносится.',
+                  'References are not calibrated; measurements only, no scoring. Available angles and the L/R difference are shown below; no “good/fix” verdict is made.',
+                )}
               </p>
             </div>
           )}
@@ -1236,8 +1402,8 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
           {result && result.poseId === 'free' && result.criteria.length > 0 && (
             <div className="bp-card" data-testid="bp-criteria">
               <div className="bp-card-head">
-                <span className="bp-kicker">ИЗМЕРЕНИЯ · СВОБОДНАЯ ПОЗА</span>
-                <span className="bp-card-sub">Без оценки и без порогов</span>
+                <span className="bp-kicker">{L('ИЗМЕРЕНИЯ · СВОБОДНАЯ ПОЗА', 'MEASUREMENTS · FREE POSE')}</span>
+                <span className="bp-card-sub">{L('Без оценки и без порогов', 'No scoring and no thresholds')}</span>
               </div>
               <ul className="bp-criteria-list">
                 {result.criteria.map((c) => (
@@ -1252,11 +1418,11 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
                     </span>
                     <div className="bp-criterion-body">
                       <div className="bp-criterion-top">
-                        <span className="bp-criterion-label">{c.labelRu}</span>
+                        <span className="bp-criterion-label">{poseEn(locale, c.labelRu)}</span>
                         <span className="bp-criterion-value">{fmt(c.valueDeg)}</span>
                       </div>
-                      <div className="bp-criterion-req">{c.requiredRu}</div>
-                      <div className="bp-criterion-note">{c.noteRu}</div>
+                      <div className="bp-criterion-req">{poseEn(locale, c.requiredRu)}</div>
+                      <div className="bp-criterion-note">{poseEn(locale, c.noteRu)}</div>
                     </div>
                   </li>
                 ))}
@@ -1266,22 +1432,28 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
 
           <div className="bp-card" data-testid="bp-angles">
             <div className="bp-card-head">
-              <span className="bp-kicker">УГЛЫ И СИММЕТРИЯ L/R</span>
-              <span className="bp-card-sub">Δ — разница лево/право; ≤15° — эвристика приложения, не норматив</span>
+              <span className="bp-kicker">{L('УГЛЫ И СИММЕТРИЯ L/R', 'ANGLES AND L/R SYMMETRY')}</span>
+              <span className="bp-card-sub">
+                {L(
+                  'Δ — разница лево/право; ≤15° — эвристика приложения, не норматив',
+                  'Δ — left/right difference; ≤15° is an app heuristic, not a standard',
+                )}
+              </span>
             </div>
             <table className="bp-table">
               <thead>
                 <tr>
-                  <th scope="col">Угол</th>
-                  <th scope="col">Лево</th>
-                  <th scope="col">Право</th>
+                  <th scope="col">{L('Угол', 'Angle')}</th>
+                  <th scope="col">{L('Лево', 'Left')}</th>
+                  <th scope="col">{L('Право', 'Right')}</th>
                   <th scope="col">Δ L/R</th>
                 </tr>
               </thead>
               <tbody>
                 <tr data-testid="bp-angle-row-elbow">
                   <th scope="row">
-                    Локоть <span className="bp-th-sub">плечо–локоть–запястье</span>
+                    {L('Локоть', 'Elbow')}{' '}
+                    <span className="bp-th-sub">{L('плечо–локоть–запястье', 'shoulder–elbow–wrist')}</span>
                   </th>
                   <td>{fmt(result?.angles.leftElbow)}</td>
                   <td>{fmt(result?.angles.rightElbow)}</td>
@@ -1289,7 +1461,8 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
                 </tr>
                 <tr data-testid="bp-angle-row-shoulder">
                   <th scope="row">
-                    Плечо <span className="bp-th-sub">локоть–плечо–плечо</span>
+                    {L('Плечо', 'Shoulder')}{' '}
+                    <span className="bp-th-sub">{L('локоть–плечо–плечо', 'elbow–shoulder–shoulder')}</span>
                   </th>
                   <td>{fmt(result?.angles.leftShoulder)}</td>
                   <td>{fmt(result?.angles.rightShoulder)}</td>
@@ -1299,7 +1472,8 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
                   <>
                     <tr data-testid="bp-angle-row-knee">
                       <th scope="row">
-                        Колено <span className="bp-th-sub">бедро–колено–лодыжка</span>
+                        {L('Колено', 'Knee')}{' '}
+                        <span className="bp-th-sub">{L('бедро–колено–лодыжка', 'hip–knee–ankle')}</span>
                       </th>
                       <td>{fmt(result?.angles.leftKnee)}</td>
                       <td>{fmt(result?.angles.rightKnee)}</td>
@@ -1307,7 +1481,8 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
                     </tr>
                     <tr data-testid="bp-angle-row-hip">
                       <th scope="row">
-                        ТБС <span className="bp-th-sub">плечо–бедро–колено</span>
+                        {L('ТБС', 'Hip')}{' '}
+                        <span className="bp-th-sub">{L('плечо–бедро–колено', 'shoulder–hip–knee')}</span>
                       </th>
                       <td>{fmt(result?.angles.leftHip)}</td>
                       <td>{fmt(result?.angles.rightHip)}</td>
@@ -1317,15 +1492,19 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
                 )}
               </tbody>
             </table>
-            {!result && <p className="bp-card-empty">Углы появятся после распознавания кадра.</p>}
+            {!result && (
+              <p className="bp-card-empty">
+                {L('Углы появятся после распознавания кадра.', 'Angles will appear after the frame is recognized.')}
+              </p>
+            )}
           </div>
 
           {result && result.warningsRu.length > 0 && (
             <div className="bp-card bp-warnings" data-testid="bp-warnings">
-              <span className="bp-kicker bp-kicker--warn">ПРЕДУПРЕЖДЕНИЯ</span>
+              <span className="bp-kicker bp-kicker--warn">{L('ПРЕДУПРЕЖДЕНИЯ', 'WARNINGS')}</span>
               <ul className="bp-bullets">
                 {result.warningsRu.map((w, i) => (
-                  <li key={i}>{w}</li>
+                  <li key={i}>{poseEn(locale, w)}</li>
                 ))}
               </ul>
             </div>
@@ -1333,10 +1512,10 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
 
           {result && (
             <div className="bp-card" data-testid="bp-tips">
-              <span className="bp-kicker">ПОДСКАЗКИ</span>
+              <span className="bp-kicker">{L('ПОДСКАЗКИ', 'TIPS')}</span>
               <ul className="bp-bullets bp-bullets--tips">
                 {result.tipsRu.map((t, i) => (
-                  <li key={i}>{t}</li>
+                  <li key={i}>{poseEn(locale, t)}</li>
                 ))}
               </ul>
             </div>
@@ -1344,11 +1523,26 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
 
           {!result && (
             <div className="bp-card" data-testid="bp-howto">
-              <span className="bp-kicker">КАК СНЯТЬ КАДР</span>
+              <span className="bp-kicker">{L('КАК СНЯТЬ КАДР', 'HOW TO CAPTURE A FRAME')}</span>
               <ul className="bp-bullets">
-                <li>Полный рост, {viewHintRu}, камера примерно на уровне груди.</li>
-                <li>Плечи, локти и запястья полностью в кадре, без обрезки по краям.</li>
-                <li>Ровный свет без жёстких теней; фон не сливается с телом.</li>
+                <li>
+                  {L(
+                    `Полный рост, ${viewHintRu}, камера примерно на уровне груди.`,
+                    `Full body, ${poseEn('en', viewHintRu)}, camera approximately at chest level.`,
+                  )}
+                </li>
+                <li>
+                  {L(
+                    'Плечи, локти и запястья полностью в кадре, без обрезки по краям.',
+                    'Shoulders, elbows and wrists fully in frame, not cropped at the edges.',
+                  )}
+                </li>
+                <li>
+                  {L(
+                    'Ровный свет без жёстких теней; фон не сливается с телом.',
+                    'Even lighting without harsh shadows; the background does not blend with the body.',
+                  )}
+                </li>
               </ul>
             </div>
           )}
@@ -1357,16 +1551,11 @@ export function BiomechanicsPosesPanel({ active = true }: BiomechanicsPosesPanel
 
       <footer className="bp-footer">
         <div className="bp-disclaimer" data-testid="bp-disclaimer" role="note">
-          <p className="bp-disclaimer-main">
-            Скрининговая оценка позы, не судейская оценка и не медицинская диагностика/рекомендация.
-          </p>
-          <p className="bp-disclaimer-sub">
-            При боли или травме остановитесь и обратитесь к врачу. Фото обрабатывается локально на устройстве и не
-            отправляется в сеть.
-          </p>
+          <p className="bp-disclaimer-main">{L(POSE_DISCLAIMER_RU, POSE_DISCLAIMER_EN)}</p>
+          <p className="bp-disclaimer-sub">{L(POSE_DISCLAIMER_SUB_RU, POSE_DISCLAIMER_SUB_EN)}</p>
         </div>
         <p className="bp-source" data-testid="bp-source-note">
-          {BODYBUILDING_POSES_SOURCE_NOTE}
+          {poseEn(locale, BODYBUILDING_POSES_SOURCE_NOTE)}
         </p>
       </footer>
     </section>

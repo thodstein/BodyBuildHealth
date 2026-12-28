@@ -46,6 +46,8 @@ import {
 } from '../../../engines/biomechanics/clip-edit';
 import { recordBurnInVideo, shareBiomechFile } from '../../../engines/biomechanics/export';
 import type { Anthropometry } from '../../../engines/biomechanics/types';
+import { useBiomechT, type Locale } from './BiomechanicsI18n';
+import { clipEn, clipEnHudValue, clipEnWarning } from './biomechanics-clip-en';
 
 const EXPORT_W = 1280;
 const EXPORT_H = 720;
@@ -68,6 +70,8 @@ export interface ClipOverlayState {
   timeSec: number;
   durationSec: number;
   rows: ClipOverlayRow[];
+  /** Локаль HUD экспортного кадра (не задана → RU, как раньше). */
+  locale?: Locale;
 }
 
 function clampNum(value: number, lo: number, hi: number): number {
@@ -106,6 +110,7 @@ export function drawClipOverlay(
   state: ClipOverlayState,
 ): void {
   const pct = clampNum(state.phasePct, 0, 100);
+  const loc = state.locale ?? 'ru';
   ctx.save();
   ctx.textBaseline = 'alphabetic';
 
@@ -120,7 +125,7 @@ export function drawClipOverlay(
   ctx.fillText(state.titleRu, 28, 44);
   ctx.fillStyle = '#94a3b8';
   ctx.font = `500 15px ${FONT_STACK}`;
-  ctx.fillText('BodyBuildHealth · 3D-биомеханика · модельная оценка, не диагноз', 28, 70);
+  ctx.fillText(clipEn(loc, 'BodyBuildHealth · 3D-биомеханика · модельная оценка, не диагноз'), 28, 70);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#e2e8f0';
@@ -128,7 +133,7 @@ export function drawClipOverlay(
   ctx.fillText(`${Math.round(pct)}% · ${state.phaseLabel}`, width - 28, 42);
   ctx.fillStyle = '#94a3b8';
   ctx.font = `500 15px ${FONT_STACK}`;
-  ctx.fillText(`${state.timeSec.toFixed(1)} / ${state.durationSec.toFixed(1)} с`, width - 28, 68);
+  ctx.fillText(`${state.timeSec.toFixed(1)} / ${state.durationSec.toFixed(1)} ${clipEn(loc, 'с')}`, width - 28, 68);
 
   ctx.textAlign = 'left';
   ctx.font = `600 16px ${FONT_STACK}`;
@@ -184,14 +189,19 @@ function overlayStateFor(
   phasePct: number,
   elapsedSec: number,
   durationSec: number,
+  locale: Locale,
 ): ClipOverlayState {
   return {
-    titleRu: resolved.template.titleRu,
-    phaseLabel: sample.frame.phaseLabel,
+    titleRu: clipEn(locale, resolved.template.titleRu),
+    phaseLabel: clipEn(locale, sample.frame.phaseLabel),
     phasePct: clampNum(phasePct, 0, 100),
     timeSec: clampNum(elapsedSec, 0, durationSec),
     durationSec,
-    rows: clipHudValues(resolved, sample.frame).map((r) => ({ labelRu: r.labelRu, valueRu: r.valueRu })),
+    rows: clipHudValues(resolved, sample.frame).map((r) => ({
+      labelRu: clipEn(locale, r.labelRu),
+      valueRu: clipEnHudValue(locale, r.key, r.valueRu),
+    })),
+    locale,
   };
 }
 
@@ -203,6 +213,7 @@ export interface BiomechanicsClipEditorProps {
 }
 
 export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ active = true, anthropometry }) => {
+  const { locale, L } = useBiomechT();
   const [templateId, setTemplateId] = useState<ClipTemplateId>('step_up');
   const [edit, setEdit] = useState<ClipEditState>(() => defaultClipEdit('step_up'));
   const [phase, setPhase] = useState(0);
@@ -346,17 +357,17 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
     setPlaying(false);
     setEdit(defaultClipEdit(templateId));
     setPhase(0);
-    setMsg('Клип сброшен к стандартным параметрам.');
-  }, [templateId]);
+    setMsg(L('Клип сброшен к стандартным параметрам.', 'Clip reset to default parameters.'));
+  }, [templateId, L]);
 
   const applyPreset = useCallback(
     (presetId: string) => {
       setPlaying(false);
       setEdit(applyClipPreset(templateId, presetId, edit));
       setPhase(0);
-      setMsg('Пресет применён.');
+      setMsg(L('Пресет применён.', 'Preset applied.'));
     },
-    [templateId, edit],
+    [templateId, edit, L],
   );
 
   const stepPhase = useCallback((delta: number) => {
@@ -367,25 +378,39 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
   const exportJson = useCallback(async () => {
     const text = buildClipProjectJson(edit, anthropometry);
     const fileName = clipProjectFileName(edit);
-    setMsg(`Сохранение проекта ${fileName}…`);
+    setMsg(L(`Сохранение проекта ${fileName}…`, `Saving project ${fileName}…`));
     try {
       const ok = await shareBiomechFile(fileName, text, 'application/json;charset=utf-8');
       if (!mountedRef.current) return;
       setMsg(
         ok
-          ? `Проект JSON (${fileName}) сохранён/скачан локально (схема biomechanics.clip.v1).`
-          : `Не удалось сохранить ${fileName} — повторите попытку.`,
+          ? L(
+              `Проект JSON (${fileName}) сохранён/скачан локально (схема biomechanics.clip.v1).`,
+              `JSON project (${fileName}) saved/downloaded locally (schema biomechanics.clip.v1).`,
+            )
+          : L(
+              `Не удалось сохранить ${fileName} — повторите попытку.`,
+              `Failed to save ${fileName} — please try again.`,
+            ),
       );
     } catch {
-      if (mountedRef.current) setMsg(`Не удалось сохранить ${fileName} — повторите попытку.`);
+      if (mountedRef.current)
+        setMsg(
+          L(`Не удалось сохранить ${fileName} — повторите попытку.`, `Failed to save ${fileName} — please try again.`),
+        );
     }
-  }, [edit, anthropometry]);
+  }, [edit, anthropometry, L]);
 
   const exportPng = useCallback(async () => {
     if (exporting) return;
     const api = stageApiRef.current;
     if (!api || !api.isReady()) {
-      setMsg('3D-сцена недоступна (WebGL) или ещё не готова — PNG-кадр не создан (честный отказ).');
+      setMsg(
+        L(
+          '3D-сцена недоступна (WebGL) или ещё не готова — PNG-кадр не создан (честный отказ).',
+          '3D scene unavailable (WebGL) or not ready yet — PNG frame not created (honest refusal).',
+        ),
+      );
       return;
     }
     const canvas = document.createElement('canvas');
@@ -398,7 +423,12 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
       const src = api.getCanvas();
       const ctx = canvas.getContext('2d');
       if (!ctx || !src) {
-        setMsg('2D-контекст/3D-canvas недоступны — PNG-кадр не создан (честный отказ).');
+        setMsg(
+          L(
+            '2D-контекст/3D-canvas недоступны — PNG-кадр не создан (честный отказ).',
+            '2D context / 3D canvas unavailable — PNG frame not created (honest refusal).',
+          ),
+        );
         return;
       }
       const durationSec = resolved.edit.dynamics.durationSec;
@@ -407,7 +437,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
         src,
         EXPORT_W,
         EXPORT_H,
-        overlayStateFor(resolved, sample, phase, (phase / 100) * durationSec, durationSec),
+        overlayStateFor(resolved, sample, phase, (phase / 100) * durationSec, durationSec, locale),
       );
       blob = await new Promise<Blob | null>((resolve) => {
         try {
@@ -423,31 +453,49 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
       if (api.isReady()) api.renderFrame(sample.frame, rootOffsetModel);
     }
     if (!blob || blob.size === 0) {
-      setMsg('PNG недоступен в этом окружении (canvas.toBlob) — кадр не сохранён.');
+      setMsg(
+        L(
+          'PNG недоступен в этом окружении (canvas.toBlob) — кадр не сохранён.',
+          'PNG unavailable in this environment (canvas.toBlob) — frame not saved.',
+        ),
+      );
       return;
     }
     const fileName = `biomech-clip-${template.slug}-frame.png`;
     try {
       const ok = await shareBiomechFile(fileName, blob, 'image/png');
       if (!mountedRef.current) return;
-      setMsg(ok ? `PNG-кадр (${fileName}, 1280×720) сохранён/скачан локально.` : `Не удалось сохранить ${fileName}.`);
+      setMsg(
+        ok
+          ? L(
+              `PNG-кадр (${fileName}, 1280×720) сохранён/скачан локально.`,
+              `PNG frame (${fileName}, 1280×720) saved/downloaded locally.`,
+            )
+          : L(`Не удалось сохранить ${fileName}.`, `Failed to save ${fileName}.`),
+      );
     } catch {
-      if (mountedRef.current) setMsg(`Не удалось сохранить ${fileName}.`);
+      if (mountedRef.current) setMsg(L(`Не удалось сохранить ${fileName}.`, `Failed to save ${fileName}.`));
     }
-  }, [exporting, sample, rootOffsetModel, resolved, phase, template.slug]);
+  }, [exporting, sample, rootOffsetModel, resolved, phase, template.slug, locale, L]);
 
   const exportVideo = useCallback(async () => {
     if (exporting) return;
     const api = stageApiRef.current;
     if (!api || !api.isReady()) {
       setMsg(
-        '3D-сцена недоступна (WebGL) или ещё не готова — видео не записано. Нужны WebGL + MediaRecorder + canvas.captureStream; доступен экспорт проекта JSON.',
+        L(
+          '3D-сцена недоступна (WebGL) или ещё не готова — видео не записано. Нужны WebGL + MediaRecorder + canvas.captureStream; доступен экспорт проекта JSON.',
+          '3D scene unavailable (WebGL) or not ready yet — video not recorded. Requires WebGL + MediaRecorder + canvas.captureStream; JSON project export is available.',
+        ),
       );
       return;
     }
     if (typeof MediaRecorder === 'undefined') {
       setMsg(
-        'Видео недоступно в этом WebView (нужен MediaRecorder + canvas.captureStream). Доступен экспорт проекта JSON.',
+        L(
+          'Видео недоступно в этом WebView (нужен MediaRecorder + canvas.captureStream). Доступен экспорт проекта JSON.',
+          'Video unavailable in this WebView (requires MediaRecorder + canvas.captureStream). JSON project export is available.',
+        ),
       );
       return;
     }
@@ -474,7 +522,12 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
     setPlaying(false);
     setPhase(0);
     setExporting(true);
-    setMsg('Запись видео 1280×720 · 30 FPS локально (MediaRecorder)…');
+    setMsg(
+      L(
+        'Запись видео 1280×720 · 30 FPS локально (MediaRecorder)…',
+        'Recording video 1280×720 · 30 FPS locally (MediaRecorder)…',
+      ),
+    );
 
     const drawFrame = (ctx: CanvasRenderingContext2D, timeMs: number) => {
       if (exportAbortRef.current || exportRunRef.current !== runId) return;
@@ -490,7 +543,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
         src,
         EXPORT_W,
         EXPORT_H,
-        overlayStateFor(resolvedForExport, s, p, Math.min(timeMs, durationMs) / 1000, durationSec),
+        overlayStateFor(resolvedForExport, s, p, Math.min(timeMs, durationMs) / 1000, durationSec, locale),
       );
     };
 
@@ -500,7 +553,10 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
       if (!mountedRef.current || exportRunRef.current !== runId) return;
       if (!res || !res.blob || res.blob.size === 0) {
         setMsg(
-          'Запись видео недоступна или файл пуст (MediaRecorder/captureStream) — честный отказ, файл не подменяется; доступен экспорт проекта JSON.',
+          L(
+            'Запись видео недоступна или файл пуст (MediaRecorder/captureStream) — честный отказ, файл не подменяется; доступен экспорт проекта JSON.',
+            'Video recording unavailable or the file is empty (MediaRecorder/captureStream) — honest refusal, no file substitution; JSON project export is available.',
+          ),
         );
         return;
       }
@@ -511,13 +567,24 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
       const mb = (res.blob.size / 1048576).toFixed(2);
       setMsg(
         ok
-          ? `Видео ${fileName} сохранено/скачано локально (1280×720 · ${EXPORT_FPS} FPS · ${durationSec.toFixed(1)} с · ${mb} МиБ · ${res.mime}).`
-          : `Не удалось сохранить ${fileName} (${mb} МиБ) — повторите попытку.`,
+          ? L(
+              `Видео ${fileName} сохранено/скачано локально (1280×720 · ${EXPORT_FPS} FPS · ${durationSec.toFixed(1)} с · ${mb} МиБ · ${res.mime}).`,
+              `Video ${fileName} saved/downloaded locally (1280×720 · ${EXPORT_FPS} FPS · ${durationSec.toFixed(1)} s · ${mb} MiB · ${res.mime}).`,
+            )
+          : L(
+              `Не удалось сохранить ${fileName} (${mb} МиБ) — повторите попытку.`,
+              `Failed to save ${fileName} (${mb} MiB) — please try again.`,
+            ),
       );
     } catch {
       if (canvas.parentElement) canvas.parentElement.removeChild(canvas);
       if (mountedRef.current && exportRunRef.current === runId) {
-        setMsg('Ошибка записи видео — файл не создан (честный отказ).');
+        setMsg(
+          L(
+            'Ошибка записи видео — файл не создан (честный отказ).',
+            'Video recording error — file not created (honest refusal).',
+          ),
+        );
       }
     } finally {
       if (canvas.parentElement) canvas.parentElement.removeChild(canvas);
@@ -532,37 +599,49 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
         if (mountedRef.current) setExporting(false);
       }
     }
-  }, [exporting, resolved, anthropometry]);
+  }, [exporting, resolved, anthropometry, locale, L]);
 
   const geomNote = geometry
-    ? `Модельный ориентир: сгибание ТБС ≈ ${geometry.hipFlexionDeg}°, колено ≈ ${geometry.kneeFlexionDeg}°${
-        geometry.reachable ? '' : ' (предельный ориентир 2-звенной модели)'
-      }. ${geometry.noteRu}`
+    ? L(
+        `Модельный ориентир: сгибание ТБС ≈ ${geometry.hipFlexionDeg}°, колено ≈ ${geometry.kneeFlexionDeg}°${
+          geometry.reachable ? '' : ' (предельный ориентир 2-звенной модели)'
+        }. ${geometry.noteRu}`,
+        `Model estimate: hip flexion ≈ ${geometry.hipFlexionDeg}°, knee ≈ ${geometry.kneeFlexionDeg}°${
+          geometry.reachable ? '' : ' (limit of the 2-link model)'
+        }. ${clipEn(locale, geometry.noteRu)}`,
+      )
     : '';
 
   return (
-    <section className="bce-root" data-testid="biomech-clip-editor" aria-label="Редактор 3D-ролика биомеханики">
+    <section
+      className="bce-root"
+      data-testid="biomech-clip-editor"
+      aria-label={L('Редактор 3D-ролика биомеханики', 'Biomechanics 3D clip editor')}
+    >
       <header className="bce-head">
         <div className="bce-head-main">
-          <div className="bce-eyebrow">3D-ролик · редактор клипа</div>
-          <h3 className="bce-title">🎬 {template.titleRu}</h3>
-          <p className="bce-desc">{template.descriptionRu}</p>
+          <div className="bce-eyebrow">{L('3D-ролик · редактор клипа', '3D clip · clip editor')}</div>
+          <h3 className="bce-title">🎬 {clipEn(locale, template.titleRu)}</h3>
+          <p className="bce-desc">{clipEn(locale, template.descriptionRu)}</p>
         </div>
-        <div className="bce-chips" aria-label="Параметры клипа">
+        <div className="bce-chips" aria-label={L('Параметры клипа', 'Clip parameters')}>
           <span className="bce-chip" data-testid="clip-kpi-duration">
-            Длительность: {resolved.edit.dynamics.durationSec.toFixed(1)} с
+            {L(
+              `Длительность: ${resolved.edit.dynamics.durationSec.toFixed(1)} с`,
+              `Duration: ${resolved.edit.dynamics.durationSec.toFixed(1)} s`,
+            )}
           </span>
           {resolved.box ? (
             <span className="bce-chip" data-testid="clip-kpi-box">
-              Тумба: {resolved.box.heightCm} см
+              {L(`Тумба: ${resolved.box.heightCm} см`, `Box: ${resolved.box.heightCm} cm`)}
             </span>
           ) : null}
-          <span className="bce-chip">35 суставов · 107 пучков</span>
+          <span className="bce-chip">{L('35 суставов · 107 пучков', '35 joints · 107 bundles')}</span>
           <span className="bce-chip">PULL-only</span>
         </div>
       </header>
 
-      <div className="bce-templates" role="group" aria-label="Шаблон 3D-клипа">
+      <div className="bce-templates" role="group" aria-label={L('Шаблон 3D-клипа', '3D clip template')}>
         {CLIP_TEMPLATES.map((t) => (
           <button
             key={t.id}
@@ -573,7 +652,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
             disabled={exporting}
             onClick={() => changeTemplate(t.id)}
           >
-            {t.titleRu}
+            {clipEn(locale, t.titleRu)}
           </button>
         ))}
       </div>
@@ -603,24 +682,32 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
                   stageApiRef.current = api;
                 }}
                 onUnavailable={() => setUnavailable3d(true)}
-                badgeText="3D-клип · риг 35 костей / 107 пучков · оборудование: тумба"
-                hintText="Перетаскивание — орбита · колесо — масштаб · параметры — в панели"
+                badgeText={L(
+                  '3D-клип · риг 35 костей / 107 пучков · оборудование: тумба',
+                  '3D clip · rig 35 bones / 107 bundles · equipment: box',
+                )}
+                hintText={L(
+                  'Перетаскивание — орбита · колесо — масштаб · параметры — в панели',
+                  'Drag — orbit · wheel — zoom · parameters — in the panel',
+                )}
               />
             ) : (
               <div className="bce-fallback" data-testid="biomech-clip-3d-fallback" role="status">
-                <strong>3D-сцена недоступна (нет WebGL)</strong>
+                <strong>{L('3D-сцена недоступна (нет WebGL)', '3D scene unavailable (no WebGL)')}</strong>
                 <span>
-                  Параметры, метрики, превью фаз и экспорт проекта JSON работают; экспорт видео/PNG требует WebGL и
-                  MediaRecorder (canvas.captureStream).
+                  {L(
+                    'Параметры, метрики, превью фаз и экспорт проекта JSON работают; экспорт видео/PNG требует WebGL и MediaRecorder (canvas.captureStream).',
+                    'Parameters, metrics, phase preview and JSON project export work; video/PNG export requires WebGL and MediaRecorder (canvas.captureStream).',
+                  )}
                 </span>
               </div>
             )}
             <div className="bce-stage-tag" aria-hidden="true">
-              {Math.round(phase)}% · {sample.frame.phaseLabel}
+              {Math.round(phase)}% · {clipEn(locale, sample.frame.phaseLabel)}
             </div>
           </div>
 
-          <div className="bce-transport" role="group" aria-label="Таймлайн клипа">
+          <div className="bce-transport" role="group" aria-label={L('Таймлайн клипа', 'Clip timeline')}>
             <button
               type="button"
               className="bce-btn bce-btn--on"
@@ -629,7 +716,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
               disabled={reduceMotion || exporting}
               onClick={() => setPlaying((p) => !p)}
             >
-              {playing ? '⏸ Пауза' : '▶ Play'}
+              {playing ? L('⏸ Пауза', '⏸ Pause') : '▶ Play'}
             </button>
             <button
               type="button"
@@ -656,15 +743,19 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
               disabled={exporting}
               onClick={() => setSpeed((s) => (s === 0.5 ? 1 : 0.5))}
             >
-              Скорость {speed}×
+              {L(`Скорость ${speed}×`, `Speed ${speed}×`)}
             </button>
             <span className="bce-live" data-testid="clip-phase-status" role="status" aria-live="polite">
-              {Math.round(phase)}% · {sample.frame.phaseLabel}
+              {Math.round(phase)}% · {clipEn(locale, sample.frame.phaseLabel)}
             </span>
           </div>
           <label className="bce-label" htmlFor="clip-phase">
-            Фаза клипа, %: <b>{Math.round(phase)}</b>
-            {reduceMotion ? <span className="bce-note-inline"> · reduced-motion: автоплей отключён</span> : null}
+            {L('Фаза клипа, %:', 'Clip phase, %:')} <b>{Math.round(phase)}</b>
+            {reduceMotion ? (
+              <span className="bce-note-inline">
+                {L(' · reduced-motion: автоплей отключён', ' · reduced-motion: autoplay off')}
+              </span>
+            ) : null}
           </label>
           <input
             id="clip-phase"
@@ -676,13 +767,13 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
             step={1}
             value={Math.round(phase)}
             disabled={exporting}
-            aria-label="Фаза клипа, процент"
+            aria-label={L('Фаза клипа, процент', 'Clip phase, percent')}
             onChange={(e) => {
               setPlaying(false);
               setPhase(Number(e.target.value));
             }}
           />
-          <div className="bce-phase-chips" role="group" aria-label="Фазы клипа">
+          <div className="bce-phase-chips" role="group" aria-label={L('Фазы клипа', 'Clip phases')}>
             {phases.map((p, i) => (
               <button
                 key={`${p.id ?? 'phase'}-${p.phasePct}`}
@@ -696,17 +787,17 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
                   setPhase(p.phasePct);
                 }}
               >
-                {p.labelRu}
+                {clipEn(locale, p.labelRu)}
               </button>
             ))}
           </div>
 
-          <div className="bce-view-row" role="group" aria-label="Камера и сцена">
+          <div className="bce-view-row" role="group" aria-label={L('Камера и сцена', 'Camera and scene')}>
             {(
               [
                 ['oblique', '3/4'],
-                ['side', 'Сбоку'],
-                ['front', 'Спереди'],
+                ['side', L('Сбоку', 'Side')],
+                ['front', L('Спереди', 'Front')],
               ] as Array<['oblique' | 'side' | 'front', string]>
             ).map(([v, label]) => (
               <button
@@ -725,7 +816,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
               type="button"
               className="bce-btn bce-btn--sm"
               data-testid="clip-zoom-out"
-              aria-label="Уменьшить масштаб"
+              aria-label={L('Уменьшить масштаб', 'Zoom out')}
               disabled={exporting}
               onClick={() => setZoom((z) => clampNum(z - 0.15, 0.6, 2.4))}
             >
@@ -735,7 +826,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
               type="button"
               className="bce-btn bce-btn--sm"
               data-testid="clip-zoom-in"
-              aria-label="Увеличить масштаб"
+              aria-label={L('Увеличить масштаб', 'Zoom in')}
               disabled={exporting}
               onClick={() => setZoom((z) => clampNum(z + 0.15, 0.6, 2.4))}
             >
@@ -755,11 +846,15 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
             </button>
           </div>
 
-          <ul className="bce-hud-list" data-testid="clip-hud" aria-label="Текущие углы и параметры">
+          <ul
+            className="bce-hud-list"
+            data-testid="clip-hud"
+            aria-label={L('Текущие углы и параметры', 'Current angles and parameters')}
+          >
             {hudRows.map((r) => (
               <li key={r.key} data-testid={`clip-hud-${r.key}`}>
-                <span>{r.labelRu}</span>
-                <b>{r.valueRu}</b>
+                <span>{clipEn(locale, r.labelRu)}</span>
+                <b>{clipEnHudValue(locale, r.key, r.valueRu)}</b>
               </li>
             ))}
           </ul>
@@ -768,9 +863,10 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
         <div className="bce-controls">
           {template.hasBox ? (
             <div className="bce-card" data-testid="clip-card-equipment">
-              <div className="bce-card-title">Тумба (оборудование)</div>
+              <div className="bce-card-title">{L('Тумба (оборудование)', 'Box (equipment)')}</div>
               <label className="bce-label" htmlFor="clip-box-height">
-                Высота тумбы, см: <b data-testid="clip-box-height-value">{edit.equipment.heightCm}</b>
+                {L('Высота тумбы, см:', 'Box height, cm:')}{' '}
+                <b data-testid="clip-box-height-value">{edit.equipment.heightCm}</b>
               </label>
               <input
                 id="clip-box-height"
@@ -782,7 +878,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
                 step={1}
                 value={edit.equipment.heightCm}
                 disabled={exporting}
-                aria-label="Высота тумбы, см"
+                aria-label={L('Высота тумбы, см', 'Box height, cm')}
                 onChange={(e) =>
                   updateEdit((prev) => ({
                     ...prev,
@@ -791,7 +887,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
                 }
               />
               <label className="bce-label" htmlFor="clip-box-depth">
-                Глубина тумбы, см: <b>{edit.equipment.depthCm}</b>
+                {L('Глубина тумбы, см:', 'Box depth, cm:')} <b>{edit.equipment.depthCm}</b>
               </label>
               <input
                 id="clip-box-depth"
@@ -803,7 +899,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
                 step={1}
                 value={edit.equipment.depthCm}
                 disabled={exporting}
-                aria-label="Глубина тумбы, см"
+                aria-label={L('Глубина тумбы, см', 'Box depth, cm')}
                 onChange={(e) =>
                   updateEdit((prev) => ({
                     ...prev,
@@ -818,8 +914,8 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
           ) : null}
 
           <div className="bce-card" data-testid="clip-card-joints">
-            <div className="bce-card-title">Сустав и угол</div>
-            <div className="bce-joint-btns" role="group" aria-label="Выбор сустава">
+            <div className="bce-card-title">{L('Сустав и угол', 'Joint and angle')}</div>
+            <div className="bce-joint-btns" role="group" aria-label={L('Выбор сустава', 'Joint selection')}>
               {template.editableJoints.map((d, i) => (
                 <button
                   key={jointKeyOf(d.joint, d.dof)}
@@ -832,12 +928,12 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
                   disabled={exporting}
                   onClick={() => setSelectedJointKey(jointKeyOf(d.joint, d.dof))}
                 >
-                  {d.labelRu}
+                  {clipEn(locale, d.labelRu)}
                 </button>
               ))}
             </div>
             <label className="bce-label" htmlFor="clip-joint-peak">
-              Смещение пика угла, ° (+ увеличивает угол):{' '}
+              {L('Смещение пика угла, ° (+ увеличивает угол):', 'Peak angle offset, ° (+ increases angle):')}{' '}
               <b data-testid="clip-joint-peak-value">{jointEdit.peakDeltaDeg}</b>
             </label>
             <input
@@ -850,11 +946,11 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
               step={1}
               value={jointEdit.peakDeltaDeg}
               disabled={exporting}
-              aria-label="Смещение пика угла, градусы"
+              aria-label={L('Смещение пика угла, градусы', 'Peak angle offset, degrees')}
               onChange={(e) => updateJoint({ peakDeltaDeg: Number(e.target.value) })}
             />
             <label className="bce-label" htmlFor="clip-joint-amplitude">
-              Амплитуда кривой, %:{' '}
+              {L('Амплитуда кривой, %:', 'Curve amplitude, %:')}{' '}
               <b data-testid="clip-joint-amplitude-value">{Math.round(jointEdit.amplitudeScale * 100)}%</b>
             </label>
             <input
@@ -867,7 +963,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
               step={1}
               value={Math.round(jointEdit.amplitudeScale * 100)}
               disabled={exporting}
-              aria-label="Амплитуда кривой сустава, процент"
+              aria-label={L('Амплитуда кривой сустава, процент', 'Joint curve amplitude, percent')}
               onChange={(e) => updateJoint({ amplitudeScale: Number(e.target.value) / 100 })}
             />
             <div className="bce-row">
@@ -878,7 +974,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
                 disabled={exporting}
                 onClick={resetJoint}
               >
-                Сбросить сустав
+                {L('Сбросить сустав', 'Reset joint')}
               </button>
               <button
                 type="button"
@@ -887,15 +983,16 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
                 disabled={exporting}
                 onClick={resetAll}
               >
-                Сбросить всё
+                {L('Сбросить всё', 'Reset all')}
               </button>
             </div>
           </div>
 
           <div className="bce-card" data-testid="clip-card-dynamics">
-            <div className="bce-card-title">Динамика и траектория</div>
+            <div className="bce-card-title">{L('Динамика и траектория', 'Dynamics and trajectory')}</div>
             <label className="bce-label" htmlFor="clip-duration">
-              Длительность, с: <b data-testid="clip-duration-value">{edit.dynamics.durationSec.toFixed(1)}</b>
+              {L('Длительность, с:', 'Duration, s:')}{' '}
+              <b data-testid="clip-duration-value">{edit.dynamics.durationSec.toFixed(1)}</b>
             </label>
             <input
               id="clip-duration"
@@ -907,7 +1004,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
               step={0.1}
               value={edit.dynamics.durationSec}
               disabled={exporting}
-              aria-label="Длительность клипа, секунды"
+              aria-label={L('Длительность клипа, секунды', 'Clip duration, seconds')}
               onChange={(e) =>
                 updateEdit((prev) => ({
                   ...prev,
@@ -916,7 +1013,8 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
               }
             />
             <label className="bce-label" htmlFor="clip-hold">
-              Пауза на пике, с: <b data-testid="clip-hold-value">{edit.dynamics.holdPeakSec.toFixed(2)}</b>
+              {L('Пауза на пике, с:', 'Peak hold, s:')}{' '}
+              <b data-testid="clip-hold-value">{edit.dynamics.holdPeakSec.toFixed(2)}</b>
             </label>
             <input
               id="clip-hold"
@@ -928,7 +1026,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
               step={0.05}
               value={Math.min(edit.dynamics.holdPeakSec, holdMaxSec)}
               disabled={exporting}
-              aria-label="Пауза на пиковой фазе, секунды"
+              aria-label={L('Пауза на пиковой фазе, секунды', 'Hold at peak phase, seconds')}
               onChange={(e) =>
                 updateEdit((prev) => ({
                   ...prev,
@@ -937,7 +1035,8 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
               }
             />
             <label className="bce-label" htmlFor="clip-trajectory-forward">
-              Траектория таза вперёд, см: <b data-testid="clip-trajectory-value">{edit.trajectory.forwardCm}</b>
+              {L('Траектория таза вперёд, см:', 'Pelvis trajectory forward, cm:')}{' '}
+              <b data-testid="clip-trajectory-value">{edit.trajectory.forwardCm}</b>
             </label>
             <input
               id="clip-trajectory-forward"
@@ -949,7 +1048,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
               step={1}
               value={edit.trajectory.forwardCm}
               disabled={exporting}
-              aria-label="Перенос таза вперёд, см"
+              aria-label={L('Перенос таза вперёд, см', 'Pelvis forward shift, cm')}
               onChange={(e) =>
                 updateEdit((prev) => ({
                   ...prev,
@@ -960,7 +1059,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
             {template.hasBox ? (
               <>
                 <label className="bce-label" htmlFor="clip-trajectory-rise">
-                  Подъём таза, % от высоты тумбы:{' '}
+                  {L('Подъём таза, % от высоты тумбы:', 'Pelvis rise, % of box height:')}{' '}
                   <b data-testid="clip-rise-value">{Math.round(edit.trajectory.riseFactor * 100)}%</b>
                 </label>
                 <input
@@ -973,7 +1072,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
                   step={5}
                   value={Math.round(edit.trajectory.riseFactor * 100)}
                   disabled={exporting}
-                  aria-label="Подъём таза, процент от высоты тумбы"
+                  aria-label={L('Подъём таза, процент от высоты тумбы', 'Pelvis rise, percent of box height')}
                   onChange={(e) =>
                     updateEdit((prev) => ({
                       ...prev,
@@ -986,8 +1085,8 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
           </div>
 
           <div className="bce-card" data-testid="clip-card-presets">
-            <div className="bce-card-title">Пресеты</div>
-            <div className="bce-presets" role="group" aria-label="Пресеты клипа">
+            <div className="bce-card-title">{L('Пресеты', 'Presets')}</div>
+            <div className="bce-presets" role="group" aria-label={L('Пресеты клипа', 'Clip presets')}>
               {presets.map((p) => (
                 <button
                   key={p.id}
@@ -997,14 +1096,14 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
                   disabled={exporting}
                   onClick={() => applyPreset(p.id)}
                 >
-                  {p.labelRu}
+                  {clipEn(locale, p.labelRu)}
                 </button>
               ))}
             </div>
           </div>
 
           <div className="bce-card" data-testid="clip-card-export">
-            <div className="bce-card-title">Экспорт (локально, без сети)</div>
+            <div className="bce-card-title">{L('Экспорт (локально, без сети)', 'Export (local, offline)')}</div>
             <div className="bce-row">
               <button
                 type="button"
@@ -1013,7 +1112,9 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
                 disabled={exporting}
                 onClick={() => void exportVideo()}
               >
-                {exporting ? '⏳ Запись видео…' : '🎬 Видео 1280×720 · 30 FPS'}
+                {exporting
+                  ? L('⏳ Запись видео…', '⏳ Recording video…')
+                  : L('🎬 Видео 1280×720 · 30 FPS', '🎬 Video 1280×720 · 30 FPS')}
               </button>
               <button
                 type="button"
@@ -1022,7 +1123,7 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
                 disabled={exporting}
                 onClick={() => void exportPng()}
               >
-                🖼 PNG-кадр
+                {L('🖼 PNG-кадр', '🖼 PNG frame')}
               </button>
               <button
                 type="button"
@@ -1031,43 +1132,67 @@ export const BiomechanicsClipEditor: React.FC<BiomechanicsClipEditorProps> = ({ 
                 disabled={exporting}
                 onClick={() => void exportJson()}
               >
-                📦 Проект JSON
+                {L('📦 Проект JSON', '📦 JSON project')}
               </button>
             </div>
             <div className="bce-note" data-testid="clip-export-msg" role="status" aria-live="polite">
               {msg ||
-                'Видео: canvas.captureStream + MediaRecorder (mp4/webm — что поддержит WebView); файлы сохраняются на устройстве.'}
+                L(
+                  'Видео: canvas.captureStream + MediaRecorder (mp4/webm — что поддержит WebView); файлы сохраняются на устройстве.',
+                  'Video: canvas.captureStream + MediaRecorder (mp4/webm — whatever the WebView supports); files are saved on the device.',
+                )}
             </div>
           </div>
 
           <div className="bce-card" data-testid="clip-card-summary">
-            <div className="bce-card-title">Сводка модели</div>
+            <div className="bce-card-title">{L('Сводка модели', 'Model summary')}</div>
             <div className="bce-kpis">
-              <span data-testid="clip-summary-duration">Длительность: {summary.durationSec.toFixed(1)} с</span>
+              <span data-testid="clip-summary-duration">
+                {L(
+                  `Длительность: ${summary.durationSec.toFixed(1)} с`,
+                  `Duration: ${summary.durationSec.toFixed(1)} s`,
+                )}
+              </span>
               {summary.boxHeightCm !== null ? (
-                <span data-testid="clip-summary-box">Тумба: {summary.boxHeightCm} см</span>
+                <span data-testid="clip-summary-box">
+                  {L(`Тумба: ${summary.boxHeightCm} см`, `Box: ${summary.boxHeightCm} cm`)}
+                </span>
               ) : null}
-              <span data-testid="clip-summary-forward">Таз вперёд: {summary.trajectoryForwardCm} см</span>
-              <span data-testid="clip-summary-rise">Таз вверх: {summary.trajectoryRiseCm} см</span>
-              <span data-testid="clip-summary-path">Путь таза: {summary.trajectoryPathLengthCm} см</span>
+              <span data-testid="clip-summary-forward">
+                {L(
+                  `Таз вперёд: ${summary.trajectoryForwardCm} см`,
+                  `Pelvis forward: ${summary.trajectoryForwardCm} cm`,
+                )}
+              </span>
+              <span data-testid="clip-summary-rise">
+                {L(`Таз вверх: ${summary.trajectoryRiseCm} см`, `Pelvis up: ${summary.trajectoryRiseCm} cm`)}
+              </span>
+              <span data-testid="clip-summary-path">
+                {L(
+                  `Путь таза: ${summary.trajectoryPathLengthCm} см`,
+                  `Pelvis path: ${summary.trajectoryPathLengthCm} cm`,
+                )}
+              </span>
             </div>
             <ul className="bce-ranges" data-testid="clip-summary-ranges">
               {summary.jointRanges.map((r) => (
                 <li key={`${r.joint}|${r.dof}`}>
-                  {r.labelRu}: {r.minDeg}°…{r.maxDeg}° (ROM {r.romDeg}°)
-                  {r.sideSpreadMaxDeg !== null && r.sideSpreadMaxDeg > 0 ? ` · L/R до ${r.sideSpreadMaxDeg}°` : ''}
+                  {clipEn(locale, r.labelRu)}: {r.minDeg}°…{r.maxDeg}° (ROM {r.romDeg}°)
+                  {r.sideSpreadMaxDeg !== null && r.sideSpreadMaxDeg > 0
+                    ? L(` · L/R до ${r.sideSpreadMaxDeg}°`, ` · L/R up to ${r.sideSpreadMaxDeg}°`)
+                    : ''}
                 </li>
               ))}
             </ul>
             {resolved.warnings.length > 0 ? (
               <ul className="bce-warnings" data-testid="clip-warnings">
                 {resolved.warnings.map((w, i) => (
-                  <li key={`${i}-${w}`}>{w}</li>
+                  <li key={`${i}-${w}`}>{clipEnWarning(locale, w)}</li>
                 ))}
               </ul>
             ) : null}
             <div className="bce-note" data-testid="clip-model-note">
-              {summary.modelNoteRu}
+              {clipEn(locale, summary.modelNoteRu)}
             </div>
           </div>
         </div>

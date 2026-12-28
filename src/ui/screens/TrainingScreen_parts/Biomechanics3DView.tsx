@@ -15,6 +15,7 @@ import { degToRad } from '../../../engines/biomechanics/kinematics';
 import { heatmapColor } from '../../../engines/biomechanics/muscles';
 import type { SimulationFrame } from '../../../engines/biomechanics/simulator';
 import type { EquipmentConfig, MuscleMode } from '../../../engines/biomechanics/types';
+import { useBiomechT } from './BiomechanicsI18n';
 
 export type RenderMode3D = 'MUSCLES_3D_PBR' | 'COMBINED_3D_FORCES' | 'SKELETON_3D' | 'CAD_SCHEMATIC';
 export type CameraPreset3D = 'SAGITTAL_LEFT' | 'SAGITTAL_RIGHT' | 'FRONTAL' | 'THREE_QUARTER' | 'POSTERIOR';
@@ -139,6 +140,26 @@ const MUSCLE_MODE_LABEL_RU: Record<MuscleMode, string> = {
   ECCENTRIC: 'эксцентрический',
   CONCENTRIC: 'концентрический',
   ISOMETRIC: 'изометрический',
+};
+
+const RENDER_MODE_LABEL_EN: Record<RenderMode3D, string> = {
+  MUSCLES_3D_PBR: 'muscles',
+  COMBINED_3D_FORCES: 'forces',
+  SKELETON_3D: 'skeleton',
+  CAD_SCHEMATIC: 'CAD',
+};
+
+const LAYER_DEPTH_LABEL_EN: Record<0 | 1 | 2 | 3, string> = {
+  0: 'skin',
+  1: 'superficial',
+  2: 'deep',
+  3: 'skeleton',
+};
+
+const MUSCLE_MODE_LABEL_EN: Record<MuscleMode, string> = {
+  ECCENTRIC: 'eccentric',
+  CONCENTRIC: 'concentric',
+  ISOMETRIC: 'isometric',
 };
 
 // Каталог рига anatomy_athlete.glb (anatomy-rig-manifest.json): 107 `muscle_*` пучков и 109 sub-mesh.
@@ -367,6 +388,7 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
   active = true,
   fullBodyFrame = null,
 }) => {
+  const { L } = useBiomechT();
   const containerRef = useRef<HTMLDivElement>(null);
   const refs = useRef<SceneRefs | null>(null);
   const [failed, setFailed] = useState(false);
@@ -874,8 +896,8 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
     s.controls.update();
   }, [cameraPreset]);
 
-  const modeLabel = RENDER_MODE_LABEL_RU[renderMode] ?? 'мышцы';
-  const layerLabel = LAYER_DEPTH_LABEL_RU[layerDepth] ?? 'глубокие';
+  const modeLabel = L(RENDER_MODE_LABEL_RU[renderMode] ?? 'мышцы', RENDER_MODE_LABEL_EN[renderMode] ?? 'muscles');
+  const layerLabel = L(LAYER_DEPTH_LABEL_RU[layerDepth] ?? 'глубокие', LAYER_DEPTH_LABEL_EN[layerDepth] ?? 'deep');
   const fpsColor = fps <= 0 ? '#93c5fd' : fps >= 50 ? '#4ade80' : fps >= 30 ? '#facc15' : '#fb923c';
   const selectedId = selectedBundleId || null;
   const selectedEntry = selectedId ? simulation.heatmap[selectedId] : undefined;
@@ -887,7 +909,9 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
     selectedFullBodyAct !== null
       ? heatmapColor(selectedFullBodyAct)
       : (selectedEntry?.color ?? heatmapColor(selectedActivation));
-  const selectedModeRu = selectedEntry?.mode ? MUSCLE_MODE_LABEL_RU[selectedEntry.mode] : null;
+  const selectedModeLabel = selectedEntry?.mode
+    ? L(MUSCLE_MODE_LABEL_RU[selectedEntry.mode], MUSCLE_MODE_LABEL_EN[selectedEntry.mode])
+    : null;
 
   if (failed) {
     return (
@@ -939,11 +963,13 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
           3D
         </div>
         <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', color: '#7dd3fc' }}>
-          3D-СЦЕНА НЕДОСТУПНА
+          {L('3D-СЦЕНА НЕДОСТУПНА', '3D SCENE UNAVAILABLE')}
         </div>
         <div style={{ fontSize: 12, lineHeight: 1.5, color: '#cbd5e1', maxWidth: 340 }}>
-          3D-сцена недоступна в этом окружении (WebGL/GLB). Откройте инструмент на устройстве с аппаратным GPU —
-          анатомическая модель не подменяется примитивами.
+          {L(
+            '3D-сцена недоступна в этом окружении (WebGL/GLB). Откройте инструмент на устройстве с аппаратным GPU — анатомическая модель не подменяется примитивами.',
+            '3D scene is unavailable in this environment (WebGL/GLB). Open the tool on a device with a hardware GPU — the anatomical model is not replaced with primitives.',
+          )}
         </div>
         <div style={{ fontSize: 11, color: '#93a4bd' }}>anatomy_athlete.glb · WebGL2 PBR</div>
       </div>
@@ -995,7 +1021,9 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <span style={{ fontWeight: 800, letterSpacing: '0.06em', color: '#7dd3fc' }}>3D-АНАТОМИЯ · PBR</span>
+          <span style={{ fontWeight: 800, letterSpacing: '0.06em', color: '#7dd3fc' }}>
+            {L('3D-АНАТОМИЯ · PBR', '3D ANATOMY · PBR')}
+          </span>
           <span
             style={{
               fontWeight: 700,
@@ -1010,10 +1038,13 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
           </span>
         </div>
         <div style={{ color: '#e6f0ff' }}>
-          {RIG_BONE_COUNT} костей · {RIG_MUSCLE_BUNDLE_COUNT} пучков · {RIG_SUBMESH_COUNT} sub-mesh
+          {L(
+            `${RIG_BONE_COUNT} костей · ${RIG_MUSCLE_BUNDLE_COUNT} пучков · ${RIG_SUBMESH_COUNT} sub-mesh`,
+            `${RIG_BONE_COUNT} bones · ${RIG_MUSCLE_BUNDLE_COUNT} bundles · ${RIG_SUBMESH_COUNT} sub-mesh`,
+          )}
         </div>
         <div style={{ color: '#93a4bd' }}>
-          режим: {modeLabel} · слой: {layerLabel}
+          {L(`режим: ${modeLabel} · слой: ${layerLabel}`, `mode: ${modeLabel} · layer: ${layerLabel}`)}
         </div>
       </div>
 
@@ -1066,11 +1097,19 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
             </span>
           </div>
           <div style={{ color: '#dbeafe' }}>
-            слой: {DEEP_BUNDLES.has(selectedId) ? 'глубокий' : 'поверхностный'} ·{' '}
-            {selectedHasActivation ? `активация ${Math.round(selectedActivation * 100)}%` : 'активация: нет данных'}
-            {selectedModeRu ? ` · режим: ${selectedModeRu}` : ''}
+            {L('слой:', 'layer:')}{' '}
+            {DEEP_BUNDLES.has(selectedId) ? L('глубокий', 'deep') : L('поверхностный', 'superficial')} ·{' '}
+            {selectedHasActivation
+              ? L(
+                  `активация ${Math.round(selectedActivation * 100)}%`,
+                  `activation ${Math.round(selectedActivation * 100)}%`,
+                )
+              : L('активация: нет данных', 'activation: no data')}
+            {selectedModeLabel ? L(` · режим: ${selectedModeLabel}`, ` · mode: ${selectedModeLabel}`) : ''}
           </div>
-          <div style={{ color: '#93a4bd' }}>выбран в 3D-сцене · модельная оценка</div>
+          <div style={{ color: '#93a4bd' }}>
+            {L('выбран в 3D-сцене · модельная оценка', 'selected in the 3D scene · model estimate')}
+          </div>
         </div>
       ) : (
         <div
@@ -1088,7 +1127,10 @@ export const Biomechanics3DView: React.FC<Biomechanics3DViewProps> = ({
             fontWeight: 500,
           }}
         >
-          Клик по мышце — выбрать пучок · перетаскивание — орбита · колесо — масштаб
+          {L(
+            'Клик по мышце — выбрать пучок · перетаскивание — орбита · колесо — масштаб',
+            'Click a muscle to select a bundle · drag to orbit · wheel to zoom',
+          )}
         </div>
       )}
     </div>

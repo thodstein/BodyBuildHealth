@@ -31,6 +31,7 @@ import type {
   FullBodyGravityJointId,
   FullBodyGravitySummary,
   FullBodyJointGravityLoad,
+  FullBodyJointSide,
   FullBodyMotionSpec,
   FullBodyMuscleFrame,
 } from '../full-body';
@@ -1225,11 +1226,23 @@ describe('summarizeFullBodyFrame — сводка по 8 регионам (мо�
 });
 
 describe('summarizeFullBodyGravity — гравитационная нагрузка полного тела (de Leva 1996)', () => {
-  const GRAVITY_JOINT_ORDER: FullBodyGravityJointId[] = ['SHOULDER', 'ELBOW', 'WRIST', 'HIP', 'KNEE', 'ANKLE'];
-  const GRAVITY_ORDER: Array<[FullBodyGravityJointId, 'LEFT' | 'RIGHT']> = GRAVITY_JOINT_ORDER.flatMap((joint) => [
-    [joint, 'LEFT'] as [FullBodyGravityJointId, 'LEFT'],
-    [joint, 'RIGHT'] as [FullBodyGravityJointId, 'RIGHT'],
-  ]);
+  const GRAVITY_JOINT_ORDER: FullBodyGravityJointId[] = [
+    'SHOULDER',
+    'ELBOW',
+    'WRIST',
+    'HIP',
+    'KNEE',
+    'ANKLE',
+    'CRANIO_CERVICAL',
+  ];
+  // 13 строк: 6 суставов конечностей × LEFT/RIGHT + срединная голова CRANIO_CERVICAL MIDLINE.
+  const GRAVITY_ORDER: Array<[FullBodyGravityJointId, FullBodyJointSide]> = [
+    ...GRAVITY_JOINT_ORDER.slice(0, 6).flatMap((joint) => [
+      [joint, 'LEFT'] as [FullBodyGravityJointId, FullBodyJointSide],
+      [joint, 'RIGHT'] as [FullBodyGravityJointId, FullBodyJointSide],
+    ]),
+    ['CRANIO_CERVICAL', 'MIDLINE'],
+  ];
   const punchSpecPath = join(process.cwd(), 'src/data/biomechanics/motion-sim/straight-punch.spec.json');
 
   const expectClose = (actual: number, expected: number, tol = 1e-3): void => {
@@ -1240,7 +1253,7 @@ describe('summarizeFullBodyGravity — гравитационная нагруз
   const findLoad = (
     summary: FullBodyGravitySummary,
     joint: FullBodyGravityJointId,
-    side: 'LEFT' | 'RIGHT',
+    side: FullBodyJointSide,
   ): FullBodyJointGravityLoad => {
     const load = summary.joints.find((j) => j.joint === joint && j.side === side);
     expect(load).toBeTruthy();
@@ -1249,12 +1262,15 @@ describe('summarizeFullBodyGravity — гравитационная нагруз
 
   const loadPunchSpec = (): FullBodyMotionSpec => JSON.parse(readFileSync(punchSpecPath, 'utf8')) as FullBodyMotionSpec;
 
-  it('пустые/null/undefined кадры: 12 суставов joint-major LEFT→RIGHT, нули, массы de Leva, noteRu', () => {
+  it('пустые/null/undefined кадры: 13 строк (12 суставов конечностей + CRANIO_CERVICAL MIDLINE), нули, массы de Leva, noteRu', () => {
     const inputs: Array<readonly FullBodyFrame[] | null | undefined> = [undefined, null, []];
     for (const input of inputs) {
       const summary = summarizeFullBodyGravity(input);
       expect(summary.joints.map((j) => [j.joint, j.side])).toEqual(GRAVITY_ORDER);
-      expect(summary.joints).toHaveLength(12);
+      expect(summary.joints).toHaveLength(13);
+      expect(summary.joints.filter((j) => j.side === 'MIDLINE')).toEqual([
+        expect.objectContaining({ joint: 'CRANIO_CERVICAL', side: 'MIDLINE' }),
+      ]);
       for (const load of summary.joints) {
         expect(load.maxAbsMomentNm).toBe(0);
         expect(load.peakPhasePct).toBe(0);
@@ -1265,9 +1281,24 @@ describe('summarizeFullBodyGravity — гравитационная нагруз
       expect(summary.potentialEnergyRangeJ).toBe(0);
       expect(summary.comPeakPhasePct).toBe(0);
       expect(summary.bodyMassKg).toBe(80);
-      expect(summary.noteRu).toContain('de Leva');
+      expect(summary.noteRu).toContain('de Leva 1996');
       expect(summary.noteRu).toContain('не диагноз');
       expect(summary.noteRu).toContain('9.80665');
+      expect(summary.noteRu).toContain('13 строк');
+      expect(summary.noteRu).toContain('12 суставов конечностей');
+      expect(summary.noteRu).toContain('CRANIO_CERVICAL');
+      expect(summary.noteRu).toContain('MIDLINE');
+      expect(summary.noteRu).toContain('28 суставов');
+      expect(summary.noteRu).toContain('лучелоктевые/кисть/стопа');
+      expect(summary.noteRu).not.toContain('лучезапястные');
+      // EN-заметка (noteEn): тот же смысл, без кириллицы; WRIST входит в 13 строк, исключены лучелоктевые/кисть/стопа.
+      expect(summary.noteEn).toContain('13 rows');
+      expect(summary.noteEn).toContain('de Leva 1996');
+      expect(summary.noteEn).toContain('9.80665');
+      expect(summary.noteEn).toContain('not a diagnosis');
+      expect(summary.noteEn).toContain('CRANIO_CERVICAL');
+      expect(summary.noteEn).toContain('28 catalog joints');
+      expect(summary.noteEn).not.toMatch(/[А-Яа-яЁё]/);
       // Массы дистальных сегментов de Leva (MALE, 80 кг) считаются всегда, даже без кадров.
       expectClose(findLoad(summary, 'HIP', 'LEFT').distalMassKg, 80 * (0.1416 + 0.0433 + 0.0137));
       expectClose(findLoad(summary, 'HIP', 'LEFT').distalMassKg, 15.888);
@@ -1277,11 +1308,14 @@ describe('summarizeFullBodyGravity — гравитационная нагруз
       expectClose(findLoad(summary, 'WRIST', 'LEFT').distalMassKg, 80 * 0.0061);
       expectClose(findLoad(summary, 'KNEE', 'LEFT').distalMassKg, 80 * (0.0433 + 0.0137));
       expectClose(findLoad(summary, 'ANKLE', 'LEFT').distalMassKg, 80 * 0.0137);
+      // Срединная строка головы: distalMassKg = масса головы de Leva (MALE 6.94%).
+      expectClose(findLoad(summary, 'CRANIO_CERVICAL', 'MIDLINE').distalMassKg, 80 * 0.0694);
+      expectClose(findLoad(summary, 'CRANIO_CERVICAL', 'MIDLINE').distalMassKg, 5.552);
       expect(collectNumbers(summary).every((n) => Number.isFinite(n))).toBe(true);
     }
   });
 
-  it('straight-punch (stepPct 1): ЦМ-траектория/размах/энергия, 12 суставов, детерминизм', () => {
+  it('straight-punch (stepPct 1): ЦМ-траектория/размах/энергия, 13 строк, детерминизм', () => {
     expect(existsSync(punchSpecPath)).toBe(true);
     const punchSpec = loadPunchSpec();
     expect(validateFullBodyMotionSpec(punchSpec).valid).toBe(true);
@@ -1305,7 +1339,7 @@ describe('summarizeFullBodyGravity — гравитационная нагруз
       80 * GRAVITY * 0.0005 + 0.001,
     );
 
-    expect(summary.joints).toHaveLength(12);
+    expect(summary.joints).toHaveLength(13);
     expect(summary.joints.map((j) => [j.joint, j.side])).toEqual(GRAVITY_ORDER);
     for (const load of summary.joints) {
       expect(Number.isFinite(load.maxAbsMomentNm)).toBe(true);
@@ -1385,8 +1419,8 @@ describe('summarizeFullBodyGravity — гравитационная нагруз
     expect(s80.potentialEnergyRangeJ).toBeGreaterThan(0);
     expect(Math.abs(s120.potentialEnergyRangeJ - s80.potentialEnergyRangeJ * 1.5)).toBeLessThanOrEqual(0.02);
 
-    expect(s80.joints).toHaveLength(12);
-    expect(s120.joints).toHaveLength(12);
+    expect(s80.joints).toHaveLength(13);
+    expect(s120.joints).toHaveLength(13);
     for (let i = 0; i < s80.joints.length; i++) {
       const a = s80.joints[i];
       const b = s120.joints[i];
@@ -1424,7 +1458,7 @@ describe('summarizeFullBodyGravity — гравитационная нагруз
     const brokenInput = brokenFrames as unknown as readonly FullBodyFrame[];
     expect(() => summarizeFullBodyGravity(brokenInput)).not.toThrow();
     const broken = summarizeFullBodyGravity(brokenInput);
-    expect(broken.joints).toHaveLength(12);
+    expect(broken.joints).toHaveLength(13);
     expect(broken.joints.map((j) => [j.joint, j.side])).toEqual(GRAVITY_ORDER);
     for (const load of broken.joints) {
       expect(Number.isFinite(load.maxAbsMomentNm)).toBe(true);
@@ -1442,11 +1476,11 @@ describe('summarizeFullBodyGravity — гравитационная нагруз
     expect(broken.comPeakPhasePct).toBe(30); // единственный валидный ЦМ (phasePct=30), путь/размах нулевые
     expect(collectNumbers(broken).every((n) => Number.isFinite(n))).toBe(true);
 
-    // Не-массив frames (приведение типа) — не бросает, возвращает пустую сводку с 12 суставами и массами.
+    // Не-массив frames (приведение типа) — не бросает, возвращает пустую сводку с 13 строками и массами.
     for (const badFrames of [42, 'frames', true, { frames: [] }, { 0: { phasePct: 0 } }]) {
       expect(() => summarizeFullBodyGravity(badFrames as unknown as readonly FullBodyFrame[])).not.toThrow();
       const res = summarizeFullBodyGravity(badFrames as unknown as readonly FullBodyFrame[]);
-      expect(res.joints).toHaveLength(12);
+      expect(res.joints).toHaveLength(13);
       expect(res.joints.every((j) => j.maxAbsMomentNm === 0 && j.peakPhasePct === 0 && j.peakComOffsetXM === 0)).toBe(
         true,
       );
@@ -1469,7 +1503,7 @@ describe('summarizeFullBodyGravity — гравитационная нагруз
     } as unknown as FullBodyFrame;
     const partialInput = [partialFrame] as readonly FullBodyFrame[];
     const partial = summarizeFullBodyGravity(partialInput);
-    expect(partial.joints).toHaveLength(12);
+    expect(partial.joints).toHaveLength(13);
     const ankleLeft = findLoad(partial, 'ANKLE', 'LEFT');
     expect(ankleLeft.maxAbsMomentNm).toBeGreaterThan(0);
     expect(ankleLeft.peakPhasePct).toBe(30);
@@ -1498,7 +1532,7 @@ describe('summarizeFullBodyGravity — гравитационная нагруз
   it('покой/стойка (все углы 0 на фазе 0): моменты конечны и ≥ 0, ЦМ без размаха', () => {
     const restFrame = simulateFullBodyMotion(spec, 0);
     const summary = summarizeFullBodyGravity([restFrame]);
-    expect(summary.joints).toHaveLength(12);
+    expect(summary.joints).toHaveLength(13);
     expect(summary.bodyMassKg).toBe(80);
     expect(summary.comPathM).toBe(0);
     expect(summary.comVerticalRangeM).toBe(0);
@@ -1565,19 +1599,65 @@ describe('summarizeFullBodyGravity — гравитационная нагруз
     // LEFT-сторона и остальные суставы без данных = 0, не подставляем соседние суставы.
     expect(findLoad(summary, 'HIP', 'LEFT').maxAbsMomentNm).toBe(0);
     expect(findLoad(summary, 'SHOULDER', 'RIGHT').maxAbsMomentNm).toBe(0);
-    // FEMALE-доли de Leva нормированы (сумма долей 0.9959): масса бедра+голени+стопы = 65·sum/0.9959.
-    expect(mThigh + mShank + mFoot).toBeCloseTo((65 * (0.1474 + 0.0461 + 0.0129)) / 0.9959, 3);
+    // FEMALE-доли de Leva Table 4 (сумма долей 0.9999): масса бедра+голени+стопы = 65·sum/0.9999.
+    expect(mThigh + mShank + mFoot).toBeCloseTo((65 * (0.1478 + 0.0481 + 0.0129)) / 0.9999, 3);
     // Обратный порядок кадров не меняет результат (детерминированная сортировка по фазе).
     expect(summarizeFullBodyGravity([earlier, later], anthrop)).toEqual(summary);
   });
+
+  it('срединная строка головы CRANIO_CERVICAL MIDLINE: distalMassKg = масса головы de Leva, момент по формуле, детерминизм', () => {
+    expect(existsSync(punchSpecPath)).toBe(true);
+    const curve = simulateFullBodyCurve(loadPunchSpec(), { stepPct: 1 });
+    const summary = summarizeFullBodyGravity(curve.frames);
+    const head = findLoad(summary, 'CRANIO_CERVICAL', 'MIDLINE');
+    // В сводке ровно одна MIDLINE-строка — голова; остальные 12 — конечности LEFT/RIGHT.
+    expect(summary.joints.filter((j) => j.side === 'MIDLINE')).toHaveLength(1);
+    expect(summary.joints.filter((j) => j.side === 'MIDLINE')[0].joint).toBe('CRANIO_CERVICAL');
+    expectClose(head.distalMassKg, 80 * 0.0694);
+    expect(Number.isFinite(head.maxAbsMomentNm)).toBe(true);
+    expect(Number.isFinite(head.peakPhasePct)).toBe(true);
+    expect(Number.isFinite(head.peakComOffsetXM)).toBe(true);
+    expect(head.maxAbsMomentNm).toBeGreaterThan(0);
+    expect(head.peakPhasePct).toBeGreaterThanOrEqual(0);
+    expect(head.peakPhasePct).toBeLessThanOrEqual(100);
+    // Ручная формула по кадрам: M = m_head·g·(x_com − x_cc), x_com = cc.x + (aa.x − cc.x)·comRatio (0.5002).
+    const anthrop = defaultAnthropometry({});
+    const frac = normalizedBodyFractions('MALE');
+    const mHead = segmentMassKg(anthrop, 'head');
+    expectClose(mHead, 80 * 0.0694);
+    let bestAbs = 0;
+    for (const frame of curve.frames) {
+      const cc = frame.joints.find((j) => j.joint === 'CRANIO_CERVICAL' && j.side === 'MIDLINE');
+      const aa = frame.joints.find((j) => j.joint === 'ATLANTO_AXIAL' && j.side === 'MIDLINE');
+      if (!cc || !aa) continue;
+      const xCom = cc.position.x + (aa.position.x - cc.position.x) * frac.head.comRatio;
+      const absMoment = Math.abs(mHead * GRAVITY * (xCom - cc.position.x));
+      if (absMoment > bestAbs) bestAbs = absMoment;
+    }
+    expectClose(head.maxAbsMomentNm, bestAbs, 1e-3);
+    // Детерминизм.
+    expect(summarizeFullBodyGravity(curve.frames)).toEqual(summary);
+  });
 });
 
-describe('summarizeFullBodyDynamics — обратная динамика полного тела (GRF, CoP, моменты 12 суставов)', () => {
-  const JOINT_ORDER: FullBodyGravityJointId[] = ['SHOULDER', 'ELBOW', 'WRIST', 'HIP', 'KNEE', 'ANKLE'];
-  const ORDER: Array<[FullBodyGravityJointId, 'LEFT' | 'RIGHT']> = JOINT_ORDER.flatMap((joint) => [
-    [joint, 'LEFT'] as [FullBodyGravityJointId, 'LEFT'],
-    [joint, 'RIGHT'] as [FullBodyGravityJointId, 'RIGHT'],
-  ]);
+describe('summarizeFullBodyDynamics — обратная динамика полного тела (GRF, CoP, моменты 13 строк)', () => {
+  const JOINT_ORDER: FullBodyGravityJointId[] = [
+    'SHOULDER',
+    'ELBOW',
+    'WRIST',
+    'HIP',
+    'KNEE',
+    'ANKLE',
+    'CRANIO_CERVICAL',
+  ];
+  // 13 строк: 6 суставов конечностей × LEFT/RIGHT + срединная голова CRANIO_CERVICAL MIDLINE.
+  const ORDER: Array<[FullBodyGravityJointId, FullBodyJointSide]> = [
+    ...JOINT_ORDER.slice(0, 6).flatMap((joint) => [
+      [joint, 'LEFT'] as [FullBodyGravityJointId, FullBodyJointSide],
+      [joint, 'RIGHT'] as [FullBodyGravityJointId, FullBodyJointSide],
+    ]),
+    ['CRANIO_CERVICAL', 'MIDLINE'],
+  ];
   const round3 = (v: number): number => {
     const r = Math.round(v * 1000) / 1000;
     return r === 0 ? 0 : r;
@@ -1589,7 +1669,7 @@ describe('summarizeFullBodyDynamics — обратная динамика пол
   const findDyn = (
     summary: FullBodyDynamicsSummary,
     joint: FullBodyGravityJointId,
-    side: 'LEFT' | 'RIGHT',
+    side: FullBodyJointSide,
   ): FullBodyDynamicJointLoad => {
     const load = summary.joints.find((j) => j.joint === joint && j.side === side);
     expect(load).toBeTruthy();
@@ -1629,7 +1709,7 @@ describe('summarizeFullBodyDynamics — обратная динамика пол
       })),
     );
 
-  it('пустые/null/битые кадры: 12 суставов, нулевые пики, массы de Leva, noteRu, не бросает', () => {
+  it('пустые/null/битые кадры: 13 строк, нулевые пики, массы de Leva, noteRu, не бросает', () => {
     const inputs: Array<readonly FullBodyFrame[] | null | undefined> = [undefined, null, []];
     for (const input of inputs) {
       const s = summarizeFullBodyDynamics(input);
@@ -1642,7 +1722,7 @@ describe('summarizeFullBodyDynamics — обратная динамика пол
       expect(s.comAccelPeakMps2).toBe(0);
       expect(s.copXRangeM).toBe(0);
       expect(s.joints.map((j) => [j.joint, j.side])).toEqual(ORDER);
-      expect(s.joints).toHaveLength(12);
+      expect(s.joints).toHaveLength(13);
       for (const j of s.joints) {
         expect(j.peakAbsMomentNm).toBe(0);
         expect(j.peakPhasePct).toBe(0);
@@ -1650,14 +1730,29 @@ describe('summarizeFullBodyDynamics — обратная динамика пол
       }
       expectClose(findDyn(s, 'HIP', 'LEFT').distalMassKg, 80 * 0.1986, 1e-3);
       expectClose(findDyn(s, 'SHOULDER', 'RIGHT').distalMassKg, 80 * (0.0271 + 0.0162 + 0.0061), 1e-3);
+      expectClose(findDyn(s, 'CRANIO_CERVICAL', 'MIDLINE').distalMassKg, 80 * 0.0694, 1e-3);
       expect(s.noteRu).toContain('de Leva 1996');
       expect(s.noteRu).toContain('9.80665');
       expect(s.noteRu).toContain('не диагноз');
       expect(s.noteRu).toContain('не момент в суставе');
       expect(s.noteRu).toContain('2+ кадра');
-      expect(s.noteRu).toContain('12 суставов');
+      expect(s.noteRu).toContain('13 строк');
+      expect(s.noteRu).toContain('12 суставов конечностей');
+      expect(s.noteRu).toContain('CRANIO_CERVICAL');
+      expect(s.noteRu).toContain('MIDLINE');
       expect(s.noteRu).toContain('силомер');
-      expect(s.noteRu).toContain('23 сустава');
+      expect(s.noteRu).toContain('28 суставов');
+      expect(s.noteRu).toContain('без инерционных моментов');
+      expect(s.noteRu).toContain('лучелоктевые/кисть/стопа');
+      expect(s.noteRu).not.toContain('лучезапястные');
+      expect(s.noteRu).toContain('CRANIO_CERVICAL→ATLANTO_AXIAL');
+      expect(s.noteRu).toContain('0.13H');
+      expect(s.noteEn).toContain('13 rows');
+      expect(s.noteEn).toContain('12 limb joints');
+      expect(s.noteEn).toContain('not a joint moment and not a diagnosis');
+      expect(s.noteEn).toContain('28 catalog joints');
+      expect(s.noteEn).toContain('no inertial moments');
+      expect(s.noteEn).not.toMatch(/[А-Яа-яЁё]/);
       expect(collectNumbers(s).every((n) => Number.isFinite(n))).toBe(true);
     }
 
@@ -1675,7 +1770,7 @@ describe('summarizeFullBodyDynamics — обратная динамика пол
     const rb = summarizeFullBodyDynamics(broken as unknown as readonly FullBodyFrame[]);
     expect(rb.framesAnalyzed).toBe(0);
     expect(rb.frames).toEqual([]);
-    expect(rb.joints).toHaveLength(12);
+    expect(rb.joints).toHaveLength(13);
     expect(rb.joints.map((j) => [j.joint, j.side])).toEqual(ORDER);
     expect(
       rb.joints.every((j) => j.peakAbsMomentNm === 0 && j.peakPhasePct === 0 && j.inertiaContributionPct === 0),
@@ -1688,7 +1783,7 @@ describe('summarizeFullBodyDynamics — обратная динамика пол
       expect(() => summarizeFullBodyDynamics(bad as unknown as readonly FullBodyFrame[])).not.toThrow();
       const r = summarizeFullBodyDynamics(bad as unknown as readonly FullBodyFrame[]);
       expect(r.framesAnalyzed).toBe(0);
-      expect(r.joints).toHaveLength(12);
+      expect(r.joints).toHaveLength(13);
       expect(r.joints.every((j) => j.peakAbsMomentNm === 0 && j.distalMassKg > 0)).toBe(true);
       expect(collectNumbers(r).every((n) => Number.isFinite(n))).toBe(true);
     }
@@ -1775,7 +1870,7 @@ describe('summarizeFullBodyDynamics — обратная динамика пол
     expect(s.peakGrfVerticalN).toBe(0);
     expect(s.copXRangeM).toBe(0);
     expectClose(s.comAccelPeakMps2, GRAVITY, 1e-2);
-    expect(s.joints).toHaveLength(12);
+    expect(s.joints).toHaveLength(13);
     expect(s.joints.every((j) => Number.isFinite(j.peakAbsMomentNm) && j.peakAbsMomentNm >= 0)).toBe(true);
     expect(collectNumbers(s).every((n) => Number.isFinite(n))).toBe(true);
   });
@@ -1846,14 +1941,19 @@ describe('summarizeFullBodyDynamics — обратная динамика пол
     expect(f0.grfN.z).toBe(0);
   });
 
-  it('вращение головы вокруг ЦМ (α ≠ 0): вклад I·α в CoP x, GRF остаётся статическим', () => {
+  it('вращение головы вокруг середины (α ≠ 0): вклад I·α в CoP x, GRF по a_com головы (comRatio 0.5002), инерция только у CRANIO_CERVICAL MIDLINE', () => {
     const base = restFrame();
     const anthrop = defaultAnthropometry({});
+    const frac = normalizedBodyFractions('MALE');
     const cc = posOf(base, 'CRANIO_CERVICAL', 'MIDLINE');
     const aa = posOf(base, 'ATLANTO_AXIAL', 'MIDLINE');
     const mid = { x: (cc.x + aa.x) / 2, y: (cc.y + aa.y) / 2, z: (cc.z + aa.z) / 2 };
-    // Момент инерции головы — de Leva 1996 по антропометрической длине (0.13·рост), не по отрезку landmark'ов.
+    // Момент инерции головы — de Leva 1996 (Transverse r = 0.315) по антропометрической длине (0.13·рост).
     const IHead = segmentInertiaKgM2(anthrop, 'head');
+    const mHead = segmentMassKg(anthrop, 'head');
+    // Table 4 VERT→CERV: CM 50.02% → comRatio = 0.5002 (ЦМ не точно середина отрезка).
+    const ratio = frac.head.comRatio;
+    expect(ratio).toBeCloseTo(0.5002, 12);
     const phi = 0.1;
     const h = 0.02;
     const alpha = (2 * phi) / (h * h);
@@ -1864,30 +1964,59 @@ describe('summarizeFullBodyDynamics — обратная динамика пол
       const sn = Math.sin(beta);
       return { x: mid.x + rx * c - ry * sn, y: mid.y + rx * sn + ry * c, z: p.z };
     };
-    // ЦМ головы (comRatio = 0.5) — середина отрезка: она неподвижна, концы вращаются вокруг неё → a_com = 0, α = 2φ/h².
     const betas = [phi, 0, phi];
+    const pairs = betas.map((beta) => ({
+      cc: rotateAboutMid(cc, beta),
+      aa: rotateAboutMid(aa, beta),
+    }));
+    const comAt = (p: { cc: typeof cc; aa: typeof cc }) => ({
+      x: p.cc.x + (p.aa.x - p.cc.x) * ratio,
+      y: p.cc.y + (p.aa.y - p.cc.y) * ratio,
+    });
+    const coms = pairs.map(comAt);
+    // Вторая разность на равномерной сетке h для [v(φ), v(0), v(φ)] = 2·(v(φ) − v(0))/h² на всех трёх кадрах.
+    const aHead = {
+      x: (2 * (coms[0].x - coms[1].x)) / (h * h),
+      y: (2 * (coms[0].y - coms[1].y)) / (h * h),
+    };
     const frames = betas.map((beta, i) => {
-      const p1 = rotateAboutMid(cc, beta);
-      const p2 = rotateAboutMid(aa, beta);
+      const p1 = pairs[i].cc;
+      const p2 = pairs[i].aa;
       return cloneFrame(base, i * 50, i * h, [
         { joint: 'CRANIO_CERVICAL', side: 'MIDLINE', x: p1.x, y: p1.y, z: p1.z },
         { joint: 'ATLANTO_AXIAL', side: 'MIDLINE', x: p2.x, y: p2.y, z: p2.z },
       ]);
     });
     const s = summarizeFullBodyDynamics(frames);
-    const expectedCop = base.centerOfMass.x + (IHead * alpha) / (80 * GRAVITY);
     expect(s.framesAnalyzed).toBe(3);
-    expect(Math.abs(expectedCop - base.centerOfMass.x)).toBeGreaterThan(0.005); // сдвиг заметно больше округления
-    for (const f of s.frames) {
-      expect(f.grfN.x).toBe(0);
+    // Ускоряется только ЦМ головы (comRatio ≠ 0.5 даёт малый a_com); остальные сегменты неподвижны.
+    const expectedFx = mHead * aHead.x;
+    const expectedFy = 80 * GRAVITY + mHead * aHead.y;
+    for (let i = 0; i < 3; i++) {
+      const f = s.frames[i];
+      expectClose(f.grfN.x, expectedFx, 1e-3);
+      expectClose(f.grfN.y, expectedFy, 1e-3);
       expect(f.grfN.z).toBe(0);
-      expect(f.grfN.y).toBe(round3(80 * GRAVITY));
+      // τ_z = M·g·x_CoM + r_com.x·m_h·a_y − r_com.y·m_h·a_x + I·α; x_p = τ_z / F_y.
+      const r = coms[i];
+      const tau = 80 * GRAVITY * base.centerOfMass.x + r.x * mHead * aHead.y - r.y * mHead * aHead.x + IHead * alpha;
+      const expectedCop = tau / expectedFy;
+      expect(Math.abs(expectedCop - base.centerOfMass.x)).toBeGreaterThan(0.005); // сдвиг заметно больше округления
       expect(f.copXM).not.toBeNull();
       expectClose(f.copXM as number, expectedCop, 1e-3 + 1e-9);
     }
-    expect(s.copXRangeM).toBe(0);
-    // Голова не входит в 12 цепей конечностей → моменты суставов без инерционного вклада.
-    expect(s.joints.every((j) => j.inertiaContributionPct === 0)).toBe(true);
+    const cps = s.frames.map((f) => f.copXM as number);
+    expect(s.copXRangeM).toBeCloseTo(round3(Math.max(...cps) - Math.min(...cps)), 9);
+    // Срединная строка головы CRANIO_CERVICAL MIDLINE входит в динамику: I·α только у неё, остальные строки без инерции.
+    const headRow = findDyn(s, 'CRANIO_CERVICAL', 'MIDLINE');
+    expect(headRow.inertiaContributionPct).toBeGreaterThan(0);
+    expect(headRow.peakAbsMomentNm).toBeGreaterThan(0);
+    expectClose(headRow.distalMassKg, mHead, 1e-3);
+    expectClose(mHead, 80 * 0.0694, 1e-9);
+    for (const j of s.joints) {
+      if (j.joint === 'CRANIO_CERVICAL' && j.side === 'MIDLINE') continue;
+      expect(j.inertiaContributionPct).toBe(0);
+    }
     expect(collectNumbers(s).every((n) => Number.isFinite(n))).toBe(true);
   });
 
@@ -1921,7 +2050,7 @@ describe('summarizeFullBodyDynamics — обратная динамика пол
     expect(collectNumbers(dup).every((n) => Number.isFinite(n))).toBe(true);
   });
 
-  it('кривая модели: 12 суставов в каноническом порядке, конечные значения, детерминизм, без мутации, линейность 120 кг', () => {
+  it('кривая модели: 13 строк в каноническом порядке, конечные значения, детерминизм, без мутации, линейность 120 кг', () => {
     const curve = simulateFullBodyCurve(spec, { stepPct: 5 });
     expect(curve.frames).toHaveLength(21);
     const snapshot = JSON.stringify(curve.frames);

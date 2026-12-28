@@ -13,6 +13,10 @@ import { BIOMECH_EN_DICT, biomechT, getLocale, setLocale, useBiomechT } from '..
 import { BiomechanicsMotionSim } from '../BiomechanicsMotionSim';
 import { BiomechanicsMediaLibrary } from '../BiomechanicsMediaLibrary';
 import { BiomechanicsLabHub } from '../BiomechanicsLabHub';
+import { BiomechanicsAnatomyPanel } from '../BiomechanicsAnatomyPanel';
+import { BiomechanicsArmliftingPanel } from '../BiomechanicsArmliftingPanel';
+import { ARMLIFT_DISCIPLINES, ARMLIFT_DISCLAIMER } from '../../../../data/arm-biomechanics-armlift';
+import { ARMLIFT_EN_DICT, armliftEn, armliftEnTemplate } from '../biomechanics-armlifting-en';
 
 // В jsdom нет WebGL — 3D-сцены обязаны деградировать в честный fallback (как в соседних тестах).
 vi.mock('three', async () => {
@@ -340,5 +344,189 @@ describe('BiomechanicsLabHub: RU/EN', () => {
     fireEvent.click(container.querySelector('[data-biomech-section="sim"]')!);
     expect(screen.getByTestId('biomech-sim-mode-exercise').textContent).toBe('Упражнение · 3D-симулятор');
     expect(screen.getByTestId('biomech-sim-mode-card').textContent).toContain('Режим симулятора');
+  });
+});
+
+describe('BiomechanicsAnatomyPanel: HQ RU/EN', () => {
+  it('EN HQ по умолчанию: без кириллицы, английские label каталога и покрытие 92/107/15/4; RU-возврат — прежние подписи', () => {
+    setLocale('en');
+    const { container } = render(<BiomechanicsAnatomyPanel />);
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(/[А-Яа-яЁё]/);
+    expect(text).toContain('Abdominal Wall Muscles');
+    expect(text).toContain('Quadriceps (Front Thigh) (L)');
+    expect(screen.getByTestId('anatomy-muscle-quadriceps_l').textContent).toContain('Quadriceps (Front Thigh) (L)');
+    expect(screen.getByTestId('anatomy-muscle-diaphragm').textContent).toContain('Diaphragm');
+
+    const coverage = screen.getByTestId('anatomy-bundle-coverage').textContent ?? '';
+    expect(coverage).toContain('92 of 107');
+    expect(coverage).toContain('15 bundles in 4 groups');
+    for (const groupId of ['deep_hip_rotators', 'hip', 'mastication', 'shoulder']) {
+      expect(coverage).toContain(groupId);
+    }
+    // Причина недоступности 3D в EN — без кириллицы (OPEN_ANATOMY_CHROME_TEXT.en).
+    expect(screen.getByTestId('anatomy-model-info').textContent).toMatch(/3D model is unavailable/);
+
+    // Выбор мышцы: карточка EN (label/systems/category каталога) без кириллицы.
+    fireEvent.click(screen.getByTestId('anatomy-muscle-quadriceps_l'));
+    const card = screen.getByTestId('anatomy-selected-card').textContent ?? '';
+    expect(card).toContain('Quadriceps (Front Thigh) (L)');
+    expect(card).toContain('Muscles');
+    expect(card).toContain('Musculoskeletal');
+    expect(card).not.toContain('Опорно-двигательный');
+    expect(card).toMatch(/not a diagnosis/);
+    expect(container.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+
+    // RU-возврат: прежние русские подписи/категория/атрибуция и покрытие.
+    act(() => setLocale('ru'));
+    expect(screen.getByTestId('anatomy-muscle-quadriceps_l').textContent).toContain('Квадрицепс (левый)');
+    expect(screen.getByTestId('anatomy-selected-card').textContent).toContain('Опорно-двигательный аппарат');
+    expect(screen.getByTestId('anatomy-selected-card').textContent).toContain('Квадрицепс (левый)');
+    expect(screen.getByTestId('anatomy-bundle-coverage').textContent).toContain('92 из 107');
+    expect(screen.getByTestId('anatomy-bundle-coverage').textContent).toContain('15 пучков в 4 группах');
+    expect(screen.getByTestId('anatomy-attribution').textContent).toContain(
+      '3D-анатомическая модель (локальные ассеты, офлайн)',
+    );
+    expect(container.textContent ?? '').not.toContain('Quadriceps (Front Thigh) (L)');
+  });
+});
+
+describe('BiomechanicsArmliftingPanel: RU/EN (UI-side словарь внешних ARM-строк)', () => {
+  it('ARMLIFT_EN_DICT: >= 200 ключей, все EN без кириллицы и отличны от RU; armliftEn/armliftEnTemplate — fallback и шаблоны', () => {
+    const keys = Object.keys(ARMLIFT_EN_DICT);
+    expect(keys.length).toBeGreaterThanOrEqual(200);
+    for (const key of keys) {
+      const en = ARMLIFT_EN_DICT[key];
+      expect(typeof en, `EN для «${key}» — строка`).toBe('string');
+      expect(en.trim().length, `пустой EN для «${key}»`).toBeGreaterThan(0);
+      expect(en, `EN с крайними пробелами для «${key}»`).toBe(en.trim());
+      expect(en, `EN совпадает с RU для «${key}»`).not.toBe(key);
+      expect(/[А-Яа-яЁё]/.test(en), `кириллица в EN для «${key}»: ${en}`).toBe(false);
+    }
+    expect(armliftEn('ru', 'Хват — поддержка')).toBe('Хват — поддержка');
+    expect(armliftEn('en', 'Хват — поддержка')).toBe('Support grip');
+    expect(armliftEn('en', 'неизвестная строка ARM')).toBe('неизвестная строка ARM');
+
+    // Шаблоны scorePlatform/curve/conditions и составные строки через « · ».
+    expect(armliftEnTemplate('ru', 'База: 45% WR — работать opener.')).toBe('База: 45% WR — работать opener.');
+    expect(armliftEnTemplate('en', 'База: 45% WR — работать opener.')).toBe('Base: 45% WR — work on the opener.');
+    expect(armliftEnTemplate('en', 'Элита: 91.9% WR.')).toBe('Elite: 91.9% WR.');
+    expect(armliftEnTemplate('en', 'Соревновательный уровень: 76.6% ориентира. (внутренний ориентир, не WR)')).toBe(
+      'Competitive level: 76.6% of benchmark. (in-app benchmark, not WR)',
+    );
+    expect(
+      armliftEnTemplate(
+        'en',
+        'Замер тренировочный: Диски не калиброваны — вес спорный (AUSA: калиброванные или взвешенные) · Холодный зал/снаряд — хват плывёт раньше силы',
+      ),
+    ).toBe(
+      'Training-only measurement: Plates are uncalibrated — the weight is disputable (AUSA: calibrated or weighed) · Cold gym/implement — the grip fades before strength',
+    );
+    expect(armliftEnTemplate('en', 'Оба холда низкие (макс 5с, 70% 30с) — база хвата не набита, объём холдов')).toBe(
+      'Both holds are low (max 5 s, 70% 30 s) — grip base is underbuilt, add hold volume',
+    );
+    expect(armliftEnTemplate('en', 'Кривая целая (макс 25с, 70% 70с) — держи волну, рви пик')).toBe(
+      'Curve is intact (max 25 s, 70% 70 s) — hold the wave, sharpen the peak',
+    );
+    expect(armliftEnTemplate('en', 'неизвестная строка ARM')).toBe('неизвестная строка ARM');
+  });
+
+  it('EN: все 17 дисциплин, хваты, профилактика, калькулятор, кисть и условия без кириллицы; RU-возврат — прежние строки', () => {
+    setLocale('en');
+    const { container } = render(<BiomechanicsArmliftingPanel sex="MALE" />);
+    expect(container.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('armlift-disc-rolling_thunder').textContent).toBe('Rolling Thunder (60 mm)');
+    expect(container.textContent ?? '').toContain('ARMLIFTING');
+
+    // Все дисциплины: название/описание/правила/фазы/фолы/мышцы/упражнения (движковые строки) — EN без кириллицы.
+    for (const d of ARMLIFT_DISCIPLINES) {
+      fireEvent.click(screen.getByTestId(`armlift-disc-${d.id}`));
+      expect(container.textContent ?? '', d.id).not.toMatch(/[А-Яа-яЁё]/);
+    }
+
+    // Калькулятор: уровни/попытки/%WR и % ориентира (внутренний) в EN.
+    for (const discId of ['rolling_thunder', 'saxon_bar']) {
+      fireEvent.click(screen.getByTestId(`armlift-disc-${discId}`));
+      for (const weight of ['10', '100', '125']) {
+        fireEvent.change(screen.getByTestId('armlift-calc-weight'), { target: { value: weight } });
+        fireEvent.change(screen.getByTestId('armlift-calc-hold'), { target: { value: '10' } });
+        fireEvent.change(screen.getByTestId('armlift-calc-subhold'), { target: { value: '60' } });
+        fireEvent.change(screen.getByTestId('armlift-calc-target'), { target: { value: '100' } });
+        const results = screen.getByTestId('armlift-calc-results').textContent ?? '';
+        expect(results, `${discId} ${weight} kg`).not.toMatch(/[А-Яа-яЁё]/);
+      }
+    }
+
+    // Кисть: ветки handNote (размах <20/>23/средняя, палец/ладонь) без кириллицы.
+    fireEvent.click(screen.getByTestId('armlift-disc-rolling_thunder'));
+    for (const [testId, value] of [
+      ['armlift-hand-span', '18'],
+      ['armlift-hand-span', '24'],
+      ['armlift-hand-span', '21'],
+      ['armlift-hand-palm', '21'],
+      ['armlift-hand-thumb', '10'],
+    ]) {
+      fireEvent.change(screen.getByTestId(testId), { target: { value } });
+      expect(screen.getByTestId('armlift-hand-note').textContent ?? '', `${testId}=${value}`).not.toMatch(/[А-Яа-яЁё]/);
+    }
+
+    // Условия: версии RT + флаги замера; чистые условия Saxon — EN.
+    for (const rt of ['v1', 'v2', 'v3']) {
+      fireEvent.click(screen.getByTestId(`armlift-rt-${rt}`));
+      expect(screen.getByTestId('armlift-conditions').textContent ?? '', rt).not.toMatch(/[А-Яа-яЁё]/);
+    }
+    for (const cond of ['uncalibrated', 'chalk', 'cold']) {
+      fireEvent.click(screen.getByTestId(`armlift-cond-${cond}`));
+    }
+    expect(screen.getByTestId('armlift-conditions').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    // Снимаем флаги (RT V3 уже выбран) — условия чистые, строка EN.
+    for (const cond of ['uncalibrated', 'chalk', 'cold']) {
+      fireEvent.click(screen.getByTestId(`armlift-cond-${cond}`));
+    }
+    expect(screen.getByTestId('armlift-conditions').textContent).toBe('Conditions are clean — the measurement counts');
+
+    // RU-возврат: прежние русские строки (дисциплина/категория/рекорд/дисклеймер), EN-строк нет.
+    act(() => setLocale('ru'));
+    fireEvent.click(screen.getByTestId('armlift-disc-rolling_thunder'));
+    expect(container.textContent ?? '').toContain('Rolling Thunder (60 мм)');
+    expect(screen.getByTestId('armlift-reference').textContent ?? '').toContain('Мировой рекорд (WR)');
+    expect(screen.getByTestId('armlift-disc-detail').textContent ?? '').toContain('Support · поддержка');
+    expect(screen.getByTestId('armlift-disclaimer').textContent).toContain(ARMLIFT_DISCLAIMER);
+    expect(container.textContent ?? '').toContain('АРМЛИФТИНГ');
+    expect(container.textContent ?? '').not.toContain('Rolling Thunder (60 mm)');
+  });
+});
+
+describe('BiomechanicsMotionSim: EN-сводки и таблица «Joints»', () => {
+  it('EN: gravity/dynamics notes — 13 rows без кириллицы, Joints — ROM reference; RU-возврат — 13 строк и ROM-ориентир', () => {
+    setLocale('en');
+    const { container } = render(<BiomechanicsMotionSim />);
+
+    const gravityNote = screen.getByTestId('motion-gravity-note').textContent ?? '';
+    expect(gravityNote).toContain('13 rows');
+    expect(gravityNote).not.toMatch(/[А-Яа-яЁё]/);
+    const dynamicsNote = screen.getByTestId('motion-dynamics-note').textContent ?? '';
+    expect(dynamicsNote).toContain('13 rows');
+    expect(dynamicsNote).not.toMatch(/[А-Яа-яЁё]/);
+    const kinematicsNote = screen.getByTestId('motion-kinematics-note').textContent ?? '';
+    expect(kinematicsNote).not.toMatch(/[А-Яа-яЁё]/);
+    const regionNote = screen.getByTestId('motion-region-note').textContent ?? '';
+    expect(regionNote).not.toMatch(/[А-Яа-яЁё]/);
+
+    // Вкладка «Joints»: таблица углов и заголовок ROM reference в EN без кириллицы.
+    fireEvent.click(screen.getByTestId('motion-tab-joints'));
+    const angles = screen.getByTestId('motion-angles');
+    expect(angles.textContent ?? '').toContain('ROM reference');
+    expect(angles.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('motion-rom-hint').textContent ?? '').toContain('not a norm');
+    expect(container.querySelectorAll('canvas').length).toBe(0);
+
+    // Live-переключение на RU: прежние русские подписи (13 строк / ROM-ориентир).
+    act(() => setLocale('ru'));
+    expect(screen.getByTestId('motion-gravity-note').textContent ?? '').toContain('13 строк');
+    expect(screen.getByTestId('motion-dynamics-note').textContent ?? '').toContain('13 строк');
+    expect(screen.getByTestId('motion-gravity-note').textContent ?? '').toMatch(/не диагноз/);
+    expect(screen.getByTestId('motion-angles').textContent ?? '').toContain('ROM-ориентир');
+    expect(screen.getByTestId('motion-panel-joints').textContent ?? '').toContain('Углы заявленных суставов/DOF');
   });
 });

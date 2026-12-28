@@ -44,8 +44,11 @@ import {
   benchmarkPinchHold,
   type ArmliftTestLevel,
 } from '../../../engines/arm/armlift-benchmarks.engine';
-import { ARM_DISC_RU } from './arm-labels-ru';
+import { ARM_DISC_RU, armRu } from './arm-labels-ru';
 import { armExerciseRu } from './arm-hub-shared';
+import { ARM_EXERCISES_EN } from '../../../engines/arm/arm-exercises-en';
+import { useBiomechT } from './BiomechanicsI18n';
+import { armliftEn, armliftEnTemplate } from './biomechanics-armlifting-en';
 import {
   ARMLIFT_DISCIPLINES,
   ARMLIFT_DISCLAIMER,
@@ -97,6 +100,7 @@ function formatKg(value: number): string {
 }
 
 export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelProps> = ({ sex }) => {
+  const { locale, L } = useBiomechT();
   const sexParam = sex === 'FEMALE' ? 'female' : 'male';
   const [discId, setDiscId] = useState<ArmliftDisciplineId>('rolling_thunder');
   const [weightStr, setWeightStr] = useState('');
@@ -125,8 +129,8 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
         wrM: 0,
         wrF: 0,
         wrRef: '',
-        refLabel: 'ориентир',
-        pctUnit: '% ориентира',
+        refLabel: L('ориентир', 'benchmark'),
+        pctUnit: L('% ориентира', '% of benchmark'),
         internal: false,
       } as const;
     }
@@ -138,18 +142,22 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
       wrKnown: platformWrKnown(engineId),
       wrM: platformWrFor(engineId, 'male'),
       wrF: platformWrFor(engineId, 'female'),
-      wrRef: platformWrRef(engineId),
-      refLabel: platformRefLabel(engineId),
-      pctUnit: platformPctUnit(engineId),
+      wrRef: armliftEn(locale, platformWrRef(engineId)),
+      refLabel: armliftEn(locale, platformRefLabel(engineId)),
+      pctUnit: armliftEn(locale, platformPctUnit(engineId)),
       internal: platformIsInternal(engineId),
     };
-  }, [engineId]);
+  }, [engineId, L, locale]);
 
   const faultLabels = useMemo(() => {
     const map = new Map<string, string>();
-    for (const f of engineData.faults) map.set(f.id, f.label);
+    for (const f of engineData.faults) map.set(f.id, armliftEn(locale, f.label));
     return map;
-  }, [engineData.faults]);
+  }, [engineData.faults, locale]);
+
+  const categoryLabel = (cat: ArmliftCategory): string => armliftEn(locale, armliftCategoryRu(cat));
+  const exerciseLabel = (id: string): string =>
+    locale === 'en' ? (ARM_EXERCISES_EN[id]?.name ?? armExerciseRu(id)) : armExerciseRu(id);
 
   const weightKg = parseNum(weightStr);
   const holdSec = parseNum(holdStr);
@@ -197,33 +205,44 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
   const calcEntered = Boolean(weightStr.trim() || holdStr.trim() || subHoldStr.trim() || targetStr.trim());
 
   return (
-    <section data-testid="biomech-armlifting-panel" aria-label="Армлифтинг: хват, снаряды и метрики">
+    <section
+      data-testid="biomech-armlifting-panel"
+      aria-label={L('Армлифтинг: хват, снаряды и метрики', 'Armlifting: grip, implements and metrics')}
+    >
       <ArmPanelHeader
-        kicker={`${ARM_DISC_RU.armlifting.toUpperCase()} · ХВАТ И СНАРЯДЫ`}
-        title="Дисциплины, хваты и метрики"
-        subtitle="Снаряды и форматы, мышцы предплечья, техника и фолы, оценка 1ПМ по удержанию, % WR/ориентира и честность условий замера. WR и внутренние ориентиры разделены; всё считается локально, офлайн."
-        chips={['17 дисциплин', 'support · pinch · crush', '1ПМ по удержанию', 'WR ≠ ориентир']}
+        kicker={`${armRu(ARM_DISC_RU, 'armlifting').toUpperCase()} · ${L('ХВАТ И СНАРЯДЫ', 'GRIPS AND IMPLEMENTS')}`}
+        title={L('Дисциплины, хваты и метрики', 'Disciplines, grips and metrics')}
+        subtitle={L(
+          'Снаряды и форматы, мышцы предплечья, техника и фолы, оценка 1ПМ по удержанию, % WR/ориентира и честность условий замера. WR и внутренние ориентиры разделены; всё считается локально, офлайн.',
+          'Implements and formats, forearm muscles, technique and faults, 1RM estimate from hold time, % WR/benchmark and honest measurement conditions. WR and in-app benchmarks are kept separate; everything is calculated locally, offline.',
+        )}
+        chips={[
+          L('17 дисциплин', '17 disciplines'),
+          'support · pinch · crush',
+          L('1ПМ по удержанию', '1RM from hold'),
+          L('WR ≠ ориентир', 'WR ≠ benchmark'),
+        ]}
       />
 
       {/* ── Дисциплины ── */}
       <div style={ARM_CARD} data-testid="armlift-disc-card">
-        <div style={ARM_H}>🏋️ Дисциплины и снаряды</div>
+        <div style={ARM_H}>{L('🏋️ Дисциплины и снаряды', '🏋️ Disciplines and implements')}</div>
         <div style={ARM_SMALL}>
-          Выбери снаряд/формат: для движковых дисциплин подтянутся WR/ориентир, правила 2026, фазы и чек-лист фолов; для
-          форматов без движка честно показывается «нет данных».
+          {L(
+            'Выбери снаряд/формат: для движковых дисциплин подтянутся WR/ориентир, правила 2026, фазы и чек-лист фолов; для форматов без движка честно показывается «нет данных».',
+            'Pick an implement/format: engine-backed disciplines pull in WR/benchmark, 2026 rules, phases and a fault checklist; formats without an engine honestly show "no data".',
+          )}
         </div>
         {CATEGORY_ORDER.map((cat) => {
           const list = ARMLIFT_DISCIPLINES.filter((d) => d.category === cat);
           if (list.length === 0) return null;
           return (
             <div key={cat} style={{ marginTop: 8 }}>
-              <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-                {armliftCategoryRu(cat)}
-              </div>
+              <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{categoryLabel(cat)}</div>
               <div
                 style={{ ...ARM_ROW, marginTop: 4 }}
                 role="group"
-                aria-label={`Дисциплины: ${armliftCategoryRu(cat)}`}
+                aria-label={`${L('Дисциплины:', 'Disciplines:')} ${categoryLabel(cat)}`}
               >
                 {list.map((d) => (
                   <button
@@ -234,7 +253,7 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
                     style={discId === d.id ? ARM_BTN_ON : ARM_BTN}
                     onClick={() => setDiscId(d.id)}
                   >
-                    {d.nameRu}
+                    {armliftEn(locale, d.nameRu)}
                   </button>
                 ))}
               </div>
@@ -244,16 +263,19 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
 
         <div data-testid="armlift-disc-detail" style={{ marginTop: 10 }}>
           <div style={{ ...ARM_ROW, justifyContent: 'space-between' }}>
-            <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{disc.nameRu}</div>
-            <span style={ARM_TAG}>{armliftCategoryRu(disc.category)}</span>
+            <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+              {armliftEn(locale, disc.nameRu)}
+            </div>
+            <span style={ARM_TAG}>{categoryLabel(disc.category)}</span>
           </div>
-          <div style={{ ...ARM_SMALL, marginTop: 2 }}>{disc.summaryRu}</div>
+          <div style={{ ...ARM_SMALL, marginTop: 2 }}>{armliftEn(locale, disc.summaryRu)}</div>
 
           {engineData.spec && disc.id === engineId && (
             <div style={{ ...ARM_SMALL, marginTop: 4 }}>
-              <b>Снаряд:</b> {engineData.spec.diameterMm} мм · {engineData.spec.rotating ? 'вращается' : 'не вращается'}{' '}
-              · хват {engineData.spec.allowedGrips.join('/')} · лямки{' '}
-              {engineData.spec.strapsAllowed ? 'разрешены' : 'запрещены'}
+              <b>{L('Снаряд:', 'Implement:')}</b> {engineData.spec.diameterMm} {L('мм', 'mm')} ·{' '}
+              {engineData.spec.rotating ? L('вращается', 'rotating') : L('не вращается', 'fixed')} · {L('хват', 'grip')}{' '}
+              {engineData.spec.allowedGrips.join('/')} · {L('лямки', 'straps')}{' '}
+              {engineData.spec.strapsAllowed ? L('разрешены', 'allowed') : L('запрещены', 'not allowed')}
             </div>
           )}
 
@@ -270,41 +292,51 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
             {engineData.wrKnown ? (
               <>
                 <div style={{ color: 'var(--text, #f8fafc)', fontWeight: 700 }}>
-                  {engineData.internal ? 'Ориентир приложения' : 'Мировой рекорд (WR)'}: М {formatKg(engineData.wrM)} кг
-                  · Ж {formatKg(engineData.wrF)} кг
+                  {engineData.internal
+                    ? L('Ориентир приложения', 'App benchmark')
+                    : L('Мировой рекорд (WR)', 'World record (WR)')}
+                  : {L('М', 'M')} {formatKg(engineData.wrM)} {L('кг', 'kg')} · {L('Ж', 'F')} {formatKg(engineData.wrF)}{' '}
+                  {L('кг', 'kg')}
                 </div>
                 <div>
                   {engineData.internal
-                    ? 'Внутренний ориентир приложения — не мировой рекорд.'
-                    : 'Мировой рекорд (WR) по канону приложения.'}
+                    ? L('Внутренний ориентир приложения — не мировой рекорд.', 'In-app benchmark — not a world record.')
+                    : L('Мировой рекорд (WR) по канону приложения.', 'World record (WR) per the app canon.')}
                 </div>
                 {engineData.wrRef && <div>{engineData.wrRef}</div>}
               </>
             ) : (
-              <div>Норматив/рекорд: нет данных — в приложении числовой ориентир для этого формата не задан.</div>
+              <div>
+                {L(
+                  'Норматив/рекорд: нет данных — в приложении числовой ориентир для этого формата не задан.',
+                  'Standard/record: no data — the app has no numeric benchmark for this format.',
+                )}
+              </div>
             )}
           </div>
 
           {engineData.rule && (
             <div data-testid="armlift-rule" style={{ marginTop: 6 }}>
               <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-                Правила 2026 · {engineData.rule.name}
+                {L('Правила 2026', 'Rules 2026')} · {armliftEn(locale, engineData.rule.name)}
               </div>
               <div style={ARM_SMALL}>
-                <b>Хват:</b> {engineData.rule.grip}
+                <b>{L('Хват:', 'Grip:')}</b> {armliftEn(locale, engineData.rule.grip)}
               </div>
               <div style={ARM_SMALL}>
-                <b>Тайминг:</b> {engineData.rule.timing}
+                <b>{L('Тайминг:', 'Timing:')}</b> {armliftEn(locale, engineData.rule.timing)}
               </div>
               <div style={ARM_SMALL}>
-                <b>Попытки:</b> {engineData.rule.attempts}
+                <b>{L('Попытки:', 'Attempts:')}</b> {armliftEn(locale, engineData.rule.attempts)}
               </div>
             </div>
           )}
 
           <div style={{ marginTop: 8 }}>
             <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-              {engineData.timeline ? 'Техника и фазы попытки' : 'Техника (практика) — движковых фаз нет'}
+              {engineData.timeline
+                ? L('Техника и фазы попытки', 'Technique and attempt phases')
+                : L('Техника (практика) — движковых фаз нет', 'Technique (practice) — no engine phases')}
             </div>
             {engineData.timeline ? (
               engineData.timeline.map((phase) => (
@@ -314,20 +346,22 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
                   style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '4px 0' }}
                 >
                   <div style={{ ...ARM_SMALL, color: 'var(--text, #f8fafc)' }}>
-                    <b>{phase.label}:</b> {phase.good}
+                    <b>{armliftEn(locale, phase.label)}:</b> {armliftEn(locale, phase.good)}
                   </div>
                   {phase.faultIds.length > 0 && (
                     <div style={{ ...ARM_SMALL, color: '#f59e0b' }}>
-                      Фолы: {phase.faultIds.map((id) => faultLabels.get(id) ?? id).join(' · ')}
+                      {L('Фолы:', 'Faults:')} {phase.faultIds.map((id) => faultLabels.get(id) ?? id).join(' · ')}
                     </div>
                   )}
                 </div>
               ))
             ) : (
               <div style={{ marginTop: 4 }}>
-                {disc.cuesRu && disc.cuesRu.length > 0 && <ArmBulletList items={disc.cuesRu} mark="✓" />}
+                {disc.cuesRu && disc.cuesRu.length > 0 && (
+                  <ArmBulletList items={disc.cuesRu.map((s) => armliftEn(locale, s))} mark="✓" />
+                )}
                 {disc.mistakesRu && disc.mistakesRu.length > 0 && (
-                  <ArmBulletList items={disc.mistakesRu} mark="✕" color="#f59e0b" />
+                  <ArmBulletList items={disc.mistakesRu.map((s) => armliftEn(locale, s))} mark="✕" color="#f59e0b" />
                 )}
               </div>
             )}
@@ -336,12 +370,20 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
           {engineData.faults.length > 0 && (
             <div style={{ marginTop: 8 }}>
               <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-                Чек-лист фолов снаряда (IronMind / Armlifting USA 2026)
+                {L(
+                  'Чек-лист фолов снаряда (IronMind / Armlifting USA 2026)',
+                  'Implement fault checklist (IronMind / Armlifting USA 2026)',
+                )}
               </div>
               {engineData.faults.map((fault) => (
                 <div key={fault.id} data-testid={`armlift-fault-${fault.id}`} style={{ ...ARM_SMALL, marginTop: 2 }}>
-                  <span style={{ color: 'var(--text, #f8fafc)', fontWeight: 700 }}>{fault.label}</span> — {fault.cue}.{' '}
-                  <span>Правило: {fault.rule}.</span>
+                  <span style={{ color: 'var(--text, #f8fafc)', fontWeight: 700 }}>
+                    {armliftEn(locale, fault.label)}
+                  </span>{' '}
+                  — {armliftEn(locale, fault.cue)}.{' '}
+                  <span>
+                    {L('Правило:', 'Rule:')} {armliftEn(locale, fault.rule)}.
+                  </span>
                 </div>
               ))}
             </div>
@@ -349,12 +391,12 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
 
           <div style={{ marginTop: 8 }}>
             <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-              Мышцы и звенья (предплечье/кисть)
+              {L('Мышцы и звенья (предплечье/кисть)', 'Muscles and segments (forearm/hand)')}
             </div>
             <div style={{ ...ARM_ROW, marginTop: 4 }}>
               {disc.muscles.map((m) => (
                 <span key={m} style={ARM_TAG} data-testid={`armlift-muscle-${m}`}>
-                  {armliftMuscleRu(m)}
+                  {armliftEn(locale, armliftMuscleRu(m))}
                 </span>
               ))}
             </div>
@@ -362,12 +404,12 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
 
           <div style={{ marginTop: 8 }}>
             <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-              Упражнения из ARM-каталога
+              {L('Упражнения из ARM-каталога', 'Exercises from the ARM catalog')}
             </div>
             <div style={{ ...ARM_ROW, marginTop: 4 }}>
               {disc.catalogExerciseIds.map((id) => (
                 <span key={id} style={ARM_TAG} data-testid={`armlift-ex-${id}`}>
-                  {armExerciseRu(id)}
+                  {exerciseLabel(id)}
                 </span>
               ))}
             </div>
@@ -377,10 +419,12 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
 
       {/* ── Хваты и мышцы ── */}
       <div style={ARM_CARD} data-testid="armlift-grips-card">
-        <div style={ARM_H}>✊ Хваты и мышцы предплечья</div>
+        <div style={ARM_H}>{L('✊ Хваты и мышцы предплечья', '✊ Grips and forearm muscles')}</div>
         <div style={ARM_SMALL}>
-          Четыре семейства хвата: support, pinch, crush и кисть/предплечье. Hub канонически тренирует пул grip_pinch;
-          каждое семейство — отдельный бюджет, не заменяет другое.
+          {L(
+            'Четыре семейства хвата: support, pinch, crush и кисть/предплечье. Hub канонически тренирует пул grip_pinch; каждое семейство — отдельный бюджет, не заменяет другое.',
+            'Four grip families: support, pinch, crush and wrist/forearm. Hub classically trains the grip_pinch pool; each family is its own budget and does not replace another.',
+          )}
         </div>
         {ARMLIFT_GRIP_TYPES.map((g) => (
           <div
@@ -388,14 +432,16 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
             data-testid={`armlift-grip-${g.id}`}
             style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '6px 0' }}
           >
-            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{g.nameRu}</div>
-            <div style={{ ...ARM_SMALL, marginTop: 2 }}>{g.summaryRu}</div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+              {armliftEn(locale, g.nameRu)}
+            </div>
+            <div style={{ ...ARM_SMALL, marginTop: 2 }}>{armliftEn(locale, g.summaryRu)}</div>
             <div style={{ ...ARM_SMALL, marginTop: 2 }}>
-              <b>Мышцы:</b> {g.muscles.map((m) => armliftMuscleRu(m)).join(' · ')}
+              <b>{L('Мышцы:', 'Muscles:')}</b> {g.muscles.map((m) => armliftEn(locale, armliftMuscleRu(m))).join(' · ')}
             </div>
             <div style={{ marginTop: 4 }}>
-              <ArmBulletList items={g.cuesRu} mark="✓" />
-              <ArmBulletList items={g.mistakesRu} mark="✕" color="#f59e0b" />
+              <ArmBulletList items={g.cuesRu.map((s) => armliftEn(locale, s))} mark="✓" />
+              <ArmBulletList items={g.mistakesRu.map((s) => armliftEn(locale, s))} mark="✕" color="#f59e0b" />
             </div>
           </div>
         ))}
@@ -403,38 +449,40 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
 
       {/* ── Калькулятор ── */}
       <div style={ARM_CARD} data-testid="armlift-calc-card">
-        <div style={ARM_H}>🧮 Калькулятор силы и удержания</div>
+        <div style={ARM_H}>{L('🧮 Калькулятор силы и удержания', '🧮 Strength and hold calculator')}</div>
         <div style={ARM_SMALL}>
-          Оценка 1ПМ по удержанию — практическая эвристика (10 с ≈ 100%, далее −1%/с, пол 0.7), не доказательный
-          протокол. % WR/ориентира считается по канону помоста; лесенка попыток — 90/96/102% от цели.
+          {L(
+            'Оценка 1ПМ по удержанию — практическая эвристика (10 с ≈ 100%, далее −1%/с, пол 0.7), не доказательный протокол. % WR/ориентира считается по канону помоста; лесенка попыток — 90/96/102% от цели.',
+            '1RM estimate from hold time is a practical heuristic (10 s ≈ 100%, then −1%/s, floor 0.7), not an evidence-based protocol. % WR/benchmark follows the platform canon; the attempt ladder is 90/96/102% of the target.',
+          )}
         </div>
         <div style={{ ...ARM_ROW, marginTop: 6, alignItems: 'flex-end' }}>
           <ArmNumField
-            label="Вес снаряда, кг"
+            label={L('Вес снаряда, кг', 'Implement weight, kg')}
             value={weightStr}
             onChange={setWeightStr}
-            placeholder="напр. 60"
+            placeholder={L('напр. 60', 'e.g. 60')}
             testId="armlift-calc-weight"
           />
           <ArmNumField
-            label="Удержание, с"
+            label={L('Удержание, с', 'Hold, s')}
             value={holdStr}
             onChange={setHoldStr}
-            placeholder="напр. 10"
+            placeholder={L('напр. 10', 'e.g. 10')}
             testId="armlift-calc-hold"
           />
           <ArmNumField
-            label="Холд 70%, с"
+            label={L('Холд 70%, с', 'Hold 70%, s')}
             value={subHoldStr}
             onChange={setSubHoldStr}
-            placeholder="напр. 60"
+            placeholder={L('напр. 60', 'e.g. 60')}
             testId="armlift-calc-subhold"
           />
           <ArmNumField
-            label="Цель, кг"
+            label={L('Цель, кг', 'Target, kg')}
             value={targetStr}
             onChange={setTargetStr}
-            placeholder="напр. 100"
+            placeholder={L('напр. 100', 'e.g. 100')}
             testId="armlift-calc-target"
           />
         </div>
@@ -443,25 +491,31 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
             <>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6 }}>
                 <ArmMetricBox
-                  label={`Оценка 1ПМ${holdSec != null && holdSec > 0 ? ` (${holdSec} с)` : ''}`}
-                  value={oneRm != null ? `${formatKg(oneRm)} кг` : '—'}
+                  label={L(
+                    `Оценка 1ПМ${holdSec != null && holdSec > 0 ? ` (${holdSec} с)` : ''}`,
+                    `1RM estimate${holdSec != null && holdSec > 0 ? ` (${holdSec} s)` : ''}`,
+                  )}
+                  value={oneRm != null ? `${formatKg(oneRm)} ${L('кг', 'kg')}` : '—'}
                   testId="armlift-calc-1rm"
                 />
                 <ArmMetricBox
-                  label="Уровень удержания (внутренний бенчмарк)"
-                  value={holdLevel ? ARMLIFT_LEVEL_RU[holdLevel] : '—'}
+                  label={L('Уровень удержания (внутренний бенчмарк)', 'Hold level (internal benchmark)')}
+                  value={holdLevel ? armliftEn(locale, ARMLIFT_LEVEL_RU[holdLevel]) : '—'}
                   testId="armlift-calc-level"
                 />
                 <ArmMetricBox
-                  label={engineData.wrKnown ? engineData.pctUnit : 'Ориентир/рекорд'}
-                  value={pctResult ? `${pctResult.wrPct}%` : 'нет данных'}
+                  label={engineData.wrKnown ? engineData.pctUnit : L('Ориентир/рекорд', 'Benchmark/record')}
+                  value={pctResult ? `${pctResult.wrPct}%` : L('нет данных', 'no data')}
                   testId="armlift-calc-pct"
                 />
                 <ArmMetricBox
-                  label="План попыток (90/96/102%)"
+                  label={L('План попыток (90/96/102%)', 'Attempt plan (90/96/102%)')}
                   value={
                     attempts && attempts.length === 3
-                      ? `${formatKg(attempts[0])} / ${formatKg(attempts[1])} / ${formatKg(attempts[2])} кг`
+                      ? L(
+                          `${formatKg(attempts[0])} / ${formatKg(attempts[1])} / ${formatKg(attempts[2])} кг`,
+                          `${formatKg(attempts[0])} / ${formatKg(attempts[1])} / ${formatKg(attempts[2])} kg`,
+                        )
                       : '—'
                   }
                   testId="armlift-calc-attempts"
@@ -469,23 +523,34 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
               </div>
               {pctResult && (
                 <div style={{ ...ARM_SMALL, marginTop: 6 }}>
-                  {pctResult.note} {engineData.internal ? 'Шкала — внутренний ориентир приложения, не WR.' : ''}
+                  {armliftEnTemplate(locale, pctResult.note)}{' '}
+                  {engineData.internal
+                    ? L('Шкала — внутренний ориентир приложения, не WR.', 'The scale is an in-app benchmark, not WR.')
+                    : ''}
                 </div>
               )}
               {holdLevel && (
                 <div style={{ ...ARM_SMALL, marginTop: 4 }}>
-                  Уровень удержания — внутренний бенчмарк приложения (armlift-benchmarks), не норматив федерации.
+                  {L(
+                    'Уровень удержания — внутренний бенчмарк приложения (armlift-benchmarks), не норматив федерации.',
+                    'Hold level is an in-app benchmark (armlift-benchmarks), not a federation standard.',
+                  )}
                 </div>
               )}
               {holdCurve && (
                 <div style={{ ...ARM_SMALL, marginTop: 4 }} data-testid="armlift-calc-curve">
-                  <b>Кривая удержания</b> (соотношение 70%/макс = {holdCurve.ratio}): {holdCurve.note}
+                  <b>{L('Кривая удержания', 'Hold curve')}</b>{' '}
+                  {L(`(соотношение 70%/макс = ${holdCurve.ratio}):`, `(70%/max ratio = ${holdCurve.ratio}):`)}{' '}
+                  {armliftEnTemplate(locale, holdCurve.note)}
                 </div>
               )}
             </>
           ) : (
             <div style={ARM_SMALL}>
-              Введи вес и время удержания — появится оценка 1ПМ; цель — план попыток; второй холд — кривая удержания.
+              {L(
+                'Введи вес и время удержания — появится оценка 1ПМ; цель — план попыток; второй холд — кривая удержания.',
+                'Enter weight and hold time to get a 1RM estimate; the target gives the attempt plan; the second hold gives the hold curve.',
+              )}
             </div>
           )}
         </div>
@@ -493,55 +558,68 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
 
       {/* ── Кисть ── */}
       <div style={ARM_CARD} data-testid="armlift-hand-card">
-        <div style={ARM_H}>🖐️ Кисть и антропометрия</div>
+        <div style={ARM_H}>{L('🖐️ Кисть и антропометрия', '🖐️ Hand and anthropometry')}</div>
         <div style={ARM_SMALL}>
-          Цена толстого грифа зависит от руки (размах, ладонь, большой палец) — это текстовая поправка к интерпретации,
-          не штраф к %WR.
+          {L(
+            'Цена толстого грифа зависит от руки (размах, ладонь, большой палец) — это текстовая поправка к интерпретации, не штраф к %WR.',
+            'The cost of a thick bar depends on the hand (span, palm, thumb) — this is a text note for interpretation, not a penalty to %WR.',
+          )}
         </div>
         <div style={{ ...ARM_ROW, marginTop: 6, alignItems: 'flex-end' }}>
           <ArmNumField
-            label="Размах кисти, см"
+            label={L('Размах кисти, см', 'Hand span, cm')}
             value={spanStr}
             onChange={setSpanStr}
-            placeholder="напр. 21"
+            placeholder={L('напр. 21', 'e.g. 21')}
             testId="armlift-hand-span"
           />
           <ArmNumField
-            label="Ладонь, см"
+            label={L('Ладонь, см', 'Palm, cm')}
             value={palmStr}
             onChange={setPalmStr}
-            placeholder="напр. 19"
+            placeholder={L('напр. 19', 'e.g. 19')}
             testId="armlift-hand-palm"
           />
           <ArmNumField
-            label="Большой палец, см"
+            label={L('Большой палец, см', 'Thumb, cm')}
             value={thumbStr}
             onChange={setThumbStr}
-            placeholder="напр. 11"
+            placeholder={L('напр. 11', 'e.g. 11')}
             testId="armlift-hand-thumb"
           />
         </div>
         <div style={{ ...ARM_SMALL, marginTop: 6 }} aria-live="polite" data-testid="armlift-hand-note">
-          {hand.handNote}
+          {armliftEnTemplate(locale, hand.handNote)}
         </div>
         {hand.thickPenalty && (
           <div style={{ ...ARM_SMALL, marginTop: 2, color: '#f59e0b' }}>
-            Толстый гриф объективно дорог этой руке — подбирай снаряд (текст, не штраф к %WR).
+            {L(
+              'Толстый гриф объективно дорог этой руке — подбирай снаряд (текст, не штраф к %WR).',
+              'A thick bar is objectively costly for this hand — pick your implement accordingly (text note, not a penalty to %WR).',
+            )}
           </div>
         )}
       </div>
 
       {/* ── Условия замера ── */}
       <div style={ARM_CARD} data-testid="armlift-conditions-card">
-        <div style={ARM_H}>🧾 Честность условий замера</div>
+        <div style={ARM_H}>{L('🧾 Честность условий замера', '🧾 Honesty of measurement conditions')}</div>
         <div style={ARM_SMALL}>
-          Срыв на помосте — не всегда слабость: версия RT, некалиброванные диски, жидкий мел и холодный зал делают замер
-          тренировочным (armlift-conditions).
+          {L(
+            'Срыв на помосте — не всегда слабость: версия RT, некалиброванные диски, жидкий мел и холодный зал делают замер тренировочным (armlift-conditions).',
+            'A slip on the platform is not always weakness: RT version, uncalibrated plates, liquid chalk and a cold gym make the measurement training-only (armlift-conditions).',
+          )}
         </div>
         {engineId === 'rolling_thunder' && (
           <div style={{ marginTop: 6 }}>
-            <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>Версия Rolling Thunder</div>
-            <div style={{ ...ARM_ROW, marginTop: 4 }} role="group" aria-label="Версия Rolling Thunder">
+            <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+              {L('Версия Rolling Thunder', 'Rolling Thunder version')}
+            </div>
+            <div
+              style={{ ...ARM_ROW, marginTop: 4 }}
+              role="group"
+              aria-label={L('Версия Rolling Thunder', 'Rolling Thunder version')}
+            >
               {RT_VERSIONS.map((v) => (
                 <button
                   key={v.id}
@@ -551,13 +629,17 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
                   style={rtVersion === v.id ? ARM_BTN_ON : ARM_BTN}
                   onClick={() => setRtVersion(v.id)}
                 >
-                  {v.label}
+                  {v.id === 'unknown' ? L('не знаю', 'not sure') : v.label}
                 </button>
               ))}
             </div>
           </div>
         )}
-        <div style={{ ...ARM_ROW, marginTop: 6 }} role="group" aria-label="Условия замера">
+        <div
+          style={{ ...ARM_ROW, marginTop: 6 }}
+          role="group"
+          aria-label={L('Условия замера', 'Measurement conditions')}
+        >
           <button
             type="button"
             data-testid="armlift-cond-uncalibrated"
@@ -565,7 +647,7 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
             style={uncalibrated ? ARM_BTN_ON : ARM_BTN}
             onClick={() => setUncalibrated((v) => !v)}
           >
-            Диски не калиброваны
+            {L('Диски не калиброваны', 'Uncalibrated plates')}
           </button>
           <button
             type="button"
@@ -574,7 +656,7 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
             style={liquidChalk ? ARM_BTN_ON : ARM_BTN}
             onClick={() => setLiquidChalk((v) => !v)}
           >
-            Жидкий мел
+            {L('Жидкий мел', 'Liquid chalk')}
           </button>
           <button
             type="button"
@@ -583,7 +665,7 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
             style={coldGym ? ARM_BTN_ON : ARM_BTN}
             onClick={() => setColdGym((v) => !v)}
           >
-            Холодный зал
+            {L('Холодный зал', 'Cold gym')}
           </button>
         </div>
         <div
@@ -596,32 +678,40 @@ export const BiomechanicsArmliftingPanel: React.FC<BiomechanicsArmliftingPanelPr
             color: conditions.trainingOnly ? '#f59e0b' : '#22c55e',
           }}
         >
-          {conditions.conditionsNote}
+          {armliftEnTemplate(locale, conditions.conditionsNote)}
         </div>
       </div>
 
       {/* ── Профилактика ── */}
       <div style={ARM_CARD} data-testid="armlift-safety-card">
-        <div style={ARM_H}>🛡️ Профилактика и формат (не диагноз)</div>
+        <div style={ARM_H}>
+          {L('🛡️ Профилактика и формат (не диагноз)', '🛡️ Prevention and format (not a diagnosis)')}
+        </div>
         {ARMLIFT_SAFETY.map((item) => (
           <div
             key={item.id}
             data-testid={`armlift-safety-${item.id}`}
             style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '6px 0' }}
           >
-            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>{item.titleRu}</div>
-            <div style={{ ...ARM_SMALL, marginTop: 2 }}>{item.detailRu}</div>
-            <div style={{ ...ARM_SMALL, marginTop: 2, color: 'var(--text, #e2e8f0)' }}>→ {item.cueRu}</div>
-            <div style={ARM_SMALL}>Источник: {item.sourceRu}</div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+              {armliftEn(locale, item.titleRu)}
+            </div>
+            <div style={{ ...ARM_SMALL, marginTop: 2 }}>{armliftEn(locale, item.detailRu)}</div>
+            <div style={{ ...ARM_SMALL, marginTop: 2, color: 'var(--text, #e2e8f0)' }}>
+              → {armliftEn(locale, item.cueRu)}
+            </div>
+            <div style={ARM_SMALL}>
+              {L('Источник:', 'Source:')} {armliftEn(locale, item.sourceRu)}
+            </div>
           </div>
         ))}
         <div style={{ ...ARM_SMALL, marginTop: 6, color: 'var(--text, #e2e8f0)' }} data-testid="armlift-lms-rules">
-          <b>LMS 2026:</b> {LMS_RULES_2026}
+          <b>LMS 2026:</b> {armliftEn(locale, LMS_RULES_2026)}
         </div>
       </div>
 
       <div style={ARM_SMALL} data-testid="armlift-disclaimer">
-        {ARMLIFT_DISCLAIMER}
+        {armliftEn(locale, ARMLIFT_DISCLAIMER)}
       </div>
     </section>
   );

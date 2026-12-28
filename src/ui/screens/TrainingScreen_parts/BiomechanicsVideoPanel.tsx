@@ -1351,6 +1351,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           width: dw,
           height: dh,
           sourceSize: { width: vw, height: vh },
+          locale,
           uiScale: liveUi,
           showFrame: true,
           axisX: barNorm ? barNorm.x : hipNormX,
@@ -1396,7 +1397,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         ),
       );
     }
-  }, [L, anthropometry.heightCm, stopLive]);
+  }, [L, anthropometry.heightCm, locale, stopLive]);
 
   const applyCorrection = useCallback(() => {
     if (!result || !rawFrames.length) return;
@@ -1731,6 +1732,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         width: W,
         height: H,
         sourceSize: srcSize,
+        locale,
         bar: barNorm,
         trail: barNorm ? trailNorm : null,
         floorY: floorNorm,
@@ -1813,7 +1815,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
             'Video recorded, but the file could not be saved — check storage/Share access.',
           ),
     );
-  }, [L, exercise.name_ru, exercise.slug, origin, rawFrames, result, videoUrl]);
+  }, [L, exercise.name_ru, exercise.slug, locale, origin, rawFrames, result, videoUrl]);
 
   const frameCount = result ? result.frames.length : 0;
   const safeIdx = frameCount ? Math.max(0, Math.min(frameCount - 1, frameIdx)) : 0;

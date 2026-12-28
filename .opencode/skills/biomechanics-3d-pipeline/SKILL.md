@@ -191,7 +191,7 @@ description: '3D-пайплайн анатомии, рига и ретаргет
 Что проверяется (факт вывода на 27.12.2026):
 
 - **0 Python-файлов** в репозитории (R1/DoD-2; исключаются `.git`, `node_modules`, `dist` и пр.);
-- **58 prod-файлов** production-модуля (33+ TS движка, включая `video-whatif.ts`, `poses.ts`,
+- **64 prod-файла** production-модуля (35+ TS движка, включая `video-whatif.ts`, `poses.ts`,
   `index.ts`; `Biomechanics*.tsx`; `BiomechanicsVideoOverlay.ts`; `BiomechanicsI18n.ts`; `open-anatomy-map.ts`;
   `thermal-native.ts`; build-скрипты) — без `TODO`, `FIXME`, `NotImplementedError` и `Math.random(`
   (ловится и буквальный `Math.random(` в комментариях); число растёт с новыми файлами — сверять вывод;
@@ -255,7 +255,7 @@ Get-ChildItem -Recurse -Force -File -Include *.py,*.pyc,*.pyd,*.ipynb |
 
 ```bash
 npm run test:biomechanics        # движок + UI (full-body-rig, open-anatomy, motion-sim, talktofit, lab-hub…)
-npm run verify:biomechanics      # Asset Blocker: 0 Python, 58 prod-файлов, 35/107, GLB/HQ, CC BY 4.0
+npm run verify:biomechanics      # Asset Blocker: 0 Python, 64 prod-файла, 35/107, GLB/HQ + human-muscle-rig, CC BY 4.0
 npm run build:biomechanics-assets # пересобрать GLB/манифест/упражнения (при правках каталогов/генератора)
 npm run type-check               # tsgo --noEmit
 npm run verify:apk-design        # при UI/APK-правках
