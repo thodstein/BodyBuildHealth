@@ -200,19 +200,19 @@ sessions, reps, diary, golden, exerciseConfigs }`. `importBiomechBackup(json)`:
 - Ключевые тесты: `engine.test.ts` (store/closed-loop/sync/export/GLB), `extras.test.ts`
   (Closed-Loop contract), `review-fixes.test.ts` (P2: pose_track_json, backup validation, 30 КБ UTF-8,
   OTA-откат, JPEG-размеры, GLB buffer layout), `biomechanics-lab-hub.test.tsx` (экспорт CSV/PDF,
-  сохранение в дневник), `biomechanics-poses-panel.test.tsx` (46: экспорт JSON/CSV —
+  сохранение в дневник), `biomechanics-poses-panel.test.tsx` (50: экспорт JSON/CSV —
   `bp-export-json`/`bp-export-csv`, фиксированные имена `biomech-pose-result.json/.csv`, JSON-поля,
   CSV BOM/RFC-4180/кириллица/CRLF, native APK `saveTextFileApk` (имя/MIME/кириллица/BOM/CRLF, отказ/исключение),
   web — отложенный `revokeObjectURL` через `setTimeout(..., 0)` + ошибка `createObjectURL`, подсказки ракурсов).
   - Итерации 13–14: `buildAnalysisTelemetryJson` включает `fullBodyMetrics` (`CvFullBodySummary`: `frames`, `meanAbs`, `maxAbs`, `noteRu`),
     а `CvTelemetryRow` несёт 6 покадровых полей `fullbody_*_deg` (number | null) — CSV-заголовок/строки: 15 прежних колонок + 6 в хвосте
     (null → пустая ячейка), JSON `frames: telemetryRows` — те же поля; объективные метрики полного тела без порогов и вердикта.
-    Набор `test:biomechanics` — 28 файлов / 547 тестов.
+    Набор `test:biomechanics` — 32 файла / 606 тестов (движок 15/331 + UI 17/275; итерация 16 — `hmr-retarget` 14, `biomechanics-labhub-en` 20, `biomechanics-muscle-source` 8, `biomechanics-video-whatif-en` 6, `rom-reference` 22, `biomechanics-live-anatomy` 15, `biomechanics-motion-sim` 37, `biomechanics-video-studio` 34).
 
 ```bash
 npm run type-check
-npm run test:biomechanics          # 28 файлов / 547 тестов (движок 14/315 + UI 14/232)
-npm run verify:biomechanics        # Rust CLI tools/he-verify: 64 prod-файла + HQ-валидация + HMR (GLB 128/133, каталог 147/41, атрибуция, buf ≥20 + JSON-чанк 0x4E4F534A)
+npm run test:biomechanics          # 32 файла / 606 тестов (движок 15/331 + UI 17/275)
+npm run verify:biomechanics        # Rust CLI tools/he-verify: 66 prod-файлов + HQ-валидация + HMR (GLB 128/133, каталог 147/41, атрибуция, buf ≥20 + JSON-чанк 0x4E4F534A)
 npm run build:biomechanics-assets
 npx prettier --check <изменённые файлы>
 git diff --check

@@ -33,6 +33,12 @@ import {
   paintCell,
   paletteColorForStructure,
 } from '../BiomechanicsLiveAnatomy3D';
+import { HMR_RETARGET_NOTE_EN, HMR_RETARGET_NOTE_RU } from '../../../../engines/biomechanics/hmr-retarget';
+import rawStraightPunchSpec from '../../../../data/biomechanics/motion-sim/straight-punch.spec.json';
+import rawStepUpSpec from '../../../../data/biomechanics/motion-sim/step-up.spec.json';
+import rawSquatSpec from '../../../../data/biomechanics/motion-sim/barbell-back-squat.spec.json';
+import rawBenchSpec from '../../../../data/biomechanics/motion-sim/barbell-bench-press.spec.json';
+import rawDeadliftSpec from '../../../../data/biomechanics/motion-sim/barbell-deadlift.spec.json';
 
 // В jsdom нет WebGL: vьюер живого рига обязан деградировать в честный fallback без примитивов.
 vi.mock('three', async () => {
@@ -307,6 +313,193 @@ describe('BiomechanicsAnatomyPanel — режимы HQ / Live rig', () => {
     expect(screen.getByTestId('live-anatomy-status').textContent).toContain('Live rig недоступен');
     expect(screen.getByTestId('live-anatomy-fallback').textContent).toContain('LIVE РИГ НЕДОСТУПЕН');
     expect(screen.getByTestId('live-anatomy-selected').textContent).toContain('Квадрицепс');
+  });
+});
+
+describe('BiomechanicsAnatomyPanel — live rig: «Поза по движению» (retarget FULL_BODY → HMR)', () => {
+  it('live: секция позы — toggle, селектор 5 спек, фаза, reset, честная пометка; в HQ её нет', () => {
+    render(<BiomechanicsAnatomyPanel />);
+    expect(screen.queryByTestId('live-anatomy-pose-controls')).toBeNull();
+    goLive();
+
+    const controls = screen.getByTestId('live-anatomy-pose-controls');
+    expect(controls).toBeTruthy();
+    expect(controls.getAttribute('data-pose-on')).toBe('false');
+    expect(controls.getAttribute('data-pose-spec')).toBe(rawStraightPunchSpec.slug);
+    expect(controls.getAttribute('data-pose-phase')).toBe('0');
+
+    const toggle = screen.getByTestId('live-anatomy-pose-toggle');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(toggle.textContent).toContain('Поза по движению');
+
+    const phase = screen.getByTestId('live-anatomy-pose-phase') as HTMLInputElement;
+    expect(phase.disabled).toBe(true);
+    expect(phase.value).toBe('0');
+    const reset = screen.getByTestId('live-anatomy-pose-reset') as HTMLButtonElement;
+    expect(reset.disabled).toBe(true);
+    expect(reset.textContent).toBe('Сбросить позу');
+
+    const specSelect = screen.getByTestId('live-anatomy-spec-select');
+    expect(specSelect.textContent).toContain(rawStraightPunchSpec.titleRu);
+    fireEvent.click(specSelect);
+    expect(screen.getByTestId('live-anatomy-spec-listbox')).toBeTruthy();
+    expect(screen.getAllByRole('option').length).toBe(5);
+    expect(screen.getByTestId('live-anatomy-spec-option-straight_punch_right').getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    for (const slug of [
+      rawStraightPunchSpec.slug,
+      rawStepUpSpec.slug,
+      rawSquatSpec.slug,
+      rawBenchSpec.slug,
+      rawDeadliftSpec.slug,
+    ]) {
+      expect(screen.getByTestId(`live-anatomy-spec-option-${slug}`), slug).toBeTruthy();
+    }
+    fireEvent.keyDown(screen.getByTestId('live-anatomy-spec-listbox'), { key: 'Escape' });
+    expect(screen.queryByTestId('live-anatomy-spec-listbox')).toBeNull();
+
+    const note = screen.getByTestId('live-anatomy-pose-note').textContent ?? '';
+    expect(note).toBe(HMR_RETARGET_NOTE_RU);
+    expect(note).toContain('не суставная точность');
+    expect(note).toContain('не диагноз');
+    expect(screen.getByTestId('live-anatomy-3d').getAttribute('data-pose-source')).toBe('rest');
+  });
+
+  it('live: включение позы → data-pose-source=motion; фаза/спека меняют состояние; reset выключает позу', () => {
+    render(<BiomechanicsAnatomyPanel />);
+    goLive();
+    const toggle = screen.getByTestId('live-anatomy-pose-toggle');
+    const phase = screen.getByTestId('live-anatomy-pose-phase') as HTMLInputElement;
+    const controls = screen.getByTestId('live-anatomy-pose-controls');
+    const viewer = () => screen.getByTestId('live-anatomy-3d');
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(phase.disabled).toBe(false);
+    expect(controls.getAttribute('data-pose-on')).toBe('true');
+    expect(viewer().getAttribute('data-pose-source')).toBe('motion');
+
+    fireEvent.change(phase, { target: { value: '50' } });
+    expect(phase.value).toBe('50');
+    expect(controls.getAttribute('data-pose-phase')).toBe('50');
+    expect(viewer().getAttribute('data-pose-source')).toBe('motion');
+
+    fireEvent.click(screen.getByTestId('live-anatomy-spec-select'));
+    fireEvent.click(screen.getByTestId('live-anatomy-spec-option-barbell_back_squat_high_bar'));
+    expect(screen.queryByTestId('live-anatomy-spec-listbox')).toBeNull();
+    expect(controls.getAttribute('data-pose-spec')).toBe('barbell_back_squat_high_bar');
+    expect(screen.getByTestId('live-anatomy-spec-select').textContent).toContain('Приседание со штангой');
+    expect(viewer().getAttribute('data-pose-source')).toBe('motion');
+
+    fireEvent.click(screen.getByTestId('live-anatomy-pose-reset'));
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(phase.disabled).toBe(true);
+    expect(controls.getAttribute('data-pose-on')).toBe('false');
+    expect(viewer().getAttribute('data-pose-source')).toBe('rest');
+  });
+
+  it('live: выбор клипа/rest выключает позу; при включённой позе клип остаётся выбранным, но поза главнее', () => {
+    render(<BiomechanicsAnatomyPanel />);
+    goLive();
+    const toggle = screen.getByTestId('live-anatomy-pose-toggle');
+    const viewer = () => screen.getByTestId('live-anatomy-3d');
+
+    // Выбираем клип squat → источник clip.
+    fireEvent.click(screen.getByTestId('live-anatomy-clip-select'));
+    fireEvent.click(screen.getByTestId('live-anatomy-clip-squat'));
+    expect(viewer().getAttribute('data-clip')).toBe('squat');
+    expect(viewer().getAttribute('data-pose-source')).toBe('clip');
+
+    // Включаем позу: клип остаётся выбранным (data-clip=squat), но визуально главнее поза (motion).
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(viewer().getAttribute('data-clip')).toBe('squat');
+    expect(viewer().getAttribute('data-pose-source')).toBe('motion');
+
+    // Выбор другого клипа в меню выключает позу и переключает клип.
+    fireEvent.click(screen.getByTestId('live-anatomy-clip-select'));
+    fireEvent.click(screen.getByTestId('live-anatomy-clip-crunch'));
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(viewer().getAttribute('data-clip')).toBe('crunch');
+    expect(viewer().getAttribute('data-pose-source')).toBe('clip');
+
+    // Снова включаем позу и выбираем «Покой»: поза выключается, источник rest.
+    fireEvent.click(toggle);
+    expect(viewer().getAttribute('data-pose-source')).toBe('motion');
+    fireEvent.click(screen.getByTestId('live-anatomy-clip-select'));
+    fireEvent.click(screen.getByTestId('live-anatomy-clip-rest'));
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(viewer().getAttribute('data-clip')).toBe('rest');
+    expect(viewer().getAttribute('data-pose-source')).toBe('rest');
+  });
+
+  it('data-pose-source честный: prefers-reduced-motion + клип → rest (клип блокирован), поза → motion', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: /prefers-reduced-motion/.test(query),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(<BiomechanicsAnatomyPanel />);
+      goLive();
+      const viewer = () => screen.getByTestId('live-anatomy-3d');
+      fireEvent.click(screen.getByTestId('live-anatomy-clip-select'));
+      fireEvent.click(screen.getByTestId('live-anatomy-clip-squat'));
+      expect(viewer().getAttribute('data-clip')).toBe('squat');
+      // При reduced-motion клип в applyAnimation не запускается (wantClip=null) → фактически rest.
+      expect(viewer().getAttribute('data-pose-source')).toBe('rest');
+      // Статическая поза ретаргета reduced-motion не блокируется.
+      fireEvent.click(screen.getByTestId('live-anatomy-pose-toggle'));
+      expect(viewer().getAttribute('data-pose-source')).toBe('motion');
+    } finally {
+      if (originalMatchMedia === undefined) {
+        delete (window as { matchMedia?: unknown }).matchMedia;
+      } else {
+        window.matchMedia = originalMatchMedia;
+      }
+    }
+  });
+
+  it('EN live: «Motion pose» (toggle/селектор/фаза/reset/note) без кириллицы; возврат RU', () => {
+    render(<BiomechanicsAnatomyPanel />);
+    goLive();
+    fireEvent.click(screen.getByTestId('live-anatomy-pose-toggle'));
+    fireEvent.change(screen.getByTestId('live-anatomy-pose-phase'), { target: { value: '25' } });
+
+    act(() => setLocale('en'));
+    const toggle = screen.getByTestId('live-anatomy-pose-toggle');
+    expect(toggle.textContent).toBe('Motion pose');
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    const specSelect = screen.getByTestId('live-anatomy-spec-select');
+    expect(specSelect.textContent).toContain(rawStraightPunchSpec.titleEn);
+    expect(specSelect.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('live-anatomy-pose-phase').getAttribute('aria-label')).toBe('Motion phase for pose, %');
+    expect(screen.getByTestId('live-anatomy-pose-reset').textContent).toBe('Reset pose');
+    const note = screen.getByTestId('live-anatomy-pose-note').textContent ?? '';
+    expect(note).toBe(HMR_RETARGET_NOTE_EN);
+    expect(note).not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('live-anatomy-pose-controls').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    expect(screen.getByTestId('live-anatomy-3d').getAttribute('data-pose-source')).toBe('motion');
+
+    // Открытый список спек в EN тоже без кириллицы; выбор применяется.
+    fireEvent.click(specSelect);
+    expect(screen.getByTestId('live-anatomy-spec-listbox').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+    fireEvent.click(screen.getByTestId('live-anatomy-spec-option-step_up_right'));
+    expect(screen.getByTestId('live-anatomy-spec-select').textContent).toContain(rawStepUpSpec.titleEn);
+    expect(screen.getByTestId('biomech-anatomy-live').textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+
+    act(() => setLocale('ru'));
+    expect(screen.getByTestId('live-anatomy-pose-toggle').textContent).toBe('Поза по движению');
+    expect(screen.getByTestId('live-anatomy-pose-reset').textContent).toBe('Сбросить позу');
+    expect(screen.getByTestId('live-anatomy-pose-note').textContent).toBe(HMR_RETARGET_NOTE_RU);
+    expect(screen.getByTestId('live-anatomy-spec-select').textContent).toContain(rawStepUpSpec.titleRu);
   });
 });
 

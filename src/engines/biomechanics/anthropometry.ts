@@ -270,7 +270,13 @@ export const DE_LEVA_TRUNK_PARTS: Record<Sex, Record<'upper' | 'middle' | 'lower
   },
 };
 
-export const MUSCLE_SPECIFIC_TENSION_N_PER_CM2 = 30; // ~30 Н/см² (PCSA → максимальная изометрическая сила)
+// ~30 Н/см² (PCSA → максимальная изометрическая сила). Проверяемый ориентир для этого значения —
+// Erskine et al. 2009 (Eur J Appl Physiol, DOI 10.1007/s00421-009-1085-7, PMID 19468746): in vivo
+// m. quadriceps femoris, n=27, 30 ± 5 Н/см². Единого σ в литературе нет: Arnold 2010 / Wickiewicz 1983
+// (через Montefiori 2020, DOI 10.1371/journal.pone.0242973) — 61 Н/см²; Maganaris 2001 (PMID 11181594)
+// soleus/TA in vivo — 15.0–15.5 Н/см²; O'Brien 2010 (PMID 19748968) quadriceps — ~55–60 Н/см².
+// Реестр PCSA/Fmax (muscle-source-registry.ts) — справочный и в этот расчёт не подключается.
+export const MUSCLE_SPECIFIC_TENSION_N_PER_CM2 = 30;
 
 const BILATERAL_SEGMENTS = new Set(['upperArm', 'forearm', 'hand', 'thigh', 'shank', 'foot']);
 

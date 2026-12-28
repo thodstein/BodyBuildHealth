@@ -160,10 +160,10 @@ dispose), `badgeText?`, `hintText?`. `applyVisuals(overrideFrame?, overrideRoot?
 
 ```bash
 npx tsgo --noEmit                                   # type-check (EXIT=0)
-npm run test:biomechanics                           # 28 файлов / 547 тестов (движок 14/315 + UI 14/232)
+npm run test:biomechanics                           # 32 файла / 606 тестов (движок 15/331 + UI 17/275)
 npx vitest run src/engines/biomechanics/__tests__/clip-edit.test.ts
 npx vitest run src/ui/screens/TrainingScreen_parts/__tests__/biomechanics-clip-editor.test.tsx
-npm run verify:biomechanics                         # Rust guard (64 prod-файла + GLB/HQ + HMR)
+npm run verify:biomechanics                         # Rust guard (66 prod-файлов + GLB/HQ + HMR)
 npm run verify:apk-design                           # APK-маркеры (TAP-44, без select/checkbox)
 node .opencode/skills/biomechanics-motion-sim/scripts/validate-motion-spec.mjs src/data/biomechanics/motion-sim/step-up.spec.json
 npx prettier --check <изменённые файлы>

@@ -165,6 +165,10 @@ description: 'Оценка техники 0–100 и её компоненты/�
   и без судейской оценки. Экспорт JSON/CSV содержит `sourceNoteRu`/`disclaimerRu`/`disclaimerSubRu`; подсказки
   ракурса кадра — `viewHintRu`/`poseViewHintRu(poseId)` (спереди/сзади/сбоку/произвольный, без ложных
   требований «только спереди»).
+- RU/EN (итерация 16): дефекты/вердикт/Safe Zone переводятся в UI через `biomechanics-labhub-en.ts`
+  (`translateCoachVerdict`/`translateDefectMessage`/`translateDefectCue`/`translateSafeZone`); движковые RU-поля
+  `scoring.ts`/`safe-zone.ts` не менялись. ROM-справочник 35/65 DOF (20 источников) — только ориентир, в скоринг не
+  подключён; `MUSCLE_SPECIFIC_TENSION_N_PER_CM2 = 30` — provenance-комментарий (Erskine 2009 30±5; разброс 15–61).
 - Не выдавай `passed: true` за допуск к тренировкам/реабилитации, не назначай лечение, дозировки и сроки; при
   боли, травме, красных флагах — остановись и направь к врачу/специалисту (`aas-medicine`, `biomechanics-safety-medical`).
   Модельные силы/моменты/активации — оценки модели, не измерение пациента. При правках — не коммить/не пушить без просьбы.
@@ -173,7 +177,7 @@ description: 'Оценка техники 0–100 и её компоненты/�
 
 ```bash
 npm run type-check
-npm run test:biomechanics        # 28 файлов, 547 тестов (движок 14/315 + UI 14/232; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547)
+npm run test:biomechanics        # 32 файла, 606 тестов (движок 15/331 + UI 17/275; история 6/89 → 9/129 → 13/189 → 13/218 → 13/243 → 13/273 → 13/287 → 14/301 → 15/309 → 17/343 → 21/393 → 21/417 → 23/450 → 23/460 → 28/547 → 32/606)
 npm run verify:biomechanics      # guard R1/R3/R5, каталог/GLB
 npm run build:biomechanics-assets # при изменении exercises.json/генератора
 npm run verify:apk-design && npm run build # при правках UI

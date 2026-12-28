@@ -30,6 +30,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { heatmapColor } from '../../../engines/biomechanics/muscles';
+import type { HmrExternalPose } from '../../../engines/biomechanics/hmr-retarget';
 import {
   HMR_GROUP_TO_ENGINE_GROUPS,
   HMR_LAYER_IDS,
@@ -44,6 +45,7 @@ import './BiomechanicsLiveAnatomy3D.css';
 
 export type LiveAnatomyView = 'oblique' | 'side' | 'front';
 export type LiveAnatomyLocale = 'ru' | 'en';
+export type LiveAnatomyPoseSource = 'motion' | 'clip' | 'rest';
 
 export interface LiveAnatomyPickInfo {
   cell: number;
@@ -77,6 +79,12 @@ export interface BiomechanicsLiveAnatomy3DProps {
   playing?: boolean;
   /** Позиция клипа 0..100%, применяется и на паузе. */
   clipTimePct?: number;
+  /**
+   * Внешняя статическая поза от ретаргета FULL_BODY-кадра (`hmr-retarget.ts`): приоритет выше клипа
+   * (mixer останавливается, rest сбрасывается, кватернионы/позиция pelvis применяются по именам костей).
+   * `prefers-reduced-motion` статическую позу не блокирует; при снятии возвращается обычная логика клипа/rest.
+   */
+  externalPose?: HmrExternalPose | null;
   view?: LiveAnatomyView;
   /** Масштаб камеры 1..2.2. */
   zoom?: number;
@@ -361,6 +369,19 @@ interface ViewerController {
   dispose: () => void;
 }
 
+/** `prefers-reduced-motion: reduce` на момент рендера (вне DOM/без matchMedia — false). */
+function prefersReducedMotionNow(): boolean {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  } catch {
+    return false;
+  }
+}
+
 export const BiomechanicsLiveAnatomy3D: React.FC<BiomechanicsLiveAnatomy3DProps> = (props) => {
   const {
     sex,
@@ -390,6 +411,9 @@ export const BiomechanicsLiveAnatomy3D: React.FC<BiomechanicsLiveAnatomy3DProps>
   const [unavailable, setUnavailable] = useState<string | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready'>('loading');
   const [modelInfo, setModelInfo] = useState<LiveAnatomyReadyInfo | null>(null);
+  // Имена клипов загруженного GLB (null — модель ещё не загружена/fallback): нужны, чтобы
+  // QA-атрибут `data-pose-source` не заявлял `clip`, когда клипа нет в actions или включён reduced-motion.
+  const [clipNames, setClipNames] = useState<string[] | null>(null);
 
   // ── Один раз на монтирование: renderer, сцена, свет, GLB, палитра, анимации, rAF, raycast, dispose ──
   useEffect(() => {
@@ -648,6 +672,49 @@ export const BiomechanicsLiveAnatomy3D: React.FC<BiomechanicsLiveAnatomy3DProps>
     const applyAnimation = () => {
       if (disposed) return;
       const p = propsRef.current;
+      const external = p.externalPose && typeof p.externalPose === 'object' ? p.externalPose : null;
+      if (external) {
+        // Приоритет: externalPose (ретаргет FULL_BODY-кадра) > clip > rest. Статическая поза
+        // применяется и при prefers-reduced-motion; клипы не должны её перебивать.
+        if (currentAction) {
+          try {
+            currentAction.stop();
+          } catch {
+            /* ignore */
+          }
+        }
+        currentAction = null;
+        currentClip = null;
+        appliedPct = Number.NaN;
+        if (mixer) mixer.stopAllAction();
+        resetRestPose();
+        const quats = external.quaternions && typeof external.quaternions === 'object' ? external.quaternions : null;
+        if (quats) {
+          for (const r of restPose) {
+            const q = quats[r.bone.name];
+            if (!Array.isArray(q) || q.length !== 4) continue;
+            if (!q.every((v) => typeof v === 'number' && Number.isFinite(v))) continue;
+            r.bone.quaternion.set(q[0], q[1], q[2], q[3]).normalize();
+          }
+        }
+        const pelvisPos = external.pelvisPosition;
+        if (
+          Array.isArray(pelvisPos) &&
+          pelvisPos.length === 3 &&
+          pelvisPos.every((v) => typeof v === 'number' && Number.isFinite(v))
+        ) {
+          for (const r of restPose) {
+            if (r.bone.name === 'pelvis') {
+              r.bone.position.set(pelvisPos[0], pelvisPos[1], pelvisPos[2]);
+              break;
+            }
+          }
+        }
+        invalidateBounds();
+        if (modelRoot) modelRoot.updateMatrixWorld(true);
+        needsRender = true;
+        return;
+      }
       const wantClip = !reducedMotion && typeof p.clip === 'string' && actions.has(p.clip) ? p.clip : null;
       if (wantClip !== currentClip) {
         if (currentAction) {
@@ -852,6 +919,7 @@ export const BiomechanicsLiveAnatomy3D: React.FC<BiomechanicsLiveAnatomy3DProps>
         act.setLoop(THREE.LoopRepeat, Infinity);
         actions.set(clip.name, act);
       }
+      setClipNames(Array.from(actions.keys()));
 
       const info: LiveAnatomyReadyInfo = {
         clips: (gltf.animations ?? []).length,
@@ -1126,13 +1194,21 @@ export const BiomechanicsLiveAnatomy3D: React.FC<BiomechanicsLiveAnatomy3DProps>
 
   useEffect(() => {
     stateRef.current?.applyAnimation();
-  }, [clip, playing, clipTimePct]);
+  }, [clip, playing, clipTimePct, props.externalPose]);
 
   useEffect(() => {
     stateRef.current?.setActive(active !== false);
   }, [active]);
 
   const rootClass = props.className ? `hmr-viewer ${props.className}` : 'hmr-viewer';
+  // Фактический источник позы для QA-атрибута: externalPose > clip (если клип есть в GLB и не reduced-motion) > rest.
+  const reducedMotionNow = prefersReducedMotionNow();
+  const clipAvailable = clipNames === null || (typeof props.clip === 'string' && clipNames.includes(props.clip));
+  const resolvedPoseSource: LiveAnatomyPoseSource = props.externalPose
+    ? 'motion'
+    : props.clip && !reducedMotionNow && clipAvailable
+      ? 'clip'
+      : 'rest';
 
   return (
     <div
@@ -1142,6 +1218,7 @@ export const BiomechanicsLiveAnatomy3D: React.FC<BiomechanicsLiveAnatomy3DProps>
       data-sex={sex}
       data-status={unavailable ? 'unavailable' : status}
       data-clip={props.clip ?? 'rest'}
+      data-pose-source={resolvedPoseSource}
       data-view={props.view ?? 'oblique'}
       data-anatomy-layer="live-rig"
       role={unavailable ? undefined : 'img'}

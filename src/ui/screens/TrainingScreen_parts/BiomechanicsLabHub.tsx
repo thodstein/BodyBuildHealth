@@ -103,6 +103,19 @@ import { BiomechanicsAnatomyPanel } from './BiomechanicsAnatomyPanel';
 import { VideoLabHub } from './VideoLabHub';
 import { BiomechanicsMediaLibrary } from './BiomechanicsMediaLibrary';
 import { useBiomechT } from './BiomechanicsI18n';
+import {
+  bundleDisplayInfo,
+  bundleDisplayName,
+  exerciseDisplayName,
+  labhubT,
+  labhubUnit,
+  translateArchetype,
+  translateCoachVerdict,
+  translateLabhubMessage,
+  translateMatchmaker,
+  translateSafeZone,
+  translateWhatIfMessage,
+} from './biomechanics-labhub-en';
 
 // Вкладки «Армрестлинг» и «Армлифтинг» — ленивые чанки: грузятся только при открытии секции (офлайн, без сети).
 const BiomechanicsArmwrestlingPanel = React.lazy(() =>
@@ -330,7 +343,9 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
   initialSection = 'sim',
   initialVideoMode = 'cv',
 }) => {
-  const { L } = useBiomechT();
+  const { locale, L } = useBiomechT();
+  const t = useCallback((ru: string) => labhubT(locale, ru), [locale]);
+  const u = useCallback((ruUnit: string) => labhubUnit(locale, ruUnit), [locale]);
   // ── Глобальные настройки инструмента ──
   const [discipline, setDiscipline] = useState<DisciplineProfile>('BODYBUILDING');
   const [section, setSection] = useState<SectionId>(initialSection);
@@ -545,6 +560,8 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
 
   const safeEval = useMemo(() => evaluateSafeZoneFrames(simExercise, curve.frames, rehab), [simExercise, curve, rehab]);
   const safeLimits = useMemo(() => resolveSafeZoneLimits(simExercise, rehab), [simExercise, rehab]);
+  const simVerdict = useMemo(() => translateCoachVerdict(simScore.verdict, locale), [simScore, locale]);
+  const safeView = useMemo(() => translateSafeZone(safeEval, locale), [safeEval, locale]);
 
   const targetKneeFlexDeg = useMemo(() => {
     const k = exercise.kinematic_model.jointCurves.find((c) => c.joint === 'KNEE');
@@ -631,6 +648,11 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
       return null;
     }
   }, [section, targetBundle, anthropometry, rehab, mobility, discipline]);
+  const matchView = useMemo(
+    () => (matchResults ? translateMatchmaker(matchResults, locale) : null),
+    [matchResults, locale],
+  );
+  const archetypeView = useMemo(() => (archetype ? translateArchetype(archetype, locale) : null), [archetype, locale]);
 
   // ── Действия ──
   const updateEquipment = useCallback((patch: Partial<EquipmentConfig>) => {
@@ -1300,17 +1322,23 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
             <>
               <div style={CARD}>
                 <div style={{ ...ROW, justifyContent: 'space-between', marginBottom: 6 }}>
-                  <div style={H}>3D-сцена Dark Blueprint · {exercise.name_ru}</div>
+                  <div style={H}>
+                    {t('3D-сцена Dark Blueprint')} · {exerciseDisplayName(locale, exercise)}
+                  </div>
                   <div style={{ ...SMALL }}>
-                    {activeExerciseIndex + 1} из {catalog.length} ·{' '}
+                    {activeExerciseIndex + 1} {t('из')} {catalog.length} ·{' '}
                     {discipline === 'BODYBUILDING'
-                      ? 'Бодибилдинг'
+                      ? t('Бодибилдинг')
                       : discipline === 'POWERLIFTING'
-                        ? 'Пауэрлифтинг'
-                        : 'Тяжёлая атлетика'}
+                        ? t('Пауэрлифтинг')
+                        : t('Тяжёлая атлетика')}
                   </div>
                 </div>
-                <div style={{ ...ROW, marginBottom: 6 }} role="group" aria-label="Источник 3D-визуализации упражнения">
+                <div
+                  style={{ ...ROW, marginBottom: 6 }}
+                  role="group"
+                  aria-label={t('Источник 3D-визуализации упражнения')}
+                >
                   <button
                     type="button"
                     data-testid="biomech-3d-source-own"
@@ -1318,7 +1346,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     style={exercise3dSource === 'own' ? BTN_ON : BTN}
                     onClick={() => changeExercise3dSource('own')}
                   >
-                    Наш 3D-симулятор
+                    {t('Наш 3D-симулятор')}
                   </button>
                   <button
                     type="button"
@@ -1327,9 +1355,9 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     style={exercise3dSource === 'talktofit' ? BTN_ON : BTN}
                     onClick={() => changeExercise3dSource('talktofit')}
                   >
-                    🧊 3D-анимация
+                    {t('🧊 3D-анимация')}
                   </button>
-                  <span style={SMALL}>один WebGL-контекст: переключение размонтирует другой вид</span>
+                  <span style={SMALL}>{t('один WebGL-контекст: переключение размонтирует другой вид')}</span>
                 </div>
                 {exercise3dSource === 'own' ? (
                   <Biomechanics3DView
@@ -1356,7 +1384,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                   <React.Suspense
                     fallback={
                       <div style={SMALL} data-testid="talktofit-lazy-fallback">
-                        Загрузка 3D-анимации…
+                        {t('Загрузка 3D-анимации…')}
                       </div>
                     }
                   >
@@ -1376,21 +1404,21 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                         onClick={toggleImmersive}
                         data-testid="biomech-fullscreen"
                       >
-                        ⛶ На всё окно
+                        {t('⛶ На всё окно')}
                       </button>
                       <button
                         type="button"
                         style={showForces || renderMode === 'COMBINED_3D_FORCES' ? BTN_ON : BTN}
                         onClick={() => setShowForces((v) => !v)}
                       >
-                        Силы
+                        {t('Силы')}
                       </button>
                       <button
                         type="button"
                         style={showTrajectory ? BTN_ON : BTN}
                         onClick={() => setShowTrajectory((v) => !v)}
                       >
-                        Траектория
+                        {L('Траектория')}
                       </button>
                       <button
                         type="button"
@@ -1398,7 +1426,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                         onClick={() => setShowGhost((v) => !v)}
                         disabled={!ghostFrame}
                       >
-                        Призрак
+                        {t('Призрак')}
                       </button>
                     </div>
                     <div style={{ ...ROW, marginTop: 6 }}>
@@ -1417,7 +1445,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                           aria-pressed={renderMode === mode}
                           onClick={() => setRenderMode(mode)}
                         >
-                          {label}
+                          {t(label)}
                         </button>
                       ))}
                     </div>
@@ -1431,16 +1459,16 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                             onClick={() => setCameraPreset(preset)}
                           >
                             {preset === 'SAGITTAL_LEFT'
-                              ? 'Сагиттальная'
+                              ? t('Сагиттальная')
                               : preset === 'FRONTAL'
-                                ? 'Фронтальная'
+                                ? t('Фронтальная')
                                 : preset === 'THREE_QUARTER'
                                   ? '3/4'
-                                  : 'Сзади'}
+                                  : t('Сзади')}
                           </button>
                         ),
                       )}
-                      <span style={{ ...SMALL, marginLeft: 4 }}>Слои:</span>
+                      <span style={{ ...SMALL, marginLeft: 4 }}>{t('Слои:')}</span>
                       {([0, 1, 2, 3] as const).map((d) => (
                         <button
                           key={d}
@@ -1448,7 +1476,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                           style={layerDepth === d ? BTN_ON : BTN}
                           onClick={() => setLayerDepth(d)}
                         >
-                          {d === 0 ? 'Кожа' : d === 1 ? 'Поверхностные' : d === 2 ? 'Глубокие' : 'Скелет'}
+                          {d === 0 ? t('Кожа') : d === 1 ? t('Поверхностные') : d === 2 ? t('Глубокие') : t('Скелет')}
                         </button>
                       ))}
                     </div>
@@ -1459,9 +1487,9 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
               {/* Фаза и воспроизведение */}
               <div style={CARD}>
                 <div style={SLIDER_LABEL}>
-                  <span>Фаза выполнения</span>
+                  <span>{t('Фаза выполнения')}</span>
                   <span>
-                    {Math.round(phase)}% · колено {Math.round(simFrame.pose.angles.kneeDeg)}° · ТБС{' '}
+                    {Math.round(phase)}% · {t('колено')} {Math.round(simFrame.pose.angles.kneeDeg)}° · {t('ТБС')}{' '}
                     {Math.round(simFrame.pose.angles.hipDeg)}°
                   </span>
                 </div>
@@ -1473,7 +1501,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                   value={phase}
                   onChange={(e) => setPhase(Number(e.target.value))}
                   style={{ width: '100%', minHeight: 44 }}
-                  aria-label="Фаза выполнения упражнения"
+                  aria-label={t('Фаза выполнения упражнения')}
                   data-testid="biomech-phase"
                 />
                 <div style={{ ...ROW }}>
@@ -1486,7 +1514,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     onClick={() => setPlaying((v) => !v)}
                     data-testid="biomech-play"
                   >
-                    {playing ? '⏸ Пауза' : '▶ Воспроизвести'}
+                    {playing ? L('⏸ Пауза') : L('▶ Воспроизвести')}
                   </button>
                   <button type="button" style={BTN} onClick={() => setPhase((p) => Math.min(100, p + 1))}>
                     +1% &gt;|
@@ -1497,19 +1525,21 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     </button>
                   ))}
                   <button type="button" style={BTN} onClick={() => setPhase(50)}>
-                    Яма 50%
+                    {t('Яма 50%')}
                   </button>
                 </div>
                 <div style={{ ...ROW, marginTop: 6 }}>
                   <button type="button" style={BTN} onClick={captureGhost}>
-                    👻 Зафиксировать Позу А
+                    {t('👻 Зафиксировать Позу А')}
                   </button>
                   {ghostFrame && poseCompare && (
                     <span style={SMALL}>
-                      Ghost: Δ плеча ТБС {poseCompare.hipLeverDeltaCm > 0 ? '+' : ''}
-                      {poseCompare.hipLeverDeltaCm} см · Δ плеча колена {poseCompare.kneeLeverDeltaCm > 0 ? '+' : ''}
-                      {poseCompare.kneeLeverDeltaCm} см · Δ момента {poseCompare.momentDeltaNm > 0 ? '+' : ''}
-                      {poseCompare.momentDeltaNm} Н·м
+                      {t('Ghost: Δ плеча ТБС')} {poseCompare.hipLeverDeltaCm > 0 ? '+' : ''}
+                      {poseCompare.hipLeverDeltaCm} {u('см')} · {t('Δ плеча колена')}{' '}
+                      {poseCompare.kneeLeverDeltaCm > 0 ? '+' : ''}
+                      {poseCompare.kneeLeverDeltaCm} {u('см')} · {t('Δ момента')}{' '}
+                      {poseCompare.momentDeltaNm > 0 ? '+' : ''}
+                      {poseCompare.momentDeltaNm} {u('Н·м')}
                     </span>
                   )}
                   {ghostFrame && (
@@ -1521,7 +1551,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                         setShowGhost(false);
                       }}
                     >
-                      Очистить призрак
+                      {t('Очистить призрак')}
                     </button>
                   )}
                 </div>
@@ -1532,8 +1562,10 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
           {/* Селектор упражнений */}
           <div style={CARD}>
             <div style={SLIDER_LABEL}>
-              <span style={{ fontWeight: 700 }}>Селектор упражнений (офлайн-каталог)</span>
-              <span>{catalog.length} конфигураций · 15 базовых + ББ-блоки + ПЛ-вариации + ТА</span>
+              <span style={{ fontWeight: 700 }}>{t('Селектор упражнений (офлайн-каталог)')}</span>
+              <span>
+                {catalog.length} {t('конфигураций · 15 базовых + ББ-блоки + ПЛ-вариации + ТА')}
+              </span>
             </div>
             <div style={{ maxHeight: 150, overflowY: 'auto', marginTop: 6 }}>
               {groupedCatalog.map(([cat, list]) => (
@@ -1553,7 +1585,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                           setSelectedBundle(null);
                         }}
                       >
-                        {e.name_ru}
+                        {exerciseDisplayName(locale, e)}
                       </button>
                     ))}
                   </div>
@@ -1564,12 +1596,14 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
 
           {showSetup && (
             <div style={CARD}>
-              <div style={H}>Точки настройки и антропометрия</div>
+              <div style={H}>{t('Точки настройки и антропометрия')}</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
                 <div>
                   <div style={SLIDER_LABEL}>
-                    <span>Вес снаряда</span>
-                    <span>{loadKg} кг</span>
+                    <span>{t('Вес снаряда')}</span>
+                    <span>
+                      {loadKg} {u('кг')}
+                    </span>
                   </div>
                   <input
                     type="range"
@@ -1582,13 +1616,15 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                       setWhatIfResult(null);
                     }}
                     style={{ width: '100%', minHeight: 44 }}
-                    aria-label="Вес снаряда"
+                    aria-label={t('Вес снаряда')}
                   />
                 </div>
                 <div>
                   <div style={SLIDER_LABEL}>
-                    <span>Высота каблука/подпятника</span>
-                    <span>{equipment.heelElevationCm ?? 0} см</span>
+                    <span>{t('Высота каблука/подпятника')}</span>
+                    <span>
+                      {equipment.heelElevationCm ?? 0} {u('см')}
+                    </span>
                   </div>
                   <input
                     type="range"
@@ -1598,12 +1634,12 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     value={equipment.heelElevationCm ?? 0}
                     onChange={(e) => updateEquipment({ heelElevationCm: Number(e.target.value) })}
                     style={{ width: '100%', minHeight: 44 }}
-                    aria-label="Высота каблука"
+                    aria-label={t('Высота каблука')}
                   />
                 </div>
                 <div>
                   <div style={SLIDER_LABEL}>
-                    <span>Угол ротации носков</span>
+                    <span>{t('Угол ротации носков')}</span>
                     <span>{equipment.footFlareDeg ?? 0}°</span>
                   </div>
                   <input
@@ -1614,12 +1650,12 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     value={equipment.footFlareDeg ?? 0}
                     onChange={(e) => updateEquipment({ footFlareDeg: Number(e.target.value) })}
                     style={{ width: '100%', minHeight: 44 }}
-                    aria-label="Угол носков"
+                    aria-label={t('Угол носков')}
                   />
                 </div>
                 <div>
                   <div style={SLIDER_LABEL}>
-                    <span>Наклон скамьи</span>
+                    <span>{t('Наклон скамьи')}</span>
                     <span>{equipment.benchInclineDeg ?? 0}°</span>
                   </div>
                   <input
@@ -1630,13 +1666,15 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     value={equipment.benchInclineDeg ?? 0}
                     onChange={(e) => updateEquipment({ benchInclineDeg: Number(e.target.value) })}
                     style={{ width: '100%', minHeight: 44 }}
-                    aria-label="Наклон скамьи"
+                    aria-label={t('Наклон скамьи')}
                   />
                 </div>
                 <div>
                   <div style={SLIDER_LABEL}>
-                    <span>Ширина хвата</span>
-                    <span>{equipment.gripWidthCm ?? 72} см</span>
+                    <span>{t('Ширина хвата')}</span>
+                    <span>
+                      {equipment.gripWidthCm ?? 72} {u('см')}
+                    </span>
                   </div>
                   <input
                     type="range"
@@ -1646,12 +1684,12 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     value={equipment.gripWidthCm ?? 72}
                     onChange={(e) => updateEquipment({ gripWidthCm: Number(e.target.value) })}
                     style={{ width: '100%', minHeight: 44 }}
-                    aria-label="Ширина хвата"
+                    aria-label={t('Ширина хвата')}
                   />
                 </div>
                 <div>
                   <div style={SLIDER_LABEL}>
-                    <span>Дорсифлексия голеностопа (лимит)</span>
+                    <span>{t('Дорсифлексия голеностопа (лимит)')}</span>
                     <span>{mobility.ankleDorsiflexionDeg}°</span>
                   </div>
                   <input
@@ -1662,12 +1700,12 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     value={mobility.ankleDorsiflexionDeg}
                     onChange={(e) => applyMobility({ ankleDorsiflexionDeg: Number(e.target.value) })}
                     style={{ width: '100%', minHeight: 44 }}
-                    aria-label="Дорсифлексия"
+                    aria-label={t('Дорсифлексия')}
                   />
                 </div>
                 <div>
                   <div style={SLIDER_LABEL}>
-                    <span>Сгибание ТБС (лимит)</span>
+                    <span>{t('Сгибание ТБС (лимит)')}</span>
                     <span>{mobility.hipFlexionMaxDeg}°</span>
                   </div>
                   <input
@@ -1678,12 +1716,12 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     value={mobility.hipFlexionMaxDeg}
                     onChange={(e) => applyMobility({ hipFlexionMaxDeg: Number(e.target.value) })}
                     style={{ width: '100%', minHeight: 44 }}
-                    aria-label="Сгибание ТБС"
+                    aria-label={t('Сгибание ТБС')}
                   />
                 </div>
                 <div>
                   <div style={SLIDER_LABEL}>
-                    <span>Грудной отдел / плечевой пояс</span>
+                    <span>{t('Грудной отдел / плечевой пояс')}</span>
                     <span>{mobility.thoracicShoulderMobilityDeg}°</span>
                   </div>
                   <input
@@ -1694,12 +1732,12 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     value={mobility.thoracicShoulderMobilityDeg}
                     onChange={(e) => applyMobility({ thoracicShoulderMobilityDeg: Number(e.target.value) })}
                     style={{ width: '100%', minHeight: 44 }}
-                    aria-label="Мобильность грудного отдела"
+                    aria-label={t('Мобильность грудного отдела')}
                   />
                 </div>
               </div>
               <div style={{ ...ROW, marginTop: 8 }}>
-                <span style={SMALL}>Постановка стоп:</span>
+                <span style={SMALL}>{t('Постановка стоп:')}</span>
                 {(['NARROW', 'SHOULDER_WIDTH', 'WIDE'] as const).map((s) => (
                   <button
                     key={s}
@@ -1707,12 +1745,12 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     style={(equipment.stanceWidth ?? 'SHOULDER_WIDTH') === s ? BTN_ON : BTN}
                     onClick={() => updateEquipment({ stanceWidth: s })}
                   >
-                    {s === 'NARROW' ? 'Узкая' : s === 'WIDE' ? 'Широкая' : 'На ширине плеч'}
+                    {s === 'NARROW' ? t('Узкая') : s === 'WIDE' ? t('Широкая') : t('На ширине плеч')}
                   </button>
                 ))}
               </div>
               <div style={{ ...ROW, marginTop: 6 }}>
-                <span style={SMALL}>Положение грифа:</span>
+                <span style={SMALL}>{t('Положение грифа:')}</span>
                 {['HIGH_BAR', 'LOW_BAR', 'FRONT'].map((bp) => (
                   <button
                     key={bp}
@@ -1721,15 +1759,15 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     onClick={() => updateEquipment({ barPosition: bp })}
                   >
                     {bp === 'HIGH_BAR'
-                      ? 'Трапеция (High-Bar)'
+                      ? t('Трапеция (High-Bar)')
                       : bp === 'LOW_BAR'
-                        ? 'Задние дельты (Low-Bar)'
-                        : 'Ключицы (Front)'}
+                        ? t('Задние дельты (Low-Bar)')
+                        : t('Ключицы (Front)')}
                   </button>
                 ))}
               </div>
               <div style={{ ...ROW, marginTop: 6 }}>
-                <span style={SMALL}>Ротация предплечья:</span>
+                <span style={SMALL}>{t('Ротация предплечья:')}</span>
                 {(['SUPINATED', 'NEUTRAL', 'PRONATED'] as const).map((r) => (
                   <button
                     key={r}
@@ -1737,12 +1775,12 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     style={(equipment.forearmRotation ?? 'NEUTRAL') === r ? BTN_ON : BTN}
                     onClick={() => updateEquipment({ forearmRotation: r })}
                   >
-                    {r === 'SUPINATED' ? 'Супинация' : r === 'PRONATED' ? 'Пронация' : 'Нейтраль'}
+                    {r === 'SUPINATED' ? t('Супинация') : r === 'PRONATED' ? t('Пронация') : t('Нейтраль')}
                   </button>
                 ))}
               </div>
               <div style={{ ...ROW, marginTop: 6 }}>
-                <span style={SMALL}>Источник нагрузки:</span>
+                <span style={SMALL}>{t('Источник нагрузки:')}</span>
                 {(['FREE_WEIGHT', 'CABLE_PULLEY', 'LEVER_MACHINE'] as const).map((lt) => (
                   <button
                     key={lt}
@@ -1754,10 +1792,10 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     }}
                   >
                     {lt === 'FREE_WEIGHT'
-                      ? 'Свободный вес'
+                      ? t('Свободный вес')
                       : lt === 'CABLE_PULLEY'
-                        ? 'Трос / блок'
-                        : 'Рычажный тренажёр'}
+                        ? t('Трос / блок')
+                        : t('Рычажный тренажёр')}
                   </button>
                 ))}
               </div>
@@ -1765,7 +1803,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                 <>
                   <div style={{ ...ROW, marginTop: 6 }}>
                     <span style={SMALL}>
-                      Точка ролика/оси (см): X {pulleyOrigin.x}, Y {pulleyOrigin.y}
+                      {t('Точка ролика/оси (см):')} X {pulleyOrigin.x}, Y {pulleyOrigin.y}
                     </span>
                   </div>
                   <div style={ROW}>
@@ -1777,7 +1815,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                       value={pulleyOrigin.x}
                       onChange={(e) => setPulleyOrigin((p) => ({ ...p, x: Number(e.target.value) }))}
                       style={{ minHeight: 44 }}
-                      aria-label="Ролик X"
+                      aria-label={t('Ролик X')}
                     />
                     <input
                       type="range"
@@ -1787,40 +1825,40 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                       value={pulleyOrigin.y}
                       onChange={(e) => setPulleyOrigin((p) => ({ ...p, y: Number(e.target.value) }))}
                       style={{ minHeight: 44 }}
-                      aria-label="Ролик Y"
+                      aria-label={t('Ролик Y')}
                     />
                   </div>
                   <div style={SMALL}>
-                    Вектор силы направлен строго по линии троса к точке ролика; плечи и Heatmap пересчитаны.
+                    {t('Вектор силы направлен строго по линии троса к точке ролика; плечи и Heatmap пересчитаны.')}
                   </div>
                 </>
               )}
               <div style={{ ...ROW, marginTop: 6 }}>
-                <span style={SMALL}>Экипировка:</span>
+                <span style={SMALL}>{t('Экипировка:')}</span>
                 <button
                   type="button"
                   style={equipment.belt ? BTN_ON : BTN}
                   onClick={() => updateEquipment({ belt: !equipment.belt })}
                 >
-                  Тяжелоатлетический пояс
+                  {t('Тяжелоатлетический пояс')}
                 </button>
                 <button
                   type="button"
                   style={equipment.kneeSleeves ? BTN_ON : BTN}
                   onClick={() => updateEquipment({ kneeSleeves: !equipment.kneeSleeves })}
                 >
-                  Наколенники/бинты
+                  {t('Наколенники/бинты')}
                 </button>
                 <button
                   type="button"
                   style={equipment.wristStraps ? BTN_ON : BTN}
                   onClick={() => updateEquipment({ wristStraps: !equipment.wristStraps })}
                 >
-                  Кистевые лямки
+                  {t('Кистевые лямки')}
                 </button>
               </div>
               <div style={{ ...ROW, marginTop: 6 }}>
-                <span style={SMALL}>Бар:</span>
+                <span style={SMALL}>{t('Бар:')}</span>
                 {(['STIFF_POWER_BAR', 'DEADLIFT_WHIP_BAR', 'WL_OLYMPIC_BAR'] as const).map((b) => (
                   <button
                     key={b}
@@ -1829,19 +1867,19 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     onClick={() => updateEquipment({ barType: b })}
                   >
                     {b === 'STIFF_POWER_BAR'
-                      ? 'Жёсткий пауэрлифтерский'
+                      ? t('Жёсткий пауэрлифтерский')
                       : b === 'DEADLIFT_WHIP_BAR'
-                        ? 'Тяговый гриф (whip)'
-                        : 'Тяжелоатлетический'}
+                        ? t('Тяговый гриф (whip)')
+                        : t('Тяжелоатлетический')}
                   </button>
                 ))}
               </div>
               <div style={{ ...ROW, marginTop: 8 }}>
-                <div style={H}>IK-солвер мобильности:</div>
+                <div style={H}>{t('IK-солвер мобильности:')}</div>
                 <span style={SMALL}>
-                  требуемая дорсифлексия {ikSolution.requiredDorsiflexionDeg}° · доступно{' '}
-                  {ikSolution.availableDorsiflexionDeg}° · мин. каблук {ikSolution.minHeelElevationCm.toFixed(1)} см ·
-                  наклон таза/бедра {ikSolution.thighAngleFromVerticalDeg}°
+                  {t('требуемая дорсифлексия')} {ikSolution.requiredDorsiflexionDeg}° · {t('доступно')}{' '}
+                  {ikSolution.availableDorsiflexionDeg}° · {t('мин. каблук')} {ikSolution.minHeelElevationCm.toFixed(1)}{' '}
+                  {u('см')} · {t('наклон таза/бедра')} {ikSolution.thighAngleFromVerticalDeg}°
                 </span>
                 <button
                   type="button"
@@ -1852,7 +1890,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     })
                   }
                 >
-                  Применить каблук {ikSolution.minHeelElevationCm} см
+                  {t('Применить каблук')} {ikSolution.minHeelElevationCm} {u('см')}
                 </button>
               </div>
             </div>
@@ -1863,7 +1901,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
               {/* Метрики и оценка */}
               <div style={CARD}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={H}>Биомеханика момента · оценка техники</div>
+                  <div style={H}>{t('Биомеханика момента · оценка техники')}</div>
                   <div
                     style={{
                       fontSize: 22,
@@ -1876,60 +1914,88 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                   </div>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 6 }}>
-                  <MetricBox label="L4–L5 момент" value={`${Math.round(simFrame.dynamics.l4l5.momentNm)} Н·м`} />
-                  <MetricBox label="L4–L5 сдвиг" value={`${Math.round(simFrame.dynamics.l4l5.shearN)} Н`} />
-                  <MetricBox label="L4–L5 компрессия" value={`${Math.round(simFrame.dynamics.l4l5.compressionN)} Н`} />
                   <MetricBox
-                    label="Колено момент"
-                    value={`${Math.round(simFrame.dynamics.joints.KNEE.momentNm)} Н·м`}
+                    label={t('L4–L5 момент')}
+                    value={`${Math.round(simFrame.dynamics.l4l5.momentNm)} ${u('Н·м')}`}
                   />
-                  <MetricBox label="ТБС момент" value={`${Math.round(simFrame.dynamics.joints.HIP.momentNm)} Н·м`} />
                   <MetricBox
-                    label="Голеностоп момент"
-                    value={`${Math.round(simFrame.dynamics.joints.ANKLE.momentNm)} Н·м`}
+                    label={t('L4–L5 сдвиг')}
+                    value={`${Math.round(simFrame.dynamics.l4l5.shearN)} ${u('Н')}`}
                   />
-                  <MetricBox label="PFJ (надколенник)" value={`${Math.round(simFrame.dynamics.knee.pfjN)} Н`} />
+                  <MetricBox
+                    label={t('L4–L5 компрессия')}
+                    value={`${Math.round(simFrame.dynamics.l4l5.compressionN)} ${u('Н')}`}
+                  />
+                  <MetricBox
+                    label={t('Колено момент')}
+                    value={`${Math.round(simFrame.dynamics.joints.KNEE.momentNm)} ${u('Н·м')}`}
+                  />
+                  <MetricBox
+                    label={t('ТБС момент')}
+                    value={`${Math.round(simFrame.dynamics.joints.HIP.momentNm)} ${u('Н·м')}`}
+                  />
+                  <MetricBox
+                    label={t('Голеностоп момент')}
+                    value={`${Math.round(simFrame.dynamics.joints.ANKLE.momentNm)} ${u('Н·м')}`}
+                  />
+                  <MetricBox
+                    label={t('PFJ (надколенник)')}
+                    value={`${Math.round(simFrame.dynamics.knee.pfjN)} ${u('Н')}`}
+                  />
                   <MetricBox
                     label="Tibiofemoral shear"
-                    value={`${Math.round(simFrame.dynamics.knee.tibiofemoralShearN)} Н`}
+                    value={`${Math.round(simFrame.dynamics.knee.tibiofemoralShearN)} ${u('Н')}`}
                   />
-                  <MetricBox label="ЦМ от середины стопы" value={`${simFrame.com.offsetFromFootMidCm.toFixed(1)} см`} />
                   <MetricBox
-                    label="CoP пятка/носок"
+                    label={t('ЦМ от середины стопы')}
+                    value={`${simFrame.com.offsetFromFootMidCm.toFixed(1)} ${u('см')}`}
+                  />
+                  <MetricBox
+                    label={t('CoP пятка/носок')}
                     value={`${Math.round(simFrame.cop.heelLoadPct)}% / ${Math.round(simFrame.cop.toeLoadPct)}%`}
                   />
                   <MetricBox
-                    label="Гриф (высота/дрейф)"
-                    value={`${Math.round(simFrame.bar.heightCm)} см / ${Math.abs(simFrame.bar.driftCm).toFixed(1)} см`}
+                    label={t('Гриф (высота/дрейф)')}
+                    value={`${Math.round(simFrame.bar.heightCm)} ${u('см')} / ${Math.abs(simFrame.bar.driftCm).toFixed(1)} ${u('см')}`}
                   />
-                  <MetricBox label="Пик скорости грифа" value={`${curve.peakBarVelocityMps.toFixed(2)} м/с`} />
-                  <MetricBox label="Bar Whip поправка" value={`${simFrame.dynamics.barWhipCorrectionCm} см`} />
+                  <MetricBox
+                    label={t('Пик скорости грифа')}
+                    value={`${curve.peakBarVelocityMps.toFixed(2)} ${u('м/с')}`}
+                  />
+                  <MetricBox
+                    label={t('Bar Whip поправка')}
+                    value={`${simFrame.dynamics.barWhipCorrectionCm} ${u('см')}`}
+                  />
                   <MetricBox
                     label="Safe Zone"
                     value={
-                      safeEval.active ? (safeEval.passed ? 'В коридоре' : `${safeEval.flags.length} фаз-риск`) : 'Выкл'
+                      safeEval.active
+                        ? safeEval.passed
+                          ? t('В коридоре')
+                          : `${safeEval.flags.length} ${t('фаз-риск')}`
+                        : t('Выкл')
                     }
                   />
                 </div>
-                <div style={{ marginTop: 8 }}>
-                  <div style={{ ...SMALL, color: '#22c55e' }}>+ {simScore.verdict.plus}</div>
-                  <div style={{ ...SMALL, color: '#f59e0b' }}>! {simScore.verdict.loss}</div>
-                  <div style={{ ...SMALL, color: '#38bdf8' }}>→ {simScore.verdict.cue}</div>
+                <div style={{ marginTop: 8 }} data-testid="biomech-sim-verdict">
+                  <div style={{ ...SMALL, color: '#22c55e' }}>+ {simVerdict.plus}</div>
+                  <div style={{ ...SMALL, color: '#f59e0b' }}>! {simVerdict.loss}</div>
+                  <div style={{ ...SMALL, color: '#38bdf8' }}>→ {simVerdict.cue}</div>
                 </div>
                 <div style={{ ...ROW, marginTop: 8 }}>
                   <button type="button" style={BTN} onClick={() => exportSimulatorReport('pdf')}>
-                    PDF профиль
+                    {t('PDF профиль')}
                   </button>
                   <button type="button" style={BTN} onClick={() => exportSimulatorReport('svg')}>
-                    SVG профиль
+                    {t('SVG профиль')}
                   </button>
-                  {pdfMsg && <span style={SMALL}>{pdfMsg}</span>}
+                  {pdfMsg && <span style={SMALL}>{translateLabhubMessage(pdfMsg, locale)}</span>}
                 </div>
               </div>
 
               {/* Heatmap пучков */}
               <div style={CARD}>
-                <div style={H}>Мышцы и пучки · Heatmap активации (пик за амплитуду)</div>
+                <div style={H}>{t('Мышцы и пучки · Heatmap активации (пик за амплитуду)')}</div>
                 {topBundles.map((b) => {
                   const def = getBundleDef(b.bundleId);
                   const live = simFrame.activations.bundles[b.bundleId];
@@ -1964,13 +2030,13 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                               marginRight: 6,
                             }}
                           />
-                          {def?.nameRu ?? b.bundleId}{' '}
+                          {bundleDisplayName(locale, b.bundleId, def?.nameRu ?? b.bundleId)}{' '}
                           <span style={{ color: 'var(--text-muted, #64748b)' }}>({def?.nameLatin})</span> ·{' '}
-                          {def?.layer === 'DEEP' ? 'глубокий' : 'поверхн.'}
+                          {def?.layer === 'DEEP' ? t('глубокий') : t('поверхн.')}
                         </span>
                         <span>
-                          пик {Math.round(b.peakActivation * 100)}% · сейчас {Math.round((live?.activation ?? 0) * 100)}
-                          %
+                          {t('пик')} {Math.round(b.peakActivation * 100)}% · {t('сейчас')}{' '}
+                          {Math.round((live?.activation ?? 0) * 100)}%
                         </span>
                       </div>
                       <div
@@ -1990,57 +2056,63 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                   );
                 })}
                 <div style={{ ...SMALL, marginTop: 6 }}>
-                  Палитра: 0–20% графит #334155 · 21–45% бирюза #0EA5E9 · 46–70% янтарь #F59E0B · 71–85% оранжевый
-                  #F97316 · 86–100% красный #EF4444. Тап по пучку в 3D или списке открывает карточку.
+                  {t(
+                    'Палитра: 0–20% графит #334155 · 21–45% бирюза #0EA5E9 · 46–70% янтарь #F59E0B · 71–85% оранжевый #F97316 · 86–100% красный #EF4444. Тап по пучку в 3D или списке открывает карточку.',
+                  )}
                 </div>
               </div>
 
               {selectedCard && (
                 <div style={{ ...CARD, borderColor: selectedCard.color }} data-testid="biomech-bundle-card">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={H}>{selectedCard.nameRu}</div>
+                    <div style={H}>{bundleDisplayName(locale, selectedCard.bundleId, selectedCard.nameRu)}</div>
                     <button type="button" style={BTN} onClick={() => setSelectedBundle(null)}>
-                      Закрыть
+                      {t('Закрыть')}
                     </button>
                   </div>
                   <div style={SMALL}>
-                    {selectedCard.nameLatin} · группа {selectedCard.groupId} · слой{' '}
-                    {selectedCard.layer === 'DEEP' ? 'глубокий' : 'поверхностный'}
+                    {selectedCard.nameLatin} · {t('группа')} {selectedCard.groupId} · {t('слой')}{' '}
+                    {selectedCard.layer === 'DEEP' ? t('глубокий') : t('поверхностный')}
                   </div>
                   <div style={{ ...ROW, marginTop: 6 }}>
-                    <MetricBox label="Сейчас" value={`${selectedCard.activationPct}%`} />
-                    <MetricBox label="Пик" value={`${selectedCard.peakPct}% при ${selectedCard.peakAngleDeg}°`} />
+                    <MetricBox label={t('Сейчас')} value={`${selectedCard.activationPct}%`} />
                     <MetricBox
-                      label="Режим"
+                      label={t('Пик')}
+                      value={`${selectedCard.peakPct}% ${t('при')} ${selectedCard.peakAngleDeg}°`}
+                    />
+                    <MetricBox
+                      label={t('Режим')}
                       value={
                         selectedCard.mode === 'ECCENTRIC'
-                          ? 'Эксцентрический'
+                          ? t('Эксцентрический')
                           : selectedCard.mode === 'CONCENTRIC'
-                            ? 'Концентрический'
-                            : 'Изометрический'
+                            ? t('Концентрический')
+                            : t('Изометрический')
                       }
                     />
-                    <MetricBox label="Вклад в момент" value={`${selectedCard.contributionNm} Н·м`} />
-                    <MetricBox label="Длина волокна" value={`${selectedCard.normLengthPct}%`} />
+                    <MetricBox label={t('Вклад в момент')} value={`${selectedCard.contributionNm} ${u('Н·м')}`} />
+                    <MetricBox label={t('Длина волокна')} value={`${selectedCard.normLengthPct}%`} />
                   </div>
-                  <div style={{ ...SMALL, marginTop: 6 }}>{selectedCard.infoRu}</div>
+                  <div style={{ ...SMALL, marginTop: 6 }}>
+                    {bundleDisplayInfo(locale, selectedCard.bundleId, selectedCard.infoRu)}
+                  </div>
                 </div>
               )}
 
               {/* Конструктор пользовательских упражнений */}
               <div style={CARD}>
-                <div style={H}>Конструктор пользовательских упражнений и тренажёров</div>
+                <div style={H}>{t('Конструктор пользовательских упражнений и тренажёров')}</div>
                 <div style={{ ...ROW }}>
                   <input
                     type="text"
-                    placeholder="Название пресета (например, Гакк-машина 45°)"
+                    placeholder={t('Название пресета (например, Гакк-машина 45°)')}
                     value={customName}
                     onChange={(e) => setCustomName(e.target.value)}
                     style={{ ...INPUT, flex: 1, minWidth: 180 }}
-                    aria-label="Название пресета"
+                    aria-label={t('Название пресета')}
                   />
                   <label style={{ ...SMALL, display: 'flex', alignItems: 'center', gap: 6 }}>
-                    Угол направляющих/рычага: {customAngle}°
+                    {t('Угол направляющих/рычага:')} {customAngle}°
                     <input
                       type="range"
                       min={0}
@@ -2049,17 +2121,17 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                       value={customAngle}
                       onChange={(e) => setCustomAngle(Number(e.target.value))}
                       style={{ minHeight: 44 }}
-                      aria-label="Угол направляющих"
+                      aria-label={t('Угол направляющих')}
                     />
                   </label>
                   <label style={{ ...SMALL, display: 'flex', alignItems: 'center', gap: 4 }}>
-                    Ось X
+                    {t('Ось X')}
                     <input
                       type="number"
                       value={customPivot.x}
                       onChange={(e) => setCustomPivot((p) => ({ ...p, x: Number(e.target.value) || 0 }))}
                       style={{ ...INPUT, width: 72 }}
-                      aria-label="Ось рычага X"
+                      aria-label={t('Ось рычага X')}
                     />
                   </label>
                   <label style={{ ...SMALL, display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -2069,7 +2141,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                       value={customPivot.y}
                       onChange={(e) => setCustomPivot((p) => ({ ...p, y: Number(e.target.value) || 0 }))}
                       style={{ ...INPUT, width: 72 }}
-                      aria-label="Ось рычага Y"
+                      aria-label={t('Ось рычага Y')}
                     />
                   </label>
                   <button
@@ -2078,7 +2150,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     onClick={createCustom}
                     data-testid="biomech-custom-save"
                   >
-                    💾 Сохранить пресет
+                    {t('💾 Сохранить пресет')}
                   </button>
                   <button
                     type="button"
@@ -2088,7 +2160,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     }
                     data-testid="biomech-catalog-export"
                   >
-                    📤 Экспорт JSON каталога
+                    {t('📤 Экспорт JSON каталога')}
                   </button>
                 </div>
                 {customExercises.length > 0 && (
@@ -2096,18 +2168,19 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     {customExercises.map((c) => (
                       <div key={c.id} style={{ ...ROW, marginTop: 4 }}>
                         <button type="button" style={BTN} onClick={() => setExerciseSlug(c.slug)}>
-                          {c.name_ru}
+                          {exerciseDisplayName(locale, c)}
                         </button>
                         <button type="button" style={BTN} onClick={() => removeCustom(c.id)}>
-                          Удалить
+                          {t('Удалить')}
                         </button>
                       </div>
                     ))}
                   </div>
                 )}
                 <div style={{ ...SMALL, marginTop: 6 }}>
-                  Пресеты сохраняются в локальный JSON (таблица exercise_biomechanics_config + localStorage) и доступны
-                  офлайн.
+                  {t(
+                    'Пресеты сохраняются в локальный JSON (таблица exercise_biomechanics_config + localStorage) и доступны офлайн.',
+                  )}
                 </div>
               </div>
             </>
@@ -2200,6 +2273,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
         <BiomechanicsAnatomyPanel
           active={section === 'anatomy'}
           initialSex={anthropometry.sex === 'FEMALE' ? 'female' : 'male'}
+          anthropometry={anthropometry}
         />
       )}
 
@@ -2207,44 +2281,55 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
       {section === 'diary' && (
         <>
           <div style={CARD}>
-            <div style={H}>Замкнутый контур с «Интеллектуальными тренировками»</div>
+            <div style={H}>{t('Замкнутый контур с «Интеллектуальными тренировками»')}</div>
             {loopSummary ? (
               <>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 6 }}>
-                  <MetricBox label="Сессий в дневнике" value={String(loopSummary.sessionsCount)} />
-                  <MetricBox label="Средняя оценка" value={`${loopSummary.avgScore}/100`} />
-                  <MetricBox label="Золотой эталон" value={golden ? golden.sessionId.slice(0, 14) : 'не закреплён'} />
+                  <MetricBox label={t('Сессий в дневнике')} value={String(loopSummary.sessionsCount)} />
+                  <MetricBox label={t('Средняя оценка')} value={`${loopSummary.avgScore}/100`} />
+                  <MetricBox
+                    label={t('Золотой эталон')}
+                    value={golden ? golden.sessionId.slice(0, 14) : t('не закреплён')}
+                  />
                   {loopSummary.autoregulation && (
                     <MetricBox
-                      label="VBT-авторегуляция"
-                      value={`${loopSummary.autoregulation.recommendedLoadKg} кг · RIR ${loopSummary.autoregulation.recommendedRir}`}
+                      label={t('VBT-авторегуляция')}
+                      value={`${loopSummary.autoregulation.recommendedLoadKg} ${u('кг')} · RIR ${loopSummary.autoregulation.recommendedRir}`}
                     />
                   )}
                 </div>
                 {loopSummary.scoreTrend.length > 1 && (
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
-                    <TrendChart values={loopSummary.scoreTrend} color="#00e68a" label="Оценка техники по сессиям" />
+                    <TrendChart
+                      values={loopSummary.scoreTrend}
+                      color="#00e68a"
+                      label={t('Оценка техники по сессиям')}
+                    />
                     {loopSummary.velocityTrend.some((v) => v > 0) && (
-                      <TrendChart values={loopSummary.velocityTrend} color="#38bdf8" label="MCV по сессиям, м/с" />
+                      <TrendChart values={loopSummary.velocityTrend} color="#38bdf8" label={t('MCV по сессиям, м/с')} />
                     )}
                   </div>
                 )}
                 {loopSummary.autoregulation && (
-                  <div style={{ ...SMALL, marginTop: 6 }}>{loopSummary.autoregulation.note}</div>
+                  <div style={{ ...SMALL, marginTop: 6 }}>
+                    {translateLabhubMessage(loopSummary.autoregulation.note, locale)}
+                  </div>
                 )}
                 <div style={{ ...SMALL, marginTop: 8, fontWeight: 700 }}>
-                  Фактический недельный тоннаж по пучкам (взвешенно по активации):
+                  {t('Фактический недельный тоннаж по пучкам (взвешенно по активации):')}
                 </div>
                 {Object.entries(loopSummary.weeklyBundleTonnageKg).length === 0 ? (
-                  <div style={SMALL}>Нет сохранённых сессий за 7 дней.</div>
+                  <div style={SMALL}>{t('Нет сохранённых сессий за 7 дней.')}</div>
                 ) : (
                   Object.entries(loopSummary.weeklyBundleTonnageKg)
                     .sort((a, b) => b[1] - a[1])
                     .slice(0, 8)
                     .map(([id, kg]) => (
                       <div key={id} style={{ ...ROW, justifyContent: 'space-between', fontSize: 11 }}>
-                        <span>{getBundleDef(id)?.nameRu ?? id}</span>
-                        <span>{kg} кг·повт</span>
+                        <span>{bundleDisplayName(locale, id, getBundleDef(id)?.nameRu ?? id)}</span>
+                        <span>
+                          {kg} {t('кг·повт')}
+                        </span>
                       </div>
                     ))
                 )}
@@ -2252,7 +2337,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                   <div style={{ marginTop: 8 }}>
                     {closedLoopSummaryLines(loopPreview).map((line, i) => (
                       <div key={i} style={SMALL}>
-                        {line}
+                        {translateLabhubMessage(line, locale)}
                       </div>
                     ))}
                     <div style={{ ...ROW, marginTop: 6 }}>
@@ -2262,7 +2347,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                         onClick={applyLoopAutoreg}
                         data-testid="biomech-loop-apply-autoreg"
                       >
-                        🔗 Применить VBT-авторегуляцию (RIR/объём) в планировщик
+                        {t('🔗 Применить VBT-авторегуляцию (RIR/объём) в планировщик')}
                       </button>
                       <button
                         type="button"
@@ -2270,12 +2355,12 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                         onClick={applyLoopVolume}
                         data-testid="biomech-loop-apply-volume"
                       >
-                        📊 Передать объём по пучкам (ББ-план)
+                        {t('📊 Передать объём по пучкам (ББ-план)')}
                       </button>
                     </div>
                     {loopMsg && (
                       <div style={{ ...SMALL, marginTop: 6 }} data-testid="biomech-loop-msg">
-                        {loopMsg}
+                        {translateLabhubMessage(loopMsg, locale)}
                       </div>
                     )}
                   </div>
@@ -2290,20 +2375,22 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                       setDiaryMsg('Золотой эталон снят.');
                     }}
                   >
-                    Снять золотой эталон
+                    {t('Снять золотой эталон')}
                   </button>
                 )}
               </>
             ) : (
-              <div style={SMALL}>Дневник пуст.</div>
+              <div style={SMALL}>{t('Дневник пуст.')}</div>
             )}
           </div>
 
           <div style={CARD}>
-            <div style={H}>Сессии биомеханики ({diaryEntries.length})</div>
+            <div style={H}>
+              {t('Сессии биомеханики')} ({diaryEntries.length})
+            </div>
             {diaryEntries.length === 0 && (
               <div style={SMALL}>
-                Проанализируйте видео подхода во вкладке «Моё видео» и нажмите «В дневник биомеханики».
+                {t('Проанализируйте видео подхода во вкладке «Моё видео» и нажмите «В дневник биомеханики».')}
               </div>
             )}
             {diaryEntries.map((e) => (
@@ -2313,8 +2400,9 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                   <div style={{ fontSize: 12, fontWeight: 700 }}>
-                    {e.exerciseName} · {new Date(e.createdAt).toLocaleDateString('ru-RU')} · {e.loadKg} кг
-                    {e.golden ? ' · ⭐ эталон' : ''}
+                    {e.exerciseName} · {new Date(e.createdAt).toLocaleDateString(locale === 'en' ? 'en-US' : 'ru-RU')} ·{' '}
+                    {e.loadKg} {u('кг')}
+                    {e.golden ? ` · ⭐ ${t('эталон')}` : ''}
                   </div>
                   <div
                     style={{
@@ -2327,8 +2415,8 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                   </div>
                 </div>
                 <div style={SMALL}>
-                  MCV {e.meanMcv} м/с · Velocity Loss {e.velocityLossPct}% · дрейф {e.barDriftMaxCm} см ·{' '}
-                  {e.verdict.cue}
+                  MCV {e.meanMcv} {u('м/с')} · Velocity Loss {e.velocityLossPct}% · {t('дрейф')} {e.barDriftMaxCm}{' '}
+                  {u('см')} · {translateCoachVerdict(e.verdict, locale).cue}
                 </div>
                 <div style={{ ...ROW, marginTop: 6 }}>
                   <button
@@ -2337,7 +2425,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     onClick={() => makeGolden(e.sessionId)}
                     data-testid={`biomech-golden-${e.sessionId}`}
                   >
-                    ⭐ Золотой эталон
+                    {t('⭐ Золотой эталон')}
                   </button>
                   <button
                     type="button"
@@ -2345,74 +2433,76 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     onClick={() => removeSession(e.sessionId)}
                     data-testid={`biomech-delete-${e.sessionId}`}
                   >
-                    Удалить
+                    {t('Удалить')}
                   </button>
                 </div>
               </div>
             ))}
-            {diaryMsg && <div style={{ ...SMALL, marginTop: 6 }}>{diaryMsg}</div>}
+            {diaryMsg && <div style={{ ...SMALL, marginTop: 6 }}>{translateLabhubMessage(diaryMsg, locale)}</div>}
           </div>
 
           {diaryEntries.length >= 2 && (
             <div style={CARD}>
-              <div style={H}>Сравнение «До / После» (DTW-совместимость)</div>
+              <div style={H}>{t('Сравнение «До / После» (DTW-совместимость)')}</div>
               <div style={{ ...ROW }}>
                 <button
                   type="button"
                   style={compareA ? BTN_ON : BTN}
                   onClick={() => setCompareA(diaryEntries[1]?.sessionId ?? '')}
                 >
-                  До: {diaryEntries[1]?.exerciseName}
+                  {t('До:')} {diaryEntries[1]?.exerciseName}
                 </button>
                 <button
                   type="button"
                   style={compareB ? BTN_ON : BTN}
                   onClick={() => setCompareB(diaryEntries[0]?.sessionId ?? '')}
                 >
-                  После: {diaryEntries[0]?.exerciseName}
+                  {t('После:')} {diaryEntries[0]?.exerciseName}
                 </button>
               </div>
               {comparison && (
                 <div style={{ ...SMALL, marginTop: 6 }}>
-                  Δ оценки {comparison.scoreDelta > 0 ? '+' : ''}
-                  {comparison.scoreDelta} · Δ скорости {comparison.velocityDeltaPct > 0 ? '+' : ''}
-                  {comparison.velocityDeltaPct}% · Δ дрейфа {comparison.driftDeltaCm > 0 ? '+' : ''}
-                  {comparison.driftDeltaCm} см · Δ веса {comparison.loadDeltaKg > 0 ? '+' : ''}
-                  {comparison.loadDeltaKg} кг. {comparison.note}
+                  {t('Δ оценки')} {comparison.scoreDelta > 0 ? '+' : ''}
+                  {comparison.scoreDelta} · {t('Δ скорости')} {comparison.velocityDeltaPct > 0 ? '+' : ''}
+                  {comparison.velocityDeltaPct}% · {t('Δ дрейфа')} {comparison.driftDeltaCm > 0 ? '+' : ''}
+                  {comparison.driftDeltaCm} {u('см')} · {t('Δ веса')} {comparison.loadDeltaKg > 0 ? '+' : ''}
+                  {comparison.loadDeltaKg} {u('кг')}. {translateLabhubMessage(comparison.note, locale)}
                 </div>
               )}
             </div>
           )}
 
           <div style={CARD}>
-            <div style={H}>Онлайн-слой (опционально) · BiomechanicsSyncManager</div>
+            <div style={H}>{t('Онлайн-слой (опционально) · BiomechanicsSyncManager')}</div>
             <div style={SMALL}>
-              Статус:{' '}
+              {t('Статус:')}{' '}
               {syncStatus
-                ? `${syncStatus.enabled ? 'вкл' : 'выкл'} · ${syncStatus.online ? 'сеть есть' : 'офлайн'} · ожидают ${syncStatus.pendingSessions}`
+                ? `${syncStatus.enabled ? t('вкл') : t('выкл')} · ${syncStatus.online ? t('сеть есть') : t('офлайн')} · ${t('ожидают')} ${syncStatus.pendingSessions}`
                 : '—'}
-              . Видео по умолчанию не выгружается; синхронизируются только JSON-метаданные (≤30 КБ/подход). OTA-конфиги
-              проверяются по SHA-256.
+              .{' '}
+              {t(
+                'Видео по умолчанию не выгружается; синхронизируются только JSON-метаданные (≤30 КБ/подход). OTA-конфиги проверяются по SHA-256.',
+              )}
             </div>
             <div style={{ ...ROW, marginTop: 8 }}>
               <button type="button" style={syncStatus?.enabled ? BTN_ON : BTN} onClick={toggleSyncEnabled}>
-                {syncStatus?.enabled ? 'Онлайн-слой: ВКЛ' : 'Онлайн-слой: ВЫКЛ'}
+                {syncStatus?.enabled ? t('Онлайн-слой: ВКЛ') : t('Онлайн-слой: ВЫКЛ')}
               </button>
               <button type="button" style={BTN} onClick={toggleVideoBackup}>
-                Видео-бэкап: {syncRef.current?.getSettings().videoBackupEnabled ? 'разрешён' : 'запрещён'}
+                {t('Видео-бэкап:')} {syncRef.current?.getSettings().videoBackupEnabled ? t('разрешён') : t('запрещён')}
               </button>
               <button type="button" style={BTN} onClick={runSync} data-testid="biomech-sync-run">
-                ⟳ Синхронизировать (если есть сеть)
+                {t('⟳ Синхронизировать (если есть сеть)')}
               </button>
               <button
                 type="button"
                 style={BTN}
                 onClick={() => shareBiomechFile('biomech_backup.json', exportBiomechBackup(), 'application/json')}
               >
-                Резервная копия JSON
+                {t('Резервная копия JSON')}
               </button>
             </div>
-            {syncMsg && <div style={{ ...SMALL, marginTop: 6 }}>{syncMsg}</div>}
+            {syncMsg && <div style={{ ...SMALL, marginTop: 6 }}>{translateLabhubMessage(syncMsg, locale)}</div>}
           </div>
         </>
       )}
@@ -2421,10 +2511,11 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
       {section === 'optimize' && (
         <>
           <div style={CARD}>
-            <div style={H}>«What-If» оптимизатор техники</div>
+            <div style={H}>{t('«What-If» оптимизатор техники')}</div>
             <div style={SMALL}>
-              Текущее: {exercise.name_ru} · вес {loadKg} кг · каблук {equipment.heelElevationCm ?? 0} см · постановка{' '}
-              {equipment.stanceWidth ?? 'SHOULDER_WIDTH'} · гриф {equipment.barPosition ?? 'HIGH_BAR'}
+              {t('Текущее:')} {exerciseDisplayName(locale, exercise)} · {t('вес')} {loadKg} {u('кг')} · {t('каблук')}{' '}
+              {equipment.heelElevationCm ?? 0} {u('см')} · {t('постановка')} {equipment.stanceWidth ?? 'SHOULDER_WIDTH'}{' '}
+              · {t('гриф')} {equipment.barPosition ?? 'HIGH_BAR'}
             </div>
             <div style={{ ...ROW, marginTop: 8 }}>
               {(
@@ -2437,7 +2528,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                 ] as Array<[WhatIfGoal, string]>
               ).map(([g, label]) => (
                 <button key={g} type="button" style={whatIfGoal === g ? BTN_ON : BTN} onClick={() => setWhatIfGoal(g)}>
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
@@ -2449,11 +2540,11 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                 disabled={whatIfBusy}
                 data-testid="biomech-whatif-run"
               >
-                {whatIfBusy ? 'Поиск по сетке…' : '🎯 Подобрать под мою цель'}
+                {whatIfBusy ? t('Поиск по сетке…') : t('🎯 Подобрать под мою цель')}
               </button>
               {whatIfResult && (
                 <button type="button" style={BTN} onClick={applyWhatIfBest} data-testid="biomech-whatif-apply">
-                  Применить и показать Ghost
+                  {t('Применить и показать Ghost')}
                 </button>
               )}
             </div>
@@ -2462,7 +2553,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                 style={{ ...SMALL, marginTop: 8, color: 'var(--text, #e2e8f0)' }}
                 data-testid="biomech-whatif-result"
               >
-                {whatIfMsg}
+                {translateWhatIfMessage(whatIfMsg, locale)}
               </div>
             )}
             {whatIfResult && (
@@ -2475,31 +2566,31 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                 }}
               >
                 <MetricBox
-                  label="Δ плечо L4–L5"
-                  value={`${whatIfResult.deltas.l4l5LeverDeltaCm > 0 ? '+' : ''}${whatIfResult.deltas.l4l5LeverDeltaCm} см (${whatIfResult.deltas.l4l5LeverPct}%)`}
+                  label={t('Δ плечо L4–L5')}
+                  value={`${whatIfResult.deltas.l4l5LeverDeltaCm > 0 ? '+' : ''}${whatIfResult.deltas.l4l5LeverDeltaCm} ${u('см')} (${whatIfResult.deltas.l4l5LeverPct}%)`}
                 />
                 <MetricBox
-                  label="Δ момент L4–L5"
-                  value={`${whatIfResult.deltas.l4l5MomentDeltaNm > 0 ? '+' : ''}${whatIfResult.deltas.l4l5MomentDeltaNm} Н·м (${whatIfResult.deltas.l4l5MomentPct}%)`}
+                  label={t('Δ момент L4–L5')}
+                  value={`${whatIfResult.deltas.l4l5MomentDeltaNm > 0 ? '+' : ''}${whatIfResult.deltas.l4l5MomentDeltaNm} ${u('Н·м')} (${whatIfResult.deltas.l4l5MomentPct}%)`}
                 />
                 <MetricBox
-                  label="Δ плечо колена"
-                  value={`${whatIfResult.deltas.kneeLeverDeltaCm > 0 ? '+' : ''}${whatIfResult.deltas.kneeLeverDeltaCm} см (${whatIfResult.deltas.kneeLeverPct}%)`}
+                  label={t('Δ плечо колена')}
+                  value={`${whatIfResult.deltas.kneeLeverDeltaCm > 0 ? '+' : ''}${whatIfResult.deltas.kneeLeverDeltaCm} ${u('см')} (${whatIfResult.deltas.kneeLeverPct}%)`}
                 />
                 <MetricBox
-                  label="Δ активация квадрицепса"
+                  label={t('Δ активация квадрицепса')}
                   value={`${whatIfResult.deltas.quadActivationDeltaPct > 0 ? '+' : ''}${whatIfResult.deltas.quadActivationDeltaPct}%`}
                 />
                 <MetricBox
-                  label="Δ активация ягодичных"
+                  label={t('Δ активация ягодичных')}
                   value={`${whatIfResult.deltas.gluteActivationDeltaPct > 0 ? '+' : ''}${whatIfResult.deltas.gluteActivationDeltaPct}%`}
                 />
                 <MetricBox
                   label="Δ PFJ"
-                  value={`${whatIfResult.deltas.pfjDeltaN > 0 ? '+' : ''}${whatIfResult.deltas.pfjDeltaN} Н`}
+                  value={`${whatIfResult.deltas.pfjDeltaN > 0 ? '+' : ''}${whatIfResult.deltas.pfjDeltaN} ${u('Н')}`}
                 />
                 <MetricBox
-                  label="Кандидатов/безопасных"
+                  label={t('Кандидатов/безопасных')}
                   value={`${whatIfResult.candidatesEvaluated} / ${whatIfResult.safeCandidates}`}
                 />
               </div>
@@ -2507,14 +2598,14 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
           </div>
 
           <div style={CARD}>
-            <div style={H}>Safe Zone / Rehab · Травмы и суставные ограничения</div>
+            <div style={H}>{t('Safe Zone / Rehab · Травмы и суставные ограничения')}</div>
             <div style={{ ...ROW }}>
               <button
                 type="button"
                 style={rehab.active ? BTN_ON : BTN}
                 onClick={() => saveRehab({ ...rehab, active: !rehab.active })}
               >
-                Режим Safe Zone: {rehab.active ? 'ВКЛ' : 'ВЫКЛ'}
+                {t('Режим Safe Zone:')} {rehab.active ? t('ВКЛ') : t('ВЫКЛ')}
               </button>
               {(
                 [
@@ -2532,7 +2623,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                   onClick={() => toggleRehabZone(z)}
                   data-testid={`biomech-rehab-${z}`}
                 >
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
@@ -2546,8 +2637,10 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
             >
               <div>
                 <div style={SLIDER_LABEL}>
-                  <span>Предел сдвига L4–L5 (Safe Zone)</span>
-                  <span>{rehab.maxShearForceRehabN ?? 1200} Н</span>
+                  <span>{t('Предел сдвига L4–L5 (Safe Zone)')}</span>
+                  <span>
+                    {rehab.maxShearForceRehabN ?? 1200} {u('Н')}
+                  </span>
                 </div>
                 <input
                   type="range"
@@ -2557,12 +2650,12 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                   value={rehab.maxShearForceRehabN ?? 1200}
                   onChange={(e) => saveRehab({ ...rehab, maxShearForceRehabN: Number(e.target.value) })}
                   style={{ width: '100%', minHeight: 44 }}
-                  aria-label="Предел сдвига Safe Zone"
+                  aria-label={t('Предел сдвига Safe Zone')}
                 />
               </div>
               <div>
                 <div style={SLIDER_LABEL}>
-                  <span>Предел сгибания колена</span>
+                  <span>{t('Предел сгибания колена')}</span>
                   <span>{rehab.maxKneeFlexionRehabDeg ?? 95}°</span>
                 </div>
                 <input
@@ -2573,24 +2666,24 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                   value={rehab.maxKneeFlexionRehabDeg ?? 95}
                   onChange={(e) => saveRehab({ ...rehab, maxKneeFlexionRehabDeg: Number(e.target.value) })}
                   style={{ width: '100%', minHeight: 44 }}
-                  aria-label="Предел сгибания колена"
+                  aria-label={t('Предел сгибания колена')}
                 />
               </div>
             </div>
             <div style={{ ...SMALL, marginTop: 6 }}>
-              Активные лимиты: сдвиг ≤ {safeLimits.maxShearForceRehabN} Н · компрессия ≤{' '}
-              {safeLimits.maxCompressionRehabN} Н · сгибание колена ≤ {safeLimits.maxKneeFlexionRehabDeg}° · PFJ ≤{' '}
-              {safeLimits.maxPfjRehabN} Н.
+              {t('Активные лимиты: сдвиг ≤')} {safeLimits.maxShearForceRehabN} {u('Н')} · {t('компрессия ≤')}{' '}
+              {safeLimits.maxCompressionRehabN} {u('Н')} · {t('сгибание колена ≤')} {safeLimits.maxKneeFlexionRehabDeg}°
+              · PFJ ≤ {safeLimits.maxPfjRehabN} {u('Н')}.
             </div>
             <div style={{ ...SMALL, marginTop: 6, color: safeEval.passed ? '#22c55e' : '#f59e0b' }}>
-              {safeEval.message}
+              {safeView.message}
             </div>
-            {safeEval.flags.slice(0, 6).map((f, i) => (
+            {safeView.flags.slice(0, 6).map((f, i) => (
               <div key={i} style={{ ...SMALL, color: '#f59e0b' }}>
                 • {f.message}
               </div>
             ))}
-            {safeEval.advice.map((a, i) => (
+            {safeView.advice.map((a, i) => (
               <div key={i} style={SMALL}>
                 ✓ {a}
               </div>
@@ -2603,10 +2696,15 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
       {section === 'match' && (
         <>
           <div style={CARD}>
-            <div style={H}>Biomechanical Matchmaker · подбор упражнений под анатомию и пучок</div>
+            <div style={H}>{t('Biomechanical Matchmaker · подбор упражнений под анатомию и пучок')}</div>
             <div style={{ ...SMALL, marginBottom: 6 }}>
-              Целевой пучок: <b>{getBundleDef(targetBundle)?.nameRu ?? targetBundle}</b> (
-              {getBundleDef(targetBundle)?.nameLatin})
+              {t('Целевой пучок:')}{' '}
+              <b>
+                {getBundleDef(targetBundle)
+                  ? bundleDisplayName(locale, targetBundle, getBundleDef(targetBundle)!.nameRu)
+                  : targetBundle}
+              </b>{' '}
+              ({getBundleDef(targetBundle)?.nameLatin})
             </div>
             <div style={{ maxHeight: 120, overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {MUSCLE_CATALOG.map((m) => (
@@ -2617,35 +2715,38 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                   style={targetBundle === m.id ? BTN_ON : BTN}
                   onClick={() => setTargetBundle(m.id)}
                 >
-                  {m.nameRu}
+                  {bundleDisplayName(locale, m.id, m.nameRu)}
                 </button>
               ))}
             </div>
-            {matchResults && (
+            {matchView && (
               <>
-                <div style={{ ...SMALL, marginTop: 8 }}>{matchResults.note}</div>
-                {matchResults.results.map((r, i) => (
+                <div style={{ ...SMALL, marginTop: 8 }}>{matchView.note}</div>
+                {matchView.results.map((r, i) => (
                   <div
                     key={r.exercise.id}
                     style={{ borderTop: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', padding: '8px 0' }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                       <div style={{ fontSize: 12, fontWeight: 700 }}>
-                        {i + 1}. {r.exercise.name_ru} {r.safe ? '✓' : '⚠'}
+                        {i + 1}. {exerciseDisplayName(locale, r.exercise)} {r.safe ? '✓' : '⚠'}
                       </div>
                       <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>{r.score}</div>
                     </div>
                     <div style={SMALL}>
-                      Пик активации {r.targetPeakActivationPct}% · SMH {r.smhIndex} · SFR {r.sfr} · сдвиг L4–L5{' '}
-                      {r.peakL4l5ShearN} Н · момент колена {r.peakKneeMomentNm} Н·м
+                      {t('Пик активации')} {r.targetPeakActivationPct}% · SMH {r.smhIndex} · SFR {r.sfr} ·{' '}
+                      {t('сдвиг L4–L5')} {r.peakL4l5ShearN} {u('Н')} · {t('момент колена')} {r.peakKneeMomentNm}{' '}
+                      {u('Н·м')}
                     </div>
                     <div style={SMALL}>
-                      Пресет:{' '}
+                      {t('Пресет:')}{' '}
                       {[
-                        r.preset.heelElevationCm != null ? `каблук ${r.preset.heelElevationCm} см` : null,
-                        r.preset.benchInclineDeg != null ? `скамья ${r.preset.benchInclineDeg}°` : null,
-                        r.preset.stanceWidth ? `постановка ${r.preset.stanceWidth}` : null,
-                        r.preset.gripWidthCm != null ? `хват ${r.preset.gripWidthCm} см` : null,
+                        r.preset.heelElevationCm != null
+                          ? `${t('каблук')} ${r.preset.heelElevationCm} ${u('см')}`
+                          : null,
+                        r.preset.benchInclineDeg != null ? `${t('скамья')} ${r.preset.benchInclineDeg}°` : null,
+                        r.preset.stanceWidth ? `${t('постановка')} ${r.preset.stanceWidth}` : null,
+                        r.preset.gripWidthCm != null ? `${t('хват')} ${r.preset.gripWidthCm} ${u('см')}` : null,
                         r.preset.machineSeatHint,
                       ]
                         .filter(Boolean)
@@ -2653,7 +2754,9 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                       . {r.preset.note}
                     </div>
                     {r.safetyFlags.length > 0 && (
-                      <div style={{ ...SMALL, color: '#f59e0b' }}>Ограничения: {r.safetyFlags.join('; ')}</div>
+                      <div style={{ ...SMALL, color: '#f59e0b' }}>
+                        {t('Ограничения:')} {r.safetyFlags.join('; ')}
+                      </div>
                     )}
                     <button
                       type="button"
@@ -2663,7 +2766,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                         selectTab('sim');
                       }}
                     >
-                      Открыть в симуляторе
+                      {t('Открыть в симуляторе')}
                     </button>
                   </div>
                 ))}
@@ -2672,14 +2775,15 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
           </div>
 
           <div style={CARD}>
-            <div style={H}>2-фото антропометрический скан · «Архетип атлета»</div>
+            <div style={H}>{t('2-фото антропометрический скан · «Архетип атлета»')}</div>
             <div style={SMALL}>
-              Загрузите фронтальное и сагиттальное фото в полный рост. MediaPipe Pose измеряет звенья локально (офлайн),
-              рассчитываются Femur/Torso, Tibia/Femur и Ape Index.
+              {t(
+                'Загрузите фронтальное и сагиттальное фото в полный рост. MediaPipe Pose измеряет звенья локально (офлайн), рассчитываются Femur/Torso, Tibia/Femur и Ape Index.',
+              )}
             </div>
             <div style={{ ...ROW, marginTop: 8 }}>
               <label style={{ ...BTN, display: 'inline-flex', alignItems: 'center' }}>
-                📷 Фронтальное фото
+                {t('📷 Фронтальное фото')}
                 <input
                   type="file"
                   accept="image/*"
@@ -2693,7 +2797,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                 />
               </label>
               <label style={{ ...BTN, display: 'inline-flex', alignItems: 'center' }}>
-                📷 Фото сбоку
+                {t('📷 Фото сбоку')}
                 <input
                   type="file"
                   accept="image/*"
@@ -2706,16 +2810,18 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                 />
               </label>
               <span style={SMALL}>
-                {frontLandmarks ? '✓ фронт' : '— фронт'} · {sideLandmarks ? '✓ сбоку' : '— сбоку'}
+                {frontLandmarks ? t('✓ фронт') : t('— фронт')} · {sideLandmarks ? t('✓ сбоку') : t('— сбоку')}
               </span>
             </div>
-            {archetypeMsg && <div style={{ ...SMALL, marginTop: 6 }}>{archetypeMsg}</div>}
-            {archetype && (
+            {archetypeMsg && (
+              <div style={{ ...SMALL, marginTop: 6 }}>{translateLabhubMessage(archetypeMsg, locale)}</div>
+            )}
+            {archetypeView && (
               <div style={{ marginTop: 8 }} data-testid="biomech-archetype-card">
                 <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>
-                  {archetype.titleRu}
+                  {archetypeView.titleRu}
                 </div>
-                <div style={SMALL}>{archetype.summary}</div>
+                <div style={SMALL}>{archetypeView.summary}</div>
                 <div
                   style={{
                     display: 'grid',
@@ -2724,15 +2830,16 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
                     marginTop: 6,
                   }}
                 >
-                  <MetricBox label="Femur / Torso" value={String(archetype.ratios.femurToTorso)} />
-                  <MetricBox label="Tibia / Femur" value={String(archetype.ratios.tibiaToFemur)} />
-                  <MetricBox label="Ape Index" value={String(archetype.ratios.apeIndex)} />
-                  <MetricBox label="Humerus / Torso" value={String(archetype.ratios.humerusToTorso)} />
+                  <MetricBox label="Femur / Torso" value={String(archetypeView.ratios.femurToTorso)} />
+                  <MetricBox label="Tibia / Femur" value={String(archetypeView.ratios.tibiaToFemur)} />
+                  <MetricBox label="Ape Index" value={String(archetypeView.ratios.apeIndex)} />
+                  <MetricBox label="Humerus / Torso" value={String(archetypeView.ratios.humerusToTorso)} />
                 </div>
                 <div style={{ ...SMALL, marginTop: 6 }}>
-                  Постановка: {archetype.recommendations.stanceWidth}. Хват: {archetype.recommendations.gripWidth}.
-                  Обувь: {archetype.recommendations.shoes}. Скамья: {archetype.recommendations.benchIncline}.
-                  ТА-упражнения: {archetype.recommendations.olympicVariations.join(', ')}.
+                  {t('Постановка:')} {archetypeView.recommendations.stanceWidth}. {t('Хват:')}{' '}
+                  {archetypeView.recommendations.gripWidth}. {t('Обувь:')} {archetypeView.recommendations.shoes}.{' '}
+                  {t('Скамья:')} {archetypeView.recommendations.benchIncline}. {t('ТА-упражнения:')}{' '}
+                  {archetypeView.recommendations.olympicVariations.join(', ')}.
                 </div>
               </div>
             )}
@@ -2745,7 +2852,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
         <React.Suspense
           fallback={
             <div style={SMALL} data-testid="biomech-arm-lazy-fallback">
-              Загрузка раздела «Армрестлинг»…
+              {t('Загрузка раздела «Армрестлинг»…')}
             </div>
           }
         >
@@ -2758,7 +2865,7 @@ export const BiomechanicsLabHub: React.FC<BiomechanicsLabHubProps> = ({
         <React.Suspense
           fallback={
             <div style={SMALL} data-testid="biomech-arm-lazy-fallback">
-              Загрузка раздела «Армлифтинг»…
+              {t('Загрузка раздела «Армлифтинг»…')}
             </div>
           }
         >

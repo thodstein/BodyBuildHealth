@@ -369,7 +369,7 @@ anchorTMs, exerciseSlug, result })` → сохранить в сессии (`edi
     (например, `elbows_tucked` → `elbowFlareDeg: -25`), неизвестный id не падает.
 11. **Σ `relativeSharePct` = 100.0 ± 0.1** на `feasible`-кадре; `muscles`/`topMuscles` отсортированы
     корректно; `errors.resolved`/`introduced` — непересекающиеся подмножества активных кодов.
-12. **UI:** `biomechanics-video-whatif.test.tsx` (9) + `biomechanics-video-studio.test.tsx` (6 табов) — переключатель What-If, drag-слайдер
+12. **UI:** `biomechanics-video-whatif.test.tsx` (9) + `biomechanics-video-whatif-en.test.tsx` (6; итерация 16) + `biomechanics-video-studio.test.tsx` (6 табов) — переключатель What-If, drag-слайдер
     меняет числа панели, Ghost/подсветка, сохранение/загрузка target cue, сброс, disabled-состояния,
     честное пустое состояние без позы (`feasible: false`).
 
@@ -393,6 +393,20 @@ anchorTMs, exerciseSlug, result })` → сохранить в сессии (`edi
   недостижимый гриф +30 см → кламп/невязка; clamp/JSON/phase; детерминизм/immutability/`feasible=false`;
   бенчмарк с флагом); `biomechanics-video-whatif.test.tsx` (9, +2: тумблер/счётчик/info/summary/note/reset;
   undo/redo/сохранение/экспорт).
+
+## EN-локализация UI (итерация 16)
+
+- `src/ui/screens/TrainingScreen_parts/biomechanics-video-whatif-en.ts` — EN-словарь/трансляторы панели:
+  `WHATIF_UI_EN` (72 ключа: охваты, 26 параметров, группы, быстрые суставы, подсказки, единицы,
+  11 пресетов label+description, `parameters.noteRu`), `WHATIF_MUSCLE_NAME_EN` (32 пучка), `WHATIF_GROUP_EN`
+  (15 групп), `WHATIF_ERROR_LABEL_EN` (9), `WHATIF_ERROR_THRESHOLD_EN` (8), `whatifSummaryEn`, `whatifNoteEn`,
+  `whatifParamsNoteEn`, `whatifMuscleNameEn`, `whatifGroupEn`, `whatifErrorLabelEn`, `whatifErrorThresholdEn`,
+  `whatifUiEn`; RU passthrough/fallback.
+- `BiomechanicsVideoWhatIfPanel.tsx` переводит все статические строки/подсказки через `whatifUiEn`/`whatif-en`,
+  пресеты/muscle rows/summary/note/error labels — через EN-трансляторы; `data-testid` прежние.
+- **Движок `video-whatif.ts` в итерации 16 не менялся**: RU-поля (`noteRu`, `summaryRu`, `labelRu`, `thresholdRu`,
+  `nameRu`) и JSON-экспорт `biomechanics.whatif.v1` остаются RU by design; неизвестные строки → RU-fallback.
+- Тесты: `biomechanics-video-whatif.test.tsx` (9) + `biomechanics-video-whatif-en.test.tsx` (6).
 
 ## Честные границы и частые ошибки
 

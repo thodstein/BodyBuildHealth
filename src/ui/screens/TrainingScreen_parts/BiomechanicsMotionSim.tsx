@@ -52,6 +52,7 @@ import { getProfile } from '../../../core/profile-manager';
 import { BiomechanicsFullBody3D, type FullBody3DLabel } from './BiomechanicsFullBody3D';
 import { BiomechanicsOpenAnatomy3D } from './BiomechanicsOpenAnatomy3D';
 import { biomechT, useBiomechT, type Locale } from './BiomechanicsI18n';
+import { formatMuscleSourceBlock } from './biomechanics-muscle-source';
 import './BiomechanicsMotionSim.css';
 
 interface RawSimPhase {
@@ -1374,6 +1375,12 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
     );
   }, [frame, declaredMuscles, selectedMuscleId]);
   const selectedMuscleKey = selectedMuscle ? String(selectedMuscle.bundleId) : '';
+  // Справочный блок реестра `muscle-source-registry` (PCSA/Fmax/Lopt с provenance): только отображение,
+  // в активации/скоринге не участвует. Рендерится на вкладке «Сводка» (карточка выбранного пучка).
+  const muscleSourceBlock = useMemo(
+    () => (selectedMuscleKey ? formatMuscleSourceBlock(selectedMuscleKey, locale) : null),
+    [selectedMuscleKey, locale],
+  );
 
   const shownPulls = useMemo(() => {
     if (!projection || !showPull) return [];
@@ -2641,6 +2648,42 @@ export const BiomechanicsMotionSim: React.FC<BiomechanicsMotionSimProps> = ({ an
                         </dd>
                       </div>
                     </dl>
+                    {activeTab === 'summary' && muscleSourceBlock && (
+                      <div
+                        data-testid="motion-muscle-source"
+                        data-source-status={muscleSourceBlock.kind}
+                        style={{ marginTop: 10 }}
+                      >
+                        <div className="bm-card-kicker">{muscleSourceBlock.title}</div>
+                        {muscleSourceBlock.rows.length > 0 && (
+                          <dl className="bm-kv" style={{ marginTop: 4 }}>
+                            {muscleSourceBlock.rows.map((row, i) => (
+                              <div
+                                key={`${row.metric}-${i}`}
+                                data-testid="motion-muscle-source-row"
+                                data-metric={row.metric}
+                              >
+                                <dt>{`${row.metricLabel}: `}</dt>
+                                <dd>
+                                  {row.valueText} · {row.sourceText}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        )}
+                        {muscleSourceBlock.notFoundText && (
+                          <div className="bm-hint" data-testid="motion-muscle-source-empty">
+                            {muscleSourceBlock.notFoundText}
+                          </div>
+                        )}
+                        <div className="bm-hint" data-testid="motion-muscle-source-coverage">
+                          {muscleSourceBlock.coverageLine}
+                        </div>
+                        <div className="bm-hint" data-testid="motion-muscle-source-disclaimer">
+                          {muscleSourceBlock.disclaimer}
+                        </div>
+                      </div>
+                    )}
                     <div className="bm-pull-callout">{L('PULL · тянет origin ← insertion · толкающих мышц нет')}</div>
                     {selectedMuscle.note && <p className="bm-note">{selectedMuscle.note}</p>}
                   </div>

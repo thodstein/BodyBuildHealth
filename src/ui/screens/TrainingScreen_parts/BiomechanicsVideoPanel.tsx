@@ -61,7 +61,14 @@ import { planCompetitionAttempts } from '../../../engines/biomechanics/vbt';
 import { Biomechanics3DView } from './Biomechanics3DView';
 import { BiomechanicsVideoStage } from './BiomechanicsVideoStage';
 import { BiomechanicsVideoWhatIfPanel, type WhatIfEditNumericKey } from './BiomechanicsVideoWhatIfPanel';
-import { useBiomechT } from './BiomechanicsI18n';
+import { useBiomechT, type Locale } from './BiomechanicsI18n';
+// Общие EN-трансляторы движковых сообщений scoring.ts / safe-zone.ts (RU passthrough).
+import {
+  translateCoachVerdict,
+  translateDefectCue,
+  translateDefectMessage,
+  translateSafeZone,
+} from './biomechanics-labhub-en';
 import {
   applyWhatIfPreset,
   buildWhatIfTargetCueJson,
@@ -195,6 +202,81 @@ const FULL_BODY_ROWS: Array<{ key: keyof CvFullBodyMetrics; label: string }> = [
 /** Градусы с 1 знаком после запятой; null/нечисло → честное «н/д» (без выдуманных нулей). */
 function fullBodyDegText(v: number | null | undefined): string {
   return typeof v === 'number' && Number.isFinite(v) ? `${v.toFixed(1)}°` : 'н/д';
+}
+
+/** EN для `result.calibration.note` (простые шаблоны cv-bar-tracker.ts; неизвестное → RU-fallback). */
+export function videoCalibrationNoteEn(locale: Locale, note: string): string {
+  if (locale !== 'en') return note;
+  let m = /^Диск ([\d.]+) мм = ([\d.]+) см \/ ([\d.]+) px$/.exec(note);
+  if (m) return `Disc ${m[1]} mm = ${m[2]} cm / ${m[3]} px`;
+  m = /^Рост ([\d.]+) см \/ (\d+) px$/.exec(note);
+  if (m) return `Height ${m[1]} cm / ${m[2]} px`;
+  m = /^([\d.]+) см \/ ([\d.]+) px$/.exec(note);
+  if (m) return `${m[1]} cm / ${m[2]} px`;
+  if (note === 'Масштаб оценён по высоте кадра и росту (нет разметки)') {
+    return 'Scale estimated from frame height and body height (no markers)';
+  }
+  if (note === 'Нет калибровки: задайте диск, рост или отрезок') {
+    return 'No calibration: set a disc, height or segment';
+  }
+  if (note === 'Диаметр диска не измерен') return 'Disc diameter not measured';
+  if (note === 'Нет роста/высоты силуэта') return 'No height / silhouette height';
+  if (note === 'Не задан отрезок') return 'No segment set';
+  return note;
+}
+
+/** EN для `result.occlusion.message` (простые шаблоны cv-pipeline.ts; неизвестное → RU-fallback). */
+export function videoOcclusionMessageEn(locale: Locale, message: string): string {
+  if (locale !== 'en') return message;
+  if (message === 'Окклюзий ключевых суставов не обнаружено.') {
+    return 'No key-joint occlusions detected.';
+  }
+  let m =
+    /^Критическая потеря узлов: visibility < 0\.5 на (\d+)% кадров\. Данные не штрафуются; переснимите ракурс\/свет\.$/.exec(
+      message,
+    );
+  if (m) {
+    return `Critical joint loss: visibility < 0.5 on ${m[1]}% of frames. Data is not penalized; re-shoot the angle/lighting.`;
+  }
+  m = /^Окклюзия суставов на (\d+) кадрах — координаты восстановлены сплайном без ложных штрафов\.$/.exec(message);
+  if (m) return `Joint occlusion on ${m[1]} frames — coordinates reconstructed by spline without false penalties.`;
+  return message;
+}
+
+/** EN для `liveGuard.reason` (простые шаблоны live.ts; неизвестное → RU-fallback). */
+export function videoGuardReasonEn(locale: Locale, reason: string): string {
+  if (locale !== 'en') return reason;
+  const lowSuffix = ' Низкий заряд (<15%): частота ограничена 20 FPS.';
+  let base = reason;
+  let lowBattery = false;
+  if (base.endsWith(lowSuffix)) {
+    base = base.slice(0, -lowSuffix.length);
+    lowBattery = true;
+  }
+  let en: string | null = null;
+  if (base === 'Норма: инференс 30 FPS, полный live-конвейер.') {
+    en = 'Normal: 30 FPS inference, full live pipeline.';
+  } else {
+    let m = /^Тепловой троттлинг \((.+)\): инференс снижен 30 → 20 FPS, интерполяция по PTS сохранена\.$/.exec(base);
+    if (m) {
+      en = `Thermal throttling (${m[1]}): inference reduced 30 → 20 FPS, PTS interpolation preserved.`;
+    } else {
+      m = /^Критический нагрев \((.+)\): инференс ограничен 15 FPS, 3D-сцена отключена\.$/.exec(base);
+      if (m) en = `Critical heat (${m[1]}): inference limited to 15 FPS, 3D scene disabled.`;
+    }
+  }
+  if (en === null) return reason;
+  return lowBattery ? `${en} Low battery (<15%): rate limited to 20 FPS.` : en;
+}
+
+/** EN для `analyzeDualProjection().summary` (простой шаблон live.ts; неизвестное → RU-fallback). */
+export function videoDualSummaryEn(locale: Locale, summary: string): string {
+  if (locale !== 'en') return summary;
+  const m = /^360° отчёт Side\+Front: оценка ([\d.]+)\/100 \(бок ([\d.]+) · фронт ([\d.]+)\), дефектов: (\d+)\.$/.exec(
+    summary,
+  );
+  if (!m) return summary;
+  return `360° Side+Front report: score ${m[1]}/100 (side ${m[2]} · front ${m[3]}), defects: ${m[4]}.`;
 }
 
 function liftForSlug(slug: string): Lift {
@@ -671,7 +753,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         setDualSummary(null);
         const worldCount = frames.filter((f) => f.worldLandmarks && f.worldLandmarks.length >= 33).length;
         if (res.warnings.length) setStatusMsg(`${sourceLabel}: ${res.warnings[0]}`);
-        else if (res.occlusion.occludedFrames > 0) setStatusMsg(`${sourceLabel}: ${res.occlusion.message}`);
+        else if (res.occlusion.occludedFrames > 0)
+          setStatusMsg(`${sourceLabel}: ${videoOcclusionMessageEn(locale, res.occlusion.message)}`);
         else
           setStatusMsg(
             `${sourceLabel}: ${L(
@@ -687,7 +770,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         setStatusMsg(L(`Ошибка CV-анализа: ${msg}`, `CV analysis error: ${msg}`));
       }
     },
-    [L, loadKg, makeAnalysisOptions],
+    [L, loadKg, locale, makeAnalysisOptions],
   );
 
   const runFileAnalysis = useCallback(async () => {
@@ -857,7 +940,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       setFrontResult(front);
       const dual = analyzeDualProjection(result, front);
       setDualSummary(dual);
-      setDualMsg(dual.summary);
+      setDualMsg(videoDualSummaryEn(locale, dual.summary));
     } catch (e) {
       if (!ctrl.signal.aborted) {
         const msg = e instanceof Error ? e.message : String(e);
@@ -870,7 +953,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         setProgress(ctrl.signal.aborted ? 0 : 100);
       }
     }
-  }, [L, anthropometry.heightCm, exercise, frontUrl, loadKg, makeAnalysisOptions, result]);
+  }, [L, anthropometry.heightCm, exercise, frontUrl, loadKg, locale, makeAnalysisOptions, result]);
 
   const runDemo = useCallback(
     (variant: 'ideal' | 'butt_wink' | 'frontal' | 'bench_pause' | 'bench_bounce') => {
@@ -2187,7 +2270,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
       if (!result) return;
       const idx = d.phasePct != null ? result.frames.findIndex((f) => f.phasePct >= (d.phasePct as number)) : -1;
       setFrameIdx(idx >= 0 ? idx : 0);
-      setStatusMsg(`${d.message} → ${d.cue}`);
+      setStatusMsg(`${translateDefectMessage(d.message, locale)} → ${translateDefectCue(d.cue, locale)}`);
       const v = videoRef.current;
       if (v && d.timestampMs != null && result.frames.length > 0) {
         try {
@@ -2200,7 +2283,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
         }
       }
     },
-    [result],
+    [locale, result],
   );
 
   const selectNextRep = useCallback(() => {
@@ -2483,9 +2566,15 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                   <div className="bv-verdict-head">
                     <div className="bv-verdict-main">
                       <div className="bv-kicker">{L('Вердикт тренера')}</div>
-                      <div className="bv-verdict-line bv-verdict-line--plus">✓ {result.verdict.plus}</div>
-                      <div className="bv-verdict-line bv-verdict-line--loss">! {result.verdict.loss}</div>
-                      <div className="bv-verdict-line bv-verdict-line--cue">→ {result.verdict.cue}</div>
+                      <div className="bv-verdict-line bv-verdict-line--plus">
+                        ✓ {translateCoachVerdict(result.verdict, locale).plus}
+                      </div>
+                      <div className="bv-verdict-line bv-verdict-line--loss">
+                        ! {translateCoachVerdict(result.verdict, locale).loss}
+                      </div>
+                      <div className="bv-verdict-line bv-verdict-line--cue">
+                        → {translateCoachVerdict(result.verdict, locale).cue}
+                      </div>
                     </div>
                     <div className="bv-score-xl" data-testid="biomech-video-score">
                       <div className={`bv-score-xl-num ${scoreClass(result.score.total)}`}>
@@ -2512,7 +2601,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                     </div>
                     <div className="bv-meta">
                       <span>{L('Калибровка')}</span>
-                      <b>{result.calibration.note}</b>
+                      <b>{videoCalibrationNoteEn(locale, result.calibration.note)}</b>
                     </div>
                     <div className="bv-meta">
                       <span>PTS/VFR</span>
@@ -2562,13 +2651,17 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                       data-testid="biomech-video-safezone"
                       className={`bv-safezone ${result.safeZone.passed ? 'bv-safezone--ok' : 'bv-safezone--warn'}`}
                     >
-                      <div>{result.safeZone.message}</div>
-                      {result.safeZone.flags.slice(0, 3).map((fl, i) => (
-                        <div key={`sf${i}`}>⚠ {fl.message}</div>
-                      ))}
-                      {result.safeZone.advice.slice(0, 2).map((a, i) => (
-                        <div key={`sa${i}`}>→ {a}</div>
-                      ))}
+                      <div>{translateSafeZone(result.safeZone, locale).message}</div>
+                      {translateSafeZone(result.safeZone, locale)
+                        .flags.slice(0, 3)
+                        .map((fl, i) => (
+                          <div key={`sf${i}`}>⚠ {fl.message}</div>
+                        ))}
+                      {translateSafeZone(result.safeZone, locale)
+                        .advice.slice(0, 2)
+                        .map((a, i) => (
+                          <div key={`sa${i}`}>→ {a}</div>
+                        ))}
                     </div>
                   )}
 
@@ -2616,8 +2709,8 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                           <span className="bv-defect-code">{d.code}</span>
                           <span className="bv-defect-sev">{d.severity === 'danger' ? 'danger' : 'warning'}</span>
                         </span>
-                        <span className="bv-defect-msg">{d.message}</span>
-                        <span className="bv-defect-cue">→ {d.cue}</span>
+                        <span className="bv-defect-msg">{translateDefectMessage(d.message, locale)}</span>
+                        <span className="bv-defect-cue">→ {translateDefectCue(d.cue, locale)}</span>
                         <span className="bv-defect-meta">
                           {d.phasePct != null
                             ? L(`фаза ${Math.round(d.phasePct)}%`, `phase ${Math.round(d.phasePct)}%`)
@@ -2703,18 +2796,22 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
                     </div>
                     <div className="bv-sub">{L('Активация пучков (кадр):')}</div>
                     <div className="bv-act-list">
-                      {topBundles.map(([id, a]) => (
-                        <div key={id} className="bv-act-row">
-                          <span className="bv-act-name">{getBundleDef(id)?.nameRu ?? id}</span>
-                          <div className="bv-bar">
-                            <span
-                              className="bv-bar-fill"
-                              style={{ width: `${Math.round(a * 100)}%`, background: activationColor(a) }}
-                            />
+                      {topBundles.map(([id, a]) => {
+                        const def = getBundleDef(id);
+                        const bundleName = locale === 'en' ? def?.nameLatin || def?.nameRu || id : (def?.nameRu ?? id);
+                        return (
+                          <div key={id} className="bv-act-row">
+                            <span className="bv-act-name">{bundleName}</span>
+                            <div className="bv-bar">
+                              <span
+                                className="bv-bar-fill"
+                                style={{ width: `${Math.round(a * 100)}%`, background: activationColor(a) }}
+                              />
+                            </div>
+                            <span className="bv-act-pct">{Math.round(a * 100)}%</span>
                           </div>
-                          <span className="bv-act-pct">{Math.round(a * 100)}%</span>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -3295,7 +3392,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
           )}
           {dualSummary && (
             <div className="bv-dual-summary" data-testid="biomech-dual-summary">
-              <div className="bv-dual-summary-title">{dualSummary.summary}</div>
+              <div className="bv-dual-summary-title">{videoDualSummaryEn(locale, dualSummary.summary)}</div>
               <div className="bv-dual-validity">
                 {[
                   ['Butt Wink', dualSummary.validity.buttWink],
@@ -3343,7 +3440,7 @@ export const BiomechanicsVideoPanel: React.FC<BiomechanicsVideoPanelProps> = ({
               {liveGuard
                 ? L(
                     `Guard: ${liveGuard.inferenceFps} FPS · 3D ${liveGuard.render3dActive ? 'вкл' : 'пауза'} · ${liveGuard.reason}`,
-                    `Guard: ${liveGuard.inferenceFps} FPS · 3D ${liveGuard.render3dActive ? 'on' : 'paused'} · ${liveGuard.reason}`,
+                    `Guard: ${liveGuard.inferenceFps} FPS · 3D ${liveGuard.render3dActive ? 'on' : 'paused'} · ${videoGuardReasonEn(locale, liveGuard.reason)}`,
                   )
                 : L('Guard: ожидание сессии')}
             </span>

@@ -148,7 +148,7 @@ description: 'Медицинские границы модуля биомеха�
 - `biomechanics-engine` — инварианты `safe-zone.ts`/`scoring.ts`; `biomechanics-scoring-rehab` —
   веса/дефекты/What-If; `biomechanics-cv-video` — CV-эвристики и их границы.
 
-- **ROM-справочник (итерация 15):** `rom-reference.ts` — 33/65 DOF из открытых источников, только ориентир («не норматив, не диагноз, не порог скоринга»), дисклеймеры RU/EN, в скоринг/Safe Zone не подключён.
+- **ROM-справочник (итерации 15–16):** `rom-reference.ts` — 35/65 DOF из открытых источников (22 сустава, 66 направлений, 20 источников: `yamada2025` L4–L5 2 направления, `tani2023` КПС; 30 DOF без проверенных данных), только ориентир («не норматив, не диагноз, не порог скоринга»), дисклеймеры RU/EN, в скоринг/Safe Zone не подключён. σ в `anthropometry.ts` (`MUSCLE_SPECIFIC_TENSION_N_PER_CM2 = 30`) не менялось — только provenance-комментарий: Erskine 2009 30±5 Н/см², разброс по литературе 15–61 Н/см²; реестр PCSA к активации не подключён.
 - **Полное тело (итерация 13):** `evaluateFullBodySafeZone` оценивает только суставы с существующими лимитами
   (колено/голеностоп/L4–L5/PFJ при наличии сил); остальные id каталога — `unassessedJoints` (порогов нет, не PASS), `noteRu`
   «Скрининг, не диагноз»; CV-метрики полного тела (`computeCvFullBodyMetrics`) — описательные, без порогов и вердикта.
@@ -157,7 +157,7 @@ description: 'Медицинские границы модуля биомеха�
 
 ```bash
 npm run type-check
-npm run test:biomechanics      # 28 файлов / 547 тестов; engine.test.ts, review-fixes.test.ts, biomechanics-lab-hub.test.tsx, biomechanics-poses-panel.test.tsx (50), rom-reference.test.ts (20)
+npm run test:biomechanics      # 32 файла / 606 тестов; engine.test.ts, review-fixes.test.ts, biomechanics-lab-hub.test.tsx, biomechanics-poses-panel.test.tsx (50), rom-reference.test.ts (22)
 npm run verify:biomechanics
 npm run verify:apk-design      # при UI/APK-правках
 npx prettier --check <изменённые файлы>

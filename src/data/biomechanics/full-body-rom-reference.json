@@ -213,6 +213,30 @@
       "sample": "n=4 healthy females",
       "mode": "UNSPECIFIED",
       "note": "MRI kinematics; rotation around the calcaneal axis."
+    },
+    "yamada2025": {
+      "authors": "Yamada T., Nakashima H., Machino M., Matsuyama Y., Kato F., Yukawa Y.",
+      "year": 2025,
+      "title": "Difference of Disk Degeneration and Segmental Range of Motion due to Lumbar Disk Level among Age and Gender: 639 Asymptomatic Volunteer Data",
+      "journal": "Spine Surg Relat Res 9(1):87–92",
+      "doi": "10.22603/ssrr.2024-0087",
+      "pmid": "39935984",
+      "pmcid": "PMC11808234",
+      "sample": "639 asymptomatic Japanese volunteers aged 20–79 y; recumbent flexion-extension radiographs + MRI (Pfirrmann grading)",
+      "mode": "UNSPECIFIED",
+      "note": "Table 2 (p.91): L4/5 segmental ROM by Pfirrmann grade, mean±SD; recumbent position."
+    },
+    "tani2023": {
+      "authors": "Tani T., Takao M., Soufi M., Otake Y., Fukuda N., Hamada H., Uemura K., Sato Y., Sugano N.",
+      "year": 2023,
+      "title": "Rotational-motion measurement of the sacroiliac joint using upright MRI scanning and intensity-based registration: is there a sex difference?",
+      "journal": "Int J Comput Assist Radiol Surg 18(1):79–84",
+      "doi": "10.1007/s11548-022-02806-w",
+      "pmid": "36565369",
+      "pmcid": "PMC9883344",
+      "sample": "19 healthy young volunteers (10 M / 9 F, mean age 23.9 y)",
+      "mode": "UNSPECIFIED",
+      "note": "Abstract: SIJ sagittal rotation supine→standing (upright MRI, intensity-based registration; residual error <0.2°); load-response surrogate, not voluntary ROM; negative sign = posterior rotation of ilium relative to sacrum."
     }
   },
   "references": [
@@ -802,6 +826,68 @@
           "sourceId": "nakanishi2024",
           "noteRu": "L4–L5; боковое сгибание туловища лёжа на спине (рентгенография), mean±SD.",
           "noteEn": "L4–L5; supine trunk lateral bending (radiographs), mean±SD."
+        }
+      ]
+    },
+    {
+      "jointId": "LUMBAR_L4_L5",
+      "dofId": "flexion_extension",
+      "sourceIds": ["yamada2025"],
+      "noteRu": "Yamada 2025: сегментарная сгибательно-разгибательная ROM L4–L5 (flexion-extension рентгенография в положении лёжа; 639 бессимптомных добровольцев 20–79 лет); Table 2 по Pfirrmann grade: grade 1 — 12.9±4.1° (муж.) / 14.7±5.1° (жен.), grade 5 — 8.6±3.7° / 8.9±4.1°. Не норматив; положение лёжа (не стоя), снижается при дегенерации диска.",
+      "noteEn": "Yamada 2025: L4–L5 segmental flexion-extension ROM (recumbent flexion-extension radiographs; 639 asymptomatic volunteers aged 20–79 y); Table 2 by Pfirrmann grade: grade 1 — 12.9±4.1° (male) / 14.7±5.1° (female), grade 5 — 8.6±3.7° / 8.9±4.1°. Not a norm; recumbent position (not standing), decreases with disk degeneration.",
+      "directions": [
+        {
+          "id": "flex_ext_male_grade1_yamada",
+          "labelRu": "Сгибание-разгибание (муж., Pfirrmann 1)",
+          "labelEn": "Flexion-extension (male, Pfirrmann 1)",
+          "valueDeg": 12.9,
+          "sdDeg": 4.1,
+          "mode": "UNSPECIFIED",
+          "sourceId": "yamada2025",
+          "noteRu": "Table 2, L4/5: grade 1 12.9±4.1; grade 2 13±4.9; grade 3 13.2±4.6; grade 4 10.5±4.2; grade 5 8.6±3.7. Рентгенография в положении лёжа (recumbent).",
+          "noteEn": "Table 2, L4/5: grade 1 12.9±4.1; grade 2 13±4.9; grade 3 13.2±4.6; grade 4 10.5±4.2; grade 5 8.6±3.7. Recumbent radiographs."
+        },
+        {
+          "id": "flex_ext_female_grade1_yamada",
+          "labelRu": "Сгибание-разгибание (жен., Pfirrmann 1)",
+          "labelEn": "Flexion-extension (female, Pfirrmann 1)",
+          "valueDeg": 14.7,
+          "sdDeg": 5.1,
+          "mode": "UNSPECIFIED",
+          "sourceId": "yamada2025",
+          "noteRu": "Table 2, L4/5: grade 1 14.7±5.1; grade 2 14.8±4.8; grade 3 12.8±5.5; grade 4 13.3±7.0; grade 5 8.9±4.1. Рентгенография в положении лёжа (recumbent).",
+          "noteEn": "Table 2, L4/5: grade 1 14.7±5.1; grade 2 14.8±4.8; grade 3 12.8±5.5; grade 4 13.3±7.0; grade 5 8.9±4.1. Recumbent radiographs."
+        }
+      ]
+    },
+    {
+      "jointId": "SACROILIAC",
+      "dofId": "nutation_counternutation",
+      "sourceIds": ["tani2023"],
+      "noteRu": "Tani 2023: сагиттальная ротация КПС при переходе лёжа→стоя (upright MRI, n=19 здоровых, средний возраст 23.9 года): муж. −0.9±0.7°, жен. −1.7±0.8° (отрицательный знак — задняя ротация подвздошной кости относительно крестца). Это нагрузочный ответ (суррогат нутации/контрнутации), а не произвольная ROM; значения приведены по модулю.",
+      "noteEn": "Tani 2023: SIJ sagittal rotation from supine to standing (upright MRI, n=19 healthy, mean age 23.9 y): male −0.9±0.7°, female −1.7±0.8° (negative = posterior rotation of the ilium relative to the sacrum). Load-response surrogate for nutation/counternutation, not voluntary ROM; magnitudes shown here.",
+      "directions": [
+        {
+          "id": "sagittal_rotation_male_tani",
+          "labelRu": "Задняя ротация при нагрузке стоя (муж., по модулю)",
+          "labelEn": "Posterior rotation under standing load (male, magnitude)",
+          "valueDeg": 0.9,
+          "sdDeg": 0.7,
+          "mode": "UNSPECIFIED",
+          "sourceId": "tani2023",
+          "noteRu": "Лёжа→стоя, сагиттальная ротация подвздошной кости относительно крестца: −0.9±0.7° (mean±SD); инструментально (upright MRI), не норматив.",
+          "noteEn": "Supine→standing sagittal rotation of the ilium relative to the sacrum: −0.9±0.7° (mean±SD); instrumental (upright MRI), not a norm."
+        },
+        {
+          "id": "sagittal_rotation_female_tani",
+          "labelRu": "Задняя ротация при нагрузке стоя (жен., по модулю)",
+          "labelEn": "Posterior rotation under standing load (female, magnitude)",
+          "valueDeg": 1.7,
+          "sdDeg": 0.8,
+          "mode": "UNSPECIFIED",
+          "sourceId": "tani2023",
+          "noteRu": "Лёжа→стоя, сагиттальная ротация подвздошной кости относительно крестца: −1.7±0.8° (mean±SD); половой диморфизм p=0.04; инструментально (upright MRI), не норматив.",
+          "noteEn": "Supine→standing sagittal rotation of the ilium relative to the sacrum: −1.7±0.8° (mean±SD); sex difference p=0.04; instrumental (upright MRI), not a norm."
         }
       ]
     },

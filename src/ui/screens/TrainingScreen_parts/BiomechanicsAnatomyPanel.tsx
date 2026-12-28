@@ -22,6 +22,19 @@
  */
 import React, { useMemo, useState } from 'react';
 import rawMuscles from '../../../data/biomechanics/full-body-muscles.json';
+import rawStraightPunchSpec from '../../../data/biomechanics/motion-sim/straight-punch.spec.json';
+import rawStepUpSpec from '../../../data/biomechanics/motion-sim/step-up.spec.json';
+import rawBarbellBackSquatSpec from '../../../data/biomechanics/motion-sim/barbell-back-squat.spec.json';
+import rawBarbellBenchPressSpec from '../../../data/biomechanics/motion-sim/barbell-bench-press.spec.json';
+import rawBarbellDeadliftSpec from '../../../data/biomechanics/motion-sim/barbell-deadlift.spec.json';
+import { normalizeAnthropometry } from '../../../engines/biomechanics/anthropometry';
+import {
+  HMR_RETARGET_NOTE_EN,
+  HMR_RETARGET_NOTE_RU,
+  retargetHmrForMotionSpec,
+} from '../../../engines/biomechanics/hmr-retarget';
+import type { FullBodyMotionSpec } from '../../../engines/biomechanics/full-body';
+import type { Anthropometry } from '../../../engines/biomechanics/types';
 import {
   ANATOMY_MUSCLE_KEYS,
   OPEN_ANATOMY_ATTRIBUTION_RU,
@@ -70,6 +83,8 @@ export interface BiomechanicsAnatomyPanelProps {
   active?: boolean;
   initialSex?: AnatomySex;
   className?: string;
+  /** Антропометрия профиля для ретаргета «Поза по движению» (по умолчанию — normalizeAnthropometry(null)). */
+  anthropometry?: Partial<Anthropometry> | null;
 }
 
 type AnatomyMode = 'hq' | 'live';
@@ -202,6 +217,32 @@ const LIVE_CLIP_LABELS: Readonly<Record<string, { ru: string; en: string }>> = {
   squat: { ru: 'Приседания', en: 'Squat' },
 };
 
+interface LivePoseSpecEntry {
+  slug: string;
+  titleRu: string;
+  titleEn: string;
+  spec: FullBodyMotionSpec;
+}
+
+/** Запись библиотеки FULL_BODY-спек для «Позы по движению» (slug/title из JSON, fallback — стабильный slug). */
+function buildLivePoseSpecEntry(raw: unknown, fallbackSlug: string): LivePoseSpecEntry {
+  const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const slug = typeof obj.slug === 'string' && obj.slug.trim() ? obj.slug.trim() : fallbackSlug;
+  const titleRu = typeof obj.titleRu === 'string' && obj.titleRu.trim() ? obj.titleRu : slug;
+  const titleEn = typeof obj.titleEn === 'string' && obj.titleEn.trim() ? obj.titleEn : titleRu;
+  return { slug, titleRu, titleEn, spec: obj as unknown as FullBodyMotionSpec };
+}
+
+/** 5 FULL_BODY-спек (как в Motion Studio): прямой удар, зашагивание, присед, жим лёжа, становая тяга. */
+const LIVE_POSE_SPECS: readonly LivePoseSpecEntry[] = [
+  buildLivePoseSpecEntry(rawStraightPunchSpec, 'straight_punch_right'),
+  buildLivePoseSpecEntry(rawStepUpSpec, 'step_up_right'),
+  buildLivePoseSpecEntry(rawBarbellBackSquatSpec, 'barbell_back_squat_high_bar'),
+  buildLivePoseSpecEntry(rawBarbellBenchPressSpec, 'barbell_bench_press_flat'),
+  buildLivePoseSpecEntry(rawBarbellDeadliftSpec, 'barbell_deadlift_conventional'),
+];
+const DEFAULT_LIVE_POSE_SPEC_SLUG = LIVE_POSE_SPECS[0]?.slug ?? 'straight_punch_right';
+
 /** Пучки движка по groupId (порядок full-body-muscles.json) — для карточки live-режима. */
 const BUNDLES_BY_GROUP: Readonly<Record<string, readonly string[]>> = (() => {
   const out: Record<string, string[]> = {};
@@ -316,6 +357,11 @@ export const BiomechanicsAnatomyPanel: React.FC<BiomechanicsAnatomyPanelProps> =
   const [liveTimePct, setLiveTimePct] = useState(0);
   const [liveReady, setLiveReady] = useState<LiveAnatomyReadyInfo | null>(null);
   const [liveUnavailable, setLiveUnavailable] = useState<string | null>(null);
+  // «Поза по движению»: ретаргет FULL_BODY-спеки на живой риг HMR (приоритетнее клипа/rest).
+  const [poseOn, setPoseOn] = useState(false);
+  const [poseSpecSlug, setPoseSpecSlug] = useState<string>(DEFAULT_LIVE_POSE_SPEC_SLUG);
+  const [posePhase, setPosePhase] = useState(0);
+  const [specMenuOpen, setSpecMenuOpen] = useState(false);
 
   // ── Общие камера/ракурс ──
   const [view, setView] = useState<OpenAnatomyView>('oblique');
@@ -340,6 +386,20 @@ export const BiomechanicsAnatomyPanel: React.FC<BiomechanicsAnatomyPanelProps> =
     [liveGroupId],
   );
   const livePickBundles = useMemo(() => (livePick ? bundleIdsForCell(livePick.cell) : []), [livePick]);
+
+  const livePoseSpec = useMemo(
+    () => LIVE_POSE_SPECS.find((entry) => entry.slug === poseSpecSlug) ?? LIVE_POSE_SPECS[0],
+    [poseSpecSlug],
+  );
+  const livePoseAnthropometry = useMemo(
+    () => normalizeAnthropometry(props.anthropometry ?? null),
+    [props.anthropometry],
+  );
+  const externalPose = useMemo(
+    () =>
+      poseOn && livePoseSpec ? retargetHmrForMotionSpec(livePoseSpec.spec, posePhase, livePoseAnthropometry) : null,
+    [poseOn, livePoseSpec, posePhase, livePoseAnthropometry],
+  );
 
   const toggleLayer = (id: LayerId) => setLayers((prev) => ({ ...prev, [id]: !prev[id] }));
   const toggleLiveLayer = (id: LiveLayerId) => setLiveLayers((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -367,6 +427,12 @@ export const BiomechanicsAnatomyPanel: React.FC<BiomechanicsAnatomyPanelProps> =
     setLiveClip(clip);
     setLiveTimePct(0);
     if (clip === null) setLivePlaying(false);
+    // Выбор клипа/«Покой» при активной «Позе по движению» выключает позу (клип снова главный).
+    setPoseOn(false);
+  };
+  const choosePoseSpec = (slug: string) => {
+    setSpecMenuOpen(false);
+    setPoseSpecSlug(slug);
   };
 
   const clipLabel = (clip: string | null): string => {
@@ -911,6 +977,114 @@ export const BiomechanicsAnatomyPanel: React.FC<BiomechanicsAnatomyPanelProps> =
                 </label>
               </div>
 
+              <div
+                className="an-pose-panel"
+                data-testid="live-anatomy-pose-controls"
+                data-pose-on={poseOn ? 'true' : 'false'}
+                data-pose-spec={poseSpecSlug}
+                data-pose-phase={posePhase}
+                role="group"
+                aria-label={L('Поза по движению (ретаргет на живой риг)', 'Motion pose (retarget to live rig)')}
+              >
+                <div className="an-pose-row">
+                  <button
+                    type="button"
+                    className="an-live-btn an-pose-toggle"
+                    data-testid="live-anatomy-pose-toggle"
+                    aria-pressed={poseOn}
+                    onClick={() => setPoseOn((v) => !v)}
+                  >
+                    {L('Поза по движению', 'Motion pose')}
+                  </button>
+                  <div className="an-live-field an-pose-field">
+                    <span className="an-group-label" id="live-pose-spec-label">
+                      {L('Движение', 'Motion')}
+                    </span>
+                    <div className="an-combo">
+                      <button
+                        type="button"
+                        className="an-live-btn an-clip-trigger an-pose-spec-trigger"
+                        data-testid="live-anatomy-spec-select"
+                        role="combobox"
+                        aria-haspopup="listbox"
+                        aria-expanded={specMenuOpen}
+                        aria-controls="live-anatomy-spec-listbox"
+                        aria-labelledby="live-pose-spec-label"
+                        aria-label={L('Выбор движения для позы', 'Choose motion for pose')}
+                        onClick={() => setSpecMenuOpen((v) => !v)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') setSpecMenuOpen(false);
+                        }}
+                      >
+                        <span className="an-clip-value">
+                          {locale === 'en' ? livePoseSpec.titleEn : livePoseSpec.titleRu}
+                        </span>
+                        <span className="an-clip-caret" aria-hidden="true">
+                          ▾
+                        </span>
+                      </button>
+                      {specMenuOpen && (
+                        <div
+                          className="an-clip-pop an-pose-pop"
+                          id="live-anatomy-spec-listbox"
+                          role="listbox"
+                          aria-label={L('Движение для позы', 'Motion for pose')}
+                          data-testid="live-anatomy-spec-listbox"
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') setSpecMenuOpen(false);
+                          }}
+                        >
+                          {LIVE_POSE_SPECS.map((entry) => {
+                            const on = entry.slug === poseSpecSlug;
+                            return (
+                              <button
+                                key={entry.slug}
+                                type="button"
+                                role="option"
+                                aria-selected={on}
+                                data-testid={`live-anatomy-spec-option-${entry.slug}`}
+                                className={on ? 'an-clip-option an-clip-option--on' : 'an-clip-option'}
+                                onClick={() => choosePoseSpec(entry.slug)}
+                              >
+                                {locale === 'en' ? entry.titleEn : entry.titleRu}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <label className="an-live-field an-timeline-field an-pose-phase-field">
+                    <span className="an-group-label">{L('Фаза', 'Phase')}</span>
+                    <input
+                      type="range"
+                      className="an-range"
+                      data-testid="live-anatomy-pose-phase"
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={posePhase}
+                      disabled={!poseOn}
+                      aria-label={L('Фаза движения для позы, %', 'Motion phase for pose, %')}
+                      onChange={(e) => setPosePhase(Number(e.target.value))}
+                    />
+                    <span className="an-timeline-val">{posePhase}%</span>
+                  </label>
+                  <button
+                    type="button"
+                    className="an-live-btn an-pose-reset"
+                    data-testid="live-anatomy-pose-reset"
+                    disabled={!poseOn}
+                    onClick={() => setPoseOn(false)}
+                  >
+                    {L('Сбросить позу', 'Reset pose')}
+                  </button>
+                </div>
+                <p className="an-pose-note" data-testid="live-anatomy-pose-note">
+                  {L(HMR_RETARGET_NOTE_RU, HMR_RETARGET_NOTE_EN)}
+                </p>
+              </div>
+
               <div className="an-scene-wrap" data-testid="live-anatomy-scene">
                 {/* key={sex}: смена пола пересоздаёт сцену — грузит соответствующий GLB (male/female). */}
                 <BiomechanicsLiveAnatomy3D
@@ -926,6 +1100,7 @@ export const BiomechanicsAnatomyPanel: React.FC<BiomechanicsAnatomyPanelProps> =
                   clip={liveClip}
                   playing={livePlaying}
                   clipTimePct={liveTimePct}
+                  externalPose={externalPose}
                   view={view}
                   zoom={zoom}
                   fitNonce={fitNonce}

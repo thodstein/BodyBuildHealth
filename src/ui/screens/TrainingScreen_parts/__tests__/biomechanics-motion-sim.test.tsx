@@ -18,6 +18,7 @@ import rawSquatSpec from '../../../../data/biomechanics/motion-sim/barbell-back-
 import rawStepUpSpec from '../../../../data/biomechanics/motion-sim/step-up.spec.json';
 import { normalizeAnthropometry } from '../../../../engines/biomechanics/anthropometry';
 import rawManifest from '../../../../data/biomechanics/anatomy-rig-manifest.json';
+import { MUSCLE_SOURCE_COVERAGE, MUSCLE_SOURCE_SOURCES } from '../../../../engines/biomechanics/muscle-source-registry';
 
 // В jsdom нет WebGL: интеграционный тест Hub не должен падать на 3D-сцене (она деградирует в fallback).
 // BiomechanicsLabHub импортируется динамически внутри Hub-теста, чтобы остальные тесты компонента
@@ -94,7 +95,9 @@ describe('BiomechanicsMotionSim — полное тело (35 суставов /
     expect(glute.textContent).toMatch(/source:/);
     expect(glute.textContent).toMatch(/PULL/);
     expect(glute.textContent).toMatch(/тянет origin ← insertion/);
-    const muscleRows = container.querySelectorAll('[data-testid^="motion-muscle-"]');
+    const muscleRows = container.querySelectorAll(
+      '[data-testid^="motion-muscle-"]:not([data-testid^="motion-muscle-source"])',
+    );
     expect(muscleRows.length).toBeGreaterThanOrEqual(20);
     expect(muscleRows.length).toBe(31);
     expect(container.textContent).toMatch(/pullOnly = true/);
@@ -1354,7 +1357,9 @@ describe('BiomechanicsMotionSim — библиотека MovementSimSpec (сел
 
     // Счётчики вкладок и списков из новой спеки: 40 пучков / 17 суставов (а не 31/20).
     expect(tabLabels(container)).toEqual(['Сводка', 'Пучки (40)', 'Суставы (17)', 'Кривые', 'Методика']);
-    expect(container.querySelectorAll('[data-testid^="motion-muscle-"]').length).toBe(40);
+    expect(
+      container.querySelectorAll('[data-testid^="motion-muscle-"]:not([data-testid^="motion-muscle-source"])').length,
+    ).toBe(40);
     expect(container.querySelectorAll('[data-testid^="motion-angle-"]').length).toBe(17);
     expect(container.textContent).toMatch(/pullOnly = true/);
 
@@ -1404,7 +1409,9 @@ describe('BiomechanicsMotionSim — библиотека MovementSimSpec (сел
     expect(screen.getByTestId('motion-timeline').querySelectorAll('[data-motion-phase-pct]').length).toBe(7);
 
     expect(tabLabels(container)).toEqual(['Сводка', 'Пучки (26)', 'Суставы (12)', 'Кривые', 'Методика']);
-    expect(container.querySelectorAll('[data-testid^="motion-muscle-"]').length).toBe(26);
+    expect(
+      container.querySelectorAll('[data-testid^="motion-muscle-"]:not([data-testid^="motion-muscle-source"])').length,
+    ).toBe(26);
     // Side-кривые: KNEE/HIP/ANKLE объединяют LEFT + RIGHT в одной строке таблицы.
     expect(screen.getByTestId('motion-angle-KNEE-flexion_extension').textContent).toContain('LEFT + RIGHT');
 
@@ -1486,7 +1493,9 @@ describe('BiomechanicsMotionSim — библиотека MovementSimSpec (сел
     const buttons = phaseButtons(container);
     expect(buttons.length).toBe(6);
     expect(buttons[0].textContent).toContain('Стойка/защита');
-    expect(container.querySelectorAll('[data-testid^="motion-muscle-"]').length).toBe(31);
+    expect(
+      container.querySelectorAll('[data-testid^="motion-muscle-"]:not([data-testid^="motion-muscle-source"])').length,
+    ).toBe(31);
     expect(container.querySelectorAll('[data-testid^="motion-angle-"]').length).toBe(20);
 
     // Выбор пучка и сустава, которых нет в step-up: безопасный fallback на первый заявленный.
@@ -1505,7 +1514,9 @@ describe('BiomechanicsMotionSim — библиотека MovementSimSpec (сел
     const selectedJointText = screen.getByTestId('motion-selected-joint').textContent ?? '';
     expect(selectedJointText).toContain('KNEE');
     expect(selectedJointText).toContain('flexion_extension');
-    expect(container.querySelectorAll('[data-testid^="motion-muscle-"]').length).toBe(26);
+    expect(
+      container.querySelectorAll('[data-testid^="motion-muscle-"]:not([data-testid^="motion-muscle-source"])').length,
+    ).toBe(26);
     expect(screen.getByTestId('motion-spec-title').textContent).toBe(STEP_UP_TITLE);
   });
 
@@ -1589,7 +1600,7 @@ describe('BiomechanicsMotionSim — ROM-ориентиры (справочник
     expect(screen.getByTestId('motion-rom-MTP-flexion_extension').textContent).toBe('—');
 
     const hint = screen.getByTestId('motion-rom-hint').textContent ?? '';
-    expect(hint).toMatch(/33 из 65 DOF/);
+    expect(hint).toMatch(/35 из 65 DOF/);
     expect(hint).toMatch(/не норматив и не порог/);
     unmount();
 
@@ -1601,8 +1612,114 @@ describe('BiomechanicsMotionSim — ROM-ориентиры (справочник
     expect(kneeEn.textContent).not.toMatch(/[А-Яа-яЁё]/);
     expect(kneeEn.getAttribute('title') ?? '').toMatch(/not a norm/);
     const hintEn = screen.getByTestId('motion-rom-hint').textContent ?? '';
-    expect(hintEn).toMatch(/33 of 65 catalog DOFs/);
+    expect(hintEn).toMatch(/35 of 65 catalog DOFs/);
     expect(hintEn).toMatch(/not a norm or scoring threshold/);
     act(() => setLocale('ru'));
+  });
+});
+
+describe('BiomechanicsMotionSim — справочный блок реестра muscle-source (карточка выбранного пучка)', () => {
+  beforeEach(() => {
+    setLocale('ru');
+  });
+  afterEach(() => {
+    cleanup();
+    setLocale('ru');
+  });
+
+  it('RU: existing → NOT_IN_REGISTRY, SOURCED piriformis → PCSA/Fmax/Lopt + DOI/PMID, NOT_FOUND multifidus → честный текст', () => {
+    render(<BiomechanicsMotionSim />);
+    const card = screen.getByTestId('motion-selected-muscle');
+    // Дефолтный пучок straight-punch (gluteus_maximus_superior) — existing, вне 73 proposed.
+    let block = screen.getByTestId('motion-muscle-source');
+    expect(card.contains(block)).toBe(true);
+    expect(block.getAttribute('data-source-status')).toBe('NOT_IN_REGISTRY');
+    expect(block.textContent).toContain('Источник: PCSA / Fmax / Lopt (справочно)');
+    expect(block.textContent).toContain('proposed-пучки (73)');
+    expect(block.textContent).not.toContain('Нет данных');
+    expect(screen.queryAllByTestId('motion-muscle-source-row').length).toBe(0);
+
+    const coverage = screen.getByTestId('motion-muscle-source-coverage').textContent ?? '';
+    expect(coverage).toContain(`${MUSCLE_SOURCE_COVERAGE.sourcedBundles} из ${MUSCLE_SOURCE_COVERAGE.proposedTotal}`);
+    expect(coverage).toContain(`${MUSCLE_SOURCE_COVERAGE.valuesTotal} значений`);
+    expect(coverage).toContain(`${Object.keys(MUSCLE_SOURCE_SOURCES).length} источников`);
+    expect(coverage).toContain('не используется в активации и скоринге');
+    expect(screen.getByTestId('motion-muscle-source-disclaimer').textContent).toContain('не диагноз');
+
+    // SOURCED-пучок из реестра, заявленный в straight-punch: пириформис.
+    fireEvent.click(screen.getByTestId('motion-muscle-piriformis'));
+    block = screen.getByTestId('motion-muscle-source');
+    expect(block.getAttribute('data-source-status')).toBe('SOURCED');
+    expect(block.textContent).toContain('PCSA');
+    expect(block.textContent).toContain('2.5 cm²');
+    expect(block.textContent).toContain('1029.786885 N');
+    expect(block.textContent).toContain('0.063 ± 0.007 m');
+    expect(block.textContent).toContain('DOI 10.1371/journal.pone.0162963');
+    expect(block.textContent).toContain('PMID 28033339');
+    expect(block.textContent).not.toMatch(/https?:\/\//i);
+    const rows = screen.getAllByTestId('motion-muscle-source-row');
+    expect(rows.length).toBe(5);
+    expect(rows.map((r) => r.getAttribute('data-metric'))).toEqual([
+      'PCSA_CM2',
+      'FMAX_N',
+      'OPTIMAL_FIBER_LENGTH_M',
+      'OPTIMAL_FIBER_LENGTH_M',
+      'PENNATION_RAD',
+    ]);
+    expect(rows[0].textContent).toContain('PCSA: 2.5 cm²');
+    expect(rows[0].textContent).toContain('Ruggiero, Cless & Infantolino (2016) PLoS ONE');
+    // Карточка по-прежнему содержит прежние метрики/инвариант PULL.
+    const cardText = screen.getByTestId('motion-selected-muscle').textContent ?? '';
+    expect(cardText).toContain('piriformis');
+    expect(cardText).toMatch(/activationNorm/);
+    expect(cardText).toContain('PULL · тянет origin ← insertion');
+
+    // NOT_FOUND-пучок из реестра, заявленный в straight-punch: multifidus.
+    fireEvent.click(screen.getByTestId('motion-muscle-multifidus'));
+    block = screen.getByTestId('motion-muscle-source');
+    expect(block.getAttribute('data-source-status')).toBe('NOT_FOUND');
+    expect(screen.queryAllByTestId('motion-muscle-source-row').length).toBe(0);
+    expect(screen.getByTestId('motion-muscle-source-empty').textContent).toContain(
+      'Нет данных: пучок не найден в проверенных источниках реестра (OpenSim/DSEM/статьи)',
+    );
+    expect(block.textContent).toContain('не используется в активации и скоринге');
+    expect(block.textContent).toContain('не диагноз');
+  });
+
+  it('EN: блок без кириллицы (NOT_IN_REGISTRY / SOURCED / NOT_FOUND), live setLocale возвращает RU', () => {
+    setLocale('en');
+    render(<BiomechanicsMotionSim />);
+    let block = screen.getByTestId('motion-muscle-source');
+    expect(block.getAttribute('data-source-status')).toBe('NOT_IN_REGISTRY');
+    expect(block.textContent).toContain('Source: PCSA / Fmax / Lopt (reference only)');
+    expect(block.textContent).toContain('proposed bundles only (73)');
+    expect(block.textContent).toContain(
+      `${MUSCLE_SOURCE_COVERAGE.sourcedBundles} of ${MUSCLE_SOURCE_COVERAGE.proposedTotal} proposed bundles`,
+    );
+    expect(block.textContent).toContain(`${MUSCLE_SOURCE_COVERAGE.valuesTotal} values`);
+    expect(block.textContent).toContain(`${Object.keys(MUSCLE_SOURCE_SOURCES).length} sources`);
+    expect(block.textContent).toContain('not used in activation or scoring');
+    expect(block.textContent).toContain('not a diagnosis');
+    expect(block.textContent).not.toMatch(/[А-Яа-яЁё]/);
+
+    fireEvent.click(screen.getByTestId('motion-muscle-piriformis'));
+    block = screen.getByTestId('motion-muscle-source');
+    expect(block.getAttribute('data-source-status')).toBe('SOURCED');
+    expect(block.textContent).toContain('2.5 cm²');
+    expect(block.textContent).toContain('DOI 10.1371/journal.pone.0162963');
+    expect(screen.getAllByTestId('motion-muscle-source-row').length).toBe(5);
+    expect(block.textContent).not.toMatch(/[А-Яа-яЁё]/);
+
+    fireEvent.click(screen.getByTestId('motion-muscle-multifidus'));
+    block = screen.getByTestId('motion-muscle-source');
+    expect(block.getAttribute('data-source-status')).toBe('NOT_FOUND');
+    expect(screen.getByTestId('motion-muscle-source-empty').textContent).toContain('No data:');
+    expect(block.textContent).not.toMatch(/[А-Яа-яЁё]/);
+
+    fireEvent.click(screen.getByTestId('motion-muscle-piriformis'));
+    act(() => setLocale('ru'));
+    block = screen.getByTestId('motion-muscle-source');
+    expect(block.textContent).toContain('Источник: PCSA / Fmax / Lopt (справочно)');
+    expect(block.textContent).not.toContain('Source: PCSA');
   });
 });

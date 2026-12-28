@@ -842,3 +842,85 @@
     max-width: 170px;
   }
 }
+
+/* ── Live rig: «Поза по движению» (ретаргет FULL_BODY-спек на HMR) ── */
+
+.an-pose-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 8px;
+  min-width: 0;
+  border: 1px solid var(--an-line);
+  border-radius: 12px;
+  background: rgba(7, 17, 31, 0.72);
+}
+
+.an-pose-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.an-pose-toggle,
+.an-pose-reset {
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 11.5px;
+}
+
+.an-pose-toggle[aria-pressed='true'] {
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.6);
+  background: var(--an-amber-soft);
+}
+
+.an-pose-field {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.an-pose-field .an-clip-trigger {
+  width: 100%;
+  min-width: 0;
+}
+
+.an-pose-field .an-clip-value {
+  max-width: min(300px, 100%);
+}
+
+.an-pose-pop {
+  max-width: min(360px, calc(100vw - 40px));
+}
+
+.an-pose-panel .an-pose-pop .an-clip-option {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.an-pose-phase-field {
+  flex: 1 1 150px;
+}
+
+.an-pose-note {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--an-dim);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 719px) {
+  .an-pose-field,
+  .an-pose-phase-field {
+    flex: 1 1 100%;
+  }
+
+  .an-pose-toggle,
+  .an-pose-reset {
+    flex: 1 1 auto;
+  }
+}

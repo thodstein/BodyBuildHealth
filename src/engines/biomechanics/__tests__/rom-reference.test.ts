@@ -51,14 +51,14 @@ function collectDirectionNumbers(direction: DofRomDirection): number[] {
 }
 
 describe('ROM reference: каталог и покрытие', () => {
-  it('33 справочника на 21 суставе; все ключи уникальны и есть в FULL_BODY_JOINTS', () => {
+  it('35 справочников на 22 суставах; все ключи уникальны и есть в FULL_BODY_JOINTS', () => {
     expect(FULL_BODY_JOINTS).toHaveLength(35);
     expect(CATALOG_DOF_KEYS).toHaveLength(65);
-    expect(DOF_ROM_REFERENCES).toHaveLength(33);
-    expect(new Set(DOF_ROM_REFERENCES.map((ref) => ref.jointId)).size).toBe(21);
+    expect(DOF_ROM_REFERENCES).toHaveLength(35);
+    expect(new Set(DOF_ROM_REFERENCES.map((ref) => ref.jointId)).size).toBe(22);
 
     const keys = DOF_ROM_REFERENCES.map(keyOf);
-    expect(new Set(keys).size).toBe(33);
+    expect(new Set(keys).size).toBe(35);
 
     for (const reference of DOF_ROM_REFERENCES) {
       const joint = FULL_BODY_JOINTS.find((entry) => entry.id === reference.jointId);
@@ -70,25 +70,25 @@ describe('ROM reference: каталог и покрытие', () => {
     }
   });
 
-  it('DOF_ROM_REFERENCE_BY_KEY содержит все 33 ключа и ссылается на те же записи', () => {
-    expect(Object.keys(DOF_ROM_REFERENCE_BY_KEY)).toHaveLength(33);
+  it('DOF_ROM_REFERENCE_BY_KEY содержит все 35 ключей и ссылается на те же записи', () => {
+    expect(Object.keys(DOF_ROM_REFERENCE_BY_KEY)).toHaveLength(35);
     for (const reference of DOF_ROM_REFERENCES) {
       expect(DOF_ROM_REFERENCE_BY_KEY[keyOf(reference)]).toBe(reference);
     }
   });
 
-  it('ROM_REFERENCE_COVERAGE: 65 всего, 33 покрыто, 32 без данных, 18 источников', () => {
+  it('ROM_REFERENCE_COVERAGE: 65 всего, 35 покрыто, 30 без данных, 20 источников', () => {
     expect(ROM_REFERENCE_COVERAGE.totalDof).toBe(65);
-    expect(ROM_REFERENCE_COVERAGE.coveredDof).toBe(33);
-    expect(ROM_REFERENCE_COVERAGE.uncoveredDof).toBe(32);
-    expect(ROM_REFERENCE_COVERAGE.uncoveredDofKeys).toHaveLength(32);
-    expect(ROM_REFERENCE_COVERAGE.sourcesTotal).toBe(18);
-    expect(ROM_REFERENCE_COVERAGE.directionsTotal).toBe(62);
+    expect(ROM_REFERENCE_COVERAGE.coveredDof).toBe(35);
+    expect(ROM_REFERENCE_COVERAGE.uncoveredDof).toBe(30);
+    expect(ROM_REFERENCE_COVERAGE.uncoveredDofKeys).toHaveLength(30);
+    expect(ROM_REFERENCE_COVERAGE.sourcesTotal).toBe(20);
+    expect(ROM_REFERENCE_COVERAGE.directionsTotal).toBe(66);
     expect(ROM_REFERENCE_COVERAGE.coveredJointIds).toEqual(
       Array.from(new Set(DOF_ROM_REFERENCES.map((ref) => ref.jointId))).sort(),
     );
-    expect(ROM_REFERENCE_COVERAGE.coveredJointIds).toHaveLength(21);
-    expect(Object.keys(ROM_REFERENCE_SOURCES)).toHaveLength(18);
+    expect(ROM_REFERENCE_COVERAGE.coveredJointIds).toHaveLength(22);
+    expect(Object.keys(ROM_REFERENCE_SOURCES)).toHaveLength(20);
   });
 
   it('covered ∪ uncovered = все 65 DOF каталога, без пересечений и дублей', () => {
@@ -177,8 +177,8 @@ describe('ROM reference: целостность направлений и ист
     }
   });
 
-  it('18 источников: запись читается, есть год/название/DOI, mode валиден, английские поля без кириллицы', () => {
-    expect(Object.keys(ROM_REFERENCE_SOURCES)).toHaveLength(18);
+  it('20 источников: запись читается, есть год/название/DOI, mode валиден, английские поля без кириллицы', () => {
+    expect(Object.keys(ROM_REFERENCE_SOURCES)).toHaveLength(20);
     for (const sourceId of Object.keys(ROM_REFERENCE_SOURCES)) {
       const source = requireSource(sourceId);
       expect(source.title?.trim().length, `${sourceId} title`).toBeGreaterThan(0);
@@ -262,6 +262,38 @@ describe('ROM reference: форматирование', () => {
     const reference = requireRef('THUMB_CMC', 'flexion_extension');
     expect(formatDofRomReference(reference, 'ru')).toBe('Сгибание 17° (IQR 14–20); Разгибание 45° (IQR 35–50)');
     expect(formatDofRomReference(reference, 'en')).toBe('Flexion 17° (IQR 14–20); Extension 45° (IQR 35–50)');
+  });
+
+  it('LUMBAR_L4_L5.flexion_extension RU/EN (Yamada 2025, male/female mean±SD)', () => {
+    const reference = requireRef('LUMBAR_L4_L5', 'flexion_extension');
+    expect(reference.sourceIds).toEqual(['yamada2025']);
+    expect(formatDofRomReference(reference, 'ru')).toBe(
+      'Сгибание-разгибание (муж., Pfirrmann 1) 12.9±4.1°; Сгибание-разгибание (жен., Pfirrmann 1) 14.7±5.1°',
+    );
+    expect(formatDofRomReference(reference, 'en')).toBe(
+      'Flexion-extension (male, Pfirrmann 1) 12.9±4.1°; Flexion-extension (female, Pfirrmann 1) 14.7±5.1°',
+    );
+    expect(requireSource('yamada2025').doi).toBe('10.22603/ssrr.2024-0087');
+    expect(requireSource('yamada2025').pmid).toBe('39935984');
+  });
+
+  it('SACROILIAC.nutation_counternutation RU/EN (Tani 2023, magnitudes + note about sign)', () => {
+    const reference = requireRef('SACROILIAC', 'nutation_counternutation');
+    expect(reference.sourceIds).toEqual(['tani2023']);
+    expect(formatDofRomReference(reference, 'ru')).toBe(
+      'Задняя ротация при нагрузке стоя (муж., по модулю) 0.9±0.7°; Задняя ротация при нагрузке стоя (жен., по модулю) 1.7±0.8°',
+    );
+    expect(formatDofRomReference(reference, 'en')).toBe(
+      'Posterior rotation under standing load (male, magnitude) 0.9±0.7°; Posterior rotation under standing load (female, magnitude) 1.7±0.8°',
+    );
+    expect(reference.noteRu).toContain('суррогат');
+    expect(reference.noteRu).toContain('−0.9±0.7°');
+    expect(reference.noteEn).toContain('−1.7±0.8°');
+    expect(requireSource('tani2023').doi).toBe('10.1007/s11548-022-02806-w');
+    expect(requireSource('tani2023').pmcid).toBe('PMC9883344');
+    expect(ROM_REFERENCE_COVERAGE.coveredJointIds).toContain('SACROILIAC');
+    expect(ROM_REFERENCE_COVERAGE.uncoveredDofKeys).not.toContain('SACROILIAC.nutation_counternutation');
+    expect(ROM_REFERENCE_COVERAGE.uncoveredDofKeys).not.toContain('LUMBAR_L4_L5.flexion_extension');
   });
 
   it('LUMBAR_SPINE.flexion_extension RU/EN (mean±SD и диапазоны)', () => {

@@ -1,7 +1,14 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { BiomechanicsVideoPanel, recordBurnInCanvas } from '../BiomechanicsVideoPanel';
+import {
+  BiomechanicsVideoPanel,
+  recordBurnInCanvas,
+  videoCalibrationNoteEn,
+  videoDualSummaryEn,
+  videoGuardReasonEn,
+  videoOcclusionMessageEn,
+} from '../BiomechanicsVideoPanel';
 import { setLocale } from '../BiomechanicsI18n';
 import { BiomechanicsVideoStage } from '../BiomechanicsVideoStage';
 import {
@@ -1550,7 +1557,7 @@ describe('BiomechanicsVideoPanel — RU/EN слой CV-студии', () => {
     expect(container.innerHTML).not.toMatch(/https?:\/\//i);
   });
 
-  it('EN после демо: метрики/экспорт/дефекты/полное тело (n/a) переведены; движковые noteRu/вердикт/nameRu честно остаются RU; live-возврат в RU', async () => {
+  it('EN после демо: метрики/экспорт/дефекты/полное тело (n/a) переведены; вердикт/дефекты/Safe Zone движка — EN, noteRu полного тела честно остаётся RU; live-возврат в RU', async () => {
     localStorage.setItem('he_locale_v1', 'en');
     setLocale('en');
     render(<BiomechanicsVideoPanel {...buildProps()} />);
@@ -1565,7 +1572,7 @@ describe('BiomechanicsVideoPanel — RU/EN слой CV-студии', () => {
     expect(status).toMatch(/score \d+(\.\d+)?\/100/);
     expect(status).toMatch(/reps: \d+/);
 
-    // Оценка: EN-кикер/подписи; вердикт и компоненты движка остаются RU (честная граница).
+    // Оценка: EN-кикер/подписи; вердикт scoring.ts переведён EN-транслятором (без кириллицы).
     const result = screen.getByTestId('biomech-video-result');
     expect(result.textContent).toContain('Coach verdict');
     expect(result.textContent).toContain('score · ');
@@ -1574,6 +1581,13 @@ describe('BiomechanicsVideoPanel — RU/EN слой CV-студии', () => {
     expect(result.textContent).toContain('Occlusion');
     expect(result.textContent).toContain('VBT summary');
     expect(result.textContent).toContain('daily 1RM');
+    const verdictLines = Array.from(result.querySelectorAll('.bv-verdict-line')).map((el) => el.textContent ?? '');
+    expect(verdictLines).toHaveLength(3);
+    for (const line of verdictLines) {
+      expect(line.trim().length).toBeGreaterThan(1);
+      expect(line).not.toMatch(/[А-Яа-яЁё]/);
+    }
+    // Кириллица в карточке остаётся только у честных границ движка (noteRu полного тела, warnings/cue live).
     expect(result.textContent).toMatch(/[А-Яа-яЁё]/);
 
     // Карточка полного тела: заголовок/шапка/6 строк EN, «н/д» → «n/a»; noteRu движка остаётся RU.
@@ -1636,12 +1650,18 @@ describe('BiomechanicsVideoPanel — RU/EN слой CV-студии', () => {
     expect(screen.getByLabelText('Shift bar down')).toBeTruthy();
     expect(screen.getByTestId('biomech-apply-correction').textContent).toMatch(/^Apply correction \(/);
 
-    // Дефекты: code/id и текст движка не переводятся; EN-мета (фаза/мс от начала разбора).
+    // Дефекты: code/id не переводятся; message/cue движка переведены EN-трансляторами, мета — EN.
     fireEvent.click(screen.getByTestId('biomech-video-tab-defects'));
     const defectBtn = screen.getByTestId('biomech-defect-BUTT_WINK');
     expect(defectBtn.textContent).toContain('BUTT_WINK');
     expect(defectBtn.textContent).toMatch(/phase \d+%/);
     expect(defectBtn.textContent).toMatch(/ms from analysis start/);
+    const defectMsg = defectBtn.querySelector('.bv-defect-msg')?.textContent ?? '';
+    const defectCue = defectBtn.querySelector('.bv-defect-cue')?.textContent ?? '';
+    expect(defectMsg.trim().length).toBeGreaterThan(1);
+    expect(defectMsg).not.toMatch(/[А-Яа-яЁё]/);
+    expect(defectCue.trim().length).toBeGreaterThan(1);
+    expect(defectCue).not.toMatch(/[А-Яа-яЁё]/);
 
     // Таймлайн: EN-кадр/легенда/подписи.
     const timelineEl = screen.getByTestId('biomech-video-timeline');
@@ -1671,6 +1691,117 @@ describe('BiomechanicsVideoPanel — RU/EN слой CV-студии', () => {
     expect(screen.getByTestId('biomech-video-play').textContent).toBe('▶ Воспроизвести');
     expect(screen.getByTestId('biomech-video-save').textContent).toBe('💾 В дневник биомеханики');
     expect(screen.getByLabelText('Сдвиг грифа вправо')).toBeTruthy();
+  });
+
+  it('EN: Safe Zone движка (message/flags/advice) и статус клика по дефекту переведены без кириллицы; RU-возврат исходных строк', async () => {
+    localStorage.setItem('he_locale_v1', 'en');
+    setLocale('en');
+    render(<BiomechanicsVideoPanel {...buildProps()} rehab={{ active: true, zones: [] }} />);
+    fireEvent.click(screen.getByTestId('biomech-video-demo-wink'));
+    await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+    const play = screen.getByTestId('biomech-video-play');
+    if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+
+    const safeZone = screen.getByTestId('biomech-video-safezone');
+    expect((safeZone.textContent ?? '').trim().length).toBeGreaterThan(1);
+    expect(safeZone.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
+
+    fireEvent.click(screen.getByTestId('biomech-video-tab-defects'));
+    const defectBtn = screen.getByTestId('biomech-defect-BUTT_WINK');
+    fireEvent.click(defectBtn);
+    const statusEn = screen.getByTestId('biomech-video-status').textContent ?? '';
+    expect(statusEn).toMatch(/→/);
+    expect(statusEn).not.toMatch(/[А-Яа-яЁё]/);
+
+    // Возврат на RU: движковые строки снова исходные русские.
+    act(() => setLocale('ru'));
+    const safeZoneRu = screen.getByTestId('biomech-video-safezone');
+    expect(safeZoneRu.textContent ?? '').toMatch(/[А-Яа-яЁё]/);
+    const defectRu = screen.getByTestId('biomech-defect-BUTT_WINK');
+    expect(defectRu.querySelector('.bv-defect-msg')?.textContent ?? '').toMatch(/[А-Яа-яЁё]/);
+    expect(defectRu.querySelector('.bv-defect-cue')?.textContent ?? '').toMatch(/[А-Яа-яЁё]/);
+    fireEvent.click(defectRu);
+    expect(screen.getByTestId('biomech-video-status').textContent ?? '').toMatch(/[А-Яа-яЁё]/);
+  });
+
+  it('EN: калибровка/активация пучков (nameLatin) и простые движковые шаблоны (calibration/occlusion/guard/dual) без кириллицы; RU-возврат', async () => {
+    // RU-ветка возвращает строку движка байт-в-байт; EN переводит простые шаблоны; неизвестное → честный RU-fallback.
+    for (const fn of [videoCalibrationNoteEn, videoOcclusionMessageEn, videoGuardReasonEn, videoDualSummaryEn]) {
+      expect(fn('ru', 'неизвестная строка')).toBe('неизвестная строка');
+      expect(fn('en', 'неизвестная строка')).toBe('неизвестная строка');
+    }
+    expect(videoCalibrationNoteEn('ru', 'Рост 178 см / 400 px')).toBe('Рост 178 см / 400 px');
+    expect(videoCalibrationNoteEn('en', 'Рост 178 см / 400 px')).toBe('Height 178 cm / 400 px');
+    expect(videoCalibrationNoteEn('en', 'Диск 450 мм = 45.0 см / 100.0 px')).toBe('Disc 450 mm = 45.0 cm / 100.0 px');
+    expect(videoCalibrationNoteEn('en', '30 см / 60.0 px')).toBe('30 cm / 60.0 px');
+    expect(videoCalibrationNoteEn('en', 'Масштаб оценён по высоте кадра и росту (нет разметки)')).toBe(
+      'Scale estimated from frame height and body height (no markers)',
+    );
+    expect(videoCalibrationNoteEn('en', 'Нет калибровки: задайте диск, рост или отрезок')).toBe(
+      'No calibration: set a disc, height or segment',
+    );
+    expect(videoCalibrationNoteEn('en', 'Диаметр диска не измерен')).toBe('Disc diameter not measured');
+    expect(videoCalibrationNoteEn('en', 'Нет роста/высоты силуэта')).toBe('No height / silhouette height');
+    expect(videoCalibrationNoteEn('en', 'Не задан отрезок')).toBe('No segment set');
+    expect(videoCalibrationNoteEn('ru', 'Диаметр диска не измерен')).toBe('Диаметр диска не измерен');
+    expect(videoOcclusionMessageEn('en', 'Окклюзий ключевых суставов не обнаружено.')).toBe(
+      'No key-joint occlusions detected.',
+    );
+    expect(
+      videoOcclusionMessageEn(
+        'en',
+        'Окклюзия суставов на 5 кадрах — координаты восстановлены сплайном без ложных штрафов.',
+      ),
+    ).toBe('Joint occlusion on 5 frames — coordinates reconstructed by spline without false penalties.');
+    expect(
+      videoOcclusionMessageEn(
+        'en',
+        'Критическая потеря узлов: visibility < 0.5 на 45% кадров. Данные не штрафуются; переснимите ракурс/свет.',
+      ),
+    ).toBe(
+      'Critical joint loss: visibility < 0.5 on 45% of frames. Data is not penalized; re-shoot the angle/lighting.',
+    );
+    expect(videoGuardReasonEn('en', 'Норма: инференс 30 FPS, полный live-конвейер.')).toBe(
+      'Normal: 30 FPS inference, full live pipeline.',
+    );
+    expect(
+      videoGuardReasonEn(
+        'en',
+        'Тепловой троттлинг (MODERATE): инференс снижен 30 → 20 FPS, интерполяция по PTS сохранена.',
+      ),
+    ).toBe('Thermal throttling (MODERATE): inference reduced 30 → 20 FPS, PTS interpolation preserved.');
+    expect(
+      videoGuardReasonEn(
+        'en',
+        'Критический нагрев (SEVERE): инференс ограничен 15 FPS, 3D-сцена отключена. Низкий заряд (<15%): частота ограничена 20 FPS.',
+      ),
+    ).toBe(
+      'Critical heat (SEVERE): inference limited to 15 FPS, 3D scene disabled. Low battery (<15%): rate limited to 20 FPS.',
+    );
+    expect(videoDualSummaryEn('en', '360° отчёт Side+Front: оценка 82.5/100 (бок 80 · фронт 85), дефектов: 3.')).toBe(
+      '360° Side+Front report: score 82.5/100 (side 80 · front 85), defects: 3.',
+    );
+
+    // UI: в EN-демо калибровка и названия активных пучков — латиница; в RU возвращаются исходные строки.
+    localStorage.setItem('he_locale_v1', 'en');
+    setLocale('en');
+    render(<BiomechanicsVideoPanel {...buildProps()} />);
+    fireEvent.click(screen.getByTestId('biomech-video-demo-wink'));
+    await waitFor(() => expect(screen.getByTestId('biomech-video-result')).toBeTruthy(), { timeout: 10000 });
+    const play = screen.getByTestId('biomech-video-play');
+    if (play.getAttribute('aria-pressed') === 'true') fireEvent.click(play);
+
+    const scoreText = screen.getByTestId('biomech-video-result').textContent ?? '';
+    expect(scoreText).toContain('Height 178 cm / 400 px');
+    expect(scoreText).not.toContain('Рост 178');
+    fireEvent.click(screen.getByTestId('biomech-video-tab-metrics'));
+    const metricsText = screen.getByTestId('biomech-video-tabpanel-metrics').textContent ?? '';
+    expect(metricsText).toContain('m. rectus femoris');
+    expect(metricsText).not.toContain('Прямая мышца бедра');
+
+    act(() => setLocale('ru'));
+    expect(screen.getByTestId('biomech-video-result').textContent).toContain('Рост 178 см / 400 px');
+    expect(screen.getByTestId('biomech-video-tabpanel-metrics').textContent).toContain('Прямая мышца бедра');
   });
 
   it('EN burn-in: вызов drawPoseOverlay получает locale="en" — подписи углов на canvas английские (Knee/Hip), без RU-капсул', async () => {
