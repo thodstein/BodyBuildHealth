@@ -31,6 +31,8 @@ export interface FavFood {
    */
   servingSize?: string;
   defaultPortion?: number;
+  /** Состояние продукта (сухое/готовое/…): чтобы быстрый выбор не путал граммовку. */
+  foodState?: string;
   /** Готовая порция в граммах — считается из servingSize/defaultPortion. */
   qty?: number;
 }
@@ -122,6 +124,7 @@ export function touchFavorite(food: FavFood, limit: number = LIMIT): void {
         Number.isFinite(Number(food.defaultPortion)) && Number(food.defaultPortion) > 0
           ? Number(food.defaultPortion)
           : undefined,
+      foodState: typeof food.foodState === 'string' && food.foodState.trim() ? food.foodState.trim() : undefined,
       qty,
     };
     localStorage.setItem(IDS_KEY, JSON.stringify(ids));
@@ -184,6 +187,10 @@ export function resolveFavorites(): FavFood[] {
       defaultPortion:
         Number.isFinite(Number((food as any).defaultPortion)) && Number((food as any).defaultPortion) > 0
           ? Number((food as any).defaultPortion)
+          : undefined,
+      foodState:
+        typeof (food as any).foodState === 'string' && String((food as any).foodState).trim()
+          ? String((food as any).foodState).trim()
           : undefined,
       qty:
         servingQtyGrams(food as any) ??

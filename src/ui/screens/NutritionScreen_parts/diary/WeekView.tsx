@@ -5,6 +5,8 @@ import { buildPeriodGoal } from '../period-targets';
 interface WeekViewProps {
   diaryData: Record<string, any>;
   targets: { kcal: number; protein: number; fats: number; carbs: number };
+  /** Цель конкретной даты (день плана: тренировка/отдых/рефид) — иначе берётся `targets`. */
+  resolveTargets?: (date: string) => { kcal: number; protein: number; fats: number; carbs: number } | null;
   selectedDate: string;
   onSelectDate?: (date: string) => void;
   /**
@@ -18,6 +20,7 @@ interface WeekViewProps {
 export const WeekView: React.FC<WeekViewProps> = ({
   diaryData,
   targets,
+  resolveTargets,
   selectedDate,
   onSelectDate,
   onShiftWeek,
@@ -50,6 +53,12 @@ export const WeekView: React.FC<WeekViewProps> = ({
     });
   }, [diaryData, weekDays]);
 
+  /** Цель каждого из 7 дней недели (день плана/профиль), а не одна цифра на все. */
+  const dayTargets = useMemo(
+    () => weekDays.map((date) => resolveTargets?.(date) ?? targets),
+    [weekDays, resolveTargets, targets],
+  );
+
   const weeklyTotals = useMemo(() => {
     return daysData.reduce(
       (acc, d) => ({
@@ -64,16 +73,42 @@ export const WeekView: React.FC<WeekViewProps> = ({
     );
   }, [daysData]);
 
+  /** Средняя дневная цель недели: по дням с записями (или по всем 7, если записей нет). */
+  const weekTargets = useMemo(() => {
+    const loggedTargets = daysData.map((d, i) => (d.items > 0 ? dayTargets[i] : null)).filter(Boolean) as Array<{
+      kcal: number;
+      protein: number;
+      fats: number;
+      carbs: number;
+    }>;
+    const list = loggedTargets.length > 0 ? loggedTargets : dayTargets;
+    const n = Math.max(1, list.length);
+    return {
+      kcal: Math.round(list.reduce((s, t) => s + t.kcal, 0) / n),
+      protein: Math.round(list.reduce((s, t) => s + t.protein, 0) / n),
+      fats: Math.round(list.reduce((s, t) => s + t.fats, 0) / n),
+      carbs: Math.round(list.reduce((s, t) => s + t.carbs, 0) / n),
+    };
+  }, [daysData, dayTargets]);
+
   const avgKcal = weeklyTotals.days > 0 ? Math.round(weeklyTotals.kcal / weeklyTotals.days) : 0;
   const avgP = weeklyTotals.days > 0 ? Math.round((weeklyTotals.p / weeklyTotals.days) * 10) / 10 : 0;
   const avgF = weeklyTotals.days > 0 ? Math.round((weeklyTotals.f / weeklyTotals.days) * 10) / 10 : 0;
   const avgC = weeklyTotals.days > 0 ? Math.round((weeklyTotals.c / weeklyTotals.days) * 10) / 10 : 0;
-  // Норма за неделю — дневная цель × число дней с записями (пустые дни норму не начисляют).
+  // Норма за неделю — сумма целей дней с записями (у рефида/отдыха свои цели, не средняя × N).
+  const loggedDayGoals = daysData.map((d, i) => (d.items > 0 ? dayTargets[i] : null)).filter(Boolean) as Array<{
+    kcal: number;
+    protein: number;
+    fats: number;
+    carbs: number;
+  }>;
   const periodGoal = buildPeriodGoal(
     { kcal: weeklyTotals.kcal, protein: weeklyTotals.p, fats: weeklyTotals.f, carbs: weeklyTotals.c },
-    targets,
+    weekTargets,
     weeklyTotals.days,
     7,
+    loggedDayGoals,
+    dayTargets,
   );
 
   const today = formatDate(new Date());
@@ -189,7 +224,9 @@ export const WeekView: React.FC<WeekViewProps> = ({
               fontSize: 10,
               fontWeight: 800,
               border: isThisWeek ? '1.5px solid #00e68a' : '1px solid rgba(0,230,138,0.18)',
-              background: isThisWeek ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))' : 'rgba(0,230,138,0.08)',
+              background: isThisWeek
+                ? 'var(--accent-gradient, linear-gradient(135deg, #00e68a, #00b864))'
+                : 'rgba(0,230,138,0.08)',
               color: isThisWeek ? '#000' : '#00e68a',
               opacity: isThisWeek ? 1 : 0.9,
             }}
@@ -221,21 +258,29 @@ export const WeekView: React.FC<WeekViewProps> = ({
         </div>
         <div className="nd-weekstats" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
           {[
-            { l: 'Ккал/день', v: avgKcal, t: targets.kcal, c: '#00e68a', bg: 'rgba(0,230,138,0.08)', icon: '🔥' },
+            { l: 'Ккал/день', v: avgKcal, t: weekTargets.kcal, c: '#00e68a', bg: 'rgba(0,230,138,0.08)', icon: '🔥' },
             {
               l: 'Белки/день',
               v: avgP,
-              t: targets.protein,
+              t: weekTargets.protein,
               c: '#3b82f6',
               bg: 'rgba(59,130,246,0.08)',
               u: 'г',
               icon: '🥩',
             },
-            { l: 'Жиры/день', v: avgF, t: targets.fats, c: '#f59e0b', bg: 'rgba(245,158,11,0.08)', u: 'г', icon: '🧈' },
+            {
+              l: 'Жиры/день',
+              v: avgF,
+              t: weekTargets.fats,
+              c: '#f59e0b',
+              bg: 'rgba(245,158,11,0.08)',
+              u: 'г',
+              icon: '🧈',
+            },
             {
               l: 'Угл./день',
               v: avgC,
-              t: targets.carbs,
+              t: weekTargets.carbs,
               c: '#a78bfa',
               bg: 'rgba(167,139,250,0.08)',
               u: 'г',
@@ -361,8 +406,11 @@ export const WeekView: React.FC<WeekViewProps> = ({
             lineHeight: 1.5,
           }}
         >
-          Норма за {periodGoal.daysWithRecords} дн. = {Math.round(targets.kcal)} × {periodGoal.daysWithRecords} ={' '}
-          {periodGoal.goalPerLoggedDays.kcal} ккал · набрано {Math.round(periodGoal.total.kcal)} (
+          Норма за {periodGoal.daysWithRecords} дн. ={' '}
+          {periodGoal.daysWithRecords > 0
+            ? `сумма целей этих дней (ср. ${Math.round(weekTargets.kcal)} ккал/дн)`
+            : `${Math.round(weekTargets.kcal)} × 0`}{' '}
+          = {periodGoal.goalPerLoggedDays.kcal} ккал · набрано {Math.round(periodGoal.total.kcal)} (
           {periodGoal.pctOfPeriod.kcal}%)
           {!periodGoal.enoughData && (
             <div style={{ marginTop: 4, color: '#f59e0b' }}>
@@ -392,26 +440,24 @@ export const WeekView: React.FC<WeekViewProps> = ({
 
       {/* Weekly Calorie Banking & Protein Adherence */}
       {(() => {
-        const weeklyTargetKcal = Math.round((targets.kcal || 0) * 7);
+        const weeklyTargetKcal = Math.round(dayTargets.reduce((s, t) => s + (t.kcal || 0), 0));
         const remainingBankKcal = Math.round(weeklyTargetKcal - weeklyTotals.kcal);
         const unfilledDays = Math.max(0, 7 - weeklyTotals.days);
         const perRemainingDayKcal = unfilledDays > 0 ? Math.round(remainingBankKcal / unfilledDays) : remainingBankKcal;
-        const proteinAdherenceDays =
-          targets.protein > 0
-            ? daysData.filter((d) => d.items > 0 && d.p >= targets.protein * 0.85).length
-            : 0;
-        const kcalInRangeDays =
-          targets.kcal > 0
-            ? daysData.filter((d) => d.items > 0 && Math.abs(d.kcal - targets.kcal) <= targets.kcal * 0.15).length
-            : 0;
+        const proteinAdherenceDays = daysData.filter((d, i) => {
+          const t = dayTargets[i] || targets;
+          return d.items > 0 && t.protein > 0 && d.p >= t.protein * 0.85;
+        }).length;
+        const kcalInRangeDays = daysData.filter((d, i) => {
+          const t = dayTargets[i] || targets;
+          return d.items > 0 && t.kcal > 0 && Math.abs(d.kcal - t.kcal) <= t.kcal * 0.15;
+        }).length;
         let weekWaterAvgMl = 0;
         let waterLoggedDays = 0;
         try {
           const raw = JSON.parse(localStorage.getItem('he_water_log') || '[]');
           if (Array.isArray(raw)) {
-            const matched = raw.filter(
-              (r: any) => weekDays.includes(String(r?.date || '')) && Number(r?.amountMl) > 0,
-            );
+            const matched = raw.filter((r: any) => weekDays.includes(String(r?.date || '')) && Number(r?.amountMl) > 0);
             waterLoggedDays = matched.length;
             if (waterLoggedDays > 0) {
               const totalWater = matched.reduce((s: number, r: any) => s + Number(r.amountMl || 0), 0);
@@ -433,7 +479,15 @@ export const WeekView: React.FC<WeekViewProps> = ({
               boxShadow: '0 4px 16px rgba(0,0,0,0.15)',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 8,
+                gap: 8,
+              }}
+            >
               <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>🏦 Недельный бюджет</span>
               <span
                 style={{
@@ -445,9 +499,7 @@ export const WeekView: React.FC<WeekViewProps> = ({
                   color: overBank ? '#f87171' : '#00e68a',
                 }}
               >
-                {overBank
-                  ? `Перебор ${Math.abs(remainingBankKcal)} ккал`
-                  : `Запас ${remainingBankKcal} ккал`}
+                {overBank ? `Перебор ${Math.abs(remainingBankKcal)} ккал` : `Запас ${remainingBankKcal} ккал`}
               </span>
             </div>
             <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.75)', marginBottom: 10, lineHeight: 1.45 }}>
@@ -455,7 +507,8 @@ export const WeekView: React.FC<WeekViewProps> = ({
                 unfilledDays > 0 ? (
                   <>
                     Факт <strong style={{ color: '#fff' }}>{Math.round(weeklyTotals.kcal)}</strong> из{' '}
-                    <strong style={{ color: '#fff' }}>{weeklyTargetKcal}</strong> ккал · на оставшиеся {unfilledDays} дн. по{' '}
+                    <strong style={{ color: '#fff' }}>{weeklyTargetKcal}</strong> ккал · на оставшиеся {unfilledDays}{' '}
+                    дн. по{' '}
                     <strong style={{ color: overBank ? '#f87171' : '#00e68a' }}>
                       {Math.max(0, perRemainingDayKcal)} ккал/день
                     </strong>
@@ -560,12 +613,13 @@ export const WeekView: React.FC<WeekViewProps> = ({
           </span>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {daysData.map((d) => {
+          {daysData.map((d, di) => {
             const isToday = d.date === today;
             const isEmpty = d.meals === 0;
+            const rowTarget = dayTargets[di] || targets;
             // rawPct — фактический процент без обрезки: иначе 3000 ккал при цели 2400
             // давали pct=100 и «перебор» (>105%) не срабатывал никогда.
-            const rawPct = targets.kcal > 0 ? Math.round((d.kcal / targets.kcal) * 100) : 0;
+            const rawPct = rowTarget.kcal > 0 ? Math.round((d.kcal / rowTarget.kcal) * 100) : 0;
             const pct = Math.min(100, rawPct);
             const isOver = rawPct > 105;
             const isGood = rawPct >= 85 && rawPct <= 105;

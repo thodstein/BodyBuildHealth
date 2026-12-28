@@ -13,6 +13,7 @@ import { render, waitFor, act, fireEvent } from '@testing-library/react';
 import { FOOD_DB } from '../../../../../core/nutrition-database';
 import { getRecipes } from '../../../../../engines/nutrition-periodization.engine';
 import { isoToday } from '../../../../../engines/bb/bb-contest-prep.engine';
+import { shiftIsoDate } from '../../../../../core/local-date';
 import { saveContestPrepEverywhere } from '../../../../../engines/bb/bb-contest-prep-sync';
 import { buildDayPlan, type MealPlanInput } from '../meal-plan-engine';
 import { correctDayToTargets } from '../day-target-corrector';
@@ -76,7 +77,18 @@ describe('T1-B.1: budget === "low" & potassiumTargetOverride in meal-plan-engine
       'carrot',
       'cabbage',
     ]);
-    const luxuryTokens = ['salmon', 'shrimp', 'almonds', 'walnuts', 'cashew', 'whey_isolate', 'avocado', 'beef_tenderloin', 'lobster', 'macadamia'];
+    const luxuryTokens = [
+      'salmon',
+      'shrimp',
+      'almonds',
+      'walnuts',
+      'cashew',
+      'whey_isolate',
+      'avocado',
+      'beef_tenderloin',
+      'lobster',
+      'macadamia',
+    ];
 
     let sawAffordableStaple = false;
     for (const seed of [1, 2, 3]) {
@@ -193,10 +205,38 @@ describe('T1-B.2: intolerances defense-in-depth in day-target-corrector & planne
     const into = { lowOxalate: true, lowHistamine: true, lowFODMAP: true };
     const pool = getRecipes();
     const meals: any[] = [
-      { label: 'Завтрак', type: 'breakfast', time: '08:00', target: { p: 40, f: 18, c: 65 }, items: [], totals: { kcal: 582, p: 40, f: 18, c: 65 } },
-      { label: 'Обед', type: 'lunch', time: '13:00', target: { p: 50, f: 20, c: 80 }, items: [], totals: { kcal: 700, p: 50, f: 20, c: 80 } },
-      { label: 'Ужин', type: 'dinner', time: '19:00', target: { p: 45, f: 18, c: 60 }, items: [], totals: { kcal: 582, p: 45, f: 18, c: 60 } },
-      { label: 'Перекус', type: 'snack', time: '16:00', target: { p: 25, f: 10, c: 35 }, items: [], totals: { kcal: 330, p: 25, f: 10, c: 35 } },
+      {
+        label: 'Завтрак',
+        type: 'breakfast',
+        time: '08:00',
+        target: { p: 40, f: 18, c: 65 },
+        items: [],
+        totals: { kcal: 582, p: 40, f: 18, c: 65 },
+      },
+      {
+        label: 'Обед',
+        type: 'lunch',
+        time: '13:00',
+        target: { p: 50, f: 20, c: 80 },
+        items: [],
+        totals: { kcal: 700, p: 50, f: 20, c: 80 },
+      },
+      {
+        label: 'Ужин',
+        type: 'dinner',
+        time: '19:00',
+        target: { p: 45, f: 18, c: 60 },
+        items: [],
+        totals: { kcal: 582, p: 45, f: 18, c: 60 },
+      },
+      {
+        label: 'Перекус',
+        type: 'snack',
+        time: '16:00',
+        target: { p: 25, f: 10, c: 35 },
+        items: [],
+        totals: { kcal: 330, p: 25, f: 10, c: 35 },
+      },
     ];
     const res = assembleRecipeDay({
       meals,
@@ -249,10 +289,13 @@ describe('T1-B.3 & B.4: Context addPlanToDiary, planTag dedup, adaptiveKcalOffse
       return React.createElement('div', { 'data-testid': 'meals-wrap' }, c.renderMealList(c.dayPlan, false, 0));
     };
     const { container } = render(
-      React.createElement(
-        IndividualPlanProvider,
-        { profile: null, course: [], labs: [], labAnalysis: null, children: React.createElement(Harness) },
-      ),
+      React.createElement(IndividualPlanProvider, {
+        profile: null,
+        course: [],
+        labs: [],
+        labAnalysis: null,
+        children: React.createElement(Harness),
+      }),
     );
     await waitFor(() => expect(ctxCapture).toBeTruthy());
 
@@ -304,7 +347,10 @@ describe('T1-B.3 & B.4: Context addPlanToDiary, planTag dedup, adaptiveKcalOffse
     act(() => {
       ctxCapture.setPlanDays(3);
     });
-    const targetIso = '2026-12-28';
+    // Дата не должна быть захардкожена: isoToday() — локальная дата, и на следующий
+    // день «завтра» из старой константы уже совпадало с todayIso (date-bomb теста).
+    const targetIso = todayIso;
+    const otherIso = shiftIsoDate(todayIso, 1);
     let singleRes: any;
     act(() => {
       singleRes = ctxCapture.addPlanToDiary(undefined, { onlyCurrentDay: true, targetDateISO: targetIso });
@@ -312,7 +358,7 @@ describe('T1-B.3 & B.4: Context addPlanToDiary, planTag dedup, adaptiveKcalOffse
     expect(singleRes.ok).toBe(true);
     const diaryFinal = JSON.parse(localStorage.getItem('nutrition_diary_v2') || '{}');
     expect(diaryFinal[targetIso]).toBeTruthy();
-    expect(diaryFinal['2026-12-29']).toBeUndefined();
+    expect(diaryFinal[otherIso]).toBeUndefined();
 
     window.removeEventListener('he-diary-updated', onDiaryUpdated);
   });
@@ -321,10 +367,13 @@ describe('T1-B.3 & B.4: Context addPlanToDiary, planTag dedup, adaptiveKcalOffse
     seedContextProfile('cutting');
     ctxCapture = null;
     render(
-      React.createElement(
-        IndividualPlanProvider,
-        { profile: null, course: [], labs: [], labAnalysis: null, children: React.createElement(Probe) },
-      ),
+      React.createElement(IndividualPlanProvider, {
+        profile: null,
+        course: [],
+        labs: [],
+        labAnalysis: null,
+        children: React.createElement(Probe),
+      }),
     );
     await waitFor(() => expect(ctxCapture).toBeTruthy());
 
@@ -373,10 +422,13 @@ describe('T1-B.3 & B.4: Context addPlanToDiary, planTag dedup, adaptiveKcalOffse
 
     ctxCapture = null;
     render(
-      React.createElement(
-        IndividualPlanProvider,
-        { profile: null, course: [], labs: [], labAnalysis: null, children: React.createElement(Probe) },
-      ),
+      React.createElement(IndividualPlanProvider, {
+        profile: null,
+        course: [],
+        labs: [],
+        labAnalysis: null,
+        children: React.createElement(Probe),
+      }),
     );
     await waitFor(() => expect(ctxCapture).toBeTruthy());
 

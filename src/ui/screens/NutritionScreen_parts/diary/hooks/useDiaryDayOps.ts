@@ -6,6 +6,8 @@ import { mergeMealsFromPrevious, previousDateKey } from '../diary-quick-repeat';
 import { withDiaryItemQty } from '../diary-item-qty';
 import { DIARY_SAVE_FAILED_TOAST } from '../diary-save-toast';
 import { isValidItemTime, stampDiaryItem } from '../diary-item-stamp';
+import { getProfile } from '../../../../../core/profile-manager';
+import { pickPlanDayForDate, planDayKindLabel, readPlanForDiary } from '../../IndividualPlan/plan-day-targets';
 
 export interface DiaryConfirmRequest {
   title: string;
@@ -104,9 +106,19 @@ export function useDiaryDayOps({
         ...day.meals,
         [meal]: day.meals[meal].filter((_: any, i: number) => i !== idx),
       };
-      if (meals[meal].length === 0) delete meals[meal];
-      if (Object.keys(meals).length === 0) delete data[selectedDate];
-      else data[selectedDate] = { ...day, meals };
+      // Удалили последнюю позицию приёма — его заметка больше не висит сиротой.
+      const notes = day.mealNotes ? { ...day.mealNotes } : undefined;
+      if (meals[meal].length === 0) {
+        delete meals[meal];
+        if (notes) delete notes[meal];
+      }
+      if (Object.keys(meals).length === 0 && (!notes || Object.keys(notes).length === 0)) delete data[selectedDate];
+      else {
+        const nextDay: any = { ...day, meals };
+        if (notes && Object.keys(notes).length > 0) nextDay.mealNotes = notes;
+        else delete nextDay.mealNotes;
+        data[selectedDate] = nextDay;
+      }
       if (saveDiary(data) === false) {
         showToast(DIARY_SAVE_FAILED_TOAST);
         return;
@@ -376,6 +388,38 @@ export function useDiaryDayOps({
     [mealMood, safeSet],
   );
 
+  /**
+   * Заметка к приёму пищи (DiaryDay.mealNotes[meal]). Пустая строка удаляет заметку.
+   * Запись только через saveDiary с проверкой результата — quota-ошибка не теряет данные молча.
+   */
+  const saveMealNote = useCallback(
+    (meal: string, note: string) => {
+      const mealName = String(meal || '').trim();
+      if (!mealName) return;
+      const text = String(note || '')
+        .trim()
+        .slice(0, 300);
+      const prevDay = diaryData[selectedDate];
+      if (!prevDay?.meals?.[mealName]) {
+        showToast('❌ Приём не найден');
+        return;
+      }
+      const prevNotes: Record<string, string> = { ...(prevDay.mealNotes || {}) };
+      if (text) prevNotes[mealName] = text;
+      else delete prevNotes[mealName];
+      const nextDay: any = { ...prevDay };
+      if (Object.keys(prevNotes).length > 0) nextDay.mealNotes = prevNotes;
+      else delete nextDay.mealNotes;
+      const data = { ...diaryData, [selectedDate]: nextDay };
+      if (saveDiary(data) === false) {
+        showToast(DIARY_SAVE_FAILED_TOAST);
+        return;
+      }
+      showToast(text ? `📝 Заметка к «${mealName}» сохранена` : `📝 Заметка к «${mealName}» удалена`);
+    },
+    [diaryData, selectedDate, saveDiary, showToast],
+  );
+
   const savePatterns = useCallback(
     (date: string, patterns: string[]) => {
       const upd = { ...foodPatterns, [date]: patterns };
@@ -396,17 +440,34 @@ export function useDiaryDayOps({
 
   const importFromPlan = useCallback(() => {
     try {
-      const plans = JSON.parse(localStorage.getItem('he_saved_nutrition_plans') || '[]');
-      if (plans.length === 0) {
+      // Активный план → последний сохранённый; день подбираем под ВЫБРАННУЮ дату
+      // (недельный/3-дневный цикл от даты плана), а не всегда dayPlan.
+      const plan = readPlanForDiary();
+      if (!plan) {
         showToast('❌ Нет сохранённых планов');
         return;
       }
-      const latest = plans[0];
-      const meals = latest.dayPlan?.meals || [];
+      let goal = 'maintenance';
+      let bodyFatPct: number | null = null;
+      let sex: 'male' | 'female' | undefined;
+      try {
+        const settings: any = getProfile()?.settings;
+        goal =
+          settings?.goals?.primaryGoal || settings?.lifestyle?.goal || settings?.training?.primaryGoal || 'maintenance';
+        const bf = Number(settings?.personal?.bodyFatPct ?? settings?.personal?.bodyFat);
+        bodyFatPct = Number.isFinite(bf) && bf > 0 ? bf : null;
+        sex = settings?.personal?.sex === 'female' ? 'female' : settings?.personal?.sex === 'male' ? 'male' : undefined;
+      } catch {
+        /* профиль необязателен */
+      }
+      const picked = pickPlanDayForDate(plan, selectedDate, { goal, bodyFatPct, sex });
+      const pickedDay = picked?.day || plan.dayPlan || plan.weekPlan?.days?.[0] || plan.threeDayPlan?.days?.[0] || null;
+      const meals = Array.isArray(pickedDay?.meals) ? pickedDay.meals : [];
       if (meals.length === 0) {
         showToast('❌ План пуст — нет приёмов');
         return;
       }
+      const dayKindLabel = picked ? planDayKindLabel(picked.kind) : null;
       const applyPlanImport = () => {
         const data = { ...diaryData };
         // FIX button-audit: план дописывался в объект дня из diaryData на месте —
@@ -447,7 +508,7 @@ export function useDiaryDayOps({
           showToast(DIARY_SAVE_FAILED_TOAST);
           return;
         }
-        showToast('✅ Импортировано из плана');
+        showToast(`✅ Импортировано из плана${dayKindLabel ? ` (${dayKindLabel})` : ''}`);
       };
       // FIX (аудит NUT-07): повторное «Из плана» молча удваивало день. Спрашиваем, если
       // в выбранном дне уже есть записи; отмена не трогает данные.
@@ -524,6 +585,7 @@ export function useDiaryDayOps({
     pasteDay,
     repeatPreviousDay,
     saveMealMood,
+    saveMealNote,
     savePatterns,
     saveTriggers,
     importFromPlan,

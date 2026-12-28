@@ -101,6 +101,17 @@ describe('клетчатка в поиске дневника (офлайн-ка
     expect(screen.getAllByText('45 ккал').length).toBeGreaterThan(0);
   }, 20000);
 
+  it('результаты поиска показывают состояние продукта (сухое/готовое) до порции', async () => {
+    renderDiaryAdd();
+    fireEvent.change(screen.getByLabelText('Поиск продуктов'), { target: { value: 'овсяные хлопья' } });
+
+    expect(await screen.findByText('Овсяные хлопья (сухие)', undefined, { timeout: 4000 })).toBeTruthy();
+    const badge = document.querySelector('.nd-state-badge') as HTMLElement;
+    expect(badge).toBeTruthy();
+    expect(badge.getAttribute('data-food-state')).toBe('dry');
+    expect(document.body.textContent).toContain('сухое');
+  }, 20000);
+
   it('порция с этикетки 4 г попадает в очередь как 4 г, а не 10 г', async () => {
     renderDiaryAdd();
     fireEvent.change(screen.getByLabelText('Поиск продуктов'), { target: { value: 'псиллиум' } });

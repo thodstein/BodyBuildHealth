@@ -22,6 +22,8 @@ export interface NutritionReportInput {
   microTargets?: Record<string, number>;
   allergenMatcher?: (food: any, allergenId: string) => boolean;
   waterMl?: number;
+  /** Цель воды из профиля/плана (resolveWaterTargetMl); без неё — прежний расчёт по весу. */
+  waterTargetMl?: number;
   injections?: { type: string; dose: number; name: string; time?: string }[];
   workoutTime?: string;
 }
@@ -297,7 +299,7 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
     const itemMicros = (item as any).micros as Record<string, number> | undefined;
     for (const tgtKey of Object.keys(microTargetMap)) {
       if (tgtKey === 'Fiber') {
-        const v = food?.fiber || (itemMicros?.fiber_g ? (itemMicros.fiber_g / Math.max(0.01, ratio)) : 0);
+        const v = food?.fiber || (itemMicros?.fiber_g ? itemMicros.fiber_g / Math.max(0.01, ratio) : 0);
         if (v > 0) {
           microTotals[tgtKey] = (microTotals[tgtKey] || 0) + v * ratio;
           if (!microFoods[tgtKey]) microFoods[tgtKey] = new Set();
@@ -321,7 +323,7 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
         microFoods[tgtKey].add(food?.name || item.name);
       }
     }
-    const pVal = food ? (getMicro(food, 'P') || (food.micros?.P as number) || 0) : 0;
+    const pVal = food ? getMicro(food, 'P') || (food.micros?.P as number) || 0 : 0;
     if (pVal > 0) {
       microTotals['P'] = (microTotals['P'] || 0) + pVal * ratio;
     }
@@ -496,7 +498,11 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
   });
   const waterBaseTarget = effectiveWeight * 30; // 30 ml/kg
   const waterPharmaTarget = hasAAS ? effectiveWeight * 40 : effectiveWeight * 35; // 40 on AAS, 35 otherwise
-  const waterTarget = waterPharmaTarget;
+  const explicitWaterTarget = Number(input.waterTargetMl);
+  const waterTarget =
+    Number.isFinite(explicitWaterTarget) && explicitWaterTarget > 0
+      ? Math.round(explicitWaterTarget)
+      : waterPharmaTarget;
   // FIX (аудит NUT-04): отсутствие дневника воды — это «нет данных», а не 0 мл.
   const waterKnown = Number.isFinite(waterMl);
   const waterActual = waterKnown ? Math.max(0, waterMl as number) : 0;
@@ -859,7 +865,13 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
   const caMgRatio = mgMg > 0 ? caMg / mgMg : 0;
   const targetCaMgRatio = 2.5;
   const caMgKnown = mgMg > 0;
-  let caMgStatus = !caMgKnown ? 'low_ca' : caMgRatio >= 1.5 && caMgRatio <= 3.5 ? 'ok' : caMgRatio > 3.5 ? 'high_ca' : 'low_ca';
+  let caMgStatus = !caMgKnown
+    ? 'low_ca'
+    : caMgRatio >= 1.5 && caMgRatio <= 3.5
+      ? 'ok'
+      : caMgRatio > 3.5
+        ? 'high_ca'
+        : 'low_ca';
   const caMgRecs: string[] = [];
   if (!caMgKnown) caMgRecs.push('Нет данных по магнию — добавьте орехи, зелень, бобовые.');
   else if (caMgRatio > 3.5)

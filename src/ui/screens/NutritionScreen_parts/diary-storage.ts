@@ -79,6 +79,11 @@ export interface DiaryMeals {
 
 export interface DiaryDay {
   meals: DiaryMeals;
+  /**
+   * Заметка к приёму пищи (кафе, самочувствие, замена продукта), ключ — имя приёма.
+   * Поле аддитивное: старые дни без него валидны; пустые заметки не храним.
+   */
+  mealNotes?: Record<string, string>;
 }
 
 export interface DiaryData {

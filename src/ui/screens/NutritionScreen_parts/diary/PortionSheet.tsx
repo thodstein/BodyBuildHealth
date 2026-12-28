@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { per100Food } from './food-basis';
+import { diaryFoodStateLabel, resolveFoodState } from './diary-item-stamp';
+import { findFoodStateCounterpart } from './food-state-swap';
 
 /**
  * PortionSheet — всплывающее окно «сколько грамм?» при добавлении продукта
@@ -23,9 +25,11 @@ export interface PortionFoodLike {
   barcode?: string;
   servingSize?: string;
   /** Микросы на 100 г — пересчитываются вместе с КБЖУ. */
-  micros?: Record<string, number>;
+  micros?: Record<string, number | undefined>;
   /** Типовая порция продукта, г (сухие порошки/добавки: 10 г вместо 100 г). */
   defaultPortion?: number;
+  /** Состояние продукта (готовое/сухое/сырое…): граммы относятся именно к нему. */
+  foodState?: string;
 }
 
 interface Props {
@@ -53,12 +57,34 @@ const defaultGrams = (food: { defaultPortion?: number } | null): string => {
 
 export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueue, onAddDirect, onAddToBase }) => {
   const [gramsRaw, setGramsRaw] = useState('100');
+  /** Выбранный парный продукт другого состояния (сухое ↔ готовое). */
+  const [swapFood, setSwapFood] = useState<PortionFoodLike | null>(null);
 
   // Каждый новый продукт начинается со своей типовой порции: у сухих порошков
   // (клетчатка) — 10 г, у обычной еды — привычные 100 г.
   useEffect(() => {
     if (open) setGramsRaw(defaultGrams(food));
+    setSwapFood(null);
   }, [open, food?.id, food?.name, food?.defaultPortion]);
+
+  const activeFood = swapFood ?? food;
+  const activeState = useMemo(() => {
+    if (!activeFood) return undefined;
+    return resolveFoodState({
+      foodId: String(activeFood.id ?? ''),
+      name: activeFood.name,
+      foodState: activeFood.foodState,
+    });
+  }, [activeFood]);
+  const activeStateLabel = diaryFoodStateLabel(activeState);
+  /** Парный продукт с другим состоянием (только явные пары из FOOD_DB). */
+  const counterpart = useMemo(() => {
+    if (!activeFood) return undefined;
+    return findFoodStateCounterpart(activeFood);
+  }, [activeFood]);
+  const counterpartLabel = diaryFoodStateLabel(
+    counterpart?.foodState ?? resolveFoodState({ foodId: counterpart?.id, name: counterpart?.name }),
+  );
 
   const grams = clampGrams(Number.parseFloat(gramsRaw.replace(',', '.')) || 100);
   // Порция с упаковки («60 г», «1 шт = 45 г») — как в MFP: быстрый чип рядом
@@ -67,22 +93,22 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
     // Порция с упаковки («60 г», «1 шт = 45 г», «1 ч. л. (4 г)»): сначала ищем
     // граммы — иначе из «1 ч. л. (4 г)» бралась бы единица, и чип превращался
     // в «1 г · порция».
-    const text = String(food?.servingSize || '');
+    const text = String(activeFood?.servingSize || '');
     const m = text.match(/(\d+(?:[.,]\d+)?)\s*г/) || text.match(/(\d+(?:[.,]\d+)?)/);
     if (!m) return null;
     const g = clampGrams(Number.parseFloat(m[1].replace(',', '.')));
     return g !== 100 ? g : null;
-  }, [food]);
+  }, [activeFood]);
   const quickChips = useMemo(() => {
     // У продуктов с типовой малой порцией (сухая клетчатка) 150–250 г — не порция:
     // набор чипов начинается с 1–50 г, но порция с упаковки остаётся первой.
-    const small = Number(food?.defaultPortion) > 0;
+    const small = Number(activeFood?.defaultPortion) > 0;
     const base = small ? QUICK_GRAMS_SMALL : QUICK_GRAMS;
     return servingGrams ? Array.from(new Set([servingGrams, ...base])).sort((a, b) => a - b) : base;
-  }, [servingGrams, food?.defaultPortion]);
+  }, [servingGrams, activeFood?.defaultPortion]);
   // FIX button-audit: fast_food в FOOD_DB хранит КБЖУ порции (Big Mac — 540 ккал
   // на 220 г). Считаем всё от пересчёта на 100 г: иначе 220 г давали 1188 ккал.
-  const baseFood = useMemo(() => per100Food(food), [food]);
+  const baseFood = useMemo(() => per100Food(activeFood), [activeFood]);
   const totals = useMemo(() => {
     const f = grams / 100;
     return {
@@ -102,12 +128,23 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  if (!open || !food) return null;
-  const shownFood = baseFood ?? food;
+  if (!open || !activeFood) return null;
+  const shownFood = baseFood ?? activeFood;
 
   const action = (fn: () => void) => {
     fn();
     onClose();
+  };
+
+  /**
+   * Продукт наружу уходит со своим состоянием (если оно явное или id есть в FOOD_DB):
+   * штамп дневника запишет его в foodState. По одному имени состояние не навязываем —
+   * это делает stampDiaryItem при сохранении, а тестовый/внешний продукт не мутируем.
+   */
+  const withFoodState = (f: PortionFoodLike): PortionFoodLike => {
+    const explicit = typeof f.foodState === 'string' && f.foodState.trim() ? f.foodState.trim() : undefined;
+    const st = explicit || (f.id !== undefined && f.id !== '' ? resolveFoodState({ foodId: String(f.id) }) : undefined);
+    return st ? { ...f, foodState: st } : f;
   };
 
   const sheet = (
@@ -129,7 +166,7 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Порция: ${food.name || 'продукт'}`}
+        aria-label={`Порция: ${activeFood.name || 'продукт'}`}
         className="nd-portion-sheet"
         style={{
           width: '100%',
@@ -160,12 +197,62 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 15, fontWeight: 800, lineHeight: 1.3, overflowWrap: 'anywhere' }}>
-              {food.name || 'Продукт'}
+              {activeFood.name || 'Продукт'}
             </div>
             <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 3 }}>
-              {food.brand ? `${food.brand} · ` : ''}КБЖУ на 100 г: {Math.round(shownFood.kcal || 0)} ккал · Б{' '}
+              {activeFood.brand ? `${activeFood.brand} · ` : ''}КБЖУ на 100 г
+              {activeStateLabel ? ` ${activeStateLabel}` : ''}: {Math.round(shownFood.kcal || 0)} ккал · Б{' '}
               {round1(shownFood.protein || 0)} · Ж {round1(shownFood.fat || 0)} · У {round1(shownFood.carbs || 0)}
             </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 5 }}>
+              {activeStateLabel && (
+                <span
+                  className="nd-portion-state"
+                  data-food-state={activeState}
+                  title="Граммы относятся именно к этому состоянию продукта"
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    padding: '2px 7px',
+                    borderRadius: 999,
+                    color: activeState === 'dry' ? '#fbbf24' : 'rgba(255,255,255,0.8)',
+                    background: activeState === 'dry' ? 'rgba(251,191,36,0.14)' : 'rgba(255,255,255,0.07)',
+                    border:
+                      activeState === 'dry' ? '1px solid rgba(251,191,36,0.35)' : '1px solid rgba(255,255,255,0.1)',
+                  }}
+                >
+                  100 г · {activeStateLabel}
+                </span>
+              )}
+            </div>
+            {counterpart && (
+              <div style={{ marginTop: 6 }}>
+                <button
+                  type="button"
+                  onClick={() => setSwapFood(counterpart)}
+                  aria-label={`Переключить на ${counterpartLabel || 'другое состояние'}: ${counterpart.name}`}
+                  className="nd-portion-swap"
+                  style={{
+                    width: '100%',
+                    minHeight: 44,
+                    padding: '7px 10px',
+                    borderRadius: 10,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: '#93c5fd',
+                    background: 'rgba(59,130,246,0.10)',
+                    border: '1px solid rgba(59,130,246,0.28)',
+                  }}
+                >
+                  ↔ {counterpart.name} · {Math.round(counterpart.kcal || 0)} ккал/100 г
+                </button>
+                <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', marginTop: 3, lineHeight: 1.3 }}>
+                  Граммы не пересчитываются автоматически: сухой и готовый продукт — разный вес порции.
+                </div>
+              </div>
+            )}
           </div>
           <button
             type="button"
@@ -284,7 +371,7 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
         <div style={{ display: 'flex', gap: 8 }}>
           <button
             type="button"
-            onClick={() => action(() => onAddToQueue(shownFood, grams))}
+            onClick={() => action(() => onAddToQueue(withFoodState(shownFood), grams))}
             aria-label="Добавить в очередь"
             className="nd-portion-add"
             style={{
@@ -304,7 +391,7 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
           {onAddDirect && (
             <button
               type="button"
-              onClick={() => action(() => onAddDirect(shownFood, grams))}
+              onClick={() => action(() => onAddDirect(withFoodState(shownFood), grams))}
               aria-label="Сразу в дневник"
               className="nd-portion-direct"
               style={{
@@ -326,7 +413,7 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
 
         <button
           type="button"
-          onClick={() => action(() => onAddToBase(shownFood))}
+          onClick={() => action(() => onAddToBase(withFoodState(shownFood)))}
           aria-label="Добавить в мою базу продуктов"
           className="nd-portion-base"
           style={{

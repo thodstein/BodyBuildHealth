@@ -41,6 +41,7 @@ import { useCustomFoods } from './hooks/useCustomFoods';
 import { clampItemGrams } from './portion-limits';
 import { readFavIds, servingQtyGrams, toggleFavorite } from './food-favorites';
 import { per100Food } from './food-basis';
+import { diaryFoodStateLabel, resolveFoodState } from './diary-item-stamp';
 import { copyOrShareText } from '../../../../core/apk-share';
 import { startDictation, openMicrophoneSettings, type DictationSession } from '../../../../engines/note-speech';
 import { normalizeVoiceFoodText } from './voice-food-text';
@@ -510,6 +511,11 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
       // добавлял порошок порцией 100 г вместо 30 г.
       servingSize: food.servingSize,
       defaultPortion: food.defaultPortion,
+      foodState: resolveFoodState({
+        foodId: String(food?.id ?? food?.foodId ?? ''),
+        name: food?.name,
+        foodState: food?.foodState,
+      }),
     });
     setFavIds(readFavIds());
     try {
@@ -517,6 +523,38 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
     } catch {
       /* ignore */
     }
+  };
+  /** Бейдж состояния продукта (сухое/готовое/сырое…): видно ДО выбора порции. */
+  const stateBadge = (food: any) => {
+    const st = resolveFoodState({
+      foodId: String(food?.id ?? food?.foodId ?? ''),
+      name: food?.name,
+      foodState: food?.foodState,
+    });
+    const label = diaryFoodStateLabel(st);
+    if (!label) return null;
+    const isDry = st === 'dry';
+    return (
+      <span
+        className="nd-state-badge"
+        data-food-state={st}
+        title="Граммы КБЖУ относятся к этому состоянию продукта"
+        style={{
+          display: 'inline-block',
+          marginLeft: 5,
+          fontSize: 9,
+          fontWeight: 700,
+          padding: '1px 5px',
+          borderRadius: 5,
+          verticalAlign: 'middle',
+          color: isDry ? '#fbbf24' : 'rgba(255,255,255,0.68)',
+          background: isDry ? 'rgba(251,191,36,0.14)' : 'rgba(255,255,255,0.06)',
+          border: isDry ? '1px solid rgba(251,191,36,0.3)' : '1px solid transparent',
+        }}
+      >
+        {label}
+      </span>
+    );
   };
   const favButton = (food: any) => {
     const on = favIds.includes(String(food?.id || food?.name || ''));
@@ -2418,7 +2456,10 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                           color: '#fff',
                         }}
                       >
-                        <div style={nameStyle}>{f.name}</div>
+                        <div style={nameStyle}>
+                          {f.name}
+                          {stateBadge(f)}
+                        </div>
                         {macros(f.kcal, f.protein, f.fat, f.carbs)}
                         {f.description ? (
                           <div
@@ -2991,7 +3032,10 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                             color: '#fff',
                           }}
                         >
-                          <div style={nameStyle}>{f.name}</div>
+                          <div style={nameStyle}>
+                            {f.name}
+                            {stateBadge(f)}
+                          </div>
                           {f.brand ? (
                             <div
                               style={{

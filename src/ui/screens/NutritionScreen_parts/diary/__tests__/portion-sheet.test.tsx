@@ -7,6 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { PortionSheet } from '../PortionSheet';
+import { findFoodById } from '../../../../../core/nutrition-database';
 
 type Props = Parameters<typeof PortionSheet>[0];
 
@@ -131,5 +132,49 @@ describe('PortionSheet — порция из поиска', () => {
     expect(input.value).toBe('4');
     fireEvent.click(screen.getByLabelText('Добавить в очередь'));
     expect(props.onAddToQueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'f1' }), 4);
+  });
+});
+
+describe('PortionSheet — состояние продукта (сухое/готовое)', () => {
+  it('показывает бейдж состояния и предупреждение о сухом весе', () => {
+    const dry = findFoodById('oats_dry')!;
+    renderSheet({ food: dry as any });
+    expect(document.body.textContent).toContain('Овсяные хлопья (сухие)');
+    expect(document.body.textContent).toContain('КБЖУ на 100 г сухое');
+    const badge = document.querySelector('.nd-portion-state') as HTMLElement;
+    expect(badge.getAttribute('data-food-state')).toBe('dry');
+    expect(badge.textContent).toContain('сухое');
+    expect(document.body.textContent).toContain('367 ккал');
+  });
+
+  it('переключает овсянку с сухой на готовую без пересчёта граммов', () => {
+    const dry = findFoodById('oats_dry')!;
+    const { props } = renderSheet({ food: dry as any });
+    const swap = screen.getByLabelText(/Переключить на готовое/) as HTMLButtonElement;
+    fireEvent.click(swap);
+    // Граммы остались прежними (100), а КБЖУ пересчитаны по готовому продукту.
+    const input = screen.getByLabelText('Порция в граммах') as HTMLInputElement;
+    expect(input.value).toBe('100');
+    expect(document.body.textContent).toContain('КБЖУ на 100 г готовое');
+    expect(document.body.textContent).toContain('71 ккал');
+    expect((document.querySelector('.nd-portion-state') as HTMLElement).getAttribute('data-food-state')).toBe('cooked');
+    fireEvent.click(screen.getByLabelText('Добавить в очередь'));
+    expect(props.onAddToQueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'oats', foodState: 'cooked' }), 100);
+  });
+
+  it('без пары переключателя нет, а у продукта вне FOOD_DB нет и бейджа', () => {
+    renderSheet({ food: { ...food, id: 'external-unique-1', name: 'Неизвестный продукт без состояния' } });
+    expect(document.querySelector('.nd-portion-state')).toBeNull();
+    expect(document.querySelector('.nd-portion-swap')).toBeNull();
+    cleanup();
+    renderSheet({ food: findFoodById('rice_white') as any });
+    expect(document.querySelector('.nd-portion-state')?.textContent).toContain('готовое');
+    expect(document.querySelector('.nd-portion-swap')).toBeNull();
+  });
+
+  it('в очередь уходит foodState из FOOD_DB', () => {
+    const { props } = renderSheet({ food: findFoodById('oats') as any });
+    fireEvent.click(screen.getByLabelText('Добавить в очередь'));
+    expect(props.onAddToQueue).toHaveBeenCalledWith(expect.objectContaining({ id: 'oats', foodState: 'cooked' }), 100);
   });
 });

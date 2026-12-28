@@ -65,6 +65,23 @@ function coerceQty(q: unknown): number {
   return 100;
 }
 
+/** Только непустые строковые заметки (аддитивное поле mealNotes). */
+function sanitizeMealNotes(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [meal, note] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof meal !== 'string' || !meal.trim()) continue;
+    if (typeof note !== 'string') continue;
+    const text = note.trim().slice(0, 300);
+    if (text) out[meal] = text;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function mergeMealNotes(a: unknown, b: unknown): Record<string, string> | undefined {
+  return sanitizeMealNotes({ ...(sanitizeMealNotes(a) || {}), ...(sanitizeMealNotes(b) || {}) });
+}
+
 /**
  * FIX (аудит NUT-01): спасаем всё, что валидно, вместо удаления дневника.
  * Битая запись/день выпадают, остальное остаётся; исходный JSON уходит в карантин.
@@ -95,7 +112,10 @@ function salvageDiary(raw: unknown): { data: DiaryData; dropped: number } {
       dropped += items.length - good.length;
       if (good.length > 0) mealsOut[mealType] = good;
     }
-    if (Object.keys(mealsOut).length > 0) out[date] = { meals: mealsOut };
+    const notes = sanitizeMealNotes((day as Record<string, unknown>)['mealNotes']);
+    if (Object.keys(mealsOut).length > 0 || notes) {
+      out[date] = notes ? { meals: mealsOut, mealNotes: notes } : { meals: mealsOut };
+    }
   }
   return { data: out, dropped };
 }
@@ -112,7 +132,8 @@ function migrateV1ToV2(data: DiaryData): DiaryData {
         micros: item.micros || {},
       }));
     }
-    migrated[date] = { meals: newMeals };
+    const notes = sanitizeMealNotes(day.mealNotes);
+    migrated[date] = notes ? { meals: newMeals, mealNotes: notes } : { meals: newMeals };
   }
   return migrated;
 }
@@ -260,8 +281,14 @@ export function removeMealEntryV2(dateISO: string, mealType: string, index: numb
   if (!data[dateISO]?.meals[mealType]) return;
   if (!Number.isInteger(index) || index < 0 || index >= data[dateISO].meals[mealType].length) return;
   data[dateISO].meals[mealType].splice(index, 1);
-  if (data[dateISO].meals[mealType].length === 0) delete data[dateISO].meals[mealType];
-  if (Object.keys(data[dateISO].meals).length === 0) delete data[dateISO];
+  if (data[dateISO].meals[mealType].length === 0) {
+    delete data[dateISO].meals[mealType];
+    if (data[dateISO].mealNotes) {
+      delete data[dateISO].mealNotes[mealType];
+      if (Object.keys(data[dateISO].mealNotes).length === 0) delete data[dateISO].mealNotes;
+    }
+  }
+  if (Object.keys(data[dateISO].meals).length === 0 && !data[dateISO].mealNotes) delete data[dateISO];
   writeDiaryV2(data);
 }
 
@@ -309,8 +336,10 @@ export function importDiaryJSON(json: string): { success: boolean; error?: strin
         merged[date] = incomingDay;
         continue;
       }
+      const notes = mergeMealNotes(existing.mealNotes, incomingDay.mealNotes);
       merged[date] = {
         meals: { ...existing.meals },
+        ...(notes ? { mealNotes: notes } : {}),
       };
       for (const [meal, items] of Object.entries(incomingDay.meals)) {
         merged[date].meals[meal] = [...(merged[date].meals[meal] || []), ...items];
@@ -332,15 +361,381 @@ export function exportDiaryCSV(): string {
     const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
     return `"${safe.replace(/"/g, '""')}"`;
   };
-  const rows: string[] = ['Date,Meal,Food,Qty (g),Kcal,Protein (g),Fat (g),Carbs (g)'];
+  // Основные 8 колонок сохранены для совместимости; дальше — аддитивные поля записи,
+  // чтобы round-trip собственного CSV не терял micros/foodState/время/источник.
+  const rows: string[] = [
+    'Date,Meal,Food,Qty (g),Kcal,Protein (g),Fat (g),Carbs (g),Time,FoodId,FoodState,Source,Barcode,Micros',
+  ];
   for (const [date, day] of Object.entries(data)) {
     for (const [meal, items] of Object.entries(day.meals)) {
       for (const item of items) {
-        rows.push([date, meal, item.name, item.qty || 100, item.kcal, item.p, item.f, item.c].map(csv).join(','));
+        rows.push(
+          [
+            date,
+            meal,
+            item.name,
+            item.qty || 100,
+            item.kcal,
+            item.p,
+            item.f,
+            item.c,
+            item.time || '',
+            item.foodId || '',
+            item.foodState || '',
+            item.source || '',
+            item.barcode || '',
+            item.micros && Object.keys(item.micros).length > 0 ? JSON.stringify(item.micros) : '',
+          ]
+            .map(csv)
+            .join(','),
+        );
       }
     }
   }
   return rows.join('\n');
+}
+
+// ─── CSV import: round-trip собственного экспорта ────────────────────────────
+
+export interface DiaryCsvPreviewRow {
+  /** Номер строки в файле (1-based, шапка = строка 1). */
+  line: number;
+  date: string;
+  meal: string;
+  item: DiaryMealItem;
+}
+
+export interface DiaryCsvSkippedRow {
+  line: number;
+  reason: string;
+}
+
+export interface DiaryCsvParseResult {
+  rows: DiaryCsvPreviewRow[];
+  skipped: DiaryCsvSkippedRow[];
+  days: string[];
+  totalItems: number;
+  error?: string;
+}
+
+export interface DiaryCsvImportResult {
+  success: boolean;
+  error?: string;
+  imported: number;
+  skipped: number;
+  duplicates: number;
+  days: number;
+}
+
+/** Снять защитный префикс-апостроф формулы Excel (обратная операция к exportDiaryCSV). */
+function unescapeCsvFormula(value: string): string {
+  const s = String(value ?? '');
+  return /^'[=+\-@\t\r]/.test(s) ? s.slice(1) : s;
+}
+
+/** RFC-4180-подобный разбор: кавычки, удвоенные кавычки, запятые и переводы строк внутри. */
+function parseCsvRows(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+  const src = String(text ?? '').replace(/^\uFEFF/, '');
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && src[i + 1] === '\n') i++;
+      row.push(field);
+      field = '';
+      rows.push(row);
+      row = [];
+    } else {
+      field += ch;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+  // Полностью пустые строки (хвостовой перевод строки) не считаем данными.
+  return rows.filter((r) => r.some((cell) => String(cell ?? '').trim() !== ''));
+}
+
+const CSV_HEADER_ALIASES: Record<string, string> = {
+  date: 'date',
+  дата: 'date',
+  meal: 'meal',
+  приём: 'meal',
+  прием: 'meal',
+  food: 'food',
+  продукт: 'food',
+  'qty (g)': 'qty',
+  qty: 'qty',
+  'кол-во': 'qty',
+  количество: 'qty',
+  kcal: 'kcal',
+  ккал: 'kcal',
+  'protein (g)': 'p',
+  protein: 'p',
+  'белки (г)': 'p',
+  белки: 'p',
+  'fat (g)': 'f',
+  fat: 'f',
+  'жиры (г)': 'f',
+  жиры: 'f',
+  'carbs (g)': 'c',
+  carbs: 'c',
+  'углеводы (г)': 'c',
+  углеводы: 'c',
+  time: 'time',
+  время: 'time',
+  foodid: 'foodId',
+  'food id': 'foodId',
+  foodstate: 'foodState',
+  source: 'source',
+  barcode: 'barcode',
+  micros: 'micros',
+};
+
+function isValidIsoDateString(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const dt = new Date(y, mo - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
+}
+
+function parseCsvNumberCell(raw: string): number | null {
+  const s = unescapeCsvFormula(String(raw ?? '').trim()).replace(',', '.');
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+function parseCsvQtyCell(raw: string): number | null {
+  const s = unescapeCsvFormula(String(raw ?? '').trim());
+  if (!s) return 100;
+  if (/^-\s*\d/.test(s)) return null; // отрицательная порция — битая строка, не выдёргиваем «5» из «-5»
+  const m = s.replace(',', '.').match(/\d+(?:\.\d+)?/);
+  if (!m) return null;
+  const n = Number(m[0]);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+}
+
+const CSV_FOOD_STATES = new Set(['raw', 'cooked', 'dry', 'powder', 'liquid', 'as_is']);
+
+/**
+ * Разбор CSV дневника (собственный формат exportDiaryCSV и его старые 8-колоночные файлы).
+ * Валидирует каждую строку: битые/неполные уходят в `skipped` с причиной и номером строки,
+ * валидные — в `rows` для предпросмотра перед импортом.
+ */
+export function parseDiaryCSV(text: string): DiaryCsvParseResult {
+  const table = parseCsvRows(text);
+  if (table.length === 0) {
+    return { rows: [], skipped: [], days: [], totalItems: 0, error: 'Файл пуст' };
+  }
+  const header = table[0].map((cell) =>
+    unescapeCsvFormula(String(cell ?? '').trim())
+      .toLowerCase()
+      .replace(/\s+/g, ' '),
+  );
+  const col: Record<string, number> = {};
+  header.forEach((h, i) => {
+    const key = CSV_HEADER_ALIASES[h];
+    if (key && col[key] === undefined) col[key] = i;
+  });
+  const required = ['date', 'meal', 'food', 'kcal', 'p', 'f', 'c'];
+  if (required.some((k) => col[k] === undefined)) {
+    return {
+      rows: [],
+      skipped: [],
+      days: [],
+      totalItems: 0,
+      error: 'Неверная шапка CSV: нужны колонки Date, Meal, Food, Kcal, Protein (g), Fat (g), Carbs (g)',
+    };
+  }
+
+  const get = (row: string[], key: string): string => {
+    const idx = col[key];
+    if (idx === undefined) return '';
+    return String(row[idx] ?? '');
+  };
+
+  const rows: DiaryCsvPreviewRow[] = [];
+  const skipped: DiaryCsvSkippedRow[] = [];
+
+  for (let i = 1; i < table.length; i++) {
+    const line = i + 1;
+    const raw = table[i];
+    const date = unescapeCsvFormula(get(raw, 'date')).trim();
+    if (!isValidIsoDateString(date)) {
+      skipped.push({ line, reason: 'некорректная дата' });
+      continue;
+    }
+    const meal = unescapeCsvFormula(get(raw, 'meal')).trim();
+    if (!meal) {
+      skipped.push({ line, reason: 'пустой приём пищи' });
+      continue;
+    }
+    const name = unescapeCsvFormula(get(raw, 'food')).trim();
+    if (!name) {
+      skipped.push({ line, reason: 'пустое название продукта' });
+      continue;
+    }
+    const kcal = parseCsvNumberCell(get(raw, 'kcal'));
+    const p = parseCsvNumberCell(get(raw, 'p'));
+    const f = parseCsvNumberCell(get(raw, 'f'));
+    const c = parseCsvNumberCell(get(raw, 'c'));
+    if (kcal === null || p === null || f === null || c === null) {
+      skipped.push({ line, reason: 'нечисловые КБЖУ' });
+      continue;
+    }
+    if (kcal < 0 || p < 0 || f < 0 || c < 0) {
+      skipped.push({ line, reason: 'отрицательные КБЖУ' });
+      continue;
+    }
+    const qty = parseCsvQtyCell(get(raw, 'qty'));
+    if (qty === null) {
+      skipped.push({ line, reason: 'некорректное количество' });
+      continue;
+    }
+    const item: DiaryMealItem = { name, kcal, p, f, c, qty };
+    const time = unescapeCsvFormula(get(raw, 'time')).trim();
+    if (/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) item.time = time;
+    const foodId = unescapeCsvFormula(get(raw, 'foodId')).trim();
+    if (foodId) item.foodId = foodId;
+    const foodState = unescapeCsvFormula(get(raw, 'foodState')).trim();
+    if (CSV_FOOD_STATES.has(foodState)) item.foodState = foodState;
+    const source = unescapeCsvFormula(get(raw, 'source')).trim();
+    if (source) item.source = source;
+    const barcode = unescapeCsvFormula(get(raw, 'barcode')).trim();
+    if (barcode) item.barcode = barcode;
+    const microsRaw = unescapeCsvFormula(get(raw, 'micros')).trim();
+    if (microsRaw) {
+      try {
+        const parsed = JSON.parse(microsRaw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const micros: Record<string, number> = {};
+          for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+            const n = Number(v);
+            if (Number.isFinite(n)) micros[k] = n;
+          }
+          if (Object.keys(micros).length > 0) item.micros = micros;
+        }
+      } catch {
+        /* micros необязательны: строка остаётся валидной, просто без микро */
+      }
+    }
+    if (!isValidMealItem(item)) {
+      skipped.push({ line, reason: 'запись не прошла валидацию' });
+      continue;
+    }
+    rows.push({ line, date, meal, item });
+  }
+
+  const days = [...new Set(rows.map((r) => r.date))].sort();
+  return { rows, skipped, days, totalItems: rows.length };
+}
+
+function diaryItemDedupKey(item: DiaryMealItem): string {
+  return [
+    String(item.name || '')
+      .trim()
+      .toLowerCase(),
+    Number(item.qty) || 100,
+    Number(item.kcal) || 0,
+    Number(item.p) || 0,
+    Number(item.f) || 0,
+    Number(item.c) || 0,
+  ].join('|');
+}
+
+/**
+ * Импорт CSV в дневник. Политика слияния (по умолчанию):
+ *  - существующие дни и приёмы НЕ заменяются — позиции добавляются к ним;
+ *  - точные дубликаты (дата + приём + название + порция + КБЖУ) пропускаются
+ *    (`skipDuplicates: false` отключает проверку);
+ *  - битые строки не роняют импорт — возвращаются в `skipped`.
+ */
+export function importDiaryCSV(text: string, options: { skipDuplicates?: boolean } = {}): DiaryCsvImportResult {
+  const skipDuplicates = options.skipDuplicates !== false;
+  const parsed = parseDiaryCSV(text);
+  if (parsed.error) {
+    return { success: false, error: parsed.error, imported: 0, skipped: 0, duplicates: 0, days: 0 };
+  }
+  if (parsed.rows.length === 0) {
+    return {
+      success: false,
+      error: 'Нет валидных строк для импорта',
+      imported: 0,
+      skipped: parsed.skipped.length,
+      duplicates: 0,
+      days: 0,
+    };
+  }
+  const data = readDiaryV2();
+  const merged: DiaryData = { ...data };
+  let imported = 0;
+  let duplicates = 0;
+  const touchedDays = new Set<string>();
+
+  for (const row of parsed.rows) {
+    const existingDay = merged[row.date];
+    const day: DiaryDay = existingDay ? { ...existingDay, meals: { ...(existingDay.meals || {}) } } : { meals: {} };
+    const list = Array.isArray(day.meals[row.meal]) ? day.meals[row.meal] : [];
+    const clonedList = [...list];
+    if (skipDuplicates) {
+      const key = diaryItemDedupKey(row.item);
+      if (clonedList.some((it) => diaryItemDedupKey(it) === key)) {
+        duplicates++;
+        continue;
+      }
+    }
+    clonedList.push({ ...row.item });
+    day.meals[row.meal] = clonedList;
+    merged[row.date] = day;
+    imported++;
+    touchedDays.add(row.date);
+  }
+
+  if (imported > 0) {
+    try {
+      writeDiaryV2(merged);
+    } catch (e) {
+      return {
+        success: false,
+        error: e instanceof Error ? e.message : 'Не удалось записать дневник',
+        imported: 0,
+        skipped: parsed.skipped.length,
+        duplicates,
+        days: 0,
+      };
+    }
+  }
+  return {
+    success: true,
+    imported,
+    skipped: parsed.skipped.length,
+    duplicates,
+    days: touchedDays.size,
+  };
 }
 
 /**

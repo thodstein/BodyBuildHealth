@@ -4,9 +4,18 @@ import { findFoodById } from '../../../core/nutrition-database';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate } from '../../../core/local-date';
 import { getProfile } from '../../../core/profile-manager';
+import { loadCustomTargets } from '../../../engines/meal-custom-food';
 import { analyzeDailyMpsDistribution } from './diary/leucine-mps';
 import { copyOrShareText, saveTextFileApk, saveCsvApk, printHtmlApk, shareOutcomeLabel } from '../../../core/apk-share';
-import { readDiaryV2, exportDiaryJSON, exportDiaryCSV, importDiaryJSON, getStorageInfo } from './diary-storage-v2';
+import {
+  readDiaryV2,
+  exportDiaryJSON,
+  exportDiaryCSV,
+  importDiaryJSON,
+  importDiaryCSV,
+  parseDiaryCSV,
+  getStorageInfo,
+} from './diary-storage-v2';
 import { DIARY_SAVE_FAILED_TOAST } from './diary/diary-save-toast';
 import { NutritionDiaryCharts } from './NutritionDiaryCharts';
 import { NutritionQualityCard } from '../../components/NutritionQualityCard';
@@ -40,6 +49,11 @@ import { TrainingTimelineCard } from './diary/TrainingTimelineCard';
 import { StimulantCard } from './diary/StimulantCard';
 import { MonthHeatCard } from './diary/MonthHeatCard';
 import { WeightGoalHint } from './diary/WeightGoalHint';
+import { NutrientLimitsCard } from './diary/NutrientLimitsCard';
+import { evaluateNutrientLimits, flattenMealItems } from './diary/nutrient-limits';
+import { resolveWaterTargetMl } from './water-target';
+import { readPlanForDiary } from './IndividualPlan/plan-day-targets';
+import { EatingWindowCard } from './diary/EatingWindowCard';
 import { getWeightLog } from '../../../engines/profile-store';
 
 export type { FoodItemLike } from './types';
@@ -63,6 +77,17 @@ function shortRuDate(iso: string): string {
 export const NutritionDiary: React.FC<{
   foodEntries: { name: string; kcal: number; p: number; f: number; c: number }[];
   targets?: NutritionTargets;
+  /**
+   * Цель КОНКРЕТНОЙ даты (день плана: тренировка/отдых/рефид → плоская → профиль).
+   * Если не передан (тесты/изолированный рендер) — берётся `targets`.
+   */
+  resolveDayTargets?: (date: string) => {
+    targets: NutritionTargets;
+    kind?: string;
+    label?: string;
+    note?: string;
+    isRefeed?: boolean;
+  } | null;
   weight?: number;
   age?: number;
   sex?: 'male' | 'female';
@@ -70,7 +95,7 @@ export const NutritionDiary: React.FC<{
   goal?: string;
   activityLevel?: 'low' | 'moderate' | 'high';
   onDiaryChange?: () => void;
-}> = ({ foodEntries, targets, weight: w, age: a, sex: s, goal, activityLevel, onDiaryChange }) => {
+}> = ({ foodEntries, targets, resolveDayTargets, weight: w, age: a, sex: s, goal, activityLevel, onDiaryChange }) => {
   const weight = w || 80;
   const age = a || 30;
   const sex = s || 'male';
@@ -225,6 +250,7 @@ export const NutritionDiary: React.FC<{
     pasteDay,
     repeatPreviousDay,
     saveMealMood,
+    saveMealNote,
     savePatterns,
     saveTriggers,
     importFromPlan,
@@ -255,20 +281,33 @@ export const NutritionDiary: React.FC<{
     setEditQtyText(editItem ? String(editQty) : '');
   }, [editItem, editQty]);
 
-  const microLabels: Record<string, { name: string; unit: string; target: number }> = {
-    sodium_mg: { name: 'Натрий', unit: 'мг', target: 2300 },
-    potassium_mg: { name: 'Калий', unit: 'мг', target: 3500 },
-    magnesium_mg: { name: 'Магний', unit: 'мг', target: 400 },
-    calcium_mg: { name: 'Кальций', unit: 'мг', target: 1000 },
-    iron_mg: { name: 'Железо', unit: 'мг', target: sex === 'female' ? 18 : 8 },
-    zinc_mg: { name: 'Цинк', unit: 'мг', target: sex === 'female' ? 8 : 11 },
-    vitamin_c_mg: { name: 'Витамин C', unit: 'мг', target: sex === 'female' ? 75 : 90 },
-    vitamin_d_mcg: { name: 'Витамин D', unit: 'мкг', target: 15 },
-    vitamin_b12_mcg: { name: 'Витамин B12', unit: 'мкг', target: 2.4 },
+  // Цель выбранного дня из плана (свой dayTargets у тренировки/отдыха/рефида),
+  // иначе — переданные targets (плоская цель/свои цели/профиль).
+  const dayTargetResolution = resolveDayTargets?.(selectedDate) ?? null;
+  const effectiveTargets: NutritionTargets = dayTargetResolution?.targets ??
+    targets ?? { kcal: 2500, protein: 160, fats: 70, carbs: 300 };
+  const dayKindLabel = dayTargetResolution?.label;
+  const dayRefeedNote = dayTargetResolution?.isRefeed ? dayTargetResolution?.note : undefined;
+
+  // kind: 'goal' — ориентир «добрать» (витамины/минералы/клетчатка),
+  // 'limit' — верхний предел «не больше» (натрий): превышение красное, а не зелёное.
+  const microLabels: Record<string, { name: string; unit: string; target: number; kind: 'goal' | 'limit' }> = {
+    sodium_mg: { name: 'Натрий', unit: 'мг', target: 2300, kind: 'limit' },
+    potassium_mg: { name: 'Калий', unit: 'мг', target: 3500, kind: 'goal' },
+    magnesium_mg: { name: 'Магний', unit: 'мг', target: 400, kind: 'goal' },
+    calcium_mg: { name: 'Кальций', unit: 'мг', target: 1000, kind: 'goal' },
+    iron_mg: { name: 'Железо', unit: 'мг', target: sex === 'female' ? 18 : 8, kind: 'goal' },
+    zinc_mg: { name: 'Цинк', unit: 'мг', target: sex === 'female' ? 8 : 11, kind: 'goal' },
+    vitamin_c_mg: { name: 'Витамин C', unit: 'мг', target: sex === 'female' ? 75 : 90, kind: 'goal' },
+    vitamin_d_mcg: { name: 'Витамин D', unit: 'мкг', target: 15, kind: 'goal' },
+    vitamin_b12_mcg: { name: 'Витамин B12', unit: 'мкг', target: 2.4, kind: 'goal' },
     // Норма клетчатки — 14 г/1000 ккал дневной цели (AI, PMID 26514720),
     // а не одно число «30 г» для всех целей и калорий.
-    fiber_g: { name: 'Клетчатка', unit: 'г', target: fiberTargetG(targets?.kcal || 2500) },
+    fiber_g: { name: 'Клетчатка', unit: 'г', target: fiberTargetG(effectiveTargets.kcal), kind: 'goal' },
   };
+
+  /** Плоский список позиций дня: нужен лимитам и окну питания. */
+  const dayItems = useMemo(() => flattenMealItems(dayMeals), [dayMeals]);
 
   const userProfileData = useMemo(() => {
     try {
@@ -318,7 +357,26 @@ export const NutritionDiary: React.FC<{
     };
   }, [selectedDate, readDateWater]);
 
-  const waterTargetMl = Math.round(Math.max(1500, userProfileData.weightKg * 35));
+  // Цель воды — из плана (waterCalc) → профиля (lifestyle.dailyWaterLiters) → фолбэк 35 мл/кг.
+  const waterProfileSettings = (() => {
+    try {
+      return getProfile()?.settings;
+    } catch {
+      return undefined;
+    }
+  })();
+  const waterTargetMl = resolveWaterTargetMl({
+    plan: readPlanForDiary(),
+    profile: waterProfileSettings,
+    customWaterMl: (() => {
+      try {
+        return Number(loadCustomTargets()?.water) || undefined;
+      } catch {
+        return undefined;
+      }
+    })(),
+    weightKg: userProfileData.weightKg,
+  }).ml;
   const addDayWater = useCallback(
     (deltaMl: number) => {
       const next = Math.max(0, Math.min(10000, dayWaterMl + deltaMl));
@@ -901,7 +959,7 @@ export const NutritionDiary: React.FC<{
         selectedDate={selectedDate}
         onSelectDate={setSelectedDate}
         diaryData={diaryData}
-        targets={targets}
+        targets={effectiveTargets}
       />
 
       {/* Tab bar — сегменты дневника: липкая лента в APK (§89), в TG — те же инлайны */}
@@ -1050,21 +1108,41 @@ export const NutritionDiary: React.FC<{
             📊
           </span>{' '}
           КБЖУ за день
+          {dayKindLabel && (
+            <span
+              className="nd-daykind"
+              data-day-kind={dayTargetResolution?.kind}
+              data-refeed={dayTargetResolution?.isRefeed ? 'true' : undefined}
+              title={dayRefeedNote || 'Цель дня взята из плана/профиля на выбранную дату'}
+              style={{
+                fontSize: 9,
+                fontWeight: 700,
+                padding: '3px 7px',
+                borderRadius: 999,
+                background: dayTargetResolution?.isRefeed ? 'rgba(139,92,246,0.16)' : 'rgba(255,255,255,0.06)',
+                color: dayTargetResolution?.isRefeed ? '#c4b5fd' : 'rgba(255,255,255,0.7)',
+                border: `1px solid ${dayTargetResolution?.isRefeed ? 'rgba(139,92,246,0.32)' : 'rgba(255,255,255,0.08)'}`,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {dayKindLabel}
+            </span>
+          )}
           <span
             style={{
               marginLeft: 'auto',
               fontSize: 9,
               padding: '3px 7px',
               borderRadius: 999,
-              background: dayTotals.kcal > (targets?.kcal || 2500) ? 'rgba(239,68,68,0.10)' : 'rgba(0,230,138,0.08)',
-              color: dayTotals.kcal > (targets?.kcal || 2500) ? '#ef4444' : '#00e68a',
-              border: `1px solid ${dayTotals.kcal > (targets?.kcal || 2500) ? 'rgba(239,68,68,0.15)' : 'rgba(0,230,138,0.12)'}`,
+              background: dayTotals.kcal > effectiveTargets.kcal ? 'rgba(239,68,68,0.10)' : 'rgba(0,230,138,0.08)',
+              color: dayTotals.kcal > effectiveTargets.kcal ? '#ef4444' : '#00e68a',
+              border: `1px solid ${dayTotals.kcal > effectiveTargets.kcal ? 'rgba(239,68,68,0.15)' : 'rgba(0,230,138,0.12)'}`,
             }}
           >
-            {Math.round(dayTotals.kcal)}/{targets?.kcal || 2500} ккал
+            {Math.round(dayTotals.kcal)}/{effectiveTargets.kcal} ккал
           </span>
         </div>
-        <MacroSummary dayTotals={dayTotals} targets={targets} fiber={Number(dayMicros.fiber_g) || 0} />
+        <MacroSummary dayTotals={dayTotals} targets={effectiveTargets} fiber={Number(dayMicros.fiber_g) || 0} />
       </div>
 
       {tab === 'day' && (
@@ -1190,6 +1268,9 @@ export const NutritionDiary: React.FC<{
           </div>
 
           <StimulantCard selectedDate={selectedDate} />
+
+          {/* Окно питания и оценка голода по временам приёмов (цель — из профиля) */}
+          <EatingWindowCard dayMeals={dayMeals} profileSettings={waterProfileSettings} />
 
           {/* Суточное анаболическое распределение белка (MPS / лейцин) */}
           {mpsSummary.totalMeals > 0 && mpsSummary.totalProteinG > 0 && (
@@ -1918,9 +1999,13 @@ export const NutritionDiary: React.FC<{
 
       {tab === 'day' && (
         <>
+          {/* Лимиты «не больше» видны сразу, без раскрытия свёрнутой секции микро:
+              превышение сахара/натрия/насыщенных жиров — предупреждение, а не «зелёная цель». */}
+          {dayItems.length > 0 && <NutrientLimitsCard items={dayItems} kcalTarget={effectiveTargets.kcal} />}
+
           {/* Полезность — внутри секции «Качество дня» ниже */}
 
-          {Object.keys(dayMicros).length > 0 && (
+          {Object.entries(dayMicros).some(([k]) => microLabels[k] && microLabels[k].kind !== 'limit') && (
             <DiarySection
               id="micros"
               icon="🧪"
@@ -1946,13 +2031,21 @@ export const NutritionDiary: React.FC<{
                   <div style={{ fontSize: 10, fontWeight: 700, color: '#86efac' }}>🧪 Микронутриенты за день</div>
                   <button
                     onClick={async () => {
-                      const txt = Object.entries(dayMicros)
-                        .filter(([k]) => microLabels[k])
+                      const limitTxt = evaluateNutrientLimits(dayItems, { kcalTarget: effectiveTargets.kcal })
+                        .map((r) =>
+                          r.value === null
+                            ? `${r.label}: нет данных (лимит ${r.limit} ${r.unit})`
+                            : `${r.label}: ${r.value} ${r.unit} из ${r.limit} ${r.unit} (${r.pct}% лимита${r.status === 'over' ? ' — превышение' : ''})`,
+                        )
+                        .join('\n');
+                      const goalTxt = Object.entries(dayMicros)
+                        .filter(([k]) => microLabels[k] && microLabels[k].kind !== 'limit')
                         .map(([k, v]) => {
                           const info = microLabels[k];
                           return `${info.name}: ${Math.round(v * 10) / 10} ${info.unit} (${Math.round((v / info.target) * 100)}%)`;
                         })
                         .join('\n');
+                      const txt = [limitTxt, goalTxt].filter(Boolean).join('\n');
                       // FIX button-audit: WebView без navigator.clipboard больше не врёт об успехе —
                       // copyOrShareText пробует clipboard, затем textarea+execCommand, в APK — Share.
                       const outcome = await copyOrShareText(`Микро ${selectedDate}\n${txt}`, 'Микронутриенты');
@@ -1979,7 +2072,7 @@ export const NutritionDiary: React.FC<{
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
                   {Object.entries(dayMicros)
-                    .filter(([key]) => microLabels[key])
+                    .filter(([key]) => microLabels[key] && microLabels[key].kind !== 'limit')
                     .map(([key, value]) => {
                       const info = microLabels[key];
                       const pct = Math.round((value / info.target) * 100);
@@ -2233,6 +2326,8 @@ export const NutritionDiary: React.FC<{
               onAddFood={() => setTab('add')}
               onVoiceAdd={openVoiceFromDay}
               onAddToMeal={handleAddToMeal}
+              mealNotes={(diaryData[selectedDate] as any)?.mealNotes || {}}
+              onSaveMealNote={saveMealNote}
               userWeightKg={userProfileData.weightKg}
               userAge={userProfileData.age}
             />
@@ -2359,7 +2454,7 @@ export const NutritionDiary: React.FC<{
               <NutritionDiaryCharts
                 dayMeals={dayMeals}
                 dayTotals={dayTotals}
-                targets={targets}
+                targets={effectiveTargets}
                 diaryData={diaryData}
                 selectedDate={selectedDate}
                 refreshKey={refreshKey}
@@ -2377,7 +2472,8 @@ export const NutritionDiary: React.FC<{
         <DiarySection id="week" icon="📊" title="Неделя" sub="итоги · по дням" color="#a78bfa">
           <WeekView
             diaryData={diaryData}
-            targets={targets || { kcal: 2500, protein: 160, fats: 70, carbs: 300 }}
+            targets={effectiveTargets}
+            resolveTargets={resolveDayTargets ? (date) => resolveDayTargets(date)?.targets ?? null : undefined}
             selectedDate={selectedDate}
             onSelectDate={(d) => {
               setSelectedDate(d);
@@ -2392,7 +2488,7 @@ export const NutritionDiary: React.FC<{
           />
           <MonthHeatCard
             diaryData={diaryData}
-            targetKcal={targets?.kcal || 2500}
+            targetKcal={effectiveTargets.kcal}
             selectedDate={selectedDate}
             onSelectDate={(d) => {
               setSelectedDate(d);
@@ -2402,7 +2498,7 @@ export const NutritionDiary: React.FC<{
           <WeightGoalHint
             diaryData={diaryData}
             weightEntries={weightEntriesForHint}
-            targetKcal={targets?.kcal || 2500}
+            targetKcal={effectiveTargets.kcal}
             goal={goal}
           />
         </DiarySection>
@@ -2859,6 +2955,92 @@ export const NutritionDiary: React.FC<{
                   };
                   reader.readAsText(file);
                 }
+              }}
+            />
+          </label>
+
+          <label
+            className="nd-import-csv"
+            style={{
+              gridColumn: 'span 2',
+              padding: '12px',
+              borderRadius: 14,
+              border: '1px solid rgba(20,184,166,0.22)',
+              background: 'rgba(20,184,166,0.06)',
+              color: '#5eead4',
+              cursor: 'pointer',
+              fontSize: 12,
+              fontWeight: 700,
+              minHeight: 52,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+            }}
+          >
+            <span
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: 8,
+                background: 'rgba(20,184,166,0.14)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 11,
+              }}
+            >
+              📤
+            </span>{' '}
+            Импорт CSV
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              aria-label="Импорт дневника CSV"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const inputEl = e.currentTarget;
+                const file = inputEl.files?.[0];
+                inputEl.value = '';
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                  const csvText = String(ev.target?.result || '');
+                  const preview = parseDiaryCSV(csvText);
+                  if (preview.error || preview.rows.length === 0) {
+                    setStorageError(
+                      'Ошибка импорта CSV: ' +
+                        (preview.error ||
+                          `нет валидных строк${preview.skipped.length ? ` (пропущено ${preview.skipped.length})` : ''}`),
+                    );
+                    return;
+                  }
+                  // Предпросмотр перед записью: сколько позиций/дней, сколько строк битые
+                  // и какая политика слияния (добавить новые, дубликаты пропустить).
+                  requestConfirm({
+                    title: 'Импорт дневника CSV',
+                    body:
+                      `Найдено ${preview.rows.length} поз. за ${preview.days.length} дн.` +
+                      (preview.skipped.length > 0 ? ` Пропущено битых строк: ${preview.skipped.length}.` : '') +
+                      ' Новые позиции добавляются к существующим приёмам; точные дубликаты ' +
+                      '(дата + приём + название + порция + КБЖУ) пропускаются.',
+                    confirmLabel: 'Импортировать',
+                    onConfirm: () => {
+                      const result = importDiaryCSV(csvText);
+                      if (result.success) {
+                        setDiaryData(readDiaryV2());
+                        bumpRefresh();
+                        const parts = [`+${result.imported} поз.`];
+                        if (result.duplicates > 0) parts.push(`дубликатов пропущено ${result.duplicates}`);
+                        if (result.skipped > 0) parts.push(`битых строк ${result.skipped}`);
+                        showToast(`✅ Импорт CSV: ${parts.join(', ')}`);
+                      } else {
+                        setStorageError('Ошибка импорта CSV: ' + (result.error || 'неизвестная ошибка'));
+                      }
+                    },
+                  });
+                };
+                reader.readAsText(file);
               }}
             />
           </label>

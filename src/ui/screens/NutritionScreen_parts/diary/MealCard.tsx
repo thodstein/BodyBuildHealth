@@ -12,6 +12,9 @@ interface MealCardProps {
   onCopyMeal: (meal: string) => void;
   onSavePreset: (meal: string, items: any[]) => void;
   onAddToMeal?: (meal: string) => void;
+  /** Заметка к приёму пищи (кафе, самочувствие, замена) — аддитивное поле дня. */
+  note?: string;
+  onSaveNote?: (note: string) => void;
   userWeightKg?: number;
   userAge?: number;
 }
@@ -24,9 +27,20 @@ export const MealCard: React.FC<MealCardProps> = ({
   onCopyMeal,
   onSavePreset,
   onAddToMeal,
+  note,
+  onSaveNote,
   userWeightKg,
   userAge,
 }) => {
+  const [noteOpen, setNoteOpen] = React.useState(false);
+  const [noteDraft, setNoteDraft] = React.useState(note || '');
+  React.useEffect(() => {
+    setNoteDraft(note || '');
+  }, [note]);
+  const saveNoteDraft = () => {
+    onSaveNote?.(noteDraft.trim().slice(0, 300));
+    setNoteOpen(false);
+  };
   const mealKcal = items.reduce((s: number, i: any) => s + (i.kcal || 0), 0);
   const mealP = items.reduce((s: number, i: any) => s + (i.p || 0), 0);
   const mealF = items.reduce((s: number, i: any) => s + (i.f || 0), 0);
@@ -143,6 +157,155 @@ export const MealCard: React.FC<MealCardProps> = ({
           <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>ккал</span>
         </div>
       </div>
+      {onSaveNote && (
+        <div
+          className="nd-mealnote"
+          style={{
+            padding: '6px 12px',
+            borderBottom: '1px solid rgba(255,255,255,0.04)',
+            background: note ? 'rgba(96,165,250,0.04)' : 'transparent',
+          }}
+        >
+          {noteOpen ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <input
+                type="text"
+                value={noteDraft}
+                maxLength={300}
+                onChange={(e) => setNoteDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') saveNoteDraft();
+                  if (e.key === 'Escape') {
+                    setNoteDraft(note || '');
+                    setNoteOpen(false);
+                  }
+                }}
+                placeholder="Заметка к приёму: кафе, самочувствие, замена…"
+                aria-label={`Заметка к приёму ${mealName}`}
+                className="nd-mealnote-input"
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  minHeight: 44,
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  border: '1px solid rgba(96,165,250,0.3)',
+                  background: 'var(--surface-1, #12161d)',
+                  color: '#fff',
+                  fontSize: 12,
+                  outline: 'none',
+                  boxSizing: 'border-box',
+                }}
+              />
+              <button
+                type="button"
+                onClick={saveNoteDraft}
+                aria-label="Сохранить заметку"
+                className="nd-mealnote-save"
+                style={{
+                  minWidth: 44,
+                  minHeight: 44,
+                  borderRadius: 10,
+                  border: '1px solid rgba(0,230,138,0.3)',
+                  background: 'rgba(0,230,138,0.12)',
+                  color: '#00e68a',
+                  fontSize: 14,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                ✓
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNoteDraft(note || '');
+                  setNoteOpen(false);
+                }}
+                aria-label="Отменить заметку"
+                className="nd-mealnote-cancel"
+                style={{
+                  minWidth: 44,
+                  minHeight: 44,
+                  borderRadius: 10,
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: 'rgba(255,255,255,0.04)',
+                  color: 'rgba(255,255,255,0.7)',
+                  fontSize: 12,
+                  cursor: 'pointer',
+                }}
+              >
+                ✕
+              </button>
+            </div>
+          ) : note ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span
+                className="nd-mealnote-text"
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  fontSize: 11,
+                  color: 'rgba(255,255,255,0.72)',
+                  whiteSpace: 'pre-wrap',
+                  overflowWrap: 'anywhere',
+                  lineHeight: 1.35,
+                }}
+              >
+                📝 {note}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setNoteDraft(note);
+                  setNoteOpen(true);
+                }}
+                aria-label={`Изменить заметку к приёму ${mealName}`}
+                className="nd-mealnote-edit"
+                style={{
+                  minWidth: 44,
+                  minHeight: 44,
+                  borderRadius: 10,
+                  border: '1px solid rgba(96,165,250,0.24)',
+                  background: 'rgba(96,165,250,0.1)',
+                  color: '#93c5fd',
+                  fontSize: 12,
+                  cursor: 'pointer',
+                }}
+              >
+                ✎
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setNoteDraft('');
+                setNoteOpen(true);
+              }}
+              aria-label={`Добавить заметку к приёму ${mealName}`}
+              className="nd-mealnote-add"
+              style={{
+                width: '100%',
+                minHeight: 44,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: 0,
+                background: 'transparent',
+                border: 'none',
+                color: 'rgba(255,255,255,0.42)',
+                fontSize: 11,
+                fontWeight: 600,
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              📝 Добавить заметку
+            </button>
+          )}
+        </div>
+      )}
       {mealP > 0 && (
         <div
           className="nd-meal-mps"

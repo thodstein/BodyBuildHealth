@@ -24,6 +24,9 @@ interface DayMealsListProps {
   onVoiceAdd?: () => void;
   /** Быстрый переход в добавление еды с выбранным приёмом пищи. */
   onAddToMeal?: (meal: string) => void;
+  /** Заметки к приёмам выбранного дня (DiaryDay.mealNotes). */
+  mealNotes?: Record<string, string>;
+  onSaveMealNote?: (meal: string, note: string) => void;
   userWeightKg?: number;
   userAge?: number;
 }
@@ -45,6 +48,8 @@ export const DayMealsList: React.FC<DayMealsListProps> = ({
   onAddFood,
   onVoiceAdd,
   onAddToMeal,
+  mealNotes,
+  onSaveMealNote,
   userWeightKg,
   userAge,
 }) => {
@@ -447,6 +452,8 @@ export const DayMealsList: React.FC<DayMealsListProps> = ({
           key={meal}
           mealName={meal}
           items={dayMeals[meal]}
+          note={mealNotes?.[meal] || ''}
+          onSaveNote={onSaveMealNote ? (note) => onSaveMealNote(meal, note) : undefined}
           onEditItem={onEditItem}
           onDeleteItem={onDeleteItem}
           onCopyMeal={onCopyMeal}

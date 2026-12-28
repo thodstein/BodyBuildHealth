@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useTodayIso } from '../../../core/use-today-iso';
 import { readDiaryV2 } from './diary-storage-v2';
 import { getProfile } from '../../../core/profile-manager';
+import { resolveWaterTargetMl } from './water-target';
+import { readPlanForDiary } from './IndividualPlan/plan-day-targets';
 import { findFoodById } from '../../../core/nutrition-database';
 import { fiberTargetG } from '../../../core/fiber-target';
 import { loadCustomTargets } from '../../../engines/meal-custom-food';
@@ -112,7 +114,13 @@ export const DailyQuests: React.FC = () => {
     const kcal = Math.round(Number(planT?.kcal || customT?.kcal) || w * 30);
     const protein = Math.round(Number(planT?.protein || customT?.protein) || w * 1.8);
     const fiber = Math.round(Number(customT?.fiber) || fiberTargetG(kcal));
-    const water = Math.round(Number(customT?.water) || Math.max(1500, w * 35));
+    // Вода: план (waterCalc) → профиль (dailyWaterLiters) → фолбэк weight×35.
+    const water = resolveWaterTargetMl({
+      plan: readPlanForDiary(),
+      profile: prof?.settings,
+      customWaterMl: Number(customT?.water) || undefined,
+      weightKg: w,
+    }).ml;
     return { kcalTarget: kcal, proteinTarget: protein, fiberTarget: fiber, waterTargetMl: water };
   }, [liveTick]);
 
@@ -122,7 +130,8 @@ export const DailyQuests: React.FC = () => {
         if (q.id === 'protein_target') return { ...q, text: `🥩 Достигните нормы белка (${proteinTarget} г) за день` };
         if (q.id === 'fiber_target') return { ...q, text: `🌾 Употребите не менее ${fiberTarget} г клетчатки` };
         if (q.id === 'water_target') return { ...q, text: `💧 Выпейте не менее ${waterTargetMl} мл воды` };
-        if (q.id === 'avoid_athero') return { ...q, text: `🚫 Держите калорийность в рамках цели (${kcalTarget} ккал)` };
+        if (q.id === 'avoid_athero')
+          return { ...q, text: `🚫 Держите калорийность в рамках цели (${kcalTarget} ккал)` };
         return q;
       }),
     [proteinTarget, fiberTarget, waterTargetMl, kcalTarget],
@@ -181,7 +190,13 @@ export const DailyQuests: React.FC = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
           <span style={{ fontSize: 11, fontWeight: 700, color: '#f97316' }}>Квест дня</span>
           {liveProgressByQuest[questOfDay.id] && (
-            <span style={{ fontSize: 11, color: liveProgressByQuest[questOfDay.id].met ? '#00e68a' : 'rgba(255,255,255,0.7)', fontWeight: 700 }}>
+            <span
+              style={{
+                fontSize: 11,
+                color: liveProgressByQuest[questOfDay.id].met ? '#00e68a' : 'rgba(255,255,255,0.7)',
+                fontWeight: 700,
+              }}
+            >
               {liveProgressByQuest[questOfDay.id].label}
             </span>
           )}
@@ -196,10 +211,14 @@ export const DailyQuests: React.FC = () => {
             fontSize: 12,
             fontWeight: 700,
             cursor: 'pointer',
-            background: completed.includes(questOfDay.id) || liveProgressByQuest[questOfDay.id]?.met ? 'rgba(0,230,138,0.16)' : 'rgba(255,255,255,0.06)',
-            border: completed.includes(questOfDay.id) || liveProgressByQuest[questOfDay.id]?.met
-              ? '1px solid rgba(0,230,138,0.35)'
-              : '1px solid rgba(255,255,255,0.12)',
+            background:
+              completed.includes(questOfDay.id) || liveProgressByQuest[questOfDay.id]?.met
+                ? 'rgba(0,230,138,0.16)'
+                : 'rgba(255,255,255,0.06)',
+            border:
+              completed.includes(questOfDay.id) || liveProgressByQuest[questOfDay.id]?.met
+                ? '1px solid rgba(0,230,138,0.35)'
+                : '1px solid rgba(255,255,255,0.12)',
             color: completed.includes(questOfDay.id) || liveProgressByQuest[questOfDay.id]?.met ? '#00e68a' : '#fff',
           }}
         >
@@ -251,7 +270,13 @@ export const DailyQuests: React.FC = () => {
               >
                 {done ? '✓' : ''}
               </div>
-              <div style={{ flex: 1, fontSize: 12, color: q.id === questOfDay.id || done ? '#fff' : 'rgba(255,255,255,0.72)' }}>
+              <div
+                style={{
+                  flex: 1,
+                  fontSize: 12,
+                  color: q.id === questOfDay.id || done ? '#fff' : 'rgba(255,255,255,0.72)',
+                }}
+              >
                 {q.text}
               </div>
               {live && (
@@ -259,7 +284,9 @@ export const DailyQuests: React.FC = () => {
                   {live.label}
                 </span>
               )}
-              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>{q.id === questOfDay.id ? '🎯' : done ? '✅' : '🔒'}</span>
+              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)' }}>
+                {q.id === questOfDay.id ? '🎯' : done ? '✅' : '🔒'}
+              </span>
             </div>
           );
         })}
