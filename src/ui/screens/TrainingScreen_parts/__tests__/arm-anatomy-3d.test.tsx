@@ -63,6 +63,9 @@ async function mountPanel3D(container: HTMLElement): Promise<HTMLElement> {
   await waitFor(
     () => {
       expect(container.querySelector('[data-arm="arm-anatomy-3d"]')).not.toBeNull();
+      // Дожидаемся и эффекта OpenAnatomy3D (fallback без WebGL), иначе под нагрузкой
+      // проверка сразу после lazy-монтажа может опередить setState из useEffect.
+      expect(container.querySelector('[data-testid="open-anatomy-fallback"]')).not.toBeNull();
     },
     { timeout: 10000 },
   );

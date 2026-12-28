@@ -27,18 +27,18 @@
   экспорт JSON/CSV/текст (`src/core/apk-share.ts`), импорт JSON со слиянием, RU/EN, дисклеймер
   «роли — локальные метки состава, НЕ контроль доступа; серверные таблицы/RLS/RPC не развёрнуты —
   внешний блокер».
-- Безопасный черновик SQL: `supabase/drafts/20261228_arm_club_roles.draft.sql` (**вне**
-  `supabase/migrations/`, автоматически не применяется): `arm_club_members`, `arm_club_invites`
+- Безопасный черновик SQL (на момент утренней волны): `arm_club_members`, `arm_club_invites`
   (CHECK роли/форматы, PK, RLS, self-select политика, `revoke all` + точечные гранты), `security definer
   set search_path = public` функции `arm_club_accept_invite(p_code)` и `arm_club_members_list()`.
   После ревью: личность вызывающего берётся **только** из заголовка `x-user-token` (как в
   `revoke_link_code`), токен не принимается параметром RPC; `arm_club_members_list()` возвращает
-  `club_id, role, display_name, joined_at` и **не** возвращает `member_token` других участников
-  (токен — bearer для `user_kv`). Устаревший inline-SQL из плана удалён, в доке — правила и ссылка на файл.
-- Серверные роли/RLS/RBAC/приглашения — **внешний блокер** (нет доступа к Supabase-проекту), см.
-  `docs/ARM-SERVER-ROLES-RLS-PLAN-2026-12-27.md` (обновлён).
-- Тесты: `arm-club-roster.test.ts` (27), `arm-club-roles-sql-draft.test.ts` (8),
-  `arm-v3-club-roster.test.tsx` (8).
+  `club_id, member_id, role, display_name, joined_at` без `member_token` других участников. Позже в тот же день черновик перенесён
+  в `supabase/migrations/20261228_arm_club_server.sql`, расширен и **применён** в живом Supabase —
+  см. `docs/ARM-TOP-TIER-WAVE-2026-12-28-P2-5-MESHES.md` и `docs/ARM-SERVER-ROLES-RLS-PLAN-2026-12-27.md`.
+- На момент утренней волны серверные роли/RLS/RBAC/приглашения были внешним блокером (нет доступа к
+  Supabase); позже 28.12.2026 доступ появился, контур развёрнут и проверен live (см. новый отчёт).
+- Тесты: `arm-club-roster.test.ts` (27), `arm-club-roles-sql.test.ts` (19, заменил черновик-тест),
+  `arm-v3-club-roster.test.tsx` (8; позже 12 с серверной секцией).
 
 ### 1.2 P2-3 — 3D-анатомия руки в ARM (реальные локальные open-anatomy GLB, офлайн)
 - `src/data/biomechanics/arm-anatomy-map.ts` (новый): маппинг всех 18 `ARM_MUSCLES` (+legacy
@@ -147,7 +147,9 @@
   `ArmliftingDiagnosticsHub`, `arm-hub-tabs1/2`, `arm-hub-panels`, `arm-rulebook-panel`,
   `arm-advanced-cards`, `arm-live-log-card`, `arm-video-tracker`, контент `ArmKnowledgeHub`) и часть строк
   движка (plan explanations/rationale/validation, глоссарий, методология) — отдельная волна.
-- **P2-5** (доп. языки/комьюнити/рейтинги) — не в этой волне.
+- **P2-5** (доп. языки/комьюнити/рейтинги) — не в этой волне; закрыто частично/отдельно позже 28.12.2026:
+  серверные клубы/приглашения, рейтинги программ, детальные мышцы и вкладка «Борьба за столом» —
+  `docs/ARM-TOP-TIER-WAVE-2026-12-28-P2-5-MESHES.md`; языки сверх RU/EN остаются отдельной задачей.
 - Пустые `catch {}` в крупных ARM UI-файлах (54: `ArmAutoConstructor` 42, `ArmDiagnosticsHub` 11,
   `ArmTechniqueCard` 1 — последний закрыт комментарием) — механический дифф на отдельную волну;
   a11y-нарушений (кнопки без обработчиков, поля без label/aria, иконки без aria-label) не найдено.

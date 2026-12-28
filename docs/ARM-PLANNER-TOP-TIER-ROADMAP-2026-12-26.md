@@ -332,9 +332,10 @@
   `owner|coach|athlete|viewer` — только метки состава, НЕ access control; cap 100; JSON export/import
   `arm-club-roster`; merge без перетирания локальных; CSV с анти-формулами) + карточка «Клуб и состав
   (локально)» в Pro → Тренер (`arm-club-roster-card.tsx`, привязка к атлетам коуч-воркспейса, экспорт
-  JSON/CSV/текст, импорт-слияние); черновик SQL вынесен в `supabase/drafts/20261228_arm_club_roles.draft.sql`
-  (вне `migrations/`, не применяется) + статический тест. Серверные роли/RLS/RPC — внешний блокер
-  (нет доступа к Supabase); см. `docs/ARM-SERVER-ROLES-RLS-PLAN-2026-12-27.md`.
+  JSON/CSV/текст, импорт-слияние); SQL перенесён в `supabase/migrations/20261228_arm_club_server.sql`,
+  **применён** в живом Supabase (версия 20261228) и расширен приглашениями/ролями/рейтингами программ
+  (40 live-проверок PASS) + клиент `arm-club-server.engine.ts` и оценки в библиотеке программ.
+  См. `docs/ARM-SERVER-ROLES-RLS-PLAN-2026-12-27.md` и `docs/ARM-TOP-TIER-WAVE-2026-12-28-P2-5-MESHES.md`.
 - **P2-3 (3D-анатомия руки, офлайн):** `src/data/biomechanics/arm-anatomy-map.ts` (маппинг 18 `ARM_MUSCLES`
   на группы open-anatomy, `armTechniqueAnatomyKeys`, `armAnatomyVisibleKeys`, `armAnatomyFocus`),
   обратно совместимые пропсы `BiomechanicsOpenAnatomy3D` (`visibleKeys`, `highlightedAnatomyKeys`,
@@ -365,3 +366,44 @@
   97 904.09 KiB); `arm-auto-smoke` PASS (с `club-roster`); `arm-auto-visual` PASS (84 PNG, +6
   `pro-coach-club`); `arm-3d-visual` PASS (5 прогонов, 20 PNG). Подробно —
   `docs/ARM-TOP-TIER-WAVE-2026-12-28-MORNING.md`.
+
+## Волна 28.12.2026 (день) — Supabase live (P2-2/P2-5), детальные 3D-мышцы, «Борьба за столом», гигиена
+
+- **Supabase доступен → применено live:** `supabase/migrations/20261228_arm_club_server.sql` (версия
+  `20261228` в `schema_migrations`, тот же блок в `bootstrap.sql`): `arm_club_members`,
+  `arm_club_invites`, `arm_program_ratings` под RLS; 10 RPC (`arm_club_create/accept_invite/
+  members_list/invite_create/invite_revoke/member_set_role/member_remove/leave`, `arm_program_rate/
+  rating_summary`), личность только из `x-user-token`; исправлен живой баг ambiguous `club_id`
+  (`#variable_conflict use_column`). **40 live-проверок PASS**, тестовые строки удалены.
+- **P2-5 клиент:** `arm-club-server.engine.ts` + секция «Серверный клуб (Supabase)» в
+  `arm-club-roster-card.tsx` (создать/инвайт/принять/состав/роль/удалить/выйти); `arm-program-ratings`
+  (кэш `he_arm_program_ratings_v1` + `ArmProgramRatingBlock` в библиотеке программ); черновик SQL и
+  draft-тест удалены; тесты 17 + 17 + 4 + 6.
+- **Меши руки (BodyParts3D, CC BY 4.0):** `scripts/build-arm-muscles-glb.mjs` →
+  `public/models/arm-muscles.glb` (120 мешей, 400 706 треуг., 9.48 МБ, 55 мышц × 2 + 5 костей × 2),
+  `arm-muscle-meshes.ts`, `ArmMuscles3D` и режим «Группы | Мышцы (детально)» в
+  `BiomechanicsArmAnatomy3D`; `ARM_MUSCLES_ATTRIBUTION.md`; тесты 10; e2e-режим мышц.
+- **Вкладка «Борьба за столом»:** `arm-table-match.engine.ts` (детерминированные нагрузки/фазы/поза),
+  `ArmWrestlingMatch3D.tsx` (стол, две руки из `arm-muscles.glb`, подсветка слабых точек по нагрузке,
+  слайдеры углов, «к рабочему диапазону», старт/пауза/сброс, исход), третья кнопка
+  `biomech-armwrestling-mode-match`; тесты 10 + 5; e2e-проверка сцены борьбы.
+- **Гигиена/латентное:** 53 пустых `catch {}` закрыты пояснениями (`ArmAutoConstructor` 42,
+  `ArmDiagnosticsHub` 11); `isArm3dDemoKind` (talktofit|brick) — единый helper в data, используется
+  UI/движком/генератором `build-exercise-arm-media.mjs`; статический `arm-ui-hygiene.test.ts`.
+- **Харденинг по ревью:** один owner на клуб (частичный unique-индекс + `unique_violation`);
+  удаление/выход гасят активные инвайты токена; `accept_invite` — регистронезависимый код и
+  корректный `v_removed := found`; рейтинги — потолок 500/программа, `limit 200` в сводке, запрет
+  `__proto__`/`constructor`/`prototype` (SQL CHECK + RPC + клиент), перечитывание кэша после сети,
+  честный `ok:false` при сбое Storage; в 3D-матче подсветка только на своей руке и по принципу
+  max-severity, учёт `active`, удалены мёртвые refs; UI: owner-leave=0 честно сообщается, код
+  инвайта нормализуется в UPPER, пометка о мужской модели в детальном режиме, локализация подписи
+  выбранной мышцы.
+- **Проверки:** движок 201 файл / 2938 тестов passed; UI 126 файлов / 1065 тестов passed +
+  biomechanics-lab-hub 21; `type-check` EXIT 0; prettier clean; guards OK; Vite build EXIT 0 (PWA 393
+  entries, 98 043.60 KiB); `arm-auto-smoke`/`arm-auto-visual` PASS (84 PNG); `arm-3d-visual` PASS
+  (40 PNG: группы/мышцы/борьба); живой Supabase 51/51 проверок PASS. Подробно —
+  `docs/ARM-TOP-TIER-WAVE-2026-12-28-P2-5-MESHES.md`.
+- **Остаток:** языки сверх RU/EN (третий язык + полная EN глубоких RU-экранов/движковых пояснений) —
+  отдельная волна/продуктовое решение; `arm-muscles.glb` без meshopt-сжатия (9.5 МБ, замер FPS/RAM на
+  Android — отдельно); у приглашённых пустой `display_name`, перечня активных инвайтов в UI нет
+  (гасятся при удалении/выходе); сибил-защита рейтингов ограничена потолком 500/программу.

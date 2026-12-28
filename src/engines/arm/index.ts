@@ -105,7 +105,7 @@ export * from './arm-pain-feedback.engine';
 export * from './arm-sync-merge.engine';
 // P2-1 (локальный контур): entity-level слияние ARM-бэкапа с текущим Storage
 export * from './arm-backup-merge.engine';
-// P2-2 (локальный контур): состав клуба/команды и роли-метки (серверный RBAC — внешний блокер)
+// P2-2 (локальный контур): состав клуба/команды и роли-метки (серверный контур — см. arm-club-server.engine)
 export * from './arm-club-roster.engine';
 // P2-4: доказательный слой восстановления (сон/REDs/состав тела/белок/плечо)
 export * from './arm-recovery-evidence.engine';
@@ -153,3 +153,7 @@ export * from './arm-program-library';
 // Волна 10: профили оборудования (зал/дом/поездка) + носимые данные (готовность)
 export * from './arm-gym-profiles';
 export * from './arm-wearable.engine';
+// P2-5: серверный клуб (Supabase RPC) и community-оценки готовых программ
+export * from './arm-club-server.engine';
+export * from './arm-program-ratings.engine';
+export * from './arm-table-match.engine';

@@ -61,6 +61,9 @@ type HumerusMark = 'pass' | 'fail' | undefined;
 const BiomechanicsArmAnatomy3D = React.lazy(() =>
   import('./BiomechanicsArmAnatomy3D').then((m) => ({ default: m.BiomechanicsArmAnatomy3D })),
 );
+const ArmWrestlingMatch3D = React.lazy(() =>
+  import('./ArmWrestlingMatch3D').then((m) => ({ default: m.ArmWrestlingMatch3D })),
+);
 
 const ANGLE_JOINT_RU: Record<'wrist' | 'elbow' | 'forearm' | 'none', string> = {
   wrist: 'кисть',
@@ -83,7 +86,7 @@ function uniqueStrings(values: string[]): string[] {
 export const BiomechanicsArmwrestlingPanel: React.FC = () => {
   const locale = useLocale();
   const t = (ru: string, en: string) => (locale === 'en' ? en : ru);
-  const [mode, setMode] = useState<'guide' | '3d'>('guide');
+  const [mode, setMode] = useState<'guide' | '3d' | 'match'>('guide');
   const [techniqueId, setTechniqueId] = useState<ArmWrestlingTechniqueId>('hook');
   const [weakPointId, setWeakPointId] = useState<ArmWeakPoint>('cup_start');
   const [wristStr, setWristStr] = useState('');
@@ -175,6 +178,15 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
           >
             {t('3D-анатомия', '3D anatomy')}
           </button>
+          <button
+            type="button"
+            data-testid="biomech-armwrestling-mode-match"
+            aria-pressed={mode === 'match'}
+            style={mode === 'match' ? { ...ARM_BTN_ON, textAlign: 'center' } : { ...ARM_BTN, textAlign: 'center' }}
+            onClick={() => setMode('match')}
+          >
+            {t('Борьба за столом', 'Table match')}
+          </button>
         </div>
       </div>
 
@@ -187,6 +199,32 @@ export const BiomechanicsArmwrestlingPanel: React.FC = () => {
           }
         >
           <BiomechanicsArmAnatomy3D initialTechnique={techniqueId} active />
+        </React.Suspense>
+      )}
+
+      {mode === 'match' && (
+        <React.Suspense
+          fallback={
+            <div className="av2-hint" data-testid="armw-match-lazy-fallback">
+              {t('Загрузка симуляции борьбы за столом…', 'Loading table match simulation…')}
+            </div>
+          }
+        >
+          <ArmWrestlingMatch3D
+            techniqueId={techniqueId}
+            weakPointId={weakPointId}
+            wristStr={wristStr}
+            elbowStr={armElbow}
+            forearmStr={armForearm}
+            onTechniqueChange={chooseTechnique}
+            onWeakPointChange={(wp) => setWeakPointId(wp)}
+            onAngleChange={(field, value) => {
+              if (field === 'wrist') setWristStr(value);
+              else if (field === 'elbow') setArmElbow(value);
+              else setArmForearm(value);
+            }}
+            active
+          />
         </React.Suspense>
       )}
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ArmPlan } from '../../../engines/arm/arm-types';
 import { ARM_READY_PROGRAMS } from '../../../engines/arm/arm-ready-programs';
 import type { ArmReadyProgram } from '../../../engines/arm/arm-ready-program.types';
@@ -10,6 +10,16 @@ import { recommendArmPrograms } from '../../../engines/arm/arm-compat';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
 import { ArmBadge, ArmEmptyState, ArmNotice, armScrollTop } from './arm-ui-states';
 import { useLocale } from '../../../data/interactions-labels';
+import { ruCount } from '../../../engines/ru-plural';
+import {
+  armProgramRatingFor,
+  armProgramRatingsConfigured,
+  loadArmProgramRatingCache,
+  rateArmProgram,
+  syncArmProgramRatings,
+  type ArmProgramRatingCache,
+} from '../../../engines/arm/arm-program-ratings.engine';
+import type { ArmClubServerErrorCode } from '../../../engines/arm/arm-club-server.engine';
 import { ARM_GOAL_LABEL, ARM_MUSCLE_RU, ARM_TECHNIQUE_LABEL } from '../../../engines/arm/arm-types';
 import {
   ARM_DISC_RU,
@@ -173,6 +183,92 @@ export function humanizeArmText(text: unknown, locale: 'ru' | 'en' = 'ru'): stri
     );
 }
 
+/** RU/EN текст ошибки community-оценки по коду (без выдуманных оценок при офлайне). */
+function armProgramRatingErrorText(code: ArmClubServerErrorCode | undefined, locale: 'ru' | 'en'): string {
+  const en = locale === 'en';
+  const t = (ru: string, enText: string) => (en ? enText : ru);
+  switch (code) {
+    case 'no_token':
+      return t(
+        'Войдите в облако (привязка синхронизации), чтобы оценивать программы.',
+        'Link cloud sync to rate programs.',
+      );
+    case 'invalid_stars':
+    case 'invalid_program':
+      return t('Некорректная оценка.', 'Invalid rating.');
+    case 'invalid_token':
+      return t('Токен синхронизации недействителен.', 'Sync token is invalid.');
+    case 'network':
+      return t('Нет связи с сервером — оценка не отправлена.', 'No connection to server — rating not submitted.');
+    case 'bad_response':
+      return t('Некорректный ответ сервера.', 'Unexpected server response.');
+    case 'server':
+      return t('Сервер отклонил оценку.', 'Server rejected the rating.');
+    default:
+      return t('Не удалось отправить оценку.', 'Could not submit the rating.');
+  }
+}
+
+/**
+ * Компактный блок community-оценки программы: серверная сводка (★ avg · votes) + 5 звёзд.
+ * Честность: без голосов — «Пока нет оценок»; ошибка показывается рядом, оценка не подменяется.
+ */
+export function ArmProgramRatingBlock(props: {
+  programId: string;
+  avg: number;
+  votes: number;
+  myStars: number | null;
+  busy?: boolean;
+  error?: string | null;
+  onRate?: (programId: string, stars: number) => void;
+}) {
+  const locale = useLocale();
+  const t = (ru: string, enText: string) => (locale === 'en' ? enText : ru);
+  const votes = Number.isFinite(props.votes) ? Math.max(0, Math.trunc(props.votes)) : 0;
+  const avg = Number.isFinite(props.avg) ? Math.min(5, Math.max(0, props.avg)) : 0;
+  const summary =
+    votes > 0
+      ? t(
+          `★ ${avg.toFixed(1)} · ${ruCount(votes, ['оценка', 'оценки', 'оценок'])}`,
+          `★ ${avg.toFixed(1)} · ${votes} ${votes === 1 ? 'rating' : 'ratings'}`,
+        )
+      : t('Пока нет оценок', 'No ratings yet');
+  return (
+    <div
+      className="av2-row"
+      style={{ marginTop: 6, gap: 6, flexWrap: 'wrap' }}
+      data-arm="prog-rating"
+      data-program-id={props.programId}
+    >
+      <span className="av2-hint" data-arm="prog-rating-summary">
+        {summary}
+      </span>
+      <div className="av2-row" role="group" aria-label={t('Оценка программы', 'Program rating')}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            className="av2-chip av2-chip-sm"
+            data-arm="prog-rate-star"
+            data-star={n}
+            aria-label={t(`Оценить на ${n}`, `Rate ${n}`)}
+            aria-pressed={props.myStars === n}
+            disabled={props.busy}
+            onClick={() => props.onRate?.(props.programId, n)}
+          >
+            ★
+          </button>
+        ))}
+      </div>
+      {props.error ? (
+        <span className="av2-hint" role="status" data-arm="prog-rating-error">
+          {props.error}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 export function ArmProgramLibraryV2(props: {
   onBack?: () => void;
   onPickPlan?: (plan: ArmPlan, program?: ArmReadyProgram, meta?: any) => void;
@@ -212,6 +308,12 @@ export function ArmProgramLibraryV2(props: {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [diff, setDiff] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [ratingsCache, setRatingsCache] = useState<ArmProgramRatingCache>(() => loadArmProgramRatingCache());
+  const [ratingBusyIds, setRatingBusyIds] = useState<string[]>([]);
+  const [ratingErrors, setRatingErrors] = useState<Record<string, ArmClubServerErrorCode | 'unknown'>>({});
+  const mountedRef = useRef(true);
+  // Счётчик локальных изменений оценки: устаревший sync не должен перетирать только что поставленную оценку.
+  const ratingMutationRef = useRef(0);
 
   useEffect(() => {
     setDetailWeek(1);
@@ -220,6 +322,29 @@ export function ArmProgramLibraryV2(props: {
     setError(null);
     armScrollTop();
   }, [selected?.id]);
+
+  // Community-оценки: локальный кэш сразу, серверная сводка — только если облако/токен настроены.
+  useEffect(() => {
+    mountedRef.current = true;
+    let alive = true;
+    setRatingsCache(loadArmProgramRatingCache());
+    if (armProgramRatingsConfigured()) {
+      const startedAt = ratingMutationRef.current;
+      syncArmProgramRatings()
+        .then((res) => {
+          if (!alive || !mountedRef.current) return;
+          // Если пользователь успел поставить/изменить оценку во время запроса — не откатываем кэш.
+          if (res.ok && ratingMutationRef.current === startedAt) setRatingsCache(res.cache);
+        })
+        .catch(() => {
+          /* офлайн: остаёмся на локальном кэше */
+        });
+    }
+    return () => {
+      alive = false;
+      mountedRef.current = false;
+    };
+  }, []);
 
   const compatById = useMemo(() => {
     const profile = props.profile || DEFAULT_LIBRARY_PROFILE;
@@ -290,6 +415,45 @@ export function ArmProgramLibraryV2(props: {
     const next = [...recent.filter((x) => x !== id), id];
     setRecent(next);
     writeList(RECENT_KEY, next);
+  };
+  const rateProgram = async (programId: string, stars: number) => {
+    if (ratingBusyIds.includes(programId)) return;
+    ratingMutationRef.current += 1;
+    setRatingBusyIds((prev) => (prev.includes(programId) ? prev : [...prev, programId]));
+    setRatingErrors((prev) => {
+      if (!(programId in prev)) return prev;
+      const next = { ...prev };
+      delete next[programId];
+      return next;
+    });
+    try {
+      const res = await rateArmProgram(programId, stars, new Date().toISOString());
+      if (!mountedRef.current) return;
+      if (res.ok) {
+        setRatingsCache(res.cache);
+      } else {
+        setRatingErrors((prev) => ({ ...prev, [programId]: res.code ?? 'unknown' }));
+      }
+    } catch {
+      if (mountedRef.current) setRatingErrors((prev) => ({ ...prev, [programId]: 'unknown' }));
+    } finally {
+      if (mountedRef.current) setRatingBusyIds((prev) => prev.filter((id) => id !== programId));
+    }
+  };
+  const ratingBlockFor = (programId: string) => {
+    const rating = armProgramRatingFor(ratingsCache, programId);
+    const err = ratingErrors[programId];
+    return (
+      <ArmProgramRatingBlock
+        programId={programId}
+        avg={rating.avg}
+        votes={rating.votes}
+        myStars={rating.myStars}
+        busy={ratingBusyIds.includes(programId)}
+        error={err ? armProgramRatingErrorText(err === 'unknown' ? undefined : err, locale) : null}
+        onRate={(id, stars) => void rateProgram(id, stars)}
+      />
+    );
   };
   const compile = (program: ArmReadyProgram) => {
     try {
@@ -458,6 +622,7 @@ export function ArmProgramLibraryV2(props: {
               <div>
                 <h3 className="av2-card-title">{programTitle(selected)}</h3>
                 <p className="av2-sub">{programSubtitle(selected) || programDescription(selected)}</p>
+                {ratingBlockFor(selected.id)}
               </div>
               <button type="button" className="av2-btn av2-btn-ghost" onClick={() => setSelected(null)}>
                 {t('← К списку', '← Back to list')}
@@ -1056,6 +1221,7 @@ export function ArmProgramLibraryV2(props: {
                       <p className="av2-sub" style={{ marginBottom: 0 }}>
                         {programDescription(p)}
                       </p>
+                      {ratingBlockFor(p.id)}
                     </div>
                     <div className="av2-program-actions">
                       <button

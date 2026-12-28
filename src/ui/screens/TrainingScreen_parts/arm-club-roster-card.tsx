@@ -1,8 +1,9 @@
 /**
  * arm-club-roster-card.tsx — P2-2 (локальный контур): состав клуба/команды и роли.
  *
- * Роль здесь — ЛОКАЛЬНАЯ метка состава (для учёта и экспорта), а не контроль доступа:
- * серверные таблицы/RLS/RPC не развёрнуты (внешний блокер, см. docs/ARM-SERVER-ROLES-RLS-PLAN).
+ * Локальный ростер: роль здесь — ЛОКАЛЬНАЯ метка состава (для учёта и экспорта), а не контроль доступа.
+ * Серверный клуб — отдельная секция «Серверный клуб (Supabase)» (arm_club_* RPC, applied 28.12.2026;
+ * см. docs/ARM-SERVER-ROLES-RLS-PLAN-2026-12-27.md): членство/роли/инвайты проверяются на сервере.
  * Участники могут ссылаться на атлетов локального коуч-воркспейса (`athleteId`), не дублируя профиль.
  * Экспорт JSON/CSV/текст, импорт JSON со слиянием (локальные записи не перетираются).
  */
@@ -34,7 +35,527 @@ import {
   type ArmClubRole,
   type ArmClubRoster,
 } from '../../../engines/arm/arm-club-roster.engine';
+import {
+  armClubServerAcceptInvite,
+  armClubServerConfigured,
+  armClubServerCreate,
+  armClubServerInviteCreate,
+  armClubServerInviteRevoke,
+  armClubServerLeave,
+  armClubServerMemberRemove,
+  armClubServerMemberSetRole,
+  armClubServerMembers,
+  type ArmClubServerErrorCode,
+  type ArmClubServerMember,
+} from '../../../engines/arm/arm-club-server.engine';
 import { ArmNotice } from './arm-ui-states';
+
+/** Человекочитаемый RU/EN текст ошибки серверного клуба по коду. */
+function armClubServerErrorText(code: ArmClubServerErrorCode | undefined, en: boolean): string {
+  const t = (ru: string, enText: string) => (en ? enText : ru);
+  switch (code) {
+    case 'no_token':
+      return t('Облако не привязано: нет токена синхронизации.', 'Cloud is not linked: no sync token.');
+    case 'invalid_token':
+      return t('Токен синхронизации недействителен.', 'Sync token is invalid.');
+    case 'club_exists':
+      return t('Клуб с таким ID уже существует.', 'A club with this ID already exists.');
+    case 'invalid_club':
+      return t('Некорректный ID клуба.', 'Invalid club ID.');
+    case 'invite_invalid':
+      return t('Приглашение недействительно или истекло.', 'Invite is invalid or expired.');
+    case 'role_forbidden':
+      return t('Роль владельца нельзя изменить приглашением.', 'Owner role cannot be changed by invite.');
+    case 'forbidden':
+      return t('Недостаточно прав для этого действия.', 'Not enough permissions for this action.');
+    case 'invalid_role':
+      return t('Некорректная роль.', 'Invalid role.');
+    case 'invalid_ttl':
+      return t('Некорректный срок приглашения (1–168 ч).', 'Invalid invite TTL (1–168 h).');
+    case 'invalid_program':
+      return t('Некорректный ID программы.', 'Invalid program ID.');
+    case 'invalid_stars':
+      return t('Оценка должна быть от 1 до 5.', 'Rating must be from 1 to 5.');
+    case 'network':
+      return t('Сетевая ошибка: сервер недоступен.', 'Network error: server unavailable.');
+    case 'bad_response':
+      return t('Некорректный ответ сервера.', 'Unexpected server response.');
+    case 'server':
+      return t('Ошибка сервера.', 'Server error.');
+    default:
+      return t('Не удалось выполнить действие.', 'Action failed.');
+  }
+}
+
+/**
+ * Серверный клуб (Supabase): членство, роли и приглашения через RPC с x-user-token.
+ * Это отдельный серверный список — локальный состав ниже не синхронизируется автоматически.
+ */
+function ArmClubServerSection(props: {
+  t: (ru: string, enText: string) => string;
+  en: boolean;
+  roleLabels: Record<ArmClubRole, string>;
+}) {
+  const { t, en, roleLabels } = props;
+  const configured = armClubServerConfigured();
+  const [members, setMembers] = useState<ArmClubServerMember[]>([]);
+  const [clubId, setClubId] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [inviteRole, setInviteRole] = useState<ArmClubRole>('athlete');
+  const [inviteTtl, setInviteTtl] = useState('24');
+  const [inviteCode, setInviteCode] = useState('');
+  const [inviteExpiresAt, setInviteExpiresAt] = useState('');
+  const [acceptCode, setAcceptCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ tone: 'info' | 'ok' | 'warn'; text: string } | null>(null);
+
+  const fail = (code: ArmClubServerErrorCode | undefined) => {
+    setNotice({ tone: 'warn', text: armClubServerErrorText(code, en) });
+  };
+
+  const run = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fn();
+    } catch {
+      fail('network');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const loadMembers = async (): Promise<boolean> => {
+    const res = await armClubServerMembers();
+    if (!res.ok || !res.data) {
+      fail(res.code);
+      return false;
+    }
+    setMembers(res.data);
+    if (res.data.length && !clubId.trim()) setClubId(res.data[0].clubId);
+    return true;
+  };
+
+  const onCreate = () =>
+    run(async () => {
+      const id = clubId.trim();
+      if (!id) {
+        setNotice({ tone: 'warn', text: t('Укажите ID клуба.', 'Enter the club ID.') });
+        return;
+      }
+      const res = await armClubServerCreate(id, displayName.trim());
+      if (!res.ok || !res.data) {
+        fail(res.code);
+        return;
+      }
+      setNotice({
+        tone: 'ok',
+        text: t(
+          `Клуб создан: ${res.data.clubId} (роль: ${roleLabels[res.data.role]}).`,
+          `Club created: ${res.data.clubId} (role: ${roleLabels[res.data.role]}).`,
+        ),
+      });
+      await loadMembers();
+    });
+
+  const onRefresh = () =>
+    run(async () => {
+      const ok = await loadMembers();
+      if (ok) setNotice({ tone: 'info', text: t('Список участников обновлён.', 'Member list refreshed.') });
+    });
+
+  const onInviteCreate = () =>
+    run(async () => {
+      const id = (clubId.trim() || members[0]?.clubId || '').trim();
+      if (!id) {
+        setNotice({ tone: 'warn', text: t('Укажите ID клуба.', 'Enter the club ID.') });
+        return;
+      }
+      const ttl = Number(inviteTtl);
+      if (!Number.isInteger(ttl) || ttl < 1 || ttl > 168) {
+        fail('invalid_ttl');
+        return;
+      }
+      const res = await armClubServerInviteCreate(id, inviteRole, ttl);
+      if (!res.ok || !res.data) {
+        fail(res.code);
+        return;
+      }
+      setInviteCode(res.data.code);
+      setInviteExpiresAt(res.data.expiresAt);
+      setNotice({ tone: 'ok', text: t('Приглашение создано.', 'Invite created.') });
+    });
+
+  const onInviteRevoke = () =>
+    run(async () => {
+      const code = inviteCode.trim();
+      if (!code) return;
+      const res = await armClubServerInviteRevoke(code);
+      if (!res.ok) {
+        fail(res.code);
+        return;
+      }
+      if (res.data === false) {
+        setNotice({
+          tone: 'warn',
+          text: t(
+            'Приглашение не отозвано (не найдено или уже использовано).',
+            'Invite was not revoked (not found or already used).',
+          ),
+        });
+        return;
+      }
+      setInviteCode('');
+      setInviteExpiresAt('');
+      setNotice({ tone: 'ok', text: t('Приглашение отозвано.', 'Invite revoked.') });
+    });
+
+  const onCopyInvite = async () => {
+    if (!inviteCode) return;
+    try {
+      const out = await copyOrShareText(inviteCode, t('Код приглашения', 'Invite code'));
+      setNotice({
+        tone: 'info',
+        text: `${t('Код приглашения', 'Invite code')}: ${shareOutcomeLabel(out, en ? 'en' : 'ru')}.`,
+      });
+    } catch {
+      setNotice({ tone: 'warn', text: armClubServerErrorText('network', en) });
+    }
+  };
+
+  const onAccept = () =>
+    run(async () => {
+      // Коды инвайтов генерируются в верхнем регистре; ввод в нижнем — нормализуем.
+      const code = acceptCode.trim().toUpperCase();
+      if (!code) {
+        setNotice({ tone: 'warn', text: t('Укажите код приглашения.', 'Enter the invite code.') });
+        return;
+      }
+      const res = await armClubServerAcceptInvite(code);
+      if (!res.ok || !res.data) {
+        fail(res.code);
+        return;
+      }
+      setAcceptCode('');
+      setClubId(res.data.clubId);
+      setNotice({
+        tone: 'ok',
+        text: t(
+          `Вы вошли в клуб ${res.data.clubId} как ${roleLabels[res.data.role]}.`,
+          `You joined club ${res.data.clubId} as ${roleLabels[res.data.role]}.`,
+        ),
+      });
+      await loadMembers();
+    });
+
+  const onSetRole = (member: ArmClubServerMember, nextRole: ArmClubRole) =>
+    run(async () => {
+      if (member.role === 'owner') return;
+      const res = await armClubServerMemberSetRole(member.memberId, nextRole);
+      if (!res.ok) {
+        fail(res.code);
+        return;
+      }
+      if (res.data === false) {
+        setNotice({ tone: 'warn', text: t('Роль не изменена.', 'Role was not changed.') });
+        return;
+      }
+      setMembers((prev) => prev.map((m) => (m.memberId === member.memberId ? { ...m, role: nextRole } : m)));
+      setNotice({ tone: 'ok', text: t('Роль участника обновлена.', 'Member role updated.') });
+    });
+
+  const onRemove = (member: ArmClubServerMember) =>
+    run(async () => {
+      if (member.role === 'owner') return;
+      const res = await armClubServerMemberRemove(member.memberId);
+      if (!res.ok) {
+        fail(res.code);
+        return;
+      }
+      if (res.data === false) {
+        setNotice({ tone: 'warn', text: t('Участник не удалён.', 'Member was not removed.') });
+        return;
+      }
+      setMembers((prev) => prev.filter((m) => m.memberId !== member.memberId));
+      setNotice({ tone: 'ok', text: t('Участник удалён.', 'Member removed.') });
+    });
+
+  const onLeave = () =>
+    run(async () => {
+      const res = await armClubServerLeave();
+      if (!res.ok) {
+        fail(res.code);
+        return;
+      }
+      if (res.data === 0) {
+        // Сервер намеренно не удаляет owner (arm_club_leave: role <> 'owner') — не врём про выход.
+        setNotice({
+          tone: 'warn',
+          text: t(
+            'Владелец клуба не может выйти (0 изменений): роль owner защищена. Удалить клуб/передать владение пока нельзя.',
+            'The club owner cannot leave (0 changes): the owner role is protected. Deleting the club / transferring ownership is not available yet.',
+          ),
+        });
+        await loadMembers();
+        return;
+      }
+      setMembers([]);
+      setInviteCode('');
+      setInviteExpiresAt('');
+      setNotice({ tone: 'info', text: t('Вы вышли из клуба.', 'You left the club.') });
+    });
+
+  const setRoleChips: ArmClubRole[] = ['coach', 'athlete', 'viewer'];
+
+  return (
+    <div className="av2-card" data-arm="v3-club-server" aria-busy={busy || undefined}>
+      <h3 className="av2-card-title">{t('Серверный клуб (Supabase)', 'Server club (Supabase)')}</h3>
+      <p className="av2-sub">
+        {t(
+          'Членство, роли и приглашения хранятся на сервере Supabase. Это отдельный список от локального состава ниже.',
+          'Membership, roles and invites are stored on the Supabase server. This is a separate list from the local roster below.',
+        )}
+      </p>
+      {!configured ? (
+        <div data-arm="v3-club-server-unavailable">
+          <ArmNotice tone="info">
+            {t(
+              'Облачный клуб недоступен: нет входа в облако/токена синхронизации. Локальный состав ниже работает офлайн.',
+              'Cloud club is unavailable: no cloud sign-in or sync token. The local roster below works offline.',
+            )}
+          </ArmNotice>
+        </div>
+      ) : (
+        <>
+          {notice ? <ArmNotice tone={notice.tone}>{notice.text}</ArmNotice> : null}
+          <div className="av2-grid3" style={{ marginTop: 8 }}>
+            <label className="av2-field">
+              <span className="av2-label">{t('ID клуба', 'Club ID')}</span>
+              <input
+                className="av2-input"
+                value={clubId}
+                onChange={(e) => setClubId(e.target.value)}
+                placeholder="my-club"
+                aria-label={t('ID клуба (латиница, цифры, -_)', 'Club ID (latin letters, digits, -_)')}
+              />
+            </label>
+            <label className="av2-field">
+              <span className="av2-label">{t('Название клуба', 'Club display name')}</span>
+              <input
+                className="av2-input"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder={t('Например: Зал «Плечо»', 'e.g. "Forearm Lab"')}
+                aria-label={t('Название клуба на сервере', 'Server club display name')}
+              />
+            </label>
+            <div className="av2-field">
+              <span className="av2-label">{t('Клуб', 'Club')}</span>
+              <div className="av2-row">
+                <button
+                  type="button"
+                  className="av2-btn av2-btn-primary"
+                  onClick={onCreate}
+                  disabled={busy}
+                  data-arm="v3-club-server-create"
+                >
+                  {t('Создать клуб', 'Create club')}
+                </button>
+                <button
+                  type="button"
+                  className="av2-btn"
+                  onClick={onRefresh}
+                  disabled={busy}
+                  data-arm="v3-club-server-refresh"
+                >
+                  {t('Участники', 'Members')}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <h4 className="av2-sub-title" style={{ marginTop: 10 }}>
+            {t('Участники клуба', 'Club members')} · {members.length}
+          </h4>
+          {members.length === 0 ? (
+            <p className="av2-sub">
+              {t(
+                'Нажмите «Участники», чтобы загрузить состав с сервера.',
+                'Press "Members" to load the roster from the server.',
+              )}
+            </p>
+          ) : (
+            <div className="av2-stack" style={{ marginTop: 6 }}>
+              {members.map((m) => {
+                const isOwnerRow = m.role === 'owner';
+                return (
+                  <div
+                    key={`${m.clubId}:${m.memberId}`}
+                    className="av2-session"
+                    data-arm="v3-club-server-member"
+                    data-member-id={m.memberId}
+                    data-role={m.role}
+                  >
+                    <div className="av2-row av2-row-between">
+                      <div>
+                        <strong>{m.displayName || m.memberId}</strong>{' '}
+                        <span className="av2-hint" data-arm="v3-club-server-member-role">
+                          {roleLabels[m.role]}
+                        </span>
+                        <p className="av2-sub" style={{ margin: '2px 0 0' }}>
+                          {t('клуб', 'club')}: {m.clubId}
+                          {m.joinedAt ? ` · ${t('с', 'since')} ${m.joinedAt.slice(0, 10)}` : ''}
+                        </p>
+                      </div>
+                      <div
+                        className="av2-row"
+                        role="group"
+                        aria-label={t('Роль участника на сервере', 'Server member role')}
+                      >
+                        {setRoleChips.map((r) => (
+                          <button
+                            key={r}
+                            type="button"
+                            className="av2-chip av2-chip-sm"
+                            data-arm="v3-club-server-member-set-role"
+                            data-role={r}
+                            aria-pressed={m.role === r}
+                            disabled={busy || isOwnerRow}
+                            onClick={() => onSetRole(m, r)}
+                          >
+                            {roleLabels[r]}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          className="av2-btn av2-btn-danger"
+                          data-arm="v3-club-server-member-remove"
+                          disabled={busy || isOwnerRow}
+                          onClick={() => onRemove(m)}
+                        >
+                          {t('Удалить', 'Remove')}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <h4 className="av2-sub-title" style={{ marginTop: 10 }}>
+            {t('Приглашение', 'Invite')}
+          </h4>
+          <div className="av2-row" role="group" aria-label={t('Роль по приглашению', 'Invite role')}>
+            {setRoleChips.map((r) => (
+              <button
+                key={r}
+                type="button"
+                className="av2-chip"
+                data-arm="v3-club-server-invite-role"
+                data-role={r}
+                aria-pressed={inviteRole === r}
+                onClick={() => setInviteRole(r)}
+              >
+                {roleLabels[r]}
+              </button>
+            ))}
+          </div>
+          <div className="av2-grid3" style={{ marginTop: 8 }}>
+            <label className="av2-field">
+              <span className="av2-label">{t('Срок, часы', 'TTL, hours')}</span>
+              <input
+                className="av2-input"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={168}
+                value={inviteTtl}
+                onChange={(e) => setInviteTtl(e.target.value)}
+                aria-label={t('Срок приглашения, часы (1–168)', 'Invite TTL, hours (1–168)')}
+              />
+            </label>
+            <div className="av2-field">
+              <span className="av2-label">{t('Создать приглашение', 'Create invite')}</span>
+              <button
+                type="button"
+                className="av2-btn av2-btn-primary"
+                onClick={onInviteCreate}
+                disabled={busy}
+                data-arm="v3-club-server-invite-create"
+              >
+                {t('Создать код', 'Create code')}
+              </button>
+            </div>
+          </div>
+          {inviteCode ? (
+            <div className="av2-row" style={{ marginTop: 8 }}>
+              <code data-arm="v3-club-server-invite-code">{inviteCode}</code>
+              {inviteExpiresAt ? (
+                <span className="av2-hint">
+                  {t('действует до', 'valid until')} {inviteExpiresAt}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                className="av2-btn"
+                onClick={() => void onCopyInvite()}
+                data-arm="v3-club-server-invite-copy"
+              >
+                {t('Копировать', 'Copy')}
+              </button>
+            </div>
+          ) : null}
+          <div className="av2-row" style={{ marginTop: 8 }}>
+            <button
+              type="button"
+              className="av2-btn av2-btn-danger"
+              onClick={onInviteRevoke}
+              disabled={busy || !inviteCode}
+              data-arm="v3-club-server-invite-revoke"
+            >
+              {t('Отозвать последнее приглашение', 'Revoke last invite')}
+            </button>
+          </div>
+
+          <h4 className="av2-sub-title" style={{ marginTop: 10 }}>
+            {t('Принять приглашение', 'Accept invite')}
+          </h4>
+          <div className="av2-row">
+            <input
+              className="av2-input"
+              style={{ flex: '1 1 200px' }}
+              value={acceptCode}
+              onChange={(e) => setAcceptCode(e.target.value)}
+              placeholder={t('Код приглашения', 'Invite code')}
+              aria-label={t('Код приглашения', 'Invite code')}
+            />
+            <button
+              type="button"
+              className="av2-btn av2-btn-primary"
+              onClick={onAccept}
+              disabled={busy}
+              data-arm="v3-club-server-accept"
+            >
+              {t('Войти в клуб', 'Join club')}
+            </button>
+          </div>
+          <div className="av2-row" style={{ marginTop: 10 }}>
+            <button
+              type="button"
+              className="av2-btn av2-btn-danger"
+              onClick={onLeave}
+              disabled={busy}
+              data-arm="v3-club-server-leave"
+            >
+              {t('Выйти из клуба', 'Leave club')}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 export function ArmClubRosterCard(props: { onToast?: (msg: string) => void }) {
   const locale = useLocale();
@@ -234,6 +755,7 @@ export function ArmClubRosterCard(props: { onToast?: (msg: string) => void }) {
 
   return (
     <div data-arm="v3-club-roster">
+      <ArmClubServerSection t={t} en={en} roleLabels={roleLabels} />
       <div className="av2-card">
         <h3 className="av2-card-title">{t('Клуб и состав (локально)', 'Club and roster (local)')}</h3>
         <p className="av2-sub">

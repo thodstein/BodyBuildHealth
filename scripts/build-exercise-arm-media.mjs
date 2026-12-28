@@ -190,6 +190,14 @@ function buildTs(manifest) {
   lines.push('  attribution: string;');
   lines.push('  license: string;');
   lines.push('}');
+  lines.push('/**');
+  lines.push(' * Единый 3D-классификатор лицензированного демо: TalkToFit и Brick — 3D-анимация,');
+  lines.push(' * namnq — видео-демонстрация. Используется и UI (плеер/библиотека), и движком');
+  lines.push(' * (arm-exercise-guide), чтобы подпись «3D-анимация» не расходилась.');
+  lines.push(' */');
+  lines.push('export function isArm3dDemoKind(kind: string): boolean {');
+  lines.push("  return kind === 'talktofit' || kind === 'brick';");
+  lines.push('}');
   lines.push("export const ARM_EXERCISE_MEDIA_VIDEO_BASE = '/exercise-catalog-media';");
   lines.push("export const ARM_EXERCISE_MEDIA_ARM_BASE = '/exercise-arm-media';");
   lines.push(`export const ARM_EXERCISE_MEDIA_TOTAL = ${Object.keys(manifest.exercises).length};`);

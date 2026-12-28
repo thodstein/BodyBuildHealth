@@ -9,9 +9,11 @@ import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
 import { setLocale } from '../../../data/interactions-labels';
 import { armExerciseTargetMuscle } from '../arm-exercises-en';
 import { armExerciseWhy } from '../arm-exercise-why';
+import { ARM_EXERCISE_MEDIA_MAP, isArm3dDemoKind } from '../../../data/exercise-arm-media';
 import {
   armExerciseGuide,
   armExerciseGuideIds,
+  armLicensedDemoLabels,
   type ArmExerciseGuide,
   type ArmExerciseGuideVideo,
 } from '../arm-exercise-guide';
@@ -483,5 +485,63 @@ describe('armExerciseGuide: видео-описание (20 демо-ролик�
     expect(armExerciseGuide('rolling_thunder', 'ru')!.breathing).toMatch(/Вдох на подготовке/);
     expect(armExerciseGuide('rolling_thunder', 'en')!.rest).toContain('not a norm');
     expect(armExerciseGuide('rolling_thunder', 'en')!.rest).toContain('heuristic');
+  });
+
+  it('brick = talktofit = 3D: единый isArm3dDemoKind и подписи armLicensedDemoLabels', () => {
+    expect(isArm3dDemoKind('talktofit')).toBe(true);
+    expect(isArm3dDemoKind('brick')).toBe(true);
+    expect(isArm3dDemoKind('namnq')).toBe(false);
+    expect(isArm3dDemoKind('tech')).toBe(false);
+    expect(armLicensedDemoLabels('brick')).toEqual(armLicensedDemoLabels('talktofit'));
+    expect(armLicensedDemoLabels('brick')).toEqual({
+      demoRu: '3D-анимация упражнения',
+      demoEn: '3D exercise animation',
+    });
+    expect(armLicensedDemoLabels('namnq')).toEqual({
+      demoRu: 'Видео-демонстрация',
+      demoEn: 'Video demonstration',
+    });
+  });
+
+  it('parity с медиа-картой ARM: 3D-подпись гайда = isArm3dDemoKind(kind) для всех 167 упражнений', () => {
+    let licensed3d = 0;
+    let licensedVideo = 0;
+    let tech = 0;
+    for (const ex of ARM_EXERCISES) {
+      const media = ARM_EXERCISE_MEDIA_MAP[ex.id];
+      expect(media, ex.id).toBeTruthy();
+      const ru = armExerciseGuide(ex.id, 'ru')!;
+      const en = armExerciseGuide(ex.id, 'en')!;
+      if (ru.video.kind === 'tech_animation') {
+        expect(en.video.kind, ex.id).toBe('tech_animation');
+        expect(media.sourceType, ex.id).toBe('tech_animation');
+        expect(ru.video.title, ex.id).toContain('Техническая анимация-схема');
+        expect(en.video.title, ex.id).toContain('Technical animation scheme');
+        expect(isArm3dDemoKind(media.kind), ex.id).toBe(false);
+        tech++;
+        continue;
+      }
+      expect(ru.video.kind, ex.id).toBe('licensed');
+      expect(en.video.kind, ex.id).toBe('licensed');
+      expect(media.sourceType, ex.id).toBe('licensed');
+      const { demoRu, demoEn } = armLicensedDemoLabels(media.kind);
+      expect(ru.video.title, ex.id).toContain(demoRu);
+      expect(en.video.title, ex.id).toContain(demoEn);
+      expect(ru.video.description, ex.id).toContain(demoRu);
+      expect(en.video.description, ex.id).toContain(demoEn);
+      if (isArm3dDemoKind(media.kind)) {
+        expect(demoRu, ex.id).toContain('3D');
+        expect(demoEn, ex.id).toContain('3D');
+        licensed3d++;
+      } else {
+        expect(demoRu, ex.id).toBe('Видео-демонстрация');
+        expect(demoEn, ex.id).toBe('Video demonstration');
+        licensedVideo++;
+      }
+    }
+    expect(tech).toBe(147);
+    expect(licensed3d).toBeGreaterThan(0);
+    expect(licensedVideo).toBeGreaterThan(0);
+    expect(licensed3d + licensedVideo).toBe(20);
   });
 });

@@ -20,6 +20,14 @@ export interface ArmExerciseMediaRef {
   attribution: string;
   license: string;
 }
+/**
+ * Единый 3D-классификатор лицензированного демо: TalkToFit и Brick — 3D-анимация,
+ * namnq — видео-демонстрация. Используется и UI (плеер/библиотека), и движком
+ * (arm-exercise-guide), чтобы подпись «3D-анимация» не расходилась.
+ */
+export function isArm3dDemoKind(kind: string): boolean {
+  return kind === 'talktofit' || kind === 'brick';
+}
 export const ARM_EXERCISE_MEDIA_VIDEO_BASE = '/exercise-catalog-media';
 export const ARM_EXERCISE_MEDIA_ARM_BASE = '/exercise-arm-media';
 export const ARM_EXERCISE_MEDIA_TOTAL = 167;

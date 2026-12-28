@@ -218,7 +218,9 @@ function saveTiq(bouts: TiqBout[], consent: boolean): void {
   try {
     if (consent && armConsentGranted() && typeof localStorage !== 'undefined')
       localStorage.setItem(TIQ_KEY, JSON.stringify(bouts.slice(0, 60)));
-  } catch {}
+  } catch {
+    /* запись Table-IQ — best-effort: без согласия/квоты не пишем */
+  }
 }
 function loadMu(): { opp: string; hand: string; wd: string } {
   try {
@@ -238,7 +240,9 @@ function saveMu(mu: { opp: string; hand: string; wd: string }, consent: boolean)
   try {
     if (consent && armConsentGranted() && typeof localStorage !== 'undefined')
       localStorage.setItem(MU_KEY, JSON.stringify(mu));
-  } catch {}
+  } catch {
+    /* запись мю-состояния — best-effort: без согласия/квоты не пишем */
+  }
 }
 // D4: персистентность P1/P2-состояния (отдельный ключ, v4-стейт не трогаем)
 const P1_KEY = 'he_arm_diagnostics_hub_p1';
@@ -429,7 +433,9 @@ function loadDiagnosticsStateRaw(): ArmDiagState {
     }
     const v2 = localStorage.getItem('he_arm_diagnostics_hub_v2');
     if (v2) return { ...DEFAULT_STATE, ...JSON.parse(v2), weakPoints: [] };
-  } catch {}
+  } catch {
+    /* битый JSON или недоступное хранилище — стартуем с DEFAULT_STATE */
+  }
   return DEFAULT_STATE;
 }
 
@@ -1005,7 +1011,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
         previous: prev ? armDiagMeasurementsView(prev) : null,
       });
       prevMeasureStateRef.current = state;
-    } catch {}
+    } catch {
+      /* запись состояния и синк замеров — best-effort: сбой хранилища не ломает хаб */
+    }
   }, [state, consent]);
 
   // D4: персистентность P1/P2-полей (отдельный ключ)
@@ -1066,7 +1074,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
           dgElbow,
         }),
       );
-    } catch {}
+    } catch {
+      /* запись P1-полей — best-effort: сбой хранилища не ломает хаб */
+    }
   }, [
     specWeeks,
     mobWristFlex,
@@ -1426,7 +1436,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
           if (worstCond > 0 || worstSport > 0) return { conditioning: worstCond, sport: worstSport };
         }
       }
-    } catch {}
+    } catch {
+      /* ошибка расчёта или битый JSON — бюджет не считаем */
+    }
     return null;
   }, [state.cup, state.pron, state.sup, benchRes.level, forceHistoryTick, planNonce, state.level]);
 
@@ -1457,7 +1469,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
           }
         }
       }
-    } catch {}
+    } catch {
+      /* ошибка расчёта или битый JSON — долю стола не выдумываем */
+    }
     // Аудит 2026-10: без плана доля стола не выдумывается (было 2/4 по технике/уровню)
     return null;
   }, [state.technique, state.level, forceHistoryTick, planNonce]);
@@ -3203,7 +3217,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
             f100Estimated: estimated,
           };
         }
-      } catch {}
+      } catch {
+        /* RFD из динамики — необязательное поле моста: сбой не ломает payload */
+      }
       // PRO-5 №5: humerus-чеклист → ось/warmup моста (только затронутый чеклист)
       try {
         const hb = readHumerusBridge((k) => {
@@ -3217,8 +3233,12 @@ export const ArmDiagnosticsHub: React.FC = () => {
           if (hb.armAxisCheck) (payload as any).armAxisCheck = hb.armAxisCheck;
           if (hb.armWarmupDone === true) (payload as any).armWarmupDone = true;
         }
-      } catch {}
-    } catch {}
+      } catch {
+        /* humerus-чеклист недоступен — ось/warmup не добавляем */
+      }
+    } catch {
+      /* матчап/профиль/Table-IQ — best-effort: сбой не ломает отправку в конструктор */
+    }
     applyToPlanner({
       kind: 'weakpoints',
       label: `Арм диагностика: ${
@@ -3239,7 +3259,9 @@ export const ArmDiagnosticsHub: React.FC = () => {
     try {
       window.dispatchEvent(new CustomEvent('planning-track-open', { detail: 'arm' } as any));
       localStorage.setItem('he_training_planning_track', 'arm');
-    } catch {}
+    } catch {
+      /* событие/трек недоступны (тест/приватный режим) — молча */
+    }
   };
 
   const handleAddTrialsToHistory = () => {

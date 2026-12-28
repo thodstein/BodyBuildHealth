@@ -22,6 +22,7 @@
  */
 import { ARM_EXERCISES } from '../../core/exercise-catalog-arm';
 import type { Exercise } from '../../core/types';
+import { isArm3dDemoKind } from '../../data/exercise-arm-media';
 import { ARM_EXERCISES_EN, armExerciseName, armExerciseTargetMuscle, type ArmLocale } from './arm-exercises-en';
 import { armExerciseWhy } from './arm-exercise-why';
 
@@ -2101,6 +2102,18 @@ function buildSources(ctx: GuideContext): string[] {
   return uniq([whySource, qualitySource].filter(Boolean));
 }
 
+/**
+ * Подписи лицензированного демо: TalkToFit и Brick — 3D-анимация, namnq — видео-демонстрация.
+ * 3D-признак берётся из общего `isArm3dDemoKind`, чтобы гайд и UI не расходились.
+ */
+export function armLicensedDemoLabels(kind: string): { demoRu: string; demoEn: string } {
+  const is3d = isArm3dDemoKind(kind);
+  return {
+    demoRu: is3d ? '3D-анимация упражнения' : 'Видео-демонстрация',
+    demoEn: is3d ? '3D exercise animation' : 'Video demonstration',
+  };
+}
+
 function buildVideo(ctx: GuideContext, steps: string[], cues: string[], copy: GroupCopy): ArmExerciseGuideVideo {
   const { en, id, name, target, technique, equipment } = ctx;
   const licensedKind = LICENSED_DEMO[id];
@@ -2119,9 +2132,7 @@ function buildVideo(ctx: GuideContext, steps: string[], cues: string[], copy: Gr
   ).slice(0, 4);
 
   if (licensedKind) {
-    const is3d = licensedKind === 'talktofit';
-    const demoRu = is3d ? '3D-анимация упражнения' : 'Видео-демонстрация';
-    const demoEn = is3d ? '3D exercise animation' : 'Video demonstration';
+    const { demoRu, demoEn } = armLicensedDemoLabels(licensedKind);
     const watchText = watchBase.slice(0, 2).join('; ');
     const title = en ? `${demoEn}: "${name}"` : `${demoRu}: «${name}»`;
     const description = en

@@ -1,0 +1,743 @@
+{
+  "generatedBy": "scripts/build-arm-muscles-glb.mjs",
+  "source": "BodyParts3D 4.0 (The Database Center for Life Science, CC BY 4.0)",
+  "unit": "metres",
+  "upAxis": "Y",
+  "meshCount": 120,
+  "triangles": 400706,
+  "vertices": 291644,
+  "anchors": {
+    "shoulder_r": [-0.1654, 0.23, 0.0015],
+    "elbow_r": [-0.2105, -0.0401, -0.0123],
+    "wrist_r": [-0.2539, -0.2728, 0.0336],
+    "shoulder_l": [0.1662, 0.2318, -0.0016],
+    "elbow_l": [0.21, -0.0402, -0.0119],
+    "wrist_l": [0.2512, -0.2728, 0.0333]
+  },
+  "bounds": {
+    "min": [-0.3194, -0.4204, -0.1057],
+    "max": [0.3194, 0.4204, 0.1057]
+  },
+  "meshes": [
+    {
+      "name": "abductor_digiti_minimi_l",
+      "group": "muscle",
+      "triangles": 508,
+      "vertices": 620
+    },
+    {
+      "name": "abductor_digiti_minimi_r",
+      "group": "muscle",
+      "triangles": 508,
+      "vertices": 625
+    },
+    {
+      "name": "abductor_pollicis_brevis_l",
+      "group": "muscle",
+      "triangles": 744,
+      "vertices": 711
+    },
+    {
+      "name": "abductor_pollicis_brevis_r",
+      "group": "muscle",
+      "triangles": 744,
+      "vertices": 713
+    },
+    {
+      "name": "abductor_pollicis_longus_l",
+      "group": "muscle",
+      "triangles": 1874,
+      "vertices": 1439
+    },
+    {
+      "name": "abductor_pollicis_longus_r",
+      "group": "muscle",
+      "triangles": 1874,
+      "vertices": 1439
+    },
+    {
+      "name": "adductor_pollicis_oblique_l",
+      "group": "muscle",
+      "triangles": 658,
+      "vertices": 733
+    },
+    {
+      "name": "adductor_pollicis_oblique_r",
+      "group": "muscle",
+      "triangles": 658,
+      "vertices": 734
+    },
+    {
+      "name": "adductor_pollicis_transverse_l",
+      "group": "muscle",
+      "triangles": 754,
+      "vertices": 645
+    },
+    {
+      "name": "adductor_pollicis_transverse_r",
+      "group": "muscle",
+      "triangles": 754,
+      "vertices": 645
+    },
+    {
+      "name": "anconeus_l",
+      "group": "muscle",
+      "triangles": 1278,
+      "vertices": 1106
+    },
+    {
+      "name": "anconeus_r",
+      "group": "muscle",
+      "triangles": 1278,
+      "vertices": 1105
+    },
+    {
+      "name": "biceps_long_l",
+      "group": "muscle",
+      "triangles": 1426,
+      "vertices": 1039
+    },
+    {
+      "name": "biceps_long_r",
+      "group": "muscle",
+      "triangles": 1426,
+      "vertices": 1053
+    },
+    {
+      "name": "biceps_short_l",
+      "group": "muscle",
+      "triangles": 1856,
+      "vertices": 1743
+    },
+    {
+      "name": "biceps_short_r",
+      "group": "muscle",
+      "triangles": 1856,
+      "vertices": 1739
+    },
+    {
+      "name": "brachialis_l",
+      "group": "muscle",
+      "triangles": 1746,
+      "vertices": 1256
+    },
+    {
+      "name": "brachialis_r",
+      "group": "muscle",
+      "triangles": 1746,
+      "vertices": 1266
+    },
+    {
+      "name": "brachioradialis_l",
+      "group": "muscle",
+      "triangles": 4874,
+      "vertices": 3272
+    },
+    {
+      "name": "brachioradialis_r",
+      "group": "muscle",
+      "triangles": 4874,
+      "vertices": 3270
+    },
+    {
+      "name": "clavicle_l",
+      "group": "bone",
+      "triangles": 1176,
+      "vertices": 602
+    },
+    {
+      "name": "clavicle_r",
+      "group": "bone",
+      "triangles": 1146,
+      "vertices": 583
+    },
+    {
+      "name": "coracobrachialis_l",
+      "group": "muscle",
+      "triangles": 444,
+      "vertices": 449
+    },
+    {
+      "name": "coracobrachialis_r",
+      "group": "muscle",
+      "triangles": 444,
+      "vertices": 451
+    },
+    {
+      "name": "deltoid_acromial_l",
+      "group": "muscle",
+      "triangles": 1300,
+      "vertices": 918
+    },
+    {
+      "name": "deltoid_acromial_r",
+      "group": "muscle",
+      "triangles": 1300,
+      "vertices": 916
+    },
+    {
+      "name": "deltoid_clavicular_l",
+      "group": "muscle",
+      "triangles": 2206,
+      "vertices": 2604
+    },
+    {
+      "name": "deltoid_clavicular_r",
+      "group": "muscle",
+      "triangles": 2206,
+      "vertices": 2592
+    },
+    {
+      "name": "deltoid_spinal_l",
+      "group": "muscle",
+      "triangles": 1900,
+      "vertices": 1678
+    },
+    {
+      "name": "deltoid_spinal_r",
+      "group": "muscle",
+      "triangles": 1900,
+      "vertices": 1665
+    },
+    {
+      "name": "dorsal_interossei_l",
+      "group": "muscle",
+      "triangles": 2618,
+      "vertices": 3756
+    },
+    {
+      "name": "dorsal_interossei_r",
+      "group": "muscle",
+      "triangles": 2618,
+      "vertices": 3762
+    },
+    {
+      "name": "extensor_carpi_radialis_brevis_l",
+      "group": "muscle",
+      "triangles": 2098,
+      "vertices": 1564
+    },
+    {
+      "name": "extensor_carpi_radialis_brevis_r",
+      "group": "muscle",
+      "triangles": 2098,
+      "vertices": 1564
+    },
+    {
+      "name": "extensor_carpi_radialis_longus_l",
+      "group": "muscle",
+      "triangles": 2474,
+      "vertices": 1702
+    },
+    {
+      "name": "extensor_carpi_radialis_longus_r",
+      "group": "muscle",
+      "triangles": 2474,
+      "vertices": 1696
+    },
+    {
+      "name": "extensor_carpi_ulnaris_1_l",
+      "group": "muscle",
+      "triangles": 2186,
+      "vertices": 2983
+    },
+    {
+      "name": "extensor_carpi_ulnaris_1_r",
+      "group": "muscle",
+      "triangles": 2186,
+      "vertices": 2975
+    },
+    {
+      "name": "extensor_carpi_ulnaris_2_l",
+      "group": "muscle",
+      "triangles": 1208,
+      "vertices": 1116
+    },
+    {
+      "name": "extensor_carpi_ulnaris_2_r",
+      "group": "muscle",
+      "triangles": 1208,
+      "vertices": 1114
+    },
+    {
+      "name": "extensor_digitorum_l",
+      "group": "muscle",
+      "triangles": 4294,
+      "vertices": 3350
+    },
+    {
+      "name": "extensor_digitorum_r",
+      "group": "muscle",
+      "triangles": 4294,
+      "vertices": 3355
+    },
+    {
+      "name": "extensor_indicis_l",
+      "group": "muscle",
+      "triangles": 720,
+      "vertices": 692
+    },
+    {
+      "name": "extensor_indicis_r",
+      "group": "muscle",
+      "triangles": 720,
+      "vertices": 690
+    },
+    {
+      "name": "extensor_pollicis_brevis_l",
+      "group": "muscle",
+      "triangles": 998,
+      "vertices": 846
+    },
+    {
+      "name": "extensor_pollicis_brevis_r",
+      "group": "muscle",
+      "triangles": 998,
+      "vertices": 846
+    },
+    {
+      "name": "extensor_pollicis_longus_l",
+      "group": "muscle",
+      "triangles": 1326,
+      "vertices": 1178
+    },
+    {
+      "name": "extensor_pollicis_longus_r",
+      "group": "muscle",
+      "triangles": 1326,
+      "vertices": 1177
+    },
+    {
+      "name": "flexor_carpi_radialis_l",
+      "group": "muscle",
+      "triangles": 1148,
+      "vertices": 819
+    },
+    {
+      "name": "flexor_carpi_radialis_r",
+      "group": "muscle",
+      "triangles": 1148,
+      "vertices": 819
+    },
+    {
+      "name": "flexor_carpi_ulnaris_humeral_l",
+      "group": "muscle",
+      "triangles": 2656,
+      "vertices": 1884
+    },
+    {
+      "name": "flexor_carpi_ulnaris_humeral_r",
+      "group": "muscle",
+      "triangles": 2656,
+      "vertices": 1887
+    },
+    {
+      "name": "flexor_carpi_ulnaris_ulnar_l",
+      "group": "muscle",
+      "triangles": 1538,
+      "vertices": 1717
+    },
+    {
+      "name": "flexor_carpi_ulnaris_ulnar_r",
+      "group": "muscle",
+      "triangles": 1538,
+      "vertices": 1715
+    },
+    {
+      "name": "flexor_digiti_minimi_brevis_l",
+      "group": "muscle",
+      "triangles": 328,
+      "vertices": 312
+    },
+    {
+      "name": "flexor_digiti_minimi_brevis_r",
+      "group": "muscle",
+      "triangles": 328,
+      "vertices": 312
+    },
+    {
+      "name": "flexor_digitorum_profundus_l",
+      "group": "muscle",
+      "triangles": 4838,
+      "vertices": 3852
+    },
+    {
+      "name": "flexor_digitorum_profundus_r",
+      "group": "muscle",
+      "triangles": 4838,
+      "vertices": 3857
+    },
+    {
+      "name": "flexor_digitorum_superficialis_1_l",
+      "group": "muscle",
+      "triangles": 8698,
+      "vertices": 6106
+    },
+    {
+      "name": "flexor_digitorum_superficialis_1_r",
+      "group": "muscle",
+      "triangles": 8698,
+      "vertices": 6109
+    },
+    {
+      "name": "flexor_digitorum_superficialis_2_l",
+      "group": "muscle",
+      "triangles": 866,
+      "vertices": 636
+    },
+    {
+      "name": "flexor_digitorum_superficialis_2_r",
+      "group": "muscle",
+      "triangles": 866,
+      "vertices": 636
+    },
+    {
+      "name": "flexor_pollicis_brevis_l",
+      "group": "muscle",
+      "triangles": 714,
+      "vertices": 735
+    },
+    {
+      "name": "flexor_pollicis_brevis_r",
+      "group": "muscle",
+      "triangles": 714,
+      "vertices": 735
+    },
+    {
+      "name": "flexor_pollicis_brevis_superficial_l",
+      "group": "muscle",
+      "triangles": 726,
+      "vertices": 954
+    },
+    {
+      "name": "flexor_pollicis_brevis_superficial_r",
+      "group": "muscle",
+      "triangles": 726,
+      "vertices": 954
+    },
+    {
+      "name": "flexor_pollicis_longus_l",
+      "group": "muscle",
+      "triangles": 1442,
+      "vertices": 1783
+    },
+    {
+      "name": "flexor_pollicis_longus_r",
+      "group": "muscle",
+      "triangles": 1442,
+      "vertices": 1781
+    },
+    {
+      "name": "humerus_l",
+      "group": "bone",
+      "triangles": 3844,
+      "vertices": 2073
+    },
+    {
+      "name": "humerus_r",
+      "group": "bone",
+      "triangles": 3784,
+      "vertices": 2233
+    },
+    {
+      "name": "infraspinatus_l",
+      "group": "muscle",
+      "triangles": 866,
+      "vertices": 738
+    },
+    {
+      "name": "infraspinatus_r",
+      "group": "muscle",
+      "triangles": 866,
+      "vertices": 743
+    },
+    {
+      "name": "levator_scapulae_l",
+      "group": "muscle",
+      "triangles": 4718,
+      "vertices": 3324
+    },
+    {
+      "name": "levator_scapulae_r",
+      "group": "muscle",
+      "triangles": 4718,
+      "vertices": 3311
+    },
+    {
+      "name": "lumbricals_l",
+      "group": "muscle",
+      "triangles": 2668,
+      "vertices": 3012
+    },
+    {
+      "name": "lumbricals_r",
+      "group": "muscle",
+      "triangles": 2668,
+      "vertices": 3008
+    },
+    {
+      "name": "opponens_digiti_minimi_l",
+      "group": "muscle",
+      "triangles": 484,
+      "vertices": 624
+    },
+    {
+      "name": "opponens_digiti_minimi_r",
+      "group": "muscle",
+      "triangles": 484,
+      "vertices": 626
+    },
+    {
+      "name": "opponens_pollicis_l",
+      "group": "muscle",
+      "triangles": 956,
+      "vertices": 1015
+    },
+    {
+      "name": "opponens_pollicis_r",
+      "group": "muscle",
+      "triangles": 956,
+      "vertices": 1015
+    },
+    {
+      "name": "palmar_interossei_l",
+      "group": "muscle",
+      "triangles": 966,
+      "vertices": 1243
+    },
+    {
+      "name": "palmar_interossei_r",
+      "group": "muscle",
+      "triangles": 966,
+      "vertices": 1239
+    },
+    {
+      "name": "palmaris_longus_l",
+      "group": "muscle",
+      "triangles": 4968,
+      "vertices": 4469
+    },
+    {
+      "name": "palmaris_longus_r",
+      "group": "muscle",
+      "triangles": 4968,
+      "vertices": 4471
+    },
+    {
+      "name": "pronator_quadratus_l",
+      "group": "muscle",
+      "triangles": 1838,
+      "vertices": 2259
+    },
+    {
+      "name": "pronator_quadratus_r",
+      "group": "muscle",
+      "triangles": 1838,
+      "vertices": 2257
+    },
+    {
+      "name": "pronator_teres_humeral_l",
+      "group": "muscle",
+      "triangles": 1846,
+      "vertices": 1599
+    },
+    {
+      "name": "pronator_teres_humeral_r",
+      "group": "muscle",
+      "triangles": 1846,
+      "vertices": 1588
+    },
+    {
+      "name": "pronator_teres_ulnar_l",
+      "group": "muscle",
+      "triangles": 1040,
+      "vertices": 791
+    },
+    {
+      "name": "pronator_teres_ulnar_r",
+      "group": "muscle",
+      "triangles": 1040,
+      "vertices": 791
+    },
+    {
+      "name": "radius_l",
+      "group": "bone",
+      "triangles": 632,
+      "vertices": 368
+    },
+    {
+      "name": "radius_r",
+      "group": "bone",
+      "triangles": 672,
+      "vertices": 388
+    },
+    {
+      "name": "scapula_l",
+      "group": "bone",
+      "triangles": 28106,
+      "vertices": 14068
+    },
+    {
+      "name": "scapula_r",
+      "group": "bone",
+      "triangles": 26172,
+      "vertices": 13118
+    },
+    {
+      "name": "serratus_anterior_l",
+      "group": "muscle",
+      "triangles": 49212,
+      "vertices": 28450
+    },
+    {
+      "name": "serratus_anterior_r",
+      "group": "muscle",
+      "triangles": 49212,
+      "vertices": 28465
+    },
+    {
+      "name": "subscapularis_l",
+      "group": "muscle",
+      "triangles": 2092,
+      "vertices": 2759
+    },
+    {
+      "name": "subscapularis_r",
+      "group": "muscle",
+      "triangles": 2092,
+      "vertices": 2775
+    },
+    {
+      "name": "supinator_l",
+      "group": "muscle",
+      "triangles": 3110,
+      "vertices": 2379
+    },
+    {
+      "name": "supinator_r",
+      "group": "muscle",
+      "triangles": 3110,
+      "vertices": 2368
+    },
+    {
+      "name": "supraspinatus_l",
+      "group": "muscle",
+      "triangles": 878,
+      "vertices": 842
+    },
+    {
+      "name": "supraspinatus_r",
+      "group": "muscle",
+      "triangles": 878,
+      "vertices": 843
+    },
+    {
+      "name": "teres_major_l",
+      "group": "muscle",
+      "triangles": 1042,
+      "vertices": 1052
+    },
+    {
+      "name": "teres_major_r",
+      "group": "muscle",
+      "triangles": 1042,
+      "vertices": 1044
+    },
+    {
+      "name": "teres_minor_l",
+      "group": "muscle",
+      "triangles": 506,
+      "vertices": 391
+    },
+    {
+      "name": "teres_minor_r",
+      "group": "muscle",
+      "triangles": 506,
+      "vertices": 392
+    },
+    {
+      "name": "trapezius_ascending_l",
+      "group": "muscle",
+      "triangles": 10530,
+      "vertices": 7507
+    },
+    {
+      "name": "trapezius_ascending_r",
+      "group": "muscle",
+      "triangles": 10530,
+      "vertices": 7533
+    },
+    {
+      "name": "trapezius_descending_l",
+      "group": "muscle",
+      "triangles": 7108,
+      "vertices": 4999
+    },
+    {
+      "name": "trapezius_descending_r",
+      "group": "muscle",
+      "triangles": 7108,
+      "vertices": 5023
+    },
+    {
+      "name": "trapezius_transverse_l",
+      "group": "muscle",
+      "triangles": 4460,
+      "vertices": 3535
+    },
+    {
+      "name": "trapezius_transverse_r",
+      "group": "muscle",
+      "triangles": 4460,
+      "vertices": 3535
+    },
+    {
+      "name": "triceps_lateral_l",
+      "group": "muscle",
+      "triangles": 2606,
+      "vertices": 1676
+    },
+    {
+      "name": "triceps_lateral_r",
+      "group": "muscle",
+      "triangles": 2606,
+      "vertices": 1678
+    },
+    {
+      "name": "triceps_long_l",
+      "group": "muscle",
+      "triangles": 1588,
+      "vertices": 1109
+    },
+    {
+      "name": "triceps_long_r",
+      "group": "muscle",
+      "triangles": 1588,
+      "vertices": 1105
+    },
+    {
+      "name": "triceps_medial_l",
+      "group": "muscle",
+      "triangles": 832,
+      "vertices": 617
+    },
+    {
+      "name": "triceps_medial_r",
+      "group": "muscle",
+      "triangles": 832,
+      "vertices": 620
+    },
+    {
+      "name": "ulna_l",
+      "group": "bone",
+      "triangles": 824,
+      "vertices": 496
+    },
+    {
+      "name": "ulna_r",
+      "group": "bone",
+      "triangles": 834,
+      "vertices": 500
+    }
+  ]
+}

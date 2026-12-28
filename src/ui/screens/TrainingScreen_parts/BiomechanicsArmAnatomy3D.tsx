@@ -30,10 +30,27 @@ import {
   type ArmAnatomySide,
 } from '../../../data/biomechanics/arm-anatomy-map';
 import { ARM_WRESTLING_TECHNIQUES, type ArmWrestlingTechniqueId } from '../../../data/arm-biomechanics-wrestling';
-import { ARM_TECHNIQUE_LABEL } from '../../../engines/arm/arm-types';
+import {
+  ARM_MUSCLE_BADGE_EN,
+  ARM_MUSCLE_BADGE_RU,
+  ARM_MUSCLE_FALLBACK_EN,
+  ARM_MUSCLE_FALLBACK_RU,
+  ARM_MUSCLE_GRANULARITY_EN,
+  ARM_MUSCLE_GRANULARITY_RU,
+  ARM_MUSCLE_HINT_EN,
+  ARM_MUSCLE_HINT_RU,
+  ARM_MUSCLE_OUTSIDE_NOTE_EN,
+  ARM_MUSCLE_OUTSIDE_NOTE_RU,
+  armMuscleMeshLabel,
+  armTechniqueMuscleLabels,
+  armTechniqueMuscleMeshes,
+} from '../../../data/biomechanics/arm-muscle-meshes';
+import { ARM_MUSCLE_EN } from '../../../data/arm-programs-en';
+import { ARM_MUSCLE_RU, ARM_TECHNIQUE_LABEL } from '../../../engines/arm/arm-types';
 import { ARM_TECHNIQUE_LABELS_EN } from '../../../engines/arm/arm-technique-advisor.engine';
 import { ARM_BTN, ARM_BTN_ON, ARM_CARD, ARM_H, ARM_ROW, ARM_SMALL, ARM_TAG } from './BiomechanicsArmPanelShared';
 import { BiomechanicsOpenAnatomy3D } from './BiomechanicsOpenAnatomy3D';
+import { ArmMuscles3D, type ArmMusclesPicked } from './ArmMuscles3D';
 import './BiomechanicsArmAnatomy3D.css';
 
 export interface BiomechanicsArmAnatomy3DProps {
@@ -63,11 +80,21 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
   const [techniqueId, setTechniqueId] = useState<ArmWrestlingTechniqueId>(initialTechnique ?? 'hook');
   const [side, setSide] = useState<ArmAnatomySide>(sideProp ?? 'r');
   const [sex, setSex] = useState<AnatomySex>(sexProp ?? 'male');
+  const [viewMode, setViewMode] = useState<'groups' | 'muscles'>('groups');
   const [pickedKey, setPickedKey] = useState<string | null>(null);
+  const [pickedMuscle, setPickedMuscle] = useState<ArmMusclesPicked | null>(null);
 
   const techKeys = useMemo(() => armTechniqueAnatomyKeys(techniqueId, side), [techniqueId, side]);
   const visibleKeys = useMemo(() => armAnatomyVisibleKeys(side, techKeys.armKeys), [side, techKeys]);
   const focus = useMemo(() => armAnatomyFocus(side, sex), [side, sex]);
+  const muscleLabels = useMemo(
+    () => armTechniqueMuscleLabels(techniqueId, side, locale === 'en' ? 'en' : 'ru'),
+    [techniqueId, side, locale],
+  );
+  const musclesOutside = useMemo(
+    () => armTechniqueMuscleMeshes(techniqueId, side).unmappedArmKeys,
+    [techniqueId, side],
+  );
 
   const techniqueLabel = (id: ArmWrestlingTechniqueId): string =>
     locale === 'en' ? (ARM_TECHNIQUE_LABELS_EN[id] ?? id) : (ARM_TECHNIQUE_LABEL[id] ?? id);
@@ -77,10 +104,17 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
   const chooseTechnique = (id: ArmWrestlingTechniqueId) => {
     setTechniqueId(id);
     setPickedKey(null);
+    setPickedMuscle(null);
   };
   const chooseSide = (next: ArmAnatomySide) => {
     setSide(next);
     setPickedKey(null);
+    setPickedMuscle(null);
+  };
+  const chooseMode = (next: 'groups' | 'muscles') => {
+    setViewMode(next);
+    setPickedKey(null);
+    setPickedMuscle(null);
   };
 
   const rootClass = className ? `bia-card ${className}` : 'bia-card';
@@ -98,14 +132,44 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
         </div>
         <h4 style={ARM_H}>{t('3D-анатомия руки', 'Arm 3D anatomy')}</h4>
         <div style={ARM_SMALL}>
-          {t(
-            'Локальная 3D-модель: выбранная сторона руки и плечевой пояс; техника подсвечивает группы мышц. Модель статична — справочная анатомия, не диагноз.',
-            'Local 3D model: the selected side of the arm and shoulder girdle; the technique highlights muscle groups. Static model — reference anatomy, not a diagnosis.',
-          )}
+          {viewMode === 'muscles'
+            ? t(
+                'Детальная локальная 3D-модель: отдельные мышцы выбранной стороны руки и плечевого пояса; техника подсвечивает конкретные мышцы. Модель статична — справочная анатомия, не диагноз.',
+                'Detailed local 3D model: individual muscles of the selected arm side and shoulder girdle; the technique highlights specific muscles. Static model — reference anatomy, not a diagnosis.',
+              )
+            : t(
+                'Локальная 3D-модель: выбранная сторона руки и плечевой пояс; техника подсвечивает группы мышц. Модель статична — справочная анатомия, не диагноз.',
+                'Local 3D model: the selected side of the arm and shoulder girdle; the technique highlights muscle groups. Static model — reference anatomy, not a diagnosis.',
+              )}
         </div>
       </div>
 
       <div className="bia-controls">
+        <div
+          className="bia-chip-row"
+          role="group"
+          aria-label={t('Режим 3D-модели', '3D model mode')}
+          data-arm="arm-anatomy-3d-mode"
+        >
+          <button
+            type="button"
+            data-mode="groups"
+            aria-pressed={viewMode === 'groups'}
+            style={viewMode === 'groups' ? CHIP_BTN_ON : CHIP_BTN}
+            onClick={() => chooseMode('groups')}
+          >
+            {t('Группы', 'Groups')}
+          </button>
+          <button
+            type="button"
+            data-mode="muscles"
+            aria-pressed={viewMode === 'muscles'}
+            style={viewMode === 'muscles' ? CHIP_BTN_ON : CHIP_BTN}
+            onClick={() => chooseMode('muscles')}
+          >
+            {t('Мышцы (детально)', 'Muscles (detailed)')}
+          </button>
+        </div>
         <div
           className="bia-row"
           role="group"
@@ -140,72 +204,117 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
               </button>
             ))}
           </div>
-          <div
-            className="bia-chip-row"
-            role="group"
-            aria-label={t('Пол модели', 'Model sex')}
-            data-arm="arm-anatomy-3d-sex"
-          >
-            {SEXES.map((s) => (
-              <button
-                key={s}
-                type="button"
-                data-sex={s}
-                aria-pressed={sex === s}
-                style={sex === s ? CHIP_BTN_ON : CHIP_BTN}
-                onClick={() => setSex(s)}
-              >
-                {sexLabel(s)}
-              </button>
-            ))}
-          </div>
+          {viewMode === 'groups' && (
+            <div
+              className="bia-chip-row"
+              role="group"
+              aria-label={t('Пол модели', 'Model sex')}
+              data-arm="arm-anatomy-3d-sex"
+            >
+              {SEXES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  data-sex={s}
+                  aria-pressed={sex === s}
+                  style={sex === s ? CHIP_BTN_ON : CHIP_BTN}
+                  onClick={() => setSex(s)}
+                >
+                  {sexLabel(s)}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
       <div className="bia-stage">
-        <BiomechanicsOpenAnatomy3D
-          sex={sex}
-          visibleKeys={visibleKeys}
-          highlightedAnatomyKeys={techKeys.armKeys}
-          focusTarget={focus.target}
-          focusDistance={focus.distance}
-          showSkin={false}
-          showSkeleton
-          showMuscles
-          showOrgans={false}
-          showVessels={false}
-          showNerves={false}
-          showHeatmap={false}
-          showLabels={false}
-          showCom={false}
-          showGrid={false}
-          active={active}
-          onPickAnatomyKey={(key) => setPickedKey(key)}
-          locale={locale === 'en' ? 'en' : 'ru'}
-          fallbackText={t(ARM_ANATOMY_FALLBACK_RU, ARM_ANATOMY_FALLBACK_EN)}
-          fallbackKicker={t('3D-АНАТОМИЯ НЕДОСТУПНА', '3D ANATOMY UNAVAILABLE')}
-          badgeTitle={t(ARM_ANATOMY_BADGE_RU, ARM_ANATOMY_BADGE_EN)}
-          hintText={t(ARM_ANATOMY_HINT_RU, ARM_ANATOMY_HINT_EN)}
-        />
-      </div>
-
-      <div data-arm="arm-anatomy-3d-groups" className="bia-groups">
-        <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
-          {t('Подсвеченные группы', 'Highlighted groups')} · {techniqueLabel(techniqueId)} · {sideLabel(side)}
-        </div>
-        <ul className="bia-groups-list">
-          {techKeys.armKeys.map((key) => (
-            <li key={key} className="bia-group-chip" data-anatomy-key={key} style={ARM_TAG}>
-              {armAnatomyGroupLabel(key, locale)}
-            </li>
-          ))}
-        </ul>
-        {techKeys.unmappedMuscles.length > 0 && (
-          <div data-arm="arm-anatomy-3d-unmapped" style={{ ...ARM_SMALL, marginTop: 6 }}>
-            {t('Не сопоставлены с 3D-группами', 'Not mapped to 3D groups')}: {techKeys.unmappedMuscles.join(', ')}
-          </div>
+        {viewMode === 'muscles' ? (
+          <ArmMuscles3D
+            side={side}
+            techniqueId={techniqueId}
+            locale={locale === 'en' ? 'en' : 'ru'}
+            active={active}
+            fallbackText={t(ARM_MUSCLE_FALLBACK_RU, ARM_MUSCLE_FALLBACK_EN)}
+            fallbackKicker={t('3D-МЫШЦЫ НЕДОСТУПНЫ', '3D MUSCLES UNAVAILABLE')}
+            badgeText={t(ARM_MUSCLE_BADGE_RU, ARM_MUSCLE_BADGE_EN)}
+            hintText={t(ARM_MUSCLE_HINT_RU, ARM_MUSCLE_HINT_EN)}
+            onPickMuscle={(info) => setPickedMuscle(info)}
+          />
+        ) : (
+          <BiomechanicsOpenAnatomy3D
+            sex={sex}
+            visibleKeys={visibleKeys}
+            highlightedAnatomyKeys={techKeys.armKeys}
+            focusTarget={focus.target}
+            focusDistance={focus.distance}
+            showSkin={false}
+            showSkeleton
+            showMuscles
+            showOrgans={false}
+            showVessels={false}
+            showNerves={false}
+            showHeatmap={false}
+            showLabels={false}
+            showCom={false}
+            showGrid={false}
+            active={active}
+            onPickAnatomyKey={(key) => setPickedKey(key)}
+            locale={locale === 'en' ? 'en' : 'ru'}
+            fallbackText={t(ARM_ANATOMY_FALLBACK_RU, ARM_ANATOMY_FALLBACK_EN)}
+            fallbackKicker={t('3D-АНАТОМИЯ НЕДОСТУПНА', '3D ANATOMY UNAVAILABLE')}
+            badgeTitle={t(ARM_ANATOMY_BADGE_RU, ARM_ANATOMY_BADGE_EN)}
+            hintText={t(ARM_ANATOMY_HINT_RU, ARM_ANATOMY_HINT_EN)}
+          />
         )}
       </div>
+
+      {viewMode === 'muscles' ? (
+        <div data-arm="arm-anatomy-3d-muscles" className="bia-groups">
+          <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+            {t('Подсвеченные мышцы', 'Highlighted muscles')} · {techniqueLabel(techniqueId)} · {sideLabel(side)}
+          </div>
+          <ul className="bia-groups-list">
+            {muscleLabels.map((label) => (
+              <li key={label} className="bia-group-chip" style={ARM_TAG}>
+                {label}
+              </li>
+            ))}
+          </ul>
+          {musclesOutside.length > 0 && (
+            <div data-arm="arm-anatomy-3d-muscles-outside" style={{ ...ARM_SMALL, marginTop: 6 }}>
+              {t(ARM_MUSCLE_OUTSIDE_NOTE_RU, ARM_MUSCLE_OUTSIDE_NOTE_EN)}:{' '}
+              {musclesOutside
+                .map((key) => (locale === 'en' ? ARM_MUSCLE_EN[key] : ARM_MUSCLE_RU[key]) || key)
+                .join(' · ')}
+            </div>
+          )}
+          <div data-arm="arm-anatomy-3d-muscles-sex-note" style={{ ...ARM_SMALL, marginTop: 6 }}>
+            {t(
+              'Детальный мышечный набор — одна анатомическая модель (мужская); переключатель пола относится к режиму «Группы».',
+              'The detailed muscle set is one anatomical model (male); the sex switch applies to the Groups mode.',
+            )}
+          </div>
+        </div>
+      ) : (
+        <div data-arm="arm-anatomy-3d-groups" className="bia-groups">
+          <div style={{ ...ARM_SMALL, fontWeight: 800, color: 'var(--text, #f8fafc)' }}>
+            {t('Подсвеченные группы', 'Highlighted groups')} · {techniqueLabel(techniqueId)} · {sideLabel(side)}
+          </div>
+          <ul className="bia-groups-list">
+            {techKeys.armKeys.map((key) => (
+              <li key={key} className="bia-group-chip" data-anatomy-key={key} style={ARM_TAG}>
+                {armAnatomyGroupLabel(key, locale)}
+              </li>
+            ))}
+          </ul>
+          {techKeys.unmappedMuscles.length > 0 && (
+            <div data-arm="arm-anatomy-3d-unmapped" style={{ ...ARM_SMALL, marginTop: 6 }}>
+              {t('Не сопоставлены с 3D-группами', 'Not mapped to 3D groups')}: {techKeys.unmappedMuscles.join(', ')}
+            </div>
+          )}
+        </div>
+      )}
 
       {techKeys.torsoKeys.length > 0 && (
         <div data-arm="arm-anatomy-3d-torso" className="bia-torso" style={{ ...ARM_SMALL, marginTop: 8 }}>
@@ -220,20 +329,30 @@ export const BiomechanicsArmAnatomy3D: React.FC<BiomechanicsArmAnatomy3DProps> =
       <div
         data-arm="arm-anatomy-picked"
         data-picked-key={pickedKey ?? undefined}
+        data-picked-muscle={pickedMuscle?.base ?? undefined}
         className="bia-picked"
         aria-live="polite"
         style={{ ...ARM_SMALL, marginTop: 8 }}
       >
-        {pickedKey
-          ? `${t('Выбрано в 3D', 'Picked in 3D')}: ${armAnatomyGroupLabel(pickedKey, locale)}`
-          : t(
-              'Клик по мышце в 3D — здесь появится подпись группы.',
-              'Click a muscle in 3D — the group label appears here.',
-            )}
+        {viewMode === 'muscles'
+          ? pickedMuscle
+            ? `${t('Выбрано в 3D', 'Picked in 3D')}: ${armMuscleMeshLabel(pickedMuscle.base, locale === 'en' ? 'en' : 'ru')}`
+            : t(
+                'Клик по мышце в 3D — здесь появится подпись мышцы.',
+                'Click a muscle in 3D — the muscle label appears here.',
+              )
+          : pickedKey
+            ? `${t('Выбрано в 3D', 'Picked in 3D')}: ${armAnatomyGroupLabel(pickedKey, locale)}`
+            : t(
+                'Клик по мышце в 3D — здесь появится подпись группы.',
+                'Click a muscle in 3D — the group label appears here.',
+              )}
       </div>
 
       <div data-arm="arm-anatomy-3d-note" className="bia-note" style={{ ...ARM_SMALL, marginTop: 8 }}>
-        {t(ARM_ANATOMY_GRANULARITY_RU, ARM_ANATOMY_GRANULARITY_EN)}
+        {viewMode === 'muscles'
+          ? t(ARM_MUSCLE_GRANULARITY_RU, ARM_MUSCLE_GRANULARITY_EN)
+          : t(ARM_ANATOMY_GRANULARITY_RU, ARM_ANATOMY_GRANULARITY_EN)}
       </div>
       <div data-arm="arm-anatomy-3d-model-note" style={{ ...ARM_SMALL, marginTop: 4 }}>
         {t(ARM_ANATOMY_BADGE_RU, ARM_ANATOMY_BADGE_EN)} · {t('не диагноз', 'not a diagnosis')}

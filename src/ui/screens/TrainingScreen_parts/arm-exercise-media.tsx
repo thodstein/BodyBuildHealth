@@ -8,19 +8,15 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocale } from '../../../data/interactions-labels';
-import { armExerciseMediaFor, type ArmExerciseMediaRef } from '../../../data/exercise-arm-media';
+import { armExerciseMediaFor, isArm3dDemoKind, type ArmExerciseMediaRef } from '../../../data/exercise-arm-media';
 import { armExerciseName } from '../../../engines/arm/arm-exercises-en';
 import { ArmBadge } from './arm-ui-states';
-
-function is3dDemoKind(kind: string): boolean {
-  return kind === 'talktofit' || kind === 'brick';
-}
 
 function demoTitle(media: ArmExerciseMediaRef, locale: 'ru' | 'en'): string {
   if (media.sourceType === 'tech_animation') {
     return locale === 'en' ? 'Technical animation (movement schematic)' : 'Техническая анимация (схема движения)';
   }
-  if (is3dDemoKind(media.kind)) return locale === 'en' ? '3D exercise animation' : '3D-анимация упражнения';
+  if (isArm3dDemoKind(media.kind)) return locale === 'en' ? '3D exercise animation' : '3D-анимация упражнения';
   return locale === 'en' ? 'Video demonstration' : 'Видео-демонстрация';
 }
 
@@ -28,7 +24,7 @@ function sourceBadge(media: ArmExerciseMediaRef, locale: 'ru' | 'en'): string {
   if (media.sourceType === 'tech_animation') {
     return locale === 'en' ? 'technical animation' : 'техническая анимация';
   }
-  if (is3dDemoKind(media.kind)) return locale === 'en' ? '3D animation' : '3D-анимация';
+  if (isArm3dDemoKind(media.kind)) return locale === 'en' ? '3D animation' : '3D-анимация';
   return locale === 'en' ? 'video demonstration' : 'видео-демонстрация';
 }
 

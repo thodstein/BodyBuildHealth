@@ -21,6 +21,7 @@ import {
   emptyArmCoachWorkspace,
   saveArmCoachWorkspace,
 } from '../../../../engines/arm/arm-coach-workspace.engine';
+import { clearLinkedTgToken, saveLinkedTgToken } from '../../../../core/cloud-kv';
 
 const saveTextFileApkMock = vi.fn(async () => 'saved');
 const saveCsvApkMock = vi.fn(async () => 'saved');
@@ -74,9 +75,46 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  clearLinkedTgToken();
   setLocale('ru');
   cleanup();
 });
+
+const RPC_URL_BASE = 'https://x.supabase.co/rest/v1/rpc/';
+
+function rpcResponse(body: unknown, status = 200): Response {
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    text: async () => text,
+    json: async () => JSON.parse(text),
+  } as unknown as Response;
+}
+
+function installClubFetch(routes: Record<string, unknown>) {
+  const calls: Array<{ fn: string; url: string; headers: Record<string, string>; body: any }> = [];
+  const fn = vi.fn(async (url: string, init?: RequestInit) => {
+    const raw = String(url);
+    const rpc = raw.startsWith(RPC_URL_BASE) ? raw.slice(RPC_URL_BASE.length) : raw;
+    const headers = (init?.headers || {}) as Record<string, string>;
+    let body: any = {};
+    try {
+      body = JSON.parse(String(init?.body ?? '{}'));
+    } catch {
+      body = {};
+    }
+    calls.push({ fn: rpc, url: raw, headers, body });
+    const route = routes[rpc];
+    if (route === undefined) return rpcResponse({ message: `unexpected rpc ${rpc}` }, 404);
+    if (typeof route === 'function') return (route as (b: any) => Response)(body);
+    return rpcResponse(route);
+  });
+  vi.stubGlobal('fetch', fn);
+  return { calls, fn };
+}
 
 describe('ArmClubRosterCard: RU', () => {
   it('дисклеймер, пустое состояние и добавление участника с ролью', () => {
@@ -251,5 +289,242 @@ describe('ArmClubRosterCard: EN и монтаж в Pro → Тренер', () => 
     fireEvent.click(screen.getByRole('tab', { name: 'Тренер' }));
     expect(container.querySelector('[data-arm="v3-coach-workspace"]')).toBeTruthy();
     expect(container.querySelector('[data-arm="v3-club-roster"]')).toBeTruthy();
+  });
+});
+
+describe('ArmClubRosterCard: серверный клуб (Supabase RPC)', () => {
+  const TOKEN = 'tk_' + 'a'.repeat(48);
+
+  it('без токена синхронизации: честное уведомление v3-club-server-unavailable, локальный состав работает', () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const { container } = render(<ArmClubRosterCard />);
+    const server = container.querySelector('[data-arm="v3-club-server"]');
+    expect(server).toBeTruthy();
+    const unavailable = container.querySelector('[data-arm="v3-club-server-unavailable"]');
+    expect(unavailable).toBeTruthy();
+    expect(unavailable?.textContent).toContain('Облачный клуб недоступен');
+    expect(server?.querySelector('[data-arm="v3-club-server-create"]')).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    addMember(container, 'Иван');
+    expect(container.querySelectorAll('[data-arm="v3-club-member"]').length).toBe(1);
+  });
+
+  it('RU: создать клуб → участники → роль → удалить → приглашение → принять → выйти', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://x.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
+    saveLinkedTgToken(TOKEN);
+    const membersRows = [
+      {
+        club_id: 'forearm-lab',
+        member_id: 'm-owner',
+        role: 'owner',
+        display_name: 'Иван',
+        joined_at: '2026-12-28T10:00:00Z',
+      },
+      {
+        club_id: 'forearm-lab',
+        member_id: 'm-2',
+        role: 'athlete',
+        display_name: 'Пётр',
+        joined_at: '2026-12-28T10:05:00Z',
+      },
+    ];
+    const { calls } = installClubFetch({
+      arm_club_create: [{ club_id: 'forearm-lab', member_id: 'm-owner', role: 'owner' }],
+      arm_club_members_list: membersRows,
+      arm_club_invite_create: [{ code: 'INV-123', expires_at: '2027-01-01T00:00:00Z' }],
+      arm_club_invite_revoke: true,
+      arm_club_accept_invite: [{ club_id: 'forearm-lab', member_id: 'm-3', role: 'athlete', display_name: 'Новый' }],
+      arm_club_member_set_role: true,
+      arm_club_member_remove: true,
+      arm_club_leave: 1,
+    });
+    const { container } = render(<ArmClubRosterCard />);
+    expect(container.querySelector('[data-arm="v3-club-server-unavailable"]')).toBeNull();
+
+    const clubInput = container.querySelector('input[aria-label="ID клуба (латиница, цифры, -_)"]') as HTMLInputElement;
+    const nameInput = container.querySelector('input[aria-label="Название клуба на сервере"]') as HTMLInputElement;
+    expect(clubInput).toBeTruthy();
+    expect(nameInput).toBeTruthy();
+    fireEvent.change(clubInput, { target: { value: 'forearm-lab' } });
+    fireEvent.change(nameInput, { target: { value: 'Forearm Lab' } });
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-create"]')!);
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-member"]').length).toBe(2));
+    expect(calls[0].fn).toBe('arm_club_create');
+    expect(calls[0].url).toBe(`${RPC_URL_BASE}arm_club_create`);
+    expect(calls[0].body).toEqual({ p_club_id: 'forearm-lab', p_display_name: 'Forearm Lab' });
+    expect(calls[0].headers['x-user-token']).toBe(TOKEN);
+    expect(calls[0].headers.apikey).toBe('anon-key');
+    expect(calls[1].fn).toBe('arm_club_members_list');
+
+    // owner-строка: действия заблокированы
+    const rows = Array.from(container.querySelectorAll<HTMLElement>('[data-arm="v3-club-server-member"]'));
+    const ownerRow = rows.find((r) => r.getAttribute('data-member-id') === 'm-owner')!;
+    const athleteRow = rows.find((r) => r.getAttribute('data-member-id') === 'm-2')!;
+    expect(ownerRow.textContent).toContain('владелец');
+    expect(ownerRow.textContent).toContain('Иван');
+    expect((ownerRow.querySelector('[data-arm="v3-club-server-member-remove"]') as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(
+      (ownerRow.querySelector('[data-arm="v3-club-server-member-set-role"][data-role="coach"]') as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+
+    // смена роли
+    const coachChip = athleteRow.querySelector(
+      '[data-arm="v3-club-server-member-set-role"][data-role="coach"]',
+    ) as HTMLButtonElement;
+    expect(coachChip.disabled).toBe(false);
+    fireEvent.click(coachChip);
+    await waitFor(() => expect(calls.some((c) => c.fn === 'arm_club_member_set_role')).toBe(true));
+    expect(calls.find((c) => c.fn === 'arm_club_member_set_role')!.body).toEqual({
+      p_member_id: 'm-2',
+      p_role: 'coach',
+    });
+    await waitFor(() => {
+      const row = container.querySelector('[data-arm="v3-club-server-member"][data-member-id="m-2"]');
+      expect(row?.textContent).toContain('тренер');
+    });
+
+    // удаление
+    const removeBtn = container.querySelector(
+      '[data-arm="v3-club-server-member"][data-member-id="m-2"] [data-arm="v3-club-server-member-remove"]',
+    ) as HTMLButtonElement;
+    fireEvent.click(removeBtn);
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-member"]').length).toBe(1));
+    expect(calls.find((c) => c.fn === 'arm_club_member_remove')!.body).toEqual({ p_member_id: 'm-2' });
+
+    // приглашение
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-invite-role"][data-role="coach"]')!);
+    const ttl = container.querySelector('input[aria-label="Срок приглашения, часы (1–168)"]') as HTMLInputElement;
+    fireEvent.change(ttl, { target: { value: '48' } });
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-invite-create"]')!);
+    await waitFor(() =>
+      expect(container.querySelector('[data-arm="v3-club-server-invite-code"]')?.textContent).toBe('INV-123'),
+    );
+    expect(calls.find((c) => c.fn === 'arm_club_invite_create')!.body).toEqual({
+      p_club_id: 'forearm-lab',
+      p_role: 'coach',
+      p_ttl_hours: 48,
+    });
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-invite-copy"]')!);
+    await waitFor(() => expect(copyOrShareTextMock).toHaveBeenCalledWith('INV-123', 'Код приглашения'));
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-invite-revoke"]')!);
+    await waitFor(() => expect(container.querySelector('[data-arm="v3-club-server-invite-code"]')).toBeNull());
+    expect(calls.find((c) => c.fn === 'arm_club_invite_revoke')!.body).toEqual({ p_code: 'INV-123' });
+
+    // принять приглашение
+    const acceptInput = container.querySelector('input[aria-label="Код приглашения"]') as HTMLInputElement;
+    fireEvent.change(acceptInput, { target: { value: 'INV-999' } });
+    const listsBefore = calls.filter((c) => c.fn === 'arm_club_members_list').length;
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-accept"]')!);
+    await waitFor(() => expect(calls.filter((c) => c.fn === 'arm_club_members_list').length).toBe(listsBefore + 1));
+    expect(calls.find((c) => c.fn === 'arm_club_accept_invite')!.body).toEqual({ p_code: 'INV-999' });
+
+    // выйти
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-leave"]')!);
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-member"]').length).toBe(0));
+    expect(calls.some((c) => c.fn === 'arm_club_leave')).toBe(true);
+    expect(container.querySelector('[data-arm="v3-club-server"]')?.textContent).toContain('Вы вышли из клуба');
+  });
+
+  it('EN: серверная секция без кириллицы, обновление участников', async () => {
+    setLocale('en');
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://x.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
+    saveLinkedTgToken(TOKEN);
+    installClubFetch({
+      arm_club_members_list: [
+        {
+          club_id: 'forearm-lab',
+          member_id: 'm-owner',
+          role: 'owner',
+          display_name: 'Alex',
+          joined_at: '2026-12-28T10:00:00Z',
+        },
+      ],
+    });
+    const { container } = render(<ArmClubRosterCard />);
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-refresh"]')!);
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-member"]').length).toBe(1));
+    const server = container.querySelector('[data-arm="v3-club-server"]')!;
+    expect(server.textContent).toContain('Server club (Supabase)');
+    expect(server.textContent).not.toMatch(CYRILLIC);
+    expect(container.querySelector('input[aria-label="Club ID (latin letters, digits, -_)"]')).toBeTruthy();
+    expect(container.querySelector('input[aria-label="Invite code"]')).toBeTruthy();
+    expect(container.textContent).not.toMatch(CYRILLIC);
+  });
+
+  it('ошибки сервера показываются человекочитаемо (invalid token, forbidden)', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://x.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
+    saveLinkedTgToken(TOKEN);
+    installClubFetch({
+      arm_club_members_list: () => rpcResponse({ message: 'invalid caller token' }, 401),
+      arm_club_leave: () => rpcResponse({ message: 'forbidden' }, 403),
+    });
+    const { container } = render(<ArmClubRosterCard />);
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-refresh"]')!);
+    await waitFor(() =>
+      expect(container.querySelector('[data-arm="v3-club-server"]')?.textContent).toContain(
+        'Токен синхронизации недействителен.',
+      ),
+    );
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-leave"]')!);
+    await waitFor(() =>
+      expect(container.querySelector('[data-arm="v3-club-server"]')?.textContent).toContain(
+        'Недостаточно прав для этого действия.',
+      ),
+    );
+  });
+
+  it('owner: arm_club_leave=0 → честное сообщение «не может выйти», состав не очищается', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://x.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
+    saveLinkedTgToken(TOKEN);
+    installClubFetch({
+      arm_club_members_list: [
+        {
+          club_id: 'forearm-lab',
+          member_id: 'm-owner',
+          role: 'owner',
+          display_name: 'Иван',
+          joined_at: '2026-12-28T10:00:00Z',
+        },
+      ],
+      arm_club_leave: 0,
+    });
+    const { container } = render(<ArmClubRosterCard />);
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-refresh"]')!);
+    await waitFor(() => expect(container.querySelectorAll('[data-arm="v3-club-server-member"]').length).toBe(1));
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-leave"]')!);
+    await waitFor(() =>
+      expect(container.querySelector('[data-arm="v3-club-server"]')?.textContent).toContain(
+        'Владелец клуба не может выйти (0 изменений)',
+      ),
+    );
+    expect(container.querySelectorAll('[data-arm="v3-club-server-member"]').length).toBe(1);
+    expect(container.querySelector('[data-arm="v3-club-server"]')?.textContent).not.toContain('Вы вышли из клуба');
+  });
+
+  it('код приглашения нормализуется в верхний регистр перед отправкой (нижний ввод)', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://x.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'anon-key');
+    saveLinkedTgToken(TOKEN);
+    const { calls } = installClubFetch({
+      arm_club_members_list: [],
+      arm_club_accept_invite: [{ club_id: 'forearm-lab', member_id: 'm-3', role: 'athlete', display_name: '' }],
+    });
+    const { container } = render(<ArmClubRosterCard />);
+    const input = container.querySelector('input[aria-label="Код приглашения"]') as HTMLInputElement;
+    expect(input).toBeTruthy();
+    fireEvent.change(input, { target: { value: '  inv-abc123  ' } });
+    fireEvent.click(container.querySelector('[data-arm="v3-club-server-accept"]')!);
+    await waitFor(() => expect(calls.some((c) => c.fn === 'arm_club_accept_invite')).toBe(true));
+    const call = calls.find((c) => c.fn === 'arm_club_accept_invite')!;
+    expect(call.body).toEqual({ p_code: 'INV-ABC123' });
   });
 });

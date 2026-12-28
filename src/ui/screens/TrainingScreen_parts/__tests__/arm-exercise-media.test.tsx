@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { setLocale } from '../../../../data/interactions-labels';
 import { ArmExerciseMedia } from '../arm-exercise-media';
 import { ArmExerciseLibraryV2 } from '../arm-exercise-library-v2';
-import { ARM_EXERCISE_MEDIA_MAP } from '../../../../data/exercise-arm-media';
+import { ARM_EXERCISE_MEDIA_MAP, isArm3dDemoKind } from '../../../../data/exercise-arm-media';
 
 // В видимом тексте/aria не должно быть названий источников/платформ/лицензий.
 const SOURCE_NAME_RE =
@@ -146,5 +146,34 @@ describe('ArmExerciseMedia: видео-демонстрация или техн�
     );
     expect(detail.textContent).toContain('Техническая анимация');
     expect(detail.textContent).toContain('Показать видео-демо');
+  });
+
+  it('isArm3dDemoKind: brick и talktofit — 3D, namnq/tech/clip — нет', () => {
+    expect(isArm3dDemoKind('talktofit')).toBe(true);
+    expect(isArm3dDemoKind('brick')).toBe(true);
+    expect(isArm3dDemoKind('namnq')).toBe(false);
+    expect(isArm3dDemoKind('tech')).toBe(false);
+    expect(isArm3dDemoKind('clip')).toBe(false);
+  });
+
+  it('kind brick рендерится как 3D-анимация (как talktofit), RU/EN — без расхождения с движком', () => {
+    const brickId = '__arm_test_brick_demo__';
+    const base = ARM_EXERCISE_MEDIA_MAP['wrist_curl_bb'];
+    ARM_EXERCISE_MEDIA_MAP[brickId] = { ...base, kind: 'brick', ref: 'test-brick' };
+    try {
+      const { container, rerender } = render(<ArmExerciseMedia exerciseId={brickId} />);
+      const root = container.querySelector('[data-arm="arm-exercise-media"]')!;
+      expect(root.getAttribute('data-source-type')).toBe('licensed');
+      expect(root.textContent).toContain('3D-анимация упражнения');
+      expect(root.textContent).toContain('3D-анимация');
+      expect(root.textContent).not.toMatch(/видео-демонстрация/i);
+      act(() => setLocale('en'));
+      rerender(<ArmExerciseMedia exerciseId={brickId} />);
+      expect(container.textContent).toContain('3D exercise animation');
+      expect(container.textContent).toContain('3D animation');
+      expect(container.textContent).not.toMatch(/video demonstration/i);
+    } finally {
+      delete ARM_EXERCISE_MEDIA_MAP[brickId];
+    }
   });
 });

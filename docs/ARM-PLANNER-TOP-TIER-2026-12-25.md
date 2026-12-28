@@ -206,9 +206,9 @@
 ## Итоги волны 28.12.2026 (утро)
 
 - **P2-2 локальный контур:** `arm-club-roster.engine.ts` (`he_arm_club_roster_v1`, роли — локальные метки
-  состава, не access control) + карточка «Клуб и состав (локально)» в Pro → Тренер + черновик SQL
-  `supabase/drafts/20261228_arm_club_roles.draft.sql` (вне `migrations/`, не применён) + статический
-  SQL-тест. Серверные роли/RLS — внешний блокер (нет доступа к Supabase).
+  состава, не access control) + карточка «Клуб и состав (локально)» в Pro → Тренер. Позже 28.12.2026
+  SQL перенесён в `supabase/migrations/20261228_arm_club_server.sql`, применён в живом Supabase и
+  расширен (клубы/инвайты/роли/рейтинги программ) — см. `docs/ARM-TOP-TIER-WAVE-2026-12-28-P2-5-MESHES.md`.
 - **P2-3 3D-анатомия руки:** `src/data/biomechanics/arm-anatomy-map.ts`, обратно совместимые пропсы
   `BiomechanicsOpenAnatomy3D`, `BiomechanicsArmAnatomy3D` и сегмент «Справочник | 3D-анатомия» в
   `BiomechanicsArmwrestlingPanel` (lazy, один WebGL); реальные open-anatomy GLB офлайн, подсветка на

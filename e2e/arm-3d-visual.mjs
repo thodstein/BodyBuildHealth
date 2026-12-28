@@ -328,6 +328,132 @@ async function main() {
           issues.push(`${tag}: женская сцена пуста (colors=${femaleStats.colors}, nonBg=${femaleStats.nonBg})`);
         }
 
+        // Детальный режим мышц (arm-muscles.glb): отдельные мышцы вместо групп open-anatomy.
+        await domClick(page, '[data-arm="arm-anatomy-3d-mode"] [data-mode="muscles"]');
+        const muscleCanvas = page.locator('[data-arm="arm-muscles-3d"] canvas').first();
+        try {
+          await muscleCanvas.waitFor({ state: 'visible', timeout: 45000 });
+        } catch {
+          const fb = await page
+            .locator('[data-arm="arm-muscles-3d"] [data-testid="arm-muscles-fallback"]')
+            .innerText()
+            .catch(() => '');
+          issues.push(`${tag}: canvas детальных мышц не появился (fallback: ${fb.replace(/\s+/g, ' ').slice(0, 160)})`);
+        }
+        await page
+          .waitForFunction(
+            () =>
+              !document.querySelector('[data-testid="arm-muscles-loading"]') ||
+              !!document.querySelector('[data-testid="arm-muscles-fallback"]'),
+            null,
+            { timeout: 45000 },
+          )
+          .catch(() => issues.push(`${tag}: загрузка arm-muscles не завершилась`));
+        if (await page.locator('[data-arm="arm-muscles-3d"] [data-testid="arm-muscles-fallback"]').count()) {
+          issues.push(`${tag}: детальные мышцы ушли в fallback вместо сцены`);
+        } else {
+          await page.waitForTimeout(700);
+          const pressMuscles = (await page.locator('[data-arm="arm-anatomy-3d-muscles"]').innerText()).replace(
+            /\s+/g,
+            ' ',
+          );
+          if (!/Дельтовидная/i.test(pressMuscles)) issues.push(`${tag}: press в режиме мышц без дельтовидной`);
+          await domClick(page, '[data-arm="arm-anatomy-3d-technique"] [data-technique="hook"]');
+          await page.waitForTimeout(350);
+          const hookMuscles = (await page.locator('[data-arm="arm-anatomy-3d-muscles"]').innerText()).replace(
+            /\s+/g,
+            ' ',
+          );
+          if (!/Двуглавая/i.test(hookMuscles) || !/Плечевая мышца/i.test(hookMuscles)) {
+            issues.push(`${tag}: hook в режиме мышц неполный (${hookMuscles.slice(0, 140)})`);
+          }
+          const mShot = path.join(OUT_DIR, `${tag}-muscles-canvas.png`);
+          let muscleStats = { colors: 0, nonBg: 0, error: 'no canvas' };
+          try {
+            await muscleCanvas.screenshot({ path: mShot });
+            muscleStats = await nonUniformStage(mShot);
+          } catch (e) {
+            muscleStats.error = String(e?.message || e);
+          }
+          if (muscleStats.error) issues.push(`${tag}: не удалось проверить сцену мышц (${muscleStats.error})`);
+          else if (muscleStats.colors < 12 || muscleStats.nonBg < 20) {
+            issues.push(
+              `${tag}: сцена мышц похожа на пустую (colors=${muscleStats.colors}, nonBg=${muscleStats.nonBg})`,
+            );
+          }
+          await page.screenshot({ path: path.join(OUT_DIR, `${tag}-muscles-full.png`), fullPage: true });
+        }
+        // Возврат в групповой режим перед дальнейшими проверками.
+        await domClick(page, '[data-arm="arm-anatomy-3d-mode"] [data-mode="groups"]').catch(() => {});
+        await page.waitForTimeout(300);
+
+        // Вкладка «Борьба за столом»: 3D-симуляция поединка + нагрузки слабых точек.
+        await domClick(page, '[data-testid="biomech-armwrestling-mode-match"]');
+        await page.locator('[data-testid="armw-match"]').first().waitFor({ state: 'visible', timeout: 60000 });
+        const matchCanvas = page.locator('[data-testid="armw-match-canvas"]').first();
+        try {
+          await matchCanvas.waitFor({ state: 'visible', timeout: 45000 });
+        } catch {
+          const fb = await page
+            .locator('[data-testid="armw-match-fallback"]')
+            .innerText()
+            .catch(() => '');
+          issues.push(`${tag}: canvas борьбы не появился (fallback: ${fb.replace(/\s+/g, ' ').slice(0, 160)})`);
+        }
+        await page
+          .waitForFunction(
+            () =>
+              !document.querySelector('[data-testid="armw-match-loading"]') ||
+              !!document.querySelector('[data-testid="armw-match-fallback"]'),
+            null,
+            { timeout: 45000 },
+          )
+          .catch(() => issues.push(`${tag}: загрузка сцены борьбы не завершилась`));
+        if (await page.locator('[data-testid="armw-match-fallback"]').count()) {
+          issues.push(`${tag}: борьба ушла в fallback вместо сцены`);
+        } else {
+          await page.waitForTimeout(600);
+          const loadLevel = await page
+            .locator('[data-testid="armw-match-load-cup_start"]')
+            .getAttribute('data-level')
+            .catch(() => '');
+          if (loadLevel !== 'ok') issues.push(`${tag}: cup_start при 10° должен быть ok, получено ${loadLevel}`);
+          await domClick(page, '[data-testid="armw-match-toggle"]');
+          await page.waitForTimeout(900);
+          const phase = await page
+            .locator('[data-testid="armw-match-status"]')
+            .getAttribute('data-phase')
+            .catch(() => '');
+          const prog = await page
+            .locator('[data-testid="armw-match-status"]')
+            .getAttribute('data-progress')
+            .catch(() => '0');
+          if (phase === 'ready' || Number(prog) === 0) {
+            issues.push(`${tag}: симуляция борьбы не запустилась (phase=${phase}, progress=${prog})`);
+          }
+          const mShot = path.join(OUT_DIR, `${tag}-match-canvas.png`);
+          let matchStats = { colors: 0, nonBg: 0, error: 'no canvas' };
+          try {
+            await matchCanvas.screenshot({ path: mShot });
+            matchStats = await nonUniformStage(mShot);
+          } catch (e) {
+            matchStats.error = String(e?.message || e);
+          }
+          if (matchStats.error) issues.push(`${tag}: не удалось проверить сцену борьбы (${matchStats.error})`);
+          else if (matchStats.colors < 12 || matchStats.nonBg < 20) {
+            issues.push(
+              `${tag}: сцена борьбы похожа на пустую (colors=${matchStats.colors}, nonBg=${matchStats.nonBg})`,
+            );
+          }
+          await page.screenshot({ path: path.join(OUT_DIR, `${tag}-match-full.png`), fullPage: true });
+          await domClick(page, '[data-testid="armw-match-tech-toproll"]');
+          await page.waitForTimeout(300);
+          if (!(await page.locator('[data-testid="armw-match-load-pron_open"]').count())) {
+            issues.push(`${tag}: toproll в матче без pron_open`);
+          }
+          await domClick(page, '[data-testid="armw-match-toggle"]').catch(() => {});
+        }
+
         // Горизонтальный overflow после всех переключений.
         const overflow2 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         if (overflow2 > 2) issues.push(`${tag}: overflow после переключений ${overflow2}px`);

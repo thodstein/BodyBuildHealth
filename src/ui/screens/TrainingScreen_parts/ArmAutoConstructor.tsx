@@ -2517,7 +2517,9 @@ export function ArmAutoConstructor() {
           if (found.weeks > 0) setWeeks(Math.max(2, Math.min(52, found.weeks)));
           setStep('params');
           flash(`↩ Именной цикл из библиотеки: ${found.name}`);
-        } catch {}
+        } catch {
+          /* выбор именного цикла из библиотеки — best-effort: сбой не должен ронять приём из хаба */
+        }
         return;
       }
       if (payload.kind !== 'weakpoints') return;
@@ -2549,7 +2551,9 @@ export function ArmAutoConstructor() {
               else armHealthRemove('he_arm_last_tendon');
               if (bd.waveWeek != null) armHealthSet('he_arm_last_wave', String(bd.waveWeek));
               else armHealthRemove('he_arm_last_wave');
-            } catch {}
+            } catch {
+              /* флаги моста tendon/wave — best-effort: сбой хранилища не ломает применение */
+            }
             // Аудит 2026-10 раунд-2 было→стало: `armSpecTargetSets`/`armSpecDayMap` уходили
             // в никуда — спец-блок хаба (сеты по неделям + день) не влиял на план вообще.
             // Теперь персистятся и применяются в инъекции (targetSetsByWeek + dayMap).
@@ -2558,20 +2562,28 @@ export function ArmAutoConstructor() {
               else armHealthRemove('he_arm_last_spec_sets');
               if (bd.dayMap) armHealthSet('he_arm_last_daymap', JSON.stringify(bd.dayMap));
               else armHealthRemove('he_arm_last_daymap');
-            } catch {}
+            } catch {
+              /* спец-сеты/dayMap моста — best-effort: сбой хранилища не ломает применение */
+            }
           } else {
             armHealthRemove('he_arm_last_causes');
             armHealthRemove('he_arm_last_rankedids');
             try {
               armHealthRemove('he_arm_last_tendon');
               armHealthRemove('he_arm_last_wave');
-            } catch {}
+            } catch {
+              /* чистка флагов tendon/wave без свежих данных — best-effort */
+            }
             try {
               armHealthRemove('he_arm_last_spec_sets');
               armHealthRemove('he_arm_last_daymap');
-            } catch {}
+            } catch {
+              /* чистка spec_sets/daymap без свежих данных — best-effort */
+            }
           }
-        } catch {}
+        } catch {
+          /* доза из диагностики опциональна: сбой расчёта/записи не ломает применение мёртвых точек */
+        }
       } else if (Array.isArray(payload.data?.armBiomechCards) && payload.data.armBiomechCards.length) {
         const fromCards = (payload.data.armBiomechCards as any[])
           .map((c: any) => String(c.weakPoint))
@@ -2592,7 +2604,9 @@ export function ArmAutoConstructor() {
             setSpecialization(true);
             flash(`↩ Динамика: ${weak.slice(0, 2).join(', ')}`);
           }
-        } catch {}
+        } catch {
+          /* динамика из моста — эвристика: сбой структуры не ломает применение */
+        }
       }
       const tech = payload.data?.armTechnique;
       if (tech) setTechnique(String(tech));
@@ -2661,7 +2675,9 @@ export function ArmAutoConstructor() {
             setArmliftCorrections(pack);
             try {
               armHealthSet('he_armlifting_corrections', JSON.stringify(pack));
-            } catch {}
+            } catch {
+              /* персист хват-коррекций — best-effort: сбой хранилища не ломает UI */
+            }
             const compNote =
               comp && typeof comp.pct === 'number' && comp.pct < 60
                 ? ` · полнота ${comp.pct}% — ${comp.missing?.join(', ') || ''}`
@@ -2674,22 +2690,30 @@ export function ArmAutoConstructor() {
             setArmliftCorrections(pack);
             try {
               armHealthSet('he_armlifting_corrections', JSON.stringify(pack));
-            } catch {}
+            } catch {
+              /* персист движения/хват-коррекций — best-effort: сбой хранилища не ломает UI */
+            }
           } else {
             setArmliftCorrections({ items: [], spec: [] });
             try {
               armHealthRemove('he_armlifting_corrections');
-            } catch {}
+            } catch {
+              /* очистка хват-коррекций в хранилище — best-effort */
+            }
           }
         }
-      } catch {}
+      } catch {
+        /* армлифтинг-ветка моста — best-effort: сбой не должен ронять остальное применение */
+      }
       // PRO-3 P4: red-flags из диагностики — стоп-баннер (сборку не ломаем)
       try {
         const rf = payload.data?.armRedFlags;
         if (Array.isArray(rf) && rf.length) {
           flash(`⛔ Red-flags из диагностики: ${rf.join(', ')} — сначала врач, тесты после`);
         }
-      } catch {}
+      } catch {
+        /* red-flags — только баннер: сбой чтения не должен ронять применение */
+      }
       // J7 орто-скрининг: гарды ИСПОЛНЯЮТСЯ.
       // mobilityAdd (wrist/forearm/elbow) → прямо в профиль (живой фильтр пула без ручной кнопки);
       // Beighton closedChainOnly / teen → «Без отказов» (щадящий режим).
@@ -2698,21 +2722,27 @@ export function ArmAutoConstructor() {
         if (og && typeof og === 'object') {
           try {
             armHealthSet('he_arm_ortho_guards', JSON.stringify(og));
-          } catch {}
+          } catch {
+            /* персист орто-гардов — best-effort */
+          }
           applyOrthoGuards(og);
         }
         const of = payload.data?.orthoFlags;
         if (Array.isArray(of) && of.length) {
           try {
             armHealthSet('he_arm_ortho_flags', JSON.stringify(of));
-          } catch {}
+          } catch {
+            /* персист орто-флагов — best-effort */
+          }
         }
         const tn = payload.data?.teenNote;
         if (typeof tn === 'string' && tn) {
           setCycNever(true);
           flash(`🧒 ${tn}`);
         }
-      } catch {}
+      } catch {
+        /* орто-скрининг — best-effort: гарды применяются, даже если запись не удалась */
+      }
       // Э3: мост без орто-полей снимает ранее отслеженное из профиля (только свои id).
       try {
         const d: any = payload.data;
@@ -2731,7 +2761,9 @@ export function ArmAutoConstructor() {
           armHealthRemove('he_arm_ortho_guards');
           armHealthRemove('he_arm_ortho_flags');
         }
-      } catch {}
+      } catch {
+        /* снятие орто-гардов из профиля — best-effort: сбой хранилища не ломает применение */
+      }
       // Аудит 2026-10 раунд-2: четыре поля моста были «в никуда» (spec-наборы закрыты выше,
       // здесь мобильность/попытки/ACWR/L-R). Каждый получил реального или честного потребителя.
       try {
@@ -2750,7 +2782,9 @@ export function ArmAutoConstructor() {
           if (mobRes.status === 'ok') {
             try {
               armHealthSet('he_arm_ortho_mobility', JSON.stringify(mobW));
-            } catch {}
+            } catch {
+              /* маркер мобильности в хранилище — best-effort (статус уже проверен выше) */
+            }
             flash(`🦴 Мобильность из диагностики: ${mobW.join(' + ')} — пул отфильтрован`);
           } else {
             flash(
@@ -2811,7 +2845,9 @@ export function ArmAutoConstructor() {
             bits.push(`асим ${bil.asymmetryPct}%`);
           if (bits.length) flash(`🧤 Двусторонний план из диагностики: ${bits.join(' · ')}`);
         }
-      } catch {}
+      } catch {
+        /* мобильность/попытки/боль/ACWR/L-R — best-effort: сбой не ломает приём остальных полей моста */
+      }
       // TOP из хаба: матчап + Table-IQ (аддитивно)
       try {
         const mu = payload.data?.armMatchup;
@@ -2868,7 +2904,9 @@ export function ArmAutoConstructor() {
             // измерение. Отсечка, если она есть, помечается как измеренная.
             setRfdEstimated(ar.f100Estimated === true);
           }
-        } catch {}
+        } catch {
+          /* профиль/RFD из хаба — best-effort: сбой полей не ломает матчап */
+        }
         // PRO-4 добивка: класс/рецепт/LMS/правила из армлифтинг-хаба — видимой строкой (сборку не меняем)
         try {
           const al = (payload.data as any)?.armLifting;
@@ -2894,15 +2932,21 @@ export function ArmAutoConstructor() {
             try {
               const mv = armliftMovementFlashLines(al);
               for (const line of mv.lines) parts.push(line);
-            } catch {}
+            } catch {
+              /* строки движения армлифтинга — необязательное дополнение к сводке */
+            }
             if (parts.length) flash(`🏋️ Армлифтинг-мост: ${parts.join(' · ')}`);
           }
-        } catch {}
+        } catch {
+          /* сводка армлифтинг-моста — best-effort: сбой не должен ломать Table-IQ */
+        }
         const bouts = payload.data?.armBouts;
         if (Array.isArray(bouts) && bouts.length) {
           try {
             armHealthSet('he_arm_table_iq', JSON.stringify(bouts.slice(0, 60)));
-          } catch {}
+          } catch {
+            /* персист Table-IQ — best-effort */
+          }
           flash(`↩ Table-IQ: ${bouts.length} схваток из диагностики`);
         }
         // Движение схватки P1–P6 из хаба — инфо-слой (сборку не меняем)
@@ -2910,8 +2954,12 @@ export function ArmAutoConstructor() {
         try {
           const mv = resolveArmMovementIntake(payload.data as any);
           for (const line of mv.flashes) flash(line);
-        } catch {}
-      } catch {}
+        } catch {
+          /* флеши движения схватки — инфо-слой, сбой не критичен */
+        }
+      } catch {
+        /* матчап/Table-IQ из хаба — best-effort: сбой не ломает остальное применение */
+      }
       // PRO-5 №5: ось/warmup из humerus-чеклиста хаба — только добавляем флаги, снятие вручную.
       try {
         const ax = payload.data?.armAxisCheck;
@@ -2956,7 +3004,9 @@ export function ArmAutoConstructor() {
           flash(
             `🦴 Ось из диагностики${bits.length ? `: ${bits.join(' + ')}` : ''}${warmed ? ' · разминка выполнена' : ''} — гейты применены`,
           );
-      } catch {}
+      } catch {
+        /* ось/warmup из чеклиста — best-effort: сбой не ломает приём bench */
+      }
       const bench = payload.data?.armBench;
       if (bench?.level) {
         const lvl = BENCH_LEVEL_TO_ARM[String(bench.level)] || 'intermediate';
@@ -3001,22 +3051,30 @@ export function ArmAutoConstructor() {
         armHealthSet('he_arm_last_diagnostics', JSON.stringify(diagSnap));
         if (payload.data?.armWeakPoints)
           armHealthSet('he_arm_last_weakpoints', JSON.stringify(payload.data.armWeakPoints));
-      } catch {}
+      } catch {
+        /* снимок диагностики для печати — best-effort: сбой хранилища не ломает применение */
+      }
     };
     // начальный снимок (если хаб уже отправил до монтирования)
     try {
       const cur = getPlannerApply();
       if (cur) apply(cur);
-    } catch {}
+    } catch {
+      /* начальный снимок моста — best-effort при монтировании */
+    }
     const unsub = subscribePlannerApply((p) => {
       try {
         apply(p);
-      } catch {}
+      } catch {
+        /* очередной payload — ошибка не должна ломать подписку */
+      }
     });
     return () => {
       try {
         unsub();
-      } catch {}
+      } catch {
+        /* отписка при размонтировании — best-effort */
+      }
     };
   }, []);
 
@@ -3859,7 +3917,9 @@ export function ArmAutoConstructor() {
                     const arr = JSON.parse(raw);
                     if (Array.isArray(arr) && arr.length) return arr as ArmWeakPoint[];
                   }
-                } catch {}
+                } catch {
+                  /* битый JSON в хранилище — считаем, что мёртвых точек нет */
+                }
                 return [];
               })();
           if (toInject.length) {
@@ -3889,7 +3949,9 @@ export function ArmAutoConstructor() {
                 const wRaw = armHealthGet('he_arm_last_wave');
                 const w = wRaw != null ? Math.round(Number(wRaw)) : NaN;
                 if (Number.isFinite(w) && w >= 1 && w <= 3) doseOpts.waveWeek = w;
-              } catch {}
+              } catch {
+                /* флаги дозы (tendon/wave) — необязательные: без них базовый путь дозы */
+              }
               // Аудит 2026-10 раунд-2: спец-блок хаба (сеты по неделям блока + dayMap) —
               // было write-only, теперь применяется в инъекции ниже.
               try {
@@ -3903,8 +3965,12 @@ export function ArmAutoConstructor() {
                   const dm = JSON.parse(dRaw);
                   if (dm && typeof dm === 'object') doseOpts.dayMap = dm;
                 }
-              } catch {}
-            } catch {}
+              } catch {
+                /* spec_sets/daymap — необязательные: битый JSON игнорируем */
+              }
+            } catch {
+              /* доза из хранилища — best-effort: без ключей инъекция идёт базовым путём */
+            }
             // PRO-PLAN: инъекция во ВСЕ недели плана (не только первую) — коррекция
             // сопровождает весь мезоцикл, а не исчезает с 1-й недели. Делод-скип и
             // per-day dedup остаются в движке.
@@ -3921,7 +3987,9 @@ export function ArmAutoConstructor() {
             if (inj.injected > 0)
               plan.rationale = [...(plan.rationale || []), `Инъекция мёртвых точек: ${inj.notes.join(' · ')}`];
           }
-        } catch {}
+        } catch {
+          /* инъекция мёртвых точек — best-effort: сбой не должен ломать сборку плана */
+        }
         // PRO-5 real: волна хват-коррекций армлифтинга — ТОЛЬКО дисциплина armlifting
         try {
           if ((discipline as string) === 'armlifting' && armliftCorrections.items.length) {
@@ -3954,7 +4022,9 @@ export function ArmAutoConstructor() {
               plan.rationale = [...(plan.rationale || []), `Диагностика полнота:${tag}`];
             }
           }
-        } catch {}
+        } catch {
+          /* инъекция хват-коррекций — best-effort: сбой не должен ломать сборку плана */
+        }
         // 2026-12 P1: инъекции (weak-point/armlifting) добавляют сеты после
         // билдера — caps возврата к нагрузке применяем повторно (идемпотентно),
         // чтобы инъецированные тяжёлые веса/длинные холды тоже были под потолком.
@@ -4046,7 +4116,9 @@ export function ArmAutoConstructor() {
     try {
       const c = ARM_CYCLE_LIBRARY.find((x) => x.id === id);
       if (c && c.weeks > 0) setWeeks(Math.max(2, Math.min(52, c.weeks)));
-    } catch {}
+    } catch {
+      /* недели цикла — необязательная деталь: сбой поиска не ломает выбор */
+    }
   }, []);
 
   // Wave 11: единое применение записи библиотеки (сплит/цикл) — общее для
@@ -4741,7 +4813,9 @@ export function ArmAutoConstructor() {
       try {
         const t = (f as any).text;
         if (typeof t === 'function') return t.call(f);
-      } catch {}
+      } catch {
+        /* File.text() может отсутствовать/упасть — fallback на FileReader */
+      }
       return new Promise((res, rej) => {
         try {
           const rd = new FileReader();
@@ -5361,7 +5435,9 @@ export function ArmAutoConstructor() {
                       armHealthRemove('he_arm_last_weakpoints');
                       armHealthRemove('he_arm_last_causes');
                       armHealthRemove('he_arm_last_rankedids');
-                    } catch {}
+                    } catch {
+                      /* очистка ключей диагностики — best-effort */
+                    }
                   }}
                 >
                   ✕ Сбросить мёртвые точки
@@ -5404,7 +5480,9 @@ export function ArmAutoConstructor() {
                       setArmliftCorrections({ items: [], spec: [] });
                       try {
                         armHealthRemove('he_armlifting_corrections');
-                      } catch {}
+                      } catch {
+                        /* очистка хват-коррекций — best-effort */
+                      }
                     }}
                   >
                     ✕ Сбросить хват-коррекции
@@ -8780,7 +8858,9 @@ export function ArmAutoConstructor() {
                         try {
                           const raw = armHealthGet('he_arm_last_diagnostics');
                           if (raw) diag = JSON.parse(raw);
-                        } catch {}
+                        } catch {
+                          /* битый снимок диагностики — печать идёт без него */
+                        }
                         try {
                           const trials = loadForceTrials();
                           const stats = buildWeeklyStats(trials, 12);
@@ -8790,7 +8870,9 @@ export function ArmAutoConstructor() {
                             diag.fatigue = ft?.text;
                             diag.trend = tr?.text;
                           }
-                        } catch {}
+                        } catch {
+                          /* тренд усталости/силы — необязательное дополнение к печати */
+                        }
                         let proSummary: any = null;
                         try {
                           if (builtPlan?.inputSnapshot) proSummary = buildArmProSummary(builtPlan.inputSnapshot);
@@ -9289,7 +9371,9 @@ export function ArmAutoConstructor() {
                           try {
                             const t = (f as any).text;
                             if (typeof t === 'function') return t.call(f);
-                          } catch {}
+                          } catch {
+                            /* File.text() может отсутствовать/упасть — fallback на FileReader */
+                          }
                           return new Promise((res, rej) => {
                             try {
                               const rd = new FileReader();

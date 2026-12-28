@@ -27,7 +27,7 @@ import {
 } from './arm-labels-ru';
 import { ArmBadge, ArmEmptyState, ArmSheet } from './arm-ui-states';
 import { ArmExerciseMedia } from './arm-exercise-media';
-import { ARM_EXERCISE_MEDIA_MAP } from '../../../data/exercise-arm-media';
+import { ARM_EXERCISE_MEDIA_MAP, isArm3dDemoKind } from '../../../data/exercise-arm-media';
 
 interface ExerciseRow {
   ex: Exercise;
@@ -302,7 +302,7 @@ export function ArmExerciseLibraryV2(props: { onBack: () => void }) {
                     {selected.guide.video.kind === 'licensed'
                       ? (() => {
                           const demoKind = ARM_EXERCISE_MEDIA_MAP[selected.ex.id]?.kind;
-                          return demoKind === 'talktofit' || demoKind === 'brick'
+                          return isArm3dDemoKind(demoKind || '')
                             ? t('3D-анимация', '3D animation')
                             : t('видео-демонстрация', 'video demonstration');
                         })()
