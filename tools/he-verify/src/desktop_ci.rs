@@ -197,6 +197,15 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "desktop/reminder-store.cjs",
             "хранилище напоминаний Windows",
         ),
+        (
+            "desktop/reminder-tasks.cjs",
+            "фоновые задачи напоминаний Windows",
+        ),
+        ("desktop/updater.cjs", "движок автообновлений Windows"),
+        (
+            "src/ui/desktop/DesktopUpdateCard.tsx",
+            "карточка обновлений Windows",
+        ),
         ("desktop/desktop-settings.cjs", "настройки Windows-оболочки"),
         ("src/styles-desktop.css", "desktop-стили экранов"),
         ("desktop/main.cjs", "main-процесс Electron"),
@@ -225,7 +234,13 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "he:schedule-notification",
             "he:schedule-recurring-notification",
             "he:print-html",
-            "he:download-update",
+            "he:get-update-state",
+            "he:check-update",
+            "he:install-update",
+            "he:update-status",
+            "he:get-idle-seconds",
+            "he:system-lock",
+            "he:lock-now",
             "he:toggle-nav",
             "CmdOrCtrl+B",
             "he:get-desktop-settings",
@@ -233,12 +248,16 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "he:set-wake-lock",
             "he:window-visibility",
             "reminder-store.cjs",
+            "reminder-tasks.cjs",
+            "updater.cjs",
             "desktop-settings.cjs",
             "scheduled-notifications.json",
             "powerSaveBlocker",
             "setLoginItemSettings",
             "new Tray",
             "setPermissionRequestHandler",
+            "verifyAuthenticode",
+            "fetchChecksum",
         ] {
             if !main_js.contains(needle) {
                 ctx.fail(format!("desktop/main.cjs: нет «{needle}»"));
@@ -259,13 +278,18 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "saveTextFile",
             "scheduleNotification",
             "scheduleRecurringNotification",
-            "downloadAndInstallUpdate",
-            "onCheckUpdates",
+            "getUpdateState",
+            "checkUpdate",
+            "installUpdate",
+            "onUpdateStatus",
             "onToggleNav",
             "getDesktopSettings",
             "setDesktopSettings",
             "setWakeLock",
             "onWindowVisibility",
+            "getIdleSeconds",
+            "onSystemLock",
+            "onLockNow",
         ] {
             if !preload.contains(needle) {
                 ctx.fail(format!("desktop/preload.cjs: нет «{needle}»"));
@@ -288,6 +312,8 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "desktop/preload.cjs",
             "desktop/schedule.cjs",
             "desktop/reminder-store.cjs",
+            "desktop/reminder-tasks.cjs",
+            "desktop/updater.cjs",
             "desktop/desktop-settings.cjs",
             "!node_modules/**/*",
         ] {
@@ -297,6 +323,28 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
         }
         if builder.contains("certificatePassword:") || builder.contains("certificatePassword =") {
             ctx.fail("electron-builder.cjs: пароль сертификата не должен храниться в конфиге");
+        }
+    }
+    if let Some(updater) = ctx.read("desktop/updater.cjs") {
+        for needle in [
+            "sha256File",
+            "verifyChecksum",
+            "verifyAuthenticode",
+            "installerArgs",
+            "isAllowedInstallerUrl",
+            "isAllowedDownloadFinalUrl",
+            "fetchChecksum",
+            "downloadInstaller",
+            "fetchReleaseFeed",
+            "--updated",
+            "/S",
+        ] {
+            if !updater.contains(needle) {
+                ctx.fail(format!("desktop/updater.cjs: нет «{needle}»"));
+            }
+        }
+        if updater.contains("rejectUnauthorized: false") {
+            ctx.fail("desktop/updater.cjs: отключена проверка TLS-сертификата");
         }
     }
     if let Some(pkg) = ctx.read("package.json") {
@@ -511,11 +559,14 @@ mod tests {
             "src/core/desktop-lock.ts",
             "src/ui/desktop/DesktopWindowsCard.tsx",
             "src/ui/desktop/DesktopSecurityCard.tsx",
+            "src/ui/desktop/DesktopUpdateCard.tsx",
             "src/ui/desktop/DesktopAppLock.tsx",
             "desktop/main.cjs",
             "desktop/preload.cjs",
             "desktop/schedule.cjs",
             "desktop/reminder-store.cjs",
+            "desktop/reminder-tasks.cjs",
+            "desktop/updater.cjs",
             "desktop/desktop-settings.cjs",
             "desktop/build/icon.ico",
             "desktop/build/icon.png",

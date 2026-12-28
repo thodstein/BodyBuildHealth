@@ -31,12 +31,15 @@ function normalizeEntry(raw) {
   const body = typeof raw.body === 'string' ? raw.body.slice(0, MAX_BODY) : '';
   const createdAt =
     typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) && raw.createdAt >= 0 ? raw.createdAt : 0;
+  const lastFiredAt = raw.lastFiredAt;
+  const firedAt =
+    typeof lastFiredAt === 'number' && Number.isFinite(lastFiredAt) && lastFiredAt >= 0 ? lastFiredAt : null;
   const base = { id, kind, title, body, createdAt };
 
   if (kind === 'once') {
     const atMs = raw.atMs;
     if (typeof atMs !== 'number' || !Number.isFinite(atMs)) return null;
-    return { ...base, atMs };
+    return firedAt === null ? { ...base, atMs } : { ...base, atMs, lastFiredAt: firedAt };
   }
 
   const repeat = raw.repeat;
@@ -49,9 +52,11 @@ function normalizeEntry(raw) {
   if (repeat === 'weekly') {
     const weekday = raw.weekday;
     if (typeof weekday !== 'number' || !Number.isInteger(weekday) || weekday < 1 || weekday > 7) return null;
-    return { ...base, repeat, hour, minute, weekday };
+    return firedAt === null
+      ? { ...base, repeat, hour, minute, weekday }
+      : { ...base, repeat, hour, minute, weekday, lastFiredAt: firedAt };
   }
-  return { ...base, repeat, hour, minute };
+  return firedAt === null ? { ...base, repeat, hour, minute } : { ...base, repeat, hour, minute, lastFiredAt: firedAt };
 }
 
 function loadEntries(filePath) {

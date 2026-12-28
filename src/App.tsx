@@ -16,8 +16,13 @@ import { rememberScreen, restoreScreen } from './core/space-return';
 import { KvSyncButton } from './ui/KvSyncButton';
 import { setLocale, useLocale } from './data/interactions-labels';
 import { isNativeApp, isDesktopApp } from './core/app-platform';
-import { desktopOnWindowVisibility } from './core/desktop-bridge';
-import { isDesktopLockEnabled } from './core/desktop-lock';
+import {
+  desktopGetIdleSeconds,
+  desktopOnLockNow,
+  desktopOnSystemLock,
+  desktopOnWindowVisibility,
+} from './core/desktop-bridge';
+import { isDesktopAutoLockDue, isDesktopLockEnabled, loadDesktopLock } from './core/desktop-lock';
 import {
   setupNativeBackButton,
   runBackInterceptors,
@@ -621,6 +626,13 @@ export default function App() {
           /* без блокировки при любой ошибке */
         }
       };
+      const lockIfEnabled = () => {
+        try {
+          if (alive && isDesktopLockEnabled()) setAppLocked(true);
+        } catch {
+          /* без блокировки при любой ошибке */
+        }
+      };
       // Проверка на монтировании, при возврате в окно после сворачивания и
       // после скрытия/показа окна из main-процесса (visibilitychange в Electron
       // с backgroundThrottling:false не срабатывает).
@@ -631,10 +643,36 @@ export default function App() {
       const offWindowVisibility = desktopOnWindowVisibility((state) => {
         if (state === 'visible') check();
       });
+      // Блокировка Windows / сон системы и пункт меню/трея «Заблокировать».
+      const offSystemLock = desktopOnSystemLock(lockIfEnabled);
+      const offLockNow = desktopOnLockNow(lockIfEnabled);
+      // Автоблокировка по бездействию Windows (powerMonitor.getSystemIdleTime).
+      let idleBusy = false;
+      const idleTimer = window.setInterval(() => {
+        if (idleBusy) return;
+        idleBusy = true;
+        void (async () => {
+          try {
+            const settings = loadDesktopLock();
+            if (!settings.enabled) return;
+            const idleSeconds = await desktopGetIdleSeconds();
+            if (idleSeconds !== null && isDesktopAutoLockDue(settings, idleSeconds)) {
+              if (alive) setAppLocked(true);
+            }
+          } catch {
+            /* бездействие недоступно — остаются блокировка при скрытии и старте */
+          } finally {
+            idleBusy = false;
+          }
+        })();
+      }, 15000);
       document.addEventListener('visibilitychange', onVis);
       return () => {
         alive = false;
+        window.clearInterval(idleTimer);
         offWindowVisibility();
+        offSystemLock();
+        offLockNow();
         document.removeEventListener('visibilitychange', onVis);
       };
     }

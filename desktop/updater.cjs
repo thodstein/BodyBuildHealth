@@ -1,0 +1,1464 @@
+'use strict';
+
+/**
+ * updater.cjs — движок обязательного автообновления Windows-версии
+ * (desktop/main.cjs). Чистый CommonJS без внешних зависимостей (только
+ * встроенные модули Node): разбор версий и ленты GitHub Releases, проверка
+ * URL по allowlist, загрузка установщика с проверкой SHA-256, проверка
+ * подписи Authenticode через PowerShell и атомарное хранилище состояния.
+ *
+ * Все сетевые/файловые ошибки возвращаются как значения (никогда не
+ * выбрасываются наружу), строки ошибок — на русском для UI приложения.
+ */
+
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const childProcess = require('node:child_process');
+
+const DEFAULT_FEED_URL = 'https://api.github.com/repos/thodstein/BodyBuildHealth/releases?per_page=20';
+const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+// Реальный NSIS-установщик со всем офлайн-каталогом уже ~528 МБ (3.0.54),
+// поэтому лимит — 1,5 ГиБ: защита от вредоносного раздувания, но с запасом.
+const MAX_INSTALLER_BYTES = 1536 * 1024 * 1024;
+const INSTALLER_NAME_RE = /^HealthEngine-Setup-[0-9A-Za-z._-]+-windows-x64\.exe$/i;
+const CHECKSUM_ASSET_RE = /^SHA256SUMS-windows\.txt$/i;
+
+const RELEASE_OWNER = 'thodstein';
+const RELEASE_REPO = 'BodyBuildHealth';
+const RELEASE_DOWNLOAD_PREFIX = `/${RELEASE_OWNER}/${RELEASE_REPO}/releases/download/`;
+const RELEASE_FEED_PATH_RE = /^\/repos\/thodstein\/BodyBuildHealth\/releases(?:\/|$)/;
+const GITHUB_CDN_ASSET_MARKER = '/github-production-release-asset-';
+const MAX_NOTES_LENGTH = 4000;
+const STATE_VERSION = 1;
+const STATE_MAX_BYTES = 2 * 1024 * 1024;
+const PROGRESS_INTERVAL_MS = 150;
+const SHA256_RE = /^[0-9a-fA-F]{64}$/;
+const INSTALLER_CLEANUP_RE = /^HealthEngine-Setup-.+\.exe(\.part)?$/i;
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost']);
+const DOWNLOAD_HEADERS = { 'User-Agent': 'HealthEngine-Desktop' };
+
+const PUBLIC_PHASES = new Set([
+  'idle',
+  'checking',
+  'up-to-date',
+  'available',
+  'downloading',
+  'verifying',
+  'ready',
+  'installing',
+  'error',
+]);
+const PUBLIC_ERROR_CODES = new Set([
+  'network',
+  'feed',
+  'checksum-missing',
+  'checksum',
+  'signature',
+  'download',
+  'io',
+  'install',
+  'unknown',
+]);
+const SIGNATURE_STATUSES = new Set(['valid', 'unsigned', 'unknown', 'invalid']);
+
+// Скрипт-блок `& { ... } --%`: путь к файлу приходит отдельным аргументом
+// (не интерполируется в скрипт), а `--%` не даёт PowerShell разбирать его как
+// код/команду (пробелы, кавычки, `$()` в пути безопасны). Служебный токен
+// связывается с param($stopToken), а сам путь попадает в `$args[0]` скрипт-блока.
+const AUTHENTICODE_SCRIPT = [
+  "$ErrorActionPreference = 'Stop';",
+  '& {',
+  'param($stopToken)',
+  'try {',
+  '$sig = Get-AuthenticodeSignature -LiteralPath $args[0];',
+  "$subject = '';",
+  'if ($sig.SignerCertificate) { $subject = [string]$sig.SignerCertificate.Subject };',
+  '[pscustomobject]@{ Status = [string]$sig.Status; Subject = $subject } | ConvertTo-Json -Compress',
+  '} catch {',
+  "[pscustomobject]@{ Status = 'Unknown'; Subject = '' } | ConvertTo-Json -Compress",
+  '}',
+  '} --%',
+].join(' ');
+
+class UpdaterError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'UpdaterError';
+    this.code = code;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Версии                                                              */
+/* ------------------------------------------------------------------ */
+
+/** Разбирает версию вида "v3.0.55" в массив чисел; мусор/пустое -> null. */
+function parseVersion(value) {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (!text) return null;
+  const match = /^[vV]?(\d+(?:\.\d+){0,3})$/.exec(text);
+  if (!match) return null;
+  const parts = [];
+  for (const raw of match[1].split('.')) {
+    const num = Number(raw);
+    if (!Number.isSafeInteger(num) || num < 0) return null;
+    parts.push(num);
+  }
+  return parts;
+}
+
+function versionParts(value) {
+  if (Array.isArray(value)) {
+    if (value.length === 0) return null;
+    const out = [];
+    for (const part of value) {
+      if (typeof part !== 'number' || !Number.isFinite(part) || part < 0) return null;
+      const num = Math.trunc(part);
+      if (!Number.isSafeInteger(num)) return null;
+      out.push(num);
+    }
+    return out;
+  }
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+    const num = Math.trunc(value);
+    return Number.isSafeInteger(num) ? [num] : null;
+  }
+  return parseVersion(value);
+}
+
+/** Сравнивает версии численно; недостающие части = 0. */
+function compareVersions(a, b) {
+  const left = versionParts(a) || [];
+  const right = versionParts(b) || [];
+  const length = Math.max(left.length, right.length);
+  for (let i = 0; i < length; i += 1) {
+    const lv = left[i] || 0;
+    const rv = right[i] || 0;
+    if (lv > rv) return 1;
+    if (lv < rv) return -1;
+  }
+  return 0;
+}
+
+/** true, только если обе версии валидны и latest строго новее current. */
+function isNewerVersion(latest, current) {
+  const left = versionParts(latest);
+  const right = versionParts(current);
+  if (!left || !right) return false;
+  return compareVersions(left, right) > 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Контрольные суммы                                                   */
+/* ------------------------------------------------------------------ */
+
+function normalizeSha256(value) {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (!SHA256_RE.test(text)) return null;
+  return text.toLowerCase();
+}
+
+function extractSha256(value) {
+  if (typeof value !== 'string') return null;
+  const match = /^(?:sha256:)?([0-9a-fA-F]{64})$/i.exec(value.trim());
+  return match ? match[1].toLowerCase() : null;
+}
+
+function extractDigestSha256(value) {
+  if (typeof value !== 'string') return null;
+  const match = /^sha256:([0-9a-fA-F]{64})$/i.exec(value.trim());
+  return match ? match[1].toLowerCase() : null;
+}
+
+/** Разбирает SHA256SUMS: lowercase filename -> lowercase 64-hex sha256. */
+function parseChecksums(text) {
+  const out = {};
+  if (typeof text !== 'string' || !text) return out;
+  const normalized = text.replace(/^\uFEFF/, '');
+  for (const rawLine of normalized.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const match = /^([0-9a-fA-F]{64})\s+\*?(.+)$/.exec(line);
+    if (!match) continue;
+    const hash = match[1].toLowerCase();
+    const name = match[2].trim();
+    if (!name) continue;
+    out[name.toLowerCase()] = hash;
+  }
+  return out;
+}
+
+function verifyChecksum(expectedHex, actualHex) {
+  try {
+    const expected = normalizeSha256(expectedHex);
+    const actual = normalizeSha256(actualHex);
+    if (!expected || !actual) return false;
+    const left = Buffer.from(expected, 'hex');
+    const right = Buffer.from(actual, 'hex');
+    if (left.length !== 32 || right.length !== 32) return false;
+    return crypto.timingSafeEqual(left, right);
+  } catch {
+    return false;
+  }
+}
+
+function sha256File(filePath) {
+  return new Promise((resolve, reject) => {
+    try {
+      if (typeof filePath !== 'string' || !filePath) {
+        reject(new Error('Некорректный путь к файлу'));
+        return;
+      }
+      const hash = crypto.createHash('sha256');
+      const stream = fs.createReadStream(filePath);
+      let settled = false;
+      stream.on('data', (chunk) => hash.update(chunk));
+      stream.on('error', (error) => {
+        if (settled) return;
+        settled = true;
+        reject(error);
+      });
+      stream.on('end', () => {
+        if (settled) return;
+        settled = true;
+        try {
+          resolve(hash.digest('hex'));
+        } catch (error) {
+          reject(error);
+        }
+      });
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* URL allowlist                                                       */
+/* ------------------------------------------------------------------ */
+
+function parseHttpUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return null;
+  const text = rawUrl.trim();
+  if (!text) return null;
+  try {
+    return new URL(text);
+  } catch {
+    return null;
+  }
+}
+
+function hasCredentials(url) {
+  return Boolean(url.username || url.password);
+}
+
+function isLoopbackHttp(url) {
+  return url.protocol === 'http:' && !hasCredentials(url) && LOOPBACK_HOSTS.has(url.hostname.toLowerCase());
+}
+
+function isSafePathSegment(segment) {
+  if (!segment || segment === '.' || segment === '..') return false;
+  if (segment.includes('/') || segment.includes('\\') || segment.includes('\0')) return false;
+  return true;
+}
+
+function splitReleaseDownloadPath(pathname) {
+  if (typeof pathname !== 'string') return null;
+  const parts = pathname.split('/');
+  if (parts.length !== 7) return null;
+  const [, owner, repo, releases, download, rawTag, rawBase] = parts;
+  if (owner !== RELEASE_OWNER || repo !== RELEASE_REPO || releases !== 'releases' || download !== 'download') {
+    return null;
+  }
+  if (!rawTag || !rawBase) return null;
+  let tag;
+  let basename;
+  try {
+    tag = decodeURIComponent(rawTag);
+    basename = decodeURIComponent(rawBase);
+  } catch {
+    return null;
+  }
+  if (!isSafePathSegment(tag) || !isSafePathSegment(basename)) return null;
+  return { tag, basename };
+}
+
+function isAllowedGithubReleaseAsset(rawUrl, nameRe) {
+  const url = parseHttpUrl(rawUrl);
+  if (!url || hasCredentials(url)) return false;
+  if (url.protocol !== 'https:' || url.hostname.toLowerCase() !== 'github.com' || url.port) return false;
+  const parsed = splitReleaseDownloadPath(url.pathname);
+  if (!parsed) return false;
+  return nameRe.test(parsed.basename);
+}
+
+function validateReleaseFeedUrl(rawUrl, { allowLoopback = false } = {}) {
+  const url = parseHttpUrl(rawUrl);
+  if (!url || hasCredentials(url)) return false;
+  if (url.protocol === 'https:' && url.hostname.toLowerCase() === 'api.github.com' && !url.port) {
+    return RELEASE_FEED_PATH_RE.test(url.pathname);
+  }
+  if (allowLoopback && isLoopbackHttp(url)) return true;
+  return false;
+}
+
+function isAllowedInstallerUrl(rawUrl, { allowLoopback = false } = {}) {
+  const url = parseHttpUrl(rawUrl);
+  if (!url || hasCredentials(url)) return false;
+  if (isAllowedGithubReleaseAsset(rawUrl, INSTALLER_NAME_RE)) return true;
+  if (allowLoopback && isLoopbackHttp(url)) return true;
+  return false;
+}
+
+function isAllowedChecksumUrl(rawUrl, { allowLoopback = false } = {}) {
+  const url = parseHttpUrl(rawUrl);
+  if (!url || hasCredentials(url)) return false;
+  if (isAllowedGithubReleaseAsset(rawUrl, CHECKSUM_ASSET_RE)) return true;
+  if (allowLoopback && isLoopbackHttp(url)) return true;
+  return false;
+}
+
+function isAllowedDownloadFinalUrl(rawUrl, { allowLoopback = false } = {}) {
+  const url = parseHttpUrl(rawUrl);
+  if (!url || hasCredentials(url)) return false;
+  if (url.protocol === 'https:' && !url.port) {
+    const host = url.hostname.toLowerCase();
+    if (host === 'github.com') {
+      const pathname = url.pathname;
+      return pathname.startsWith(RELEASE_DOWNLOAD_PREFIX) || pathname.includes(GITHUB_CDN_ASSET_MARKER);
+    }
+    if (host === 'objects.githubusercontent.com' || host.endsWith('.githubusercontent.com')) return true;
+    return false;
+  }
+  if (allowLoopback && isLoopbackHttp(url)) return true;
+  return false;
+}
+
+/* ------------------------------------------------------------------ */
+/* Ассеты и релизы                                                     */
+/* ------------------------------------------------------------------ */
+
+function assetUrl(asset) {
+  if (!asset || typeof asset !== 'object') return null;
+  const raw = asset.browser_download_url || asset.downloadUrl || asset.url;
+  return typeof raw === 'string' ? raw.trim() : null;
+}
+
+function isAllowedAssetUrl(rawUrl, allowLoopback) {
+  const url = parseHttpUrl(rawUrl);
+  if (!url || hasCredentials(url)) return false;
+  if (url.protocol === 'https:') return true;
+  return Boolean(allowLoopback && isLoopbackHttp(url));
+}
+
+function installerScore(name, url) {
+  let score = 0;
+  if (/^HealthEngine-Setup-/i.test(name)) score += 2;
+  if (isAllowedGithubReleaseAsset(url, INSTALLER_NAME_RE)) score += 4;
+  return score;
+}
+
+/** Выбирает установщик из assets (валидное имя + https URL); предпочитает Setup. */
+function pickInstallerAsset(assets, options = {}) {
+  if (!Array.isArray(assets)) return null;
+  const allowLoopback = Boolean(options && options.allowLoopback === true);
+  let best = null;
+  let bestScore = -1;
+  for (const asset of assets) {
+    if (!asset || typeof asset !== 'object') continue;
+    const name = typeof asset.name === 'string' ? asset.name.trim() : '';
+    if (!name || !INSTALLER_NAME_RE.test(name)) continue;
+    const url = assetUrl(asset);
+    if (!url || !isAllowedAssetUrl(url, allowLoopback)) continue;
+    const candidate = { name, url };
+    if (typeof asset.size === 'number' && Number.isFinite(asset.size) && asset.size >= 0) {
+      candidate.size = asset.size;
+    }
+    if (typeof asset.digest === 'string' && asset.digest.trim()) {
+      candidate.digest = asset.digest.trim();
+    }
+    const score = installerScore(name, url);
+    if (score > bestScore) {
+      best = candidate;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+/** Выбирает файл контрольных сумм SHA256SUMS-windows.txt. */
+function pickChecksumAsset(assets, options = {}) {
+  if (!Array.isArray(assets)) return null;
+  const allowLoopback = Boolean(options && options.allowLoopback === true);
+  for (const asset of assets) {
+    if (!asset || typeof asset !== 'object') continue;
+    const name = typeof asset.name === 'string' ? asset.name.trim() : '';
+    if (!name || !CHECKSUM_ASSET_RE.test(name)) continue;
+    const url = assetUrl(asset);
+    if (!url || !isAllowedAssetUrl(url, allowLoopback)) continue;
+    return { name, url };
+  }
+  return null;
+}
+
+function firstString(...values) {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return '';
+}
+
+/** Нормализует GitHub / ungh / плоские фикстуры релиза в единый объект. */
+function parseReleasePayload(payload, options = {}) {
+  try {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+    const allowLoopback = Boolean(options && options.allowLoopback === true);
+    const nested =
+      payload.release && typeof payload.release === 'object' && !Array.isArray(payload.release)
+        ? payload.release
+        : null;
+    const source = nested || payload;
+
+    const rawVersion = firstString(source.tag_name, source.tag, source.version, payload.tag_name, payload.version);
+    const parts = parseVersion(rawVersion);
+    if (!parts) return null;
+    const version = parts.join('.');
+    const tag =
+      firstString(payload.tag, source.tag_name, source.tag, payload.tag_name, payload.version, source.version) ||
+      rawVersion;
+
+    const notesSource = nested
+      ? firstString(source.markdown, source.body, source.notes, payload.markdown, payload.body, payload.notes)
+      : firstString(source.markdown, source.body, source.notes);
+    const notes = notesSource.slice(0, MAX_NOTES_LENGTH);
+    const publishedAt = firstString(
+      source.publishedAt,
+      source.published_at,
+      source.published,
+      payload.publishedAt,
+      payload.published_at,
+      payload.published,
+    );
+
+    const sourceAssets = Array.isArray(source.assets)
+      ? source.assets
+      : Array.isArray(payload.assets)
+        ? payload.assets
+        : [];
+
+    let picked = pickInstallerAsset(sourceAssets, { allowLoopback });
+    if (!picked) {
+      const flatUrlRaw = typeof payload.installerUrl === 'string' ? payload.installerUrl.trim() : '';
+      if (flatUrlRaw) {
+        let derivedName = '';
+        try {
+          const parsedUrl = new URL(flatUrlRaw);
+          derivedName = decodeURIComponent(path.posix.basename(parsedUrl.pathname));
+        } catch {
+          derivedName = '';
+        }
+        const providedName =
+          typeof payload.installerName === 'string' && payload.installerName.trim()
+            ? payload.installerName.trim()
+            : derivedName;
+        if (providedName && INSTALLER_NAME_RE.test(providedName)) {
+          picked = { name: providedName, url: flatUrlRaw };
+        }
+      }
+    }
+    if (!picked) return null;
+    if (!INSTALLER_NAME_RE.test(picked.name)) return null;
+    if (!isAllowedInstallerUrl(picked.url, { allowLoopback })) return null;
+
+    let checksums = null;
+    const checksumAsset = pickChecksumAsset(sourceAssets, { allowLoopback });
+    if (checksumAsset && isAllowedChecksumUrl(checksumAsset.url, { allowLoopback })) {
+      checksums = { name: checksumAsset.name, url: checksumAsset.url };
+    } else if (
+      typeof payload.checksumUrl === 'string' &&
+      isAllowedChecksumUrl(payload.checksumUrl, { allowLoopback })
+    ) {
+      checksums = { name: 'SHA256SUMS-windows.txt', url: payload.checksumUrl.trim() };
+    }
+
+    const explicitSha = extractSha256(payload.sha256);
+    const digestSha = extractDigestSha256(picked.digest);
+    const sha256 = explicitSha || digestSha || null;
+
+    return {
+      version,
+      tag,
+      notes,
+      publishedAt,
+      installer: {
+        name: picked.name,
+        url: picked.url,
+        size: typeof picked.size === 'number' && Number.isFinite(picked.size) && picked.size >= 0 ? picked.size : null,
+        digest: typeof picked.digest === 'string' && picked.digest.trim() ? picked.digest.trim() : null,
+      },
+      checksums,
+      sha256,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function isPrereleaseOrDraft(raw) {
+  if (!raw || typeof raw !== 'object') return false;
+  if (raw.prerelease === true || raw.draft === true) return true;
+  if (raw.release && typeof raw.release === 'object') {
+    if (raw.release.prerelease === true || raw.release.draft === true) return true;
+  }
+  return false;
+}
+
+function releasePreference(info) {
+  let score = 0;
+  if (info.checksums) score += 2;
+  if (info.sha256) score += 1;
+  return score;
+}
+
+/** Выбирает самый новый валидный релиз новее currentVersion (список или один payload). */
+function selectUpdateRelease(payloadOrList, currentVersion, options = {}) {
+  try {
+    let items;
+    if (Array.isArray(payloadOrList)) items = payloadOrList;
+    else if (payloadOrList && typeof payloadOrList === 'object' && Array.isArray(payloadOrList.releases)) {
+      items = payloadOrList.releases;
+    } else if (payloadOrList && typeof payloadOrList === 'object') items = [payloadOrList];
+    else return null;
+
+    const allowLoopback = Boolean(options && options.allowLoopback === true);
+    let best = null;
+    for (const raw of items) {
+      if (isPrereleaseOrDraft(raw)) continue;
+      const info = parseReleasePayload(raw, { allowLoopback });
+      if (!info) continue;
+      if (!isNewerVersion(info.version, currentVersion)) continue;
+      if (!best) {
+        best = info;
+        continue;
+      }
+      const cmp = compareVersions(info.version, best.version);
+      if (cmp > 0) best = info;
+      else if (cmp === 0 && releasePreference(info) > releasePreference(best)) best = info;
+    }
+    return best;
+  } catch {
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Сеть: лента, контрольные суммы, загрузка                            */
+/* ------------------------------------------------------------------ */
+
+function abortError() {
+  const error = new Error('Операция отменена');
+  error.name = 'AbortError';
+  error.code = 'ABORT_ERR';
+  return error;
+}
+
+function raceWithAbort(promise, signal) {
+  if (!signal) return Promise.resolve(promise);
+  if (signal.aborted) {
+    try {
+      Promise.resolve(promise).catch(() => {});
+    } catch {
+      /* ignore */
+    }
+    return Promise.reject(abortError());
+  }
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const cleanup = () => signal.removeEventListener('abort', onAbort);
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(abortError());
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    Promise.resolve(promise).then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(value);
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(error);
+      },
+    );
+  });
+}
+
+function readResponseJson(response, signal) {
+  if (response && typeof response.json === 'function') {
+    return raceWithAbort(
+      Promise.resolve().then(() => response.json()),
+      signal,
+    );
+  }
+  if (response && typeof response.text === 'function') {
+    return raceWithAbort(
+      Promise.resolve().then(() => response.text()),
+      signal,
+    ).then((text) => JSON.parse(text));
+  }
+  return Promise.reject(new Error('Ответ без тела'));
+}
+
+function readResponseText(response, signal) {
+  if (response && typeof response.text === 'function') {
+    return raceWithAbort(
+      Promise.resolve().then(() => response.text()),
+      signal,
+    );
+  }
+  if (response && typeof response.json === 'function') {
+    return raceWithAbort(
+      Promise.resolve().then(() => response.json()),
+      signal,
+    ).then((value) => JSON.stringify(value));
+  }
+  return Promise.reject(new Error('Ответ без тела'));
+}
+
+function isHttpErrorResponse(response) {
+  if (!response) return true;
+  if (response.ok === false) return true;
+  if (typeof response.status === 'number' && (response.status < 200 || response.status >= 300)) return true;
+  return false;
+}
+
+async function fetchReleaseFeed({
+  feedUrl = DEFAULT_FEED_URL,
+  currentVersion = '',
+  fetchImpl = globalThis.fetch,
+  allowLoopback = false,
+  timeoutMs = 12000,
+  userAgent = 'HealthEngine-Desktop',
+} = {}) {
+  if (!validateReleaseFeedUrl(feedUrl, { allowLoopback })) {
+    return { ok: false, errorCode: 'feed', error: 'Недопустимый адрес ленты обновлений' };
+  }
+  if (typeof fetchImpl !== 'function') {
+    return { ok: false, errorCode: 'network', error: 'Недоступен сетевой клиент для проверки обновлений' };
+  }
+
+  const controller = new AbortController();
+  let timedOut = false;
+  let timer = null;
+  if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+  }
+
+  try {
+    let response;
+    try {
+      response = await raceWithAbort(
+        Promise.resolve().then(() =>
+          fetchImpl(feedUrl.trim(), {
+            method: 'GET',
+            redirect: 'follow',
+            headers: {
+              Accept: 'application/vnd.github+json',
+              'User-Agent': typeof userAgent === 'string' && userAgent ? userAgent : 'HealthEngine-Desktop',
+            },
+            signal: controller.signal,
+          }),
+        ),
+        controller.signal,
+      );
+    } catch (error) {
+      if (timedOut || controller.signal.aborted) {
+        return { ok: false, errorCode: 'network', error: 'Превышено время ожидания проверки обновлений' };
+      }
+      return { ok: false, errorCode: 'network', error: 'Ошибка сети при проверке обновлений' };
+    }
+
+    if (!response || isHttpErrorResponse(response)) {
+      const status = response && typeof response.status === 'number' ? response.status : '';
+      return {
+        ok: false,
+        errorCode: 'network',
+        error: status ? `Сервис обновлений вернул HTTP ${status}` : 'Сервис обновлений не ответил',
+      };
+    }
+
+    let payload;
+    try {
+      payload = await readResponseJson(response, controller.signal);
+    } catch (error) {
+      if (timedOut || controller.signal.aborted) {
+        return { ok: false, errorCode: 'network', error: 'Превышено время ожидания проверки обновлений' };
+      }
+      return { ok: false, errorCode: 'feed', error: 'Некорректный ответ ленты обновлений' };
+    }
+
+    let releases;
+    let releasesSeen;
+    if (Array.isArray(payload)) {
+      releases = payload;
+      releasesSeen = payload.length;
+    } else if (payload && typeof payload === 'object' && Array.isArray(payload.releases)) {
+      releases = payload.releases;
+      releasesSeen = payload.releases.length;
+    } else if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+      releases = [payload];
+      releasesSeen = 1;
+    } else {
+      return { ok: false, errorCode: 'feed', error: 'Некорректный ответ ленты обновлений' };
+    }
+
+    const release = selectUpdateRelease(releases, currentVersion, { allowLoopback });
+    return { ok: true, release, releasesSeen };
+  } catch {
+    if (timedOut || controller.signal.aborted) {
+      return { ok: false, errorCode: 'network', error: 'Превышено время ожидания проверки обновлений' };
+    }
+    return { ok: false, errorCode: 'network', error: 'Ошибка сети при проверке обновлений' };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function fetchChecksum({
+  url,
+  fileName,
+  fetchImpl = globalThis.fetch,
+  allowLoopback = false,
+  timeoutMs = 10000,
+} = {}) {
+  if (!isAllowedChecksumUrl(url, { allowLoopback })) {
+    return { ok: false, error: 'Недопустимый адрес файла контрольных сумм' };
+  }
+  if (typeof fileName !== 'string' || !fileName.trim()) {
+    return { ok: false, error: 'Не указано имя файла установщика' };
+  }
+  if (typeof fetchImpl !== 'function') {
+    return { ok: false, error: 'Недоступен сетевой клиент для загрузки контрольных сумм' };
+  }
+
+  const controller = new AbortController();
+  let timedOut = false;
+  let timer = null;
+  if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+  }
+
+  try {
+    let response;
+    try {
+      response = await raceWithAbort(
+        Promise.resolve().then(() =>
+          fetchImpl(url.trim(), {
+            method: 'GET',
+            redirect: 'follow',
+            headers: { 'User-Agent': 'HealthEngine-Desktop' },
+            signal: controller.signal,
+          }),
+        ),
+        controller.signal,
+      );
+    } catch {
+      if (timedOut || controller.signal.aborted) {
+        return { ok: false, error: 'Превышено время ожидания загрузки контрольных сумм' };
+      }
+      return { ok: false, error: 'Ошибка сети при загрузке контрольных сумм' };
+    }
+
+    if (!response || isHttpErrorResponse(response)) {
+      const status = response && typeof response.status === 'number' ? response.status : '';
+      return {
+        ok: false,
+        error: status ? `Сервис обновлений вернул HTTP ${status}` : 'Сервис обновлений не ответил',
+      };
+    }
+
+    let text;
+    try {
+      text = await readResponseText(response, controller.signal);
+    } catch {
+      if (timedOut || controller.signal.aborted) {
+        return { ok: false, error: 'Превышено время ожидания загрузки контрольных сумм' };
+      }
+      return { ok: false, error: 'Не удалось прочитать файл контрольных сумм' };
+    }
+
+    const checksums = parseChecksums(text);
+    const base = fileName.trim().replace(/\\/g, '/').split('/').pop() || fileName.trim();
+    const key = base.toLowerCase();
+    return { ok: true, hash: Object.prototype.hasOwnProperty.call(checksums, key) ? checksums[key] : null };
+  } catch {
+    if (timedOut || controller.signal.aborted) {
+      return { ok: false, error: 'Превышено время ожидания загрузки контрольных сумм' };
+    }
+    return { ok: false, error: 'Ошибка сети при загрузке контрольных сумм' };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function headerValue(headers, name) {
+  if (!headers) return null;
+  if (typeof headers.get === 'function') {
+    try {
+      return headers.get(name);
+    } catch {
+      return null;
+    }
+  }
+  if (typeof headers === 'object') {
+    const target = name.toLowerCase();
+    for (const key of Object.keys(headers)) {
+      if (key.toLowerCase() === target) return headers[key];
+    }
+  }
+  return null;
+}
+
+function createBodyReader(response) {
+  const body = response && response.body;
+  if (body && typeof body.getReader === 'function') {
+    const reader = body.getReader();
+    return {
+      read: () => reader.read(),
+      cancel: async () => {
+        try {
+          await reader.cancel();
+        } catch {
+          /* поток уже закрыт */
+        }
+      },
+    };
+  }
+  if (body && typeof body[Symbol.asyncIterator] === 'function') {
+    const iterator = body[Symbol.asyncIterator]();
+    return {
+      read: () => iterator.next(),
+      cancel: async () => {
+        try {
+          if (typeof iterator.return === 'function') await iterator.return();
+        } catch {
+          /* поток уже закрыт */
+        }
+      },
+    };
+  }
+  if (typeof body === 'string' || Buffer.isBuffer(body) || body instanceof Uint8Array) {
+    let sent = false;
+    return {
+      read: async () => {
+        if (sent) return { done: true, value: undefined };
+        sent = true;
+        return { done: false, value: Buffer.isBuffer(body) ? body : Buffer.from(body) };
+      },
+      cancel: async () => {},
+    };
+  }
+  if (response && typeof response.arrayBuffer === 'function') {
+    let loaded = false;
+    return {
+      read: async () => {
+        if (loaded) return { done: true, value: undefined };
+        loaded = true;
+        const buffer = Buffer.from(await response.arrayBuffer());
+        if (!buffer.length) return { done: true, value: undefined };
+        return { done: false, value: buffer };
+      },
+      cancel: async () => {},
+    };
+  }
+  return null;
+}
+
+async function cancelBody(response) {
+  try {
+    const body = response && response.body;
+    if (body && typeof body.cancel === 'function') await body.cancel();
+  } catch {
+    /* ignore */
+  }
+}
+
+function toErrorMessage(error) {
+  if (error && typeof error.message === 'string' && error.message) return error.message;
+  return 'неизвестная ошибка';
+}
+
+async function downloadInstaller({
+  url,
+  destPath,
+  expectedSha256,
+  expectedSize,
+  allowLoopback = false,
+  fetchImpl = globalThis.fetch,
+  onProgress,
+  maxBytes = MAX_INSTALLER_BYTES,
+  timeoutMs = 120000,
+  signal,
+} = {}) {
+  if (!isAllowedInstallerUrl(url, { allowLoopback })) {
+    return { ok: false, errorCode: 'url', error: 'Недопустимый адрес установщика' };
+  }
+  const expectedHash = normalizeSha256(expectedSha256);
+  if (!expectedHash) {
+    return { ok: false, errorCode: 'checksum', error: 'Некорректная контрольная сумма установщика' };
+  }
+  if (typeof destPath !== 'string' || !destPath.trim()) {
+    return { ok: false, errorCode: 'io', error: 'Не указан путь для сохранения установщика' };
+  }
+  if (typeof fetchImpl !== 'function') {
+    return { ok: false, errorCode: 'network', error: 'Недоступен сетевой клиент для загрузки обновления' };
+  }
+
+  const limit =
+    typeof maxBytes === 'number' && Number.isFinite(maxBytes) && maxBytes >= 0 ? maxBytes : MAX_INSTALLER_BYTES;
+  const expectedSizeValue =
+    typeof expectedSize === 'number' && Number.isFinite(expectedSize) && expectedSize >= 0 ? expectedSize : null;
+  if (expectedSizeValue !== null && expectedSizeValue > limit) {
+    return { ok: false, errorCode: 'too-large', error: 'Установщик превышает допустимый размер' };
+  }
+  if (signal && signal.aborted) {
+    return { ok: false, errorCode: 'timeout', error: 'Загрузка обновления отменена' };
+  }
+
+  const partPath = `${destPath}.part`;
+  let handle = null;
+  let reader = null;
+  let succeeded = false;
+  let removeDestOnFailure = false;
+  let timedOut = false;
+  let externallyAborted = false;
+  let timer = null;
+
+  const controller = new AbortController();
+  const onExternalAbort = () => {
+    externallyAborted = true;
+    controller.abort();
+  };
+  if (signal && typeof signal.addEventListener === 'function') {
+    signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+  // Таймаут — idle-таймаут: сбрасывается на каждом полученном чанке (и при
+  // старте/ответе сервера), поэтому медленная загрузка 100–1500 МБ не обрывается
+  // по общему времени, а зависший поток без данных прерывается за timeoutMs.
+  const armIdleTimer = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
+      timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs);
+    }
+  };
+  armIdleTimer();
+
+  const isAborted = () => controller.signal.aborted || timedOut || externallyAborted;
+  const abortedFailure = () => {
+    if (externallyAborted) return new UpdaterError('timeout', 'Загрузка обновления отменена');
+    return new UpdaterError('timeout', 'Загрузка обновления превысила время ожидания');
+  };
+
+  const emitProgress = (received, total, force) => {
+    if (typeof onProgress !== 'function') return;
+    try {
+      const percent = total > 0 ? Math.max(0, Math.min(1, received / total)) : 0;
+      onProgress({ received, total, percent });
+    } catch {
+      /* ошибка обработчика прогресса не должна ломать загрузку */
+    }
+  };
+
+  try {
+    let response;
+    try {
+      response = await raceWithAbort(
+        Promise.resolve().then(() =>
+          fetchImpl(url.trim(), {
+            method: 'GET',
+            redirect: 'follow',
+            headers: { ...DOWNLOAD_HEADERS },
+            signal: controller.signal,
+          }),
+        ),
+        controller.signal,
+      );
+    } catch {
+      if (isAborted()) throw abortedFailure();
+      throw new UpdaterError('network', 'Ошибка сети при загрузке обновления');
+    }
+    armIdleTimer();
+    if (isAborted()) {
+      await cancelBody(response);
+      throw abortedFailure();
+    }
+    if (!response) throw new UpdaterError('network', 'Сервис обновлений не ответил');
+    if (isHttpErrorResponse(response)) {
+      await cancelBody(response);
+      const status = typeof response.status === 'number' ? response.status : '';
+      throw new UpdaterError(
+        'http',
+        status ? `Сервер обновлений вернул HTTP ${status}` : 'Сервер обновлений вернул ошибку',
+      );
+    }
+
+    const finalUrl = typeof response.url === 'string' && response.url ? response.url : url.trim();
+    if (!isAllowedDownloadFinalUrl(finalUrl, { allowLoopback })) {
+      await cancelBody(response);
+      throw new UpdaterError('redirect', 'Установщик перенаправлен на недопустимый адрес');
+    }
+
+    const contentLengthRaw = headerValue(response.headers, 'content-length');
+    const contentLengthNum = Number(contentLengthRaw);
+    const contentLength =
+      contentLengthRaw !== null && contentLengthRaw !== '' && Number.isFinite(contentLengthNum) && contentLengthNum > 0
+        ? Math.trunc(contentLengthNum)
+        : 0;
+    if (contentLength > limit) {
+      await cancelBody(response);
+      throw new UpdaterError('too-large', 'Установщик превышает допустимый размер');
+    }
+    const total = contentLength > 0 ? contentLength : expectedSizeValue || 0;
+
+    reader = createBodyReader(response);
+    if (!reader) throw new UpdaterError('network', 'Сервер не вернул данные установщика');
+
+    try {
+      await fsp.mkdir(path.dirname(destPath), { recursive: true });
+      handle = await fsp.open(partPath, 'w');
+    } catch {
+      throw new UpdaterError('io', 'Не удалось сохранить установщик на диск');
+    }
+
+    let received = 0;
+    let lastProgressAt = 0;
+    const progress = (force) => {
+      if (!force) {
+        const now = Date.now();
+        if (now - lastProgressAt < PROGRESS_INTERVAL_MS) return;
+        lastProgressAt = now;
+      }
+      emitProgress(received, total, force);
+    };
+
+    try {
+      for (;;) {
+        if (isAborted()) throw abortedFailure();
+        let result;
+        try {
+          result = await raceWithAbort(reader.read(), controller.signal);
+        } catch (error) {
+          if (isAborted()) throw abortedFailure();
+          if (error instanceof UpdaterError) throw error;
+          throw new UpdaterError('network', 'Ошибка сети при загрузке обновления');
+        }
+        if (isAborted()) throw abortedFailure();
+        if (!result || result.done) break;
+        armIdleTimer();
+        if (result.value === undefined || result.value === null) continue;
+        const chunk = Buffer.isBuffer(result.value) ? result.value : Buffer.from(result.value);
+        if (!chunk.length) continue;
+        received += chunk.length;
+        if (received > limit) {
+          throw new UpdaterError('too-large', 'Установщик превышает допустимый размер');
+        }
+        try {
+          let offset = 0;
+          while (offset < chunk.length) {
+            const written = await handle.write(chunk, offset, chunk.length - offset, null);
+            const bytesWritten = written && typeof written.bytesWritten === 'number' ? written.bytesWritten : 0;
+            if (!bytesWritten) throw new Error('нулевая запись');
+            offset += bytesWritten;
+          }
+        } catch {
+          throw new UpdaterError('io', 'Не удалось сохранить установщик на диск');
+        }
+        progress(false);
+      }
+    } catch (error) {
+      try {
+        await reader.cancel();
+      } catch {
+        /* ignore */
+      }
+      throw error;
+    }
+
+    if (isAborted()) throw abortedFailure();
+
+    try {
+      await handle.close();
+      handle = null;
+    } catch {
+      throw new UpdaterError('io', 'Не удалось сохранить установщик на диск');
+    }
+    if (isAborted()) throw abortedFailure();
+    progress(true);
+
+    let actualSha256;
+    try {
+      actualSha256 = await sha256File(partPath);
+    } catch {
+      throw new UpdaterError('io', 'Не удалось прочитать загруженный установщик');
+    }
+    if (!verifyChecksum(expectedHash, actualSha256)) {
+      removeDestOnFailure = true;
+      throw new UpdaterError('checksum', 'Контрольная сумма установщика не совпала');
+    }
+
+    try {
+      await fsp.rename(partPath, destPath);
+    } catch {
+      throw new UpdaterError('io', 'Не удалось сохранить установщик на диск');
+    }
+    succeeded = true;
+    return { ok: true, filePath: destPath, bytes: received, sha256: actualSha256 };
+  } catch (error) {
+    if (error instanceof UpdaterError) {
+      return { ok: false, errorCode: error.code, error: error.message };
+    }
+    if (isAborted()) {
+      const failure = abortedFailure();
+      return { ok: false, errorCode: failure.code, error: failure.message };
+    }
+    return { ok: false, errorCode: 'io', error: `Не удалось загрузить установщик: ${toErrorMessage(error)}` };
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (signal && typeof signal.removeEventListener === 'function') {
+      signal.removeEventListener('abort', onExternalAbort);
+    }
+    if (handle) {
+      try {
+        await handle.close();
+      } catch {
+        /* ignore */
+      }
+    }
+    if (reader) {
+      try {
+        await reader.cancel();
+      } catch {
+        /* ignore */
+      }
+    }
+    if (!succeeded) {
+      try {
+        await fsp.unlink(partPath);
+      } catch {
+        /* файл мог не создаваться */
+      }
+      if (removeDestOnFailure) {
+        try {
+          await fsp.unlink(destPath);
+        } catch {
+          /* файл мог отсутствовать */
+        }
+      }
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Authenticode (PowerShell)                                           */
+/* ------------------------------------------------------------------ */
+
+function mapAuthenticodeStatus(status) {
+  if (typeof status !== 'string') return 'unknown';
+  switch (status.trim().toLowerCase()) {
+    case 'valid':
+      return 'valid';
+    case 'notsigned':
+      return 'unsigned';
+    case 'hashmismatch':
+    case 'nottrusted':
+      return 'invalid';
+    default:
+      return 'unknown';
+  }
+}
+
+function verifyAuthenticode(filePath, options = {}) {
+  const timeoutMs = options && options.timeoutMs;
+  const platform = options && typeof options.platform === 'string' ? options.platform : process.platform;
+  const spawnImpl = options && typeof options.spawnImpl === 'function' ? options.spawnImpl : childProcess.spawn;
+  const unknown = { status: 'unknown', subject: '' };
+
+  try {
+    if (platform !== 'win32') return Promise.resolve(unknown);
+    if (typeof filePath !== 'string' || !filePath.trim()) return Promise.resolve(unknown);
+    if (typeof spawnImpl !== 'function') return Promise.resolve(unknown);
+  } catch {
+    return Promise.resolve(unknown);
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer = null;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolve(result);
+    };
+
+    try {
+      const target = filePath;
+      const args = [
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-Command',
+        AUTHENTICODE_SCRIPT,
+        target,
+      ];
+      const child = spawnImpl('powershell.exe', args, { windowsHide: true });
+      if (!child || typeof child.on !== 'function') {
+        finish(unknown);
+        return;
+      }
+      let stdout = '';
+      if (child.stdout && typeof child.stdout.on === 'function') {
+        child.stdout.on('data', (chunk) => {
+          stdout += Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk);
+        });
+      }
+      if (child.stderr && typeof child.stderr.on === 'function') {
+        child.stderr.on('data', () => {});
+      }
+      child.on('error', () => finish(unknown));
+      child.on('close', (code) => {
+        if (settled) return;
+        if (code !== 0) {
+          finish(unknown);
+          return;
+        }
+        try {
+          const text = stdout.replace(/^\uFEFF/, '').trim();
+          const start = text.indexOf('{');
+          const end = text.lastIndexOf('}');
+          if (start < 0 || end <= start) {
+            finish(unknown);
+            return;
+          }
+          const parsed = JSON.parse(text.slice(start, end + 1));
+          if (!parsed || typeof parsed !== 'object') {
+            finish(unknown);
+            return;
+          }
+          const status = mapAuthenticodeStatus(parsed.Status);
+          const subject = typeof parsed.Subject === 'string' ? parsed.Subject : '';
+          finish({ status, subject });
+        } catch {
+          finish(unknown);
+        }
+      });
+
+      if (settled) return;
+      const limit = typeof timeoutMs === 'number' && Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 20000;
+      timer = setTimeout(() => {
+        try {
+          if (typeof child.kill === 'function') child.kill();
+        } catch {
+          /* ignore */
+        }
+        finish(unknown);
+      }, limit);
+    } catch {
+      finish(unknown);
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Установка и состояние                                               */
+/* ------------------------------------------------------------------ */
+
+function installerArgs(restart) {
+  return ['--updated', '/S', restart ? '--force-run' : '--no-force-run'];
+}
+
+function baseNameAny(value) {
+  if (typeof value !== 'string') return '';
+  const normalized = value.replace(/\\/g, '/');
+  const base = normalized.split('/').pop();
+  return base || '';
+}
+
+async function cleanupOldInstallers(dir, keepFileName) {
+  let deleted = 0;
+  try {
+    if (typeof dir !== 'string' || !dir.trim()) return 0;
+    const keepBase = baseNameAny(keepFileName).toLowerCase();
+    let entries;
+    try {
+      entries = await fsp.readdir(dir, { withFileTypes: true });
+    } catch {
+      return 0;
+    }
+    for (const entry of entries) {
+      try {
+        if (!entry || !entry.isFile()) continue;
+        const name = entry.name;
+        if (!INSTALLER_CLEANUP_RE.test(name)) continue;
+        if (keepBase && name.toLowerCase() === keepBase) continue;
+        try {
+          await fsp.unlink(path.join(dir, name));
+          deleted += 1;
+        } catch {
+          /* файл мог быть занят/удалён */
+        }
+      } catch {
+        /* пропускаем проблемную запись */
+      }
+    }
+  } catch {
+    return deleted;
+  }
+  return deleted;
+}
+
+function readState(filePath) {
+  try {
+    if (typeof filePath !== 'string' || !filePath) return null;
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile() || stat.size > STATE_MAX_BYTES) return null;
+    const text = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    if (Object.prototype.hasOwnProperty.call(parsed, 'version') && parsed.version !== STATE_VERSION) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeFileAtomic(filePath, text) {
+  const dir = path.dirname(filePath);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = path.join(
+    dir,
+    `.${path.basename(filePath)}.${process.pid}.${Date.now()}.${crypto.randomBytes(6).toString('hex')}.tmp`,
+  );
+  try {
+    fs.writeFileSync(tmp, text, 'utf8');
+    fs.renameSync(tmp, filePath);
+    return true;
+  } catch {
+    try {
+      fs.unlinkSync(tmp);
+    } catch {
+      /* временный файл не создан или уже удалён */
+    }
+    return false;
+  }
+}
+
+function writeState(filePath, state) {
+  try {
+    if (typeof filePath !== 'string' || !filePath) return false;
+    if (!state || typeof state !== 'object' || Array.isArray(state)) return false;
+    const text = JSON.stringify(state);
+    return writeFileAtomic(filePath, text);
+  } catch {
+    return false;
+  }
+}
+
+function toNonNegativeNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
+}
+
+function publicStatus(update) {
+  const source = update && typeof update === 'object' && !Array.isArray(update) ? update : {};
+  const phase = typeof source.phase === 'string' && PUBLIC_PHASES.has(source.phase) ? source.phase : 'idle';
+  const receivedBytes = toNonNegativeNumber(source.receivedBytes);
+  const totalBytes = toNonNegativeNumber(source.totalBytes);
+  let percent = 0;
+  if (typeof source.percent === 'number' && Number.isFinite(source.percent)) {
+    percent = Math.max(0, Math.min(1, source.percent));
+  } else if (totalBytes > 0) {
+    percent = Math.max(0, Math.min(1, receivedBytes / totalBytes));
+  }
+  const rawErrorCode = typeof source.errorCode === 'string' ? source.errorCode.trim() : '';
+  const errorCode = !rawErrorCode ? '' : PUBLIC_ERROR_CODES.has(rawErrorCode) ? rawErrorCode : 'unknown';
+  const signatureStatus =
+    typeof source.signatureStatus === 'string' && SIGNATURE_STATUSES.has(source.signatureStatus)
+      ? source.signatureStatus
+      : '';
+  const installerName = baseNameAny(typeof source.installerName === 'string' ? source.installerName : '').slice(0, 260);
+
+  return {
+    phase,
+    currentVersion: typeof source.currentVersion === 'string' ? source.currentVersion : '',
+    latestVersion: typeof source.latestVersion === 'string' ? source.latestVersion : '',
+    percent,
+    receivedBytes,
+    totalBytes,
+    error: typeof source.error === 'string' ? source.error.slice(0, 1000) : '',
+    errorCode,
+    releaseNotes: typeof source.releaseNotes === 'string' ? source.releaseNotes.slice(0, MAX_NOTES_LENGTH) : '',
+    publishedAt: typeof source.publishedAt === 'string' ? source.publishedAt : '',
+    checkedAt: toNonNegativeNumber(source.checkedAt),
+    readyAt: toNonNegativeNumber(source.readyAt),
+    installerName,
+    checksumVerified: source.checksumVerified === true,
+    signatureStatus,
+    canRestart: phase === 'ready',
+    mandatory: true,
+  };
+}
+
+module.exports = {
+  DEFAULT_FEED_URL,
+  UPDATE_CHECK_INTERVAL_MS,
+  MAX_INSTALLER_BYTES,
+  INSTALLER_NAME_RE,
+  CHECKSUM_ASSET_RE,
+  parseVersion,
+  compareVersions,
+  isNewerVersion,
+  parseChecksums,
+  pickInstallerAsset,
+  pickChecksumAsset,
+  parseReleasePayload,
+  selectUpdateRelease,
+  validateReleaseFeedUrl,
+  isAllowedInstallerUrl,
+  isAllowedChecksumUrl,
+  isAllowedDownloadFinalUrl,
+  verifyChecksum,
+  sha256File,
+  mapAuthenticodeStatus,
+  installerArgs,
+  publicStatus,
+  fetchReleaseFeed,
+  fetchChecksum,
+  downloadInstaller,
+  verifyAuthenticode,
+  cleanupOldInstallers,
+  readState,
+  writeState,
+};

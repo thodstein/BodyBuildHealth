@@ -1,0 +1,178 @@
+/**
+ * desktop-update-card.test.tsx — карточка «Обновления (Windows)» в настройках.
+ * Статус приходит из main-процесса (desktopGetUpdateState + desktopOnUpdateStatus);
+ * кнопки вызывают desktopCheckUpdate / desktopInstallUpdate. Вне desktop — null.
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-library/react';
+
+vi.mock('../../core/app-platform', () => ({
+  isDesktopApp: vi.fn(() => true),
+}));
+vi.mock('../../core/desktop-bridge', () => ({
+  getDesktopApi: vi.fn(() => ({ isDesktop: true })),
+  desktopGetUpdateState: vi.fn(async () => null),
+  desktopCheckUpdate: vi.fn(async () => null),
+  desktopInstallUpdate: vi.fn(async () => ({ ok: true })),
+  desktopOnUpdateStatus: vi.fn(() => () => {}),
+}));
+
+import { isDesktopApp } from '../../core/app-platform';
+import * as desktop from '../../core/desktop-bridge';
+import type { DesktopUpdateStatus } from '../../core/desktop-bridge';
+import { DesktopUpdateCard } from '../desktop/DesktopUpdateCard';
+
+const mockedIsDesktop = vi.mocked(isDesktopApp);
+const mockedDesktop = vi.mocked(desktop);
+
+function makeStatus(overrides: Partial<DesktopUpdateStatus> = {}): DesktopUpdateStatus {
+  return {
+    phase: 'idle',
+    currentVersion: '3.0.0',
+    latestVersion: '3.1.0',
+    percent: 0,
+    receivedBytes: 0,
+    totalBytes: 100,
+    error: '',
+    errorCode: '',
+    releaseNotes: '',
+    publishedAt: '',
+    checkedAt: 1_700_000_000_000,
+    readyAt: 0,
+    installerName: 'HealthEngine-Setup-3.1.0.exe',
+    checksumVerified: true,
+    signatureStatus: '',
+    canRestart: false,
+    mandatory: true,
+    ...overrides,
+  };
+}
+
+let emit: (status: DesktopUpdateStatus) => void = () => {};
+let unsubscribe: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  emit = () => {};
+  unsubscribe = vi.fn();
+  Object.defineProperty(navigator, 'language', { value: 'ru-RU', configurable: true });
+  mockedIsDesktop.mockReturnValue(true);
+  mockedDesktop.desktopGetUpdateState.mockResolvedValue(null);
+  mockedDesktop.desktopCheckUpdate.mockResolvedValue(null);
+  mockedDesktop.desktopInstallUpdate.mockResolvedValue({ ok: true });
+  mockedDesktop.desktopOnUpdateStatus.mockImplementation((callback) => {
+    emit = callback as (status: DesktopUpdateStatus) => void;
+    return unsubscribe;
+  });
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('DesktopUpdateCard', () => {
+  it('1. вне desktop → null, мост не вызывается', () => {
+    mockedIsDesktop.mockReturnValue(false);
+    const { container } = render(<DesktopUpdateCard />);
+    expect(container.querySelector('[data-testid="desktop-update-card"]')).toBeNull();
+    expect(mockedDesktop.desktopGetUpdateState).not.toHaveBeenCalled();
+    expect(mockedDesktop.desktopOnUpdateStatus).not.toHaveBeenCalled();
+  });
+
+  it('2. начальный статус up-to-date; «Проверить обновления» вызывает desktopCheckUpdate и обновляет статус', async () => {
+    mockedDesktop.desktopGetUpdateState.mockResolvedValue(
+      makeStatus({ phase: 'up-to-date', currentVersion: '3.0.0', latestVersion: '3.0.0' }),
+    );
+    render(<DesktopUpdateCard />);
+    expect(await screen.findByText('Установлена последняя версия 3.0.0')).not.toBeNull();
+    expect(screen.getByText('Обновления (Windows)')).not.toBeNull();
+    expect(screen.getByText('Автоматическая проверка и загрузка · установка при выходе')).not.toBeNull();
+    expect(screen.getByText('Текущая версия: 3.0.0')).not.toBeNull();
+    expect(screen.getByText(/Обновления обязательны:/)).not.toBeNull();
+    expect(screen.getByTestId('desktop-update-card').getAttribute('data-desktop')).toBe('update-card');
+
+    const check = screen.getByTestId('desktop-update-check');
+    expect(check.getAttribute('aria-label')).toBe('Проверить обновления');
+    expect(check.hasAttribute('disabled')).toBe(false);
+
+    mockedDesktop.desktopCheckUpdate.mockResolvedValue(
+      makeStatus({ phase: 'available', currentVersion: '3.0.0', latestVersion: '3.1.0' }),
+    );
+    fireEvent.click(check);
+    await waitFor(() => expect(mockedDesktop.desktopCheckUpdate).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Доступно обновление 3.1.0')).not.toBeNull();
+    expect(screen.queryByTestId('desktop-update-restart')).toBeNull();
+  });
+
+  it('3. downloading: прогресс 42%, кнопка проверки недоступна, перезапуска нет', async () => {
+    mockedDesktop.desktopGetUpdateState.mockResolvedValue(
+      makeStatus({ phase: 'downloading', latestVersion: '3.1.0', percent: 0.42 }),
+    );
+    render(<DesktopUpdateCard />);
+    expect(await screen.findByText('Скачивание обновления 3.1.0… 42%')).not.toBeNull();
+    const bar = screen.getByRole('progressbar');
+    expect(bar.getAttribute('aria-valuemin')).toBe('0');
+    expect(bar.getAttribute('aria-valuemax')).toBe('100');
+    expect(bar.getAttribute('aria-valuenow')).toBe('42');
+    expect(screen.getByTestId('desktop-update-check').hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByTestId('desktop-update-restart')).toBeNull();
+  });
+
+  it('4. ready: подпись проверена, «Перезапустить и обновить» вызывает desktopInstallUpdate', async () => {
+    mockedDesktop.desktopGetUpdateState.mockResolvedValue(
+      makeStatus({ phase: 'ready', latestVersion: '3.1.0', signatureStatus: 'valid', canRestart: true }),
+    );
+    render(<DesktopUpdateCard />);
+    expect(await screen.findByText('Обновление 3.1.0 готово к установке')).not.toBeNull();
+    expect(screen.getByText('Подпись установщика проверена')).not.toBeNull();
+    const restart = screen.getByTestId('desktop-update-restart');
+    expect(restart.getAttribute('aria-label')).toBe('Перезапустить и обновить');
+    fireEvent.click(restart);
+    await waitFor(() => expect(mockedDesktop.desktopInstallUpdate).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(mockedDesktop.desktopCheckUpdate).not.toHaveBeenCalled();
+  });
+
+  it('5. ready: ошибка запуска установки показывается inline с role=alert', async () => {
+    mockedDesktop.desktopGetUpdateState.mockResolvedValue(
+      makeStatus({ phase: 'ready', latestVersion: '3.1.0', signatureStatus: 'valid', canRestart: true }),
+    );
+    mockedDesktop.desktopInstallUpdate.mockResolvedValue({ ok: false, error: 'установщик не найден' });
+    render(<DesktopUpdateCard />);
+    fireEvent.click(await screen.findByTestId('desktop-update-restart'));
+    expect(await screen.findByText('установщик не найден')).not.toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('установщик не найден');
+  });
+
+  it('6. error: переведённый текст и кнопка «Повторить» (alias проверки)', async () => {
+    mockedDesktop.desktopGetUpdateState.mockResolvedValue(
+      makeStatus({ phase: 'error', latestVersion: '3.1.0', errorCode: 'checksum', error: 'sha256 mismatch' }),
+    );
+    render(<DesktopUpdateCard />);
+    expect(await screen.findByText('Контрольная сумма установщика не совпала — файл удалён.')).not.toBeNull();
+    const retry = screen.getByTestId('desktop-update-check');
+    expect(retry.getAttribute('aria-label')).toBe('Повторить');
+    expect(retry.hasAttribute('disabled')).toBe(false);
+
+    mockedDesktop.desktopCheckUpdate.mockResolvedValue(
+      makeStatus({ phase: 'up-to-date', currentVersion: '3.1.0', latestVersion: '3.1.0' }),
+    );
+    fireEvent.click(retry);
+    await waitFor(() => expect(mockedDesktop.desktopCheckUpdate).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Установлена последняя версия 3.1.0')).not.toBeNull();
+  });
+
+  it('7. подписка обновляет статус и блокирует проверку во время verifying; отписка при unmount', async () => {
+    const view = render(<DesktopUpdateCard />);
+    await waitFor(() => expect(mockedDesktop.desktopGetUpdateState).toHaveBeenCalledTimes(1));
+    expect(mockedDesktop.desktopOnUpdateStatus).toHaveBeenCalledTimes(1);
+
+    act(() => emit(makeStatus({ phase: 'verifying', latestVersion: '3.1.0' })));
+    expect(screen.getByText('Проверка целостности и подписи…')).not.toBeNull();
+    expect(screen.getByTestId('desktop-update-check').hasAttribute('disabled')).toBe(true);
+
+    expect(unsubscribe).not.toHaveBeenCalled();
+    view.unmount();
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+});

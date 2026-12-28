@@ -24,6 +24,7 @@ const {
   ipcMain,
   nativeImage,
   net,
+  powerMonitor,
   powerSaveBlocker,
   protocol,
   screen,
@@ -34,6 +35,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
+const { spawn } = require('node:child_process');
 const { Readable } = require('node:stream');
 const { nextOccurrence } = require('./schedule.cjs');
 const {
@@ -41,6 +43,14 @@ const {
   saveEntries: saveReminderEntries,
   planRestore: planReminderRestore,
 } = require('./reminder-store.cjs');
+const {
+  parseFireReminderArg,
+  isReminderLateDue,
+  shouldIgnoreDuplicateFire,
+  syncReminderTasks,
+  defaultShouldRunTaskScheduler,
+} = require('./reminder-tasks.cjs');
+const updater = require('./updater.cjs');
 const {
   AUTOSTART_FLAG,
   loadSettings: loadDesktopSettingsFile,
@@ -54,7 +64,9 @@ const APP_HOST = 'healthengine.local';
 const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
 const MAX_TIMER_DELAY = 2147483647;
 const MAX_TEXT_BYTES = 512 * 1024 * 1024;
-const MENU_CHECK_UPDATES = 'he:menu-check-updates';
+const UPDATE_AUTO_DELAY_MS = 15000;
+const UPDATE_RETRY_MS = 30 * 60 * 1000;
+const REMINDER_SYNC_DEBOUNCE_MS = 250;
 
 // Отдельная userData-папка для e2e-смоука (не трогает данные пользователя).
 if (process.env.HE_DESKTOP_USER_DATA) {
@@ -149,13 +161,25 @@ const CONTENT_SECURITY_POLICY = [
 
 let mainWindow = null;
 let tray = null;
-let updateDownloadInFlight = false;
 let desktopSettings = null;
 let isQuitting = false;
 let wakeLockBlockerId = null;
 let wakeLockWanted = false;
+let updateStatus = null;
+let updateInstaller = null;
+let updateCheckPromise = null;
+let updateRestorePromise = Promise.resolve();
+let updateAutoTimer = null;
+let updateIntervalTimer = null;
+let updateSpawned = false;
+let pendingReminderFireId = null;
+let reminderSyncTimer = null;
+let reminderSyncRunning = false;
+let reminderSyncDirty = false;
+let remindersRestored = false;
 const startedFromAutostart = process.argv.includes(AUTOSTART_FLAG);
 const isTestProfile = Boolean(process.env.HE_DESKTOP_USER_DATA);
+const fireReminderArg = parseFireReminderArg(process.argv);
 
 /* ------------------------------------------------------------------ */
 /* app:// protocol: отдаём dist/ с MIME, Range и защитой от traversal   */
@@ -379,17 +403,56 @@ function rebuildTrayMenu() {
   const isRu = (app.getLocale() || '').toLowerCase().startsWith('ru');
   const t = (ru, en) => (isRu ? ru : en);
   const settings = getDesktopSettings();
+  const phase = updateStatus ? updateStatus.phase : 'idle';
+  const updVersion = updateStatus && updateStatus.latestVersion ? updateStatus.latestVersion : '';
+  let updateLabel = t('Проверить обновления', 'Check for updates');
+  let updateClick = () => {
+    void runUpdateCheck({ manual: true });
+  };
+  if (phase === 'ready' && updVersion) {
+    updateLabel = t(`Перезапустить и обновить ${updVersion}`, `Restart and update to ${updVersion}`);
+    updateClick = () => {
+      void installUpdateNow({ restart: true }).then((res) => {
+        if (res && res.ok === false) {
+          showNotification(APP_NAME, res.error || t('Не удалось установить обновление', 'Could not install update'));
+        }
+      });
+    };
+  } else if (phase === 'downloading' || phase === 'verifying' || phase === 'installing') {
+    const pct = Math.round((Number(updateStatus.percent) || 0) * 100);
+    updateLabel =
+      phase === 'verifying'
+        ? t(`Проверка обновления ${updVersion}…`, `Verifying update ${updVersion}…`)
+        : phase === 'installing'
+          ? t(`Установка обновления ${updVersion}…`, `Installing update ${updVersion}…`)
+          : t(`Скачивание обновления ${updVersion}… ${pct}%`, `Downloading update ${updVersion}… ${pct}%`);
+    updateClick = undefined;
+  } else if (phase === 'checking') {
+    updateLabel = t('Проверяем обновления…', 'Checking for updates…');
+    updateClick = undefined;
+  }
+  const updateItem = {
+    label: updateLabel,
+    ...(updateClick ? { click: updateClick } : { enabled: false }),
+  };
   const menu = Menu.buildFromTemplate([
     {
       label: t('Открыть Health Engine', 'Open Health Engine'),
       click: focusMainWindow,
     },
+    updateItem,
     {
-      label: t('Проверить обновления', 'Check for updates'),
+      label: t('Заблокировать приложение', 'Lock app'),
       click: () => {
         if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send(MENU_CHECK_UPDATES);
+          mainWindow.webContents.send('he:lock-now');
         }
+      },
+    },
+    {
+      label: t('Открыть папку данных', 'Open data folder'),
+      click: () => {
+        shell.openPath(app.getPath('userData')).catch(() => {});
       },
     },
     { type: 'separator' },
@@ -443,6 +506,508 @@ function updateDesktopSettings(patch) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Автообновления Windows-версии (main-процесс, обязательно)            */
+/* ------------------------------------------------------------------ */
+
+function updatesDir() {
+  return path.join(app.getPath('userData'), 'updates');
+}
+
+function updateStateStorePath() {
+  return path.join(app.getPath('userData'), 'update-state.json');
+}
+
+function updateFeedUrl() {
+  const override = process.env.HE_DESKTOP_UPDATE_FEED;
+  if (override && (isTestProfile || !app.isPackaged)) return override;
+  return updater.DEFAULT_FEED_URL;
+}
+
+function allowLoopbackUpdates() {
+  return isTestProfile || !app.isPackaged;
+}
+
+function updateDryRun() {
+  return isTestProfile && process.env.HE_DESKTOP_UPDATE_DRY_RUN === '1';
+}
+
+function updateFetchImpl(url, init = {}) {
+  const headers = {
+    ...(init && typeof init.headers === 'object' ? init.headers : {}),
+    'User-Agent': `HealthEngine-Desktop/${app.getVersion()}`,
+  };
+  return net.fetch(String(url), { ...init, headers });
+}
+
+function baseUpdateStatus() {
+  return {
+    phase: 'idle',
+    currentVersion: app.getVersion(),
+    latestVersion: '',
+    percent: 0,
+    receivedBytes: 0,
+    totalBytes: 0,
+    error: '',
+    errorCode: '',
+    releaseNotes: '',
+    publishedAt: '',
+    checkedAt: 0,
+    readyAt: 0,
+    installerName: '',
+    checksumVerified: false,
+    signatureStatus: '',
+    canRestart: false,
+    mandatory: true,
+  };
+}
+
+function publicUpdateStatus() {
+  return updater.publicStatus(updateStatus || baseUpdateStatus());
+}
+
+function sendUpdateStatus() {
+  if (!updateStatus) return;
+  try {
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.send('he:update-status', publicUpdateStatus());
+    }
+  } catch {
+    /* окно закрывается */
+  }
+}
+
+function persistUpdateState(extra = {}) {
+  try {
+    updater.writeState(updateStateStorePath(), {
+      version: 1,
+      status: publicUpdateStatus(),
+      installerPath: updateInstaller ? updateInstaller.path : '',
+      sha256: updateInstaller ? updateInstaller.sha256 : '',
+      ...extra,
+    });
+  } catch {
+    /* состояние обновления не критично для работы приложения */
+  }
+}
+
+function setUpdateStatus(patch) {
+  const prev = updateStatus || baseUpdateStatus();
+  updateStatus = { ...prev, currentVersion: app.getVersion(), mandatory: true, ...patch };
+  updateStatus.canRestart = updateStatus.phase === 'ready' && updateStatus.checksumVerified === true;
+  sendUpdateStatus();
+  return updateStatus;
+}
+
+function emitUpdateStatus(patch) {
+  const prevPhase = updateStatus ? updateStatus.phase : '';
+  const next = setUpdateStatus(patch);
+  if (next.phase !== prevPhase || next.phase === 'ready' || next.phase === 'error' || next.phase === 'up-to-date') {
+    rebuildTrayMenu();
+  }
+  return next;
+}
+
+function updateErrorStatus(errorCode, error, latestVersion) {
+  updateInstaller = null;
+  const next = emitUpdateStatus({
+    phase: 'error',
+    errorCode: errorCode || 'unknown',
+    error: cleanText(error, 400),
+    canRestart: false,
+    percent: 0,
+    checkedAt: Date.now(),
+    ...(latestVersion !== undefined ? { latestVersion } : {}),
+  });
+  persistUpdateState();
+  scheduleNextAutoUpdateCheck(UPDATE_RETRY_MS);
+  return next;
+}
+
+async function resolveExpectedSha256(release) {
+  if (release.checksums && release.checksums.url) {
+    const fetched = await updater.fetchChecksum({
+      url: release.checksums.url,
+      fileName: release.installer.name,
+      fetchImpl: updateFetchImpl,
+      allowLoopback: allowLoopbackUpdates(),
+    });
+    if (fetched.ok && fetched.hash) return fetched.hash;
+    if (!fetched.ok) return { error: fetched.error };
+  }
+  if (release.sha256) return release.sha256;
+  return { error: 'В релизе нет контрольной суммы SHA-256 для установщика' };
+}
+
+async function downloadReleaseUpdate(release) {
+  if (!release || !release.installer) {
+    return updateErrorStatus('feed', 'В релизе нет подходящего Windows-установщика', release?.version || '');
+  }
+  emitUpdateStatus({
+    phase: 'downloading',
+    latestVersion: release.version,
+    error: '',
+    errorCode: '',
+    percent: 0,
+    receivedBytes: 0,
+    totalBytes: Number(release.installer.size) || 0,
+    releaseNotes: cleanText(release.notes, 4000),
+    publishedAt: cleanText(release.publishedAt, 64),
+    installerName: release.installer.name,
+    checksumVerified: false,
+    signatureStatus: '',
+    canRestart: false,
+  });
+  if (!updater.isAllowedInstallerUrl(release.installer.url, { allowLoopback: allowLoopbackUpdates() })) {
+    return updateErrorStatus('url', 'Ссылка на установщик обновления отклонена', release.version);
+  }
+  const expected = await resolveExpectedSha256(release);
+  if (typeof expected !== 'string') {
+    return updateErrorStatus(
+      'checksum-missing',
+      (expected && expected.error) || 'Не удалось получить контрольную сумму установщика',
+      release.version,
+    );
+  }
+  const dir = updatesDir();
+  const dest = path.join(dir, release.installer.name);
+  try {
+    await fsp.mkdir(dir, { recursive: true });
+    await updater.cleanupOldInstallers(dir, release.installer.name);
+  } catch {
+    /* уборка старых файлов не должна блокировать загрузку */
+  }
+  const result = await updater.downloadInstaller({
+    url: release.installer.url,
+    destPath: dest,
+    expectedSha256: expected,
+    expectedSize: Number(release.installer.size) || undefined,
+    allowLoopback: allowLoopbackUpdates(),
+    fetchImpl: updateFetchImpl,
+    onProgress: (p) => {
+      if (!updateStatus || updateStatus.phase !== 'downloading') return;
+      setUpdateStatus({
+        percent: Number.isFinite(p?.percent) ? Math.min(1, Math.max(0, p.percent)) : 0,
+        receivedBytes: Number(p?.received) || 0,
+        totalBytes: Number(p?.total) || Number(release.installer.size) || 0,
+      });
+    },
+  });
+  if (!result.ok) {
+    const code =
+      result.errorCode === 'checksum'
+        ? 'checksum'
+        : result.errorCode === 'url' || result.errorCode === 'redirect'
+          ? 'url'
+          : result.errorCode === 'io'
+            ? 'io'
+            : 'download';
+    return updateErrorStatus(code, result.error || 'Не удалось скачать установщик', release.version);
+  }
+  emitUpdateStatus({ phase: 'verifying', percent: 1, checksumVerified: false, signatureStatus: '' });
+  const signature = await updater.verifyAuthenticode(dest);
+  if (signature.status === 'invalid') {
+    try {
+      await fsp.unlink(dest);
+    } catch {
+      /* файл мог быть уже удалён */
+    }
+    return updateErrorStatus(
+      'signature',
+      'Подпись установщика повреждена или недействительна — установка отклонена',
+      release.version,
+    );
+  }
+  updateInstaller = { path: dest, sha256: result.sha256, version: release.version };
+  emitUpdateStatus({
+    phase: 'ready',
+    percent: 1,
+    receivedBytes: result.bytes,
+    totalBytes: result.bytes,
+    checksumVerified: true,
+    signatureStatus: signature.status,
+    readyAt: Date.now(),
+    canRestart: true,
+    error: '',
+    errorCode: '',
+  });
+  persistUpdateState();
+  return updateStatus;
+}
+
+async function runUpdateCheck(options = {}) {
+  const manual = options.manual === true;
+  try {
+    await updateRestorePromise;
+  } catch {
+    /* восстановление состояния не должно блокировать проверку */
+  }
+  if (!updateStatus) updateStatus = baseUpdateStatus();
+  if (['downloading', 'verifying', 'ready', 'installing'].includes(updateStatus.phase)) {
+    if (manual) sendUpdateStatus();
+    return updateStatus;
+  }
+  if (updateCheckPromise) return updateCheckPromise;
+  updateCheckPromise = (async () => {
+    emitUpdateStatus({ phase: 'checking', error: '', errorCode: '' });
+    const feed = await updater.fetchReleaseFeed({
+      feedUrl: updateFeedUrl(),
+      currentVersion: app.getVersion(),
+      fetchImpl: updateFetchImpl,
+      allowLoopback: allowLoopbackUpdates(),
+    });
+    if (!feed.ok) {
+      if (manual) {
+        const ru = (app.getLocale() || '').toLowerCase().startsWith('ru');
+        showNotification(
+          APP_NAME,
+          ru
+            ? 'Не удалось проверить обновления — нет связи с сервером'
+            : 'Could not check for updates — server unreachable',
+        );
+      }
+      return updateErrorStatus(
+        'network',
+        feed.error || 'Нет связи с сервером обновлений',
+        updateStatus ? updateStatus.latestVersion : '',
+      );
+    }
+    const now = Date.now();
+    if (!feed.release) {
+      const next = emitUpdateStatus({
+        phase: 'up-to-date',
+        latestVersion: '',
+        checkedAt: now,
+        error: '',
+        errorCode: '',
+        percent: 0,
+        receivedBytes: 0,
+        totalBytes: 0,
+        installerName: '',
+        checksumVerified: false,
+        signatureStatus: '',
+        canRestart: false,
+      });
+      persistUpdateState();
+      if (manual) {
+        const ru = (app.getLocale() || '').toLowerCase().startsWith('ru');
+        showNotification(
+          APP_NAME,
+          ru ? `Установлена последняя версия ${app.getVersion()}` : `You have the latest version ${app.getVersion()}`,
+        );
+      }
+      return next;
+    }
+    const release = feed.release;
+    emitUpdateStatus({
+      phase: 'available',
+      latestVersion: release.version,
+      checkedAt: now,
+      releaseNotes: cleanText(release.notes, 4000),
+      publishedAt: cleanText(release.publishedAt, 64),
+      installerName: release.installer.name,
+      error: '',
+      errorCode: '',
+      percent: 0,
+      receivedBytes: 0,
+      totalBytes: Number(release.installer.size) || 0,
+      checksumVerified: false,
+      signatureStatus: '',
+      canRestart: false,
+    });
+    void downloadReleaseUpdate(release).catch((error) => {
+      if (!isQuitting) updateErrorStatus('unknown', String(error?.message || error), release.version);
+    });
+    return updateStatus;
+  })();
+  try {
+    return await updateCheckPromise;
+  } finally {
+    updateCheckPromise = null;
+  }
+}
+
+function scheduleNextAutoUpdateCheck(delayMs) {
+  if (updateAutoTimer) clearTimeout(updateAutoTimer);
+  updateAutoTimer = setTimeout(
+    () => {
+      if (!isQuitting) void runUpdateCheck({ manual: false });
+    },
+    Math.max(1000, Number(delayMs) || UPDATE_AUTO_DELAY_MS),
+  );
+  if (typeof updateAutoTimer.unref === 'function') updateAutoTimer.unref();
+}
+
+async function installUpdateNow(options = {}) {
+  const restart = options.restart !== false;
+  if (!updateStatus || updateStatus.phase !== 'ready' || !updateInstaller || updateInstaller.version === '') {
+    return { ok: false, error: 'Обновление ещё не готово к установке' };
+  }
+  try {
+    await fsp.access(updateInstaller.path);
+  } catch {
+    updateInstaller = null;
+    updateErrorStatus('install', 'Скачанный установщик обновления не найден', updateStatus.latestVersion);
+    return { ok: false, error: 'Установщик обновления не найден' };
+  }
+  if (updateDryRun()) {
+    return { ok: true, dryRun: true };
+  }
+  if (updateSpawned) return { ok: true };
+  try {
+    const child = spawn(updateInstaller.path, updater.installerArgs(restart), {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    // Ждём реального spawn: при ENOENT/EACCES (антивирус удалил установщик)
+    // приложение не должно закрываться с фазой 'installing'.
+    const spawned = await new Promise((resolve) => {
+      let settled = false;
+      const done = (value) => {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      };
+      child.once('spawn', () => done(true));
+      child.once('error', () => done(false));
+    });
+    if (!spawned) {
+      updateSpawned = false;
+      const status = updateErrorStatus(
+        'install',
+        'Не удалось запустить установщик обновления',
+        updateStatus.latestVersion,
+      );
+      return { ok: false, error: 'Не удалось запустить установщик обновления', status };
+    }
+    child.on('error', () => {
+      updateSpawned = false;
+    });
+    child.unref();
+    updateSpawned = true;
+    emitUpdateStatus({ phase: 'installing', canRestart: false });
+    persistUpdateState();
+    if (restart) {
+      isQuitting = true;
+      setTimeout(() => {
+        try {
+          app.quit();
+        } catch {
+          /* приложение уже закрывается */
+        }
+      }, 400);
+    }
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: String(error?.message || error) };
+  }
+}
+
+async function restoreUpdateState() {
+  updateStatus = baseUpdateStatus();
+  const saved = updater.readState(updateStateStorePath());
+  const dir = updatesDir();
+  if (!saved || typeof saved !== 'object' || !saved.status || typeof saved.status !== 'object') {
+    await updater.cleanupOldInstallers(dir);
+    if (saved) {
+      try {
+        await fsp.unlink(updateStateStorePath());
+      } catch {
+        /* файла могло не быть */
+      }
+    }
+    return;
+  }
+  const savedStatus = updater.publicStatus(saved.status);
+  const latest = typeof savedStatus.latestVersion === 'string' ? savedStatus.latestVersion : '';
+  const newer = latest && updater.isNewerVersion(latest, app.getVersion());
+  if (!newer) {
+    // Обновление уже установлено (или версия новее) — чистим установщик и состояние.
+    await updater.cleanupOldInstallers(dir);
+    try {
+      await fsp.unlink(updateStateStorePath());
+    } catch {
+      /* файла могло не быть */
+    }
+    return;
+  }
+  const installerPath = typeof saved.installerPath === 'string' ? saved.installerPath : '';
+  const expected = typeof saved.sha256 === 'string' ? saved.sha256 : '';
+  const safeDir = path.resolve(dir) + path.sep;
+  const safePath = installerPath ? path.resolve(installerPath) : '';
+  const readySaved =
+    savedStatus.phase === 'ready' &&
+    safePath.startsWith(safeDir) &&
+    updater.INSTALLER_NAME_RE.test(path.basename(safePath)) &&
+    /^[a-f0-9]{64}$/i.test(expected);
+  if (readySaved) {
+    try {
+      const actual = await updater.sha256File(safePath);
+      if (updater.verifyChecksum(expected, actual)) {
+        updateInstaller = { path: safePath, sha256: actual, version: latest };
+        const signature = await updater.verifyAuthenticode(safePath);
+        updateStatus = {
+          ...baseUpdateStatus(),
+          ...savedStatus,
+          phase: 'ready',
+          currentVersion: app.getVersion(),
+          latestVersion: latest,
+          percent: 1,
+          checksumVerified: true,
+          signatureStatus: signature.status,
+          canRestart: signature.status !== 'invalid',
+          mandatory: true,
+        };
+        if (signature.status === 'invalid') {
+          updateInstaller = null;
+          try {
+            await fsp.unlink(safePath);
+          } catch {
+            /* файл мог быть уже удалён */
+          }
+          updateErrorStatus('signature', 'Подпись установщика повреждена или недействительна', latest);
+        }
+        return;
+      }
+    } catch {
+      /* повреждённый/удалённый файл — чистим */
+    }
+  }
+  await updater.cleanupOldInstallers(dir);
+  try {
+    await fsp.unlink(updateStateStorePath());
+  } catch {
+    /* файла могло не быть */
+  }
+  updateStatus = {
+    ...baseUpdateStatus(),
+    checkedAt: Number(savedStatus.checkedAt) || 0,
+  };
+}
+
+function setupUpdateChecks() {
+  powerMonitor.on('resume', () => {
+    scheduleNextAutoUpdateCheck(5000);
+  });
+  const notifySystemLock = () => {
+    try {
+      if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+        mainWindow.webContents.send('he:system-lock');
+      }
+    } catch {
+      /* ignore */
+    }
+  };
+  powerMonitor.on('lock-screen', notifySystemLock);
+  powerMonitor.on('suspend', notifySystemLock);
+  scheduleNextAutoUpdateCheck(isTestProfile ? 1500 : UPDATE_AUTO_DELAY_MS);
+  updateIntervalTimer = setInterval(() => {
+    if (!isQuitting) void runUpdateCheck({ manual: false });
+  }, updater.UPDATE_CHECK_INTERVAL_MS);
+  if (typeof updateIntervalTimer.unref === 'function') updateIntervalTimer.unref();
+}
+
+/* ------------------------------------------------------------------ */
 /* Wake Lock: экран не гаснет во время активной тренировки            */
 /* ------------------------------------------------------------------ */
 
@@ -491,6 +1056,7 @@ function resetWakeLockState() {
 /* ------------------------------------------------------------------ */
 
 const scheduledNotifications = new Map();
+const liveNotifications = new Set();
 
 function showNotification(title, body) {
   const safeTitle = cleanText(title, 200) || APP_NAME;
@@ -503,7 +1069,11 @@ function showNotification(title, body) {
       body: safeBody,
       ...(icon ? { icon } : {}),
     });
+    liveNotifications.add(notification);
+    const release = () => liveNotifications.delete(notification);
     notification.on('click', focusMainWindow);
+    notification.on('close', release);
+    notification.on('failed', release);
     notification.show();
     return true;
   } catch {
@@ -518,7 +1088,7 @@ function clearScheduled(id) {
   scheduledNotifications.delete(id);
 }
 
-function persistReminders() {
+function collectReminderEntries() {
   const entries = [];
   for (const [id, entry] of scheduledNotifications) {
     if (entry.kind === 'once') {
@@ -529,6 +1099,7 @@ function persistReminders() {
         body: entry.body,
         atMs: entry.atMs,
         createdAt: entry.createdAt,
+        ...(Number.isFinite(entry.lastFiredAt) ? { lastFiredAt: entry.lastFiredAt } : {}),
       });
     } else if (entry.kind === 'recurring') {
       entries.push({
@@ -538,10 +1109,65 @@ function persistReminders() {
         body: entry.body,
         ...entry.spec,
         createdAt: entry.createdAt,
+        ...(Number.isFinite(entry.lastFiredAt) ? { lastFiredAt: entry.lastFiredAt } : {}),
       });
     }
   }
+  return entries;
+}
+
+/**
+ * Фоновые напоминания при полностью закрытом приложении: задачи Планировщика
+ * Windows запускают `<exe> --fire-reminder <id>` (папка \HealthEngine\).
+ * В тестовом профиле реестр/Планировщик не трогаем без явного opt-in.
+ */
+function reminderTaskSchedulerEnabled() {
+  return (
+    app.isPackaged &&
+    defaultShouldRunTaskScheduler({
+      isTestProfile,
+      env: process.env,
+    })
+  );
+}
+
+async function flushReminderTaskSync() {
+  if (!remindersRestored || !reminderTaskSchedulerEnabled()) return;
+  if (reminderSyncRunning) {
+    reminderSyncDirty = true;
+    return;
+  }
+  reminderSyncRunning = true;
+  try {
+    do {
+      reminderSyncDirty = false;
+      await syncReminderTasks({
+        entries: collectReminderEntries(),
+        exePath: process.execPath,
+        skip: false,
+      });
+    } while (reminderSyncDirty && !isQuitting && reminderTaskSchedulerEnabled());
+  } finally {
+    reminderSyncRunning = false;
+    if (reminderSyncDirty && !isQuitting) scheduleReminderTaskSync();
+  }
+}
+
+function scheduleReminderTaskSync() {
+  if (!remindersRestored) return;
+  if (!reminderTaskSchedulerEnabled()) return;
+  if (reminderSyncTimer) clearTimeout(reminderSyncTimer);
+  reminderSyncTimer = setTimeout(() => {
+    reminderSyncTimer = null;
+    if (isQuitting) return;
+    void flushReminderTaskSync();
+  }, REMINDER_SYNC_DEBOUNCE_MS);
+}
+
+function persistReminders(options = {}) {
+  const entries = collectReminderEntries();
   saveReminderEntries(remindersStorePath(), entries);
+  if (options.syncTasks !== false) scheduleReminderTaskSync();
 }
 
 function armAt(id, atMs, onFire) {
@@ -566,8 +1192,13 @@ function armRecurring(id, atMs) {
   armAt(id, atMs, () => {
     const live = scheduledNotifications.get(id);
     if (!live || live.kind !== 'recurring') return;
-    showNotification(live.title, live.body);
-    const next = nextOccurrence(Date.now(), live.spec);
+    const now = Date.now();
+    if (!shouldIgnoreDuplicateFire(live, now)) {
+      live.lastFiredAt = now;
+      showNotification(live.title, live.body);
+      persistReminders();
+    }
+    const next = nextOccurrence(now, live.spec);
     if (next) armRecurring(id, next);
   });
 }
@@ -625,51 +1256,111 @@ function scheduleRecurring(id, spec) {
   return true;
 }
 
+function reminderDueShape(id, entry) {
+  if (!entry) return null;
+  if (entry.kind === 'once') return { id, kind: 'once', atMs: entry.atMs, lastFiredAt: entry.lastFiredAt };
+  return {
+    id,
+    kind: 'recurring',
+    repeat: entry.spec.repeat,
+    hour: entry.spec.hour,
+    minute: entry.spec.minute,
+    weekday: entry.spec.weekday,
+    lastFiredAt: entry.lastFiredAt,
+  };
+}
+
+/** Второй экземпляр получил `--fire-reminder <id>` от Планировщика Windows. */
+function handleSecondInstanceReminder(id) {
+  if (!Number.isInteger(id) || id < 0) return false;
+  const live = scheduledNotifications.get(id);
+  if (!live) return false;
+  const now = Date.now();
+  const shape = reminderDueShape(id, live);
+  if (!shape || !isReminderLateDue(shape, now)) return false;
+  if (live.kind === 'once') {
+    clearScheduled(id);
+  } else {
+    live.lastFiredAt = now;
+  }
+  showNotification(live.title, live.body);
+  persistReminders();
+  return true;
+}
+
+/** Первый экземпляр, запущенный Планировщиком без окна: `<exe> --fire-reminder <id>`. */
+function handleHeadlessReminderFire(id) {
+  if (!Number.isInteger(id) || id < 0) return false;
+  const now = Date.now();
+  const entries = loadReminderEntries(remindersStorePath());
+  const index = entries.findIndex((entry) => entry.id === id);
+  if (index < 0) return false;
+  const entry = entries[index];
+  if (!isReminderLateDue(entry, now)) return false;
+  if (entry.kind === 'once') {
+    entries.splice(index, 1);
+  } else {
+    entries[index] = { ...entry, lastFiredAt: now };
+  }
+  saveReminderEntries(remindersStorePath(), entries);
+  showNotification(entry.title, entry.body);
+  return true;
+}
+
 function restorePersistedReminders() {
   const entries = loadReminderEntries(remindersStorePath());
-  if (!entries.length) return;
-  const plan = planReminderRestore(entries, Date.now(), nextOccurrence);
-  for (const item of plan.recurring) {
-    if (!Number.isInteger(item.id) || item.id < 0) continue;
-    const title = cleanText(item.title, 200) || APP_NAME;
-    const body = cleanText(item.body, 1000);
-    const baseSpec = {
-      repeat: item.repeat,
-      hour: item.hour,
-      minute: item.minute,
-      weekday: item.weekday,
-    };
-    scheduledNotifications.set(item.id, {
-      timer: null,
-      kind: 'recurring',
-      title,
-      body,
-      spec: baseSpec,
-      createdAt: Number.isFinite(item.createdAt) ? item.createdAt : Date.now(),
-    });
-    armRecurring(item.id, item.nextAt);
+  if (entries.length) {
+    const plan = planReminderRestore(entries, Date.now(), nextOccurrence);
+    for (const item of plan.recurring) {
+      if (!Number.isInteger(item.id) || item.id < 0) continue;
+      const title = cleanText(item.title, 200) || APP_NAME;
+      const body = cleanText(item.body, 1000);
+      const baseSpec = {
+        repeat: item.repeat,
+        hour: item.hour,
+        minute: item.minute,
+        weekday: item.weekday,
+      };
+      scheduledNotifications.set(item.id, {
+        timer: null,
+        kind: 'recurring',
+        title,
+        body,
+        spec: baseSpec,
+        createdAt: Number.isFinite(item.createdAt) ? item.createdAt : Date.now(),
+        ...(Number.isFinite(item.lastFiredAt) ? { lastFiredAt: item.lastFiredAt } : {}),
+      });
+      armRecurring(item.id, item.nextAt);
+    }
+    for (const item of plan.once) {
+      if (!Number.isInteger(item.id) || item.id < 0) continue;
+      const title = cleanText(item.title, 200) || APP_NAME;
+      const body = cleanText(item.body, 1000);
+      scheduledNotifications.set(item.id, {
+        timer: null,
+        kind: 'once',
+        title,
+        body,
+        atMs: item.fireAt,
+        createdAt: Number.isFinite(item.createdAt) ? item.createdAt : Date.now(),
+        ...(Number.isFinite(item.lastFiredAt) ? { lastFiredAt: item.lastFiredAt } : {}),
+      });
+      armAt(item.id, item.fireAt, () => {
+        const live = scheduledNotifications.get(item.id);
+        if (live && live.kind === 'once') scheduledNotifications.delete(item.id);
+        showNotification(title, body);
+        persistReminders();
+      });
+    }
   }
-  for (const item of plan.once) {
-    if (!Number.isInteger(item.id) || item.id < 0) continue;
-    const title = cleanText(item.title, 200) || APP_NAME;
-    const body = cleanText(item.body, 1000);
-    scheduledNotifications.set(item.id, {
-      timer: null,
-      kind: 'once',
-      title,
-      body,
-      atMs: item.fireAt,
-      createdAt: Number.isFinite(item.createdAt) ? item.createdAt : Date.now(),
-    });
-    armAt(item.id, item.fireAt, () => {
-      const live = scheduledNotifications.get(item.id);
-      if (live && live.kind === 'once') scheduledNotifications.delete(item.id);
-      showNotification(title, body);
-      persistReminders();
-    });
-  }
-  // Убираем с диска истёкшие/битые записи, оставляя актуальные.
+  remindersRestored = true;
+  // Убираем с диска истёкшие/битые записи, оставляя актуальные; синхронизируем задачи.
   persistReminders();
+  if (pendingReminderFireId !== null) {
+    const id = pendingReminderFireId;
+    pendingReminderFireId = null;
+    handleSecondInstanceReminder(id);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -855,118 +1546,27 @@ function registerIpc() {
     }
   });
 
-  ipcMain.handle('he:download-update', async (event, payload) => {
-    const url = typeof payload?.url === 'string' ? payload.url.trim() : '';
-    if (!isAllowedUpdateUrl(url)) {
-      return { ok: false, error: 'Разрешены только установщики Health Engine из GitHub Releases' };
-    }
-    if (!app.isPackaged) {
-      try {
-        await shell.openExternal(url);
-        return { ok: true, external: true };
-      } catch (error) {
-        return { ok: false, error: String(error?.message || error) };
-      }
-    }
-    if (updateDownloadInFlight) return { ok: false, error: 'Загрузка обновления уже идёт' };
-    updateDownloadInFlight = true;
+  ipcMain.handle('he:get-update-state', () => publicUpdateStatus());
+  ipcMain.handle('he:check-update', async () => {
     try {
-      const response = await net.fetch(url, { redirect: 'follow' });
-      if (!response.ok || !response.body) {
-        return { ok: false, error: `Сервер обновлений ответил HTTP ${response.status}` };
-      }
-      try {
-        const finalUrl = new URL(response.url || url);
-        if (finalUrl.protocol !== 'https:' || !isAllowedReleaseAssetHost(finalUrl.hostname)) {
-          return { ok: false, error: 'Редирект обновления на недоверенный хост отклонён' };
-        }
-      } catch {
-        return { ok: false, error: 'Некорректный адрес обновления' };
-      }
-      const total = Number(response.headers.get('content-length') || 0);
-      let rawName = 'HealthEngine-Setup.exe';
-      try {
-        rawName = decodeURIComponent(new URL(url).pathname.split('/').pop() || rawName);
-      } catch {
-        /* ignore */
-      }
-      const safeName = safeFileName(rawName, 'HealthEngine-Setup.exe');
-      const fileName = /\.exe$/i.test(safeName) ? safeName : `${safeName}.exe`;
-      const dir = path.join(app.getPath('temp'), 'HealthEngine-Update');
-      await fsp.mkdir(dir, { recursive: true });
-      const dest = path.join(dir, fileName);
-      const out = fs.createWriteStream(dest);
-      let writeError = null;
-      out.on('error', (error) => {
-        writeError = error;
-      });
-      const reader = response.body.getReader();
-      let received = 0;
-      let lastSentAt = 0;
-      const sender = event.sender;
-      const sendProgress = (force = false) => {
-        const now = Date.now();
-        if (!force && now - lastSentAt < 200) return;
-        lastSentAt = now;
-        try {
-          if (!sender.isDestroyed()) {
-            sender.send('he:update-progress', {
-              received,
-              total,
-              percent: total > 0 ? Math.min(1, received / total) : 0,
-            });
-          }
-        } catch {
-          /* окно закрылось */
-        }
-      };
-      try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          const chunk = Buffer.from(value);
-          received += chunk.length;
-          if (writeError) throw writeError;
-          if (!out.write(chunk)) {
-            await new Promise((resolve, reject) => {
-              out.once('drain', resolve);
-              out.once('error', reject);
-            });
-          }
-          sendProgress();
-        }
-        if (writeError) throw writeError;
-        await new Promise((resolve, reject) => {
-          out.end((error) => (error ? reject(error) : resolve()));
-        });
-      } catch (error) {
-        try {
-          out.destroy();
-        } catch {
-          /* ignore */
-        }
-        return { ok: false, error: String(error?.message || error) };
-      }
-      sendProgress(true);
-      const stat = await fsp.stat(dest);
-      if (!stat.size) return { ok: false, error: 'Скачанный установщик пуст' };
-      const openError = await shell.openPath(dest);
-      if (openError) return { ok: false, error: openError };
-      // Установщик должен заменить файлы приложения — закрываемся после его запуска.
-      setTimeout(() => {
-        isQuitting = true;
-        try {
-          if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
-        } catch {
-          /* ignore */
-        }
-        app.quit();
-      }, 1500);
-      return { ok: true, path: dest };
+      return await runUpdateCheck({ manual: true });
+    } catch (error) {
+      return updateErrorStatus('unknown', String(error?.message || error), updateStatus?.latestVersion || '');
+    }
+  });
+  ipcMain.handle('he:install-update', async () => {
+    try {
+      return await installUpdateNow({ restart: true });
     } catch (error) {
       return { ok: false, error: String(error?.message || error) };
-    } finally {
-      updateDownloadInFlight = false;
+    }
+  });
+  ipcMain.handle('he:get-idle-seconds', () => {
+    try {
+      const value = powerMonitor.getSystemIdleTime();
+      return Number.isFinite(value) && value >= 0 ? value : 0;
+    } catch {
+      return 0;
     }
   });
 }
@@ -986,6 +1586,14 @@ function buildMenu() {
           label: t('Открыть папку данных', 'Open data folder'),
           click: () => {
             shell.openPath(app.getPath('userData')).catch(() => {});
+          },
+        },
+        {
+          label: t('Заблокировать приложение', 'Lock app'),
+          click: () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('he:lock-now');
+            }
           },
         },
         { type: 'separator' },
@@ -1037,9 +1645,7 @@ function buildMenu() {
         {
           label: t('Проверить обновления', 'Check for updates'),
           click: () => {
-            if (mainWindow && !mainWindow.isDestroyed()) {
-              mainWindow.webContents.send(MENU_CHECK_UPDATES);
-            }
+            void runUpdateCheck({ manual: true });
           },
         },
         { type: 'separator' },
@@ -1124,33 +1730,33 @@ function openExternalSafe(url) {
   return true;
 }
 
-/** Ссылка на обновление — только установщик Health Engine из GitHub Releases. */
-function isAllowedUpdateUrl(raw) {
+/** Точная проверка origin приложения (не путать с app://healthengine.local.evil). */
+function isAppOriginUrl(raw) {
   try {
-    const url = new URL(raw);
-    if (url.protocol !== 'https:' || url.hostname !== 'github.com') return false;
-    if (!url.pathname.startsWith('/thodstein/BodyBuildHealth/releases/download/')) return false;
-    const base = path.posix.basename(url.pathname);
-    return /^HealthEngine-Setup-[A-Za-z0-9._-]+\.exe$/i.test(base);
+    const url = new URL(String(raw || ''));
+    return url.protocol === `${APP_SCHEME}:` && url.host === APP_HOST;
   } catch {
     return false;
   }
 }
 
-function isAllowedReleaseAssetHost(hostname) {
-  return (
-    hostname === 'github.com' ||
-    hostname === 'objects.githubusercontent.com' ||
-    hostname.endsWith('.githubusercontent.com')
-  );
-}
-
 function configureSession() {
   const allowedPermissions = new Set(['notifications', 'media', 'fullscreen', 'clipboard-read']);
-  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-    callback(allowedPermissions.has(permission));
+  const permissionAllowed = (webContents, permission) => {
+    if (!allowedPermissions.has(permission)) return false;
+    try {
+      const url = typeof webContents?.getURL === 'function' ? webContents.getURL() : '';
+      return typeof url === 'string' && isAppOriginUrl(url);
+    } catch {
+      return false;
+    }
+  };
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+    callback(permissionAllowed(webContents, permission));
   });
-  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => allowedPermissions.has(permission));
+  session.defaultSession.setPermissionCheckHandler((webContents, permission) =>
+    permissionAllowed(webContents, permission),
+  );
   // <a download> (веб-экспорт) в Electron должен предлагать «Сохранить как».
   session.defaultSession.on('will-download', (_event, item) => {
     try {
@@ -1242,7 +1848,7 @@ function createWindow() {
   });
   wc.setWindowOpenHandler(({ url }) => {
     const target = String(url || '');
-    if (target === '' || target === 'about:blank' || target.startsWith(`${APP_ORIGIN}/`) || target === APP_ORIGIN) {
+    if (target === '' || target === 'about:blank' || isAppOriginUrl(target)) {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: {
@@ -1263,7 +1869,7 @@ function createWindow() {
     return { action: 'deny' };
   });
   wc.on('will-navigate', (event, url) => {
-    if (typeof url !== 'string' || !url.startsWith(APP_ORIGIN)) {
+    if (typeof url !== 'string' || !isAppOriginUrl(url)) {
       event.preventDefault();
       openExternalSafe(url);
     }
@@ -1275,26 +1881,85 @@ function createWindow() {
   });
 }
 
-// Один экземпляр приложения: второй запуск фокусирует уже открытое окно.
+// Один экземпляр приложения: второй запуск фокусирует уже открытое окно
+// (или, если это запуск Планировщиком `--fire-reminder <id>`, показывает напоминание).
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.on('second-instance', focusMainWindow);
+  app.on('second-instance', (_event, commandLine) => {
+    const reminderId = parseFireReminderArg(commandLine);
+    if (reminderId !== null) {
+      if (remindersRestored) handleSecondInstanceReminder(reminderId);
+      else pendingReminderFireId = reminderId;
+      return;
+    }
+    focusMainWindow();
+  });
   app.on('before-quit', () => {
     isQuitting = true;
+    if (updateSpawned) return;
+    if (updateInstaller && updateStatus && updateStatus.phase === 'ready' && !updateDryRun()) {
+      try {
+        const child = spawn(updateInstaller.path, updater.installerArgs(false), {
+          detached: true,
+          stdio: 'ignore',
+          windowsHide: true,
+        });
+        child.on('error', () => {});
+        child.unref();
+        updateSpawned = true;
+      } catch {
+        /* установка при выходе не должна мешать закрытию приложения */
+      }
+    }
   });
 
   app.whenReady().then(async () => {
+    if (fireReminderArg !== null) {
+      // Запуск из Планировщика Windows при полностью закрытом приложении:
+      // показываем уведомление без окна, обновляем задания (снятая разовая запись
+      // не должна остаться в Планировщике), даём Windows показать тост и выходим.
+      const fired = handleHeadlessReminderFire(fireReminderArg);
+      const finish = () => {
+        isQuitting = true;
+        app.quit();
+      };
+      if (fired && reminderTaskSchedulerEnabled()) {
+        const startedAt = Date.now();
+        void syncReminderTasks({
+          entries: loadReminderEntries(remindersStorePath()),
+          exePath: process.execPath,
+          skip: false,
+        }).finally(() => {
+          setTimeout(finish, Math.max(0, 1800 - (Date.now() - startedAt)));
+        });
+      } else {
+        setTimeout(finish, 1800);
+      }
+      return;
+    }
     protocol.handle(APP_SCHEME, serveAppProtocol);
     configureSession();
     registerIpc();
+    updateStatus = baseUpdateStatus();
     buildMenu();
     desktopSettings = loadDesktopSettingsFile(desktopSettingsPath());
     applyLoginItemSettings(desktopSettings);
     createTray();
     createWindow();
     restorePersistedReminders();
+    // Восстановление проверенного установщика (SHA-256 + Authenticode) может
+    // занимать секунды на большом файле — окно и трей уже созданы, запуск не ждём.
+    updateRestorePromise = restoreUpdateState()
+      .then(() => {
+        sendUpdateStatus();
+        rebuildTrayMenu();
+      })
+      .catch(() => {
+        /* состояние обновления останется idle — следующая проверка повторит */
+      });
+    setupUpdateChecks();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

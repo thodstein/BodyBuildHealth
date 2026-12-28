@@ -1,7 +1,8 @@
 /**
  * desktop-lock.test.ts — Windows-замок приложения: PBKDF2-SHA256 без открытого
- * PIN, политика 4–8 цифр, пауза после 5 неверных попыток, снятие замка и
- * честный Windows Hello (флаг сохраняется только после успешного WebAuthn).
+ * PIN, политика 4–8 цифр, пауза после 5 неверных попыток, снятие замка,
+ * честный Windows Hello (флаг сохраняется только после успешного WebAuthn)
+ * и автоблокировка по бездействию (0/5/15/30/60 минут, legacy → 15).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,17 +15,22 @@ const bridgeMocks = vi.hoisted(() => ({
 vi.mock('../native-bridge', () => bridgeMocks);
 
 import {
+  DESKTOP_AUTO_LOCK_DEFAULT,
+  DESKTOP_AUTO_LOCK_OPTIONS,
   DESKTOP_LOCK_KEY,
   DESKTOP_PIN_ALGO,
   DESKTOP_PIN_COOLDOWN_MS,
   DESKTOP_PIN_ITERATIONS,
   DESKTOP_PIN_MAX_ATTEMPTS,
+  desktopAutoLockThresholdMs,
   disableDesktopLock,
+  isDesktopAutoLockDue,
   isDesktopLockEnabled,
   loadDesktopLock,
   parseDesktopLock,
   resetDesktopPinThrottle,
   saveDesktopLock,
+  setDesktopAutoLock,
   setDesktopHello,
   setDesktopPin,
   verifyDesktopPin,
@@ -54,7 +60,14 @@ afterEach(() => {
 
 describe('desktop-lock: fail-safe и формат хранилища', () => {
   it('пустое/битое хранилище и чужая версия → выключенный замок без исключений', () => {
-    expect(loadDesktopLock()).toEqual({ version: 1, enabled: false, pin: null, hello: false, updatedAt: '' });
+    expect(loadDesktopLock()).toEqual({
+      version: 1,
+      enabled: false,
+      pin: null,
+      hello: false,
+      autoLockMinutes: 15,
+      updatedAt: '',
+    });
     expect(isDesktopLockEnabled()).toBe(false);
 
     localStorage.setItem(DESKTOP_LOCK_KEY, '{не json');
@@ -62,7 +75,14 @@ describe('desktop-lock: fail-safe и формат хранилища', () => {
     expect(isDesktopLockEnabled()).toBe(false);
 
     localStorage.setItem(DESKTOP_LOCK_KEY, JSON.stringify({ version: 2, enabled: true, pin: null }));
-    expect(loadDesktopLock()).toEqual({ version: 1, enabled: false, pin: null, hello: false, updatedAt: '' });
+    expect(loadDesktopLock()).toEqual({
+      version: 1,
+      enabled: false,
+      pin: null,
+      hello: false,
+      autoLockMinutes: 15,
+      updatedAt: '',
+    });
 
     // enabled:true без валидного PIN — не доверяем.
     localStorage.setItem(
@@ -94,6 +114,7 @@ describe('desktop-lock: fail-safe и формат хранилища', () => {
       enabled: true,
       pin: { salt: 'aabb', hash: 'ccdd', iterations: 100000, algo: 'PBKDF2-SHA256' },
       hello: true,
+      autoLockMinutes: 15,
       updatedAt: '2026-12-28T10:00:00.000Z',
     });
   });
@@ -198,6 +219,7 @@ describe('desktop-lock: PIN', () => {
       enabled: false,
       pin: null,
       hello: false,
+      autoLockMinutes: 15,
       updatedAt: '2026-12-28T13:00:00.000Z',
     });
     expect(isDesktopLockEnabled()).toBe(false);
@@ -303,5 +325,131 @@ describe('desktop-lock: Windows Hello (необязательный фактор
     expect(off.ok).toBe(true);
     expect(loadDesktopLock().hello).toBe(false);
     expect(bridgeMocks.disableBiometrics).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('desktop-lock: автоблокировка по бездействию', () => {
+  it('legacy-запись без autoLockMinutes читается как 15 минут', () => {
+    expect(DESKTOP_AUTO_LOCK_DEFAULT).toBe(15);
+    expect(DESKTOP_AUTO_LOCK_OPTIONS).toEqual([0, 5, 15, 30, 60]);
+    const legacy = JSON.stringify({
+      version: 1,
+      enabled: true,
+      pin: { salt: 'aabb', hash: 'ccdd', iterations: 100000, algo: 'PBKDF2-SHA256' },
+      hello: false,
+      updatedAt: '2026-12-28T10:00:00.000Z',
+    });
+    const parsed = parseDesktopLock(legacy);
+    expect(parsed.autoLockMinutes).toBe(15);
+    expect(parsed.enabled).toBe(true);
+  });
+
+  it('невалидные 7/999/строка → 15, допустимые 0/5/15/30/60 сохраняются', () => {
+    const base = {
+      version: 1,
+      enabled: true,
+      pin: { salt: 'aabb', hash: 'ccdd', iterations: 100000, algo: 'PBKDF2-SHA256' },
+      hello: false,
+      updatedAt: '2026-12-28T10:00:00.000Z',
+    };
+    for (const bad of [7, 999, -5, '30', null]) {
+      expect(parseDesktopLock(JSON.stringify({ ...base, autoLockMinutes: bad })).autoLockMinutes).toBe(15);
+    }
+    for (const ok of [0, 5, 15, 30, 60] as const) {
+      expect(parseDesktopLock(JSON.stringify({ ...base, autoLockMinutes: ok })).autoLockMinutes).toBe(ok);
+    }
+  });
+
+  it('setDesktopAutoLock отклоняет недопустимые значения и выключенный замок', async () => {
+    const disabled = setDesktopAutoLock(30);
+    expect(disabled.ok).toBe(false);
+    expect(disabled.settings.autoLockMinutes).toBe(15);
+    expect(localStorage.getItem(DESKTOP_LOCK_KEY)).toBeNull();
+
+    await setDesktopPin('1234');
+    for (const bad of [7, 999, -5, Number.NaN]) {
+      const res = setDesktopAutoLock(bad);
+      expect(res.ok).toBe(false);
+      expect(res.settings.autoLockMinutes).toBe(15);
+    }
+    expect(loadDesktopLock().autoLockMinutes).toBe(15);
+  });
+
+  it('setDesktopAutoLock сохраняет выбор при включённом замке и пишет в хранилище', async () => {
+    await setDesktopPin('1234');
+    const res = setDesktopAutoLock(30, { now: '2026-12-28T14:00:00.000Z' });
+    expect(res.ok).toBe(true);
+    expect(res.settings.autoLockMinutes).toBe(30);
+    expect(res.settings.updatedAt).toBe('2026-12-28T14:00:00.000Z');
+    expect(loadDesktopLock().autoLockMinutes).toBe(30);
+    expect(JSON.parse(localStorage.getItem(DESKTOP_LOCK_KEY) || '{}').autoLockMinutes).toBe(30);
+
+    const off = setDesktopAutoLock(0);
+    expect(off.ok).toBe(true);
+    expect(off.settings.autoLockMinutes).toBe(0);
+    expect(loadDesktopLock().autoLockMinutes).toBe(0);
+  });
+
+  it('setDesktopPin сохраняет выбранную автоблокировку, а disable сбрасывает её на 15', async () => {
+    await setDesktopPin('1234');
+    expect(setDesktopAutoLock(60).ok).toBe(true);
+
+    const changed = await setDesktopPin('5678');
+    expect(changed.ok).toBe(true);
+    expect(changed.settings.autoLockMinutes).toBe(60);
+    expect(loadDesktopLock().autoLockMinutes).toBe(60);
+
+    const helloOn = await setDesktopHello(true);
+    expect(helloOn.ok).toBe(true);
+    expect(helloOn.settings.autoLockMinutes).toBe(60);
+    expect(loadDesktopLock().hello).toBe(true);
+    expect(loadDesktopLock().autoLockMinutes).toBe(60);
+
+    const disabled = disableDesktopLock();
+    expect(disabled.ok).toBe(true);
+    expect(disabled.settings.autoLockMinutes).toBe(15);
+    expect(loadDesktopLock().autoLockMinutes).toBe(15);
+
+    const reenabled = await setDesktopPin('2468');
+    expect(reenabled.ok).toBe(true);
+    expect(reenabled.settings.autoLockMinutes).toBe(15);
+  });
+
+  it('setDesktopAutoLock при ошибке записи/без хранилища не меняет настройку', async () => {
+    await setDesktopPin('1234');
+    expect(setDesktopAutoLock(30).ok).toBe(true);
+    const broken = {
+      getItem: (key: string) => localStorage.getItem(key),
+      setItem: () => {
+        throw new Error('quota');
+      },
+    };
+    const failed = setDesktopAutoLock(60, { storage: broken });
+    expect(failed.ok).toBe(false);
+    expect(failed.settings.autoLockMinutes).toBe(30);
+    expect(loadDesktopLock().autoLockMinutes).toBe(30);
+    expect(setDesktopAutoLock(60, { storage: null }).ok).toBe(false);
+  });
+
+  it('desktopAutoLockThresholdMs: 0 выключена, 15 → 900000, null/невалид → 0', () => {
+    expect(desktopAutoLockThresholdMs({ autoLockMinutes: 0 })).toBe(0);
+    expect(desktopAutoLockThresholdMs({ autoLockMinutes: 5 })).toBe(5 * 60_000);
+    expect(desktopAutoLockThresholdMs({ autoLockMinutes: 15 })).toBe(15 * 60_000);
+    expect(desktopAutoLockThresholdMs({ autoLockMinutes: 60 })).toBe(60 * 60_000);
+    expect(desktopAutoLockThresholdMs(null)).toBe(0);
+    expect(desktopAutoLockThresholdMs(undefined)).toBe(0);
+    expect(desktopAutoLockThresholdMs({ autoLockMinutes: 7 as never })).toBe(0);
+  });
+
+  it('isDesktopAutoLockDue: выключена/ниже порога → false, на пороге и выше → true', () => {
+    expect(isDesktopAutoLockDue({ autoLockMinutes: 0 }, 999_999)).toBe(false);
+    expect(isDesktopAutoLockDue(null, 999_999)).toBe(false);
+    expect(isDesktopAutoLockDue(undefined, 999_999)).toBe(false);
+    expect(isDesktopAutoLockDue({ autoLockMinutes: 15 }, 899)).toBe(false);
+    expect(isDesktopAutoLockDue({ autoLockMinutes: 15 }, 900)).toBe(true);
+    expect(isDesktopAutoLockDue({ autoLockMinutes: 15 }, 901)).toBe(true);
+    expect(isDesktopAutoLockDue({ autoLockMinutes: 15 }, -1)).toBe(false);
+    expect(isDesktopAutoLockDue({ autoLockMinutes: 15 }, Number.NaN)).toBe(false);
+    expect(isDesktopAutoLockDue({ autoLockMinutes: 5 }, Number.POSITIVE_INFINITY)).toBe(false);
   });
 });

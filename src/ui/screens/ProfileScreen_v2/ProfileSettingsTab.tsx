@@ -19,6 +19,7 @@ import { NativeIcon } from '../../native/NativeIcons';
 import { isDesktopApp, isNativeApp } from '../../../core/app-platform';
 import { DesktopWindowsCard } from '../../desktop/DesktopWindowsCard';
 import { DesktopSecurityCard } from '../../desktop/DesktopSecurityCard';
+import { DesktopUpdateCard } from '../../desktop/DesktopUpdateCard';
 import { ruCount, RU_ENTRIES, RU_SETTINGS } from '../../../engines/ru-plural';
 import { WidgetsSetupCard } from '../../../ui/native/WidgetsSetupCard';
 import { localIsoDate } from '../../../core/local-date';
@@ -1545,8 +1546,8 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
           title={pick(locale, '4.4 Windows · система', '4.4 Windows · system')}
           subtitle={pick(
             locale,
-            'Трей и автозапуск, блокировка входа (PIN / Windows Hello)',
-            'Tray and autostart, app lock (PIN / Windows Hello)',
+            'Трей и автозапуск, автообновления, блокировка входа (PIN / Windows Hello)',
+            'Tray and autostart, auto-updates, app lock (PIN / Windows Hello)',
           )}
           icon={<NativeIcon name="shield" size={20} />}
           color={colors.primary}
@@ -1555,6 +1556,7 @@ const ProfileSettingsTabInner: React.FC<ProfileSettingsTabProps> = ({ initialSec
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <DesktopWindowsCard />
+            <DesktopUpdateCard />
             <DesktopSecurityCard />
           </div>
         </AccordionSection>

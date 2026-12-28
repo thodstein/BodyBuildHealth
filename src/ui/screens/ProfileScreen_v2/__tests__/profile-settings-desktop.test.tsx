@@ -38,6 +38,28 @@ function installDesktopBridge() {
       ...patch,
     })),
     setWakeLock: vi.fn(async () => true),
+    getUpdateState: vi.fn(async () => ({
+      phase: 'up-to-date',
+      currentVersion: '3.0.54',
+      latestVersion: '',
+      percent: 0,
+      receivedBytes: 0,
+      totalBytes: 0,
+      error: '',
+      errorCode: '',
+      releaseNotes: '',
+      publishedAt: '',
+      checkedAt: 1,
+      readyAt: 0,
+      installerName: '',
+      checksumVerified: false,
+      signatureStatus: '',
+      canRestart: false,
+      mandatory: true,
+    })),
+    checkUpdate: vi.fn(async () => null),
+    installUpdate: vi.fn(async () => ({ ok: true })),
+    onUpdateStatus: vi.fn(() => () => {}),
   };
 }
 
@@ -72,6 +94,7 @@ describe('ProfileSettingsTab §4.4 Windows · система', () => {
     const { queryByText, queryByTestId } = render(<ProfileSettingsTab />);
     expect(queryByText(/Windows · система/)).toBeNull();
     expect(queryByTestId('desktop-windows-card')).toBeNull();
+    expect(queryByTestId('desktop-update-card')).toBeNull();
     expect(document.querySelector('[data-desktop="security-card"]')).toBeNull();
   });
 
@@ -82,6 +105,7 @@ describe('ProfileSettingsTab §4.4 Windows · система', () => {
     expect(getByText(/Windows · система/)).not.toBeNull();
     fireEvent.click(getByRole('button', { name: /4\.4 Windows/ } as never));
     await waitFor(() => expect(getByTestId('desktop-windows-card')).not.toBeNull());
+    await waitFor(() => expect(getByTestId('desktop-update-card')).not.toBeNull());
     await waitFor(() => expect(document.querySelector('[data-desktop="security-card"]')).not.toBeNull());
     await waitFor(() => expect(getByText(/Сворачивать в трей при закрытии/)).not.toBeNull());
   });

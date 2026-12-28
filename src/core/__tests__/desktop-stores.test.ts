@@ -19,6 +19,7 @@ interface OnceEntry {
   body: string;
   createdAt: number;
   atMs: number;
+  lastFiredAt?: number;
 }
 
 interface RecurringEntry {
@@ -31,6 +32,7 @@ interface RecurringEntry {
   hour: number;
   minute: number;
   weekday?: number;
+  lastFiredAt?: number;
 }
 
 type ReminderEntry = OnceEntry | RecurringEntry;
@@ -306,10 +308,78 @@ describe('desktop reminder-store', () => {
     expect(saveEntries('', [onceEntry])).toBe(false);
     expect(saveEntries(file, 'not-an-array')).toBe(false);
   });
+
+  it('9. lastFiredAt: roundtrip once/recurring через normalizeEntry и save/load', () => {
+    const fired = 1_800_000_123_456;
+    const firedOnce: OnceEntry = { ...onceEntry, lastFiredAt: fired };
+    const firedDaily: RecurringEntry = { ...dailyEntry, lastFiredAt: fired };
+    const firedWeekly: RecurringEntry = { ...weeklyEntry, lastFiredAt: 0 };
+
+    expect(normalizeEntry(firedOnce)).toEqual(firedOnce);
+    expect(normalizeEntry(firedDaily)).toEqual(firedDaily);
+    expect(normalizeEntry(firedWeekly)).toEqual(firedWeekly);
+
+    const file = path.join(tmpDir, 'fired.json');
+    const entries = [firedOnce, firedDaily, firedWeekly];
+    expect(saveEntries(file, entries)).toBe(true);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).items).toEqual(entries);
+    expect(loadEntries(file)).toEqual(entries);
+
+    // без lastFiredAt поле не появляется в сохранённом JSON
+    expect(saveEntries(file, [onceEntry, dailyEntry])).toBe(true);
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    expect('lastFiredAt' in raw.items[0]).toBe(false);
+    expect('lastFiredAt' in raw.items[1]).toBe(false);
+  });
+
+  it('10. lastFiredAt: невалидные значения отбрасываются, запись остаётся валидной', () => {
+    const invalidValues: unknown[] = [-1, Number.NaN, Number.POSITIVE_INFINITY, '123', null, true, {}];
+    for (const lastFiredAt of invalidValues) {
+      const once = normalizeEntry({ ...onceEntry, lastFiredAt });
+      expect(once).toEqual(onceEntry);
+      expect('lastFiredAt' in (once ?? {})).toBe(false);
+
+      const daily = normalizeEntry({ ...dailyEntry, lastFiredAt });
+      expect(daily).toEqual(dailyEntry);
+      expect('lastFiredAt' in (daily ?? {})).toBe(false);
+
+      const weekly = normalizeEntry({ ...weeklyEntry, lastFiredAt });
+      expect(weekly).toEqual(weeklyEntry);
+      expect('lastFiredAt' in (weekly ?? {})).toBe(false);
+    }
+
+    const file = path.join(tmpDir, 'invalid-fired.json');
+    expect(
+      saveEntries(file, [
+        { ...onceEntry, lastFiredAt: -5 },
+        { ...dailyEntry, lastFiredAt: 'x' },
+      ]),
+    ).toBe(true);
+    expect(loadEntries(file)).toEqual([onceEntry, dailyEntry]);
+  });
+
+  it('11. planRestore сохраняет lastFiredAt для once и recurring', () => {
+    const now = 1_700_000_000_000;
+    const futureOnce: OnceEntry = { ...onceEntry, id: 21, atMs: now + 60_000, lastFiredAt: now - 100_000 };
+    const dailyFired: RecurringEntry = { ...dailyEntry, id: 22, lastFiredAt: now - 200_000 };
+    const weeklyFired: RecurringEntry = { ...weeklyEntry, id: 23, lastFiredAt: 0 };
+    const nextOccurrence = (nowMs: number) => nowMs + 1_000;
+
+    const plan = planRestore([futureOnce, dailyFired, weeklyFired], now, nextOccurrence);
+    expect(plan.once).toEqual([{ ...futureOnce, fireAt: futureOnce.atMs }]);
+    expect(plan.recurring).toEqual([
+      { ...dailyFired, nextAt: now + 1_000 },
+      { ...weeklyFired, nextAt: now + 1_000 },
+    ]);
+
+    const noFired = planRestore([onceEntry, dailyEntry], now, nextOccurrence);
+    expect('lastFiredAt' in noFired.once[0]).toBe(false);
+    expect('lastFiredAt' in noFired.recurring[0]).toBe(false);
+  });
 });
 
 describe('desktop desktop-settings', () => {
-  it('9. DEFAULT_SETTINGS, AUTOSTART_FLAG и normalizeSettings', () => {
+  it('12. DEFAULT_SETTINGS, AUTOSTART_FLAG и normalizeSettings', () => {
     expect(DEFAULT_SETTINGS).toEqual({ closeToTray: true, startAtLogin: false });
     expect(AUTOSTART_FLAG).toBe('--autostart');
     expect(normalizeSettings(null)).toEqual(DEFAULT_SETTINGS);
@@ -330,7 +400,7 @@ describe('desktop desktop-settings', () => {
     expect(DEFAULT_SETTINGS.closeToTray).toBe(true);
   });
 
-  it('10. loadSettings: дефолты для отсутствующего/битого/не-объекта, нормализация валидного', () => {
+  it('13. loadSettings: дефолты для отсутствующего/битого/не-объекта, нормализация валидного', () => {
     const file = path.join(tmpDir, 'settings.json');
     expect(loadSettings(file)).toEqual(DEFAULT_SETTINGS);
     fs.writeFileSync(file, '{bad', 'utf8');
@@ -345,7 +415,7 @@ describe('desktop desktop-settings', () => {
     expect(loadSettings('')).toEqual(DEFAULT_SETTINGS);
   });
 
-  it('11. saveSettings: слияние патча с текущим, формат {version:1,...}, атомарность и отсутствие tmp', () => {
+  it('14. saveSettings: слияние патча с текущим, формат {version:1,...}, атомарность и отсутствие tmp', () => {
     const file = path.join(tmpDir, 'nested', 'settings.json');
     expect(saveSettings(file, { closeToTray: false })).toEqual({ closeToTray: false, startAtLogin: false });
     expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({
@@ -368,7 +438,7 @@ describe('desktop desktop-settings', () => {
     expect(saveSettings(file, { closeToTray: false })).toEqual({ closeToTray: false, startAtLogin: false });
   });
 
-  it('12. saveSettings никогда не бросает: ошибка записи возвращает merged, tmp не остаётся', () => {
+  it('15. saveSettings никогда не бросает: ошибка записи возвращает merged, tmp не остаётся', () => {
     const dirTarget = path.join(tmpDir, 'dir-target');
     fs.mkdirSync(dirTarget);
     expect(saveSettings(dirTarget, { startAtLogin: true })).toEqual({ closeToTray: true, startAtLogin: true });

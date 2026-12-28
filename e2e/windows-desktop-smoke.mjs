@@ -10,11 +10,17 @@
  * Для упакованного exe: HE_DESKTOP_EXECUTABLE=<path> npm run e2e:windows.
  */
 import { _electron as electron } from 'playwright';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const require = createRequire(import.meta.url);
+const electronBinary = require('electron');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const runId = `${Date.now()}-${process.pid}`;
@@ -41,6 +47,56 @@ if (!executablePath && !existsSync(join(root, 'dist', 'index.html'))) {
   process.exit(1);
 }
 
+// Локальный фид обновлений для e2e: release 9.9.9 + установщик + SHA256SUMS.
+// Приложение в тестовом профиле качает его автоматически; установка — dry-run.
+const fixtureInstaller = Buffer.from('HE-DESKTOP-UPDATE-FIXTURE-INSTALLER-9.9.9', 'utf8');
+const fixtureSha = createHash('sha256').update(fixtureInstaller).digest('hex');
+const updateServer = createServer((req, res) => {
+  const url = new URL(req.url || '/', 'http://127.0.0.1');
+  if (url.pathname === '/releases') {
+    const base = `http://127.0.0.1:${updateServer.address().port}`;
+    const payload = [
+      {
+        tag_name: 'v9.9.9',
+        body: 'Smoke update fixture',
+        published_at: '2026-12-29T00:00:00Z',
+        prerelease: false,
+        draft: false,
+        assets: [
+          {
+            name: 'HealthEngine-Setup-9.9.9-windows-x64.exe',
+            size: fixtureInstaller.length,
+            digest: `sha256:${fixtureSha}`,
+            browser_download_url: `${base}/HealthEngine-Setup-9.9.9-windows-x64.exe`,
+          },
+          {
+            name: 'SHA256SUMS-windows.txt',
+            size: 120,
+            browser_download_url: `${base}/SHA256SUMS-windows.txt`,
+          },
+        ],
+      },
+    ];
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(payload));
+    return;
+  }
+  if (url.pathname === '/SHA256SUMS-windows.txt') {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end(`${fixtureSha}  HealthEngine-Setup-9.9.9-windows-x64.exe\n`);
+    return;
+  }
+  if (url.pathname === '/HealthEngine-Setup-9.9.9-windows-x64.exe') {
+    res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': fixtureInstaller.length });
+    res.end(fixtureInstaller);
+    return;
+  }
+  res.writeHead(404);
+  res.end('not found');
+});
+await new Promise((resolve) => updateServer.listen(0, '127.0.0.1', resolve));
+const updateFeedUrl = `http://127.0.0.1:${updateServer.address().port}/releases`;
+
 let app;
 try {
   console.log('[windows-desktop-smoke] launch', executablePath || 'electron .');
@@ -51,6 +107,8 @@ try {
     env: {
       ...process.env,
       HE_DESKTOP_USER_DATA: userDataDir,
+      HE_DESKTOP_UPDATE_FEED: updateFeedUrl,
+      HE_DESKTOP_UPDATE_DRY_RUN: '1',
       ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
       NODE_ENV: 'production',
     },
@@ -309,7 +367,7 @@ try {
   check(backupRoundTrip.ok === true && backupRoundTrip.text === '{"ok":true}', 'backup-хранилище write/read');
 
   const scheduled = await window.evaluate(async () => {
-    const once = await window.heDesktop.scheduleNotification(4242, 'Smoke', 'Once', Date.now() + 3600000);
+    const once = await window.heDesktop.scheduleNotification(4242, 'Smoke', 'Once', Date.now() + 30000);
     const daily = await window.heDesktop.scheduleRecurringNotification({
       id: 4243,
       title: 'Smoke',
@@ -353,7 +411,63 @@ try {
       ),
     `напоминания сохранены в scheduled-notifications.json (${reminderItems.length})`,
   );
-  const cancelledReminders = await window.evaluate(() => window.heDesktop.cancelNotifications([4242, 4243, 4244]));
+  // Второй экземпляр с `--fire-reminder` (как запускает Планировщик Windows):
+  // пока приложение запущено, main получает second-instance и снимает разовую запись.
+  const secondInstanceExit = await new Promise((resolve) => {
+    const child = spawn(
+      executablePath || electronBinary,
+      executablePath ? ['--fire-reminder', '4242'] : ['.', '--fire-reminder', '4242'],
+      {
+        cwd: root,
+        env: {
+          ...process.env,
+          HE_DESKTOP_USER_DATA: userDataDir,
+          HE_DESKTOP_UPDATE_FEED: updateFeedUrl,
+          HE_DESKTOP_UPDATE_DRY_RUN: '1',
+          ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
+          NODE_ENV: 'production',
+        },
+        stdio: 'ignore',
+        windowsHide: true,
+      },
+    );
+    const timer = setTimeout(() => {
+      try {
+        child.kill();
+      } catch {
+        /* ignore */
+      }
+      resolve({ code: null, timedOut: true });
+    }, 20000);
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      resolve({ code, timedOut: false });
+    });
+    child.on('error', () => {
+      clearTimeout(timer);
+      resolve({ code: null, timedOut: false, error: true });
+    });
+  });
+  await window.waitForTimeout(1200);
+  let remindersAfterSecond = null;
+  try {
+    remindersAfterSecond = JSON.parse(readFileSync(join(userDataDir, 'scheduled-notifications.json'), 'utf8'));
+  } catch {
+    /* отсутствие файла поймает check ниже */
+  }
+  const afterSecondItems = Array.isArray(remindersAfterSecond?.items) ? remindersAfterSecond.items : [];
+  check(
+    secondInstanceExit.code === 0 &&
+      afterSecondItems.length === 2 &&
+      !afterSecondItems.some((i) => i.id === 4242) &&
+      afterSecondItems.some((i) => i.id === 4243) &&
+      afterSecondItems.some((i) => i.id === 4244),
+    `второй экземпляр --fire-reminder (second-instance) снимает разовое напоминание (${JSON.stringify({
+      exit: secondInstanceExit,
+      ids: afterSecondItems.map((i) => i.id),
+    })})`,
+  );
+  const cancelledReminders = await window.evaluate(() => window.heDesktop.cancelNotifications([4243, 4244]));
   let remindersAfterCancel = null;
   try {
     remindersAfterCancel = JSON.parse(readFileSync(join(userDataDir, 'scheduled-notifications.json'), 'utf8'));
@@ -368,16 +482,59 @@ try {
 
   const openExtRejected = await window.evaluate(() => window.heDesktop.openExternal('file:///C:/Windows/win.ini'));
   check(openExtRejected === false, 'openExternal отклоняет не-http(s) схемы');
-  const badUpdate = await window.evaluate(async () => {
-    const a = await window.heDesktop.downloadAndInstallUpdate('https://example.com/evil.exe');
-    const b = await window.heDesktop.downloadAndInstallUpdate(
-      'https://github.com/someone/other/releases/download/v1/HealthEngine-Setup-1.0.0-windows-x64.exe',
-    );
-    return { a, b };
+
+  // Автообновления: main сам проверяет фид, качает установщик, проверяет SHA-256
+  // и подпись, затем ждёт установки при выходе/перезапуска (в e2e — dry-run).
+  const updateState = await window.evaluate(async () => {
+    const started = Date.now();
+    let state = null;
+    while (Date.now() - started < 30000) {
+      state = await window.heDesktop.getUpdateState();
+      if (state && (state.phase === 'ready' || state.phase === 'error')) break;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    return state;
   });
   check(
-    badUpdate.a?.ok === false && badUpdate.b?.ok === false,
-    `загрузка обновления отклоняет чужой URL (${JSON.stringify([badUpdate.a?.ok, badUpdate.b?.ok])})`,
+    updateState?.phase === 'ready' &&
+      updateState?.latestVersion === '9.9.9' &&
+      updateState?.checksumVerified === true &&
+      updateState?.canRestart === true &&
+      updateState?.mandatory === true &&
+      ['valid', 'unsigned', 'unknown'].includes(updateState?.signatureStatus),
+    `автообновление: фид → загрузка → SHA-256 → готово (${JSON.stringify({
+      phase: updateState?.phase,
+      latest: updateState?.latestVersion,
+      checksum: updateState?.checksumVerified,
+      sig: updateState?.signatureStatus,
+      err: updateState?.errorCode,
+    })})`,
+  );
+  let updateInstallerOnDisk = false;
+  try {
+    const installerPath = join(userDataDir, 'updates', 'HealthEngine-Setup-9.9.9-windows-x64.exe');
+    updateInstallerOnDisk =
+      existsSync(installerPath) &&
+      createHash('sha256').update(readFileSync(installerPath)).digest('hex') === fixtureSha;
+  } catch {
+    /* проверит check ниже */
+  }
+  check(updateInstallerOnDisk === true, 'автообновление: установщик сохранён в userData/updates и совпал по SHA-256');
+  const updateActions = await window.evaluate(async () => {
+    const recheck = await window.heDesktop.checkUpdate();
+    const install = await window.heDesktop.installUpdate();
+    return { recheckPhase: recheck?.phase, install };
+  });
+  check(
+    updateActions.recheckPhase === 'ready' &&
+      updateActions.install?.ok === true &&
+      updateActions.install?.dryRun === true,
+    `автообновление: повторная проверка не сбрасывает готовность, install dry-run (${JSON.stringify(updateActions)})`,
+  );
+  const idleSeconds = await window.evaluate(() => window.heDesktop.getIdleSeconds());
+  check(
+    typeof idleSeconds === 'number' && Number.isFinite(idleSeconds) && idleSeconds >= 0,
+    `idle seconds для автоблокировки (${idleSeconds})`,
   );
 
   // Скриншот окна для визуального QA.
@@ -432,6 +589,7 @@ try {
         enabled: true,
         pin: { salt, hash, iterations: 100000, algo: 'PBKDF2-SHA256' },
         hello: false,
+        autoLockMinutes: 15,
         updatedAt: new Date().toISOString(),
       }),
     );
@@ -510,12 +668,91 @@ try {
       ),
   );
   if (criticalConsole.length > 0) failures.push(`console.error: ${criticalConsole.slice(0, 5).join(' | ')}`);
+
+  // Фоновое напоминание при полностью закрытом приложении: headless-запуск
+  // `<exe> --fire-reminder 777` показывает уведомление, снимает разовую запись и выходит.
+  await app.close();
+  app = null;
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  const reminderStorePath = join(userDataDir, 'scheduled-notifications.json');
+  writeFileSync(
+    reminderStorePath,
+    JSON.stringify({
+      version: 1,
+      items: [
+        {
+          id: 777,
+          kind: 'once',
+          title: 'Smoke',
+          body: 'Headless reminder',
+          atMs: Date.now() - 1000,
+          createdAt: Date.now() - 2000,
+        },
+      ],
+    }),
+    'utf8',
+  );
+  const headlessResult = await new Promise((resolve) => {
+    const child = spawn(
+      executablePath || electronBinary,
+      executablePath ? ['--fire-reminder', '777'] : ['.', '--fire-reminder', '777'],
+      {
+        cwd: root,
+        env: {
+          ...process.env,
+          HE_DESKTOP_USER_DATA: userDataDir,
+          HE_DESKTOP_UPDATE_FEED: updateFeedUrl,
+          HE_DESKTOP_UPDATE_DRY_RUN: '1',
+          ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
+          NODE_ENV: 'production',
+        },
+        stdio: 'ignore',
+        windowsHide: true,
+      },
+    );
+    const timer = setTimeout(() => {
+      try {
+        child.kill();
+      } catch {
+        /* ignore */
+      }
+      resolve({ code: null, timedOut: true });
+    }, 25000);
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      resolve({ code, timedOut: false });
+    });
+    child.on('error', () => {
+      clearTimeout(timer);
+      resolve({ code: null, timedOut: false, error: true });
+    });
+  });
+  let reminderItemsAfterHeadless = -1;
+  try {
+    const parsed = JSON.parse(readFileSync(reminderStorePath, 'utf8'));
+    reminderItemsAfterHeadless = Array.isArray(parsed?.items) ? parsed.items.length : -1;
+  } catch {
+    /* проверит check ниже */
+  }
+  console.log(
+    '[windows-desktop-smoke] headless reminder',
+    JSON.stringify({ headlessResult, reminderItemsAfterHeadless }),
+  );
+  check(
+    headlessResult.code === 0 && reminderItemsAfterHeadless === 0,
+    `фоновое напоминание при закрытом приложении (--fire-reminder) сняло запись (${JSON.stringify(headlessResult)})`,
+  );
 } catch (error) {
   failures.push(`исключение смоука: ${String(error?.stack || error)}`);
   console.error(error);
 } finally {
   try {
     await app?.close();
+  } catch {
+    /* ignore */
+  }
+  try {
+    await new Promise((resolve) => updateServer.close(resolve));
   } catch {
     /* ignore */
   }

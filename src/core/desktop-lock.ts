@@ -14,8 +14,11 @@
  *    итераций — открытого PIN в localStorage нет;
  *  • Windows Hello — необязательный дополнительный фактор: флаг `hello:true`
  *    сохраняется только после успешной регистрации/проверки WebAuthn-ключа;
- *  • после 5 неверных попыток — пауза 30 секунд (счётчик живёт в памяти
- *    процесса, а не в localStorage, и сбрасывается при смене/выключении PIN).
+ *  • после 5 неверных попыток — пауза 30 секунд (счётчик и срок паузы хранятся
+ *    в `he_desktop_lock_throttle_v1`, переживают Reload/перезапуск и сбрасываются
+ *    при успешном входе или смене/выключении PIN);
+ *  • автоблокировка по бездействию Windows — поле `autoLockMinutes` (0, 5, 15,
+ *    30 или 60 минут; по умолчанию 15), действует только при включённом замке.
  *
  * ЧЕСТНАЯ ГРАНИЦА: без WebCrypto (`crypto.subtle`) PIN не сохраняется — мы не
  * подменяем его слабым хэшем и не пишем открытый текст. Windows Hello зависит
@@ -36,6 +39,10 @@ export const DESKTOP_PIN_MAX = 8;
 export const DESKTOP_PIN_ITERATIONS = 100_000;
 export const DESKTOP_PIN_MAX_ATTEMPTS = 5;
 export const DESKTOP_PIN_COOLDOWN_MS = 30_000;
+export const DESKTOP_AUTO_LOCK_DEFAULT = 15;
+export const DESKTOP_AUTO_LOCK_OPTIONS = [0, 5, 15, 30, 60] as const;
+
+export type DesktopAutoLockMinutes = (typeof DESKTOP_AUTO_LOCK_OPTIONS)[number];
 
 /** Защита от испорченного/поддельного числа итераций (не продуктовый лимит). */
 const MIN_ITERATIONS = 1;
@@ -55,6 +62,7 @@ export interface DesktopLockSettings {
   enabled: boolean;
   pin: DesktopPinRecord | null;
   hello: boolean;
+  autoLockMinutes: DesktopAutoLockMinutes;
   updatedAt: string;
 }
 
@@ -86,6 +94,11 @@ export interface DesktopHelloResult {
   settings: DesktopLockSettings;
 }
 
+export interface DesktopAutoLockResult {
+  ok: boolean;
+  settings: DesktopLockSettings;
+}
+
 interface LockStorage {
   getItem?: (key: string) => string | null;
   setItem?: (key: string, value: string) => void;
@@ -101,7 +114,22 @@ function defaultStorage(): LockStorage | null {
 }
 
 export function emptyDesktopLock(): DesktopLockSettings {
-  return { version: 1, enabled: false, pin: null, hello: false, updatedAt: '' };
+  return {
+    version: 1,
+    enabled: false,
+    pin: null,
+    hello: false,
+    autoLockMinutes: DESKTOP_AUTO_LOCK_DEFAULT,
+    updatedAt: '',
+  };
+}
+
+function isAutoLockMinutes(value: unknown): value is DesktopAutoLockMinutes {
+  return typeof value === 'number' && (DESKTOP_AUTO_LOCK_OPTIONS as readonly number[]).includes(value);
+}
+
+function normalizeAutoLockMinutes(value: unknown): DesktopAutoLockMinutes {
+  return isAutoLockMinutes(value) ? value : DESKTOP_AUTO_LOCK_DEFAULT;
 }
 
 export function desktopPinPolicyError(pin: string): DesktopPinError {
@@ -206,6 +234,7 @@ export function parseDesktopLock(raw: string | null | undefined): DesktopLockSet
       enabled,
       pin,
       hello: enabled && parsed.hello === true,
+      autoLockMinutes: normalizeAutoLockMinutes(parsed.autoLockMinutes),
       updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
     };
   } catch {
@@ -352,6 +381,8 @@ export async function setDesktopPin(
     pin: { salt, hash, iterations: DESKTOP_PIN_ITERATIONS, algo: DESKTOP_PIN_ALGO },
     // Windows Hello — дополнение к PIN: если он уже подключён, смена PIN его сохраняет.
     hello: current.enabled && current.pin !== null && current.hello === true,
+    // Автоблокировка имеет смысл только у включённого замка; при первом включении — значение по умолчанию.
+    autoLockMinutes: current.enabled && current.pin !== null ? current.autoLockMinutes : DESKTOP_AUTO_LOCK_DEFAULT,
     updatedAt: opts.now ?? new Date().toISOString(),
   };
   if (!saveDesktopLock(next, storage)) return { ok: false, error: 'storage', settings: current };
@@ -361,8 +392,8 @@ export async function setDesktopPin(
 
 /**
  * Проверить PIN с паузой после 5 неверных попыток подряд (30 с). Счётчик и
- * пауза живут только в памяти: перезапуск приложения их сбрасывает, а
- * localStorage не хранит ни попыток, ни открытого PIN.
+ * срок паузы хранятся в `he_desktop_lock_throttle_v1` (переживают Reload и
+ * перезапуск приложения); открытый PIN в localStorage не хранится.
  */
 export async function verifyDesktopPin(
   pin: string,
@@ -447,6 +478,7 @@ export function disableDesktopLock(opts: { now?: string; storage?: LockStorage |
     enabled: false,
     pin: null,
     hello: false,
+    autoLockMinutes: DESKTOP_AUTO_LOCK_DEFAULT,
     updatedAt: opts.now ?? new Date().toISOString(),
   };
   // Сначала фиксируем отключение: если запись не удалась, старый замок и
@@ -506,6 +538,52 @@ export async function setDesktopHello(
   const next: DesktopLockSettings = { ...settings, hello: true, updatedAt: now };
   if (!saveDesktopLock(next, storage)) return { ok: false, error: 'failed', settings };
   return { ok: true, error: null, settings: next };
+}
+
+/* ------------------------------------------------------------------ */
+/* Автоблокировка по бездействию (порог в минутах, 0 — выключена)        */
+/* ------------------------------------------------------------------ */
+
+/** Порог автоблокировки в мс; 0 — выключена или значение невалидно. */
+export function desktopAutoLockThresholdMs(
+  settings: Pick<DesktopLockSettings, 'autoLockMinutes'> | null | undefined,
+): number {
+  const minutes = settings?.autoLockMinutes;
+  if (!isAutoLockMinutes(minutes) || minutes <= 0) return 0;
+  return minutes * 60_000;
+}
+
+/** Пора ли блокировать экран: выключенная/невалидная настройка никогда не срабатывает. */
+export function isDesktopAutoLockDue(
+  settings: Pick<DesktopLockSettings, 'autoLockMinutes'> | null | undefined,
+  idleSeconds: number,
+): boolean {
+  const thresholdMs = desktopAutoLockThresholdMs(settings);
+  if (thresholdMs <= 0) return false;
+  if (typeof idleSeconds !== 'number' || !Number.isFinite(idleSeconds) || idleSeconds < 0) return false;
+  return idleSeconds * 1000 >= thresholdMs;
+}
+
+/**
+ * Задать автоблокировку по бездействию (минуты из DESKTOP_AUTO_LOCK_OPTIONS).
+ * Настройка имеет смысл только у включённого замка: при выключенном замке или
+ * без PIN возвращаем {ok:false} и не меняем сохранённое.
+ */
+export function setDesktopAutoLock(
+  minutes: number,
+  opts: { now?: string; storage?: LockStorage | null } = {},
+): DesktopAutoLockResult {
+  const storage = opts.storage === undefined ? defaultStorage() : opts.storage;
+  const current = loadDesktopLock(storage);
+  if (!isAutoLockMinutes(minutes)) return { ok: false, settings: current };
+  if (!current.enabled || current.pin === null) return { ok: false, settings: current };
+  const next: DesktopLockSettings = {
+    ...current,
+    autoLockMinutes: minutes,
+    updatedAt: opts.now ?? new Date().toISOString(),
+  };
+  if (!saveDesktopLock(next, storage)) return { ok: false, settings: current };
+  return { ok: true, settings: next };
 }
 
 /* Псевдонимы по коротким именам контракта (load/save/isEnabled/setPin/verifyPin/disable/setHello). */

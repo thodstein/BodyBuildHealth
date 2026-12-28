@@ -31,17 +31,33 @@ export interface DesktopPrintResult {
   error?: string;
 }
 
-export interface DesktopUpdateResult {
-  ok: boolean;
-  path?: string;
-  external?: boolean;
-  error?: string;
+export type DesktopUpdatePhase =
+  'idle' | 'checking' | 'up-to-date' | 'available' | 'downloading' | 'verifying' | 'ready' | 'installing' | 'error';
+
+export interface DesktopUpdateStatus {
+  phase: DesktopUpdatePhase;
+  currentVersion: string;
+  latestVersion: string;
+  percent: number;
+  receivedBytes: number;
+  totalBytes: number;
+  error: string;
+  errorCode: string;
+  releaseNotes: string;
+  publishedAt: string;
+  checkedAt: number;
+  readyAt: number;
+  installerName: string;
+  checksumVerified: boolean;
+  signatureStatus: 'valid' | 'unsigned' | 'unknown' | 'invalid' | '';
+  canRestart: boolean;
+  mandatory: true;
 }
 
-export interface DesktopUpdateProgress {
-  received: number;
-  total: number;
-  percent: number;
+export interface DesktopInstallResult {
+  ok: boolean;
+  error?: string;
+  dryRun?: boolean;
 }
 
 /** Настройки Windows-оболочки (хранятся в userData/desktop-settings.json). */
@@ -79,14 +95,18 @@ export interface DesktopApi {
   printHtml(html: string): Promise<DesktopPrintResult>;
   openExternal(url: string): Promise<boolean>;
   openDataFolder(): Promise<boolean>;
-  downloadAndInstallUpdate(url: string): Promise<DesktopUpdateResult>;
-  onUpdateProgress(callback: (progress: DesktopUpdateProgress) => void): () => void;
-  onCheckUpdates(callback: () => void): () => void;
+  getUpdateState(): Promise<DesktopUpdateStatus | null>;
+  checkUpdate(): Promise<DesktopUpdateStatus | null>;
+  installUpdate(): Promise<DesktopInstallResult>;
+  onUpdateStatus(callback: (status: DesktopUpdateStatus) => void): () => void;
   onToggleNav?(callback: () => void): () => void;
   getDesktopSettings?(): Promise<DesktopSettings | null>;
   setDesktopSettings?(patch: Partial<DesktopSettings>): Promise<DesktopSettings | null>;
   setWakeLock?(active: boolean): Promise<boolean>;
   onWindowVisibility?(callback: (state: 'visible' | 'hidden') => void): () => void;
+  getIdleSeconds?(): Promise<number>;
+  onSystemLock?(callback: () => void): () => void;
+  onLockNow?(callback: () => void): () => void;
 }
 
 declare global {
@@ -260,33 +280,47 @@ export async function desktopOpenDataFolder(): Promise<boolean> {
   }
 }
 
-export async function desktopDownloadAndInstallUpdate(url: string): Promise<DesktopUpdateResult> {
+/** Состояние автоматического обновления Windows-версии (main-процесс). */
+export async function desktopGetUpdateState(): Promise<DesktopUpdateStatus | null> {
   const api = readApi();
-  if (!api?.downloadAndInstallUpdate) return { ok: false, error: 'desktop-bridge-unavailable' };
+  if (!api?.getUpdateState) return null;
   try {
-    const res = await api.downloadAndInstallUpdate(url);
+    const res = await api.getUpdateState();
+    return res && typeof res === 'object' ? res : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Ручная проверка обновлений (скачивание запускается автоматически). */
+export async function desktopCheckUpdate(): Promise<DesktopUpdateStatus | null> {
+  const api = readApi();
+  if (!api?.checkUpdate) return null;
+  try {
+    const res = await api.checkUpdate();
+    return res && typeof res === 'object' ? res : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Перезапуск с установкой проверенного обновления. */
+export async function desktopInstallUpdate(): Promise<DesktopInstallResult> {
+  const api = readApi();
+  if (!api?.installUpdate) return { ok: false, error: 'desktop-bridge-unavailable' };
+  try {
+    const res = await api.installUpdate();
     return res && typeof res === 'object' ? res : { ok: false };
   } catch (error) {
     return { ok: false, error: String((error as { message?: unknown })?.message ?? error) };
   }
 }
 
-export function desktopOnUpdateProgress(callback: (progress: DesktopUpdateProgress) => void): () => void {
+export function desktopOnUpdateStatus(callback: (status: DesktopUpdateStatus) => void): () => void {
   const api = readApi();
-  if (!api?.onUpdateProgress) return () => {};
+  if (!api?.onUpdateStatus) return () => {};
   try {
-    const off = api.onUpdateProgress(callback);
-    return typeof off === 'function' ? off : () => {};
-  } catch {
-    return () => {};
-  }
-}
-
-export function desktopOnCheckUpdates(callback: () => void): () => void {
-  const api = readApi();
-  if (!api?.onCheckUpdates) return () => {};
-  try {
-    const off = api.onCheckUpdates(callback);
+    const off = api.onUpdateStatus(callback);
     return typeof off === 'function' ? off : () => {};
   } catch {
     return () => {};
@@ -350,6 +384,42 @@ export function desktopOnWindowVisibility(callback: (state: 'visible' | 'hidden'
     const off = api.onWindowVisibility((state) => {
       callback(state === 'hidden' ? 'hidden' : 'visible');
     });
+    return typeof off === 'function' ? off : () => {};
+  } catch {
+    return () => {};
+  }
+}
+
+/** Бездействие Windows в секундах (powerMonitor.getSystemIdleTime) — для автоблокировки. */
+export async function desktopGetIdleSeconds(): Promise<number | null> {
+  const api = readApi();
+  if (!api?.getIdleSeconds) return null;
+  try {
+    const res = Number(await api.getIdleSeconds());
+    return Number.isFinite(res) && res >= 0 ? res : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Системная блокировка/сон Windows из main-процесса (powerMonitor). */
+export function desktopOnSystemLock(callback: () => void): () => void {
+  const api = readApi();
+  if (!api?.onSystemLock) return () => {};
+  try {
+    const off = api.onSystemLock(callback);
+    return typeof off === 'function' ? off : () => {};
+  } catch {
+    return () => {};
+  }
+}
+
+/** Пункт трея/меню «Заблокировать приложение». */
+export function desktopOnLockNow(callback: () => void): () => void {
+  const api = readApi();
+  if (!api?.onLockNow) return () => {};
+  try {
+    const off = api.onLockNow(callback);
     return typeof off === 'function' ? off : () => {};
   } catch {
     return () => {};

@@ -1,70 +1,74 @@
 /**
- * DesktopUpdateBanner.tsx — обновления Windows-версии Health Engine.
+ * DesktopUpdateBanner.tsx — баннер автообновления Windows-версии Health Engine.
  *
- * Поток: версия из desktop-моста → фид GitHub Releases (windowsUrl — NSIS
- * Setup .exe) → баннер → скачивание с прогрессом в main-процессе → запуск
- * установщика и штатное закрытие приложения. Только платформа desktop:
- * на web/Telegram/APK возвращает null (там AppUpdateBanner / автообновление).
+ * Источник правды — main-процесс: он сам проверяет обновления, скачивает
+ * установщик, проверяет SHA-256/подпись и ставит его при выходе. Баннер только
+ * показывает DesktopUpdateStatus из desktop-моста, даёт перезапустить сразу
+ * (ready) или повторить проверку после ошибки. Обновления обязательные:
+ * «Пропустить версию» и «Позже» во время скачивания отсутствуют. Скрыть можно
+ * только готовое/устанавливаемое/ошибочное состояние; установка при выходе
+ * происходит в любом случае. Только платформа desktop: на web/APK/Telegram — null.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getAppPlatform } from '../../core/app-platform';
 import {
-  fetchLatestRelease,
-  isNewerVersion,
-  readUpdateState,
-  shouldCheckNow,
-  writeUpdateState,
-  UPDATE_CHECK_EVENT,
-  type UpdateRelease,
-} from '../../core/app-updater';
-import {
-  desktopDownloadAndInstallUpdate,
-  desktopGetInfo,
-  desktopInfoSync,
-  desktopOnCheckUpdates,
-  desktopOnUpdateProgress,
+  desktopCheckUpdate,
+  desktopGetUpdateState,
+  desktopInstallUpdate,
+  desktopOnUpdateStatus,
   getDesktopApi,
+  type DesktopUpdateStatus,
 } from '../../core/desktop-bridge';
-import { toastStore } from '../../core/toast';
+import { desktopUpdateErrorText, desktopUpdatePercent, desktopUpdateSignatureNote } from '../desktop/update-text';
 
-type Phase = 'idle' | 'available' | 'downloading' | 'ready' | 'error';
+const VISIBLE_PHASES = new Set<DesktopUpdateStatus['phase']>([
+  'available',
+  'downloading',
+  'verifying',
+  'ready',
+  'installing',
+  'error',
+]);
 
 function strings(en: boolean) {
   return en
     ? {
-        title: (v: string) => `Update ${v} available`,
-        sub: 'Windows installer — download and install without reinstalling manually',
-        install: 'Download and install',
-        later: 'Later',
-        skip: 'Skip version',
-        downloading: (p: number) => `Downloading installer… ${Math.round(p * 100)}%`,
-        ready: 'Installer launched — the app will close to complete the update',
+        titleAvailable: (v: string) => `Update ${v} available`,
+        titleDownloading: (v: string) => `Downloading update ${v}`,
+        titleVerifying: (v: string) => `Verifying update ${v}`,
+        titleReady: (v: string) => `Update ${v} is ready to install`,
+        titleInstalling: (v: string) => `Installing update ${v}`,
+        titleError: (v: string) => `Update to ${v} failed`,
+        subAvailable:
+          'The update is mandatory: the installer downloads automatically and is applied when you exit the app.',
+        subDownloading: (pct: number) => `Downloading installer… ${pct}%`,
+        subVerifying: 'Verifying installer integrity and signature…',
+        subReady: 'Restart the app to install now, or the update will be applied automatically when you exit.',
+        subInstalling: 'Installing the update… the app will close and restart',
+        restart: 'Restart and update',
         hide: 'Hide',
-        failed: (reason: string) => `Update failed: ${reason}`,
         retry: 'Retry',
-        latest: (v: string) => `You have the latest version ${v}`,
-        found: (v: string) => `Update ${v} available`,
-        noVersion: 'Could not detect the app version',
-        noFeed: 'Update server is unreachable',
-        noInstaller: (v: string) => `Version ${v} is out, but the Windows installer is not published yet`,
+        progressLabel: 'Update download progress',
       }
     : {
-        title: (v: string) => `Доступно обновление ${v}`,
-        sub: 'Установщик для Windows — скачать и установить в один клик',
-        install: 'Скачать и установить',
-        later: 'Позже',
-        skip: 'Пропустить версию',
-        downloading: (p: number) => `Скачивание установщика… ${Math.round(p * 100)}%`,
-        ready: 'Установщик запущен — приложение закроется для завершения обновления',
+        titleAvailable: (v: string) => `Доступно обновление ${v}`,
+        titleDownloading: (v: string) => `Скачиваем обновление ${v}`,
+        titleVerifying: (v: string) => `Проверяем обновление ${v}`,
+        titleReady: (v: string) => `Обновление ${v} готово к установке`,
+        titleInstalling: (v: string) => `Устанавливаем обновление ${v}`,
+        titleError: (v: string) => `Не удалось обновить до ${v}`,
+        subAvailable:
+          'Обновление обязательное: установщик скачается автоматически и установится при выходе из приложения.',
+        subDownloading: (pct: number) => `Скачивание установщика… ${pct}%`,
+        subVerifying: 'Проверяем целостность и подпись установщика…',
+        subReady:
+          'Перезапустите приложение, чтобы установить сейчас, или обновление установится автоматически при выходе.',
+        subInstalling: 'Устанавливаем обновление… приложение закроется и перезапустится',
+        restart: 'Перезапустить и обновить',
         hide: 'Скрыть',
-        failed: (reason: string) => `Не удалось обновить: ${reason}`,
         retry: 'Повторить',
-        latest: (v: string) => `Установлена последняя версия ${v}`,
-        found: (v: string) => `Доступна версия ${v}`,
-        noVersion: 'Не удалось определить версию приложения',
-        noFeed: 'Сервер обновлений недоступен',
-        noInstaller: (v: string) => `Версия ${v} есть, но Windows-установщик ещё не опубликован`,
+        progressLabel: 'Прогресс скачивания обновления',
       };
 }
 
@@ -104,165 +108,236 @@ const btnGhost: React.CSSProperties = {
   cursor: 'pointer',
 };
 
+const subStyle: React.CSSProperties = {
+  fontSize: 12.5,
+  color: 'rgba(226, 236, 255, 0.78)',
+  marginBottom: 10,
+  lineHeight: 1.4,
+};
+
+const noteStyle: React.CSSProperties = {
+  fontSize: 12,
+  color: 'rgba(226, 236, 255, 0.78)',
+  marginBottom: 8,
+  lineHeight: 1.4,
+};
+
+const errorStyle: React.CSSProperties = {
+  fontSize: 12.5,
+  color: '#ffb4b4',
+  marginBottom: 8,
+  lineHeight: 1.4,
+};
+
+function isBannerVisible(status: DesktopUpdateStatus | null): status is DesktopUpdateStatus {
+  if (!status || typeof status !== 'object') return false;
+  if (!VISIBLE_PHASES.has(status.phase)) return false;
+  const latest = String(status.latestVersion || '').trim();
+  if (!latest) return false;
+  // Ошибка проверки без версии (например, офлайн) остаётся в карточке настроек.
+  if (status.phase === 'error') return true;
+  const current = String(status.currentVersion || '').trim();
+  return latest !== current;
+}
+
 export const DesktopUpdateBanner: React.FC = () => {
-  const [phase, setPhase] = useState<Phase>('idle');
-  const [release, setRelease] = useState<UpdateRelease | null>(null);
-  const [progress, setProgress] = useState(0);
-  const [errorText, setErrorText] = useState('');
-  const [dismissed, setDismissed] = useState(false);
   const en = typeof navigator !== 'undefined' && (navigator.language || '').toLowerCase().startsWith('en');
   const T = strings(en);
+  const supported = getAppPlatform() === 'desktop' && !!getDesktopApi();
 
-  const runCheck = useCallback(async (manual: boolean) => {
-    try {
-      if (!manual && !shouldCheckNow()) return;
-      const info = await desktopGetInfo();
-      const installed = String(info?.version || desktopInfoSync()?.version || '').trim();
-      if (!installed) {
-        writeUpdateState({ lastResult: 'Версия не определилась — desktop-мост не ответил' });
-        if (manual) toastStore.error('Не удалось узнать версию приложения');
-        return;
-      }
-      const latest = await fetchLatestRelease();
-      if (!latest) {
-        writeUpdateState({ lastResult: 'Нет связи с сервером обновлений — проверка не удалась' });
-        if (manual) toastStore.error('Не удалось проверить обновления — нет связи');
-        return;
-      }
-      if (!isNewerVersion(latest.version, installed)) {
-        writeUpdateState({
-          lastCheck: Date.now(),
-          lastResult: `Установлена последняя версия ${installed}`,
-        });
-        if (manual) toastStore.success(`Установлена последняя версия ${installed}`);
-        return;
-      }
-      if (!latest.windowsUrl) {
-        writeUpdateState({ lastResult: `Версия ${latest.version} есть, Windows-установщик не опубликован` });
-        if (manual) toastStore.error(`Версия ${latest.version} есть, но Windows-установщик ещё не опубликован`);
-        return;
-      }
-      if (!manual && readUpdateState().skippedVersion === latest.version) return;
-      writeUpdateState({
-        lastCheck: Date.now(),
-        lastResult: `Доступна версия ${latest.version}`,
-      });
-      setRelease(latest);
-      setErrorText('');
+  const [status, setStatus] = useState<DesktopUpdateStatus | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  const [installError, setInstallError] = useState('');
+  const [installBusy, setInstallBusy] = useState(false);
+  const [retryBusy, setRetryBusy] = useState(false);
+  const statusRef = useRef<DesktopUpdateStatus | null>(null);
+  const aliveRef = useRef(true);
+
+  const applyStatus = useCallback((next: DesktopUpdateStatus | null | undefined) => {
+    if (!next || typeof next !== 'object') return;
+    const prev = statusRef.current;
+    statusRef.current = next;
+    const phaseChanged = !prev || prev.phase !== next.phase;
+    const versionChanged = !prev || String(prev.latestVersion || '') !== String(next.latestVersion || '');
+    if (phaseChanged || versionChanged) {
       setDismissed(false);
-      setPhase('available');
-      if (manual) toastStore.success(`Доступна версия ${latest.version}`);
-    } catch {
-      writeUpdateState({ lastResult: 'Проверка не удалась' });
-      if (manual) toastStore.error('Не удалось проверить обновления');
+      setInstallError('');
     }
+    setStatus(next);
   }, []);
 
   useEffect(() => {
-    if (getAppPlatform() !== 'desktop' || !getDesktopApi()) return;
+    aliveRef.current = true;
+    if (!supported) {
+      return () => {
+        aliveRef.current = false;
+      };
+    }
     let alive = true;
-    const check = (manual: boolean) => {
-      if (!alive) return;
-      void runCheck(manual);
-    };
-    check(false);
-    const onManual = () => check(true);
-    window.addEventListener(UPDATE_CHECK_EVENT, onManual);
-    const offMenu = desktopOnCheckUpdates(() => check(true));
-    const offProgress = desktopOnUpdateProgress((p) => {
-      const value = Number(p?.percent);
-      if (alive && Number.isFinite(value)) setProgress(Math.min(1, Math.max(0, value)));
-    });
+    let off: (() => void) | null = null;
+    try {
+      off = desktopOnUpdateStatus((next) => {
+        if (alive) applyStatus(next);
+      });
+    } catch {
+      off = null;
+    }
+    try {
+      void Promise.resolve(desktopGetUpdateState())
+        .then((initial) => {
+          if (alive) applyStatus(initial);
+        })
+        .catch(() => {});
+    } catch {
+      /* мост недоступен — остаёмся без статуса */
+    }
     return () => {
       alive = false;
-      window.removeEventListener(UPDATE_CHECK_EVENT, onManual);
-      if (typeof offMenu === 'function') offMenu();
-      if (typeof offProgress === 'function') offProgress();
+      aliveRef.current = false;
+      try {
+        if (typeof off === 'function') off();
+      } catch {
+        /* ignore */
+      }
     };
-  }, [runCheck]);
+  }, [supported, applyStatus]);
 
-  if (getAppPlatform() !== 'desktop' || !getDesktopApi()) return null;
-  if (dismissed || phase === 'idle' || !release) return null;
+  if (!supported || dismissed || !isBannerVisible(status)) return null;
 
-  const install = async () => {
-    const url = release.windowsUrl;
-    if (!url || phase === 'downloading') return;
-    setErrorText('');
-    setProgress(0);
-    setPhase('downloading');
-    const res = await desktopDownloadAndInstallUpdate(url);
-    if (res.ok) {
-      setPhase('ready');
-    } else {
-      setErrorText(res.error || 'unknown error');
-      setPhase('error');
+  const phase = status.phase;
+  const version = String(status.latestVersion || '').trim();
+  const pct = desktopUpdatePercent(status.percent);
+  const signatureNote = phase === 'ready' ? desktopUpdateSignatureNote(status, en) : '';
+  const errorText = phase === 'error' ? desktopUpdateErrorText(status.errorCode || '', status.error || '', en) : '';
+
+  let title = T.titleAvailable(version);
+  let sub = T.subAvailable;
+  if (phase === 'downloading') {
+    title = T.titleDownloading(version);
+    sub = T.subDownloading(pct);
+  } else if (phase === 'verifying') {
+    title = T.titleVerifying(version);
+    sub = T.subVerifying;
+  } else if (phase === 'ready') {
+    title = T.titleReady(version);
+    sub = T.subReady;
+  } else if (phase === 'installing') {
+    title = T.titleInstalling(version);
+    sub = T.subInstalling;
+  } else if (phase === 'error') {
+    title = T.titleError(version);
+    sub = '';
+  }
+
+  const handleRestart = async () => {
+    if (installBusy) return;
+    setInstallBusy(true);
+    setInstallError('');
+    try {
+      const res = await desktopInstallUpdate();
+      if (!res || res.ok !== true) {
+        const detail = res && typeof res.error === 'string' ? res.error.trim() : '';
+        if (aliveRef.current) setInstallError(detail || desktopUpdateErrorText('install', '', en));
+      }
+    } catch {
+      if (aliveRef.current) setInstallError(desktopUpdateErrorText('install', '', en));
+    } finally {
+      if (aliveRef.current) setInstallBusy(false);
     }
   };
 
-  const skip = () => {
-    writeUpdateState({ skippedVersion: release.version });
-    setPhase('idle');
+  const handleRetry = async () => {
+    if (retryBusy) return;
+    setRetryBusy(true);
+    try {
+      const next = await desktopCheckUpdate();
+      if (aliveRef.current) applyStatus(next);
+    } catch {
+      /* статус ошибки остаётся на экране */
+    } finally {
+      if (aliveRef.current) setRetryBusy(false);
+    }
   };
 
   return (
     <div style={cardStyle} role="status" aria-label="desktop-update" data-testid="desktop-update">
-      <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4 }}>{T.title(release.version)}</div>
-      <div style={{ fontSize: 12.5, color: 'rgba(226,236,255,0.78)', marginBottom: 10 }}>{T.sub}</div>
+      <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4 }}>{title}</div>
+      {sub ? <div style={subStyle}>{sub}</div> : null}
 
       {phase === 'downloading' ? (
-        <div>
-          <div style={{ fontSize: 12.5, marginBottom: 6 }}>{T.downloading(progress)}</div>
-          <div
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(progress * 100)}
-            style={{ height: 8, borderRadius: 999, background: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}
-          >
-            <div
-              style={{
-                height: '100%',
-                width: `${Math.round(progress * 100)}%`,
-                background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-                transition: 'width 0.2s ease',
-              }}
-            />
-          </div>
-        </div>
-      ) : phase === 'ready' ? (
         <div
-          style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}
+          role="progressbar"
+          aria-label={T.progressLabel}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+          style={{ height: 8, borderRadius: 999, background: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}
         >
-          <span style={{ fontSize: 12.5 }}>{T.ready}</span>
+          <div
+            style={{
+              height: '100%',
+              width: `${pct}%`,
+              background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
+              transition: 'width 0.2s ease',
+            }}
+          />
+        </div>
+      ) : null}
+
+      {phase === 'ready' ? (
+        <>
+          {signatureNote ? (
+            <div data-testid="desktop-update-signature" style={noteStyle}>
+              {signatureNote}
+            </div>
+          ) : null}
+          {installError ? (
+            <div role="alert" style={errorStyle}>
+              {installError}
+            </div>
+          ) : null}
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              style={{ ...btnPrimary, opacity: installBusy ? 0.6 : 1 }}
+              disabled={installBusy}
+              onClick={() => void handleRestart()}
+            >
+              {T.restart}
+            </button>
+            <button type="button" style={btnGhost} onClick={() => setDismissed(true)}>
+              {T.hide}
+            </button>
+          </div>
+        </>
+      ) : null}
+
+      {phase === 'installing' ? (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <button type="button" style={btnGhost} onClick={() => setDismissed(true)}>
             {T.hide}
           </button>
         </div>
-      ) : phase === 'error' ? (
+      ) : null}
+
+      {phase === 'error' ? (
         <div>
-          <div style={{ fontSize: 12.5, color: '#ffb4b4', marginBottom: 8 }}>{T.failed(errorText)}</div>
+          <div style={errorStyle}>{errorText}</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" style={btnPrimary} onClick={() => void install()}>
+            <button
+              type="button"
+              style={{ ...btnPrimary, opacity: retryBusy ? 0.6 : 1 }}
+              disabled={retryBusy}
+              onClick={() => void handleRetry()}
+            >
               {T.retry}
             </button>
             <button type="button" style={btnGhost} onClick={() => setDismissed(true)}>
-              {T.later}
+              {T.hide}
             </button>
           </div>
         </div>
-      ) : (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" style={btnPrimary} onClick={() => void install()}>
-            {T.install}
-          </button>
-          <button type="button" style={btnGhost} onClick={() => setDismissed(true)}>
-            {T.later}
-          </button>
-          <button type="button" style={btnGhost} onClick={skip}>
-            {T.skip}
-          </button>
-        </div>
-      )}
+      ) : null}
     </div>
   );
 };

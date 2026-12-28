@@ -6,13 +6,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   desktopCancelNotifications,
+  desktopCheckUpdate,
+  desktopGetIdleSeconds,
   desktopGetInfo,
   desktopGetSettings,
+  desktopGetUpdateState,
   desktopInfoSync,
+  desktopInstallUpdate,
   desktopNotify,
-  desktopOnCheckUpdates,
+  desktopOnLockNow,
+  desktopOnSystemLock,
   desktopOnToggleNav,
-  desktopOnUpdateProgress,
+  desktopOnUpdateStatus,
   desktopOnWindowVisibility,
   desktopPrintHtml,
   desktopSaveBinaryFile,
@@ -25,6 +30,29 @@ import {
   hasDesktopApi,
   isDesktopShell,
 } from '../desktop-bridge';
+
+function updateStatus(overrides: Record<string, unknown> = {}) {
+  return {
+    phase: 'ready',
+    currentVersion: '3.0.54',
+    latestVersion: '3.0.55',
+    percent: 1,
+    receivedBytes: 100,
+    totalBytes: 100,
+    error: '',
+    errorCode: '',
+    releaseNotes: '',
+    publishedAt: '',
+    checkedAt: 1,
+    readyAt: 2,
+    installerName: 'HealthEngine-Setup-3.0.55-windows-x64.exe',
+    checksumVerified: true,
+    signatureStatus: 'unsigned',
+    canRestart: true,
+    mandatory: true,
+    ...overrides,
+  };
+}
 
 function clearDesktopApi() {
   delete (window as unknown as { heDesktop?: unknown }).heDesktop;
@@ -59,9 +87,10 @@ function installDesktopApi(overrides: Record<string, unknown> = {}) {
     printHtml: vi.fn(async () => ({ printed: true })),
     openExternal: vi.fn(async () => true),
     openDataFolder: vi.fn(async () => true),
-    downloadAndInstallUpdate: vi.fn(async () => ({ ok: true, path: 'C:/tmp/setup.exe' })),
-    onUpdateProgress: vi.fn(() => vi.fn()),
-    onCheckUpdates: vi.fn(() => vi.fn()),
+    getUpdateState: vi.fn(async () => updateStatus()),
+    checkUpdate: vi.fn(async () => updateStatus()),
+    installUpdate: vi.fn(async () => ({ ok: true })),
+    onUpdateStatus: vi.fn(() => vi.fn()),
     onToggleNav: vi.fn(() => vi.fn()),
     getDesktopSettings: vi.fn(async () => ({ closeToTray: true, startAtLogin: false })),
     setDesktopSettings: vi.fn(async (patch: Record<string, unknown>) => ({
@@ -71,6 +100,9 @@ function installDesktopApi(overrides: Record<string, unknown> = {}) {
     })),
     setWakeLock: vi.fn(async (active: boolean) => active === true),
     onWindowVisibility: vi.fn(() => vi.fn()),
+    getIdleSeconds: vi.fn(async () => 42),
+    onSystemLock: vi.fn(() => vi.fn()),
+    onLockNow: vi.fn(() => vi.fn()),
     ...overrides,
   };
   (window as unknown as { heDesktop?: unknown }).heDesktop = api;
@@ -96,13 +128,18 @@ describe('desktop-bridge без моста (web/APK/iOS)', () => {
     expect(await desktopSaveTextFile('a.txt', 'x')).toEqual({ saved: false, error: 'desktop-bridge-unavailable' });
     expect(await desktopSaveBinaryFile('a.png', 'AA==')).toEqual({ saved: false, error: 'desktop-bridge-unavailable' });
     expect(await desktopPrintHtml('<p>x</p>')).toEqual({ printed: false, error: 'desktop-bridge-unavailable' });
-    expect(desktopOnUpdateProgress(() => {})()).toBeUndefined();
-    expect(desktopOnCheckUpdates(() => {})()).toBeUndefined();
+    expect(await desktopGetUpdateState()).toBeNull();
+    expect(await desktopCheckUpdate()).toBeNull();
+    expect(await desktopInstallUpdate()).toEqual({ ok: false, error: 'desktop-bridge-unavailable' });
+    expect(desktopOnUpdateStatus(() => {})()).toBeUndefined();
     expect(desktopOnToggleNav(() => {})()).toBeUndefined();
     expect(desktopOnWindowVisibility(() => {})()).toBeUndefined();
     expect(await desktopGetSettings()).toBeNull();
     expect(await desktopSetSettings({ closeToTray: false })).toBeNull();
     expect(await desktopSetWakeLock(true)).toBe(false);
+    expect(await desktopGetIdleSeconds()).toBeNull();
+    expect(desktopOnSystemLock(() => {})()).toBeUndefined();
+    expect(desktopOnLockNow(() => {})()).toBeUndefined();
   });
 });
 
@@ -166,30 +203,47 @@ describe('desktop-bridge с мостом', () => {
     expect(await desktopScheduleNotification(1, 't', 'b', 2)).toBe(false);
   });
 
-  it('6. подписки на прогресс обновления и меню возвращают unsubscribe', () => {
-    const offProgress = vi.fn();
-    const offCheck = vi.fn();
+  it('6. обновления: состояние/проверка/установка и подписки возвращают unsubscribe', async () => {
+    const offStatus = vi.fn();
     const offNav = vi.fn();
+    const status = updateStatus();
     const api = installDesktopApi({
-      onUpdateProgress: vi.fn(() => offProgress),
-      onCheckUpdates: vi.fn(() => offCheck),
+      getUpdateState: vi.fn(async () => status),
+      checkUpdate: vi.fn(async () => updateStatus({ phase: 'checking', canRestart: false })),
+      installUpdate: vi.fn(async () => ({ ok: true, dryRun: true })),
+      onUpdateStatus: vi.fn(() => offStatus),
       onToggleNav: vi.fn(() => offNav),
     });
-    const progressCb = vi.fn();
-    const checkCb = vi.fn();
+    expect(await desktopGetUpdateState()).toEqual(status);
+    expect((await desktopCheckUpdate())?.phase).toBe('checking');
+    expect(await desktopInstallUpdate()).toEqual({ ok: true, dryRun: true });
+    const statusCb = vi.fn();
     const navCb = vi.fn();
-    const off1 = desktopOnUpdateProgress(progressCb);
-    const off2 = desktopOnCheckUpdates(checkCb);
-    const off3 = desktopOnToggleNav(navCb);
-    expect(api.onUpdateProgress).toHaveBeenCalledWith(progressCb);
-    expect(api.onCheckUpdates).toHaveBeenCalledWith(checkCb);
+    const off1 = desktopOnUpdateStatus(statusCb);
+    const off2 = desktopOnToggleNav(navCb);
+    expect(api.onUpdateStatus).toHaveBeenCalledWith(statusCb);
     expect(api.onToggleNav).toHaveBeenCalledWith(navCb);
     off1();
     off2();
-    off3();
-    expect(offProgress).toHaveBeenCalledTimes(1);
-    expect(offCheck).toHaveBeenCalledTimes(1);
+    expect(offStatus).toHaveBeenCalledTimes(1);
     expect(offNav).toHaveBeenCalledTimes(1);
+  });
+
+  it('6a. ошибки IPC обновлений не вылетают наружу', async () => {
+    installDesktopApi({
+      getUpdateState: vi.fn(async () => {
+        throw new Error('no');
+      }),
+      checkUpdate: vi.fn(async () => {
+        throw new Error('no');
+      }),
+      installUpdate: vi.fn(async () => {
+        throw new Error('cannot spawn');
+      }),
+    });
+    expect(await desktopGetUpdateState()).toBeNull();
+    expect(await desktopCheckUpdate()).toBeNull();
+    expect(await desktopInstallUpdate()).toEqual({ ok: false, error: 'cannot spawn' });
   });
 
   it('7. настройки/трей, wake lock и события видимости окна', async () => {
@@ -214,5 +268,28 @@ describe('desktop-bridge с мостом', () => {
     expect(states).toEqual(['hidden', 'visible']);
     off();
     expect(offVisibility).toHaveBeenCalledTimes(1);
+  });
+
+  it('8. бездействие Windows и системная блокировка/замок по трею', async () => {
+    const offSystem = vi.fn();
+    const offLock = vi.fn();
+    const api = installDesktopApi({
+      getIdleSeconds: vi.fn(async () => 125),
+      onSystemLock: vi.fn(() => offSystem),
+      onLockNow: vi.fn(() => offLock),
+    });
+    expect(await desktopGetIdleSeconds()).toBe(125);
+    const systemCb = vi.fn();
+    const lockCb = vi.fn();
+    const off1 = desktopOnSystemLock(systemCb);
+    const off2 = desktopOnLockNow(lockCb);
+    expect(api.onSystemLock).toHaveBeenCalledWith(systemCb);
+    expect(api.onLockNow).toHaveBeenCalledWith(lockCb);
+    off1();
+    off2();
+    expect(offSystem).toHaveBeenCalledTimes(1);
+    expect(offLock).toHaveBeenCalledTimes(1);
+    installDesktopApi({ getIdleSeconds: vi.fn(async () => Number.NaN) });
+    expect(await desktopGetIdleSeconds()).toBeNull();
   });
 });

@@ -13,15 +13,18 @@ import React, { useEffect, useState } from 'react';
 import { isDesktopApp } from '../../core/app-platform';
 import { isBiometricAvailable } from '../../core/native-bridge';
 import {
+  DESKTOP_AUTO_LOCK_OPTIONS,
   DESKTOP_PIN_MAX,
   DESKTOP_PIN_MIN,
   desktopPinPolicyError,
   desktopPinPolicyErrorText,
   disableDesktopLock,
   loadDesktopLock,
+  setDesktopAutoLock,
   setDesktopHello,
   setDesktopPin,
   verifyDesktopPin,
+  type DesktopAutoLockMinutes,
   type DesktopHelloError,
   type DesktopLockSettings,
   type DesktopPinError,
@@ -101,6 +104,20 @@ function buttonStyle(tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties 
   };
 }
 
+const selectStyle: React.CSSProperties = {
+  ...inputStyle,
+  letterSpacing: 0,
+  cursor: 'pointer',
+};
+
+const AUTO_LOCK_LABEL: Record<DesktopAutoLockMinutes, string> = {
+  0: 'Выключена',
+  5: 'Через 5 минут',
+  15: 'Через 15 минут',
+  30: 'Через 30 минут',
+  60: 'Через 1 час',
+};
+
 const errorStyle: React.CSSProperties = {
   marginTop: 8,
   fontSize: 11.5,
@@ -155,6 +172,9 @@ export function DesktopSecurityCard() {
   const [helloBusy, setHelloBusy] = useState(false);
   const [helloError, setHelloError] = useState<string | null>(null);
   const [helloNotice, setHelloNotice] = useState<string | null>(null);
+  const [autoLockBusy, setAutoLockBusy] = useState(false);
+  const [autoLockError, setAutoLockError] = useState<string | null>(null);
+  const [autoLockNotice, setAutoLockNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!desktop) return;
@@ -188,6 +208,26 @@ export function DesktopSecurityCard() {
     setConfirmPin('');
     setPinError(null);
     setPinNotice(null);
+    setAutoLockError(null);
+    setAutoLockNotice(null);
+  };
+
+  const changeAutoLock = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    if (autoLockBusy || !settings.enabled) return;
+    const minutes = Number(e.target.value);
+    setAutoLockBusy(true);
+    setAutoLockError(null);
+    setAutoLockNotice(null);
+    try {
+      const res = setDesktopAutoLock(minutes);
+      setSettings(res.settings);
+      if (res.ok) setAutoLockNotice('Автоблокировка обновлена.');
+      else setAutoLockError('Не удалось сохранить автоблокировку.');
+    } catch {
+      setAutoLockError('Не удалось сохранить автоблокировку.');
+    } finally {
+      setAutoLockBusy(false);
+    }
   };
 
   const filterDigits = (value: string): string => value.replace(/\D/g, '').slice(0, DESKTOP_PIN_MAX);
@@ -197,6 +237,8 @@ export function DesktopSecurityCard() {
     if (busy || mode === 'idle') return;
     setPinError(null);
     setPinNotice(null);
+    setAutoLockError(null);
+    setAutoLockNotice(null);
 
     if (mode === 'enable' || mode === 'change') {
       const policy = desktopPinPolicyError(newPin);
@@ -274,6 +316,8 @@ export function DesktopSecurityCard() {
     setHelloBusy(true);
     setHelloError(null);
     setHelloNotice(null);
+    setAutoLockError(null);
+    setAutoLockNotice(null);
     try {
       const res = await setDesktopHello(true);
       setSettings(res.settings);
@@ -291,6 +335,8 @@ export function DesktopSecurityCard() {
     setHelloBusy(true);
     setHelloError(null);
     setHelloNotice(null);
+    setAutoLockError(null);
+    setAutoLockNotice(null);
     try {
       const res = await setDesktopHello(false);
       setSettings(res.settings);
@@ -477,6 +523,46 @@ export function DesktopSecurityCard() {
           {pinNotice}
         </div>
       )}
+
+      <div data-desktop="auto-lock" style={{ marginTop: 12 }}>
+        <label style={labelStyle} htmlFor="desktop-auto-lock">
+          Автоблокировка при бездействии
+        </label>
+        <select
+          id="desktop-auto-lock"
+          data-desktop="auto-lock-select"
+          aria-describedby="desktop-auto-lock-hint"
+          value={settings.autoLockMinutes}
+          disabled={!settings.enabled || autoLockBusy}
+          onChange={changeAutoLock}
+          style={{
+            ...selectStyle,
+            opacity: !settings.enabled || autoLockBusy ? 0.55 : 1,
+            cursor: !settings.enabled || autoLockBusy ? 'default' : 'pointer',
+          }}
+        >
+          {DESKTOP_AUTO_LOCK_OPTIONS.map((minutes) => (
+            <option key={minutes} value={minutes}>
+              {AUTO_LOCK_LABEL[minutes]}
+            </option>
+          ))}
+        </select>
+        <div id="desktop-auto-lock-hint" data-desktop="auto-lock-hint" style={{ ...subStyle, marginTop: 4 }}>
+          {settings.enabled
+            ? 'Если приложение не используется, экран блокируется. Отсчёт идёт по бездействию Windows (клавиатура/мышь).'
+            : 'Сначала включите блокировку — настройка станет доступной.'}
+        </div>
+        {autoLockError && (
+          <div role="alert" data-desktop="auto-lock-error" style={errorStyle}>
+            {autoLockError}
+          </div>
+        )}
+        {autoLockNotice && (
+          <div role="status" data-desktop="auto-lock-notice" style={noticeStyle}>
+            {autoLockNotice}
+          </div>
+        )}
+      </div>
 
       <div style={{ height: 1, background: 'rgba(255,255,255,0.08)', marginTop: 12, marginBottom: 10 }} />
 

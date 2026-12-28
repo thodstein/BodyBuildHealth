@@ -7,14 +7,14 @@
 
 | Что | Где |
 |---|---|
-| Electron-оболочка | `desktop/main.cjs`, `desktop/preload.cjs`, `desktop/schedule.cjs` |
+| Electron-оболочка | `desktop/main.cjs`, `desktop/preload.cjs`, `desktop/schedule.cjs`, `desktop/updater.cjs`, `desktop/reminder-store.cjs`, `desktop/reminder-tasks.cjs`, `desktop/desktop-settings.cjs` |
 | Иконка | `desktop/build/icon.ico`, `desktop/build/icon.png` (генерит `scripts/build-windows-icon.mjs`) |
 | Конфиг упаковки | `electron-builder.cjs` |
 | Скрипт сборки | `scripts/build-windows.mjs` (`npm run build:windows`) |
 | Workflow | `.github/workflows/windows-build.yml` (windows-latest) |
 | Платформа в коде | `AppPlatform = 'desktop'` (`src/core/app-platform.ts`, `isDesktopApp()`) |
 | Мост нативных возможностей | `window.heDesktop` (`src/core/desktop-bridge.ts`, preload) |
-| Обновления | `src/ui/native/DesktopUpdateBanner.tsx` + `src/core/app-updater.ts` (`windowsUrl`, `pickWindowsAsset`) |
+| Обновления | `desktop/updater.cjs` (main: GitHub Releases → SHA-256 → Authenticode → NSIS `/S`), `src/ui/native/DesktopUpdateBanner.tsx`, `src/ui/desktop/DesktopUpdateCard.tsx`, IPC `he:get-update-state` / `he:check-update` / `he:install-update` / `he:update-status` |
 | E2E-смоук | `e2e/windows-desktop-smoke.mjs` (`npm run e2e:windows`) |
 | Guard | `npm run verify:windows-ci` (`he-verify windows-ci`, Rust) |
 | App id | `com.healthengine.app`, productName `Health Engine` |
@@ -83,11 +83,16 @@ Windows — отдельная платформа `desktop`.
     main-процессе (разовые, ежедневные, еженедельные; id-диапазоны те же, что
     у Capacitor LocalNotifications);
   - `printHtml` — печать/PDF через системный диалог печати (скрытое окно);
-  - `openExternal`, `openDataFolder`, `downloadAndInstallUpdate`,
-    `onUpdateProgress`, `onCheckUpdates`.
+  - `openExternal`, `openDataFolder`;
+  - `getUpdateState`, `checkUpdate`, `installUpdate`, `onUpdateStatus` —
+    обязательное автообновление (проверка/загрузка/установка целиком в main);
+  - `getIdleSeconds` (`powerMonitor.getSystemIdleTime`), `onSystemLock`,
+    `onLockNow` — автоблокировка по бездействию и блокировка из трея/меню.
   - Renderer не получает Node API; IPC валидирует аргументы, схемы URL и имена
-    файлов (`safeFileName`, только `https` для обновлений, только
-    `http/https/mailto/tel` для внешних ссылок).
+    файлов (`safeFileName`, только `http/https/mailto/tel` для внешних ссылок,
+    обновления — только `https://github.com/thodstein/BodyBuildHealth/releases/download/...`
+    с именем `HealthEngine-Setup-*-windows-x64.exe` и доверенные хосты редиректов
+    GitHub CDN).
 - **Платформа**: `detectAppPlatform()` возвращает `desktop` при наличии
   `window.heDesktop` (или `VITE_APP_PLATFORM=desktop`), класс на `<html>` —
   `app-desktop`; `isNativeApp()` остаётся только для APK/iOS (стили и гейты
@@ -187,8 +192,62 @@ Windows — отдельная платформа `desktop`.
   поддерживают платформенный аутентификатор, UI честно сообщает об этом, PIN
   продолжает работать. Карточка «Безопасность входа (Windows)» — там же, в
   разделе 4.4 Windows · система.
+- **Обязательные автообновления (main-процесс).** `desktop/updater.cjs` +
+  `desktop/main.cjs`: при старте (через 15 с; в тестовом профиле — 1,5 с), раз в
+  6 часов, после выхода Windows из сна и по «Справка → Проверить обновления» /
+  пункту трея main сам запрашивает `releases?per_page=20` GitHub API, выбирает
+  самый новый опубликованный релиз с Windows-установщиком строже текущей версии
+  (`HealthEngine-Setup-*-windows-x64.exe`) и автоматически скачивает его в
+  `%APPDATA%\Health Engine\updates` (`.part` → атомарное переименование, прогресс
+  в `he:update-status`). Перед установкой обязательны: проверка URL и хостов
+  редиректов, SHA-256 из `SHA256SUMS-windows.txt` релиза (фолбэк — `digest`
+  GitHub API; без контрольной суммы автоустановка отклоняется), потоковая
+  проверка SHA-256 и проверка Authenticode через
+  `Get-AuthenticodeSignature` (статус `HashMismatch`/`NotTrusted` → установщик
+  удаляется; `NotSigned` допустим для неподписанной сборки и честно показывается
+  в UI; `UnknownError` → `unknown`). Готовый проверенный установщик сохраняется
+  в `update-state.json` и переживает перезапуск (при старте SHA-256 и подпись
+  перепроверяются; если версия уже установлена — установщик удаляется).
+  Установка: NSIS-установщик запускается скрыто с `--updated /S --no-force-run`
+  при выходе из приложения (трей «Выход»/меню) или с `--updated /S --force-run`
+  при «Перезапустить и обновить» в баннере/настройках/трее; приложение
+  закрывается, установщик ставит новую версию поверх и (при перезапуске)
+  запускает её. Пропуск версии/отказ от
+  обновления не предусмотрены; при офлайне баннер/карточка показывают ошибку,
+  повторная попытка — через 30 минут или вручную. В `HE_DESKTOP_USER_DATA`
+  (e2e) допустим локальный фид `HE_DESKTOP_UPDATE_FEED` и dry-run установки
+  `HE_DESKTOP_UPDATE_DRY_RUN=1`. Баннер `DesktopUpdateBanner` показывает
+  доступное обновление/прогресс/проверку/готовность/ошибку; карточка
+  «Обновления (Windows)» — в «Профиль → Настройки → 4.4 Windows · система».
+- **Фоновые напоминания при закрытом приложении.** Помимо таймеров в процессе
+  (`scheduled-notifications.json`), desktop-версия синхронизирует разовые,
+  ежедневные и еженедельные напоминания с Планировщиком задач Windows
+  (`desktop/reminder-tasks.cjs`, папка `\HealthEngine\`, задачи
+  `Reminder-<id>` → `<exe> --fire-reminder <id>`). Если приложение уже
+  запущено (в т.ч. в трее), второй экземпляр получает `--fire-reminder <id>`,
+  сверяет срок/`lastFiredAt` и показывает уведомление без дубля; если закрыто —
+  первый экземпляр стартует без окна, показывает нативное уведомление, снимает
+  разовую запись/обновляет `lastFiredAt` повторяющейся, пересинхронизирует
+  задания (снятая разовая запись не остаётся в Планировщике) и выходит.
+  Расписание пересинхронизируется после каждого изменения/срабатывания; синки
+  сериализованы (устаревший снимок не вернёт отменённое задание). Поздний
+  запуск задачи после сна/гибернации (`-StartWhenAvailable`) допускается до
+  30 минут опоздания (и до 2 минут раннего срабатывания); дубль с in-process
+  таймером отсекается по `lastFiredAt`. В тестовом профиле задачи не создаются
+  (opt-in `HE_DESKTOP_REMINDER_TASKS=1`).
+- **Автоблокировка по бездействию.** В `DesktopLockSettings` добавлено
+  `autoLockMinutes` (0/5/15/30/60, по умолчанию 15) — выбор в карточке
+  «Блокировка приложения (Windows)». Renderer раз в 15 с сверяет
+  `powerMonitor.getSystemIdleTime()` (IPC `he:get-idle-seconds`) с порогом и
+  включает замок; дополнительно замок включается по системной блокировке/сну
+  Windows (`powerMonitor` `lock-screen`/`suspend` → `he:system-lock`), после
+  скрытия/сворачивания окна и по пункту «Заблокировать приложение» в меню
+  «Файл» и трее (`he:lock-now`).
 - **Речь.** Озвучка — web `speechSynthesis` (голоса Windows, если установлены);
-  распознавание речи (диктовка) в Electron недоступно и честно сообщает об этом.
+  распознавание речи (диктовка) в Electron недоступно: Chromium Web Speech
+  Recognition в Electron не работает, а в Windows без установленного пакета
+  распознавания (`System.Speech.Recognition` вернул 0 распознавателей на
+  тестовом ПК) нативный мост невозможен — UI честно сообщает об этом.
 
 ## 3. Паритет с Android/iOS и честные ограничения
 
@@ -204,21 +263,25 @@ Windows — отдельная платформа `desktop`.
   штрихкоды по изображению и камере, лабораторные бланки, 3D/WebGL (Three.js),
   биомеханика, все планировщики;
 - уведомления и напоминания (заметки/задачи/тренер, ежедневные/еженедельные)
-  через main-процесс — работают, **пока приложение запущено** (в том числе
-  свёрнуто в трей/на панель задач; `backgroundThrottling: false`); расписание
-  сохраняется в `userData/scheduled-notifications.json` и переживает перезапуск;
-- обновления: при старте (раз в сутки) и по «Справка → Проверить обновления»
-  приложение смотрит GitHub Releases, берёт ассет `windowsUrl`
-  (`HealthEngine-Setup-*-windows-x64.exe`), скачивает установщик с прогрессом
-  в `%TEMP%\HealthEngine-Update`, запускает его и закрывается.
+  через main-процесс — работают в запущенном приложении (в том числе свёрнутом
+  в трей/на панель задач; `backgroundThrottling: false`), а при полностью
+  закрытом приложении срабатывают через задачи Планировщика Windows
+  (`\HealthEngine\Reminder-<id>` → `<exe> --fire-reminder <id>`); расписание
+  хранится в `userData/scheduled-notifications.json` и переживает перезапуск;
+- обновления — обязательные и автоматические: main-процесс сам проверяет
+  GitHub Releases, автоматически скачивает установщик с проверкой SHA-256 и
+  подписи, ставит его при выходе или по кнопке «Перезапустить и обновить»
+  (подробно — §2.2).
 
 Осознанные ограничения (не баги сборки):
 
-- **Фон после закрытия приложения.** В отличие от Android/iOS (системный
-  планировщик), на Windows напоминания не сработают, если приложение полностью
-  закрыто («Выход» в трее/меню). Для фоновых напоминаний окно должно быть
-  запущено — в трее, в том числе через автозапуск `--autostart`; расписание при
-  этом не теряется после перезапуска.
+- **Фон после выхода из Windows.** Задачи Планировщика Windows срабатывают для
+  вошедшего пользователя (в т.ч. если приложение полностью закрыто); после
+  выхода из учётной записи/выключения ПК уведомление не показывается, а
+  пропущенное разовое напоминание отбрасывается при следующем запуске
+  (повторяющееся переносится на следующий срок). Если задачи Планировщика
+  отключены политикой/антивирусом, остаётся in-process таймер при запущенном
+  приложении (в т.ч. через автозапуск `--autostart`).
 - **Мобильные интеграции.** Health Connect/HealthKit (`@capgo/capacitor-health`),
   виджеты рабочего стола, `LiveUpdate` OTA-бандлы и пуш-токены — только мобильные
   платформы. На Windows остаются веб-сценарии: выбор фото/файла, камера через
@@ -234,8 +297,19 @@ Windows — отдельная платформа `desktop`.
   (переживают Reload/перезапуск). При недоступности платформенного
   аутентификатора на `app://` остаётся PIN; замок перекрывает все модалки
   (портал в `body`, z-index выше приложения) и повторно включается после
-  скрытия/сворачивания окна. APK-экран `NativeAppLock` и карточка биометрии APK
-  не менялись.
+  скрытия/сворачивания окна, системной блокировки/сна, из трея/меню и по
+  бездействию Windows (0/5/15/30/60 мин, по умолчанию 15). APK-экран
+  `NativeAppLock` и карточка биометрии APK не менялись.
+- **Автообновления и SmartScreen.** Без Authenticode-сертификата установщик
+  неподписан: при ручном скачивании из браузера SmartScreen покажет
+  предупреждение. Автообновление всё равно проверяет целостность по SHA-256 из
+  `SHA256SUMS-windows.txt` (или `digest` GitHub API) и отклоняет файл с
+  повреждённой/недоверенной подписью (`HashMismatch`/`NotTrusted`); неподписанный
+  установщик (`NotSigned`) допускается и явно помечается в UI. Контрольная сумма
+  из того же GitHub-релиза защищает от повреждения/подмены при загрузке, но не
+  заменяет собой доверенную подпись издателя: для продакшен-релиза нужен
+  сертификат (§4.1). Если в релизе нет Windows-ассета или контрольной суммы,
+  автообновление не устанавливает файл и показывает причину.
 - **Только мобильные функции (на Windows отключены/ведут себя как web).**
   Health Connect/HealthKit (`@capgo/capacitor-health`), импорт веса в здоровье,
   виджеты рабочего стола и их синк, FCM-пуш-токены, нативный MLKit-сканер
@@ -366,10 +440,15 @@ npm run type-check
 node --max-old-space-size=4096 ./node_modules/vitest/vitest.mjs run `
   src/core/__tests__/app-platform.test.ts `
   src/core/__tests__/desktop-bridge.test.ts `
+  src/core/__tests__/desktop-updater.test.ts `
+  src/core/__tests__/desktop-reminder-tasks.test.ts `
+  src/core/__tests__/desktop-stores.test.ts `
+  src/core/__tests__/desktop-lock.test.ts `
   src/core/__tests__/native-bridge-desktop.test.ts `
   src/core/__tests__/desktop-schedule.test.ts `
   src/core/__tests__/app-updater.test.ts `
-  src/ui/__tests__/desktop-update-banner.test.tsx
+  src/ui/__tests__/desktop-update-banner.test.tsx `
+  src/ui/__tests__/desktop-update-card.test.tsx
 npm run verify:windows-ci
 npm run verify:ios-ci
 npm run build:windows              # web-билд + NSIS/portable ZIP в dist-windows/
@@ -379,10 +458,16 @@ npx prettier --check desktop/*.cjs electron-builder.cjs scripts/build-windows*.m
 ```
 
 `e2e/windows-desktop-smoke.mjs` запускает реальный Electron на собранном
-`dist/` (или упакованный exe через `HE_DESKTOP_EXECUTABLE=...`), проверяет
-`data-platform=desktop`, `window.heDesktop`, сохранение файла через подменённый
-системный диалог, backup-хранилище, планировщик уведомлений, отклонение
-file:// в `openExternal` и отсутствие `pageerror`; делает скриншот окна в temp.
+`dist/` (или упакованный exe через `HE_DESKTOP_EXECUTABLE=...`), поднимает
+локальный фид обновлений (release 9.9.9 + установщик + `SHA256SUMS-windows.txt`,
+dry-run установки) и проверяет `data-platform=desktop`, `window.heDesktop`,
+сворачиваемую навигацию, настройки трея/автозапуска, закрытие в трей, wake
+lock, сохранение файла через подменённый системный диалог, backup-хранилище,
+планировщик уведомлений, полный цикл автообновления (фид → загрузка → SHA-256 →
+готовность → install dry-run), `getIdleSeconds`, замок/PIN/re-lock, отклонение
+file:// в `openExternal`, запуск `--fire-reminder` при закрытом приложении
+(headless-напоминание снимает разовую запись) и отсутствие `pageerror`; делает
+скриншот окна в temp.
 
 ## 7. Версии и релиз
 
@@ -394,6 +479,12 @@ file:// в `openExternal` и отсутствие `pageerror`; делает ск
   прикладывают артефакты к одному GitHub Release. Ручной запуск:
   Actions → `windows-build` → Run workflow (`version`, `publish`); публикация
   ручной сборки разрешена только с `main` (проверка в `apk-version.mjs`).
+- Для автообновления в релиз вместе с установщиком обязан попасть
+  `SHA256SUMS-windows.txt` (workflow кладёт его в каждый релиз с Windows-сборкой;
+  там же установщик `HealthEngine-Setup-<version>-windows-x64.exe`). Новый
+  Windows-релиз становится доступен установленным версиям автоматически после
+  публикации ассетов; релизы без Windows-ассетов/контрольной суммы игнорируются
+  (автоустановка не выполняется).
 - CI (`ci.yml`) дополнительно гоняет `verify:windows-ci` и `verify:ios-ci`.
 
 ## 8. Файлы этой волны
@@ -402,10 +493,13 @@ file:// в `openExternal` и отсутствие `pageerror`; делает ск
 - `src/styles-desktop.css` (desktop-only чанк), `src/core/desktop-shell.ts`
   (desktop-only чанк сворачиваемой навигации), правки `src/main.tsx`
   (динамические импорты только для `platform === 'desktop'`);
-- `desktop/reminder-store.cjs`, `desktop/desktop-settings.cjs` (трей, автозапуск,
-  персист напоминаний); `src/core/desktop-lock.ts`, `src/ui/desktop/*`
-  (блокировка PIN/Windows Hello, карточки «Windows-версия» и «Безопасность
-  входа»); правки `src/App.tsx`, `src/core/data-space.ts`,
+- `desktop/reminder-store.cjs`, `desktop/reminder-tasks.cjs`,
+  `desktop/desktop-settings.cjs`, `desktop/updater.cjs` (трей, автозапуск,
+  персист и фоновые задачи напоминаний, обязательные автообновления);
+  `src/core/desktop-lock.ts`, `src/ui/desktop/*` (блокировка PIN/Windows Hello,
+  автоблокировка по бездействию, карточки «Windows-версия», «Обновления
+  (Windows)» и «Безопасность входа»); правки `src/App.tsx`,
+  `src/core/data-space.ts`,
   `src/ui/screens/ProfileScreen_v2/ProfileSettingsTab.tsx`,
   `src/ui/native/useWakeLock.ts`, `src/core/support-reminders.ts`;
 - Windows-камера/OCR: `src/core/native-bridge.ts` (видео desktop),
@@ -419,12 +513,15 @@ file:// в `openExternal` и отсутствие `pageerror`; делает ск
 - `src/core/desktop-bridge.ts`, `src/core/app-platform.ts`, `src/core/app-config.ts`,
   `src/core/native-bridge.ts`, `src/core/apk-share.ts`, `src/core/notifications.ts`,
   `src/core/app-updater.ts`, `src/core/pwa-manager.ts`, `src/core/service-worker.ts`,
-  `src/main.tsx`, `vite.config.ts`, `src/ui/native/DesktopUpdateBanner.tsx`;
+  `src/main.tsx`, `vite.config.ts`, `src/ui/native/DesktopUpdateBanner.tsx`,
+  `src/ui/desktop/DesktopUpdateCard.tsx`, `src/ui/desktop/update-text.ts`;
   web/TG/APK-стили (`styles.css`, `styles-native*.css`) не менялись — только
   `src/styles-desktop.css`;
 - тесты: `src/core/__tests__/desktop-bridge.test.ts`,
   `src/core/__tests__/desktop-shell.test.ts`,
   `src/core/__tests__/desktop-lock.test.ts`,
+  `src/core/__tests__/desktop-updater.test.ts`,
+  `src/core/__tests__/desktop-reminder-tasks.test.ts`,
   `src/core/__tests__/desktop-stores.test.ts`,
   `src/core/__tests__/desktop-ocr-offline.test.ts`,
   `src/core/__tests__/desktop-ocr-pdf.test.ts`,
@@ -434,6 +531,7 @@ file:// в `openExternal` и отсутствие `pageerror`; делает ск
   `src/ui/__tests__/desktop-windows-card.test.tsx`,
   `src/ui/__tests__/wake-lock-native.test.tsx`,
   `src/ui/__tests__/desktop-update-banner.test.tsx`,
+  `src/ui/__tests__/desktop-update-card.test.tsx`,
   `src/ui/components/__tests__/barcode-scanner-desktop.test.tsx`,
   `src/ui/__tests__/barcode-nutrition-desktop.test.tsx`,
   `src/ui/screens/ProfileScreen_v2/__tests__/profile-settings-desktop.test.tsx`,

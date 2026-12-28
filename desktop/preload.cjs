@@ -87,9 +87,10 @@ contextBridge.exposeInMainWorld('heDesktop', {
   printHtml: (html) => ipcRenderer.invoke('he:print-html', { html: String(html ?? '') }),
   openExternal: (url) => ipcRenderer.invoke('he:open-external', { url: String(url ?? '') }),
   openDataFolder: () => ipcRenderer.invoke('he:open-data-folder'),
-  downloadAndInstallUpdate: (url) => ipcRenderer.invoke('he:download-update', { url: String(url ?? '') }),
-  onUpdateProgress: (callback) => subscribe('he:update-progress', callback),
-  onCheckUpdates: (callback) => subscribe('he:menu-check-updates', callback),
+  getUpdateState: () => ipcRenderer.invoke('he:get-update-state'),
+  checkUpdate: () => ipcRenderer.invoke('he:check-update'),
+  installUpdate: () => ipcRenderer.invoke('he:install-update'),
+  onUpdateStatus: (callback) => subscribe('he:update-status', callback),
   onToggleNav: (callback) => subscribe('he:toggle-nav', callback),
   getDesktopSettings: () => ipcRenderer.invoke('he:get-desktop-settings'),
   setDesktopSettings: (patch) =>
@@ -99,4 +100,7 @@ contextBridge.exposeInMainWorld('heDesktop', {
     ),
   setWakeLock: (active) => ipcRenderer.invoke('he:set-wake-lock', { active: active === true }),
   onWindowVisibility: (callback) => subscribe('he:window-visibility', callback),
+  getIdleSeconds: () => ipcRenderer.invoke('he:get-idle-seconds'),
+  onSystemLock: (callback) => subscribe('he:system-lock', callback),
+  onLockNow: (callback) => subscribe('he:lock-now', callback),
 });

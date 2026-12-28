@@ -24,6 +24,7 @@ import {
   isDesktopLockEnabled,
   loadDesktopLock,
   resetDesktopPinThrottle,
+  setDesktopAutoLock,
   setDesktopHello,
   setDesktopPin,
   verifyDesktopPin,
@@ -141,7 +142,108 @@ describe('DesktopSecurityCard: смена и выключение PIN', () => {
     expect(isDesktopLockEnabled()).toBe(false);
     expect(loadDesktopLock().pin).toBeNull();
     expect(loadDesktopLock().hello).toBe(false);
+    expect(loadDesktopLock().autoLockMinutes).toBe(15);
     expect(bridgeMocks.disableBiometrics).toHaveBeenCalled();
+    const select = container.querySelector('[data-desktop="auto-lock-select"]') as HTMLSelectElement;
+    expect(select.disabled).toBe(true);
+    expect(select.value).toBe('15');
+  });
+});
+
+describe('DesktopSecurityCard: автоблокировка при бездействии', () => {
+  it('при выключенной блокировке select недоступен и объясняет почему', async () => {
+    const { container } = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: не подключён'));
+    const select = container.querySelector('[data-desktop="auto-lock-select"]') as HTMLSelectElement;
+    expect(select).not.toBeNull();
+    expect(select.disabled).toBe(true);
+    expect(select.value).toBe('15');
+    expect(screen.getByLabelText('Автоблокировка при бездействии')).toBe(select);
+    expect(screen.getByText('Сначала включите блокировку — настройка станет доступной.')).toBeTruthy();
+    const labels = Array.from(select.options).map((o) => o.textContent);
+    expect(labels).toEqual(['Выключена', 'Через 5 минут', 'Через 15 минут', 'Через 30 минут', 'Через 1 час']);
+    expect(container.querySelector('[data-desktop="auto-lock-notice"]')).toBeNull();
+    expect(container.querySelector('[data-desktop="auto-lock-error"]')).toBeNull();
+  });
+
+  it('показывает сохранённое значение при включённой блокировке', async () => {
+    await setDesktopPin('1234');
+    expect(setDesktopAutoLock(30).ok).toBe(true);
+    const { container } = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: не подключён'));
+    const select = container.querySelector('[data-desktop="auto-lock-select"]') as HTMLSelectElement;
+    expect(select.disabled).toBe(false);
+    expect(select.value).toBe('30');
+    expect(screen.getByText(/Если приложение не используется, экран блокируется/)).toBeTruthy();
+  });
+
+  it('смена select сохраняет 30 минут, обновляет значение и показывает уведомление', async () => {
+    await setDesktopPin('1234');
+    const { container } = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: не подключён'));
+    const select = container.querySelector('[data-desktop="auto-lock-select"]') as HTMLSelectElement;
+    expect(select.disabled).toBe(false);
+
+    fireEvent.change(select, { target: { value: '30' } });
+    await waitFor(() => expect(select.value).toBe('30'));
+    const notice = container.querySelector('[data-desktop="auto-lock-notice"]');
+    expect(notice?.textContent).toBe('Автоблокировка обновлена.');
+    expect(notice?.getAttribute('role')).toBe('status');
+    expect(loadDesktopLock().autoLockMinutes).toBe(30);
+    expect(JSON.parse(localStorage.getItem('he_desktop_lock_v1') || '{}').autoLockMinutes).toBe(30);
+
+    fireEvent.change(select, { target: { value: '0' } });
+    await waitFor(() => expect(select.value).toBe('0'));
+    expect(loadDesktopLock().autoLockMinutes).toBe(0);
+
+    // Другое действие сбрасывает уведомление автоблокировки.
+    fireEvent.click(screen.getByRole('button', { name: 'Изменить PIN' }));
+    expect(container.querySelector('[data-desktop="auto-lock-notice"]')).toBeNull();
+  });
+
+  it('ошибка сохранения автоблокировки показывает alert и не меняет значение', async () => {
+    await setDesktopPin('1234');
+    const { container } = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: не подключён'));
+    const select = container.querySelector('[data-desktop="auto-lock-select"]') as HTMLSelectElement;
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    try {
+      fireEvent.change(select, { target: { value: '60' } });
+      await waitFor(() => {
+        const alert = container.querySelector('[data-desktop="auto-lock-error"]');
+        expect(alert?.textContent).toBe('Не удалось сохранить автоблокировку.');
+        expect(alert?.getAttribute('role')).toBe('alert');
+      });
+      expect(select.value).toBe('15');
+      expect(container.querySelector('[data-desktop="auto-lock-notice"]')).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(loadDesktopLock().autoLockMinutes).toBe(15);
+  });
+
+  it('при сбое хранилища select остаётся на прежнем значении и показывает alert', async () => {
+    await setDesktopPin('1234');
+    expect(setDesktopAutoLock(30).ok).toBe(true);
+    const { container } = render(<DesktopSecurityCard />);
+    await waitFor(() => expect(statusText(container)).toContain('Windows Hello: не подключён'));
+    const select = container.querySelector('[data-desktop="auto-lock-select"]') as HTMLSelectElement;
+    expect(select.value).toBe('30');
+    const spy = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    try {
+      fireEvent.change(select, { target: { value: '5' } });
+      expect(container.querySelector('[data-desktop="auto-lock-error"]')?.textContent).toBe(
+        'Не удалось сохранить автоблокировку.',
+      );
+      expect(select.value).toBe('30');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(loadDesktopLock().autoLockMinutes).toBe(30);
   });
 });
 
