@@ -18,6 +18,8 @@ import {
   productToFoodItem,
   searchByName as searchOFF,
 } from '../../../../engines/openfoodfacts.engine';
+import { offPassport, type OffPassport } from '../../../../engines/off-passport';
+import { OffPassportBadges } from './OffPassportBadges';
 import { searchSharedCatalogByName } from '../../../../engines/food-barcode-catalog.engine';
 import {
   RETAIL_CHAINS,
@@ -794,12 +796,18 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
    * >250 мс отдаёт дебаунсу 8,9,10,…,14 — на каждой длине уходила своя цепочка
    * OFF (до 6 параллельных по 4–8 запросов), из-за чего OFF отвечал 429/503. */
   const barcodeLengthOk = BARCODE_LENGTHS.has(barcodeQuery.length);
-  const [barcodeFound, setBarcodeFound] = useState<{ product: any; incomplete: boolean; barcode: string } | null>(null);
+  const [barcodeFound, setBarcodeFound] = useState<{
+    product: any;
+    incomplete: boolean;
+    barcode: string;
+    /** Паспорт OFF (Nutri-Score/NOVA/уровни/аллергены/состав); null — OFF не отдал данных. */
+    passport?: OffPassport | null;
+  } | null>(null);
   const [barcodeLoading, setBarcodeLoading] = useState(false);
   /** Последний искомый код и его результат: повторный тот же код не гоняет сеть. */
   const lastBarcodeLookupRef = useRef<{
     code: string;
-    found: { product: any; incomplete: boolean; barcode: string } | null;
+    found: { product: any; incomplete: boolean; barcode: string; passport?: OffPassport | null } | null;
   } | null>(null);
   useEffect(() => {
     if (!barcodeQuery) {
@@ -829,6 +837,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
               product: per100Food(productToFoodItem(res.hit.product)),
               incomplete: res.hit.incomplete,
               barcode: res.barcode || barcodeQuery,
+              passport: offPassport(res.hit.product),
             }
           : null;
         lastBarcodeLookupRef.current = { code: barcodeQuery, found };
@@ -2301,6 +2310,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                           barcodeFound.product.fat,
                           barcodeFound.product.carbs,
                         )}
+                        <OffPassportBadges passport={barcodeFound.passport ?? null} />
                       </div>
                       {favButton(barcodeFound.product)}
                     </>
@@ -2310,6 +2320,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                       <div style={{ ...metaStyle, color: 'rgba(251,191,36,0.9)' }}>
                         штрихкод {barcodeQuery} • найден, но без КБЖУ
                       </div>
+                      <OffPassportBadges passport={barcodeFound.passport ?? null} />
                     </div>
                   ) : !barcodeLengthOk ? (
                     <span className="nd-barcode-hint" style={{ fontSize: 11, color: 'rgba(251,191,36,0.9)' }}>

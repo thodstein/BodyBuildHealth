@@ -1,4 +1,20 @@
 import { db } from '../core/db';
+import {
+  offPassport,
+  parseIngredientsText,
+  parseNutriScore,
+  parseNovaGroup,
+  parseNutrientLevels,
+  parseOffTags,
+  type OffNovaGroup,
+  type OffNutriScore,
+  type OffNutrientLevel,
+  type OffNutrientLevels,
+  type OffPassport,
+} from './off-passport';
+
+export { offPassport };
+export type { OffNutriScore, OffNovaGroup, OffNutrientLevel, OffNutrientLevels, OffPassport };
 
 export interface OFFProduct {
   id: string;
@@ -28,6 +44,14 @@ export interface OFFProduct {
     vitaminD?: number;
     vitaminB12?: number;
   };
+  /** Паспорт качества OFF (ODbL): Nutri-Score, NOVA, nutrient_levels, аллергены/следы/метки, состав. */
+  nutriscoreGrade?: OffNutriScore;
+  novaGroup?: OffNovaGroup;
+  nutrientLevels?: OffNutrientLevels;
+  allergens?: string[];
+  traces?: string[];
+  labels?: string[];
+  ingredientsText?: string;
 }
 
 // Корни сайтов, а не /api/v0: `search.pl` живёт в корне
@@ -39,7 +63,8 @@ const OFF_WEB_WORLD = 'https://world.openfoodfacts.org';
 const OFF_SEARCH = 'https://search.openfoodfacts.org/search';
 /** Поля v2-продукта: ровно то, из чего normalizeProduct собирает запись. */
 const PRODUCT_FIELDS =
-  'code,product_name,product_name_ru,brands,categories,nutriments,serving_quantity,image_small_url';
+  'code,product_name,product_name_ru,brands,categories,nutriments,serving_quantity,image_small_url' +
+  ',nutriscore_grade,nova_group,nutrient_levels,allergens,traces,labels,ingredients_text';
 /** Поля search-a-licious: nutriments он не отдаёт вообще — КБЖУ добираем по коду. */
 const SEARCH_FIELDS = 'code,product_name,product_name_ru,brands,countries';
 const CACHE_STORE = 'food_cache';
@@ -218,7 +243,7 @@ export function normalizeProduct(p: any): OFFProduct | null {
     if (kjValue && kjValue > 0) kcal = kjValue / 4.184;
     else if (energyValue && energyValue > 0) kcal = energyValue / 4.184;
   }
-  return {
+  const product: OFFProduct = {
     id: p.code || p._id || '',
     barcode: p.code || '',
     name,
@@ -247,6 +272,23 @@ export function normalizeProduct(p: any): OFFProduct | null {
       vitaminB12: micrograms('vitamin-b12'),
     },
   };
+  // Паспорт качества добавляем только когда поля непустые: старые записи и
+  // ожидания тестов не должны обрастать undefined-ключами.
+  const nutriscoreGrade = parseNutriScore(p.nutriscore_grade);
+  const novaGroup = parseNovaGroup(p.nova_group);
+  const nutrientLevels = parseNutrientLevels(p.nutrient_levels);
+  const allergens = parseOffTags(p.allergens);
+  const traces = parseOffTags(p.traces);
+  const labels = parseOffTags(p.labels);
+  const ingredientsText = parseIngredientsText(p.ingredients_text);
+  if (nutriscoreGrade) product.nutriscoreGrade = nutriscoreGrade;
+  if (novaGroup) product.novaGroup = novaGroup;
+  if (nutrientLevels) product.nutrientLevels = nutrientLevels;
+  if (allergens) product.allergens = allergens;
+  if (traces) product.traces = traces;
+  if (labels) product.labels = labels;
+  if (ingredientsText) product.ingredientsText = ingredientsText;
+  return product;
 }
 
 async function getCached(barcode: string): Promise<OFFProduct | null> {

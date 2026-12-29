@@ -38,3 +38,15 @@
 - **Собственный код** (написан по идеям open-source, без копирования чужого кода): `src/engines/studios/*` — Strength Profile (агрегат существующих перцентилей приложения, не внешняя норма), e1RM-история/PR, return-to-training (эвристика приложения), weekly-review, load-heatmap, progression-dsl (без eval), quality-diff, workout-import (CSV Strong/Hevy/FitNotes), weekly-checkin (энергобаланс 7700 ккал/кг — стандартное приближение, не медицинская норма), micronutrient-report (NIH ODS / EU NRV 2019), kidney-view-model (KDIGO 2024, PMID 38490803; только представление поверх существующего движка), peri-suggestions (FOOD_DB; ISSN 2021 caffeine 3–6 мг/кг, кап 400 мг/сут), supplement-timeline (mix-evidence-doses/mix-safety-gates), training-nl (shorthand).
 - **UI** новых студий — собственный «Тренировочный журнал мастера» (`TrainingStudio.css`, `StudioKit.tsx`), без брендов/логотипов/строк чужих приложений.
 - **Медицинские/числовые пороги:** используются только существующие доказательные движки/константы либо явно указанные источники (KDIGO 2024, ISSN 2021, NIH ODS/EU NRV 2019); там, где источника нет — честное «нет данных»/«—».
+
+## Волна «Доноры» (30.12.2026)
+
+- **Open Food Facts** (данные ODbL; движок `src/engines/openfoodfacts.engine.ts`) — поля `nutriscore_grade`, `nova_group`,
+  `nutrient_levels`, `allergens`, `traces`, `labels`, `ingredients_text` теперь запрашиваются и показываются как
+  «паспорт продукта» (`src/engines/off-passport.ts`, `OffPassportBadges.tsx`, карточки штрихкода в `AddFoodPanel` и
+  `BarcodeScanner`). Это маркировка упаковки OFF, не медицинская оценка; отсутствие полей → блок скрыт.
+- **strong-statistics (MIT) / openGym (AGPL-3.0)** — паттерн «rep ranges»: рекорды по диапазонам повторов в
+  `src/engines/studios/strength-history.engine.ts` (`repRangeBests`: 1 / 2–3 / 4–5 / 6–8 / 9–10 / 11–12 / 13–15 повторов)
+  и таблица «По диапазонам повторов» в `StudioStrengthExtras.tsx`; e1RM — существующий консенсус `estimate1RMConsensus`.
+  Собственный код.
+- Полный каталог доноров по всем модулям: `docs/OPEN-SOURCE-DONORS-2026-12-30.md`; отчёт волны: `docs/DONORS-WAVE-2026-12-30.md`.

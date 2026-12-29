@@ -75,6 +75,15 @@ export interface StrengthHistoryPoint {
   tonnage: number;
 }
 
+export interface StrengthHistoryRepRangeBest {
+  rangeId: string;
+  label: string;
+  weightKg: number;
+  reps: number;
+  e1rm: number;
+  date: string;
+}
+
 export interface StrengthHistoryExercise {
   exerciseId: string;
   exerciseName: string;
@@ -87,6 +96,8 @@ export interface StrengthHistoryExercise {
   daysSince: number | null;
   totalTonnage: number;
   totalSets: number;
+  /** Лучший подход в каждом диапазоне повторов (движок strength-history). */
+  repRangeBests?: StrengthHistoryRepRangeBest[];
 }
 
 export interface StrengthHistoryPr {
@@ -402,6 +413,18 @@ const HISTORY_POINT_COLUMNS: LedgerColumn<StrengthHistoryPoint>[] = [
   { key: 'tonnage', label: 'Тоннаж, кг', align: 'right', render: (p) => fmtNum(p.tonnage, 0) },
 ];
 
+const REP_RANGE_COLUMNS: LedgerColumn<StrengthHistoryRepRangeBest>[] = [
+  { key: 'range', label: 'Диапазон повторов', render: (r) => r.label },
+  {
+    key: 'best',
+    label: 'Лучший подход',
+    align: 'right',
+    render: (r) => `${fmtNum(r.weightKg, 1)}×${fmtNum(r.reps, 0)}`,
+  },
+  { key: 'e1rm', label: 'e1RM, кг', align: 'right', render: (r) => fmtNum(r.e1rm, 1) },
+  { key: 'date', label: 'Дата', align: 'right', render: (r) => fmtDateFull(r.date) },
+];
+
 export const StrengthHistoryCard: React.FC<{
   history: StrengthHistoryLike;
   selectedExerciseId?: string | null;
@@ -443,6 +466,8 @@ export const StrengthHistoryCard: React.FC<{
     label: fmtDateShort(p.date),
     value: Number.isFinite(p.e1rm) ? p.e1rm : 0,
   }));
+
+  const repRangeBests = Array.isArray(active.repRangeBests) ? active.repRangeBests : [];
 
   const hasBest = active.bestE1rm != null && Number.isFinite(active.bestE1rm);
   const delta = active.prDeltaKg;
@@ -505,6 +530,17 @@ export const StrengthHistoryCard: React.FC<{
           rows={active.points}
           rowKey={(p, i) => `${p.date}-${i}`}
           empty="Точек e1RM пока нет"
+        />
+      </Worksheet>
+
+      <Worksheet label="По диапазонам повторов" desc="Лучший подход в каждом диапазоне">
+        <LedgerTable
+          ariaLabel={`Рекорды по диапазонам повторов: ${active.exerciseName}`}
+          className="tstudio-strength-ledger tstudio-strength-repranges"
+          columns={REP_RANGE_COLUMNS}
+          rows={repRangeBests}
+          rowKey={(r) => r.rangeId}
+          empty="Нет данных по диапазонам — нужны подходы с весом и повторами"
         />
       </Worksheet>
 

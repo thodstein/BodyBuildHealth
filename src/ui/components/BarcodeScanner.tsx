@@ -1,6 +1,8 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { searchByName, saveToCache, type OFFProduct } from '../../engines/openfoodfacts.engine';
+import { offPassport } from '../../engines/off-passport';
+import { OffPassportBadges } from '../screens/NutritionScreen_parts/diary/OffPassportBadges';
 import { saveSharedBarcode } from '../../engines/food-barcode-catalog.engine';
 import {
   customFoodToOFFProduct,
@@ -998,6 +1000,7 @@ export const BarcodeScanner: React.FC<Props> = ({
                 {Math.round((found.hit.product.fat || 0) * 10) / 10} • У{' '}
                 {Math.round((found.hit.product.carbs || 0) * 10) / 10} / 100 г
               </div>
+              <OffPassportBadges passport={offPassport(found.hit.product)} />
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
@@ -1413,21 +1416,24 @@ export const BarcodeScanner: React.FC<Props> = ({
         </div>
       )}
       {found && found.hit.incomplete && (
-        <ModernCreateFood
-          error={`«${found.hit.product.name}» найден в базе, но в нём нет КБЖУ — в дневник попали бы нули. Снимите этикетку (кнопка ниже) или введите значения вручную: штрихкод ${found.barcode} сохранится.`}
-          barcode={found.barcode}
-          onProductFound={handleManualProduct}
-          btnStyle={btnStyle}
-          createLabel="✎ Ввести вручную (штрихкод сохранится)"
-          onLabelScan={
-            onLabelScan
-              ? () => {
-                  onCloseRef.current();
-                  onLabelScan();
-                }
-              : undefined
-          }
-        />
+        <>
+          <ModernCreateFood
+            error={`«${found.hit.product.name}» найден в базе, но в нём нет КБЖУ — в дневник попали бы нули. Снимите этикетку (кнопка ниже) или введите значения вручную: штрихкод ${found.barcode} сохранится.`}
+            barcode={found.barcode}
+            onProductFound={handleManualProduct}
+            btnStyle={btnStyle}
+            createLabel="✎ Ввести вручную (штрихкод сохранится)"
+            onLabelScan={
+              onLabelScan
+                ? () => {
+                    onCloseRef.current();
+                    onLabelScan();
+                  }
+                : undefined
+            }
+          />
+          <OffPassportBadges passport={offPassport(found.hit.product)} />
+        </>
       )}
       {error && (
         <ModernCreateFood

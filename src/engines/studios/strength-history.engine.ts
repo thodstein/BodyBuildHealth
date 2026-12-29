@@ -42,6 +42,30 @@ export interface ExerciseHistoryPoint {
   bestSetReps: number;
   tonnage: number;
 }
+export interface RepRangeDef {
+  id: string;
+  minReps: number;
+  maxReps: number | null;
+  label: string;
+}
+/** Канонические диапазоны повторов (детерминированный порядок). */
+export const STRENGTH_REP_RANGES: readonly RepRangeDef[] = [
+  { id: '1', minReps: 1, maxReps: 1, label: '1 повт' },
+  { id: '2-3', minReps: 2, maxReps: 3, label: '2–3 повт' },
+  { id: '4-5', minReps: 4, maxReps: 5, label: '4–5 повт' },
+  { id: '6-8', minReps: 6, maxReps: 8, label: '6–8 повт' },
+  { id: '9-10', minReps: 9, maxReps: 10, label: '9–10 повт' },
+  { id: '11-12', minReps: 11, maxReps: 12, label: '11–12 повт' },
+  { id: '13-15', minReps: 13, maxReps: 15, label: '13–15 повт' },
+];
+export interface RepRangeBest {
+  rangeId: string;
+  label: string;
+  weightKg: number;
+  reps: number;
+  e1rm: number;
+  date: string;
+}
 export interface ExerciseHistorySummary {
   exerciseId: string;
   exerciseName: string;
@@ -54,6 +78,7 @@ export interface ExerciseHistorySummary {
   daysSince: number | null;
   totalTonnage: number;
   totalSets: number;
+  repRangeBests: RepRangeBest[];
 }
 export interface StrengthHistoryResult {
   exercises: ExerciseHistorySummary[];
@@ -192,11 +217,39 @@ function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+/** Диапазон повторов для подхода: только целые reps 1..15 (дробные/больше 15 — мимо). */
+function repRangeForReps(reps: number): RepRangeDef | null {
+  if (!Number.isInteger(reps) || reps < 1 || reps > MAX_REPS) return null;
+  for (const range of STRENGTH_REP_RANGES) {
+    if (reps < range.minReps) continue;
+    if (range.maxReps !== null && reps > range.maxReps) continue;
+    return range;
+  }
+  return null;
+}
+
+interface RepRangeBestAccumulator {
+  range: RepRangeDef;
+  weightKg: number;
+  reps: number;
+  e1rm: number;
+  date: string;
+}
+
+/** Лучший подход диапазона: e1RM → больший вес → более ранняя дата; полное равенство — оставить первый. */
+function isBetterRepRangeBest(candidate: RepRangeBestAccumulator, current: RepRangeBestAccumulator): boolean {
+  if (candidate.e1rm !== current.e1rm) return candidate.e1rm > current.e1rm;
+  if (candidate.weightKg !== current.weightKg) return candidate.weightKg > current.weightKg;
+  if (candidate.date !== current.date) return compareText(candidate.date, current.date) < 0;
+  return false;
+}
+
 interface ExerciseAccumulator {
   key: string;
   exerciseId: string;
   exerciseName: string;
   pointsByDate: Map<string, { e1rm: number; bestSetWeight: number; bestSetReps: number; tonnage: number }>;
+  repRangeBests: Map<string, RepRangeBestAccumulator>;
   totalTonnage: number;
   totalSets: number;
 }
@@ -254,6 +307,7 @@ export function buildStrengthHistory(
             exerciseId: exerciseIdRaw || key,
             exerciseName: exerciseNameRaw || exerciseIdRaw || key,
             pointsByDate: new Map(),
+            repRangeBests: new Map(),
             totalTonnage: 0,
             totalSets: 0,
           };
@@ -264,6 +318,15 @@ export function buildStrengthHistory(
 
         acc.totalSets += 1;
         acc.totalTonnage += tonnage;
+
+        const range = repRangeForReps(reps);
+        if (range) {
+          const candidate: RepRangeBestAccumulator = { range, weightKg, reps, e1rm, date };
+          const current = acc.repRangeBests.get(range.id);
+          if (!current || isBetterRepRangeBest(candidate, current)) {
+            acc.repRangeBests.set(range.id, candidate);
+          }
+        }
 
         const day = acc.pointsByDate.get(date);
         if (!day) {
@@ -337,6 +400,20 @@ export function buildStrengthHistory(
     }
     prCounts.push({ key: acc.key, name: acc.exerciseName, count: prCount });
 
+    const repRangeBests: RepRangeBest[] = [];
+    for (const range of STRENGTH_REP_RANGES) {
+      const best = acc.repRangeBests.get(range.id);
+      if (!best) continue;
+      repRangeBests.push({
+        rangeId: range.id,
+        label: range.label,
+        weightKg: round1(best.weightKg),
+        reps: best.reps,
+        e1rm: round1(best.e1rm),
+        date: best.date,
+      });
+    }
+
     exercises.push({
       exerciseId: acc.exerciseId,
       exerciseName: acc.exerciseName,
@@ -349,6 +426,7 @@ export function buildStrengthHistory(
       daysSince,
       totalTonnage,
       totalSets: acc.totalSets,
+      repRangeBests,
     });
     lifetimeTonnage += acc.totalTonnage;
     totalSets += acc.totalSets;
