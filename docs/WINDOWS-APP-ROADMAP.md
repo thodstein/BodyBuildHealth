@@ -10,7 +10,7 @@
 
 | Что | Состояние |
 |---|---|
-| Git | `origin/main` = последний чужой коммит (`dad89a8b7`, training-studios); наша предыдущая волна `27f2f89ad` (blockmap/откат/toast/tinyasr/локальная подпись) в истории; поверх — незакоммиченная волна Precision Console (в этом рабочем дереве) |
+| Git | `origin/main == 98fb0a86e` — волна Precision Console + сертификат подписи (родитель `dad89a8b7`, чужие training-studios); предыдущие наши волны: `27f2f89ad` (blockmap/откат/toast/tinyasr/локальная подпись), `1b4e66272`, `510317042` |
 | Релизы GitHub | `v3.0.55`, `v3.0.56`, `v3.0.57` (Latest, неподписанные); в каждом `HealthEngine-Setup-<ver>-windows-x64.exe`, `HealthEngine-<ver>-windows-x64.zip`, `SHA256SUMS-windows.txt`, Windows-секция `<!-- windows-assets -->` в notes. Следующий релиз (3.0.58) — первый с Authenticode (самоподписанный сертификат) и Precision Console |
 | CI | `windows-build` run `52459423117` (3.0.56) и `52466541371` (3.0.57) — success; `Run desktop smoke test` — обязательный гейт; publish сверяет `sha256sum -c` и имена с версией |
 | Установленное приложение | `C:\Users\thods\AppData\Local\Programs\Health Engine` — **3.0.57** (`Health Engine.exe` 3.0.57.0, реестр `DisplayVersion=3.0.57`), запущено; протокол `healthengine://` зарегистрирован в HKCU |
