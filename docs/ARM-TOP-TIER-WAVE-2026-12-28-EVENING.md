@@ -185,19 +185,21 @@
   такой сохранённой фразы может остаться RU в EN/ES (данные плана не мутируем).
 - **`shareOutcomeLabel` для ES:** в `core/apk-share` только `'ru' | 'en'`, поэтому ES показывает
   EN-фолбэк статуса экспорта.
-- **Клуб:** сервер `arm_club_member_remove` разрешает coach удалять athlete/viewer, а UI смены
-  роли/удаления оставлен owner-only (как было); coach может отзывать инвайты и создавать
-  `athlete/viewer` (приведено к серверу в §8).
-- **meshopt:** build-скрипт `arm-muscles.glb` требует `meshoptimizer` 0.18.1 из `node_modules`
-  (транзитивно присутствует; в `package.json` не заявлен — `package.json` в этой волне не трогали,
-  он в WIP другой сессии). FPS/RAM на физическом Android не измерялись.
+- **Клуб:** с 29.12 coach удаляет `athlete/viewer` в UI (как `arm_club_member_remove`), смена роли —
+  owner-only; coach отзывает инвайты и создаёт `athlete/viewer` (см. §8, §9).
+- **meshopt:** с 29.12 `meshoptimizer ^0.18.1` заявлен в `devDependencies` (`package.json` +
+  `package-lock.json`, тот же 0.18.1, что и раньше транзитивно), см. §9. FPS/RAM на физическом
+  Android не измерялись.
 - **Сцена борьбы:** кинематическая постановка полного тела без физики тканей; нагрузка — эвристика
   по углу; подсветка корпуса «как работающего» в стойке — методическая эвристика (помечено в HUD);
-  текстуры gltf-материалов отдельно не диспозятся (общие с клонами); `arm-match-athlete.ts` создаёт
+  текстуры gltf-материалов освобождаются на unmount (с 29.12, §9); `arm-match-athlete.ts` создаёт
   временные `Vector3`/`Quaternion` в IK на каждый вызов (GC-шум; FPS/RAM на Android не измерялись).
 - **Supabase:** аутентификации нет (личность = sync-токен); суточное окно 100 оценок проверено
   статически/юнит-тестом (live — часовое 20/час гонкой и переоценка); потолок 500/программа live
-  не гонялся (защищён advisory-lock'ом program).
+  не гонялся (защищён advisory-lock'ом program); рост таблиц ограничен ретенцией событий (2 суток,
+  глобально) и чисткой истёкших инвайтов (с 29.12, §9); `arm_program_ratings` растёт только в
+  пределах 500 строк на известный `program_id` (произвольные slug'и теоретически возможны — allowlist
+  в SQL только regex, клиент шлёт id из `ARM_READY_PROGRAMS`).
 
 ## 8. Доработки по независимому ревью (29.12.2026)
 
@@ -247,3 +249,53 @@
   `if (needsRender) schedule()`, pointer-up пикает только после своего pointerdown, добавлен
   `pointercancel`, исходные материалы диспозятся; `arm-muscle-pick.ts` — проверка `visible` по всей
   цепочке предков (`arm-muscle-pick.test.ts` — 5).
+
+## 9. Волна 29.12.2026 (утро): остаток без локализации + контроль роста Supabase
+
+- **Клуб — coach удаляет участников (как сервер):** `arm-club-roster-card.tsx` — `canChangeRole`
+  (owner-only) и `canRemoveRow` (owner: coach/athlete/viewer; coach: только athlete/viewer; owner-строка
+  и своя строка — нельзя); coach-строки видят только «Удалить» без чипов роли. Тест
+  `arm-v3-club-roster.test.tsx` (25) — сценарий coach удаляет athlete, owner/coach-строки без кнопки.
+- **3D — текстуры gltf освобождаются:** `ArmWrestlingMatch3D.tsx` и `ArmMuscles3D.tsx` собирают
+  `Texture`-карты исходных материалов (`collectMaterialTextures`) и диспозят их в cleanup (и в ветке
+  «размонтирован до загрузки»), после всех материалов — текстуры общие с клонами, поэтому только
+  после `materials`/`originalMaterials`.
+- **meshopt закреплён:** `meshoptimizer: ^0.18.1` добавлен в `devDependencies` `package.json` и в корень
+  `package-lock.json` (тот же 0.18.1, что был транзитивно через `@types/three`; `npm ls meshoptimizer`
+  — `meshoptimizer@0.18.1`), комментарий в `scripts/build-arm-muscles-glb.mjs` обновлён.
+- **Рост Supabase (замер 29.12.2026):** вся БД 23 MB; ARM-таблицы вместе ≈232 kB (вкл. индексы:
+  `arm_club_members` 80 kB, `arm_program_ratings` 56 kB, `arm_club_invites` 48 kB, `arm_rating_events`
+  48 kB); счётчики 0/0/0/0. Найдено: `arm_rating_events` чистилась только у текущего токена (старые
+  события «забытых» токенов копились бы вечно), истёкшие неиспользованные инвайты не удалялись.
+  Новая миграция `supabase/migrations/20261229_arm_club_rating_retention.sql` (v2.1, additive,
+  `bootstrap.sql` синхронизирован):
+  - индекс `idx_arm_rating_events_created (created_at)`;
+  - `arm_program_rate` (тело v2 + ретенция): после advisory-lock'ов —
+    `delete from public.arm_rating_events e where e.created_at <= now() - interval '2 days'` для ВСЕХ
+    токенов (окнам лимита нужны только час и сутки), прежняя чистка своих событий сохранена;
+  - `arm_club_invite_create` (тело v1 + ретенция): перед вставкой
+    `delete from public.arm_club_invites i where i.expires_at <= now() and i.used_by_token is null`
+    (истёкший инвайт принять уже нельзя).
+  Применена live (`db query --linked --file`, exit 0), версия `20261229` добавлена в
+  `supabase_migrations.schema_migrations`; проверено: индекс есть, `prosrc` функций содержит ретенцию,
+  `security definer` + `search_path = public` сохранены. Живой тест ретенции: 9/9 PASS (событие
+  3-суточной давности удалено вызовом `arm_program_rate`; строка инвайта с истёкшим сроком удалена
+  новым `arm_club_invite_create`; новый инвайт на месте; тестовые строки вычищены — 0/0/0/0).
+  Тест `arm-club-roles-sql.test.ts` (34): +6 проверок v2.1 (файл/шапка/идемпотентность, индекс,
+  ретенция событий после locks и до select/insert, чистка инвайтов, 2 функции с грантами).
+- **Проверки (29.12.2026):** `tsgo --noEmit` — EXIT 0; ARM-движок **203 файла / 2976 тестов passed**
+  (689 + 653 + 618 + 553 + 442 + 21); ARM UI **138 файлов / 1168 тестов passed**
+  (378 + 279 + 221 + 270 + 20); `verify:apk-design`/`verify:apk-ci`/`verify:biomechanics` — OK;
+  prettier по изменённым файлам — clean.
+- **Production Vite build (после правок):** `node --max-old-space-size=6144 ... vite build` — **EXIT 0**,
+  `built in 10m 8s`, PWA precache **426 entries, 101 935.08 KiB** (включает новые файлы других сессий),
+  `dist/sw.js` + `dist/workbox-2d2bed46.js` сгенерированы. E2E по свежему `dist`:
+  `arm-auto-smoke` — **PASS** (`home/library/detail/fast/plan/why/analysis/export/pro/ped/backup-merge-preview/club-roster`);
+  `arm-auto-visual` — **PASS** (84 PNG, `%TEMP%\arm-auto-visual-B1ZMhM`); `arm-3d-visual` — **PASS**
+  (40 PNG, `%TEMP%\arm-3d-visual-BZn9yV`).
+- **Остаток после 29.12:** 4 ARM-файла чужого WIP (локализация — вне этой задачи); не-ARM экраны в
+  ES показывают RU; шаблоны с 1 буквой и нецифровым аргументом не компилируются; сохранённые
+  комментарии замены с RU-именем; `shareOutcomeLabel` в ES → EN-фолбэк; `arm_program_ratings` —
+  allowlist program_id в SQL только regex (произвольные slug'и теоретически возможны); IK в
+  `arm-match-athlete.ts` создаёт временные векторы на вызов (GC-шум); FPS/RAM на Android не измерялись;
+  суточное окно 100 и потолок 500/программа live не гонялись.

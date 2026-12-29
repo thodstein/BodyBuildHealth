@@ -4,11 +4,13 @@ import { resolve } from 'node:path';
 
 const MIGRATION_REL = 'supabase/migrations/20261228_arm_club_server.sql';
 const MIGRATION_V2_REL = 'supabase/migrations/20261228_arm_club_server_v2.sql';
+const MIGRATION_V3_REL = 'supabase/migrations/20261229_arm_club_rating_retention.sql';
 const BOOTSTRAP_REL = 'supabase/bootstrap.sql';
 const DRAFT_REL = 'supabase/drafts/20261228_arm_club_roles.draft.sql';
 
 const migrationPath = resolve(process.cwd(), MIGRATION_REL);
 const migrationV2Path = resolve(process.cwd(), MIGRATION_V2_REL);
+const migrationV3Path = resolve(process.cwd(), MIGRATION_V3_REL);
 const bootstrapPath = resolve(process.cwd(), BOOTSTRAP_REL);
 const draftPath = resolve(process.cwd(), DRAFT_REL);
 const migrationsDir = resolve(process.cwd(), 'supabase/migrations');
@@ -21,9 +23,11 @@ function stripComments(src: string): string {
 
 const sql = existsSync(migrationPath) ? readFileSync(migrationPath, 'utf8') : '';
 const v2Sql = existsSync(migrationV2Path) ? readFileSync(migrationV2Path, 'utf8') : '';
+const v3Sql = existsSync(migrationV3Path) ? readFileSync(migrationV3Path, 'utf8') : '';
 const bootstrapSql = existsSync(bootstrapPath) ? readFileSync(bootstrapPath, 'utf8') : '';
 const code = stripComments(sql);
 const v2Code = stripComments(v2Sql);
+const v3Code = stripComments(v3Sql);
 
 const FUNCTION_DEFS = [
   {
@@ -96,16 +100,23 @@ function tableBlock(name: string): string {
 }
 
 describe('ARM club server SQL-миграция (статические гарантии)', () => {
-  it('миграции лежат в supabase/migrations (v1 + v2), черновик и supabase/drafts удалены', () => {
+  it('миграции лежат в supabase/migrations (v1 + v2 + ретенция v2.1), черновик и supabase/drafts удалены', () => {
     expect(existsSync(migrationPath)).toBe(true);
     expect(existsSync(migrationV2Path)).toBe(true);
+    expect(existsSync(migrationV3Path)).toBe(true);
     expect(sql.length).toBeGreaterThan(0);
     expect(v2Sql.length).toBeGreaterThan(0);
+    expect(v3Sql.length).toBeGreaterThan(0);
     const migrations = readdirSync(migrationsDir);
     expect(migrations).toContain('20261228_arm_club_server.sql');
     expect(migrations).toContain('20261228_arm_club_server_v2.sql');
+    expect(migrations).toContain('20261229_arm_club_rating_retention.sql');
     const armMigrations = migrations.filter((f) => /arm_club/i.test(f)).sort();
-    expect(armMigrations).toEqual(['20261228_arm_club_server.sql', '20261228_arm_club_server_v2.sql']);
+    expect(armMigrations).toEqual([
+      '20261228_arm_club_server.sql',
+      '20261228_arm_club_server_v2.sql',
+      '20261229_arm_club_rating_retention.sql',
+    ]);
     expect(armMigrations.some((f) => /\.draft\.sql$/i.test(f))).toBe(false);
     expect(existsSync(draftPath)).toBe(false);
     if (existsSync(draftsDir)) {
@@ -129,20 +140,26 @@ describe('ARM club server SQL-миграция (статические гара�
     const bootIdx = bootstrapSql.indexOf(marker);
     expect(migIdx).toBeGreaterThanOrEqual(0);
     expect(bootIdx).toBeGreaterThanOrEqual(0);
-    // v2-блок дописан В КОНЕЦ bootstrap.sql после v1 и совпадает с файлом миграции v2.
+    // v2-блок дописан после v1, затем v2.1 (ретенция); каждый совпадает со своим файлом миграции.
     const v2Header =
       '-- ============================================================================\n-- ARM club server v2';
+    const v3Header =
+      '-- ============================================================================\n-- ARM club server v2.1';
     const v2BootIdx = bootstrapSql.indexOf(v2Header);
+    const v3BootIdx = bootstrapSql.indexOf(v3Header);
     expect(v2BootIdx).toBeGreaterThan(bootIdx);
+    expect(v3BootIdx).toBeGreaterThan(v2BootIdx);
     expect(bootstrapSql.slice(bootIdx, v2BootIdx).trimEnd()).toBe(sql.slice(migIdx).trimEnd());
-    expect(bootstrapSql.slice(v2BootIdx).trimEnd()).toBe(v2Sql.trimEnd());
-    // Хвост bootstrap.sql байт-в-байт равен новой версии файла миграции v2.
-    expect(bootstrapSql.slice(v2BootIdx)).toBe(v2Sql);
+    expect(bootstrapSql.slice(v2BootIdx, v3BootIdx).trimEnd()).toBe(v2Sql.trimEnd());
+    // Хвост bootstrap.sql байт-в-байт равен файлу миграции v2.1 (ретенция).
+    expect(bootstrapSql.slice(v3BootIdx)).toBe(v3Sql);
     // В конце файла нет лишней пустой строки (git diff --check blank line at EOF).
     expect(bootstrapSql.endsWith('\n')).toBe(true);
     expect(bootstrapSql.endsWith('\n\n')).toBe(false);
     expect(v2Sql.endsWith('\n')).toBe(true);
     expect(v2Sql.endsWith('\n\n')).toBe(false);
+    expect(v3Sql.endsWith('\n')).toBe(true);
+    expect(v3Sql.endsWith('\n\n')).toBe(false);
   });
 
   it('шапка честная: ARM club server P2-2/P2-5, additive, личность только x-user-token, без «не применять»', () => {
@@ -720,5 +737,99 @@ describe('ARM club server v2 SQL-миграция (caller role, инвайты, 
       expect(selectPart).not.toMatch(/\bused_by_token\b/i);
     }
     expect((v2Sql.match(/x-user-token/g) || []).length).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('ARM club server v2.1 (ретенция): события лимита и истёкшие инвайты не копятся', () => {
+  it('v3-файл: шапка, additive/идемпотентность, без TODO/FIXME/DROP TABLE/таблиц/политик', () => {
+    expect(v3Sql.trimStart().startsWith('--')).toBe(true);
+    expect(v3Sql).toMatch(/ARM club server v2\.1/i);
+    expect(v3Sql).toMatch(/additive/i);
+    expect(v3Sql).not.toMatch(/не применять/i);
+    expect(v3Sql).not.toMatch(/\bTODO\b/);
+    expect(v3Sql).not.toMatch(/\bFIXME\b/);
+    expect(v3Sql).not.toMatch(/\bdrop\s+table\b/i);
+    expect(v3Sql).not.toContain('p_token');
+    expect(v3Code).not.toMatch(/\bcreate table\b/i);
+    expect(v3Code).not.toMatch(/\balter table\b/i);
+    expect(v3Code).not.toMatch(/\bcreate policy\b/i);
+  });
+
+  it('индекс по created_at: глобальная чистка старых событий идёт по индексу', () => {
+    expect(v3Code).toContain('create index if not exists idx_arm_rating_events_created');
+    expect(v3Code).toContain('on public.arm_rating_events (created_at)');
+  });
+
+  it('arm_program_rate v3: advisory-locks до чистки, глобальная ретенция 2 суток, лимиты и upsert сохранены', () => {
+    const block = functionBlockIn(v3Sql, 'arm_program_rate(p_program_id text, p_stars integer)');
+    expect(block).toContain('security definer');
+    expect(block).toContain('set search_path = public');
+    const memberLock = "perform pg_advisory_xact_lock(hashtext('arm_rate_member:' || v_token));";
+    const programLock = "perform pg_advisory_xact_lock(hashtext('arm_rate_program:' || p_program_id));";
+    const memberLockIdx = block.indexOf(memberLock);
+    const programLockIdx = block.indexOf(programLock);
+    expect(memberLockIdx).toBeGreaterThan(0);
+    expect(programLockIdx).toBeGreaterThan(memberLockIdx);
+    // Глобальная ретенция: события старше 2 суток удаляются для ВСЕХ токенов.
+    const globalPrune = "delete from public.arm_rating_events e\n  where e.created_at <= now() - interval '2 days';";
+    const pruneIdx = block.indexOf(globalPrune);
+    expect(pruneIdx).toBeGreaterThan(programLockIdx);
+    // …и до первого чтения таблиц (select exists) и вставок.
+    expect(pruneIdx).toBeLessThan(block.indexOf('select exists ('));
+    expect(pruneIdx).toBeLessThan(block.indexOf('insert into public.arm_program_ratings as r'));
+    // Лимиты/потолок/переоценка/свойства v2 сохранены.
+    expect(block).toContain("raise exception 'invalid_program_id'");
+    expect(block).toContain("raise exception 'invalid stars'");
+    expect(block).toContain("raise exception 'rate_limited'");
+    expect(block).toContain('>= 20');
+    expect(block).toContain('>= 100');
+    expect(block).toContain("raise exception 'program rating limit reached'");
+    expect(block).toMatch(/>= 500 then/);
+    expect(block).toContain('on conflict (program_id, rater_token) do update');
+    expect(block).toContain('insert into public.arm_rating_events as e (member_token, program_id)');
+    expect(block).toContain('if not v_existing then');
+    expect(block).toContain('return true;');
+    // Собственная чистка токена тоже осталась (страховка).
+    expect(block).toContain('e.member_token = v_token');
+    expect(block).toContain("and e.created_at <= now() - interval '2 days'");
+    // Гранты как у v2.
+    expect(v3Code).toContain('revoke all on function public.arm_program_rate(text, integer) from public;');
+    expect(v3Code).toContain(
+      'grant execute on function public.arm_program_rate(text, integer) to anon, authenticated;',
+    );
+  });
+
+  it('arm_club_invite_create v3: чистка истёкших неиспользованных инвайтов, роли/TTL сохранены', () => {
+    const block = functionBlockIn(
+      v3Sql,
+      'arm_club_invite_create(p_club_id text, p_role text, p_ttl_hours integer default 24)',
+    );
+    expect(block).toContain('security definer');
+    expect(block).toContain('set search_path = public');
+    const prune =
+      'delete from public.arm_club_invites i\n  where i.expires_at <= now()\n    and i.used_by_token is null;';
+    const pruneIdx = block.indexOf(prune);
+    expect(pruneIdx).toBeGreaterThan(0);
+    expect(pruneIdx).toBeLessThan(block.indexOf('insert into public.arm_club_invites as i'));
+    // Поведение v1 сохранено (роли, TTL, код, возврат).
+    expect(block).toContain("p_role not in ('coach', 'athlete', 'viewer')");
+    expect(block).toContain("v_caller_role not in ('owner', 'coach')");
+    expect(block).toContain("v_caller_role = 'coach' and p_role = 'coach'");
+    expect(block).toContain('p_ttl_hours < 1 or p_ttl_hours > 168');
+    expect(block).toContain('return query select v_code, v_expires_at;');
+    expect(v3Code).toContain('revoke all on function public.arm_club_invite_create(text, text, integer) from public;');
+    expect(v3Code).toContain(
+      'grant execute on function public.arm_club_invite_create(text, text, integer) to anon, authenticated;',
+    );
+  });
+
+  it('v3: ровно 2 функции (security definer + search_path), гранты только на них, без grant all/to public', () => {
+    expect(v3Code.match(/create or replace function\b/g) || []).toHaveLength(2);
+    expect(v3Code.match(/security definer/g) || []).toHaveLength(2);
+    expect(v3Code.match(/set search_path = public/g) || []).toHaveLength(2);
+    expect(v3Code.match(/revoke all on function\b/g) || []).toHaveLength(2);
+    expect(v3Code.match(/grant execute on function\b/g) || []).toHaveLength(2);
+    expect(v3Code).not.toMatch(/\bgrant\s+all\b/i);
+    expect(v3Code).not.toMatch(/\bto\s+public\b/i);
   });
 });

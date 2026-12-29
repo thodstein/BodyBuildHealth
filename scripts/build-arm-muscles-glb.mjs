@@ -1,7 +1,7 @@
 // build-arm-muscles-glb.mjs — собирает public/models/arm-muscles.glb (индивидуальные мышцы руки
 // и плечевого пояса) + src/data/biomechanics/arm-muscles-meta.json из BodyParts3D 4.0 (DBCLS, CC BY 4.0).
 //
-// Сжатие: EXT_meshopt_compression + KHR_mesh_quantization (meshoptimizer 0.18.1, уже в node_modules).
+// Сжатие: EXT_meshopt_compression + KHR_mesh_quantization (meshoptimizer ^0.18.1 — devDependency в package.json).
 // Позиции остаются float32 (без transform на узлах — потребители клонируют меши и сами задают
 // node.position/scale), но кодируются EXPONENTIAL-фильтром (16 бит мантиссы → ошибка < 1e-5 м);
 // нормали — OCTAHEDRAL int8 (4 байта/вершина, KHR_mesh_quantization); индексы — TRIANGLES uint16.

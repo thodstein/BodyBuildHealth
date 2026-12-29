@@ -582,7 +582,14 @@ function ArmClubServerSection(props: {
                       // Своя строка: только переименование себя (без смены роли/удаления).
                       // Чужие строки: owner-действия только если вызывающий owner В ЭТОМ клубе
                       // (caller_role относится к клубу строки — owner в A не даёт прав в B).
-                      const canManageRow = clubAccess.isOwner && !m.isSelf && !isOwnerRow;
+                      // Смена роли — только owner; удаление — owner (coach/athlete/viewer) и
+                      // coach (только athlete/viewer, как в arm_club_member_remove).
+                      const canChangeRole = clubAccess.isOwner && !m.isSelf && !isOwnerRow;
+                      const canRemoveRow =
+                        !m.isSelf &&
+                        !isOwnerRow &&
+                        (clubAccess.isOwner ||
+                          (clubAccess.role === 'coach' && (m.role === 'athlete' || m.role === 'viewer')));
                       return (
                         <div
                           key={`${m.clubId}:${m.memberId}`}
@@ -656,35 +663,39 @@ function ArmClubServerSection(props: {
                                   {t('Изменить имя', 'Rename')}
                                 </button>
                               )
-                            ) : canManageRow ? (
+                            ) : canChangeRole || canRemoveRow ? (
                               <div
                                 className="av2-row"
                                 role="group"
                                 aria-label={t('Роль участника на сервере', 'Server member role')}
                               >
-                                {setRoleChips.map((r) => (
+                                {canChangeRole
+                                  ? setRoleChips.map((r) => (
+                                      <button
+                                        key={r}
+                                        type="button"
+                                        className="av2-chip av2-chip-sm"
+                                        data-arm="v3-club-server-member-set-role"
+                                        data-role={r}
+                                        aria-pressed={m.role === r}
+                                        disabled={busy}
+                                        onClick={() => onSetRole(m, r)}
+                                      >
+                                        {roleLabels[r]}
+                                      </button>
+                                    ))
+                                  : null}
+                                {canRemoveRow ? (
                                   <button
-                                    key={r}
                                     type="button"
-                                    className="av2-chip av2-chip-sm"
-                                    data-arm="v3-club-server-member-set-role"
-                                    data-role={r}
-                                    aria-pressed={m.role === r}
+                                    className="av2-btn av2-btn-danger"
+                                    data-arm="v3-club-server-member-remove"
                                     disabled={busy}
-                                    onClick={() => onSetRole(m, r)}
+                                    onClick={() => onRemove(m)}
                                   >
-                                    {roleLabels[r]}
+                                    {t('Удалить', 'Remove')}
                                   </button>
-                                ))}
-                                <button
-                                  type="button"
-                                  className="av2-btn av2-btn-danger"
-                                  data-arm="v3-club-server-member-remove"
-                                  disabled={busy}
-                                  onClick={() => onRemove(m)}
-                                >
-                                  {t('Удалить', 'Remove')}
-                                </button>
+                                ) : null}
                               </div>
                             ) : null}
                           </div>

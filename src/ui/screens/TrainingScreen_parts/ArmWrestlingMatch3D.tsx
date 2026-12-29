@@ -122,6 +122,15 @@ const OPP_MUSCLE_BASE = '#3f4b63';
 const OWN_SKIN = '#c9a184';
 const OPP_SKIN = '#8fa4bb';
 
+/** Текстуры материала (карты — Texture-свойства): нужны, чтобы освободить их на unmount. */
+function collectMaterialTextures(mat: THREE.Material | null | undefined, into: Set<THREE.Texture>): void {
+  if (!mat) return;
+  for (const value of Object.values(mat as unknown as Record<string, unknown>)) {
+    const tex = value as { isTexture?: boolean } | null | undefined;
+    if (tex && tex.isTexture) into.add(tex as THREE.Texture);
+  }
+}
+
 function assetUrl(rel: string): string {
   const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
   return `${base}/${rel.replace(/^\//, '')}`;
@@ -358,6 +367,7 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
     let visuals: { own: AthleteVisual; opp: AthleteVisual } | null = null;
     const materials: THREE.Material[] = [];
     const originalMaterials = new Set<THREE.Material>();
+    const originalTextures = new Set<THREE.Texture>();
     const disposedGeometries = new Set<THREE.BufferGeometry>();
     let lastPaintSig = '';
     let lastBodyWorking = false;
@@ -478,6 +488,7 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
         mesh.frustumCulled = false; // SkinnedMesh: кости выходят за rest-bounds
         const orig = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
         originalMaterials.add(orig); // исходник gltf заменяется клоном — освободим после клонирования
+        collectMaterialTextures(orig, originalTextures);
         const mat = orig.clone();
         mat.metalness = 0;
         materials.push(mat);
@@ -516,14 +527,19 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
       assetUrl('models/anatomy_athlete.glb'),
       (gltf) => {
         if (disposed) {
+          const lateTextures = new Set<THREE.Texture>();
           gltf.scene.traverse((o) => {
             const m = o as THREE.Mesh;
             if (m.isMesh) {
               m.geometry?.dispose();
               const mats = Array.isArray(m.material) ? m.material : [m.material];
-              for (const mm of mats) mm?.dispose?.();
+              for (const mm of mats) {
+                collectMaterialTextures(mm, lateTextures);
+                mm?.dispose?.();
+              }
             }
           });
+          for (const t of lateTextures) t.dispose();
           return;
         }
         // Клон соперника — через SkeletonUtils (корректная перевязка SkinnedMesh на свои кости).
@@ -611,6 +627,9 @@ export const ArmWrestlingMatch3D: React.FC<ArmWrestlingMatch3DProps> = (props) =
         for (const g of disposable) g.dispose();
         for (const m of materials) m.dispose();
         for (const orig of originalMaterials) orig.dispose();
+        // Текстуры gltf общие для исходных материалов и клонов: освобождаем после всех материалов.
+        for (const t of originalTextures) t.dispose();
+        originalTextures.clear();
         for (const baseMat of [tableMat, legMat, padMat, lineMat, ownPadMat, oppPadMat, floorMat, seatMat]) {
           baseMat.dispose();
         }

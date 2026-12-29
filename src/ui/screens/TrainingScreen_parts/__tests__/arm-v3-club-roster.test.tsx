@@ -594,7 +594,7 @@ describe('ArmClubRosterCard: серверный клуб v2 (caller_role/is_self
     expect(calls.map((c) => c.fn)).toEqual(['arm_club_members_list']);
   });
 
-  it('coach: видит активные приглашения, отзывает их и создаёт инвайт только athlete/viewer; роли/удаление — owner', async () => {
+  it('coach: видит приглашения, отзывает и создаёт athlete/viewer; удаляет athlete, но не owner/coach; смена роли — owner', async () => {
     stubCloud();
     const { calls } = installClubFetch({
       arm_club_members_list: [
@@ -637,6 +637,7 @@ describe('ArmClubRosterCard: серверный клуб v2 (caller_role/is_self
       ],
       arm_club_invite_create: [{ code: 'COACHINV1234', expires_at: '2027-01-06T12:00:00Z' }],
       arm_club_invite_revoke: true,
+      arm_club_member_remove: true,
     });
     const { container } = render(<ArmClubRosterCard />);
     fireEvent.click(container.querySelector('[data-arm="v3-club-server-refresh"]')!);
@@ -668,9 +669,28 @@ describe('ArmClubRosterCard: серверный клуб v2 (caller_role/is_self
     await waitFor(() =>
       expect(container.querySelector('[data-arm="v3-club-server"]')?.getAttribute('aria-busy')).toBeNull(),
     );
-    // Смена роли/удаление участников — только owner (кнопки coach не показываем).
+    // Смена роли — только owner. Удаление — по правилам arm_club_member_remove:
+    // coach удаляет athlete/viewer; owner-строку и coach-строку удалять нельзя.
     expect(container.querySelector('[data-arm="v3-club-server-member-set-role"]')).toBeNull();
-    expect(container.querySelector('[data-arm="v3-club-server-member-remove"]')).toBeNull();
+    const ownerRow = container.querySelector(
+      '[data-arm="v3-club-server-member"][data-member-id="m-owner"]',
+    ) as HTMLElement;
+    const coachRow = container.querySelector(
+      '[data-arm="v3-club-server-member"][data-member-id="m-coach"]',
+    ) as HTMLElement;
+    const athleteRow = container.querySelector(
+      '[data-arm="v3-club-server-member"][data-member-id="m-athlete"]',
+    ) as HTMLElement;
+    expect(ownerRow.querySelector('[data-arm="v3-club-server-member-remove"]')).toBeNull();
+    expect(coachRow.querySelector('[data-arm="v3-club-server-member-remove"]')).toBeNull();
+    const removeBtn = athleteRow.querySelector('[data-arm="v3-club-server-member-remove"]') as HTMLButtonElement;
+    expect(removeBtn).toBeTruthy();
+    fireEvent.click(removeBtn);
+    await waitFor(() => expect(calls.some((c) => c.fn === 'arm_club_member_remove')).toBe(true));
+    expect(calls.find((c) => c.fn === 'arm_club_member_remove')!.body).toEqual({ p_member_id: 'm-athlete' });
+    await waitFor(() =>
+      expect(container.querySelector('[data-arm="v3-club-server-member"][data-member-id="m-athlete"]')).toBeNull(),
+    );
     // Отзыв активного приглашения по коду доступен coach.
     const revokeBtn = container.querySelector('[data-arm="v3-club-server-invite-row-revoke"]') as HTMLButtonElement;
     expect(revokeBtn).toBeTruthy();

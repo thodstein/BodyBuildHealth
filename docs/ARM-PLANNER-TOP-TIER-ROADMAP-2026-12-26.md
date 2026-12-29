@@ -447,3 +447,20 @@
   расширялся); `meshoptimizer` для сборки GLB берётся из `node_modules` (в `package.json` не заявлен);
   FPS/RAM на физическом Android не измерялись. Подробно — `docs/ARM-TOP-TIER-WAVE-2026-12-28-EVENING.md`
   (§8 — доработки по независимому ревью: i18n-ядро/каталог, ES-хвосты, клуб по клубам, SQL-locks).
+
+## Волна 29.12.2026 (утро) — остаток без локализации + контроль роста Supabase
+
+- **Клуб:** coach удаляет `athlete/viewer` в UI (как `arm_club_member_remove`); смена роли — owner;
+  тест `arm-v3-club-roster.test.tsx` (25).
+- **3D:** текстуры gltf освобождаются на unmount (`collectMaterialTextures` → dispose в cleanup и в
+  ветке «размонтирован до загрузки») в `ArmWrestlingMatch3D.tsx` и `ArmMuscles3D.tsx`.
+- **meshopt:** `meshoptimizer ^0.18.1` закреплён в `devDependencies` (`package.json` + lock).
+- **Supabase (ретенция, live):** миграция `20261229_arm_club_rating_retention.sql` (v2.1) — индекс
+  `arm_rating_events(created_at)`, глобальная чистка событий старше 2 суток в `arm_program_rate`
+  (после advisory-lock'ов), чистка истёкших неиспользованных инвайтов в `arm_club_invite_create`;
+  замер: БД 23 MB, ARM-таблицы ≈232 kB, счётчики 0/0/0/0; живой тест ретенции 9/9 PASS; версия
+  `20261229` в `schema_migrations`; `arm-club-roles-sql.test.ts` — 34.
+- **Проверки:** `tsgo` EXIT 0; движок 203 файла / 2976 тестов; UI 138 файлов / 1168 тестов;
+  guards OK; prettier clean; production Vite build **EXIT 0** (`built in 10m 8s`, PWA precache
+  426 entries / 101 935.08 KiB, `sw.js` сгенерирован); e2e `arm-auto-smoke`/`arm-auto-visual` (84 PNG)/
+  `arm-3d-visual` (40 PNG) — PASS. Подробно — `docs/ARM-TOP-TIER-WAVE-2026-12-28-EVENING.md` §9.

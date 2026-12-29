@@ -112,6 +112,15 @@ const UI_EN = {
   },
 };
 
+/** Текстуры материала (карты — Texture-свойства): нужны, чтобы освободить их на unmount. */
+function collectMaterialTextures(mat: THREE.Material | null | undefined, into: Set<THREE.Texture>): void {
+  if (!mat) return;
+  for (const value of Object.values(mat as unknown as Record<string, unknown>)) {
+    const tex = value as { isTexture?: boolean } | null | undefined;
+    if (tex && tex.isTexture) into.add(tex as THREE.Texture);
+  }
+}
+
 function assetUrl(rel: string): string {
   const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
   return `${base}/${rel.replace(/^\//, '')}`;
@@ -277,6 +286,7 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
     const meshByName = new Map<string, THREE.Mesh[]>();
     const materials: THREE.Material[] = [];
     const originalMaterials = new Set<THREE.Material>();
+    const originalTextures = new Set<THREE.Texture>();
     const geometries: THREE.BufferGeometry[] = [];
 
     const disposeObjectTree = (root: THREE.Object3D) => {
@@ -357,6 +367,14 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
       (gltf) => {
         if (disposed) {
           disposeObjectTree(gltf.scene);
+          gltf.scene.traverse((obj) => {
+            const mesh = obj as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const mm of mats) collectMaterialTextures(mm, originalTextures);
+          });
+          for (const t of originalTextures) t.dispose();
+          originalTextures.clear();
           return;
         }
         gltf.scene.traverse((obj) => {
@@ -364,6 +382,7 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
           if (!mesh.isMesh) return;
           const orig = mesh.material as THREE.MeshStandardMaterial;
           originalMaterials.add(orig);
+          collectMaterialTextures(orig, originalTextures);
           const mat = orig.clone();
           mat.metalness = 0;
           mat.roughness = mat.name === 'bone' ? 0.72 : 0.62;
@@ -489,6 +508,9 @@ export const ArmMuscles3D: React.FC<ArmMuscles3DProps> = (props) => {
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
       for (const orig of originalMaterials) orig.dispose();
+      // Текстуры gltf общие для исходных материалов и клонов: освобождаем после всех материалов.
+      for (const t of originalTextures) t.dispose();
+      originalTextures.clear();
       meshByName.clear();
       scene.clear();
       renderer.dispose();
