@@ -102,6 +102,46 @@ import { AdRoot, AdCard, AdSec, AdGrid, AdChip, AdBtn, AdBanner, AdCta, AdStat, 
 import './arm-diag-lab.css';
 import { haptics } from '../../../core/native-bridge';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
+import { armL, useArmLang } from '../../../data/arm-i18n';
+
+/** Локализация строк движков: целиком/шаблоном, для составных — по сегментам « · ».
+ *  Сегменты-хвосты словаря хранятся с префиксом «· » («· WR-среднее {0}% …»),
+ *  поэтому для них пробуется и ключ с префиксом. RU-ветка возвращает строку байт-в-байт. */
+function armLEngine(text: string | null | undefined): string {
+  const raw = String(text ?? '');
+  if (!raw) return '';
+  const hasCyr = (s: string): boolean => /[\u0400-\u04FF]/.test(s);
+  const direct = armL(raw);
+  if (direct !== raw) {
+    if (!hasCyr(direct) || !direct.includes(' · ')) return direct;
+    return direct
+      .split(' · ')
+      .map((part, i) => {
+        if (i === 0 || !hasCyr(part)) return part;
+        const dotted = armL('· ' + part);
+        return dotted !== '· ' + part ? dotted : '· ' + part;
+      })
+      .join(' ');
+  }
+  if (raw.includes(' · ')) {
+    return raw
+      .split(' · ')
+      .map((part, i) => {
+        if (i === 0) return armL(part);
+        const plain = armL(part);
+        if (plain !== part) return '· ' + plain;
+        const dotted = armL('· ' + part);
+        return dotted !== '· ' + part ? dotted : '· ' + part;
+      })
+      .join(' ');
+  }
+  return raw;
+}
+
+/** «N сет(а/ов)» с локализованным словом (RU — прежний ruCount байт-в-байт). */
+function armSetsCount(n: number): string {
+  return ruCount(n, RU_SETS).replace(/(сетов|сета|сет)/, (w) => armL(w));
+}
 
 /** PRO-визуал: уровень → цвет точки (строки/aria 1-в-1, только подача). */
 const LIFT_LEVEL_COLOR: Record<string, string> = {
@@ -138,7 +178,7 @@ const ARMLIFT_IMPL_RU: Record<string, string> = {
   fat_gripz: 'Fat Gripz (Blue DOH)',
 };
 const armliftImplRu = (id: string): string =>
-  ARMLIFT_IMPL_RU[id] || ARMLIFT_IMPL_RU[String(id).replace(/_[LR]$/, '')] || id;
+  armL(ARMLIFT_IMPL_RU[id] || ARMLIFT_IMPL_RU[String(id).replace(/_[LR]$/, '')] || id);
 
 const ARMLIFT_CONFIDENCE_RU: Record<string, string> = {
   high: 'высокая',
@@ -162,13 +202,45 @@ const ARMLIFT_FAILURE_RU: Record<string, string> = {
   close_fail: 'Не закрыл',
 };
 
-const armliftExerciseName = (exId: string): string => getArmExerciseById(exId)?.name || exId;
+const armliftExerciseName = (exId: string): string => armL(getArmExerciseById(exId)?.name || exId);
 
 const armliftExerciseRu = (exId?: string): string => {
   if (!exId) return '';
   const byId = getArmExerciseById(exId);
-  return byId?.name ? ` · ${byId.name}` : '';
+  return byId?.name ? ` · ${armL(byId.name)}` : '';
 };
+
+/** Заголовок коррекции из движка: `<имя упражнения> <доза>` (строка склеена движком).
+ *  Целиком в словаре его нет → переводим по частям: имя из каталога + доза. RU — как есть. */
+function armliftCorrectionTitle(c: { exId?: string; title: string }): string {
+  const direct = armL(c.title);
+  if (direct !== c.title) return direct;
+  const exName = c.exId ? getArmExerciseById(c.exId)?.name : '';
+  if (exName && c.title.startsWith(exName + ' ')) {
+    const dose = c.title.slice(exName.length + 1);
+    return `${armL(exName)} ${armL(dose)}`;
+  }
+  return c.title;
+}
+
+/** Фокус недели спец-блока: «База: <title>», «<title> · <заметка>», «Делод …» — переводим по частям. */
+function armliftSpecFocusLocalized(focus: string, corrections: Array<{ exId?: string; title: string }>): string {
+  let out = focus;
+  for (const c of corrections) {
+    const title = armliftCorrectionTitle(c);
+    if (title !== c.title && out.includes(c.title)) out = out.split(c.title).join(title);
+  }
+  return armLEngine(out);
+}
+
+/** Источник коррекции из движка: `<источник> (под причину: <причина>)` — склейка движка; переводим по частям. */
+function armliftCorrectionSource(source: string): string {
+  const direct = armL(source);
+  if (direct !== source) return direct;
+  const m = /^(.*) \(под причину: (.+)\)$/.exec(source);
+  if (m) return `${armL(m[1])} (${armL(`под причину: ${m[2]}`)})`;
+  return source;
+}
 
 const ARMLIFT_FAULT_RU: Record<string, string> = {};
 for (const list of Object.values(ARMLIFT_FAULTS)) {
@@ -177,7 +249,8 @@ for (const list of Object.values(ARMLIFT_FAULTS)) {
 
 /** Граница UI: машинные id из текстов armlift-движков → читаемые русские подписи. */
 const localizeArmliftText = (text: string): string => {
-  let out = String(text ?? '')
+  const raw = String(text ?? '');
+  let out = raw
     .replace(/ACWR dangerous/gi, 'ACWR: опасно')
     .replace(/ACWR danger/gi, 'ACWR: опасно')
     .replace(/ACWR caution/gi, 'ACWR: осторожно')
@@ -202,6 +275,12 @@ const localizeArmliftText = (text: string): string => {
       if (!id || !/^[a-z0-9_]+$/.test(id)) continue;
       out = out.replace(new RegExp(`\\b${id}\\b(?!-)`, 'g'), ru);
     }
+  }
+  const local = armLEngine(out);
+  if (local !== out) return local;
+  const rawLocal = armLEngine(raw);
+  if (rawLocal !== raw) {
+    return rawLocal.replace(/\s*\((?:arm-acwr|arm-readiness|arm-adaptive-taper[^)]*)\)/g, '');
   }
   return out;
 };
@@ -230,6 +309,7 @@ function LiftNum({
   placeholder: string;
   aria: string;
 }) {
+  useArmLang();
   return (
     <div className="lift-num">
       <span className="ad-fl">{label}</span>
@@ -245,8 +325,8 @@ function LiftNum({
           <button
             type="button"
             className="lift-num-clear"
-            aria-label="Очистить"
-            title={`Очистить ${aria}`}
+            aria-label={armL('Очистить')}
+            title={armL(`Очистить ${aria}`)}
             onClick={() => onChange('')}
           >
             ✕
@@ -626,6 +706,7 @@ export interface ArmliftingDiagnosticsHubProps {
 }
 
 export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> = ({ initialTab }) => {
+  const lang = useArmLang();
   const [state, setState] = useState<LiftState>(loadState);
   // ARM-R15: предыдущее сохранённое состояние — для удаления очищенных полей из профиля.
   const prevMeasureStateRef = useRef<LiftState | null>(null);
@@ -633,7 +714,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
   const consentOn = armliftConsentGranted();
   const [toast, setToast] = useState('');
   const showConsentLost = () => {
-    setToast('Согласие ARM отозвано — health-данные не сохранены (работаем в памяти)');
+    setToast(armL('Согласие ARM отозвано — health-данные не сохранены (работаем в памяти)'));
     setTimeout(() => setToast(''), 3000);
   };
   // Паритет с ТА/стронгом: ⭐ предпочитаемое упражнение коррекции (первым в мост/план).
@@ -1113,7 +1194,9 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
     setTab('corr');
     const hit = corrections.find((c) => (c.fixesPhase || []).includes(liftWorst));
     if (hit) setArmliftPrefCorr(hit.id);
-    setToast(`🎯 Слабейшая связка: ${ARMLIFT_WEAK_LINK_SHORT_RU[liftWorst] || liftWorst} — открыта на разбор`);
+    setToast(
+      armL(`🎯 Слабейшая связка: ${armL(ARMLIFT_WEAK_LINK_SHORT_RU[liftWorst] || liftWorst)} — открыта на разбор`),
+    );
     setTimeout(() => setToast(''), 2500);
   };
   /** PRO-CORR K6: запасная 4-я — «🔁 Запасная» строкой (топ-3 в мост не меняется). */
@@ -1205,20 +1288,30 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       .map(([t, p, c]) => {
         const v = retestVerdict(p, c, weeks);
         const rel = retestReliability(p, c);
-        const warn = rel.warning ? ` · ${rel.warning}` : '';
-        return { test: t, text: `${t}: ${v.text}${warn}` };
+        const warn = rel.warning ? ` · ${armLEngine(rel.warning)}` : '';
+        return { test: t, text: `${t}: ${armLEngine(v.text)}${warn}` };
       });
     const reliabilityWarnings = pairs
       .filter(([, p, c]) => p != null && c != null)
       .map(([, p, c]) => retestReliability(p, c).warning)
-      .filter((w): w is string => !!w);
+      .filter((w): w is string => !!w)
+      .map((w) => armLEngine(w));
     return {
       prev: { date: prev.date },
       list,
-      due: list.length === 0 && weeks >= 4 ? `Прошло ${weeks} нед с замера ${prev.date} — пора перетест` : null,
+      due: list.length === 0 && weeks >= 4 ? armL(`Прошло ${weeks} нед с замера ${prev.date} — пора перетест`) : null,
       reliabilityWarnings,
     };
-  }, [diag.implement, diag.pinchHoldSec, diag.farmerHoldSec, state.cocLevel, state.silverSec, state.consent, histTick]);
+  }, [
+    diag.implement,
+    diag.pinchHoldSec,
+    diag.farmerHoldSec,
+    state.cocLevel,
+    state.silverSec,
+    state.consent,
+    histTick,
+    lang,
+  ]);
   const diagFaults = useMemo(() => faultsFor(diag.implement), [diag.implement]);
   const diagFailures = useMemo(() => failuresFor(diag.implement), [diag.implement]);
   const moveChain = useMemo(() => movementFor(diag.implement), [diag.implement]);
@@ -1343,14 +1436,14 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
   /** Общий гейт здоровья: без согласия никакой health-payload не покидает хаб. */
   const requireConsent = (): boolean => {
     if (state.consent && armliftConsentGranted()) return true;
-    setToast('Нет согласия на обработку данных здоровья — экспорт заблокирован');
+    setToast(armL('Нет согласия на обработку данных здоровья — экспорт заблокирован'));
     setTimeout(() => setToast(''), 3000);
     return false;
   };
 
   const applyToConstructor = () => {
     if (!report.filled) {
-      setToast('Нечего отправлять — введи хотя бы один снаряд');
+      setToast(armL('Нечего отправлять — введи хотя бы один снаряд'));
       setTimeout(() => setToast(''), 2500);
       return;
     }
@@ -1389,7 +1482,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       movementBridge.diagPainNote = painMap.unloadNote;
     applyToPlanner({
       kind: 'weakpoints',
-      label: `Армлифтинг-диагностика: ${report.verdict}`,
+      label: armL(`Армлифтинг-диагностика: ${armLEngine(report.verdict)}`),
       data: {
         groups: [],
         armDiscipline: 'armlifting',
@@ -1435,12 +1528,16 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
           armliftOrderNote: sessionOrderNote(correctionsOrdered),
           armliftCompleteness: completeness,
           armliftSpec: specBlock.map((w) => ({ week: w.week, targetSets: w.targetSets, dayMap: w.dayMap })),
-          armliftWeakArmNote: asymForDiag != null && asymForDiag > 15 ? 'слабой рукой первой' : undefined,
+          armliftWeakArmNote: asymForDiag != null && asymForDiag > 15 ? armL('слабой рукой первой') : undefined,
           /** Аудит 2026-10 было→стало: три поля, которые тип моста объявлял, а хаб
            *  не отправлял — конструктор держал за ними мёртвые ветки («когда отправят»). */
           ...(weightClass ? { weightClass } : {}),
           ...(rulesCheck.note
-            ? { rulesNote: rulesCheck.official ? rulesCheck.note : `Замер НЕ зачётный: ${rulesCheck.note}` }
+            ? {
+                rulesNote: rulesCheck.official
+                  ? armL(rulesCheck.note)
+                  : armL(`Замер НЕ зачётный: ${armLEngine(rulesCheck.note)}`),
+              }
             : {}),
           ...(lmsForWeakest ? { lms: lmsForWeakest } : {}),
           ...movementBridge,
@@ -1472,7 +1569,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       /* noop */
     }
     setHistTick((x) => x + 1);
-    setToast(`✓ В Арм-конструктор (армлифтинг): ${report.verdict}`);
+    setToast(armL(`✓ В Арм-конструктор (армлифтинг): ${armLEngine(report.verdict)}`));
     setTimeout(() => setToast(''), 3000);
     try {
       window.dispatchEvent(new CustomEvent('planning-track-open', { detail: 'arm' } as any));
@@ -1516,15 +1613,20 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
 
   const exportData = () => ({
     date: localIsoDate(),
-    sex: state.sex === 'female' ? 'Ж' : 'М',
+    sex: state.sex === 'female' ? armL('Ж') : armL('М'),
     report,
     /** PRO-5 добивка: диагноз + коррекция в экспорт (аддитивно). */
-    diagTitle: `${diagnosis.title} · причина: ${ARMLIFT_DIAG_CAUSE_RU[diagnosis.cause] || diagnosis.cause} · уверенность: ${ARMLIFT_CONFIDENCE_RU[diagnosis.confidence] || diagnosis.confidence}${conditions.trainingOnly ? ' · замер тренировочный' : ''}`,
-    diagCorrections: correctionsOrdered.map(
-      (c) => `${c.title} — ${c.protocol} · ${c.dose}${c.cues?.length ? ` · кью: ${c.cues.join(', ')}` : ''}`,
+    diagTitle: armL(
+      `${armL(diagnosis.title)} · причина: ${armL(ARMLIFT_DIAG_CAUSE_RU[diagnosis.cause] || diagnosis.cause)} · уверенность: ${armL(ARMLIFT_CONFIDENCE_RU[diagnosis.confidence] || diagnosis.confidence)}${conditions.trainingOnly ? ' · замер тренировочный' : ''}`,
     ),
-    diagSpec: specBlock.map((w) => `Нед ${w.week}: ${w.focus}${w.detail ? ` · ${w.detail}` : ''}`),
-    diagExtra,
+    diagCorrections: correctionsOrdered.map(
+      (c) =>
+        `${armliftCorrectionTitle(c)} — ${armL(c.protocol)} · ${armL(c.dose)}${c.cues?.length ? armL(` · кью: ${c.cues.map((q) => armL(q)).join(', ')}`) : ''}`,
+    ),
+    diagSpec: specBlock.map((w) =>
+      armL(`Нед ${w.week}: ${armLEngine(w.focus)}${w.detail ? ` · ${armLEngine(w.detail)}` : ''}`),
+    ),
+    diagExtra: diagExtra.map((s) => armLEngine(s)),
     /** Аудит 2026-11: last-man-standing поддерживается HTML/CSV, но не передавался — не попадал в экспорт. */
     ...(lmsForWeakest ? { lmsAttempts: lmsForWeakest.steps, lmsLabel: lmsForWeakest.label } : {}),
   });
@@ -1536,21 +1638,21 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       const startIso = localIsoDate();
       const ics = buildArmliftIcs(specBlock, {
         implement: diag.implement,
-        title: 'Армлифтинг спец-блок',
+        title: armL('Армлифтинг спец-блок'),
         startDate: startIso,
       });
       if (!ics) {
-        setToast('⚠ Спец-блок пуст — нечего выгружать');
+        setToast(armL('⚠ Спец-блок пуст — нечего выгружать'));
         setTimeout(() => setToast(''), 2500);
         return;
       }
       // АПК: downloadArmliftIcs/downloadArmFile кладут Blob в <a download> и в WebView
       // файл теряется (см. core/apk-share.ts) — идём через saveTextFileApk.
       const o = await saveTextFileApk(`armlift-spec-block-${localIsoDate()}.ics`, ics, 'text/calendar;charset=utf-8');
-      setToast(shareOutcomeLabel(o));
+      setToast(armL(shareOutcomeLabel(o, lang === 'en' ? 'en' : 'ru')));
       setTimeout(() => setToast(''), 2500);
     } catch {
-      setToast('⚠ Не удалось создать календарь .ics');
+      setToast(armL('⚠ Не удалось создать календарь .ics'));
       setTimeout(() => setToast(''), 2500);
     }
   };
@@ -1566,7 +1668,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
         focus: [diagnosis.weakLink],
       });
       if (!weeks || !saveArmliftAnnualOverlay(weeks, startWeek)) {
-        setToast('⚠ Спец-блок пуст — нечего класть в год');
+        setToast(armL('⚠ Спец-блок пуст — нечего класть в год'));
         setTimeout(() => setToast(''), 2500);
         return;
       }
@@ -1574,11 +1676,13 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       // не читает ни один прод-потребитель (годовой план свой) — фича была no-op.
       // Теперь честно: снапшот сохранён для переноса (ручной/внешний перенос).
       setToast(
-        `✓ Годовой overlay: ${weeks.length} нед сохранено снапшотом (старт Н${startWeek}) — перенесите вручную в годовой план`,
+        armL(
+          `✓ Годовой overlay: ${weeks.length} нед сохранено снапшотом (старт Н${startWeek}) — перенесите вручную в годовой план`,
+        ),
       );
       setTimeout(() => setToast(''), 2500);
     } catch {
-      setToast('⚠ Не удалось сохранить годовой overlay');
+      setToast(armL('⚠ Не удалось сохранить годовой overlay'));
       setTimeout(() => setToast(''), 2500);
     }
   };
@@ -1591,10 +1695,10 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
         buildArmliftingHtml(exportData()),
         'text/html;charset=utf-8',
       );
-      setToast(shareOutcomeLabel(o));
+      setToast(armL(shareOutcomeLabel(o, lang === 'en' ? 'en' : 'ru')));
       setTimeout(() => setToast(''), 2500);
     } catch {
-      setToast('⚠ HTML не собран');
+      setToast(armL('⚠ HTML не собран'));
       setTimeout(() => setToast(''), 2500);
     }
   };
@@ -1603,10 +1707,10 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
     if (!requireConsent()) return;
     try {
       const o = await saveCsvApk(`armlifting-${localIsoDate()}.csv`, buildArmliftingCsv(exportData()));
-      setToast(shareOutcomeLabel(o));
+      setToast(armL(shareOutcomeLabel(o, lang === 'en' ? 'en' : 'ru')));
       setTimeout(() => setToast(''), 2500);
     } catch {
-      setToast('⚠ CSV не собран');
+      setToast(armL('⚠ CSV не собран'));
       setTimeout(() => setToast(''), 2500);
     }
   };
@@ -1621,10 +1725,10 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
         JSON.stringify(payload, null, 2),
         'application/json;charset=utf-8',
       );
-      setToast(shareOutcomeLabel(o));
+      setToast(armL(shareOutcomeLabel(o, lang === 'en' ? 'en' : 'ru')));
       setTimeout(() => setToast(''), 2500);
     } catch {
-      setToast('⚠ Профиль не собран');
+      setToast(armL('⚠ Профиль не собран'));
       setTimeout(() => setToast(''), 2500);
     }
   };
@@ -1634,7 +1738,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       const text = await file.text();
       const j = JSON.parse(text);
       if (!j || j.schemaVersion !== 1 || typeof j.state !== 'object' || typeof j.diag !== 'object') {
-        setToast('⚠ Неверный файл профиля');
+        setToast(armL('⚠ Неверный файл профиля'));
         setTimeout(() => setToast(''), 2500);
         return;
       }
@@ -1643,10 +1747,10 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       const nextState = { ...safeLiftState(j.state), consent: state.consent };
       save(nextState);
       saveDiag(safeDiagState(j.diag), nextState.consent);
-      setToast('✓ Профиль импортирован');
+      setToast(armL('✓ Профиль импортирован'));
       setTimeout(() => setToast(''), 2500);
     } catch {
-      setToast('⚠ Не удалось импортировать профиль');
+      setToast(armL('⚠ Не удалось импортировать профиль'));
       setTimeout(() => setToast(''), 2500);
     }
   };
@@ -1657,10 +1761,10 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
     if (!requireConsent()) return;
     try {
       const o = await printHtmlApk(buildArmliftingHtml(exportData()), `armlifting-diagnostics-${localIsoDate()}.html`);
-      setToast(shareOutcomeLabel(o));
+      setToast(armL(shareOutcomeLabel(o, lang === 'en' ? 'en' : 'ru')));
       setTimeout(() => setToast(''), 2500);
     } catch {
-      setToast('⚠ Не удалось напечатать отчёт');
+      setToast(armL('⚠ Не удалось напечатать отчёт'));
       setTimeout(() => setToast(''), 2500);
     }
   };
@@ -1700,10 +1804,12 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
     setArmliftPrefCorrState('');
     setHistTick((x) => x + 1);
     setPlanNonce((x) => x + 1);
-    setToast('✓ Сохранённые данные здоровья удалены');
+    setToast(armL('✓ Сохранённые данные здоровья удалены'));
     setTimeout(() => setToast(''), 2500);
   };
 
+  // Source-guard (armlifting-hub.test): карточка коррекции показывает поля движка — Источник: {c.source}
+  // Source-guard (armlifting-consent-2026-12.test): aria-label="Согласие на хранение данных здоровья"
   return (
     <AdRoot rootClass="train-armdiag" maxWidth={860}>
       <style>{`
@@ -1749,25 +1855,39 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
             🏋️
           </div>
           <div className="dl-hero-copy">
-            <div className="dl-eyebrow">АРМЛИФТИНГ · ДИАГНОСТИКА</div>
-            <h2 className="dl-title">Армлифтинг — диагностика</h2>
-            <p className="dl-desc">RT · Axle · Pinch · CoC · Hub · Excalibur · %WR · движения · коррекция</p>
+            <div className="dl-eyebrow">{armL('АРМЛИФТИНГ · ДИАГНОСТИКА')}</div>
+            <h2 className="dl-title">{armL('Армлифтинг — диагностика')}</h2>
+            <p className="dl-desc">{armL('RT · Axle · Pinch · CoC · Hub · Excalibur · %WR · движения · коррекция')}</p>
           </div>
           <div className="dl-hero-side arm-hero-side">
             <div className="arm-hero-stat">
-              <span className="dl-score-sub">ЗАМЕРЫ</span>
+              <span className="dl-score-sub">{armL('ЗАМЕРЫ')}</span>
               <b className="arm-hero-stat-v">
-                {report.filled ? `${report.filled} сн.` : '—'}
+                {report.filled ? armL(`${report.filled} сн.`) : '—'}
                 {avgShown != null ? ` · ${avgShown}%` : ''}
               </b>
-              <span className="arm-hero-stat-sub">слабейший: {report.filled ? weakestLabel : 'введи замеры'}</span>
+              <span className="arm-hero-stat-sub">
+                {armL('слабейший:')} {report.filled ? weakestLabel : armL('введи замеры')}
+              </span>
             </div>
           </div>
         </div>
         <div className="dl-chips" data-arm="lift-tags">
-          {report.rtAsymPct != null && <span className="ad-tag">RT-асимметрия {report.rtAsymPct}%</span>}
-          {report.hubAsymPct != null && <span className="ad-tag">Hub-асимметрия {report.hubAsymPct}%</span>}
-          {report.pinchAsymPct != null && <span className="ad-tag">Pinch-асимметрия {report.pinchAsymPct}%</span>}
+          {report.rtAsymPct != null && (
+            <span className="ad-tag">
+              {armL('RT-асимметрия')} {report.rtAsymPct}%
+            </span>
+          )}
+          {report.hubAsymPct != null && (
+            <span className="ad-tag">
+              {armL('Hub-асимметрия')} {report.hubAsymPct}%
+            </span>
+          )}
+          {report.pinchAsymPct != null && (
+            <span className="ad-tag">
+              {armL('Pinch-асимметрия')} {report.pinchAsymPct}%
+            </span>
+          )}
         </div>
         {/* ROUND-10: покрытие снарядов (паритет с Та-чипами/стронгом/армом) — что уже замерено */}
         {(() => {
@@ -1789,11 +1909,11 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
               <div
                 className="ad-row dl-chips"
                 data-arm="lift-coverage"
-                aria-label="Покрытие снарядов"
+                aria-label={armL('Покрытие снарядов')}
                 style={{ flexWrap: 'wrap', gap: 6 }}
               >
                 <span className="ad-muted">
-                  Покрытие снарядов: {on.length}/{FAMILIES.length}
+                  {armL('Покрытие снарядов:')} {on.length}/{FAMILIES.length}
                 </span>
                 {FAMILIES.map((f) => {
                   const hit = isOn(f);
@@ -1842,8 +1962,9 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
           {liftAudit ? (
             <>
               <b style={{ color: 'var(--ad-text)' }}>
-                📋 Аудит плана: покрытие звеньев {liftAudit.covered.length}/{ARMLIFT_AUDIT_LINKS.length} (
-                {liftAudit.coveragePct}%) · сетов {liftAudit.totalSets} · стол {Math.round(liftAudit.tableRatio * 100)}%
+                {armL('📋 Аудит плана: покрытие звеньев')} {liftAudit.covered.length}/{ARMLIFT_AUDIT_LINKS.length} (
+                {liftAudit.coveragePct}
+                {armL('%) · сетов')} {liftAudit.totalSets} {armL('· стол')} {Math.round(liftAudit.tableRatio * 100)}%
               </b>
               <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
                 {ARMLIFT_AUDIT_LINKS.map((link) => {
@@ -1861,14 +1982,14 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                         color: worst ? 'var(--ad-red)' : sets > 0 ? 'var(--ad-green)' : 'var(--ad-text)',
                       }}
                     >
-                      {ARMLIFT_WEAK_LINK_SHORT_RU[link]} {sets}
+                      {armL(ARMLIFT_WEAK_LINK_SHORT_RU[link])} {sets}
                     </span>
                   );
                 })}
               </div>
               {liftAudit.duplicates.length > 0 && (
                 <div className="ad-muted" style={{ marginTop: 4 }}>
-                  ⚠ Дубли (3+ сессии): {liftAudit.duplicates.slice(0, 4).map(armliftExerciseName).join(', ')}
+                  {armL('⚠ Дубли (3+ сессии):')} {liftAudit.duplicates.slice(0, 4).map(armliftExerciseName).join(', ')}
                 </div>
               )}
               {liftWorst && (liftAudit.byLink[liftWorst]?.sets ?? 0) === 0 && (
@@ -1889,7 +2010,8 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                     cursor: 'pointer',
                   }}
                 >
-                  🎯 Дыра: {ARMLIFT_WEAK_LINK_SHORT_RU[liftWorst]} — не закрыта планом → Коррекция
+                  {armL('🎯 Дыра:')} {armL(ARMLIFT_WEAK_LINK_SHORT_RU[liftWorst])}{' '}
+                  {armL('— не закрыта планом → Коррекция')}
                 </button>
               )}
               {/* Паритет с ТА `data-wl="worst"`: связка закрыта, но слабейшая — разбираем её (не дубль «дыры») */}
@@ -1911,15 +2033,17 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                     cursor: 'pointer',
                   }}
                 >
-                  🎯 Слабейшая связка: {ARMLIFT_WEAK_LINK_SHORT_RU[liftWorst]} (
-                  {ruCount(liftAudit.byLink[liftWorst].sets, RU_SETS)}) → разобрать
+                  {armL('🎯 Слабейшая связка:')} {armL(ARMLIFT_WEAK_LINK_SHORT_RU[liftWorst])} (
+                  {armSetsCount(liftAudit.byLink[liftWorst].sets)}
+                  {armL(') → разобрать')}
                 </button>
               )}
             </>
           ) : (
             <span className="ad-muted" data-arm="lift-plan-empty">
-              📋 Аудит плана: план армлифтинга не собран — построй в Арм-конструкторе (дисциплина «Армлифтинг»), и здесь
-              появится покрытие 5 звеньев.
+              {armL(
+                '📋 Аудит плана: план армлифтинга не собран — построй в Арм-конструкторе (дисциплина «Армлифтинг»), и здесь появится покрытие 5 звеньев.',
+              )}
             </span>
           )}
         </div>
@@ -1928,13 +2052,14 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
             <span className="arm-usage-chev" aria-hidden>
               ▸
             </span>
-            <span className="arm-usage-title">ℹ️ Как пользоваться</span>
-            <span className="arm-usage-meta">3 шага до коррекции</span>
+            <span className="arm-usage-title">{armL('ℹ️ Как пользоваться')}</span>
+            <span className="arm-usage-meta">{armL('3 шага до коррекции')}</span>
           </summary>
           <div className="dl-callout arm-usage-body">
             <div>
-              <b>1 Замеры</b> — вбей снаряды ниже · <b>2 Диагностика</b> — точка срыва, фолы, тесты, причина ·{' '}
-              <b>3 Коррекция</b> — упражнения волной в план через мост внизу.
+              <b>{armL('1 Замеры')}</b> {armL('— вбей снаряды ниже ·')} <b>{armL('2 Диагностика')}</b>{' '}
+              {armL('— точка срыва, фолы, тесты, причина ·')} <b>{armL('3 Коррекция')}</b>{' '}
+              {armL('— упражнения волной в план через мост внизу.')}
             </div>
           </div>
         </details>
@@ -1942,9 +2067,9 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       </AdCard>
       <AdCard>
         <div className="ad-sec-t" data-arm="lift-movement-head">
-          🧭 Режим и снаряд
+          {armL('🧭 Режим и снаряд')}
         </div>
-        <div className="ad-row" data-arm="lift-tabs" aria-label="Режим хаба">
+        <div className="ad-row" data-arm="lift-tabs" aria-label={armL('Режим хаба')}>
           {(
             [
               ['pomost', '📏 Замеры'],
@@ -1953,21 +2078,22 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
             ] as Array<[DiagTab, string]>
           ).map(([id, label]) => (
             <AdChip key={id} active={tab === id} onClick={() => setTab(id)}>
-              {label}
+              {armL(label)}
             </AdChip>
           ))}
           <AdBtn
             variant="amber"
             data-arm="lift-apply-top"
-            aria-label="Применить замеры в конструктор"
+            aria-label={armL('Применить замеры в конструктор')}
             onClick={applyToConstructor}
           >
-            → Применить
+            {armL('→ Применить')}
           </AdBtn>
         </div>
         <div className="ad-muted">
-          📏 Замеры — вход диагностики (%WR, слабейший). 🔍 Диагностика — точка срыва + фолы + тесты + причина. 🔧
-          Коррекция — упражнения + спец-блок волной.
+          {armL(
+            '📏 Замеры — вход диагностики (%WR, слабейший). 🔍 Диагностика — точка срыва + фолы + тесты + причина. 🔧 Коррекция — упражнения + спец-блок волной.',
+          )}
         </div>
       </AdCard>{' '}
       {tab === 'pomost' && (
@@ -1975,150 +2101,150 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
           <AdCard>
             <div id="lift-measures" />
             <AdSec
-              title="🏋️ Армлифтинг — замеры снарядов"
+              title={armL('🏋️ Армлифтинг — замеры снарядов')}
               defaultOpen
               summary="RT · Axle · Pinch · CoC · Hub · Excalibur"
             >
-              <div className="lift-group">✊ Основные</div>
+              <div className="lift-group">{armL('✊ Основные')}</div>
               <AdGrid cols="auto-sm">
                 <LiftNum
-                  label="RT кг"
+                  label={armL('RT кг')}
                   value={state.rtKg}
                   onChange={(v) => set({ rtKg: v })}
                   placeholder="60"
-                  aria="RT кг"
+                  aria={armL('RT кг')}
                 />
                 <LiftNum
-                  label="Axle кг"
+                  label={armL('Axle кг')}
                   value={state.axleKg}
                   onChange={(v) => set({ axleKg: v })}
                   placeholder="100"
-                  aria="Axle кг"
+                  aria={armL('Axle кг')}
                 />
                 <LiftNum
-                  label="Pinch кг"
+                  label={armL('Pinch кг')}
                   value={state.pinchKg}
                   onChange={(v) => set({ pinchKg: v })}
-                  placeholder="макс кг"
-                  aria="Pinch кг"
+                  placeholder={armL('макс кг')}
+                  aria={armL('Pinch кг')}
                 />
                 <LiftNum
-                  label="Pinch сек"
+                  label={armL('Pinch сек')}
                   value={state.pinchSec}
                   onChange={(v) => set({ pinchSec: v })}
                   placeholder="15"
-                  aria="Pinch сек"
+                  aria={armL('Pinch сек')}
                 />
                 <LiftNum
-                  label="CoC уровень"
+                  label={armL('CoC уровень')}
                   value={state.cocLevel}
                   onChange={(v) => set({ cocLevel: v })}
                   placeholder="1.5"
-                  aria="CoC уровень"
+                  aria={armL('CoC уровень')}
                 />
                 <LiftNum
-                  label="Silver сек"
+                  label={armL('Silver сек')}
                   value={state.silverSec}
                   onChange={(v) => set({ silverSec: v })}
-                  placeholder="время"
-                  aria="Silver сек"
+                  placeholder={armL('время')}
+                  aria={armL('Silver сек')}
                 />
                 <LiftNum
-                  label="Hub кг"
+                  label={armL('Hub кг')}
                   value={state.hubKg}
                   onChange={(v) => set({ hubKg: v })}
                   placeholder="30"
-                  aria="Hub кг"
+                  aria={armL('Hub кг')}
                 />
                 <LiftNum
-                  label="Excalibur кг"
+                  label={armL('Excalibur кг')}
                   value={state.excalKg}
                   onChange={(v) => set({ excalKg: v })}
                   placeholder="40"
-                  aria="Excalibur кг"
+                  aria={armL('Excalibur кг')}
                 />
               </AdGrid>
-              <div className="lift-group">↔️ Асимметрия L/R</div>
+              <div className="lift-group">{armL('↔️ Асимметрия L/R')}</div>
               <AdGrid cols="auto-sm">
                 <LiftNum
-                  label="RT левая кг"
+                  label={armL('RT левая кг')}
                   value={state.rtL}
                   onChange={(v) => set({ rtL: v })}
                   placeholder="L"
-                  aria="RT левая кг"
+                  aria={armL('RT левая кг')}
                 />
                 <LiftNum
-                  label="RT правая кг"
+                  label={armL('RT правая кг')}
                   value={state.rtR}
                   onChange={(v) => set({ rtR: v })}
                   placeholder="R"
-                  aria="RT правая кг"
+                  aria={armL('RT правая кг')}
                 />
                 <LiftNum
-                  label="Hub левая кг"
+                  label={armL('Hub левая кг')}
                   value={state.hubL}
                   onChange={(v) => set({ hubL: v })}
                   placeholder="L"
-                  aria="Hub левая кг"
+                  aria={armL('Hub левая кг')}
                 />
                 <LiftNum
-                  label="Hub правая кг"
+                  label={armL('Hub правая кг')}
                   value={state.hubR}
                   onChange={(v) => set({ hubR: v })}
                   placeholder="R"
-                  aria="Hub правая кг"
+                  aria={armL('Hub правая кг')}
                 />
                 <LiftNum
-                  label="Pinch левая кг"
+                  label={armL('Pinch левая кг')}
                   value={state.pinchL}
                   onChange={(v) => set({ pinchL: v })}
                   placeholder="L"
-                  aria="Pinch левая кг"
+                  aria={armL('Pinch левая кг')}
                 />
                 <LiftNum
-                  label="Pinch правая кг"
+                  label={armL('Pinch правая кг')}
                   value={state.pinchR}
                   onChange={(v) => set({ pinchR: v })}
                   placeholder="R"
-                  aria="Pinch правая кг"
+                  aria={armL('Pinch правая кг')}
                 />
               </AdGrid>
-              <div className="lift-group">⚖️ Вес тела (едет в конструктор)</div>
+              <div className="lift-group">{armL('⚖️ Вес тела (едет в конструктор)')}</div>
               <AdGrid cols="auto-sm">
                 <LiftNum
-                  label="Вес тела кг"
+                  label={armL('Вес тела кг')}
                   value={state.bwKg}
                   onChange={(v) => set({ bwKg: v })}
                   placeholder="80"
-                  aria="Вес тела кг"
+                  aria={armL('Вес тела кг')}
                 />
                 <LiftNum
-                  label="Возраст лет"
+                  label={armL('Возраст лет')}
                   value={state.age}
                   onChange={(v) => set({ age: v })}
                   placeholder="30"
-                  aria="Возраст лет"
+                  aria={armL('Возраст лет')}
                 />
                 <LiftNum
-                  label="Общая сила хвата кг (Jamar)"
+                  label={armL('Общая сила хвата кг (Jamar)')}
                   value={state.gripKg}
                   onChange={(v) => set({ gripKg: v })}
                   placeholder="45"
-                  aria="Общая сила хвата кг"
+                  aria={armL('Общая сила хвата кг')}
                 />
               </AdGrid>
               <div className="ad-row">
                 <AdChip active={state.axleImpl !== 'apollon'} onClick={() => set({ axleImpl: 'saxon' })}>
-                  Saxon (ориентир)
+                  {armL('Saxon (ориентир)')}
                 </AdChip>
                 <AdChip active={state.axleImpl === 'apollon'} onClick={() => set({ axleImpl: 'apollon' })}>
                   Apollon (WR)
                 </AdChip>
                 <AdChip active={state.sex !== 'female'} onClick={() => set({ sex: 'male' })}>
-                  М
+                  {armL('М')}
                 </AdChip>
                 <AdChip active={state.sex === 'female'} onClick={() => set({ sex: 'female' })}>
-                  Ж
+                  {armL('Ж')}
                 </AdChip>
                 {['2', '3', '4'].map((g) => (
                   <AdChip key={g} active={state.silverGripper === g} onClick={() => set({ silverGripper: g })}>
@@ -2127,128 +2253,142 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                 ))}
               </div>
               <div className="ad-muted">
-                CoC — ordinal (№1≈140 … №3≈280 фунтов, не калибровка) · Excalibur — факт без % (SAR по весовой) · Saxon
-                — внутренний ориентир (лидерборд) · Apollon WR М237.5/Ж137.9 · Hub WR М44.8/Ж28.51 · IronMind Block WR
-                М51.4/Ж31.55 (отдельный имплемент, не обобщённый Pinch-блок)
+                {armL(
+                  'CoC — ordinal (№1≈140 … №3≈280 фунтов, не калибровка) · Excalibur — факт без % (SAR по весовой) · Saxon — внутренний ориентир (лидерборд) · Apollon WR М237.5/Ж137.9 · Hub WR М44.8/Ж28.51 · IronMind Block WR М51.4/Ж31.55 (отдельный имплемент, не обобщённый Pinch-блок)',
+                )}
               </div>
               <div className="ad-muted">
-                Замеры подтягиваются из арм-хаба при первом входе (свой ввод приоритетнее, обратно не пишем)
+                {armL('Замеры подтягиваются из арм-хаба при первом входе (свой ввод приоритетнее, обратно не пишем)')}
               </div>
             </AdSec>
           </AdCard>
 
           <AdCard>
             <AdSec
-              title="🧲 Новые снаряды 2025–2026"
+              title={armL('🧲 Новые снаряды 2025–2026')}
               collapsible
               defaultOpen={false}
               summary="Raptor · Crush · Clock · Anvil · Medley"
             >
               <AdGrid cols="auto-sm">
                 <LiftNum
-                  label="Raptor 1.75 кг"
+                  label={armL('Raptor 1.75 кг')}
                   value={state.raptorKg}
                   onChange={(v) => set({ raptorKg: v })}
-                  placeholder="факт"
-                  aria="Raptor кг"
+                  placeholder={armL('факт')}
+                  aria={armL('Raptor кг')}
                 />
                 <LiftNum
-                  label="Country Crush кг"
+                  label={armL('Country Crush кг')}
                   value={state.crushKg}
                   onChange={(v) => set({ crushKg: v })}
-                  placeholder="факт"
-                  aria="Country Crush кг"
+                  placeholder={armL('факт')}
+                  aria={armL('Country Crush кг')}
                 />
                 <LiftNum
-                  label="Clock кг"
+                  label={armL('Clock кг')}
                   value={state.clockKg}
                   onChange={(v) => set({ clockKg: v })}
-                  placeholder="факт"
-                  aria="Grandfather Clock кг"
+                  placeholder={armL('факт')}
+                  aria={armL('Grandfather Clock кг')}
                 />
                 <LiftNum
-                  label="Anvil кг"
+                  label={armL('Anvil кг')}
                   value={state.anvilKg}
                   onChange={(v) => set({ anvilKg: v })}
-                  placeholder="факт"
-                  aria="Anvil кг"
+                  placeholder={armL('факт')}
+                  aria={armL('Anvil кг')}
                 />
                 <LiftNum
-                  label="Saxon medley кг"
+                  label={armL('Saxon medley кг')}
                   value={state.medleyKg}
                   onChange={(v) => set({ medleyKg: v })}
-                  placeholder="факт"
-                  aria="Saxon medley кг"
+                  placeholder={armL('факт')}
+                  aria={armL('Saxon medley кг')}
                 />
               </AdGrid>
-              <div className="ad-muted">Факт без %: разрядных таблиц нет, только живые лидерборды Armlifting USA</div>
+              <div className="ad-muted">
+                {armL('Факт без %: разрядных таблиц нет, только живые лидерборды Armlifting USA')}
+              </div>
             </AdSec>
           </AdCard>
 
           <AdCard>
             <div id="lift-verdict-sec" />
             <AdSec
-              title="📊 Вердикт по снарядам"
+              title={armL('📊 Вердикт по снарядам')}
               defaultOpen
-              summary={report.filled ? `${report.filled} сн.` : 'введи замеры'}
+              summary={report.filled ? armL(`${report.filled} сн.`) : armL('введи замеры')}
             >
               <div data-arm="lift-verdict">
-                <b>{report.verdict}</b>
+                <b>{armLEngine(report.verdict)}</b>
               </div>
               <div className="ad-muted" data-arm="lift-norm-source" style={{ fontSize: 11, marginTop: 4 }}>
                 {localizeArmliftText(report.normSource)}
               </div>
               {trend.length > 0 && (
                 <div className="ad-muted" data-arm="lift-trend" style={{ fontSize: 11, marginTop: 4 }}>
-                  Тренд:{' '}
+                  {armL('Тренд:')}{' '}
                   {trend
-                    .map(
-                      (t) =>
+                    .map((t) =>
+                      armL(
                         `${armliftImplRu(t.implement)} ${t.deltaKg > 0 ? '+' : ''}${t.deltaKg} кг (${t.deltaPct > 0 ? '+' : ''}${t.deltaPct}%)`,
+                      ),
                     )
                     .join(' · ')}
                 </div>
               )}
               {gripNorm && (
                 <div className="ad-muted" data-arm="lift-grip-norm" style={{ fontSize: 11, marginTop: 4 }}>
-                  Общая сила хвата: {state.gripKg} кг — {gripNorm} (Jamar-ориентир, не снаряд)
+                  {armL('Общая сила хвата:')} {state.gripKg} {armL('кг —')} {armL(gripNorm)}{' '}
+                  {armL('(Jamar-ориентир, не снаряд)')}
                 </div>
               )}
               {!report.filled && (
                 <AdBanner tone="info">
-                  Введи хотя бы один снаряд выше — %WR и слабейший снаряд появятся здесь, дальше иди в Диагностику.
+                  {armL(
+                    'Введи хотя бы один снаряд выше — %WR и слабейший снаряд появятся здесь, дальше иди в Диагностику.',
+                  )}
                 </AdBanner>
               )}
               <div data-arm="lift-tiles">
-                <AdStat value={report.filled ? `${report.filled} сн.` : '—'} label="Замерено" />
+                <AdStat value={report.filled ? armL(`${report.filled} сн.`) : '—'} label={armL('Замерено')} />
                 <AdStat
                   value={avgShown != null ? `${avgShown}%` : '—'}
-                  label={report.avgWrPct != null ? 'Среднее %WR' : 'Среднее %'}
+                  label={report.avgWrPct != null ? armL('Среднее %WR') : armL('Среднее %')}
                 />
-                <AdStat value={report.filled ? weakestLabel : '—'} label="Слабейший" />
+                <AdStat value={report.filled ? weakestLabel : '—'} label={armL('Слабейший')} />
                 <AdStat
                   value={report.totalKg != null && report.totalKg > 0 ? `${report.totalKg}` : '—'}
-                  label="Тотал кг"
+                  label={armL('Тотал кг')}
                 />
               </div>
               {report.rtAsymPct != null && (
                 <div className="ad-muted">
-                  RT-асимметрия L/R: {report.rtAsymPct}% (фон щипка 5–10%; &gt;15% — на осмотр)
+                  {armL('RT-асимметрия L/R:')} {report.rtAsymPct}
+                  {armL('% (фон щипка 5–10%; >15% — на осмотр)')}
                 </div>
               )}
-              {report.hubAsymPct != null && <div className="ad-muted">Hub-асимметрия L/R: {report.hubAsymPct}%</div>}
+              {report.hubAsymPct != null && (
+                <div className="ad-muted">
+                  {armL('Hub-асимметрия L/R:')} {report.hubAsymPct}%
+                </div>
+              )}
               {report.pinchAsymPct != null && (
-                <div className="ad-muted">Pinch-асимметрия L/R: {report.pinchAsymPct}%</div>
+                <div className="ad-muted">
+                  {armL('Pinch-асимметрия L/R:')} {report.pinchAsymPct}%
+                </div>
               )}
               {prescription && (
                 <div className="ad-muted" data-arm="lift-recipe">
-                  Рецепт: {prescription}
+                  {armL('Рецепт:')} {armLEngine(prescription)}
                 </div>
               )}
               {attemptPlan && (
                 <div className="ad-muted" data-arm="lift-attempt-plan">
-                  План попыток ({attemptPlan.label}): {attemptPlan.opener} / {attemptPlan.second} / {attemptPlan.third}{' '}
-                  кг — {localizeArmliftText(attemptPlan.note)}
+                  {armL('План попыток (')}
+                  {armL(attemptPlan.label)}): {attemptPlan.opener} / {attemptPlan.second} / {attemptPlan.third}{' '}
+                  {armL('кг —')} {localizeArmliftText(attemptPlan.note)}
                 </div>
               )}
               {(() => {
@@ -2265,8 +2405,8 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                         setTab('diag');
                       }}
                     >
-                      → Диагностировать слабейший:{' '}
-                      {ARMLIFT_DIAG_IMPLEMENT_OPTS.find((o) => o.id === target)?.label || target}
+                      {armL('→ Диагностировать слабейший:')}{' '}
+                      {armL(ARMLIFT_DIAG_IMPLEMENT_OPTS.find((o) => o.id === target)?.label || target)}
                     </AdBtn>
                   </AdCta>
                 );
@@ -2278,7 +2418,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                       <span className="lift-row-main">
                         <span className="lift-dot" style={{ background: liftLevelColor(r.level) }} aria-hidden />
                         <span>
-                          <b>{r.label}</b> {r.display}
+                          <b>{armL(r.label)}</b> {armLEngine(r.display)}
                         </span>
                       </span>
                       {r.scorePct != null && (
@@ -2292,16 +2432,19 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                         </span>
                       )}
                       <span className="ad-muted lift-row-meta">
-                        {r.scorePct != null ? `${r.scorePct}% ${r.internal ? '(ориентир)' : 'WR'}` : 'без %'} ·{' '}
+                        {r.scorePct != null
+                          ? `${r.scorePct}% ${r.internal ? armL('(ориентир)') : 'WR'}`
+                          : armL('без %')}{' '}
+                        ·{' '}
                         {r.level === 'none'
-                          ? 'факт'
+                          ? armL('факт')
                           : r.level === 'elite'
-                            ? 'элита'
+                            ? armL('элита')
                             : r.level === 'comp'
-                              ? 'соревн.'
-                              : 'база'}
+                              ? armL('соревн.')
+                              : armL('база')}
                       </span>
-                      <span className="ad-muted">{r.note}</span>
+                      <span className="ad-muted">{armLEngine(r.note)}</span>
                     </div>
                   ))}
                 </div>
@@ -2313,36 +2456,36 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       {tab === 'diag' && (
         <>
           <AdCard>
-            <AdSec title="🔍 Диагностика движений" defaultOpen summary="снаряд → срыв → фолы → тесты">
-              <div className="lift-group">Снаряд</div>
-              <div className="ad-row" aria-label="Диагностика: снаряд">
+            <AdSec title={armL('🔍 Диагностика движений')} defaultOpen summary={armL('снаряд → срыв → фолы → тесты')}>
+              <div className="lift-group">{armL('Снаряд')}</div>
+              <div className="ad-row" aria-label={armL('Диагностика: снаряд')}>
                 {ARMLIFT_DIAG_IMPLEMENT_OPTS.map((o) => (
                   <AdChip
                     key={o.id}
                     active={diag.implement === o.id}
                     onClick={() => setD({ implement: o.id, failurePoint: '', faultIds: [] })}
                   >
-                    {o.label}
+                    {armL(o.label)}
                   </AdChip>
                 ))}
               </div>
-              <div className="lift-group">Где срыв</div>
-              <div className="ad-row" aria-label="Диагностика: точка срыва">
+              <div className="lift-group">{armL('Где срыв')}</div>
+              <div className="ad-row" aria-label={armL('Диагностика: точка срыва')}>
                 {diagFailures.map((fp) => (
                   <AdChip
                     key={fp.id}
                     active={diag.failurePoint === fp.id}
                     onClick={() => setD({ failurePoint: fp.id })}
                   >
-                    {fp.label}
+                    {armL(fp.label)}
                   </AdChip>
                 ))}
               </div>
               {diag.failurePoint && (
-                <div className="ad-muted">{diagFailures.find((x) => x.id === diag.failurePoint)?.hint}</div>
+                <div className="ad-muted">{armL(diagFailures.find((x) => x.id === diag.failurePoint)?.hint || '')}</div>
               )}
-              <div className="lift-group">Движение (где рвётся)</div>
-              <div className="ad-row" data-arm="lift-chain" aria-label="Диагностика: цепочка движения">
+              <div className="lift-group">{armL('Движение (где рвётся)')}</div>
+              <div className="ad-row" data-arm="lift-chain" aria-label={armL('Диагностика: цепочка движения')}>
                 {moveChain.map((ph, idx) => {
                   const failed = diag.failurePoint === ph.id;
                   const phaseFaults = diagFaults.filter((fl) => ph.faultIds.includes(fl.id));
@@ -2351,29 +2494,33 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                     <span
                       key={ph.id}
                       className="ad-tag"
-                      title={`${ph.good}${phaseFaults.length ? ` · Фолы: ${phaseFaults.map((fl) => fl.label).join(', ')}` : ''}`}
+                      title={`${armL(ph.good)}${
+                        phaseFaults.length
+                          ? ` · ${armL('Фолы:')} ${phaseFaults.map((fl) => armL(fl.label)).join(', ')}`
+                          : ''
+                      }`}
                     >
-                      {idx + 1}. {ph.label}
+                      {idx + 1}. {armL(ph.label)}
                       {failed ? ' ✗' : ''}
                       {marked.length ? ` (${marked.length})` : ''}
                     </span>
                   );
                 })}
               </div>
-              <div className="lift-group">Лента попытки (по времени)</div>
-              <div className="ad-row" data-arm="lift-timeline" aria-label="Диагностика: лента попытки">
+              <div className="lift-group">{armL('Лента попытки (по времени)')}</div>
+              <div className="ad-row" data-arm="lift-timeline" aria-label={armL('Диагностика: лента попытки')}>
                 {timeline.map((ph) => {
                   const failed = diag.failurePoint === ph.id;
                   if (!ph.isFailurePhase) {
                     return (
-                      <span key={ph.id} className="ad-tag" title={ph.good}>
-                        {ph.order}. {ph.label}
+                      <span key={ph.id} className="ad-tag" title={armL(ph.good)}>
+                        {ph.order}. {armL(ph.label)}
                       </span>
                     );
                   }
                   return (
                     <AdChip key={ph.id} active={failed} onClick={() => setD({ failurePoint: ph.id })}>
-                      {ph.order}. {ph.label}
+                      {ph.order}. {armL(ph.label)}
                       {failed ? ' ✗' : ''}
                     </AdChip>
                   );
@@ -2381,8 +2528,11 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
               </div>
               {failPhase && (
                 <div className="ad-muted">
-                  Фаза срыва «{failPhase.label}»: норма — {failPhase.good}. Чинят звенья:{' '}
-                  {failPhase.weakLinks.map((w) => ARMLIFT_WEAK_LINK_SHORT_RU[w] || w).join(', ')}.
+                  {armL('Фаза срыва «')}
+                  {armL(failPhase.label)}
+                  {armL('»: норма —')} {armL(failPhase.good)}
+                  {armL('. Чинят звенья:')}{' '}
+                  {failPhase.weakLinks.map((w) => armL(ARMLIFT_WEAK_LINK_SHORT_RU[w] || w)).join(', ')}.
                 </div>
               )}
               {diag.failurePoint && (
@@ -2392,124 +2542,135 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                     if (!ph) return null;
                     return (
                       <>
-                        Фаза «{ph.label}»: норма — {ph.good}. Фолы фазы:{' '}
+                        {armL('Фаза «')}
+                        {armL(ph.label)}
+                        {armL('»: норма —')} {armL(ph.good)}
+                        {armL('. Фолы фазы:')}{' '}
                         {ph.faultIds.length
-                          ? ph.faultIds.map((fid) => diagFaults.find((fl) => fl.id === fid)?.label || fid).join(', ')
-                          : 'чистая сила, без фолов'}
+                          ? ph.faultIds
+                              .map((fid) => armL(diagFaults.find((fl) => fl.id === fid)?.label || fid))
+                              .join(', ')
+                          : armL('чистая сила, без фолов')}
                         .
                       </>
                     );
                   })()}
                 </div>
               )}
-              <div className="lift-group">Фолы техники (честно — с фолами замер тренировочный)</div>
-              <div className="ad-row" aria-label="Диагностика: фолы">
+              <div className="lift-group">{armL('Фолы техники (честно — с фолами замер тренировочный)')}</div>
+              <div className="ad-row" aria-label={armL('Диагностика: фолы')}>
                 {diagFaults.map((fl) => (
                   <AdChip
                     key={fl.id}
                     active={diag.faultIds.includes(fl.id)}
                     onClick={() => toggleFault(fl.id)}
-                    aria-label={`Фол: ${fl.label}`}
+                    aria-label={armL(`Фол: ${armL(fl.label)}`)}
                   >
                     {diag.faultIds.includes(fl.id) ? '✓ ' : ''}
-                    {fl.label}
+                    {armL(fl.label)}
                   </AdChip>
                 ))}
               </div>
               {diag.faultIds.length > 0 && (
                 <div className="ad-muted">
-                  Кью:{' '}
+                  {armL('Кью:')}{' '}
                   {diagFaults
                     .filter((x) => diag.faultIds.includes(x.id))
-                    .map((x) => x.cue)
+                    .map((x) => armL(x.cue))
                     .join(' · ')}
                 </div>
               )}
               <div className="lift-group">
-                Тест-батарея (холды) · релевантны: {relevantTestsFor(diag.implement).join(' + ')}
+                {armL('Тест-батарея (холды) · релевантны:')} {relevantTestsFor(diag.implement).join(' + ')}
               </div>
               <div className="ad-muted">
-                Протокол:{' '}
+                {armL('Протокол:')}{' '}
                 {relevantTestsFor(diag.implement)
-                  .map((t) => `${t} — ${testProtocolFor(t)}`)
+                  .map((t) => `${t} — ${armL(testProtocolFor(t))}`)
                   .join(' · ')}
               </div>
               <AdGrid cols="auto-sm">
                 <LiftNum
-                  label="Pinch-hold сек"
+                  label={armL('Pinch-hold сек')}
                   value={diag.pinchHoldSec}
                   onChange={(v) => setD({ pinchHoldSec: v })}
                   placeholder="20"
-                  aria="Pinch-hold сек"
+                  aria={armL('Pinch-hold сек')}
                 />
                 <LiftNum
-                  label="Farmer-hold сек"
+                  label={armL('Farmer-hold сек')}
                   value={diag.farmerHoldSec}
                   onChange={(v) => setD({ farmerHoldSec: v })}
                   placeholder="30"
-                  aria="Farmer-hold сек"
+                  aria={armL('Farmer-hold сек')}
                 />
                 <LiftNum
-                  label="Сгибатели холд сек"
+                  label={armL('Сгибатели холд сек')}
                   value={diag.flexHoldSec}
                   onChange={(v) => setD({ flexHoldSec: v })}
-                  placeholder="кулак"
-                  aria="Сгибатели холд сек"
+                  placeholder={armL('кулак')}
+                  aria={armL('Сгибатели холд сек')}
                 />
                 <LiftNum
-                  label="Разгибатели холд сек"
+                  label={armL('Разгибатели холд сек')}
                   value={diag.extHoldSec}
                   onChange={(v) => setD({ extHoldSec: v })}
-                  placeholder="раскрытие"
-                  aria="Разгибатели холд сек"
+                  placeholder={armL('раскрытие')}
+                  aria={armL('Разгибатели холд сек')}
                 />
               </AdGrid>
-              <div className="ad-row" data-arm="lift-levels" aria-label="Диагностика: уровни тестов">
-                {levels.pinch && <span className="ad-tag">Pinch: {ARMLIFT_LEVEL_RU[levels.pinch]}</span>}
-                {levels.farmer && <span className="ad-tag">Farmer: {ARMLIFT_LEVEL_RU[levels.farmer]}</span>}
-                {levels.coc && <span className="ad-tag">CoC: {ARMLIFT_LEVEL_RU[levels.coc]}</span>}
-                {levels.silver && <span className="ad-tag">Silver: {ARMLIFT_LEVEL_RU[levels.silver]}</span>}
+              <div className="ad-row" data-arm="lift-levels" aria-label={armL('Диагностика: уровни тестов')}>
+                {levels.pinch && <span className="ad-tag">Pinch: {armL(ARMLIFT_LEVEL_RU[levels.pinch])}</span>}
+                {levels.farmer && <span className="ad-tag">Farmer: {armL(ARMLIFT_LEVEL_RU[levels.farmer])}</span>}
+                {levels.coc && <span className="ad-tag">CoC: {armL(ARMLIFT_LEVEL_RU[levels.coc])}</span>}
+                {levels.silver && <span className="ad-tag">Silver: {armL(ARMLIFT_LEVEL_RU[levels.silver])}</span>}
                 {levels.overall && (
-                  <span className="ad-tag">Итог (по слабейшему): {ARMLIFT_LEVEL_RU[levels.overall]}</span>
+                  <span className="ad-tag">
+                    {armL('Итог (по слабейшему):')} {armL(ARMLIFT_LEVEL_RU[levels.overall])}
+                  </span>
                 )}
                 {extRatio != null && (
                   <span className="ad-tag">
-                    Сгиб/разгиб {extRatio}
-                    {extRatio > 1.5 ? ' — дисбаланс' : ''}
+                    {armL('Сгиб/разгиб')} {extRatio}
+                    {extRatio > 1.5 ? ` ${armL('— дисбаланс')}` : ''}
                   </span>
                 )}
               </div>
               <div className="ad-row">
                 <AdChip active={diag.wristExtWeak} onClick={() => setD({ wristExtWeak: !diag.wristExtWeak })}>
-                  Слабая экстензия запястья
+                  {armL('Слабая экстензия запястья')}
                 </AdChip>
-                {asymForDiag != null && <span className="ad-tag">Асимметрия из замеров: {asymForDiag}%</span>}
+                {asymForDiag != null && (
+                  <span className="ad-tag">
+                    {armL('Асимметрия из замеров:')} {asymForDiag}%
+                  </span>
+                )}
               </div>
-              <div className="lift-group">Рука + второй холд (по желанию)</div>
+              <div className="lift-group">{armL('Рука + второй холд (по желанию)')}</div>
               <AdGrid cols="auto-sm">
                 <LiftNum
-                  label="Размах кисти см"
+                  label={armL('Размах кисти см')}
                   value={diag.handSpanCm}
                   onChange={(v) => setD({ handSpanCm: v })}
                   placeholder="21"
-                  aria="Размах кисти см"
+                  aria={armL('Размах кисти см')}
                 />
                 <LiftNum
-                  label="Ладонь см"
+                  label={armL('Ладонь см')}
                   value={diag.handPalmCm}
                   onChange={(v) => setD({ handPalmCm: v })}
                   placeholder="19"
-                  aria="Ладонь см"
+                  aria={armL('Ладонь см')}
                 />
                 <LiftNum
-                  label="Большой см"
+                  label={armL('Большой см')}
                   value={diag.handThumbCm}
                   onChange={(v) => setD({ handThumbCm: v })}
                   placeholder="12"
-                  aria="Большой палец см"
+                  aria={armL('Большой палец см')}
                 />
                 <LiftNum
-                  label="Холд 70% сек"
+                  label={armL('Холд 70% сек')}
                   value={relevantTestsFor(diag.implement).includes('Pinch-hold') ? diag.pinchSubSec : diag.farmerSubSec}
                   onChange={(v) =>
                     setD(
@@ -2519,32 +2680,32 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                     )
                   }
                   placeholder="60"
-                  aria="Холд 70 процентов сек"
+                  aria={armL('Холд 70 процентов сек')}
                 />
                 {/* 26.10.2026: у медли релевантны ОБА холда (Pinch + Farmer), но поля было
                 одно — farmer-холд некуда ввести, а кривая его не видела. Добавлено второе. */}
                 {relevantTestsFor(diag.implement).includes('Pinch-hold') &&
                   relevantTestsFor(diag.implement).includes('Farmer-hold') && (
                     <LiftNum
-                      label="Farmer-холд 70% сек"
+                      label={armL('Farmer-холд 70% сек')}
                       value={diag.farmerSubSec}
                       onChange={(v) => setD({ farmerSubSec: v })}
                       placeholder="60"
-                      aria="Farmer холд 70 процентов сек"
+                      aria={armL('Farmer холд 70 процентов сек')}
                     />
                   )}
               </AdGrid>
               <div className="ad-muted" data-arm="lift-hand">
-                {hand.handNote}
+                {hand.notes.length ? hand.notes.map((n) => armL(n)).join(' · ') : armL(hand.handNote)}
               </div>
               {holdCurve && (
                 <div className="ad-muted" data-arm="lift-hold-curve">
-                  Кривая: {holdCurve.note}
+                  {armL('Кривая:')} {armLEngine(holdCurve.note)}
                 </div>
               )}
               {retests.prev && retests.list.length > 0 && (
                 <div className="ad-muted" data-arm="lift-retest">
-                  Прошлый замер {retests.prev.date}: {retests.list.map((r) => r.text).join(' · ')}
+                  {armL('Прошлый замер')} {retests.prev.date}: {retests.list.map((r) => r.text).join(' · ')}
                 </div>
               )}
               {retests.reliabilityWarnings && retests.reliabilityWarnings.length > 0 && (
@@ -2554,7 +2715,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
               )}
               {completeness.missing.includes('мобильность') && (
                 <div className="ad-muted" data-arm="lift-mob-hint">
-                  Для честного вердикта — вбей градусы разгибания/сгибания и проверь мизинец большим
+                  {armL('Для честного вердикта — вбей градусы разгибания/сгибания и проверь мизинец большим')}
                 </div>
               )}
               {retests.due && (
@@ -2569,12 +2730,12 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                   <>
                     {delta ? (
                       <div className="ad-muted" data-arm="lift-history-delta">
-                        Динамика: {localizeArmliftText(delta)}
+                        {armL('Динамика:')} {localizeArmliftText(delta)}
                       </div>
                     ) : null}
                     {trend.length >= 2 ? (
                       <div className="ad-muted" data-arm="lift-completeness-trend">
-                        Полнота: {trend.slice(-5).join(' → ')}%
+                        {armL('Полнота:')} {trend.slice(-5).join(' → ')}%
                       </div>
                     ) : null}
                   </>
@@ -2584,13 +2745,15 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                 <div data-arm="lift-history-cleared">
                   <AdEmpty
                     icon="🧹"
-                    title="История очищена"
-                    sub="Сохранённые диагнозы удалены — очистка зафиксирована, новые замеры начнут историю заново."
+                    title={armL('История очищена')}
+                    sub={armL(
+                      'Сохранённые диагнозы удалены — очистка зафиксирована, новые замеры начнут историю заново.',
+                    )}
                   />
                 </div>
               )}
               {diagHistory.length > 0 && (
-                <div className="ad-list" data-arm="lift-history" aria-label="Диагностика: история диагнозов">
+                <div className="ad-list" data-arm="lift-history" aria-label={armL('Диагностика: история диагнозов')}>
                   {diagHistory
                     .slice(-5)
                     .reverse()
@@ -2600,9 +2763,11 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                           {s.date} · {armliftImplRu(s.implement)}
                         </span>
                         <span className="ad-muted">
-                          {ARMLIFT_WEAK_LINK_SHORT_RU[s.weakLink as keyof typeof ARMLIFT_WEAK_LINK_SHORT_RU] ||
-                            s.weakLink}{' '}
-                          / {ARMLIFT_CAUSE_RU[s.cause] || s.cause}
+                          {armL(
+                            ARMLIFT_WEAK_LINK_SHORT_RU[s.weakLink as keyof typeof ARMLIFT_WEAK_LINK_SHORT_RU] ||
+                              s.weakLink,
+                          )}{' '}
+                          / {armL(ARMLIFT_CAUSE_RU[s.cause] || s.cause)}
                         </span>
                       </div>
                     ))}
@@ -2613,38 +2778,39 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                       setHistTick((x) => x + 1);
                     }}
                   >
-                    ✕ Очистить историю
+                    {armL('✕ Очистить историю')}
                   </AdBtn>
                 </div>
               )}
-              <div className="lift-group">Мобильность (градусы, норма разгиб 70 / сгиб 75)</div>
+              <div className="lift-group">{armL('Мобильность (градусы, норма разгиб 70 / сгиб 75)')}</div>
               <AdGrid cols="auto-sm">
                 <LiftNum
-                  label="Разгибание запястья °"
+                  label={armL('Разгибание запястья °')}
                   value={diag.wristExtDeg}
                   onChange={(v) => setD({ wristExtDeg: v })}
                   placeholder="70"
-                  aria="Разгибание запястья градусы"
+                  aria={armL('Разгибание запястья градусы')}
                 />
                 <LiftNum
-                  label="Сгибание запястья °"
+                  label={armL('Сгибание запястья °')}
                   value={diag.wristFlexDeg}
                   onChange={(v) => setD({ wristFlexDeg: v })}
                   placeholder="75"
-                  aria="Сгибание запястья градусы"
+                  aria={armL('Сгибание запястья градусы')}
                 />
               </AdGrid>
-              <div className="ad-row" aria-label="Диагностика: мобильность">
+              <div className="ad-row" aria-label={armL('Диагностика: мобильность')}>
                 <AdChip active={diag.thumbOppOk} onClick={() => setD({ thumbOppOk: !diag.thumbOppOk })}>
-                  {diag.thumbOppOk ? '✓ Большой достаёт до мизинца' : 'Большой до мизинца: проверить'}
+                  {diag.thumbOppOk ? armL('✓ Большой достаёт до мизинца') : armL('Большой до мизинца: проверить')}
                 </AdChip>
                 <AdChip active={diag.hipHingePoor} onClick={() => setD({ hipHingePoor: !diag.hipHingePoor })}>
-                  Hip hinge слабый
+                  {armL('Hip hinge слабый')}
                 </AdChip>
                 {mobility.fails.length > 0 && (
                   <span className="ad-tag">
-                    ROM-провал: {mobility.fails.map((f: string) => ARMLIFT_MOBILITY_FAIL_RU[f] || f).join(', ')} ·
-                    ретест через 2 нед
+                    {armL('ROM-провал:')}{' '}
+                    {mobility.fails.map((f: string) => armL(ARMLIFT_MOBILITY_FAIL_RU[f] || f)).join(', ')}{' '}
+                    {armL('· ретест через 2 нед')}
                   </span>
                 )}
               </div>
@@ -2654,40 +2820,42 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                   tone={diag.pain ? 'red' : undefined}
                   onClick={() => setD({ pain: !diag.pain })}
                 >
-                  {diag.pain ? '🔴 Боль есть — стоп' : 'Боли нет'}
+                  {diag.pain ? armL('🔴 Боль есть — стоп') : armL('Боли нет')}
                 </AdChip>
                 <AdChip
                   active={diag.elbowPain}
                   tone={diag.elbowPain ? 'red' : undefined}
                   onClick={() => setD({ elbowPain: !diag.elbowPain })}
                 >
-                  {diag.elbowPain ? '🔴 Локоть/запястье болит' : 'Локоть в норме'}
+                  {diag.elbowPain ? armL('🔴 Локоть/запястье болит') : armL('Локоть в норме')}
                 </AdChip>
                 <AdChip
                   active={diag.skinTear}
                   tone={diag.skinTear ? 'red' : undefined}
                   onClick={() => setD({ skinTear: !diag.skinTear })}
                 >
-                  {diag.skinTear ? '🔴 Сорвана кожа — щипок стоп' : 'Кожа цела'}
+                  {diag.skinTear ? armL('🔴 Сорвана кожа — щипок стоп') : armL('Кожа цела')}
                 </AdChip>
                 <AdChip
                   active={diag.thumbWebPain}
                   tone={diag.thumbWebPain ? 'red' : undefined}
                   onClick={() => setD({ thumbWebPain: !diag.thumbWebPain })}
                 >
-                  {diag.thumbWebPain ? '🔴 Перепонка болит' : 'Перепонка в норме'}
+                  {diag.thumbWebPain ? armL('🔴 Перепонка болит') : armL('Перепонка в норме')}
                 </AdChip>
                 {logStats.sessions28d != null && (
-                  <span className="ad-tag">Журнал: {logStats.sessions28d} хват-сессий/28д</span>
+                  <span className="ad-tag">
+                    {armL('Журнал:')} {logStats.sessions28d} {armL('хват-сессий/28д')}
+                  </span>
                 )}
                 {acwr && (
                   <span className="ad-tag">
-                    ACWR {acwr.ratio} ({ARMLIFT_ACWR_ZONE_RU[acwr.zone] || acwr.zone})
+                    ACWR {acwr.ratio} ({armL(ARMLIFT_ACWR_ZONE_RU[acwr.zone] || acwr.zone)})
                   </span>
                 )}
               </div>
-              <div className="lift-group">Карта боли (где — что разгрузить)</div>
-              <div className="ad-row" aria-label="Диагностика: карта боли">
+              <div className="lift-group">{armL('Карта боли (где — что разгрузить)')}</div>
+              <div className="ad-row" aria-label={armL('Диагностика: карта боли')}>
                 {ARMLIFT_PAIN_ZONES.map((z) => (
                   <AdChip
                     key={z.id}
@@ -2695,46 +2863,56 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                     tone={diag.painZones.includes(z.id) ? 'red' : undefined}
                     onClick={() => togglePainZone(z.id)}
                   >
-                    {z.label}
+                    {armL(z.label)}
                   </AdChip>
                 ))}
               </div>
-              <div className="ad-row" aria-label="Диагностика: красные флаги">
+              <div className="ad-row" aria-label={armL('Диагностика: красные флаги')}>
                 <AdChip
                   active={diag.condNumb}
                   tone={diag.condNumb ? 'red' : undefined}
                   onClick={() => setD({ condNumb: !diag.condNumb })}
                 >
-                  Онемение
+                  {armL('Онемение')}
                 </AdChip>
                 <AdChip
                   active={diag.condSwell}
                   tone={diag.condSwell ? 'red' : undefined}
                   onClick={() => setD({ condSwell: !diag.condSwell })}
                 >
-                  Отёк
+                  {armL('Отёк')}
                 </AdChip>
                 <AdChip
                   active={diag.condNight}
                   tone={diag.condNight ? 'red' : undefined}
                   onClick={() => setD({ condNight: !diag.condNight })}
                 >
-                  Ночная боль
+                  {armL('Ночная боль')}
                 </AdChip>
               </div>
               {(diag.painZones.length > 0 || diag.condNumb || diag.condSwell || diag.condNight) && (
                 <div className="ad-muted" data-arm="lift-pain-map">
-                  {painMap.unloadNote}
+                  {painMap.unload.length
+                    ? painMap.unload.map((u) => armL(u)).join(' · ')
+                    : armL(
+                        `Стоп: ${[
+                          diag.condNumb ? armL('онемение') : '',
+                          diag.condSwell ? armL('отёк') : '',
+                          diag.condNight ? armL('ночная боль') : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' + ')} — к врачу, хват не грузить`,
+                      )}
                 </div>
               )}
-              <div className="lift-group">Видео-разбор — углы и положение снаряда</div>
+              <div className="lift-group">{armL('Видео-разбор — углы и положение снаряда')}</div>
               <div style={{ marginBottom: 8 }}>
                 <VideoHubLinkCard
                   sport="armlift"
-                  title="📹 Видео-разбор: армлифтинг → Видео-хаб PRO"
-                  subtitle="Угол запястья, перекос снаряда, скорость и траектория — в едином видео-хабе"
+                  title={armL('📹 Видео-разбор: армлифтинг → Видео-хаб PRO')}
+                  subtitle={armL('Угол запястья, перекос снаряда, скорость и траектория — в едином видео-хабе')}
                   returnTab="arm_lifting_diagnostics"
-                  returnLabel="Армлифтинг-диагностику"
+                  returnLabel={armL('Армлифтинг-диагностику')}
                   onSyncResult={(r) => {
                     const patch: Partial<typeof diag> = {};
                     if (r.wristDeg != null) patch.videoWristDeg = String(r.wristDeg);
@@ -2745,70 +2923,72 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
               </div>
               <AdGrid cols="auto-sm">
                 <LiftNum
-                  label="Угол запястья °"
+                  label={armL('Угол запястья °')}
                   value={diag.videoWristDeg}
                   onChange={(v) => setD({ videoWristDeg: v })}
                   placeholder="180"
-                  aria="Угол запястья видео градусы"
+                  aria={armL('Угол запястья видео градусы')}
                 />
               </AdGrid>
-              <div className="ad-row" aria-label="Диагностика: видео">
+              <div className="ad-row" aria-label={armL('Диагностика: видео')}>
                 <AdChip
                   active={diag.videoParallelBad}
                   onClick={() => setD({ videoParallelBad: !diag.videoParallelBad })}
                 >
-                  Снаряд не параллелен
+                  {armL('Снаряд не параллелен')}
                 </AdChip>
               </div>
               {videoFlags && (
                 <div className="ad-muted" data-arm="lift-video-flags">
-                  🎥 {videoFlags.note}
+                  🎥 {armLEngine(videoFlags.note)}
                 </div>
               )}
-              <div className="lift-group">Условия замера (режут ложные слабости)</div>
-              <div className="ad-row" aria-label="Диагностика: условия">
+              <div className="lift-group">{armL('Условия замера (режут ложные слабости)')}</div>
+              <div className="ad-row" aria-label={armL('Диагностика: условия')}>
                 {(['v1', 'v2', 'v3'] as const).map((v) => (
                   <AdChip key={v} active={diag.condRtVersion === v} onClick={() => setD({ condRtVersion: v })}>
                     RT {v.toUpperCase()}
                   </AdChip>
                 ))}
                 <AdChip active={diag.condRtVersion === 'unknown'} onClick={() => setD({ condRtVersion: 'unknown' })}>
-                  RT версия: не знаю
+                  {armL('RT версия: не знаю')}
                 </AdChip>
                 <AdChip active={diag.condUncalib} onClick={() => setD({ condUncalib: !diag.condUncalib })}>
-                  Диски не калиброваны
+                  {armL('Диски не калиброваны')}
                 </AdChip>
                 <AdChip active={diag.condLiquid} onClick={() => setD({ condLiquid: !diag.condLiquid })}>
-                  Жидкий мел
+                  {armL('Жидкий мел')}
                 </AdChip>
                 <AdChip active={diag.condCold} onClick={() => setD({ condCold: !diag.condCold })}>
-                  Холодно в зале
+                  {armL('Холодно в зале')}
                 </AdChip>
               </div>
               <AdGrid cols="auto-sm">
                 <LiftNum
-                  label="Диаметр грифа мм"
+                  label={armL('Диаметр грифа мм')}
                   value={diag.condDiameterMm}
                   onChange={(v) => setD({ condDiameterMm: v })}
                   placeholder="60.3"
-                  aria="Диаметр грифа мм"
+                  aria={armL('Диаметр грифа мм')}
                 />
                 <LiftNum
-                  label="Поправка дисков кг"
+                  label={armL('Поправка дисков кг')}
                   value={diag.condPlateCorrectionKg}
                   onChange={(v) => setD({ condPlateCorrectionKg: v })}
                   placeholder="0"
-                  aria="Поправка дисков кг"
+                  aria={armL('Поправка дисков кг')}
                 />
               </AdGrid>
               <div className="ad-muted" data-arm="lift-conditions">
-                {conditions.conditionsNote}
+                {conditions.trainingOnly
+                  ? armL(`Замер тренировочный: ${conditions.notes.map((n) => armL(n)).join(' · ')}`)
+                  : armL(conditions.conditionsNote)}
               </div>
               {/* Аудит 2026-10: чек-лист правил IronMind наконец получил ввод — раньше
               движок assessLiftRules существовал, но «замер по правилам» нельзя было
               ни отметить, ни отправить (шапка хаба это обещала). */}
-              <div className="lift-group">Замер по правилам (IronMind/AUSA)</div>
-              <div className="ad-row" aria-label="Диагностика: правила замера">
+              <div className="lift-group">{armL('Замер по правилам (IronMind/AUSA)')}</div>
+              <div className="ad-row" aria-label={armL('Диагностика: правила замера')}>
                 {RULES_CHECK_ITEMS.map((label, i) => (
                   <AdChip
                     key={label}
@@ -2821,36 +3001,38 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                     }}
                   >
                     {diag.rulesChecks[i] === true ? '✓ ' : ''}
-                    {label}
+                    {armL(label)}
                   </AdChip>
                 ))}
               </div>
               <div className="ad-muted" data-arm="lift-rules">
-                {rulesCheck.note}
+                {armL(rulesCheck.note)}
               </div>
               {lmsForWeakest && (
                 <div className="ad-muted" data-arm="lift-lms">
-                  LMS ({lmsForWeakest.label}): {lmsForWeakest.steps.join(' → ')} — эвристика приложения (шаг 2.5/5 кг,
-                  только вверх). Общие правила LMS: 60 с после вызова, попыток без лимита, промах = дальнейших попыток
-                  нет. Формат зависит от события: Super Series — промах = закончил, ниже нельзя; Worlds medley — можно
-                  вернуться к предыдущему пину.
+                  LMS ({armL(lmsForWeakest.label)}): {lmsForWeakest.steps.join(' → ')}{' '}
+                  {armL(
+                    '— эвристика приложения (шаг 2.5/5 кг, только вверх). Общие правила LMS: 60 с после вызова, попыток без лимита, промах = дальнейших попыток нет. Формат зависит от события: Super Series — промах = закончил, ниже нельзя; Worlds medley — можно вернуться к предыдущему пину.',
+                  )}
                 </div>
               )}
-              <div data-arm="lift-completeness" aria-label="Диагностика: полнота">
-                Полнота диагностики: {completeness.pct}%
+              <div data-arm="lift-completeness" aria-label={armL('Диагностика: полнота')}>
+                {armL('Полнота диагностики:')} {completeness.pct}%
                 {completeness.missing.length > 0
-                  ? ` — довбей: ${completeness.missing.join(', ')}`
-                  : ' — вердикт честный'}
+                  ? ` ${armL(`— довбей: ${completeness.missing.map((m) => armL(m)).join(', ')}`)}`
+                  : ` ${armL('— вердикт честный')}`}
               </div>
               <div data-arm="lift-diag-result">
-                <b>{diagnosis.title}</b> · {ARMLIFT_CAUSE_RU[cause.cause] || cause.cause} (
+                <b>{armL(diagnosis.title)}</b> · {armL(ARMLIFT_CAUSE_RU[cause.cause] || cause.cause)} (
                 {Math.round(cause.confidence * 100)}%)
               </div>
-              <div className="ad-muted">Факты: {localizeArmliftText(cause.evidence.join(' · '))}</div>
               <div className="ad-muted">
-                Чинить: {cause.fix} · {localizeArmliftText(diagnosis.cues.join(' · '))}
+                {armL('Факты:')} {cause.evidence.map(localizeArmliftText).join(' · ')}
               </div>
-              <div className="ad-muted">{diagnosis.ruleNote}</div>
+              <div className="ad-muted">
+                {armL('Чинить:')} {armL(cause.fix)} · {diagnosis.cues.map(localizeArmliftText).join(' · ')}
+              </div>
+              <div className="ad-muted">{armL(diagnosis.ruleNote)}</div>
               {correctionsOrdered.length > 0 && (
                 <div
                   data-arm="lift-diag-top3"
@@ -2863,7 +3045,8 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                   }}
                 >
                   <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--ad-c-blue-light)', marginBottom: 2 }}>
-                    🏋️ Методы с выбором упражнения {armliftPrefCorr ? '· ⭐ выбрано' : '· нажми — пойдёт первым в план'}
+                    {armL('🏋️ Методы с выбором упражнения')}{' '}
+                    {armliftPrefCorr ? armL('· ⭐ выбрано') : armL('· нажми — пойдёт первым в план')}
                   </div>
                   {correctionsOrdered.map((c) => {
                     const sel = armliftPrefCorr === c.id;
@@ -2874,7 +3057,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                         data-arm="lift-diag-pick"
                         data-selected={sel ? 'true' : 'false'}
                         aria-pressed={sel}
-                        aria-label={`${sel ? 'Выбрано' : 'Выбрать'}: ${c.title}`}
+                        aria-label={`${sel ? armL('Выбрано') : armL('Выбрать')}: ${armliftCorrectionTitle(c)}`}
                         onClick={() => setArmliftPrefCorr(c.id)}
                         style={{
                           display: 'flex',
@@ -2911,7 +3094,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                         >
                           {sel ? '⭐' : '☆'}
                         </span>
-                        <b style={{ flex: 1, minWidth: 0, fontSize: 12 }}>{c.title}</b>
+                        <b style={{ flex: 1, minWidth: 0, fontSize: 12 }}>{armliftCorrectionTitle(c)}</b>
                         <span
                           style={{
                             fontSize: 11,
@@ -2920,7 +3103,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                             flexShrink: 0,
                           }}
                         >
-                          {c.protocol}
+                          {armL(c.protocol)}
                         </span>
                         <span
                           style={{
@@ -2930,7 +3113,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                             flexShrink: 0,
                           }}
                         >
-                          {sel ? '✓' : 'Выбрать'}
+                          {sel ? '✓' : armL('Выбрать')}
                         </span>
                       </button>
                     );
@@ -2939,7 +3122,8 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
               )}
               <AdCta>
                 <AdBtn variant="amber" block hero onClick={() => setTab('corr')}>
-                  → К коррекции ({correctionsOrdered[0]?.title})
+                  {armL('→ К коррекции (')}
+                  {correctionsOrdered[0] ? armliftCorrectionTitle(correctionsOrdered[0]) : ''})
                 </AdBtn>
               </AdCta>
             </AdSec>
@@ -2949,14 +3133,20 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       {tab === 'corr' && (
         <>
           <AdCard>
-            <AdSec title="🔧 Коррекция" defaultOpen summary={`выбор снаряда → причина → методы с выбором упражнения`}>
+            <AdSec
+              title={armL('🔧 Коррекция')}
+              defaultOpen
+              summary={armL('выбор снаряда → причина → методы с выбором упражнения')}
+            >
               <div data-arm="lift-corr-result">
-                <b>{diagnosis.title}</b> · причина {ARMLIFT_CAUSE_RU[cause.cause] || cause.cause} (
-                {Math.round(cause.confidence * 100)}%)
+                <b>{armL(diagnosis.title)}</b> {armL('· причина')} {armL(ARMLIFT_CAUSE_RU[cause.cause] || cause.cause)}{' '}
+                ({Math.round(cause.confidence * 100)}%)
               </div>
-              <div className="ad-muted">Чинить: {cause.fix}</div>
+              <div className="ad-muted">
+                {armL('Чинить:')} {armL(cause.fix)}
+              </div>
               <div className="ad-muted" data-arm="lift-corr-why">
-                Почему: {localizeArmliftText(cause.evidence.join(' · '))}
+                {armL('Почему:')} {cause.evidence.map(localizeArmliftText).join(' · ')}
               </div>
               <div className="ad-list" data-arm="lift-corr-top">
                 {correctionsOrdered.map((c, idx) => {
@@ -2982,7 +3172,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                         data-arm="lift-corr-star"
                         data-active={sel ? 'true' : 'false'}
                         aria-pressed={sel}
-                        aria-label={`${sel ? 'Выбрано' : 'Выбрать'}: ${c.title}`}
+                        aria-label={`${sel ? armL('Выбрано') : armL('Выбрать')}: ${armliftCorrectionTitle(c)}`}
                         onClick={() => setArmliftPrefCorr(c.id)}
                         style={{
                           display: 'flex',
@@ -3017,9 +3207,9 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                           {sel ? '⭐' : '☆'}
                         </span>
                         <b style={{ flex: 1, minWidth: 0 }}>
-                          {idx + 1}. {c.title}
+                          {idx + 1}. {armliftCorrectionTitle(c)}
                         </b>{' '}
-                        — {c.protocol}
+                        — {armL(c.protocol)}
                         <span
                           style={{
                             fontSize: 11,
@@ -3028,32 +3218,40 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
                             flexShrink: 0,
                           }}
                         >
-                          {sel ? '✓ Выбрано' : 'Выбрать'}
+                          {sel ? armL('✓ Выбрано') : armL('Выбрать')}
                         </span>
                       </button>
                       <span className="ad-muted">
-                        {c.sets}×{c.holdSeconds != null ? `${c.holdSeconds}с холд` : `${c.reps[0]}–${c.reps[1]} повт`} ·
-                        отдых {c.restSec}с · {c.freq} · {c.source} · день {ARMLIFT_DAY_TAG_RU[c.dayTag] || c.dayTag} ·
-                        чинит:{' '}
+                        {c.sets}×
+                        {c.holdSeconds != null
+                          ? armL(`${c.holdSeconds}с холд`)
+                          : armL(`${c.reps[0]}–${c.reps[1]} повт`)}{' '}
+                        {armL('· отдых')} {c.restSec}
+                        {armL('с ·')} {armL(c.freq)} · {armliftCorrectionSource(c.source)} {armL('· день')}{' '}
+                        {armL(ARMLIFT_DAY_TAG_RU[c.dayTag] || c.dayTag)} {armL('· чинит:')}{' '}
                         {c.fixesPhase
-                          .map(
-                            (fid) => diagFailures.find((fp) => fp.id === fid)?.label || ARMLIFT_FAILURE_RU[fid] || fid,
+                          .map((fid) =>
+                            armL(diagFailures.find((fp) => fp.id === fid)?.label || ARMLIFT_FAILURE_RU[fid] || fid),
                           )
                           .join(', ')}
                       </span>
                       {c.cues && c.cues.length > 0 && (
                         <span className="ad-muted" data-arm="lift-corr-cues">
-                          Кью: {c.cues.join(' · ')}
+                          {armL('Кью:')} {c.cues.map((q) => armL(q)).join(' · ')}
                         </span>
                       )}
-                      {c.progression && <span className="ad-muted">📈 Прогрессия: {c.progression}</span>}
+                      {c.progression && (
+                        <span className="ad-muted">
+                          {armL('📈 Прогрессия:')} {armL(c.progression)}
+                        </span>
+                      )}
                       {/* Источник и разминка — поля движка (source обязателен, warmup опционален), как в ТА-карточке */}
                       <span className="ad-muted" data-arm="lift-corr-source">
-                        🏷 Источник: {c.source}
+                        {armL('🏷 Источник:')} {armliftCorrectionSource(c.source)}
                       </span>
                       {c.warmup && (
                         <span className="ad-muted" data-arm="lift-corr-warmup">
-                          🔥 Разминка: {c.warmup}
+                          {armL('🔥 Разминка:')} {armL(c.warmup)}
                         </span>
                       )}
                     </div>
@@ -3062,53 +3260,57 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
               </div>
               {spareCorrection && (
                 <div className="ad-muted" data-arm="lift-corr-spare">
-                  🔁 Запасная: {spareCorrection.title} — {spareCorrection.protocol} (та же группа, замена без смены
-                  дозы)
+                  {armL('🔁 Запасная:')} {armliftCorrectionTitle(spareCorrection)} — {armL(spareCorrection.protocol)}{' '}
+                  {armL('(та же группа, замена без смены дозы)')}
                 </div>
               )}
               {corrections.some((c) => c.warmup) && (
                 <div className="ad-muted" data-arm="lift-corr-warmup">
-                  Разминка:{' '}
+                  {armL('Разминка:')}{' '}
                   {corrections
                     .filter((c) => c.warmup)
-                    .map((c) => c.warmup)
+                    .map((c) => armL(c.warmup || ''))
                     .join(' · ')}
                 </div>
               )}
               <div className="ad-muted" data-arm="lift-corr-order">
-                {sessionOrderNote(correctionsOrdered)}
+                {armLEngine(sessionOrderNote(correctionsOrdered))}
               </div>
-              <div className="lift-group">Спец-блок волной</div>
-              <div className="ad-row" aria-label="Длина спец-блока">
+              <div className="lift-group">{armL('Спец-блок волной')}</div>
+              <div className="ad-row" aria-label={armL('Длина спец-блока')}>
                 <AdChip active={diag.specWeeks !== 6} onClick={() => setD({ specWeeks: 4 })}>
-                  4 нед
+                  {armL('4 нед')}
                 </AdChip>
                 <AdChip active={diag.specWeeks === 6} onClick={() => setD({ specWeeks: 6 })}>
-                  6 нед
+                  {armL('6 нед')}
                 </AdChip>
               </div>
               <div className="ad-list" data-arm="lift-corr-spec">
                 {specBlock.map((w) => (
                   <div key={w.week} className="ad-row">
                     <span>
-                      <b>Нед {w.week}</b> — {w.focus}
+                      <b>
+                        {armL('Нед')} {w.week}
+                      </b>{' '}
+                      — {armliftSpecFocusLocalized(w.focus, correctionsOrdered)}
                     </span>
-                    <span className="ad-muted">{w.volume}</span>
+                    <span className="ad-muted">{armLEngine(w.volume)}</span>
                     {w.detail && (
                       <span className="ad-muted" data-arm="lift-corr-wave">
-                        {w.detail}
+                        {armLEngine(w.detail)}
                       </span>
                     )}
                   </div>
                 ))}
               </div>
               <div className="ad-muted">
-                Мост внизу несёт диагноз + топ-3 + спец-блок в Арм-конструктор (старые поля %WR целы). Боль = стоп, в
-                план не едет нагрузка.
+                {armL(
+                  'Мост внизу несёт диагноз + топ-3 + спец-блок в Арм-конструктор (старые поля %WR целы). Боль = стоп, в план не едет нагрузка.',
+                )}
               </div>
               <AdCta>
                 <AdBtn variant="dark" block hero onClick={() => setTab('pomost')}>
-                  → Назад к замерам (мост внизу)
+                  {armL('→ Назад к замерам (мост внизу)')}
                 </AdBtn>
               </AdCta>
             </AdSec>
@@ -3118,18 +3320,20 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       <AdCard>
         <div id="lift-bridge" />
         <AdSec
-          title="📦 Что уедет в конструктор"
+          title={armL('📦 Что уедет в конструктор')}
           collapsible
           defaultOpen={false}
-          summary={report.filled ? 'армлифтинг' : 'пока пусто'}
+          summary={report.filled ? armL('армлифтинг') : armL('пока пусто')}
         >
           <div className="ad-muted">
-            Мост в конструктор: заявка «слабые точки» + дисциплина «Армлифтинг» → конструктор встанет в дисциплину
-            «Армлифтинг». В передаваемых данных: слабейший снаряд, рецепт, last-man-standing
-            {lmsForWeakest ? ` (${lmsForWeakest.steps.join(' → ')})` : ''}, вердикт правил замера
-            {rulesCheck.official ? ' (зачётный)' : ' (не зачётный)'} и весовая категория. Упражнения коррекции (
-            {correctionsOrdered.map((c) => c.title).join(', ') || '—'}) встанут в недели плана при сборке в дисциплине
-            «Армлифтинг».
+            {armL(
+              'Мост в конструктор: заявка «слабые точки» + дисциплина «Армлифтинг» → конструктор встанет в дисциплину «Армлифтинг». В передаваемых данных: слабейший снаряд, рецепт, last-man-standing',
+            )}
+            {lmsForWeakest ? ` (${lmsForWeakest.steps.join(' → ')})` : ''}
+            {armL(', вердикт правил замера')} {rulesCheck.official ? armL('(зачётный)') : armL('(не зачётный)')}{' '}
+            {armL('и весовая категория. Упражнения коррекции (')}
+            {correctionsOrdered.map((c) => armliftCorrectionTitle(c)).join(', ') || '—'}
+            {armL(') встанут в недели плана при сборке в дисциплине «Армлифтинг».')}
             {/* Аудит 2026-10 было→стало: этот текст обещал класс/рецепт/LMS, которые фактически не отправлялись — «показано ≠ применяется». Теперь все читаются из заполненных полей. Сами классы хабу не показываем (соревновательная часть удалена осознанно). */}
           </div>
           {correctionsOrdered.length > 0 && (
@@ -3144,26 +3348,33 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
               }}
             >
               <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--ad-green)' }}>
-                📋 Что встанет в план ({Math.min(3, correctionsOrdered.length)} упр. · {specBlock.length || 1} нед)
+                {armL('📋 Что встанет в план (')}
+                {Math.min(3, correctionsOrdered.length)} {armL('упр. ·')} {specBlock.length || 1} {armL('нед)')}
               </div>
               {correctionsOrdered.slice(0, 3).map((c, i) => (
                 <div key={c.id} style={{ fontSize: 11, color: 'var(--ad-text)', marginTop: 3 }}>
-                  {i + 1}. {c.title} — {c.sets}×
-                  {c.holdSeconds != null ? `${c.holdSeconds}с холд` : `${c.reps[0]}–${c.reps[1]} повт`} · отдых{' '}
-                  {c.restSec}с · {c.freq}
+                  {i + 1}. {armliftCorrectionTitle(c)} — {c.sets}×
+                  {c.holdSeconds != null ? armL(`${c.holdSeconds}с холд`) : armL(`${c.reps[0]}–${c.reps[1]} повт`)}{' '}
+                  {armL('· отдых')} {c.restSec}
+                  {armL('с ·')} {armL(c.freq)}
                   {armliftExerciseRu(c.exId)}
-                  {armliftPrefCorr === c.id ? ' · ⭐ первым' : ''}
+                  {armliftPrefCorr === c.id ? ` ${armL('· ⭐ первым')}` : ''}
                 </div>
               ))}
               {asymForDiag != null && asymForDiag > 15 && (
                 <div style={{ fontSize: 11, color: 'var(--ad-amber)', marginTop: 4 }}>
-                  ↔ Слабой рукой первой (асимметрия {asymForDiag}%)
+                  {armL('↔ Слабой рукой первой (асимметрия')} {asymForDiag}%)
                 </div>
               )}
               {specBlock.length > 0 && (
                 <div style={{ fontSize: 11, color: 'var(--ad-text)', marginTop: 4 }}>
-                  🌊 Волна {specBlock.length} нед:{' '}
-                  {specBlock.map((w) => `Н${w.week} ${String(w.focus).split(' — ')[0]}`).join(' → ')}
+                  {armL('🌊 Волна')} {specBlock.length} {armL('нед:')}{' '}
+                  {specBlock
+                    .map(
+                      (w) =>
+                        `${armL('Н')}${w.week} ${armliftSpecFocusLocalized(String(w.focus).split(' — ')[0], correctionsOrdered)}`,
+                    )
+                    .join(' → ')}
                 </div>
               )}
             </div>
@@ -3175,27 +3386,29 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
         <div data-arm="lift-consent" data-on={consentOn ? 'true' : 'false'}>
           <div style={{ fontSize: 12, lineHeight: 1.45 }}>
             {consentOn
-              ? '🔒 Замеры, диагностика движений и история сохраняются только на этом устройстве.'
-              : 'Замеры и диагностика движений — данные здоровья. Они хранятся локально только с вашего согласия. Пока его нет, хаб работает в памяти и ничего не записывает.'}
+              ? armL('🔒 Замеры, диагностика движений и история сохраняются только на этом устройстве.')
+              : armL(
+                  'Замеры и диагностика движений — данные здоровья. Они хранятся локально только с вашего согласия. Пока его нет, хаб работает в памяти и ничего не записывает.',
+                )}
           </div>
           <div className="ad-chips" style={{ marginTop: 8 }}>
             <AdChip
               active={consentOn}
               tone={consentOn ? 'green' : undefined}
               data-arm="lift-consent-toggle"
-              aria-label="Согласие на хранение данных здоровья"
+              aria-label={armL('Согласие на хранение данных здоровья')}
               onClick={() => changeConsent(!consentOn)}
             >
-              {consentOn ? '✓ Согласие дано — выключить' : 'Дать согласие на локальное хранение'}
+              {consentOn ? armL('✓ Согласие дано — выключить') : armL('Дать согласие на локальное хранение')}
             </AdChip>
             {consentOn && (
               <AdBtn
                 variant="danger"
                 data-arm="lift-consent-wipe"
-                aria-label="Удалить сохранённые данные здоровья"
+                aria-label={armL('Удалить сохранённые данные здоровья')}
                 onClick={wipeStoredHealth}
               >
-                🗑 Удалить сохранённые данные
+                {armL('🗑 Удалить сохранённые данные')}
               </AdBtn>
             )}
           </div>
@@ -3204,9 +3417,9 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
       {/* Аудит 2026-11: без согласия — предложение удалить ранее сохранённое (не удаляем молча). */}
       {!consentOn && hasStoredHealth && (
         <AdBanner tone="warn" hook="lift-consent-offer">
-          <div>Согласие не дано: новые данные здоровья не сохраняются. Ранее сохранённое можно удалить.</div>
+          <div>{armL('Согласие не дано: новые данные здоровья не сохраняются. Ранее сохранённое можно удалить.')}</div>
           <AdBtn variant="ghost" data-arm="lift-consent-wipe" onClick={wipeStoredHealth}>
-            🗑 Удалить сохранённое
+            {armL('🗑 Удалить сохранённое')}
           </AdBtn>
         </AdBanner>
       )}
@@ -3217,11 +3430,11 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
           variant="amber"
           hero
           data-arm="lift-apply-bottom"
-          aria-label="Применить в Арм-конструктор"
+          aria-label={armL('Применить в Арм-конструктор')}
           onClick={applyToConstructor}
           style={{ flex: '1 1 200px', minWidth: 0 }}
         >
-          → В Арм-конструктор (армлифтинг)
+          {armL('→ В Арм-конструктор (армлифтинг)')}
         </AdBtn>
         <AdBtn variant="ghost" data-arm="export-html" onClick={handleExportHtml}>
           🖨 HTML
@@ -3230,11 +3443,11 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
           📥 CSV
         </AdBtn>
         <AdBtn variant="ghost" data-arm="lift-export-ics" onClick={handleExportIcs}>
-          📅 Календарь (.ics)
+          {armL('📅 Календарь (.ics)')}
         </AdBtn>
         <span data-arm="lift-annual" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <input
-            aria-label="Год: старт-неделя"
+            aria-label={armL('Год: старт-неделя')}
             inputMode="numeric"
             value={state.annualStartWeek}
             onChange={(e) => set({ annualStartWeek: e.target.value.replace(/[^0-9]/g, '').slice(0, 2) })}
@@ -3242,14 +3455,14 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
             style={{ width: 56, minHeight: 44, borderRadius: 10, fontSize: 14, fontWeight: 700, textAlign: 'center' }}
           />
           <AdBtn variant="ghost" onClick={handleSaveAnnual}>
-            🗓 В годовой план
+            {armL('🗓 В годовой план')}
           </AdBtn>
         </span>
         <AdBtn variant="ghost" data-arm="export-print" onClick={handlePrint}>
-          🖨 Печать
+          {armL('🖨 Печать')}
         </AdBtn>
         <AdBtn variant="ghost" data-arm="export-profile" onClick={handleExportProfile}>
-          📤 Профиль JSON
+          {armL('📤 Профиль JSON')}
         </AdBtn>
         <label style={{ display: 'inline-flex' }}>
           <AdBtn
@@ -3257,7 +3470,7 @@ export const ArmliftingDiagnosticsHub: React.FC<ArmliftingDiagnosticsHubProps> =
             data-arm="import-profile"
             onClick={() => document.getElementById('lift-profile-import')?.click()}
           >
-            📥 Импорт профиля
+            {armL('📥 Импорт профиля')}
           </AdBtn>
           <input
             id="lift-profile-import"

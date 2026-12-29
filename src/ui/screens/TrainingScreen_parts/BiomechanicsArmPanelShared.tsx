@@ -7,7 +7,7 @@
  * нечего) и без сетевых вызовов — разделы работают офлайн.
  */
 import React from 'react';
-import { useBiomechT } from './BiomechanicsI18n';
+import { armLocalize, useArmLang } from '../../../data/arm-i18n';
 
 export const ARM_BTN: React.CSSProperties = {
   minHeight: 44,
@@ -90,7 +90,7 @@ export const ArmPanelHeader: React.FC<{
   subtitle: string;
   chips: string[];
 }> = ({ kicker, title, subtitle, chips }) => {
-  const { L } = useBiomechT();
+  const lang = useArmLang();
   return (
     <div style={{ ...ARM_CARD, padding: '12px 14px' }}>
       <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: 0.6, color: 'var(--text-muted, #94a3b8)' }}>
@@ -98,7 +98,11 @@ export const ArmPanelHeader: React.FC<{
       </div>
       <h3 style={{ fontSize: 17, fontWeight: 900, color: 'var(--text, #f8fafc)', margin: '2px 0 4px' }}>{title}</h3>
       <div style={ARM_SMALL}>{subtitle}</div>
-      <div style={{ ...ARM_ROW, marginTop: 8 }} role="group" aria-label={L('Особенности раздела', 'Section features')}>
+      <div
+        style={{ ...ARM_ROW, marginTop: 8 }}
+        role="group"
+        aria-label={armLocalize(lang, 'Особенности раздела', 'Section features')}
+      >
         {chips.map((chip) => (
           <span key={chip} style={ARM_TAG}>
             {chip}

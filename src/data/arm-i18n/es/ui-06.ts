@@ -1073,6 +1073,7 @@ const DICT: Record<string, string> = {
     'El pico está ({0} s), el 70 % se cae ({1} s) — sostenes largos de 30–60 s y carries',
   'Кривая целая (макс {0}с, 70% {1}с) — держи волну, рви пик':
     'Curva entera (máx {0} s, 70 % {1} s) — mantén la ola, rompe el pico',
+  'Особенности раздела': 'Características de la sección',
 };
 
 export default DICT;

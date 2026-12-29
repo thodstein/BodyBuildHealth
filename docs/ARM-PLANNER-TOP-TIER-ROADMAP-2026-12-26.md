@@ -464,3 +464,20 @@
   guards OK; prettier clean; production Vite build **EXIT 0** (`built in 10m 8s`, PWA precache
   426 entries / 101 935.08 KiB, `sw.js` сгенерирован); e2e `arm-auto-smoke`/`arm-auto-visual` (84 PNG)/
   `arm-3d-visual` (40 PNG) — PASS. Подробно — `docs/ARM-TOP-TIER-WAVE-2026-12-28-EVENING.md` §9.
+
+## Волна 29.12.2026 (день) — локализация 4 оставшихся ARM-файлов (EN/ES)
+
+- **Партиции словарей** `ui-08` (`arm-hub-tabs1.tsx`, 149 записей), `ui-09` (`arm-hub-panels.tsx`, 144),
+  `ui-10` (`ArmDiagnosticsHub.tsx`, 128), `ui-11` (`ArmliftingDiagnosticsHub.tsx`, 345) в
+  `src/data/arm-i18n/partitions.json`, новые `en/es/ui-08…ui-11.ts`, подключены в `en/index.ts`/`es/index.ts`;
+  уникальных ключей **EN 11 505 / ES 11 676** (+639 на язык).
+- **Файлы:** `armL`/`useArmLang` во всех 4 файлах; композитные строки движков переводятся по частям
+  (`armliftCorrectionTitle`, `armliftCorrectionSource`, `armliftSpecFocusLocalized`,
+  `armDiagNextActionsSummaryI18n`, `armRecSummaryLine`, `armPainNoteText`); подписи табов и WAF-класс
+  `М-/Ж-` → `M-/F-`; RU-вывод байт-в-байт. `ArmPanelHeader` (`BiomechanicsArmPanelShared.tsx`) — на ARM-языке.
+- **Тест:** `biomechanics-armwrestling-en.test.tsx` (4) — вкладка «Армрестлинг» биомеханики в EN/ES без
+  кириллицы (закрыт пункт итерации 18 биомеханики; ARM-коммит `1acfff5e3` перевёл панель на ARM i18n).
+- **Проверки:** parity 4 passed; целевые сьюты 10 файлов / 148 тестов passed; `npm run type-check` exit 0;
+  prettier clean; `verify:apk-design`/`verify:biomechanics` OK; EN/ES DOM-сканы: ArmLift 4/4 вкладки — 0,
+  ArmDiag 4/6 — 0. Остаток: `arm-hub-tabs2.tsx:825` (`mvVector.note` без `armL`), RU-only `OrthoScreenCard.tsx`.
+  Подробно — `docs/ARM-I18N-WAVE-2026-12-29.md`.

@@ -46,8 +46,10 @@ import {
   type ArmPoseSummary,
   type PosePoint,
 } from '../../../engines/cv/pose-angles.engine';
+import { armL, useArmLang } from '../../../data/arm-i18n';
 
 export function HubGripTab({ H }: { H: any }) {
+  useArmLang();
   const {
     state,
     setState,
@@ -70,9 +72,9 @@ export function HubGripTab({ H }: { H: any }) {
   } = H;
   return (
     <div>
-      <AdSec title="✊ Замеры хвата" collapsible defaultOpen={true} summary="RT · Axle · Pinch · L/R">
+      <AdSec title={armL('✊ Замеры хвата')} collapsible defaultOpen={true} summary="RT · Axle · Pinch · L/R">
         <AdGrid cols="auto-sm">
-          <AdField label="RT кг">
+          <AdField label={armL('RT кг')}>
             <input
               inputMode="decimal"
               value={state.rtKg}
@@ -80,7 +82,7 @@ export function HubGripTab({ H }: { H: any }) {
               placeholder="60"
             />
           </AdField>
-          <AdField label="Axle кг">
+          <AdField label={armL('Axle кг')}>
             <input
               inputMode="decimal"
               value={state.axleKg}
@@ -88,7 +90,7 @@ export function HubGripTab({ H }: { H: any }) {
               placeholder="100"
             />
           </AdField>
-          <AdField label="Pinch сек">
+          <AdField label={armL('Pinch сек')}>
             <input
               inputMode="decimal"
               value={state.pinchSec}
@@ -96,7 +98,7 @@ export function HubGripTab({ H }: { H: any }) {
               placeholder="15"
             />
           </AdField>
-          <AdField label="Левая кг">
+          <AdField label={armL('Левая кг')}>
             <input
               inputMode="decimal"
               value={state.leftKg}
@@ -104,7 +106,7 @@ export function HubGripTab({ H }: { H: any }) {
               placeholder="50"
             />
           </AdField>
-          <AdField label="Правая кг">
+          <AdField label={armL('Правая кг')}>
             <input
               inputMode="decimal"
               value={state.rightKg}
@@ -112,30 +114,30 @@ export function HubGripTab({ H }: { H: any }) {
               placeholder="55"
             />
           </AdField>
-          <AdField label="Excalibur кг">
+          <AdField label={armL('Excalibur кг')}>
             <input
               inputMode="decimal"
               value={state.excalKg}
               onChange={(e) => setState((s: any) => ({ ...s, excalKg: e.target.value }))}
               placeholder="40"
-              aria-label="Excalibur кг"
+              aria-label={armL('Excalibur кг')}
             />
           </AdField>
         </AdGrid>
         <div>
-          <div className="ad-fl">Снаряд Axle</div>
+          <div className="ad-fl">{armL('Снаряд Axle')}</div>
           <div className="ad-chips">
             <AdChip
               active={state.axleImpl !== 'apollon'}
               onClick={() => setState((s: any) => ({ ...s, axleImpl: 'saxon' }))}
             >
-              Saxon (ориентир 133)
+              {armL('Saxon (ориентир 133)')}
             </AdChip>
             <AdChip
               active={state.axleImpl === 'apollon'}
               onClick={() => setState((s: any) => ({ ...s, axleImpl: 'apollon' }))}
             >
-              Apollon (М 237.5 / Ж 137.9)
+              {armL('Apollon (М 237.5 / Ж 137.9)')}
             </AdChip>
           </div>
         </div>
@@ -147,10 +149,12 @@ export function HubGripTab({ H }: { H: any }) {
               <b style={{ fontVariantNumeric: 'tabular-nums' }}>
                 {forceVecPro.scoreReliable ? forceVecPro.totalScore : '—'}
               </b>
-              <span>сила</span>
+              <span>{armL('сила')}</span>
             </div>
             {!forceVecPro.scoreReliable && (
-              <div className="ad-muted">недостаточно данных — введи минимум 2 замера (RT/Axle/Pinch/Side/Back)</div>
+              <div className="ad-muted">
+                {armL('недостаточно данных — введи минимум 2 замера (RT/Axle/Pinch/Side/Back)')}
+              </div>
             )}
             <div className="ad-hero-name">
               Support {forceVecPro.gripSupport} · Pinch {forceVecPro.gripPinch}
@@ -163,27 +167,31 @@ export function HubGripTab({ H }: { H: any }) {
                 className="ad-tag"
                 data-sev={forceVecPro.asymmetryPct >= 12 ? 'bad' : forceVecPro.asymmetryPct >= 7 ? 'warn' : 'ok'}
               >
-                Асим {forceVecPro.asymmetryPct}%
+                {armL('Асим')} {forceVecPro.asymmetryPct}%
               </span>
             )}
           </div>
           <div className="ad-muted" data-arm="force-wr-note">
-            IronMind WR: RT M 130.5 / Ж 77.2 (у AUSA W80+ Hafsa Mason 80.0 — классовый лидерборд) · Apollon Axle WR
-            237.5/137.9 · Saxon 133 кг — внутренний ориентир (не WR) · Side ориентир{' '}
-            {getSideRef(bwNum, weightClassAuto).toFixed(0)}кг
+            {armL(
+              'IronMind WR: RT M 130.5 / Ж 77.2 (у AUSA W80+ Hafsa Mason 80.0 — классовый лидерборд) · Apollon Axle WR 237.5/137.9 · Saxon 133 кг — внутренний ориентир (не WR) · Side ориентир',
+            )}{' '}
+            {getSideRef(bwNum, weightClassAuto).toFixed(0)}
+            {armL('кг')}
           </div>
           {(() => {
             const ci = wafSeniorClassFor(bwNum, state.sex);
             return (
               <div className="ad-muted" data-arm="waf-class">
-                Класс WAF: {ci.label} (ты {bwNum}кг)
-                {ci.toNext != null ? ` · до −${ci.cls}: −${ci.toNext}кг` : ' · открытая — без сгонки'}
+                {armL('Класс WAF:')} {ci.label.replace(/^(Ж-|М-)/, (m) => armL(m))} {armL('(ты')} {bwNum}
+                {armL('кг)')}
+                {ci.toNext != null ? armL(` · до −${ci.cls}: −${ci.toNext}кг`) : armL(' · открытая — без сгонки')}
               </div>
             );
           })()}
           <div className="ad-muted" data-arm="waf-class-senior-note">
-            Класс выше посчитан по сетке Senior. Masters, Junior и Youth имеют другие границы, а возраст в хабе не
-            спрашивается — точный класс по возрасту и Para считает конструктор (чип «Para-класс WAF»).
+            {armL(
+              'Класс выше посчитан по сетке Senior. Masters, Junior и Youth имеют другие границы, а возраст в хабе не спрашивается — точный класс по возрасту и Para считает конструктор (чип «Para-класс WAF»).',
+            )}
           </div>
           {(() => {
             // Аудит 2026-10 раунд-3 было→стало: нормы считались инлайном (включая хардкод
@@ -197,8 +205,11 @@ export function HubGripTab({ H }: { H: any }) {
             const rtRow = normRow('rolling_thunder');
             if (Number.isFinite(rt) && rt > 0 && rtRow) {
               const pct = normPct(rt, rtRow.wrKg);
-              const unit = platformPctUnit('rolling_thunder');
-              rows.push({ n: `RT vs WR (${rtRow.source})`, v: `${rt}кг = ${pct}${unit} (${rtRow.wrKg}кг)` });
+              const unit = armL(platformPctUnit('rolling_thunder'));
+              rows.push({
+                n: armL(`RT vs WR (${armL(rtRow.source)})`),
+                v: armL(`${rt}кг = ${pct}${unit} (${rtRow.wrKg}кг)`),
+              });
             }
             const ax = parseFloat(state.axleKg);
             if (Number.isFinite(ax) && ax > 0) {
@@ -206,38 +217,41 @@ export function HubGripTab({ H }: { H: any }) {
               const axRow = normRow(ap ? 'apollon_axle' : 'saxon_bar');
               if (axRow) {
                 const pct = normPct(ax, axRow.wrKg);
-                const unit = platformPctUnit(ap ? 'apollon_axle' : 'saxon_bar');
-                const mark = axRow.internal ? ' (внутренний ориентир, не WR)' : '';
+                const unit = armL(platformPctUnit(ap ? 'apollon_axle' : 'saxon_bar'));
+                const mark = axRow.internal ? ' ' + armL('(внутренний ориентир, не WR)') : '';
                 rows.push({
-                  n: ap ? 'Axle vs Apollon WR' : 'Axle vs Saxon-ориентир',
-                  v: `${ax}кг = ${pct}${unit} (${axRow.wrKg}кг)${mark}`,
+                  n: armL(ap ? 'Axle vs Apollon WR' : 'Axle vs Saxon-ориентир'),
+                  v: armL(`${ax}кг = ${pct}${unit} (${axRow.wrKg}кг)${mark}`),
                 });
               }
             }
             const ex = parseFloat(state.excalKg);
             const exRow = normRow('excalibur');
             if (Number.isFinite(ex) && ex > 0)
-              rows.push({ n: 'Excalibur 50мм', v: `${ex}кг · ${exRow?.source || 'норматив SAR по весовой'}` });
+              rows.push({
+                n: armL('Excalibur 50мм'),
+                v: armL(`${ex}кг · ${exRow?.source || armL('норматив SAR по весовой')}`),
+              });
             const pin = parseFloat(state.pinchSec);
             const pinRow = normRow('pinch_block');
             if (Number.isFinite(pin) && pin > 0)
               rows.push({
-                n: `Pinch vs норма (${pinRow?.source || 'внутренний ориентир'})`,
-                v: `${pin}с ${pin >= 10 ? '✓ ≥10с' : '⚠ <10с — чинить'}`,
+                n: armL(`Pinch vs норма (${pinRow?.source || armL('внутренний ориентир')})`),
+                v: armL(`${pin}с ${pin >= 10 ? armL('✓ ≥10с') : armL('⚠ <10с — чинить')}`),
               });
             const sd = parseFloat(state.sideKg);
             const sideRefV = getSideRef(bwNum, weightClassAuto);
             if (Number.isFinite(sd) && sd > 0)
               rows.push({
-                n: 'Side vs ориентир',
-                v: `${sd}кг vs ${sideRefV.toFixed(0)}кг (${Math.round((sd / Math.max(1, sideRefV)) * 100)}%)`,
+                n: armL('Side vs ориентир'),
+                v: armL(`${sd}кг vs ${sideRefV.toFixed(0)}кг (${Math.round((sd / Math.max(1, sideRefV)) * 100)}%)`),
               });
             const bk = parseFloat(state.backKg);
             const backRefV = getBackRef(bwNum);
             if (Number.isFinite(bk) && bk > 0)
               rows.push({
-                n: 'Back vs ориентир',
-                v: `${bk}кг vs ${backRefV.toFixed(0)}кг (${Math.round((bk / Math.max(1, backRefV)) * 100)}%)`,
+                n: armL('Back vs ориентир'),
+                v: armL(`${bk}кг vs ${backRefV.toFixed(0)}кг (${Math.round((bk / Math.max(1, backRefV)) * 100)}%)`),
               });
             if (!rows.length) return null;
             return (
@@ -254,26 +268,34 @@ export function HubGripTab({ H }: { H: any }) {
           {platformP0 && (
             <>
               <div className="ad-muted">
-                🏟 Помост RT: {platformP0.bestKg}кг ={' '}
-                <b>{`${platformP0.wrPct}${platformPctUnit(platformP0.implement || 'rolling_thunder')}`}</b> (
-                {platformP0.worldRecordKg}кг) · попытки {platformP0.plan.join('/')}
+                {armL('🏟 Помост RT:')} {platformP0.bestKg}
+                {armL('кг =')}{' '}
+                <b>{`${platformP0.wrPct}${armL(platformPctUnit(platformP0.implement || 'rolling_thunder'))}`}</b> (
+                {platformP0.worldRecordKg}
+                {armL('кг) · попытки')} {platformP0.plan.join('/')}
                 {platformP0.fromLog
-                  ? ` · журнал: ${platformP0.attemptsUsed}`
-                  : ' · нет журнала — по текущему RT'} · {platformP0.note}
+                  ? armL(` · журнал: ${platformP0.attemptsUsed}`)
+                  : armL(' · нет журнала — по текущему RT')}{' '}
+                · {armL(platformP0.note)}
               </div>
               {/* Аудит 2026-10 раунд-3: ротация снарядов помоста по неделям (support → pinch → crush)
                     была без UI-потребителя — хаб пишет реальные попытки, но волну снарядов не показывал. */}
               <div className="ad-muted" data-arm="platform-rotation">
-                Ротация снарядов по неделям (цикл 3):{' '}
+                {armL('Ротация снарядов по неделям (цикл 3):')}{' '}
                 {Array.from({ length: 6 }, (_, i) => {
                   const r = platformRotationForWeek(i + 1);
-                  const ru = r === 'support' ? 'хват (RT/Axle)' : r === 'pinch' ? 'щипок' : 'сдавливание (CoC)';
-                  return `Н${i + 1} ${ru}`;
+                  const ru =
+                    r === 'support'
+                      ? armL('хват (RT/Axle)')
+                      : r === 'pinch'
+                        ? armL('щипок')
+                        : armL('сдавливание (CoC)');
+                  return `${armL(`Н${i + 1}`)} ${ru}`;
                 }).join(' · ')}
               </div>
             </>
           )}
-          <div className="ad-muted">Весогонка WAF: М −0.5%/нед · Ж −0.4%/нед · L/R — отдельные зачёты</div>
+          <div className="ad-muted">{armL('Весогонка WAF: М −0.5%/нед · Ж −0.4%/нед · L/R — отдельные зачёты')}</div>
           <div className="ad-row">
             <AdBtn
               variant="dark"
@@ -289,7 +311,7 @@ export function HubGripTab({ H }: { H: any }) {
                 setMeasureTick((x: number) => x + 1);
               }}
             >
-              📸 Снапшот замеров
+              {armL('📸 Снапшот замеров')}
             </AdBtn>
             {measureHistP0.length > 0 && (
               <span className="ad-muted">
@@ -315,7 +337,7 @@ export function HubGripTab({ H }: { H: any }) {
                   <div
                     key={i}
                     data-bar="rt"
-                    title={`${v}кг`}
+                    title={armL(`${v}кг`)}
                     style={{
                       height: Math.round(6 + ((v - mn) / span) * 22),
                       background: i === vals.length - 1 ? 'var(--ad-c-blue-strong)' : 'var(--ad-edge2)',
@@ -326,17 +348,17 @@ export function HubGripTab({ H }: { H: any }) {
             </div>
           )}
           <div className="ad-row">
-            <AdField label="Попытка RT кг">
+            <AdField label={armL('Попытка RT кг')}>
               <input
-                aria-label="Попытка помост кг"
+                aria-label={armL('Попытка помост кг')}
                 inputMode="decimal"
                 value={attKg}
                 onChange={(e) => setAttKg(e.target.value)}
-                placeholder="вес"
+                placeholder={armL('вес')}
               />
             </AdField>
             <AdChip active={attOk} tone={attOk ? 'green' : 'red'} onClick={() => setAttOk((v: boolean) => !v)}>
-              {attOk ? '✓ взята' : '✗ сорвана'}
+              {attOk ? armL('✓ взята') : armL('✗ сорвана')}
             </AdChip>
             <AdBtn
               variant="dark"
@@ -350,42 +372,47 @@ export function HubGripTab({ H }: { H: any }) {
                 }
               }}
             >
-              💾 Попытку
+              {armL('💾 Попытку')}
             </AdBtn>
             {attHistP0.length > 0 && (
               <span className="ad-muted">
-                Попытки:{' '}
+                {armL('Попытки:')}{' '}
                 {attHistP0
                   .slice(-5)
                   .map(
                     (h: any) =>
-                      `${h.weightKg}${h.success ? '✓' : '✗'} ${h.wrPct}% ${platformRefLabel(h.implement || 'rolling_thunder')}`,
+                      `${h.weightKg}${h.success ? '✓' : '✗'} ${h.wrPct}% ${armL(platformRefLabel(h.implement || 'rolling_thunder'))}`,
                   )
                   .join(' · ')}
               </span>
             )}
           </div>
         </AdSec>
-        <AdSec title="📟 Приборы — VBT" collapsible defaultOpen={false} summary="скорость · пороги">
+        <AdSec title={armL('📟 Приборы — VBT')} collapsible defaultOpen={false} summary={armL('скорость · пороги')}>
           <AdSec title="VBT">
             <div className="ad-muted">
-              {vbt.advice} {vbt.e1RM ? `· e1RM ${vbt.e1RM}кг` : ''} · зона <b>{vbtZoneRu(vbt.zone)}</b>
+              {armL(vbt.advice)} {vbt.e1RM ? armL(`· e1RM ${vbt.e1RM}кг`) : ''} · {armL('зона')}{' '}
+              <b>{armL(vbtZoneRu(vbt.zone))}</b>
               {vbt.velocityLossPct != null && !state.vbtVel && (H.trackCycles || []).length >= 2
-                ? ' · источник: видео-трек (best→last)'
+                ? armL(' · источник: видео-трек (best→last)')
                 : ''}
             </div>
             <div className="ad-muted">
-              Пороги loss по точке — внутренние эвристики хаба (LVP-профилей для рук не опубликовано)
+              {armL('Пороги loss по точке — внутренние эвристики хаба (LVP-профилей для рук не опубликовано)')}
             </div>
             {vbtThP0 && (
               <div className="ad-muted">
-                Пороги точки {wpLabelShort(state.weakPoints[0])}: внимание {vbtThP0.warnPct}% / стоп {vbtThP0.stopPct}%
+                {armL('Пороги точки')} {armL(wpLabelShort(state.weakPoints[0]))}
+                {armL(': внимание')} {vbtThP0.warnPct}
+                {armL('% / стоп')} {vbtThP0.stopPct}%
               </div>
             )}
             {vbtThP0 && vbt.velocityLossPct != null && (
               <div data-arm="vbt-scale">
                 <div className="ad-muted">
-                  Шкала потери: 0% · внимание {vbtThP0.warnPct}% · стоп {vbtThP0.stopPct}% · факт {vbt.velocityLossPct}%
+                  {armL('Шкала потери: 0% · внимание')} {vbtThP0.warnPct}
+                  {armL('% · стоп')} {vbtThP0.stopPct}
+                  {armL('% · факт')} {vbt.velocityLossPct}%
                 </div>
                 <div className="ad-volbar" aria-hidden>
                   <span
@@ -397,78 +424,87 @@ export function HubGripTab({ H }: { H: any }) {
               </div>
             )}
             <div className="ad-row" data-arm="vbt-inputs">
-              <AdField label="Вес, кг">
+              <AdField label={armL('Вес, кг')}>
                 <input
                   inputMode="decimal"
                   value={state.vbtWeight}
                   onChange={(e) => setState((s: any) => ({ ...s, vbtWeight: e.target.value }))}
-                  placeholder="кг"
-                  aria-label="VBT вес кг"
+                  placeholder={armL('кг')}
+                  aria-label={armL('VBT вес кг')}
                 />
               </AdField>
-              <AdField label="Повторы">
+              <AdField label={armL('Повторы')}>
                 <input
                   inputMode="numeric"
                   value={state.vbtReps}
                   onChange={(e) => setState((s: any) => ({ ...s, vbtReps: e.target.value }))}
-                  placeholder="повт"
-                  aria-label="VBT повторы"
+                  placeholder={armL('повт')}
+                  aria-label={armL('VBT повторы')}
                 />
               </AdField>
-              <AdField label="Скорость 1, м/с">
+              <AdField label={armL('Скорость 1, м/с')}>
                 <input
                   inputMode="decimal"
                   value={state.vbtVel}
                   onChange={(e) => setState((s: any) => ({ ...s, vbtVel: e.target.value }))}
-                  placeholder="м/с"
-                  aria-label="VBT скорость м/с"
+                  placeholder={armL('м/с')}
+                  aria-label={armL('VBT скорость м/с')}
                 />
               </AdField>
-              <AdField label="Скорость 2, м/с">
+              <AdField label={armL('Скорость 2, м/с')}>
                 <input
                   inputMode="decimal"
                   value={state.vbtVel2 || ''}
                   onChange={(e) => setState((s: any) => ({ ...s, vbtVel2: e.target.value }))}
-                  placeholder="м/с"
-                  aria-label="VBT скорость второго подхода м/с"
+                  placeholder={armL('м/с')}
+                  aria-label={armL('VBT скорость второго подхода м/с')}
                 />
               </AdField>
             </div>
             {state.vbtVel && !(state as any).vbtVel2 && (
               <div className="ad-muted">
-                Замер один: loss считается между 1-м и 2-м подходом — введи скорость 2-го подхода (без второго замера
-                loss не оценивается)
+                {armL(
+                  'Замер один: loss считается между 1-м и 2-м подходом — введи скорость 2-го подхода (без второго замера loss не оценивается)',
+                )}
               </div>
             )}
           </AdSec>
         </AdSec>
       </AdGrid>
       <AdSec
-        title={`Бенчмарки · ${benchLevelRu(benchRes.level)}`}
+        title={armL(`Бенчмарки · ${armL(benchLevelRu(benchRes.level))}`)}
         collapsible
         defaultOpen={false}
-        summary={benchLevelRu(benchRes.level)}
+        summary={armL(benchLevelRu(benchRes.level))}
       >
         <div className="ad-muted" data-arm="bench">
           {benchRes.details
-            .map((d: any) => `${benchMetricRu(d.id)}: ${d.value} → ${benchLevelRu(d.level)}`)
-            .join(' · ') || 'нет замеров — введи CoC, холды, RT, Side'}
+            .map((d: any) => `${armL(benchMetricRu(d.id))}: ${d.value} → ${armL(benchLevelRu(d.level))}`)
+            .join(' · ') || armL('нет замеров — введи CoC, холды, RT, Side')}
         </div>
-        <div className="ad-muted">{benchAdviceForLevel(benchRes.level)}</div>
+        <div className="ad-muted">{armL(benchAdviceForLevel(benchRes.level))}</div>
         <div className="ad-muted">
-          CoC-ориентир (фунты, рейтинг IronMind — не калибровка): №1≈140 · №1.5≈168 · №2≈195 · №2.5≈238 · №3≈280
-          (мировой benchmark)
+          {armL(
+            'CoC-ориентир (фунты, рейтинг IronMind — не калибровка): №1≈140 · №1.5≈168 · №2≈195 · №2.5≈238 · №3≈280 (мировой benchmark)',
+          )}
         </div>
       </AdSec>
       {(state.pinchSec && parseFloat(state.pinchSec) < 10) || (state.rtKg && parseFloat(state.rtKg) < 60) ? (
         <AdBanner tone="warn">
-          <b>Слабое звено хвата → коррекция ({wpLabelShort('contain_fingers')})</b>
+          <b>
+            {armL('Слабое звено хвата → коррекция (')}
+            {armL(wpLabelShort('contain_fingers'))})
+          </b>
           <div>
             {state.pinchSec && parseFloat(state.pinchSec) < 10
-              ? `Pinch ${state.pinchSec}с <10с → ${armExerciseRu('hub_pinch')} / ${armExerciseRu('plate_pinch_hold')} 3×15с @60% · `
+              ? armL(
+                  `Pinch ${state.pinchSec}с <10с → ${armL(armExerciseRu('hub_pinch'))} / ${armL(armExerciseRu('plate_pinch_hold'))} 3×15с @60% · `,
+                )
               : ''}
             {state.rtKg && parseFloat(state.rtKg) < 60
-              ? `RT ${state.rtKg}кг <60 → ${armExerciseRu('rolling_thunder')} / ${armExerciseRu('apollon_axle')} DOH 3×5 @60%`
+              ? armL(
+                  `RT ${state.rtKg}кг <60 → ${armL(armExerciseRu('rolling_thunder'))} / ${armL(armExerciseRu('apollon_axle'))} DOH 3×5 @60%`,
+                )
               : ''}
           </div>
           <AdChip
@@ -476,14 +512,15 @@ export function HubGripTab({ H }: { H: any }) {
             onClick={() => toggleWeakPoint('contain_fingers')}
           >
             {state.weakPoints.includes('contain_fingers')
-              ? `✓ ${wpLabelShort('contain_fingers')} выбрана`
-              : `+ Добавить ${wpLabelShort('contain_fingers')}`}
+              ? armL(`✓ ${armL(wpLabelShort('contain_fingers'))} выбрана`)
+              : armL(`+ Добавить ${armL(wpLabelShort('contain_fingers'))}`)}
           </AdChip>
         </AdBanner>
       ) : null}
       <div className="ad-muted" data-arm="hub-wr-footnote">
-        IronMind WR: RT M 130.5 / Ж 77.2 (у AUSA W80+ Hafsa Mason 80.0 — классовый лидерборд) · Apollon Axle WR
-        237.5/137.9 · Saxon 133 кг — внутренний ориентир (не WR) · Side/Back нормированы на класс WAF.
+        {armL(
+          'IronMind WR: RT M 130.5 / Ж 77.2 (у AUSA W80+ Hafsa Mason 80.0 — классовый лидерборд) · Apollon Axle WR 237.5/137.9 · Saxon 133 кг — внутренний ориентир (не WR) · Side/Back нормированы на класс WAF.',
+        )}
       </div>
     </div>
   );
@@ -527,6 +564,7 @@ export function ArmPoseVideoCard({
   summary: ArmPoseSummary | null;
   onSummary: (s: ArmPoseSummary | null) => void;
 }) {
+  useArmLang();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const urlRef = useRef<string | null>(null);
@@ -634,8 +672,10 @@ export function ArmPoseVideoCard({
 
   return (
     <AdSec
-      title="🎥 Видео → углы плеча/локтя/кисти"
-      hint={`${POSE_SAMPLE_FRAMES} кадров → модель позы → диапазон и медиана; 180° = рука прямая (угол разгибания), не путать с полем «Локоть°» (сгибание 90–120); 2D-проекция — ориентир, а не диагноз`}
+      title={armL('🎥 Видео → углы плеча/локтя/кисти')}
+      hint={armL(
+        `${POSE_SAMPLE_FRAMES} кадров → модель позы → диапазон и медиана; 180° = рука прямая (угол разгибания), не путать с полем «Локоть°» (сгибание 90–120); 2D-проекция — ориентир, а не диагноз`,
+      )}
       hook="pose-video"
     >
       <input
@@ -656,10 +696,10 @@ export function ArmPoseVideoCard({
         variant="dark"
         block
         data-arm="pose-pick-btn"
-        aria-label="Выбрать видео для разбора углов"
+        aria-label={armL('Выбрать видео для разбора углов')}
         onClick={() => fileRef.current?.click()}
       >
-        🎬 Выбрать видео
+        {armL('🎬 Выбрать видео')}
       </AdBtn>
       {src ? (
         <video
@@ -681,46 +721,48 @@ export function ArmPoseVideoCard({
       ) : null}
       <div style={{ marginTop: 8 }}>
         <AdBtn data-arm="pose-analyze" disabled={busy || !src} onClick={analyze}>
-          {busy ? '⏳ Анализ кадров…' : 'Анализировать углы'}
+          {busy ? armL('⏳ Анализ кадров…') : armL('Анализировать углы')}
         </AdBtn>
       </div>
       {msg ? (
         <div role="status" data-arm="pose-status" className="ad-muted" style={{ marginTop: 8 }}>
-          {msg}
+          {armL(msg)}
         </div>
       ) : null}
       {summary && summary.n > 0 ? (
         <div data-arm="pose-result" className="ad-list" style={{ marginTop: 8 }}>
           <div className="ad-kv">
-            <span>Локоть L</span>
+            <span>{armL('Локоть L')}</span>
             <span>{fmtPoseRange(summary.left.elbow)}</span>
           </div>
           <div className="ad-kv">
-            <span>Локоть R</span>
+            <span>{armL('Локоть R')}</span>
             <span>{fmtPoseRange(summary.right.elbow)}</span>
           </div>
           <div className="ad-kv">
-            <span>Плечо L</span>
+            <span>{armL('Плечо L')}</span>
             <span>{fmtPoseRange(summary.left.shoulder)}</span>
           </div>
           <div className="ad-kv">
-            <span>Плечо R</span>
+            <span>{armL('Плечо R')}</span>
             <span>{fmtPoseRange(summary.right.shoulder)}</span>
           </div>
           <div className="ad-kv">
-            <span>Кисть L</span>
+            <span>{armL('Кисть L')}</span>
             <span>{fmtPoseRange(summary.left.wrist)}</span>
           </div>
           <div className="ad-kv">
-            <span>Кисть R</span>
+            <span>{armL('Кисть R')}</span>
             <span>{fmtPoseRange(summary.right.wrist)}</span>
           </div>
           <div className="ad-muted">
-            кадров: {summary.n} из {summary.frames} · медиана локтя L{' '}
+            {armL('кадров:')} {summary.n} {armL('из')} {summary.frames} {armL('· медиана локтя L')}{' '}
             {summary.left.elbow.median == null ? '—' : `${summary.left.elbow.median}°`} / R{' '}
             {summary.right.elbow.median == null ? '—' : `${summary.right.elbow.median}°`}
           </div>
-          {!src ? <div className="ad-muted">Видео не сохранено — показан итог последнего разбора.</div> : null}
+          {!src ? (
+            <div className="ad-muted">{armL('Видео не сохранено — показан итог последнего разбора.')}</div>
+          ) : null}
         </div>
       ) : null}
     </AdSec>
@@ -728,6 +770,7 @@ export function ArmPoseVideoCard({
 }
 
 export function HubWristTab({ H }: { H: any }) {
+  useArmLang();
   const {
     state,
     setState,
@@ -744,10 +787,10 @@ export function HubWristTab({ H }: { H: any }) {
   return (
     <div>
       <div className="ad-sec-t" data-arm="wrist-params-head">
-        📥 Замеры — углы РУ/РА/кисти
+        {armL('📥 Замеры — углы РУ/РА/кисти')}
       </div>
       <AdGrid cols="auto">
-        <AdField label="Локоть°">
+        <AdField label={armL('Локоть°')}>
           <input
             inputMode="decimal"
             value={state.elbowDeg}
@@ -755,7 +798,7 @@ export function HubWristTab({ H }: { H: any }) {
             placeholder="110"
           />
         </AdField>
-        <AdField label="Предплечье°">
+        <AdField label={armL('Предплечье°')}>
           <input
             inputMode="decimal"
             value={state.forearmDeg}
@@ -763,7 +806,7 @@ export function HubWristTab({ H }: { H: any }) {
             placeholder="90"
           />
         </AdField>
-        <AdField label="Кисть°">
+        <AdField label={armL('Кисть°')}>
           <input
             inputMode="decimal"
             value={state.wristDeg}
@@ -772,7 +815,7 @@ export function HubWristTab({ H }: { H: any }) {
           />
         </AdField>
         <div>
-          <div className="ad-fl">Направление</div>
+          <div className="ad-fl">{armL('Направление')}</div>
           <div className="ad-chips">
             {[
               { id: 'to_little', label: 'К мизинцу' },
@@ -784,7 +827,7 @@ export function HubWristTab({ H }: { H: any }) {
                 active={state.direction === o.id}
                 onClick={() => setState((s: any) => ({ ...s, direction: o.id }))}
               >
-                {o.label}
+                {armL(o.label)}
               </AdChip>
             ))}
           </div>
@@ -792,46 +835,52 @@ export function HubWristTab({ H }: { H: any }) {
       </AdGrid>
       <AdBanner tone={angleValid.valid ? 'ok' : 'bad'}>
         <b>
-          РУ: {angles.elbowDeg}° · {HUB_DIRECTION_RU[angles.direction] || angles.direction} · пронация {angles.pronDeg}°
-          супинация {angles.supDeg}° · {anglesVerified ? '✓ верифицировано' : '○ ручной ввод'}
+          {armL('РУ:')} {angles.elbowDeg}° · {armL(HUB_DIRECTION_RU[angles.direction] || angles.direction)}{' '}
+          {armL('· пронация')} {angles.pronDeg}
+          {armL('° супинация')} {angles.supDeg}° · {anglesVerified ? armL('✓ верифицировано') : armL('○ ручной ввод')}
         </b>
-        <div>{angleValid.valid ? '✓ В допуске' : angleValid.warnings.join(' · ')}</div>
         <div>
-          Рекомендация для {HUB_TECHNIQUE_RU[state.technique] || state.technique}: {recAngles.elbowDeg}°{' '}
-          {HUB_DIRECTION_RU[recAngles.direction] || recAngles.direction}
+          {angleValid.valid ? armL('✓ В допуске') : angleValid.warnings.map((w: string) => armL(w)).join(' · ')}
+        </div>
+        <div>
+          {armL('Рекомендация для')} {armL(HUB_TECHNIQUE_RU[state.technique] || state.technique)}: {recAngles.elbowDeg}°{' '}
+          {armL(HUB_DIRECTION_RU[recAngles.direction] || recAngles.direction)}
         </div>
       </AdBanner>
       {autoPoint && !state.weakPoints.includes(autoPoint) && (
         <AdBanner tone="warn">
           <div>
-            Авто по углам ({angles.elbowDeg}°/{angles.forearmDeg}°/{angles.wristDeg}°): похожа на{' '}
-            <b>{ARM_BIOMECH[autoPoint as ArmWeakPoint].label}</b>
+            {armL('Авто по углам (')}
+            {angles.elbowDeg}°/{angles.forearmDeg}°/{angles.wristDeg}°{armL('): похожа на')}{' '}
+            <b>{armL(ARM_BIOMECH[autoPoint as ArmWeakPoint].label)}</b>
           </div>
           <AdChip active={false} onClick={() => toggleWeakPoint(autoPoint)}>
-            + Добавить {wpLabelShort(autoPoint)}
+            {armL('+ Добавить')} {armL(wpLabelShort(autoPoint))}
           </AdChip>
         </AdBanner>
       )}
       <VideoHubLinkCard
         sport="arm"
-        title="📹 Видео-разбор углов → Видео-хаб PRO"
-        subtitle="Все углы (плечо/локоть/кисть), скорость и траектория — в едином видео-инструменте"
+        title={armL('📹 Видео-разбор углов → Видео-хаб PRO')}
+        subtitle={armL('Все углы (плечо/локоть/кисть), скорость и траектория — в едином видео-инструменте')}
         returnTab="arm_diagnostics_hub"
-        returnLabel="Арм-диагностику"
+        returnLabel={armL('Арм-диагностику')}
         onSyncResult={(r) => {
           if (r.armPoseSummary) H.setPoseSummary?.(r.armPoseSummary);
         }}
       />
       <AdSec
-        title="🎯 12 мёртвых точек (1–3)"
-        hint={`Группы Кисть/Ротация/Давление · техника ${HUB_TECHNIQUE_RU[state.technique] || state.technique} · до 3`}
+        title={armL('🎯 12 мёртвых точек (1–3)')}
+        hint={armL(
+          `Группы Кисть/Ротация/Давление · техника ${armL(HUB_TECHNIQUE_RU[state.technique] || state.technique)} · до 3`,
+        )}
         status={state.weakPoints.length ? 'ok' : undefined}
       >
         <div className="ad-row" data-arm="wp-groups">
           {WEAK_GROUPS.map((g) => (
             <div key={g.title}>
               <div className="ad-muted">
-                {g.title} {g.title === 'Кисть' ? '🤚' : g.title === 'Ротация' ? '🔄' : '💥'}
+                {armL(g.title)} {g.title === 'Кисть' ? '🤚' : g.title === 'Ротация' ? '🔄' : '💥'}
               </div>
               <div className="ad-chips">
                 {g.points.map((wp) => {
@@ -847,9 +896,9 @@ export function HubWristTab({ H }: { H: any }) {
                       active={sel}
                       dim={!isForTech}
                       onClick={() => toggleWeakPoint(wp)}
-                      title={`${bio.label} ${bio.angleRangeDeg[0]}-${bio.angleRangeDeg[1]}° ${bio.keyJoint} → ${bio.corrections[0]}`}
+                      title={`${armL(bio.label)} ${bio.angleRangeDeg[0]}-${bio.angleRangeDeg[1]}° ${armL(bio.keyJoint)} → ${bio.corrections[0]}`}
                     >
-                      {WP_LABEL_SHORT[wp]} {isForTech ? '●' : ''}
+                      {armL(WP_LABEL_SHORT[wp])} {isForTech ? '●' : ''}
                     </AdChip>
                   );
                 })}
@@ -859,16 +908,17 @@ export function HubWristTab({ H }: { H: any }) {
         </div>
         <div className="ad-row">
           <span className="ad-muted">
-            Выбрано: {state.weakPoints.length ? state.weakPoints.map((wp: string) => wpLabelShort(wp)).join(', ') : '—'}{' '}
-            {state.weakPoints.length >= 3 ? '(макс 3)' : ''}
+            {armL('Выбрано:')}{' '}
+            {state.weakPoints.length ? state.weakPoints.map((wp: string) => armL(wpLabelShort(wp))).join(', ') : '—'}{' '}
+            {state.weakPoints.length >= 3 ? armL('(макс 3)') : ''}
           </span>
           {state.weakPoints.length > 0 && (
             <AdChip active={false} onClick={clearWeakPoints}>
-              ✕ Сбросить
+              {armL('✕ Сбросить')}
             </AdChip>
           )}
           <span className="ad-muted">
-            Фильтр ● = для техники {HUB_TECHNIQUE_RU[state.technique] || state.technique}
+            {armL('Фильтр ● = для техники')} {armL(HUB_TECHNIQUE_RU[state.technique] || state.technique)}
           </span>
         </div>
         {state.weakPoints.length > 0 && (
@@ -891,28 +941,28 @@ export function HubWristTab({ H }: { H: any }) {
                 >
                   <div className="ad-row">
                     <span>
-                      <b>{c.label}</b>
+                      <b>{armL(c.label)}</b>
                     </span>
                     <span className="ad-tag ad-angle">
-                      {c.angleRangeDeg[0]}-{c.angleRangeDeg[1]}° {c.keyJoint}{' '}
-                      {valid === null ? '• угол н/п — контроль по технике' : valid ? '✅' : '⚠ вне'}
+                      {c.angleRangeDeg[0]}-{c.angleRangeDeg[1]}° {armL(c.keyJoint)}{' '}
+                      {valid === null ? armL('• угол н/п — контроль по технике') : valid ? '✅' : armL('⚠ вне')}
                     </span>
                     <span className="ad-muted">
-                      {c.technique.map((t: string) => HUB_TECHNIQUE_RU[t] || t).join('/')} ·{' '}
-                      {c.weakMuscles.map((m: string) => muscleRu(m)).join('/')}
+                      {c.technique.map((t: string) => armL(HUB_TECHNIQUE_RU[t] || t)).join('/')} ·{' '}
+                      {c.weakMuscles.map((m: string) => armL(muscleRu(m))).join('/')}
                     </span>
                   </div>
-                  <div className="ad-muted">{c.reason}</div>
+                  <div className="ad-muted">{armL(c.reason)}</div>
                   <div className="ad-tip">
-                    <b>Коррекции:</b> {c.corrections.map((id: string) => armExerciseRu(id)).join(' · ')} @{' '}
-                    {Math.round(c.intensityPct * 100)}% · <i>{c.loadCues}</i> · VBT{' '}
+                    <b>{armL('Коррекции:')}</b> {c.corrections.map((id: string) => armL(armExerciseRu(id))).join(' · ')}{' '}
+                    @ {Math.round(c.intensityPct * 100)}% · <i>{armL(c.loadCues)}</i> · VBT{' '}
                     {vbtThresholdForWeakPoint(c.weakPoint).warnPct}/{vbtThresholdForWeakPoint(c.weakPoint).stopPct}%
                   </div>
                   {corr && (
                     <div className="ad-muted">
-                      Сеты {corr.sets}×{corr.repsRange[0]}-{corr.repsRange[1]} RIR{corr.rir}
-                      {corr.holdSeconds ? ` холд ${corr.holdSeconds}с` : ''} → день {corr.dayTags[0]} · группа{' '}
-                      {subGroupRu(corr.substitutionGroup)}
+                      {armL('Сеты')} {corr.sets}×{corr.repsRange[0]}-{corr.repsRange[1]} RIR{corr.rir}
+                      {corr.holdSeconds ? ` ${armL(`холд ${corr.holdSeconds}с`)}` : ''} {armL('→ день')}{' '}
+                      {corr.dayTags[0]} · {armL('группа')} {armL(subGroupRu(corr.substitutionGroup))}
                     </div>
                   )}
                   <ArmPickBlock
@@ -928,7 +978,7 @@ export function HubWristTab({ H }: { H: any }) {
         )}
       </AdSec>
       <div className="ad-chips">
-        <span className="ad-muted">Старые провалы (совместимость):</span>
+        <span className="ad-muted">{armL('Старые провалы (совместимость):')}</span>
         {[
           ['cup', 'Кисть открывается (cup)'],
           ['rising', 'Пальцы уходят (rising)'],
@@ -936,14 +986,14 @@ export function HubWristTab({ H }: { H: any }) {
           ['sup', 'Хук проваливается (sup)'],
         ].map(([k, label]) => (
           <AdChip key={k} active={!!(state as any)[k]} onClick={() => toggleLegacy(k as any)}>
-            {label}
+            {armL(label)}
           </AdChip>
         ))}
         <AdChip active={!!state.thumb} onClick={() => setState((s: any) => ({ ...s, thumb: !s.thumb }))}>
-          Большой палец (pinch)
+          {armL('Большой палец (pinch)')}
         </AdChip>
         <AdChip active={!!state.ulnar} onClick={() => setState((s: any) => ({ ...s, ulnar: !s.ulnar }))}>
-          Ульнарная девиация
+          {armL('Ульнарная девиация')}
         </AdChip>
       </div>
     </div>

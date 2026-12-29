@@ -57,7 +57,10 @@
   0 кириллицы в EN-сцене); «Анатомия» 41 мышца (RU `Квадрицепс (левый)` / EN `Quadriceps (Front Thigh) (L)`), EN-сцена 0 кириллицы;
   «Моё видео» EN `Barbell Back Squat (High-Bar)`, What-If EN `Edits: 0`/32 строки; EN JSON `cyr:false`
   (`Height 175 cm / 400 px`, `Full target range at the bottom (99/100)`), EN SVG `cyr:false`; RU JSON/SVG — кириллица;
-  overflow 0; EN-скан `clip/poses/optimize/match/diary/armlift` — 0, `wrestling` — 40 (честный остаток).
+  overflow 0; EN-скан `clip/poses/optimize/match/diary/armlift` — 0, `wrestling` — 40 (честный остаток;
+  **закрыто 29.12.2026:** ARM-коммит `1acfff5e3` перевёл `BiomechanicsArmwrestlingPanel` на ARM-слой i18n,
+  QA-находка относилась к сборке worktree на `105ff5844` до этого коммита; закреплено тестом
+  `biomechanics-armwrestling-en.test.tsx` — EN/ES 0 кириллицы, RU прежний).
 - Debug APK (смоук в чистом worktree): `npx cap sync android` OK → `gradlew assembleDebug --console=plain --no-daemon
   "-Dorg.gradle.vfs.watch=false"` (JDK 21, Android SDK) → `BUILD SUCCESSFUL in 5m 7s`, `550 actionable tasks: 550 executed`,
   `app-debug.apk` 457.7 MiB (479 928 905 Б).
@@ -72,6 +75,10 @@
   5 HMR unmapped пучков, объединение с 147-структурным HQ, 28 суставов без инерционных строк/полный 3D-тензор,
   moment arms из `.osim`, подключение PCSA, пороговые CV/скоринг 28 суставов, 21 непокрытый ROM DOF.
 - Coverage branches <85%: branches 80.28% (функции 85.76% ≥85%) — честный факт, без `v8 ignore`/исключений.
-- Секция `wrestling` («Армрестлинг») в EN остаётся RU-контентом (данные `arm-biomechanics-wrestling.ts`);
-  `armlift` в EN без кириллицы. Это вне объёма итерации 18 (arm-* — отдельная линия WIP).
+- Секция `wrestling` («Армрестлинг») в EN оставалась RU-контентом на момент итерации 18 (данные
+  `arm-biomechanics-wrestling.ts`); `armlift` в EN без кириллицы. **Закрыто 29.12.2026:** ARM-волна
+  (`1acfff5e3`) перевела `BiomechanicsArmwrestlingPanel` на ARM-слой i18n; `ArmPanelHeader`
+  (`BiomechanicsArmPanelShared.tsx`) переведён на ARM-язык в дневной волне; тест
+  `biomechanics-armwrestling-en.test.tsx` (EN/ES — 0 кириллицы, RU прежний); см.
+  `docs/ARM-I18N-WAVE-2026-12-29.md`.
 - `docs/2/biomechanics-video-analysis-spec.md` — входящий документ пользователя (untracked, не коммитить).

@@ -10,7 +10,7 @@
  * → ряд табов с «Применить» → контент таба → «Итог и применение» → нижняя панель действий.
  */
 import { localIsoDate } from '../../../core/local-date';
-import { ruCount, RU_CORRECTIONS } from '../../../engines/ru-plural';
+import { ruCount, RU_CORRECTIONS, type RuPluralForms } from '../../../engines/ru-plural';
 import { getProfile } from '../../../core/profile-manager';
 import React, { useMemo, useState, useEffect } from 'react';
 import {
@@ -73,7 +73,7 @@ import {
 import { ARM_CORRECTIONS } from '../../../engines/arm/arm-weakpoint-corrections';
 import { auditArmPlan, worstArmPoint } from '../../../engines/arm/arm-plan-audit.engine';
 import { buildArmReport } from '../../../engines/arm/arm-report.engine';
-import { armDiagNextActions, armDiagNextActionsSummary } from '../../../engines/arm/arm-diag-next-actions.engine';
+import { armDiagNextActions, armDiagNextActionsSummaryI18n } from '../../../engines/arm/arm-diag-next-actions.engine';
 import { armSetFeedbackFromFacts } from '../../../engines/arm/arm-set-feedback.engine';
 import {
   buildArmRecommendations,
@@ -155,6 +155,7 @@ import {
   armPainMonitor,
   armPainMonitorNote,
   ARM_PAIN_MONITOR_DISCLAIMER,
+  type ArmPainMonitorResult,
 } from '../../../engines/arm/arm-pain-monitor.engine';
 import { assessArmReadiness } from '../../../engines/arm/arm-readiness.engine';
 import {
@@ -167,8 +168,35 @@ import {
   type ArmWearableDaily,
 } from '../../../engines/arm/arm-wearable.engine';
 import { WEARABLE_UPDATED_EVENT, saveWearableDaily } from '../../../core/health-telemetry-bridge';
+import { armL, useArmLang } from '../../../data/arm-i18n';
 
 const STORAGE_KEY = 'he_arm_diagnostics_hub_v4';
+
+/** «N слово» с локализованным словом (RU — прежний ruCount байт-в-байт). */
+function armCount(n: number, forms: RuPluralForms, re: RegExp): string {
+  return ruCount(n, forms).replace(re, (w) => armL(w));
+}
+
+/** Строка сводки рекомендаций: «СТОП/ВНИМАНИЕ/ИНФО: текст» — по частям, прочее — словарём. */
+function armRecSummaryLine(line: string): string {
+  const m = /^(СТОП|ВНИМАНИЕ|ИНФО): (.*)$/.exec(line);
+  if (m) return `${armL(m[1])}: ${armL(m[2])}`;
+  return armL(line);
+}
+
+/** Примечание боль-монитора: RU — строка движка байт-в-байт; EN/ES — из переведённых частей. */
+function armPainNoteText(pm: ArmPainMonitorResult, lang: string): string {
+  if (lang === 'ru') return armPainMonitorNote(pm);
+  const verdict = pm.verdict === 'no_data' ? armL('нет данных') : armL(PAIN_VERDICT_RU[pm.verdict] || pm.verdict);
+  const reasons =
+    Array.isArray(pm.reasons) && pm.reasons.length
+      ? ` — ${pm.reasons
+          .slice(0, 2)
+          .map((r) => armL(r))
+          .join('; ')}`
+      : '';
+  return `${armL('Боль-мониторинг ARM')} [${verdict}]: ${armL(pm.nextStep)}${reasons}`;
+}
 
 /** Опциональное число из строкового поля хаба: пусто/нечисло → undefined (не 0). */
 function parseOptionalNumber(raw: string): number | undefined {
@@ -270,17 +298,17 @@ function planHistoryPreview(raw: string): string {
   try {
     const j = JSON.parse(raw);
     const plan = j?.plan?.weeks ? j.plan : j?.weeks ? j : null;
-    if (!plan) return 'план не распознан';
+    if (!plan) return armL('план не распознан');
     const bits: string[] = [];
     const pat = plan.pattern?.name || plan.pattern?.id || plan.name;
     if (pat) bits.push(String(pat));
-    if (Array.isArray(plan.weeks) && plan.weeks.length) bits.push(`${plan.weeks.length} нед`);
+    if (Array.isArray(plan.weeks) && plan.weeks.length) bits.push(armL(`${plan.weeks.length} нед`));
     const date = String(plan.planStartDate || plan.inputSnapshot?.planStartWeek || j?.planStartDate || '').slice(0, 10);
     if (/^\d{4}-\d{2}-\d{2}$/.test(date)) bits.push(date);
-    bits.push(`${Math.max(0.1, Math.round((raw.length / 1024) * 10) / 10)} КБ`);
+    bits.push(armL(`${Math.max(0.1, Math.round((raw.length / 1024) * 10) / 10)} КБ`));
     return bits.join(' · ');
   } catch {
-    return 'битый JSON';
+    return armL('битый JSON');
   }
 }
 
@@ -487,7 +515,7 @@ const PAIN_VERDICT_RU: Record<string, string> = {
 
 /** Человеческие подписи слабых точек (вместо сырых id движка в тостах/подписях). */
 function armWeakPointLabel(wp: string): string {
-  return ARM_BIOMECH[wp as ArmWeakPoint]?.label || wp;
+  return armL(ARM_BIOMECH[wp as ArmWeakPoint]?.label || wp);
 }
 
 /** Человеческие подписи источников рекомендаций (вместо сырых id `arm-*`). */
@@ -510,6 +538,7 @@ export interface ArmDiagnosticsHubProps {
 }
 
 export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab }) => {
+  const lang = useArmLang();
   const [state, setState] = useState<ArmDiagState>(loadDiagnosticsState);
   const [consent, setConsentState] = useState<boolean>(armConsentGranted);
   // Внешний грант согласия (другой хаб/вкладка): не перезаписываем его свежие
@@ -564,7 +593,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
   const [wearableImportText, setWearableImportText] = useState('');
   const [wearableImportMsg, setWearableImportMsg] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
   // P2-9: маркер согласия мог отозвать другой ARM-хаб, пока этот смонтирован.
-  const consentLostMsg = 'Согласие ARM отозвано — health-данные не сохранены (работаем в памяти)';
+  const consentLostMsg = armL('Согласие ARM отозвано — health-данные не сохранены (работаем в памяти)');
   const showConsentLost = () => {
     setToast(consentLostMsg);
     setTimeout(() => setToast(''), 3000);
@@ -902,7 +931,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     // в state и «воскреснуть» при следующем сохранении после повторного согласия.
     setHealthEpoch((x) => x + 1);
     resetHealthInMemory();
-    setToast('🗑 Сохранённые замеры удалены — согласие отозвано');
+    setToast(armL('🗑 Сохранённые замеры удалены — согласие отозвано'));
     setTimeout(() => setToast(''), 3000);
   };
   // Маркер согласия — источник истины: внешний отзыв/выдача (другой хаб/вкладка)
@@ -1855,7 +1884,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       return [];
     }
   })();
-  const nextSummary = armDiagNextActionsSummary(nextActions);
+  const nextSummary = armDiagNextActionsSummaryI18n(nextActions, armL);
 
   // ── wave 9: сводка «план ↔ факт» для агрегатора рекомендаций ────────────
   const setFeedbackP0 = useMemo(() => {
@@ -2319,7 +2348,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     // P2-8: инъекция строит коррекции из health-данных (weakPoints/causes/ACWR) —
     // без явного согласия (state + marker) в план не пишем.
     if (!(consent && armConsentGranted())) {
-      const msg = 'Инъекция использует health-данные — включите согласие ARM';
+      const msg = armL('Инъекция использует health-данные — включите согласие ARM');
       setInjectMsg(msg);
       setToast(msg);
       setTimeout(() => setInjectMsg(''), 3000);
@@ -2328,7 +2357,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     }
     const points = state.weakPoints;
     if (!points.length) {
-      setInjectMsg('Выбери 1-3 мёртвые точки — нечего вставлять');
+      setInjectMsg(armL('Выбери 1-3 мёртвые точки — нечего вставлять'));
       setTimeout(() => setInjectMsg(''), 2500);
       return;
     }
@@ -2339,7 +2368,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       /* noop */
     }
     if (!raw) {
-      setInjectMsg('Нет плана арм — собери в Арм-конструкторе, потом вставляй');
+      setInjectMsg(armL('Нет плана арм — собери в Арм-конструкторе, потом вставляй'));
       setTimeout(() => setInjectMsg(''), 2500);
       return;
     }
@@ -2347,13 +2376,13 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     try {
       parsed = JSON.parse(raw);
     } catch {
-      setInjectMsg('План в хранилище битый — пересобери');
+      setInjectMsg(armL('План в хранилище битый — пересобери'));
       setTimeout(() => setInjectMsg(''), 2500);
       return;
     }
     const plan = parsed?.plan?.weeks ? parsed.plan : parsed?.weeks ? parsed : null;
     if (!plan) {
-      setInjectMsg('План не распознан — пересобери');
+      setInjectMsg(armL('План не распознан — пересобери'));
       setTimeout(() => setInjectMsg(''), 2500);
       return;
     }
@@ -2443,12 +2472,12 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       /* noop */
     }
     if (!injected) {
-      setInjectMsg(`⊘ Не вставлено (скипов: ${skipped} — бюджет/дубли/humerus/травма-мобильность)`);
+      setInjectMsg(armL(`⊘ Не вставлено (скипов: ${skipped} — бюджет/дубли/humerus/травма-мобильность)`));
       setTimeout(() => setInjectMsg(''), 3000);
       return;
     }
     try {
-      working.rationale = [...(working.rationale || []), `Арм-диагностика P0: инъекция (${points.join(', ')})`];
+      working.rationale = [...(working.rationale || []), armL(`Арм-диагностика P0: инъекция (${points.join(', ')})`)];
       // 28.11.2026 (review): после инъекции пересчитываем снимок, иначе хабы
       // видят устаревшие validation/metrics/report (и экспорт «разрешён» по
       // старому blocked, хотя инъекция могла нарушить травму/мобильность).
@@ -2500,7 +2529,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
         /* noop */
       }
     } catch {
-      setInjectMsg('Не удалось записать план (хранилище недоступно/переполнено)');
+      setInjectMsg(armL('Не удалось записать план (хранилище недоступно/переполнено)'));
       setTimeout(() => setInjectMsg(''), 2500);
       return;
     }
@@ -2512,13 +2541,15 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       /* noop */
     }
     setInjectMsg(
-      `✓ Вставлено коррекций: ${injected} (нед: ${(plan.weeks || []).length})${gatedSide ? ' · 🔴 side gated: только ремень/изометрия' : ''}`,
+      armL(
+        `✓ Вставлено коррекций: ${injected} (нед: ${(plan.weeks || []).length})${gatedSide ? armL(' · 🔴 side gated: только ремень/изометрия') : ''}`,
+      ),
     );
     setTimeout(() => setInjectMsg(''), 3000);
   };
 
   const handleRollbackP0 = () => {
-    let message = '↩ План восстановлен до инъекции';
+    let message = armL('↩ План восстановлен до инъекции');
     let ok = false;
     try {
       const prev = loadArmPlanPrev();
@@ -2561,23 +2592,23 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
         // 1-шагового снимка нет — откат по последнему снимку журнала.
         const hist = loadArmPlanHistory();
         if (!hist.length) {
-          setInjectMsg('⚠ Не удалось восстановить план: снимков нет');
+          setInjectMsg(armL('⚠ Не удалось восстановить план: снимков нет'));
           setTimeout(() => setInjectMsg(''), 2500);
           return;
         }
         if (!restoreArmPlanHistory(hist.length - 1)) {
-          setInjectMsg('⚠ Не удалось записать план (хранилище недоступно/переполнено)');
+          setInjectMsg(armL('⚠ Не удалось записать план (хранилище недоступно/переполнено)'));
           setTimeout(() => setInjectMsg(''), 2500);
           return;
         }
-        message = '↩ План восстановлен из журнала';
+        message = armL('↩ План восстановлен из журнала');
         ok = true;
       }
     } catch {
       ok = false;
     }
     if (!ok) {
-      setInjectMsg('⚠ Не удалось записать план (хранилище недоступно/переполнено)');
+      setInjectMsg(armL('⚠ Не удалось записать план (хранилище недоступно/переполнено)'));
       setTimeout(() => setInjectMsg(''), 2500);
       return;
     }
@@ -2597,7 +2628,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
   const handleRollbackHistoryP0 = (idx: number) => {
     const restored = restoreArmPlanHistory(idx);
     if (!restored) {
-      setInjectMsg('⚠ Не удалось восстановить снимок плана');
+      setInjectMsg(armL('⚠ Не удалось восстановить снимок плана'));
       setTimeout(() => setInjectMsg(''), 2500);
       return;
     }
@@ -2614,7 +2645,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     } catch {
       /* noop */
     }
-    setInjectMsg(`↩ План восстановлен из журнала (снимок ${idx + 1})`);
+    setInjectMsg(armL(`↩ План восстановлен из журнала (снимок ${idx + 1})`));
     setTimeout(() => setInjectMsg(''), 2500);
   };
 
@@ -2703,7 +2734,8 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
         };
       }),
       injectionNotes: (report as any).corrections?.map(
-        (c: any) => `${c.weakPoint} → ${c.exercises[0]} @${Math.round(c.intensityPct * 100)}% в ${c.dayTags[0]}`,
+        (c: any) =>
+          `${c.weakPoint} → ${c.exercises[0]} @${Math.round(c.intensityPct * 100)}% ${armL('в')} ${c.dayTags[0]}`,
       ),
       // TOP wave-10: матчап + Table-IQ + rehab в экспорт
       matchup: (() => {
@@ -2771,7 +2803,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
 
   /** Общий consent-гейт: без явного согласия health-payload не покидает хаб. */
   const requireConsent = (
-    message = 'Нет согласия на хранение замеров — экспорт недоступен',
+    message = armL('Нет согласия на хранение замеров — экспорт недоступен'),
     channel: 'inject' | 'toast' = 'inject',
   ): boolean => {
     if (consent && armConsentGranted()) return true;
@@ -2799,7 +2831,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       setInjectMsg(shareOutcomeLabel(o));
       setTimeout(() => setInjectMsg(''), 2500);
     } catch {
-      setInjectMsg('⚠ HTML не собран — проверь замеры');
+      setInjectMsg(armL('⚠ HTML не собран — проверь замеры'));
       setTimeout(() => setInjectMsg(''), 2500);
     }
   };
@@ -2814,7 +2846,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       setInjectMsg(shareOutcomeLabel(o));
       setTimeout(() => setInjectMsg(''), 2500);
     } catch {
-      setInjectMsg('⚠ CSV не собран — проверь замеры');
+      setInjectMsg(armL('⚠ CSV не собран — проверь замеры'));
       setTimeout(() => setInjectMsg(''), 2500);
     }
   };
@@ -2824,13 +2856,13 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     if (!requireConsent()) return;
     try {
       if (!armPlan) {
-        setInjectMsg('⚠ Нет арм-плана — сначала собери в Арм-конструкторе');
+        setInjectMsg(armL('⚠ Нет арм-плана — сначала собери в Арм-конструкторе'));
         setTimeout(() => setInjectMsg(''), 2500);
         return;
       }
       const reasons = armPlanExportBlockReasons(armPlan as any);
       if (reasons.length > 0) {
-        setInjectMsg(`⛔ Экспорт заблокирован: ${reasons.join(' · ')}`);
+        setInjectMsg(armL(`⛔ Экспорт заблокирован: ${reasons.join(' · ')}`));
         setTimeout(() => setInjectMsg(''), 3500);
         return;
       }
@@ -2858,7 +2890,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       setInjectMsg(shareOutcomeLabel(o));
       setTimeout(() => setInjectMsg(''), 2500);
     } catch {
-      setInjectMsg('⚠ Не удалось создать календарь .ics');
+      setInjectMsg(armL('⚠ Не удалось создать календарь .ics'));
       setTimeout(() => setInjectMsg(''), 2500);
     }
   };
@@ -3051,7 +3083,9 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     // PRO-3 P6: 4-я точка вслух (раньше slice молча отбрасывал)
     if (!state.weakPoints.includes(wp) && state.weakPoints.length >= 3) {
       setToast(
-        `Взяты первые 3 (${state.weakPoints.map(armWeakPointLabel).join(', ')}) — ${armWeakPointLabel(wp)} вне топ-3: убери одну точку, чтобы добавить`,
+        armL(
+          `Взяты первые 3 (${state.weakPoints.map(armWeakPointLabel).join(', ')}) — ${armWeakPointLabel(wp)} вне топ-3: убери одну точку, чтобы добавить`,
+        ),
       );
       setTimeout(() => setToast(''), 3000);
       return;
@@ -3067,7 +3101,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
   const clearWeakPoints = () => setState((s) => ({ ...s, weakPoints: [] }));
 
   const applyToConstructor = () => {
-    if (!requireConsent('Нет согласия на хранение замеров — передача в конструктор недоступна', 'toast')) return;
+    if (!requireConsent(armL('Нет согласия на хранение замеров — передача в конструктор недоступна'), 'toast')) return;
     const groups = diag.weakMuscles.slice(0, 2);
     const extra = (dynamicReport as any)?.metrics
       ? Object.entries((dynamicReport as any).metrics)
@@ -3086,7 +3120,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     const weakPoints = (diag as any).weakPoints as ArmWeakPoint[] | undefined;
     const hasPoints = weakPoints && weakPoints.length > 0;
     if (finalGroups.length === 0 && !hasPoints) {
-      setToast('Слабые зоны не выявлены — выбери мёртвые точки или провалы/4 теста силы');
+      setToast(armL('Слабые зоны не выявлены — выбери мёртвые точки или провалы/4 теста силы'));
       setTimeout(() => setToast(''), 2500);
       return;
     }
@@ -3249,19 +3283,27 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     }
     applyToPlanner({
       kind: 'weakpoints',
-      label: `Арм диагностика: ${
-        weakPoints && weakPoints.length
-          ? weakPoints.map(armWeakPointLabel).join(', ')
-          : toApply.map((g: any) => ARM_MUSCLE_RU[g as any] || g).join(', ')
-      }`,
+      label: armL(
+        `Арм диагностика: ${
+          weakPoints && weakPoints.length
+            ? weakPoints.map(armWeakPointLabel).join(', ')
+            : toApply.map((g: any) => armL(ARM_MUSCLE_RU[g as any] || g)).join(', ')
+        }`,
+      ),
       data: payload,
       source: 'intellectual',
     });
     const label = hasPoints
       ? weakPoints!.map(armWeakPointLabel).join(', ')
-      : toApply.map((g: any) => ARM_MUSCLE_RU[g as any] || g).join(', ');
+      : toApply.map((g: any) => armL(ARM_MUSCLE_RU[g as any] || g)).join(', ');
     setToast(
-      `✓ Применено в Арм-конструктор: ${label} ${hasPoints ? `(${ruCount((diag as any).biomechCards?.length || 0, RU_CORRECTIONS)})` : ''}`,
+      armL(
+        `✓ Применено в Арм-конструктор: ${label} ${
+          hasPoints
+            ? `(${armCount((diag as any).biomechCards?.length || 0, RU_CORRECTIONS, /(коррекция|коррекции|коррекций)/)})`
+            : ''
+        }`,
+      ),
     );
     setTimeout(() => setToast(''), 3000);
     try {
@@ -3275,15 +3317,17 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
   const handleAddTrialsToHistory = () => {
     if (!(consent && armConsentGranted())) {
       setToast(
-        consent && !armConsentGranted()
-          ? 'Согласие ARM отозвано — история замеров не сохранена'
-          : 'Без согласия история замеров не сохраняется — включите согласие выше',
+        armL(
+          consent && !armConsentGranted()
+            ? 'Согласие ARM отозвано — история замеров не сохранена'
+            : 'Без согласия история замеров не сохраняется — включите согласие выше',
+        ),
       );
       setTimeout(() => setToast(''), 2500);
       return;
     }
     if (!dynamicTrials.length) {
-      setToast('Заполни 4 теста: кг и мс');
+      setToast(armL('Заполни 4 теста: кг и мс'));
       setTimeout(() => setToast(''), 2000);
       return;
     }
@@ -3299,7 +3343,9 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     }
     setForceHistoryTick((x) => x + 1);
     setToast(
-      `✓ Сохранено ${ruCount(dynamicTrials.filter((t: any) => !t.hand).length, ['проба', 'пробы', 'проб'])} в историю (avg/max/min график)`,
+      armL(
+        `✓ Сохранено ${armCount(dynamicTrials.filter((t: any) => !t.hand).length, ['проба', 'пробы', 'проб'], /(проба|пробы|проб)/)} в историю (avg/max/min график)`,
+      ),
     );
     setTimeout(() => setToast(''), 2500);
   };
@@ -3319,7 +3365,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       const room = 3 - state.weakPoints.length;
       if (fresh.length > room) {
         const dropped = fresh.slice(Math.max(0, room));
-        setToast(`Взяты первые 3 — вне топ-3: ${dropped.join(', ')} (убери точку, чтобы добавить)`);
+        setToast(armL(`Взяты первые 3 — вне топ-3: ${dropped.join(', ')} (убери точку, чтобы добавить)`));
         setTimeout(() => setToast(''), 3000);
       }
     }
@@ -3396,9 +3442,11 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
   const onSaveBilat = () => {
     if (!(consent && armConsentGranted())) {
       setToast(
-        consent && !armConsentGranted()
-          ? 'Согласие ARM отозвано — история L/R не сохранена'
-          : 'Без согласия история L/R не сохраняется — включите согласие выше',
+        armL(
+          consent && !armConsentGranted()
+            ? 'Согласие ARM отозвано — история L/R не сохранена'
+            : 'Без согласия история L/R не сохраняется — включите согласие выше',
+        ),
       );
       setTimeout(() => setToast(''), 2500);
       return;
@@ -3414,7 +3462,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
   const importArmWearableText = () => {
     const fail = (text: string) => setWearableImportMsg({ tone: 'warn', text });
     if (!(consent && armConsentGranted())) {
-      const msg = 'Импорт носимого доступен только при включённом согласии ARM';
+      const msg = armL('Импорт носимого доступен только при включённом согласии ARM');
       fail(msg);
       setToast(msg);
       setTimeout(() => setToast(''), 3000);
@@ -3422,7 +3470,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     }
     const text = wearableImportText.trim();
     if (!text) {
-      fail('Вставьте CSV или JSON носимого (date,hrv,rhr,sleep,steps)');
+      fail(armL('Вставьте CSV или JSON носимого (date,hrv,rhr,sleep,steps)'));
       return;
     }
     let res: ReturnType<typeof parseArmWearableImport>;
@@ -3432,7 +3480,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       res = { ok: false, daily: null, importedDays: [], error: 'Не удалось распознать данные носимого' };
     }
     if (!res.ok || !res.daily) {
-      fail(res.error || 'Не удалось распознать данные носимого');
+      fail(armL(res.error || 'Не удалось распознать данные носимого'));
       return;
     }
     const saveFailMsg = 'Не удалось сохранить данные носимого (хранилище недоступно/переполнено)';
@@ -3469,11 +3517,11 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
         } catch {
           historyChanged = false;
         }
-        fail(historyChanged ? `${saveFailMsg}; часть дней могла остаться в истории` : saveFailMsg);
+        fail(historyChanged ? armL(`${saveFailMsg}; часть дней могла остаться в истории`) : armL(saveFailMsg));
         return;
       }
     } catch {
-      fail(saveFailMsg);
+      fail(armL(saveFailMsg));
       return;
     }
     setWearableImportText('');
@@ -3481,7 +3529,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     const days = res.importedDays.length;
     const date = res.daily.date || '—';
     const source = res.daily.source || '—';
-    const msg = `Импортировано: дней ${days} · дата ${date} · источник ${source}`;
+    const msg = armL(`Импортировано: дней ${days} · дата ${date} · источник ${source}`);
     setWearableImportMsg({ tone: 'ok', text: msg });
     setToast(`⌚ ${msg}`);
     setTimeout(() => setToast(''), 3000);
@@ -3508,10 +3556,10 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
     const s = applyArmMobilityToProfile(armMobility.restrictions);
     setMobMsg(
       s === 'OK'
-        ? '✓ Мобильность → профиль'
+        ? armL('✓ Мобильность → профиль')
         : s === 'NO_CONSENT'
-          ? 'Мобильность не записана: включите согласие ARM'
-          : '⚠ Мобильность не сохранена (ошибка хранилища)',
+          ? armL('Мобильность не записана: включите согласие ARM')
+          : armL('⚠ Мобильность не сохранена (ошибка хранилища)'),
     );
     setTimeout(() => setMobMsg(''), 2500);
   };
@@ -3738,12 +3786,14 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
         <div data-arm="arm-consent" data-on={consentOn ? 'true' : 'false'}>
           <div style={{ fontSize: 12, lineHeight: 1.45 }}>
             {consentOn
-              ? '🔒 Замеры и тестовые данные (RT/Axle/pinch, TIQ, матчап) сохраняются только на этом устройстве.'
-              : 'Замеры и тестовые данные (RT/Axle/pinch, TIQ, матчап) хранятся локально только с согласия. Пока его нет, хаб работает, но ничего не записывает.'}
+              ? armL('🔒 Замеры и тестовые данные (RT/Axle/pinch, TIQ, матчап) сохраняются только на этом устройстве.')
+              : armL(
+                  'Замеры и тестовые данные (RT/Axle/pinch, TIQ, матчап) хранятся локально только с согласия. Пока его нет, хаб работает, но ничего не записывает.',
+                )}
           </div>
           {!consentOn && hasArmConsentRefusal() && (
             <div data-arm="arm-consent-refusal-note" style={{ marginTop: 6, fontSize: 11, lineHeight: 1.4 }}>
-              Старые скрытые замеры будут удалены при включении согласия
+              {armL('Старые скрытые замеры будут удалены при включении согласия')}
             </div>
           )}
           <div className="ad-chips" style={{ marginTop: 8 }}>
@@ -3751,19 +3801,19 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
               active={consentOn}
               tone={consentOn ? 'green' : undefined}
               data-arm="arm-consent-toggle"
-              aria-label="Согласие на хранение замеров"
+              aria-label={armL('Согласие на хранение замеров')}
               onClick={() => changeConsent(!consentOn)}
             >
-              {consentOn ? '✓ Согласие дано — выключить' : 'Дать согласие на локальное хранение'}
+              {consentOn ? armL('✓ Согласие дано — выключить') : armL('Дать согласие на локальное хранение')}
             </AdChip>
             {consentOn && (
               <AdBtn
                 variant="danger"
                 data-arm="arm-consent-wipe"
-                aria-label="Удалить сохранённые замеры"
+                aria-label={armL('Удалить сохранённые замеры')}
                 onClick={wipeArmData}
               >
-                Удалить сохранённые замеры
+                {armL('Удалить сохранённые замеры')}
               </AdBtn>
             )}
           </div>
@@ -3774,7 +3824,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       <AdCard>
         <div className="ad-hub-tabbar" data-arm="hub-tabbar">
           <AdSteps
-            steps={TAB_DEFS.map((t) => ({ id: t.id, label: `${t.icon} ${t.label}` }))}
+            steps={TAB_DEFS.map((t) => ({ id: t.id, label: `${t.icon} ${armL(t.label)}` }))}
             active={tab}
             onSelect={(id) => setTab(id as HubTab)}
             hook="hub-tabs"
@@ -3783,10 +3833,10 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
           <AdBtn
             variant="amber"
             data-arm="hub-apply-top"
-            aria-label="Применить в Арм-конструктор"
+            aria-label={armL('Применить в Арм-конструктор')}
             onClick={applyToConstructor}
           >
-            → Применить
+            {armL('→ Применить')}
           </AdBtn>
         </div>
 
@@ -3818,15 +3868,15 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
         <HubP0Panel key={`p0-${consent ? '1' : '0'}-${healthEpoch}`} H={H} />
         <AdSec
           key={`plan-history-${planHistory.length ? 'has' : 'empty'}`}
-          title="🗂 Журнал плана"
+          title={armL('🗂 Журнал плана')}
           hook="plan-history"
           collapsible
           defaultOpen={planHistory.length > 0}
-          summary={planHistory.length ? `снимков: ${planHistory.length}` : 'пусто'}
+          summary={planHistory.length ? armL(`снимков: ${planHistory.length}`) : armL('пусто')}
         >
           {planHistory.length === 0 ? (
             <div className="ad-muted">
-              Пока пусто: снимок текущего плана сохраняется перед инъекцией коррекций и откатом.
+              {armL('Пока пусто: снимок текущего плана сохраняется перед инъекцией коррекций и откатом.')}
             </div>
           ) : (
             <div className="ad-list">
@@ -3847,7 +3897,10 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
                     }}
                   >
                     <div className="ad-muted" style={{ fontSize: 11 }}>
-                      <b>Снимок {idx + 1}</b> · {planHistoryPreview(raw)}
+                      <b>
+                        {armL('Снимок')} {idx + 1}
+                      </b>{' '}
+                      · {planHistoryPreview(raw)}
                     </div>
                     {pos < 3 && (
                       <AdBtn
@@ -3856,7 +3909,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
                         data-index={idx}
                         onClick={() => handleRollbackHistoryP0(idx)}
                       >
-                        Откатить
+                        {armL('Откатить')}
                       </AdBtn>
                     )}
                   </div>
@@ -3871,18 +3924,18 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       {/* 1c — что делать дальше: приоритетная цепочка шагов из данных диагностики */}
       <AdCard>
         <div data-arm="hub-next-actions">
-          <div className="ad-sec-t">🧭 Что делать дальше</div>
+          <div className="ad-sec-t">{armL('🧭 Что делать дальше')}</div>
           {nextSummary.length > 0 && (
             <div className="ad-muted" data-arm="hub-next-actions-summary">
-              {nextSummary[0]}
+              {armL(nextSummary[0])}
             </div>
           )}
           {readinessWearable && (
             <div className="ad-muted" data-arm="readiness-wearable">
-              Готовность учитывает носимое
-              {readinessWearable.sleepHours != null ? `: сон ${readinessWearable.sleepHours} ч` : ''}
+              {armL('Готовность учитывает носимое')}
+              {readinessWearable.sleepHours != null ? armL(`: сон ${readinessWearable.sleepHours} ч`) : ''}
               {readinessWearable.morningHRV != null
-                ? `${readinessWearable.sleepHours != null ? ' · ' : ': '}HRV ${readinessWearable.morningHRV} мс`
+                ? armL(`${readinessWearable.sleepHours != null ? ' · ' : ': '}HRV ${readinessWearable.morningHRV} мс`)
                 : ''}
             </div>
           )}
@@ -3899,9 +3952,9 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
               >
                 <AdBanner tone={tone}>
                   <div>
-                    <b>{a.title}</b>
+                    <b>{armL(a.title)}</b>
                   </div>
-                  <div className="ad-muted">{a.detail}</div>
+                  <div className="ad-muted">{armL(a.detail)}</div>
                   {target ? (
                     <AdBtn
                       variant={a.severity === 'stop' ? 'danger' : 'dark'}
@@ -3909,10 +3962,10 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
                       data-target-tab={target}
                       onClick={() => setTab(target)}
                     >
-                      {a.actionLabel}
+                      {armL(a.actionLabel)}
                     </AdBtn>
                   ) : (
-                    <div className="ad-tip">{a.actionLabel}</div>
+                    <div className="ad-tip">{armL(a.actionLabel)}</div>
                   )}
                 </AdBanner>
               </div>
@@ -3924,39 +3977,39 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       {/* 1d — рекомендации ARM: приоритетная сводка из сигналов хаба (wave 9) */}
       <AdCard>
         <AdSec
-          title="📋 Рекомендации ARM"
+          title={armL('📋 Рекомендации ARM')}
           hook="recommendations"
           collapsible
           defaultOpen={false}
           summary={
             recommendations.items.length > 0
-              ? `${ruCount(recommendations.items.length, ['пункт', 'пункта', 'пунктов'])}${
+              ? `${armCount(recommendations.items.length, ['пункт', 'пункта', 'пунктов'], /(пунктов|пункта|пункт)/)}${
                   recommendations.items[0]?.severity === 'stop'
-                    ? ' · есть стоп'
+                    ? armL(' · есть стоп')
                     : recommendations.items[0]?.severity === 'warn'
-                      ? ' · есть предупреждения'
+                      ? armL(' · есть предупреждения')
                       : ''
                 }`
-              : 'нет пунктов'
+              : armL('нет пунктов')
           }
         >
           {recommendations.items.length === 0 ? (
             <div className="ad-muted" data-arm="rec-empty">
-              Пока нет рекомендаций: сигналов недостаточно — заполните дневник и замеры.
+              {armL('Пока нет рекомендаций: сигналов недостаточно — заполните дневник и замеры.')}
             </div>
           ) : (
             <>
               {recommendations.summary.length > 0 && (
                 <div className="ad-muted" data-arm="rec-summary">
                   {recommendations.summary.map((line, idx) => (
-                    <div key={idx}>{line}</div>
+                    <div key={idx}>{armRecSummaryLine(line)}</div>
                   ))}
                 </div>
               )}
               {recommendations.sections.map((sec) => (
                 <div key={sec.id} data-arm="rec-section" data-section={sec.id} style={{ marginTop: 8 }}>
                   <div className="ad-sec-t" style={{ fontSize: 11 }}>
-                    {sec.title}
+                    {armL(sec.title)}
                   </div>
                   {sec.items.map((item) => {
                     const tone = item.severity === 'stop' ? 'bad' : item.severity === 'warn' ? 'warn' : 'info';
@@ -3971,9 +4024,9 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
                         style={{ marginTop: 6 }}
                       >
                         <AdBanner tone={tone}>
-                          <div>{item.text}</div>
+                          <div>{armL(item.text)}</div>
                           <div className="ad-muted" data-arm="rec-source">
-                            источник: {REC_SOURCE_RU[item.source] || item.source}
+                            {armL('источник:')} {armL(REC_SOURCE_RU[item.source] || item.source)}
                           </div>
                         </AdBanner>
                       </div>
@@ -3989,52 +4042,54 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       {/* 1e — носимые (HRV/сон): health-данные, только при явном согласии ARM (wave 10) */}
       <AdCard>
         <AdSec
-          title="⌚ Носимые (HRV/сон)"
+          title={armL('⌚ Носимые (HRV/сон)')}
           hook="wearable"
           collapsible
           defaultOpen={false}
           summary={
             !(consent && armConsentGranted())
-              ? 'нужно согласие'
+              ? armL('нужно согласие')
               : !armWearableInfo.available
-                ? 'нет данных'
+                ? armL('нет данных')
                 : armWearableInfo.freshness === 'stale'
-                  ? 'устарели'
+                  ? armL('устарели')
                   : armWearableInfo.factor != null
-                    ? `фактор ${armWearableInfo.factor.toFixed(2)}`
-                    : 'есть данные'
+                    ? armL(`фактор ${armWearableInfo.factor.toFixed(2)}`)
+                    : armL('есть данные')
           }
         >
           {!(consent && armConsentGranted()) ? (
             <div className="ad-muted" data-arm="wearable-consent">
-              Нужно согласие на локальное хранение замеров: данные носимого (HRV/сон) — health-данные и без согласия не
-              читаются.
+              {armL(
+                'Нужно согласие на локальное хранение замеров: данные носимого (HRV/сон) — health-данные и без согласия не читаются.',
+              )}
             </div>
           ) : (
             <>
               {!armWearableInfo.available ? (
                 <div className="ad-muted" data-arm="wearable-empty">
-                  Нет данных носимого — импорт из Health Connect/Apple Health/Garmin в профиле (Huawei Health — через
-                  Health Connect; CSV/JSON с выбором источника «Huawei Health» — в блоке синхронизации BB)
+                  {armL(
+                    'Нет данных носимого — импорт из Health Connect/Apple Health/Garmin в профиле (Huawei Health — через Health Connect; CSV/JSON с выбором источника «Huawei Health» — в блоке синхронизации BB)',
+                  )}
                 </div>
               ) : (
                 <>
                   <div data-arm="wearable-lines" data-freshness={armWearableInfo.freshness}>
                     {armWearableInfo.lines.map((line, idx) => (
                       <div key={idx} className={idx === 0 ? undefined : 'ad-muted'}>
-                        {line}
+                        {armL(line)}
                       </div>
                     ))}
                   </div>
                   {armWearableInfo.freshness === 'stale' && (
                     <div style={{ marginTop: 8 }}>
                       <AdBanner tone="warn" hook="wearable-stale">
-                        <div>{ARM_WEARABLE_STALE_NOTE}</div>
+                        <div>{armL(ARM_WEARABLE_STALE_NOTE)}</div>
                       </AdBanner>
                     </div>
                   )}
                   <div className="ad-muted" data-arm="wearable-note" style={{ marginTop: 6 }}>
-                    {armWearableInfo.note}
+                    {armL(armWearableInfo.note)}
                   </div>
                 </>
               )}
@@ -4043,13 +4098,13 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
                 style={{ marginTop: 10, paddingTop: 8, borderTop: '1px dashed var(--ad-edge2)' }}
               >
                 <div className="ad-sec-t" style={{ fontSize: 11 }}>
-                  📥 Импорт
+                  {armL('📥 Импорт')}
                 </div>
-                <AdField label="CSV или JSON носимого (date,hrv,rhr,sleep,steps)">
+                <AdField label={armL('CSV или JSON носимого (date,hrv,rhr,sleep,steps)')}>
                   <textarea
                     className="ad-mono"
                     data-arm="wearable-import-text"
-                    aria-label="Импорт данных носимого (CSV или JSON)"
+                    aria-label={armL('Импорт данных носимого (CSV или JSON)')}
                     rows={3}
                     value={wearableImportText}
                     onChange={(e) => setWearableImportText(e.target.value)}
@@ -4058,7 +4113,7 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
                 </AdField>
                 <div style={{ marginTop: 6 }}>
                   <AdBtn data-arm="wearable-import-btn" onClick={importArmWearableText}>
-                    ⌚ Импортировать носимые
+                    {armL('⌚ Импортировать носимые')}
                   </AdBtn>
                 </div>
                 {wearableImportMsg && (
@@ -4069,8 +4124,9 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
                   </div>
                 )}
                 <div className="ad-muted" style={{ marginTop: 6, fontSize: 11, lineHeight: 1.4 }}>
-                  Данные носимого — общий локальный ключ ARM и ББ; импорт и показ в ARM — только при согласии ARM (ББ
-                  читает тот же ключ по своим правилам)
+                  {armL(
+                    'Данные носимого — общий локальный ключ ARM и ББ; импорт и показ в ARM — только при согласии ARM (ББ читает тот же ключ по своим правилам)',
+                  )}
                 </div>
               </div>
             </>
@@ -4081,26 +4137,28 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
       {/* 1f — болевой монитор 24/48ч: локальный ввод, правило Silbernagel/BB */}
       <AdCard>
         <AdSec
-          title="🩹 Болевой монитор 24/48ч"
+          title={armL('🩹 Болевой монитор 24/48ч')}
           hook="pain-monitor"
           collapsible
           defaultOpen={false}
           summary={
             painMonitor
               ? painMonitor.verdict === 'no_data'
-                ? 'нет данных'
-                : PAIN_VERDICT_RU[painMonitor.verdict] || painMonitor.verdict
+                ? armL('нет данных')
+                : armL(PAIN_VERDICT_RU[painMonitor.verdict] || painMonitor.verdict)
               : '—'
           }
         >
           <div className="ad-muted" style={{ marginBottom: 8 }}>
-            Боль до / во время / на следующее утро (0–10). Практика/эвристика, не диагноз; при острой боли — к врачу.
+            {armL(
+              'Боль до / во время / на следующее утро (0–10). Практика/эвристика, не диагноз; при острой боли — к врачу.',
+            )}
           </div>
           <AdGrid cols="3">
-            <AdField label="Боль до тренировки, 0–10">
+            <AdField label={armL('Боль до тренировки, 0–10')}>
               <input
                 data-arm="pain-monitor-before"
-                aria-label="Боль до тренировки, 0–10"
+                aria-label={armL('Боль до тренировки, 0–10')}
                 inputMode="numeric"
                 min={0}
                 max={10}
@@ -4109,10 +4167,10 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
                 placeholder="—"
               />
             </AdField>
-            <AdField label="Боль во время, 0–10">
+            <AdField label={armL('Боль во время, 0–10')}>
               <input
                 data-arm="pain-monitor-during"
-                aria-label="Боль во время, 0–10"
+                aria-label={armL('Боль во время, 0–10')}
                 inputMode="numeric"
                 min={0}
                 max={10}
@@ -4121,10 +4179,10 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
                 placeholder="—"
               />
             </AdField>
-            <AdField label="Боль на следующее утро, 0–10">
+            <AdField label={armL('Боль на следующее утро, 0–10')}>
               <input
                 data-arm="pain-monitor-morning"
-                aria-label="Боль на следующее утро, 0–10"
+                aria-label={armL('Боль на следующее утро, 0–10')}
                 inputMode="numeric"
                 min={0}
                 max={10}
@@ -4135,20 +4193,20 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
             </AdField>
           </AdGrid>
           <div className="ad-row" style={{ marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <div className="ad-chips" role="group" aria-label="День замера">
+            <div className="ad-chips" role="group" aria-label={armL('День замера')}>
               <AdChip
                 active={pmDay === 'training'}
                 data-arm="pain-monitor-day-training"
                 onClick={() => setPmDay('training')}
               >
-                Тренировка
+                {armL('Тренировка')}
               </AdChip>
               <AdChip active={pmDay === 'rest'} data-arm="pain-monitor-day-rest" onClick={() => setPmDay('rest')}>
-                Отдых
+                {armL('Отдых')}
               </AdChip>
             </div>
-            <AdSwitch checked={pmNight} onChange={setPmNight} label="Ночная боль" />
-            <AdSwitch checked={pmSharp} onChange={setPmSharp} label="Резкая боль" />
+            <AdSwitch checked={pmNight} onChange={setPmNight} label={armL('Ночная боль')} />
+            <AdSwitch checked={pmSharp} onChange={setPmSharp} label={armL('Резкая боль')} />
           </div>
           {painMonitor ? (
             <div style={{ marginTop: 8 }}>
@@ -4166,37 +4224,41 @@ export const ArmDiagnosticsHub: React.FC<ArmDiagnosticsHubProps> = ({ initialTab
               >
                 <div data-verdict={painMonitor.verdict} data-should-train={painMonitor.shouldTrain ? 'true' : 'false'}>
                   <b>
-                    {painMonitor.verdict === 'ok'
-                      ? 'норма — можно'
-                      : painMonitor.verdict === 'caution'
-                        ? 'осторожно — удержать'
-                        : painMonitor.verdict === 'deload'
-                          ? 'разгрузка — снизить'
-                          : painMonitor.verdict === 'stop'
-                            ? 'стоп-нагрузка'
-                            : 'нет данных'}
+                    {armL(
+                      painMonitor.verdict === 'ok'
+                        ? 'норма — можно'
+                        : painMonitor.verdict === 'caution'
+                          ? 'осторожно — удержать'
+                          : painMonitor.verdict === 'deload'
+                            ? 'разгрузка — снизить'
+                            : painMonitor.verdict === 'stop'
+                              ? 'стоп-нагрузка'
+                              : 'нет данных',
+                    )}
                   </b>
                 </div>
                 <div className="ad-muted">
                   {painMonitor.verdict === 'no_data'
-                    ? 'Заполните поля — оценка по протоколу 24/48ч (практика/не диагноз)'
-                    : `Можно тренироваться: ${painMonitor.shouldTrain ? 'да' : 'нет'} · ${painMonitor.nextStep}`}
+                    ? armL('Заполните поля — оценка по протоколу 24/48ч (практика/не диагноз)')
+                    : painMonitor.shouldTrain
+                      ? armL(`Можно тренироваться: да · ${painMonitor.nextStep}`)
+                      : armL(`Можно тренироваться: нет · ${painMonitor.nextStep}`)}
                 </div>
                 <ul data-arm="pain-monitor-reasons" style={{ margin: '4px 0 0', paddingLeft: 18 }}>
                   {painMonitor.reasons.map((r, i) => (
                     <li key={i} className="ad-muted" style={{ fontSize: 11, lineHeight: 1.45 }}>
-                      {r}
+                      {armL(r)}
                     </li>
                   ))}
                 </ul>
                 <div className="ad-muted" style={{ marginTop: 4 }}>
-                  {armPainMonitorNote(painMonitor)}
+                  {armPainNoteText(painMonitor, lang)}
                 </div>
               </AdBanner>
             </div>
           ) : null}
           <div className="ad-tip" data-arm="pain-monitor-disclaimer" style={{ marginTop: 6 }}>
-            {ARM_PAIN_MONITOR_DISCLAIMER}
+            {armL(ARM_PAIN_MONITOR_DISCLAIMER)}
           </div>
         </AdSec>
       </AdCard>

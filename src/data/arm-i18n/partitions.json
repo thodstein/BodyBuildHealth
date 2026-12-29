@@ -44,7 +44,8 @@
     "ui-06": [
       "src/ui/screens/TrainingScreen_parts/BiomechanicsArmliftingPanel.tsx",
       "src/ui/screens/TrainingScreen_parts/BiomechanicsArmwrestlingPanel.tsx",
-      "src/ui/screens/TrainingScreen_parts/BiomechanicsArmAnatomy3D.tsx"
+      "src/ui/screens/TrainingScreen_parts/BiomechanicsArmAnatomy3D.tsx",
+      "src/ui/screens/TrainingScreen_parts/BiomechanicsArmPanelShared.tsx"
     ],
     "ui-07": [
       "src/ui/screens/TrainingScreen_parts/ArmWrestlingMatch3D.tsx",
@@ -53,7 +54,11 @@
       "src/ui/screens/TrainingScreen_parts/VideoHubLinkCard.tsx",
       "src/ui/screens/TrainingScreen_parts/arm-labels-ru.ts",
       "src/ui/screens/TrainingScreen_parts/arm-hub-shared.ts"
-    ]
+    ],
+    "ui-08": ["src/ui/screens/TrainingScreen_parts/arm-hub-tabs1.tsx"],
+    "ui-09": ["src/ui/screens/TrainingScreen_parts/arm-hub-panels.tsx"],
+    "ui-10": ["src/ui/screens/TrainingScreen_parts/ArmDiagnosticsHub.tsx"],
+    "ui-11": ["src/ui/screens/TrainingScreen_parts/ArmliftingDiagnosticsHub.tsx"]
   },
   "eng": {
     "eng-01": ["src/engines/arm/arm-rationale.engine.ts"],

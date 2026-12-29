@@ -6,6 +6,10 @@ import p3 from './ui-04';
 import p4 from './ui-05';
 import p5 from './ui-06';
 import p6 from './ui-07';
+import pUi8 from './ui-08';
+import pUi9 from './ui-09';
+import pUi10 from './ui-10';
+import pUi11 from './ui-11';
 import p7 from './eng-01';
 import p8 from './eng-02';
 import p9 from './eng-03';
@@ -40,6 +44,10 @@ const ARM_ES: Record<string, string> = {
   ...p4,
   ...p5,
   ...p6,
+  ...pUi8,
+  ...pUi9,
+  ...pUi10,
+  ...pUi11,
   ...pCatalog,
 };
 

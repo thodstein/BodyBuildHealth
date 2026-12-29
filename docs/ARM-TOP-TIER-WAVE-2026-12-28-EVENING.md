@@ -162,11 +162,10 @@
 
 ## 7. Остаток / риски (честно)
 
-- **4 ARM-файла не локализованы в этой волне:** `ArmDiagnosticsHub.tsx`, `ArmliftingDiagnosticsHub.tsx`,
-  `arm-hub-panels.tsx`, `arm-hub-tabs1.tsx` — в рабочем дереве есть незакоммиченные правки другой
-  сессии (Diagnostic Studio); мы их не трогали и не стейджили. Локализацию этих файлов (EN/ES) нужно
-  применить после коммита их WIP — словарные ключи для движковых строк уже в `eng-*`, UI-строки
-  добавляются в `ui-*` по тому же рецепту (`useArmLang/armPick/armL`, dict-check).
+- **4 ARM-файла не были локализованы в этой волне — ЗАКРЫТО 29.12.2026 (день):** `ArmDiagnosticsHub.tsx`,
+  `ArmliftingDiagnosticsHub.tsx`, `arm-hub-panels.tsx`, `arm-hub-tabs1.tsx` (в волне 28.12 в дереве лежали
+  незакоммиченные правки другой сессии — Diagnostic Studio). Локализация EN/ES применена после коммита
+  `47552960b`: партиции `ui-08…ui-11`, `armL`/`useArmLang`, см. §10 и `docs/ARM-I18N-WAVE-2026-12-29.md`.
 - **Вне ARM-модуля** язык приложения остаётся RU/EN (`Locale` не расширялся) — ES действует на
   ARM-экраны; не-ARM экраны в режиме ES показывают RU (глобальный `pick` не менялся).
 - **Словари:** при совпадении ключей в разных партициях побеждает партиция, раскладываемая позже
@@ -299,3 +298,30 @@
   allowlist program_id в SQL только regex (произвольные slug'и теоретически возможны); IK в
   `arm-match-athlete.ts` создаёт временные векторы на вызов (GC-шум); FPS/RAM на Android не измерялись;
   суточное окно 100 и потолок 500/программа live не гонялись.
+
+## 10. Волна 29.12.2026 (день): локализация 4 ARM-файлов (EN/ES)
+
+Закрытие первого пункта §7 (4 файла не были локализованы в волне 28.12 из-за чужого WIP «Студии
+диагностики», закоммиченного в `47552960b`). Подробности — `docs/ARM-I18N-WAVE-2026-12-29.md`.
+
+- **Партиции словарей:** `ui-08` (`arm-hub-tabs1.tsx`, 149 записей), `ui-09` (`arm-hub-panels.tsx`, 144),
+  `ui-10` (`ArmDiagnosticsHub.tsx`, 128), `ui-11` (`ArmliftingDiagnosticsHub.tsx`, 345) в
+  `src/data/arm-i18n/partitions.json`; новые `en/es/ui-08…ui-11.ts`, подключены в `en/index.ts`/`es/index.ts`
+  (после `ui-07`, перед `catalog`). Уникальных ключей: **EN 11 505 / ES 11 676** (+639 на язык).
+- **Файлы:** все 4 — `armL` на отображаемые строки/пропсы/aria-label, `useArmLang()` в компонентах;
+  композитные строки движков переводятся по частям (`armliftCorrectionTitle`, `armliftCorrectionSource`,
+  `armliftSpecFocusLocalized`, `armDiagNextActionsSummaryI18n` в `arm-diag-next-actions.engine.ts`,
+  `armRecSummaryLine`, `armPainNoteText`); подписи табов `TAB_DEFS` и префикс WAF-класса `М-/Ж-` → `M-/F-`;
+  RU-вывод байт-в-байт.
+- **`BiomechanicsArmPanelShared.tsx` (`ArmPanelHeader`):** aria-label переведён на ARM-язык
+  (`armLocalize(lang, …)`), файл добавлен в `ui-06`; вкладка «Армрестлинг» биомеханики закреплена
+  тестом `biomechanics-armwrestling-en.test.tsx` (EN/ES — 0 кириллицы, live-смена RU → EN).
+- **Проверки:** `arm-i18n-parity` — 4 passed; целевые сьюты — 10 файлов / 148 тестов passed;
+  `npm run type-check` — exit 0; Prettier — clean; `verify:apk-design`/`verify:biomechanics` — OK;
+  EN/ES DOM-сканы (временный vitest, удалён): `ArmliftingDiagnosticsHub` — все 4 вкладки 0 кириллицы;
+  `ArmDiagnosticsHub` — 4/6 вкладок 0.
+- **Остаток (вне волны):** вкладка «Давление» (`arm-hub-tabs2.tsx:825` — `mvVector.note` без `armL`,
+  8 RU-слов в EN/ES); вкладка «Сухожилие/Восстановление» — RU-only `OrthoScreenCard.tsx` (23 RU-слова);
+  `ArmMuscles3D.tsx`, `diagnostic-studio-adapter-arm*.ts`, `arm-biomechanics-armlift.ts` (EN через
+  `biomechanics-armlifting-en.ts`) в партиции не входили; Chrome/Playwright QA, build и APK в этой
+  волне не запускались (машина занята параллельными сессиями).

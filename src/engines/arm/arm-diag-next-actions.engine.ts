@@ -524,3 +524,26 @@ export function armDiagNextActionsSummary(actions: ArmDiagNextAction[] | null | 
     .sort(compareActions)
     .map((a, i) => `${i + 1}. [${NEXT_ACTION_SEVERITY_RU[a.severity] || a.severity}] ${a.title} — ${a.actionLabel}`);
 }
+
+/**
+ * То же, что armDiagNextActionsSummary, но каждая русская строка переводится переданным
+ * словарём (EN/ES-слой ARM): токен severity, заголовок и подпись действия.
+ * При RU-словаре (тождественная функция) вывод байт-в-байт совпадает с armDiagNextActionsSummary.
+ */
+export function armDiagNextActionsSummaryI18n(
+  actions: ArmDiagNextAction[] | null | undefined,
+  tr: (ru: string) => string,
+): string[] {
+  const list = Array.isArray(actions)
+    ? actions.filter(
+        (a): a is ArmDiagNextAction => !!a && typeof a === 'object' && typeof (a as any).title === 'string',
+      )
+    : [];
+  if (list.length === 0) return [tr('Действий по диагностике нет — явных приоритетов не найдено.')];
+  return [...list]
+    .sort(compareActions)
+    .map(
+      (a, i) =>
+        `${i + 1}. [${tr(NEXT_ACTION_SEVERITY_RU[a.severity] || a.severity)}] ${tr(a.title)} — ${tr(a.actionLabel)}`,
+    );
+}

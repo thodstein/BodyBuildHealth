@@ -612,6 +612,7 @@ const DICT: Record<string, string> = {
   ок: 'ok',
   проблема: 'problem',
   'Выбрано в 3D': 'Picked in 3D',
+  'Особенности раздела': 'Section features',
 };
 
 export default DICT;

@@ -19,6 +19,7 @@ import { scoreLabel } from '../../../engines/arm/arm-scoring.engine';
 import { simulateArmInjection } from '../../../engines/arm/arm-simulator.engine';
 import { armConsentGranted } from '../../../engines/arm/arm-consent';
 import { AdSec, AdGrid, AdField, AdChip, AdBtn, AdBanner } from './arm-design-system';
+import { armL, useArmLang } from '../../../data/arm-i18n';
 
 /* Blackline Lab: герой хаба — компактная лабораторная шапка (.dl-hero),
  * палитра/радиусы/токены — arm-diag-lab.css (scoped под .diag-studio .ds-workspace).
@@ -49,6 +50,7 @@ const TECHNIQUE_OPTS = [
 ];
 
 export function HubHead({ H }: { H: any }) {
+  useArmLang();
   const { state, report, scoring, showScoring, weightClassAuto, benchRes, forceVecPro, toast, hasWeak } = H;
   const teen = state.ageBand === 'teen';
   const pressBeginner = state.level === 'beginner' && state.technique === 'press';
@@ -59,32 +61,33 @@ export function HubHead({ H }: { H: any }) {
           🤝
         </div>
         <div className="dl-hero-copy">
-          <div className="dl-eyebrow">АРМ · ДИАГНОСТИКА</div>
-          <h2 className="dl-title">Арм-диагностика — хаб движения PRO</h2>
+          <div className="dl-eyebrow">{armL('АРМ · ДИАГНОСТИКА')}</div>
+          <h2 className="dl-title">{armL('Арм-диагностика — хаб движения PRO')}</h2>
           <p className="dl-desc">
-            6 вкладок: хват · сила · кисть/ротация · давление · сухожилия и восстановление · коррекция — замеры, VBT,
-            F/t (F100/F500), бенчмарки, утомление и сухожильный ACWR
+            {armL(
+              '6 вкладок: хват · сила · кисть/ротация · давление · сухожилия и восстановление · коррекция — замеры, VBT, F/t (F100/F500), бенчмарки, утомление и сухожильный ACWR',
+            )}
           </p>
         </div>
         <div className="dl-hero-side arm-hero-side">
           <div className="arm-hero-stat">
             {hasWeak ? (
               <>
-                <span className="dl-score-sub">БАЛАНС</span>
+                <span className="dl-score-sub">{armL('БАЛАНС')}</span>
                 <b className="arm-hero-stat-v">
                   {state.weakPoints.length
-                    ? state.weakPoints.map((wp: string) => wpLabelShort(wp)).join(', ')
-                    : report.weakMuscles.map((m: string) => muscleRu(m)).join(', ')}
+                    ? state.weakPoints.map((wp: string) => armL(wpLabelShort(wp))).join(', ')
+                    : report.weakMuscles.map((m: string) => armL(muscleRu(m))).join(', ')}
                 </b>
                 <span className="arm-hero-stat-sub">
-                  {ruAdjCount((report as any).weakPoints?.length || 0, RU_ADJ_DEAD, RU_POINTS)} ·{' '}
-                  {ruCount(report.findings.length, RU_FACTS)}
+                  {armDeadPointsCount((report as any).weakPoints?.length || 0)} ·{' '}
+                  {armFactsCount(report.findings.length)}
                 </span>
               </>
             ) : (
               <>
-                <b className="arm-hero-stat-v">БАЛАНС</b>
-                <span className="arm-hero-stat-sub">слабые зоны не выявлены</span>
+                <b className="arm-hero-stat-v">{armL('БАЛАНС')}</b>
+                <span className="arm-hero-stat-sub">{armL('слабые зоны не выявлены')}</span>
               </>
             )}
           </div>
@@ -102,7 +105,13 @@ export function HubHead({ H }: { H: any }) {
               return (
                 <div className="dl-score" data-arm="hub-score">
                   <span className="ad-score-ring" data-level={scoring.level} aria-hidden>
-                    <svg width="68" height="68" viewBox="0 0 40 40" role="img" aria-label={`Скор ${scoring.score}`}>
+                    <svg
+                      width="68"
+                      height="68"
+                      viewBox="0 0 40 40"
+                      role="img"
+                      aria-label={armL(`Скор ${scoring.score}`)}
+                    >
                       <circle cx="20" cy="20" r="15" fill="none" stroke="var(--ad-edge2)" strokeWidth="5" />
                       <circle
                         cx="20"
@@ -121,9 +130,9 @@ export function HubHead({ H }: { H: any }) {
                     </svg>
                   </span>
                   <span className="dl-score-sub">
-                    {scoreLabel(scoring.score)} · v{Math.round(scoring.verification * 100)}%
+                    {armL(scoreLabel(scoring.score))} · v{Math.round(scoring.verification * 100)}%
                   </span>
-                  {scoring.floors.length > 0 && <div className="ad-tip">{scoring.floors[0]}</div>}
+                  {scoring.floors.length > 0 && <div className="ad-tip">{armL(scoring.floors[0])}</div>}
                 </div>
               );
             })()}
@@ -131,29 +140,37 @@ export function HubHead({ H }: { H: any }) {
       </div>
       <div className="dl-chips" data-arm="hub-tags">
         <span className="ad-tag">
-          Стол {(report.tableRatio * 100).toFixed(0)}% (3/2/1) · Сухожилия {report.tendonLoad ?? '—'}/
-          {report.tendonLimit ?? '—'} · WAF {weightClassAuto}кг
+          {armL('Стол')} {(report.tableRatio * 100).toFixed(0)}
+          {armL('% (3/2/1) · Сухожилия')} {report.tendonLoad ?? '—'}/{report.tendonLimit ?? '—'} · WAF {weightClassAuto}
+          {armL('кг')}
         </span>
         <span className="ad-tag">
-          {benchLevelRu(benchRes.level)} · {Math.round(benchRes.avgScore * 10) / 10} (сила{' '}
+          {armL(benchLevelRu(benchRes.level))} · {Math.round(benchRes.avgScore * 10) / 10} {armL('(сила')}{' '}
           {forceVecPro.scoreReliable ? forceVecPro.totalScore : '—'})
         </span>
-        {report.asymmetryPct != null && <span className="ad-tag">Асимметрия {report.asymmetryPct}%</span>}
+        {report.asymmetryPct != null && (
+          <span className="ad-tag">
+            {armL('Асимметрия')} {report.asymmetryPct}%
+          </span>
+        )}
       </div>
       <HubControls H={H} />
       {teen && (
         <AdBanner tone="bad">
-          <b>⚠ 14–15 лет: зона отрыва медиального надмыщелка</b>
+          <b>{armL('⚠ 14–15 лет: зона отрыва медиального надмыщелка')}</b>
           <div>
-            Резкая тяга сгибателей-пронаторов отрывает апофиз роста — боковое давление, спарринги и максимумы запрещены,
-            только техника/ОФП + врач. Это скрининг, не диагноз.
+            {armL(
+              'Резкая тяга сгибателей-пронаторов отрывает апофиз роста — боковое давление, спарринги и максимумы запрещены, только техника/ОФП + врач. Это скрининг, не диагноз.',
+            )}
           </div>
         </AdBanner>
       )}
       {pressBeginner && (
         <AdBanner tone="warn">
-          <b>⚠ Новичкам пресс опасен</b>
-          <div>Тендоны локтя рвутся от пресса из невыгодной позиции — только из нейтрали, начни с хука/топролла.</div>
+          <b>{armL('⚠ Новичкам пресс опасен')}</b>
+          <div>
+            {armL('Тендоны локтя рвутся от пресса из невыгодной позиции — только из нейтрали, начни с хука/топролла.')}
+          </div>
         </AdBanner>
       )}
       <details className="arm-usage">
@@ -161,15 +178,17 @@ export function HubHead({ H }: { H: any }) {
           <span className="arm-usage-chev" aria-hidden>
             ▸
           </span>
-          <span className="arm-usage-title">ℹ️ Как пользоваться</span>
-          <span className="arm-usage-meta">4 шага до плана</span>
+          <span className="arm-usage-title">{armL('ℹ️ Как пользоваться')}</span>
+          <span className="arm-usage-meta">{armL('4 шага до плана')}</span>
         </summary>
         <div className="dl-callout arm-usage-body">
           <div>
-            <b>1 Тело</b> — вес, хват (RT/Axle/Pinch), VBT · <b>2 Точки</b> — 1–3 мёртвые точки из 12 (подсветка ● = для
-            твоей техники) · <b>3 Тесты</b> — 4 теста F/t + левая/правая + стол/шкала · <b>4 План</b> — причины → топ-3
-            → «💉 Вставить» или «→ Применить в Арм-конструктор» внизу. Углы и замеры вводятся вручную; разбор видео по
-            позе даёт диапазон углов, но не подсказывает точки.
+            <b>{armL('1 Тело')}</b> {armL('— вес, хват (RT/Axle/Pinch), VBT ·')} <b>{armL('2 Точки')}</b>{' '}
+            {armL('— 1–3 мёртвые точки из 12 (подсветка ● = для твоей техники) ·')} <b>{armL('3 Тесты')}</b>{' '}
+            {armL('— 4 теста F/t + левая/правая + стол/шкала ·')} <b>{armL('4 План')}</b>{' '}
+            {armL(
+              '— причины → топ-3 → «💉 Вставить» или «→ Применить в Арм-конструктор» внизу. Углы и замеры вводятся вручную; разбор видео по позе даёт диапазон углов, но не подсказывает точки.',
+            )}
           </div>
         </div>
       </details>
@@ -182,20 +201,18 @@ export function HubHead({ H }: { H: any }) {
  *  перекрёстные входы не размазываны по табам), свёрнут по умолчанию,
  *  саммари всегда показывает текущие значения. */
 export function HubControls({ H }: { H: any }) {
+  useArmLang();
   const { state, setState, weightClassAuto } = H;
-  const levelLabel = LEVEL_OPTS.find((o) => o.id === state.level)?.label || state.level;
-  const techLabel = TECHNIQUE_OPTS.find((o) => o.id === state.technique)?.label || state.technique;
+  const levelLabel = armL(LEVEL_OPTS.find((o) => o.id === state.level)?.label || state.level);
+  const techLabel = armL(TECHNIQUE_OPTS.find((o) => o.id === state.technique)?.label || state.technique);
+  const sexLetter = state.sex === 'female' ? armL('Ж') : armL('М');
+  const teenSuffix = state.ageBand === 'teen' ? ' · 14–15' : '';
+  const summaryText = armL(`${levelLabel} · ${techLabel} · ${state.bwKg || '—'} кг · ${sexLetter}${teenSuffix}`);
   return (
-    <AdSec
-      title="🧭 Параметры атлета"
-      hook="hub-params"
-      collapsible
-      defaultOpen={false}
-      summary={`${levelLabel} · ${techLabel} · ${state.bwKg || '—'} кг · ${state.sex === 'female' ? 'Ж' : 'М'}${state.ageBand === 'teen' ? ' · 14–15' : ''}`}
-    >
+    <AdSec title={armL('🧭 Параметры атлета')} hook="hub-params" collapsible defaultOpen={false} summary={summaryText}>
       <div style={HUB_SECTION_GAP}>
         <div>
-          <div className="ad-fl">Уровень</div>
+          <div className="ad-fl">{armL('Уровень')}</div>
           <div className="ad-chips">
             {LEVEL_OPTS.map((o) => (
               <AdChip
@@ -203,13 +220,13 @@ export function HubControls({ H }: { H: any }) {
                 active={state.level === o.id}
                 onClick={() => setState((s: any) => ({ ...s, level: o.id }))}
               >
-                {o.label}
+                {armL(o.label)}
               </AdChip>
             ))}
           </div>
         </div>
         <div>
-          <div className="ad-fl">Техника</div>
+          <div className="ad-fl">{armL('Техника')}</div>
           <div className="ad-chips">
             {TECHNIQUE_OPTS.map((o) => (
               <AdChip
@@ -217,13 +234,13 @@ export function HubControls({ H }: { H: any }) {
                 active={state.technique === o.id}
                 onClick={() => setState((s: any) => ({ ...s, technique: o.id }))}
               >
-                {o.label}
+                {armL(o.label)}
               </AdChip>
             ))}
           </div>
         </div>
         <AdGrid cols="2">
-          <AdField label="Вес кг">
+          <AdField label={armL('Вес кг')}>
             <input
               inputMode="decimal"
               value={state.bwKg}
@@ -231,12 +248,12 @@ export function HubControls({ H }: { H: any }) {
               placeholder="80"
             />
           </AdField>
-          <AdField label="Класс WAF">
+          <AdField label={armL('Класс WAF')}>
             <input value={weightClassAuto} readOnly />
           </AdField>
         </AdGrid>
         <div>
-          <div className="ad-fl">Пол</div>
+          <div className="ad-fl">{armL('Пол')}</div>
           <div className="ad-chips">
             {[
               { id: 'male', label: 'Мужской' },
@@ -247,26 +264,26 @@ export function HubControls({ H }: { H: any }) {
                 active={state.sex === o.id}
                 onClick={() => setState((s: any) => ({ ...s, sex: o.id }))}
               >
-                {o.label}
+                {armL(o.label)}
               </AdChip>
             ))}
           </div>
         </div>
         <div>
-          <div className="ad-fl">Возраст</div>
+          <div className="ad-fl">{armL('Возраст')}</div>
           <div className="ad-chips">
             <AdChip
               active={state.ageBand === 'adult'}
               onClick={() => setState((s: any) => ({ ...s, ageBand: s.ageBand === 'adult' ? '' : 'adult' }))}
             >
-              Взрослый 16+
+              {armL('Взрослый 16+')}
             </AdChip>
             <AdChip
               active={state.ageBand === 'teen'}
               tone="red"
               onClick={() => setState((s: any) => ({ ...s, ageBand: s.ageBand === 'teen' ? '' : 'teen' }))}
             >
-              Подросток 14–15
+              {armL('Подросток 14–15')}
             </AdChip>
           </div>
         </div>
@@ -286,6 +303,26 @@ function isNormalArmWeek(wk: any): boolean {
   return !Number.isFinite(scale) || scale <= 0 || scale >= 0.7;
 }
 
+/** «N мышц(ы)» с локализованным словом (RU — прежний ruCount байт-в-байт). */
+function armMusclesCount(n: number): string {
+  return ruCount(n, RU_MUSCLES).replace(/(мышца|мышцы|мышц)/, (w) => armL(w));
+}
+
+/** «N мёртвых точек» (RU — прежний ruAdjCount байт-в-байт). */
+function armDeadPointsCount(n: number): string {
+  return armL(ruAdjCount(n, RU_ADJ_DEAD, RU_POINTS));
+}
+
+/** «N фактов» (RU — прежний ruCount байт-в-байт). */
+function armFactsCount(n: number): string {
+  return armL(ruCount(n, RU_FACTS));
+}
+
+/** «N сет(а/ов)» с локализованным словом (RU — прежний ruCount байт-в-байт). */
+function armSetsCount(n: number): string {
+  return ruCount(n, RU_SETS).replace(/(сетов|сета|сет)/, (w) => armL(w));
+}
+
 /** Покрытие MEV по реальному плану: direct-сеты каждой мышцы в обычных неделях
  *  против её MEV. Дефицитом считается мышца, у которой в неделе есть работа
  *  (sets > 0), но direct-сетов меньше MEV — 1-в-1 с honest-строкой
@@ -293,9 +330,9 @@ function isNormalArmWeek(wk: any): boolean {
  *  худшую (минимальную) неделю. Без плана — честная пометка «макет». */
 function armBelowMevText(plan: any, level: string): string {
   const weeks: any[] = Array.isArray(plan?.weeks) ? plan.weeks : [];
-  if (!weeks.length) return 'Покрытие MEV: макет (реального плана нет)';
+  if (!weeks.length) return armL('Покрытие MEV: макет (реального плана нет)');
   const normal = weeks.filter(isNormalArmWeek);
-  if (!normal.length) return 'Покрытие MEV: нет обычных недель (делод/пик)';
+  if (!normal.length) return armL('Покрытие MEV: нет обычных недель (делод/пик)');
   try {
     const below: Record<string, { sets: number; mev: number }> = {};
     for (const wk of normal) {
@@ -310,30 +347,55 @@ function armBelowMevText(plan: any, level: string): string {
       }
     }
     const list = Object.entries(below);
-    if (!list.length) return 'Покрытие MEV: в норме';
+    if (!list.length) return armL('Покрытие MEV: в норме');
     const shown = list
       .slice(0, 5)
-      .map(([muscle, v]) => `${muscleRu(muscle)}:${Math.round(v.sets * 10) / 10}/${v.mev}`)
+      .map(([muscle, v]) => `${armL(muscleRu(muscle))}:${Math.round(v.sets * 10) / 10}/${v.mev}`)
       .join(', ');
-    return `Покрытие MEV: ${ruCount(list.length, RU_MUSCLES)} ниже MEV: ${shown}`;
+    return armL(`Покрытие MEV: ${armMusclesCount(list.length)} ниже MEV: ${shown}`);
   } catch {
-    return 'Покрытие MEV: нет данных по плану';
+    return armL('Покрытие MEV: нет данных по плану');
   }
 }
 
+/** Сводка аудита плана + дубли (словарь arm-i18n). */
+function armAuditText(armAudit: any): string {
+  const dupWord = armL('дубли:');
+  const dups = armAudit.duplicates.length
+    ? ` · ${dupWord} ${armAudit.duplicates
+        .slice(0, 3)
+        .map((id: string) => armL(armExerciseRu(id)))
+        .join(', ')}`
+    : '';
+  return armL(
+    `Аудит плана: покрытие ${armAudit.covered.length}/12 (${armAudit.coveragePct}%) · стол ${(armAudit.tableRatio * 100).toFixed(0)}% · статика ${armAudit.staticSets}/динамика ${armAudit.dynamicSets}${dups}`,
+  );
+}
+
+/** Строка спец-блока: summary + волна «Н1:вид …» (словарь arm-i18n). */
+function armSpecWaveText(armSpecP0: any): string {
+  const waveWord = armL('волна:');
+  const waves = armSpecP0.weeks
+    .slice(0, 4)
+    .map((w: any) => armL(`Н${w.week}`) + ':' + armL(specKindRu(w.kind)))
+    .join(' ');
+  return `${armL(armSpecP0.summary)} · ${waveWord} ${waves}`;
+}
+
 export function HubOutput({ H }: { H: any }) {
+  useArmLang();
   const { report, diag, state } = H;
   return (
     <>
-      <AdSec title="🔬 Диагностика — мёртвые точки (12) + сустав/сухожилие">
+      <AdSec title={armL('🔬 Диагностика — мёртвые точки (12) + сустав/сухожилие')}>
         <div className="ad-muted">
           {report.findings
             .slice(0, 3)
-            .map((f: any) => f.text)
+            .map((f: any) => armL(f.text))
             .join(' · ')}{' '}
-          {report.asymmetryPct != null ? `· Асим ${report.asymmetryPct}%` : ''}{' '}
+          {report.asymmetryPct != null ? armL(`· Асим ${report.asymmetryPct}%`) : ''}{' '}
           {(report as any).weakPoints?.length
-            ? `· точек ${(report as any).weakPoints.map((wp: string) => wpLabelShort(wp)).join(', ')}`
+            ? armL(`· точек ${(report as any).weakPoints.map((wp: string) => armL(wpLabelShort(wp))).join(', ')}`)
             : ''}
         </div>
         <div className="ad-muted" data-arm="below-mev">
@@ -355,21 +417,24 @@ export function HubOutput({ H }: { H: any }) {
                         : 'var(--ad-green)',
                 }}
               >
-                • {f.text} {f.level !== 'ok' ? '(' + findingLevelRu(f.level) + ')' : ''}
+                • {armL(f.text)} {f.level !== 'ok' ? '(' + armL(findingLevelRu(f.level)) + ')' : ''}
               </div>
             ))}
           </div>
         )}
         {(diag as any).biomechCards?.length ? (
           <div className="ad-muted">
-            Биомех-карточки ({(diag as any).biomechCards.length}:{' '}
-            {(diag as any).biomechCards.map((c: any) => wpLabelShort(c.weakPoint)).join(', ')}) — полностью во вкладке
-            «🤚 Кисть/Ротация» (углы + коррекции + VBT-пороги), здесь не дублируем.
+            {armL('Биомех-карточки (')}
+            {(diag as any).biomechCards.length}:{' '}
+            {(diag as any).biomechCards.map((c: any) => armL(wpLabelShort(c.weakPoint))).join(', ')}
+            {armL(') — полностью во вкладке «🤚 Кисть/Ротация» (углы + коррекции + VBT-пороги), здесь не дублируем.')}
           </div>
         ) : diag.priorities.length === 0 ? (
           <div className="ad-muted">
-            Слабые зоны не выявлены — баланс.{' '}
-            {H.dynamicReport && (H.dynamicReport as any).asymmetry ? `· ${(H.dynamicReport as any).tactic}` : ''}
+            {armL('Слабые зоны не выявлены — баланс.')}{' '}
+            {H.dynamicReport && (H.dynamicReport as any).asymmetry
+              ? `· ${armL(String((H.dynamicReport as any).tactic))}`
+              : ''}
           </div>
         ) : (
           <div className="ad-list">
@@ -377,17 +442,18 @@ export function HubOutput({ H }: { H: any }) {
               <div key={i} className="ad-sec ad-bio" data-valid="na">
                 <div className="ad-row">
                   <span>
-                    <b>{ARM_MUSCLE_RU[p.muscle as any] || p.muscle}</b>
+                    <b>{armL(ARM_MUSCLE_RU[p.muscle as any] || p.muscle)}</b>
                   </span>
                   <span className="ad-tag ad-angle">
                     MEV {getArmLandmarks(state.level, p.muscle).mev} · MAV {getArmLandmarks(state.level, p.muscle).mav}{' '}
                     · MRV {getArmLandmarks(state.level, p.muscle).mrv}
                   </span>
                 </div>
-                <div className="ad-muted">{p.reason}</div>
+                <div className="ad-muted">{armL(p.reason)}</div>
                 <div className="ad-tip">{p.exercises.join(' · ')}</div>
                 <div className="ad-muted">
-                  Сухожилия: {getArmLandmarks(state.level, p.muscle).mrv <= 9 ? 'низкий лимит (плечо)' : 'в норме'}
+                  {armL('Сухожилия:')}{' '}
+                  {getArmLandmarks(state.level, p.muscle).mrv <= 9 ? armL('низкий лимит (плечо)') : armL('в норме')}
                 </div>
               </div>
             ))}
@@ -395,26 +461,29 @@ export function HubOutput({ H }: { H: any }) {
         )}
         {(report as any).corrections?.length ? (
           <AdBanner tone="ok">
-            <b>Инъекция в план (предпросмотр):</b>{' '}
+            <b>{armL('Инъекция в план (предпросмотр):')}</b>{' '}
             {(report as any).corrections
-              .map(
-                (c: any) =>
-                  `${wpLabelShort(c.weakPoint)}→${armExerciseRu(c.exercises[0])} @${Math.round(c.intensityPct * 100)}% в ${c.dayTags[0]}`,
+              .map((c: any) =>
+                armL(
+                  `${armL(wpLabelShort(c.weakPoint))}→${armL(armExerciseRu(c.exercises[0]))} @${Math.round(c.intensityPct * 100)}% в ${c.dayTags[0]}`,
+                ),
               )
               .join(' · ')}
             <div>
-              Дней инъекции: {Array.from(new Set((report as any).corrections.map((c: any) => c.dayTags[0]))).join(', ')}{' '}
-              · не больше 8 коррекций в день, бюджет скоринга{' '}
+              {armL('Дней инъекции:')}{' '}
+              {Array.from(new Set((report as any).corrections.map((c: any) => c.dayTags[0]))).join(', ')}{' '}
+              {armL('· не больше 8 коррекций в день, бюджет скоринга')}{' '}
               {(report as any).scoring ? (report as any).scoring.score : '—'}
             </div>
           </AdBanner>
         ) : null}
         {H.dynamicReport && (H.dynamicReport as any).metrics && (
           <AdBanner tone="warn">
-            <b>Динамика F/t:</b> средняя F/t {(H.dynamicReport as any).avgFt ?? '—'} кг/с · сумма{' '}
-            {(H.dynamicReport as any).totalF ?? '—'} кг · тактика {(H.dynamicReport as any).tactic} ·{' '}
+            <b>{armL('Динамика F/t:')}</b> {armL('средняя F/t')} {(H.dynamicReport as any).avgFt ?? '—'}{' '}
+            {armL('кг/с · сумма')} {(H.dynamicReport as any).totalF ?? '—'} {armL('кг · тактика')}{' '}
+            {armL(String((H.dynamicReport as any).tactic))} ·{' '}
             {Object.entries((H.dynamicReport as any).metrics)
-              .map(([k, v]: any) => (v ? `${fTestRu(k)}:${v.ftIndex}` : ''))
+              .map(([k, v]: any) => (v ? `${armL(fTestRu(k))}:${v.ftIndex}` : ''))
               .filter(Boolean)
               .join(' · ') || ''}
           </AdBanner>
@@ -433,6 +502,7 @@ const RED_FLAGS: Array<{ id: string; label: string }> = [
 ];
 
 export function HubP0Panel({ H }: { H: any }) {
+  useArmLang();
   const {
     state,
     armAudit,
@@ -480,51 +550,48 @@ export function HubP0Panel({ H }: { H: any }) {
   return (
     <>
       <AdSec
-        title="🚨 Red-flags — скрининг перед тестами"
+        title={armL('🚨 Red-flags — скрининг перед тестами')}
         collapsible
         defaultOpen={false}
-        summary={redFlags.length ? `🔴 ${redFlags.length}` : 'проверь себя'}
+        summary={redFlags.length ? `🔴 ${redFlags.length}` : armL('проверь себя')}
       >
         <div className="ad-chips" data-arm="red-flags">
           {RED_FLAGS.map((f) => (
             <AdChip key={f.id} active={redFlags.includes(f.id)} tone="red" onClick={() => toggleRed(f.id)}>
-              {f.label}
+              {armL(f.label)}
             </AdChip>
           ))}
         </div>
         {redFlagsError && (
           <div className="ad-tip" data-arm="redflags-save-error" role="status">
-            ⚠ Не сохранено: включите согласие на хранение замеров или хранилище недоступно
+            {armL('⚠ Не сохранено: включите согласие на хранение замеров или хранилище недоступно')}
           </div>
         )}
         {redFlags.length > 0 ? (
           <AdBanner tone="bad">
-            <b>🔴 Стоп: {redFlags.map((id) => RED_FLAGS.find((f) => f.id === id)?.label).join(', ')}</b>
+            <b>
+              {armL('🔴 Стоп:')}{' '}
+              {redFlags.map((id) => armL(RED_FLAGS.find((f) => f.id === id)?.label || '')).join(', ')}
+            </b>
             <div>
-              Сначала врач + return-to-pull (вкладка «Сухожилие/Восстановление»), тесты — после. Это скрининг, не
-              диагноз.
+              {armL(
+                'Сначала врач + return-to-pull (вкладка «Сухожилие/Восстановление»), тесты — после. Это скрининг, не диагноз.',
+              )}
             </div>
             <AdBtn variant="danger" onClick={() => setTab('recovery')}>
-              → К return-to-pull
+              {armL('→ К return-to-pull')}
             </AdBtn>
           </AdBanner>
         ) : (
-          <div className="ad-muted">Ничего из списка? Можно тестироваться. Скрининг, не диагноз.</div>
+          <div className="ad-muted">{armL('Ничего из списка? Можно тестироваться. Скрининг, не диагноз.')}</div>
         )}
       </AdSec>
-      <AdSec title="🧬 P0 PRO — план → причины → топ-3 → спец-блок → инъекция">
+      <AdSec title={armL('🧬 P0 PRO — план → причины → топ-3 → спец-блок → инъекция')}>
         <div className="ad-muted">
           {armAudit
-            ? `Аудит плана: покрытие ${armAudit.covered.length}/12 (${armAudit.coveragePct}%) · стол ${(armAudit.tableRatio * 100).toFixed(0)}% · статика ${armAudit.staticSets}/динамика ${armAudit.dynamicSets}${
-                armAudit.duplicates.length
-                  ? ` · дубли: ${armAudit.duplicates
-                      .slice(0, 3)
-                      .map((id: string) => armExerciseRu(id))
-                      .join(', ')}`
-                  : ''
-              }`
-            : 'Нет плана арм — собери в Арм-конструкторе; причины и топ-3 работают и без плана'}
-          {armWorst ? ` · 🎯 худшая из выбранных: ${wpLabelShort(armWorst)}` : ''}
+            ? armAuditText(armAudit)
+            : armL('Нет плана арм — собери в Арм-конструкторе; причины и топ-3 работают и без плана')}
+          {armWorst ? armL(` · 🎯 худшая из выбранных: ${armL(wpLabelShort(armWorst))}`) : ''}
         </div>
         {armAudit && (
           <div data-arm="arm-coverage" style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6 }}>
@@ -532,15 +599,17 @@ export function HubP0Panel({ H }: { H: any }) {
               const sets = armAudit.byPoint[wp]?.sets ?? 0;
               const worst = armWorst === wp;
               const isSel = state.weakPoints.includes(wp);
-              const label = wpLabelShort(wp);
+              const label = armL(wpLabelShort(wp));
               return (
                 <button
                   key={wp}
                   type="button"
                   className="ad-chip"
                   aria-pressed={isSel}
-                  aria-label={`${label}: ${ruCount(sets, RU_SETS)}`}
-                  title={`${label} — ${ruCount(sets, RU_SETS)}${isSel ? ' · выбрана' : ''}`}
+                  aria-label={`${label}: ${armSetsCount(sets)}`}
+                  title={
+                    isSel ? armL(`${label} — ${armSetsCount(sets)} · выбрана`) : `${label} — ${armSetsCount(sets)}`
+                  }
                   onClick={() => toggleWeakPoint(wp)}
                   data-covered={sets > 0 ? 'true' : 'false'}
                   data-worst={worst ? 'true' : 'false'}
@@ -596,8 +665,8 @@ export function HubP0Panel({ H }: { H: any }) {
                 <div key={wp} className="ad-sec ad-bio" data-valid={cause ? 'ok' : 'na'}>
                   <div>
                     <b>
-                      {wpLabelShort(wp)}{' '}
-                      {cause ? `· ${causeRu(cause.cause)} (${Math.round(cause.confidence * 100)}%)` : ''}
+                      {armL(wpLabelShort(wp))}{' '}
+                      {cause ? `· ${armL(causeRu(cause.cause))} (${Math.round(cause.confidence * 100)}%)` : ''}
                     </b>
                   </div>
                   {cause && (
@@ -607,13 +676,13 @@ export function HubP0Panel({ H }: { H: any }) {
                   )}
                   {cause && (
                     <div className="ad-muted">
-                      {cause.evidence.join(' · ')} → <b>{cause.fix}</b>
+                      {cause.evidence.map((e: any) => armL(String(e))).join(' · ')} → <b>{armL(cause.fix)}</b>
                     </div>
                   )}
                   {top.length > 0 && (
                     <div className="ad-tip">
-                      Топ-3: {top.map((t: any) => `${armExerciseRu(t.id)} (${t.score})`).join(' · ')}{' '}
-                      {sim ? `· Δ ${sim.summary}` : ''}
+                      {armL('Топ-3:')} {top.map((t: any) => `${armL(armExerciseRu(t.id))} (${t.score})`).join(' · ')}{' '}
+                      {sim ? `· Δ ${armL(sim.summary)}` : ''}
                     </div>
                   )}
                 </div>
@@ -622,26 +691,25 @@ export function HubP0Panel({ H }: { H: any }) {
           </div>
         )}
         <div className="ad-muted">
-          {armSpecP0
-            ? `${armSpecP0.summary} · волна: ${armSpecP0.weeks
-                .slice(0, 4)
-                .map((w: any) => `Н${w.week}:${specKindRu(w.kind)}`)
-                .join(' ')}`
-            : ''}
+          {armSpecP0 ? armSpecWaveText(armSpecP0) : ''}
           {diaryTrendsP0.length
-            ? ` · 📊 дневник: ${diaryTrendsP0.map((t: any) => `${muscleRu(t.muscle)} ${t.deltaPct}% (${diaryStatusRu(t.status)})`).join(', ')}`
-            : ' · 📊 дневник: нет e1RM-тренда (нужны сессии 28-56д)'}
+            ? armL(
+                ` · 📊 дневник: ${diaryTrendsP0
+                  .map((t: any) => `${armL(muscleRu(t.muscle))} ${t.deltaPct}% (${armL(diaryStatusRu(t.status))})`)
+                  .join(', ')}`,
+              )
+            : armL(' · 📊 дневник: нет e1RM-тренда (нужны сессии 28-56д)')}
           {diarySuggestP0.length
-            ? ` → подсказка: ${diarySuggestP0.map((wp: string) => wpLabelShort(wp)).join(', ')}`
+            ? armL(` → подсказка: ${diarySuggestP0.map((wp: string) => armL(wpLabelShort(wp))).join(', ')}`)
             : ''}
         </div>
         <div className="ad-row">
-          <AdField label="Нед спец-блока">
+          <AdField label={armL('Нед спец-блока')}>
             <input inputMode="numeric" value={specWeeks} onChange={(e) => setSpecWeeks(e.target.value)} />
           </AdField>
           {armWorst && !state.weakPoints.includes(armWorst as any) && (
             <AdBtn variant="amber" data-arm="arm-worst" onClick={() => toggleWeakPoint(armWorst as any)}>
-              🎯 Худшая в плане: {wpLabelShort(armWorst)} → разобрать
+              {armL('🎯 Худшая в плане:')} {armL(wpLabelShort(armWorst))} {armL('→ разобрать')}
             </AdBtn>
           )}
           {diarySuggestP0.length > 0 && (
@@ -652,18 +720,21 @@ export function HubP0Panel({ H }: { H: any }) {
                   if (!state.weakPoints.includes(p as any)) toggleWeakPoint(p as any);
               }}
             >
-              📊 Дневник → в слабые (
+              {armL('📊 Дневник → в слабые (')}
               {diarySuggestP0
                 .slice(0, 3)
-                .map((wp: string) => wpLabelShort(wp))
+                .map((wp: string) => armL(wpLabelShort(wp)))
                 .join(', ')}
-              )
+              {')'}
             </AdBtn>
           )}
           <AdBtn variant="primary" block hero onClick={handleInjectP0}>
-            💉 Вставить коррекции в план ({state.weakPoints.length || 0})
+            {armL('💉 Вставить коррекции в план (')}
+            {state.weakPoints.length || 0})
           </AdBtn>
-          {criticalSideP0 && <span className="ad-tip">🔴 критично — боковое давление только ремень/изометрия</span>}
+          {criticalSideP0 && (
+            <span className="ad-tip">{armL('🔴 критично — боковое давление только ремень/изометрия')}</span>
+          )}
         </div>
         {injectMsg && (
           <AdBanner tone={injectMsg.startsWith('✓') || injectMsg.startsWith('↩') ? 'ok' : 'warn'}>{injectMsg}</AdBanner>
@@ -674,6 +745,7 @@ export function HubP0Panel({ H }: { H: any }) {
 }
 
 export function HubTabNext({ H }: { H: any }) {
+  useArmLang();
   const { tab, setTab } = H;
   const idx = Math.max(
     0,
@@ -682,8 +754,8 @@ export function HubTabNext({ H }: { H: any }) {
   const next = TAB_DEFS[(idx + 1) % TAB_DEFS.length];
   return (
     <div style={{ marginTop: 8 }}>
-      <AdBtn variant="ghost" block aria-label="Следующий шаг диагностики" onClick={() => setTab(next.id)}>
-        Шаг {idx + 1} из {TAB_DEFS.length} · Далее: {next.icon} {next.label} →
+      <AdBtn variant="ghost" block aria-label={armL('Следующий шаг диагностики')} onClick={() => setTab(next.id)}>
+        {armL('Шаг')} {idx + 1} {armL('из')} {TAB_DEFS.length} {armL('· Далее:')} {next.icon} {armL(next.label)} →
       </AdBtn>
     </div>
   );
@@ -796,6 +868,7 @@ function saveScenarios(list: DiagScenario[], consent: boolean): boolean {
 }
 
 export function HubScenarios({ H }: { H: any }) {
+  useArmLang();
   const {
     state,
     setState,
@@ -928,29 +1001,29 @@ export function HubScenarios({ H }: { H: any }) {
     num(s.fields.pinchSec, state.pinchSec, 'Pinch');
     const added = state.weakPoints.filter((w: string) => !s.weakPoints.includes(w));
     const gone = s.weakPoints.filter((w: string) => !state.weakPoints.includes(w));
-    if (added.length) parts.push(`точки +${added.map((wp: string) => wpLabelShort(wp)).join('+')}`);
-    if (gone.length) parts.push(`точки −${gone.map((wp: string) => wpLabelShort(wp)).join('−')}`);
-    return parts.length ? `Δ vs сейчас: ${parts.join(' · ')}` : 'Δ vs сейчас: без изменений';
+    if (added.length) parts.push(armL(`точки +${added.map((wp: string) => armL(wpLabelShort(wp))).join('+')}`));
+    if (gone.length) parts.push(armL(`точки −${gone.map((wp: string) => armL(wpLabelShort(wp))).join('−')}`));
+    return parts.length ? armL(`Δ vs сейчас: ${parts.join(' · ')}`) : armL('Δ vs сейчас: без изменений');
   };
   return (
     <>
       <AdSec
-        title={`📸 Сценарии замеров (${scens.length}/6)`}
+        title={armL(`📸 Сценарии замеров (${scens.length}/6)`)}
         collapsible
         defaultOpen={false}
-        summary={scens.length ? 'было/стало' : 'сними сейчас'}
+        summary={scens.length ? armL('было/стало') : armL('сними сейчас')}
       >
         <div className="ad-row">
           <AdBtn variant="dark" onClick={take}>
-            📸 Снапшот текущего
+            {armL('📸 Снапшот текущего')}
           </AdBtn>
           {scens.length === 0 && (
-            <span className="ad-muted">Сними замер — через недели сравнишь прогресс RT/Side/точек.</span>
+            <span className="ad-muted">{armL('Сними замер — через недели сравнишь прогресс RT/Side/точек.')}</span>
           )}
         </div>
         {scensError && (
           <div className="ad-tip" data-arm="scenarios-save-error" role="status">
-            ⚠ Не сохранено: включите согласие на хранение замеров или хранилище недоступно
+            {armL('⚠ Не сохранено: включите согласие на хранение замеров или хранилище недоступно')}
           </div>
         )}
         {scens.length > 0 && (
@@ -962,8 +1035,8 @@ export function HubScenarios({ H }: { H: any }) {
                     <b>{s.date}</b>
                   </span>
                   <span className="ad-muted">
-                    RT {s.fields.rtKg || '—'} · Side {s.fields.sideKg || '—'} · точки{' '}
-                    {s.weakPoints.map((wp: string) => wpLabelShort(wp)).join(', ') || '—'}
+                    RT {s.fields.rtKg || '—'} · Side {s.fields.sideKg || '—'} {armL('· точки')}{' '}
+                    {s.weakPoints.map((wp: string) => armL(wpLabelShort(wp))).join(', ') || '—'}
                   </span>
                 </div>
                 {(s.bench?.level ||
@@ -971,10 +1044,10 @@ export function HubScenarios({ H }: { H: any }) {
                   (s.tiq && s.tiq.length) ||
                   (s as DiagScenario).movement?.mvPhase) && (
                   <div className="ad-muted">
-                    Подробно: {s.bench?.level ? `бенч ${benchLevelRu(s.bench.level)}` : ''}
+                    {armL('Подробно:')} {s.bench?.level ? armL(`бенч ${armL(benchLevelRu(s.bench.level))}`) : ''}
                     {s.bench?.level && (s.matchup?.opp || (s.tiq && s.tiq.length)) ? ' · ' : ''}
                     {s.matchup && s.matchup.opp !== 'unknown'
-                      ? `матчап ${HUB_TECHNIQUE_RU[s.matchup.opp] || s.matchup.opp}`
+                      ? armL(`матчап ${armL(HUB_TECHNIQUE_RU[s.matchup.opp] || s.matchup.opp)}`)
                       : ''}
                     {s.matchup && s.matchup.opp !== 'unknown' && s.tiq && s.tiq.length ? ' · ' : ''}
                     {s.tiq && s.tiq.length ? `TIQ ${s.tiq.length}` : ''}
@@ -983,14 +1056,14 @@ export function HubScenarios({ H }: { H: any }) {
                       ? ' · '
                       : ''}
                     {(s as DiagScenario).movement?.mvPhase
-                      ? `движение: фаза ${matchPhaseRu((s as DiagScenario).movement?.mvPhase)}`
+                      ? armL(`движение: фаза ${armL(matchPhaseRu((s as DiagScenario).movement?.mvPhase))}`)
                       : ''}
                   </div>
                 )}
                 <div className="ad-muted">{deltaLine(s)}</div>
                 <div className="ad-row">
                   <AdBtn variant="dark" onClick={() => load(s)}>
-                    📥 Загрузить
+                    {armL('📥 Загрузить')}
                   </AdBtn>
                   <AdBtn variant="dark" onClick={() => drop(s.id)}>
                     ✕
@@ -1006,6 +1079,7 @@ export function HubScenarios({ H }: { H: any }) {
 }
 
 export function HubAction({ H }: { H: any }) {
+  useArmLang();
   const { applyToConstructor, state, diag, dynamicReport, report, criticalSideP0, armTop3P0 } = H;
   const pts: string[] = state.weakPoints.length ? state.weakPoints : [];
   const muscles: string[] = pts.length ? [] : diag.weakMuscles.slice(0, 2);
@@ -1017,58 +1091,61 @@ export function HubAction({ H }: { H: any }) {
       : [];
   const days: string[] = Array.from(new Set(((report as any).corrections || []).map((c: any) => c.dayTags[0])));
   const hasPayload = pts.length > 0 || muscles.length > 0 || dynKeys.length > 0;
-  const ptsLabels = pts.map((p) => wpLabelShort(p));
-  const musclesLabels = muscles.map((m) => muscleRu(m));
-  const label = ptsLabels.join(', ') || musclesLabels.join(', ') || (dynKeys.length ? 'динамика' : 'баланс');
+  const ptsLabels = pts.map((p) => armL(wpLabelShort(p)));
+  const musclesLabels = muscles.map((m) => armL(muscleRu(m)));
+  const label =
+    ptsLabels.join(', ') || musclesLabels.join(', ') || (dynKeys.length ? armL('динамика') : armL('баланс'));
   return (
     <AdSec
-      title="📦 Что уедет в конструктор"
+      title={armL('📦 Что уедет в конструктор')}
       hook="hub-bridge-preview"
       collapsible
       defaultOpen={false}
-      summary={hasPayload ? label : 'пока пусто'}
+      summary={hasPayload ? label : armL('пока пусто')}
     >
       {hasPayload ? (
         <div className="ad-muted">
           <div>
-            Точки: {ptsLabels.join(', ') || '—'} · Мышцы: {musclesLabels.join(', ') || '—'} · Динамика:{' '}
-            {dynKeys.map((k) => fTestRu(k)).join(', ') || '—'}
+            {armL('Точки:')} {ptsLabels.join(', ') || '—'} {armL('· Мышцы:')} {musclesLabels.join(', ') || '—'}{' '}
+            {armL('· Динамика:')} {dynKeys.map((k) => armL(fTestRu(k))).join(', ') || '—'}
           </div>
           <div>
-            Дни инъекции: {days.join(', ') || '—'} · Топ-коррекции:{' '}
+            {armL('Дни инъекции:')} {days.join(', ') || '—'} {armL('· Топ-коррекции:')}{' '}
             {pts.length
               ? pts
                   .map((p) => {
                     const topId = ((armTop3P0 as any)[p] || [])[0]?.id;
-                    return `${wpLabelShort(p)}: ${topId ? armExerciseRu(topId) : '—'}`;
+                    return `${armL(wpLabelShort(p))}: ${topId ? armL(armExerciseRu(topId)) : '—'}`;
                   })
                   .join(' · ')
               : '—'}
           </div>
           <div>
-            Гейты:{' '}
+            {armL('Гейты:')}{' '}
             {criticalSideP0
-              ? '🔴 боковое давление ограничено — только ремень/изометрия'
-              : '✓ плечо/бюджет/дубли — штатно'}
+              ? armL('🔴 боковое давление ограничено — только ремень/изометрия')
+              : armL('✓ плечо/бюджет/дубли — штатно')}
           </div>
         </div>
       ) : (
         <div className="ad-muted">
-          Пока нечего отправлять — выбери 1–3 точки (шаг 2) или введи тесты хвата/силы (шаг 3). Пустой мост не полетит:
-          конструктор честно скажет «не выявлены».
+          {armL(
+            'Пока нечего отправлять — выбери 1–3 точки (шаг 2) или введи тесты хвата/силы (шаг 3). Пустой мост не полетит: конструктор честно скажет «не выявлены».',
+          )}
         </div>
       )}
       <div className="ad-muted">
-        Мост в конструктор: выбранные точки, биомеханика, коррекции и скоринг уходят в планировщик; день, бюджет и плечо
-        учтены.
+        {armL(
+          'Мост в конструктор: выбранные точки, биомеханика, коррекции и скоринг уходят в планировщик; день, бюджет и плечо учтены.',
+        )}
       </div>
       {(diag as any).biomechCards?.length ? (
         <div className="ad-muted">
-          Инъекция:{' '}
+          {armL('Инъекция:')}{' '}
           {(diag as any).biomechCards
-            .map((c: any) => `${wpLabelShort(c.weakPoint)}→${armExerciseRu(c.corrections[0])}`)
+            .map((c: any) => `${armL(wpLabelShort(c.weakPoint))}→${armL(armExerciseRu(c.corrections[0]))}`)
             .join(' · ')}{' '}
-          · не больше 8 вставок в день, бюджет скоринга {(report as any).scoring?.score ?? '—'}
+          {armL('· не больше 8 вставок в день, бюджет скоринга')} {(report as any).scoring?.score ?? '—'}
         </div>
       ) : null}
     </AdSec>
@@ -1078,6 +1155,7 @@ export function HubAction({ H }: { H: any }) {
 /** Нижняя панель действий — 1-в-1 с ТА-хабом: «Применить» + экспорт.
  *  Кнопки в потоке в конце хаба (.ad-cta больше не липнет к низу — не перекрывает контент). */
 export function HubActionBar({ H }: { H: any }) {
+  useArmLang();
   const {
     applyToConstructor,
     state,
@@ -1091,7 +1169,10 @@ export function HubActionBar({ H }: { H: any }) {
   } = H;
   const pts: string[] = state.weakPoints.length ? state.weakPoints : [];
   const muscles: string[] = pts.length ? [] : (diag?.weakMuscles || []).slice(0, 2);
-  const label = pts.map((p) => wpLabelShort(p)).join(', ') || muscles.map((m) => muscleRu(m)).join(', ') || 'баланс';
+  const label =
+    pts.map((p) => armL(wpLabelShort(p))).join(', ') ||
+    muscles.map((m) => armL(muscleRu(m))).join(', ') ||
+    armL('баланс');
   return (
     <div
       className="ad-cta dl-actionbar"
@@ -1102,28 +1183,29 @@ export function HubActionBar({ H }: { H: any }) {
         variant="amber"
         hero
         data-arm="hub-apply-bottom"
-        aria-label="Применить в Арм-конструктор"
+        aria-label={armL('Применить в Арм-конструктор')}
         onClick={applyToConstructor}
         style={{ flex: '1 1 190px', minWidth: 0 }}
       >
-        → Применить в Арм-конструктор ({label})
+        {armL('→ Применить в Арм-конструктор (')}
+        {label})
       </AdBtn>
       {hasInjectPrev && (
         <AdBtn variant="dark" data-arm="hub-rollback" onClick={handleRollbackP0}>
-          ↩ Откат
+          {armL('↩ Откат')}
         </AdBtn>
       )}
       <AdBtn variant="ghost" data-arm="export-html" onClick={handleExportHtmlP0}>
         🖨 HTML
       </AdBtn>
       <AdBtn variant="ghost" data-arm="export-print" onClick={handlePrintP0}>
-        🖨 Печать
+        {armL('🖨 Печать')}
       </AdBtn>
       <AdBtn variant="ghost" data-arm="export-csv" onClick={handleExportCsvP0}>
         📥 CSV
       </AdBtn>
       <AdBtn variant="ghost" data-arm="export-ics" onClick={handleExportIcsP0}>
-        📅 Календарь (.ics)
+        {armL('📅 Календарь (.ics)')}
       </AdBtn>
     </div>
   );
