@@ -780,7 +780,10 @@ describe('desktop/updater: загрузка установщика (локаль
   it('таймаут загрузки — idle-таймаут: медленный поток дольше timeoutMs успешно скачивается', async () => {
     const dir = await makeTempDir();
     const dest = path.join(dir, INSTALLER_55);
-    const chunks = [Buffer.from('slow-'), Buffer.from('stream-'), Buffer.from('still-'), Buffer.from('alive')];
+    // Запас по времени на загруженной машине: поток идёт дольше timeoutMs
+    // (12×50 мс = 600 мс > 400 мс), но пауза между чанками в 8 раз меньше
+    // таймаута — idle-таймер обязан сбрасываться на каждом чанке.
+    const chunks = Array.from({ length: 12 }, (_, i) => Buffer.from(`slow-${i}-`));
     const content = Buffer.concat(chunks);
     const hash = crypto.createHash('sha256').update(content).digest('hex');
     let index = 0;
@@ -794,7 +797,7 @@ describe('desktop/updater: загрузка установщика (локаль
           return {
             next: async () => {
               if (index >= chunks.length) return { done: true, value: undefined };
-              await new Promise((resolve) => setTimeout(resolve, 20));
+              await new Promise((resolve) => setTimeout(resolve, 50));
               return { done: false, value: chunks[index++] };
             },
           };
@@ -807,7 +810,7 @@ describe('desktop/updater: загрузка установщика (локаль
       expectedSha256: hash,
       allowLoopback: true,
       fetchImpl: slowFetch,
-      timeoutMs: 45,
+      timeoutMs: 400,
     });
     expect(result).toMatchObject({ ok: true, bytes: content.length, sha256: hash });
     expect(await fs.readFile(dest)).toEqual(content);
@@ -1338,5 +1341,258 @@ describe('desktop/updater: установка, состояние и публи�
     expect(errorStatus.checkedAt).toBe(0);
     expect(errorStatus.percent).toBe(0);
     expect(errorStatus.canRestart).toBe(false);
+  });
+
+  it('cleanupOldInstallers: массив keepFileName и всегда удаляет *.exe.part', async () => {
+    const dir = await makeTempDir();
+    const keepA = 'HealthEngine-Setup-3.0.55-windows-x64.exe';
+    const keepB = 'HealthEngine-Setup-3.0.56-windows-x64.exe';
+    const files = [
+      keepA,
+      keepB,
+      'HealthEngine-Setup-3.0.50-windows-x64.exe',
+      'HealthEngine-Setup-3.0.50-windows-x64.exe.part',
+      `${keepA}.part`,
+      `${keepB}.part`,
+      'OtherTool.exe.part',
+      'SecondTool.EXE.PART',
+      'other.txt',
+    ];
+    for (const file of files) await fs.writeFile(path.join(dir, file), 'x');
+    const deleted = await updater.cleanupOldInstallers(dir, [`C:\\Downloads\\${keepA}`, keepB, '', null]);
+    expect(deleted).toBe(6);
+    expect((await fs.readdir(dir)).sort()).toEqual([keepA, keepB, 'other.txt'].sort());
+  });
+});
+
+describe('desktop/updater: свободное место на диске', () => {
+  const MB = 1024 * 1024;
+
+  it('estimateRequiredDiskBytes: 5% + 64 МиБ, иначе 0', () => {
+    expect(updater.estimateRequiredDiskBytes(100)).toBe(Math.ceil(100 * 1.05) + 64 * MB);
+    expect(updater.estimateRequiredDiskBytes(528 * MB)).toBe(Math.ceil(528 * MB * 1.05) + 64 * MB);
+    expect(updater.estimateRequiredDiskBytes(1)).toBe(2 + 64 * MB);
+    for (const bad of [0, -1, -100, NaN, Infinity, -Infinity, '100', null, undefined, {}]) {
+      expect(updater.estimateRequiredDiskBytes(bad)).toBe(0);
+    }
+  });
+
+  it('checkDiskSpace: достаточно / недостаточно / fallback bfree / bigint', async () => {
+    const ok = await updater.checkDiskSpace('C:\\updates', 1000, {
+      statfsImpl: async () => ({ bavail: 10, bsize: 4096, bfree: 1 }),
+    });
+    expect(ok).toEqual({ ok: true, available: 40960, required: 1000 });
+
+    const low = await updater.checkDiskSpace('C:\\updates', 100000, {
+      statfsImpl: async () => ({ bavail: 10, bsize: 4096, bfree: 100 }),
+    });
+    expect(low).toEqual({ ok: false, available: 40960, required: 100000 });
+
+    const fallback = await updater.checkDiskSpace('C:\\updates', 1000, {
+      statfsImpl: async () => ({ bfree: 20, bsize: 1024 }),
+    });
+    expect(fallback).toEqual({ ok: true, available: 20480, required: 1000 });
+
+    const bigint = await updater.checkDiskSpace('C:\\updates', 1000, {
+      statfsImpl: async () => ({ bavail: 2n, bsize: 1024n }),
+    });
+    expect(bigint).toEqual({ ok: true, available: 2048, required: 1000 });
+  });
+
+  it('checkDiskSpace: отсутствующая папка (ENOENT) проверяется по ближайшему существующему предку', async () => {
+    const missing = path.join(
+      os.tmpdir(),
+      `he-upd-missing-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      'updates',
+    );
+    const calls: string[] = [];
+    const statfsImpl = async (dir: string) => {
+      calls.push(dir);
+      if (dir === path.resolve(missing)) throw Object.assign(new Error('no such file'), { code: 'ENOENT' });
+      return { bavail: 100, bsize: 4096 };
+    };
+    const ok = await updater.checkDiskSpace(missing, 1000, { statfsImpl });
+    expect(ok).toEqual({ ok: true, available: 409600, required: 1000 });
+    expect(calls[0]).toBe(missing);
+    expect(calls[1]).toBe(path.resolve(os.tmpdir()));
+
+    const lowCalls: string[] = [];
+    const low = await updater.checkDiskSpace(missing, 1_000_000, {
+      statfsImpl: async (dir: string) => {
+        lowCalls.push(dir);
+        if (dir === path.resolve(missing)) throw Object.assign(new Error('no such file'), { code: 'ENOENT' });
+        return { bavail: 1, bsize: 4096 };
+      },
+    });
+    expect(low).toEqual({ ok: false, available: 4096, required: 1_000_000 });
+    expect(lowCalls).toHaveLength(2);
+  });
+
+  it('checkDiskSpace: ошибка/неподдержка statfs не блокирует, required <= 0 -> ok', async () => {
+    const unsupported = await updater.checkDiskSpace('C:\\updates', 5000, {
+      statfsImpl: async () => {
+        throw Object.assign(new Error('not supported'), { code: 'ENOSYS' });
+      },
+    });
+    expect(unsupported).toEqual({ ok: true, available: null, required: 5000 });
+
+    const syncThrow = await updater.checkDiskSpace('C:\\updates', 5000, {
+      statfsImpl: () => {
+        throw new Error('boom');
+      },
+    });
+    expect(syncThrow).toEqual({ ok: true, available: null, required: 5000 });
+
+    const broken = await updater.checkDiskSpace('C:\\updates', 5000, {
+      statfsImpl: async () => ({}),
+    });
+    expect(broken).toEqual({ ok: true, available: null, required: 5000 });
+
+    const statfsImpl = vi.fn(async () => ({ bavail: 10, bsize: 4096 }));
+    expect(await updater.checkDiskSpace('C:\\updates', 0, { statfsImpl })).toEqual({
+      ok: true,
+      available: null,
+      required: 0,
+    });
+    expect(await updater.checkDiskSpace('C:\\updates', -5, { statfsImpl })).toEqual({
+      ok: true,
+      available: null,
+      required: 0,
+    });
+    expect(await updater.checkDiskSpace('C:\\updates', Number.NaN, { statfsImpl })).toEqual({
+      ok: true,
+      available: null,
+      required: 0,
+    });
+    expect(statfsImpl).not.toHaveBeenCalled();
+  });
+
+  it('PUBLIC_ERROR_CODES содержит disk-space, publicStatus его сохраняет', () => {
+    expect(updater.PUBLIC_ERROR_CODES.has('disk-space')).toBe(true);
+    expect(updater.PUBLIC_ERROR_CODES.has('network')).toBe(true);
+    expect(updater.PUBLIC_ERROR_CODES.has('download')).toBe(true);
+    expect(updater.publicStatus({ phase: 'error', errorCode: 'disk-space' }).errorCode).toBe('disk-space');
+  });
+});
+
+describe('desktop/updater: предполётная проверка диска при загрузке', () => {
+  const content = Buffer.from('installer-for-disk-preflight-'.repeat(32));
+  const contentHash = sha256Hex(content);
+  const MB = 1024 * 1024;
+
+  it('disk-space при нехватке места: без fetch и без .part', async () => {
+    const dir = await makeTempDir();
+    const dest = path.join(dir, INSTALLER_55);
+    const fetchImpl = vi.fn(async () => {
+      throw new Error('fetch must not be called');
+    });
+    const statfsImpl = vi.fn(async () => ({ bavail: 1, bsize: 4096 }));
+    const result = await updater.downloadInstaller({
+      url: `http://127.0.0.1:9999/${INSTALLER_55}`,
+      destPath: dest,
+      expectedSha256: SHA_A,
+      expectedSize: 100 * MB,
+      allowLoopback: true,
+      fetchImpl,
+      statfsImpl,
+    });
+    expect(result).toEqual({
+      ok: false,
+      errorCode: 'disk-space',
+      error: 'Недостаточно места на диске для загрузки обновления',
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(statfsImpl).toHaveBeenCalledTimes(1);
+    expect(statfsImpl.mock.calls[0][0]).toBe(dir);
+    expect(await fs.readdir(dir)).toEqual([]);
+  });
+
+  it('хватает места -> загрузка идёт; unknown statfs не блокирует', async () => {
+    await withServer(serveInstaller(content), async ({ base }) => {
+      const dir = await makeTempDir();
+      const dest = path.join(dir, INSTALLER_55);
+      const statfsImpl = vi.fn(async () => ({ bavail: 1000000, bsize: 4096 }));
+      const ok = await updater.downloadInstaller({
+        url: `${base}/${INSTALLER_55}`,
+        destPath: dest,
+        expectedSha256: contentHash,
+        expectedSize: content.length,
+        allowLoopback: true,
+        statfsImpl,
+      });
+      expect(ok).toMatchObject({ ok: true, bytes: content.length, sha256: contentHash });
+      expect(statfsImpl).toHaveBeenCalledTimes(1);
+
+      const dest2 = path.join(dir, 'sub', INSTALLER_55);
+      const unknownStatfs = vi.fn(async () => {
+        throw Object.assign(new Error('ENOSYS'), { code: 'ENOSYS' });
+      });
+      const ok2 = await updater.downloadInstaller({
+        url: `${base}/${INSTALLER_55}`,
+        destPath: dest2,
+        expectedSha256: contentHash,
+        expectedSize: content.length,
+        allowLoopback: true,
+        statfsImpl: unknownStatfs,
+      });
+      expect(ok2).toMatchObject({ ok: true, bytes: content.length });
+      expect(unknownStatfs).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('без expectedSize предполётная проверка не вызывается', async () => {
+    await withServer(serveInstaller(content), async ({ base }) => {
+      const dir = await makeTempDir();
+      const dest = path.join(dir, INSTALLER_55);
+      const statfsImpl = vi.fn(async () => ({ bavail: 0, bsize: 4096 }));
+      const result = await updater.downloadInstaller({
+        url: `${base}/${INSTALLER_55}`,
+        destPath: dest,
+        expectedSha256: contentHash,
+        allowLoopback: true,
+        statfsImpl,
+      });
+      expect(result).toMatchObject({ ok: true, bytes: content.length });
+      expect(statfsImpl).not.toHaveBeenCalled();
+    });
+  });
+
+  it('checkDiskSpace можно подменить через options.checkDiskSpace', async () => {
+    const dir = await makeTempDir();
+    const dest = path.join(dir, INSTALLER_55);
+    const fetchImpl = vi.fn();
+    const check = vi.fn(async () => ({ ok: false, available: 0, required: 1 }));
+    const result = await updater.downloadInstaller({
+      url: `http://127.0.0.1:9999/${INSTALLER_55}`,
+      destPath: dest,
+      expectedSha256: SHA_A,
+      expectedSize: 1024,
+      allowLoopback: true,
+      fetchImpl,
+      checkDiskSpace: check,
+    });
+    expect(result).toMatchObject({ ok: false, errorCode: 'disk-space' });
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(check.mock.calls[0][0]).toBe(dir);
+    expect(check.mock.calls[0][1]).toBe(updater.estimateRequiredDiskBytes(1024));
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await fs.readdir(dir)).toEqual([]);
+
+    const minFreeBytes = 5 * 1024 * 1024 * 1024;
+    const checkWithMin = vi.fn(async () => ({ ok: false, available: 0, required: minFreeBytes }));
+    const resultMin = await updater.downloadInstaller({
+      url: `http://127.0.0.1:9999/${INSTALLER_55}`,
+      destPath: dest,
+      expectedSha256: SHA_A,
+      expectedSize: 1024,
+      allowLoopback: true,
+      fetchImpl,
+      checkDiskSpace: checkWithMin,
+      minFreeBytes,
+    });
+    expect(resultMin).toMatchObject({ ok: false, errorCode: 'disk-space' });
+    expect(checkWithMin.mock.calls[0][1]).toBe(minFreeBytes);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(await fs.readdir(dir)).toEqual([]);
   });
 });

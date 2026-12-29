@@ -6,7 +6,7 @@
  * запасной вариант для неизвестного кода. Проценты всегда 0..100.
  */
 
-import type { DesktopUpdateStatus } from '../../core/desktop-bridge';
+import type { DesktopUpdateHistoryEvent, DesktopUpdateStatus } from '../../core/desktop-bridge';
 
 /** Ошибка обновления по коду из main-процесса (RU/EN); неизвестный код → detail или общий текст. */
 export function desktopUpdateErrorText(code: string, fallback: string, en: boolean): string {
@@ -33,6 +33,10 @@ export function desktopUpdateErrorText(code: string, fallback: string, en: boole
       return en
         ? 'The installer signature is corrupted or invalid — installation rejected.'
         : 'Подпись установщика повреждена или недействительна — установка отклонена.';
+    case 'disk-space':
+      return en
+        ? 'Not enough free disk space to download the update. Free up some space and try again.'
+        : 'Недостаточно места на диске для загрузки обновления. Освободите место и попробуйте снова.';
     case 'download':
     case 'io':
       return en
@@ -70,4 +74,41 @@ export function desktopUpdateSignatureNote(status: Pick<DesktopUpdateStatus, 'si
 export function desktopUpdatePercent(percent: number): number {
   const value = Number.isFinite(percent) ? percent : 0;
   return Math.max(0, Math.min(100, Math.round(value * 100)));
+}
+
+/** Дата события истории обновлений: `ДД.ММ ЧЧ:ММ` (локальное время). */
+export function desktopUpdateHistoryTime(at: number): string {
+  if (!Number.isFinite(at) || at <= 0) return '';
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** Строка события истории автообновлений Windows (RU/EN). */
+export function desktopUpdateHistoryLine(event: DesktopUpdateHistoryEvent, en: boolean): string {
+  const latest = String(event.latestVersion || '').trim();
+  const from = String(event.fromVersion || '').trim();
+  switch (event.phase) {
+    case 'available':
+      return en ? `Update ${latest} available` : `Доступно обновление ${latest}`;
+    case 'downloading':
+      return en ? `Downloading ${latest}` : `Скачивание обновления ${latest}`;
+    case 'verifying':
+      return en ? `Verifying ${latest}` : `Проверка обновления ${latest}`;
+    case 'ready':
+      return en ? `Update ${latest} ready to install` : `Обновление ${latest} готово к установке`;
+    case 'installing':
+      return en ? `Installing ${latest}` : `Установка обновления ${latest}`;
+    case 'installed':
+      return en ? `Installed: ${from || '—'} → ${latest || '—'}` : `Установлено: ${from || '—'} → ${latest || '—'}`;
+    case 'up-to-date':
+      return en ? `Up to date (${from || latest || '—'})` : `Установлена последняя версия (${from || latest || '—'})`;
+    case 'error':
+      return en
+        ? `Error: ${desktopUpdateErrorText(event.errorCode, event.message, true)}`
+        : `Ошибка: ${desktopUpdateErrorText(event.errorCode, event.message, false)}`;
+    default:
+      return event.message || event.phase;
+  }
 }

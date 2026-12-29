@@ -9,6 +9,7 @@
  * «Сохранить» нет, чтобы не забыть её нажать.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import { isDesktopApp } from '../../core/app-platform';
 import { NativeIcon } from './NativeIcons';
 import {
   cancelScheduledReminders,
@@ -525,7 +526,9 @@ export const RemindersCard: React.FC = () => {
       } else {
         setStatus(
           cap.platform === 'native'
-            ? 'Напоминания не поставлены — разрешите уведомления в настройках Android'
+            ? isDesktopApp()
+              ? 'Напоминания не поставлены — проверьте разрешение уведомлений Windows'
+              : 'Напоминания не поставлены — разрешите уведомления в настройках Android'
             : 'В браузере фоновые напоминания недоступны — они работают в APK',
         );
       }
@@ -793,6 +796,7 @@ export const RemindersCard: React.FC = () => {
     scheduleApply({ ...cur, meals: { ...cur.meals, times } });
   };
 
+  const desktopShell = isDesktopApp();
   const capabilityText = !capability
     ? 'проверяю доступность уведомлений…'
     : !capability.supported
@@ -800,7 +804,9 @@ export const RemindersCard: React.FC = () => {
         ? 'уведомления недоступны на этом устройстве'
         : 'браузер не поддерживает уведомления'
       : capability.platform === 'native'
-        ? 'уведомления приходят в фоне — APK'
+        ? desktopShell
+          ? 'уведомления приходят в фоне — Windows (Планировщик задач)'
+          : 'уведомления приходят в фоне — APK'
         : 'работают, пока приложение открыто; фон — в APK';
 
   const permissionBlocked = masterOn && capability?.supported === true && capability.permission !== 'granted';
@@ -872,7 +878,7 @@ export const RemindersCard: React.FC = () => {
                   <button type="button" onClick={() => void askPermission()} style={actionBtnStyle}>
                     Разрешить
                   </button>
-                  {capability.platform === 'native' && (
+                  {capability.platform === 'native' && !desktopShell && (
                     <button type="button" onClick={() => void openSettings()} style={actionBtnStyle}>
                       Открыть настройки
                     </button>

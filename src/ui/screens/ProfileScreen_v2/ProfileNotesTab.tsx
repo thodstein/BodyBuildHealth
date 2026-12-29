@@ -174,6 +174,7 @@ import {
   type NoteMediaRecord,
 } from '../../../engines/note-media-store';
 import { copyOrShareText, saveBlobApk, saveTextFileApk } from '../../../core/apk-share';
+import { isDesktopApp } from '../../../core/app-platform';
 import {
   clearNotifySnooze,
   emptyFeatureNotifyPrefs,
@@ -1177,6 +1178,9 @@ const LOCAL_EN: Record<string, string> = {
   'Запрашиваю доступ к микрофону…': 'Requesting microphone access…',
   'системный движок телефона': 'phone system engine',
   'сервис браузера': 'browser service',
+  'распознаватель речи Windows': 'Windows speech recognizer',
+  'В Windows не установлен распознаватель речи. Добавьте язык в Параметры → Время и язык → Речь (или установите языковой пакет распознавания речи). Голос можно записать и приложить к заметке — расшифровка останется за вами.':
+    'No Windows speech recognizer is installed. Add a language in Settings → Time & Language → Speech (or install a speech recognition language pack). You can record voice and attach it to the note — transcription is up to you.',
   'Аудиофайл к заметке': 'Audio file for note',
   'Записать голос диктофоном': 'Record voice with voice recorder',
   'PDF-файл к заметке': 'PDF file for note',
@@ -7270,8 +7274,20 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                     ? L('Запрашиваю доступ к микрофону…')
                     : pick(
                         locale,
-                        `Распознавание: ${speech.dictation === 'native' ? 'системный движок телефона' : 'сервис браузера'}`,
-                        `Recognition: ${speech.dictation === 'native' ? 'phone system engine' : 'browser service'}`,
+                        `Распознавание: ${
+                          speech.dictation === 'native'
+                            ? 'системный движок телефона'
+                            : speech.dictation === 'desktop'
+                              ? 'распознаватель речи Windows'
+                              : 'сервис браузера'
+                        }`,
+                        `Recognition: ${
+                          speech.dictation === 'native'
+                            ? 'phone system engine'
+                            : speech.dictation === 'desktop'
+                              ? 'Windows speech recognizer'
+                              : 'browser service'
+                        }`,
                       )}
                 </div>
               )}
@@ -7325,9 +7341,13 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string; initialNoteI
                   data-notes="dictation-hint"
                   style={{ marginTop: 8, fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.5 }}
                 >
-                  {L(
-                    'Речь в текст здесь недоступна. Голос можно записать и приложить к заметке — расшифровка останется за вами.',
-                  )}
+                  {isDesktopApp()
+                    ? L(
+                        'В Windows не установлен распознаватель речи. Добавьте язык в Параметры → Время и язык → Речь (или установите языковой пакет распознавания речи). Голос можно записать и приложить к заметке — расшифровка останется за вами.',
+                      )
+                    : L(
+                        'Речь в текст здесь недоступна. Голос можно записать и приложить к заметке — расшифровка останется за вами.',
+                      )}
                 </div>
               )}
 

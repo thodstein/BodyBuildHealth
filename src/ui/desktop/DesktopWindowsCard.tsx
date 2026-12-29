@@ -9,7 +9,12 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { desktopGetSettings, desktopSetSettings } from '../../core/desktop-bridge';
+import {
+  desktopGetReminderTaskStatus,
+  desktopGetSettings,
+  desktopSetSettings,
+  type DesktopReminderTaskInfo,
+} from '../../core/desktop-bridge';
 
 export interface DesktopWindowsSettings {
   closeToTray: boolean;
@@ -166,6 +171,7 @@ export const DesktopWindowsCard: React.FC = () => {
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [saving, setSaving] = useState<SettingKey | null>(null);
   const [error, setError] = useState('');
+  const [taskInfo, setTaskInfo] = useState<DesktopReminderTaskInfo | null>(null);
   const mountedRef = useRef(true);
   const savingRef = useRef<SettingKey | null>(null);
 
@@ -187,6 +193,14 @@ export const DesktopWindowsCard: React.FC = () => {
         if (cancelled) return;
         setError(LOAD_ERROR);
         setLoadState('unavailable');
+      }
+    })();
+    void (async () => {
+      try {
+        const info = await desktopGetReminderTaskStatus();
+        if (!cancelled && info) setTaskInfo(info);
+      } catch {
+        /* статус фоновых задач необязателен */
       }
     })();
     return () => {
@@ -228,6 +242,19 @@ export const DesktopWindowsCard: React.FC = () => {
   );
 
   const disabled = loadState !== 'ready' || saving !== null;
+  const reminderStatusText = (() => {
+    if (!taskInfo) return '';
+    const { enabled, status } = taskInfo;
+    if (!enabled) return 'Фоновые напоминания при закрытом приложении доступны в установленной версии.';
+    if (status.skipped) return 'Фоновые задачи Планировщика Windows отключены в тестовом профиле.';
+    if (status.lastSyncAt <= 0) return 'Фоновые задачи Планировщика Windows ещё не синхронизированы.';
+    if (!status.ok) {
+      return `Фоновые задачи не созданы${status.error ? `: ${status.error}` : ''}. Напоминания работают, пока приложение открыто; повтор синхронизации выполнится автоматически.`;
+    }
+    return status.registered > 0
+      ? `Фоновые задачи Планировщика Windows: ${status.registered} (сработают и при закрытом приложении)`
+      : 'Фоновые задачи Планировщика Windows: активных нет';
+  })();
 
   return (
     <section
@@ -294,7 +321,21 @@ export const DesktopWindowsCard: React.FC = () => {
         })}
       </div>
 
-      <p style={noteStyle}>Напоминания продолжают работать, пока приложение находится в трее.</p>
+      {reminderStatusText ? (
+        <div
+          role="status"
+          data-testid="desktop-reminder-task-status"
+          data-desktop="reminder-task-status"
+          style={statusStyle}
+        >
+          {reminderStatusText}
+        </div>
+      ) : null}
+
+      <p style={noteStyle}>
+        Напоминания продолжают работать, пока приложение находится в трее, а с фоновыми задачами Планировщика Windows —
+        и при закрытом приложении.
+      </p>
     </section>
   );
 };

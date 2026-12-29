@@ -7,19 +7,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   desktopCancelNotifications,
   desktopCheckUpdate,
+  desktopConsumeDeepLink,
   desktopGetIdleSeconds,
   desktopGetInfo,
+  desktopGetReminderTaskStatus,
   desktopGetSettings,
+  desktopGetSpeechCapabilities,
+  desktopGetUpdateHistory,
   desktopGetUpdateState,
   desktopInfoSync,
   desktopInstallUpdate,
   desktopNotify,
+  desktopOnDeepLink,
   desktopOnLockNow,
   desktopOnSystemLock,
   desktopOnToggleNav,
   desktopOnUpdateStatus,
   desktopOnWindowVisibility,
   desktopPrintHtml,
+  desktopRecognizeSpeech,
   desktopSaveBinaryFile,
   desktopSaveTextFile,
   desktopScheduleNotification,
@@ -291,5 +297,145 @@ describe('desktop-bridge с мостом', () => {
     expect(offLock).toHaveBeenCalledTimes(1);
     installDesktopApi({ getIdleSeconds: vi.fn(async () => Number.NaN) });
     expect(await desktopGetIdleSeconds()).toBeNull();
+  });
+});
+
+describe('desktop-bridge: deep links, история обновлений, диктовка Windows', () => {
+  beforeEach(clearDesktopApi);
+  afterEach(clearDesktopApi);
+
+  it('9. без моста новые функции безопасно возвращают пустые значения', async () => {
+    expect(await desktopConsumeDeepLink()).toBeNull();
+    expect(desktopOnDeepLink(() => {})()).toBeUndefined();
+    expect(await desktopGetUpdateHistory()).toEqual([]);
+    expect(await desktopGetSpeechCapabilities()).toBeNull();
+    expect(await desktopRecognizeSpeech('AAAA')).toBeNull();
+  });
+
+  it('10. deep link: consume нормализует объект запуска и отбрасывает мусор', async () => {
+    const api = installDesktopApi({
+      consumeDeepLink: vi.fn(async () => ({ target: 'notes', dayIndex: 2, exercise: ' Жим ', summaryPeriod: 'week' })),
+    });
+    await expect(desktopConsumeDeepLink()).resolves.toEqual({
+      target: 'notes',
+      dayIndex: 2,
+      exercise: 'Жим',
+      summaryPeriod: 'week',
+    });
+    api.consumeDeepLink.mockResolvedValueOnce({ target: '', dayIndex: 1 });
+    await expect(desktopConsumeDeepLink()).resolves.toBeNull();
+    api.consumeDeepLink.mockResolvedValueOnce({ target: 'training', dayIndex: -5, summaryPeriod: 'decade' });
+    await expect(desktopConsumeDeepLink()).resolves.toEqual({
+      target: 'training',
+      dayIndex: -1,
+      exercise: '',
+      summaryPeriod: '',
+    });
+    api.consumeDeepLink.mockRejectedValueOnce(new Error('ipc'));
+    await expect(desktopConsumeDeepLink()).resolves.toBeNull();
+  });
+
+  it('11. deep link: onDeepLink фильтрует некорректные события и отписывается', () => {
+    const off = vi.fn();
+    const api = installDesktopApi({ onDeepLink: vi.fn(() => off) });
+    const received: unknown[] = [];
+    const unsubscribe = desktopOnDeepLink((launch) => received.push(launch));
+    const handler = (api.onDeepLink as unknown as { mock: { calls: [(l: unknown) => void][] } }).mock.calls[0][0];
+    handler({ target: 'nutrition_scan', dayIndex: 0, exercise: '', summaryPeriod: 'all' });
+    handler(null);
+    handler({ target: '' });
+    expect(received).toEqual([{ target: 'nutrition_scan', dayIndex: 0, exercise: '', summaryPeriod: 'all' }]);
+    unsubscribe();
+    expect(off).toHaveBeenCalledTimes(1);
+  });
+
+  it('12. история обновлений: нормализация событий и лимит', async () => {
+    const api = installDesktopApi({
+      getUpdateHistory: vi.fn(async () => [
+        {
+          at: 1000,
+          phase: 'ready',
+          fromVersion: '3.0.54',
+          latestVersion: '3.0.55',
+          errorCode: '',
+          signatureStatus: 'unsigned',
+          installerName: 'HealthEngine-Setup-3.0.55-windows-x64.exe',
+          bytes: 123,
+          message: '',
+        },
+        { at: 0, phase: 'ready' },
+        { at: 2000, phase: '' },
+        null,
+        { at: 3000, phase: 'error', errorCode: 'network', message: 'x'.repeat(500), bytes: -1 },
+      ]),
+    });
+    const history = await desktopGetUpdateHistory();
+    expect(history).toHaveLength(2);
+    expect(history[0].phase).toBe('ready');
+    expect(history[1]).toMatchObject({ phase: 'error', errorCode: 'network', bytes: 0 });
+    expect(history[1].message.length).toBe(300);
+    api.getUpdateHistory.mockRejectedValueOnce(new Error('ipc'));
+    await expect(desktopGetUpdateHistory()).resolves.toEqual([]);
+  });
+
+  it('13b. статус фоновых задач напоминаний: нормализация и ошибки IPC', async () => {
+    const api = installDesktopApi({
+      getReminderTaskStatus: vi.fn(async () => ({
+        enabled: true,
+        status: { lastSyncAt: 1000, ok: true, skipped: false, expected: 2, registered: 2, missing: 0, error: '' },
+      })),
+    });
+    await expect(desktopGetReminderTaskStatus()).resolves.toEqual({
+      enabled: true,
+      status: { lastSyncAt: 1000, ok: true, skipped: false, expected: 2, registered: 2, missing: 0, error: '' },
+    });
+    api.getReminderTaskStatus.mockResolvedValueOnce({
+      enabled: false,
+      status: { lastSyncAt: -5, error: 'e'.repeat(600) },
+    });
+    await expect(desktopGetReminderTaskStatus()).resolves.toEqual({
+      enabled: false,
+      status: {
+        lastSyncAt: 0,
+        ok: false,
+        skipped: false,
+        expected: 0,
+        registered: 0,
+        missing: 0,
+        error: 'e'.repeat(400),
+      },
+    });
+    api.getReminderTaskStatus.mockRejectedValueOnce(new Error('ipc'));
+    await expect(desktopGetReminderTaskStatus()).resolves.toBeNull();
+  });
+
+  it('13. диктовка: capabilities и recognize передают данные как есть', async () => {
+    const api = installDesktopApi({
+      getSpeechCapabilities: vi.fn(async () => ({
+        ok: true,
+        recognizers: [{ culture: 'ru-RU', name: 'Microsoft Speech Recognizer' }],
+        error: '',
+      })),
+      recognizeSpeech: vi.fn(async () => ({ ok: true, text: 'привет', error: '' })),
+    });
+    await expect(desktopGetSpeechCapabilities()).resolves.toEqual({
+      ok: true,
+      recognizers: [{ culture: 'ru-RU', name: 'Microsoft Speech Recognizer' }],
+      error: '',
+    });
+    await expect(desktopRecognizeSpeech('UklGRg==', 'ru-RU')).resolves.toEqual({
+      ok: true,
+      text: 'привет',
+      error: '',
+    });
+    expect(api.recognizeSpeech).toHaveBeenCalledWith('UklGRg==', 'ru-RU');
+    api.getSpeechCapabilities.mockResolvedValueOnce({
+      ok: false,
+      recognizers: [{ culture: 1, name: 'bad' }],
+      error: 'x',
+    });
+    await expect(desktopGetSpeechCapabilities()).resolves.toEqual({ ok: false, recognizers: [], error: 'x' });
+    api.recognizeSpeech.mockRejectedValueOnce(new Error('ipc'));
+    await expect(desktopRecognizeSpeech('AAAA')).resolves.toBeNull();
   });
 });

@@ -1551,6 +1551,8 @@ export interface RescheduleStoredRemindersResult {
  * Пересобрать в системе напоминания, которые живут вне канала заметок/задач/тренера:
  * параметры (взвешивание/еда/тренировка, 42000+), курс (41000+), силовой план (640000+),
  * ББ-авто (650000+) и единоборства (660000+).
+ * Локальные каналы работают на APK (Capacitor LocalNotifications) и Windows desktop
+ * (планировщик main-процесса через desktop-bridge); на web/TG остаётся превью.
  * Вызывается на старте приложения (после reload/импорта профиля/восстановления копии)
  * и из карточки напоминаний: cancel-only снятие будильников не меняет сохранённые
  * префы, поэтому включённые напоминания должны вернуться в расписание.
@@ -1573,6 +1575,10 @@ export async function rescheduleStoredReminderAlarms(): Promise<RescheduleStored
   }
   if (!cap.supported || cap.permission !== 'granted') return out;
   if (!isMasterNotificationsEnabled()) return out;
+  // Windows desktop отдаёт capability в native-форме (platform:'native'), но
+  // локальный канал там — планировщик main-процесса; проверяем явно, чтобы
+  // шаги 640000+/650000+/660000+ не зависели от формы ответа capability.
+  const supportsLocalReminders = cap.platform === 'native' || isDesktopApp();
 
   // 1) Параметры: взвешивание, приёмы пищи, тренировки (диапазон 42000+).
   // Без сохранённого ключа префов все напоминания выключены — тяжёлый модуль
@@ -1660,7 +1666,7 @@ export async function rescheduleStoredReminderAlarms(): Promise<RescheduleStored
   // 3) Силовой план (диапазон 640000+): id отслеживаются, времена выводятся из плана.
   try {
     // На web/TG локальных будильников нет: не трогаем tracked-ключ силового плана.
-    if (cap.platform === 'native' && readSSReminderIds().length > 0 && isMasterNotificationsEnabled()) {
+    if (supportsLocalReminders && readSSReminderIds().length > 0 && isMasterNotificationsEnabled()) {
       const [storage, strength] = await Promise.all([
         import('../engines/strength-sport/strength-sport-storage'),
         import('../engines/strength-sport/strength-sport-reminders.engine'),
@@ -1675,7 +1681,7 @@ export async function rescheduleStoredReminderAlarms(): Promise<RescheduleStored
 
   // 4) D-10: ББ-авто (диапазон 650000+): компактный источник плана сохранён при включении.
   try {
-    if (cap.platform === 'native' && readBBReminderIds().length > 0 && isMasterNotificationsEnabled()) {
+    if (supportsLocalReminders && readBBReminderIds().length > 0 && isMasterNotificationsEnabled()) {
       const bb = await import('../engines/bb/bb-reminders.engine');
       const res = await bb.resyncBBRemindersFromStored();
       out.bbAuto = !!res && res.status === 'scheduled';
@@ -1689,7 +1695,7 @@ export async function rescheduleStoredReminderAlarms(): Promise<RescheduleStored
   //    master off→on / сбоя первой постановки tracked-ключ мог быть очищен).
   try {
     if (
-      cap.platform === 'native' &&
+      supportsLocalReminders &&
       isMasterNotificationsEnabled() &&
       (readCombatReminderIds().length > 0 || hasActiveCombatReminderSchedule())
     ) {

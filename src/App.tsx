@@ -17,11 +17,18 @@ import { KvSyncButton } from './ui/KvSyncButton';
 import { setLocale, useLocale } from './data/interactions-labels';
 import { isNativeApp, isDesktopApp } from './core/app-platform';
 import {
+  desktopConsumeDeepLink,
   desktopGetIdleSeconds,
+  desktopOnDeepLink,
   desktopOnLockNow,
   desktopOnSystemLock,
   desktopOnWindowVisibility,
 } from './core/desktop-bridge';
+import {
+  createDesktopDeepLinkDeduper,
+  normalizeDesktopDeepLink,
+  type WidgetLaunchInput,
+} from './core/desktop-deep-link-target';
 import { isDesktopAutoLockDue, isDesktopLockEnabled, loadDesktopLock } from './core/desktop-lock';
 import {
   setupNativeBackButton,
@@ -890,6 +897,11 @@ export default function App() {
     },
     [go],
   );
+  // Стабильная ссылка для applyWidgetLaunch: эффекты (нативный виджет и
+  // desktop deep-link) не должны пересоздаваться при смене вкладки — иначе
+  // потреблённый запуск мог бы потеряться между сменой tab и isAlive().
+  const handleNavigateRef = useRef(handleNavigate);
+  handleNavigateRef.current = handleNavigate;
 
   // APK: виджеты должны получать свежие данные при любом возврате в приложение,
   // а не только когда открыта Главная. Иначе тап по виджету «просто открывает
@@ -970,6 +982,123 @@ export default function App() {
     };
   }, []);
 
+  // Применить one-shot запуск (тап по виджету APK или deep-link Windows):
+  // обе платформы открывают одни и те же экраны. Вынесено из эффекта, чтобы
+  // нативный опрос и desktop-события использовали одну и ту же логику.
+  const applyWidgetLaunch = useCallback(async (launch: WidgetLaunchInput, isAlive: () => boolean = () => true) => {
+    try {
+      if (!launch || launch.target === 'home' || !isAlive()) return;
+      const { writePlanDaySelection, todayPlanDate } = await import('./core/plan-day-selection');
+      if (!isAlive()) return;
+      const target = launch.target;
+      // Строка виджета несёт день/упражнение: фиксируем день до открытия
+      // проведения, иначе плеер откроется на дне из старого выбора.
+      if (launch.dayIndex >= 0) writePlanDaySelection(todayPlanDate(), launch.dayIndex);
+      const isPlayerTarget = target === 'training' || target === 'training_run' || target === 'training_quick';
+      if (isPlayerTarget) {
+        try {
+          if (launch.exercise) sessionStorage.setItem('he:focus-exercise', launch.exercise);
+          else sessionStorage.removeItem('he:focus-exercise');
+        } catch {
+          /* sessionStorage недоступен — фокус упражнения необязателен */
+        }
+        if (launch.exercise) {
+          // Плеер мог уже быть в main: повторный сигнал обработает открытый экран.
+          window.setTimeout(() => window.dispatchEvent(new Event('he-workout-focus-exercise')), 900);
+        }
+      }
+      if (target === 'training_summary' || target === 'training_exercise') {
+        // W2/W3 → «Итоги» дневника на периоде виджета; W4 → лист выбранного
+        // упражнения поверх «Итогов». Ключи одноразовые, с TTL 2 мин (см.
+        // widget-deep-link); пустое упражнение снимает старый лист.
+        if (target === 'training_summary') {
+          storeSummaryPeriodDeepLink(launch.summaryPeriod || 'week');
+        } else {
+          storeExerciseSheetDeepLink(launch.exercise);
+        }
+        goRef.current('training', 'results');
+        return;
+      }
+      if (target === 'training_run' || target === 'training_quick') {
+        // Флаги переживают remount ленивого TrainingScreen: он сразу откроет
+        // проведение, а SessionPlayer сам подхватит живую сессию (main/focus).
+        try {
+          sessionStorage.setItem('he:open-workout-once', '1');
+          sessionStorage.setItem('he:auto-resume-live', '1');
+        } catch {
+          /* приватный режим */
+        }
+        if (target === 'training_run') {
+          // Сначала применяем нативные действия очереди (✓/отмена/отдых),
+          // затем открываем проведение — иначе откроем сессию без подхода.
+          void import('./ui/native/widget-sync')
+            .then((m) => m.syncAllWidgets())
+            .catch(() => {
+              /* виджеты — необязательный слой */
+            });
+        }
+        if (target === 'training_quick') {
+          // «+ Сет» с виджета «Тренировка»: намерение переживает медленный
+          // холодный старт (sessionStorage), событие ниже — только будильник
+          // для уже смонтированного плеера. Метка — до навигации: плеер мог
+          // смонтироваться и подписаться раньше таймера.
+          markPendingQuickSet();
+        }
+        goRef.current('training', 'runtime');
+        window.dispatchEvent(new CustomEvent('training-open-tab', { detail: 'runtime' }));
+        if (target === 'training_quick') {
+          window.setTimeout(() => {
+            if (!isAlive()) return;
+            // Плеер уже забрал отложенное намерение — второй раз не шлём,
+            // иначе один тап «+ Сет» записал бы два подхода.
+            if (!hasPendingQuickSet()) return;
+            window.dispatchEvent(new Event('he-workout-quick-set'));
+          }, 700);
+        }
+        return;
+      }
+      if (
+        target === 'nutrition_scan' ||
+        target === 'nutrition_photo' ||
+        target === 'nutrition_add' ||
+        target === 'nutrition_card_import'
+      ) {
+        // Скан штрихкода, фото этикетки, «Добавить еду» и импорт карточки из
+        // системного «Поделиться» живут в WebView-движках: ведём в «Питание» и
+        // просим экран сразу открыть нужный сценарий. Флаг в sessionStorage
+        // переживает поздний монтаж ленивого экрана.
+        let nutOpen = 'scan';
+        if (target === 'nutrition_photo') nutOpen = 'photo';
+        else if (target === 'nutrition_add' || target === 'nutrition_card_import') nutOpen = 'add';
+        try {
+          sessionStorage.setItem('he:nut-open', nutOpen);
+          if (target === 'nutrition_card_import') sessionStorage.setItem('he:card-share-pending', '1');
+        } catch {
+          /* приватный режим */
+        }
+        handleNavigateRef.current('nutrition');
+        window.setTimeout(() => {
+          if (!isAlive()) return;
+          window.dispatchEvent(new Event('he-nutrition-open'));
+          // Карточку забирает AddFoodPanel (монтаж «Добавить» или уже открытый экран).
+          if (target === 'nutrition_card_import') window.dispatchEvent(new Event('he-food-card-share'));
+        }, 400);
+        return;
+      }
+      if (
+        target === 'training' ||
+        target === 'nutrition' ||
+        target === 'support' ||
+        target === 'calendar' ||
+        target === 'notes'
+      ) {
+        handleNavigateRef.current(target);
+      }
+    } catch {
+      /* deep-link — необязательный слой */
+    }
+  }, []);
+
   // APK: one-shot deep-link из виджета обрабатываем на уровне App, а не только
   // на Главной. Приложение может восстановиться на последней вкладке — тогда
   // DashboardNative не смонтирован и target раньше «залипал» до возврата на
@@ -977,116 +1106,13 @@ export default function App() {
   useEffect(() => {
     if (!isNativeApp() || !initialized) return;
     let alive = true;
+    const isAlive = () => alive;
     const applyTarget = async () => {
       try {
         const { consumeWidgetLaunch } = await import('./core/widget-bridge');
-        const { writePlanDaySelection, todayPlanDate } = await import('./core/plan-day-selection');
         const launch = await consumeWidgetLaunch();
         if (!alive || !launch || launch.target === 'home') return;
-        const target = launch.target;
-        // Строка виджета несёт день/упражнение: фиксируем день до открытия
-        // проведения, иначе плеер откроется на дне из старого выбора.
-        if (launch.dayIndex >= 0) writePlanDaySelection(todayPlanDate(), launch.dayIndex);
-        const isPlayerTarget = target === 'training' || target === 'training_run' || target === 'training_quick';
-        if (isPlayerTarget) {
-          try {
-            if (launch.exercise) sessionStorage.setItem('he:focus-exercise', launch.exercise);
-            else sessionStorage.removeItem('he:focus-exercise');
-          } catch {
-            /* sessionStorage недоступен — фокус упражнения необязателен */
-          }
-          if (launch.exercise) {
-            // Плеер мог уже быть в main: повторный сигнал обработает открытый экран.
-            window.setTimeout(() => window.dispatchEvent(new Event('he-workout-focus-exercise')), 900);
-          }
-        }
-        if (target === 'training_summary' || target === 'training_exercise') {
-          // W2/W3 → «Итоги» дневника на периоде виджета; W4 → лист выбранного
-          // упражнения поверх «Итогов». Ключи одноразовые, с TTL 2 мин (см.
-          // widget-deep-link); пустое упражнение снимает старый лист.
-          if (target === 'training_summary') {
-            storeSummaryPeriodDeepLink(launch.summaryPeriod || 'week');
-          } else {
-            storeExerciseSheetDeepLink(launch.exercise);
-          }
-          go('training', 'results');
-          return;
-        }
-        if (target === 'training_run' || target === 'training_quick') {
-          // Флаги переживают remount ленивого TrainingScreen: он сразу откроет
-          // проведение, а SessionPlayer сам подхватит живую сессию (main/focus).
-          try {
-            sessionStorage.setItem('he:open-workout-once', '1');
-            sessionStorage.setItem('he:auto-resume-live', '1');
-          } catch {
-            /* приватный режим */
-          }
-          if (target === 'training_run') {
-            // Сначала применяем нативные действия очереди (✓/отмена/отдых),
-            // затем открываем проведение — иначе откроем сессию без подхода.
-            void import('./ui/native/widget-sync')
-              .then((m) => m.syncAllWidgets())
-              .catch(() => {
-                /* виджеты — необязательный слой */
-              });
-          }
-          if (target === 'training_quick') {
-            // «+ Сет» с виджета «Тренировка»: намерение переживает медленный
-            // холодный старт (sessionStorage), событие ниже — только будильник
-            // для уже смонтированного плеера. Метка — до навигации: плеер мог
-            // смонтироваться и подписаться раньше таймера.
-            markPendingQuickSet();
-          }
-          go('training', 'runtime');
-          window.dispatchEvent(new CustomEvent('training-open-tab', { detail: 'runtime' }));
-          if (target === 'training_quick') {
-            window.setTimeout(() => {
-              if (!alive) return;
-              // Плеер уже забрал отложенное намерение — второй раз не шлём,
-              // иначе один тап «+ Сет» записал бы два подхода.
-              if (!hasPendingQuickSet()) return;
-              window.dispatchEvent(new Event('he-workout-quick-set'));
-            }, 700);
-          }
-          return;
-        }
-        if (
-          target === 'nutrition_scan' ||
-          target === 'nutrition_photo' ||
-          target === 'nutrition_add' ||
-          target === 'nutrition_card_import'
-        ) {
-          // Скан штрихкода, фото этикетки, «Добавить еду» и импорт карточки из
-          // системного «Поделиться» живут в WebView-движках: ведём в «Питание» и
-          // просим экран сразу открыть нужный сценарий. Флаг в sessionStorage
-          // переживает поздний монтаж ленивого экрана.
-          let nutOpen = 'scan';
-          if (target === 'nutrition_photo') nutOpen = 'photo';
-          else if (target === 'nutrition_add' || target === 'nutrition_card_import') nutOpen = 'add';
-          try {
-            sessionStorage.setItem('he:nut-open', nutOpen);
-            if (target === 'nutrition_card_import') sessionStorage.setItem('he:card-share-pending', '1');
-          } catch {
-            /* приватный режим */
-          }
-          handleNavigate('nutrition');
-          window.setTimeout(() => {
-            if (!alive) return;
-            window.dispatchEvent(new Event('he-nutrition-open'));
-            // Карточку забирает AddFoodPanel (монтаж «Добавить» или уже открытый экран).
-            if (target === 'nutrition_card_import') window.dispatchEvent(new Event('he-food-card-share'));
-          }, 400);
-          return;
-        }
-        if (
-          target === 'training' ||
-          target === 'nutrition' ||
-          target === 'support' ||
-          target === 'calendar' ||
-          target === 'notes'
-        ) {
-          handleNavigate(target);
-        }
+        await applyWidgetLaunch(launch, isAlive);
       } catch {
         /* deep-link — необязательный слой */
       }
@@ -1108,7 +1134,52 @@ export default function App() {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
     };
-  }, [initialized, go, handleNavigate]);
+  }, [initialized, applyWidgetLaunch]);
+
+  // Windows desktop: deep-link `healthengine://` открывает те же экраны, что и
+  // тап по виджету Android. Cold start/второй экземпляр main отдаёт one-shot
+  // через consumeDeepLink (очищает pending), live-ссылки при открытом окне
+  // приходят событием onDeepLink. Один и тот же запуск на холодном старте
+  // может прийти обоими путями — одинаковый ключ в пределах 1.5 с гасим.
+  const applyWidgetLaunchRef = useRef(applyWidgetLaunch);
+  applyWidgetLaunchRef.current = applyWidgetLaunch;
+  useEffect(() => {
+    if (!isDesktopApp() || !initialized) return;
+    let alive = true;
+    const isAlive = () => alive;
+    const dedupe = createDesktopDeepLinkDeduper();
+    const applyDesktopLaunch = (raw: unknown) => {
+      if (!alive) return;
+      try {
+        const launch = normalizeDesktopDeepLink(raw);
+        if (!launch || !dedupe(launch)) return;
+        void applyWidgetLaunchRef.current(launch, isAlive);
+      } catch {
+        /* deep-link — необязательный слой */
+      }
+    };
+    let off: (() => void) | undefined;
+    try {
+      off = desktopOnDeepLink((launch) => applyDesktopLaunch(launch));
+      void desktopConsumeDeepLink()
+        .then((launch) => {
+          if (alive && launch) applyDesktopLaunch(launch);
+        })
+        .catch(() => {
+          /* deep-link — необязательный слой */
+        });
+    } catch {
+      /* deep-link — необязательный слой */
+    }
+    return () => {
+      alive = false;
+      try {
+        off?.();
+      } catch {
+        /* ignore */
+      }
+    };
+  }, [initialized]);
 
   // Виджет не может показать свой Toast (broadcast/JS-слой) — принимаем notice
   // и показываем обычный toast приложения (например, «идёт тренировка другого дня»).

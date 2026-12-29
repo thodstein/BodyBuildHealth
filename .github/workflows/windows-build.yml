@@ -211,11 +211,11 @@ jobs:
           $lines | Set-Content -Path (Join-Path $PWD 'SHA256SUMS-windows.txt') -Encoding ascii
 
       - name: Run desktop smoke test
-        # Проверяем реальный Electron-запуск: предзагрузка/мост, сохранение файла
-        # через системный диалог, планировщик уведомлений, отсутствие pageerror.
-        # В CI шаг не валит релиз при отсутствии интерактивного десктопа у
-        # раннера, но результат виден в Summary/логах.
-        continue-on-error: true
+        # Обязательный гейт сборки и релиза: проверяем реальный Electron-запуск
+        # (предзагрузка/мост, сохранение файла через системный диалог,
+        # автообновление, планировщик напоминаний, отсутствие pageerror).
+        # Падение смоука валит job, а значит и публикацию. В v3.0.55
+        # (run 52437202801) смоук на windows-latest прошёл.
         shell: pwsh
         env:
           HE_DESKTOP_EXECUTABLE: ${{ github.workspace }}\dist-windows\win-unpacked\Health Engine.exe
@@ -284,6 +284,31 @@ jobs:
           name: he-windows-checksums
           path: ./artifacts
 
+      - name: Verify Windows artifacts
+        # Проверяем целостность и версию до публикации: битые/чужие файлы не
+        # должны попасть в релиз.
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          (cd artifacts && sha256sum -c SHA256SUMS-windows.txt)
+          INSTALLER=$(ls ./artifacts/HealthEngine-Setup-*-windows-x64.exe | head -n 1)
+          ZIP=$(ls ./artifacts/HealthEngine-*-windows-x64.zip | head -n 1)
+          case "$INSTALLER" in
+            *"$VERSION"*) ;;
+            *)
+              echo "::error::Имя установщика ($INSTALLER) не содержит версию $VERSION"
+              exit 1
+              ;;
+          esac
+          case "$ZIP" in
+            *"$VERSION"*) ;;
+            *)
+              echo "::error::Имя portable ZIP ($ZIP) не содержит версию $VERSION"
+              exit 1
+              ;;
+          esac
+
       - name: Attach Windows artifacts to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -303,21 +328,86 @@ jobs:
             SIGN_NOTE="Подпись Authenticode отсутствует (секреты сертификата не заданы) — Windows покажет предупреждение SmartScreen."
           fi
           FILES="$INSTALLER $ZIP $SUMS"
+
+          # Секция Windows в notes релиза. Маркер позволяет идемпотентно
+          # заменить её при повторной публикации, не дублируя текст и не
+          # затирая APK/iOS-описание, которое пишет android-apk.
+          SECTION_FILE=$(mktemp)
+          trap 'rm -f "$SECTION_FILE"' EXIT
+          {
+            printf '<!-- windows-assets -->\n'
+            printf '## Windows %s\n\n' "$VERSION"
+            printf -- '- Установщик: `%s`\n' "$(basename "$INSTALLER")"
+            printf -- '- Portable ZIP: `%s`\n' "$(basename "$ZIP")"
+            printf -- '- Контрольные суммы: `SHA256SUMS-windows.txt`\n'
+            printf -- '- %s\n\n' "$SIGN_NOTE"
+            printf 'Подробности: docs/WINDOWS-APP.md.\n'
+            printf '<!-- /windows-assets -->\n'
+          } > "$SECTION_FILE"
+
+          update_release_notes() {
+            local body current new_body
+            # $(...) срезает хвостовые переводы строк, которые добавляет gh/jq —
+            # иначе повторный запуск наращивал бы пустые строки в конце notes.
+            body=$(gh release view "$TAG" --repo "$GH_REPO" --json body -q .body || true)
+            new_body=$(mktemp)
+            if grep -q '<!-- windows-assets -->' <<< "$body"; then
+              printf '%s\n' "$body" | awk -v section="$SECTION_FILE" '
+                BEGIN { while ((getline line < section) > 0) sec = sec line "\n" }
+                /<!-- windows-assets -->/ {
+                  found = 1
+                  printf "%s", sec
+                  skip = 1
+                  if ($0 ~ /<!-- \/windows-assets -->/) skip = 0
+                  next
+                }
+                skip && /<!-- \/windows-assets -->/ { skip = 0; next }
+                skip { next }
+                { print }
+                END { if (!found) printf "%s", sec }
+              ' > "$new_body"
+            else
+              if [ -n "$body" ]; then printf '%s\n\n' "$body" > "$new_body"; else : > "$new_body"; fi
+              cat "$SECTION_FILE" >> "$new_body"
+            fi
+            current=$(cat "$new_body")
+            if [ "$body" = "$current" ]; then
+              echo "Notes релиза $TAG уже содержат актуальную секцию Windows"
+            else
+              gh release edit "$TAG" --repo "$GH_REPO" --notes-file "$new_body"
+              echo "Notes релиза $TAG обновлены секцией Windows"
+            fi
+            rm -f "$new_body"
+          }
+
           # Релиз мог создать android-apk из того же тега — ждём его до 6 минут,
           # чтобы не плодить гонку gh release create.
           for i in $(seq 1 36); do
             if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
               # shellcheck disable=SC2086
               gh release upload "$TAG" $FILES --clobber --repo "$GH_REPO"
+              update_release_notes
               echo "Windows-артефакты приложены к релизу $TAG"
               exit 0
             fi
             sleep 10
           done
+
           # shellcheck disable=SC2086
-          gh release create "$TAG" $FILES \
+          if gh release create "$TAG" $FILES \
             --repo "$GH_REPO" \
             --target "$GITHUB_SHA" \
             --title "Health Engine $TAG" \
-            --notes "Windows $VERSION: установщик HealthEngine-Setup-$VERSION-windows-x64.exe и portable ZIP. $SIGN_NOTE Подробности: docs/WINDOWS-APP.md."
-          echo "Релиз $TAG создан с Windows-артефактами"
+            --notes-file "$SECTION_FILE"; then
+            echo "Релиз $TAG создан с Windows-артефактами"
+          elif gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            # Релиз успели создать параллельно (android-apk/ios-build/повторный
+            # запуск) — один раз догружаем файлы в уже существующий релиз.
+            # shellcheck disable=SC2086
+            gh release upload "$TAG" $FILES --clobber --repo "$GH_REPO"
+            update_release_notes
+            echo "Релиз $TAG появился параллельно — Windows-артефакты приложены"
+          else
+            echo "::error::Не удалось создать релиз $TAG"
+            exit 1
+          fi

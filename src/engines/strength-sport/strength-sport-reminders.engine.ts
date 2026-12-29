@@ -1,15 +1,22 @@
 /**
  * strength-sport-reminders.engine.ts — напоминания плана ТА/стронга (P2).
  *
- * Локальные уведомления (APK) / превью расписания (web); напоминания — помощник,
- * не медицинская рекомендация; время условное, расписание соревнований уточняет пользователь.
+ * Локальные уведомления (APK / Windows desktop) / превью расписания (web);
+ * напоминания — помощник, не медицинская рекомендация; время условное,
+ * расписание соревнований уточняет пользователь.
  *
  * ID: 640000..640199 — вне зарезервированных диапазонов core (41000 / 690000 / 730000).
  */
 import type { StrengthSportPlan } from './strength-sport.types';
 import { sessionDateIso } from './strength-sport-export';
 import { isIsoDate } from '../../core/local-date';
-import { isCapacitorNative } from '../../core/app-platform';
+import { isCapacitorNative, isDesktopApp } from '../../core/app-platform';
+import {
+  cancelDesktopReminders,
+  desktopReminderCapability,
+  desktopReminderRequestPermission,
+  scheduleDesktopReminders,
+} from '../../core/desktop-reminder-driver';
 
 export const SS_REMINDER_IDS_KEY = 'he_ss_reminder_ids_v1';
 export const SS_REMINDER_ID_BASE = 640_000;
@@ -40,6 +47,7 @@ type SSNotifyPermission = 'granted' | 'denied' | 'prompt' | 'unsupported';
 
 export interface SSReminderDeps {
   isNative?: () => boolean;
+  isDesktop?: () => boolean;
   getCapability?: () => Promise<{ permission: SSNotifyPermission }>;
   requestPermission?: () => Promise<SSNotifyPermission>;
   schedule?: (
@@ -335,6 +343,69 @@ async function nativeCancel(ids: number[]): Promise<void> {
 }
 
 /* ------------------------------------------------------------------ */
+/* Windows desktop (main-процесс, desktop-bridge)                      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Платформа локальных напоминаний: explicit deps.isNative/isDesktop (тесты),
+ * иначе app-platform: desktop проверяется раньше Capacitor (как в detectAppPlatform).
+ */
+function resolvePlatformFlags(deps?: Pick<SSReminderDeps, 'isNative' | 'isDesktop'>): {
+  native: boolean;
+  desktop: boolean;
+} {
+  let desktop = false;
+  if (typeof deps?.isDesktop === 'function') {
+    try {
+      desktop = deps.isDesktop() === true;
+    } catch {
+      desktop = false;
+    }
+  } else if (typeof deps?.isNative !== 'function') {
+    try {
+      desktop = typeof isDesktopApp === 'function' && isDesktopApp() === true;
+    } catch {
+      desktop = false;
+    }
+  }
+  let native = false;
+  if (!desktop) {
+    try {
+      native =
+        typeof deps?.isNative === 'function'
+          ? deps.isNative() === true
+          : typeof isCapacitorNative === 'function' && isCapacitorNative() === true;
+    } catch {
+      native = false;
+    }
+  }
+  return { native, desktop };
+}
+
+async function desktopCapability(): Promise<{ available: boolean; permission: SSNotifyPermission }> {
+  const cap = await desktopReminderCapability();
+  return { available: cap.available, permission: cap.permission };
+}
+
+async function desktopRequestPermission(): Promise<SSNotifyPermission> {
+  return desktopReminderRequestPermission();
+}
+
+async function desktopSchedule(items: Array<{ id: number; at: Date; title: string; body: string }>): Promise<{
+  ok: boolean;
+  error?: string;
+}> {
+  const res = await scheduleDesktopReminders(items);
+  return res.ok ? { ok: true } : { ok: false, error: res.error };
+}
+
+async function desktopCancel(ids: number[]): Promise<void> {
+  if (!ids.length) return;
+  const ok = await cancelDesktopReminders(ids);
+  if (!ok) throw new Error('планировщик уведомлений Windows недоступен');
+}
+
+/* ------------------------------------------------------------------ */
 /* Sync / cancel                                                       */
 /* ------------------------------------------------------------------ */
 
@@ -362,12 +433,7 @@ export async function syncSSReminders(
   try {
     const reminders = buildSSReminderPlan(plan, opts);
     const ids = reminders.map((r) => r.id);
-    let native = false;
-    try {
-      native = typeof deps?.isNative === 'function' ? deps.isNative() === true : isCapacitorNative();
-    } catch {
-      native = false;
-    }
+    const { native, desktop } = resolvePlatformFlags(deps);
     if (reminders.length === 0) {
       // 0 будущих напоминаний: ранее запланированные tracked id всё равно снимаем,
       // а ключ очищаем только после успешной отмены.
@@ -376,7 +442,8 @@ export async function syncSSReminders(
         try {
           if (typeof deps?.cancel === 'function') await deps.cancel(tracked);
           else if (native) await nativeCancel(tracked);
-          // не native и без deps.cancel — браузерных уведомлений нет, отменять нечего
+          else if (desktop) await desktopCancel(tracked);
+          // не native/desktop и без deps.cancel — браузерных уведомлений нет, отменять нечего
         } catch (e) {
           return {
             status: 'error',
@@ -392,7 +459,7 @@ export async function syncSSReminders(
     }
 
     const injectedSchedule = typeof deps?.schedule === 'function';
-    if (!injectedSchedule && !native) {
+    if (!injectedSchedule && !native && !desktop) {
       return { status: 'preview', scheduled: 0, ids, note: PREVIEW_NOTE, reminders };
     }
 
@@ -420,12 +487,14 @@ export async function syncSSReminders(
         permission = 'unsupported';
       }
     } else if (!injectedSchedule) {
-      const cap = await nativeCapability();
+      const cap = desktop ? await desktopCapability() : await nativeCapability();
       if (!cap.available) {
         return { status: 'unsupported', scheduled: 0, ids, note: PERM_UNSUPPORTED_NOTE, reminders };
       }
       permission = cap.permission;
-      if (permission === 'prompt') permission = await nativeRequestPermission();
+      if (permission === 'prompt') {
+        permission = desktop ? await desktopRequestPermission() : await nativeRequestPermission();
+      }
     }
 
     if (permission === 'unsupported') {
@@ -441,6 +510,7 @@ export async function syncSSReminders(
       try {
         if (typeof deps?.cancel === 'function') await deps.cancel(tracked);
         else if (native) await nativeCancel(tracked);
+        else if (desktop) await desktopCancel(tracked);
       } catch (e) {
         return {
           status: 'error',
@@ -470,6 +540,7 @@ export async function syncSSReminders(
     let res: { ok: boolean; error?: string } | null = null;
     try {
       if (injectedSchedule) res = await deps!.schedule!(items);
+      else if (desktop) res = await desktopSchedule(items);
       else res = await nativeSchedule(items);
     } catch (e) {
       return {
@@ -513,24 +584,31 @@ export async function syncSSReminders(
 
 /**
  * Снять все отслеживаемые напоминания ТА/стронга и очистить ключ.
- * Вне native без deps.cancel плагин не дёргается (браузерных уведомлений нет).
+ * APK — Capacitor LocalNotifications, desktop — планировщик main-процесса;
+ * на web/Telegram без deps.cancel плагин не дёргается (браузерных уведомлений нет).
  */
-export async function cancelSSReminders(deps?: Pick<SSReminderDeps, 'cancel'>): Promise<{ cancelled: number }> {
+export async function cancelSSReminders(
+  deps?: Pick<SSReminderDeps, 'cancel' | 'isNative' | 'isDesktop'>,
+): Promise<{ cancelled: number }> {
   const tracked = loadTrackedSSReminderIds();
   if (tracked.length === 0) {
     removeStorage(SS_REMINDER_IDS_KEY);
     return { cancelled: 0 };
   }
+  const { native, desktop } = resolvePlatformFlags(deps);
   let cancelled = 0;
   try {
     if (typeof deps?.cancel === 'function') {
       await deps.cancel(tracked);
       cancelled = tracked.length;
-    } else if (isCapacitorNative()) {
+    } else if (desktop) {
+      await desktopCancel(tracked);
+      cancelled = tracked.length;
+    } else if (native) {
       await nativeCancel(tracked);
       cancelled = tracked.length;
     } else {
-      // не native и без deps.cancel — браузерных уведомлений нет, отменять нечего
+      // не native/desktop и без deps.cancel — браузерных уведомлений нет, отменять нечего
       cancelled = tracked.length;
     }
   } catch {

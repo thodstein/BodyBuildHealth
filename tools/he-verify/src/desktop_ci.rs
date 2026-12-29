@@ -132,6 +132,31 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
         r#"gh release upload "\$TAG" \$FILES --clobber"#,
         "publish не загружает Windows-артефакты в релиз",
     );
+    if wf.contains("continue-on-error: true") {
+        ctx.fail(
+            "windows-build.yml: continue-on-error: true запрещён — desktop smoke обязан валить сборку и релиз",
+        );
+    }
+    match wf.find("\n  publish:\n").map(|pos| &wf[pos..]) {
+        Some(publish) => {
+            if !publish.contains("sha256sum -c SHA256SUMS-windows.txt") {
+                ctx.fail(
+                    "windows-build.yml: publish не проверяет контрольные суммы (sha256sum -c SHA256SUMS-windows.txt)",
+                );
+            }
+            if !publish.contains("gh release edit") {
+                ctx.fail(
+                    "windows-build.yml: publish не обновляет notes существующего релиза (gh release edit)",
+                );
+            }
+            if !publish.contains("<!-- windows-assets -->") {
+                ctx.fail(
+                    "windows-build.yml: publish не содержит маркер секции Windows <!-- windows-assets -->",
+                );
+            }
+        }
+        None => ctx.fail("windows-build.yml: не найден job publish"),
+    }
 
     // Desktop-стили подключаются только для платформы desktop и не должны
     // протекать в APK/iOS/web: все селекторы обязаны начинаться с html.app-desktop.
@@ -201,10 +226,46 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "desktop/reminder-tasks.cjs",
             "фоновые задачи напоминаний Windows",
         ),
+        (
+            "desktop/reminder-sync-log.cjs",
+            "журнал синхронизации фоновых задач напоминаний",
+        ),
         ("desktop/updater.cjs", "движок автообновлений Windows"),
+        (
+            "desktop/update-history.cjs",
+            "история автообновлений Windows",
+        ),
+        (
+            "desktop/speech-caps.cjs",
+            "диктовка Windows (System.Speech)",
+        ),
+        (
+            "desktop/deep-links.cjs",
+            "deep links healthengine:// Windows",
+        ),
+        (
+            "src/core/pl-set-video-store.ts",
+            "хранилище видео подхода Windows (IndexedDB)",
+        ),
+        (
+            "src/core/desktop-reminder-driver.ts",
+            "драйвер напоминаний Windows (main-планировщик)",
+        ),
+        (
+            "src/engines/desktop-dictation.ts",
+            "диктовка Windows в renderer",
+        ),
+        (
+            "src/core/desktop-deep-link-target.ts",
+            "нормализация deep links Windows в renderer",
+        ),
         (
             "src/ui/desktop/DesktopUpdateCard.tsx",
             "карточка обновлений Windows",
+        ),
+        (
+            "src/ui/desktop/update-text.ts",
+            "тексты автообновлений Windows",
         ),
         ("desktop/desktop-settings.cjs", "настройки Windows-оболочки"),
         ("src/styles-desktop.css", "desktop-стили экранов"),
@@ -235,9 +296,16 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "he:schedule-recurring-notification",
             "he:print-html",
             "he:get-update-state",
+            "he:get-update-history",
             "he:check-update",
             "he:install-update",
             "he:update-status",
+            "he:get-reminder-task-status",
+            "he:speech-caps",
+            "he:speech-recognize",
+            "he:consume-deep-link",
+            "he:deep-link",
+            "setAsDefaultProtocolClient",
             "he:get-idle-seconds",
             "he:system-lock",
             "he:lock-now",
@@ -249,9 +317,16 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "he:window-visibility",
             "reminder-store.cjs",
             "reminder-tasks.cjs",
+            "reminder-sync-log.cjs",
             "updater.cjs",
+            "update-history.cjs",
+            "speech-caps.cjs",
+            "deep-links.cjs",
             "desktop-settings.cjs",
             "scheduled-notifications.json",
+            "update-history.json",
+            "estimateRequiredDiskBytes",
+            "checkDiskSpace",
             "powerSaveBlocker",
             "setLoginItemSettings",
             "new Tray",
@@ -279,9 +354,15 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "scheduleNotification",
             "scheduleRecurringNotification",
             "getUpdateState",
+            "getUpdateHistory",
             "checkUpdate",
             "installUpdate",
             "onUpdateStatus",
+            "getReminderTaskStatus",
+            "getSpeechCapabilities",
+            "recognizeSpeech",
+            "consumeDeepLink",
+            "onDeepLink",
             "onToggleNav",
             "getDesktopSettings",
             "setDesktopSettings",
@@ -313,7 +394,11 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "desktop/schedule.cjs",
             "desktop/reminder-store.cjs",
             "desktop/reminder-tasks.cjs",
+            "desktop/reminder-sync-log.cjs",
             "desktop/updater.cjs",
+            "desktop/update-history.cjs",
+            "desktop/speech-caps.cjs",
+            "desktop/deep-links.cjs",
             "desktop/desktop-settings.cjs",
             "!node_modules/**/*",
         ] {
@@ -336,6 +421,9 @@ pub fn windows_fails(root: &Path) -> Vec<String> {
             "fetchChecksum",
             "downloadInstaller",
             "fetchReleaseFeed",
+            "estimateRequiredDiskBytes",
+            "checkDiskSpace",
+            "disk-space",
             "--updated",
             "/S",
         ] {
@@ -566,8 +654,17 @@ mod tests {
             "desktop/schedule.cjs",
             "desktop/reminder-store.cjs",
             "desktop/reminder-tasks.cjs",
+            "desktop/reminder-sync-log.cjs",
             "desktop/updater.cjs",
+            "desktop/update-history.cjs",
+            "desktop/speech-caps.cjs",
+            "desktop/deep-links.cjs",
             "desktop/desktop-settings.cjs",
+            "src/core/pl-set-video-store.ts",
+            "src/core/desktop-reminder-driver.ts",
+            "src/engines/desktop-dictation.ts",
+            "src/core/desktop-deep-link-target.ts",
+            "src/ui/desktop/update-text.ts",
             "desktop/build/icon.ico",
             "desktop/build/icon.png",
             "electron-builder.cjs",
@@ -615,6 +712,71 @@ mod tests {
                 .iter()
                 .any(|f| f.contains("Get-AuthenticodeSignature")),
             "expected Authenticode failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn windows_smoke_continue_on_error_fails() {
+        let dir = windows_fixture();
+        let wf = dir.join(".github/workflows/windows-build.yml");
+        let text = fs::read_to_string(&wf).expect("read");
+        let patched = text.replace(
+            "run: node e2e/windows-desktop-smoke.mjs",
+            "continue-on-error: true\n        run: node e2e/windows-desktop-smoke.mjs",
+        );
+        assert!(patched != text, "fixture must contain smoke step");
+        fs::write(&wf, patched).expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails.iter().any(|f| f.contains("continue-on-error")),
+            "expected continue-on-error failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn windows_publish_without_checksum_verify_fails() {
+        let dir = windows_fixture();
+        let wf = dir.join(".github/workflows/windows-build.yml");
+        let text = fs::read_to_string(&wf).expect("read");
+        let patched = text.replace(
+            "sha256sum -c SHA256SUMS-windows.txt",
+            "echo skipped-checksum-verify",
+        );
+        assert!(
+            patched != text,
+            "fixture must contain checksum verification"
+        );
+        fs::write(&wf, patched).expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails
+                .iter()
+                .any(|f| f.contains("sha256sum -c SHA256SUMS-windows.txt")),
+            "expected checksum verification failure, got {fails:#?}"
+        );
+    }
+
+    #[test]
+    fn windows_publish_without_notes_update_fails() {
+        let dir = windows_fixture();
+        let wf = dir.join(".github/workflows/windows-build.yml");
+        let text = fs::read_to_string(&wf).expect("read");
+        let patched = text
+            .replace("gh release edit", "echo skipped-notes-edit")
+            .replace("<!-- windows-assets -->", "<!-- windows-skip -->");
+        assert!(patched != text, "fixture must contain notes update");
+        fs::write(&wf, patched).expect("write");
+        let fails = windows_fails(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            fails.iter().any(|f| f.contains("gh release edit")),
+            "expected release notes update failure, got {fails:#?}"
+        );
+        assert!(
+            fails.iter().any(|f| f.contains("windows-assets")),
+            "expected notes marker failure, got {fails:#?}"
         );
     }
 

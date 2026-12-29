@@ -23,6 +23,7 @@ import {
   recordSetVideo,
   resolvePlayableVideoUrl,
 } from '../../../core/native-bridge';
+import { isSetVideoUri, pruneSetVideoBlobs } from '../../../core/pl-set-video-store';
 import { isDesktopApp } from '../../../core/app-platform';
 import { hapticImpact } from '../../../core/telegram';
 import { VideoAnalysisStage } from '../TrainingScreen_parts/VideoAnalysisStage';
@@ -36,7 +37,11 @@ export interface PLSetVideoButtonProps {
 }
 
 const getStorage = (): Storage | null => {
-  try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; }
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
 };
 
 function guessLift(exercise: string): Lift {
@@ -56,6 +61,17 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
 
   React.useEffect(() => {
     let alive = true;
+    let ownedUrl: string | null = null;
+    const releaseOwned = () => {
+      if (!ownedUrl) return;
+      const url = ownedUrl;
+      ownedUrl = null;
+      try {
+        if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
+      } catch {
+        /* ignore */
+      }
+    };
     if (!analyzeOpen || !ref?.uri) {
       setPlayableUrl(null);
       return;
@@ -64,12 +80,31 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
       setPlayableUrl(null);
       return;
     }
-    void resolvePlayableVideoUrl(ref.uri).then((resolved) => {
-      if (alive) setPlayableUrl(resolved);
-    }).catch(() => {
-      if (alive) setPlayableUrl(null);
-    });
-    return () => { alive = false; };
+    const sourceUri = ref.uri;
+    void resolvePlayableVideoUrl(sourceUri)
+      .then((resolved) => {
+        const owned = Boolean(resolved && isSetVideoUri(sourceUri) && resolved !== sourceUri);
+        if (!alive) {
+          // idb-ссылка превращается в новый blob-URL — если эффект уже снят, освобождаем его.
+          if (owned && resolved) {
+            try {
+              URL.revokeObjectURL(resolved);
+            } catch {
+              /* ignore */
+            }
+          }
+          return;
+        }
+        if (owned) ownedUrl = resolved;
+        setPlayableUrl(resolved);
+      })
+      .catch(() => {
+        if (alive) setPlayableUrl(null);
+      });
+    return () => {
+      alive = false;
+      releaseOwned();
+    };
   }, [analyzeOpen, ref?.uri]);
 
   const persistFresh = (mutator: (fresh: PLSetVideoStore) => { store: PLSetVideoStore; removed?: string | null }) => {
@@ -80,27 +115,52 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
     setStore(pruned);
     if (removed) void deleteSetVideoFile(removed);
     for (const uri of droppedUris) void deleteSetVideoFile(uri);
+    if (isDesktopApp()) {
+      // Чистим осиротевшие записи IndexedDB (idb:set-video/), не привязанные к подходам.
+      const keepUris = pruned.items.map((item) => item.uri);
+      void pruneSetVideoBlobs({ keepUris }).catch(() => {});
+    }
     return pruned;
   };
 
   const onRecord = async () => {
     if (busy) return;
     if (!isVideoCaptureSupported()) {
-      onNote?.(isDesktopApp() ? '🎥 Запись видео недоступна: не найдена камера или MediaRecorder.' : '🎥 Запись видео доступна в приложении (APK). В браузере ролик не сохранится — откройте тренировку в приложении.');
+      onNote?.(
+        isDesktopApp()
+          ? '🎥 Запись видео недоступна: не найдена камера или MediaRecorder.'
+          : '🎥 Запись видео доступна в приложении (APK). В браузере ролик не сохранится — откройте тренировку в приложении.',
+      );
       return;
     }
     setBusy(true);
     try {
       const res = await recordSetVideo();
-      if (!res) { onNote?.('🎥 Запись видео отменена или камера недоступна.'); return; }
+      if (!res) {
+        onNote?.('🎥 Запись видео отменена или камера недоступна.');
+        return;
+      }
       persistFresh((fresh) => {
         const { store: next, replacedUri } = upsertSetVideo(fresh, {
-          date, exercise, setNumber, uri: res.uri, source: 'recorded',
+          date,
+          exercise,
+          setNumber,
+          uri: res.uri,
+          source: 'recorded',
         });
         return { store: next, removed: replacedUri };
       });
       hapticImpact('light');
-      onNote?.(`🎥 Видео привязано к подходу ${setNumber} · ${exercise}. ${isDesktopApp() ? 'Ссылка действует до перезапуска приложения.' : 'Ссылка хранится в приложении.'}`);
+      const desktop = isDesktopApp();
+      const persistent = res.persistent === true || isSetVideoUri(res.uri);
+      onNote?.(
+        `🎥 Видео привязано к подходу ${setNumber} · ${exercise}. ` +
+          (desktop
+            ? persistent
+              ? 'Видео сохранено в приложении и переживёт перезапуск.'
+              : 'Ссылка действует до перезапуска приложения.'
+            : 'Ссылка хранится в приложении.'),
+      );
     } finally {
       setBusy(false);
     }
@@ -132,22 +192,58 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
             data-pl="set-video-play"
             onClick={onPlay}
             title={ref.source === 'gallery' ? 'Видео из галереи' : 'Записанное в приложении'}
-            style={{ minHeight: 44, padding: '4px 8px', borderRadius: 8, border: '1px solid var(--info, #1e90ff)', background: 'var(--info-soft, rgba(56,189,248,0.14))', color: 'var(--info, #1e90ff)', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
-          >🎥 видео</button>
+            style={{
+              minHeight: 44,
+              padding: '4px 8px',
+              borderRadius: 8,
+              border: '1px solid var(--info, #1e90ff)',
+              background: 'var(--info-soft, rgba(56,189,248,0.14))',
+              color: 'var(--info, #1e90ff)',
+              fontSize: 11,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            🎥 видео
+          </button>
           <button
             type="button"
             data-pl="set-video-analyze"
             onClick={() => setAnalyzeOpen(true)}
             title="Разобрать технику и скорость"
-            style={{ minHeight: 44, padding: '4px 7px', borderRadius: 8, border: '1px solid var(--accent-line, rgba(0,230,138,0.45))', background: 'var(--accent-soft, rgba(0,230,138,0.14))', color: 'var(--accent, #00e68a)', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
-          >📐</button>
+            style={{
+              minHeight: 44,
+              padding: '4px 7px',
+              borderRadius: 8,
+              border: '1px solid var(--accent-line, rgba(0,230,138,0.45))',
+              background: 'var(--accent-soft, rgba(0,230,138,0.14))',
+              color: 'var(--accent, #00e68a)',
+              fontSize: 11,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            📐
+          </button>
           <button
             type="button"
             data-pl="set-video-remove"
             onClick={onRemove}
             aria-label="Убрать видео подхода"
-            style={{ minHeight: 44, minWidth: 44, width: 44, borderRadius: 8, border: '1px solid var(--border-strong, rgba(255,255,255,0.16))', background: 'transparent', color: 'var(--text, #f8fafc)', fontSize: 11, cursor: 'pointer' }}
-          >✕</button>
+            style={{
+              minHeight: 44,
+              minWidth: 44,
+              width: 44,
+              borderRadius: 8,
+              border: '1px solid var(--border-strong, rgba(255,255,255,0.16))',
+              background: 'transparent',
+              color: 'var(--text, #f8fafc)',
+              fontSize: 11,
+              cursor: 'pointer',
+            }}
+          >
+            ✕
+          </button>
         </>
       ) : (
         <button
@@ -156,8 +252,20 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
           onClick={onRecord}
           disabled={busy}
           aria-label="Записать видео подхода"
-          style={{ minHeight: 44, padding: '4px 8px', borderRadius: 8, border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))', background: 'var(--surface-2, #181d26)', color: 'var(--text-dim, rgba(248,250,252,0.68))', fontSize: 11, fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}
-        >{busy ? '…' : '🎥'}</button>
+          style={{
+            minHeight: 44,
+            padding: '4px 8px',
+            borderRadius: 8,
+            border: '1px solid var(--border-subtle, rgba(255,255,255,0.08))',
+            background: 'var(--surface-2, #181d26)',
+            color: 'var(--text-dim, rgba(248,250,252,0.68))',
+            fontSize: 11,
+            fontWeight: 700,
+            cursor: busy ? 'wait' : 'pointer',
+          }}
+        >
+          {busy ? '…' : '🎥'}
+        </button>
       )}
       {analyzeOpen && (
         <VideoAnalysisStage
@@ -166,7 +274,10 @@ export const PLSetVideoButton: React.FC<PLSetVideoButtonProps> = ({ date, exerci
           initialUrl={playableUrl}
           defaultFullscreen
           hideControlsWhenEmpty
-          onClose={() => { setAnalyzeOpen(false); setPlayableUrl(null); }}
+          onClose={() => {
+            setAnalyzeOpen(false);
+            setPlayableUrl(null);
+          }}
           onAnalyzed={(m, fileName) => {
             try {
               const raw = JSON.parse(localStorage.getItem('he_cv_reports') || '[]');

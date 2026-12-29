@@ -4,6 +4,35 @@
  * картинка-сводка плана (модель + canvas-отрисовка).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const bridgeMocks = vi.hoisted(() => ({
+  desktopScheduleNotification: vi.fn(async (..._args: unknown[]) => true),
+  desktopCancelNotifications: vi.fn(async (..._args: unknown[]) => true),
+  nativeCheckPermissions: vi.fn(async () => ({ display: 'granted' })),
+  nativeRequestPermissions: vi.fn(async () => ({ display: 'granted' })),
+  nativeSchedule: vi.fn(async (..._args: unknown[]) => ({ notifications: [] })),
+  nativeCancel: vi.fn(async (..._args: unknown[]) => undefined),
+}));
+
+vi.mock('@capacitor/local-notifications', () => ({
+  LocalNotifications: {
+    checkPermissions: bridgeMocks.nativeCheckPermissions,
+    requestPermissions: bridgeMocks.nativeRequestPermissions,
+    schedule: bridgeMocks.nativeSchedule,
+    cancel: bridgeMocks.nativeCancel,
+  },
+}));
+
+vi.mock('../../../core/desktop-bridge', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    desktopScheduleNotification: bridgeMocks.desktopScheduleNotification,
+    desktopCancelNotifications: bridgeMocks.desktopCancelNotifications,
+  };
+});
+
+import { resetAppPlatformCache } from '../../../core/app-platform';
 import {
   BB_REMINDER_ID_BASE,
   BB_REMINDER_IDS_KEY,
@@ -116,6 +145,12 @@ describe('D-10: планирование напоминаний ББ-плана'
 describe('D-10: sync/cancel/resync и разрешения', () => {
   beforeEach(() => {
     localStorage.clear();
+    bridgeMocks.desktopScheduleNotification.mockReset().mockResolvedValue(true);
+    bridgeMocks.desktopCancelNotifications.mockReset().mockResolvedValue(true);
+    bridgeMocks.nativeCheckPermissions.mockReset().mockResolvedValue({ display: 'granted' });
+    bridgeMocks.nativeRequestPermissions.mockReset().mockResolvedValue({ display: 'granted' });
+    bridgeMocks.nativeSchedule.mockReset().mockResolvedValue({ notifications: [] });
+    bridgeMocks.nativeCancel.mockReset().mockResolvedValue(undefined);
   });
 
   it('syncBBReminders: планирует, сохраняет tracked ids/источник; повторный sync отменяет старые', async () => {
@@ -194,6 +229,99 @@ describe('D-10: sync/cancel/resync и разрешения', () => {
     expect(failed.note).toContain('boom');
     expect(localStorage.getItem(BB_REMINDER_IDS_KEY)).toBeNull();
     expect(localStorage.getItem(BB_REMINDER_SOURCE_KEY)).toBeNull();
+  });
+
+  it('desktop: планирует через main-процесс с id/временем из плана, сохраняет tracked; повторный sync и cancel снимают через мост', async () => {
+    const plan = buildBBPlan(makeInput());
+    const expected = buildBBReminderPlan(plan, { now: NOW, horizonDays: 21 });
+
+    const res = await syncBBReminders(plan, { now: NOW, horizonDays: 21 }, { isDesktop: () => true });
+
+    expect(res.status).toBe('scheduled');
+    expect(res.scheduled).toBe(expected.length);
+    expect(res.ids).toEqual(expected.map((r) => r.id));
+    expect(bridgeMocks.desktopScheduleNotification).toHaveBeenCalledTimes(expected.length);
+    const first = expected[0];
+    expect(bridgeMocks.desktopScheduleNotification).toHaveBeenNthCalledWith(
+      1,
+      first.id,
+      first.title,
+      first.body,
+      new Date(first.atISO).getTime(),
+    );
+    expect(loadTrackedBBReminderIds()).toEqual(expected.map((r) => r.id));
+    expect(loadStoredBBReminderSource()?.planId).toBe(plan.id);
+    // На desktop Capacitor-плагин не трогается.
+    expect(bridgeMocks.nativeCheckPermissions).not.toHaveBeenCalled();
+    expect(bridgeMocks.nativeSchedule).not.toHaveBeenCalled();
+    expect(bridgeMocks.nativeCancel).not.toHaveBeenCalled();
+
+    bridgeMocks.desktopCancelNotifications.mockClear();
+    const second = await syncBBReminders(plan, { now: NOW, horizonDays: 21 }, { isDesktop: () => true });
+    expect(second.status).toBe('scheduled');
+    expect(bridgeMocks.desktopCancelNotifications).toHaveBeenCalledWith(expected.map((r) => r.id));
+    expect(bridgeMocks.desktopScheduleNotification).toHaveBeenCalledTimes(expected.length * 2);
+
+    bridgeMocks.desktopCancelNotifications.mockClear();
+    const off = await cancelBBReminders({ isDesktop: () => true });
+    expect(off.cancelled).toBe(second.scheduled);
+    expect(bridgeMocks.desktopCancelNotifications).toHaveBeenCalledWith(second.ids);
+    expect(loadTrackedBBReminderIds()).toEqual([]);
+    expect(loadStoredBBReminderSource()).toBeNull();
+  });
+
+  it('desktop: автоопределение платформы (window.heDesktop) и частичный отказ планировщика с откатом', async () => {
+    const plan = buildBBPlan(makeInput());
+    const expected = buildBBReminderPlan(plan, { now: NOW, horizonDays: 21 });
+
+    (window as unknown as { heDesktop?: unknown }).heDesktop = { isDesktop: true };
+    resetAppPlatformCache();
+    try {
+      const res = await syncBBReminders(plan, { now: NOW, horizonDays: 21 });
+      expect(res.status).toBe('scheduled');
+      expect(bridgeMocks.desktopScheduleNotification).toHaveBeenCalledTimes(expected.length);
+    } finally {
+      delete (window as unknown as { heDesktop?: unknown }).heDesktop;
+      resetAppPlatformCache();
+    }
+
+    // Отказ на втором элементе: первый снимается откатом, tracked-ключ не сохраняется.
+    localStorage.clear();
+    bridgeMocks.desktopScheduleNotification.mockReset();
+    bridgeMocks.desktopScheduleNotification.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    bridgeMocks.desktopCancelNotifications.mockClear();
+    const fail = await syncBBReminders(plan, { now: NOW, horizonDays: 21 }, { isDesktop: () => true });
+    expect(fail.status).toBe('error');
+    expect(bridgeMocks.desktopCancelNotifications).toHaveBeenCalledWith([expected[0].id]);
+    expect(localStorage.getItem(BB_REMINDER_IDS_KEY)).toBeNull();
+    expect(localStorage.getItem(BB_REMINDER_SOURCE_KEY)).toBeNull();
+  });
+
+  it('desktop: web-превью сохраняется при явном web/desktop=false; native Capacitor-путь без изменений', async () => {
+    const plan = buildBBPlan(makeInput());
+    const expected = buildBBReminderPlan(plan, { now: NOW, horizonDays: 21 });
+
+    const web = await syncBBReminders(plan, { now: NOW }, { isNative: () => false, isDesktop: () => false });
+    expect(web.status).toBe('preview');
+    expect(bridgeMocks.desktopScheduleNotification).not.toHaveBeenCalled();
+    expect(bridgeMocks.nativeSchedule).not.toHaveBeenCalled();
+
+    const native = await syncBBReminders(plan, { now: NOW, horizonDays: 21 }, { isNative: () => true });
+    expect(native.status).toBe('scheduled');
+    expect(native.scheduled).toBe(expected.length);
+    expect(bridgeMocks.nativeCheckPermissions).toHaveBeenCalledTimes(1);
+    expect(bridgeMocks.nativeSchedule).toHaveBeenCalledTimes(1);
+    const arg = bridgeMocks.nativeSchedule.mock.calls[0][0] as {
+      notifications: Array<{ id: number; title: string; body: string; schedule: { at: Date } }>;
+    };
+    expect(arg.notifications).toHaveLength(expected.length);
+    expect(arg.notifications[0]).toMatchObject({
+      id: expected[0].id,
+      title: expected[0].title,
+      body: expected[0].body,
+    });
+    expect(arg.notifications[0].schedule.at.getTime()).toBe(new Date(expected[0].atISO).getTime());
+    expect(bridgeMocks.desktopScheduleNotification).not.toHaveBeenCalled();
   });
 });
 

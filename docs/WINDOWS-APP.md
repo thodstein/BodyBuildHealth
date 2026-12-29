@@ -175,8 +175,14 @@ Windows — отдельная платформа `desktop`.
   включает Electron `powerSaveBlocker` (`prevent-display-sleep`) на время
   активной тренировки/таймера и отпускает при остановке/сворачивании.
 - **Камера/штрихкоды/видео.** `getUserMedia` + `MediaRecorder` для записи видео
-  подхода (blob-URL живёт до перезапуска приложения и играется встроенным
-  плеером), `BarcodeScanner` на desktop открывается в режиме камеры, фото/файл
+  подхода; на desktop запись сохраняется в IndexedDB (`src/core/pl-set-video-store.ts`,
+  БД `he_pl_set_video_db`, лимит 200 МиБ на запись, URI `idb:set-video/<id>` в
+  `he_pl_set_video`) и переживает перезапуск приложения: `playSetVideo`/
+  `resolvePlayableVideoUrl` отдают временный blob-URL (отзывается при закрытии),
+  `deleteSetVideoFile` удаляет запись из IndexedDB, лишние blob-записи
+  подчищаются при сохранении (`pruneSetVideoBlobs`); если IndexedDB недоступна —
+  честный фолбэк на старый blob-URL с прежней пометкой «до перезапуска».
+  `BarcodeScanner` на desktop открывается в режиме камеры, фото/файл
   штрихкода декодируется `Html5Qrcode.scanFile`; кнопка сканера в «Питании»
   доступна и на desktop. Нативный MLKit остаётся только в APK.
 - **Локальный OCR.** На `app://` серверные `./api/ocr-*` не вызываются: desktop
@@ -219,6 +225,28 @@ Windows — отдельная платформа `desktop`.
   `HE_DESKTOP_UPDATE_DRY_RUN=1`. Баннер `DesktopUpdateBanner` показывает
   доступное обновление/прогресс/проверку/готовность/ошибку; карточка
   «Обновления (Windows)» — в «Профиль → Настройки → 4.4 Windows · система».
+  Диагностика и надёжность:
+  - **История обновлений** — `userData/update-history.json` (`desktop/update-history.cjs`,
+    кольцо до 100 событий: `available/downloading/verifying/ready/installing/
+    installed/up-to-date/error`, версии, код ошибки, подпись, имя установщика,
+    байты); IPC `he:get-update-history`, последние события видны в карточке
+    «Обновления (Windows)» (блок «История обновлений»).
+  - **Префлайт места на диске** (`estimateRequiredDiskBytes` = размер×1,05 + 64 МиБ,
+    `checkDiskSpace` через `fs.statfs`): при нехватке места загрузка не
+    начинается, ошибка `disk-space` с понятным текстом; если `statfs` недоступен —
+    загрузка не блокируется.
+  - **Копия предыдущего установщика и восстановление:** установщик текущей
+    установленной версии сохраняется в `userData/updates` как копия для ручного
+    отката (удаляется при следующей загрузке обновления); при старте с
+    сохранённым состоянием `installing` (установка не завершилась) проверенный по
+    SHA-256 установщик возвращается в фазу `ready` без повторной загрузки; при
+    первом старте новой версии пишется событие `installed` (`from → latest`).
+  - **Параллельные вызовы:** проверка и установка single-flight
+    (`updateCheckPromise`/`updateInstallPromise`/`updateSpawned`); ручная проверка
+    из меню/трея во время скачивания/готовности/установки показывает уведомление
+    о текущем состоянии; прогресс в трее обновляется не чаще раза в секунду;
+    при обрыве `.part` удаляется, ошибка сохраняется, повтор — через 30 минут или
+    кнопкой «Повторить».
 - **Фоновые напоминания при закрытом приложении.** Помимо таймеров в процессе
   (`scheduled-notifications.json`), desktop-версия синхронизирует разовые,
   ежедневные и еженедельные напоминания с Планировщиком задач Windows
@@ -233,8 +261,17 @@ Windows — отдельная платформа `desktop`.
   сериализованы (устаревший снимок не вернёт отменённое задание). Поздний
   запуск задачи после сна/гибернации (`-StartWhenAvailable`) допускается до
   30 минут опоздания (и до 2 минут раннего срабатывания); дубль с in-process
-  таймером отсекается по `lastFiredAt`. В тестовом профиле задачи не создаются
-  (opt-in `HE_DESKTOP_REMINDER_TASKS=1`).
+  таймером отсекается по `lastFiredAt`. Синхронизация регистрирует/заменяет
+  нужные задачи (`Register-ScheduledTask -Force`) и только потом удаляет
+  устаревшие в `\HealthEngine\`, затем проверяет фактическое наличие
+  (`Get-ScheduledTask`) и возвращает `{ ok, expected, registered, missing, error }`;
+  при ошибке/недостаче задач main сохраняет статус и журнал
+  (`userData/reminder-tasks-status.json`, `userData/reminder-tasks-log.json`,
+  `desktop/reminder-sync-log.cjs`) и повторяет синхронизацию с нарастающей
+  паузой (1/5/15 мин, сброс при успехе), а IPC `he:get-reminder-task-status`
+  показывает состояние в карточке «Windows-версия» (фоновые задачи: N /
+  ошибка с фолбэком «работают, пока приложение открыто»). В тестовом профиле
+  задачи не создаются (opt-in `HE_DESKTOP_REMINDER_TASKS=1`).
 - **Автоблокировка по бездействию.** В `DesktopLockSettings` добавлено
   `autoLockMinutes` (0/5/15/30/60, по умолчанию 15) — выбор в карточке
   «Блокировка приложения (Windows)». Renderer раз в 15 с сверяет
@@ -243,11 +280,43 @@ Windows — отдельная платформа `desktop`.
   Windows (`powerMonitor` `lock-screen`/`suspend` → `he:system-lock`), после
   скрытия/сворачивания окна и по пункту «Заблокировать приложение» в меню
   «Файл» и трее (`he:lock-now`).
-- **Речь.** Озвучка — web `speechSynthesis` (голоса Windows, если установлены);
-  распознавание речи (диктовка) в Electron недоступно: Chromium Web Speech
-  Recognition в Electron не работает, а в Windows без установленного пакета
-  распознавания (`System.Speech.Recognition` вернул 0 распознавателей на
-  тестовом ПК) нативный мост невозможен — UI честно сообщает об этом.
+- **Речь.** Озвучка — web `speechSynthesis` (голоса Windows, если установлены).
+  Диктовка: Chromium Web Speech Recognition в Electron не работает, поэтому
+  desktop-версия использует системный распознаватель Windows (`System.Speech`):
+  `desktop/speech-caps.cjs` запрашивает
+  `SpeechRecognitionEngine::InstalledRecognizers()` (IPC `he:speech-caps`,
+  кэшируется), UI честно показывает статус: при 0 распознавателей (как на
+  тестовом ПК без языкового пакета «Речь Windows») кнопка неактивна и подсказка
+  объясняет, где добавить язык (`Параметры → Время и язык → Речь`); если
+  распознаватель установлен — `src/engines/desktop-dictation.ts` пишет 16 кГц
+  моно PCM16 WAV из микрофона и отправляет его в main (IPC `he:speech-recognize`,
+  временный WAV в `userData/speech-tmp`), main распознаёт его
+  `SpeechRecognitionEngine` с `DictationGrammar` и возвращает текст. Реальный
+  захват микрофона и распознавание требуют установленного языкового пакета и
+  покрыты юнит-тестами с моками; на тестовом ПК проверен честный статус «нет
+  распознавателя».
+- **Deep links `healthengine://`.** Формат
+  `healthengine://open?target=<цель>&day=<n>&exercise=<имя>&period=<week|month|year|all>`
+  (также короткая форма `healthengine://<цель>`); цели те же, что у виджетов
+  Android (`training`, `training_run`, `training_summary`, `training_exercise`,
+  `nutrition_add`, `nutrition_scan`, `support`, `calendar`, `notes`, `home` и др.).
+  `desktop/deep-links.cjs` строго валидирует URL (схема, цели, границы `day`,
+  длина `exercise`, без credentials/порта); установленное приложение
+  регистрирует протокол в HKCU (`app.setAsDefaultProtocolClient`), холодный
+  старт (`process.argv`) и второй экземпляр (`second-instance`, с приоритетом
+  `--fire-reminder`) доставляют запуск в окно (`he:consume-deep-link`/`he:deep-link`),
+  а renderer (`src/core/desktop-deep-link-target.ts` + `App.tsx`) открывает тот
+  же экран, что и виджет, с дедупом повторной доставки (1,5 с). Кнопки-действия
+  в тостах Windows не добавлялись (активация тостов Windows требует отдельного
+  COM-активатора и на тестовом ПК не проверяема); клик по уведомлению, как и
+  раньше, поднимает окно.
+- **Напоминания ББ-авто / ТА / единоборств на desktop.** `src/core/desktop-reminder-driver.ts`
+  направляет расписания этих движков в main-планировщик
+  (`desktopScheduleNotification`/`desktopCancelNotifications`): на Windows они
+  получают статус `scheduled` (а не `preview`), создают фоновые задачи
+  Планировщика и переживают закрытие приложения; web остаётся превью, APK/iOS —
+  прежний Capacitor-путь. `rescheduleStoredReminderAlarms` в
+  `src/core/notifications.ts` включает эти шаги и на desktop (без Capacitor).
 
 ## 3. Паритет с Android/iOS и честные ограничения
 
@@ -286,11 +355,13 @@ Windows — отдельная платформа `desktop`.
   виджеты рабочего стола, `LiveUpdate` OTA-бандлы и пуш-токены — только мобильные
   платформы. На Windows остаются веб-сценарии: выбор фото/файла, камера через
   `getUserMedia`, синк и установщик обновлений.
-- **Часть каналов напоминаний.** Ядро уведомлений (заметки/задачи/тренер,
-  параметры, курс), расписания `native-bridge` и дневник поддержки работают через
-  планировщик main-процесса; мобильные движки ББ-авто/TA/единоборств, завязанные
-  на Capacitor LocalNotifications напрямую, на Windows ведут себя как web-превью
-  (честный статус в UI, без фоновой доставки).
+- **Каналы напоминаний.** Ядро уведомлений (заметки/задачи/тренер, параметры,
+  курс), расписания `native-bridge`, дневник поддержки, а также движки
+  ББ-авто/ТА/единоборств (`desktop-reminder-driver.ts`) на Windows работают через
+  планировщик main-процесса (в т.ч. фоновые задачи Планировщика Windows при
+  закрытом приложении); web по-прежнему показывает превью, APK/iOS используют
+  Capacitor LocalNotifications. Web-уведомления `Notification` в открытом окне
+  (push-manager, дневники) остаются запасным каналом.
 - **Блокировка входа.** На Windows работает desktop-замок с PIN и опциональным
   Windows Hello (WebAuthn). PIN защищает экран приложения, но не шифрует файлы на
   диске; счётчик ошибок и пауза 30 с хранятся в `he_desktop_lock_throttle_v1`
@@ -313,16 +384,19 @@ Windows — отдельная платформа `desktop`.
 - **Только мобильные функции (на Windows отключены/ведут себя как web).**
   Health Connect/HealthKit (`@capgo/capacitor-health`), импорт веса в здоровье,
   виджеты рабочего стола и их синк, FCM-пуш-токены, нативный MLKit-сканер
-  штрихкодов, нативный оффлайн-диктофон HeSpeech (остаётся Web Speech API, если
-  доступен), тактильная отдача, аппаратная кнопка «Назад» и свайпы вкладок,
+  штрихкодов, нативный оффлайн-диктофон APK HeSpeech (на Windows — только
+  системный распознаватель Windows при наличии языкового пакета, см. §2.2),
+  тактильная отдача, аппаратная кнопка «Назад» и свайпы вкладок,
   `LiveUpdate` OTA и Service Worker/PWA-установка (Electron обновляется
   установщиком). Web/TG/APK-стили (`styles.css`, `styles-native*.css` и т.д.)
   не менялись — Windows-стили живут в отдельном `styles-desktop.css`.
 - **Камера и видео подхода.** На Windows работают веб-камера (`getUserMedia`) и
-  запись через `MediaRecorder`; записанное видео — blob-URL и живёт до
-  перезапуска приложения (после перезапуска ссылка устаревает, запись нужно
-  повторить). Фото — через файл/системный диалог; нативной системной камеры
-  телефона и MLKit нет.
+  запись через `MediaRecorder`; записанное видео подхода сохраняется в IndexedDB
+  и переживает перезапуск (см. §2.2); в резервном режиме без IndexedDB остаётся
+  blob-URL до перезапуска с честной пометкой. Резервная копия данных
+  (`he_pl_set_video`) переносит только ссылки `idb:set-video/<id>`, сами blob'ы
+  остаются локально. Фото — через файл/системный диалог; нативной системной
+  камеры телефона и MLKit нет.
 - **Видео/PDF-ссылки** открываются в системном браузере; встроенные
   PDF-просмотрщики продолжают работать локально.
 
@@ -441,14 +515,23 @@ node --max-old-space-size=4096 ./node_modules/vitest/vitest.mjs run `
   src/core/__tests__/app-platform.test.ts `
   src/core/__tests__/desktop-bridge.test.ts `
   src/core/__tests__/desktop-updater.test.ts `
+  src/core/__tests__/desktop-update-history.test.ts `
   src/core/__tests__/desktop-reminder-tasks.test.ts `
+  src/core/__tests__/desktop-reminder-sync-log.test.ts `
+  src/core/__tests__/desktop-deep-links.test.ts `
+  src/core/__tests__/desktop-speech-caps.test.ts `
+  src/core/__tests__/desktop-reminder-driver.test.ts `
+  src/core/__tests__/pl-set-video-store.test.ts `
   src/core/__tests__/desktop-stores.test.ts `
   src/core/__tests__/desktop-lock.test.ts `
   src/core/__tests__/native-bridge-desktop.test.ts `
   src/core/__tests__/desktop-schedule.test.ts `
   src/core/__tests__/app-updater.test.ts `
+  src/engines/__tests__/note-speech.test.ts `
+  src/engines/__tests__/desktop-dictation.test.ts `
   src/ui/__tests__/desktop-update-banner.test.tsx `
-  src/ui/__tests__/desktop-update-card.test.tsx
+  src/ui/__tests__/desktop-update-card.test.tsx `
+  src/ui/__tests__/app-desktop-deeplink.test.tsx
 npm run verify:windows-ci
 npm run verify:ios-ci
 npm run build:windows              # web-билд + NSIS/portable ZIP в dist-windows/
@@ -463,11 +546,13 @@ npx prettier --check desktop/*.cjs electron-builder.cjs scripts/build-windows*.m
 dry-run установки) и проверяет `data-platform=desktop`, `window.heDesktop`,
 сворачиваемую навигацию, настройки трея/автозапуска, закрытие в трей, wake
 lock, сохранение файла через подменённый системный диалог, backup-хранилище,
-планировщик уведомлений, полный цикл автообновления (фид → загрузка → SHA-256 →
-готовность → install dry-run), `getIdleSeconds`, замок/PIN/re-lock, отклонение
-file:// в `openExternal`, запуск `--fire-reminder` при закрытом приложении
-(headless-напоминание снимает разовую запись) и отсутствие `pageerror`; делает
-скриншот окна в temp.
+планировщик уведомлений, статус фоновых задач, полный цикл автообновления
+(фид → загрузка → SHA-256 → готовность → install dry-run → история событий),
+`getIdleSeconds`, замок/PIN/re-lock, отклонение file:// в `openExternal`, запуск
+`--fire-reminder` при закрытом приложении (headless-напоминание снимает разовую
+запись), deep link `healthengine://` через второй экземпляр, статус
+распознавателей Windows и отсутствие `pageerror`; делает скриншот окна в temp.
+В `windows-build.yml` этот шаг — гейт релиза (без `continue-on-error`).
 
 ## 7. Версии и релиз
 
@@ -485,6 +570,12 @@ file:// в `openExternal`, запуск `--fire-reminder` при закрыто�
   Windows-релиз становится доступен установленным версиям автоматически после
   публикации ассетов; релизы без Windows-ассетов/контрольной суммы игнорируются
   (автоустановка не выполняется).
+- Publish-джоб `windows-build.yml` перед загрузкой проверяет контрольные суммы
+  (`sha256sum -c SHA256SUMS-windows.txt`) и совпадение имён с версией, а при
+  добавлении ассетов к уже существующему релизу (его создал `android-apk`)
+  идемпотентно обновляет Release notes секцией `<!-- windows-assets -->`
+  (версия, артефакты, пометка о подписи) через `gh release edit --notes-file`.
+  Шаг `Run desktop smoke test` — обязательный гейт сборки/публикации.
 - CI (`ci.yml`) дополнительно гоняет `verify:windows-ci` и `verify:ios-ci`.
 
 ## 8. Файлы этой волны
@@ -494,8 +585,14 @@ file:// в `openExternal`, запуск `--fire-reminder` при закрыто�
   (desktop-only чанк сворачиваемой навигации), правки `src/main.tsx`
   (динамические импорты только для `platform === 'desktop'`);
 - `desktop/reminder-store.cjs`, `desktop/reminder-tasks.cjs`,
-  `desktop/desktop-settings.cjs`, `desktop/updater.cjs` (трей, автозапуск,
-  персист и фоновые задачи напоминаний, обязательные автообновления);
+  `desktop/reminder-sync-log.cjs`, `desktop/desktop-settings.cjs`,
+  `desktop/updater.cjs`, `desktop/update-history.cjs`, `desktop/speech-caps.cjs`,
+  `desktop/deep-links.cjs` (трей, автозапуск, персист и фоновые задачи
+  напоминаний с диагностикой, обязательные автообновления с историей,
+  диктовка Windows, deep links); `src/core/pl-set-video-store.ts`,
+  `src/core/desktop-reminder-driver.ts`, `src/core/desktop-deep-link-target.ts`,
+  `src/engines/desktop-dictation.ts` (видео подхода, напоминания ББ/ТА/
+  единоборств, deep links, диктовка);
   `src/core/desktop-lock.ts`, `src/ui/desktop/*` (блокировка PIN/Windows Hello,
   автоблокировка по бездействию, карточки «Windows-версия», «Обновления
   (Windows)» и «Безопасность входа»); правки `src/App.tsx`,
@@ -521,7 +618,16 @@ file:// в `openExternal`, запуск `--fire-reminder` при закрыто�
   `src/core/__tests__/desktop-shell.test.ts`,
   `src/core/__tests__/desktop-lock.test.ts`,
   `src/core/__tests__/desktop-updater.test.ts`,
+  `src/core/__tests__/desktop-update-history.test.ts`,
   `src/core/__tests__/desktop-reminder-tasks.test.ts`,
+  `src/core/__tests__/desktop-reminder-sync-log.test.ts`,
+  `src/core/__tests__/desktop-deep-links.test.ts`,
+  `src/core/__tests__/desktop-speech-caps.test.ts`,
+  `src/core/__tests__/desktop-reminder-driver.test.ts`,
+  `src/core/__tests__/pl-set-video-store.test.ts`,
+  `src/engines/__tests__/desktop-dictation.test.ts`,
+  `src/ui/__tests__/app-desktop-deeplink.test.tsx`,
+  `src/ui/screens/ProfileScreen_v2/__tests__/profile-notes-desktop.test.tsx`,
   `src/core/__tests__/desktop-stores.test.ts`,
   `src/core/__tests__/desktop-ocr-offline.test.ts`,
   `src/core/__tests__/desktop-ocr-pdf.test.ts`,

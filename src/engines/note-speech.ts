@@ -4,9 +4,12 @@
  * Порядок выбора честный и предсказуемый:
  *  1. нативный плагин APK (системные SpeechRecognizer/TextToSpeech) — он есть
  *     там, где web-API отсутствует, то есть в WebView;
- *  2. web-API (Chrome/Telegram, а в Windows desktop — `speechSynthesis` для
- *     озвучки; диктовка только при наличии SpeechRecognition) — как раньше;
- *  3. ничего — тогда UI говорит словами, что здесь недоступно.
+ *  2. Windows desktop: диктовка идёт через системный распознаватель речи
+ *     Windows (`desktop-dictation`), если он установлен; озвучка — web-API
+ *     `speechSynthesis`, если он есть;
+ *  3. web-API (Chrome/Telegram; диктовка только при наличии
+ *     SpeechRecognition) — как раньше;
+ *  4. ничего — тогда UI говорит словами, что здесь недоступно.
  *
  * UI не должен знать, кто именно отвёл звук: он получает текст кусками и
  * одно поле `source`, чтобы объяснить пользователю разницу (офлайн, сервис
@@ -22,6 +25,8 @@ import {
   stopSpeaking as webStopSpeaking,
   type SpeechRecognitionLike,
 } from './note-media.engine';
+import { isDesktopApp } from '../core/app-platform';
+import { desktopGetSpeechCapabilities } from '../core/desktop-bridge';
 import {
   nativeSpeak,
   nativeSpeechCaps,
@@ -30,29 +35,50 @@ import {
   nativeStopSpeak,
   openNativeAppSettings,
 } from '../core/speech-native';
+import { startDesktopDictation } from './desktop-dictation';
 
-export type SpeechSource = 'native' | 'web' | 'none';
+export type SpeechSource = 'native' | 'web' | 'desktop' | 'none';
 
 export interface SpeechSupport {
   dictation: SpeechSource;
   speak: SpeechSource;
 }
 
-/** Синхронная оценка по web-API: нужна для первого рендера без мигания. */
+/**
+ * Синхронная оценка: нужна для первого рендера без мигания. В Windows desktop
+ * наличие распознавателя Windows проверяется асинхронно (PowerShell), поэтому
+ * до первого ответа диктовка честно `none` — кнопка не обещает лишнего.
+ */
 export function speechSupportSync(): SpeechSupport {
+  if (isDesktopApp()) {
+    return {
+      dictation: 'none',
+      speak: isSpeechOutputSupported() ? 'web' : 'none',
+    };
+  }
   return {
     dictation: isDictationSupported() ? 'web' : 'none',
     speak: isSpeechOutputSupported() ? 'web' : 'none',
   };
 }
 
-/** Полная оценка (с нативным мостом). Вне APK равна синхронной. */
+/** Полная оценка (с нативным мостом APK и распознавателем Windows). */
 export async function speechSupport(): Promise<SpeechSupport> {
   const native = await nativeSpeechCaps();
-  return {
-    dictation: native.dictation ? 'native' : isDictationSupported() ? 'web' : 'none',
-    speak: native.speak ? 'native' : isSpeechOutputSupported() ? 'web' : 'none',
-  };
+  const speak: SpeechSource = native.speak ? 'native' : isSpeechOutputSupported() ? 'web' : 'none';
+  const dictation: SpeechSource = native.dictation ? 'native' : await dictationSource();
+  return { dictation, speak };
+}
+
+async function dictationSource(): Promise<SpeechSource> {
+  if (isDesktopApp()) {
+    const caps = await desktopGetSpeechCapabilities();
+    // Мост ответил — его ответ и есть правда о Windows (0 распознавателей =
+    // честное «недоступно»). Если моста нет/он не ответил (null), остаётся
+    // обычная проверка web-API.
+    if (caps) return caps.recognizers.length > 0 ? 'desktop' : 'none';
+  }
+  return isDictationSupported() ? 'web' : 'none';
 }
 
 export interface DictationOptions {
@@ -76,6 +102,8 @@ export interface DictationSession {
 }
 
 let webRecognition: SpeechRecognitionLike | null = null;
+/** Активная диктовка Windows: stopAllSpeech / уход с вкладки обязан её погасить. */
+let desktopDictation: DictationSession | null = null;
 
 /**
  * Текст ошибки по коду web-распознавания. Коды разные по смыслу: «нет прав»,
@@ -269,6 +297,33 @@ export async function startDictation(opts: DictationOptions): Promise<DictationS
       },
     };
   }
+  if (support.dictation === 'desktop') {
+    let stopped = false;
+    let thisSession: DictationSession | null = null;
+    const inner = await startDesktopDictation({
+      lang: opts.lang,
+      locale: opts.locale,
+      onText: opts.onText,
+      onError: opts.onError,
+      onErrorCode: opts.onErrorCode,
+      onEnd: () => {
+        if (thisSession && desktopDictation === thisSession) desktopDictation = null;
+        opts.onEnd();
+      },
+    });
+    if (!inner) return null;
+    const session: DictationSession = {
+      source: 'desktop',
+      stop: () => {
+        if (stopped) return;
+        stopped = true;
+        inner.stop();
+      },
+    };
+    thisSession = session;
+    desktopDictation = session;
+    return session;
+  }
   if (support.dictation === 'web') {
     const session = startWebDictation(opts);
     if (session) return session;
@@ -286,6 +341,12 @@ export function stopAllSpeech(): void {
   } catch {
     /* ignore */
   }
+  try {
+    desktopDictation?.stop();
+  } catch {
+    /* ignore */
+  }
+  desktopDictation = null;
   try {
     webStopSpeaking();
   } catch {

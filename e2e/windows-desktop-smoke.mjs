@@ -479,6 +479,70 @@ try {
     cancelledReminders === true && remainingReminders === 0,
     `отмена напоминаний очищает файл (${remainingReminders})`,
   );
+  const reminderTaskStatus = await window.evaluate(() => window.heDesktop.getReminderTaskStatus());
+  check(
+    Boolean(reminderTaskStatus) &&
+      typeof reminderTaskStatus.enabled === 'boolean' &&
+      Boolean(reminderTaskStatus.status) &&
+      typeof reminderTaskStatus.status.ok === 'boolean' &&
+      typeof reminderTaskStatus.status.registered === 'number',
+    `статус фоновых задач напоминаний (${JSON.stringify({ enabled: reminderTaskStatus?.enabled, ok: reminderTaskStatus?.status?.ok })})`,
+  );
+
+  // Deep link `healthengine://` через второй экземпляр (как клик по ярлыку/ссылке):
+  // main разбирает URL и шлёт `he:deep-link` в открытое окно.
+  await window.evaluate(() => {
+    window.__heDeepLinks = [];
+    if (typeof window.heDesktop.onDeepLink === 'function') {
+      window.heDesktop.onDeepLink((launch) => window.__heDeepLinks.push(launch));
+    }
+  });
+  const deepLinkExit = await new Promise((resolve) => {
+    const child = spawn(
+      executablePath || electronBinary,
+      executablePath ? ['healthengine://open?target=notes&day=1'] : ['.', 'healthengine://open?target=notes&day=1'],
+      {
+        cwd: root,
+        env: {
+          ...process.env,
+          HE_DESKTOP_USER_DATA: userDataDir,
+          HE_DESKTOP_UPDATE_FEED: updateFeedUrl,
+          HE_DESKTOP_UPDATE_DRY_RUN: '1',
+          ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
+          NODE_ENV: 'production',
+        },
+        stdio: 'ignore',
+        windowsHide: true,
+      },
+    );
+    const timer = setTimeout(() => {
+      try {
+        child.kill();
+      } catch {
+        /* ignore */
+      }
+      resolve({ code: null, timedOut: true });
+    }, 20000);
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      resolve({ code, timedOut: false });
+    });
+    child.on('error', () => {
+      clearTimeout(timer);
+      resolve({ code: null, timedOut: false, error: true });
+    });
+  });
+  await window.waitForTimeout(1200);
+  const deepLinks = await window.evaluate(() => window.__heDeepLinks || []);
+  check(
+    deepLinkExit.code === 0 &&
+      Array.isArray(deepLinks) &&
+      deepLinks.some((l) => l && l.target === 'notes' && l.dayIndex === 1),
+    `deep link healthengine://open?target=notes&day=1 доставлен в окно (${JSON.stringify({
+      exit: deepLinkExit.code,
+      links: deepLinks,
+    })})`,
+  );
 
   const openExtRejected = await window.evaluate(() => window.heDesktop.openExternal('file:///C:/Windows/win.ini'));
   check(openExtRejected === false, 'openExternal отклоняет не-http(s) схемы');
@@ -531,6 +595,15 @@ try {
       updateActions.install?.dryRun === true,
     `автообновление: повторная проверка не сбрасывает готовность, install dry-run (${JSON.stringify(updateActions)})`,
   );
+  const updateHistory = await window.evaluate(() => window.heDesktop.getUpdateHistory());
+  check(
+    Array.isArray(updateHistory) &&
+      updateHistory.some(
+        (e) => e && e.phase === 'ready' && e.latestVersion === '9.9.9' && e.fromVersion === pkg.version,
+      ) &&
+      updateHistory.some((e) => e && e.phase === 'downloading' && e.latestVersion === '9.9.9'),
+    `автообновление: история событий записана (${Array.isArray(updateHistory) ? updateHistory.length : 'n/a'})`,
+  );
   const idleSeconds = await window.evaluate(() => window.heDesktop.getIdleSeconds());
   check(
     typeof idleSeconds === 'number' && Number.isFinite(idleSeconds) && idleSeconds >= 0,
@@ -567,6 +640,14 @@ try {
     return { helloAvailable, synth, voices };
   });
   console.log('[windows-desktop-smoke] platform probe', JSON.stringify(platformProbe));
+  const speechCaps = await window.evaluate(() => window.heDesktop.getSpeechCapabilities());
+  check(
+    Boolean(speechCaps) &&
+      typeof speechCaps.ok === 'boolean' &&
+      Array.isArray(speechCaps.recognizers) &&
+      speechCaps.recognizers.every((r) => typeof r?.culture === 'string' && typeof r?.name === 'string'),
+    `диктовка: статус распознавателей Windows (${JSON.stringify(speechCaps)})`,
+  );
 
   // Блокировка Windows: seed localStorage с PBKDF2-хэшем PIN → reload → замок → неверный/верный PIN.
   await window.evaluate(async () => {

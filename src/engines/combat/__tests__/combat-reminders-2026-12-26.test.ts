@@ -6,6 +6,31 @@
  * denied / unsupported / error / disabled / cancel) с инжектируемыми deps.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+const desktopMocks = vi.hoisted(() => ({
+  desktopScheduleNotification: vi.fn(async (..._args: unknown[]) => true),
+  desktopCancelNotifications: vi.fn(async (..._args: unknown[]) => true),
+}));
+
+const nativePluginMocks = vi.hoisted(() => ({
+  checkPermissions: vi.fn(async () => ({ display: 'granted' })),
+  requestPermissions: vi.fn(async () => ({ display: 'granted' })),
+  schedule: vi.fn(async (..._args: unknown[]) => ({ notifications: [] })),
+  cancel: vi.fn(async (..._args: unknown[]) => undefined),
+}));
+
+vi.mock('@capacitor/local-notifications', () => ({ LocalNotifications: nativePluginMocks }));
+
+vi.mock('../../../core/desktop-bridge', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    desktopScheduleNotification: desktopMocks.desktopScheduleNotification,
+    desktopCancelNotifications: desktopMocks.desktopCancelNotifications,
+  };
+});
+
+import { resetAppPlatformCache } from '../../../core/app-platform';
 import {
   COMBAT_REMINDER_ID_BASE,
   COMBAT_REMINDER_IDS_KEY,
@@ -31,6 +56,15 @@ import type { CombatPlan } from '../combat.types';
 
 const fight = (date: string, name = 'Кубок', id = 'f1') => ({ id, date, name });
 const baseSettings: CombatReminderSettings = { enabled: true, leadDays: [7, 3, 1, 0], hour: 9 };
+
+beforeEach(() => {
+  desktopMocks.desktopScheduleNotification.mockReset().mockResolvedValue(true);
+  desktopMocks.desktopCancelNotifications.mockReset().mockResolvedValue(true);
+  nativePluginMocks.checkPermissions.mockClear();
+  nativePluginMocks.requestPermissions.mockClear();
+  nativePluginMocks.schedule.mockClear();
+  nativePluginMocks.cancel.mockClear();
+});
 
 const makePlan = (over: Record<string, unknown> = {}): CombatPlan =>
   ({
@@ -576,6 +610,106 @@ describe('combat-reminders · syncCombatReminders (best-effort)', () => {
     expect(invalid.status).toBe('error');
     expect(invalid.note).toContain('выберите хотя бы одно окно');
     expect(invalid.persisted).toBe(false);
+  });
+
+  it('desktop: планирует через main-процесс (id/время/текст), tracked сохранены; повторный sync и cancel снимают через мост', async () => {
+    const res = await syncCombatReminders({
+      plan: null,
+      fights,
+      todayIso: '2027-03-01',
+      settings: baseSettings,
+      deps: { isDesktop: () => true, isMasterEnabled: () => true },
+    });
+    expect(res.status).toBe('scheduled');
+    expect(res.scheduled).toBe(4);
+    expect(res.ids).toEqual([660000, 660001, 660002, 660003]);
+    expect(res.note).toBe('Запланировано: 4');
+    expect(desktopMocks.desktopScheduleNotification).toHaveBeenCalledTimes(4);
+    expect(desktopMocks.desktopScheduleNotification).toHaveBeenNthCalledWith(
+      1,
+      660000,
+      'Бой: через 7 дн.',
+      'Бой: Кубок · 2027-03-15',
+      new Date(2027, 2, 8, 9, 0, 0, 0).getTime(),
+    );
+    expect(loadTrackedCombatReminderIds()).toEqual([660000, 660001, 660002, 660003]);
+    expect(nativePluginMocks.checkPermissions).not.toHaveBeenCalled();
+    expect(nativePluginMocks.schedule).not.toHaveBeenCalled();
+
+    desktopMocks.desktopCancelNotifications.mockClear();
+    const second = await syncCombatReminders({
+      plan: null,
+      fights,
+      todayIso: '2027-03-01',
+      settings: { enabled: true, leadDays: [1], hour: 9 },
+      deps: { isDesktop: () => true, isMasterEnabled: () => true },
+    });
+    expect(second.status).toBe('scheduled');
+    expect(second.scheduled).toBe(1);
+    expect(desktopMocks.desktopCancelNotifications).toHaveBeenCalledWith([660000, 660001, 660002, 660003]);
+    expect(loadTrackedCombatReminderIds()).toEqual([660000]);
+
+    desktopMocks.desktopCancelNotifications.mockClear();
+    expect(await cancelCombatReminders({ isDesktop: () => true })).toEqual({ cancelled: 1 });
+    expect(desktopMocks.desktopCancelNotifications).toHaveBeenCalledWith([660000]);
+    expect(loadTrackedCombatReminderIds()).toEqual([]);
+  });
+
+  it('desktop: автоопределение (window.heDesktop), выключение мастера во время постановки снимает поставленное через мост', async () => {
+    (window as unknown as { heDesktop?: unknown }).heDesktop = { isDesktop: true };
+    resetAppPlatformCache();
+    try {
+      const auto = await syncCombatReminders({
+        plan: null,
+        fights,
+        todayIso: '2027-03-01',
+        settings: baseSettings,
+        deps: { isMasterEnabled: () => true },
+      });
+      expect(auto.status).toBe('scheduled');
+      expect(desktopMocks.desktopScheduleNotification).toHaveBeenCalledTimes(4);
+      expect(nativePluginMocks.schedule).not.toHaveBeenCalled();
+    } finally {
+      delete (window as unknown as { heDesktop?: unknown }).heDesktop;
+      resetAppPlatformCache();
+    }
+
+    desktopMocks.desktopCancelNotifications.mockClear();
+    let calls = 0;
+    const isMasterEnabled = vi.fn(() => {
+      calls += 1;
+      return calls === 1;
+    });
+    const race = await syncCombatReminders({
+      plan: null,
+      fights,
+      todayIso: '2027-03-01',
+      settings: baseSettings,
+      deps: { isDesktop: () => true, isMasterEnabled },
+    });
+    expect(race.status).toBe('master-off');
+    expect(desktopMocks.desktopCancelNotifications).toHaveBeenCalledWith([660000, 660001, 660002, 660003]);
+    expect(loadTrackedCombatReminderIds()).toEqual([]);
+  });
+
+  it('desktop: сбой отмены моста → cancel 0 и tracked сохранены; sync возвращает error', async () => {
+    localStorage.setItem(COMBAT_REMINDER_IDS_KEY, JSON.stringify([660000, 660001]));
+    desktopMocks.desktopCancelNotifications.mockResolvedValue(false);
+    expect(await cancelCombatReminders({ isDesktop: () => true })).toEqual({ cancelled: 0 });
+    expect(loadTrackedCombatReminderIds()).toEqual([660000, 660001]);
+
+    desktopMocks.desktopScheduleNotification.mockClear();
+    const res = await syncCombatReminders({
+      plan: null,
+      fights,
+      todayIso: '2027-03-01',
+      settings: baseSettings,
+      deps: { isDesktop: () => true, isMasterEnabled: () => true },
+    });
+    expect(res.status).toBe('error');
+    expect(res.note).toContain('Не удалось отменить прежние напоминания');
+    expect(desktopMocks.desktopScheduleNotification).not.toHaveBeenCalled();
+    expect(loadTrackedCombatReminderIds()).toEqual([660000, 660001]);
   });
 
   it('cancelCombatReminders: снимает tracked через deps.cancel, при ошибке ключ сохраняется', async () => {

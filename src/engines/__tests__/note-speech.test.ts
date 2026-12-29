@@ -10,6 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({
   native: false,
   desktop: false,
+  desktopCaps: null as null | { ok: boolean; recognizers: Array<{ culture: string; name: string }>; error: string },
+  desktopStartCalls: [] as Array<Record<string, any>>,
+  desktopStops: 0,
+  desktopStartFails: false,
   recognition: false,
   synthesis: false,
   subs: {} as Record<string, Array<(data: unknown) => void>>,
@@ -22,6 +26,34 @@ const h = vi.hoisted(() => ({
 vi.mock('../../core/app-platform', () => ({
   isCapacitorNative: () => h.native,
   isDesktopApp: () => h.desktop,
+}));
+
+vi.mock('../../core/desktop-bridge', () => ({
+  desktopGetSpeechCapabilities: async () => h.desktopCaps,
+}));
+
+vi.mock('../desktop-dictation', () => ({
+  startDesktopDictation: async (opts: {
+    lang?: string;
+    locale?: 'ru' | 'en';
+    onText: (text: string, final: boolean) => void;
+    onError: (message: string) => void;
+    onErrorCode?: (code: string) => void;
+    onEnd: () => void;
+  }) => {
+    h.desktopStartCalls.push(opts);
+    if (h.desktopStartFails) {
+      opts.onErrorCode?.('no-permission');
+      opts.onError('Микрофон запрещён (desktop)');
+      return null;
+    }
+    return {
+      stop: () => {
+        h.desktopStops += 1;
+        opts.onEnd();
+      },
+    };
+  },
 }));
 
 vi.mock('@capacitor/core', () => ({
@@ -73,6 +105,10 @@ const emit = (event: string, data: unknown) => {
 beforeEach(() => {
   h.native = false;
   h.desktop = false;
+  h.desktopCaps = null;
+  h.desktopStartCalls = [];
+  h.desktopStops = 0;
+  h.desktopStartFails = false;
   h.recognition = false;
   h.synthesis = false;
   h.subs = {};
@@ -257,6 +293,119 @@ describe('выбор движка', () => {
     emit('recognitionError', { code: 'no-permission' });
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain('Микрофон');
+  });
+});
+
+describe('Windows desktop: системный распознаватель речи', () => {
+  const clearWebSpeech = () => {
+    const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+    delete w.SpeechRecognition;
+    delete w.webkitSpeechRecognition;
+  };
+
+  it('0 распознавателей Windows — диктовка честно none, без исключений', async () => {
+    h.native = false;
+    h.desktop = true;
+    h.desktopCaps = { ok: true, recognizers: [], error: '' };
+    clearWebSpeech();
+    expect(speechSupportSync().dictation).toBe('none');
+    expect((await speechSupport()).dictation).toBe('none');
+    const errors: string[] = [];
+    expect(
+      await startDictation({
+        onText: () => {},
+        onError: (message) => errors.push(message),
+        onEnd: () => {},
+      }),
+    ).toBeNull();
+    expect(errors).toEqual([]);
+    expect(h.desktopStartCalls).toHaveLength(0);
+  });
+
+  it('распознаватель Windows есть — desktop важнее web-API, синхронно всё ещё none', async () => {
+    h.desktop = true;
+    h.desktopCaps = {
+      ok: true,
+      recognizers: [{ culture: 'ru-RU', name: 'Microsoft Speech Recognizer 8.0 for Windows (Russian - Russia)' }],
+      error: '',
+    };
+    vi.stubGlobal('webkitSpeechRecognition', function FakeWebRecognition() {});
+    expect(speechSupportSync()).toEqual({ dictation: 'none', speak: 'none' });
+    expect((await speechSupport()).dictation).toBe('desktop');
+  });
+
+  it('мост не ответил (null) — честный фолбэк на web-проверку', async () => {
+    h.desktop = true;
+    h.desktopCaps = null;
+    clearWebSpeech();
+    expect((await speechSupport()).dictation).toBe('none');
+    vi.stubGlobal('webkitSpeechRecognition', function FakeWebRecognition() {});
+    expect((await speechSupport()).dictation).toBe('web');
+  });
+
+  it('startDictation уходит в desktop-модуль и возвращает сессию desktop', async () => {
+    h.desktop = true;
+    h.desktopCaps = {
+      ok: true,
+      recognizers: [{ culture: 'ru-RU', name: 'Microsoft Speech Recognizer 8.0 for Windows (Russian - Russia)' }],
+      error: '',
+    };
+    const seen: Array<{ text: string; final: boolean }> = [];
+    const errors: string[] = [];
+    const ended: number[] = [];
+    const session = await startDictation({
+      lang: 'ru-RU',
+      locale: 'ru',
+      onText: (text, final) => seen.push({ text, final }),
+      onError: (message) => errors.push(message),
+      onEnd: () => ended.push(1),
+    });
+    expect(session?.source).toBe('desktop');
+    expect(h.desktopStartCalls).toHaveLength(1);
+    const passed = h.desktopStartCalls[0];
+    expect(passed.lang).toBe('ru-RU');
+    expect(passed.locale).toBe('ru');
+    passed.onText('колено беречь', true);
+    expect(seen).toEqual([{ text: 'колено беречь', final: true }]);
+    session?.stop();
+    session?.stop();
+    expect(h.desktopStops).toBe(1);
+    expect(ended).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+
+  it('отказ desktop-старта — null и причина через onError/onErrorCode', async () => {
+    h.desktop = true;
+    h.desktopCaps = {
+      ok: true,
+      recognizers: [{ culture: 'ru-RU', name: 'Microsoft Speech Recognizer 8.0 for Windows (Russian - Russia)' }],
+      error: '',
+    };
+    h.desktopStartFails = true;
+    const errors: string[] = [];
+    const codes: string[] = [];
+    const session = await startDictation({
+      onText: () => {},
+      onError: (message) => errors.push(message),
+      onErrorCode: (code) => codes.push(code),
+      onEnd: () => {},
+    });
+    expect(session).toBeNull();
+    expect(errors).toEqual(['Микрофон запрещён (desktop)']);
+    expect(codes).toEqual(['no-permission']);
+  });
+
+  it('stopAllSpeech гасит активную desktop-диктовку', async () => {
+    h.desktop = true;
+    h.desktopCaps = {
+      ok: true,
+      recognizers: [{ culture: 'ru-RU', name: 'Microsoft Speech Recognizer 8.0 for Windows (Russian - Russia)' }],
+      error: '',
+    };
+    const session = await startDictation({ onText: () => {}, onError: () => {}, onEnd: () => {} });
+    expect(session?.source).toBe('desktop');
+    stopAllSpeech();
+    expect(h.desktopStops).toBe(1);
   });
 });
 

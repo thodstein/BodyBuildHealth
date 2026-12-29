@@ -3,6 +3,34 @@
  * (buildSSReminderPlan / syncSSReminders / cancelSSReminders / tracked ids).
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+
+const bridgeMocks = vi.hoisted(() => ({
+  desktopScheduleNotification: vi.fn(async (..._args: unknown[]) => true),
+  desktopCancelNotifications: vi.fn(async (..._args: unknown[]) => true),
+  nativeCheckPermissions: vi.fn(async () => ({ display: 'granted' })),
+  nativeRequestPermissions: vi.fn(async () => ({ display: 'granted' })),
+  nativeSchedule: vi.fn(async (..._args: unknown[]) => ({ notifications: [] })),
+  nativeCancel: vi.fn(async (..._args: unknown[]) => undefined),
+}));
+
+vi.mock('@capacitor/local-notifications', () => ({
+  LocalNotifications: {
+    checkPermissions: bridgeMocks.nativeCheckPermissions,
+    requestPermissions: bridgeMocks.nativeRequestPermissions,
+    schedule: bridgeMocks.nativeSchedule,
+    cancel: bridgeMocks.nativeCancel,
+  },
+}));
+
+vi.mock('../../../core/desktop-bridge', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    desktopScheduleNotification: bridgeMocks.desktopScheduleNotification,
+    desktopCancelNotifications: bridgeMocks.desktopCancelNotifications,
+  };
+});
+
 import type { StrengthSportPlan } from '../strength-sport.types';
 import { buildStrengthSportPlan } from '../strength-sport-builder.engine';
 import {
@@ -33,6 +61,12 @@ function makePlan(mode: 'weightlifting' | 'strongman' = 'weightlifting'): Streng
 
 beforeEach(() => {
   localStorage.clear();
+  bridgeMocks.desktopScheduleNotification.mockReset().mockResolvedValue(true);
+  bridgeMocks.desktopCancelNotifications.mockReset().mockResolvedValue(true);
+  bridgeMocks.nativeCheckPermissions.mockReset().mockResolvedValue({ display: 'granted' });
+  bridgeMocks.nativeRequestPermissions.mockReset().mockResolvedValue({ display: 'granted' });
+  bridgeMocks.nativeSchedule.mockReset().mockResolvedValue({ notifications: [] });
+  bridgeMocks.nativeCancel.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -124,7 +158,9 @@ describe('syncSSReminders', () => {
     const expected = buildSSReminderPlan(plan, { now: NOW });
     localStorage.setItem(SS_REMINDER_IDS_KEY, JSON.stringify([640_150, 640_151]));
     const cancel = vi.fn(async () => {});
-    const schedule = vi.fn(async (_items: Array<{ id: number; at: Date; title: string; body: string }>) => ({ ok: true }));
+    const schedule = vi.fn(async (_items: Array<{ id: number; at: Date; title: string; body: string }>) => ({
+      ok: true,
+    }));
 
     const res = await syncSSReminders(plan, { now: NOW }, { isNative: () => false, cancel, schedule });
 
@@ -287,6 +323,87 @@ describe('syncSSReminders', () => {
     expect(res.note).toContain('cancel failed');
     expect(loadTrackedSSReminderIds()).toEqual([640_000, 640_001]);
     expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBe(JSON.stringify([640_000, 640_001]));
+  });
+
+  it('desktop: планирует через main-процесс с id/временем из плана, сохраняет tracked; повторный sync и cancel снимают через мост', async () => {
+    const plan = makePlan('weightlifting');
+    const expected = buildSSReminderPlan(plan, { now: NOW });
+
+    const res = await syncSSReminders(plan, { now: NOW }, { isDesktop: () => true });
+
+    expect(res.status).toBe('scheduled');
+    expect(res.scheduled).toBe(expected.length);
+    expect(res.ids).toEqual(expected.map((r) => r.id));
+    expect(bridgeMocks.desktopScheduleNotification).toHaveBeenCalledTimes(expected.length);
+    const first = expected[0];
+    expect(bridgeMocks.desktopScheduleNotification).toHaveBeenNthCalledWith(
+      1,
+      first.id,
+      first.title,
+      first.body,
+      new Date(first.atISO).getTime(),
+    );
+    expect(loadTrackedSSReminderIds()).toEqual(expected.map((r) => r.id));
+    // На desktop Capacitor-плагин не трогается.
+    expect(bridgeMocks.nativeCheckPermissions).not.toHaveBeenCalled();
+    expect(bridgeMocks.nativeSchedule).not.toHaveBeenCalled();
+    expect(bridgeMocks.nativeCancel).not.toHaveBeenCalled();
+
+    bridgeMocks.desktopCancelNotifications.mockClear();
+    const second = await syncSSReminders(plan, { now: NOW }, { isDesktop: () => true });
+    expect(second.status).toBe('scheduled');
+    expect(bridgeMocks.desktopCancelNotifications).toHaveBeenCalledWith(expected.map((r) => r.id));
+
+    bridgeMocks.desktopCancelNotifications.mockClear();
+    const off = await cancelSSReminders({ isDesktop: () => true });
+    expect(off.cancelled).toBe(second.scheduled);
+    expect(bridgeMocks.desktopCancelNotifications).toHaveBeenCalledWith(second.ids);
+    expect(loadTrackedSSReminderIds()).toEqual([]);
+  });
+
+  it('desktop: отказ планировщика → error без tracked; 0 будущих с tracked → отмена через мост; web-превью сохранено', async () => {
+    const plan = makePlan('weightlifting');
+    bridgeMocks.desktopScheduleNotification.mockResolvedValueOnce(false);
+    const fail = await syncSSReminders(plan, { now: NOW }, { isDesktop: () => true });
+    expect(fail.status).toBe('error');
+    expect(fail.scheduled).toBe(0);
+    expect(loadTrackedSSReminderIds()).toEqual([]);
+    expect(localStorage.getItem(SS_REMINDER_IDS_KEY)).toBeNull();
+
+    localStorage.setItem(SS_REMINDER_IDS_KEY, JSON.stringify([640_000, 640_001]));
+    bridgeMocks.desktopCancelNotifications.mockClear();
+    const empty = await syncSSReminders(plan, { now: new Date('2027-06-01T00:00:00') }, { isDesktop: () => true });
+    expect(empty.status).toBe('preview');
+    expect(bridgeMocks.desktopCancelNotifications).toHaveBeenCalledWith([640_000, 640_001]);
+    expect(loadTrackedSSReminderIds()).toEqual([]);
+
+    const web = await syncSSReminders(plan, { now: NOW }, { isNative: () => false, isDesktop: () => false });
+    expect(web.status).toBe('preview');
+    expect(bridgeMocks.desktopScheduleNotification).toHaveBeenCalledTimes(1);
+    expect(bridgeMocks.nativeSchedule).not.toHaveBeenCalled();
+  });
+
+  it('native (APK): Capacitor-плагин по-прежнему планирует и отменяет', async () => {
+    const plan = makePlan('weightlifting');
+    const expected = buildSSReminderPlan(plan, { now: NOW });
+
+    localStorage.setItem(SS_REMINDER_IDS_KEY, JSON.stringify([640_150, 640_151]));
+    const res = await syncSSReminders(plan, { now: NOW }, { isNative: () => true });
+
+    expect(res.status).toBe('scheduled');
+    expect(res.scheduled).toBe(expected.length);
+    expect(bridgeMocks.nativeCheckPermissions).toHaveBeenCalledTimes(1);
+    expect(bridgeMocks.nativeCancel).toHaveBeenCalledWith({
+      notifications: [{ id: 640_150 }, { id: 640_151 }],
+    });
+    expect(bridgeMocks.nativeSchedule).toHaveBeenCalledTimes(1);
+    const arg = bridgeMocks.nativeSchedule.mock.calls[0][0] as {
+      notifications: Array<{ id: number; title: string; body: string; schedule: { at: Date } }>;
+    };
+    expect(arg.notifications).toHaveLength(expected.length);
+    expect(arg.notifications[0].id).toBe(expected[0].id);
+    expect(arg.notifications[0].schedule.at.getTime()).toBe(new Date(expected[0].atISO).getTime());
+    expect(bridgeMocks.desktopScheduleNotification).not.toHaveBeenCalled();
   });
 });
 

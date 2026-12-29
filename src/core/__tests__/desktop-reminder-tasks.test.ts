@@ -30,6 +30,23 @@ interface FakeChild extends EventEmitter {
 
 type SpawnImpl = (exe: string, args: string[], options: Record<string, unknown>) => FakeChild;
 
+interface ParsedSyncResult {
+  ok: boolean;
+  expected: number;
+  registered: number;
+  missing: string[];
+  error?: string;
+}
+
+interface SyncReminderResult {
+  ok: boolean;
+  skipped?: boolean;
+  expected: number;
+  registered: number;
+  missing: string[];
+  error: string;
+}
+
 interface ReminderTasksModule {
   TASK_FOLDER: string;
   TASK_PREFIX: string;
@@ -42,6 +59,7 @@ interface ReminderTasksModule {
   normalizeWeekdayForTaskScheduler: (weekday: unknown) => string | null;
   buildTaskSpecs: (entries: unknown, exePath: unknown, nowMs?: number) => TaskSpec[];
   buildSyncScript: (specs: unknown, taskFolder?: string) => string;
+  parseSyncResult: (stdout: unknown) => ParsedSyncResult | null;
   encodePowerShell: (script: string) => string;
   isReminderDue: (entry: unknown, nowMs: number, toleranceMs?: number, nextOccurrenceFn?: unknown) => boolean;
   isReminderLateDue: (entry: unknown, nowMs: number, options?: { earlyMs?: number; lateMs?: number }) => boolean;
@@ -58,7 +76,7 @@ interface ReminderTasksModule {
     skip?: boolean;
     spawnImpl?: SpawnImpl;
     timeoutMs?: number;
-  }) => Promise<{ ok: boolean; skipped?: boolean; count: number; error?: string }>;
+  }) => Promise<SyncReminderResult>;
   unregisterAllReminderTasks: (options?: {
     spawnImpl?: SpawnImpl;
     timeoutMs?: number;
@@ -83,6 +101,7 @@ const {
   normalizeWeekdayForTaskScheduler,
   buildTaskSpecs,
   buildSyncScript,
+  parseSyncResult,
   encodePowerShell,
   isReminderDue,
   isReminderLateDue,
@@ -280,7 +299,7 @@ describe('desktop reminder-tasks: чистые функции', () => {
     expect(buildTaskSpecs([], EXE_PATH, now)).toEqual([]);
   });
 
-  it('5. buildSyncScript: PowerShell, очистка, триггеры, base64 JSON, ASCII, без сырых данных', () => {
+  it('5. buildSyncScript: регистрация -Force → удаление только устаревших → проверка JSON, триггеры, base64, ASCII', () => {
     const now = local(2026, 12, 27, 10, 0);
     const specs = buildTaskSpecs(
       [
@@ -295,7 +314,7 @@ describe('desktop reminder-tasks: чистые функции', () => {
 
     expect(script).toContain("$ErrorActionPreference='Stop'");
     expect(script).toContain(
-      "Get-ScheduledTask -TaskPath '\\HealthEngine\\' -ErrorAction SilentlyContinue | ForEach-Object { Unregister-ScheduledTask -TaskName $_.TaskName -TaskPath $_.TaskPath -Confirm:$false -ErrorAction SilentlyContinue }",
+      "Get-ScheduledTask -TaskPath '\\HealthEngine\\' -ErrorAction SilentlyContinue | Where-Object { $null -ne $_ }",
     );
     expect(script).toContain('New-ScheduledTaskAction -Execute $s.exePath -Argument $s.args');
     expect(script).toContain(
@@ -311,8 +330,30 @@ describe('desktop reminder-tasks: чистые функции', () => {
       'New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 5)',
     );
     expect(script).toContain(
-      "Register-ScheduledTask -TaskName $s.name -TaskPath '\\HealthEngine\\' -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null",
+      "Register-ScheduledTask -TaskName $name -TaskPath '\\HealthEngine\\' -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null",
     );
+    // Устаревшие задания удаляются только после регистрации и только не из desired-набора.
+    expect(script).toContain('if ($expectedNames -notcontains $taskName) {');
+    expect(script).toContain(
+      "Unregister-ScheduledTask -TaskName $taskName -TaskPath '\\HealthEngine\\' -Confirm:$false -ErrorAction Stop | Out-Null",
+    );
+    expect(script).not.toMatch(/Get-ScheduledTask[^\r\n]*\|\s*ForEach-Object\s*\{\s*Unregister-ScheduledTask/);
+    const registerIdx = script.indexOf('Register-ScheduledTask');
+    const existingIdx = script.indexOf('$existing = @(Get-ScheduledTask');
+    const unregisterIdx = script.indexOf('Unregister-ScheduledTask');
+    const verifyIdx = script.indexOf('$present = @(Get-ScheduledTask');
+    expect(registerIdx).toBeGreaterThanOrEqual(0);
+    expect(existingIdx).toBeGreaterThan(registerIdx);
+    expect(unregisterIdx).toBeGreaterThan(existingIdx);
+    expect(verifyIdx).toBeGreaterThan(unregisterIdx);
+    // Проверка и JSON-результат синхронизации.
+    expect(script).toContain('$missing = @($expectedNames | Where-Object { $present -notcontains $_ })');
+    expect(script).toContain('$registered = @($expectedNames | Where-Object { $present -contains $_ }).Count');
+    expect(script).toContain(
+      '$result = [ordered]@{ ok = $ok; expected = $expectedNames.Count; registered = $registered; missing = @($missing) }',
+    );
+    expect(script).toContain('Write-Output (ConvertTo-Json -InputObject $result -Compress -Depth 4)');
+    expect(script).not.toContain("Write-Output 'OK'");
     expect(script).not.toContain('-RunLevel');
     expect(script).not.toMatch(/-User\b/);
 
@@ -327,14 +368,15 @@ describe('desktop reminder-tasks: чистые функции', () => {
     expect(extractPayload(script)).toEqual(specs);
     expect((extractPayload(script) as TaskSpec[])[0].args).toBe('--fire-reminder 1');
 
-    // пустой список всё равно очищает папку и содержит пустой JSON-массив
+    // пустой список: цикл регистрации не выполняется, все задания папки устаревшие → удаляются
     const empty = buildSyncScript([]);
     expect(empty).toContain('Unregister-ScheduledTask');
+    expect(empty).toContain('$expectedNames = @()');
     expect(extractPayload(empty)).toEqual([]);
-    expect(empty).toContain("Write-Output 'OK'");
+    expect(empty).toContain('ConvertTo-Json');
     // кастомная папка (экранирование одинарных кавычек)
-    const custom = buildSyncScript([], '\\HealthEngine\\');
-    expect(custom).toContain("-TaskPath '\\HealthEngine\\'");
+    const custom = buildSyncScript([], "\\Heal'thEngine\\");
+    expect(custom).toContain("-TaskPath '\\Heal''thEngine\\'");
   });
 
   it('6. encodePowerShell: base64 UTF-16LE для -EncodedCommand', () => {
@@ -533,7 +575,7 @@ describe('desktop reminder-tasks: PowerShell runner и синхронизаци�
     expect(hungChild!.kill).toHaveBeenCalledTimes(1);
   });
 
-  it('13. syncReminderTasks: skip не спавнит; невалидный exePath; пустой список чистит; успех count', async () => {
+  it('13. syncReminderTasks: skip не спавнит; невалидный exePath; пустой список чистит; успех registered===expected', async () => {
     const skipSpawn = vi.fn() as unknown as SpawnImpl;
     const skipped = await syncReminderTasks({
       entries: [{ id: 1, kind: 'once', atMs: Date.now() + 60_000 }],
@@ -541,28 +583,43 @@ describe('desktop reminder-tasks: PowerShell runner и синхронизаци�
       skip: true,
       spawnImpl: skipSpawn,
     });
-    expect(skipped).toEqual({ ok: true, skipped: true, count: 0 });
+    expect(skipped).toEqual({ ok: true, skipped: true, expected: 1, registered: 0, missing: [], error: '' });
+    expect(skipSpawn).not.toHaveBeenCalled();
+
+    // skip с невалидным exePath тоже не спавнит и не падает
+    const skippedNoExe = await syncReminderTasks({ entries: [], exePath: '', skip: true, spawnImpl: skipSpawn });
+    expect(skippedNoExe).toEqual({ ok: true, skipped: true, expected: 0, registered: 0, missing: [], error: '' });
     expect(skipSpawn).not.toHaveBeenCalled();
 
     const badSpawn = vi.fn() as unknown as SpawnImpl;
     const invalid = await syncReminderTasks({ entries: [], exePath: '', spawnImpl: badSpawn });
-    expect(invalid.ok).toBe(false);
-    expect(invalid.count).toBe(0);
+    expect(invalid).toEqual({
+      ok: false,
+      expected: 0,
+      registered: 0,
+      missing: [],
+      error: 'Invalid executable path',
+    });
     expect(badSpawn).not.toHaveBeenCalled();
 
-    // пустой список всё равно вызывает PowerShell (очистка папки)
-    const cleanupSpawn = createClosingSpawn({ stdout: 'OK\r\n' }) as unknown as SpawnImpl;
+    // пустой список всё равно вызывает PowerShell (удаление устаревших заданий папки)
+    const cleanupSpawn = createClosingSpawn({
+      stdout: '{"ok":true,"expected":0,"registered":0,"missing":[]}\r\n',
+    }) as unknown as SpawnImpl;
     const cleaned = await syncReminderTasks({ entries: [], exePath: EXE_PATH, spawnImpl: cleanupSpawn });
-    expect(cleaned).toEqual({ ok: true, count: 0 });
+    expect(cleaned).toEqual({ ok: true, expected: 0, registered: 0, missing: [], error: '' });
     expect(cleanupSpawn).toHaveBeenCalledTimes(1);
     const cleanupArgs = (cleanupSpawn as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1] as string[];
     const cleanupScript = extractScriptFromEncodedArgs(cleanupArgs);
     expect(cleanupScript).toContain('Unregister-ScheduledTask');
+    expect(cleanupScript).toContain('$expectedNames = @()');
     expect(extractPayload(cleanupScript)).toEqual([]);
 
-    // валидные записи: прошлый once отфильтрован, count = числу specs
+    // валидные записи: прошлый once отфильтрован, expected = числу specs
     const now = local(2026, 12, 27, 10, 0);
-    const syncSpawn = createClosingSpawn({ stdout: 'OK\r\n' }) as unknown as SpawnImpl;
+    const syncSpawn = createClosingSpawn({
+      stdout: '{"ok":true,"expected":2,"registered":2,"missing":[]}\r\n',
+    }) as unknown as SpawnImpl;
     const synced = await syncReminderTasks({
       entries: [
         { id: 5, kind: 'once', atMs: now + 60_000 },
@@ -573,7 +630,7 @@ describe('desktop reminder-tasks: PowerShell runner и синхронизаци�
       nowMs: now,
       spawnImpl: syncSpawn,
     });
-    expect(synced).toEqual({ ok: true, count: 2 });
+    expect(synced).toEqual({ ok: true, expected: 2, registered: 2, missing: [], error: '' });
     const syncArgs = (syncSpawn as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1] as string[];
     const syncScript = extractScriptFromEncodedArgs(syncArgs);
     expect(syncScript).not.toContain(EXE_PATH);
@@ -599,10 +656,39 @@ describe('desktop reminder-tasks: PowerShell runner и синхронизаци�
       spawnImpl: failing,
     });
     expect(failed.ok).toBe(false);
-    expect(failed.count).toBe(0);
+    expect(failed.expected).toBe(1);
+    expect(failed.registered).toBe(0);
+    expect(failed.missing).toEqual(['Reminder-1']);
     expect(failed.error).toContain('Task Scheduler unavailable');
 
-    const unregSpawn = createClosingSpawn({ stdout: 'OK\r\n' }) as unknown as SpawnImpl;
+    // Ненулевой exit + JSON-ошибка от скрипта: текст ошибки берём из JSON
+    const now = local(2026, 12, 27, 10, 0);
+    const failingJson = createClosingSpawn({
+      code: 1,
+      stdout:
+        '{"ok":false,"expected":2,"registered":0,"missing":["Reminder-5","Reminder-7"],"error":"Access denied"}\r\n',
+      stderr: 'Access denied',
+    }) as unknown as SpawnImpl;
+    const failedJson = await syncReminderTasks({
+      entries: [
+        { id: 5, kind: 'once', atMs: now + 60_000 },
+        { id: 7, kind: 'recurring', repeat: 'daily', hour: 9, minute: 30 },
+      ],
+      exePath: EXE_PATH,
+      nowMs: now,
+      spawnImpl: failingJson,
+    });
+    expect(failedJson).toEqual({
+      ok: false,
+      expected: 2,
+      registered: 0,
+      missing: ['Reminder-5', 'Reminder-7'],
+      error: 'Access denied',
+    });
+
+    const unregSpawn = createClosingSpawn({
+      stdout: '{"ok":true,"expected":0,"registered":0,"missing":[]}\r\n',
+    }) as unknown as SpawnImpl;
     const unregistered = await unregisterAllReminderTasks({ spawnImpl: unregSpawn });
     expect(unregistered).toEqual({ ok: true });
     expect(unregSpawn).toHaveBeenCalledTimes(1);
@@ -616,9 +702,163 @@ describe('desktop reminder-tasks: PowerShell runner и синхронизаци�
     const unregFailed = await unregisterAllReminderTasks({ spawnImpl: unregFail });
     expect(unregFailed.ok).toBe(false);
     expect(unregFailed.error).toContain('denied');
+
+    // exit 0, но без валидной JSON-строки результата — не успех
+    const unregGarbage = createClosingSpawn({ stdout: 'OK\r\n' }) as unknown as SpawnImpl;
+    const unregBad = await unregisterAllReminderTasks({ spawnImpl: unregGarbage });
+    expect(unregBad.ok).toBe(false);
+    expect(unregBad.error).toMatch(/JSON/i);
   });
 
-  it('15. defaultShouldRunTaskScheduler: тестовый профиль только по opt-in', () => {
+  it('16. parseSyncResult: последняя JSON-строка с лишним stdout, строковый missing, невалидные строки', () => {
+    expect(
+      parseSyncResult('VERBOSE: loading\r\n{"ok":true,"expected":2,"registered":2,"missing":[]}\r\ntrailer\r\n'),
+    ).toEqual({ ok: true, expected: 2, registered: 2, missing: [] });
+    // несколько JSON-строк — берём последнюю валидную
+    expect(
+      parseSyncResult(
+        '{"ok":false,"expected":1,"registered":0,"missing":["Reminder-1"]}\r\n{"ok":true,"expected":1,"registered":1,"missing":[]}\r\n',
+      ),
+    ).toEqual({ ok: true, expected: 1, registered: 1, missing: [] });
+    // PowerShell может развернуть одноэлементный массив в строку
+    expect(parseSyncResult('{"ok":false,"expected":1,"registered":0,"missing":"Reminder-1","error":"boom"}')).toEqual({
+      ok: false,
+      expected: 1,
+      registered: 0,
+      missing: ['Reminder-1'],
+      error: 'boom',
+    });
+    expect(parseSyncResult('')).toBeNull();
+    expect(parseSyncResult(null)).toBeNull();
+    expect(parseSyncResult('not json')).toBeNull();
+    expect(parseSyncResult('prefix {"ok":true,"expected":1,"registered":1,"missing":[]}')).toBeNull();
+    expect(parseSyncResult('{"ok":"yes","expected":1,"registered":1,"missing":[]}')).toBeNull();
+    expect(parseSyncResult('{"ok":true,"expected":-1,"registered":1,"missing":[]}')).toBeNull();
+    expect(parseSyncResult('{"ok":true,"expected":1,"registered":1}')).toBeNull();
+  });
+
+  it('17. syncReminderTasks: лишний stdout перед JSON-строкой результата не мешает успеху', async () => {
+    const now = local(2026, 12, 27, 10, 0);
+    const spawnImpl = createClosingSpawn({
+      stdout: 'WARNING: something\r\n{"ok":true,"expected":1,"registered":1,"missing":[]}\r\n',
+    }) as unknown as SpawnImpl;
+    const res = await syncReminderTasks({
+      entries: [{ id: 5, kind: 'once', atMs: now + 60_000 }],
+      exePath: EXE_PATH,
+      nowMs: now,
+      spawnImpl,
+    });
+    expect(res).toEqual({ ok: true, expected: 1, registered: 1, missing: [], error: '' });
+  });
+
+  it('18. syncReminderTasks: missing непустой или расхождение expected → ok false', async () => {
+    const now = local(2026, 12, 27, 10, 0);
+    const entries = [
+      { id: 5, kind: 'once', atMs: now + 60_000 },
+      { id: 7, kind: 'recurring', repeat: 'daily', hour: 9, minute: 30 },
+    ];
+
+    // Скрипт ошибочно рапортует ok:true, но одного задания нет
+    const missingSpawn = createClosingSpawn({
+      stdout: '{"ok":true,"expected":2,"registered":1,"missing":["Reminder-7"]}\r\n',
+    }) as unknown as SpawnImpl;
+    const missing = await syncReminderTasks({ entries, exePath: EXE_PATH, nowMs: now, spawnImpl: missingSpawn });
+    expect(missing).toEqual({
+      ok: false,
+      expected: 2,
+      registered: 1,
+      missing: ['Reminder-7'],
+      error: 'Missing reminder tasks: Reminder-7',
+    });
+
+    // Число expected от скрипта не совпадает с нашим набором
+    const mismatchSpawn = createClosingSpawn({
+      stdout: '{"ok":true,"expected":3,"registered":2,"missing":[]}\r\n',
+    }) as unknown as SpawnImpl;
+    const mismatch = await syncReminderTasks({ entries, exePath: EXE_PATH, nowMs: now, spawnImpl: mismatchSpawn });
+    expect(mismatch.ok).toBe(false);
+    expect(mismatch.expected).toBe(2);
+    expect(mismatch.registered).toBe(2);
+    expect(mismatch.missing).toEqual([]);
+    expect(mismatch.error).toContain('expected 2');
+    expect(mismatch.error).toContain('3');
+
+    // registered < expected без missing-списка — тоже ошибка
+    const shortSpawn = createClosingSpawn({
+      stdout: '{"ok":true,"expected":2,"registered":1,"missing":[]}\r\n',
+    }) as unknown as SpawnImpl;
+    const short = await syncReminderTasks({ entries, exePath: EXE_PATH, nowMs: now, spawnImpl: shortSpawn });
+    expect(short.ok).toBe(false);
+    expect(short.registered).toBe(1);
+    expect(short.error).toMatch(/Registered 1 of 2/);
+  });
+
+  it('19. syncReminderTasks: сбой запуска/парсинга и таймаут → ok false, missing = имена, никогда не бросает', async () => {
+    const now = local(2026, 12, 27, 10, 0);
+    const entries = [{ id: 5, kind: 'once', atMs: now + 60_000 }];
+
+    // exit 0, но мусор в stdout вместо JSON результата
+    const garbageSpawn = createClosingSpawn({ stdout: 'garbage\r\n' }) as unknown as SpawnImpl;
+    const garbage = await syncReminderTasks({ entries, exePath: EXE_PATH, nowMs: now, spawnImpl: garbageSpawn });
+    expect(garbage.ok).toBe(false);
+    expect(garbage.expected).toBe(1);
+    expect(garbage.registered).toBe(0);
+    expect(garbage.missing).toEqual(['Reminder-5']);
+    expect(garbage.error).toMatch(/JSON/i);
+
+    // Реальный сценарий скрипта при неполной регистрации: exit 1 + JSON без error
+    const missingExitSpawn = createClosingSpawn({
+      code: 1,
+      stdout: '{"ok":false,"expected":2,"registered":1,"missing":["Reminder-7"]}\r\n',
+    }) as unknown as SpawnImpl;
+    const missingExit = await syncReminderTasks({
+      entries: [
+        { id: 5, kind: 'once', atMs: now + 60_000 },
+        { id: 7, kind: 'recurring', repeat: 'daily', hour: 9, minute: 30 },
+      ],
+      exePath: EXE_PATH,
+      nowMs: now,
+      spawnImpl: missingExitSpawn,
+    });
+    expect(missingExit).toEqual({
+      ok: false,
+      expected: 2,
+      registered: 1,
+      missing: ['Reminder-7'],
+      error: 'Missing reminder tasks: Reminder-7',
+    });
+
+    // spawn бросает исключение
+    const throwingSpawn = vi.fn(() => {
+      throw new Error('spawn failed');
+    }) as unknown as SpawnImpl;
+    const thrown = await syncReminderTasks({ entries, exePath: EXE_PATH, nowMs: now, spawnImpl: throwingSpawn });
+    expect(thrown.ok).toBe(false);
+    expect(thrown.missing).toEqual(['Reminder-5']);
+    expect(thrown.error).toContain('spawn failed');
+
+    // таймаут: процесс убивается, возвращается структурированная ошибка
+    let hungChild: FakeChild | null = null;
+    const hungSpawn = vi.fn(() => {
+      hungChild = createFakeChild();
+      return hungChild;
+    }) as unknown as SpawnImpl;
+    const timedOut = await syncReminderTasks({
+      entries,
+      exePath: EXE_PATH,
+      nowMs: now,
+      spawnImpl: hungSpawn,
+      timeoutMs: 15,
+    });
+    expect(timedOut.ok).toBe(false);
+    expect(timedOut.expected).toBe(1);
+    expect(timedOut.registered).toBe(0);
+    expect(timedOut.missing).toEqual(['Reminder-5']);
+    expect(timedOut.error).toMatch(/timeout/i);
+    expect(hungChild!.kill).toHaveBeenCalledTimes(1);
+  });
+
+  it('20. defaultShouldRunTaskScheduler: тестовый профиль только по opt-in', () => {
     expect(defaultShouldRunTaskScheduler({ isTestProfile: false })).toBe(true);
     expect(defaultShouldRunTaskScheduler({ isTestProfile: false, env: {} })).toBe(true);
     expect(defaultShouldRunTaskScheduler({ isTestProfile: true, env: {} })).toBe(false);

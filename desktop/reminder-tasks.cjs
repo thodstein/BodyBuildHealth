@@ -166,6 +166,11 @@ function psSingleQuoted(value) {
  * Собирает PowerShell-скрипт синхронизации заданий. Пользовательские данные
  * (exePath, id, время) не подставляются в текст скрипта — только в base64 JSON;
  * сам скрипт ASCII-safe.
+ *
+ * Порядок: сначала регистрируем/заменяем нужные задания (Register -Force),
+ * затем удаляем только устаревшие задания в папке (имена не из набора), затем
+ * проверяем фактическое наличие через Get-ScheduledTask и печатаем последней
+ * строкой JSON { ok, expected, registered, missing }. Пустой набор = удалить все.
  */
 function buildSyncScript(specs, taskFolder = TASK_FOLDER) {
   const list = Array.isArray(specs) ? specs : [];
@@ -173,11 +178,15 @@ function buildSyncScript(specs, taskFolder = TASK_FOLDER) {
   const payload = Buffer.from(JSON.stringify(list), 'utf8').toString('base64');
   const lines = [
     "$ErrorActionPreference='Stop'",
-    `$specs = ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${payload}')))`,
+    `$specs = @(ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${payload}'))) | Where-Object { $null -ne $_ })`,
+    '$expectedNames = @()',
+    'foreach ($s in $specs) {',
+    '  $expectedNames += [string]$s.name',
+    '}',
     'try {',
-    `  Get-ScheduledTask -TaskPath ${folderLiteral} -ErrorAction SilentlyContinue | ForEach-Object { Unregister-ScheduledTask -TaskName $_.TaskName -TaskPath $_.TaskPath -Confirm:$false -ErrorAction SilentlyContinue }`,
-    '  foreach ($s in @($specs)) {',
-    '    if ($null -eq $s) { continue }',
+    '  foreach ($s in $specs) {',
+    '    $name = [string]$s.name',
+    "    if ([string]::IsNullOrEmpty($name)) { throw 'Reminder task name is empty' }",
     '    $action = New-ScheduledTaskAction -Execute $s.exePath -Argument $s.args',
     "    if ($s.kind -eq 'once') {",
     '      $trigger = New-ScheduledTaskTrigger -Once -At ([DateTimeOffset]::FromUnixTimeMilliseconds([long]$s.atMs).LocalDateTime)',
@@ -189,15 +198,79 @@ function buildSyncScript(specs, taskFolder = TASK_FOLDER) {
     "      throw ('Unknown reminder task kind: ' + [string]$s.kind)",
     '    }',
     '    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 5)',
-    `    Register-ScheduledTask -TaskName $s.name -TaskPath ${folderLiteral} -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null`,
+    `    Register-ScheduledTask -TaskName $name -TaskPath ${folderLiteral} -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null`,
     '  }',
-    "  Write-Output 'OK'",
+    `  $existing = @(Get-ScheduledTask -TaskPath ${folderLiteral} -ErrorAction SilentlyContinue | Where-Object { $null -ne $_ })`,
+    '  foreach ($task in $existing) {',
+    '    $taskName = [string]$task.TaskName',
+    '    if ($expectedNames -notcontains $taskName) {',
+    `      Unregister-ScheduledTask -TaskName $taskName -TaskPath ${folderLiteral} -Confirm:$false -ErrorAction Stop | Out-Null`,
+    '    }',
+    '  }',
+    `  $present = @(Get-ScheduledTask -TaskPath ${folderLiteral} -ErrorAction SilentlyContinue | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.TaskName })`,
+    '  $missing = @($expectedNames | Where-Object { $present -notcontains $_ })',
+    '  $registered = @($expectedNames | Where-Object { $present -contains $_ }).Count',
+    '  $ok = ($missing.Count -eq 0 -and $registered -eq $expectedNames.Count)',
+    '  $result = [ordered]@{ ok = $ok; expected = $expectedNames.Count; registered = $registered; missing = @($missing) }',
+    '  Write-Output (ConvertTo-Json -InputObject $result -Compress -Depth 4)',
+    '  if (-not $ok) { exit 1 }',
     '} catch {',
-    '  [Console]::Error.WriteLine([string]$_.Exception.Message)',
+    '  $message = [string]$_.Exception.Message',
+    '  $failed = [ordered]@{ ok = $false; expected = $expectedNames.Count; registered = 0; missing = @($expectedNames); error = $message }',
+    '  Write-Output (ConvertTo-Json -InputObject $failed -Compress -Depth 4)',
+    '  [Console]::Error.WriteLine($message)',
     '  exit 1',
     '}',
   ];
   return `${lines.join('\r\n')}\r\n`;
+}
+
+function normalizeSyncMissing(value) {
+  if (typeof value === 'string') return value.length > 0 ? [value] : [];
+  if (!Array.isArray(value)) return null;
+  const out = [];
+  for (const item of value) {
+    if (typeof item === 'string' && item.length > 0) out.push(item);
+  }
+  return out;
+}
+
+function normalizeSyncCount(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
+  if (!Number.isInteger(value)) return null;
+  return value;
+}
+
+/**
+ * Разбирает последнюю JSON-строку результата синхронизации из stdout PowerShell.
+ * Устойчив к дополнительным строкам вывода до/после JSON. Возвращает null, если
+ * валидной строки результата нет.
+ */
+function parseSyncResult(stdout) {
+  if (typeof stdout !== 'string' || stdout.trim().length === 0) return null;
+  const lines = stdout.split(/\r?\n/);
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const line = lines[i].trim().replace(/^\uFEFF/, '');
+    if (!line.startsWith('{') || !line.endsWith('}')) continue;
+    try {
+      const raw = JSON.parse(line);
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      if (typeof raw.ok !== 'boolean') continue;
+      if (!('missing' in raw)) continue;
+      const missing = normalizeSyncMissing(raw.missing);
+      const expected = normalizeSyncCount(raw.expected);
+      const registered = normalizeSyncCount(raw.registered);
+      if (missing === null || expected === null || registered === null) continue;
+      const parsed = { ok: raw.ok, expected, registered, missing };
+      if (typeof raw.error === 'string' && raw.error.trim().length > 0) {
+        parsed.error = raw.error.trim();
+      }
+      return parsed;
+    } catch {
+      /* строка не JSON — ищем выше */
+    }
+  }
+  return null;
 }
 
 /**
@@ -438,17 +511,22 @@ function runPowerShell(encodedOrScript, options = {}) {
 
 /**
  * Синхронизирует задания Task Scheduler со списком напоминаний. Пустой список
- * тоже выполняет скрипт — он очищает папку \HealthEngine\. Никогда не бросает.
+ * тоже выполняет скрипт — он удаляет устаревшие задания в папке \HealthEngine\.
+ * Никогда не бросает. Возвращает { ok, skipped?, expected, registered, missing, error }.
  */
 async function syncReminderTasks(options = {}) {
   const opts = options && typeof options === 'object' ? options : {};
   const { entries, exePath, nowMs = Date.now(), skip = false, spawnImpl, timeoutMs } = opts;
   try {
-    if (skip) return { ok: true, skipped: true, count: 0 };
-    if (typeof exePath !== 'string' || exePath.trim().length === 0) {
-      return { ok: false, count: 0, error: 'Invalid executable path' };
-    }
     const specs = buildTaskSpecs(entries, exePath, nowMs);
+    const expected = specs.length;
+    const expectedNames = specs.map((spec) => spec.name);
+    if (skip) {
+      return { ok: true, skipped: true, expected, registered: 0, missing: [], error: '' };
+    }
+    if (typeof exePath !== 'string' || exePath.trim().length === 0) {
+      return { ok: false, expected: 0, registered: 0, missing: [], error: 'Invalid executable path' };
+    }
     const script = buildSyncScript(specs);
     const encoded = encodePowerShell(script);
     const result = await runPowerShell(encoded, {
@@ -456,16 +534,70 @@ async function syncReminderTasks(options = {}) {
       ...(spawnImpl ? { spawnImpl } : {}),
       ...(timeoutMs !== undefined ? { timeoutMs } : {}),
     });
+    const parsed = parseSyncResult(result.stdout);
     if (!result.ok) {
+      if (parsed) {
+        // Скрипт завершился с кодом 1, но оставил структурированный JSON-результат
+        // (например, проверка не нашла часть заданий или сработал catch).
+        const missing = parsed.missing.length > 0 ? parsed.missing : expectedNames;
+        let error = parsed.error || '';
+        if (!error && missing.length > 0) error = `Missing reminder tasks: ${missing.join(', ')}`;
+        if (!error && parsed.expected !== expected) {
+          error = `Task count mismatch: expected ${expected}, script reported ${parsed.expected}`;
+        }
+        if (!error && parsed.registered !== expected) {
+          error = `Registered ${parsed.registered} of ${expected} reminder tasks`;
+        }
+        if (!error) error = result.error || result.stderr || result.stdout || 'PowerShell failed';
+        return {
+          ok: false,
+          expected,
+          registered: parsed.registered,
+          missing,
+          error: String(error).trim().slice(0, 1000),
+        };
+      }
+      const detail = result.error || result.stderr || result.stdout || 'PowerShell failed';
       return {
         ok: false,
-        count: 0,
-        error: result.error || result.stderr || result.stdout || 'PowerShell failed',
+        expected,
+        registered: 0,
+        missing: expectedNames,
+        error: String(detail).trim().slice(0, 1000),
       };
     }
-    return { ok: true, count: specs.length };
+    if (!parsed) {
+      return {
+        ok: false,
+        expected,
+        registered: 0,
+        missing: expectedNames,
+        error: 'PowerShell returned no valid reminder sync result JSON',
+      };
+    }
+    const { missing, registered } = parsed;
+    let error = '';
+    if (parsed.expected !== expected) {
+      error = `Task count mismatch: expected ${expected}, script reported ${parsed.expected}`;
+    } else if (missing.length > 0) {
+      error = parsed.error || `Missing reminder tasks: ${missing.join(', ')}`;
+    } else if (registered !== expected) {
+      error = parsed.error || `Registered ${registered} of ${expected} reminder tasks`;
+    } else if (!parsed.ok) {
+      error = parsed.error || 'Task Scheduler verification failed';
+    }
+    const ok = parsed.ok === true && parsed.expected === expected && missing.length === 0 && registered === expected;
+    return { ok, expected, registered, missing, error: ok ? '' : error || 'Task Scheduler verification failed' };
   } catch (error) {
-    return { ok: false, count: 0, error: String(error?.message || error) };
+    return {
+      ok: false,
+      expected: 0,
+      registered: 0,
+      missing: [],
+      error: String(error?.message || error)
+        .trim()
+        .slice(0, 1000),
+    };
   }
 }
 
@@ -483,12 +615,25 @@ async function unregisterAllReminderTasks(options = {}) {
       ...(spawnImpl ? { spawnImpl } : {}),
       ...(timeoutMs !== undefined ? { timeoutMs } : {}),
     });
+    const parsed = parseSyncResult(result.stdout);
     if (!result.ok) {
-      return { ok: false, error: result.error || result.stderr || result.stdout || 'PowerShell failed' };
+      const detail = (parsed && parsed.error) || result.error || result.stderr || result.stdout || 'PowerShell failed';
+      return { ok: false, error: String(detail).trim().slice(0, 1000) };
+    }
+    if (!parsed) {
+      return { ok: false, error: 'PowerShell returned no valid reminder sync result JSON' };
+    }
+    if (parsed.ok !== true || parsed.expected !== 0 || parsed.registered !== 0 || parsed.missing.length > 0) {
+      return { ok: false, error: parsed.error || 'Reminder task cleanup verification failed' };
     }
     return { ok: true };
   } catch (error) {
-    return { ok: false, error: String(error?.message || error) };
+    return {
+      ok: false,
+      error: String(error?.message || error)
+        .trim()
+        .slice(0, 1000),
+    };
   }
 }
 
@@ -516,6 +661,7 @@ module.exports = {
   normalizeWeekdayForTaskScheduler,
   buildTaskSpecs,
   buildSyncScript,
+  parseSyncResult,
   encodePowerShell,
   isReminderDue,
   isReminderLateDue,

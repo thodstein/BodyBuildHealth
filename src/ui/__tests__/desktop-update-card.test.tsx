@@ -12,6 +12,7 @@ vi.mock('../../core/app-platform', () => ({
 vi.mock('../../core/desktop-bridge', () => ({
   getDesktopApi: vi.fn(() => ({ isDesktop: true })),
   desktopGetUpdateState: vi.fn(async () => null),
+  desktopGetUpdateHistory: vi.fn(async () => []),
   desktopCheckUpdate: vi.fn(async () => null),
   desktopInstallUpdate: vi.fn(async () => ({ ok: true })),
   desktopOnUpdateStatus: vi.fn(() => () => {}),
@@ -58,6 +59,7 @@ beforeEach(() => {
   Object.defineProperty(navigator, 'language', { value: 'ru-RU', configurable: true });
   mockedIsDesktop.mockReturnValue(true);
   mockedDesktop.desktopGetUpdateState.mockResolvedValue(null);
+  mockedDesktop.desktopGetUpdateHistory.mockResolvedValue([]);
   mockedDesktop.desktopCheckUpdate.mockResolvedValue(null);
   mockedDesktop.desktopInstallUpdate.mockResolvedValue({ ok: true });
   mockedDesktop.desktopOnUpdateStatus.mockImplementation((callback) => {
@@ -174,5 +176,43 @@ describe('DesktopUpdateCard', () => {
     expect(unsubscribe).not.toHaveBeenCalled();
     view.unmount();
     expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('8. история обновлений: строки событий и перезапрос при смене фазы', async () => {
+    mockedDesktop.desktopGetUpdateState.mockResolvedValue(
+      makeStatus({ phase: 'ready', latestVersion: '3.1.0', signatureStatus: 'valid', canRestart: true }),
+    );
+    mockedDesktop.desktopGetUpdateHistory.mockResolvedValue([
+      {
+        at: new Date(2026, 11, 29, 13, 14).getTime(),
+        phase: 'installed',
+        fromVersion: '3.0.0',
+        latestVersion: '3.1.0',
+        errorCode: '',
+        signatureStatus: 'unsigned',
+        installerName: 'HealthEngine-Setup-3.1.0-windows-x64.exe',
+        bytes: 123,
+        message: '',
+      },
+      {
+        at: new Date(2026, 11, 29, 13, 10).getTime(),
+        phase: 'error',
+        fromVersion: '3.0.0',
+        latestVersion: '3.1.0',
+        errorCode: 'disk-space',
+        signatureStatus: '',
+        installerName: '',
+        bytes: 0,
+        message: '',
+      },
+    ]);
+    const { container } = render(<DesktopUpdateCard />);
+    expect(await screen.findByText(/Установлено: 3\.0\.0 → 3\.1\.0/)).not.toBeNull();
+    expect(screen.getByText(/Недостаточно места на диске/)).not.toBeNull();
+    expect(container.querySelectorAll('[data-desktop="update-history-item"]').length).toBe(2);
+    expect(mockedDesktop.desktopGetUpdateHistory).toHaveBeenCalledTimes(1);
+
+    act(() => emit(makeStatus({ phase: 'error', latestVersion: '3.1.0', errorCode: 'network' })));
+    await waitFor(() => expect(mockedDesktop.desktopGetUpdateHistory).toHaveBeenCalledTimes(2));
   });
 });

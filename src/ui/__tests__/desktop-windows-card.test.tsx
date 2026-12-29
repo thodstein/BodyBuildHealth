@@ -11,6 +11,7 @@ import React from 'react';
 const bridge = vi.hoisted(() => ({
   desktopGetSettings: vi.fn(),
   desktopSetSettings: vi.fn(),
+  desktopGetReminderTaskStatus: vi.fn(),
 }));
 
 vi.mock('../../core/desktop-bridge', () => bridge);
@@ -23,6 +24,8 @@ const LOGIN_LABEL = 'Запускать при входе в Windows';
 beforeEach(() => {
   bridge.desktopGetSettings.mockReset();
   bridge.desktopSetSettings.mockReset();
+  bridge.desktopGetReminderTaskStatus.mockReset();
+  bridge.desktopGetReminderTaskStatus.mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -136,5 +139,48 @@ describe('DesktopWindowsCard', () => {
     expect(alert.textContent).toContain('Не удалось загрузить');
     expect(screen.getByRole('status').textContent).toContain('недоступны');
     expect((screen.getByRole('switch', { name: CLOSE_LABEL }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('7. статус фоновых задач Планировщика: активные, ошибка, пропуск и недоступность', async () => {
+    const status = (over: Record<string, unknown> = {}) => ({
+      lastSyncAt: 1_700_000_000_000,
+      ok: true,
+      skipped: false,
+      expected: 2,
+      registered: 2,
+      missing: 0,
+      error: '',
+      ...over,
+    });
+    bridge.desktopGetSettings.mockResolvedValue({ closeToTray: true, startAtLogin: false });
+    bridge.desktopGetReminderTaskStatus.mockResolvedValueOnce({ enabled: true, status: status() });
+    const view = render(<DesktopWindowsCard />);
+    const row = await screen.findByTestId('desktop-reminder-task-status');
+    expect(row.getAttribute('data-desktop')).toBe('reminder-task-status');
+    expect(row.textContent).toContain('Фоновые задачи Планировщика Windows: 2');
+    view.unmount();
+
+    bridge.desktopGetReminderTaskStatus.mockResolvedValueOnce({
+      enabled: true,
+      status: status({ ok: false, registered: 0, missing: 2, error: 'Access is denied' }),
+    });
+    const view2 = render(<DesktopWindowsCard />);
+    expect((await screen.findByTestId('desktop-reminder-task-status')).textContent).toContain(
+      'Фоновые задачи не созданы: Access is denied',
+    );
+    view2.unmount();
+
+    bridge.desktopGetReminderTaskStatus.mockResolvedValueOnce({
+      enabled: true,
+      status: status({ skipped: true, registered: 0 }),
+    });
+    const view3 = render(<DesktopWindowsCard />);
+    expect((await screen.findByTestId('desktop-reminder-task-status')).textContent).toContain('тестовом профиле');
+    view3.unmount();
+
+    bridge.desktopGetReminderTaskStatus.mockResolvedValueOnce({ enabled: false, status: status({ lastSyncAt: 0 }) });
+    const view4 = render(<DesktopWindowsCard />);
+    expect((await screen.findByTestId('desktop-reminder-task-status')).textContent).toContain('установленной версии');
+    view4.unmount();
   });
 });

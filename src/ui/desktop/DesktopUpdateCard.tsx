@@ -12,15 +12,23 @@ import React, { useEffect, useRef, useState } from 'react';
 import { isDesktopApp } from '../../core/app-platform';
 import {
   desktopCheckUpdate,
+  desktopGetUpdateHistory,
   desktopGetUpdateState,
   desktopInstallUpdate,
   desktopOnUpdateStatus,
+  type DesktopUpdateHistoryEvent,
   type DesktopUpdateStatus,
 } from '../../core/desktop-bridge';
-import { desktopUpdateErrorText, desktopUpdatePercent, desktopUpdateSignatureNote } from './update-text';
+import {
+  desktopUpdateErrorText,
+  desktopUpdateHistoryLine,
+  desktopUpdateHistoryTime,
+  desktopUpdatePercent,
+  desktopUpdateSignatureNote,
+} from './update-text';
 
 const NOTE_TEXT =
-  'Обновления обязательны: приложение автоматически скачивает проверенный установщик и ставит его при выходе (кнопка перезапускает сразу). SmartScreen: без Authenticode-сертификата Windows может показать предупреждение при ручном запуске установщика; целостность проверяется по SHA-256.';
+  'Обновления обязательны: приложение автоматически скачивает проверенный установщик и ставит его при выходе (кнопка перезапускает сразу). Установщик установленной версии сохраняется в папке данных (updates) как копия для ручного отката. SmartScreen: без Authenticode-сертификата Windows может показать предупреждение при ручном запуске установщика; целостность и журнал обновлений — в userData (update-history.json).';
 
 const cardStyle: React.CSSProperties = {
   background: 'linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.02))',
@@ -120,10 +128,12 @@ function updateStatusText(status: DesktopUpdateStatus | null): string {
 export function DesktopUpdateCard() {
   const desktop = isDesktopApp();
   const [status, setStatus] = useState<DesktopUpdateStatus | null>(null);
+  const [history, setHistory] = useState<DesktopUpdateHistoryEvent[]>([]);
   const [checkBusy, setCheckBusy] = useState(false);
   const [installBusy, setInstallBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const aliveRef = useRef(true);
+  const lastPhaseRef = useRef('');
 
   useEffect(() => {
     aliveRef.current = true;
@@ -134,9 +144,25 @@ export function DesktopUpdateCard() {
     }
     let alive = true;
     let off: (() => void) | null = null;
+    const refreshHistory = () => {
+      try {
+        void Promise.resolve(desktopGetUpdateHistory())
+          .then((list) => {
+            if (alive && Array.isArray(list)) setHistory(list);
+          })
+          .catch(() => {});
+      } catch {
+        /* история необязательна */
+      }
+    };
     try {
       off = desktopOnUpdateStatus((next) => {
-        if (alive && next && typeof next === 'object') setStatus(next);
+        if (!alive || !next || typeof next !== 'object') return;
+        setStatus(next);
+        if (next.phase !== lastPhaseRef.current) {
+          lastPhaseRef.current = next.phase;
+          refreshHistory();
+        }
       });
     } catch {
       off = null;
@@ -144,9 +170,13 @@ export function DesktopUpdateCard() {
     try {
       void Promise.resolve(desktopGetUpdateState())
         .then((initial) => {
-          if (alive && initial && typeof initial === 'object') setStatus(initial);
+          if (alive && initial && typeof initial === 'object') {
+            lastPhaseRef.current = initial.phase;
+            setStatus(initial);
+          }
         })
         .catch(() => {});
+      refreshHistory();
     } catch {
       /* мост недоступен — карточка показывает ожидание */
     }
@@ -264,6 +294,28 @@ export function DesktopUpdateCard() {
       {actionError ? (
         <div role="alert" data-desktop="update-error" style={errorStyle}>
           {actionError}
+        </div>
+      ) : null}
+
+      {history.length > 0 ? (
+        <div data-desktop="update-history" style={{ marginTop: 2 }}>
+          <div style={{ ...metaStyle, fontWeight: 700 }}>История обновлений</div>
+          <ul
+            style={{
+              listStyle: 'none',
+              margin: '4px 0 0',
+              padding: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 2,
+            }}
+          >
+            {history.slice(0, 5).map((ev, index) => (
+              <li key={`${ev.at}-${ev.phase}-${index}`} data-desktop="update-history-item" style={metaStyle}>
+                {`${desktopUpdateHistoryTime(ev.at)} · ${desktopUpdateHistoryLine(ev, false)}`}
+              </li>
+            ))}
+          </ul>
         </div>
       ) : null}
 

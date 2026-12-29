@@ -9,10 +9,12 @@
  * бой из журнала подавляет безликое `plan_fight` на ту же дату.
  *
  * Честные границы:
- *  - локальные уведомления (APK) ставятся best-effort через существующий
+ *  - локальные уведомления ставятся best-effort: APK — через существующий
  *    безопасный `core/native-bridge` (`scheduleLocalNotificationAt` /
  *    `cancelScheduledReminders`), разрешение — через `core/notifications`
  *    (`getNotifyCapability`/`requestNotifyPermission`), динамическим импортом;
+ *    Windows desktop — через `core/desktop-reminder-driver` (планировщик
+ *    main-процесса `desktopScheduleNotification` / `desktopCancelNotifications`);
  *    ID-диапазон 660000..660199 свободен от остальных
  *    каналов (41000/42000/8801/640000-640199/650000-650199/690000+/730000+);
  *  - в вебе/Telegram фоновой доставки нет: возвращается статус `preview`,
@@ -32,7 +34,12 @@
  *    старта не планируется: у неё нет даты).
  */
 import { isIsoDate, localIsoDate, parseLocalIsoDate, shiftIsoDate } from '../../core/local-date';
-import { isCapacitorNative } from '../../core/app-platform';
+import { isCapacitorNative, isDesktopApp } from '../../core/app-platform';
+import {
+  cancelDesktopReminders,
+  desktopReminderCapability,
+  scheduleDesktopReminder,
+} from '../../core/desktop-reminder-driver';
 import {
   upcomingCombatReminders,
   loadCombatFights,
@@ -558,6 +565,7 @@ export interface CombatReminderScheduleItem {
 
 export interface CombatReminderDeps {
   isNative?: () => boolean;
+  isDesktop?: () => boolean;
   getCapability?: () => Promise<{ permission: CombatNotifyPermission }>;
   requestPermission?: () => Promise<CombatNotifyPermission>;
   schedule?: (items: CombatReminderScheduleItem[]) => Promise<{ ok: boolean; error?: string }>;
@@ -608,6 +616,48 @@ function errText(e: unknown): string {
 }
 
 /**
+ * Платформа локальных напоминаний: explicit deps.isNative/isDesktop (тесты),
+ * иначе app-platform: desktop проверяется раньше Capacitor (как в detectAppPlatform).
+ */
+function resolvePlatformFlags(deps?: Pick<CombatReminderDeps, 'isNative' | 'isDesktop'>): {
+  native: boolean;
+  desktop: boolean;
+} {
+  let desktop = false;
+  if (typeof deps?.isDesktop === 'function') {
+    try {
+      desktop = deps.isDesktop() === true;
+    } catch {
+      desktop = false;
+    }
+  } else if (typeof deps?.isNative !== 'function') {
+    try {
+      desktop = typeof isDesktopApp === 'function' && isDesktopApp() === true;
+    } catch {
+      desktop = false;
+    }
+  }
+  let native = false;
+  if (!desktop) {
+    try {
+      native =
+        typeof deps?.isNative === 'function'
+          ? deps.isNative() === true
+          : typeof isCapacitorNative === 'function' && isCapacitorNative() === true;
+    } catch {
+      native = false;
+    }
+  }
+  return { native, desktop };
+}
+
+async function desktopCancel(ids: number[]): Promise<void> {
+  if (!ids.length) return;
+  const ok = await cancelDesktopReminders(ids);
+  if (!ok) throw new Error('планировщик уведомлений Windows недоступен');
+}
+
+/**
  * Мастер уведомлений: явный инжект → инжектированная постановка (тестовый
  * стенд, как и с инжектированным разрешением) → динамический
  * `core/notifications.isMasterNotificationsEnabled()`. Ошибка импорта не
@@ -639,11 +689,17 @@ async function resolveMasterState(deps: CombatReminderDeps | undefined, injected
  * (`cancelScheduledRemindersStrict`), иначе ошибка плагина глоталась бы
  * best-effort обёрткой и гонка мастера не узнала бы о сбое.
  */
-async function cancelScheduledForMasterRace(deps: CombatReminderDeps | undefined, ids: number[]): Promise<boolean> {
+async function cancelScheduledForMasterRace(
+  deps: CombatReminderDeps | undefined,
+  ids: number[],
+  desktop: boolean,
+): Promise<boolean> {
   if (ids.length === 0) return true;
   try {
     if (typeof deps?.cancel === 'function') await deps.cancel(ids);
-    else {
+    else if (desktop) {
+      await desktopCancel(ids);
+    } else {
       const bridge = await import('../../core/native-bridge');
       const strict = (bridge as unknown as { cancelScheduledRemindersStrict?: (ids: number[]) => Promise<boolean> })
         .cancelScheduledRemindersStrict;
@@ -659,6 +715,7 @@ async function cancelScheduledForMasterRace(deps: CombatReminderDeps | undefined
 async function resolvePermission(
   deps: CombatReminderDeps | undefined,
   injectedSchedule: boolean,
+  desktop: boolean,
 ): Promise<CombatNotifyPermission> {
   const hasHooks = typeof deps?.getCapability === 'function' || typeof deps?.requestPermission === 'function';
   if (hasHooks) {
@@ -682,6 +739,15 @@ async function resolvePermission(
     }
   }
   if (injectedSchedule) return 'granted';
+  if (desktop) {
+    try {
+      const cap = await desktopReminderCapability();
+      if (!cap.available) return 'unsupported';
+      return cap.permission;
+    } catch {
+      return 'unsupported';
+    }
+  }
   try {
     const mod = await import('../../core/notifications');
     const cap = await mod.getNotifyCapability();
@@ -705,11 +771,13 @@ async function resolvePermission(
 async function cancelTrackedForSync(
   deps: CombatReminderDeps | undefined,
   native: boolean,
+  desktop: boolean,
 ): Promise<{ ok: boolean; error?: string }> {
   const tracked = loadTrackedCombatReminderIds();
   if (tracked.length === 0) return { ok: true };
   try {
     if (typeof deps?.cancel === 'function') await deps.cancel(tracked);
+    else if (desktop) await desktopCancel(tracked);
     else if (native) {
       const bridge = await import('../../core/native-bridge');
       const strict = (bridge as unknown as { cancelScheduledRemindersStrict?: (ids: number[]) => Promise<boolean> })
@@ -762,12 +830,7 @@ export async function syncCombatReminders(opts: SyncCombatRemindersOptions = {})
     }
 
     const deps = opts.deps;
-    let native = false;
-    try {
-      native = typeof deps?.isNative === 'function' ? deps.isNative() === true : isCapacitorNative();
-    } catch {
-      native = false;
-    }
+    const { native, desktop } = resolvePlatformFlags(deps);
 
     const reminders = settings.enabled
       ? planCombatReminders(opts.plan ?? null, opts.fights ?? null, {
@@ -780,7 +843,7 @@ export async function syncCombatReminders(opts: SyncCombatRemindersOptions = {})
     const persisted = saveCombatReminderSchedule(schedule);
 
     if (!settings.enabled) {
-      const cancelled = await cancelTrackedForSync(deps, native);
+      const cancelled = await cancelTrackedForSync(deps, native, desktop);
       if (!cancelled.ok) {
         return {
           status: 'error',
@@ -806,7 +869,7 @@ export async function syncCombatReminders(opts: SyncCombatRemindersOptions = {})
     }
 
     if (reminders.length === 0) {
-      const cancelled = await cancelTrackedForSync(deps, native);
+      const cancelled = await cancelTrackedForSync(deps, native, desktop);
       if (!cancelled.ok) {
         return {
           status: 'error',
@@ -834,7 +897,7 @@ export async function syncCombatReminders(opts: SyncCombatRemindersOptions = {})
     const injectedBatch = typeof deps?.schedule === 'function';
     const injectedOne = typeof deps?.scheduleOne === 'function';
     const injectedSchedule = injectedBatch || injectedOne;
-    if (!injectedSchedule && !native) {
+    if (!injectedSchedule && !native && !desktop) {
       return {
         status: 'preview',
         scheduled: 0,
@@ -852,7 +915,7 @@ export async function syncCombatReminders(opts: SyncCombatRemindersOptions = {})
     // расписание выше, поэтому после включения мастера авто-пересборка повторит синк.
     const masterOn = await resolveMasterState(deps, injectedSchedule);
     if (!masterOn) {
-      const cancelled = await cancelTrackedForSync(deps, native);
+      const cancelled = await cancelTrackedForSync(deps, native, desktop);
       if (!cancelled.ok) {
         return {
           status: 'error',
@@ -875,7 +938,7 @@ export async function syncCombatReminders(opts: SyncCombatRemindersOptions = {})
       };
     }
 
-    const permission = await resolvePermission(deps, injectedSchedule);
+    const permission = await resolvePermission(deps, injectedSchedule, desktop);
     if (permission === 'unsupported') {
       return {
         status: 'unsupported',
@@ -891,7 +954,7 @@ export async function syncCombatReminders(opts: SyncCombatRemindersOptions = {})
       return { status: 'denied', scheduled: 0, ids: [], note: NOTE_DENIED, reminders, persisted, settings };
     }
 
-    const cancelled = await cancelTrackedForSync(deps, native);
+    const cancelled = await cancelTrackedForSync(deps, native, desktop);
     if (!cancelled.ok) {
       return {
         status: 'error',
@@ -947,7 +1010,7 @@ export async function syncCombatReminders(opts: SyncCombatRemindersOptions = {})
       // сохранить не вышло (хранилище недоступно) — note прямо просит снять
       // уведомления в настройках устройства, без ложного обещания очистки.
       if (!(await resolveMasterState(deps, injectedSchedule))) {
-        if (!(await cancelScheduledForMasterRace(deps, ids))) {
+        if (!(await cancelScheduledForMasterRace(deps, ids, desktop))) {
           const idsSaved = saveTrackedCombatReminderIds(ids);
           return {
             status: 'error',
@@ -981,13 +1044,24 @@ export async function syncCombatReminders(opts: SyncCombatRemindersOptions = {})
       };
     }
 
-    // Поштучная постановка: инжектированный scheduleOne или штатный native-bridge.
+    // Поштучная постановка: инжектированный scheduleOne, Windows desktop
+    // (планировщик main-процесса) или штатный native-bridge (APK).
     const ids: number[] = [];
     if (injectedOne) {
       for (const it of items) {
         let ok = false;
         try {
           ok = (await deps!.scheduleOne!(it)) === true;
+        } catch {
+          ok = false;
+        }
+        if (ok) ids.push(it.id);
+      }
+    } else if (desktop) {
+      for (const it of items) {
+        let ok = false;
+        try {
+          ok = await scheduleDesktopReminder(it);
         } catch {
           ok = false;
         }
@@ -1035,7 +1109,7 @@ export async function syncCombatReminders(opts: SyncCombatRemindersOptions = {})
     // сохранить не вышло (хранилище недоступно) — note прямо просит снять
     // уведомления в настройках устройства, без ложного обещания очистки.
     if (!(await resolveMasterState(deps, injectedSchedule))) {
-      if (!(await cancelScheduledForMasterRace(deps, ids))) {
+      if (!(await cancelScheduledForMasterRace(deps, ids, desktop))) {
         const idsSaved = saveTrackedCombatReminderIds(ids);
         return {
           status: 'error',
@@ -1123,25 +1197,32 @@ export async function resyncCombatRemindersFromStored(
 
 /**
  * Снять все отслеживаемые напоминания единоборств и очистить ключ tracked.
- * Вне native без deps.cancel плагин не дёргается (локальных уведомлений нет).
+ * APK — Capacitor через native-bridge, desktop — планировщик main-процесса;
+ * на web/Telegram без deps.cancel локальных уведомлений нет — забываем tracked.
  */
-export async function cancelCombatReminders(deps?: Pick<CombatReminderDeps, 'cancel'>): Promise<{ cancelled: number }> {
+export async function cancelCombatReminders(
+  deps?: Pick<CombatReminderDeps, 'cancel' | 'isNative' | 'isDesktop'>,
+): Promise<{ cancelled: number }> {
   const tracked = loadTrackedCombatReminderIds();
   if (tracked.length === 0) {
     removeStorage(COMBAT_REMINDER_IDS_KEY);
     return { cancelled: 0 };
   }
+  const { native, desktop } = resolvePlatformFlags(deps);
   let cancelled = 0;
   try {
     if (typeof deps?.cancel === 'function') {
       await deps.cancel(tracked);
       cancelled = tracked.length;
-    } else if (isCapacitorNative()) {
+    } else if (desktop) {
+      await desktopCancel(tracked);
+      cancelled = tracked.length;
+    } else if (native) {
       const bridge = await import('../../core/native-bridge');
       await bridge.cancelScheduledReminders(tracked);
       cancelled = tracked.length;
     } else {
-      // не native и без deps.cancel: браузерных будильников нет — забываем tracked
+      // не native/desktop и без deps.cancel: браузерных будильников нет — забываем tracked
       cancelled = tracked.length;
     }
   } catch {

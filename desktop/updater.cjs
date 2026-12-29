@@ -36,6 +36,7 @@ const STATE_MAX_BYTES = 2 * 1024 * 1024;
 const PROGRESS_INTERVAL_MS = 150;
 const SHA256_RE = /^[0-9a-fA-F]{64}$/;
 const INSTALLER_CLEANUP_RE = /^HealthEngine-Setup-.+\.exe(\.part)?$/i;
+const INSTALLER_PART_RE = /\.exe\.part$/i;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost']);
 const DOWNLOAD_HEADERS = { 'User-Agent': 'HealthEngine-Desktop' };
 
@@ -57,6 +58,7 @@ const PUBLIC_ERROR_CODES = new Set([
   'checksum',
   'signature',
   'download',
+  'disk-space',
   'io',
   'install',
   'unknown',
@@ -904,6 +906,83 @@ function toErrorMessage(error) {
   return 'неизвестная ошибка';
 }
 
+/* ------------------------------------------------------------------ */
+/* Свободное место на диске                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Сколько свободного места нужно под установщик: сам файл + 5% запаса на
+ * временные данные установки и 64 МиБ резерва. Для некорректного размера — 0.
+ */
+function estimateRequiredDiskBytes(totalBytes) {
+  if (typeof totalBytes !== 'number' || !Number.isFinite(totalBytes) || totalBytes <= 0) return 0;
+  return Math.ceil(totalBytes * 1.05) + 64 * 1024 * 1024;
+}
+
+function statfsNumber(value) {
+  if (typeof value === 'bigint') {
+    const num = Number(value);
+    return Number.isFinite(num) && num >= 0 ? num : null;
+  }
+  if (typeof value !== 'number') return null;
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/**
+ * Проверяет свободное место в каталоге. Если statfs недоступен/упал
+ * (ENOSYS, ENOENT и т.п.) — не блокирует загрузку: { ok: true, available: null }.
+ */
+/** Ближайший существующий предок пути (для statfs по ещё не созданной папке). */
+function nearestExistingDir(dirPath) {
+  let current = path.resolve(dirPath);
+  for (let i = 0; i < 16; i += 1) {
+    try {
+      if (fs.existsSync(current)) return current;
+    } catch {
+      return current;
+    }
+    const parent = path.dirname(current);
+    if (!parent || parent === current) return current;
+    current = parent;
+  }
+  return current;
+}
+
+async function checkDiskSpace(dirPath, requiredBytes, options = {}) {
+  const required =
+    typeof requiredBytes === 'number' && Number.isFinite(requiredBytes) && requiredBytes > 0 ? requiredBytes : 0;
+  if (required <= 0) return { ok: true, available: null, required: 0 };
+  try {
+    if (typeof dirPath !== 'string' || !dirPath.trim()) return { ok: true, available: null, required };
+    const statfsImpl = options && typeof options.statfsImpl === 'function' ? options.statfsImpl : fsp.statfs;
+    let stat = null;
+    try {
+      stat = await statfsImpl(dirPath);
+    } catch (error) {
+      // Папка обновлений могла ещё не существовать — проверяем ближайший
+      // существующий предок (та же файловая система); прочие ошибки — unknown.
+      if (error && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) {
+        const ancestor = nearestExistingDir(dirPath);
+        if (ancestor && ancestor !== dirPath) stat = await statfsImpl(ancestor);
+      } else {
+        throw error;
+      }
+    }
+    if (!stat || typeof stat !== 'object') return { ok: true, available: null, required };
+    let rawAvailable = statfsNumber(stat.bavail);
+    if (rawAvailable === null) rawAvailable = statfsNumber(stat.bfree);
+    const blockSize = statfsNumber(stat.bsize);
+    if (rawAvailable === null || blockSize === null || blockSize <= 0) {
+      return { ok: true, available: null, required };
+    }
+    const available = rawAvailable * blockSize;
+    if (!Number.isFinite(available)) return { ok: true, available: null, required };
+    return { ok: available >= required, available, required };
+  } catch {
+    return { ok: true, available: null, required };
+  }
+}
+
 async function downloadInstaller({
   url,
   destPath,
@@ -915,6 +994,9 @@ async function downloadInstaller({
   maxBytes = MAX_INSTALLER_BYTES,
   timeoutMs = 120000,
   signal,
+  minFreeBytes,
+  statfsImpl,
+  checkDiskSpace: checkDiskSpaceImpl = null,
 } = {}) {
   if (!isAllowedInstallerUrl(url, { allowLoopback })) {
     return { ok: false, errorCode: 'url', error: 'Недопустимый адрес установщика' };
@@ -939,6 +1021,26 @@ async function downloadInstaller({
   }
   if (signal && signal.aborted) {
     return { ok: false, errorCode: 'timeout', error: 'Загрузка обновления отменена' };
+  }
+
+  // Предпроверка свободного места до открытия .part и сетевого запроса.
+  // Если размер установщика неизвестен (например, loopback/e2e-лента без size),
+  // проверку пропускаем, чтобы не блокировать загрузку.
+  if (expectedSizeValue !== null && expectedSizeValue > 0) {
+    const estimated = estimateRequiredDiskBytes(expectedSizeValue);
+    const minFree =
+      typeof minFreeBytes === 'number' && Number.isFinite(minFreeBytes) && minFreeBytes > 0 ? minFreeBytes : 0;
+    const requiredBytes = Math.max(estimated, minFree);
+    let space;
+    try {
+      const spaceCheck = typeof checkDiskSpaceImpl === 'function' ? checkDiskSpaceImpl : checkDiskSpace;
+      space = await spaceCheck(path.dirname(destPath), requiredBytes, { statfsImpl });
+    } catch {
+      space = { ok: true, available: null, required: requiredBytes };
+    }
+    if (space && space.ok === false) {
+      return { ok: false, errorCode: 'disk-space', error: 'Недостаточно места на диске для загрузки обновления' };
+    }
   }
 
   const partPath = `${destPath}.part`;
@@ -1311,7 +1413,12 @@ async function cleanupOldInstallers(dir, keepFileName) {
   let deleted = 0;
   try {
     if (typeof dir !== 'string' || !dir.trim()) return 0;
-    const keepBase = baseNameAny(keepFileName).toLowerCase();
+    const keepItems = Array.isArray(keepFileName) ? keepFileName : [keepFileName];
+    const keepBases = new Set();
+    for (const item of keepItems) {
+      const base = baseNameAny(item).toLowerCase();
+      if (base) keepBases.add(base);
+    }
     let entries;
     try {
       entries = await fsp.readdir(dir, { withFileTypes: true });
@@ -1322,8 +1429,19 @@ async function cleanupOldInstallers(dir, keepFileName) {
       try {
         if (!entry || !entry.isFile()) continue;
         const name = entry.name;
+        const lower = name.toLowerCase();
+        // Незавершённые загрузки (*.exe.part) удаляем всегда, даже для keep-имени.
+        if (INSTALLER_PART_RE.test(lower)) {
+          try {
+            await fsp.unlink(path.join(dir, name));
+            deleted += 1;
+          } catch {
+            /* файл мог быть занят/удалён */
+          }
+          continue;
+        }
         if (!INSTALLER_CLEANUP_RE.test(name)) continue;
-        if (keepBase && name.toLowerCase() === keepBase) continue;
+        if (keepBases.has(lower)) continue;
         try {
           await fsp.unlink(path.join(dir, name));
           deleted += 1;
@@ -1437,6 +1555,7 @@ module.exports = {
   MAX_INSTALLER_BYTES,
   INSTALLER_NAME_RE,
   CHECKSUM_ASSET_RE,
+  PUBLIC_ERROR_CODES,
   parseVersion,
   compareVersions,
   isNewerVersion,
@@ -1458,6 +1577,8 @@ module.exports = {
   fetchChecksum,
   downloadInstaller,
   verifyAuthenticode,
+  estimateRequiredDiskBytes,
+  checkDiskSpace,
   cleanupOldInstallers,
   readState,
   writeState,

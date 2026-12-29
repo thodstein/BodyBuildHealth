@@ -88,6 +88,7 @@ contextBridge.exposeInMainWorld('heDesktop', {
   openExternal: (url) => ipcRenderer.invoke('he:open-external', { url: String(url ?? '') }),
   openDataFolder: () => ipcRenderer.invoke('he:open-data-folder'),
   getUpdateState: () => ipcRenderer.invoke('he:get-update-state'),
+  getUpdateHistory: () => ipcRenderer.invoke('he:get-update-history'),
   checkUpdate: () => ipcRenderer.invoke('he:check-update'),
   installUpdate: () => ipcRenderer.invoke('he:install-update'),
   onUpdateStatus: (callback) => subscribe('he:update-status', callback),
@@ -103,4 +104,13 @@ contextBridge.exposeInMainWorld('heDesktop', {
   getIdleSeconds: () => ipcRenderer.invoke('he:get-idle-seconds'),
   onSystemLock: (callback) => subscribe('he:system-lock', callback),
   onLockNow: (callback) => subscribe('he:lock-now', callback),
+  getReminderTaskStatus: () => ipcRenderer.invoke('he:get-reminder-task-status'),
+  consumeDeepLink: () => ipcRenderer.invoke('he:consume-deep-link'),
+  onDeepLink: (callback) => subscribe('he:deep-link', callback),
+  getSpeechCapabilities: () => ipcRenderer.invoke('he:speech-caps'),
+  recognizeSpeech: (wavBase64, lang) =>
+    ipcRenderer.invoke('he:speech-recognize', {
+      wavBase64: String(wavBase64 ?? ''),
+      lang: String(lang ?? ''),
+    }),
 });

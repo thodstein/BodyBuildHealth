@@ -38,11 +38,25 @@ const nb = vi.hoisted(() => ({
   cancelScheduledRemindersStrict: vi.fn(async (_ids: number[]) => true),
 }));
 
+const desktopMocks = vi.hoisted(() => ({
+  desktopScheduleNotification: vi.fn(async (..._args: unknown[]) => true),
+  desktopCancelNotifications: vi.fn(async (..._args: unknown[]) => true),
+}));
+
 vi.mock('../../../core/native-bridge', () => ({
   scheduleLocalNotificationAt: nb.scheduleLocalNotificationAt,
   cancelScheduledReminders: nb.cancelScheduledReminders,
   cancelScheduledRemindersStrict: nb.cancelScheduledRemindersStrict,
 }));
+
+vi.mock('../../../core/desktop-bridge', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    desktopScheduleNotification: desktopMocks.desktopScheduleNotification,
+    desktopCancelNotifications: desktopMocks.desktopCancelNotifications,
+  };
+});
 
 const TODAY = '2026-01-20';
 const PLAN_KEY = 'he_combat_plan_v1';
@@ -107,6 +121,8 @@ beforeEach(() => {
   nb.scheduleLocalNotificationAt.mockReset().mockResolvedValue(true);
   nb.cancelScheduledReminders.mockReset().mockResolvedValue(undefined);
   nb.cancelScheduledRemindersStrict.mockReset().mockResolvedValue(true);
+  desktopMocks.desktopScheduleNotification.mockReset().mockResolvedValue(true);
+  desktopMocks.desktopCancelNotifications.mockReset().mockResolvedValue(true);
 });
 afterEach(cleanStorage);
 
@@ -526,6 +542,30 @@ describe('combat-reminders · resyncCombatRemindersFromStored (авто-пере
     expect(loadTrackedCombatReminderIds()).toEqual([COMBAT_REMINDER_ID_BASE]);
     expect(localStorage.getItem(COMBAT_REMINDER_IDS_KEY)).toBe(JSON.stringify([COMBAT_REMINDER_ID_BASE]));
     expect(schedule).not.toHaveBeenCalled();
+  });
+
+  it('desktop: resync с tracked id планирует через main-процесс и снимает старые id через мост (native-bridge не дёргается)', async () => {
+    saveCombatFights(mkFights());
+    seedTracked();
+
+    const res = await resyncCombatRemindersFromStored({
+      todayIso: TODAY,
+      deps: { isDesktop: () => true, isMasterEnabled: () => true },
+    });
+
+    expect(res?.status).toBe('scheduled');
+    expect(res?.scheduled).toBe(4);
+    expect(desktopMocks.desktopCancelNotifications).toHaveBeenCalledWith([COMBAT_REMINDER_ID_BASE]);
+    expect(desktopMocks.desktopScheduleNotification).toHaveBeenCalledTimes(4);
+    expect(desktopMocks.desktopScheduleNotification).toHaveBeenNthCalledWith(
+      1,
+      COMBAT_REMINDER_ID_BASE,
+      'Бой: через 7 дн.',
+      'Бой: Кубок · 2026-02-01',
+      new Date(2026, 0, 25, 9, 0, 0, 0).getTime(),
+    );
+    expect(nb.scheduleLocalNotificationAt).not.toHaveBeenCalled();
+    expect(loadTrackedCombatReminderIds()).toEqual(res!.ids);
   });
 
   it('гонка мастера: отмена не удалась и tracked id не сохранились → честный error без обещания очистки', async () => {

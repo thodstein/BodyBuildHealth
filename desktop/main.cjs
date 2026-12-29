@@ -50,7 +50,11 @@ const {
   syncReminderTasks,
   defaultShouldRunTaskScheduler,
 } = require('./reminder-tasks.cjs');
+const reminderSyncLog = require('./reminder-sync-log.cjs');
 const updater = require('./updater.cjs');
+const updateHistory = require('./update-history.cjs');
+const speechCaps = require('./speech-caps.cjs');
+const { parseDeepLinkArg, parseDeepLinkUrl } = require('./deep-links.cjs');
 const {
   AUTOSTART_FLAG,
   loadSettings: loadDesktopSettingsFile,
@@ -64,6 +68,8 @@ const APP_HOST = 'healthengine.local';
 const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`;
 const MAX_TIMER_DELAY = 2147483647;
 const MAX_TEXT_BYTES = 512 * 1024 * 1024;
+const MAX_SPEECH_WAV_BASE64 = 32 * 1024 * 1024;
+const DEEP_LINK_SCHEME = 'healthengine';
 const UPDATE_AUTO_DELAY_MS = 15000;
 const UPDATE_RETRY_MS = 30 * 60 * 1000;
 const REMINDER_SYNC_DEBOUNCE_MS = 250;
@@ -172,14 +178,22 @@ let updateRestorePromise = Promise.resolve();
 let updateAutoTimer = null;
 let updateIntervalTimer = null;
 let updateSpawned = false;
+let updateInstallPromise = null;
+let lastTrayProgressAt = 0;
 let pendingReminderFireId = null;
 let reminderSyncTimer = null;
 let reminderSyncRunning = false;
 let reminderSyncDirty = false;
+let reminderSyncRetryTimer = null;
+let reminderSyncFailures = 0;
+let lastReminderSyncOk = null;
 let remindersRestored = false;
+let speechCapsPromise = null;
+let pendingDeepLink = null;
 const startedFromAutostart = process.argv.includes(AUTOSTART_FLAG);
 const isTestProfile = Boolean(process.env.HE_DESKTOP_USER_DATA);
 const fireReminderArg = parseFireReminderArg(process.argv);
+const deepLinkArg = fireReminderArg === null ? parseDeepLinkArg(process.argv) : null;
 
 /* ------------------------------------------------------------------ */
 /* app:// protocol: отдаём dist/ с MIME, Range и защитой от traversal   */
@@ -517,6 +531,84 @@ function updateStateStorePath() {
   return path.join(app.getPath('userData'), 'update-state.json');
 }
 
+function updateHistoryPath() {
+  return path.join(app.getPath('userData'), 'update-history.json');
+}
+
+function currentVersionInstallerName() {
+  return `HealthEngine-Setup-${app.getVersion()}-windows-x64.exe`;
+}
+
+/**
+ * Повторы одинаковых «up-to-date»/ошибок (каждые 6 ч / 30 мин) не засоряют
+ * историю: пропускаем событие, если предыдущее совпало по фазе/версии/коду.
+ */
+function isRepeatedUpdateEvent(event) {
+  try {
+    const history = updateHistory.readHistory(updateHistoryPath());
+    const last = history[history.length - 1];
+    if (!last) return false;
+    const phase = String(event.phase || '');
+    if (phase !== 'up-to-date' && phase !== 'error') return false;
+    return (
+      last.phase === phase &&
+      String(last.latestVersion || '') === String(event.latestVersion || '') &&
+      String(last.errorCode || '') === String(event.errorCode || '')
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Пишет событие в историю обновлений (userData/update-history.json); ошибки не критичны. */
+function recordUpdateEvent(event) {
+  try {
+    if (isRepeatedUpdateEvent(event)) return;
+    updateHistory.appendHistory(updateHistoryPath(), event);
+  } catch {
+    /* история обновлений не должна влиять на установку */
+  }
+}
+
+/**
+ * Имена установщиков, которые сохраняем при уборке: текущая установленная
+ * версия (копия для отката) + предыдущая (если известна) либо самый свежий
+ * другой установщик.
+ */
+async function rollbackKeepNames(dir, preferredPreviousName = '') {
+  const keep = new Set([currentVersionInstallerName()]);
+  const preferred = updater.INSTALLER_NAME_RE.test(String(preferredPreviousName || '')) ? preferredPreviousName : '';
+  if (preferred && preferred !== currentVersionInstallerName()) keep.add(preferred);
+  else {
+    try {
+      const entries = await fsp.readdir(dir, { withFileTypes: true });
+      let newest = null;
+      for (const entry of entries) {
+        if (!entry || !entry.isFile()) continue;
+        if (!updater.INSTALLER_NAME_RE.test(entry.name) || keep.has(entry.name)) continue;
+        try {
+          const st = await fsp.stat(path.join(dir, entry.name));
+          if (!newest || st.mtimeMs > newest.mtimeMs) newest = { name: entry.name, mtimeMs: st.mtimeMs };
+        } catch {
+          /* файл мог исчезнуть */
+        }
+      }
+      if (newest) keep.add(newest.name);
+    } catch {
+      /* папки обновлений может не быть */
+    }
+  }
+  return [...keep];
+}
+
+function readPublicUpdateHistory(limit = updateHistory.PUBLIC_LIMIT) {
+  try {
+    return updateHistory.publicHistory(updateHistory.readHistory(updateHistoryPath()), { limit });
+  } catch {
+    return [];
+  }
+}
+
 function updateFeedUrl() {
   const override = process.env.HE_DESKTOP_UPDATE_FEED;
   if (override && (isTestProfile || !app.isPackaged)) return override;
@@ -601,8 +693,38 @@ function setUpdateStatus(patch) {
 function emitUpdateStatus(patch) {
   const prevPhase = updateStatus ? updateStatus.phase : '';
   const next = setUpdateStatus(patch);
-  if (next.phase !== prevPhase || next.phase === 'ready' || next.phase === 'error' || next.phase === 'up-to-date') {
-    rebuildTrayMenu();
+  if (next.phase !== prevPhase) {
+    if (
+      next.phase === 'available' ||
+      next.phase === 'downloading' ||
+      next.phase === 'verifying' ||
+      next.phase === 'ready' ||
+      next.phase === 'installing' ||
+      next.phase === 'up-to-date' ||
+      next.phase === 'error'
+    ) {
+      recordUpdateEvent({
+        phase: next.phase,
+        fromVersion: app.getVersion(),
+        latestVersion: next.latestVersion,
+        errorCode: next.errorCode,
+        signatureStatus: next.signatureStatus,
+        installerName: next.installerName,
+        bytes: next.receivedBytes || next.totalBytes,
+        message: next.error,
+      });
+    }
+    if (
+      next.phase === 'ready' ||
+      next.phase === 'error' ||
+      next.phase === 'up-to-date' ||
+      next.phase === 'downloading' ||
+      next.phase === 'verifying' ||
+      next.phase === 'installing'
+    ) {
+      lastTrayProgressAt = Date.now();
+      rebuildTrayMenu();
+    }
   }
   return next;
 }
@@ -670,9 +792,26 @@ async function downloadReleaseUpdate(release) {
   }
   const dir = updatesDir();
   const dest = path.join(dir, release.installer.name);
+  // Папка обновлений могла ещё не существовать (свежая установка): создаём до
+  // проверки места, иначе statfs по отсутствующему пути молча пропустит префлайт.
   try {
     await fsp.mkdir(dir, { recursive: true });
-    await updater.cleanupOldInstallers(dir, release.installer.name);
+  } catch {
+    /* ошибку создания папки вернёт сама загрузка (errorCode io) */
+  }
+  const expectedSize = Number(release.installer.size) || 0;
+  if (expectedSize > 0) {
+    const required = updater.estimateRequiredDiskBytes(expectedSize);
+    const space = await updater.checkDiskSpace(dir, required);
+    if (!space.ok) {
+      return updateErrorStatus('disk-space', 'Недостаточно места на диске для загрузки обновления', release.version);
+    }
+  }
+  try {
+    // Сохраняем установщик текущей версии и предыдущий как копии для отката:
+    // удаляем только посторонние/старые файлы (и всегда .part).
+    const keepNames = [release.installer.name, ...(await rollbackKeepNames(dir))];
+    await updater.cleanupOldInstallers(dir, keepNames);
   } catch {
     /* уборка старых файлов не должна блокировать загрузку */
   }
@@ -690,6 +829,11 @@ async function downloadReleaseUpdate(release) {
         receivedBytes: Number(p?.received) || 0,
         totalBytes: Number(p?.total) || Number(release.installer.size) || 0,
       });
+      const now = Date.now();
+      if (now - lastTrayProgressAt >= 1000) {
+        lastTrayProgressAt = now;
+        rebuildTrayMenu();
+      }
     },
   });
   if (!result.ok) {
@@ -698,9 +842,11 @@ async function downloadReleaseUpdate(release) {
         ? 'checksum'
         : result.errorCode === 'url' || result.errorCode === 'redirect'
           ? 'url'
-          : result.errorCode === 'io'
-            ? 'io'
-            : 'download';
+          : result.errorCode === 'disk-space'
+            ? 'disk-space'
+            : result.errorCode === 'io'
+              ? 'io'
+              : 'download';
     return updateErrorStatus(code, result.error || 'Не удалось скачать установщик', release.version);
   }
   emitUpdateStatus({ phase: 'verifying', percent: 1, checksumVerified: false, signatureStatus: '' });
@@ -743,10 +889,49 @@ async function runUpdateCheck(options = {}) {
   }
   if (!updateStatus) updateStatus = baseUpdateStatus();
   if (['downloading', 'verifying', 'ready', 'installing'].includes(updateStatus.phase)) {
-    if (manual) sendUpdateStatus();
+    if (manual) {
+      sendUpdateStatus();
+      const ru = (app.getLocale() || '').toLowerCase().startsWith('ru');
+      const version = updateStatus.latestVersion ? ` ${updateStatus.latestVersion}` : '';
+      if (updateStatus.phase === 'ready') {
+        showNotification(
+          APP_NAME,
+          ru
+            ? `Обновление${version} готово к установке — перезапустите приложение`
+            : `Update${version} is ready to install — restart the app`,
+        );
+      } else if (updateStatus.phase === 'installing') {
+        showNotification(APP_NAME, ru ? 'Обновление устанавливается…' : 'The update is being installed…');
+      } else {
+        showNotification(
+          APP_NAME,
+          ru ? `Обновление${version} уже скачивается…` : `Update${version} is already downloading…`,
+        );
+      }
+    }
     return updateStatus;
   }
-  if (updateCheckPromise) return updateCheckPromise;
+  if (updateCheckPromise) {
+    if (!manual) return updateCheckPromise;
+    const inFlight = await updateCheckPromise.catch(() => updateStatus);
+    if (inFlight && (inFlight.phase === 'up-to-date' || inFlight.phase === 'error')) {
+      const ru = (app.getLocale() || '').toLowerCase().startsWith('ru');
+      if (inFlight.phase === 'up-to-date') {
+        showNotification(
+          APP_NAME,
+          ru ? `Установлена последняя версия ${app.getVersion()}` : `You have the latest version ${app.getVersion()}`,
+        );
+      } else if (inFlight.errorCode === 'network') {
+        showNotification(
+          APP_NAME,
+          ru
+            ? 'Не удалось проверить обновления — нет связи с сервером'
+            : 'Could not check for updates — server unreachable',
+        );
+      }
+    }
+    return inFlight;
+  }
   updateCheckPromise = (async () => {
     emitUpdateStatus({ phase: 'checking', error: '', errorCode: '' });
     const feed = await updater.fetchReleaseFeed({
@@ -837,7 +1022,15 @@ function scheduleNextAutoUpdateCheck(delayMs) {
   if (typeof updateAutoTimer.unref === 'function') updateAutoTimer.unref();
 }
 
-async function installUpdateNow(options = {}) {
+function installUpdateNow(options = {}) {
+  if (updateInstallPromise) return updateInstallPromise;
+  updateInstallPromise = installUpdateNowInner(options).finally(() => {
+    updateInstallPromise = null;
+  });
+  return updateInstallPromise;
+}
+
+async function installUpdateNowInner(options = {}) {
   const restart = options.restart !== false;
   if (!updateStatus || updateStatus.phase !== 'ready' || !updateInstaller || updateInstaller.version === '') {
     return { ok: false, error: 'Обновление ещё не готово к установке' };
@@ -908,7 +1101,7 @@ async function restoreUpdateState() {
   const saved = updater.readState(updateStateStorePath());
   const dir = updatesDir();
   if (!saved || typeof saved !== 'object' || !saved.status || typeof saved.status !== 'object') {
-    await updater.cleanupOldInstallers(dir);
+    await updater.cleanupOldInstallers(dir, await rollbackKeepNames(dir));
     if (saved) {
       try {
         await fsp.unlink(updateStateStorePath());
@@ -921,9 +1114,40 @@ async function restoreUpdateState() {
   const savedStatus = updater.publicStatus(saved.status);
   const latest = typeof savedStatus.latestVersion === 'string' ? savedStatus.latestVersion : '';
   const newer = latest && updater.isNewerVersion(latest, app.getVersion());
+  const installerPath = typeof saved.installerPath === 'string' ? saved.installerPath : '';
+  const expected = typeof saved.sha256 === 'string' ? saved.sha256 : '';
+  const safeDir = path.resolve(dir) + path.sep;
+  const safePath = installerPath ? path.resolve(installerPath) : '';
+  const safeInstaller =
+    safePath.startsWith(safeDir) &&
+    updater.INSTALLER_NAME_RE.test(path.basename(safePath)) &&
+    /^[a-f0-9]{64}$/i.test(expected);
   if (!newer) {
-    // Обновление уже установлено (или версия новее) — чистим установщик и состояние.
-    await updater.cleanupOldInstallers(dir);
+    // Обновление уже установлено (или версия новее). Если сохранённый
+    // установщик относится к установленной версии и совпал по SHA-256 —
+    // пишем событие «installed» в историю и оставляем файл как копию для
+    // ручного отката (следующая загрузка обновления уберёт лишние файлы).
+    if (latest && updater.compareVersions(app.getVersion(), latest) === 0 && safeInstaller) {
+      try {
+        const actual = await updater.sha256File(safePath);
+        if (updater.verifyChecksum(expected, actual)) {
+          recordUpdateEvent({
+            phase: 'installed',
+            fromVersion: savedStatus.currentVersion,
+            latestVersion: latest,
+            signatureStatus: savedStatus.signatureStatus,
+            installerName: path.basename(safePath),
+            bytes: savedStatus.receivedBytes || savedStatus.totalBytes || 0,
+          });
+        }
+      } catch {
+        /* повреждённый файл удалит уборка */
+      }
+    }
+    const previousName = savedStatus.currentVersion
+      ? `HealthEngine-Setup-${savedStatus.currentVersion}-windows-x64.exe`
+      : '';
+    await updater.cleanupOldInstallers(dir, await rollbackKeepNames(dir, previousName));
     try {
       await fsp.unlink(updateStateStorePath());
     } catch {
@@ -931,15 +1155,10 @@ async function restoreUpdateState() {
     }
     return;
   }
-  const installerPath = typeof saved.installerPath === 'string' ? saved.installerPath : '';
-  const expected = typeof saved.sha256 === 'string' ? saved.sha256 : '';
-  const safeDir = path.resolve(dir) + path.sep;
-  const safePath = installerPath ? path.resolve(installerPath) : '';
-  const readySaved =
-    savedStatus.phase === 'ready' &&
-    safePath.startsWith(safeDir) &&
-    updater.INSTALLER_NAME_RE.test(path.basename(safePath)) &&
-    /^[a-f0-9]{64}$/i.test(expected);
+  // Сохранённое состояние «installing» (установка запускалась, но приложение
+  // не обновилось — например, установщик не смог записать файлы) возвращаем в
+  // «ready», чтобы не скачивать установщик заново.
+  const readySaved = (savedStatus.phase === 'ready' || savedStatus.phase === 'installing') && safeInstaller;
   if (readySaved) {
     try {
       const actual = await updater.sha256File(safePath);
@@ -973,7 +1192,7 @@ async function restoreUpdateState() {
       /* повреждённый/удалённый файл — чистим */
     }
   }
-  await updater.cleanupOldInstallers(dir);
+  await updater.cleanupOldInstallers(dir, await rollbackKeepNames(dir));
   try {
     await fsp.unlink(updateStateStorePath());
   } catch {
@@ -988,6 +1207,7 @@ async function restoreUpdateState() {
 function setupUpdateChecks() {
   powerMonitor.on('resume', () => {
     scheduleNextAutoUpdateCheck(5000);
+    if (remindersRestored) scheduleReminderTaskSync();
   });
   const notifySystemLock = () => {
     try {
@@ -1131,6 +1351,33 @@ function reminderTaskSchedulerEnabled() {
   );
 }
 
+/** Сохраняет статус/журнал синхронизации фоновых задач (диагностика в userData). */
+function recordReminderSyncResult(result) {
+  try {
+    const dir = app.getPath('userData');
+    const status = reminderSyncLog.buildStatusFromResult(result, Date.now());
+    reminderSyncLog.writeStatus(dir, reminderSyncLog.publicTaskStatus(status));
+    if (!status.ok || lastReminderSyncOk === false) {
+      reminderSyncLog.appendSyncLog(dir, status);
+    }
+    lastReminderSyncOk = status.ok;
+  } catch {
+    /* диагностика не должна ломать напоминания */
+  }
+}
+
+function scheduleReminderSyncRetry() {
+  if (reminderSyncRetryTimer) return;
+  const delays = [60 * 1000, 5 * 60 * 1000, 15 * 60 * 1000];
+  const delay = delays[Math.min(reminderSyncFailures, delays.length - 1)];
+  reminderSyncFailures += 1;
+  reminderSyncRetryTimer = setTimeout(() => {
+    reminderSyncRetryTimer = null;
+    if (!isQuitting) void flushReminderTaskSync();
+  }, delay);
+  if (typeof reminderSyncRetryTimer.unref === 'function') reminderSyncRetryTimer.unref();
+}
+
 async function flushReminderTaskSync() {
   if (!remindersRestored || !reminderTaskSchedulerEnabled()) return;
   if (reminderSyncRunning) {
@@ -1141,11 +1388,21 @@ async function flushReminderTaskSync() {
   try {
     do {
       reminderSyncDirty = false;
-      await syncReminderTasks({
+      const result = await syncReminderTasks({
         entries: collectReminderEntries(),
         exePath: process.execPath,
         skip: false,
       });
+      recordReminderSyncResult(result);
+      if (result && result.ok === true) {
+        reminderSyncFailures = 0;
+        if (reminderSyncRetryTimer) {
+          clearTimeout(reminderSyncRetryTimer);
+          reminderSyncRetryTimer = null;
+        }
+      } else if (!isQuitting) {
+        scheduleReminderSyncRetry();
+      }
     } while (reminderSyncDirty && !isQuitting && reminderTaskSchedulerEnabled());
   } finally {
     reminderSyncRunning = false;
@@ -1364,6 +1621,116 @@ function restorePersistedReminders() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Диктовка Windows: системный распознаватель System.Speech            */
+/* ------------------------------------------------------------------ */
+
+function getSpeechCapabilities() {
+  if (!speechCapsPromise) {
+    // Кэшируем только успешный ответ: транзиентный сбой PowerShell не должен
+    // навсегда скрывать диктовку до перезапуска приложения.
+    const pending = speechCaps.querySpeechRecognizers().catch(() => ({
+      ok: false,
+      recognizers: [],
+      error: 'query-failed',
+    }));
+    speechCapsPromise = pending;
+    pending.then(
+      (caps) => {
+        if (!(caps && caps.ok === true) && speechCapsPromise === pending) speechCapsPromise = null;
+      },
+      () => {
+        if (speechCapsPromise === pending) speechCapsPromise = null;
+      },
+    );
+  }
+  return speechCapsPromise;
+}
+
+async function recognizeSpeechWav(payload) {
+  const base64 = typeof payload?.wavBase64 === 'string' ? payload.wavBase64.trim() : '';
+  if (!base64) return { ok: false, text: '', error: 'empty-audio' };
+  if (base64.length > MAX_SPEECH_WAV_BASE64) return { ok: false, text: '', error: 'too-large' };
+  if (!/^[A-Za-z0-9+/=\r\n]+$/.test(base64)) return { ok: false, text: '', error: 'bad-audio' };
+  const caps = await getSpeechCapabilities();
+  if (!caps.ok) return { ok: false, text: '', error: caps.error || 'unavailable' };
+  if (!Array.isArray(caps.recognizers) || caps.recognizers.length === 0) {
+    return { ok: false, text: '', error: 'no-recognizer' };
+  }
+  const wanted = speechCaps.normalizeCulture(payload?.lang);
+  const culture = wanted || caps.recognizers[0].culture;
+  const dir = path.join(app.getPath('userData'), 'speech-tmp');
+  const file = path.join(dir, `dictation-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.wav`);
+  try {
+    await fsp.mkdir(dir, { recursive: true });
+    await fsp.writeFile(file, Buffer.from(base64, 'base64'));
+    const res = await speechCaps.recognizeWavFile({ filePath: file, culture });
+    return {
+      ok: res.ok === true,
+      text: res.ok === true && typeof res.text === 'string' ? res.text : '',
+      error: res.ok === true ? '' : String(res.error || 'recognition-failed').slice(0, 300),
+    };
+  } catch (error) {
+    return { ok: false, text: '', error: String(error?.message || error).slice(0, 300) };
+  } finally {
+    try {
+      await fsp.unlink(file);
+    } catch {
+      /* временный WAV мог не создаться */
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Deep links: healthengine://open?target=…                            */
+/* ------------------------------------------------------------------ */
+
+function sendDeepLink(launch) {
+  try {
+    if (
+      mainWindow &&
+      !mainWindow.isDestroyed() &&
+      !mainWindow.webContents.isDestroyed() &&
+      !mainWindow.webContents.isLoading()
+    ) {
+      mainWindow.webContents.send('he:deep-link', launch);
+      return true;
+    }
+  } catch {
+    /* окно закрывается */
+  }
+  return false;
+}
+
+function dispatchDeepLink(launch) {
+  if (!launch) return false;
+  pendingDeepLink = launch;
+  // Живому окну ссылка доставлена событием — не держим её в pending, иначе
+  // после reload приложение снова откроет старый экран. При холодном старте
+  // (окно ещё грузится) pending остаётся до did-finish-load/consumeDeepLink.
+  if (sendDeepLink(launch)) pendingDeepLink = null;
+  return true;
+}
+
+function handleDeepLinkUrl(rawUrl) {
+  const launch = parseDeepLinkUrl(rawUrl);
+  if (!launch) return false;
+  dispatchDeepLink(launch);
+  focusMainWindow();
+  return true;
+}
+
+/** Регистрирует протокол healthengine:// в HKCU (только установленное приложение). */
+function registerDeepLinkProtocol() {
+  if (process.platform !== 'win32' || !app.isPackaged || isTestProfile) return false;
+  try {
+    if (process.defaultApp) return false;
+    return app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME) === true;
+  } catch {
+    return false;
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* IPC: мост window.heDesktop                                          */
 /* ------------------------------------------------------------------ */
 
@@ -1547,6 +1914,7 @@ function registerIpc() {
   });
 
   ipcMain.handle('he:get-update-state', () => publicUpdateStatus());
+  ipcMain.handle('he:get-update-history', () => readPublicUpdateHistory());
   ipcMain.handle('he:check-update', async () => {
     try {
       return await runUpdateCheck({ manual: true });
@@ -1569,6 +1937,34 @@ function registerIpc() {
       return 0;
     }
   });
+
+  ipcMain.handle('he:consume-deep-link', () => {
+    const launch = pendingDeepLink;
+    pendingDeepLink = null;
+    return launch;
+  });
+
+  ipcMain.handle('he:get-reminder-task-status', () => ({
+    enabled: reminderTaskSchedulerEnabled(),
+    status: reminderSyncLog.publicTaskStatus(reminderSyncLog.readStatus(app.getPath('userData'))),
+  }));
+
+  ipcMain.handle('he:speech-caps', async () => {
+    const caps = await getSpeechCapabilities();
+    return {
+      ok: caps.ok === true,
+      recognizers:
+        Array.isArray(caps.recognizers) && caps.recognizers.length > 0
+          ? caps.recognizers.slice(0, speechCaps.MAX_RECOGNIZERS).map((r) => ({
+              culture: String(r.culture || ''),
+              name: String(r.name || '').slice(0, 120),
+            }))
+          : [],
+      error: String(caps.error || '').slice(0, 300),
+    };
+  });
+
+  ipcMain.handle('he:speech-recognize', async (_event, payload) => recognizeSpeechWav(payload));
 }
 
 /* ------------------------------------------------------------------ */
@@ -1875,6 +2271,9 @@ function createWindow() {
     }
   });
   wc.on('will-attach-webview', (event) => event.preventDefault());
+  wc.on('did-finish-load', () => {
+    if (pendingDeepLink) sendDeepLink(pendingDeepLink);
+  });
 
   mainWindow.loadURL(`${APP_ORIGIN}/index.html`).catch((error) => {
     console.error('[desktop] failed to load app:', error);
@@ -1894,6 +2293,8 @@ if (!gotLock) {
       else pendingReminderFireId = reminderId;
       return;
     }
+    const deepLink = parseDeepLinkArg(commandLine);
+    if (deepLink && handleDeepLinkUrl(deepLink)) return;
     focusMainWindow();
   });
   app.on('before-quit', () => {
@@ -1931,9 +2332,20 @@ if (!gotLock) {
           entries: loadReminderEntries(remindersStorePath()),
           exePath: process.execPath,
           skip: false,
-        }).finally(() => {
-          setTimeout(finish, Math.max(0, 1800 - (Date.now() - startedAt)));
-        });
+        })
+          .then((result) => recordReminderSyncResult(result))
+          .catch((error) =>
+            recordReminderSyncResult({
+              ok: false,
+              expected: 0,
+              registered: 0,
+              missing: [],
+              error: String(error?.message || error),
+            }),
+          )
+          .finally(() => {
+            setTimeout(finish, Math.max(0, 1800 - (Date.now() - startedAt)));
+          });
       } else {
         setTimeout(finish, 1800);
       }
@@ -1946,9 +2358,18 @@ if (!gotLock) {
     buildMenu();
     desktopSettings = loadDesktopSettingsFile(desktopSettingsPath());
     applyLoginItemSettings(desktopSettings);
+    registerDeepLinkProtocol();
+    if (deepLinkArg) {
+      const launch = parseDeepLinkUrl(deepLinkArg);
+      if (launch) pendingDeepLink = launch;
+    }
     createTray();
     createWindow();
     restorePersistedReminders();
+    // Подчищаем временные WAV диктовки, оставшиеся после аварийного выхода.
+    void fsp.rm(path.join(app.getPath('userData'), 'speech-tmp'), { recursive: true, force: true }).catch(() => {
+      /* папки могло не быть */
+    });
     // Восстановление проверенного установщика (SHA-256 + Authenticode) может
     // занимать секунды на большом файле — окно и трей уже созданы, запуск не ждём.
     updateRestorePromise = restoreUpdateState()

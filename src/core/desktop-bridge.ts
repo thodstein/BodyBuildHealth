@@ -60,6 +60,19 @@ export interface DesktopInstallResult {
   dryRun?: boolean;
 }
 
+/** Событие истории автообновлений Windows (userData/update-history.json). */
+export interface DesktopUpdateHistoryEvent {
+  at: number;
+  phase: string;
+  fromVersion: string;
+  latestVersion: string;
+  errorCode: string;
+  signatureStatus: string;
+  installerName: string;
+  bytes: number;
+  message: string;
+}
+
 /** Настройки Windows-оболочки (хранятся в userData/desktop-settings.json). */
 export interface DesktopSettings {
   closeToTray: boolean;
@@ -75,6 +88,48 @@ export interface DesktopRecurringSpec {
   minute: number;
   /** Capacitor-нумерация: 1 = воскресенье … 7 = суббота. */
   weekday?: number;
+}
+
+/** Цель deep-link запуска Windows-версии (`healthengine://`). */
+export interface DesktopDeepLink {
+  target: string;
+  dayIndex: number;
+  exercise: string;
+  summaryPeriod: 'week' | 'month' | 'year' | 'all' | '';
+}
+
+/** Установленный системный распознаватель речи Windows (System.Speech). */
+export interface DesktopSpeechRecognizer {
+  culture: string;
+  name: string;
+}
+
+export interface DesktopSpeechCaps {
+  ok: boolean;
+  recognizers: DesktopSpeechRecognizer[];
+  error: string;
+}
+
+export interface DesktopSpeechResult {
+  ok: boolean;
+  text: string;
+  error: string;
+}
+
+/** Статус фоновых задач напоминаний в Планировщике Windows. */
+export interface DesktopReminderTaskStatus {
+  lastSyncAt: number;
+  ok: boolean;
+  skipped: boolean;
+  expected: number;
+  registered: number;
+  missing: number;
+  error: string;
+}
+
+export interface DesktopReminderTaskInfo {
+  enabled: boolean;
+  status: DesktopReminderTaskStatus;
 }
 
 export interface DesktopApi {
@@ -96,6 +151,7 @@ export interface DesktopApi {
   openExternal(url: string): Promise<boolean>;
   openDataFolder(): Promise<boolean>;
   getUpdateState(): Promise<DesktopUpdateStatus | null>;
+  getUpdateHistory?(): Promise<DesktopUpdateHistoryEvent[]>;
   checkUpdate(): Promise<DesktopUpdateStatus | null>;
   installUpdate(): Promise<DesktopInstallResult>;
   onUpdateStatus(callback: (status: DesktopUpdateStatus) => void): () => void;
@@ -107,6 +163,11 @@ export interface DesktopApi {
   getIdleSeconds?(): Promise<number>;
   onSystemLock?(callback: () => void): () => void;
   onLockNow?(callback: () => void): () => void;
+  getReminderTaskStatus?(): Promise<DesktopReminderTaskInfo | null>;
+  consumeDeepLink?(): Promise<DesktopDeepLink | null>;
+  onDeepLink?(callback: (launch: DesktopDeepLink) => void): () => void;
+  getSpeechCapabilities?(): Promise<DesktopSpeechCaps | null>;
+  recognizeSpeech?(wavBase64: string, lang?: string): Promise<DesktopSpeechResult | null>;
 }
 
 declare global {
@@ -292,6 +353,44 @@ export async function desktopGetUpdateState(): Promise<DesktopUpdateStatus | nul
   }
 }
 
+function normalizeHistoryEvent(raw: unknown): DesktopUpdateHistoryEvent | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const source = raw as Record<string, unknown>;
+  const at = Number(source.at);
+  const phase = typeof source.phase === 'string' ? source.phase : '';
+  if (!Number.isFinite(at) || at <= 0 || !phase) return null;
+  const bytes = Number(source.bytes);
+  return {
+    at,
+    phase,
+    fromVersion: typeof source.fromVersion === 'string' ? source.fromVersion : '',
+    latestVersion: typeof source.latestVersion === 'string' ? source.latestVersion : '',
+    errorCode: typeof source.errorCode === 'string' ? source.errorCode : '',
+    signatureStatus: typeof source.signatureStatus === 'string' ? source.signatureStatus : '',
+    installerName: typeof source.installerName === 'string' ? source.installerName : '',
+    bytes: Number.isFinite(bytes) && bytes >= 0 ? bytes : 0,
+    message: typeof source.message === 'string' ? source.message.slice(0, 300) : '',
+  };
+}
+
+/** История автообновлений Windows (новые события первыми). */
+export async function desktopGetUpdateHistory(): Promise<DesktopUpdateHistoryEvent[]> {
+  const api = readApi();
+  if (!api?.getUpdateHistory) return [];
+  try {
+    const list = await api.getUpdateHistory();
+    if (!Array.isArray(list)) return [];
+    const out: DesktopUpdateHistoryEvent[] = [];
+    for (const item of list) {
+      const event = normalizeHistoryEvent(item);
+      if (event) out.push(event);
+    }
+    return out.slice(0, 50);
+  } catch {
+    return [];
+  }
+}
+
 /** Ручная проверка обновлений (скачивание запускается автоматически). */
 export async function desktopCheckUpdate(): Promise<DesktopUpdateStatus | null> {
   const api = readApi();
@@ -423,5 +522,110 @@ export function desktopOnLockNow(callback: () => void): () => void {
     return typeof off === 'function' ? off : () => {};
   } catch {
     return () => {};
+  }
+}
+
+/** Статус фоновых задач напоминаний (Планировщик Windows) и включённость. */
+export async function desktopGetReminderTaskStatus(): Promise<DesktopReminderTaskInfo | null> {
+  const api = readApi();
+  if (!api?.getReminderTaskStatus) return null;
+  try {
+    const res = await api.getReminderTaskStatus();
+    if (!res || typeof res !== 'object') return null;
+    const raw = (res as { status?: unknown }).status;
+    const source = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+    const count = (v: unknown) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+    };
+    const at = Number(source.lastSyncAt);
+    return {
+      enabled: res.enabled === true,
+      status: {
+        lastSyncAt: Number.isFinite(at) && at >= 0 ? Math.floor(at) : 0,
+        ok: source.ok === true,
+        skipped: source.skipped === true,
+        expected: count(source.expected),
+        registered: count(source.registered),
+        missing: count(source.missing),
+        error: typeof source.error === 'string' ? source.error.slice(0, 400) : '',
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+function normalizeDeepLink(raw: unknown): DesktopDeepLink | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const source = raw as Record<string, unknown>;
+  const target = typeof source.target === 'string' ? source.target.trim() : '';
+  if (!target) return null;
+  const rawDay = Number(source.dayIndex);
+  const dayIndex = Number.isFinite(rawDay) && rawDay >= 0 ? Math.min(366, Math.round(rawDay)) : -1;
+  const exercise = typeof source.exercise === 'string' ? source.exercise.trim().slice(0, 120) : '';
+  const period = source.summaryPeriod;
+  const summaryPeriod = period === 'week' || period === 'month' || period === 'year' || period === 'all' ? period : '';
+  return { target, dayIndex, exercise, summaryPeriod };
+}
+
+/** One-shot deep link `healthengine://` (холодный старт или второй экземпляр). */
+export async function desktopConsumeDeepLink(): Promise<DesktopDeepLink | null> {
+  const api = readApi();
+  if (!api?.consumeDeepLink) return null;
+  try {
+    return normalizeDeepLink(await api.consumeDeepLink());
+  } catch {
+    return null;
+  }
+}
+
+/** События deep link `healthengine://` из main-процесса, пока приложение открыто. */
+export function desktopOnDeepLink(callback: (launch: DesktopDeepLink) => void): () => void {
+  const api = readApi();
+  if (!api?.onDeepLink) return () => {};
+  try {
+    const off = api.onDeepLink((raw) => {
+      const launch = normalizeDeepLink(raw);
+      if (launch) callback(launch);
+    });
+    return typeof off === 'function' ? off : () => {};
+  } catch {
+    return () => {};
+  }
+}
+
+/** Установленные распознаватели речи Windows (System.Speech) для диктовки. */
+export async function desktopGetSpeechCapabilities(): Promise<DesktopSpeechCaps | null> {
+  const api = readApi();
+  if (!api?.getSpeechCapabilities) return null;
+  try {
+    const res = await api.getSpeechCapabilities();
+    if (!res || typeof res !== 'object') return null;
+    const recognizers = Array.isArray(res.recognizers)
+      ? res.recognizers
+          .filter((r) => r && typeof r.culture === 'string' && typeof r.name === 'string')
+          .map((r) => ({ culture: r.culture, name: r.name }))
+      : [];
+    return { ok: res.ok === true, recognizers, error: typeof res.error === 'string' ? res.error : '' };
+  } catch {
+    return null;
+  }
+}
+
+/** Распознать WAV (base64) системным движком Windows. */
+export async function desktopRecognizeSpeech(wavBase64: string, lang?: string): Promise<DesktopSpeechResult | null> {
+  const api = readApi();
+  if (!api?.recognizeSpeech) return null;
+  try {
+    const res = await api.recognizeSpeech(String(wavBase64 ?? ''), typeof lang === 'string' ? lang : '');
+    if (!res || typeof res !== 'object') return null;
+    return {
+      ok: res.ok === true,
+      text: typeof res.text === 'string' ? res.text : '',
+      error: typeof res.error === 'string' ? res.error : '',
+    };
+  } catch {
+    return null;
   }
 }

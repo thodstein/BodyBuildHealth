@@ -1,0 +1,360 @@
+/**
+ * app-desktop-deeplink.test.tsx — deep-link `healthengine://` Windows-версии
+ * открывает те же экраны, что и тап по виджету Android:
+ *  - pure-хелперы (белый список целей, нормализация, дедуп 1.5 с);
+ *  - интеграция App: cold start через consumeDeepLink, live-событие onDeepLink,
+ *    неизвестная цель игнорируется, один запуск из event+consume не дублируется,
+ *    размонтирование снимает подписку.
+ */
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
+
+const h = vi.hoisted(() => {
+  type Launch = { target: string; dayIndex: number; exercise: string; summaryPeriod: string };
+  const listeners = new Set<(launch: Launch) => void>();
+  return {
+    platform: { desktop: true, native: false },
+    listeners,
+    consumeDeepLink: vi.fn(async (): Promise<Launch | null> => null),
+    onDeepLink: vi.fn((cb: (launch: Launch) => void) => {
+      listeners.add(cb);
+      return () => {
+        listeners.delete(cb);
+      };
+    }),
+    syncAllWidgets: vi.fn(async () => {}),
+    emit(launch: Launch) {
+      for (const cb of Array.from(listeners)) cb(launch);
+    },
+  };
+});
+
+vi.mock('../../core/app-platform', () => ({
+  getAppPlatform: () => (h.platform.desktop ? 'desktop' : 'web'),
+  detectAppPlatform: () => (h.platform.desktop ? 'desktop' : 'web'),
+  isDesktopApp: () => h.platform.desktop,
+  isNativeApp: () => h.platform.native,
+  isTelegramApp: () => false,
+  isWebApp: () => !h.platform.desktop && !h.platform.native,
+  hasDesktopApi: () => h.platform.desktop,
+  resetAppPlatformCache: () => {},
+}));
+
+vi.mock('../../core/desktop-bridge', () => ({
+  desktopConsumeDeepLink: () => h.consumeDeepLink(),
+  desktopOnDeepLink: (cb: (launch: unknown) => void) => h.onDeepLink(cb as (launch: any) => void),
+  desktopGetIdleSeconds: async () => null,
+  desktopOnLockNow: () => () => {},
+  desktopOnSystemLock: () => () => {},
+  desktopOnWindowVisibility: () => () => {},
+}));
+
+vi.mock('../../core/desktop-lock', () => ({
+  isDesktopLockEnabled: () => false,
+  loadDesktopLock: () => ({ enabled: false, pinHash: '', hello: false, autoLockMinutes: 0 }),
+  isDesktopAutoLockDue: () => false,
+}));
+
+vi.mock('../../core/native-bridge', () => ({
+  setupNativeBackButton: async () => () => {},
+  runBackInterceptors: () => false,
+  haptics: async () => {},
+  isBiometricAvailable: async () => false,
+  authenticateWithBiometrics: async () => false,
+}));
+
+vi.mock('../../core/data/registry', () => ({
+  registry: { init: async () => {} },
+}));
+
+vi.mock('../../core/space-return', () => ({
+  rememberScreen: () => {},
+  restoreScreen: () => null,
+}));
+
+vi.mock('../../core/toast', () => ({
+  toastStore: { warning: () => {}, error: () => {}, success: () => {}, info: () => {} },
+}));
+
+vi.mock('../../core/notifications', () => ({
+  initDueNotificationsSync: () => undefined,
+}));
+
+vi.mock('../../data/interactions-labels', () => ({
+  setLocale: () => {},
+  useLocale: () => 'ru',
+}));
+
+vi.mock('../screens/DashboardScreen', () => ({ DashboardScreen: () => null }));
+vi.mock('../components/InfoErrorBoundary', () => ({ InfoErrorBoundary: ({ children }: any) => children }));
+vi.mock('../ToastContainer', () => ({ ToastContainer: () => null }));
+vi.mock('../KvUpdateBanner', () => ({ KvUpdateBanner: () => null }));
+vi.mock('../KvErrorBanner', () => ({ KvErrorBanner: () => null }));
+vi.mock('../DataSpaceBanner', () => ({ DataSpaceBanner: () => null }));
+vi.mock('../CoachCornerButton', () => ({ CoachCornerButton: () => null }));
+vi.mock('../KvSyncButton', () => ({ KvSyncButton: () => null }));
+vi.mock('../HeroImg', () => ({ HeroImg: () => null }));
+vi.mock('../native/useSwipeTabs', () => ({ useSwipeTabs: () => {} }));
+vi.mock('../native/NativeFab', () => ({ NativeFab: () => null }));
+vi.mock('../native/NativeOfflinePill', () => ({ NativeOfflinePill: () => null }));
+vi.mock('../native/WebOfflinePill', () => ({ WebOfflinePill: () => null }));
+vi.mock('../native/nav-badges', () => ({ getNavBadges: () => ({}) }));
+vi.mock('../native/widget-sync', () => ({
+  syncAllWidgets: () => h.syncAllWidgets(),
+  watchNutritionForWidgets: () => () => {},
+}));
+
+// Ленивые экраны: App тянет их динамическим import при навигации.
+vi.mock('../screens/TrainingScreen', () => ({ TrainingScreen: () => null }));
+vi.mock('../screens/NutritionScreen', () => ({ NutritionScreen: () => null }));
+vi.mock('../screens/SupportScreen', () => ({ SupportScreen: () => null }));
+vi.mock('../screens/NotesScreen', () => ({
+  NotesScreen: () => React.createElement('div', { 'data-testid': 'screen-notes' }),
+}));
+vi.mock('../screens/CalendarScreen', () => ({ CalendarScreen: () => null }));
+
+import App from '../../App';
+import {
+  createDesktopDeepLinkDeduper,
+  normalizeDesktopDeepLink,
+  DESKTOP_DEEP_LINK_TARGETS,
+} from '../../core/desktop-deep-link-target';
+import { PLAN_DAY_SELECTION_KEY } from '../../core/plan-day-selection';
+import { SUMMARY_PERIOD_KEY } from '../../core/widget-deep-link';
+
+function activeTab(): string | null {
+  return document.querySelector('nav.tabs [data-tab][aria-current="page"]')?.getAttribute('data-tab') ?? null;
+}
+
+const originalScrollTo = window.scrollTo;
+
+beforeEach(() => {
+  h.platform.desktop = true;
+  h.platform.native = false;
+  h.listeners.clear();
+  h.consumeDeepLink.mockReset().mockResolvedValue(null);
+  h.onDeepLink.mockClear();
+  h.syncAllWidgets.mockClear();
+  window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
+  try {
+    sessionStorage.clear();
+  } catch {
+    /* ignore */
+  }
+});
+
+afterEach(() => {
+  cleanup();
+  window.scrollTo = originalScrollTo;
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
+  try {
+    sessionStorage.clear();
+  } catch {
+    /* ignore */
+  }
+});
+
+describe('desktop-deep-link-target: нормализация', () => {
+  it('принимает все цели виджетов Android и сохраняет нормализованные поля', () => {
+    for (const target of DESKTOP_DEEP_LINK_TARGETS) {
+      expect(normalizeDesktopDeepLink({ target, dayIndex: -1, exercise: '', summaryPeriod: '' })).toEqual({
+        target,
+        dayIndex: -1,
+        exercise: '',
+        summaryPeriod: '',
+      });
+    }
+    expect(
+      normalizeDesktopDeepLink({
+        target: 'training_summary',
+        dayIndex: 3,
+        exercise: '  Жим лёжа  ',
+        summaryPeriod: 'month',
+      }),
+    ).toEqual({ target: 'training_summary', dayIndex: 3, exercise: 'Жим лёжа', summaryPeriod: 'month' });
+  });
+
+  it('неизвестная/пустая цель и не-объект → null', () => {
+    expect(normalizeDesktopDeepLink({ target: 'admin', dayIndex: 0, exercise: '', summaryPeriod: '' })).toBeNull();
+    expect(normalizeDesktopDeepLink({ target: '', dayIndex: 0, exercise: '', summaryPeriod: '' })).toBeNull();
+    expect(normalizeDesktopDeepLink({ target: 42, dayIndex: 0, exercise: '', summaryPeriod: '' })).toBeNull();
+    expect(normalizeDesktopDeepLink(null)).toBeNull();
+    expect(normalizeDesktopDeepLink('healthengine://notes')).toBeNull();
+  });
+
+  it('день, упражнение и период доводятся до границ bridge', () => {
+    const normalized = normalizeDesktopDeepLink({
+      target: 'training_run',
+      dayIndex: 9999,
+      exercise: 'я'.repeat(200),
+      summaryPeriod: 'decade',
+    });
+    expect(normalized?.dayIndex).toBe(366);
+    expect(normalized?.exercise.length).toBe(120);
+    expect(normalized?.summaryPeriod).toBe('');
+    expect(
+      normalizeDesktopDeepLink({ target: 'training', dayIndex: 'abc', exercise: 7, summaryPeriod: 'all' }),
+    ).toEqual({ target: 'training', dayIndex: -1, exercise: '', summaryPeriod: 'all' });
+  });
+});
+
+describe('desktop-deep-link-target: дедупликация', () => {
+  const launch = (over: Partial<{ target: string; dayIndex: number; exercise: string; summaryPeriod: string }> = {}) =>
+    normalizeDesktopDeepLink({
+      target: 'training_run',
+      dayIndex: 1,
+      exercise: '',
+      summaryPeriod: '',
+      ...over,
+    })!;
+
+  it('одинаковый ключ в пределах 1.5 с — дубль, после окна — снова новый', () => {
+    const dedupe = createDesktopDeepLinkDeduper();
+    const a = launch();
+    expect(dedupe(a, 1000)).toBe(true);
+    expect(dedupe(a, 2499)).toBe(false);
+    expect(dedupe(a, 2500)).toBe(true);
+  });
+
+  it('разные target/day/exercise/period не считаются дублем', () => {
+    const dedupe = createDesktopDeepLinkDeduper();
+    const base = launch();
+    expect(dedupe(base, 1000)).toBe(true);
+    expect(dedupe(launch({ dayIndex: 2 }), 1001)).toBe(true);
+    expect(dedupe(launch({ exercise: 'Присед' }), 1002)).toBe(true);
+    expect(dedupe(launch({ target: 'training_quick' }), 1003)).toBe(true);
+    expect(dedupe(launch({ summaryPeriod: 'week' }), 1004)).toBe(true);
+    expect(dedupe(base, 1005)).toBe(true);
+  });
+});
+
+describe('App: deep-link healthengine:// на Windows desktop', () => {
+  it('холодный старт: consumeDeepLink применяет запуск и подписывается на live-события', async () => {
+    h.consumeDeepLink.mockResolvedValueOnce({
+      target: 'notes',
+      dayIndex: -1,
+      exercise: '',
+      summaryPeriod: '',
+    });
+    render(<App />);
+    // «Заметки» — самостоятельный экран вне нижнего навбара: ждём его чанк.
+    await waitFor(() => expect(document.querySelector('[data-testid="screen-notes"]')).not.toBeNull());
+    expect(h.consumeDeepLink).toHaveBeenCalledTimes(1);
+    expect(h.onDeepLink).toHaveBeenCalledTimes(1);
+    expect(h.listeners.size).toBe(1);
+  });
+
+  it('live-событие training_summary открывает «Итоги», фиксирует день плана и период', async () => {
+    render(<App />);
+    await waitFor(() => expect(h.listeners.size).toBe(1));
+    await waitFor(() => expect(h.consumeDeepLink).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      h.emit({ target: 'training_summary', dayIndex: 2, exercise: '', summaryPeriod: 'month' });
+    });
+
+    await waitFor(() => expect(activeTab()).toBe('training'));
+    const periodRaw = sessionStorage.getItem(SUMMARY_PERIOD_KEY);
+    expect(periodRaw).toBeTruthy();
+    expect(JSON.parse(periodRaw as string).v).toBe('month');
+    const dayRaw = localStorage.getItem(PLAN_DAY_SELECTION_KEY);
+    expect(dayRaw).toBeTruthy();
+    expect(JSON.parse(dayRaw as string).dayIndex).toBe(2);
+  });
+
+  it('live-событие training_run выставляет флаги проведения и синкает виджеты', async () => {
+    render(<App />);
+    await waitFor(() => expect(h.listeners.size).toBe(1));
+
+    const opened: string[] = [];
+    const onOpen = (ev: Event) => opened.push(String((ev as CustomEvent).detail));
+    window.addEventListener('training-open-tab', onOpen);
+    try {
+      await act(async () => {
+        h.emit({ target: 'training_run', dayIndex: -1, exercise: 'Жим', summaryPeriod: '' });
+      });
+      await waitFor(() => expect(activeTab()).toBe('training'));
+      await waitFor(() => expect(opened).toEqual(['runtime']));
+      expect(sessionStorage.getItem('he:open-workout-once')).toBe('1');
+      expect(sessionStorage.getItem('he:auto-resume-live')).toBe('1');
+      expect(sessionStorage.getItem('he:focus-exercise')).toBe('Жим');
+      await waitFor(() => expect(h.syncAllWidgets).toHaveBeenCalledTimes(1));
+    } finally {
+      window.removeEventListener('training-open-tab', onOpen);
+    }
+  });
+
+  it('неизвестная цель и home игнорируются: навигации нет', async () => {
+    render(<App />);
+    await waitFor(() => expect(h.listeners.size).toBe(1));
+
+    await act(async () => {
+      h.emit({ target: 'admin', dayIndex: 0, exercise: '', summaryPeriod: '' });
+    });
+    await act(async () => {
+      h.emit({ target: 'home', dayIndex: 0, exercise: '', summaryPeriod: '' });
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(activeTab()).toBe('home');
+    expect(h.syncAllWidgets).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(SUMMARY_PERIOD_KEY)).toBeNull();
+  });
+
+  it('один запуск из события и consumeDeepLink применяется один раз (дедуп)', async () => {
+    let resolveConsume: (launch: unknown) => void = () => {};
+    h.consumeDeepLink.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveConsume = resolve;
+        }),
+    );
+
+    const opened: string[] = [];
+    const onOpen = (ev: Event) => opened.push(String((ev as CustomEvent).detail));
+    window.addEventListener('training-open-tab', onOpen);
+    try {
+      render(<App />);
+      await waitFor(() => expect(h.listeners.size).toBe(1));
+      await waitFor(() => expect(h.consumeDeepLink).toHaveBeenCalledTimes(1));
+
+      const launch = { target: 'training_run', dayIndex: 1, exercise: '', summaryPeriod: '' };
+      await act(async () => {
+        h.emit(launch);
+      });
+      await waitFor(() => expect(opened).toEqual(['runtime']));
+
+      await act(async () => {
+        resolveConsume(launch);
+        await Promise.resolve();
+      });
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 20));
+      });
+
+      expect(opened).toEqual(['runtime']);
+      await waitFor(() => expect(h.syncAllWidgets).toHaveBeenCalledTimes(1));
+    } finally {
+      window.removeEventListener('training-open-tab', onOpen);
+    }
+  });
+
+  it('размонтирование снимает подписку onDeepLink', async () => {
+    const { unmount } = render(<App />);
+    await waitFor(() => expect(h.listeners.size).toBe(1));
+    unmount();
+    expect(h.listeners.size).toBe(0);
+  });
+});

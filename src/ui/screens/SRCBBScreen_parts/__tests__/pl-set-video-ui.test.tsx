@@ -10,19 +10,38 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 const native = {
   supported: false,
-  record: null as { uri: string } | null,
+  record: null as { uri: string; persistent?: boolean } | null,
+  play: true,
 };
+
+const platform = { desktop: false };
 
 vi.mock('../../../../core/native-bridge', () => ({
   isVideoCaptureSupported: () => native.supported,
   recordSetVideo: async () => native.record,
-  playSetVideo: vi.fn(async () => true),
+  playSetVideo: vi.fn(async () => native.play),
   deleteSetVideoFile: vi.fn(async () => true),
+  resolvePlayableVideoUrl: vi.fn(async (uri: string) => (uri.startsWith('idb:set-video/') ? 'blob:resolved-idb' : uri)),
+}));
+
+vi.mock('../../../../core/app-platform', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../core/app-platform')>();
+  return { ...actual, isDesktopApp: () => platform.desktop };
+});
+
+vi.mock('../../TrainingScreen_parts/VideoAnalysisStage', () => ({
+  VideoAnalysisStage: ({ initialUrl, onClose }: { initialUrl?: string | null; onClose?: () => void }) => (
+    <div data-testid="video-stage" data-url={initialUrl ?? ''}>
+      <button type="button" data-testid="video-stage-close" onClick={() => onClose?.()}>
+        close
+      </button>
+    </div>
+  ),
 }));
 
 import { PLSetVideoButton } from '../PLSetVideoButton';
 import { PL_SET_VIDEO_KEY, parseSetVideoStore, findSetVideo } from '../../../../engines/lms/pl-set-video.engine';
-import { playSetVideo } from '../../../../core/native-bridge';
+import { deleteSetVideoFile, playSetVideo } from '../../../../core/native-bridge';
 
 const D = '2026-11-03';
 
@@ -33,6 +52,8 @@ describe('PLSetVideoButton', () => {
   beforeEach(() => {
     native.supported = false;
     native.record = null;
+    native.play = true;
+    platform.desktop = false;
     try {
       localStorage.removeItem(PL_SET_VIDEO_KEY);
     } catch {
@@ -59,6 +80,7 @@ describe('PLSetVideoButton', () => {
     const store = parseSetVideoStore(localStorage.getItem(PL_SET_VIDEO_KEY));
     expect(findSetVideo(store, D, 'Присед', 2)?.uri).toContain('Присед-2.mp4');
     expect(notes.join(' ')).toMatch(/привязано к подходу 2/);
+    expect(notes.join(' ')).toMatch(/Ссылка хранится в приложении/);
   });
 
   it('отмена записи не создаёт пустую ссылку', async () => {
@@ -99,9 +121,10 @@ describe('PLSetVideoButton', () => {
     expect(records.length).toBeGreaterThan(0);
   });
 
-  it('blob-URL (Windows desktop): запись привязывается к подходу и открывается плеером', async () => {
+  it('blob-URL (Windows desktop, legacy): запись привязывается, плеер открывается, предупреждение о перезапуске', async () => {
+    platform.desktop = true;
     native.supported = true;
-    native.record = { uri: 'blob:app://healthengine.local/set-2' };
+    native.record = { uri: 'blob:app://healthengine.local/set-2', persistent: false };
     const notes: string[] = [];
     renderBtn(notes);
     fireEvent.click(document.querySelector('[data-pl="set-video-record"]') as HTMLElement);
@@ -110,5 +133,74 @@ describe('PLSetVideoButton', () => {
     const store = parseSetVideoStore(localStorage.getItem(PL_SET_VIDEO_KEY));
     expect(findSetVideo(store, D, 'Присед', 2)?.uri).toBe('blob:app://healthengine.local/set-2');
     expect(notes.join(' ')).toMatch(/привязано к подходу 2/);
+    expect(notes.join(' ')).toMatch(/до перезапуска/);
+  });
+
+  it('desktop legacy blob-ссылка: при ошибке плеера честно говорит «ссылка устарела»', async () => {
+    platform.desktop = true;
+    native.supported = true;
+    native.record = { uri: 'blob:app://healthengine.local/stale', persistent: false };
+    native.play = false;
+    const notes: string[] = [];
+    renderBtn(notes);
+    fireEvent.click(document.querySelector('[data-pl="set-video-record"]') as HTMLElement);
+    fireEvent.click(await screen.findByText('🎥 видео'));
+    expect(playSetVideo).toHaveBeenCalledWith('blob:app://healthengine.local/stale');
+    await vi.waitFor(() => expect(notes.join(' ')).toMatch(/ссылка устарела/));
+  });
+
+  it('desktop idb-ссылка: постоянное хранение, воспроизведение и удаление blob-записи', async () => {
+    platform.desktop = true;
+    native.supported = true;
+    native.record = { uri: 'idb:set-video/set-2', persistent: true };
+    const notes: string[] = [];
+    renderBtn(notes);
+    fireEvent.click(document.querySelector('[data-pl="set-video-record"]') as HTMLElement);
+    fireEvent.click(await screen.findByText('🎥 видео'));
+    expect(playSetVideo).toHaveBeenCalledWith('idb:set-video/set-2');
+    const text = notes.join(' ');
+    expect(text).toMatch(/привязано к подходу 2/);
+    expect(text).toMatch(/переживёт перезапуск/);
+    expect(text).not.toMatch(/до перезапуска/);
+    const store = parseSetVideoStore(localStorage.getItem(PL_SET_VIDEO_KEY));
+    expect(findSetVideo(store, D, 'Присед', 2)?.uri).toBe('idb:set-video/set-2');
+
+    fireEvent.click(document.querySelector('[data-pl="set-video-remove"]') as HTMLElement);
+    expect(deleteSetVideoFile).toHaveBeenCalledWith('idb:set-video/set-2');
+    expect(parseSetVideoStore(localStorage.getItem(PL_SET_VIDEO_KEY)).items).toHaveLength(0);
+  });
+
+  it('desktop idb-ссылка в разборе техники: resolve → blob-URL и revoke после закрытия', async () => {
+    platform.desktop = true;
+    localStorage.setItem(
+      PL_SET_VIDEO_KEY,
+      JSON.stringify({
+        version: 1,
+        items: [
+          {
+            uri: 'idb:set-video/existing',
+            date: D,
+            exercise: 'Присед',
+            setNumber: 2,
+            source: 'recorded',
+            createdAt: '2026-11-03T00:00:00.000Z',
+          },
+        ],
+      }),
+    );
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    try {
+      renderBtn();
+      fireEvent.click(document.querySelector('[data-pl="set-video-analyze"]') as HTMLElement);
+      await vi.waitFor(() =>
+        expect(document.querySelector('[data-testid="video-stage"]')?.getAttribute('data-url')).toBe(
+          'blob:resolved-idb',
+        ),
+      );
+      fireEvent.click(document.querySelector('[data-testid="video-stage-close"]') as HTMLElement);
+      await vi.waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:resolved-idb'));
+    } finally {
+      revoke.mockRestore();
+    }
   });
 });

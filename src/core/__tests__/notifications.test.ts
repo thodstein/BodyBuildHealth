@@ -10,11 +10,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   native: false,
+  desktop: false,
   scheduleAt: vi.fn(),
   cancelReminders: vi.fn(),
   scheduleDaily: vi.fn(),
   scheduleWeekly: vi.fn(),
   combatResync: vi.fn(),
+  ssSync: vi.fn(),
+  bbResync: vi.fn(),
   notif: {
     checkPermissions: vi.fn(),
     requestPermissions: vi.fn(),
@@ -25,7 +28,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock('../app-platform', () => ({
   isCapacitorNative: () => h.native,
-  isDesktopApp: () => false,
+  isDesktopApp: () => h.desktop,
 }));
 
 vi.mock('../native-bridge', () => ({
@@ -42,6 +45,14 @@ vi.mock('@capacitor/local-notifications', () => ({
 
 vi.mock('../../engines/combat/combat-reminders', () => ({
   resyncCombatRemindersFromStored: h.combatResync,
+}));
+
+vi.mock('../../engines/strength-sport/strength-sport-reminders.engine', () => ({
+  syncSSReminders: h.ssSync,
+}));
+
+vi.mock('../../engines/bb/bb-reminders.engine', () => ({
+  resyncBBRemindersFromStored: h.bbResync,
 }));
 
 import {
@@ -181,6 +192,7 @@ function stubNotification(permission: string, requestResult?: () => Promise<stri
 
 function resetMocks() {
   h.native = false;
+  h.desktop = false;
   h.scheduleAt.mockReset().mockResolvedValue(true);
   h.cancelReminders.mockReset().mockResolvedValue(undefined);
   h.scheduleDaily.mockReset().mockResolvedValue(0);
@@ -190,6 +202,20 @@ function resetMocks() {
   h.notif.schedule.mockReset().mockResolvedValue({ notifications: [] });
   h.notif.cancel.mockReset().mockResolvedValue(undefined);
   h.combatResync.mockReset().mockResolvedValue(null);
+  h.ssSync.mockReset().mockResolvedValue({
+    status: 'scheduled',
+    scheduled: 1,
+    ids: [640000],
+    note: 'Запланировано: 1',
+    reminders: [],
+  });
+  h.bbResync.mockReset().mockResolvedValue({
+    status: 'scheduled',
+    scheduled: 1,
+    ids: [650000],
+    note: 'Запланировано: 1',
+    reminders: [],
+  });
 }
 
 beforeEach(() => {
@@ -1096,6 +1122,20 @@ describe('возможности и разрешения', () => {
       supported: false,
       background: false,
     });
+  });
+
+  it('desktop (Windows): supported, разрешение granted без Capacitor-плагина', async () => {
+    h.desktop = true;
+    h.native = false;
+    await expect(getNotifyCapability()).resolves.toEqual({
+      platform: 'native',
+      permission: 'granted',
+      supported: true,
+      background: false,
+    });
+    await expect(requestNotifyPermission()).resolves.toBe('granted');
+    expect(h.notif.checkPermissions).not.toHaveBeenCalled();
+    expect(h.notif.requestPermissions).not.toHaveBeenCalled();
   });
 
   it('native (APK): supported и background=true, разрешение из плагина', async () => {
@@ -2866,5 +2906,38 @@ describe('rescheduleStoredReminderAlarms — возврат параметров
 
     expect(res).toEqual({ params: 0, pharma: 0, strengthSport: false, bbAuto: false, combat: false });
     expect(h.combatResync).not.toHaveBeenCalled();
+  });
+
+  it('desktop (Windows): пересобирает SS/BB/combat без нативного Capacitor-плагина', async () => {
+    setMaster(true);
+    h.native = false;
+    h.desktop = true;
+    localStorage.setItem(SS_REMINDER_IDS_KEY, JSON.stringify([640000]));
+    localStorage.setItem('he_bb_reminder_ids_v1', JSON.stringify([650000]));
+    localStorage.setItem('he_combat_reminder_ids_v1', '[660000]');
+    h.combatResync.mockResolvedValue({
+      status: 'scheduled',
+      scheduled: 2,
+      ids: [660000, 660001],
+      note: 'Запланировано: 2',
+      reminders: [],
+      persisted: true,
+      settings: { enabled: true, leadDays: [7, 3, 1, 0], hour: 9 },
+    });
+
+    const res = await rescheduleStoredReminderAlarms();
+
+    expect(res).toEqual({ params: 0, pharma: 0, strengthSport: true, bbAuto: true, combat: true });
+    expect(h.ssSync).toHaveBeenCalledTimes(1);
+    expect(h.bbResync).toHaveBeenCalledTimes(1);
+    expect(h.combatResync).toHaveBeenCalledTimes(1);
+    expect(h.ssSync).toHaveBeenCalledWith(null);
+    expect(h.bbResync).toHaveBeenCalledWith();
+    expect(h.combatResync).toHaveBeenCalledWith();
+    // Desktop не трогает Capacitor-плагин (он есть только в APK/iOS).
+    expect(h.notif.checkPermissions).not.toHaveBeenCalled();
+    expect(h.notif.requestPermissions).not.toHaveBeenCalled();
+    expect(h.notif.schedule).not.toHaveBeenCalled();
+    expect(h.notif.cancel).not.toHaveBeenCalled();
   });
 });

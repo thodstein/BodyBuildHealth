@@ -26,6 +26,8 @@ const desktopMocks = vi.hoisted(() => ({
   })),
 }));
 
+const storeControl = vi.hoisted(() => ({ failNextSave: false }));
+
 vi.mock('../app-platform', () => ({
   isCapacitorNative: () => false,
   isDesktopApp: () => true,
@@ -34,6 +36,26 @@ vi.mock('../app-platform', () => ({
 
 vi.mock('../desktop-bridge', () => desktopMocks);
 
+vi.mock('../pl-set-video-store', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../pl-set-video-store')>();
+  return {
+    ...actual,
+    saveSetVideoBlob: async (blob: Blob, meta?: Parameters<typeof actual.saveSetVideoBlob>[1]) => {
+      if (storeControl.failNextSave) {
+        storeControl.failNextSave = false;
+        throw new Error('Хранилище недоступно');
+      }
+      return actual.saveSetVideoBlob(blob, meta);
+    },
+  };
+});
+
+import {
+  __resetPlSetVideoStoreForTests,
+  getSetVideoBlob,
+  isSetVideoUri,
+  saveSetVideoBlob,
+} from '../pl-set-video-store';
 import {
   cancelLocalNotification,
   cancelScheduledReminders,
@@ -70,14 +92,53 @@ function resetDesktopMedia(): void {
   document.querySelectorAll('[data-he-desktop-recorder],[data-he-desktop-player]').forEach((el) => el.remove());
 }
 
+function installFakeCamera() {
+  const stopTrack = vi.fn();
+  const fakeStream = { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream;
+  const getUserMedia = vi.fn(async () => fakeStream);
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { getUserMedia },
+  });
+  const instances: Array<{ state: string; options?: MediaRecorderOptions }> = [];
+  class FakeMediaRecorder {
+    static isTypeSupported = vi.fn(() => true);
+    state = 'inactive';
+    mimeType = 'video/webm';
+    ondataavailable: ((event: { data: Blob }) => void) | null = null;
+    onstop: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor(
+      public stream: MediaStream,
+      public options?: MediaRecorderOptions,
+    ) {
+      instances.push(this);
+    }
+    start() {
+      this.state = 'recording';
+    }
+    stop() {
+      this.state = 'inactive';
+      this.ondataavailable?.({ data: new Blob(['video-bytes'], { type: 'video/webm' }) });
+      this.onstop?.();
+    }
+  }
+  (window as unknown as { MediaRecorder?: unknown }).MediaRecorder = FakeMediaRecorder;
+  return { stopTrack, getUserMedia, instances };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   resetDesktopMedia();
+  __resetPlSetVideoStoreForTests();
+  storeControl.failNextSave = false;
 });
 
 afterEach(() => {
   vi.clearAllMocks();
   resetDesktopMedia();
+  __resetPlSetVideoStoreForTests();
+  storeControl.failNextSave = false;
 });
 
 describe('native-bridge на Windows desktop', () => {
@@ -163,38 +224,8 @@ describe('native-bridge на Windows desktop', () => {
     expect(isVideoCaptureSupported()).toBe(true);
   });
 
-  it('6. recordSetVideo пишет через getUserMedia + MediaRecorder и возвращает blob-URL', async () => {
-    const stopTrack = vi.fn();
-    const fakeStream = { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream;
-    const getUserMedia = vi.fn(async () => fakeStream);
-    Object.defineProperty(navigator, 'mediaDevices', {
-      configurable: true,
-      value: { getUserMedia },
-    });
-    const instances: Array<{ state: string; options?: MediaRecorderOptions }> = [];
-    class FakeMediaRecorder {
-      static isTypeSupported = vi.fn(() => true);
-      state = 'inactive';
-      mimeType = 'video/webm';
-      ondataavailable: ((event: { data: Blob }) => void) | null = null;
-      onstop: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      constructor(
-        public stream: MediaStream,
-        public options?: MediaRecorderOptions,
-      ) {
-        instances.push(this);
-      }
-      start() {
-        this.state = 'recording';
-      }
-      stop() {
-        this.state = 'inactive';
-        this.ondataavailable?.({ data: new Blob(['video-bytes'], { type: 'video/webm' }) });
-        this.onstop?.();
-      }
-    }
-    (window as unknown as { MediaRecorder?: unknown }).MediaRecorder = FakeMediaRecorder;
+  it('6. recordSetVideo пишет через getUserMedia + MediaRecorder и сохраняет Blob в IndexedDB (idb-URI)', async () => {
+    const { stopTrack, getUserMedia, instances } = installFakeCamera();
 
     const pending = recordSetVideo();
     await vi.waitFor(() => expect(document.querySelector('[data-he-desktop-recorder]')).not.toBeNull());
@@ -204,33 +235,34 @@ describe('native-bridge на Windows desktop', () => {
 
     (document.querySelector('[data-he-desktop-recorder-stop]') as HTMLElement).click();
     const result = await pending;
+    expect(result?.uri).toMatch(/^idb:set-video\//);
+    expect(result?.persistent).toBe(true);
+    expect(isSetVideoUri(result?.uri)).toBe(true);
+    const savedBlob = await getSetVideoBlob(result?.uri ?? '');
+    expect(savedBlob).toBeInstanceOf(Blob);
+    expect(savedBlob?.type).toBe('video/webm');
+    expect(savedBlob?.size).toBeGreaterThan(0);
+    expect(stopTrack).toHaveBeenCalled();
+    expect(document.querySelector('[data-he-desktop-recorder]')).toBeNull();
+  });
+
+  it('6b. recordSetVideo: сбой IndexedDB откатывает на blob-URL с persistent:false', async () => {
+    storeControl.failNextSave = true;
+    const { stopTrack } = installFakeCamera();
+
+    const pending = recordSetVideo();
+    await vi.waitFor(() => expect(document.querySelector('[data-he-desktop-recorder]')).not.toBeNull());
+    (document.querySelector('[data-he-desktop-recorder-stop]') as HTMLElement).click();
+    const result = await pending;
     expect(result?.uri).toMatch(/^blob:/);
+    expect(result?.persistent).toBe(false);
+    expect(isSetVideoUri(result?.uri)).toBe(false);
     expect(stopTrack).toHaveBeenCalled();
     expect(document.querySelector('[data-he-desktop-recorder]')).toBeNull();
   });
 
   it('7. recordSetVideo: отмена и отказ камеры дают null без зависшего оверлея', async () => {
-    const stopTrack = vi.fn();
-    const fakeStream = { getTracks: () => [{ stop: stopTrack }] } as unknown as MediaStream;
-    const getUserMedia = vi.fn(async () => fakeStream);
-    Object.defineProperty(navigator, 'mediaDevices', {
-      configurable: true,
-      value: { getUserMedia },
-    });
-    class FakeMediaRecorder {
-      state = 'inactive';
-      ondataavailable: ((event: { data: Blob }) => void) | null = null;
-      onstop: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      start() {
-        this.state = 'recording';
-      }
-      stop() {
-        this.state = 'inactive';
-        this.onstop?.();
-      }
-    }
-    (window as unknown as { MediaRecorder?: unknown }).MediaRecorder = FakeMediaRecorder;
+    const { stopTrack, getUserMedia } = installFakeCamera();
 
     const cancelled = recordSetVideo();
     await vi.waitFor(() => expect(document.querySelector('[data-he-desktop-recorder]')).not.toBeNull());
@@ -269,11 +301,47 @@ describe('native-bridge на Windows desktop', () => {
     expect(document.querySelector('[data-he-desktop-player]')).toBeNull();
   });
 
-  it('9. deleteSetVideoFile освобождает blob-URL на desktop', async () => {
+  it('8b. idb-ссылка на desktop: resolve → blob-URL, play открывает плеер и освобождает URL после закрытия', async () => {
+    const saved = await saveSetVideoBlob(new Blob(['persisted-video'], { type: 'video/webm' }));
+    expect(isSetVideoUri(saved.uri)).toBe(true);
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:jsdom-resolved-idb');
     const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
-    await expect(deleteSetVideoFile('blob:app://healthengine.local/video-1')).resolves.toBe(true);
-    expect(revoke).toHaveBeenCalledWith('blob:app://healthengine.local/video-1');
-    await expect(deleteSetVideoFile('file:///a.mp4')).resolves.toBe(false);
-    revoke.mockRestore();
+    try {
+      await expect(resolvePlayableVideoUrl(saved.uri)).resolves.toBe('blob:jsdom-resolved-idb');
+      expect(create).toHaveBeenCalledTimes(1);
+      await expect(resolvePlayableVideoUrl('idb:set-video/missing')).resolves.toBeNull();
+      await expect(playSetVideo('idb:set-video/missing')).resolves.toBe(false);
+      expect(document.querySelector('[data-he-desktop-player]')).toBeNull();
+
+      const pending = playSetVideo(saved.uri);
+      await vi.waitFor(() => expect(document.querySelector('[data-he-desktop-player]')).not.toBeNull());
+      const video = document.querySelector('[data-he-desktop-player-video]') as HTMLVideoElement;
+      expect(video.getAttribute('src')).toBe('blob:jsdom-resolved-idb');
+      video.dispatchEvent(new Event('loadedmetadata'));
+      await expect(pending).resolves.toBe(true);
+      expect(revoke).not.toHaveBeenCalled();
+      (document.querySelector('[data-he-desktop-player-close]') as HTMLElement).click();
+      expect(revoke).toHaveBeenCalledWith('blob:jsdom-resolved-idb');
+      expect(document.querySelector('[data-he-desktop-player]')).toBeNull();
+    } finally {
+      create.mockRestore();
+      revoke.mockRestore();
+    }
+  });
+
+  it('9. deleteSetVideoFile на desktop освобождает blob-URL и удаляет idb-запись', async () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    try {
+      await expect(deleteSetVideoFile('blob:app://healthengine.local/video-1')).resolves.toBe(true);
+      expect(revoke).toHaveBeenCalledWith('blob:app://healthengine.local/video-1');
+      await expect(deleteSetVideoFile('file:///a.mp4')).resolves.toBe(false);
+      const saved = await saveSetVideoBlob(new Blob(['to-delete'], { type: 'video/webm' }));
+      await expect(deleteSetVideoFile(saved.uri)).resolves.toBe(true);
+      await expect(getSetVideoBlob(saved.uri)).resolves.toBeNull();
+      await expect(deleteSetVideoFile(saved.uri)).resolves.toBe(false);
+      expect(revoke).not.toHaveBeenCalledWith(saved.uri);
+    } finally {
+      revoke.mockRestore();
+    }
   });
 });

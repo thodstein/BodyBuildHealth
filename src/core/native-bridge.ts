@@ -24,6 +24,7 @@ import {
   desktopScheduleRecurringNotification,
   desktopWriteAppDataFile,
 } from './desktop-bridge';
+import { deleteSetVideoBlob, getSetVideoBlob, isSetVideoUri, saveSetVideoBlob } from './pl-set-video-store';
 
 export type HapticKind = 'light' | 'medium' | 'heavy';
 
@@ -792,8 +793,10 @@ export function isVideoCaptureSupported(): boolean {
 }
 
 export interface PickedVideo {
-  /** Постоянный URI в памяти приложения (native) или blob-URL (web/desktop, до перезагрузки). */
+  /** Постоянный URI файла (native), `idb:set-video/<id>` (desktop) или blob-URL (fallback до перезагрузки). */
   uri: string;
+  /** true — ролик сохранён в постоянном хранилище и переживёт перезапуск приложения. */
+  persistent?: boolean;
 }
 
 /** Есть ли в окружении камера и MediaRecorder (Windows Electron). */
@@ -881,7 +884,9 @@ function desktopOverlayButton(text: string, primary: boolean): HTMLButtonElement
 /**
  * Запись подхода в Windows desktop: getUserMedia + MediaRecorder.
  * Показывает превью с кнопками «Остановить и сохранить» / «Отмена» и
- * возвращает blob-URL (живёт до перезагрузки страницы, как веб-контракт).
+ * сохраняет Blob в IndexedDB (`idb:set-video/<id>`, переживает перезапуск).
+ * Если хранилище недоступно — откат на blob-URL (живёт до перезагрузки) с
+ * `persistent: false`, как раньше.
  */
 function recordDesktopSetVideo(): Promise<PickedVideo | null> {
   if (typeof document === 'undefined' || typeof navigator === 'undefined') return Promise.resolve(null);
@@ -1043,18 +1048,42 @@ function recordDesktopSetVideo(): Promise<PickedVideo | null> {
                 finish(null);
                 return;
               }
+              let blob: Blob;
+              let blobType: string;
               try {
-                const type = (recorder && recorder.mimeType) || chunks[0]?.type || mimeType || 'video/webm';
-                const blob = new Blob(chunks, { type });
+                blobType = (recorder && recorder.mimeType) || chunks[0]?.type || mimeType || 'video/webm';
+                blob = new Blob(chunks, { type: blobType });
                 if (!blob.size) {
                   finish(null);
                   return;
                 }
-                const url = URL.createObjectURL(blob);
-                finish(url ? { uri: url } : null);
               } catch {
                 finish(null);
+                return;
               }
+              if (statusEl) statusEl.textContent = 'Сохранение видео…';
+              void saveSetVideoBlob(blob, { mime: blobType })
+                .then((saved) => {
+                  if (cancelled || done) {
+                    // Пока шло сохранение, запись отменили — не оставляем осиротевший файл.
+                    void deleteSetVideoBlob(saved.uri);
+                    finish(null);
+                    return;
+                  }
+                  finish({ uri: saved.uri, persistent: true });
+                })
+                .catch(() => {
+                  if (cancelled || done) {
+                    finish(null);
+                    return;
+                  }
+                  try {
+                    const url = URL.createObjectURL(blob);
+                    finish(url ? { uri: url, persistent: false } : null);
+                  } catch {
+                    finish(null);
+                  }
+                });
             };
             recorder.start();
             timerId = setInterval(() => {
@@ -1074,15 +1103,18 @@ function recordDesktopSetVideo(): Promise<PickedVideo | null> {
 }
 
 /**
- * Проигрывание blob:/data: видео подхода на Windows desktop в модальном плеере
- * (window.open для таких URL блокируется Electron-обработчиком новых окон).
+ * Проигрывание blob:/data: (и разрешённого blob-URL из idb) видео подхода на
+ * Windows desktop в модальном плеере (window.open для таких URL блокируется
+ * Electron-обработчиком новых окон). `onClosed` вызывается один раз при
+ * закрытии/ошибке плеера — по нему освобождается временный object URL.
  * true — метаданные загрузились и плеер открыт; false — ссылка битая/не загрузилась.
  */
-function openDesktopVideoPlayer(uri: string): Promise<boolean> {
+function openDesktopVideoPlayer(uri: string, options?: { onClosed?: () => void }): Promise<boolean> {
   if (typeof document === 'undefined' || !document.body) return Promise.resolve(false);
   return new Promise<boolean>((resolve) => {
     let settled = false;
     let ready = false;
+    let closedNotified = false;
     let overlay: HTMLDivElement | null = null;
     let video: HTMLVideoElement | null = null;
     let timerId: ReturnType<typeof setTimeout> | null = null;
@@ -1091,6 +1123,16 @@ function openDesktopVideoPlayer(uri: string): Promise<boolean> {
       if (settled) return;
       settled = true;
       resolve(ok);
+    };
+
+    const notifyClosed = () => {
+      if (closedNotified) return;
+      closedNotified = true;
+      try {
+        options?.onClosed?.();
+      } catch {
+        /* ignore */
+      }
     };
 
     const onKey = (event: KeyboardEvent) => {
@@ -1119,6 +1161,7 @@ function openDesktopVideoPlayer(uri: string): Promise<boolean> {
       }
       video = null;
       overlay = null;
+      notifyClosed();
       settle(result);
     };
 
@@ -1185,8 +1228,44 @@ function openDesktopVideoPlayer(uri: string): Promise<boolean> {
 }
 
 /**
+ * Воспроизвести видео подхода, сохранённое в IndexedDB (`idb:set-video/...`)
+ * на desktop: достаём Blob, делаем временный object URL и отдаём плееру;
+ * URL освобождается при закрытии плеера (или если плеер не открылся).
+ */
+async function playDesktopIdbSetVideo(uri: string): Promise<boolean> {
+  let blob: Blob | null = null;
+  try {
+    blob = await getSetVideoBlob(uri);
+  } catch {
+    blob = null;
+  }
+  if (!blob) return false;
+  let objectUrl = '';
+  try {
+    objectUrl = URL.createObjectURL(blob);
+  } catch {
+    return false;
+  }
+  if (!objectUrl) return false;
+  let revoked = false;
+  const revoke = () => {
+    if (revoked) return;
+    revoked = true;
+    try {
+      URL.revokeObjectURL(objectUrl);
+    } catch {
+      /* ignore */
+    }
+  };
+  const ok = await openDesktopVideoPlayer(objectUrl, { onClosed: revoke });
+  if (!ok) revoke(); // плеер не открылся/не получил onClosed — не копим object URL
+  return ok;
+}
+
+/**
  * Записать видео подхода камерой устройства. APK — Capacitor Camera; Windows
- * desktop — getUserMedia + MediaRecorder (blob-URL до перезагрузки).
+ * desktop — getUserMedia + MediaRecorder (Blob в IndexedDB, `idb:set-video/<id>`;
+ * при сбое хранилища — blob-URL до перезагрузки).
  * `isPersistent: true` — ссылку сохраняем между запусками приложения (APK);
  * `saveToGallery: false` — ролик техники не обязан валяться в галерее.
  */
@@ -1210,7 +1289,7 @@ export async function recordSetVideo(): Promise<PickedVideo | null> {
 
 /**
  * Воспроизвести видео подхода: native — системный плеер, desktop — модальный
- * плеер для blob:/data: (иначе внешнее окно), web — новая вкладка.
+ * плеер для blob:/data:/idb:set-video/ (иначе внешнее окно), web — новая вкладка.
  * Возвращает false, если URI пустой/недоступен (ссылка протухла — файл удалён).
  */
 export async function playSetVideo(uri: string): Promise<boolean> {
@@ -1226,6 +1305,7 @@ export async function playSetVideo(uri: string): Promise<boolean> {
       return true;
     }
     if (isDesktopApp()) {
+      if (isSetVideoUri(clean)) return await playDesktopIdbSetVideo(clean);
       if (/^(?:blob:|data:)/i.test(clean)) return await openDesktopVideoPlayer(clean);
       if (/^https?:/i.test(clean)) {
         window.open(clean, '_blank', 'noopener');
@@ -1242,13 +1322,24 @@ export async function playSetVideo(uri: string): Promise<boolean> {
 
 /**
  * Преобразует сохранённый URI видео подхода в воспроизводимый WebView/браузерный URL.
- * blob:/data: (запись desktop/веб) возвращаются как есть; на web локальные
- * Android-пути (`content://`, `file://`) дают null, чтобы плеер не пытался
- * загрузить недоступный URI.
+ * blob:/data: (запись desktop/веб) возвращаются как есть; на desktop
+ * `idb:set-video/<id>` достаётся из IndexedDB и превращается в новый blob-URL
+ * (вызывающий освобождает его через URL.revokeObjectURL, когда плеер закрыт);
+ * на web локальные Android-пути (`content://`, `file://`) дают null, чтобы
+ * плеер не пытался загрузить недоступный URI.
  */
 export async function resolvePlayableVideoUrl(uri: string): Promise<string | null> {
   const clean = String(uri ?? '').trim();
   if (!clean) return null;
+  if (isDesktopApp() && isSetVideoUri(clean)) {
+    try {
+      const blob = await getSetVideoBlob(clean);
+      if (!blob) return null;
+      return URL.createObjectURL(blob) || null;
+    } catch {
+      return null;
+    }
+  }
   if (/^(https?:|blob:|data:)/i.test(clean)) return clean;
   if (isCapacitorNative()) {
     try {
@@ -1265,13 +1356,21 @@ export async function resolvePlayableVideoUrl(uri: string): Promise<string | nul
 }
 
 /**
- * Лучшая попытка удалить файл видео подхода (APK — файл, desktop — blob-URL).
+ * Лучшая попытка удалить файл видео подхода (APK — файл, desktop — запись
+ * IndexedDB для idb:set-video/ или revoke blob-URL).
  * Не бросает: ссылку мы убираем в любом случае, а «файл остался» — не повод
  * ронять плеер.
  */
 export async function deleteSetVideoFile(uri: string): Promise<boolean> {
   if (isDesktopApp()) {
     const clean = String(uri ?? '').trim();
+    if (isSetVideoUri(clean)) {
+      try {
+        return await deleteSetVideoBlob(clean);
+      } catch {
+        return false;
+      }
+    }
     if (!/^blob:/i.test(clean)) return false;
     try {
       URL.revokeObjectURL(clean);
